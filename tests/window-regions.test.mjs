@@ -11,7 +11,7 @@ const { outputFiles } = await build({
   format: 'esm',
   write: false,
 })
-const { windowRegions, regionMargins, watchRegions } = await import(
+const { windowRegions, regionMargins, watchRegions, movingRegions } = await import(
   'data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64')
 )
 const box = (left, top, right, bottom) => ({ left, top, right, bottom })
@@ -68,7 +68,7 @@ test('two or more layers agree with the union of occluding rectangles at every s
   }
 })
 
-test('shared observers wait for every edge and release each meter independently', t => {
+function captureObservers(t) {
   const previous = globalThis.IntersectionObserver
   t.after(() => {
     if (previous) globalThis.IntersectionObserver = previous
@@ -84,6 +84,11 @@ test('shared observers wait for every edge and release each meter independently'
     observe(target) { this.targets.add(target) }
     unobserve(target) { this.targets.delete(target) }
   }
+  return observers
+}
+
+test('shared observers wait for every edge and release each meter independently', t => {
+  const observers = captureObservers(t)
   const readings = []
   const left = {}, right = {}
   const clips = '0px -90px 0px 0px,0px 0px 0px -90px'
@@ -104,4 +109,28 @@ test('shared observers wait for every edge and release each meter independently'
   assert.deepEqual(readings.slice(3), [['c', true, .5], ['c', false, 0]])
   c()
   for (const observer of observers) assert.equal(observer.targets.size, 0)
+})
+
+test('a moving outline samples a whole meter bank once, including scroll clips and disjoint edges', t => {
+  const observers = captureObservers(t)
+  const watch = movingRegions([box(0, 0, 10.2, 100), box(80.7, 0, 100, 100)])
+  const meters = Array.from({ length: 32 }, () => ({}))
+  const readings = []
+  const releases = meters.map((meter, i) => watch(meter, (visible, fraction) => readings.push([i, visible, fraction])))
+  assert.equal(observers.length, 1)
+  const [view] = observers
+  assert.equal(view.targets.size, meters.length)
+  const hit = (i, intersectionRect, isIntersecting = true) => ({
+    target: meters[i], boundingClientRect: { width: 100, height: 100 }, intersectionRect, isIntersecting,
+  })
+  view.report([hit(0, sheet), hit(1, box(10, 0, 85, 50)), hit(2, box(11, 0, 80, 100)), hit(3, sheet, false)])
+  assert.deepEqual(readings, [[0, true, .31], [1, true, .03], [2, false, 0], [3, false, 0]])
+  const other = watch(meters[0], (visible, fraction) => readings.push(['other', visible, fraction]))
+  assert.deepEqual(readings.at(-1), ['other', true, .31])
+  for (const release of releases) release()
+  assert.deepEqual([...view.targets], [meters[0]])
+  other()
+  view.report([hit(0, sheet)])
+  assert.equal(readings.length, 5)
+  assert.equal(view.targets.size, 0)
 })
