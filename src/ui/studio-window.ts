@@ -19,17 +19,11 @@ export class StudioWindow extends LitElement {
   static override properties = {
     heading: {},
     subtitle: {},
-    presets: { type: Boolean },
     folded: {type:Boolean,reflect:true},
   }
   declare heading: string
   declare subtitle?: string
-  declare presets?: boolean
   declare folded: boolean
-  restorePosition(x: number, y: number) {
-    this.motion.restorePosition(x, y)
-  }
-
   private readonly motion = new WindowMotion(this)
 
   constructor() {
@@ -103,9 +97,6 @@ export class StudioWindow extends LitElement {
             ${isInstrument(this.id) ? appIcon(this.id, 16) : null}
             ${this.id === 'suno' ? html`<suno-mark></suno-mark>` : heading}</slot><small>${this.subtitle}</small>`)}
         </h2>
-        ${this.presets ? html`<button class="presets" aria-label=${'Presets for ' + heading} title="Browse or save presets"
-          @dblclick=${(e: Event) => e.stopPropagation()} @click=${() => emit(this, 'manage-presets', this.id)}>
-          ${icon('layers', 15)}<span>Presets</span></button>` : nothing}
         ${this.motion.foldControl(heading, 'content')}
         <button class="square" aria-label="Close ${heading}" aria-description="Close the window and keep the current settings."
           @click=${() => emit(this, 'dismiss', null)}>

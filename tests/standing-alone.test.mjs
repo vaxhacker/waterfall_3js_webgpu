@@ -42,6 +42,10 @@ for (const [part, limit] of Object.entries(parts))
       (name) => name.startsWith('src/') && name.endsWith('.ts'),
     )
     assert.ok(!files.includes('src/sim/settings.ts'), 'settings.ts came along')
+    if (part === 'src/first-pipelines.ts') {
+      const imports = Object.values(metafile.outputs).flatMap(output => output.imports)
+      assert.ok(!imports.some(item => item.path === 'three'), 'Opening pipelines imported Three.js')
+    }
     const lines = await Promise.all(
       files.map(async (name) => (await readFile(name, 'utf8')).split('\n').length),
     )

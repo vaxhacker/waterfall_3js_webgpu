@@ -97,6 +97,10 @@ export const rackKeys = [...Object.keys(rackControls), ...Object.keys(rackSwitch
   | keyof typeof rackControls
   | keyof typeof rackSwitches
 )[]
+export function rackPerformance(index: number, settings: Settings) {
+  return { ...rackProgram(index), rackMix: settings.rackMix || 80 }
+}
+
 export function rackProgram(index: number) {
   const voice = rackVoices[index]
   if (!voice) throw new RangeError('Unknown VideoRack performance')

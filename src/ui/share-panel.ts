@@ -31,6 +31,7 @@ export class SharePanel extends LitElement {
     visit: { attribute: false },
     scene: { attribute: false },
     tour: { attribute: false },
+    includeFolders: { state: true },
     subject: { state: true },
     chosen: { state: true },
     picked: { state: true },
@@ -51,6 +52,13 @@ export class SharePanel extends LitElement {
   declare private manual: string
   /** After a trip to GitHub, keep the field for the gist's address. */
   declare private pasting: boolean
+  declare private includeFolders: boolean
+  private sceneName = 'This scene'
+  private hasFolders = false
+  private get sharedScene() {
+    if (this.includeFolders || !this.hasFolders) return this.scene
+    return JSON.stringify(JSON.parse(this.scene), (key, value) => key === 'explorerFolders' ? undefined : value)
+  }
   private saved: Tour[] = []
   /** Playing now, unless it is one of the others. */
   private playing: Tour[] = []
@@ -64,10 +72,21 @@ export class SharePanel extends LitElement {
     this.subject = 'scene'
     this.chosen = tours[0]!
     this.picked = new Set()
+    this.includeFolders = true
     this.pasting = false
   }
   protected override willUpdate(changes: PropertyValues) {
+    if (changes.has('scene') && this.scene) {
+      // An A/B slot may carry folders even when the visible side has none.
+      this.hasFolders = false
+      const scene = JSON.parse(this.scene, (key, value) => {
+        if (key === 'explorerFolders' && value?.length) this.hasFolders = true
+        return value
+      })
+      this.sceneName = presets[presetIndex(scene.preset)]?.name ?? 'This scene'
+    }
     if (changes.has('visit')) {
+      this.includeFolders = true
       this.saved = savedTours()
       this.favorites = [...loadStars(sceneStarsKey, savedSceneNames)]
       this.subject = this.tour ? 'tour' : 'scene'
@@ -77,7 +96,7 @@ export class SharePanel extends LitElement {
       this.chosen = known ?? this.tour ?? this.saved[0] ?? tours[0]!
       this.picked = new Set(['scene', ...(own < 0 ? [] : ['tour-' + own])])
     }
-    const refresh = ['visit', 'scene', 'tour', 'subject', 'chosen'].some(key => changes.has(key))
+    const refresh = ['visit', 'scene', 'tour', 'subject', 'chosen', 'includeFolders'].some(key => changes.has(key))
     if (refresh) {
       // Ready before the click: the clipboard and the share sheet only
       // answer while the browser still counts it as one.
@@ -90,14 +109,11 @@ export class SharePanel extends LitElement {
       this.notice = this.manual = ''
     }
   }
-  private get sceneName() {
-    return presets[presetIndex(JSON.parse(this.scene).preset)]?.name ?? 'This scene'
-  }
   private get name() {
     return this.subject === 'tour' ? this.chosen.name : this.subject === 'pack' ? 'waterfall pack' : this.sceneName
   }
   private async makeURL() {
-    if (this.subject === 'scene') return shareURL(this.scene, shareBase())
+    if (this.subject === 'scene') return shareURL(this.sharedScene, shareBase())
     if (this.subject === 'tour') return tourURL(this.chosen, shareBase())
     return ''
   }
@@ -114,10 +130,10 @@ export class SharePanel extends LitElement {
   }
   private text(format: 'gist' | 'file') {
     try {
-      if (this.subject === 'scene') return sceneText(this.scene)
+      if (this.subject === 'scene') return sceneText(this.sharedScene)
       if (this.subject === 'tour') return tourText(this.chosen, format)
       return packText({
-        ...(this.picked.has('scene') ? { scene: this.scene } : {}),
+        ...(this.picked.has('scene') ? { scene: this.sharedScene } : {}),
         tours: this.saved.filter((_, i) => this.picked.has('tour-' + i)),
         favorites: this.picked.has('favorites') ? this.favorites : [],
       })
@@ -216,6 +232,10 @@ export class SharePanel extends LitElement {
           this.picked = event.detail
         }}></pick-list>
         ${this.saved.length ? nothing : html`<p>You have no saved tours yet. Save one in the Tour Editor to add it here.</p>`}` : nothing}
+      ${(this.subject === 'scene' || (pack && this.picked.has('scene'))) && this.hasFolders
+        ? html`<label><input type="checkbox" .checked=${this.includeFolders}
+          @change=${(e: Event) => { this.includeFolders = (e.target as HTMLInputElement).checked }}>
+          Include scene folders. My folders stay on this device.</label>` : nothing}
       <div class="buttons">
         ${pack ? nothing : html`<button type="button" class="primary" @click=${this.copyLink}>${icon('link', 16)}Copy link</button>`}
         ${sheet ? html`<button type="button" @click=${this.send}>${icon('share', 16)}Send…</button>` : nothing}

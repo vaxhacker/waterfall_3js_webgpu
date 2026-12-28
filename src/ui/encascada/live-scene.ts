@@ -37,6 +37,8 @@ export class LiveScene extends LitElement {
     super.disconnectedCallback()
     this.seen.disconnect()
     document.removeEventListener('visibilitychange', this.quit)
+    // A cached page can come back with its Play key and picture intact.
+    this.quit()
     this.halt()
   }
   private halt() {

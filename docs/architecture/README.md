@@ -48,6 +48,8 @@ Press **4** and drag across the pool. [`Lab.up`](../../src/lab.ts) launches a st
 
 `Globals` in [common.wgsl](../../src/gpu/common.wgsl) is the one block of numbers that nearly every shader reads: more than 500 fields. `Renderer.render` packs them in the same order, and only the total length is checked. See [adding a shader number](EXTENDING.md#a-number-for-a-shader). [Render tests](../../tests/rendering.test.mjs) show how to inspect uploads and draw calls.
 
+Follow a pixel through the [WebGPU code](WEBGPU.md) for shader families, pipeline variants and compiler checks.
+
 ### Which clock
 
 | Clock | Runs on | Drives |
@@ -142,6 +144,8 @@ New settings go into [later-settings.ts](../../src/sim/later-settings.ts), so an
 Browser storage uses two prefixes, `cascade.` and `waterfallsim.`. Both stay. Two open tabs share it, so read a key again before writing it.
 
 ## Shared controls and previews
+
+[App presets](APP-PRESETS.md) describes how Apps and the existing instrument controls share programs, saved settings and recall rules.
 
 [Scene search and Apps](../../src/sim/library-search.ts) use the same keyword rules. Both render [Lit controls for stars and tags](../../src/ui/library-controls.ts). Each library validates saved IDs against its own catalog and writes its own browser storage key. The [Apps caption](../../src/ui/app-caption.ts) follows the displayed app ID while the pointer moves between entries.
 

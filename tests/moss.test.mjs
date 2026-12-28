@@ -5,6 +5,7 @@ import { build } from 'esbuild'
 import { Triangle, Vector3 } from 'three'
 import { globalsLength, globalSpan, m, setup } from './gpu-commands.mjs'
 import { nativeGpu } from './native-gpu.mjs'
+import { readShader, shaderFunction, withParts } from './wgsl-parts.mjs'
 
 const { outputFiles } = await build({
   stdin: {
@@ -18,9 +19,6 @@ const { outputFiles } = await build({
       export { slideFront } from './src/sim/rock-slide'
       export { rockOut } from './src/sim/rock-profile'
       export { lanesAt, SlideFlow, slideFloats, slideLanes } from './src/sim/slide-flow'
-      export { default as strandShader } from './src/gpu/moss-strands.wgsl'
-      export { default as common } from './src/gpu/common.wgsl'
-      export { default as scene } from './src/gpu/scene.wgsl'
       export { assignable } from './src/sim/destinations'
       export { shuffleDefaults } from './src/sim/random'
       export { randomScene } from './src/sim/config'
@@ -32,10 +30,11 @@ const { outputFiles } = await build({
   loader: { '.bin': 'binary', '.wgsl': 'text' },
   bundle: true, target: 'es2022', write: false, platform: 'node', format: 'esm',
 })
-const { mossPlacements, MossStrands, siteRoom, strandLists, strandPlan, strandStarts, strandShader, MossTiles, warmMossTiles, slideFront, rockOut, lanesAt, SlideFlow, slideFloats, slideLanes, pyramids, common, scene, mossDials, mossDefaults, mossGrows, lichenGrows, growthUniforms, mossUniforms, strandsGrow,
+const { mossPlacements, MossStrands, siteRoom, strandLists, strandPlan, strandStarts, MossTiles, warmMossTiles, slideFront, rockOut, lanesAt, SlideFlow, slideFloats, slideLanes, pyramids, mossDials, mossDefaults, mossGrows, lichenGrows, growthUniforms, mossUniforms, strandsGrow,
   assignable, shuffleDefaults, randomScene, keepGrown, positionShot } =
   await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 const keys = Object.keys(mossDefaults)
+const strandShader = readShader('moss-strands')
 
 test('scenes keep the flat moss and lichen they had, but for those made for the new kinds', () => {
   const grown = m.presets.filter((_, i) => mossGrows(m.preset(i))).map(({ name }) => name)
@@ -285,6 +284,7 @@ test('a new kind takes the place of the flat growth, and leaves the other alone'
   // The coat covers stone alone, so what is built keeps its stain.
   const built = 30
   for (const packed of [plain, crusted]) assert.equal(packed[built], .6)
+  const scene = readShader('scene')
   assert.match(scene, /colonize\([^;]*,true,g\.support\.z,surface\.base/)
   // So do the power station and small carvings, which mossBank leaves out too.
   assert.match(scene, /let bare=kind==6&&\(terrace\|\|g\.style\.w==12\.\);\s*let garden=colonize\([^;]*,select\(g\.lichens\.x,g\.support\.z,bare\),color/)
@@ -486,19 +486,18 @@ test('a crowd is thinned by the places themselves, so a still view repeats and a
   try {
     const { GPUBufferUsage: B, GPUTextureUsage: T, GPUMapMode } = globals
     // The passes as they are. Only which places have grown is made up: all of them.
-    const without = (code, name) => code.replace(new RegExp(`(@compute[^\\n]*)?fn ${name}\\([\\s\\S]*?\\n}\\n`), '')
-    const passes = ['mossMeasure', 'mossSurvey', 'stonePiece', 'piecePoint', 'placeOpen', 'strandPixel', 'stoneCorner', 'stonePoint', 'siteStand', 'siteSeat', 'mossFind']
-      .reduce(without, strandShader.slice(0, strandShader.indexOf('// A ribbon that hangs')))
-    const listOf = (sort) => strandShader.match(new RegExp(`what==${sort}\\)[\\s\\S]*?return Found\\((\\w+\\+1u),Item`))[1]
-    const module = device.createShaderModule({ code: `${common.match(/fn hash\([\s\S]*?\n?}/)[0]}
-      fn sat(x:f32)->f32{return clamp(x,0.,1.);}
-      ${passes}
+    const entries = ['mossPick', 'mossCut', 'mossCount', 'mossSum', 'mossPlace', 'mossShape']
+    const passes = entries.map(name => shaderFunction(strandShader, name)).join('\n')
+    const find = shaderFunction(strandShader, 'mossFind')
+    const listOf = (sort) => find.match(new RegExp(`what==${sort}\\)[\\s\\S]*?return Found\\((\\w+\\+1u),Item`))[1]
+    const code = await withParts(`${passes}
       fn mossFind(at:u32)->Found{
         var what=HANGS;
         if(at>=siteStart(CUPS)){what=CUPS;}else if(at>=siteStart(STALKS)){what=STALKS;}
         if(at-siteStart(what)>=atomicLoad(&tally[what])){return Found();}
         return Found(array(NEAR+1u,${listOf('STALKS')},${listOf('CUPS')})[what],Item(vec4f(sites[at].at,1.),vec4f(0.),vec4f(0.)));
-      }` })
+      }`, 'moss-strands', 'common')
+    const module = device.createShaderModule({ code })
     const make = device.createBuffer.bind(device), buffers = {}
     device.createBuffer = (d) => {
       const buffer = make(/^(Moss|Lichen)/.test(d.label ?? '') ? { ...d, usage: d.usage | B.COPY_SRC | B.COPY_DST } : d)

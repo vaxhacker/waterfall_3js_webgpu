@@ -71,6 +71,7 @@ export class TreeView extends LitElement {
     selected: {},
     symbol: { attribute: false },
     detail: { attribute: false },
+    decorate: { attribute: false },
     action: { attribute: false },
     active: { state: true },
   }
@@ -89,6 +90,7 @@ export class TreeView extends LitElement {
   /** Draws a button for the end of a row. It shows on the selected row only,
    * so keep it out of the Tab order. Shift+Enter reports `act-node` for it. */
   declare action?: (node: TreeNode) => unknown
+  declare decorate?: (node: TreeNode) => { marked: boolean; drag: boolean; editor?: unknown }
   declare private active: string
   private readonly growing = new GrowingList(this, 90)
   private typed = ''
@@ -256,16 +258,17 @@ export class TreeView extends LitElement {
       const open = folder && this.expanded.has(id)
       // A place in the tree, so it stays unique if a label is there twice.
       const key = `${path}-${i}`
+      const decor = this.decorate?.(node)
       const detail = this.detail?.(node, open)
       const action = this.action?.(node)
       return html`<li role="treeitem" data-id=${id} aria-labelledby=${key} aria-describedby=${detail ? `${key}-more` : nothing}
           aria-level=${level} aria-setsize=${nodes.length} aria-posinset=${i + 1} aria-expanded=${folder ? open : nothing}
           aria-selected=${this.picks ? id === this.selected : nothing} aria-keyshortcuts=${action ? 'Shift+Enter' : nothing}
           tabindex=${id === this.active ? 0 : -1}>
-        <div class="row" @click=${(e: Event) => this.press(e, node)}
+        <div class="row" ?data-marked=${decor?.marked} draggable=${decor?.drag && !decor.editor ? 'true' : nothing} @click=${(e: Event) => this.press(e, node)}
           @dblclick=${(e: Event) => { if (this.picks && !(e.target as Element).closest('.twist, .action')) this.toggle(node) }}>
           <span class="twist">${folder ? icon('right', 14) : nothing}</span>${this.symbol?.(node) ?? nothing}
-          <span class="label" id=${key} title=${this.picks ? label : nothing}>${label}${note ? html`<span class="gap">, </span><small>${note}</small>` : nothing}</span>
+          ${decor?.editor ?? html`<span class="label" id=${key} title=${this.picks ? label : nothing}>${label}${note ? html`<span class="gap">, </span><small>${note}</small>` : nothing}</span>`}
           ${action ? html`<span class="action">${action}</span>` : nothing}
           ${detail ? html`<span class="detail" id=${`${key}-more`}>${detail}</span>` : nothing}
           ${count !== undefined ? html`<small class="count" aria-hidden="true">${count}</small>` : nothing}

@@ -1,5 +1,6 @@
+import { ExplorerKeys } from './explorer-keys'
 import { Router, type Route, type Target } from './bindings'
-import { padChannels, sourceLabel, validSource } from './input-names'
+import { padChannels, shiftedKeys, sourceLabel, validSource } from './input-names'
 import { defaultDeadZone, defaultProfile, readRoutes, type BindingState, type Profile } from './profiles'
 export { sourceLabel } from './input-names'
 
@@ -8,7 +9,8 @@ const legacyKey = 'waterfallsim.bindings.v1'
 export function keySource(e: KeyboardEvent) {
   if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return
   const key = e.key.toLowerCase()
-  const id = `key:${e.shiftKey && /^[rpc]$/.test(key) ? 'shift+' : ''}${key}`
+  const shifted = `shift+${key}`
+  const id = `key:${e.shiftKey && shiftedKeys.includes(shifted) ? shifted : key}`
   return validSource(id) ? id : undefined
 }
 
@@ -46,10 +48,12 @@ export interface InputMonitor {
 }
 
 export class Devices extends Router {
+  readonly explorer = new ExplorerKeys()
   deadZone = defaultDeadZone
   enabled = true
   status = 'Press a button to connect a gamepad'
-  saved = true
+  saveState: 'defaults' | 'saved' | 'unavailable' | 'unreadable' = 'defaults'
+  get saved() { return this.saveState === 'saved' }
   revision = 0
   learn: ((source: string) => void) | undefined
   private readonly down = new Map<string, string>()
@@ -84,29 +88,39 @@ export class Devices extends Router {
     return key ? ` · ${key} ${effect}` : ''
   }
   restore() {
+    let current: string | null, raw: string | null
     try {
-      const current = localStorage.getItem(storageKey)
-      const raw = current ?? localStorage.getItem(legacyKey)
-      if (!raw) return
-      const { routes, deadZone, enabled } = JSON.parse(raw)
-      const valid = readRoutes(routes, !current)
-      if (!valid) return
+      current = localStorage.getItem(storageKey)
+      raw = current ?? localStorage.getItem(legacyKey)
+    } catch {
+      this.saveState = 'unavailable'
+      return
+    }
+    if (raw == null) return
+    try {
+      const { routes, deadZone, enabled, explorer } = JSON.parse(raw)
+      const valid = readRoutes(routes, current == null)
+      if (!valid) throw Error('Invalid bindings')
       delete this.shortcuts
+      this.explorer.restore(explorer)
       this.routes = valid
       this.revision++
       if (typeof deadZone === 'number' && deadZone >= .05 && deadZone <= .5) this.deadZone = deadZone
       this.enabled = enabled !== false
-    } catch { this.saved = false }
+      this.saveState = 'saved'
+    } catch { this.saveState = 'unreadable' }
   }
   save() {
     this.revision++
     delete this.shortcuts
     this.clear()
+    // Keep edits playable without replacing a profile we could not read.
+    if (this.saveState === 'unreadable') return
     const { routes, deadZone, enabled } = this
     try {
-      localStorage.setItem(storageKey, JSON.stringify({ routes, deadZone, enabled }))
-      this.saved = true
-    } catch { this.saved = false }
+      localStorage.setItem(storageKey, JSON.stringify({ routes, deadZone, enabled, explorer: this.explorer.layout }))
+      this.saveState = 'saved'
+    } catch { this.saveState = 'unavailable' }
   }
   bind(id: string, links: readonly Route[], movedFrom?: string) {
     if (movedFrom && id !== movedFrom) delete this.routes[movedFrom]
@@ -128,6 +142,9 @@ export class Devices extends Router {
     this.save()
   }
   reset() {
+    // The editor confirms before replacing both keyboard and gamepad routes.
+    this.saveState = 'defaults'
+    this.explorer.reset()
     this.install(defaultProfile())
   }
   override clear() {

@@ -14,6 +14,9 @@ export function precipitationDrift(s: Settings) {
 /** Reference vertical velocity in weatherVS, before the per-particle factor. */
 export function precipitationSpeed(s: Settings) {
   const base = s.weather === 'Clear' ? 0 : s.weather === 'Snow' || s.weather === 'Blizzard' ? 1.28 : 8.7
+  // The base speeds are calibrated at Earth gravity. Falling a fixed distance takes
+  // time proportional to 1 / sqrt(g), so this ratio is one at 9.81 m/s² and halves at
+  // quarter gravity.
   return base * s.fallSpeed * Math.sqrt(s.gravity / 9.81)
 }
 

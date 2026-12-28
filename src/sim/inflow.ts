@@ -5,6 +5,9 @@ import type { Settings } from './settings'
 // at the same headroom as the flow control.
 export function riverSupply(s: Settings) {
   if (!s.riverEnabled || !s.riverLinked) return s.flow
+  // flowFor below inverts the ratio to the 3.15 m² reference area. At the
+  // 24 m³/s cap, several settings can supply the same flow. The inverse
+  // then gives the setting that just reaches the cap.
   return Math.min(24, (s.flow * s.riverWidth * s.riverDepth * s.riverSpeed) / (4.2 * 0.75 * syrupDrag(s)))
 }
 

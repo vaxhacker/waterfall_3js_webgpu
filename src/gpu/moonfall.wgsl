@@ -4,9 +4,14 @@
 struct Look {
   cut: vec4f,
   // Moonlight, then the seconds the water has fallen.
-  moon: vec3f, time: f32,
-  mist: f32, bow: f32, glint: f32, spare: f32,
+  moon: vec3f,
+  time: f32,
+  mist: f32,
+  bow: f32,
+  glint: f32,
+  spare: f32,
 }
+
 @group(0) @binding(2) var<uniform> look: Look;
 
 // Where things are in a still, as in exampleFalls of moon-optics.ts.
@@ -15,13 +20,17 @@ const foot = 0.693;
 const middle = 0.5;
 const shape = 1.7778;
 
-fn linear3(c: vec3f) -> vec3f { return pow(max(c, vec3f(0.)), vec3f(2.2)); }
+fn linear3(c: vec3f) -> vec3f {
+  return pow(max(c, vec3f(0.)), vec3f(2.2));
+}
+
 fn still(at: vec2f, row: f32) -> vec3f {
   // A wide window sees a little past the sides, where the rocks are mirrored.
   let across = 1. - abs(1. - abs(at.x));
   let uv = clamp(vec2f(across, at.y), vec2f(0.001), vec2f(0.999));
   return textureSampleLevel(picture, linear, vec2f(uv.x, (uv.y + row) / 3.), 0.).rgb;
 }
+
 // Whole numbers, because cells share their corners: with fractions some cards
 // round the same corner two ways, and the water tears. The pattern repeats
 // after 256 cells, so the clock can start over without a jump.
@@ -32,23 +41,31 @@ fn hash(p: vec2f) -> f32 {
   n = n ^ (n >> 12u);
   return f32(n & 0xffffffu) / 16777216.;
 }
-fn square(x: f32) -> f32 { return x * x; }
+
+fn square(x: f32) -> f32 {
+  return x * x;
+}
+
 fn noise(p: vec2f) -> f32 {
   let i = floor(p);
   let f = fract(p);
   let u = f * f * (3. - 2. * f);
-  return mix(mix(hash(i), hash(i + vec2f(1., 0.)), u.x), mix(hash(i + vec2f(0., 1.)), hash(i + 1.), u.x), u.y);
+  return
+    mix(mix(hash(i), hash(i + vec2f(1., 0.)), u.x), mix(hash(i + vec2f(0., 1.)), hash(i + 1.), u.x), u.y);
 }
+
 fn cloud(p: vec2f) -> f32 {
   return .53 * noise(p) + .27 * noise(p * 2. + 7.3) + .13 * noise(p * 4. + 19.6) + .07 * noise(p * 9. + 41.2);
 }
+
 // The still in both lights.
 fn lit(at: vec2f) -> vec3f {
   let night = linear3(still(at, 0.));
   return night + max(vec3f(0.), linear3(still(at, 1.)) - night) * look.moon;
 }
 
-@fragment fn fragment(p: Point) -> @location(0) vec4f {
+@fragment
+fn fragment(p: Point) -> @location(0) vec4f {
   var at = look.cut.xy + (p.uv - .5) * look.cut.zw;
   let t = look.time;
   // The pool moves in low waves that grow toward the viewer.
@@ -86,14 +103,20 @@ fn lit(at: vec2f) -> vec3f {
   if (abs(across) < 1.6) {
     let hue = clamp(.5 - .5 * across, 0., 1.);
     let band = exp(-across * across * 1.9);
-    let spectrum = clamp(vec3f(1.5 - abs(hue - .1) * 3.4, 1.4 - abs(hue - .47) * 3.6, 1.45 - abs(hue - .87) * 3.2), vec3f(0.), vec3f(1.));
+    let spectrum =
+      clamp(
+        vec3f(1.5 - abs(hue - .1) * 3.4, 1.4 - abs(hue - .47) * 3.6, 1.45 - abs(hue - .87) * 3.2),
+        vec3f(0.),
+        vec3f(1.),
+      );
     let faint = smoothstep(.6, .22, abs(spot.x)) * (.6 + .4 * drift);
     // The eye sees most of a moonbow as white.
     c += mix(vec3f(.8, .95, 1.2), spectrum, .58) * light * band * faint * look.bow * .06;
   }
 
   // Glint: broken light on the water under the moon.
-  let wave = noise(vec2f(at.x * 95., at.y * 330. - t * 1.7)) * noise(vec2f(at.x * 41. + t * .5, at.y * 190. + t * .9));
+  let wave =
+    noise(vec2f(at.x * 95., at.y * 330. - t * 1.7)) * noise(vec2f(at.x * 41. + t * .5, at.y * 190. + t * .9));
   let road = exp(-square(spot.x / (.07 + .36 * near))) * smoothstep(.015, .07, spot.y);
   c += look.moon * road * smoothstep(.34, .72, wave) * look.glint * vec3f(.3, .4, .56);
 
