@@ -12,11 +12,12 @@ const { outputFiles } = await build({
       export { laterDefaults } from './src/sim/later-settings'
       export { channelIds, deviceKeys } from './src/sim/insert-design'
       export { spaceDefaults } from './src/sim/space-design'
+      export { studioAdditions } from './src/sim/studio-additions'
     `,
   },
   bundle: true, write: false, format: 'esm', platform: 'node', minify: true,
 })
-const { createLeakyPipe, droplet, controls, defaults, laterDefaults, leakyPipePresets, channelIds, deviceKeys, spaceDefaults } =
+const { createLeakyPipe, droplet, controls, defaults, laterDefaults, leakyPipePresets, channelIds, deviceKeys, spaceDefaults, studioAdditions } =
   await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
 
 test('the silent valve and its whole strip come after the released settings', () => {
@@ -29,7 +30,7 @@ test('the silent valve and its whole strip come after the released settings', ()
   assert.equal(extra.size, effects.length)
   for (const table of [controls, defaults]) {
     const keys = Object.keys(table)
-    const added = keys.filter(key => key.includes('LeakyPipe') && !extra.has(key))
+    const added = keys.filter(key => key.includes('LeakyPipe') && !extra.has(key) && !studioAdditions.has(key))
     assert.ok(added.length > 6)
     // Preserve the earlier 1.16 control positions, including the Monolith.
     const start = keys.indexOf('slabRate') + 1
@@ -47,6 +48,22 @@ test('the silent valve and its whole strip come after the released settings', ()
       assert.ok(Object.hasOwn(defaults, key), key)
       assert.equal(laterDefaults[key], defaults[key], key)
     }
+  }
+})
+
+test('studio extensions stay together after Octopus, including later Leaky Pipe controls', () => {
+  const studio = [...studioAdditions.keys()]
+  assert.ok(studio.some(key => key.includes('LeakyPipe')))
+  for (const table of [controls, defaults]) {
+    const keys = Object.keys(table)
+    const last = table === controls ? 'octopusInput' : Object.hasOwn(defaults, 'explorerFolders') ? 'explorerFolders' : 'octopus'
+    const start = keys.indexOf(last) + 1
+    assert.ok(start > 0)
+    assert.deepEqual(keys.slice(start, start + studio.length), studio)
+  }
+  for (const [key, value] of studioAdditions) {
+    assert.equal(defaults[key], value, key)
+    assert.equal(laterDefaults[key], value, key)
   }
 })
 
