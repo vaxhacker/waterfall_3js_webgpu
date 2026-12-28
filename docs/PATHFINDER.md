@@ -26,7 +26,7 @@ While you fly, the pilot layout takes over the controller. **Test** and **Learn*
 | Action | Keyboard | Standard gamepad |
 | --- | --- | --- |
 | Move | W A S D | Left stick |
-| Look | Arrows | Right stick |
+| Look left and right, pitch up and down | Arrows | Right stick |
 | Descend / climb | Q / E | LT / RT |
 | Bank | Z / X | LB / RB |
 | Zoom in / out | = / − | D-pad up / down |

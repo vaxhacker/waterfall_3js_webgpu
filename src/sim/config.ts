@@ -621,6 +621,7 @@ export function sceneJSON(
       target: camera.target.toArray(),
       yaw: camera.yaw % (2 * Math.PI),
       pitch: camera.pitch,
+      ...(camera.lookPitch && { lookPitch: camera.lookPitch }),
       radius: camera.radius,
       auto: camera.auto,
       clock: camera.clock,
@@ -732,6 +733,7 @@ export function restoreScene(text: string, camera: CameraRig, sim: Simulation) {
   const view = {
     yaw: number(c.yaw),
     pitch: number(c.pitch, -0.55, 1.54),
+    lookPitch: number(c.lookPitch ?? 0, -Math.PI / 2, Math.PI / 2),
     radius: number(c.radius, 0.45, 37),
     target: vec(c.target),
     auto: flag(c.auto),

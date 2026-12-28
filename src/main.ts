@@ -658,6 +658,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     const dt = Math.min(.1, Math.max(0, (now - this.lastInput) / 1000))
     this.lastInput = now
     const { devices, lab } = this
+    if (devices.triggers.connected) devices.feedback(lab.camera.radius, !!this.controlsBlocked)
     const pilot = this.currentPilot
     if (pilot) {
       if (this.controlsBlocked) return this.clearKeys()
@@ -2477,6 +2478,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
   }
   override disconnectedCallback() {
     super.disconnectedCallback()
+    void this.devices.triggers.disconnect()
     this.agentTools?.abort()
     this.broadcast.stop()
     this.broadcast.removeEventListener('change', this.keepScene)

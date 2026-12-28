@@ -10,6 +10,20 @@ If a gamepad is missing, check **Enable gamepads** and try the simulator directl
 
 After connecting or returning to the tab, center each held stick before steering. Rolling it into a different direction keeps the whole stick disarmed until it returns to the dead zone. Other controls stay available.
 
+## Pitch and orbit
+
+Hold **D-pad up** or **D-pad down** to tilt the main camera in place. Release to keep the angle. **B / Circle** resets the shot. The right stick still orbits the falls. To put pitch on a stick, assign **Pitch up** and **Pitch down** to its two vertical directions in **Gamepad**. A custom D-pad layout keeps its assignments.
+
+In [PATHFINDER](PATHFINDER.md#pilot-controls), the right stick looks up and down and the D-pad controls zoom. If a DualSense appears with numbered axes, release the triggers and center both sticks so the app can recognize their layout. For an unrecognized layout, use **Learn** for each direction.
+
+## DualSense adaptive triggers
+
+Open **Gamepad**, choose **Connect DualSense** and select the controller in the browser prompt. This optional feature uses [WebHID](https://developer.chrome.com/docs/capabilities/hid) on a supported desktop browser. It accepts a DualSense or DualSense Edge with USB or Bluetooth output reports. If access fails, try a USB data cable. The ordinary controls work independently of this permission.
+
+Choose **Light**, **Medium** or **Firm** for L2 and R2. Resistance builds as you pull. With the standard zoom bindings, L2 stiffens near the widest view and R2 near the closest. In flight the triggers keep their progressive feel while controlling descent and climb.
+
+**Test**, **Learn** in KEYBINDINGZ and leaving the tab suspend resistance. Choose **Turn off DualSense resistance** to disconnect the motors. Resetting the layout or disabling gamepads also turns resistance off. Reconnect after reloading the page.
+
 ## Try the mirror
 
 The green LCD strip shows the selected input’s name, percentage and travel. The rows beside it belong to that input. Selecting **A** shows the pause threshold. Selecting **R3** brings back three independent slider routes. Selecting a different input leaves the routes you just viewed intact.
@@ -89,6 +103,7 @@ Choose **All routes** to filter the current layout by input or destination. Sele
 | B / Circle | Reset the camera |
 | X / Square | Freeze and orbit |
 | Y / Triangle | Hide or show the controls |
+| D-pad up / down | Pitch up / down in place |
 | D-pad left / right | Previous / next scene |
 | Start | Open KEYBINDINGZ |
 

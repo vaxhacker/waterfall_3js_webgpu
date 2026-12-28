@@ -61,6 +61,7 @@ export class BindingsStudio extends LitElement {
       if (this.trackInput(input) && this.follow && !this.listening && !this.resetting && !this.editing &&
           !this.moving && !this.all && this.keyboard === input.last.startsWith('key:')) this.selected = input.last
       const next = JSON.stringify([d.revision, d.testing, d.monitor?.app, this.action, input.status, input.last, ...input.levels,
+        d.triggers.status, d.triggers.busy, d.triggers.connected, d.triggers.strength,
         ...input.physical, ...this.routes.map(link => isCommand(link.target) ? d.signal(link) : d.envelope(link))])
       if (next !== previous) this.requestUpdate()
       previous = next
@@ -278,6 +279,7 @@ export class BindingsStudio extends LitElement {
   }
   private mirror() {
     const d = this.devices
+    const triggers = d.triggers
     const selected = this.selected
     const input = this.input
     const level = input.level(selected)
@@ -322,6 +324,21 @@ export class BindingsStudio extends LitElement {
             tip: 'Ignore this much stick travel around the center.',
             change: value => { d.deadZone = value / 100; this.requestUpdate() } })}
           <b>${signalPercent(d.deadZone)}</b></label>
+      </aside>
+      <aside class="triggers">
+        ${triggers.supported ? html`
+          <button ?disabled=${!d.enabled || triggers.busy || this.preview}
+            @click=${() => triggers.connected ? triggers.disconnect() : triggers.connect()}>
+            ${triggers.connected ? 'Turn off DualSense resistance' : 'Connect DualSense'}</button>
+          <label>L2 / R2
+            <select aria-label="Trigger resistance" ?disabled=${!d.enabled}
+              @change=${(event: Event) => triggers.setStrength(Number((event.target as HTMLSelectElement).value))}>
+              ${[2, 4, 6].map((value, i) => html`<option .value=${String(value)} .selected=${triggers.strength === value}>
+                ${['Light', 'Medium', 'Firm'][i]}</option>`)}
+            </select>
+          </label>
+          <span role="status">${triggers.status}</span>` :
+          'DualSense trigger resistance needs WebHID. Regular controls still work.'}
       </aside>`}
     </div>`
   }

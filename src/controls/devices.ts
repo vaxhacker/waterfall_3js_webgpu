@@ -1,5 +1,6 @@
 import { ExplorerKeys } from './explorer-keys'
-import { Router, type Route, type Target } from './bindings'
+import { DualSenseTriggers } from './dualsense'
+import { Router, route, type Route, type Target } from './bindings'
 import { padChannels, shiftedKeys, sourceLabel, validSource } from './input-names'
 import { defaultDeadZone, defaultProfile, readRoutes, type BindingState, type Profile } from './profiles'
 export { sourceLabel } from './input-names'
@@ -14,6 +15,29 @@ export function keySource(e: KeyboardEvent) {
   return validSource(id) ? id : undefined
 }
 
+// Some drivers identify a DualSense but leave its mapping blank. Only infer
+// axes from a centered pair of sticks and, if present, two released triggers.
+// Keep numbered inputs available for Learn and existing custom routes.
+function sonyAxes(pad: Gamepad, zone: number) {
+  if (pad.mapping || !/DualSense|054c.*(?:0ce6|0df2)/i.test(pad.id)) return
+  const a = pad.axes
+  const centered = (x: number, y: number) => Math.hypot(a[x] ?? 1, a[y] ?? 1) <= zone
+  const released = (n: number) => (a[n] ?? 0) < -.95
+  if (!centered(0, 1)) return
+  if (a.length === 4 && centered(2, 3)) return [0, 1, 2, 3]
+  if (released(3) && released(4) && centered(2, 5)) return [0, 1, 2, 5, 3, 4]
+  if (released(2) && released(5) && centered(3, 4)) return [0, 1, 3, 4, 2, 5]
+  return
+}
+
+function axisLevel(values: Map<string, number>, key: string, value: number, partner: number, deadZone: number) {
+  if (!value) return
+  const size = Math.hypot(value, partner)
+  if (size <= deadZone) return
+  const amount = Math.abs(value) / size * (Math.min(1, size) - deadZone) / (1 - deadZone)
+  values.set(key + (value < 0 ? '-' : '+'), amount)
+}
+
 export function padLevels(pad: Gamepad, deadZone: number) {
   const prefix = pad.mapping === 'standard' ? 'pad:' : 'raw:'
   const values = new Map<string, number>()
@@ -24,11 +48,8 @@ export function padLevels(pad: Gamepad, deadZone: number) {
   // A standard stick is a single vector. Keep its angle across the dead
   // zone and cap diagonal travel at the same speed as straight travel.
   pad.axes.forEach((value, i) => {
-    if (!value) return
-    const size = pad.mapping === 'standard' && i < 4 ? Math.hypot(value, pad.axes[i ^ 1] ?? 0) : Math.abs(value)
-    if (size <= deadZone) return
-    const amount = Math.abs(value) / size * (Math.min(1, size) - deadZone) / (1 - deadZone)
-    values.set(`${prefix}a${i}${value < 0 ? '-' : '+'}`, amount)
+    const partner = pad.mapping === 'standard' && i < 4 ? pad.axes[i ^ 1] ?? 0 : 0
+    axisLevel(values, `${prefix}a${i}`, value, partner, deadZone)
   })
   return values
 }
@@ -49,6 +70,7 @@ export interface InputMonitor {
 
 export class Devices extends Router {
   readonly explorer = new ExplorerKeys()
+  readonly triggers = new DualSenseTriggers()
   deadZone = defaultDeadZone
   enabled = true
   status = 'Press a button to connect a gamepad'
@@ -57,7 +79,9 @@ export class Devices extends Router {
   revision = 0
   learn: ((source: string) => void) | undefined
   private readonly down = new Map<string, string>()
-  private readonly seen = new Map<number, { name: string; channels: string[]; blocked: Set<string>; held: Map<string,number> }>()
+  private readonly seen = new Map<number, {
+    name: string; channels: string[]; blocked: Set<string>; held: Map<string,number>; axes?: number[]
+  }>()
   private padSources = new Set<string>()
   // Show the actual position even while a held control waits for neutral.
   readonly physical = new Map<string, number>()
@@ -66,6 +90,15 @@ export class Devices extends Router {
   // readings without feeding its buttons to the scene router a second time.
   delegate?: InputMonitor & { app: string }
   get monitor() { return this.testing || this.learn ? undefined : this.delegate }
+
+  feedback(radius: number, blocked: boolean) {
+    // Only add a stop at the end of zoom travel if the trigger still zooms.
+    const zoom = (button: string, target: Target) => !this.monitor &&
+      this.routes[button]?.some(link => link.target === target && link.amount)
+    const limit = radius >= 33 && zoom('pad:b6', 'farther') ? -1 :
+      radius <= .6 && zoom('pad:b7', 'closer') ? 1 : 0
+    this.triggers.update(blocked || this.testing || !!this.learn, limit)
+  }
 
   private shortcuts?: Map<Target, string>
   shortcut(target: Target) {
@@ -98,9 +131,16 @@ export class Devices extends Router {
     }
     if (raw == null) return
     try {
-      const { routes, deadZone, enabled, explorer } = JSON.parse(raw)
+      const { routes, deadZone, enabled, explorer, pitchLayout } = JSON.parse(raw)
       const valid = readRoutes(routes, current == null)
       if (!valid) throw Error('Invalid bindings')
+      // Before pitch was available, the factory D-pad used only left/right.
+      // Preserve a customized pad and any later explicit unbinds.
+      if (!pitchLayout && !valid['pad:b12'] && !valid['pad:b13'] &&
+          valid['pad:b14']?.[0]?.target === 'previous' && valid['pad:b15']?.[0]?.target === 'next') {
+        valid['pad:b12'] = [route('pitchUp')]
+        valid['pad:b13'] = [route('pitchDown')]
+      }
       delete this.shortcuts
       this.explorer.restore(explorer)
       this.routes = valid
@@ -111,6 +151,7 @@ export class Devices extends Router {
     } catch { this.saveState = 'unreadable' }
   }
   save() {
+    if (!this.enabled) void this.triggers.disconnect()
     this.revision++
     delete this.shortcuts
     this.clear()
@@ -118,7 +159,7 @@ export class Devices extends Router {
     if (this.saveState === 'unreadable') return
     const { routes, deadZone, enabled } = this
     try {
-      localStorage.setItem(storageKey, JSON.stringify({ routes, deadZone, enabled, explorer: this.explorer.layout }))
+      localStorage.setItem(storageKey, JSON.stringify({ routes, deadZone, enabled, explorer: this.explorer.layout, pitchLayout: true }))
       this.saveState = 'saved'
     } catch { this.saveState = 'unavailable' }
   }
@@ -142,6 +183,7 @@ export class Devices extends Router {
     this.save()
   }
   reset() {
+    void this.triggers.disconnect()
     // The editor confirms before replacing both keyboard and gamepad routes.
     this.saveState = 'defaults'
     this.explorer.reset()
@@ -193,7 +235,7 @@ export class Devices extends Router {
 
   /** Standard pads share a layout. Unmapped devices get a separate bank
    * of numbered channels. Never fire a button held on connect or refocus. */
-  poll(pads: readonly (Gamepad | null)[]) {
+  poll(pads: readonly (Gamepad | null)[], assignments?: ReadonlyMap<string, string>) {
     if (!this.seen.size && !pads.some(pad => pad?.connected)) {
       this.status = 'Press a button to connect a gamepad'
       return
@@ -220,6 +262,22 @@ export class Devices extends Router {
           blocked: new Set([...values.keys()].map(controlFor)), held: values,
         }
         this.seen.set(pad.index, connection)
+      }
+      if (!pad.mapping && !this.learn) {
+        const axes = connection.axes ?? sonyAxes(pad, this.deadZone)
+        if (axes) {
+          connection.axes = axes
+          for (const [i, axis] of axes.entries()) {
+            const negative = `raw:a${axis}-`, positive = `raw:a${axis}+`
+            if (this.routes[negative] || this.routes[positive] ||
+                assignments?.has(negative) || assignments?.has(positive)) continue
+            const value = pad.axes[axis]
+            if (value === undefined) continue
+            if (i >= 4) {
+              if (value > -.95) values.set(`pad:b${i + 2}`, (value + 1) / 2)
+            } else axisLevel(values, `pad:a${i}`, value, pad.axes[axes[i ^ 1] ?? i] ?? 0, this.deadZone)
+          }
+        }
       }
       connection.held = values
       const { blocked } = connection
