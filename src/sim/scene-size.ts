@@ -1,3 +1,6 @@
+/** Longest edge of an automatic Low view before adaptive scaling. */
+export const lowAutoEdge = 1100
+
 /**
  * The size of the picture that is drawn before it is scaled up to the screen.
  */
