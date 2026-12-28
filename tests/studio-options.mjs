@@ -28,7 +28,10 @@ export async function checkStudioOptions(page) {
         try {
           await el.updateComplete
           const root = el.shadowRoot
-          const menu = root.querySelector('select')
+          const choice = root.querySelector('flow-select')
+          await choice?.updateComplete
+          const menu = choice?.shadowRoot.querySelector('select') ?? root.querySelector('select')
+          const live = root.querySelector('dl dd')?.textContent
           const routes = root.querySelector('parameter-routes')
           if (!menu || !routes) throw new Error(name + ' missing menu or routes for ' + field)
           await routes.updateComplete
@@ -38,7 +41,7 @@ export async function checkStudioOptions(page) {
           const options = Array.from(menu.options, x => x.textContent.trim())
           const pin = root.querySelectorAll('button.pin')
           pin[0]?.click()
-          results.push({ name, field, expected, pick, options, start, pins, edits, pinCount: pin.length,
+          results.push({ name, field, expected, pick, options, start, live, pins, edits, pinCount: pin.length,
             mask: routes.mask, param: routes.param, overflow: el.scrollWidth - el.clientWidth })
         } finally {
           el.remove()
@@ -52,6 +55,7 @@ export async function checkStudioOptions(page) {
     const info = JSON.stringify(row)
     assert.equal(row.options[row.pick], row.expected, info)
     assert.equal(row.start, 0, info)
+    if (row.name === 'setting-about') assert.equal(row.live, row.expected, info)
     assert.equal(row.pinCount, 1, info)
     assert.equal(row.mask, 1, info)
     assert.equal(row.param, row.field, info)

@@ -94,12 +94,15 @@ export class SettingAbout extends SettingsPanel {
   protected override render() {
     const { field, base, origin, tags, change, label } = this
     const movers = moversOf(base, field)
+    const reading = this.settings[field]
+    const live = reading !== base[field] && typeof reading === 'number' ? studioValue(field, Math.round(reading)) : undefined
     return html`<small class="place" dir="auto">${appPath(inspectorPath(field, base.riverLinked, base.riverEnabled))}</small>
       <header><h3 tabindex="-1">${label}</h3>${isChoice(field) || isSwitch(field) || studioOptions(field as Parameter) ? nothing : this.pin(field, label)}</header>
       ${settingPlace(field, base).window === 'explorer' ? nothing : html`<setting-jump .field=${field} .scene=${base} .label=${label}></setting-jump>`}
       <p>${advice[field]}</p>
       ${this.editor()}
-      <dl><dt>This scene</dt><dd>${studioValue(field, origin[field]) ?? displayValue(field, origin[field])}</dd>
+      <dl>${live ? html`<dt>Live</dt><dd>${live}</dd>` : nothing}
+        <dt>This scene</dt><dd>${studioValue(field, origin[field]) ?? displayValue(field, origin[field])}</dd>
         <dt>Default</dt><dd>${studioValue(field, defaults[field]) ?? displayValue(field, defaults[field])}</dd></dl>
       ${change ? html`<button type="button" class="back" @click=${this.reset}>${icon('reset', 14)}
         ${change.was === change.now ? 'Restore its automation' : `Back to ${change.was}`}</button>` : nothing}
