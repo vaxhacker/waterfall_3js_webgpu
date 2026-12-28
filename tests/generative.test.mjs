@@ -136,3 +136,56 @@ test('minified worklet captures local input and sustains only wet spectral energ
   processor.port.onmessage({ data: 'close' })
   assert.equal(processor.process([], [[]]), false)
 })
+
+test('frozen collision readout uses the recorded phrase, including skips and actual length', () => {
+  const capture = { ...s, audioTekherGate: 100, audioTekherLength: 4 }
+  const held = { ...s, audioTekherLoop: m.freezeTekher(capture), audioTekherLength: 32, audioTekherGate: 0 }
+  assert.equal(m.nextCollision(held, 1), 4)
+  assert.equal(m.nextCollision(held, 15), 16)
+  assert.equal(m.nextCollision({ ...s, audioTekherLoop: m.freezeTekher({ ...s, audioTekherGate: 0 }) }, 1), undefined)
+})
+
+test('full Area blend silences the frozen return without clearing a held capture', async () => {
+  const bus = () => ({ gain: {}, connect: node => node, disconnect() {} })
+  const set = (param, value) => { param.value = value }
+  const ctx = {
+    currentTime: 0, sampleRate: 32000, audioWorklet: { addModule: async () => {} },
+    createConstantSource: () => ({ ...bus(), offset: {}, start() {}, stop() {} }),
+    createConvolver: bus,
+    createBuffer: (channels, size) => {
+      const data = Array.from({ length: channels }, () => new Float32Array(size))
+      return { length: size, numberOfChannels: channels, getChannelData: i => data[i] }
+    },
+  }
+  const previous = globalThis.AudioWorkletNode
+  const messages = [], controller = new AbortController()
+  let unit
+  globalThis.AudioWorkletNode = class {
+    constructor() { unit = this }
+    port = { postMessage: msg => messages.push(msg), close() {} }
+    connect(node) { this.output = node }
+    disconnect() {}
+  }
+  try {
+    const direct = bus(), primary = bus()
+    const update = m.evolvingIR({ ctx, gain: bus, set, initialize: set }, bus(), primary, bus(),
+      bus(), bus(), direct, bus(), () => assert.fail('expected live input'), controller.signal)
+    const patch = { ...s, audioIRMode: 2, audioIRMorph: 100, audioIRHold: 1, audioIRFreeze: 1 }
+    await update(patch, 1)
+    unit.port.onmessage({ data: [Float32Array.of(.5), Float32Array.of(-.5)] })
+    assert.equal(primary.gain.value, 0)
+    await update(patch, 0)
+    assert.equal(direct.gain.value, 1)
+    assert.equal(unit.output.gain.value, 0)
+    await update(patch, 1)
+    assert.equal(primary.gain.value, 0, 'original captured impulse is still available')
+    assert.equal(unit.output.gain.value, 1)
+    assert.deepEqual(messages, [{ live: true, hold: true, freeze: true }])
+    await update({ ...patch, audioIRMode: 0 }, 0)
+    assert.deepEqual(messages.at(-1), { live: false, hold: false, freeze: false })
+  } finally {
+    controller.abort()
+    if (previous === undefined) delete globalThis.AudioWorkletNode
+    else globalThis.AudioWorkletNode = previous
+  }
+})

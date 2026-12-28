@@ -1,6 +1,6 @@
 import { inputDispatcher } from '../controls/input-dispatcher'
 import { guard } from 'lit/directives/guard.js'
-import { dialNumber } from './setting-step'
+import { clockRatio, dialNumber } from './setting-step'
 import { indexedSelect, selectField } from './select-field'
 import { logarithmicDial } from '../sim/dials'
 import { findMarks, type ControlMarks } from './control-marks'
@@ -33,7 +33,7 @@ import { foundation } from './foundation'
 import { LitElement, html, nothing, type TemplateResult, type PropertyDeclarations, type PropertyValues } from 'lit'
 import { advice } from './advice'
 import { displayValue } from './parameter-help'
-import { controls, defaults, palette, themes, type Parameter, type Settings } from '../sim/settings'
+import { controls, defaults, lfoDials, palette, themes, type Parameter, type Settings } from '../sim/settings'
 import { assignable } from '../sim/modulation'
 import { onlyMovesWithScene } from '../sim/slides'
 import { icon, type Icon } from './icons'
@@ -131,20 +131,21 @@ export class FlowSlider extends ParameterRoutes {
     const step = count ? 1 / count : fine, min = count ? Math.ceil(low * count) / count : low
     const label = this.label ?? name
     const value = this.hand.value ?? this.value
-    const log = logarithmicDial(this.param)
-    const fraction = (v: number) => log ? Math.log(v / min) / Math.log(max / min) : (v - min) / (max - min)
+    const division = this.rotary && controls[this.param] === lfoDials.division
+    const logSteps = division ? Math.log2(max / min) : logarithmicDial(this.param) ? 1000 : 0
+    const fraction = (v: number) => logSteps ? Math.log(v / min) / Math.log(max / min) : (v - min) / (max - min)
     const pct = fraction(value)
     const digits = String(fine).split('.')[1]?.length ?? 0
-    const words = (amount: number) => amount < 0 && (this.param === 'diveShafts' || this.param === 'diveParticles')
+    const words = (amount: number) => division ? clockRatio(amount) : amount < 0 && (this.param === 'diveShafts' || this.param === 'diveParticles')
       ? 'Linked' : dialNumber(this.param, amount, digits) + (unit === '%' || unit === '×' ? '' : ' ') + unit
     const display = this.text ?? words(value)
     const live = this.live === undefined || this.hand.value !== undefined ? undefined : words(this.live)
     const set = (event: Event) => {
       const x = (event.target as HTMLInputElement).valueAsNumber
-      const next = Number((log ? min * (max / min) ** (x / 1000) : x).toFixed(digits))
+      const next = Number((logSteps ? min * (max / min) ** (x / logSteps) : x).toFixed(digits))
       // One notch of a logarithmic slider can be finer than its step. An
       // arrow key must still move it.
-      const way = log && next === value ? this.arrow : 0
+      const way = logSteps && next === value ? this.arrow : 0
       const tuned = Number(Math.max(min, Math.min(max, next + way * step)).toFixed(digits))
       this.hand.move(tuned)
       emit(this, 'tune', { [this.param]: tuned })
@@ -163,7 +164,7 @@ export class FlowSlider extends ParameterRoutes {
       ? `${description} Drag up or right. Hold Shift for fine changes. Double-click to ${isMacro(this.param) ? 'center' : 'reset'}.`
       : resets ? `${description} Double-click to center.` : description
     const start = (e: PointerEvent) => {
-      const position = log ? (v: number) => Math.round(fraction(v) * 1000) : (e.currentTarget as HTMLInputElement).valueAsNumber
+      const position = logSteps ? (v: number) => Math.round(fraction(v) * logSteps) : (e.currentTarget as HTMLInputElement).valueAsNumber
       this.hand.press(e, value, turning ? position : undefined)
     }
     const wheel = (e: WheelEvent) => this.hand.wheel(e)
@@ -171,12 +172,13 @@ export class FlowSlider extends ParameterRoutes {
         part="track"
         id="v"
         type="range"
-        min=${log ? 0 : min}
-        max=${log ? 1000 : max}
-        step=${log ? 1 : step}
-        .value=${String(log ? Math.round(pct * 1000) : value)}
+        min=${logSteps ? 0 : min}
+        max=${logSteps || max}
+        step=${logSteps ? 1 : step}
+        .value=${String(logSteps ? Math.round(pct * logSteps) : value)}
         aria-label=${this.caption ? label : nothing}
-        aria-valuetext=${this.hand.value === undefined ? display : display + ' · Manual hold'}
+        aria-valuetext=${division ? value + (value === 1 ? ' beat' : ' beats') + ' per cycle' :
+          this.hand.value === undefined ? display : display + ' · Manual hold'}
         ?disabled=${!!this.idleHint}
         data-tip=${this.idleHint ?? hint}
         aria-description=${this.idleHint ?? (live === undefined ? hint : `Saved ${display}. Live ${live}. ${hint}`)}
@@ -185,9 +187,15 @@ export class FlowSlider extends ParameterRoutes {
         @pointerdown=${start}
         @keydown=${inputDispatcher.focused((e: KeyboardEvent) => {
           if (!this.hand.key(e, value)) return
-          if (log) this.arrow = /^Arrow(Righ|U)/.test(e.key) ? 1 : e.key.startsWith('Arrow') ? -1 : 0
+          // After exact entry between stops, use the next stop in
+          // the requested direction, even when the nearest is behind it.
+          if (division && e.key.startsWith('Arrow')) {
+            const input = e.currentTarget as HTMLInputElement
+            input.valueAsNumber = /^Arrow(Righ|U)/.test(e.key) ? Math.floor(pct * logSteps + 1e-9) : Math.ceil(pct * logSteps - 1e-9)
+          }
+          if (logSteps) this.arrow = /^Arrow(Righ|U)/.test(e.key) ? 1 : e.key.startsWith('Arrow') ? -1 : 0
         })}
-        @keyup=${inputDispatcher.focused(log ? (e: KeyboardEvent) => { if (e.key.startsWith('Arrow')) this.arrow = 0 } : nothing)}
+        @keyup=${inputDispatcher.focused(logSteps ? (e: KeyboardEvent) => { if (e.key.startsWith('Arrow')) this.arrow = 0 } : nothing)}
         @focus=${this.focused}
         @blur=${this.focused}
         @pointermove=${turning ? (e: PointerEvent) => this.hand.turn(e) : nothing}

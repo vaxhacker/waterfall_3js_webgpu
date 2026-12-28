@@ -8,7 +8,7 @@ export type VoiceId =
   'Steel' | 'Didgeridoo' | 'Rainmaker' | 'Tekher' | 'Spirit' | 'Sankyoku' | 'Brin' | 'City' | 'Apollo' | 'Scripture' |
   'PanFord' | 'Wf2080' | 'Wf33' | 'LeakyPipe'
 /** A monitor can observe a generative source without accepting note input. */
-export type MonitoredVoice = VoiceId | 'Chant' | 'Synth' | 'Strata'
+export type MonitoredVoice = VoiceId | 'Chant' | 'Synth' | 'Strata' | 'BeatDevil'
 export type VoiceNodes = ReturnType<typeof audioNodes>
 export interface VoiceReading {
   /** AudioContext time in seconds. Drawing code may sample this without starting playback. */
@@ -19,6 +19,7 @@ export interface VoiceReading {
   note?: number
   level?: number
   /** Optional coordinates in the voice's own units. */
+  beats?: readonly import('./beat-devil').BeatStep[]
   memory?: readonly import('./tekher-pattern').MemoryCell[]
   points?: ReadonlyArray<readonly [number, number]>
 }
@@ -34,6 +35,8 @@ export interface InstrumentVoice {
   /** The listener has just switched it on. Start from the first note, now.
    * False while it is silent. */
   begin?(): boolean
+  /** Last scheduled drum decision, including a rest. No analyser read. */
+  readonly lastStep?: import('./tekher-pattern').MemoryCell | undefined
   read?(): VoiceReading | undefined
   silence(): void
   close(): void

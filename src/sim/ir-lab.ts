@@ -67,7 +67,7 @@ export function evolvingIR(nodes: Rack, source: AudioNode, primary: GainNode, mo
     levelOf(primary, 1 - mix)
     levelOf(moving, 1 - mix)
     levelOf(secondary, level * mix)
-    const active = !!processor && !!mode
+    const active = !!processor && !!mode && level > 0
     levelOf(direct, active ? 0 : 1)
     levelOf(processed, active ? 1 : 0)
   }
@@ -87,7 +87,7 @@ export function evolvingIR(nodes: Rack, source: AudioNode, primary: GainNode, mo
     else fading.set(old, afterFade(ctx, .2, () => dispose(old)))
   }
   function refresh() {
-    if (!impulse || !mode || signal.aborted || (current && ctx.currentTime < next)) return
+    if (!impulse || !mode || !level || signal.aborted || (current && ctx.currentTime < next)) return
     if (!changed && !grain) return
     const response = cutImpulse(ctx, impulse, position, grain, ++generation * 7919)
     const convolver = ctx.createConvolver()
@@ -167,9 +167,14 @@ export function evolvingIR(nodes: Rack, source: AudioNode, primary: GainNode, mo
   }, { once: true })
 
   return (s: ReverbSettings, amount: number) => {
-    const nextMode = amount ? Math.round(s.audioIRMode) : 0
+    const selected = Math.round(s.audioIRMode)
+    const hold = s.audioIRHold >= .5, freeze = s.audioIRFreeze >= .5
+    // Moving Area blend all the way to the geometry mutes the room.
+    // Keep an existing latch until release or an explicit mode change.
+    const latched = mode === selected && (freeze || (mode === 2 && hold))
+    const nextMode = amount || latched ? selected : 0
     const index = nextMode === 1 ? Math.round(s.audioIRTarget) : -1
-    const live = nextMode === 2, hold = s.audioIRHold >= .5, freeze = s.audioIRFreeze >= .5
+    const live = nextMode === 2
     level = amount
     morph = s.audioIRMorph / 100
     if (nextMode !== mode || index !== target) {

@@ -6,6 +6,8 @@ import { type Broadcast, BroadcastWatch } from './broadcast'
 import './audio-fader'
 import { emit } from './events'
 import { foundation } from './foundation'
+import { RotaryDrag } from './rotary'
+import rotary from './styles/rotary.css'
 import styles from './styles/volume-panel.css'
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value))
@@ -13,8 +15,9 @@ const clamp = (value: number, min: number, max: number) => Math.min(max, Math.ma
 /** The Mixer's master fader beside the button that opened it. The press
  * that opens the panel can slide straight on to set the level. */
 export class VolumePanel extends LitElement {
-  static override styles = [...foundation, styles]
+  static override styles = [...foundation, rotary, styles]
   static override properties = { broadcast: { attribute: false }, value: { type: Number }, muted: { type: Boolean } }
+  private readonly pitch = new RotaryDrag()
   private readonly tuning = watchTuning(this)
   declare value: number
   declare muted: boolean
@@ -65,6 +68,7 @@ export class VolumePanel extends LitElement {
 
   readonly close = () => {
     if (!this.listeners) return
+    this.pitch.end()
     this.listeners.abort()
     this.listeners = this.slide = undefined
     const focused = !!this.shadowRoot?.activeElement
@@ -148,6 +152,9 @@ export class VolumePanel extends LitElement {
   }
 
   protected override render() {
+    const hz = this.tuning()
+    const turn = 270 * (hz - lowestA) / (highestA - lowestA)
+    const reset = () => saveTuning(standardA)
     const air = this.broadcast
     const show = air && (air.active || air.previewing)
     const level = show ? air.streamLevel : undefined
@@ -163,13 +170,29 @@ export class VolumePanel extends LitElement {
         <span class="state send">${air?.sound && level > 0 ? 'Stream' : 'Stream muted'}</span>
       ` : nothing}
       <div class="reference" data-tip="Tune all pitched instruments together on this device. Saved scenes keep their original pitches.">
-        <label>Concert A
-          <span><input type="number" aria-label="Concert A in Hz" inputmode="decimal" required
-            min=${lowestA} max=${highestA} step="0.1" .value=${String(this.tuning())}
-            @change=${this.commitPitch} @blur=${this.commitPitch} @keydown=${this.pitchKey}> Hz</span>
-        </label>
-        <button type="button" aria-label="Reset concert A to 440 Hz" @click=${() => saveTuning(standardA)}>Reset 440</button>
+        <button type="button" aria-label="Reset concert A to 440 Hz" data-tip="Reset concert A to 440 Hz" @click=${reset}>440</button>
+        <div class="rotor" style=${`--turn:${turn}deg`}>
+          <span class="wheel"></span>
+          <input type="range" aria-label="Concert A" min=${lowestA} max=${highestA} step="0.1"
+            .value=${String(hz)} aria-valuetext=${hz + ' Hz'}
+            data-tip="Drag up or right to tune. Hold Shift for fine changes. Double-click to reset to 440 Hz."
+            @pointerdown=${(e: PointerEvent) => this.pitch.start(e, this.tuning(), () => {
+              this.renderRoot.querySelector<HTMLInputElement>('input[type=number]:focus')?.blur()
+              return this.tuning()
+            })}
+            @pointermove=${(e: PointerEvent) => this.pitch.move(e)}
+            @pointerup=${(e: PointerEvent) => { this.pitch.move(e); this.pitch.end(e) }}
+            @lostpointercapture=${(e: PointerEvent) => this.pitch.end(e)}
+            @wheel=${(e: WheelEvent) => this.pitch.wheel(e)}
+            @input=${(e: Event) => saveTuning((e.currentTarget as HTMLInputElement).valueAsNumber)}
+            @dblclick=${reset}>
+        </div>
+        <div class="limits" aria-hidden="true"><span>${lowestA}</span><span>${highestA}</span></div>
+        <label><input type="number" aria-label="Concert A in Hz" inputmode="decimal" required
+          min=${lowestA} max=${highestA} step="0.1" .value=${String(hz)}
+          @change=${this.commitPitch} @blur=${this.commitPitch} @keydown=${this.pitchKey}> Hz</label>
       </div>
+      <span class="state pitch-label">Concert A</span>
       ${show ? html`<div class="stream">
         <label><input type="checkbox" .checked=${!split}
           @change=${(e: Event) => air.setStreamLevel((e.target as HTMLInputElement).checked ? undefined : muted ? 0 : this.value)}>Link stream volume</label>

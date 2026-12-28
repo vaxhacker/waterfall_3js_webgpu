@@ -11,6 +11,14 @@ function counters(s: TekherDesign) {
 /** Both counters address absolute sixteenths. Seeking or re-opening a
  * voice mid-cue needs no random generator history and never resets A. */
 export function nextCollision(s: TekherDesign, from: number) {
+  if (s.audioTekherLoop) {
+    const loop = frozenSteps(s.audioTekherLoop)
+    for (let k = from; k < from + loop.length; k++) {
+      const hit = loop[k % loop.length]!
+      if (hit.bass && hit.accent && hit.count > 0) return k
+    }
+    return undefined
+  }
   const { a, b, shift } = counters(s)
   // A meeting requires ka = shift + jb for integers k and j. This is possible
   // exactly when gcd(a,b) divides shift. Periods 6 and 8 never meet with an odd
@@ -71,6 +79,22 @@ export function readTekherLoop(text: unknown): TekherStep[] {
   })
 }
 
+// A held strip can be drawn every frame and used by multiple drum hits.
+// Keep just the last decoded pattern. Never mutate its cells.
+let lastLoop = ''
+let held: TekherStep[] = []
+function frozenSteps(text: string) {
+  if (text !== lastLoop) {
+    held = readTekherLoop(text).map(cell => Object.freeze(cell))
+    lastLoop = text
+  }
+  return held
+}
+
+export function tekherLoopLength(s: TekherDesign) {
+  return s.audioTekherLoop ? frozenSteps(s.audioTekherLoop).length : lengthOf(s)
+}
+
 export type MemoryCell = { at: number; event: TekherStep; seed: number }
 
 export function freezeTekher(s: TekherDesign, heard: readonly MemoryCell[] = []) {
@@ -85,7 +109,7 @@ export function freezeTekher(s: TekherDesign, heard: readonly MemoryCell[] = [])
 
 export function tekherStep(s: TekherDesign, step: number, prior?: MemoryCell): TekherStep {
   if (s.audioTekherLoop) {
-    const loop = readTekherLoop(s.audioTekherLoop)
+    const loop = frozenSteps(s.audioTekherLoop)
     return loop[step % loop.length]!
   }
   if (!s.audioTekherMemory) return freshStep(s, step)

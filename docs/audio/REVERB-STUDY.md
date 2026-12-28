@@ -29,7 +29,7 @@ With **IR position** and **IR granulation** at zero you hear the full second imp
 
 **Live capture** replaces the second space with successive half-second blocks of this unit’s filtered, pre-delayed stereo input. Silence leaves the last response in place. On Return B this input includes the strips you send there. On a strip insert it comes from that point in its chain. No microphone is opened. **Hold capture** keeps the current response, or waits for the first one. A new hit is needed to hear it. Switching the mode off discards the capture.
 
-**Spectral freeze** holds the wet output across both channels. Release it to fade back to the running reverb. Capture and spectral freeze require AudioWorklet. Without it the library blend still works and Live capture leaves the primary space audible. Only settings travel with a scene or link. Captured sound and frozen spectra stay in memory.
+**Spectral freeze** holds the wet output across both channels. Release it to fade back to the running reverb. Turning Area blend to 100% temporarily silences the frozen return. Turn it back down to hear the held spectrum or use the captured impulse again. Switching Evolving IR off clears both. Capture and spectral freeze require AudioWorklet. Without it the library blend still works and Live capture leaves the primary space audible. Only settings travel with a scene or link. Captured sound and frozen spectra stay in memory.
 
 ## Reading the preview
 

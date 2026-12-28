@@ -1,12 +1,12 @@
 import { html, svg, nothing, type PropertyValues } from 'lit'
 import { guard } from 'lit/directives/guard.js'
 import { keyed } from 'lit/directives/keyed.js'
-import { channels, controls, type Channel, type LfoKey, type Settings } from '../sim/settings'
+import { channels, controls, lfoDials, type Channel, type LfoKey, type Settings } from '../sim/settings'
 import { advice } from './advice'
 import { type Field, lfoColors, SettingsPanel } from './fields'
 import { waveformChoices } from './waveform-choices'
 import './face-picker'
-import { dialNumber } from './setting-step'
+import { clockRatio, dialNumber } from './setting-step'
 import { scope, envelopeScreen } from './lfo-scope'
 import './lfo-patch'
 import { revealSetting } from './reveal'
@@ -90,10 +90,11 @@ export class LfoRack extends SettingsPanel {
     const live = this.live ?? this.settings
     const [, min, max, , unit] = controls[key]
     const mapped = this.settings.routes[key] || this.settings[key] !== live[key]
-    const angle = 270 * (live[key] - min) / (max - min)
-    return html`<div class="knob" style=${mapped ? `--live-turn:${angle}deg` : nothing}>
+    const division = controls[key] === lfoDials.division
+    const angle = 270 * (division ? Math.log(live[key] / min) / Math.log(max / min) : (live[key] - min) / (max - min))
+    return html`<div class="knob" ?data-clock=${division} style=${mapped ? `--live-turn:${angle}deg` : nothing}>
       ${this.guardControls([key, short], () => keyed(key, this.dial(key, short)))}
-      ${mapped ? html`<span class="live" aria-label=${'Live ' + short}>${dialNumber(key, live[key])}${unit}</span>` : nothing}
+      ${mapped ? html`<span class="live" aria-label=${'Live ' + short}>${division ? clockRatio(live[key]) : dialNumber(key, live[key]) + unit}</span>` : nothing}
     </div>`
   }
   private head(id: Channel) {
@@ -126,6 +127,7 @@ export class LfoRack extends SettingsPanel {
     const sync = this.settings[`sync${id}`]
     const shape = this.settings[`shape${id}`]
     const chance = `chance${id}` as const
+    const gate = shape === 'Probability gate' || this.shownChance === chance
     return html`<section class="voice" aria-label=${'LFO ' + id} data-voice=${id} ?data-selected=${this.channel === id} style=${'--signal:' + lfoColors[id]}>
       ${this.guardControls([id], () => this.head(id))}
       <div class="monitor">
@@ -142,18 +144,10 @@ export class LfoRack extends SettingsPanel {
         ${this.knob(sync ? `division${id}` : `rate${id}`, sync ? 'Beats per cycle' : 'Rate')}
         ${this.switch(`envelope${id}`, 'ADSR envelope', 'ADSR')}
       </div>
-      <div class="pair">${this.knob(`depth${id}`)}${this.knob(`phase${id}`)}</div>
-      ${shape === 'Probability gate' || this.shownChance === chance
-        ? html`<div class="gate-chance">${this.knob(chance, 'Gate chance')}</div>` : nothing}
-      ${sync || shape === 'Clock pulse' || shape === 'Probability gate' ? html`
-        <div class="ratios" aria-label=${'LFO ' + id + ' clock ratios'}>
-          ${[.25, .5, 1, 2, 4, 8, 16, 32].map(beats => html`
-            <button aria-pressed=${sync && this.settings[`division${id}`] === beats}
-              aria-label=${'LFO ' + id + ' · ' + beats + ' beats per cycle'}
-              @click=${() => this.tune({ [`sync${id}`]: true, [`division${id}`]: beats })}>
-              ${beats < 1 ? '×' + 1 / beats : beats === 1 ? '1' : '÷' + beats}
-            </button>`)}
-        </div>` : nothing}
+      <div class="pair" ?data-gate=${gate}>
+        ${this.knob(`depth${id}`)}${this.knob(`phase${id}`)}
+        ${gate ? this.knob(chance, 'Gate chance') : nothing}
+      </div>
     </section>`
   }
   private trigger() {

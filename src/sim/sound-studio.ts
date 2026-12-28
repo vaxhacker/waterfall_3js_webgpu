@@ -27,7 +27,7 @@ import { createCarrier } from './carrier'
 import { createTail } from './pan-ford-tail'
 import { bassHeadroom } from './bass-headroom'
 import { createSequencer } from './sequencer'
-import { beatMix } from './beat-devil'
+import { beatMix, type BeatStep, rememberBeat } from './beat-devil'
 import { moodScore } from './mood-score'
 import { chordPitch, overlay } from './mood-design'
 import { echoPlayer } from './echo'
@@ -219,10 +219,12 @@ export function createStudio(
   panFord.output.disconnect()
   panFord.output.connect(bass)
   const headroom = bassHeadroom(nodes, bass, output, destination)
+  const beats: BeatStep[] = []
   const timeline = new PulseClock(({ step, swung, seconds, swing }, clock) => {
     const s = pulseDesign(step, swing)
     instruments.recover(s, step, swung, seconds, clock)
     drumPulse(s, step, swung, seconds, clock)
+    if (s.audioBeatDevil) rememberBeat(beats, s, step, instruments.lastTekher, (clock - swung) / seconds)
   })
   const parts = voiceGuard()
   const instruments = createVoiceRack(nodes, inputs, library.voices, timeline, edge)
@@ -433,6 +435,7 @@ export function createStudio(
     if (s.audioSynth) parts.run('Synth', () => sequencer.pulse(s, step, time, tick))
     if (s.audioPulse) parts.run('Choir and birds', () => soundscape?.pulse(s, step, time))
     drumPulse(s, step, time, tick)
+    if (s.audioBeatDevil) rememberBeat(beats, s, step, instruments.lastTekher)
     if (s.audioBells && (step % 13 === 0 || (j === 6 && Math.random() < 0.5))) parts.run('Bells', () => {
       const ratio = [2, 3, 4.5, 5, 4, 6, 3][Math.floor(step / 13) % 7]!
       const f = chordPitch(s, s.audioRoot * ratio)
@@ -467,7 +470,9 @@ export function createStudio(
       // entrance. Other strips keep their scheduled nodes across a pause.
       for (const p of timeline.resume(clock, origin ?? now)) {
         if (p.step % 16 === 0) padEntry.downbeat(p.time)
-        instruments.pulse(pulseDesign(p.step, p.swing), p.step, p.swung, p.seconds)
+        const score = pulseDesign(p.step, p.swing)
+        instruments.pulse(score, p.step, p.swung, p.seconds)
+        if (score.audioBeatDevil) rememberBeat(beats, score, p.step, instruments.lastTekher)
       }
     }
     timeline.schedule(clock, horizon, tick, s.audioSwing,
@@ -511,6 +516,7 @@ export function createStudio(
     parts.end('PanFord', tail.clear)
     parts.end('Drone', () => padEntry.pause(ctx.currentTime))
     instruments.silence()
+    beats.length = 0
     room = undefined
     parts.end('Echo', ping.stop)
     master.scope.monitor()
@@ -541,7 +547,7 @@ export function createStudio(
     glass.update(s.audioNightGlass)
     if (stopRefill === undefined && ctx.currentTime >= silentFrom) nodes.begin()
     room = area
-    mixer.update(s.audioBeatDevil ? beatMix(s, timeline.at(ctx.currentTime)) : s, timing, area)
+    mixer.update(s.audioBeatDevil ? beatMix(s, timeline.at(ctx.currentTime), beats) : s, timing, area)
     dryBus.update(s)
     tone.update(s)
     const standalone = s.effectChains?.Master
@@ -656,6 +662,7 @@ export function createStudio(
     get area() { return room },
     align: mixer.align,
     readVoice(id: MonitoredVoice): VoiceReading | undefined {
+      if (id === 'BeatDevil') return stopRefill === undefined || !design.audioBeatDevil ? undefined : { time: ctx.currentTime, beats }
       if (id === 'Strata') {
         const time = ctx.currentTime
         return stopRefill !== undefined && padEntry.waiting(time) ? { time, waiting: true } : undefined

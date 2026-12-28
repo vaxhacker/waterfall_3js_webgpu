@@ -23,7 +23,7 @@ class BeatDevilStudio extends InstrumentPanel {
 
   private paint() {
     const tick = this.running ? this.readTick?.() : undefined
-    const reading = this.pair && tick !== undefined ? beatReading(this.settings, this.pair, tick) : undefined
+    const reading = this.pair && tick !== undefined ? beatReading(this.settings, this.pair, tick, this.readVoice?.()?.beats) : undefined
     this.style.setProperty('--hit', String(reading?.pulse ?? 0))
     this.style.setProperty('--cut', String((reading?.reduction ?? 0) / 13))
   }

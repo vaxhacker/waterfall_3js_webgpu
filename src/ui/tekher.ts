@@ -100,7 +100,7 @@ export class TekherStudio extends InstrumentPanel {
     if (!this.running) return 'Clock stopped'
     if (!s.audioTekher && !s.routes.audioTekher) return 'Raise Level'
     if (s.audioTekherLoop) return 'Loop frozen'
-    if (!s.audioTekherGate && !s.routes.audioTekherGate) return 'Gate closed'
+    if (!s.audioTekherGate && !s.routes.audioTekherGate && !s.audioTekherMemory && !s.routes.audioTekherMemory) return 'Gate closed'
     return channelStatus(s, this.running, 'Tekher') || outputPath(s, 'Tekher').path || 'Clock running'
   }
 
@@ -139,19 +139,18 @@ export class TekherStudio extends InstrumentPanel {
             .bend=${s.audioTekherBend} .snap=${s.audioTekherSnap}></tekher-pad>
         </section>
       </div>
-      <tekher-monitor .settings=${s} .reader=${this.readVoice} .position=${this.position}
-        .running=${this.running && !!(s.audioTekher || s.routes.audioTekher)}></tekher-monitor>
-      <section class="memory part" aria-label="Pattern memory">
-        <div>
+      <section class="pattern" aria-label="Pattern memory">
+        ${this.dial('audioTekherLength', 'Loop length')}
+        <tekher-monitor .settings=${s} .reader=${this.readVoice} .position=${this.position}
+          .running=${this.running && !!(s.audioTekher || s.routes.audioTekher)}>
           <button data-setting="audioTekherLoop" aria-label="Freeze pattern" aria-pressed=${!!s.audioTekherLoop}
-            data-tip="Keep the last audible steps, or the opening pattern during preview. Release to let the pattern evolve."
+            data-tip="Keep the last audible steps, or the opening pattern during preview. Length and Memory take effect again on release."
             @click=${() => this.tune({ audioTekherLoop: s.audioTekherLoop ? '' : freezeTekher(s, this.readVoice?.()?.memory) })}>
+            <svg aria-hidden="true" viewBox="0 0 20 16"><path d="M2 8V6q0-3 3-3h10m-3-3 3 3-3 3m6 2v2q0 3-3 3H5m3-3-3 3 3 3"/></svg>
             ${s.audioTekherLoop ? 'Release' : 'Freeze'}
           </button>
-          <small>${s.audioTekherLoop ? s.audioTekherLoop.split(',').length + ' steps held' : '1/16 steps'}</small>
-        </div>
-        ${this.slider('audioTekherLength', 'Loop length')}
-        ${this.slider('audioTekherMemory', 'Memory')}
+        </tekher-monitor>
+        ${this.dial('audioTekherMemory', 'Memory')}
       </section>
       <div class="bank">
         <section class="gate controls">

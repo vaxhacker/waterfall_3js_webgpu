@@ -148,5 +148,5 @@ export const createTekher: VoiceBuilder = (nodes, destination) => {
     mix.disconnect()
   }
 
-  return { pulse, recover: pulse, update, read, silence, close }
+  return { pulse, recover: pulse, update, read, silence, close, get lastStep() { return history.at(-1) } }
 }

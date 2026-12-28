@@ -519,10 +519,18 @@ header face-picker {
 @container rack (width < 845px) {
   .rate flow-slider::part(label) { font-size: 10px; letter-spacing: .01em; }
 }
-.gate-chance { display: grid; justify-items: center; }
-.ratios { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px; padding: 4px; }
-.ratios button {
-  min-width: 0; background: #24292d; color: #edf1f2; font: bold 11px var(--mono);
-  border: 1px solid #16191d; border-radius: 3px; padding: 6px 0;
+.pair[data-gate] { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 3px; }
+.pair[data-gate] flow-slider::part(label) { font-size: 10px; letter-spacing: 0; white-space: nowrap; }
+@container rack (764px <= width < 1000px) {
+  .pair[data-gate] .pin { transform: translate(3px,6px); }
+  .pair[data-gate] flow-slider::part(socket) { font-size: 9px; }
 }
-.ratios button[aria-pressed="true"] { background: var(--signal); color: #111; }
+@container rack (764px <= width < 916px) {
+  .pair[data-gate] flow-slider::part(label) { font-size: 9px; letter-spacing: -.04em; }
+  .pair[data-gate] { --knob: 43px; row-gap: 2px; }
+}
+/* Eight clock stops, from four cycles per beat to one per 32 beats. */
+.knob[data-clock] flow-slider::part(knob)::before {
+  background: repeating-conic-gradient(from -137deg, var(--rim-ink) 0 4deg, transparent 4deg calc(270deg / 7)),
+    repeating-conic-gradient(from -135.6deg, var(--rim-ink) 0 1.2deg, transparent 1.2deg calc(270deg / 28));
+}

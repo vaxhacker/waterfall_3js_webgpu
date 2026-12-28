@@ -4,7 +4,7 @@ A bell boost before Tape drives that frequency into saturation. Move EQ after Ta
 
 ## Concert pitch
 
-Hold **Volume** or focus the speaker and press ↓. Enter **Concert A** in Hz and press Enter. Escape cancels the edit. **Reset 440** restores standard tuning. This browser remembers the reference from 400 to 480 Hz in 0.1 Hz steps.
+Hold **Volume** or focus the speaker and press ↓. Turn **Concert A** beside the fader. Hold Shift to fine-tune or type a frequency and press Enter. Escape cancels the edit. Click **440** above the dial or double-click the dial to restore standard tuning. This browser remembers the reference from 400 to 480 Hz in 0.1 Hz steps.
 
 At A = 432 Hz, a scene with a 110 Hz root plays at 108 Hz. Both decks follow the reference, including pitched samples, Carrier, Comb and BLKH0LE. The scene keeps its written root. Tempo, Carrier beat offset, filter cutoffs and unpitched recordings stay as written.
 

@@ -90,7 +90,7 @@ const lfoHelp = {
   rate: 'Set how many cycles play each second.',
   depth: 'Set how far the signal moves each assigned slider.',
   phase: 'Offset the starting point in the waveform.',
-  division: 'With Sync on, choose how many beats one cycle lasts. Higher values slow the movement.',
+  division: 'With Sync on, turn from ×4 to ÷32. Click the ratio to type an exact number of beats per cycle.',
   envelope: 'Shape the depth with attack, decay, sustain and release. Switch on to start.',
   loop: 'Repeat after release. Turn off for a single pass.',
   attack: 'Time to rise from zero to full depth.',

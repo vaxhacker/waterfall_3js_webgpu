@@ -3,7 +3,7 @@
   position: fixed;
   inset: auto;
   margin: 0;
-  width: min(130px, calc(100vw - 20px));
+  width: min(210px, calc(100vw - 20px));
   max-height: calc(100dvh - 20px);
   overflow: auto;
   padding: 12px 10px 9px;
@@ -20,7 +20,11 @@
   overflow: auto;
   --fader-length: clamp(78px, 26dvh, 150px);
 }
-.panel[data-split] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.panel { grid-template-columns: minmax(0,1fr) 102px; }
+.panel[data-split] {
+  width: min(293px, calc(100vw - 20px));
+  grid-template-columns: repeat(2, minmax(0, 1fr)) 102px;
+}
 .panel audio-fader {
   grid-row: 1;
   justify-self: center;
@@ -59,26 +63,63 @@
 @supports (color: rgb(from red r g b)) {
   .panel { background-color: rgb(from var(--desk-panel-color, #0b181e) r g b); }
 }
+.reference, .pitch-label { grid-column: -2; }
 .reference {
-  grid-column: 1 / -1;
+  grid-row: 1;
+  --size: 74px;
+  --dial-colour: var(--aqua);
   display: grid;
   justify-items: center;
-  gap: 4px;
-  border-top: var(--ui-stroke);
+  align-content: space-between;
   padding-top: 6px;
-  font-size: var(--ui-label, 12px);
-  text-align: center;
+  border-left: var(--ui-stroke);
+  font: 600 12px/1.25 ui-monospace, monospace;
 }
-.reference span { display: block; margin-top: 4px; white-space: nowrap; }
-.reference input {
-  box-sizing: border-box;
-  width: 76px;
-  height: 32px;
-  font: 600 16px/1 ui-monospace, monospace;
-  text-align: center;
-  color: var(--desk-field-ink, inherit);
-  background: var(--desk-field-bg, #ffffff12);
-  border: 1px solid var(--ui-muted, #829398);
-  border-radius: 4px;
+.reference button {
+  cursor: pointer;
+  font: inherit;
+  padding: 4px 13px;
+  color: var(--fader-ink,inherit);
 }
-.reference button { cursor: pointer; min-height: 28px; padding: 2px 6px; font: inherit; color: inherit; }
+.reference button:hover { color: var(--aqua); }
+.reference .rotor {
+  grid-area: auto;
+  margin-top: 4px;
+  background: conic-gradient(from -135deg, #81939761 min(135deg,var(--turn)),
+    var(--dial-colour) 0 max(135deg,var(--turn)), #81939761 0 270deg, transparent 0);
+}
+.reference .rotor::before {
+  background: repeating-conic-gradient(from -136deg,currentColor 0 2deg,transparent 2deg 16.875deg);
+  mask: radial-gradient(closest-side,transparent 87%,black 88%),conic-gradient(from -137deg,black 0 274deg,transparent 274deg);
+  mask-composite: intersect;
+}
+.reference .rotor:has(:focus-visible) { outline: 2px solid var(--aqua); outline-offset: 3px; }
+.reference .rotor::after {
+  content: '';
+  position: absolute;
+  background: currentColor;
+  width: 2px;
+  height: 8px;
+  top: -5px;
+  pointer-events: none;
+}
+.limits { display: flex; justify-content: space-between; width: 94px; font-size: 10px; color: var(--ui-muted); }
+.reference label {
+  display: flex;
+  align-items: center;
+  margin-top: 5px;
+  color: var(--aqua);
+}
+.reference input[type=number] {
+  appearance: textfield;
+  width: 56px;
+  height: 24px;
+  font: inherit;
+  text-align: center;
+  color: inherit;
+  background: var(--desk-field-bg, #ffffff0a);
+  border: 1px solid transparent;
+  border-radius: 3px;
+}
+.reference input[type=number]:is(:hover,:focus) { border-color: currentColor; }
+.reference input::-webkit-inner-spin-button { appearance: none; }
