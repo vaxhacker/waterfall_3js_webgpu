@@ -9,7 +9,7 @@
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 4px 7px;
 }
-label {
+:is(label,[part=label]) {
   grid-column: 1 / -1;
   font-weight: 550;
   color: var(--ui-muted);
@@ -64,7 +64,7 @@ output {
   .picker {
     grid-template-columns: minmax(0, auto) minmax(110px, 1fr) auto;
   }
-  label {
+  :is(label,[part=label]) {
     grid-column: auto;
   }
   output {
@@ -92,7 +92,7 @@ output {
     grid-template-columns: auto minmax(0, 1fr);
     gap: 8px;
   }
-  :host([instant]) label {
+  :host([instant]) :is(label,[part=label]) {
     grid-column: auto;
   }
 }

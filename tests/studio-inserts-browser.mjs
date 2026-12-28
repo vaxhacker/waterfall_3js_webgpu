@@ -79,10 +79,16 @@ export async function checkStudioInserts(page, capture) {
         assert.ok(await face.locator('parameter-routes').last().isVisible())
         await key('Routes').click()
       } else {
+        const choose = async (button, name) => {
+          await button.click()
+          const item = face.getByRole('option', { name, exact: true })
+          assert.equal(await item.locator('svg').count(), 1)
+          await item.click()
+        }
         const mix = await get('MistMix')
         const lock = face.getByRole('button', { name: 'Lock mix' })
         await lock.click()
-        await pick.selectOption({ label: 'Dotted spill' })
+        await choose(pick, 'Dotted spill')
         assert.equal(await get('MistMix'), mix)
         assert.match(await face.locator('.times').innerText(), /375 ms/)
         const clock = face.getByRole('slider', { name: 'Pre-delay clock' })
@@ -101,9 +107,29 @@ export async function checkStudioInserts(page, capture) {
         assert.equal(await get('MistClock'), 1)
         assert.equal(await get('MistMix'), mix)
         await lock.click()
-        await pick.selectOption({ label: 'Candle vault' })
+        await choose(pick, 'Candle vault')
         assert.equal(await get('MistMix'), 36)
         assert.equal(await get('MistValve'), 1)
+        for (const [label, key, option, index] of [
+          ['Pre-delay clock', 'Clock', '1 bar', 1], ['Note timing', 'Feel', 'Triplet', 1],
+          ['Balance mode', 'Mode', 'Mid / side', 1], ['Early EQ', 'EarlyShape', 'Low shelf', 0],
+          ['Late EQ', 'LateShape', 'High shelf', 2],
+        ]) {
+          await choose(face.getByRole('combobox', { name: label, exact: true }), option)
+          assert.equal(await get(`Mist${key}`), index)
+        }
+        const tube = face.locator('valve-tube button')
+        await tube.press('Enter')
+        const valve = face.getByRole('combobox', { name: 'Valve', exact: true })
+        await valve.press('End')
+        await valve.press('Escape')
+        assert.equal(await get('MistValve'), 1)
+        await choose(tube, '12AU7')
+        assert.equal(await get('MistValve'), 2)
+        await choose(tube, 'Original')
+        assert.equal(await get('MistValve'), 0)
+        assert.equal(await face.locator('.socket[data-hot]').count(), 0)
+        await choose(pick, 'Candle vault')
       }
       for (const width of [960, 750, 620, 485, 390, 320, 270, 242]) {
         const overflow = await host.evaluate(async (el, w) => {

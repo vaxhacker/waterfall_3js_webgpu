@@ -85,6 +85,17 @@ export async function checkValvePanels(page) {
         assert.match(text, /12A[XU]7.*B\+ 2\d\d\.\d V.*Grid \d+\.\d\d mA/s, effect)
         assert.match(tip, /idle.*120 ms/)
       }
+      const tubes = sockets.locator('valve-tube button')
+      assert.equal(await tubes.count(), count)
+      for (let i = 0; i < count; i++) {
+        await tubes.nth(i).click()
+        const model = face.locator('face-picker[data-valve] [role=combobox][aria-expanded=true]')
+        await model.waitFor()
+        const selected = await model.evaluate(button => button.getRootNode().host.value)
+        const alternate = effect === 'TURBULENCE' || (i === 1 && effect !== 'Converter')
+        assert.equal(selected, alternate ? '12AU7' : '12AX7')
+        await model.press('Escape')
+      }
       for (const width of [300, 375, 640, 928]) {
         await face.evaluate((el, w) => { el.style.width = w + 'px' }, width)
         await sockets.scrollIntoViewIfNeeded()

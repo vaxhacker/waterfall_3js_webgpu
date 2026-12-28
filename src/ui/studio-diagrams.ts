@@ -1,6 +1,7 @@
 import { glueModels } from '../sim/glue-models'
 import { glueDiagrams } from './glue-response'
 import { html, svg } from 'lit'
+import { mistbankOptions } from '../sim/mistbank-design'
 import { tapeStocks } from '../sim/coating-design'
 import { clocks, converterBanks, converterFilters, filterPositions, filterTypes, noiseTypes, quantizers,
   valvePositions } from '../sim/converter-design'
@@ -35,6 +36,28 @@ function landing(at: number): Sketch {
   return [`M${x} 14h16v10h-16Z`, 'M7 19h56']
 }
 const diagrams = new Map<readonly string[], readonly Sketch[]>([
+  [mistbankOptions.audioMistClock, [
+    ['M6 28L20 12L35 26L47 10L66 22', wire],
+    rhythm([0]), rhythm([0, 8]), rhythm([0, 4, 8, 12]), rhythm(eighths),
+    rhythm(Array.from({ length: 16 }, (_, i) => i)),
+    // At the shortest intervals zoom in to one beat.
+    ...[8, 16].map((count): Sketch => [
+      Array.from({ length: count }, (_, i) => `M${6 + i * 60 / count} 6v13`).join(''),
+      'M4 19H68M6 25v6M66 25v6',
+    ]),
+  ]],
+  [mistbankOptions.audioMistFeel, [
+    rhythm([0, 4, 8, 12]), rhythm([0, 8/3, 16/3, 8, 32/3, 40/3]), rhythm([0, 6, 12]),
+  ]],
+  [mistbankOptions.audioMistMode, [
+    ['M7 12H65M7 26H65', 'M7 19H65'], ['M7 10L36 19L65 10M7 28L36 19L65 28', wire],
+  ]],
+  // Both return EQs share one option list.
+  [mistbankOptions.audioMistEarlyShape, [
+    ['M5 7H24C36 7 36 24 48 24H67', 'M5 24H67'],
+    ['M5 24H16C27 24 26 6 36 6S45 24 56 24H67', 'M5 24H67'],
+    ['M5 24H24C36 24 36 7 48 7H67', 'M5 24H67'],
+  ]],
   [filterTypes, [
     [flat], [low], ['M5 32C29 32 32 9 44 9H67'],
     ['M5 32C22 32 24 7 36 7S50 32 67 32'], ['M5 9H23C32 9 32 32 36 32S40 9 49 9H67'],
