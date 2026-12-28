@@ -70,7 +70,7 @@ const model = await import('data:text/javascript;base64,' + Buffer.from(source).
 // Apart from the sound, whose bundle is loaded many times into one page: the
 // settings bring Three.js along, and it warns when it is there twice.
 const settings = await build({ entryPoints: ['src/sim/settings.ts'], bundle: true, target: 'es2022', write: false, format: 'esm' })
-const { defaults: sceneDefaults } = await import('data:text/javascript;base64,' + Buffer.from(settings.outputFiles[0].text).toString('base64'))
+const { defaults: sceneDefaults, controls: sceneControls } = await import('data:text/javascript;base64,' + Buffer.from(settings.outputFiles[0].text).toString('base64'))
 playbackTests(model)
 wildlifeTests(model)
 equalizerTests(model)
@@ -711,7 +711,7 @@ test('bundled field recording and measured spaces have stereo WAVE headers', asy
 
 // Drive the shipped Lit window and controls in isolation. Keep browser access
 // to the real audio graph independent of GPU availability and scene timing.
-async function testMixer(page, context, ownershipOnly = false) {
+async function testMixer(page, context, preflight = false) {
   const { outputFiles } = await build({
     stdin: {
       resolveDir: process.cwd(),
@@ -837,16 +837,6 @@ async function testMixer(page, context, ownershipOnly = false) {
     assert.ok(await editor.isVisible())
     assert.equal(await writes(), before, 'Navigation must never write settings · '+id+' '+device+' '+JSON.stringify(await mixer.evaluate(el=>el.writes.at(-1)??null)).slice(0,80))
   }
-  if (ownershipOnly) {
-    await viewport(1440, 900)
-    await open()
-    for (const track of ['Falls', 'Chant']) {
-      for (const device of ['Source', 'Tape', 'EQ', 'Glue']) await visit(track, device)
-    }
-    await visit('Master', 'Limiter')
-    assert.equal(await power('Master audio').getAttribute('aria-checked'), 'false')
-    return
-  }
   const exact = async (label, value, key = 'Enter') => {
     const trigger={ name:'Edit value · ' + label,exact:true }
     const target = await editor.getByRole('button',trigger).count() ? editor
@@ -855,6 +845,39 @@ async function testMixer(page, context, ownershipOnly = false) {
     const field = target.getByRole('textbox',{name:'Exact value · ' + label, exact:true})
     await field.fill(String(value))
     await field.press(key)
+  }
+  const mapSideGain = async () => {
+    await visit('Chant', 'EQ')
+    await select('EQ band', '2')
+    await exact('Gain', 5)
+    await select('EQ mode', '1')
+    await select('Edit curve', '1')
+    await exact('Gain', -3)
+    const key = 'audioFxChantEqSideCGain'
+    const previous = await writes()
+    const route = button('LFO A · Gain')
+    await route.press('ArrowDown')
+    assert.equal(await writes(), previous)
+    await slider('LFO A amount · Gain').press('Home')
+    await mixer.getByRole('checkbox', { name: /Map range/ }).check()
+    // Relative modulation keeps its old travel. A new mapping spans the full dial.
+    const { min, max } = (await read('routeRanges'))[key][1]
+    assert.deepEqual([min, max], sceneControls[key].slice(1, 3), key)
+    await page.keyboard.press('Escape')
+    assert.equal((await read('routeAmounts'))[key][1], -1)
+    assert.ok(await route.evaluate(el => el.matches(':focus')))
+    return { key, route }
+  }
+  if (preflight) {
+    await viewport(1440, 900)
+    await open()
+    for (const track of ['Falls', 'Chant']) {
+      for (const device of ['Source', 'Tape', 'EQ', 'Glue']) await visit(track, device)
+    }
+    await visit('Master', 'Limiter')
+    await mapSideGain()
+    assert.equal(await power('Master audio').getAttribute('aria-checked'), 'false')
+    return
   }
   const apply = async (subject, name) => {
     const before = await writes()
@@ -1369,23 +1392,7 @@ async function testMixer(page, context, ownershipOnly = false) {
   })
 
   await journey('Routing preserves signed modulation and distinct Mid and Side addresses across reload', async () => {
-    await visit('Chant', 'EQ')
-    await select('EQ band', '2')
-    await exact('Gain', 5)
-    await select('EQ mode', '1')
-    await select('Edit curve', '1')
-    await exact('Gain', -3)
-    const key = 'audioFxChantEqSideCGain'
-    const previous = await writes()
-    const route = button('LFO A · Gain')
-    await route.press('ArrowDown')
-    assert.equal(await writes(), previous)
-    await slider('LFO A amount · Gain').press('Home')
-    await mixer.getByRole('checkbox', { name: /Map range/ }).check()
-    assert.equal((await read('routeRanges'))[key][1].max, 18)
-    await page.keyboard.press('Escape')
-    assert.equal((await read('routeAmounts'))[key][1], -1)
-    assert.ok(await route.evaluate(el => el.matches(':focus')))
+    const { key, route } = await mapSideGain()
     for (const source of ['B', 'C', 'D']) await click('LFO ' + source + ' · Gain')
     const beforeSC = await writes()
     await checkSidechain(button('Sidechain · Gain'), key, 'ArrowDown')
@@ -1612,7 +1619,7 @@ async function testMixer(page, context, ownershipOnly = false) {
 
 // Opt in alongside the browser tests. Unit tests stay usable without Chrome.
 if (process.env.CASCADE_MIXER_PREFLIGHT === '1' && !process.env.CASCADE_AUDIO_BROWSER) {
-  test('the mixer preflight checks insert ownership without playback', async context => {
+  test('the mixer preflight checks insert ownership and mapped EQ limits without playback', async context => {
     const { launchChrome } = await import('./launch-chrome.mjs')
     const browser = await launchChrome({ channel: 'chrome', headless: true, args: ['--mute-audio'] })
     try {
