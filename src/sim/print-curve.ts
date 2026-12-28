@@ -99,6 +99,9 @@ export function exposedLight(s: PrintShape, energy: number) {
   const low = stops < 0
   const bend = low ? s.toneToe : s.toneShoulder
   const span = low ? anchor - floor : 1 - anchor
+  // Near gray, x/(1 + x^b)^(1/b) is nearly x. The span cancels and the slope is
+  // toneSlope/100 per stop on either side. Far from gray the denominator
+  // approaches x, so the output travels at most one span toward black or white.
   const x = (Math.abs(stops) * s.toneSlope) / (100 * span)
   return anchor + ((low ? -1 : 1) * span * x) / (1 + x ** bend) ** (1 / bend)
 }
@@ -108,11 +111,16 @@ export function printValue(s: PrintShape, energy: number) {
   return standard + ((exposedLight(s, c) - standard) * s.toneMix) / 100
 }
 export function highlightChroma(s: PrintShape, stops: number) {
+  // Half the chroma remains when the exponent reaches −1. At 8% bleach this takes
+  // √(100/8) ≈ 3.54 stops past white. Twice that distance leaves 2⁻⁴ = 1/16.
   return 2 ** ((-s.toneBleach / 100) * Math.max(0, stops - s.toneWhite) ** 2)
 }
 
 export function grayResponse(s: PrintShape, stops: number) {
   // Standard print has a small black subtraction before the split toning stage.
+  // At zero curve mix the subtraction consumes the entire signal below
+  // log₂(.012/.18) ≈ −3.91 EV. At −4 EV the input is .01125, so even half mix
+  // leaves some light after the smaller subtraction.
   return printValue(s, 0.18 * 2 ** stops - 0.012 * (1 - s.toneMix / 100))
 }
 export function effectiveCurve(s: PrintShape & { gradeMix: number; gradeBypass: boolean }) {
@@ -131,6 +139,9 @@ export function fitBend(s: PrintShape, key: CurveAnchor, light: number) {
   let lo = min,
     hi = max
   const trial = { ...s }
+  // Sixteen halvings shrink the wider bend interval (5 − 0.86) to less than
+  // 0.000064. The final factor 50 takes the midpoint and scales it by 100 for
+  // rounding to the dial's hundredths.
   for (let i = 0; i < 16; i++) {
     trial[key] = (lo + hi) / 2
     const below = exposedLight(trial, energy) < light

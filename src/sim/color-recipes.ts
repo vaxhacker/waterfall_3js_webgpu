@@ -92,6 +92,9 @@ export function probePalette(colors: readonly string[], zone?: Zone) {
   }
   const patch = paletteFrom(colors)
   if (!patch) return
+  // A drag samples the whole segment at 0, 25, 50, 75 and 100%. A five-color
+  // recipe uses 0, 23, 50, 74 and 100%. Keeping the recipe positions would move
+  // two colors away from where the pointer sampled them.
   for (const [i, id] of stops.entries()) patch[`palette${id}Position`] = (100 * i) / (stops.length - 1)
   return zone ? { ...patch, ...zonePatch('Palette', zone) } : patch
 }
@@ -103,6 +106,9 @@ export function probeHue(value: string, threshold: number) {
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)) as [number, number, number]
   const peak = Math.max(r, g, b)
   const delta = peak - Math.min(r, g, b)
+  // This threshold is HSV saturation, (max − min) / max. With an 8% cutoff, RGB
+  // (100, 93, 93) falls below it and (100, 92, 92) still counts as red. The
+  // picture sampler's pickedHue accepts either.
   if (!delta || delta / peak < threshold / 100) return
   const sector = peak === r ? (g - b) / delta : peak === g ? 2 + (b - r) / delta : 4 + (r - g) / delta
   return (360 + 60 * sector) % 360
@@ -149,6 +155,9 @@ export function writePalette(s: GradeSettings) {
   return order
     .map((id) => {
       const position = s[`palette${id}Position`]
+      // Reversing the list alone would leave each color at its original coordinate
+      // after sorting on import. Mirroring the positions as well moves a stop at
+      // 23% to 77%.
       const visible = +(s.paletteReverse ? 100 - position : position).toFixed(6)
       return paletteHex(s, id) + ' ' + visible + '%'
     })
