@@ -32,7 +32,8 @@ export function pigment(c: Coat, { x, y, z }: Point) {
   const mask = sin(.65 * x + .49 * z + seed) + cos(.6 * y - .68 * z) + .56 * sin(1.9 * x - y + z)
   const tail = x < -18, face = x > 18
   const bar = tail ? x * 2.6 : face ? z * 4.2 + .3 * x : y < 12 ? y * 3 : x * 2.4 + 1.6 * sin(.48 * y + seed) + .39 * z
-  const stripe = clamp((sin(bar + mask * .48) - .05) * 2)
+  const wave = tail || face ? 0 : .91 * sin(.62 * x + .37 * y + seed) + .74 * cos(.68 * y + .42 * z)
+  const stripe = clamp((sin(bar + mask * .48 + wave) - .11 + mask * .17) * 1.72)
   let color = base
   if (pattern === 'Mackerel') color = tint(base, ink, stripe)
   if (pattern === 'Marble') color = tint(base, ink, clamp(.55 + .93 * sin(x * .9 + 3 * cos(.46 * y + z * .16) + mask)))

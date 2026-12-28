@@ -42,9 +42,17 @@ function paw(s: Skin, leg: Leg) {
   const coat = s.color(point(front ? 11 : -14.5, 1, side * 2))
   const width = (front ? 1.39 : 1.25) + load * .1
   s.oval(foot, 1.42, .95, width, coat, .075, 18, down)
-  for (const z of [-.5, 0, .5]) {
-    s.oval(shift(foot, .13 - Math.abs(z) * .74, -.81, z * width), .74, .34, .57, pad)
-  }
+  // A single broad pad with a narrowed leading lobe and three heel lobes.
+  s.loft([
+    [shift(foot, -.93, -.68), .02, .06],
+    [shift(foot, -.81, -.75), .25, width * .52],
+    [shift(foot, -.58, -.81), .34, width * .67],
+    [shift(foot, -.23, -.85), .3, width * .64],
+    [shift(foot, .09, -.81), .34, width * .47],
+    [shift(foot, .42, -.75), .31, width * .33],
+    [shift(foot, .56, -.73), .13, .16],
+    [shift(foot, .62, -.7), 0, 0],
+  ], 'x', pad, 0, 22)
   for (let i = 0; i < 4; ++i) {
     const toe = toeAt(leg, i)
     s.oval(toe, .81, .7, .461, coat, .065, 14, down)
@@ -72,12 +80,16 @@ function limb(s: Skin, leg: Leg) {
   const top = front ? blade : shift(socket, 0, 4)
   const tonal = (u: number, a: number) =>
     s.color(point((front ? 11 : -14) + cos(a), 26 - u * 25, side * 2.8 + sin(a)))
-  const mass = front ? 3.25 : 4.28
+  const mass = front ? 2.99 : 4.03
   const cap = between(top, joint, .43)
-  s.oval(cap, mass, front ? 4.7 : 5.79, front ? 2.27 : 2.84, s.color(point(front ? 10 : -13, 19, side * 4)), .33, 20, down)
+  const x = front ? 10 : -13
+  const capPaint = (_u: number, _a: number, p: Point) =>
+    s.color(point(x + p.x - cap.x, 20 + p.y - cap.y, p.z - cap.z + 3 * side))
+  s.oval(cap, mass, front ? 4.88 : 5.79, front ? 2.04 : 2.55, capPaint, .41, 38, down)
   s.loft([
-    [top, .1, .12], [between(top, socket, .24), mass * .74, 1.65],
-    [socket, mass, 2.4], [between(socket, joint, .43), mass * .92, 2.19],
+    [top, .1, .12], [between(top, socket, .24), mass * .51, 1.12],
+    [between(top, socket, .67), mass * .75, 1.68],
+    [socket, mass * .87, 1.94], [between(socket, joint, .43), mass * .82, 1.95],
     [between(socket, joint, .72), mass * .72, 1.82], [between(socket, joint, .86), 1.92, 1.54],
     [joint, 1.8, 1.44], [between(joint, ankle, .16), 1.73, 1.36],
     [between(joint, ankle, .59), 1.28, 1.08], [between(joint, ankle, .88), 1.06, .96],
@@ -166,6 +178,7 @@ export function drawCat(plate: Plate, cat: Cat, study: Study, view: Camera) {
     ]
     // Resolve each mackerel stripe across several rings in material space.
     const surface: Ring[] = []
+    const rest = [-18.9, -18, -15.6, -13, -9.7, -6.3, -3, .5, 3.75, 7, 10, 12.47, 14.6, 17, 19.2, 20.6]
     const steps = 7
     for (let i = 1; i < body.length; ++i) {
       const [a, r, w] = body[i - 1]!, [b, t, d] = body[i]!
@@ -175,7 +188,11 @@ export function drawCat(plate: Plate, cat: Cat, study: Study, view: Camera) {
       }
     }
     surface.push(body[body.length - 1]!)
-    s.loft(surface, 'x', (u, a) => s.color(point(-19 + 40 * u, 20 + cos(a) * 6.3, 5 * sin(a))), .8, 36)
+    s.loft(surface, 'x', (u, a) => {
+      const position = u * (rest.length - 1), i = Math.min(Math.floor(position), rest.length - 2)
+      const x = rest[i]! + (rest[i + 1]! - rest[i]!) * (position - i)
+      return s.color(point(x, 20 + cos(a) * 6.3, 5 * sin(a)))
+    }, .77, 36)
     for (const leg of legs) limb(s, leg)
     portrait(s, head)
   }

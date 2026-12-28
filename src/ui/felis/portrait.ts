@@ -16,7 +16,9 @@ function eye(skin: Skin, head: Point, side: number) {
   const width = Math.min(148, max(18, Math.ceil(plate.scale * 1.8)))
   const rows = Math.ceil(width * .72)
   const delta = (study.gaze * 21 - side * 1.7) / 58.6
-  const aim = (side * .94 * delta - .341) / hypot(1, delta)
+  // The apparent entrance pupil is offset from the geometric axis by
+  // the curved front surface. This offset is an art-direction parameter.
+  const aim = (side * .94 * delta - .16) / hypot(1, delta)
   const key = unit(.64 + plate.facing(point(1, 0)), .69 + plate.facing(point(0, 1)), .31 + plate.facing(point(0, 0, 1)))
   const projectedWidth = max(rx, .65 / plate.scale)
   const columns = Array.from({ length: width + 1 }, (_, i) => i * 2 / width - 1)
@@ -38,13 +40,15 @@ function eye(skin: Skin, head: Point, side: number) {
       const radius = hypot(pupilX, y), theta = Math.atan2(y, pupilX)
       const aperture = hypot(pupilX / projectedWidth, y / ry)
       const fine = clamp(radius * width / 48 - .36)
-      const strokes = fine * (.12 * sin(theta * 61 + 1.9 * sin(13 * theta + side) + radius * 8) +
+      const sector = sin(theta * 5 + side + radius * .83) + .43 * cos(theta * 9 + side)
+      const strokes = .1 * sector + fine * (.12 * sin(theta * 61 + 1.9 * sin(13 * theta + side) + radius * 8) +
         .08 * sin(theta * 87 - radius * 16 + side)) + .06 * sin(theta * 14 + 4 * sin(radius * 4 + theta * 4))
       const iris = tint(study.eyes, 0x67451d, clamp(1 - radius * 2.2))
       const edge = .54 + .46 * clamp((.88 - radius) * 6)
       const base = shade(iris, (.93 + strokes - .43 * y) * (.58 + .55 * study.light) * edge)
       const reflection = max(0, n.x * key.x + n.y * key.y + n.z * key.z)
-      const pigment = tint(0x080e10, base, clamp((aperture - .96) * 14))
+      const edgeWidth = max(.05, .72 / plate.scale / projectedWidth)
+      const pigment = tint(0x080e10, base, clamp(.5 + (aperture - 1) / edgeWidth))
       const glass = tint(pigment, 0xd8f4ff, clamp((reflection ** 210 + .14 * reflection ** 11) * (.6 + .55 * study.light)))
       const c = j === 0 || j === rows || study.close === 1 ? 0x251b19 : glass
       const color = study.view === 'Coat' ? tint(study.coat.base, c, exposure) : skin.light(c, n, plate.project(p))
@@ -57,18 +61,18 @@ function eye(skin: Skin, head: Point, side: number) {
       }
       if (i && (!j || j === rows || (skin.wire && j % 5 === 0)) && visible && row[i - 1]!.c) {
         if (!skin.wire) {
-          const rim = study.view === 'Clay' ? 0x938878 : tint(study.coat.ink, study.coat.base, .26)
+          const rim = study.view === 'Clay' ? 0x938878 : tint(study.coat.ink, study.coat.base, .5)
           const lid = (q: Vertex, k: number, f: number) => {
             // Connect the moving rim to a fixed orbital boundary. The border
             // narrows to the tear corners and the inner fold follows the globe.
-            const w = (1 - k * k) ** .66
-            const y = .15 * k + w * (j ? 1.17 : -1.1)
+            const w = (1 - k * k) ** .77
+            const y = .15 * k + w * (j ? .99 : -.91)
             const anchor = shift(globe, -.05 - .35 * k, y, side * (k * .97 + .19))
             const v = plate.project(anchor)
             const normal = unit(1, y * .62, side * (.36 + k * .6))
             const local = skin.color(point(23.9, 25.4 + y, anchor.z - head.z))
             const hair = skin.light(local, normal, v)
-            const grain = .92 + .08 * sin(83 * k + 8 * f + side)
+            const grain = .95 + .05 * sin(83 * k + 8 * f + side + 4 * cos(26 * k))
             const base = tint(rim, hair, Math.sqrt(f))
             const arch = plate.project(shift(globe, .64 * w, 0, .22 * w * side))
             const o = plate.project(globe)
@@ -136,14 +140,15 @@ export function portrait(s: Skin, h: Point) {
     s.loft([
       [ear(-.85, 1.7, 2.5), 1.65, 1.79], [ear(-.78, 3.2, 2.92), 1.44, 1.96],
       [ear(-.9, 4.7, 3.43), 1.01, 1.43], [ear(-1.11, 6.16, 3.93), .56, .81],
-      [ear(-1.34 + twitch, 7.48, 4.31), .15, .19], [ear(-1.41 + twitch, 7.57, 4.36), 0, 0],
-    ], 'y', (u, a, p) => cos(a) > .68 && u > .1 && u < .81 ? tint(0x80403a, 0xe9a38c, u) : face(u, a, p),
+      [ear(-1.34 + twitch, 7.08, 4.54), .15, .19], [ear(-1.41 + twitch, 7.21, 4.59), 0, 0],
+    ], 'y', (u, a, p) => cos(a) > .65 && u > .1 && u < .81 ? tint(0x512d29, 0xf4b097, clamp(u * .73 + (1 - cos(a)) * 1.4)) : face(u, a, p),
     .17, 24, point(0, 1, side * .34))
     s.oval(ear(1.45, -1.17, 2.23), 2.07, 1.9, 1.89, face, .33, 20, point(-1, -.72, side * .3))
     eye(s, h, side)
     s.oval(ear(4.1, -1.68, 1.02), 1.61, 1.12, 1.33,
       tint(s.study.coat.base, chin, .76), .12, 24, point(-.29, -.32, side))
-    s.stroke(ear(5.46, -2.31, 0), ear(5.37, -2.52, .68), 0x4d3025, max(1, .053 * s.plate.scale))
+    s.stroke(ear(5.46, -2.21, 0), ear(5.39, -2.46, .54), 0x4d3025, max(1, .05 * s.plate.scale))
+    s.stroke(ear(5.39, -2.46, .54), ear(5.23, -2.4, 1.22), 0x523324, max(1, .05 * s.plate.scale))
     if (s.study.view === 'Coat' || s.wire) feelers(s, h, side)
   }
   s.loft([[here(5.46, -1.67), .06, .08], [here(5.48, -1.19), .43, .8],
