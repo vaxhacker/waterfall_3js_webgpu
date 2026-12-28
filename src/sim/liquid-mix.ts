@@ -181,6 +181,8 @@ export const mixtureRecipes = {
 export function fraction(s: Settings) {
   const t = s.liquidMix / 100
   if (t === 0 || t === 1) return t
+  // The B:A ratio becomes 2^bias × t/(1−t). Normalizing by the new total keeps
+  // both fractions in [0,1]. At 50% and +1 EV, B supplies two thirds.
   const w = t * 2 ** s.mixBias
   return w / (1 - t + w)
 }
@@ -196,6 +198,8 @@ export function blendVolume(s: Settings) {
 export function blendFractions(s: Settings) {
   const w = fraction(s)
   if (!s.mixDoseC && !s.mixDoseD) return [1 - w, w, 0, 0] as const
+  // A and B share the first 100 mL. A 50 mL dose of C makes it one third of the
+  // result and leaves the A:B ratio intact.
   const volume = blendVolume(s)
   return [(1 - w) * 100 / volume, w * 100 / volume, s.mixDoseC / volume, s.mixDoseD / volume] as const
 }
@@ -229,6 +233,8 @@ export function contactFactor(s: Settings, weights = blendFractions(s)) {
   for (let i = 1; i < ids.length; i++)
     for (let j = 0; j < i; j++)
       if (ids[i] !== ids[j]) pairs += weights[i]! * weights[j]!
+  // Group by liquid with shares pᵢ. Expanding (Σpᵢ)² gives 4 × pairs = 2(1−Σpᵢ²).
+  // Equal halves give 1, equal thirds give 4/3 before the cap.
   return Math.min(1, 4 * pairs)
 }
 
@@ -260,6 +266,8 @@ function dosedProperties(s: Settings) {
     density += p.density * w
     tension += p.tension * w
     absorption += p.absorption * w
+    // Rearrange r = (n²−1)/(n²+2) to get n² = (1+2r)/(1−r). Equal volumes of Water
+    // and Honey give n ≈ 1.40933 after averaging r.
     index += polar(p.ior) * w
     logViscosity += Math.log2(p.viscosity) * w
   }
@@ -280,6 +288,9 @@ export function mixtureProperties(s: Settings) {
     return { liquid: s.liquidB, viscosity, density, tension, ior, absorption }
   }
   const mix = (a: number, b: number) => a + (b - a) * w
+  // The viscosity term A × (B/A)^w is the same geometric mean as summing weighted
+  // logarithms over the four ports and exponentiating. At zero drag, equal volumes
+  // of Water and Honey give √(1 × 8500) ≈ 92.2 mPa·s.
   const boundary = s.liquid === s.liquidB ? 0 : 4 * w * (1 - w)
   const r = mix(polar(s.ior), polar(b.ior))
   return {

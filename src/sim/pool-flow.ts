@@ -39,12 +39,16 @@ export const lip = { x: -.72, z: -3.14 } as const
 /** Half the width of the falls, down from the lip at 0 to the pool at 1. */
 export function fallsHalf(s: Settings) {
   const [half] = landingShape(s), spread = Math.max(.1, .94 + s.fallSpread)
+  // When spread exceeds the floor, fall = 1 recovers the landing half-width. At
+  // half flight only ¼ of the change in width has taken place.
   return (fall: number) => half * (.94 + fall * fall * s.fallSpread) / spread
 }
 /** How far jet turbulence scatters the threads of the falls, in metres for a
  * full swing of the noise, as in falls.wgsl. */
 export function threadScatter(s: Settings) {
   const thick = Math.log10(1 + s.viscosity), ice = Math.sqrt(s.freeze / 100)
+  // The square root puts half of the ice reduction at 25% freeze. At 100% the
+  // factor is still 0.12, so this term alone never shuts the noise off.
   const swing = s.turbulence * s.fallFlutter * s.breakup * (1 - .88 * ice) / (1 + .64 * thick)
   return { across: (fall: number) => swing * (.17 + .99 * fall), down: (fall: number) => swing * (.26 + .48 * fall) }
 }

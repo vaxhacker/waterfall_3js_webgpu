@@ -743,6 +743,9 @@ export function landingShape(s: Settings, shape = designerUniforms(s)) {
   if (slides(s)) return slideLanding(s)
   const mix = shape[0]
   const turn = shape[6] * Math.PI * 2
+  // Blending the two direction vectors also changes width. For weight m and turn
+  // θ, the squared length is 1 − 4m(1−m)sin²(θ/2). A half turn at m = ½ cancels
+  // the span and leaves no direction to normalize.
   const dx = 1 + mix * (Math.cos(turn) - 1)
   const dz = mix * Math.sin(turn)
   const length = Math.hypot(dx, dz)
@@ -871,6 +874,8 @@ export function sheetGrid(s: Settings, miniature = false, dense = false) {
   if (miniature) return 32
   const base = s.quality === 'Low' ? 44 : s.quality === 'High' ? 88 : dense ? 228 : 152
   const cap = s.quality === 'Low' ? 44 : s.quality === 'High' ? 152 : dense ? 456 : 304
+  // Rate steps are ¼ of the base. Rounding the half-count keeps the grid even. On
+  // High the last two rates both give 152, leaving six sizes.
   const rate = Math.min(8, Math.max(2, Math.round(s.sheetTessellation * 4)))
   return Math.min(cap, Math.round((base * rate) / 8) * 2)
 }
