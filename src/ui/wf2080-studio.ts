@@ -75,10 +75,7 @@ export class Wf2080Studio extends InstrumentPanel {
     super()
     // Phone mode changes the rack's height. Observe only its available width
     // so the layout switch cannot trigger a second resize in the same frame.
-    observeSize(this, ([entry]) => {
-      // Below this the VALUE wheel leaves the rack and the layer keys cover the screen.
-      if (entry?.contentRect.width) this.phone = entry.contentRect.width < 618
-    }, '.rack-width')
+    observeSize(this, ([entry]) => this.fitRack(entry?.contentRect.width), '.rack-width')
     this.chosen = this.mapped = 'audioWf2080Bright'
     this.page = 'Tone'
     this.layer = 0
@@ -87,6 +84,17 @@ export class Wf2080Studio extends InstrumentPanel {
     this.waking = false
     this.addEventListener('tune', event => this.switchOn((event as CustomEvent<Partial<Settings>>).detail, 'audioWf2080', 'audioMixWf2080Mute'))
     new VisibleMeter(this, 120, () => !!(this.running && this.settings.audioWf2080), () => { this.heard = this.report() })
+  }
+  private fitRack(width?: number) {
+    // Below this the VALUE wheel leaves the rack and the layer keys cover the screen.
+    if (width) this.phone = width < 618
+  }
+  /** The sound buttons move between racks on a phone. Choose the rack before
+   * a jump takes the keyboard, even on the first visit before the size report. */
+  openSetting(key: string) {
+    if (key !== 'audioWf2080Sound') return
+    const rack = this.renderRoot.querySelector('.rack-width')
+    if (rack) this.fitRack(Number.parseFloat(getComputedStyle(rack).width))
   }
   override disconnectedCallback() {
     clearTimeout(this.wakeTimer)
