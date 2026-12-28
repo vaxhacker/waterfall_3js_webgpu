@@ -162,6 +162,7 @@ binding-outputs + .actions { justify-content:space-between; }
 .sense-grid section { display:grid; align-content:start; gap:11px; min-width:0; }
 .sense h3 { font-size:14px; color:var(--mint); margin:0; }
 .sense label { display:flex; gap:8px; align-items:center; font-size:13px; }
+.sense input[type=range] { flex:1; width:auto; }
 .sense select { margin-left:auto; width:52%; padding:4px 8px; }
 .sense output { color:var(--amber); font:12px ui-monospace,monospace; white-space:nowrap; }
 .sense .take { justify-content:space-between; }

@@ -379,7 +379,9 @@ export class BindingsStudio extends LitElement {
     const d = this.devices
     const input = this.input
     const label = this.keyboard ? 'Keyboard active' : d.enabled ? input.status : 'Gamepads off'
-    const status = d.monitor ? `${d.monitor.app} · ${this.action ?? 'Unassigned'} · ${label}` : label
+    const status = this.senseOpen ? (d.triggers.connected ? 'DualSense connected' : 'DualSense settings') :
+      d.monitor ? `${d.monitor.app} · ${this.action ?? 'Unassigned'} · ${label}` : label
+    const connected = this.senseOpen ? d.triggers.connected : this.keyboard || (d.enabled && input.hasPad)
     return html`<article ?inert=${this.preview}>
       <nav>
         <button aria-pressed=${!this.senseOpen && !this.keyboard} @click=${() => this.pick('pad:b11', true)}>Gamepad</button>
@@ -389,10 +391,11 @@ export class BindingsStudio extends LitElement {
           this.senseOpen = true
           this.requestUpdate()
         }}>DualSense</button>
-        <span class="status" title=${status} ?data-live=${this.keyboard || (d.enabled && input.hasPad)}>
+        <span class="status" title=${status} ?data-live=${connected}>
           ${this.monitoring ? 'Testing · Scene controls paused' : status}</span>
         <button class="test" aria-pressed=${this.monitoring} @click=${this.monitor}>${this.monitoring ? 'End test' : 'Test'}</button>
-        <button class="go" ?disabled=${this.senseOpen || this.preview || !!this.listening} @click=${() => this.learn()}>+ Learn</button>
+        ${this.senseOpen ? nothing : html`<button class="go" ?disabled=${this.preview || !!this.listening}
+          @click=${() => this.learn()}>+ Learn</button>`}
       </nav>
       ${this.senseOpen ? sensePanel(d, () => this.changed(), () => this.requestUpdate(), this.chooseSpeaker, this.speaker) :
         html`${this.keyboard ? this.folderKeys() : nothing}
