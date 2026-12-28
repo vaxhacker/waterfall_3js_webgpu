@@ -37,14 +37,12 @@ class PX24Studio extends LitElement {
   static override properties = {
     editVisit: { attribute: false },
     settings: { attribute: false }, readTime: { attribute: false }, running: { type: Boolean }, readTick: { attribute: false },
-    editVisit: { attribute: false },
     view: { state: true }, kind: { state: true }, selected: { state: true }, query: { state: true }, step: { state: true },
   }
   // The same editor can stay open through a bank cut. A pointer held
   // over Rate and a partly turned wheel belong to the outgoing pattern.
   declare editVisit?: object
   declare settings: Settings
-  declare editVisit?: object
   declare readTime?: () => number
   declare readTick?: () => number | undefined
   declare running?: boolean
