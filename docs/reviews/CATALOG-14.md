@@ -2,12 +2,12 @@
 
 [Studio checklist](../release/STUDIO-CHECKLIST.md) · [Scene library](../CATALOG.md#scenes) · [Play](https://thewaterfall.co/)
 
-519 scenes across 91 collections. Each scene belongs to one review group. Each checked scene has a review of its rendered opening and generative mix, plus follow-up checks for changes. See [stills, timing and mixer levels](FLOOD-22.md) and [Synesthesia’s picture sidechains](../audio/SYNESTHESIA.md). Audio measurements use browser renders. They cannot substitute for listening on different speakers.
+520 scenes across 91 collections. Each scene belongs to one review group. Each checked scene has a review of its rendered opening and generative mix, plus follow-up checks for changes. See [stills, timing and mixer levels](FLOOD-22.md) and [Synesthesia’s picture sidechains](../audio/SYNESTHESIA.md). Audio measurements use browser renders. They cannot substitute for listening on different speakers.
 
 | Group | Scenes | Checked |
 | --- | ---: | ---: |
 | [01 · Water and weather](#group-01) | 30 | 30 |
-| [02 · Landmarks and expeditions](#group-02) | 57 | 57 |
+| [02 · Landmarks and expeditions](#group-02) | 58 | 57 |
 | [03 · Material studies](#group-03) | 41 | 31 |
 | [04 · Space and planetary light](#group-04) | 42 | 42 |
 | [05 · Optical and kinetic studies](#group-05) | 18 | 18 |
@@ -87,6 +87,7 @@
 - [x] 85 · [Niagara · Horseshoe Falls](https://thewaterfall.co/#p=ocj9xr) — A pale fringe hid the curve where the green river rolls over the edge. The wide roar suited the scale. High spray competed with the bass. Turned toward the brink, strengthened refraction and kept the wide water sound with less hiss and more body around 105 Hz.
 - [x] 86 · [Victoria Falls](https://thewaterfall.co/#p=1eppvb6) — A hot patch of sky merged with spray on the right. The noise stayed nearly as even as at Niagara. Recovered sky detail, varied the gaps and raised the plume. Low reversed grains swell into the early echoes.
 - [x] 87 · [Multnomah Falls](https://thewaterfall.co/#p=1qbu8ls) — The bridge was hard to pick out against the deep green walls. The birds and the smaller splashes sat behind a continuous wash. Tightened the frame, opened the shadows and gave the bird calls room between shorter surges.
+- [ ] 520 · [Closed Until the Thaw](https://thewaterfall.co/#p=k5nvt2)
 - [x] 88 · [Latourell Falls](https://thewaterfall.co/#p=xgq1w1) — A single stream bends away from the basalt columns into a clear pool. The water and birds closely resembled the preceding bridge scene. Increased the arc and gave one soft steelpan note per bar time to ring under the birds.
 - [x] 127 · [Iguazú Falls](https://thewaterfall.co/#p=1udr0ch) — Three macaws crossed a broad white sheet with little separation between channels. The loud wash masked much of the wildlife. Angled the view toward the lip, broke up the sheet and spread birdsong across quicker swells with fewer competing calls.
 - [x] 128 · [Angel Falls](https://thewaterfall.co/#p=149levc) — A smooth foreground rock drew attention away from the narrow column and drifting spray. The heavy low rush made the long drop feel close. Added moss to the rock and matched an 11.9-second gust to the water swell under a distant whistle.
