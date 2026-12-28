@@ -4,6 +4,8 @@ import type { EffectChains } from './effect-chains'
 import type { TonePoint } from './equalizer'
 import type { AreaResponse } from './environmental-acoustics'
 import type { tapeRack } from './tape'
+import type { ReturnFrame } from './return-stage'
+import { hasTaps, tapKey, tapNumbers, tapTiming } from './multitap-design'
 import { createInsert } from './insert'
 import type { InsertStage } from './insert-path'
 import type { KeyReader } from './bus-glue'
@@ -70,7 +72,7 @@ const fields = {
 type Dial = keyof typeof fields
 type MixerKey = `audioMix${Bus}${Dial}`
 type MixerSettings = Record<MixerKey, number>
-type MixerFrame = (MixerSettings | (MixerSettings & TapeDesign)) & { effectChains?: EffectChains }
+type MixerFrame = (MixerSettings | (MixerSettings & ReturnFrame)) & { effectChains?: EffectChains }
 export const mixKey = (id: Bus, field: Dial): MixerKey => `audioMix${id}${field}`
 /** Return B where a strip starts apart from the usual −6 dB. WF-2080 is written
  * for a hall. PAN•FORD brings its own echo and stays out until asked for. */
@@ -345,11 +347,63 @@ export function createMixer(
   let only: Bus | undefined
   let latest: MixerFrame | undefined
   let listener: AreaResponse | undefined
+  // A test strike feeds the real wet path directly. Keep it open for the
+  // tail when no source is sending. A ping must never alter a saved send,
+  // bypass, solo, or fader, or escape as a dry transient during startup.
+  let audition: { waiting: boolean; cancel?: () => void } | undefined
+  let sentToA = false
+  function stopAudition() {
+    audition?.cancel?.()
+    audition = undefined
+  }
+  function canPing(s: MixerFrame) {
+    return 'audioReturnEchoMode' in s && s.audioReturnEchoMode >= 0.5 &&
+      s.audioReturnEchoBypass < 0.5 && hasTaps(s) && s.audioTapeAMute < 0.5 &&
+      s.audioTapeALevel > -60 && (s.audioTapeBSolo < 0.5 || s.audioTapeASolo >= 0.5)
+  }
+  function refresh() {
+    if (latest) update(latest, timing, listener)
+  }
+  function pingEcho(strike: (target: AudioNode) => boolean) {
+    const s = latest
+    if (!s || !('audioReturnEchoMode' in s) || !tape || !canPing(s) || audition?.waiting) return false
+    const { a } = tape
+    const last = Math.max(...tapNumbers.filter(n => s[tapKey(n, 'Level')] > 0).map(n => tapTiming(s, n).first))
+    stopAudition()
+    const attempt: NonNullable<typeof audition> = { waiting: true }
+    audition = attempt
+    if (!sentToA) refresh()
+    const finish = () => {
+      if (audition !== attempt) return
+      stopAudition()
+      if (!sentToA) a.effect.close()
+      refresh()
+    }
+    // Wait for both the delay and any fitted boards. An unconnected
+    // AudioWorklet will otherwise miss the entire strike on the first press.
+    void Promise.all([a.effect.ready, a.insert.ready]).then(() => {
+      if (audition !== attempt) return
+      attempt.waiting = false
+      if (!a.effect.ping?.(strike)) {
+        // Give the visible meter time to explain a failed worklet, even
+        // when there are no source sends to keep the return open.
+        if (!sentToA && a.effect.readTaps()?.state === 'unavailable') {
+          attempt.cancel = atAudioTime(ctx, ctx.currentTime + 3, finish)
+          return
+        }
+        return finish()
+      }
+      if (sentToA) return stopAudition()
+      // Feedback is bounded to fall 60 dB within 12 seconds of the first hit.
+      attempt.cancel = atAudioTime(ctx, ctx.currentTime + last + 12.2, finish)
+    }, finish)
+    return true
+  }
   function monitor(id?: Bus) {
     if (only === id) return
     only = id
     // Respond even if the next graphics frame is still being rendered.
-    if (latest) update(latest, timing, listener)
+    refresh()
   }
   function update(s: MixerFrame, plan = mixTiming(s, immediate, ctx.sampleRate), area?: AreaResponse) {
     listener = area
@@ -372,7 +426,9 @@ export function createMixer(
       adjust(strip.dry, open && !returnsOnly ? busGain(s[strip.dryKey]) : 0)
       adjust(strip.pan, s[strip.panKey] / 100)
     }
-    tape?.update(deck, sentA, sentB, returnsOnly, timing.returns, area)
+    sentToA = sentA
+    if (audition && (!canPing(s) || (sentA && !audition.waiting))) stopAudition()
+    tape?.update(deck, sentA || !!audition, sentB, returnsOnly, timing.returns, area)
     first = false
   }
   const processors = new Map<ChannelId, ReturnType<typeof createInsert>>(strips.map(strip=>[strip.id,strip.insert]))
@@ -385,7 +441,7 @@ export function createMixer(
     if (id === 'Master' || stage === 'Limiter') return noSignal
     return readTap(processors.get(id)?.tap(stage, meters.release))
   }
-  return { inputs, update, monitor, meterLevels, readTap, releaseTap: meters.release, spectrum,
+  return { inputs, update, monitor, pingEcho, meterLevels, readTap, releaseTap: meters.release, spectrum,
     scopeTap: (id: MeterId) => taps[id],
     insert: (id:ChannelId)=>processors.get(id),
     /** For an instrument with its own echo: the strip behind its devices and
@@ -402,10 +458,12 @@ export function createMixer(
       tape?.b.insert.align(plan.returns)
     },
     silence() {
+      stopAudition()
       meters.clear()
       for (const strip of strips) strip.insert.silence()
     },
     close(){
+      stopAudition()
       meters.clear()
       for(const strip of strips)strip.insert.close()
       dryTime.close()

@@ -950,6 +950,8 @@ const settings = bench(async (page) => {
           const original = echo.settings
           echo.settings = { ...original, audioReturnEchoMode: 1 }
           await echo.updateComplete
+          echo.inspect('audioReturnEchoGrid')
+          await echo.updateComplete
           const ruler = echo.shadowRoot.querySelector('tap-ruler')
           await ruler.updateComplete
           for (const stem of ruler.shadowRoot.querySelectorAll('[data-tap]')) {

@@ -1,3 +1,4 @@
+import type { VintageBanks } from './vintage-effects'
 import { outputEQAdvice, outputEQControls, outputEQDefaults, type Tuning } from './equalizer'
 import { isSpace, spaceLabels, spaceFields, spaceNames, spaceDefaults, spaceAdvice, spaceControls, type SpaceKey, type SpaceEffect } from './space-design'
 import { blkhole, holeFields, type HoleKey } from './blkhole-design'
@@ -46,9 +47,12 @@ export type InsertKey =
   | `audioFx${ChannelId}${LocalName<Exclude<OutputKey, keyof typeof historic> | keyof ConverterDesign | keyof GlueDesign>}`
   | `audioFx${Bus}${LocalName<DeckKey>}`
   | `audioFx${TrackId}${LocalName<LocalKey>}`
-export type InsertState = Record<InsertKey, number>
+// Numeric controls have individual addresses. The two optional board banks
+// travel with the same insert state without consuming one address per knob.
+type InsertDials = Record<InsertKey, number>
+export type InsertState = InsertDials & Partial<VintageBanks>
 type Range = readonly [string, number, number, number, string]
-export const insertDefaults = {} as InsertState
+export const insertDefaults = {} as InsertDials
 export const insertAdvice = {} as Record<InsertKey, string>
 export const insertControls = {} as Record<InsertKey, Range>
 export const insertOwners = new Map<string, { id: TrackId; device: Processor; key: DeviceKey }>()

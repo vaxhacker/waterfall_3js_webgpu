@@ -108,7 +108,7 @@ export class SynthStudio extends InstrumentPanel {
     const label = (i: number) => soft && i === 0 ? 'TRI' : bassWaves[i]?.label
     const source = soft && index === 0 ? 'Triangle' : wave.source
     const description = 'harmonics' in wave ? `${wave.label} · Legowelt sample card · ${source}` : source
-    const angle = (i: number) => `--turn:${i * 50 - 125}deg`
+    const angle = (i: number) => `--turn:${i * (266 / (bassWaves.length - 1)) - 133}deg`
     const set = (i: number) => {
       this.held.move(key, i)
       this.tune({ ...tinyAcidVoice, [key]: i })

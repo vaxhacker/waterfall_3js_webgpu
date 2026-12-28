@@ -16,6 +16,8 @@ const clock = {
     'Delay odd taps by this share of a step. Even taps, repeat spacing and the scene swing stay put.'],
   audioReturnEchoRegen: [50, 'Return A · Multitap feedback', 0, 85, 0.1, '%',
     'Scale each tap’s feedback. Long loops are capped for a 60 dB drop within 12 seconds of repeats.'],
+  audioReturnEchoLoopTone: [0, 'Return A · Multitap tone position', 0, 2, 1, '',
+    'Output only filters each tap once. Each pass recirculates that tap’s filtered sound so later repeats lose more treble. Set Tone below 18 kHz to hear it. Tape adds head motion, treble loss and a soft record limit on every pass.'],
   audioReturnEchoPingPong: [0, 'Return A · Multitap ping-pong', 0, 1, 1, '',
     'Swap ears on successive repeats. Pan a repeating tap off center to hear the bounce with a mono source.'],
 } as const
@@ -34,7 +36,7 @@ const line = {
   Pan: [0, -100, 100, 1, '%', 'Place the first arrival from left to right. Center preserves stereo.'],
   Spacing: [4, 1, 8, 1, '×', 'Count grid steps between repeats. The first arrival stays put.'],
   Feedback: [0, 0, 100, 0.1, '%', 'Multiply by the shared feedback to set the repeat level. Zero plays once.'],
-  Tone: [18000, 400, 18000, 10, 'Hz', 'Soften the output of this tap with a low pass. 18 kHz opens the filter fully.'],
+  Tone: [18000, 400, 18000, 10, 'Hz', 'Soften this tap with a low pass. Use Each pass to darken successive echoes. 18 kHz opens the filter fully.'],
   Timing: [0, -20, 20, 0.1, '%', 'Shift the first arrival earlier or later by this share of one step.'],
 } as const
 
@@ -116,5 +118,61 @@ export const tapPresets = [
       Level: 3 + Math.round(n ** 2 / 8), Pan: -90 + n * 11, Tone: 500 + n * 500,
       Feedback: n === 16 ? 85 : 0,
     }]))),
+  pattern('Worn cartridge', 'A short slap and a long, off-center reply. The heads drift and the repeats darken.', {
+    audioReturnEchoGrid: 0, audioReturnEchoLoopTone: 2, audioReturnEchoRegen: 68,
+  }, {
+    1: { Level: 47, Pan: -21, Tone: 6100 },
+    3: { Level: 61, Pan: 42, Spacing: 5, Feedback: 92, Tone: 4800 },
+    8: { Level: 24, Pan: -51, Timing: -13, Spacing: 3, Feedback: 58, Tone: 2500 },
+  }),
+  pattern('Lantern dub', 'Two triplet loops cross the banks. Let the first loop ring under the second.', {
+    audioReturnEchoGrid: 1, audioReturnEchoLoopTone: 2, audioReturnEchoRegen: 80, audioReturnEchoPingPong: 1,
+  }, {
+    4: { Level: 67, Pan: -84, Spacing: 6, Feedback: 100, Tone: 5200 },
+    9: { Level: 46, Pan: 91, Timing: 8, Spacing: 4, Feedback: 79, Tone: 2900 },
+  }),
   pattern('Single tap', 'Start with one unfiltered echo, then draw a rhythm.', {}, { 1: { Level: 70 } }),
 ]
+
+/** One centered impulse, before tap tone and output protection. Keep all
+ * rows so overlapping echoes are still selectable. Beats are quarters. */
+export function echoRoll(s: TapFrame, beats: number) {
+  const beat = 60/s.audioTempo
+  return tapNumbers.flatMap(n => {
+    const { first, period, feedback } = tapTiming(s,n)
+    let level = s[tapKey(n,'Level')]/100
+    if (!level) return []
+    let pan = s[tapKey(n,'Pan')]/100
+    const marks = []
+    for (let i=0; i<128 && level>=.001; i++) {
+      const at = (first+i*period)/beat
+      if (at>beats+1e-8) break
+      marks.push({ at, level, pan })
+      level *= feedback
+      if (s.audioReturnEchoPingPong>=.5) pan = -pan
+    }
+    return [{n,marks}]
+  })
+}
+
+/** Two strikes set one repeat interval. The delay memory covers eight
+ * grid steps. Reject out-of-range gestures instead of changing tempo. */
+export function tappedSpacing(s: TapFrame, elapsedMs: number) {
+  const steps = Math.round(elapsedMs / (1000 * gridSeconds(s)))
+  return steps >= 1 && steps <= 8 ? steps : undefined
+}
+
+/** Tap quarter notes. A long pause begins a new phrase. Median gaps
+ * reject an accidental early hit without moving the rest of the scene. */
+export function tappedTempo(times: number[], now: number) {
+  const gap = now - (times.at(-1) ?? -Infinity)
+  if (gap > 1550) times.length = 0
+  if (gap < 250) return
+  times.push(now)
+  if (times.length > 7) times.shift()
+  if (times.length < 3) return
+  const gaps = times.slice(1).map((t,i)=>t-times[i]!).sort((a,b)=>a-b)
+  const mid = gaps.length/2
+  const bpm = Math.round(120000/(gaps[Math.floor(mid)]!+gaps[Math.ceil(mid)-1]!))
+  if (bpm>=40 && bpm<=200) return bpm
+}

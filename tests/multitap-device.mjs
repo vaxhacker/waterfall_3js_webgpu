@@ -1,8 +1,8 @@
 import { checkSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
 
-// A deterministic meter drives the visual test. The separate offline
-// render exercises the minified worklet and actual mixer path.
+// Use deterministic meters for visual checks. For the closed-send case,
+// wire the real button to a studio and inspect its final stereo output.
 export async function checkMultitapDevice(page, bundle) {
   const previous = page.viewportSize()
   await page.setViewportSize({ width: 1200, height: 1500 })
@@ -34,9 +34,15 @@ export async function checkMultitapDevice(page, bundle) {
     host.state = 'active'
     host.peak = 0.57
     host.addEventListener('get-audio', e => e.detail({
+      get area() { return host.area },
+      ping: request => {
+        const { mode, track, area, previewTaps } = request
+        host.ping = [mode, track, area === host.area, previewTaps]
+        return host.deck?.ping(request) ?? true
+      },
       tapMeter: () => {
         host.reads++
-        return { state: host.state, peaks: [0, 0, 0.42, 0, 0, 0.24, 0, 0, 0, 0.09, 0, 0, 0, 0, 0.05, 0, host.peak] }
+        return { state: host.state, pingAge: host.pingAge, peaks: [0, 0, 0.42, 0, 0, 0.24, 0, 0, 0, 0.09, 0, 0, 0, 0, 0.05, 0, host.peak] }
       },
       meterLevels: () => [0.19, 0.13],
     }))
@@ -93,7 +99,95 @@ export async function checkMultitapDevice(page, bundle) {
     assert.equal(await panel.evaluate(el => el.reads), 0)
     await role('switch', 'Echo').click()
     assert.equal(await preset.inputValue(), 'Skipping stones')
-    await page.waitForFunction(() => document.querySelector('#tap-test').reads > 0)
+    assert.equal(await panel.locator('.pad').count(), 16)
+    const beforePing = await writes()
+    for (const measured of [false, true]) {
+      await panel.evaluate((el, active) => {
+        el.area = active ? { taps: [] } : undefined
+        el.ping = undefined
+      }, measured)
+      await button('Ping return').click()
+      assert.deepEqual(await panel.evaluate(el => el.ping), ['mix', 'TapeA', true, true])
+      assert.equal(await writes(), beforePing)
+    }
+    // With every send closed, a preview must not pick and edit a source.
+    await panel.evaluate(async el => {
+      el.beforePreview = el.settings
+      const quiet = Object.fromEntries(Object.keys(el.settings)
+        .filter(key => /^audioMix.*(TapeA|TapeB|Dry)$/.test(key)).map(key => [key, -60]))
+      el.settings = el.firstElementChild.settings = { ...el.settings, ...quiet }
+      el.area = el.ping = undefined
+      const ctx = new OfflineAudioContext(2, 48000, 48000)
+      el.context = ctx
+      el.deck = window.model.createStudio(ctx, ctx.destination, {
+        noise: ctx.createBuffer(2, 144000, 48000), start: 0, gorge: ctx.createBuffer(1, 512, 48000),
+        rooms: new Map(), recording: Promise.resolve(),
+        fields: { request: () => ({ ready: Promise.resolve(), release() {} }) },
+      })
+      el.deck.update(17, 0, el.settings, 0)
+      await el.deck.ready
+      if (el.deck.tapMeter()) throw Error('Expected a dormant return')
+    })
+    await panel.getByText('No input send', { exact: true }).waitFor()
+    await button('Ping return').click()
+    assert.deepEqual(await panel.evaluate(el => el.ping), ['mix', 'TapeA', true, true])
+    assert.equal(await writes(), beforePing)
+    assert.equal(await read('audioMixFallsTapeA'), -60)
+    const heard = await panel.evaluate(async el => {
+      try {
+        await el.deck.ready
+        const before = el.deck.tapMeter()?.pingAge
+        const pcm = await el.context.startRendering()
+        if (before !== 0 || el.deck.tapMeter()?.pingAge !== 1) throw Error('Ping did not follow studio audio time')
+        return [0, 1].map(channel => {
+          const data = pcm.getChannelData(channel)
+          const peak = (lo, hi) => data.subarray(lo, hi).reduce((p, x) => Math.max(p, Math.abs(x)), 0)
+          return [peak(0, 17800), peak(18000, 22000), peak(36000, 40000)]
+        })
+      } finally {
+        el.deck.close()
+        el.deck = el.context = undefined
+      }
+    })
+    for (const [early, first, second] of heard) {
+      assert.ok(early < 1e-5 && first > .0001 && second > .0001, 'Studio output ' + JSON.stringify(heard))
+    }
+    console.log('Ping return → Skipping stones → studio stereo peaks with no sends', heard)
+    await panel.evaluate(el => { el.firstElementChild.settings = { ...el.settings, audioLevel: 0 } })
+    await panel.getByText('Master at zero', { exact: true }).waitFor()
+    assert.equal(await button('Ping return').count(), 0)
+    await panel.evaluate(el => { el.firstElementChild.settings = { ...el.settings, audioTapeBSolo: 1 } })
+    await button('Solo A too').waitFor()
+    assert.equal(await button('Ping return').count(), 0)
+    await panel.evaluate(el => { el.settings = el.firstElementChild.settings = el.beforePreview })
+    await panel.evaluate(el => { el.peak = 1.4 })
+    const warning = panel.getByText('Over 0 dB · Lower tap levels', { exact: true })
+    await warning.waitFor()
+    const unchanged = await warning.evaluate(async status => {
+      const host = document.querySelector('#tap-test')
+      const until = host.reads + 3
+      const end = performance.now() + 4000
+      let writes = 0
+      const observer = new MutationObserver(changes => { writes += changes.length })
+      observer.observe(status, { childList: true })
+      for (const pad of status.getRootNode().querySelectorAll('.pad'))
+        observer.observe(pad, { attributes: true, attributeFilter: ['style'] })
+      while (host.reads < until && performance.now() < end) await new Promise(requestAnimationFrame)
+      observer.disconnect()
+      return [host.reads >= until, writes]
+    })
+    assert.deepEqual(unchanged, [true, 0])
+    await panel.evaluate(el => { el.peak = 0.57 })
+    await warning.waitFor({ state: 'hidden' })
+    // At 120 BPM a 375 ms strike crosses the third sixteenth on both
+    // plots. The playhead must leave the plot when the preview ends.
+    await panel.evaluate(el => { el.pingAge = .375 })
+    await panel.locator('tap-play .ping-line[x="125"]').waitFor({ state: 'attached' })
+    await panel.screenshot({ path: '.cache/ripple.png' })
+    await button('Edit taps').click()
+    await panel.locator('tap-ruler .ping-line[x="80"]').waitFor({ state: 'attached' })
+    await panel.evaluate(el => { el.pingAge = 3 })
+    await panel.locator('tap-ruler .ping-line[x="-8"]').waitFor({ state: 'attached' })
     await panel.evaluate(el => { el.peak = 1.4 })
     await panel.getByText('Over 0 dB · Lower tap levels', { exact: true }).waitFor()
     await panel.evaluate(el => { el.peak = 0.57; el.state = 'unavailable' })
@@ -420,6 +514,7 @@ async function touch(browser, bundle) {
     })
     const mixer = page.locator('sound-mixer')
     const echo = mixer.locator('echo-device')
+    await echo.getByRole('button',{name:'Edit taps',exact:true}).tap()
     const tap = echo.getByRole('button', { name: 'Tap 16', exact: true })
     await tap.tap()
     assert.equal(await tap.getAttribute('aria-pressed'), 'true')

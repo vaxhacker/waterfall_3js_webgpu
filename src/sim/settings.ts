@@ -61,6 +61,7 @@ import { dyeDefaults, dye, type dyeFeeds } from './dye'
 import { flightControls } from './decompression'
 import { nappe } from './nappe'
 import { realFalls } from './real-falls'
+import type { VintageBanks } from './vintage-effects'
 import type { Pattern } from './px24'
 import { placementSettings } from './moss'
 import { debrisSettings } from './debris-design'
@@ -160,8 +161,8 @@ const lfoControls = Object.fromEntries(
 import { skipDefaults, skipControls, type skipPatterns } from './skipping'
 import type { StoneColor, StoneShape } from './stone'
 // Keep the original field recorder and pool controls at their saved indices.
-const { audioNightGlass, audioNightBank, audioBreakKit, audioSynthWave, audioBeatDevil, ...audio } = audioDefaults
-const { audioNightGlass: glassControl, audioNightBank: bankControl, audioBreakKit: kitControl, audioSynthWave: waveControl, audioBeatDevil: beatControl, ...dials } = audioControls
+const { audioNightGlass, audioNightBank, audioBreakKit, audioSynthWave, audioBeatDevil, audioReturnEchoLoopTone, ...audio } = audioDefaults
+const { audioNightGlass: glassControl, audioNightBank: bankControl, audioBreakKit: kitControl, audioSynthWave: waveControl, audioBeatDevil: beatControl, audioReturnEchoLoopTone: loopToneControl, ...dials } = audioControls
 // Preserve the released 1.16 strip immediately after Monolith. Later
 // processors extend every strip, including this one, at the end of the file.
 function splitAudio<T extends object>(table: T) {
@@ -180,12 +181,17 @@ const [originalAudio, pipeDefaults, spaceDefaults, studioDefaults] = splitAudio(
 const [originalAudioControls, pipeControls, spaceControls, studioControls] = splitAudio({ ...dials, ...insertControls })
 const { resortReplace, ...poolDefaults } = resortDefaults
 const { resortReplace: replaceControl, ...poolControls } = resort.controls
-// Treat studio extensions as their own group, after Octopus and all of
-// its saved metadata. Later groups can follow without moving these keys.
+// Keep the audio extensions after the Octopus and folder metadata.
+// Later setting groups append after the studio dials and the two board banks.
 const afterOctopus = settingGroups.findIndex(group => group === octopusSettings) + 1
+const storedVintage = {
+  controls: { audioReturnEchoLoopTone: loopToneControl },
+  defaults: { audioReturnEchoLoopTone, vintageEQ: null, vintageFX: null },
+}
 const storedGroups = [
   ...settingGroups.slice(0, afterOctopus),
   { controls: studioControls, defaults: studioDefaults },
+  storedVintage,
   ...settingGroups.slice(afterOctopus),
 ]
 // Extensions of older instruments follow the last group in their release.
@@ -205,7 +211,7 @@ function orderedGroups<P extends 'controls' | 'defaults', T extends object, U ex
       return { ...group.defaults, octopus: emptyOctopus, explorerFolders: emptyFolders }
     return group[part]
   })
-  return Object.assign({}, ...groups) as (P extends 'controls' ? typeof groupControls : typeof groupDefaults & { octopus: Octopus; explorerFolders: Folders }) & T & typeof pipe & U
+  return Object.assign({}, ...groups) as (P extends 'controls' ? typeof groupControls : typeof groupDefaults & { octopus: Octopus; explorerFolders: Folders }) & T & typeof pipe & U & (typeof storedVintage)[P]
 }
 // The Sun columns dial belongs with the light controls in the UI. Its saved
 // position follows all 1.16 settings, including every Leaky Pipe insert.
@@ -552,7 +558,7 @@ export type RouteRange = {
 // A missing entry keeps the original combined detector. Lane assignments
 // survive a source change without binding the file to a particular device.
 export type ChainLane = 1 | 2 | 3 | SceneLane | GrainLane | DrumLane
-export type Settings = Record<Parameter, number> & Omit<typeof groupDefaults, Parameter> & GradeSettings &
+export type Settings = Record<Parameter, number> & Omit<typeof groupDefaults, Parameter> & GradeSettings & VintageBanks &
   Record<`shape${Channel}`, (typeof shapes)[number]> &
   Record<`${'sync' | 'loop' | 'envelope'}${Channel}`, boolean> & {
     px24: Pattern | null

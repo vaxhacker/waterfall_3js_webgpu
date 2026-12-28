@@ -229,6 +229,7 @@ export function createStudio(
   dryBus.output.connect(sum)
   const ping = echoPlayer(nodes, sum, dryBus.input, tape.b.input, id =>
     id === 'Master' ? sum : id === 'TapeA' ? tape.a.input : id === 'TapeB' ? tape.b.input : inputs[id],
+    mixer.pingEcho,
   )
   // Keep each cue's peak guard and listener gain at the original handoff.
   // SoundMixer owns the common inserts after the two cues have mixed.
@@ -650,7 +651,7 @@ export function createStudio(
     return mixer.readTap(stage === 'Source' ? sum : master.tap(stage, mixer.releaseTap))
   }
   return {
-    get ready() { return Promise.all([ready, wildlife?.ready, glass.ready, waterPlayer.ready, tape.ready, grains.ready, mixer.ready, master.ready, instruments.ready, tail.ready, headroom.ready]).then(() => undefined) },
+    get ready() { return Promise.all([ready, wildlife?.ready, glass.ready, waterPlayer.ready, tape.ready, grains.ready, tone.ready, mixer.ready, master.ready, instruments.ready, tail.ready, headroom.ready]).then(() => undefined) },
     get timing(){return mixer.timing},
     get area() { return room },
     align: mixer.align,

@@ -36,6 +36,7 @@ import type { SoundScene } from './soundscape'
 import { createStudio, soundLibrary } from './sound-studio'
 import { deckLoudness } from './deck-level'
 import { eqProbe } from './insert-path'
+import { sameBoards, sameVintageFX } from './vintage-effects'
 
 // The renderer owns the two simulations. Read their clocks, listener
 // positions and terrain here without importing a renderer into audio.
@@ -91,6 +92,8 @@ function samePatch(a: Settings, b: Settings) {
       !bankMoves(b, audioDial) &&
       (a.effectChains === b.effectChains ||
         channelIds.every(id => sameOrder(effectOrder(a, id), effectOrder(b, id)))) &&
+      sameVintageFX(a.vintageFX, b.vintageFX) &&
+      sameBoards(a.vintageEQ, b.vintageEQ) &&
       a.scriptureWords === b.scriptureWords &&
       deckInserts.every(k=>a[k]===b[k]&&!a.routes[k]&&!b.routes[k]) &&
       dials.every((k) => a[k] === b[k] && !a.routes[k] && !b.routes[k]))
@@ -132,7 +135,8 @@ function crossesFader(order: readonly RackEffect[], s: SoundScene, worklets: boo
 // PAN•FORD joins behind its deck's Tape and EQ. When either is shaping the
 // sound, move them to the shared bus so they shape PAN•FORD as well.
 const masterEQ = eqProbe(deviceKeys('Master'))
-const shapesDeck = (s: SoundScene) => masterEQ(s) || (s.audioTapeBypass < 0.5 && s.audioTapeMix > 0)
+const shapesDeck = (s: SoundScene) => masterEQ(s) ||
+  (s.vintageFX?.Master?.EQ?.on && (s.audioEqBypass??0)<.5 && (s.audioEqMix??100)>0) || (s.audioTapeBypass < 0.5 && s.audioTapeMix > 0)
 function masterRoute(order: readonly RackEffect[], crossed = false) {
   const local = (name: RackEffect) => name === 'Tape' || name === 'EQ'
   const deck = crossed ? [] : order.filter(local)

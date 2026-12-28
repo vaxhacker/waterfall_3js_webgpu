@@ -1,0 +1,96 @@
+WaterfallSim - four original passive networks, clean and without makeup
+* Independent drawing of the four EQ+ examples. No simulator code is imported.
+* Run from project root after mkdir -p .cache
+* ngspice -n -b tests/fixtures/vintage-passive.cir
+* LC_ALL=C awk '{printf "%.10g %.0f %.0f", $1, $2, $3; for (i=4;i<=11;i++) printf " %.10g", $i; print ""}' .cache/vintage-passive.dat > tests/fixtures/vintage-passive.dat
+* Columns are Hz, sample rate, load and four voltage pairs (real imaginary).
+* A unit AC source feeds all four source resistors. Each circuit has its
+* own output termination. Ohms, henries and farads. The last rate is a
+* continuous-time reference (effectively no prewarping).
+.param fs=48000
+.func w(f) {2*fs*tan(3.141592653589793*f/fs)}
+Vin in 0 DC 0 AC 1
+
+* Spillway. Bass 60, lift 8, cut 6 shifted up 0.5 octaves.
+* 10 kHz boost 8, width 1. Treble -6 at 7 kHz.
+Rp_source in p 150
+Rp_pad p spill 3600
+Rp_lift p pl 670
+Lp_lift pl spill {4200/w(60)}
+Rp_dip spill pd 1486.666666666667
+Lp_dip pd 0 {1280/w(168*sqrt(2))}
+Rp_peak p pr 775
+Lp_peak pr pc {3700/w(10000)}
+Cp_peak pc spill {1/(3700*w(10000))}
+Rp_roll spill pt 1456.666666666667
+Cp_roll pt 0 {1/(1150*w(7000))}
+Rp_load spill 0 1200
+
+* Throat. Two lift tanks flank a 1 kHz wide dip.
+* 350 Hz lift 7, dip 7, 1.5 kHz lift 9.
+Rm_source in m 150
+Rm_pad1 m junction 2700
+Rm_lower m ma 860.714285714286
+Lm_lower ma mb {4100/w(350)}
+Cm_lower mb junction {1/(4100*w(350))}
+Rm_shunt junction mc 955.714285714286
+Lm_shunt mc md {1950/w(1000)}
+Cm_shunt md 0 {1/(1950*w(1000))}
+Rm_pad2 junction throat 2700
+Rm_upper junction me 377.777777777778
+Lm_upper me mf {3150/w(1500)}
+Cm_upper mf throat {1/(3150*w(1500))}
+Rm_load throat 0 1200
+
+* Line 600. Two 12 dB/octave sections. 250 Hz and 4 kHz.
+Rl_source in l 600
+Rl_hp l la 6
+Cl_hp la lc {1/(848.528137423857*w(250))}
+Rl_hps lc lb 18
+Ll_hps lb 0 {424.264068711929/w(250)}
+Rl_lp lc ld 18
+Ll_lp ld lineout {848.528137423857/w(4000)}
+Rl_lps lineout le 6
+Cl_lps le 0 {0.00235702260395516/w(4000)}
+Rl_load lineout 0 1200
+
+* Four Coils. Three bridge arms and one cut to ground on the load side.
+* 70 Hz +6, 500 Hz -5, 2 kHz +7 tight, 10 kHz +5.
+Rb_source in b 150
+Rb_pad b coils 4700
+Rb_one b ba 1376.666666666667
+Lb_one ba bb {5000/w(70)}
+Cb_one bb coils {1/(5000*w(70))}
+Rb_two coils bc 1910
+Lb_two bc bd {1400/w(500)}
+Cb_two bd 0 {1/(1400*w(500))}
+Rb_three b be 995.714285714286
+Lb_three be bf {10000/w(2000)}
+Cb_three bf coils {1/(10000*w(2000))}
+Rb_four b bg 1910
+Lb_four bg bh {5000/w(10000)}
+Cb_four bh coils {1/(5000*w(10000))}
+Rb_load coils 0 1200
+
+.control
+set wr_singlescale
+set numdgt=9
+unset appendwrite
+foreach sr 32000 44100 48000 64000 88200 96000 128000 176400 192000 384000 1e12
+  alterparam fs = $sr
+  reset
+  foreach r 1200 600
+    alter Rp_load = $r
+    alter Rm_load = $r
+    alter Rl_load = $r
+    alter Rb_load = $r
+    ac dec 12 20 20000
+    let sample_rate = real(frequency)*0+$sr
+    let load_ohms = real(frequency)*0+$r
+    wrdata .cache/vintage-passive.dat sample_rate load_ohms v(spill) v(throat) v(lineout) v(coils)
+    set appendwrite
+  end
+end
+quit
+.endc
+.end

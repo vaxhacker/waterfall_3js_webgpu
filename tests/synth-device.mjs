@@ -71,10 +71,10 @@ async function checkAudio(page) {
     require(!peak(await render({ audioSynth: 0 }, { steps: 4 })), 'nonzero signal with Synth at zero')
     const bass = { audioSynthKeys: 0, audioSynthSlides: 8, audioSynthAccents: 8, audioSwing: 50 }
     // The dial selects the bass oscillator on both the generated and classic paths.
-    for (const audioSynthPattern of [frog.audioSynthPattern, 0]) {
+    for (const [audioSynthPattern, audioSynthKeys] of [[frog.audioSynthPattern, 0], [0, 0], [0, 24]]) {
       const signals = []
-      for (let audioSynthWave = 0; audioSynthWave < 6; audioSynthWave++) {
-        const signal = await render({ ...bass, audioSynthPattern, audioSynthWave }, { steps: 12 })
+      for (let audioSynthWave = 0; audioSynthWave < 7; audioSynthWave++) {
+        const signal = await render({ ...bass, audioSynthPattern, audioSynthKeys, audioSynthWave }, { steps: 12 })
         require(rms(signal) > 0.01, `silent wave ${audioSynthWave}`)
         for (const old of signals) require(difference(old, signal) > 0.005, `duplicate wave ${audioSynthWave}`)
         signals.push(signal)
@@ -120,9 +120,11 @@ async function checkAudio(page) {
     const impact = audioSynthWave => render({ routes: { audioSynth: 16 }, chainLanes: { audioSynth: 12 } },
       { steps: 12, change: [0.27, { audioSynthWave }], trigger: true })
     const hit = await impact(0)
-    const card = await impact(2)
-    require(difference(part(hit, 0, 0.26), part(card, 0, 0.26)) < 1e-6, 'wave changed an earlier impact')
-    require(difference(part(hit, 0.28, 0.32), part(card, 0.28, 0.32)) > 0.005, 'wave missed the next impact')
+    for (const wave of [2, 6]) {
+      const other = await impact(wave)
+      require(difference(part(hit, 0, 0.26), part(other, 0, 0.26)) < 1e-6, 'wave changed an earlier impact')
+      require(difference(part(hit, 0.28, 0.32), part(other, 0.28, 0.32)) > 0.005, 'wave missed the next impact')
+    }
     require(rms(part(hit, 0.28, 0.32)) > 0.01 && !peak(part(hit, 0.6, 1.3)), 'timed notes leaked into trigger mode')
     return { seconds: Math.round(rendered), ms: Math.round(performance.now() - start), highest, movement }
   })
@@ -229,6 +231,17 @@ export async function checkSynth(page) {
       assert.equal(await notes(), original)
       assert.equal(await read('Pattern'), 21)
     }
+    const dialHeight = async () => (await panel.locator('.wave').boundingBox()).height
+    const previousHeight = await dialHeight()
+    const phrase = await panel.locator('.roll .low').innerHTML()
+    await button('TWIN').click()
+    assert.equal(await read('Wave'), 6)
+    assert.equal(await button('TWIN').getAttribute('aria-pressed'), 'true')
+    assert.match(await wave.getAttribute('aria-valuetext'), /Twin VCO/)
+    assert.ok(Math.abs(await dialHeight() - previousHeight) < 1, 'TWIN moved the controls below the dial')
+    assert.equal(await panel.locator('.roll .low').innerHTML(), phrase)
+    assert.equal(await read('Pattern'), 21)
+    await wave.press('ArrowLeft')
     await wave.press('ArrowLeft')
     assert.equal(await read('Wave'), 4)
     await preset.selectOption('Tape chords')

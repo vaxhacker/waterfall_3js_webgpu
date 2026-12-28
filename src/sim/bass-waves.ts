@@ -25,7 +25,10 @@ export const bassWaves = [
     65, 76, 55, 92, 53, 135, 59, 204, 65, 478, 43, 67, 7, 37, 2, 22,
     2, 16, 3, 12, 3, 8, 3, 5, 3, 4, 2, 3, 2, 2, 2, 1,
   ] },
+  { label: 'TWIN', source: 'Twin VCO' },
 ] as const
+// Wave numbers are saved in scenes. Appending a new stop must leave TWIN at 6.
+export const twinWave = bassWaves.findIndex(wave => wave.label === 'TWIN')
 
 export function bassWaveIndex(value: number) {
   const index = Math.round(value)

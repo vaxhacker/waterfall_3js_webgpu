@@ -1,5 +1,6 @@
 import { moodPitch } from './mood-design'
-import { setBassWave } from './bass-waves'
+import { twinBass } from './twin-bass'
+import { bassWaveIndex, setBassWave, twinWave } from './bass-waves'
 import { acidGate } from './acid-patterns'
 import type { Hit, Sequence, SynthTone } from './sequencer'
 import type { VoiceNodes } from './voice'
@@ -126,13 +127,15 @@ export function createAcidBass(nodes: VoiceNodes, master: GainNode) {
     const hz = pitch(hit)
     const carrier = ctx.createOscillator(), body = ctx.createOscillator()
     setBassWave(carrier, s.audioSynthWave, pattern.soft)
-    carrier.connect(shape)
+    const second = bassWaveIndex(s.audioSynthWave) === twinWave
+      ? twinBass(carrier, shape, time, duration, s.audioSynthTone, s.audioSynthSweep, s.audioSynthPeak) : undefined
+    if (!second) carrier.connect(shape)
     // Keep a little of the fundamental when the filter closes.
     body.connect(gain(0.21)).connect(gate)
     // Classic phrases glide into the current step. Acid ties glide into
     // their destination without starting another envelope.
     const bend = previous && !pattern.acid ? Math.min(duration * 0.62, s.audioSynthGlide * 0.001) : 0
-    for (const o of [carrier, body]) {
+    for (const o of second ? [carrier, body, second] : [carrier, body]) {
       o.frequency.setValueAtTime(bend ? previous : hz, time)
       if (bend) o.frequency.exponentialRampToValueAtTime(hz, time + bend)
       if (target) {

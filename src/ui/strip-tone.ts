@@ -6,6 +6,8 @@ import { emit } from './events'
 import { foundation } from './foundation'
 import { DialGesture } from './dial-gesture'
 import { SceneGesture } from './scene-gesture'
+import type { VintageRack } from '../sim/vintage-design'
+import './vintage-panel'
 import './precise-value'
 import './face-picker'
 import styles from './styles/strip-tone.css'
@@ -15,9 +17,10 @@ import styles from './styles/strip-tone.css'
 export class StripTone extends LitElement {
   static override styles = [...foundation, styles]
   static override properties = {
-    scene: {attribute:false}, saved: {attribute:false}, track: {}, model: {type:Number}, bypass: {type:Boolean}, sampleRate: {type:Number},
+    vintage: {attribute:false}, scene: {attribute:false}, saved: {attribute:false}, track: {}, model: {type:Number}, bypass: {type:Boolean}, sampleRate: {type:Number},
     low: {type:Number}, mid: {type:Number}, hz: {type:Number}, high: {type:Number},
   }
+  declare vintage: VintageRack
   declare scene?: object | undefined
   declare saved?: Record<AnalogField, number>
   declare track: TrackId
@@ -94,11 +97,13 @@ export class StripTone extends LitElement {
     // Keep the plate on the sounding circuit while the controls edit the saved one.
     return html`<div class="plate" data-model=${analogModel(this.model)} ?data-bypassed=${this.bypass}>
       <div class="selector">
+        <div class="switches">
         <button type="button" data-setting=${Bypass} aria-pressed=${!bypass}
           aria-label=${analog.controls[Bypass][0].replace('bypass','on')}
           aria-description=${bypass?'Enable strip tone.':'Bypass strip tone and keep the insert rack.'}
           @focus=${()=>emit(this,'focus-mix',Bypass)}
           @click=${()=>emit(this,'tune',{[Bypass]:bypass?0:1})}>Tone</button>
+        <vintage-panel .scene=${this.scene} .rack=${this.vintage} .track=${this.track} .rate=${this.sampleRate}></vintage-panel></div>
         <face-picker .label=${analog.controls[Model][0]} .setting=${Model} .hint=${analog.advice[Model]}
           .value=${model} .options=${analogChoices} .preview=${this.preview}
           @focusin=${()=>emit(this,'focus-mix',Model)} @choose=${this.choose}></face-picker>

@@ -1,6 +1,7 @@
 import type { NightGlass } from './night-glass'
 import { moodPitch } from './mood-design'
-import { bassWaves, setBassWave } from './bass-waves'
+import { twinBass } from './twin-bass'
+import { bassWaveIndex, twinWave, bassWaves, setBassWave } from './bass-waves'
 import { infinityKeys } from './infinity-keys'
 import { acid, acidPatterns, acidReader, type AcidLine } from './acid-patterns'
 import { createAcidBass, wowCurve, attackFM } from './synth-tone'
@@ -324,7 +325,7 @@ export const synthAdvice: Record<keyof Synth, string> = {
   audioSynthLength: 'Stretch notes independently of tempo. Acid bass stops before the next step except on slides.',
   audioSynthWidth: 'Spread the upper keys across the stereo field. The bass stays centred.',
   ...acid.advice,
-  audioSynthWave: 'Change the bass wave on the next attack. The first stop restores the original bass. X9, BORG, YOLO and M-mm use the built-in Legowelt sample card.',
+  audioSynthWave: 'Change the bass wave on the next attack. TWIN mixes a saw with a drifting pulse and a second filter. The first stop restores the original bass. X9, BORG, YOLO and M-mm use the built-in Legowelt sample card.',
 }
 function sound(audioSynthPattern: number, patch: Partial<Synth>): Synth {
   return { ...synthDefaults, audioSynth: 68, audioSynthPattern, ...patch }
@@ -639,12 +640,15 @@ export function createSequencer(nodes: ReturnType<typeof audioNodes>, sink: Audi
       if (high) carrier.type = soft ? 'triangle' : 'sawtooth'
       else setBassWave(carrier, s.audioSynthWave, soft)
       const glide = Math.min(duration * 0.62, s.audioSynthGlide * 0.001)
-      for (const o of [carrier, body]) {
+      const second = !high && bassWaveIndex(s.audioSynthWave) === twinWave
+        ? twinBass(carrier, wave, time, duration, s.audioSynthTone, s.audioSynthSweep, s.audioSynthPeak) : undefined
+      for (const o of second ? [carrier, body, second] : [carrier, body]) {
         const from = !high && previous && glide ? previous : hz
         o.frequency.setValueAtTime(from, time)
         if (from !== hz) o.frequency.exponentialRampToValueAtTime(hz, time + glide)
         o.detune.setValueCurveAtTime(wow, time, duration)
-        o.connect(o === carrier ? wave : base)
+        if (o === body) o.connect(base)
+        else if (!second) o.connect(wave)
         o.start(time)
         o.stop(end)
       }
