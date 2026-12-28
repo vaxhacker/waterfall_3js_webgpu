@@ -32,6 +32,7 @@ const scenes = [
   ['The Five-Second Rule', 1.2, 26], ['Straight Down the Green Wall', .84, 33],
   ['Step Back, Please', 2.57, 27], ['The Stone Says No', 1.05, 16],
   ['A Penny for the River', 1.9, 28], ['Still Polishing', 1.9, 28],
+  ['Water Supply, Oxygen, One Gold Visor', 1.32, 4],
 ]
 const indexOf = (name) => m.presets.findIndex((p) => p.name === name)
 const height = (t) => 6.48 * (1 - t * t)
@@ -76,6 +77,18 @@ test('the scenes strike the rocks that stand under their falls', () => {
     contact.update(s, terrain, falling)
     assert.equal(contact.revision, 1)
   }
+})
+
+test('Gold Visor throws spray off the visible shoulder of the left rock', () => {
+  const { s, terrain, transit } = water('Water Supply, Oxygen, One Gold Visor')
+  const contact = new RockContact()
+  contact.update(s, terrain, transit(s.flow))
+  // A hit on the back slope throws droplets away from the opening camera.
+  const shoulder = landings(contact).filter(({ lane, y, cover }) =>
+    lane < contactLanes / 4 && y > 1 && cover > .75 && contact.lanes[4 * lane + 3] > 0 &&
+    contact.runs[4 * lane] > .1 && contact.runs[4 * lane + 2] < 1)
+  assert.ok(shoulder.length >= 2, 'water should run off the front of the rock into the pool')
+  assert.ok(contact.data[0] > 0 && s.spray > 0)
 })
 
 test('water that lands on rock never climbs the next rock to reach the pool', () => {

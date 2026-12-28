@@ -945,6 +945,20 @@ test('links, tours and A/B slots of Hemp Garden from before its close-up open as
   await checkEarlierScene('Hemp Garden', far)
 })
 
+test('earlier Gold Visor edits keep their original projection and spray', async () => {
+  await checkEarlierScene('Water Supply, Oxygen, One Gold Visor',
+    { reach: 1, fallSpread: .12, rockSpray: 0 }, { reach: 1.1, rockSpray: .3 })
+})
+
+test('earlier Soft Landing edits keep their close-up and metal strands', async () => {
+  await checkEarlierScene('Soft Landing', {
+    frameY: .4, frameZ: -1.4, framePitch: 5, basin: 33, metalCords: 18, timeScale: .17,
+    fov: 28, swell: .63, spray: 85, normal: 108, metalRough: .114,
+    keyPower: 0, keyY: 6, keyColor: .34, keyRadius: .8, keyCone: 65,
+    zoneSheetBrightness: 0, zoneSheetSaturation: 0,
+  }, { frameY: .5, metalCords: 9 })
+})
+
 test('the radio presets keep their side streams only in earlier edits', async () => {
   for (const name of ['Radio at the Narrows', 'Two Signals West']) {
     const index = presets.findIndex(p => p.name === name)
