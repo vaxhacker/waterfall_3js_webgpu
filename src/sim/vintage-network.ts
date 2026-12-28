@@ -85,22 +85,51 @@ export function network(id: string, p: Dials, rate: number): Ladder {
       )
     return end(1 + source / load)
   }
-  add([R(source)])
-  if (id === 'program') {
+  const extended = id === 'programEx'
+  // The bass bypass and the terminating load change the impedance seen
+  // by this capacitor. Its marked corner is for the neutral 150/1200 Ω line.
+  add([extended && p.hp ? { r: source, c: 1 / (4950 * w(p.hpHz!)) } : R(source)])
+  if (id === 'program' || extended) {
     const feed: Arm[] = [R(3600)],
       shunt: Arm[] = []
     // Bypass a lossy pad with an RL arm at the bottom and a damped
     // resonator at the top. The low cut and roll-off draw from that pad.
-    if (p.lift) feed.push({ r: pot(p.lift, 270), l: 4200 / w(p.bass!) })
-    if (p.dip) shunt.push({ r: pot(p.dip, 420), l: 1280 / w(p.bass! * 2.8 * 2 ** p.shift!) })
-    if (p.peak) {
-      const boost = p.peak > 0
-      const z = boost ? 3700 : 980
-      ;(boost ? feed : shunt).push(tank(p.air!, z, pot(Math.abs(p.peak), 160 + p.width! * 215)))
+    if (!extended || p.bassIn) {
+      if (p.lift) feed.push({ r: pot(p.lift, 270), l: 4200 / w(p.bass!) })
+      if (p.dip) shunt.push({ r: pot(p.dip, 420), l: 1280 / w(p.bass! * 2.8 * 2 ** p.shift!) })
     }
-    if (p.shelf) {
-      const up = p.shelf > 0
-      ;(up ? feed : shunt).push({ r: pot(Math.abs(p.shelf), 390), c: 1 / ((up ? 4000 : 1150) * w(p.roll!)) })
+    const signed = (x: number, mode: number) => (mode === 2 ? -x : mode ? x : 0)
+    const peak = extended ? signed(p.peak!, p.peakMode!) : p.peak!
+    const shelf = extended ? signed(p.shelf!, p.shelfMode!) : p.shelf!
+    const mid = extended ? signed(p.mid!, p.midMode!) : 0
+    if (mid) {
+      const z = mid > 0 ? 4200 : 1500
+      ;(mid > 0 ? feed : shunt).push(tank(p.midHz!, z, pot(Math.abs(mid), 240 + p.midWidth! * 215)))
+    }
+    if (peak) {
+      const boost = peak > 0
+      let z = boost ? 3700 : 980
+      let r = pot(Math.abs(peak), 160 + p.width! * 215)
+      if (extended && boost && shelf < 0) {
+        // Gang the treble attenuator to the resonator. At resonance the
+        // tank is a resistor. For the nominal line solve |1 + Z(G+jB)|²
+        // for the series Z that retains the unshelved center voltage.
+        // Real terminations and the other branches still load this tap.
+        const rs = pot(-shelf, 390), xc = 1150 * w(p.roll!) / w(p.air!)
+        const g = 1 / 1200 + rs / (rs * rs + xc * xc), b = xc / (rs * rs + xc * xc)
+        const loss = 1 + (150 + 3600 * r / (3600 + r)) / 1200
+        const t = loss * loss - 1
+        const pad = Math.max(50, t / (g + Math.sqrt(g * g + t * (g * g + b * b))) - 150)
+        // Finite wiper travel keeps zero boost open. A higher L/C ratio
+        // narrows the shoulders without retuning the center frequency.
+        r = Math.max(0.2 * r, 3600 * pad / (3600 - pad))
+        z *= 1 - 0.07 * shelf
+      }
+      ;(boost ? feed : shunt).push(tank(p.air!, z, r))
+    }
+    if (shelf) {
+      const up = shelf > 0
+      ;(up ? feed : shunt).push({ r: pot(Math.abs(shelf), 390), c: 1 / ((up ? 4000 : 1150) * w(p.roll!)) })
     }
     add(feed, shunt)
     return end(1 + (source + 3600) / load)

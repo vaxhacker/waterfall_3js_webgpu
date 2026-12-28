@@ -16,16 +16,18 @@ export interface Plan {
 }
 
 const factor = (v: Vintage) => (v.values.oversample === 4 ? 4 : 2)
+const oversampled = (v: Vintage) => v.values.color === 5 || (v.id === 'classicEx' && !!v.values.sat)
 const amp = (dB: number) => 10 ** (dB / 20)
 export function vintagePlan(v: Vintage, rate: number) {
   const { id, values: p } = v
-  if (p.color !== 5) return linearPlan(v, rate)
+  if (!oversampled(v)) return linearPlan(v, rate)
+  const sim = p.color === 5
   const board = boards[id]!
   const passive = vintageUnits.find((u) => u.id === id)?.family === 'Passive network'
   const over = factor(v) * rate
   function ear(sign: number): Electronics {
-    const spread = (sign * p.spread!) / 100,
-      wear = p.wear! / 100
+    const spread = sim ? (sign * p.spread!) / 100 : 0,
+      wear = sim ? p.wear! / 100 : 0
     const q = { ...p }
     // Fixed tolerances. Each frequency-setting RC pair has a different
     // offset which does not depend on which bands are switched in.
@@ -36,12 +38,14 @@ export function vintagePlan(v: Vintage, rate: number) {
     }
     return {
       board,
-      bias: p.bias! / 100,
+      bias: (p.bias ?? 0) / 100,
       core: p.core! / 100,
       wear,
       spread,
-      drive: amp(p.drive!),
+      drive: sim ? amp(p.drive!) : 1,
       pre: !!p.pre,
+      ...(id === 'programEx' ? { socket: { model: p.tube!, cathode: p.cathode! / 100, sag: p.sag! / 100 } } : {}),
+      ...(id === 'classicEx' ? { line: { sim, trim: amp(p.trim!), saturate: !!p.sat } } : {}),
       ...(passive ? { ladder: network(id, p, over) } : {}),
       sections: passive ? [] : linearPlan({ ...v, values: q }, over).sections,
     }
@@ -52,7 +56,7 @@ export function vintagePlan(v: Vintage, rate: number) {
     oversample: factor(v),
     drive: left.drive,
     pre: left.pre,
-    trim: amp(p.trim!),
+    trim: left.line ? 1 : amp(p.trim!),
     makeup: 1,
     sections: [],
     circuit: [left, p.spread ? ear(-1) : left],
@@ -116,6 +120,7 @@ function linearPlan({ id, values: p }: Vintage, rate: number): Plan {
       )
     }
   }
+  if (id === 'classicEx' && !p.eq) return plan
   if (p.hp) pass(p.hpHz!, true, p.slope ?? 12)
   if (p.lp) pass(p.lpHz!, false, p.slope ?? 12)
   const a = p.a!,
@@ -123,11 +128,14 @@ function linearPlan({ id, values: p }: Vintage, rate: number): Plan {
     c = p.c!,
     d = p.d!
   const proportional = (g: number) => 1 + Math.abs(g) / 10
-  if (id === 'classic') {
-    shelf(p.aHz!, a, false, p.aMode ? 1.2 : 0.64)
-    bell(p.bHz!, b, (p.bQ ? 3 : 1) * proportional(b))
-    bell(p.cHz! * (p.ten ? 10 : 1), c, p.q! * (p.auto ? proportional(c) : 1))
-    shelf(p.dHz!, d, true, p.dMode ? 1.1 : 0.64)
+  if (id === 'classic' || id === 'classicEx') {
+    // On EX the Q dial marks the *maximum* selectivity. The gain pot
+    // progressively removes damping either side of its center detent.
+    const auto = id === 'classic' ? proportional : (g: number) => 0.35 + 0.65 * Math.abs(g) / 20
+    if (p.aIn !== 0) shelf(p.aHz!, a, false, p.aMode ? 1.2 : 0.64)
+    if (p.bIn !== 0) bell(p.bHz!, b, (p.bQ ? 3 : 1) * auto(b))
+    if (p.cIn !== 0) bell(p.cHz! * (p.ten ? 10 : 1), c, p.q! * (p.auto ? auto(c) : 1))
+    if (p.dIn !== 0) shelf(p.dHz!, d, true, p.dMode ? 1.1 : 0.64)
   } else if (id === 'tracking') {
     if (p.aIn) {
       if (a < 0 && p.aHz! <= 120) shelf(p.aHz!, a, false)
@@ -190,7 +198,7 @@ function linearPlan({ id, values: p }: Vintage, rate: number): Plan {
 // Independent steady-state solution for the display. Evaluate each arm at
 // s = j 2 fs tan(pi f/fs) and accumulate voltage and current from the load.
 export function vintageResponse(v: Vintage, rate: number, frequencies: number[]) {
-  if (v.values.color === 5) rate *= factor(v)
+  if (oversampled(v)) rate *= factor(v)
   const passive = vintageUnits.find((u) => u.id === v.id)?.family === 'Passive network'
   const circuit = passive ? network(v.id, v.values, rate) : undefined
   const ladder = circuit?.steps.reverse()

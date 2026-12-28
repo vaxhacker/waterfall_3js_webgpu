@@ -45,7 +45,8 @@ const { outputFiles } = await build({
     const el=id=>document.getElementById(id)
     const panel=el('tone'), roll=el('ruler'), example=u=>({id:u.id,on:true,values:{...starting(u),...u.example}})
     const unit=()=>vintageUnits.find(u=>u.id===rack?.Field?.id)??vintageUnits[0]
-    let rack={Field:example(vintageUnits[0])},mode='new',playing=false,context,voice
+    const initial=${process.argv.includes('--ex')} ? vintageUnits.find(u=>u.id==='programEx') : vintageUnits[0]
+    let rack={Field:example(initial)},mode='new',playing=false,context,voice
     let taps={...tapPresets[0].patch,audioTempo:120},serial=0
     const stock={audioToneFieldModel:4,audioToneFieldLow:6,audioToneFieldMid:0,audioToneFieldHz:1000,audioToneFieldHigh:3}
     function paint(){
@@ -195,7 +196,18 @@ const { outputFiles } = await build({
     el('delay').onchange=()=>{playing ||= el('delay').checked;request()}
     for(const b of document.querySelectorAll('[data-mode]'))b.onclick=()=>{mode=b.id;request()}
     for(const id of ['match','clip'])el(id).onchange=request
-    el('pick').onchange=e=>{rack={Field:example(vintageUnits.find(m=>m.id===e.target.value))};mode='new';request()}
+    function loadExample(id){rack={Field:example(vintageUnits.find(m=>m.id===id))};mode='new';request()}
+    el('pick').onchange=e=>loadExample(e.target.value)
+    async function openControls(){
+      await panel.updateComplete
+      const eq=panel.shadowRoot.querySelector('vintage-panel')
+      await eq.updateComplete
+      eq.shadowRoot.querySelector('button.open').click()
+    }
+    for(const b of document.querySelectorAll('[data-example]')) b.onclick=()=>{
+      loadExample(b.dataset.example)
+      openControls()
+    }
     el('loss').onchange=e=>{taps={...taps,audioReturnEchoLoopTone:+e.target.value};el('delay').checked=playing=true;request()}
     el('recipe').onchange=e=>{taps={...tapPresets[+e.target.value].patch,audioTempo:taps.audioTempo};el('delay').checked=playing=true;request()}
     panel.addEventListener('tune',e=>{
@@ -212,6 +224,10 @@ const { outputFiles } = await build({
     }
     for(const surface of [roll,el('pads')])surface.addEventListener('tune',e=>{taps={...taps,...e.detail};el('delay').checked=playing=true;request()})
     paint()
+    if(el('openControls')){
+      el('openControls').onclick=openControls
+      openControls()
+    }
   `,
   },
   plugins: [litStyles],
@@ -231,6 +247,7 @@ h1{font:italic bold 35px Georgia;margin:2px 0 16px}h2{font-size:16px;margin:20px
 section{padding:15px;margin:10px 0;background:#1b282e;border:1px solid #465454;border-radius:8px}
 button,select{font:inherit;padding:7px 10px;background:#283a40;color:white;border:1px solid #54666c;border-radius:5px;cursor:pointer}
 #play,#hear,button[aria-pressed=true]{background:#ffce80;color:#1b2427}#play{font-weight:bold}
+#openControls{background:var(--aqua);color:#10181b;font-weight:bold}
 div{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:10px 0}
 output{color:var(--aqua);font:13px monospace} p{margin:8px 0 14px}
 dialog{width:min(420px,calc(100vw - 70px));padding:20px;color:inherit;background:#182a30;border:1px solid #75979d;border-radius:12px}
@@ -245,6 +262,7 @@ dialog output{display:block;min-height:3em;margin-top:12px}
 <section><div><button id="play">Play</button><select id="clip" aria-label="Recording"><option value="0">River falls</option><option value="1">Glass cistern</option><option value="2">Midnight spillway</option><option value="3">Test strikes</option></select>
 <label><input id="match" type="checkbox" checked>Match RMS</label><button id="blind">Blind comparison</button></div>
 <div><button id="dry" data-mode>Dry EQ</button><button data-mode id="old">Tone</button><button data-mode id="new">EQ+</button><select id="pick" aria-label="Load example"></select></div>
+${process.argv.includes('--ex') ? '<div><button id="openControls">Open controls</button><button data-example="programEx">Open Spillway EX · Valve</button><button data-example="classicEx">Open Albion EX · Class A</button></div>' : ''}
 <output id="stats">Ready · live stereo loop</output></section>
 <template id="trial"><dialog aria-labelledby="test-name">
 <small>LISTENING TEST　 /　 A B X</small>
@@ -257,7 +275,7 @@ dialog output{display:block;min-height:3em;margin-top:12px}
 <div><button data-stop>Stop sample</button><button data-close>Close test</button></div>
 </dialog></template>
 <h2>Compare strip equalizers</h2>
-<p>Play a loop and choose an example. Open EQ+ to change the circuit. Edit a Tone knob to hear the original strip alone. Press Escape to return here.</p>
+<p>Play a loop and choose an example. Click ${process.argv.includes('--ex') ? 'Open controls' : 'EQ+ beside Tone'} to change the circuit. Edit a Tone knob to hear the original strip alone. Press Escape to return here.</p>
 <strip-tone id="tone"></strip-tone>
 <section><div><button id="hear">Hear echoes</button><label><input type="checkbox" id="delay">Return A · multitap</label><select aria-label="Tap pattern" id="recipe"></select>
 <button id="edit">Edit taps</button></div><div><label>Echo level <input type="range" id="amount" min="0" max="100" value="55"></label>

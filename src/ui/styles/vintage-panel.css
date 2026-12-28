@@ -46,10 +46,49 @@ footer p { margin:12px 0 8px }
 footer small { display:block; margin-top:8px; letter-spacing:.012em }
 .tracking .pot i::before { background:linear-gradient(130deg,#f37055,#8f1309) }
 .tracking .pot i::after { background:linear-gradient(white 0 0) center top/2px 48% no-repeat }
-.master fieldset,.bells fieldset { flex-basis:30% }
+.notes { display:block; margin-top:8px; letter-spacing:.012em }
+.bells fieldset:not(.electronics) { flex-basis:30% }
+/* Cutting Room has six end controls, two shelves and three matching mid bands. */
+dialog:has(.master) { width:min(1040px,96vw) }
+@media(max-width:350px) {
+  .master fieldset:has(> .control:nth-of-type(4)) .control { flex-basis:50% }
+}
+@media(min-width:760px) {
+  .master > section { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)) }
+  .master fieldset:first-child,.master .electronics { grid-column:1/-1 }
+  .master .control { flex-basis:0; min-width:0 }
+  .master .control.wide { flex-basis:18px }
+}
+@media(min-width:980px) {
+  .master > section { grid-template-columns:repeat(12,minmax(0,1fr)) }
+  .master fieldset,.master .electronics { grid-column:span 4 }
+  .master fieldset:first-child { grid-column:span 7 }
+  .master fieldset:nth-child(2) { grid-column:span 5 }
+  .master fieldset:last-child:not(.electronics) { grid-column:span 8 }
+}
 .classic fieldset:nth-child(2),.console fieldset:nth-child(2) { --cap:#fd8166 }
 .classic fieldset:nth-child(3),.console fieldset:nth-child(3) { --cap:#afdc86 }
 .classic fieldset:nth-child(4),.console fieldset:nth-child(4) { --cap:#78bdff }
+.classicEx fieldset:nth-child(2) { --cap:#ff9277 }
+.classicEx fieldset:nth-child(3) { --cap:#efc97e }
+.classicEx fieldset:nth-child(4) { --cap:#8cceff }
+.classicEx fieldset:nth-child(5) { --cap:#98e2bb }
+.classicEx h2 { font:700 26px/1.2 ui-monospace,monospace; letter-spacing:.03em }
+/* The top row holds eleven controls. Keep the two high-Q switches
+   and the width pots level with their bands on a full-size panel. */
+@media(min-width:940px) {
+  :is(.programEx,.classicEx) > section .control { flex-basis:72px; min-width:72px }
+}
+.classicEx .control[data-key=color] > span:first-child { font-size:11px; letter-spacing:-.025em }
+.programEx .pot i::before { background:radial-gradient(closest-side,#43443f,#212527 80%,#6e675c) }
+.programEx .pot i::after { background:linear-gradient(var(--cap) 0 0) center 0/3px 47% no-repeat }
+.programEx .valve-bank { display:flex; align-self:center; flex:1 0 134px; padding:4px }
+.programEx .valve-bank .sockets { flex:1; grid-template-columns:minmax(0,1fr) }
+.programEx .valve-controls:empty { display:none }
+.programEx .socket { justify-content:center }
+.programEx .socket i { margin:0; transform:none }
+.programEx .socket i::before { border-radius:0; border-block:none }
+.programEx .socket i::after { transform:none }
 .soft i { height:65px; width:65px }
 .soft section { border-inline:8px solid #4a2a1c; padding-inline:7px }
 .line .detent::before,.mid .detent::before { border-radius:15% }
@@ -62,7 +101,8 @@ footer small { display:block; margin-top:8px; letter-spacing:.012em }
   .scope { padding-inline:5px }
   .scope div { font-size:11px }
   .scope svg text { font-size:21px }
-  section fieldset,.master fieldset,.bells fieldset { flex-basis:100% }
+  section fieldset,.bells fieldset:not(.electronics) { flex-basis:100% }
+  .programEx .valve-bank { flex-basis:100%; margin-top:5px }
   .control { flex-basis:80px }
   i { height:44px; width:44px }
   .toggle::before { inset:15px 0 }
@@ -73,7 +113,7 @@ header { position:sticky; top:-1px; z-index:3; margin:-9px -9px 0; padding:8px 9
 @media(max-width:620px) {
   header { row-gap:4px }
   header div { display:flex; align-items:baseline; gap:5px; flex-wrap:wrap }
-  header h2,.master header h2,.bells header h2,.tilt header h2 { font-size:17px }
+  header h2,.master header h2,.bells header h2,.tilt header h2,.classicEx header h2 { font-size:17px }
   header small { font-size:9px }
   .control { min-width:70px; flex-basis:70px }
   .read { font-size:11px }
@@ -95,7 +135,4 @@ output:empty { display:none }
   .control select,.read { height:32px }
   .mouse { display:none }
   .finger { display:inline }
-  summary { padding-block:6px }
 }
-details{padding:8px;border-top:1px solid #ffffff38}
-summary{cursor:pointer;font-size:13px;color:var(--cap);font-weight:600}

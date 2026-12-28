@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
+import { runInNewContext } from 'node:vm'
 import { deflateSync, inflateSync } from 'node:zlib'
 import { build } from 'esbuild'
 
@@ -180,10 +181,8 @@ test('loaded EQ+ circuits match ngspice AC voltages before gain recovery, includ
     .trim()
     .split(/\r?\n/)
     .map((line) => line.split(/\s+/).map(Number))
-  assert.deepEqual(
-    passive.map((u) => u.id),
-    ['program', 'mid', 'line', 'bridge'],
-  )
+  const original = passive.filter((u) => u.id !== 'programEx')
+  assert.deepEqual(original.map((u) => u.id), ['program', 'mid', 'line', 'bridge'])
   assert.equal(rows.length, 814)
   for (const factor of [1, 2, 4]) {
     const color = factor === 1 ? 0 : 5
@@ -212,7 +211,7 @@ test('loaded EQ+ circuits match ngspice AC voltages before gain recovery, includ
     let worst = 0,
       phase = 0,
       checks = 0
-    for (const [i, model] of passive.entries()) {
+    for (const [i, model] of original.entries()) {
       let lower = 0,
         full = 0,
         highAt = 0,
@@ -275,6 +274,122 @@ test('loaded EQ+ circuits match ngspice AC voltages before gain recovery, includ
     assert.equal(checks, 1184)
     assert.ok(worst < 0.001 && phase < 0.01)
   }
+})
+
+const extended = (id, dials) => {
+  const u = models.find((u) => u.id === id)
+  return unit(u, { ...m.starting(u), ...dials })
+}
+test('Spillway EX matches the loaded ngspice voltage before its recovery amplifier', async () => {
+  const text = await readFile(new URL('./fixtures/spillway-ex.dat', import.meta.url), 'utf8')
+  const rows = text.trim().split(/\r?\n/).map((line) => line.trim().split(/\s+/).map(Number))
+  assert.equal(rows.length, 37)
+  const v = unit(models.find((u) => u.id === 'programEx'), {
+    hp: 1, hpHz: 35, trim: 0, recover: 0, drive: 0, wear: 0, core: 0,
+  })
+  const rate = 96000
+  const impulse = new Float32Array(rate / 4)
+  impulse[0] = 1
+  // Probe the voltage where the grid driver would connect. Leave the
+  // reactive components in place and replace only the valve with unity.
+  const ear = m.vintagePlan(v, rate / 2).circuit[0]
+  const branch = m.circuitChannel(rate, ear, () => ({ set() {}, tick: (x) => x }))
+  const clean = render({ ...v, values: { ...v.values, color: 0 } }, rate, impulse)
+  for (const pcm of [clean, Float64Array.from(impulse, branch)]) {
+    for (const [f, re, im] of rows) {
+      const measured = fourier(pcm, rate / Math.PI * Math.atan(Math.PI * f / rate), rate)
+      assert.ok(Math.hypot(measured.re - re, measured.im - im) < 1e-6, 'load voltage at ' + f)
+    }
+  }
+})
+
+test('Spillway EX couples the boost tank to shelf cut and switches whole branches out', () => {
+  for (const rate of rates) {
+    const curve = (p, ...hz) =>
+      m.vintageResponse(extended('programEx', { color: 0, ...p }), rate, hz).map((p) => p.db)
+    const [low, center, high] = curve({ peak: 7 }, 8000, 10000, 12000)
+    const [left, held, right] = curve({ peak: 7, shelf: 6 }, 8000, 10000, 12000)
+    assert.ok(center > 6 && left < low - 2 && right < high - 2)
+    near(held, center)
+    assert.ok(curve({ peak: 7, width: 9 }, 10000)[0] < center)
+    assert.ok(curve({ peak: 7, peakMode: 2 }, 10000)[0] < -2)
+    assert.ok(curve({ shelf: 6, shelfMode: 1 }, 14000)[0] > 2)
+    const bass = { lift: 7, dip: 5, shift: 0.5 }
+    const [foot, hollow] = curve(bass, 20, 250)
+    assert.ok(foot > 3 && hollow < -2 && curve({ ...bass, shift: -0.5 }, 250)[0] > hollow + 0.8)
+    const off = { ...bass, bassIn: 0, mid: 8, midMode: 0, peak: 9, peakMode: 0, shelf: 9, shelfMode: 0 }
+    for (const dB of curve(off, ...frequencies)) near(dB, 0)
+    near(curve({ ...off, hp: 1, hpHz: 40 }, 40)[0], db(Math.SQRT1_2))
+    for (const mode of [1, 2]) assert.ok(curve({ mid: 8, midMode: mode }, 700)[0] * (mode === 1 ? 1 : -1) > 2)
+  }
+})
+
+test('Albion EX uses nominal Q at full gain, with four independent band switches and a filter-only bypass', () => {
+  for (const rate of rates) {
+    const curve = (p, ...hz) =>
+      m.vintageResponse(extended('classicEx', { color: 0, ...p }), rate, hz).map((p) => p.db)
+    const all = { hp: 1, a: 10, b: -7, c: 6, d: 8, trim: -1 }
+    for (const dB of curve({ ...all, eq: 0 }, ...frequencies)) near(dB, -1)
+    for (const dB of curve({ ...all, hp: 0, aIn: 0, bIn: 0, cIn: 0, dIn: 0 }, ...frequencies)) near(dB, -1)
+    for (const c of [-20, -7, 7, 20]) {
+      const [gain, side] = curve({ c, q: 3 }, 3500, 2400)
+      near(gain, c)
+      near(curve({ c, ten: 0 }, 350)[0], c)
+      const fixed = curve({ c, q: 3, auto: 0 }, 2400)[0]
+      if (Math.abs(c) === 20) near(side, fixed)
+      else assert.ok(Math.abs(side) > Math.abs(fixed) + 0.5)
+    }
+    assert.ok(curve({ b: -12, bQ: 1 }, 450)[0] > curve({ b: -12 }, 450)[0])
+    assert.ok(curve({ a: 10, aMode: 1 }, 60)[0] > curve({ a: 10 }, 60)[0])
+    assert.ok(curve({ d: 10, dHz: 5000, dMode: 1 }, 8000)[0] > curve({ d: 10, dHz: 5000 }, 8000)[0])
+  }
+})
+
+test('Albion EX drives the winding with Output and can saturate with Class A or filters out', () => {
+  const signal = Float32Array.from({ length: 12000 }, (_, i) => 0.45 * Math.sin(i * 2 * Math.PI * 60 / 48000))
+  const run = (p) => render(extended('classicEx', p), 48000, signal)
+  assert.deepEqual(run({ eq: 0, hp: 1, a: 15, d: 9 }), run({}))
+  assert.deepEqual(run({ eq: 0, color: 0 }), signal)
+  assert.notDeepEqual(run({ eq: 0 }), signal)
+  for (const core of [0, 100]) {
+    const quiet = run({ core }), loud = run({ core, trim: 12 })
+    const error = peak(quiet.map((x, i) => loud[i] / 10 ** 0.6 - x))
+    if (core) assert.ok(error > 0.05)
+    else assert.ok(error < 1e-6)
+  }
+  const sat = { eq: 0, trim: 20, sat: 1 }
+  for (const color of [0, 5]) assert.ok(peak(run({ ...sat, color })) < 1.01)
+  assert.deepEqual(run({ ...sat, color: 0, drive: 20 }), run({ ...sat, color: 0, drive: -12 }))
+})
+
+test('minified EQ+ worklet runs both shared valves and the Class A stage with independent histories', () => {
+  let Processor
+  runInNewContext(m.vintageSource(), {
+    sampleRate: 48000, currentTime: 0,
+    AudioWorkletProcessor: class { port = {} },
+    registerProcessor: (_, processor) => { Processor = processor },
+  })
+  const x = Float32Array.from({ length: 8192 }, (_, i) => 0.38 * Math.sin(i * 0.09))
+  const variants = [
+    extended('programEx', { tube: 1, drive: 14, peak: 7, shelf: 5 }),
+    extended('programEx', { tube: 2, drive: 14, peak: 7, shelf: 5 }),
+    extended('programEx', { tube: 2, drive: 14, peak: 7, shelf: 5, sag: 0 }),
+    extended('programEx', { tube: 2, drive: 14, peak: 7, shelf: 5, cathode: 150 }),
+    extended('classicEx', { drive: 14, a: 5, trim: 4, sat: 1, oversample: 4 }),
+  ]
+  const signatures = new Set()
+  for (const v of variants) {
+    const processor = new Processor({ processorOptions: { plan: m.vintagePlan(v, 48000), loudness: 1 } })
+    const left = new Float32Array(x.length), right = left.slice()
+    for (let i = 0; i < x.length; i += 128) {
+      const block = (a) => a.subarray(i, i + 128)
+      processor.process([[block(x), new Float32Array(128)]], [[block(left), block(right)]])
+    }
+    assert.deepEqual(left, render(v, 48000, x))
+    assert.equal(peak(right), 0)
+    signatures.add(left.at(-1))
+  }
+  assert.equal(signatures.size, variants.length)
 })
 
 test('measured impulse magnitude and phase versus independent complex arithmetic, both ears and irregular buffers', () => {
@@ -468,7 +583,8 @@ test('a dense vintage rack fits a shared scene and survives reordered link colum
     vintageFX[track] = Object.fromEntries(
       names.map((name, j) => {
         const u = models[(i + j) % models.length]
-        return [name, { ...unit(u, { bias: i * 3, trim: -3.14376 + j / 10 }), on: (i + j) % 3 !== 0 }]
+        const control = u.id === 'programEx' ? 'sag' : 'bias'
+        return [name, { ...unit(u, { [control]: i * 3, trim: -3.14376 + j / 10 }), on: (i + j) % 3 !== 0 }]
       }),
     )
   }
@@ -741,6 +857,8 @@ import { probe, calibrate, foldProbe } from './vintage-measure.mjs'
 test('Circuit keeps folded harmonics bounded at bright frequencies, including maximum Drive', () => {
   // Include the worst observed cases of a longer 2,236-render sweep.
   // Also bound gain so muting the highs cannot pass a distortion test.
+  const boards = models.map((u) => unit(u, m.starting(u)))
+  boards.push(extended('programEx', { tube: 1 }))
   for (const [rate, bin] of [
     [32000, 21],
     [32000, 11],
@@ -748,7 +866,7 @@ test('Circuit keeps folded harmonics bounded at bright frequencies, including ma
     [48000, 27],
     [96000, 13],
   ]) {
-    for (const model of models) {
+    for (const board of boards) {
       for (const [drive, normal, high] of [
         [9, -45, -68],
         [24, -30, -53],
@@ -757,9 +875,9 @@ test('Circuit keeps folded harmonics bounded at bright frequencies, including ma
           [2, normal],
           [4, high],
         ]) {
-          const v = unit(model, { ...m.starting(model), drive, oversample })
+          const v = { ...board, values: { ...board.values, drive, oversample } }
           const { hz, gain, foldedDbc } = foldProbe(m, v, rate, bin)
-          const context = [model.name, rate, hz, drive, oversample, gain, foldedDbc].join(' ')
+          const context = [board.id, board.values.tube, rate, hz, drive, oversample, gain, foldedDbc].join(' ')
           assert.ok(Number.isFinite(foldedDbc) && foldedDbc < limit, context)
           assert.ok(gain > (drive === 9 ? -3 : -21) && gain < 1, context)
         }
@@ -768,7 +886,7 @@ test('Circuit keeps folded harmonics bounded at bright frequencies, including ma
   }
 })
 
-test('all thirteen electronics paths have distinct gain, harmonics, supply memory and intermodulation', () => {
+test('all EQ+ electronics paths have distinct gain, harmonics, supply memory and intermodulation', () => {
   const signatures = new Set()
   const rate = 48000,
     signal = Float32Array.from(
@@ -794,7 +912,7 @@ test('all thirteen electronics paths have distinct gain, harmonics, supply memor
     assert.ok(peak(difference) > 1e-6, u.id)
     console.log(u.id, 'gain / H2 / H3 / IM3 dB', ...[h.gain, h.h2, h.h3, imd(hot)].map((x) => x.toFixed(2)))
   }
-  assert.equal(signatures.size, 13)
+  assert.equal(signatures.size, models.length)
 })
 test('stereo tolerance is reproducible, matched channels null, and overload recovers at every rate', () => {
   for (const rate of rates)
@@ -832,6 +950,12 @@ test('coil and iron controls alter a loaded transient and gain calibration can r
   const report = calibrate(m, v, rows)
   assert.equal(report.trim, -3.7)
   assert.ok(report.rms < 1e-5)
+  const valve = extended('programEx', { color: 0 })
+  assert.equal(calibrate(m, valve, rows.map((r) => ({ ...r, gain: -30 }))).trim, -15)
+  const consoleEQ = extended('classicEx', { sat: 1 })
+  const driven = calibrate(m, consoleEQ, rows.map((r) => ({ ...r, gain: 30 })))
+  assert.equal(driven.trim, 20)
+  near(driven.residuals[0].error, probe(m, extended('classicEx', { sat: 1, trim: 20 }), 80, -18).gain - 30)
   assert.throws(() => calibrate(m, v, []))
   assert.throws(() => probe(m, v, 30000, 0))
 })
