@@ -51,6 +51,7 @@ import { webWorld } from './vr-world'
 import { idle } from './idle'
 import { emptyLibrary, type MacroLibrary } from './macro-library'
 import { sceneMasters, type SceneMacro } from './macro-dials'
+import { pictureGroups } from './picture-devices'
 import { emptyOctopus, octopusSettings, type Octopus } from './octopus-design'
 import type { MacroLook } from './macro-look'
 import { growth } from './growth'
@@ -188,12 +189,15 @@ const storedVintage = {
   controls: { audioReturnEchoLoopTone: loopToneControl },
   defaults: { audioReturnEchoLoopTone, vintageEQ: null, vintageFX: null },
 }
+// Pin these EQ controls to the final picture group of 1.22. New groups append after them.
+const afterPicture = settingGroups.indexOf(pictureGroups[6]) + 1
 const storedGroups = [
   ...settingGroups.slice(0, afterOctopus),
   { controls: studioControls, defaults: studioDefaults },
   storedVintage,
-  ...settingGroups.slice(afterOctopus),
+  ...settingGroups.slice(afterOctopus, afterPicture),
   { controls: masteringControls, defaults: masteringDefaults },
+  ...settingGroups.slice(afterPicture),
 ]
 const audioGroups = withStudioEffects(storedGroups, studioDefaults, {
   controls: studioFXControls, defaults: studioFXDefaults,
