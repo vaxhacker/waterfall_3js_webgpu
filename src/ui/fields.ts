@@ -399,7 +399,8 @@ export abstract class SettingsPanel extends LitElement {
     if (editor.kind === 'steps') return html`<div class="toggle-row">
       <span class="field-name">${label}</span>${this.routing(key, label)}</div>
       <gate-steps .field=${key} .label=${label} .value=${saved}></gate-steps>`
-    if (editor.kind === 'number') return html`<div class="number-entry" ?data-rotary=${rotary} data-setting=${key} data-tip=${idleHint ?? advice[key]}>
+    if (editor.kind === 'number') return html`<div class="number-entry" ?data-rotary=${rotary} data-setting=${key}
+      data-idle-hint=${idleHint ?? nothing} data-tip=${idleHint ?? advice[key]}>
       <span class="field-name">${label}</span>
       <precise-value entry tabindex="-1" .scene=${this.sliderVisit} ?inert=${!!idleHint} .param=${key} .label=${label}
         .value=${saved} .text=${displayValue(key, saved)}

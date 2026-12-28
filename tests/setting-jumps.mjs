@@ -83,8 +83,17 @@ const visit = async (keys) => {
       const own = edges(control)[i]
       return Math.abs(edge - own) <= 8 || (i < 2 ? edge === 4 : true)
     }))
+    // A number editor can be inert itself. PAN•FORD puts the whole cell
+    // around a dial or a button's shadow host to rest.
+    const inert = inside.some((el) => {
+      if (!names(el).includes(key)) return false
+      for (; el; el = el.assignedSlot ?? el.parentElement ?? el.getRootNode().host) {
+        if (el.inert) return true
+      }
+      return false
+    })
     results.push({
-      key, place,
+      key, place, inert,
       front: app.foreground,
       found: inside.find((el) => names(el).includes(key)) ? key : inside.map((el) => names(el).find((name) => name in base)).find(Boolean) ?? control?.className,
       option: control?.textContent.trim() || focused.at(-1)?.ariaLabel, covered: control && windowOf(hit) !== windowOf(control),
@@ -132,7 +141,7 @@ export async function openWindows(browser, options = {}) {
 
 /** What went wrong with a jump, if anything. A ring around another control
  * is right only when words on screen say why. */
-const fault = ({ key, place, front, found, around, focused, hint, same, explorer, covered, searched }) => {
+const fault = ({ key, place, front, found, around, focused, inert, hint, same, explorer, covered, searched }) => {
   // Explorer leaves these out of a scene that has no such macro.
   if (/^macro1[12]$/.test(key) && /does not use/.test(hint)) return
   if (!around) return 'no ring around a control'
@@ -140,7 +149,10 @@ const fault = ({ key, place, front, found, around, focused, hint, same, explorer
   if (place.window === 'mix' && covered) return 'something covers the A/B button'
   if (place.window === 'mix') return hint ? undefined : 'nothing says how to start a mix'
   if (front !== (place.app ?? place.window)) return `${front} is in front`
-  if (!focused) return 'the control does not have the keyboard'
+  if (/^.+ is idle here · \S.+\.$/.test(hint)) {
+    if (found !== key || !inert) return 'the idle hint is not on the requested inert control'
+    if (focused) return 'an idle control took the keyboard'
+  } else if (!focused) return 'the control does not have the keyboard'
   if (found !== key && !hint) return `the ring is around ${found}, unexplained`
   if (!same) return 'the scene changed'
   if (covered) return 'something covers the control'
@@ -208,6 +220,13 @@ export const cases = [
   { key: 'roofInterval', scene: { region: 'Power station', resortEnabled: false, hallBypass: false, hallBays: 3, hallCut: 50 }, found: 'hallCut', name: 'Liminal Spaces', hint: /removes the station roof/ },
   { key: 'riverVelocity', scene: { riverEnabled: true, riverLinked: true }, found: 'riverLinked', hint: /Turn off/ },
   { key: 'rasterLines', scene: { filter: 'CRT', look: 'Ultra photorealistic' }, found: 'rasterLines', name: 'PHiLTER' },
+  { key: 'palmGirth', scene: { palms: 0 }, found: 'palmGirth', idle: true, hint: /is idle here · Plant palms first\.$/ },
+  { key: 'palmGirth', scene: { palms: 4 }, found: 'palmGirth' },
+  { key: 'whirlX', size: [390, 844], scene: { whirlSpeed: 0 }, found: 'whirlX', idle: true, hint: /is idle here · Start the whirlpool first\.$/ },
+  { key: 'palmSeed', scene: { palms: 0 }, found: 'palmSeed', idle: true, hint: /is idle here · Plant palms first\.$/ },
+  { key: 'palmSeed', scene: { palms: 4 }, found: 'palmSeed' },
+  { key: 'redwoodSeed', size: [390, 844], scene: { space: 'Gorge', redwoods: 0 }, found: 'redwoodSeed', idle: true, hint: /is idle here · Grow redwoods first\.$/ },
+  { key: 'redwoodSeed', size: [390, 844], scene: { space: 'Gorge', redwoods: 9 }, found: 'redwoodSeed' },
   { key: 'audioPanFordTime', scene: { audioPanFordTail: 0 }, found: 'audioPanFordTime', idle: true, hint: /is idle here · Echo type is Room\.$/ },
   { key: 'audioPanFordBeats', scene: { audioPanFordTail: 1, audioPanFordSync: 0 }, found: 'audioPanFordBeats', idle: true, hint: /is idle here · Echo repeat timing is Seconds\.$/ },
   { key: 'revealLevel', mix: 'through', found: 'revealLevel' },
@@ -250,6 +269,8 @@ export async function checkJumpCases(browser, some) {
       if (got.searched && !got.hint) say('only a search result shows it')
       if (got.covered) say('something covers the control')
       if (got.stray) say('its folder does not have the control')
+      if (idle && !got.inert) say('the idle control is not inert')
+      if (idle && got.focused) say('an idle control took the keyboard')
       if (!idle && !got.focused) say('the control does not have the keyboard')
       if (got.found !== found) say(`the ring is around ${got.found}`)
       if (option && !got.option?.includes(option)) say(`the ring is around the option ${got.option}`)
