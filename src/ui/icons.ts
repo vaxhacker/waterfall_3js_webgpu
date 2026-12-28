@@ -14,6 +14,7 @@ const symbols = {
   swap: 'M3 8h18l-4-4M21 16H3l4 4',
   replay: 'M3 11a9 9 0 1 1 3 7M3 5v6h6M10 8l6 4-6 4z',
   meter: 'M3 17a9.5 9.5 0 1 1 18 0M5 14H3M7 9 5 7M12 7V4M19 14h2M12 16l6-8M14 16a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
+  audioExport: 'M3 10v4m4-9v14m4-16v18m4-14v4m4-3v2m-4 7 3 3 3-3m-3-4v7',
   video: 'M4 5h10q2 0 2 2v10q0 2-2 2H4q-2 0-2-2V7q0-2 2-2M16 10l6-4v12l-6-4M6 9h3',
   probe: 'M4 15l10-10 5 5L9 20H4zM12 4l8 8M15 6l3-3a2 2 0 0 1 3 3l-3 3M3 21l2-2',
   gallery: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',

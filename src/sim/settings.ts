@@ -103,6 +103,8 @@ import { chainDefaults, chainControls } from './sidechain-design'
 import type { DrumLane } from './break-score'
 import type { GrainLane } from './grain-score'
 import type { SceneLane } from './scene-signals'
+import { gorgeSettings } from './gorge-settings'
+import { limiterExtension } from './limiter-design'
 import { studioAdditions } from './studio-additions'
 import { insertDefaults, insertControls, isSpaceInsert, type SpaceInsertKey } from './insert-design'
 import { audioDefaults, audioControls } from './audio-design'
@@ -170,7 +172,7 @@ function splitAudio<T extends object>(table: T) {
   type Pipe = Exclude<Extract<keyof T, `audio${'' | 'Mix' | 'Tone' | 'Fx'}LeakyPipe${string}`>, Space>
   const original = {}, pipe = {}, space = {}
   for (const [key, value] of Object.entries(table)) {
-    if (studioAdditions.has(key)) continue
+    if (studioAdditions.has(key) || Object.hasOwn(limiterExtension.defaults, key)) continue
     const group = isSpaceInsert(key) ? space : /^audio(?:Mix|Tone|Fx)?LeakyPipe/.test(key) ? pipe : original
     Reflect.set(group, key, value)
   }
@@ -184,6 +186,8 @@ const { resortReplace: replaceControl, ...poolControls } = resort.controls
 // Keep the audio extensions after the Octopus and folder metadata.
 // Later setting groups append after the studio dials and the two board banks.
 const afterOctopus = settingGroups.findIndex(group => group === octopusSettings) + 1
+// The new Master fields follow Gorge. Keep their addresses stable as groups append.
+const afterGorge = settingGroups.indexOf(gorgeSettings) + 1
 const storedVintage = {
   controls: { audioReturnEchoLoopTone: loopToneControl },
   defaults: { audioReturnEchoLoopTone, vintageEQ: null, vintageFX: null },
@@ -192,7 +196,9 @@ const storedGroups = [
   ...settingGroups.slice(0, afterOctopus),
   { controls: studioControls, defaults: studioDefaults },
   storedVintage,
-  ...settingGroups.slice(afterOctopus),
+  ...settingGroups.slice(afterOctopus, afterGorge),
+  limiterExtension,
+  ...settingGroups.slice(afterGorge),
 ]
 // Extensions of older instruments follow the last group in their release.
 // Keep their saved positions when a later version adds another group.

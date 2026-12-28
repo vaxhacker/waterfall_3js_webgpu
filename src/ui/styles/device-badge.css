@@ -1,0 +1,26 @@
+:host {
+  display: grid;
+  min-width: 0;
+  justify-items: center;
+  color: var(--orange, #ff702b);
+  text-transform: uppercase;
+  gap: 1px;
+}
+svg { max-width: 100px; width: 100%; fill: currentColor; }
+b {
+  font: 1000 20px/1 Arial, sans-serif;
+  letter-spacing: -.03em;
+  -webkit-text-stroke: .035em;
+  transform: scaleX(.8);
+  text-shadow: 0 1px #4d1a09;
+}
+b:first-child { font-size: clamp(11px, 3.2cqi, 15px); text-transform: none; }
+b:last-child { letter-spacing: .08em; }
+@container (width < 490px) {
+  svg { width: 70px; }
+  b { font-size: 17px; }
+}
+@container (width < 265px) {
+  svg { width: 53px; }
+  b { font-size: 15px; }
+}

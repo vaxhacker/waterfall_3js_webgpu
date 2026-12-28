@@ -17,6 +17,7 @@ import { bands, eqKey, eqModes, filterChoices } from '../sim/equalizer'
 import { fieldRecordings } from '../sim/field-design'
 import { capsules, micKey, rooms as micSpaces, stands, tracks } from '../sim/field-mic-design'
 import { sweepLengths, sweepWaves, ventRoutes, ventShapes } from '../sim/fumarole-design'
+import { limiterOptions } from '../sim/limiter-design'
 import { lookaheads } from '../sim/glue-design'
 import { grainFigures } from '../sim/grain-score'
 import { loops, loopSpeeds } from '../sim/infinity-design'
@@ -51,6 +52,7 @@ export const placementOptions = {
 } as const
 const names: Partial<Record<Port, readonly string[]>> = {
   ...placementOptions,
+  ...limiterOptions,
   rackVoice: rackVoices.map(([name]) => name),
   rackWire: rackWires.map(([name]) => name),
   audioSongType: [...songNames, ...birdRecordings.map(({ name }) => name)],

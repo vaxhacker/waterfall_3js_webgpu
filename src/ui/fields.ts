@@ -12,6 +12,7 @@ import { isMacro, macroKeys } from '../sim/macro-dials'
 import { macroLabel, macros } from '../sim/macros'
 import { desktopFor } from '../sim/desktops'
 import { isChoice, isSwitch, settingEditor, settingLabel, sliderLabel, type TextSetting } from './catalog'
+import './face-picker'
 import { numberEditor } from './number-editors'
 import './precise-value'
 import './gate-steps'
@@ -59,7 +60,7 @@ export interface SliderDress {
 export class FlowSlider extends ParameterRoutes {
   static override properties: PropertyDeclarations = {
     rotary: {type:Boolean, reflect:true}, direct: {type:Boolean}, idleHint: {}, dress: { attribute: false }, caption: {},
-    text: {}, live: {type:Number}, count: {type:Number}, hint: {},
+    stepLabels: { attribute: false }, text: {}, live: {type:Number}, count: {type:Number}, hint: {},
   }
   private readonly gestures = new SceneGesture(this)
   declare rotary: boolean
@@ -69,6 +70,7 @@ export class FlowSlider extends ParameterRoutes {
   declare idleHint?: string
   /** The value in words, where its number says little. */
   declare text?: string
+  declare stepLabels?: readonly string[]
   /** What automation makes of the value right now. The figure shows it, except
    * while the slider is held: then it shows what is being set. */
   declare live?: number | undefined
@@ -135,8 +137,8 @@ export class FlowSlider extends ParameterRoutes {
     const fraction = (v: number) => log ? Math.log(v / min) / Math.log(max / min) : (v - min) / (max - min)
     const pct = fraction(value)
     const digits = String(fine).split('.')[1]?.length ?? 0
-    const words = (amount: number) => amount < 0 && (this.param === 'diveShafts' || this.param === 'diveParticles')
-      ? 'Linked' : dialNumber(this.param, amount, digits) + (unit === '%' || unit === '×' ? '' : ' ') + unit
+    const words = (amount: number) => this.stepLabels?.[Math.round(amount - low)] ?? (amount < 0 && (this.param === 'diveShafts' || this.param === 'diveParticles')
+      ? 'Linked' : dialNumber(this.param, amount, digits) + (unit === '%' || unit === '×' ? '' : ' ') + unit)
     const display = this.text ?? words(value)
     const live = this.live === undefined || this.hand.value !== undefined ? undefined : words(this.live)
     const set = (event: Event) => {
@@ -387,9 +389,11 @@ export abstract class SettingsPanel extends LitElement {
   }
 
   private numeric(editor: ReturnType<typeof numberEditor>, label: string, action?: TemplateResult,
-    rotary = false, idleHint?: string, dress?: SliderDress, live?: number) {
+    rotary: boolean | readonly string[] = false, idleHint?: string, dress?: SliderDress, live?: number) {
+    const stepLabels = typeof rotary === 'boolean' ? undefined : rotary
     const { key } = editor
-    if (editor.kind === 'indexed') return this.select(label, key, editor.options)
+    if (editor.kind === 'indexed' && stepLabels?.length !== editor.options.length)
+      return this.select(label, key, editor.options)
     if (editor.kind === 'switch') return this.toggle(label, key)
     const dials = this.dialValues
     const now = dials[key]
@@ -412,10 +416,13 @@ export abstract class SettingsPanel extends LitElement {
       .param=${key}
       .label=${label}
       .dress=${dress}
-      .rotary=${rotary}
+      .rotary=${!!rotary}
+      .stepLabels=${stepLabels}
+      ?data-stepped=${stepLabels && stepLabels.length > 1}
+      style=${stepLabels && stepLabels.length > 1 ? `--dial-step:${270 / (stepLabels.length - 1)}deg` : nothing}
       .idleHint=${idleHint}
       .direct=${this.directEdits}
-      .compact=${rotary || compact}
+      .compact=${!!rotary || compact}
       .mask=${this.settings.routes[key] ?? 0}
       .amounts=${this.settings.routeAmounts?.[key]}
       .ranges=${this.settings.routeRanges?.[key]}
@@ -434,10 +441,26 @@ export abstract class SettingsPanel extends LitElement {
   }
   /** A stepped numeric setting, with the same mapping and pin controls as
    * its continuous counterpart. Selection applies the setting immediately. */
-  protected indexed(key: Parameter, label: string, idle?: string) {
+  protected indexed(key: Parameter, label: string, idle?: string, diagrams?: readonly TemplateResult[]) {
     const editor = numberEditor(key)
     if (editor.kind !== 'indexed') return this.control(key, label)
     const selected = Math.round(this.writtenDials[key])
+    if (diagrams && diagrams.length === editor.options.length) {
+      const choose = (event: CustomEvent<string>) => {
+        event.stopPropagation()
+        const index = editor.options.indexOf(event.detail)
+        if (index >= 0 && index !== selected) this.tune({ [key]: index })
+      }
+      return html`<div class="device-choice">
+        <div class="sketched" data-tip=${idle ?? advice[key]}>${label}
+          <face-picker .label=${label} .setting=${key} .value=${editor.options[selected]}
+            .hint=${idle ?? advice[key]} @choose=${choose}
+            .options=${guard([diagrams, editor.options], () => editor.options.map((name, i) =>
+              ({ id: name, label: name, diagram: diagrams[i] })))}></face-picker>
+        </div>
+        ${this.routing(key, label)}
+      </div>`
+    }
     return html`<div class="device-choice">
       <label data-tip=${idle ?? advice[key]}>${label}
         ${indexedSelect({ label, hint: idle ?? advice[key], setting: key }, editor.options, selected,
@@ -446,7 +469,8 @@ export abstract class SettingsPanel extends LitElement {
       ${this.routing(key, label)}
     </div>`
   }
-  protected dial(key: Parameter, label: string) {
+  protected dial(key: Parameter, label: string, options?: { labels: readonly string[] }) {
+    if (options) return this.numeric(numberEditor(key), label, undefined, options.labels)
     return this.slider(key, label, undefined, true)
   }
 

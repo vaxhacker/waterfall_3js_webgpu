@@ -1,0 +1,111 @@
+:host {
+  display: block;
+  width: 100%;
+  height: 8px;
+  min-width: 0;
+  min-height: 0;
+  --axis: to right;
+  --glint: to bottom;
+  --lit: var(--gauge-color, #74f7c1);
+  --pitch: var(--gauge-pitch, 5px);
+}
+:host([vertical]) {
+  width: 12px;
+  height: 100%;
+  --axis: to top;
+  --glint: to right;
+}
+:host([hidden]) { display: none; }
+.meter {
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+}
+:host([vertical]) .meter { flex-direction: row-reverse; }
+:host([vertical]) .meter[data-scale] { padding-block: 6px; }
+.rail {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  background: #050c0d;
+  border-radius: 2px;
+  overflow: hidden;
+  box-shadow: 0 -1px 1px #000a, 0 1px 0 #c9fff528;
+}
+.rail::before, .fill, .rail::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.rail::before { background: var(--gauge-bed, #213330); }
+/* Fixed lamp spacing. The fill uncovers a stationary gradient as the
+   reading rises, keeping colour changes lined up with the printed scale. */
+.fill {
+  background: var(--gauge-fill, linear-gradient(var(--axis),
+    color-mix(in srgb, var(--lit) 68%, #042e28), var(--lit)));
+  clip-path: inset(0 calc(100% - var(--level)) 0 0);
+}
+:host([vertical]) .fill { clip-path: inset(calc(100% - var(--level)) 0 0); }
+.rail::after {
+  background:
+    repeating-linear-gradient(var(--axis), #efffff20 0 .65px, transparent .8px calc(var(--pitch) - 1px), #050c0d calc(var(--pitch) - 1px) var(--pitch)),
+    linear-gradient(var(--glint), #00161377, #fff1 19%, transparent 55%, #00161352);
+  box-shadow: inset 0 0 2px #0009;
+}
+i {
+  position: absolute;
+  z-index: 1;
+  inset: 0 auto 0 clamp(0px, var(--at) - 1px, 100% - 2px);
+  width: 2px;
+  background: var(--gauge-marker, #ffe5a5);
+  box-shadow: 0 0 0 1px #121510, 0 0 5px var(--gauge-marker, #ffe5a5);
+}
+:host([vertical]) i {
+  inset: auto 0 clamp(0px, var(--at) - 1px, 100% - 2px);
+  width: auto;
+  height: 2px;
+}
+.scale {
+  position: relative;
+  flex: 0 0 16px;
+  font: 10px/1 ui-monospace, monospace;
+  color: var(--gauge-ink, #cbe1d6);
+}
+b {
+  position: absolute;
+  left: var(--at);
+  bottom: 0;
+  transform: translateX(calc(-1 * var(--at)));
+  font-weight: 500;
+  white-space: nowrap;
+}
+b::before {
+  content: "";
+  position: absolute;
+  left: var(--at);
+  bottom: 11px;
+  height: 4px;
+  width: 1px;
+  background: currentColor;
+}
+:host([vertical]) .scale { flex-basis: 26px; }
+:host([vertical]) b {
+  left: auto;
+  right: 8px;
+  bottom: var(--at);
+  transform: translateY(50%);
+}
+:host([vertical]) b::before {
+  left: calc(100% + 2px);
+  bottom: 50%;
+  width: 4px;
+  height: 1px;
+}
+@media (forced-colors: active) {
+  .rail { outline: 1px solid CanvasText; }
+  .fill, i, b::before { forced-color-adjust: none; background: Highlight; }
+  i { background: CanvasText; }
+}

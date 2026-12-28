@@ -34,6 +34,8 @@ Select a channel by name in Mixer. The rack reads from top to bottom. Opening an
 
 With Echo or Reverb bypassed, a return can still supply parallel tape, EQ or compression. If every remaining insert is empty, bypassed, flat or waiting for an external key, the return stays silent. An open spatial effect supplies only its wet sound. A silent Multitap pattern therefore stays silent.
 
+For linked stereo protection after the rack, see [Master limiter](MASTER-LIMITER.md) for algorithms, oversampling, hold, knee and meter readings.
+
 ## Playback and transitions
 
 - Each source and return belongs to its cue. An implicit order and a separately saved copy of the default order compare equal. A change to a source or return order distinguishes cue patches during a morph. A Master order edit keeps the sequencers and room tails running.

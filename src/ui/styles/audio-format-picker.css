@@ -1,0 +1,35 @@
+fieldset {
+  display: grid;
+  gap: 12px;
+  padding: 0;
+  margin: 16px 0;
+  border: 0;
+  min-width: 0;
+}
+legend {
+  padding: 0 0 7px;
+  font-size: var(--ui-label);
+  font-weight: 600;
+}
+fieldset small { margin: 0; }
+.formats, .pcm {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.formats button { padding-inline: 4px; }
+.pcm {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px 12px;
+}
+.pcm label:not(.inline) { display: grid; gap: 4px; }
+.pcm select, input[type=range] { width: 100%; }
+input { margin: 0; accent-color: var(--accent); }
+input[type=range] { height: 32px; }
+.pcm .inline { min-height: 32px; }
+@container (width < 355px) {
+  .pcm { grid-template-columns: minmax(0, 1fr); }
+}
+@container (width < 245px) {
+  .formats { grid-template-columns: minmax(0, 1fr); }
+}

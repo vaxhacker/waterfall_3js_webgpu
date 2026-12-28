@@ -21,6 +21,7 @@ import type { EchoTest } from './echo'
 import type { HammerBlow } from './forge-bell'
 import { audioDefaults } from './audio-design'
 import { masterLimiter, outputGuardCurve } from './limiter'
+import { pcmSource } from './pcm-source'
 import type { KeyReader } from './bus-glue'
 import type { EdgeReader } from './scene-sensors'
 import type { Crossfader, SceneSlot, Side } from './crossfader'
@@ -176,7 +177,12 @@ function fader(ctx: BaseAudioContext, library: SpaceLibrary, key?: KeyReader) {
   const monitor = ctx.createGain()
   const processed = ctx.createGain()
   const master = createInsert('Master', monitor, processed, key, undefined, library)
-  const limiter = masterLimiter(processed, limit)
+  // The dedicated export point is stable through bypass, scene changes
+  // and worklet fallback. The monitor and broadcast retain their guard.
+  const masterOut = ctx.createGain()
+  const limiter = masterLimiter(processed, masterOut)
+  const recording = pcmSource(masterOut)
+  masterOut.connect(limit)
   limit.connect(output)
   const dive = createDiveFilter(limit, output)
   const levels = new OutputLevels(ctx, output, () => {
@@ -217,12 +223,14 @@ function fader(ctx: BaseAudioContext, library: SpaceLibrary, key?: KeyReader) {
     dive.close()
     position.stop()
     master.close()
+    recording.close()
     limiter.close()
+    masterOut.disconnect()
     monitor.disconnect()
     levels.close()
     output.disconnect()
   }
-  return { move, lead, levels, monitor, master, limiter, limit, ports, dive, close }
+  return { move, lead, levels, monitor, master, limiter, recording, limit, ports, dive, close }
 }
 
 // Each cue keeps its own voices, note clock, mixer, effects and room tail.
@@ -304,6 +312,8 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
   get converter() {
     return this.quiet ? undefined : this.fade.master.converter
   }
+  /** Original float master before monitor protection and listener gain. */
+  get exportSource() { return this.fade.recording.port }
   get limiter() {
     return this.quiet ? undefined : this.fade.limiter.meter
   }
