@@ -744,7 +744,8 @@ test('older edits of live scenes open without the depth and glow of 1.8', async 
       'tour link': tour.cues[0].settings,
       'saved tour': shelf.tours[0].cues[0].settings,
     }
-    for (const [way, s] of Object.entries(old)) assert.deepEqual(s, { ...scene, ...fitted, ...flat, bloom: 0.41 }, `${name}, ${way}`)
+    const gaps = name === 'The Sunken Forum' ? { fallGap: -26 } : {}
+    for (const [way, s] of Object.entries(old)) assert.deepEqual(s, { ...scene, ...fitted, ...flat, ...gaps, bloom: 0.41 }, `${name}, ${way}`)
     // Sent on or saved again untouched, each still holds the same.
     assert.deepEqual(sent(await shareURL(link, site))[1], patch, name)
     assert.deepEqual(sent(await shareURL(pair, site))[7].a, mix.a, name)
@@ -933,6 +934,32 @@ test('the radio presets keep their side streams only in earlier edits', async ()
     assert.equal(preset(index).sideJets, 0, name)
     await checkEarlierScene(name, { sideJets: 0.12 }, { sideJets: 0.37 })
   }
+})
+
+test('narrower factory gaps keep the original ribbon spacing in edited links, A/B slots and tours', async () => {
+  // The other controls written with a bloom edit include the Forum lighting
+  // and the surges in the two forest scenes. The original gap was implicit.
+  const saved = {
+    'The Sunken Forum': { bloomReach: 60, sunRelief: 100, contactShade: 100, localContrast: 100 },
+    'Bamboo Downpour': { realHeight: 40, realPace: 1, realSurges: 1, surgeSize: 1.1, surgeRate: 1.1 },
+    'October Narrows': { realHeight: 45, realPace: 1, realSurges: 1, surgeRate: .9, surgeBetween: .6 },
+  }
+  for (const [name, previous, current] of [
+    ['The Sunken Forum', -26, -39],
+    ['Temple of Tides', 0, -27],
+    ['Periapsis', -23, -39],
+    ['Bamboo Downpour', -17, -28],
+    ['October Narrows', -31, -40],
+    ['A Room for Noon', -24, -39],
+    ['Voices Under Deansgate', -16, -27],
+  ]) {
+    assert.equal(preset(presetIndex(name)).fallGap, current, name)
+    assert.equal(readTourPatch({ $mix: 1, fallGap: 7 }, name).fallGap, 7, name)
+    await checkEarlierScene(name, { fallGap: previous }, { fallGap: 7 }, saved[name])
+  }
+  // These quest scenes start from the Forum and October Narrows respectively.
+  assert.equal(preset(presetIndex('The Silent Bell')).fallGap, 35)
+  assert.equal(preset(presetIndex('The Ferryman’s Toll')).fallGap, -25)
 })
 
 test('three wide falls keep the original water paths in edited links, A/B and tours', async () => {

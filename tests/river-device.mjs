@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict'
 
-/** Pointing at the river in the Apps panel makes a new plate each time. An
- * empty sheet stays bare until a sketch is on it, and a plate still kept opens
- * whole. A plate painted for anything else is never shown again. */
+/** The first visible river already has its final bend, detail and labels.
+ * Reopening a plate at any size must draw from the current scene. */
 async function checkOpening(view) {
   const open = (patch = {}, { width = 600, density = 1, next } = {}) => view.evaluate(async (host, { patch, width, density, next }) => {
     const { applyPatch } = window.model, base = applyPatch(host.base, { riverEnabled: true })
@@ -27,7 +26,6 @@ async function checkOpening(view) {
       await el.updateComplete
       if (next) {
         el.settings = applyPatch(base, next)
-        await new Promise((done) => setTimeout(done, 900))
         await el.updateComplete
       }
       return { frames, bare, marked, early, picture: look() }
@@ -39,19 +37,19 @@ async function checkOpening(view) {
   const first = await open(), again = await open()
   assert.equal(first.bare, 0, `something lay on an empty sheet for ${first.bare} frames`)
   assert.ok(first.marked && again.marked)
-  assert.notEqual(first.early, first.picture, 'a sketch comes first')
+  assert.equal(first.early, first.picture, 'no draft flashes before the finished picture')
   assert.ok(again.frames <= 4, `a second plate took ${again.frames} frames`)
   assert.deepEqual([again.early, again.picture], [first.picture, first.picture])
 
   // Reach moves the bed under the lip without being a river setting.
   const reach = { reach: 1.9 }, far = await open(reach)
   assert.notEqual(far.picture, first.picture, 'a changed Reach repaints the bed')
-  // Two other sizes push every older plate and scenery out.
+  // The shared textures must work across sizes and display densities.
   const wide = await open({}, { width: 800 }), sharp = await open({}, { density: 2 })
   assert.equal(new Set([first, wide, sharp].map((o) => o.picture)).size, 3)
   for (const [name, old, ...how] of [['Reach', far, reach], ['plain', first, {}], ['wide', wide, {}, { width: 800 }], ['sharp', sharp, {}, { density: 2 }]]) {
     const fresh = await open(...how)
-    assert.notEqual(fresh.early, fresh.picture, `the ${name} plate outlived two newer ones`)
+    assert.equal(fresh.early, fresh.picture, `${name} changed after opening`)
     assert.equal(fresh.picture, old.picture, `the ${name} plate differs from a fresh painting`)
   }
   // A view that is already open follows it too.
@@ -68,7 +66,7 @@ export async function checkRiver(page) {
     const el = document.createElement('instrument-view')
     el.id = 'river-test'
     el.style.cssText = 'display:block;position:fixed;left:0;top:0;width:660px;height:100dvh;overflow:auto;z-index:9999'
-    Object.assign(el, { standalone: true, app: 'river', base: { ...defaults }, edits: [], views: 0, opened: [] })
+    Object.assign(el, { standalone: true, app: 'river', base: { ...defaults }, edits: [], opened: [] })
     // `live` stands for what automation makes of the scene.
     el.set = (patch, live = {}) => {
       el.base = applyPatch(el.base, patch)
@@ -77,7 +75,6 @@ export async function checkRiver(page) {
     }
     el.addEventListener('tune', (e) => { el.edits.push(e.detail); el.set(e.detail) })
     for (const way of ['open-section', 'open-apps']) el.addEventListener(way, (e) => el.opened.push(e.detail))
-    el.addEventListener('upstream', () => el.views++)
     el.set({})
     document.body.append(el)
   })
@@ -110,7 +107,8 @@ export async function checkRiver(page) {
     await app.locator('river-block[painted]').waitFor()
     await checkOpening(view)
     assert.equal(await app.locator('figure-grip').count(), 0)
-    assert.ok(await shot.isDisabled())
+    assert.equal(await shot.count(), 0)
+    assert.equal(await app.locator('header maker-mark').count(), 1)
     assert.equal(await view.evaluate((el) => el.edits.length), 0)
     const channel = app.getByRole('combobox', { name: 'Upstream style', exact: true })
     await channel.selectOption('Aqueduct')
@@ -121,8 +119,50 @@ export async function checkRiver(page) {
     assert.equal(await channel.inputValue(), 'Aqueduct')
     await channel.selectOption('Match')
     assert.equal(await base('riverEnabled'), true)
-    await shot.click()
-    assert.equal(await view.evaluate((el) => el.views), 1)
+    assert.equal(await shot.count(), 0)
+    // Each distinct bank position is visible on the very next frame, even
+    // during reversals. Sample the illustration itself, without its guides.
+    const motion = await app.locator('river-block').evaluate(async el => {
+      const host = document.querySelector('#river-test'), original = host.base
+      const paper = el.shadowRoot.querySelector('canvas')
+      const sample = document.createElement('canvas')
+      sample.width = 120
+      sample.height = 84
+      const ink = sample.getContext('2d', { willReadFrequently: true })
+      const pictures = []
+      for (const [meander, riverWidth] of [[0, 4], [1, 4], [1, 6], [-1, 6], [-1, 3], [1, 4], [0, 4]]) {
+        host.set({ meander, riverWidth })
+        await new Promise(requestAnimationFrame)
+        ink.clearRect(0, 0, 120, 84)
+        ink.drawImage(paper, 0, 0, 120, 84)
+        pictures.push(ink.getImageData(0, 0, 120, 84).data.reduce((h, v) => Math.imul(31, h) + v | 0, 0))
+      }
+      host.set({ meander: original.meander, riverWidth: original.riverWidth })
+      return pictures
+    })
+    assert.equal(new Set(motion.slice(0, 5)).size, 5)
+    assert.deepEqual(motion.slice(5), [motion[1], motion[0]])
+
+    // Start directly in the water, away from the red stops.
+    const surface = app.locator('river-block')
+    const grab = await surface.evaluate(el => {
+      const { x, y, width, height } = el.getBoundingClientRect()
+      const hit = el.shadowRoot.querySelector('.bend')
+      for (let j = .55; j > .25; j -= .02) for (let i = .48; i < .76; i += .02) {
+        const px = x + width * i, py = y + height * j
+        if (el.shadowRoot.elementFromPoint(px, py) === hit) return { x: px, y: py }
+      }
+    })
+    assert.ok(grab, 'bend has a direct grab area')
+    const start = await base('meander')
+    await page.mouse.move(grab.x, grab.y)
+    await page.mouse.down()
+    await page.mouse.move(grab.x - 36, grab.y, { steps: 6 })
+    assert.ok(await base('meander') < start)
+    await page.keyboard.press('Escape')
+    await page.mouse.move(grab.x + 15, grab.y)
+    await page.mouse.up()
+    assert.equal(await base('meander'), start)
 
     // Each stop moves its own setting, stays under the pointer and repaints the block.
     for (const [name, key, dx, dy, sign] of [
@@ -144,6 +184,14 @@ export async function checkRiver(page) {
       assert.equal(await base(key), before, `${name} Escape`)
       await page.mouse.up()
     }
+    // A scene cut retires a held bank before a stray move can rewrite the new river.
+    const width = await base('riverWidth')
+    const bank = await pull(grip('Width'), -18, 0)
+    await view.evaluate(el => { el.owner = {}; el.set({ riverWidth: 3.5 }) })
+    await page.mouse.move(bank.x + 5, bank.y)
+    await page.mouse.up()
+    assert.equal(await base('riverWidth'), 3.5)
+    await set({ riverWidth: width })
     // An exact entry survives a press, and keys, Home, End and reset agree.
     await set({ meander: 1.234 })
     const bend = grip('Meander')
@@ -188,7 +236,7 @@ export async function checkRiver(page) {
           return data.some((v) => v) ? data.reduce((sum, v) => Math.imul(sum, 31) + v | 0, 0) : 0
         }
         await el.updateComplete
-        // The second time a new picture is still on its way when the window hides.
+        // Hide both immediately and after the browser has displayed the edit.
         host.set(first)
         await wait(first.meander ? 60 : 0)
         const before = look()
@@ -209,7 +257,7 @@ export async function checkRiver(page) {
         return { old: looks.has(before), looks: looks.size }
       }, first)
       assert.equal(seen.old, false, 'the old river came back')
-      assert.ok(seen.looks <= 2, `${seen.looks} pictures on the way back`)
+      assert.equal(seen.looks, 1, `${seen.looks} pictures on the way back`)
     }
 
     // Automation shows beside the authored value and is never written back.
@@ -282,6 +330,13 @@ export async function checkRiver(page) {
       return calls.flatMap((a) => calls.filter((b) => a.name < b.name && over(a.box, b.box)).map((b) => `${a.name} over ${b.name}`))
     })
     assert.deepEqual(clashes, [])
+    // The two hit areas overlap for the narrowest channel. Pull each bank outward.
+    for (const [name, dx] of [['Width', -9], ['Width at the opposite bank', 9]]) {
+      await set({ riverWidth: 1, riverLength: 20, lip: 1, meander: -3 })
+      await pull(grip(name), dx, 0)
+      await page.mouse.up()
+      assert.ok(await base('riverWidth') > 1, name)
+    }
   } finally {
     await view.evaluate((el) => el.remove())
     await page.setViewportSize(viewport)

@@ -20,6 +20,12 @@ const { outputFiles } = await build({
       export { revealInstrument } from './src/ui/instrument-jump'
       export { appDirectory, appGlyph, findApps } from './src/ui/app-directory'
       export { appNotes } from './src/ui/app-notes'
+      export { outputName } from './src/ui/binding-catalog'
+      export { bindingTools } from './src/webmcp/binding-tools'
+      export { achievements } from './src/achievements/catalog'
+      export { collections } from './src/ui/app-collections'
+      export { settingPlace } from './src/ui/setting-place'
+      export { pathFor } from './src/ui/paths'
       export { sceneActivity } from './src/ui/app-activity'
       export { instrumentFor, instrumentOn, instrumentIds, isInstrument } from './src/ui/instrument-catalog'
       export { controls, defaults } from './src/sim/settings'
@@ -32,6 +38,13 @@ const { outputFiles } = await build({
     {
       name: 'trial app',
       setup(b) {
+        // Change titles only in this bundle. This exercises real catalog consumers
+        // without creating persistent aliases or touching a user's saved apps.
+        b.onLoad({ filter: /app-titles\.ts$/ }, async ({ path }) => ({
+          loader: 'ts',
+          contents: (await readFile(path, 'utf8')) +
+            "\nObject.assign(appTitles, { bindings: 'Control room', agate: 'Clock stones' })",
+        }))
         // Use the same lazy boundary as a window whose editors have arrived.
         b.onLoad({ filter: /ui\/studio-loader\.ts$/ }, () => ({ contents: 'export const studiosReady = () => true' }))
         b.onLoad({ filter: /ui\/reveal\.ts$/ }, () => ({ contents: 'export const revealSetting = (view, key) => view.find(key)' }))
@@ -103,6 +116,22 @@ test('a registered face can handle its own jumps without a branch in the app she
   assert.deepEqual(calls.splice(0), ['trial-studio'])
   assert.equal(await jump('trial', 'trialSpray'), undefined)
   assert.deepEqual(calls, [])
+})
+
+test('a source rename follows the ID through search, controls, help and saved folders', () => {
+  assert.deepEqual(m.findApps('Control room').ids, ['bindings'])
+  assert.deepEqual(m.findApps('clock stones', new Set(['agate'])).ids, ['agate'])
+  assert.equal(m.outputName('bindings'), 'Control room')
+  const help = m.bindingTools.filter(tool => /^(find_binding_controls|show_binding)$/.test(tool.name))
+  assert.equal(help.length, 2)
+  for (const tool of help) assert.match(tool.description, /Control room/)
+  const tasks = m.achievements.filter(item => ['padTest', 'padBind'].includes(item.goal.best))
+  assert.equal(tasks.length, 2)
+  for (const item of tasks) assert.match(item.task, /Control room/)
+  const saved = [{ name: 'Recording', links: [{ app: 'bindings' }, { app: 'agate', preset: 'Lunar dub' }] }]
+  assert.deepEqual(m.collections(JSON.stringify(saved)), saved)
+  assert.equal(m.pathFor('audioRing1Steps'), 'Apps › Clock stones')
+  assert.deepEqual(m.settingPlace('audioRing1Steps'), { window: 'apps', app: 'agate', name: 'Clock stones' })
 })
 
 test('its light and its settings lead to it', () => {

@@ -58,3 +58,6 @@ choice-list {
   .fields label { flex-direction: column; align-items: stretch; gap: 3px; }
   .fields label:first-child { flex-basis: 100%; }
 }
+@container intro (width < 150px) {
+  summary span { display: none; }
+}

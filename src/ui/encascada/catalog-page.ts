@@ -28,6 +28,7 @@ const sections = [
 const starts = [
   ['kinds', 'What counts as a waterfall'],
   ['falling', 'How fast the water lands'],
+  ['thinning-sheet', 'Why a thinner sheet looks wider'],
   ['measuring', 'Why one fall has two heights'],
   ['behind-the-fall', 'What is behind the water'],
   ['sound', 'What makes the roar'],

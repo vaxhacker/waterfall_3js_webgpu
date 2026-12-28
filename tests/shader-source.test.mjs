@@ -6,9 +6,10 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import { setFlagsFromString } from 'node:v8'
 import { runInNewContext } from 'node:vm'
+import { compactShader } from '../build/shader-text.mjs'
 import { deviceForAudit, m } from './gpu-commands.mjs'
 import { nativeGpu } from './native-gpu.mjs'
-import { everyModule } from './shader-modules.mjs'
+import { everyModule, instrumentDisplays } from './shader-modules.mjs'
 
 const device = { createShaderModule: (spec) => spec }
 
@@ -44,7 +45,7 @@ test('shader compaction keeps line breaks and does not join identifiers', () => 
     '}',
   ]
   const { code } = new m.ShaderSource(device, 'Study', body.join('\n')).module('add')
-  assert.deepEqual(code.split('\n'), ['fn add(a:f32,b:f32) -> f32 {', 'let sum = a+b;', 'return sum;', '}'])
+  assert.deepEqual(code.split('\n'), ['fn add(a:f32,b:f32)->f32{', 'let sum=a+b;', 'return sum;', '}'])
 })
 
 test('only surplus lines between declarations collapse', () => {
@@ -52,7 +53,7 @@ test('only surplus lines between declarations collapse', () => {
     'const step = 2.;', '', '// A blank line before the next declaration.',
     'fn twice(v:f32)->f32 {', '', '  return v*step;', '}',
   ].join('\n')).module('twice')
-  assert.equal(code, 'const step = 2.;\nfn twice(v:f32)->f32 {\n\nreturn v*step;\n}')
+  assert.equal(code, 'const step=2.;\nfn twice(v:f32)->f32{\n\nreturn v*step;\n}')
 })
 
 test('line starts keep their breaks and no indentation reaches the driver', () => {
@@ -64,7 +65,64 @@ test('line starts keep their breaks and no indentation reaches the driver', () =
   ]
   const { code } = new m.ShaderSource(device, 'Study', body.join('\n')).module('weight')
   assert.deepEqual(code.split('\n').map(line => line.trimEnd()),
-    ['fn weight() -> f32 {', 'let x = 2.;', 'return x;', '}'])
+    ['fn weight()->f32{', 'let x=2.;', 'return x;', '}'])
+})
+
+test('line wrapping and nested comments preserve WGSL token boundaries', () => {
+  const compact = compactShader(`
+    fn value(a: f32) -> f32 {
+      let /* nested /* comment */ and // */ b = a - -2.;
+      let λ = .5;
+      return
+        b + λ;
+    }
+  `)
+  assert.equal(compact.trim(), 'fn value(a:f32)->f32{\nlet b=a- -2.;\nlet λ=.5;\nreturn b+λ;\n}')
+  assert.equal(compactShader(compact), compact)
+  assert.equal(compactShader('p / *q'), 'p/ *q')
+  assert.equal(compactShader('n /* ... */ - -v'), 'n- -v')
+  assert.equal(compactShader('let n: array<f32, 4> = a;'), 'let n:array<f32,4> =a;')
+  assert.throws(() => compactShader('/* missing end'), /Unclosed WGSL comment/)
+})
+
+test('shader features survive changes of spacing, comments and line wrapping', () => {
+  const gates = {
+    stain: 'stainedPool ( )', lake: 'atLake()', objects: 'hasObjects()', slide: 'bySlide()',
+    flooding: 'flooding', drawing: 'drawing', realSheet: 'realFalls', surges: 'surges',
+    sky: 'otherSkies()', spray: 'otherSpray()', lighting: 'otherLights()', water: 'poolExtras()',
+  }
+  for (const [part, gate] of Object.entries(gates)) {
+    for (const check of [`(${gate})`, `(\n ${gate} /* comment */ &&\n (a || b)\n )`, `((${gate}) && (a || b))`, gate]) {
+      const source = new m.ShaderSource(device, part, `
+        fn rare() -> f32 { return 1.; }
+        fn main() -> f32 {
+          if /* why */ ${check}
+          { return rare(); }
+          else { return 0.; }
+        }
+      `)
+      const plain = source.without([part], 'main')
+      assert.doesNotMatch(plain.code, /rare|else/, check)
+      assert.match(plain.code, /return 0\.;/, check)
+      assert.match(source.module('main').code, /fn rare\(/, check)
+      assert.equal(m.withPart(plain, part), source.module('main'))
+    }
+  }
+})
+
+test('a feature may be absent while a different condition still takes the branch', () => {
+  const source = new m.ShaderSource(device, 'Either', `
+    fn atLake()->bool { return true; }
+    fn rare() -> f32 { return 1.; }
+    fn main(a: bool, b: bool) -> f32 {
+      if (atLake() || a) { return rare(); }
+      if ((atLake() && a) || b) { return rare(); }
+      return 0.;
+    }
+  `)
+  const plain = source.without(['lake'], 'main').code
+  assert.equal(plain.match(/return rare\(\)/g)?.length, 2)
+  assert.match(plain, /fn atLake\(\)->bool\{return false;\}/)
 })
 
 test('member names and locals do not pull unrelated functions into a shader', () => {
@@ -148,6 +206,8 @@ test('the opening omits unused shaders and restores the direct-link programs on 
     assert.equal(first.forView(needs, first.masked)(current), first.masked(general(current)))
   }
   assert.ok(plain < .85 * total, `${plain} of ${total} shader characters`)
+  assert.match(code(full.rocks), /fn threePointFilter\(/)
+  assert.doesNotMatch(code(first.rocks), /fn threePointFilter\(/)
   for (const material of [
     (p) => p.poolWater(false, true), (p) => p.poolWater(true, false),
     (p) => p.bank('rocks', ['lake', 'objects']), (p) => p.falls('Glisten', 'clear', '', true),
@@ -194,7 +254,7 @@ test('each pipeline reads less than half of the largest shader family', () => {
   const { modules, pipelines } = everyModule()
   assert.ok(pipelines > 35, `${pipelines} pipelines`)
   for (const { code, label } of modules) {
-    const lake = /fn lakeCliffStone\(/.test(code), objects = /fn rockFS\(/.test(code) && /fn hasObjects\(\)->bool\{return true;\}/.test(code)
+    const lake = /fn lakeCliffStone\(/.test(code), objects = /fn rockFS\(/.test(code) && /fn hasObjects\(\)->bool\{\s*return true;\s*\}/.test(code)
     assert.ok(code.length < (lake && objects ? 225_000 : lake || objects ? 210_000 : 200_000), `${label} ${code.length}`)
   }
 })
@@ -202,8 +262,8 @@ test('each pipeline reads less than half of the largest shader family', () => {
 test('only the land that shows them compiles the code of a lake cliff and of the objects', () => {
   const { made } = everyModule()
   for (const [name, code, asks, count] of [
-    [/ at a lake\b/, /fn (?:lakeCliffStone|lakeTree|cliffSnow|driftTop|iceSnow|seepStripes|snowFill|lakeLeafGap|lakeWaves|lakeBody|lakeMirror)\(/, /fn atLake\(\)->bool\{return g\.style/, { plain: 12, own: 12 }],
-    [/ with objects$/, /fn (?:station\w*|sluiceLight|roofContact|pyramid\w*|course(?:Loss|Place)|bamboo\w*|altar\w*)\(/, /fn hasObjects\(\)->bool\{return true;\}/, { plain: 14, own: 10 }],
+    [/ at a lake\b/, /fn (?:lakeCliffStone|lakeTree|cliffSnow|driftTop|iceSnow|seepStripes|snowFill|lakeLeafGap|lakeShelter|lakeWaves|lakeBody|lakeMirror)\(/, /fn atLake\(\)->bool\{\s*return g\.style/, { plain: 12, own: 12 }],
+    [/ with objects$/, /fn (?:station\w*|sluiceLight|roofContact|pyramid\w*|course(?:Loss|Place)|bamboo\w*|altar\w*)\(/, /fn hasObjects\(\)->bool\{\s*return true;\s*\}/, { plain: 14, own: 10 }],
   ]) {
     const found = { plain: 0, own: 0 }
     for (const { label, vertex, fragment } of made) if (['rockFS', 'poolFS'].includes(fragment?.entryPoint)) {
@@ -220,7 +280,7 @@ test('only the land that shows them compiles the code of a lake cliff and of the
 test('the plain stone goes without nothing but the objects', async () => {
   const asked = []
   for (const file of await readdir('src/gpu')) if (file.endsWith('.wgsl'))
-    for (const [, what] of (await readFile(join('src/gpu', file), 'utf8')).matchAll(/(?<!fn )\bhasObjects\(\)(.*?)(?:\)\{|;|$)/gm))
+    for (const [, what] of compactShader(await readFile(join('src/gpu', file), 'utf8')).matchAll(/(?<!fn )\bhasObjects\(\)(.*?)(?:\)\{|;|$)/gm))
       asked.push(what.replaceAll(' ', '').replace('&&', ''))
   assert.deepEqual(asked.sort(), [
     // Bamboo.
@@ -268,6 +328,52 @@ test('the soft edges of the bamboo take their color from the bank', () => {
   }
 })
 
+test('placed rocks choose their own bed and pigment only in the scan shader', () => {
+  const { made } = everyModule()
+  const scans = [...made].filter(({ fragment }) => ['placedStoneFS', 'scanFS'].includes(fragment?.entryPoint))
+  assert.deepEqual(new Set(scans.map(p => p.fragment.entryPoint)), new Set(['placedStoneFS', 'scanFS']))
+  for (const { label, fragment } of scans) {
+    const placed = fragment.entryPoint === 'placedStoneFS'
+    const code = fragment.module.code
+    for (const name of ['stoneLook', 'bankBed', 'bankMoss', 'stoneDye']) {
+      assert.equal(code.split('fn ' + name + '(').length, 2, label)
+    }
+    assert.equal(code.includes('placedDye'), placed, label)
+    assert.equal(code.includes('return placedBed;'), placed, label)
+    assert.equal(code.includes('return placedMoss;'), placed, label)
+    assert.equal(code.includes('fn scanFS('), !placed, label)
+    assert.equal(code.split('albedo=dye.rgb').length, 2, label)
+  }
+})
+
+test('the pool and the monitor use the same effluent formula', async () => {
+  const shared = await readFile('src/gpu/effluent.wgsl', 'utf8')
+  const full = m.pipelinePlan(deviceForAudit(), 'bgra8unorm').now()
+  for (const pass of [full.pool, full.curtain]) {
+    assert.ok(pass.fragment.module.code.includes(compactShader(shared).trim()), pass.label)
+  }
+})
+
+test('only boiling water wraps the shared sheet and fog functions', () => {
+  const { modules } = everyModule(true)
+  for (const [own, wrapper, extra] of [
+    ['sheetWhole', 'sheetPoint', 'boilProgress'],
+    ['sheetUnbroken', 'fallingSheet', 'boilProgress'],
+    ['mistOwnPlace', 'mistPlace', 'boilPlace'],
+  ]) {
+    const seen = new Set()
+    for (const { code, label } of modules) {
+      if (!code.includes('fn ' + wrapper + '(')) continue
+      const boiling = label.startsWith('Boiling')
+      seen.add(boiling)
+      assert.equal(code.split('fn ' + wrapper + '(').length, 2, label)
+      assert.equal(code.split('fn ' + own + '(').length, 2, label)
+      assert.equal(code.includes('fn ' + extra + '('), boiling, label)
+    }
+    assert.equal(seen.size, 2, wrapper)
+  }
+})
+
 test('the GPU object of a native test is never collected', async () => {
   const folder = await mkdtemp(join(tmpdir(), 'native-gpu-'))
   try {
@@ -292,7 +398,9 @@ test('the browser compiler accepts every trimmed module', { skip: !process.env.C
       const { messages } = await real.createShaderModule(spec).getCompilationInfo()
       assert.deepEqual(messages.filter((x) => x.type === 'error').map((x) => `${spec.label}: ${x.message}`), [])
     }
-    console.log(modules.length, 'modules accepted')
+    const displays = await instrumentDisplays()
+    for (const display of displays) await real.createRenderPipelineAsync(display.descriptor(real, 'bgra8unorm'))
+    console.log(modules.length, 'modules and', displays.length, 'monitor pipelines accepted')
   } finally {
     real.destroy()
   }
@@ -321,5 +429,16 @@ test('the falls and the spray hold one copy of their largest parts', () => {
     const { code } = modules.find((module) => module.code.includes(`fn ${entry}(`))
     const count = copies(code, entry)
     for (const part of parts) assert.equal(count[part], 1, `${part} in ${entry}`)
+  }
+})
+
+test('compacting the packaged shaders a second time preserves their exact text', async () => {
+  const paths = await readdir('src/gpu', { recursive: true })
+  const shaders = paths.filter(path => path.endsWith('.wgsl'))
+  assert.ok(shaders.length > 150)
+  for (const path of shaders) {
+    const raw = await readFile(join('src/gpu', path), 'utf8')
+    const shipped = compactShader(raw)
+    assert.equal(compactShader(shipped), shipped, path)
   }
 })

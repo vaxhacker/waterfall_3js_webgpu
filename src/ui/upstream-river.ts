@@ -31,7 +31,7 @@ const text = (s: Settings, key: Parameter) => {
   return s[key].toFixed(digits) + (unit && unit !== '×' && unit !== '%' ? ' ' : '') + unit
 }
 
-/** The river that feeds the falls, as a plate from an illustrated encyclopedia.
+/** The river that feeds the falls, as a plate from the Waterfall Co. field catalog.
  * It has no state of its own. Every stop, ruler and figure is an ordinary edit. */
 export class UpstreamRiver extends SettingsPanel {
   declare preview?: boolean
@@ -40,17 +40,16 @@ export class UpstreamRiver extends SettingsPanel {
   declare live?: Settings
   protected override get directEdits() { return true }
 
-  private header(on: boolean) {
+  private header() {
     return html`<header class="mast">
       <river-seal></river-seal>
+      <maker-mark></maker-mark>
+      <div class="edition">Field Catalog<em>Plate No. 27</em></div>
+    </header>
+    <div class="heading">
       <h1>Upstream River</h1>
       <preset-picker instant subject="River" .bank=${appBanks.river} .settings=${this.settings}></preset-picker>
-      <button type="button" class="view" ?disabled=${!on} aria-label="River view"
-        data-tip="Move the camera upstream to see the river feeding the falls." @click=${() => emit(this, 'upstream', null)}>
-        <svg viewBox="0 0 24 20" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.7" aria-hidden="true">
-          <path d="M2 5h5l2-3h6l2 3h5v13H2z" fill="#eee9d3"/><circle cx="12" cy="11" r="4.4" fill="#819999"/>
-          <circle cx="12" cy="11" r="2" fill="#183b54"/><path d="M4 7.7h2" stroke="#a23b27"/></svg><span>River view</span></button>
-    </header>`
+    </div>`
   }
   /** A setting with a home in another editor, and the way there. */
   private away(key: Field, name: unknown, value?: string) {
@@ -72,14 +71,14 @@ export class UpstreamRiver extends SettingsPanel {
       <div><em>${this.away('flow', html`Discharge<span class="long"> at lip</span>`)}</em><strong>${riverFlow(s).toFixed(2)} m³/s</strong></div>
       <i>${divided ? '÷' : nothing}</i>
       <div class="middle">${divided ? html`<em>Width × depth</em>
-        <strong>(${s.riverWidth.toFixed(1)} m × ${s.riverDepth.toFixed(2)} m)</strong>`
+        <strong>(${s.riverWidth.toFixed(2)} m × ${s.riverDepth.toFixed(2)} m)</strong>`
         : html`<em>${on ? 'Independent' : 'No upstream channel'}</em>`}</div>
       <i>${divided ? '=' : nothing}</i>
       <div class="answer"><em><span class="long">Upstream v</span><span class="short">V</span>elocity${factors}</em>
         <strong>${on ? `${speed} m/s` : '–'}</strong></div>
     </section>`
   }
-  private modes(on: boolean) {
+  private modes(on: boolean, s: Settings) {
     const linked = this.settings.riverLinked
     return html`<div class="modes">
       <div role="radiogroup" aria-label="Water supply">
@@ -88,6 +87,7 @@ export class UpstreamRiver extends SettingsPanel {
         <label data-tip=${advice.riverEnabled}><input type="radio" name="supply" data-setting="riverEnabled" aria-label="River channel" .checked=${on}
           aria-description=${advice.riverEnabled} @change=${() => this.tune({ riverEnabled: true })}><span>River channel</span></label>
       </div>
+      ${waterStyle('waterwaySource', this.settings, patch => this.tune(patch), s)}
       <label data-tip=${linked ? 'River and falls carry the same water.' : 'The river moves on its own and leaves the falls alone.'}>
         <input type="checkbox" data-setting="riverLinked" aria-label="Link to waterfall" aria-description=${advice.riverLinked} .checked=${linked}
           @change=${() => this.tune({ riverLinked: !linked })}><span>Link<span class="long"> to waterfall</span><span class="short"> flow</span></span></label>
@@ -132,16 +132,14 @@ export class UpstreamRiver extends SettingsPanel {
   protected override render() {
     const s = this.live ?? this.settings, on = this.settings.riverEnabled
     return html`<article ?data-dry=${!on}>
-      ${this.header(on)}
-      <figure class="plate" aria-label="The river channel, cut away along its near bank. Drag the red stops or edit the blue measurements.">
+      ${this.header()}
+      ${this.modes(on, s)}
+      <figure class="plate" aria-label="The river channel, cut away along its near bank. Drag the water sideways to bend it, drag the red handles or edit the underlined measurements.">
         ${this.preview ? html`<river-cutaway painted .settings=${this.settings} .live=${s}>${previewRiver()}</river-cutaway>`
-          : html`<river-block ?dry=${!on} .settings=${this.settings} .live=${s}></river-block>`}
-        <maker-mark></maker-mark>
+          : html`<river-block .scene=${this.editVisit} ?dry=${!on} .settings=${this.settings} .live=${s}></river-block>`}
         ${this.index()}
       </figure>
       ${this.formula(s, on)}
-      ${this.modes(on)}
-      ${waterStyle('waterwaySource', this.settings, patch => this.tune(patch), s)}
       <div class="rulers">${shape.slice(5).map(([key, label]) => this.ruler(key, label))}</div>
       <footer class=${this.settings.riverLinked ? 'shared' : 'own'}>${this.settings.riverLinked
         ? html`<span>Feed ${this.exact('riverSpeed', 'Feed', s)}</span><em>Shared</em>${abroad.map(([key, label]) => this.away(key, label, text(s, key)))}`

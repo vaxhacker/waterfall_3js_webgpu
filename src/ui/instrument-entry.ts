@@ -1,5 +1,6 @@
 import { darkInscription } from '../sim/altar'
 import { desktopFor } from '../sim/desktops'
+import { micKey, stands } from '../sim/field-mic-design'
 import { zoomProfile } from '../sim/lens'
 import { activeProfile } from '../sim/lens-profiles'
 import { materialInDose } from '../sim/material-studio'
@@ -56,6 +57,11 @@ export function instrumentEntry(key: Field, s: Settings): { focus: Field; hint?:
       return { focus: 'riverLinked', hint: 'Turn on Link to waterfall to set Feed velocity.' }
     if (s.riverLinked && ['riverVelocity', 'riverTurbulence', 'riverChop', 'riverFoam'].includes(key))
       return { focus: 'riverLinked', hint: `Turn off Link to waterfall to set ${settingLabel(key)}.` }
+  }
+  if (key.startsWith('audioFieldMic') && key.endsWith('Mute')) {
+    const stand = stands.find(n => micKey(n, 'Mute') === key)
+    if (stand && !Math.round(s[micKey(stand, 'Model')]))
+      return { focus: micKey(stand, 'Model'), hint: `Choose mic ${stand} to use Mute.` }
   }
   if (key === 'metalTension' && !materialInDose('gallium', s))
     return { focus: 'tension', hint: 'Gallium uses the base liquid’s tension. Use Liquid metal in a secondary inlet to edit its tension separately.' }

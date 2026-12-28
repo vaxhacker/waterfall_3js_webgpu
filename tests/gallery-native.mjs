@@ -14,9 +14,10 @@ import { fallBox, fallProfile, fallScene } from './fall-profile.mjs'
 const opt = (key, fallback) =>
   process.argv.find((x) => x.startsWith('--' + key + '='))?.slice(key.length + 3) ?? fallback
 const checkCrest = process.argv.includes('--check-crest')
-const width = Number(opt('width', checkCrest ? '960' : '640'))
+const scanCurtains = process.argv.includes('--scan-curtains')
+const width = Number(opt('width', checkCrest ? '960' : scanCurtains ? '512' : '640'))
 assert.ok(width % 64 === 0 && width >= 128 && width <= 4096, 'Use a width divisible by 64 in [128,4096]')
-const watchFall = checkCrest || process.argv.includes('--fall-motion')
+const watchFall = checkCrest || scanCurtains || process.argv.includes('--fall-motion')
 const sceneName = opt('scene')
 if (sceneName !== undefined) {
   assert.ok(watchFall && !process.argv.includes('--showcase') && opt('indices') === undefined,
@@ -33,11 +34,22 @@ const cinematic = showcase || process.argv.includes('--cinematic')
 const light = Number(opt('light', '100'))
 assert.ok(!cinematic || (Number.isFinite(light) && light >= 0 && light <= 100))
 const quality = opt('quality', showcase ? 'Ultra' : 'High')
-const tag = opt('tag', checkCrest ? 'crest-' + crestView(width, height) : showcase ? 'showcase' : 'opening')
+const tag = opt('tag', scanCurtains ? 'curtains-' + width + 'x' + height : checkCrest ? 'crest-' + crestView(width, height) : showcase ? 'showcase' : 'opening')
 const cameraMargin = Number(opt('panel', '0'))
 const lowStudy = process.argv.includes('--low-study')
 const frames = Number(opt('frames', watchFall ? '36' : lowStudy ? '15' : '1'))
 assert.ok(Number.isSafeInteger(frames) && frames > 0 && frames <= 1800)
+if (scanCurtains) {
+  const flags = new Set()
+  for (const arg of process.argv.slice(2)) {
+    const [flag] = arg.split('=')
+    assert.ok(!flags.has(flag), 'Duplicate curtain scan option ' + flag)
+    flags.add(flag)
+    assert.ok(arg === '--scan-curtains' || arg === '--list' || /^--(width|height|tag|indices|scene|frames|quality)=/.test(arg),
+      'Use --scan-curtains on its own. Unexpected ' + arg)
+  }
+  assert.ok(frames >= 9, 'Curtain detection needs three time windows of at least three frames')
+}
 if (checkCrest) {
   for (const arg of process.argv.slice(2)) {
     assert.ok(arg === '--check-crest' || arg === '--list' || /^--(width|height|tag)=/.test(arg),
@@ -56,6 +68,7 @@ assert.match(tag, /^[a-z0-9_-]+$/i)
 const listOnly = process.argv.includes('--list')
 const dir = join('.cache', 'review-' + tag)
 await mkdir(dir, { recursive: true })
+const survey = scanCurtains && !listOnly ? await import('./curtain-survey.mjs') : undefined
 
 // Expose the atlas order to the test so material additions stay in sync.
 // The Node process only supplies decoded pixels. Mipmaps, meshes, the
@@ -336,7 +349,9 @@ async function expose(m, device, renderer, output, readback, base, label, compar
   const keys = new Set()
   const dt = 1 / 30
   const motion = watchFall ? fallProfile(width, height, box, lean, tilt) : undefined
-  const scene = motion ? { ...base, grain: 0 } : base
+  // For a catalogue scan keep the actual preset, including its grain.
+  const curtains = survey?.observeCurtains(width, height, frames)
+  const scene = motion && !curtains ? { ...base, grain: 0 } : base
   camera.frame(scene)
   if (motion) {
     camera.reducedMotion = true
@@ -367,6 +382,7 @@ async function expose(m, device, renderer, output, readback, base, label, compar
       await readFrame(device, output, readback, (data) => {
         motion?.sample(data)
         comparison.crest?.sample(data)
+        curtains?.sample(data, s, camera, sim)
         if (last) {
           picture = measure(data, comparison.reference)
           comparison.reference ??= data.slice()
@@ -383,6 +399,7 @@ async function expose(m, device, renderer, output, readback, base, label, compar
   }
   if (motion) picture.bands = motion.report()
   if (comparison.crest) picture.crest = comparison.crest.report()
+  if (curtains) picture.curtains = curtains.report()
   return {
     picture,
     time: sim.time,
@@ -398,6 +415,9 @@ async function expose(m, device, renderer, output, readback, base, label, compar
 async function review(m, device, indices, variations) {
   const { atlas, sky } = await materials(m, device)
   const renderer = new m.Renderer(device, 'rgba8unorm', atlas, m.preset(0))
+  // Use the same complete effects as a recording. In a sequence of scenes
+  // a cold pipeline can otherwise leave out fire for the whole measurement.
+  if (watchFall) renderer.finishTrees = true
   let mineral
   if (cinematic) {
     const options = { ...m.cinematicDefaults, light }
@@ -549,6 +569,7 @@ async function review(m, device, indices, variations) {
       return
     }
     const failures = []
+    const scans = []
     for (const index of indices) {
       const comparison = {}
       for (const variant of variations) {
@@ -565,11 +586,16 @@ async function review(m, device, indices, variations) {
           join(dir, label + '.json'),
           JSON.stringify({ index, title, variant, width, height, frames, quality, cameraMargin, ...shot }),
         )
+        if (survey) {
+          const { bands, curtains } = shot.picture
+          scans.push({ index, title, width, height, quality, variant, sequence: bands.sequence, ...curtains })
+        }
         if (comparison.crest) failures.push(...comparison.crest.check(shot))
       }
     }
     // Save the measurements and all stills for both scenes even on a regression.
     assert.ok(!failures.length, failures.join('\n'))
+    return scans
   } finally {
     readback.destroy()
     output.destroy()
@@ -583,7 +609,8 @@ async function review(m, device, indices, variations) {
 
 const m = await bundle()
 const selected = sceneName === undefined ? undefined : fallScene(m, sceneName)
-const indices = checkCrest ? crestIndices(m.presets) : selected ? [selected.index] : range(opt('indices', lowStudy ? '0,73,28,235,297,362,33,80' : '0'), m.presets.length)
+const indices = checkCrest ? crestIndices(m.presets) : selected ? [selected.index] : range(opt('indices', scanCurtains ? 'all' : lowStudy ? '0,73,28,235,297,362,33,80' : '0'), m.presets.length)
+if (scanCurtains) assert.equal(new Set(indices).size, indices.length, 'Duplicate curtain scan index')
 const variations = opt('variations', 'base').split(',')
 if (listOnly) {
   if (showcase) {
@@ -604,6 +631,8 @@ if (listOnly) {
   const errors = []
   device.addEventListener('uncapturederror', (e) => errors.push(e.error.message))
   try {
+    let scans
+    if (survey) await survey.startSurvey(dir)
     if (lowStudy) {
       const { lowGpuStudy } = await import('./low-gpu-study.mjs')
       await lowGpuStudy(m, device, {
@@ -612,9 +641,10 @@ if (listOnly) {
     } else if (process.argv.includes('--compare-scans')) {
       const { compareScans } = await import('./compare-scans.mjs')
       await compareScans(m, device, dir, await materials(m, device))
-    } else await review(m, device, indices, variations)
+    } else scans = await review(m, device, indices, variations)
     await device.queue.onSubmittedWorkDone()
     assert.deepEqual(errors, [])
+    if (survey) await survey.writeSurvey(dir, scans)
   } finally {
     device.destroy()
   }

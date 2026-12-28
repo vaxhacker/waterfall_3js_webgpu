@@ -21,7 +21,7 @@ export const kindPatch = (s: Settings, kind: SurgeKind, live = s): Patch => ({ .
 export const namedFalls: readonly NamedFall[] = Object.entries(surgeMixes)
   .map(([name, mix]) => ({ name, height: mix.realHeight ?? defaults.realHeight })).sort((a, b) => b.height - a.height)
 /** All of a mix. The pushes that come round are not part of it. */
-function whole(name: string): Patch {
+export function fallSettings(name: string): Patch {
   const mix: Patch = { ...realFallsBank.base, ...surgeMixes[name] }
   delete mix.surgeRound
   return mix
@@ -32,12 +32,12 @@ const slim: Partial<Record<string, number>> = { 'Upper Yosemite Fall': .5, 'Stau
 export const fullLip = (s: Settings, pace = s.surgeRate) => Number(Math.min(controls.lip[2], s.lip / (slim[likeWhich(s, pace)] ?? 1)).toFixed(2))
 /** Like a real fall. Lip is the width that the scene has without one. */
 export const fallPatch = (s: Settings, name: string, live = s, lip = s.lip): Patch => ({
-  ...start(s, live), ...whole(name), lip: Number(Math.max(controls.lip[1], lip * (slim[name] ?? 1)).toFixed(2)),
+  ...start(s, live), ...fallSettings(name), lip: Number(Math.max(controls.lip[1], lip * (slim[name] ?? 1)).toFixed(2)),
 })
 /** The real fall that a scene is like in everything, or an empty name. Pace is
  * the one that was asked for, where the falls keep a slower one. */
 export const likeWhich = (s: Settings, pace = s.surgeRate) => namedFalls.find(({ name }) =>
-  Object.entries(whole(name)).every(([key, value]) => (key === 'surgeRate' ? pace : s[key as keyof Settings]) === value))?.name ?? ''
+  Object.entries(fallSettings(name)).every(([key, value]) => (key === 'surgeRate' ? pace : s[key as keyof Settings]) === value))?.name ?? ''
 
 /** What the falls keep, in the steps of a slider and on the calm side of it. */
 const step = (kept: number, asked: number) =>

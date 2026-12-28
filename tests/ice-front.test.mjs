@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
 import { build } from 'esbuild'
+import { readShader, shaderFunction } from './wgsl-parts.mjs'
 
 const { outputFiles } = await build({
   // A monitor in this process can remove its temporary WebGPU flags
@@ -99,7 +99,7 @@ test('more falls join the ones that are there, and one grows out of nothing', ()
 })
 
 test('the shader finds the column behind a place the way the wall was laid out', async () => {
-  const code = await readFile('src/gpu/ice-front.wgsl', 'utf8'), shape = m.iceFrontShape(cold, front, wide), lead = m.frontLead(cold)
+  const code = readShader('ice-front'), shape = m.iceFrontShape(cold, front, wide), lead = m.frontLead(cold)
   assert.match(code, /bend=1\.\+\.75\*\(pow\(\(x-lead\)\*\(x-lead\)\+\.16,\.4\)-pow\(lead\*lead\+\.16,\.4\)\)/)
   assert.equal(Number(/atan\(x\/bend\)\/([\d.]+)\+/.exec(code)[1]), m.frontReach)
   for (const i of [3, 200, 480, 700, 950]) {
@@ -121,11 +121,11 @@ test('capes throw long shadows when the sun is low, and none reaches the edge at
 })
 
 test('the shader has room for all of it and falls with gravity', async () => {
-  const code = await readFile('src/gpu/ice-front.wgsl', 'utf8')
+  const code = readShader('ice-front')
   const room = Object.fromEntries([...code.matchAll(/(\w+):array<vec4f,(\d+)>/g)].map(([, name, n]) => [name, Number(n)]))
   for (const key of ['columns', 'falls', 'bergs']) assert.equal(room[key] * 4, m.frontRoom[key] * m.frontStride[key], key)
-  assert.match(/fn frontFlight[\s\S]*?\n}/.exec(code)[0], /g\.physics\.x/)
-  const head = /struct IceFront \{([\s\S]*?)columns:/.exec(code)[1].match(/:vec4f,/g).length
+  assert.match(shaderFunction(code, 'frontFlight'), /g\.physics\.x/)
+  const head = /struct IceFront\s*\{([\s\S]*?)columns:/.exec(code)[1].match(/:vec4f,/g).length
   let size = 0
   const createBuffer = (spec) => {
     size = spec.size
