@@ -59,8 +59,6 @@ class FieldMicDesk extends InstrumentPanel {
     new VisibleMeter(this, 65, () => this.active && this.running, () => this.refresh(), () => this.resetLevels())
   }
 
-  protected override get directEdits() { return true }
-
   protected override willUpdate() {
     const take = Math.round(this.own.audioFieldTake)
     if (!this.active || take !== this.take) this.gestures.retire()

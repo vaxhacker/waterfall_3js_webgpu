@@ -513,6 +513,11 @@ export async function checkFieldRecorder(page) {
     })
     await host.getByRole('button', { name: 'Microphones', exact: true }).click()
     const desk = host.locator('field-mic-desk')
+    // The inspector can make the first mapping on a fresh stand.
+    const routes = desk.locator('.routes parameter-routes')
+    assert.equal(await routes.locator('button[data-bit]').count(), 5)
+    await routes.getByRole('button', { name: /^LFO A · / }).click()
+    assert.deepEqual(await host.evaluate(el => el.signals.at(-1)), ['map-lfo', { key: 'audioFieldMic1Aim', bit: 1 }])
     assert.equal(await host.locator('input[type=file]').count(), 0)
     const takes = desk.getByLabel('Nature recording', { exact: true })
     const written = await desk.evaluate(async el => {
