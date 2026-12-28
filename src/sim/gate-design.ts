@@ -2,24 +2,13 @@
  * Gate, for any strip: sound above a line passes as it is, sound below it is
  * closed off. Its dials and its starting sounds. The sound is in gate-kernel.ts.
  */
-import { defineDials } from './dials'
+import { configuredDials } from './configured-dials'
+import gateDials from './config/inserts/gate.json'
 
-export const gate = defineDials({
-  audioGateThreshold: [-42, 'Threshold', -80, 0, 0.1, 'dB',
-    'Sound above this line opens the gate. Raise it until the noise between the notes is gone.'],
-  audioGateFloor: [-80, 'Floor', -80, 0, 1, 'dB',
-    'How much is left while the gate is closed. The lowest setting is silence. Try −12 dB to only turn the quiet parts down.'],
-  audioGateAttack: [1, 'Attack', 0.1, 100, 0.1, 'ms',
-    'How fast the gate opens. Short keeps the hit of a drum, long fades each note in.'],
-  audioGateHold: [60, 'Hold', 10, 1000, 1, 'ms',
-    'How long the gate stays open after the sound has dropped below the line.'],
-  audioGateRelease: [180, 'Release', 5, 2000, 1, 'ms',
-    'How fast the gate closes after that. Short cuts the sound off, long lets it fade.'],
-  audioGateLowCut: [0, 'Ignore below', 0, 600, 1, 'Hz',
-    'The gate hardly listens to anything lower than this. The sound itself keeps its lows.'],
-  audioGateBypass: [0, 'Bypass', 0, 1, 1, '',
-    'Pass the original sound and keep the settings.'],
-})
+export const gate = configuredDials(gateDials, [
+  'audioGateThreshold', 'audioGateFloor', 'audioGateAttack', 'audioGateHold', 'audioGateRelease',
+  'audioGateLowCut', 'audioGateBypass',
+])
 export type GateKey = keyof typeof gate.defaults
 export interface GateFrame extends Record<GateKey, number> {
   /** How loud the sound arrives beside a volume of 55. On Master the volume

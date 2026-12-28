@@ -1,4 +1,5 @@
 import { InstrumentDisplay } from './instrument-display'
+import shader from './monitors/loupe.wgsl'
 
 export type LoupeMode = 'Live' | 'Freeze' | 'Split'
 export interface LoupeView {
@@ -17,37 +18,6 @@ export interface LoupeFeed {
   refresh?: () => void
 }
 
-// Sample the final presentation texture inside the current aperture. For
-// pixel inspection the crosshair sits over the centre of an actual texel.
-// Keep a visible boundary at the edges rather than stretching the last row.
-const shader = `
-struct Crop { region:vec4f, options:vec4f }
-@group(0) @binding(2) var<uniform> lens:Crop;
-@group(0) @binding(3) var still:texture_2d<f32>;
-
-fn inspect(source:texture_2d<f32>,p:Point)->vec3f {
-  let size=vec2f(textureDimensions(source));
-  let raw=lens.region.xy*size;
-  let center=clamp(select(raw,floor(raw)+.5,lens.options.x>0.),vec2f(.5),size-.5)/size;
-  let uv=center+(p.uv-.5)*lens.region.zw;
-  if(any(uv<vec2f(0.)) || any(uv>=vec2f(1.))){
-    let band=fract((p.position.x+p.position.y)/16.);
-    return mix(vec3f(.024,.037,.044),vec3f(.10,.12,.13),step(.82,band));
-  }
-  if(lens.options.x>0.){
-    return textureLoad(source,vec2i(uv*size),0).rgb;
-  }
-  return textureSampleLevel(source,linear,uv,0.).rgb;
-}
-
-@fragment fn fragment(p:Point)->@location(0) vec4f {
-  if(lens.options.y>0. && p.uv.x<.5){
-    return vec4f(inspect(still,p),1.);
-  }
-  return vec4f(inspect(picture,p),1.);
-}
-`
-
 /** Live viewing samples the swapchain directly. Only a paused scene or an
  * explicit comparison needs a retained frame. Movement over either image
  * redraws the small display without ticking or rendering the world again. */
@@ -59,12 +29,20 @@ export class LoupeMonitor {
   private paused?: GPUTexture
   private failed = false
 
-  constructor(canvas: HTMLCanvasElement, private readonly feed: LoupeFeed) {
+  constructor(
+    canvas: HTMLCanvasElement,
+    private readonly feed: LoupeFeed,
+  ) {
     this.display = new InstrumentDisplay(canvas, 'Magnifying glass', shader)
   }
 
   private save(device: GPUDevice, frame: GPUTexture, target?: GPUTexture) {
-    if (!target || target.width !== frame.width || target.height !== frame.height || target.format !== frame.format) {
+    if (
+      !target ||
+      target.width !== frame.width ||
+      target.height !== frame.height ||
+      target.format !== frame.format
+    ) {
       target?.destroy()
       target = device.createTexture({
         label: 'Loupe reference',
@@ -101,7 +79,9 @@ export class LoupeMonitor {
   private readonly refresh = () => {
     try {
       this.show(this.feed.view(), this.paused)
-    } catch { this.error() }
+    } catch {
+      this.error()
+    }
   }
 
   paint(device: GPUDevice, texture: GPUTexture, _force: boolean, paused: boolean) {
@@ -122,7 +102,9 @@ export class LoupeMonitor {
       // A held picture needs no per-frame submission while the world runs.
       if (!resumed && view.mode === 'Freeze' && this.reference) return
       this.show(view, texture)
-    } catch { this.error() }
+    } catch {
+      this.error()
+    }
   }
 
   private error() {

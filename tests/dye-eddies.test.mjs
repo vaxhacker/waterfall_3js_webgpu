@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
 import { globalsLength, m, setup } from './gpu-commands.mjs'
+import { readShader } from './wgsl-parts.mjs'
 
 const candy = m.preset(m.presets.findIndex((p) => p.name === 'Ribbon Candy, Still Warm'))
 const run = (s, seconds) => {
@@ -313,7 +313,7 @@ test('the map of each list names every eddy that reaches a place, in order', () 
 })
 
 test('the shader reads every eddy without growing the shared uniforms', () => {
-  assert.ok(readFileSync('src/gpu/dye.wgsl', 'utf8').includes(`i>${m.dyeEddyLimit}`))
+  assert.ok(readShader('dye').includes(`i>${m.dyeEddyLimit}`))
   assert.ok(m.dyeEddyLimit + 4 < 256 && m.dyeGridSide ** 2 < 192 * 1.5, 'the rows fit the smallest atlas')
   assert.ok(globalsLength <= m.frameRoom)
 })

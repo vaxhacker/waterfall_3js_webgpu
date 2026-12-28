@@ -1,0 +1,19 @@
+{
+  "audioVentShapeA": {"default": 2, "label": "Vent 1 shape", "min": 0, "step": 1, "unit": "", "help": "Low pass keeps what is below, high pass what is above and band pass what is around the frequency. Notch takes the frequency out, bell lifts it. Soft falls by 12 dB per octave, steep by 24."},
+  "audioVentHzA": {"default": 640, "label": "Vent 1 frequency", "min": 20, "max": 20000, "step": 1, "unit": "Hz", "help": "Where the first filter works. Hits and the sweep move it from here."},
+  "audioVentPeakA": {"default": 52, "label": "Vent 1 peak", "min": 0, "max": 100, "step": 1, "unit": "%", "help": "Lift the sound at the frequency until it sings. Above 90% it holds the note by itself while sound comes in. For a bell this is its height."},
+  "audioVentShapeB": {"default": 8, "label": "Vent 2 shape", "min": 0, "step": 1, "unit": "", "help": "Low pass keeps what is below, high pass what is above and band pass what is around the frequency. Notch takes the frequency out, bell lifts it. Soft falls by 12 dB per octave, steep by 24."},
+  "audioVentHzB": {"default": 2100, "label": "Vent 2 frequency", "min": 20, "max": 20000, "step": 1, "unit": "Hz", "help": "Where the second filter works. Hits and the sweep move it from here."},
+  "audioVentPeakB": {"default": 30, "label": "Vent 2 peak", "min": 0, "max": 100, "step": 1, "unit": "%", "help": "Lift the sound at the frequency until it sings. Above 90% it holds the note by itself while sound comes in. For a bell this is its height."},
+  "audioVentRoute": {"default": 0, "label": "Order", "min": 0, "max": 1, "step": 1, "unit": "", "help": "One after the other: the second vent filters what the first lets out. Side by side: each gets the whole sound."},
+  "audioVentSpread": {"default": 0.2, "label": "Left and right", "min": -3, "max": 3, "step": 0.05, "unit": "oct", "help": "Set the two ears apart. The left frequency goes down and the right one up by half of this. Below zero they trade places."},
+  "audioVentDrive": {"default": 6, "label": "Drive", "min": 0, "max": 24, "step": 0.1, "unit": "dB", "help": "Push the sound into the filters for a warm, thick edge. Loud parts hardly get louder."},
+  "audioVentFollow": {"default": 0, "label": "Follow hits", "min": -5, "max": 5, "step": 0.05, "unit": "oct", "help": "Every hit moves the vents by up to this much, up or down. It finds the level by itself, so quiet strips move as far as loud ones."},
+  "audioVentFall": {"default": 240, "label": "Fall back", "min": 20, "max": 2500, "step": 1, "unit": "ms", "help": "How long the vents take to come back after a hit. Long times also open more slowly."},
+  "audioVentSweep": {"default": 0.8, "label": "Sweep", "min": -4, "max": 4, "step": 0.05, "unit": "oct", "help": "Move the vents up and down in time with the music, by this much to each side. Below zero the sweep starts at the top."},
+  "audioVentLength": {"default": 2, "label": "Sweep length", "min": 0, "step": 1, "unit": "", "help": "How long one turn of the sweep takes at the tempo of the scene. It keeps step with the bar."},
+  "audioVentWave": {"default": 0, "label": "Sweep shape", "min": 0, "step": 1, "unit": "", "help": "Swell goes up and back, Rise and Drop jump back at the end. Steps holds eight places and repeats them. Drift wanders and never repeats."},
+  "audioVentSecond": {"default": 60, "label": "Vent 2 goes along", "min": -100, "max": 100, "step": 1, "unit": "%", "help": "How much of the movement the second vent takes. Zero keeps it still. Below zero it goes the other way."},
+  "audioVentMix": {"default": 100, "label": "Mix", "min": 0, "max": 100, "step": 1, "unit": "%", "help": "Blend the original sound with the filtered one. Zero passes the original."},
+  "audioVentBypass": {"default": 0, "label": "Bypass", "min": 0, "max": 1, "step": 1, "unit": "", "help": "Pass the original sound and keep the settings."}
+}

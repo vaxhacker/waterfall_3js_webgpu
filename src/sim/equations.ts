@@ -103,6 +103,9 @@ export function equations(
     (label: string, formula: string, value: number, unit = '') =>
       data[topic].push({ label, formula, value, unit })
   const grid = [128, 256, 512][detail.indexOf(s.quality)]!
+  // These are the values for one WaveGrid dispatch at the selected quality. The solver
+  // uploads C², while the panel shows C. The damping and capillary readings below
+  // mirror the coefficients packed in gpu/solver.ts before local edge losses.
   const dt = STEP / solverSteps(s, grid),
     dx = s.basin / grid
   const speed = waveSpeed(s),

@@ -33,7 +33,7 @@ export const bank01 = {
   },
   'Bamboo Downpour': {
     realHeight: 40, realPace: 1, realSurges: 1, surgeSize: 1.1, surgeRate: 1.1,
-    fallGap: -17, fallLace: 1.4, fallChunks: 1.35, fallBells: 1.31, fallShear: 1.44,
+    fallGap: -28, fallLace: 1.4, fallChunks: 1.35, fallBells: 1.31, fallShear: 1.44,
     airPockets: 1.58, plumeDensity: 1.19, plumeSpread: 1.34, toeLift: 1.45, fallIrregularity: 79,
     fallNotch: 108, fallFray: 73, fallTrickle: 66,
     audioTempo: 82, audioRoot: 131, audioRainmaker: 62, audioRainmakerRock: 91,
@@ -68,7 +68,7 @@ export const bank01 = {
   },
   'October Narrows': {
     realHeight: 45, realPace: 1, realSurges: 1, surgeRate: 0.9, surgeBetween: 0.6,
-    fallGap: -31, fallPleat: 0.12, fallShear: 1.24, fallBells: 1.09, leafSpeed: 0.46,
+    fallGap: -40, fallPleat: 0.12, fallShear: 1.24, fallBells: 1.09, leafSpeed: 0.46,
     leafTransmission: 1.66, shafts: 49, skyPower: 0.35, zoneSkyBrightness: -1.15,
     zonePlantsShift: -8, frameY: 2.75, fallIrregularity: 61, fallNotch: 233, fallFray: 51,
     fallTrickle: 64,

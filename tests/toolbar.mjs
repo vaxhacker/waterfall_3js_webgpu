@@ -112,6 +112,7 @@ const windowTitles = bench(async (fixture, page) => {
   })
   const mixer = fixture.locator('studio-window#mixer')
   const bar = mixer.locator('section.glass > header').first()
+  assert.equal(await bar.locator('button').count(), 2, 'only fold and close belong beside the title')
   const color = () => bar.evaluate(el => getComputedStyle(el).backgroundColor)
   const glass = fixture.locator('studio-glass')
   assert.ok(await bar.isVisible())
@@ -302,6 +303,10 @@ const clickMapping = bench(checkClickMapping, { hasTouch:true })
 const mixerMapping = bench(checkMixerMapping)
 if (process.argv.includes('--window-titles')) {
   await runParts({ alone: { windowTitles } })
+} else if (process.argv.includes('--presets')) {
+  const monitor = bench(async (fixture, page) => (await import('./performance-panel.mjs')).checkPerformancePanel(fixture, page))
+  const touch = async browser => (await import('./app-launcher.mjs')).checkTouchLauncher(browser, result.outputFiles[0].text)
+  await runParts({ alone: { windowTitles, presetManager, appFolders, customFolders, monitor, touch } })
 } else if (process.argv.includes('--sidechain')) {
   await runParts({alone:{clickMapping, mixerMapping, mapping:bench(checkInputWindow), routeCurve:bench((fixture,page)=>checkInputWindow(fixture,page,true))}})
 } else {

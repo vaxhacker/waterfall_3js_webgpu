@@ -1,0 +1,4 @@
+{
+  "audioReverbMix": {"default": 35, "label": "Mix", "min": 0, "max": 100, "step": 1, "unit": "%", "help": "Blend the input with its reflections. Zero passes the original sound. At 100% only the reflections pass."},
+  "audioReverbBypass": {"default": 0, "label": "Bypass", "min": 0, "max": 1, "step": 1, "unit": "", "help": "Skip this reverb while keeping its room and mix settings."}
+}

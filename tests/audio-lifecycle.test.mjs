@@ -23,7 +23,7 @@ const settle = () => new Promise(resolve => setImmediate(resolve))
 
 // Independently advance device time, display events and the coarse wall timer.
 // Headless Chrome cannot produce an iOS interruption or a frozen output driver.
-function fixture() {
+function fixture(scope = {}) {
   const events = new EventTarget(), doc = new EventTarget(), ctx = new EventTarget()
   const counts = { analysers: 0, refill: 0, suspend: 0, resume: 0, retired: 0, settled: 0 }
   const timers = new Set(), markers = new Set(), soon = new Set()
@@ -82,7 +82,7 @@ function fixture() {
     },
   })
   const { watchPlayback } = load({
-    window: events, document: doc, AbortController, clearInterval: id => timers.delete(id),
+    ...scope, window: events, document: doc, AbortController, clearInterval: id => timers.delete(id),
     clearTimeout: id => soon.delete(id),
   })
   const start = () => watchPlayback({
@@ -92,6 +92,67 @@ function fixture() {
   const stop = start()
   return { start, ctx, counts, timers, markers, output, soon, state, signal, hide, poll, wait, stop, events, doc }
 }
+
+function lossFixture() {
+  const hints = []
+  let now = 1_000_000
+  const f = fixture({
+    Date: class extends Date { static now() { return now } },
+    localStorage: { setItem: (key, value) => hints.push([key, value]) },
+  })
+  const stats = { totalDuration: 1, underrunEvents: 0, underrunDuration: 0 }
+  f.ctx.playbackStats = stats
+  const poll = (loss = 0) => {
+    now += 2000
+    f.ctx.currentTime += 2
+    stats.totalDuration += 2
+    if (loss) stats.underrunEvents++
+    stats.underrunDuration += loss
+    f.poll()
+  }
+  poll()
+  return { ...f, poll, stats, hints }
+}
+
+test('losses on opposite sides of a minute still count together', () => {
+  const { poll, hints, stop } = lossFixture()
+  for (let i = 0; i < 26; i++) poll()
+  poll(0.096)
+  for (let i = 0; i < 6; i++) poll()
+  assert.equal(hints.length, 0)
+  poll(0.048)
+  assert.deepEqual(hints, [['cascade.sound-dropouts.v1', '1070000']])
+  poll(0.048)
+  assert.equal(hints.length, 1)
+  stop()
+})
+
+test('expired losses and a reset device counter start clean', () => {
+  const { poll, hints, stats, stop } = lossFixture()
+  poll(0.096)
+  for (let i = 0; i < 30; i++) poll()
+  poll(0.048)
+  assert.equal(hints.length, 0)
+  stats.underrunDuration = 0
+  poll()
+  poll(0.096)
+  assert.equal(hints.length, 0)
+  poll(0.004)
+  assert.equal(hints.length, 1)
+  stop()
+})
+
+test('a short trip to another tab cannot change the next playback buffer', () => {
+  const { poll, hide, stats, hints, stop } = lossFixture()
+  hide(true)
+  stats.underrunDuration += 0.25
+  hide(false)
+  poll()
+  assert.equal(hints.length, 0)
+  poll(0.1)
+  assert.equal(hints.length, 1)
+  stop()
+})
 
 test('a pull-only graph retires silent markers on the audio clock, including cancelled stops', () => {
   const { ctx, markers, stop } = fixture()

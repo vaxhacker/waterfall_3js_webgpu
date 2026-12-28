@@ -39,6 +39,7 @@ export const subjectPictures = {
     broadFall(c, w, h * 1.3)
   },
   water: diagramPictures.bow,
+  rivers: diagramPictures.channel,
   rock: (c, w, h) => {
     beds(c, w, h)
     melt(c, { x: w * 0.34, y: 0, width: w * 0.66, height: h, left: 0.4 }, (ink, sw, sh) => columnWall(ink, sw, sh * 1.2, 7))

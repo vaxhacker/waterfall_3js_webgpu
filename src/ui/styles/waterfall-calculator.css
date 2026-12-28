@@ -1,0 +1,59 @@
+:host {
+  display: block;
+  min-width: 0;
+  container: waterfall / inline-size;
+  --book-paper: #fffefa;
+  --book-page: #f5f7f3;
+  --book-ink: #13363d;
+  --book-accent: #00675f;
+  --book-muted: #466063;
+  --book-tint: #def0e8;
+  --book-line: #a6bcb7;
+  --book-rule: #d3e0db;
+  --book-serif: Georgia, serif;
+  --book-sans: system-ui, sans-serif;
+  --desk-field: inset 0 0 0 1px var(--book-rule);
+  color-scheme: light;
+}
+.sheet {
+  background: var(--book-paper);
+  color: var(--book-ink);
+  font: 14px/1.45 var(--book-sans);
+  text-align: left;
+  text-transform: none;
+  letter-spacing: normal;
+  text-shadow: none;
+  overflow-wrap: anywhere;
+  --pad: clamp(12px, 2.5cqi, 24px);
+}
+.examples, .top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+h3 { margin: 0 0 9px; font: 600 19px/1.1 var(--book-serif); }
+.body, .inputs, .fields, .main, .work, .readings, .comparison, .probe { display: grid; min-width: 0; gap: var(--pad); }
+.body { padding: var(--pad); }
+.work { grid-template-columns: minmax(262px, 35%) minmax(0, 1fr); align-items: start; }
+.inputs, .main { gap: 11px; align-content: start; }
+.examples { align-items: end; }
+choice-box { flex: 1; }
+.fields { gap: 6px; }
+p { margin: 0; color: var(--book-muted); font-size: 13px; }
+.top { flex-wrap: wrap; gap: 8px; }
+.top span, .top strong { display: block; }
+.top span { font-size: 12px; color: var(--book-muted); }
+.top strong { font: 600 clamp(16px, 2.6cqi, 24px)/1.35 var(--book-serif); font-variant-numeric: tabular-nums; color: var(--book-accent); }
+.probe { background: var(--book-tint); padding: 10px; gap: 5px 16px; grid-template-columns: repeat(auto-fit, minmax(min(195px, 100%), 1fr)); }
+.readings, .comparison { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.readings > div, .comparison, details { min-width: 0; border-top: 1px solid var(--book-line); padding-top: 14px; }
+.readings p, .comparison p, .comparison value-list { margin-top: 10px; }
+.warning { padding: 10px; border-left: 3px solid #a44a18; background: #fff2dc; color: #653714; }
+summary { font-weight: 650; color: var(--book-accent); cursor: pointer; padding: 4px 0 10px; }
+summary:focus { text-decoration: underline; }
+.notes { max-width: 76ch; }
+.notes p, li { margin: 6px 0; font-size: 14px; }
+.notes h3 { margin-top: 14px; }
+ol { padding-left: 22px; }
+a { color: var(--book-accent); }
+@container waterfall (width < 670px) {
+  .work, .readings, .comparison { grid-template-columns: minmax(0, 1fr); }
+  .main, .warning { grid-row: 1; }
+  .fields { grid-template-columns: repeat(auto-fit, minmax(min(238px, 100%), 1fr)); column-gap: 20px; }
+}

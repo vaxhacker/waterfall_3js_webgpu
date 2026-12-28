@@ -196,6 +196,7 @@ export const bank11 = {
     frameYaw: 0,
   },
   'A Room for Noon': {
+    fallGap: -39,
     audioMixFieldPan: -14,
     audioMixSynthPan: 8,
     audioSynth: 43,
@@ -390,6 +391,7 @@ export const bank11 = {
     ambient: 0.94,
   },
   'Voices Under Deansgate': {
+    fallGap: -27,
     audioEqTrim: -0.6,
     audioChoir: 51,
     audioPad: 37,
