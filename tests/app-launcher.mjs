@@ -168,7 +168,7 @@ export async function checkLauncher(root, page, apps) {
   assert.equal(await preview.locator('instrument-view').count(), 1)
   await checkPreviewPane(root, page)
   const education = dialog.getByRole('group', { name: 'Educational', exact: true })
-  assert.equal(await education.locator('[data-app="calculator"]').count(), 1)
+  assert.equal(await dialog.locator('[data-app="calculator"]').count(), 0)
   assert.equal(await education.locator('[data-app="encascada"]').count(), 1)
   assert.equal(await dialog.locator('[data-app="encascada"]').count(), 1)
   const editors = dialog.getByRole('group', { name: 'Editors', exact: true })
@@ -380,10 +380,16 @@ async function checkPreviewPane(root, page) {
     assert.ok(Math.abs(hit[side] - face[side]) < 1, JSON.stringify({ hit, face }))
   // The search field explains itself in place, so nothing covers the list.
   assert.equal(await search.evaluate((el) => !!el.closest('[data-no-tips]')), true)
-  // Every app is in reach on a laptop, without scrolling.
-  await page.setViewportSize({ width: 1440, height: 900 })
-  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
-  assert.ok(await dialog.locator('.directory').evaluate((el) => el.scrollHeight <= el.clientHeight + 1))
+  // A long app name in Educational must not push System out of the four-column grid.
+  for (const [width, height] of [[1366, 900], [1920, 1080], [1440, 900]]) {
+    await page.setViewportSize({ width, height })
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
+    const fit = await dialog.locator('.directory').evaluate((el) => ({
+      across: el.scrollWidth - el.clientWidth,
+      down: el.scrollHeight - el.clientHeight,
+    }))
+    assert.ok(fit.down <= 1 && fit.across <= 1, JSON.stringify({ width, height, fit }))
+  }
   const [picture, stars] = [await box(preview.locator('.screen + .hit')), await box(dialog.locator('rating-rows'))]
   assert.ok(stars.height > 0 && stars.top >= picture.bottom, JSON.stringify({ picture, stars }))
   // Left and right go to the same height in the next column, and stop at the edges.

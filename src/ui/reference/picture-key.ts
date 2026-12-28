@@ -23,12 +23,13 @@ export class PictureKey extends LitElement {
     this.paint = () => {}
     this.tall = false
   }
+  override connectedCallback() {
+    super.connectedCallback()
+    this.resize.observe(this)
+  }
   override disconnectedCallback() {
     super.disconnectedCallback()
     this.resize.disconnect()
-  }
-  protected override firstUpdated() {
-    this.resize.observe(this.renderRoot.querySelector('canvas')!)
   }
   private draw() {
     const canvas = this.renderRoot.querySelector('canvas')!

@@ -1,6 +1,10 @@
 # Waterfall Calculator
 
-Open **Apps → Educational → Waterfall Calculator**, or unfold **Waterfall calculator** in [Encascada](ENCASCADA.md) under **Drawdown at the brink**. Both use the same worksheet. Closing the fold and reopening it keeps your edits on that page. Changing articles starts a fresh example. The worksheet never changes the scene.
+Open **Apps → Educational → [Encascada](ENCASCADA.md)** and choose **Calculator** next to **Options**. Searching Apps for **waterfall calculator** also finds the book. Use **Back** to return to your reading and **Forward** to pick up the worksheet. Your edits last while the book stays open.
+
+In articles such as **Drawdown at the brink**, unfold **Waterfall calculator** to work a separate example. Closing the fold and reopening it keeps your edits on that page. Changing articles starts a fresh example. The worksheet leaves the scene alone.
+
+![The Calculator button opens a free overfall profile beside its inputs in Encascada](reviews/waterfall-calculator/toolbar-998.png)
 
 ## Where does the water land?
 
@@ -56,4 +60,4 @@ The [submerged slot-jet comparison](https://www.usbr.gov/tsc/techreferences/rec/
 
 ## Code
 
-The [calculation](../src/encyclopedia/models/waterfall.ts) shares the channel, falling-water, power and pool equations with Encascada. The [worksheet](../src/ui/waterfall-calculator.ts) uses the same Lit elements in the article, the launcher preview and the app. [Article selection](../src/encyclopedia/waterfall-example.ts) keeps the height source separate from the illustrative inputs.
+The [calculation](../src/encyclopedia/models/waterfall.ts) shares the channel, falling-water, power and pool equations with Encascada. The [worksheet](../src/ui/waterfall-calculator.ts) uses the same Lit elements on the Calculator page and in each article example. [Article selection](../src/encyclopedia/waterfall-example.ts) keeps the height source separate from the illustrative inputs.

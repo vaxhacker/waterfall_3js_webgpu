@@ -41,7 +41,7 @@ Try `(embed "Mixer")` to put a working mixer in the answer. Type `(open "Mixer")
 | Try next | Where to start |
 | --- | --- |
 | Collect your controls | In [Explorer](docs/PARAMETERS.md), choose **My folders → New folder**. Use **Add settings** to put Flow rate and Mist density side by side. |
-| Trace a drop | Open **Apps → Educational → [Waterfall Calculator](docs/WATERFALL-CALCULATOR.md)**. Choose **Free overfall** and move **Distance below the lip** to see how fast the water falls. |
+| Trace a drop | Open **Apps → Educational → Encascada**, then choose [Calculator](docs/WATERFALL-CALCULATOR.md) next to **Options**. Choose **Free overfall** and move **Distance below the lip** to see how fast the water falls. |
 | Move mist and wind together | In **Apps → Rhythm → [Octopus](docs/GUIDE.md#move-several-controls-with-octopus)**, add **Mist density** and **Crosswind**. Select ring **2**, press **Reverse** and turn **Octopus input**. |
 | Make room for the beat | With a rhythm playing, open **Apps → Sound → BEAT DEVIL**. Choose **Sun** to dip another strip with each hit, **Mars** for a double dip or **Salt** to turn it off. |
 | Record a flight | In [PATHFINDER](docs/PATHFINDER.md), press **R**, fly past the falls, press **R** again and choose **Play**. |
@@ -310,6 +310,8 @@ npm run play
 Open [127.0.0.1:5173](http://127.0.0.1:5173/). For the self-contained edition, run `npm run build` and open `dist/offline.html` in a WebGPU browser. No remote asset service or sign-in is required. The public build checks for updates while visible. **?** shows the running version.
 
 Some browsers can lose track of the current History when you reload a local file. Look in [Earlier sessions](docs/HISTORY.md#earlier-sessions) for your edits. To keep a separate copy, [export the scene](docs/GUIDE.md#save-and-remix) before reloading.
+
+To tune the simulator, edit the [JSON configuration](src/sim/config/README.md). Change the starting flow in `water.json` or adjust spray for Hidden Sanctuary in `scenes.json`. See [Apps configuration](src/ui/config/README.md) to edit app names, search words, menu order and slider groups.
 
 ## Inside the engine
 

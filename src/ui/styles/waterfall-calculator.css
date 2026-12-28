@@ -26,12 +26,8 @@
   overflow-wrap: anywhere;
   --pad: clamp(12px, 2.5cqi, 24px);
 }
-header, .examples, .top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-header { color: #fff6d8; background: #0d3541; padding: 13px var(--pad); border-bottom: 3px solid #dcbb75; }
-header span { font: 600 11px var(--book-sans); letter-spacing: .12em; text-transform: uppercase; white-space: nowrap; }
-:host([embedded]) header { display: none; }
-h2, h3 { margin: 0; font: 600 clamp(20px, 3.4cqi, 27px)/1.1 var(--book-serif); }
-h3 { font-size: 19px; margin-bottom: 9px; }
+.examples, .top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+h3 { margin: 0 0 9px; font: 600 19px/1.1 var(--book-serif); }
 .body, .inputs, .fields, .main, .work, .readings, .comparison, .probe { display: grid; min-width: 0; gap: var(--pad); }
 .body { padding: var(--pad); }
 .work { grid-template-columns: minmax(262px, 35%) minmax(0, 1fr); align-items: start; }

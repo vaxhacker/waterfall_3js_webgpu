@@ -1,8 +1,5 @@
-/**
- * The shape of an app that is described in one place. See opium-app.ts for an
- * example, and apps.ts for the list.
- */
-import { appTitles, type AppTitleId } from '../app-titles'
+/** See opium-app.ts for an editor registration and config/apps.json for its copy. */
+import { appInfo, type AppInfo, type CatalogId } from './app-info'
 import type { Settings } from '../sim/settings'
 import type { InstrumentSpec } from './instrument-catalog'
 
@@ -47,34 +44,19 @@ export type AppNeed =
   | 'watchVideo'
   | 'black'
 
-/** Register the ID in app-titles.ts and apps.ts. Import its element in
- * instrument-studios.ts. The catalog, the menu, search, the notes, the light
- * in the menu and the window all follow. */
-export interface AppDefinition extends InstrumentSpec {
+/** Bind the permanent ID to its editor, inputs and scene behavior. */
+export interface AppDefinition extends InstrumentSpec, AppInfo {
   id: string
   /** The name of its element. */
   element: `${string}-${string}`
   /** A paged editor may need the control that unlocks a setting first. */
   revealFocus?: boolean
-  /** The heading in the Apps menu that it stands under. */
-  heading: string
-  /** Everyday words that should find it. */
-  words: string
-  /** A line drawing, 24 by 24. */
-  glyph: string
-  tags: readonly [string, string, string]
-  /** What it does, in one or two sentences. */
-  use: string
-  /** A line from the world of the Waterfall Co. */
-  lore: string
   /** A channel already gets its deck's transport, meters, scene and voice. */
   needs: readonly AppNeed[]
   /** What it does in this scene, for the light in the menu. Empty is off. */
   active?: (s: Settings) => string
 }
 
-/** A definition supplies the permanent ID. One title feeds both the UI and
- * lightweight users such as keyboard commands and achievement prompts. */
-export const defineApp = <const Id extends AppTitleId>(
-  app: Omit<AppDefinition, 'title'> & { id: Id },
-): AppDefinition & { id: Id } => ({ ...app, title: appTitles[app.id] })
+export const defineApp = <const Id extends CatalogId>(
+  app: Omit<AppDefinition, keyof AppInfo> & { id: Id },
+): AppDefinition & { id: Id } => ({ ...app, ...appInfo(app.id) })

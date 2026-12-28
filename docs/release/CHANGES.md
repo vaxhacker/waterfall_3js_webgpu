@@ -11,7 +11,7 @@
 - Watch the water below the lip in The Sunken Forum and Bamboo Downpour. Streaks in illustrated falls travel with the water. Seven scenes have smaller gaps in the sheet. Existing edited links keep their original gaps.
 - Close the water supply and the mist clears from the top down. Stretched foam keeps its fine bubbles, and the lake is smoother just downwind of a bank.
 - In Boat Hire Closes at Six, lava flames and embers stay outside the skiff as it turns.
-- Open Apps → Educational → Waterfall Calculator. Choose Free overfall and move Distance below the lip to see the sheet accelerate and thin. Try another flow without changing the scene.
+- Open Apps → Educational → Encascada, then choose Calculator beside Options. Choose Free overfall and move Distance below the lip to see the sheet accelerate and thin. Try another flow without changing the scene.
 - Encascada has eleven new articles on rivers and falls. Open Drawdown at the brink and unfold the calculator to try the example as you read.
 - Press M or L for Mixer, Shift+M for Live math and / for A/B mix. Saved keyboard layouts keep their keys. In KEYBINDINGZ you can assign a shortcut to an Explorer folder and check whether your changes were saved.
 - Choose a preset in the app that plays it. Manage saved setups in Apps → Folders. Opening a folder waits for you to choose an app. Existing music shortcuts move with the folder now called Electronigentsia.
