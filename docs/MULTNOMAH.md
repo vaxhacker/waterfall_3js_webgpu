@@ -4,6 +4,18 @@ Open **Multnomah Falls** in Scenes, or play **Crossing Multnomah Creek** in Tour
 
 ![The two drops in autumn, seen across the lower pool](media/multnomah/scene.webp)
 
+## Make a two-tier shot with Apps
+
+1. In **Scenes**, search for **tiered pool** and choose **Multnomah Falls**. To keep your own light and weather, open your scene instead and choose **Explorer → World → Basalt gorge → Open arch → Apply**. This sets the terrain and both drops.
+2. In **Apps → Video → LENS**, choose **Both tiers** for the full course. Switch to **Upper pool** to see where the water lands or **Spillway** to look downstream. If the camera strip is missing, check that the region is **Basalt gorge**.
+3. In **Apps → Waterfall Designer**, lower **Flow rate** to zero while the scene plays. Let the last water pass the bridge. The bowl holds water below the lip. Restore the flow to see the current pick up at the notch.
+4. For winter, start with **Closed Until the Thaw** and choose **Upper pool** again. Open **Apps → Icicle** and vary **Pool ice**, **Crystal scale** and **Ice fractures**. Watch the edges of the pool first.
+5. To keep a shot in a tour, open **Apps → Tour Editor** and use **+ Current settings** in your draft, then **Save**. To play the eight shots below, download [Between the falls](examples/multnomah/between-the-falls.json) and choose **JSON → Open JSON** in Tour Editor.
+
+![The ten Basalt gorge camera buttons in LENS](media/multnomah/tiers/lens-wide.webp)
+
+[Compare the same cameras before and after the pool changes](media/multnomah/README.md#between-the-falls).
+
 ## Scenes to import
 
 Download the raw JSON from any of the links below. Open the three scene files individually in a build with **Basalt gorge**. Each contains the settings, camera and initial simulation state. The tour files open in **Tour Editor**.
@@ -43,8 +55,6 @@ Open **Apps → Video → LENS**. The strip appears in the Basalt gorge region. 
 | Lower pool | The short fall leaves the lip unevenly and spreads to the left. | [Plunge pool](https://commons.wikimedia.org/wiki/File:Plunge_Pool_(21123259259).jpg) |
 
 The wide view starts with **Fluid → Vibrance** at 94%, **Apps → Local Forecast → Atmosphere** at 0.74× and **Apps → Darkroom → Contrast** at 1.05×. Use **Color → Materials** to adjust Vegetation, Pool & river and Waterfall separately. Look for gold against dark green on the banks and white threads above the blue-green pool. All ten LENS views preserve those choices. With the bridge removed, the seven landscape views remain.
-
-Search Scenes for **tiered pool** to find the autumn and winter starting points. With **Upper pool** selected, reduce Flow rate to zero and let the last water pass. The spray clears and the bowl holds water below the lip. Restore the flow and switch to **Spillway** to follow the first streaks downstream. In winter, adjust Pool ice, Crystal scale and Ice fractures to see how the two pools freeze.
 
 For the spring view in the tour, set Autumn color to 6%, Drifting leaves to 0%, Flow rate to 13.5 m³/s and Mist density to 13%. For winter choose **Closed Until the Thaw**, open Icicle, and ease back the frozen fraction while keeping frost high. Compare the [March 2019 freeze photographed by Bart Kicklighter, USFS](https://commons.wikimedia.org/wiki/File:20190305_FS_CRGNSA_A_frozen_Multnomah_Falls_Bart_Kicklighter.jpg).
 
