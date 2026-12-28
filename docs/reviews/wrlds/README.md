@@ -2,11 +2,15 @@
 
 *The arcade accepts quarters, tokens and the occasional perfectly round pebble.*
 
-[![The Multnomah Falls controls above the autumn canopy and stone bridge](../../postcards/ui.webp)](https://thewaterfall.co/#p=1qbu8ls)
+[![Earth over four silver jets and a blue pool in a lunar crater](../../postcards/lunar-dub.webp)](https://thewaterfall.co/#p=1gf7z94)
 
-[Open Multnomah Falls](https://thewaterfall.co/#p=1qbu8ls) · [Full size](../../postcards/ui.webp)
+[Open Lunar Dub](https://thewaterfall.co/#p=1gf7z94) · [Full size](../../postcards/lunar-dub.webp)
 
 Start with the overall framing. Pick a light on the canal and look for it again in the tour. The saved arcade scene is here for another visit.
+
+[![WRLDS.WRL with a pixelated landscape inside a retro desktop window](../../postcards/wrlds.webp)](../../postcards/wrlds.webp)
+
+Find the opening scene in the little desktop window, then try the larger viewpoint in the tour.
 
 ## From the review archive
 

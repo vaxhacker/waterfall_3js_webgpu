@@ -10,6 +10,10 @@ In TENSION, choose Water 72. Pull down, release the drop and switch to Ripples. 
 
 [climb.webp](climb.webp) · [fall.webp](fall.webp) · [high-rings.webp](high-rings.webp) · [TENSION.md](../../TENSION.md)
 
+[![A suspended drop and the liquid controls in TENSION](../../postcards/tension.webp)](../../postcards/tension.webp)
+
+Watch the neck of the drop just above the bulge. That’s where the action is.
+
 ## From release to ripples
 
 | **Fall** | **High rings** |

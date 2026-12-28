@@ -2,9 +2,9 @@
 
 **Opening the sluice** · *The plumber asked how wide the pipe was. We handed over a JSON file.*
 
-[![The scene toolbar and tools around the sunlit pool in Hidden Sanctuary](../../../docs/postcards/pool.webp)](https://thewaterfall.co/#p=cwmo43)
+[![Ferns and moss frame a sunny pool below the falls](../../../docs/postcards/fernwater-falls.webp)](https://thewaterfall.co/#p=1fs7da5)
 
-[Open Hidden Sanctuary](https://thewaterfall.co/#p=cwmo43) · [Full size](../../../docs/postcards/pool.webp)
+[Open Fernwater Falls](https://thewaterfall.co/#p=1fs7da5) · [Full size](../../../docs/postcards/fernwater-falls.webp)
 
 Try a single scene override before changing the default for the entire valley. Compare a fresh scene and an old edited link.
 

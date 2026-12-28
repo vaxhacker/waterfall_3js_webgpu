@@ -2,9 +2,9 @@
 
 *The whole meadow shares one headshot. Their agent negotiated a group rate.*
 
-[![A white curtain of water spills between mossy boulders into a turquoise pool](../../../docs/postcards/sanctuary.webp)](https://thewaterfall.co/#p=cwmo43)
+[![Slender leaves and seed heads against the water in Silver Meadow](../../../docs/postcards/silver-meadow.webp)](https://thewaterfall.co/#p=1dmft3d)
 
-[Open Hidden Sanctuary](https://thewaterfall.co/#p=cwmo43) · [Full size](../../../docs/postcards/sanctuary.webp)
+[Open Silver Meadow](https://thewaterfall.co/#p=1dmft3d) · [Full size](../../../docs/postcards/silver-meadow.webp)
 
 Open the fan image at full size, then look at the leaf tips against the sky in Silver Meadow. Check the transparent margin as carefully as the veins.
 

@@ -2,9 +2,9 @@
 
 *Visitors may look closely. Anyone touching the relief will be assigned a small brush and the rest of the afternoon.*
 
-[![The Multnomah Falls controls above the autumn canopy and stone bridge](../../docs/postcards/ui.webp)](https://thewaterfall.co/#p=1qbu8ls)
+[![Stone steps and flowering vines frame the drop at Orchid Gate](../../docs/postcards/orchid-gate.webp)](https://thewaterfall.co/#p=v8nce9)
 
-[Open Multnomah Falls](https://thewaterfall.co/#p=1qbu8ls) · [Full size](../../docs/postcards/ui.webp)
+[Open Orchid Gate](https://thewaterfall.co/#p=v8nce9) · [Full size](../../docs/postcards/orchid-gate.webp)
 
 The relief guide identifies the source works. Follow the images into the renderer and check the offline copy when replacing a plate. These files also contribute to scene picture signatures.
 

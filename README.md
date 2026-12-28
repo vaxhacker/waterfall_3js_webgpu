@@ -13,9 +13,16 @@
 
 *Hidden Sanctuary · The Waterfall Co. proudly offers a pause button for a river. The river’s union negotiated single-frame overtime.*
 
-Use a browser with WebGPU and hardware acceleration. On a [compatible phone or tablet](docs/GUIDE.md#play-on-a-phone-or-tablet), pinch to zoom. Small touch screens start with lighter textures. Sound starts off. Some scenes use lightning, flashing patterns or fast camera moves.
+**Choose your first detour.** Click a scene to jump straight in.
 
-**[Take the postcard tour](docs/postcards/README.md)** · [Play the listening room](docs/audio/README.md) · [Follow a splash through the code](src/README.md)
+| [Lunar Dub](https://thewaterfall.co/#p=1gf7z94) | [Carmine Returns](https://thewaterfall.co/#p=cblhfl) |
+| --- | --- |
+| [![Earth over four silver jets and a blue pool in a lunar crater](docs/postcards/lunar-dub.webp)](https://thewaterfall.co/#p=1gf7z94) | [![Ribbons of pink and gold spill down the right side of the falls](docs/postcards/carmine-returns.webp)](https://thewaterfall.co/#p=cblhfl) |
+| Four silver streams under Earth. The Moon has no atmosphere. Luckily, it has Return A. | Watch the pink edge reach the pool. Turn on **Audio** in Mixer to hear the low note it plays. |
+
+**[Take the postcard tour](docs/postcards/README.md)** · [Visit the listening room](docs/audio/README.md) · [Follow a splash through the code](src/README.md)
+
+Use a browser with WebGPU and hardware acceleration. On a [compatible phone or tablet](docs/GUIDE.md#play-on-a-phone-or-tablet), pinch to zoom. Small touch screens start with lighter textures. Sound starts off. Some scenes use lightning, flashing patterns or fast camera moves.
 
 ## Try WaterfallSim 1.20.0
 
@@ -25,7 +32,7 @@ Make a button that turns up the waterfall. Open [Hidden Sanctuary](https://thewa
 (column (flow) (button "Surge" (flow 17)))
 ```
 
-Press **Surge** and watch the flow rise from 13.6 to 17 m³/s. Type `(undo)` to bring it back. That’s 3,400 extra litres a second. Undo is cheaper than a plumber. Drag the slider to try a different rate.
+Press **Surge** and watch the flow rise from 13.6 to 17 m³/s. That’s 3,400 extra litres a second. Type `(undo)` to bring it back. Undo is cheaper than a plumber. Drag the slider to try a different rate.
 
 <details>
 <summary>See the working panel on desktop and phone</summary>
@@ -134,13 +141,13 @@ Try `(embed "Mixer")` to put a working mixer in the answer. Type `(open "Mixer")
 
 [![Benson Bridge over the lower fall in the autumn gorge at Multnomah](docs/postcards/bridge.webp)](https://thewaterfall.co/#p=1qbu8ls)
 
-[Open Multnomah Falls](https://thewaterfall.co/#p=1qbu8ls) and find Benson Bridge. Try the [Crossing Multnomah Creek tour](https://thewaterfall.co/#t=1rrn40) to see both drops from eight angles. The Waterfall Co. reminds visitors that the bridge is the only seat in the house with a permanent standing ovation.
+[Open Multnomah Falls](https://thewaterfall.co/#p=1qbu8ls) and find Benson Bridge. Try the [Crossing Multnomah Creek tour](https://thewaterfall.co/#t=1rrn40) to see both drops from eight angles. We reserved you a spot on the bridge. Bring a towel for the walk back.
 
 | **Autumn in the gorge** | **Encascada** |
 | --- | --- |
 | [![The Multnomah Falls controls above the autumn canopy and stone bridge](docs/postcards/ui.webp)](docs/postcards/ui.webp) | [![The Multnomah Falls entry open in Encascada](docs/media/multnomah/encascada.webp)](docs/media/multnomah/encascada.webp) |
 
-Open **Waterfall Designer** to change the shape of the sheet. For the science behind the drop, open **Encascada → Calculator** and try **Free overfall**. [Take the worksheet for a spin](docs/WATERFALL-CALCULATOR.md).
+Look up **Multnomah Falls** in Encascada. For the science behind the drop, open **Calculator** and try **Free overfall**. [Take the worksheet for a spin](docs/WATERFALL-CALCULATOR.md).
 
 ## A minute at the falls
 

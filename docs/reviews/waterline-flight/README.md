@@ -2,9 +2,9 @@
 
 *The camera came back with a fish story and a suspiciously wet lens.*
 
-[![The Multnomah Falls controls above the autumn canopy and stone bridge](../../postcards/ui.webp)](https://thewaterfall.co/#p=1qbu8ls)
+[![Two blue rays and small fish below the falls in a clear green pool](../../postcards/the-manta-garden.webp)](https://thewaterfall.co/#p=1h5rr84)
 
-[Open Multnomah Falls](https://thewaterfall.co/#p=1qbu8ls) · [Full size](../../postcards/ui.webp)
+[Open The Manta Garden](https://thewaterfall.co/#p=1h5rr84) · [Full size](../../postcards/the-manta-garden.webp)
 
 Follow the surface as the camera comes up. Look at the change in contrast between the submerged rocks and the air above.
 

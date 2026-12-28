@@ -14,7 +14,15 @@ These pictures accompany the studio guides. Follow a signal through the routing 
 
 | **WF-33** | **Field Recorder** |
 | --- | --- |
-| [![The WF-33 synthesizer with its pad, envelope, filter and output controls over Multnomah Falls](../postcards/wf33.webp)](../postcards/wf33.webp) | [![The Field Recorder and its recording controls over Multnomah Falls](../postcards/field.webp)](../postcards/field.webp) |
+| [![The vector synthesizer open over Multnomah Falls](../postcards/wf33.webp)](../postcards/wf33.webp) | [![A stereo tape recorder over Multnomah Falls](../postcards/field.webp)](../postcards/field.webp) |
+
+## The weather station and the planetarium
+
+| **Local Forecast** | **Orrery** |
+| --- | --- |
+| [![Local Forecast with the hour-by-hour graph and seven-day outlook](../postcards/forecast.webp)](../postcards/forecast.webp) | [![Orrery with the Sun selected inside concentric orbits](../postcards/orrery.webp)](../postcards/orrery.webp) |
+
+Check **Local Forecast** for the next change in the sky. Open **Orrery** to see how much of the solar system you can fit above a single pool.
 
 **Explore** &nbsp; [routing](routing/README.md)
 

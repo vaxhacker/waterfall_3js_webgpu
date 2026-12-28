@@ -2,9 +2,9 @@
 
 *The five-day forecast got wet and stretched.*
 
-[![Benson Bridge over the lower fall in the autumn gorge at Multnomah](../../../postcards/bridge.webp)](https://thewaterfall.co/#p=1qbu8ls)
+[![A curtain of ice-blue water hangs between snow-covered rocks](../../../postcards/first-snow.webp)](https://thewaterfall.co/#p=1ckwrso)
 
-[Open Multnomah Falls](https://thewaterfall.co/#p=1qbu8ls) · [Full size](../../../postcards/bridge.webp)
+[Open First Snow](https://thewaterfall.co/#p=1ckwrso) · [Full size](../../../postcards/first-snow.webp)
 
 Compare the first snow at the same framing. Look at the flakes over the dark bank and the edge of the white water separately.
 

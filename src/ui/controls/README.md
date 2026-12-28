@@ -12,9 +12,9 @@ Try an arrow, then Shift plus the same arrow. The latter travels ten steps. Home
 
 ## Look for the fine adjustments
 
-| **Agate** | **Field Recorder** |
+| **PX-24** | **Field Recorder** |
 | --- | --- |
-| [![Agate rhythm controls over Multnomah Falls](../../../docs/postcards/agate.webp)](../../../docs/postcards/agate.webp) | [![The Field Recorder and its recording controls over Multnomah Falls](../../../docs/postcards/field.webp)](../../../docs/postcards/field.webp) |
+| [![PX-24 with two rows of step dials and separate destinations](../../../docs/postcards/px24.webp)](../../../docs/postcards/px24.webp) | [![A stereo tape recorder over Multnomah Falls](../../../docs/postcards/field.webp)](../../../docs/postcards/field.webp) |
 
 ---
 

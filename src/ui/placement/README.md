@@ -2,9 +2,9 @@
 
 *We moved a boulder three pixels to the left and the river immediately filed a zoning appeal.*
 
-[![Benson Bridge over the lower fall in the autumn gorge at Multnomah](../../../docs/postcards/bridge.webp)](https://thewaterfall.co/#p=1qbu8ls)
+[![Slender leaves and seed heads against the water in Silver Meadow](../../../docs/postcards/silver-meadow.webp)](https://thewaterfall.co/#p=1dmft3d)
 
-[Open Multnomah Falls](https://thewaterfall.co/#p=1qbu8ls) · [Full size](../../../docs/postcards/bridge.webp)
+[Open Silver Meadow](https://thewaterfall.co/#p=1dmft3d) · [Full size](../../../docs/postcards/silver-meadow.webp)
 
 Place a marker near a bend. Zoom in and drag it across the edge of the mask. Check the location again in the world after the pointer lets go.
 

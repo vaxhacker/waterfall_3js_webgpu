@@ -2,9 +2,9 @@
 
 *A single ember has wandered out of its assigned paragraph.*
 
-[![A white curtain of water spills between mossy boulders into a turquoise pool](../../postcards/sanctuary.webp)](https://thewaterfall.co/#p=cwmo43)
+[![Blue mushrooms and fireflies cluster beside a green pool at night](../../postcards/firefly-garden.webp)](https://thewaterfall.co/#p=1fecy9r)
 
-[Open Hidden Sanctuary](https://thewaterfall.co/#p=cwmo43) · [Full size](../../postcards/sanctuary.webp)
+[Open Firefly Garden](https://thewaterfall.co/#p=1fecy9r) · [Full size](../../postcards/firefly-garden.webp)
 
 Compare the particle size against the bank. On the phone, check whether the smallest moving detail can still stand out from the background.
 

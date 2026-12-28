@@ -2,9 +2,9 @@
 
 *We put a marker on the bank. The marker grew attached.*
 
-[![The Multnomah Falls controls above the autumn canopy and stone bridge](../../docs/postcards/ui.webp)](https://thewaterfall.co/#p=1qbu8ls)
+[![Stone steps and flowering vines frame the drop at Orchid Gate](../../docs/postcards/orchid-gate.webp)](https://thewaterfall.co/#p=v8nce9)
 
-[Open Multnomah Falls](https://thewaterfall.co/#p=1qbu8ls) · [Full size](../../docs/postcards/ui.webp)
+[Open Orchid Gate](https://thewaterfall.co/#p=v8nce9) · [Full size](../../docs/postcards/orchid-gate.webp)
 
 Drag close to a site and then move slowly away. The magnet keeps its hold past the capture radius so a one-pixel wobble won’t fight your hand. Follow the world coordinates into the UI map.
 

@@ -2,9 +2,9 @@
 
 *The river takes three pages to get to the sea. It keeps stopping to read.*
 
-[![Benson Bridge over the lower fall in the autumn gorge at Multnomah](../../postcards/bridge.webp)](https://thewaterfall.co/#p=1qbu8ls)
+[![Ferns and moss frame a sunny pool below the falls](../../postcards/fernwater-falls.webp)](https://thewaterfall.co/#p=1fs7da5)
 
-[Open Multnomah Falls](https://thewaterfall.co/#p=1qbu8ls) · [Full size](../../postcards/bridge.webp)
+[Open Fernwater Falls](https://thewaterfall.co/#p=1fs7da5) · [Full size](../../postcards/fernwater-falls.webp)
 
 Follow the selected entry from the closed index to the open one. On the phone, look for the way back to the article.
 

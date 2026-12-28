@@ -2,11 +2,15 @@
 
 *The altar has accepted your offering of one graphics card.*
 
-[![Benson Bridge over the lower fall in the autumn gorge at Multnomah](../../postcards/bridge.webp)](https://thewaterfall.co/#p=1qbu8ls)
+[![Stone steps and flowering vines frame the drop at Orchid Gate](../../postcards/orchid-gate.webp)](https://thewaterfall.co/#p=v8nce9)
 
-[Open Multnomah Falls](https://thewaterfall.co/#p=1qbu8ls) · [Full size](../../postcards/bridge.webp)
+[Open Orchid Gate](https://thewaterfall.co/#p=v8nce9) · [Full size](../../postcards/orchid-gate.webp)
 
 Compare the silhouette against the pool and glacier. Follow the edge of the stone where it crosses the bright water.
+
+[![ALT4R with a red illuminated star carved into stone behind the falls](../../postcards/altar.webp)](../../postcards/altar.webp)
+
+Start on the lit face of the stone. Look for its reflection at the waterline.
 
 ## From the review archive
 

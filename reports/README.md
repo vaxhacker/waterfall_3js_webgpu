@@ -2,9 +2,9 @@
 
 *Peer review begins when the second person points at a rock and says the foam looks funny.*
 
-[![A white curtain of water spills between mossy boulders into a turquoise pool](../docs/postcards/sanctuary.webp)](https://thewaterfall.co/#p=cwmo43)
+[![Snow over dark basalt beside a clear pool of meltwater](../docs/postcards/the-melt-line.webp)](https://thewaterfall.co/#p=14vsnvw)
 
-[Open Hidden Sanctuary](https://thewaterfall.co/#p=cwmo43) · [Full size](../docs/postcards/sanctuary.webp)
+[Open The Melt Line](https://thewaterfall.co/#p=14vsnvw) · [Full size](../docs/postcards/the-melt-line.webp)
 
 Read the surface study with the river measurements open. For instruments, compare the design history with the older mixer captures. The reports describe investigations and proposals.
 

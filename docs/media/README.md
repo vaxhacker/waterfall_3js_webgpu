@@ -2,9 +2,9 @@
 
 *All the negatives came out damp. We put the best ones here.*
 
-[![Benson Bridge over the lower fall in the autumn gorge at Multnomah](../postcards/bridge.webp)](https://thewaterfall.co/#p=1qbu8ls)
+[![Two blue rays and small fish below the falls in a clear green pool](../postcards/the-manta-garden.webp)](https://thewaterfall.co/#p=1h5rr84)
 
-[Open Multnomah Falls](https://thewaterfall.co/#p=1qbu8ls) · [Full size](../postcards/bridge.webp)
+[Open The Manta Garden](https://thewaterfall.co/#p=1h5rr84) · [Full size](../postcards/the-manta-garden.webp)
 
 Start with the bamboo comparison for a wide view, then try the portrait. The bridge and droplet studies have their own annotated sets.
 

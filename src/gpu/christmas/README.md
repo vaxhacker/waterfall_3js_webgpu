@@ -2,9 +2,9 @@
 
 *Every bulb passed inspection. The tree would like a second opinion on the extension cord.*
 
-[![Benson Bridge over the lower fall in the autumn gorge at Multnomah](../../../docs/postcards/bridge.webp)](https://thewaterfall.co/#p=1qbu8ls)
+[![A curtain of ice-blue water hangs between snow-covered rocks](../../../docs/postcards/first-snow.webp)](https://thewaterfall.co/#p=1ckwrso)
 
-[Open Multnomah Falls](https://thewaterfall.co/#p=1qbu8ls) · [Full size](../../../docs/postcards/bridge.webp)
+[Open First Snow](https://thewaterfall.co/#p=1ckwrso) · [Full size](../../../docs/postcards/first-snow.webp)
 
 Trace a decoration from the CPU placement code to its shader. Compare the silhouette of the fir with and without garlands before changing the density of the baubles.
 

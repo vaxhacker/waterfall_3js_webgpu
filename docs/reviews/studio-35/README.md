@@ -2,9 +2,9 @@
 
 *We put a rainbow in the index under R. It also filed under every color.*
 
-[![Benson Bridge over the lower fall in the autumn gorge at Multnomah](../../postcards/bridge.webp)](https://thewaterfall.co/#p=1qbu8ls)
+[![Ribbons of pink and gold spill down the right side of the falls](../../postcards/carmine-returns.webp)](https://thewaterfall.co/#p=cblhfl)
 
-[Open Multnomah Falls](https://thewaterfall.co/#p=1qbu8ls) · [Full size](../../postcards/bridge.webp)
+[Open Carmine Returns](https://thewaterfall.co/#p=cblhfl) · [Full size](../../postcards/carmine-returns.webp)
 
 Start at the contents page and follow the diagram into the rainbow entry. Compare the reading area with the space taken by navigation.
 

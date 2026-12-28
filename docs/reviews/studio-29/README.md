@@ -2,9 +2,9 @@
 
 *A note on the kettle says to check the liquid before making tea.*
 
-[![A white curtain of water spills between mossy boulders into a turquoise pool](../../postcards/sanctuary.webp)](https://thewaterfall.co/#p=cwmo43)
+[![Earth over four silver jets and a blue pool in a lunar crater](../../postcards/lunar-dub.webp)](https://thewaterfall.co/#p=1gf7z94)
 
-[Open Hidden Sanctuary](https://thewaterfall.co/#p=cwmo43) · [Full size](../../postcards/sanctuary.webp)
+[Open Lunar Dub](https://thewaterfall.co/#p=1gf7z94) · [Full size](../../postcards/lunar-dub.webp)
 
 Compare gallium with basalt. Use the sharpest reflection to find the surface, then check the edge of the surrounding rock.
 

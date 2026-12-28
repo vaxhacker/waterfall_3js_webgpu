@@ -2,9 +2,9 @@
 
 *The rock has declined retouching. It took a long time to get those lines.*
 
-[![Benson Bridge over the lower fall in the autumn gorge at Multnomah](../../../docs/postcards/bridge.webp)](https://thewaterfall.co/#p=1qbu8ls)
+[![Snow over dark basalt beside a clear pool of meltwater](../../../docs/postcards/the-melt-line.webp)](https://thewaterfall.co/#p=14vsnvw)
 
-[Open Multnomah Falls](https://thewaterfall.co/#p=1qbu8ls) · [Full size](../../../docs/postcards/bridge.webp)
+[Open The Melt Line](https://thewaterfall.co/#p=14vsnvw) · [Full size](../../../docs/postcards/the-melt-line.webp)
 
 These three 4096 × 4096 scans serve the Cinematic rock choices. Compare the same seam in two scans and check the texture budget test before increasing the resolution.
 

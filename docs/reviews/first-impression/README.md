@@ -2,9 +2,9 @@
 
 *The waterfall rehearsed its entrance for several thousand years.*
 
-[![A white curtain of water spills between mossy boulders into a turquoise pool](../../postcards/sanctuary.webp)](https://thewaterfall.co/#p=cwmo43)
+[![Slender leaves and seed heads against the water in Silver Meadow](../../postcards/silver-meadow.webp)](https://thewaterfall.co/#p=1dmft3d)
 
-[Open Hidden Sanctuary](https://thewaterfall.co/#p=cwmo43) · [Full size](../../postcards/sanctuary.webp)
+[Open Silver Meadow](https://thewaterfall.co/#p=1dmft3d) · [Full size](../../postcards/silver-meadow.webp)
 
 Compare the opening at wide and portrait sizes. Look for the landmark that tells you where the camera is before any controls move.
 

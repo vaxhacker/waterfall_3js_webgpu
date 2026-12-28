@@ -2,9 +2,9 @@
 
 *Continuity reports that the waterfall changed planets between takes.*
 
-[![The Multnomah Falls controls above the autumn canopy and stone bridge](../../postcards/ui.webp)](https://thewaterfall.co/#p=1qbu8ls)
+[![Earth over four silver jets and a blue pool in a lunar crater](../../postcards/lunar-dub.webp)](https://thewaterfall.co/#p=1gf7z94)
 
-[Open Multnomah Falls](https://thewaterfall.co/#p=1qbu8ls) · [Full size](../../postcards/ui.webp)
+[Open Lunar Dub](https://thewaterfall.co/#p=1gf7z94) · [Full size](../../postcards/lunar-dub.webp)
 
 Compare the cuts in order. Track a bright edge through the transition and check whether your eye lands where the next shot begins.
 

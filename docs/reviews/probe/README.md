@@ -2,9 +2,9 @@
 
 *We can now report that the grass is greener at these exact coordinates.*
 
-[![A white curtain of water spills between mossy boulders into a turquoise pool](../../postcards/sanctuary.webp)](https://thewaterfall.co/#p=cwmo43)
+[![Slender leaves and seed heads against the water in Silver Meadow](../../postcards/silver-meadow.webp)](https://thewaterfall.co/#p=1dmft3d)
 
-[Open Hidden Sanctuary](https://thewaterfall.co/#p=cwmo43) · [Full size](../../postcards/sanctuary.webp)
+[Open Silver Meadow](https://thewaterfall.co/#p=1dmft3d) · [Full size](../../postcards/silver-meadow.webp)
 
 Choose the same patch of grass in each sample. Check the probe position and the surrounding pixels before comparing color values.
 

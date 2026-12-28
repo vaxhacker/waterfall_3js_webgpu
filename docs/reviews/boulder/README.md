@@ -2,9 +2,9 @@
 
 *The rock has been asked to move. It has asked to speak to the river’s manager.*
 
-[![The scene toolbar and tools around the sunlit pool in Hidden Sanctuary](../../postcards/pool.webp)](https://thewaterfall.co/#p=cwmo43)
+[![Snow over dark basalt beside a clear pool of meltwater](../../postcards/the-melt-line.webp)](https://thewaterfall.co/#p=14vsnvw)
 
-[Open Hidden Sanctuary](https://thewaterfall.co/#p=cwmo43) · [Full size](../../postcards/pool.webp)
+[Open The Melt Line](https://thewaterfall.co/#p=14vsnvw) · [Full size](../../postcards/the-melt-line.webp)
 
 Use the wedge on the right as a fixed landmark. Check the point of contact before comparing foam farther down the flood.
 

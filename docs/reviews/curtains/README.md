@@ -2,9 +2,9 @@
 
 *The lead curtain has requested a standing ovation and a larger drain.*
 
-[![The Multnomah Falls controls above the autumn canopy and stone bridge](../../postcards/ui.webp)](https://thewaterfall.co/#p=1qbu8ls)
+[![A curtain of ice-blue water hangs between snow-covered rocks](../../postcards/first-snow.webp)](https://thewaterfall.co/#p=1ckwrso)
 
-[Open Multnomah Falls](https://thewaterfall.co/#p=1qbu8ls) · [Full size](../../postcards/ui.webp)
+[Open First Snow](https://thewaterfall.co/#p=1ckwrso) · [Full size](../../postcards/first-snow.webp)
 
 Trace the edges of the sheet at the lip, then check the same opening in the wide pair. Watch for fine strands disappearing on the phone.
 

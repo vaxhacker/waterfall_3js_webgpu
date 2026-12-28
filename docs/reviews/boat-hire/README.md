@@ -2,9 +2,9 @@
 
 *The boat rental includes one paddle and a legally optimistic towel.*
 
-[![Benson Bridge over the lower fall in the autumn gorge at Multnomah](../../postcards/bridge.webp)](https://thewaterfall.co/#p=1qbu8ls)
+[![Two blue rays and small fish below the falls in a clear green pool](../../postcards/the-manta-garden.webp)](https://thewaterfall.co/#p=1h5rr84)
 
-[Open Multnomah Falls](https://thewaterfall.co/#p=1qbu8ls) · [Full size](../../postcards/bridge.webp)
+[Open The Manta Garden](https://thewaterfall.co/#p=1h5rr84) · [Full size](../../postcards/the-manta-garden.webp)
 
 Compare the narrow layout around the controls. Can you still see the water you’re about to set out on?
 

@@ -2,9 +2,9 @@
 
 *At last, a paint sample called Exactly That One Leaf.*
 
-[![A white curtain of water spills between mossy boulders into a turquoise pool](../../postcards/sanctuary.webp)](https://thewaterfall.co/#p=cwmo43)
+[![Sunlight through the canopy catches a white cascade between dark green ferns](../../postcards/rainforest-am.webp)](https://thewaterfall.co/#p=1gtwooa)
 
-[Open Hidden Sanctuary](https://thewaterfall.co/#p=cwmo43) · [Full size](../../postcards/sanctuary.webp)
+[Open Rainforest A.M.](https://thewaterfall.co/#p=1gtwooa) · [Full size](../../postcards/rainforest-am.webp)
 
 Compare brightness with saturation on a single plant. Check the shadows underneath it before deciding the whole scene needs a new grade.
 

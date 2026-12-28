@@ -2,9 +2,9 @@
 
 *The rays refused to swim through the same patch of light twice.*
 
-[![A white curtain of water spills between mossy boulders into a turquoise pool](../../postcards/sanctuary.webp)](https://thewaterfall.co/#p=cwmo43)
+[![Two blue rays and small fish below the falls in a clear green pool](../../postcards/the-manta-garden.webp)](https://thewaterfall.co/#p=1h5rr84)
 
-[Open Hidden Sanctuary](https://thewaterfall.co/#p=cwmo43) · [Full size](../../postcards/sanctuary.webp)
+[Open The Manta Garden](https://thewaterfall.co/#p=1h5rr84) · [Full size](../../postcards/the-manta-garden.webp)
 
 Follow the brightest shape in each still. Does it take you to the subject or out of the frame? Use the original file numbers to compare the set.
 

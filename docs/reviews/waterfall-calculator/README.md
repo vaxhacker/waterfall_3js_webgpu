@@ -2,9 +2,9 @@
 
 *The calculator can predict when the drop will arrive. Your shoes are on their own.*
 
-[![Benson Bridge over the lower fall in the autumn gorge at Multnomah](../../postcards/bridge.webp)](https://thewaterfall.co/#p=1qbu8ls)
+[![Bright points of light flank the sun above a white ribbon of water](../../postcards/sundog-passage.webp)](https://thewaterfall.co/#p=2r2qu5)
 
-[Open Multnomah Falls](https://thewaterfall.co/#p=1qbu8ls) · [Full size](../../postcards/bridge.webp)
+[Open Sundog Passage](https://thewaterfall.co/#p=2r2qu5) · [Full size](../../postcards/sundog-passage.webp)
 
 Compare the embedded worksheet closed and open. Check how much of the article remains above the first editable field.
 

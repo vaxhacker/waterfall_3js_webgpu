@@ -2,11 +2,15 @@
 
 *The weather desk has issued a 100% chance of water near the waterfall.*
 
-[![Benson Bridge over the lower fall in the autumn gorge at Multnomah](../../postcards/bridge.webp)](https://thewaterfall.co/#p=1qbu8ls)
+[![Steam rises between tall trees along the bank](../../postcards/steam-in-the-cedars.webp)](https://thewaterfall.co/#p=odn7jf)
 
-[Open Multnomah Falls](https://thewaterfall.co/#p=1qbu8ls) · [Full size](../../postcards/bridge.webp)
+[Open Steam in the Cedars](https://thewaterfall.co/#p=odn7jf) · [Full size](../../postcards/steam-in-the-cedars.webp)
 
 Compare the forecast with the squall line. Watch the far bank to see how much of the change comes from the air between you and the trees.
+
+[![Local Forecast with the hour-by-hour graph and seven-day outlook](../../postcards/forecast.webp)](../../postcards/forecast.webp)
+
+Find the hour on the graph, then compare that point with the day below it.
 
 ## From the review archive
 

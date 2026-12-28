@@ -2,9 +2,9 @@
 
 *For the next demonstration we’ll need one sun, one waterfall and a reasonably cooperative angle.*
 
-[![Benson Bridge over the lower fall in the autumn gorge at Multnomah](../../postcards/bridge.webp)](https://thewaterfall.co/#p=1qbu8ls)
+[![Bright points of light flank the sun above a white ribbon of water](../../postcards/sundog-passage.webp)](https://thewaterfall.co/#p=2r2qu5)
 
-[Open Multnomah Falls](https://thewaterfall.co/#p=1qbu8ls) · [Full size](../../postcards/bridge.webp)
+[Open Sundog Passage](https://thewaterfall.co/#p=2r2qu5) · [Full size](../../postcards/sundog-passage.webp)
 
 Compare the height view with the changed setting, then open the rainbow frame. Look for which quantity the illustration treats as fixed.
 

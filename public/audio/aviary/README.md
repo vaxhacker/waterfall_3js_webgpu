@@ -2,9 +2,9 @@
 
 *One bird did both sides of the interview. We’re still paying two appearance fees.*
 
-[![Benson Bridge over the lower fall in the autumn gorge at Multnomah](../../../docs/postcards/bridge.webp)](https://thewaterfall.co/#p=1qbu8ls)
+[![Sunlight through the canopy catches a white cascade between dark green ferns](../../../docs/postcards/rainforest-am.webp)](https://thewaterfall.co/#p=1gtwooa)
 
-[Open Multnomah Falls](https://thewaterfall.co/#p=1qbu8ls) · [Full size](../../../docs/postcards/bridge.webp)
+[Open Rainforest A.M.](https://thewaterfall.co/#p=1gtwooa) · [Full size](../../../docs/postcards/rainforest-am.webp)
 
 Try Kiskadee with Answer at 100% and Spread at 90%. The two banks trade separate cuts of one recording. Set Answer to zero and leave Pitch at zero to hear the original pitch.
 
@@ -12,9 +12,9 @@ Try Kiskadee with Answer at 100% and Spread at 90%. The two banks trade separate
 
 ## At the desk
 
-| **Field Recorder** | **Microphones** |
+| **Aviary** | **Microphones** |
 | --- | --- |
-| [![The Field Recorder and its recording controls over Multnomah Falls](../../../docs/postcards/field.webp)](../../../docs/postcards/field.webp) | [![The microphone desk in Field Recorder over Multnomah Falls](../../../docs/postcards/mics.webp)](../../../docs/postcards/mics.webp) |
+| [![Aviary with a pair of parrots above the recording, answer and spread controls](../../../docs/postcards/birds.webp)](../../../docs/postcards/birds.webp) | [![The four-channel microphone desk in Field Recorder](../../../docs/postcards/mics.webp)](../../../docs/postcards/mics.webp) |
 
 ---
 

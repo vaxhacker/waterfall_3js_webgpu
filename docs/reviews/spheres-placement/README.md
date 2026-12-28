@@ -2,9 +2,9 @@
 
 *Parallel parking is surprisingly hard when every side is round.*
 
-[![The Multnomah Falls controls above the autumn canopy and stone bridge](../../postcards/ui.webp)](https://thewaterfall.co/#p=1qbu8ls)
+[![A green iris formed by waterfalls reflected around a single center](../../postcards/glass-harmonica.webp)](https://thewaterfall.co/#p=rrzey9)
 
-[Open Multnomah Falls](https://thewaterfall.co/#p=1qbu8ls) · [Full size](../../postcards/ui.webp)
+[Open Glass Harmonica](https://thewaterfall.co/#p=rrzey9) · [Full size](../../postcards/glass-harmonica.webp)
 
 Compare the map and the bend. Follow one sphere from its position on the map to its silhouette against the water.
 

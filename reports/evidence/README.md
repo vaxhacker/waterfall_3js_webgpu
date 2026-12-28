@@ -2,9 +2,9 @@
 
 *The intern counted every pixel of sunlight and is taking tomorrow off.*
 
-[![A white curtain of water spills between mossy boulders into a turquoise pool](../../docs/postcards/sanctuary.webp)](https://thewaterfall.co/#p=cwmo43)
+[![Bright points of light flank the sun above a white ribbon of water](../../docs/postcards/sundog-passage.webp)](https://thewaterfall.co/#p=2r2qu5)
 
-[Open Hidden Sanctuary](https://thewaterfall.co/#p=cwmo43) · [Full size](../../docs/postcards/sanctuary.webp)
+[Open Sundog Passage](https://thewaterfall.co/#p=2r2qu5) · [Full size](../../docs/postcards/sundog-passage.webp)
 
 Compare the Sundog opening with the two recorded data files. Check resolution and mip level before comparing readings. The probes document how the river and impact were sampled.
 

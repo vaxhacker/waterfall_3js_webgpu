@@ -2,9 +2,9 @@
 
 *If you recognize a waterfall from twelve hexadecimal digits, the gift shop owes you a mug.*
 
-[![A white curtain of water spills between mossy boulders into a turquoise pool](../../docs/postcards/sanctuary.webp)](https://thewaterfall.co/#p=cwmo43)
+[![A blue-violet plume curls upward between purple cliffs](../../docs/postcards/gravity-rose.webp)](https://thewaterfall.co/#p=l9143w)
 
-[Open Hidden Sanctuary](https://thewaterfall.co/#p=cwmo43) · [Full size](../../docs/postcards/sanctuary.webp)
+[Open Gravity Rose](https://thewaterfall.co/#p=l9143w) · [Full size](../../docs/postcards/gravity-rose.webp)
 
 These WebPs are generated scene cards. Follow a scene key through the shipped list to the filename. Change the scene or renderer first, then use `npm run pictures` and inspect the changed cards.
 

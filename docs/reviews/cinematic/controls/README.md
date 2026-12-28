@@ -2,9 +2,9 @@
 
 *We touched one slider. The fern would like to thank its stylist.*
 
-[![A white curtain of water spills between mossy boulders into a turquoise pool](../../../postcards/sanctuary.webp)](https://thewaterfall.co/#p=cwmo43)
+[![Ribbons of pink and gold spill down the right side of the falls](../../../postcards/carmine-returns.webp)](https://thewaterfall.co/#p=cblhfl)
 
-[Open Hidden Sanctuary](https://thewaterfall.co/#p=cwmo43) · [Full size](../../../postcards/sanctuary.webp)
+[Open Carmine Returns](https://thewaterfall.co/#p=cblhfl) · [Full size](../../../postcards/carmine-returns.webp)
 
 Look at the edge of the frond against the water and the shadow where it meets the bank. The silk and rock pairs give two more surfaces to check.
 

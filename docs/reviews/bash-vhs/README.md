@@ -2,9 +2,9 @@
 
 *We found a tracking dial on the moon. This explains a lot.*
 
-[![The scene toolbar and tools around the sunlit pool in Hidden Sanctuary](../../postcards/pool.webp)](https://thewaterfall.co/#p=cwmo43)
+[![Blue mushrooms and fireflies cluster beside a green pool at night](../../postcards/firefly-garden.webp)](https://thewaterfall.co/#p=1fecy9r)
 
-[Open Hidden Sanctuary](https://thewaterfall.co/#p=cwmo43) · [Full size](../../postcards/pool.webp)
+[Open Firefly Garden](https://thewaterfall.co/#p=1fecy9r) · [Full size](../../postcards/firefly-garden.webp)
 
 Compare the bypassed image with the reseeded one. Use a long straight edge to spot where the tape effect bends the picture.
 

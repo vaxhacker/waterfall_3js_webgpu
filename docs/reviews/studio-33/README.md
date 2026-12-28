@@ -2,9 +2,9 @@
 
 *The club is closing. The mirror ball is applying for a job as a streetlamp.*
 
-[![The Multnomah Falls controls above the autumn canopy and stone bridge](../../postcards/ui.webp)](https://thewaterfall.co/#p=1qbu8ls)
+[![Blue mushrooms and fireflies cluster beside a green pool at night](../../postcards/firefly-garden.webp)](https://thewaterfall.co/#p=1fecy9r)
 
-[Open Multnomah Falls](https://thewaterfall.co/#p=1qbu8ls) · [Full size](../../postcards/ui.webp)
+[Open Firefly Garden](https://thewaterfall.co/#p=1fecy9r) · [Full size](../../postcards/firefly-garden.webp)
 
 Follow the bright point from the club to the pier. The original tour notes describe the camera move and the timing of the cut.
 

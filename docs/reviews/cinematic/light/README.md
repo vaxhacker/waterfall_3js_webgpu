@@ -2,9 +2,9 @@
 
 *The sun is on a dimmer. Somewhere a rooster is updating its résumé.*
 
-[![Benson Bridge over the lower fall in the autumn gorge at Multnomah](../../../postcards/bridge.webp)](https://thewaterfall.co/#p=1qbu8ls)
+[![Steam rises between tall trees along the bank](../../../postcards/steam-in-the-cedars.webp)](https://thewaterfall.co/#p=odn7jf)
 
-[Open Multnomah Falls](https://thewaterfall.co/#p=1qbu8ls) · [Full size](../../../postcards/bridge.webp)
+[Open Steam in the Cedars](https://thewaterfall.co/#p=odn7jf) · [Full size](../../../postcards/steam-in-the-cedars.webp)
 
 Use the canyon wall as a reference for the shadows. Look for texture in the dark areas before judging the highlights.
 

@@ -2,9 +2,9 @@
 
 **An early web expedition** · *These buildings predate several of our rocks. Please close the portal when you leave.*
 
-[![Benson Bridge over the lower fall in the autumn gorge at Multnomah](../../docs/postcards/bridge.webp)](https://thewaterfall.co/#p=1qbu8ls)
+[![Stone steps and flowering vines frame the drop at Orchid Gate](../../docs/postcards/orchid-gate.webp)](https://thewaterfall.co/#p=v8nce9)
 
-[Open Multnomah Falls](https://thewaterfall.co/#p=1qbu8ls) · [Full size](../../docs/postcards/bridge.webp)
+[Open Orchid Gate](https://thewaterfall.co/#p=v8nce9) · [Full size](../../docs/postcards/orchid-gate.webp)
 
 Pick a model below and follow its geometry back to the original example. Keep the source notes beside any conversion.
 

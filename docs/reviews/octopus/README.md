@@ -8,6 +8,12 @@
 
 Trace one arm from input to target. Check the endpoint before reversing the range and compare the connected view at both widths.
 
+## One dial, eight destinations
+
+[![Octopus with one input dial beside its list of eight destinations](../../postcards/octopus.webp)](../../postcards/octopus.webp)
+
+[Try the two-arm patch](../../GUIDE.md#move-several-controls-with-octopus) before comparing the earlier panels.
+
 ## From the review archive
 
 | [Connected 1440](connected-1440.png) | [Connected 320](connected-320.png) |

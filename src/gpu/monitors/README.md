@@ -2,9 +2,9 @@
 
 *The miniature waterfall keeps asking for a miniature break room.*
 
-[![The Multnomah Falls controls above the autumn canopy and stone bridge](../../../docs/postcards/ui.webp)](https://thewaterfall.co/#p=1qbu8ls)
+[![A green iris formed by waterfalls reflected around a single center](../../../docs/postcards/glass-harmonica.webp)](https://thewaterfall.co/#p=rrzey9)
 
-[Open Multnomah Falls](https://thewaterfall.co/#p=1qbu8ls) · [Full size](../../../docs/postcards/ui.webp)
+[Open Glass Harmonica](https://thewaterfall.co/#p=rrzey9) · [Full size](../../../docs/postcards/glass-harmonica.webp)
 
 Start with the display and sampling helpers, then pick a subject. Compare the same detail in the loupe and the full view before blaming a source texture.
 

@@ -16,11 +16,17 @@ Start with **M** for Mixer. Keep Master low, enable **Audio**, then open **Apps*
 
 **Build a little patch of forest.** Choose **Tay at dawn** in [Field Recorder](../FIELD-RECORDER.md). In [Aviary](AVIARY.md), select **Kiskadee**, raise **Answer** to 100% and set **Spread** to 90%. Turn Answer off for one phrase. The quieter bank suddenly feels a lot farther away.
 
+| **Aviary** | **Choir** |
+| --- | --- |
+| [![Aviary with a pair of parrots above the recording, answer and spread controls](../postcards/birds.webp)](../postcards/birds.webp) | [![Three stained-glass singers above the vowel controls in Choir](../postcards/choir.webp)](../postcards/choir.webp) |
+
+**Call and response.** Try an answer from the birds, then bring up **Choir** very quietly. The parrots have requested equal billing.
+
 **Move the listener.** Try [Glass rain and a shotgun mic](../field-recorder/README.md#try-the-display). Rotate the stand and listen for a change in direction. Switch to Original to hear the source again. The [recording notes](QUAD-SOURCES.md) explain where the rear channels came from.
 
 | **APOLLO** | **SCRIPTURE** |
 | --- | --- |
-| [![The lunar radio console and the tape waveform](../studio/apollo-live.webp)](../studio/apollo-live.webp) | [![The SCRIPTURE player and reading selection](../reviews/studio-28/scripture.webp)](../reviews/studio-28/scripture.webp) |
+| [![APOLLO with a lunar globe, tape waveform and radio controls](../postcards/apollo.webp)](../postcards/apollo.webp) | [![SCRIPTURE shows the reading list, selected text and playback controls](../postcards/scripture.webp)](../postcards/scripture.webp) |
 
 **Leave a hole in the mix.** Bring up [APOLLO](APOLLO.md) and listen through the pause before the reply. Swap the radio for [SCRIPTURE](SCRIPTURE.md) on its own strip. Compare a dry speaking voice with the same voice sent to a long reverb. If the words start stepping on one another, turn the send down.
 
@@ -38,17 +44,27 @@ Start with **M** for Mixer. Keep Master low, enable **Audio**, then open **Apps*
 
 [![Mixer with the Falls instrument open over Hidden Sanctuary](../postcards/mixer.webp)](../postcards/mixer.webp)
 
+## The drummer has eight arms
+
+| **Rivet** | **Octopus** |
+| --- | --- |
+| [![Rivet with colored drum steps above the individual voice controls](../postcards/drums.webp)](../postcards/drums.webp) | [![Octopus with one input dial beside its list of eight destinations](../postcards/octopus.webp)](../postcards/octopus.webp) |
+
+Start a [Rivet beat](RIVET.md). In [Octopus](../GUIDE.md#move-several-controls-with-octopus), give the input dial control of mist and wind. Turn the dial by hand, then try a **Kick** source under **SC**. Each kick now has a weather forecast.
+
 ## One last round
 
 | **BLKH0LE** | **Brïn Éo** |
 | --- | --- |
-| [![The bright ring and Hold control in the BLKH0LE reverb](../studio/blkhole-890.webp)](../studio/blkhole-890.webp) | [![Three melodic lines above the Brïn Éo controls](../studio/brin-eo.webp)](../studio/brin-eo.webp) |
+| [![Hold and reverb controls around a bright ring in BLKH0LE](../studio/blkhole-890.webp)](../studio/blkhole-890.webp) | [![Brïn Éo with three sweeping ridgelines above the sound controls](../postcards/brin.webp)](../postcards/brin.webp) |
 
 Let a long sound ring out, then try **Hold** in [BLKH0LE](BLKH0LE.md). Turn Hold off to let the room empty again. Keep the first comparison quiet enough to hear the tail disappear.
 
 | **PX-24** | **Tiny Acid** |
 | --- | --- |
-| [![Two orange and blue lanes in the PX-24 sequencer](../reviews/px24/full-bars.png)](../reviews/px24/full-bars.png) | [![The yellow Tiny Acid synthesizer with its pattern display](../reviews/tiny-acid/after-940.webp)](../reviews/tiny-acid/after-940.webp) |
+| [![PX-24 with two rows of step dials and separate destinations](../postcards/px24.webp)](../postcards/px24.webp) | [![Tiny Acid with the note pattern below its filter and oscillator controls](../postcards/synth.webp)](../postcards/synth.webp) |
+
+Press **Run** in [PX-24](../GUIDE.md#move-a-slider-automatically) with audio off. Track B moves the mist. Turn sound on to hear what track A is doing to the roar.
 
 Choose **Acid · Frog hop** on the Synth strip, then change only its pattern to **Jellyfish**. Listen for the different steps with the same filter. The frog has been promoted to percussion.
 

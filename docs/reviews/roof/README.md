@@ -2,9 +2,9 @@
 
 *The ceiling drips. This is the only room where Facilities calls that a feature.*
 
-[![Benson Bridge over the lower fall in the autumn gorge at Multnomah](../../postcards/bridge.webp)](https://thewaterfall.co/#p=1qbu8ls)
+[![Stone steps and flowering vines frame the drop at Orchid Gate](../../postcards/orchid-gate.webp)](https://thewaterfall.co/#p=v8nce9)
 
-[Open Multnomah Falls](https://thewaterfall.co/#p=1qbu8ls) · [Full size](../../postcards/bridge.webp)
+[Open Orchid Gate](https://thewaterfall.co/#p=v8nce9) · [Full size](../../postcards/orchid-gate.webp)
 
 Compare the roof line with the pool rings. In the phone crop, look for a clear gap between the overhang and the water.
 

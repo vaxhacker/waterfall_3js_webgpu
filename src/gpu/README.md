@@ -2,9 +2,9 @@
 
 *The splash is a few hundred lines long. The stone has a much shorter attention span.*
 
-[![A white curtain of water spills between mossy boulders into a turquoise pool](../../docs/postcards/sanctuary.webp)](https://thewaterfall.co/#p=cwmo43)
+[![Two blue rays and small fish below the falls in a clear green pool](../../docs/postcards/the-manta-garden.webp)](https://thewaterfall.co/#p=1h5rr84)
 
-[Open Hidden Sanctuary](https://thewaterfall.co/#p=cwmo43) · [Full size](../../docs/postcards/sanctuary.webp)
+[Open The Manta Garden](https://thewaterfall.co/#p=1h5rr84) · [Full size](../../docs/postcards/the-manta-garden.webp)
 
 Start at the solver. A fresh impact enters on the first substep as the grid alternates between buffers. The pool reads the result, then the finishing pass grades the picture. Look at the waterline before reaching for a color control.
 

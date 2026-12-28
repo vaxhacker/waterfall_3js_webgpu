@@ -2,9 +2,9 @@
 
 *The release checklist has a checkbox for gravity. Nobody wants to be the first to untick it.*
 
-[![Benson Bridge over the lower fall in the autumn gorge at Multnomah](../postcards/bridge.webp)](https://thewaterfall.co/#p=1qbu8ls)
+[![Blue mushrooms and fireflies cluster beside a green pool at night](../postcards/firefly-garden.webp)](https://thewaterfall.co/#p=1fecy9r)
 
-[Open Multnomah Falls](https://thewaterfall.co/#p=1qbu8ls) · [Full size](../postcards/bridge.webp)
+[Open Firefly Garden](https://thewaterfall.co/#p=1fecy9r) · [Full size](../postcards/firefly-garden.webp)
 
 Start with Changes for the public history. For a candidate, follow the release checklist and keep evidence tied to the revision that actually ran.
 

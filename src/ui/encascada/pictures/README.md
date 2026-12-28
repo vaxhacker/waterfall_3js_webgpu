@@ -2,9 +2,9 @@
 
 *Every diagram has two jobs. Explain the drop and keep the labels out of the splash.*
 
-[![Benson Bridge over the lower fall in the autumn gorge at Multnomah](../../../../docs/postcards/bridge.webp)](https://thewaterfall.co/#p=1qbu8ls)
+[![Bright points of light flank the sun above a white ribbon of water](../../../../docs/postcards/sundog-passage.webp)](https://thewaterfall.co/#p=2r2qu5)
 
-[Open Multnomah Falls](https://thewaterfall.co/#p=1qbu8ls) · [Full size](../../../../docs/postcards/bridge.webp)
+[Open Sundog Passage](https://thewaterfall.co/#p=2r2qu5) · [Full size](../../../../docs/postcards/sundog-passage.webp)
 
 Follow the free-fall lane and the air lane through the same drawing. Check where the model puts each drop before moving a callout. Compare the diagram at book and phone widths.
 

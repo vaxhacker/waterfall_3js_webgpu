@@ -2,9 +2,9 @@
 
 *Somebody let the pressure out. Please check beneath the couch cushions.*
 
-[![Mixer with the Falls instrument open over Hidden Sanctuary](../../postcards/mixer.webp)](../../postcards/mixer.webp)
+[![Steam rises between tall trees along the bank](../../postcards/steam-in-the-cedars.webp)](https://thewaterfall.co/#p=odn7jf)
 
-[Open Hidden Sanctuary](https://thewaterfall.co/#p=cwmo43) · [Mixer · full size](../../postcards/mixer.webp)
+[Open Steam in the Cedars](https://thewaterfall.co/#p=odn7jf) · [Full size](../../postcards/steam-in-the-cedars.webp)
 
 Compare the phone controls and the room left around them. Open the keyboard capture for a second check on vertical space.
 

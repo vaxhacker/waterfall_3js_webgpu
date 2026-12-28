@@ -2,9 +2,9 @@
 
 *The world is round. The scroll bar is doing what it can with a straight line.*
 
-[![The Multnomah Falls controls above the autumn canopy and stone bridge](../../postcards/ui.webp)](https://thewaterfall.co/#p=1qbu8ls)
+[![Stone steps and flowering vines frame the drop at Orchid Gate](../../postcards/orchid-gate.webp)](https://thewaterfall.co/#p=v8nce9)
 
-[Open Multnomah Falls](https://thewaterfall.co/#p=1qbu8ls) · [Full size](../../postcards/ui.webp)
+[Open Orchid Gate](https://thewaterfall.co/#p=v8nce9) · [Full size](../../postcards/orchid-gate.webp)
 
 Follow the rail to the last item in the short layout. Check that the end of the list is still reachable when the window narrows.
 

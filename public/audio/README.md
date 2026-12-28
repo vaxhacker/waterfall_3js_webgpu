@@ -18,15 +18,15 @@ The top level holds the base WAVs and two loops. The four collections below have
 
 **Next to the water.** Listen to Flowing water, then River falls. The former lives in [water.wav](water.wav) and also feeds Grains. River falls is the first entry in the [field catalog](../../src/sim/field-recordings.json). Switching the recorder leaves the grains on the original sample. Try the [four-channel experiment](../../docs/field-recorder/README.md#try-the-display) with Glass rain.
 
-| **Multnomah Falls** | **APOLLO** |
+| **Aviary** | **APOLLO** |
 | --- | --- |
-| [![Benson Bridge over the lower fall in the autumn gorge at Multnomah](../../docs/postcards/bridge.webp)](../../docs/postcards/bridge.webp) | [![The lunar radio console and the tape waveform](../../docs/studio/apollo-live.webp)](../../docs/studio/apollo-live.webp) |
+| [![Aviary with a pair of parrots above the recording, answer and spread controls](../../docs/postcards/birds.webp)](../../docs/postcards/birds.webp) | [![APOLLO with a lunar globe, tape waveform and radio controls](../../docs/postcards/apollo.webp)](../../docs/postcards/apollo.webp) |
 
 **Across the valley or above the Moon.** In [Aviary](aviary/README.md), the Great Kiskadee file contains multiple takes. The catalog tells the player where to find each one. In [APOLLO](apollo/README.md), a call has a start and end inside a longer radio reel. Cutting silence out of either file can put the next entrance in the wrong place.
 
-| **SCRIPTURE** | **At the waterline** |
+| **SCRIPTURE** | **Grains** |
 | --- | --- |
-| [![The SCRIPTURE player and reading selection](../../docs/reviews/studio-28/scripture.webp)](../../docs/reviews/studio-28/scripture.webp) | [![A white curtain of water spills between mossy boulders into a turquoise pool](../../docs/postcards/sanctuary.webp)](../../docs/postcards/sanctuary.webp) |
+| [![SCRIPTURE shows the reading list, selected text and playback controls](../../docs/postcards/scripture.webp)](../../docs/postcards/scripture.webp) | [![Grains with its orange sample trace and grain controls](../../docs/postcards/grains.webp)](../../docs/postcards/grains.webp) |
 
 **In the control room.** [SCRIPTURE](scripture/README.md) has its own fader. Try a spoken phrase against a bed of grains, then mute the grains. If a tail remains, check the returns. Professor Bellowsby has been known to conduct interviews from inside the reverb.
 

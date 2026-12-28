@@ -2,9 +2,9 @@
 
 *We dropped the textbook and a raindrop together. Only one of them made it back to the library.*
 
-[![Benson Bridge over the lower fall in the autumn gorge at Multnomah](../../../docs/postcards/bridge.webp)](https://thewaterfall.co/#p=1qbu8ls)
+[![A blue-violet plume curls upward between purple cliffs](../../../docs/postcards/gravity-rose.webp)](https://thewaterfall.co/#p=l9143w)
 
-[Open Multnomah Falls](https://thewaterfall.co/#p=1qbu8ls) · [Full size](../../../docs/postcards/bridge.webp)
+[Open Gravity Rose](https://thewaterfall.co/#p=l9143w) · [Full size](../../../docs/postcards/gravity-rose.webp)
 
 In the falling model, multiply height in metres by twice gravity and take the square root for ideal speed. Quadruple the height and speed doubles. Now compare with the air model, where the drop size is in millimetres.
 

@@ -2,9 +2,9 @@
 
 *We gave the map a scale bar. It measured the room and asked for a bigger desk.*
 
-[![Benson Bridge over the lower fall in the autumn gorge at Multnomah](../../../docs/postcards/bridge.webp)](https://thewaterfall.co/#p=1qbu8ls)
+[![A blue-violet plume curls upward between purple cliffs](../../../docs/postcards/gravity-rose.webp)](https://thewaterfall.co/#p=l9143w)
 
-[Open Multnomah Falls](https://thewaterfall.co/#p=1qbu8ls) · [Full size](../../../docs/postcards/bridge.webp)
+[Open Gravity Rose](https://thewaterfall.co/#p=l9143w) · [Full size](../../../docs/postcards/gravity-rose.webp)
 
 Trace a label from the brush to the callout layer, then test it against a narrow page. For an atlas issue, start with the world map and the projection helper.
 

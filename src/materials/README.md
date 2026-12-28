@@ -2,9 +2,9 @@
 
 *One envelope says “moss.” Another says “which way the moss is facing.”*
 
-[![A white curtain of water spills between mossy boulders into a turquoise pool](../../docs/postcards/sanctuary.webp)](https://thewaterfall.co/#p=cwmo43)
+[![Ferns and moss frame a sunny pool below the falls](../../docs/postcards/fernwater-falls.webp)](https://thewaterfall.co/#p=1fs7da5)
 
-[Open Hidden Sanctuary](https://thewaterfall.co/#p=cwmo43) · [Full size](../../docs/postcards/sanctuary.webp)
+[Open Fernwater Falls](https://thewaterfall.co/#p=1fs7da5) · [Full size](../../docs/postcards/fernwater-falls.webp)
 
 Compare the color map with the normal map. A bright shape in one can be a change of direction in the other. Check the compact counterpart at the same spot before approving a replacement.
 

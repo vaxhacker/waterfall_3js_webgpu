@@ -2,9 +2,9 @@
 
 *The wave brought graph paper. The spray ignored the margins.*
 
-[![Benson Bridge over the lower fall in the autumn gorge at Multnomah](../../../docs/postcards/bridge.webp)](https://thewaterfall.co/#p=1qbu8ls)
+[![A green iris formed by waterfalls reflected around a single center](../../../docs/postcards/glass-harmonica.webp)](https://thewaterfall.co/#p=rrzey9)
 
-[Open Multnomah Falls](https://thewaterfall.co/#p=1qbu8ls) · [Full size](../../../docs/postcards/bridge.webp)
+[Open Glass Harmonica](https://thewaterfall.co/#p=rrzey9) · [Full size](../../../docs/postcards/glass-harmonica.webp)
 
 Pick a subject in the index. Compare how motion, light and waves label their axes. Keep a unit beside a number even when the drawing gets squeezed.
 

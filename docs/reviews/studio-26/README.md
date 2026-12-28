@@ -2,9 +2,9 @@
 
 *The controls are labeled. The person who turned them all the way up has fled.*
 
-[![The WF-33 synthesizer with its pad, envelope, filter and output controls over Multnomah Falls](../../postcards/wf33.webp)](../../postcards/wf33.webp)
+[![A green iris formed by waterfalls reflected around a single center](../../postcards/glass-harmonica.webp)](https://thewaterfall.co/#p=rrzey9)
 
-[Open Multnomah Falls](https://thewaterfall.co/#p=1qbu8ls) · [WF-33 · full size](../../postcards/wf33.webp)
+[Open Glass Harmonica](https://thewaterfall.co/#p=rrzey9) · [Full size](../../postcards/glass-harmonica.webp)
 
 Compare the numbered stills at the same width. Use the faceplate review to identify the controls that changed between layouts.
 

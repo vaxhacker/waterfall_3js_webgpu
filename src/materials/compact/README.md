@@ -2,9 +2,9 @@
 
 *Twenty-five maps made it into the overhead bin. The galaxy had to lie down.*
 
-[![Benson Bridge over the lower fall in the autumn gorge at Multnomah](../../../docs/postcards/bridge.webp)](https://thewaterfall.co/#p=1qbu8ls)
+[![Sunlight through the canopy catches a white cascade between dark green ferns](../../../docs/postcards/rainforest-am.webp)](https://thewaterfall.co/#p=1gtwooa)
 
-[Open Multnomah Falls](https://thewaterfall.co/#p=1qbu8ls) · [Full size](../../../docs/postcards/bridge.webp)
+[Open Rainforest A.M.](https://thewaterfall.co/#p=1gtwooa) · [Full size](../../../docs/postcards/rainforest-am.webp)
 
 Match a filename to its full-size sibling. Check the edge of a leaf through the alpha channel. Most compact layers are square at 1024 pixels, while the galaxy keeps its 2048 × 1024 panorama.
 

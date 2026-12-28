@@ -2,19 +2,19 @@
 
 *Our recipe for Fernwater Falls begins with a pinch of mist and ends with a bird answering itself.*
 
-[![Benson Bridge over the lower fall in the autumn gorge at Multnomah](../../../docs/postcards/bridge.webp)](https://thewaterfall.co/#p=1qbu8ls)
+[![Slender leaves and seed heads against the water in Silver Meadow](../../../docs/postcards/silver-meadow.webp)](https://thewaterfall.co/#p=1dmft3d)
 
-[Open Multnomah Falls](https://thewaterfall.co/#p=1qbu8ls) · [Full size](../../../docs/postcards/bridge.webp)
+[Open Silver Meadow](https://thewaterfall.co/#p=1dmft3d) · [Full size](../../../docs/postcards/silver-meadow.webp)
 
 Open the first bank and compare Fernwater Falls with The Melt Line. The same list of overrides sets the camera, surface and sound. Check an older edited scene link when changing a starting value.
 
 [bank01.ts](bank01.ts) · [settings.ts](../settings.ts) · [CATALOG.md](../../../docs/CATALOG.md)
 
-## From a valley to the Moon
+## Two neighbors in the first bank
 
-| **Clear valley** | **Lunar Dub** |
+| **Fernwater Falls** | **The Melt Line** |
 | --- | --- |
-| [![A river winds through a sunlit valley](../../../docs/studio/valley-clear.webp)](../../../docs/studio/valley-clear.webp) | [![Earth hangs over a narrow waterfall on a rocky moon](../../../docs/studio/lunar.webp)](../../../docs/studio/lunar.webp) |
+| [![Ferns and moss frame a sunny pool below the falls](../../../docs/postcards/fernwater-falls.webp)](../../../docs/postcards/fernwater-falls.webp) | [![Snow over dark basalt beside a clear pool of meltwater](../../../docs/postcards/the-melt-line.webp)](../../../docs/postcards/the-melt-line.webp) |
 
 ---
 

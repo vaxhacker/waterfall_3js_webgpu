@@ -2,9 +2,9 @@
 
 *We booked golden hour. The fern arrived early and took the good spot.*
 
-[![Benson Bridge over the lower fall in the autumn gorge at Multnomah](../../postcards/bridge.webp)](https://thewaterfall.co/#p=1qbu8ls)
+[![Sunlight through the canopy catches a white cascade between dark green ferns](../../postcards/rainforest-am.webp)](https://thewaterfall.co/#p=1gtwooa)
 
-[Open Multnomah Falls](https://thewaterfall.co/#p=1qbu8ls) · [Full size](../../postcards/bridge.webp)
+[Open Rainforest A.M.](https://thewaterfall.co/#p=1gtwooa) · [Full size](../../postcards/rainforest-am.webp)
 
 Follow the leaves against the mist. Compare the same scene first, then open the separate control and lighting studies below.
 

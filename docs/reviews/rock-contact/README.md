@@ -2,9 +2,9 @@
 
 *The rocks are on a first-name basis with every drop that lands here.*
 
-[![Benson Bridge over the lower fall in the autumn gorge at Multnomah](../../postcards/bridge.webp)](https://thewaterfall.co/#p=1qbu8ls)
+[![Sunlight through the canopy catches a white cascade between dark green ferns](../../postcards/rainforest-am.webp)](https://thewaterfall.co/#p=1gtwooa)
 
-[Open Multnomah Falls](https://thewaterfall.co/#p=1qbu8ls) · [Full size](../../postcards/bridge.webp)
+[Open Rainforest A.M.](https://thewaterfall.co/#p=1gtwooa) · [Full size](../../postcards/rainforest-am.webp)
 
 Follow the falling sheet all the way to the stone. Check the contact shadow against the spray on the two different banks.
 

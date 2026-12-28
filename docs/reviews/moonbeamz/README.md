@@ -2,11 +2,15 @@
 
 *The moon turned up for the night shift and immediately asked for a spotlight.*
 
-[![Benson Bridge over the lower fall in the autumn gorge at Multnomah](../../postcards/bridge.webp)](https://thewaterfall.co/#p=1qbu8ls)
+[![Blue mushrooms and fireflies cluster beside a green pool at night](../../postcards/firefly-garden.webp)](https://thewaterfall.co/#p=1fecy9r)
 
-[Open Multnomah Falls](https://thewaterfall.co/#p=1qbu8ls) · [Full size](../../postcards/bridge.webp)
+[Open Firefly Garden](https://thewaterfall.co/#p=1fecy9r) · [Full size](../../postcards/firefly-garden.webp)
 
 Find the light source in the map and compare it with the result on the water. The phone view shows how much sky remains around the panel.
+
+[![Moonbeamz with lunar phase and lighting controls under a large moon](../../postcards/moonbeamz.webp)](../../postcards/moonbeamz.webp)
+
+Find the moon in the large display. Follow the phase as you move the time control.
 
 ## From the review archive
 

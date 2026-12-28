@@ -2,9 +2,9 @@
 
 **Dispatches from the echo** · *The first repeat sent a postcard. The second sent a smaller postcard.*
 
-[![Mixer with the Falls instrument open over Hidden Sanctuary](../../postcards/mixer.webp)](../../postcards/mixer.webp)
+[![Earth over four silver jets and a blue pool in a lunar crater](../../postcards/lunar-dub.webp)](https://thewaterfall.co/#p=1gf7z94)
 
-[Open Hidden Sanctuary](https://thewaterfall.co/#p=cwmo43) · [Mixer · full size](../../postcards/mixer.webp)
+[Open Lunar Dub](https://thewaterfall.co/#p=1gf7z94) · [Full size](../../postcards/lunar-dub.webp)
 
 Choose a comb shape below and compare the menu with the resulting face. The long look at the delay lines starts after the pictures.
 

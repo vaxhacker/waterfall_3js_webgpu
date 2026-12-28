@@ -35,6 +35,16 @@ In **Field Recorder**, select **Glass rain**. Open **Microphones**, center a **L
 
 [Pickup geometry](field/pickup.ts) supplies the same weights to the display and the [room processor](field/room-processor.ts). Follow the [four inputs into two ears](field/README.md) or open the [annotated desk](../../docs/field-recorder/README.md).
 
+## Get the fog on the beat
+
+| **PX-24** | **Octopus** |
+| --- | --- |
+| [![PX-24 with two rows of step dials and separate destinations](../../docs/postcards/px24.webp)](../../docs/postcards/px24.webp) | [![Octopus with one input dial beside its list of eight destinations](../../docs/postcards/octopus.webp)](../../docs/postcards/octopus.webp) |
+
+Press **Run** in [PX-24](../../docs/GUIDE.md#move-a-slider-automatically). The first track pulses the low roar. The second moves the mist. Leave audio off for one lap and watch the mist, then switch on the sound. If the fog is on time but the bass is late, you’ve just found a useful test case.
+
+To drive two controls with a single dial, [give Octopus two arms](../../docs/GUIDE.md#move-several-controls-with-octopus). Let one turn the mist up while the other turns the wind down. The other six arms are on lunch.
+
 ## Two ways to grow a chord
 
 | **WF-33** | **WF-2080** |
@@ -47,23 +57,23 @@ In **Field Recorder**, select **Glass rain**. Open **Microphones**, center a **L
 
 ## A beat with room for the water
 
-| **Tiny Acid** | **Agate** |
+| **Tiny Acid** | **Rivet** |
 | --- | --- |
-| [![The yellow Tiny Acid synthesizer with its pattern display](../../docs/reviews/tiny-acid/after-940.webp)](../../docs/reviews/tiny-acid/after-940.webp) | [![Agate rhythm controls over Multnomah Falls](../../docs/postcards/agate.webp)](../../docs/postcards/agate.webp) |
+| [![Tiny Acid with the note pattern below its filter and oscillator controls](../../docs/postcards/synth.webp)](../../docs/postcards/synth.webp) | [![Rivet with colored drum steps above the individual voice controls](../../docs/postcards/drums.webp)](../../docs/postcards/drums.webp) |
 
 Choose **Acid · Frog hop** on the [Synth strip](../../docs/audio/TINY-ACID.md). Try **Jellyfish** in the Pattern menu. The notes change while the filter stays put. Now try moving **Filter peak** without changing the pattern. If you lose the beat, solo [Rivet](../../docs/audio/RIVET.md) and bring the synth back a little at a time.
 
-| **Tape library** | **Multnomah Falls** |
+| **Grains** | **PAN•FORD** |
 | --- | --- |
-| [![Field Recorder with a list of recordings open](../../docs/reviews/studio-26/field-takes.png)](../../docs/reviews/studio-26/field-takes.png) | [![Benson Bridge over the lower fall in the autumn gorge at Multnomah](../../docs/postcards/bridge.webp)](../../docs/postcards/bridge.webp) |
+| [![Grains with its orange sample trace and grain controls](../../docs/postcards/grains.webp)](../../docs/postcards/grains.webp) | [![PAN•FORD with a double waveform, pitch controls and a bass strip](../../docs/postcards/panford.webp)](../../docs/postcards/panford.webp) |
 
-**Grains** shares its starting sample with the recorder. Change the Field Recorder take and listen to what stays put. For a low note with a lot of space around it, open [PAN•FORD](../../docs/audio/PAN-FORD.md) and try **Far bank**. It has its own path to the crossfader, a useful detail when a bus effect seems to miss the bass.
+**[Grains](../../docs/audio/GRAINS.md)** shares its starting sample with the recorder. Change the Field Recorder take and listen to what stays put. For a low note with a lot of space around it, open [PAN•FORD](../../docs/audio/PAN-FORD.md) and try **Far bank**. It has its own path to the crossfader, a useful detail when a bus effect seems to miss the bass.
 
 ## Take the room apart
 
 | **APOLLO** | **Insert preview** |
 | --- | --- |
-| [![The lunar radio console and the tape waveform](../../docs/studio/apollo-live.webp)](../../docs/studio/apollo-live.webp) | [![An insert preview over Mixer and Falls](../../docs/studio/effect-preview.webp)](../../docs/studio/effect-preview.webp) |
+| [![APOLLO with a lunar globe, tape waveform and radio controls](../../docs/postcards/apollo.webp)](../../docs/postcards/apollo.webp) | [![An insert preview over Mixer and Falls](../../docs/studio/effect-preview.webp)](../../docs/studio/effect-preview.webp) |
 
 *Mission control asked for a short delay. The canyon asked how many times.*
 
@@ -77,6 +87,14 @@ Solo **APOLLO** and listen for the pause between a call and its answer. Audition
 | A valve changes the attack | [Triode](triode.ts) and [4× stage](quad-valve.ts) | Follow one ear through the circuit, then check the [reference netlist](../../tests/fixtures/valves.cir). |
 | Tape remembers the last peak | [Oxide](oxide.ts) | Compare the same input on the way up and down. Each track carries its own magnetic state. |
 | A hot insert feeds another | [Headroom](headroom.ts) | The soft rail rounds peaks above full scale. The final mixer guard still has its own job. |
+
+## Play the landscape
+
+| [Lunar Dub](https://thewaterfall.co/#p=1gf7z94) | [Carmine Returns](https://thewaterfall.co/#p=cblhfl) |
+| --- | --- |
+| [![Earth over four silver jets and a blue pool in a lunar crater](../../docs/postcards/lunar-dub.webp)](https://thewaterfall.co/#p=1gf7z94) | [![Ribbons of pink and gold spill down the right side of the falls](../../docs/postcards/carmine-returns.webp)](https://thewaterfall.co/#p=cblhfl) |
+
+**An echo on the Moon.** Open Lunar Dub, select a playing strip and raise send **A** a little. Turn the send back down and listen for the last repeat. In Carmine Returns, follow the pink edge to the pool and listen for the low note as it lands.
 
 ## Find the right test
 
