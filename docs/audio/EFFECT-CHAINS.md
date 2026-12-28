@@ -4,6 +4,10 @@ A bell boost before Tape drives that frequency into saturation. Move EQ after Ta
 
 ## Routing
 
+To move an effect, tap the arrows in its title bar. You can also drag its handle to another unit. The line marks where it will land. Hold near the edge to scroll, or press Escape to cancel. With the handle focused, use Up, Down, Home or End.
+
+**Used routes** in a window title hides unused A–D and sidechain rows. The dials stay in place. Use the same symbol on a device to change just that unit. Changing the window setting again applies it to all its devices. These choices leave the scene and signal path alone.
+
 Select a channel by name in Mixer. The rack reads from top to bottom. Opening an instrument from Apps gives you the same controls and order. The strip’s **Tone** controls stay attached when the list of effects is empty.
 
 | Strip | Fixed input | After the input | Output |
@@ -47,7 +51,7 @@ With Echo or Reverb bypassed, a return can still supply parallel tape, EQ or com
 
 ## Reusing insert controls
 
-[InsertDevice](../../src/ui/insert-device.ts) extends OutputDevice. Give it the effect’s dial catalog and bypass key. Use `strip` with a stable preset collection to bind power, recall and modulation to this track. The collection supplies the fields to recall. Leave Mix, bypass and performance switches out to preserve them when changing programs. `knobs`, `choice`, `pictures` and `latch` use the catalog labels and the same setting addresses as Explorer.
+[InsertDevice](../../src/ui/insert-device.ts) extends OutputDevice. Give it the effect’s dial catalog and bypass key. Use `strip` with a stable preset collection to bind power, recall and modulation to this track. The collection supplies the fields to recall. Leave Mix, bypass and performance switches out to preserve them when changing programs. `knobs`, `choice`, `pictures`, `pictureMenu` and `latch` use the catalog labels and the same setting addresses as Explorer.
 
 For a running strip worklet, [MeteredInsert](../../src/ui/insert-status.ts) reads the existing unit without starting playback. [InsertPad](../../src/ui/insert-pad.ts) gives its interactive display the track’s keys, live values and visible meter. Draw from `shown` and edit `settings` so automation stays separate from the stored values. [Gate](../../src/ui/gate-device.ts) demonstrates a single bank. [SPACEDUB and Comb filter](../../src/ui/space-device.ts) demonstrate two independent banks on a shared panel.
 

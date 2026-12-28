@@ -21,7 +21,7 @@ The ridge on the picture is what the filters do to the sound, from 20 Hz on the 
 ## Controls
 
 - **Vent 1 and 2.** Low, band or high pass, notch or bell. **Steep** makes the first three fall twice as fast. **Peak** lifts the sound at the frequency. Above 90% the filter holds its own note while sound comes in.
-- **Sweep** moves both vents in time with the scene, **One turn** says how long that takes. **Follow hits** moves them with the loudness. Both can go below zero, which turns the direction around.
+- **Sweep** moves both vents in time with the scene, **One turn** sets its length. Pick a picture of whole bars or pulses within a bar. The time above the menu follows the scene tempo. **Follow hits** moves them with the loudness. Both can go below zero, which turns the direction around.
 - **Vent 2 goes along** sets how much of that movement the second vent takes. Below zero it goes the other way.
 - **In a row / Side by side**, **Left and right**, **Drive** and **Mix**.
 
