@@ -241,7 +241,7 @@ function makePipelines(device: GPUDevice, format: GPUTextureFormat) {
 /** Only the first visit to the plain URL predicts the scene. Recheck the
  * actual settings for every view, including a preview, automation or a cut.
  * Any other material uses the same full program as a direct link. */
-function openingDetails(s: Settings): OpeningDetails {
+function openingDetails(s: Settings, diving = s.diveEnabled): OpeningDetails {
   const captureSky = s.orreryEnabled || !!(s.planet || s.moon || s.lunarRadius || s.veilDensity ||
     s.cityTowers || s.cityWorks || s.citySigns || s.cityClouds)
   const sky = captureSky || hasLakeCliff(s)
@@ -252,8 +252,8 @@ function openingDetails(s: Settings): OpeningDetails {
       s.cityWorks || s.citySluice || s.citySigns || s.outfallCount || s.barrelCount || s.oreForge) ||
     machinePresent(s)
   const water = lighting || s.liquid !== 'Water' || hasMixture(s) || s.dyeEnabled
-  const pool = water || s.diveEnabled || s.freeze > 0 || pondActive(s)
-  const spray = water || !photographic(s) || s.diveEnabled || s.jetSpray > 0 || s.maskScale > 0
+  const pool = water || diving || s.freeze > 0 || pondActive(s)
+  const spray = water || !photographic(s) || diving || s.jetSpray > 0 || s.maskScale > 0
   return { sky, captureSky, rocks: lighting, scanned: lighting,
     pool, curtain: water, glisten: water, realCurtain: water, realGlisten: water, spray }
 }
@@ -2853,7 +2853,7 @@ export class Renderer {
         +floodActive(s),
         shoreBand(authoredSettings(s)), s.floodLife / 100, 0,
         sim.floodMemory.bands,
-        +(s.diveEnabled && camera.dive.active), camera.dive.surface, camera.dive.depth, camera.dive.immersion,
+        +camera.dive.active, camera.dive.surface, camera.dive.depth, camera.dive.immersion,
         camera.dive.wet, camera.dive.age, s.diveBubbles * .01, s.diveDry,
         s.laminar / 100, s.laminarReach / 100, s.laminarRipple / 100, s.jetSpray / 100,
         s.sputter / 100, s.sputterHz, s.sputterDuty / 100, s.sputterDrift / 100,
@@ -3178,7 +3178,7 @@ export class Renderer {
       }
       return colors
     }
-    const details = p.plain ? openingDetails(s) : undefined
+    const details = p.plain ? openingDetails(s, camera.dive.active) : undefined
     const base = p.forView(details)
     const primary = masks ? p.forView(details, masks.matte ? p.shaped : p.masked) : base
     const crown =
@@ -3225,7 +3225,7 @@ export class Renderer {
       Math.round(s.maskFangs) > 0 && s.wetness > 0 && shareOf(s, 'Water') > 0
     const sprayCount = s.freeze < 100 && s.spray > 0 && flowing && !slide ? [2600, 8500, 24000][q]! : 0
     const jets = flowing && s.freeze < 100 ? Math.round([720, 2450, 7200][q]! * s.jetSpray / 100) : 0
-    const air = s.diveEnabled && camera.dive.immersion > 0 && s.freeze < 100 && !s.hardFloor
+    const air = camera.dive.active && camera.dive.immersion > 0 && s.freeze < 100 && !s.hardFloor
       ? Math.round((q === 0 ? 1600 : q === 1 ? 4200 : 7500) * s.diveBubbles * .01 * shareOf(s, 'Water') * (diveSamples / 10))
       : 0
     const slideSpray = slide && flowing ? slideDrops(s, q) : 0

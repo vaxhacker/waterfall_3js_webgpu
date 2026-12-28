@@ -41,7 +41,7 @@ import { burstVelocity, burstCohesion } from './splash'
 import { rainStrikes, riverFlow, riverVelocity, weatherFrame } from './environment'
 import { liquidFraction, snowing } from './weather-input'
 import { type Ray, Vector3 } from 'three'
-import { POOL, type Terrain } from './terrain'
+import { outsidePool, POOL, type Terrain } from './terrain'
 export { POOL } from './terrain'
 import { draftFrame } from './frames'
 import type { Settings } from './settings'
@@ -165,10 +165,6 @@ function wrapEnd(p: Vector3, v: Vector3, span: number) {
 export function wrapKlein(p: Vector3, v: Vector3, span = POOL) {
   wrapEnd(p, v, span)
   if (Math.abs(p.x) > span / 2) p.x -= Math.sign(p.x) * span
-}
-
-function outsidePool(p: Vector3, span: number) {
-  return Math.max(Math.abs(p.x), Math.abs(p.z - (span - POOL) * 0.5)) > span / 2
 }
 
 function debrisMass(form: DebrisForm, radius: number, s?: Settings) {
@@ -512,10 +508,10 @@ export class Simulation {
 
   // A shallow ray can meet more than one crest. Search from the eye and
   // refine the first crossing, keeping the upper channel a separate target.
-  pickPool(ray: Ray, s: Settings) {
+  pickPool(ray: Ray, s: Settings, waterline = s.diveEnabled) {
     const { origin, direction } = ray
-    const below = s.diveEnabled && origin.y < this.poolLevel(s, origin.x, origin.z)
-    if (!s.diveEnabled && direction.y >= 0) return null
+    const below = waterline && origin.y < this.poolLevel(s, origin.x, origin.z)
+    if (!waterline && direction.y >= 0) return null
     const top = s.hardFloor ? FLOOR_RIM : displacementLimit(s, this.time, this.rings) + 0.0001
     const funnel = s.whirlSpeed ? whirlField(s).depth : 0
     const lo = -top - funnel
@@ -554,9 +550,9 @@ export class Simulation {
     return null
   }
 
-  pickWater(ray: Ray, s: Settings) {
+  pickWater(ray: Ray, s: Settings, waterline = s.diveEnabled) {
     const river = pickRiver(ray, s)
-    const pool = this.pickPool(ray, s)
+    const pool = this.pickPool(ray, s, waterline)
     if (!river || !pool) return river ?? pool
     return ray.origin.distanceToSquared(river) < ray.origin.distanceToSquared(pool) ? river : pool
   }

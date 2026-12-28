@@ -2,7 +2,7 @@ import type { Vector3 } from 'three'
 import type { Simulation } from './dynamics'
 import { poolDisplacement, poolStage } from './ripples'
 import type { Settings } from './settings'
-import type { Terrain } from './terrain'
+import { outsidePool, type Terrain } from './terrain'
 
 const empty = new Float32Array(0)
 const clamp = (n: number, a: number, b: number) => Math.min(b, Math.max(a, n))
@@ -164,38 +164,49 @@ export class DiveTrack {
   }
 
   compose(eye: Vector3, s: Settings, reduced: boolean, terrain?: Terrain, sim?: Surface) {
-    this.active = true
     if (!s.diveEase || reduced) this.progress = 1
     if (reduced || !s.diveTravel) this.phase = 0
     const p = this.progress
-    const start = eye.y
     // The lateral motion finishes at 64% of the entry time. At that instant
     // diveCurve(.64) ≈ .749, so about a quarter of the vertical approach remains
     // before any bed constraint.
     approach(eye, diveCurve(p / .64), s, terrain)
-    const { x, z } = eye
-    const time = sim?.time ?? 0
-    const tide = poolStage(s, time)
-    this.surface = sim?.poolLevel(s, x, z) ?? poolDisplacement(s, time, x, z, empty, tide)
-    const datum = s.hardFloor ? this.surface : tide
-    const lift = diveRise(s.diveTravel, this.phase)
-    const requested = datum + s.diveHeight + lift
-    // Leave free travel for individual swells. Clip only at a solid bed
-    // or a hard floor, where a dry patch may offer no submerged position.
-    const floor = s.hardFloor ? sim?.floor?.sample(x, z, 0) ?? this.surface : -s.depth
-    const bed = Math.max(floor, terrain?.bedHeight(x, z) ?? floor)
-    const low = bed + clearance
-    this.limited = requested < low
-    eye.y = Math.max(low, start + diveCurve(p) * (requested - start))
-    this.origin = start - datum
+    const datum = this.sample(eye, s, terrain, sim)
+    const requested = s.diveHeight + diveRise(s.diveTravel, this.phase)
+    this.limited = requested < this.minimum
+    eye.y = Math.max(datum + this.minimum, eye.y + diveCurve(p) * (requested - this.origin))
     this.height = eye.y - datum
-    this.minimum = low - datum
     this.crossing(eye.y, s)
   }
 
-  /** A recorded or hand-flown eye already has its position. Only sample
-   * the surface and drying history, without moving it onto the dive rail. */
+  /** Fly straight down at the current X/Z. Discard travel blocked by the
+   * bottom so reversing the control lifts the eye on the very next frame. */
+  lower(eye: Vector3, descent: number, s: Settings, dt: number, terrain?: Terrain, sim?: Surface) {
+    const start = eye.y
+    const land = terrain?.at(eye.x, eye.z) ?? -s.depth
+    if (outsidePool(eye, s.basin)) {
+      this.reset()
+      eye.y = Math.min(start, Math.max(.12, land + clearance, start - descent))
+    } else {
+      const datum = this.sample(eye, s, terrain, sim)
+      const bottom = Math.max(land + clearance, datum + this.minimum)
+      this.limited = start - descent < bottom
+      eye.y = Math.min(start, Math.max(bottom, start - descent))
+      this.height = eye.y - datum
+      this.crossing(eye.y, s, dt)
+    }
+    return start - eye.y
+  }
+
+  /** A recorded eye already has its position. */
   observe(eye: Vector3, s: Settings, dt: number, terrain?: Terrain, sim?: Surface) {
+    this.sample(eye, s, terrain, sim)
+    this.crossing(eye.y, s, dt)
+  }
+
+  // A hard floor can be dry. Otherwise tides move the datum and individual
+  // swells can pass over the lens independently of the requested height.
+  private sample(eye: Vector3, s: Settings, terrain?: Terrain, sim?: Surface) {
     const { x, y, z } = eye
     const time = sim?.time ?? 0, tide = poolStage(s, time)
     this.active = true
@@ -205,11 +216,11 @@ export class DiveTrack {
     this.minimum = Math.max(floor, terrain?.bedHeight(x, z) ?? floor) + clearance - datum
     this.limited = false
     this.origin = this.height = y - datum
-    if (this.touched && this.depth <= 0) this.age += dt
-    this.crossing(y, s)
+    return datum
   }
 
-  private crossing(y: number, s: Settings) {
+  private crossing(y: number, s: Settings, dt = 0) {
+    if (this.touched && this.depth <= 0) this.age += dt
     this.depth = this.surface - y
     // Immersion crosses from 0 to 1 over 9 cm and is exactly 1/2 at the waterline.
     // Wetness remembers the direction of travel. A fresh lens at zero depth stays

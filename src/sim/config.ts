@@ -625,6 +625,7 @@ export function sceneJSON(
       auto: camera.auto,
       clock: camera.clock,
       arrival: camera.arrival,
+      descent: camera.descent || undefined,
       dive: settings.diveEnabled ? camera.dive.snapshot() : undefined,
     },
     physics: {
@@ -734,6 +735,7 @@ export function restoreScene(text: string, camera: CameraRig, sim: Simulation) {
     pitch: number(c.pitch, -0.55, 1.54),
     radius: number(c.radius, 0.45, 37),
     target: vec(c.target),
+    descent: number(c.descent ?? 0, 0),
     auto: flag(c.auto),
     clock: number(c.clock, 0),
     arrival: number(c.arrival ?? 20, 0),

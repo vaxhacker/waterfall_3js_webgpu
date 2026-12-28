@@ -3870,6 +3870,10 @@ export class CascadeLab extends LitElement implements HistoryShell {
       @upstream=${this.goUpstream}
       @dye-action=${this.dyeAction}
       @replay=${this.playAgain}
+      @surface-camera=${() => {
+        this.lab.camera.descent = 0
+        this.lab.invalidate()
+      }}
       @reset-shot=${this.resetShot}
       @pick-lens=${this.beginLensPick}
       @reset-view=${(e:CustomEvent<boolean>) => this.home(e.detail)}
