@@ -8,8 +8,13 @@ const empty = new Float32Array(0)
 const clamp = (n: number, a: number, b: number) => Math.min(b, Math.max(a, n))
 export const diveCurve = (n: number) => {
   const v = clamp(n, 0, 1)
+  // The derivative is 30v²(1 − v)². Speed and acceleration vanish at both ends, so
+  // joining a stationary camera to this curve needs no jump in either. Halfway
+  // through, speed is 1.875 times the average.
   return v * v * v * (10 + v * (6 * v - 15))
 }
+// The cosine spans two units, so the factor 1/2 makes travel the full rise. Peak
+// speed is π × travel / period. A 2 m stroke every 4 s tops out at 1.57 m/s.
 export const diveRise = (travel: number, phase: number) => .5 * travel * (1 - Math.cos(2 * Math.PI * phase))
 const clearance = .11
 type Surface = Pick<Simulation, 'time' | 'poolLevel' | 'floor'>
@@ -63,6 +68,9 @@ function channel(terrain: Terrain, span: number) {
   }
   finish()
   // The forward pass limits expansion. Anticipate contractions too.
+  // Where a straight 8 m channel narrows abruptly to 2 m, each bank moves in 3 m.
+  // The backward pass begins narrowing the camera path 3 m upstream. Halving the
+  // grid spacing doubles the row count over the same distance.
   for (let i = rows.length - 2; i >= 0; i--) {
     const cur = rows[i], next = rows[i + 1]
     if (!cur || !next) continue
@@ -144,6 +152,9 @@ export class DiveTrack {
     // velocity, so the transition into a fixed height is continuous.
     const cycling = !reduced && s.diveTravel > 0 && (s.diveLoop || this.phase > 0)
     if (cycling) {
+      // For a 2 s descent followed by a 4 s cycle, the first 3 s reach phase 1/4
+      // whether they arrive in one update or 180 at 60 Hz. Only the unspent second
+      // advances the cycle.
       const next = this.phase + (dt - entry) / s.divePeriod
       this.phase = !s.diveLoop && next >= 1 ? 0 : next % 1
     } else this.phase = 0
@@ -158,6 +169,9 @@ export class DiveTrack {
     if (reduced || !s.diveTravel) this.phase = 0
     const p = this.progress
     const start = eye.y
+    // The lateral motion finishes at 64% of the entry time. At that instant
+    // diveCurve(.64) ≈ .749, so about a quarter of the vertical approach remains
+    // before any bed constraint.
     approach(eye, diveCurve(p / .64), s, terrain)
     const { x, z } = eye
     const time = sim?.time ?? 0
@@ -197,6 +211,9 @@ export class DiveTrack {
 
   private crossing(y: number, s: Settings) {
     this.depth = this.surface - y
+    // Immersion crosses from 0 to 1 over 9 cm and is exactly 1/2 at the waterline.
+    // Wetness remembers the direction of travel. A fresh lens at zero depth stays
+    // dry, while one just rising to the same point can still carry the full film.
     this.immersion = diveCurve((this.depth + .045) / .09)
     if (this.depth > 0) {
       this.touched = true

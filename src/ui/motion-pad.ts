@@ -72,6 +72,9 @@ export abstract class MotionPad extends PadControl {
     }
     const ctx = c.getContext('2d')
     if (!ctx) return
+    // The backing dimensions round independently. At pixel ratio 1.25 a 401 × 239
+    // pad gets 501 × 299 pixels, so its two exact scales differ. Using each ratio
+    // maps the far corner to the last canvas boundary.
     ctx.setTransform(width / w, 0, 0, height / h, 0, 0)
     ctx.save()
     this.draw(ctx, w, h, this.dirty)
@@ -83,6 +86,9 @@ export abstract class MotionPad extends PadControl {
   }
   private pointer(event: PointerEvent) {
     const bounds = this.canvas.getBoundingClientRect()
+    // A scaled preview changes the on-screen rectangle while clientWidth stays in
+    // local CSS pixels. Half a displayed width must yield half a local width at
+    // any zoom. The backing pixel ratio is already in the draw transform.
     return [(event.clientX - bounds.left) * this.canvas.clientWidth / bounds.width,
       (event.clientY - bounds.top) * this.canvas.clientHeight / bounds.height] as const
   }

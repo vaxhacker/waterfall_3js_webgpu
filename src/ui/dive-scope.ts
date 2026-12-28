@@ -31,6 +31,9 @@ class DiveScope extends MotionPad {
   protected override get padMode() { return this.settings.diveLoop }
 
   protected drag(x: number, y: number, w: number) {
+    // A 30 px rise at 30 px/m must still mean 1 m if the graph rescales while the
+    // pointer crosses the surface. Both the starting height and pixels per metre
+    // belong to the beginning of the gesture.
     const start = this.settings, scale = this.scale
     const seconds = start.diveLoop ? Math.max(16, start.divePeriod * 1.5) : 10
     let moved = false
@@ -56,6 +59,9 @@ class DiveScope extends MotionPad {
     const low = s.diveHeight, high = low + (cycle ? s.diveTravel : 0)
     const eye = d?.height ?? low
     const from = cycle || reduced || !s.diveEase ? low : d?.origin ?? this.rig?.camera.position.y ?? 3
+    // Height is eye − datum and depth is surface − eye. Their sum locates the
+    // sampled surface on the same axis as the eye, even if a passing crest sits
+    // above the tide used for the camera path.
     const level = d ? d.height + d.depth : 0
     const stamp = [progress, eye, from, level, d?.wet, d?.minimum, cycle, reduced].join()
     if (!dirty && stamp === this.last) return
