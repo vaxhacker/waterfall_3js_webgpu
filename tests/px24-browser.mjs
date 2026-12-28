@@ -41,7 +41,12 @@ try {
   const holdX = point.x + point.width / 2, holdY = point.y + point.height / 2
   await page.mouse.move(holdX, holdY)
   await page.mouse.down()
-  await face.evaluate(el => { el.editVisit = {} })
+  // The new strip may already have changed the outgoing pattern on press.
+  // Give the incoming visit its own unedited pattern before finishing the drag.
+  await face.evaluate(el => {
+    el.editVisit = {}
+    el.settings = { ...el.settings, px24: null }
+  })
   await page.mouse.move(holdX + 80, holdY)
   await page.mouse.up()
   assert.equal(await face.evaluate(el => el.settings.px24), null, 'a held pointer belongs to the outgoing pattern')
