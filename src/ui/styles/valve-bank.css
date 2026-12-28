@@ -1,0 +1,93 @@
+/* Shared metalwork for the two valve types. Keep the owning face's dial colors. */
+.valve-bank {
+  --ring: #ffc17c;
+  --knob: 48px;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: 158px minmax(0,1fr);
+  gap: 12px;
+  align-items: center;
+  border: 1px solid #0c0c0c;
+  box-shadow: inset 0 1px #ffffff26, 0 1px #ffffff1f;
+  border-radius: 5px;
+  padding: 9px;
+  background: repeating-linear-gradient(#ffffff03 0 1px,transparent 1px 3px),linear-gradient(168deg,#3c3730,#201f20 72%);
+  color: #ffeddb;
+}
+.valve-bank .sockets {
+  display: grid;
+  align-self: stretch;
+  align-content: center;
+  gap: 6px;
+  min-width: 0;
+  border-radius: 4px;
+  background: repeating-linear-gradient(0deg,#ffdeba08 0 1px, transparent 1px 4px),#111010;
+  box-shadow: inset 1px 2px 6px #000,0 1px #fff3;
+  padding: 6px;
+}
+.valve-bank .socket {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font: 10px/1.34 ui-monospace, monospace;
+  color: #cdc3b5;
+}
+.valve-bank .socket b {display:block;color:#efe2d1;font-size:10px;letter-spacing:.01em}
+.valve-bank .socket[data-hot] b { color: #ffc076; }
+.valve-bank .socket .voltage { color: #9be5d3; font-variant-numeric: tabular-nums; }
+.valve-bank .socket i {
+  position:relative;
+  flex: 0 0 25px; height:42px;
+  background: linear-gradient(90deg,#08080888,#fff2 13%,transparent 28% 68%,#fff1 88%,#0007),
+    linear-gradient(#b9a897 0%,#524f4c 14%,#352a27 28%,#403631 83%,#847161 87%,#241d1a 91%);
+  border-radius: 48% 48% 4px 4px / 30% 30% 4px 4px;
+  border: 1px solid #beb5a96e;
+  box-shadow: inset 0 1px #fff6, 0 3px 2px #000;
+}
+.valve-bank .socket i::before, .valve-bank .socket i::after {content:'';position:absolute}
+.valve-bank .socket i::before {
+  inset: 10px 4px 7px;
+  border-inline: 3px double #927d62;
+  background: repeating-linear-gradient(0deg,#100b0877 0 1px,transparent 1px 4px),linear-gradient(90deg,#8c3f12,#ffb233 29%,#ffebba 47%,#f97930 62%,#994118);
+  box-shadow: 0 0 9px 2px #ff741eab;
+  opacity:var(--filament)
+}
+.valve-bank .socket i::after {inset:7px 18px 5px 2px;border-radius:50%; background:#fff4}
+.valve-controls {
+  min-width: 0;
+  display: grid;
+  align-items:center;
+  grid-template-columns: repeat(auto-fit,minmax(116px,1fr));
+  gap: 8px 4px;
+}
+.valve-controls .device-choice {display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;align-content:center;gap:7px;min-width:0}
+.valve-controls .device-choice :is(label,.sketched) {display:grid;gap:6px;justify-items:center;font:600 12px/1.2 system-ui;color:#f9e6cc;width:100%;min-width:0}
+.valve-controls .device-choice select {
+  max-width:138px;
+  min-width:0;
+  width:94%;
+  min-height:30px;
+  text-align:center;
+  color:#ffe7c7;
+  background:#211c19;
+  border:1px solid #a79476;
+  border-radius:3px;
+  font:12px/1.2 ui-monospace,monospace
+}
+.valve-controls .device-choice parameter-routes {min-width:0;max-width:100%}
+@container (width < 832px) {
+  .valve-bank {grid-template-columns:minmax(0,1fr)}
+  .valve-bank .sockets {grid-template-columns:repeat(auto-fit,minmax(143px,1fr));justify-items:center}
+  .valve-controls {grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@container (width < 435px) {
+  .valve-controls {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .valve-controls > :last-child:nth-child(odd) {grid-column:1/-1}
+  .valve-bank {padding:6px}
+}
+@container (width < 285px) {
+  .valve-controls {grid-template-columns:minmax(0,1fr)}
+  .valve-bank .sockets {grid-template-columns:minmax(0,1fr)}
+  .valve-bank .socket {flex-wrap:wrap}
+}
