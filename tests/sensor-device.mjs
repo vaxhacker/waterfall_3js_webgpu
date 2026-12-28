@@ -171,17 +171,21 @@ export async function checkRoutingMatrix(page) {
     const {routes, routeAmounts, chainLanes, routeRanges} = window.survey.settings
     return {routes, routeAmounts, chainLanes, routeRanges}
   })
-  const add = async (key, lane) => {
+  const add = async (key, lane, keepOpen = false) => {
     const before = await snapshot()
     const target = await mapDestination(ui, key)
     await targets.locator('#add').click()
     assert.equal(await target.getAttribute('data-lane'), String(lane))
     assert.deepEqual(await snapshot(), before)
     await target.click()
-    await row(key).waitFor()
+    await targets.locator('.detail [data-edit="' + key + '"]').waitFor()
     assert.equal((await snapshot()).chainLanes[key] ?? 0, lane)
     assert.equal(await sources.count(),0)
-    assert.equal(await targets.locator('#add').getAttribute('aria-label'), 'Map ' + (await row(key).locator('.source b').innerText()).trim())
+    assert.equal(await targets.locator('.connections,.matrix-head').count(),0)
+    if (!keepOpen) {
+      await targets.locator('.detail-head [data-edit]').click()
+      assert.equal(await targets.locator('#add').getAttribute('aria-label'), 'Map ' + (await row(key).locator('.source b').innerText()).trim())
+    }
   }
   try {
     await ui.getByRole('tab', {name:'Matrix'}).click()
@@ -194,14 +198,14 @@ export async function checkRoutingMatrix(page) {
     assert.equal(await sources.locator('[data-lane="8"]').getAttribute('aria-pressed'),'true')
     await page.mouse.move(1,1)
     await ui.screenshot({path:'.cache/sc-choices.png'})
-    await add('spray', 8)
+    await add('spray', 8, true)
     // The narrow matrix keeps a single amount alongside the expanded range.
     const linked = await snapshot()
     await page.setViewportSize({ width: 278, height: 740 })
     const edit = button(page, 'Edit Spray connection')
-    assert.equal(await edit.getAttribute('aria-expanded'), 'true')
+    assert.equal(await targets.locator('.detail-head [data-edit]').getAttribute('aria-expanded'), 'true')
     const fields = targets.locator('sidechain-fields')
-    assert.equal(await fields.locator('route-amount').count(), 0)
+    assert.equal(await targets.locator('route-amount').count(), 1)
     const info = fields.locator('.source-info')
     assert.ok(await info.evaluate(el => el.clientWidth > 130 && el.scrollHeight <= el.clientHeight + 1))
     const envelope = fields.locator('summary').filter({ hasText: 'Envelope' })
@@ -244,7 +248,7 @@ export async function checkRoutingMatrix(page) {
     await add('audioRoar', 43)
     for (const [bank, lane, key, mode] of [['Drums & grains',22,'ripple'],['Drums & grains',23,'bloom'],['Scene',8,'audioSynth','Level']]) {
       await choose(bank, lane, mode)
-      await add(key, lane)
+      await add(key, lane, key === 'audioSynth')
     }
     await fields.getByRole('button', { name: 'Change source' }).click()
     assert.equal(await fields.getByRole('button', { name: 'Synesthesia' }).count(),0)
@@ -276,7 +280,7 @@ export async function checkRoutingMatrix(page) {
       assert.ok(await item.evaluate(el => el.scrollWidth <= el.clientWidth + 1))
     await aligned('.dial b')
     await aligned('.connection .values')
-    await row('spray').getByText('Base',{exact:true}).waitFor()
+    assert.match(await row('spray').locator('[data-edit]').getAttribute('aria-description'), /^Base .* Live /)
     await row('spray').getByText('Live',{exact:true}).waitFor()
     await row('spray').locator('route-amount .legend').waitFor()
     await page.locator('#sensor-test').screenshot({path:'.cache/modulation-phone.png'})

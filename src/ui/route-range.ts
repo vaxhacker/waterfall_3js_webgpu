@@ -128,35 +128,44 @@ export class RouteRangeEditor extends LitElement {
     const fitHelp = !this.depth ? 'Set Scale to 1. Raise source depth above zero to see movement.'
       : Math.abs(this.depth) < 1 ? 'Set Scale to its limit of 100. Raise source depth to at least 1% to reach both ends.'
       : 'Set Scale to reach both endpoints at the current source depth.'
-    return html`<div class="bar">
-        <label class="toggle" data-tip=${rangeHelp}>
-          <input
-            type="checkbox"
-            .checked=${!!range}
-            @change=${() => this.commit(range ? null : { min, max, curve: 1, scale: this.fit() })}
-            aria-description=${rangeHelp}
-          />
-          Map range ${unit ? `· ${unit}` : ''}
-        </label>
-        ${range ? html`<button class="route-key" type="button" aria-description=${fitHelp} @click=${() => this.commit({ ...range, scale: this.fit() })}>Fit depth</button>` : nothing}
-      </div>
-      ${
-        range
-          ? html`${this.mic ? this.sourceRange(range) : nothing}
-              ${this.endpoint(range, 'min', 'Min')}${this.endpoint(range, 'max', 'Max')}
-              <details><summary>Exact values, scale and curve</summary>
-              <div class="exact"><div class="fields">
-                ${this.field(range, 'min', 'Min', min, range.max, 'Lower destination value, in the slider’s own units.')}
-                ${this.field(range, 'max', 'Max', range.min, max, 'Upper destination value. Negative amount reverses the direction.')}
-                ${this.field(range, 'scale', 'Scale ×', 0, 100, 'Multiply source depth before clipping to the range. Fit depth calculates the scale and shows a rounded value.')}
-                ${this.field(range, 'curve', 'Curve', 0.1, 5, 'Use 1 for a straight response, below 1 to open early, or above 1 to wait for peaks.')}
-              </div><slot></slot></div></details>
-              <small
-                >${this.mic ? 'Silence to peak' : 'Trough to crest'} ·
-                ${logarithmicDial(this.param) ? 'logarithmic' : 'negative amount reverses'}</small
-              >`
-          : nothing
-      }`
+    const toggle = html`<label class="toggle" data-tip=${rangeHelp}>
+      <input
+        type="checkbox"
+        .checked=${!!range}
+        @change=${() => this.commit(range ? null : { min, max, curve: 1, scale: this.fit() })}
+        aria-description=${rangeHelp}
+      />
+      Map range ${unit ? `· ${unit}` : ''}
+    </label>`
+    const contents = range ? this.options(range, min, max, fitHelp) : undefined
+    return html`<div class=${this.following ? 'bounds' : 'bar'}>${toggle}${contents?.tools}</div>${contents?.details}`
+  }
+  private options(range: RouteRange, min: number, max: number, fitHelp: string) {
+    const fit = html`<button class="route-key" type="button" aria-description=${fitHelp} @click=${() => this.commit({ ...range, scale: this.fit() })}>Fit depth</button>`
+    const limits = html`
+      ${this.field(range, 'min', 'Min', min, range.max, 'Lower destination value, in the slider’s own units.')}
+      ${this.field(range, 'max', 'Max', range.min, max, 'Upper destination value. Negative amount reverses the direction.')}`
+    const sliders = html`${this.endpoint(range, 'min', 'Min')}${this.endpoint(range, 'max', 'Max')}`
+    const shape = html`
+      ${this.field(range, 'scale', 'Scale ×', 0, 100, 'Multiply source depth before clipping to the range. Fit depth calculates the scale and shows a rounded value.')}
+      ${this.field(range, 'curve', 'Curve', 0.1, 5, 'Use 1 for a straight response, below 1 to open early, or above 1 to wait for peaks.')}`
+    if (this.following) return {
+      tools: html`<div class="fields">${limits}</div>`,
+      details: html`<details @toggle=${(e: Event) => { if (!(e.currentTarget as HTMLDetailsElement).open) this.learning = undefined }}>
+        <summary>Range options</summary>
+        ${sliders}
+        ${this.sourceRange(range)}
+        <div class="fields">${shape}</div>${fit}
+      </details>`,
+    }
+    return { tools: fit, details: html`
+      ${this.mic ? this.sourceRange(range) : nothing}
+      ${sliders}
+      <details><summary>Exact values, scale and curve</summary>
+        <div class="exact"><div class="fields">${limits}${shape}</div><slot></slot></div>
+      </details>
+      <small>${this.mic ? 'Silence to peak' : 'Trough to crest'} ·
+        ${logarithmicDial(this.param) ? 'logarithmic' : 'negative amount reverses'}</small>` }
   }
 }
 customElements.define('route-range', RouteRangeEditor)

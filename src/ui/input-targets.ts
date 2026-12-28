@@ -2,6 +2,7 @@ import { followerReading } from '../sim/route-followers'
 import { instrumentFor, instruments } from './instrument-catalog'
 import { ownerIcon } from './app-activity'
 import { html, nothing } from 'lit'
+import { keyed } from 'lit/directives/keyed.js'
 import { repeat } from 'lit/directives/repeat.js'
 import { editRoute, setConnection, sidechainConnection } from '../sim/routing'
 import { slideHolds, slideIdles } from '../sim/rock-slide'
@@ -59,7 +60,7 @@ export class InputTargets extends SettingsPanel {
     // pending choice falls back. Stored connections retain their source.
     return !this.inputOnly && !this.chain?.mode && lane < firstSceneLane ? this.initial ?? 4 : lane
   }
-  get editing() { return !!this.expanded }
+  get editing() { return !!this.expanded && this.connected(this.expanded) }
   private focusRow(key?: Parameter) {
     const el = this.renderRoot.querySelector<HTMLElement>(key && this.connected(key) ? '[data-edit="' + key + '"]' : '#add')
     el?.focus({preventScroll:true})
@@ -70,7 +71,7 @@ export class InputTargets extends SettingsPanel {
     this.expanded = key
     await this.updateComplete
     this.focusRow(key)
-    this.renderRoot.querySelector('sidechain-fields')?.scrollIntoView({block:'nearest'})
+    this.renderRoot.querySelector('.detail, sidechain-fields')?.scrollIntoView({block:'nearest'})
   }
   async back(key = this.expanded) {
     this.expanded = undefined
@@ -135,12 +136,31 @@ export class InputTargets extends SettingsPanel {
     if (live <= low || live >= high) return 'At limit'
     return ''
   }
+  /** Only the Matrix tab swaps the list for one mapping. Other tabs keep
+   * their signal selectors and inline editors available while playing. */
+  private detail(key: Parameter) {
+    const label = targetLabel(this.base, key)
+    const status = this.status(key)
+    return keyed(key, html`<div class="route-panel matrix-case detail">
+      <div class="detail-head">
+        <button class="route-key" data-edit=${key} aria-expanded="true" @click=${() => this.back()}>‹ Matrix</button>
+        <control-path link .field=${key}></control-path>
+        <button class="remove route-key" aria-label=${'Remove ' + label + ' connection'} @click=${() => this.unmap(key)}>Disconnect</button>
+      </div>
+      <sidechain-fields active focused .label=${label} .base=${this.base} .param=${key} .value=${this.connection(key)}
+        @sc-edit=${(e: CustomEvent<SidechainValue>) => this.write(key,e.detail)}></sidechain-fields>
+      ${status ? html`<small>${status}</small>` : nothing}
+    </div>`)
+  }
+  private get overview() { return this.origin === undefined && !this.inputOnly }
   private row(key: Parameter) {
+    const overview = this.overview
     const route = this.connection(key)
     const { lane, amount, range } = route
     const label = targetLabel(this.base,key)
     const following = this.base.chainFollowers[key]?.enabled
-    const status = [following && 'Follower', this.status(key)].filter(Boolean).join(' · ')
+    const span = !overview && range ? 'Range ' + range.min + '–' + range.max : ''
+    const status = [span, following && 'Follower', this.status(key)].filter(Boolean).join(' · ')
     const app = instrumentFor(key,this.base)
     const owner = app ? instruments[app].title : ''
     const open = this.expanded === key
@@ -154,7 +174,7 @@ export class InputTargets extends SettingsPanel {
     return html`<div class="connection" ?data-trigger=${trigger} ?data-open=${open}>
       <div class="source">
         <b>${signalName(lane,this.chain?.mode)}</b>
-        <small>${lane < firstSceneLane && !this.chain?.mode ? 'Saved mapping' : read}</small>
+        ${overview ? nothing : html`<small>${lane < firstSceneLane && !this.chain?.mode ? 'Saved mapping' : read}</small>`}
         ${level === undefined ? nothing : html`<meter min="0" max="1" .value=${level} aria-label="Envelope level"></meter>`}
       </div>
       <route-amount compact .label=${'Sidechain amount · ' + label} .amount=${amount}
@@ -166,11 +186,10 @@ export class InputTargets extends SettingsPanel {
           <b>${label}</b>
           ${showOwner ? html`<small class="owner">${ownerIcon(key)}${owner}</small>` : nothing}
         </span>
-        <span class="values"><span><span class="compact-label">Base </span>${base}</span><span class="to">→</span>
+        <span class="values">${overview ? nothing : html`<span><span class="compact-label">Base </span>${base}</span><span class="to">→</span>`}
           <strong><span class="compact-label">Live </span>${live}</strong></span>
-        <span class="arrow" aria-hidden="true">${open ? '▴' : '▾'}</span>
-        ${range || status ? html`<small class="status">${range ? 'Range ' + range.min + '–' + range.max : ''}
-          ${range && status ? ' · ' : ''}${status}</small>` : nothing}
+        <span class="arrow" aria-hidden="true">${overview ? '›' : open ? '▴' : '▾'}</span>
+        ${status ? html`<small class="status">${status}</small>` : nothing}
       </button>
       <button class="remove route-key" aria-label=${'Remove ' + label + ' connection'} @click=${() => this.unmap(key)}>×</button>
       ${open ? html`<div class="edit">
@@ -182,11 +201,13 @@ export class InputTargets extends SettingsPanel {
   }
   protected override render() {
     const keys = this.keys()
+    const overview = this.overview
+    if (overview && this.expanded && keys.includes(this.expanded)) return this.detail(this.expanded)
     const name = signalName(this.lane,this.chain?.mode)
     const { level } = reading(this.chain,this.lane,this.base)
     this.shownLevel = Math.round((level ?? -1) * 100)
     const canMap = !this.savedOnly && (!this.inputOnly || !!this.chain?.mode)
-    const canChoose = this.origin === undefined && !this.inputOnly
+    const canChoose = overview
     const choosing = canChoose && (this.choosing ?? !keys.length)
     if (!canMap && !keys.length) return nothing
     return html`<div class="route-panel matrix-case">
@@ -214,10 +235,10 @@ export class InputTargets extends SettingsPanel {
           </button>
         </div>
       ` : nothing}
-      ${keys.length ? html`<div class="connections" role="group" aria-label="Sidechain mappings">
+      ${keys.length ? html`<div class="connections" ?data-overview=${overview} role="group" aria-label="Sidechain mappings">
         <div class="headings" aria-hidden="true">
-          <span>Source → Envelope</span><span>Amount</span>
-          <span class="dial-head">Dial<span class="values"><span>Base</span> → <span>Live</span></span></span>
+          <span>${overview ? 'Source' : 'Source → Envelope'}</span><span>Amount</span>
+          <span class="dial-head">${overview ? 'Destination' : 'Dial'}<span class="values">${overview ? nothing : html`<span>Base</span> → `}<span>Live</span></span></span>
         </div>
         ${repeat(keys, key => key, key => this.row(key))}
       </div>` : html`<small class="hint">Press Map, then click a dial or slider in any app.</small>`}
