@@ -7,6 +7,7 @@ import { shroomzKeys } from './shroomz-settings'
 
 export const shroomzApp = defineApp({
   id: 'shroomz',
+  windowLayout: 'illustrated',
   group: 'World',
   element: 'shroomz-studio',
   opaque: true,

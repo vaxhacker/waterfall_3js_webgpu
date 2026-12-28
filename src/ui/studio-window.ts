@@ -1,3 +1,4 @@
+import { definitionOf } from './apps'
 import { isInstrument } from './instrument-catalog'
 import { appIcon } from './app-activity'
 import './suno-mark'
@@ -40,6 +41,15 @@ export class StudioWindow extends LitElement {
     this.addEventListener('pointermove', (event) => {
       if (this.hidden) event.stopImmediatePropagation()
     }, { capture: true })
+  }
+
+  // Like WindowSize, resolve from the permanent id when the frame connects.
+  // Editors opened outside the main shell use the same layout.
+  override connectedCallback() {
+    super.connectedCallback()
+    const layout = definitionOf(this.id)?.windowLayout
+    if (layout) this.setAttribute('data-layout', layout)
+    else this.removeAttribute('data-layout')
   }
 
   protected override firstUpdated() {

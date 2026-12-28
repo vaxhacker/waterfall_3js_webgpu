@@ -12,9 +12,13 @@
   /* Keep the toolbar and Explorer free to the right. */
   left: max(8px, 100vw - max(310px, var(--desk-reserve, 0px)) - 950px);
 }
-:host(:is(#frondz, #shroomz, #fathomz, #mudd, #toxic, #oldgrowth)) {
+:host([data-layout='illustrated']) {
   --window-height: min(var(--window-preferred-height), 100dvh - 16px);
   top: clamp(8px, (100dvh - var(--window-preferred-height)) / 2, 60px);
+  /* Only an open window stretches. Folding leaves the title bar. */
+  & section:has(#content:not([hidden])) { height: var(--window-height); }
+  & #content:not([hidden]) { flex: 1; padding: 0; overflow-x: hidden; }
+  & ::slotted(instrument-view) { display: grid; min-height: 100%; }
 }
 
 /* The surgery stands to the right, like MOSS, with the bar in view where there is room. */
@@ -47,17 +51,9 @@
   }
 }
 
-/* Only open windows stretch. The hidden content must leave just a title
-   bar. The slot and #content are both owned by StudioWindow. */
-:host(:is(#frondz, #shroomz, #fathomz, #mudd, #toxic, #oldgrowth, #openwide, #pelt)) {
-  & section:has(#content:not([hidden])) { height: var(--window-height); }
-  & #content:not([hidden]) { flex: 1; padding: 0; overflow-x: hidden; }
-  & ::slotted(instrument-view) { display: grid; min-height: 100%; }
-}
-
 /* Keep the falls visible beside these cases, or above them on a phone.
    Each face also reads --case-top to fit its drawing inside the window. */
-:host(:is(#flood, #icicle, #spheres)) {
+:host([data-layout='side']) {
   --window-width: min(50vw, 640px);
   --case-top: clamp(8px, 100dvh - 818px, 72px);
   --window-height: calc(100dvh - var(--case-top) - 10px);
@@ -65,7 +61,7 @@
   top: var(--case-top);
 }
 @media (width < 780px) and (orientation: portrait), (width < 568px) {
-  :host(:is(#flood, #icicle, #spheres)) {
+  :host([data-layout='side']) {
     --window-width: 100vw;
     --case-top: clamp(16dvh, 100dvh - 625px, 26dvh);
     left: 8px;
@@ -77,7 +73,7 @@
 :host(#beatdevil) { --window-width: 456px; }
 :host(#wf33) { --window-width: 820px; }
 :host(#leakypipe) { --window-width: 620px; }
-:host(.instrument:is(#flood, #icicle, #spheres, #puremoods, #beatdevil, #wf2080, #wf33, #leakypipe)) #content {
+:host(.instrument:is([data-layout='side'], [data-layout='flush'])) #content {
   padding: 0;
   border-top: 0;
 }

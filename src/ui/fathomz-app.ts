@@ -7,6 +7,7 @@ import { fathomzKeys } from './fathomz-settings'
 
 export const fathomzApp = defineApp({
   id: 'fathomz',
+  windowLayout: 'illustrated',
   group: 'World',
   element: 'fathomz-studio',
   opaque: true,

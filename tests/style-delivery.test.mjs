@@ -41,9 +41,22 @@ test('simple controls import no glass, window or desktop rules', async () => {
   })
   const names = Object.keys(metafile.inputs).filter(name => name.endsWith('.css'))
   for (const file of ['focus', 'base', 'key-focus', 'choice-group', 'span-slider'])
-    assert.ok(names.includes('src/ui/styles/' + file + '.css'), file)
+    assert.ok(names.includes(`src/ui/styles/${file}.css`), file)
   for (const file of ['glass', 'desktop', 'text-desktop', 'workstations', 'studio-window', 'instrument-windows'])
-    assert.ok(!names.includes('src/ui/styles/' + file + '.css'), file)
+    assert.ok(!names.includes(`src/ui/styles/${file}.css`), file)
+})
+
+test('registering a window layout keeps the illustrated editors behind the studio loader', async () => {
+  const { metafile } = await build({
+    entryPoints: ['src/ui/studio-window.ts'], bundle: true, write: false, plugins: [litStyles],
+    metafile: true, loader: { '.webp': 'dataurl', '.wgsl': 'text', '.bin': 'empty' },
+  })
+  const names = Object.keys(metafile.inputs)
+  assert.ok(names.includes('src/ui/styles/instrument-windows.css'))
+  for (const id of ['shroomz', 'fathomz', 'mudd', 'toxic']) {
+    assert.ok(names.includes(`src/ui/${id}-app.ts`), id)
+    assert.ok(!names.some(path => path.startsWith(`src/ui/instruments/${id}/`)), id)
+  }
 })
 
 test('startup takes shared CSS once, the instrument import and other lazy sheets stay separate', async () => {
@@ -72,7 +85,7 @@ test('startup takes shared CSS once, the instrument import and other lazy sheets
   assert.equal(Object.values(groups).flat().length, Object.keys(metafile.outputs).length)
   for (const [key, name] of Object.entries({ startup: 'base', instruments: 'studio-window', other: 'ab-slider' })) {
     const sheets = groups[key].flatMap(file => file.sheets)
-    assert.deepEqual(sheets.filter(sheet => sheet.name.endsWith('.css')).map(sheet => sheet.name), ['src/ui/styles/' + name + '.css'])
+    assert.deepEqual(sheets.filter(sheet => sheet.name.endsWith('.css')).map(sheet => sheet.name), [`src/ui/styles/${name}.css`])
     assert.equal(sheets.filter(sheet => sheet.name.startsWith('lit-styles:')).length, key === 'startup' ? 1 : 0)
     assert.equal(totals[key], sheets.reduce((sum, sheet) => sum + sheet.bytes, 0))
     assert.ok(totals[key] > 0)

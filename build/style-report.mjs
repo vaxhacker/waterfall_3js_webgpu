@@ -41,5 +41,5 @@ export async function recordStyles(metafile, cover, detail) {
   for (const file of Object.values(report.groups).flat())
     file.gzipScriptBytes = gzipSync(await readFile(file.path)).length
   await mkdir('.cache', { recursive: true })
-  await writeFile('.cache/style-report.json', JSON.stringify(report, null, 2) + '\n')
+  await writeFile('.cache/style-report.json', `${JSON.stringify(report, null, 2)}\n`)
 }

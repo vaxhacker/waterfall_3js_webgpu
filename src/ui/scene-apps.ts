@@ -47,6 +47,7 @@ export const sceneApps = [
   cliffzApp,
   defineApp({
     id: 'oldgrowth',
+    windowLayout: 'illustrated',
     group: 'World',
     element: 'old-growth-studio',
     keys: oldGrowthKeys,
@@ -55,6 +56,7 @@ export const sceneApps = [
   }),
   defineApp({
     id: 'pelt',
+    windowLayout: 'illustrated',
     group: 'World',
     element: 'pelt-studio',
     opaque: true,

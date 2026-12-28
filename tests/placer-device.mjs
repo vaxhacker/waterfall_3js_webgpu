@@ -7,7 +7,7 @@ import { litStyles } from '../build/styles.mjs'
 
 const { outputFiles } = await build({
   stdin: { resolveDir: process.cwd(), contents: `
-    import './src/ui/shroomz'
+    import './src/ui/instruments/shroomz/shroomz'
     import './src/ui/spheres-studio'
     import './src/ui/hush'
     import './src/ui/tinsel'
