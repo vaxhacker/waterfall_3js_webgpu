@@ -28,6 +28,8 @@ Select a channel by name in Mixer. The rack reads from top to bottom. Opening an
 | Spectral delay | Set eight delay times from bass to treble. Spread alternates the bands between ears. |
 | Dotted echo, Stereo trails | Use a dotted eighth repeat or unequal crossing delays on a single strip. |
 | Overdrive | Saturate one channel and filter the new harmonics. |
+| [RIPTIDE](RIPTIDE-MISTBANK.md#riptide) | Keep bass clean, drive a resonant band through a germanium pair and filter the harmonics. |
+| [MISTBANK](RIPTIDE-MISTBANK.md#mistbank) | Set the early walls and the moving tail independently. Duck both behind the dry attack. |
 | Peak limiter | Limit sample peaks at this point in the chain. The final Master protection stays in place. |
 
 **Saved scenes.** Older scenes without an explicit order use Tape → EQ → Glue, then Bitcrusher on Master. Its saved device ID remains `Converter`. The editor shows the configured and modulated effects. The first rack edit stores the visible order in `effectChains`. An explicit `[]` leaves only the fixed stages.

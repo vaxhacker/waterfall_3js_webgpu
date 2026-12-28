@@ -8,6 +8,8 @@ import { fumarole, ventFields, type VentKey } from './fumarole-design'
 import { audiowarmer, warmFields, type WarmKey } from './audiowarmer-catalog'
 import { converter, converterKeys, type ConverterDesign } from './converter-design'
 import { color, colorFields, colorLabels, colorNames, isColor, type ColorEffect, type ColorKey } from './color-catalog'
+import { riptide, riptideFields } from './riptide-design'
+import { mistbank, mistbankFields } from './mistbank-design'
 import { gate, gateFields, type GateKey } from './gate-design'
 import { glue, type GlueDesign } from './glue-design'
 import { reverbDefaults, reverbControls, reverbAdvice } from './reverb-design'
@@ -17,7 +19,7 @@ import type { ToneField } from './strip-eq'
 
 export type ChannelId = Bus | TapeReturn
 export type TrackId = ChannelId | 'Master'
-export type Processor = ColorEffect | 'EQ' | 'Glue' | 'Tape' | 'Reverb' | 'BLKH0LE' | SpaceEffect | 'FUMAR0LE' | 'AUDIOWARMER' | 'Gate' | 'Converter'
+export type Processor = ColorEffect | 'RIPTIDE' | 'MISTBANK' | 'EQ' | 'Glue' | 'Tape' | 'Reverb' | 'BLKH0LE' | SpaceEffect | 'FUMAR0LE' | 'AUDIOWARMER' | 'Gate' | 'Converter'
 export type OutputKey = keyof Tuning<'audio'>
 type DeckKey = keyof Pick<TapeDesign, 'audioTapeMix' | 'audioTapeBypass' | `audioTape${keyof TapeHead}`>
 type MasterKey = keyof ConverterDesign | OutputKey | keyof GlueDesign | DeckKey
@@ -32,7 +34,7 @@ const roomControls = { ...reverbControls, ...blend.controls }
 const roomAdvice = { ...reverbAdvice, ...blend.advice }
 export type ReverbKey = keyof typeof insertReverbDefaults
 /** Effects with settings of their own on every track, Master and both returns. */
-type LocalKey = ColorKey | ReverbKey | HoleKey | SpaceKey | VentKey | WarmKey | GateKey
+type LocalKey = keyof typeof riptide.defaults | keyof typeof mistbank.defaults | ColorKey | ReverbKey | HoleKey | SpaceKey | VentKey | WarmKey | GateKey
 export type DeviceKey = MasterKey | LocalKey
 
 // An old three-filter strip is the first shelf, third bell and sixth shelf
@@ -123,6 +125,8 @@ const create = (id: TrackId) => {
     for (const key of colorFields[effect]) bind(key, effect, color.defaults[key], color.controls[key], color.advice[key])
   }
   for (const key of gateFields) bind(key, 'Gate', gate.defaults[key], gate.controls[key], gate.advice[key])
+  for (const key of riptideFields) bind(key, 'RIPTIDE', riptide.defaults[key], riptide.controls[key], riptide.advice[key])
+  for (const key of mistbankFields) bind(key, 'MISTBANK', mistbank.defaults[key], mistbank.controls[key], mistbank.advice[key])
   return keys
 }
 const mappings = new Map<TrackId, KeyMap>()

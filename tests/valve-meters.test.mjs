@@ -10,7 +10,8 @@ const { outputFiles } = await build({
     resolveDir: process.cwd(),
     contents: ['tape-processor', 'converter-kernel', 'converter-processor', 'flight-processor', 'color-catalog',
       'space-insert', 'space-design', 'audiowarmer-processor', 'audiowarmer-catalog', 'strip-worklet',
-      'vintage-room-processor', 'vintage-room-design'].map(name =>
+      'vintage-room-processor', 'vintage-room-design', 'riptide-design', 'riptide-processor',
+      'mistbank-design', 'mistbank-processor'].map(name =>
       `export * from './src/sim/${name}'`).join('\n') + "\nexport { valveTable } from './src/audio/quad-valve'\nexport { triode } from './src/audio/triode'",
   },
   bundle: true, format: 'esm', minify: true, platform: 'node', target: 'es2022', write: false,
@@ -61,6 +62,10 @@ const units = [
     { ...m.color.defaults, audioFlightBank: 1, audioFlightValve: 1, audioFlightGrid: 24, audioFlightMix: 100, audioTempo: 120 },
     undefined, [1], m.flightReadings],
   ['AUDIOWARMER', m.warmSource(), { ...m.audiowarmer.defaults, audioWarmValve: 2, audioWarmGrid: 24 }, undefined, [2], 8],
+  ['RIPTIDE', m.riptideSource('test-riptide'), { ...m.riptide.defaults,
+    audioRipValve: 1, audioRipGrid: 24, audioTempo: 120 }, undefined, [1], m.riptideReadings],
+  ['MISTBANK', m.mistbankSource('test-mistbank'), { ...m.mistbank.defaults,
+    audioMistValve: 2, audioMistGrid: 24, audioTempo: 120 }, undefined, [2], m.mistbankReadings],
   ['SPACEDUB', m.dubSource(), {
     ...m.spaceDefaults, audioDubModel: 2, audioEchoTime: 25, audioEchoClock: 0, audioEchoMode: 0, audioTempo: 120,
     audioEchoRecordValve: 2, audioEchoPlayValve: 1, audioEchoTubePre: 24, audioEchoTubePost: 12,

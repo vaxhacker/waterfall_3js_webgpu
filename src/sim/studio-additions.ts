@@ -1,3 +1,5 @@
+import { mistbankFields } from './mistbank-design'
+import { riptideFields } from './riptide-design'
 import { echoReel } from './echo-reel-design'
 import { vintageRoom } from './vintage-room-design'
 import { warmStation } from './audiowarmer-catalog'
@@ -12,7 +14,7 @@ import { tape, tapeIds, tapeKey, tapeStation } from './tape-design'
 const tapeFields = Object.keys(tapeStation) as (keyof typeof tapeStation)[]
 const direct = { ...tape.defaults, ...converter.defaults, ...vintageRoom.defaults }
 export const studioAdditions = new Map<string, number>()
-function register(keys: string[]) {
+function register(keys: readonly string[]) {
   const fields = new Set(keys)
   for (const [key, value] of Object.entries(direct)) if (fields.has(key)) studioAdditions.set(key, value)
   for (const [key, value] of Object.entries(insertDefaults)) {
@@ -27,6 +29,8 @@ const firstBank = studioAdditions.size
 register(Object.keys(warmStation))
 register(Object.keys(vintageRoom.defaults))
 register(Object.keys(echoReel.defaults))
+register(riptideFields)
+register(mistbankFields)
 
 /** Save the same two banks in the same order for controls and scene values. */
 export function studioBanks(table: object) {

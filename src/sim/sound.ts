@@ -27,7 +27,7 @@ export type RackAudio = Pick<FallsAudio,
   'readTick' | 'readStep' | 'readVoice' | 'playVoice' | 'beginVoice' |
   'holdGrain' | 'grainMeter' | 'readField' | 'meterLevels' | 'clearTail' |
   'insert' | 'tapeMeter' | 'tapMeter' | 'roomValves' | 'ping' | 'hole' | 'glue' | 'eqScope' |
-  'sampleRate' | 'limiter' | 'converter' | 'vent' | 'flight' | 'warmth' | 'gate' | 'resonator' | 'dub'> & {
+  'sampleRate' | 'limiter' | 'converter' | 'vent' | 'studioEffect' | 'flight' | 'warmth' | 'gate' | 'resonator' | 'dub'> & {
     /** A scoped deck can see a different scene and listener from the main view. */
     readonly area?: AreaResponse | undefined
   }
@@ -78,6 +78,7 @@ export class FallsAudio {
       resonator: id => id === 'Master' ? this.resonator(id) : deck()?.insert(id)?.resonator,
       hole: id => id === 'Master' ? this.hole(id) : deck()?.insert(id)?.hole,
       vent: id => id === 'Master' ? this.vent(id) : deck()?.insert(id)?.vent,
+      studioEffect: (id, name) => id === 'Master' ? this.studioEffect(id, name) : deck()?.insert(id)?.studioEffect(name),
       flight: id => id === 'Master' ? this.flight(id) : deck()?.insert(id)?.flight,
       warmth: id => id === 'Master' ? this.warmth(id) : deck()?.insert(id)?.warmth,
       gate: id => id === 'Master' ? this.gate(id) : deck()?.insert(id)?.gate,
@@ -141,6 +142,10 @@ export class FallsAudio {
   vent(id: TrackId) {
     if (this.state !== 'running') return
     return id === 'Master' ? this.studio?.vent : this.studio?.insert(id)?.vent
+  }
+  studioEffect(id: TrackId, name: 'RIPTIDE' | 'MISTBANK') {
+    if (this.state !== 'running') return
+    return id === 'Master' ? this.studio?.studioEffect(name) : this.studio?.insert(id)?.studioEffect(name)
   }
   flight(id: TrackId) {
     if (this.state !== 'running') return

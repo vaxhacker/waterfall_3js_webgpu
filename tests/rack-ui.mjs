@@ -335,6 +335,8 @@ export async function checkRack(page) {
       ['Comb', 'space-device'],
       ['FUMAR0LE', 'fumarole-device'],
       ['AUDIOWARMER', 'audiowarmer-device'],
+      ['RIPTIDE', 'riptide-device'],
+      ['MISTBANK', 'mistbank-device'],
       ['Gate', 'gate-device'],
       ['Converter', 'converter-device'],
       ['TURBULENCE', 'color-device'],

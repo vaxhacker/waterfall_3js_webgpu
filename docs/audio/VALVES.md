@@ -43,7 +43,7 @@ Start with a 12AX7. Play a few separated hits, increase Grid until the current p
 
 Each meter observes the selected circuit and discards unavailable, invalid or mismatched readings. The display returns to Idle on bypass or stop. The original path has no valve. A hidden strip stops asking for readings. Tape and Bitcrusher stop live reports within 400 ms of their last request. Offline measurement keeps its continuous reports.
 
-Run `node --test tests/valve-meters.test.mjs` to compare identical input with and without readers on all six processors.
+Run `node --test tests/valve-meters.test.mjs` to compare identical input with and without readers on all eight processors, including [RIPTIDE and MISTBANK](RIPTIDE-MISTBANK.md).
 
 ## Magnetic recording
 
