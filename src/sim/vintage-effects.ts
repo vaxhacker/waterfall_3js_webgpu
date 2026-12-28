@@ -63,6 +63,8 @@ export function deviceControls(name: RackEffect) {
     AUDIOWARMER: 'Warm',
     BLKH0LE: 'Hole',
     FUMAR0LE: 'Vent',
+    RIPTIDE: 'Rip',
+    MISTBANK: 'Mist',
   } as const
   const wet = name === 'Gate' ? undefined : (`audio${stems[name]}Mix` as const)
   return [`audio${stems[name]}Bypass`, wet] as const

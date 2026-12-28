@@ -841,8 +841,12 @@ test('rack boards follow authored device addresses and reject invalid track, pro
     for (const name of m.availableEffects(id)) {
       const [power, mix] = m.deviceControls(name)
       if (!(name === 'Tape' && ['TapeA', 'TapeB'].includes(id))) {
-        assert.ok(k[power] in m.defaults, id + ' ' + power)
-        if (mix) assert.ok(k[mix] in m.defaults, id + ' ' + mix)
+        for (const control of mix ? [power, mix] : [power]) {
+          const address = k[control]
+          assert.ok(address in m.defaults, id + ' ' + control)
+          // Master still has its original unprefixed controls.
+          if (address !== control) assert.deepEqual(m.insertOwners.get(address), { id, device: name, key: control })
+        }
       }
       const raw = { [id]: { [name]: unit(models[1]) } }
       assert.deepEqual(m.readVintageFX(raw), raw)
