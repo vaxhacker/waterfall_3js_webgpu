@@ -1,48 +1,18 @@
-import { movingRegions, watchRegions } from './meter-regions'
-import { type Bounds, regionMargins, windowRegions } from './window-regions'
+import { MeterRegions } from './meter-regions'
+import { type Region, viewportRegions, windowRegions } from './window-regions'
 
 const desks = new WeakMap<ShadowRoot, ReturnType<typeof desk>>()
 
-type Clip = { margin: string; moving?: ReturnType<typeof movingRegions>; frame?: number }
-const clips = new WeakMap<Element, Clip>()
+const clips = new WeakMap<Element, MeterRegions>()
+const viewportMeters = new MeterRegions()
 type Layer = { box: DOMRect; el: HTMLElement }
 type Frost = (boxes: readonly DOMRect[], blur: number, radius: number) => readonly DOMRect[] | undefined
 
-function clearClip(el: Element) {
-  const frame = clips.get(el)?.frame
-  if (frame !== undefined) cancelAnimationFrame(frame)
-  clips.delete(el)
-}
-
-function followMotion(el: Element, clip: Clip, areas: readonly Bounds[]) {
-  const watch = movingRegions(areas)
-  // A style change can queue a stack update for the following frame.
-  // Give it two quiet frames before restoring the scrolling observers.
-  let quiet = 2
-  const settle = () => {
-    if (quiet-- > 0) {
-      clip.frame = requestAnimationFrame(settle)
-      return
-    }
-    clips.set(el, { margin: clip.margin })
-    el.dispatchEvent(new Event('coveragechange'))
-  }
-  // Windows with no meters need neither an observer nor a timer.
-  clip.moving = (host, change) => {
-    clip.frame ??= requestAnimationFrame(settle)
-    return watch(host, change)
-  }
-}
-
-function coverage(el: Element, covered: boolean, margin?: string, areas?: readonly Bounds[]) {
+function coverage(el: Element, covered: boolean, areas?: readonly Region[]) {
   const previous = clips.get(el)
-  if (el.hasAttribute('covered') === covered && previous?.margin === margin) return
-  if (previous) clearClip(el)
-  if (margin) {
-    const clip: Clip = { margin }
-    clips.set(el, clip)
-    if (previous && areas && margin.includes(',')) followMotion(el, clip, areas)
-  }
+  if (el.hasAttribute('covered') === covered && (areas ? previous?.matches(areas) : !previous)) return
+  if (areas) clips.set(el, new MeterRegions(areas, !!previous))
+  else clips.delete(el)
   el.toggleAttribute('covered', covered)
   el.dispatchEvent(new Event('coveragechange'))
 }
@@ -75,7 +45,7 @@ function desk(root: ShadowRoot) {
   function update() {
     frame = 0
     const covered = new Set<HTMLElement>()
-    const partial = new Map<HTMLElement, { inset: string; margin: string; areas: Bounds[] }>()
+    const partial = new Map<HTMLElement, { inset: string; areas: Region[] }>()
     const boxes: DOMRect[] = []
     let softness = 0, corner = 0
     if (windows.size > 0 && (windows.size > 1 || frost)) {
@@ -120,14 +90,14 @@ function desk(root: ShadowRoot) {
           const inset = opacity >= 1 || area <= 0 || area > 0.75 * box.width * box.height ? ''
             : [top - box.top, box.right - right, box.bottom - bottom, left - box.left]
               .map(d => Math.floor(d) + 'px').join(' ')
-          const areas = windowRegions(box, above.map(layer => layer.box), radius)
-          if (areas[0] === box) continue
-          const margin = regionMargins(areas, width, height)
-          if (!margin) {
+          const visible = windowRegions(box, above.map(layer => layer.box), radius)
+          if (visible[0] === box) continue
+          const areas = viewportRegions(visible, width, height)
+          if (!areas.length) {
             covered.add(el)
             continue
           }
-          partial.set(el, { inset, margin, areas })
+          partial.set(el, { inset, areas })
         }
       }
     }
@@ -138,8 +108,8 @@ function desk(root: ShadowRoot) {
     if (glass) {
       const viewport = { left: 0, top: 0, right: innerWidth, bottom: innerHeight }
       const openings = bounds && glass.hasAttribute('active') ? windowRegions(viewport, bounds, corner) : [viewport]
-      const margin = openings[0] === viewport ? undefined : regionMargins(openings, innerWidth, innerHeight)
-      coverage(glass, !openings.length, margin, openings)
+      const areas = openings[0] === viewport ? undefined : viewportRegions(openings, innerWidth, innerHeight)
+      coverage(glass, !openings.length, areas)
     }
     for (const el of windows) {
       const edge = partial.get(el)
@@ -148,7 +118,7 @@ function desk(root: ShadowRoot) {
         if (backdrop.hidden !== !edge?.inset) backdrop.hidden = !edge?.inset
         if (backdrop.style.inset !== (edge?.inset ?? '')) backdrop.style.inset = edge?.inset ?? ''
       }
-      coverage(el, covered.has(el), edge?.margin, edge?.areas)
+      coverage(el, covered.has(el), edge?.areas)
     }
   }
   let watching = false
@@ -197,7 +167,7 @@ function desk(root: ShadowRoot) {
       attributes.disconnect()
       resize.unobserve(el)
       windows.delete(el)
-      clearClip(el)
+      clips.delete(el)
       el.removeAttribute('covered')
       observe()
     }
@@ -260,7 +230,7 @@ export function watchMeter(host: HTMLElement, change: (visible: boolean, fractio
       report(false, 0)
     } else {
       const clip = panel && clips.get(panel)
-      retire = clip?.moving ? clip.moving(host, report) : watchRegions(host, clip?.margin, report)
+      retire = (clip ?? viewportMeters).watch(host, report)
     }
   }
   panel?.addEventListener('coveragechange', sync)

@@ -153,7 +153,11 @@ The [hold directive](../../src/ui/hold-action.ts) separates selecting a tool fro
 
 [WindowController](../../src/ui/window-controller.ts) keeps the open editors in order and returns the keyboard on close. Its `show` method gives a caller the panel and a `current()` check for that visit. Check again after waiting for the editor. A new visit can reuse the same element. Pointer and focus events go through `raise`. The shell supplies the tool buttons, probe behavior and launch effects. [JumpLine](../../src/ui/jump-line.ts) orders setting requests while each editor owns its own controls.
 
-[Window motion](../../src/ui/window-motion.ts) registers desktop panels with [the stack](../../src/ui/window-stack.ts). A [single blurred presentation](../../src/ui/studio-glass.ts) can cover the open windows. Sampling a color clears that layer. Waterfall Designer can offload [filament drawing](../../src/ui/designer-raster.ts) while the main thread owns projection and picking. See [the measurements](../reviews/FIELD-GUIDE-32.md#window-cost).
+[Window motion](../../src/ui/window-motion.ts) registers each desktop panel with [the stack](../../src/ui/window-stack.ts). The first drag movement measures the floating panel. The panel and viewport resize handlers invalidate those limits. The stack reads the panel bounds in paint order and uses [window regions](../../src/ui/window-regions.ts) to find the exposed rectangles. A [single blurred presentation](../../src/ui/studio-glass.ts) can cover the open windows. Sampling a color clears that layer.
+
+Use `watchMeter` for a display that can rest behind another window. Call its release function when the display disconnects. [MeterRegions](../../src/ui/meter-regions.ts) shares one observer across a panel's displays while multiple edges move. After two quiet frames it restores per-edge observers so scrolling the panel can reveal a display. Releasing the last display cancels that pending work. The [region tests](../../tests/window-regions.test.mjs) exercise the switch and the [drag check](../../tests/window-drag.mjs) covers scrolling and resizing in Chrome.
+
+Waterfall Designer can offload [filament drawing](../../src/ui/designer-raster.ts) while the main thread owns projection and picking. See [the measurements](../reviews/FIELD-GUIDE-32.md#window-cost).
 
 ## Sound and sidechain
 
