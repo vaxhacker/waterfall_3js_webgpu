@@ -8,7 +8,7 @@ import { build } from 'esbuild'
 import { creek } from './felis-study/creek.mjs'
 
 const root = process.argv[2] ?? '.cache/felis-bank'
-const dir = join(root, 'drink09')
+const dir = join(root, 'drink10')
 await mkdir(dir, { recursive: true })
 const { outputFiles: [file] } = await build({
   stdin: {
@@ -20,7 +20,9 @@ const { outputFiles: [file] } = await build({
 })
 const { Plate, drawDrink, drinkDuration, drinkPose, touchAt, lapCount } =
   await import('data:text/javascript;base64,' + Buffer.from(file.contents).toString('base64'))
-const fps = 48, total = drinkDuration * fps, start = total / 2
+// Sample at the middle of each exposure. All seven contacts land on
+// exact samples even though each quarter second spans an odd 15 frames.
+const fps = 60, total = drinkDuration * fps, start = Math.floor(total / 2)
 const events = Array.from({ length: lapCount }, (_, i) => {
   const time = touchAt(i), { cat, tip } = drinkPose(time)
   return { time, x: cat.travel + tip.x, z: tip.z }
@@ -39,18 +41,19 @@ async function capture(name) {
     '-nostdin', '-loglevel', 'error', '-n', '-f', 'rawvideo', '-pixel_format', 'rgba',
     '-video_size', w + 'x' + h, '-framerate', String(fps), '-threads', '1', '-i', 'pipe:0',
     '-filter_threads', '1', '-c:v', 'libx264', '-threads', '1', '-preset', 'veryfast', '-crf', '15',
-    '-g', '12', '-pix_fmt', 'yuv420p', '-an', '-movflags', '+faststart', join(dir, name + '.mp4'),
+    '-g', '15', '-pix_fmt', 'yuv420p', '-an', '-movflags', '+faststart', join(dir, name + '.mp4'),
   ], { stdio: ['pipe', 'ignore', 'inherit'] })
   const done = once(encoder, 'close')
   let failure
   encoder.stdin.on('error', e => { failure = e })
   for (let i = close ? start : 0; i < total; i++) {
     if (failure || encoder.exitCode !== null) break
-    const f = drawDrink(plate, i / fps, close)
+    const t = (i + .5) / fps
+    const f = drawDrink(plate, t, close)
     const { cat } = f
     creek(plate, f, events)
     clip[name].push({
-      t: i / fps, travel: round(cat.travel), rib: round(cat.rib.y), chin: round(f.mouth.y - f.waterLevel),
+      t, travel: round(cat.travel), rib: round(cat.rib.y), chin: round(f.mouth.y - f.waterLevel),
       gap: round(f.tip.y - f.waterLevel), tip: screen(f.tip), lip: screen(f.mouth),
       feet: cat.legs.map(l => ({
         contact: l.planted, x: round(l.foot.x + cat.travel), y: round(l.foot.y), z: round(l.foot.z),
@@ -59,7 +62,7 @@ async function capture(name) {
     })
     const pixels = Buffer.from(plate.pixels)
     if (!encoder.stdin.write(pixels)) await once(encoder.stdin, 'drain')
-    if (i % 24 === 0) console.log(name, i, new Date().toISOString())
+    if (i % 30 === 0) console.log(name, i, new Date().toISOString())
   }
   encoder.stdin.end()
   const [code] = await done
@@ -77,6 +80,6 @@ await build({
 })
 const data = await readFile(join(dir, 'frames.json'), 'utf8')
 const html = await readFile('tests/felis-study/drink.html', 'utf8')
-const previous = await readFile(join(root, 'Motion.html'), 'utf8').then(() => true, () => false)
-const viewer = previous ? html.replace('href="Motion.html" hidden', 'href="Motion.html"') : html
-await writeFile(join(root, 'Drink.html'), viewer.replace('CLIP_DATA', data))
+const previous = await readFile(join(root, 'Drink.html'), 'utf8').then(() => true, () => false)
+const viewer = previous ? html.replace('href="Drink.html" hidden', 'href="Drink.html"') : html
+await writeFile(join(root, 'Smooth.html'), viewer.replace('CLIP_DATA', data))

@@ -3,17 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>FELIS 09 · At the water’s edge</title>
+<title>FELIS 10 · At the water’s edge</title>
 <style>
 *{box-sizing:border-box}
 :root{color-scheme:dark;--line:#334546;--ink:#f6f1e4;--muted:#b8cbc9;--mint:#ace5ce;--amber:#f4c990;background:#0a1517;color:var(--ink);font:15px/1.48 system-ui,sans-serif}
 body{margin:0 auto;padding:0 clamp(14px,3vw,50px) 25px;max-width:1680px}
 header,nav,footer,.flex,.transport,.bar,.tag{display:flex;align-items:center;gap:12px}
+a{color:var(--mint);text-underline-offset:4px}
 nav{padding:17px 0;border-bottom:1px solid var(--line);color:var(--muted);font-size:13px;letter-spacing:.11em}
 nav b{color:var(--ink);letter-spacing:.29em;font-size:16px}nav a{letter-spacing:normal;font-size:14px}
 header{padding:clamp(14px,2.2vh,26px) 0;justify-content:space-between;flex-wrap:wrap}
 h1,h2,p{margin:0}h1{font:normal clamp(33px,3.25vw,55px)/1.1 Georgia,serif;letter-spacing:-.028em}
-.grow{margin-right:auto}a{color:var(--mint);text-underline-offset:4px}a:hover{color:white}
+.grow{margin-right:auto}a:hover{color:white}
 button,select{min-height:39px;border-radius:6px;font:inherit;cursor:pointer;background:#132629;border:1px solid #445c5c;color:var(--ink);padding:7px 13px}
 button:hover,select:hover{background:#284141}
 button:focus-visible,select:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(--amber);outline-offset:3px}
@@ -23,7 +24,7 @@ main{display:grid;grid-template-columns:minmax(0,1fr) clamp(255px,22vw,318px);ga
 .stage{aspect-ratio:16/9;position:relative;isolation:isolate;overflow:hidden;border-radius:10px;background:#101e22;box-shadow:0 0 0 1px #354847}
 video,#overlay{position:absolute;width:100%;height:100%;inset:0}
 video{object-fit:contain}#overlay{pointer-events:none}
-[hidden]{display:none!important}
+[hidden]{display:none}
 #failure{position:absolute;inset:40% 10% auto;text-align:center;padding:10px;background:#0a1517}
 .transport{gap:9px;flex-wrap:wrap}#play{width:87px}.bar{gap:15px;padding:15px 0 11px;font:13px ui-monospace,monospace;color:var(--muted)}
 #current{color:var(--ink)}#scrub{flex:1;min-width:40px;accent-color:var(--mint);cursor:pointer;margin:0;height:25px}
@@ -49,21 +50,29 @@ details{margin-top:20px;border-block:1px solid var(--line);padding:14px 0}summar
 details p{color:var(--muted);font-size:14px;max-width:94ch;margin:12px 0}
 @media(min-width:1460px) and (max-height:895px){body{max-width:1490px}nav{padding:12px 0}header{padding:14px 0}h1{font-size:39px}}
 @media(max-height:790px) and (min-width:981px){body{max-width:1290px}header,nav{padding:10px 0}h1{font-size:36px}aside{gap:13px}#chapters button{padding-block:9px}}
-@media(max-width:980px){main{display:block}aside{display:grid;grid-template-columns:1fr 1fr;gap:15px 26px;padding-top:24px}aside section:first-child{grid-row:span 2}#chapters button{padding-block:9px}.transport{gap:7px}button,select{font-size:14px}#trace{height:57px}}
+@media(max-width:980px){main{display:block}aside{display:grid;grid-template-columns:1fr 1fr;gap:15px 26px;padding-top:24px}aside section:first-child{grid-row:span 2}.transport{gap:7px}button,select{font-size:14px}#chapters button{padding-block:9px}#trace{height:57px}}
 @media(max-width:640px){nav{font-size:11px;gap:8px}nav b{font-size:14px}nav a{font-size:13px}header{gap:13px}header .flex{width:100%;justify-content:space-between}aside{grid-template-columns:1fr}aside section:first-child{grid-row:auto}button,select{padding:7px 10px;font-size:14px}#count{font-size:12px}.bar{gap:8px}#chapters button{padding-block:9px}#paws{grid-template-columns:repeat(2,1fr)}#loop{margin-left:auto}#play{width:74px}}
 dialog{border-radius:10px;width:min(95vw,1060px);border:1px solid var(--line);padding:18px;background:#0b191b;color:var(--ink)}
 dialog::backdrop{background:#000b}
 dialog .flex{flex-wrap:wrap;gap:9px}
 #model{aspect-ratio:16/9;width:100%;height:auto;display:block;cursor:grab;touch-action:none;margin:12px 0;background:#132123;border-radius:6px}
 #model:active{cursor:grabbing}
-dialog input{flex:1;min-width:90px;width:100%;accent-color:var(--mint)}
+#inspector input{flex:1;min-width:90px;width:100%;accent-color:var(--mint)}
 dialog label{display:flex;flex:1;gap:12px;font-size:14px;align-items:center}
 dialog p{font-size:13px;color:var(--muted);margin-top:13px}
 @media(max-width:530px){dialog{padding:11px}dialog label{flex-basis:100%}dialog b{width:100%}dialog .flex{gap:6px}}
+#screens{display:grid;gap:12px}
+#screens .caption{position:absolute;top:9px;left:9px;background:#081617dc;color:var(--ink);padding:4px 9px;border-radius:5px;font:13px ui-monospace,monospace}
+#screens .revised{color:var(--mint)}
+main.pair{display:block}
+main.pair aside{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px;padding-top:24px}
+@media(min-width:800px){main.pair #screens{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:799px){main.pair aside{grid-template-columns:1fr 1fr}}
+@media(max-width:640px){main.pair aside{grid-template-columns:1fr;gap:18px}header .flex{gap:6px;flex-wrap:wrap}header button{padding-inline:8px}}
 </style>
 </head>
 <body>
-<nav><b>FELIS</b><span class="grow">/ 09</span><a id="previous" href="Motion.html" hidden>Stride study 08</a><a id="movie" href="drink09/wide.mp4" download>Save film ↓</a></nav>
+<nav><b>FELIS</b><span class="grow">/ 10</span><a id="previous" href="Drink.html" hidden>Original 09</a><a id="movie" href="drink10/wide.mp4" download>Save film ↓</a></nav>
 <header>
 <h1>At the water’s edge</h1>
 <div class="flex">
@@ -71,17 +80,25 @@ dialog p{font-size:13px;color:var(--muted);margin-top:13px}
 <button type="button" id="far" aria-pressed="true">Full body</button><button type="button" id="near" aria-pressed="false">Close-up</button>
 </fieldset>
 <button type="button" id="joints" aria-pressed="false">Joints</button>
+<button type="button" id="compare" aria-pressed="false" hidden>Compare 09</button>
 </div>
 </header>
 <main>
 <div>
-<div class="stage">
-<video id="wide" src="drink09/wide.mp4" muted playsinline preload="auto" aria-label="A spotted cat approaches a stream and lowers its head to drink"></video>
-<video id="closeup" src="drink09/close.mp4" muted playsinline preload="auto" hidden aria-label="The cat touches the water with its tongue and draws up a thin column of water"></video>
-<canvas id="overlay" width="1280" height="720" aria-hidden="true"></canvas>
-<div id="failure" role="alert" hidden>Keep the drink09 folder beside Drink.html and open this page in a browser that plays H.264 video.</div>
+<div id="screens">
+<div class="stage" id="original" hidden>
+<video id="old" muted playsinline aria-label="Original motion from study 09"></video>
+<span class="caption">09 · 48 fps</span>
 </div>
-<div class="bar"><output id="current">0.00 s</output><input type="range" min="0" max="299" value="0" id="scrub" aria-label="Frame"><span>6.25 s</span></div>
+<div class="stage">
+<video id="wide" src="drink10/wide.mp4" muted playsinline preload="auto" aria-label="A spotted cat approaches a stream and lowers its head to drink"></video>
+<video id="closeup" src="drink10/close.mp4" muted playsinline preload="auto" hidden aria-label="The cat touches the water with its tongue and draws up a thin column of water"></video>
+<canvas id="overlay" width="1280" height="720" aria-hidden="true"></canvas>
+<span class="caption revised" id="revised" hidden>10 · 60 fps</span>
+<div id="failure" role="alert" hidden>Keep the drink10 folder beside Smooth.html and open this page in a browser that plays H.264 video.</div>
+</div>
+</div>
+<div class="bar"><output id="current">0.00 s</output><input type="range" min="0" max="374" value="0" id="scrub" aria-label="Frame"><span>6.25 s</span></div>
 <div class="transport">
 <div class="group">
 <button type="button" id="back" class="step" aria-label="Previous frame">‹</button><button type="button" id="play">Play</button><button type="button" id="next" class="step" aria-label="Next frame">›</button>
@@ -97,12 +114,12 @@ dialog p{font-size:13px;color:var(--muted);margin-top:13px}
 <h2>Inspect a moment</h2>
 <div id="chapters">
 <button type="button" data-frame="0"><span>0.00</span>Approach</button>
-<button type="button" data-frame="84"><span>1.75</span>Raised paw</button>
-<button type="button" data-frame="111"><span>2.31</span>Last footfall</button>
-<button type="button" data-frame="141"><span>2.94</span>Weight shift</button>
-<button type="button" data-frame="186"><span>3.88</span>First lap</button>
-<button type="button" data-frame="188"><span>3.92</span>Water column</button>
-<button type="button" data-frame="284"><span>5.92</span>Swallow</button>
+<button type="button" data-frame="105"><span>1.75</span>Raised paw</button>
+<button type="button" data-frame="139"><span>2.31</span>Last footfall</button>
+<button type="button" data-frame="176"><span>2.94</span>Weight shift</button>
+<button type="button" data-frame="232" data-close><span>3.88</span>First lap</button>
+<button type="button" data-frame="235" data-close><span>3.93</span>Water column</button>
+<button type="button" data-frame="355"><span>5.92</span>Swallow</button>
 </div>
 </section>
 <section>
@@ -117,13 +134,13 @@ dialog p{font-size:13px;color:var(--muted);margin-top:13px}
 </aside>
 </main>
 <footer>
-<p class="grow">Use ← and → to step, Space to play or pause, and C to change cameras. Close-up starts as the muzzle approaches the water. Select First lap, then step twice to see the water rise.</p>
-<a href="drink09/frames.json" download>Frame data ↓</a>
+<p class="grow">Use ← and → to step, Space to play or pause, and C to change cameras. Close-up starts as the muzzle approaches the water. Select First lap, then step three frames to see the water rise.</p>
+<a href="drink10/frames.json" download>Frame data ↓</a>
 </footer>
 <details>
 <summary>How to read this study</summary>
-<p>Both cameras use the same procedural 3D cat at 48 frames per second. The full shot lasts 6.25 seconds. The close-up covers its second half. Time and frame numbers always use the full shot. Mint lines follow the cat’s right legs, amber the left. A short bar marks a planted foot. The close-up marker follows the tongue tip.</p>
-<p>The last step slows into a three-paw hold. The model keeps the supporting feet fixed while the shoulders drop. The height trace measures the upper lip relative to the pool. A planted paw is a contact constraint, not a measurement of force.</p>
+<p>Both cameras use the same procedural 3D cat at 60 frames per second. The cat steadies its gaze, lowers its muzzle 4 mm closer to the pool at contact and eases into the swallow. The full shot lasts 6.25 seconds. The close-up covers its second half. Time and frame numbers always use the full shot. Mint lines follow the cat’s right legs, amber the left. A short bar marks a planted foot. The close-up marker follows the tongue tip.</p>
+<p>The last step slows into a three-paw hold. The model keeps the supporting feet fixed while the shoulders drop. The height trace measures the upper lip relative to the pool. The dots mark where the model holds a paw still. They do not measure force.</p>
 <p>The seven laps follow a four-per-second rhythm informed by <a href="https://news.mit.edu/2010/cat-lapping-1112">MIT’s report on feline lapping</a>. The posture was also guided by a <a href="https://www.meowingtons.com/blogs/lolcats/fun-bengal-cat-facts">streamside Bengal photograph</a>. The animation, water surface, reflection and rocks are generated locally. The water column and ripples are timed visual effects. This is an isolated motion study with no connection to the running waterfall simulation.</p>
 </details>
 <dialog id="inspector" aria-labelledby="inspectTitle">
@@ -143,19 +160,51 @@ dialog p{font-size:13px;color:var(--muted);margin-top:13px}
 </div>
 <p>Drag to orbit. Step with the arrow keys. The gold line marks the bank edge, the blue lines mark the water level. Rig shows an illustrative skeleton.</p>
 </dialog>
-<script src="drink09/model.js"></script>
+<script src="drink10/model.js"></script>
 <script>
 'use strict'
 const $=id=>document.getElementById(id)
 const clip=CLIP_DATA
 const {fps,total,start}=clip
+$('scrub').max=total-1
 const chapters=Array.from(document.querySelectorAll('[data-frame]'))
 const tags=Array.from(document.querySelectorAll('[data-leg]'))
+for(const el of chapters)el.querySelector('span').textContent=clip.wide[Number(el.dataset.frame)].t.toFixed(3)
 const ctx=$('overlay').getContext('2d'),chart=$('trace').getContext('2d')
 let film=$('wide'),frame=0,show=false,loop=false
 const closeView=()=>film===$('closeup')
 const offset=()=>closeView()?start:0
 const pressed=(id,state)=>$(id).setAttribute('aria-pressed',String(state))
+// 09 and 10 share a clock, but their exposure times differ. On a pause
+// or seek use the closest original pose. During playback let both movies
+// run at native cadence and correct drift only when they lose sync.
+const old=$('old')
+old.addEventListener('error',()=>{if(comparing)$('compare').click();$('compare').hidden=true})
+let comparing=false
+$('compare').hidden=$('previous').hidden
+function align(){
+ if(!comparing){old.pause();return}
+ const src=closeView()?'drink09/close.mp4':'drink09/wide.mp4'
+ if(old.getAttribute('src')!==src)old.src=src
+ old.loop=loop
+ old.playbackRate=film.playbackRate
+ const first=closeView()?150:0
+ const sample=Math.max(first,Math.min(299,Math.round(clip.wide[frame].t*48)))
+ if(film.paused){
+  old.pause()
+  old.currentTime=(sample-first+.05)/48
+ }else{
+  old.currentTime=Math.max(0,film.currentTime+offset()/fps-first/48)
+  if(old.paused)old.play().catch(e=>{if(e.name!=='AbortError')film.pause()})
+ }
+}
+$('compare').onclick=()=>{
+ comparing=!comparing
+ document.querySelector('main').classList.toggle('pair',comparing)
+ $('original').hidden=$('revised').hidden=!comparing
+ pressed('compare',comparing)
+ align()
+}
 function path(points,color,width){
  ctx.strokeStyle=color;ctx.lineWidth=width;ctx.beginPath()
  points.forEach(([x,y],i)=>{if(i)ctx.lineTo(x*1280,y*720);else ctx.moveTo(x*1280,y*720)})
@@ -200,18 +249,22 @@ function trace(){
 function paint(i){
  frame=Math.min(total-1,Math.max(offset(),i))
  const f=closeView()?clip.close[frame-start]:clip.wide[frame]
- $('current').textContent=f.t.toFixed(2)+' s'
+ $('current').textContent=`${f.t.toFixed(3)} s`
  $('scrub').value=frame
- $('count').textContent=String(frame+1).padStart(3,'0')+' / '+total
- $('height').textContent=f.chin.toFixed(1)+' cm'
- $('supports').textContent=f.feet.filter(l=>l.contact).length+' / 4'
+ $('count').textContent=`${String(frame+1).padStart(3,'0')} / ${total}`
+ $('height').textContent=f.chin<3?`${(10*f.chin).toFixed(2)} mm`:`${f.chin.toFixed(1)} cm`
+ $('supports').textContent=`${f.feet.filter(l=>l.contact).length} / 4`
  for(const el of tags)el.classList.toggle('on',f.feet[Number(el.dataset.leg)].contact)
- $('tip').textContent=f.t<3.75?'Travel  ·  '+f.travel.toFixed(1)+' cm':f.t>=5.5?'Seven laps complete':'Lap '+Math.min(7,Math.floor((f.t-3.75)*4)+1)+' / 7  ·  '+(f.gap<.01?'Water contact':(f.gap*10).toFixed(1)+' mm above water')
- const chapter=frame<72?0:frame<111?1:frame<126?2:frame<180?3:frame>=266?6:frame>=186&&(frame-186)%12>=1&&(frame-186)%12<=4?5:4
+ const gap=f.gap<.01?'Water contact':`${(f.gap*10).toFixed(1)} mm above water`
+ const lap=Math.floor((f.t-3.75)*4)+1
+ $('tip').textContent=f.t<3.75?`Travel  ·  ${f.travel.toFixed(1)} cm`:f.t>=5.5?'Seven laps complete':`Lap ${lap} / 7  ·  ${gap}`
+ const lifting=clip.events.some(e=>f.t>e.time&&f.t<e.time+.1)
+ const chapter=f.t<1.5?0:f.t<2.31?1:f.t<2.625?2:f.t<3.75?3:f.t>=5.5?6:lifting?5:4
  chapters.forEach((el,j)=>{el.classList.toggle('now',j===chapter)})
  overlay(f);trace()
 }
 function sync(){
+ align()
  $('play').textContent=film.ended?'Replay':film.paused?'Play':'Pause'
  $('failure').hidden=!film.error
 }
@@ -229,7 +282,6 @@ function select(close){
  film.loop=loop
  pressed('near',close);pressed('far',!close)
  $('movie').href=film.getAttribute('src')
- sync()
 }
 function seek(i){
  film.pause()
@@ -246,11 +298,13 @@ function camera(close){
  if(running)play()
 }
 for(const v of [$('wide'),$('closeup')]){
- for(const name of ['play','pause','error','loadeddata','ended'])v.addEventListener(name,()=>{if(v===film)sync()})
- const tick=(now,meta)=>{
+ v.addEventListener('ended',()=>{if(v===film){paint(total-1);sync()}})
+ for(const name of ['play','pause','error','loadeddata'])v.addEventListener(name,()=>{if(v===film)sync()})
+ const tick=(_now,meta)=>{
   if(film===v&&!v.paused&&!v.seeking){
    const i=Math.floor((meta?meta.mediaTime:v.currentTime)*fps+.001)+offset()
    if(i!==frame)paint(i)
+   if(comparing&&!old.seeking&&Math.abs(old.currentTime-film.currentTime)>.05)align()
   }
   if(v.requestVideoFrameCallback)v.requestVideoFrameCallback(tick)
   else requestAnimationFrame(tick)
@@ -260,24 +314,25 @@ for(const v of [$('wide'),$('closeup')]){
 $('play').onclick=toggle
 $('back').onclick=()=>seek(frame-1);$('next').onclick=()=>seek(frame+1)
 $('scrub').oninput=e=>seek(Number(e.target.value))
-$('speed').onchange=e=>{film.playbackRate=Number(e.target.value)}
+$('speed').onchange=e=>{film.playbackRate=old.playbackRate=Number(e.target.value)}
 $('far').onclick=()=>camera(false);$('near').onclick=()=>camera(true)
-$('loop').onclick=()=>{loop=!loop;film.loop=loop;pressed('loop',loop)}
+$('loop').onclick=()=>{loop=!loop;film.loop=old.loop=loop;pressed('loop',loop)}
 $('joints').onclick=()=>{show=!show;pressed('joints',show);paint(frame)}
 for(const el of chapters)el.onclick=()=>{
  const i=Number(el.dataset.frame)
- if(i===186||i===188)select(true)
+ if(el.hasAttribute('data-close'))select(true)
  seek(i)
+ if($('screens').getBoundingClientRect().top<0)$('screens').scrollIntoView({block:'start'})
 }
 const modal=$('inspector'),model=$('model')
 let drag,request
 function renderPose(preview=false){
  cancelAnimationFrame(request)
  const width=preview?384:960,height=width*9/16
- $('stamp').textContent=(frame/fps).toFixed(3)+' s'
+ $('stamp').textContent=`${clip.wide[frame].t.toFixed(3)} s`
  request=requestAnimationFrame(()=>{
   if(!modal.open)return
-  const pixels=FelisBank.inspectDrink(frame/fps,Number($('yaw').value),Number($('pitch').value),$('material').value,$('focus').value,width)
+  const pixels=FelisBank.inspectDrink(clip.wide[frame].t,Number($('yaw').value),Number($('pitch').value),$('material').value,$('focus').value,width)
   model.width=width;model.height=height
   model.getContext('2d').putImageData(new ImageData(pixels,width,height),0,0)
  })
@@ -322,7 +377,7 @@ document.addEventListener('keydown',e=>{
  if(e.key.toLowerCase()==='c')camera(!closeView())
  if(e.code==='Space'&&!['BUTTON','SUMMARY','A'].includes(e.target.tagName)){e.preventDefault();toggle()}
 })
-select(false);paint(0)
+select(false);paint(0);sync()
 if(!window.matchMedia('(prefers-reduced-motion: reduce)').matches)play()
 </script>
 </body>

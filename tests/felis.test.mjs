@@ -562,6 +562,45 @@ test('each lap touches once, withdraws with the water column and clears the nose
   assert.ok(m.drinkPose(m.drinkDuration).mouth.y > m.drinkPose(4).mouth.y + 4)
 })
 
+test('the gaze stays steady as the tongue reverses, with no hold or snap at the pool', () => {
+  const hz = 240
+  for (let i = 0; i < m.lapCount; ++i) {
+    const touch = m.touchAt(i)
+    const contact = m.drinkPose(touch)
+    close(contact.mouth.y - m.waterLevel, 1.875)
+    close(contact.tip.y, m.waterLevel)
+    const at = step => m.drinkPose(touch + step / hz)
+    assert.ok(at(-1).tip.y > m.waterLevel && at(1).tip.y > m.waterLevel)
+    const frames = Array.from({ length: 61 }, (_, j) => at(j - 30))
+    for (const [j, f] of frames.entries()) {
+      close(f.squint, contact.squint)
+      if (j > 0 && j < 60) {
+        const a = frames[j - 1], b = frames[j + 1]
+        // Centimetres per second squared, including the reversal.
+        const peak = key => Math.abs(a[key].y - 2 * f[key].y + b[key].y) * hz ** 2
+        assert.ok(peak('mouth') < 18 && peak('tip') < 1000)
+        assert.ok(Math.abs(b.jaw - a.jaw) * hz / 2 < 18)
+      }
+    }
+  }
+})
+
+test('the approach damps head bounce without shifting the first walking cycle', () => {
+  const hz = 240
+  let peak = 0, rawPeak = 0
+  const y = []
+  for (let i = 0; i <= hz * m.cycle; ++i) {
+    const t = i / hz, f = m.drinkPose(t), raw = m.catPose(t, 'Walk', 4, .15)
+    close(f.cat.travel, raw.travel)
+    y.push([f.cat.head.y, raw.head.y])
+    if (i < 2) continue
+    const accel = k => Math.abs(y[i][k] - 2 * y[i - 1][k] + y[i - 2][k]) * hz ** 2
+    peak = Math.max(peak, accel(0))
+    rawPeak = Math.max(rawPeak, accel(1))
+  }
+  assert.ok(peak < rawPeak * .75)
+})
+
 test('both cameras use exactly the same pose, including after seeking backwards', () => {
   const plate = new m.Plate(384, 216, true)
   const shot = m.drawDrink(plate, 3.875)

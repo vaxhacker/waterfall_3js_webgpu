@@ -82,7 +82,7 @@ export function creek(plate, frame, contacts = []) {
   const rgb = [0, 0, 0], lines = []
   for (const event of contacts) {
     const age = t - event.time
-    if (age >= 0 && age < .95) lines.push({ ...event, r: 24 * age + .1, gain: (1 - age / .95) ** 2 })
+    if (age >= 0 && age < .95) lines.push({ ...event, r: 24 * age + .1, gain: .74 * fade(sat(age / .03)) * (1 - age / .95) ** 2 })
   }
   const paws = cat.legs.map(l => ({ x: l.foot.x + .72, z: l.foot.z, load: 1 - .84 * l.lift }))
   const seamY = plate.project({ x: 0, y: waterLevel, z: frame.tip.z })
@@ -138,14 +138,24 @@ export function creek(plate, frame, contacts = []) {
             // Reflection about the tangent plane at the muzzle. Distort
             // only the reflected light, never the rendered skeleton.
             const row = seamY.y + (i - seamY.x) * sp * sy / cy
-            const y1 = floor(2 * row - j + scale * (.34 * wave + .49 * ring))
-            const x1 = floor(i + scale * (.24 * weave + .11 * ring))
-            if (j >= row && y1 >= 0 && y1 < h && x1 >= 0 && x1 < w) {
-              const m = (w * y1 + x1) * 4
-              const opacity = .45 * rgba[m + 3] / 255 * (1 - sat((j - row) / (scale * 16)))
-              wr = mix(wr, rgba[m] * .82, opacity)
-              wg = mix(wg, rgba[m + 1] * .85, opacity)
-              wb = mix(wb, rgba[m + 2], opacity)
+            const fy = 2 * row - j + scale * (.34 * wave + .49 * ring)
+            const fx = i + scale * (.24 * weave + .11 * ring)
+            if (j >= row && fy >= 0 && fy < h - 1 && fx >= 0 && fx < w - 1) {
+              // Filter the reflected silhouette in premultiplied colour so
+              // subpixel whiskers do not wink in and out as the water moves.
+              const ix = floor(fx), iy = floor(fy), u = fx - ix, v = fy - iy
+              const base = (iy * w + ix) * 4
+              const strength = .45 / 255 * (1 - sat((j - row) / (scale * 16)))
+              let ar = 0, ag = 0, ab = 0, opacity = 0
+              for (let q = 0; q < 4; q++) {
+                const m = base + ((q & 1) + (q >> 1) * w) * 4
+                const a = strength * rgba[m + 3] * (q & 1 ? u : 1 - u) * (q & 2 ? v : 1 - v)
+                opacity += a
+                ar += a * rgba[m]; ag += a * rgba[m + 1]; ab += a * rgba[m + 2]
+              }
+              wr = wr * (1 - opacity) + ar * .82
+              wg = wg * (1 - opacity) + ag * .85
+              wb = wb * (1 - opacity) + ab
             }
             r = mix(r, wr, far); g = mix(g, wg, far); b = mix(b, wb, far)
           }

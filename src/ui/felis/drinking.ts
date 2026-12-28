@@ -15,20 +15,20 @@ function lap(s: Skin, f: Drinking) {
   for (let i = 0; i <= 14; ++i) {
     const u = i / 14
     const p = between(root, tip, u)
-    p.x += .46 * extend * Math.sin(Math.PI * u)
+    p.x += .39 * extend * Math.sin(Math.PI * u)
     const width = Math.sqrt(Math.max(0, 1 - Math.max(0, (u - .76) / .24) ** 2))
-    rings.push([p, .187 * extend * width, .65 * Math.sqrt(extend) * width])
+    rings.push([p, .177 * extend * width, .65 * Math.sqrt(extend) * width])
   }
   s.loft(rings, 'path', (u, a) => tint(0x9a3644, 0xff9195,
     (.27 + .66 * u) * (1 - .21 * Math.cos(9 * a) ** 8)), 0, 20)
-  if (column > 0 && tip.y > waterLevel + .03) {
+  if (column > 0 && tip.y > waterLevel) {
     const liquid: Ring[] = []
     for (let i = 0; i <= 10; ++i) {
-      const u = i / 10, r = (.095 + (.34 - .19 * u) * (2 * u - 1) ** 2) * column
-      liquid.push([point(tip.x + .32 * (1 - u) * (1 - extend),
+      const u = i / 10, r = (.073 + (.25 - .14 * u) * (2 * u - 1) ** 2) * column
+      liquid.push([point(tip.x + .56 * (1 - u) ** 1.5 * (1 - extend),
         waterLevel + (tip.y - waterLevel) * u, tip.z), r, r])
     }
-    s.loft(liquid, 'y', (_, a) => tint(0x12404a, 0xd5fafa, .16 + .84 * Math.cos(a + .32) ** 10), 0, 14)
+    s.loft(liquid, 'y', (_, a) => tint(0x0d303b, 0xc5eef1, .09 + .88 * Math.cos(a + .32) ** 12), 0, 14)
   }
 }
 
@@ -36,7 +36,7 @@ function appearance(f: Drinking): Study {
   const { cat } = f
   return {
     view: 'Coat', coat: coats[36]!, time: cat.time, wind: .08, length: .87, wet: 0, light: .8,
-    claws: 0, close: Math.max(blinkAt(cat.time), .15 * f.extend), jaw: f.jaw, water: f.waterLevel, gaze: -.12, eyes: 0xabbd67,
+    claws: 0, close: Math.max(blinkAt(cat.time), f.squint), jaw: f.jaw, water: f.waterLevel, gaze: -.12, eyes: 0xabbd67,
   }
 }
 

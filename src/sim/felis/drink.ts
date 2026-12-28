@@ -16,15 +16,37 @@ const ease = (u: number) => u * u * (3 - 2 * u)
 const ramp = (x: number, a: number, b: number) => ease(clamp((x - a) / (b - a)))
 const mix = (a: number, b: number, u: number) => a + (b - a) * u
 
+// Zero velocity and acceleration where a stroke meets a rest or reverses.
+function stroke(x: number, a: number, b: number) {
+  const u = clamp((x - a) / (b - a))
+  return u ** 3 * (10 + u * (6 * u - 15))
+}
+
+const brakeStart = 1.05, brakeDuration = .59
 function approach(t: number) {
   // Cubic Hermite segment from normal walk speed to zero at the pause.
-  const u = clamp((t - 1.05) / .59)
-  const pace = t < 1.05 ? t / cycle : 1.5 + .52 * ease(u) + .59 / cycle * u * (1 - u) ** 2
+  const u = clamp((t - brakeStart) / brakeDuration)
+  const pace = t < brakeStart ? t / cycle : 1.5 + .52 * ease(u) + brakeDuration / cycle * u * (1 - u) ** 2
   // Integrate a smooth stop while the last paw is still swinging.
   const v = clamp((pace - 1.86) / .16)
   const travel = (pace - .16 * v ** 3 * (1 - .5 * v)) * stride
   const fore = pace + .186 * ramp(t, 1.91, 2.31)
   return { pace, fore, travel }
+}
+
+// Average just the poll over neighbouring stride phases. The symmetric
+// weights keep the head in time with the paws and make seeking stateless.
+function steadyHead(cat: Cat, time: number) {
+  const step = .028
+  if (time >= brakeStart + brakeDuration + 2 * step) return
+  const nearby = (t: number) => catPose(approach(t).pace * cycle, 'Walk', 0, .15 + .24 * ramp(t, .65, 1.56))
+  for (const offset of [step, 2 * step]) {
+    const before = nearby(time - offset), after = nearby(time + offset)
+    // Binomial weights 1, 4, 6, 4, 1. The first mix holds 14 of 16 parts.
+    const weight = offset === step ? 8 / 14 : 2 / 16
+    cat.head = between(cat.head, between(before.head, after.head, .5), weight)
+    cat.pitch = mix(cat.pitch, (before.pitch + after.pitch) * .5, weight)
+  }
 }
 
 // Each final footprint is fixed in world space. Replan only the last
@@ -85,14 +107,19 @@ export function drinkPose(seconds: number) {
   const time = Math.max(0, Math.min(drinkDuration, seconds))
   const { pace, fore, travel } = approach(time)
   const notice = ramp(time, .65, 1.56), brace = ramp(time, 1.1, 1.95)
-  const dip = ramp(time, 2.03, 3.47), swallow = ramp(time, 5.53, 6.19)
+  const dip = ramp(time, 2.03, 3.47), swallow = stroke(time, lapStart + lapCount * lapPeriod, drinkDuration)
   const lean = dip - .3 * swallow
   const beat = (time - lapStart) / lapPeriod
   const active = beat >= 0 && beat < lapCount
   const phase = active ? beat % 1 : 0
-  const extend = ramp(phase, .045, .5) * (1 - ramp(phase, .535, .85))
+  // Let the tongue turn at contact without a dwell. The skull moves on
+  // a much smaller, rounder arc, independent of the quick withdrawal.
+  const extend = stroke(phase, 0, .5) * (1 - stroke(phase, .5, .93))
+  const nod = Math.sin(Math.PI * phase) ** 2
+  const squint = .14 * stroke(time, 3.27, lapStart) * (1 - swallow)
   const look = 4 + 15 * notice - 10 * dip + 4 * swallow
   const cat = catPose(pace * cycle, 'Walk', look, .15 + .24 * notice)
+  steadyHead(cat, time)
   if (fore > pace) cat.legs[1] = catPose(fore * cycle, 'Walk').legs[1]!
   cat.time = time
   cat.travel = travel
@@ -105,24 +132,27 @@ export function drinkPose(seconds: number) {
   cat.earSet = .29 * notice + .23 * lean + .17 * Math.sin(Math.PI * ramp(time, 1.64, 1.91)) ** 2
   // Keep the upper lip a short distance above the water while the tip
   // reaches down. The neck starts to extend before the shoulders lower.
-  const lower = ramp(time, 1.86, 3.57)
-  const sniff = Math.sin(Math.PI * ramp(time, 3.33, 3.79)) ** 2
-  cat.pitch = mix(cat.pitch, .769 - .29 * swallow + .016 * extend, lower)
+  const lower = stroke(time, 1.72, 3.65)
+  const sniff = Math.sin(Math.PI * ramp(time, 3.28, 3.79)) ** 2
+  cat.pitch = mix(cat.pitch, .776 - .297 * swallow + .009 * nod, lower)
   cat.nodCos = Math.cos(cat.pitch)
   cat.nodSin = Math.sin(cat.pitch)
   const lip = () => headPoint(cat, shift(cat.head, 4.24, -2.36))
   const drop = cat.head.y - lip().y
-  const eyeLine = point(24.83 - 1.65 * swallow + .18 * sniff,
-    waterLevel + drop + 2.35 + 5.23 * swallow - .19 * sniff - .075 * extend, .58)
+  // Lower the muzzle 4 mm at contact. The tip still reaches the same
+  // point in the pool and the head returns to its old height on the lift.
+  const gap = 1.875 + .043 * (1 - nod) - .13 * sniff
+  const eyeLine = point(24.83 - 1.65 * swallow + .12 * sniff,
+    waterLevel + drop + mix(gap, 7.58, swallow), .58)
   cat.head = between(cat.head, eyeLine, lower)
   // Keep independent motion in the last links after the trunk stops.
   const tail = catPose(time, 'Walk', 0, 0, -.16 - .69 * ramp(time, 1.15, 3.62))
   cat.tail = tail.tail.map(p => shift(p, cat.hip.x - tail.hip.x, cat.hip.y - tail.hip.y, cat.hip.z - tail.hip.z))
   const mouth = lip()
-  const jaw = ramp(phase, 0, .32) * (1 - ramp(phase, .69, .96))
+  const jaw = stroke(phase, 0, .43) * (1 - stroke(phase, .57, 1))
   const tip = shift(mouth, .72 * extend, (waterLevel - mouth.y) * extend, .08 * extend)
-  const column = ramp(phase, .51, .61) * (1 - ramp(phase, .74, .84))
-  return { cat, mouth, tip, extend, column, phase, jaw, waterLevel, edge: bankEdge - travel }
+  const column = stroke(phase, .5, .62) * (1 - stroke(phase, .72, .90))
+  return { cat, mouth, tip, extend, column, phase, jaw, squint, waterLevel, edge: bankEdge - travel }
 }
 
 export type Drinking = ReturnType<typeof drinkPose>
