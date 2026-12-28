@@ -2,9 +2,25 @@
 
 Open **Multnomah Falls** in Scenes, or play **Crossing Multnomah Creek** in Tours. Search for Benson Bridge in Encascada to find the history, photographs in the source records and controls for the two seasons.
 
+![The two drops in autumn, seen across the lower pool](media/multnomah/scene.webp)
+
+## Scenes to import
+
+Download the raw JSON from any of the links below. Open the three scene files individually in a build with **Basalt gorge**. Each contains the settings, camera and initial simulation state. The tour files open in **Tour Editor**.
+
+| File | What to look for |
+| --- | --- |
+| [Autumn](examples/multnomah/Autumn.json) | The opening view in Multnomah Falls. Follow the gold maple branches down to the arch and the lower pool. |
+| [Spring](examples/multnomah/Spring.json) | The same camera with green leaves and a stronger flow. This is a variation from the tour. |
+| [Ice](examples/multnomah/Ice.json) | The winter scene, Closed Until the Thaw. Look for the narrow channel of running water. |
+| [Bridge and ledges](examples/multnomah/bridge-tour.json) | 13 shots, 82 seconds. Compare the empty ravine with three arch profiles and change the cover on the ledges. |
+| [The footings](examples/multnomah/footings-tour.json) | 10 shots, 64 seconds. Compare the minimum and maximum bearing projection, then look down each approach. |
+
+For a quick pass without importing anything, play **Crossing Multnomah Creek**. Its eight shots cover the seasons and the two drops. [Compare the renders and the source photographs](media/multnomah/README.md).
+
 ## Edit the crossing
 
-Open **World → Basalt gorge**. Set Footbridge to None for an uninterrupted view of the upper pool. Concrete arch restores the crossing. Change its rise, thickness and number of side arches. Use Footing projection to bring the stone supports forward or tuck them into the banks. Ledge plants and Ledge plant size control the growth on the rock. Use Growroom to thin shrubs or grass.
+Open **Explorer → World → Basalt gorge**. Set Footbridge to None for an uninterrupted view of the upper pool. Concrete arch restores the crossing. Change its rise, thickness and number of side arches. Use Footing projection to bring the stone supports forward or tuck them into the banks. Ledge plants and Ledge plant size control the growth on the rock. Use Growroom to thin shrubs or grass.
 
 Any landscape can start from Open arch, High arch or Bare ravine. Choose Apply, then use LENS to frame the crossing. See the [scene settings and integration plan](MULTNOMAH-INTEGRATION.md) for the exact starting values and limits.
 

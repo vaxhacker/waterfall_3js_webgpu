@@ -1,6 +1,6 @@
 # Bringing Multnomah Falls into WaterfallSim
 
-This is a local candidate for review after 1.19. It starts from 1.18 at `066058c1e`. The first rebuild is `a8e129d5c` on `multnomah-engine-1227`. Keep the model update at `1364c8d2f`, the footing changes at `4e72f9dd6` and the color settings with it. The 1.19 candidate at `95c5f4d0d` is a rehearsal target only. Release ownership stays with the release lead.
+This feature is proposed for the release after 1.19. The branch starts from 1.18 at `066058c1e`. Keep the terrain, model, footing and color changes together with the [example files](MULTNOMAH.md#scenes-to-import). The release lead owns the release branch, publication and final gallery.
 
 ## What a scene author can do now
 
@@ -32,7 +32,7 @@ The dial group is appended in `src/sim/setting-groups.ts` for stable saved order
 ## Integration order
 
 1. Start a separate integration branch from the actual released base once the release lead assigns it. Recheck the proposed head, base and overlaps, including other post-1.19 additions to the catalogue and settings. Keep existing settings, scenes, tour and region indices stable. Append new entries after the entries on the destination branch. Regenerate setting locations in the integrated app.
-2. Port the four commits together. A scratch `git merge-tree` rehearsal against `95c5f4d0d` found the following conflicts. Recheck them at the real base. Do not copy the old pipeline graph over the release version.
+2. Port the feature as a unit. A scratch `git merge-tree` rehearsal against the 1.19 candidate `900c26395` found the following conflicts. Recheck them at the real base. Do not copy the old pipeline graph over the release version.
 
 | Path | Resolution to verify |
 | --- | --- |
@@ -43,6 +43,7 @@ The dial group is appended in `src/sim/setting-groups.ts` for stable saved order
 | src/gpu/pool.wgsl | Reconcile the upper basin, lower impact and reflections with the new water source. Inspect the lip and both waterlines in motion. |
 | src/gpu/shader-source.ts | Keep variant stripping for formations and objects, including their combined case. |
 | tests/shader-source.test.mjs | Preserve the current shader size limits and stripping tests, then add the gorge combinations and updated labels. |
+| src/ui/image-apps.ts | Keep the 1.19 split. Add `multnomah benson bridge` to the LENS search words in `src/ui/config/apps.json` and verify Explorer search. |
 | src/sim/shipped-pictures.json | Generate this from the integrated app. Never hand-merge its hashes. |
 
 3. Run the commands below on the integrated tree, with the shared gallery reserved for the picture pass. Review the generated changes and retain the source records and notices with the atlas. Keep the original scene at index 86. Locate the new winter scene by name if another scene has since been appended.

@@ -66,3 +66,15 @@ E  4f3061abac6e0a2e7f138c532c22ddcafbc293f35a9b8148ca6ba762a9cf84f2
 F  c15fc729bab094183e8a4917b34eec53f2300ed3b48ace27376f1dd0dc2d3cbb
 G  b5692c4ed65bb01d2806ecc7d6b17cbaaafdf104bc9948abcf4eb711d339963d
 ```
+
+
+## Comparison photographs
+
+These four public-domain views appear alongside the simulator renders in the [visual review](media/multnomah/README.md). The review copies are resized WebP files. The source records above describe the separate, higher-resolution inputs to the material atlas.
+
+| Review copy | Photographer or agency | Original |
+| --- | --- | --- |
+| [Frontal elevation, 2015](media/multnomah/ref-span.webp) | U.S. Forest Service · Pacific Northwest Region | [Source and rights](https://commons.wikimedia.org/wiki/File:Upper_Footbridge_at_Multnomah_Falls-_Columbia_River_Gorge.jpg) |
+| [Upper path, 1992](media/multnomah/ref-path.webp) | Tom Iraci · U.S. Forest Service · Pacific Northwest Region | [Source and rights](https://commons.wikimedia.org/wiki/File:Bridge_at_Multnomah_Falls,_Columbia_River_Gorge_National_Scenic_Area.jpg) |
+| [Deck and retaining walls, 1994](media/multnomah/ref-deck.webp) | Brian Grogan · National Park Service, HAER OR-36-I-2 | [Source and rights](https://commons.wikimedia.org/wiki/File:HAER_HCRH_OR-36-I-2.jpg) |
+| [Ice on the lower fall, 2019](media/multnomah/ref-ice.webp) | Bart Kicklighter · U.S. Forest Service · Pacific Northwest Region | [Source and rights](https://commons.wikimedia.org/wiki/File:20190305_FS_CRGNSA_A_frozen_Multnomah_Falls_Bart_Kicklighter.jpg) |
