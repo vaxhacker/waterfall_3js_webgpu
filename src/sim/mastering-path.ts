@@ -23,6 +23,8 @@ export function masteringLane(
     const buffer = ctx.createBuffer(1, taps.length, ctx.sampleRate)
     buffer.getChannelData(0).set(taps)
     const stage = ctx.createConvolver()
+    stage.channelCountMode = 'explicit'
+    stage.channelCount = channels
     stage.normalize = false
     stage.buffer = buffer
     nodes.push(stage)

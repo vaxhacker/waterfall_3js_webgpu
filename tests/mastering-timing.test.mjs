@@ -10,7 +10,7 @@ const { outputFiles } = await build({
   },
   bundle: true, write: false, format: 'esm', platform: 'node', target: 'es2022', minify: true,
 })
-const { mixTiming, immediate, delayBank, localPatch, channelIds, converterDelay, createInsert } =
+const { mixTiming, rackSeconds, deviceKeys, immediate, delayBank, localPatch, channelIds, converterDelay, createInsert } =
   await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 
 test('all strips reserve the active EQ kernel exactly once and release it on bypass or removal', () => {
@@ -119,4 +119,17 @@ test('master reports one delay and primes a replacement EQ before a live rack re
   assert.equal(master.seconds, seconds)
   assert.ok(ramps.find(p => p.value === 1).at >= 1 + seconds)
   master.close()
+})
+
+test('a shared Master primes the full serial EQ, Glue and Converter delay in either order', () => {
+  const s = {
+    audioEqEngine: 4, audioGlueMix: 100, audioGlueLookahead: 2,
+    audioConverterBypass: 0, audioConverterMix: 100, audioConverterRate: 12000, audioConverterClock: 0,
+  }
+  const rate = 48000
+  for (const order of [['Glue', 'EQ', 'Converter'], ['Converter', 'EQ', 'Glue']]) {
+    const seconds = rackSeconds(s, deviceKeys('Master'), order, rate, true)
+    assert.equal(Math.round(seconds * rate), 8192 + 480 + converterDelay(rate))
+    assert.equal(rackSeconds(s, deviceKeys('Master'), order, rate, false), 8192 / rate)
+  }
 })

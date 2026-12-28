@@ -2,7 +2,7 @@ import { masterDelay } from '../audio/mastering'
 import { converterDelay } from './converter-kernel'
 import { glideLead } from './audio-nodes'
 import { channelIds, deviceKeys, isReturn, type Binding, type KeyMap } from './insert-design'
-import { effectOrder, type EffectChains } from './effect-chains'
+import { effectOrder, type EffectChains, type RackEffect } from './effect-chains'
 import { aheadSeconds } from './glue-design'
 
 /** The dry bus runs alongside two parallel aux returns. The
@@ -20,16 +20,27 @@ export function eqSeconds(s: TimingState, key: KeyMap, rate: number) {
   return masterDelay(rate, engine, (s[key.audioEqOversample] ?? 0) >= .5) / rate
 }
 
+/** The common Master is behind the two parallel stages but it must also
+ * prime its entire serial chain before swapping a live rack. */
+export function rackSeconds(
+  s: TimingState, key: KeyMap, order: readonly RackEffect[], rate: number, worklets: boolean,
+) {
+  const glue = worklets && (s[key.audioGlueMix] ?? 0) > 0 && (s[key.audioGlueBypass] ?? 0) < .5 && order.includes('Glue')
+  const clock = worklets && order.includes('Converter') && (s[key.audioConverterBypass] ?? 1) < .5 &&
+    (s[key.audioConverterMix] ?? 0) > 0 && (s[key.audioConverterClock] ?? 0) < .5 &&
+    (s[key.audioConverterRate] ?? 12000) < rate
+  const eq = s[key.audioEqEngine] && order.includes('EQ') ? eqSeconds(s, key, rate) : 0
+  return eq + (glue ? aheadSeconds(s[key.audioGlueLookahead]) : 0) + (clock ? converterDelay(rate)/rate : 0)
+}
+
+export const alignmentFade = .008
+export const alignmentFill = (stageSeconds: number) => Math.max(.012, stageSeconds)
+
 export function mixTiming(s: TimingState, floor = immediate, rate = 48000, worklets = true): MixTiming {
   let { sources, returns } = floor
   for (const { id, key, aux } of stages) {
     const order = effectOrder(s, id)
-    const glue = worklets && (s[key.audioGlueMix] ?? 0) > 0 && (s[key.audioGlueBypass] ?? 0) < .5 && order.includes('Glue')
-    const clock = worklets && order.includes('Converter') && (s[key.audioConverterBypass] ?? 1) < .5 &&
-      (s[key.audioConverterMix] ?? 0) > 0 && (s[key.audioConverterClock] ?? 0) < .5 &&
-      (s[key.audioConverterRate] ?? 12000) < rate
-    const eq = s[key.audioEqEngine] && order.includes('EQ') ? eqSeconds(s, key, rate) : 0
-    const wait = eq + (glue ? aheadSeconds(s[key.audioGlueLookahead]) : 0) + (clock ? converterDelay(rate)/rate : 0)
+    const wait = rackSeconds(s, key, order, rate, worklets)
     if (aux) returns = Math.max(returns, wait)
     else sources = Math.max(sources, wait)
   }
@@ -58,6 +69,9 @@ export function delayBank(source: AudioNode) {
     const weight = ctx.createGain()
     weight.gain.value = samples ? 0 : 1
     if (line) {
+      // Preserve both channels of the delayed tail after a source stops.
+      line.channelCountMode = 'explicit'
+      line.channelCount = 2
       line.delayTime.value = samples / ctx.sampleRate
       source.connect(line)
     }
@@ -88,9 +102,9 @@ export function delayBank(source: AudioNode) {
       const now = ctx.currentTime + (first ? 0 : lead)
       // Fill a new delay line with real samples before changing the mix.
       // Give every sibling the same onset, even a short or zero tap.
-      const fill = Math.max(.012, target / ctx.sampleRate, stageSeconds)
+      const fill = alignmentFill(Math.max(target / ctx.sampleRate, stageSeconds))
       const change = first ? now : now + fill
-      const finish = first ? now : change + .008
+      const finish = first ? now : change + alignmentFade
       const progress = end <= start ? 1 : Math.min(1, Math.max(0, (now-start)/(end-start)))
       for (const [count, tap] of taps) {
         const param = tap.weight.gain

@@ -78,6 +78,18 @@ export async function checkMastering(page, source) {
     }
 
     const rate = 48000
+    // A preset and live trim may be applied before the graph starts.
+    // Keep both weights up to date even if its kernel did not change.
+    const startup = new OfflineAudioContext(2, 12288, rate)
+    const initial = createEqualizer(startup, 'audio')
+    const delayed = { ...flat, audioEqEngine: 4 }
+    initial.update(delayed)
+    initial.update({ ...delayed, audioEqTrim: -6, audioEqMix: 40 })
+    initial.output.connect(startup.destination)
+    hit(startup, initial.input, amplitude, amplitude)
+    const trimmed = await startup.startRendering()
+    near(trimmed.getChannelData(0)[8192], amplitude * (.6 + .4 * 10 ** (-6 / 20)), .00001, 'initial trim')
+    initial.disconnect()
     const midSide = { ...flat, audioEqEngine: 3, audioEqMode: 1, audioEqSideCHz: 1200, audioEqSideCQ: .6 }
     const hunt = { lane: 1, band: 2, hunt: true }
     const rejected = await impulse(rate, midSide, 4096, 1, hunt)
@@ -113,6 +125,31 @@ export async function checkMastering(page, source) {
       near(peak(pcm), 0, .0001, 'parallel source cancellation')
     }
 
+    // Leave one strip on Max while the other trades its kernel for a
+    // compensation tap, then drop the shared stage delay to zero.
+    const live = new OfflineAudioContext(2, rate, rate)
+    const liveNodes = audioNodes(live)
+    const pair = createMixer(liveNodes, live.destination, liveNodes.gain(0), live.destination)
+    const both = { ...settings, audioFxDroneEqEngine: 4 }
+    pair.update(both)
+    await pair.ready
+    for (let i = 0; i < rate; i += 911) {
+      hit(live, pair.inputs.Falls, amplitude, -amplitude, i)
+      hit(live, pair.inputs.Drone, -amplitude, amplitude, i)
+    }
+    const retime = [
+      [.24, { audioMixFallsBypass: 1 }],
+      [.52, { audioMixFallsBypass: 1, audioMixDroneBypass: 1 }],
+      [.64, { audioMixDroneBypass: 1 }],
+    ].map(([time, patch]) => live.suspend(time).then(() => {
+      pair.update({ ...both, ...patch })
+      return live.resume()
+    }))
+    const [opposed] = await Promise.all([live.startRendering(), ...retime])
+    pair.close()
+    const residual = Math.max(peak(opposed.getChannelData(0)), peak(opposed.getChannelData(1)))
+    near(residual, 0, .0001, 'live strip retiming')
+
     // Interrupt Max before its delayed fade starts. A stale scheduled
     // mute would interrupt the bypass long after the operator let go.
     const moving = new OfflineAudioContext(2, rate / 2, rate)
@@ -136,7 +173,7 @@ export async function checkMastering(page, source) {
     eq.disconnect()
     const deviation = peak(output.getChannelData(0).map(v => v - amplitude))
     near(deviation, 0, .00001, 'interrupting a warm kernel')
-    return { checks, worstDb, worstPhase, deviation }
+    return { checks, worstDb, worstPhase, deviation, residual }
   }, source)
   console.log('TIDEGLASS offline transfer, phase, Side hunt, parallel sources and bypass', report)
 }

@@ -1,6 +1,6 @@
 import { analogKeys } from './analog-design'
 import { glideLead } from './audio-nodes'
-import { atAudioTime, eqSeconds } from './audio-timing'
+import { alignmentFade, alignmentFill, atAudioTime, eqSeconds, rackSeconds } from './audio-timing'
 import type { KeyReader } from './bus-glue'
 import { channelEffects, effectOrder, type RackEffect } from './effect-chains'
 import type { AreaResponse } from './environmental-acoustics'
@@ -92,7 +92,7 @@ function retainedDelays(path: Path, order: Order, restartRoom: boolean, restartE
   })
 }
 
-type Fade = { path: Path; warming: boolean; start: number; end: number; cancel(): void }
+type Fade = { path: Path; warming: boolean; retiming: boolean; start: number; end: number; cancel(): void }
 
 // The mixer already supplies explicit stereo. Only untouched source
 // strips can start on a single unity wire. Keep the real rack once used
@@ -127,6 +127,7 @@ export function createInsert(
 ) {
   const ctx = source.context
   const lead = glideLead(ctx)
+  const keys = deviceKeys(id)
   const fading = new Set<Fade>()
   let active: Path | undefined
   let pending: Fade | undefined
@@ -176,7 +177,12 @@ export function createInsert(
     fade.cancel()
     if (!keep) fade.path.close()
   }
-  function change(order: Order, stagger: boolean, s: InsertFrame, wait = 0) {
+  // Both the EQ and the residual delay change when a strip switches
+  // resolution. Fill the new pair together while the old pair plays.
+  function changesDelay(path: Path, order: Order, s: InsertFrame) {
+    return (path.eq?.seconds ?? 0) !== (order.includes('EQ') ? eqSeconds(s, keys, ctx.sampleRate) : 0)
+  }
+  function change(order: Order, stagger: boolean, s: InsertFrame, wait?: number) {
     // Coalesce edits to a path that has not played a single sample yet.
     // At most one pair can be audible, plus a single warming replacement.
     if (pending && ctx.currentTime < pending.start) {
@@ -187,7 +193,7 @@ export function createInsert(
       active.hole?.feed.cancelScheduledValues(pending.start)
       for (const { delay } of active.colors) delay?.input.gain.cancelScheduledValues(pending.start)
       finish(pending, true)
-      if (sameOrder(active.order, order)) {
+      if (sameOrder(active.order, order) && !changesDelay(active, order, s)) {
         active.eq?.scope.monitor(solo)
         scope.refresh()
         return active
@@ -218,10 +224,11 @@ export function createInsert(
     } else {
       // Long EQ kernels can outlast the ordinary rack warm-up. A strip
       // without an EQ may have an equally long sibling compensation tap.
-      const latency = order.includes('EQ') ? eqSeconds(s, deviceKeys(id), ctx.sampleRate) : 0
-      const prime = Math.max(warmup, Math.max(wait, latency) + .012)
+      const retiming = wait !== undefined && changesDelay(active, order, s)
+      const latency = rackSeconds(s, keys, order, ctx.sampleRate, !!ctx.audioWorklet)
+      const prime = retiming ? alignmentFill(wait) : Math.max(warmup, Math.max(wait ?? 0, latency) + .012)
       const start = now + lead + prime + fill + (stagger ? transfer : 0)
-      const end = start + transfer
+      const end = start + (retiming ? alignmentFade : transfer)
       crossfade(active.level, next.level, start, end)
       if (active.reverb && next.reverb && !restartRoom) crossfade(active.reverb.feed, next.reverb.feed, start, end)
       if (active.hole && next.hole) crossfade(active.hole.feed, next.hole.feed, start, end)
@@ -230,7 +237,7 @@ export function createInsert(
         const prior = active.colors.find(stage => stage.unit === unit)?.delay
         if (prior) crossfade(prior.input.gain, delay.input.gain, start, end)
       }
-      const fade: Fade = { path: active, warming: fill > 0, start, end, cancel: atAudioTime(ctx, end, () => finish(fade)) }
+      const fade: Fade = { path: active, warming: fill > 0, retiming, start, end, cancel: atAudioTime(ctx, end, () => finish(fade)) }
       pending = fade
       fading.add(fade)
     }
@@ -256,14 +263,16 @@ export function createInsert(
     }
     if (latestFlat) expand()
     let path = active
-    if (!path) path = change(order, stagger, s, wait)
-    else if (!sameOrder(path.order, order)) {
+    if (!path || (wait !== undefined && ctx.currentTime > 0 && changesDelay(path, order, s))) {
+      path = change(order, stagger, s, wait)
+    } else if (!sameOrder(path.order, order)) {
       if (path.moveEQ(order, s, solo)) scope.refresh()
       else path = change(order, stagger, s, wait)
     }
     if (fading.size) {
       for (const fade of fading) {
         if (ctx.currentTime >= fade.end) finish(fade)
+        else if (fade.retiming) continue
         else if (fade.warming && ctx.currentTime < fade.start) {
           // Keep faders and bypass live during a beat-synced pre-delay.
           fade.path.update(s, wait, open, parallel, area, loudness)
@@ -298,7 +307,7 @@ export function createInsert(
     align(wait: number) {
       if (wait && latestFlat) expand(true)
       active?.align(wait)
-      for (const fade of fading) fade.path.align(wait)
+      for (const fade of fading) if (!fade.retiming) fade.path.align(wait)
     },
     update(s: InsertFrame, wait?: number, open = true, parallel = false, area?: AreaResponse) {
       render(s, effectOrder(s, id), wait, open, parallel, false, area)

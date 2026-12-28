@@ -17,7 +17,7 @@ function sameBank(a: Bank, b: Bank, fixed: boolean) {
 
 function wetPath(input: AudioNode, output: AudioNode, plan: Plan) {
   const ctx = input.context
-  const { gain, set, filter } = audioNodes(ctx)
+  const { gain, set, filter, initialize } = audioNodes(ctx)
   const entry = gain(1)
   const level = gain(0)
   const nodes: AudioNode[] = [entry, level]
@@ -98,6 +98,8 @@ function wetPath(input: AudioNode, output: AudioNode, plan: Plan) {
   const dry = frames ? gain(plan.dry) : undefined
   if (dry) {
     const delay = ctx.createDelay(frames / ctx.sampleRate + .001)
+    delay.channelCountMode = 'explicit'
+    delay.channelCount = 2
     delay.delayTime.value = frames / ctx.sampleRate
     entry.connect(delay).connect(dry).connect(level)
     wet.connect(level)
@@ -130,7 +132,10 @@ function wetPath(input: AudioNode, output: AudioNode, plan: Plan) {
       )
     },
     update(next: Plan, initial: boolean) {
-      if (dry && !initial) {
+      if (dry && initial) {
+        initialize(dry.gain, next.dry)
+        initialize(wet.gain, next.wet)
+      } else if (dry) {
         set(dry.gain, next.dry, .004)
         set(wet.gain, next.wet, .004)
       }

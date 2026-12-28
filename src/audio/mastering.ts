@@ -71,8 +71,10 @@ let converter: Float64Array | undefined
 function impulse(sections: readonly MasterSection[], rate: number, length: number, doubled: boolean) {
   const factor = doubled ? 2 : 1
   const x = new Float64Array(length * factor)
-  if (doubled) x.set(converter ??= doubleRateImpulse())
-  else x[0] = 1
+  if (doubled) {
+    converter ??= doubleRateImpulse()
+    x.set(converter)
+  } else x[0] = 1
   let end = doubled ? 2 * halfBandRadius + 1 : 1
   for (const point of sections) {
     // An internal higher rate cannot restore frequencies above host Nyquist.
@@ -199,7 +201,8 @@ export function masterCurve(
   if (!wet || !sections.length) return frequencies.map(() => db(1, 0))
   if (engine >= 2 || oversample) {
     const item = kernel(sections, rate, engine, oversample)
-    const { re, im } = item.spectrum ??= analyze(item.taps, masterDelay(rate, engine, oversample))
+    item.spectrum ??= analyze(item.taps, masterDelay(rate, engine, oversample))
+    const { re, im } = item.spectrum
     return frequencies.map(hz => {
       const x = re.length * Math.min(0.5, hz / rate)
       return db(interpolate(re, x), interpolate(im, x))
