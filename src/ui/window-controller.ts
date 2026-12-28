@@ -59,13 +59,17 @@ export class WindowController {
     return () => this.turn === turn
   }
 
-  /** A pointer can choose a control inside the window that is still
-   * unfolding. Its own programmatic focus on the title is not a new choice. */
-  raise(id: string, source: 'pointer' | 'focus' = 'focus') {
-    const { host } = this
-    if (!this.isOpen(id) || (host.foreground === id && source === 'focus')) return
+  /** A press anywhere in the shell can choose a new control. This runs
+   * before the control itself has a chance to start a fresh command. */
+  pointerDown() {
     this.turn++
-    if (host.foreground === id) return
+  }
+
+  /** Focusing the current window's own title completes its visit. */
+  raise(id: string) {
+    const { host } = this
+    if (!this.isOpen(id) || host.foreground === id) return
+    this.turn++
     host.foreground = id
     host.requestUpdate()
   }

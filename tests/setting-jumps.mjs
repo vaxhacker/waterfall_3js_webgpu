@@ -277,10 +277,10 @@ export async function checkWindowActivation(browser) {
         const expand = prototype.expand
         const wrong = []
         const visits = [
-          ['designer', false], ['mixer', false], ['mixer', true],
-          ['mixer', false, true], ['mixer', true, true],
+          ['designer', 'explorer'], ['mixer', 'explorer'], ['mixer', 'control'],
+          ['mixer', 'explorer', true], ['mixer', 'control', true], ['mixer', 'canvas', true],
         ]
-        for (const [id, stay, queued] of visits) {
+        for (const [id, choice, queued] of visits) {
           let release, paused = false, opened = false
           const held = new Promise(resolve => { release = resolve })
           prototype.expand = async function (...args) {
@@ -297,17 +297,17 @@ export async function checkWindowActivation(browser) {
             if (!paused) wrong.push(`${id} never began unfolding`)
             // The same click must retire a second command still in the queue.
             const next = queued ? app.openStudio(id, () => { opened = true }) : undefined
-            // Also exercise a click in the loading window itself. That
-            // choice of control takes precedence over its title bar.
-            const target = stay ? app.shadowRoot.querySelector(`#${id}`) : explorer
-            const control = target.shadowRoot.querySelector(stay ? 'button[aria-label^="Close "]' : '.handle')
+            const target = choice === 'canvas' ? app : choice === 'control' ? app.shadowRoot.querySelector(`#${id}`) : explorer
+            const control = target.shadowRoot.querySelector(
+              choice === 'canvas' ? 'canvas' : choice === 'control' ? 'button[aria-label^="Close "]' : '.handle',
+            )
             control.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true }))
             control.focus()
-            if (app.foreground !== target.id) wrong.push(`could not raise ${target.id}`)
+            if (target !== app && app.foreground !== target.id) wrong.push(`could not raise ${target.id}`)
             release()
             await Promise.all([request, next])
-            if (app.foreground !== target.id || target.shadowRoot.activeElement !== control)
-              wrong.push(`${id} reclaimed the keyboard from ${target.id}`)
+            if ((target !== app && app.foreground !== target.id) || target.shadowRoot.activeElement !== control)
+              wrong.push(`${id} reclaimed the keyboard from ${choice}`)
             if (opened) wrong.push(`${id} ran the old editor command`)
           } finally {
             release()
