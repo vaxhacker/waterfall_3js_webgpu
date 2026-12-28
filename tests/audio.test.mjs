@@ -816,7 +816,22 @@ async function testMixer(page, context) {
     await editor.evaluate(el=>el.scrollIntoView({block:'start'}))
     if (device==='EQ') await editor.locator('eq-studio').evaluate(el=>el.revealPlot())
     assert.equal(await strip(id).locator('.owner').getAttribute('aria-pressed'), 'true')
-    assert.equal(await editor.evaluate(el=>el.children.length),1)
+    // Every visit starts here, before an analyser reads a single sample.
+    // The EQ, Glue and Tape inserts each have a second child for their
+    // vintage stage. An editor left over from the last channel can look
+    // right and still write the other strip, so check both addresses.
+    const fixed = { Source: 'sound-studio', Echo: 'echo-device', ReturnReverb: 'reverb-device', Dry: 'div', Limiter: 'limiter-device' }
+    const primary = { EQ: 'eq-studio', Glue: 'master-compressor', Tape: 'tape-studio' }[device]
+    const mounted = await editor.evaluate(el => ({
+      owner: el.track,
+      panels: Array.from(el.children, child => child.localName),
+      pair: el.children.length === 2 ? [el.children[0].track, el.children[1].track, el.children[1].effect] : [],
+    }))
+    assert.deepEqual(mounted, {
+      owner: id,
+      panels: primary ? [primary, 'vintage-panel'] : [fixed[device]],
+      pair: primary ? [id, id, device] : [],
+    }, id + ' · ' + device)
     assert.ok(await editor.isVisible())
     assert.equal(await writes(), before, 'Navigation must never write settings · '+id+' '+device+' '+JSON.stringify(await mixer.evaluate(el=>el.writes.at(-1)??null)).slice(0,80))
   }
