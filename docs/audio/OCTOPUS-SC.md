@@ -6,6 +6,8 @@ A sidechain (SC) is a signal that controls something else. In Octopus you can us
 
 For a one-click start, choose **Try Kick → Mist + Crosswind** on an empty Octopus. This adds both arms and connects Kick as one edit. It leaves existing routes on the arms intact. The shortcut disappears once the input has a mapping or a saved sidechain response.
 
+![The Kick starter at a strong beat moves the Octopus input from 50% to 90% and drives both named arms](panels/octopus-sc/starter-880.jpg)
+
 To build your own gesture, start on a fresh scene.
 
 1. Open **Apps → Octopus**. Leave **Octopus input** at 50%.
@@ -37,6 +39,10 @@ Scene, picture and pattern routes can coexist with Input. Water pickup defaults 
 - Scene and picture readings share depth and envelope controls. Input has its own signed depth. Pattern readings always use 100% depth. At the default 22% Input depth, +40% on a dial at 50% reaches only 58.8% at full level. Use **Map range → Fit depth** to reach the chosen limits. Adjust the source range to match the material.
 - An absolute range can hold an endpoint at silence. **Disconnect** bypasses that mapping while retaining its response and the four independent LFO connections. Reconnecting the same reading restores its calibration. Changing readings drops the old source calibration.
 - Picture motion skips restricted arms, including note and score controls. Other drivers can still move those arms. The listener's master volume stays independent. Choose a channel level for a fade.
+
+![Impact trigger moves both arms and Wind level acts on Crosswind alone](panels/octopus-sc/linked-880.jpg)
+
+Here the input sits halfway between quiet and peak at 70%. Its shared motion raises Mist density from 60% to 86%. Crosswind also has a separate Wind level connection. Open **SC · Wind level** to adjust it independently.
 
 ## When a route seems silent
 
