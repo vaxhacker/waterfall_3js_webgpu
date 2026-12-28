@@ -13,8 +13,9 @@ button {
   padding: 0;
   border-radius: 50%;
   border: 2px solid var(--vent);
-  background: #140f12d9;
+  background: #051d28ee;
   color: var(--vent);
+  box-shadow: 0 0 0 1px #081b21d9, 0 2px 5px #07151be0;
   font: 700 15px/1 "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
   touch-action: none;
   cursor: grab;
@@ -33,9 +34,10 @@ button:hover, button:focus-visible { background: var(--vent); color: #140f12; }
 [data-off] { opacity: .45; border-style: dashed; }
 span {
   inset: 13px 16px auto auto;
-  padding: 0;
-  background: none;
-  color: #eaddd8;
+  padding: 2px 7px;
+  background: #06191da3;
+  border-radius: 3px;
+  color: #fff2d5;
   font: 13px/1.3 "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
   font-variant-numeric: tabular-nums;
   white-space: pre;

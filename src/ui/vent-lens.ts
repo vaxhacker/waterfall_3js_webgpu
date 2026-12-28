@@ -65,6 +65,7 @@ class VentLens extends InsertPad {
   override disconnectedCallback() {
     this.reduced.removeEventListener('change', this.repaint)
     this.resetHeat()
+    this.steam.valley.release()
     super.disconnectedCallback()
   }
   private keysOf(vent: Vent) {
