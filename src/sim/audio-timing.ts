@@ -20,9 +20,9 @@ export function mixTiming(s: TimingState, floor = immediate, rate = 48000): MixT
       (s[key.audioConverterMix] ?? 0) > 0
     const frames = sampler ? converterLatency(rate, s[key.audioConverterClock], s[key.audioConverterRate],
       s[key.audioConverterBank], s[key.audioConverterWideHz], s[key.audioConverterValve]) : 0
-    // Waits in series add. Parallel strips all wait for the longest. Here Glue is
-    // in seconds and converterLatency is in frames. Saved knobs can outlive a
-    // removed effect, so the rack order also matters.
+    // Waits in series add. Parallel strips all wait for the longest.
+    // Convert the sampler and valve delays from frames to seconds before
+    // adding Glue. Saved knobs can outlive an effect, so check rack order.
     const wait = (glue ? aheadSeconds(s[key.audioGlueLookahead]) : 0) + frames / rate
     if (aux) returns = Math.max(returns, wait)
     else sources = Math.max(sources, wait)

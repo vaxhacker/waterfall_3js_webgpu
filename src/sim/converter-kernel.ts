@@ -44,9 +44,10 @@ export function converterKernel(
   valve = triode, oversample = quadValve, clock = variableClock, split = crossover, rail = softRail,
 ) {
   const { delay, sinc, blackman } = tables
-  // At 48 kHz this gives 218 frames on each side. At 50% mix a unit pulse peaks
-  // 436 frames late at both 11025 and 23001 Hz. The dry path below waits for the
-  // same sample even when the converter ticks fall between host frames.
+  // At 48 kHz each wing spans 218 frames. With Original at 50% mix and
+  // valves off, a pulse peaks 436 frames late at both 11025 and 23001 Hz.
+  // The dry path waits for the same sample between ticks. Turning on the
+  // valves adds two 64-frame stages at this host rate.
   const wing = delay / 2
   const pad = tables.taps.length / 3
   const size = 2 ** Math.ceil(Math.log2(delay + 2 * pad + 8))
@@ -120,9 +121,10 @@ export function converterKernel(
     if (Math.abs(l) > 1e-7) lastL = frame
     if (Math.abs(r) > 1e-7) lastR = frame
     if (Math.max(Math.abs(l), Math.abs(r)) >= 1) meter.overload = 1
-    // A uniform draw minus one half gives rectangular dither. Subtracting
-    // an independent uniform draw gives triangular dither. Both center on
-    // zero. Both ears and both quantizers share this draw during a fade.
+    // A uniform draw minus one half gives rectangular dither with variance
+    // 1/12. Subtracting an independent draw instead gives a triangular
+    // distribution with variance 1/6. Both ears and both quantizers share
+    // the same noise during a fade so mono stays centered.
     const noise = dither * (random() - (rectangular ? .5 : random()))
     codedL = code(l, codes, noise)
     codedR = code(r, codes, noise)

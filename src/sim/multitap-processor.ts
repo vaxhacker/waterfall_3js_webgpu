@@ -170,10 +170,10 @@ export function tapKernel(rate: number, initial: Voices) {
           const mid = (x + y) * 0.5
           x += (pan < 0 ? mid - x : -x) * Math.abs(pan)
           y += (pan > 0 ? mid - y : -y) * Math.abs(pan)
-          // Pan acts on the strike. The echoes can still trade sides. At 120 BPM
-          // on sixteenths, swing +20% and timing +10% put tap 1 at 1.3 × 6000 =
-          // 7800 frames at 48 kHz. With spacing 8 and ping-pong on, a left pulse
-          // returns on the right at frame 55800.
+          // Pan acts on the strike. At 120 BPM on sixteenths, swing +20% and
+          // timing +10% put tap 1 at 1.3 × 6000 = 7800 frames at 48 kHz.
+          // With spacing 8 and ping-pong, the right peak follows at 55800.
+          // These are open-filter peaks. Tape moves the read head on each pass.
           const u = x + same * echoL + cross * echoR
           const w = y + same * echoR + cross * echoL
           // With Tape off the read head has no transport delay.

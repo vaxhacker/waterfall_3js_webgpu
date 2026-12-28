@@ -394,10 +394,10 @@ export function insertPath(
       else set(bypass.gain, value, 0.012)
     }
   }
-  // Only the matching strip pays the sampler delay inside the device.
-  // At 48 kHz, a 10 ms Glue and a 12 kHz Converter in series ask for 916 frames.
-  // The Converter already spends 436, leaving 480 for Glue. A parallel strip with
-  // neither effect has to wait all 916.
+  // At 48 kHz a 10 ms Glue adds 480 frames. A 12 kHz Converter already
+  // delays its own strip by 436 frames, or 564 with both valve stages.
+  // Subtract that delay from the 916 or 1044 frame total to leave 480
+  // for Glue. A parallel strip without either effect waits the full total.
   const remainder = (seconds: number) => Math.max(0, seconds - (sampler?.seconds ?? 0))
   let stageWait = 0
   function align(wait: number) {

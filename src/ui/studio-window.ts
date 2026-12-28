@@ -24,6 +24,10 @@ export class StudioWindow extends LitElement {
   declare heading: string
   declare subtitle?: string
   declare folded: boolean
+  restorePosition(x: number, y: number) {
+    this.motion.restorePosition(x, y)
+  }
+
   private readonly motion = new WindowMotion(this)
 
   constructor() {
