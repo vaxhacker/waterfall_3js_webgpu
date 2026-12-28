@@ -331,7 +331,7 @@ test('nothing is stored, computed or drawn for the flat kinds, and leaving a new
   const grown = settled(wild)
   assert.ok(['mossBankVS', 'lichenBankVS', 'strandVS'].every((name) => grown.draws.has(name)), [...grown.draws].join())
   const picking = ['mossPick', 'mossCut', 'mossCount', 'mossSum', 'mossPlace', 'mossShape']
-  assert.deepEqual([...grown.steps], ['mossMeasure', 'mossSurvey', ...picking])
+  assert.deepEqual([...grown.steps], ['mossMeasure', 'mossSelect', 'mossOffsets', 'mossSurvey', ...picking])
   assert.deepEqual([...frame(wild).steps], picking, 'the stone is searched once')
   assert.equal(frame({ ...wild, mossStalks: 0, mossHang: 0, lichenKind: 'Map' }).steps.size, 0)
   assert.deepEqual(frame({}), none)
@@ -690,11 +690,13 @@ test('what stands off the coat grows only where the coat does, and goes where th
       return Array.from({ length: corners.length / 12 }, (_, i) => new Triangle(corner(3 * i), corner(3 * i + 1), corner(3 * i + 2)))
     }
     /** How many strands hang from a stone, and how far the worst is from it. */
-    const hangs = async (data, vertices, { rooted = false, propGrowth = 0 } = {}) => {
+    const hangs = async (data, vertices, { rooted = false, propGrowth = 0, corners } = {}) => {
       const scene = sceneOf(data), stone = filled(vertices, B.STORAGE)
       const strands = new MossStrands(device, plan, drawing, [filled(new Float32Array(mossUniforms({ ...ctx.s, ...moss, propGrowth }, 1, 2)), B.UNIFORM)], tiles)
       const cmd = device.createCommandEncoder()
-      strands.survey(cmd, 'here', () => [{ vertices: stone, triangles: vertices.length / 24, rooted }], scene)
+      const indices = corners && { buffer: filled(corners, B.STORAGE), format: 'uint32' }
+      const triangles = corners ? corners.length / 3 : vertices.length / 24
+      strands.survey(cmd, 'here', () => [{ vertices: stone, triangles, indices, rooted }], scene)
       strands.pick(cmd, 0, scene)
       device.queue.submit([cmd.finish()])
       const draws = new Uint32Array(await read(buffers['Moss draws'])), items = new Float32Array(await read(buffers['Moss strands']))
@@ -702,11 +704,33 @@ test('what stands off the coat grows only where the coat does, and goes where th
       strands.destroy()
       const drawn = roots.length ? await stood(rooted ? 'mossRootVS' : 'mossBankVS', rooted ? 'treePoint' : 'displace', scene, stone) : [], near = new Vector3()
       assert.deepEqual(errors, [])
-      return { count: roots.length, off: Math.max(0, ...roots.map((root) => Math.min(...drawn.map((face) => face.closestPointToPoint(root, near).distanceTo(root))))) }
+      return { roots, count: roots.length, off: Math.max(0, ...roots.map((root) => Math.min(...drawn.map((face) => face.closestPointToPoint(root, near).distanceTo(root))))) }
     }
     const onStone = ({ count, off }, name, near = .02) => assert.ok(count > 20 && off < near, `${name}: ${count} strands, up to ${off.toFixed(3)} m off the stone`)
     const beside = [3, 2, 1], wood = 63 << 12, tree = 32, foot = [4.5, 0, 2]
-    onStone(await hangs(plain, patch(0, 1, beside)), 'a bank')
+    const bankPatch = patch(0, 1, beside)
+    const bankView = await hangs(plain, bankPatch)
+    onStone(bankView, 'a bank')
+    // The translucent edges blend in draw order. Rebuild the survey
+    // itself on every repeat to exercise the ordering of its GPU workgroups.
+    for (let repeat = 0; repeat < 3; repeat++) {
+      const next = await hangs(plain, bankPatch)
+      assert.equal(next.count, bankView.count)
+      for (const [i, root] of next.roots.entries()) {
+        assert.ok(root.equals(bankView.roots[i]), 'changed strand order at instance ' + i)
+      }
+    }
+    // Straddle a full survey batch with one indexed bank. All preceding
+    // triangles have zero area. Both halves must survive the second scan.
+    const corners = bankPatch.length / 8
+    const shared = new Uint32Array(3 * 262144 + corners / 2)
+    const start = shared.length - corners
+    for (let i = 0; i < corners; i++) shared[start + i] = i
+    const split = await hangs(plain, bankPatch, { corners: shared })
+    onStone(split, 'a bank across two survey batches')
+    assert.ok(split.roots.some(root => root.z < 2), 'first half retained')
+    assert.ok(split.roots.some(root => root.z > 3), 'second half appended')
+
     assert.equal(globalSpan(tideline, 'support')[3], 1)
     assert.equal((await hangs(tideline, patch(0, 1, beside))).count, 0, 'the bank above the tideline stays bare')
     onStone(await hangs(tideline, patch(0, 1, [3, .23, 1])), 'the damp edge of the pool')

@@ -17,13 +17,15 @@ const items = strandLists.reduce((sum, { room }) => sum + room, 0)
  * cuts, 4096 runs and what is kept. Only the steps have to start from zero. */
 const runLength = 128, stepBytes = 4 * 256 * 4, crowdBytes = stepBytes + 16 + (sites / runLength) * 16 + items * 4
 const groupSize = 64
+// One count per group in crowd.runs and two words per triangle in marks.
+const trianglesPerBatch = (sites / runLength) * groupSize
 /** What picks the strands of a view, in turn, and how many work groups each takes. */
 const picking = [
   ['mossPick', Math.ceil(sites / groupSize)], ['mossCut', 1], ['mossCount', Math.ceil(sites / runLength / groupSize)],
   ['mossSum', 1], ['mossPlace', Math.ceil(sites / runLength / groupSize)], ['mossShape', Math.ceil(items / groupSize)],
 ] as const
-/** What finds the places on the stone, each over all of it. */
-const searching = ['mossMeasure', 'mossSurvey'] as const
+/** Measure the whole surface first. The other steps share space for one batch. */
+const searching = ['mossMeasure', 'mossSelect', 'mossOffsets', 'mossSurvey'] as const
 type Step = (typeof searching)[number] | (typeof picking)[number][0]
 const steps: readonly Step[] = [...searching, ...picking.map(([step]) => step)]
 
@@ -40,7 +42,7 @@ export function strandPlan(device: GPUDevice, source: ShaderSource) {
   ] })
   const write = (binding: number): GPUBindGroupLayoutEntry => ({ binding, visibility: C, buffer: { type: 'storage' } })
   const survey = device.createBindGroupLayout({ label: 'Moss survey', entries: [
-    { binding: 2, visibility: C, buffer: {} }, read(3), read(4), write(5), write(6),
+    { binding: 2, visibility: C, buffer: {} }, read(3), read(4), write(5), write(6), write(9), write(10),
   ] })
   const pick = device.createBindGroupLayout({ label: 'Moss pick', entries: [
     { binding: 0, visibility: C, buffer: {} }, ...[5, 6, 7, 8, 9, 10].map(write), read(11),
@@ -76,6 +78,8 @@ export interface Support {
   /** For a mesh that shares its corners: the list, its first entry and the corner that zero stands for. */
   indices?: { buffer: GPUBuffer; format: GPUIndexFormat; start?: number; base?: number }
   triangles: number
+  /** First triangle of a batch. Keep the original numbers for the sampling seed. */
+  firstTriangle?: number
   /** The packed normals of tree-roots.ts. */
   rooted?: boolean
   /** Three rows of four, for a rock that is moved, turned and scaled. */
@@ -87,6 +91,21 @@ export interface Support {
 }
 const still = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0]
 interface View { items: GPUBuffer; order: GPUBuffer; pick: (slide: GPUBuffer) => GPUBindGroup; draw: readonly GPUBindGroup[] }
+
+function batches(meshes: readonly Support[]) {
+  const result: Support[] = []
+  for (const mesh of meshes) {
+    if (mesh.triangles <= trianglesPerBatch) {
+      result.push(mesh)
+      continue
+    }
+    for (let firstTriangle = 0; firstTriangle < mesh.triangles; firstTriangle += trianglesPerBatch) {
+      const triangles = Math.min(mesh.triangles - firstTriangle, trianglesPerBatch)
+      result.push({ ...mesh, firstTriangle, triangles })
+    }
+  }
+  return result
+}
 
 /** Hanging moss, stalks and cups of one scene. */
 export class MossStrands {
@@ -143,23 +162,45 @@ export class MossStrands {
       this.slide = slide
       this.picks = this.views.map(({ pick }) => pick(slide))
     }
-    const stones = all.map(({ vertices, indices, triangles, rooted, place, slide, beside }) => {
+    const stones = batches(all).map(({ vertices, indices, triangles, rooted, place, slide, beside, firstTriangle }) => {
       const count = this.device.createBuffer({ label: 'Moss survey', size: 80, usage: GPUBufferUsage.UNIFORM, mappedAtCreation: true })
       const memory = count.getMappedRange(), corners = indices ? indices.format === 'uint32' ? 1 : 2 : 0
-      new Uint32Array(memory, 0, 6).set([triangles, corners, rooted ? 1 : place ? 2 : slide ? 3 : 0, indices?.start ?? 0, indices?.base ?? 0, +!!beside])
+      new Uint32Array(memory, 0, 7).set([
+        triangles, corners, rooted ? 1 : place ? 2 : slide ? 3 : 0, indices?.start ?? 0, indices?.base ?? 0,
+        Number(!!beside), firstTriangle ?? 0,
+      ])
       new Float32Array(memory, 32).set(place ?? still)
       count.unmap()
       this.counts.push(count)
-      const group = this.device.createBindGroup({ layout: this.plan.survey, entries:
-        [count, vertices, indices?.buffer ?? this.unused, this.sites, this.tally].map((buffer, i) => ({ binding: i + 2, resource: { buffer } })) })
+      const group = this.device.createBindGroup({
+        layout: this.plan.survey,
+        entries: [
+          { binding: 2, resource: { buffer: count } },
+          { binding: 3, resource: { buffer: vertices } },
+          { binding: 4, resource: { buffer: indices?.buffer ?? this.unused } },
+          { binding: 5, resource: { buffer: this.sites } },
+          { binding: 6, resource: { buffer: this.tally } },
+          { binding: 9, resource: { buffer: this.marks } },
+          { binding: 10, resource: { buffer: this.crowd } },
+        ],
+      })
       return { group, groups: Math.ceil(triangles / groupSize) }
     })
-    for (const step of searching) {
-      pass.setPipeline(this.plan.step(step))
-      for (const { group, groups } of stones) {
-        pass.setBindGroup(1, group)
-        pass.dispatchWorkgroups(groups)
-      }
+    // Selection uses the density over the whole surface. Append the results
+    // of each batch to the lists in the order of the original triangles.
+    pass.setPipeline(this.plan.step('mossMeasure'))
+    for (const { group, groups } of stones) {
+      pass.setBindGroup(1, group)
+      pass.dispatchWorkgroups(groups)
+    }
+    for (const { group, groups } of stones) {
+      pass.setBindGroup(1, group)
+      pass.setPipeline(this.plan.step('mossSelect'))
+      pass.dispatchWorkgroups(groups)
+      pass.setPipeline(this.plan.step('mossOffsets'))
+      pass.dispatchWorkgroups(1)
+      pass.setPipeline(this.plan.step('mossSurvey'))
+      pass.dispatchWorkgroups(groups)
     }
     pass.end()
   }

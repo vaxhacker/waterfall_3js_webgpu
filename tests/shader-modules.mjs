@@ -40,7 +40,7 @@ function collect(expanded) {
   for (const own of [[], ['lake'], ['gorge'], ['objects'], ['lake', 'objects'], ['gorge', 'objects']])
     for (const pass of ['rocks', 'floodRocks', 'floor', 'slideStone', 'floodSlideStone']) library.bank(pass, own)
   for (const plant of ['moss', 'lichen']) for (const support of ['Bank', 'Scan', 'Root', 'Slide', 'Beside']) library.coat(plant, support)
-  for (const step of ['mossMeasure', 'mossSurvey', 'mossPick', 'mossCut', 'mossCount', 'mossSum', 'mossPlace', 'mossShape']) library.strandSteps().step(step)
+  for (const step of ['mossMeasure', 'mossSelect', 'mossOffsets', 'mossSurvey', 'mossPick', 'mossCut', 'mossCount', 'mossSum', 'mossPlace', 'mossShape']) library.strandSteps().step(step)
   library.drawingOutput('bgra8unorm')
   if (expanded) {
     // The full water family is lazy. In particular, the stained sheet on

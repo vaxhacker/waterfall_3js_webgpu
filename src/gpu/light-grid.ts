@@ -39,8 +39,7 @@ export class LightGrid {
       const memory = frame.getMappedRange()
       new Uint32Array(memory, 0, 4).set([triangles, indices ? (indices.format === 'uint32' ? 1 : 2) : 0,
         indices?.start ?? 0, indices?.base ?? 0])
-      // The shader adds half a side after subtracting this centre. Along z the
-      // lower bound stays at (span − 24)/2 − span/2 = −12 m as the grid grows.
+      // Subtracting this centre keeps the lower z bound at -12 m at any span.
       new Float32Array(memory, 16, 4).set([this.side / span, this.side, +!(place || slide || rooted), (span - 24) / 2])
       new Float32Array(memory, 32).set(place ?? identity)
       frame.unmap()
@@ -71,9 +70,8 @@ export class WaterHistory {
   private frame = 0
   private key = ''
   constructor(device: GPUDevice, readonly width: number, readonly height: number) {
-    // Stride p cuts the sample count roughly by p². Two words per sample in each
-    // of two banks cost 16 bytes. Crossing 2048 × 2048 by one column changes p
-    // from 1 to 2 and allocation from 64 MiB to just over 16 MiB.
+    // Two words in each bank cost 16 bytes per sample. Doubling the stride
+    // at just over 2048 x 2048 reduces the storage to about 16 MiB.
     this.pitch = Math.ceil(Math.sqrt(width * height / 4_194_304))
     this.buffer = device.createBuffer({
       label: 'Reprojected pool reflections',
@@ -83,26 +81,24 @@ export class WaterHistory {
   }
   advance(cmd: GPUCommandEncoder, matrix: Matrix4, time: number, key: string, reset: boolean) {
     const current = matrix.elements
-    // A transition can redraw a single instant for the source, the first
-    // blend and a mask. Read the same bank and write the same frame stamp
-    // each time. Feeding a redraw back into itself changes the first frame.
-    if (!reset && time === this.time && this.frame && key === this.key &&
-      current.every((value, i) => value === this.previous[i])) return this.sample
-    // A stamp occupies one byte with zero for empty. After 255, clearing both
-    // banks prevents a pixel last visible a cycle ago from passing as the previous
-    // frame.
-    const valid = !reset && this.key === key && this.frame > 0 && this.frame < 255 &&
-      time > this.time && time - this.time < .15 &&
-      current.every((x, i) => Math.abs(x - (this.previous[i] ?? Infinity)) < (i < 12 ? .22 : 1.4))
-    if (!valid) {
-      cmd.clearBuffer(this.buffer)
-      this.frame = 0
+    // Redraws of one instant read the same bank and keep their stamp.
+    const sameScene = !reset && this.key === key
+    const previous = this.previous
+    if (!this.frame || !sameScene || time !== this.time || current.some((x, i) => x !== previous[i])) {
+      // Zero is empty. After stamp 255, stamp 1 ignores the previous bank.
+      const valid = sameScene && this.frame > 0 && this.frame < 255 &&
+        time > this.time && time - this.time < .15 &&
+        current.every((x, i) => Math.abs(x - (previous[i] ?? Infinity)) < (i < 12 ? .22 : 1.4))
+      this.previous = current.slice()
+      this.key = key
+      this.time = time
+      this.frame = valid ? this.frame + 1 : 1
+      this.sample = [...(valid ? previous : current), this.frame, this.pitch]
     }
-    const previous = valid ? this.previous : current
-    this.previous = current.slice()
-    this.key = key
-    this.time = time
-    this.sample = [...previous, ++this.frame, this.pitch]
+    // saveReflection uses a zero word to detect the first writer. Even a
+    // redraw needs an empty destination. Stamp 1 ignores the previous bank.
+    const bank = this.buffer.size / 2
+    cmd.clearBuffer(this.buffer, (this.frame & 1) * bank, bank)
     return this.sample
   }
 }
