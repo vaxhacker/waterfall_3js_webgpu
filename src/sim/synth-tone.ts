@@ -8,6 +8,9 @@ import type { VoiceNodes } from './voice'
 // from absolute audio time, so moving between timbres never resets it.
 export function wowCurve(s: SynthTone, time: number, duration: number) {
   return Float32Array.from({ length: Math.ceil(36 * duration) + 2 }, (_, k) => {
+    // N samples delimit N−1 intervals. The final point falls at time + duration,
+    // so adjacent notes share a sample of the same pitch drift even when their
+    // point counts differ.
     const t = time + (duration * k) / (Math.ceil(36 * duration) + 1)
     return s.audioSynthWow * (0.72 * Math.sin(t * 2.41) + 0.19 * Math.sin(t * 5.9) + 0.09 * Math.sin(t * 30.7))
   })
@@ -23,6 +26,10 @@ export function attackFM(
   depth?.disconnect()
   const mod = ctx.createOscillator(), index = depth ?? gain(0)
   mod.frequency.value = Math.min(hz * (high ? 2.98 : 2.03), ctx.sampleRate * 0.44)
+  // This gain sets peak frequency deviation in Hz. Dividing by modulation
+  // frequency gives the FM index. At 200 Hz with FM 40 the deviation starts at 200
+  // Hz and the low modulator at 406 Hz (index .493). Doubling the carrier
+  // preserves that ratio until the frequency cap.
   index.gain.setValueAtTime(hz * s.audioSynthFM * 0.025, time)
   index.gain.exponentialRampToValueAtTime(0.01, time + duration * 0.52)
   mod.connect(index).connect(carrier.frequency)
@@ -95,6 +102,9 @@ export function createAcidBass(nodes: VoiceNodes, master: GainNode) {
 
     const shape = filter('lowpass', Math.min(s.audioSynthTone, ctx.sampleRate * 0.44))
     shape.Q.value = s.audioSynthPeak
+    // Detune is in cents. A peak offset of 1200 log₂(A) multiplies the cutoff by A
+    // because 2^(peak/1200) = A. A half-strength hit therefore opens the filter an
+    // octave lower.
     const peak = 1200 * Math.log2(amplitude)
     const depth = s.audioSynthSweep * 57
     shape.detune.setValueAtTime(peak - depth * 0.37, time)
