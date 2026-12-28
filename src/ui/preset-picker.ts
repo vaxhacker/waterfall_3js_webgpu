@@ -1,5 +1,6 @@
 import { inputDispatcher } from '../controls/input-dispatcher'
-import { LitElement, html, nothing, type PropertyValues } from 'lit'
+import { LitElement, html, nothing, type PropertyValues, type TemplateResult } from 'lit'
+import './face-picker'
 import { silent } from '../sim/arrival'
 import type { Settings } from '../sim/settings'
 import { emit } from './events'
@@ -16,6 +17,7 @@ export { matchesRecipe, type Recipe, type Recipes } from './recipes'
 export class PresetPicker<T extends object = Settings> extends LitElement {
   static override properties = {
     recipes: { attribute: false },
+    diagrams: { attribute: false },
     swatches: { attribute: false },
     base: { attribute: false },
     settings: { attribute: false },
@@ -28,6 +30,7 @@ export class PresetPicker<T extends object = Settings> extends LitElement {
     instant: { type: Boolean, reflect: true },
   }
   static override styles = [...foundation, styles, samples]
+  declare diagrams?: Readonly<Record<string, TemplateResult>>
   declare swatches?: Readonly<Record<string, string>>
   /** An app picker and the global library can consume the same bank,
    * including its base, preserved controls and audio arrival policy. */
@@ -153,6 +156,20 @@ export class PresetPicker<T extends object = Settings> extends LitElement {
     const help = this.instant
       ? [explain, current?.description].filter(Boolean).join(' ')
       : ready?.description ?? 'Choose a preset to review its changes before applying it.'
+    if (this.instant && this.diagrams) {
+      const choose = (event: CustomEvent<string>) => {
+        event.stopPropagation()
+        const recipe = this.items.find(item => item.name === event.detail)
+        if (recipe && !matches(recipe)) this.apply(recipe)
+      }
+      return html`<div class="picker">
+        <span part="label">${label}</span>
+        <face-picker .label=${label} .hint=${explain} data-tip=${help}
+          .value=${current?.name} .placeholder=${s && !off ? 'Custom' : 'Choose…'}
+          .options=${this.items.map(({ name, group }) => ({ id: name, label: name, group, diagram: this.diagrams?.[name] }))}
+          @choose=${choose}></face-picker>
+      </div>`
+    }
     const options = (items: Recipe<T>[]) =>
       items.map(
         (item) => html`<option .value=${item.name} .selected=${chosen === item}

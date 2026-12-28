@@ -41,10 +41,28 @@ function timeline(pre: number, early: number, late: number) {
   </div>`
 }
 
+// Use a common time scale across the list so a longer room draws a
+// longer tail. The tempo-dependent pre-delay moves both envelopes.
+function roomDiagrams(audioTempo: number) {
+  const x = (t: number) => 4 + 64 * Math.log1p(20 * t) / Math.log1p(20 * 30)
+  return Object.fromEntries(Object.entries(mistbankPresets).map(([name, patch]) => {
+    const { pre, early, late } = mistbankTimes({ ...mistbank.defaults, ...patch, audioTempo })
+    const start = x(pre), wall = x(pre + early), end = x(pre + early + late)
+    const tail = x(pre + early * .15)
+    return [name, html`<svg aria-hidden="true" viewBox="0 0 72 38" width="72" height="38">
+      <rect width="72" height="38" rx="4" fill="#0c1c29"/>
+      <path d="M4 32H68M20 5V32M36 5V32M52 5V32" stroke="#2a4254"/>
+      <path d=${`M${tail} 32Q${wall} 1 ${end} 32Z`} stroke="#c4b8ff" fill="#c4b8ff45"/>
+      <path d=${`M${start} 32v-25Q${start + 3} 29 ${wall} 32Z`} stroke="#81ece0" fill="#81ece05c"/>
+    </svg>`]
+  }))
+}
+
 class MistbankDevice extends MeteredInsert<MistbankKey> {
   static override properties = { ...super.properties, locked: { state: true } }
   static override styles = [...super.styles, chassis, panel]
   declare private locked?: boolean
+  private rooms?: { tempo: number, diagrams: ReturnType<typeof roomDiagrams> }
   protected readonly design = mistbank
   protected get powerKey() { return 'audioMistBypass' as const }
   protected get unit() { return this.audio?.studioEffect?.(this.track, 'MISTBANK') }
@@ -78,11 +96,14 @@ class MistbankDevice extends MeteredInsert<MistbankKey> {
     const frame = { ...mistbank.defaults, audioTempo: s.audioTempo }
     for (const key of mistbankFields) frame[key] = s[k[key]]
     const { pre, early, late } = mistbankTimes(frame)
+    if (this.rooms?.tempo !== frame.audioTempo) {
+      this.rooms = { tempo: frame.audioTempo, diagrams: roomDiagrams(frame.audioTempo) }
+    }
     const lock = html`<button class="lock" type="button" aria-pressed=${!!this.locked}
       data-tip="Keep the current Mix when recalling a preset in this panel."
       @click=${() => { this.locked = !this.locked }}>Lock mix</button>`
     return html`<section class="chassis mist">
-      ${this.strip('MISTBANK', this.locked ? lockedPresets : mistbankPresets, lock)}
+      ${this.strip('MISTBANK', this.locked ? lockedPresets : mistbankPresets, lock, this.rooms.diagrams)}
       <div class="screen display">
         <div><strong>Diffusion reverb</strong> <small>Estimated times</small>
           ${timeline(pre, early, late)}

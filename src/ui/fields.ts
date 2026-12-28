@@ -23,6 +23,7 @@ import rotaryStyles from './styles/rotary.css'
 import { DialGesture } from './dial-gesture'
 import './beat-dial'
 import './face-picker'
+import { valveModels } from '../sim/valve-design'
 import { studioDiagrams } from './studio-diagrams'
 import { SceneGesture } from './scene-gesture'
 import dressedStyles from './styles/dressed-slider.css'
@@ -451,7 +452,7 @@ export abstract class SettingsPanel extends LitElement {
       }
       return html`<div class="device-choice">
         <div class="sketched" data-tip=${idle ?? advice[key]}>${label}
-          <face-picker .label=${label} .setting=${key} .value=${options[selected]}
+          <face-picker ?data-valve=${options === valveModels} .label=${label} .setting=${key} .value=${options[selected]}
             .hint=${idle ?? advice[key]} .options=${pictures} @choose=${choose}></face-picker>
         </div>
         ${this.routing(key, label)}

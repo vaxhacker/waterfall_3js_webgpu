@@ -88,17 +88,26 @@ small b {color:var(--drive)}
   display:grid;grid-template-columns:minmax(0,1fr);gap:6px;
   justify-items:center;align-content:center;text-align:center;
 }
-.device-choice label {display:grid;gap:6px;width:100%;justify-items:center}
+.device-choice :is(label,.sketched) {display:grid;gap:6px;width:100%;justify-items:center}
 .device-choice select {
   width:100%;max-width:172px;padding:3px;
   font:600 12px/1.2 system-ui,sans-serif;
   background:#121921;color:#f1f6ff;text-align:center;
   border-radius:4px;border:1px solid #9cafbb80;min-height:32px;
 }
-.section > .device-choice label,.sub .device-choice label {
+.section > .device-choice :is(label,.sketched),.sub .device-choice :is(label,.sketched) {
   display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap
 }
 .sub select,.section > .device-choice select {width:124px}
+.mist .device-choice face-picker {width:min(100%, 144px)}
+.mist .sub face-picker {width:min(100%, 124px)}
+.mist .device-choice face-picker::part(trigger) {
+  background:linear-gradient(#1e364a,#132331);
+  border-color:#89d9fa70;
+  color:#dcf5ff;
+  box-shadow:inset 0 1px #fff1,0 1px #0007;
+}
+.mist .device-choice face-picker:hover::part(trigger) {border-color:var(--aqua)}
 .lock:hover {text-decoration:underline}
 .lock:focus-visible,.device-choice select:focus-visible {
   background:var(--aqua);color:#0b1721;text-decoration:underline;

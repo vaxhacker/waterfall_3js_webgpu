@@ -109,11 +109,12 @@ export abstract class InsertDevice<Key extends DeviceKey> extends OutputDevice {
       ${this.routing(field, route ?? label)}
     </div>`
   }
-  protected strip(label: string, presets?: Programs, end: TemplateResult | typeof nothing = nothing) {
+  protected strip(label: string, presets?: Programs, end: TemplateResult | typeof nothing = nothing,
+    diagrams?: Readonly<Record<string, TemplateResult>>) {
     const key = this.powerKey, field = this.keys[key]
     return html`<device-strip .label=${label} .field=${field} .enabled=${this.writtenDials[field] < .5}
       .hint=${this.design.advice[key]} .settings=${this.base ?? this.settings}
-      .recipes=${presets && programsFor(this.track, presets)}
+      .recipes=${presets && programsFor(this.track, presets)} .diagrams=${diagrams}
       @power-change=${(e: CustomEvent<boolean>) => this.pick(key, +!e.detail)}>
       <div slot="modulation">${this.routing(field, label + ' bypass')}</div>
       ${end}
