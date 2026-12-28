@@ -33,11 +33,18 @@ export class MusicContrast {
     const floor = 10 ** (s.chainGate / 20)
     const head = Math.max(4 * floor, this.crest)
     const rise = Math.max(0, energy - bed)
+    // Measure this rise against previous onsets before updating the running mean
+    // square. Its square root has amplitude units again. The 12% floor keeps tiny
+    // variations above a steady bed from looking like strong attacks.
     const contrast = Math.max(head * 0.12, 2.65 * Math.sqrt(this.deviation))
     // Limit the influence of a single large hit on the following measures.
     this.deviation += (Math.min(rise, 0.5 * head) ** 2 - this.deviation) * decay
     const pulse = Math.tanh(rise / contrast)
     const sustain = energy / head
+    // At full adaptation and clear of both floors, scaling the whole input scales
+    // rise, contrast, energy and head together. Taking 20 dB off a test signal
+    // left the response unchanged. Near the floor the ratios stop cancelling. The
+    // gate opens from one to two times floor.
     const gate = Math.min(1, Math.max(0, energy / floor - 1))
     const wet = gate * 0.95 * (sustain + (pulse - sustain) * attack)
     return dry + (wet - dry) * amount
@@ -123,6 +130,10 @@ export class MusicWindow {
     const blocks = Math.min(16, Math.max(1, Math.round((s.chainWindow * 0.001 * this.rate) / this.stride)))
     const interval = this.stride / this.rate
     const bands = this.bands
+    // Only elapsed samples are new. At 48 kHz a 24 ms window spans four strides of
+    // 288. One unit pulse in both ears at frame 287 gives RMS 1/√1152 for four
+    // readings, then zero. Splitting that first stride into 127 + 161 frames gave
+    // the same result.
     for (let i = Math.max(0, left.length - elapsed); i < left.length; i++) {
       const a = left[i]!,
         b = this.right[i]!
@@ -144,6 +155,9 @@ export class MusicWindow {
         // Don't let automatic gain turn filter leakage into a full beat in
         // an empty band. Scale the guard with the song, even at low volume.
         const ratio = this.combined.rms ? band.rms / this.reference : 0
+        // At full adaptation the smooth ramp starts at 2% of the reference RMS and
+        // reaches full weight at 15% for treble or 30% for bass and mids. With
+        // adaptation off, every band has weight one.
         const focus = Math.max(0, Math.min(1, (ratio - 0.02) / (n === 2 ? 0.13 : 0.28)))
         const weight = 1 - (1 - focus * focus * (3 - 2 * focus)) * (s.chainAdapt / 100)
         listeners[n]!.sample(s, band.rms, band.peak, interval, weight)

@@ -157,6 +157,9 @@ export class Headworks implements WorksReadout {
   get release() { return this.sluice + this.spill }
   get airborne() { return this.tube.volume }
   get residual() {
+    // Every term is a volume in m³. A gate release only moves water from storage
+    // to the air, and a landing moves it again. Counting either as a new supply
+    // would double-count water still in the system.
     return this.initial + this.tube.seedVolume + this.supplied - this.drained - this.tube.shedVolume -
       this.storage - this.basin - this.airborne
   }
@@ -188,6 +191,8 @@ export class Headworks implements WorksReadout {
 
     const head = Math.min(reservoirLimit, this.storage / s.worksArea)
     const available = this.storage + this.supply * dt
+    // This tick's inflow is already in available. Dividing the m³ by dt puts the
+    // supply limit in the same m³/s as the gate capacity.
     const capacity = Math.min(maxDischarge, available / dt)
     const metered = Math.min(capacity, intake(s, head, this.gate))
     this.sluice = metered * gateShare(s, this.gate)
@@ -228,6 +233,9 @@ export class Headworks implements WorksReadout {
   stage(ticksAgo: number, fraction: number) {
     if (ticksAgo < 0 || ticksAgo >= Math.min(maxWaveSteps, this.count)) return this.level
     const tick = this.count - ticksAgo
+    // finish writes the end level at tick, leaving tick − 1 as the start. Sampling
+    // 25% through a tick uses three parts of the old level to one of the new,
+    // including when the two indices straddle the ring boundary.
     const a = this.stages[(tick - 1) % this.stages.length]!
     const b = this.stages[tick % this.stages.length]!
     return a + (b - a) * fraction

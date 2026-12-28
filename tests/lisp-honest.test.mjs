@@ -8,7 +8,7 @@ const { outputFiles } = await build({
   stdin: {
     contents: `
       export { SceneLisp, fieldNamed, lispName } from './src/ui/scene-lisp'
-      export { allFields, hasTwoStops, isToggle } from './src/ui/lisp-names'
+      export { allFields, hasTwoStops, isToggle, accepts, valueWords, settingCall } from './src/ui/lisp-names'
       export { idleIn } from './src/ui/why-idle'
       export { isSwitch, settingLabel } from './src/ui/catalog'
       export { controls, defaults, preset, presets } from './src/sim/settings'
@@ -162,13 +162,32 @@ test('every switch takes t, nil, 1 and 0', () => {
   assert.equal(run("(lfo 'a :sync 1)", { ...still, syncA: false }).patch.syncA, true)
 })
 
+test('a named dropdown or step pattern still reads as a usable number at the prompt', () => {
+  const lisp = new m.SceneLisp()
+  for (const [key, value] of [['vrMillForm', 0], ['audioSongType', 6], ['audioBreakKit', 2], ['audioFxMasterFlightPattern', 3]]) {
+    const [, low, high] = m.controls[key]
+    const name = m.lispName(key)
+    assert.equal(m.valueWords(key, value), String(value))
+    assert.equal(m.accepts(key), `${low} to ${high}`)
+    assert.equal(m.settingCall(key, value), `(${name} ${value})`)
+    assert.equal(lisp.hint(`(${name} `, { ...still, [key]: value }), `${value} now, takes ${low} to ${high}`)
+  }
+})
+
 /** What a slider with two stops says when it is on, or off. */
 const onOff = /\b(mute|solo|bypass|enabled|adaptive|freeze|infinite|hold|loop|ping-pong|input cut|natural banks|spillway wall)\b/i
 test('a new slider with two stops has to say whether it is a switch', () => {
   const two = m.allFields().filter(m.hasTwoStops)
   assert.deepEqual(two.filter((key) => m.isToggle(key) !== onOff.test(m.controls[key][0])), [],
-    'Is it on or off, or does it choose between two things? The second kind goes into eitherOr in lisp-names.ts')
+    'Is it on or off, or does it choose between two things? Give two named choices an indexed editor in number-editors.ts')
+  for (const key of ['audioReturnEchoPingPong', 'audioInfinityLoop']) {
+    assert.equal(m.accepts(key), 't or nil')
+    const name = m.lispName(key)
+    assert.equal(last(`(${name} t)`), `${name} on`)
+    assert.equal(last(`(${name} nil)`), `${name} off`)
+  }
   for (const key of two.filter((each) => !m.isToggle(each))) {
+    assert.equal(m.accepts(key), '0 to 1', key)
     const name = m.lispName(key)
     for (const value of [0, 1]) {
       assert.equal(last(`(${name} ${value})`), `${name} ${value}`)

@@ -16,6 +16,10 @@ function bladePath(count: number, round: number, opening: number) {
   const edge = [`M${start}`]
   for (let i = 1; i <= 12; i++) {
     const a = half * (i / 6 - 1)
+    // A straight side sits at distance R cos(π/N) from the center. A ray at angle
+    // a to its normal hits when r cos(a) equals that distance. Rounding blends
+    // radii, so a half-rounded triangle has r = 0.75R at mid-side and about 67% of
+    // the area of the full circle.
     const r = radius * (round + (1 - round) * Math.cos(half) / Math.cos(a))
     edge.push(`L${coord(r, a)}`)
   }

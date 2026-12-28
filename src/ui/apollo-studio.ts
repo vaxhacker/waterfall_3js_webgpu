@@ -1,3 +1,5 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
+import { appTitles } from '../app-titles'
 import { appBanks } from './app-banks'
 import { html, nothing, type PropertyValues } from 'lit'
 import { apollo, apolloReels, apolloTapes, genesisReel, startingReel } from '../sim/apollo-design'
@@ -167,7 +169,7 @@ export class ApolloStudio extends InstrumentPanel {
         @pointermove=${(e: PointerEvent) => { if (e.pointerType === 'mouse') { this.preview = this.nearest(e); this.refresh() } }}
         @pointerleave=${() => { this.preview = -1; this.refresh() }}
         @click=${(e: MouseEvent) => this.tuneCall(e.detail ? this.nearest(e) : this.call)}
-        @keydown=${this.scrub}>
+        @keydown=${inputDispatcher.focused(this.scrub)}>
         <svg viewBox="0 0 768 76" preserveAspectRatio="none" aria-hidden="true"><path d=${traces[reel]}/></svg>
         ${tape.calls.map(mark => html`<i style=${`left:${mark.start * 100 / tape.duration}%;width:${(mark.stop - mark.start) * 100 / tape.duration}%`}></i>`)}
         <span class="head"></span>
@@ -224,7 +226,7 @@ export class ApolloStudio extends InstrumentPanel {
   }
   protected override render() {
     const mission = apolloTapes[this.reel]?.mission
-    return html`<article aria-label="APOLLO">
+    return html`<article aria-label=${appTitles.apollo}>
       <header>
         <div class="stamp">
           <svg class="badge" width="44" height="44" viewBox="0 0 48 48" aria-hidden="true">
@@ -234,8 +236,8 @@ export class ApolloStudio extends InstrumentPanel {
             <ellipse cx="24" cy="24" rx="23" ry="7" transform="rotate(-32 24 24)" fill="none" stroke="#f8b873" stroke-width="1.5"/>
             <path d="M13 12l1 3 3 1-3 1-1 3-1-3-3-1 3-1Z" fill="white"/>
           </svg>
-          <h3>APOLLO</h3><b>${mission}</b><span>Air / Ground receiver</span></div>
-        <preset-picker .scene=${this.scene} instant compact subject="APOLLO" .settings=${this.settings} .bank=${appBanks.apollo}></preset-picker>
+          <h3>${appTitles.apollo}</h3><b>${mission}</b><span>Air / Ground receiver</span></div>
+        <preset-picker .scene=${this.scene} instant compact subject=${appTitles.apollo} .settings=${this.settings} .bank=${appBanks.apollo}></preset-picker>
       </header>
       <div class="glass">
         <section class="flight">

@@ -16,6 +16,10 @@ export function watchMeter(node: AudioWorkletNode | undefined) {
 export function meterFeed(port: MessagePort, rate: number, fps: number, live = false) {
   let remaining = live ? 0 : Infinity
   let elapsed = 0
+  // A watch buys .4 seconds of frames and can be renewed every .2 s. Zero means
+  // idle and −1 means closed. Reports only leave at block boundaries. At 48 kHz in
+  // 128-frame blocks, a 24 Hz request needs ceil(2000/128) = 16 blocks per report,
+  // giving 23.4375 Hz.
   const interval = rate / fps
   port.onmessage = event => {
     if (event?.data !== 'watch') remaining = -1

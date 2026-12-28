@@ -47,7 +47,8 @@ export async function checkBashDevice(page) {
       assert.equal(focused, key)
     }
     assert.equal(await writes(), 0, 'Searching for a knob changed the image')
-    assert.equal(await dials.count(), 9)
+    assert.equal(await dials.count(), 8)
+    assert.equal(await host.getByRole('textbox', { name: 'Bash seed' }).inputValue(), String(await read('glitchSeed')))
     assert.equal(await host.locator('.axis parameter-routes').count(), 3)
     assert.equal(await host.locator('button[data-bit]').count(), 60)
     assert.equal(await picker.inputValue(), 'Clean signal')
@@ -63,7 +64,7 @@ export async function checkBashDevice(page) {
         el.settings = {...el.settings, filter: 'CRT'}
         await new Promise(resolve => requestAnimationFrame(resolve))
         const panel = el.shadowRoot
-        const elements = [el, ...panel.querySelectorAll('.deck,header,.monitor,section,.axis,.banks,flow-slider,parameter-routes')]
+        const elements = [el, ...panel.querySelectorAll('.deck,header,.monitor,section,.axis,.banks,flow-slider,.number-entry,parameter-routes')]
         const clips = elements.filter(n => n.scrollWidth > n.clientWidth + 1)
         const overlaps = [...panel.querySelectorAll('.dial flow-slider')].filter(n => {
           const dial = n.shadowRoot.querySelector('[part=knob]').getBoundingClientRect()

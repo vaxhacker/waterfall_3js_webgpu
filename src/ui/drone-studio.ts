@@ -1,3 +1,5 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
+import { appTitles } from '../app-titles'
 import { channelIndicator } from './channel-indicator'
 import { channelStatus } from './channel-status'
 import { html, svg, type PropertyDeclarations, type PropertyValues } from 'lit'
@@ -226,7 +228,7 @@ export class DroneStudio extends InstrumentPanel {
       <div class="sky" tabindex="0" role="group" aria-label="Drone and Choir twin suns"
         data-tip=${gesture} aria-description=${help} aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown Home End"
         @pointerdown=${this.start} @pointermove=${this.move} @pointerup=${this.end}
-        @pointercancel=${this.end} @lostpointercapture=${this.end} @keydown=${this.key} @blur=${this.cancel}>
+        @pointercancel=${this.end} @lostpointercapture=${this.end} @keydown=${inputDispatcher.focused(this.key)} @blur=${this.cancel}>
         <canvas aria-hidden="true"></canvas>
         <div class="glow"></div>
         <div class="plot" aria-hidden="true">
@@ -247,9 +249,9 @@ export class DroneStudio extends InstrumentPanel {
   protected override render() {
     const s = this.settings
     const status = this.status()
-    return html`<section class="chassis" aria-label="Strata · Drone">
+    return html`<section class="chassis" aria-label="${appTitles.drone} · Drone">
       <header>
-        <h2>${logo}Strata</h2>
+        <h2>${logo}${appTitles.drone}</h2>
         <div>Six-voice drone<span data-tip="The shared root pitch is set on Master.">Root ${Math.round(s.audioRoot)} Hz</span></div>
       </header>
       <section class="output" aria-label="Drone output">
@@ -261,7 +263,7 @@ export class DroneStudio extends InstrumentPanel {
             <stereo-meter bus="Drone" label="Drone dry" .reader=${this.running && s.audioPad && this.meterLevels ? this.dry : undefined}></stereo-meter>
           </div>
         </div>
-        ${this.indexed('audioPadEnter', 'Enter', ['Now', 'Next bar'])}
+        ${this.indexed('audioPadEnter', 'Enter')}
       </section>
       ${this.sky()}
       <section class="shared" aria-label="Shared with Choir">

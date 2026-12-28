@@ -233,9 +233,9 @@ export class SharePanel extends LitElement {
         }}></pick-list>
         ${this.saved.length ? nothing : html`<p>You have no saved tours yet. Save one in the Tour Editor to add it here.</p>`}` : nothing}
       ${(this.subject === 'scene' || (pack && this.picked.has('scene'))) && this.hasFolders
-        ? html`<label><input type="checkbox" .checked=${this.includeFolders}
+        ? html`<label class="choice"><input type="checkbox" .checked=${this.includeFolders}
           @change=${(e: Event) => { this.includeFolders = (e.target as HTMLInputElement).checked }}>
-          Include scene folders. My folders stay on this device.</label>` : nothing}
+          <span><b>Include scene folders</b><small>My folders stay on this device.</small></span></label>` : nothing}
       <div class="buttons">
         ${pack ? nothing : html`<button type="button" class="primary" @click=${this.copyLink}>${icon('link', 16)}Copy link</button>`}
         ${sheet ? html`<button type="button" @click=${this.send}>${icon('share', 16)}Send…</button>` : nothing}

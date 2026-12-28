@@ -16,7 +16,7 @@ import { holdInput, type Held } from './drivers'
 import { hasMixture } from './liquid-mix'
 import { applyAir, airState } from './environment'
 import { hasIceCone } from './ice-cone'
-import { firstSceneLane, isPictureLane, pictureTarget, scoreSource } from './scene-signals'
+import { depthFor, firstSceneLane, isPictureLane, pictureTarget, scoreSource } from './scene-signals'
 import { copySettings, draftFrame } from './frames'
 import { channels, controls, initialClock, type ChainLane, type Channel, type LfoClock, type Parameter, type RouteRange, type Settings } from './settings'
 export { channels, type Channel }
@@ -56,6 +56,8 @@ export function oscillator(s: Settings, id: Channel, t: number) {
   const raw = clock.cycles[i]! + (t - clock.time) * frequency(s, id) + s[`phase${id}`] / 360
   // A control sample landing exactly on a wrap or half-cycle must choose
   // the same side of the discontinuity after fractional frame additions.
+  // Thirty additions of 1/60 yield 0.49999999999999994. At 1 Hz the unsnapped
+  // square still reads +1 there, while sampling once at .5 s gives −1.
   const boundary = Math.round(2 * raw) / 2
   const phase = Math.abs(raw - boundary) < 1e-10 ? boundary : raw
   return waveform(s[`shape${id}`], id, phase, lfoEnvelope(s, id, t))
@@ -81,6 +83,9 @@ export function waveform(shape: Settings['shapeA'], id: Channel, phase: number, 
         return 2 * (x - Math.floor(x)) - 1
       }
       const index = Math.floor(phase)
+      // f²(3 − 2f) runs from 0 to 1 with slope 6f(1 − f). Adjacent spans share a
+      // value and meet with zero speed even when the next random step heads the
+      // other way.
       const here = random(index)
       return (
         level * (shape === 'Hold' ? here : here + (random(index + 1) - here) * f * f * (3 - 2 * f))
@@ -187,7 +192,8 @@ function apply(
       }
       const scene = (base.chainLanes[key] ?? 0) >= firstSceneLane
       const flip = mic && (signal < 0 || (!scene && signal === 0 && base.chainDepth < 0))
-      const target = rangeValue(key, range, signal, mic, flip !== (amount < 0))
+      const depth = range.sourceMin === undefined ? 1 : depthFor(base, base.chainLanes[key] ?? 0) / 100
+      const target = rangeValue(key, range, signal, mic, flip !== (amount < 0), depth)
       // Even several ranges parked on the input must preserve it exactly.
       rangeMoves ||= amount !== 0 && target !== source
       mapped += target * Math.abs(amount)
@@ -229,6 +235,9 @@ function running(base: Settings, clock: LfoClock, t: number): LfoClock {
   if (run !== before) runs.set(owner, run!)
   return shifted(clock, run!.ahead)
 }
+// At elapsed time T, evaluating the new speed over the whole interval would add
+// (f_new − f_old)T cycles at once. Adding (f_old − f_new)T to the offset cancels
+// that jump while leaving the new speed intact.
 /** What the phase of a scene is ahead of these speeds. */
 const aheadOf = ({ ahead, speeds: before, clock }: Run, speeds: number[], t: number) =>
   ahead.map((cycles, i) => cycles + (before[i]! - speeds[i]!) * (t - clock.time))
@@ -252,6 +261,9 @@ function scoreTime(base: Settings, input: ChainSignal, end: number): ScoreTime {
   const recent = input.readPulse?.(base)
   const now = recent ? recent(0) : input.readTick?.(base)
   if (now === undefined || !Number.isFinite(now)) return null
+  // At 120 BPM, 125 ms is one sixteenth. Rewinding from tick 40 by that much gives
+  // 39. If the tempo just doubled from 60 BPM, the recorded tick at that time is
+  // 39.5.
   const offset = now - end * base.audioTempo / 15
   return time => {
     if (time === end) return now
@@ -307,6 +319,9 @@ function sample(
     // recent checkpoint. Bound work on a discontinuous seek without history
     // by jumping the carrier forward before integrating the last second.
     if (tick - start > samples * checkpointSeconds) {
+      // At 120 Hz a gap of 3600 ticks integrates all 3600. A gap of 3601
+      // integrates only the final 120. A self-modulated oscillator can land at a
+      // different phase here than after continuous playback.
       start = tick - samples
       const elapsed = start / samples
       clock = {

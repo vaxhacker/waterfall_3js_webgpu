@@ -1,4 +1,4 @@
-import type { ColorEffect, ColorKey } from './color-design'
+import type { ColorEffect, ColorKey } from './color-catalog'
 
 export type ColorFrame = Partial<Record<ColorKey, number>> & { audioTempo: number; phase?: number }
 
@@ -104,6 +104,9 @@ export function colorKernel(rate: number, first: ColorFrame, effect: ColorEffect
         h = 1 / (1 + corner * (corner + damping))
       }
       if (flight) {
+        // Derive the sequencer index from absolute audio time for each sample. The low
+        // four bits wrap the integer step into the 16-bit pattern even when a
+        // processing block straddles a step boundary.
         const step = Math.floor(phase + (time + i / rate) * speed) & 15
         // A transport can start on any step. Start at that gain so a closed
         // step never admits the first transient, then smooth later edges.
@@ -121,6 +124,9 @@ export function colorKernel(rate: number, first: ColorFrame, effect: ColorEffect
             const n = ear * 8 + j
             const low = j === 7 ? x : filters[n]! + coefficients[j]! * (x - filters[n]!)
             filters[n] = low
+            // Each band is the difference of adjacent low-pass outputs. The last uses
+            // the original sample as its upper bound. With no delay, feedback or stereo
+            // weighting, the differences telescope back to the input.
             const part = low - previous
             previous = low
             const delayed = offsets[j]! < 1 ? part : read(n, offsets[j]!)

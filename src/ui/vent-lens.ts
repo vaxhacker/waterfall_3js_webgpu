@@ -1,5 +1,6 @@
 /** The curve of FUMAR0LE with a handle for each vent. Sideways moves the
  * frequency, up and down the peak. */
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { html, type PropertyValues } from 'lit'
 import { VisibleMeter } from './visible-meter'
 import { ventCurve, ventHz, ventPlace, type CurveDials, type VentFrame } from '../sim/fumarole-design'
@@ -15,6 +16,9 @@ const count = 241
 const frequencies = Array.from({ length: count }, (_, i) => ventHz(i / (count - 1)))
 /** How many places to each side share one step of the spectrum. At the bottom a
  * step is wide, and would stand there as a stair. */
+// On the log axis i ≈ 240 ln(f/20) / ln(1000). A 12 Hz neighborhood therefore
+// spans roughly 240 × 12 / (f ln(1000)) positions to either side. The integer
+// radius is 20 at 20 Hz, 2 at 200 Hz and 0 at 2 kHz.
 const stair = Int16Array.from(frequencies, hz => Math.min(20, 12 / hz * count / Math.log(1000)))
 
 export const hertz = (hz: number) => hz >= 10000 ? (hz / 1000).toFixed(1) + ' kHz' : Math.round(hz) + ' Hz'
@@ -62,6 +66,7 @@ class VentLens extends InsertPad {
   override disconnectedCallback() {
     this.reduced.removeEventListener('change', this.repaint)
     this.resetHeat()
+    this.steam.valley.release()
     super.disconnectedCallback()
   }
   private keysOf(vent: Vent) {
@@ -112,6 +117,9 @@ class VentLens extends InsertPad {
         for (let j = first; j <= last; j++) goal += this.bins[j]!
         goal /= last - first + 1
       }
+      // A constant target leaves 60% of the gap after each rising update and 86%
+      // on the way down. These are fractions per repaint, so the decay in seconds
+      // depends on how often this view draws.
       view.heat[i] = calm ? 0 : view.heat[i]! + (goal - view.heat[i]!) * (goal > view.heat[i]! ? .4 : .14)
     }
     const vents = [0, 1].map(vent => {
@@ -180,7 +188,7 @@ class VentLens extends InsertPad {
           @pointermove=${this.move} @pointerup=${this.stop}
           @pointercancel=${this.stop} @lostpointercapture=${this.stop}
           @focus=${() => { this.picked = vent }}
-          @keydown=${this.key}>${vent + 1}</button>`
+          @keydown=${inputDispatcher.focused(this.key)}>${vent + 1}</button>`
       })}
       <span id="feedback"></span>`
   }

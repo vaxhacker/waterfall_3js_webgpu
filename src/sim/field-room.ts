@@ -37,6 +37,9 @@ export function createFieldRoom(nodes: VoiceNodes, target: GainNode) {
     if (channels !== 4) return stereo
     if (quad) return quad
     quad = gain(1)
+    // Keep front left, front right, rear left and rear right separate until the pickup
+    // matrix in audio/field/pickup.ts. Only the direct comparison path averages front
+    // and rear on each side. The worklet gets all four channels on input 1.
     quad.channelCountMode = 'explicit'
     quad.channelCount = 4
     quad.channelInterpretation = 'discrete'

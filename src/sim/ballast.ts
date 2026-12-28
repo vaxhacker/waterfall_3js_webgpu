@@ -33,6 +33,9 @@ export function circuit(s: Settings, i: number, clock: CircuitClock, reduced = f
   if (reduced || !s.tubeMotion) return { level: 1, starting: 0 }
   const row = i < channels ? Math.floor(i / 2) : i - channels
   const phase = (1 - s.tubeSync) * noise(seed, i, 2) - s.tubeDelay * row
+  // Over a full turn drift averages ½. With motion at 1 and flicker at 0.6 a
+  // working tube runs from 1 to 0.4 with mean 0.7. Phase moves the trough in time
+  // without changing that mean.
   const drift = 0.5 - 0.5 * Math.cos((clock.ballastTurns + phase) * Math.PI * 2)
   const level = 1 - s.tubeMotion * s.tubeFlicker * drift
   if (s.tubeFailures <= 0) return { level, starting: 0 }
@@ -43,10 +46,16 @@ export function circuit(s: Settings, i: number, clock: CircuitClock, reduced = f
   if (!amount) return { level, starting: 0 }
   const u = fract(clock.restartTurns + phase)
   const duration = s.tubeFaultTime
+  // The clock wraps in turns. Divide seconds by cycle duration to express the 240
+  // ms limit in turns. Ending the warm-up by 0.91 leaves the last 9% at the
+  // running level before the wrap.
   const attack = Math.min(0.47 * s.tubeOut, 0.24 / duration)
   const decay = smooth(u / attack)
   const wake = (u - s.tubeOut) / Math.min(s.tubeFade / duration, 0.91 - s.tubeOut)
   const warm = smooth(wake)
+  // The pulse peaks at 21% of warm-up and ends at 52%. With strike 0.85, minimum
+  // 0.2, full failure and no flicker, the level goes 0.20 → 0.89 → 0.62 → 1.00.
+  // The second dip occurs while the tube is still warming.
   const flash = s.tubeStrike * smooth(wake / 0.21) * (1 - smooth((wake - 0.21) / 0.31))
   const dip = decay * (1 - warm) * (1 - flash)
   return {
@@ -69,6 +78,8 @@ export function fixtureAxis(azimuth: number, tilt: number, roll: number, length:
     t = tilt * rad,
     r = roll * rad
   // Local right and up both lie in the beam's perpendicular plane.
+  // The vector reaches from the centre to one end. Its squared length stays
+  // h²(cos² r + sin² r) = h² under roll, even when the lamp points straight up.
   const h = length * 0.5
   const right = h * Math.cos(r),
     up = h * Math.sin(r)

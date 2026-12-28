@@ -59,9 +59,11 @@ Try the same camera with [maple syrup](https://thewaterfall.co/#p=1l4doxy). **Ap
 
 ### Go underwater
 
+In **Hidden Sanctuary**, hold **Q** to descend into the pool. Release it to stop descending. Hold **E** to rise back through the surface. The view changes as waves pass the lens, and the sound from your apps stays the same. Press **R** to reset the camera.
+
 Sun shafts follow the water level and the terrain shadow at the beam entry point. Older scenes tie drifting particles to bubbles and sun shafts to caustics. In rain, look at the landing to see rings stretch in the return currents. Rock films collect water from rain and spray, then dry faster under a high sun or in a crosswind. The photographic curtain follows up to four scattering events through aerated water. In a rainbow scene, crosswind carries the droplet cloud while the sun fixes the arc.
 
-Open **Apps → UNDERWATER** and choose **Dive in** to sample the water through the scene camera. Its readout shows actual depth as waves pass. **Exit dive** returns to the ordinary camera. Try **Crystal Spring**, **Glacial Melt**, **Muddy Flood**, **Tropical Lagoon** or **Deep Abyss**. The presets change lighting, clarity and suspended material without moving the camera. **Original** restores the default optics.
+Open **Apps → UNDERWATER** to see your depth and change how the water looks. For an automatic camera move, choose **Dive in**. **Exit dive** returns to the ordinary camera. Try **Crystal Spring**, **Glacial Melt**, **Muddy Flood**, **Tropical Lagoon** or **Deep Abyss**. The presets change lighting, clarity and suspended material without moving the camera. **Original** restores the default optics.
 
 Adjust shaft intensity, width and penetration independently of the caustic pattern. Set particle density, size and drift separately from rising bubbles and their turbulence. Use **Follow caustics** or **Follow bubbles** to restore either link. Raise **Water tint** to reveal the hue. **Visibility** adds attenuation over distance, and **Depth falloff** controls dimming as the lens descends. **Sediment haze** scales the effect of actual eroded grains on clarity without changing the bed. Auto can reduce the number of underwater samples to keep the simulation moving.
 
@@ -455,6 +457,8 @@ Try **Length** 7 on low roar and 12 on mist. Shortening a loop keeps the steps b
 [![Adjusting the amount and range of LFO A on the rate of LFO B](studio/lfo-route.webp)](studio/lfo-route.webp)
 
 Both editors show the signed amount on a green LCD. The center mark is zero. Drag left for a negative amount or right for a positive one, up to ±100%. Click the digits to type. Negative amounts reverse motion. **Map range** sets endpoints in the destination’s units. Expand **Exact values, scale and curve** to fine-tune them. Smaller amounts blend with the original setting. Saving keeps the underlying settings and routes.
+
+**Make small sidechain changes move a slider farther.** Open **SC** on that slider and turn on **Map range**. While the source plays, press **Learn range**, wait for a typical low and high, then press **Use range**. Or type the two source percentages. For example, set **Source low** to 40 and **Source high** to 42. With **Fit depth**, 100% amount and Curve 1, 40% reaches Min, 41% reaches halfway and 42% reaches Max. Levels outside that band stay at the ends. **Reset source** restores 0–100% for this slider. The other connections keep their response.
 
 Try A on Flow rate. Set A to Sine. Connect B beside A’s Rate and use a low amount to hear or see the pace change. Try **Hold** for random jumps or **Smooth random** for a wandering path.
 
@@ -1039,7 +1043,7 @@ Press **?** for Help. The copy button next to the version puts the release numbe
 | Alt + drag or middle drag | Orbit with any tool selected |
 | Shift + drag or right drag | Pan |
 | Wheel or pinch | Zoom |
-| WASD, Q / E, Shift | Fly, descend / ascend, boost |
+| WASD, Q / E, Shift | Fly, dive / rise, boost |
 | I | Turn the view upside down |
 | X / J | Randomizer / scene JSON |
 | Ctrl/⌘ + Z / Ctrl/⌘ + Shift + Z | [Undo / redo](HISTORY.md) |
@@ -1159,6 +1163,8 @@ Resolution is independent of mesh detail. At 16∶9, 4K, 8K and 16K request 3840
 The [Lit controls](../src/ui) compose [shared stylesheets](../src/ui/styles) inside shadow roots. Use [FlowAction](../src/ui/action.ts) for a toolbar action and [SettingsPanel](../src/ui/fields.ts) for a settings group. Import the styles a component needs, then place its own rules last. The [build plugin](../build/styles.mjs) compiles static CSS once per module. Scene colors, typography and glass controls travel as inherited custom properties. See the [style guide](../src/ui/styles/README.md).
 
 A new prop starts in [the prop registry](../src/gpu/props.ts). Give it an id, WGSL vertex and fragment entry points, an instance-count function and either a static vertex count or a mesh generator keyed by quality. Macaws use a generated mesh. The grove and bats use procedural vertices. Mark blended draws as transparent and order them after opaque geometry. The registry caches each generated mesh until disposal.
+
+Use [settingEditor](../src/ui/catalog.ts) to look up a setting’s control. A numeric range normally uses a slider with optional exact entry. Unit-step ranges from zero to one use switches. Declare named numeric choices, direct-entry numbers and step patterns in [number-editors.ts](../src/ui/number-editors.ts). Reuse the device’s option order. The first option uses the parameter’s minimum saved value, which is 1 for Bird phrase and 0 for Night glass bank. Mixer inserts inherit their device port’s editor. Use `SettingsPanel.control` or `setting-row` to render it. Folders store keys and optional aliases, so the same definition reaches Recent and floating panels.
 
 For a slider, add its default and range to [settings](../src/sim/settings.ts), give it a [tooltip](../src/ui/advice.ts), then use the reusable [SettingsPanel](../src/ui/fields.ts) in one of the [scene folders](../src/ui/scene-folders.ts). [Texture studio](../src/ui/texture.ts) is a small example. The [texture definitions](../src/sim/textures.ts) generate slider bounds, initial values and help from one table. New parameters still need a simulation or shader consumer and a test. Keep the order of packed shader uniforms synchronized with [Globals](../src/gpu/common.wgsl).
 

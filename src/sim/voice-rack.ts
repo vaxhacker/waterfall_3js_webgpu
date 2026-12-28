@@ -63,6 +63,8 @@ export function createVoiceRack(
 
   function update(s: SoundScene, sceneTime: number) {
     if (closed) return
+    // The retirement timer uses the audio clock. Its half-second grace period
+    // lasts 24,000 frames at 48 kHz, independent of the display frame rate.
     const reset = paused || sceneTime < lastTime
     lastTime = sceneTime
     paused = false

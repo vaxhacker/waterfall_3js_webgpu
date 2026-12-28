@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { html, LitElement, type PropertyValues } from 'lit'
 import { rockMaterialNames, type RockMaterial } from '../sim/placed-rocks'
 import { emit } from './events'
@@ -31,7 +32,7 @@ export class StoneChips extends LitElement {
     this.addEventListener('wheel', this.wheel, { passive: true })
   }
   protected override render() {
-    return html`<div role="radiogroup" aria-label=${this.scope ? `Material for ${this.scope}` : 'Stone'} @keydown=${this.keys}>${rockMaterialNames.map((name, i) => html`<button type="button"
+    return html`<div role="radiogroup" aria-label=${this.scope ? `Material for ${this.scope}` : 'Stone'} @keydown=${inputDispatcher.focused(this.keys)}>${rockMaterialNames.map((name, i) => html`<button type="button"
       role="radio" data-stone=${name} title=${name} aria-label=${name} aria-checked=${name === this.value}
       tabindex=${name === this.value || !this.value && !i ? 0 : -1} @click=${() => emit(this, 'stone-pick', name)}>${this.pictures?.get(name)}</button>`)}</div>`
   }

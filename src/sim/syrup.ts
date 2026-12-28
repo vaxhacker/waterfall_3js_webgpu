@@ -188,6 +188,9 @@ export function syrupDrag(s: Settings) {
   if (!share || !s.syrupResistance) return 1
   const drawing = Math.sqrt(s.viscosity / 8500)
   const activation = (5700 * honey + 4900 * molasses + 2850 * maple) / share
+  // The reciprocal temperatures agree at 20°C. For pure Honey with viscosity 8500,
+  // resistance 1 and heat 1, the model’s drag falls from 4.5 at 20°C to 2.01 at
+  // 40°C. The exponential scales only the part above 1.
   const exponent = activation * (1 / (s.temperature + 273.15) - 1 / 293.15) * s.syrupHeat
   const warm = Math.exp(Math.min(1, Math.max(-3, exponent)))
   return 1 + (3.5 * honey + 4.5 * molasses + 4.2 * maple) * s.syrupResistance * drawing * warm
@@ -196,6 +199,9 @@ export function syrupDrag(s: Settings) {
 // Circular strand at steady discharge. A v is constant, so R/R0 is
 // sqrt(v0/v). The falling arc has velocity proportional to (reach, 2Ht).
 export function syrupDraw(s: Settings, reach: number, t = 1) {
+  // Speed grows by √(1+(2Ht/reach)²). Taking its inverse square root gives the −¼
+  // exponent. With full pull and reach equal to this arc’s 6.48 m drop, the radius
+  // at landing is 5^(−¼) ≈ 0.669 of its initial value.
   const weight = s.syrupPull * syrupShare(s)
   return weight ? 1 + weight * ((1 + ((2 * 6.48 * t) / reach) ** 2) ** -0.25 - 1) : 1
 }
@@ -215,6 +221,8 @@ export function syrupSwing(s: Settings, cycles: number, coilLead: number) {
 export type SyrupSwing = ReturnType<typeof syrupSwing>
 /** Where the cord at u touches, away from the middle of its landing. */
 export function syrupFoot({ pitch, wave, sway, coil, radius }: SyrupSwing, u: number) {
+  // Sway moves the centre along (0.21, 0.12). The coil traces a circle around it.
+  // Both phases advance by pitch radians per unit u.
   const across = sway * Math.sin(wave + pitch * u), turn = coil + pitch * u
   return { x: 0.21 * across + radius * Math.cos(turn), z: 0.12 * across + radius * Math.sin(turn) }
 }

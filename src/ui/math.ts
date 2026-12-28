@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { tabIndexFor } from './tab-keys'
 import mathStyles from './styles/math.css'
 import { foundation } from './foundation'
@@ -204,7 +205,7 @@ export class LiveMath extends LitElement {
           ${icon(this.wide ? 'collapse' : 'expand', 16)}
         </button>
       </header>
-      <nav role="tablist" aria-label="Equation topics" @keydown=${this.navigate}>
+      <nav role="tablist" aria-label="Equation topics" @keydown=${inputDispatcher.focused(this.navigate)}>
         ${tabs.map(
           (tab, i) =>
             html`<button

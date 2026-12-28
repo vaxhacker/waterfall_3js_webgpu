@@ -1,7 +1,8 @@
+import { appTitles } from '../app-titles'
 import { svg } from 'lit'
 
 /** The RiPPLEZ name as a silver throw-up with orange overspray. */
-export const ripplezMark = svg`<svg class="mark" viewBox="0 0 488 205" role="img" aria-label="RiPPLEZ">
+export const ripplezMark = svg`<svg class="mark" viewBox="0 0 488 205" role="img" aria-label=${appTitles.ripplez}>
  <defs>
   <linearGradient id="paint" x1="0" y1="0" x2=".13" y2="1">
    <stop stop-color="#fff"/>

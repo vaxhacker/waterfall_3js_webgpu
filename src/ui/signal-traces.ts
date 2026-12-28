@@ -67,6 +67,9 @@ export class SignalTraces {
     if(!this.fill) return
     const x = this.compact ? 0 : 0.04 * w, y = 0.97 * h, width = w - 2 * x
     if(bins){
+      // Bins partition an interval. Their centres lie half a cell in from the
+      // edges. Four bins in a 1000 px editor with 4% margins land at 155, 385, 615
+      // and 845 px.
       const dx=width/bins.length, height=h*0.94
       ctx.beginPath()
       // Only the measured contour gets an outline. Closing the fill first
@@ -88,6 +91,9 @@ export class SignalTraces {
     if(right)this.wave(right,x,width,h,bins ? '#ffada766' : '#ffc0999e')
   }
   private wave(values:Float32Array, x:number, width:number, height:number, color:string) {
+    // Waveform samples include both endpoints, hence N−1 gaps for N samples. The
+    // drawing doubles amplitudes before clamping. Samples of .5 and 1 both reach
+    // 5% from the top, so a flat top here can be display gain alone.
     const ctx=this.ctx, dx=width/(values.length-1), base=height*.5, amplitude=height*.45
     ctx.beginPath()
     for(let i=0;i<values.length;i++){

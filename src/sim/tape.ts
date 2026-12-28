@@ -43,8 +43,13 @@ export function tapeRack(
       solo = auxKey(id, 'Solo')
     const position = auxKey(id, 'Pan')
     function update(s: RackFrame, routed: boolean, exclusive: boolean, wait: number, area?: AreaResponse) {
+      // −60 dB would still pass 10^(−60/20) = 0.001 of the signal. Here the bottom
+      // stop closes the return altogether, even when soloed.
       const open = routed && s[mute] < 0.5 && (!exclusive || s[solo] >= 0.5) && s[level] > -60
       const wet = effect.update(s, open, area)
+      // The direct send and the effect share an input. Only bypass needs the
+      // direct send. A silent wet pattern still owns this route. Opening both
+      // would add an extra copy of the source to the mix.
       insert.update(s, wait, open, open && !wet, area)
       adjust(output.gain, open ? busGain(s[level]) : 0)
       adjust(balance.pan, s[position] / 100)

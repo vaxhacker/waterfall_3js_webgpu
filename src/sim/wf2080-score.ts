@@ -13,6 +13,9 @@ export function wfDegree(sound: WfSound, s: Wf2080Settings, bar: number) {
   return sound.scale.home[(index % 2 ? 1 : 3) + (draw(sound.seed, index, 29) < 0.5 ? 0 : 1)] ?? 0
 }
 
+// Octaves measure ratios, so the halfway point between 65 and 130 Hz is 65√2 ≈
+// 91.924 Hz. Subtracting the nearest integer from log₂(root/65) leaves the folded
+// root between 65/√2 and 65√2.
 /** Octaves that bring a song key into one register. A root change then moves
  * the instrument by at most half an octave from its best range. */
 export const wfFold = (root: number) => Math.round(Math.log2(root / 65))

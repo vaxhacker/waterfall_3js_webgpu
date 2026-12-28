@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { html, nothing, svg, type PropertyValues } from 'lit'
 import { arrive, silent } from '../sim/arrival'
 import type { SettingHold } from '../sim/drivers'
@@ -122,7 +123,7 @@ class InfinityLooper extends InstrumentPanel {
           data-setting=${key} aria-description=${help} data-tip=${help}
           .value=${String(value)} aria-valuetext=${text}
           @pointerdown=${(e: PointerEvent) => drag.press(e, value, value)}
-          @keydown=${(e: KeyboardEvent) => drag.key(e, value)}
+          @keydown=${inputDispatcher.focused((e: KeyboardEvent) => drag.key(e, value))}
           @pointermove=${(e: PointerEvent) => drag.turn(e)}
           @lostpointercapture=${drag.end}
           @dblclick=${()=>this.tune({[key]:0})}
@@ -172,9 +173,9 @@ class InfinityLooper extends InstrumentPanel {
               this.marker.move(next)
               this.tune({ audioInfinityStart: next })
             }}
-            @keydown=${(e: KeyboardEvent) => {
+            @keydown=${inputDispatcher.focused((e: KeyboardEvent) => {
               if (this.marker.key(e, start) && this.marker.signal) this.gestures.watchKey(this.marker.signal, this.marker.end)
-            }}
+            })}
             @pointerdown=${(e: PointerEvent) => this.scrub(e, start)}
             @dblclick=${() => this.tune({ audioInfinityStart: 0 })}>
         </div>

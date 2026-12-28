@@ -1,36 +1,64 @@
 import { html, svg } from 'lit'
+import { channelSites } from '../../placement/channel'
 import { occupied } from '../../placement/scene'
-import { cm, floorAt, type Point, World } from '../../placement/world'
-import { riverAt, riverPoint } from '../../sim/channel'
+import { cm, type Point, World } from '../../placement/world'
+import { riverAt, riverPoint, riverReach } from '../../sim/channel'
 import { floodLimit } from '../../sim/flood-memory'
 import { outlet } from '../../sim/rock-contact'
 import type { Settings } from '../../sim/settings'
 import { headerLength, sphereAnchor, sphereStride, SuspendedField } from '../../sim/suspended'
+import type { Terrain } from '../../sim/terrain'
 import { room } from '../sphere-choices'
 import type { SphereFeed } from '../spheres-layout'
 import type { Board } from './map'
 
 const spheres = new SuspendedField()
 export type Lift = 'Follow' | 'Fixed' | 'Water'
+/** One resolver per gesture. Both precise controls and the map use the
+ * same limits and the same stationary or swept volume. */
+export function sphereMoves(s: Settings, terrain: Terrain, mode: Lift, riverTravel = 0) {
+  const here = sphereAnchor(s, riverTravel), box = room(s)
+  const water = floodLimit(s) + (s.orreryEnabled && !s.hardFloor ? s.orreryTide : 0)
+  const world = new World(terrain, water, occupied(s, terrain))
+  const length = Math.min(s.riverLength, 20)
+  const floor = (p: Point) => Math.max(water, world.floor(p, box)) + box.high
+  const clearance = Math.max(0, cm(here.y - floor(here)))
+  const start = { orbX: s.orbX, orbY: s.orbY, orbZ: s.orbZ, orbAnchor: s.orbAnchor, orbRide: s.orbRide, orbCount: s.orbCount,
+    orbAcross: s.orbAcross, orbAlong: s.orbAlong, orbClear: s.orbClear }
+  const orbCount = s.orbCount < .5 ? 1 : s.orbCount
+  const site = channelSites(s, terrain, box, s.orbBend, world.objects)
+  function river(orbAlong: number, orbAcross: number, height?: number) {
+    if (orbAlong < 0 || orbAlong > length || (!s.riverEnabled && orbAlong) || Math.abs(orbAcross) > 100) return
+    const { point, minimum } = site(orbAlong, orbAcross / 200)
+    const orbClear = height ?? (mode === 'Fixed' ? cm(here.y - point.y) :
+      mode === 'Follow' ? Math.max(minimum, s.orbClear) : s.orbClear)
+    if (!(orbClear >= minimum && orbClear <= 12)) return
+    return { x: point.x, z: point.z, value: { ...start, orbAnchor: orbAlong ? 2 : 1, orbCount, orbAlong, orbAcross, orbClear, orbRide: 0 } }
+  }
+  function pool(x: number, z: number, height?: number) {
+    if (Math.abs(x) > 12 || z < -27 || z > 34) return
+    const p = { x, z }
+    const follow = mode === 'Follow' && height === undefined
+    const y = height ?? (follow ? Math.ceil((floor(p) + clearance) * 100) / 100 : cm(here.y))
+    if (!(y >= 0 && y <= 12) || (!follow && !world.free(p, y, box))) return
+    return { x, z, value: { ...start, orbX: x, orbY: y, orbZ: z, orbAnchor: 0, orbRide: 0, orbCount } }
+  }
+  return { start, here, water, clearance, length, box, river, pool, site }
+}
+
 export function sphereBoard(s: Settings, sim: ReturnType<SphereFeed>, mode: Lift, owner?: object): Board | undefined {
   const { terrain, riverTravel } = sim
   if (!terrain) return
   spheres.update(s, sim.time, false, sim.spheres.responses, riverTravel)
-  const here = sphereAnchor(s, riverTravel), box = room(s)
-  const water = floodLimit(s) + (s.orreryEnabled && !s.hardFloor ? s.orreryTide : 0)
-  const world = new World(terrain, water, occupied(s, terrain))
-  const channel = s.orbAnchor === 2 && s.riverEnabled
+  const { start, here, water, clearance, length, box, river, pool } = sphereMoves(s, terrain, mode, riverTravel)
+  const channel = s.orbAnchor >= 1 && s.riverEnabled
+  const reach = channel ? riverReach(s) : undefined
   const area = channel ? { x: -13, z: -24, across: 26 } : { x: -12, z: -6, across: 24 }
-  const length = Math.min(s.riverLength, 20)
   const stations = channel ? Array.from({ length: 41 }, (_, i) => length * i / 40) : []
   const edge = (u: number) => stations.map(d => {
     const p = riverPoint(s, d, u)
     return `${p.x},${p.z}`
   })
-  const floor = (p: Point) => Math.max(water, world.floor(p, box)) + box.high
-  const clearance = Math.max(0, cm(here.y - floor(here)))
-  const start = { orbX: s.orbX, orbY: s.orbY, orbZ: s.orbZ, orbAnchor: s.orbAnchor, orbRide: s.orbRide, orbCount: s.orbCount,
-    orbAcross: s.orbAcross, orbAlong: s.orbAlong, orbClear: s.orbClear }
   const sites = channel ? [0, .36, .86].map(f => riverPoint(s, f * length)) : [outlet, { x: outlet.x, z: outlet.z + 3 }, { x: 0, z: 0 }]
   const { wide, deep } = box
   return {
@@ -38,31 +66,17 @@ export function sphereBoard(s: Settings, sim: ReturnType<SphereFeed>, mode: Lift
     maskKey: [wide, deep, box.high, mode, water, channel ? s.orbClear : mode === 'Follow' ? clearance : here.y,
       s.deer, s.deerKind, s.deerSize, s.xmasTrees, s.xmasKind, s.xmasWidth,
       channel, s.riverLength, s.riverGrade, s.riverWidth, s.meander, s.lip, s.waterfallShape, s.fallStrength, s.orbBend,
+      s.riverDepth, s.riverRiffles, s.rapids, reach?.lip, reach?.flow, reach?.lift, reach?.velocity,
       channel && mode === 'Fixed' ? here.y : ''].join(),
     resolve(point) {
-      const x = cm(point.x), z = cm(point.z), p = { x, z }
-      const orbCount = s.orbCount < .5 ? 1 : s.orbCount
+      const { x, z } = point
       if (channel) {
         const station = riverAt(s, x, z)
         if (!station || station.d > length) return
         const orbAlong = cm(station.d), orbAcross = Math.round(station.u * 2000) / 10
-        const anchor = riverPoint(s, orbAlong, orbAcross / 200)
-        const before = riverPoint(s, Math.max(0, orbAlong - .08))
-        const after = riverPoint(s, Math.min(s.riverLength, orbAlong + .08))
-        const yaw = Math.atan2(after.x - before.x, before.z - after.z) * s.orbBend * Math.min(1, orbAlong)
-        const c = Math.abs(Math.cos(yaw)), d = Math.abs(Math.sin(yaw))
-        const rotated = { wide: c * wide + d * deep, deep: c * deep + d * wide }
-        const bottom = floorAt(terrain, anchor.x, anchor.z, rotated, true)
-        const raised = Math.ceil((bottom + box.high - anchor.y) * 100) / 100
-        const orbClear = mode === 'Fixed' ? cm(here.y - anchor.y) :
-          mode === 'Follow' ? Math.max(raised, s.orbClear) : s.orbClear
-        if (orbClear < Math.max(0, raised) || orbClear > 12) return
-        return { x: anchor.x, z: anchor.z, value: { ...start, orbCount, orbAlong, orbAcross, orbClear, orbRide: 0 } }
+        return river(orbAlong, orbAcross)
       }
-      if (Math.abs(x) > 12 || z < -27 || z > 34) return
-      const y = mode === 'Follow' ? Math.ceil((floor(p) + clearance) * 100) / 100 : cm(here.y)
-      if (!(y >= 0 && y <= 12) || (mode !== 'Follow' && !world.free(p, y, box))) return
-      return { x, z, value: { ...start, orbX: x, orbY: y, orbZ: z, orbAnchor: 0, orbRide: 0, orbCount } }
+      return pool(cm(x), cm(z))
     },
     pieces: [{ ...here, id: 0, label: 'Move sphere group', art: html`<svg viewBox="0 0 32 32" aria-hidden="true">
       <defs><radialGradient id="chrome" cx=".3" cy=".23" r=".8"><stop stop-color="white"/><stop offset=".38" stop-color="#cdc4ff"/>

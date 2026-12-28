@@ -13,6 +13,9 @@ export function createHum(
   const parts = gain(0)
   for (const [ratio, level, turn] of chord) {
     const part = gain(0.6 * level), sway = gain(0.38 * level)
+    // The three swell periods (19, 27 and 35 s) have no common factors in pairs.
+    // Running continuously, the three envelopes first return together to their
+    // starting phases after 17955 s, just short of five hours.
     const slow = slowly(oscillator(1 / turn), 'frequency', 'detune')
     slow.connect(sway).connect(part.gain)
     part.connect(parts)

@@ -7,6 +7,9 @@ import { signalMeter, signalPercent } from './signal-meter'
 import styles from './styles/input-meter.css'
 import './chain-lane'
 
+// The −120 dB text floor corresponds to amplitude 10⁻⁶. The bars span only −90 to
+// 0 dB, so a −96 dB input still prints a number with an empty bar. Halfway along a
+// bar is −45 dB, about 0.56% amplitude.
 const db = (v: number) => v > 1e-6 ? 20 * Math.log10(v) : -120
 const reading = (value: number) => value <= -120 ? '−∞' : String(Math.round(value))
 const position = (level: number) => Math.max(0, Math.min(100, ((level + 90) / 90) * 100))
@@ -85,6 +88,8 @@ export class InputMeter extends LitElement {
         const speed = 0.35 + 0.65 * ((17 * i) % 29) / 29
         const offset = (i % 2 ? 1 : -1) * (0.25 + 0.75 * Math.cos(2.3 * i) ** 2)
         const x = 75 + offset * (4 + 63 * age * Math.sqrt(value))
+        // The path 4a(1−a) peaks halfway through a hop. Quadrupling the level
+        // doubles the added spread in x and quadruples the added height.
         const y = 65 - (3 + 57 * value) * speed * 4 * age * (1 - age)
         return svg`<circle cx=${x} cy=${y} r=${0.8 + speed} opacity=${0.25 + value * 0.75}/>`
       })}

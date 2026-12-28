@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { html, LitElement, nothing } from 'lit'
 import styles from './styles/setting-spotlight.css'
 
@@ -30,6 +31,7 @@ export class SettingSpotlight extends LitElement {
   private timer: ReturnType<typeof setTimeout> | undefined
   private clips: readonly Element[] = []
   private drawn = ''
+  private stopKeys?: () => void
 
   /** Ring this element. */
   show(control: Element) {
@@ -48,7 +50,7 @@ export class SettingSpotlight extends LitElement {
     this.follow()
     this.timer = setTimeout(this.leave, life - fade)
     window.addEventListener('pointerdown', this.leave, { capture: true, passive: true })
-    window.addEventListener('keydown', this.leave, { capture: true, passive: true })
+    this.stopKeys = inputDispatcher.register('observe', this.leave)
   }
   say(note: string) {
     if (this.hasAttribute('leaving')) return
@@ -70,7 +72,7 @@ export class SettingSpotlight extends LitElement {
     cancelAnimationFrame(this.frame)
     clearTimeout(this.timer)
     window.removeEventListener('pointerdown', this.leave, { capture: true })
-    window.removeEventListener('keydown', this.leave, { capture: true })
+    this.stopKeys?.()
     this.control = undefined
     this.clips = []
   }

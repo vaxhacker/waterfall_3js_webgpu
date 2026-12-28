@@ -288,6 +288,8 @@ fn mistRay(uv: vec2f) -> vec3f {
   let far = g.inv * vec4f(ndc, .98, 1.);
   let a = near.xyz / near.w;
   let b = far.xyz / far.w;
+  // Divide by the change in forward depth. One unit along this ray advances the
+  // same depth at the image edge and centre, but covers more metres at the edge.
   let w = MIST_NEAR / (1. - .98 * MIST_CLIP);
   return (b - a) / (w - MIST_NEAR);
 }
@@ -610,6 +612,9 @@ fn mistSettle(@builtin(global_invocation_id) id: vec3u) {
   let m = mistField.plume;
   let cell = (mistField.high - mistField.low) / vec3f(dims);
   let p = mistField.low + cell * (vec3f(id) + .5);
+  // The intervals cover 0.16 × (1.7ⁿ − 1)/0.7 metres. The six sun samples reach
+  // 5.29 m and the five sky samples reach 3.02 m. Each midpoint carries the full
+  // width of its interval.
   let toward = mistShadow(p, g.sun.xyz, 6, .16);
   let above = mistShadow(p, vec3f(0., 1., 0.), 5, .16);
   // Four fixed taps soften the edge of a rock's shadow to the size of a cell.
@@ -684,6 +689,9 @@ fn mistMarch(@builtin(global_invocation_id) id: vec3u) {
         );
       if (rho > .0005) {
         let thick = .3 + .55 * sat(.4 * (calm.x + calm.y));
+        // The slice spans |dir| (b−a) metres. Of the remaining light, a fraction
+        // 1−T scatters here and T survives. With uniform mist at total optical
+        // depth 1.5, one slice and 256 both transmitted 22.31%.
         let through = exp(-rho * seen * (b - a));
         light +=
           clear * (1. - through) * (mistRadiance(p, calm.x, calm.y, calm.z, thick, scatter) + bow * calm.z);
@@ -722,6 +730,9 @@ fn mistSample(uv: vec2f, slice: f32) -> vec4f {
   let w1 = (4. - 6. * f2 + 3. * f3) / 6.;
   let w3 = f3 / 6.;
   let w0 = (1. - 3. * f + 3. * f2 - f3) / 6.;
+  // A linear lookup at w₁/(w₀+w₁), scaled by w₀+w₁, recovers w₀ A + w₁ B. Pair the
+  // four cubic B-spline weights on each axis this way to cover 16 texels. A lone
+  // bright texel gives (4/6)² = 4/9 at its own centre in an interior slice.
   let g1 = 1. - w0 - w1;
   let g0 = w0 + w1;
   // The shared sampler repeats, so stay inside the grid.
@@ -760,6 +771,8 @@ fn mistBehind(pixel: vec2f, dir: vec3f) -> f32 {
 // The light of the mist between the eye and a view distance, and how much of
 // what lies there still comes through.
 fn mistBefore(uv: vec2f, w: f32, rect: vec4f, span: vec4f) -> vec4f {
+  // Invert w = near × ratio^s. Equal steps in s multiply distance by a fixed
+  // factor, so nearby spray gets finer spacing.
   return mistSample((uv - rect.xy) / rect.zw, sat(log(max(1., w / span.x)) / log(span.y)));
 }
 

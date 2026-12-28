@@ -37,6 +37,9 @@ fn sprayTransmission(p: vec3f) -> f32 {
   let lo = sprayDepth.low;
   let hi = sprayDepth.high;
   let inv = 1. / select(g.sun.xyz, vec3f(.000001), abs(g.sun.xyz) < vec3f(.000001));
+  // Each axis gives an interval of ray times inside the box. The latest start is
+  // the first candidate shared by all three. The UV check rejects it if another
+  // interval has already ended.
   let entry = min((lo - p) * inv, (hi - p) * inv);
   let t = max(0., max(entry.x, max(entry.y, entry.z)));
   let uv = (p + t * g.sun.xyz - lo) / max(hi - lo, vec3f(.001));
@@ -49,10 +52,15 @@ fn sprayTransmission(p: vec3f) -> f32 {
     return 1.;
   }
   let dims = vec3f(vec3u(w, h, arrayLength(&sprayDepth.depth) / (w * h)));
+  // Samples sit at cell centres. A point half a cell in from the boundary lands
+  // exactly on sample zero. On the far edge f reaches 1 in the last pair.
   let q = clamp(uv * dims - .5, vec3f(0.), dims - 1.);
   let cell = vec3u(min(q, dims - 2.));
   let f = q - vec3f(cell);
   let i = cell.x + w * (cell.y + h * cell.z);
+  // Since T = exp(−τ), halfway in depth gives √(T₀ T₁) before the cap. A midpoint
+  // between depths 0 and 4 passes 13.5% of the light. Averaging brightness would
+  // pass 50.9%.
   let tau = mix(spraySlice(i, w, f.xy), spraySlice(i + w * h, w, f.xy), f.z);
   return exp(-min(4., max(0., tau)));
 }

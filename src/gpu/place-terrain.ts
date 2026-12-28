@@ -1,3 +1,4 @@
+import { gorgeLand } from '../sim/basalt-gorge'
 import type { Settings } from '../sim/settings'
 
 type Point = [number, number, number]
@@ -6,6 +7,8 @@ type Triangle = (a: Point, b: Point, c: Point, material: number, shade: number) 
 // Solid basalt is included in the shoreline raster. The open span uses the
 // same dressed stone as the masonry arches and casts a shadow over the water.
 export function placeTerrain(s: Settings, tri: Triangle, preview: boolean) {
+  // The gorge has a wall and a bridge of its own.
+  if (gorgeLand(s)) return
   const bridge = s.waterfallShape === 'Multnomah'
   if (!bridge && s.waterfallShape !== 'Latourell') return
   const cx = -0.72

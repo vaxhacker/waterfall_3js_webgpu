@@ -1,3 +1,5 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
+import { appTitles } from '../app-titles'
 import { html, LitElement } from 'lit'
 import { controls, type Parameter, type Settings } from '../sim/settings'
 import { divisions, initialPattern, position, steps, target, valueAt, type Lane, type Pattern } from '../sim/px24'
@@ -134,12 +136,12 @@ class PX24Studio extends LitElement {
       <div><strong>Map ${labels[this.selected]}</strong>
         <search-field label="Search controls" .value=${query}
           @search-change=${(e: CustomEvent<string>) => { this.query = e.detail }}
-          @keydown=${(e: KeyboardEvent) => {
+          @keydown=${inputDispatcher.focused((e: KeyboardEvent) => {
             if (e.key === 'Escape') {
               e.stopPropagation()
               if (!e.defaultPrevented) this.query = undefined
             }
-          }}></search-field>
+          })}></search-field>
         <choice-keys name="Destination type" .keys=${kinds} .chosen=${this.kind}
           @choice=${(e: CustomEvent<string>) => { this.kind = e.detail }}></choice-keys>
         <button @click=${() => { this.query = undefined }}>Cancel</button>
@@ -252,7 +254,7 @@ class PX24Studio extends LitElement {
     const p = this.pattern
     return html`<article>
       <header>
-        <div class="model"><h2>PX-24</h2><span>Parameter Sequencer</span></div>
+        <div class="model"><h2>${appTitles.px24}</h2><span>Parameter Sequencer</span></div>
         <div class="clock">
           <button class="run" aria-pressed=${p.on} @click=${() => this.patch({ on: !p.on, start: this.time, offset: 0 })}>
             ${p.on ? 'Stop' : 'Run'}</button>

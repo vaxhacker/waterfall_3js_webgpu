@@ -70,6 +70,10 @@ export const carrierPresets = {
 // Keep the beat offset in Hz even as the pitch sways. Multiply a constant
 // pitch by a shared, positive control waveform, then add the offset once.
 export function carrierDepth(steps: number) {
+  // For a swing of s semitones let r = 2^(s/12). The limits r and 1/r have
+  // geometric mean 1. A sine needs their arithmetic midpoint and half their
+  // difference. At ±12 semitones, 220 Hz sweeps from 110 to 440 and averages 275
+  // Hz over a settled cycle.
   const excursion = 2 ** (steps / 12)
   const high = excursion - 1,
     low = 1 - 1 / excursion
@@ -114,6 +118,9 @@ export function createCarrier(nodes: ReturnType<typeof audioNodes>, sink: AudioN
       const from = start(lastFrequency)
       lastFrequency = s.audioCarrierHz
       lastGlide = s.audioCarrierGlide
+      // With time constant τ the pitch error falls as exp(−t/τ). A glide lasts
+      // about ln(100) ≈ 4.6 time constants. Even at zero glide an edit keeps τ ≥
+      // 18 ms. A 1200 → 2400 Hz step still has about 8 Hz to go after 90 ms.
       pitch.offset.setTargetAtTime(lastFrequency, from, Math.max(0.018, lastGlide / 4.6))
     }
     const { centre, amount } = carrierDepth(s.audioCarrierSweep)
@@ -123,6 +130,8 @@ export function createCarrier(nodes: ReturnType<typeof audioNodes>, sink: AudioN
     const stereo = s.audioCarrierWidth / 100
     const blend = s.audioCarrierBlend / 100
     for (const { pure, rich, side, position, sine, harmonics } of pair) {
+      // Adding 8 Hz to the right oscillator after the sweep keeps the gap at 8 Hz.
+      // Adding it before a ±12 semitone sweep would vary the beat from 4 to 16 Hz.
       const delta = side > 0 ? s.audioCarrierOffset : 0
       set(pure.frequency, delta, 0.07)
       set(rich.frequency, delta, 0.07)
@@ -131,6 +140,8 @@ export function createCarrier(nodes: ReturnType<typeof audioNodes>, sink: AudioN
       set(harmonics.gain, blend)
     }
     // Reserve headroom for continuous tones, especially in the upper register.
+    // Above 330 Hz, doubling frequency multiplies the gain by 1/√2. The settled
+    // pure tone drops 3.01 dB per octave.
     const trim = Math.sqrt(Math.min(1, 330 / s.audioCarrierHz))
     set(master.gain, s.audioCarrier * 0.00081 * trim, 0.09)
   }

@@ -49,6 +49,9 @@ export class RainBed {
     if (this.count !== Math.round(s.audioRainmakerBeads)) this.load(s)
     const tilt = s.audioRainmakerTilt
     this.phase = (this.phase + seconds * tempo / (60 * s.audioRainmakerCycle)) % 1
+    // The remaining tilt range is 12° − |tilt|. At 120 BPM a four-beat cycle takes
+    // 2 s. From level at full rock the first positive extreme comes after half a
+    // second.
     const arc = tempo ? (12 - Math.abs(tilt)) * s.audioRainmakerRock * 0.01 : 0
     this.angle = tilt + arc * Math.sin(2 * Math.PI * this.phase)
     const flow = s.audioRainmakerFlow / 100
@@ -69,6 +72,9 @@ export class RainBed {
         v = 0
       } else {
         const a = Math.floor(x * 32), b = Math.floor(next * 32)
+        // A crossing from cell 15 to 16 and the reverse both pass boundary 16, so
+        // both hit column 16−5 at x = .5. The signed ratio (pin−x)/(next−x) stays
+        // positive in either direction.
         const col = Math.max(a, b) - 5
         if (a !== b && col >= 0 && col < pinColumns) {
           const pin = pinX(col)

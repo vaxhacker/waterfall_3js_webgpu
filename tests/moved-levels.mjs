@@ -7,12 +7,15 @@ import assert from 'node:assert/strict'
 export async function checkMovedLevels(page, shell, panel, patch) {
   const host = shell.locator('instrument-view')
   const rows = () => panel.evaluate(el => [...el.shadowRoot.querySelectorAll('.level')].map(level => {
-    const slider = level.querySelector('flow-slider'), root = slider.shadowRoot, edge = level.getBoundingClientRect().right
-    const parts = [root.querySelector('label span'), root.querySelector('precise-value'), root.querySelector('.map'), slider.querySelector('.pin')]
+    // Seeds have an always-visible number entry. Other levels show the value on a slider.
+    const slider = level.querySelector('flow-slider'), root = slider?.shadowRoot ?? level.querySelector('.number-entry')
+    const edge = level.getBoundingClientRect().right, value = root.querySelector('precise-value')
+    const figure = value.shadowRoot.querySelector('output, input')
+    const parts = [root.querySelector('label span, .field-name'), value, root.querySelector('.map'), (slider ?? root).querySelector('.pin')]
       .filter(Boolean).map(part => part.getBoundingClientRect())
     return {
       key: level.dataset.param, idle: 'idle' in level.dataset, broken: parts[0].height > 24,
-      figure: root.querySelector('precise-value').shadowRoot.querySelector('output').textContent,
+      figure: figure instanceof HTMLInputElement ? figure.value : figure.textContent,
       crowded: parts.some((part, i) => part.right > (parts[i + 1]?.left ?? edge) + 1),
     }
   }))

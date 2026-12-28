@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { html } from 'lit'
 import type { MossShot } from '../gpu/moss-monitor'
 import { arrowStep, PressDrag, snap } from './press-drag'
@@ -62,7 +63,7 @@ export class MossGlass extends SceneGlass {
     return html`${super.render()}
       <div class="hand" role="slider" tabindex="0" aria-label="Turn the stone" aria-valuemin="-100" aria-valuemax="100"
         aria-valuenow=${Math.round(this.across * 100)} aria-valuetext=${this.place()} aria-description="The arrow keys turn and tilt it. The scene stays as it is."
-        @keydown=${this.keys} @pointerdown=${this.grab} @pointermove=${pull.move} @pointerup=${pull.end} @pointercancel=${pull.cancel}></div>`
+        @keydown=${inputDispatcher.focused(this.keys)} @pointerdown=${this.grab} @pointermove=${pull.move} @pointerup=${pull.end} @pointercancel=${pull.cancel}></div>`
   }
 }
 customElements.define('moss-glass', MossGlass)

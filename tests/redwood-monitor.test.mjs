@@ -224,7 +224,8 @@ test('the floor is laid again only for a change that it shows', async () => {
     const before = new Set(ferns())
     assert.ok(before.size > 20)
     w.tune(change)
-    await w.pictures(2)
+    // Growth can span several frames. Compare the ferns once the new tree is drawn.
+    await first(w)
     assert.equal(ferns().some((row) => before.has(row)), stays, JSON.stringify(change))
   }
   w.end()

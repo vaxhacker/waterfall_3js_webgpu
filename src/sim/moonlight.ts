@@ -95,6 +95,8 @@ function incidence(s: Settings, axis: Axis, azimuth: number, sun?: Axis): Axis {
   if (!sun) {
     // Hand-set phases turn with the tilt that the disc is drawn at.
     const phase = s.moonPhase * rad, height = s.worldSunHeight * rad, roll = s.ringTilt * rad
+    // Roll rotates the two coordinates on the disc and leaves the component toward
+    // the viewer unchanged. The terminator turns while the lit area stays fixed.
     const x = Math.sin(phase) * Math.cos(height), y = Math.sin(height)
     return [
       x * Math.cos(roll) - y * Math.sin(roll), x * Math.sin(roll) + y * Math.cos(roll),
@@ -140,8 +142,14 @@ export type MoonState = ReturnType<typeof moonState>
  * umbra. This is the expression in planetarium.wgsl:globeShade. */
 export function hostShade({ shadow, star, sun, radius }: Pick<MoonState, 'shadow' | 'star' | 'sun' | 'radius'>, x: number, y: number) {
   if (!shadow || sun[2] <= 0) return 0
+  // On the unit sphere the projected radii are sines of the angular radii. Each
+  // point on the disc offsets the apparent star by (x,y) times the projected moon
+  // radius.
   const size = Math.sin(radius * rad), width = Math.sin(star * rad)
   const offset = Math.hypot(sun[0] + x * size, sun[1] + y * size)
+  // The squared angular ratio caps the covered fraction for a small host. The soft
+  // edge applies even at the centre. A 0.5° host on a 1° star gives ¼ ×
+  // smoothstep(0,1,¾) ≈ 0.211 there.
   const depth = Math.min(1, shadow / star) ** 2
   const t = Math.min(1, Math.max(0, (Math.sin(shadow * rad) - offset + width) / (2 * width)))
   return depth * t * t * (3 - 2 * t)

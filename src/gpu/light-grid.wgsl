@@ -24,6 +24,8 @@ fn corner(i: u32) -> vec3f {
   if (mesh.format == 1u) {
     index = indices[j];
   }
+  // Two 16-bit indices share a word. The low bit of j selects the half. A triangle
+  // starting at odd j takes its first index from the high half of the word.
   if (mesh.format == 2u) {
     index = (indices[j >> 1u] >> (16u * (j & 1u))) & 65535u;
   }
@@ -61,8 +63,13 @@ fn fillLightGrid(@builtin(global_invocation_id) id: vec3u) {
       material = .25;
     }
   }
+  // The last channel occupies the high byte. The three material values pack to 64,
+  // 128 and 204, so material decides atomicMax before any normal component. Ties
+  // compare the encoded Z, then Y, then X.
   let packed = pack4x8unorm(vec4f(.5 + .5 * normalize(face), material));
   let side = u32(mesh.side);
+  // In grid units, ceil(1.6 L) keeps adjacent samples at most 5/8 of a cell apart
+  // through L = 200. Beyond that the 320-step limit lets spacing grow as L/320.
   let rows = u32(clamp(ceil(1.6 * max(length(b - a), length(c - a))), 1., 320.));
   for (var row = 0u; row <= rows; row++) {
     let f = f32(row) / f32(rows);

@@ -13,6 +13,9 @@ function risingEdge() {
   let armed = false
   let peak = 0
   let trough = 0
+  // The two-point floor takes over below 8%. Above it, the dip is measured against
+  // the old peak and the rise against the new signal. From 80 down to 60 the next
+  // hit needs 60 / .75 = 80. A dip to 61 never rearms.
   const swing = (value: number) => Math.max(strikeHigh - strikeLow, value * 0.25)
   return (signal: number, sidechain: boolean, reset: boolean) => {
     if (reset) {

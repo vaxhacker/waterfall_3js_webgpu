@@ -1,3 +1,4 @@
+import { appTitles } from '../app-titles'
 import { placementCounter } from './placement-counter'
 import { html, nothing, svg, type PropertyValues } from 'lit'
 import type { VideoFeed } from '../gpu/video-monitor'
@@ -167,7 +168,7 @@ export class HushStudio extends InstrumentPanel {
     const s = this.settings, { herding } = this, slot = herding?.chosen(this.ring.slot) ?? -1
     const { role, stance } = herding?.slots[slot] ?? this.wish, names = roleNames[s.deerKind], count = herding?.count ?? 0, refused = herding && this.refused?.herding === herding ? this.refused.why : undefined, { offer } = this
     const herds = deerGroups.filter(({ id }) => offer?.groups.some((group) => group.id === id)).slice(0, 6)
-    return html`<article aria-label="HUSH" ?inert=${this.preview}>
+    return html`<article aria-label=${appTitles.hush} ?inert=${this.preview}>
       <div class="air" aria-hidden="true"></div>${word}
       <deer-portrait .watchVideo=${this.watchVideo} .kind=${s.deerKind} .role=${role} .number=${Math.max(0, slot)}></deer-portrait>
       <look-pill label="Ready-made look" .looks=${hushLooks} .settings=${s} @recipe-applied=${this.dressed}></look-pill>

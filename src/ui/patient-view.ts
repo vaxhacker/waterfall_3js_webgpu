@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { observeSize } from './observe-size'
 import { html, LitElement, nothing, type PropertyValues, svg } from 'lit'
 import { farthestTurn, faceParts, facePlace, faceTop, type FaceLook } from '../gpu/face-view'
@@ -163,7 +164,7 @@ export class PatientView extends LitElement {
       ${lamp}
       <div class="hand" role="slider" tabindex="0" aria-label="Turn the head" aria-valuemin=${-54} aria-valuemax=${54} aria-valuenow=${degrees}
         aria-valuetext=${degrees ? `${Math.abs(degrees)}° ${degrees > 0 ? 'right' : 'left'}` : 'Straight ahead'} aria-description="The arrow keys turn it. The scene stays as it is."
-        @keydown=${this.keys} @pointerdown=${this.swing} @pointermove=${pull.move} @pointerup=${pull.end} @pointercancel=${pull.cancel}></div>
+        @keydown=${inputDispatcher.focused(this.keys)} @pointerdown=${this.swing} @pointermove=${pull.move} @pointerup=${pull.end} @pointercancel=${pull.cancel}></div>
       ${this.resting || this.vacant ? nothing : faceHandles.map((handle) => {
         const { x, y } = facePlace(parts[handle.part], facing, width / height)
         return html`<div class="grip" data-part=${handle.part} aria-hidden="true" ?data-held=${this.held === handle}

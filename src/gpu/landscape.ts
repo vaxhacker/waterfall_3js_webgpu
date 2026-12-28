@@ -10,8 +10,11 @@ import { VineParts, type Strand, type Vines } from './vine-parts'
 import { bankPosition, bankScale, patchDensity, plantSite, riverGround, stalkSite } from './planting'
 import { bankBlades } from './blades'
 import { bamboo } from './bamboo'
+import { bensonBridge } from './benson-bridge'
 import { hempPlant } from './hemp'
 import { placeTerrain } from './place-terrain'
+import { basaltGorgeMesh } from './basalt-gorge'
+import { gorgeTrees } from './gorge-trees'
 import { foothills, hillRows } from './foothills'
 import { outcrops } from './outcrops'
 import { needle } from './needles'
@@ -35,6 +38,7 @@ import type { Finish } from './architecture'
 import type { BuildingParts } from '../sim/built-space'
 import { gargoyle } from './mask'
 import { waterfront } from './waterfront'
+import { gorgeLand } from '../sim/basalt-gorge'
 import { hasLakeCliff } from '../sim/lake-cliff'
 import { lakeCliffMesh, lakeCliffTrees } from './lake-cliff'
 import { stoneObservatory } from './palace'
@@ -218,12 +222,16 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
   let data = scratch ?? new Float32Array(capacity * 1024 * 1024)
   let cursor = 0
   let onRiver = false
+  let channelSurface: { start: number, end: number, rocks: Float32Array<ArrayBuffer> } | undefined
+  const bankRocks: number[] = []
   const site = poolSite(s)
   const resort = site?.pool
   const cutBank = channel || machineExcavated(s)
   // A cliff in open water takes the place of every bank stone and ridge.
   const lake = hasLakeCliff(s) && !cutBank
-  let banks = lake
+  // So does the gorge, which closes its own pool all around.
+  const gorge = gorgeLand(s), ownGround = lake || gorge
+  let banks = ownGround
   const scaleAt = (z: number) => bankScale(s.opening, s.bankStart, z)
   const forgeSize = s.oreForge
   /** How finely stones of four sizes are cut, on a computer and here. */
@@ -306,7 +314,7 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
     waterway(s, tri)
     const solidCount = cursor / 8
     return {
-      vertices: data.subarray(0, cursor), solidCount, roots,
+      vertices: data.subarray(0, cursor), solidCount, roots, channelSurface,
       stones: undefined, branches: undefined, vines: undefined,
       architecture: { start: 0, end: solidCount },
       buildings: { parts: [[0, solidCount]], city: false, close: false } satisfies BuildingParts,
@@ -444,6 +452,18 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
         p[2] += (edge - p[2]) * t
       }
     }
+    if (onRiver && !channelSurface) {
+      // Keep the actual bounds in the reference strip. These rocks move
+      // with the banks and have finite tops, even beyond the pool grid.
+      let left = Infinity, right = -Infinity, back = Infinity, front = -Infinity, top = -Infinity
+      for (let i = 0; i < points.length; i++) {
+        const [x, y, z] = deformed[i]!, across = x * scaleAt(z)
+        left = Math.min(left, across); right = Math.max(right, across)
+        back = Math.min(back, z); front = Math.max(front, z)
+        top = Math.max(top, y)
+      }
+      bankRocks.push(left, right, back, front, top)
+    }
     if (local && !fitBank(site, deformed, points.length, scaleAt)) return
     if (shapeOnly) {
       shapeOnly(deformed, points.length, indices)
@@ -462,12 +482,16 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
   tri([-40, -s.depth, -40], [-40, -s.depth, 54], [40, -s.depth, 54], 0, 1, up)
   tri([-40, -s.depth, -40], [40, -s.depth, 54], [40, -s.depth, -40], 0, 1, up)
   if (lake) lakeCliffMesh(s, tri, lightGround)
+  if (gorge) {
+    basaltGorgeMesh(s, tri, preview, lightGround)
+    bensonBridge(s, tri, lightGround)
+  }
   // Close the simulation perimeter with sloping ground and a distant ridge.
   const ridge = foothills(s)
   const sectors = lightGround ? 156 : 336
   const ridgeColumn = (i: number) => Array.from({ length: hillRows }, (_, j) => ridge((TAU * i) / sectors, j))
   // Both city basins supply their own perimeter beyond the channel.
-  if (!channel && !lake) {
+  if (!channel && !ownGround) {
     let left = ridgeColumn(0)
     for (let i = 1; i <= sectors; i++) {
       const right = ridgeColumn(i)
@@ -736,8 +760,9 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
   const brink = LIP + 0.08
   const riverX = -0.72
   const riverZ = -3.26
-  if (nativeBanks(s) && !s.cityBasin) {
+  if (nativeBanks(s) && !s.cityBasin && !gorge) {
     onRiver = true
+    const surfaceStart = cursor / 8
     const steps = lightGround ? 66 : 126
     const half = lightGround ? 36 : 72
     // The lake cliff brings its own ground beside the river bed.
@@ -798,6 +823,7 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
         rock(x, brink - r * 0.92, riverZ - rand() * 24, r, r * 1.43, r * 1.24, 0.46)
       }
     }
+    channelSurface = { start: surfaceStart, end: cursor / 8, rocks: new Float32Array(bankRocks) }
     onRiver = false
   }
   const machineryStart = cursor
@@ -873,7 +899,7 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
   let branches: BranchSite[] | undefined, vines: Vines | undefined
   const result = () => ({
     vertices: data.subarray(0, cursor),
-    solidCount,
+    solidCount, channelSurface,
     roots,
     stones: stalkStones(),
     branches,
@@ -890,6 +916,10 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
   // the same widened banks, architecture and solver bed when it is off.
   if (lake) {
     if (s.foliage) lakeCliffTrees(s, tri, lightGround)
+    return result()
+  }
+  if (gorge) {
+    if (s.foliage) gorgeTrees(s, data.subarray(0, cursor), tri, preview, lightGround)
     return result()
   }
   if (!s.foliage) {

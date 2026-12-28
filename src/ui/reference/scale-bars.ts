@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../../controls/input-dispatcher'
 import { html, LitElement, type PropertyValues } from 'lit'
 import { VisibleMeter } from '../visible-meter'
 import { emit } from '../events'
@@ -174,7 +175,7 @@ export class ScaleBars extends LitElement {
       <div
         class="strip" tabindex="0" role="listbox" aria-orientation="horizontal" aria-label=${this.label} aria-activedescendant=${at < 0 ? '' : `bar-${at}`}
         data-tip="Click a column, or use the arrow keys, to choose it. Enter opens its article"
-        @scroll=${this.slide} @keydown=${(e: KeyboardEvent) => rollKey(this, e, bars.map(({ id }) => id), chosen)}
+        @scroll=${this.slide} @keydown=${inputDispatcher.focused((e: KeyboardEvent) => rollKey(this, e, bars.map(({ id }) => id), chosen))}
       ><div class="roll" role="presentation" style=${`width:${bars.length * pitch}px`}>
         <canvas aria-hidden="true"></canvas>
         ${bars.map(({ id, name, text }, i) => html`<div

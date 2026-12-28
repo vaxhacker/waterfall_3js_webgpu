@@ -84,6 +84,8 @@ export function createFire(
   const flicker = slowly(oscillator(3.71), 'frequency')
   gust.connect(gain(2.3)).connect(flicker.frequency)
   const fire = slowly(filter('lowpass', 540), 'frequency')
+  // The two gain modulations can add or subtract .19 + .23 from .68. Even with
+  // both sines at their troughs the flame keeps a gain of .26.
   const breath = gain(0.68)
   gust.connect(gain(0.19)).connect(breath.gain)
   flicker.connect(gain(0.23)).connect(breath.gain)
@@ -131,10 +133,16 @@ export function createFire(
       log += (0.45 + 2.1 * Math.random()) / s.audioFireRate
     }
     while (s.audioEmbers && spark < horizon) {
+      // One to three sparks share a pan position. Each later spark draws its own
+      // spacing from the start. Even the earliest third spark at 38 ms follows the
+      // latest possible second at 37 ms.
       const count = 1 + Math.floor(3 * Math.random())
       const side = position()
       for (let i = 0; i < count; i++)
         snap(spark + i * (0.019 + 0.018 * Math.random()), side, false, (0.42 + Math.random()) / (1 + i))
+      // For uniform U from 0 to 1, E[U²] = ∫u² du = ⅓. At rate 1 the mean gap
+      // between clusters is .09 + .41/3 ≈ .2267 s. Ten simulated hours gave .2264
+      // s and 2.00 sparks per cluster.
       spark += (0.09 + 0.41 * Math.random() ** 2) / s.audioFireRate
     }
   }

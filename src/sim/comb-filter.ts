@@ -16,6 +16,9 @@ export function combKernel(rate: number, initial: Frame, chords: typeof combChor
     bank = +(chord.length > 1)
     damp = 1 - (s.audioCombDamp / 100) ** .6 * .95
     for (let j = 0; j < lines.length; j++) {
+      // Each chord tone owns two lines. Spread is the total separation in cents, so
+      // shift each side by half that amount and divide by 100 for semitones. Convert
+      // the resulting MIDI pitch to Hz, then to a period in samples.
       const pitch = s.audioCombPitch + (chord[j >> 1] ?? 0) + (j & 1 ? 1 : -1) * s.audioCombSpread / 200
       goals[j] = Math.max(2, rate / (440 * 2 ** ((pitch - 69) / 12)))
     }
@@ -39,6 +42,10 @@ export function combKernel(rate: number, initial: Frame, chords: typeof combChor
         let at = cursor - periods[j]!
         if (at < 0) at += length
         const k = Math.floor(at)
+        // At A4 and 48 kHz the period is 48000/440 = 109 + 1/11 samples. A small
+        // impulse splits 10 to 1 over samples 109 and 110. With damping off the
+        // second trip gives 100 to 20 to 1 at 218–220. Both routes through 219
+        // contribute.
         const tap = line[k]! + (at - k) * (line[k + 1 === length ? 0 : k + 1]! - line[k]!)
         lows[j] = lows[j]! + pole * (tap - lows[j]!)
         const v = (j & 1 ? y : x) + ring * lows[j]!
@@ -46,6 +53,8 @@ export function combKernel(rate: number, initial: Frame, chords: typeof combChor
         if (j & 1) r += j < 2 ? tap : harmony * tap
         else l += j < 2 ? tap : harmony * tap
       }
+      // Per ear the first line stays at unity and the other five fade in together.
+      // Divide by the sum of those gains even partway through the fade.
       const scale = 1 / (1 + 5 * harmony)
       outL[i] = x + mix * (scale * l - x)
       outR[i] = y + mix * (scale * r - y)

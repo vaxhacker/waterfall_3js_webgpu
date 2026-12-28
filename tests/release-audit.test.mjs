@@ -95,6 +95,7 @@ const { outputFiles } = await build({
     resolveDir: process.cwd(),
     contents: `
       export { CascadeLab } from './src/main'
+      export { inputDispatcher } from './src/controls/input-dispatcher'
       export { landscapes } from './src/gpu/cache'
       export { findTour, TourEditor } from './src/ui/tours'
       export { TourLibrary } from './src/ui/tour-library'
@@ -152,7 +153,7 @@ const { outputFiles } = await build({
     `,
   },
 })
-const { CascadeLab, landscapes, findTour, TourEditor, TourLibrary, library, SceneStudio, SceneSharing, GlassMonitor, SkyMonitor, VideoMonitor, eventLog, fieldKey, seatKey, seatRocks, labDocument, labWindow, InstrumentMenu, soundPrograms, renderSettings, PhraseGlass, ScriptureStudio, PanFordStudio, Wf2080Studio, AudioFader, SoundMixer, InstrumentView, sceneToken, StripTone, HistoryStore, difference, SideChain } = await import(
+const { CascadeLab, inputDispatcher, landscapes, findTour, TourEditor, TourLibrary, library, SceneStudio, SceneSharing, GlassMonitor, SkyMonitor, VideoMonitor, eventLog, fieldKey, seatKey, seatRocks, labDocument, labWindow, InstrumentMenu, soundPrograms, renderSettings, PhraseGlass, ScriptureStudio, PanFordStudio, Wf2080Studio, AudioFader, SoundMixer, InstrumentView, sceneToken, StripTone, HistoryStore, difference, SideChain } = await import(
   'data:text/javascript;base64,' +
     Buffer.from(`${outputFiles[0].text}\n//# sourceURL=cascade-controller.mjs`).toString('base64')
 )
@@ -255,7 +256,10 @@ test('a scene whose land has shaders of its own is prepared with the slow ones',
   const { slow, quick } = m.scenesToPrepare(3), own = (i) => m.landParts(m.preset(i)).join()
   assert.deepEqual([...slow, ...quick].sort((a, b) => a - b), [...m.presets.keys()])
   assert.deepEqual(quick.filter(own).map((i) => m.presets[i].name), [])
-  assert.deepEqual([...new Set(slow.map(own))].sort(), ['', 'lake', 'objects'])
+  assert.deepEqual([...new Set(slow.map(own))].sort(), ['', 'gorge', 'lake', 'objects'])
+  assert.deepEqual(slow.filter(i => own(i) === 'gorge').map(i => m.presets[i].name).sort(), [
+    'Closed Until the Thaw', 'Multnomah Falls',
+  ])
 })
 
 test('a browser that draws nothing while an effect compiles prepares no more of them', async t => {
@@ -4518,8 +4522,9 @@ test('Escape brings hidden controls back and leaves the Loupe window open', (t) 
   for (const name of elements) globalThis[name] = class {}
   t.after(() => { for (const name of elements) delete globalThis[name] })
   const { shell } = controller()
+  shell.renderRoot.querySelector = selector => selector === 'instrument-menu[expanded]' ? null : {}
   const press = () => {
-    shell.key({ key: 'Escape', composedPath: () => [{}], preventDefault() {} })
+    inputDispatcher.dispatch(shell.inputs, { key: 'Escape', composedPath: () => [{}], preventDefault() {} })
     return [shell.apps.has('loupe'), shell.hiddenUI, shell.presenting]
   }
   shell.apps = new Set(['loupe'])
@@ -4529,6 +4534,22 @@ test('Escape brings hidden controls back and leaves the Loupe window open', (t) 
   shell.presenting = true
   assert.deepEqual(press(), [true, false, false])
   assert.deepEqual(press(), [false, false, false], 'in sight it still closes')
+})
+
+test('closing an app discards a second request queued behind its editor', async () => {
+  const { shell } = controller()
+  Object.defineProperty(shell, 'updateComplete', { value: Promise.resolve(true) })
+  let release
+  const held = new Promise(resolve => { release = resolve })
+  const editor = { expand: () => held, querySelector: () => null }
+  shell.renderRoot.querySelector = name => name === '#orrery' ? editor : null
+  const first = shell.openInstrument('orrery')
+  await new Promise(setImmediate)
+  const second = shell.openInstrument('orrery')
+  shell.toggleStudio('orrery', false)
+  release()
+  await Promise.all([first, second])
+  assert.equal(shell.apps.has('orrery'), false)
 })
 
 test('an app closed while its editor loads opens again before that is over', async () => {
@@ -4556,6 +4577,41 @@ test('an agent brings an app that is already open to the front', () => {
   shell.agentHost.setApp('campfire', false)
   shell.agentHost.setApp('campfire', false)
   assert.deepEqual([...shell.apps], ['orrery'])
+})
+
+test('Sensor and Achievements commands belong to the visit that requested them', async () => {
+  for (const [id, request, expected] of [
+    ['sensor', shell => shell.openInput({ picture: 3 }), ['picture', 3]],
+    ['sensor', shell => shell.openInput({ matrix: true }), ['matrix']],
+    ['achievements', shell => shell.showAchievement('first'), ['achievement', 'first']],
+  ]) {
+    const { shell } = controller()
+    Object.defineProperty(shell, 'updateComplete', { value: Promise.resolve(true) })
+    const calls = []
+    const editor = {
+      openPicture: lane => calls.push(['picture', lane]),
+      openTarget: () => calls.push(['matrix']),
+      reveal: key => calls.push(['achievement', key]),
+    }
+    let ready
+    const view = {
+      isConnected: true, shadowRoot: { querySelector: () => editor },
+      updateComplete: new Promise(resolve => { ready = resolve }),
+    }
+    const panel = { async expand() {}, querySelector: () => view }
+    shell.renderRoot.querySelector = selector => selector === `#${id}` ? panel
+      : selector === `#${id} instrument-view` ? view : null
+    shell.toggleStudio('explorer', false)
+    const pending = request(shell)
+    await new Promise(setImmediate)
+    assert.equal(shell.foreground, id)
+    shell.raiseStudio({ type: 'pointerdown', currentTarget: { id: 'explorer' } })
+    ready()
+    await pending
+    assert.deepEqual(calls, [], 'a late editor cannot take over')
+    await request(shell)
+    assert.deepEqual(calls, [expected], 'a fresh request works')
+  }
 })
 
 test('a scene loaded and changed in one line still knows its own values', () => {

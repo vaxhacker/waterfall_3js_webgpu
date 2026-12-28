@@ -1,7 +1,8 @@
+import { appTitles } from '../app-titles'
 import { html } from 'lit'
 
 // Slanted stencil lettering with two slipped fields and offset color plates.
-export const wordmark = html`<svg viewBox="0 0 272 28" role="img" aria-label="Glitch & Bash">
+export const wordmark = html`<svg viewBox="0 0 272 28" role="img" aria-label=${appTitles.bash}>
   <defs>
     <g id="stencil" transform="translate(8 2) skewX(-11)" fill-rule="evenodd">
       <path d="M5 0H21V6H7V18H15V14H11V10H21V24H4L0 20V5Z

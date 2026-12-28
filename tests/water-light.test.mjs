@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { globalsLength, m, readGlobal, setup } from './gpu-commands.mjs'
 import { nativeGpu } from './native-gpu.mjs'
+import { shaderProof } from './shader-proof.mjs'
+import { withParts } from './wgsl-parts.mjs'
 
 const close = (a, b, tolerance = 1e-6) => assert.ok(Math.abs(a - b) < tolerance, `${a} ≉ ${b}`)
 const packed = (data, name, expected) =>
@@ -457,5 +459,57 @@ if (process.env.CASCADE_DAWN)
       renderer.destroy()
       output.destroy()
       maps.destroy()
+    }
+  })
+
+if (process.env.CASCADE_DAWN)
+  test('pool refraction keeps the first solid crossing and distinguishes both kinds of miss', async () => {
+    // The bed is 4.4 m from the eye. A strip in front is either a solid
+    // post or floating ice. The steeper ray leaves the picture first.
+    const code = await withParts(`
+      struct G { eye:vec4f, pool:vec4f, fx:vec4f }
+      var<private> g:G;
+      var<private> scene:u32;
+      fn project(p:vec3f)->vec2f{return vec2f(.5+p.x/p.z,.5);}
+      fn point(uv:vec2f,z:f32)->vec3f{return vec3f((uv.x-.5)*z,0.,z);}
+      fn strip(uv:vec2f)->bool{return uv.x>.58&&uv.x<.68;}
+      fn readDepth(uv:vec2f)->f32{
+        if(scene>=3u){return 20.;}
+        return select(4.4,2.8,scene>0u&&strip(uv));
+      }
+      fn floe(uv:vec2f)->bool{return scene==2u&&strip(uv);}
+      @group(0) @binding(0) var<storage,read_write> result:array<vec4f>;
+      @compute @workgroup_size(32) fn proof(@builtin(global_invocation_id) id:vec3u){
+        if(id.x>=10u){return;}
+        scene=id.x%5u;
+        g.fx.w=1.+f32(id.y);
+        let budget=select(1.,.7,id.x>=5u);
+        let dir=normalize(vec3f(select(.4,1.,scene==4u),0.,1.));
+        result[10u*id.y+id.x]=vec4f(trace(vec3f(0.,0.,2.),dir,2.4,budget),0.);
+      }`, 'pool')
+    const data = await shaderProof(process.env.CASCADE_DAWN, code, 10, 4)
+    for (const [level, samples] of [10, 18, 28, 40].entries()) {
+      for (let i = 0; i < 10; i++) {
+        const scene = i % 5
+        const steps = Math.round(samples * (i < 5 ? 1 : .7))
+        const [u, v, hit] = data.subarray((level * 10 + i) * 4)
+        const slope = scene === 4 ? 1 : .4
+        const length = Math.hypot(slope, 1)
+        const project = t => .5 + slope * t / (2 * length + t)
+        close(v, .5)
+        assert.equal(hit, +(scene < 3))
+        if (scene === 3) {
+          close(u, project(.63))
+          continue
+        }
+        // The first sample past the plane (or the screen edge) and
+        // the preceding one bracket the analytic intersection.
+        const distance = (scene === 4 ? 2 : scene === 1 ? .8 : 2.4) * length
+        const step = Math.ceil(steps * Math.sqrt(distance / 9.396))
+        const hi = 9.396 * (step / steps) ** 2
+        const lo = 9.396 * ((step - 1) / steps) ** 2
+        const width = (hi - lo) / (level === 0 ? 8 : 32)
+        close(u, project(scene === 4 ? hi : lo + Math.floor((distance - lo) / width) * width))
+      }
     }
   })

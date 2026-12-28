@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { indexedSelect } from './select-field'
 import { editButtons } from './edit-buttons'
 import { html, nothing, svg, type PropertyValues } from 'lit'
@@ -62,6 +63,9 @@ function preview(bus: EQBus, book:ReturnType<typeof equalizerAddress>, settings:
   const points = eqPoints(bus, s, lane)
   const partner = eqPoints(bus, s, lane ? 0 : 1)
   // Include exact centers, even when a narrow notch falls between samples.
+  // At 48 kHz a fully wet 1007 Hz notch with Q = 16 reached only −16.7 dB on the
+  // 721-point grid alone. Adding 1007 Hz took the computed response to its −120 dB
+  // floor. Both lanes need those samples on the shared axis.
   const frequencies = plotFrequencies.concat([...points, ...partner].map((p) => p.hz)).sort((a, b) => a - b)
   // A pin or a search result may select the saved secondary curve while
   // linked. Preview that curve without changing the audible mode.
@@ -158,7 +162,7 @@ export class Equalizer extends SettingsPanel {
       { capture: true },
     )
     this.addEventListener('lostpointercapture', this.release)
-    this.addEventListener('keydown', this.keys)
+    this.addEventListener('keydown', inputDispatcher.focused(this.keys))
   }
   override connectedCallback() {
     super.connectedCallback()
@@ -570,6 +574,9 @@ export class Equalizer extends SettingsPanel {
     const [, type] = filterChoices[shape]!
     const dormant = this.lane && !this.playingMode
     const solo = this.monitor?.band !== undefined
+    // The graph and the audio nodes both stop at 0.49 × sample rate. A stored 20
+    // kHz band therefore acts at 15680 Hz at 32 kHz, and can return to 20 kHz at
+    // 48 kHz with no edit.
     const limit = Math.round((this.view?.sampleRate ?? this.sampleRate ?? 48000) * 0.49)
     const clipped = s[at(`${id}Hz`)] > limit
     const status = dormant

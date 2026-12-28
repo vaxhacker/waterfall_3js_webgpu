@@ -153,6 +153,9 @@ export const longestReturn = 8
 export function returnSeconds(
   s: Pick<PanFordDesign, 'audioPanFordSync' | 'audioPanFordBeats' | 'audioPanFordTime'>, tempo: number,
 ) {
+  // The shortest sync setting is a quarter of a beat, or 15 / tempo seconds. It
+  // reaches the 80 ms floor at 187.5 BPM, so 188 through 200 BPM all give the same
+  // spacing there.
   const seconds = s.audioPanFordSync >= 0.5 ? s.audioPanFordBeats * 60 / tempo : s.audioPanFordTime
   return Math.min(longestReturn, Math.max(0.08, seconds))
 }

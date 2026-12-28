@@ -13,6 +13,9 @@ export function fourier(size: number) {
   const half = size >> 1, bits = Math.log2(size)
   const cos = Float64Array.from({ length: half }, (_, i) => Math.cos((2 * Math.PI * i) / size))
   const sin = Float64Array.from({ length: half }, (_, i) => -Math.sin((2 * Math.PI * i) / size))
+  // Bit-reverse the input indices once for this power-of-two transform. The inner loops
+  // can then combine adjacent blocks of length 1, 2, 4 and so on without allocating
+  // scratch arrays per transform.
   const swap = new Uint16Array(size)
   for (let i = 0; i < size; i++) swap[i] = (swap[i >> 1]! >> 1) | ((i & 1) << (bits - 1))
   return (re: Float64Array, im: Float64Array) => {
@@ -53,6 +56,9 @@ export function fourier(size: number) {
 export function separate(re: Float64Array, im: Float64Array, out: Float32Array, at: number, scale: number) {
   const size = re.length, half = size >> 1, k = scale / 2
   for (let i = 0; i <= half; i++, at += 4) {
+    // With Z = L + iR, real input in each ear gives conj(Z[−k]) = L[k] − iR[k].
+    // Half the sum with Z[k] recovers L. The difference divided by 2i recovers R.
+    // DC and Nyquist are their own partners.
     const j = (size - i) & (size - 1)
     const a = re[i]!, b = im[i]!, c = re[j]!, d = im[j]!
     out[at] = k * (a + c)
@@ -81,6 +87,9 @@ export function roomKernel(
     sum.fill(0)
     mixed = false
     if (!loud[newest]) return
+    // Overlap-save convolution uses two adjacent input slices. The leading half
+    // supplies history for the current slice. finish() discards the first half of the
+    // inverse transform because it contains circular wraparound.
     re.set(older[0])
     re.set(full[0], slice)
     im.set(older[1])
@@ -89,6 +98,8 @@ export function roomKernel(
     split(re, im, heard, newest * width, 1)
   }
   function multiply(index: number) {
+    // Response slice k starts k slices later in the room. Pair it with input k slices
+    // older to accumulate all contributions due in the same output interval.
     const from = (newest + index) % slices
     if (!response || !loud[from]) return
     mixed = true
@@ -115,6 +126,8 @@ export function roomKernel(
       re[i] = a - d
       im[i] = b + c
     }
+    // Swapping components means S(z) = i·conj(z). S(FFT(S(z))) reverses the
+    // exponent sign. The missing 1/size is already in the room spectrum.
     transform(im, re)
     for (let i = 0; i < slice; i++) {
       next[0][i] = re[slice + i]!
@@ -133,12 +146,19 @@ export function roomKernel(
         outR[i] = playing[1][at]!
       }
       // The next slice of output is due when this slice of input is full.
+      // One forward transform, one multiply per room slice, one inverse transform.
+      // Spread them over incoming frames so an unusually sized worklet block still
+      // finishes the next slice by its playback deadline.
       for (const due = Math.ceil((steps * at) / slice); done < due; done++) {
         if (!done) listen()
         else if (done <= slices) multiply(done - 1)
         else finish()
       }
       if (at < slice) continue
+      // These two swaps account for the 2 * slice delay. With 4096-frame slices an
+      // impulse at frame 4095 met the first tail tap at 4095 + 8192 = 12287, one
+      // sample before the next slice boundary. The same index held with 128-frame
+      // and uneven input blocks.
       const free = older, played = playing
       older = full
       full = filling

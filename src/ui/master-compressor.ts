@@ -1,6 +1,6 @@
 import { appTitles } from '../app-titles'
 import { html, LitElement, nothing, svg } from 'lit'
-import { gluePresets, lookaheads } from '../sim/glue-design'
+import { gluePresets } from '../sim/glue-design'
 import { detectorLanes, firstSceneLane, isPictureLane, sensorLabel } from '../sim/scene-signals'
 import type { Sidechain } from '../sim/sidechain'
 import type { Settings } from '../sim/settings'
@@ -17,6 +17,9 @@ import meterStyles from './styles/gain-reduction.css'
 // Place ticks along the dial and the needle tip on the same elliptical arc.
 const pivot = 84
 function point(db: number, offset = 0) {
+  // The needle travels in log(1 + reduction), so zero is finite. Half the angular
+  // sweep is at ln(1 + d) = ln(37)/2, or d ≈ 5.08 dB. Small reductions get most of
+  // the room on the dial.
   const a = 1.18 * (1 - (2 * Math.log1p(Math.min(36, db))) / Math.log(37))
   return [118 + (96 + offset) * Math.sin(a), pivot - (53 + offset) * Math.cos(a)] as const
 }
@@ -71,7 +74,6 @@ class GlueGauge extends LitElement {
 }
 customElements.define('glue-gauge', GlueGauge)
 
-const times = lookaheads.map(ms => ms ? ms + ' ms' : 'Off')
 const programs=(track:TrackId)=>gluePresets.map(({patch,...info})=>({...info,patch:localPatch(track,patch)}))
 
 /** Master, instruments and returns use the same knobs. The detector only
@@ -155,7 +157,7 @@ export class MasterCompressor extends SettingsPanel {
             ${this.dial(k.audioGlueRelease,'Release')}
             ${this.dial(k.audioGlueAuto,'Auto release')}
             ${source===-1?this.dial(k.audioGlueHPF,'Key low cut'):nothing}
-            ${this.indexed(k.audioGlueLookahead,'Lookahead',times)}
+            ${this.indexed(k.audioGlueLookahead, 'Lookahead')}
           </div>
         </div>
         <div class="bank output">

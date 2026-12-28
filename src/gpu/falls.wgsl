@@ -823,8 +823,22 @@ fn sheetWhole(instance: u32, x: f32, t: f32, history: f32, lag: f32) -> SheetPoi
   return SheetPoint(p, clock, source, deflection, tongue.x);
 }
 
+const twoCourses = true;
+
+fn sheetJet(instance: u32, x: f32, t: f32) -> SheetPoint {
+  return sheetPoint(instance, x, t, 0., 0.);
+}
+
+fn ribbonArrival(sheet: SheetPoint) -> f32 {
+  return sheet.clock + sheet.lag.x * g.fallPace.z;
+}
+
 @vertex
 fn fallsVS(@builtin(vertex_index) id: u32, @builtin(instance_index) sourceIndex: u32) -> Ribbon {
+  return courseSheet(id, sourceIndex);
+}
+
+fn courseSheet(id: u32, sourceIndex: u32) -> Ribbon {
   // Fully gathered falls have no surviving secondary fragments. Compact
   // the draw to the three primary sheets and preserve their layer seeds.
   let instance = select(sourceIndex, sourceIndex * 5u, g.plunging.z > 0.);
@@ -881,7 +895,7 @@ fn fallsVS(@builtin(vertex_index) id: u32, @builtin(instance_index) sourceIndex:
   if (run && !bed) {
     t = max(0., t);
   }
-  let sheet = sheetPoint(instance, x, t, 0., 0.);
+  let sheet = sheetJet(instance, x, t);
   let p = warp(sheet.p);
   let fall = max(0., t);
   // The primary draw alone owns the surface through the turn.
@@ -893,7 +907,7 @@ fn fallsVS(@builtin(vertex_index) id: u32, @builtin(instance_index) sourceIndex:
     Ribbon(
       clip(p),
       p,
-      vec3f(x, sheet.clock + sheet.lag.x * g.fallPace.z, fall),
+      vec3f(x, ribbonArrival(sheet), fall),
       layer,
       feed,
       sheet.source,
@@ -1264,6 +1278,9 @@ const SPILL_SLIP = .23;
 
 @fragment
 fn fallsFS(r: Ribbon) -> ZonePixel {
+  if (twoCourses) {
+    course = select(0u, 1u, r.ledge.x > .5);
+  }
   // Carry the streaks with the sheet so a twisted jet remains legible
   // through its crossing, even when seen nearly edge-on.
   let materialFlow = photoSheet() && ingredientShare(0.) + ingredientShare(2.) + ingredientShare(3.) > 0.;
@@ -1765,7 +1782,7 @@ fn sheetUnbroken(
   if (r.source.x > .5) {
     alpha *= g.entrain.w;
   }
-  if (r.ledge.x > 0.) {
+  if (!twoCourses && r.ledge.x > 0.) {
     // A film thins as it spreads and breaks up again into drips. Expose
     // patches of wet rock in the gaps instead of layering opaque fans.
     let fan = smoothstep(.006, .082, r.ledge.x);
@@ -1808,7 +1825,7 @@ fn sheetUnbroken(
     let submerged = smoothstep(-.26 - .13 * front, .09 - .08 * swirl, p.y - poolStage());
     alpha *= mix(1., submerged, waterPart * (1. - ice) * smoothstep(.87, .99, t));
   }
-  if (alpha < .024) {
+  if (alpha < .024 && !(twoCourses && photoWater)) {
     discard;
   }
   var n =
@@ -2083,7 +2100,7 @@ fn sheetUnbroken(
         // behind it. Water that thins out between surges or turns to dust fades
         // instead. Cutting it would draw a line, as mist shows behind each cut.
         let fades = surgeKinds && surging > 0. && (g.surgeKind.y < 1. || g.surgeKind.z > 0.);
-        if (realFalls && airy > 0. && inSheet && !fades && alpha < .3 * whiteSolid) {
+        if (!twoCourses && realFalls && airy > 0. && inSheet && !fades && alpha < .3 * whiteSolid) {
           discard;
         }
       }
@@ -2299,6 +2316,34 @@ fn sheetUnbroken(
     combined += color * part;
   }
   color = combined + mixtureFoam(phases, fine);
+  if (twoCourses && photoWater) {
+    var own = courseWater(r, s, waterPixel);
+    if (stained()) {
+      own = vec4f(own.rgb * stainFoam(.8), own.a);
+    }
+    if (surging > 0. && inSheet) {
+      let surge = surgeWater(track, t + r.ledge.x, t, waterPixel, surging);
+      own =
+        vec4f(
+          own.rgb * mix(surge.shade, pow(surge.light, 1.5), surge.cover),
+          max(own.a * surge.body, surge.cover * edge),
+        );
+    }
+    // Behind the rim it is the pool, or the stream over it, that is in sight.
+    let back = (coursePoint(0., 1.).z - p.z) * select(.5, 9., course == 1u);
+    let shown =
+      own.a
+        * min(1., pulse * 3.)
+        * (1. - smoothstep(.06, 1., back))
+        * smoothstep(-.04, .06, p.y - poolStage());
+    color = mix(color, own.rgb, waterPart);
+    alpha = mix(alpha, shown, waterPart);
+    whiteAir = mix(whiteAir, 1., waterPart);
+    whiteSolid = waterPart;
+    if (alpha < .03) {
+      discard;
+    }
+  }
   color += rig(p, n, v, color, .17) + strike(p, n, v, color);
   if (g.lampWater.x > 0. && (g.lamps[0].w + g.lamps[3].w + g.lamps[6].w) > 0.) {
     let translucent = phaseTransmission(phases.weights);
@@ -2519,6 +2564,9 @@ fn otherSpray() -> bool {
 }
 
 fn waterSpray(id: u32, i: u32) -> SprayParticle {
+  if (twoCourses) {
+    course = dropCourse(i);
+  }
   let nozzle = i >= 65544u;
   let second = select(i >= 32768u, i >= 98312u, nozzle);
   let n = select(i, i - 65544u, nozzle) % 32768u;
@@ -2904,6 +2952,9 @@ fn sprayVS(@builtin(vertex_index) id: u32, @builtin(instance_index) i: u32) -> S
 }
 
 fn materialSpray(id: u32, i: u32) -> Particle {
+  if (twoCourses) {
+    course = dropCourse(i);
+  }
   let k = f32(i % 32768u) * 13.18;
   let r = vec4f(hash(k), hash(k + 8.), hash(k + 4.), hash(k + 12.));
   let shift = select(0., (g.trail.w - g.eye.w) * g.cascadePhase.z, i >= 32768u);

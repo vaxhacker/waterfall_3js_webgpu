@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../../controls/input-dispatcher'
 import { html, LitElement, nothing, type TemplateResult } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
 import { Session, type Profile } from '../../placement/session'
@@ -129,7 +130,10 @@ export class PlacementMap extends LitElement {
       if (result) this.write(result.value)
     }
     const finish = () => {
-      if (this.active?.invalid) this.write(this.active.board.start)
+      if (this.active?.invalid) {
+        this.write(this.active.board.start)
+        if (this.ghost) emit(this, 'placement-blocked', {})
+      }
       this.active = undefined
       this.requestUpdate()
       this.ghost = undefined
@@ -155,7 +159,9 @@ export class PlacementMap extends LitElement {
     void this.updateComplete.then(() => {
       const stride = Math.max(.05, this.board.terrain.spacing)
       const result = this.board.resolve({ x: piece.x + step[0] * stride, z: piece.z - step[1] * stride })
-      if (result && this.board.selected === piece.id) this.write(result.value)
+      if (this.board.selected !== piece.id) return
+      if (result) this.write(result.value)
+      else emit(this, 'placement-blocked', {})
     })
   }
   protected override render() {
@@ -164,7 +170,7 @@ export class PlacementMap extends LitElement {
     return html`<canvas aria-hidden="true"></canvas><canvas class="mask" aria-hidden="true"></canvas>
       <div class="surface" tabindex="0" role="group" aria-label="Placement map"
         @pointerdown=${this.grab} @pointermove=${this.motion} @pointerup=${this.drag.end}
-        @pointercancel=${this.drag.cancel} @lostpointercapture=${this.drag.cancel} @keydown=${this.keys}>
+        @pointercancel=${this.drag.cancel} @lostpointercapture=${this.drag.cancel} @keydown=${inputDispatcher.focused(this.keys)}>
         ${b.sites.map(site => html`<i style=${at(site)}></i>`)}
         ${b.overlay ?? nothing}
         ${repeat(b.pieces, v => v.id, p => html`<button type="button" data-id=${p.id} aria-label=${p.label}

@@ -12,6 +12,9 @@ function quantize(pixels: Uint8ClampedArray) {
     const r = pixels[i * 4]!
     const g = pixels[i * 4 + 1]!
     const b = pixels[i * 4 + 2]!
+    // The top five bits choose a bin, but the palette averages all eight bits.
+    // With green and blue fixed, red values 0 and 7 share a bin while 8 starts
+    // another. A three-pixel strip of 0,7,8 decodes to 4,4,8.
     const key = ((r >> 3) << 10) | ((g >> 3) << 5) | (b >> 3)
     bins[i] = key
     if (!count[key]) colours.push(key)
@@ -34,6 +37,9 @@ function quantize(pixels: Uint8ClampedArray) {
         sum += count[key]! * level
         squares += count[key]! * level * level
       }
+      // Expanding Σ(x−mean)² gives Σx²−(Σx)²/N. This is the total error for a
+      // whole box, so twice as many pixels at the same spread count twice as much.
+      // Green, red and blue use weights 3, 2 and 1.
       const weight = shift === 10 ? 2 : shift === 5 ? 3 : 1
       const cost = weight * (squares - (sum * sum) / population)
       if (cost > error) {
@@ -104,6 +110,8 @@ function lzw(indices: Uint8Array) {
     data[offset++] = value
   }
   function emit(code: number) {
+    // The low bits leave first. A 255-byte sub-block can end in the middle of a
+    // code, so byte() inserts the next length byte without flushing pending.
     pending |= code << length
     length += width
     while (length >= 8) {
@@ -111,12 +119,17 @@ function lzw(indices: Uint8Array) {
       pending >>>= 8
       length -= 8
     }
+    // The reader learns a phrase one code later, when it sees the next first byte.
+    // After a clear, 255 data codes still fit in 9 bits. With the clear that's 256
+    // × 9 = 2304 bits before the first 10-bit code.
     if (next === 1 << width && width < 12) width++
   }
   emit(clear)
   let prefix = indices[0]!
   for (let i = 1; i < indices.length; i++) {
     const value = indices[i]!
+    // A phrase is a previous dictionary code followed by one palette index. Eight low
+    // bits hold the index, leaving the upper bits for the variable-width prefix.
     const pair = (prefix << 8) | value
     const code = dictionary.get(pair)
     if (code !== undefined) {

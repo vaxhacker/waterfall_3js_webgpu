@@ -1,3 +1,5 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
+import { appTitles } from '../app-titles'
 import { videoPreview } from './video-preview'
 import { appBanks, extraBanks } from './app-banks'
 import { html, nothing, type PropertyValues } from 'lit'
@@ -21,6 +23,18 @@ import { LensRing, type Ring } from './lens-ring'
 import { displayValue } from './parameter-help'
 import { VisibleMeter } from './visible-meter'
 import styles from './styles/lens.css'
+import { gorgeLand } from '../sim/basalt-gorge'
+import { multnomahViews } from '../sim/multnomah-views'
+import { matchesRecipe } from './recipes'
+import overlookPhoto from './samples/multnomah-overlook.webp'
+import upperPhoto from './samples/multnomah-upper.webp'
+import archPhoto from './samples/multnomah-arch.webp'
+import deckPhoto from './samples/multnomah-deck.webp'
+import railPhoto from './samples/multnomah-rail.webp'
+import mossPhoto from './samples/multnomah-moss.webp'
+import poolPhoto from './samples/multnomah-pool.webp'
+
+const multnomahImages = { overlook: overlookPhoto, upper: upperPhoto, arch: archPhoto, deck: deckPhoto, rail: railPhoto, moss: mossPhoto, pool: poolPhoto } satisfies Record<keyof typeof multnomahViews, string>
 
 type Dial = Extract<typeof lensKeys[number], keyof typeof controls>
 const manualHint = 'Use the saved focus distance and sweep. A focus ring adjustment also selects Manual.'
@@ -189,7 +203,7 @@ export class LensControls extends InstrumentPanel {
             }
             this.gesturesFor(key).watch(e, () => this.manual.end(key))
           }}
-          @keydown=${(e: KeyboardEvent) => this.manual.begin(e, key, value)}
+          @keydown=${inputDispatcher.focused((e: KeyboardEvent) => this.manual.begin(e, key, value))}
           @input=${(e: Event) => {
             const next = (e.currentTarget as HTMLInputElement).valueAsNumber
             this.manual.move(key, next)
@@ -265,6 +279,25 @@ export class LensControls extends InstrumentPanel {
     </section>`
   }
 
+  private gorgeCameras() {
+    if (!gorgeLand(this.settings)) return nothing
+    const crossing = this.settings.bridgeModel !== 'None'
+    const cameras = Object.entries(multnomahViews).filter(([id]) => crossing || !['arch', 'deck', 'rail'].includes(id))
+    return html`<section class="multnomah-strip" aria-label="Basalt gorge cameras">
+      <strong>Basalt gorge</strong>
+      <span>Choose a camera · keeps the water and weather</span>
+      <div>
+        ${cameras.map(([id, { label, hint, patch }]) => html`
+          <button type="button" data-tip=${hint} aria-description=${hint}
+            aria-pressed=${matchesRecipe(this.settings, patch)}
+            @click=${() => this.tune({ ...patch })}>
+            <img alt="" src=${multnomahImages[id as keyof typeof multnomahViews]} />
+            ${label}
+          </button>`)}
+      </div>
+    </section>`
+  }
+
   protected override render() {
     if (!this.settings) return nothing
     const s = this.actual
@@ -279,10 +312,10 @@ export class LensControls extends InstrumentPanel {
     const locked = fitted ? 'Adjusting the field of view switches off the profile and selects Auto.'
       : this.settings.lensMm ? 'Adjusting the field of view selects Auto.' : ''
     const compensation = extensionLoss(s, mm)
-    return html`<article aria-label="LENS" @tune=${this.edit}>
+    return html`<article aria-label=${appTitles.lens} @tune=${this.edit}>
       <header>
         <div class="camera-home">
-          <h2><i></i>LENS</h2>
+          <h2><i></i>${appTitles.lens}</h2>
           <button type="button" aria-keyshortcuts="R Shift+R"
             aria-description="Restore this scene’s camera and lens. Shift-click for a wide shot of the waterfall. Other edits stay in place."
             @click=${(e:MouseEvent) => emit(this,'reset-view',e.shiftKey)}>Reset view <kbd>R</kbd></button>
@@ -291,6 +324,7 @@ export class LensControls extends InstrumentPanel {
         <preset-picker .scene=${this.scene} instant compact .bank=${appBanks.lens} .settings=${this.settings} subject="Aperture"></preset-picker>
         <preset-picker .scene=${this.scene} instant compact .bank=${extraBanks.lens[1]} .settings=${this.settings} subject="Macro lens"></preset-picker>
       </header>
+      ${this.gorgeCameras()}
       ${this.accessories(s)}
       <div class="bench">
         <lens-optics .mm=${mm} .sensor=${s.sensor} .focusPlane=${this.lastDistance} .view=${angleOfView(s)}

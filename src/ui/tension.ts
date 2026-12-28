@@ -1,3 +1,5 @@
+import { accentTitle } from './accent-title'
+import { appTitles } from '../app-titles'
 import { html, nothing, type PropertyValues } from 'lit'
 import { hasMixture } from '../sim/liquid-mix'
 import { controls, liquids, type Settings } from '../sim/settings'
@@ -12,6 +14,10 @@ import './tension-glass'
 import type { TensionGlass } from './tension-glass'
 import { tensionSample } from './tension-model'
 import styles from './styles/tension.css'
+
+const panelTitle = accentTitle(appTitles.tension, /(O)/, () =>
+  html`<svg aria-hidden="true" viewBox="0 0 32 38"><path d="M16 0C13 8 1 15 1 23a15 15 0 0 0 30 0C31 15 19 8 16 0ZM9 22a7 7 0 1 0 14 0 7 7 0 1 0-14 0Z" fill-rule="evenodd"/></svg>`,
+)
 
 const inputs = [
   ...tensionKeys, 'liquid', 'liquidB', 'liquidC', 'liquidD', 'liquidMix', 'mixDoseC', 'mixDoseD',
@@ -119,7 +125,7 @@ export class TensionStudio extends InstrumentPanel {
       </section>
       <div class="panel">
         <header>
-          <h2 aria-label="TENSION">TENSI<svg aria-hidden="true" viewBox="0 0 32 38"><path d="M16 0C13 8 1 15 1 23a15 15 0 0 0 30 0C31 15 19 8 16 0ZM9 22a7 7 0 1 0 14 0 7 7 0 1 0-14 0Z" fill-rule="evenodd"/></svg>N</h2>
+          <h2 aria-label=${appTitles.tension}>${panelTitle}</h2>
           <button class="mix" data-tip="Edit the inlets in Liquid Love" @click=${() => emit(this, 'open-instrument', 'liquid')}>Liquid Love ↗</button>
         </header>
         <section class="adjust">

@@ -91,6 +91,9 @@ fn indirectPath(start: vec3f, normal: vec3f, albedo: vec3f, seed: vec2f) -> vec3
       }
       break;
     }
+    // A 5 m segment rising from 1 m below to 2 m above the water spends ⅓ of its
+    // length submerged, whichever way it runs. The 1 mm floor softens this rule
+    // near the surface. A level ray .5 mm below counts half its length.
     let lengthInWater =
       distance(origin, hit.p) * sat(
         (poolStage() - min(origin.y, hit.p.y)) / max(.001, abs(origin.y - hit.p.y)),
@@ -137,6 +140,8 @@ fn previousReflection(p: vec3f, n: vec3f) -> vec4f {
   let bits = atomicLoad(&reflectionMemory[id + 1u]);
   let z = unpack2x16float(bits & 65535u).x;
   let normal = unpack4x8snorm(bits).zw;
+  // These errors act independently. A change of .0875 in the projected normal and
+  // .12 in depth each halve trust. Together they leave ¼.
   let trust =
     (1. - smoothstep(.025, .15, length(n.xz - normal))) * (1. - smoothstep(.04, .2, abs(z - old.w)));
   return vec4f(sample.rgb * sample.rgb * 8., trust);
@@ -147,7 +152,12 @@ fn saveReflection(pixel: vec2f, color: vec3f, n: vec3f, z: f32) {
     return;
   }
   let id = reflectionIndex(pixel, u32(g.paths.x));
+  // A colour code b reads back as 8·(b/255)². A channel at .001 survives as code 3
+  // (.00111 on readback). Linear encoding over 0–8 would round it to black. Alpha
+  // tags the frame so a reused slot can reject stale light.
   let value = pack4x8unorm(vec4f(sqrt(max(color, vec3f(0.)) * .125), g.paths.x / 255.));
+  // Low 16 bits hold half-float depth. The two high bytes carry signed normal X
+  // and Z. The zero lanes let the two packings share one word.
   let shape = pack2x16float(vec2f(z, 0.)) | pack4x8snorm(vec4f(0., 0., n.xz));
   atomicStore(&reflectionMemory[id], value);
   atomicStore(&reflectionMemory[id + 1u], shape);

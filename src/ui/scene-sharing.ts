@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { html, LitElement, nothing } from 'lit'
 import { readGistHash } from '../sim/gist'
 import type { Tour } from '../sim/tours'
@@ -122,7 +123,7 @@ export class SceneSharing extends LitElement {
 
   protected override render() {
     return html`<dialog class="glass" aria-labelledby="sharing-title"
-        @keydown=${(event: KeyboardEvent) => event.stopPropagation()}
+        @keydown=${inputDispatcher.focused((event: KeyboardEvent) => event.stopPropagation())}
         @close=${(event: Event) => {
           // The event can arrive after a link has opened the window again.
           if (event.target === this.dialog && !this.showing) this.panel.reset()

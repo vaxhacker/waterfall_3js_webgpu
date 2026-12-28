@@ -75,6 +75,10 @@ export async function checkTapeRender(page) {
     }
     const dry = await render({ audioTapeHiss: 100, audioTapeTubePre: 24 })
     const active = await render({ ...tapePatch('Tape', clean), audioTapeSaturation: 100 })
+    const head = { ...clean, TubePre: 22, TubePost: 15, Saturation: 60, RecordValve: 1, PlayValve: 2, Stock: 1 }
+    const record = await render(tapePatch('Tape', head))
+    const original = await render(tapePatch('Tape', { ...head, RecordValve: 0, PlayValve: 0, Stock: 0 }))
+    const aux = await render({ ...send, ...tapePatch('TapeA', head) })
     const restored = await render({ ...tapePatch('Tape', clean), audioTapeSaturation: 100 }, false, 1000, true)
     const a = await render({ ...send, audioTapeALevel: 0 }, true)
     const b = await render({ audioMixFallsTapeB: 0, audioTapeBSolo: 1, audioTapeBLevel: -6 })
@@ -159,7 +163,7 @@ export async function checkTapeRender(page) {
     }
     for (const tap of taps) tap.close()
     stack.close()
-    return { dry, active, restored, a, b, returnEQ,returnFlat,tone, pan, balance, muted, other, closed, high, passage, transitions, chain }
+    return { dry, active, record, original, aux, restored, a, b, returnEQ,returnFlat,tone, pan, balance, muted, other, closed, high, passage, transitions, chain }
   })
   const detail = JSON.stringify(report)
   const { dry, active, restored, a, b, returnEQ,returnFlat,tone, pan, balance, high, passage, transitions } = report
@@ -169,6 +173,11 @@ export async function checkTapeRender(page) {
   assert.ok(active.gain[0] < 0.75 && active.gain[0] > 0.25, detail)
   assert.equal(active.stereoError, 0)
   assert.equal(restored.error, 0)
+  assert.deepEqual(report.record.state, ['active', 'off', 'off'])
+  assert.deepEqual(report.aux.state, ['off', 'active', 'off'])
+  assert.equal(report.record.stereoError, 0)
+  assert.ok(report.record.gain[0] > .01 && Math.abs(report.record.gain[0] - report.original.gain[0]) > .01, detail)
+  assert.ok(Math.abs(report.aux.gain[0] - report.record.gain[0]) < .0001, detail)
   assert.deepEqual(a.state, ['off', 'active', 'off'])
   assert.ok(Math.abs(a.gain[0] - 1) < 0.01 && a.stereoError < 1e-6, detail)
   assert.ok(Math.abs(a.gain[2] / a.gain[0] - 1) < 1e-5, detail)

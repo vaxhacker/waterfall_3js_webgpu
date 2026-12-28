@@ -89,6 +89,9 @@ export function computeWave(wave: number, rate: number): LoopZone[] {
     /** Noise in one band. A random phase per bin loops as cleanly as a tone. */
     function band(low: number, high: number, gain: (f: number) => number) {
       const last = Math.min(top, high) / bin
+      // A band of width B has about B/bin independent phases. Weighting amplitudes
+      // by √bin makes their expected powers add to the same total when a longer
+      // loop fits twice as many bins.
       for (let i = Math.ceil(low / bin); i < last; i++) partial(i, gain(i * bin) * Math.sqrt(bin), 2 * Math.PI * random())
     }
     const saw = (k: number) => 1 / k
@@ -141,11 +144,16 @@ export function computeWave(wave: number, rate: number): LoopZone[] {
       energy += re[i]! ** 2
       peak = Math.max(peak, Math.abs(re[i]!))
     }
+    // Aim for 16% of full scale RMS, backing off for waves whose peaks would exceed
+    // 98%. Apply the signed 16-bit scale only after choosing the smaller gain.
     const scale = Math.min(0.16 / Math.sqrt(energy / n), 0.98 / peak) * 32767
     const data = new Int16Array(n + 4)
     // One frame before the start and three past the end let the reader
     // interpolate across the seam without wrapping every index.
     for (let i = 0; i < n + 4; i++) data[i] = Math.round(re[(i + n - 1) % n]! * scale)
+    // For N = 131072 at 32 kHz the bin spacing is 32000/N Hz. The 32.703 Hz root
+    // fits nearest to 134 whole cycles, or 32.71484375 Hz. Reporting the fitted
+    // frequency lets the reader take out that .63 cent error.
     return { pitch: Math.round(root / bin) * bin, data }
   })
 }

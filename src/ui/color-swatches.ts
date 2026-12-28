@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { html, LitElement } from 'lit'
 import { emit } from './events'
 import { icon } from './icons'
@@ -48,7 +49,7 @@ export class ColorSwatches extends LitElement {
         tabindex=${i === Math.max(current, 0) ? 0 : -1}
         aria-description=${'Color ' + this.subject + ' with ' + hex.toUpperCase() + '.'}
         data-tip=${name + ' · ' + hex.toUpperCase() + ' · ' + this.subject}
-        @keydown=${(e: KeyboardEvent) => this.move(e, i)}
+        @keydown=${inputDispatcher.focused((e: KeyboardEvent) => this.move(e, i))}
         @click=${() => {
           if (i !== current) emit(this, 'choose-color', hex)
         }}>

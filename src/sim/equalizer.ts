@@ -222,6 +222,9 @@ export function eqPlan<B extends EQBus>(bus: B, s: Tuning<B>, solo?: EQSolo) {
 function coefficients(type: Filter, omega: number, gain: number, q: number) {
   const c = Math.cos(omega),
     s = Math.sin(omega)
+  // The graph in eq-graph.ts takes gain in dB. These biquad coefficients use its
+  // square-root amplitude ratio because the peak response contains a in the numerator
+  // and 1/a in the denominator. Each row is b0, b1, b2, a0, a1, a2.
   const a = 10 ** (gain / 40)
   if (type === 'lowshelf' || type === 'highshelf') {
     const sign = type === 'lowshelf' ? 1 : -1
@@ -297,6 +300,9 @@ function plotSections(
         b = a1 * t + a2 * tt
       const u = b0 + b1 * c + b2 * cc,
         v = b1 * t + b2 * tt
+      // Multiply by the denominator's conjugate to divide by a real number, a² +
+      // b². Carry the phase through the cascade because the dry and wet signals
+      // add as waves.
       const power = a * a + b * b
       const x = (u * a + v * b) / power,
         y = (v * a - u * b) / power
@@ -304,6 +310,10 @@ function plotSections(
       im = re * y + im * x
       re = next
     }
+    // At cutoff, each 12 dB/oct low-pass with Q = 1 has unit gain and shifts the
+    // phase by 90°. At 50% Mix and zero trim, one gave -3.01 dB at 1.2 kHz. Two
+    // put the wet signal 180° from dry, cancelling it down to the graph's -120 dB
+    // floor.
     return 20 * Math.log10(Math.max(1e-6, Math.hypot(dry + re, im)))
   })
 }

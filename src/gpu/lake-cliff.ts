@@ -401,8 +401,8 @@ export function cliffGround(scene: Settings) {
 
 /** Where palms that were moved stand along the edge. Their settings mean what they
  * mean on a bank. Far shore and On the cliff are the same ground here. */
-export function cliffPalms(s: Settings, count: number, hash: (n: number) => number) {
-  const { palmPlace, palmSeed, palmSide, palmSpread, palmDistance } = s, top = cliffSites(s)
+export function cliffPalms(s: Settings, count: number, hash: (n: number) => number, top = cliffSites(s)) {
+  const { palmPlace, palmSeed, palmSide, palmSpread, palmDistance } = s
   return Array.from({ length: count }, (_, i) => {
     const dealt = (i + palmSeed) % 2 ? 1 : -1, crosses = palmSide * dealt < 0 && hash(5.7 * i + 1.3) < Math.abs(palmSide)
     const side = crosses ? -dealt : dealt, part = (0.35 + 0.618034 * i + 0.2371 * palmSeed) % 1, own = hash(3.1 * i + 17.3 * palmSeed + 0.4)

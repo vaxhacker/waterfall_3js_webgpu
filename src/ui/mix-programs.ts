@@ -32,6 +32,7 @@ const arrangements=(group:string, bank:Record<string,AudioDesign>, details?:Reco
     patch:Object.fromEntries(Object.entries(values).filter(([key])=>!keep.has(key))),
     description:(details?.[name]??'')+' Changes sounds, space and tempo ('+values.audioTempo+' BPM). Keeps strips, Master and picture.'
   }))
+const resetChannels = {...mixerDefaults,...insertDefaults,...Object.assign({}, ...channelIds.map(resetAnalog)),...resetTape('TapeA'),...resetTape('TapeB'),...returns}
 export const soundPrograms:Recipe[] = [
   ...arrangements('Studio',studioPresets),
   ...arrangements('Sessions',sessionPresets,sessionNotes),
@@ -42,6 +43,7 @@ export const soundPrograms:Recipe[] = [
   ...Object.entries(mixerPresets).map(([name,patch])=>({name,patch,partial:true,group:'Channel balances only',
     description:'Changes source strip levels, pan and reverb sends only. Keeps the sound generators, Master and picture.'})),
   {name:'Reset strips and returns',partial:true,group:'Utilities',
-    patch:{...mixerDefaults,...insertDefaults,...Object.assign({}, ...channelIds.map(resetAnalog)),...resetTape('TapeA'),...resetTape('TapeB'),...returns},
+    patch:resetChannels,
+    resolve:s=>({...resetChannels, vintageFX:s.vintageFX?.Master ? {Master:s.vintageFX.Master} : null, vintageEQ:s.vintageEQ?.Master ? {Master:s.vintageEQ.Master} : null}),
     description:'Reset all channel faders, mutes, solos, sends and channel processors. Keep generators and Master.'}
 ]

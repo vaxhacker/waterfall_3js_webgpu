@@ -311,8 +311,9 @@ const masonryParts = [
   'signalTower', 'skiff', 'stoneGateway', 'tideWheel', 'twinShrines',
 ] as const satisfies readonly (keyof Settings)[]
 /** Whether the scene has anything that Growth on buildings can cover. The
- * shader counts the rock of caves and arches as well, and Multnomah has a bridge. */
-export const hasMasonry = (s: Settings) => masonryRegions.includes(s.region) || s.waterfallShape === 'Multnomah' ||
+ * shader counts the rock of caves and arches as well, and Multnomah has a bridge, in its own land too. */
+export const hasMasonry = (s: Settings) => masonryRegions.includes(s.region) ||
+  (s.region === 'Basalt gorge' && s.bridgeModel !== 'None') || s.waterfallShape === 'Multnomah' ||
   s.shelter === 'Rock shelter' || s.shelter === 'Deep cave' ||
   masonryParts.some(part => Number(s[part]) > 0) || (!s.hallBypass && s.hallBays > 0) || machinePresent(s)
 

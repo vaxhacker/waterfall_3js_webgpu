@@ -33,6 +33,16 @@ input {
   color: var(--desk-field-ink, var(--aqua));
   border-color: var(--aqua);
 }
+:host([entry]) { max-width: 100%; }
+:host([entry]) input {
+  max-width: 100%;
+  min-height: 30px;
+  font-size: var(--ui-label, 13px);
+}
+:host([entry]:not([editing])) input { border: var(--ui-stroke, 1px solid #fff3); }
+@media (pointer: coarse) {
+  :host([entry]) input { min-height: 40px; font-size: 16px; }
+}
 input:invalid {
   border-color: #fa9090;
 }

@@ -1,3 +1,4 @@
+import { appTitles } from '../app-titles'
 import { html, type PropertyValues } from 'lit'
 import type { OutfallLiquid } from '../gpu/outfall-monitor'
 import { type OutfallView, outfallView } from '../gpu/outfall-view'
@@ -106,8 +107,8 @@ export class ToxicStudio extends InstrumentPanel {
     const matching = looks.find(({ id }) => matchesRecipe(s, toxicLooks[id] ?? {}))?.id
     const idle = (key: ToxicKey) => toxicIdle(key, s), glowing = !idle('wasteGlow')
     const lit = glowing ? Math.min(1, (0.25 + s.wasteGlow / 3) * light) * Math.min(1, s.wasteGlow * 4) : 0
-    return html`<article aria-label="TOXIC" ?data-toxic=${glowing}>
-      <header><h2 aria-label="TOXIC">${toxicMark}</h2>
+    return html`<article aria-label=${appTitles.toxic} ?data-toxic=${glowing}>
+      <header><h2 aria-label=${appTitles.toxic}>${toxicMark}</h2>
         <program-bar label="Look" placeholder="Choose a look" .options=${looks} .value=${matching ?? this.last.name}
           .note=${matching || !this.last.name ? undefined : 'edited'} @choose=${(event: CustomEvent<string>) => this.apply(event.detail)}></program-bar></header>
       <div class="basin">

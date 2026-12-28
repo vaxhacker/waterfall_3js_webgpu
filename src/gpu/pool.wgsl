@@ -504,6 +504,13 @@ fn waveVertex(id: u32) -> Pool {
     foam = max(0., foam) * calm;
     roller *= calm;
   }
+  if (inGorge()) {
+    // The short fall stirs its pool only a little.
+    let off = coord - GORGE_LANDING;
+    let quiet = 1. - .75 * exp(-1.2 * dot(off, off));
+    h = mix(poolStage(), h, quiet);
+    grad *= quiet;
+  }
   let at = lakeReach(ij, coord, n);
   let world = warp(vec3f(at.x, h, at.y));
   return
@@ -636,6 +643,9 @@ fn waterHit(start: vec3f, direction: vec3f, mirrored: bool, steps: i32, reach: f
   var remaining: i32 = count;
   for (var i = 1; i <= steps + count; i++) {
     let f = f32(i) / f32(steps);
+    // Squaring the step fraction puts more tests near the origin. With 8 steps
+    // over 8 m the last gap spans 8·(1−(7/8)²) = 1.875 m. On a flat depth field,
+    // three bisections narrow it to 23.44 cm and five to 5.86 cm.
     let d = select(.035 + reach * f * f, .5 * (lo + hi), refining);
     let q = base + d * delta;
     if (q.w <= .001) {
@@ -657,6 +667,9 @@ fn waterHit(start: vec3f, direction: vec3f, mirrored: bool, steps: i32, reach: f
     if (refining) {
       remaining--;
     }
+    // Depth 1 is clear sky. A surface at z lies in front of the ray if z <
+    // q.z/q.w. The positive w check lets us multiply through without reversing
+    // that comparison.
     if (z < 1. && z * q.w < q.z) {
       hi = d;
       site = uv;
@@ -716,7 +729,16 @@ fn bedBounce(uv: vec2f, p: vec3f, incoming: vec3f, bed: vec3f, xi: vec2f) -> vec
 const FLOE = 117.;
 
 fn floe(uv: vec2f) -> bool {
-  return textureLoad(opaque, vec2i(uv * vec2f(textureDimensions(opaque))), 0).a == FLOE;
+  let size = vec2i(textureDimensions(opaque));
+  return textureLoad(opaque, clamp(vec2i(uv * vec2f(size)), vec2i(0), size - 1), 0).a == FLOE;
+}
+
+// Both textures use the same screen position. Read the ice mark before
+// the distance test so the GPU can fetch it alongside the depth.
+fn pastSolid(q: vec3f, uv: vec2f) -> bool {
+  let hit = point(uv, readDepth(uv));
+  let ice = floe(uv);
+  return length(hit - g.eye.xyz) < length(q - g.eye.xyz) && !ice;
 }
 
 fn trace(origin: vec3f, dir: vec3f, thickness: f32, budget: f32) -> vec3f {
@@ -734,16 +756,13 @@ fn trace(origin: vec3f, dir: vec3f, thickness: f32, budget: f32) -> vec3f {
     if (any(uv < vec2f(0.)) || any(uv > vec2f(1.))) {
       return vec3f(project(origin + dir * max(dist, (g.pool.z + origin.y) / max(.26, -dir.y))), 0.);
     }
-    let hit = point(uv, readDepth(uv));
-    if (length(hit - g.eye.xyz) < length(q - g.eye.xyz) && !floe(uv)) {
+    if (pastSolid(q, uv)) {
       var lo = prev;
       var hi = dist;
       for (var j = 0; j < select(3, 5, g.fx.w >= 2.); j++) {
         let mid = (lo + hi) * 0.5;
         let pos = origin + dir * mid;
-        let test = project(pos);
-        let actual = point(test, readDepth(test));
-        if (length(actual - g.eye.xyz) < length(pos - g.eye.xyz) && !floe(test)) {
+        if (pastSolid(pos, project(pos))) {
           hi = mid;
         } else {
           lo = mid;
@@ -754,6 +773,22 @@ fn trace(origin: vec3f, dir: vec3f, thickness: f32, budget: f32) -> vec3f {
     prev = dist;
   }
   return vec3f(fallback, 0.);
+}
+
+// Foam on the pool of a gorge: a small bright patch where the lower fall lands,
+// and little beyond it. Returns the foam, and how much of it is that patch.
+const GORGE_LANDING = vec2f(-.56, 2.65);
+
+fn gorgeFoam(p: vec2f, rough: f32, foam: f32, discharge: f32) -> vec2f {
+  let off = length((p - GORGE_LANDING) / vec2f(.46, .34));
+  let far = off + 2.2 * rough;
+  let fresh =
+    (1. - smoothstep(.3, 1.3, far))
+      * (1. - smoothstep(1.1, 1.7, off))
+      * openWater()
+      * sat(discharge / 8.)
+      * sat(2. * g.fx.y);
+  return vec2f(max(fresh, foam * mix(.7, .2, smoothstep(.6, 1.6, far))), fresh);
 }
 
 // Sparse, unequal air pockets in a raft of finer froth. Look up the
@@ -839,11 +874,17 @@ fn poolAnalyzer(view: vec3f, n: vec3f, mu: f32, water: f32, footprint: f32) -> f
     let ct = sqrt(max(0., 1. - (1. - mu * mu) / (eta * eta)));
     let rs = (mu - eta * ct) / (mu + eta * ct);
     let rp = (eta * mu - ct) / (eta * mu + ct);
+    // At Brewster incidence, tan θ = η, the p reflection vanishes. For η = 1.333
+    // that is 53.12°. With full filter and water, footprint zero, the gain then
+    // runs 2, 1, 0 at 0°, 45°, 90° to the s axis.
     let degree = (rs * rs - rp * rp) / max(.000001, rs * rs + rp * rp);
     let axis = g.filterAxis.xyz;
     let plane = cross(view, n);
     let alignment = dot(axis, plane);
     let length2 = dot(plane, plane) * (1. - dot(axis, view) * dot(axis, view));
+    // The squared projection divided by both squared lengths gives cos²θ. Using
+    // cos 2θ = 2 cos²θ − 1 makes a half-turn repeat the same brightness. The
+    // smoothstep removes the angle when a projected axis collapses.
     let angle = 2. * sat(alignment * alignment / max(.000001, length2)) - 1.;
     analyzer +=
       degree * angle * g.filterGlass.w * water * (1. - .64 * footprint) * smoothstep(0., .001, length2);
@@ -1166,6 +1207,10 @@ fn poolFS(v: Pool) -> ZonePixel {
     trans = water.bed;
     volume = water.body;
   }
+  // Under the shadow of its walls a gorge keeps the light from the bottom.
+  if (inGorge()) {
+    trans *= .08 + .92 * exp(-2.5 * dist);
+  }
   // Combine the local flow-map speed (four units per metre) with the
   // actual vertical wave velocity. The curtain already has its own grade.
   let drift = (current - turning) * g.waves.y * g.pattern.w / (4. * (1. + g.fluid.y * .57));
@@ -1222,6 +1267,12 @@ fn poolFS(v: Pool) -> ZonePixel {
       clamp(deltaUV, vec2f(-.065), vec2f(.065))
         * mix(.4, .8, chop)
         * smoothstep(0., .052, min(edge.x, edge.y));
+  }
+  // Down in a gorge the wind never rests, and the mirror image comes in pieces.
+  var clear = 1.;
+  if (inGorge()) {
+    offset += vec2f(.012, .09) * micro + vec2f(0., .03) * detail;
+    clear = .36 * (.35 + .85 * smoothstep(.3, .68, noise(vec2f(2.2 * p.x, 11. * p.z) + 3. * micro)));
   }
   var sampleUV = mirrorUV(uv + offset * (1. - contact));
   sampleUV = clamp(sampleUV, vec2f(0.002), vec2f(0.998));
@@ -1318,13 +1369,20 @@ fn poolFS(v: Pool) -> ZonePixel {
   if (stainedPool()) {
     lift *= 1. - stainPool();
   }
-  let reflectedShare = sat((fresnel + lift) * g.waves.w * g.surface.w);
+  // A pool deep in a gorge is nearly black.
+  if (inGorge()) {
+    lift = 0.;
+  }
+  let reflectedShare = sat((fresnel + lift) * clear * g.waves.w * g.surface.w);
   color = mix(color, reflected * analyzer, reflectedShare) + lightColor() * spec * g.surface.w * analyzer;
   // Clean water hides that this light is far brighter than the sky in a real
   // pool. On dark water it would lie as gray sheets.
   var skyShare = 1.;
   if (stainedPool()) {
     skyShare -= .88 * stainPool();
+  }
+  if (inGorge()) {
+    skyShare = .1;
   }
   color += skyShare * skyTint() * 0.21 * pow(sat(reflectedDir.y + 0.23), 4.) * (1. - contact) * analyzer;
   if (otherLiquids() && metal > 0.) {
@@ -1517,7 +1575,9 @@ fn poolFS(v: Pool) -> ZonePixel {
         );
       let near = sat(wetFoam * water);
       let under = deepBubbles * g.bubbleBody.x * sat(g.fx.y * 2.) * (.27 + .73 * moisture) * near;
-      let tintLight = mix(skyTint(), tint, .63) * (.19 + .32 * l);
+      // Dark water does not darken its foam.
+      let hue = select(tint, vec3f(.62, .7, .72), inGorge());
+      let tintLight = mix(skyTint(), hue, .63) * (.19 + .32 * l);
       color = mix(color, tintLight, sat(under) * (.82 - .47 * fresnel));
       let shell = white * fine.scattering * wetTint * g.bubbleLight.z;
       let specular = lightColor() * min(1.3, fine.gleam * 1.8);
@@ -1559,6 +1619,16 @@ fn poolFS(v: Pool) -> ZonePixel {
   }
   if (stained()) {
     white = stainMilk(white, .55 * turbulence + .7 * cells);
+  }
+  if (inGorge() && water > 0.) {
+    let own = gorgeFoam(p.xz, .7 * turbulence + .5 * grainFoam - .6, foam, discharge);
+    white =
+      mix(
+        white,
+        paleLight(skyTint()) * (.42 + 1.05 * grainFoam) + .14 * l * paleLight(lightColor()),
+        .9 * own.y,
+      );
+    foam = mix(foam, own.x, water);
   }
   let line = footLine();
   if (line > 0.) {
@@ -1860,6 +1930,24 @@ fn poolFS(v: Pool) -> ZonePixel {
       let frost = vec3f(.42, .63, .76) * (fissure + .19 * hair) * g.crystal.y * (.3 + .5 * l);
       let glass = mix(polished, reflected, .14 + .5 * fresnel) + frost + lightColor() * spec * .53;
       color = mix(color, glass, glaze);
+      // Down in a gorge it is milky with frozen spray, in floes that grew together,
+      // and dark water stays open where the lower fall comes down.
+      if (inGorge()) {
+        let floe = smoothstep(.36, .6, .7 * grainIce + .3 * fbm(p.xz * 3.1));
+        let away =
+          smoothstep(
+            .55,
+            1.25,
+            length((p.xz - vec2f(-.56, 2.75)) / vec2f(1.15, .8)) + .7 * (floe - .5) * (1. - .5 * floe),
+          );
+        let milk =
+          mix(
+            vec3f(.25, .37, .4),
+            vec3f(.58, .67, .73),
+            floe,
+          ) * (skyTint() * .5 + lightColor() * (.05 + .2 * l));
+        color = mix(vec3f(.006, .012, .012) + .12 * reflected, mix(milk, color, .12), max(away, 1. - glaze));
+      }
     }
   }
   // Far out only the open lake is left, without foam or any detail.

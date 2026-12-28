@@ -39,6 +39,9 @@ export function inPicture({ matrixWorld, projectionMatrix }: PictureCamera, x: n
 
 /** The largest piece of the picture with this shape, width over height. */
 export function fitCrop(aspect: number, shape: number, x = .5, y = .5, height = 1): SceneCrop {
+  // A crop's physical aspect is aspect × width/height. For a square cut from 16:9,
+  // full height uses 9/16 of the available width. The centre needs half that width
+  // free on either side.
   const tall = clamp(height, .05, Math.min(1, aspect / shape)), width = tall * shape / aspect
   return { x: clamp(x, width / 2, 1 - width / 2), y: clamp(y, tall / 2, 1 - tall / 2), width, height: tall }
 }

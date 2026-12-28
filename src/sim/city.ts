@@ -24,6 +24,9 @@ function texture(ctx: BaseAudioContext) {
   let brown = 0
   for (let i = 0; i < data.length; i++) {
     const white = draw(2815, i, 71) * 2 - 1
+    // After n samples the old value's share is .975ⁿ. At the buffer's 24 kHz rate
+    // that reaches 1/e in about 1.65 ms. The white component keeps its immediate
+    // attack.
     brown = 0.975 * brown + 0.12 * white
     data[i] = 0.65 * white + brown
   }
@@ -130,6 +133,9 @@ function openStreet(nodes: VoiceNodes, destination: AudioNode, settings: Mix, st
   function vehicle(c: Car) {
     const { start, duration, speed } = c
     const end = start + duration
+    // 181 points give 180 intervals. Point 90 is the instant of closest approach,
+    // so pan passes through zero and the engine reaches its unshifted frequency at
+    // the same sample of every control curve.
     const path = Array.from({ length: 181 }, (_, i) => crossing(c, i / 180))
     const follow = (param: AudioParam, field: (p: (typeof path)[number]) => number) =>
       param.setValueCurveAtTime(Float32Array.from(path, field), start, duration)
@@ -166,6 +172,9 @@ function openStreet(nodes: VoiceNodes, destination: AudioNode, settings: Mix, st
     const splash = gain(0)
     curve(splash.gain, start, duration, t => {
       const x = (t - c.puddle) * duration * speed
+      // x is in metres. At 20 m/s the two peaks are 2.7/20 = .135 s apart. Each
+      // larger denominator on the trailing side makes the spray build faster than
+      // it fades.
       const front = Math.exp(-Math.abs(x) / (x > 0 ? 3.7 : 1.35))
       const back = Math.exp(-Math.abs(x - 2.7) / (x > 2.7 ? 4.2 : 1.5))
       return 0.22 * c.water * crossing(c, t).weight * (front + back * 0.71)

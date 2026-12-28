@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../../controls/input-dispatcher'
 import { html, LitElement, svg, type PropertyValues } from 'lit'
 import { emit } from '../events'
 import focus from '../styles/focus.css'
@@ -62,7 +63,7 @@ export class TimeStrip extends LitElement {
     return html`<div
       class="strip" tabindex="0" role="listbox" aria-orientation="horizontal" aria-label=${this.label} aria-activedescendant=${at < 0 ? '' : `moment-${at}`}
       data-tip="Click a date, or use the arrow keys, to choose it. Enter opens its article"
-      @keydown=${(e: KeyboardEvent) => rollKey(this, e, moments.map(({ id }) => id), chosen)}
+      @keydown=${inputDispatcher.focused((e: KeyboardEvent) => rollKey(this, e, moments.map(({ id }) => id), chosen))}
     ><div class="roll" role="presentation" style=${`width:${total}px;height:${deep + 40}px`}>
       <svg viewBox=${`0 0 ${total} ${deep + 40}`} aria-hidden="true">
         ${moments.map(({ id }, i) => svg`<path class=${id === chosen ? 'chosen' : ''} d=${`M${pad + places[i]! + 0.5} ${(rows - lanes[i]!) * row - 8}V${deep + 8}`} />`)}

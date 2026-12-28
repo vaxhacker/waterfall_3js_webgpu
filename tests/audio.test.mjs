@@ -816,7 +816,23 @@ async function testMixer(page, context) {
     await editor.evaluate(el=>el.scrollIntoView({block:'start'}))
     if (device==='EQ') await editor.locator('eq-studio').evaluate(el=>el.revealPlot())
     assert.equal(await strip(id).locator('.owner').getAttribute('aria-pressed'), 'true')
-    assert.equal(await editor.evaluate(el=>el.children.length),1)
+    // Each insert has its own vintage stage beside the main editor.
+    // A source, a return's first device and the fixed Master devices stand alone.
+    const inserts = { EQ: 'eq-studio', Tape: 'tape-studio', Glue: 'master-compressor' }
+    const fixed = { Source: 'sound-studio', Echo: 'echo-device', ReturnReverb: 'reverb-device', Dry: 'div', Limiter: 'limiter-device' }
+    const face = await editor.evaluate(el => ({
+      track: el.track,
+      children: [...el.children].map(child => child.localName),
+    }))
+    const insert = inserts[device]
+    assert.deepEqual(face, { track: id, children: insert ? [insert, 'vintage-panel'] : [fixed[device]] })
+    if (insert) {
+      const pair = await editor.evaluate(el => {
+        const [primary, vintage] = el.children
+        return [primary.track, vintage.track, vintage.effect]
+      })
+      assert.deepEqual(pair, [id, id, device])
+    }
     assert.ok(await editor.isVisible())
     assert.equal(await writes(), before, 'Navigation must never write settings · '+id+' '+device+' '+JSON.stringify(await mixer.evaluate(el=>el.writes.at(-1)??null)).slice(0,80))
   }
@@ -1129,7 +1145,9 @@ async function testMixer(page, context) {
     await apply('Synth', 'Tape chords')
     assert.equal(await read('audioSynthPattern'), 4)
     assert.equal(await read('audioTempo'), sessionPresets['Cloister at dusk'].audioTempo)
-    await select('Synth pattern', { index: 0 })
+    assert.equal(await read('audioSynthKeys'), 0)
+    assert.equal(await read('audioSynthWow'), 0)
+    await select('Pattern', { index: 0 })
     assert.equal(await read('audioSynthPattern'), 0)
     await apply('Sound', 'Divine Moment of Truth')
     await visit('Carrier', 'Source')

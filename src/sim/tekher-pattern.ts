@@ -12,6 +12,9 @@ function counters(s: TekherDesign) {
  * voice mid-cue needs no random generator history and never resets A. */
 export function nextCollision(s: TekherDesign, from: number) {
   const { a, b, shift } = counters(s)
+  // A meeting requires ka = shift + jb for integers k and j. This is possible
+  // exactly when gcd(a,b) divides shift. Periods 6 and 8 never meet with an odd
+  // shift. The pattern repeats every ab/gcd(a,b) steps, so scanning ab is enough.
   const end = from + a * b
   for (let k = Math.ceil(from / a) * a; k < end; k += a)
     if ((k - shift) % b === 0) return k
@@ -39,6 +42,8 @@ export function tekherStep(s: TekherDesign, step: number) {
   const near = Math.max(a / periodA, b / periodB)
   const density = (0.13 + 0.56 * near + 0.31 * draw(step >> 2, seed, 1)) * s.audioTekherFills
   const candidate = bass || accent || 100 * draw(step, seed, 2) < density
+  // The gate draws on lane 4, roll length on lane 5 and pan on lane 7. Muting an
+  // earlier cluster consumes no draw needed at a later step.
   const roll = 100 * draw(step, seed, 3) < s.audioTekherRoll
   const count = !candidate ? 0 : 100 * draw(step, seed, 4) >= s.audioTekherGate ? -1
     : roll ? 2 + Math.floor(3 * draw(step, seed, 5)) : 1
@@ -97,10 +102,16 @@ export function writeBurst(samples: Float32Array, rate: number, tone: TekherTone
     const size = hit + 1 < count ? Math.min(gap, Math.round(rate * tone.length)) : samples.length - start
     const hz = tone.hz * 2 ** (hit * 0.14)
     const mod = Math.min(0.17 * rate, tone.ratio * hz)
+    // Rearranging the upper limit gives hz + (depth + 1) × mod ≤ .43 × rate when
+    // there is room for a positive index. This budgets space for the stronger
+    // sidebands. Phase modulation can still produce higher orders.
     const depth = Math.min(tone.index, Math.max(0, (0.43 * rate - hz) / mod - 1))
     const sweep = Math.min(tone.sweep, 0.35 * rate / hz - 1)
     const carrierStep = 2 * Math.PI * hz / rate
     const modStep = 2 * Math.PI * mod / rate
+    // After size multiplications the envelope factor is exp(−5.5) ≈ .0041
+    // regardless of cluster spacing. The separate 32-sample taper lands exactly at
+    // zero on the last sample of each hit.
     const release = Math.exp(-5.5 / size)
     const rise = Math.min(attack, size * 0.14)
     let phase = 0, oldNoise = 0, bend = 1, snap = 1
@@ -108,6 +119,9 @@ export function writeBurst(samples: Float32Array, rate: number, tone: TekherTone
     for (let i = 0; i < size; i++) {
       random = (Math.imul(1664525, random) + 1013904223) | 0
       const noise = random / 2147483648
+      // Subtracting .82 of the previous noise sample gives gain .18 for a constant
+      // input and 1.82 for alternating signs. The attack noise is weighted toward
+      // the top of the band.
       const tick = (noise - oldNoise * 0.82) * snap * tone.snap * 0.46
       const body = Math.sin(phase + depth * (0.13 + 0.87 * bend) * Math.sin(i * modStep))
       const window = Math.min(1, i / rise, (size - i - 1) / 32)

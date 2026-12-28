@@ -25,6 +25,9 @@ const elements = interfaces.map(([front, back]) => {
 function trace(height: number, slope: number) {
   let x = 0, index = 1
   const heights = glass.map(([vertex, sag, semi, next]) => {
+    // The stored slope is n times the small ray angle, so traveling a distance d
+    // changes height by d × slope / n. At the next glass boundary the height stays
+    // fixed and the change in slope is −height × Δn × curvature.
     height += (vertex - x) * slope / index
     slope -= height * (next - index) * 2 * sag / (semi * semi * 2.5)
     x = vertex
@@ -41,8 +44,14 @@ function trace(height: number, slope: number) {
 
 const parallel = trace(1, 0)
 const unitSlope = trace(0, 1)
+// Every ray is a sum of these two input rays scaled by its initial height and
+// slope. A parallel ray at unit height exits with slope −1/f. The second ray tells
+// us where the front principal plane sits relative to the first vertex.
 const focal = -1 / parallel.slope
 const principal = focal * (1 - unitSlope.slope)
+// The chief ray crosses the center of the stop. At that surface its height must be
+// h × parallel.at(stop) + unitSlope.at(stop) = 0. Solving for h gives the starting
+// height for a unit slope.
 const chief = trace(-unitSlope.at(stop) / parallel.at(stop), 1)
 const fixed = (n: number) => n.toFixed(2)
 
@@ -52,12 +61,21 @@ const fixed = (n: number) => n.toFixed(2)
 export function opticalSection(mm: number, sensor: number, focus: number, opening: number) {
   const u = Math.max(focal * 1.001, focus * 1000 * focal / mm)
   const marginal = trace(1, 1 / (u - principal))
+  // After the last surface, y(d) = height + d × slope. Setting y = 0 gives the
+  // distance to the sharp image. In this drawing a distant object focuses about
+  // 97.76 units past the last surface even though f ≈ 200.
   const back = -marginal.height / marginal.slope
+  // From 1/u + 1/v = 1/f, the extra image distance (v − f)/f is f/(u − f). At u =
+  // 2f the extension is one focal length. The drawing compresses that to 47 units
+  // and caps the travel near u = f.
   const extension = focal / (u - focal)
   const left = 59 - Math.min(34, 47 * extension)
   const film = 229 + 73 + Math.min(53, 47 * extension)
   const field = Math.min(33, Math.max(8, 64 * sensor / mm))
   const edge = field / (chief.height + back * chief.slope)
+  // At each surface the off-axis ray has already used |edge × chief| of the
+  // available radius. Dividing the remainder by the marginal ray's height converts
+  // that clearance back to the entrance. The tightest surface limits them all.
   const clear = Math.min(...glass.map((surface, i) =>
     (surface[2] - Math.abs(edge * chief.at(i))) / Math.abs(marginal.at(i))))
   const height = opening * clear * 0.97

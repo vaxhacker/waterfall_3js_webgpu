@@ -180,3 +180,21 @@ svg path { vector-effect: non-scaling-stroke; stroke-width: 5px; }
   svg path { stroke: CanvasText; }
   svg .strike, svg .repeat { stroke: Highlight; }
 }
+
+.roll { display:grid; gap:5px; font-size:11px }
+.actions { display:flex; align-items:center; gap:4px; flex-wrap:wrap }
+.roll button { font:inherit; min-height:26px; padding:3px 6px; background:#162e34; border:1px solid #40636b; border-radius:3px; color:#def9f5 }
+.roll button:disabled { opacity:.55 }
+.roll button:is([aria-pressed=true],[aria-expanded=true]) { border-color:var(--sun); color:var(--sun); background:#334040 }
+.rows { display:grid; gap:2px }
+.roll .row { display:grid; align-items:center; grid-template-columns:24px 1fr; width:100%; padding:0 9px 0 0; overflow:hidden }
+.row span { position:relative; height:26px; background:linear-gradient(to right,#a7ddd15c 1px,transparent 1px) 0 0/calc(100% / var(--beats)) 100%,linear-gradient(#accbca33 0 0) center/100% 1px no-repeat; border-right:1px solid #a7ddd15c }
+.row i { display:block; position:absolute; width:4px; transform:translate(-50%,-50%); background:var(--aqua); border-radius:2px }
+.row i.first { background:var(--sun); width:6px }
+.row small { line-height:26px }
+
+@media (prefers-reduced-motion: reduce) {
+  .ping-line {
+    display: none;
+  }
+}

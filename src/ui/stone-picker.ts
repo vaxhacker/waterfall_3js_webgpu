@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { html, LitElement, nothing, type PropertyValues } from 'lit'
 import { type Arc, arcPoint } from './arc-slider'
 import { emit } from './events'
@@ -50,7 +51,7 @@ export class StonePicker extends LitElement {
   }
   protected override render() {
     const { arc, away, hint, label, options, value } = this
-    return html`<div role="radiogroup" aria-label=${label} aria-description=${hint} @keydown=${this.keys}>${options.map(({ id, picture }, i) => {
+    return html`<div role="radiogroup" aria-label=${label} aria-description=${hint} @keydown=${inputDispatcher.focused(this.keys)}>${options.map(({ id, picture }, i) => {
       const [x, y] = arcPoint(arc.from + (arc.to - arc.from) * i / Math.max(1, options.length - 1), 50 * away), on = id === value
       return html`<button type="button" role="radio" data-id=${id} aria-label=${id} aria-description=${on ? hint : nothing}
         aria-checked=${on} ?data-entry=${on} tabindex=${on ? 0 : -1}

@@ -64,6 +64,9 @@ export function wf33UnderWay(part: Wf33Part, step: number): readonly Wf33Note[] 
   return wf33Notes(part, step - (step % wf33Span)).map(([note, velocity]) => [note, velocity, left])
 }
 
+// A live bend from 91.92 to 91.93 Hz crosses the octave boundary. Folding each
+// value separately drops the second to 45.965 Hz. Choosing the octave from a fixed
+// written root lets the bend stay continuous.
 /** The root, brought into the octave around 65 Hz. */
 export const wf33Low = (root: number, written = root) => root * 2 ** -wfFold(written)
 

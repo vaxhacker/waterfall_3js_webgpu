@@ -72,6 +72,9 @@ export function lensCharacter(s: Settings) {
   if (id === 'Original' || !s.lensCharacter) return { bend: 0, falloff: 0 }
   const lens = objectives[id]
   const strength = s.lensCharacter / 100
+  // The tele zoom crosses zero distortion at 112 mm. The two spans are 32 mm to
+  // the wide end and 88 mm to the long end. At full strength those endpoints give
+  // +.032 and −.028 respectively.
   const zoom = 112 - s.lensZoom
   const bend = id === zoomProfile ? zoom * (zoom > 0 ? .032 / 32 : .028 / 88) : lens.bend
   const pupil = Math.min(1, lens.stop / s.fStop)
@@ -86,6 +89,9 @@ export function lensFrame(camera: PerspectiveCamera, bend: number, scale = 1, x 
   const cx = Math.min(1, Math.max(0, (1 - m[8] * scale + x) / 2))
   const cy = Math.min(1, Math.max(0, (1 + m[9] * scale - y) / 2))
   const aspect2 = camera.aspect ** 2
+  // Measure both axes in units of film height. The farther edge of each axis picks
+  // the farthest corner even after a lens shift. Dividing by its squared distance
+  // makes the radius term exactly 1 there.
   const r2 = aspect2 * Math.max(cx, 1 - cx) ** 2 + Math.max(cy, 1 - cy) ** 2
   return { cx, cy, rx: aspect2 / r2, ry: 1 / r2, bend, fit: 1 / (1 + Math.max(0, bend)) }
 }
@@ -106,6 +112,9 @@ export function magnifierSource(p: Point, aspect: number, s: Settings): Point {
   const dx = p.x - cx, dy = p.y - cy
   const distance = Math.hypot(dx * aspect, dy) / Math.max(.00001, s.bubbleRadius * .01)
   const t = Math.min(1, Math.max(0, (1 - distance) / (s.bubbleEdge * .01)))
+  // Inside the flat part of a 2× lens the source radius is half the display
+  // radius. Halfway through the soft rim the cubic weighs both maps equally, so
+  // the source radius reaches ¾ of the display radius.
   const scale = 1 + (1 / s.bubbleScale - 1) * t * t * (3 - 2 * t)
   return { x: cx + dx * scale, y: cy + dy * scale }
 }

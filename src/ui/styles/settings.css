@@ -7,6 +7,26 @@
   justify-content: space-between;
   font-size: var(--ui-label);
 }
+.number-entry {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  min-width: 0;
+  font-size: var(--ui-label);
+}
+.number-entry > parameter-routes { min-width: 0; max-width: 100%; }
+.number-entry > parameter-routes[mapping] { flex-basis: 100%; }
+.number-entry[data-rotary] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  text-align: center;
+  align-content: space-between;
+  --input-width: 8ch;
+}
+.field-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.toggle-row output { color: var(--ui-muted); overflow-wrap: anywhere; }
 .toggle-row {
   display: flex;
   align-items: center;

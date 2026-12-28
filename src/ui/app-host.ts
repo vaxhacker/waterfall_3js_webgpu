@@ -181,6 +181,7 @@ export class AppHost {
       .history=${id === 'history' || listener ? inputs.history : undefined}
       .sessions=${id === 'history' ? frame?.sessions : undefined} .moving=${listener && frame?.moving}
       .readOpenApps=${frame?.readOpenApps} .readOpened=${frame?.readOpened}
+      .prepareTerrain=${frame && needs.includes('prepareTerrain') ? lab.prepareTerrain : undefined}
       .readSpheres=${frame && needs.includes('readSpheres') ? this.readSpheres : undefined}
       .readDebris=${needs.includes('readDebris') ? this.readDebris : undefined}
       @debris-action=${id === 'debris' ? this.handleDebris : undefined}

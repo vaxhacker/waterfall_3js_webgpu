@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { LitElement, html, svg, nothing } from 'lit'
 import { fixtureAxis } from '../sim/ballast'
 import { riverFlow } from '../sim/discharge'
@@ -164,7 +165,7 @@ class LightPlacement extends LitElement {
         ${fixtures.map(other => other === id ? nothing : svg`
           <g class="other" role="button" tabindex="0" aria-label=${`Select ${names[other]} on map`}
             transform=${`translate(${s[`${other}X`]} ${s[`${other}Z`]})`} ?data-lit=${s[`${other}Power`] > 0}
-            @click=${() => emit(this, 'select-fixture', other)} @keydown=${(e: KeyboardEvent) => this.select(e, other)}>
+            @click=${() => emit(this, 'select-fixture', other)} @keydown=${inputDispatcher.focused((e: KeyboardEvent) => this.select(e, other))}>
             <circle r="3.45"/><text text-anchor="middle" y="1.55">${names[other].charAt(0)}</text>
           </g>`)}
         <g transform=${`translate(${x} ${z})`}>
@@ -229,7 +230,7 @@ class LightPlacement extends LitElement {
     return html`
       <div class="device" ?data-off=${!on}
         @pointerdown=${this.pointer} @pointermove=${this.pointer} @pointerup=${this.pointer}
-        @pointercancel=${this.pointer} @lostpointercapture=${this.pointer} @keydown=${this.key}>
+        @pointercancel=${this.pointer} @lostpointercapture=${this.pointer} @keydown=${inputDispatcher.focused(this.key)}>
         <div class="state">${on ? `Power ${s[`${id}Power`].toFixed(1)}` : 'Power off'}
           <span>${cone === 180 ? 'All directions' : `Half-angle ${degrees(cone)}`}</span></div>
         <div class="pads">${this.plan()}${this.dial('height', 'Y')}

@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { html, nothing, type PropertyValues } from 'lit'
 import { mosaicHeight as rows, mosaicWidth as cols, pickedHue, pictureBounds, type PictureSignals } from '../sim/picture-signals'
 import type { Settings } from '../sim/settings'
@@ -57,6 +58,9 @@ class PictureSampler extends PadControl {
     }
     const paint = this.renderRoot.querySelector('canvas')?.getContext('2d')
     if (!paint) return
+    // The detector can refill its byte array while the picker is open. Using this
+    // copy for both painting and picking keeps the sampled color tied to the frame
+    // on screen.
     this.frame.data.set(picture.image)
     paint.putImageData(this.frame, 0, 0)
     if (!this.source || this.aspect !== picture.aspect) this.requestUpdate()
@@ -90,6 +94,9 @@ class PictureSampler extends PadControl {
     const x = clamp((event.clientX - rect.left) / rect.width, 1)
     const y = clamp((event.clientY - rect.top) / rect.height, 1)
     if (this.pick) {
+      // A cell spans [i/N, (i+1)/N). The marker sits at (i+1/2)/N. A pointer on
+      // the far edge can reach exactly 1, which belongs in the last cell (63, 35)
+      // at the bottom right.
       this.pick = { x: Math.min(cols - 1, Math.floor(x * cols)), y: Math.min(rows - 1, Math.floor(y * rows)) }
       this.gray = false
       this.requestUpdate()
@@ -111,6 +118,9 @@ class PictureSampler extends PadControl {
   }
   private collect() {
     if (!this.pick) return
+    // RGBA rows run left to right. The lower-right cell starts at 4 × (35 × 64 +
+    // 63) = byte 9212. Even a single byte of chroma, as in (128, 127, 127), can
+    // yield a hue here.
     const offset = (this.pick.y * cols + this.pick.x) * 4
     const p = this.frame.data
     const color = pickedHue(p[offset]!, p[offset + 1]!, p[offset + 2]!)
@@ -157,7 +167,7 @@ class PictureSampler extends PadControl {
       <div class="monitor">
         <button type="button" class="image" style=${'--ratio:' + this.aspect} aria-label="Sample area"
           aria-description=${hint + ' Use arrows to move. Press Enter to select.'}
-          @keydown=${this.pressKey} @pointerdown=${this.start}
+          @keydown=${inputDispatcher.focused(this.pressKey)} @pointerdown=${this.start}
           @pointermove=${(e: PointerEvent) => {
             if (this.pick && !this.dragging && e.pointerType === 'mouse' && !e.buttons) this.coordinate(e)
             else this.move(e)

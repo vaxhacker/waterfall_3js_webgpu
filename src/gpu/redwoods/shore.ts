@@ -1,3 +1,4 @@
+import { gorgeForm, gorgeLand } from '../../sim/basalt-gorge'
 import { cliffForm } from '../../sim/lake-cliff'
 import type { Settings } from '../../sim/settings'
 import { hillHeights } from '../foothills'
@@ -12,6 +13,7 @@ interface Place { x: number; z: number }
 export function farLand(s: Settings) {
   // landscape.ts builds no hills around the basin of a city, and the streets end where banks in sluice.ts does.
   if (s.citySluice > 0) return (_x: number, z: number) => z < s.basin - 10 ? streets : -s.depth
+  if (gorgeLand(s)) return gorgeForm(s).top
   if (!lakeLand(s)) return hillHeights(s)
   const form = cliffForm(landSettings(s)), rim = Array.from({ length: form.reach + 1 }, (_, i) => form.spot(2 * i - form.reach))
   // The land lies behind the shoreline, as far back as anyone sees. Each metre of z knows the edges that cross it.

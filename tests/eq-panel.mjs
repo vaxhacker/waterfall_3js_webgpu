@@ -282,10 +282,19 @@ export async function checkEqPanel(page) {
   await page.evaluate(() => window.eqCheck.theme('Mac OS X Aqua'))
   await eq.screenshot({ path: '.cache/eq-aqua.png' })
   await page.evaluate(() => window.eqCheck.theme('Lagoon'))
-  for (const width of [1088, 920, 785, 690, 466, 411, 390, 320, 278, 238]) {
+  for (const width of [1088, 920, 841, 840, 785, 690, 466, 411, 390, 320, 311, 310, 278, 238]) {
     const overflow = await eq.evaluate((el, w) => {
       el.style.width = w + 'px'
       const nodes = [el, ...el.shadowRoot.querySelectorAll('.row, .bar, header, .strip, .tools, .plot, section, .dials')]
+      // A socket can cover the next knob without overflowing the entire rack.
+      const adaptive = el.shadowRoot.querySelector('.dials .toggle-row')
+      const bounds = adaptive.getBoundingClientRect()
+      const sockets = adaptive.querySelector('parameter-routes').shadowRoot.querySelectorAll('button[data-bit]')
+      for (const button of [adaptive.querySelector('.toggle'), ...sockets]) {
+        const box = button.getBoundingClientRect()
+        if (!box.width || box.left < bounds.left - 1 || box.right > bounds.right + 1) return ['Adaptive Q', button.ariaLabel]
+      }
+      if (sockets.length !== 5) return ['Adaptive Q sockets', sockets.length]
       return nodes
         .filter((node) => node.scrollWidth > node.clientWidth + 1)
         .map((node) => [node.className || node.localName, node.clientWidth, node.scrollWidth])

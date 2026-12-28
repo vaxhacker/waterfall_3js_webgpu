@@ -34,6 +34,9 @@ function verify(bytes: Uint8Array) {
 }
 export async function tagPNG(blob: Blob, json: string) {
   verify(new Uint8Array(await blob.slice(0, 45).arrayBuffer()))
+  // Escaping each UTF-16 unit keeps the TIFF description ASCII. A character
+  // outside the basic plane takes two JSON escapes. The stored byte count includes
+  // the final NUL, which sceneFromPNG removes before JSON parsing.
   const text = encoder.encode(
     json.replace(/[^\x20-\x7e]/g, (c) => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0')) + '\0',
   )
@@ -46,6 +49,9 @@ export async function tagPNG(blob: Blob, json: string) {
   v.setUint16(10, 0x010e)
   v.setUint16(12, 2)
   v.setUint32(14, text.length)
+  // TIFF offsets start at MM. The 8-byte header, 2-byte entry count, one 12-byte
+  // entry and 4-byte next-directory offset put the text at 26. In the PNG that's
+  // byte 33 + 8 + 26 = 67, after the signature, IHDR and eXIf length and type.
   v.setUint32(18, 26)
   bytes.set(text, 26)
   return new Blob([blob.slice(0, 33), pngChunk('eXIf', bytes), blob.slice(33)], { type: 'image/png' })

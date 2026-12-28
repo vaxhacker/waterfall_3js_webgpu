@@ -1,3 +1,4 @@
+import { appTitles } from '../app-titles'
 import { appBanks } from './app-banks'
 import { channelIndicator } from './channel-indicator'
 import { channelStatus } from './channel-status'
@@ -81,9 +82,9 @@ export class RhythmStudio extends InstrumentPanel {
     const clock = this.running === false || !s.audioEuclid ? undefined : this.clock ?? this.beatClock
     const status = this.status(patterns, clock)
     const written = lanes.map(id => this.own[laneKey(id, 'Rotation')])
-    return html`<section aria-label="Agate · Euclidean beats" style=${face}>
+    return html`<section aria-label="${appTitles.agate} · Euclidean beats" style=${face}>
       <header>
-        <h3>Agate</h3>
+        <h3>${appTitles.agate}</h3>
         <span data-tip=${rhythmTip}>Euclidean beats</span>
       </header>
       <div class="transport">

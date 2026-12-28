@@ -10,6 +10,10 @@ function line(rate: number, seconds: number, coefficient = 0) {
   const memory = new Float32Array(Math.max(1, Math.round(rate * seconds)))
   let read = 0
   return (sample: number) => {
+    // With delay D and coefficient a the impulse starts at −a, then gives
+    // (1−a²)·a^(k−1) at frames kD for k ≥ 1. Squaring and summing gives 1. The
+    // energy-weighted mean arrival is still D. At 48 kHz the 4.3 ms section gives
+    // 206 frames even with .74 coming through immediately in opposite polarity.
     const output = memory[read]! - coefficient * sample
     memory[read] = sample + coefficient * output
     read = (read + 1) % memory.length
@@ -33,6 +37,9 @@ async function plate(rate: number, left: Float32Array, right: Float32Array, damp
     smearR = line(rate, 0.0571, 0.58)
   const returnL = line(rate, 0.0967),
     returnR = line(rate, 0.0817)
+  // The tank and return delays total .2238 s on the left and .2234 s on the right.
+  // For a tail of T seconds, applying this multiplier T/.223 times gives 10⁻³ (−60
+  // dB). Diffusion and the treble loss also shape the actual decay.
   const loss = 10 ** ((-3 * 0.223 * rate) / left.length)
   let l = 0,
     r = 0,
@@ -97,11 +104,16 @@ async function texture(space: Space, rate: number, data: Float32Array, ear: numb
       shape = v * v * (0.56 + 0.44 * Math.sin(u * 5 * Math.PI + ear * 0.76))
     } else if (model === 'ice') {
       const phase = (t * 3.2 + ear * 0.018) % 1
+      // sweep counts cycles. Its derivative in Hz is 3.2·(1950 − 1720·phase),
+      // falling from 6240 to 736 over each .3125 s turn. The sin⁴ window closes
+      // over the jump back to the top.
       const sweep = 1950 * phase - 860 * phase * phase
       data[i] = Math.sin(2 * Math.PI * sweep) * Math.sin(Math.PI * phase) ** 4 * Math.exp(-5 * u)
       shape = 0.29 * Math.exp(-6 * u)
     } else if (model === 'well') {
       const local = (t + ear * 0.006) % 0.41
+      // The derivative of −2.1 exp(−32t) adds 67.2 exp(−32t) Hz. The left tone
+      // starts at 158.2 Hz and is within .005 Hz of 91 after .3 s.
       const phase = local * (91 + 2 * ear) - 2.1 * Math.exp(-local * 32)
       data[i] = Math.sin(2 * Math.PI * phase) * Math.sin((local * Math.PI) / 0.41) * Math.exp(-4.5 * u)
       shape = 0.33 * Math.exp(-5 * u)
@@ -132,6 +144,9 @@ async function texture(space: Space, rate: number, data: Float32Array, ear: numb
       const level = (0.55 + (ear ? 1 : -1) * pan * 0.45) * Math.exp(-time * 1.38)
       reflection(time + ear * 0.002, level)
       reflection(time + 0.008, -0.37 * level)
+      // Both trains start at 21 ms. Orbit adds 23 ms to each successive gap (101,
+      // 204, 330 ms). Stairs shrinks the part above 10 ms by 11% each time (221,
+      // 400.1, 560.6 ms).
       time += model === 'orbit' ? 0.08 + i * 0.023 : 0.19 * 0.89 ** i + 0.01
     }
   }
@@ -149,6 +164,9 @@ export async function roomImpulse(space: Space, rate: number) {
   // Equalize total energy without erasing differences between the pickups.
   let energy = 0
   for (let i = 0; i < count; i++) energy += left[i]! ** 2 + right[i]! ** 2
+  // Energy scales with gain squared. This makes the sum across both ears 2·.68² =
+  // .9248 for a non-silent impulse above the floor. A common gain keeps an early
+  // reflection on the side that received it.
   const level = 0.68 * Math.sqrt(2 / Math.max(1e-12, energy))
   for (let i = 0; i < count; i++) {
     left[i] = left[i]! * level

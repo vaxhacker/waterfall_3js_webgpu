@@ -1,3 +1,4 @@
+import { appTitles } from '../app-titles'
 import type { Devices } from '../controls/devices'
 import { html, nothing, type TemplateResult } from 'lit'
 import type { Simulation } from '../sim/dynamics'
@@ -94,7 +95,7 @@ export function toolDock(state: ToolDock) {
         aria-pressed=${state.magnifying}
         ${holdAction(() => state.editLoupe())}
         @click=${() => state.toggleLoupe()}
-        title=${state.devices.hint('loupe', 'Loupe') + ' · Hold or press ↓ to edit. Click the image to pin, drag to move, wheel to zoom.'}>
+        title=${state.devices.hint('loupe', appTitles.loupe) + ' · Hold or press ↓ to edit. Click the image to pin, drag to move, wheel to zoom.'}>
         ${icon('loupe', 22)}Loupe
       </button>
     </div>
@@ -112,7 +113,7 @@ export function toolDock(state: ToolDock) {
       ${sim.paused ? action('step', state.devices.hint('step', 'Advance one step'), () => state.step(), 17) : nothing}
       <div class="speed">
         <button
-          title="Time scale" aria-label="Time scale"
+          title=${appTitles.speed} aria-label=${appTitles.speed}
           @click=${() => state.speed()}
         >
           ${live.timeScale.toFixed(2)}× ${icon('clock', 15)}

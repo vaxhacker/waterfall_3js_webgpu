@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { html, LitElement } from 'lit'
 import { controls, defaults, type Parameter, type Settings } from '../sim/settings'
 import { emit } from './events'
@@ -79,7 +80,7 @@ export class OrbStop extends LitElement {
   }
   protected override render() {
     return html`<div class="stop" part="stop" data-tip=${this.hint} @pointerdown=${this.start} @pointermove=${this.move}
-      @pointerup=${this.drop} @pointercancel=${this.drop} @lostpointercapture=${this.drop} @keydown=${this.key}
+      @pointerup=${this.drop} @pointercancel=${this.drop} @lostpointercapture=${this.drop} @keydown=${inputDispatcher.focused(this.key)}
       @dblclick=${() => this.send(this.keys.map(key => defaults[key]))}>
       <svg viewBox="0 0 16 16" aria-hidden="true"><path d=${arrows[this.way]}/></svg>
       ${this.keys.map(key => {

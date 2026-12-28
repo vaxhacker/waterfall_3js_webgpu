@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { videoPreview } from './video-preview'
 import { html, LitElement } from 'lit'
 import { type CircuitClock, fixtureColor } from '../sim/ballast'
@@ -189,7 +190,7 @@ class BeamStage extends LitElement {
         : html`<canvas width="640" height="360" role="img" aria-label="Front elevation of mean water surface"></canvas>`}
       <div class="target" role="group" tabindex="0" aria-description=${aimHint} data-tip=${aimHint}
         @pointerdown=${this.pointer} @pointermove=${this.pointer} @pointerup=${this.pointer}
-        @pointercancel=${this.pointer} @lostpointercapture=${this.pointer} @keydown=${this.key}></div>
+        @pointercancel=${this.pointer} @lostpointercapture=${this.pointer} @keydown=${inputDispatcher.focused(this.key)}></div>
       ${fixtures.map(id => html`<button type="button" data-id=${id} style=${`--led:${lampColor(s, id)}`}
         aria-label=${`Select ${names[id]}`} aria-pressed=${id === this.lamp} ?data-lit=${!!s[`${id}Power`]}
         data-tip=${`Select ${names[id]} · ${s[`${id}Power`] ? 'On' : 'Off'}`}

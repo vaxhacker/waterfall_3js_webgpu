@@ -64,6 +64,9 @@ export function orbits(c: Surface, w: number, h: number, machine: boolean, size:
 export function repeats(mode: number, feedback: number) {
   const heads = echoHeads(mode)
   const taps = new Float32Array(13)
+  // For each active head h, a path to tick n comes from a direct hit at n = h or a
+  // return at n−h. With heads 1 and 2 at 50% feedback, tick 1 gets ½. Tick 2 gets
+  // (1 + ½ × ½)/2 = 0.625, louder in this model than tick 1.
   for (let n = 1; n < taps.length; n++) {
     let total = 0
     for (const delay of heads) {
@@ -117,6 +120,9 @@ export function teeth(c: Surface, w: number, h: number, voice: number, note: num
   if (w <= 22) return
   const chord = combChords[voice] ?? combChords[0]
   const row = (h - 12) / chord.length
+  // A round trip of T seconds reinforces frequencies n/T. Negative feedback adds
+  // half a turn, so constructive returns fall at (n + ½)/T. At A440 the first
+  // plotted peak moves from 440 to 220 Hz.
   const sign = ring < 0 ? .5 : 1
   const strength = Math.abs(ring) / 100
   // Span six octaves of fundamentals without losing the first tooth at the top.

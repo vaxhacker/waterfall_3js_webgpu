@@ -1,3 +1,5 @@
+import { accentTitle } from './accent-title'
+import { appTitles } from '../app-titles'
 import { appBanks } from './app-banks'
 import { html } from 'lit'
 import type { CameraRig } from '../sim/camera'
@@ -12,6 +14,8 @@ import './studio-tabs'
 import './dive-scope'
 import './preset-picker'
 import styles from './styles/grip-hand.css'
+
+const panelTitle = accentTitle(appTitles.grip, /(\d+)/, part => html`<span>${part}</span>`)
 
 const tabs = [
   { id: 'Travel', help: 'Set travel geometry and adjust how the camera clears the banks.' },
@@ -141,7 +145,7 @@ export class GripHand extends SettingsPanel {
         <h1><svg viewBox="0 0 50 36" aria-hidden="true">
           <path d="M2 3h14v5H7v8H2zm32 0h14v13h-5V8h-9zM2 20h5v8h9v5H2zm41 0h5v13H34v-5h9z"/>
           <path d="M14 23 31 7l5 5-17 16zM27 20l4-4 8 8-5 5z"/>
-        </svg>GR<span>1</span>PH<span>4</span>ND</h1>
+        </svg>${panelTitle}</h1>
         <preset-picker instant compact subject="Shot" .bank=${appBanks.grip} .settings=${this.settings}
           @recipe-applied=${(e: CustomEvent<string>) => {
             if (e.detail === 'Waterline') {

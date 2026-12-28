@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { html, LitElement, type PropertyValues } from 'lit'
 import { galliumKeys, switchMaterial } from '../sim/material-studio'
 import { controls, type Settings } from '../sim/settings'
@@ -289,7 +290,7 @@ class GalliumDrop extends LitElement {
         aria-valuetext=${`${metalNeck.toFixed(2)}× beading, ${dropAspect.toFixed(2)}× length`}
         data-tip=${directions} @pointerdown=${this.begin} @pointermove=${this.move}
         @pointerup=${this.finish} @lostpointercapture=${this.finish} @pointercancel=${this.finish}
-        @keydown=${this.nudge}></canvas>
+        @keydown=${inputDispatcher.focused(this.nudge)}></canvas>
       <div class="horizontal" aria-hidden="true" style=${`--position:${metalNeck / 1.5 * 43}%`}><i></i><i></i></div>
       <div class="vertical" aria-hidden="true" style=${`--position:${(dropAspect - .4) / 2.6 * 92}%`}><i></i></div>
       <div class="axes" aria-hidden="true">

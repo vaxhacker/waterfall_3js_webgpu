@@ -23,6 +23,9 @@ export function overview(index: number, compact = false) {
     const trace = traces[file as keyof typeof traces]
     d = ''
     for (let i = 0; i < trace.length; i += step) {
+      // Each miniature stroke covers four peaks. The maximum keeps a one-bin
+      // attack at full height and i + 1.5 puts it halfway between the outer bin
+      // centres.
       let y = 1
       for (let j = i; j < i + step; j++) y = Math.max(y, alphabet.indexOf(trace.charAt(j)))
       d += `M${i + (step - 1) / 2} ${-y}V${y}`
@@ -50,6 +53,9 @@ export function reply(s: ScriptureEchoes) {
   const taps = (ms: number, side: string) => {
     let d = ''
     let gain = 1
+    // Stem n starts at feedback^(n−1). The .014 cutoff (about −37 dB) applies
+    // before ducking. With 50% feedback and enough time, 1/64 survives as the
+    // seventh stem and 1/128 drops out.
     for (let t = ms / 1000; t < end && gain > .014; t += ms / 1000) {
       d += `M${x(t)} 47V${y(bloomAt(shape, t) * gain).toFixed(1)}`
       gain *= s.audioScriptureFeedback / 100
@@ -91,6 +97,9 @@ export function scope(canvas: HTMLCanvasElement, samples?: Float32Array, peak = 
   pen.beginPath()
   for (let x = 0; x < width; x++) {
     let lo = 0, hi = 0
+    // Both sides of each column boundary use floor, so each sample belongs to
+    // exactly one column even when the widths differ by a sample. Taking both
+    // extremes preserves a one-frame spike of either sign.
     const stop = Math.floor((x + 1) * samples.length / width)
     for (let j = Math.floor(x * samples.length / width); j < stop; j++) {
       const sample = samples[j] ?? 0

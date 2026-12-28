@@ -1,3 +1,4 @@
+import { appTitles } from '../app-titles'
 import { html } from 'lit'
 import { controls, type Parameter } from '../sim/settings'
 import type { Settings } from '../sim/settings'
@@ -28,7 +29,7 @@ class ClockStudio extends SettingsPanel {
       <div class="console">
         <div class="plate">
           ${insignia}
-          <b lang="ru" aria-hidden="true">Орбита</b>
+          <b lang="ru" aria-hidden="true">${appTitles.orbita}</b>
           <h3>Clock &amp; tuning</h3>
         </div>
         <div class="instruments">

@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { html, LitElement } from 'lit'
 import { nothingNext, type Completion } from './completion'
 import { emit } from './events'
@@ -228,7 +229,7 @@ export class CommandPrompt extends LitElement {
     return html`<label data-no-tips><b>${this.prompt}</b><span class="field">
       <textarea rows="1" class=${pair.length ? 'paired' : ''} aria-label=${this.label} .value=${value} ?readonly=${this.readonly}
         autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go"
-        @input=${this.type} @keydown=${this.key} @selectionchange=${this.follow}></textarea>
+        @input=${this.type} @keydown=${inputDispatcher.focused(this.key)} @selectionchange=${this.follow}></textarea>
       <span class="ghost" aria-hidden="true"><i .textContent=${value}></i><wbr><span class="after">${colored(rest, classes, value.length)}<span class="closers">${colored(closers, classes, whole.length)}</span>${hint && !rest ? ` ${hint}` : ''}\u200b</span></span>
     </span></label>
     <match-list .items=${menu?.found.options ?? nothingNext.options} .at=${menu?.at ?? -1} .heading=${menu?.found.loose ? `Nothing starts with “${menu.found.typed}”. Close:` : ''}

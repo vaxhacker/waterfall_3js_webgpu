@@ -27,6 +27,9 @@ type Pose = ReturnType<typeof pose>
 function pose(r: CameraRig) {
   const p = r.camera.position, t = r.target
   const x = p.x - t.x, y = p.y - t.y, z = p.z - t.z
+  // Yaw measures from +Z toward +X, so atan2 takes x first. In profile the two
+  // horizontal coordinates collapse to a single nonnegative distance. The same
+  // pitch reads correctly on either side of the target.
   const range = Math.hypot(x, z)
   return { x, y, z, range, pitch: Math.atan2(y, range), yaw: Math.atan2(x, z), distance: Math.hypot(y, range) }
 }
@@ -51,6 +54,8 @@ class ShotScope extends MotionPad {
     return (px: number, py: number) => {
       if (!moved && Math.hypot(px - x, py - y) < 2) return
       moved = true
+      // The full height spans 88° − (−31°) = 119°. Y grows downward. Half a width
+      // turns 135°, so a rightward drag from 170° lands at −55° after wrapping.
       return { ...start, ...angles(start.frameYaw + 270 * (px - x) / w, start.framePitch - 119 * (py - y) / h) }
     }
   }
@@ -64,6 +69,9 @@ class ShotScope extends MotionPad {
     r.reducedMotion = !!this.rig?.reducedMotion
     if (s.diveEnabled) r.dive.progress = 1
     this.route.length = 0
+    // The automatic preview covers one 2π turn of the path clock. Drift uses
+    // sin(t) for pan and sin(0.6t) for tilt. At 2.4° tilt the first pan ends 1.41°
+    // below its start. Both oscillations repeat together after five pans.
     const length = s.path === 'Manual' ? s.breath ? s.breathPeriod : s.settle : tau / s.drift
     this.radius = .01
     const count = s.path === 'Manual' && !s.intro && !s.breath ? 1 : 40

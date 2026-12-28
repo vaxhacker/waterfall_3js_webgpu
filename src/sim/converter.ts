@@ -1,6 +1,6 @@
 import { audioModule, sceneFailure } from './audio-module'
 import { converterKeys, type ConverterDesign } from './converter-design'
-import { converterDelay, converterTables, type ConverterMeter } from './converter-kernel'
+import { converterLatency, converterTables, type ConverterMeter } from './converter-kernel'
 import { converterName, converterSource } from './converter-processor'
 import { peakReader } from './audio-nodes'
 
@@ -29,6 +29,9 @@ type Reading = ConverterMeter & {
  * input connected to the next device during startup or a worklet failure. */
 export function masterConverter(source: AudioNode, target: AudioNode) {
   const ctx = source.context
+  // The worklet adds a correction to this wire. The output analyser sees x +
+  // correction, the input to the next stage. The worklet alone would show silence
+  // on a perfect pass-through.
   source.connect(target)
   let opening: Promise<void> | undefined
   let node: AudioWorkletNode | undefined
@@ -106,6 +109,9 @@ export function masterConverter(source: AudioNode, target: AudioNode) {
     if (closed) return
     frame = s
     const on = s.audioConverterBypass < 0.5 && s.audioConverterMix > 0
+    // The converter unwinds its correction over 8 ms (384 frames at 48 kHz). The
+    // 40 ms deadline governs disconnection. Switching back on within it reuses the
+    // same node, even if the correction has already reached zero.
     if (!on && active) release = ctx.currentTime + 0.04
     active = on
     if (failure.lasts) return
@@ -129,8 +135,9 @@ export function masterConverter(source: AudioNode, target: AudioNode) {
     get ready() { return opening },
     get meter() { return active ? meter : undefined },
     get seconds() {
-      return active && node && frame && frame.audioConverterClock < 0.5 && frame.audioConverterRate < ctx.sampleRate
-        ? converterDelay(ctx.sampleRate) / ctx.sampleRate : 0
+      return active && node && frame ? converterLatency(ctx.sampleRate,
+        frame.audioConverterClock, frame.audioConverterRate, frame.audioConverterBank,
+        frame.audioConverterWideHz, frame.audioConverterValve) / ctx.sampleRate : 0
     },
     retire,
     close() {

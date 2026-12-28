@@ -62,6 +62,9 @@ export class SwitcherPass {
   }
   draw(cmd: GPUCommandEncoder, one: GPUTexture, two: GPUTexture, output: GPUTexture, switcher: Switcher, progress: number, film?: Exposure) {
     const { width, height } = film?.plan ?? output
+    // Desk in switcher.wgsl receives four vec4s for the controls and one for the
+    // current photo sample. The wipe uses the whole picture's aspect even when a pass
+    // covers only a subset of its pixels.
     const values = [...switcherUniforms(switcher, progress, width / height), ...photoWindow(film)]
     this.device.queue.writeBuffer(this.uniform, 0, new Float32Array(values))
     const group = this.bind(one, two, output.format)

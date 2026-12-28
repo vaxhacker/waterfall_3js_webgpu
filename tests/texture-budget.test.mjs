@@ -117,7 +117,7 @@ function dimensions(bytes) {
 test('every shipped full atlas and galaxy layer has a correctly sized compact counterpart', async () => {
   const folder = new URL('../src/materials/', import.meta.url)
   const originals = (await readdir(folder))
-    .filter((name) => name.endsWith('.webp') && name !== 'start.webp')
+    .filter((name) => name.endsWith('.webp') && name !== 'start.webp' && name !== 'multnomah.webp')
     .sort()
   const files = (await readdir(new URL('compact/', folder))).filter((name) => name.endsWith('.webp')).sort()
   assert.equal(originals.length, 25)
@@ -584,4 +584,53 @@ test('when a mineral allocation fails, both attempts release their texture befor
     atlas.destroy()
   }
   assert.equal(gpu.log.live, 0)
+})
+
+test('Multnomah streams one four-tile map only on demand, including on a compact device', async t => {
+  const bytes = await readFile(new URL('../src/materials/multnomah.webp', import.meta.url))
+  assert.deepEqual(dimensions(bytes), [1024, 1024])
+  const requests = []
+  for (const [name, value] of Object.entries({
+    fetch: async url => {
+      requests.push(url)
+      return { blob: async () => ({}) }
+    },
+    createImageBitmap: async (_file, options) => ({
+      width: options.resizeWidth ?? 1024, height: options.resizeHeight ?? 1024, close() {},
+    }),
+  })) {
+    const previous = Object.getOwnPropertyDescriptor(globalThis, name)
+    t.after(() => {
+      if (previous) Object.defineProperty(globalThis, name, previous)
+      else delete globalThis[name]
+    })
+    Object.defineProperty(globalThis, name, { value, configurable: true })
+  }
+  for (const side of [512, 2048]) {
+    requests.length = 0
+    const gpu = deviceForAudit()
+    const atlas = m.atlas(gpu, side), stream = new m.MaterialStream(gpu, atlas, () => {})
+    const uploads = []
+    gpu.queue.copyExternalImageToTexture = (_, { texture }) => uploads.push(texture)
+    gpu.queue.onSubmittedWorkDone = async () => {}
+    const signal = AbortSignal.timeout(5000)
+    const settings = { ...m.preset(0), region: 'Lake cliff', backdrop: 'None', planet: 0, moon: 0, hemp: 0, bed: 'Basalt' }
+    stream.request(settings)
+    await stream.settle(signal)
+    assert.equal(requests.length, 0)
+    assert.equal(stream.gorgeView, undefined)
+    stream.request({ ...settings, region: 'Basalt gorge' })
+    stream.request({ ...settings, region: 'Basalt gorge' })
+    await stream.settle(signal)
+    assert.equal(requests.length, 1)
+    assert.equal(uploads.length, 1)
+    const [map] = uploads
+    assert.equal(map.width, Math.min(1024, side))
+    assert.equal(map.width >> (map.mipLevelCount - 1), 8)
+    assert.ok(stream.gorgeView)
+    assert.equal(stream.mask, 0)
+    assert.equal(stream.missing.size, 0)
+    stream.stop()
+    atlas.destroy()
+  }
 })

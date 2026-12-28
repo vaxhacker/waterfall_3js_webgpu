@@ -1,3 +1,4 @@
+import { appTitles, windowTitles } from '../app-titles'
 import { html, nothing, type TemplateResult } from 'lit'
 import { brand } from '../brand'
 import { icon } from './icons'
@@ -20,11 +21,12 @@ const help = [
   ['Orbit, zoom, pan', 'Drag · Scroll · Shift + drag'],
   ['Orbit with any tool', 'Alt + drag'],
   ['Select tool · Drop stick', '1 – 5 · 6'],
-  ['Fly · Lift · Boost', 'WASD · Q/E · Shift'],
+  ['Fly · Boost', 'WASD · Shift'],
+  ['Dive · Rise', 'Q · E'],
   ['Turn upside down', 'I'],
   ['Randomize · Scene JSON', 'X · J'],
   ['Undo · Redo', 'Ctrl/⌘ Z · Shift Z'],
-  ['History', 'Hold Undo'],
+  [appTitles.history, 'Hold Undo'],
   ['Pause or resume', 'Space'],
   ['Step 1/120 second', '.'],
   ['Freeze and orbit droplets', 'B'],
@@ -41,10 +43,10 @@ const help = [
   ['Explorer · every setting, tags and changes', 'N · Y'],
   ['Open the setting on an Explorer row', 'Shift Enter'],
   ['Scene macros', 'K'],
-  ['Channel mixer', 'M · L'],
+  [windowTitles.mixer ?? appTitles.mixer, 'M · L'],
   ['Input and sidechain', 'O'],
-  ['K0LORS · color EQ, palette, tone and zones', 'G'],
-  ['Loupe · click to pin, wheel to zoom', '7'],
+  [`${appTitles.color} · color EQ, palette, tone and zones`, 'G'],
+  [`${appTitles.loupe} · click to pin, wheel to zoom`, '7'],
   ['Open the focused tool editor', 'Hold · ↓'],
   ['Volume, from the sound button', 'Hold · ↓'],
   ['Probe · pin or drag a ramp', 'P'],

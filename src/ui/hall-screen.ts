@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { ScenePart } from './scene-part'
 import { GestureAxis } from './gesture-axis'
 import { observeSize } from './observe-size'
@@ -234,7 +235,7 @@ export class HallScreen extends ScenePart {
     return html`<label class="look" data-tip=${lookTip}>
       <input class="direction" type="range" min="-180" max="180" .value=${String(this.angle)}
         aria-label="Look around the gallery" aria-valuetext=${`${this.angle}°`} aria-description=${lookTip}
-        aria-keyshortcuts="W A S D 0" @keydown=${this.move}
+        aria-keyshortcuts="W A S D 0" @keydown=${inputDispatcher.focused(this.move)}
         @input=${(e: Event) => {
           const input = e.target as HTMLInputElement
           // Chrome also moves a native range to wherever a finger lands.
@@ -316,13 +317,13 @@ export class HallScreen extends ScenePart {
         @pointerup=${(e: PointerEvent) => this.finish(false, e)}
         @pointercancel=${(e: PointerEvent) => this.finish(true, e)}
         @lostpointercapture=${(e: PointerEvent) => this.finish(true, e)}
-        @keydown=${(e: KeyboardEvent) => {
+        @keydown=${inputDispatcher.focused((e: KeyboardEvent) => {
           if (e.key === 'Escape' && this.gesture?.input === e.currentTarget) {
             e.preventDefault()
             e.stopPropagation()
             this.finish(true)
           } else this.hands.begin(e, key, value)
-        }}>
+        })}>
     </label>`
   }
 

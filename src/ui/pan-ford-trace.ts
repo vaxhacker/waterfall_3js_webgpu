@@ -11,6 +11,9 @@ const turn = 2 * Math.PI
 const clamp = (x: number, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, x))
 /** Leaves room above and below, however many notes pile up. */
 function soften(x: number, high = 1.04, low = .7) {
+  // tanh(0) = 0 and tanh′(0) = 1. Dividing by the remaining headroom inside tanh
+  // and multiplying it back outside joins the straight trace at the same slope.
+  // The two sides can still approach different limits.
   const most = x < 0 ? low : high, knee = most * .75
   return Math.abs(x) <= knee ? x : Math.sign(x) * (knee + (most - knee) * Math.tanh((Math.abs(x) - knee) / (most - knee)))
 }
@@ -31,6 +34,8 @@ export function phraseCurves(s: PanFordDesign, seconds: number, { cycle = 0, wet
   const throb = s.audioPanFordPulse / 100, throbs = Math.min(70, s.audioPanFordRate * seconds)
   for (const [i, note] of notes.entries()) {
     const at = note.step / steps, next = notes[(i + 1) % notes.length]!
+    // Subtracting one before the wrap and adding it back gives a gap in (0,1]. A
+    // lone note is a whole phrase from its next occurrence.
     const gap = ((next.step - note.step + steps - 1) % steps + 1) / steps
     const wave = clamp(gap * 1.1, .085, .24)
     const { velocity, echo } = touchOf(s, notes, i, cycle), size = velocity
@@ -96,6 +101,8 @@ export function drawCurves(
   pen.restore()
 }
 
+// A unit-peak sine has RMS 1/√2. The √2 converts that reference to full height. A
+// sine at one tenth the amplitude is down 20 dB and occupies 37/57 of this trace.
 const quietest = -57
 /** Height of a level from 0 to 1, on a decibel scale. */
 export const traceHeight = (rms: number) =>

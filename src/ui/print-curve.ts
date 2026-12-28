@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { html, svg } from 'lit'
 import { guard } from 'lit/directives/guard.js'
 import {
@@ -20,6 +21,8 @@ import styles from './styles/print-curve.css'
 
 const start = -6
 const extent = 14
+// From −6 to +8 EV there are 14 × 8 intervals and 113 points including both ends.
+// The −2, 0 and +3 EV handles land exactly on samples 32, 48 and 72.
 const samples = Array.from({ length: 113 }, (_, i) => start + i / 8)
 const x = (ev: number) => ((ev - start) * 100) / extent
 const y = (light: number) => 100 - 100 * light
@@ -53,6 +56,9 @@ export class PrintCurve extends ColorPanel {
     const grip = this.drag.current(e)
     if (!grip) return
     const { key, start, y, height } = grip
+    // One vertical drag changes output light by a fraction of the plot height.
+    // Using the value at pointer-down keeps the same change even if intermediate
+    // moves round to the same dial setting.
     const initial = exposedLight(start, 0.18 * 2 ** curveAnchors[key])
     this.adjust(e, key, y === e.clientY ? start[key] : fitBend(start, key, initial + (y - e.clientY) / height))
     if (e.type === 'pointerup') this.drag.end(e)
@@ -88,7 +94,7 @@ export class PrintCurve extends ColorPanel {
       style=${`left:${x(ev)}%;top:${y(level)}%`}
       @pointerdown=${(e: PointerEvent) => this.down(e, key)} @pointermove=${this.move}
       @lostpointercapture=${this.drag.end} @pointercancel=${this.drag.end} @pointerup=${this.move}
-      @keydown=${(e: KeyboardEvent) => this.keyboard(e, key)}></button>`
+      @keydown=${inputDispatcher.focused((e: KeyboardEvent) => this.keyboard(e, key))}></button>`
   }
   private plot() {
     const s = this.settings

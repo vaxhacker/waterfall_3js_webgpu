@@ -21,6 +21,9 @@ export function fumaroleInsert(destination: AudioNode) {
    * at a new tempo, after a pause or in the next scene. */
   function keepTime(tempo: number) {
     const { step, time, seconds } = beatOf(ctx, tempo)
+    // Step counts sixteenths. At 120 BPM each lasts 125 ms, so the .01 tolerance
+    // absorbs a 1 ms discrepancy but a 1.5 ms slip resets the clock. A new tempo
+    // changes the slope even if the two counts agree at this instant.
     const expected = frame.beatStep + (time - frame.beatTime) / frame.beatSeconds
     if (seconds === frame.beatSeconds && Math.abs(step - expected) < .01) return
     frame.beatStep = step

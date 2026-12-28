@@ -28,6 +28,15 @@ export function halfBandWeights(count: number, gap: number) {
   })
 }
 
+// Doubling the rate puts an image of a tone at the old sample rate minus its
+// frequency. With a unit 20 kHz sine going from 48 to 96 kHz, the 28 kHz image
+// measured −87 dB with eight weights and −28 dB with four. On the 96 to 192 kHz
+// step that image is at 76 kHz, where four weights gave −114 dB.
+// Share immutable coefficient tables, never filter memories. The first
+// stage passes the audible band. The second has extra transition width.
+export const baseHalfBand = halfBandWeights(8, .025)
+export const upperHalfBand = halfBandWeights(4, .2)
+
 /** One channel. `up` fills twice as many samples as it takes, `down` the other
  * way round and uses up what it is given. The number of weights is a multiple
  * of four. Sent to the audio thread as text, so it uses nothing from outside. */
@@ -47,6 +56,9 @@ export function halfBand(weights: Float64Array) {
       let a = memory[at]!, b = memory[at + 1]!, c = memory[at + 2]!
       let d = memory[at + 3]!, e = memory[at + 4]!, f = memory[at + 5]!
       for (let i = 0; i < 2 * frames; i += 2) {
+        // Each stage is y[n] = x[n−1] + w(x[n] − y[n−1]). Its response (w +
+        // z⁻¹)/(1 + w z⁻¹) has equal numerator and denominator magnitudes on the
+        // unit circle. What changes is the phase.
         const x = sound[i + lead]!, once = a + w0 * (x - b), twice = b + w2 * (once - c)
         a = x
         b = once
@@ -71,6 +83,11 @@ export function halfBand(weights: Float64Array) {
     chains(to, frames, 0, above)
   }
   function down(from: Float64Array, frames: number, to: Float32Array | Float64Array, start: number) {
+    // Swapping lead on return sends one copy through A then B and the other
+    // through B then A. With no processing between up and down they agree. The
+    // eight weights at gap .025 returned unit impulse energy, with the peak at
+    // frame 3 and the energy centre at 8. A single dry delay can only match part
+    // of that phase response.
     chains(from, frames, 1, below)
     for (let i = 0; i < frames; i++) to[start + i] = .5 * (from[2 * i]! + from[2 * i + 1]!)
   }

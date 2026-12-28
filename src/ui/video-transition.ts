@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { videoPreview } from './video-preview'
 import { html, nothing, type PropertyDeclarations, type PropertyValues } from 'lit'
 import type { VideoFeed } from '../gpu/video-monitor'
@@ -110,7 +111,7 @@ export class VideoTransitionPicker extends MixPart {
       <input type="range" min="0" max="100" step="1" aria-label="Preview position"
         aria-valuetext=${Math.round(this.position * 100) + '% B'}
         .value=${String(Math.round(this.position * 100))}
-        @keydown=${(e: KeyboardEvent) => {
+        @keydown=${inputDispatcher.focused((e: KeyboardEvent) => {
           if (e.key === 'Escape') return
           e.stopPropagation()
           const delta = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }[e.key]
@@ -118,7 +119,7 @@ export class VideoTransitionPicker extends MixPart {
             e.preventDefault()
             this.position = Math.max(0, Math.min(1, this.position + delta * .1))
           }
-        }}
+        })}
         @input=${(e: Event) => { this.position = (e.currentTarget as HTMLInputElement).valueAsNumber / 100 }}>
       B</label>`
   }
@@ -131,7 +132,7 @@ export class VideoTransitionPicker extends MixPart {
     const names = banks[this.bank]
     const controls = chosen && dialsOf(chosen).length
     const recipe = copyVideoTransition(look)
-    return html`<article aria-label="TOASTER" @keydown=${this.key}>
+    return html`<article aria-label="TOASTER" @keydown=${inputDispatcher.focused(this.key)}>
       <header>
         <h3><i></i>TOASTER</h3>
         ${this.tour ? this.live ? html`<button @click=${this.copy}>Copy from live</button>` : nothing : html`

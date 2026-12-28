@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { appBanks } from './app-banks'
 import './print-curve'
 import { isPrintKey } from '../sim/print-curve'
@@ -406,7 +407,7 @@ export class ColorConsole extends ColorPanel {
     const help = 'Hold to highlight ' + zoneLabels[this.zone] + ' in amber. Release to return to your colors.'
     return html`<button slot="preview" type="button" class="preview" aria-pressed=${this.watching}
       aria-description=${help} data-tip=${help}
-      @keydown=${this.beginPreview} @keyup=${this.endPreview}
+      @keydown=${inputDispatcher.focused(this.beginPreview)} @keyup=${inputDispatcher.focused(this.endPreview)}
       @pointerdown=${this.beginPreview} @lostpointercapture=${this.endPreview}
       @blur=${this.clearPreview}
       @click=${(e: MouseEvent) => { if (!e.detail) this.flashSelection() }}>
@@ -505,7 +506,7 @@ export class ColorConsole extends ColorPanel {
         aria-description="Hold with a pointer or space to compare without the shared grade. Materials and Tints stay on."
         @pointerdown=${this.beginPreview}
         @lostpointercapture=${this.endPreview}
-        @keydown=${this.beginPreview} @keyup=${this.endPreview}
+        @keydown=${inputDispatcher.focused(this.beginPreview)} @keyup=${inputDispatcher.focused(this.endPreview)}
         @blur=${this.clearPreview}>Hold to compare</button>
       ${undo}
       <small role="status">${this.status}</small>

@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { videoPreview } from './video-preview'
 import { html, nothing, type PropertyValues } from 'lit'
 import { guard } from 'lit/directives/guard.js'
@@ -218,7 +219,7 @@ export class SaverStudio extends InstrumentPanel {
       </div>
       <div class="list" role="listbox" tabindex="0" aria-label="Screensaver program"
         aria-description=${listHelp} aria-activedescendant=${index >= 0 ? `p${index}` : nothing}
-        @keydown=${this.key}>
+        @keydown=${inputDispatcher.focused(this.key)}>
         ${repeat(this.items, item => item.name, (item, i) => html`
           <div role="option" aria-label=${item.name} id=${`p${i}`}
             aria-selected=${item === this.chosen} data-tip=${`${item.description} ${scope}`}
@@ -247,7 +248,7 @@ export class SaverStudio extends InstrumentPanel {
         <div class="select">
           <select id="layer" aria-description=${layerHelp} @change=${(e: Event) =>
             this.jump(layers[(e.target as HTMLSelectElement).selectedIndex] ?? layers[0])}
-            @keydown=${(e: KeyboardEvent) => {
+            @keydown=${inputDispatcher.focused((e: KeyboardEvent) => {
               if (e.key !== 'Tab' || e.shiftKey) return
               // Move into the chosen controls, including groups below the fold.
               const section = this.editor.children[layers.indexOf(this.layer)]
@@ -255,7 +256,7 @@ export class SaverStudio extends InstrumentPanel {
               if (!input) return
               input.focus()
               e.preventDefault()
-            }}>
+            })}>
             ${layers.map(layer => html`<option .selected=${layer === this.layer}>${layer.name}</option>`)}
           </select>
         </div>

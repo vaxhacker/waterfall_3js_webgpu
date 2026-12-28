@@ -23,6 +23,8 @@ import { relicTerrain } from '../sim/relics'
 import { slides, slideSettles } from '../sim/rock-slide'
 import { forgePit } from '../sim/forge'
 import { waterfrontTerrain } from '../sim/waterfront'
+import { bridgeKeys, ledgeKeys } from '../sim/gorge-settings'
+import { gorgeLand, hasGorge } from '../sim/basalt-gorge'
 import { hasLakeCliff, lakeCliffTerrain } from '../sim/lake-cliff'
 import { slideShape } from '../sim/rock-slide'
 import { cliffKey } from './lake-cliff'
@@ -72,6 +74,10 @@ export const fieldKey = (s: Settings) => {
     s.depth,
     s.opening,
     s.bankStart,
+    ...(gorgeLand(s) ? [s.bridgeModel,
+      ...(s.bridgeModel === 'None' ? [] : bridgeKeys.map(key => s[key])),
+      ...(s.foliage ? ledgeKeys.map(key => s[key]) : []),
+    ] : []),
     ...(hasLakeCliff(s) ? [...cliffKey(s), s.foliage ? s.cliffTrees : 0, ...lakeCliffTerrain.map((key) => s[key]), slideShape(s)] : []),
     ...(frontLand(s) ? ['ice front'] : []),
   ].join('/')
@@ -193,8 +199,8 @@ export function populate(s: Settings, terrain: Terrain) {
   const cutBank = s.cityBasin > 0 || s.citySluice > 0 || machineExcavated(s)
   const rockBounds = siteBounds && !cutBank && localBoxes(scans)
   const groups = meshes.map(() => [] as number[])
-  // The lake cliff has stone and trees of its own.
-  if (hasLakeCliff(s) && !cutBank) return { draws: [], values: new Float32Array() }
+  // The lake cliff and the gorge have stone and trees of their own.
+  if ((hasLakeCliff(s) || hasGorge(s)) && !cutBank) return { draws: [], values: new Float32Array() }
   const cave = s.region === 'Cavern'
   const meadow = [
     'Open highlands',

@@ -1,10 +1,13 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { appTitles } from '../app-titles'
-import { explorerActions, explorerChord, explorerCommands, type ExplorerAction } from '../controls/explorer-keys'
+import { explorerChord, explorerCommands, type ExplorerAction } from '../controls/explorer-keys'
+import { appCommands, assignableSource, scopes, type Scope } from '../controls/app-bindings'
+import { appDirectory } from './app-directory'
 import type { BindingView } from '../controls/profiles'
 import { html, LitElement, nothing } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
 import { isCommand, type Route } from '../controls/bindings'
-import { Devices, keySource, sourceLabel } from '../controls/devices'
+import { Devices, sourceLabel } from '../controls/devices'
 import type { Settings } from '../sim/settings'
 import { outputName } from './binding-output'
 import { emit } from './events'
@@ -16,6 +19,7 @@ import { VisibleMeter } from './visible-meter'
 import './binding-editor'
 import './binding-outputs'
 import './input-mirror'
+import './shortcut-editor'
 import shared from './styles/binding-controls.css'
 import lcd from './styles/route-display.css'
 import styles from './styles/bindings.css'
@@ -42,6 +46,7 @@ export class BindingsStudio extends LitElement {
   private sequence = 0
   private follow = true
   private all = false
+  private scope: Scope | undefined
   // The standalone window and WaterfallLISP can show the same router.
   // Hiding a second view must leave the first one's Test session alone.
   private static readonly testers = new WeakMap<Devices, BindingsStudio>()
@@ -106,8 +111,6 @@ export class BindingsStudio extends LitElement {
     if (this.listening) {
       this.listening.abort()
       delete this.listening
-      this.devices.learn = undefined
-      this.devices.clear()
     }
     delete this.editing
     delete this.moving
@@ -131,6 +134,7 @@ export class BindingsStudio extends LitElement {
       return `Finish the current edit in ${appTitles.bindings} first.`
     if (d.testing && BindingsStudio.testers.get(d) !== this)
       return `End Test in the other ${appTitles.bindings} panel first.`
+    this.scope = undefined
     this.pick(source)
     if (test !== undefined) {
       if (d.testing !== (test !== null)) this.monitor()
@@ -143,35 +147,19 @@ export class BindingsStudio extends LitElement {
     this.pick(source)
     if (source === move?.source) return
     if (move) this.moving = { ...move, destination: this.routes }
-    else if (!this.routes.length) this.edit(-1)
+    else if (!this.scope && !this.routes.length) this.edit(-1)
   }
   private learn = (from = '') => {
     this.cancel()
     if (from) this.moving = { source: from, routes: this.routes }
     this.all = false
-    this.devices.clear()
-    this.devices.learn = this.capture
     this.listening = new AbortController()
     const options = { capture: true, signal: this.listening.signal }
     window.addEventListener('blur', this.cancel, { signal: this.listening.signal })
     window.addEventListener('pointerdown', e => {
       if (!e.composedPath().includes(this)) this.cancel()
     }, options)
-    window.addEventListener('keydown', e => {
-      const [field] = e.composedPath()
-      if (e.key === 'Tab' || !this.checkVisibility() || field instanceof HTMLInputElement ||
-          field instanceof HTMLTextAreaElement || field instanceof HTMLSelectElement ||
-          (field instanceof HTMLElement && field.isContentEditable)) return this.cancel()
-      if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return
-      e.preventDefault()
-      e.stopImmediatePropagation()
-      if (e.key === 'Escape') return this.cancel()
-      const id = keySource(e)
-      if (id && !e.repeat && id !== 'key:shift') this.capture(id)
-    }, options)
-    window.addEventListener('keyup', e => {
-      if (e.key === 'Shift') this.capture('key:shift')
-    }, options)
+    inputDispatcher.learn(this.devices, () => this.checkVisibility(), this.capture, this.cancel, options.signal)
   }
   private edit(index: number) {
     this.follow = false
@@ -211,8 +199,8 @@ export class BindingsStudio extends LitElement {
     const level = d.level(id)
     if (this.listening) return this.instructions(this.moving ? `Move ${layoutName(this.moving.source)}` : 'Listening for input…',
       d.enabled ? 'Press a key or button, move a stick, or choose a control on the mirror.' : 'Press a key or choose a control on the mirror.')
-    if (this.resetting) return this.instructions('Restore both layouts?', 'This replaces custom routes and restores the gamepad dead zone.',
-      'Restore defaults', () => { d.reset(); this.pick('pad:b11', true); this.changed() })
+    if (this.resetting) return this.instructions('Restore both layouts?', 'This clears app shortcuts, replaces custom routes and restores the gamepad dead zone.',
+      'Restore defaults', () => { d.reset(); this.scope = undefined; this.pick('pad:b11', true); this.changed() })
     if (this.moving) {
       if (this.stale) return this.instructions('An input changed in another view.', 'Cancel and start the move again to review its current outputs.')
       const { source, routes: from } = this.moving
@@ -233,10 +221,14 @@ export class BindingsStudio extends LitElement {
             this.apply(index < 0 ? [...routes, detail] : routes.map((link, i) => i === index ? detail : link))}>
         </binding-editor>`
     }
+    if (this.scope) return this.shortcuts(this.scope)
     if (this.all) return this.matrix()
     return html`<div class="rack-head">
       <strong>${count(links.length, !!d.monitor)}</strong>
-      <button @click=${() => { this.all = true; this.requestUpdate() }}>All routes</button>
+      <div class="actions">
+        <button @click=${() => { this.scope = scopes[0]; this.follow = false; this.requestUpdate() }}>App shortcuts</button>
+        <button @click=${() => { this.all = true; this.requestUpdate() }}>All routes</button>
+      </div>
     </div>
     ${id === 'key:arrowleft' || id === 'key:arrowright' ? html`<small>In tours this key changes stops.
       With no outputs it also browses scenes on the canvas.</small>` : nothing}
@@ -247,6 +239,45 @@ export class BindingsStudio extends LitElement {
       ${links.length ? html`<button @click=${() => this.learn(id)}>Change input</button>` : nothing}
       <button class="go" @click=${() => this.edit(-1)}>+ Add output</button>
     </div>`
+  }
+  private shortcuts(scope: Scope) {
+    const d = this.devices
+    const source = this.selected
+    const input = layoutName(source)
+    const app = appDirectory[scope].title
+    const actions = Object.entries(appCommands[scope])
+    const assigned = d.apps.lookup(scope, source)
+    const allowed = assignableSource(source)
+    const save = (action?: string) => {
+      if (!d.apps.assign(scope, source, action, assigned)) return this.requestUpdate()
+      d.save()
+      this.changed()
+    }
+    return html`<div class="rack-head"><strong>App shortcuts</strong>
+      <button @click=${() => { this.scope = undefined; this.requestUpdate() }}>Back to outputs</button>
+    </div>
+    ${scopes.length === 1 ? html`<b>${app}</b>` : html`<select aria-label="App" .value=${scope}
+      @change=${(e: Event) => { this.scope = (e.target as HTMLSelectElement).value as Scope; this.requestUpdate() }}>
+      ${scopes.map(id => html`<option value=${id}>${appDirectory[id].title}</option>`)}
+    </select>`}
+    <small>Only while ${app} has focus. Select an input or use Learn.</small>
+    <div class="assignment" role="status">
+      <strong>${input}</strong>
+      ${!allowed ? 'Reserved for navigation or modifiers.' : assigned
+        ? html`<span>${actions.find(([id]) => id === assigned)?.[1]}</span>
+          <button class="remove" @click=${() => save()}>Remove</button>`
+        : 'Choose an action below.'}
+    </div>
+    ${allowed && this.routes.length ? html`<small>Scene outputs stay assigned outside ${app} ·
+      ${this.routes.map(link => outputName(link.target, this.settings)).join(' · ')}</small>` : nothing}
+    <div class="matrix">${actions.map(([id, title]) => {
+      const sources = Object.entries(d.apps.layout[scope] ?? {}).filter(([, action]) => action === id)
+      return html`<button class="route" aria-label="Assign ${input} to ${title}"
+        ?disabled=${!allowed || !!assigned} ?data-live=${this.monitoring && assigned === id && d.level(source) >= .55}
+        @click=${() => save(id)}>
+        <b>${title}</b><span>←</span><span>${sources.map(([key]) => layoutName(key)).join(' · ') || 'Unassigned'}</span>
+      </button>`
+    })}</div>`
   }
   private matrix() {
     const filter = this.filter.toLowerCase().trim()
@@ -326,39 +357,14 @@ export class BindingsStudio extends LitElement {
     </div>`
   }
 
-  private learningFolder: ExplorerAction | undefined
-  private conflict = ''
-  private folderKeys() {
-    const d = this.devices
-    const assign = (action: ExplorerAction, chord: string) => {
-      this.conflict = d.explorer.assign(action, chord)
-      if (!this.conflict) {
-        this.learningFolder = undefined
-        d.save()
-        this.changed()
-      }
-      this.requestUpdate()
-    }
-    return html`<details class="folder-keys">
-      <summary>Explorer shortcuts</summary>
-      <p>Only while Explorer has focus. Use Command for Ctrl on a Mac. Browser shortcuts may take priority.</p>
-      <small role="status">${this.conflict}</small>
-      ${explorerActions.map(action => html`<div>
-        <span>${explorerCommands[action][0]}</span>
-        <button aria-label=${'Rebind ' + explorerCommands[action][0]} aria-pressed=${this.learningFolder === action}
-          @blur=${() => { this.learningFolder = undefined; this.requestUpdate() }}
-          @click=${() => { this.cancel(); this.conflict = ''; this.learningFolder = this.learningFolder === action ? undefined : action }}
-          @keydown=${(e: KeyboardEvent) => {
-            if (this.learningFolder !== action || e.key === 'Tab') return
-            e.preventDefault()
-            e.stopPropagation()
-            const chord = explorerChord(e)
-            if (chord && !e.repeat) assign(action, chord)
-          }}>${this.learningFolder === action ? 'Press a key…' : d.explorer.layout[action] || 'Unbound'}</button>
-        <button aria-label=${'Unbind ' + explorerCommands[action][0]} @click=${() => assign(action, '')}>Clear</button>
-      </div>`)}
-      <button @click=${() => { d.explorer.reset(); this.conflict = ''; d.save(); this.changed() }}>Restore Explorer defaults</button>
-    </details>`
+  private readonly assignExplorer = (action: ExplorerAction, chord: string) => {
+    const error = this.devices.explorer.assign(action, chord)
+    if (!error) this.saveExplorer()
+    return error
+  }
+  private saveExplorer() {
+    this.devices.save()
+    this.changed()
   }
 
   protected override render() {
@@ -375,7 +381,11 @@ export class BindingsStudio extends LitElement {
         <button class="test" aria-pressed=${this.monitoring} @click=${this.monitor}>${this.monitoring ? 'End test' : 'Test'}</button>
         <button class="go" ?disabled=${this.preview || !!this.listening} @click=${() => this.learn()}>+ Learn</button>
       </nav>
-      ${this.keyboard ? this.folderKeys() : nothing}
+      ${this.keyboard ? html`<shortcut-editor scope="Explorer" .commands=${explorerCommands} .layout=${d.explorer.layout}
+        .chord=${explorerChord} .assign=${this.assignExplorer} @learn-shortcut=${this.cancel}
+        @reset-shortcuts=${() => { d.explorer.reset(); this.saveExplorer() }}>
+        <p>For Explorer and its panels. Use Command for Ctrl on a Mac.</p>
+      </shortcut-editor>` : nothing}
       <main>${this.mirror()}<div class="rack">${this.rack()}</div></main>
       <footer>
         <span>${saveLabels[d.saveState]}</span>

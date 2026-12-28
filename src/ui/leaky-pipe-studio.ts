@@ -1,3 +1,6 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
+import { accentTitle } from './accent-title'
+import { appTitles } from '../app-titles'
 import { html, type PropertyValues } from 'lit'
 import { leakyPipe, leakyPipePresets } from '../sim/leaky-pipe-design'
 import { arrival } from '../sim/arrival'
@@ -10,6 +13,8 @@ import { arrowStep, oneWay, PressDrag } from './press-drag'
 import { spigot } from './spigot'
 import { VisibleMeter } from './visible-meter'
 import styles from './styles/leaky-pipe.css'
+
+const panelTitle = accentTitle(appTitles.leakypipe, /(.{4})$/u, part => html`<span>${part}</span>`)
 
 class LeakyPipeStudio extends InstrumentPanel {
   static override styles = [...super.styles, styles]
@@ -102,7 +107,7 @@ class LeakyPipeStudio extends InstrumentPanel {
     return html`<article>
       <header>
         <i class="screw"></i>
-        <h1>LEAKY<span>PIPE</span></h1>
+        <h1>${panelTitle}</h1>
         <output>${!s.audioLeakyPipe ? 'Valve closed' : this.blocked || (rate ? rate + ' drips/min' : 'Manual')}</output>
         <i class="screw"></i>
       </header>
@@ -115,7 +120,7 @@ class LeakyPipeStudio extends InstrumentPanel {
         <button type="button" class="valve" aria-label=${caption} aria-description=${hint} data-tip=${hint}
           aria-pressed=${open} @pointerdown=${(e: PointerEvent) => this.grab(e, selected?.name)}
           @pointermove=${turn.move} @pointerup=${turn.end} @pointercancel=${turn.cancel}
-          @lostpointercapture=${turn.cancel} @keydown=${this.keyTurn}
+          @lostpointercapture=${turn.cancel} @keydown=${inputDispatcher.focused(this.keyTurn)}
           @click=${(e: MouseEvent) => { if (!e.detail) this.toggleValve(selected?.name) }}>
           <span>${caption}</span></button>
         <span class="legend">↕ Rate</span>

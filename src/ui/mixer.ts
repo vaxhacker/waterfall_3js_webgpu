@@ -373,7 +373,11 @@ export class SoundMixer extends AudioPanel {
     const effects=Object.fromEntries(Object.entries(insertDefaults).filter(([k])=>insertOwners.get(k)?.id===id))
     const effectChains = { ...(this.base??this.settings).effectChains }
     delete effectChains[id]
-    this.utility({effectChains,...effects,...resetAnalog(id),...(isReturn(id)?{...resetTape(id),...resetReturn(id)}:resetStrip(id))})
+    const vintage = { ...(this.base??this.settings).vintageEQ }
+    delete vintage[id]
+    const boards={...(this.base??this.settings).vintageFX}
+    delete boards[id]
+    this.utility({effectChains,vintageFX:Object.keys(boards).length?boards:null,vintageEQ:Object.keys(vintage).length ? vintage : null,...effects,...resetAnalog(id),...(isReturn(id)?{...resetTape(id),...resetReturn(id)}:resetStrip(id))})
   }
   private utilities(){
     const id=this.track

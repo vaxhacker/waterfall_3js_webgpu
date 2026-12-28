@@ -1,3 +1,5 @@
+import { accentTitle } from './accent-title'
+import { appTitles } from '../app-titles'
 import { appBanks, extraBanks } from './app-banks'
 import { html, nothing } from 'lit'
 import { guard } from 'lit/directives/guard.js'
@@ -13,6 +15,8 @@ import { pigment } from './pour-model'
 import { PourPanel } from './pour-panel'
 import './pour-response'
 import styles from './styles/liquid-love.css'
+
+const panelTitle = accentTitle(appTitles.liquid, /(\S+)$/, part => html`<span>${part}</span>`)
 
 const materials = Object.keys(liquids)
 const inlets = [
@@ -77,9 +81,9 @@ export class LiquidMixer extends PourPanel {
     const shares = blendFractions(live)
     const volume = blendVolume(live)
     const mixed = mixKeys.some(key => s[key] !== mixtureDefaults[key])
-    return html`<article class="device love" aria-label="Liquid Love">
+    return html`<article class="device love" aria-label=${appTitles.liquid}>
       <header>
-        <h2>${logo}Liquid <span>Love</span></h2>
+        <h2>${logo}${panelTitle}</h2>
         <preset-picker instant compact .swatches=${samples} subject="Blend" .bank=${appBanks.liquid} .settings=${s}></preset-picker>
         <button type="button" ?disabled=${!mixed}
           aria-description="Keep A, its properties and the oil finish. Reset B, C, D and the blend controls."

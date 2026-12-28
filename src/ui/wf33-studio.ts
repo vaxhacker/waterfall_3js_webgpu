@@ -1,7 +1,9 @@
+import { appTitles } from '../app-titles'
 /**
  * The window of the WF-33: four sounds, the field with its stick, the
  * path the stick can take, and eight faders.
  */
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { html, type PropertyValues } from 'lit'
 import type { Wf33Reading } from '../sim/wf33'
 import {
@@ -41,12 +43,17 @@ const centerHint = 'Return the stick to the center. Its path keeps running aroun
 
 /** One cycle of an element, as it sounds when a note begins. */
 function cycleOf(element: Wf33Element) {
+  // One turn here means one carrier cycle. With a 3.5 ratio the modulator
+  // completes three and a half turns, so Glass returns to zero but the next cycle
+  // bends the other way. Both phases repeat after two turns.
   const points = 96
   const values = Array.from({ length: points + 1 }, (_, i) => {
     const at = i / points
     if ('table' in element) return wf33Drawing(element.table, at)
     return Math.sin(2 * Math.PI * at + element.bend * Math.sin(2 * Math.PI * element.ratio * at))
   })
+  // Scaling by each drawing's own sampled peak gives all four shapes the same
+  // 18-unit height above or below the centre, regardless of the gain in the mix.
   const top = Math.max(...values.map(Math.abs))
   return values.map((v, i) => `${i ? 'L' : 'M'}${((100 * i) / points).toFixed(1)} ${(20 - (18 * v) / top).toFixed(1)}`).join('')
 }
@@ -194,7 +201,7 @@ export class Wf33Studio extends InstrumentPanel {
           .value=${String(amount)} aria-label=${label} aria-valuetext=${text} ?disabled=${!!idle}
           aria-orientation=${axis ? 'horizontal' : 'vertical'} aria-description=${hint} data-tip=${hint}
           @pointerdown=${(e: PointerEvent) => this.held.press(e, key, amount)}
-          @keydown=${(e: KeyboardEvent) => this.held.key(e, key, amount)}
+          @keydown=${inputDispatcher.focused((e: KeyboardEvent) => this.held.key(e, key, amount))}
           @blur=${() => this.held.end(key)}
           @input=${(e: Event) => {
             const value = (e.currentTarget as HTMLInputElement).valueAsNumber
@@ -248,10 +255,10 @@ export class Wf33Studio extends InstrumentPanel {
   }
 
   protected override render() {
-    return html`<article aria-label="WF-33 vector synthesizer">
+    return html`<article aria-label="${appTitles.wf33} vector synthesizer">
       <header>
         <div class="model">
-          <h1>WF-33<svg viewBox="0 0 184 35" aria-hidden="true">
+          <h1>${appTitles.wf33}<svg viewBox="0 0 184 35" aria-hidden="true">
             <g transform="translate(7 1) skewX(-10)" stroke="currentColor" fill="none" stroke-width="2">
               <path d="M1 1H11L14 23L20 1H31L37 23L40 1H50L43 32H31L25 13L20 32H8Z"/>
               <path d="M54 1H88V8H64V14H85V21H64V32H54Z"/>

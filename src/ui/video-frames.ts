@@ -47,6 +47,9 @@ export async function animationFromVideo(
       source,
       options,
       async (time, width, height) => {
+        // Each requested time is an absolute position in the original clip. Attach the
+        // listener before seeking, and wait until the decoder has replaced the old
+        // picture before reading the canvas. A repeated time already has its picture.
         if (video.currentTime !== time) {
           const seeked = waitForVideo(video, 'seeked', signal)
           video.currentTime = time

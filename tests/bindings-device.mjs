@@ -22,13 +22,75 @@ export async function checkFlightMirror(app, pad) {
   assert.equal(await app.evaluate(el => el.devices.state().routing?.app), 'PATHFINDER')
 }
 
+// Drive the real flight and editor from a single simulated adapter. The
+// toolbar fixture doesn't draw a frame, so mark the active camera as drawn.
+export async function checkBindingOwners(app, page) {
+  await app.evaluate(el => {
+    el.canvas = el.shadowRoot.querySelector('canvas')
+    el.lab.ready = true
+    el.lab.drawn = { sim: el.lab.sim }
+    el.connectInputs()
+    window.reads = 0
+    window.pad = { id: 'Test pad', index: 0, mapping: 'standard', connected: true, axes: [0, 0, 0, 0],
+      buttons: Array.from({length: 17}, () => ({ value: 0, pressed: false })) }
+    Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => {
+      window.reads++
+      return [window.pad]
+    } })
+  })
+  const pad = async (button, value) => {
+    const reads = await app.evaluate((el, [button, value]) => {
+      window.pad.buttons[button].value = value
+      window.reads = 0
+      el.readControls(el.lastInput + 50)
+      return window.reads
+    }, [button, value])
+    assert.equal(reads, 1)
+  }
+  await launcher(app).choose('pathfinder')
+  const flight = app.locator('studio-window#pathfinder pathfinder-studio')
+  await flight.getByRole('button', { name: 'Fly', exact: true }).click()
+  await pad(8, 0)
+  assert.equal(await flight.evaluate(el => el.pad.device.hasPad), true)
+  await checkFlightMirror(app, pad)
+  await page.keyboard.press('c')
+  assert.equal(await flight.evaluate(el => el.pad.testing), true)
+  await page.keyboard.down('r')
+  assert.equal(await app.evaluate(el => el.devices.level('key:r')), 0)
+  assert.equal(await flight.evaluate(el => el.pad.device.level('key:r')), 1)
+  await page.keyboard.up('r')
+  await page.keyboard.press('Escape')
+  assert.equal(await flight.evaluate(el => el.pad.testing), false)
+  await launcher(app).choose('bindings')
+  const editor = app.locator('studio-window#bindings bindings-studio')
+  const action = name => editor.getByRole('button', { name, exact: true }).click()
+  await action('Test')
+  await pad(8, 0)
+  await pad(8, 1)
+  assert.equal(await app.evaluate(el => el.devices.level('pad:b8')), 1)
+  await action('End test')
+  await pad(8, 1)
+  assert.equal(await flight.evaluate(el => !!el.flight.take), false)
+  await action('+ Learn')
+  await pad(8, 0)
+  await pad(8, 1)
+  assert.equal(await editor.evaluate(el => el.selected), 'pad:b8')
+  await pad(8, 1)
+  assert.equal(await flight.evaluate(el => !!el.flight.take), false)
+  await pad(8, 0)
+  await page.keyboard.press('r')
+  assert.equal(await flight.evaluate(el => !!el.flight.take), true)
+  await page.keyboard.press('Escape')
+  assert.equal(await flight.evaluate(el => !!el.flight.take), false)
+  await page.keyboard.press('Escape')
+  assert.equal(await app.evaluate(el => el.devices.monitor), undefined)
+}
+
 export async function checkBindings(app, page) {
   await app.evaluate(el => {
     el.canvas = el.shadowRoot.querySelector('canvas')
     el.lab.ready = true
-    window.addEventListener('keydown', el.key)
-    window.addEventListener('keyup', el.release)
-    window.addEventListener('blur', el.clearKeys)
+    el.connectInputs()
     window.pad = { id: 'Standard gamepad · test', index: 1, connected: true, mapping: 'standard', axes: [0, 0, 0, 0],
       buttons: Array.from({length: 17}, () => ({value: 0, pressed: false})) }
     Object.defineProperty(navigator, 'getGamepads', { configurable:true, value: () => [null, window.pad] })
@@ -44,6 +106,47 @@ export async function checkBindings(app, page) {
     }
   }, [buttons, axes, frames])
   const earned = (id) => app.evaluate((el, id) => !!el.achievements.progress.unlockedAt({ id }), id)
+  // Releases must reach the scene even when another shadow tree takes
+  // focus and consumes keyup. Composing a character must not hide the UI.
+  await app.evaluate(el => {
+    el.canvas.tabIndex = 0
+    el.canvas.focus()
+    const host = document.createElement('div')
+    host.id = 'key-focus'
+    el.shadowRoot.append(host)
+    const root = host.attachShadow({mode: 'open'})
+    root.innerHTML = '<button>Test button</button><input type="text"><input type="range">'
+    root.addEventListener('keyup', event => event.stopPropagation())
+  })
+  const focus = app.locator('#key-focus')
+  await page.keyboard.down('w')
+  assert.equal(await app.evaluate(el => el.devices.level('key:w')), 1)
+  await focus.getByRole('button').focus()
+  await page.keyboard.up('w')
+  await page.keyboard.down('w')
+  assert.equal(await app.evaluate(el => el.devices.level('key:w')), 1)
+  await page.keyboard.up('w')
+  assert.equal(await app.evaluate(el => el.devices.level('key:w')), 0)
+  const before = await sample()
+  await page.keyboard.press('Space')
+  assert.equal((await sample()).paused, before.paused)
+  await page.keyboard.down('w')
+  await focus.getByRole('textbox').focus()
+  assert.equal(await app.evaluate(el => el.devices.level('key:w')), 0)
+  await page.keyboard.up('w')
+  await page.keyboard.type('h')
+  assert.equal(await focus.getByRole('textbox').inputValue(), 'h')
+  await focus.getByRole('slider').focus()
+  await page.keyboard.press('ArrowLeft')
+  assert.equal(await focus.getByRole('slider').inputValue(), '49')
+  assert.equal(await app.evaluate(el => {
+    el.canvas.focus()
+    el.shadowRoot.querySelector('#key-focus').remove()
+    el.canvas.dispatchEvent(new KeyboardEvent('keydown', {
+      key:'h', bubbles:true, composed:true, cancelable:true, isComposing:true,
+    }))
+    return el.hiddenUI
+  }), false)
   const initial = await sample()
   assert.equal(await earned('pad-fly'), false)
   const mixer = app.locator('studio-window#mixer')
@@ -403,6 +506,7 @@ export async function checkBindings(app, page) {
   await shell.getByRole('button', {name:/^Close /}).first().click()
   assert.equal((await sample({0:1})).paused, !initial.paused)
   await sample()
+  await checkAppShortcuts(app, page, sample)
   await app.evaluate(() => Object.defineProperty(navigator, 'getGamepads', {
     value: () => { throw new DOMException('Blocked', 'SecurityError') },
   }))
@@ -410,4 +514,87 @@ export async function checkBindings(app, page) {
   await app.evaluate(el => { el.canvas.tabIndex = 0; el.canvas.focus() })
   await page.keyboard.press('Space')
   assert.equal((await sample()).paused, initial.paused)
+}
+
+async function checkAppShortcuts(app, page, sample) {
+  await launcher(app).choose('bindings')
+  const editor = app.locator('studio-window#bindings')
+  const ui = editor.locator('bindings-studio')
+  const click = name => ui.getByRole('button', { name, exact: true }).click()
+  await click('Keyboard')
+  await click('App shortcuts')
+  await click('+ Learn')
+  await page.keyboard.press('h')
+  await click('Assign H to Next cue')
+  assert.match(await ui.locator('.assignment').innerText(), /Next cue/)
+  assert.match(await ui.locator('.rack').innerText(), /Show \/ hide controls/)
+  assert.equal(await ui.getByRole('button', { name: 'Assign H to Previous cue' }).isDisabled(), true)
+  await click('Remove')
+  await click('Assign H to Next cue')
+  for (const [key, action] of [['j', 'Move cue earlier'], ['k', 'Move cue later'], ['p', 'Play from playhead']]) {
+    await click('+ Learn')
+    await page.keyboard.press(key)
+    await click(`Assign ${key.toUpperCase()} to ${action}`)
+  }
+  await click('+ Learn')
+  await sample()
+  await sample({ 0: 1 })
+  await sample()
+  await click('Assign A / Cross to Previous cue')
+  await click('Test')
+  await sample()
+  const { paused } = await sample({ 0: 1 })
+  await ui.locator('.matrix [data-live]').waitFor()
+  await sample()
+  await click('End test')
+  await editor.getByRole('button', { name: /^Close / }).first().click()
+  await launcher(app).choose('timeline')
+  const panel = app.locator('studio-window#timeline')
+  const tour = panel.locator('tour-editor')
+  const desk = tour.locator('.desk')
+  const cue = () => tour.evaluate(el => el.activeCue)
+  await desk.focus()
+  assert.equal(await cue(), 0)
+  await page.keyboard.down('h')
+  await page.keyboard.down('h')
+  await page.keyboard.up('h')
+  assert.equal(await cue(), 1)
+  assert.equal(await app.evaluate(el => el.hiddenUI), false)
+  const scenes = () => tour.evaluate(el => el.draft.cues.map(c => c.scene))
+  const original = await scenes()
+  await page.keyboard.press('j')
+  assert.equal(await cue(), 0)
+  assert.equal((await scenes())[0], original[1])
+  await page.keyboard.press('Control+z')
+  assert.equal(await cue(), 1)
+  assert.deepEqual(await scenes(), original)
+  await page.keyboard.press('k')
+  assert.equal(await cue(), 2)
+  assert.equal((await scenes())[2], original[1])
+  await page.keyboard.press('Control+z')
+  assert.deepEqual(await scenes(), original)
+  await tour.evaluate(el => {
+    el.offset = 1.5
+    el.addEventListener('play-tour-at', e => {
+      e.stopImmediatePropagation()
+      el.played = [e.detail.index, e.detail.offset]
+    }, { capture: true, once: true })
+  })
+  await page.keyboard.press('p')
+  assert.deepEqual(await tour.evaluate(el => el.played), [1, 1.5])
+  await tour.getByLabel('Tour name').focus()
+  await page.keyboard.press('h')
+  assert.equal(await cue(), 1)
+  await desk.focus()
+  await sample()
+  assert.equal((await sample({ 0: 1 })).paused, paused)
+  assert.equal(await cue(), 0)
+  await app.evaluate(el => el.canvas.focus())
+  assert.equal((await sample({ 0: 1 })).paused, paused)
+  await sample()
+  assert.equal((await sample({ 0: 1 })).paused, !paused)
+  await sample()
+  assert.equal((await sample({ 0: 1 })).paused, paused)
+  await sample()
+  await panel.getByRole('button', { name: /^Close / }).first().click()
 }

@@ -1,3 +1,4 @@
+import { appTitles } from '../app-titles'
 import { videoPreview } from './video-preview'
 import { digitalBadge } from './video-badges'
 import { appBanks } from './app-banks'
@@ -108,7 +109,7 @@ export class BashStudio extends InstrumentPanel {
     return html`<div class="deck" ?data-active=${active} @focusin=${this.revealFocus}>
       <header>
         <div class="brand">${wordmark}<span>Digital video mixer</span></div>
-        <preset-picker instant compact subject="Glitch & Bash" .bank=${appBanks.bash} .settings=${s}
+        <preset-picker instant compact subject=${appTitles.bash} .bank=${appBanks.bash} .settings=${s}
           .hint=${presetHint}
           @recipe-applied=${(event:CustomEvent<keyof typeof bashPrograms>)=>{
             const patch = bashPrograms[event.detail]
@@ -117,7 +118,7 @@ export class BashStudio extends InstrumentPanel {
             this.requestUpdate()
           }}></preset-picker>
         <div class="power">
-          <device-power field="bashBypass" label="Distortion" accessible="Glitch & Bash power · Distortion"
+          <device-power field="bashBypass" label="Distortion" accessible="${appTitles.bash} power · Distortion"
             .enabled=${!s.bashBypass} .hint=${powerHint}
             @power-change=${(e: CustomEvent<boolean>) => this.tune({ bashBypass: !e.detail })}></device-power>
           ${this.pin('bashBypass', 'Bypass Glitch & Bash')}

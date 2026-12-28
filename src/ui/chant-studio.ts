@@ -1,8 +1,10 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
+import { appTitles } from '../app-titles'
 import { GestureAxis } from './gesture-axis'
 import { observeSize } from './observe-size'
 import { appBanks } from './app-banks'
 import { html, type PropertyValues } from 'lit'
-import { chantStyle, chantStyles } from '../sim/chant-score'
+import { chantStyle } from '../sim/chant-score'
 import type { ChantReading } from '../sim/chant'
 import { monitorStatus } from './monitor-status'
 import type { VideoFeed } from '../gpu/video-monitor'
@@ -16,7 +18,6 @@ import { drawSinger } from './chant-mouth'
 import styles from './styles/chant-studio.css'
 
 const moonrise = 'data:image/svg+xml,' + encodeURIComponent(still)
-const melodies = chantStyles.map(style => style.name)
 const vowels = ['oo', 'oh', 'ah', 'eh', 'ee']
 const help = 'Slide across to change the vowel. Drag up or down on the waterfall or lips to transpose. The lower rail changes only the vowel. Use arrows for small steps or Escape to cancel a drag.'
 const pitchNames = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B']
@@ -212,7 +213,7 @@ export class ChantStudio extends InstrumentPanel {
     return html`
       <div class="pad" tabindex="0" role="group" aria-label="Vowel and register"
         aria-description=${`${help} Vowel centre ${centre}%, register ${this.own.audioChantRegister} semitones.`}
-        data-tip=${help} @keydown=${this.key} @pointerdown=${this.start} @pointermove=${this.move}
+        data-tip=${help} @keydown=${inputDispatcher.focused(this.key)} @pointerdown=${this.start} @pointermove=${this.move}
         @pointerup=${this.end} @pointercancel=${this.end} @lostpointercapture=${this.end}>
         <div class="hints">
           <span><b>↔</b> Drag vowel</span>
@@ -247,10 +248,10 @@ export class ChantStudio extends InstrumentPanel {
               <path d="M2 22Q24.5 10 47 22Q24.5 34 2 22ZM7 17L12 10L18 13L24.5 3L31 13L37 10L42 17M8 27L17 32L24.5 37L32 32L41 27"></path>
               <path d="M24.5 11V33M20 15V29M29 15V29M15.5 18V26M33.5 18V26" stroke-width="2"></path>
             </svg>
-            <strong>Chant</strong>
+            <strong>${appTitles.chant}</strong>
           </div>
           <span class="status" ?data-ready=${!blocked}>${blocked || `Tempo · ${Math.round(s.audioTempo)} BPM`}</span>
-          <preset-picker .scene=${this.scene} instant compact subject="Chant" .bank=${appBanks.chant} .settings=${this.own}></preset-picker>
+          <preset-picker .scene=${this.scene} instant compact subject=${appTitles.chant} .bank=${appBanks.chant} .settings=${this.own}></preset-picker>
         </header>
         <section class="performance" aria-label="Vocal performance">
           <div class="source">
@@ -265,7 +266,7 @@ export class ChantStudio extends InstrumentPanel {
         </section>
         <div class="console">
           <section class="phrase" aria-label="Phrase">
-            ${this.indexed('audioChantStyle', 'Chant melody', melodies)}
+            ${this.indexed('audioChantStyle', 'Chant melody')}
             <div class="music" data-tip="Pitch rises up the staff. Each bar lasts one note. The softer bars show the harmony.">
               ${this.score.graphic}
             </div>

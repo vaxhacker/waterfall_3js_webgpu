@@ -55,8 +55,8 @@ export async function checkSaver(page) {
     assert.equal(await count(), 0)
     assert.equal(await power.getAttribute('aria-checked'), 'false')
     assert.deepEqual(await host.evaluate(el => {
-      el.fields = [...el.shadowRoot.querySelectorAll('flow-slider')]
-      return [...el.fields.map(slider => slider.param), 'saverBypass'].sort()
+      el.fields = [...el.shadowRoot.querySelectorAll('flow-slider, precise-value[entry]')]
+      return [...el.fields.map(field => field.param), 'saverBypass'].sort()
     }), keys)
     await power.click()
     assert.equal(await count(), 1)
@@ -202,7 +202,7 @@ async function layout(host) {
   const issues = await host.evaluate(async el => {
     const bad = []
     const root = el.shadowRoot
-    const check = [el, ...root.querySelectorAll('.desktop,.mast,.body,.pane,.editor,.bar,.status,.list,footer,flow-slider')]
+    const check = [el, ...root.querySelectorAll('.desktop,.mast,.body,.pane,.editor,.bar,.status,.list,footer,flow-slider,.number-entry')]
     const pieces = [...root.querySelectorAll('.power,.programs,.controls,.monitor')]
     for (const width of [900, 796, 795, 742, 741, 650, 585, 584, 461, 460, 390, 320, 280, 245]) {
       el.style.width = `${width}px`

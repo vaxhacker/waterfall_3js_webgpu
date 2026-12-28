@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { arrangeItem, sequenceSteps } from './sequence-controls'
 import { durationInput } from './duration-input'
 import { editButtons } from './edit-buttons'
@@ -331,10 +332,21 @@ export class TourEditor extends LitElement {
       this.refreshPath()
     }
   }
+  private unregisterInputs?: () => void
   override connectedCallback() {
     super.connectedCallback()
     // A closed window keeps its editor, so go on listening.
     if (!this.preview) {
+      const step = (direction: number) => {
+        const index = this.activeCue + direction
+        if (this.draft.cues[index]) this.select({ index, offset: 0 })
+      }
+      this.unregisterInputs = inputDispatcher.registerApp(this, 'timeline', {
+        previous: () => step(-1), next: () => step(1),
+        earlier: () => this.move(this.activeCue, this.activeCue - 1),
+        later: () => this.move(this.activeCue, this.activeCue + 1),
+        play: () => this.run('play-tour', { index: this.activeCue, offset: this.offset }),
+      }, () => this.json === null && !this.gesture && !this.preview && this.checkVisibility())
       pathChanges.addEventListener('change', this.syncPaths)
       this.syncPaths()
       window.addEventListener('pagehide', this.keepDraft)
@@ -382,6 +394,7 @@ export class TourEditor extends LitElement {
     }
   }
   override disconnectedCallback() {
+    this.unregisterInputs?.()
     pathChanges.removeEventListener('change', this.syncPaths)
     this.fileRevision++
     this.finish()
@@ -835,6 +848,7 @@ export class TourEditor extends LitElement {
         this.history(!e.shiftKey)
       }
     } else if (isRange(field) && /^(Arrow|Page|Home|End)/.test(e.key)) this.begin() // Until the key is up, a held arrow is one step.
+    else inputDispatcher.appKey(e)
     // Focused editor controls own arrows and shortcuts. A cursor operation
     // must never skip a live scene or start the simulator.
     e.stopPropagation()
@@ -842,8 +856,8 @@ export class TourEditor extends LitElement {
   protected override render() {
     const { draft } = this
     const count = draft.cues.length
-    return html`<div class="desk" tabindex="-1" @keydown=${this.key}
-      @keyup=${(e: KeyboardEvent) => { if (!this.sliding && isRange(e.composedPath()[0])) this.finish() }}
+    return html`<div class="desk" tabindex="-1" @keydown=${inputDispatcher.focused(this.key)}
+      @keyup=${inputDispatcher.focused((e: KeyboardEvent) => { if (!this.sliding && isRange(e.composedPath()[0])) this.finish() })}
       @pointerdown=${this.press}
       @pointerup=${() => this.release()} @pointercancel=${() => this.release(true)}
       @focusout=${() => this.release()}>

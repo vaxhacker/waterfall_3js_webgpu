@@ -14,15 +14,22 @@ function lipTable(open: number, compression: number) {
       const t = j / 256
       const aperture = Math.sin(Math.PI * t) * (0.48 + t)
       const flow = aperture / (1 + compression * aperture)
+      // Setting t = 1 at closure makes the phase there zero for every harmonic.
+      // Changing open stretches the time before that common instant.
       const angle = (t - 1) * open * n * 2 * Math.PI
       sine += flow * Math.sin(angle)
       cosine += flow * Math.cos(angle)
     }
     const radiation = n / Math.hypot(1, n / 40) / (1 + (n / 65) ** 6)
+    // Differentiating A cos(nθ) + B sin(nθ) gives nB cos(nθ) − nA sin(nθ). This
+    // swaps the coefficients and reverses one sign. radiation supplies the n
+    // factor with a taper at high harmonics.
     real[n] = sine * radiation
     imag[n] = -cosine * radiation
     power += (sine ** 2 + cosine ** 2) * radiation ** 2
   }
+  // Over a full cycle each sine or cosine contributes half its squared
+  // coefficient. A coefficient sum of squares of .5 therefore gives RMS √.25 = .5.
   const scale = Math.sqrt(0.5 / power)
   return { real: real.map(x => x * scale), imag: imag.map(x => x * scale) }
 }
@@ -181,6 +188,9 @@ export const createDidgeridoo: VoiceBuilder = (nodes, destination) => {
         tuned = true
       }
       set(pitch.offset, hz, 0.025)
+      // The two full tables have correlation ρ ≈ .738 over a cycle. At halfway,
+      // the RMS before filtering is .5·√((1+ρ)/2) ≈ .466. The cross term matters
+      // because both waves start together.
       set(round, 1 - lips, 0.018)
       set(tight, lips, 0.018)
       set(growl.gain, 0.008 * s.audioDidgeridooVoice, 0.025)

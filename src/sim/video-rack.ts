@@ -9,6 +9,9 @@ export const rackModules = [
   ['Lattice', 'rackCarrier', 'rackPitch', 'rackPatternOff'],
   ['Reprise', 'rackReturn', 'rackSpin', 'rackLoopOff'],
 ] as const
+// videoUniforms sends the index to videoRackFS as g.rack.y. Changing the order also
+// changes the meaning of saved rackWire values. Wire 6 additionally needs the renderer
+// to produce the water coverage textures.
 export const rackWires = [
   ['Through', 'The signal passes through each active circuit in turn.'],
   ['Cross colour', 'Fine detail leaks into the colour decoder.'],
@@ -144,6 +147,8 @@ export function rackProgram(index: number) {
 }
 export const riftActive = (s: Settings) => !s.rackBypass && s.rackMix > 0 && !s.rackRiftOff && s.rackLift > 0
 
+// Zeroed controls in videoUniforms usually allow the rack pass to be skipped. RIFT
+// still needs its output even when every other module is off.
 export const rackActive = (s: Settings) =>
   !s.rackBypass &&
   s.rackMix > 0 &&

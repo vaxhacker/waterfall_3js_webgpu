@@ -41,6 +41,10 @@ export function createFieldPlayer(nodes: VoiceNodes, shelf: FieldLibrary, field:
 
   function connect(index: number, clip: FieldClip) {
     const region = fieldRegion(settings)
+    // Each multiplier is one beyond the largest value of the next control. The
+    // remainder modulo 51 recovers release. Dividing out that digit exposes
+    // attack, then end in base 101 and start in base 100. Identical keys can share
+    // the same playback clock.
     const key = (((index * 100 + region.start) * 101 + region.end) * 51 + region.attack) * 51 + region.release
     if (feed?.player.key === key) return
     const previous = feed
@@ -68,6 +72,9 @@ export function createFieldPlayer(nodes: VoiceNodes, shelf: FieldLibrary, field:
     const ticket = shelf.request(index)
     request = ticket
     ready = ticket.ready.then(async clip => {
+      // Two decks can share the decode, so this request can lose ownership while the
+      // audio is still loading. Check again after the fallback await before connecting
+      // a result to this deck.
       if (ticket !== request || closed) return
       if (!clip && index) {
         failed = true

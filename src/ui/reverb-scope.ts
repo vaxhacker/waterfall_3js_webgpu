@@ -25,15 +25,21 @@ function preview(s: Timing, delay: number, area?: AreaResponse) {
   const ir = silhouettes[index]
   if (!ir) return html`<span>Impulse preview unavailable</span>`
   const stretch = ir.seconds * Math.round(s.audioSize) / 100
+  // At 200% an 8 s response spans 16 s. Clipping that drawing at 12 s keeps a
+  // feature originally at 4 s at the correct 8 s mark.
   const length = Math.min(stretch, Math.max(12, ir.seconds))
   const mix = s.audioArea / 100
   const taps = area?.taps.filter((tap) => tap.gain > 0) ?? []
   const tail = Math.max(s.audioTail, mix * (area?.decay ?? 0))
   const end = delay + Math.max(0.1, mix === 1 ? 0 : length, tail, ...taps.map((tap) => tap.delay))
   const scale = end <= 0.5 ? 0.01 : end <= 4 ? 0.05 : end <= 12 ? 0.25 : 1
+  // Round a quarter of the end time up to a multiple of scale. A 3.1 s end lands
+  // at x = 387.5 on four 100-unit divisions of .8 s each.
   const step = Math.ceil(end / (4 * scale)) * scale
   const x = (time: number) => 100 * time / step
   const start = x(delay)
+  // A straight 60 dB drop corresponds to amplitude 10^(−3t/tail) after the delay.
+  // Halfway down the guide the amplitude is about .0316 of the start.
   const guide = `M${start} 0L${x(delay + tail)} 60`
   const name = mix === 1 ? 'Scene' : rooms[index]?.name ?? 'Impulse'
   const readout = mix === 1

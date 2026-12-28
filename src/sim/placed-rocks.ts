@@ -1,3 +1,4 @@
+import { hasGorge } from './basalt-gorge'
 import { settingGroup } from './setting-group'
 import { boulderShapes, type BoulderShape } from './boulder-shapes'
 import { readLetters, writeLetters } from './letters'
@@ -61,6 +62,7 @@ export function rockBlocked(s: Settings) {
   if (s.space !== 'Gorge' || s.pattern !== 'None') return 'This world has no gorge, so boulders have nowhere to stand.'
   if (s.region === 'Power station') return 'The power station takes the place of the falls here, so boulders can’t stand under them.'
   if (s.riverEnabled) return 'Upstream river is on, and its falls don’t break on boulders yet.'
+  if (hasGorge(s)) return 'The falls of the Basalt gorge follow the rock of their own land and don’t break on boulders yet.'
   if (s.hardFloor) return 'Hard floor is on, and falls onto it don’t break on boulders yet.'
   if (slides(s)) return 'Slope is on under Waterfall Designer → Rock, and water that runs down rock doesn’t break on boulders yet.'
   if (s.fallDirection <= 0) return 'The water isn’t falling here, so it can’t break on boulders.'

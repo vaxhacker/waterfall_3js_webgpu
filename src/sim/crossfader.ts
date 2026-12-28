@@ -346,7 +346,13 @@ export class Crossfader {
   private glide(target: number, dt: number) {
     const delta = this.phase - target
     if (this.glideMs && delta !== 0) {
+      // For error x = phase − target, x″ + 2ωx′ + ω²x = 0 has a repeated root −ω.
+      // Hence x(t) = [x₀ + (v₀ + ωx₀)t] exp(−ωt). From rest, (1 + u) exp(−u) = .05
+      // at u = ωt ≈ 4.7438645. Dividing by glideMs/1000 gives ω in s⁻¹.
       const omega = 4743.8645 / this.glideMs
+      // Equal signs for v and x mean motion away from the target. Otherwise each
+      // frame inherits both x and x′. From rest at 0 heading to 1, a single 110 ms
+      // step and eleven 10 ms steps both reach .950000 at the default glide.
       const v = this.rate * delta > 0 ? 0 : this.rate
       const pull = v + omega * delta
       const decay = Math.exp(-omega * dt)
@@ -390,6 +396,9 @@ export class Crossfader {
     const beat = this.switcher?.beats && this.readBeat?.()
     this.passTempo = beat && Number.isFinite(beat.tempo) && beat.tempo > 0 ? beat.tempo : 0
     if (beat && this.passTempo && Number.isFinite(beat.tick)) {
+      // Four sixteenths per beat gives 60/(4 BPM) seconds per tick. From tick 6.5
+      // at 120 BPM the wait to tick 8 is 187.5 ms. At 8 itself the outer remainder
+      // makes it zero.
       const sixteenths = (4 - (beat.tick % 4)) % 4
       this.waitSeconds = sixteenths * 15 / this.passTempo
     }
@@ -408,6 +417,7 @@ export class Crossfader {
       this.waitSeconds -= delay
       if (this.waiting) return false
       this.beginPass()
+      // With a wait of 187.5 ms, a 200 ms frame still contains 12.5 ms of travel.
       dt -= delay
     }
     if (this.destination !== undefined) {

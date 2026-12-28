@@ -1,3 +1,4 @@
+import { appTitles } from '../../app-titles'
 import { html, LitElement, nothing } from 'lit'
 import styles from '../styles/encascada-mark.css'
 
@@ -17,7 +18,7 @@ export class EncascadaMark extends LitElement {
     this.named = this.flowing = false
   }
   protected override render() {
-    return html`<svg viewBox="0 0 64 64" role=${this.named ? 'presentation' : 'img'} aria-label=${this.named ? nothing : 'Encascada'} xmlns="http://www.w3.org/2000/svg">
+    return html`<svg viewBox="0 0 64 64" role=${this.named ? 'presentation' : 'img'} aria-label=${this.named ? nothing : appTitles.encascada} xmlns="http://www.w3.org/2000/svg">
       <defs>
         <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#17616a"/><stop offset="1" stop-color="#062630"/></linearGradient>
         <linearGradient id="water" x2="0" y2="1"><stop stop-color="#e9fff8"/><stop offset="1" stop-color="#62cfd0"/></linearGradient>

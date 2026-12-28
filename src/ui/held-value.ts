@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import type { LitElement, ReactiveController, ReactiveControllerHost } from 'lit'
 import type { SettingHold } from '../sim/drivers'
 import type { Parameter } from '../sim/settings'
@@ -101,9 +102,9 @@ export class HeldValue implements ReactiveController {
     if (signal.aborted) return false
     this.keys.add(key)
     event.currentTarget?.addEventListener('blur', this.end, { signal })
-    addEventListener('keyup', up => {
+    inputDispatcher.register('release', up => {
       if (this.keys.delete(up.key) && !this.keys.size) this.end()
-    }, { capture: true, signal })
+    }, signal)
     return true
   }
 

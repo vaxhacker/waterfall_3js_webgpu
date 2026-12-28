@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../../controls/input-dispatcher'
 import { html, LitElement, svg } from 'lit'
 import { emit } from '../events'
 import focus from '../styles/focus.css'
@@ -71,7 +72,7 @@ export class ColumnChart extends LitElement {
           viewBox=${`0 0 ${box.width} ${box.height}`} tabindex="0" role="slider"
           aria-label=${this.label} aria-valuemin="1" aria-valuemax=${columns.length} aria-valuenow=${chosen + 1} aria-valuetext=${`${now.name}, ${now.text}`}
           data-tip="Click a column, or use the arrow keys, to choose it"
-          @pointerdown=${this.point} @pointermove=${this.point} @keydown=${this.key}
+          @pointerdown=${this.point} @pointermove=${this.point} @keydown=${inputDispatcher.focused(this.key)}
         >
           <rect x=${box.left} y=${box.top} width=${right - box.left} height=${foot - box.top} class="area" />
           ${marks.map(({ at, label }) => svg`<path class="grid" d=${`M${box.left} ${y(at)}H${right}`} /><text class="left" x=${box.left - 5} y=${y(at) + 4}>${label}</text>`)}

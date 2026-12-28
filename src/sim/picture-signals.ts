@@ -76,12 +76,17 @@ export class PictureSignals {
       if (!first) change += Math.max(Math.abs(r - this.previous[i]!),
         Math.abs(g - this.previous[i + 1]!), Math.abs(b - this.previous[i + 2]!))
       if (!c) continue
+      // The shorter arc puts pure red 1° from a 359° target. With a 10° band a
+      // solid red field scores .9. A pink field (255,127,127) has the same hue but
+      // scores .9 × 128/255 because only the chroma contributes.
       const angle = Math.abs((hue(r, g, b, hi, c) + 540 - s.pictureHue) % 360 - 180)
       match += c * Math.max(0, 1 - angle / s.pictureBand)
     }
     this.previous.set(pixels)
     this.aspect = aspect
     this.revision++
+    // Each cell contributes at most 255 to each sum. Normalize by cell count as well as
+    // byte range so resizing a window over a uniform patch leaves its level alone.
     const scale = 1 / (255 * w * h)
     this.values.set([light * scale, chroma * scale, warm * scale, change * scale, match * scale])
     this.age = 0

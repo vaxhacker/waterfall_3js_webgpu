@@ -952,17 +952,24 @@ test('undo takes back an edit made in a tour, and ends the tour there', () => {
   assert.equal(app.base.mist, 37)
 })
 
-test('a drag during a blend is one step, without what the tour moved meanwhile', () => {
+test('a drag during a blend is one step, without what the tour moved meanwhile', (t) => {
   const app = start(stops('Soft morph'))
   app.run(5)
   const { size } = app.history
   const from = app.base.mist
+  // Keep the pointer down even if a frame takes longer than the pause between edits.
+  let now = Date.now()
+  t.mock.method(Date, 'now', () => now)
+  const { gesture } = app.shell.edits
+  gesture.pointers.add(1)
   const hand = app.grab('mist')
   for (const value of [60, 64, 68]) {
     hand.move(value)
     app.run(0.2)
+    now += 1500
   }
   hand.release()
+  gesture.pointers.delete(1)
   assert.equal(app.history.size, size + 2)
   const step = app.history.step(app.history.line.at)
   assert.deepEqual([step.before, step.after], [{ mist: from }, { mist: 68 }])

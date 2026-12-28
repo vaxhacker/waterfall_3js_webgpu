@@ -7,6 +7,8 @@
 // The sheet keeps the width of the whole river until it tears. What is left of
 // the water, which arrivalFlow has elsewhere, would draw it in to a cord.
 fn arrivalFlow(travel: f32) -> f32 {
+  // The 16 samples span 15 intervals including both ends. Quotient and remainder
+  // by 4 pick a vec4 and its channel. At full travel both reads land on sample 15.
   let u = sat(travel) * 15.;
   let i = u32(u);
   let j = min(15u, i + 1u);
@@ -64,6 +66,9 @@ fn boilThread(r: Ribbon, uv: vec2f, footprint: f32) -> BoilThread {
     );
   let own = 1.5 * (lane - .5) + .55 * (bundle - .5);
   // Not all of it boils with a low amount, and then whole lanes stay as they are.
+  // The lane threshold runs from 0 to 1. Moving the centre from −0.12 to 1.12
+  // covers the whole range plus both soft edges, hence the factor 1.24. At half
+  // boil an average lane and bundle give exactly half strength.
   let goes = smoothstep(-.12, .12, 1.24 * g.boil.x - .12 - sat(.5 + 1.3 * (lane - .5) + .5 * (bundle - .5)));
   let gone = goes * (u + .62 * own);
   let body = .5 + .75 * (strand - .5) + .42 * (bubble - .5) + .5 * (bundle - .5);

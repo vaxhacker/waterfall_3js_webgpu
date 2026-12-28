@@ -715,7 +715,7 @@ test('scenes that share a mesh share the parts it is drawn with', () => {
       parts.set(key, own)
     }
   }
-  assert.deepEqual([...new Set(parts.values())].sort(), ['', 'lake', 'lake,objects', 'objects'])
+  assert.deepEqual([...new Set(parts.values())].sort(), ['', 'gorge', 'gorge,objects', 'lake', 'lake,objects', 'objects'])
 })
 
 test('water that rises over a station or at a lake cliff waits for the wet stone of that land', async () => {

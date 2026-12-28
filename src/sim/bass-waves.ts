@@ -25,7 +25,10 @@ export const bassWaves = [
     65, 76, 55, 92, 53, 135, 59, 204, 65, 478, 43, 67, 7, 37, 2, 22,
     2, 16, 3, 12, 3, 8, 3, 5, 3, 4, 2, 3, 2, 2, 2, 1,
   ] },
+  { label: 'TWIN', source: 'Twin VCO' },
 ] as const
+// Wave numbers are saved in scenes. Appending a new stop must leave TWIN at 6.
+export const twinWave = bassWaves.findIndex(wave => wave.label === 'TWIN')
 
 export function bassWaveIndex(value: number) {
   const index = Math.round(value)
@@ -51,6 +54,11 @@ export function setBassWave(carrier: OscillatorNode, value: number, soft = false
   let table = bank[index]
   if (!table) {
     // Match the energy of the stock saw before filtering. No DC or recorded phase.
+    // Different integer harmonics are orthogonal over one period. Each sine
+    // contributes half its squared amplitude to mean square, so RMS =
+    // ‖coefficients‖₂/√2 ≈ .552 with all partials present. At 150 Hz in 48 kHz
+    // Chrome the four tables gave that RMS but peaks from 1.23 to 2.32 before
+    // filtering. When high notes lose upper partials their RMS levels diverge.
     const scale = -0.78 / Math.hypot(...wave.harmonics)
     const sine = new Float32Array(wave.harmonics.length + 1)
     wave.harmonics.forEach((strength, i) => { sine[i + 1] = strength * scale })

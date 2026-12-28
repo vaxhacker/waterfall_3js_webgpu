@@ -13,6 +13,8 @@ type TailDesign = Pick<PanFordDesign,
 const shapeOf = (s: TailDesign): TailShape => ({
   spring: s.audioPanFordTail >= 0.5,
   decay: s.audioPanFordTailDecay,
+  // Damping covers 5200 to 416 Hz in equal ratios. Halfway is the geometric mean,
+  // about 1471 Hz.
   damp: 5200 * 0.08 ** (s.audioPanFordDamp / 100),
   time: returnSeconds(s, s.audioTempo),
 })
@@ -128,6 +130,9 @@ export function createTail(nodes: VoiceNodes, from: AudioNode, to: AudioNode) {
       if (s.audioPanFord > 0) fed = now
       // By then the last repeat is 90 dB down.
       const over = now - fed > 1.5 * shape.decay + (shape.spring ? shape.time : 0.2)
+      // The spring can retune by less than a quarter octave in either direction.
+      // From 1 s to 1.18 s keeps the same spring. At 1.19 s the ratio crosses
+      // 2^(.25) and the room starts fresh.
       if (room && (over || !room.fits(shape))) clear()
       // With Volume at zero the last echo rings out.
       if (!room && s.audioPanFord > 0 && mix > 0) room = createRoom(nodes, from, to, shape, mix)

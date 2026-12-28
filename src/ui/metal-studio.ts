@@ -1,3 +1,5 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
+import { appTitles } from '../app-titles'
 import { appBanks } from './app-banks'
 import { channelIndicator } from './channel-indicator'
 import { channelStatus } from './channel-status'
@@ -164,7 +166,7 @@ export class MetalStudio extends InstrumentPanel {
             @touchstart=${(e: TouchEvent) => e.preventDefault()}
             @pointerdown=${this.begin} @pointermove=${this.move} @pointerup=${this.release}
             @pointercancel=${this.release} @lostpointercapture=${this.release} @blur=${this.release}
-            @keydown=${(e: KeyboardEvent) => { this.manual.begin(e, 'audioMetalDepth', base); this.release(e) }} @dblclick=${() => this.depth(metalDials.defaults.audioMetalDepth)}
+            @keydown=${inputDispatcher.focused((e: KeyboardEvent) => { this.manual.begin(e, 'audioMetalDepth', base); this.release(e) })} @dblclick=${() => this.depth(metalDials.defaults.audioMetalDepth)}
             @input=${(e: Event) => this.depth((e.target as HTMLInputElement).valueAsNumber)}/>
         </div>
         <div class="ticks" aria-hidden="true"><span>0</span><span>1</span><span>2</span><span>3 s</span></div>
@@ -200,9 +202,9 @@ export class MetalStudio extends InstrumentPanel {
     const period = s.audioMetalDepth ? `${(1 / s.audioMetalRate).toFixed(2)} s cycle` : 'Raise depth'
     const focus = s.audioMetalFocus < 2 ? 'Broad hiss' : s.audioMetalFocus < 6 ? 'Focused' : 'Narrow band'
     const carrier = `${Math.round(s.audioMetalRatio * s.audioRoot)} Hz`
-    return html`<article aria-label="Metal">
+    return html`<article aria-label=${appTitles.metal}>
       <header>
-        <h2 aria-label="Metal">${logo}</h2>
+        <h2 aria-label=${appTitles.metal}>${logo}</h2>
         <span>Ring-modulated noise</span>
         <preset-picker .scene=${this.scene} instant compact subject="Metal tone" .bank=${appBanks.metal}
           .settings=${this.authored} .hint=${presetTip}></preset-picker>

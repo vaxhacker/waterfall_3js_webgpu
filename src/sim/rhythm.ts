@@ -141,6 +141,10 @@ export function euclideanHit(
   step: number,
   { steps, pulses, rotation }: Pick<Pattern, 'steps' | 'pulses' | 'rotation'>,
 ) {
+  // When adding p wraps the accumulator past the end of the ring, its new
+  // remainder is below p. Thus hit(i) = floor(ip/n) − floor((i−1)p/n). The terms
+  // cancel in pairs over a turn and leave p hits even if p and n share a factor.
+  // The second modulo also wraps steps before the rotation.
   const local = (((step - rotation) % steps) + steps) % steps
   return (local * pulses) % steps < pulses
 }

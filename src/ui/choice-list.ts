@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { html, LitElement, nothing, type PropertyValues } from 'lit'
 import { emit } from './events'
 import { glyph, type Glyph } from './console-glyphs'
@@ -76,7 +77,7 @@ export class ChoiceList extends LitElement {
   }
   protected override render() {
     const { pages, page } = this, first = Number.isFinite(this.size) ? page * this.size : 0, shown = this.choices.slice(first, first + this.size)
-    return html`<div class="choices" role="group" aria-label=${this.label || nothing} @keydown=${this.key}>
+    return html`<div class="choices" role="group" aria-label=${this.label || nothing} @keydown=${inputDispatcher.focused(this.key)}>
         ${shown.map(choice => {
           const chosen = choice.id === this.selected, { id, label, on } = choice
           const pick = html`<button type="button" class="lit" data-id=${id} ?data-entry=${chosen} aria-pressed=${chosen} ?disabled=${choice.disabled}

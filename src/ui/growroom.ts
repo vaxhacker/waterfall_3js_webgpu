@@ -1,3 +1,4 @@
+import { appTitles } from '../app-titles'
 import { html, nothing, type PropertyValues } from 'lit'
 import { controls, type Parameter, type Settings } from '../sim/settings'
 import { hempForms, plantLayouts } from '../sim/scenery'
@@ -82,9 +83,9 @@ export class GrowroomStudio extends InstrumentPanel {
     const tones = (tone: (light: number) => Ink) => Array.from({ length: 11 }, (_, i) => css(tone(i / 10)))
     const bank = !s.foliage ? 'Vegetation off' : !live.hemp ? 'No hemp at 0%' : 'Bank preview'
     const locked = classic ? 'Fixed by Classic fans' : !s.hempFlower && !s.routes.hempFlower ? 'Sheen off · no flowers' : null
-    return html`<article aria-label="Growroom">
+    return html`<article aria-label=${appTitles.growroom}>
       <header>
-        <h2><hemp-mark></hemp-mark>Growroom</h2>
+        <h2><hemp-mark></hemp-mark>${appTitles.growroom}</h2>
         <div class="master">
           <device-power field="foliage" label="Vegetation" .enabled=${s.foliage} hint="Show bank plants, vines and evergreens. Palms have a separate count."
             @power-change=${(e: CustomEvent<boolean>) => this.tune({ foliage: e.detail })}></device-power>

@@ -7,6 +7,7 @@ import { fieldKey } from './field'
 
 export const landscapeBytes = (value: LandscapeData) =>
   value.vertices.buffer.byteLength + value.terrain.heights.byteLength + value.field.values.byteLength +
+  (value.terrain.channelSolid?.byteLength ?? 0) + (value.terrain.channelRocks?.byteLength ?? 0) +
   value.architecture.bounds.byteLength + (value.terrain.face?.byteLength ?? 0) +
   (value.terrain.footing?.byteLength ?? 0) + (value.terrain.vines?.data.byteLength ?? 0)
 

@@ -1,4 +1,6 @@
+import { hasGorge } from './basalt-gorge'
 import { defineDials } from './dials'
+import { gorgeImpact } from './gorge-flow'
 import { slides } from './rock-slide'
 import { slideLanding } from './slide-flow'
 import type { Settings } from './settings'
@@ -741,8 +743,17 @@ export const foamRecipes = recipesFor(foamKeys, [
 // the impact axes and compress the span with the same bounded z travel.
 export function landingShape(s: Settings, shape = designerUniforms(s)) {
   if (slides(s)) return slideLanding(s)
+  if (hasGorge(s)) {
+    // The lower fall lands here at any flow. The last number stays above 0,
+    // which would mean water that runs down a slide.
+    const [half, step] = gorgeImpact(s)
+    return [half, 0, 0, step, 1, 0, s.impactWidth, 0.0001] as const
+  }
   const mix = shape[0]
   const turn = shape[6] * Math.PI * 2
+  // Blending the two direction vectors also changes width. For weight m and turn
+  // θ, the squared length is 1 − 4m(1−m)sin²(θ/2). A half turn at m = ½ cancels
+  // the span and leaves no direction to normalize.
   const dx = 1 + mix * (Math.cos(turn) - 1)
   const dz = mix * Math.sin(turn)
   const length = Math.hypot(dx, dz)
@@ -871,6 +882,8 @@ export function sheetGrid(s: Settings, miniature = false, dense = false) {
   if (miniature) return 32
   const base = s.quality === 'Low' ? 44 : s.quality === 'High' ? 88 : dense ? 228 : 152
   const cap = s.quality === 'Low' ? 44 : s.quality === 'High' ? 152 : dense ? 456 : 304
+  // Rate steps are ¼ of the base. Rounding the half-count keeps the grid even. On
+  // High the last two rates both give 152, leaving six sizes.
   const rate = Math.min(8, Math.max(2, Math.round(s.sheetTessellation * 4)))
   return Math.min(cap, Math.round((base * rate) / 8) * 2)
 }

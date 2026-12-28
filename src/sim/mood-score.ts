@@ -5,6 +5,8 @@ import type { SoundScene } from './soundscape'
 import { soundOf, wfLayerKeys } from './wf2080-design'
 import { wfSteps } from './wf2080-score'
 
+// Each bit represents a pitch class. JS keeps the sign of a remainder, so −1 needs
+// the second wrap to share bit 11 with +11 and +23.
 const bit = (step: number) => 1 << ((Math.round(step) % 12 + 12) % 12)
 
 /** Read the existing score, never the sound of the recording. One reader per
@@ -37,6 +39,9 @@ export function moodScore() {
         let mask = bit(fit(stack[1]))
         for (let i = 4; i < stack.length; i++) mask |= bit(fit(stack[i]!))
         if (bass) mask |= bit(base)
+        // Subtracting one flips the lowest set bit and the zeros below it. AND
+        // clears exactly that bit. A stack of several octaves of the same note
+        // leaves zero.
         if (mask & (mask - 1)) return mask
       }
     }
@@ -54,6 +59,8 @@ export function moodScore() {
     if (!s.audioCarrier) return heard
     // The two oscillators form a single voice. Fit its centre, keeping the
     // original beat offset in Hz and the continuous sweep on either side.
+    // Each doubling adds 12 semitones, so 12 log₂(f / root) puts the dial on the
+    // same scale as the chord. Halfway between notes is their geometric mean.
     const step = chordStep(heard, Math.round(12 * Math.log2(s.audioCarrierHz / s.audioRoot)))
     let hz = s.audioRoot * 2 ** (step / 12)
     // At either end of the dial the nearest chord tone can be just

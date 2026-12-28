@@ -128,6 +128,9 @@ export function switchSeconds({ beats }: Switcher, seconds: number, tempo: numbe
 
 /** The numbers of the shader, in its order. */
 export function switcherUniforms(s: Switcher, progress: number, aspect: number) {
+  // Border hue runs around six 60° sectors. The same ramp shifted by two sectors per
+  // channel gives RGB, with white at zero tint. The chroma key instead needs a unit
+  // direction for the projection in keyed() in switcher.wgsl.
   const tint = s.borderTint / 100, hue = s.borderHue / 60
   const channel = (offset: number) => {
     const k = (offset + hue) % 6

@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { html, LitElement, nothing } from 'lit'
 import { achievementById, achievements, playtests, categoryHue, type Achievement } from '../achievements/catalog'
 import { ProgressController } from '../achievements/progress'
@@ -142,11 +143,11 @@ export class AchievementsBrowser extends LitElement {
     return html`<div class="tools">
       <search-field label="Search achievements" .value=${this.query}
         hint="Search names, tasks and the lore you have unlocked. Down arrow goes to the list. Escape clears."
-        @keydown=${(e: KeyboardEvent) => {
+        @keydown=${inputDispatcher.focused((e: KeyboardEvent) => {
           if (e.key !== 'ArrowDown') return
           e.preventDefault()
           this.renderRoot.querySelector<RecordList>('record-list')?.focus()
-        }}
+        })}
         @search-change=${(e: CustomEvent<string>) => (this.query = e.detail)}></search-field>
       <button type="button" @click=${() => this.report()}>Playtest summary</button>
       <select aria-label="Sort achievements" @change=${(e: Event) => (this.order = (e.currentTarget as HTMLSelectElement).value as Order)}>

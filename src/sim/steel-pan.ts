@@ -12,6 +12,9 @@ const tau = 2 * Math.PI
 export function ringSteel(samples: Float32Array, rate: number, hz: number, velocity: number, s: AudioDesign) {
   const tip = s.audioSteelMallet / 100
   const force = velocity * (0.38 + 0.62 * tip)
+  // With no coupling, exp(−ln(1000)/N) applied N times leaves .001 of the initial
+  // amplitude. The octave and twelfth lose 85.2 and 129.6 dB over the same span,
+  // before the final fade.
   const damping = Math.log(1000) / samples.length
   const w = tau * hz / rate
   const octave = w * (2.007 + 0.002 * Math.sin(hz * 0.31))
@@ -53,6 +56,10 @@ export function ringSteel(samples: Float32Array, rate: number, hz: number, veloc
 
     // With A=a+ib, B=c+id and C=e+if the two resonant products are
     // A² → B and AB → C. Integrate their slow exchange before rotating.
+    // Write v = (a,b,c,d,e,f) and Δ for this update alone. The products pair off
+    // so v·Δ = 0. Thus |v+Δ|² − |v|² = |Δ|². The exchange has a small positive
+    // energy error before damping. Doubling the sample rate halves g and h and
+    // quarters this error for the same starting state.
     const ar = a - g * (a * c + b * d) - h * (c * e + d * f)
     const ai = b - g * (a * d - b * c) - h * (c * f - d * e)
     const br = c + g * (a * a - b * b) - h * (a * e + b * f)
@@ -82,10 +89,15 @@ function phraseCentre(s: AudioDesign, start: number) {
     if (!hit) continue
     const note = soundingNote(s, hit.note)
     const angle = position(note) * Math.PI / 2
+    // Velocity sets amplitude and higher fields ring for less time. Estimate each
+    // hit's energy as amplitude² × relative duration.
     const energy = hit.velocity ** 2 * 2 ** (-note / 36)
     across += energy * Math.sin(angle)
     forward += energy * Math.cos(angle)
   }
+  // Subtracting the angle of the sum rotates the weighted sine total to zero. This
+  // balances the modelled left and right energies. A plain mean of the pan values
+  // left up to 1.3% imbalance in a sweep over hit counts and reach.
   return Math.atan2(across, forward) * 2 / Math.PI
 }
 

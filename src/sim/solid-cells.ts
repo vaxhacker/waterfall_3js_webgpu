@@ -10,14 +10,28 @@ const waist = .5
  * overhead does not count. `vertices` are triangles of eight numbers a corner,
  * `count` corners in all. Nothing in a scene without any. */
 export function solidCells(terrain: Terrain, vertices: Float32Array, count: number) {
+  return solidLayers(terrain, vertices, count).solid
+}
+
+/** Rasterize once. A moving surface counts for ground users but supplies
+ * its own height to a channel user. Keep independent winding counts so
+ * removing the surface never punches a hole through a coincident wall. */
+export function solidLayers(terrain: Terrain, vertices: Float32Array, count: number, surface?: { start: number, end: number }) {
   const { heights, spacing } = terrain, cells = new Uint8Array(heights.length), walls = new Int16Array(heights.length)
   const across = spacing * Math.sqrt(heights.length)
-  let any = false
+  const channel = surface && new Uint8Array(heights.length)
+  const columns = surface && new Int16Array(heights.length)
+  let any = false, onSurface = false
   const mark = (cell: number, y: number) => {
     const up = cell < 0 ? 0 : y - heights[cell]!
-    if (up > low && up < high) { cells[cell] = 1; any = true }
+    if (up > low && up < high) {
+      cells[cell] = 1
+      if (channel && !onSurface) channel[cell] = 1
+      any = true
+    }
   }
   for (let i = 0; i < 8 * count; i += 24) {
+    onSurface = !!surface && i >= 8 * surface.start && i < 8 * surface.end
     const material = vertices[i + 6]!
     if (!fixedObstacle(material)) continue
     const ax = vertices[i]!, ay = vertices[i + 1]!, az = vertices[i + 2]!
@@ -45,10 +59,15 @@ export function solidCells(terrain: Terrain, vertices: Float32Array, count: numb
       if (u < 0 || v < 0 || u + v > 1) continue
       const cell = terrain.cell(x, z), y = ay + u * uy + v * vy
       mark(cell, y)
-      if (cell >= 0 && y > heights[cell]! + waist) walls[cell]! += way
+      if (cell >= 0 && y > heights[cell]! + waist) {
+        walls[cell]! += way
+        if (columns && !onSurface) columns[cell]! += way
+      }
     }
   }
-  if (!any) return
-  for (const [cell, faces] of walls.entries()) if (faces > 0) cells[cell] = 1
-  return cells
+  for (let i = 0; i < walls.length; i++) {
+    if (walls[i]! > 0) cells[i] = 1
+    if (channel && columns && columns[i]! > 0) channel[i] = 1
+  }
+  return { solid: any ? cells : undefined, channelSolid: channel }
 }

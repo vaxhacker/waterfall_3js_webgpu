@@ -1,14 +1,13 @@
 import { channelStatus } from './channel-status'
 import { appBanks } from './app-banks'
 import { html, nothing } from 'lit'
-import { drumScores, drumVelocityKeys } from '../sim/break-score'
+import { drumVelocityKeys } from '../sim/break-score'
 import type { Settings } from '../sim/settings'
 import { InstrumentPanel } from './instrument-panel'
 import './break-roll'
 import './break-velocity'
 import styles from './styles/break-editor.css'
 
-const patterns = drumScores.map(({ name }) => name)
 const emblem = html`<svg class="mark" viewBox="0 0 42 40" fill="currentColor" aria-hidden="true">
   <path fill-rule="evenodd" d="M0 11L21 0l21 11v18L21 40 0 29zm8 5v8h6v-8zm10-7v22h6V9zm10 4v14h6V13z"/>
 </svg>`
@@ -54,9 +53,9 @@ export class BreakEditor extends InstrumentPanel {
         </div>
         <preset-picker .scene=${this.scene} instant compact subject="Drum kit" .settings=${this.base ?? s}
           .bank=${appBanks.drums}></preset-picker>
-        ${this.indexed('audioBreakPattern', 'Pattern', patterns)}
+        ${this.indexed('audioBreakPattern', 'Pattern')}
         <div class="sounds">
-          ${this.indexed('audioBreakKit', 'Drum sound', ['Synth', 'Legowelt · Punch', 'Legowelt · Mutant'])}
+          ${this.indexed('audioBreakKit', 'Drum sound')}
           <span>${['Follows Night glass in Field recorder', 'Punchtron kick · sampled snare · tight hats', 'Laser kick · alien snare · scratched hats'][Math.round(s.audioBreakKit)]}</span>
         </div>
       </header>
