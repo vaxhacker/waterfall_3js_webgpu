@@ -59,27 +59,59 @@ import { draftFrame } from './frames'
 import { sceneChoices } from './core-settings'
 import { channels, motionDefaults, controls, defaults, liquids, presets, preset, presetView, settingNames, type Parameter, type Settings } from './settings'
 
+// Wild draws once per eligible choice in this order. Keep it independent of
+// the startup settings so a seed still gives the same scene when JSON keys move.
 const choices = {
-  ...sceneChoices,
   lensProfile: lensProfiles,
   opticalFilter: opticalFilters,
   paletteAxis: paletteAxes,
   paletteWeave: inkWeaves,
   mushroom: mushrooms,
+  waterfallShape: sceneChoices.waterfallShape,
   dyeFeed: dyeFeeds,
   nozzle: nozzles,
+  shapeA: sceneChoices.shapeA,
+  shapeB: sceneChoices.shapeB,
+  shapeC: sceneChoices.shapeC,
+  shapeD: sceneChoices.shapeD,
+  theme: sceneChoices.theme,
+  planetType: sceneChoices.planetType,
+  moonType: sceneChoices.moonType,
+  boltType: sceneChoices.boltType,
+  stock: sceneChoices.stock,
   skipPattern: skipPatterns,
   skipShape: stoneShapes,
   skipColor: stoneColors,
+  pattern: sceneChoices.pattern,
+  filter: sceneChoices.filter,
+  ball: sceneChoices.ball,
+  bed: sceneChoices.bed,
+  liquid: sceneChoices.liquid,
   liquidB: Object.keys(liquids),
   liquidC: Object.keys(liquids),
   liquidD: Object.keys(liquids),
+  shelter: sceneChoices.shelter,
+  backdrop: sceneChoices.backdrop,
+  horizonStyle: sceneChoices.horizonStyle,
+  plantLayout: sceneChoices.plantLayout,
   hempForm: hempForms,
   ...groupOptions,
   altarForm: altarForms,
   altarStone: altarStones,
   altarMark: altarMarks,
-}
+  look: sceneChoices.look,
+  demo: sceneChoices.demo,
+  birdDetail: sceneChoices.birdDetail,
+  lettering: sceneChoices.lettering,
+  model: sceneChoices.model,
+  path: sceneChoices.path,
+  quality: sceneChoices.quality,
+  region: sceneChoices.region,
+  size: sceneChoices.size,
+  sky: sceneChoices.sky,
+  space: sceneChoices.space,
+  weather: sceneChoices.weather,
+} satisfies typeof sceneChoices & Record<string, readonly string[]>
 type Choice = keyof typeof choices
 
 /** The same scenes under a new name. They keep their stars. */
