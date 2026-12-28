@@ -7,7 +7,7 @@ import { rangeField } from './range-field'
 const gestures = {
   Camera: 'Drag to pan. Pinch with two fingers to zoom.',
   Water: 'Trace ripples across the pool. While pouring, drag to aim the nozzle.',
-  Effects: 'Slide right to open the filter and up to add echo. Lift to return both dials.',
+  Effects: 'Slide right for more treble on Master and up for more Return A echo. Lift to release.',
   Off: 'Touch input is off.',
 }
 const modes = {
@@ -61,7 +61,9 @@ export function sensePanel(d: Devices, changed: () => void, repaint: () => void,
         <small>${gestures[s.touch]}</small>
         ${select('gyroEffect', 'Gyro effect', ['Off', 'Filter', 'Distortion', 'Reverb'])}
         <small>${s.gyroEffect === 'Off' ? 'Tilt can also control a mixer dial.' :
-          'Tilt right to increase and left to reduce. Keep the affected mixer channel audible.'}</small>
+          s.gyroEffect === 'Filter' ? 'Tilt right to boost the Master high shelf. Tilt left to cut it.' :
+          s.gyroEffect === 'Distortion' ? 'Add Tape to Master and tilt right to raise saturation.' :
+          'Send sound to Return B and tilt right to raise its level.'}</small>
       </section>
       <section>
         <h3>Triggers & feedback</h3>

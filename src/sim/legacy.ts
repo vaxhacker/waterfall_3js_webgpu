@@ -1,7 +1,7 @@
 // Version 1 files can reference removed effect settings at the top level,
 // inside a sparse preset patch, in a modulation table or on a macro. Only
 // discard these known keys. Typos must still reach the normal validators.
-// Through 1.20 these names addressed a fixed processor on the direct mix.
+// In earlier releases these names addressed a fixed processor on the direct mix.
 // Never map an old edit to an independently configured insert or return.
 const dryMixKeys = [
   'audioDrive', 'audioCutoff', 'audioEcho', 'audioOrbit',

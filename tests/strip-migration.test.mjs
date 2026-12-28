@@ -251,6 +251,21 @@ test('old direct processing disappears without moving an insert, send or live as
     assert.deepEqual(settings.explorerFolders[0].links, [{ key: 'audioMixFallsPan' }, { key: 'futureControl' }])
   }
   assert.deepEqual(restore({ octopus: { source: 'audioEcho', targets: [pan] } }).octopus, m.defaults.octopus)
+  const signal = {
+    mode: 'Mix', solo: -1, bypass: false,
+    sources: [{ lane: 'Manual', weight: 80, manual: 28, attack: 0, release: 0, mute: false }],
+  }
+  for (const source of ['flow', 'audioEcho', 'octopusInput']) {
+    const before = { source, mix: signal, targets }
+    const after = restore({ octopus: before, audioImageWidth: 160, audioImageBypass: 0 })
+    assert.deepEqual(after.octopus, {
+      source: source === 'audioEcho' ? m.defaults.octopus.source : source, mix: signal, targets: [pan],
+    })
+    assert.equal(after.audioImageWidth, 160)
+    assert.equal(after.audioImageBypass, 0)
+    assert.equal(before.targets.length, 2)
+  }
+  assert.throws(() => restore({ octopus: { source: 'audioEcho', targets, mix: { ...signal, solo: 4 } } }))
   const app = { ...removed, audioMixFallsPan: 7 }
   assert.deepEqual(m.readAppPatch(app, new Set(['audioMixFallsPan'])), { audioMixFallsPan: 7 })
   assert.throws(() => restore({ audioCutof: 900 }))
