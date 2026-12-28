@@ -199,6 +199,7 @@ function follicles(side: number) {
   })
 }
 const rightFan = follicles(1), leftFan = follicles(-1)
+export const longestWhisker = Math.max(...rightFan.concat(leftFan).filter(p => !p.brow).map(p => p.length))
 
 function faceColor(s: Skin, x: number, y: number, z: number) {
   const coat = s.study.coat
@@ -369,10 +370,13 @@ function whiskers(s: Skin, head: Point, side: number) {
   const resting = cat?.action === 'Fold'
   const reach = (attentive ? .27 : resting ? -.06 : .04) + .21 * sniff + .08 * side * study.gaze
   const twitch = .046 * sin(2.9 * study.time + .31 * side) + .023 * sin(6.1 * study.time + side)
-  for (const [i, { x, y, z, length, tilt, bend, brow }] of fan.entries()) {
+  for (const [i, { x, y, z, length: rest, tilt, bend, brow }] of fan.entries()) {
+    const settings = brow ? undefined : study.whiskers
+    const length = rest * (settings?.length ?? 1)
+    if (length <= 0) continue
     const wind = guide(study.time, x, z, length, study.wet, study.wind)
     const advance = brow ? .03 * study.close : reach + twitch * (y > -1.7 ? 1 : .56)
-    const rise = tilt + (brow ? 0 : resting ? -.14 : .055 * sniff)
+    const rise = tilt * (settings?.spread ?? 1) + (brow ? 0 : resting ? -.14 : .055 * sniff)
     const forward = (brow ? .43 : 1.13 - .5 * abs(z)) + .088 * grain(i, 13 * side)
     const sweep = (brow ? .51 : .75) + .19 * grain(i, 17 * side)
     const steps = Math.min(48, max(12, Math.ceil(sqrt(length * plate.scale) * 1.58)))
@@ -386,8 +390,8 @@ function whiskers(s: Skin, head: Point, side: number) {
     // at the pad, while wind and water bend the more flexible outer shaft.
     for (let j = 0; j < steps; ++j) {
       const u = (j + .5) / steps
-      const a = forward + advance - sweep * u - .38 * wind * u * u - .23 * lift
-      const b = rise + bend * u * (.76 + .24 * u) - .19 * study.wet * u * u + lift * (.52 + .27 * grain(i, 5))
+      const a = forward + advance + (settings?.angle ?? 0) * Math.PI / 180 - sweep * u - .38 * wind * u * u - .23 * lift
+      const b = rise + bend * (settings?.bend ?? 1) * u * (.76 + .24 * u) - .19 * study.wet * u * u + lift * (.52 + .27 * grain(i, 5))
       let dx = sin(a), dy = cos(a) * sin(b), dz = side * cos(a) * cos(b)
       // A lowered muzzle can brush the ground. Redirect the descending
       // tangent along the floor, preserving length in the tilted head frame.

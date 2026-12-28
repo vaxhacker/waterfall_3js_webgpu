@@ -41,7 +41,7 @@ export function drawWhisker(s: Skin, points: Point[], side: number, index: numbe
   const seed = index * 8.68 + side * 2.13 + (brow ? 12 : 0)
   const gauge = (brow ? .76 : 1) * (1 + .21 * sin(seed * 2.7))
   const scale = plate.scale * (plate.headFrame?.skull ?? 1)
-  const diameter = gauge * hypot(.026 * scale, .31 + .36 * clamp(scale / 13))
+  const diameter = (study.whiskers?.width ?? 1) * gauge * hypot(.026 * scale, .31 + .36 * clamp(scale / 13))
   const pigment = clamp(1.16 * sin(seed) - .4)
   const root = tint(0xe7cda9, coat.ink, .23 + .75 * pigment)
   const ivory = tint(0xfff2da, 0xf6fbff, .52 + .35 * sin(5 * seed))

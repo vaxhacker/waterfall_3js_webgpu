@@ -5,20 +5,19 @@ import { once } from 'node:events'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { build } from 'esbuild'
-import { creek } from './felis-study/creek.mjs'
 
 const root = process.argv[2] ?? '.cache/felis-bank'
 const dir = join(root, 'drink10')
 await mkdir(dir, { recursive: true })
 const { outputFiles: [file] } = await build({
   stdin: {
-    contents: ['sim/felis/drink', 'ui/felis/plate', 'ui/felis/drinking']
+    contents: ['sim/felis/drink', 'ui/felis/plate', 'ui/felis/drinking', 'ui/felis/creek']
       .map(src => `export * from './src/${src}'`).join('\n'),
     resolveDir: process.cwd(),
   },
   write: false, bundle: true, platform: 'node', format: 'esm',
 })
-const { Plate, drawDrink, drinkDuration, drinkPose, touchAt, lapCount } =
+const { Plate, creek, drawDrink, drinkDuration, drinkPose, touchAt, lapCount } =
   await import('data:text/javascript;base64,' + Buffer.from(file.contents).toString('base64'))
 // Sample at the middle of each exposure. All seven contacts land on
 // exact samples even though each quarter second spans an odd 15 frames.

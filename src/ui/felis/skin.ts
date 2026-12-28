@@ -5,7 +5,10 @@ import type { Plate, Vertex } from './plate'
 
 const { cos, sin, abs, max, min, hypot } = Math
 export const views = ['Coat', 'Clay', 'Rig', 'Wire', 'Depth', 'RGB bands'] as const
+export type Whiskers = { length: number, spread: number, angle: number, bend: number, width: number }
+export const naturalFan = (): Whiskers => ({ length: 1, spread: 1, angle: 0, bend: 1, width: 1 })
 export interface Study {
+  whiskers?: Whiskers
   coat: Coat
   view: (typeof views)[number]
   time: number

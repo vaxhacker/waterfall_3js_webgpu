@@ -4,7 +4,7 @@ import { build } from 'esbuild'
 
 const { outputFiles: [file] } = await build({
   stdin: {
-    contents: ['sim/felis/conformation', 'sim/felis/pose', 'sim/felis/drink', 'sim/felis/coat', 'sim/felis/fibre', 'ui/felis/portrait',
+    contents: ['sim/felis/conformation', 'sim/felis/pose', 'sim/felis/profile', 'ui/felis/stage', 'sim/felis/drink', 'sim/felis/coat', 'sim/felis/fibre', 'ui/felis/portrait',
       'ui/felis/plate', 'ui/felis/drinking', 'ui/felis/skin', 'ui/felis/specimen', 'ui/felis/limb', 'ui/felis/torso'].map(path => `export * from './src/${path}'`).join('\n'),
     resolveDir: process.cwd(),
   },
@@ -599,6 +599,94 @@ test('the approach damps head bounce without shifting the first walking cycle', 
     rawPeak = Math.max(rawPeak, accel(1))
   }
   assert.ok(peak < rawPeak * .75)
+})
+
+test('both body types retain every planted foot and all seven lip contacts for each tail length', () => {
+  for (const body of m.bodies) for (const tail of m.tails) {
+    const profile = { ...m.standard(), body, tail }
+    let last, hits = 0
+    for (let i = 0; i <= m.drinkDuration * 120; i++) {
+      const f = m.drinkPose(i / 120, profile)
+      const { cat } = f
+      assert.equal(cat.tail.length, { Full: 23, Stumpy: 8, Riser: 5, Rumpy: 1 }[tail])
+      if (body === 'Manx') assert.ok(cat.faceDepth < 1 && cat.belly > 0)
+      for (const [j, leg] of cat.legs.entries()) {
+        close(distance(leg.socket, leg.joint), leg.front ? 9.28 : 9.8)
+        close(distance(leg.joint, leg.ankle), leg.front ? 9.47 : 11.1)
+        if (last?.legs[j].planted && leg.planted) {
+          close(last.legs[j].foot.x + last.travel, leg.foot.x + cat.travel)
+          close(last.legs[j].foot.z, leg.foot.z)
+        }
+      }
+      if (f.tip.y <= f.waterLevel + 1e-7) {
+        close(i / 120, m.touchAt(hits++))
+        close(f.mouth.y - f.waterLevel, 1.875)
+      }
+      assert.ok(m.headPoint(cat, m.shift(cat.head, 5.38, -1.57)).y > f.waterLevel + 1)
+      last = cat
+    }
+    assert.equal(hits, 7)
+  }
+})
+
+test('the adjusted hind foot meets its footprint without snapping into place', () => {
+  for (const body of m.bodies) {
+    const at = t => {
+      const { cat } = m.drinkPose(t, { ...m.standard(), body })
+      return cat.travel + cat.legs[2].foot.x
+    }
+    assert.ok(Math.abs(at(1.05) - at(1.05 - 1e-5)) < .001)
+  }
+})
+
+test('tail presets preserve link length and clearance on a forward and reverse seek', () => {
+  for (const action of [...m.actions, 'Drink']) for (const motion of m.motions) {
+    for (const carry of [-1, 0, 1]) {
+      const profile = { ...m.standard(), motion, carry, sweep: 1.5, curl: -carry }
+      const at = t => m.solve({ action, profile, look: 0, lower: .16, nod: 0 }, t).cat.tail
+      const snapshot = at(.1)
+      for (let i = 0; i < 80; ++i) {
+        const tail = at(i / 12)
+        close(m.arcLength(tail), 22 * 1.34)
+        for (let j = 1; j < tail.length; j++) {
+          assert.ok(tail[j].y >= .94)
+          close(distance(tail[j], tail[j - 1]), 1.34)
+        }
+      }
+      assert.deepEqual(at(.1), snapshot)
+    }
+  }
+})
+
+test('the four projected tail chords stay near the measured stops and return smoothly', () => {
+  const at = t => {
+    const cat = m.catPose(t, 'Stand')
+    m.shapeTail(cat, { ...m.standard(), motion: 'Tip flick' })
+    return cat.tail
+  }
+  for (const [time, degrees] of [[0, 80], [.25, 14], [1, 88], [1.75, 42]]) {
+    assert.ok(Math.abs(m.sideAngle(at(time)) - degrees) < 6)
+  }
+  const start = at(0), end = at(m.flickPeriod)
+  for (const [i, p] of start.entries()) close(distance(p, end[i]), 0)
+  for (let i = 0; i < 11; ++i) {
+    const t = i / 4
+    for (const delta of [-1e-5, 1e-5]) assert.ok(distance(at(t + delta).at(-1), at(t).at(-1)) < .004)
+  }
+})
+
+test('film and app solve the same standard pose, including a camera switch after a Manx', () => {
+  const profile = m.standard(), time = m.touchAt(0)
+  const stage = new m.Stage(), camera = { ...m.home, yaw: 8, pitch: 8 }
+  const visit = p => m.solve({ action: 'Drink', profile: p }, time)
+  const first = visit(profile)
+  assert.deepEqual(first.drink, m.drinkPose(time))
+  const study = { coat: m.coats[36], view: 'Coat', light: .8, length: .87, wet: 0, wind: .08,
+    claws: 0, gaze: -.12, eyes: 0x97b668, close: 0, whiskers: m.naturalFan() }
+  const paint = p => Buffer.from(stage.draw(visit(p), study, p, camera, true, false, 320).pixels)
+  const a = paint(profile)
+  assert.notDeepEqual(paint({ ...profile, body: 'Manx', tail: 'Rumpy' }), a)
+  assert.deepEqual(paint(profile), a)
 })
 
 test('both cameras use exactly the same pose, including after seeking backwards', () => {

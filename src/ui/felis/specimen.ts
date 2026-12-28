@@ -48,7 +48,7 @@ function camera(plate: Plate, cat: Cat, { target, yaw, pitch, zoom, frame }: Cam
     Whiskers: [headPoint(cat, shift(head, 3.82, -1.44, 3.52)), 14.7],
     Fur: [shift(between(rib, cat.hip, .43), 0, .5, 5.17), 6.54],
     Hock: [legs[0]!.ankle, 14],
-    Tail: [tail[12] ?? cat.hip, 32],
+    Tail: [tail[12] ?? tail[1] ?? cat.hip, tail.length > 12 ? 52 : 21],
     Chest: [shift(rib, -3, -1), 26],
     Pelvis: [cat.hip, 19],
     Flank: [between(rib, cat.hip, .5), 24],
@@ -84,7 +84,8 @@ export function drawCat(plate: Plate, cat: Cat, study: Study, view: Camera) {
   } else {
     const rings: Ring[] = tail.map((p, i) => {
       const brush = study.view === 'Coat' ? 1 + .62 * Math.max(0, study.length - 1.12) : 1
-      const r = (i === 22 ? 0 : i === 21 ? .98 : 1.78 - .029 * i) * brush
+      const end = tail.length - 1
+      const r = (i === end ? 0 : i === end - 1 ? .98 : 1.78 - .029 * i) * brush
       return [p, r, r]
     })
     // Close inspection still uses the same occluding bone and skin
@@ -92,7 +93,7 @@ export function drawCat(plate: Plate, cat: Cat, study: Study, view: Camera) {
     if (tail.length > 1 && view.target !== 'Portrait' && view.target !== 'Right eye') {
       rings.unshift([between(cat.hip, tail[0]!, .62), 1.91, 1.91])
       const plume = study.coat.pattern === 'Point' ? Math.max(0, study.length - 1.22) : 0
-      s.loft(rings, 'path', (u, a) => tint(s.color(point(-18 - u * 28, 22, sin(a))),
+      s.loft(rings, 'path', (u, a) => tint(s.color(point(-18 - u * 28 * ((tail.length - 1) / 22), 22, sin(a))),
         0xb1a9a3, plume * .94), .73 + .45 * plume, 16)
     }
     // Keep the toe mound and wrist on one surface at body scale.

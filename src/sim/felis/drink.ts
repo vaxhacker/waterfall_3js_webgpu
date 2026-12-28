@@ -1,5 +1,7 @@
 import { between, catPose, cycle, headPoint, hinge, point, shift, spanAtLimit, stride, type Cat } from './pose'
 
+import { buildFor, shapeTail, type Profile } from './profile'
+
 // Seconds and centimetres. The last forepaw waits in the air while the
 // other three paws brace. Water, tongue and camera all use this clock.
 export const drinkDuration = 6.25
@@ -53,7 +55,7 @@ function steadyHead(cat: Cat, time: number) {
 // swing, carrying the original toe roll and vertical lift into the stop.
 const landing = [2, 2.206, 1.5, 1.706]
 const footprints = [-12.55, 14.16, -18.97, 9.03]
-function plant(cat: Cat, index: number, clock: number, brace: number, dip: number) {
+function plant(cat: Cat, index: number, clock: number, brace: number, dip: number, shiftHip: number) {
   const leg = cat.legs[index]!
   const { front, side, foot } = leg
   const end = landing[index]!, swing = front ? .36 : .4
@@ -61,8 +63,9 @@ function plant(cat: Cat, index: number, clock: number, brace: number, dip: numbe
   if (!u) return
   const move = u ** 3 * (10 + u * (6 * u - 15))
   const angle = Math.atan2(foot.x - leg.ankle.x, leg.ankle.y - foot.y)
-  const original = (front ? 11.3 : -16.48) + stride * (end + .5 * (1 - swing))
-  foot.x += clock * stride - cat.travel + move * (stopDistance + footprints[index]! - original)
+  const destination = stopDistance + footprints[index]! + (front ? 0 : shiftHip)
+  const original = (front ? 11.3 : -16.48 + shiftHip) + stride * (end + .5 * (1 - swing))
+  foot.x += clock * stride - cat.travel + move * (destination - original)
   foot.z += side * move * (front ? 1.32 : 1.47)
   if (index === 1) {
     // Fold the wrist back from the supporting leg during the hesitation.
@@ -73,7 +76,7 @@ function plant(cat: Cat, index: number, clock: number, brace: number, dip: numbe
   // Release the gait oscillator only after the pad has come down.
   const set = ramp(clock, end - .16, end + (index === 1 ? 0 : .015))
   if (clock >= end - 1e-9) {
-    foot.x = stopDistance + footprints[index]! - cat.travel
+    foot.x = destination - cat.travel
     foot.y = 1.15
     foot.z = side * (front ? 2.91 : 2.98)
     leg.planted = true
@@ -103,7 +106,9 @@ function plant(cat: Cat, index: number, clock: number, brace: number, dip: numbe
   leg.blade = shift(leg.socket, k * direction.x, k * direction.y, k * direction.z)
 }
 
-export function drinkPose(seconds: number) {
+export function drinkPose(seconds: number, profile?: Profile) {
+  const build = profile ? buildFor(profile) : {}
+  const shiftHip = -(build.length ?? 0)
   const time = Math.max(0, Math.min(drinkDuration, seconds))
   const { pace, fore, travel } = approach(time)
   const notice = ramp(time, .65, 1.56), brace = ramp(time, 1.1, 1.95)
@@ -118,16 +123,16 @@ export function drinkPose(seconds: number) {
   const nod = Math.sin(Math.PI * phase) ** 2
   const squint = .14 * stroke(time, 3.27, lapStart) * (1 - swallow)
   const look = 4 + 15 * notice - 10 * dip + 4 * swallow
-  const cat = catPose(pace * cycle, 'Walk', look, .15 + .24 * notice)
+  const cat = catPose(pace * cycle, 'Walk', look, .15 + .24 * notice, 0, 0, build)
   steadyHead(cat, time)
   if (fore > pace) cat.legs[1] = catPose(fore * cycle, 'Walk').legs[1]!
   cat.time = time
   cat.travel = travel
   cat.breath = Math.sin(time * 2.9) * .12
   const sway = ramp(time, 1.15, 1.62) * (1 - ramp(time, 2, 2.53))
-  cat.hip = between(cat.hip, point(-13.74 + 1.12 * lean, 22.13 - 3.21 * lean, .21), brace)
+  cat.hip = between(cat.hip, point(-13.74 + shiftHip + 1.12 * lean, 22.13 + (build.croup ?? 0) - 3.21 * lean, .21), brace)
   cat.rib = between(cat.rib, point(7 + 1.24 * lean, 20.22 - 6.92 * lean, -.74 * sway + .16 * lean), brace)
-  for (let i = 0; i < 4; i++) plant(cat, i, i === 1 ? fore : pace, brace, lean)
+  for (let i = 0; i < 4; i++) plant(cat, i, i === 1 ? fore : pace, brace, lean, shiftHip)
   cat.brisket = between(cat.brisket, shift(cat.rib, 7.64 + .75 * lean, -5.71 - .82 * lean), brace)
   cat.earSet = .29 * notice + .23 * lean + .17 * Math.sin(Math.PI * ramp(time, 1.64, 1.91)) ** 2
   // Keep the upper lip a short distance above the water while the tip
@@ -148,6 +153,7 @@ export function drinkPose(seconds: number) {
   // Keep independent motion in the last links after the trunk stops.
   const tail = catPose(time, 'Walk', 0, 0, -.16 - .69 * ramp(time, 1.15, 3.62))
   cat.tail = tail.tail.map(p => shift(p, cat.hip.x - tail.hip.x, cat.hip.y - tail.hip.y, cat.hip.z - tail.hip.z))
+  if (profile) shapeTail(cat, profile)
   const mouth = lip()
   const jaw = stroke(phase, 0, .43) * (1 - stroke(phase, .57, 1))
   const tip = shift(mouth, .72 * extend, (waterLevel - mouth.y) * extend, .08 * extend)

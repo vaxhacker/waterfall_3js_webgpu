@@ -7,7 +7,7 @@ import { drawCat, home } from './specimen'
 
 // The tongue joins the face in world coordinates, sharing the depth
 // buffer with the jaw and whiskers. The curled end grazes the surface.
-function lap(s: Skin, f: Drinking) {
+export function lap(s: Skin, f: Drinking) {
   const { mouth, tip, column, extend, waterLevel } = f
   if (extend <= 0) return
   const root = shift(mouth, -.18, .31)
@@ -42,13 +42,17 @@ function appearance(f: Drinking): Study {
 
 // The cameras move relative to the rig. World-space terrain uses the
 // same travel distance and projection, including the stationary hold.
-export function drawDrink(plate: Plate, time: number, close = false) {
-  const f = drinkPose(time)
+export function bankCamera(f: Drinking, close: boolean) {
   const { cat } = f
   const center = close ? point(22.4, 5.2, 1.4) : point(4.4 - .162 * cat.travel, 16.3 - .076 * cat.travel)
   const width = close ? 30 : 107
-  const yaw = close ? 24 : 8, pitch = close ? 5 : 8
-  const study = appearance(f)
+  return { center, width, yaw: close ? 24 : 8, pitch: close ? 5 : 8 }
+}
+
+export function drawDrink(plate: Plate, time: number, close = false, f = drinkPose(time), study = appearance(f),
+  camera = bankCamera(f, close)) {
+  const { cat } = f
+  const { center, width, yaw, pitch } = camera
   drawCat(plate, cat, study, { ...home, yaw, pitch, frame: { center, width } })
   lap(new Skin(plate, study), f)
   return { ...f, center, width, yaw, pitch }
