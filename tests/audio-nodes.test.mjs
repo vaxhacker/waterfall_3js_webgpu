@@ -18,6 +18,7 @@ const { outputFiles } = await build({
       export { insertPath } from './src/sim/insert-path'
       export { createInsert } from './src/sim/insert'
       export { analogKeys } from './src/sim/analog-design'
+      export { vintageUnits, starting } from './src/sim/vintage-design'
       export { FallsAudio } from './src/sim/sound'
       export { areaResponse } from './src/sim/environmental-acoustics'
       export { SoundMixer } from './src/sim/sound-morph'
@@ -331,6 +332,81 @@ function desk(t, sample, ceiling) {
   return { ctx, mixer, run }
 }
 const silent = Object.fromEntries(['Synth', 'Grains', 'Drops', 'Beat', 'Euclid'].map(name => [`audio${name}`, 0]))
+
+test('BEAT DEVIL follows the audio refill between pictures and respects a solo monitor', t => {
+  const { ctx, mixer } = desk(t)
+  const s = { ...m.defaults, ...silent, audioTempo: 120, audioSwing: 0, audioBeat: 76, audioSynth: 50,
+    audioBeatDevil: 1, audioBreakPattern: 0, audioBreakShift: 0, audioBreaks: 0, audioMixSynthDry: 0 }
+  const start = ctx.currentTime
+  mixer.update(3, 8, s, start)
+  const gain = mixer.scopeTap('Synth').gain
+  gain.setTargetAtTime = value => { gain.value = value }
+  const dip = 10 ** (-7 / 20)
+  ctx.currentTime = start + .008
+  mixer.update(3, 8, s, ctx.currentTime)
+  assert.equal(gain.value, dip)
+  const refill = seconds => {
+    ctx.currentTime = start + .008 + seconds
+    for (const tick of m.timers) tick()
+  }
+  refill(.25)
+  assert.equal(gain.value, 1)
+  refill(1.25) // Classic kicks again on step ten.
+  assert.equal(gain.value, dip)
+  const release = mixer.monitor('Drums')
+  refill(1.5)
+  assert.equal(gain.value, 0)
+  release()
+  assert.equal(gain.value, 1)
+  mixer.close()
+})
+
+function vintageBoard() {
+  const unit = m.vintageUnits[0]
+  return { id: unit.id, on: true, values: m.starting(unit) }
+}
+
+test('a Master Glue board keeps the playing sequencer on a cut and an A/B blend', t => {
+  const { mixer, run } = desk(t)
+  const a = { ...m.defaults, ...silent, audioTempo: 120, audioBeat: 80, audioGlueBypass: 1, routes: {}, vintageFX: null }
+  const board = vintageBoard()
+  const b = { ...a, vintageFX: { Master: { Glue: board } } }
+  run(1, a)
+  const step = mixer.readStep()
+  assert.ok(step > 4)
+  mixer.jump(a, b)
+  run(.02, b)
+  assert.ok(mixer.readStep() >= step)
+  const mix = new m.Crossfader({ index: 0, settings: b }, 1)
+  mix.slot('B').settings = a
+  mix.seek(.8)
+  run(.04, b, mix)
+  assert.ok(mixer.readStep() >= step)
+  assert.equal(mixer.voices.filter(Boolean).length, 1)
+  for (const vintageFX of [{ Master: { Tape: board } }, { Master: { EQ: board } }, { Synth: { Glue: board } }]) {
+    mixer.jump(a, { ...a, vintageFX })
+    assert.equal(mixer.passage?.kind, 'cut')
+  }
+  mixer.close()
+})
+
+test('a live Master Gate board stays before Tape and EQ at a zero floor', t => {
+  const { mixer, ctx } = desk(t)
+  ctx.audioWorklet = { addModule: () => new Promise(() => {}) }
+  const order = ['Gate', 'Tape', 'EQ']
+  const s = { ...m.defaults, ...silent, audioPanFord: 0, audioTapeBypass: 0, audioTapeMix: 100,
+    effectChains: { Master: order }, vintageFX: { Master: { Gate: vintageBoard() } } }
+  const route = (audioFxMasterGateFloor, audioFxMasterGateBypass = 0, vintageFX = s.vintageFX) => {
+    mixer.update(3, 8, { ...s, audioFxMasterGateFloor, audioFxMasterGateBypass, vintageFX }, ctx.currentTime)
+    return mixer.route.shared
+  }
+  assert.deepEqual(route(-1), order)
+  assert.deepEqual(route(0), order)
+  assert.deepEqual(route(0, 1), ['Gate'])
+  assert.deepEqual(route(0, 0, { Master: { Gate: { ...vintageBoard(), on: false } } }), ['Gate'])
+  assert.deepEqual(route(0, 0, null), ['Gate'])
+  mixer.close()
+})
 
 test('a delayed refill plays only the remaining drums, koto and Tekher strikes', t => {
   const { ctx, mixer } = desk(t)

@@ -36,7 +36,7 @@ import type { SoundScene } from './soundscape'
 import { createStudio, soundLibrary } from './sound-studio'
 import { deckLoudness } from './deck-level'
 import { eqProbe } from './insert-path'
-import { sameBoards, sameVintageFX } from './vintage-effects'
+import { sameBoards, sameDeckFX } from './vintage-effects'
 
 // The renderer owns the two simulations. Read their clocks, listener
 // positions and terrain here without importing a renderer into audio.
@@ -92,7 +92,7 @@ function samePatch(a: Settings, b: Settings) {
       !bankMoves(b, audioDial) &&
       (a.effectChains === b.effectChains ||
         channelIds.every(id => sameOrder(effectOrder(a, id), effectOrder(b, id)))) &&
-      sameVintageFX(a.vintageFX, b.vintageFX) &&
+      sameDeckFX(a.vintageFX, b.vintageFX) &&
       sameBoards(a.vintageEQ, b.vintageEQ) &&
       a.scriptureWords === b.scriptureWords &&
       deckInserts.every(k=>a[k]===b[k]&&!a.routes[k]&&!b.routes[k]) &&
@@ -123,10 +123,12 @@ function crossesFader(order: readonly RackEffect[], s: SoundScene, worklets: boo
       const k = deviceKeys('Master'), mix = colorMix[name]
       const frame = s as Settings
       common ||= worklets && (frame[k[colorPower[name]]] ?? 0) < .5 && (!mix || (frame[k[mix]] ?? 100) > 0)
-    }
-    else if (name === 'Gate') common ||= worklets && gateWorks(s.audioFxMasterGateBypass ?? 0,
-      s.audioFxMasterGateFloor ?? gate.defaults.audioGateFloor)
-    else if (name === 'Reverb') common ||= (s.audioFxMasterReverbBypass ?? 0) < 0.5 &&
+    } else if (name === 'Gate') {
+      // At a 0 dB floor the gate stays open but its board can still color the signal.
+      const bypass = s.audioFxMasterGateBypass ?? 0
+      common ||= worklets && (gateWorks(bypass, s.audioFxMasterGateFloor ?? gate.defaults.audioGateFloor) ||
+        (bypass < .5 && !!s.vintageFX?.Master?.Gate?.on))
+    } else if (name === 'Reverb') common ||= (s.audioFxMasterReverbBypass ?? 0) < 0.5 &&
       (s.audioFxMasterReverbMix ?? insertReverbDefaults.audioReverbMix) > 0
     else if (common) return true
   }

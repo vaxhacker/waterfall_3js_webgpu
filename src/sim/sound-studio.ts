@@ -212,8 +212,10 @@ export function createStudio(
   const tail = createTail(nodes, panFord.balance, panFord.output)
   // The drive, filters and peak guard that the other strips share would bend
   // its sines and pull a deep note down whenever the water is loud. The strip
-  // joins behind them at this deck's Master level. That level is there from
-  // the start: fading in with the water softens the first note.
+  // joins behind them and the fixed Master Tone and EQ+ stages. SoundMixer
+  // can move the rack's Tape and EQ across the fader to include this bass.
+  // The deck's Master level is there from the start. Fading in with the
+  // water softens the first note.
   const bass = gain(0)
   let bassFirst = true
   panFord.output.disconnect()
@@ -474,6 +476,7 @@ export function createStudio(
       ({ step, seconds, swing, swung }) => pulse(step, swung, seconds, swing),
       ({ step, time, seconds }) => parts.run('Grains', () => grains.pulse(s, step, time, seconds, clock)),
     )
+    if (stopRefill && s.audioBeatDevil) mixer.updateDry(beatMix(s, timeline.at(clock)))
     parts.run('Infinity', infinity.schedule)
     nextDrop = Math.max(nextDrop, now)
     if (s.audioDrops) parts.run('Drops', () => {
