@@ -1,0 +1,97 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { runInNewContext } from 'node:vm'
+import { build } from 'esbuild'
+
+const { outputFiles } = await build({
+  entryPoints: ['src/audio/third-octave.ts'], bundle: true, write: false, format: 'esm', target: 'es2022', minify: true,
+})
+const { octaveBank, octaveCentres, octaveSource, octaveName, octaveWeight } =
+  await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
+const rate = 48000
+const prefs = { selective: true, peak: false, seconds: .05, split: false, hold: -1 }
+const tone = (hz, length = 24000) => Float32Array.from({ length }, (_, i) => Math.sin(2 * Math.PI * hz * i / rate))
+const db = x => 20 * Math.log10(x)
+const near = (x, y, delta) => assert.ok(Math.abs(x - y) < delta, `${x} differs from ${y} by more than ${delta}`)
+
+test('Both Butterworth orders have unity centre gain and half power at each edge', () => {
+  for (const selective of [true, false]) {
+    function powerAt(hz) {
+      const bank = octaveBank(rate, [1000], { ...prefs, selective })
+      const right = tone(hz)
+      bank.process(new Float32Array(right.length), right)
+      return db(bank.levels[0])
+    }
+    near(powerAt(1000), -3.01, .03)
+    near(powerAt(1000 * 10 ** .05), -6.02, .04)
+    near(powerAt(1000 / 10 ** .05), -6.02, .04)
+    const adjacent = powerAt(1000 * 10 ** .1)
+    assert.ok(selective ? adjacent < -20 : adjacent > -11, adjacent)
+  }
+})
+
+test('Peak hold, reset and decay run on the audio clock, including after input disconnects', () => {
+  for (const hold of [-1, .1, 0]) {
+    const bank = octaveBank(rate, [1000], { ...prefs, peak: true, hold })
+    bank.process(tone(1000))
+    near(db(bank.levels[0]), 0, .08)
+    // Infinite hold also catches the startup overshoot of a sixth-order
+    // bandpass. Clear it before measuring a second half of the steady tone.
+    if (hold < 0) assert.ok(bank.levels[1] > 1)
+    bank.clear()
+    bank.process(tone(1000))
+    const held = bank.levels[1]
+    if (hold) near(db(held), 0, .08)
+    else assert.equal(held, 0)
+    bank.process(undefined, undefined, rate)
+    assert.ok(bank.levels[0] < .0001)
+    if (hold < 0) assert.ok(bank.levels[1] >= held)
+    else assert.ok(bank.levels[1] < .001)
+    bank.clear()
+    assert.equal(bank.levels[1], 0)
+  }
+})
+
+test('Split slows bass response while leaving 1 kHz alone, and weights stay calibrated', () => {
+  function sample(hz, split) {
+    const bank = octaveBank(rate, [hz], { ...prefs, split })
+    bank.process(tone(hz, 4800))
+    return bank.levels[0]
+  }
+  assert.ok(sample(100, true) < sample(100, false) * .7)
+  assert.equal(sample(1000, true), sample(1000, false))
+  for (const choice of ['Flat', 'A', 'C']) assert.equal(octaveWeight(1000, choice), 0)
+  near(octaveWeight(100, 'A'), -19.14, .05)
+  near(octaveWeight(100, 'C'), -.30, .05)
+})
+
+test('Minified analyzer runs on its own without outputs and responds only when polled', () => {
+  let Analyzer, snapshot
+  runInNewContext(octaveSource(), {
+    sampleRate: 32000, currentFrame: 0,
+    AudioWorkletProcessor: class { port = { postMessage(values) { snapshot = values.slice() } } },
+    registerProcessor(name, ctor) { assert.equal(name, octaveName); Analyzer = ctor },
+  })
+  const processor = new Analyzer({ processorOptions: prefs })
+  const input = Float32Array.from({ length: 192 }, (_, i) => Math.sin(2 * Math.PI * i / 32))
+  for (let i = 0; i < 50; i++) assert.ok(processor.process([[input]], []))
+  assert.equal(snapshot, undefined)
+  processor.port.onmessage({ data: 'read' })
+  assert.equal(snapshot.length, 2 * octaveCentres.length)
+  assert.ok(snapshot.every(Number.isFinite))
+  near(db(snapshot[17]), -3.01, .04)
+  assert.equal(snapshot[30], 0)
+  processor.port.onmessage({ data: 'clear' })
+  processor.port.onmessage({ data: 'read' })
+  assert.equal(snapshot[17 + octaveCentres.length], 0)
+  processor.port.onmessage({ data: 'close' })
+  assert.equal(processor.process([[]], []), false)
+})
+
+test('A bad input sample cannot poison a filter or the indefinite hold', () => {
+  const bank = octaveBank(rate, [1000], prefs)
+  bank.process(Float32Array.of(0, NaN, Infinity, -Infinity))
+  bank.process(tone(1000))
+  near(db(bank.levels[0]), -3.01, .03)
+  assert.ok(bank.levels.every(Number.isFinite))
+})
