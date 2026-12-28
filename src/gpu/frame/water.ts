@@ -107,6 +107,23 @@ export function writeSips(u: FrameWriter, deer: DeerHerd | undefined) {
   u.block('sips', deer?.sips ?? noLegs)
 }
 
+/** The bank and falling fog share the grid but work without water. Keep
+ * their density at zero until that grid is ready for this view. */
+export function writeMistfall(u: FrameWriter, { s }: FrameScene, visible: boolean) {
+  const heading = (s.mistfallHeading * Math.PI) / 180
+  u.row('mistfall', visible ? s.mistfall : 0, s.mistfallSpeed, s.mistfallWidth, s.mistfallSpread)
+  u.row('mistfallRoute', s.mistfallSource, s.mistfallAim, s.mistfallThrow, s.mistfallDirected)
+  u.row(
+    'bankMist',
+    visible ? s.mistfallBankLeft : 0,
+    visible ? s.mistfallBankRight : 0,
+    s.mistfallBankWidth,
+    s.mistfallBankHeight,
+  )
+  u.row('bankPool', s.opening, s.bankStart, 0, 0)
+  u.row('mistfallPool', Math.sin(heading), Math.cos(heading), s.mistfallCurl, 0)
+}
+
 interface Banks {
   weatherLight: ReturnType<typeof stormSky>
   redwoods: boolean

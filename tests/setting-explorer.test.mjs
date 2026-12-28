@@ -201,6 +201,16 @@ test('the tree has the folders of the scene, in their order', () => {
   }
 })
 
+test('Farbank is the only home of the mistfall settings', () => {
+  const nodes = tree().nodes(defaults)
+  const keys = Object.keys(defaults).filter(key => key.startsWith('mistfall'))
+  for (const term of ['Farbank', 'mistfall', 'falling fog'])
+    assert.equal(m.searchSettings(term, defaults)[0], 'mistfall', term)
+  assert.deepEqual(new Set(m.settingLocations['Apps › Farbank'].split(' ')), new Set(keys))
+  for (const key of keys) assert.equal(m.folderTrail(nodes, key).at(-1).id, 'Apps › Farbank', key)
+  assert.ok(!folderPieces.get('Fluid').some(piece => piece.folder === 'Mistfall'))
+})
+
 test('a scene folder lists every control it draws, also those that belong to an app', () => {
   const nodes = new Map(flat(tree().nodes(defaults)).map((node) => [node.id, node]))
   const missing = []

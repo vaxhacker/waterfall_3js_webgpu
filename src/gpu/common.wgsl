@@ -567,6 +567,11 @@ struct Globals {
   subTone: vec4f, // underwater RGB and ambient gain
   subTravel: vec4f, // integrated grain displacement and caustic clock
   sips: array<vec4f, 9>, // drinking deer: lip xz and the cosine and sine of a sip, scaled by contact
+  mistfall: vec4f, // density, descent speed, lip width multiplier, runout in metres
+  mistfallRoute: vec4f, // source across the lip, lateral aim, throw in metres, directed
+  bankMist: vec4f, // density on each bank, spread towards the centre and height
+  bankPool: vec4f, // lower bank widening and its start in metres
+  mistfallPool: vec4f, // sine and cosine of the heading across the pool, curl, spare
 }
 
 @group(0) @binding(0) var<uniform> g: Globals;

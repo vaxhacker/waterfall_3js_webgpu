@@ -250,6 +250,10 @@ small {
 :host(#designer) {
   --window-width: 990px;
 }
+:host(#farbank) {
+  --window-width: 460px;
+}
+:host(#farbank.instrument) #content { padding: 0; overflow-x: hidden; }
 :host(#tension) {
   --window-width: 778px;
   top: clamp(8px, 100dvh - 635px, 88px);

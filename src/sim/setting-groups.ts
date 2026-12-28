@@ -17,6 +17,7 @@ import { cliffSettings } from './lake-cliff'
 import { lavaFireSettings } from './lava'
 import { lipDesignSettings } from './lip-plan'
 import { lipSettings } from './lip-rapids'
+import { mistfallSettings } from './mistfall'
 import { mossSettings, placementSettings } from './moss'
 import { palmSettings } from './palms'
 import { deerSettings } from './placed-deer'
@@ -74,6 +75,7 @@ export const settingGroups = [
   gorgeSettings,
   courseSettings,
   ...pictureGroups,
+  mistfallSettings,
 ] as const
 
 type Groups = typeof settingGroups

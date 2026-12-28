@@ -26,7 +26,7 @@ import { frontPasses } from './ice-front'
 import { lavaBurning } from './lava-fire'
 import { LocalReflection } from './local-reflection'
 import type { Looks } from './looks'
-import { mistActive } from './mist'
+import { farbankActive, mistActive } from './mist'
 import { coatPlants, coatSupports, strandsGrow } from './moss-coat'
 import { openingDetails, photographic, sheetLook } from './opening'
 import { fallsPass, type LandPass, type Rock, type ScenePipelines } from './pipelines'
@@ -227,7 +227,7 @@ function warmEffects(s: Settings, view: SceneView, plan: HintPlan) {
       if (flooded) p.warm('floodSlideStone', shaped)
     }
     for (const key of ['slideSheet', 'slideOver', 'slideSpray'] as const) p.warm(key, shaped)
-    if (photographic(s) && mistActive(s) && !miniature) p.warm('mistSlideSpray', shaped)
+    if (mistActive(s) && !miniature) p.warm('mistSlideSpray', shaped)
   }
 }
 
@@ -241,7 +241,7 @@ function warmWater(s: Settings, view: SceneView, plan: HintPlan) {
   if (!target && !edit) looks.add('')
   if (!target) looks.add(sheet)
   const glisten = falling && photographic(s) && shareOf(s, 'Water') > 0
-  const misty = glisten && mistActive(s) && !miniature
+  const misty = !miniature && (farbankActive(s) || (glisten && mistActive(s)))
   const stain = stainActive(s)
   // The sheet of the falls is there before Flow leaves 0.
   if (stain) p.warmStained(looks, rock, photographic(s), slides(s), lake, shaped)
@@ -279,10 +279,10 @@ function warmWater(s: Settings, view: SceneView, plan: HintPlan) {
         p.warm(fallsPass('Glisten', 'clear', sheet), shaped)
         if (rock !== 'clear') p.warm(fallsPass('Glisten', rock, sheet), shaped)
       }
-    if (misty) p.warmMist(rock, false, shaped)
     if (!miniature && s.quality !== 'Low' && s.foliage && s.foliageFilter > 0)
       for (const edges of ['leafEdges', 'poolLeaves'] as const) p.warm(edges, shaped)
   }
+  if (misty) p.warmMist(rock, false, shaped)
   if (boil) p.warmMist(rock, true, shaped)
   if (!miniature && s.region === 'Bamboo grove' && softBamboo(s))
     for (const edges of ['bambooRim', 'bambooWisp'] as const) p.warm(edges, shaped)

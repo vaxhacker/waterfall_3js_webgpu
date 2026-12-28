@@ -449,6 +449,8 @@ const startingControls: Partial<Record<Field, string[]>> = {
   keyPower: ['beamz', 'lighting', 'studio lights', 'key light'],
   fillPower: ['fill light'],
   rimPower: ['rim light'],
+  mistfallBankLeft: ['riverbank', 'river bank mist', 'bank fog', 'shore mist'],
+  mistfall: ['farbank', 'far bank', 'mistfall', 'mist fall', 'falling mist', 'falling fog', 'waterfall fog'],
   lampMist: ['haze', 'lamp mist'],
   tubeMotion: ['fluorescent circuits', 'circuit'],
   sheetBeam: ['backlit water', 'backlighting'],

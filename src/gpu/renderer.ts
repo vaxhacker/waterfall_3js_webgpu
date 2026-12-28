@@ -61,7 +61,7 @@ import { SceneLighting } from './frame/lighting'
 import { writeMaterials } from './frame/materials'
 import { waterTiming } from './frame/timing'
 import { writeLens, writeTransport, writeView } from './frame/view'
-import { writeBanks, writeFalls, writeSips, writeWater } from './frame/water'
+import { writeBanks, writeFalls, writeMistfall, writeSips, writeWater } from './frame/water'
 import { writeWorld } from './frame/world'
 import { FrameWriter } from './frame/writer'
 import { prepareHeat } from './heat-draw'
@@ -70,7 +70,7 @@ import { LightGrid, WaterHistory } from './light-grid'
 import { LipStones } from './lip-rapids'
 import { LocalReflection } from './local-reflection'
 import { Looks, type ShowLook } from './looks'
-import { MistVolume, mistActive } from './mist'
+import { farbankActive, MistVolume, mistActive, plumeActive } from './mist'
 import { coatPlants } from './moss-coat'
 import type { MossMonitor } from './moss-monitor'
 import { openingDetails, openingSheet, photographic, plainOpening, sheetLook } from './opening'
@@ -131,7 +131,7 @@ import { WetFilm } from './wet-patterns'
 
 const noSphereCasts = new Float32Array(20)
 
-/** Whether this scene needs the volume at all, for mist from the landing or for falls that boil. */
+/** Keep the volume while a fog bank, landing plume or boiling fall can use it. */
 const airborne = (s: Settings) => mistActive(s) || boils(s)
 const sameHeights = (a: Terrain, b: Terrain) => a.heights.every((height, i) => height === b.heights[i])
 
@@ -597,9 +597,8 @@ export class Renderer {
     if (!this.device.createRenderPipelineAsync || this.rockIn(s, true) !== 'struck') return
     const sends = coverageUniforms(s),
       look = photographic(s) ? fallsLook(s) : 'plain'
-    return this.p.land(
-      `struck ${look} ${photographic(s) && mistActive(s)} ${stainActive(s)} ${sends[0] && sends[1]}`,
-      () => this.hint(s, this.matches(s) ? {} : { target: 'cut' }),
+    return this.p.land(`struck ${look} ${mistActive(s)} ${stainActive(s)} ${sends[0] && sends[1]}`, () =>
+      this.hint(s, this.matches(s) ? {} : { target: 'cut' }),
     )
   }
 
@@ -1348,7 +1347,7 @@ export class Renderer {
     const slide = shows(
       'rock slide',
       !!this.slideKey,
-      `${this.flooded} ${this.own} ${stainActive(s)} ${photographic(s) && mistActive(s)} ${coatPlants(s)}`,
+      `${this.flooded} ${this.own} ${stainActive(s)} ${mistActive(s)} ${coatPlants(s)}`,
     )
       ? this.slide
       : undefined
@@ -1504,10 +1503,11 @@ export class Renderer {
     const airy = s.freeze < 100 && (water.flowing || sim.transit.lingering)
     // The fog of falls that boil goes with any liquid and look. Its passes come with theirs.
     const fog = steam && airy
-    const plume = mistActive(s) && !this.miniature && photoreal && shareOf(s, 'Water') > 0 && airy
+    const spill = farbankActive(s) && !this.miniature
+    const plume = plumeActive(s) && !this.miniature && photoreal && shareOf(s, 'Water') > 0 && airy
     const misty =
       fog ||
-      shows('mist', plume, `${rock} ${view.run}`, () =>
+      shows('mist', plume || spill, `${rock} ${view.run}`, () =>
         p.ready(() => {
           // The settings alone do not say whether the falls strike any rock.
           p.warmMist(rock, false, shaped)
@@ -1586,6 +1586,7 @@ export class Renderer {
       geometry,
       maps,
       plume,
+      spill,
       fog,
       misty,
       bindings,
@@ -1848,6 +1849,7 @@ export class Renderer {
       diveSamples: reflections.diveSamples,
     })
     writeSips(frame, world.objects.deer)
+    writeMistfall(frame, scene, misty && world.spill)
     uploadCameras(
       device.queue,
       this.uniforms,

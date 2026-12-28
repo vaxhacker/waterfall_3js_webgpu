@@ -40,7 +40,7 @@ export class WaterLook {
 
     // Rock can interrupt both the current curtain and the incoming one.
     const onPlaced = hits && placed && s.rockSpray > 0
-    const key = `${this.sheet} ${wanted} ${photoreal && mistActive(s)} ${wantsStain}`
+    const key = `${this.sheet} ${wanted} ${mistActive(s)} ${wantsStain}`
     const struck = shows('struck rock', hits && !onPlaced, key)
     const parted = shows('placed rock', onPlaced, key)
     const rock: Rock = hasGorge(s) ? 'courses' : parted ? 'parted' : struck ? 'struck' : 'clear'
