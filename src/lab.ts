@@ -26,6 +26,8 @@ import { Sidechain } from './sim/sidechain'
 import { weatherActive } from './sim/forecast-cycle'
 import type { GradePreview } from './sim/zones'
 import { PictureReader } from './gpu/picture-reader'
+import { sceneMask } from './sim/scene-signals'
+import { pictureMask } from './sim/scene-sensors'
 import type { ScopeReader } from './gpu/color-scope'
 import { LoupeMonitor } from './gpu/loupe'
 import { PalmMonitor } from './gpu/palm-monitor'
@@ -41,7 +43,7 @@ import { ShroomMonitor } from './gpu/shroom-monitor'
 import { TankMonitor } from './gpu/tank-monitor'
 import { RedwoodMonitor } from './gpu/redwood-monitor'
 import { SceneMonitor } from './gpu/scene-monitor'
-import { type VideoFeed, VideoMonitor } from './gpu/video-monitor'
+import { type VideoFeed, VideoMonitor, VideoRecorderFeed } from './gpu/video-monitor'
 import type { SkyFeed, SkyMonitor } from './gpu/sky-monitor'
 import type { PoolFeed, PoolMonitor } from './gpu/pool-monitor'
 import type { Reading } from './gpu/probe'
@@ -82,6 +84,22 @@ import { stillTime } from './sim/still-time'
 
 const log = logger('Sound')
 const pictures = logger('Graphics')
+
+// All milestones are elapsed from the same selection. Terrain and pipelines
+// overlap, so adding their durations would count part of the wait twice.
+interface Selection {
+  start: number
+  source: 'picker' | 'browse' | 'open'
+}
+interface SceneLoad extends Selection {
+  scene: string
+  terrain: 'resident' | 'cached' | 'requested'
+  terrainReadyMs?: number
+  effectsReadyMs?: number
+  waitingAtOneSecond?: string[]
+  preparedMs?: number
+  submittedMs?: number
+}
 
 /** Ground that someone is editing, on its way to the picture. */
 interface Following {
@@ -536,6 +554,24 @@ export class Lab {
     }
   }
   private pictureReader?: PictureReader
+  /** Share the color sensor's tiny readback with a connected light bar. */
+  onColors?: (rgba: Uint8Array) => void
+  // The optional color sampler used to compile synchronously in the first
+  // picture of a sensor scene. Start it with the cut and reuse it on resume.
+  private mosaic?: { device: GPUDevice; pipeline?: GPURenderPipeline }
+  private preparePicture(device: GPUDevice) {
+    if (this.mosaic?.device === device) return this.mosaic.pipeline
+    this.mosaic = { device }
+    void PictureReader.prepare(device).then(pipeline => {
+      if (this.mosaic?.device === device) this.mosaic.pipeline = pipeline
+    }, error => {
+      if (this.mosaic?.device !== device) return
+      delete this.mosaic
+      this.lastPicture = performance.now() + 5000
+      pictures.error('Color sampling paused. The simulation continues.', error)
+    })
+    return
+  }
   private lastPicture = -Infinity
   private stopPicture() {
     if (!this.pictureReader) return
@@ -546,9 +582,10 @@ export class Lab {
     this.chain.previewPicture?.reset()
   }
   private readPicture(device: GPUDevice, output: GPUTexture, s: Settings, now: number) {
-    if (this.sim.paused || this.capture || (!this.chain.scene?.picture && !this.chain.previewPicture))
+    const sensors = this.chain.scene?.picture || this.chain.previewPicture
+    if (this.sim.paused || this.capture || (!sensors && !this.onColors))
       return this.stopPicture()
-    if (now - this.lastPicture < 80) return
+    if (now - this.lastPicture < (sensors ? 80 : 300)) return
     try {
       this.capturePicture(device, output, s, now)
     } catch (error) {
@@ -562,7 +599,9 @@ export class Lab {
     const live = chain.scene?.picture, preview = chain.previewPicture
     if (this.pictureReader?.device !== device) {
       this.stopPicture()
-      this.pictureReader = new PictureReader(device)
+      const pipeline = this.preparePicture(device)
+      if (!pipeline) return
+      this.pictureReader = new PictureReader(device, pipeline)
       this.lastPicture = -Infinity
     }
     const reader = this.pictureReader, sampled = sim.time, aspect = output.width / output.height
@@ -571,15 +610,28 @@ export class Lab {
           sim.time < sampled || sim.time - sampled > .5 || sim.paused || this.capture) return
       if (live && live === chain.scene?.picture) live.receive(pixels, s, aspect)
       if (preview && preview === chain.previewPicture) preview.receive(pixels, s, aspect)
+      this.onColors?.(pixels)
     })) this.lastPicture = now
   }
 
   private readonly videoMonitors = new Set<VideoMonitor | LoupeMonitor | SceneMonitor | PoppyMonitor | PalmMonitor | MossMonitor | DeerMonitor | RedwoodMonitor | TreeMonitor | MoonfallMonitor | FaceMonitor | ShroomMonitor | TankMonitor | MudMonitor | OutfallMonitor>()
+  private recordingFeed: VideoRecorderFeed | undefined
+  recordPicture(canvas: HTMLCanvasElement) {
+    const feed = new VideoRecorderFeed(canvas.width, canvas.height)
+    this.recordingFeed = feed
+    return {
+      canvas: feed.canvas,
+      close: () => {
+        if (this.recordingFeed === feed) this.recordingFeed = undefined
+        feed.close()
+      },
+    }
+  }
   readonly watchVideo: VideoFeed = (canvas, view) => {
     // A folded studio window keeps its controls connected. Only borrow
     // a presentation texture while its monitor is actually on screen.
     const scene = view && !('view' in view) ? view : undefined
-    const monitor = !view ? new VideoMonitor(canvas) : 'view' in view ? new LoupeMonitor(canvas, view) : 'moonfall' in view ? new MoonfallMonitor(canvas, view)
+    const monitor = !view ? new VideoMonitor(canvas, 'wide', canvas.hasAttribute('data-preview-bus')) : 'view' in view ? new LoupeMonitor(canvas, view) : 'moonfall' in view ? new MoonfallMonitor(canvas, view)
       : 'cut' in view ? new SceneMonitor(canvas, view) : 'face' in view ? view.open(canvas) : 'shrooms' in view ? new ShroomMonitor(canvas, view) : 'tank' in view ? new TankMonitor(canvas, view) : 'mud' in view ? view.open(canvas) : 'outfall' in view ? view.open(canvas)
       : 'palms' in view ? new PalmMonitor(canvas, view) : 'moss' in view ? new MossMonitor(canvas, view)
       : 'herd' in view ? new DeerMonitor(canvas, view) : 'redwood' in view ? new RedwoodMonitor(canvas, view) : 'tree' in view ? new TreeMonitor(canvas, view) : new PoppyMonitor(canvas, view)
@@ -903,6 +955,17 @@ export class Lab {
     if (generation) this.advance(this.before)
   }
   private previewPacer = new PreviewPacer()
+  /** A single search result can be opened with Enter without ever hovering
+   * its card. Prepare the same full-size cut as a sustained hover. */
+  readonly preparePick = (index: number) => {
+    if (!this.ready || this.disposed || this.recovering || !this.renderer || !this.obscured() ||
+        this.handheld || this.compact || this.pacer.software || index === this.index || !presets[index]) return
+    const next = preset(index, this.settings)
+    landscapes.prefetch(next)
+    if (this.device && (sceneMask(next) & pictureMask)) this.preparePicture(this.device)
+    void this.renderer.prefetch(this.budget.render(next), 'cut')
+    return next
+  }
   // Only the material atlas and compiled pipelines are shared. Time, camera,
   // wave buffers and render targets belong to this single hovered scene.
   readonly preview = (
@@ -951,12 +1014,8 @@ export class Lab {
     // Only the inspected card gets them, never the grid of rolling tiles.
     let destination: Settings | undefined
     if (!thumbnail) {
-      const next = opening ?? preset(targetIndex ?? index, this.settings)
-      landscapes.prefetch(next)
-      if (publicOpening && index !== this.index && this.obscured() && !this.handheld && !this.compact && !this.pacer.software) {
-        destination = next
-        void this.renderer.prefetch(this.budget.render(next), 'cut')
-      }
+      if (publicOpening) destination = this.preparePick(index)
+      if (!destination) landscapes.prefetch(opening ?? preset(targetIndex ?? index, this.settings))
     }
     const pace = this.previewPacer
     pace.software = this.pacer.software
@@ -1089,6 +1148,8 @@ export class Lab {
   /** Stop work that belongs to this device. Keep the CPU landscape cache,
    * camera, both sides of a mix, the audio graph and the broadcast alive. */
   private releaseGraphics() {
+    delete this.mosaic
+    this.sceneLoad = undefined
     this.stopPreview?.()
     clearTimeout(this.previewExpiry)
     this.scrubTour()
@@ -1101,6 +1162,7 @@ export class Lab {
     this.glass?.close()
     this.skyMonitor?.close()
     this.poolMonitor?.close()
+    this.recordingFeed?.close()
     for (const monitor of this.videoMonitors) monitor.close()
     if (this.maps) {
       streamedMaps(this.maps)?.stop()
@@ -1192,7 +1254,10 @@ export class Lab {
     this.chain.disconnect()
     this.audio.close()
   }
-  prepareSwitch(settings: Settings, cut = false) {
+  prepareSwitch(settings: Settings, cut = false, selection?: Selection) {
+    this.sceneLoad = selection && this.ready ? {
+      ...selection, scene: presets[this.index]?.name ?? 'Custom', terrain: 'requested',
+    } : undefined
     this.exposure?.abort(new Error('The scene changed during the exposure.'))
     this.resetProbe()
     const renderer = this.renderer
@@ -1205,17 +1270,32 @@ export class Lab {
     if (!this.ready || !renderer) return
     // Decode alongside the landscape. Sound never holds the first frame.
     if (cut) this.audio.prepareField(settings)
-    const landscape = renderer.matches(settings) ? undefined : landscapes.request(settings)
+    if (cut && this.device && (sceneMask(settings) & pictureMask)) this.preparePicture(this.device)
+    const resident = renderer.matches(settings)
+    const load = this.sceneLoad
+    if (load) {
+      load.terrain = resident ? 'resident' : landscapes.terrain(settings) ? 'cached' : 'requested'
+      if (load.terrain !== 'requested') load.terrainReadyMs = 0
+    }
+    const landscape = resident ? undefined : landscapes.request(settings)
     // Drawing a new effect compiles it on the thread that presents the page,
     // and everything stops. Compile it in the background and keep the last
     // picture until then. A phone's immediate cut still compiles as it draws.
     const compile = !!landscape || !landscapes.compact
     const effects = renderer.prefetch(this.budget.render(settings), cut && compile ? 'cut' : compile)
+    if (load && !effects) load.effectsReadyMs = 0
     let compiling = !!effects
-    const compiled = () => { compiling = false }
+    const compiled = () => {
+      compiling = false
+      if (load) load.effectsReadyMs = Math.round(performance.now() - load.start)
+    }
     void effects?.then(compiled, compiled)
     const other = this.otherDeck()
-    if (landscape || effects || other?.()) this.waitingForScene = () => !!landscape?.() || !!other?.() || compiling
+    if (landscape || effects || other?.()) this.waitingForScene = () => {
+      if (load && load.terrainReadyMs === undefined && landscapes.terrain(settings))
+        load.terrainReadyMs = Math.round(performance.now() - load.start)
+      return !!landscape?.() || !!other?.() || compiling
+    }
   }
   /** Whether a mix still waits for the deck behind the near one. The worker
    * builds one land at a time, so ask only once the near one is there. */
@@ -1347,12 +1427,13 @@ export class Lab {
     else if (held) this.onStats()
     return drawn
   }
-  clear(framing = this.settings) {
+  private sceneLoad: SceneLoad | undefined
+  clear(framing = this.settings, selection?: Selection) {
     this.pendingSteps = 0
     // The new scene may play in the same voices. No echo of the old one stays.
     this.audio.clearTail()
     this.stage.cancel()
-    this.prepareSwitch(this.settings, true)
+    this.prepareSwitch(this.settings, true, selection)
     this.keepLast(this.waitingForScene && this.copyLast())
     this.sim.clear()
     // Its waves go on as well. They are gone once the next scene comes.
@@ -1557,6 +1638,8 @@ export class Lab {
     this.stage.fixedRays = !!this.capture || !!this.recordSize
     renderer.finishTrees = !!this.capture
     renderer.gradePreview = this.capture || this.recordSize ? undefined : this.gradePreview
+    renderer.previewMonitor = this.videoMonitors.size > 0 && Array.from(this.videoMonitors).some(m => m instanceof VideoMonitor && m.preview)
+    renderer.recordingMonitor = !!this.recordingFeed
     const growing = this.stage.draw(
       output,
       live,
@@ -1570,7 +1653,10 @@ export class Lab {
     renderer.gpuSample = undefined
     // The first picture on a replacement device is a trial. Wait for its
     // completion before replacing the picture held by ON AIR.
-    if (!this.capture && !this.recovering) this.onDrawn(this.canvas!)
+    if (!this.capture && !this.recovering) {
+      this.recordingFeed?.paint(this.device!, renderer.recordingTexture ?? output)
+      this.onDrawn(this.canvas!)
+    }
     return growing
   }
   /** The picture still shows the scene before. `onWait` tells it only once the wait is long. */
@@ -1619,7 +1705,7 @@ export class Lab {
     const { ahead } = this
     const start = performance.now()
     const begin = (settings: Settings) => {
-      const compiled = renderer.compileAhead(this.budget.render(settings))
+      const compiled = renderer.compileAhead(this.budget.render(settings), ahead.smooth)
       if (!compiled) return false
       const begun = performance.now(), job = { frames: 0, last: begun, longest: 0 }
       ahead.job = job
@@ -1667,13 +1753,19 @@ export class Lab {
     this.waitShown = shown
     this.onWait(shown)
   }
-  private submitted(device: GPUDevice, now: number, sample?: FrameSample) {
+  private submitted(device: GPUDevice, now: number, sample?: FrameSample, load?: SceneLoad) {
     const submitted = this.pacer.submit(now)
     const beside = this.ahead?.job
     const ready = this.scrubReady
+    if (load) load.submittedMs = Math.round(performance.now() - load.start)
     void device.queue.onSubmittedWorkDone().then(() => {
       if (device !== this.device || this.disposed || this.failed) return
       const completed = performance.now()
+      if (load) {
+        const { start, ...milestones } = load
+        const firstFrameMs = Math.round(completed - start)
+        if (firstFrameMs >= 250) console.info('Scene load', { ...milestones, firstFrameMs })
+      }
       if (ready && ready === this.scrubReady) {
         this.scrubReady = undefined
         ready(true)
@@ -1775,6 +1867,16 @@ export class Lab {
     const waiting = !!this.waitingForScene?.() || cameraPending
     this.reportWait(waiting || this.awaitsChoice() || !!this.renderer?.building, now)
     if (waiting) {
+      const load = this.sceneLoad
+      if (load && !load.waitingAtOneSecond && performance.now() - load.start >= 1000) {
+        const pending = []
+        if (load.terrainReadyMs === undefined) pending.push('terrain')
+        if (load.effectsReadyMs === undefined) pending.push('effects')
+        if (cameraPending) pending.push('camera path')
+        if (!pending.length) pending.push('terrain effects')
+        load.waitingAtOneSecond = pending
+        console.info('Scene load pending', { scene: load.scene, source: load.source, terrain: load.terrain, pending })
+      }
       this.fit?.suspend()
       // Frames held back on purpose say nothing about the speed.
       this.before = this.report = now
@@ -1790,6 +1892,8 @@ export class Lab {
       return
     }
     this.endLast()
+    if (this.sceneLoad && this.sceneLoad.preparedMs === undefined)
+      this.sceneLoad.preparedMs = Math.round(performance.now() - this.sceneLoad.start)
     if (this.waitingForScene) this.stage.replan(this.settings)
     this.waitingForScene = this.tended = undefined
     // A tour keeps the next cue staged throughout each hold. Count these
@@ -1955,6 +2059,7 @@ export class Lab {
           else if ('outfall' in monitor) monitor.paint(device, refreshMonitors, this.sim.paused, this.sim.time, renderer.wasteTurn)
           else if (monitor instanceof RedwoodMonitor) renderer.paintRedwood(monitor, refreshMonitors)
           else if (monitor instanceof TreeMonitor) renderer.paintTree(monitor, refreshMonitors)
+          else if (monitor instanceof VideoMonitor && monitor.preview) monitor.paint(device, renderer.previewTexture ?? output, refreshMonitors)
           else monitor.paint(device, output, refreshMonitors, this.sim.paused && !this.camera.auto)
         }
         if (this.skyMonitor && !this.capture && !this.obscured()) renderer.paintSky(this.skyMonitor, this.camera, refreshMonitors)
@@ -1989,7 +2094,8 @@ export class Lab {
           this.lastMotion = now
           this.onStats()
         }
-        this.submitted(device, now, sample)
+        this.submitted(device, now, sample, this.sceneLoad)
+        this.sceneLoad = undefined
         if (growing) this.invalidate()
         if (this.capture) {
           const capture = this.capture

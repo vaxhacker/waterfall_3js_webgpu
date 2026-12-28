@@ -41,10 +41,17 @@ export function windowRegions(box: Bounds, above: readonly Bounds[], radius: num
   return visible
 }
 
-export function regionMargins(regions: readonly Bounds[], width: number, height: number) {
+/** Use the same outward-rounded pixels when sampling a moving window
+ * and when observing its stationary edges. Compute margins once per panel. */
+export type Region = Bounds & { readonly margin: string }
+
+export function viewportRegions(regions: readonly Bounds[], width: number, height: number): Region[] {
   return regions
     .filter(r => r.left < width && r.right > 0 && r.top < height && r.bottom > 0)
-    .map(r => [-r.top, r.right - width, r.bottom - height, -r.left]
-      .map(d => Math.ceil(Math.min(d, 0)) + 'px').join(' '))
-    .join(',')
+    .map(r => {
+      const top = Math.max(0, Math.floor(r.top)), left = Math.max(0, Math.floor(r.left))
+      const bottom = Math.min(height, Math.ceil(r.bottom)), right = Math.min(width, Math.ceil(r.right))
+      const margin = `${-top}px ${right - width}px ${bottom - height}px ${-left}px`
+      return { top, left, bottom, right, margin }
+    })
 }

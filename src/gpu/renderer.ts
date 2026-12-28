@@ -1,3 +1,5 @@
+import { routedPicture } from '../sim/video-router'
+import { LightWriter } from './light-writer'
 import { railVertices } from './benson-bridge'
 import { hasGorge } from '../sim/basalt-gorge'
 import { boils } from '../sim/boil-away'
@@ -71,11 +73,11 @@ import { Looks, type ShowLook } from './looks'
 import { MistVolume, mistActive } from './mist'
 import { coatPlants } from './moss-coat'
 import type { MossMonitor } from './moss-monitor'
-import { openingDetails, openingSheet, photographic, plainOpening } from './opening'
+import { openingDetails, openingSheet, photographic, plainOpening, sheetLook } from './opening'
 import { encodeOverlays } from './overlay-draw'
 import type { PalmMonitor } from './palm-monitor'
 import { prepareParticles } from './particle-draw'
-import { pipelinePlan, type Rock, type ScenePipelines, startPlan } from './pipelines'
+import { fallsPass, pipelinePlan, type Rock, type ScenePipelines, startPlan } from './pipelines'
 import { PixelProbe } from './pixel-probe'
 import { PlacedStones, placeRocks } from './placed-rocks'
 import { emptyPond, PondLayout } from './pond'
@@ -248,6 +250,15 @@ export class Renderer {
   private bamboo: ReturnType<typeof bambooRun>
   private readonly optics = new OpticalClock()
   private readonly post: PostProcessing
+  private lightWriter?: LightWriter
+  previewMonitor = false
+  recordingMonitor = false
+  get previewTexture() {
+    return this.post.previewTexture
+  }
+  get recordingTexture() {
+    return this.post.recordingTexture
+  }
   get history() {
     return this.post.history
   }
@@ -485,7 +496,7 @@ export class Renderer {
   prefetch(s: Settings, compile: boolean | 'cut' = true, blends?: readonly Settings[]) {
     this.materials.prefetch(s)
     if (!compile) return
-    return this.p.gather(() => {
+    const required = this.p.gather(() => {
       if (compile === 'cut') {
         // A cut only needs the incoming sheet, even if the outgoing water was stained.
         this.hint(s, { target: 'cut' })
@@ -502,6 +513,30 @@ export class Renderer {
         if (s.checkerBall) this.warmSplash(s, ['bodies'])
       }
     }, !!blends)
+    // The worker may find a ledge only after the other shaders have finished.
+    // Start those alternatives now, outside the wait for a clear waterfall.
+    if (compile === 'cut' && !this.miniature && !this.p.oneByOne) this.anticipateContact(s)
+    return required
+  }
+  private anticipateContact(s: Settings) {
+    s = sceneFrame(s)
+    if (
+      hasGorge(s) ||
+      !canStrikeRock(s) ||
+      s.rockSpray ||
+      stainActive(s) ||
+      boils(s) ||
+      !(s.flow > 0 || s.worksEnabled || s.freeze > 0 || s.riverEnabled) ||
+      this.matches(s) ||
+      landscapes.terrain(s)
+    )
+      return
+    const [zones, masked] = coverageUniforms(s),
+      shaped = zones ? !!masked : undefined
+    const sheet = sheetLook(s)
+    this.p.warm(fallsPass('Curtain', 'struck', sheet), shaped)
+    if (photographic(s) && shareOf(s, 'Water') > 0) this.p.warm(fallsPass('Glisten', 'struck', sheet), shaped)
+    this.p.warm('struckSpray', shaped)
   }
 
   /** What a splash is drawn with. It can come in any scene, whenever someone touches the pool. */
@@ -526,9 +561,10 @@ export class Renderer {
 
   /** Compile one effect that a scene lacks, while another plays. Gives nothing
    * once the scene has them all. */
-  compileAhead(s: Settings) {
+  compileAhead(s: Settings, includeContact = false) {
     return this.p.lookAhead(() => {
       this.hint(s)
+      if (includeContact) this.anticipateContact(s)
       this.warmSplash(s)
     })
   }
@@ -660,7 +696,7 @@ export class Renderer {
   // Snapshot only what compilation needs from this view. A hint must never allocate
   // a mesh or change the wave grid of the renderer that is still on screen.
   private hint(settings: Settings, options: HintOptions = {}) {
-    const s = sceneFrame(settings)
+    const s = routedPicture(sceneFrame(settings))
     const falling = s.flow > 0 || s.worksEnabled || s.freeze > 0 || s.riverEnabled
     warmScene(
       s,
@@ -866,6 +902,7 @@ export class Renderer {
     this.spheres?.destroy()
     this.curtainProbe?.destroy()
     this.post.destroy()
+    this.lightWriter?.destroy()
     this.bankLight.destroy()
     this.floor?.destroy()
     this.rockSpray?.destroy()
@@ -1250,7 +1287,7 @@ export class Renderer {
     mix?: Mix,
     layer?: Layer,
   ) {
-    s = sceneFrame(weatherFrame(s, sim.time, sim.airMotion))
+    s = routedPicture(sceneFrame(weatherFrame(s, sim.time, sim.airMotion)))
     if (s.worksEnabled) s = sim.waterFrame(s)
     const q = qualityLevel[s.quality]
     const { device, p } = this
@@ -1266,7 +1303,14 @@ export class Renderer {
       film,
       rayLevel: this.rayLevel,
     })
-    const post = postPlan(s, film, this.gradePreview, layer?.source)
+    const post = postPlan(
+      s,
+      film,
+      this.gradePreview,
+      layer?.source,
+      this.previewMonitor,
+      this.recordingMonitor,
+    )
     const { maskPreview, scatter } = post
     camera.inspectingMask = maskPreview
     // A print can use denser geometry but must keep the live wave buffers.
@@ -1357,7 +1401,14 @@ export class Renderer {
     }
     const darkroom = motion ? this.darkroom : undefined
     const grid = darkroom?.grid ?? live
-    const { packetReady, returnReady, resetExposure } = this.post.prepare(s, post, w, h, sim.time)
+    const { packetReady, returnReady, resetExposure } = this.post.prepare(
+      s,
+      post,
+      w,
+      h,
+      sim.time,
+      sim.signalTime,
+    )
     this.prepareSunlight(s, grid.n)
     const cmd = device.createCommandEncoder()
     if (darkroom && motion?.first) {
@@ -1793,6 +1844,7 @@ export class Renderer {
       light: photoreal && s.model === 'Physical' ? (geometry.cinematic?.light ?? 0) : 0,
       packetReady: water.packetReady,
       returnReady: water.returnReady,
+      delayed: view.post.echo || view.post.switching,
       diveSamples: reflections.diveSamples,
     })
     uploadCameras(
@@ -2140,6 +2192,7 @@ export class Renderer {
           draws.drawGrid(pass)
         },
         draws.mirrorScans === 'reflection',
+        world.maps.bankSurface,
       )
     }
   }
@@ -2344,6 +2397,10 @@ export class Renderer {
       drops: instances.bodyCount - solidCount,
       solidCount,
     })
+    if (!post.maskPreview && (s.penLight || s.emitCount)) {
+      this.lightWriter ??= new LightWriter(device)
+      this.lightWriter.draw(cmd, rt.color, rt.depth, camera, s, sim.time)
+    }
     this.post.encode(cmd, view.output, s, {
       plan: post,
       sim,

@@ -6,15 +6,21 @@ function transaction<T>(mode: IDBTransactionMode, run: (paths: IDBObjectStore) =
   // A stalled storage service must not hold the tour at an exit forever.
   // Ignore late read results so they cannot change cameras mid-transition.
   let timer: ReturnType<typeof setTimeout> | undefined
+  let closed = false
   return new Promise<T>((resolve, reject) => {
     if (mode === 'readonly') timer = setTimeout(() => reject(Error('Path read timed out')), 2000)
     const open = indexedDB.open('waterfall:pathfinder', 1)
     open.onupgradeneeded = () => open.result.createObjectStore('paths')
-    open.onblocked = () => reject(Error('Path storage is busy'))
+    open.onblocked = () => {
+      closed = true
+      reject(Error('Path storage is busy'))
+    }
     open.onerror = () => reject(open.error)
     open.onsuccess = () => {
       const db = open.result
       try {
+        // A blocked open can still succeed after its caller saw a failure.
+        if (closed) return
         const tx = db.transaction('paths', mode)
         const request = run(tx.objectStore('paths'))
         tx.onabort = () => reject(tx.error)
@@ -22,7 +28,10 @@ function transaction<T>(mode: IDBTransactionMode, run: (paths: IDBObjectStore) =
       } catch (error) { reject(error) }
       finally { db.close() }
     }
-  }).finally(() => clearTimeout(timer))
+  }).finally(() => {
+    closed = true
+    clearTimeout(timer)
+  })
 }
 
 // The timeline only needs the names, even for a tour with hundreds of stops.
@@ -42,14 +51,29 @@ async function access(scene: string, save?: Track) {
 
 // The live window, tour editor, scrub monitor and player share the same read.
 // A late read may populate its own slot, but never selects a scene or a camera.
-type Entry = { pending: boolean; path: Track | undefined; ready: Promise<Track | undefined> }
+type Entry = {
+  state: 'reading' | 'writing' | 'saved' | 'failed'
+  path: Track | undefined
+  ready: Promise<Track | undefined>
+}
 const recent = new Map<string, Entry>()
 const unreadable = new Set<string>()
 // Looking at other stops in the editor must not evict either live camera.
 let showing: string | undefined, coming: string | undefined
+function retryFailed(scene: string) {
+  if (recent.get(scene)?.state === 'failed') recent.delete(scene)
+}
 export function keepPaths(scene?: string, next?: string) {
+  // Keep a failed lookup stable through the whole join, including arrival.
+  // Give storage another chance when this scene is requested on a later visit.
+  if (scene && scene !== showing && scene !== coming) retryFailed(scene)
+  if (next && next !== showing && next !== coming) retryFailed(next)
   showing = scene
   coming = next
+}
+export function openScenePath(scene: string) {
+  retryFailed(scene)
+  return scenePath(scene)
 }
 export const pathChanges = new EventTarget()
 export function scenePath(scene: string, save?: Track) {
@@ -59,7 +83,7 @@ export function scenePath(scene: string, save?: Track) {
   const ready = access(scene, save)
   // The take has already finished in memory. Reopening the scene before
   // its transaction commits must not play the previous recording first.
-  const slot: Entry = { pending: !save, path: save, ready }
+  const slot: Entry = { state: save ? 'writing' : 'reading', path: save, ready }
   recent.delete(scene)
   recent.set(scene, slot)
   if (recent.size > 8) {
@@ -69,13 +93,15 @@ export function scenePath(scene: string, save?: Track) {
     }
   }
   ready.then(path => {
-    slot.pending = false
+    slot.state = 'saved'
     slot.path = path
     if (recent.get(scene) === slot && (unreadable.delete(scene) || save)) pathChanges.dispatchEvent(new Event('change'))
   }, () => {
-    slot.pending = false
+    slot.state = 'failed'
     if (recent.get(scene) !== slot) return
-    if (old) recent.set(scene, old)
+    // A previous optimistic take may itself have failed. In that case a
+    // fresh read is the only reliable source for the last committed path.
+    if (old?.state === 'saved') recent.set(scene, old)
     else if (!save) {
       unreadable.add(scene)
       pathChanges.dispatchEvent(new Event('change'))
@@ -92,5 +118,5 @@ export function savedPath(scene?: string) {
 
 export function pathPending(scene: string) {
   savedPath(scene)
-  return recent.get(scene)?.pending
+  return recent.get(scene)?.state === 'reading'
 }

@@ -1217,6 +1217,15 @@ Before long checks, run `npm run catalog -- --check` and `node --test --test-con
 
 Run the complete CPU suite with `npm test`. Keep the candidate fixed, give CPU checks and the renderer separate cores, and leave timing-sensitive browser checks alone on their assigned cores. Run focused checks for feature branches. To investigate an individual group, the entry points remain `tests/studio-suites.mjs`, `tests/world-suites.mjs` and `tests/simulation.test.mjs`.
 
+To push the water simulation harder, run the two **under load** tests. The first fills the spray and impact buffers, advances a private copy for a photo while paused, rejects a damaged save and checks that fresh input still works. The second changes the gates, weather and pool floor during play. Every six frames it reopens a paused save in a fresh simulation and continues from there. Both run on the CPU, including checks of the impact data prepared for WebGPU.
+
+```sh
+node --test --test-name-pattern='under load' tests/simulation.test.mjs
+SEED=0 SEQUENCES=8 STEPS=48 node --test --test-name-pattern='under load' tests/simulation.test.mjs
+```
+
+The seeded test defaults to two runs of 24 frames. As in `tests/drivers-random.test.mjs`, `SEED` selects the first run, `SEQUENCES` sets the run count and `STEPS` sets the length of each run. Consecutive seeds visit consecutive presets, wrapping at the end of the catalog. A failure prints the scene, frame and a command to replay just that seed.
+
 Keep the original submission, start and finish times for each attempt. Measure launch delay separately from execution. Test durations can overlap and include waits on other processes. Compare wall time on the same CPU allocation. Preserve a failed run when a retry passes and match every conditional graphics test to a passing native result on the same revision. Record the tested revision, build ID, deployed revision and public version separately.
 
 To change how tests run, start with the [runner tests](../tests/runner.test.mjs). The [test plan](../tests/test-plan.mjs) owns file groups, name filters, timings and estimated costs. The [parallel runner](../tests/parallel.mjs) starts processes, reports progress and combines the TAP summaries. The [TAP reader](../tests/tap-output.mjs) retains long failure reports in `.cache`. When changing grouping, run the complete suite with the same worker budget and compare test names including repeats, conditional cases and totals. A passing single file can hide a leaked clock or other state from an earlier file in the same process.

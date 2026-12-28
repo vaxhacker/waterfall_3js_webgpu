@@ -2,6 +2,7 @@ import { drumSignalFields } from './break-score'
 import { grainSignalFields, grainSource } from './grain-score'
 import { isMacro, macroKeys, type MacroKey, type MacroTarget } from './macro-dials'
 import { macros, routedMacros } from './macros'
+import type { Lane } from './px24'
 import { slideHolds } from './rock-slide'
 import { scoreSource } from './scene-signals'
 import { modulationClocks as internal } from './setting-options'
@@ -42,6 +43,7 @@ const noMasters = masters()
 const noLinks = new Set<Parameter>()
 
 interface Arms {
+  inputLane: Lane | undefined
   writtenInput: boolean
   writtenDriver: boolean
   input: Parameter[]
@@ -105,6 +107,7 @@ export function routesFor(base: Settings, keys: readonly Parameter[]) {
   // A lip cut into rock ignores modulation. Leave its arms out of the
   // graph too, so their own routes and score followers run independently.
   const arms: Arms | undefined = targets.length && !slideHolds(source, base) ? {
+    inputLane: base.px24?.on ? base.px24.lanes.find(lane => !lane.muted && lane.key === source) : undefined,
     input: [], score: [], figure: [], controls: [], writtenInput: false, writtenDriver: false,
   } : undefined
   if (arms) for (const target of targets) {
@@ -114,7 +117,7 @@ export function routesFor(base: Settings, keys: readonly Parameter[]) {
   }
   const clocks = routed ? masters() : noMasters, early = routed ? masters() : noMasters
   const driver = routed && arms ? masters() : noMasters, followers = routed ? masters() : noMasters
-  let timed = false, timedClock = false, upstream = 0, feedsInput = 0
+  let timed = !!(base.px24?.on && base.px24.sync), timedClock = false, upstream = 0, feedsInput = 0
   for (const key of keys) {
     const lane = listensTo(base, key)
     const follows = !!lane

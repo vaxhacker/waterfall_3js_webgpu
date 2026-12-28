@@ -73,6 +73,7 @@
           "dryft",
           "altar",
           "beamz",
+          "lightwriter",
           "wrlds",
           "orrery",
           "suno",
@@ -106,6 +107,8 @@
           "saver",
           "videofx",
           "videorack",
+          "videodub",
+          "router",
           "pathfinder"
         ]
       },

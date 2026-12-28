@@ -1,5 +1,5 @@
 import { audioModule } from './audio-module'
-import { fourier, roomHead, roomName, roomSlice, roomSource, separate } from './reverb-processor'
+import { fourier, roomHead, roomName, roomSlice, roomSource, separate } from '../audio/reverb-processor'
 
 const install = audioModule(roomSource)
 // Below about 2.4 s the browser's convolver is no slower.
@@ -27,7 +27,7 @@ type Parts = { head: AudioBuffer; slices: number; spectra: Float32Array<ArrayBuf
 const kept = new WeakMap<AudioBuffer, Promise<Parts | undefined>>()
 
 /** Split a room for the browser's convolver and the cheaper one in
- * reverb-processor.ts. Short rooms, and browsers without audio modules, get
+ * audio/reverb-processor.ts. Short rooms, and browsers without audio modules, get
  * undefined and leave the whole room to the browser. Without `wanted` the
  * result is kept as long as the room, so the next scene there starts in it. */
 export async function splitRoom(ctx: BaseAudioContext, room: AudioBuffer, normalize: boolean, wanted?: () => boolean) {

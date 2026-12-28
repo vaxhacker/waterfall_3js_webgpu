@@ -2561,4 +2561,113 @@ export const layouts: Readonly<Record<string, Layout>> = {
     ['stone', 'crest', 'fan', 'shade', 'lowsun', 'grade', 'flow', 'glow'],
     'duet', { flow: 'surge', crest: 'balance', shade: 'hall' },
   ),
+  // North Carolina Waterfalls
+  'Sliding Rock': cast(
+    ['flow', 'polish', 'white', 'see', 'shade', 'ripples', 'sun', 'glow'],
+    'breath', { flow: 'ebb', white: 'bubbles', ripples: 'distance' },
+  ),
+  'Linville Falls': cast(
+    ['spill', 'stone', 'white', 'autumn', 'shade', 'pool', 'sunhour', 'glow'],
+    'surge', { spill: 'surge', white: 'bubbles', pool: 'distance' },
+  ),
+  'Rainbow Falls': cast(
+    ['airfall', 'bow', 'softplume', 'white', 'sunhour', 'stone', 'shade', 'glow'],
+    'duet', { airfall: 'ebb', softplume: 'bubbles', stone: 'hall' },
+  ),
+  'Looking Glass Falls': cast(
+    ['flow', 'shade', 'white', 'pool', 'sun', 'moss', 'polish', 'glow'],
+    'orbit', { flow: 'surge', white: 'bubbles', moss: 'hall' },
+  ),
+  'Moore Cove Falls': cast(
+    ['lacefall', 'stone', 'spray', 'pool', 'moss', 'sunhour', 'grade', 'glow'],
+    'breath', { lacefall: 'ebb', spray: 'bubbles', sunhour: 'distance' },
+  ),
+  'Courthouse Falls': cast(
+    ['chute', 'moss', 'white', 'see', 'shade', 'ripples', 'sunhour', 'glow'],
+    'duet', { chute: 'ebb', white: 'bubbles', ripples: 'hall' },
+  ),
+  'Second Falls': cast(
+    ['spill', 'autumn', 'spray', 'backwash', 'stone', 'sun', 'shade', 'glow'],
+    'surge', { spill: 'surge', spray: 'bubbles', sun: 'distance' },
+  ),
+  'Bridal Veil Falls': cast(
+    ['closeflow', 'polish', 'froth', 'longlight', 'moss', 'shade', 'grade', 'glow'],
+    'breath', { closeflow: 'ebb', froth: 'bubbles', shade: 'distance' },
+  ),
+  'High Falls': cast(
+    ['head', 'stone', 'white', 'ripples', 'autumn', 'shade', 'lowsun', 'glow'],
+    'orbit', { head: 'surge', white: 'bubbles', shade: 'hall' },
+  ),
+  'Triple Falls': cast(
+    ['flow', 'autumn', 'white', 'ripples', 'shade', 'polish', 'sunhour', 'glow'],
+    'duet', { flow: 'ebb', white: 'bubbles', polish: 'hall' },
+  ),
+  'Hooker Falls': cast(
+    ['spill', 'ripples', 'froth', 'longlight', 'shade', 'stone', 'sunhour', 'glow'],
+    'breath', { spill: 'ebb', froth: 'bubbles', stone: 'distance' },
+  ),
+  'Turtleback Falls': cast(
+    ['flow', 'polish', 'white', 'backwash', 'moss', 'shade', 'sunhour', 'glow'],
+    'orbit', { flow: 'surge', white: 'bubbles', shade: 'hall' },
+  ),
+  'Upper Whitewater Falls': cast(
+    ['airfall', 'autumn', 'white', 'plume', 'stone', 'shade', 'sunhour', 'glow'],
+    'surge', { airfall: 'surge', white: 'bubbles', shade: 'distance' },
+  ),
+  'Dry Falls': cast(
+    ['head', 'shade', 'white', 'plume', 'stone', 'see', 'sunhour', 'glow'],
+    'duet', { head: 'ebb', white: 'bubbles', see: 'hall' },
+  ),
+  'Cullasaja Falls': cast(
+    ['flow', 'stone', 'spray', 'backwash', 'sun', 'autumn', 'grade', 'glow'],
+    'orbit', { flow: 'surge', spray: 'bubbles', autumn: 'hall' },
+  ),
+  'Soco Falls': cast(
+    ['lacefall', 'moss', 'white', 'pool', 'shade', 'sunhour', 'grade', 'glow'],
+    'duet', { lacefall: 'ebb', white: 'bubbles', sunhour: 'hall' },
+  ),
+  'Mingo Falls': cast(
+    ['wirefall', 'shade', 'white', 'ripples', 'moss', 'polish', 'sunhour', 'glow'],
+    'breath', { wirefall: 'ebb', white: 'bubbles', polish: 'distance' },
+  ),
+  'Juney Whank Falls': cast(
+    ['closeflow', 'autumn', 'froth', 'see', 'stone', 'shade', 'sun', 'glow'],
+    'orbit', { closeflow: 'surge', froth: 'bubbles', shade: 'hall' },
+  ),
+  'Elk River Falls': cast(
+    ['chute', 'ripples', 'kick', 'longlight', 'shade', 'sunhour', 'grade', 'glow'],
+    'surge', { chute: 'surge', kick: 'bubbles', sunhour: 'distance' },
+  ),
+  'Crabtree Falls': cast(
+    ['closeflow', 'moss', 'spray', 'ripples', 'stone', 'shade', 'sunhour', 'glow'],
+    'duet', { closeflow: 'ebb', spray: 'bubbles', shade: 'hall' },
+  ),
+  'Roaring Fork Falls': cast(
+    ['flow', 'moss', 'spray', 'pool', 'shade', 'sun', 'grade', 'glow'],
+    'breath', { flow: 'ebb', spray: 'bubbles', sun: 'distance' },
+  ),
+  'Catawba Falls': cast(
+    ['spill', 'moss', 'froth', 'ripples', 'stone', 'sun', 'shade', 'glow'],
+    'surge', { spill: 'surge', froth: 'bubbles', sun: 'distance' },
+  ),
+  'Pearson’s Falls': cast(
+    ['flow', 'shade', 'spray', 'longlight', 'moss', 'lowsun', 'grade', 'glow'],
+    'breath', { flow: 'ebb', spray: 'bubbles', lowsun: 'distance' },
+  ),
+  'Hickory Nut Falls': cast(
+    ['wirefall', 'polish', 'white', 'pool', 'shade', 'sunhour', 'moss', 'glow'],
+    'orbit', { wirefall: 'surge', white: 'bubbles', sunhour: 'hall' },
+  ),
+  'High Shoals Falls': cast(
+    ['chute', 'autumn', 'kick', 'ripples', 'stone', 'shade', 'sun', 'glow'],
+    'surge', { chute: 'surge', kick: 'bubbles', shade: 'distance' },
+  ),
+  'Stone Mountain Falls': cast(
+    ['closeflow', 'polish', 'spray', 'ripples', 'shade', 'sunhour', 'grade', 'glow'],
+    'breath', { closeflow: 'ebb', spray: 'bubbles', sunhour: 'distance' },
+  ),
+  'Window Falls': cast(
+    ['wirefall', 'stone', 'froth', 'see', 'moss', 'shade', 'lowsun', 'glow'],
+    'duet', { wirefall: 'ebb', froth: 'bubbles', shade: 'hall' },
+  ),
 }

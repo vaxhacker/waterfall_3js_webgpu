@@ -3,18 +3,24 @@ import echoDials from './config/inserts/echo.json'
 import combDials from './config/inserts/comb.json'
 import dubDials from './config/inserts/dub.json'
 
+import { physicalHeads } from './tape-service-design'
 import { echoReel, reelPresets } from './echo-reel-design'
 
 export const echoModels = ['Space Echo · 201', 'Dub desk · Stereo', 'Worn tape · Mono'] as const
 export const combVoices = ['Single', 'Open fifths', 'Minor ninth', 'Steel cluster'] as const
 export const combChords = [[0], [0, 7, 12, 19, 24, 31], [0, 3, 7, 10, 14, 19], [0, 1, 6, 11, 16, 23]] as const
-export const echoClocks = ['Free', '1/16', '1/8 triplet', '1/8', 'Dotted 1/8', '1/4'] as const
 // One transport description for the serialized worklet and passive model previews.
 // In motion(), the fast wobble has only 5.2% of the displacement. Differentiating
 // with respect to phase gives it 17 × 0.052 = 0.884 of the slow wobble’s speed
 // amplitude. Speed is what bends the pitch of a delayed tone.
 export function echoTransport() {
   return {
+    // 25 ms clears a complete 128-frame rewrite plus eight samples of
+    // group delay even at 8 kHz. 4.4 s leaves room for transport motion.
+    // The same conversion drives the arrival caption, the pad and the
+    // worklet. A free delay stays fixed even if the recording speed moves.
+    seconds: (inches: number, ips: number, freeMs?: number) =>
+      Math.max(.025, Math.min(4.4, freeMs === undefined ? inches / ips : freeMs / 1000)),
     masks: [1, 2, 4, 6, 1, 2, 4, 3, 6, 5, 7, 0] as const,
     decks: [
       { treble: 7000, drive: 1.3, wow: .0013, mono: 0 },
@@ -92,17 +98,18 @@ export const spaceLabels = { Comb: 'Comb filter', SPACEDUB: 'SPACEDUB' } as cons
 export type SpaceEffect = keyof typeof spaceLabels
 export const spaceNames = Object.keys(spaceLabels) as SpaceEffect[]
 export const isSpace = (id: string): id is SpaceEffect => Object.hasOwn(spaceLabels, id)
-export const spaceDefaults = { ...echo.defaults, ...comb.defaults, ...dub.defaults, ...echoReel.defaults }
+export const spaceDefaults = { ...echo.defaults, ...comb.defaults, ...dub.defaults, ...echoReel.defaults, ...physicalHeads.defaults }
 export type SpaceKey = keyof typeof spaceDefaults
+export const dubDefaults = { ...dub.defaults, ...echo.defaults, ...echoReel.defaults, ...physicalHeads.defaults }
 export const spaceFields = {
   Comb: Object.keys(comb.defaults) as (keyof typeof comb.defaults)[],
-  SPACEDUB: Object.keys({ ...dub.defaults, ...echo.defaults, ...echoReel.defaults }) as (keyof Omit<SpaceFrame, 'audioTempo'>)[],
+  SPACEDUB: Object.keys(dubDefaults) as (keyof typeof dubDefaults)[],
 }
 export const spacePower = { Comb: 'audioCombBypass', SPACEDUB: 'audioDubBypass' } as const
 export const spaceMix = { Comb: 'audioCombMix', SPACEDUB: 'audioDubMix' } as const
-export const spaceControls = { ...echo.controls, ...comb.controls, ...dub.controls, ...echoReel.controls }
-export const spaceAdvice = { ...echo.advice, ...comb.advice, ...dub.advice, ...echoReel.advice }
-export type SpaceFrame = typeof dub.defaults & EchoSettings & typeof echoReel.defaults & { audioTempo: number }
+export const spaceControls = { ...echo.controls, ...comb.controls, ...dub.controls, ...echoReel.controls, ...physicalHeads.controls }
+export const spaceAdvice = { ...echo.advice, ...comb.advice, ...dub.advice, ...echoReel.advice, ...physicalHeads.advice }
+export type SpaceFrame = typeof dubDefaults & { audioTempo: number }
 export const spacePresets = {
   Comb: Object.fromEntries(Object.entries(combPresets).map(([label, [audioCombVoice, audioCombPitch, audioCombRing, audioCombDamp, audioCombSpread]]) =>
     [label, { audioCombVoice, audioCombPitch, audioCombRing, audioCombDamp, audioCombSpread }])),
@@ -113,6 +120,6 @@ export const spacePresets = {
     'Machine · Ion wake': { audioDubModel: 1, audioDubSize: 46, audioDubDecay: 76, audioDubCenter: 990, audioDubDrift: 72, audioDubRegen: 58, audioDubSwing: 61 },
     'Machine · All engines': { audioDubModel: 1, audioDubSize: 78, audioDubDecay: 95, audioDubCenter: 180, audioDubDrift: 43, audioDubRegen: 83, audioDubSwing: 75 },
     ...Object.fromEntries(Object.entries({ ...echoPresets, ...reelPresets }).map(([label, patch]) =>
-      [label, { audioDubModel: 2, ...echo.defaults, ...echoReel.defaults, ...patch }])),
+      [label, { audioDubModel: 2, ...echo.defaults, ...echoReel.defaults, ...physicalHeads.defaults, ...patch }])),
   } as Record<string, Partial<SpaceFrame>>,
 }

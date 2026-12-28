@@ -45,6 +45,7 @@ export class VideoMonitor {
   constructor(
     canvas: HTMLCanvasElement,
     private readonly shape: 'wide' | 'source' = 'wide',
+    readonly preview = false,
   ) {
     this.display = new InstrumentDisplay(canvas, 'Stage video', shader, {
       constants: { wide: +(shape === 'wide') },
@@ -73,5 +74,25 @@ export class VideoMonitor {
     // Reopening after a fold or a visibility change draws at once.
     this.last = -Infinity
     this.deferred = false
+  }
+}
+
+/** A capture stream retains its original canvas. Switch its input on the
+ * GPU while recording without replacing the MediaRecorder or audio track. */
+export class VideoRecorderFeed {
+  readonly canvas = document.createElement('canvas')
+  private readonly display = new InstrumentDisplay(this.canvas, 'VR-85 recorder', shader, {
+    constants: { wide: 0 },
+  })
+
+  constructor(width: number, height: number) {
+    this.canvas.width = width
+    this.canvas.height = height
+  }
+  paint(device: GPUDevice, source: GPUTexture) {
+    this.display.draw(device, source, this.canvas.width, this.canvas.height, false)
+  }
+  close() {
+    this.display.close()
   }
 }

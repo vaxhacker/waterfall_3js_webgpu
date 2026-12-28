@@ -1,0 +1,1518 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta
+    name="description"
+    content="Compare waterfall spray, wind drift and ground fog in an offline WaterfallSim study."
+  />
+  <title>Fog &amp; Mist · WaterfallSim field study</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    :root {
+      color-scheme: dark;
+      --bg: #0c161b;
+      --panel: #13232a;
+      --line: #30434a;
+      --muted: #afc3c7;
+      --ice: #a4e8e5;
+      --white: #edf5f3;
+      --hot: #ffbf6f;
+      --sheet: #6ee4df;
+      --plume: #bdadff;
+      --fog: #cedbe3;
+      font:
+        15px/1.45 system-ui,
+        sans-serif;
+      color: var(--white);
+      background: var(--bg);
+    }
+    body {
+      margin: 0;
+    }
+    main {
+      width: min(1320px, 96%);
+      margin: auto;
+      padding: 25px 0 40px;
+    }
+    h1,
+    h2,
+    p {
+      margin: 0;
+    }
+    h1 {
+      font:
+        normal clamp(32px, 3.5vw, 48px)/1.08 Georgia,
+        serif;
+      letter-spacing: -1.4px;
+    }
+    h2 {
+      font-size: 17px;
+      font-weight: 550;
+    }
+    .small,
+    button,
+    select,
+    output {
+      font-size: 13px;
+    }
+    .eyebrow,
+    output,
+    .meter strong,
+    .nums {
+      font-family: ui-monospace, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+    .eyebrow {
+      letter-spacing: 1.6px;
+      text-transform: uppercase;
+      color: var(--ice);
+      font-size: 11px;
+    }
+    p,
+    .small {
+      color: var(--muted);
+    }
+    .row,
+    header,
+    nav,
+    .header,
+    .actions,
+    .strip,
+    .toggles {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    header,
+    .row,
+    .header,
+    .strip {
+      justify-content: space-between;
+    }
+    header {
+      margin: 0 0 21px;
+    }
+    header p {
+      margin-top: 6px;
+    }
+    .title {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    svg {
+      color: var(--ice);
+    }
+    button,
+    select {
+      font-family: inherit;
+      color: var(--white);
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: #192d35;
+      padding: 8px 12px;
+      cursor: pointer;
+      font-weight: 540;
+      min-height: 36px;
+    }
+    button:disabled {
+      opacity: 0.55;
+      cursor: default;
+    }
+    button:not(:disabled):hover,
+    select:hover {
+      background: #27434b;
+      border-color: #61828a;
+    }
+    :focus-visible {
+      outline: 2px solid var(--hot);
+      outline-offset: 3px;
+    }
+    button[aria-pressed='true'] {
+      background: var(--ice);
+      border-color: var(--ice);
+      color: #0a3031;
+    }
+    #cut[aria-pressed='true'] {
+      background: var(--hot);
+      border-color: var(--hot);
+    }
+    .group {
+      display: flex;
+      gap: 0;
+    }
+    .group button {
+      border-radius: 0;
+    }
+    .group button:first-child {
+      border-radius: 6px 0 0 6px;
+    }
+    .group button:last-child {
+      border-radius: 0 6px 6px 0;
+    }
+    .group button + button {
+      border-left: 0;
+    }
+    nav {
+      gap: 7px;
+      padding: 0 0 15px;
+    }
+    nav .eyebrow {
+      margin-right: 4px;
+    }
+    nav button {
+      background: none;
+    }
+    nav button[aria-pressed='true'] {
+      color: var(--ice);
+      background: #1d363a;
+      border-color: #4b777a;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 324px;
+      gap: 15px;
+      align-items: start;
+    }
+    .view,
+    .panel,
+    .air {
+      border: 1px solid var(--line);
+      background: var(--panel);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+    .header,
+    .strip {
+      padding: 12px 15px;
+    }
+    .actions {
+      gap: 6px;
+    }
+    .scene {
+      position: relative;
+      background: #293c49;
+      aspect-ratio: 1.85;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    .stamp {
+      position: absolute;
+      top: 12px;
+      left: 14px;
+      padding: 5px 9px;
+      border-radius: 4px;
+      background: #0c161bc9;
+      font:
+        11px ui-monospace,
+        monospace;
+      color: #f3fafa;
+    }
+    .strip {
+      border-top: 1px solid var(--line);
+      gap: 8px;
+    }
+    .toggles {
+      gap: 6px;
+    }
+    .toggles button {
+      font-size: 12px;
+      padding: 5px 9px;
+      min-height: 30px;
+      background: transparent;
+    }
+    .toggles button:before {
+      content: '';
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      margin-right: 6px;
+      background: var(--accent);
+    }
+    .toggles button[aria-pressed='true'] {
+      color: var(--white);
+      border-color: #506770;
+    }
+    .toggles button[aria-pressed='false'] {
+      color: #9daeb5;
+      text-decoration: line-through;
+    }
+    .toggles button[aria-pressed='false']:before {
+      background: #687780;
+    }
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      border-top: 1px solid var(--line);
+      background: #101f25;
+    }
+    .meter {
+      padding: 15px 17px;
+      display: grid;
+      gap: 3px;
+      align-content: start;
+    }
+    .meter + .meter {
+      border-left: 1px solid var(--line);
+    }
+    .meter strong {
+      font-size: clamp(16px, 1.5vw, 21px);
+      font-weight: 500;
+    }
+    .meter .small {
+      font-size: 12px;
+    }
+    .meter .eyebrow {
+      letter-spacing: 1px;
+      color: #afc3c7;
+      font-size: 10px;
+    }
+    .panel,
+    .air {
+      padding: 17px;
+    }
+    .panel h2,
+    .air h2 {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .panel .group {
+      width: 100%;
+      margin-bottom: 12px;
+    }
+    .panel .group button {
+      width: 50%;
+    }
+    .fields {
+      display: grid;
+      gap: 11px;
+      margin-top: 14px;
+    }
+    .fields label {
+      display: block;
+      font-size: 13px;
+      color: #dbe8eb;
+    }
+    .fields label span {
+      display: flex;
+      justify-content: space-between;
+      gap: 5px;
+    }
+    output {
+      color: var(--ice);
+      white-space: nowrap;
+    }
+    input[type='range'] {
+      display: block;
+      width: 100%;
+      margin: 5px 0 0;
+      height: 17px;
+      accent-color: var(--ice);
+      cursor: pointer;
+    }
+    .note {
+      font-size: 12px;
+      margin-top: 13px;
+      padding: 12px 0 0;
+      border-top: 1px solid var(--line);
+      color: var(--muted);
+    }
+    .air {
+      margin-top: 15px;
+    }
+    .air .fields {
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px 24px;
+    }
+    section[hidden],
+    div[hidden] {
+      display: none !important;
+    }
+    .modes {
+      font-size: 13px;
+      margin: 8px 0;
+      display: grid;
+      gap: 7px;
+    }
+    #side {
+      display: grid;
+      gap: 12px;
+    }
+    .split #side {
+      grid-template-columns: 1fr 1fr;
+    }
+    .split .grid {
+      grid-template-columns: minmax(0, 1fr) minmax(470px, 42%);
+    }
+    .split .panel {
+      padding: 14px;
+    }
+    .split .meter {
+      padding: 12px;
+    }
+    .split .toggles {
+      gap: 4px;
+    }
+    .split .toggles button {
+      padding: 4px 6px;
+    }
+    details {
+      margin-top: 16px;
+      border-top: 1px solid var(--line);
+      padding: 14px 3px;
+      font-size: 13px;
+    }
+    summary {
+      cursor: pointer;
+      color: var(--ice);
+    }
+    details p {
+      margin-top: 9px;
+      max-width: 95ch;
+    }
+    b {
+      color: #e4eff0;
+    }
+    input[type='checkbox'] {
+      accent-color: var(--ice);
+    }
+    @media (max-width: 1110px) {
+      .split .grid {
+        grid-template-columns: 1fr;
+      }
+      .split #side {
+        grid-template-columns: 1fr 1fr;
+      }
+      .grid {
+        grid-template-columns: minmax(0, 1fr) 290px;
+      }
+      .air .fields {
+        grid-template-columns: 1fr 1fr;
+      }
+      .scene {
+        aspect-ratio: 1.65;
+      }
+      .meter {
+        padding: 12px;
+      }
+    }
+    @media (max-width: 850px) {
+      .grid {
+        grid-template-columns: 1fr;
+      }
+      .scene {
+        aspect-ratio: 1.85;
+      }
+      main {
+        width: 94%;
+        padding-top: 16px;
+      }
+      .fields {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 13px;
+      }
+      .split .fields {
+        grid-template-columns: 1fr;
+      }
+      .header,
+      .strip {
+        padding: 10px;
+      }
+      .header .small {
+        display: none;
+      }
+      .actions button {
+        font-size: 12px;
+        padding: 6px 9px;
+      }
+      .title svg {
+        width: 32px;
+      }
+    }
+    @media (max-width: 560px) {
+      .split #side {
+        grid-template-columns: 1fr;
+      }
+      .fields,
+      .air .fields {
+        gap: 11px 15px;
+      }
+      .fields label,
+      .fields output {
+        font-size: 12px;
+      }
+      .fields label span {
+        flex-wrap: wrap;
+        gap: 2px;
+      }
+      .panel,
+      .air {
+        padding: 13px;
+      }
+      .stamp {
+        top: 6px;
+        left: 7px;
+        font-size: 9px;
+      }
+      .meter {
+        padding: 11px 8px;
+      }
+      .meter strong {
+        font-size: 14px;
+      }
+      .meter .small {
+        font-size: 11px;
+      }
+      .meter .eyebrow {
+        letter-spacing: 0;
+        font-size: 9px;
+      }
+      .toggles {
+        gap: 4px;
+      }
+      .toggles button {
+        font-size: 11px;
+        padding: 4px 6px;
+      }
+      .eyebrow {
+        letter-spacing: 1px;
+      }
+      nav button {
+        padding: 6px 9px;
+      }
+      nav .eyebrow {
+        width: 100%;
+      }
+      .row button {
+        padding: 6px 8px;
+      }
+    }
+  </style>
+  <main>
+    <header>
+      <div class="title">
+        <svg
+          viewBox="0 0 48 51"
+          width="43"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.5"
+          aria-hidden="true"
+        >
+          <path
+            d="M1 4h13q20 0 20 21v6M1 11h13q13 0 13 14v8M1 18h13q6 0 6 7v6M4 38h34m-25 7h30"
+            stroke-linecap="round"
+          />
+          <circle cx="40" cy="22" r="1.5" fill="currentColor" />
+        </svg>
+        <div>
+          <div class="eyebrow">WaterfallSim / Field study</div>
+          <h1>Fog &amp; Mist</h1>
+        </div>
+      </div>
+      <div class="actions">
+        <span class="small">Compare layouts</span>
+        <div class="group">
+          <button id="joined" aria-pressed="true">One app</button
+          ><button id="split" aria-pressed="false">Two panels</button>
+        </div>
+      </div>
+    </header>
+    <nav id="cases" aria-label="Initial conditions"><span class="eyebrow">Start with</span></nav>
+    <div class="grid">
+      <div>
+        <div class="view">
+          <div class="header">
+            <span class="eyebrow">Gorge section</span>
+            <div class="actions">
+              <button id="pause">Pause</button
+              ><button id="step" title="Pause and advance one tenth of a second">+0.1 s</button
+              ><button id="cut" aria-pressed="false">Cut flow</button>
+            </div>
+          </div>
+          <div class="scene">
+            <canvas
+              id="scene"
+              width="1110"
+              height="600"
+              role="img"
+              aria-label="Section through a waterfall with mist from three sources and a separate fog layer"
+            ></canvas>
+            <div class="stamp" id="stamp"></div>
+          </div>
+          <div class="strip">
+            <div class="toggles" id="layers" aria-label="Show or hide sources"></div>
+            <button aria-pressed="true" id="trace">Trace origins</button>
+          </div>
+          <div class="metrics">
+            <div class="meter">
+              <span class="eyebrow">By the lip</span><strong id="origin"></strong
+              ><span class="small" id="return"></span>
+            </div>
+            <div class="meter">
+              <span class="eyebrow">Pool arrival</span><strong id="arrival"></strong
+              ><span class="small" id="flight"></span>
+            </div>
+            <div class="meter">
+              <span class="eyebrow">Fog bank</span><strong id="condense"></strong
+              ><span class="small" id="dew"></span>
+            </div>
+          </div>
+        </div>
+        <section class="air">
+          <div class="row">
+            <h2>Shared air</h2>
+            <button id="reverse">Reverse wind ⇄</button>
+          </div>
+          <div id="air" class="fields"></div>
+          <p class="note">
+            Positive wind blows right. Updraft moves airborne spray. Air temperature and humidity affect
+            droplet survival and automatic fog. The falling sheet follows a gravity arc.
+          </p>
+        </section>
+      </div>
+      <aside id="side">
+        <section class="panel" id="mistPanel">
+          <div class="group" id="tabs">
+            <button id="mistTab" aria-pressed="true">Mist</button
+            ><button id="fogTab" aria-pressed="false">Fog</button>
+          </div>
+          <div id="water">
+            <h2>Waterfall mist</h2>
+            <p class="small" id="mistHint"></p>
+            <div class="fields" id="mist"></div>
+            <p class="note">
+              The three source gains trim the predicted release. Set a gain to zero to stop new spray there.
+              The buttons below the picture hide a layer immediately.
+            </p>
+          </div>
+        </section>
+        <section class="panel" id="fogPanel">
+          <h2>Ground fog</h2>
+          <div class="modes">
+            <label><input type="checkbox" id="auto" checked /> Follow local cooling</label>
+          </div>
+          <p class="small" id="fogHint"></p>
+          <div class="fields" id="fog"></div>
+          <p class="note">
+            Cooling applies to the low bank only. Clear the checkbox to place fog by hand, even in dry air. A
+            bank has its own supply and survives a dry waterfall.
+          </p>
+        </section>
+      </aside>
+    </div>
+    <details>
+      <summary>How to read this experiment</summary>
+      <p>
+        <b>Try Blowback.</b> Hide the pool layer, then restore it. The violet spray near the lip came up from
+        below. Switch off Trace origins to see all sources in natural light. Compare Rough lip and Smooth lip.
+        Only the roughness changes between these two cases. Cut flow and watch the last water reach the pool.
+      </p>
+      <p>
+        <b>Compare the layouts.</b> One app switches between Mist and Fog. The two-panel layout keeps both
+        editors open. The controls, air, running clock and water history are shared. This local study changes
+        no WaterfallSim settings. A preset restarts a repeatable simulation. While paused, use +0.1 s to
+        advance any changes to the air or flow.
+      </p>
+      <p>
+        <b>Model.</b> Side view through a 6.4 m vertical drop with a 4.1 m wide sill. Release varies with
+        flow, roughness, sheet thickness, air speed relative to the water and impact power. Drag, gravity, a
+        changing gust and a simple near-pool circulation move droplets. Droplet area shrinks faster in warm
+        dry air. Coloured puffs represent groups of droplets. They are drawn larger than life.
+      </p>
+      <p>
+        <b>Readouts.</b> The source by the lip is the strongest visible contribution within 1.4 m of the bend.
+        Pool percentage measures the share of that local weighted spray originating at impact, excluding
+        ambient fog. Pool arrival is the discharge after the flight delay. The dew point uses the bulk air
+        temperature and relative humidity. The ground layer can cool further. Only the section of the wind
+        that blows along the river is represented. The pressure and gravity are fixed to ordinary Earth
+        conditions.
+      </p>
+      <p>
+        <b>Sample result.</b> In Blowback the pool supplied 96% of the weighted spray near the lip. Reversing
+        the wind from −0.8 to +0.8 m/s moved the plume away, leaving 0% from the pool. These are ratios of
+        accumulated weights over 12 seconds, starting after 7 seconds of settling in each direction. The live
+        display shows the current instant. The values illustrate the model and depend on the chosen
+        conditions.
+      </p>
+      <p>
+        <b>Limits.</b> This is an illustrative two-dimensional model. Mist strength, circulation, evaporation,
+        fog opacity and mixing are estimates. Fog follows a saturation test with a replenishment lag. Humidity
+        alone cannot determine visibility. There is no terrain wind solver, weather forecast or volumetric
+        lighting here. The renderer in WaterfallSim has separate controls for authored layers. See the
+        companion research report for evidence and integration choices.
+      </p>
+    </details>
+  </main>
+  <script>
+    'use strict'
+    // The geometry follows the WaterfallSim rectangular jet at nominal water viscosity.
+    // Positive x follows the river. Wind here is the component in this section.
+    const H = 6.4,
+      G = 9.81,
+      width = 4.1,
+      dt = 1 / 40
+    const flight = Math.sqrt((2 * H) / G) * (1 + 0.12 * Math.log10(2))
+    const clamp = (n, a = 0, b = 1) => Math.min(b, Math.max(a, n))
+    const smooth = (a, b, x) => {
+      const r = clamp((x - a) / (b - a))
+      return r * r * (3 - 2 * r)
+    }
+    const reach = (q) => 1.48 + 0.75 * Math.sqrt(q / 10.5)
+    const fallSpeed = (u) => (2 * H * u) / flight
+    const point = (q, u) => ({
+      x: u * reach(q),
+      y: H * (1 - u * u),
+      vx: reach(q) / flight,
+      vy: -fallSpeed(u),
+    })
+    const base = {
+      flow: 12,
+      rough: 54,
+      diam: 60,
+      crest: 1,
+      sheet: 1,
+      pool: 1,
+      rise: 1.7,
+      wind: 1.6,
+      gust: 0.45,
+      period: 5.5,
+      up: 0.2,
+      temp: 15,
+      rh: 86,
+      cool: 2.8,
+      ground: 60,
+      radius: 6.8,
+      height: 0.7,
+      depth: 0.66,
+      center: 5,
+      auto: true,
+    }
+    const cases = {
+      'Rough lip': {},
+      'Smooth lip': { rough: 0 },
+      Blowback: { flow: 16, rough: 15, wind: -0.8, gust: 0.3, up: 2.45, rh: 99, rise: 2.6, cool: 0 },
+      'Dry air': { rh: 28, temp: 32, wind: 2.4, rough: 78, diam: 40 },
+      'Fog only': {
+        flow: 0,
+        rh: 98,
+        temp: 7,
+        cool: 2.2,
+        wind: 0.6,
+        ground: 90,
+        radius: 8.5,
+        depth: 1.04,
+        height: 1.05,
+        center: 4.7,
+      },
+    }
+    function randomSequence(seed) {
+      return () => {
+        seed = (Math.imul(1664525, seed) + 1013904223) >>> 0
+        return seed / 4294967296
+      }
+    }
+    function dewPoint(s) {
+      const r = Math.log(s.rh / 100) + (17.62 * s.temp) / (243.12 + s.temp)
+      return (243.12 * r) / (17.62 - r)
+    }
+    // Ground temperature deficit is independent of waterfall spray.
+    // Fog is a relaxing local opacity proxy. Its strength cannot be read from RH.
+    function fogTarget(s) {
+      const surplus = dewPoint(s) - (s.temp - s.cool)
+      return (s.ground / 100) * (s.auto ? smooth(0, 1.25, surplus) / (1 + 0.065 * s.wind * s.wind) : 1)
+    }
+    function release(q, u, s, w) {
+      if (q <= 0) return 0
+      const p = point(q, u),
+        speed = Math.hypot(p.vx, p.vy)
+      const depth = q / (width * speed)
+      const rough = s.rough / 100,
+        feed = Math.sqrt(q / 10.5)
+      // A thin exposed edge is easier to strip. The 1 cm disturbance scale,
+      // mixing rates and gains below are illustrative, not measured thresholds.
+      // Project relative air motion onto the face normal. A wind along the
+      // surface can transport droplets without driving this stripping term.
+      const normal = (-(w - p.vx) * p.vy + (s.up - p.vy) * p.vx) / speed
+      const weAir = (1.2 * normal ** 2 * 0.01) / 0.072
+      const strip = smooth(1, 6, weAir)
+      const exposed = 1 / (1 + depth / 0.72)
+      if (u < 0.12) return feed * (0.99 * rough ** 1.35 + 0.55 * strip * (0.18 + rough)) * exposed
+      if (u < 1) {
+        const spread = (0.004 + 0.052 * rough) * 2 * H * u * u
+        return feed * (0.12 + 0.88 * rough + 0.28 * strip) * smooth(0.04, 0.68, spread / (spread + depth))
+      }
+      // Kinetic power relative to a reference 10.5 cubic metres per second.
+      return Math.min(
+        2.2,
+        Math.sqrt((q * speed * speed) / (10.5 * (fallSpeed(1) ** 2 + (reach(10.5) / flight) ** 2))),
+      )
+    }
+    function integrate(p, wx, wy, dt) {
+      // Relaxation towards the local air velocity with gravity. Stokes drag
+      // with a finite-Re correction evaluated once per short time step.
+      const d = Math.sqrt(p.area) * 1e-6
+      const re = (1.2 * d * Math.hypot(p.vx - wx, p.vy - wy)) / 1.81e-5
+      const tau = (1000 * d * d) / (18 * 1.81e-5 * (1 + 0.15 * re ** 0.687))
+      const r = -Math.expm1(-dt / tau),
+        a = r * tau
+      const terminal = wy - G * tau
+      p.x += p.vx * a + wx * (dt - a)
+      p.y += p.vy * a + terminal * (dt - a)
+      p.vx += (wx - p.vx) * r
+      p.vy += (terminal - p.vy) * r
+    }
+    class Gorge {
+      constructor(s) {
+        this.s = s
+        this.rng = randomSequence(5)
+        this.particles = []
+        this.flow = new Float64Array(Math.ceil(flight / dt) + 2).fill(s.flow)
+        this.index = 0
+        this.time = 0
+        this.phase = 0
+        this.airTravel = 0
+        this.fog = fogTarget(s)
+      }
+      feed(u) {
+        const n = (u * flight) / dt,
+          i = Math.floor(n),
+          f = n - i,
+          N = this.flow.length
+        const a = (this.index - i + N) % N
+        return this.flow[a] * (1 - f) + this.flow[(a - 1 + N) % N] * f
+      }
+      wind(x, y) {
+        return this.s.wind * (1 + this.s.gust * Math.sin(this.phase - 0.31 * x - 0.19 * (y - H)))
+      }
+      spawn(kind, u) {
+        const q = this.feed(u),
+          s = this.s,
+          r = this.rng,
+          loc = point(q, u)
+        const w = this.wind(loc.x, loc.y)
+        const production = release(q, u, s, w) * s[['crest', 'sheet', 'pool'][kind]]
+        const pulse = 0.8 + 0.2 * Math.sin(5.3 * this.time - 4 * u) + 0.12 * Math.sin(8.3 * this.time + 1.5)
+        const gain = production * pulse
+        const side = r() - 0.5,
+          speed = side * 2,
+          angle = r() * 6.283
+        const size = clamp(s.diam * (0.56 + 0.9 * r()), 10, 230)
+        const life = (kind === 0 ? 1.65 : kind === 1 ? 2.15 : 5.7) * (0.65 + 0.55 * r()),
+          scale = 0.68 + 0.65 * r()
+        const jolt = r()
+        if (gain <= 0.001) return
+        let { x, y, vx, vy } = loc
+        if (kind === 0) {
+          x += 0.12 * jolt
+          y += 0.02 + 0.09 * jolt
+          vx += 1.5 * speed
+          vy += 0.8 + 2.2 * jolt
+        } else if (kind === 1) {
+          x += side * 0.26
+          vx += speed * 1.4
+        } else {
+          x += 0.65 * side
+          y = 0.07 + 0.15 * jolt
+          vx = 3 * speed
+          vy = 1.3 + 3.1 * jolt
+        }
+        this.particles.push({
+          kind,
+          x,
+          y,
+          vx,
+          vy,
+          angle,
+          side,
+          gain,
+          age: 0,
+          area: size * size,
+          initial: size * size,
+          life,
+          scale,
+        })
+      }
+      tick() {
+        const s = this.s
+        this.time += dt
+        this.phase = (this.phase + (dt * 2 * Math.PI) / s.period) % (2 * Math.PI)
+        this.index = (this.index + 1) % this.flow.length
+        this.flow[this.index] = s.flow
+        this.fog += (fogTarget(s) - this.fog) * -Math.expm1(-dt / 2.5)
+        this.airTravel += dt * this.wind(s.center, s.height)
+        for (let i = 0; i < 3; i++) this.spawn(0, 0.016 + 0.09 * this.rng())
+        for (let i = 0; i < 4; i++) this.spawn(1, 0.17 + 0.81 * this.rng())
+        for (let i = 0; i < 5; i++) this.spawn(2, 1)
+        const list = this.particles
+        // Diameter squared in micrometres squared. Effective evaporation
+        // coefficient for comparison only. No droplet-temperature solver.
+        const evap = 1000 * (1 - s.rh / 100) * Math.exp(0.045 * (s.temp - 20))
+        for (let i = list.length - 1; i >= 0; i--) {
+          const p = list[i]
+          p.age += dt
+          p.area -= dt * evap
+          if (p.age >= p.life || p.area <= 0 || p.x > 15 || p.x < -7 || p.y > 11 || p.y < 0) {
+            list[i] = list[list.length - 1]
+            list.pop()
+            continue
+          }
+          const a = p.age,
+            eddy = p.angle + 2.1 * a + 0.26 * p.x
+          const curl = 0.22 * Math.cos(eddy) + 0.13 * Math.sin(1.7 * eddy)
+          const plume = p.kind === 2,
+            wet = p.kind === 1
+          const mix = Math.exp(-a * (plume ? 0.85 : 2.1))
+          const push = plume ? 0.39 + 1.84 * p.side : 0.64 + 1.14 * p.side
+          const rise = plume ? s.rise * (0.57 + 0.86 * p.scale) : wet ? -1.4 : 1.18 * p.scale
+          let wx = this.wind(p.x, p.y) + mix * push + curl
+          let wy = s.up + mix * rise + 0.31 * Math.sin(eddy)
+          // The wind turns upward along the exposed wall. Spray cannot
+          // pass behind solid rock or through the upstream water surface.
+          if (p.y < H && p.x < 0.95 && wx < 0) {
+            const blocked = 1 - smooth(-0.13, 0.95, p.x)
+            wy -= 0.47 * wx * blocked
+            wx *= 1 - blocked
+          }
+          integrate(p, wx, wy, dt)
+          if (p.y < H && p.x < -0.16) {
+            p.x = -0.16
+            p.vx = Math.max(p.vx, 0)
+          }
+          p.size = p.scale * (plume ? 0.36 + 0.29 * Math.sqrt(a) : 0.115 + 0.24 * Math.sqrt(a))
+          const fade = smooth(0, 0.09, a) * (1 - smooth(0.38, 1, a / p.life))
+          p.weight = (p.gain * fade * p.area) / p.initial
+        }
+      }
+      atLip(shown) {
+        const total = [0, 0, 0]
+        for (const p of this.particles) {
+          const dist = Math.hypot(p.x, p.y - H)
+          if (shown[p.kind] && dist < 1.4) total[p.kind] += p.weight * (1 - smooth(0.6, 1.4, dist))
+        }
+        return total
+      }
+    }
+    // Drawing is independent of the simulation. One unit on both axes is a metre.
+    const $ = (id) => document.getElementById(id)
+    const canvas = $('scene'),
+      c = canvas.getContext('2d'),
+      W = canvas.width,
+      D = canvas.height
+    const scale = 54,
+      X = (x) => 305 + scale * x,
+      Y = (y) => 520 - scale * y
+    function bitmap(w, h) {
+      const a = document.createElement('canvas')
+      a.width = w
+      a.height = h
+      return a
+    }
+    function paintSlope(ctx, top, bottom, a, b) {
+      const g = ctx.createLinearGradient(0, top, 0, bottom)
+      g.addColorStop(0, a)
+      g.addColorStop(1, b)
+      return g
+    }
+    function polygon(ctx, pts, fill) {
+      ctx.fillStyle = fill
+      ctx.beginPath()
+      for (const [x, y] of pts) ctx.lineTo(x, y)
+      ctx.closePath()
+      ctx.fill()
+    }
+    function segment(ctx, x, y, xx, yy, color, w = 1) {
+      ctx.strokeStyle = color
+      ctx.lineWidth = w
+      ctx.beginPath()
+      ctx.moveTo(x, y)
+      ctx.lineTo(xx, yy)
+      ctx.stroke()
+    }
+    function ground() {
+      const a = bitmap(W, D),
+        b = a.getContext('2d'),
+        r = randomSequence(712)
+      b.fillStyle = paintSlope(b, 0, 360, '#6e96ad', '#eedbbe')
+      b.fillRect(0, 0, W, D)
+      const sun = b.createRadialGradient(757, 81, 0, 757, 81, 225)
+      sun.addColorStop(0, '#ffdfaecc')
+      sun.addColorStop(1, '#f3cba200')
+      b.fillStyle = sun
+      b.fillRect(420, 0, 650, 350)
+      b.fillStyle = '#ffe9c6'
+      b.beginPath()
+      b.arc(757, 81, 27, 0, 7)
+      b.fill()
+      function fir(x, y, h, col) {
+        const lean = (r() - 0.5) * 0.07 * h
+        segment(b, x, y, x + lean, y - h, col, Math.max(0.65, h / 45))
+        for (let i = 1; i <= 10; i++) {
+          const k = i / 11,
+            y1 = y - (1 - k * 0.83) * h,
+            x1 = x + lean * (1 - k * 0.83),
+            w = (0.03 + 0.13 * k) * h
+          polygon(
+            b,
+            [
+              [x1, y1 - 0.19 * h],
+              [x1 - w * (0.4 + 0.8 * r()), y1],
+              [x1, y1 - 0.025 * h],
+              [x1 + w * (0.45 + 0.68 * r()), y1],
+            ],
+            col,
+          )
+        }
+      }
+      for (let j = 0; j < 4; j++) {
+        const col = ['#859fa7', '#587988', '#375b68', '#243f49'][j]
+        const ridge = (x) =>
+          [161, 239, 322, 397][j] +
+          [53, 56, 46, 43][j] * Math.sin(0.0079 * x + 1.2 * j + 3) +
+          11 * Math.cos(0.021 * x + 2 * j) +
+          4 * Math.sin(0.078 * x + j) -
+          0.16 * Math.max(0, x - 785)
+        const edge = [[0, 529]]
+        for (let x = 0; x < W + 4; x += 3) {
+          const y = ridge(x) + 6 * r()
+          edge.push([x, y])
+          if (j && r() < 0.84) fir(x, y + 4, (6 + 14 * j) * (0.25 + 0.85 * r()), col)
+        }
+        edge.push([W, 529])
+        polygon(b, edge, col)
+        if (j >= 2)
+          for (let i = 0; i < 130; i++) {
+            const x = r() * W
+            fir(x, ridge(x) + r() * 95 + 30, (10 + 30 * r()) * j, j === 2 ? '#365662' : '#1f3a43')
+          }
+        b.fillStyle = paintSlope(b, 80 + j * 70, 483, '#8cb3c000', '#91b2b91f')
+        b.fillRect(0, 70 + j * 70, W, 445 - j * 70)
+      }
+      for (let i = 0; i < 62; i++) {
+        const x = 260 * r()
+        fir(x, 170 - 31 * Math.cos(0.009 * x), 30 + r() * 153, i < 30 ? '#22454b' : '#19363a')
+      }
+      polygon(
+        b,
+        [
+          [0, 112],
+          [74, 117],
+          [160, 159],
+          [260, 172],
+          [302, 181],
+          [265, 230],
+          [247, 421],
+          [310, 490],
+          [370, 521],
+          [0, 531],
+        ],
+        '#14292e',
+      )
+      for (let i = 0; i < 10; i++) {
+        const x = -25 + i * 31,
+          y = 175 + (x > 251 ? 4 : 5 * r()),
+          end = 521
+        let lo = y
+        while (lo < end) {
+          const hi = lo + 30 + 98 * r(),
+            offset = r() * 12
+          const side = x + 14 * Math.sin(0.02 * lo + i)
+          polygon(
+            b,
+            [
+              [side, lo],
+              [side + 35, lo - offset],
+              [side + 29, hi],
+              [side - 4, hi + 2],
+            ],
+            ['#233a3d', '#213237', '#11262d', '#1e3238'][i % 4],
+          )
+          polygon(
+            b,
+            [
+              [side + 35, lo - offset],
+              [side + 35 + r() * 11, lo + 5],
+              [side + 30 + r() * 7, hi - 4],
+              [side + 27, hi],
+              [side + 21, hi - 25],
+            ],
+            '#395253',
+          )
+          segment(b, side + 6, lo, side + 3, hi, '#0c212967', 2)
+          lo = hi
+        }
+      }
+      for (let i = 0; i < 235; i++) {
+        const x = r() * 278,
+          y = 167 + 14 * Math.sin(0.038 * x) + r() * 22,
+          h = r() * 40
+        segment(b, x, y, x - 2, y + h, ['#678168', '#3d6351', '#284635'][i % 3], 1 + r() * 4)
+      }
+      for (let j = 0; j < 3; j++) {
+        const x = [1027, 1080, 1110][j],
+          y = 445 - 27 * j
+        fir(x, y, 126 + 39 * j, '#122c33')
+      }
+      b.fillStyle = paintSlope(b, 515, D, '#497c82', '#142f3f')
+      b.fillRect(0, 517, W, 90)
+      for (let i = 0; i < 720; i++) {
+        const x = r() * W,
+          y = 519 + r() * 82
+        segment(
+          b,
+          x,
+          y,
+          x + 1 + r() * 54,
+          y + 0.7 * r(),
+          x > 600 && x < 920 && r() < 0.42 ? '#ffd99342' : '#a9e7e427',
+          0.3 + 1.7 * r(),
+        )
+      }
+      for (let i = 0; i < 100; i++) {
+        const x = i < 40 ? W - 130 * r() : 315 * r(),
+          y = 514 + 46 * r(),
+          w = 8 + 34 * r(),
+          h = 7 + 45 * r()
+        polygon(
+          b,
+          [
+            [x - w, y],
+            [x - w * 0.8, y - h * 0.61],
+            [x, y - h],
+            [x + w * 0.6, y - h * 0.68],
+            [x + w, y],
+          ],
+          i < 60 ? '#1b353d' : '#162c32',
+        )
+        segment(b, x - w * 0.8, y - h * 0.62, x, y - h, '#4b676a', 2)
+      }
+      for (let i = 0; i < 30000; i++) {
+        b.fillStyle = r() < 0.5 ? '#c2d4d50b' : '#08131812'
+        b.fillRect(W * r(), D * r(), 1 + r() * 2, 1.25)
+      }
+      return a
+    }
+    const background = ground(),
+      colors = ['#ffbf6f', '#6ee4df', '#bdadff', '#cedbe3', '#e6f5f8']
+    function wisp(hex) {
+      const a = bitmap(94, 94),
+        b = a.getContext('2d'),
+        r = randomSequence(827)
+      for (let i = 0; i < 16; i++) {
+        const x = 47 + (r() - 0.5) * 35,
+          y = 47 + (r() - 0.5) * 32,
+          rad = 15 + 15 * r()
+        const g = b.createRadialGradient(x, y, 0, x, y, rad)
+        g.addColorStop(0, hex + '67')
+        g.addColorStop(0.5, hex + '29')
+        g.addColorStop(1, hex + '00')
+        b.fillStyle = g
+        b.fillRect(0, 0, 94, 94)
+      }
+      return a
+    }
+    const sprites = colors.map(wisp)
+    const shown = [true, true, true, true]
+    let trace = true,
+      paused = matchMedia('(prefers-reduced-motion: reduce)').matches
+    let s,
+      model,
+      chosen = 'Rough lip',
+      split = false,
+      tab = 'mist',
+      savedFlow = 0
+    function drawWater() {
+      const t = model.time,
+        q = s.flow,
+        wet = model.feed(1)
+      const r = randomSequence(19)
+      c.lineCap = 'round'
+      if (q) {
+        const h = 7 + 13 * Math.sqrt(q / 10.5)
+        polygon(
+          c,
+          [
+            [0, Y(H) - h - 14],
+            [128, Y(H) - h + 2],
+            [X(0), Y(H) - h * 0.25],
+            [X(0.23), Y(H) + 7],
+            [X(0), Y(H) + 13],
+            [0, Y(H) - 1],
+          ],
+          '#89b8bf',
+        )
+        for (let i = 0; i < 74; i++) {
+          const x = (r() * 315 + t * (42 + 14 * r())) % 315,
+            y = Y(H) + Math.sin(2.8 * t + i) * 1.2 - h * r() - (1 - x / 315) * 7
+          segment(c, x, y, x + 4 + 32 * r(), y + 1, '#cdebee98', 0.7 + 2 * r())
+        }
+      }
+      const count = 58
+      for (let j = 0; j < count; j++) {
+        const a = j / count - 0.5,
+          k = r(),
+          f = 7 + 10 * r()
+        c.beginPath()
+        let wetBefore = false
+        for (let i = 0; i <= 60; i++) {
+          const u = i / 60,
+            feed = model.feed(u)
+          if (feed < 0.05) {
+            wetBefore = false
+            continue
+          }
+          const p = point(feed, u),
+            w = Math.sqrt(feed / 10.5)
+          const noise = (s.rough / 100) * Math.sin(f * (t - u * flight) + k * 6.28 + 1.8 * a)
+          const x =
+            X(p.x) +
+            a * (21 + 14 * w + 19 * u * u) +
+            noise * (0.92 + 8 * u * u) +
+            2.5 * Math.sin(i * 0.23 + k * 4)
+          const y = Y(p.y) + a * (7 + 6 * w) + 3 * k - 2 + noise * 1.2
+          if (wetBefore) c.lineTo(x, y)
+          else c.moveTo(x, y)
+          wetBefore = true
+        }
+        c.strokeStyle = ['#92c6d5ad', '#e8f9ffce', '#5a93a5b3', '#d9f4f9b8'][j % 4]
+        c.lineWidth = 1 + 1.6 * k
+        c.stroke()
+      }
+      for (let j = 0; j < 230; j++) {
+        const u = (r() + t / flight) % 1,
+          feed = model.feed(u),
+          k = r() - 0.5,
+          len = 0.006 + 0.038 * r(),
+          line = 0.6 + 2.3 * r()
+        if (feed < 0.05) continue
+        const p = point(feed, u),
+          w = Math.sqrt(feed / 10.5)
+        const x = X(p.x) + k * (28 + 14 * w + 31 * u * u),
+          y = Y(p.y) + 0.6 * k
+        segment(c, x, y, x + scale * p.vx * len, y - scale * p.vy * len, '#f5ffff99', line)
+      }
+      if (wet > 0.01) {
+        const hit = X(reach(wet)),
+          amp = Math.sqrt(wet / 10.5)
+        for (let j = 0; j < 90; j++) {
+          const age = (r() + t * (0.4 + 0.6 * r())) % 1,
+            d = (r() - 0.32) * Math.sqrt(age)
+          const x = hit + d * amp * 270,
+            y = 518 + (r() - 0.3) * 9 + age * 22
+          segment(c, x, y, x + 18 * r() + age * 44, y + 1, '#cefbfff0', 0.5 + 1.6 * r())
+        }
+      }
+    }
+    function drawFog() {
+      if (!shown[3] || model.fog < 0.001) return
+      const r = randomSequence(44)
+      for (let i = 0; i < 135; i++) {
+        const a = (r() + model.airTravel / (2 * s.radius)) % 1
+        const u = 2 * (a - Math.floor(a)) - 1
+        const x = X(s.center + u * s.radius),
+          y = Y(s.height + s.depth * ((r() - 0.5) * 1.8 + 0.27 * Math.cos(0.93 * model.time + 4 * u + i)))
+        const w = scale * (0.65 + r() * 1.35),
+          h = scale * s.depth * (0.7 + 0.9 * r())
+        c.globalAlpha = 0.094 * model.fog * (1 - smooth(0.62, 1, Math.abs(u)))
+        c.drawImage(sprites[trace ? 3 : 4], x - w, y - h, 2 * w, 2 * h)
+      }
+      c.globalAlpha = 1
+    }
+    const packetOpacity = [0.05, 0.028, 0.033]
+    function drawSpray() {
+      for (const p of model.particles) {
+        if (!shown[p.kind] || p.weight < 0.002) continue
+        const x = X(p.x),
+          y = Y(p.y),
+          size = scale * p.size
+        if (y + size < 0 || x - size > W || y - size > D) continue
+        // Spread a packet's weight across its expanding projected area.
+        const opacity = packetOpacity[p.kind]
+        const fade = clamp((p.weight * opacity) / (p.size * p.size), 0, 0.75)
+        c.globalAlpha = fade
+        c.drawImage(sprites[trace ? p.kind : 4], x - size, y - size, 2 * size, 2 * size)
+        if (p.age < 0.38 && p.scale > 1.05) {
+          c.globalAlpha = clamp(fade * 4, 0, 0.85)
+          segment(
+            c,
+            x,
+            y,
+            x + 0.022 * p.vx * scale + 1,
+            y - 0.022 * p.vy * scale,
+            trace ? colors[p.kind] : colors[4],
+            1.7,
+          )
+        }
+      }
+      c.globalAlpha = 1
+    }
+    function instruments() {
+      if (!trace) return
+      c.save()
+      c.lineWidth = 1.3
+      c.setLineDash([5, 5])
+      c.strokeStyle = '#f4efddd0'
+      c.beginPath()
+      c.arc(X(0), Y(H), 1.4 * scale, 0, 7)
+      c.stroke()
+      c.setLineDash([])
+      c.font = '16px ui-monospace, monospace'
+      c.fillStyle = '#0c1d25c9'
+      c.fillRect(20, 289, 84, 34)
+      c.fillStyle = '#c4e1ea'
+      c.fillText('6.4 m', 35, 311)
+      for (const y of [Y(H), Y(0)]) segment(c, 22, y, 42, y, '#c9e4e688', 1.6)
+      segment(c, 31, Y(H), 31, Y(0), '#c9e4e688', 1.6)
+      for (let j = 0; j < 3; j++) {
+        const h = [H, H / 2, 1][j],
+          x = 948,
+          y = Y(h)
+        const wind = model.wind((x - 305) / scale, h)
+        const v = wind * 17,
+          u = -s.up * 17
+        if (Math.hypot(v, u) < 0.6) continue
+        c.save()
+        c.translate(x, y)
+        c.rotate(Math.atan2(u, v))
+        const l = clamp(Math.hypot(v, u) + 14, 16, 110)
+        segment(c, 0, 0, l, 0, '#f3f6f5bd', 2.3)
+        polygon(
+          c,
+          [
+            [l + 4, 0],
+            [l - 6, -5],
+            [l - 6, 5],
+          ],
+          '#f3f6f5de',
+        )
+        c.restore()
+      }
+      c.restore()
+    }
+    function render() {
+      c.drawImage(background, 0, 0)
+      drawFog()
+      drawWater()
+      drawSpray()
+      instruments()
+      const totals = model.atLip(shown),
+        sum = totals.reduce((a, b) => a + b)
+      const strongest = totals.indexOf(Math.max(...totals))
+      const origin = ['Lip', 'Sheet', 'Pool'][strongest]
+      $('origin').style.color = trace && sum > 0.05 ? colors[strongest] : 'inherit'
+      $('origin').textContent = sum > 0.05 ? origin : 'Clear'
+      $('return').textContent =
+        sum > 0.05 ? Math.round((totals[2] / sum) * 100) + '% from pool' : 'No visible spray'
+      $('arrival').textContent = model.feed(1).toFixed(1) + ' m³/s'
+      $('flight').textContent = flight.toFixed(2) + ' s flight'
+      const deficit = s.temp - s.cool - dewPoint(s)
+      $('condense').textContent = !shown[3]
+        ? 'Hidden'
+        : s.ground === 0
+          ? 'Off'
+          : !s.auto
+            ? 'Manual'
+            : deficit < 0
+              ? 'Saturated'
+              : 'Unsaturated'
+      $('dew').textContent = 'Dew point ' + dewPoint(s).toFixed(1) + ' °C'
+      const wind = model.wind(0, H)
+      $('stamp').textContent =
+        (paused ? 'Paused  ·  ' : '') +
+        'Lip wind  ' +
+        (Math.abs(wind) < 0.05 ? 'calm' : (wind < 0 ? '← ' : '→ ') + Math.abs(wind).toFixed(1) + ' m/s')
+    }
+    // All views edit one set of controls. Changing layout never resets the air.
+    const controls = new Map()
+    const press = (button, on) => button.setAttribute('aria-pressed', String(on))
+    function update() {
+      model.flow[model.index] = s.flow
+      for (const [key, { input, out, unit, precision }] of controls) {
+        input.value = String(s[key])
+        out.textContent = s[key].toFixed(precision) + unit
+        input.disabled = key === 'cool' && !s.auto
+        input.setAttribute('aria-valuetext', out.textContent)
+      }
+      $('auto').checked = s.auto
+      $('mistHint').textContent = s.flow
+        ? 'A smooth bend can stay clear. Try more roughness or change the wind.'
+        : 'The lip is dry. Water in flight still reaches the pool.'
+      $('fogHint').textContent = s.auto
+        ? 'Cooling of ' +
+          (s.temp - dewPoint(s)).toFixed(1) +
+          ' °C reaches the dew point. The bank takes time to form or clear.'
+        : 'Manual bank. Humidity and cooling no longer set fog strength.'
+      $('cut').textContent = s.flow ? 'Cut flow' : 'Restore flow'
+      press($('cut'), !s.flow)
+      $('pause').textContent = paused ? 'Play' : 'Pause'
+      $('reverse').disabled = s.wind === 0
+      press($('trace'), trace)
+      for (const [i, b] of [...$('layers').children].entries()) press(b, shown[i])
+      for (const b of $('cases').querySelectorAll('button')) press(b, chosen === b.textContent)
+      render()
+    }
+    function layout() {
+      press($('joined'), !split)
+      press($('split'), split)
+      press($('mistTab'), tab === 'mist')
+      press($('fogTab'), tab === 'fog')
+      document.querySelector('main').classList.toggle('split', split)
+      $('tabs').hidden = split
+      $('water').hidden = !split && tab === 'fog'
+      $('fogPanel').hidden = !split && tab === 'mist'
+      // In single-panel mode put the tab strip above both editors.
+      if (!split && tab === 'fog') $('fogPanel').prepend($('tabs'))
+      else $('mistPanel').prepend($('tabs'))
+      $('mistPanel').hidden = !split && tab === 'fog'
+    }
+    function run(name) {
+      chosen = name
+      s = { ...base, ...cases[name] }
+      savedFlow = s.flow || base.flow
+      shown.fill(true)
+      model = new Gorge(s)
+      for (let i = 0; i < 280; i++) model.tick()
+      update()
+    }
+    function bind(id, rows) {
+      for (const [key, title, lo, hi, step, unit] of rows) {
+        const label = document.createElement('label'),
+          out = document.createElement('output')
+        const row = document.createElement('span')
+        row.textContent = title
+        row.append(out)
+        const input = document.createElement('input')
+        input.type = 'range'
+        input.min = lo
+        input.max = hi
+        input.step = step
+        input.setAttribute('aria-label', title)
+        input.addEventListener('input', () => {
+          chosen = ''
+          s[key] = Number(input.value)
+          if (key === 'flow' && s.flow) savedFlow = s.flow
+          update()
+        })
+        label.append(row, input)
+        $(id).append(label)
+        controls.set(key, { input, out, unit, precision: (String(step).split('.')[1] || '').length })
+      }
+    }
+    bind('air', [
+      ['wind', 'Wind', -4, 4, 0.1, ' m/s'],
+      ['gust', 'Gust strength', 0, 1.5, 0.05, '×'],
+      ['period', 'Gust period', 1, 16, 0.5, ' s'],
+      ['up', 'Updraft', -1, 4, 0.05, ' m/s'],
+      ['temp', 'Air temperature', 0, 35, 0.5, ' °C'],
+      ['rh', 'Relative humidity', 15, 100, 1, '%'],
+    ])
+    bind('mist', [
+      ['flow', 'Flow rate', 0, 24, 0.1, ' m³/s'],
+      ['rough', 'Lip roughness', 0, 100, 1, '%'],
+      ['diam', 'Drop diameter', 15, 160, 5, ' µm'],
+      ['rise', 'Mist lift', 0, 5, 0.1, ' m/s'],
+      ['crest', 'Lip gain', 0, 2, 0.05, '×'],
+      ['sheet', 'Sheet gain', 0, 2, 0.05, '×'],
+      ['pool', 'Pool gain', 0, 2, 0.05, '×'],
+    ])
+    bind('fog', [
+      ['cool', 'Local cooling', 0, 12, 0.1, ' °C'],
+      ['ground', 'Bank density', 0, 100, 1, '%'],
+      ['height', 'Fog height', 0.05, 5, 0.05, ' m'],
+      ['depth', 'Fog thickness', 0.1, 2.5, 0.01, ' m'],
+      ['radius', 'Fog radius', 0.5, 12, 0.1, ' m'],
+      ['center', 'Bank centre', -3, 12, 0.1, ' m'],
+    ])
+    for (const name of Object.keys(cases)) {
+      const b = document.createElement('button')
+      b.textContent = name
+      b.onclick = () => run(name)
+      $('cases').append(b)
+    }
+    for (const [i, name] of ['Lip', 'Sheet', 'Pool', 'Fog'].entries()) {
+      const b = document.createElement('button')
+      b.textContent = name
+      b.style.setProperty('--accent', 'var(--' + ['hot', 'sheet', 'plume', 'fog'][i] + ')')
+      b.onclick = () => {
+        shown[i] = !shown[i]
+        update()
+      }
+      $('layers').append(b)
+    }
+    $('auto').onchange = () => {
+      chosen = ''
+      s.auto = $('auto').checked
+      update()
+    }
+    $('pause').onclick = () => {
+      paused = !paused
+      update()
+    }
+    $('step').onclick = () => {
+      paused = true
+      for (let i = 0; i < 4; i++) model.tick()
+      update()
+    }
+    $('cut').onclick = () => {
+      chosen = ''
+      if (s.flow) {
+        savedFlow = s.flow
+        s.flow = 0
+      } else s.flow = savedFlow
+      update()
+    }
+    $('reverse').onclick = () => {
+      chosen = ''
+      s.wind = -s.wind
+      update()
+    }
+    $('trace').onclick = () => {
+      trace = !trace
+      update()
+    }
+    $('joined').onclick = () => {
+      split = false
+      layout()
+    }
+    $('split').onclick = () => {
+      split = true
+      layout()
+    }
+    $('mistTab').onclick = () => {
+      tab = 'mist'
+      layout()
+    }
+    $('fogTab').onclick = () => {
+      tab = 'fog'
+      layout()
+    }
+    let previous,
+      accumulator = 0
+    function frame(now) {
+      if (!paused && previous !== undefined) {
+        accumulator += Math.min(0.1, (now - previous) / 1000)
+        if (accumulator >= dt) {
+          while (accumulator >= dt) {
+            model.tick()
+            accumulator -= dt
+          }
+          render()
+        }
+      }
+      previous = now
+      requestAnimationFrame(frame)
+    }
+    layout()
+    run(chosen)
+    requestAnimationFrame(frame)
+  </script>
+</html>

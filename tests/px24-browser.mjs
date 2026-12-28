@@ -36,12 +36,17 @@ try {
   // One visit can end with a hand still on Rate. Keep the same DOM,
   // replace the pattern, then finish the old gesture over the new bank.
   await face.evaluate(el => { el.editVisit = {} })
-  const visitRate = face.locator('beat-dial.rate input')
+  const visitRate = face.locator('beat-strip.rate input')
   const point = await visitRate.boundingBox()
   const holdX = point.x + point.width / 2, holdY = point.y + point.height / 2
   await page.mouse.move(holdX, holdY)
   await page.mouse.down()
-  await face.evaluate(el => { el.editVisit = {} })
+  // The new strip may already have changed the outgoing pattern on press.
+  // Give the incoming visit its own unedited pattern before finishing the drag.
+  await face.evaluate(el => {
+    el.editVisit = {}
+    el.settings = { ...el.settings, px24: null }
+  })
   await page.mouse.move(holdX + 80, holdY)
   await page.mouse.up()
   assert.equal(await face.evaluate(el => el.settings.px24), null, 'a held pointer belongs to the outgoing pattern')
@@ -182,11 +187,12 @@ try {
   await setField('Length', 15)
   await setField('Glide %', 55)
   const rate = face.getByRole('slider', { name: 'Rate', exact: true })
-  await rate.press('End')
+  await rate.press('Home')
   assert.equal((await pattern()).division, 8)
-  await rate.press('ArrowLeft')
+  await rate.press('ArrowRight')
   assert.equal((await pattern()).division, 6)
-  await face.getByRole('button', { name: 'Rate · 1/8 triplet', exact: true }).click()
+  await rate.press('ArrowRight')
+  await face.getByRole('button', { name: 'Longer · Rate', exact: true }).click()
   assert.equal((await pattern()).division, 3)
   await setField('Swing %', 32)
   await button('Sync').click()

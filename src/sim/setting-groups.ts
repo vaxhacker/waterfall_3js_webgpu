@@ -1,3 +1,4 @@
+import { pictureGroups } from './picture-devices'
 /**
  * The list of all setting groups, and the tables that the rest of the app
  * reads from it. Add a new group at the end, because the order is part of
@@ -25,7 +26,7 @@ import { xmasSettings } from './placed-trees'
 import { poppySettings } from './poppies'
 import { realFallsSettings } from './real-falls'
 import { redwoodSettings } from './redwoods'
-import { slideSettings } from './rock-slide'
+import { courseSettings, slideSettings } from './rock-slide'
 import { rockSpraySettings } from './rock-spray'
 import type { Lock } from './setting-group'
 import { surgeSettings } from './surge-kinds'
@@ -71,6 +72,8 @@ export const settingGroups = [
   debrisSettings,
   octopusSettings,
   gorgeSettings,
+  courseSettings,
+  ...pictureGroups,
 ] as const
 
 type Groups = typeof settingGroups

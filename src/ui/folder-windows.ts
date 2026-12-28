@@ -43,6 +43,7 @@ export class FolderWindows implements ReactiveController {
   private origin?: Settings
   private mine: Folders = personalFolders()
   constructor(private host: LitElement, private actions: {
+    claimFocus: () => () => boolean
     bindings: () => Devices
     show: (path: string) => void
     tune: (event: CustomEvent<Partial<Settings>>) => void
@@ -83,10 +84,13 @@ export class FolderWindows implements ReactiveController {
     if (old) Object.assign(old, item)
     else this.panels = [...this.panels, { ...item, id, ...layout(id) }]
     this.raise(id)
+    const focused = this.actions.claimFocus()
+    const current = () => focused() && this.front === id
     this.host.requestUpdate()
     void this.host.updateComplete.then(() => {
+      if (!current()) return
       const window = this.host.shadowRoot?.getElementById(id) as StudioWindow | null
-      if (window) void window.expand()
+      if (window) void window.expand(current)
     })
   }
   raise(id = '') {
@@ -162,7 +166,11 @@ export class FolderWindows implements ReactiveController {
           e.stopPropagation()
           if (!e.repeat) close()
         })}
-        @pointerdown=${() => this.raise(id)} @focusin=${() => this.raise(id)}
+        @pointerdown=${() => this.raise(id)}
+        @focusin=${() => {
+          this.actions.claimFocus()
+          this.raise(id)
+        }}
         @pointerup=${(e: PointerEvent) => {
           if (e.composedPath().some(node => node instanceof HTMLElement && node.matches('.handle')))
             this.place(panel, e.currentTarget as StudioWindow, true)

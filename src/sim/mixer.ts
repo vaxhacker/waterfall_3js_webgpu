@@ -332,6 +332,7 @@ export function createMixer(
       id,
       insert,
       dry: dry.gain,
+      dryOpen: false,
       pan: balance.pan,
       dryKey: mixKey(id, 'Dry'),
       panKey: mixKey(id, 'Pan'),
@@ -405,9 +406,18 @@ export function createMixer(
     // Respond even if the next graphics frame is still being rendered.
     refresh()
   }
-  function update(s: MixerFrame, plan = mixTiming(s, immediate, ctx.sampleRate), area?: AreaResponse) {
+  // Between pictures the audio clock can move a dry fader. Reuse the last
+  // mute, solo and return decisions and leave sends and insert racks alone.
+  function updateDry(s: MixerFrame) {
+    if (!latest || latest === s) return
+    for (const strip of strips) {
+      if (strip.dryOpen && latest[strip.dryKey] !== s[strip.dryKey]) adjust(strip.dry, busGain(s[strip.dryKey]))
+    }
+    latest = s
+  }
+  function update(s: MixerFrame, plan = mixTiming(s, immediate, ctx.sampleRate, !!ctx.audioWorklet), area?: AreaResponse) {
     listener = area
-    timing = ctx.audioWorklet ? plan : immediate
+    timing = plan
     // Both sends have already waited timing.sources. The dry sum bypasses both
     // return racks, so a single extra wait of timing.returns lines it up with the
     // processed sends.
@@ -423,7 +433,8 @@ export function createMixer(
       strip.insert.update(s, timing.sources, open, false, area)
       if (strip.a(s, open)) sentA = true
       if (strip.b(s, open)) sentB = true
-      adjust(strip.dry, open && !returnsOnly ? busGain(s[strip.dryKey]) : 0)
+      strip.dryOpen = open && !returnsOnly
+      adjust(strip.dry, strip.dryOpen ? busGain(s[strip.dryKey]) : 0)
       adjust(strip.pan, s[strip.panKey] / 100)
     }
     sentToA = sentA
@@ -441,7 +452,7 @@ export function createMixer(
     if (id === 'Master' || stage === 'Limiter') return noSignal
     return readTap(processors.get(id)?.tap(stage, meters.release))
   }
-  return { inputs, update, monitor, pingEcho, meterLevels, readTap, releaseTap: meters.release, spectrum,
+  return { inputs, update, updateDry, monitor, pingEcho, meterLevels, readTap, releaseTap: meters.release, spectrum,
     scopeTap: (id: MeterId) => taps[id],
     insert: (id:ChannelId)=>processors.get(id),
     /** For an instrument with its own echo: the strip behind its devices and
@@ -450,7 +461,7 @@ export function createMixer(
     get ready(){return Promise.all(strips.map(strip=>strip.insert.ready))},
     get timing(){return timing},
     align(plan: MixTiming) {
-      if (!ctx.audioWorklet || plan === timing) return
+      if (plan === timing) return
       timing = plan
       dryTime.move(plan.returns)
       for (const strip of strips) strip.insert.align(plan.sources)

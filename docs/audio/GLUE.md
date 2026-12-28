@@ -24,6 +24,23 @@ Start with the same short hit followed by a sustained note. Set **Mix** to 100%,
 
 **The green pulse trace** predicts gain reduction for a silent test key 12 dB above the chosen threshold for 160 ms, followed by 440 ms of silence. Down means more reduction. The line uses the saved settings before automation. The peak number is the maximum reduction on this test. The **needle** shows reduction during actual playback, including automation. The timing display and pulse still work with playback stopped. Menu thumbnails all use the same 4∶1 ratio and 12 dB limit to compare circuits.
 
+## Compare circuits without changing a mix
+
+Choose **Compare circuits** on the pulse display. The solid mint line represents the strip's saved circuit. Choose any other circuit below the graph for the dashed amber line. Both run the same silent test, even while the transport is stopped or the strip is bypassed. Drag across the graph or focus the cursor and use the arrow keys. Home and End jump to the edges.
+
+**Use FET**, for example, writes only the strip's circuit choice and puts the old circuit in the comparison position. Press Use again to go back. Bypass, Mix, key, lookahead and automation stay as they were. A running modulation can still change the circuit you hear. The name marked **Live** follows that modulation. Changing strips closes the comparison.
+
+| View | Experiment | What to look for |
+| --- | --- | --- |
+| Attack | Compare Opto and FET. Set Ratio to 4∶1, Knee to 0, Attack to 10 ms, Limit to 36 dB and the key to +12 dB. | At 1 ms FET has taken off 8.78 dB and Opto only 0.27 dB. Move the cursor to 10 ms to see Opto catch up. |
+| Release | Keep those settings, set Release to 300 ms and Auto to 100%. Compare a 10 ms hit with a 1 s hold. | At 300 ms after the key stops, Opto still takes off 0.21 dB after the hit and 3.84 dB after the hold. |
+| Waveform | Compare Clean and Diode bridge with Color at 100% and the peak at 50%. Switch between 1 kHz and 80 Hz. | The bridge bends the slower wave more. The cursor reports signed sample amplitudes as a percentage of digital full scale. |
+| Harmonics | Compare Vintage tube and Vari-Mu at 1 kHz, 50% peak and 100% Color. Select H2, then H3. | The single valve produces a strong second harmonic. The balanced pair suppresses it. A reading below −100 dBc reaches the display floor. |
+
+The [measurement code](../../src/ui/glue-probes.ts) runs independent 48 kHz cells outside the audio graph. Attack covers the first 20 ms. Release starts at the end of the selected hold and follows the next 1.2 seconds. The test drives the linked Self detector after its low cut, relative to threshold. The strip's ratio, knee, limit, timing and Auto settings apply. The live meter still measures the actual key.
+
+Waveform and Harmonics run a sine at unity ratio through each color stage. They share one complete cycle after 250 ms of warmup. Each bar shows a harmonic's amplitude relative to that circuit's output fundamental. For example, H3 on an 80 Hz probe measures 240 Hz. Neither test includes makeup, level matching or the dry blend.
+
 ## What runs on the audio thread
 
 The circuit families are original behavioral models. Their constants are tuned for WaterfallSim. They have no measured calibration to a specific hardware unit, software plug-in or model year.
@@ -38,7 +55,7 @@ The circuit families are original behavioral models. Their constants are tuned f
 
 ## Repeatable measurements
 
-These figures describe the simulator at 48 kHz. The key was 12 dB above threshold for one second, followed by silence. The settings were 4∶1, hard knee, 36 dB limit, 10 ms attack, 300 ms release and full Auto. The first four measurement columns show gain reduction in dB.
+These figures describe the simulator at 48 kHz. An external envelope held the key 12 dB above threshold for one second, followed by silence. The external key skips Self peak hold, so the release readings can differ slightly from Compare circuits. The settings were 4∶1, hard knee, 36 dB limit, 10 ms attack, 300 ms release and full Auto. The first four measurement columns show gain reduction in dB.
 
 For the last two columns a separate 1 kHz sine at 0.5 peak passed at unity ratio and 100% Color. Harmonics are in dB relative to the fundamental after settling. Lower values mean less distortion.
 

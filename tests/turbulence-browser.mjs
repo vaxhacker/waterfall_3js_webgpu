@@ -57,17 +57,19 @@ export async function checkFlight(page) {
     }
     assert.equal(await leftTime.inputValue(), '3')
     assert.equal(await rightTime.inputValue(), '4')
-    await face.getByRole('button', { name: 'Left time · 1/8 triplet' }).click()
+    const shorter = face.getByRole('button', { name: 'Shorter · Left time', exact: true })
+    await shorter.click()
+    await shorter.click()
     assert.equal(await read('Left'), 1)
     await face.evaluate(el => { el.settings = el.base = { ...el.settings, audioTempo: 120 } })
-    assert.equal(await leftTime.getAttribute('aria-valuetext'), '1/8 triplet · 167 ms')
-    assert.equal(await rightTime.getAttribute('aria-valuetext'), '1/4 · 500 ms')
+    assert.equal(await leftTime.getAttribute('aria-valuetext'), '3 per beat · 167 ms')
+    assert.equal(await rightTime.getAttribute('aria-valuetext'), '1 beat · 500 ms')
     await rightTime.press('End')
     assert.equal(await read('Right'), 6)
     assert.equal(await read('Left'), 1)
     await face.evaluate(el => { el.settings = { ...el.base, audioTempo: 60, audioFxFallsFlightRight: 0 } })
     assert.equal(await rightTime.inputValue(), '6')
-    assert.equal(await rightTime.getAttribute('aria-valuetext'), '1/2 · Live 1/16 · 250 ms')
+    assert.equal(await rightTime.getAttribute('aria-valuetext'), '2 beats · Live 4 per beat · 250 ms')
     await face.evaluate(el => { el.settings = el.base })
     await leftTime.press('ArrowRight')
     assert.equal(await read('Left'), 2)
@@ -107,7 +109,7 @@ export async function checkFlight(page) {
     for (const width of [944, 850, 700, 620, 476, 410, 375, 320, 280, 244]) {
       const errors = await face.evaluate((el, size) => {
         el.parentNode.style.width = size + 'px'
-        const elements = [el, ...el.shadowRoot.querySelectorAll('.panel, .cockpit, .engine, .knobs, .valve-bank, .guide, .timing, beat-dial, flight-levels')]
+        const elements = [el, ...el.shadowRoot.querySelectorAll('.panel, .cockpit, .engine, .knobs, .valve-bank, .guide, .timing, beat-strip, flight-levels')]
         elements.push(...el.shadowRoot.querySelector('flight-levels').shadowRoot.querySelectorAll('.steps, .legend'))
         return elements.filter(e => e.scrollWidth > e.clientWidth + 1).map(e => [size, e.className || e.localName, e.scrollWidth, e.clientWidth])
       }, width)

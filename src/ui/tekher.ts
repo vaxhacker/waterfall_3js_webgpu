@@ -119,7 +119,7 @@ export class TekherStudio extends InstrumentPanel {
       </div>
       <div class="patch">
         <section class="timers part">
-          <h3><b>01</b> Clocks <small>Drag squares · 1/16</small></h3>
+          <h3><b>01</b> Clocks <small>Drag squares · 4 per beat</small></h3>
           ${this.clock('A')}
           ${this.clock('B')}
           <div class="routing">
@@ -142,7 +142,7 @@ export class TekherStudio extends InstrumentPanel {
         .running=${this.running && !!(s.audioTekher || s.routes.audioTekher)}></tekher-monitor>
       <div class="bank">
         <section class="gate controls">
-          <h3>Gate <small>1/16</small></h3>
+          <h3>Gate <small>4 per beat</small></h3>
           ${this.dial('audioTekherGate', 'Chance')}${this.dial('audioTekherRoll', 'Burst')}
         </section>
         <section class="voice controls">
@@ -162,7 +162,7 @@ export class TekherStudio extends InstrumentPanel {
       <footer>
         <span>${s.audioTekher || s.routes.audioTekher ? 'Source peak before the mixer' : 'Level 0% · Raise Level to hear the patch'}</span>
         <span class="cap" data-tip="Feedback is capped after modulation and soft-limited on every pass.">
-          3/32 stereo echo · ${returnLimit}% max
+          Stereo echo · 3 ticks · ${returnLimit}% max
         </span>
       </footer>
     </div>`

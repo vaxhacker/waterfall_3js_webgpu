@@ -121,6 +121,9 @@ export class CatalogPage extends BookPage {
     const { query, scope, media, order, chosen, feature } = this.stop
     const chapters = contents(query, scope, media, order)
     const total = chapters.reduce((count, chapter) => count + chapter.articles.length, 0)
+    // The inert Apps picture only shows the top of the first chapter.
+    // Keep a second chapter for the grouped headings and the full total above.
+    const index = this.preview ? chapters.slice(0, 2) : chapters
     return html`<book-masthead .flowing=${this.moving}></book-masthead>
       ${this.filters(total)}
       <div class="body">
@@ -128,7 +131,7 @@ export class CatalogPage extends BookPage {
           @jump=${(e: CustomEvent<Scope>) => this.narrow({ scope: e.detail })}></outline-list>
         <div class="results" @scroll=${rememberPlace} ?data-filtered=${!!(query || scope || media)}>
           <div class="articles" @scroll=${rememberPlace}>
-            ${total ? html`<article-index .chapters=${chapters} .chosen=${chosen ?? ''}
+            ${total ? html`<article-index .chapters=${index} .chosen=${chosen ?? ''}
               @choose=${(e: CustomEvent<string>) => this.index?.select(e.detail)}
               @mark=${(e: CustomEvent<string>) => this.amend({ chosen: e.detail })}
               @open=${(e: CustomEvent<string>) => this.read(e.detail)}></article-index>`

@@ -1,7 +1,6 @@
 import { gridDrive, valveBias, valveModel, valveSag } from './valve-design'
 
 export const flightModes = ['Original', 'Studio'] as const
-export const echoTimes = ['1/16', '1/8 triplet', '1/8', '3/16', '1/4', '3/8', '1/2'] as const
 export const echoBeats = [1 / 4, 1 / 3, 1 / 2, 3 / 4, 1, 3 / 2, 2] as const
 
 export const flightSteps = [
@@ -51,9 +50,9 @@ export const flightStation = {
   audioFlightFlange: [22, 'Flange', 0, 100, 1, '%',
     'Blend in a moving short delay with a different sweep in each ear.'],
   audioFlightLeft: [3, 'Left time', 0, 6, 1, '',
-    'Choose how long the left echo waits in score beats. An eighth triplet lasts a third of a beat.'],
+    'Set the left echo spacing. Try three per beat for triplets.'],
   audioFlightRight: [4, 'Right time', 0, 6, 1, '',
-    'Choose the right repeat independently. Try a quarter note against three sixteenths on the left.'],
+    'Choose the right repeat independently. Try one beat against four in three beats on the left.'],
   audioFlightTone: [4900, 'Echo tone', 450, 16000, 1, 'Hz',
     'Roll off the top on every pass through the stereo feedback loop.'],
   ...levels,

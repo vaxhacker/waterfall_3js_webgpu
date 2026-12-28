@@ -1,4 +1,5 @@
 import { closeFocus, extensionLoss, reproduction } from './close-focus'
+import { keysOf, motion, shake } from './picture-devices'
 import type { Parameter, Settings } from './settings'
 import { activeFilter, activeProfile, focalLength, glassAdvice, glassDefaults, glassDials, glassKeys } from './lens-profiles'
 export * from './lens-profiles'
@@ -38,9 +39,10 @@ export const lensKeys = [
   'fStop', 'lensMm', 'focus', 'followFocus', 'fov', 'sensor', 'aperture', 'bokeh',
   'blades', 'roundIris', 'irisAngle', 'stretchLens', 'tiltFocus', 'focusPull', 'pullRate',
   'exposureTime', 'exposureLink', 'neutralDensity', 'macroRatio', 'macroRail', 'macroFocus',
-  'macroStack', 'macroSweep', 'macroVignette', 'macroComp', ...glassKeys,
+  'macroStack', 'macroSweep', 'macroVignette', 'macroComp', ...glassKeys, ...keysOf(motion),
 ] as const satisfies readonly (keyof Settings)[]
 
+const shakeKeys = keysOf(shake)
 const framing = ['frameRadius','frameX','frameY','frameZ','frameYaw','framePitch'] as const
 
 /** Restore one deck's optics without replacing the scene, simulation, mix or
@@ -48,8 +50,8 @@ const framing = ['frameRadius','frameX','frameY','frameZ','frameYaw','framePitch
 export function resetCameraSettings(s: Settings, authored: Settings): Settings {
   const result: Settings = { ...s, routes:{...s.routes},routeAmounts:{...s.routeAmounts},routeRanges:{...s.routeRanges}, path:'Manual', roll:0, inverted:false, diveEnabled:false }
   function copy<K extends keyof Settings>(key: K) { result[key] = authored[key] }
-  for(const key of [...lensKeys, ...framing]) copy(key)
-  const targets: Parameter[] = [...lensKeys.filter((key): key is Extract<typeof key, Parameter> => typeof s[key] === 'number'), 'roll']
+  for(const key of [...lensKeys, ...shakeKeys, ...framing]) copy(key)
+  const targets: Parameter[] = [...lensKeys.filter((key): key is Extract<typeof key, Parameter> => typeof s[key] === 'number'), ...shakeKeys, 'roll']
   for(const bank of ['routes', 'routeAmounts', 'routeRanges'] as const) {
     for(const key of targets){
       delete result[bank][key]

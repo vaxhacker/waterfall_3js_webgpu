@@ -1,3 +1,4 @@
+import { checkTapeService } from './tape-service-panel.mjs'
 import { checkSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
@@ -187,6 +188,7 @@ export async function checkTapePanel(page) {
   await click('Reset Falls strip', mixer)
   assert.equal(await read('audioMixFallsTapeA'), -60)
   await openTape('Master')
+  await checkTapeService(desk)
   for (const width of [1088, 920, 785, 710, 592, 448, 390, 320, 278, 238]) {
     const overflow = await desk.evaluate((el, width) => {
       el.style.width = width + 'px'

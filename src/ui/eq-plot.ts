@@ -3,27 +3,42 @@ import { html, LitElement, nothing, type PropertyValues } from 'lit'
 import { hasGain, hasQ, toneCurve, type EQScope, type TonePoint } from '../sim/equalizer'
 import type { MeterId, SpectrumReader } from '../sim/mixer'
 import { emit } from './events'
+import { wheelStep } from './press-drag'
 import { SceneGesture } from './scene-gesture'
 import { shareSpectrum, SignalTraces } from './signal-traces'
 import { watchMeter } from './window-stack'
 import style from './styles/eq-plot.css'
 
+export const bandColors = ['#84cdf9', '#ffae77', '#78eadb', '#f6df76', '#d0a6ff', '#ffa8c4', '#c5e68d', '#b6bdfd']
+export const zoomSteps = [0, 3, 6, 12, 18, 24]
 // 20 Hz to 20 kHz spans three decades. 720 equal steps give 240 per decade, with
 // both endpoints included. The centre sits at √(20 × 20000) ≈ 632.46 Hz.
 export const plotFrequencies = Array.from({ length: 721 }, (_, i) => 20 * 1000 ** (i / 720))
 const limit = (n: number, low: number, high: number) => Math.max(low, Math.min(high, n))
 const x = (hz: number) => 4 + (92 * Math.log10(hz / 20)) / 3
-const y = (gain: number) => 50 - limit(gain, -18, 18) * 2.4
-// For a filter without gain, doubling Q adds 4.5 display units. At 2.4% of the
-// plot per unit this lifts the handle 10.8% regardless of its starting Q, until
-// the display clamps.
-const position = (point: TonePoint) => (hasGain(point.type) ? point.gain : 4.5 * Math.log2(point.q))
+const y = (gain: number, span: number) => 50 - limit(gain, -span, span) * (43.2 / span)
+const fixedCut = (p: TonePoint) => (p.type === 'highpass' || p.type === 'lowpass') && p.passes === 1
+const limitedQ = (p: TonePoint) => p.type.endsWith('shelf') || p.passes === 2
+const overtoneLimit = (hz: number) => limit(Math.floor(20000 / hz), 1, 10)
+const huntKey = (key: string) => key === 'Control' || key === 'Meta'
 const fixed = (n: number) => n.toFixed(2)
 const scale = [20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000]
 const notes = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B']
 const ticks = scale.map((hz) => 'M' + fixed(x(hz)) + ' 3V97').join('')
 export type PointEdit = { index: number; hz: number; gain: number; q?: number }
-type Drag = { id: number; index: number; u: number; v: number; point: TonePoint; absolute: boolean }
+type Drag = {
+  id: number
+  index: number
+  u: number
+  v: number
+  point: TonePoint
+  absolute: boolean
+  vertical: boolean
+  span: number
+  temporary: boolean
+  hunting: boolean
+  anchor: number
+}
 
 /** One editing surface for channels, output and input. The live display
  * updates an independent HiDPI canvas without rerendering the sliders or the curve. */
@@ -48,6 +63,12 @@ class EqPlot extends LitElement {
     wave: { type: Boolean },
     frozen: { type: Boolean },
     studio: { type: Boolean, reflect: true },
+    mastering: { type: Boolean },
+    zoomDb: { type: Number },
+    frequencyLock: { type: Boolean },
+    hunt: { type: Boolean },
+    huntDisabled: { type: Boolean },
+    snapOvertones: { type: Boolean },
   }
   static override styles = style
   declare scene?: object | undefined
@@ -69,6 +90,14 @@ class EqPlot extends LitElement {
   declare pre?: boolean
   declare frozen?: boolean
   declare studio?: boolean
+  declare mastering?: boolean
+  declare zoomDb?: number
+  declare frequencyLock?: boolean
+  declare hunt?: boolean
+  declare huntDisabled?: boolean
+  declare snapOvertones?: boolean
+  private fundamental = 0
+  private keyHunt = false
   private readonly gestures = new SceneGesture(this)
   private readonly nudging = new Set<string>()
   private pointer: Drag | undefined
@@ -93,6 +122,10 @@ class EqPlot extends LitElement {
     this.unwatch?.()
     this.unwatch = undefined
     document.removeEventListener('visibilitychange', this.follow)
+    this.gestures.retire()
+    this.endKeyHunt()
+    this.stopModifier?.()
+    delete this.stopModifier
     this.pointer = undefined
     this.nudging.clear()
     this.visible = false
@@ -102,10 +135,18 @@ class EqPlot extends LitElement {
     super.disconnectedCallback()
   }
   protected override willUpdate(changes: PropertyValues<this>) {
-    if (changes.has('lane') || changes.has('scene') || changes.has('bus')) {
+    if (changes.has('lane') || changes.has('scene') || changes.has('bus') || changes.has('mastering') ||
+      ((this.pointer?.hunting || this.keyHunt) && (!this.canHunt || (changes.has('hunt') && !this.hunt)))) {
       this.gestures.retire()
+      this.endKeyHunt()
       this.nudging.clear()
       this.pointer = undefined
+      this.fundamental = 0
+    }
+    if (!this.hunt) this.fundamental = 0
+    else if (changes.has('selected') || !this.fundamental) {
+      // A latched hunt keeps the fundamental across successive touch drags.
+      this.fundamental = this.pointer?.anchor ?? (this.editPoints?.() ?? this.points)[this.selected]!.hz
     }
   }
   protected override updated(changes: PropertyValues<this>) {
@@ -154,19 +195,68 @@ class EqPlot extends LitElement {
     } else this.clear()
     this.timer = window.setTimeout(this.draw, this.reduced.matches ? 180 : this.studio ? 32 : 80)
   }
-  private updatePoint(index: number, hz: number, gain: number, q?: number) {
-    const detail: PointEdit = {
-      index,
-      hz: limit(Math.round(hz), 20, 20000),
-      gain: limit(Math.round(gain * 10) / 10, -18, 18),
+  private position(point: TonePoint) {
+    if (hasGain(point.type)) return point.gain
+    if (this.mastering && fixedCut(point)) return 0
+    const q = point.passes === 2 ? limit(point.q, .35, 1.41) : point.q
+    return 4.5 * Math.log2(q)
+  }
+  private get span() {
+    // Changing the scale mid-drag moves both the handle and its hit target.
+    if (this.pointer) return this.pointer.span
+    if (!this.mastering) return this.points.some(point => Math.abs(this.position(point)) > 18) ? 24 : 18
+    if (this.zoomDb) return this.zoomDb
+    let extent = 0
+    for (const p of this.points) extent = Math.max(extent, Math.abs(this.position(p)))
+    for (const response of [this.curve, this.other]) {
+      if (!response) continue
+      for (const db of response) extent = Math.max(extent, Math.abs(db))
     }
-    if (q !== undefined)
-      detail.q = limit(Math.round(q * 20) / 20, this.studio ? 0.15 : 0.2, this.studio ? 16 : 12)
+    return zoomSteps.find(step => step && extent <= step) ?? 24
+  }
+  private canEditQ(point: TonePoint) {
+    return this.mastering ? !fixedCut(point) : hasQ(point.type)
+  }
+  private get canHunt() {
+    return this.mastering && this.scope && !this.bypass && !this.huntDisabled
+  }
+  private written(index: number) {
+    return (this.editPoints?.() ?? this.points)[index]!
+  }
+  private updatePoint(index: number, hz: number, gain: number, q?: number) {
+    const detail: PointEdit = { index, hz: limit(Math.round(hz), 20, 20000), gain: limit(gain, -24, 24) }
+    if (q !== undefined) detail.q = q
     emit(this, 'edit-point', detail)
+  }
+  // Validate against the written shape. A routed type may show a shelf
+  // on the graph while the underlying bell still has a much wider Q range.
+  private adjustQ(index: number, point: TonePoint, q: number, hz = point.hz) {
+    if (!this.canEditQ(point)) return
+    const narrow = limitedQ(point)
+    const grid = this.mastering || narrow ? 100 : 20
+    this.updatePoint(index, hz, point.gain, limit(Math.round(q * grid) / grid, narrow ? .35 : .05, narrow ? 1.41 : 20))
+  }
+  private wheel(event: WheelEvent) {
+    if (!this.mastering || this.pointer || event.metaKey) return
+    const step = wheelStep(event)
+    if (!step) return
+    event.preventDefault()
+    event.stopPropagation()
+    if (event.target instanceof HTMLButtonElement) {
+      const index = Number(event.target.dataset.band)
+      const point = this.written(index)
+      if (!this.canEditQ(point)) return
+      emit(this, 'select-point', index)
+      const start = limitedQ(point) ? limit(point.q, .35, 1.41) : point.q
+      this.adjustQ(index, point, start + step / 100)
+    } else {
+      const next = zoomSteps[zoomSteps.indexOf(this.span) - Math.sign(step)]
+      if (next) emit(this, 'zoom-eq', next)
+    }
   }
   // Read the actual curve at the cursor, independently of the gain of
   // the nearest handle. A shelf, width or a dry blend can change this value.
-  private inspect(u: number) {
+  private inspect(u: number, harmonic = 0) {
     if (!this.curve || !this.frequencies) return
     const node = this.renderRoot.querySelector<HTMLElement>('.probe')
     if (!node?.firstElementChild) return
@@ -186,7 +276,8 @@ class EqPlot extends LitElement {
     const n = start && hz - this.frequencies[start - 1]! < this.frequencies[start]! - hz ? start - 1 : start
     const db = this.curve[n]!
     const gain = db < -90 ? '−∞' : (db >= 0.05 ? '+' : '') + db.toFixed(1)
-    node.firstElementChild.textContent = `${Math.round(hz)} Hz · ${pitch} · ${gain} dB`
+    const name = harmonic > 1 ? 'Overtone ' + (harmonic - 1) : harmonic ? 'Fundamental' : pitch
+    node.firstElementChild.textContent = `${Math.round(hz)} Hz · ${name} · ${gain} dB`
     node.style.setProperty('--where', `${limit(u, 4, 96)}%`)
     node.classList.toggle('near', u > 50)
     node.hidden = false
@@ -205,12 +296,16 @@ class EqPlot extends LitElement {
     if (event.type !== 'pointerdown' && this.pointer?.id !== event.pointerId) return
     const v = (100 * (event.clientY - rect.top)) / rect.height
     if (event.type === 'pointerdown') {
-      if (event.button !== 0 || event.ctrlKey || this.pointer) return
+      const modifier = event.ctrlKey || event.metaKey
+      const shortcut = this.mastering && (event.button === 2 || (event.button === 0 && modifier))
+      if (this.pointer || (shortcut ? !this.canHunt : event.button !== 0 || event.ctrlKey)) return
+      if (shortcut) event.preventDefault()
+      const span = this.span
       let distance = event.pointerType === 'touch' ? 23 : 16
       let index = this.selected
       let absolute = true
       for (const [i, p] of this.points.entries()) {
-        const d = Math.hypot(((u - x(p.hz)) * rect.width) / 100, ((v - y(position(p))) * rect.height) / 100)
+        const d = Math.hypot(((u - x(p.hz)) * rect.width) / 100, ((v - y(this.position(p), span)) * rect.height) / 100)
         if (d < distance || (i === this.selected && d === distance)) {
           index = i
           distance = d
@@ -218,38 +313,89 @@ class EqPlot extends LitElement {
         }
       }
       // Hit-test the visible handle, then move from its written position.
-      // In particular, an Alt-drag of Q must not commit a routed frequency.
-      const point = (this.editPoints?.() ?? this.points)[index]!
-      this.pointer = { id: event.pointerId, index, u, v, point, absolute }
+      // A Q gesture must not commit a routed frequency.
+      const point = this.written(index)
+      const temporary = !!shortcut && (!this.hunt || this.keyHunt)
+      const hunting = temporary || !!this.hunt
+      const anchor = index === this.selected && this.fundamental ? this.fundamental : point.hz
+      this.pointer = { id: event.pointerId, index, u, v, point, absolute, vertical: absolute, span, temporary, hunting, anchor }
       this.gestures.capture(event, () => this.end(event))
       emit(this, 'select-point', index)
+      if (temporary) {
+        // A focused key hunt hands release ownership to the captured pointer.
+        this.keyHunt = false
+        emit(this, 'hunt-band', index)
+        if (modifier && !event.button && this.pointer) {
+          this.stopModifier?.()
+          this.stopModifier = inputDispatcher.register('release', this.releaseModifier)
+        }
+      }
       if (!absolute) return
     }
     const drag = this.pointer
     if (!drag || !target.hasPointerCapture(drag.id)) return
     const { index, point, absolute } = drag
-    const fine = event.shiftKey ? 0.15 : 1
+    const fine = event.shiftKey && !this.mastering ? 0.15 : 1
     const dx = (u - drag.u) * fine
-    const dy = ((drag.v - v) * fine) / 2.4
-    if (event.altKey && hasQ(point.type)) {
-      this.updatePoint(index, point.hz, point.gain, point.q * 2 ** (dy / 4.5))
+    const dy = ((drag.v - v) * fine * drag.span) / 43.2
+    if (dy) drag.vertical = true
+    const locked = this.frequencyLock || (this.mastering && event.altKey)
+    // The 4% margins leave 92% across three decades, so horizontal
+    // travel by dx changes frequency by a factor of 1000^(dx/92).
+    const hz = locked ? this.written(index).hz : absolute ? 20 * 1000 ** ((u - 4) / 92) : point.hz * 1000 ** (dx / 92)
+    const height = absolute ? ((50 - v) * drag.span) / 43.2 : this.position(point) + dy
+    // Keep off-grid saved gains intact during horizontal-only edits.
+    const grid = this.mastering ? 25 : 10
+    const gain = (absolute || dy) && hasGain(point.type) ? Math.round(height * grid) / grid : point.gain
+    if (drag.hunting) {
+      const harmonic = !locked && (event.shiftKey || this.snapOvertones)
+        ? limit(Math.round(hz / drag.anchor), 1, overtoneLimit(drag.anchor)) : 0
+      const targetHz = limit(Math.round(harmonic ? drag.anchor * harmonic : hz), 20, 20000)
+      this.inspect(x(targetHz), harmonic)
+      if (!locked || (drag.vertical && hasGain(point.type))) this.updatePoint(index, targetHz, gain)
       return
     }
-    // The 4% margins leave 92% for the three decades. Subtracting two log
-    // positions gives log of a ratio, so a relative drag multiplies the written
-    // frequency by 1000^(dx/92).
-    const hz = absolute ? 20 * 1000 ** ((u - 4) / 92) : point.hz * 1000 ** (dx / 92)
-    const height = absolute ? (50 - v) / 2.4 : position(point) + dy
-    if (hasGain(point.type)) this.updatePoint(index, hz, height)
-    else this.updatePoint(index, hz, point.gain, 2 ** (height / 4.5))
+    if (this.mastering ? event.shiftKey : event.altKey && this.canEditQ(point)) {
+      const q = limitedQ(point) ? limit(point.q, .35, 1.41) : point.q
+      const change = this.mastering ? dx / 18 : dy / 4.5
+      const current = this.written(index)
+      if (change || current.q !== point.q) this.adjustQ(index, point, q * 2 ** change, current.hz)
+      return
+    }
+    if (!hasGain(point.type) && this.canEditQ(point) && drag.vertical)
+      this.adjustQ(index, point, 2 ** (height / 4.5), hz)
+    else if (!locked || (drag.vertical && hasGain(point.type))) this.updatePoint(index, hz, gain)
+  }
+  private stopModifier?: () => void
+  private releaseModifier = (event: KeyboardEvent) => {
+    if (this.pointer?.temporary && huntKey(event.key) && !event.ctrlKey && !event.metaKey) this.gestures.retire()
+  }
+  private endKeyHunt() {
+    if (!this.keyHunt) return
+    this.keyHunt = false
+    emit(this, 'hunt-band', -1)
   }
   private end(event: PointerEvent) {
-    if (this.pointer?.id !== event.pointerId) return
+    if (this.pointer?.id === event.pointerId) this.finishDrag()
+  }
+  private finishDrag() {
+    const temporary = this.pointer?.temporary
     this.pointer = undefined
+    this.stopModifier?.()
+    delete this.stopModifier
+    if (temporary) emit(this, 'hunt-band', -1)
+    if (!this.mastering || !this.zoomDb) this.requestUpdate()
     this.uninspect()
   }
   private nudge(event: KeyboardEvent, index: number) {
-    const step = event.shiftKey ? 0.1 : 1
+    if (huntKey(event.key)) {
+      if (this.canHunt && !this.hunt && !this.pointer && !event.repeat) {
+        this.keyHunt = true
+        emit(this, 'hunt-band', index)
+      }
+      return
+    }
+    const step = event.shiftKey ? (this.mastering ? .04 : .1) : 1
     const dx = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0
     const dy = event.key === 'ArrowUp' ? 1 : event.key === 'ArrowDown' ? -1 : 0
     if (!dx && !dy && event.key !== 'Home') return
@@ -257,53 +403,81 @@ class EqPlot extends LitElement {
     event.preventDefault()
     if (this.pointer || (event.repeat && !this.nudging.has(event.key))) return
     this.nudging.add(event.key)
-    const point = (this.editPoints?.() ?? this.points)[index]!
-    const hz = event.shiftKey ? point.hz + dx : point.hz * 2 ** (dx / 12)
-    if (hasQ(point.type) && (event.altKey || !hasGain(point.type))) {
-      const q = event.key === 'Home' ? 1 : point.q + dy * (event.shiftKey ? 0.05 : 0.25)
-      this.updatePoint(index, hz, point.gain, q)
-    } else this.updatePoint(index, hz, event.key === 'Home' ? 0 : point.gain + dy * step)
+    const point = this.written(index)
+    const locked = this.frequencyLock || (this.mastering && event.altKey)
+    if (dx || (this.hunt && event.key === 'Home')) {
+      if (locked) return
+      const root = this.fundamental || point.hz
+      const harmonic = limit(Math.round(point.hz / root) + dx, 1, overtoneLimit(root))
+      const hz = event.key === 'Home' ? root
+        : this.hunt && (event.shiftKey || this.snapOvertones) ? harmonic * root
+        : event.shiftKey ? point.hz + dx : point.hz * 2 ** (dx / 12)
+      this.updatePoint(index, hz, point.gain)
+    } else if ((event.altKey && this.canEditQ(point)) || !hasGain(point.type)) {
+      const start = limitedQ(point) ? limit(point.q, .35, 1.41) : point.q
+      const q = event.key === 'Home' ? 1 : start + dy * (event.shiftKey ? (this.mastering ? .01 : .05) : .25)
+      this.adjustQ(index, point, q)
+    } else {
+      const precision = this.mastering ? 100 : 10
+      const gain = event.key === 'Home' ? 0 : Math.round((point.gain + dy * step) * precision) / precision
+      this.updatePoint(index, point.hz, gain)
+    }
   }
   protected override render() {
     const hz = this.frequencies ?? plotFrequencies
     const curve = this.curve ?? toneCurve(this.points, hz, this.sampleRate, this.bypass)
-    const path = (db: readonly number[]) => db.map((g, i) => fixed(x(hz[i]!)) + ',' + fixed(y(g))).join(' ')
+    const span = this.span
+    const path = (db: readonly number[]) => db.map((g, i) => fixed(x(hz[i]!)) + ',' + fixed(y(g, span))).join(' ')
     const actual = path(curve)
     const selected = this.points[this.selected]!
-    return html`<div class="surface"
-      @pointerdown=${this.drag} @pointermove=${this.drag}
+    const tick = this.mastering ? span : span * 2 / 3
+    const harmonic = this.hunt && this.fundamental ? Math.round(selected.hz / this.fundamental) : 0
+    const snapped = harmonic >= 1 && harmonic <= 10 && Math.abs(selected.hz - this.fundamental * harmonic) <= .5
+    const guides = this.hunt && this.fundamental && !this.frequencyLock
+      ? Array.from({ length: overtoneLimit(this.fundamental) }, (_, i) =>
+          'M' + fixed(x(this.fundamental * (i + 1))) + ' 3V97').join('')
+      : ''
+    return html`<div class="surface" ?data-mastering=${this.mastering} ?data-hunt=${this.hunt}
+      @contextmenu=${(event: Event) => { if (this.mastering) event.preventDefault() }}
+      @wheel=${this.wheel} @pointerdown=${this.drag} @pointermove=${this.drag}
       @pointerleave=${this.uninspect}
       @pointerup=${this.end} @pointercancel=${this.end} @lostpointercapture=${this.end}>
       <canvas aria-hidden="true"></canvas>
       <svg viewBox="0 0 100 100" preserveAspectRatio="none"
         role="img" aria-label=${this.label + ' response preview from 20 Hz to 20 kHz'}>
-        <path class="grid" d=${ticks + 'M4 21.2H96M4 35.6H96M4 64.4H96M4 78.8H96'}/>
+        <path class="grid" d=${ticks + (this.mastering
+          ? 'M4 6.8H96M4 28.4H96M4 71.6H96M4 93.2H96'
+          : 'M4 21.2H96M4 35.6H96M4 64.4H96M4 78.8H96')}/>
         <path class="zero" d="M4 50H96"/>
         <polygon points=${'4,50 ' + actual + ' 96,50'}/>
         <polyline class="other" points=${this.other ? path(this.other) : ''}/>
+        <path class="overtones" d=${guides}/>
         <path class="guide" d=${'M' + x(selected.hz) + ' 3V97'}/>
         <polyline class="response" points=${actual}/>
       </svg>
-      <span class="db top">+12</span><span class="db bottom">−12</span>
+      <span class="db top">+${tick}</span><span class="db bottom">−${tick}</span>
+      ${this.hunt ? html`<span class="harmonic" role="status">${Math.round(selected.hz)} Hz · ${this.frequencyLock
+        ? 'Locked' : !snapped ? 'Hunt' : harmonic === 1 ? 'Fundamental' : 'Overtone ' + (harmonic - 1)}</span>` : nothing}
       ${this.studio ? html`<span class="db unity" aria-hidden="true">0</span>` : nothing}
       <span class="probe" hidden aria-hidden="true"><span></span></span>
       ${this.points.map((point, index) => {
         const { label, hz, gain, q, type, active } = point
         const vertical = hasGain(type) ? 'gain' : 'Q'
-        const desc =
-          'Left and right move frequency. Up and down adjust ' +
-          vertical +
-          '. Shift for fine control. Home resets ' +
-          vertical +
-          '.' +
-          (type === 'peaking' ? ' Alt and up or down adjust Q.' : '')
+        const horizontal = this.frequencyLock ? 'Frequency locked.' : 'Left and right move frequency.'
+        const desc = this.hunt
+          ? horizontal + ' Shift snaps to overtones. Home returns to the fundamental. Escape ends the hunt.' +
+            (hasGain(type) ? ' Up and down adjust gain.' : '')
+          : this.mastering && fixedCut(point) ? horizontal + ' Fixed Q.'
+          : horizontal + ' Up and down adjust ' + vertical + '. Shift for fine control. Home resets ' + vertical + '.' +
+            (hasGain(type) && this.canEditQ(point) ? ' Alt and up or down adjust Q.' : '')
         const text =
           hz +
           ' Hz' +
-          (hasGain(type) ? ' · ' + gain.toFixed(1) + ' dB' : '') +
-          (hasQ(type) ? ' · Q ' + q.toFixed(2) : '')
-        return html`<button type="button"
-          style=${'left:' + x(hz) + '%;top:' + y(position(point)) + '%'}
+          (hasGain(type) ? ' · ' + gain.toFixed(this.mastering ? 2 : 1) + ' dB' : '') +
+          (this.canEditQ(point) ? ' · Q ' + (limitedQ(point) ? limit(q, .35, 1.41) : q).toFixed(2) : '')
+        return html`<button type="button" data-band=${index}
+          style=${'left:' + x(hz) + '%;top:' + y(this.position(point), span) + '%' +
+            (this.mastering ? ';--band:' + bandColors[index] : '')}
           aria-label=${this.label + ' ' + (this.studio?'band ' + (index+1):label) + ' · ' + text + (active === false ? ' · Off' : '')}
           aria-pressed=${index === this.selected}
           aria-description=${desc}
@@ -311,8 +485,11 @@ class EqPlot extends LitElement {
           @focus=${() => emit(this, 'select-point', index)}
           @click=${() => emit(this, 'select-point', index)}
           @keydown=${inputDispatcher.focused((event: KeyboardEvent) => this.nudge(event, index))}
-          @keyup=${inputDispatcher.focused((event: KeyboardEvent) => this.nudging.delete(event.key))}
-          @blur=${() => this.nudging.clear()}
+          @keyup=${inputDispatcher.focused((event: KeyboardEvent) => {
+            this.nudging.delete(event.key)
+            if (huntKey(event.key) && !event.ctrlKey && !event.metaKey) this.endKeyHunt()
+          })}
+          @blur=${() => { this.nudging.clear(); this.endKeyHunt() }}
           >${this.studio ? String(index + 1) : nothing}</button>`
       })}
     </div>
