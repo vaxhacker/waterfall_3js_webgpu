@@ -1,6 +1,23 @@
 # Building applications with WaterfallSim libraries
 
-This is an implementation plan. The package layout and examples are proposals. WaterfallSim stays runnable at every step.
+## Local SDK preview
+
+Run these commands from the checkout after installing the project dependencies.
+The SDK builds independently of the site.
+
+| Command | Result |
+| --- | --- |
+| `npm run sdk:pack` | Local `@waterfallsim/sdk` archive and import report in `.cache/sdk/` |
+| `npm run test:sdk` | Unit tests, clean archive installs, strict TypeScript consumer builds and `.cache/sdk/controls.html` |
+| `npm run test:sdk:browser` | Fresh installs, desktop and touch checks in Chrome, and stereo comparisons using offline audio |
+
+The [package guide](../../packages/sdk/README.md) shows how to use the
+controls and standard EQ. [Gradient Press](../../examples/controls/main.ts)
+uses the installed controls. Open the generated HTML file directly.
+The archive is for local testing. The full EQ editor, app host, video
+pipeline and scene renderer remain planned work.
+
+## Implementation plan
 
 **First milestone.** Install a local package in a clean project outside this
 checkout. Use a WaterfallSim control to edit the project's own parameter.
@@ -79,7 +96,7 @@ the scope. Proposed paths name new work. Links point to existing code.
   declared dependencies. Type-check and bundle a strict TypeScript consumer.
   Reject deep source imports, workspace aliases and paths back to the checkout.
 
-Keep these proposed files independent of the product build.
+Keep the SDK files independent of the product build.
 
 | Path | Responsibility |
 | --- | --- |

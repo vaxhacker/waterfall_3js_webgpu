@@ -1,0 +1,25 @@
+{
+  "name": "@waterfallsim/sdk",
+  "version": "0.1.0-dev.0",
+  "description": "Independent WaterfallSim controls and audio processing",
+  "license": "AGPL-3.0-only",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    "./controls": {
+      "types": "./types/controls.d.ts",
+      "import": "./controls.js"
+    },
+    "./audio/eq": {
+      "types": "./types/audio/eq.d.ts",
+      "import": "./audio/eq.js"
+    }
+  },
+  "peerDependencies": {
+    "lit": "^3.3.3"
+  },
+  "peerDependenciesMeta": {
+    "lit": { "optional": true }
+  }
+}
