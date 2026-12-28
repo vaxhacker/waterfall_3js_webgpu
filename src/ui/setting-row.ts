@@ -4,6 +4,7 @@ import { isMacro } from '../sim/macro-dials'
 import type { Parameter, Settings } from '../sim/settings'
 import { settingLabel } from './catalog'
 import { beatTime, studioBeats } from './studio-options'
+import { mistClockChanged } from './mistbank-clock'
 import { emit, SettingsPanel, type Field } from './fields'
 import { inactiveSetting } from './setting-availability'
 import { readFeed, type SettingFeed } from './setting-feed'
@@ -29,6 +30,7 @@ export function moved(a: Settings, b: Settings, field: Field) {
   // The sounding gap can change when only tempo, offset or sync changes.
   const scale = studioBeats(key)
   if (scale && beatTime(key, scale, a) !== beatTime(key, scale, b)) return true
+  if (mistClockChanged(key, a, b)) return true
   return wiring.some((part) => a[part] !== b[part] && a[part]?.[key] !== b[part]?.[key])
 }
 
@@ -130,8 +132,8 @@ export class SettingRow extends SettingsPanel {
   }
   private readonly reset = () => {
     // This button goes away with the change. Keep the keyboard on the row.
-    const control = this.renderRoot.querySelector('flow-slider, flow-select, beat-strip, precise-value, gate-steps')
-    const target = control?.shadowRoot?.querySelector<HTMLElement>('input, select, [data-entry]') ?? this.markedInput()
+    const control = this.renderRoot.querySelector('flow-slider, flow-select, beat-strip, precise-value, gate-steps, .mist-feel picture-choice')
+    const target = control?.shadowRoot?.querySelector<HTMLElement>('input, select, [data-entry], [aria-checked="true"]') ?? this.markedInput()
     target?.focus({ preventScroll: true })
     emit(this, 'reset-setting', this.field)
   }

@@ -108,6 +108,31 @@ small {
   align-self:center;
   min-width:0;
 }
+.mist-feel {
+  container: note-feel / inline-size;
+  text-align: center;
+  font: 600 12px/1.3 system-ui, sans-serif;
+  --choice-on: #bdf8f4;
+  --choice-paper: #113953;
+  --choice-frame: inset 0 0 0 1px #7de3ef;
+  --choice-size: 11px;
+  --choice-gap: 3px;
+  --choice-corner: 4px;
+  --picture-height: 14px;
+}
+.mist-feel picture-choice {
+  width: min(100%, 248px);
+  justify-self: center;
+  border-radius: 6px;
+  background: #101e2c;
+  color: #d0e1f3;
+  padding: 3px;
+  box-sizing: border-box;
+}
+.mist-feel parameter-routes { justify-self: center; max-width: 100%; }
+@container note-feel (width < 167px) {
+  .mist-feel picture-choice { --columns: 1; --choice-height: 38px; --choice-lead: 2px; }
+}
 .device-choice label {
   display:flex;
   flex-wrap:wrap;

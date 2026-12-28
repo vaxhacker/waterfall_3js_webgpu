@@ -3,7 +3,7 @@ import { gridDrive, valveBias, valveModel, valveModels, valveSag } from './valve
 
 const shapes = ['Low shelf', 'Bell', 'High shelf'] as const
 export const mistbankOptions = {
-  audioMistClock: ['Free', '1 bar', '1/2', '1/4', '1/8', '1/16', '1/32', '1/64'],
+  audioMistClock: ['Free', '1 bar', '2 beats', '1 beat', '2 per beat', '4 per beat', '8 per beat', '16 per beat'],
   audioMistFeel: ['Straight', 'Triplet', 'Dotted'],
   audioMistEarlyShape: shapes,
   audioMistLateShape: shapes,
@@ -15,9 +15,9 @@ export const mistbank = defineDials({
   audioMistPre: [19, 'Pre-delay', 0, 500, 1, 'ms',
     'Delay the first reflections in Free mode. The dry signal always arrives immediately.'],
   audioMistClock: [0, 'Pre-delay clock', 0, 7, 1, '',
-    'Choose Free for milliseconds or a note value to follow the studio tempo. A bar lasts four beats.'],
+    'Choose Free for milliseconds or set the basic pulse. Note timing adjusts the gap. A bar lasts four beats.'],
   audioMistFeel: [0, 'Note timing', 0, 2, 1, '',
-    'Play the selected division straight, shorten it to two thirds or add half its duration.'],
+    'Straight keeps the pulse. Triplet fits three pulses into the space of two. Dotted fits two into the space of three. Free delay keeps your choice for later.'],
   audioMistEarlySize: [42, 'Early size', 0, 100, 1, '%',
     'Spread the first wall reflections farther apart and lengthen the early diffusers.'],
   audioMistEarlyCut: [74, 'Early low cut', 0, 22000, 1, 'Hz',

@@ -36,7 +36,7 @@ try {
   // One visit can end with a hand still on Rate. Keep the same DOM,
   // replace the pattern, then finish the old gesture over the new bank.
   await face.evaluate(el => { el.editVisit = {} })
-  const visitRate = face.locator('beat-dial.rate input')
+  const visitRate = face.locator('beat-strip.rate input')
   const point = await visitRate.boundingBox()
   const holdX = point.x + point.width / 2, holdY = point.y + point.height / 2
   await page.mouse.move(holdX, holdY)
