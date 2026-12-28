@@ -311,17 +311,17 @@ export const synthControls = {
   audioSynthWave: ['Bass wave', 0, bassWaves.length - 1, 1, ''],
 } as const
 export const synthAdvice: Record<keyof Synth, string> = {
-  audioSynth: 'Blend bass and keys. A positive scene trigger route steps the bass score on each hit. A level route keeps the tempo grid.',
-  audioSynthPattern: 'Change the notes while keeping your tone settings. An Acid pattern generates a two-bar bass line. Synth preset recalls the matching sound and notes.',
-  audioSynthTune: 'Move both parts in semitones. The bass follows the shared root pitch.',
+  audioSynth: 'Set the synth volume. A positive scene trigger route steps the bass score on each hit. A level route keeps the tempo grid.',
+  audioSynthPattern: 'Choose a two-bar pattern. Keep the wave, pitch and filter settings.',
+  audioSynthTune: 'Shift the line in semitones. Twelve steps move it by one octave.',
   audioSynthKeys: 'Balance the chords and high notes against the bass line.',
   audioSynthTone: 'Set the brightest point in each note’s filter envelope. This also reaches a held Acid bass note.',
   audioSynthSweep: 'Close the low-pass filter as each note decays. Zero holds the filter open.',
-  audioSynthPeak: 'Boost the frequencies near the cutoff for a more liquid sweep. Acid keys ease back above 9 dB to leave room for bass.',
+  audioSynthPeak: 'Boost the frequencies near the cutoff for a more liquid sweep.',
   audioSynthFM: 'Strike the oscillator with a short burst of frequency modulation.',
   audioSynthGlide: 'Set the bend time between bass pitches, limited by note length. Acid patterns bend only the linked pairs. Zero steps straight to pitch.',
   audioSynthWow: 'Let the pitches drift together like tape through a slowly turning capstan.',
-  audioSynthLength: 'Stretch notes independently of tempo. Acid bass stops before the next step except on slides. Long keys can overlap.',
+  audioSynthLength: 'Stretch notes independently of tempo. Acid bass stops before the next step except on slides.',
   audioSynthWidth: 'Spread the upper keys across the stereo field. The bass stays centred.',
   ...acid.advice,
   audioSynthWave: 'Change the bass wave on the next attack. The first stop restores the original bass. X9, BORG, YOLO and M-mm use the built-in Legowelt sample card.',
@@ -536,6 +536,10 @@ export const synthPresets = {
   }),
 }
 
+// Tiny Acid plays one line. Keep the existing scene scores intact for tours
+// and saved arrangements that explicitly include a keyboard part.
+export const tinyAcidVoice = { audioSynthKeys: 0, audioSynthWow: 0 } as const
+
 export function synthReader() {
   const variation = acidReader()
   return (s: Synth) => variation(synthPatterns[Math.round(s.audioSynthPattern)] ?? synthPatterns[0], s)
@@ -651,14 +655,15 @@ export function createSequencer(nodes: ReturnType<typeof audioNodes>, sink: Audi
   function pulse(s: SynthTone, step: number, time: number, tick: number) {
     if (triggered || !s.audioSynth) return
     const pattern = score(s)
-    if (pattern.acid) acidBass().pulse(s, pattern, step, time, tick)
+    // In solo playback even a classic pattern goes straight to the
+    // monophonic gate. Never schedule its chord or sampled layers.
+    if (pattern.acid || !s.audioSynthKeys) acidBass().pulse(s, pattern, step, time, tick)
     else for (const hit of pattern.bass) if (hit[0] === step % 32) note(s, hit, false, time, tick, pattern.soft)
-    if (s.audioSynthKeys) {
-      // A sustained, highly resonant chord can coincide with a full
-      // bass accent. Compensate excess boost on the generated keys only.
-      const trim = pattern.acid ? 10 ** (-Math.max(0, s.audioSynthPeak - 9) / 20) : 1
-      for (const hit of pattern.upper) if (hit[0] === step % 32) note(s, hit, true, time, tick, pattern.soft, trim)
-    }
+    if (!s.audioSynthKeys) return
+    // A sustained, highly resonant chord can coincide with a full
+    // bass accent. Compensate excess boost on the generated keys only.
+    const trim = pattern.acid ? 10 ** (-Math.max(0, s.audioSynthPeak - 9) / 20) : 1
+    for (const hit of pattern.upper) if (hit[0] === step % 32) note(s, hit, true, time, tick, pattern.soft, trim)
   }
   function update(s: SoundScene) {
     set(master.gain, s.audioSynth * 0.0076)
@@ -671,7 +676,7 @@ export function createSequencer(nodes: ReturnType<typeof audioNodes>, sink: Audi
       if (!hit) return
       impact = hit[0]
       const when = ctx.currentTime + 0.005
-      if (pattern.acid) acidBass().strike(s, hit, when, 15 / s.audioTempo)
+      if (pattern.acid || !s.audioSynthKeys) acidBass().strike(s, pattern, hit, when, 15 / s.audioTempo)
       else note(s, hit, false, when, 15 / s.audioTempo)
     })
     if (!triggered) impact = -1

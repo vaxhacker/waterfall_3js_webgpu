@@ -80,6 +80,14 @@ async function checkAudio(page) {
         signals.push(signal)
       }
     }
+    // A solo voice must not play the upper score, widen it, or detune it.
+    for (const patch of Object.values(synthPresets)) {
+      const solo = { ...patch, audioSynthKeys: 0, audioSynthWow: 0 }
+      const clean = await render(solo)
+      require(peak(clean) > 0.001, 'silent solo preset')
+      const altered = await render({ ...solo, audioSynthWidth: 100, audioSynthWow: 55 })
+      require(difference(clean, altered) < 1e-6, 'stereo or tape settings reached the solo oscillator')
+    }
     const full = await render(bass)
     for (const [key, value] of Object.entries({
       audioSynthSeed: 829, audioSynthSlides: 0, audioSynthAccents: 0, audioSynthRests: 0,
@@ -151,7 +159,9 @@ export async function checkSynth(page) {
   const dial = name => panel.getByRole('slider', { name, exact: true })
   const read = key => panel.evaluate((el, key) => el.settings[`audioSynth${key}`], key)
   const choice = name => panel.getByRole('combobox', { name, exact: true })
-  const preset = choice('Synth preset'), pattern = choice('Synth pattern')
+  const preset = choice('Synth preset')
+  const pattern = choice('Pattern')
+  const jump = key => panel.evaluate((el, key) => window.model.revealSetting(el, key), key)
   const cursor = panel.locator('.cursor'), status = panel.locator('.status')
   const lamps = panel.locator('.lamps span')
   const checkLamps = async () => {
@@ -168,8 +178,14 @@ export async function checkSynth(page) {
     await input.press(key)
   }
   try {
-    assert.equal(await panel.getByRole('slider').count(), 16)
+    assert.equal(await panel.getByRole('slider').count(), 9)
     assert.equal(await panel.getByRole('combobox').count(), 2)
+    assert.equal(await panel.locator('.variation, .wave-source, .roll .high, summary, .keys').count(), 0)
+    assert.equal(await panel.locator('.scope select[data-setting="audioSynthPattern"]').count(), 1)
+    assert.equal(await panel.locator('.shell > *').count(), 3)
+    const [level, screen, waveBox] = await Promise.all(['.level', '.scope', '.wave'].map(sel => panel.locator(sel).boundingBox()))
+    assert.ok(level.x + level.width <= screen.x && screen.x + screen.width <= waveBox.x)
+    assert.ok(waveBox.y < screen.y + screen.height && waveBox.y + waveBox.height > screen.y)
     assert.equal(await panel.evaluate(el => el.writes.length), 0)
     assert.match(await status.innerText(), /off or paused/)
     assert.equal(await lamps.count(), 32)
@@ -178,45 +194,49 @@ export async function checkSynth(page) {
     await panel.evaluate(el => { el.running = true })
     assert.match(await status.innerText(), /Raise Synth level/)
     assert.equal(await panel.evaluate(el => el.reads), 0)
-    assert.match(await panel.locator('.instruction').innerText(), /Choose an Acid pattern/)
-    for (const name of ['Tape chords', 'Slate dub', 'Acid · Pepper pip', 'Acid · Jellyfish', 'Acid · Starfruit', 'Acid · Frog hop']) {
+    const all = await page.evaluate(() => Object.keys(window.model.synthPresets))
+    for (const name of all) {
       const before = await panel.evaluate(el => el.writes.length)
       await preset.selectOption(name)
       await preset.selectOption(name)
       assert.equal(await preset.inputValue(), name)
       assert.equal(await panel.evaluate(el => el.writes.length), before + 1)
       assert.ok(await read('') > 0, 'a chosen sound can be heard')
-      assert.ok((await pattern.locator('option:checked').innerText()).includes(name))
+      assert.equal(await read('Pattern'), await page.evaluate(name => window.model.synthPresets[name].audioSynthPattern, name))
+      assert.equal(await read('Keys'), 0)
+      assert.equal(await read('Wow'), 0)
+      assert.equal(await pattern.evaluate(el => el.selectedIndex), await read('Pattern'))
     }
+    await preset.selectOption('Acid · Frog hop')
     await write({ audioSynth: 0 })
     const tone = await read('Tone')
     await pattern.selectOption({ index: 20 })
-    assert.deepEqual(await panel.evaluate(el => el.writes.at(-1)), { audioSynthPattern: 20 })
+    assert.equal(await read('Pattern'), 20)
     assert.equal(await read('Tone'), tone)
     assert.equal(await preset.inputValue(), '')
     await panel.getByRole('img', { name: /Slate dub/ }).waitFor()
-    await pattern.selectOption({ index: 21 })
+    await preset.selectOption('Acid · Frog hop')
     assert.equal(await panel.locator('.shell[data-acid]').count(), 1)
     await checkLamps()
-    const keys = () => panel.locator('.roll .high').innerHTML()
-    const upper = await keys()
-    const wave = dial('Bass wave')
-    const card = panel.locator('.wave-source')
+    const notes = () => panel.locator('.roll .low').innerHTML()
+    const original = await notes()
+    const wave = dial('Wave')
     for (const [i, name] of ['SAW', 'SQR', 'X9', 'BORG', 'YOLO', 'M-mm'].entries()) {
       await button(name).click()
       assert.equal(await read('Wave'), i)
-      assert.equal(await card.evaluate(el => el.hasAttribute('data-card')), i >= 2)
-      assert.match(await card.innerText(), i >= 2 ? /Legowelt/ : /Internal/)
-      assert.equal(await keys(), upper)
+      assert.equal(await button(name).getAttribute('aria-pressed'), 'true')
+      assert.match(await wave.getAttribute('aria-valuetext'), i >= 2 ? /Legowelt/ : /^(Sawtooth|Square)$/)
+      assert.equal(await notes(), original)
       assert.equal(await read('Pattern'), 21)
     }
     await wave.press('ArrowLeft')
-    assert.deepEqual(await panel.evaluate(el => el.writes.at(-1)), { audioSynthWave: 4 })
-    await pattern.selectOption({ index: 4 })
+    assert.equal(await read('Wave'), 4)
+    await preset.selectOption('Tape chords')
     assert.equal(await read('Wave'), 4)
     await button('TRI').click()
+    assert.equal(await wave.getAttribute('aria-valuetext'), 'Triangle')
     assert.equal(await read('Wave'), 0)
-    await pattern.selectOption({ index: 21 })
+    await preset.selectOption('Acid · Frog hop')
     const knob = await wave.boundingBox()
     await page.mouse.move(knob.x + knob.width / 2, knob.y + knob.height / 2)
     await page.mouse.down()
@@ -226,21 +246,14 @@ export async function checkSynth(page) {
     await edit('Synth level', 31)
     await cursor.waitFor({ state: 'visible' })
     assert.equal(await cursor.evaluate(el => el.style.left), '40.625%')
-    await edit('Seed', 893, 'Escape')
-    assert.equal(await read('Seed'), 23)
-    await edit('Seed', 73)
-    await dial('Seed').press('ArrowRight')
-    assert.equal(await read('Seed'), 74)
-    await dial('Accents').press('End')
-    await dial('Slides').press('Home')
+    // Existing saved variations still play and draw without a third row.
+    await write({ audioSynthAccents: 8, audioSynthSlides: 0 })
     assert.equal(await panel.locator('.roll .accent').count(), 8)
     assert.equal(await panel.locator('.roll .slide').count(), 0)
-    await dial('Slides').press('End')
+    await write({ audioSynthSlides: 8, audioSynthRests: 16 })
     assert.equal(await panel.locator('.roll .slide').count(), 8)
-    await dial('Rests').press('End')
     assert.equal(await panel.locator('.roll .low rect').count(), 16)
     await checkLamps()
-    assert.equal(await keys(), upper)
     const plot = await dial('Filter peak').boundingBox()
     const cx = plot.x + plot.width / 2, cy = plot.y + plot.height / 2
     const writes = await panel.evaluate(el => el.writes.length)
@@ -250,12 +263,16 @@ export async function checkSynth(page) {
     await page.mouse.up()
     assert.ok(await read('Tone') > tone)
     assert.ok(await panel.evaluate(el => el.writes.length) >= writes + 3)
-    await button('Pin Seed').click()
-    await button('Map LFO · Seed').click()
-    await button('LFO D · Seed').click()
-    await button('Map LFO · Seed').click()
+    await jump('audioSynthSeed')
+    await edit('Acid seed', 73)
+    await dial('Acid seed').press('ArrowRight')
+    assert.equal(await read('Seed'), 74)
+    await button('Pin Acid seed').click()
+    await button('Map LFO · Acid seed').click()
+    await button('LFO D · Acid seed').click()
+    await button('Map LFO · Acid seed').click()
     await checkSidechain(button('Sidechain · Resonance'), 'audioSynthPeak')
-    await button('LFO A · Synth pattern').click()
+    await button('LFO A · Pattern').click()
     assert.deepEqual(await panel.evaluate(el => el.actions), [
       ['pin-setting', 'audioSynthSeed'],
       ['map-lfo', { key: 'audioSynthSeed', bit: 8 }],
@@ -305,18 +322,14 @@ export async function checkSynth(page) {
       el.theme('Amiga Workbench')
       el.style.width = '360px'
     })
-    await button('Map LFO · Seed').click()
-    assert.ok(await panel.evaluate(el => [...el.shadowRoot.querySelectorAll('flow-slider')].every(slider =>
-      slider.scrollWidth <= slider.clientWidth + 1)))
-    await button('Map LFO · Seed').click()
-    const seed = dial('Seed')
-    if (await page.evaluate(() => navigator.maxTouchPoints > 0)) await seed.tap()
-    else await seed.click()
-    assert.notEqual(await read('Seed'), 23)
+    const touch = await page.evaluate(() => navigator.maxTouchPoints > 0)
+    if (touch) await button('BORG').tap()
+    else await button('BORG').click()
+    assert.equal(await read('Wave'), 3)
     const issues = await panel.evaluate(async el => {
       const list = []
       const reads = el.reads
-      const nodes = el.shadowRoot.querySelectorAll('header,.shell,.scope,.lamps,.rack,.bank,.wave,.wave-source,flow-slider,preset-picker,.device-choice')
+      const nodes = el.shadowRoot.querySelectorAll('header,.shell,.scope,.lamps,.rack,.bank,.wave,.legend,flow-slider,preset-picker')
       for (const theme of ['Lagoon', 'Windows 3.11', 'Amiga Workbench']) {
         el.theme(theme)
         for (const width of [940, 900, 850, 820, 750, 650, 615, 530, 430, 390, 330, 270, 245]) {
@@ -325,7 +338,7 @@ export async function checkSynth(page) {
             if (node.scrollWidth > node.clientWidth + 1)
               list.push([theme, width, node.param ?? node.className, node.scrollWidth, node.clientWidth])
           }
-          if (width >= 850 && el.scrollHeight > 620) list.push([theme, width, el.scrollHeight])
+          if (width >= 850 && el.scrollHeight > 480) list.push([theme, width, el.scrollHeight])
         }
       }
       await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
@@ -333,7 +346,7 @@ export async function checkSynth(page) {
       return list
     })
     assert.deepEqual(issues, [])
-    console.log('Tiny Acid presets, notes-only selection, dial, bass controls, mapping, clock and layouts passed')
+    console.log('Tiny Acid solo presets, pattern menu, wave dial, mapping, clock and layouts passed')
   } finally {
     await panel.evaluate(el => el.remove())
     await page.emulateMedia({ reducedMotion: null })
