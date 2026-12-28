@@ -2,8 +2,7 @@ import { appTitles } from '../app-titles'
 import { html, LitElement, nothing, svg } from 'lit'
 import { Euler } from 'three'
 import { PilotControls, actions, pilotMap, type PilotAction } from '../controls/pilot'
-import { sourceLabel } from '../controls/devices'
-import type { PilotInputHost } from '../controls/input-dispatcher'
+import { sourceLabel, type InputOwner } from '../controls/devices'
 import { response, shapes, type Shape } from '../controls/bindings'
 import type { CameraRig } from '../sim/camera'
 import { Flight, centered, duration, neutral, type Sticks, type Track } from '../sim/pathfinder'
@@ -18,7 +17,7 @@ import style from './styles/pathfinder.css'
 
 const timecode = (t: number) => [Math.floor(t / 60), Math.floor(t % 60), Math.floor(t * 100 % 100)]
   .map(n => String(n).padStart(2, '0')).join(':')
-export type PilotSession = PilotInputHost & {
+export type PilotSession = Omit<InputOwner, 'app' | 'active'> & {
   scene: string
   blocked?: string
   flight: Flight
@@ -116,11 +115,11 @@ class PathfinderStudio extends LitElement {
     const flight = new Flight({ x, y, z, yaw: e.y, pitch: e.x, roll: e.z, fov: camera.fov, t: 0 }, this.track)
     flight.sticks = centered
     const gate: PilotSession = { scene: this.scene, flight, controls: this.pad,
-      update: this.updatePilot, command: this.command, suspend: this.suspend,
-      exit: () => this.exit(), escape: () => {
+      update: this.updatePilot, suspend: this.suspend,
+      exit: () => this.exit(), key: e => this.pad.key(e, this.command, () => {
         if (flight.take || flight.playing) this.command('Brake')
         else this.exit()
-      } }
+      }) }
     emit(this, 'pilot-enter', gate)
     if (!gate.leave) {
       this.status = gate.blocked ?? 'Finish the tour or A/B mix to fly.'
@@ -142,7 +141,6 @@ class PathfinderStudio extends LitElement {
     this.session.flight.stop()
     this.collect()
     this.pad.testing = false
-    this.suspend()
     this.session.leave?.()
     delete this.owner
     delete this.session

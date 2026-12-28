@@ -1,19 +1,10 @@
+import type { AppHandlers, FocusedApp, Scope } from './app-bindings'
 import type { Devices } from './devices'
-import type { PilotAction, PilotControls } from './pilot'
 import { keySource } from './input-names'
 
 type Handler = (event: KeyboardEvent) => void
-export interface PilotInputHost {
-  controls: PilotControls
-  command: (action: PilotAction) => void
-  escape: () => void
-  suspend: () => void
-  update: (dt: number, pads: readonly (Gamepad | null)[], enabled: boolean, zone: number) => void
-}
-
 export interface InputHost {
   devices: Devices
-  pilot: () => PilotInputHost | undefined
   clear: () => void
   blocked: () => boolean
   busy: () => boolean
@@ -53,6 +44,7 @@ const widget = '[role="slider"], [role="listbox"], [role="tablist"], [role="spin
  * ancestors, innermost first. Only unclaimed presses reach the simulator. */
 export class InputDispatcher {
   private readonly entries = new Set<Entry>()
+  private readonly apps = new Map<HTMLElement, FocusedApp>()
   private readonly wrappers = new WeakMap<Handler, Handler>()
   private host: InputHost | undefined
   private listening = false
@@ -110,6 +102,51 @@ export class InputDispatcher {
     return remove
   }
 
+  registerApp<S extends Scope>(element: HTMLElement, scope: S, handlers: AppHandlers<S>, enabled = () => true) {
+    const app = { scope, handlers, enabled }
+    this.apps.set(element, app)
+    return () => {
+      if (this.apps.get(element) === app) this.apps.delete(element)
+    }
+  }
+
+  // Follow actual focus through open shadow roots. Only the innermost
+  // registered instance may run, even if another instance is visible.
+  private focusedApp() {
+    if (!this.apps.size) return
+    let app: FocusedApp | undefined
+    let field = document.activeElement
+    while (field) {
+      if (field instanceof HTMLElement) {
+        if (field.inert || field.hidden || field.matches('dialog[open]')) return
+        app = this.apps.get(field) ?? app
+      }
+      const child = field.shadowRoot?.activeElement
+      if (!child) break
+      field = child
+    }
+    if (!field || editable(field) || field instanceof HTMLSelectElement || !app?.enabled()) return
+    return app
+  }
+
+  /** Editors that contain unhandled keys call this before stopPropagation.
+   * All other apps use the window fallback after child controls have run. */
+  appKey(e: KeyboardEvent) {
+    const host = this.host
+    if (!host || claimed(e) || !this.apps.size) return false
+    const source = keySource(e)
+    if (!source || editable(e.composedPath()[0])) return false
+    const app = this.focusedApp()
+    if (!app || host.blocked()) return false
+    const { devices } = host
+    const action = devices.apps.lookup(app.scope, source)
+    if (!action || devices.learn || devices.owner && !devices.testing) return false
+    e.preventDefault()
+    if (devices.testing) devices.press(e)
+    else if (!e.repeat) app.handlers[action]?.()
+    return true
+  }
+
   learn(devices: Devices, visible: () => boolean, capture: (source: string) => void, cancel: () => void, signal: AbortSignal) {
     this.cancelLearn?.()
     this.cancelLearn = cancel
@@ -159,7 +196,7 @@ export class InputDispatcher {
     this.pressTarget.removeEventListener('blur', this.leaveTarget)
     this.pressTarget = undefined
     this.host?.devices.releaseKeys()
-    this.host?.pilot()?.controls.device.releaseKeys()
+    this.host?.devices.owner?.controls.device.releaseKeys()
   }
   private readonly capture = (e: KeyboardEvent) => {
     if (e.key === 'Tab') this.clicked = undefined
@@ -193,7 +230,7 @@ export class InputDispatcher {
   private readonly release = (e: KeyboardEvent) => {
     // Focus or even the owner may have changed since the press.
     this.host?.devices.release(e)
-    this.host?.pilot()?.controls.device.release(e)
+    this.host?.devices.owner?.controls.device.release(e)
     for (const entry of [...this.entries]) if (entry.mode === 'release' && this.entries.has(entry)) entry.run(e)
   }
   private readonly bubble = (e: KeyboardEvent) => {
@@ -210,27 +247,6 @@ export class InputDispatcher {
       return true
     }
     return false
-  }
-
-  private flightKey(pilot: PilotInputHost, e: KeyboardEvent) {
-    const { controls, command } = pilot
-    if (e.key === 'Escape') {
-      if (!e.repeat) {
-        if (controls.learning) controls.clear()
-        else if (controls.testing) command('Controls')
-        else pilot.escape()
-      }
-    } else if (controls.testing) {
-      // The Pad page can audition flight keys. R must neither record nor
-      // reach the scene's Reset camera binding while this page is up.
-      const source = keySource(e)
-      if (!source) return false
-      if (controls.assignments.get(source) === 'Controls') {
-        if (!e.repeat) command('Controls')
-      } else controls.device.press(e)
-    } else if (!controls.press(e, command)) return false
-    e.preventDefault()
-    return true
   }
 
   dispatch(host: InputHost, e: KeyboardEvent) {
@@ -284,8 +300,12 @@ export class InputDispatcher {
       }
       return
     }
-    const pilot = host.pilot()
-    if (pilot && !devices.testing && !input && !host.blocked() && this.flightKey(pilot, e)) return
+    const owner = devices.owner
+    if (owner && !devices.testing && !input && !host.blocked() && owner.key(e)) {
+      e.preventDefault()
+      return
+    }
+    if (!owner && this.appKey(e)) return
     if (probe && field === probe.canvas) {
       probe.key(e)
       if (claimed(e)) return
@@ -327,16 +347,19 @@ export class InputDispatcher {
    * monitor can display those readings but cannot fire its bindings. */
   frame(host: InputHost, dt: number) {
     const { devices } = host
-    const pilot = host.pilot()
-    const flying = pilot && !devices.testing && !devices.learn
-    if (pilot && host.blocked()) return host.clear()
-    const owner = flying ? pilot.controls.device : devices
+    const mode = devices.owner
+    const exclusive = mode && !devices.testing && !devices.learn
+    if (mode && host.blocked()) return host.clear()
+    const owner = exclusive ? mode.controls.device : devices
     const pads = devices.enabled ? owner.gamepads() : undefined
-    if (!pilot && !devices.busy && !host.busy() && !devices.hasPad && !pads?.some(Boolean)) return
-    if (!pilot && host.blocked()) return host.clear()
-    if (flying) return pilot.update(dt, pads ?? [], devices.enabled, devices.deadZone)
-    pilot?.suspend()
-    if (pads) devices.poll(pads)
+    if (!mode && !devices.busy && !host.busy() && !devices.hasPad && !pads?.some(Boolean)) return
+    if (!mode && host.blocked()) return host.clear()
+    if (exclusive) return mode.update(dt, pads ?? [], devices.enabled, devices.deadZone)
+    mode?.suspend()
+    if (pads) {
+      const app = !devices.testing && !devices.learn && devices.apps.hasPad() && this.focusedApp()
+      devices.poll(pads, app && devices.apps.hasPad(app.scope) ? app : undefined)
+    }
     host.advance(dt)
   }
 }

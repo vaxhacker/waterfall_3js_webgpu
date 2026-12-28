@@ -274,6 +274,7 @@ test('a stored layout validates every route before replacing the defaults', t =>
   assert.equal(d.saved, false)
   d.poll([pad(5, 0, 0)])
   d.deadZone = .31
+  d.apps.assign('timeline', 'key:h', 'next')
   d.enabled = false
   d.bind('key:m', [route('pause')])
   d.bind('raw:a5+', [route('-spray', {shape:'Late', amount:45, attack:40, release:140}), route('forward')])
@@ -284,6 +285,7 @@ test('a stored layout validates every route before replacing the defaults', t =>
   assert.deepEqual(restored.routes, d.routes)
   assert.equal(restored.shortcut('mixer'), 'L')
   assert.equal(restored.shortcut('math'), 'Shift+M')
+  assert.equal(restored.apps.lookup('timeline', 'key:h'), 'next')
   assert.equal(restored.deadZone, .31)
   assert.equal(restored.enabled, false)
   stored = undefined

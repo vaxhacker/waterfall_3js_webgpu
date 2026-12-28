@@ -30,8 +30,8 @@ function fixture(t) {
   const canvas = new HTMLElement()
   const devices = new Devices(action => actions.push(action))
   const host = {
-    devices, pilot: () => undefined, blocked: () => false, modal: () => false, busy: () => false,
-    clear: () => { devices.clear(); host.pilot()?.suspend() }, advance: () => actions.push('advance'),
+    devices, blocked: () => false, modal: () => false, busy: () => false,
+    clear: () => { devices.clear(); devices.owner?.suspend() }, advance: () => actions.push('advance'),
     popup: () => null, copy: () => !!actions.push('copy'), history: () => actions.push('history'),
     escape: () => actions.push('escape'), help: () => actions.push('help'), probe: () => undefined,
     cues: () => undefined, jump: index => actions.push(['jump', index]), step: by => actions.push(['step', by]),
@@ -214,10 +214,11 @@ test('PATHFINDER, Test and Learn share one physical poll, rearming after every h
   pilot.device.gamepads = () => { polls.push('pilot'); return [pad] }
   const fire = name => actions.push(name)
   const flight = {
-    controls: pilot, command: fire, escape: () => fire('exit'),
+    controls: pilot, app: 'PATHFINDER', active: () => true, key: e => pilot.key(e, fire, () => fire('exit')),
     suspend: () => pilot.clear(), update: (dt, pads, _enabled, zone) => pilot.read(dt, pads, zone, fire),
   }
-  host.pilot = () => flight
+  const leave = devices.acquire(flight)
+  t.after(leave)
   const frame = () => dispatcher.frame(host, .016)
   frame()
   press('r')
@@ -260,6 +261,106 @@ test('PATHFINDER, Test and Learn share one physical poll, rearming after every h
   frame()
   assert.equal(polls.length, 10)
   assert.equal(pilot.device.hasPad, false)
+})
+
+test('an exclusive adapter owns keys and one poll until invalidated, with idempotent release', t => {
+  const { dispatcher, host, devices, actions, press } = fixture(t)
+  const device = new Devices(() => assert.fail())
+  const assignments = new Map([['key:h', 'Hold']])
+  let active = true
+  device.gamepads = () => { actions.push('poll'); return [] }
+  const mode = {
+    app: 'Test owner', controls: { device, assignments }, active: () => active,
+    key: e => { actions.push(e.key); return true }, suspend: () => actions.push('suspend'),
+    update: () => actions.push('frame'),
+  }
+  const release = devices.acquire(mode)
+  assert.equal(devices.acquire(mode), undefined)
+  assert.equal(devices.monitor.assignments, assignments)
+  press('h')
+  dispatcher.frame(host, .016)
+  active = false
+  press('h')
+  assert.equal(devices.monitor, undefined)
+  active = true
+  const leave = devices.acquire(mode)
+  release()
+  assert.equal(devices.owner, mode)
+  leave()
+  leave()
+  assert.deepEqual(actions, ['h', 'poll', 'frame', 'suspend', 'hide', 'suspend'])
+})
+
+test('app assignments protect reserved keys, stale editors, malformed storage and existing scene routes', t => {
+  const { devices } = fixture(t)
+  const { apps } = devices
+  for (const id of ['key:shift', 'key: ', 'key:arrowup', 'key:?', 'key:ctrl+c', '__proto__'])
+    assert.equal(apps.assign('timeline', id, 'play'), false)
+  assert.equal(apps.assign('timeline', 'key:h', 'next'), true)
+  assert.equal(apps.assign('timeline', 'key:h', 'play'), false)
+  assert.equal(apps.assign('timeline', 'key:h', undefined, 'play'), false)
+  assert.equal(apps.lookup('timeline', 'key:h'), 'next')
+  assert.equal(apps.assign('timeline', 'key:h', undefined, 'next'), true)
+  apps.restore({ timeline: { 'key:h': 'next', 'key:z': '__proto__', 'pad:b0': 'unknown', 'raw:a3+': 'play' } })
+  assert.deepEqual(apps.layout, { timeline: { 'key:h': 'next', 'raw:a3+': 'play' } })
+  assert.equal(devices.routes['key:h'][0].target, 'hide')
+})
+
+test('app shortcuts follow the innermost instance, skip typing, repeats and Test, then release focus', t => {
+  const { dispatcher, devices, actions, press } = fixture(t)
+  const first = new HTMLElement(), second = new HTMLElement(), field = new HTMLInputElement()
+  const register = (host, name) => dispatcher.registerApp(host, 'timeline', { next: () => actions.push(name) })
+  const remove = register(first, 'first')
+  const done = register(second, 'second')
+  document.activeElement = first
+  t.after(() => { delete document.activeElement })
+  devices.apps.assign('timeline', 'key:h', 'next')
+  press('h', {}, first)
+  press('h', { repeat: true }, first)
+  first.shadowRoot = { activeElement: second }
+  press('h', {}, second)
+  field.type = 'text'
+  field.isConnected = true
+  second.shadowRoot = { activeElement: field }
+  press('h', {}, field)
+  devices.test(true)
+  delete second.shadowRoot
+  press('h', {}, second)
+  assert.equal(devices.level('key:h'), 1)
+  devices.test(false)
+  done()
+  delete first.shadowRoot
+  press('h', {}, first)
+  remove()
+  press('h', {}, first)
+  assert.deepEqual(actions, ['first', 'second', 'first', 'hide'])
+})
+
+test('only bound pad channels change owners, with hysteresis, neutral on transfer and disconnect', t => {
+  const { devices, actions } = fixture(t)
+  const app = { scope: 'timeline', handlers: { next: () => actions.push('next cue') }, enabled: () => true }
+  const pad = { index: 0, id: 'pad', connected: true, mapping: 'standard', axes: [], buttons: [] }
+  const sample = (value, focused = app, b = 0) => {
+    pad.buttons = [{ value }, { value: b }]
+    devices.poll([pad], focused || undefined)
+  }
+  devices.apps.assign('timeline', 'pad:b0', 'next')
+  sample(0)
+  sample(.52)
+  sample(.55)
+  sample(.48)
+  sample(.8, app, 1)
+  sample(.2)
+  sample(1)
+  sample(1, false)
+  sample(0, false)
+  sample(1, false)
+  sample(1)
+  devices.poll([], app)
+  sample(1)
+  sample(0)
+  sample(1)
+  assert.deepEqual(actions, ['next cue', 'home', 'next cue', 'pause', 'next cue'])
 })
 
 test('the simulator and every app use the dispatcher for keyboard listeners and controller polling', () => {

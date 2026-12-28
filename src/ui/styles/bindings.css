@@ -85,7 +85,21 @@ aside label + label { flex:1; max-width:280px; }
   overflow:auto;
 }
 .rack, .matrix { scrollbar-width:thin; scrollbar-color:#506d74 transparent; overscroll-behavior:contain; }
-.rack-head { justify-content:space-between; }
+.rack-head { justify-content:space-between; flex-wrap:wrap; }
+.assignment {
+  display:flex;
+  gap:8px;
+  align-items:center;
+  padding:8px;
+  border-radius:6px;
+  background:var(--ink);
+}
+.assignment strong { color:var(--mint); }
+.assignment span { flex:1; }
+.assignment button.remove { margin:0; }
+.assignment ~ .matrix button:disabled { opacity:1; }
+.assignment ~ .matrix button:disabled:not([data-live]) { background:transparent; }
+.assignment ~ .matrix .route { grid-template-columns:1.3fr auto 1fr; }
 .rack-head strong { font-size:18px; letter-spacing:-.02em; }
 .rack-head small { color:var(--amber); font-size:14px; }
 .matrix { overflow:auto; flex:1; min-height:100px; }

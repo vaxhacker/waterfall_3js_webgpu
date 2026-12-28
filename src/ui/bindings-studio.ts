@@ -1,6 +1,8 @@
 import { inputDispatcher } from '../controls/input-dispatcher'
 import { appTitles } from '../app-titles'
 import { explorerChord, explorerCommands, type ExplorerAction } from '../controls/explorer-keys'
+import { appCommands, assignableSource, scopes, type Scope } from '../controls/app-bindings'
+import { appDirectory } from './app-directory'
 import type { BindingView } from '../controls/profiles'
 import { html, LitElement, nothing } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
@@ -44,6 +46,7 @@ export class BindingsStudio extends LitElement {
   private sequence = 0
   private follow = true
   private all = false
+  private scope: Scope | undefined
   // The standalone window and WaterfallLISP can show the same router.
   // Hiding a second view must leave the first one's Test session alone.
   private static readonly testers = new WeakMap<Devices, BindingsStudio>()
@@ -131,6 +134,7 @@ export class BindingsStudio extends LitElement {
       return `Finish the current edit in ${appTitles.bindings} first.`
     if (d.testing && BindingsStudio.testers.get(d) !== this)
       return `End Test in the other ${appTitles.bindings} panel first.`
+    this.scope = undefined
     this.pick(source)
     if (test !== undefined) {
       if (d.testing !== (test !== null)) this.monitor()
@@ -143,7 +147,7 @@ export class BindingsStudio extends LitElement {
     this.pick(source)
     if (source === move?.source) return
     if (move) this.moving = { ...move, destination: this.routes }
-    else if (!this.routes.length) this.edit(-1)
+    else if (!this.scope && !this.routes.length) this.edit(-1)
   }
   private learn = (from = '') => {
     this.cancel()
@@ -195,8 +199,8 @@ export class BindingsStudio extends LitElement {
     const level = d.level(id)
     if (this.listening) return this.instructions(this.moving ? `Move ${layoutName(this.moving.source)}` : 'Listening for input…',
       d.enabled ? 'Press a key or button, move a stick, or choose a control on the mirror.' : 'Press a key or choose a control on the mirror.')
-    if (this.resetting) return this.instructions('Restore both layouts?', 'This replaces custom routes and restores the gamepad dead zone.',
-      'Restore defaults', () => { d.reset(); this.pick('pad:b11', true); this.changed() })
+    if (this.resetting) return this.instructions('Restore both layouts?', 'This clears app shortcuts, replaces custom routes and restores the gamepad dead zone.',
+      'Restore defaults', () => { d.reset(); this.scope = undefined; this.pick('pad:b11', true); this.changed() })
     if (this.moving) {
       if (this.stale) return this.instructions('An input changed in another view.', 'Cancel and start the move again to review its current outputs.')
       const { source, routes: from } = this.moving
@@ -217,10 +221,14 @@ export class BindingsStudio extends LitElement {
             this.apply(index < 0 ? [...routes, detail] : routes.map((link, i) => i === index ? detail : link))}>
         </binding-editor>`
     }
+    if (this.scope) return this.shortcuts(this.scope)
     if (this.all) return this.matrix()
     return html`<div class="rack-head">
       <strong>${count(links.length, !!d.monitor)}</strong>
-      <button @click=${() => { this.all = true; this.requestUpdate() }}>All routes</button>
+      <div class="actions">
+        <button @click=${() => { this.scope = scopes[0]; this.follow = false; this.requestUpdate() }}>App shortcuts</button>
+        <button @click=${() => { this.all = true; this.requestUpdate() }}>All routes</button>
+      </div>
     </div>
     ${id === 'key:arrowleft' || id === 'key:arrowright' ? html`<small>In tours this key changes stops.
       With no outputs it also browses scenes on the canvas.</small>` : nothing}
@@ -231,6 +239,45 @@ export class BindingsStudio extends LitElement {
       ${links.length ? html`<button @click=${() => this.learn(id)}>Change input</button>` : nothing}
       <button class="go" @click=${() => this.edit(-1)}>+ Add output</button>
     </div>`
+  }
+  private shortcuts(scope: Scope) {
+    const d = this.devices
+    const source = this.selected
+    const input = layoutName(source)
+    const app = appDirectory[scope].title
+    const actions = Object.entries(appCommands[scope])
+    const assigned = d.apps.lookup(scope, source)
+    const allowed = assignableSource(source)
+    const save = (action?: string) => {
+      if (!d.apps.assign(scope, source, action, assigned)) return this.requestUpdate()
+      d.save()
+      this.changed()
+    }
+    return html`<div class="rack-head"><strong>App shortcuts</strong>
+      <button @click=${() => { this.scope = undefined; this.requestUpdate() }}>Back to outputs</button>
+    </div>
+    ${scopes.length === 1 ? html`<b>${app}</b>` : html`<select aria-label="App" .value=${scope}
+      @change=${(e: Event) => { this.scope = (e.target as HTMLSelectElement).value as Scope; this.requestUpdate() }}>
+      ${scopes.map(id => html`<option value=${id}>${appDirectory[id].title}</option>`)}
+    </select>`}
+    <small>Only while ${app} has focus. Select an input or use Learn.</small>
+    <div class="assignment" role="status">
+      <strong>${input}</strong>
+      ${!allowed ? 'Reserved for navigation or modifiers.' : assigned
+        ? html`<span>${actions.find(([id]) => id === assigned)?.[1]}</span>
+          <button class="remove" @click=${() => save()}>Remove</button>`
+        : 'Choose an action below.'}
+    </div>
+    ${allowed && this.routes.length ? html`<small>Scene outputs stay assigned outside ${app} ·
+      ${this.routes.map(link => outputName(link.target, this.settings)).join(' · ')}</small>` : nothing}
+    <div class="matrix">${actions.map(([id, title]) => {
+      const sources = Object.entries(d.apps.layout[scope] ?? {}).filter(([, action]) => action === id)
+      return html`<button class="route" aria-label="Assign ${input} to ${title}"
+        ?disabled=${!allowed || !!assigned} ?data-live=${this.monitoring && assigned === id && d.level(source) >= .55}
+        @click=${() => save(id)}>
+        <b>${title}</b><span>←</span><span>${sources.map(([key]) => layoutName(key)).join(' · ') || 'Unassigned'}</span>
+      </button>`
+    })}</div>`
   }
   private matrix() {
     const filter = this.filter.toLowerCase().trim()
