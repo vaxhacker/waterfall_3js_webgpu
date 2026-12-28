@@ -144,9 +144,13 @@ export class FolderWindows implements ReactiveController {
           if (!node || node.hasAttribute('data-placed')) return
           node.setAttribute('data-placed', '')
           const window = node as StudioWindow
-          void window.updateComplete.then(() => {
-            if (panel.x !== undefined && panel.y !== undefined && innerWidth > 600) window.restorePosition(panel.x, panel.y)
-            else if (index && innerWidth > 600) window.restorePosition(Math.max(.05, .96 - index * .14), .18 + index * .08)
+          if (!index && panel.x === undefined) return
+          // The nested setting rows give the panel its height after the
+          // window's own update. Restore its fractions before the first paint.
+          requestAnimationFrame(() => {
+            if (!window.isConnected || window.hasAttribute('floating') || innerWidth <= 600) return
+            if (panel.x !== undefined && panel.y !== undefined) window.restorePosition(panel.x, panel.y)
+            else if (index) window.restorePosition(Math.max(.05, .96 - index * .14), .18 + index * .08)
           })
         })}
         @keydown=${focusedKey((e: KeyboardEvent) => {
