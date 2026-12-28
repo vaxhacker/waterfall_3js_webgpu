@@ -722,7 +722,16 @@ fn bedBounce(uv: vec2f, p: vec3f, incoming: vec3f, bed: vec3f, xi: vec2f) -> vec
 const FLOE = 117.;
 
 fn floe(uv: vec2f) -> bool {
-  return textureLoad(opaque, vec2i(uv * vec2f(textureDimensions(opaque))), 0).a == FLOE;
+  let size = vec2i(textureDimensions(opaque));
+  return textureLoad(opaque, clamp(vec2i(uv * vec2f(size)), vec2i(0), size - 1), 0).a == FLOE;
+}
+
+// Both textures use the same screen position. Read the ice mark before
+// the distance test so the GPU can fetch it alongside the depth.
+fn pastSolid(q: vec3f, uv: vec2f) -> bool {
+  let hit = point(uv, readDepth(uv));
+  let ice = floe(uv);
+  return length(hit - g.eye.xyz) < length(q - g.eye.xyz) && !ice;
 }
 
 fn trace(origin: vec3f, dir: vec3f, thickness: f32, budget: f32) -> vec3f {
@@ -740,16 +749,13 @@ fn trace(origin: vec3f, dir: vec3f, thickness: f32, budget: f32) -> vec3f {
     if (any(uv < vec2f(0.)) || any(uv > vec2f(1.))) {
       return vec3f(project(origin + dir * max(dist, (g.pool.z + origin.y) / max(.26, -dir.y))), 0.);
     }
-    let hit = point(uv, readDepth(uv));
-    if (length(hit - g.eye.xyz) < length(q - g.eye.xyz) && !floe(uv)) {
+    if (pastSolid(q, uv)) {
       var lo = prev;
       var hi = dist;
       for (var j = 0; j < select(3, 5, g.fx.w >= 2.); j++) {
         let mid = (lo + hi) * 0.5;
         let pos = origin + dir * mid;
-        let test = project(pos);
-        let actual = point(test, readDepth(test));
-        if (length(actual - g.eye.xyz) < length(pos - g.eye.xyz) && !floe(test)) {
+        if (pastSolid(pos, project(pos))) {
           hi = mid;
         } else {
           lo = mid;
