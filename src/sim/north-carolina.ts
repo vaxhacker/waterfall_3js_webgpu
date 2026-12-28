@@ -70,7 +70,7 @@ visit('Looking Glass Falls', 'Looking Glass Creek · Pisgah',
 
 visit('Moore Cove Falls', 'Moore Cove · Pisgah',
   'Look through the thin streaks to the dry wall. The sound of individual drops carries across the hollow.', {
-    terrainSeed: 411, flow: 1.4, lip: .21, breakup: 1.12, fallBands: 3, fallGap: .26, fallTrickle: .52,
+    terrainSeed: 411, flow: 1.4, lip: .21, breakup: 1.12, fallBands: 3, fallGap: 26, fallTrickle: 52,
     cliffBelly: -100, cliffCap: 1.34, cliffCaves: 45, tintStoneHue: 33, tintStoneAmount: 32,
     foam: 12, spray: 13, mist: 4, audioRoar: 14, audioDrops: 58,
   }, view(-20, 3, 10.7, 3.1, -2), view(48, 9, 9.8, 3.2, -2.25), view(9, -12, 6.6, 4.7, -2.4, 38))
@@ -131,8 +131,8 @@ visit('Upper Whitewater Falls', 'Whitewater River · Nantahala',
 
 visit('Dry Falls', 'Cullasaja River · Highlands',
   'Look along the side of the bright curtain to see how far the wall recedes behind the water.', {
-    terrainSeed: 64, waterfallShape: 'Curtain', fallBands: 3, fallGap: .08, flow: 17.1, lip: .94, fallArch: .34, fallBend: .14,
-    fallFray: .48, cliffBelly: -100, cliffCap: 1.46, cliffCaves: 74, reach: 1.28,
+    terrainSeed: 64, waterfallShape: 'Curtain', fallBands: 3, fallGap: 8, flow: 17.1, lip: .94, fallArch: .34, fallBend: .14,
+    fallFray: 48, cliffBelly: -100, cliffCap: 1.46, cliffCaves: 74, reach: 1.28,
     realHeight: 19.8, realPace: .78, sun: 72, mist: 31, audioSpray: 44,
   }, view(-14, 5, 12, 3.1, -1.45), view(53, 9, 10.2, 3.1, -1.6), view(-39, -11, 7.3, 4, -2.2))
 
@@ -146,7 +146,7 @@ visit('Cullasaja Falls', 'Cullasaja Gorge · Nantahala',
 // A single divided feed approximates the convergence of two creeks here.
 visit('Soco Falls', 'Soco Creek and Brush Creek · Qualla Boundary',
   'Two streams converge in a pocket of shade. Trace the dark seam between them toward the pool.', {
-    terrainSeed: 19, waterfallShape: 'Curtain', fallBands: 2, fallGap: .58, fallIrregularity: .52,
+    terrainSeed: 19, waterfallShape: 'Curtain', fallBands: 2, fallGap: 58, fallIrregularity: 52,
     fallGather: 89, fallWaist: .69, fallFocus: 74, fallFlare: .55, lip: .93, flow: 8.7, realLight: .58,
     cliffShore: 98, cliffLedges: 49, mossCover: 1.48, sun: 56, sunlight: .78,
   }, view(-8, 16, 12, 2.9, -1.75), view(28, 26, 11.6, 3.4, -2), view(-24, 2, 7.7, 1.6, -1.34))

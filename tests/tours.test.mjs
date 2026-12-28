@@ -217,6 +217,25 @@ test('The Low Ceiling of Morning keeps its rings visible across downbeats on eac
   }
 })
 
+test('a valley keeps its original cliffs and a tour can edit a single face', () => {
+  const name = 'Sliding Rock', settings = preset(sceneIndex(name))
+  const cliff = { cliffShore: 65, cliffBelly: -52, cliffTrees: 92, cliffLedges: 24, cliffCap: .38,
+    cliffSeeps: 28, cliffCaves: 0, cliffShallows: 0 }
+  const tour = { name: 'Look closer', loop: false, cues: [
+    { ...cue(name), settings: { ...settings, ...cliff, cliffShore: 42 } },
+    { ...cue(name), settings: { ...settings, ...cliff, cliffBelly: 0 } },
+  ] }
+  const text = saveTour(null, tour)
+  const [a, b] = JSON.parse(text)[0].shots
+  for (const key of Object.keys(cliff)) {
+    assert.equal(Object.hasOwn(a.patch, key), key === 'cliffShore')
+    assert.equal(Object.hasOwn(b.patch, key), key === 'cliffBelly')
+  }
+  const [first, second] = tourShelf(text).tours[0].cues
+  assert.deepEqual(first.settings, tour.cues[0].settings)
+  assert.deepEqual(second.settings, tour.cues[1].settings)
+})
+
 test('all directed tours fit in a single shelf and reopen with every camera and sound control intact', () => {
   const titles = new Set(reels.filter(reel => reel.cues).map(reel => reel.name))
   const directed = tours.filter(t => titles.has(t.name))
