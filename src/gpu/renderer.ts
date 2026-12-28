@@ -189,7 +189,7 @@ import { flightUniforms, sheetWind } from '../sim/decompression'
 import { jetReach, nappeUniforms } from '../sim/nappe'
 import { fallsLook, type FallsLook, realFallsUniforms } from '../sim/real-falls'
 import { plainSurges } from '../sim/surge-kinds'
-import { MistVolume, mistActive } from './mist'
+import { MistVolume, plumeActive } from './mist'
 import { planetariumUniforms } from '../sim/planetarium'
 import { patternSide, patternUniforms } from '../sim/wet-patterns'
 import { WetFilm, warmPatterns } from './wet-patterns'
@@ -294,7 +294,8 @@ function softBamboo(s: Settings) {
 const noSphereCasts = new Float32Array(20)
 const noTreeLamps: readonly number[] = Array<number>(56).fill(0)
 
-/** Whether this scene needs the volume at all, for mist from the landing or for falls that boil. */
+/** A fog bank spilling over the lip needs neither a particular liquid nor flowing water. */
+const mistActive = (s: Settings) => s.mistfall > 0 || (photographic(s) && plumeActive(s))
 const airborne = (s: Settings) => mistActive(s) || boils(s)
 const plantShadowRate = (s: Settings, miniature: boolean) => miniature ? 2 : s.quality === 'Low' ? 8 : 20
 
@@ -813,7 +814,7 @@ export class Renderer {
   private prepareLanding(s: Settings) {
     if (!this.device.createRenderPipelineAsync || this.rockIn(s, true) !== 'struck') return
     const sends = coverageUniforms(s), look = photographic(s) ? fallsLook(s) : 'plain'
-    return this.p.land(`struck ${look} ${photographic(s) && mistActive(s)} ${stainActive(s)} ${sends[0] && sends[1]}`, () => this.hint(s, false, this.matches(s) ? undefined : 'cut'))
+    return this.p.land(`struck ${look} ${mistActive(s)} ${stainActive(s)} ${sends[0] && sends[1]}`, () => this.hint(s, false, this.matches(s) ? undefined : 'cut'))
   }
   private prepareStone(s: Settings) {
     const sends = coverageUniforms(s), shaped = sends[0] ? !!sends[1] : undefined, passes = this.landPasses(s, shaped)
@@ -1047,11 +1048,11 @@ export class Renderer {
       // Like the falls and their spray, these are there before a dial leaves 0.
       if (plain) for (const key of ['slideStone', ...(flooded ? ['floodSlideStone'] as const : [])] as const) p.warm(key, shaped)
       for (const key of ['slideSheet', 'slideOver', 'slideSpray'] as const) p.warm(key, shaped)
-      if (photographic(s) && mistActive(s) && !this.miniature) p.warm('mistSlideSpray', shaped)
+      if (mistActive(s) && !this.miniature) p.warm('mistSlideSpray', shaped)
     }
     // Placed rocks are drawn with their water even before any comes down.
     const rock = this.rockIn(s, falling)
-    const misty = falling && photographic(s) && mistActive(s) && !this.miniature && shareOf(s, 'Water') > 0
+    const misty = !this.miniature && (s.mistfall > 0 || (falling && mistActive(s) && shareOf(s, 'Water') > 0))
     const stain = stainActive(s)
     // The sheet of the falls is there before Flow leaves 0.
     if (stain) p.warmStained(looks, rock, photographic(s), slides(s), lake, shaped)
@@ -1089,10 +1090,10 @@ export class Renderer {
         p.warm(fallsPass('Glisten', 'clear', sheet), shaped)
         if (rock !== 'clear') p.warm(fallsPass('Glisten', rock, sheet), shaped)
       }
-      if (misty) p.warmMist(rock, false, shaped)
       if (!this.miniature && s.quality !== 'Low' && s.foliage && s.foliageFilter > 0)
         for (const edges of ['leafEdges', 'poolLeaves'] as const) p.warm(edges, shaped)
     }
+    if (misty) p.warmMist(rock, false, shaped)
     if (boil) p.warmMist(rock, true, shaped)
     if (!this.miniature && s.region === 'Bamboo grove' && softBamboo(s))
       for (const edges of ['bambooRim', 'bambooWisp'] as const) p.warm(edges, shaped)
@@ -1938,7 +1939,7 @@ export class Renderer {
     // those rocks it protrudes above the original cliff and casts a band.
     const shortRun = lipStones?.any ? lipRun(s) : 0
     const stone = () => this.flooded ? p.floodPlacedStone : p.placedStone
-    const slide = shows('rock slide', !!this.slideKey, `${this.flooded} ${this.own} ${stainActive(s)} ${photographic(s) && mistActive(s)} ${coatPlants(s)}`) ? this.slide : undefined
+    const slide = shows('rock slide', !!this.slideKey, `${this.flooded} ${this.own} ${stainActive(s)} ${mistActive(s)} ${coatPlants(s)}`) ? this.slide : undefined
     // Its rock keeps the pass of a flood until the dry one is there.
     const dry = shows('dry slide', !slide || !this.flooded, `${this.own}`)
     slide?.update(riverFlow(s), sim.time)
@@ -2078,7 +2079,7 @@ export class Renderer {
     const strikes = hits ? this.rockSpray!.strikes : noStrikes
     const photoreal = photographic(s), wanted = sheetLook(s), wantsStain = stainActive(s)
     // Rock breaks the sheet in use too, while the one it goes to is compiled.
-    const onPlaced = hits && !!this.stones?.any && s.rockSpray > 0, sheets = `${this.sheet} ${wanted} ${photoreal && mistActive(s)} ${wantsStain}`
+    const onPlaced = hits && !!this.stones?.any && s.rockSpray > 0, sheets = `${this.sheet} ${wanted} ${mistActive(s)} ${wantsStain}`
     const struck = shows('struck rock', hits && !onPlaced, sheets), parted = shows('placed rock', onPlaced, sheets)
     // The falls of a gorge come down in two courses, with a pool between them.
     const gorge = hasGorge(s)
@@ -2164,8 +2165,9 @@ export class Renderer {
     const airy = s.freeze < 100 && (flowing || sim.transit.lingering)
     // The fog of falls that boil goes with any liquid and look. Its passes come with theirs.
     const fog = boil && wantsBoil && airy
-    const plume = mistActive(s) && !this.miniature && photoreal && shareOf(s, 'Water') > 0 && airy
-    const misty = fog || shows('mist', plume, `${rock} ${run}`, () => p.ready(() => {
+    const plume = plumeActive(s) && !this.miniature && photoreal && shareOf(s, 'Water') > 0 && airy
+    const spill = s.mistfall > 0 && !this.miniature
+    const misty = fog || shows('mist', plume || spill, `${rock} ${run}`, () => p.ready(() => {
       // The settings alone do not say whether the falls strike any rock.
       p.warmMist(rock, false, shaped)
       void this.compile(s, shaped)
@@ -2932,6 +2934,7 @@ export class Renderer {
         photoreal && s.model === 'Physical' ? cinema?.light ?? 0 : 0)
       real.push(...videoUniforms(s, packetReady, returnReady, sim, camera.pictureTime))
       real.push(...underwaterUniforms(s, diveSamples), ...submerged)
+      real.push(misty && spill ? s.mistfall : 0, s.mistfallSpeed, s.mistfallWidth, s.mistfallSpread)
       uniformLength = values.length + phases.length + real.length
       u.set(phases, values.length)
       u.set(real, values.length + phases.length)

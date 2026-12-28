@@ -1,5 +1,5 @@
 // Mist that belongs to the falls: a veil shed by the lower sheet, a bank
-// along the landing and a column that rises, drifts and dissolves. Its shape
+// at the landing, a rising column and a cloud spilling over a dry lip. Its shape
 // is a function of the point, the settings and the signed flow clock. No
 // frame reads an earlier one, so pause, reverse, scrub and Photo all repeat.
 const MIST_ROWS = 9u;
@@ -44,6 +44,14 @@ struct MistPlume {
   flow: f32, // root of the sheet's feed now, 1 for ordinary falls
 }
 
+struct Mistfall {
+  lip: vec3f,
+  wide: f32,
+  ground: f32,
+  wind: f32,
+  bend: vec2f,
+}
+
 // The box low to high holds all of the mist. Feeds are the plume's own past,
 // newest first, and lanes the feet of the narrow side streams.
 struct MistField {
@@ -53,6 +61,7 @@ struct MistField {
   feeds: array<vec4f, 4>,
   lanes: array<vec4f, 4>,
   rows: array<MistRow, 9>,
+  spill: Mistfall,
 }
 
 // The part of the picture the mist can reach, then its nearest depth, the
@@ -232,6 +241,88 @@ fn mistBounds(m: MistPlume) {
     );
 }
 
+// Fit a bank of cold air to the brink at full width even if the river is dry.
+// Two end samples retain the sweep of a horseshoe or a sloping sill.
+fn placeMistfall() {
+  let a = mistRelease(0u, -.5, 0., 1.);
+  let b = mistRelease(0u, .5, 0., 1.);
+  let lip = mistRelease(0u, 0., 0., 1.) + vec3f(0., .24, 0.);
+  let wide = max(.28, .5 * abs(b.x - a.x)) * g.mistfall.z;
+  let bend = vec2f(.5 * (b.z - a.z), .5 * (a.z + b.z) - lip.z);
+  let ground = mistGround(lip.xz + vec2f(0., 1.35));
+  let flight = max(.1, lip.y - ground) / g.mistfall.y;
+  let wind = clamp(mistCarried(.35 * g.physics.y, flight), -4., 4.);
+  mistField.spill = Mistfall(lip, wide, ground, wind, bend);
+
+  let extent = wide + 1.7 + .36 * g.mistfall.w;
+  let arc = abs(bend.x) + abs(bend.y);
+  let low = vec3f(lip.x - extent + min(0., wind), ground - .35, lip.z - arc - 2.8);
+  let high = lip + vec3f(extent + max(0., wind), 1.8, arc + 3.2 + g.mistfall.w);
+  if (g.realLand.z + g.realLand.w > 0.) {
+    mistField.low = min(mistField.low, low);
+    mistField.high = max(mistField.high, high);
+  } else {
+    mistField.low = low;
+    mistField.high = high;
+  }
+}
+
+// Unroll the path into metres across, along and normal to the curtain.
+// The upper quarter turn rolls out of the cloud, the lower one spreads
+// over the pool. A wisp follows the same coordinate through both bends.
+fn mistfallPath(p: vec3f, m: Mistfall) -> vec3f {
+  let drop = m.lip.y - p.y;
+  let height = max(.3, m.lip.y - m.ground - .28);
+  let t = sat(drop / height);
+  let x = p.x - m.lip.x - m.wind * t * t;
+  let u = clamp(x / m.wide, -1., 1.);
+  let z = p.z - m.lip.z - dot(m.bend, vec2f(u, u * u)) * (1. - .4 * t);
+  let r = min(1.35, .45 * height);
+  let foot = min(.82, .4 * height);
+  var along = drop + .571 * r;
+  var normal = z - r;
+  if (drop < r) {
+    let q = vec2f(max(0., z), r - drop);
+    along = min(0., z) + r * atan2(q.x, q.y);
+    normal = length(q) - r;
+  } else if (drop > height - foot) {
+    let q = vec2f(max(0., foot - normal), drop - height + foot);
+    along = height - foot + .571 * r + max(0., normal - foot) + foot * atan2(q.y, q.x);
+    normal = foot - length(q);
+  }
+  return vec3f(x, along, normal);
+}
+
+fn mistfallBody(q: vec3f, m: Mistfall) -> f32 {
+  let end = m.lip.y - m.ground + .5;
+  let run = max(0., q.y - end);
+  let fade = smoothstep(-2.5, -.3, q.y) * (1. - smoothstep(.25 * g.mistfall.w, .95 + g.mistfall.w, run));
+  let landing = smoothstep(end - 1.7, end + .7, q.y);
+  let rim = 1. - smoothstep(.3, 2.2, q.y);
+  let width = m.wide + .5 * landing + .36 * run;
+  let edge = max(0., abs(q.x) - .83 * width) / (.24 + .18 * width + .28 * landing);
+  let depth = q.z / (.48 + .27 * rim + .38 * landing);
+  return g.mistfall.x * fade * exp(-edge * edge - depth * depth) / (1. + .38 * run);
+}
+
+fn mistfallAir(p: vec3f) -> f32 {
+  let m = mistField.spill;
+  let q = mistfallPath(p, m);
+  if (abs(q.z) > 2.4 || abs(q.x) > m.wide + 2. + .4 * g.mistfall.w) {
+    return 0.;
+  }
+  let speed = vec3f(0., g.mistfall.y, 0.);
+  let billow = mistEddy(q, speed, vec3f(.22, .16, .25)) - .5;
+  let fold = q + vec3f(.38, .48, .77) * billow.wyz;
+  let body = mistfallBody(fold, m);
+  if (body < .001) {
+    return 0.;
+  }
+  let curl = mistEddy(fold, speed, vec3f(.56, .41, .6)) - .5;
+  let cloud = smoothstep(-.28, .32, billow.x + .47 * curl.y + .21 * curl.x);
+  return body * (.08 + 2.8 * cloud * cloud);
+}
+
 // Find the travel at which the sheet passes a height, and its outline there.
 fn mistOutline(y: f32, flow: f32) -> MistRow {
   var a = 0.;
@@ -270,6 +361,9 @@ fn mistOwnPlace() {
   let m = mistPlan();
   mistField.plume = m;
   mistBounds(m);
+  if (g.mistfall.x > 0.) {
+    placeMistfall();
+  }
   for (var k = 0u; k < 16u; k++) {
     mistField.feeds[k / 4u][k % 4u] = sqrt(max(0., mistFeed(m.life * MIST_PAST * f32(k) / 15.)) / 10.5);
   }
@@ -552,6 +646,13 @@ fn mistAir(p: vec3f, burst: f32) -> f32 {
 }
 
 fn mistOwnAir(p: vec3f, burst: f32) -> f32 {
+  var spill = 0.;
+  if (g.mistfall.x > 0.) {
+    spill = mistfallAir(p);
+    if (g.realLand.w <= 0.) {
+      return spill;
+    }
+  }
   let m = mistField.plume;
   let rel = min(1., max(0., p.y - m.ground) / m.top);
   let eddy = mistEddy(p, mistDrift(p, m), vec3f(mix(.62, .27, m.tall)));
@@ -570,7 +671,7 @@ fn mistOwnAir(p: vec3f, burst: f32) -> f32 {
   // Air that left the pool after the water stopped carries nothing.
   let fed = mistSupply(e.age);
   return
-    fed
+    spill + fed
       * pockets
       * (m.dense * (e.bank * burst * mix(.35 + 1.1 * grain, .55 + .75 * grain, m.tall) + .4
         * e.run
@@ -589,11 +690,18 @@ fn mistOwnShadow(p: vec3f, d: vec3f, steps: i32, first: f32) -> f32 {
   var t = 0.;
   var h = first;
   for (var i = 0; i < steps; i++) {
-    let e = mistEnvelope(p + d * (t + .5 * h), 1.);
-    sum +=
-      h
-        * mistSupply(e.age)
-        * (m.dense * (.75 * e.bank + .25 * e.run) + m.thin * (1.2 * e.column + .8 * e.side));
+    let point = p + d * (t + .5 * h);
+    if (g.mistfall.x > 0.) {
+      let spill = mistField.spill;
+      sum += h * mistfallBody(mistfallPath(point, spill), spill);
+    }
+    if (g.realLand.w > 0.) {
+      let e = mistEnvelope(point, 1.);
+      sum +=
+        h
+          * mistSupply(e.age)
+          * (m.dense * (.75 * e.bank + .25 * e.run) + m.thin * (1.2 * e.column + .8 * e.side));
+    }
     t += h;
     h *= 1.7;
   }
@@ -640,7 +748,7 @@ fn mistSettle(@builtin(global_invocation_id) id: vec3u) {
       sprayMap.width = dims.x;
       sprayMap.height = dims.y;
     }
-    var tau = toward * burst;
+    var tau = toward * select(burst, 1., g.mistfall.x > 0.);
     // The narrow falling veil needs closer samples than the spreading plume.
     if (g.transport.x > 0. && g.transport.y > 0.) {
       for (var i = 0; i < 6; i++) {
@@ -795,6 +903,31 @@ fn mistOver(bare: ZonePixel, pos: vec4f, height: f32) -> ZonePixel {
   return pixel;
 }
 
+// Follow the front of a thick bank even when the camera is inside it.
+// Look for the slice that accounts for 45 percent of the visible opacity.
+fn mistFront(q: MistQuad, w: f32, transmission: f32) -> f32 {
+  let at = (q.uv - q.rect.xy) / q.rect.zw;
+  let end = sat(log(max(1., w / q.span.x)) / log(q.span.y));
+  let half = mix(1., transmission, .45);
+  var a = 0.;
+  var b = end;
+  for (var i = 0; i < 5; i++) {
+    let m = .5 * (a + b);
+    if (textureSampleLevel(mistVolume, linear, vec3f(clamp(at, vec2f(.004), vec2f(.996)), m), 0.).a > half) {
+      a = m;
+    } else {
+      b = m;
+    }
+  }
+  return mistSlice(.5 * (a + b), q.span);
+}
+
+fn mistfallDetail(path: vec3f) -> vec4f {
+  let velocity = vec3f(0., g.mistfall.y, 0.);
+  let fold = mistEddy(path, velocity, vec3f(.57, .41, .65)) - .5;
+  return mistEddy(path + .25 * fold.wyz, velocity, vec3f(1.4, 1., 1.5)) + .44 * fold;
+}
+
 @fragment
 fn mistLayerFS(q: MistQuad) -> ZonePixel {
   let dir = mistRay(q.uv);
@@ -818,11 +951,22 @@ fn mistLayerFS(q: MistQuad) -> ZonePixel {
       toward > 0.,
     );
   let p = eye + ray * clamp(at, q.span.x, max(q.span.x, w));
-  let fine = mistEddy(p, mistDrift(p, m), vec3f(1., .6, 1.) * mix(1.7, .95, m.tall));
+  var fine: vec4f;
+  var falling = 0.;
+  if (g.mistfall.x > 0.) {
+    let face = eye + ray * mistFront(q, w, v.a);
+    let path = mistfallPath(face, mistPlaced.spill);
+    falling = smoothstep(.002, .22, mistfallBody(path, mistPlaced.spill));
+    fine = mistfallDetail(path);
+  }
+  if (falling < 1.) {
+    let rising = mistEddy(p, mistDrift(p, m), vec3f(1., .6, 1.) * mix(1.7, .95, m.tall));
+    fine = mix(rising, fine, falling);
+  }
   let wisp = .3 * fine.x + .7 * fine.y - .5;
   // They are torn off at the landing and blur into haze on the way up.
   let crisp = mix(.3, 1.3, exp(-max(0., p.y - m.ground) / (2.2 * m.skirt))) * mix(1., .65, m.tall);
-  let drawn = depth * exp(crisp * wisp);
+  let drawn = depth * exp(mix(crisp, 1.65, falling) * wisp);
   let cover = 1. - exp(-drawn);
   return
     gradeSample(

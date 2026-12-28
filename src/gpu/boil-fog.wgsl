@@ -23,6 +23,7 @@ struct MistField {
   feeds: array<vec4f, 4>,
   lanes: array<vec4f, 4>,
   rows: array<MistRow, 9>,
+  spill: Mistfall,
   bank: BoilBank,
 }
 
@@ -72,7 +73,7 @@ fn mistPlace() {
       + vec3f(max(0., drift), 0., 0.);
   // Without any mist from the landing the whole grid serves the bank.
   let landed = mistStrength() * (g.realLand.z + g.realLand.w) * mistMost(mistField.plume.life);
-  if (landed <= .0001) {
+  if (landed <= .0001 && g.mistfall.x <= 0.) {
     mistField.low = low;
     mistField.high = high;
   } else {
@@ -170,7 +171,7 @@ fn boilThick(p: vec3f, at: vec4f) -> f32 {
 }
 
 fn mistLands() -> bool {
-  return mistField.plume.dense + mistField.plume.thin > 0.;
+  return g.mistfall.x > 0. || mistField.plume.dense + mistField.plume.thin > 0.;
 }
 
 var<private> boilHere: f32; // the share of the mist at a point that comes from the bank
@@ -251,20 +252,7 @@ fn boilLayerFS(q: MistQuad) -> ZonePixel {
   }
   let ray = dir * vec3f(1., 1. - 2. * g.detail.z, 1.);
   let eye = scenePoint(g.eye.xyz);
-  let at = (q.uv - q.rect.xy) / q.rect.zw;
-  let end = sat(log(max(1., w / q.span.x)) / log(q.span.y));
-  let half = mix(1., v.a, .45);
-  var a = 0.;
-  var b = end;
-  for (var i = 0; i < 5; i++) {
-    let m = .5 * (a + b);
-    if (textureSampleLevel(mistVolume, linear, vec3f(clamp(at, vec2f(.004), vec2f(.996)), m), 0.).a > half) {
-      a = m;
-    } else {
-      b = m;
-    }
-  }
-  let p = eye + ray * mistSlice(.5 * (a + b), q.span);
+  let p = eye + ray * mistFront(q, w, v.a);
   let b0 = mistPlaced.bank;
   let drift =
     vec3f(.55 * b0.wind, -.25, 0.) + vec3f(b0.axis.x, 0., b0.axis.y)
@@ -272,7 +260,17 @@ fn boilLayerFS(q: MistQuad) -> ZonePixel {
       * clamp(dot(p.xz - b0.gone.xz, b0.axis) / (b0.wide + b0.reach), -1., 1.);
   let fine = mistEddy(p, drift, vec3f(1.6, 1.45, 1.6));
   let finer = mistEddy(p + .1 * (fine.zww - .5), drift, vec3f(3.6, 3.2, 3.6));
-  let curl = .55 * (fine.x - .5) + .15 * (fine.y - .5) + .25 * (finer.x - .5) + .1 * (finer.y - .5);
+  var curl = .55 * (fine.x - .5) + .15 * (fine.y - .5) + .25 * (finer.x - .5) + .1 * (finer.y - .5);
+  if (g.mistfall.x > 0.) {
+    let path = mistfallPath(p, mistPlaced.spill);
+    let detail = mistfallDetail(path);
+    curl =
+      mix(
+        curl,
+        .3 * detail.x + .7 * detail.y - .5,
+        smoothstep(.002, .22, mistfallBody(path, mistPlaced.spill)),
+      );
+  }
   let depth = -log(max(.0005, v.a));
   // Thin edges tear, and thick fog only shows the curls on its face.
   let thin = exp(-.55 * depth);

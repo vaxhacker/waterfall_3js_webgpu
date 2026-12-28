@@ -1,5 +1,6 @@
 import { html, nothing, type PropertyDeclarations } from 'lit'
 import { iceBlocked } from '../sim/ice-cone'
+import { mistAlone } from '../sim/mistfall'
 import { lensRecipes } from '../sim/illumination'
 import { reliefCredit } from '../sim/reliefs'
 import { withLiquid, type Settings } from '../sim/settings'
@@ -150,6 +151,12 @@ export class SceneFolder extends SettingsPanel {
         ` : nothing) },
       { title: 'Pressure & flight', body: (p) => html`<flight-pressure .settings=${p.settings} .pins=${p.pins}></flight-pressure>` },
       { title: 'Falling water', body: (p) => p.bank(nappeBank) },
+      { title: 'Mistfall', body: (p) => html`
+        <small>Let fog roll over the lip. Crosswind bends it as it falls.</small>
+        ${worksRunning(p.settings) ? html`<small>HEADWORKS is supplying water. Mistfall will mix with it.</small>` : html`
+          <button class="replay" @click=${() => p.tune({ ...mistAlone })}>Mist alone · Set flow to zero</button>`}
+        <button class="replay" @click=${() => p.tune({ mistfall: 1.1 })}>Add mist to this scene</button>
+        ${p.sliders('mistfall', 'mistfallSpeed', 'mistfallWidth', 'mistfallSpread')}` },
       { title: 'Real falls', body: (p) => p.bank(realFallsBank) },
       { title: 'Water light & rainbows', body: (p) => p.bank(lightBank, html`<small slot="bow-angle">${bowReading(p.settings)}</small><control-path slot="bow-angle" field="bowMoon" link></control-path>`) },
       { title: 'Whitewater', body: (p) => p.bank(sprayBank) },

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { nativeGpu } from './native-gpu.mjs'
-import { globalsLength, m, setup } from './gpu-commands.mjs'
+import { globalsLength, m, readGlobal, setup } from './gpu-commands.mjs'
 
 const misty = { realPlume: 1, realVeil: 1 }
 function draw({ device, renderer, output, rig, sim }, s) {
@@ -41,6 +41,68 @@ test('mist runs only for flowing photographic water that asks for it', async () 
     output.destroy()
     maps.destroy()
   }
+})
+
+test('a dry lip spills its own mist without a plume, liquid or spray', async () => {
+  const settings = { flow: 0, mist: 0, spray: 0, impactMist: 0, groundFog: 0, quality: 'High' }
+  const ctx = setup(settings)
+  const { s, sim, renderer, maps, output, device: { log } } = ctx
+  const spill = { ...s, mistfall: 1.35, mistfallSpeed: .75, mistfallWidth: 1.24, mistfallSpread: 4 }
+  try {
+    sim.tick(s)
+    assert.equal(s.mistfall, 0)
+    assert.deepEqual(draw(ctx, s), [])
+    assert.deepEqual(draw(ctx, spill), [], 'wait for the grid before exposing its density')
+    await renderer.looks.pending
+    for (const patch of [{}, { freeze: 100 }, { look: 'Comic ink', liquid: 'Honey', ...misty }]) {
+      log.uniforms.length = 0
+      const steps = draw(ctx, { ...spill, ...patch })
+      assert.ok(steps.includes('mistMarch') && steps.includes('mistLayerFS'))
+      const frame = log.uniforms.find(u => u.length === globalsLength)
+      assert.deepEqual(readGlobal(frame, 'mistfall'), [1.35, .75, 1.24, 4].map(Math.fround))
+      assert.deepEqual(readGlobal(frame, 'realLand').slice(2), [0, 0])
+    }
+    assert.deepEqual(draw(ctx, s), [], 'off releases the pass even after an edit')
+  } finally {
+    renderer.destroy()
+    output.destroy()
+    maps.destroy()
+  }
+  assert.equal(log.live, 0)
+})
+
+test('a mistfall and impact mist share the grid and keep separate strengths', () => {
+  const ctx = setup({ ...misty, mistfall: .65, mist: 50, flow: 9, quality: 'High' })
+  const { s, sim, renderer, maps, output, device: { log } } = ctx
+  try {
+    sim.tick(s)
+    const steps = draw(ctx, s)
+    assert.equal(steps.filter(name => name === 'mistPlace').length, 1)
+    const frame = log.uniforms.find(u => u.length === globalsLength)
+    assert.equal(readGlobal(frame, 'mistfall')[0], Math.fround(.65))
+    assert.deepEqual(readGlobal(frame, 'realLand').slice(2), [1, 1])
+  } finally {
+    renderer.destroy()
+    output.destroy()
+    maps.destroy()
+  }
+})
+
+test('mistfall settings survive scene files and edited links, older scenes stay clear', async () => {
+  const patch = { mistfall: 1.35, mistfallSpeed: .75, mistfallWidth: 1.24, mistfallSpread: 4 }
+  const rig = new m.CameraRig(), sim = new m.Simulation()
+  const saved = m.sceneJSON({ ...m.preset(0), ...patch, flow: 0 }, rig, sim, 0)
+  const link = await m.shareURL(saved, 'https://example.org/')
+  for (const data of [saved, await m.readShare(new URL(link).hash)]) {
+    const { settings } = m.restoreScene(data, rig, sim)
+    for (const [key, value] of Object.entries(patch)) assert.equal(settings[key], value, key)
+    assert.equal(settings.flow, 0)
+  }
+  const legacy = JSON.parse(saved)
+  for (const key of Object.keys(patch)) delete legacy.settings[key]
+  const old = m.restoreScene(JSON.stringify(legacy), rig, sim).settings
+  assert.equal(old.mistfall, 0)
+  assert.equal(old.mistfallSpeed, 1)
 })
 
 test('drifting air sees the depth behind it, and no pass writes that depth meanwhile', () => {

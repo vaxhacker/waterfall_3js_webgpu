@@ -8,9 +8,9 @@ const block = 64
 /** Cells of the shared block that holds shade and bursts, in whole groups of 4. */
 const calm = [48, 28, 24] as const
 
-/** MistField in mist.wgsl: a box, the plume, two lists of four and nine rows.
+/** MistField in mist.wgsl: a box, the plume, two lists of four, nine rows and the mistfall.
  * Behind them the bank of boil-fog.wgsl. */
-const fieldBytes = 32 + 80 + 2 * 64 + 9 * 48 + 48
+const fieldBytes = 32 + 80 + 2 * 64 + 9 * 48 + 32 + 48
 
 export type MistPlan = ReturnType<typeof mistPlan>
 /** Every pass that shapes the mist. Nothing here is built until a scene asks for it. */
@@ -115,7 +115,7 @@ export interface MistScene {
 }
 
 /** Mist from the landing. */
-export function mistActive(s: Settings) {
+export function plumeActive(s: Settings) {
   return s.realVeil + s.realPlume > 0 && s.mist > 0
 }
 

@@ -124,6 +124,7 @@ export const settingLocations:Record<string,string>={
   "Fluid › Falling water › Light in the sheet": "jetGlint jetScatter jetGranules",
   "Fluid › Flood memory": "floodEnabled floodBase floodPulse floodPeriod floodHold floodSoak floodDry floodPocket floodStain floodMoss floodLife",
   "Fluid › Hydrodynamics": "plunge eddies damping",
+  "Fluid › Mistfall": "mistfall mistfallSpeed mistfallWidth mistfallSpread",
   "Fluid › Oil & glue": "necking resinBubbles",
   "Fluid › Pool & shoreline": "hardFloor seasonStrength seasonLength debrisRate depth basin opening bankStart swell current glass clearWater caustics shoreFoam normal reflection floorDrain floorRelief floorErosion",
   "Fluid › Pour nozzle": "pourLocked discharge pourHeight pourSpeed pourWidth pourSize pourSpread pourTilt pourHeading pourWobble pourJets pourSpin pourPulse pourRate pourX pourZ nozzle",
