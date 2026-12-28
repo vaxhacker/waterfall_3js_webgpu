@@ -68,6 +68,13 @@ function straight(p: Pattern, tempo: number, time: number) {
     : p.offset + Math.max(0, time - p.start) * tempo * p.division / 60
 }
 
+// A saved tempo edit marks one simulation's time. A fresh simulation
+// starts on the downbeat. Undo on a running visit keeps its own anchor.
+export function onPatternClock(pattern: Pattern | null, live?: Pattern | null) {
+  const start = live?.start ?? 0, offset = live?.offset ?? 0
+  return pattern && (pattern.start !== start || pattern.offset !== offset) ? { ...pattern, start, offset } : pattern
+}
+
 export function retimePattern(base: Settings, next: Settings, time: number) {
   const p = base.px24, q = next.px24
   if (p?.on && q?.on && !q.sync && (base.audioTempo !== next.audioTempo || p.division !== q.division))
@@ -78,6 +85,9 @@ export function retimePattern(base: Settings, next: Settings, time: number) {
 // A silent scene still has a timeline, so visual lanes work without sound.
 export function position(p: Pattern, tempo: number, time: number, audioTick?: number) {
   const tick = p.sync ? (audioTick ?? time * tempo / 15) * p.division / 4 : straight(p, tempo, time)
+  // Catch-up can extrapolate back before the first audible pulse. Hold
+  // the downbeat there instead of indexing a lane with a negative step.
+  if (!Number.isFinite(tick) || tick <= 0) return 0
   const pair = Math.floor(tick / 2) * 2
   const part = tick - pair, split = 1 + p.swing / 100
   const phase = pair + (part < split ? part / split : 1 + (part - split) / (2 - split))

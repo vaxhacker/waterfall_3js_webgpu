@@ -589,6 +589,85 @@ test('a stored layout validates every route before replacing the defaults', t =>
   }
 })
 
+function profileStorage(t) {
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
+  const files = new Map()
+  const store = {
+    getItem(key) {
+      if (this.blocked) throw Error('unavailable')
+      return files.get(key) ?? null
+    },
+    setItem(key, value) {
+      if (this.full) throw Error('full')
+      files.set(key, value)
+    },
+  }
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: store })
+  t.after(() => {
+    if (previous) Object.defineProperty(globalThis, 'localStorage', previous)
+    else Reflect.deleteProperty(globalThis, 'localStorage')
+  })
+  const open = () => {
+    const device = new Devices(() => assert.fail())
+    device.restore()
+    return device
+  }
+  return { open, store, files, key: 'waterfallsim.bindings.v2', legacy: 'waterfallsim.bindings.v1' }
+}
+
+test('profile migration checks the saved legacy layout before writing', t => {
+  const { files, open, key, legacy } = profileStorage(t)
+  files.set(legacy, JSON.stringify({ routes: { 'key:j': 'home' } }))
+  const obsolete = open()
+  files.set(legacy, JSON.stringify({ routes: { 'key:j': 'hide' } }))
+  obsolete.save()
+  assert.equal(files.has(key), false, 'do not migrate an outdated v1 profile')
+})
+
+test('a stale tab keeps its edits playable without overwriting new keyboard and app assignments', t => {
+  const { files, open, key } = profileStorage(t)
+  const here = open()
+  here.save()
+  const stale = open()
+  here.apps.assign('timeline', 'key:h', 'next')
+  here.bind('key:j', [route('pause')])
+  const saved = files.get(key)
+  assert.equal(here.saved, true)
+  stale.bind('key:1', [route('home')])
+  assert.equal(files.get(key), saved)
+  assert.equal(stale.routes['key:1'][0].target, 'home')
+  assert.equal(stale.saveState, 'changed')
+  stale.reset()
+  assert.equal(stale.saved, false, 'even reset must check the previous profile')
+  assert.equal(open().apps.lookup('timeline', 'key:h'), 'next')
+  stale.restore()
+  assert.equal(stale.routes['key:j'][0].target, 'pause')
+  stale.bind('key:1', [route('home')])
+  assert.equal(stale.saved, true)
+})
+
+test('a failed startup read protects existing profiles and failed writes retry against the last save', t => {
+  const { files, open, key, store } = profileStorage(t)
+  open().bind('key:j', [route('pause')])
+  const saved = files.get(key)
+  store.blocked = true
+  const missed = open()
+  assert.equal(missed.saveState, 'unavailable')
+  store.blocked = false
+  missed.bind('key:1', [route('home')])
+  assert.equal(files.get(key), saved)
+  assert.equal(missed.saved, false)
+  missed.restore()
+  assert.equal(missed.routes['key:j'][0].target, 'pause')
+  store.full = true
+  missed.bind('key:1', [route('home')])
+  assert.equal(missed.saved, false)
+  store.full = false
+  missed.save()
+  assert.equal(missed.saved, true)
+  assert.equal(open().routes['key:1'][0].target, 'home')
+})
+
 test('an analog source can fire two thresholds, turn, hold a value and edit a different one', () => {
   const actions = [], d = new Router(id => actions.push(id)), motion = new Map()
   const mix = [

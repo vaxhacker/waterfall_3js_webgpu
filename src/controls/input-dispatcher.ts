@@ -41,6 +41,7 @@ const widget = '[role="slider"], [role="listbox"], [role="tablist"], [role="spin
 export class InputDispatcher {
   private readonly entries = new Set<Entry>()
   private readonly apps = new Map<HTMLElement, FocusedApp>()
+  private readonly dialogs = new Set<HTMLDialogElement>()
   readonly focused = focusedKey
   private host: InputHost | undefined
   private listening = false
@@ -48,6 +49,18 @@ export class InputDispatcher {
   private pressTarget: HTMLElement | undefined
   private typing: { field: HTMLElement; at: number } | undefined
   private cancelLearn: (() => void) | undefined
+
+  // App dialogs can be several shadow roots away from the shell. A pad
+  // has no event path, and removing a dialog need not fire a close event.
+  showModal(dialog: HTMLDialogElement) {
+    dialog.showModal()
+    this.dialogs.add(dialog)
+    this.host?.clear()
+  }
+  private get appModal() {
+    for (const dialog of this.dialogs) if (!dialog.open || !dialog.isConnected) this.dialogs.delete(dialog)
+    return this.dialogs.size > 0
+  }
 
   connect(host: InputHost) {
     if (this.host === host) return
@@ -129,7 +142,7 @@ export class InputDispatcher {
    * All other apps use the window fallback after child controls have run. */
   appKey(e: KeyboardEvent) {
     const host = this.host
-    if (!host || claimed(e) || !this.apps.size) return false
+    if (!host || claimed(e) || !this.apps.size || this.appModal) return false
     const source = keySource(e)
     if (!source || editable(e.composedPath()[0])) return false
     const app = this.focusedApp()
@@ -229,7 +242,7 @@ export class InputDispatcher {
   }
 
   dispatch(host: InputHost, e: KeyboardEvent) {
-    if (claimed(e) || e.altKey || host.modal()) return
+    if (claimed(e) || e.altKey || host.modal() || this.appModal) return
     const path = e.composedPath()
     const field = path.find(node => node instanceof HTMLSelectElement) ?? path[0]
     const key = e.key
@@ -328,7 +341,7 @@ export class InputDispatcher {
     const { devices } = host
     const mode = devices.owner
     const exclusive = mode && !devices.testing && !devices.learn
-    if (mode && host.blocked()) return host.clear()
+    if (this.appModal || mode && host.blocked()) return host.clear()
     const owner = exclusive ? mode.controls.device : devices
     const pads = devices.enabled ? owner.gamepads() : undefined
     if (!mode && !devices.busy && !host.busy() && !devices.hasPad && !pads?.some(Boolean)) return

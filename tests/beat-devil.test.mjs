@@ -39,6 +39,15 @@ test('Salt bypasses the deck. Each planet gives the same kick a distinct, repeat
   assert.equal(new Set(curves).size, 9)
 })
 
+test('a 20% swung kick reaches full reduction at its exact onset', () => {
+  const s = { ...scene, audioSwing: 20, audioBreakShift: 1, audioBreaks: 0 }
+  const pair = m.beatPair(s)
+  const read = tick => m.beatReading(s, pair, tick).reduction
+  assert.equal(read(1.2 - 1e-8), 0)
+  assert.equal(read(1.2), 7)
+  assert.ok(read(1.2 + 1e-8) > 6.99)
+})
+
 test('joint strikes respect Chance, swing and rolls. One offset makes the meetings disappear', () => {
   const s = { ...scene, audioTekher: 50, audioTekherA: 6, audioTekherB: 10, audioTekherShift: 4,
     audioTekherGate: 100, audioGrains: 44, audioTekherRoll: 100 }

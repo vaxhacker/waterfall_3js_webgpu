@@ -14,7 +14,13 @@ const { outputFiles } = await build({
     export { route } from './src/controls/bindings'
   ` },
   banner: { js: `
-    export const window = new EventTarget(), document = new EventTarget()
+    // Node's EventTarget needs an options object to remove capture listeners.
+    class TestWindow extends EventTarget {
+      removeEventListener(type, listener, options) {
+        super.removeEventListener(type, listener, options === true ? { capture: true } : options)
+      }
+    }
+    export const window = new TestWindow(), document = new EventTarget()
     document.getSelection = () => ({ isCollapsed: true })
     export class HTMLElement extends EventTarget { matches() { return false } }
     export class HTMLButtonElement extends HTMLElement {}
@@ -193,6 +199,35 @@ test('blur and visibility loss clear holds, cancel Learn and require a new pad e
   value = 1
   dispatcher.frame(host, .016)
   assert.deepEqual(actions.filter(name => name !== 'advance'), ['pause'])
+})
+
+test('app dialogs block scene input through close, removal and a fresh pad edge', t => {
+  const { dispatcher, devices, actions, host, press } = fixture(t)
+  const dialog = () => ({ open: false, isConnected: true, showModal() { this.open = true } })
+  const presets = dialog(), vintage = dialog()
+  const button = { value: 0 }
+  devices.gamepads = () => [{ index: 0, id: 'tester', mapping: 'standard', connected: true,
+    axes: [], buttons: [button] }]
+  const frame = () => dispatcher.frame(host, .016)
+  frame()
+  actions.length = 0
+  dispatcher.showModal(presets)
+  frame()
+  button.value = 1
+  frame()
+  press('ArrowRight')
+  dispatcher.showModal(vintage)
+  presets.open = false
+  frame()
+  assert.deepEqual(actions, [])
+  vintage.isConnected = false
+  frame()
+  assert.deepEqual(actions, ['advance'])
+  button.value = 0
+  frame()
+  button.value = 1
+  frame()
+  assert.deepEqual(actions.filter(action => action !== 'advance'), ['pause'])
 })
 
 test('Test, Probe, cue keys, custom arrow routes and scene browsing resolve in order', t => {

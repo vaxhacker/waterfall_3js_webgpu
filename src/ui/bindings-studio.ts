@@ -30,6 +30,7 @@ const saveLabels: Record<Devices['saveState'], string> = {
   saved: 'Saved in this browser',
   unavailable: 'Storage unavailable · session only',
   unreadable: 'Unreadable layout · session only',
+  changed: 'Layout changed · session only',
 }
 const empty: readonly Route[] = []
 const count = (n: number, scene: boolean) => `${n} ${scene ? 'scene ' : ''}${n === 1 ? 'output' : 'outputs'}`

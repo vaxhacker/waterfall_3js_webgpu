@@ -40,12 +40,8 @@ export class SceneMaps {
     const mineral = stream?.mineralView(s.bed)
     // An explicit rock scan takes priority over the gorge texture.
     const gorgeMap = hasGorge(s) && !surface ? stream?.gorgeView : undefined
-    this.assets.bindBanks(
-      stream?.reliefView ?? atlas,
-      surface ?? gorgeMap ?? this.view(this.assets.noise),
-      stream?.hempView,
-      mineral ?? atlas,
-    )
+    const bankSurface = surface ?? gorgeMap ?? this.view(this.assets.noise)
+    this.assets.bindBanks(stream?.reliefView ?? atlas, bankSurface, stream?.hempView, mineral ?? atlas)
 
     // Mineral arrival invalidates paused probes. Its extra bit cannot go
     // into the 24-bit layer mask that the shader reads as a float.
@@ -60,6 +56,7 @@ export class SceneMaps {
       probeMask: probeBits ? (layers ?? 0) | probeBits : layers,
       reliefLayers: reliefMask(s) & (stream?.reliefReady ?? 0),
       detailed: stream?.detailed,
+      bankSurface,
       surface: !!surface,
       surfaceMean: surface && stream ? stream.surfaceMean : gorgeMap ? -1 : 0,
     }

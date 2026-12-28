@@ -46,6 +46,21 @@ test('Changing video rates after a day preserves the current frame phase', () =>
   assert.ok(Math.abs(nextPackets - packets - 0.02) < 1e-8)
 })
 
+test('changing video rates after restoring a paused scene leaves both clocks in place', () => {
+  const sim = new m.Simulation(), rig = new m.CameraRig()
+  sim.time = 100
+  sim.paused = true
+  const json = m.sceneJSON({ ...m.defaults, rackRoll: 8, scramble: 1 }, rig, sim, 0)
+  const { settings } = m.restoreScene(json, rig, sim)
+  const sample = s => m.videoUniforms(s, false, false, sim, sim.time).slice(10, 12)
+  const [field, packets] = sample(settings)
+  const [after, count] = sample({ ...settings, rackRoll: 9, scramble: 2 })
+  assert.ok(Math.abs(field - .4) < 1e-8)
+  assert.equal(packets, 100)
+  assert.ok(Math.abs(after - field) < 1e-8)
+  assert.equal(count, packets)
+})
+
 test('Video inserts stack before the display and release their separate return buffers', () => {
   const { device, renderer, s, rig, sim, output, maps } = setup({ ...m.defaults, filter: 'CRT', filterMix: 1 })
   const frame = (settings) => {
