@@ -141,7 +141,7 @@ try {
       const panel = document.createElement('vintage-panel')
       panel.track = 'Master'
       document.body.append(panel)
-      let controls = 0, edits = 0, writes = 0
+      let controls = 0, edits = 0, writes = 0, menus = 0, choices = 0
       panel.addEventListener('tune', e => {
         writes++
         panel.rack = e.detail.vintageEQ
@@ -170,11 +170,29 @@ try {
           async function move(selector, value, expected) {
             const field = control().querySelector(selector)
             const before = panel.rack.Master.values
-            if (!field.getAttribute('aria-label')) throw Error(label + ' lacks a name')
             const last = writes
-            field.value = String(value)
-            const type = field.type === 'range' ? 'input' : 'change'
-            field.dispatchEvent(new Event(type, { bubbles: true, composed: true }))
+            if (dial.stops) {
+              await field.updateComplete
+              const root = field.shadowRoot
+              const button = root.querySelector('[role=combobox]')
+              if (!button.getAttribute('aria-label') || !button.querySelector('svg:first-child'))
+                throw Error(label + ' missing title or thumbnail')
+              field.scrollIntoView({ block: 'center', behavior: 'instant' })
+              button.click()
+              await field.updateComplete
+              const rows = [...root.querySelectorAll('[role=option]')]
+              const pictures = new Set(rows.map(row => row.querySelector('svg')?.outerHTML))
+              if (pictures.has(undefined) || pictures.size !== dial.stops.length ||
+                rows.some((row, i) => !row.getAttribute('aria-label') || Number(row.dataset.id) !== dial.stops[i]) ||
+                root.querySelector('[aria-selected=true]')?.dataset.id !== String(before[key]) || writes !== last)
+                throw Error(label + ' incorrect menu or browsing changed the setting')
+              rows.find(row => Number(row.dataset.id) === value).click()
+            } else {
+              if (!field.getAttribute('aria-label')) throw Error(label + ' lacks a name')
+              field.value = String(value)
+              const type = field.type === 'range' ? 'input' : 'change'
+              field.dispatchEvent(new Event(type, { bubbles: true, composed: true }))
+            }
             await panel.updateComplete
             const after = panel.rack.Master.values
             if (writes - last !== Number(before[key] !== expected) || after[key] !== expected ||
@@ -183,8 +201,10 @@ try {
             edits++
           }
           if (dial.stops) {
-            for (const value of dial.stops) await move('select', value, value)
-            await move('select', values[key], values[key])
+            menus++
+            choices += dial.stops.length
+            for (const value of dial.stops) await move('dial-picker', value, value)
+            await move('dial-picker', values[key], values[key])
           } else {
             const slider = 'input[type=range]', exact = 'input[type=number]'
             await move(slider, control().querySelector(slider).min, dial.min)
@@ -196,7 +216,7 @@ try {
       }
       root.querySelector('dialog').close()
       panel.remove()
-      return { models: vintageUnits.length, controls, edits, writes }
+      return { models: vintageUnits.length, controls, edits, writes, menus, choices }
     })
     console.log('PANEL', JSON.stringify(journey))
     assert.ok(journey.models > 0 && journey.writes > journey.controls)

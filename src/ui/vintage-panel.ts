@@ -10,6 +10,7 @@ import { vintageResponse } from '../sim/vintage-filter'
 import { falls, nameplate } from './vintage-engraving'
 import type { FaceChoice } from './face-picker'
 import './face-picker'
+import { vintageChoices } from './vintage-dial-pictures'
 import { emit } from './events'
 import { RotaryDrag } from './rotary'
 import styles from './styles/vintage-panel.css'
@@ -313,12 +314,12 @@ export class VintagePanel extends LitElement {
         <span>${freqLabel(d.min * factor)}</span><span>${freqLabel(d.max * factor)}</span></span>` : nothing}
       ${
         d.stops
-          ? html`<label class="switch"><i @click=${(e: MouseEvent) => {
+          ? html`<div class="switch"><i @click=${(e: MouseEvent) => {
               e.preventDefault()
               set(d.stops![(stop! + (e.shiftKey ? -1 : 1) + d.stops!.length) % d.stops!.length]!)
             }} title="Click to step forward · Shift-click to step back" class=${d.titles ? 'toggle' : 'detent'} style=${'--turn:' + (pos * 270 - 135) + 'deg;--slot:' + pos * 100 + '%'}>
-        </i><select aria-label=${name} @change=${change}>
-        ${d.stops.map((n) => html`<option .selected=${n === x} value=${n}>${format(d, n)}</option>`)}</select></label>`
+        </i><dial-picker .label=${name} .value=${String(x)} .options=${vintageChoices(d, format)}
+          @choose=${(e: CustomEvent<string>) => set(Number(e.detail))}></dial-picker></div>`
           : html`<label class="pot"><i style=${'--turn:' + (pos * 270 - 135) + 'deg'}></i>
         <input type="range" min=${min} max=${max} step=${d.step} .value=${String(value)} aria-label=${name}
           aria-valuetext=${format(d, readout)} @input=${change}

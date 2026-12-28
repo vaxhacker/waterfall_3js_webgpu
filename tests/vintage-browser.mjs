@@ -8,6 +8,12 @@ import { launchChrome } from './launch-chrome.mjs'
 import { build } from 'esbuild'
 import assert from 'node:assert/strict'
 import { pathToFileURL } from 'node:url'
+async function setStop(container, key, id) {
+  const picker = container.locator('[data-key="' + key + '"] dial-picker')
+  await picker.getByRole('combobox').click()
+  await picker.locator('[role=option][data-id="' + id + '"]').click()
+}
+
 const bundle = await build({
   stdin: {
     resolveDir: process.cwd(),
@@ -358,10 +364,10 @@ try {
   await page.mouse.down()
   await page.mouse.move(centerX + 85, centerY + 40, { steps: 8 })
   await page.mouse.up()
-  assert.ok(+(await page.locator('[data-key="bass"] select').inputValue()) > 60)
+  assert.ok(+(await page.locator('[data-key="bass"] dial-picker').evaluate(el => el.value)) > 60)
   assert.ok(+(await page.locator('[data-key="lift"] input[type="number"]').inputValue()) < 7.9)
   await page.locator('[data-key="recover"] i').click()
-  assert.equal(await page.locator('[data-key="recover"] select').inputValue(), '0')
+  assert.equal(await page.locator('[data-key="recover"] dial-picker').evaluate(el => el.value), '0')
   const sweep = await page.locator('[data-key=lift] input[type=range]').evaluate(async (dial) => {
     const times = []
     for (let i = 0; i < 48; i++) {
@@ -526,6 +532,22 @@ try {
   await pick('Drone')
   const inline = mixer.locator('rack-device[data-device="EQ+"]')
   assert.equal(await inline.locator('face-picker.model').evaluate(el => el.value), 'mid')
+  const shunt = inline.locator('[data-key=hollow] dial-picker')
+  const popup = shunt.getByRole('combobox')
+  const frequency = () => mixer.evaluate(el => el.base.vintageFX.Drone['EQ+'].values.hollow)
+  const initialFrequency = await frequency()
+  await popup.click()
+  await popup.press('End')
+  assert.equal(await frequency(), initialFrequency)
+  await popup.press('Escape')
+  assert.equal(await frequency(), initialFrequency)
+  assert.equal(await popup.getAttribute('aria-expanded'), 'false')
+  await popup.press('Home')
+  await popup.press('Enter')
+  assert.equal(await frequency(), 200)
+  await popup.click()
+  await shunt.locator('[role=option][data-id="5000"]').click()
+  assert.equal(await frequency(), 5000)
   await inline.getByRole('slider', { name: 'Position of EQ+' }).press('Home')
   assert.deepEqual(await mixer.evaluate(el => el.base.effectChains.Drone), ['EQ+', 'EQ', 'Drive'])
   const stored = await mixer.evaluate((el) => Object.entries(el.base.vintageFX)
@@ -573,14 +595,13 @@ try {
   })
   assert.deepEqual(changed, { edits: Array(8).fill('drive'), plots: 0, drive: '9 dB' })
   const center = dialog.locator('[data-key=cHz] input[type=number]')
-  const ten = dialog.locator('[data-key=ten] select')
-  await ten.selectOption('1')
+  await setStop(dialog, 'ten', '1')
   const high = Number(await center.inputValue())
-  await ten.selectOption('0')
+  await setStop(dialog, 'ten', '0')
   assert.equal(Number(await center.inputValue()), high / 10)
-  await ten.selectOption('1')
+  await setStop(dialog, 'ten', '1')
   assert.equal(Number(await center.inputValue()), high)
-  await dialog.locator('[data-key=oversample] select').selectOption('4')
+  await setStop(dialog, 'oversample', '4')
   await page.locator('dialog[open] [data-key=spread] input[type=number]').fill('43')
   await page.keyboard.press('Tab')
   await page.keyboard.press('Escape')
@@ -637,7 +658,7 @@ async function touchEQ(page) {
   await page.getByLabel('Vintage equalizer', { exact: true }).selectOption('program')
   await editor.getByRole('button', { name: 'Try sound' }).click()
   await editor.locator('summary').click()
-  await editor.locator('[data-key=oversample] select').selectOption('4')
+  await setStop(editor, 'oversample', '4')
   await editor.evaluate((el) => {
     el.scrollTop = 0
   })
@@ -669,7 +690,7 @@ async function touchEQ(page) {
   }
   try {
     await drag(grip, 34, 0, 10)
-    assert.ok(Number(await editor.locator('[data-key=bass] select').inputValue()) > 60)
+    assert.ok(Number(await editor.locator('[data-key=bass] dial-picker').evaluate(el => el.value)) > 60)
     const lift = editor.locator('[data-key=lift] input[type=range]')
     assert.equal(await lift.inputValue(), '8')
     await drag(lift, -42, 0)

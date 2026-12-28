@@ -35,13 +35,14 @@ i::after { content:""; position:absolute; inset:6px; border-radius:50%; backgrou
 .toggle { width:44px; border-radius:2px; background:none }
 .toggle::before { inset:19px 0; border-radius:8px; background:#111d20; border:1px solid #111 }
 .toggle::after { inset:15px auto auto var(--slot); transform:translateX(-50%); background:var(--cap); width:22px; height:22px; border:2px solid #181c1e; box-shadow:0 3px 5px #0008 }
-.control select,.read { padding:0 2px; background:#101b20; border:1px solid #18262a; border-radius:3px; height:25px; min-height:25px; font:12px ui-monospace,monospace; color:#ffdda6; width:calc(100% - 4px) }
+dial-picker { width:calc(100% - 4px) }
+.read { padding:0 2px; background:#101b20; border:1px solid #18262a; border-radius:3px; height:25px; min-height:25px; font:12px ui-monospace,monospace; color:#ffdda6; width:calc(100% - 4px) }
 .control.wide { min-width:96px }
 .read { display:inline-flex; align-items:center; justify-content:center; gap:2px }
 input[type=number] { appearance:textfield; padding:0; border:0; background:none; text-align:center; width:6ch; max-width:80% }
 input::-webkit-inner-spin-button { appearance:none }
 button:focus-visible, button.open:focus-visible, select:focus-visible,
-.control select:focus-visible, label:has(input:focus-visible), .read:has(input:focus-visible) {
+label:has(input:focus-visible), .read:has(input:focus-visible) {
   background:#87f2d3; color:#101b20
 }
 @media (forced-colors: active) {
@@ -100,7 +101,7 @@ output:empty { display:none }
 @media(max-width:620px) { svg circle { r:10px } }
 @media(pointer:coarse),(max-width:620px) {
   input[type=range] { touch-action:pan-y }
-  .control select,.read { height:32px }
+  .read { height:32px }
   .mouse { display:none }
   .finger { display:inline }
   summary { padding-block:6px }
@@ -225,7 +226,7 @@ summary{cursor:pointer;font-size:13px;color:var(--cap);font-weight:600}
   flex: var(--dials,5) 1 calc(var(--dials,5) * 81px + 11px);
   gap: 10px 3px;
   min-width: 0;
-  padding: 3px 5px 8px;
+  padding: 3px 5px 5px;
   border: 1px solid var(--line);
   border-radius: 9px;
   background: linear-gradient(#0001,#fff1);
@@ -244,7 +245,7 @@ summary{cursor:pointer;font-size:13px;color:var(--cap);font-weight:600}
   text-shadow: var(--engrave);
 }
 :host([inline]) .control.wide { min-width: 88px; }
-:host([inline]) .control select, :host([inline]) .read {
+:host([inline]) .read {
   display: inline-flex;
   vertical-align: top;
   border: 1px solid #080f12; border-radius: 3px;
@@ -254,7 +255,7 @@ summary{cursor:pointer;font-size:13px;color:var(--cap);font-weight:600}
 }
 .ends {
   position: absolute;
-  inset: 73px auto auto 50%;
+  inset: 81px auto auto 50%;
   width: 64px;
   transform: translateX(-50%);
   display: flex;
@@ -263,7 +264,7 @@ summary{cursor:pointer;font-size:13px;color:var(--cap);font-weight:600}
   pointer-events: none;
 }
 :host([inline]) .control i {
-  height: 64px; width: 64px; margin: 2px auto 10px;
+  height: 64px; width: 64px; margin: 2px auto 14px;
   background: conic-gradient(from -135deg, transparent 270deg, var(--paint) 271deg),
     repeating-conic-gradient(from -136deg, var(--ring) 0deg 2.5deg,transparent 3deg 13.5deg);
 }
@@ -369,5 +370,5 @@ summary{cursor:pointer;font-size:13px;color:var(--cap);font-weight:600}
   :host([inline]) .power { width: 75px; font-size: 12px; }
 }
 @media (pointer: coarse), (max-width: 620px) {
-  :host([inline]) .control select, :host([inline]) .read { height: 32px; }
+  :host([inline]) .read { height: 32px; }
 }

@@ -77,8 +77,25 @@ export async function eqPlusGeometry() {
         const root = panel.shadowRoot
         for (const details of root.querySelectorAll('details')) details.open = true
         const rect = el => el.getBoundingClientRect()
+        const menus = [...root.querySelectorAll('dial-picker')]
+        if (menus.length !== u.dials.filter(d => d.stops).length || root.querySelector('.control select'))
+          throw Error(`${u.id} missing a pictured control`)
+        await Promise.all(menus.map(menu => menu.updateComplete))
+        for (const menu of menus) {
+          const button = menu.shadowRoot.querySelector('[role=combobox]')
+          const picture = button.querySelector('svg:first-child')
+          if (!picture || rect(picture).width < 10 || button.scrollWidth > button.clientWidth + 1)
+            throw Error([u.id, menu.label, menu.value, width, picture && rect(picture).width, button.scrollWidth, button.clientWidth].join(' '))
+        }
         const boxes = [...root.querySelectorAll('.control i')].map(rect)
-        const reads = [...root.querySelectorAll('.control select, .control .read')].map(rect)
+        const reads = [...root.querySelectorAll('.control dial-picker, .control .read')].map(rect)
+        const controls = root.querySelectorAll('.control')
+        for (const [i, readout] of reads.entries()) {
+          const marks = controls[i].querySelector('.ends')
+          if (!marks) continue
+          if (rect(marks).top < boxes[i].bottom - 1 || readout.top - rect(marks).bottom < 4)
+            throw Error([u.id, width, 'crowded scale', i, rect(marks).top - boxes[i].bottom, readout.top - rect(marks).bottom].join(' '))
+        }
         const picker = rect(root.querySelector('face-picker'))
         const power = rect(root.querySelector('.power'))
         minSwitch = Math.min(minSwitch, Math.max(power.left - picker.right, picker.top - power.bottom))
