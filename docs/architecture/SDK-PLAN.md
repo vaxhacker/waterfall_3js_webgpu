@@ -17,6 +17,23 @@ uses the installed controls. Open the generated HTML file directly.
 The archive is for local testing. The full EQ editor, app host, video
 pipeline and scene renderer remain planned work.
 
+### Move a saved EQ between apps
+
+Start from a single scene saved in WaterfallSim. These commands run in the
+checkout and create new files. Substitute your scene for the sample.
+
+```sh
+node build/sdk-eq.mjs export tests/fixtures/mix-v1.json Falls setup.json
+node build/sdk-eq.mjs apply tests/fixtures/mix-v1.json Master setup.json edited.json
+```
+
+The first command writes the authored Falls EQ as a portable setup. Another
+app can load it with `readEQSetup`, edit it and save it with `writeEQSetup`.
+The second command puts that setup on Master. Open `edited.json` in
+WaterfallSim. This preserves other settings, routing and rack order. An
+absent EQ stays out of the rack. The tool rejects A/B scenes, edits that
+change inherited settings on other tracks and existing output paths.
+
 ## Implementation plan
 
 **First milestone.** Install a local package in a clean project outside this

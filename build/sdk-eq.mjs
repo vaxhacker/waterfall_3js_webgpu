@@ -1,0 +1,74 @@
+// Local bridge only. The SDK itself never imports scene loading or strip addresses.
+import { readFile, writeFile } from 'node:fs/promises'
+import { resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { isDeepStrictEqual } from 'node:util'
+import { build } from 'esbuild'
+
+async function loadBridge() {
+  const { outputFiles } = await build({
+    stdin: {
+      resolveDir: fileURLToPath(new URL('../', import.meta.url)),
+      contents: `
+        export { CameraRig } from './src/sim/camera'
+        export { Simulation } from './src/sim/dynamics'
+        export { restoreScene } from './src/sim/config'
+        export { channelIds, localPatch } from './src/sim/insert-design'
+        export { equalizerAddress } from './src/ui/eq-address'
+        export { readEQSetup, writeEQSetup } from './packages/sdk/audio/eq'
+      `,
+    },
+    bundle: true, write: false, minify: true, platform: 'node', format: 'esm', target: 'es2022',
+  })
+  return import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
+}
+
+const usage = [
+  'node build/sdk-eq.mjs export scene.json Falls setup.json',
+  'node build/sdk-eq.mjs apply scene.json Master setup.json edited.json',
+].join('\n')
+
+let bridge
+export async function transferEQ(args) {
+  const [command, source, track, setup, edited] = args
+  if (!((command === 'export' && args.length === 4) || (command === 'apply' && args.length === 5)))
+    throw Error(usage)
+
+  const text = await readFile(source, 'utf8')
+  const scene = JSON.parse(text)
+  if (scene?.crossfader !== undefined)
+    throw Error('A/B crossfader scenes are unsupported. Save a single scene first.')
+
+  bridge ??= loadBridge()
+  const api = await bridge
+  const tracks = ['Master', ...api.channelIds]
+  if (!tracks.includes(track)) throw Error(`Unknown track "${track}". Choose from ${tracks.join(', ')}.`)
+  const restore = json => api.restoreScene(json, new api.CameraRig(), new api.Simulation()).settings
+  const settings = restore(text)
+  if (command === 'export') {
+    const { data } = api.equalizerAddress('audio', track).snapshot(settings)
+    const file = api.writeEQSetup(data)
+    file.implementationVersion = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8')).version
+    await writeFile(setup, `${JSON.stringify(file, null, 2)}\n`, { flag: 'wx' })
+    return
+  }
+
+  const values = api.readEQSetup(JSON.parse(await readFile(setup, 'utf8')))
+  const patch = api.localPatch(track, values)
+  // Preserve the original document, including its camera, clocks, routing and
+  // omitted defaults. Older saves may propagate a strip edit to inherited tracks.
+  Object.assign(scene.settings, patch)
+  const result = JSON.stringify(scene)
+  if (!isDeepStrictEqual(restore(result), { ...settings, ...patch }))
+    throw Error('This edit would change other settings. Re-save the scene in WaterfallSim first.')
+  await writeFile(edited, result, { flag: 'wx' })
+}
+
+if (resolve(process.argv[1] ?? '') === fileURLToPath(import.meta.url)) {
+  try {
+    await transferEQ(process.argv.slice(2))
+  } catch (error) {
+    console.error(error.message)
+    process.exitCode = 1
+  }
+}
