@@ -10,7 +10,7 @@
 // is different from a corrupt sample or a worklet that stopped mid-block.
 import './background.mjs'
 import assert from 'node:assert/strict'
-import { writeFile, mkdir } from 'node:fs/promises'
+import { writeFile, mkdir, mkdtemp, rm } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { build } from 'esbuild'
@@ -242,10 +242,14 @@ async function render({ rate, all, effects, vintage, frames, steps }) {
   return { rate, paths, updates, renders, samples, nodes, keys: keysMoved.size, errors, failures, results }
 }
 await mkdir('.cache', { recursive: true })
-await writeFile('.cache/stress.html', '<!doctype html><title>Offline rack</title>')
-const browser = await launchChrome({ channel: 'chrome', args: ['--disable-gpu', '--mute-audio'] })
+// Separate attempts may render different rate sets at the same time.
+const directory = await mkdtemp('.cache/offline-rack-')
+const fixture = resolve(directory, 'stress.html')
 const faults = []
+let browser
 try {
+  await writeFile(fixture, '<!doctype html><title>Offline rack</title>')
+  browser = await launchChrome({ channel: 'chrome', args: ['--disable-gpu', '--mute-audio'] })
   for (const rate of settings.rates) {
     const page = await browser.newPage()
     page.on('pageerror', (error) => faults.push(error.message))
@@ -253,7 +257,7 @@ try {
       if (msg.type() === 'error') faults.push(msg.text())
       else if (msg.text().startsWith('{')) console.log(msg.text())
     })
-    await page.goto(pathToFileURL(resolve('.cache/stress.html')).href)
+    await page.goto(pathToFileURL(fixture).href)
     await page.addScriptTag({ content: outputFiles[0].text })
     // The main sweep measures inserts before the limiter. Follow a hot
     // signal through the actual shared bus as a separate measurement.
@@ -269,6 +273,10 @@ try {
     if (report.errors.length || report.failures.length) faults.push(summary)
   }
 } finally {
-  await browser.close()
+  try {
+    await browser?.close()
+  } finally {
+    await rm(directory, { recursive: true, force: true })
+  }
 }
 assert.deepEqual(faults, [])
