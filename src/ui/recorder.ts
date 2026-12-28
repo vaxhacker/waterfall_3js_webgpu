@@ -51,6 +51,7 @@ export class ClipRecorder extends LitElement {
   private deadline = 0
   private discard = false
   private detach: (() => void) | undefined
+  private closePicture: (() => void) | undefined
   private previousPause = false
   private get dialog() {
     return this.renderRoot.querySelector('dialog')!
@@ -104,6 +105,8 @@ export class ClipRecorder extends LitElement {
   private releaseStream(stream: MediaStream) {
     clearTimeout(this.deadline)
     clearInterval(this.tick)
+    this.closePicture?.()
+    this.closePicture = undefined
     this.detach?.()
     this.detach = undefined
     for (const track of stream.getTracks()) track.stop()
@@ -128,7 +131,9 @@ export class ClipRecorder extends LitElement {
     let stream: MediaStream | undefined
     this.previousPause = lab.sim.paused
     try {
-      stream = canvas.captureStream(this.fps)
+      const feed = lab.recordPicture?.(canvas)
+      this.closePicture = feed?.close
+      stream = (feed?.canvas ?? canvas).captureStream(this.fps)
       const audio = this.sound && lab.audio.enabled ? lab.audio.capture() : undefined
       if (audio) {
         this.detach = audio.detach
@@ -206,6 +211,7 @@ export class ClipRecorder extends LitElement {
     } catch (error) {
       log.error('The video could not be recorded', error)
       if (stream) this.releaseStream(stream)
+      else { this.closePicture?.(); this.closePicture = undefined }
       this.message = 'This encoder could not start. Try a different format or smaller resolution.'
     }
   }

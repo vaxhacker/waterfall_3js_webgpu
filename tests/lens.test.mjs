@@ -10,7 +10,7 @@ const shot = {
 
 test('LENS owns a single editable bank and each optical preset stays inside it', () => {
   assert.deepEqual(m.instruments.lens.keys, m.lensKeys)
-  assert.equal(m.lensKeys.length, 37)
+  assert.equal(m.lensKeys.length, 42)
   assert.equal(new Set(m.lensKeys).size, m.lensKeys.length)
   for (const key of m.lensKeys) {
     assert.equal(m.instrumentFor(key), 'lens')
@@ -95,11 +95,13 @@ test('Reset view restores the authored camera after macro picks and modulation, 
   for(let i=0;i<m.presets.length;i++){
     const a=m.preset(i)
     const closeUp={...a,macroRatio:.7,lensMm:398,fov:26,neutralDensity:9,followFocus:true,macroFocus:.1,
-      frameRadius:.52,path:'Upstream', roll:70,inverted:true, audioLevel:47,flow:13,wind:8,
-      routes:{...a.routes,lensMm:1,flow:8},routeAmounts:{...a.routeAmounts,lensMm:{1:.6},flow:{8:.72}}}
+      lensMotion:.7,lensTwirl:8,rigShake:1,rigKick:4,frameRadius:.52,path:'Upstream', roll:70,inverted:true, audioLevel:47,flow:13,wind:8,
+      routes:{...a.routes,lensMm:1,lensTwirl:4,rigShake:2,flow:8},routeAmounts:{...a.routeAmounts,lensMm:{1:.6},flow:{8:.72}}}
     const b=m.resetCameraSettings(closeUp,a)
-    for (const key of [...m.lensKeys,'frameRadius']) assert.equal(b[key],a[key],key)
+    for (const key of [...m.lensKeys,'rigShake','rigKick','frameRadius']) assert.equal(b[key],a[key],key)
     assert.equal(b.routes.lensMm,a.routes.lensMm)
+    assert.equal(b.routes.lensTwirl,a.routes.lensTwirl)
+    assert.equal(b.routes.rigShake,a.routes.rigShake)
     assert.equal(b.routes.flow,8)
     assert.equal(b.routeAmounts.flow[8],.72)
     assert.equal(closeUp.routes.lensMm,1)

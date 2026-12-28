@@ -10,6 +10,10 @@ const { outputFiles } = await build({
       'gpu/tour-scrub',
       'gpu/photo',
       'sim/video-rack',
+      'sim/video-router',
+      'sim/video-tape',
+      'sim/picture-devices',
+      'sim/replay-flow',
       'gpu/video-memory',
       'sim/slide-levels',
       'lab',
@@ -212,6 +216,7 @@ const { outputFiles } = await build({
       'ui/water-light',
     ]
       .map((k) => 'export * from "./src/' + k + '"')
+      .concat("export {initialPattern as videoPattern, target as sequencerTarget} from './src/sim/px24'")
       .concat("import { DataUtils } from 'three'; export const halfToFloat = DataUtils.fromHalfFloat")
       .join('\n'),
     resolveDir: process.cwd(),

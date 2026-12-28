@@ -162,6 +162,7 @@ interface Transport {
   light: number
   packetReady: boolean
   returnReady: boolean
+  delayed: boolean
   diveSamples: number
 }
 
@@ -186,7 +187,7 @@ export function writeTransport(u: FrameWriter, scene: FrameScene, options: Trans
   u.row('paths', previous?.frame ?? 0, previous?.pitch ?? 1, survey, camera.film?.plan.bounces ?? 1)
   u.row('transport', +litMist, +!fog, +focused, rayScale)
   u.row('cinemaSurface', surface ? s.rockScan / 100 : 0, columns, mirrorHeight, light)
-  u.block('videoPass', videoUniforms(s, packetReady, returnReady, sim, camera.pictureTime))
+  u.block('videoPass', videoUniforms(s, packetReady, returnReady, sim, camera.pictureTime, options.delayed))
   u.block('subBeam', underwaterUniforms(s, diveSamples))
   u.block('subTravel', scene.timing.layers.submerged)
 }

@@ -1,3 +1,5 @@
+import { routedPicture } from '../sim/video-router'
+import { LightWriter } from './light-writer'
 import { railVertices } from './benson-bridge'
 import { hasGorge } from '../sim/basalt-gorge'
 import { boils } from '../sim/boil-away'
@@ -248,6 +250,11 @@ export class Renderer {
   private bamboo: ReturnType<typeof bambooRun>
   private readonly optics = new OpticalClock()
   private readonly post: PostProcessing
+  private lightWriter?: LightWriter
+  previewMonitor = false
+  recordingMonitor = false
+  get previewTexture() { return this.post.previewTexture }
+  get recordingTexture() { return this.post.recordingTexture }
   get history() {
     return this.post.history
   }
@@ -676,7 +683,7 @@ export class Renderer {
   // Snapshot only what compilation needs from this view. A hint must never allocate
   // a mesh or change the wave grid of the renderer that is still on screen.
   private hint(settings: Settings, options: HintOptions = {}) {
-    const s = sceneFrame(settings)
+    const s = routedPicture(sceneFrame(settings))
     const falling = s.flow > 0 || s.worksEnabled || s.freeze > 0 || s.riverEnabled
     warmScene(
       s,
@@ -882,6 +889,7 @@ export class Renderer {
     this.spheres?.destroy()
     this.curtainProbe?.destroy()
     this.post.destroy()
+    this.lightWriter?.destroy()
     this.bankLight.destroy()
     this.floor?.destroy()
     this.rockSpray?.destroy()
@@ -1266,7 +1274,7 @@ export class Renderer {
     mix?: Mix,
     layer?: Layer,
   ) {
-    s = sceneFrame(weatherFrame(s, sim.time, sim.airMotion))
+    s = routedPicture(sceneFrame(weatherFrame(s, sim.time, sim.airMotion)))
     if (s.worksEnabled) s = sim.waterFrame(s)
     const q = qualityLevel[s.quality]
     const { device, p } = this
@@ -1282,7 +1290,7 @@ export class Renderer {
       film,
       rayLevel: this.rayLevel,
     })
-    const post = postPlan(s, film, this.gradePreview, layer?.source)
+    const post = postPlan(s, film, this.gradePreview, layer?.source, this.previewMonitor, this.recordingMonitor)
     const { maskPreview, scatter } = post
     camera.inspectingMask = maskPreview
     // A print can use denser geometry but must keep the live wave buffers.
@@ -1373,7 +1381,7 @@ export class Renderer {
     }
     const darkroom = motion ? this.darkroom : undefined
     const grid = darkroom?.grid ?? live
-    const { packetReady, returnReady, resetExposure } = this.post.prepare(s, post, w, h, sim.time)
+    const { packetReady, returnReady, resetExposure } = this.post.prepare(s, post, w, h, sim.time, sim.signalTime)
     this.prepareSunlight(s, grid.n)
     const cmd = device.createCommandEncoder()
     if (darkroom && motion?.first) {
@@ -1809,6 +1817,7 @@ export class Renderer {
       light: photoreal && s.model === 'Physical' ? (geometry.cinematic?.light ?? 0) : 0,
       packetReady: water.packetReady,
       returnReady: water.returnReady,
+      delayed: view.post.echo || view.post.switching,
       diveSamples: reflections.diveSamples,
     })
     uploadCameras(
@@ -2360,6 +2369,10 @@ export class Renderer {
       drops: instances.bodyCount - solidCount,
       solidCount,
     })
+    if (!post.maskPreview && (s.penLight || s.emitCount)) {
+      this.lightWriter ??= new LightWriter(device)
+      this.lightWriter.draw(cmd, rt.color, rt.depth, camera, s, sim.time)
+    }
     this.post.encode(cmd, view.output, s, {
       plan: post,
       sim,

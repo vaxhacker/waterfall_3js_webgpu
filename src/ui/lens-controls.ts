@@ -1,5 +1,6 @@
 import { inputDispatcher } from '../controls/input-dispatcher'
 import { appTitles } from '../app-titles'
+import { keysOf, motion } from '../sim/picture-devices'
 import { videoPreview } from './video-preview'
 import { appBanks, extraBanks } from './app-banks'
 import { html, nothing, type PropertyValues } from 'lit'
@@ -377,6 +378,10 @@ export class LensControls extends InstrumentPanel {
             @click=${() => emit(this, 'pick-lens', 'macro')}>Pick macro · 1∶8</button>
         </section>
       </div>
+      <section class="motion-optics">
+        <h3>Motion &amp; streaks</h3>
+        ${keysOf(motion).map(key => this.liveLevel(key, { live: this.live, inPlace: true }))}
+      </section>
     </article>`
   }
 }

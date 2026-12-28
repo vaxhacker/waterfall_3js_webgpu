@@ -169,3 +169,14 @@ article[data-full] { --dryft-deck: 0px; --dryft-least: 180px; }
 [data-full] .rim { bottom: 10px; }
 article[inert] { height: 610px; }
 article[inert][data-phone] { height: 800px; }
+.nozzle {
+  color: #f7e8d3;
+  background: #1d1921;
+  padding: 10px 14px;
+  border-block-start: 2px solid #947348;
+  --aqua: #ffd293;
+}
+.nozzle summary { cursor: pointer; font-weight: 700; padding: 6px 0; }
+.nozzle button { padding: 6px 12px; margin: 5px 5px 8px 0; color: #fae6be; background: #433539; border: 1px solid #976d4b; }
+.nozzle .jet { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 215px), 1fr)); gap: 6px 16px; }
+article:not([data-full],[inert]) { height: max(var(--dryft-least, 490px), calc(var(--dryft-room, 100dvh - 62px) - 50px)); }
