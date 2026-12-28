@@ -1,0 +1,1399 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Where the mist comes from · WaterfallSim</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    :root {
+      color-scheme: dark;
+      --ink: #ecf5f1;
+      --dim: #b1c6c6;
+      --lake: #9ee7db;
+      --amber: #ffcc8c;
+      --lilac: #c4b7fc;
+      --line: #354d52;
+      --mat: #14262b;
+      font:
+        15px/1.5 system-ui,
+        sans-serif;
+      color: var(--ink);
+      background: #0b161b;
+    }
+    body,
+    h1,
+    h2,
+    p,
+    table,
+    figure {
+      margin: 0;
+    }
+    main {
+      width: min(1180px, 94%);
+      margin: auto;
+      padding: 32px 0 54px;
+    }
+    h1,
+    h2 {
+      font-family: Georgia, serif;
+      font-weight: 400;
+      letter-spacing: -0.025em;
+      line-height: 1.18;
+    }
+    h1 {
+      font-size: clamp(32px, 4.2vw, 52px);
+      margin: 7px 0;
+    }
+    h2 {
+      font-size: 27px;
+      margin-bottom: 14px;
+    }
+    p {
+      color: var(--dim);
+    }
+    .eyebrow,
+    small,
+    output,
+    .val,
+    code,
+    th {
+      font:
+        12px/1.5 ui-monospace,
+        monospace;
+      font-variant-numeric: tabular-nums;
+    }
+    .eyebrow,
+    th {
+      color: var(--lake);
+      text-transform: uppercase;
+      letter-spacing: 1.3px;
+    }
+    .row,
+    header,
+    .spread {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 9px;
+    }
+    header,
+    .spread {
+      justify-content: space-between;
+    }
+    header {
+      border-bottom: 1px solid var(--line);
+      padding-bottom: 21px;
+      align-items: flex-end;
+    }
+    button,
+    select,
+    input {
+      font: inherit;
+      font-size: 14px;
+      border-radius: 6px;
+      border: 1px solid #49646a;
+      background: #112128;
+      color: var(--ink);
+      padding: 9px 12px;
+      max-width: 100%;
+      min-width: 0;
+    }
+    select {
+      flex: 1;
+    }
+    button,
+    select,
+    input[type='range'] {
+      cursor: pointer;
+    }
+    button:hover,
+    button[aria-pressed='true'] {
+      background: #21433f;
+      border-color: var(--lake);
+      color: var(--lake);
+    }
+    :focus-visible {
+      outline: 3px solid var(--amber);
+      outline-offset: 3px;
+    }
+    .chooser {
+      padding: 19px 0;
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .chooser label {
+      font-size: 14px;
+    }
+    .panels {
+      display: grid;
+      grid-template-columns: 1.14fr 1fr;
+      gap: 16px;
+    }
+    section {
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: var(--mat);
+      padding: clamp(14px, 2.1vw, 24px);
+      min-width: 0;
+    }
+    .meta {
+      margin-bottom: 7px;
+    }
+    .spot {
+      background: #20333a;
+      margin-top: 14px;
+      border-radius: 5px;
+      border-left: 3px solid var(--lake);
+      padding: 12px 14px;
+      color: var(--ink);
+      font-size: 14px;
+    }
+    .spot.verified {
+      background: #322f29;
+      border-color: var(--amber);
+      color: #ffe4bd;
+    }
+    .line {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 0 8px;
+      border-top: 1px solid var(--line);
+      padding: 9px 0;
+    }
+    .line:last-child {
+      padding-bottom: 0;
+    }
+    .line p {
+      font-size: 13px;
+      grid-column: 1/-1;
+    }
+    .val,
+    output {
+      font-size: 14px;
+      color: var(--lake);
+    }
+    .light {
+      font-size: 13px;
+      color: var(--dim);
+    }
+    .right p {
+      font-size: 14px;
+    }
+    input[type='range'] {
+      width: 100%;
+      border: 0;
+      accent-color: var(--lake);
+      padding: 4px 0;
+      margin: 0;
+      height: 32px;
+    }
+    .control {
+      margin-top: 15px;
+      font-size: 14px;
+    }
+    .meter {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 13px;
+      margin-top: 10px;
+    }
+    .scale {
+      position: relative;
+      border-radius: 3px;
+      height: 14px;
+      background: linear-gradient(90deg, #0d1d21 0 49.8%, #9cb1ae 49.8% 50.2%, #0d1d21 50.2%);
+      margin-top: 4px;
+    }
+    .bar {
+      position: absolute;
+      top: 3px;
+      height: 8px;
+      border-radius: 2px;
+      background: var(--lake);
+    }
+    #volume {
+      background: var(--lilac);
+    }
+    #vresult {
+      color: var(--lilac);
+    }
+    .ruler {
+      margin: 5px 0 12px;
+      color: var(--dim);
+    }
+    .ruler small {
+      font-size: 11px;
+    }
+    .right .light {
+      font-size: 13px;
+    }
+    .right button {
+      padding: 5px 10px;
+      font-size: 13px;
+    }
+    #catalog {
+      margin-top: 16px;
+    }
+    #query {
+      width: min(100%, 340px);
+    }
+    .results {
+      max-height: 480px;
+      overflow: auto;
+      margin-top: 16px;
+      border-top: 1px solid var(--line);
+    }
+    table {
+      font-size: 14px;
+      text-align: left;
+      border-collapse: collapse;
+      width: 100%;
+    }
+    td,
+    th {
+      padding: 10px;
+      vertical-align: top;
+      border-bottom: 1px solid var(--line);
+    }
+    td small,
+    td code {
+      display: block;
+      color: var(--dim);
+      overflow-wrap: anywhere;
+    }
+    thead {
+      position: sticky;
+      top: 0;
+      background: #112128;
+    }
+    td:nth-child(3) {
+      color: var(--lake);
+    }
+    td:last-child {
+      white-space: nowrap;
+    }
+    footer {
+      padding-top: 19px;
+    }
+    footer p {
+      font-size: 13px;
+      margin-bottom: 7px;
+    }
+    a {
+      color: var(--lake);
+      text-underline-offset: 3px;
+    }
+    @media (max-width: 850px) {
+      .panels {
+        grid-template-columns: 1fr;
+      }
+      .chooser select {
+        flex: 1 1 70%;
+      }
+      .chooser .row {
+        width: 100%;
+      }
+      .chooser button {
+        padding: 8px;
+        font-size: 13px;
+      }
+    }
+    @media (max-width: 620px) {
+      main {
+        padding-top: 15px;
+      }
+      header {
+        flex-direction: column;
+        align-items: flex-start;
+      }
+      .chooser select {
+        width: 100%;
+      }
+      .results {
+        max-height: 480px;
+      }
+      table,
+      tbody,
+      tr,
+      td {
+        display: block;
+      }
+      tr {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        gap: 4px 6px;
+        padding: 14px 0;
+        border-bottom: 1px solid var(--line);
+      }
+      thead {
+        position: absolute;
+        clip-path: inset(100%);
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+      }
+      td {
+        padding: 0;
+        border: 0;
+        min-width: 0;
+      }
+      td:nth-child(1) {
+        grid-area: 1/1;
+      }
+      td:nth-child(2) {
+        grid-area: 2/1/3/3;
+        color: var(--dim);
+        font-size: 13px;
+      }
+      td:nth-child(3) {
+        grid-area: 3/1/4/3;
+      }
+      td:nth-child(4) {
+        grid-area: 1/2;
+        text-align: right;
+      }
+      .row {
+        gap: 6px;
+      }
+      .val,
+      output {
+        font-size: 13px;
+      }
+      .line {
+        font-size: 14px;
+      }
+      .chooser button {
+        min-height: 40px;
+      }
+    }
+  </style>
+  <main>
+    <header>
+      <div>
+        <div class="eyebrow">WaterfallSim 1.19.0 · DRYFT / Sources study</div>
+        <h1>Where the mist comes from</h1>
+        <p>Explore 519 factory scenes and find the control behind each layer.</p>
+      </div>
+      <small>OFFLINE · READ ONLY</small>
+    </header>
+    <div class="chooser">
+      <label for="scene">Scene</label
+      ><select id="scene"></select>
+      <div class="row" id="picks"></div>
+    </div>
+    <div class="panels">
+      <section aria-labelledby="name">
+        <div class="spread meta"><span class="eyebrow" id="mode"></span><small id="look"></small></div>
+        <h2 id="name"></h2>
+        <div id="sources"></div>
+        <p class="spot" aria-live="polite" id="note"></p>
+      </section>
+      <section class="right" aria-labelledby="test">
+        <div class="eyebrow meta">Wind experiment · steady air</div>
+        <h2 id="test">How far sideways?</h2>
+        <p>
+          Compare the wind term for two hypothetical puffs of the same age. Each layer uses a different
+          fraction of the crosswind.
+        </p>
+        <div class="spread control">
+          <label for="wind">Forecast crosswind</label><output id="w" for="wind"></output>
+        </div>
+        <input type="range" id="wind" min="-4" max="4" step=".01" />
+        <div class="spread control">
+          <label for="age">Puff age</label><output id="t" for="age"></output>
+        </div>
+        <input type="range" id="age" min="0" max="4" step=".05" value="2" />
+        <div class="row">
+          <button id="flip">Reverse wind</button><button id="reset">Use scene values</button>
+        </div>
+        <figure aria-label="Horizontal displacement relative to the source, along the scene X axis">
+          <div class="meter"><span>DRYFT · ordinary billow</span><output id="dresult"></output></div>
+          <div class="scale"><div id="billow" class="bar"></div></div>
+          <div class="meter"><span>Real falls · rising plume</span><output id="vresult"></output></div>
+          <div class="scale"><div id="volume" class="bar"></div></div>
+          <div class="spread ruler">
+            <small id="lo"></small><small>release</small><small id="hi"></small>
+          </div>
+          <figcaption class="light" id="drivers"></figcaption>
+        </figure>
+        <p class="spot light">
+          Both formulas run even if a layer is off. These distances exclude gusts, fans, obstacles, launch
+          speed and lifetime. Reversing wind compares two steady states. It cannot trace a returning
+          droplet.
+        </p>
+      </section>
+    </div>
+    <section id="catalog" aria-labelledby="finder">
+      <div class="spread">
+        <div>
+          <div class="eyebrow meta">Setting directory · 197 selected controls</div>
+          <h2 id="finder">Which dial moves it?</h2>
+        </div>
+        <input
+          type="search"
+          id="query"
+          value="Mist opacity"
+          aria-label="Find by control, key, group, or destination"
+          placeholder="Find a label, key or app"
+        />
+      </div>
+      <div class="spread">
+        <div class="row" id="shortcuts"></div>
+        <small id="matches" aria-live="polite"></small>
+      </div>
+      <div class="results" id="scroll" tabindex="0" aria-label="Control directory">
+        <table>
+          <thead>
+            <tr>
+              <th>Setting / key</th>
+              <th>Effect</th>
+              <th>Jump / indexed location</th>
+              <th>Default / range</th>
+            </tr>
+          </thead>
+          <tbody id="rows"></tbody>
+        </table>
+        <p id="empty" class="light"></p>
+      </div>
+      <p class="light" style="margin-top: 13px">
+        Each row shows the usual search destination and a catalog location. A scene can redirect a jump.
+        Weather opens Local Forecast. The directory shows factory defaults, independent of the scene above.
+      </p>
+    </section>
+    <footer>
+      <p>
+        Source revision a24b9edfb. Scene values precede automation. Counts come from source rules. Eight
+        scenes also have one CPU recording of renderer commands at Low quality. The shader formula gives the
+        opacity multiplier. No pixel measurements or field calibration.
+      </p>
+      <p>
+        For the earlier illustration of a crest source and returning spray, open the
+        <a href="../fog-and-mist.html">wind and blowback study</a>. Its moving droplets use an experimental
+        model.
+      </p>
+    </footer>
+  </main>
+  <!-- BEGIN SNAPSHOTS -->
+<script type="application/json" id="preset-data">[
+["name","idx","look","wind","mist","realHeight","realVeil","realPlume","mistRise","mistOpacity","moteWind","fanPower","fog","impact","fogClouds","fogJetOpacity","groundFog","impactMist","outlet","tested","measuredDraw","estimatedLive","weatherCycle","flow","plumeDensity"],
+["Hidden Sanctuary",0,"Ultra photorealistic",0.3,25,6.4,0,0,1.5,0.35,1,0,0,0,0,0.33,0,0,false,false,"","",false,13.6,1.23],
+["Golden Hour",1,"Ultra photorealistic",0.73,24,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,8.3,0.76],
+["Ember Grotto",2,"Ultra photorealistic",0.3,33,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,6.7,0.76],
+["First Snow",3,"Ultra photorealistic",-1.3,33,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,16.4,0.76],
+["Jade Monsoon",4,"Ultra photorealistic",2.7,72,45,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,18,0.76],
+["Red Maple Pass",5,"Ultra photorealistic",-1.7,49,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,9.6,0.76],
+["Ice Cathedral",6,"Ultra photorealistic",0.3,33,6.4,0,0,0.96,0.45,1,0,0,83,0,0.33,0,83,false,false,"","",false,10.5,0.76],
+["Silver Meadow",7,"Photorealistic",1.7,49,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,10.5,0.76],
+["Hailstone",8,"Ultra photorealistic",0.3,39,60,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,17,0.76],
+["Emerald Falls",9,"Retro",0.3,49,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,10.5,0.76],
+["Infinite Fold",10,"Ultra photorealistic",0.3,49,6.4,0,0,1.5,0.45,1,0,0,26,0,0.33,0,26,false,false,"","",false,10.5,0.76],
+["Caldera",11,"Ultra photorealistic",0.3,39,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,16,0.76],
+["Macaw Crossing",12,"Ultra photorealistic",0.3,49,45,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,10.5,0.76],
+["Cherry Rush",13,"Ultra photorealistic",0.3,10,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,14,0.76],
+["Obsidian Forge",14,"Ultra photorealistic",0.3,3,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,8.3,0.76],
+["Through the Ferns",15,"Ultra photorealistic",0.3,49,45,0,0,1.5,0.45,1,0,0,57,0,0.33,0,57,false,false,"","",false,12.8,0.76],
+["Hemp Garden",16,"Ultra photorealistic",0.4,49,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,10.5,0.76],
+["Helical Spring",17,"Ultra photorealistic",0.3,49,6.4,0,0,1.5,0.45,1,0,0,21,0,0.33,0,21,false,false,"","",false,10.4,0.76],
+["Liquid Mandala",18,"Ultra photorealistic",0.3,49,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,10.5,0.76],
+["Paper Canyon",19,"Medieval",0.3,49,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,10.5,0.76],
+["The Sunken Forum",20,"Ultra photorealistic",0.3,49,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,10.5,0.76],
+["Temple of Tides",21,"Ultra photorealistic",0.3,49,6.4,0,0,1.5,0.45,1,0,26,46,0,0.33,26,46,false,false,"","",false,10.5,0.76],
+["Periapsis",22,"Ultra photorealistic",0.3,3,6.4,0,0,1.5,0.45,1,0,0,17,0,0.33,0,17,false,false,"","",false,10.5,0.76],
+["Lunar Falls",23,"Ultra photorealistic",0,0,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,6.1,0.76],
+["Boiling Mud Flats",24,"Ultra photorealistic",-0.45,12,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,0,0.76],
+["Saffron Moon",25,"Ultra photorealistic",-1.2,48,6.4,0,0,1.5,0.45,1,0,0,37,0,0.33,0,37,false,false,"","",false,8.6,0.76],
+["Gravity Rose",26,"Ultra photorealistic",0.3,7,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,12.1,0.76],
+["Mirror Test",27,"Ultra photorealistic",0,16,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,5.1,0.76],
+["Near and Far",28,"Ultra photorealistic",0.3,21,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,9.7,0.76],
+["Beat Frequency",29,"Ultra photorealistic",0,11,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,10.6,0.76],
+["Memory Card Sea",30,"PlayStation",0.3,4,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,8.9,0.76],
+["The Drowned Arcade",31,"PlayStation",-0.9,38,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,13.8,0.76],
+["Tithe of Gold",32,"Elden Ring",0.6,34,6.4,0,0,1.5,0.45,1,0,27,0,0,0.33,27,0,false,false,"","",false,13.7,0.76],
+["The Mercurial Well",33,"Elden Ring",0.2,26,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,6.2,0.76],
+["A Fire in the Snow",34,"Ultra photorealistic",0.2,35,6.4,0,0,1.5,0.45,1,0,0,62,0,0.33,0,62,false,false,"","",false,12.5,0.76],
+["Storm Organ",35,"Ultra photorealistic",-1.9,58,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,18.7,0.76],
+["Two Oceans",36,"Ultra photorealistic",0,0,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,6.3,0.76],
+["Rainforest A.M.",37,"Ultra photorealistic",0.6,35,6.4,0,0,1.05,0.38,1,0,20,107,0,0.33,20,107,false,false,"","",false,12.3,1.13],
+["Flood Stage",38,"Ultra photorealistic",-1.2,67,60,0,0,1.6,0.36,1,0,0,139,0,0.33,0,139,false,false,"","",false,22.7,1.23],
+["At Grass Height",39,"Ultra photorealistic",0.4,24,45,0,0,1.5,0.45,1,0,18,27,0,0.33,18,27,false,false,"","",false,10.5,0.76],
+["Inside the Plume",40,"Ultra photorealistic",-0.7,80,45,0.7,0.85,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,12.4,0.1],
+["Steam in the Cedars",41,"Ultra photorealistic",0.8,44,6.4,0,0,1.7,0.45,1,0,45,0,0,0.33,45,0,false,false,"","",false,3.6,0.76],
+["Wish You Were Here",42,"Ultra photorealistic",0.3,29,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,8.5,0.76],
+["Missing Macaws",43,"Ultra photorealistic",-0.6,17,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,11.9,0.76],
+["Hotline 2400",44,"Ultra photorealistic",0.3,36,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,12.4,0.76],
+["Tunnel Vision",45,"Ultra photorealistic",0.3,0,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,9.7,0.76],
+["The Emerald Window",46,"Ultra photorealistic",0.6,38,45,0,0,1.5,0.45,1,0,0,41,0,0.33,0,41,false,false,"","",false,11.8,0.76],
+["Before the Plunge",47,"Ultra photorealistic",-0.7,36,45,0,0,1.5,0.45,1,0,0,41,0,0.33,0,41,false,false,"","",false,12.510866666666665,0.76],
+["Scarlet in Profile",48,"Ultra photorealistic",0.3,27,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,7.9,0.76],
+["Keeper of the Coals",49,"Ultra photorealistic",0.3,23,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,7.6,0.76],
+["The Sunken Sun",50,"Ultra photorealistic",-0.4,18,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,6.8,0.76],
+["The River Stops",51,"Ultra photorealistic",-1.2,32,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,11.4,0.76],
+["Porcelain Thread",52,"Ultra photorealistic",0,4,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,7.9,0.76],
+["The Dreaming Reef",53,"Ultra photorealistic",0.5,17,6.4,0,0,1.5,0.45,1,0,0,27,0,0.33,0,27,false,false,"","",false,10.6,0.76],
+["Glass Harmonica",54,"Ultra photorealistic",0.3,49,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,10.5,0.76],
+["Exit Through Europa",55,"Ultra photorealistic",0.25,49,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,10.5,0.76],
+["Copper Mine",56,"Ultra photorealistic",0.3,28,6.4,0,0,1.5,0.45,1,0,0,38,0,0.33,0,38,false,false,"","",false,11.4,0.76],
+["Motor Oil Mirage",57,"Ultra photorealistic",0.3,49,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,12.8,0.76],
+["Mycelium Engine",58,"Ultra photorealistic",0.3,49,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,10.5,0.76],
+["Solar Disc",59,"Retro",0.3,49,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,16,0.76],
+["Last Raster",60,"Ultra photorealistic",0.3,49,6.4,0,0,1.5,0.45,1,0,0,49,0,0.33,0,49,false,false,"","",false,13.4,1.11],
+["The Great Red Spot",61,"Ultra photorealistic",0.3,4,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,13,0.76],
+["Valles Marineris",62,"Ultra photorealistic",0,12,6.4,0,0,1.5,0.45,1,0,0,33,0,0.33,0,33,false,false,"","",false,8.4,0.82],
+["Four Stacks",63,"Ultra photorealistic",0.3,30,40,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,17,0.76],
+["Shift Change",64,"Comic ink",0.73,49,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,18,0.76],
+["Dune Builder",65,"Voxel",0.3,49,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,15,0.76],
+["Trouble in Paradise",66,"Comic ink",0.3,49,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,14,0.76],
+["C Drive",67,"Retro",0.3,49,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,10.5,0.76],
+["Mode 13h",68,"Ultra photorealistic",0.3,4,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,6.6,0.76],
+["Black Mass",69,"Ultra photorealistic",0.38,49,6.4,0,0,1.5,0.45,1,0,27,0,0,0.33,27,0,false,false,"","",false,14.7,0.76],
+["The Belfry",70,"Ultra photorealistic",0.38,49,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,10.5,0.76],
+["Moth Light",71,"Ultra photorealistic",0.38,49,6.4,0,0,1.3,0.29,1,0,9,65,0,0.33,9,65,false,false,"","",false,8.2,1.03],
+["Blood Moon",72,"Ultra photorealistic",0.38,29,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,12.8,0.76],
+["Firefly Garden",73,"Ultra photorealistic",0.38,30,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,10.5,0.76],
+["Altar of Ice",74,"Ultra photorealistic",0.38,26,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,8.6,0.76],
+["After Midnight",75,"Ultra photorealistic",0.1,38,45,0,0,1.5,0.45,1,0,0,56,0,0.33,0,56,false,false,"","",false,17.3,0.76],
+["Fernwater Falls",76,"Ultra photorealistic",0.4,41,6.4,0,0,0.95,0.39,1,0,0,111,0,0.33,0,111,false,false,"","",false,7.057142857142856,1.09],
+["The Melt Line",77,"Ultra photorealistic",-0.8,28,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,12.9,0.76],
+["Palm Spring",78,"Ultra photorealistic",-0.6,12,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,8.7,0.76],
+["Bamboo Downpour",79,"Ultra photorealistic",0.8,62,40,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,16.9,1.19],
+["Upland Switchback",80,"Ultra photorealistic",-0.8,24,45,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,8.781531428571427,0.76],
+["Under the Overhang",81,"Ultra photorealistic",-0.3,43,45,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,12.3,0.76],
+["October Narrows",82,"Ultra photorealistic",-0.85,33,45,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,9.6,0.76],
+["Blue Hour at the Spill",83,"Ultra photorealistic",-0.5,17,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,9.5,0.58],
+["Niagara · Horseshoe Falls",84,"Ultra photorealistic",0.1,104,54,0.25,0.45,2.2,0.39,1,0,0,116,0,0.33,0,116,false,true,116,116,false,24,0.76],
+["Victoria Falls",85,"Ultra photorealistic",0.9,112,108,0.5,0.6,3.3,0.29,1,0,0,136,0,0.33,0,136,false,true,136,127,false,23.4,0.76],
+["Multnomah Falls",86,"Ultra photorealistic",-0.1,27,6.4,0,0,0.85,0.31,1,0,0,32,0,0.33,0,32,false,false,"","",false,8.8,0.76],
+["Latourell Falls",87,"Ultra photorealistic",0.4,38,6.4,0,0,1.5,0.31,1,0,0,29,0,0.33,0,29,false,false,"","",false,6.2,0.76],
+["The Silent Bell",88,"Guild classic",0.3,19,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,10.5,0.76],
+["Foxglove Reach",89,"Guild classic",-0.7,26,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,12.444728571428573,0.76],
+["The Ferryman’s Toll",90,"Guild classic",0.72,33,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,9.6,0.76],
+["Seven Bats at Dusk",91,"Guild classic",0.38,23,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,10.5,0.76],
+["The Smith’s Hollow",92,"Guild classic",0.38,49,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,6.4,0.76],
+["Mooncap Grotto",93,"N64",-0.48,24,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,10.5,0.76],
+["The Frost Seal",94,"Guild classic",0.38,24,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,8.6,0.76],
+["The Bell Foundry",95,"Guild classic",0.3,19,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,9.8,0.76],
+["The Crimson Oath",96,"Pulse",0.38,49,6.4,0,0,1.5,0.45,1,0,25,0,0,0.33,25,0,false,false,"","",false,11.8,0.76],
+["Storm at the Abbey",97,"Guild classic",-1.9,46,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,18.7,0.76],
+["The First Peal",98,"Guild classic",0.6,34,6.4,0,0,1.5,0.45,1,0,29,0,0,0.33,29,0,false,false,"","",false,11.6,0.76],
+["300% Electronica",99,"Pulse",0.1,15,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,12.7,0.76],
+["Dial-Up Paradise",100,"N64",0.1,15,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,13,0.76],
+["Turbine House",101,"Ultra photorealistic",0.1,38,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,17.7,1.15],
+["Mint Condition",102,"Guild classic",0.8,15,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,14.6,0.76],
+["Static Bloom",103,"Pulse",0.1,15,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,13.6,0.76],
+["Sunset in Misprint",104,"Comic ink",0.1,15,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,15,0.76],
+["Bass Fissure",105,"Ultra photorealistic",0.1,15,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,12.4,0.76],
+["Lunar Dub",106,"Film",0.1,15,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,9.1,0.76],
+["The Manta Garden",107,"Ultra photorealistic",0.3,12,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,6,0.76],
+["A Choir of Bells",108,"Ultra photorealistic",0.3,12,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,6,0.76],
+["The Gilded Shoal",109,"Ultra photorealistic",0.3,12,6.4,0,0,1.5,0.45,1,0,0,36,0,0.33,0,36,false,false,"","",false,6,1.07],
+["Liberty After Rain",110,"Ultra photorealistic",0.3,21,6.4,0,0,1.5,0.45,1,0,17,57,0,0.33,17,57,false,false,"","",false,10.6,0.76],
+["Cubensis Cathedral",111,"Ultra photorealistic",0.3,34,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,6,0.76],
+["Symbiotic Sea",112,"Ultra photorealistic",0.3,12,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,6,0.76],
+["Velvet Meridian",113,"Ultra photorealistic",0.3,9,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,8.6,0.76],
+["The Glass Observatory",114,"Ultra photorealistic",0.3,9,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,4.2,0.76],
+["In the Shadow of Io",115,"Ultra photorealistic",0.3,9,6.4,0,0,1.5,0.45,1,0,0,24,0,0.33,0,24,false,false,"","",false,8.6,0.76],
+["The Red Sacrament",116,"Ultra photorealistic",0.3,19,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,8.6,0.76],
+["Cathedral of Ash",117,"Ultra photorealistic",0.3,9,6.4,0,0,1.5,0.45,1,0,29,0,0,0.33,29,0,false,false,"","",false,8.6,0.76],
+["Soft Reset",118,"N64",0.3,9,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,5.1,0.76],
+["Three Winters",119,"Ultra photorealistic",0.3,9,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,8.6,0.76],
+["Breakfast at 3 AM",120,"Ultra photorealistic",0.3,18,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,11.7,0.76],
+["Last Window Awake",121,"Ultra photorealistic",0.3,12,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,11.7,0.76],
+["Fish in the Monitor",122,"Ultra photorealistic",0.3,18,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,11.7,0.76],
+["Rose Plotter",123,"Ultra photorealistic",0.3,18,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,11.7,0.76],
+["The Night Watchman",124,"Ultra photorealistic",0.3,25,6.4,0,0,1.5,0.45,1,0,35,0,0,0.33,35,0,false,false,"","",false,15.8,1.12],
+["Butter Beyond Orion",125,"Ultra photorealistic",0.3,18,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,11.7,0.76],
+["Iguazú Falls",126,"Ultra photorealistic",0.7,87,6.4,0,0,3.75,0.48,1,0,0,122,0,0.33,0,122,false,false,"","",false,24,1.42],
+["Angel Falls",127,"Ultra photorealistic",1.5,54,6.4,0,0,2.5,0.31,1,0,42,82,0,0.33,42,82,false,false,"","",false,6.8,0.76],
+["Yosemite Falls",128,"Ultra photorealistic",-0.6,49,6.4,0,0,1.5,0.31,1,0,0,56,0,0.33,0,56,false,false,"","",false,12.4,0.86],
+["Kaieteur Falls",129,"Ultra photorealistic",0.1,49,6.4,0,0,1.8,0.31,1,0,0,78,0,0.33,0,78,false,false,"","",false,19.8,0.76],
+["Skógafoss",130,"Ultra photorealistic",-0.3,55,60,0.7,0.8,2.35,0.29,1,0,0,45,0,0.33,0,45,false,true,45,45,false,21.7,0.25],
+["Dettifoss",131,"Ultra photorealistic",-1.5,117,44,0,0.9,2.2,0.29,1,0,0,126,0,0.33,0,126,false,true,126,125,false,24,1.29],
+["Seljalandsfoss",132,"Ultra photorealistic",0.1,51,6.4,0,0,1.5,0.23,1,0,0,37,0,0.33,0,37,false,false,"","",false,10.3,0.76],
+["Gullfoss",133,"Ultra photorealistic",0.1,82,6.4,0,0,2.4,0.29,1,0,0,77,0,0.33,0,77,false,false,"","",false,24,0.76],
+["Plitvice Lakes",134,"Ultra photorealistic",0.3,14,62,0,0,1.5,0.31,1,0,0,37,0,0.33,0,37,false,false,"","",false,7.9,1.1],
+["Havasu Falls",135,"Ultra photorealistic",0.1,42,6.4,0,0,1.5,0.31,1,0,0,28,0,0.33,0,28,false,false,"","",false,13.7,0.76],
+["Bản Giốc–Detian Falls",136,"Ultra photorealistic",0.1,59,30,0,0,1.5,0.31,1,0,38,59,0,0.33,38,59,false,false,"","",false,20.3,0.76],
+["Jog Falls",137,"Ultra photorealistic",-0.7,67,253,0,0,2.15,0.31,1,0,0,72,0,0.33,0,72,false,false,"","",false,11.5,1.2],
+["Tugela Falls",138,"Ultra photorealistic",1,36,6.4,0,0,1.5,0.31,1,0,0,32,0,0.33,0,32,false,false,"","",false,5.6,0.76],
+["Sutherland Falls",139,"Ultra photorealistic",-1,49,248,0,0,2.1,0.31,1,0,37,76,0,0.33,37,76,false,false,"","",false,11.4,0.76],
+["Rhine Falls",140,"Ultra photorealistic",0.3,57,6.4,0,0,1.05,0.38,1,0,0,53,0,0.33,0,53,false,false,"","",false,24,0.76],
+["Shoshone Falls",141,"Ultra photorealistic",0.1,76,65,0,0,1.5,0.31,1,0,0,54,0,0.33,0,54,false,false,"","",false,19.2,0.76],
+["Grand Canyon · The Lost Spillway",142,"Ultra photorealistic",0.9,49,60,0,0,2,0.22,1,0,0,69,0,0.33,0,69,false,false,"","",false,17.8,0.76],
+["Sahara · The Green Return",143,"Ultra photorealistic",-0.6,41,6.4,0,0,1.5,0.31,1,0,0,39,0,0.33,0,39,false,false,"","",false,10.6,0.76],
+["Giza · Nile Above the Stars",144,"Ultra photorealistic",0.1,54,6.4,0,0,1.5,0.31,1,0,0,67,0,0.33,0,67,false,false,"","",false,16.4,0.76],
+["Death Valley · Badwater Break",145,"Ultra photorealistic",0.1,26,6.4,0,0,1.5,0.24,1,0,0,35,0,0.33,0,35,false,false,"","",false,12.9,0.76],
+["Everest · The White Stair",146,"Ultra photorealistic",-1.4,38,6.4,0,0,1.5,0.31,1,0,88,46,0,0.33,88,46,false,false,"","",false,14,1.12],
+["Valles Marineris · First Rain",147,"Ultra photorealistic",0.9,41,6.4,0,0,1.5,0.31,1,0,0,52,0,0.33,0,52,false,false,"","",false,12.6,0.76],
+["Yellowstone · Sky Vent",148,"Ultra photorealistic",0.1,49,6.4,0,0,1.5,0.26,1,0,15,36,0,0.33,15,36,false,false,"","",false,9.8,0.76],
+["Antarctica · The Black Lead",149,"Ultra photorealistic",-0.8,18,6.4,0,0,1.5,0.23,1,0,0,24,0,0.33,0,24,false,false,"","",false,14.2,0.76],
+["Parhelion Survey, 1973",150,"Ultra photorealistic",0.1,21,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,7.4,0.76],
+["The All-Night Substation",151,"Ultra photorealistic",0.2,48,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,19,0.76],
+["The Lake Keeps Minutes",152,"Ultra photorealistic",-0.7,21,6.4,0,0,1.5,0.45,1,0,0,31,0,0.33,0,31,false,false,"","",false,13.9,0.76],
+["Warm Earth at Station Four",153,"Ultra photorealistic",0.2,21,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,0,0.76],
+["The Vacant Chair",154,"Ultra photorealistic",0.2,12,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,8.3,0.76],
+["Seven Names Under Water",155,"Ultra photorealistic",0.2,11,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,3.5,0.76],
+["A Vote by Firelight",156,"Ultra photorealistic",0.2,21,6.4,0,0,1.5,0.45,1,0,28,0,0,0.33,28,0,false,false,"","",false,9.6,0.76],
+["The Field Without Us",157,"Ultra photorealistic",-0.5,21,6.4,0,0,1.5,0.45,1,0,47,0,0,0.33,47,0,false,false,"","",false,4.2,0.76],
+["Windfall on Apricot Hill",158,"Comic ink",0.13,26,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,8.6,0.76],
+["The Kingfisher Road",159,"Comic ink",-0.68,26,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,16.740000000000002,0.76],
+["The Chanterelle Post",160,"Comic ink",0.3,26,6.4,0,0,1.5,0.45,1,0,35,0,0,0.33,35,0,false,false,"","",false,5.7,0.76],
+["The Carp That Swallowed Summer",161,"Comic ink",0.3,26,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,4.5,0.76],
+["The Hailstone Stair",162,"Comic ink",-1.1,26,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,12,0.76],
+["Fire in the Seed Vault",163,"Comic ink",0.3,32,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,5.8,0.76],
+["Islands of the Updraft",164,"Comic ink",0.59,26,6.4,0,0,1.81,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,8.2,0.76],
+["A Thousand Green Tomorrows",165,"Comic ink",0.13,26,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,11.2,0.76],
+["Vacancy in Flamingo Pink",166,"Ultra photorealistic",0.18,16,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,9.4,0.76],
+["Westbound on the Canal",167,"Pulse",0.23,16,6.4,0,0,1.5,0.45,1,0,0,42,0,0.33,0,42,false,false,"","",false,24,0.76],
+["Sawgrass Wiretap",168,"Ultra photorealistic",-0.92,16,6.4,0,0,1.5,0.45,1,0,61,0,0,0.33,61,0,false,false,"","",false,4.6,0.76],
+["Operator at Lock Nine",169,"Comic ink",0.22,16,6.4,0,0,1.5,0.45,1,0,0,56,0,0.33,0,56,false,false,"","",false,15.7,0.76],
+["The Bottomless Deep End",170,"Ultra photorealistic",0.57,16,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,5.6,0.76],
+["Last Call at the Spillway",171,"Pulse",0.57,16,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,16.3,0.76],
+["The Levee Burns",172,"Ultra photorealistic",0.7,16,45,0,0,1.5,0.45,1,0,21,73,0,0.33,21,73,false,false,"","",false,10.2,1.23],
+["Dial Tone at Sunrise",173,"Ultra photorealistic",0.18,16,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,8.5,0.76],
+["The Sand Clock",174,"Ultra photorealistic",0.1,6,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,13,0.76],
+["Nothing but Rings",175,"Ultra photorealistic",0.1,0,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,0,0.76],
+["The Two Operators",176,"Ultra photorealistic",0.3,44,6.4,0,0,1.5,0.45,1,0,0,50,0,0.33,0,50,false,false,"","",false,10.5,0.76],
+["Sundog Passage",177,"Ultra photorealistic",0.3,56,6.4,0,0,1.5,0.45,1,0,0,50,0,0.33,0,50,false,false,"","",false,10.5,0.76],
+["Parallax at Dam Seven",178,"Ultra photorealistic",0.3,42,6.4,0,0,1.5,0.45,1,0,0,97,0,0.33,0,97,false,false,"","",false,18.5,1.14],
+["The Aperture Opens",179,"Ultra photorealistic",0.3,56,6.4,0,0,1.5,0.45,1,0,0,50,0,0.33,0,50,false,false,"","",false,10.5,0.76],
+["Green Screen at the End of the World",180,"Ultra photorealistic",0.3,18,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,9.6,0.76],
+["Nothing on Channel Three",181,"Ultra photorealistic",0.3,15,6.4,0,0,1.5,0.45,1,0,0,17,0,0.33,0,17,false,false,"","",false,11.8,0.76],
+["Escape Key Observatory",182,"Ultra photorealistic",0.3,18,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,11.7,0.76],
+["Under the Mango Trees",183,"Ultra photorealistic",0.3,28,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,9.749999999999998,0.76],
+["Bees in the Amp",184,"Ultra photorealistic",0.3,49,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,14.9,0.76],
+["Through the Other Side",185,"Ultra photorealistic",0.3,25,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,13,0.76],
+["The Spores Have Clocks",186,"Ultra photorealistic",0.3,49,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,10.5,0.76],
+["Shallow End, 3:17 AM",187,"Ultra photorealistic",0.3,49,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,14.3,0.76],
+["Garden on the Switchboard",188,"Ultra photorealistic",0.3,49,6.4,0,0,1.5,0.45,1,0,0,46,0,0.33,0,46,false,false,"","",false,10.2,0.76],
+["Canticle for an Empty Roof",189,"Ultra photorealistic",0.3,29,6.4,0,0,1.5,0.45,1,0,0,34,0,0.33,0,34,false,false,"","",false,10.5,0.76],
+["The Choir below the Dam",190,"Ultra photorealistic",0.3,24,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,16,0.76],
+["Lanterns after Rain",191,"Ultra photorealistic",0.18,49,6.4,0,0,1.5,0.32,1,0,0,0,0,0.33,0,0,false,false,"","",false,8.64,0.76],
+["The Birds Answer First",192,"Ultra photorealistic",0.3,46,45,0,0,1.5,0.36,1,0,0,33,0,0.33,0,33,false,false,"","",false,12.43,0.76],
+["Divine Moment of Truth",193,"Ultra photorealistic",0.3,49,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,11.78,0.76],
+["Prism Tide",194,"Ultra photorealistic",0.3,21,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,11.78,0.76],
+["Folded Halo",195,"Ultra photorealistic",0.3,49,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,11.78,0.76],
+["Clear Return",196,"Ultra photorealistic",0.3,49,6.4,0,0,1.5,0.45,1,0,0,41,0,0.33,0,41,false,false,"","",false,10.8,1.08],
+["Into K-Space",197,"Ultra photorealistic",0.3,49,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,15.8,0.76],
+["Broken Orbit Club",198,"Ultra photorealistic",0.3,49,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,10,0.76],
+["The Floor Drops Out",199,"Ultra photorealistic",0.3,49,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,10.5,0.76],
+["Pale Blue Exit Sign",200,"Ultra photorealistic",0.3,49,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,9.7,0.76],
+["The Blue Inheritance",201,"Ultra photorealistic",0.3,54,6.4,0,0,1.5,0.45,1,0,52,28,0,0.33,52,28,false,false,"","",false,9.4,0.76],
+["The Drowned Choir",202,"Ultra photorealistic",0.3,48,6.4,0,0,1.5,0.45,1,0,69,36,0,0.33,69,36,false,false,"","",false,7.1,0.76],
+["A Crown for the Deep",203,"Ultra photorealistic",0.3,35,6.4,0,0,1.5,0.45,1,0,18,24,0,0.33,18,24,false,false,"","",false,11.7,0.76],
+["The Last Ferryman",204,"Ultra photorealistic",0.3,63,6.4,0,0,1.5,0.45,1,0,78,28,0,0.33,78,28,false,false,"","",false,6.1,0.76],
+["The White Causeway",205,"Ultra photorealistic",0.13,51,6.4,0,0,1.5,0.3,1,0,0,0,0,0.33,0,0,false,false,"","",false,10.9,0.76],
+["The Twin Stairways",206,"Ultra photorealistic",0.13,68,6.4,0,0,1.5,0.3,1,0,0,0,0,0.33,0,0,false,false,"","",false,13,0.76],
+["Orchid Gate",207,"Ultra photorealistic",0.13,74,6.4,0,0,1.5,0.3,1,0,0,0,0,0.33,0,0,false,false,"","",false,9.1,0.76],
+["The Flooded Ballcourt",208,"Ultra photorealistic",0.13,68,6.4,0,0,1.5,0.3,1,0,0,0,0,0.33,0,0,false,false,"","",false,13.6,0.76],
+["The Wind Gallery",209,"Ultra photorealistic",0.13,51,6.4,0,0,1.5,0.3,1,0,0,0,0,0.33,0,0,false,false,"","",false,8.3,0.76],
+["Splayed Upon the Chac Mool",210,"Ultra photorealistic",0.13,79,6.4,0,0,1.5,0.26,1,0,29,0,0,0.33,29,0,false,false,"","",false,9,0.76],
+["Mercury · Quicksilver",211,"Ultra photorealistic",0.3,9,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,9.1,0.76],
+["Venus · Sulfur Sky",212,"Ultra photorealistic",0.3,9,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,15.8,0.76],
+["Earth · The Blue Hour",213,"Ultra photorealistic",0.3,9,6.4,0,0,1.5,0.45,1,0,0,41,0,0.33,0,41,false,false,"","",false,11.6,0.76],
+["Mars · Rust Tide",214,"Ultra photorealistic",0.9,9,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,12.1,0.76],
+["Jupiter · The Turning Sea",215,"Ultra photorealistic",0.3,9,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,18.3,0.76],
+["Saturn · Between the Rings",216,"Ultra photorealistic",0.3,9,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,7.1,0.76],
+["Uranus · Sideways Light",217,"Ultra photorealistic",0.3,9,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,7.7,0.76],
+["Neptune · Eye of the Wind",218,"Ultra photorealistic",0.8,9,6.4,0,0,1.5,0.45,1,0,52,28,0,0.33,52,28,false,false,"","",false,10.7,0.76],
+["Blackwater Exchange",219,"Ultra photorealistic",0.3,47,6.4,0,0,1.5,0.45,1,0,67,62,0,0.33,67,62,true,false,"","",false,12.1,0.76],
+["Caustic Violet",220,"Ultra photorealistic",0.3,46,6.4,0,0,1.5,0.46,1,0,48,118,0,0.33,48,118,true,false,"","",false,11.3,0.76],
+["Last Watch",221,"Ultra photorealistic",0.3,44,6.4,0,0,1.5,0.45,1,0,41,59,0,0.33,41,59,true,false,"","",false,8.7,0.76],
+["Rain Debt",222,"Ultra photorealistic",0.3,51,6.4,0,0,1.5,0.45,1,0,29,111,0,0.33,29,111,true,false,"","",false,14.7,0.76],
+["The Cobalt Works",223,"Ultra photorealistic",0.3,33,6.4,0,0,1.5,0.45,1,0,48,89,0,0.33,48,89,true,false,"","",false,9.4,0.76],
+["Cloud Customs",224,"Ultra photorealistic",0.3,26,6.4,0,0,1.5,0.45,1,0,12,21,0,0.33,12,21,false,false,"","",false,11.999742857142857,0.76],
+["Reservoir of Air",225,"Ultra photorealistic",0.3,33,6.4,0,0,1.45,0.7,1,0,9,164,0,0.33,9,164,true,false,"","",false,0,0.76],
+["After Closing",226,"Ultra photorealistic",0.03,34,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,8.1,0.76],
+["Nine Steps Under",227,"Ultra photorealistic",0.03,7,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,7.8,0.76],
+["A Room for Noon",228,"Ultra photorealistic",0.03,34,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,12.8,0.76],
+["The Wrong Floor",229,"Ultra photorealistic",0.03,19,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,7.7,0.76],
+["The Other End",230,"Ultra photorealistic",0.03,34,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,1,0.76],
+["The Singing Spine",231,"Ultra photorealistic",0.12,43,6.4,0,0,1.5,0.45,1,0,52,0,0,0.33,52,0,false,false,"","",false,10.36,0.76],
+["Weld Light",232,"Ultra photorealistic",0.17,31,6.4,0,0,1.5,0.45,1,0,51,0,0,0.33,51,0,false,false,"","",false,10.12,0.76],
+["The Last Dry Dock",233,"Ultra photorealistic",0.17,31,6.4,0,0,1.5,0.45,1,0,38,0,0,0.33,38,0,false,false,"","",false,13.8,0.76],
+["Double Exposure",234,"Ultra photorealistic",0.3,54,6.4,0,0,1.5,0.45,1,0,0,57,0,0.33,0,57,false,false,"","",false,8.6,0.76],
+["Evensong on Salt",235,"Ultra photorealistic",0.3,54,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,7.9,0.76],
+["Two Days on Cinder",236,"Ultra photorealistic",0.3,54,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,6.7,0.76],
+["Three Colors of Noon",237,"Ultra photorealistic",0.3,54,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,13.4,0.76],
+["The Big Drip",238,"Comic ink",0.3,49,6.4,0,0,1.5,0.45,1,0,0,42,0,0.33,0,42,false,false,"","",false,10.2,1.1],
+["The Apricot Sea",239,"Comic ink",0.3,37,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,9.1,0.76],
+["A Quiet Appetite",240,"Comic ink",0.3,49,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,9.3,0.76],
+["The Night Crew",241,"Comic ink",0.3,37,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,10.6,0.76],
+["Water for Bones",242,"Ultra photorealistic",0.3,31,6.4,0,0,1.5,0.45,1,0,0,48,0,0.33,0,48,false,false,"","",false,8.9,1.09],
+["A Measure of Rain",243,"Ultra photorealistic",0.3,24,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,6.6,0.76],
+["The Lacquer Garden",244,"Ultra photorealistic",0.3,24,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,5.2,0.76],
+["The White Cut",245,"Ultra photorealistic",0.3,24,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,12.4,0.76],
+["Snow Above Stillwater",246,"Wet-on-wet oils",0.3,28,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,6.5,0.76],
+["Two Little Pines",247,"Wet-on-wet oils",0.3,28,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,8.7,0.76],
+["The Last Warm Light",248,"Wet-on-wet oils",0.3,28,6.4,0,0,1.5,0.45,1,0,38,0,0,0.33,38,0,false,false,"","",false,6.5,0.76],
+["A Place for the Mist",249,"Wet-on-wet oils",0.3,79,6.4,0,0,1.5,0.45,1,0,86,0,0,0.33,86,0,false,false,"","",false,5.2,0.76],
+["Parrot Patrol",250,"80s cartoon",0.3,26,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,8.5,0.76],
+["The Bronze Giant",251,"80s cartoon",0.3,41,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,11.7,0.76],
+["A Lantern in the Rain",252,"Anime",0.3,53,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,5.3,0.76],
+["Tide at Daybreak",253,"Anime",0.3,41,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,12.5,0.76],
+["The Mill Without a Key",254,"DOS adventure",0.3,17,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,7.2,0.76],
+["Customs on Europa",255,"DOS adventure",0.3,17,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,4.9,0.76],
+["First World.wrl",256,"SGI VRML",0.3,12,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,5.7,0.76],
+["Wireframe Island",257,"SGI VRML",0.3,15,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,13.5,0.76],
+["Channel 85",258,"80s CGI",0.3,11,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,7.2,0.76],
+["After the Test Card",259,"80s CGI",0.3,17,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,5,0.76],
+["The Last Bend",260,"Ultra photorealistic",0.3,22,30,0,0,1.5,0.31,1,0,0,0,0,0.33,0,0,false,false,"","",false,14.683428571428573,1.36],
+["Clear Over the Lip",261,"Ultra photorealistic",0.3,22,6.4,0,0,1.5,0.31,1,0,0,0,0,0.33,0,0,false,false,"","",false,9.655999999999999,0.76],
+["In the White Room",262,"Ultra photorealistic",0.3,19,6.4,0,0,1.5,0.27,1,0,0,0,0,0.33,0,0,false,false,"","",false,14.4,1.09],
+["The Downstream Side",263,"Ultra photorealistic",0.3,26,45,0,0,1.5,0.31,1,0,0,0,0,0.33,0,0,false,false,"","",false,13.1,1.14],
+["First Draw",264,"Ultra photorealistic",0.1,0,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,10.7,0.76],
+["Maple After Rain",265,"Ultra photorealistic",0.1,0,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,13.4,0.76],
+["Heather Honey",266,"Ultra photorealistic",0.1,0,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,11.5,0.76],
+["Blackstrap Nocturne",267,"Ultra photorealistic",0.1,0,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,12.4,0.76],
+["Before the First Road",268,"Ultra photorealistic",0.3,39,6.4,0,0,1.5,0.45,1,0,78,41,0,0.33,78,41,false,false,"","",false,8.7,0.76],
+["The Court of White Leaves",269,"Ultra photorealistic",0.3,57,6.4,0,0,1.5,0.45,1,0,68,0,0,0.33,68,0,false,false,"","",false,13.6,0.76],
+["The Drowned Forge",270,"Ultra photorealistic",0.3,74,6.4,0,0,1,0.44,1,0,48,125,0,0.33,48,125,false,false,"","",false,16.7,1.65],
+["The Oath Stones",271,"Ultra photorealistic",0.3,61,6.4,0,0,1.5,0.45,1,0,72,0,0,0.33,72,0,false,false,"","",false,10.6,0.76],
+["The Red Mountain",272,"Ultra photorealistic",-1.8,12,6.4,0,0,1.5,0.45,1,0,22,0,0,0.33,22,0,false,false,"","",false,13.6,0.76],
+["Beyond the Western Rain",273,"Ultra photorealistic",0.9,46,6.4,0,0,1.5,0.45,1,0,46,0,0,0.33,46,0,false,false,"","",false,6.3,0.76],
+["Annex D",274,"SGI VRML",0.3,16,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,13.8,0.76],
+["Temple of the Glowing Orb",275,"SGI VRML",0.3,16,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,13.8,0.76],
+["The Windmill Demo",276,"SGI VRML",0.3,16,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,13.8,0.76],
+["Towers on 28.8",277,"SGI VRML",0.3,16,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,16.1,0.76],
+["Space Two",278,"SGI VRML",0.3,16,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,15.7,0.76],
+["Please Move the Mouse",279,"Ultra photorealistic",0.3,18,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,10.4,0.76],
+["The Last Two Points",280,"Ultra photorealistic",0.3,18,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,10.4,0.76],
+["Somebody Left the Lights On",281,"Ultra photorealistic",0.3,12,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,10.4,0.76],
+["Three Windows Past Midnight",282,"Ultra photorealistic",0.3,18,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,10.4,0.76],
+["Rain on the Desktop",283,"Ultra photorealistic",0.3,11,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,12.9,0.76],
+["Phosphor Burn",284,"Ultra photorealistic",0.3,18,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,9.4,0.76],
+["Palette at the End of the Disk",285,"Ultra photorealistic",0.3,13,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,10.4,0.76],
+["Nobody at the Terminal",286,"Ultra photorealistic",0.3,12,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,10.4,0.76],
+["A Vein of Glass",287,"Ultra photorealistic",0.3,25,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,10.2,0.76],
+["Peacock Boundary",288,"Ultra photorealistic",0.3,25,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,10.2,0.76],
+["The Copper Seahorse",289,"Ultra photorealistic",0.3,25,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,10.2,0.76],
+["Keel of the Burning Ship",290,"Ultra photorealistic",0.3,25,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,10.2,0.76],
+["Three Mouths of the River",291,"Ultra photorealistic",0.3,25,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,10.2,0.76],
+["Flood Control Room",292,"Ultra photorealistic",0.3,27,50,0,0,1.5,0.45,1,0,0,0,174,0.33,0,0,false,false,"","",false,16.5,0.76],
+["Weathering Yard",293,"Ultra photorealistic",0.3,27,35,0,0,1.5,0.45,1,11.65,0,0,0,0.33,0,0,false,false,"","",false,12.3,0.76],
+["Acid Test No. 5",294,"Ultra photorealistic",0.3,27,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,12.3,0.76],
+["Chromium Test Chamber",295,"Ultra photorealistic",0.3,27,6.4,0,0,1.5,0.45,1,6.45,32,0,132,0.32,32,0,false,false,"","",false,12.3,0.76],
+["Tile Works at Dawn",296,"Ultra photorealistic",0.3,27,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,6.3,0.76],
+["Signal Check",297,"Ultra photorealistic",0.3,19,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,3.9,0.76],
+["A Voice in the Ferns",298,"Ultra photorealistic",0.3,82,6.4,0,0,2.9,0.48,1,0,0,0,0,0.33,0,0,false,false,"","",false,6.7,0.76],
+["Below the Kick",299,"Ultra photorealistic",0.3,33,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,4.1,0.76],
+["Pinprick Rain",300,"Ultra photorealistic",0.3,18,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,6.7,0.76],
+["The Colour of a Chord",301,"Ultra photorealistic",0.3,24,6.4,0,0,1.5,0.51,1,0,0,0,0,0.33,0,0,false,false,"","",false,10.1,0.76],
+["Hot Master",302,"Ultra photorealistic",0.3,46,6.4,0,0,1.5,0.45,1,0,0,61,0,0.33,0,61,false,false,"","",false,10.9,1.12],
+["One Step from the Edge",303,"Ultra photorealistic",0.3,29,6.4,0,0,1.5,0.37,1,0,0,0,0,0.33,0,0,false,false,"","",false,13.6,1.23],
+["First Light in Amber",304,"Ultra photorealistic",0.1,0,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,10.7,0.76],
+["A Pocket of Air",305,"Ultra photorealistic",0.1,0,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,13.4,0.76],
+["Liquid Negative",306,"Ultra photorealistic",0.3,49,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,10.5,0.76],
+["The Sun at Your Back",307,"Ultra photorealistic",0.3,29,45,0,0,1.5,0.37,1,0,0,0,0,0.33,0,0,false,false,"","",false,13.6,1.23],
+["Catchment",308,"Ultra photorealistic",0.3,29,6.4,0,0,1.5,0.37,1,0,0,0,0,0.33,0,0,false,false,"","",false,13.6,1.23],
+["Nickel Orchard",309,"Ultra photorealistic",0.3,17,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,10.5,0.76],
+["Twelve Places at Midnight",310,"Ultra photorealistic",0.1,18,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,11.6,0.76],
+["Quadratic Bloom",311,"Ultra photorealistic",0.3,25,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,10.2,0.76],
+["Double Rainbow All the Way",312,"Ultra photorealistic",0.3,37,6.4,0,0,1.5,0.37,1,0,0,0,0,0.33,0,0,false,false,"","",false,16,1.23],
+["The Third Red Edge",313,"Ultra photorealistic",0.3,37,6.4,0,0,1.5,0.37,1,0,0,0,0,0.33,0,0,false,false,"","",false,19.7,1.23],
+["Rain Returning to the Sea",314,"Ultra photorealistic",1.4,37,6.4,0,0,1.5,0.37,1,0,0,0,0,0.33,0,0,false,false,"","",false,21.4,1.23],
+["The White Bow",315,"Ultra photorealistic",1.1,37,6.4,0,0,1.5,0.37,1,0,46,0,0,0.33,46,0,false,false,"","",false,5.5,1.23],
+["Prism Motor",316,"Ultra photorealistic",0.3,37,6.4,0,0,1.5,0.37,1,0,0,0,0,0.33,0,0,false,false,"","",false,15.6,1.23],
+["Moon Crossing the Spray",317,"Ultra photorealistic",0.3,37,40,0,0,1.5,0.37,1,0,0,0,0,0.33,0,0,false,false,"","",false,9.3,1.23],
+["Milkweed at Noon",318,"Ultra photorealistic",0.4,28,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,12.9,0.76],
+["Pocketful of Sun",319,"Ultra photorealistic",0.3,26,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,11.3,0.76],
+["Plum Receiver",320,"Ultra photorealistic",0.3,26,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,13.5,0.76],
+["Rain on Both Sides",321,"Ultra photorealistic",0.3,36,6.4,0,0,1.5,0.45,1,0,23,0,0,0.33,23,0,false,false,"","",false,12.3,0.76],
+["The Sky Is in the Pool",322,"Ultra photorealistic",0.3,17,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,10.2,0.76],
+["The Listening Tube",323,"Ultra photorealistic",0.3,21,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,9.1,0.76],
+["A Signal in the Sleet",324,"Ultra photorealistic",0.3,21,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,14.7,0.76],
+["Blue Until Morning",325,"Ultra photorealistic",0.3,26,6.4,0,0,1.5,0.45,1,0,37,0,0,0.33,37,0,false,false,"","",false,13.2,0.76],
+["Radio at the Narrows",326,"Ultra photorealistic",0.3,39,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,14,0.76],
+["Two Signals West",327,"Ultra photorealistic",0.3,21,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,14,0.76],
+["Black on Chrome",328,"Ultra photorealistic",0.3,21,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,13.4,0.76],
+["Off Air at Dawn",329,"Ultra photorealistic",0.3,31,40,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,14,0.76],
+["Green Counterpoint",330,"Ultra photorealistic",0.3,25,45,0,0,1.5,0.35,1,0,0,0,0,0.33,0,0,false,false,"","",false,13.6,1.23],
+["The Bell in the Leaf",331,"Ultra photorealistic",0.3,25,6.4,0,0,1.5,0.35,1,0,0,0,0,0.33,0,0,false,false,"","",false,13.6,1.23],
+["The Blue Tributary",332,"Ultra photorealistic",-0.7,28,6.4,0,0,1.5,0.35,1,0,0,0,0,0.33,0,0,false,false,"","",false,18.03186857142857,1.23],
+["Carmine Returns",333,"Ultra photorealistic",0.3,25,6.4,0,0,1.5,0.35,1,0,0,0,0,0.33,0,0,false,false,"","",false,13.599999999999998,1.23],
+["Porcelain Eddy",334,"Ultra photorealistic",0.3,0,6.4,0,0,1.5,0.35,1,0,0,0,0,0.33,0,0,false,false,"","",false,13.599999999999998,1.23],
+["The Violet Bank",335,"Ultra photorealistic",0.3,25,6.4,0,0,1.5,0.35,1,0,0,0,0,0.33,0,0,false,false,"","",false,13.6,1.23],
+["The Third Shift",336,"Ultra photorealistic",0.3,12,6.4,0,0,1.5,0.35,1,0,0,0,0,0.33,0,0,false,false,"","",false,19,1.23],
+["A Scale of Ice",337,"Ultra photorealistic",0.3,25,6.4,0,0,1.5,0.35,1,0,0,0,0,0.33,0,0,false,false,"","",false,19,1.23],
+["Gold at the Outcrop",338,"Ultra photorealistic",0.3,19,6.4,0,0,1.5,0.35,1,0,0,0,0,0.33,0,0,false,false,"","",false,16.7,1.23],
+["Cedar Bank Hemp",339,"Ultra photorealistic",0.3,36,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,10.5,0.76],
+["Canopy over Basalt",340,"Ultra photorealistic",0.3,49,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,10.5,0.76],
+["The Tall Stand",341,"Ultra photorealistic",0.3,49,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,10.5,0.76],
+["Northern Lights in Bloom",342,"Ultra photorealistic",0.3,49,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,10.5,0.76],
+["Indica in the Mist",343,"Ultra photorealistic",0.3,83,6.4,0,0,1.5,0.45,1,0,58,0,0,0.33,58,0,false,false,"","",false,10.5,0.76],
+["Sativa at Sundown",344,"Ultra photorealistic",0.3,38,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,10.5,0.76],
+["Four False Suns",345,"Ultra photorealistic",0.3,17,6.4,0,0,1.5,0.45,1,0,0,17,0,0.33,0,17,false,false,"","",false,14.5,0.76],
+["Amber Downpour",346,"Ultra photorealistic",0.3,39,6.4,0,0,1.5,0.45,1,0,0,33,0,0.33,0,33,false,false,"","",false,16.4,0.76],
+["The Crossing on Nysa",347,"Ultra photorealistic",0.3,39,6.4,0,0,1.5,0.45,1,0,0,24,0,0.33,0,24,false,false,"","",false,14.7,0.76],
+["Midnight Spillway",348,"Ultra photorealistic",0.3,11,6.4,0,0,1.5,0.45,1,0,0,20,0,0.33,0,20,false,false,"","",false,10.5,0.76],
+["Coast Road FM",349,"Ultra photorealistic",0.3,11,6.4,0,0,1.5,0.45,1,0,0,20,0,0.33,0,20,false,false,"","",false,10.5,0.76],
+["Sky Circuit",350,"Ultra photorealistic",0.3,11,6.4,0,0,1.5,0.45,1,0,0,20,0,0.33,0,20,false,false,"","",false,10.5,0.76],
+["Magnetic Coast",351,"Ultra photorealistic",0.3,47,6.4,0,0,1.5,0.45,1,0,0,20,0,0.33,0,20,false,false,"","",false,10.5,0.76],
+["A Slower Signal",352,"Ultra photorealistic",0.3,29,6.4,0,0,1.5,0.45,1,0,0,20,0,0.33,0,20,false,false,"","",false,8.7,0.76],
+["Brïn Éo",353,"Ultra photorealistic",0.3,61,6.4,0,0,1.5,0.45,1,0,0,20,0,0.33,0,20,false,false,"","",false,12.1,0.76],
+["Fields of Perihelion",354,"Ultra photorealistic",0.3,37,6.4,0,0,1.5,0.45,1,0,0,20,0,0.33,0,20,false,false,"","",false,10.185714285714285,0.76],
+["Rain at Lock 92",355,"Ultra photorealistic",0.3,32,6.4,0,0,1.5,0.45,1,0,34,57,0,0.33,34,57,false,false,"","",false,13.4,0.76],
+["Half the Windows in Ancoats",356,"Ultra photorealistic",0.3,16,6.4,0,0,1.5,0.45,1,0,33,57,0,0.33,33,57,false,false,"","",false,16.4,0.76],
+["The Irwell Runs Red",357,"Ultra photorealistic",0.3,12,6.4,0,0,1.5,0.45,1,0,0,57,0,0.33,0,57,false,false,"","",false,19.433333333333334,0.76],
+["Voices Under Deansgate",358,"Ultra photorealistic",0.3,24,6.4,0,0,1.5,0.45,1,0,0,57,0,0.33,0,57,false,false,"","",false,11.5,0.76],
+["Moss on the Spillway",359,"Ultra photorealistic",0.3,29,6.4,0,0,1.5,0.45,1,0,0,57,0,0.33,0,57,false,false,"","",false,12.7,0.76],
+["The Drowned Moor",360,"Ultra photorealistic",0.3,19,45,0,0,1.5,0.45,1,0,89,57,0,0.33,89,57,false,false,"","",false,14.8,0.76],
+["Two Dawns at Longdendale",361,"Ultra photorealistic",0.3,38,6.4,0,0,1.5,0.45,1,0,0,57,0,0.33,0,57,false,false,"","",false,17.9,0.76],
+["The Offshore Hours",362,"Ultra photorealistic",0.3,42,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,11,0.76],
+["Coral Interval",363,"Ultra photorealistic",0.3,36,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,17,0.76],
+["A School of Lanterns",364,"Ultra photorealistic",0.3,26,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,11.7,0.76],
+["Slow Water Radio",365,"Ultra photorealistic",0.3,54,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,12.1,0.76],
+["The Ibis Gate",366,"Ultra photorealistic",0.12,53,6.4,0,0,1.5,0.29,1,0,0,0,0,0.33,0,0,false,false,"","",false,13.6,0.76],
+["The Fourteenth Mark",367,"Ultra photorealistic",0.12,42,6.4,0,0,1.5,0.29,1,0,0,0,0,0.33,0,0,false,false,"","",false,14.3,0.76],
+["Silver Before Breakfast",368,"Ultra photorealistic",0.3,16,6.4,0,0,1.5,0.45,1,0,110,0,0,0.33,110,0,false,false,"","",false,8,0.76],
+["Where the Pennies Went",369,"Ultra photorealistic",0.3,14,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,10,0.76],
+["Nine Tons on the One",370,"Ultra photorealistic",0.3,30,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,13,0.76],
+["The Mountain Clears Its Throat",371,"Ultra photorealistic",0.3,49,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,18,0.76],
+["The Blue Part of the Flame",372,"Ultra photorealistic",0.3,49,6.4,0,0,1.5,0.45,1,0,140,0,0,0.33,140,0,false,false,"","",false,9,0.76],
+["We Interrupt This River",373,"Ultra photorealistic",0.3,22,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,12,0.76],
+["Low Battery, High Water",374,"Ultra photorealistic",0.3,10,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,13,0.76],
+["The Sysop Breaks In",375,"Ultra photorealistic",0.3,6,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,11,0.76],
+["Postcard, Second Printing",376,"Comic ink",0.3,6,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,12,0.76],
+["Nine Hours per Frame",377,"Ultra photorealistic",0.3,8,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,13,0.76],
+["No Lifeguard on Duty",378,"Ultra photorealistic",0.3,40,6.4,0,0,1.5,0.45,1,0,60,0,0,0.33,60,0,false,false,"","",false,12,0.76],
+["A Quorum of Frogs",379,"Ultra photorealistic",0.3,14,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,8.5,0.76],
+["Macaws Hold Court",380,"Ultra photorealistic",0.3,60,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,13.6,0.76],
+["Autumn Takes the Floor",381,"Ultra photorealistic",0.3,40,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,11,0.76],
+["The Grid Came Back Green",382,"Ultra photorealistic",0.3,30,6.4,0,0,1.5,0.45,1,0,70,0,0,0.33,70,0,false,false,"","",false,13,0.76],
+["The Thaw Hasn’t Decided",383,"Ultra photorealistic",0.3,20,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,6,0.76],
+["The Only Warm Thing",384,"Ultra photorealistic",0.3,14,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,6,0.76],
+["One Thousandth of a Second",385,"Ultra photorealistic",0.3,0,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,12,0.76],
+["Turn the Glass Over",386,"Ultra photorealistic",0.3,26,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,10,0.76],
+["What the Ice Was Keeping",387,"Ultra photorealistic",0.3,30,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,12,0.76],
+["The Glass Is Falling",388,"Ultra photorealistic",0.3,30,45,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,10.5,0.76],
+["The Field Leans In",389,"Ultra photorealistic",4,60,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",true,12,0.76],
+["Thunder on Three",390,"Ultra photorealistic",1.6,80,6.4,0,0,1.5,0.45,1,0,120,0,0,0.33,120,0,false,false,"","",false,20,0.76],
+["The Second Arch",391,"Ultra photorealistic",0.3,49,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,10,0.76],
+["Sky Left on the Floor",392,"Ultra photorealistic",0.3,49,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,9,0.76],
+["A Boat on Nothing",393,"Ultra photorealistic",0.3,10,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,7,0.76],
+["High Water on Lamp Street",394,"Ultra photorealistic",0.3,15,6.4,0,0,1.5,0.45,1,0,45,0,0,0.33,45,0,false,false,"","",false,8,0.76],
+["Too Big to Notice Us",395,"Ultra photorealistic",0.3,10,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,14,0.76],
+["The Oldest Jellyfish",396,"Ultra photorealistic",0.3,10,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,7,0.76],
+["Air, With Morning in It",397,"Ultra photorealistic",0.3,50,6.4,0,0,1.5,0.45,1,0,90,0,0,0.33,90,0,false,false,"","",false,8,0.76],
+["The Low Ceiling of Morning",398,"Ultra photorealistic",0.3,24,6.4,0,0,1.5,0.45,1,0,120,0,0,0.33,120,0,false,false,"","",false,9,0.76],
+["Compass and Straightedge",399,"Ultra photorealistic",0.3,24,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,12,0.76],
+["The Gate Keeps Its Appointment",400,"Ultra photorealistic",0.3,24,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,10,0.76],
+["The Other Half of the Arch",401,"Ultra photorealistic",0.3,24,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,7,0.76],
+["Fan Vault, Unfinished",402,"Ultra photorealistic",0.3,24,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,12,0.76],
+["Flood by Appointment",403,"Ultra photorealistic",0.3,60,6.4,0,0,1.5,0.45,1,0,0,150,0,0.33,0,150,false,false,"","",false,11.081816938871834,0.76],
+["Swimming Lessons for Stones",404,"Ultra photorealistic",0.3,49,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,15,0.76],
+["The Wheel Strikes Twelve",405,"Ultra photorealistic",0.3,49,6.4,0,0,1.5,0.45,1,0,70,0,0,0.33,70,0,false,false,"","",false,22,0.76],
+["Each Skip a Lantern",406,"Ultra photorealistic",0.3,49,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,8,0.76],
+["Overtime at the Outfall",407,"Ultra photorealistic",0.3,49,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,2.8804974518731883,0.76],
+["One Red Stitch",408,"Ultra photorealistic",0.3,40,6.4,0,0,1.5,0.45,1,0,120,0,0,0.33,120,0,false,false,"","",false,5,0.76],
+["Endpapers for a Flood",409,"Ultra photorealistic",0.3,60,6.4,0,0,1.5,0.45,1,0,180,0,0,0.33,180,0,false,false,"","",false,11,0.76],
+["Rinse Until Blue",410,"Ultra photorealistic",0.3,49,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,10.5,0.76],
+["Ribbon Candy, Still Warm",411,"Ultra photorealistic",0.3,0,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,6.122387237247732,0.76],
+["Halftone Holiday",412,"Comic ink",0.3,49,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,10.5,0.76],
+["Sodium Over the Cut",413,"Ultra photorealistic",0.3,22,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,11.4,0.76],
+["No Clocks Downstairs",414,"Ultra photorealistic",0.3,14,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,9,0.76],
+["The Pier Keeps Time",415,"Ultra photorealistic",0.3,30,6.4,0,0,1.5,0.45,1,0,90,0,0,0.33,90,0,false,false,"","",false,12,0.76],
+["All the Gold Ran Out",416,"Ultra photorealistic",0.3,24,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,10,0.76],
+["The Night Has a Plug",417,"Ultra photorealistic",0.3,49,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,6,0.76],
+["The Ice Won’t Give It Back",418,"Ultra photorealistic",0.3,20,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,6,0.76],
+["Down Is Only a Habit",419,"Ultra photorealistic",0.3,49,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,12,0.76],
+["The Sun, According to Jellyfish",420,"Ultra photorealistic",0.3,49,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,9,0.76],
+["Flowers for the Blue One",421,"Ultra photorealistic",0.3,49,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,10.5,0.76],
+["Everyone You Know, in Frame",422,"Ultra photorealistic",0,6,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,5,0.76],
+["Too Close to Call It a Moon",423,"Ultra photorealistic",0,6,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,5,0.76],
+["Somebody Down There Has a Light",424,"Ultra photorealistic",0,6,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,7,0.76],
+["Check the Loop for Leaks",425,"Ultra photorealistic",0,6,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,6,0.76],
+["Five by Five",426,"Ultra photorealistic",0,6,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,5,0.76],
+["Altitude, Then Altitude Rate",427,"Ultra photorealistic",0,6,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,5,0.76],
+["Water Supply, Oxygen, One Gold Visor",428,"Ultra photorealistic",0,6,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,9,0.76],
+["Turn It Before It Burns",429,"Ultra photorealistic",0,6,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,8,0.76],
+["Photographs of the Sunlit Side",430,"Ultra photorealistic",0,6,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,7,0.76],
+["The Soup Gets a Rating",431,"Ultra photorealistic",0,6,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,14,0.76],
+["Blue Sky, Moon Still Up",432,"Ultra photorealistic",0.4,40,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,12,0.76],
+["The Moon Has a Leak",433,"Ultra photorealistic",0.3,12,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,4,0.76],
+["The River Practices Its Loops",434,"Ultra photorealistic",0.3,0,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,2.272683517706865,0.76],
+["The Leopard Is Asleep",435,"Ultra photorealistic",0.3,0,436,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,9,0.76],
+["Please Do Not Pull the Thread",436,"Ultra photorealistic",0.3,12,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,1.6,0.76],
+["The House Lights Go Down",437,"Ultra photorealistic",0.3,0,40,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,24,0.76],
+["The Pool Opens One Eye",438,"Ultra photorealistic",0.3,12,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,10.5,0.76],
+["Zebra, Very Close",439,"Ultra photorealistic",0.3,0,436,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,18,0.76],
+["Cream, No Sugar",440,"Ultra photorealistic",0.3,12,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,10.5,0.76],
+["One Wing, Folded",441,"Ultra photorealistic",0.3,12,150,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,18,0.76],
+["Something Is Standing in the Cave",442,"Ultra photorealistic",0.3,0,120,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,22,0.76],
+["Nine Minutes of Sun",443,"Ultra photorealistic",0.3,12,300,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,12,0.76],
+["Make a Wish",444,"Ultra photorealistic",0.3,0,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,3,0.76],
+["Spray Falls",445,"Ultra photorealistic",0.3,35,21,0,0,1.5,0.45,1,0,0,40,0,0.33,0,40,false,false,"","",false,11,0.76],
+["Munising Falls · Winter",446,"Ultra photorealistic",0.3,49,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,3,0.76],
+["Munising Falls",447,"Ultra photorealistic",0.3,25,22,0,0,1.5,0.45,1,0,0,45,0,0.33,0,45,false,false,"","",false,1.9,0.76],
+["Miners Falls",448,"Ultra photorealistic",0.3,60,15,0,0,1.5,0.22,1,0,0,20,0,0.33,0,20,false,false,"","",false,19,0.76],
+["Bridalveil Falls",449,"Ultra photorealistic",0.3,49,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,5,0.76],
+["Tahquamenon Falls",450,"Ultra photorealistic",0.3,50,15,0,0.5,1.5,0.45,1,0,0,45,0,0.33,0,45,false,true,45,45,false,24,0.76],
+["Mosquito Falls",451,"Ultra photorealistic",0.3,49,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,14,0.76],
+["Sable Falls",452,"Ultra photorealistic",0.3,45,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,21,0.76],
+["Chapel Falls",453,"Ultra photorealistic",0.3,30,6.4,0,0,1.5,0.45,1,0,120,0,0,0.33,120,0,false,false,"","",false,17,0.76],
+["Open All Winter",454,"Ultra photorealistic",0.3,60,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,10.5,0.76],
+["Boat Hire Closes at Six",455,"Ultra photorealistic",0.3,49,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,10.5,0.76],
+["None of Them Look Up",456,"Ultra photorealistic",0.3,49,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,16,0.76],
+["Do Not Shake the Lighthouse",457,"Ultra photorealistic",0.3,49,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,18,0.76],
+["The Other Side of the Lilies",458,"Ultra photorealistic",0.3,49,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,10.5,0.76],
+["Down in Front",459,"Ultra photorealistic",0.3,49,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,10.5,0.76],
+["Nobody Told the Poppies",460,"Ultra photorealistic",0.3,49,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,10.5,0.76],
+["The Ceiling Needs Watering",461,"Ultra photorealistic",0.3,49,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,10.5,0.76],
+["On the Rocks",462,"Ultra photorealistic",0.3,49,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,10.5,0.76],
+["The Tree Was Left On",463,"Ultra photorealistic",0.3,49,6.4,0,0,1.5,0.45,1,0,24,0,0,0.33,24,0,false,false,"","",false,10.5,0.76],
+["The Five-Second Rule",464,"Ultra photorealistic",0.3,16,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,5,0.76],
+["Someone Is Keeping Count",465,"Ultra photorealistic",0.3,49,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,20,0.76],
+["The Lights Stay On Tonight",466,"Ultra photorealistic",0.3,25,6.4,0,0,1.5,0.35,1,0,0,0,0,0.33,0,0,false,false,"","",false,13.6,1.23],
+["The Train Is on Time",467,"Ultra photorealistic",0.3,25,6.4,0,0,1.5,0.35,1,0,0,0,0,0.33,0,0,false,false,"","",false,13.6,1.23],
+["Candles for the Ice",468,"Ultra photorealistic",0.3,33,6.4,0,0,0.96,0.45,1,0,0,83,0,0.33,0,83,false,false,"","",false,10.5,0.76],
+["Nobody Lives Out Here",469,"Ultra photorealistic",-1.2,32,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,11.4,0.76],
+["Step Back, Please",470,"Ultra photorealistic",0.3,49,90,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,14,0.76],
+["Worth Its Weight",471,"Ultra photorealistic",0.3,49,60,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,14,0.76],
+["Full of Holes",472,"Ultra photorealistic",0.3,49,60,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,14,0.76],
+["Hot Tap, Cold Tap",473,"Ultra photorealistic",0.3,49,60,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,14,0.76],
+["Here It Comes",474,"Ultra photorealistic",0.3,49,60,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,14,0.76],
+["The Stone Says No",475,"Ultra photorealistic",0.3,14,60,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,10.5,0.76],
+["A Penny for the River",476,"Ultra photorealistic",0.3,14,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,10.5,0.76],
+["Still Polishing",477,"Ultra photorealistic",0.3,4,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,10.5,0.76],
+["Soft Landing",478,"Ultra photorealistic",0.3,49,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,10.5,0.76],
+["Do Not Look Up",479,"Ultra photorealistic",0.3,49,60,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,14,0.76],
+["Nothing Is Holding It Up",480,"Ultra photorealistic",0.3,49,60,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,14,0.76],
+["Small Under Tall Trees",481,"Ultra photorealistic",0.3,35,6.4,0,0,1.5,0.35,1,0,0,0,0,0.33,0,0,false,false,"","",false,13.6,1.23],
+["Sunlight, Cut to Length",482,"Ultra photorealistic",0.3,25,6.4,0,0,1.5,0.35,1,0,0,0,0,0.33,0,0,false,false,"","",false,13.6,1.23],
+["Lights That Last Three Weeks",483,"Ultra photorealistic",0.3,25,6.4,0,0,1.5,0.35,1,0,0,0,0,0.33,0,0,false,false,"","",false,13.6,1.23],
+["Snow Has a Long Way Down",484,"Ultra photorealistic",0.3,25,6.4,0,0,1.5,0.35,1,0,0,0,0,0.33,0,0,false,false,"","",false,13.6,1.23],
+["First Down to the Water",485,"Ultra photorealistic",0.3,60,6.4,0,0,1.5,0.35,1,0,60,0,0,0.33,60,0,false,false,"","",false,13.6,1.23],
+["Every Drop Takes the Long Way",486,"Ultra photorealistic",0.3,25,6.4,0,0,1.5,0.35,1,0,0,0,0,0.33,0,0,false,false,"","",false,13.6,1.23],
+["Not One of Them Slouches",487,"Ultra photorealistic",0.3,25,6.4,0,0,1.5,0.35,1,0,0,0,0,0.33,0,0,false,false,"","",false,13.6,1.23],
+["The Palms Bow First",488,"Ultra photorealistic",4,60,6.4,0,0,1.5,0.35,1,0,0,0,0,0.33,0,0,false,false,"","",false,13.6,1.23],
+["Somebody Upholstered the Rocks",489,"Ultra photorealistic",0.3,45,6.4,0,0,1.5,0.35,1,0,0,0,0,0.33,0,0,false,false,"","",false,13.6,1.23],
+["Still Deciding About You",490,"Ultra photorealistic",0.3,25,6.4,0,0,1.5,0.35,1,0,0,0,0,0.33,0,0,false,false,"","",false,13.6,1.23],
+["Nobody Planted the Poppies",491,"Ultra photorealistic",0.3,0,10.3,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,6,0.76],
+["It Brings Its Own Light",492,"Ultra photorealistic",0.3,0,14,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,5,0.76],
+["Three Streams Before Dark",493,"Ultra photorealistic",0.3,0,18.3,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,11,0.76],
+["Straight Down the Green Wall",494,"Ultra photorealistic",0.3,26,84,0.4,0.5,1.5,0.45,1,0,0,26,0,0.33,0,26,false,true,26,26,false,9,0.3],
+["The Sun Stays on the Rim",495,"Ultra photorealistic",0.3,30,65.5,0,0.46,1.5,0.45,1,0,0,30,0,0.33,0,30,false,true,30,30,false,4.5,0.76],
+["The Cliff Is Still Warm",496,"Ultra photorealistic",0.3,49,93,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,2.6,0.76],
+["The Swifts Sleep Behind It",497,"Ultra photorealistic",0.3,60,226,0.7,0.9,1.5,0.45,1,0,0,50,0,0.33,0,50,false,true,50,50,false,20,0.2],
+["The Beacon Holds Its Breath",498,"Anime",0.3,83,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,4.3,0.76],
+["A Sliver of Cyan",499,"Ultra photorealistic",0.3,32,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,13.9,0.76],
+["Bellows Below the Falls",500,"Ultra photorealistic",0.3,42,6.4,0,0,1.5,0.45,1,0,55,95,0,0.33,55,95,false,false,"","",false,12.3,0.76],
+["Through the Spokes",501,"Ultra photorealistic",0.3,65,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,15.5,0.76],
+["The Red Comes Back",502,"Ultra photorealistic",1.1,44,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,8.4,0.76],
+["Check In at the Weir",503,"Ultra photorealistic",0.1,29,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,6.857142857142857,0.76],
+["Room With an Aqueduct",504,"Ultra photorealistic",0.1,29,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,6.857142857142857,0.76],
+["The Canal Goes Indoors",505,"Ultra photorealistic",0.1,29,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,6.857142857142857,0.76],
+["Fluorescent Headwaters",506,"Ultra photorealistic",0.1,29,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,6.857142857142857,0.76],
+["Night Gate Seven",507,"Ultra photorealistic",0.1,29,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,9.214285714285714,0.76],
+["First Shift at the Baths",508,"Ultra photorealistic",0.1,29,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,6.857142857142857,0.76],
+["Milk Teeth",509,"Ultra photorealistic",0.1,15,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,6.4,0.76],
+["Pinholes in the Cream",510,"Ultra photorealistic",0.1,15,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,6.4,0.76],
+["Pepper in the Pink",511,"Ultra photorealistic",0.1,15,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,6.4,0.76],
+["The Rose Quarry",512,"Ultra photorealistic",0.1,15,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,6.4,0.76],
+["The Green Vault",513,"Ultra photorealistic",0.1,15,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,5.3,0.76],
+["The Pool Signs Its Name",514,"Ultra photorealistic",0.1,15,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,5.3,0.76],
+["A Wave Set in Stone",515,"Ultra photorealistic",0.1,15,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,5.3,0.76],
+["The Blue Keyhole",516,"Ultra photorealistic",0.1,15,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,5.3,0.76],
+["Before the Footprints",517,"Ultra photorealistic",0.1,9,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,5.6,0.76],
+["Each Grain Casts a Shadow",518,"Ultra photorealistic",0.1,9,6.4,0,0,1.5,0.45,1,0,0,0,0,0.33,0,0,false,false,"","",false,5.6,0.76]
+]</script>
+<script type="application/json" id="control-data">[
+["key","label","group","jump","indexed_path","other_paths","default","unit","min","max"],
+["wind","Crosswind","Weather","Local Forecast","Apps › Local Forecast","","0.3","m/s","-4","4"],
+["gust","Gust strength","Weather","Local Forecast","Apps › Local Forecast","","0.42","×","0","2"],
+["gustPeriod","Gust period","Weather","Local Forecast","Apps › Local Forecast","","9","s","0.5","36"],
+["breeze","Sway speed","Weather","Local Forecast","Apps › Local Forecast","","0.76","×","0","4"],
+["mist","Mist density","Weather","Local Forecast","Apps › Local Forecast","","49","%","0","200"],
+["mistDrift","Mist drift","Weather","Local Forecast","Apps › Local Forecast","","0.9","×","0","3"],
+["haze","Atmosphere","Weather","Local Forecast","Apps › Local Forecast","","1","×","0","2"],
+["airTemp","Air temperature","Weather","Icicle","World › Ice waterfall","Apps › Icicle | Apps › Local Forecast","-12","°C","-55","35"],
+["weather","Weather","Weather","Local Forecast","Apps › Local Forecast","","Clear","","",""],
+["weatherCycle","Repeat storm","Weather","Local Forecast","Apps › Local Forecast","","False","","",""],
+["seasonStrength","Seasonal runoff","Weather","Explorer","Fluid › Pool & shoreline","","0","%","0","100"],
+["seasonLength","Year length","Weather","Explorer","Fluid › Pool & shoreline","","120","s","12","600"],
+["stormRise","Build","Weather","Local Forecast","Apps › Local Forecast","","60","s","1","1800"],
+["stormHold","Peak","Weather","Local Forecast","Apps › Local Forecast","","120","s","0","3600"],
+["stormClear","Clear","Weather","Local Forecast","Apps › Local Forecast","","90","s","1","1800"],
+["stormBreak","Dry interval","Weather","Local Forecast","Apps › Local Forecast","","330","s","0","7200"],
+["stormPhase","Cycle offset","Weather","Local Forecast","Apps › Local Forecast","","6","%","0","100"],
+["stormClouds","Storm clouds","Weather","Local Forecast","Apps › Local Forecast","","80","%","0","100"],
+["snowCover","Settled snow","Weather","Local Forecast","Apps › Local Forecast","","55","%","0","100"],
+["rain","Intensity","Weather","Local Forecast","Apps › Local Forecast","","58","%","0","100"],
+["slant","Side drift","Weather","Local Forecast","Apps › Local Forecast","","1.5","m/s","-18","18"],
+["fallSpeed","Fall speed","Weather","Local Forecast","Apps › Local Forecast","","1","×","0.1","3"],
+["flakes","Particle size","Weather","Local Forecast","Apps › Local Forecast","","1","×","0.25","3"],
+["fluff","Fluffiness","Weather","Local Forecast","Apps › Local Forecast","","65","%","0","100"],
+["lightning","Lightning","Weather","Local Forecast","Apps › Local Forecast","","0","%","0","100"],
+["wetness","Wetness","Weather","Local Forecast","Apps › Local Forecast","","85","%","0","100"],
+["bearing","Wind bearing","Gust front","Explorer","Motion › Plant movement","","22","°","-180","180"],
+["windScale","Gust width","Gust front","Explorer","Motion › Plant movement","","4.6","m","0.2","25"],
+["sway","Wind sway","Gust front","Explorer","Motion › Plant movement","","0.85","×","0","2"],
+["flutter","Leaf flutter","Gust front","Explorer","Motion › Plant movement","","0.52","×","0","2"],
+["moteWind","Particle wind","Particle air","DRYFT","Apps › DRYFT","","1","×","0","3"],
+["moteTurbulence","Air eddies","Particle air","DRYFT","Apps › DRYFT","","1","×","0","3"],
+["moteSeed","Particle seed","Particle air","DRYFT","Apps › DRYFT","","32","","0","999"],
+["impactMist","Waterfall mist","Impact billows","DRYFT","Apps › DRYFT","","0","","0","240"],
+["mistRise","Mist lift","Impact billows","DRYFT","Apps › DRYFT","","1.5","m/s","0","5"],
+["mistFan","Mist fan","Impact billows","DRYFT","Apps › DRYFT","","1","m/s","0","3"],
+["mistLife","Mist lifetime","Impact billows","DRYFT","Apps › DRYFT","","2.4","s","0.15","7"],
+["mistTwist","Mist curl","Impact billows","DRYFT","Apps › DRYFT","","0.8","rad/s","-3","3"],
+["mistSize","Mist radius","Impact billows","DRYFT","Apps › DRYFT","","0.6","m","0.05","2.5"],
+["mistAspect","Mist aspect","Impact billows","DRYFT","Apps › DRYFT","","1","×","0.15","3"],
+["mistSoftness","Mist softness","Impact billows","DRYFT","Apps › DRYFT","","1","×","0.1","2"],
+["mistOpacity","Mist opacity","Impact billows","DRYFT","Apps › DRYFT","","0.45","","0","1"],
+["groundFog","Ground fog","Ground bank","DRYFT","Apps › DRYFT","","0","","0","180"],
+["fogX","Fog center X","Ground bank","DRYFT","Apps › DRYFT","","0","m","-12","12"],
+["fogZ","Fog center Z","Ground bank","DRYFT","Apps › DRYFT","","3.8","m","-6","14"],
+["fogRadius","Fog radius","Ground bank","DRYFT","Apps › DRYFT","","4","m","0.5","12"],
+["fogHeight","Fog height","Ground bank","DRYFT","Apps › DRYFT","","0.36","m","0.05","5"],
+["fogSize","Fog wisp width","Ground bank","DRYFT","Apps › DRYFT","","1.25","m","0.1","3.5"],
+["fogDepth","Fog thickness","Ground bank","DRYFT","Apps › DRYFT","","0.45","m","0.05","2.5"],
+["fogSpeed","Fog evolution","Ground bank","DRYFT","Apps › DRYFT","","0.75","×","0","3"],
+["fogOpacity","Fog opacity","Ground bank","DRYFT","Apps › DRYFT","","0.48","","0","1"],
+["realPlume","Rising plume","Photographic mist","Explorer","Fluid › Real falls › Mist","","0","×","0","2"],
+["realVeil","Shed mist","Photographic mist","Explorer","Fluid › Real falls › Mist","","0","×","0","2"],
+["realPuffs","Mist puffs","Photographic mist","Explorer","Fluid › Real falls › Mist","","0.6","×","0","1"],
+["realGlow","Drop glow","Photographic mist","Explorer","Fluid › Real falls › Mist","","0","×","0","1"],
+["realHeight","Height to suggest","Photographic mist","Stacks","Fluid › Real falls","Apps › Stacks","6.4","m","6.4","500"],
+["realPace","True fall time","Photographic mist","Stacks","Fluid › Real falls","Apps › Stacks","0","×","0","1"],
+["plumeDensity","Mist opacity","Rebound and foam","WHITEWATER","Fluid › Whitewater › Rebound spray","Apps › WHITEWATER","0.76","×","0","2"],
+["plumeHeight","Plume height","Rebound and foam","WHITEWATER","Fluid › Whitewater › Impact & plume","Apps › WHITEWATER","1.09","×","0","3"],
+["plumeSpread","Plume spread","Rebound and foam","WHITEWATER","Fluid › Whitewater › Impact & plume","Apps › WHITEWATER","1","×","0.05","2.5"],
+["impactWidth","Impact depth","Rebound and foam","WHITEWATER","Fluid › Whitewater › Impact & plume","Apps › WHITEWATER","1","×","0.2","3"],
+["toeLift","Return spray","Rebound and foam","WHITEWATER","Fluid › Whitewater › Rebound spray","Apps › WHITEWATER","0.89","×","0","2"],
+["toeReach","Splash reach","Rebound and foam","WHITEWATER","Fluid › Whitewater › Rebound spray","Apps › WHITEWATER","1","×","0.1","2.4"],
+["sprayGrain","Spray fineness","Rebound and foam","WHITEWATER","Fluid › Whitewater › Rebound spray","Apps › WHITEWATER","0.56","","0","1"],
+["rockSpray","Rock spray","Rebound and foam","WHITEWATER","Fluid › Whitewater › Rebound spray","Apps › WHITEWATER","0","×","0","2"],
+["impactSurge","Plunge surge","Rebound and foam","WHITEWATER","Fluid › Whitewater › Pooling foam","Apps › WHITEWATER","0.71","×","0","1.6"],
+["crestRoll","Crest roll","Rebound and foam","WHITEWATER","Fluid › Whitewater › Crest & light","Apps › WHITEWATER","0.54","×","0","1.6"],
+["crestClarity","Clear lip","Rebound and foam","WHITEWATER","Fluid › Whitewater › Crest & light","Apps › WHITEWATER | Apps › Walker House","0.69","","0","1"],
+["crestGlint","Crest glints","Rebound and foam","WHITEWATER","Fluid › Whitewater › Crest & light","Apps › WHITEWATER","0.73","×","0","2"],
+["foamImpact","Impact fabric","Rebound and foam","Foam","Fluid › Whitewater › Foam boundaries","Apps › Foam","1","×","0","2"],
+["airPockets","Air pockets","Rebound and foam","WHITEWATER","Fluid › Whitewater","Apps › WHITEWATER","0.91","×","0","2"],
+["flow","Flow rate","Water and obstacles","Waterfall Designer","Apps › Waterfall Designer","Apps › HEADWORKS","10.5","m³/s","0","24"],
+["worksEnabled","HEADWORKS","Water and obstacles","HEADWORKS","Apps › HEADWORKS","","False","","",""],
+["worksGate","Gate opening","Water and obstacles","HEADWORKS","Apps › HEADWORKS","","1.65","m","0","2.2"],
+["freeze","Frozen fraction","Water and obstacles","Icicle","World › Ice waterfall","Apps › Icicle","0","%","0","100"],
+["liquid","Liquid","Water and obstacles","Liquid Love","Fluid","Apps › Liquid Love","Water","","",""],
+["gravity","Gravity","Water and obstacles","Skip","Fluid › Rock skipping › Release & spray","Fluid › Hydrodynamics | World | Apps › Skip | Apps › Drop","9.81","m/s²","0.5","25"],
+["fallDirection","Fall direction","Water and obstacles","Waterfall Designer","Apps › Waterfall Designer","","1","×","-2","2"],
+["fallDelay","Travel delay","Water and obstacles","Waterfall Designer","Apps › Waterfall Designer","","0.79","","0","1"],
+["lip","Lip width","Water and obstacles","Waterfall Designer","Apps › Waterfall Designer","","1.05","×","0.2","1.7"],
+["lipRocks","Lip rocks","Water and obstacles","Waterfall Designer","Apps › Waterfall Designer","","0","%","0","100"],
+["lipFoam","Lip foam","Water and obstacles","Waterfall Designer","Apps › Waterfall Designer","","100","%","0","200"],
+["lipPlan","Lip layout","Water and obstacles","Waterfall Designer","Apps › Waterfall Designer","","","","",""],
+["turbulence","Jet turbulence","Water and obstacles","Hydrodynamics","Fluid › Upstream river","Fluid › Hydrodynamics | Apps › Hydrodynamics","1","×","0","2.5"],
+["breakup","Breakup","Water and obstacles","Waterfall Designer","Apps › Waterfall Designer","","1.09","×","0","2"],
+["reach","Lip projection","Water and obstacles","Waterfall Designer","Apps › Waterfall Designer","","1","×","0.3","2"],
+["pulse","Envelope depth","Water and obstacles","Waterfall Designer","Apps › Waterfall Designer","","16","%","0","100"],
+["riverSpeed","Feed velocity","Water and obstacles","Upstream River","Fluid › Upstream river","Apps › Upstream River","1","×","0","2.5"],
+["riverVelocity","River speed","Water and obstacles","Upstream River","Fluid › Upstream river","Apps › Upstream River","1.2","m/s","0","8"],
+["viscosity","Viscosity","Water and obstacles","Liquid Love","Apps › Liquid Love","Apps › Caldera | Apps › Walker House","1","mPa·s","0.1","20000"],
+["tension","Surface tension","Water and obstacles","TENSION","Apps › TENSION","Apps › Liquid Love | Apps › Gallium","72","mN/m","1","500"],
+["density","Density","Water and obstacles","Liquid Love","Apps › Liquid Love","","997","kg/m³","100","15000"],
+["realLight","White water","Water in flight","Explorer","Fluid › Real falls","","0","×","0","1"],
+["realAir","Trapped air","Water in flight","Explorer","Fluid › Real falls › Falling water","","1","×","0.1","4"],
+["realGaps","Open columns","Water in flight","Explorer","Fluid › Real falls › Falling water","","0","×","0","1"],
+["realClumps","Falling clumps","Water in flight","Explorer","Fluid › Real falls › Falling water","","0","×","0","1"],
+["realCoarsen","Strand growth","Water in flight","Explorer","Fluid › Real falls › Falling water","","0","×","0","2"],
+["realSurges","Surges","Water in flight","Stacks","Fluid › Real falls › Surges","Apps › Stacks","0","×","0","1"],
+["jetBulk","Curtain depth","Water in flight","Explorer","Fluid › Falling water","","1","×","0","2.4"],
+["jetToe","Impact fan","Water in flight","Explorer","Fluid › Falling water › Airborne water","","1","×","0","2.4"],
+["jetSun","Sunlit spray","Water in flight","Explorer","Fluid › Falling water › Airborne water","","1","×","0","3"],
+["jetLaunch","Critical flow","Water in flight","Explorer","Fluid › Falling water","","0","%","0","100"],
+["jetTransport","Pulse definition","Water in flight","Explorer","Fluid › Falling water","","0.89","","0","1"],
+["jetFeed","Sheet contraction","Water in flight","Explorer","Fluid › Falling water","","0.66","","0","1"],
+["jetAir","Air spread","Water in flight","Explorer","Fluid › Falling water","","24","mm/m","0","90"],
+["jetRibs","Lip channels","Water in flight","Explorer","Fluid › Falling water › Crest & edges","","0.68","×","0","1.6"],
+["jetFold","Crest relief","Water in flight","Explorer","Fluid › Falling water › Crest & edges","","0.66","×","0","1.5"],
+["jetTear","Frayed edges","Water in flight","Explorer","Fluid › Falling water › Crest & edges","","0.77","×","0","1.5"],
+["jetGlint","Surface facets","Water in flight","Explorer","Fluid › Falling water › Light in the sheet","","0.73","×","0","1.5"],
+["jetScatter","Backlit foam","Water in flight","Explorer","Fluid › Falling water › Light in the sheet","","0.78","×","0","2"],
+["jetGranules","Bubble detail","Water in flight","Explorer","Fluid › Falling water › Light in the sheet","","0.74","×","0","1.8"],
+["jetDrag","Spray drag","Water in flight","Explorer","Fluid › Falling water › Airborne water","","1","×","0","3"],
+["jetTail","Spray trails","Water in flight","Explorer","Fluid › Falling water › Airborne water","","0.58","×","0","2"],
+["jetVeil","Impact veil","Water in flight","Explorer","Fluid › Falling water › Airborne water","","0.81","×","0","2"],
+["spray","Spray","Spray and drops","Splash","Fluid › Splash patterns","Fluid › Spray & droplets | Apps › Splash","85","%","0","200"],
+["jetSpray","Spray amount","Spray and drops","Waterfall Designer","Apps › Waterfall Designer","","0","%","0","100"],
+["dropMin","Fine radius","Spray and drops","Droplets","Apps › Droplets","","5","mm","0.1","10"],
+["dropMax","Coarse radius","Spray and drops","Droplets","Apps › Gallium","Apps › Droplets","22","mm","10","65"],
+["dropBias","Size exponent","Spray and drops","Droplets","Apps › Gallium","Apps › Droplets","2","","0.2","8"],
+["burstArc","Spray arc","Spray and drops","Splash","Fluid › Splash patterns","Apps › Splash","360","°","1","360"],
+["burstYaw","Spray bearing","Spray and drops","Splash","Fluid › Splash patterns","Apps › Splash","0","°","-180","180"],
+["gasPressure","Air pressure","Pressure and boiling","Explorer","Fluid › Pressure & flight","","101325","Pa","0.01","101325"],
+["jetTemp","Water at the lip","Pressure and boiling","Explorer","Fluid › Pressure & flight","","14","°C","0","50"],
+["skinDepth","Exposed film","Pressure and boiling","Explorer","Fluid › Pressure & flight","","1","mm","0.1","20"],
+["escapeRate","Vapour escape","Pressure and boiling","Explorer","Fluid › Pressure & flight","","6","%","0","100"],
+["boilAway","Boils away","Pressure and boiling","Explorer","Fluid › Pressure & flight","","0","×","0","1"],
+["boilLevel","Boiled off by","Pressure and boiling","Explorer","Fluid › Pressure & flight","","0.5","","0.2","0.95"],
+["boilBank","Fog bank size","Pressure and boiling","Explorer","Fluid › Pressure & flight","","1","×","0.3","2"],
+["fanPower","Wind machine","Artificial fog and fan","Explorer","Motion › Wind & fog machines","","0","m/s","0","32"],
+["fanX","Fan X","Artificial fog and fan","Explorer","Motion › Wind & fog machines › Position the fan","","-4","m","-14","14"],
+["fanY","Fan height","Artificial fog and fan","Explorer","Motion › Wind & fog machines › Position the fan","","1.8","m","0","14"],
+["fanZ","Fan Z","Artificial fog and fan","Explorer","Motion › Wind & fog machines › Position the fan","","1","m","-12","20"],
+["fanYaw","Fan direction","Artificial fog and fan","Explorer","Motion › Wind & fog machines › Position the fan","","0","°","-180","180"],
+["fanTilt","Fan tilt","Artificial fog and fan","Explorer","Motion › Wind & fog machines › Position the fan","","6","°","-85","85"],
+["fanLength","Throw distance","Artificial fog and fan","Explorer","Motion › Wind & fog machines › Position the fan","","10","m","0.25","32"],
+["fanRadius","Fan radius","Artificial fog and fan","Explorer","Motion › Wind & fog machines › Position the fan","","0.9","m","0.05","6"],
+["fanSpread","Air cone","Artificial fog and fan","Explorer","Motion › Wind & fog machines › Position the fan","","16","°","0","55"],
+["fanPulse","Fan pulse","Artificial fog and fan","Explorer","Motion › Wind & fog machines › Position the fan","","0.28","","0","1"],
+["fanHz","Gust frequency","Artificial fog and fan","Explorer","Motion › Wind & fog machines › Position the fan","","0.34","Hz","0","8"],
+["fogClouds","Fog machine","Artificial fog and fan","Explorer","Motion › Wind & fog machines","","0","","0","2048"],
+["fogJetX","Nozzle X","Artificial fog and fan","Explorer","Motion › Wind & fog machines › Fog nozzle","","-3","m","-14","14"],
+["fogJetY","Nozzle height","Artificial fog and fan","Explorer","Motion › Wind & fog machines › Fog nozzle","","0.36","m","0","14"],
+["fogJetZ","Nozzle Z","Artificial fog and fan","Explorer","Motion › Wind & fog machines › Fog nozzle","","-0.44","m","-12","20"],
+["fogYaw","Fog direction","Artificial fog and fan","Explorer","Motion › Wind & fog machines › Fog nozzle","","0","°","-180","180"],
+["fogTilt","Fog tilt","Artificial fog and fan","Explorer","Motion › Wind & fog machines › Fog nozzle","","2","°","-85","85"],
+["fogJetSpeed","Fog launch","Artificial fog and fan","Explorer","Motion › Wind & fog machines › Fog nozzle","","2.65","m/s","0","14"],
+["fogJetLife","Fog hang time","Artificial fog and fan","Explorer","Motion › Wind & fog machines › Fog nozzle","","4.4","s","0.2","15"],
+["fogLift","Fog buoyancy","Artificial fog and fan","Explorer","Motion › Wind & fog machines › Fog nozzle","","0.13","m/s","-0.7","2"],
+["fogSpread","Plume width","Artificial fog and fan","Explorer","Motion › Wind & fog machines › Fog nozzle","","0.48","m/s","0","3"],
+["fogExpansion","Billow size","Artificial fog and fan","Explorer","Motion › Wind & fog machines › Fog nozzle","","0.66","m","0.03","2.2"],
+["fogJetOpacity","Fog output","Artificial fog and fan","Explorer","Motion › Wind & fog machines › Pulse & color","","0.33","×","0","2"],
+["fogHz","Fog cycle","Artificial fog and fan","Explorer","Motion › Wind & fog machines › Pulse & color","","0.37","Hz","0","6"],
+["fogDuty","Fog duty","Artificial fog and fan","Explorer","Motion › Wind & fog machines › Pulse & color","","0.68","","0.04","1"],
+["fogTint","Vapor hue","Artificial fog and fan","Explorer","Motion › Wind & fog machines › Pulse & color","","204","°","0","360"],
+["fogColor","Vapor color","Artificial fog and fan","Explorer","Motion › Wind & fog machines › Pulse & color","","0.18","","0","1"],
+["fogLamp","Vapor glow","Artificial fog and fan","Explorer","Motion › Wind & fog machines › Pulse & color","","0.26","×","0","4"],
+["cityBasin","Suspended basin","Other sources","Explorer","World › Neon Runoff › Sky city & weathering","","0","m","0","8"],
+["citySluice","Sluice clearance","Other sources","Explorer","World › Neon Runoff › Skyline & canals","","0","m","0","3"],
+["outfallCount","Drain outlets","Other sources","Explorer","World › Neon Runoff","","0","","0","8"],
+["outfallFlow","Drain flow","Other sources","Explorer","World › Neon Runoff › Skyline & canals","","1","×","0","2.5"],
+["frontMist","Mist at the foot","Other sources","Explorer","World › Ice front","","0.5","×","0","1"],
+["skipMist","Stone spray","Other sources","Skip","Fluid › Rock skipping › Release & spray","Fluid › Stones & balls | Apps › Skip","1","×","0","3"],
+["tideSpray","Paddle spray","Other sources","Explorer","World › Waterfront › Tide mill","","0","%","0","100"],
+["steam","Steam","Other sources","Campfire","World › Steam & cooling","World › Campfire & steam › Water & steam | Apps › Campfire","105","%","0","200"],
+["steamDrift","Wind coupling","Other sources","Campfire","World › Steam & cooling","Apps › Campfire","0.8","×","0","2"],
+["look","Texture mode","Regional haze and looks","Textures","Apps › Textures","","Ultra photorealistic","","",""],
+["veil","Ground haze","Regional haze and looks","Textures","Apps › Textures","","1","×","0","2"],
+["redwoodFog","Forest fog","Regional haze and looks","OLD GROWTH","World › Redwoods › Forest floor & fog","Apps › OLD GROWTH","0.5","×","0","1"],
+["cityFog","District haze","Regional haze and looks","Explorer","World › Neon Runoff › Sky city & weathering","","0.45","×","0","2"],
+["cityFogHue","District haze hue","Regional haze and looks","Explorer","World › Neon Runoff › Sky city & weathering","","225","°","0","360"],
+["aerialHaze","Horizon haze","Regional haze and looks","SKYYB0X1000","Apps › SKYYB0X1000","","0","×","0","3"],
+["hazeAltitude","Haze height","Regional haze and looks","SKYYB0X1000","Apps › SKYYB0X1000","","14","°","1","80"],
+["hazeClouds","Cloud banks","Regional haze and looks","SKYYB0X1000","Apps › SKYYB0X1000","","0","×","0","2"],
+["guildMist","Draw fog","Regional haze and looks","Textures","Apps › Textures","","0.47","","0","2"],
+["hallMist","Gallery haze","Regional haze and looks","Liminal Spaces","Apps › Liminal Spaces","","0.23","×","0","2"],
+["brushFog","Valley mist","Regional haze and looks","Textures","Apps › Textures","","0.34","","0","1"],
+["n64Fog","Distance fog","Regional haze and looks","Textures","Apps › Textures","","0.74","","0","3"],
+["vrFog","Viewer fog","Regional haze and looks","Textures","Apps › Textures","","0.24","","0","1"],
+["bowTravel","Mist drift","Light and rainbows","Explorer","Fluid › Water light & rainbows › Mist placement","","0.24","m/s","-3","3"],
+["bowDiameter","Mist drop diameter","Light and rainbows","Explorer","Fluid › Water light & rainbows › Drop spectrum","","0.65","mm","0.035","2.6"],
+["bowVeil","Rainbow mist","Light and rainbows","Explorer","Fluid › Water light & rainbows › Spray rainbows","","0","×","0","3"],
+["bowScatter","Mist size variation","Light and rainbows","Explorer","Fluid › Water light & rainbows › Drop spectrum","","0.42","","0","1"],
+["bowGain","Spray rainbow","Light and rainbows","Explorer","Fluid › Water light & rainbows › Spray rainbows","","0.65","×","0","6"],
+["lampMist","Light in mist","Light and rainbows","Beamz","Apps › Beamz","","0","×","0","4"],
+["beamFog","Light diffusion in water","Light and rainbows","Beamz","Apps › Beamz","","1","×","0","4"],
+["moonBeamMist","Moonlit mist","Light and rainbows","Moonbeamz","Apps › Moonbeamz","","0","×","0","4"],
+["sprayLight","Spray translucency","Light and rainbows","Explorer","Render › Translucency & glow","","0.85","×","0","2"],
+["sprayThickness","Optical thickness","Light and rainbows","Explorer","Render › Translucency & glow","","1","×","0","2"],
+["sprayFilter","Spray stability","Light and rainbows","Explorer","Render › Motion detail","","0.78","","0","1"],
+["bowX","Cloud across","Light and rainbows","Explorer","Fluid › Water light & rainbows › Mist placement","","-0.5","m","-20","20"],
+["bowLift","Cloud height","Light and rainbows","Explorer","Fluid › Water light & rainbows › Mist placement","","2.5","m","0","28"],
+["bowZ","Cloud reach","Light and rainbows","Explorer","Fluid › Water light & rainbows › Mist placement","","1.5","m","-18","22"],
+["bowSpan","Cloud width","Light and rainbows","Explorer","Fluid › Water light & rainbows › Mist placement","","7.5","m","0.25","60"],
+["bowHeight","Cloud thickness","Light and rainbows","Explorer","Fluid › Water light & rainbows › Mist placement","","4.5","m","0.25","35"],
+["bowDepth","Cloud depth","Light and rainbows","Explorer","Fluid › Water light & rainbows › Mist placement","","3.6","m","0.25","32"],
+["bowPatch","Mist gaps","Light and rainbows","Explorer","Fluid › Water light & rainbows › Mist placement","","0.44","","0","1"],
+["bowRain","Rain curtain","Light and rainbows","Explorer","Fluid › Water light & rainbows › Mist placement","","0.52","×","0","2"]
+]</script>
+<!-- END SNAPSHOTS -->
+  <script>
+    function records(id) {
+      const [keys, ...rows] = JSON.parse(document.getElementById(id).textContent)
+      return rows.map((values) => Object.fromEntries(keys.map((key, i) => [key, values[i]])))
+    }
+    const scenes = records('preset-data')
+    const controls = records('control-data')
+    const el = (id) => document.getElementById(id)
+    const add = (node, tag, text) => {
+      const child = document.createElement(tag)
+      child.textContent = text
+      node.append(child)
+      return child
+    }
+    const fmt = (v) => Number(v.toFixed(2)).toString(),
+      signed = (v) => (v > 0 ? '+' : '') + v.toFixed(2).replace('-', '−')
+    const line = (label, value, detail) => {
+      const r = add(el('sources'), 'div', '')
+      r.className = 'line'
+      add(r, 'span', label)
+      add(r, 'span', value).className = 'val'
+      add(r, 'p', detail)
+    }
+    let scene
+    function selectScene(index) {
+      scene = scenes[index]
+      const s = scene
+      el('scene').value = String(s.idx)
+      for (const b of el('picks').children)
+        b.setAttribute('aria-pressed', String(b.dataset.idx === String(index)))
+      el('name').textContent = s.name
+      el('mode').textContent = s.tested ? 'Settings + command check' : 'Preset settings'
+      el('look').textContent = s.look
+      el('sources').replaceChildren()
+      line(
+        'Bend and sheet',
+        'No crest meter',
+        'Designer controls lip rocks and foam. Detached droplets can start here. A white edge alone cannot tell you where a cloud formed.',
+      )
+      line(
+        'Weather · Mist density',
+        s.mist + '%',
+        s.weatherCycle
+          ? 'Storm repeats. The live value can change.'
+          : 'Local Forecast scales distance scattering and photographic mist.',
+      )
+      line(
+        'Real falls · Rising plume',
+        s.realPlume + '×',
+        'Fluid › Real falls › Mist. Shed mist is ' +
+          s.realVeil +
+          '×. WHITEWATER’s Mist opacity is ' +
+          s.plumeDensity +
+          '×.',
+      )
+      line(
+        'DRYFT · Impact mist',
+        s.impact + ' billows',
+        s.outlet
+          ? 'City outlets can also feed this count. Check Neon Runoff.'
+          : 'Configured ' +
+              s.impactMist +
+              ' · Opacity ' +
+              s.mistOpacity +
+              ' · Lift ' +
+              s.mistRise +
+              ' m/s. Lift also affects the photographic column.',
+      )
+      line(
+        'DRYFT · Ground fog',
+        s.fog + ' wisps',
+        'This bank has its own position and opacity. It can remain when flow stops.',
+      )
+      line(
+        'Motion · Fog machine',
+        s.fogClouds + ' set',
+        'Nozzle opacity ' +
+          s.fogJetOpacity +
+          ' · Local fan ' +
+          s.fanPower +
+          ' m/s. Machine fog has its own source.',
+      )
+      el('note').className = 'spot' + (s.tested ? ' verified' : '')
+      el('note').textContent = s.tested
+        ? 'DRYFT estimated ' +
+          s.estimatedLive +
+          ' aloft. The renderer submitted ' +
+          s.measuredDraw +
+          ' billows. The active plume set ordinary billow opacity to zero. The plume itself can still be visible.'
+        : s.outlet && s.flow === 0
+          ? 'The river has zero flow. Outlets can still feed the impact layer. Check the outlet controls before changing the waterfall.'
+          : s.impact && s.fog
+            ? 'Both DRYFT layers have particles. Thin the impact layer with its own Opacity control to keep the ground bank intact.'
+            : s.realPlume > 0
+              ? 'This scene requests a rising plume with zero DRYFT impact billows. Try Fluid › Real falls › Mist.'
+              : 'These counts use the saved scene. Lighting, other fog sources and the current camera also affect the picture.'
+      reset()
+    }
+    function reset() {
+      el('wind').value = String(scene.wind)
+      el('age').value = '2'
+      plot()
+    }
+    function plot() {
+      const age = Number(el('age').value),
+        w = Number(el('wind').value),
+        dt = age - Math.log1p(1.2 * age) / 1.2
+      const k = 0.8 - 0.38 * Math.max(0, Math.min(1, Math.log2(Math.max(1, scene.realHeight / 6.4)) / 3.3))
+      const span = Math.ceil(4 * Math.max(k, scene.moteWind) * (4 - Math.log1p(4.8) / 1.2))
+      el('lo').textContent = '−' + span + ' m'
+      el('hi').textContent = '+' + span + ' m'
+      el('w').textContent = signed(w) + ' m/s'
+      el('t').textContent = age.toFixed(2) + ' s'
+      for (const [bar, value, out] of [
+        ['billow', w * scene.moteWind * dt, 'dresult'],
+        ['volume', w * k * dt, 'vresult'],
+      ]) {
+        const p = (value * 50) / span
+        el(bar).style.left = 50 + Math.min(0, p) + '%'
+        el(bar).style.width = Math.abs(p) + '%'
+        el(out).textContent = signed(value) + ' m'
+      }
+      el('drivers').textContent =
+        'Particle wind ' +
+        fmt(scene.moteWind) +
+        '×. Suggested height ' +
+        fmt(scene.realHeight) +
+        ' m gives the rising plume ' +
+        (100 * k).toFixed(1) +
+        '% of crosswind before the age adjustment.'
+    }
+    for (const s of [...scenes].sort((a, b) => a.name.localeCompare(b.name, 'en'))) {
+      const o = add(el('scene'), 'option', s.name + (s.tested ? ' · checked' : ''))
+      o.value = String(s.idx)
+    }
+    el('scene').onchange = (e) => selectScene(+e.target.value)
+    for (const [label, name] of [
+      ['Niagara', 'Niagara · Horseshoe Falls'],
+      ['Angel Falls', 'Angel Falls'],
+      ['Outlets', 'Reservoir of Air'],
+      ['Plume only', 'Inside the Plume'],
+    ]) {
+      const b = add(el('picks'), 'button', label),
+        s = scenes.find((a) => a.name === name)
+      b.dataset.idx = String(s.idx)
+      b.onclick = () => selectScene(s.idx)
+    }
+    el('wind').oninput = el('age').oninput = plot
+    el('flip').onclick = () => {
+      el('wind').value = String(-Number(el('wind').value))
+      plot()
+    }
+    el('reset').onclick = reset
+    function directory() {
+      const q = el('query').value.toLowerCase().trim()
+      el('rows').replaceChildren()
+      const results = controls.filter((c) =>
+        [c.key, c.label, c.jump, c.group, c.indexed_path, c.other_paths].some((v) =>
+          v.toLowerCase().includes(q),
+        ),
+      )
+      for (const c of results) {
+        const tr = add(el('rows'), 'tr', '')
+        add(add(tr, 'td', c.label), 'code', c.key)
+        add(tr, 'td', c.group)
+        const route = add(tr, 'td', c.jump)
+        if (c.indexed_path !== 'Apps › ' + c.jump) add(route, 'small', c.indexed_path)
+        if (c.key === 'airTemp') add(route, 'small', 'Also in Local Forecast')
+        const unit = c.unit ? ' ' + c.unit : ''
+        const d = add(tr, 'td', c.default === '' ? 'Empty' : String(c.default) + unit)
+        if (c.min !== '') add(d, 'small', c.min + ' to ' + c.max + unit)
+      }
+      el('matches').textContent = results.length + ' / ' + controls.length
+      el('empty').textContent = results.length
+        ? ''
+        : q.includes('crest') || q.includes('bend')
+          ? 'No dedicated crest mist control. Try Lip rocks or Shed mist.'
+          : 'No match in this selection. Try a shorter search.'
+      for (const b of el('shortcuts').children)
+        b.setAttribute('aria-pressed', String(b.dataset.query.toLowerCase() === q))
+      el('scroll').scrollTop = 0
+    }
+    for (const q of ['Mist opacity', 'Mist drift', 'Ground bank', 'Wind', 'DRYFT', '']) {
+      const b = add(el('shortcuts'), 'button', q || 'All')
+      b.dataset.query = q
+      b.onclick = () => {
+        el('query').value = q
+        directory()
+      }
+    }
+    el('query').oninput = directory
+    selectScene(scenes.find((s) => s.name.startsWith('Niagara ·')).idx)
+    directory()
+  </script>
+</html>

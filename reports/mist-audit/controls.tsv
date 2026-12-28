@@ -1,0 +1,198 @@
+group	key	label	jump	indexed_path	other_paths	default	unit	min	max	step	owner	fallback	assignable	search_path
+Weather	wind	Crosswind	Local Forecast	Apps › Local Forecast		0.3	m/s	-4	4	0.1	Local Forecast		True	Apps › Local Forecast
+Weather	gust	Gust strength	Local Forecast	Apps › Local Forecast		0.42	×	0	2	0.01	Local Forecast		True	Apps › Local Forecast
+Weather	gustPeriod	Gust period	Local Forecast	Apps › Local Forecast		9	s	0.5	36	0.1	Local Forecast		True	Apps › Local Forecast
+Weather	breeze	Sway speed	Local Forecast	Apps › Local Forecast		0.76	×	0	4	0.01	Local Forecast		True	Apps › Local Forecast
+Weather	mist	Mist density	Local Forecast	Apps › Local Forecast		49	%	0	200	1	Local Forecast		True	Apps › Local Forecast
+Weather	mistDrift	Mist drift	Local Forecast	Apps › Local Forecast		0.9	×	0	3	0.01	Local Forecast		True	Apps › Local Forecast
+Weather	haze	Atmosphere	Local Forecast	Apps › Local Forecast		1	×	0	2	0.01	Local Forecast		True	Apps › Local Forecast
+Weather	airTemp	Air temperature	Icicle	World › Ice waterfall	Apps › Icicle | Apps › Local Forecast	-12	°C	-55	35	0.5	Icicle	Icicle	True	Apps › Icicle
+Weather	weather	Weather	Local Forecast	Apps › Local Forecast		Clear					Local Forecast			Apps › Local Forecast
+Weather	weatherCycle	Repeat storm	Local Forecast	Apps › Local Forecast		False					Local Forecast			Apps › Local Forecast
+Weather	seasonStrength	Seasonal runoff	Explorer	Fluid › Pool & shoreline		0	%	0	100	1			True	Fluid › Pool & shoreline
+Weather	seasonLength	Year length	Explorer	Fluid › Pool & shoreline		120	s	12	600	1			True	Fluid › Pool & shoreline
+Weather	stormRise	Build	Local Forecast	Apps › Local Forecast		60	s	1	1800	1	Local Forecast		True	Apps › Local Forecast
+Weather	stormHold	Peak	Local Forecast	Apps › Local Forecast		120	s	0	3600	1	Local Forecast		True	Apps › Local Forecast
+Weather	stormClear	Clear	Local Forecast	Apps › Local Forecast		90	s	1	1800	1	Local Forecast		True	Apps › Local Forecast
+Weather	stormBreak	Dry interval	Local Forecast	Apps › Local Forecast		330	s	0	7200	1	Local Forecast		True	Apps › Local Forecast
+Weather	stormPhase	Cycle offset	Local Forecast	Apps › Local Forecast		6	%	0	100	0.1	Local Forecast		True	Apps › Local Forecast
+Weather	stormClouds	Storm clouds	Local Forecast	Apps › Local Forecast		80	%	0	100	1	Local Forecast		True	Apps › Local Forecast
+Weather	snowCover	Settled snow	Local Forecast	Apps › Local Forecast		55	%	0	100	1	Local Forecast		True	Apps › Local Forecast
+Weather	rain	Intensity	Local Forecast	Apps › Local Forecast		58	%	0	100	1	Local Forecast		True	Apps › Local Forecast
+Weather	slant	Side drift	Local Forecast	Apps › Local Forecast		1.5	m/s	-18	18	0.1	Local Forecast		True	Apps › Local Forecast
+Weather	fallSpeed	Fall speed	Local Forecast	Apps › Local Forecast		1	×	0.1	3	0.05	Local Forecast		True	Apps › Local Forecast
+Weather	flakes	Particle size	Local Forecast	Apps › Local Forecast		1	×	0.25	3	0.05	Local Forecast		True	Apps › Local Forecast
+Weather	fluff	Fluffiness	Local Forecast	Apps › Local Forecast		65	%	0	100	1	Local Forecast		True	Apps › Local Forecast
+Weather	lightning	Lightning	Local Forecast	Apps › Local Forecast		0	%	0	100	1	Local Forecast		True	Apps › Local Forecast
+Weather	wetness	Wetness	Local Forecast	Apps › Local Forecast		85	%	0	100	1	Local Forecast		True	Apps › Local Forecast
+Gust front	bearing	Wind bearing	Explorer	Motion › Plant movement		22	°	-180	180	1			True	Motion › Plant movement
+Gust front	windScale	Gust width	Explorer	Motion › Plant movement		4.6	m	0.2	25	0.1			True	Motion › Plant movement
+Gust front	sway	Wind sway	Explorer	Motion › Plant movement		0.85	×	0	2	0.05			True	Motion › Plant movement
+Gust front	flutter	Leaf flutter	Explorer	Motion › Plant movement		0.52	×	0	2	0.01			True	Motion › Plant movement
+Particle air	moteWind	Particle wind	DRYFT	Apps › DRYFT		1	×	0	3	0.05	DRYFT		True	Apps › DRYFT
+Particle air	moteTurbulence	Air eddies	DRYFT	Apps › DRYFT		1	×	0	3	0.05	DRYFT		True	Apps › DRYFT
+Particle air	moteSeed	Particle seed	DRYFT	Apps › DRYFT		32		0	999	1	DRYFT		True	Apps › DRYFT
+Impact billows	impactMist	Waterfall mist	DRYFT	Apps › DRYFT		0		0	240	1	DRYFT		True	Apps › DRYFT
+Impact billows	mistRise	Mist lift	DRYFT	Apps › DRYFT		1.5	m/s	0	5	0.05	DRYFT		True	Apps › DRYFT
+Impact billows	mistFan	Mist fan	DRYFT	Apps › DRYFT		1	m/s	0	3	0.05	DRYFT		True	Apps › DRYFT
+Impact billows	mistLife	Mist lifetime	DRYFT	Apps › DRYFT		2.4	s	0.15	7	0.05	DRYFT		True	Apps › DRYFT
+Impact billows	mistTwist	Mist curl	DRYFT	Apps › DRYFT		0.8	rad/s	-3	3	0.05	DRYFT		True	Apps › DRYFT
+Impact billows	mistSize	Mist radius	DRYFT	Apps › DRYFT		0.6	m	0.05	2.5	0.05	DRYFT		True	Apps › DRYFT
+Impact billows	mistAspect	Mist aspect	DRYFT	Apps › DRYFT		1	×	0.15	3	0.05	DRYFT		True	Apps › DRYFT
+Impact billows	mistSoftness	Mist softness	DRYFT	Apps › DRYFT		1	×	0.1	2	0.05	DRYFT		True	Apps › DRYFT
+Impact billows	mistOpacity	Mist opacity	DRYFT	Apps › DRYFT		0.45		0	1	0.01	DRYFT		True	Apps › DRYFT
+Ground bank	groundFog	Ground fog	DRYFT	Apps › DRYFT		0		0	180	1	DRYFT		True	Apps › DRYFT
+Ground bank	fogX	Fog center X	DRYFT	Apps › DRYFT		0	m	-12	12	0.1	DRYFT		True	Apps › DRYFT
+Ground bank	fogZ	Fog center Z	DRYFT	Apps › DRYFT		3.8	m	-6	14	0.1	DRYFT		True	Apps › DRYFT
+Ground bank	fogRadius	Fog radius	DRYFT	Apps › DRYFT		4	m	0.5	12	0.1	DRYFT		True	Apps › DRYFT
+Ground bank	fogHeight	Fog height	DRYFT	Apps › DRYFT		0.36	m	0.05	5	0.05	DRYFT		True	Apps › DRYFT
+Ground bank	fogSize	Fog wisp width	DRYFT	Apps › DRYFT		1.25	m	0.1	3.5	0.05	DRYFT		True	Apps › DRYFT
+Ground bank	fogDepth	Fog thickness	DRYFT	Apps › DRYFT		0.45	m	0.05	2.5	0.05	DRYFT		True	Apps › DRYFT
+Ground bank	fogSpeed	Fog evolution	DRYFT	Apps › DRYFT		0.75	×	0	3	0.05	DRYFT		True	Apps › DRYFT
+Ground bank	fogOpacity	Fog opacity	DRYFT	Apps › DRYFT		0.48		0	1	0.01	DRYFT		True	Apps › DRYFT
+Photographic mist	realPlume	Rising plume	Explorer	Fluid › Real falls › Mist		0	×	0	2	0.01			True	Fluid › Real falls › Mist
+Photographic mist	realVeil	Shed mist	Explorer	Fluid › Real falls › Mist		0	×	0	2	0.01			True	Fluid › Real falls › Mist
+Photographic mist	realPuffs	Mist puffs	Explorer	Fluid › Real falls › Mist		0.6	×	0	1	0.01			True	Fluid › Real falls › Mist
+Photographic mist	realGlow	Drop glow	Explorer	Fluid › Real falls › Mist		0	×	0	1	0.01			True	Fluid › Real falls › Mist
+Photographic mist	realHeight	Height to suggest	Stacks	Fluid › Real falls	Apps › Stacks	6.4	m	6.4	500	0.1		Stacks	True	Fluid › Real falls
+Photographic mist	realPace	True fall time	Stacks	Fluid › Real falls	Apps › Stacks	0	×	0	1	0.01		Stacks	True	Fluid › Real falls
+Rebound and foam	plumeDensity	Mist opacity	WHITEWATER	Fluid › Whitewater › Rebound spray	Apps › WHITEWATER	0.76	×	0	2	0.01	WHITEWATER	WHITEWATER	True	Apps › WHITEWATER
+Rebound and foam	plumeHeight	Plume height	WHITEWATER	Fluid › Whitewater › Impact & plume	Apps › WHITEWATER	1.09	×	0	3	0.01	WHITEWATER	WHITEWATER	True	Apps › WHITEWATER
+Rebound and foam	plumeSpread	Plume spread	WHITEWATER	Fluid › Whitewater › Impact & plume	Apps › WHITEWATER	1	×	0.05	2.5	0.01	WHITEWATER	WHITEWATER	True	Apps › WHITEWATER
+Rebound and foam	impactWidth	Impact depth	WHITEWATER	Fluid › Whitewater › Impact & plume	Apps › WHITEWATER	1	×	0.2	3	0.01	WHITEWATER	WHITEWATER	True	Apps › WHITEWATER
+Rebound and foam	toeLift	Return spray	WHITEWATER	Fluid › Whitewater › Rebound spray	Apps › WHITEWATER	0.89	×	0	2	0.01	WHITEWATER	WHITEWATER	True	Apps › WHITEWATER
+Rebound and foam	toeReach	Splash reach	WHITEWATER	Fluid › Whitewater › Rebound spray	Apps › WHITEWATER	1	×	0.1	2.4	0.01	WHITEWATER	WHITEWATER	True	Apps › WHITEWATER
+Rebound and foam	sprayGrain	Spray fineness	WHITEWATER	Fluid › Whitewater › Rebound spray	Apps › WHITEWATER	0.56		0	1	0.01	WHITEWATER	WHITEWATER	True	Apps › WHITEWATER
+Rebound and foam	rockSpray	Rock spray	WHITEWATER	Fluid › Whitewater › Rebound spray	Apps › WHITEWATER	0	×	0	2	0.01	WHITEWATER	WHITEWATER	True	Apps › WHITEWATER
+Rebound and foam	impactSurge	Plunge surge	WHITEWATER	Fluid › Whitewater › Pooling foam	Apps › WHITEWATER	0.71	×	0	1.6	0.01	WHITEWATER	WHITEWATER	True	Apps › WHITEWATER
+Rebound and foam	crestRoll	Crest roll	WHITEWATER	Fluid › Whitewater › Crest & light	Apps › WHITEWATER	0.54	×	0	1.6	0.01	WHITEWATER	WHITEWATER	True	Apps › WHITEWATER
+Rebound and foam	crestClarity	Clear lip	WHITEWATER	Fluid › Whitewater › Crest & light	Apps › WHITEWATER | Apps › Walker House	0.69		0	1	0.01	WHITEWATER	WHITEWATER	True	Apps › WHITEWATER
+Rebound and foam	crestGlint	Crest glints	WHITEWATER	Fluid › Whitewater › Crest & light	Apps › WHITEWATER	0.73	×	0	2	0.01	WHITEWATER	WHITEWATER	True	Apps › WHITEWATER
+Rebound and foam	foamImpact	Impact fabric	Foam	Fluid › Whitewater › Foam boundaries	Apps › Foam	1	×	0	2	0.01	Foam	Foam	True	Apps › Foam
+Rebound and foam	airPockets	Air pockets	WHITEWATER	Fluid › Whitewater	Apps › WHITEWATER	0.91	×	0	2	0.01	WHITEWATER	WHITEWATER	True	Apps › WHITEWATER
+Water and obstacles	flow	Flow rate	Waterfall Designer	Apps › Waterfall Designer	Apps › HEADWORKS	10.5	m³/s	0	24	0.1	Waterfall Designer	HEADWORKS	True	Apps › Waterfall Designer
+Water and obstacles	worksEnabled	HEADWORKS	HEADWORKS	Apps › HEADWORKS		False					HEADWORKS			Apps › HEADWORKS
+Water and obstacles	worksGate	Gate opening	HEADWORKS	Apps › HEADWORKS		1.65	m	0	2.2	0.01	HEADWORKS		True	Apps › HEADWORKS
+Water and obstacles	freeze	Frozen fraction	Icicle	World › Ice waterfall	Apps › Icicle	0	%	0	100	1	Icicle	Icicle	True	Apps › Icicle
+Water and obstacles	liquid	Liquid	Liquid Love	Fluid	Apps › Liquid Love	Water					Liquid Love	Liquid Love		Apps › Liquid Love
+Water and obstacles	gravity	Gravity	Skip	Fluid › Rock skipping › Release & spray	Fluid › Hydrodynamics | World | Apps › Skip | Apps › Drop	9.81	m/s²	0.5	25	0.01		Skip	True	Fluid › Rock skipping › Release & spray
+Water and obstacles	fallDirection	Fall direction	Waterfall Designer	Apps › Waterfall Designer		1	×	-2	2	0.01	Waterfall Designer		True	Apps › Waterfall Designer
+Water and obstacles	fallDelay	Travel delay	Waterfall Designer	Apps › Waterfall Designer		0.79		0	1	0.01	Waterfall Designer		True	Apps › Waterfall Designer
+Water and obstacles	lip	Lip width	Waterfall Designer	Apps › Waterfall Designer		1.05	×	0.2	1.7	0.01	Waterfall Designer		True	Apps › Waterfall Designer
+Water and obstacles	lipRocks	Lip rocks	Waterfall Designer	Apps › Waterfall Designer		0	%	0	100	1	Waterfall Designer		True	Apps › Waterfall Designer
+Water and obstacles	lipFoam	Lip foam	Waterfall Designer	Apps › Waterfall Designer		100	%	0	200	1	Waterfall Designer		True	Apps › Waterfall Designer
+Water and obstacles	lipPlan	Lip layout	Waterfall Designer	Apps › Waterfall Designer							Waterfall Designer			Apps › Waterfall Designer
+Water and obstacles	turbulence	Jet turbulence	Hydrodynamics	Fluid › Upstream river	Fluid › Hydrodynamics | Apps › Hydrodynamics	1	×	0	2.5	0.01	Hydrodynamics	Hydrodynamics	True	Apps › Hydrodynamics
+Water and obstacles	breakup	Breakup	Waterfall Designer	Apps › Waterfall Designer		1.09	×	0	2	0.01	Waterfall Designer		True	Apps › Waterfall Designer
+Water and obstacles	reach	Lip projection	Waterfall Designer	Apps › Waterfall Designer		1	×	0.3	2	0.01	Waterfall Designer		True	Apps › Waterfall Designer
+Water and obstacles	pulse	Envelope depth	Waterfall Designer	Apps › Waterfall Designer		16	%	0	100	1	Waterfall Designer		True	Apps › Waterfall Designer
+Water and obstacles	riverSpeed	Feed velocity	Upstream River	Fluid › Upstream river	Apps › Upstream River	1	×	0	2.5	0.01	Upstream River	Upstream River	True	Apps › Upstream River
+Water and obstacles	riverVelocity	River speed	Upstream River	Fluid › Upstream river	Apps › Upstream River	1.2	m/s	0	8	0.01	Upstream River	Upstream River	True	Apps › Upstream River
+Water and obstacles	viscosity	Viscosity	Liquid Love	Apps › Liquid Love	Apps › Caldera | Apps › Walker House	1	mPa·s	0.1	20000	0.1	Liquid Love	Caldera	True	Apps › Liquid Love
+Water and obstacles	tension	Surface tension	TENSION	Apps › TENSION	Apps › Liquid Love | Apps › Gallium	72	mN/m	1	500	1	TENSION	Liquid Love	True	Apps › TENSION
+Water and obstacles	density	Density	Liquid Love	Apps › Liquid Love		997	kg/m³	100	15000	1	Liquid Love		True	Apps › Liquid Love
+Water in flight	realLight	White water	Explorer	Fluid › Real falls		0	×	0	1	0.01			True	Fluid › Real falls
+Water in flight	realAir	Trapped air	Explorer	Fluid › Real falls › Falling water		1	×	0.1	4	0.01			True	Fluid › Real falls › Falling water
+Water in flight	realGaps	Open columns	Explorer	Fluid › Real falls › Falling water		0	×	0	1	0.01			True	Fluid › Real falls › Falling water
+Water in flight	realClumps	Falling clumps	Explorer	Fluid › Real falls › Falling water		0	×	0	1	0.01			True	Fluid › Real falls › Falling water
+Water in flight	realCoarsen	Strand growth	Explorer	Fluid › Real falls › Falling water		0	×	0	2	0.01			True	Fluid › Real falls › Falling water
+Water in flight	realSurges	Surges	Stacks	Fluid › Real falls › Surges	Apps › Stacks	0	×	0	1	0.01		Stacks	True	Fluid › Real falls › Surges
+Water in flight	jetBulk	Curtain depth	Explorer	Fluid › Falling water		1	×	0	2.4	0.01			True	Fluid › Falling water
+Water in flight	jetToe	Impact fan	Explorer	Fluid › Falling water › Airborne water		1	×	0	2.4	0.01			True	Fluid › Falling water › Airborne water
+Water in flight	jetSun	Sunlit spray	Explorer	Fluid › Falling water › Airborne water		1	×	0	3	0.01			True	Fluid › Falling water › Airborne water
+Water in flight	jetLaunch	Critical flow	Explorer	Fluid › Falling water		0	%	0	100	1			True	Fluid › Falling water
+Water in flight	jetTransport	Pulse definition	Explorer	Fluid › Falling water		0.89		0	1	0.01			True	Fluid › Falling water
+Water in flight	jetFeed	Sheet contraction	Explorer	Fluid › Falling water		0.66		0	1	0.01			True	Fluid › Falling water
+Water in flight	jetAir	Air spread	Explorer	Fluid › Falling water		24	mm/m	0	90	1			True	Fluid › Falling water
+Water in flight	jetRibs	Lip channels	Explorer	Fluid › Falling water › Crest & edges		0.68	×	0	1.6	0.01			True	Fluid › Falling water › Crest & edges
+Water in flight	jetFold	Crest relief	Explorer	Fluid › Falling water › Crest & edges		0.66	×	0	1.5	0.01			True	Fluid › Falling water › Crest & edges
+Water in flight	jetTear	Frayed edges	Explorer	Fluid › Falling water › Crest & edges		0.77	×	0	1.5	0.01			True	Fluid › Falling water › Crest & edges
+Water in flight	jetGlint	Surface facets	Explorer	Fluid › Falling water › Light in the sheet		0.73	×	0	1.5	0.01			True	Fluid › Falling water › Light in the sheet
+Water in flight	jetScatter	Backlit foam	Explorer	Fluid › Falling water › Light in the sheet		0.78	×	0	2	0.01			True	Fluid › Falling water › Light in the sheet
+Water in flight	jetGranules	Bubble detail	Explorer	Fluid › Falling water › Light in the sheet		0.74	×	0	1.8	0.01			True	Fluid › Falling water › Light in the sheet
+Water in flight	jetDrag	Spray drag	Explorer	Fluid › Falling water › Airborne water		1	×	0	3	0.01			True	Fluid › Falling water › Airborne water
+Water in flight	jetTail	Spray trails	Explorer	Fluid › Falling water › Airborne water		0.58	×	0	2	0.01			True	Fluid › Falling water › Airborne water
+Water in flight	jetVeil	Impact veil	Explorer	Fluid › Falling water › Airborne water		0.81	×	0	2	0.01			True	Fluid › Falling water › Airborne water
+Spray and drops	spray	Spray	Splash	Fluid › Splash patterns	Fluid › Spray & droplets | Apps › Splash	85	%	0	200	1		Splash	True	Fluid › Splash patterns
+Spray and drops	jetSpray	Spray amount	Waterfall Designer	Apps › Waterfall Designer		0	%	0	100	1	Waterfall Designer		True	Apps › Waterfall Designer
+Spray and drops	dropMin	Fine radius	Droplets	Apps › Droplets		5	mm	0.1	10	0.1	Droplets		True	Apps › Droplets
+Spray and drops	dropMax	Coarse radius	Droplets	Apps › Gallium	Apps › Droplets	22	mm	10	65	0.1	Droplets	Droplets	True	Apps › Droplets
+Spray and drops	dropBias	Size exponent	Droplets	Apps › Gallium	Apps › Droplets	2		0.2	8	0.05	Droplets	Droplets	True	Apps › Droplets
+Spray and drops	burstArc	Spray arc	Splash	Fluid › Splash patterns	Apps › Splash	360	°	1	360	1		Splash	True	Fluid › Splash patterns
+Spray and drops	burstYaw	Spray bearing	Splash	Fluid › Splash patterns	Apps › Splash	0	°	-180	180	1		Splash	True	Fluid › Splash patterns
+Pressure and boiling	gasPressure	Air pressure	Explorer	Fluid › Pressure & flight		101325	Pa	0.01	101325	0.01			True	Fluid › Pressure & flight
+Pressure and boiling	jetTemp	Water at the lip	Explorer	Fluid › Pressure & flight		14	°C	0	50	0.5			True	Fluid › Pressure & flight
+Pressure and boiling	skinDepth	Exposed film	Explorer	Fluid › Pressure & flight		1	mm	0.1	20	0.01			True	Fluid › Pressure & flight
+Pressure and boiling	escapeRate	Vapour escape	Explorer	Fluid › Pressure & flight		6	%	0	100	0.1			True	Fluid › Pressure & flight
+Pressure and boiling	boilAway	Boils away	Explorer	Fluid › Pressure & flight		0	×	0	1	0.01			True	Fluid › Pressure & flight
+Pressure and boiling	boilLevel	Boiled off by	Explorer	Fluid › Pressure & flight		0.5		0.2	0.95	0.01			True	Fluid › Pressure & flight
+Pressure and boiling	boilBank	Fog bank size	Explorer	Fluid › Pressure & flight		1	×	0.3	2	0.01			True	Fluid › Pressure & flight
+Artificial fog and fan	fanPower	Wind machine	Explorer	Motion › Wind & fog machines		0	m/s	0	32	0.05			True	Motion › Wind & fog machines
+Artificial fog and fan	fanX	Fan X	Explorer	Motion › Wind & fog machines › Position the fan		-4	m	-14	14	0.05			True	Motion › Wind & fog machines › Position the fan
+Artificial fog and fan	fanY	Fan height	Explorer	Motion › Wind & fog machines › Position the fan		1.8	m	0	14	0.05			True	Motion › Wind & fog machines › Position the fan
+Artificial fog and fan	fanZ	Fan Z	Explorer	Motion › Wind & fog machines › Position the fan		1	m	-12	20	0.05			True	Motion › Wind & fog machines › Position the fan
+Artificial fog and fan	fanYaw	Fan direction	Explorer	Motion › Wind & fog machines › Position the fan		0	°	-180	180	1			True	Motion › Wind & fog machines › Position the fan
+Artificial fog and fan	fanTilt	Fan tilt	Explorer	Motion › Wind & fog machines › Position the fan		6	°	-85	85	1			True	Motion › Wind & fog machines › Position the fan
+Artificial fog and fan	fanLength	Throw distance	Explorer	Motion › Wind & fog machines › Position the fan		10	m	0.25	32	0.05			True	Motion › Wind & fog machines › Position the fan
+Artificial fog and fan	fanRadius	Fan radius	Explorer	Motion › Wind & fog machines › Position the fan		0.9	m	0.05	6	0.01			True	Motion › Wind & fog machines › Position the fan
+Artificial fog and fan	fanSpread	Air cone	Explorer	Motion › Wind & fog machines › Position the fan		16	°	0	55	0.1			True	Motion › Wind & fog machines › Position the fan
+Artificial fog and fan	fanPulse	Fan pulse	Explorer	Motion › Wind & fog machines › Position the fan		0.28		0	1	0.01			True	Motion › Wind & fog machines › Position the fan
+Artificial fog and fan	fanHz	Gust frequency	Explorer	Motion › Wind & fog machines › Position the fan		0.34	Hz	0	8	0.005			True	Motion › Wind & fog machines › Position the fan
+Artificial fog and fan	fogClouds	Fog machine	Explorer	Motion › Wind & fog machines		0		0	2048	1			True	Motion › Wind & fog machines
+Artificial fog and fan	fogJetX	Nozzle X	Explorer	Motion › Wind & fog machines › Fog nozzle		-3	m	-14	14	0.05			True	Motion › Wind & fog machines › Fog nozzle
+Artificial fog and fan	fogJetY	Nozzle height	Explorer	Motion › Wind & fog machines › Fog nozzle		0.36	m	0	14	0.05			True	Motion › Wind & fog machines › Fog nozzle
+Artificial fog and fan	fogJetZ	Nozzle Z	Explorer	Motion › Wind & fog machines › Fog nozzle		-0.44	m	-12	20	0.05			True	Motion › Wind & fog machines › Fog nozzle
+Artificial fog and fan	fogYaw	Fog direction	Explorer	Motion › Wind & fog machines › Fog nozzle		0	°	-180	180	1			True	Motion › Wind & fog machines › Fog nozzle
+Artificial fog and fan	fogTilt	Fog tilt	Explorer	Motion › Wind & fog machines › Fog nozzle		2	°	-85	85	1			True	Motion › Wind & fog machines › Fog nozzle
+Artificial fog and fan	fogJetSpeed	Fog launch	Explorer	Motion › Wind & fog machines › Fog nozzle		2.65	m/s	0	14	0.05			True	Motion › Wind & fog machines › Fog nozzle
+Artificial fog and fan	fogJetLife	Fog hang time	Explorer	Motion › Wind & fog machines › Fog nozzle		4.4	s	0.2	15	0.05			True	Motion › Wind & fog machines › Fog nozzle
+Artificial fog and fan	fogLift	Fog buoyancy	Explorer	Motion › Wind & fog machines › Fog nozzle		0.13	m/s	-0.7	2	0.01			True	Motion › Wind & fog machines › Fog nozzle
+Artificial fog and fan	fogSpread	Plume width	Explorer	Motion › Wind & fog machines › Fog nozzle		0.48	m/s	0	3	0.01			True	Motion › Wind & fog machines › Fog nozzle
+Artificial fog and fan	fogExpansion	Billow size	Explorer	Motion › Wind & fog machines › Fog nozzle		0.66	m	0.03	2.2	0.01			True	Motion › Wind & fog machines › Fog nozzle
+Artificial fog and fan	fogJetOpacity	Fog output	Explorer	Motion › Wind & fog machines › Pulse & color		0.33	×	0	2	0.01			True	Motion › Wind & fog machines › Pulse & color
+Artificial fog and fan	fogHz	Fog cycle	Explorer	Motion › Wind & fog machines › Pulse & color		0.37	Hz	0	6	0.005			True	Motion › Wind & fog machines › Pulse & color
+Artificial fog and fan	fogDuty	Fog duty	Explorer	Motion › Wind & fog machines › Pulse & color		0.68		0.04	1	0.01			True	Motion › Wind & fog machines › Pulse & color
+Artificial fog and fan	fogTint	Vapor hue	Explorer	Motion › Wind & fog machines › Pulse & color		204	°	0	360	1			True	Motion › Wind & fog machines › Pulse & color
+Artificial fog and fan	fogColor	Vapor color	Explorer	Motion › Wind & fog machines › Pulse & color		0.18		0	1	0.01			True	Motion › Wind & fog machines › Pulse & color
+Artificial fog and fan	fogLamp	Vapor glow	Explorer	Motion › Wind & fog machines › Pulse & color		0.26	×	0	4	0.01			True	Motion › Wind & fog machines › Pulse & color
+Other sources	cityBasin	Suspended basin	Explorer	World › Neon Runoff › Sky city & weathering		0	m	0	8	0.1			False	World › Neon Runoff › Sky city & weathering
+Other sources	citySluice	Sluice clearance	Explorer	World › Neon Runoff › Skyline & canals		0	m	0	3	0.05			False	World › Neon Runoff › Skyline & canals
+Other sources	outfallCount	Drain outlets	Explorer	World › Neon Runoff		0		0	8	1			False	World › Neon Runoff
+Other sources	outfallFlow	Drain flow	Explorer	World › Neon Runoff › Skyline & canals		1	×	0	2.5	0.01			True	World › Neon Runoff › Skyline & canals
+Other sources	frontMist	Mist at the foot	Explorer	World › Ice front		0.5	×	0	1	0.01			True	World › Ice front
+Other sources	skipMist	Stone spray	Skip	Fluid › Rock skipping › Release & spray	Fluid › Stones & balls | Apps › Skip	1	×	0	3	0.01		Skip	True	Fluid › Rock skipping › Release & spray
+Other sources	tideSpray	Paddle spray	Explorer	World › Waterfront › Tide mill		0	%	0	100	1			False	World › Waterfront › Tide mill
+Other sources	steam	Steam	Campfire	World › Steam & cooling	World › Campfire & steam › Water & steam | Apps › Campfire	105	%	0	200	1	Campfire	Campfire	True	Apps › Campfire
+Other sources	steamDrift	Wind coupling	Campfire	World › Steam & cooling	Apps › Campfire	0.8	×	0	2	0.05	Campfire	Campfire	True	Apps › Campfire
+Regional haze and looks	look	Texture mode	Textures	Apps › Textures		Ultra photorealistic					Textures			Apps › Textures
+Regional haze and looks	veil	Ground haze	Textures	Apps › Textures		1	×	0	2	0.01	Textures		True	Apps › Textures
+Regional haze and looks	redwoodFog	Forest fog	OLD GROWTH	World › Redwoods › Forest floor & fog	Apps › OLD GROWTH	0.5	×	0	1	0.01	OLD GROWTH	OLD GROWTH	True	Apps › OLD GROWTH
+Regional haze and looks	cityFog	District haze	Explorer	World › Neon Runoff › Sky city & weathering		0.45	×	0	2	0.01			True	World › Neon Runoff › Sky city & weathering
+Regional haze and looks	cityFogHue	District haze hue	Explorer	World › Neon Runoff › Sky city & weathering		225	°	0	360	1			True	World › Neon Runoff › Sky city & weathering
+Regional haze and looks	aerialHaze	Horizon haze	SKYYB0X1000	Apps › SKYYB0X1000		0	×	0	3	0.01	SKYYB0X1000		True	Apps › SKYYB0X1000
+Regional haze and looks	hazeAltitude	Haze height	SKYYB0X1000	Apps › SKYYB0X1000		14	°	1	80	0.1	SKYYB0X1000		True	Apps › SKYYB0X1000
+Regional haze and looks	hazeClouds	Cloud banks	SKYYB0X1000	Apps › SKYYB0X1000		0	×	0	2	0.01	SKYYB0X1000		True	Apps › SKYYB0X1000
+Regional haze and looks	guildMist	Draw fog	Textures	Apps › Textures		0.47		0	2	0.01	Textures		True	Apps › Textures
+Regional haze and looks	hallMist	Gallery haze	Liminal Spaces	Apps › Liminal Spaces		0.23	×	0	2	0.01	Liminal Spaces		True	Apps › Liminal Spaces
+Regional haze and looks	brushFog	Valley mist	Textures	Apps › Textures		0.34		0	1	0.01	Textures		True	Apps › Textures
+Regional haze and looks	n64Fog	Distance fog	Textures	Apps › Textures		0.74		0	3	0.01	Textures		True	Apps › Textures
+Regional haze and looks	vrFog	Viewer fog	Textures	Apps › Textures		0.24		0	1	0.01	Textures		True	Apps › Textures
+Light and rainbows	bowTravel	Mist drift	Explorer	Fluid › Water light & rainbows › Mist placement		0.24	m/s	-3	3	0.01			True	Fluid › Water light & rainbows › Mist placement
+Light and rainbows	bowDiameter	Mist drop diameter	Explorer	Fluid › Water light & rainbows › Drop spectrum		0.65	mm	0.035	2.6	0.005			True	Fluid › Water light & rainbows › Drop spectrum
+Light and rainbows	bowVeil	Rainbow mist	Explorer	Fluid › Water light & rainbows › Spray rainbows		0	×	0	3	0.01			True	Fluid › Water light & rainbows › Spray rainbows
+Light and rainbows	bowScatter	Mist size variation	Explorer	Fluid › Water light & rainbows › Drop spectrum		0.42		0	1	0.01			True	Fluid › Water light & rainbows › Drop spectrum
+Light and rainbows	bowGain	Spray rainbow	Explorer	Fluid › Water light & rainbows › Spray rainbows		0.65	×	0	6	0.01			True	Fluid › Water light & rainbows › Spray rainbows
+Light and rainbows	lampMist	Light in mist	Beamz	Apps › Beamz		0	×	0	4	0.01	Beamz		True	Apps › Beamz
+Light and rainbows	beamFog	Light diffusion in water	Beamz	Apps › Beamz		1	×	0	4	0.01	Beamz		True	Apps › Beamz
+Light and rainbows	moonBeamMist	Moonlit mist	Moonbeamz	Apps › Moonbeamz		0	×	0	4	0.01	Moonbeamz		True	Apps › Moonbeamz
+Light and rainbows	sprayLight	Spray translucency	Explorer	Render › Translucency & glow		0.85	×	0	2	0.01			True	Render › Translucency & glow
+Light and rainbows	sprayThickness	Optical thickness	Explorer	Render › Translucency & glow		1	×	0	2	0.01			True	Render › Translucency & glow
+Light and rainbows	sprayFilter	Spray stability	Explorer	Render › Motion detail		0.78		0	1	0.01			True	Render › Motion detail
+Light and rainbows	bowX	Cloud across	Explorer	Fluid › Water light & rainbows › Mist placement		-0.5	m	-20	20	0.05			True	Fluid › Water light & rainbows › Mist placement
+Light and rainbows	bowLift	Cloud height	Explorer	Fluid › Water light & rainbows › Mist placement		2.5	m	0	28	0.05			True	Fluid › Water light & rainbows › Mist placement
+Light and rainbows	bowZ	Cloud reach	Explorer	Fluid › Water light & rainbows › Mist placement		1.5	m	-18	22	0.05			True	Fluid › Water light & rainbows › Mist placement
+Light and rainbows	bowSpan	Cloud width	Explorer	Fluid › Water light & rainbows › Mist placement		7.5	m	0.25	60	0.05			True	Fluid › Water light & rainbows › Mist placement
+Light and rainbows	bowHeight	Cloud thickness	Explorer	Fluid › Water light & rainbows › Mist placement		4.5	m	0.25	35	0.05			True	Fluid › Water light & rainbows › Mist placement
+Light and rainbows	bowDepth	Cloud depth	Explorer	Fluid › Water light & rainbows › Mist placement		3.6	m	0.25	32	0.05			True	Fluid › Water light & rainbows › Mist placement
+Light and rainbows	bowPatch	Mist gaps	Explorer	Fluid › Water light & rainbows › Mist placement		0.44		0	1	0.01			True	Fluid › Water light & rainbows › Mist placement
+Light and rainbows	bowRain	Rain curtain	Explorer	Fluid › Water light & rainbows › Mist placement		0.52	×	0	2	0.01			True	Fluid › Water light & rainbows › Mist placement
