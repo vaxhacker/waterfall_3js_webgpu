@@ -3,12 +3,16 @@ import { test } from 'node:test'
 import { m, setup } from './gpu-commands.mjs'
 import { waitForLooks } from './render-comparison.mjs'
 import {
+  burstOrder,
+  burstSummary,
   checkReplay,
+  checkScale,
   dragPath,
   drawIntervals,
   edits,
   sampleTimes,
   slideEdits,
+  slideSliders,
   sliders,
   timings,
 } from './slider-path.mjs'
@@ -46,6 +50,59 @@ test('slide stress rebuilds every dimension and returns to free fall', () => {
     assert.equal(Math.min(...values), low, key)
     assert.equal(Math.max(...values), high, key)
   }
+})
+
+test('a burst reverses groups and keeps every terrain control after Rock slope', () => {
+  const first = burstOrder(0),
+    second = burstOrder(1)
+  assert.equal(new Set(first).size, 16)
+  assert.equal(first[0], 'slideRun')
+  assert.deepEqual(new Set(first.slice(0, 8)), new Set(m.slideKeys))
+  assert.deepEqual(first.slice(0, 8), slideSliders)
+  assert.deepEqual(second, [...first.slice(8), ...slideSliders])
+  assert.deepEqual(burstOrder(2), first)
+})
+
+test('a burst checks the last edit to every slider and the full gesture history', () => {
+  const drags = [0, 1].flatMap(round =>
+    burstOrder(round).map(key => ({
+      key,
+      round,
+      inputs: dragPath(round),
+      tunes: dragPath(round).map(v => v * 10),
+      min: 0,
+      max: 1,
+      pressed: 5,
+      released: 6,
+    })),
+  )
+  const seen = Object.fromEntries(drags.map(d => [d.key, d.tunes.at(-1)]))
+  const batch = {
+    drags,
+    seen,
+    moved: true,
+    settled: 12,
+    pendingAtNextPress: 3,
+    gaps: [12, 15, 60],
+    pressed: 5,
+    released: 1005,
+    first: 1095,
+    done: 1108,
+  }
+  const { results, summary } = burstSummary(batch, seen, 2)
+  assert.equal(results.length, 32)
+  assert.equal(summary.catchupMs, 90)
+  assert.equal(summary.gpuDoneMs, 103)
+  assert.equal(summary.trustedChanges, 32 * dragPath(0).length)
+  assert.equal(summary.pendingAtNextPress, 3)
+  assert.equal(summary.frameGapsMs.worst, 60)
+  const stale = { ...seen, flow: results.find(r => r.key === 'flow').value }
+  assert.throws(() => burstSummary(batch, stale, 2), /edit was lost/)
+  assert.throws(() => burstSummary({ ...batch, seen: stale }, seen, 2), /Stale settings/)
+  assert.throws(() => burstSummary({ ...batch, moved: false }, seen, 2), /stayed frozen/)
+  assert.throws(() => burstSummary({ ...batch, drags: drags.slice(1) }, seen, 2), /Incomplete burst/)
+  drags[0].tunes.pop()
+  assert.throws(() => burstSummary(batch, seen, 2), /Expected a tune/)
 })
 
 test('a paced rebuild waits for the final shape while the renderer keeps drawing', () => {
@@ -123,6 +180,22 @@ test('two draws cross a cold effect boundary together when one compilation finis
       maps.destroy()
     }
   }
+})
+
+test('a fixed render scale checks every observed draw and its reconstruction', () => {
+  const mixed = { scales: { 67: 1, 100: 4 }, reconstructed: 1 }
+  checkScale(mixed)
+  for (const scale of [67, 100]) {
+    assert.throws(() => checkScale(mixed, scale), /Expected only/)
+    assert.throws(() => checkScale({ scales: {}, reconstructed: 0 }, scale), /Expected only/)
+    const scales = { [scale]: 5 }
+    checkScale({ scales, reconstructed: scale < 100 ? 5 : 0 }, scale)
+    assert.throws(() => checkScale({ scales, reconstructed: 1 }, scale), /reconstruction count/)
+  }
+  const a = { start: { limits: { edge: 1920, renderScale: 100 } }, results: [] }
+  const b = structuredClone(a)
+  b.start.limits.edge = 640
+  assert.throws(() => checkReplay(a, b), /Different device limits/)
 })
 
 test('a replay catches a missing event even when the released setting matches', () => {
