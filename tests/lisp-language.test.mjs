@@ -18,6 +18,7 @@ const m = await import(`data:text/javascript;base64,${Buffer.from(await bundle({
   export { allFields } from './src/ui/lisp-names'
   export { eventLog } from './src/sim/event-log'
   export { emit } from './src/ui/events'
+  export { inputDispatcher } from './src/controls/input-dispatcher'
   export { closers, pairAt } from './src/sim/lisp-parens'
 ` }, { format: 'esm', packages: 'bundle' })).toString('base64')}`)
 /** Runs the real prompt as a page does, so each one has a memory of its own. What
