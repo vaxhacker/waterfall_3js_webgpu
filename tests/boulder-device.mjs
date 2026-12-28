@@ -318,7 +318,9 @@ async function cliffs(t) {
   await page.getByRole('button', { name: /Open CLIFFZ/ }).click()
   const app = page.locator('cliffz-studio')
   await app.waitFor()
-  assert.deepEqual(await app.locator('flow-slider').evaluateAll(all => all.map(el => el.label)), names)
+  const seed = app.getByRole('textbox', { name: names[0], exact: true })
+  assert.equal(await seed.getAttribute('data-setting'), 'terrainSeed')
+  assert.deepEqual(await app.locator('flow-slider').evaluateAll(all => all.map(el => el.label)), names.slice(1))
   assert.equal(await page.evaluate(async () => {
     const found = await window.reveal('strata')
     return found && window.cliff.shadowRoot.activeElement.param
@@ -455,7 +457,7 @@ async function fits(browser) {
       assert.deepEqual(wrong, [], `${width}x${height} ${JSON.stringify(patch)}`)
       await page.getByRole('button', { name: /Open CLIFFZ/ }).click()
       const issues = await page.evaluate(() => {
-        const cliff = window.cliff, rows = [...cliff.shadowRoot.querySelectorAll('flow-slider')]
+        const cliff = window.cliff, rows = [...cliff.shadowRoot.querySelectorAll('flow-slider, .number-entry')]
         const bad = [], box = e => e.getBoundingClientRect()
         if (rows.length !== 9) bad.push('missing controls')
         if (cliff.scrollWidth > cliff.clientWidth + 1) bad.push('cliffs overflow')
@@ -463,7 +465,7 @@ async function fits(browser) {
           const a = box(row)
           for (const b of rows.slice(i + 1).map(box))
             if (Math.min(a.right,b.right) > 1 + Math.max(a.left,b.left) && Math.min(a.bottom,b.bottom) > 1 + Math.max(a.top,b.top))
-              bad.push('sliders overlap')
+              bad.push('controls overlap')
         }
         window.closeCliff()
         return bad
