@@ -2,7 +2,9 @@ import { observeSize } from './observe-size'
 import { appBanks } from './app-banks'
 import './placement/map'
 import { VisibleMeter } from './visible-meter'
-import { sphereBoard, type Lift } from './placement/spheres'
+import type { PrepareTerrain } from '../placement/world'
+import type { Terrain } from '../sim/terrain'
+import { sphereBoard, sphereMoves, type Lift } from './placement/spheres'
 import { floodLimit } from '../sim/flood-memory'
 import { html, nothing, svg, type PropertyValues } from 'lit'
 import type { CameraRig } from '../sim/camera'
@@ -27,9 +29,9 @@ import styles from './styles/spheres-studio.css'
 
 const modes = ['Place', 'Motion', 'Drips', 'Dials'] as const
 type Mode = typeof modes[number]
+type PositionKey = 'orbX' | 'orbY' | 'orbZ' | 'orbAlong' | 'orbAcross' | 'orbClear'
 type Motion = keyof typeof motions
 const motionNames = Object.keys(motions) as Motion[]
-// Auto can choose a different landmark when the next path needs more space.
 type FittedMotion = { name: Motion; patch: Partial<Settings> }
 type Selection = Placement & { target: Placement['name']; fitted: FittedMotion | undefined }
 const symbols = [
@@ -92,10 +94,12 @@ export class SpheresStudio extends SettingsPanel {
     running: { type: Boolean },
     preview: { type: Boolean, reflect: true },
     readSpheres: { attribute: false },
+    prepareTerrain: { attribute: false },
+    adjusting: { state: true }, pending: { state: true }, feedback: { state: true },
     rig: { attribute: false },
     mode: { state: true }, mapping: { state: true }, lift: { state: true }, scene: { attribute: false },
     location: { state: true },
-    blocked: { state: true },
+    blocked: { state: true }, requested: { state: true },
     page: { state: true },
     chosen: { state: true },
     size: { state: true },
@@ -105,6 +109,15 @@ export class SpheresStudio extends SettingsPanel {
   declare preview?: boolean
   declare readSpheres?: SphereFeed
   declare rig?: CameraRig
+  declare prepareTerrain?: PrepareTerrain
+  private declare adjusting: boolean
+  private declare pending: Location | undefined
+  private declare feedback: string | undefined
+  private declare requested: Placement['name'] | undefined
+  private retryCount: number | undefined
+  private attempt = 0
+  /** Bridge the frame between accepting a new river and the renderer switching land. */
+  private prepared: { from: Terrain | undefined, to: Terrain } | undefined
   private declare mapping: boolean
   private declare lift: Lift
   declare scene?: object
@@ -127,6 +140,7 @@ export class SpheresStudio extends SettingsPanel {
     }, 'article')
     this.mode = 'Place'
     this.mapping = false
+    this.adjusting = false
     this.lift = 'Follow'
     new VisibleMeter(this, 80, () => this.mapping && this.mode === 'Place' && !!this.running)
     this.page = 0
@@ -148,7 +162,12 @@ export class SpheresStudio extends SettingsPanel {
   private empty(live = this.live) { return this.settings.orbCount < .5 && (live?.orbCount ?? 0) < .5 }
   protected override willUpdate(changed: PropertyValues<this>) {
     super.willUpdate(changed)
-    if (changed.has('settings')) this.blocked = undefined
+    if (changed.has('settings') || changed.has('scene')) {
+      this.cancelPlacement()
+      this.blocked = this.requested = this.retryCount = this.feedback = undefined
+      if (changed.has('scene')) this.location = undefined
+      if (changed.has('scene') || !this.settings.riverEnabled) this.prepared = undefined
+    }
     const [width = 640, height = 756] = this.size.split(' ').map(Number)
     if (width !== this.layout.width || height !== this.layout.height) this.layout = sleeve(width, height)
   }
@@ -174,6 +193,10 @@ export class SpheresStudio extends SettingsPanel {
     const keys = event.type === 'tune' ? Object.keys((event as CustomEvent<object>).detail) : []
     const key = keys.length ? keys.length === 1 ? keys[0] : undefined
       : event.composedPath().find((el): el is HTMLElement => el instanceof HTMLElement && !!el.dataset.key)?.dataset.key
+    if (keys.length) this.cancelPlacement()
+    if (keys.includes('orbAnchor') && event.target instanceof Element && event.target.localName === 'placement-map') {
+      this.manual((event as CustomEvent<Partial<Settings>>).detail)
+    }
     if (owned(key)) this.chosen = key
     if (key === 'orbCount' && keys.length && (this.empty() || this.current())) {
       const count = (event as CustomEvent<Settings>).detail.orbCount
@@ -237,7 +260,7 @@ export class SpheresStudio extends SettingsPanel {
     const label = sliderLabel(key), value = this.settings[key], [, min, max] = controls[key], switches = counted.has(key)
     if (positions.has(key)) return html`<button type="button" class="coordinate" data-key=${key} data-setting=${key}
       aria-label=${`${label} · ${valueText(key, value)}`} aria-pressed=${this.chosen === key}
-      aria-description="Choose a location in Place. Select this value to map or pin it." data-tip="Choose a location in Place. Select this value to map or pin it."
+      aria-description="Use Place and Adjust to move the group. Select this value to map or pin it." data-tip="Use Place and Adjust to move the group. Select this value to map or pin it."
       @click=${() => { this.chosen = key }}>${label}<b>${valueText(key, value)}</b></button>`
     return html`<flow-slider class=${switches ? 'count' : nothing} data-key=${key} ?data-mapped=${!!this.settings.routes[key]}
       .param=${key} .label=${label} .compact=${true} .direct=${true} .mask=${0} .value=${value}>${switches ? html`<span class="sw">
@@ -275,24 +298,69 @@ export class SpheresStudio extends SettingsPanel {
     if (here?.fitted && matchesRecipe(this.settings, here.fitted.patch)) return here.fitted.name
     return motionNames.find(name => matchesRecipe(this.settings, motions[name]))
   }
+  private manual(patch: Partial<Settings>) {
+    const coordinates = { ...patch }
+    delete coordinates.orbCount
+    this.location = { name: 'Here', target: 'Here', patch: coordinates, cropped: false, outside: false, fitted: this.current()?.fitted }
+  }
   private fitPath(motion?: Motion) {
     const patch: Partial<Settings> = motion ? { ...motions[motion] } : {}
+    if (this.retryCount !== undefined) patch.orbCount = this.retryCount
     if (motion && this.settings.orbCount < .5) patch.orbCount = 1
     this.moveTo('Fit', patch, motion)
   }
-  private moveTo(place: Location | 'Auto' | 'Fit', extra: Partial<Settings> = {}, motion?: Motion) {
-    const s = this.settings, sim = this.readSpheres?.()
+  private cancelPlacement() {
+    this.attempt++
+    this.pending = undefined
+  }
+  override disconnectedCallback() {
+    this.cancelPlacement()
+    super.disconnectedCallback()
+  }
+  private terrain(active?: Terrain) {
+    if (this.prepared && this.prepared.from !== active) this.prepared = undefined
+    return this.prepared?.to ?? active
+  }
+  private async moveTo(place: Placement['name'] | 'Fit', extra: Partial<Settings> = {}, motion?: Motion) {
+    this.cancelPlacement()
+    const s = this.settings, owner = this.scene, id = this.attempt
     const scene = Object.assign(draftFrame(s), extra)
     if (place !== 'Fit' && s.orbCount < .5 && extra.orbCount === 1) scene.orbCount = 0
-    const result = place === 'Fit' ? fitSpheres(scene, sim?.terrain, this.rig) : placeSpheres(scene, place, sim?.terrain, this.rig)
+    const target = place === 'Fit' ? this.requested ?? this.current()?.target ?? 'Auto' : place
+    let terrain = this.terrain(this.readSpheres?.().terrain)
+    const build = (target === 'Bend' || target === 'Source') && !s.riverEnabled && this.prepareTerrain
+    this.feedback = undefined
+    if (build) {
+      this.pending = target
+      const current = () => id === this.attempt && this.isConnected && this.settings === s && this.scene === owner
+      try {
+        terrain = await build(Object.assign(draftFrame(scene), { riverEnabled: true }), current)
+      } catch {
+        terrain = undefined
+      }
+      if (!current()) return
+      this.pending = undefined
+      if (!terrain) {
+        this.feedback = 'River unavailable. Try again.'
+        return
+      }
+    }
+    const previous = this.current()
+    const keep = place !== 'Fit' && previous && (extra.orbCount !== undefined || motion)
+    const result = place === 'Fit' ? fitSpheres(scene, terrain, this.rig, target)
+      : placeSpheres(scene, keep ? 'Here' : target, terrain, this.rig)
+    if (keep && result) result.name = previous.name
     if (!result) {
       // A requested path may have no valid position at full size. Leave
       // the scene intact and let one explicit press fit that same path.
+      this.requested = target
+      this.retryCount = extra.orbCount
       this.blocked = place === 'Fit' ? 'fit' : motion ?? 'spot'
       if (this.blocked === 'spot') this.mode = 'Place'
       return
     }
-    this.blocked = undefined
+    if (build && terrain) this.prepared = { from: this.readSpheres?.().terrain, to: terrain }
+    this.blocked = this.requested = this.retryCount = undefined
     const coordinates = { ...result.patch }
     delete coordinates.orbCount
     // Moving a fitted orbit changes its coordinates, not its scaled path.
@@ -306,7 +374,7 @@ export class SpheresStudio extends SettingsPanel {
       }
       fitted = { name, patch }
     }
-    this.location = { ...result, patch: coordinates, target: place === 'Fit' ? 'Auto' : place, fitted }
+    this.location = { ...result, patch: coordinates, target, fitted }
     this.chosen = s.orbCount < .5 ? 'orbCount' : result.patch.orbAnchor ? 'orbClear' : 'orbY'
     this.tune({ ...extra, ...result.patch })
   }
@@ -330,6 +398,86 @@ export class SpheresStudio extends SettingsPanel {
     return html`<svg viewBox="0 0 24 20" aria-hidden="true"><path d=${i < 6 ? 'M1 14q3 5 11 5t11-5' : 'M2 18V9H9Q16 11 22 6'}/>
       <circle cx=${x} cy=${y} r="3.3"/></svg>`
   }
+  private adjust(key: PositionKey, input: HTMLInputElement) {
+    this.cancelPlacement()
+    const s = this.settings, sim = this.readSpheres?.(), terrain = this.terrain(sim?.terrain)
+    const value = input.valueAsNumber
+    const reject = (message: string) => {
+      input.value = String(s[key])
+      this.feedback = message
+    }
+    if (!terrain) return reject('Waiting for terrain.')
+    if (!input.validity.valid || !Number.isFinite(value)) return reject(`Use ${input.min} to ${input.max}.`)
+    const next = Object.assign(draftFrame(s), { [key]: value })
+    const moves = sphereMoves(s, terrain, 'Follow', sim?.riverTravel)
+    const along = key === 'orbAlong' ? value : s.orbAnchor === 2 && s.riverEnabled ? Math.min(s.orbAlong, moves.length) : 0
+    const move = s.orbAnchor >= 1
+      ? moves.river(along, next.orbAcross, key === 'orbClear' ? value : undefined)
+      : moves.pool(next.orbX, next.orbZ, key === 'orbY' ? value : undefined)
+    if (!move) {
+      if (key === 'orbClear') {
+        const { minimum } = moves.site(along, next.orbAcross / 200)
+        if (minimum <= 12) return reject(`Lift needs at least ${minimum.toFixed(2)} m here.`)
+      }
+      return reject('Blocked. Try another position.')
+    }
+    this.chosen = key
+    this.feedback = this.requested = this.blocked = this.retryCount = undefined
+    this.manual(move.value)
+    this.tune(move.value)
+  }
+  private adjustments() {
+    const s = this.settings
+    const axis = (key: PositionKey, label: string) => {
+      const [, min, limit, step, unit] = controls[key]
+      const max = key === 'orbAlong' ? Math.min(s.riverLength, limit) : limit
+      const value = key === 'orbAlong' && (s.orbAnchor === 1 || !s.riverEnabled) ? 0 : Math.min(max, s[key])
+      const disabled = key === 'orbAlong' && !s.riverEnabled
+      const change = (e: Event) => this.adjust(key, e.target as HTMLInputElement)
+      return html`<div class="axis" data-key=${key}>
+        <label for=${key}>${label}</label>
+        <input id=${key} type="range" min=${min} max=${max} step=${step} ?disabled=${disabled}
+          aria-valuetext=${valueText(key, value)} .value=${String(value)} @input=${change}>
+        <input type="number" aria-label=${label + ' value'} min=${min} max=${max} step=${step} ?disabled=${disabled}
+          .value=${String(value)} @change=${change} @keydown=${(e: KeyboardEvent) => {
+            if (e.key === 'Enter') (e.target as HTMLInputElement).blur()
+          }}><span>${unit}</span>
+      </div>`
+    }
+    return html`<div class="adjustments" role="group" aria-label="Adjust position">
+      ${s.orbAnchor >= 1 ? html`${axis('orbAlong', 'Upstream')}${axis('orbAcross', 'Across')}${axis('orbClear', 'Lift')}`
+        : html`${axis('orbX', 'Left / right')}${axis('orbZ', 'Depth')}${axis('orbY', 'Height')}`}
+    </div>`
+  }
+  private placementMessage(here: Selection | undefined, retry: Motion | undefined, fine: boolean) {
+    const s = this.settings
+    const at = here?.name === 'Auto' || here?.name === 'Here' ? undefined : here?.name
+    if (this.pending) return `Checking ${this.pending}…`
+    if (this.feedback) return this.feedback
+    if (retry) return 'Path needs room.'
+    if (this.blocked === 'fit') return 'Doesn’t fit. Try a wider view.'
+    if (this.blocked === 'spot') {
+      if (this.retryCount !== undefined) return 'Group needs more room.'
+      if (this.requested === 'Auto') return 'No clear spot in view.'
+      return `${this.requested} blocked.${at ? ' Still at ' + at + '.' : ''}`
+    }
+    if (fine) {
+      if (s.orbAnchor < 1) return 'More depth moves toward the pool.'
+      return s.riverEnabled ? 'Lift is height above the river.' : 'Choose Bend to turn on the river.'
+    }
+    if (here?.outside) return `${at ?? 'Group'} is out of view.`
+    if (here?.cropped) return `${at ?? 'Group'} partly out of view.`
+    if (here?.patch.orbWidth !== undefined) return 'Group sized to fit this view.'
+    if (this.mode !== 'Place') return 'Keeps the finish and drips.'
+    if (here?.patch.orbRadius) return 'First sphere sized to fit this view.'
+    if (here?.target === 'Auto') return at ? `Auto chose ${at}.` : 'Auto found space in this view.'
+    if (this.mapping) return 'Drag to move. Stripes mark blocked spots.'
+    if (at) return `${at} · ${hints[locations.indexOf(at)]}`
+    if (here?.target === 'Here') return s.orbAnchor >= 1
+      ? `${valueText('orbAlong', s.orbAlong)} upstream · ${valueText('orbClear', s.orbClear)} above water`
+      : `Custom position · ${valueText('orbY', s.orbY)} high`
+    return s.riverEnabled ? 'Auto place finds space in this view.' : 'Auto place finds room in view. Bend and Source start the river.'
+  }
   private choices() {
     const { mode, settings: s } = this, here = this.current()
     const places = mode === 'Place', dripping = mode === 'Drips'
@@ -337,52 +485,52 @@ export class SpheresStudio extends SettingsPanel {
     const names = places ? locations : Object.keys(programs)
     const active = places ? here?.target : dripping ? names.find(name => matchesRecipe(s, programs[name]!)) : this.activeMotion()
     const retry = mode === 'Motion' && this.blocked !== 'spot' && this.blocked !== 'fit' ? this.blocked : undefined
-    const offerFit = !dripping && this.blocked !== 'fit' && (!!retry ||
+    const fine = places && this.adjusting
+    const offerFit = !dripping && !fine && !this.pending && !this.feedback && this.blocked !== 'fit' && (!!retry ||
       (s.orbCount >= .5 && (this.blocked === 'spot' || !!here?.cropped || (!places && !here))))
-    const message = retry ? 'Path needs room.'
-      : this.blocked === 'spot' || this.blocked === 'fit' ? offerFit ? 'No clear spot.' : 'No clear spot. Try a wider view.'
-      : here?.outside ? 'Out of view.' : here?.cropped ? 'Tight view.'
-      : here?.patch.orbWidth !== undefined ? 'Group sized to fit this view.'
-      : !places ? 'Keeps the finish and drips.'
-      : here?.patch.orbRadius ? 'First sphere sized to fit this view.'
-      : here?.target === 'Auto' && here.name !== 'Auto' ? `Auto chose ${here.name}.`
-      : !s.riverEnabled ? 'Bend and Source turn on the river.' : 'Follows the shape of the falls.'
-    return html`<div class="quick" role="group" aria-label=${mode} ?data-drips=${dripping} ?data-tight=${offerFit}>
-      <header>${places ? html`<button type="button" class="map-switch" aria-pressed=${this.mapping}
-          @click=${() => { this.mapping = !this.mapping }}>◎ Map</button>` : html`<h2>${dripping ? 'Dripping' : 'Movement'}</h2>` }
-        ${places ? html`<button type="button" class="auto" aria-description="Find room in this shot. A new first sphere can be sized to fit." aria-pressed=${here?.target === 'Auto'} @click=${() => this.moveTo('Auto')}>Auto place</button>`
+    const message = this.placementMessage(here, retry, fine)
+    return html`<div class="quick" role="group" aria-label=${mode} ?data-drips=${dripping}>
+      <header>${places ? html`<button type="button" class="adjust"
+          aria-description=${fine ? 'Return to the nine locations.' : 'Move the group with sliders or type an exact position.'}
+          @click=${() => { this.adjusting = !this.adjusting; this.feedback = undefined }}>${fine ? 'Places' : 'Adjust'}</button>
+        <button type="button" class="map-switch" aria-pressed=${this.mapping}
+          aria-description="Switch between the sphere preview and a map inside Spheres."
+          @click=${() => { this.mapping = !this.mapping; this.feedback = undefined }}>◎ Map</button>` : html`<h2>${dripping ? 'Dripping' : 'Movement'}</h2>` }
+        ${places ? html`<button type="button" class="auto" data-tip="Find a clear spot in this view. Only a new first sphere can shrink." aria-description="Find room in this shot. A new first sphere can be sized to fit." aria-pressed=${here?.target === 'Auto'} @click=${() => this.moveTo('Auto')}>Auto place</button>`
           : html`<span>${active ?? 'Custom'}</span>`}</header>
-      <div class="choices">${names.map((name, i) => {
+      ${fine ? this.adjustments() : html`<div class="choices">${names.map((name, i) => {
         const enable = places && upstream(name as Location) && !s.riverEnabled
         const tip = places ? hints[i] + (enable ? ' · Turns on the river' : '') : descriptions[name as keyof typeof descriptions]
-        return html`<button type="button" aria-label=${name} aria-description=${tip}
+        return html`<button type="button" aria-label=${name} aria-description=${tip} data-tip=${tip}
           aria-pressed=${name === active} @click=${() => places ? this.moveTo(name as Location) : this.apply(programs[name]!, dripping ? undefined : name as Motion)}>
           ${this.diagram(i)}<span>${name}${enable ? ' +' : ''}</span></button>`
-      })}</div>
+      })}</div>`}
       ${dripping ? html`<section aria-label="Drop controls">${this.row('orbDrip')}${this.row('orbDripRadius')}</section>`
-        : html`<div class="status"><p role="status">${places && this.mapping ? nothing : message}</p>
+        : html`<div class="status"><p role="status">${message}</p>
           ${offerFit ? html`<button type="button" class="fit" @click=${() => this.fitPath(retry)}
-            aria-description="Find a clear spot in this view and shrink the group and its path if needed.">Fit ${retry ?? 'group'}</button>` : nothing}</div>`}
+            aria-description="Fit the group and its path in this view. A chosen landmark stays selected. The group may shrink.">Fit ${retry ?? 'group'}</button>` : nothing}</div>`}
     </div>`
   }
   private map() {
     if (this.preview || !this.mapping || this.mode !== 'Place') return nothing
     const sim = this.readSpheres?.(), s = this.settings
     if (!sim) return nothing
-    const board = sphereBoard(s, sim, this.lift, this.scene)
+    const terrain = this.terrain(sim.terrain)
+    if (!terrain) return nothing
+    const board = sphereBoard(s, { terrain, time: sim.time, spheres: sim.spheres, riverTravel: sim.riverTravel, bodies: sim.bodies }, this.lift, this.scene)
     if (!board) return nothing
     const water = floodLimit(s) + (s.orreryEnabled && !s.hardFloor ? s.orreryTide : 0)
     const offset = this.lift === 'Water' ? water : 0
-    const anchored = s.orbAnchor > 0
+    const anchored = s.orbAnchor >= 1
     const key = anchored ? 'orbClear' : 'orbY'
     return html`<div class="plan">
-      <placement-map .board=${board}></placement-map>
+      <placement-map .board=${board} @placement-blocked=${() => { this.feedback = 'Blocked. Try an unstriped spot.' }}></placement-map>
       <label><select aria-label="Height reference" .value=${this.lift}
         @change=${(e: Event) => { this.lift = (e.target as HTMLSelectElement).value as Lift }}>
         ${(['Follow', 'Fixed', 'Water'] as const).map(m => html`<option ?selected=${this.lift === m}>${m}</option>`)}
       </select>
       <input aria-label="Group elevation" type="range" min=${controls[key][1]} max=${controls[key][2]} step=".01"
-        .value=${String(s[key])} @input=${(e: Event) => this.tune({ [key]: (e.target as HTMLInputElement).valueAsNumber })}>
+        .value=${String(s[key])} @input=${(e: Event) => this.adjust(key, e.target as HTMLInputElement)}>
       <output>${(s[key] - (anchored ? 0 : offset)).toFixed(2)} m</output></label>
     </div>`
   }

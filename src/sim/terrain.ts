@@ -62,6 +62,11 @@ export class Terrain {
   readonly heights = new Float32Array(N * N)
   /** 1 where a column, a wall or a machine stands, see solid-cells.ts. The heights leave those out. */
   solid: Uint8Array<ArrayBuffer> | undefined
+  /** Obstacles above a channel that supplies its own ground. Absent means
+   * the ordinary mask applies. */
+  channelSolid: Uint8Array<ArrayBuffer> | undefined
+  /** Left, right, back, front and top of each stone before the channel turns. */
+  channelRocks: Float32Array<ArrayBuffer> | undefined
   /** Where buildings stand and how high. */
   buildings: Buildings | undefined
   /** Another ground that takes in all that is added to this one. */
@@ -93,6 +98,8 @@ export class Terrain {
     next.branches = this.branches
     next.vines = this.vines
     next.solid = this.solid
+    next.channelSolid = this.channelSolid
+    next.channelRocks = this.channelRocks
     next.buildings = this.buildings
     next.plants = this.plants
     next.trunks = this.trunks
@@ -186,12 +193,13 @@ export class Terrain {
    * structure whose top is absent from the height map. Over a shaped river
    * the channel supplies its own surface, but structures still matter. */
   footprint(x: number, z: number, wide: number, deep: number, channel = false) {
-    if (channel && !this.solid) return -Infinity
+    const solid = channel ? this.channelSolid ?? this.solid : this.solid
+    if (channel && !solid?.length) return -Infinity
     const left = Math.max(0, Math.round((x - wide) / this.dx) + N / 2)
     const right = Math.min(N - 1, Math.round((x + wide) / this.dx) + N / 2)
     const back = Math.max(0, Math.round((z - deep) / this.dx + this.origin))
     const front = Math.min(N - 1, Math.round((z + deep) / this.dx + this.origin))
-    const { heights, solid } = this
+    const { heights } = this
     let top = -Infinity
     for (let row = back; row <= front; row++) {
       for (let k = row * N + left, end = row * N + right; k <= end; k++) {

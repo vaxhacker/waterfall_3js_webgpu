@@ -19,6 +19,9 @@ import { fieldKey, loadScans } from './gpu/field'
 import { Miniatures } from './gpu/landscape-worker'
 import type { LandscapeData } from './gpu/preparation'
 import { landscapes } from './gpu/cache'
+import { placeRocks } from './gpu/placed-rocks'
+import type { PrepareTerrain } from './placement/world'
+import { seatRocks } from './sim/rock-seat'
 import { Sidechain } from './sim/sidechain'
 import { weatherActive } from './sim/forecast-cycle'
 import type { GradePreview } from './sim/zones'
@@ -203,6 +206,19 @@ export class Lab {
   }
   /** The ground with the rock of a slope, and without the boulders someone put on it. Deer and trees keep to it. */
   get land() { return this.ready ? this.renderer?.ground : undefined }
+  /** Let an app try an edit on the same terrain the renderer will use.
+   * Keep the current frame running while the landscape worker builds it. */
+  readonly prepareTerrain: PrepareTerrain = async (s, current) => {
+    const settings = this.budget.render(s)
+    if (!landscapes.terrain(settings)) {
+      const waiting = landscapes.request(settings)
+      while (current() && waiting?.()) await new Promise<void>(done => requestAnimationFrame(() => done()))
+    }
+    if (!current()) return
+    const terrain = landscapes.terrain(settings) ?? landscapes.read(settings).terrain
+    const rocks = seatRocks(settings)
+    return rocks.length ? placeRocks(rocks, terrain).terrain : terrain
+  }
   readonly audio: FallsAudio = new FallsAudio((base, other, beside) => {
     const stage = other ? this.stage.arriving : this.stage
     if (!stage) return

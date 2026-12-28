@@ -129,7 +129,10 @@ export class PlacementMap extends LitElement {
       if (result) this.write(result.value)
     }
     const finish = () => {
-      if (this.active?.invalid) this.write(this.active.board.start)
+      if (this.active?.invalid) {
+        this.write(this.active.board.start)
+        if (this.ghost) emit(this, 'placement-blocked', {})
+      }
       this.active = undefined
       this.requestUpdate()
       this.ghost = undefined
@@ -155,7 +158,9 @@ export class PlacementMap extends LitElement {
     void this.updateComplete.then(() => {
       const stride = Math.max(.05, this.board.terrain.spacing)
       const result = this.board.resolve({ x: piece.x + step[0] * stride, z: piece.z - step[1] * stride })
-      if (result && this.board.selected === piece.id) this.write(result.value)
+      if (this.board.selected !== piece.id) return
+      if (result) this.write(result.value)
+      else emit(this, 'placement-blocked', {})
     })
   }
   protected override render() {

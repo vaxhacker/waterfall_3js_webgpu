@@ -218,6 +218,8 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
   let data = scratch ?? new Float32Array(capacity * 1024 * 1024)
   let cursor = 0
   let onRiver = false
+  let channelSurface: { start: number, end: number, rocks: Float32Array<ArrayBuffer> } | undefined
+  const bankRocks: number[] = []
   const site = poolSite(s)
   const resort = site?.pool
   const cutBank = channel || machineExcavated(s)
@@ -306,7 +308,7 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
     waterway(s, tri)
     const solidCount = cursor / 8
     return {
-      vertices: data.subarray(0, cursor), solidCount, roots,
+      vertices: data.subarray(0, cursor), solidCount, roots, channelSurface,
       stones: undefined, branches: undefined, vines: undefined,
       architecture: { start: 0, end: solidCount },
       buildings: { parts: [[0, solidCount]], city: false, close: false } satisfies BuildingParts,
@@ -443,6 +445,18 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
         p[1] += (top - p[1]) * t
         p[2] += (edge - p[2]) * t
       }
+    }
+    if (onRiver && !channelSurface) {
+      // Keep the actual bounds in the reference strip. These rocks move
+      // with the banks and have finite tops, even beyond the pool grid.
+      let left = Infinity, right = -Infinity, back = Infinity, front = -Infinity, top = -Infinity
+      for (let i = 0; i < points.length; i++) {
+        const [x, y, z] = deformed[i]!, across = x * scaleAt(z)
+        left = Math.min(left, across); right = Math.max(right, across)
+        back = Math.min(back, z); front = Math.max(front, z)
+        top = Math.max(top, y)
+      }
+      bankRocks.push(left, right, back, front, top)
     }
     if (local && !fitBank(site, deformed, points.length, scaleAt)) return
     if (shapeOnly) {
@@ -738,6 +752,7 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
   const riverZ = -3.26
   if (nativeBanks(s) && !s.cityBasin) {
     onRiver = true
+    const surfaceStart = cursor / 8
     const steps = lightGround ? 66 : 126
     const half = lightGround ? 36 : 72
     // The lake cliff brings its own ground beside the river bed.
@@ -798,6 +813,7 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
         rock(x, brink - r * 0.92, riverZ - rand() * 24, r, r * 1.43, r * 1.24, 0.46)
       }
     }
+    channelSurface = { start: surfaceStart, end: cursor / 8, rocks: new Float32Array(bankRocks) }
     onRiver = false
   }
   const machineryStart = cursor
@@ -873,7 +889,7 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
   let branches: BranchSite[] | undefined, vines: Vines | undefined
   const result = () => ({
     vertices: data.subarray(0, cursor),
-    solidCount,
+    solidCount, channelSurface,
     roots,
     stones: stalkStones(),
     branches,

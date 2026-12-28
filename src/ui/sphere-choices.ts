@@ -1,12 +1,14 @@
-import { floorAt as terrainFloor } from '../placement/world'
+import { channelHorizon, channelSites } from '../placement/channel'
+import { occupied } from '../placement/scene'
+import { cm as round, floorAt as terrainFloor } from '../placement/world'
 import { bendSpace } from '../sim/bent-space'
 import type { CameraRig } from '../sim/camera'
-import { riverPoint, stationWidth } from '../sim/channel'
+import { stationWidth } from '../sim/channel'
 import { floodLimit } from '../sim/flood-memory'
 import { draftFrame } from '../sim/frames'
 import { openFalls } from '../sim/rock-seat'
 import type { Settings } from '../sim/settings'
-import { headerLength, sphereAnchor, sphereStride, SuspendedField, suspension } from '../sim/suspended'
+import { headerLength, sphereStride, SuspendedField, suspension } from '../sim/suspended'
 import type { Terrain } from '../sim/terrain'
 import { inPicture, type Shot } from './herd-view'
 
@@ -14,7 +16,6 @@ export const locations = ['Left bank', 'Pool', 'Right bank', 'Skim', 'Spray', 'H
 export type Location = typeof locations[number]
 export const positions = new Set(['orbX', 'orbY', 'orbZ', 'orbAnchor', 'orbAlong', 'orbAcross', 'orbClear'])
 export const upstream = (name: Location) => name === 'Bend' || name === 'Source'
-const round = (v: number) => Math.round(v * 100) / 100
 const clamp = (v: number, low: number, high: number) => Math.min(high, Math.max(low, v))
 
 /** A full turn about the chosen point, including a single off-centre lens.
@@ -51,11 +52,11 @@ export function room(s: Settings) {
 }
 
 type View = Pick<CameraRig, 'vp' | 'camera'>
-export interface Placement { name: Location | 'Auto'; patch: Partial<Settings>; cropped: boolean; outside: boolean }
+export interface Placement { name: Location | 'Auto' | 'Here'; patch: Partial<Settings>; cropped: boolean; outside: boolean }
 
 /** A first sphere can be sized for a close-up. Keep every authored size
  * and motion, including custom dials in a scene with the count set to zero. */
-export function placeSpheres(s: Settings, requested: Location | 'Auto', terrain?: Terrain, rig?: View): Placement | undefined {
+export function placeSpheres(s: Settings, requested: Placement['name'], terrain?: Terrain, rig?: View): Placement | undefined {
   const full = plan(s, requested, terrain, rig)
   if ((full && !full.cropped) || !rig || requested !== 'Auto' || s.orbCount >= .5 ||
       s.orbRadius !== suspension.defaults.orbRadius || s.orbLead < 1 || s.orbSatellites >= .5) return full
@@ -75,7 +76,7 @@ export function placeSpheres(s: Settings, requested: Location | 'Auto', terrain?
 /** The explicit Fit command can scale an existing group. Search at full
  * size first. Shrink all distances together, keeping the path's shape, its
  * speed, the material and the water settings. Never apply a partial fit. */
-export function fitSpheres(s: Settings, terrain?: Terrain, rig?: View): Placement | undefined {
+export function fitSpheres(s: Settings, terrain?: Terrain, rig?: View, target: Placement['name'] = 'Auto'): Placement | undefined {
   if (s.orbCount < .5) return
   for (const scale of [1, .82, .64, .48, .34, .23, .15, .09, .05, .025, .02]) {
     const size: Partial<Settings> = {}
@@ -87,7 +88,7 @@ export function fitSpheres(s: Settings, terrain?: Terrain, rig?: View): Placemen
         size[key] = Math.max(min, round(s[key] * scale))
       }
     }
-    const found = plan(Object.assign(draftFrame(s), size), 'Auto', terrain, rig)
+    const found = plan(Object.assign(draftFrame(s), size), target, terrain, rig)
     if (found && !found.cropped) {
       Object.assign(found.patch, size)
       return found
@@ -98,7 +99,7 @@ export function fitSpheres(s: Settings, terrain?: Terrain, rig?: View): Placemen
 
 /** Keep the requested part of the scene. Within it, prefer an unobstructed
  * shot of the group over the nearest mark. Never change the camera or seed. */
-function plan(s: Settings, requested: Location | 'Auto', terrain?: Terrain, rig?: View): Placement | undefined {
+function plan(s: Settings, requested: Placement['name'], terrain?: Terrain, rig?: View): Placement | undefined {
   const bounds = room(s), { wide, deep, high } = bounds
   const shot: Shot | undefined = rig && { vp: rig.vp, camera: rig.camera, bend: p => bendSpace(s, p) }
   const foot = openFalls(s)(0)
@@ -107,17 +108,24 @@ function plan(s: Settings, requested: Location | 'Auto', terrain?: Terrain, rig?
   const front = clamp(Math.max(...foot.map(p => p.z)), -2.1, 4)
   const water = floodLimit(s) + (s.orreryEnabled && !s.hardFloor ? s.orreryTide : 0)
   let best: Placement | undefined, least = Infinity
-  function floorAt(x: number, z: number, level: number, channel?: typeof bounds) {
-    return Math.max(level, terrainFloor(terrain, x, z, channel ?? bounds, !!channel))
+  const objects = terrain ? occupied(s, terrain) : []
+  function floorAt(x: number, z: number, level: number) {
+    return Math.max(level, terrainFloor(terrain, x, z, bounds, false, objects))
   }
-  function weigh(name: Placement['name'], patch: Partial<Settings>, x: number, y: number, z: number, cost: number, box = bounds) {
+  function weigh(name: Placement['name'], patch: Partial<Settings>, x: number, y: number, z: number, cost: number, box = bounds, horizon = -Infinity) {
     if (cost >= least) return
     let cropped = false, outside = false
     if (shot) {
       const { wide, deep } = box
       for (const [dx, dy, dz] of [[0, 0, 0], [-wide, 0, 0], [wide, 0, 0], [0, high, 0], [0, -high, 0], [0, 0, -deep], [0, 0, deep]] as const) {
         const p = inPicture(shot, [x + dx, y + dy, z + dz])
-        if (!p.ahead || !Number.isFinite(p.x + p.y)) return
+        if (!p.ahead || !Number.isFinite(p.x + p.y)) {
+          if (requested === 'Auto') return
+          cropped = true
+          if (!dx && !dy && !dz) outside = true
+          cost += 50
+          continue
+        }
         const edge = Math.max(Math.abs(p.x), Math.abs(p.y))
         cropped ||= edge >= .98
         cost += 10 * Math.max(0, edge - .86)
@@ -127,6 +135,14 @@ function plan(s: Settings, requested: Location | 'Auto', terrain?: Terrain, rig?
           cost += 1.6 * Math.hypot(p.x, p.y) + (edge >= .98 ? 50 : 0)
         }
         if (cost >= least) return
+      }
+      // A visible centre can still leave most of a sphere behind the
+      // crest. Prefer enough lift to reveal the group in the same shot.
+      if (horizon > y - high) {
+        if (requested === 'Auto' && horizon >= y) return
+        cropped = true
+        outside ||= horizon >= y
+        cost += 12 * (horizon + high - y) / high
       }
       // A group seen obliquely can fit on all three axes while a corner
       // of the orbit still leaves the shot. Check before offering a fit.
@@ -158,31 +174,53 @@ function plan(s: Settings, requested: Location | 'Auto', terrain?: Terrain, rig?
       best = { name, patch, cropped, outside }
     }
   }
+  const river = (requested === 'Bend' || requested === 'Source') && !s.riverEnabled ? Object.assign(draftFrame(s), { riverEnabled: true }) : s
+  const site = channelSites(river, terrain, bounds, river.orbBend, objects)
+  // Adding a sphere or changing its motion can need more clearance.
+  // Keep the horizontal position and raise the group only as needed.
+  if (requested === 'Here') {
+    if (s.orbAnchor >= 1) {
+      const along = s.orbAnchor === 2 && s.riverEnabled ? Math.min(s.riverLength, s.orbAlong) : 0
+      const { point, box, minimum } = site(along, s.orbAcross / 200)
+      const orbClear = Math.max(s.orbClear, minimum)
+      if (orbClear <= 12) weigh(requested, { orbAnchor: s.orbAnchor, orbAlong: s.orbAlong, orbAcross: s.orbAcross, orbClear },
+        point.x, point.y + orbClear, point.z, 0, box, along && shot ? channelHorizon(s, point, shot.camera.position) : -Infinity)
+    } else {
+      const { orbX, orbZ } = s
+      const orbY = Math.max(s.orbY, Math.ceil((floorAt(orbX, orbZ, -Infinity) + high) * 100) / 100)
+      if (orbY <= 12) weigh(requested, { orbAnchor: 0, orbX, orbY, orbZ }, orbX, orbY, orbZ, 0)
+    }
+    return best
+  }
   for (const name of locations) {
     if (requested !== 'Auto' && requested !== name) continue
     const bias = requested === 'Auto' && name !== 'Pool' ? 1.1 : 0
     if (name === 'Lip' || upstream(name)) {
       // Stay on the shaped channel, even in a short, sharply bent river.
       if (requested === 'Auto' && upstream(name) && !s.riverEnabled) continue
-      const river = name === 'Lip' || s.riverEnabled ? s : Object.assign(draftFrame(s), { riverEnabled: true })
       const distance = Math.min(20, s.riverLength)
       const at = name === 'Lip' ? 0 : name === 'Bend' ? .36 : .86
       for (const delta of at ? [0, -.095, .095] : [0]) {
         const along = round(distance * (at + delta)), width = stationWidth(river, along)
-        // The solver turns the orbit with the channel. Account for the
-        // same turn before testing the group against rocks and structures.
-        const yaw = at ? sphereAnchor(Object.assign(draftFrame(river), { orbAnchor: 2, orbAlong: along })).yaw : 0
-        const c = Math.abs(Math.cos(yaw)), d = Math.abs(Math.sin(yaw))
-        const box = yaw ? { wide: c * wide + d * deep, deep: d * wide + c * deep, high } : bounds
         const limit = Math.round(100 * clamp(1 - 2 * wide / width, 0, .58))
-        for (const across of limit ? [0, -limit, limit] : [0]) {
-          const p = riverPoint(river, along, across / 200)
-          const floor = floorAt(p.x, p.z, p.y, box)
-          const clear = round(Math.max(1.05, floor - p.y + high + .2))
-          if (clear > 12) continue
-          const patch: Partial<Settings> = { orbAnchor: at ? 2 : 1, orbAlong: along, orbAcross: across, orbClear: clear, orbRide: 0 }
-          if (river !== s) patch.riverEnabled = true
-          weigh(name, patch, p.x, p.y + clear, p.z, bias + Math.abs(delta) * 4 + Math.abs(across) / 160, box)
+        // A small shift can clear a stone without moving all the way to
+        // the opposite bank. Leave less air if that saves a cropped shot.
+        for (const across of limit > 10 ? [0, -10, 10, -limit, limit] : limit ? [0, -limit, limit] : [0]) {
+          const { point: p, box, minimum } = site(along, across / 200)
+          const base = Math.max(high, minimum)
+          const horizon = shot && along ? channelHorizon(river, p, shot.camera.position) : -Infinity
+          const heights = [base + .2]
+          if (shot) {
+            heights.push(base + .05)
+            if (horizon + high > p.y + base) heights.push(horizon - p.y + high + .05, horizon - p.y + .8 * high)
+          }
+          for (const height of heights) {
+            const clear = round(Math.max(1.05, base + .05, height))
+            if (clear > 12) continue
+            const patch: Partial<Settings> = { orbAnchor: at ? 2 : 1, orbAlong: along, orbAcross: across, orbClear: clear, orbRide: 0 }
+            if (river !== s) patch.riverEnabled = true
+            weigh(name, patch, p.x, p.y + clear, p.z, bias + Math.abs(delta) * 4 + Math.abs(across) / 160 + Math.abs(height - base - .2), box, horizon)
+          }
         }
       }
       continue

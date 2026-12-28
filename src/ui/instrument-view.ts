@@ -23,6 +23,7 @@ import rackStyles from './styles/app-rack.css'
 import { PinController } from './pins'
 import { instruments, type InstrumentId, type InstrumentSpec } from './instrument-catalog'
 import type { CameraRig } from '../sim/camera'
+import type { PrepareTerrain } from '../placement/world'
 import type { Terrain } from '../sim/terrain'
 import type { DyeFlow } from '../sim/dye-flow'
 import type { BeamClock } from './beam-stage'
@@ -61,6 +62,7 @@ export class InstrumentView extends AudioPanel {
     readTurn: { attribute: false },
     pathClock: { attribute: false },
     readTerrain: { attribute: false },
+    prepareTerrain: { attribute: false },
     readWasteTurn: { attribute: false },
     readDebris: { attribute: false },
     readLand: { attribute: false },
@@ -109,6 +111,7 @@ export class InstrumentView extends AudioPanel {
   declare readTransit?: () => DesignTransit
   /** Rounds that the repeating pushes over the lip have made. */
   declare readTurn?: () => number
+  declare prepareTerrain?: PrepareTerrain
   declare readTerrain?: () => Terrain
   /** How far toxic waste is in its pulse, from 0 to 1. */
   declare readWasteTurn?: () => number

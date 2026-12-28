@@ -16,13 +16,30 @@ const { outputFiles } = await build({
     import { applyPatch } from './src/sim/recipe'
     const base = preset(presets.findIndex(p => p.name === 'Lunar Falls'))
     const terrain = landscapes.read(base).terrain
-    window.show = (tag, width) => {
+    window.show = (tag, width, sanctuary = false) => {
       const el = document.createElement(tag+'-studio')
       el.style.width = width+'px'
       const sim = { terrain, time: 1, riverTravel: 0, spheres: {responses: []}, bodies: [] }
       Object.assign(el, {settings: applyPatch(base, { fungi: 32, orbCount: 1, orbLead: 1, orbRadius: .35, orbX: 0, orbZ: 3, orbY: 2 }),
         pins: [], readTerrain: () => terrain, readLand: () => terrain, readSpheres: () => sim })
-      el.addEventListener('tune', e => { el.settings = applyPatch(el.settings, e.detail) })
+      if (sanctuary) {
+        el.settings = preset(presets.findIndex(p => p.name === 'Hidden Sanctuary'))
+        sim.terrain = landscapes.read(el.settings).terrain
+        el.prepareTerrain = async (s, current) => {
+          if (!s.riverEnabled) throw Error('Expected prospective river')
+          if (el.defer) await new Promise(resolve => { el.finish = resolve })
+          if (!current()) return
+          const land = landscapes.read(s).terrain.copy()
+          if (el.obstruct) land.channelSolid = new Uint8Array(land.heights.length).fill(1)
+          return land
+        }
+      }
+      el.edits = []
+      el.addEventListener('tune', e => {
+        el.edits.push(e.detail)
+        el.settings = applyPatch(el.settings, e.detail)
+        if (sanctuary) sim.terrain = landscapes.read(el.settings).terrain
+      })
       document.body.replaceChildren(el)
       window.studio = el
     }
@@ -74,6 +91,84 @@ async function exercise(page) {
     })
     assert.equal(report.mismatches,0)
     assert.ok(report.open && report.closed)
+  }
+  const status = () => page.locator('.status p').textContent()
+  const count = () => page.evaluate(() => window.studio.edits.length)
+  const enter = async (label, value) => {
+    const box = page.getByRole('spinbutton', { name: label + ' value' })
+    await box.fill(String(value))
+    await box.press('Enter')
+  }
+  for (const width of [640, 304]) {
+    await page.evaluate(w => window.show('spheres', w, true), width)
+    await button('Pool').click()
+    assert.equal(await page.locator('placement-map').count(), 0)
+    const y = (await button('Lip').boundingBox()).y
+    // An edit overtaken by a second choice cannot turn the river on later.
+    await page.evaluate(() => { window.studio.defer = true })
+    await button('Source').click()
+    await page.evaluate(() => { window.studio.scene = {}; window.studio.finish() })
+    assert.equal(await read('riverEnabled'), false)
+    await button('Bend').click()
+    assert.match(await status(), /Checking Bend/)
+    await button('Lip').click()
+    await page.evaluate(() => { window.studio.finish(); window.studio.defer = false })
+    assert.equal(await read('riverEnabled'), false)
+    assert.equal(await read('orbAnchor'), 1)
+    await button('Pool').click()
+    const before = await count()
+    await page.evaluate(() => { window.studio.obstruct = true })
+    await button('Bend').click()
+    assert.match(await status(), /Bend blocked.*Pool/)
+    assert.equal((await button('Lip').boundingBox()).y, y)
+    await button('Fit group').click()
+    assert.equal(await count(), before, 'a blocked Bend never fits back at Pool')
+    assert.equal(await read('riverEnabled'), false)
+    await page.evaluate(() => { window.studio.obstruct = false })
+    await button('Bend').click()
+    assert.equal(await count(), before + 1)
+    assert.equal(await read('riverEnabled'), true)
+    assert.equal(await read('orbAnchor'), 2)
+    for (const [target, anchor] of [['Pool',0], ['Lip',1], ['Bend',2], ['Source',2], ['Bend',2]]) {
+      await button(target).click()
+      assert.equal(await read('orbAnchor'), anchor)
+      assert.equal((await button('Lip').boundingBox()).y, y)
+    }
+    await button('Adjust').click()
+    await enter('Upstream', 3.87)
+    await enter('Across', 16.5)
+    const lifted = await read('orbClear')
+    await enter('Lift', 0)
+    assert.equal(await read('orbClear'), lifted)
+    assert.match(await status(), /Lift needs at least/)
+    await enter('Lift', 3.25)
+    assert.deepEqual(await Promise.all(['orbAlong','orbAcross','orbClear'].map(read)), [3.87,16.5,3.25])
+    await capture('adjust-river-' + width)
+    await button('Add sphere').click()
+    assert.deepEqual(await Promise.all(['orbCount','orbAlong','orbAcross'].map(read)), [2,3.87,16.5])
+    await button('Remove sphere').click()
+    await button('Places').click()
+    await button('Pool').click()
+    await button('Adjust').click()
+    await enter('Left / right', 1.23)
+    await enter('Depth', 4.56)
+    await enter('Height', 3.45)
+    assert.deepEqual(await Promise.all(['orbX','orbZ','orbY'].map(read)), [1.23,4.56,3.45])
+    await capture('adjust-pool-' + width)
+    await button('Places').click()
+    await page.locator('.map-switch').click()
+    await button('Bend').click()
+    assert.ok(await status())
+    await page.evaluate(() => {
+      const el = window.studio
+      const land = el.readSpheres().terrain.copy()
+      land.channelSolid = new Uint8Array(land.heights.length).fill(1)
+      el.readSpheres().terrain = land
+    })
+    const clear = await read('orbClear')
+    await page.getByRole('slider', {name:'Group elevation'}).press('ArrowLeft')
+    assert.equal(await read('orbClear'), clear)
+    assert.match(await status(), /Blocked/)
   }
   for (const width of [640, 340]) {
     await show('spheres', width)
@@ -154,6 +249,7 @@ async function exercise(page) {
     const station = await read('orbAlong')
     await page.touchscreen.tap(rect.x + rect.width * .08, rect.y + rect.height * .12)
     assert.equal(await read('orbAlong'), station, 'dry land must not move a river anchor')
+    assert.match(await status(), /Blocked/)
     await capture('channel-' + width)
     await button('Pool').click()
     assert.equal(await read('orbAnchor'),0)
