@@ -10,6 +10,7 @@ import { foundation } from './foundation'
 import { emit } from './events'
 import { VisibleMeter } from './visible-meter'
 import panel from './styles/route-panel.css'
+import { quickSource } from './quick-source'
 import './route-amount'
 import './route-sources'
 import './route-range'
@@ -38,12 +39,13 @@ export const measured = (v?: number) => v === undefined ? '—' : Math.round(v *
 export class SidechainFields extends LitElement {
   static override properties = {
     param: {}, label: {}, base: { attribute: false }, value: { attribute: false }, inline: { type: Boolean },
-    active: { type: Boolean }, inputOnly: { type: Boolean }, changing: { state: true },
+    shortcut: { type: Boolean }, active: { type: Boolean }, inputOnly: { type: Boolean }, changing: { state: true },
   }
   declare param: Parameter
   declare label: string
   declare base: Settings
   declare value: SidechainValue
+  declare shortcut: boolean
   declare active: boolean
   declare inline: boolean
   declare inputOnly: boolean
@@ -53,6 +55,7 @@ export class SidechainFields extends LitElement {
   static override styles = [...foundation, panel, lcd, css`
     :host { display:grid; gap:7px; min-width:0; color:inherit; font:inherit; }
     .source-info { display:flex; gap:6px; align-items:center; justify-content:space-between; flex-wrap:wrap; }
+    quick-source { flex:1; min-width:86px; }
     b { color:#80edd7; overflow-wrap:anywhere; }
     small { color:#c2d4df; line-height:1.35; }
     output { font:600 11px/1.4 ui-monospace,monospace; color:#ffe0a3; }
@@ -148,9 +151,9 @@ export class SidechainFields extends LitElement {
     const moved = isPictureLane(lane) ? linked.filter(pictureTarget) : linked
     const canChange = !this.inputOnly || !!chain?.mode
     const saved = base.chainLanes[key] || range || base.routeAmounts[key]?.[16] !== undefined
-    return html`${this.active ? html`<div class="source-info"><b>${source}</b>
+    return html`${this.active ? html`<div class="source-info">${this.shortcut ? quickSource(key,label,base) : html`<b>${source}</b>`}
       ${canChange ? html`<button class="route-key" aria-expanded=${!!this.changing} @click=${() => { this.changing = !this.changing }}>Change source</button>` : nothing}</div>`
-      : html`<b>No sidechain attached</b>
+      : html`<div class="source-info"><b>No sidechain attached</b>${this.shortcut ? quickSource(key,label,base) : nothing}</div>
         ${saved && (lane >= 4 || chain?.mode) ? html`<button class="route-key" @click=${() => this.change({})}>Reconnect ${source} · ${Math.round(amount*100)}%</button>` : nothing}
         <small>Choose a response, then click a reading to connect it to ${label}.</small>`}
       ${!this.active || (canChange && this.changing) ? html`<route-sources .inputOnly=${this.inputOnly} .mode=${chain?.mode} .destination=${key}

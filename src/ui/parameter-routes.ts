@@ -11,6 +11,7 @@ import type { Sidechain } from '../sim/sidechain'
 import { slideHolds, slideIdles, slideLeads, slideRests } from '../sim/rock-slide'
 import { controls, defaults, type Parameter, type RouteRange, type Settings } from '../sim/settings'
 import { emit, sidechainBankReady } from './events'
+import { quickSource } from './quick-source'
 import { controlAvailable } from './concealed'
 import { ControlScene } from './control-scene'
 import { GestureAxis } from './gesture-axis'
@@ -359,7 +360,7 @@ export class ParameterRoutes extends LitElement {
         <strong>${label}</strong>
         <button class="map route-key" aria-label="Close amount" @click=${() => { if (active()) this.closeAmount() }}>${icon('close', 14)}</button>
       </div>
-      ${sc ? html`<sidechain-fields .base=${base} .param=${this.param} .label=${label}
+      ${sc ? html`<sidechain-fields .shortcut=${!this.compact || this.hasAttribute('rotary')} .base=${base} .param=${this.param} .label=${label}
         .active=${!!(this.mask & bit)} .value=${sidechainConnection(base, this.param)}
         @tune=${(event: Event) => { if (!active() || !sidechainBankReady(this)) event.stopPropagation() }}
         @sc-edit=${({ detail }: CustomEvent<SidechainValue>) => {
@@ -393,6 +394,7 @@ export class ParameterRoutes extends LitElement {
       ${!inline && this.compact ? 'LFO' : nothing}
       ${channels.map((letter, i) => this.routeButton(label, 1 << i, letter))}
       ${this.routeButton(label, 16)}
+      ${!inline && this.compact && this.sources && !this.rests ? quickSource(this.param,label,this.sources) : nothing}
     </div>`
   }
   protected override render() {

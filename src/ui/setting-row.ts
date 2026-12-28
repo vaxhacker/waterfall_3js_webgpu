@@ -1,6 +1,9 @@
 import { html, nothing, type PropertyDeclarations, type PropertyValues } from 'lit'
 import { isMacro } from '../sim/macro-dials'
-import type { Parameter, Settings } from '../sim/settings'
+import { assignable } from '../sim/destinations'
+import { slideHolds, slideIdles } from '../sim/rock-slide'
+import { quickSource } from './quick-source'
+import { controls, type Parameter, type Settings } from '../sim/settings'
 import { settingLabel } from './catalog'
 import { emit, SettingsPanel, type Field } from './fields'
 import './control-path'
@@ -17,7 +20,7 @@ export interface SettingChange {
   readonly rewired: boolean
 }
 
-const wiring = ['routes', 'routeAmounts', 'routeRanges'] as const
+const wiring = ['routes', 'routeAmounts', 'routeRanges', 'chainLanes'] as const
 /** Whether a control of this setting would look different. */
 export function moved(a: Settings, b: Settings, field: Field) {
   if (a[field] !== b[field] || isMacro(field)) return true
@@ -81,9 +84,15 @@ export class SettingRow extends SettingsPanel {
   protected override findMarks() {
     return undefined
   }
+  private get shortcut() {
+    const key = this.field as Parameter
+    return this.pins?.includes(key) && !this.inline && !this.inactive && Object.hasOwn(controls,key)
+      && assignable(key) && !slideHolds(key,this.settings) && !slideIdles(key,this.settings)
+      ? quickSource(key,settingLabel(key),this.settings) : nothing
+  }
   protected override pin(field: Field, label: string) {
     if (this.inline) return super.pin(field, label)
-    return html`<span class="beside"><setting-marks .scene=${this.settings} .field=${field} .label=${label} .tags=${this.tags}
+    return html`<span class="beside">${this.unnamed ? this.shortcut : nothing}<setting-marks .scene=${this.settings} .field=${field} .label=${label} .tags=${this.tags}
       ?selected=${this.selected}></setting-marks>${super.pin(field, label)}</span>`
   }
   private readonly reset = () => {
@@ -113,6 +122,10 @@ export class SettingRow extends SettingsPanel {
     const { field, change, tags, inactive } = this
     const body = html`${this.savedControl()}${change ? this.changed(change) : nothing}
       ${tags.length ? html`<tag-chips verb="Show settings tagged" .tags=${tags}></tag-chips>` : nothing}`
+    const picker = !this.located && !this.unnamed ? this.shortcut : nothing
+    if (picker !== nothing) return html`
+      <div class="source-line"><control-path .scene=${this.settings} .field=${field} .path=${this.path}></control-path>
+        ${picker}</div>${body}`
     return this.located || this.inline ? body : html`<control-path .scene=${this.settings} .field=${field} .path=${this.path} .preview=${inactive === 'insert'}>${body}</control-path>`
   }
 }

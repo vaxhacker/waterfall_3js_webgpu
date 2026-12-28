@@ -35,3 +35,6 @@ b, label small { font:600 11px/1.3 ui-monospace,monospace; color:#bed0d7; text-a
 [aria-disabled=true] b { color:#efc499; font-family:Arial,sans-serif; }
 @media(pointer:coarse) { [role=option] { min-height:44px; } button { min-height:38px; } }
 @media(height < 420px) { header, nav { margin-block:-3px; } section { gap:4px; } }
+footer { display:flex; gap:6px; border-top:1px solid #42555b; padding-top:6px; }
+footer button { color:#ffafcd; }
+footer button:last-child { margin-left:auto; color:#83f4e2; }

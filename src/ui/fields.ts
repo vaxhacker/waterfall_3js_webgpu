@@ -178,7 +178,8 @@ export class FlowSlider extends ParameterRoutes {
         ?disabled=${!!this.idleHint}
         data-tip=${this.idleHint ?? hint}
         aria-description=${this.idleHint ?? (live === undefined ? hint : `Saved ${display}. Live ${live}. ${hint}`)}
-        style="--fill:${pct * 100}%"
+        style="--fill:${pct * 100}%;${this.live !== undefined && !turning && (this.mask & 16)
+          ? '--sc-live:' + Math.max(0,Math.min(100,100 * fraction(this.live))) + '%' : ''}"
         @input=${set}
         @pointerdown=${start}
         @keydown=${(e: KeyboardEvent) => {

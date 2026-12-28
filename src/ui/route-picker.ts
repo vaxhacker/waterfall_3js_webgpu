@@ -17,6 +17,8 @@ type Picker = {
   prompt: string
   choices: (query: string, all: boolean) => RouteChoice[]
   filter?: boolean
+  drill?: () => void
+  disconnect?: (() => void) | undefined
   total?: (all: boolean) => number
 }
 
@@ -133,7 +135,7 @@ export class RoutePicker extends LitElement {
     }
   }
   protected override render() {
-    const { title, prompt, filter, total } = this.model
+    const { title, prompt, filter, total, drill, disconnect } = this.model
     const current = this.active < 0 ? '' : 'item'+this.active
     const folder = this.stack.at(-1)
     const count = !folder && !this.query.trim() && total ? total(this.all) : this.rows.length
@@ -162,6 +164,10 @@ export class RoutePicker extends LitElement {
             <b>${row.blocked ?? row.value}${row.folder ? '  ›' : ''}</b>
           </div>`) : html`<p>No matches</p>`}
       </div>
+      ${drill ? html`<footer>
+        ${disconnect ? html`<button @click=${() => { this.close(); disconnect() }}>Disconnect</button>` : nothing}
+        <button @click=${() => { this.close(); drill() }}>Sens0R Matrix ↗</button>
+      </footer>` : nothing}
     </section>`
   }
 }
