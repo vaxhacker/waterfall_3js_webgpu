@@ -198,3 +198,13 @@ test('bounded debris meshes coexist with ducks, normal solids and spray at every
     assert.deepEqual(calls, [[3456 * 9, 1], [6 * 12 * batch.sides, 5, 0, 1], [3456, 2, 0, 6]])
   }
 })
+
+test('automatic releases follow the lower Multnomah landing and respect a manual outlet', () => {
+  const s = m.preset(m.sceneIndex('Multnomah Falls'))
+  const sim = new m.Simulation()
+  assert.equal(s.debrisOutlet, 'Automatic')
+  assert.ok(sim.dropDebris(s))
+  assert.ok(Math.abs(sim.bodies[0].p.z - 2.65) < .01, 'crate reaches the lower pool')
+  assert.ok(sim.dropDebris({ ...s, debrisOutlet: 'A' }))
+  assert.equal(sim.bodies[1].p.z, s.debrisAZ)
+})
