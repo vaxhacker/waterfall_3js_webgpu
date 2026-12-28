@@ -9,7 +9,7 @@ const front = shoot(
   {
     tempo: 80, audioTempo: 80, audioSwing: 0,
     drift: 0.1, push: 0.03, panArc: 2.4, tiltArc: 0.6,
-    breeze: 1, pulse: 0, foliage: false, audioCutoff: 17000,
+    breeze: 1, pulse: 0, foliage: false,
   },
   ['Opus 5.6', 'The Weather Takes a Bow', 'weather', 'storm'],
 )

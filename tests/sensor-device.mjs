@@ -121,19 +121,19 @@ async function checkSampling(page) {
   assert.deepEqual(await position(), start)
   await button(page, 'Light').click()
   await button(page, 'Level').click()
-  const destination = await mapDestination(ui, 'audioEcho')
+  const destination = await mapDestination(ui, 'audioEarly')
   await button(page, 'Map Light level').click()
   assert.equal(await destination.getAttribute('data-lane'), '33')
-  assert.equal(await page.evaluate(() => window.survey.settings.routes.audioEcho), undefined)
+  assert.equal(await page.evaluate(() => window.survey.settings.routes.audioEarly), undefined)
   await destination.click()
   await page.waitForFunction(() => {
     const {settings, chain} = window.survey
-    return settings.chainLanes.audioEcho === 33 && window.model.modulate(settings, 0, chain).audioEcho > settings.audioEcho
+    return settings.chainLanes.audioEarly === 33 && window.model.modulate(settings, 0, chain).audioEarly > settings.audioEarly
   })
-  await button(page, 'Remove Dotted echo connection').click()
+  await button(page, 'Remove Early reflections connection').click()
   assert.deepEqual(await page.evaluate(() => {
     const {settings:s, attempts, chain} = window.survey
-    return [s.routes.audioEcho, attempts, chain.mode, s.audioSynth, s.audioTempo]
+    return [s.routes.audioEarly, attempts, chain.mode, s.audioSynth, s.audioTempo]
   }), [undefined, 0, undefined, ...await page.evaluate(() => [window.model.defaults.audioSynth,window.model.defaults.audioTempo])])
 }
 async function measure(page, name) {

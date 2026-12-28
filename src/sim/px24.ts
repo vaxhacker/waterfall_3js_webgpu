@@ -1,3 +1,4 @@
+import { wasDryMix } from './legacy'
 import { assignable } from './destinations'
 import { logarithmicDial } from './dials'
 import { pictureTarget } from './scene-detectors'
@@ -23,6 +24,8 @@ export interface Lane {
   high: number
   glide: number
   muted: boolean
+  /** A retired destination keeps its rhythm but stays muted until mapped again. */
+  unassigned?: true
   values: readonly number[]
 }
 export interface Pattern {
@@ -41,8 +44,8 @@ export interface Pattern {
 const processing = [mixerControls, analog.controls, outputEQControls, reverbControls,
   returnEcho.controls, returnHeads.controls, returnReverb.controls, tape.controls,
   glue.controls, converter.controls, fieldMics.controls]
-const color = new Set<string>(['audioCutoff', 'audioDrive', 'audioSynthTone', 'audioSynthSweep',
-  'audioSynthPeak', 'audioSynthWidth', 'audioVowel', 'audioBellWidth', 'audioOrbit', 'audioDrift'] satisfies Parameter[])
+const color = new Set<string>(['audioSynthTone', 'audioSynthSweep',
+  'audioSynthPeak', 'audioSynthWidth', 'audioVowel', 'audioBellWidth', 'audioDrift'] satisfies Parameter[])
 
 export function target(key: unknown): key is Parameter {
   if (typeof key !== 'string' || !Object.hasOwn(controls, key) || !assignable(key as Parameter)) return false
@@ -120,19 +123,37 @@ export function readPattern(input: unknown): Pattern | null {
   }
   // Validate every lane in four-track development saves before importing A and B.
   // Never run automation the two-track panel cannot show or mute.
-  const p = input as Omit<Pattern, 'lanes'> & { lanes: Lane[] }
+  type SavedLane = Omit<Lane, 'key'> & { key: string }
+  const p = input as Omit<Pattern, 'lanes'> & { lanes: SavedLane[] }
   if (!p || typeof p.on !== 'boolean' || typeof p.sync !== 'boolean' || !divisions.some(d => d === p.division) ||
     !Array.isArray(p.lanes) || (p.lanes.length !== 2 && p.lanes.length !== 4)) throw invalid()
-  const seen = new Set<Parameter>()
-  const lanes = Array.from(p.lanes, (lane: Lane) => {
-    if (!lane || !target(lane.key) || seen.has(lane.key) || typeof lane.muted !== 'boolean' ||
+  const seen = new Set<string>()
+  const reserved = new Set(p.lanes.slice(0, 2).map(l => l?.key))
+  const lanes = Array.from(p.lanes, (lane, i): Lane => {
+    if (!lane || seen.has(lane.key) || typeof lane.muted !== 'boolean' ||
       !Number.isInteger(lane.length) || !Array.isArray(lane.values) || lane.values.length !== steps) throw invalid()
     seen.add(lane.key)
-    const [, min, max] = controls[lane.key]
-    return {
-      key: lane.key, low: number(lane.low, min, max), high: number(lane.high, min, max), glide: number(lane.glide, 0, 100),
-      length: number(lane.length, 1, steps), muted: lane.muted,
+    const rhythm = {
+      glide: number(lane.glide, 0, 100), length: number(lane.length, 1, steps),
       values: Array.from(lane.values, v => number(v, 0, 100)),
+    }
+    if (wasDryMix(lane.key)) {
+      const [min, max]: [number, number] = lane.key === 'audioCutoff' ? [250, 18000] : [0, 100]
+      number(lane.low, min, max)
+      number(lane.high, min, max)
+      // Keep the sequence for remapping, muted. Don't overwrite the other
+      // lane or let an old range start driving an unrelated parameter.
+      const free = initialPattern().lanes.find(l => i >= 2 || !reserved.has(l.key))
+      if (!free) throw invalid()
+      reserved.add(free.key)
+      return { ...free, ...rhythm, muted: true, unassigned: true }
+    }
+    if (!target(lane.key)) throw invalid()
+    const [, min, max] = controls[lane.key]
+    if (lane.unassigned !== undefined && (lane.unassigned !== true || !lane.muted)) throw invalid()
+    return {
+      key: lane.key, low: number(lane.low, min, max), high: number(lane.high, min, max), ...rhythm,
+      muted: lane.muted, ...(lane.unassigned && { unassigned: true }),
     }
   })
   return {

@@ -33,7 +33,7 @@ const dyed = shoot(
     audioReturnEchoLowCut: 240,
     audioReturnEchoHighCut: 4200,
     audioTapeALevel: -8,
-    audioOrbit: 14,
+    audioReturnEchoCross: 80,
     syncA: true,
     divisionA: 16,
     depthA: 20,

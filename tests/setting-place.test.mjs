@@ -199,3 +199,15 @@ test('insert search paths use the names printed on Add effect across channels, r
     assert.ok(drawn.get(key).includes(path), path)
   }
 })
+
+test('sound apps keep their own jump targets after retiring the fixed Master effects', () => {
+  for (const [key, app] of [['audioMood', 'puremoods'], ['audioBeatDevil', 'beatdevil']]) {
+    assert.equal(m.mixerAddress(key), undefined)
+    assert.equal(m.settingPlace(key).app, app)
+  }
+  for (const name of ['audioDrive', 'audioCutoff', 'audioEcho', 'audioOrbit']) {
+    assert.equal(m.mixerAddress(name), undefined)
+    assert.equal(m.mixerAddress(name + 'Off'), undefined)
+  }
+  assert.deepEqual(m.mixerAddress('audioFxMasterDottedMix'), { track: 'Master', device: 'Dotted' })
+})

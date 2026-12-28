@@ -34,6 +34,7 @@ const { outputFiles } = await build({
       export { packText, readDocument, tourText } from './src/sim/shared-document'
       export { cue, saveTour, tourShelf } from './src/sim/tours'
       export { assignable } from './src/sim/destinations'
+      export { activeFields } from './src/sim/legacy'
       export { laterDefaults } from './src/sim/later-settings'
       export { macros } from './src/sim/macros'
       export { macroPresets } from './src/sim/macro-presets'
@@ -57,7 +58,7 @@ const { outputFiles } = await build({
 const {
   adjustLip, lipLayouts, lipName, readLipPlan, pasteSize, beginCopy, looks, preset, readTourPatch, validateSettings, readShare, readTour, Crossfader,
   restoreScene, shareURL, presetURL, CameraRig, Simulation, modulate, deviceKeys, eqFields, channelIds, eqPlan,
-  smartLipPlan, presetIndex, restorePatch,
+  smartLipPlan, presetIndex, restorePatch, activeFields,
   presets, controls, defaults, sceneJSON, tourURL, packText, readDocument, tourText, cue, saveTour, tourShelf, assignable, laterDefaults, formerSettings, formerScene, previousTitles, renamedScenes, macros, macroPresets,
 } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 
@@ -514,7 +515,7 @@ test('retired scenes keep edits from either side of a revision through another s
     const latest = savedControls(name)
     for (const changes of [{}, edit, latest, { ...latest, ...edit }]) {
       const patch = { $mix: 1, bloom: 41, ...changes }
-      const expected = { ...defaults, ...fitted, ...formerSettings[name], ...was, bloom: 41, ...changes }
+      const expected = { ...defaults, ...fitted, ...activeFields(formerSettings[name]), ...was, bloom: 41, ...changes }
       const stop = { scene: name, hold: 8, mode: 'Cut', in: 1, out: 1, patch }
       const tour = await readTour(wire('tour', { name: 'Earlier', loop: false, cues: [stop] }))
       const side = { preset: name, patch }
@@ -573,7 +574,8 @@ test('compact stops leave unused instrument strips on the preset and keep explic
 test('The Sun columns dial follows all 1.16 settings without renumbering the light or mixer controls', () => {
   assert.equal(Object.keys(controls)[229], 'sunRelief')
   assert.equal(Object.keys(defaults)[246], 'contactShade')
-  for (const [table, count] of [[controls, 11976], [defaults, 12138]]) {
+  // Eight fixed dry controls were retired before the LeakyPipe bank.
+  for (const [table, count] of [[controls, 11976 - 8], [defaults, 12138 - 8]]) {
     const keys = Object.keys(table)
     assert.match(keys[count - 1], /LeakyPipe/)
     assert.equal(keys[count], 'rockScan')
@@ -1236,4 +1238,25 @@ test('release hints use one exact version and still validate the original edits'
     await assert.rejects(readShare(hash + extra))
   for (const bad of [null, [], { $mix: 2 }, { $mix: 1, wrong: 1 }, { $mix: 1, spray: -50 }])
     await assert.rejects(readShare(link(bad) + '&from=1.7.0'))
+})
+
+test('a dated mix keeps its original sends while an undated scene gets the new balance', async () => {
+  const { camera } = JSON.parse(await readFile('tests/fixtures/mix-v1.json', 'utf8'))
+  const name = 'Lunar Dub'
+  const old = { $mix: 1, audioEcho: 90, audioOrbit: 73, bloom: 41 }
+  const hash = wire('scene', [name, old, camera, 7, 6, 12, true])
+  const current = JSON.parse(await readShare(hash)).settings
+  const dated = JSON.parse(await readShare(hash + '&from=1.20.0')).settings
+  assert.equal(current.audioMixGrainsTapeA, preset(presetIndex(name)).audioMixGrainsTapeA)
+  assert.ok(current.audioMixGrainsTapeA > -60)
+  assert.equal(dated.audioMixGrainsTapeA, -60)
+  for (const s of [current, dated]) {
+    assert.equal(s.bloom, 41)
+    assert.ok(!('audioEcho' in s || 'audioOrbit' in s))
+  }
+  const patch = { ...old, audioMixGrainsTapeA: -7.25, audioReturnEchoBypass: 0 }
+  const stop = { scene: name, hold: 8, mode: 'Cut', in: 1, out: 1, patch }
+  const tour = await readTour(wire('tour', { name: 'Old mix', loop: false, cues: [stop] }) + '&from=1.20.0')
+  assert.equal(tour.cues[0].settings.audioMixGrainsTapeA, -7.25)
+  assert.equal(tour.cues[0].settings.audioReturnEchoBypass, 0)
 })

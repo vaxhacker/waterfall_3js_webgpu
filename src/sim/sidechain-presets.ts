@@ -329,8 +329,8 @@ export const sceneSuggestions: readonly (Suggestions & { title: string })[] = [
   },
   {
     title: 'Storm echoes',
-    suggestions: { audioGrains: 0.44, audioCutoff: -0.41, audioEcho: 0.76 },
-    lanes: { audioGrains: 7, audioCutoff: 8, audioEcho: 16 },
+    suggestions: { audioGrains: 0.44, audioToneGrainsHigh: -0.41, audioMixGrainsTapeA: 0.76 },
+    lanes: { audioGrains: 7, audioToneGrainsHigh: 8, audioMixGrainsTapeA: 16 },
   },
   {
     title: 'Fire choir',

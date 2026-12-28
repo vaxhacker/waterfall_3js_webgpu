@@ -1,4 +1,5 @@
 import { mixReading, readMix } from './signal-mix'
+import { retiredSetting } from './legacy'
 import { availableTarget, rangedTarget, readTarget, targetValue } from './macros'
 import type { Held } from './drivers'
 import type { MacroTarget } from './macro-dials'
@@ -23,16 +24,21 @@ export function readOctopus(value: unknown): Octopus {
   if (!value || typeof value !== 'object' || !('source' in value) || !('targets' in value))
     throw Error('Invalid Octopus assignments')
   const { source, targets } = value
-  if (typeof source !== 'string' || !octopusSource(source) || !Array.isArray(targets) || targets.length > octopusLimit)
+  if (typeof source !== 'string' || !Array.isArray(targets) || targets.length > octopusLimit)
     throw Error('Invalid Octopus input or arm count')
   const mix = 'mix' in value ? readMix(value.mix) : undefined
-  if (!mix && source === emptyOctopus.source && !targets.length) return emptyOctopus
+  const input = retiredSetting(source) ? emptyOctopus.source : source
+  if (!octopusSource(input)) throw Error('Invalid Octopus input or arm count')
   const used = new Set<string>()
-  return { source, ...(mix && { mix }), targets: Array.from(targets, item => {
+  const arms = Array.from(targets).flatMap(item => {
+    if (retiredSetting(item?.key)) return []
     const target = readTarget(item, used)
-    if (!octopusTarget(target.key, source)) throw Error('Invalid Octopus destination')
-    return target
-  }) }
+    if (!octopusTarget(target.key, input)) throw Error('Invalid Octopus destination')
+    return [target]
+  })
+  // A missing input must not transfer control of its arms to another dial.
+  if (!mix && (input !== source || (input === emptyOctopus.source && !arms.length))) return emptyOctopus
+  return { source: input, ...(mix && { mix }), targets: arms }
 }
 
 const position = (s: Settings, key: Parameter) => 100 * settingScale(key).to(s[key])

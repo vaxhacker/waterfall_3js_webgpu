@@ -210,3 +210,48 @@ test('authored mixes keep their original positioning and parallel tape sends on 
     assert.equal(settings.audioMixBrinTapeB, -1.5, name)
   }
 })
+
+test('old direct processing disappears without moving an insert, send or live assignment', async () => {
+  const removed = {
+    audioDrive: 95, audioCutoff: 320, audioEcho: 82, audioOrbit: 78,
+    audioDriveOff: 1, audioCutoffOff: 0, audioEchoOff: 0, audioOrbitOff: 1,
+  }
+  const pan = m.rangedTarget('audioMixFallsPan', 0, 50)
+  const targets = [{ ...pan, key: 'audioOrbit' }, pan]
+  const patch = {
+    $mix: 1, ...removed, audioMixFallsTapeA: -15, audioReturnEchoBypass: 0,
+    effectChains: { Master: ['Dotted', 'EQ'] }, audioFxMasterDottedMix: 26,
+    routes: { audioOrbit: 1, audioMixFallsPan: 1 },
+    routeAmounts: { audioOrbit: { 1: .3 }, audioMixFallsPan: { 1: -.25 } },
+    routeRanges: { audioOrbit: { 1: range }, audioMixFallsPan: { 1: range } },
+    chainLanes: { audioEcho: 1, audioMixFallsPan: 2 },
+    macroMap: m.macros(m.defaults).map(({ label }, i) => ({ label, targets: i ? [] : targets })),
+    octopus: { source: 'flow', targets },
+    explorerFolders: [{ id: 'first', parent: '', name: 'My knobs', note: '',
+      links: [{ key: 'audioEcho' }, { key: 'audioMixFallsPan' }, { key: 'futureControl' }] }],
+  }
+  const mix = {
+    a: { preset: file.preset, patch }, b: { preset: file.preset, patch },
+    position: .25, swapped: false, mode: 'Soft morph', shape: {}, seconds: 4, loop: false,
+  }
+  const json = await m.readShare(scene(patch, mix))
+  const saved = await m.readShare(await hash(m.shareURL(json, base)))
+  const opened = m.Crossfader.restore(JSON.parse(saved).crossfader)
+  for (const settings of [restore(patch), read(json), read(saved), opened.slot('A').settings, opened.slot('B').settings,
+    (await m.readTour(wire('tour', tour({ patch })))).cues[0].settings, m.readTourPatch(patch, file.preset)]) {
+    for (const key of Object.keys(removed)) assert.ok(!(key in settings || key in m.defaults || key in m.controls), key)
+    assert.deepEqual(settings.effectChains.Master, ['Dotted', 'EQ'])
+    assert.equal(settings.audioFxMasterDottedMix, 26)
+    assert.equal(settings.audioMixFallsTapeA, -15)
+    assert.equal(settings.audioReturnEchoBypass, 0)
+    for (const name of ['routes', 'routeAmounts', 'routeRanges', 'chainLanes'])
+      assert.deepEqual(settings[name], { audioMixFallsPan: patch[name].audioMixFallsPan })
+    assert.deepEqual(settings.macroMap[0].targets, [pan])
+    assert.deepEqual(settings.octopus, { source: 'flow', targets: [pan] })
+    assert.deepEqual(settings.explorerFolders[0].links, [{ key: 'audioMixFallsPan' }, { key: 'futureControl' }])
+  }
+  assert.deepEqual(restore({ octopus: { source: 'audioEcho', targets: [pan] } }).octopus, m.defaults.octopus)
+  const app = { ...removed, audioMixFallsPan: 7 }
+  assert.deepEqual(m.readAppPatch(app, new Set(['audioMixFallsPan'])), { audioMixFallsPan: 7 })
+  assert.throws(() => restore({ audioCutof: 900 }))
+})

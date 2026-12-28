@@ -98,7 +98,7 @@ export const soundIntoLight: ReelScene[] = [
       audioSwell: 46,
       audioField: 33,
       audioChantWidth: 13,
-      audioOrbit: 27,
+      audioMixChantTapeA: -15,
       audioChant: 49,
     },
     dissolve(15, 3.5),

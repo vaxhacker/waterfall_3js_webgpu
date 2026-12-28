@@ -21,7 +21,7 @@ import styles from './styles/px24.css'
 
 const labels = ['A', 'B']
 const rates = beatScale(divisions.map(n => 1 / n))
-const quick: Parameter[] = ['audioRoar', 'audioSpray', 'audioCutoff', 'audioEcho', 'audioRoom', 'audioWidth',
+const quick: Parameter[] = ['audioRoar', 'audioSpray', 'audioToneFallsHigh', 'audioMixFallsTapeA', 'audioRoom', 'audioWidth',
   'mist', 'bloom', 'flow', 'spray', 'tintWaterHue', 'exposure',
   'vtHue', 'vtChroma', 'vtMosaic', 'vtFeedback', 'vtPaint', 'vtVideo']
 const pad = (n: number) => String(n).padStart(2, '0')
@@ -72,7 +72,9 @@ class PX24Studio extends LitElement {
     const lanes: [Lane, Lane] = [...this.pattern.lanes]
     const lane = lanes[i]
     if (!lane) return
-    lanes[i] = { ...lane, ...patch }
+    const next = { ...lane, ...patch }
+    if (patch.key) delete next.unassigned
+    lanes[i] = next
     this.patch({ lanes })
   }
 
@@ -91,7 +93,7 @@ class PX24Studio extends LitElement {
       const [, , , increment, unit] = controls[lane.key]
       const digits = String(increment).split('.')[1]?.length ?? 0
       const value = playing ? valueAt(lane, phase) : this.settings[lane.key]
-      const text = value.toFixed(digits) + unit
+      const text = lane.unassigned ? '—' : value.toFixed(digits) + unit
       if (meter.textContent !== text) meter.textContent = text
     })
   }
@@ -158,7 +160,7 @@ class PX24Studio extends LitElement {
         const used = this.pattern.lanes.findIndex(l => l.key === key)
         return html`<button ?disabled=${used >= 0 && used !== this.selected} @click=${() => {
           const [, low, high] = controls[key]
-          if (used < 0) {
+          if (used < 0 || this.pattern.lanes[this.selected]?.unassigned) {
             const glide = audio(key) ? this.pattern.lanes[this.selected]!.glide : 100
             this.laneEdit(this.selected, { key, low, high, glide })
           }
@@ -177,15 +179,15 @@ class PX24Studio extends LitElement {
     this.laneEdit(i, { values })
   }
   private row(lane: Lane, i: number) {
-    const id = labels[i], selected = this.selected === i, label = sliderLabel(lane.key)
+    const id = labels[i], selected = this.selected === i, label = lane.unassigned ? 'Choose destination' : sliderLabel(lane.key)
     return html`<section class="lane" aria-label=${'Lane ' + id} ?data-selected=${selected}
         ?data-audio=${audio(lane.key)} ?data-muted=${lane.muted}>
       <div class="routing">
         <button class="id" aria-pressed=${selected} aria-label=${'Edit lane ' + id}
           @click=${() => this.selectLane(i)}>${id}</button>
         <button class="map" aria-label=${'Map lane ' + id + ' · ' + label}
-          title=${'Choose destination · ' + lane.key} @click=${() => this.map(i)}><i class="jack"></i><span>${label}</span></button>
-        <button class="mute" aria-label=${'Mute lane ' + id} aria-pressed=${lane.muted}
+          title=${lane.unassigned ? 'The old control was removed. Choose a destination.' : 'Choose destination · ' + lane.key} @click=${() => this.map(i)}><i class="jack"></i><span>${label}</span></button>
+        <button class="mute" ?disabled=${lane.unassigned} aria-label=${'Mute lane ' + id} aria-pressed=${lane.muted}
           @click=${() => this.laneEdit(i, { muted: !lane.muted })} title="Mute lane"><i class="lever"></i>M</button>
         <small>${audio(lane.key) ? 'AUD' : 'VIS'} · ${pad(lane.length)}</small><output aria-live="off"></output>
       </div>
@@ -237,7 +239,7 @@ class PX24Studio extends LitElement {
     const rotate = (by: number) => transform((_, j) => lane.values[(j + by + lane.length) % lane.length]!)
     return html`<section class="tools">
       <div class="fields">
-        <strong>Lane ${labels[i]}<small>${sliderLabel(lane.key)}</small></strong>
+        <strong>Lane ${labels[i]}<small>${lane.unassigned ? 'Unassigned' : sliderLabel(lane.key)}</small></strong>
         ${dialField('Length', lane.length, 1, steps, 'Loop this many steps. Shortening keeps the remaining values.', length => this.laneEdit(i, { length }))}
         ${dialField('From ' + unit, lane.low, min, max, 'Destination at zero percent.', low => this.laneEdit(i, { low }), increment)}
         ${dialField('To ' + unit, lane.high, min, max, 'Destination at full scale. Set below From to reverse the range.', high => this.laneEdit(i, { high }), increment)}

@@ -111,7 +111,7 @@ export async function checkGrainChanges(page) {
       const a = {
         ...patch, audioGrainFigure: 4, audioLevel: 60, audioMixGrainsSolo: 1,
         audioMixGrainsTapeA: -60, audioMixGrainsTapeB: -60, audioMixGrainsDry: 0,
-        audioRoar: 50, audioSpray: 50, audioDrops: 0, audioEcho: 0, audioResponse: 0,
+        audioRoar: 50, audioSpray: 50, audioDrops: 0, audioResponse: 0,
         audioRoot: 110, macroMap: [], routes: {}, flow: 14, freeze: 0,
       }
       const b = { ...a, audioRoot: 147 }

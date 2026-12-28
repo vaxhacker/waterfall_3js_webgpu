@@ -68,8 +68,6 @@ const house = shoot(
     audioTapeBLevel: -2,
     audioMixFallsTapeB: -18,
     audioMixFieldTapeB: -14,
-    audioCutoff: 12500,
-    audioDrive: 0,
     audioHumanize: 14,
     audioPanMotion: 40,
     audioBrinSeed: 21,

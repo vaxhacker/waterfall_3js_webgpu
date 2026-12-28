@@ -955,10 +955,8 @@ const settings = bench(async (page) => {
       const track = strip.track
       strip.shadowRoot.querySelector('.owner').click()
       await mixer.updateComplete
-      const first = track === 'Master' ? window.model.mixerAddress('audioDrive').device
-        : track === 'TapeA' ? 'Echo' : track === 'TapeB' ? 'ReturnReverb' : 'Source'
-      const devices = [first, ...allEffects[track]]
-      if (track === 'Master') devices.push('Stereoizer', 'Limiter')
+      const first = track === 'TapeA' ? 'Echo' : track === 'TapeB' ? 'ReturnReverb' : 'Source'
+      const devices = track === 'Master' ? [...allEffects[track], 'Stereoizer', 'Limiter'] : [first, ...allEffects[track]]
       for (const device of devices) {
         const row = consoleRoot.querySelector('rack-device[data-device="' + device + '"]')
         if (!row || mixer.track !== track) issues.push('Wrong device ' + track + ' ' + device)
@@ -1046,7 +1044,7 @@ const settings = bench(async (page) => {
       'audioEqBypass',
       'audioMixFallsSolo',
       'audioMixBellsAirHz',
-      'audioDrive', 'audioDriveOff', 'audioCutoffOff', 'audioEchoOff', 'audioOrbitOff',
+      'audioFxMasterBurnDrive', 'audioFxMasterDottedMix', 'audioFxMasterTrailMix',
       'audioImageWidth', 'audioLimiterCeiling',
       'audioReturnEchoFeedback',
       'audioTapeBHeadBypass',
@@ -1059,16 +1057,6 @@ const settings = bench(async (page) => {
       'audioFxTapeBReverbBypass',
     ]) {
       if (!(await mixer.reveal(key))) issues.push('Jump to ' + key)
-      // Like strip power, the four dry bypass switches use the mixer header.
-      if (key.endsWith('Off')) {
-        const button = consoleRoot.querySelector('.dry-fx [data-setting="' + key + '"]')
-        button.focus()
-        await mixer.updateComplete
-        const routes = consoleRoot.querySelector('.routing parameter-routes')
-        await routes.updateComplete
-        const sockets = routes.shadowRoot.querySelectorAll('.channels button[data-bit]')
-        if (routes.param === key && new Set([...sockets].map(b => b.dataset.bit)).size === 5) mapped.add(key)
-      }
     }
     mixer.remove()
     for (const app of window.model.instrumentIds) {

@@ -1,4 +1,3 @@
-import { dryDSP } from './dry-dsp'
 import { isOutputStage } from './master-output'
 import { glassTape, nightGlass } from './night-glass'
 import { landedShare } from './boil-away'
@@ -204,15 +203,14 @@ export function createStudio(
   // A voice can reach sum twice, directly and via a tape return. Master tone, deck
   // inserts and the peak guard act on that combined signal before it reaches the
   // live crossfader.
-  const dryBus = dryDSP(nodes)
   const sum = gain(1)
   const output = gain(0)
   const tape = tapeRack(nodes, sum, undefined, readKey, library)
-  const mixer = createMixer(nodes, dryBus.input, tape.b.input, output, tape, readKey)
+  const mixer = createMixer(nodes, sum, tape.b.input, output, tape, readKey)
   const { inputs } = mixer
   const panFord = mixer.strip('PanFord')
   const tail = createTail(nodes, panFord.balance, panFord.output)
-  // The drive, filters and peak guard that the other strips share would bend
+  // The Master tone and peak guard that the other strips share would bend
   // its sines and pull a deep note down whenever the water is loud. The strip
   // joins behind them and the fixed Master Tone and EQ+ stages. SoundMixer
   // can move the rack's Tape and EQ across the fader to include this bass.
@@ -230,8 +228,7 @@ export function createStudio(
   })
   const parts = voiceGuard()
   const instruments = createVoiceRack(nodes, inputs, library.voices, timeline, edge)
-  dryBus.output.connect(sum)
-  const ping = echoPlayer(nodes, sum, dryBus.input, tape.b.input, id =>
+  const ping = echoPlayer(nodes, sum, tape.b.input, id =>
     id === 'Master' ? sum : id === 'TapeA' ? tape.a.input : id === 'TapeB' ? tape.b.input : inputs[id],
     mixer.pingEcho,
   )
@@ -547,7 +544,6 @@ export function createStudio(
     if (stopRefill === undefined && ctx.currentTime >= silentFrom) nodes.begin()
     room = area
     mixer.update(s.audioBeatDevil ? beatMix(s, timeline.at(ctx.currentTime)) : s, timing, area)
-    dryBus.update(s)
     tone.update(s)
     const standalone = s.effectChains?.Master
     const order = deckOrder ?? (standalone && !sameOrder(standalone, masterEffects) ? standalone : defaultDeck)

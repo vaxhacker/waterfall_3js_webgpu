@@ -141,7 +141,6 @@ test('all audio presets carry complete, valid patches without enabling playback'
       'audioChoir',
       'audioPulse',
       'audioCalls',
-      'audioOrbit',
       'audioReverse',
       'audioResonance',
       'audioChant',
@@ -822,7 +821,7 @@ async function testMixer(page, context, ownershipOnly = false) {
     // The EQ, Glue and Tape inserts each have a second child for their
     // vintage stage. An editor left over from the last channel can look
     // right and still write the other strip, so check both addresses.
-    const fixed = { Source: 'sound-studio', Echo: 'echo-device', ReturnReverb: 'reverb-device', Dry: 'div', Stereoizer: 'stereoizer-device', Limiter: 'limiter-device' }
+    const fixed = { Source: 'sound-studio', Echo: 'echo-device', ReturnReverb: 'reverb-device', Stereoizer: 'stereoizer-device', Limiter: 'limiter-device' }
     const primary = { EQ: 'eq-studio', Glue: 'master-compressor', Tape: 'tape-studio' }[device]
     const mounted = await editor.evaluate(el => ({
       owner: el.track,
@@ -995,7 +994,7 @@ async function testMixer(page, context, ownershipOnly = false) {
     await power('Stereoizer').click()
     assert.equal(await read('audioImageBypass'), 1)
     await visit('Master','Limiter')
-    assert.deepEqual(await order(),['Dry','Tape','EQ','Glue','Converter','Stereoizer','Limiter'])
+    assert.deepEqual(await order(),['Tape','EQ','Glue','Converter','Stereoizer','Limiter'])
     await apply('Master limiter','Peak guard')
     assert.equal(await read('audioLimiterCeiling'),-6)
     assert.equal(await read('audioLimiterBypass'),0)
@@ -1408,7 +1407,7 @@ async function testMixer(page, context, ownershipOnly = false) {
     await click('LFO B · Chant · Return A send')
     assert.equal((await read('routes')).audioMixChantTapeA, 2)
     await apply('Chant EQ', 'Wide banks')
-    await visit('Master', 'Dry')
+    await visit('Master', 'Limiter')
     await click('Undo change')
     assert.equal(await read('audioMixChantMid'), 5)
     assert.equal(await read(key), -3)
@@ -1558,7 +1557,7 @@ async function testMixer(page, context, ownershipOnly = false) {
     await visit('Chant', 'EQ')
     await inBank('Chant')
     await layout()
-    await visit('Master', 'Dry')
+    await visit('Master', 'Limiter')
     await layout()
     await viewport(720, 450)
     await visit('Tekher', 'Tape')
@@ -1743,7 +1742,6 @@ if (process.env.CASCADE_AUDIO_BROWSER) {
             audioNodes,
             createSoundscape,
             createFire,
-            createTrails,
             createMixer,
             createChant,
             createCarrier,
@@ -1873,9 +1871,7 @@ if (process.env.CASCADE_AUDIO_BROWSER) {
           audio.close()
 
           // Render each generator in isolation so a ringing room or drone
-          // from an earlier preset cannot hide a broken voice. A left-only
-          // impulse should return on the right, left and right in turn.
-          const trails = []
+          // from an earlier preset cannot hide a broken voice.
           for (const key of ['audioFlame', 'audioTimber', 'audioEmbers', 'cold']) {
             const rate = 32000
             const render = new OfflineAudioContext(2, rate * 2, rate)
@@ -1895,11 +1891,10 @@ if (process.env.CASCADE_AUDIO_BROWSER) {
             if (peak(0) !== peak(1)) throw Error('Centred fire channels differ')
             levels[key] = peak(0)
           }
-          for (const key of ['audioChoir', 'audioCalls', 'audioPulse', 'audioOrbit', 'audioMacaw']) {
+          for (const key of ['audioChoir', 'audioCalls', 'audioPulse', 'audioMacaw']) {
             const rate = 24000
             const render = new OfflineAudioContext(2, rate * 4, rate)
             const nodes = audioNodes(render)
-            const input = nodes.gain(1)
             const silent = nodes.gain(0)
             const bus = render.destination
             const layer = createSoundscape(nodes, { Choir: bus, Drums: bus, Birds: bus }, silent)
@@ -1913,14 +1908,6 @@ if (process.env.CASCADE_AUDIO_BROWSER) {
             layer.update(settings)
             layer.schedule(settings, 0.2, 0.34)
             if (key === 'audioPulse') layer.pulse(settings, 0, 0.2)
-            if (key === 'audioOrbit') {
-              createTrails(nodes, input, bus)(settings)
-              const impulse = render.createBufferSource()
-              impulse.buffer = render.createBuffer(2, 128, rate)
-              impulse.buffer.getChannelData(0)[0] = 1
-              impulse.connect(input)
-              impulse.start(0.2)
-            }
             const buffer = await render.startRendering()
             const peak = (ear, a = 0, b = 4) =>
               buffer
@@ -1928,9 +1915,6 @@ if (process.env.CASCADE_AUDIO_BROWSER) {
                 .subarray(rate * a, rate * b)
                 .reduce((max, sample) => Math.max(max, Math.abs(sample)), 0)
             levels[key] = Math.max(peak(0), peak(1))
-            if (key === 'audioOrbit') {
-              trails.push(peak(1, 0.8, 1.1), peak(0, 2, 2.3), peak(1, 2.7, 3), peak(0, 0, 1.5))
-            }
           }
           // Render one unaccompanied strike from each percussion voice.
           // A rest at step 1 must produce complete silence with the same mix.
@@ -2184,7 +2168,6 @@ if (process.env.CASCADE_AUDIO_BROWSER) {
             decoded,
             track,
             startup,
-            trails,
             step,
             prevented,
             eqError: Math.max(...errors),
@@ -2229,8 +2212,6 @@ if (process.env.CASCADE_AUDIO_BROWSER) {
           else within(frame, [0, 0, 0, 0])
         }
         assert.ok(report.eqError < 0.03, 'EQ preview must agree with the rendered impulse')
-        const [first, second, third, leak] = report.trails
-        assert.ok(first > second && second > third && third > 1e-5 && leak < 1e-6)
         for (const [key, peak] of [...Object.entries(report.wallLevels), ...Object.entries(report.levels)]) {
           if (['muted', 'muted solo', 'paused', 'ring · rest', 'cold'].includes(key)) assert.ok(peak < 1e-5, key)
           else assert.ok(peak > 0.001 && peak < 0.8, key)

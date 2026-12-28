@@ -14,7 +14,7 @@ async function bundle(root, current = false) {
         export { sameLook } from './src/sim/macro-look'
         export { presets, preset, defaults, controls } from './src/sim/settings'
         export { presetPatch, restorePatch, presetIndex } from './src/sim/config'
-        ${current ? "export { linkScenes } from './src/sim/link-releases'" : ''}
+        ${current ? "export { linkScenes } from './src/sim/link-releases'; export { wasDryMix } from './src/sim/legacy'" : ''}
       `,
     },
     bundle: true, write: false, platform: 'node', format: 'esm', loader: { '.bin': 'binary' },
@@ -31,9 +31,12 @@ for (const path of paths) {
   const { version } = JSON.parse(await readFile(resolve(root, 'package.json'), 'utf8'))
   const previous = await bundle(root)
   const scenes = now.linkScenes(version)
+  // The direct processor retired eight settings. All other names in both
+  // banks must still be present, in order, ahead of any new dials.
+  const active = key => !now.wasDryMix(key)
   let changes = 0
   for (const bank of ['controls', 'defaults']) {
-    const shift = firstShift(Object.keys(previous[bank]), Object.keys(now[bank]))
+    const shift = firstShift(Object.keys(previous[bank]).filter(active), Object.keys(now[bank]))
     if (shift) {
       console.error(version, bank, shift)
       process.exitCode = 1
@@ -48,7 +51,11 @@ for (const path of paths) {
     const saved = previous.restorePatch(i, patch, invalid, name)
     const loaded = now.restorePatch(index, patch, invalid, name, scenes)
     // A retired scene stores the former automatic macro panel explicitly.
-    const keys = changedSettings(saved, loaded, key =>
+    const retained = Object.fromEntries(Object.entries(saved).filter(([key]) => active(key)))
+    for (const field of ['routes', 'routeAmounts', 'routeRanges', 'chainLanes']) {
+      if (saved[field]) retained[field] = Object.fromEntries(Object.entries(saved[field]).filter(([key]) => active(key)))
+    }
+    const keys = changedSettings(retained, loaded, key =>
       key === 'macroLook' && !saved.macroLook && now.sameLook(previous.lookFor(saved, name), loaded.macroLook))
     if (!keys.length) continue
     console.error(version, name, keys.join(', '))

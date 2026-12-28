@@ -79,7 +79,7 @@ const flight = shoot(
     audioRoar: 10,
     audioSpray: 0,
     // Leave the top open, or the voices turn to mud.
-    audioCutoff: 9000,
+    audioToneApolloHigh: -1.5,
     audioDrops: 0,
     audioSwell: 12,
     audioCycle: 12,
@@ -486,7 +486,8 @@ const roast = flight(
 
     audioApolloReel: 8,
     audioApolloCall: 1,
-    audioOrbit: 60,
+    audioMixApolloTapeA: -15,
+    audioReturnEchoCross: 94,
     audioPad: 26,
   },
   dissolve(7 * bar, bar),
