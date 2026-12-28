@@ -114,4 +114,19 @@ bypass. It excludes rack routing, monitoring and solo. Pass a complete
 schema 1 setup of kind `waterfall.eq` to `readEQSetup`. Invalid values
 throw before any update. This format is distinct from a saved scene.
 
+## Plot an EQ response
+
+```ts
+import { eqCurve, eqPresets, plotCurve, plotFrequencies } from '@waterfallsim/sdk/audio/eq'
+
+const settings = eqPresets('audio').find(p => p.name === 'Wide banks')!.patch
+const db = eqCurve('audio', settings, plotFrequencies, 48000, 1)
+const d = plotCurve(db)
+```
+
+Use `d` on an SVG path in a `0 0 100 100` viewBox. Supply the actual sample
+rate. Lane 0 shows the stereo, mid or left response. Lane 1 shows side or
+right in split modes. The plot covers 20 Hz to 20 kHz and clamps the display
+to ±18 dB. Plotting requires no audio device.
+
 Licensed under AGPL-3.0-only. See LICENSE in this archive.

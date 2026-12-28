@@ -15,20 +15,41 @@ async function bundle(entry) {
 const entry = 'packages/sdk/audio/eq.ts'
 const { api, inputs } = await bundle({ entryPoints: [entry] })
 const { createEqualizer, eqCurve, eqPresets, outputEQControls, outputEQDefaults, readEQSetup, writeEQSetup } = api
+const { plotCurve, plotFrequencies } = api
 const { api: studio } = await bundle({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
       export { equalizerAddress } from './src/ui/eq-address'
       export { eqCurve } from './src/sim/equalizer'
+      export { plotPoints } from './src/sim/eq-plot'
     `,
   },
 })
 
-test('the EQ entry imports only the four studio processor files', () => {
+test('the EQ entry imports only the four processor files and pure plot geometry', () => {
   assert.deepEqual(inputs.sort(), [
-    entry, 'src/sim/audio-nodes.ts', 'src/sim/eq-graph.ts', 'src/sim/eq-presets.ts', 'src/sim/equalizer.ts',
+    entry, 'src/sim/audio-nodes.ts', 'src/sim/eq-graph.ts', 'src/sim/eq-plot.ts',
+    'src/sim/eq-presets.ts', 'src/sim/equalizer.ts',
   ])
+})
+
+test('SVG paths share the studio grid, clipping and exact band positions', () => {
+  assert.equal(plotFrequencies.length, 721)
+  for (const [step, hz] of [20, 200, 2000, 20000].entries())
+    assert.ok(Math.abs(plotFrequencies[step * 240] - hz) < 1e-9)
+  const flat = eqCurve('audio', outputEQDefaults, plotFrequencies)
+  const points = plotCurve(flat).slice(1).split(' ')
+  assert.equal(points.length, 721)
+  assert.equal(points[0], '4.00,50.00')
+  assert.equal(points[360], '50.00,50.00')
+  assert.equal(points[720], '96.00,50.00')
+  assert.equal(studio.plotPoints([30, 12, -30], [20, 440, 20000]), '4.00,6.80 45.17,21.20 96.00,93.20')
+  const bank = eqPresets('audio').find(preset => preset.name === 'Wide banks').patch
+  const side = eqCurve('audio', bank, plotFrequencies, 44100, 1)
+  assert.equal(plotCurve(side), `M${studio.plotPoints(side, plotFrequencies)}`)
+  assert.throws(() => plotCurve(side.slice(1)), RangeError)
+  assert.throws(() => plotCurve([NaN, ...side.slice(1)]), TypeError)
 })
 
 test('edited Falls presets reopen on Master with the same curves on both lanes', () => {
@@ -40,7 +61,7 @@ test('edited Falls presets reopen on Master with the same curves on both lanes',
   assert.equal(presets.length, 16)
   const fields = Object.keys(outputEQControls).sort()
   assert.equal(fields.length, 89)
-  const hz = Array.from({ length: 721 }, (_, i) => 20 * 1000 ** (i / 720))
+  const hz = plotFrequencies
   for (const { name, patch } of presets) {
     const strip = falls.presets.find(preset => preset.name === name).patch
     const settings = { ...strip, [falls.at('LowCut')]: 80, [falls.at('Trim')]: -4.5, flow: 7 }

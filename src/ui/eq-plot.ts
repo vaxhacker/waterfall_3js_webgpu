@@ -1,6 +1,7 @@
 import { inputDispatcher } from '../controls/input-dispatcher'
 import { html, LitElement, nothing, type PropertyValues } from 'lit'
 import { hasGain, hasQ, toneCurve, type EQScope, type TonePoint } from '../sim/equalizer'
+import { plotFrequencies, plotPoints, plotX as x, plotY as y } from '../sim/eq-plot'
 import type { MeterId, SpectrumReader } from '../sim/mixer'
 import { emit } from './events'
 import { SceneGesture } from './scene-gesture'
@@ -8,20 +9,15 @@ import { shareSpectrum, SignalTraces } from './signal-traces'
 import { watchMeter } from './window-stack'
 import style from './styles/eq-plot.css'
 
-// 20 Hz to 20 kHz spans three decades. 720 equal steps give 240 per decade, with
-// both endpoints included. The centre sits at √(20 × 20000) ≈ 632.46 Hz.
-export const plotFrequencies = Array.from({ length: 721 }, (_, i) => 20 * 1000 ** (i / 720))
+export { plotFrequencies }
 const limit = (n: number, low: number, high: number) => Math.max(low, Math.min(high, n))
-const x = (hz: number) => 4 + (92 * Math.log10(hz / 20)) / 3
-const y = (gain: number) => 50 - limit(gain, -18, 18) * 2.4
 // For a filter without gain, doubling Q adds 4.5 display units. At 2.4% of the
 // plot per unit this lifts the handle 10.8% regardless of its starting Q, until
 // the display clamps.
 const position = (point: TonePoint) => (hasGain(point.type) ? point.gain : 4.5 * Math.log2(point.q))
-const fixed = (n: number) => n.toFixed(2)
 const scale = [20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000]
 const notes = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B']
-const ticks = scale.map((hz) => 'M' + fixed(x(hz)) + ' 3V97').join('')
+const ticks = scale.map((hz) => 'M' + x(hz).toFixed(2) + ' 3V97').join('')
 export type PointEdit = { index: number; hz: number; gain: number; q?: number }
 type Drag = { id: number; index: number; u: number; v: number; point: TonePoint; absolute: boolean }
 
@@ -267,8 +263,7 @@ class EqPlot extends LitElement {
   protected override render() {
     const hz = this.frequencies ?? plotFrequencies
     const curve = this.curve ?? toneCurve(this.points, hz, this.sampleRate, this.bypass)
-    const path = (db: readonly number[]) => db.map((g, i) => fixed(x(hz[i]!)) + ',' + fixed(y(g))).join(' ')
-    const actual = path(curve)
+    const actual = plotPoints(curve, hz)
     const selected = this.points[this.selected]!
     return html`<div class="surface"
       @pointerdown=${this.drag} @pointermove=${this.drag}
@@ -280,7 +275,7 @@ class EqPlot extends LitElement {
         <path class="grid" d=${ticks + 'M4 21.2H96M4 35.6H96M4 64.4H96M4 78.8H96'}/>
         <path class="zero" d="M4 50H96"/>
         <polygon points=${'4,50 ' + actual + ' 96,50'}/>
-        <polyline class="other" points=${this.other ? path(this.other) : ''}/>
+        <polyline class="other" points=${this.other ? plotPoints(this.other, hz) : ''}/>
         <path class="guide" d=${'M' + x(selected.hz) + ' 3V97'}/>
         <polyline class="response" points=${actual}/>
       </svg>

@@ -17,6 +17,7 @@ const entries = {
     modules: [
       'src/sim/equalizer.ts',
       'src/sim/eq-graph.ts',
+      'src/sim/eq-plot.ts',
       'src/sim/eq-presets.ts',
       'src/sim/audio-nodes.ts',
     ],
