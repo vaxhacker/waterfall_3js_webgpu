@@ -75,7 +75,8 @@ export class PixelProbe {
       const eye = rig.camera.position.clone()
       const ray = world(1).sub(eye).normalize()
       const inPicture = rig.inPicture(point.y)
-      const surface = sim.pickPool(new Ray(eye, ray), s) ?? eye
+      // A manual descent can put the eye under water with the automatic dive switched off.
+      const surface = sim.pickPool(new Ray(eye, ray), s, rig.dive.active) ?? eye
       const distance = eye.distanceTo(surface)
       const ix = Math.round((surface.x / s.basin + 0.5) * grid.n)
       const iz = Math.round(((surface.z + 12) / s.basin) * grid.n)

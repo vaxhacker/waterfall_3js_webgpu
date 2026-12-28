@@ -336,7 +336,8 @@ test('The inspector finds the pool through a manual dive and clears it when the 
   try {
     // The opaque pass sees sky behind the water. Keep its depth at the far plane
     // and let the camera and the simulation supply the actual surface position.
-    const probe = renderer.probe = new m.PixelProbe(device)
+    const probe = new m.PixelProbe(device)
+    renderer.probe = probe
     const pixels = new ArrayBuffer(probe.result.size)
     const sample = new Float32Array(pixels, 0, 5)
     probe.result.getMappedRange = () => pixels
