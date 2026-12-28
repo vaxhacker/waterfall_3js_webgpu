@@ -23,11 +23,11 @@ In Explorer, **Gallery bays** sets the room count. Use at least one bay and turn
 
 ## Choose how the water arrives
 
-- Leave **River** off for direct feed. Try **Roman arch** under **Waterfall entrance** in Explorer. The arch appears at the lip without starting a river. Choose **Auto** to restore the scene intake.
+- Leave **River** off for direct feed. Try **Roman arch** in **Entrances**. The arch appears at the lip without starting a river. Choose **Auto** to restore the scene intake.
 - Turn **River** on for an upstream channel. **Auto** follows the site. A named style stays fixed through room and pool changes. Turning the river off keeps that choice for next time.
 - **Forest river** uses built banks when a structure replaces the land. Choose **Fit to banks** on the active structure to keep natural banks.
 
-Choose the channel in **Upstream River**. Explorer lists both settings under **World**. Save the scene to keep the whole combination.
+Choose the channel in **Upstream River** and the structure at the lip in **Entrances**. Explorer lists both settings under **World**. Save the scene to keep the whole combination.
 
 ## Follow the Water
 

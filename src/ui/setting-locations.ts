@@ -1476,6 +1476,7 @@ export const { otherLocations, fallbackApps } = additionalLocations({
   "wasteGlow": [{ app: "toxic" }],
   "wastePulse": [{ app: "toxic" }],
   "wasteRate": [{ app: "toxic" }],
+  "waterwayEntry": [{ app: "entrances" }],
   "waterwaySource": [{ app: "river" }],
   "waveK": [{ app: "ripplez" }],
   "whirlArms": [{ app: "hydro" }],

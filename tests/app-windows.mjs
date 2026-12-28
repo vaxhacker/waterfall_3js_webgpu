@@ -89,6 +89,7 @@ export const apps = {
   liquid: 'liquid-mixer',
   headworks: 'headworks-studio',
   boulder: 'boulder-studio',
+  entrances: 'entrances-studio',
   cliffz: 'cliffz-studio',
   flood: 'flood-studio',
   ripplez: 'ripplez-studio',

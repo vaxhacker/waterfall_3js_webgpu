@@ -247,13 +247,16 @@ test('instrument ownership does not construct the Explorer search index or impor
     assert.ok(!metafile.inputs['src/ui/' + name + '.ts'], name)
 })
 
-test('the channel opens in Upstream River and the entrance stays in World, even with the river off', () => {
+test('channel and entrance have separate editors, even with the river off', () => {
   assert.equal(m.isInstrument('waterway'), false)
   const scene = { ...m.defaults, riverEnabled: false }
   assert.equal(m.instrumentFor('waterwaySource', scene), 'river')
   assert.ok(m.findApps('waterway').ids.includes('river'))
-  assert.equal(m.pathFor('waterwayEntry', scene), 'World')
-  assert.equal(m.settingPlace('waterwayEntry', scene).window, 'explorer')
+  assert.equal(m.pathFor('waterwayEntry', scene), 'Apps › Entrances')
+  assert.equal(m.settingPlace('waterwayEntry', scene).app, 'entrances')
+  assert.deepEqual(m.definedApps.find(app => app.id === 'entrances').keys, ['waterwayEntry'])
+  for (const word of ['entrance', 'tunnel', 'arch', 'floodgate'])
+    assert.ok(m.findApps(word).ids.includes('entrances'))
   assert.ok(!m.findApps('waterway').ids.includes('designer'))
   assert.ok(m.findApps('steps').ids.includes('designer'))
 })

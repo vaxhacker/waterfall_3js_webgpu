@@ -31,7 +31,7 @@ const sections: Partial<Record<AppId, string>> = {
   spheres: 'Drops & ice', icicle: 'Drops & ice', tension: 'Drops & ice', droplets: 'Drops & ice',
   liquid: 'Other liquids', gallium: 'Other liquids', caldera: 'Other liquids', walker: 'Other liquids',
   mudd: 'Other liquids', toxic: 'Other liquids',
-  boulder: 'Rock & structures', cliffz: 'Rock & structures', openwide: 'Rock & structures',
+  boulder: 'Rock & structures', cliffz: 'Rock & structures', entrances: 'Rock & structures', openwide: 'Rock & structures',
   altar: 'Rock & structures', wrlds: 'Rock & structures', hall: 'Rock & structures',
   growroom: 'Plants & trees', opium: 'Plants & trees', frondz: 'Plants & trees', shroomz: 'Plants & trees',
   oldgrowth: 'Plants & trees', pelt: 'Plants & trees', tinsel: 'Plants & trees',

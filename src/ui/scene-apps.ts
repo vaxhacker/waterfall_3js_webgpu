@@ -46,6 +46,15 @@ export const sceneApps = [
   shroomzApp,
   cliffzApp,
   defineApp({
+    id: 'entrances',
+    group: 'World',
+    element: 'entrances-studio',
+    opaque: true,
+    keys: ['waterwayEntry'],
+    needs: ['live'],
+    active: (s) => s.waterwayEntry === 'Match' ? '' : s.waterwayEntry,
+  }),
+  defineApp({
     id: 'oldgrowth',
     group: 'World',
     element: 'old-growth-studio',

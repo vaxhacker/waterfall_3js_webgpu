@@ -362,6 +362,17 @@
     "use": "Look up waterfalls and lava flows, try the diagrams and open the waterfall calculator.",
     "lore": "Volume W is the only one in the company library with water damage."
   },
+  "entrances": {
+    "words": "waterway waterfall entrance intake structure outlet portal lip arch tunnel drain pipes floodgate spillway infinity edge rock ledge open air",
+    "glyph": "M3 21V11a9 9 0 0 1 18 0v10h-4V11a5 5 0 0 0-10 0v10H3ZM3 11h4M17 11h4M9 3l1 3M15 3l-1 3M10 14v6m4-6v6",
+    "tags": [
+      "architecture",
+      "water",
+      "entrance"
+    ],
+    "use": "Choose the structure where the water comes over the lip, or let the scene decide.",
+    "lore": "The mason kept eight drawings of the same opening. On the last one he left the sky showing."
+  },
   "events": {
     "words": "event viewer log console errors warnings messages events debug diagnostics crash",
     "glyph": "M4 2h16v20H4zM8 7h.1M11 7h6M8 12h.1M11 12h6M8 17h.1M11 17h6",
