@@ -113,6 +113,8 @@ export class CameraRig {
   readonly reflected = new Matrix4()
   /** Metres lowered by hand from the bank-cleared orbit. */
   descent = 0
+  /** A PATHFINDER handoff remains manual even when both lens overrides are cleared. */
+  manualLens: Partial<Pick<CameraFrame, 'fov' | 'roll'>> | undefined
   private basin = 24
   private picture: Settings | undefined
   inspectingMask = false
@@ -129,7 +131,6 @@ export class CameraRig {
   reducedMotion = false
   private readonly pending = new Vector3()
   private readonly panMotion = new Vector2()
-  private manualLens: Partial<Pick<CameraFrame, 'fov' | 'roll'>> | undefined
   /** In a grove, the way around its trunks. */
   private beside: BesideTrunks | undefined
 
@@ -352,6 +353,7 @@ export class CameraRig {
     if (!manual) return
     if (cameraMoves.some(key => key in patch) || 'macroRatio' in patch || 'zoomRise' in patch) {
       this.manualLens = undefined
+      this.pitch = clamp(this.pitch, -.55, 1.54)
       return
     }
     if ('fov' in patch || 'lensMm' in patch || 'lensZoom' in patch || 'lensProfile' in patch ||
@@ -426,8 +428,10 @@ export class CameraRig {
       const roll = lens.roll ?? ((s?.roll ?? 0) + (s?.inverted ? 180 : 0)) * Math.PI / 180
       camera.rotation.set(eye?.pitch ?? -pitch, eye?.yaw ?? yaw, roll, 'YXZ')
       camera.fov = lens.fov ?? (s ? angleOfView(s) : fov)
-      if (eye || s?.diveEnabled) this.descent = 0
-      if (s?.diveEnabled) this.dive.observe(camera.position, s, elapsed, terrain, sim)
+      // The pilot supplies an absolute eye. Keep any Q descent for the
+      // underlying orbit without lowering the pilot a second time.
+      if (s?.diveEnabled) this.descent = 0
+      if (s && (eye || !this.descent)) this.dive.observe(camera.position, s, elapsed, terrain, sim)
       else this.fly(s, elapsed, terrain, sim)
       this.project(offset)
       return
