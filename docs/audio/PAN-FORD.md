@@ -2,7 +2,7 @@
 
 PAN•FORD plays soft, low notes that are close to pure sines, with uneven gaps between them, over a very faint hum and a dark room.
 
-Open **PAN•FORD** in Apps and press **Turn on**. The first note sounds at once. If sound is off or the scene is paused, the switch starts both. The bass plays over the sounds that are already there. Press **Solo** to hear only the bass and **Turn off** to stop it.
+Open **PAN•FORD** in Apps and press **Turn on**. The first note sounds at once. If sound is off or the scene is paused, the switch starts both. The bass plays over the sounds that are already there. Press **Solo** on its Mixer strip to hear only the bass and **Turn off** to stop it.
 
 | Preset | What it plays |
 | --- | --- |
@@ -25,7 +25,7 @@ Every control is on one page. The big knobs are the ones to try first. A control
 | Group | Control | What you hear |
 | --- | --- | --- |
 | Notes | **Pitch** | Every note moves, up to an octave either way from the shared Root pitch. A sounding note bends, and in a gap you hear a new one. The hum stays where it is |
-| | **Length of loop**, **Notes per loop**, **Tempo** | How often notes come. Loops are one to 32 bars. At zero notes the bass only plays when you ask it to |
+| | **Length of loop**, **Notes per loop** | How often notes come. Loops are one to 32 bars. At zero notes the bass only plays when you ask it to |
 | | **Pattern** | Which notes follow each other |
 | | **First note**, **Silence at end** | Where the loop is empty. **Turn on** always plays the first note at once |
 | | **Behind the beat** | How late each note comes |
@@ -40,11 +40,11 @@ Every control is on one page. The big knobs are the ones to try first. A control
 | | **Type** | **Room** is one wide echo. **Spring** repeats each note, a little darker each time |
 | | **Repeat timing**, **Repeat in seconds**, **Repeat in beats** | The time between Spring repeats, at most eight seconds |
 | | **Stop echo** | The ringing echo ends now |
-| Output | **Volume**, **Fader** | The level of the bass itself, and of its channel in the Mixer |
-| | **Mute**, **Solo** | Silence the bass, or hear only the bass |
-| | **Send A**, **Send B** | How much goes into the Mixer's shared echo and shared reverb |
+| Output | **Volume** | Sets the bass level before the Mixer strip |
 
-The five presets are the keys at the top. The orange key plays one note and is named after its pitch.
+Use the PAN•FORD strip in the Mixer for the fader, mute, solo and sends. Power and presets leave those controls alone.
+
+The five presets are the keys at the top. Choose **Master clock** to open Орбита for tempo and swing.
 
 Drag a knob, step it with the arrow keys, or click its value to type. Double-click to reset it. The line at the bottom belongs to the control you touched last: connect LFO A to D or the sidechain (SC), hold one of them to set its amount and range, or pin it to Favorites.
 

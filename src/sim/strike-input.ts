@@ -3,7 +3,7 @@ import { isPictureLane, isTrigger } from './scene-detectors'
 import type { EdgeReader } from './scene-sensors'
 import type { Settings } from './settings'
 import type { SoundScene } from './soundscape'
-import { strikeHigh, strikeLow } from './strike-design'
+import { strikeHigh, strikeLow, type strikes } from './strike-design'
 import type { InstrumentVoice, VoiceId } from './voice'
 
 // A held level is never a timer. A long Input release can keep the bed
@@ -41,7 +41,7 @@ function risingEdge() {
 
 type Frame = SoundScene & Partial<Pick<Settings, 'routeRanges'>>
 
-type StrikeKey = `audio${'Didgeridoo' | 'Steel' | 'Sankyoku' | 'PanFord'}Strike`
+export type StrikeKey = Extract<keyof typeof strikes.controls, `${string}Strike`>
 
 /** Reads one strike setting. It answers with the strength of a fresh hit. */
 export function strikeReader(key: StrikeKey, edge?: EdgeReader) {

@@ -37,7 +37,7 @@ export const nightTour = {
       audioField: 47, audioFieldRigWet: 18, audioSynthPattern: 5, audioGrains: 21, audioPitch: -5,
       audioPlayhead: 49, audioPad: 14, audioRoot: 196, audioNightGlass: 100,
     }),
-    // The hammer is still clocked by the visible machine, never the sequencer.
+    // Keep the Drowned Forge Sens0R patch for the anvil.
     stop('The Drowned Forge', 'spillway', 1, 1, 36, {
       audioHammer: 63, audioBellWidth: 78, audioPad: 17, audioBeat: 32, audioField: 35,
       audioEuclid: 29, audioRing1Voice: 3, audioRing1Steps: 16, audioRing1Pulses: 3, audioRing1Level: 71,

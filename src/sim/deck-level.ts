@@ -8,6 +8,6 @@ export function mixResponse(s: Pickup, intensity: number) {
   const follow = waterLevel(s)
   return 1 - follow + follow * intensity
 }
-export function deckLoudness(s: Pickup & { audioLevel: number }, flow: number, distance: number, most = Infinity) {
-  return .014 * Math.min(s.audioLevel, most) * mixResponse(s, flowIntensity(flow, distance))
+export function deckLoudness(s: { audioLevel: number }, most = Infinity) {
+  return .014 * Math.min(s.audioLevel, most)
 }

@@ -47,6 +47,7 @@ const effects = Object.fromEntries(Object.entries(insertDefaults)
  * tours leave one out only when it is off, whatever their scene uses today. */
 export const laterDefaults = {
   octopus: emptyOctopus,
+  audioHammerStrike: 0, audioMacawStrike: 0, audioWaterInput: 0, audioDiveInput: 0,
   bankLightmap: 0,
   ...groupDefaults,
   ...wf2080.defaults,

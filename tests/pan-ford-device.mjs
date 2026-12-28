@@ -3,15 +3,14 @@ import assert from 'node:assert/strict'
 
 /** Every setting of the window, group by group, by the name on the page. */
 const groups = {
-  Notes: { knobs: { Pitch: 'audioPanFordRoot', 'Length of loop': 'audioPanFordBars', 'Notes per loop': 'audioPanFordNotes', Tempo: 'audioTempo',
+  Notes: { knobs: { Pitch: 'audioPanFordRoot', 'Length of loop': 'audioPanFordBars', 'Notes per loop': 'audioPanFordNotes',
     'First note': 'audioPanFordEntry', 'Silence at end': 'audioPanFordRest', 'Behind the beat': 'audioPanFordLate' },
     others: ['audioPanFordInterval', 'audioPanFordStrike'] },
   Tone: { knobs: { Depth: 'audioPanFordDepth', Overtones: 'audioPanFordHarmonics', 'Note length': 'audioPanFordLength', Attack: 'audioPanFordTouch' } },
   Movement: { knobs: { Pulse: 'audioPanFordPulse', 'Pulse speed': 'audioPanFordRate', Drift: 'audioPanFordDrift', 'Background hum': 'audioPanFordHum' } },
   Echo: { knobs: { 'Fade time': 'audioPanFordTailDecay', Amount: 'audioPanFordSpace', 'Notes with echo': 'audioPanFordEcho', Darkness: 'audioPanFordDamp',
     'Repeat in seconds': 'audioPanFordTime', 'Repeat in beats': 'audioPanFordBeats' }, others: ['audioPanFordTail', 'audioPanFordSync'] },
-  Output: { knobs: { Volume: 'audioPanFord', Fader: 'audioMixPanFordDry', 'Send A': 'audioMixPanFordTapeA', 'Send B': 'audioMixPanFordTapeB' },
-    others: ['audioMixPanFordMute', 'audioMixPanFordSolo'] },
+  Output: { knobs: { Volume: 'audioPanFord' }, others: [] },
 }
 
 /** The PAN•FORD window with a made-up voice and a still for its waterfall. */
@@ -86,7 +85,9 @@ export async function checkPanFord(page) {
     // Opening the window writes nothing and explains the silence.
     await glass.getByRole('status').getByText('Audio off or paused').waitFor()
     assert.equal(await host.evaluate(el => el.changes.length), 0)
-    const pluck = host.locator('.trigger')
+    assert.equal(await host.locator('.trigger').count(), 0)
+    assert.equal(await host.getByRole('slider', { name: 'Tempo', exact: true }).count(), 0)
+    await host.getByRole('button', { name: /Master clock.*96 BPM/ }).waitFor()
     // From silence the one switch raises the volume and asks for sound. Every
     // other sound keeps playing.
     await put({ audioPanFord: 0 })
@@ -106,17 +107,16 @@ export async function checkPanFord(page) {
     await put({ audioPanFord: 0 })
     await glass.getByRole('button', { name: 'Turn on' }).click()
     assert.equal(await read('audioPanFord'), usual)
-    // A scene that already has the bass keeps its volume, and joins a strip on Solo.
+    // A scene that already has the bass keeps its volume, and leaves solo alone.
     await host.evaluate(el => { el.running = false })
     await put({ audioPanFord: 40 })
     await glass.getByRole('button', { name: 'Turn on' }).click()
     assert.deepEqual([await read('audioPanFord'), await read('audioMixPanFordSolo')], [40, 0])
     await put({ audioMixFallsSolo: 1 })
     await glass.getByRole('button', { name: 'Turn on' }).click()
-    assert.equal(await read('audioMixPanFordSolo'), 1)
+    assert.equal(await read('audioMixPanFordSolo'), 0)
     await put({ audioMixFallsSolo: 0, audioMixPanFordSolo: 0 })
     await host.evaluate(el => { el.changes.length = el.heard.length = 0 })
-    assert.ok(await pluck.isDisabled())
     assert.equal(await field('bar'), '––')
     await page.waitForTimeout(150)
     const still = await picture()
@@ -150,11 +150,8 @@ export async function checkPanFord(page) {
     assert.equal(await presets.locator('[aria-pressed=true]').textContent(), 'Standing water')
     await presets.getByRole('button', { name: 'Slow ford' }).click()
 
-    // The orange key plays the pitch it is named for.
-    await page.waitForTimeout(200)
+    assert.equal(await host.getByRole('button', { name: /^Play [A-G]/ }).count(), 0)
     await host.evaluate(el => { el.heard.length = 0 })
-    await button('Play B').click()
-    assert.deepEqual(await heard('instrument-note'), [{ note: 0, velocity: 1 }])
 
     // Pitch is heard at once: a sounding note bends, a gap gets a note.
     for (const [gap, notes] of [[false, 0], [true, 1]]) {
@@ -237,14 +234,10 @@ export async function checkPanFord(page) {
     assert.equal(await places(), before)
     await button('Stop echo').click()
     assert.deepEqual(await heard('clear-tail'), [null])
-    await button('Mute').click()
-    assert.deepEqual(await last(), { audioMixPanFordMute: 1 })
+    for (const name of ['Mute', 'Solo']) assert.equal(await button(name).count(), 0)
+    await put({ audioMixPanFordMute: 1 })
     await glass.getByRole('status').getByText('PAN•FORD muted').waitFor()
-    await button('Mute').click()
-    await button('Solo').click()
-    assert.deepEqual(await last(), { audioMixPanFordSolo: 1 })
-    assert.equal(await button('Solo').getAttribute('data-tip'), 'Hear only PAN•FORD.')
-    await button('Solo').click()
+    await put({ audioMixPanFordMute: 0 })
 
     // One line connects the setting in hand. Its buttons open the ordinary popup.
     await knob('Tone', 'Depth').click()

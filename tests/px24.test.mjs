@@ -20,11 +20,11 @@ function scene() {
   const px24 = m.initialPattern()
   px24.on = true
   for (const lane of px24.lanes) Object.assign(lane, { low: 0, high: 100, glide: 0 })
-  return { ...m.defaults, audioTempo: 120, px24 }
+  return { ...m.defaults, audioTempo: 120, audioSwing: 0, px24 }
 }
 
-test('PX-24 is in Rhythm and does nothing before Run', () => {
-  assert.ok(m.findApps('px24').ids.includes('px24'))
+test('WF-24 is in Rhythm and does nothing before Run', () => {
+  for (const name of ['WF-24', 'wf24', 'PX-24', 'px24']) assert.ok(m.findApps(name).ids.includes('px24'), name)
   const s = { ...m.defaults, px24: m.initialPattern() }
   assert.equal(m.modulate(s, 2), s)
   assert.equal(m.validateSettings(s).px24.on, false)
@@ -70,17 +70,19 @@ test('audio and picture share a downbeat, wrap independently and release to the 
   assert.equal(m.modulate(s, 0), s)
 })
 
-test('swing preserves pairs, glide crosses the seam and tempo edits keep phase', () => {
+test('master swing matches the deck and glide crosses the seam', () => {
   const s = scene(), p = s.px24
-  p.swing = 50
-  assert.equal(m.position(p, 120, 1.5 / 8), 1)
-  assert.equal(m.position(p, 120, 2 / 8), 2)
+  s.audioSwing = 50
+  assert.equal(m.position(p, s, 1.5 / 8), 1)
+  assert.equal(m.position(p, s, 2 / 8), 2)
   const lane = { ...p.lanes[0], length: 2, glide: 100, low: 100, high: 0 }
   assert.equal(m.valueAt(lane, 2.5), 31)
-  const t = 901.25
-  const faster = m.retune(s, { ...s, audioTempo: 160 }, t)
-  assert.equal(m.position(faster.px24, 160, t), m.position(p, 120, t))
-  assert.equal(m.position(faster.px24, 160, t + 3 / 16), m.position(p, 120, t) + 2)
+  const tick = 1.5
+  for (const [division, expected] of [[1,.375], [2,.75], [3,1.125], [4,1], [6,2.25], [8,2]]) {
+    assert.equal(m.position({ ...p, division }, s, 901, tick), expected)
+  }
+  const faster = m.retune(s, { ...s, audioTempo: 160 }, 901.25)
+  assert.equal(m.position(faster.px24, faster, 901.25, tick), m.position(p, s, 901.25, tick))
 })
 
 test('visual glide bridges large jumps and loop returns without changing saved cuts', () => {
@@ -90,7 +92,7 @@ test('visual glide bridges large jumps and loop returns without changing saved c
   Object.assign(lane, { key: 'vtChroma', low: 0, high: 200, length: 2 })
   lane.values[0] = 0
   lane.values[1] = 100
-  const sample = t => m.valueAt(lane, m.position(p, 120, t))
+  const sample = t => m.valueAt(lane, m.position(p, { audioTempo: 120, audioSwing: 0 }, t))
   assert.deepEqual([0, 1, 2, 3, 4].map(i => sample(i / 16)), [200, 100, 0, 100, 200])
   assert.equal(sample(.25 - 1e-6), sample(.25))
   lane.glide = 0
@@ -115,13 +117,13 @@ test('old files stay off, scene patches round-trip and malformed patterns are re
   const patch = JSON.parse(JSON.stringify(m.presetPatch(0, edited)))
   const loaded = m.validateSettings(m.restorePatch(0, patch, () => Error('invalid')))
   assert.deepEqual(loaded.px24, px24)
-  assert.ok(m.structureChanges(original, loaded).some(x => x.includes('PX-24')))
+  assert.ok(m.structureChanges(original, loaded).some(x => x.includes('WF-24')))
   assert.equal(m.resetScene(original, edited).px24, null)
   for (const bad of [{ length: 0 }, { values: [] }, { key: 'mist' }, { key: 'terrainSeed' },
     { key: 'rateA' }, { key: 'audioLevel' }, { key: '__proto__' }, { glide: NaN }, { low: -1 }]) {
     const copy = structuredClone(px24)
     Object.assign(copy.lanes[0], bad)
-    assert.throws(() => m.readPattern(copy), /PX-24/)
+    assert.throws(() => m.readPattern(copy), /WF-24/)
   }
 })
 
@@ -135,16 +137,16 @@ test('four-track preview saves import A and B only and leave the original untouc
   const live = m.modulate({ ...m.defaults, px24: loaded }, .125)
   for (const lane of extra) assert.equal(live[lane.key], m.defaults[lane.key])
   for (const length of [0, 1, 3, 5]) {
-    assert.throws(() => m.readPattern({ ...legacy, lanes: Array.from({ length }, (_, i) => legacy.lanes[i]) }), /PX-24/)
+    assert.throws(() => m.readPattern({ ...legacy, lanes: Array.from({ length }, (_, i) => legacy.lanes[i]) }), /WF-24/)
   }
   const bad = structuredClone(legacy)
   bad.lanes[3].key = 'audioPitch'
-  assert.throws(() => m.readPattern(bad), /PX-24/)
+  assert.throws(() => m.readPattern(bad), /WF-24/)
 })
 
-test('Sync follows the audio playhead and works with a silent scene', () => {
+test('old free-running saves join the transport and follow the silent scene clock', () => {
   const s = scene()
-  s.px24.sync = true
+  Object.assign(s.px24, { sync: false, start: 500, offset: 11, swing: 75 })
   const detector = { value: 0, readTick: () => 4 }
   assert.equal(m.modulate(s, 0, detector).mist, 75)
   assert.equal(m.modulate(s, .5).mist, 75)
@@ -172,6 +174,6 @@ test('mapping and scene import accept processing parameters and refuse notes and
     const p = m.initialPattern()
     Object.assign(p.lanes[0], { key, low, high })
     assert.equal(m.target(key), false, key)
-    assert.throws(() => m.readPattern(p), /PX-24/, key)
+    assert.throws(() => m.readPattern(p), /WF-24/, key)
   }
 })

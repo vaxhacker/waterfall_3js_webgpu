@@ -30,6 +30,112 @@ const setup = (lanes, patch) => {
   return { s, sim, chain, tick }
 }
 
+test('factory scenes store editable SC paths and never reconnect a removed route', () => {
+  for (const [name, key, sensor, port] of [
+    ['The Drowned Forge', 'audioHammerStrike', m.forgeSensor, 'trigger'],
+    ['Nine Tons on the One', 'audioHammerStrike', m.forgeSensor, 'trigger'],
+    ['Macaw Crossing', 'audioMacawStrike', m.flockSensor, 'trigger'],
+    ['The Other Side of the Lilies', 'audioDiveInput', m.depthSensor, 'level'],
+    ['Flood Stage', 'audioWaterInput', m.flowSensor, 'level'],
+  ]) {
+    const index = m.presets.findIndex(p => p.name === name)
+    const s = m.preset(index)
+    const roundTrip = settings => {
+      const json = m.sceneJSON(settings, new m.CameraRig(), new m.Simulation(), index)
+      return m.restoreScene(json, new m.CameraRig(), new m.Simulation()).settings
+    }
+    assert.equal(s.routes[key], 16, name)
+    assert.equal(s.chainLanes[key], sensor[port], name)
+    assert.equal(s.routeAmounts[key][16], 1)
+    assert.equal(m.defaults.routes[key], undefined)
+    const restored = roundTrip(s)
+    assert.equal(restored.chainLanes[key], sensor[port])
+    delete restored.routes[key]
+    delete restored.chainLanes[key]
+    delete restored.routeAmounts[key]
+    const reopened = roundTrip(restored)
+    assert.equal(reopened.routes[key], undefined, name)
+    assert.equal(m.modulate(reopened, 1, 1)[key], 0, name)
+  }
+})
+
+test('edited links and tour stops distinguish old wiring from the new factory score', () => {
+  const inputs = ['audioHammerStrike', 'audioMacawStrike', 'audioDiveInput', 'audioWaterInput']
+  const wiring = ({ routes, routeAmounts, chainLanes }) => ({ routes, routeAmounts, chainLanes })
+  let checked = 0
+  for (const [index, { name, options }] of m.presets.entries()) {
+    const input = inputs.find(key => options.routes?.[key] & 16)
+    if (!input) continue
+    checked++
+    const current = m.preset(index)
+    const prior = structuredClone(wiring(current))
+    for (const table of Object.values(prior)) delete table[input]
+    const restore = patch => m.restorePatch(index, patch, () => Error(name), name)
+    // Before these four inputs existed, a Spray-only edit omitted all three tables.
+    const edit = { $mix: 1, spray: 123 }
+    assert.deepEqual(wiring(restore(edit)), prior, name)
+    assert.deepEqual(wiring(m.readTourPatch(edit, name)), prior, name)
+    // Changes to just one table must not import the other two from the new preset.
+    const lanes = { ...prior.chainLanes, spray: 8 }
+    assert.deepEqual(wiring(restore({ ...edit, chainLanes: lanes })), { ...prior, chainLanes: lanes }, name)
+    for (const patch of [m.presetPatch(index, current), m.sparsePatch(index, { spray: 123 })]) {
+      assert.deepEqual(wiring(restore(patch)), wiring(current), name)
+      assert.deepEqual(wiring(m.readTourPatch(patch, name)), wiring(current), name)
+    }
+    const disconnected = { ...current, ...prior }
+    const reopened = restore(m.presetPatch(index, disconnected))
+    assert.deepEqual(wiring(reopened), prior, name)
+    assert.deepEqual(wiring(m.preset(index)), wiring(current), name)
+  }
+  assert.equal(checked, 30)
+})
+
+test('tour cues carry their own editable SC assignments', () => {
+  for (const [tour, scene, key, lane] of [
+    ['One Heat', 'Nine Tons on the One', 'audioHammerStrike', m.forgeSensor.trigger],
+    ['Under New Management', 'No Lifeguard on Duty', 'audioMacawStrike', m.flockSensor.trigger],
+    ['Everything Under the Boat', 'A Boat on Nothing', 'audioDiveInput', m.depthSensor.level],
+    ['The Night the Sun Went Missing', 'The Sun, According to Jellyfish', 'audioDiveInput', m.depthSensor.level],
+  ]) {
+    const matching = m.tours.find(t => t.name === tour).cues.filter(c => c.scene === scene)
+    // The return to the baths adds calls. The opening shot stays quiet.
+    if (scene === 'No Lifeguard on Duty') assert.equal(m.cueSettings(matching[0], m.defaults).routes[key], undefined)
+    const s = m.cueSettings(matching.at(-1), m.defaults)
+    assert.equal(s.routes[key], 16, scene)
+    assert.equal(s.chainLanes[key], lane, scene)
+    assert.equal(s.routeAmounts[key][16], 1, scene)
+  }
+})
+
+test('Flock, Dive and Flow are measured by Sens0R and use ordinary routed amounts', () => {
+  const { s, chain, tick } = setup({ audioMacawStrike: m.flockSensor.trigger, audioDiveInput: m.depthSensor.level,
+    audioWaterInput: m.flowSensor.level }, { birds: 8, flight: 1, spacing: 1, flow: 17, sceneDepth: 100 })
+  chain.observeListener(1, { active: true, depth: 1, immersion: .6 })
+  tick(180)
+  assert.ok(chain.scene.trigger(m.flockSensor.trigger).count > 0)
+  const live = m.modulate(s, 1, chain)
+  near(live.audioDiveInput, 60)
+  assert.ok(live.audioWaterInput > 0)
+  chain.observeListener(1, { active: false })
+  s.freeze = 100
+  tick(120)
+  near(chain.lane(m.depthSensor.level), 0)
+  near(chain.lane(m.flowSensor.level), 0)
+})
+
+test('Forge measures fresh contacts only while the wheel drives the hammer', () => {
+  const { s, chain, tick } = setup({ audioHammerStrike: m.forgeSensor.trigger }, { oreForge: 1, tideWheel: 1.5, tideDrive: 15 })
+  tick(360)
+  const input = chain.scene.trigger(m.forgeSensor.trigger)
+  assert.ok(input.count > 0)
+  s.tideDrive = 0
+  tick(60)
+  assert.equal(chain.lane(m.forgeSensor.trigger), 0)
+  const count = input.count
+  tick(60)
+  assert.equal(input.count, count)
+})
+
 test('a dormant mapping has no contact callback, room, bank or playback cost', () => {
   const { s, sim, chain, tick } = setup({})
   chain.syncWater(sim, { ...s, chainLanes: { audioEcho: 16 }, routes: { audioEcho: 1 } })

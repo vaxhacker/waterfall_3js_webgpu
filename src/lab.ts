@@ -8,7 +8,6 @@ import { PlaybackSample, report } from './analytics'
 import { handheldScreen, softwareAdapter, takeGraphics, takePipelines } from './gpu/first-device'
 import { appleMobile, mobileStart, type MobileStart } from './gpu/mobile-start'
 import { GraphicsWatch } from './gpu/graphics-watch'
-import { diveAudio } from './sim/dive-audio'
 import { logger } from './sim/event-log'
 import type { CameraRig } from './sim/camera'
 import type { Simulation } from './sim/dynamics'
@@ -20,7 +19,6 @@ import { Miniatures } from './gpu/landscape-worker'
 import type { LandscapeData } from './gpu/preparation'
 import { landscapes } from './gpu/cache'
 import { Sidechain } from './sim/sidechain'
-import { weatherActive } from './sim/forecast-cycle'
 import type { GradePreview } from './sim/zones'
 import { PictureReader } from './gpu/picture-reader'
 import type { ScopeReader } from './gpu/color-scope'
@@ -43,7 +41,6 @@ import type { SkyFeed, SkyMonitor } from './gpu/sky-monitor'
 import type { PoolFeed, PoolMonitor } from './gpu/pool-monitor'
 import type { Reading } from './gpu/probe'
 import type { ProbeRequest } from './sim/eyedropper'
-import { riverFlow } from './sim/environment'
 import { STEP, type Body } from './sim/dynamics'
 import { stainActive } from './sim/water-stain'
 import { PageRest } from './page-rest'
@@ -71,7 +68,6 @@ import { TourScrub } from './gpu/tour-scrub'
 import type { TourPosition } from './sim/tour-scrub'
 import { SceneStills, warmSkipPreview } from './gpu/scene-stills'
 import { FallsAudio } from './sim/sound'
-import { areaResponse, needsArea } from './sim/environmental-acoustics'
 import { AutoFit, readFitHint, saveFitHint } from './sim/auto-fit'
 import { DeviceBudget, deviceLimitsKey, frameSize, laptopStart, loadHalfReflections, loadLimits, saveHalfReflections, unrestricted, type DeviceLimits } from './sim/device-budget'
 import { copySettings, keepBlend, materializeFrame, presets, preset, scenesToPrepare, type Settings, type Tool } from './sim/settings'
@@ -211,10 +207,7 @@ export class Lab {
     return {
       settings,
       time: sim.time,
-      impact: sim.forge.sound(settings, sim.time),
-      distance: camera.radius,
-      listener: diveAudio(settings, camera.dive),
-      area: needsArea(settings) ? areaResponse(settings, sim.terrain, camera.camera) : undefined,
+      area: this.chain.measureArea(settings, sim, camera.camera),
     }
   }, (source) => this.chain.keyLevel(source), (id) => this.chain.scene?.trigger(id), () => this.crossfader?.active)
   readonly chain = new Sidechain(
@@ -1480,6 +1473,7 @@ export class Lab {
     const settings = renderSettings(scene, sim, chain)
     chain.syncWater(sim, settings)
     if (!last.recorded) navigate(camera, dt, settings, this.keys)
+    chain.observeListener(camera.radius, camera.dive)
     chain.observeArea(settings, sim, camera.camera)
     const steps = advanceLive(sim, dt, scene, settings, chain), live = renderSettings(scene, sim, chain)
     if (!last.recorded) camera.update(canvas.width / canvas.height, live.fov, 0, live, sim.terrain, sim)
@@ -1836,6 +1830,7 @@ export class Lab {
       const playback = this.paths.current
       const moving = pilot ? pilot.advance(elapsed, this.sim.terrain)
         : !playback && navigate(this.camera, dt, settings, this.keys, this.holdsCamera())
+      this.chain.observeListener(this.camera.radius, this.camera.dive)
       this.chain.observeArea(settings, this.sim, this.camera.camera)
       // Coalesce movement while a map is pending, including on a paused
       // shot. A release takes priority over the next scheduled hover.
@@ -1878,7 +1873,7 @@ export class Lab {
         this.camera.update(width / height, live.fov, 0, live, this.sim.terrain, this.sim, (pilot ?? playback)?.eye, elapsed)
         // Sensor levels and triggers now include every completed weather
         // step. Deliver the same routed sample that this frame displays.
-        if (this.audio.enabled && (live.weather !== 'Clear' || weatherActive(live, this.sim.airMotion))) {
+        if (this.audio.enabled) {
           audible = live
           if (this.chain.area && (live.wind !== settings.wind || live.airTemp !== settings.airTemp))
             this.chain.observeArea(live, this.sim, this.camera.camera)
@@ -1972,20 +1967,16 @@ export class Lab {
       }
       this.heard = undefined
       if (this.audio.enabled) {
-        const { audio, crossfader, camera: { radius, dive }, chain: { area }, sim: { time, forge } } = this
+        const { audio, crossfader, chain: { area }, sim: { time } } = this
         const play = (paused: boolean, settings: Settings, waiting?: boolean) => {
           // A fault in the sound does not stop the picture, nor the next try.
           try {
-            audio.update(
-              riverFlow(settings) * (1 - settings.freeze / 100),
-              radius,
+            audio.updateScene(
               paused,
               settings,
               time,
               area,
               crossfader,
-              forge.sound(settings, time),
-              diveAudio(settings, dive),
               waiting,
             )
             this.soundFailed = false

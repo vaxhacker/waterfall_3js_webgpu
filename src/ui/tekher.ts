@@ -108,7 +108,7 @@ export class TekherStudio extends InstrumentPanel {
         </div>
         <div class="timing" data-tip="The clock follows simulation playback with audio enabled. Raising Level leaves the mixer and global audio settings alone.">
           <span role="status" class=${this.running ? 'running' : ''}>${this.status()}</span>
-          <span data-tip="Shared audio tempo and root pitch. Adjust these in the mixer.">${s.audioTempo} BPM · ${s.audioRoot} Hz</span>
+          <span data-tip="Shared audio tempo and root pitch. Adjust these in Орбита.">${s.audioTempo} BPM · ${s.audioRoot} Hz</span>
         </div>
         <preset-picker .scene=${this.scene} instant compact subject="BAD MATH" .settings=${this.own} .bank=${appBanks.tekher}></preset-picker>
       </div>

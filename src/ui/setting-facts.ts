@@ -3,6 +3,7 @@ import { macros } from '../sim/macros'
 import { pictureBlocked } from '../sim/octopus'
 import { channels, frequency, type Channel } from '../sim/modulation'
 import { defaults, type Parameter, type Settings } from '../sim/settings'
+import { px24App } from './px24-app'
 import { settingLabel } from './catalog'
 import type { Field } from './fields'
 import { children, display, percent, signalName } from './input-routing'
@@ -37,7 +38,7 @@ export function moversOf(s: Settings, field: Field): readonly Mover[] {
   const found: Mover[] = []
   if (s.px24?.on) s.px24.lanes.forEach((lane, i) => {
     if (lane.key === key && !lane.muted)
-      found.push({ kind: 'px24', name: 'PX-24 · ' + 'AB'[i],
+      found.push({ kind: 'px24', name: px24App.title + ' · ' + 'AB'[i],
         detail: lane.length + ' steps · ' + display(key, lane.low) + ' to ' + display(key, lane.high) })
   })
   for (const [i, channel] of channels.entries()) {

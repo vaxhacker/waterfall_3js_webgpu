@@ -36,34 +36,20 @@ export abstract class InstrumentPanel extends SettingsPanel {
   protected followVolume(key: Parameter, volume: number) {
     if (volume) setSavedSwitch(this.switchOwner, key, undefined)
   }
-  /** What an instrument's own switch sets to turn it off. A volume that an LFO
-   * moves does not stay at zero, so then the strip is muted as well. */
-  protected switchOff(key: Parameter, mute: Parameter): Partial<Settings> {
-    const { own } = this
-    const muted = mapped(own, key)
-    setSavedSwitch(this.switchOwner, key, { level: own[key], muted })
-    return muted ? { [key]: 0, [mute]: 1 } : { [key]: 0 }
+  protected switchOff(key: Parameter): Partial<Settings> {
+    setSavedSwitch(this.switchOwner, key, { level: this.own[key] })
+    return { [key]: 0 }
   }
-  /** What brings a volume of zero back: the one its switch turned off, or one
-   * for this sound that fits what plays if a drag did. An instrument that has
-   * not been measured gives its usual volume instead of a sound. A zero that an
-   * LFO lifts is a volume too, and stays. */
-  protected bringBack(key: Source, mute: Parameter, sound: string | number): Partial<Settings> {
-    const { own, settings: s } = this
-    const fitting = (wake: boolean): Partial<Settings> =>
-      typeof sound === 'string' ? arrive(own, key, sound, {}, wake, this.scene) : wake ? { [key]: sound } : {}
-    if (own[key]) return fitting(false)
-    if (mapped(own, key) && !s[mute] && s[key]) return {}
-    const kept = savedSwitch(this.switchOwner, key)?.level
-    if (mapped(own, key) && s[mute] && kept === 0) return { [mute]: 0 }
-    if (!kept) return fitting(true)
-    return typeof sound === 'string' ? arrive({ ...own, [key]: kept }, key, sound, { [key]: kept }, false, this.scene) : { [key]: kept }
-  }
-  /** Raising the volume here turns it on again, whichever control does it.
-   * The scene tells after Redo or reload. The switch remembers if the LFO is gone. */
-  protected switchOn(patch: Partial<Settings>, key: Parameter, mute: Parameter) {
+  /** An instrument may restore its own level. The Mixer owns the strip. */
+  protected bringBack(key: Source, sound: string | number): Partial<Settings> {
     const { own } = this
-    if (patch[key] && patch[mute] === undefined && !own[key] && own[mute] && (savedSwitch(this.switchOwner, key)?.muted || mapped(own, key))) this.tune({ [mute]: 0 })
+    if (!own[key] && mapped(own, key) && this.settings[key]) return {}
+    const kept = !own[key] && savedSwitch(this.switchOwner, key)?.level
+    if (kept) return typeof sound === 'string'
+      ? arrive({ ...own, [key]: kept }, key, sound, { [key]: kept }, false, this.scene)
+      : { [key]: kept }
+    if (typeof sound === 'string') return arrive(own, key, sound, {}, !own[key], this.scene)
+    return own[key] ? {} : { [key]: sound }
   }
   /** One slider, with the value it has right now beside the one it was given,
    * or `inPlace` of it where a row has no room for both. `idle` says why the

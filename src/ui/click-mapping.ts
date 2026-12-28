@@ -9,13 +9,19 @@ import { controlField, sidechainBankReady } from './events'
 import { newConnection, predict, signalName, targetLabel } from './input-routing'
 import { ParameterRoutes } from './parameter-routes'
 
-export type MappingSource = {
+type Mapping = {
   valid?: (() => boolean) | undefined
-  lane: ChainLane | 0
   name: string
   connect: (key: Parameter) => void
   feedback: (cancel?: () => void, target?: string) => void
 }
+export type MappingSource = Mapping & { lane: ChainLane | 0 }
+/** A second owner may borrow the gesture without creating an SC route. */
+export type TargetMapping = Mapping & {
+  button: HTMLElement
+  blocked: (key: Parameter) => string | undefined
+}
+type Source = MappingSource | TargetMapping
 type Destination = { key: Parameter; control: HTMLElement }
 
 function destination(event: Event): Destination | undefined {
@@ -30,7 +36,7 @@ function destination(event: Event): Destination | undefined {
 /** The shell owns one pending gesture across windows. The scene owns every
  * completed connection, even if the source window closes during selection. */
 export class ClickMapping implements ReactiveController {
-  private pending?: MappingSource & { owner: object; origin: HTMLElement }
+  private pending?: Source & { owner: object; origin: HTMLElement }
   private message = ''
   private highlight?: Destination
   private down?: Destination & { x: number; y: number; value: string | undefined }
@@ -40,38 +46,41 @@ export class ClickMapping implements ReactiveController {
     private commit: (patch: Partial<Settings>) => void, private inputMode: () => Request | undefined,
     private mapped: () => void) {
     host.addController(this)
-    host.addEventListener('map-sidechain', e => {
-      const origin = e.composedPath()[0] as HTMLElement
+    host.addEventListener('map-sidechain', this.arm)
+    host.addEventListener('map-target', this.arm)
+  }
+  private arm = (e: Event) => {
+    const host = this.host
+    const origin = e.composedPath()[0] as HTMLElement
+    this.clear()
+    this.pending = { ...(e as CustomEvent<Source>).detail, owner:this.owner(), origin }
+    this.pending.feedback(this.cancel)
+    host.setAttribute('data-sc-map', 'lane' in this.pending ? isPictureLane(this.pending.lane) ? 'picture' : 'all' : 'target')
+    this.listening = new AbortController()
+    const options = { capture:true, signal:this.listening.signal }
+    window.addEventListener('keydown',this.escape,options)
+    // Choosing a different reading ends the old gesture. Keep focus on
+    // the new choice and wait for its own Map click before capturing.
+    host.addEventListener('select-signal', event => {
+      if (!this.pending || !('lane' in this.pending) || this.pending.lane === (event as CustomEvent<number>).detail) return
       this.clear()
-      this.pending = { ...(e as CustomEvent<MappingSource>).detail, owner:this.owner(), origin }
-      this.pending.feedback(this.cancel)
-      host.setAttribute('data-sc-map', isPictureLane(this.pending.lane) ? 'picture' : 'all')
-      this.listening = new AbortController()
-      const options = { capture:true, signal:this.listening.signal }
-      window.addEventListener('keydown',this.escape,options)
-      // Choosing a different reading ends the old gesture. Keep focus on
-      // the new choice and wait for its own Map click before capturing.
-      host.addEventListener('select-signal', event => {
-        if (this.pending?.lane === (event as CustomEvent<number>).detail) return
-        this.clear()
-        this.host.requestUpdate()
-      },options)
-      // Focus events between siblings can stop at their common shadow host.
-      // Follow the keyboard into the nested instrument for the next Tab.
-      const seen = new WeakSet<ShadowRoot>()
-      const enter = (event: Event) => {
-        for (const root of event.composedPath()) {
-          if (!(root instanceof ShadowRoot) || seen.has(root)) continue
-          seen.add(root)
-          root.addEventListener('focusin', enter, options)
-        }
-        this.aim(destination(event))
-      }
-      host.shadowRoot?.addEventListener('focusin', enter, options)
-      for (const type of ['pointerdown','pointerup','pointercancel','touchstart','touchend','input','pointermove','pointerout','click','wheel','keydown'])
-        host.addEventListener(type,this.capture,options)
       this.host.requestUpdate()
-    })
+    },options)
+    // Focus events between siblings can stop at their common shadow host.
+    // Follow the keyboard into the nested instrument for the next Tab.
+    const seen = new WeakSet<ShadowRoot>()
+    const enter = (event: Event) => {
+      for (const root of event.composedPath()) {
+        if (!(root instanceof ShadowRoot) || seen.has(root)) continue
+        seen.add(root)
+        root.addEventListener('focusin', enter, options)
+      }
+      this.aim(destination(event))
+    }
+    host.shadowRoot?.addEventListener('focusin', enter, options)
+    for (const type of ['pointerdown','pointerup','pointercancel','touchstart','touchend','input','pointermove','pointerout','click','wheel','keydown'])
+      host.addEventListener(type,this.capture,options)
+    this.host.requestUpdate()
   }
   hostUpdate() {
     if (this.pending && (this.owner() !== this.pending.owner || this.pending.valid?.() === false)) this.clear()
@@ -97,10 +106,10 @@ export class ClickMapping implements ReactiveController {
     this.message = ''
   }
   private cancel = () => {
-    const origin = this.pending?.origin
+    const button = this.pending && 'button' in this.pending ? this.pending.button : this.pending?.origin.shadowRoot?.querySelector<HTMLButtonElement>('#add')
     this.clear()
     this.host.requestUpdate()
-    origin?.shadowRoot?.querySelector<HTMLButtonElement>('#add')?.focus({preventScroll:true})
+    button?.focus({preventScroll:true})
   }
   private unmark() {
     this.highlight?.control.removeAttribute('data-sc-target')
@@ -115,6 +124,14 @@ export class ClickMapping implements ReactiveController {
       const { key, control } = picked
       const base = this.base()
       this.highlight = picked
+      if ('blocked' in source) {
+        const reason = source.blocked(key)
+        control.setAttribute('data-sc-target', reason ? 'blocked' : 'target')
+        this.message = targetLabel(base, key) + (reason ? ' · ' + reason : '')
+        source.feedback(this.cancel, this.message)
+        this.host.requestUpdate()
+        return
+      }
       const occupied = !!((base.routes[key] ?? 0) & 16)
       const allowed = assignable(key) && !slideHolds(key, base) && !slideIdles(key, base) &&
         (!isPictureLane(source.lane) || pictureTarget(key))
@@ -182,6 +199,16 @@ export class ClickMapping implements ReactiveController {
     this.host.requestUpdate()
     if (!sidechainBankReady(control)) {
       this.message = 'Choose a dial on the active scene.'
+      return
+    }
+    if ('blocked' in source) {
+      const reason = source.blocked(key)
+      if (reason) {
+        this.message = label + ' · ' + reason
+        return
+      }
+      this.clear()
+      source.connect(key)
       return
     }
     if (!assignable(key) || slideHolds(key,base) || slideIdles(key,base)) {

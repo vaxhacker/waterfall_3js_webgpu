@@ -12,6 +12,7 @@ const { outputFiles } = await build({
       export { shroomSnapshot } from './src/ui/shroomz-play'
       export { libraries, AppPresetLibrary }
       export const appPresets = listAppPresets()
+      export { mixerKeys } from './src/sim/mixer'
       export { defaults } from './src/sim/settings'`,
   },
   bundle: true,
@@ -86,6 +87,14 @@ test('app preset banks recall named patches without touching the input scene', (
       assert.ok(preset.name.trim() && preset.name !== 'Custom', app)
       const patch = preset.recall(m.defaults)
       assert.ok(Object.keys(patch).length || preset.position || preset.loupe, preset.name)
+      if (app !== 'mixer') {
+        const mix = Object.keys(patch).filter(key => key === 'audioLevel' || m.mixerKeys.includes(key))
+        assert.deepEqual(mix, [], app + ' ' + preset.name)
+      }
+      if (app !== 'orbita' && app !== 'mixer') {
+        for (const key of ['audioTempo', 'audioSwing', 'audioRoot'])
+          assert.ok(!(key in patch), `${app} ${preset.name} changed ${key}`)
+      }
       for (const [key, value] of Object.entries(patch)) {
         assert.ok(Object.hasOwn(m.defaults, key), `${app} ${preset.name} ${key}`)
         if (typeof value === 'number') assert.ok(Number.isFinite(value), key)
@@ -160,10 +169,10 @@ test('Shroomz My looks and the app manager share the same names and file format'
   assert.deepEqual(JSON.parse(raw), [{ name: 'Forest', look }])
 })
 
-test('personal Agate presets leave the shared clock alone even when a built-in sets it', () => {
+test('personal and factory Agate presets leave the shared clock alone', () => {
   const library = m.libraries.get('agate')
   const beat = library.factory.find(item => item.name === 'Four floor').recall(m.defaults)
-  assert.equal(beat.audioTempo, 118)
+  assert.equal(beat.audioEuclid, 68)
   const { patch } = library.capture({ ...m.defaults, ...beat })
   assert.equal(patch.audioEuclid, beat.audioEuclid)
   assert.ok(!('audioTempo' in patch || 'audioSwing' in patch))

@@ -1,6 +1,5 @@
 import { dryDSP } from './dry-dsp'
 import { glassTape, nightGlass } from './night-glass'
-import { landedShare } from './boil-away'
 import { noteOutputs } from './note-output'
 import { atDrive, levelDrop } from './output-levels'
 import { analogStage } from './analog'
@@ -13,7 +12,7 @@ import { voiceGuard } from './voice-guard'
 import { createVoiceRack, voiceBuilders } from './voice-rack'
 import { createInfinity, infinityEntry } from './infinity'
 import { playBreak } from './break-score'
-import { forgeBell, type HammerBlow } from './forge-bell'
+import { forgeBell } from './forge-bell'
 import { afterFade, audioNodes, noiseBuffer } from './audio-nodes'
 import type { EdgeReader } from './scene-sensors'
 import { whitewater } from './audio-water'
@@ -37,7 +36,7 @@ import type { TapeId } from './tape-design'
 import type {KeyReader} from './bus-glue'
 import { tapeRack } from './tape'
 import { createMixer, type MeterReader, noSignal } from './mixer'
-import { flowIntensity, mixResponse } from './deck-level'
+import { deckLoudness, mixResponse } from './deck-level'
 import { waterTone } from './water-response'
 import { PulseClock } from './pulse-clock'
 import { createPercussion } from './percussion'
@@ -368,6 +367,7 @@ export function createStudio(
   const hammer = forgeBell((first, last, seconds, level, position) =>
     strike(inputs.Bells, ctx.currentTime + 0.004, first, last, seconds, level, position),
     (level, position) => glass.play('hammer', inputs.Bells, ctx.currentTime + .004, 1, level * .86, position),
+    edge,
   )
   function hit(time: number, snare: boolean, level: number) {
     const src = ctx.createBufferSource()
@@ -504,13 +504,10 @@ export function createStudio(
       mixer.silence()
     })
   }
-  function update(
-    flow: number,
-    distance: number,
+  function updateScene(
     scene: SoundScene,
     sceneTime: number,
     area?: AreaResponse,
-    impact?: HammerBlow,
     timing?: MixTiming,
     origin?: number,
   ) {
@@ -549,22 +546,23 @@ export function createStudio(
     }
     parts.run('Chant', () => chant?.update(s))
     if (s.audioChoir || s.audioCalls || s.audioPulse || s.audioMacaw)
-      soundscape ??= parts.build('Choir and birds', () => createSoundscape(nodes, inputs, wind, glass))
-    parts.run('Choir and birds', () => soundscape?.update(s, sceneTime))
+      soundscape ??= parts.build('Choir and birds', () => createSoundscape(nodes, inputs, wind, glass, edge))
+    parts.run('Choir and birds', () => soundscape?.update(s, stopRefill === undefined))
     if (s.audioCrickets || s.audioBirdsong) wildlife ??= parts.build('Wildlife', () => wildlifeVoices(nodes, inputs, library.birds))
     parts.run('Wildlife', () => wildlife?.update(s))
     if (s.audioFlame || s.audioTimber || s.audioEmbers)
       fire ??= parts.build('Fire', () => createFire(nodes, noise, wind, inputs.Fire))
     parts.run('Fire', () => fire?.update(s))
-    const intensity = flowIntensity(flow, distance)
-    const response = mixResponse(s, intensity)
+    const linked = !!s.routes?.audioWaterInput || s.audioWaterInput > 0
+    const intensity = linked ? s.audioWaterInput / 100 : .65
+    const response = linked ? mixResponse(s, intensity) : 1
     // Every master volume passes here, whichever scene, mapping, macro or
     // transition supplied it. The listener's own limit has the last word.
     // It drops to that at once: a scene left at full level must not carry over.
     const most = mix ?? ceiling?.() ?? Infinity
     const level = mix ?? Math.min(s.audioLevel, most)
-    const loudness = 0.014 * level * response
-    const drop = (param: AudioParam) => param.value > 0.014 * most * response ? levelDrop : undefined
+    const loudness = deckLoudness({ audioLevel: level })
+    const drop = (param: AudioParam) => param.value > 0.014 * most ? levelDrop : undefined
     set(output.gain, loudness, drop(output.gain))
     // The voice closes itself when sound stops, so this stays at its level.
     if (bassFirst) nodes.initialize(bass.gain, loudness)
@@ -575,19 +573,17 @@ export function createStudio(
       tail.update(s, instruments.echo('PanFord'))
     })
     set(wave.frequency, 1 / s.audioCycle)
-    set(swell.gain, s.audioSwell * 0.005)
+    set(swell.gain, response * s.audioSwell * 0.005)
     const color = waterTone(s)
     const cutoff = 7200 * (1 - color) + color * (2100 + 7000 * intensity)
     for (const strip of [falls, recording]) {
-      set(strip.inlet.gain, 1 - s.audioSwell * 0.005)
+      set(strip.inlet.gain, response * (1 - s.audioSwell * 0.005))
       set(strip.foam.frequency, cutoff)
     }
     set(brightness.gain, cutoff * s.audioSwell * 0.006)
-    // Falls that boil away in mid-air land softly or not at all. Music keeps its level.
-    const landing = Math.sqrt(landedShare(s))
-    parts.run('Falls', () => cascade.update(s, intensity, landing))
+    parts.run('Falls', () => cascade.update(s, intensity, 1))
     parts.run('Field', () => waterPlayer.update(s, area))
-    set(field.gain, s.audioField * 0.01 * landing)
+    set(field.gain, s.audioField * 0.01)
     parts.run('Grains', () => grains.update(s))
     parts.run('Drone', () => {
       padBank.update(s, s.audioPad)
@@ -597,7 +593,7 @@ export function createStudio(
     set(metal.gain, s.audioNoise * 0.037 * (0.67 + 0.0033 * s.audioNoise))
     set(drums.gain, s.audioBeat * 0.01)
     set(bells.gain, s.audioBells * 0.011)
-    parts.run('Bells', () => hammer(impact, s.audioHammer, s.audioBellWidth, s.audioRoot))
+    parts.run('Bells', () => hammer(s, stopRefill === undefined))
     if (stopRefill === undefined) {
       schedule(ctx.currentTime, origin)
       stopRefill = 'startRendering' in ctx ? () => {} : library.onRefill(schedule)
@@ -665,7 +661,10 @@ export function createStudio(
     holdGrain: (pitch: number) => stopRefill === undefined ? undefined : grains.hold(design, pitch),
     inputs,
     schedule,
-    update,
+    updateScene,
+    update(_flow: number, _distance: number, ...args: Parameters<typeof updateScene>) {
+      updateScene(...args)
+    },
     output,
     silence,
     close,

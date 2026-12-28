@@ -1,3 +1,4 @@
+import { mapButtons } from './map-buttons'
 import { instrumentFor, instruments } from './instrument-catalog'
 import { ownerIcon } from './app-activity'
 import { html, nothing } from 'lit'
@@ -235,21 +236,7 @@ export class InputTargets extends SettingsPanel {
               aria-label=${choosing ? 'Hide choices' : 'Choose reading'}
               @click=${() => { this.choosing = !choosing }}>${choosing ? '⌃' : '⌄'}</button>` : nothing}
           </div>
-          <div class="mapping">
-          <button id="add" class="primary route-key" aria-pressed=${!!this.cancelMapping}
-            aria-label=${this.cancelMapping ? 'Cancel mapping ' + name : 'Map ' + name}
-            aria-description="Then click a dial or slider in any app. Escape cancels." @click=${this.arm}>
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <circle cx="12" cy="12" r="7.5"></circle>
-              <path d="M12 1v6m0 10v6M1 12h6m10 0h6"></path>
-              <circle cx="12" cy="12" r="1.25" fill="currentColor"></circle>
-            </svg>${this.cancelMapping ? 'Cancel' : 'Map'}<span hidden>${this.cancelMapping ? '' : ' ' + name}</span>
-          </button>
-          <button id="browse" class="route-key" aria-haspopup="listbox" aria-expanded="false"
-            aria-label=${'Find a destination for ' + name} @click=${this.browse}>
-            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 6l5 5 5-5"/></svg>
-          </button>
-          </div>
+          ${mapButtons(name, !!this.cancelMapping, this.arm, this.browse)}
         </div>
       ` : nothing}
       ${keys.length ? html`<div class="connections" role="group" aria-label="Sidechain mappings">

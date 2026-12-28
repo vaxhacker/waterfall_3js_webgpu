@@ -67,7 +67,7 @@ export function arrival(s: Settings, key: Source, sound = '') {
 
 // A visit can outlive its window and move to either A/B side. An equal
 // number on the other deck might be an authored level, never an automatic one.
-type Switch = { level: number; muted: boolean }
+type Switch = { level: number }
 type Parked = ReadonlyMap<Strip, Partial<Settings>>
 type Memory = {
   automatic: ReadonlyMap<Source, number>
@@ -116,8 +116,7 @@ export function restoreArrivals(step: object, owner: object = preview) {
   visits.set(owner, history)
 }
 
-// An instrument switch can mute a modulated level. Keep that fact tied to
-// the same visit as the parked strip, even across Undo and a closed window.
+// Remember the instrument’s last level across Undo and a closed window.
 export function setSavedSwitch(owner: object, key: Parameter, state: Switch | undefined) {
   if (!state && !visits.get(owner)?.memory.switches.has(key)) return
   const history = historyFor(owner)

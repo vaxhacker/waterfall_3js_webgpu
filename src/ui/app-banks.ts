@@ -16,7 +16,7 @@ import { dyeRecipes } from '../sim/dye'
 import { waterfallPresets } from '../sim/environmental-design'
 import { fireRecipes } from '../sim/fire'
 import { floodRecipes } from '../sim/flood-memory'
-import { grainStudies } from '../sim/grain-studies'
+import { grainKeys, grainStudies } from '../sim/grain-studies'
 import { hallPrograms, tubePrograms } from '../sim/hall-programs'
 import { hydraulicPrograms } from '../sim/headworks-design'
 import { compressorRecipes } from '../sim/input-compressor'
@@ -119,7 +119,7 @@ export const appBanks = {
   apollo: { recipes: [...apolloPresets, apolloGenesis], level: 'audioApollo' },
   birds: { recipes: aviaryPresets },
   drone: { recipes: droneTones },
-  grip: { recipes: moves, base: shotBase },
+  grip: { recipes: moves, base: shotBase, preserve: ['diveMuffle', 'diveCutoff'] },
   input: { recipes: compressorRecipes, base: { chainCompress: true } },
   gallium: { recipes: galliumPrograms },
   caldera: { recipes: calderaPrograms },
@@ -150,7 +150,10 @@ export const appBanks = {
   bash: { recipes: bashPrograms },
   sensor: { recipes: waterfallPresets },
   drums: { recipes: drumLooks, base: drumDials.defaults, level: 'audioBeat', preserve: ['audioBreakKit'] },
-  agate: { recipes: beatPresets },
+  agate: {
+    recipes: beatPresets,
+    preserve: ['audioTempo', 'audioSwing', 'audioBeat', ...Object.keys(drumDials.controls) as (keyof typeof drumDials.controls)[]],
+  },
   tekher: { recipes: tekherPresets, level: 'audioTekher' },
   synth: {
     recipes: Object.entries(synthPresets).map(([name, patch]) => ({
@@ -170,7 +173,9 @@ export const appBanks = {
   crickets: { recipes: mushikagoPresets, level: 'audioCrickets' },
   scripture: { recipes: scripturePresets, level: 'audioScripture' },
   mixer: { recipes: soundPrograms },
-  grains: { recipes: grainStudies },
+  grains: { recipes: grainStudies.map(study => ({
+    ...study, patch: Object.fromEntries(grainKeys.filter(key => key in study.patch).map(key => [key, study.patch[key]])),
+  })) },
   metal: { recipes: metalTones, level: 'audioNoise' },
   spirit: { recipes: spiritPresets, level: 'audioSpirit' },
 } satisfies Partial<Record<AppId, Bank>>

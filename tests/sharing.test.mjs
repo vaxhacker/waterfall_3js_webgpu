@@ -569,6 +569,16 @@ test('The Sun columns dial follows all 1.16 settings without renumbering the lig
   }
 })
 
+test('the four scene inputs follow all 1.18 controls and saved settings', () => {
+  for (const [table, count] of [[controls, 13026], [defaults, 13202]]) {
+    const keys = Object.keys(table)
+    for (const input of ['audioHammerStrike', 'audioMacawStrike', 'audioDiveInput', 'audioWaterInput']) {
+      assert.ok(keys.indexOf(input) >= count, input)
+      assert.equal(laterDefaults[input], 0)
+    }
+  }
+})
+
 test('a connection survives every way of saving, also where its number is the default of its setting', async () => {
   const keys = Object.keys(controls).filter(assignable)
   // LFO A to D and the sidechain are the bits of one number. A lane is a
@@ -744,7 +754,13 @@ test('older edits of live scenes open without the depth and glow of 1.8', async 
       'tour link': tour.cues[0].settings,
       'saved tour': shelf.tours[0].cues[0].settings,
     }
-    for (const [way, s] of Object.entries(old)) assert.deepEqual(s, { ...scene, ...fitted, ...flat, bloom: 0.41 }, `${name}, ${way}`)
+    // The Sunken Forum gained Flock in the factory score long after 1.7.
+    const expected = { ...scene, ...fitted, ...flat, bloom: 0.41 }
+    if (name === 'The Sunken Forum') {
+      assert.equal(scene.chainLanes.audioMacawStrike, 51)
+      Object.assign(expected, { routes: {}, routeAmounts: {}, chainLanes: {} })
+    }
+    for (const [way, s] of Object.entries(old)) assert.deepEqual(s, expected, `${name}, ${way}`)
     // Sent on or saved again untouched, each still holds the same.
     assert.deepEqual(sent(await shareURL(link, site))[1], patch, name)
     assert.deepEqual(sent(await shareURL(pair, site))[7].a, mix.a, name)
@@ -831,7 +847,10 @@ test('old edits keep omitted scene values and new shares retain the current fram
   const open = async hash => restoreScene(await readShare(hash), new CameraRig(), new Simulation()).settings
   const omitted = {
     'The Drowned Arcade': { sideJets: 1 },
-    'Parrot Patrol': { skyBlur: 0, skyYaw: 106, skyPower: 0.57, skyDrift: 0.37 },
+    'Parrot Patrol': {
+      skyBlur: 0, skyYaw: 106, skyPower: 0.57, skyDrift: 0.37,
+      routes: {}, routeAmounts: {}, chainLanes: {},
+    },
     'The Crimson Oath': { pulseLight: 0.43, fallBands: 4 },
     'Memory Card Sea': { longitude: -13.8, latitude: 31.2, planetPhase: 33 },
     'After the Test Card': {

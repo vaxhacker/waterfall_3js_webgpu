@@ -61,7 +61,7 @@ export const instrumentApps = [
     heading: 'Instruments',
     element: 'bells-studio',
     bus: 'Bells',
-    keys: ['audioBells', 'audioHammer', 'audioBellWidth'],
+    keys: ['audioBells', 'audioHammer', 'audioBellWidth', 'audioHammerStrike'],
     needs: [],
     words: 'chime hammer campanology church tower music',
     glyph: 'M4 17h16q-3-4-3-9a5 5 0 0 0-10 0q0 5-3 9Zm6 3q2 3 4 0M12 2v1',

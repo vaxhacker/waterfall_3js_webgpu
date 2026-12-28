@@ -710,6 +710,12 @@ small {
 :host(#beatdevil.instrument) #content { padding: 0; border-top: 0; }
 /* The standalone synth fits the faceplates. The mixer supplies the rack. */
 :host(#field) { --window-width: 918px; }
+:host(#px24) {
+  --window-width: 1080px;
+  top: clamp(8px, 100dvh - 746px, 88px);
+  --window-height: calc(100dvh - clamp(8px, 100dvh - 746px, 88px) - 8px);
+}
+:host(#px24.instrument) #content { padding: 0; border-top: 0; }
 :host(#wf2080) {
   --window-width: 640px;
   --rack-top: clamp(8px, 100dvh - 818px, 72px);

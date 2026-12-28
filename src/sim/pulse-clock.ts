@@ -4,6 +4,14 @@ export function swungSpan(step: number, tick: number, swing: number) {
   return tick * (1 + (step % 2 ? -1 : 1) * swing / 100)
 }
 
+/** Convert a straight sixteenth clock to the same stretched pairs as the deck. */
+export function swungPosition(tick: number, swing: number) {
+  const pair = Math.floor(tick / 2) * 2
+  const split = swungSpan(0, 1, swing)
+  const offset = tick - pair
+  return pair + (offset < split ? offset / split : 1 + (offset - split) / (2 - split))
+}
+
 /** A deck shares one straight clock with the grains and one swung start
  * for the other players. Keep just enough history to cover lookahead. */
 export class PulseClock {

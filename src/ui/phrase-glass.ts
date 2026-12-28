@@ -398,7 +398,7 @@ export class PhraseGlass extends ScenePart {
         <div class="left"><dt>Echo left</dt><dd id="left"></dd></div>
       </dl>
       ${this.status ? html`<div class="off"><button type="button" class="power" @click=${() => emit(this, 'switch-voice', undefined)}>
-          <svg aria-hidden="true" viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 3v8m5.5-5a8 8 0 1 1-11 0"/></svg>Turn on</button>
+          <svg aria-hidden="true" viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 3v8m5.5-5a8 8 0 1 1-11 0"/></svg>${this.running && this.settings.audioPanFord ? 'Turn off' : 'Turn on'}</button>
         <p role="status">${this.status}</p></div>`
         : html`<button type="button" class="on" data-tip="Turn PAN•FORD off." @click=${() => emit(this, 'switch-voice', undefined)}>Turn off</button>`}
       <p class="legend" aria-hidden="true">${(['deep', 'reed', 'tail'] as const).map(name => html`<span style=${`--line:${traceColors[name]}`}>${lines[name]}</span>`)}</p>

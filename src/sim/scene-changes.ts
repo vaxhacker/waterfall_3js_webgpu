@@ -62,7 +62,7 @@ function octopusChanged(from: Settings, to: Settings) {
 /** Edits that belong to no single setting. Only a full reset undoes them. */
 export function structureChanges(from: Settings, to: Settings) {
   const changed: string[] = []
-  if (!same(from.px24, to.px24)) changed.push('the PX-24 pattern')
+  if (!same(from.px24, to.px24)) changed.push('the WF-24 pattern')
   if (!same(from.effectChains, to.effectChains)) changed.push('the order of mixer effects')
   if (from.macroMap !== to.macroMap && (from.macroMap.length || to.macroMap.length) &&
     !same(assignments(from), assignments(to))) changed.push('macro assignments')

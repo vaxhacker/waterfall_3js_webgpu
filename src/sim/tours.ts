@@ -1,3 +1,4 @@
+import { scored } from './collections/sensor-patches'
 import { inOneBreath } from './in-one-breath'
 import { readShot, shots, type ShotMove } from './shot'
 import { readShape, transitionDuration } from './transition'
@@ -190,7 +191,7 @@ export function cueView(c: Cue) {
   return patch ? Object.assign(presetView(sceneIndex(c.scene)), patch) : c.settings
 }
 
-type ProgramCue = Cue & Pick<ReelCue, 'patch'>
+type ProgramCue = Cue & Pick<ReelCue, 'patch' | 'sensors'>
 const programs: (Omit<Tour, 'cues'> & { cues: ProgramCue[] })[] = [
   {
     name: 'Opening night',
@@ -835,8 +836,13 @@ export const tours: Tour[] = programs.map((tour) => ({
     // Taking a cue apart would read its settings.
     source.keepVolume = true
     if (!('patch' in source)) return source
-    const { patch, ...c } = source
-    return patch ? withOverrides(c, patch, true) : c
+    const { patch, sensors, ...c } = source
+    if (!patch) return c
+    if (!sensors) return withOverrides(c, patch, true)
+    const base = presets[sceneIndex(c.scene)]!.options
+    return withOverrides(c, scored({
+      routes: base.routes ?? {}, chainLanes: base.chainLanes ?? {}, routeAmounts: base.routeAmounts ?? {}, ...patch,
+    }, sensors), true)
   }),
 }))
 

@@ -1,9 +1,7 @@
-import type { DiveAudio } from './dive-audio'
 import type { MonitoredVoice, VoiceId } from './voice'
 import type { EchoTest } from './echo'
 import type {ChannelId, TrackId} from './insert-design'
 import type { TapeId } from './tape-design'
-import type { HammerBlow } from './forge-bell'
 import { audioDefaults } from './audio-design'
 import { outputFailed, startOutput } from './audio-output'
 import { playbackContext, playbackStats, watchBlends } from './audio-playback'
@@ -273,16 +271,16 @@ export class FallsAudio {
     this.studio?.cancelTransition()
   }
 
-  update(
-    flow: number,
-    distance: number,
+  /** The offline render API still accepts the old two positional arguments. */
+  update(_flow: number, _distance: number, ...args: Parameters<FallsAudio['updateScene']>) {
+    this.updateScene(...args)
+  }
+  updateScene(
     paused: boolean,
     design: SoundScene = audioDefaults,
     sceneTime = 0,
     area?: AreaResponse,
     mix?: Crossfader,
-    impact?: HammerBlow,
-    listener?: DiveAudio,
     waiting?: boolean,
   ) {
     if (!this.studio || !this.enabled) return
@@ -290,7 +288,7 @@ export class FallsAudio {
     if (this.studio.ctx.state === 'closed') return
     this.stopWatching ??= watchPlayback(this.studio)
     if (this.studio.ctx.state === 'running')
-      this.studio.update(flow, distance, design, sceneTime, area, mix, impact, listener, waiting)
+      this.studio.updateScene(design, sceneTime, area, mix, waiting)
   }
 
   /** Until the next mixer update both decks are still at the old drive.

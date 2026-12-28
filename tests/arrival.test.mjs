@@ -72,7 +72,7 @@ test('closed strips keep their own levels until a later edit brings each one bac
 
 test('a device switch follows Undo until another editor turns up the saved source', () => {
   const owner = {}, resumed = {}, step = {}, key = 'audioWf33'
-  const state = { level: 61, muted: true }
+  const state = { level: 61 }
   const off = { ...defaults, [key]: 0 }
   setSavedSwitch(owner, key, state)
   followParkedLevels(owner, off)
@@ -82,9 +82,9 @@ test('a device switch follows Undo until another editor turns up the saved sourc
   rememberArrivals(step, resumed)
   followParkedLevels(resumed, { ...off, [key]: 48 })
   followParkedLevels(resumed, off)
-  assert.equal(savedSwitch(resumed, key), undefined, 'a fade to zero does not revive the old level or mute')
+  assert.equal(savedSwitch(resumed, key), undefined, 'a fade to zero does not revive the old level')
   restoreArrivals(step, resumed)
-  assert.deepEqual(savedSwitch(resumed, key), state, 'Undo restores the original switch and mute')
+  assert.deepEqual(savedSwitch(resumed, key), state, 'Undo restores the original switch')
 })
 
 test('every source and every ready-made sound has been measured', () => {
@@ -242,7 +242,7 @@ test('a local inverse restores parked layers and the switch, never a newer manua
     s = applyPatch(s, patch)
     followParkedLevels(owner, s)
   }
-  const state = { level: 19, muted: true }
+  const state = { level: 19 }
   setSavedSwitch(owner, key, state)
   apply(sourcePower(s, falls, false, owner))
   apply(arrive(s, other, 'Wire whistle', {}, undefined, owner))

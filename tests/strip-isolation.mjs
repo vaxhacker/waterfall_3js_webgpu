@@ -22,8 +22,12 @@ async function render({ key, id, ear }) {
     audioFireRate: 3, audioDensity: 14, audioPadEnter: 0, audioHumanize: 0,
   }, 65)
   const tick = async i => {
-    const strike = key === 'audioHammer' && i === 1 ? { at: 1, pan: 0, size: 1 } : undefined
-    mixer.update(13.6, 10, settings, i / 10, undefined, undefined, strike)
+    if (key === 'audioHammer' || key === 'audioMacaw') {
+      const strike = key + 'Strike'
+      settings.routes = { [strike]: 1 }
+      settings[strike] = i === 1 ? 100 : 0
+    }
+    mixer.update(13.6, 10, settings, i / 10)
     mixer.schedule(i / 10)
     await mixer.ready
   }

@@ -1,3 +1,4 @@
+import { checkWF24Mapping } from './px24-mapping.mjs'
 import { strict as assert } from 'node:assert'
 import { build } from 'esbuild'
 import { litStyles } from '../build/styles.mjs'
@@ -300,12 +301,13 @@ const tinselFit = bench(async (fixture, page) => {
 const { checkQuickSource, checkDestinationPicker, checkClickMapping, checkInputWindow, checkMixerMapping } = await import('./input-window.mjs')
 const quickSource = bench(checkQuickSource)
 const destinationPicker = bench(checkDestinationPicker)
+const wf24Mapping = bench(checkWF24Mapping, { hasTouch:true })
 const clickMapping = bench(checkClickMapping, { hasTouch:true })
 const mixerMapping = bench(checkMixerMapping)
 if (process.argv.includes('--window-titles')) {
   await runParts({ alone: { windowTitles } })
 } else if (process.argv.includes('--sidechain')) {
-  await runParts({alone:{clickMapping, destinationPicker, quickSource, mixerMapping, mapping:bench(checkInputWindow), routeCurve:bench((fixture,page)=>checkInputWindow(fixture,page,true))}})
+  await runParts({alone:{clickMapping, wf24Mapping, destinationPicker, quickSource, mixerMapping, mapping:bench(checkInputWindow), routeCurve:bench((fixture,page)=>checkInputWindow(fixture,page,true))}})
 } else {
   const { checkInstrumentMaster, checkStreamInstruments, checkStreamMeters, checkVolumePlayback } = await import('./volume-panel.mjs')
   const playback = Object.fromEntries(['Match', 'A/B'].map(mode => [
@@ -320,7 +322,7 @@ if (process.argv.includes('--window-titles')) {
     // Listen to each live audio graph in isolation.
     alone: { ...sharing.sound, ...playback },
     sideBySide: {
-      ...(!toolsOnly && { ...appWindows, bindings, desktop, clickMapping, destinationPicker, quickSource, mixerMapping, handoffs, designHistory, sourceHistory, octopusRestore, octopusDecks, appMenu, appFolders, presetManager, customFolders, appsButton, titleRoom, showNow, hushFit, tinselFit }),
+      ...(!toolsOnly && { ...appWindows, bindings, desktop, clickMapping, wf24Mapping, destinationPicker, quickSource, mixerMapping, handoffs, designHistory, sourceHistory, octopusRestore, octopusDecks, appMenu, appFolders, presetManager, customFolders, appsButton, titleRoom, showNow, hushFit, tinselFit }),
       launch, ...sharing.others, header, windowTitles, pullouts, toolFit, previews,
     },
   })

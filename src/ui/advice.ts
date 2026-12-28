@@ -402,7 +402,7 @@ export const advice: Record<Exclude<keyof Settings, 'routes'>, string> = {
   tiers: 'Set the number of stepped stone courses in the pyramids.',
   caveHeight: 'Raise the rock ceiling in the cavern.',
   timeScale: 'Slow down or accelerate physics. The oscillators keep their own clock.',
-  tempo: 'Set beats per minute for synchronized LFOs. Use Audio tempo in Mixer to set the music speed.',
+  tempo: 'Set beats per minute for synchronized LFOs. Set the audio tempo in Орбита.',
   planet: 'Set the apparent angular radius. Zero hides the planet.',
   longitude: 'Move the planet horizontally across the sky.',
   latitude: 'Set the angle of the planet above the horizon.',

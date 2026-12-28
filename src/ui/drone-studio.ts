@@ -250,7 +250,7 @@ export class DroneStudio extends InstrumentPanel {
     return html`<section class="chassis" aria-label="Strata · Drone">
       <header>
         <h2>${logo}Strata</h2>
-        <div>Six-voice drone<span data-tip="The shared root pitch is set on Master.">Root ${Math.round(s.audioRoot)} Hz</span></div>
+        <div>Six-voice drone<span data-tip="Set the shared root pitch in Орбита.">Root ${Math.round(s.audioRoot)} Hz</span></div>
       </header>
       <section class="output" aria-label="Drone output">
         ${this.dial('audioPad', 'Drone level')}

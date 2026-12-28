@@ -4,6 +4,7 @@ import { InputSource, type Source, type Request } from './input-source'
 export { ChainFollower, follow } from './input-detector'
 import { areaResponse, needsArea, type AreaListener, type AreaResponse } from './environmental-acoustics'
 import { pickupAt, WaterfallPickup } from './environmental-water'
+import type { DiveTrack } from './dive'
 import type { Body, Simulation } from './dynamics'
 import type { ChainLane, Parameter, Settings } from './settings'
 import { AccentMeter } from './music-accent'
@@ -158,16 +159,27 @@ export class Sidechain extends EventTarget implements WaterInput {
     }
   }
 
+  observeListener(distance: number, dive: DiveTrack) {
+    const immersion = dive.active ? dive.immersion * (.68 + .32 * Math.min(1, Math.max(0, dive.depth / .75))) : 0
+    for (const bank of [this.scene, this.monitor?.bank]) {
+      if (!bank) continue
+      bank.distance = distance
+      bank.immersion = immersion
+    }
+  }
+
+  measureArea(s: Settings, sim: Simulation, listener: AreaListener) {
+    return needsArea(s) ? areaResponse(s, sim.terrain, listener) : undefined
+  }
+
   // Share the room with audible playback and the level displays. A routed
   // parameter can change inside a display frame, so sample it on the same
   // fixed clock as the water without repeating the terrain survey.
   observeArea(s: Settings, sim: Simulation, listener: AreaListener) {
     this.listener = listener
     this.frame = s
-    this.area =
-      needsArea(s) || this.sceneWater || (this.mode === 'Water' && s.senseFalls > 0)
-        ? areaResponse(s, sim.terrain, listener)
-        : undefined
+    this.area = this.sceneWater || (this.mode === 'Water' && s.senseFalls > 0)
+      ? areaResponse(s, sim.terrain, listener) : this.measureArea(s, sim, listener)
     if (this.monitor) this.monitor.area = this.area ?? areaResponse(s, sim.terrain, listener)
   }
   // Accumulate short contacts at the same fixed rate as the integrator.

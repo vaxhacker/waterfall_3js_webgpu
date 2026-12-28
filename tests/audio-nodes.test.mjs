@@ -692,7 +692,7 @@ test('a volume that moves before the cut of a tour leaves the old scene in its b
   run(5, from)
   mixer.jump(from, to)
   const step = mixer.readStep()
-  mixer.update(3, 8, { ...from, audioLevel: 12 }, ctx.currentTime, undefined, undefined, undefined, undefined, true)
+  mixer.update(3, 8, { ...from, audioLevel: 12 }, ctx.currentTime, undefined, undefined, true)
   for (let i = 0; i < 5; i++) {
     ctx.currentTime += .04
     for (const tick of m.timers) tick()

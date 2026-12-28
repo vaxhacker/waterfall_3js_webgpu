@@ -2,11 +2,11 @@ import { html, type PropertyDeclarations, type PropertyValues } from 'lit'
 import { panFordPresets } from '../sim/pan-ford-design'
 import type { PanFordReading } from '../sim/pan-ford'
 import type { MeterReader } from '../sim/mixer'
-import { openStrip } from './open-strip'
 import type { PictureCamera } from '../sim/scene-crop'
 import type { Parameter, Settings } from '../sim/settings'
 import type { VideoFeed } from '../gpu/video-monitor'
 import { advice } from './advice'
+import { clockLink } from './clock-link'
 import { emit } from './events'
 import { InstrumentPanel } from './instrument-panel'
 import { latheKnob } from './lathe-knob'
@@ -35,8 +35,6 @@ const presetKeys = recipes.map(({ name, description }) => ({ id: name, label: na
 const paint = latheKnob()
 
 const wordmark = html`<svg role="img" aria-label="PAN•FORD" viewBox="0 0 273 26"><g fill="none" stroke="currentColor" stroke-width="5.4" stroke-linejoin="round"><path d="M3 26V3h20q7 0 7 6.5T23 16H4M36 25 48 3h6l12 22M42 18h19M76 26V3h4l21 20h4V0M136 26V3h26m-26 11h22"/><rect x="171" y="3" width="26" height="20" rx="6"/><path d="M209 26V3h18q7 0 7 6t-7 6h-18m14 0 12 10M244 3h17q9 0 9 10t-9 10h-17Z"/></g><circle cx="120" cy="13" r="4.9" fill="#ffa164"/></svg>`
-const pulse = html`<svg aria-hidden="true" viewBox="0 0 55 25" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M2 13h11l4-5 4 13 5-19 6 21 5-15 4 5h12"/></svg>`
-
 /** Every control on one page: the falls with the loop drawn over them, five
  * groups of knobs, and one line for what moves the setting in hand. */
 export class PanFordStudio extends InstrumentPanel {
@@ -85,7 +83,7 @@ export class PanFordStudio extends InstrumentPanel {
 
   private readonly load = ({ detail }: CustomEvent<string>) => {
     const recipe = recipes.find(({ name }) => name === detail)!
-    this.tune({ ...recipe.patch, ...this.bringBack('audioPanFord', 'audioMixPanFordMute', recipe.name) })
+    this.tune({ ...recipe.patch, ...this.bringBack('audioPanFord', recipe.name) })
     // The note that a new pitch plays in a gap would be a second one here.
     clearTimeout(this.waiting)
     this.waiting = 0
@@ -96,15 +94,12 @@ export class PanFordStudio extends InstrumentPanel {
   /** Open the bass channel and start its first note at the listener's level. */
   private readonly power = () => {
     const { stored: s } = this
-    if (!this.status) {
-      this.tune({ ...this.switchOff('audioPanFord', 'audioMixPanFordMute'), audioMixPanFordSolo: 0 })
+    if (this.running && s.audioPanFord) {
+      this.tune(this.switchOff('audioPanFord'))
       emit(this, 'clear-tail', undefined)
       return
     }
-    this.tune({
-      ...this.bringBack('audioPanFord', 'audioMixPanFordMute', recipes.find(({ patch }) => matchesRecipe(s, patch))?.name ?? ''),
-      ...openStrip(s, 'PanFord'),
-    })
+    this.tune(this.bringBack('audioPanFord', recipes.find(({ patch }) => matchesRecipe(s, patch))?.name ?? ''))
     emit(this, 'wake-voice', 'PanFord')
   }
   private waiting = 0
@@ -112,7 +107,6 @@ export class PanFordStudio extends InstrumentPanel {
    * follows Pitch by itself. In a gap, play one that does. */
   private readonly hearChange = (event: Event) => {
     const { detail } = event as CustomEvent<Partial<Settings>>
-    this.switchOn(detail, 'audioPanFord', 'audioMixPanFordMute')
     if (detail.audioPanFord && !this.stored.audioPanFord) emit(this, 'begin-voice', undefined)
     if (detail.audioPanFordRoot === undefined || this.waiting) return
     // The new pitch reaches the voice with the next picture.
@@ -128,9 +122,7 @@ export class PanFordStudio extends InstrumentPanel {
 
   private cell(cell: Cell) {
     const { settings: s, stored, picked } = this
-    if (cell.kind === 'lamps') return html`<div class="cell lamps" data-cell=${cell.lamps.map(({ key }) => key).join(' ')}>
-      ${cell.lamps.map(({ key, hint }) => html`<button type="button" class="key" data-setting=${key} aria-label=${nameOf(key)} aria-pressed=${s[key] >= .5} aria-description=${hint} data-tip=${hint}
-        @click=${() => this.tune({ [key]: s[key] >= .5 ? 0 : 1 })}>${nameOf(key)}</button>`)}</div>`
+    if (cell.kind === 'clock') return html`<div class="cell">${clockLink(this, s)}</div>`
     if (cell.kind === 'stop') return html`<div class="cell choice"><button type="button" class="key stop" ?disabled=${!this.running}
       data-tip="Silence every echo that is still ringing. New notes start new ones." @click=${() => emit(this, 'clear-tail', undefined)}>Stop echo</button></div>`
     const { key } = cell, label = nameOf(key), at = Math.round(s[key]), off = !applies(key, s)
@@ -161,19 +153,12 @@ export class PanFordStudio extends InstrumentPanel {
   }
 
   protected override render() {
-    const s = this.settings, { status } = this, note = reading('audioPanFordRoot', s).replace(/\d+$/, '')
-    const canPlay = !status && !!this.outputs.destination
-    const streamOnly = canPlay && this.outputs.destination === 'stream'
+    const s = this.settings, { status } = this
     return html`<article aria-label="PAN•FORD bass and drone generator">
       <header>
         <div class="name"><h2>${wordmark}</h2><p>Bass &amp; drone<span> generator</span></p></div>
         <maker-plate></maker-plate>
         <key-rack class="presets" label="Preset" .keys=${presetKeys} .chosen=${recipes.find(({ matches }) => matches(s))?.name ?? ''} @pick=${this.load}></key-rack>
-        <button type="button" class="trigger" ?disabled=${!canPlay}
-          aria-label=${streamOnly ? `Play ${note} on the stream only` : `Play ${note}`}
-          data-tip=${status || this.outputs.notice || 'Play one note now. The loop carries on.'}
-          @click=${() => !this.status && this.outputs.destination && this.playNote(0, 1)}>
-          ${streamOnly ? html`<small>Stream only</small>` : pulse}<span>Play ${note}</span></button>
         <div class="led"><span aria-hidden="true">L<br>R</span><stereo-meter compact bus="PanFord" label="PAN•FORD" .reader=${this.running ? this.meterLevels : undefined}></stereo-meter></div>
       </header>
       <div class="rim"><phrase-glass .scene=${this.sliderVisit} .settings=${s} .base=${this.stored} .running=${!!this.running} .readVoice=${this.readVoice}

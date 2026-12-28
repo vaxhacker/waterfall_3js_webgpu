@@ -1,7 +1,6 @@
 import { html, LitElement } from 'lit'
 import { emit } from './events'
 import focus from './styles/focus.css'
-import face from './styles/dial-face.css'
 import styles from './styles/step-values.css'
 
 export interface StepEdit {
@@ -12,12 +11,11 @@ export interface StepEdit {
 /** A row of percentage sliders for any length of loop. The owner supplies
  * immutable values and the active length. Moving the playhead is independent
  * of edits, so even a fast clock leaves the focused slider in place.
- * Set the dials attribute for rotary indicators instead of level bars.
  * @fires step-select index of the focused slider
  * @fires step-edit StepEdit with a complete row, including the inactive tail
  */
 export class StepValues extends LitElement {
-  static override styles = [focus, face, styles]
+  static override styles = [focus, styles]
   static override properties = {
     label: {}, values: { attribute: false }, length: { type: Number }, selected: { type: Number },
   }
@@ -25,7 +23,7 @@ export class StepValues extends LitElement {
   declare values: readonly number[]
   declare length: number
   declare selected: number
-  private drag: { id: number; last: number; values: number[]; dial?: { x: number; y: number; value: number; level: number } } | undefined
+  private drag: { id: number; last: number; values: number[] } | undefined
   private current = -1
 
   constructor() {
@@ -51,8 +49,7 @@ export class StepValues extends LitElement {
         aria-label=${`${this.label} step ${i + 1}`} ?data-tail=${i >= this.length}
         ?data-edit=${this.selected === i} ?data-head=${this.current === i}
         title=${`${i + 1} · ${v}%`} @focus=${() => emit(this, 'step-select', i)}
-        @keydown=${(e: KeyboardEvent) => this.keys(e, i, v)}><i style=${`--level:${v / 100}`}></i>
-        <span class="scale"><span class="dial-face" style=${`--angle:${(v - 50) * 2.8}deg`}></span></span></div>`)}
+        @keydown=${(e: KeyboardEvent) => this.keys(e, i, v)}><i style=${`--level:${v / 100}`}></i></div>`)}
     </div>`
   }
   private paint(e: PointerEvent) {
@@ -60,36 +57,17 @@ export class StepValues extends LitElement {
     if (e.type === 'pointermove' && this.drag?.id !== e.pointerId) return
     const bars = e.currentTarget as HTMLElement
     const rect = bars.getBoundingClientRect()
-    let index = Math.max(0, Math.min(this.values.length - 1,
+    const index = Math.max(0, Math.min(this.values.length - 1,
       Math.floor((e.clientX - rect.left) * this.values.length / rect.width)))
-    let value = Math.max(0, Math.min(100, Math.round(100 * (rect.bottom - e.clientY) / rect.height)))
+    const value = Math.max(0, Math.min(100, Math.round(100 * (rect.bottom - e.clientY) / rect.height)))
     if (e.type === 'pointerdown') {
       if (e.button !== 0) return
       bars.setPointerCapture(e.pointerId)
       this.drag = { id: e.pointerId, last: index, values: [...this.values] }
       emit(this, 'step-select', index)
-      // A single dial turns relative to where it was grabbed. Once the
-      // pointer crosses a step, draw the entire stroke in absolute levels.
-      if (this.hasAttribute('dials')) {
-        this.drag.dial = { x: e.clientX, y: e.clientY, value: this.values[index]!, level: value }
-        return
-      }
     }
     const d = this.drag
     if (!d || d.id !== e.pointerId) return
-    if (d.dial) {
-      // Keep an off-centre vertical turn on its original step through small
-      // sideways movements. A deliberate sweep still paints across the row.
-      const slop = Math.min(rect.width / this.values.length * .75, e.pointerType === 'touch' ? 10 : 5)
-      if (Math.abs(e.clientX - d.dial.x) < slop) index = d.last
-      if (index === d.last) {
-        value = Math.max(0, Math.min(100, Math.round(d.dial.value + (d.dial.y - e.clientY) * 100 / rect.height)))
-        d.dial.level = value
-      } else {
-        d.values[d.last] = d.dial.level
-        delete d.dial
-      }
-    }
     const start = d.values[d.last]!, distance = Math.abs(index - d.last)
     if (!distance && start === value) return
     // Fill cells crossed between pointer samples in either direction.

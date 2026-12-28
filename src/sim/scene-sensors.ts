@@ -3,7 +3,10 @@ import type { Simulation } from './dynamics'
 import type { WaterfallPickup } from './environmental-water'
 import { gustAtOrigin, rainStrikes } from './environment'
 import { PictureSignals } from './picture-signals'
-import { isTrigger, sceneSensors, pictureSensors, sensorIndex } from './scene-signals'
+import { landedShare } from './boil-away'
+import { riverFlow } from './discharge'
+import { flowIntensity } from './deck-level'
+import { depthSensor, flowSensor, flockSensor, forgeSensor, isTrigger, sceneSensors, pictureSensors, sensorIndex } from './scene-signals'
 import type { Settings } from './settings'
 import { flash } from './thermal'
 import { visiblePatterns } from './wet-patterns'
@@ -75,6 +78,9 @@ export class SceneSensors {
   private bolt = -1
   private patternRevision = -1
   private mask = 0
+  private lastBlow = -Infinity
+  immersion = 0
+  distance: number | undefined
 
   arm(mask: number) {
     if (mask === this.mask) return
@@ -101,6 +107,37 @@ export class SceneSensors {
     this.depth = s.sceneDepth / 100
     this.picture?.sample(s, dt, gain, threshold, this.channels)
     const [crest, impact, spray, rain, wind, bolt, fire] = this.channels
+    const flock = this.channels[sensorIndex(flockSensor.level)]
+    if (flock) {
+      // Sample the same flight lanes as birdVS. Crossing a boundary is an
+      // event, even when another bird is already in the listening area.
+      const span = 24 + s.birds * s.spacing
+      const speed = 4 * s.flight
+      let level = 0, hit = 0
+      for (let i = 0; i < Math.round(s.birds); i++) {
+        const turn = (sim.time * speed + 9.2 - i * 1.27 * s.spacing) / span
+        const x = (turn - Math.floor(turn)) * span - 11
+        level = Math.max(level, 1 - Math.abs(x) / 5)
+        if (x >= -5 && x - dt * speed < -5) hit = 1
+      }
+      flock.sample(s, dt, gain, threshold, level, hit, false)
+    }
+    this.channels[sensorIndex(depthSensor.level)]?.sample(s, dt, gain, threshold, this.immersion, 0)
+    const flow = this.channels[sensorIndex(flowSensor.level)]
+    if (flow) {
+      const amount = riverFlow(s) * (1 - s.freeze / 100) * landedShare(s)
+      flow.sample(s, dt, gain, threshold, flowIntensity(amount, this.distance ?? s.frameRadius), 0)
+    }
+    const forge = this.channels[sensorIndex(forgeSensor.level)]
+    if (forge) {
+      if (s.oreForge && s.tideWheel && s.tideDrive) {
+        const { age } = sim.forge.read(s, sim.time)
+        const at = sim.time - age
+        const struck = age < dt && Math.abs(at - this.lastBlow) > 1e-6
+        this.lastBlow = at
+        forge.sample(s, dt, gain, threshold, Math.exp(-age * 12), struck ? 1 : 0, false)
+      } else forge.silence()
+    }
     const pattern = this.channels[sensorIndex(24)]
     if (pattern) {
       if (this.patternRevision !== sim.patterns.revision) {

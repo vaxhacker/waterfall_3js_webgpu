@@ -215,7 +215,7 @@ export async function checkInstrumentMaster(fixture) {
     ]) {
       const panel = document.createElement(tag)
       const key = `audio${bus}`, mute = `audioMix${bus}Mute`, dry = `audioMix${bus}Dry`
-      const settings = { ...el.lab.settings, audioLevel: 0, [key]: 0, [mute]: 1, [dry]: -60 }
+      const settings = { ...el.lab.settings, audioLevel: 0, [key]: 0, [mute]: 1, [dry]: -60, audioTapeASolo: 1, audioMixFallsSolo: 1 }
       panel.settings = settings
       panel.running = true
       const patch = {}
@@ -228,15 +228,15 @@ export async function checkInstrumentMaster(fixture) {
         panel.settings = { ...panel.settings, ...patch }
       }
       press()
-      const state = { tag, level: panel.settings.audioLevel, voice: patch[key], mute: patch[mute], dry: patch[dry] }
+      const state = { tag, level: panel.settings.audioLevel, voice: patch[key], mute: panel.settings[mute], dry: panel.settings[dry] }
       press()
-      results.push({ ...state, off: panel.settings[key], after: panel.settings.audioLevel })
+      results.push({ ...state, off: panel.settings[key], after: panel.settings.audioLevel, writes: Object.keys(patch).filter(key => /^audio(Mix|Tape)/.test(key)) })
     }
     return results
   })
   for (const state of results) {
     const detail = JSON.stringify(results)
-    assert.ok(state.voice > 0 && state.mute === 0 && state.dry === 0, detail)
+    assert.ok(state.voice > 0 && state.mute === 1 && state.dry === -60 && !state.writes.length, detail)
     assert.equal(state.level, 0, detail)
     assert.equal(state.off, 0, detail)
     assert.equal(state.after, 0, detail)
@@ -253,7 +253,7 @@ export async function checkStreamInstruments(fixture) {
       ['wind-drone', 'Didgeridoo', 'audioDidgeridoo', '.accent'],
       ['sankyoku-studio', 'Sankyoku', 'audioSankyoku', '[data-string="0"]'],
       ['scripture-studio', 'Scripture', 'audioScripture', '.play'],
-      ['pan-ford-studio', 'PanFord', 'audioPanFord', '.trigger'],
+      ['pan-ford-studio', 'PanFord', 'audioPanFord'],
       ['rhythm-studio', 'Rings', 'audioEuclid'],
     ]) {
       const panel = document.createElement(tag)
@@ -270,15 +270,19 @@ export async function checkStreamInstruments(fixture) {
       const play = async patch => {
         Object.assign(air, patch).dispatchEvent(new Event('change'))
         await panel.updateComplete
-        if (!button) return panel.shadowRoot.querySelector('.status').textContent
+        if (bus === 'Rings') return panel.shadowRoot.querySelector('.status').textContent
         const before = notes
-        panel.shadowRoot.querySelector(button).click()
+        if (bus === 'PanFord') {
+          // The pitch control auditions a note during a gap, on audible outputs only.
+          panel.tune({ audioPanFordRoot: 2 })
+          await new Promise(resolve => setTimeout(resolve, 80))
+        } else panel.shadowRoot.querySelector(button).click()
         return notes - before
       }
       try {
         const preview = await play({ active: false, streamLevel: 45, speakersMuted: false })
         const live = await play({ active: true })
-        const label = panel.shadowRoot.textContent.includes('Stream only')
+        const label = bus === 'PanFord' ? panel.outputs.destination === 'stream' : panel.shadowRoot.textContent.includes('Stream only')
         const videoOnly = await play({ sound: false })
         const linked = await play({ sound: true, streamLevel: undefined })
         const silent = await play({ streamLevel: 0 })

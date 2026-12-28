@@ -47,7 +47,7 @@ export const soundscapeApps = [
     heading: 'Soundscape',
     element: 'aviary-studio',
     bus: 'Birds',
-    keys: aviaryKeys,
+    keys: [...aviaryKeys, 'audioMacawStrike'],
     needs: [],
     words: 'chirps macaw calls parrots birdcall jungle toucan kiskadee owl lyrebird Legowelt',
     glyph: 'M3 16q5 0 8-7 2-6 7-3l4 2-4 1q0 10-11 10H3l4-3m7-4-4 3m6-8h.1',
