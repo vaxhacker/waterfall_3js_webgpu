@@ -58,6 +58,19 @@ test('the shutter holds and cancels, saves once through Quick PNG, and releases 
   assert.equal(actions.filter(value => Array.isArray(value)).length, 1)
 })
 
+test('a twist or stick bump on the shutter frame cannot reframe the held shot', () => {
+  const { lab, d, frame } = setup()
+  d.sense.triggers = 'Photo'
+  d.sense.motion = true
+  frame({})
+  frame({ right:.5 })
+  lab.keys.set('forward', 1)
+  frame({ right:.95, pitch:25, yaw:12 })
+  assert.equal(lab.keys.size, 0)
+  assert.equal(lab.camera.lookPitch, 0)
+  assert.equal(lab.camera.lookYaw, 0)
+})
+
 test('through the detent changes tools once per pull and speed scales only current movement', () => {
   const { lab, actions, d, frame } = setup()
   d.sense.triggers = 'Tools'

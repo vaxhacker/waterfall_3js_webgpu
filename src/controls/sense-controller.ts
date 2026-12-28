@@ -56,7 +56,11 @@ export class TriggerActions {
       if (this.holding && right >= .86) {
         const controls = lab.photoControls
         this.reset(lab)
+        // Quick PNG draws on this frame. A squeeze can rotate the pad or
+        // bump a stick, so keep the held framing through that draw.
+        lab.keys.clear()
         void lab.snapshot(false, controls)
+        return true
       }
       return this.holding
     }
