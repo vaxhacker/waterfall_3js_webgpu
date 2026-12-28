@@ -194,6 +194,10 @@ export const cases = [
   { key: 'roofInterval', scene: { region: 'Power station', resortEnabled: false, hallBypass: false, hallBays: 3, hallCut: 50 }, found: 'hallCut', name: 'Liminal Spaces', hint: /removes the station roof/ },
   { key: 'riverVelocity', scene: { riverEnabled: true, riverLinked: true }, found: 'riverLinked', hint: /Turn off/ },
   { key: 'rasterLines', scene: { filter: 'CRT', look: 'Ultra photorealistic' }, found: 'rasterLines', name: 'PHiLTER' },
+  { key: 'palmSeed', scene: { palms: 0 }, found: 'palmSeed', idle: true, hint: /is idle here · Plant palms first\.$/ },
+  { key: 'palmSeed', scene: { palms: 4 }, found: 'palmSeed' },
+  { key: 'redwoodSeed', size: [390, 844], scene: { space: 'Gorge', redwoods: 0 }, found: 'redwoodSeed', idle: true, hint: /is idle here · Grow redwoods first\.$/ },
+  { key: 'redwoodSeed', size: [390, 844], scene: { space: 'Gorge', redwoods: 9 }, found: 'redwoodSeed' },
   { key: 'audioPanFordTime', scene: { audioPanFordTail: 0 }, found: 'audioPanFordTime', idle: true, hint: /is idle here · Echo type is Room\.$/ },
   { key: 'audioPanFordBeats', scene: { audioPanFordTail: 1, audioPanFordSync: 0 }, found: 'audioPanFordBeats', idle: true, hint: /is idle here · Echo repeat timing is Seconds\.$/ },
   { key: 'revealLevel', mix: 'through', found: 'revealLevel' },
@@ -236,6 +240,7 @@ export async function checkJumpCases(browser, some) {
       if (got.searched && !got.hint) say('only a search result shows it')
       if (got.covered) say('something covers the control')
       if (got.stray) say('its folder does not have the control')
+      if (idle && got.focused) say('an idle control took the keyboard')
       if (!idle && !got.focused) say('the control does not have the keyboard')
       if (got.found !== found) say(`the ring is around ${got.found}`)
       if (option && !got.option?.includes(option)) say(`the ring is around the option ${got.option}`)
