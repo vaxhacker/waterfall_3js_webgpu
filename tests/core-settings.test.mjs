@@ -2,10 +2,19 @@ import assert from 'node:assert/strict'
 import { readFile, readdir } from 'node:fs/promises'
 import { basename } from 'node:path'
 import { test } from 'node:test'
-import { checkConfig } from '../build/check-config.mjs'
+import { checkConfig, checkOwners } from '../build/check-config.mjs'
 
 const folder = 'src/sim/config'
 const original = await checkConfig()
+
+test('a fixed field and a sound bus each have one owner before indexing', () => {
+  const app = { id: 'flowers', keys: ['poppyKind'], bus: 'Bells' }
+  const check = (...others) => checkOwners([app, ...others], original.defaults)
+  assert.throws(() => check({ id: 'other', keys: ['poppyKind'] }), /poppyKind: flowers and other/)
+  assert.throws(() => check({ id: 'other', keys: [], bus: 'Bells' }), /Bells: flowers and other/)
+  assert.throws(() => check({ id: 'other', keys: ['poppyKin'] }), /other: poppyKin/)
+  assert.throws(() => checkOwners([{ ...app, keys: ['poppyKind', 'poppyKind'] }], original.defaults), /flowers and flowers/)
+})
 
 function edited(change) {
   return checkConfig([{
