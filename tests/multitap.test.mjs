@@ -181,3 +181,26 @@ test('a blocked processor leaves unrelated audio connections alone and reports t
   }
   assert.equal(attempts, 1)
 })
+
+test('a bad send sample stays out of all sixteen feedback paths, including the tape filters', () => {
+  const s = { ...empty, audioReturnEchoRegen: 85, audioReturnEchoPingPong: 1 }
+  for (const n of m.tapNumbers) {
+    s[key(n, 'Level')] = 65
+    s[key(n, 'Feedback')] = 100
+  }
+  for (const audioReturnEchoLoopTone of [0, 1, 2]) {
+    function strike(bad) {
+      const dsp = m.tapKernel(8000, m.tapVoices({ ...s, audioReturnEchoLoopTone }, 8000))
+      const x = new Float32Array(32000), y = x.slice(), l = x.slice(), r = x.slice()
+      if (bad) x.set([NaN, Infinity, -Infinity], 12)
+      y[12] = -.1
+      x[64] = .125
+      dsp.process(x, y, l, r)
+      assert.ok(l.every(Number.isFinite) && r.every(Number.isFinite) && dsp.peaks.every(Number.isFinite))
+      assert.ok(l.some(Boolean) && r.some(Boolean))
+      return [l, r]
+    }
+    // The other ear and the following note must stay sample-identical.
+    assert.deepEqual(strike(true), strike(false))
+  }
+})

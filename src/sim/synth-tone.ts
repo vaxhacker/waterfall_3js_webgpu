@@ -28,12 +28,20 @@ export function attackFM(
   index.gain.exponentialRampToValueAtTime(0.01, time + duration * 0.52)
   mod.connect(index).connect(carrier.frequency)
   mod.start(time)
-  mod.stop(time + duration * 0.52)
+  const end = time + duration * 0.52
+  mod.stop(end)
+  return { mod, end }
 }
 
 export function createAcidBass(nodes: VoiceNodes, master: GainNode) {
   const { ctx, gain, filter, set } = nodes
-  const active = new Set<{ shape: BiquadFilterNode; gate: GainNode; end: number }>()
+  const active = new Set<{
+    shape: BiquadFilterNode
+    gate: GainNode
+    end: number
+    sources: AudioScheduledSourceNode[]
+    fm: ReturnType<typeof attackFM>
+  }>()
   let drive: WaveShaperNode | undefined
   let tied = -1, tailEnd = -1
 
@@ -84,7 +92,17 @@ export function createAcidBass(nodes: VoiceNodes, master: GainNode) {
         if (old.gate.gain.cancelAndHoldAtTime) old.gate.gain.cancelAndHoldAtTime(time)
         else old.gate.gain.cancelScheduledValues(time)
         old.gate.gain.linearRampToValueAtTime(0, time + attack)
-        old.end = time + attack
+        // Closing the gate only silences the note. At 20 hits a second,
+        // long notes can leave hundreds of inaudible oscillators running
+        // behind it. Replace their scheduled stops at the end of the fade.
+        // FM has its own shorter envelope. Never extend it, or a note
+        // already due to finish before the new attack is over.
+        const cut = time + attack
+        if (cut < old.end) {
+          for (const source of old.sources) source.stop(cut)
+          if (old.fm && cut < old.fm.end) old.fm.mod.stop(cut)
+          old.end = cut
+        }
       }
     }
     const gate = gain(0)
@@ -103,7 +121,7 @@ export function createAcidBass(nodes: VoiceNodes, master: GainNode) {
     shape.detune.linearRampToValueAtTime(peak - depth * 0.7, time + duration * 0.48)
     shape.detune.linearRampToValueAtTime(peak - depth, end)
     shape.connect(gate)
-    active.add({ gate, shape, end })
+    const sources: AudioScheduledSourceNode[] = []
     tailEnd = end
 
     const pitch = (h: Hit) => moodPitch(s, s.audioRoot * 2 ** ((h[1] + s.audioSynthTune) / 12))
@@ -111,7 +129,7 @@ export function createAcidBass(nodes: VoiceNodes, master: GainNode) {
     const carrier = ctx.createOscillator(), body = ctx.createOscillator()
     setBassWave(carrier, s.audioSynthWave)
     const second = bassWaveIndex(s.audioSynthWave) === twinWave
-      ? twinBass(carrier, shape, time, duration, s.audioSynthTone, s.audioSynthSweep, s.audioSynthPeak) : undefined
+      ? twinBass(carrier, shape, time, duration, s.audioSynthTone, s.audioSynthSweep, s.audioSynthPeak, sources) : undefined
     if (!second) carrier.connect(shape)
     // Keep a little of the fundamental when the filter closes.
     body.connect(gain(0.21)).connect(gate)
@@ -129,8 +147,10 @@ export function createAcidBass(nodes: VoiceNodes, master: GainNode) {
       o.detune.setValueCurveAtTime(wow, time, duration)
       o.start(time)
       o.stop(end)
+      sources.push(o)
     }
-    attackFM(nodes, carrier, s, hz, time, duration, false)
+    const fm = attackFM(nodes, carrier, s, hz, time, duration, false)
+    active.add({ gate, shape, end, sources, fm })
   }
 
   function pulse(s: SynthTone, pattern: Sequence, step: number, time: number, tick: number) {
