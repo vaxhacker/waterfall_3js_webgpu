@@ -58,7 +58,8 @@ function program(track: Bus, title: string, description: string, effects: readon
       const changes: Partial<Settings> = {}
       if (add.length) changes.effectChains = { ...s.effectChains, [track]: [...order, ...add] }
       for (const key of fields) {
-        if (!protectedDial(s, key) && s[key] !== patch[key]) changes[key] = patch[key]
+        const value = patch[key]
+        if (value !== undefined && s[key] !== value && !protectedDial(s, key)) changes[key] = value
       }
       let routes = s.routes, routeRanges = s.routeRanges, routeAmounts = s.routeAmounts, chainLanes = s.chainLanes
       for (const wire of wires) {
