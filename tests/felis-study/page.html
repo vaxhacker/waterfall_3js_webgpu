@@ -71,6 +71,16 @@ summary{color:var(--sea);cursor:pointer;margin-bottom:8px}
 #strip img{display:block}
 @media(max-width:980px){.layout{grid-template-columns:minmax(0,1fr) 292px}aside{padding:13px}.output{font-size:16px}.controls{gap:8px}#board{height:45vh}}
 @media(max-width:760px){.layout{display:block}aside{border:0;border-top:1px solid var(--rule)}h1 span{font-size:15px;margin-left:4px}h1{font-size:24px}header{padding:12px 0}nav{padding:10px 0}nav a{margin:0}#items{order:5;flex:1 1 100%;max-width:100%}#board{height:clamp(265px,48vw,390px)}.controls{padding:8px}.controls label{font-size:12px}#query{width:124px}#strip{padding:6px;gap:5px}.card{min-width:82px}.card canvas{height:47px}.output{font-size:18px}.micro{font-size:10px}button,select{font-size:13px}#count{margin-left:0}}
+#compareBar{border-bottom:1px solid var(--rule);gap:6px}
+#compareBar a{margin-left:auto}
+#pairStage.duo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px;background:var(--rule)}
+#pairStage.duo canvas{display:block;width:100%;height:clamp(245px,28vw,445px)}
+#pairStage.duo .stage::before,#modelPane::before{position:absolute;font:11px monospace;letter-spacing:.09em;padding:5px 8px;left:7px;top:7px;border-radius:3px;pointer-events:none;color:white;background:#101e23db}
+#pairStage.duo .stage::before{content:'PHOTO'}
+#modelPane{position:relative;min-width:0}
+#modelPane::before{content:'MODEL';color:var(--sea)}
+#modelCanvas{cursor:zoom-in;touch-action:pan-y}
+@media(max-width:680px){#pairStage.duo{grid-template-columns:1fr}#pairStage.duo canvas{height:clamp(188px,54vw,325px)}#compareBar a{margin-left:0}}
 </style>
 <main>
 <header><h1>FELIS <span>Measurement room</span></h1><div class="rack"><a href="FELIS.html">Live model</a> · <a href="Reference.html">Earlier plates</a> · <a href="Review.html">Checklist</a></div></header>
@@ -83,16 +93,24 @@ summary{color:var(--sea);cursor:pointer;margin-bottom:8px}
 <div id="nothing" hidden>No matching photographs. Clear the search or choose another collection.</div>
 <div class="layout" id="layout">
 <article>
+<div class="controls" id="compareBar">
+<button type="button" id="pair" aria-pressed="true">Side by side</button>
+<button type="button" id="overlay" aria-pressed="false">Overlay</button>
+<button type="button" id="photo" aria-pressed="false">Photo</button>
+<button type="button" id="model" aria-pressed="false">Model</button>
+<a id="openPose" href="FELIS.html">Animate this pose ↗</a>
+</div>
+<div id="pairStage"><div class="stage"><canvas id="board" role="img" aria-label="Photographic measurements"></canvas><span id="hover" hidden></span></div><div id="modelPane" hidden><canvas id="modelCanvas" role="img" aria-label="Fitted cat using the photo camera"></canvas></div></div>
 <div class="controls">
-<label><input id="points" type="checkbox" checked>Landmarks</label>
+<label><input id="rulers" type="checkbox">Rulers</label>
+<label><input id="points" type="checkbox">Landmarks</label>
 <label><input id="names" type="checkbox">Names</label>
-<label><input id="rim" type="checkbox" checked>Contour</label>
-<label><input id="bones" type="checkbox" checked>Links</label>
+<label><input id="rim" type="checkbox">Contour</label>
+<label><input id="bones" type="checkbox">Links</label>
 <label><input id="mesh" type="checkbox">Every pair</label>
-<label><input id="circle" type="checkbox" checked>Compass</label>
+<label><input id="circle" type="checkbox">Compass</label>
 <label><input id="gaps" type="checkbox">Errors</label>
 </div>
-<div class="stage"><canvas id="board" role="img" aria-label="Photographic measurements"></canvas><span id="hover" hidden></span></div>
 <div class="controls">
 <label>Tool <select id="tool"><option>Measure</option><option>Move point</option><option>Add point</option><option>Pan</option></select></label>
 <label>Zoom <input type="range" id="zoom" min="1" max="10" step=".1" value="1"></label>
@@ -133,7 +151,7 @@ summary{color:var(--sea);cursor:pointer;margin-bottom:8px}
 <label class="field">Model mix<input type="range" id="mix" min="0" max="100" value="0"><output id="mixVal"></output></label>
 <div id="tune"></div>
 <p id="summary"></p><p class="key" id="poor" hidden>Large mismatch · inspect the error lines</p><div id="edgeStat" class="sub" hidden></div><div id="residual" class="sub"></div>
-<p><a id="openPose" href="FELIS.html">Animate this pose ↗</a></p>
+
 <button type="button" id="refit" hidden>Fit edited points</button>
 </section>
 <p id="noFit" class="sub" hidden>Reference only. This pose or angle lacks reliable standing or walking landmarks.</p>
@@ -144,9 +162,9 @@ summary{color:var(--sea);cursor:pointer;margin-bottom:8px}
 <span>Source pixels · unsaved edits last until reload</span>
 </footer>
 <details><summary>How to read the measurements</summary>
-<p>Choose A, B and C on the image or in the menus. B is the vertex. The two circles share radius AB. The short arc at B measures the interior angle. Ruler ticks follow the source pixels at every zoom. Every pair draws all possible rulers. The CSV includes each distance and direction clockwise from image right. The marks stay in the original file’s coordinates, including each exposure on the historical plate.</p>
+<p>Turn on Rulers or select a measurement preset. Choose A, B and C on the image or in the menus. B is the vertex. The two circles share radius AB. The short arc at B measures the interior angle. Ruler ticks follow the source pixels at every zoom. Every pair draws all possible rulers. The CSV includes each distance and direction clockwise from image right. The marks stay in the original file’s coordinates, including each exposure on the historical plate.</p>
 <p>Mint circles mark image features. Hollow amber diamonds indicate estimates or AP-10K visibility code 1. Small blue points sample the outside contour. Pink points are edits. Add or reposition any point for a custom measurement. Drag to pan with the Pan tool, or zoom around the cursor with the wheel. A mounted skeleton and a still photograph cannot establish timing.</p>
-<p>The coating can be faded over the source photograph. Error lines join the photographed landmark and its projected model counterpart. RMS is the weighted root mean square of the marked differences in source pixels. Estimated joints carry less weight. Contours and custom pins do not drive the fit. One scale, position and camera describe the animal. Phase, neck, pitch and tail can vary. The fixed comparison locks the last three controls to neutral. Contour gaps measure the shortest distance from a sampled photo edge to the projected coat, including whiskers. These nearest points may belong to a different part of the body. Matching is approximate. A better fit on the same photograph is not independent validation.</p>
+<p>Side by side uses the same camera, zoom and pan for both panels. Overlay fades the model over the photo. Use Errors to locate disagreements. Click the right panel to enlarge the model. Error lines join the photographed landmark and its projected model counterpart. RMS is the weighted root mean square of the marked differences in source pixels. Estimated joints carry less weight. Contours and custom pins do not drive the fit. One scale, position and camera describe the animal. Fitted poses adjust proportions, contact timing, limb angles, chest, neck and head. The tail follows measured guides when available. Depth along the camera axis is estimated. Fixed neck uses the reference build with neutral neck drop, pitch trim and tail control. Contour gaps measure the shortest distance from a sampled photo edge to the projected coat, including whiskers. These nearest points may belong to a different part of the body. Matching is approximate. A better fit on the same photograph is not independent validation.</p>
 <p>Six-frame walk uses a shared camera, posture, magnification and equally spaced phases of one partial stride. Each exposure has its own translation. Frame spacing comes from a search, not a measured frame rate. The chart compares projected heights relative to the near hind toe. Playback stops after the last exposure.</p>
 <p>AP-10K annotations retain anatomical left and right. The image-level pose and coat labels describe the principal animal. Other animals in the same image may differ. Inferred joints under fur are uncertain even when annotated as visible. Annotations adapted from AP-10K by Hang Yu and colleagues, NeurIPS 2021, LibreYOLO conversion, CC BY 4.0. Sequence from Eadweard Muybridge, Animal Locomotion, plate 716, National Gallery of Art. Local research references only. <a href="study/sources.json">Source record</a></p>
 </details>

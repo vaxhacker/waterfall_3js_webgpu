@@ -65,7 +65,7 @@ for (const [name, target, yaw, pitch, view = 'Coat', time = .2, coat = 4] of cas
   const plate = new Plate(pixel ? 320 : welcome ? 960 : 720, pixel ? 192 : welcome ? 600 : 460)
   drawCat(plate, catPose(time, 'Walk', welcome ? 14 : name === 'turned' ? 23 : 0, welcome ? .16 + .76 * scentAt(time, cycle) : 0), {
     view, coat: coats[coat], time, wind: welcome ? .12 : .15, length: welcome ? .88 : 1, wet: 0,
-    light: welcome ? .57 : name === 'shadow' ? .07 : .78,
+    light: welcome ? .78 : name === 'shadow' ? .07 : .78,
     claws: welcome ? 0 : 1, close: name === 'shut' ? 1 : 0, gaze: 0, eyes: welcome ? 0xc2ae52 : 0x99b861,
   }, { ...home, target, yaw, pitch, pixel })
   await writeFile(join(output, name + '.png'), image(plate))

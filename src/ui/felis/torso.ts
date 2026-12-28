@@ -13,8 +13,8 @@ class Volume {
   readonly plane: number
   readonly data: Float32Array
   constructor(readonly step: number) {
-    this.nx = ceil(60 / step) + 1
-    this.ny = ceil(35 / step) + 1
+    this.nx = ceil(72 / step) + 1
+    this.ny = ceil(41 / step) + 1
     this.nz = ceil(20 / step) + 1
     this.plane = this.nx * this.ny
     this.data = new Float32Array(this.plane * this.nz).fill(30)
@@ -24,7 +24,7 @@ class Volume {
   sweep(a: Point, b: Point, r: number, end: number, blend: number, height = 1, width = 1) {
     const { data, nx, ny, nz, plane, step } = this
     const margin = max(r, end) + blend + step
-    const ax = a.x + 30, ay = a.y + 2, az = a.z + 10
+    const ax = a.x + 36, ay = a.y + 2, az = a.z + 10
     const dx = b.x - a.x, dy = (b.y - a.y) / height, dz = (b.z - a.z) / width
     const k = 1 / max(.00001, dx * dx + dy * dy + dz * dz)
     const x0 = max(0, floor((ax + min(0, dx) - margin) / step))
@@ -81,7 +81,7 @@ class Volume {
             ++n
           }
         }
-        const p = point((x + sx / n) * step - 30, (y + sy / n) * step - 2, (z + sz / n) * step - 10)
+        const p = point((x + sx / n) * step - 36, (y + sy / n) * step - 2, (z + sz / n) * step - 10)
         const normal = unit(gx, gy, gz)
         const v = s.plate.project(p)
         const dip = 20.7 - cat.rib.y
@@ -91,11 +91,20 @@ class Volume {
         const leg = cat.legs[(p.z > 0 ? 0 : 2) + (front ? 1 : 0)]!
         const t = clamp((p.y - leg.ankle.y) / max(1, leg.joint.y - leg.ankle.y))
         const local = between(leg.ankle, leg.joint, t)
-        const along = clamp((15 - h) * .28) * clamp((abs(p.x) - 3) * .2)
-        const torso = s.color(point(p.x, h, p.z - cat.rib.z))
-        const limb = s.color(point((front ? 11 : -14.5) + (p.x - local.x) * .53, p.y - leg.lift * 2.5,
-          p.z - local.z + leg.side * 2))
-        const occlusion = .78 + .22 * clamp(abs(p.z) * .44 + (h - 11) * .12)
+        // Project stripes onto the length of each limb. A texture sampled
+        // at world height would draw one band all the way across the belly.
+        const dx = leg.joint.x - leg.ankle.x, dy = leg.joint.y - leg.ankle.y
+        const axis = Math.max(.1, Math.hypot(dx, dy))
+        const forward = p.x - leg.ankle.x, up = p.y - leg.ankle.y
+        const lateral = (forward * dy - up * dx) / axis
+        const path = (forward * dx + up * dy) / axis
+        const along = clamp((16.5 - h) * .24) * clamp((abs(p.x) - 3) * .18) * clamp((5 - abs(lateral)) * .43)
+        const rump = p.x > -12 ? p.x : -12 - 5.94 * Math.tanh((-12 - p.x) / 6)
+        const torso = s.color(point(rump, h, p.z - cat.rib.z))
+        const limb = s.color(point((front ? 11 : -14) + lateral * .71,
+          leg.ankle.y - leg.foot.y + 1.15 + path, p.z - local.z + leg.side * 2))
+        const far = clamp(-s.plate.facing(point(0, 0, leg.side)))
+        const occlusion = (.8 + .2 * clamp(abs(p.z) * .44 + (h - 11) * .12)) * (1 - .21 * far * along)
         v.c = s.light(shade(tint(torso, limb, along), occlusion), normal, v)
         const a = { v, color: v.c, p, n: normal }
         const address = i % (2 * plane)
@@ -119,23 +128,27 @@ class Volume {
 export function torso(s: Skin, cat: Cat) {
   const { hip, rib, breath, head, legs } = cat
   const field = new Volume(s.plate.width < 540 ? .82 : .5)
-  const loin = shift(hip, -.28, -2.3), chest = shift(rib, .86, -1.57)
-  field.sweep(loin, chest, 6.18, 6.46 + breath, 1, 1.17, .857)
+  const loin = shift(hip, -.28, -2.3 - cat.belly * .46), chest = shift(rib, .86, -1.57 - cat.belly * .46)
+  field.sweep(loin, chest, 6.18 + cat.belly * .46, 6.46 + breath + cat.belly * .46, 1, 1.17, .857)
   field.sweep(shift(hip, -.53, -.76), shift(hip, 3.15, -1.12), 5.78, 5.18, 2.57, 1.04, .9)
   field.sweep(shift(rib, 1.67, -.14), shift(rib, 4.12, -.21), 5.82, 5.11, 2.26, 1.16, .82)
   field.sweep(shift(rib, 4, -.48), headPoint(cat, shift(head, -1.54, -.38)), 5.19, 3.82, 2.3, 1.14, 1)
+  // Rounded pectoral sling bridging the front of the rib cage and
+  // the two shoulder masses. Keep its lower edge above the elbow.
+  field.sweep(shift(rib, 4.14, -1.61), shift(cat.brisket, -2.52, 1.5),
+    4.56, 2.96, 2.22, 1.04, 1.13)
   for (const { socket, ankle, foot, joint, front, side, blade } of legs) {
     const high = shift(between(socket, joint, .21), front ? -.68 : -.93, .53, side * .26)
     const low = shift(joint, front ? .84 : -.99, .82, side * .13)
     if (front) {
-      field.sweep(shift(blade, -.31, -2.19), high, 2.39, 3.23, 2.47, 1.12, .73)
-      field.sweep(high, low, 3.33, 2.4, 2.24, 1, .71)
+      field.sweep(shift(blade, -.31, -2.19), high, 2.39, 3.51, 2.63, 1.12, .73)
+      field.sweep(high, low, 3.57, 2.52, 2.52, 1, .71)
     } else {
-      field.sweep(shift(high, -1.35, .08), low, 5, 3.39, 2.14, 1.13, .59)
-      field.sweep(shift(low, -.37, 0), between(joint, ankle, .63), 3.22, 1.82, 1.51, .95, .7)
+      field.sweep(shift(high, -1.35, .08), low, 5.22, 3.6, 2.42, 1.16, .63)
+      field.sweep(shift(low, -.42, 0), between(joint, ankle, .67), 3.32, 1.96, 1.51, .95, .7)
     }
-    field.sweep(joint, ankle, front ? 1.97 : 2.24, 1.18, 1.63, 1, .87)
-    field.sweep(ankle, shift(foot, -.24, .19), 1.21, 1.16, .64, 1, .95)
+    field.sweep(joint, ankle, front ? 2.21 : 2.43, 1.42, 1.63, 1, .87)
+    field.sweep(ankle, shift(foot, -.24, .19), 1.42, 1.27, 1.13, 1, .95)
     if (!front) field.sweep(shift(ankle, -.53, .59), ankle, .95, 1.05, .78, 1, .87)
   }
   field.draw(s, cat)

@@ -82,3 +82,34 @@ test('the exposure series shares camera, pose, scale and time step', () => {
     if (i) close((1 + f.phase - frames[i - 1].phase) % 1, f.advance)
   }
 })
+
+test('an oblique fit recovers a measured tail while respecting support contacts', () => {
+  const source = {
+    ...pose,
+    phase: 0.18,
+    build: {
+      lag: 0.056,
+      limb: -0.08,
+      croup: -2,
+      legs: [{ offset: 0.8 }, {}, {}, {}],
+      tail: Array.from({ length: 22 }, () => [-0.86, -0.52, -0.13]).flat(),
+    },
+  }
+  const marks = m.registered(source)
+  const row = {
+    id: 'analytic',
+    group: 'Profiles',
+    flip: 1,
+    marks,
+    inferred: [],
+    direction: [24, 52, 9],
+    viewHint: [24, 36, 4],
+    support: ['hindToe', 'farForeToe'],
+  }
+  const fitted = m.search(row)
+  assert.equal(fitted.build.tail.length, 66)
+  const cat = m.pose(fitted)
+  assert.ok(cat.legs[0].planted && cat.legs[3].planted)
+  assert.ok(m.length(m.registered(fitted).tailTip, marks.tailTip) < 2)
+  assert.ok(fitted.rms < m.search(row, true).rms)
+})

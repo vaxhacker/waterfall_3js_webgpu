@@ -1,3 +1,4 @@
+import { clamp, shade, tint } from '../../sim/felis/coat'
 import { between, headPoint, point, shift, type Cat } from '../../sim/felis/pose'
 import { torso } from './torso'
 import { skeleton } from './skeleton'
@@ -22,11 +23,12 @@ function camera(plate: Plate, cat: Cat, { target, yaw, pitch, zoom }: Camera) {
   // carries its tail upright, and at high pitch length can span the short axis.
   const standing = cat.action === 'Stand'
   const raised = Math.max(0, cat.carry)
-  const rise = standing ? 24.9 : 18.25 + 5.9 * raised
+  const extra = Math.max(0, cat.tailRise - (standing ? 21 : 10 + 13 * raised))
+  const rise = (standing ? 24.9 : 18.25 + 5.9 * raised) + .5 * extra
   const high = Math.abs(sin(yaw * PI / 180) * sin(pitch * PI / 180))
   const depth = Math.abs(cos(yaw * PI / 180) * sin(pitch * PI / 180))
   const height = Math.abs(cos(pitch * PI / 180))
-  const vertical = (standing ? 52 : 37 + 13 * raised) * height + (standing ? 58 : 76) * high + 18 * depth + 6
+  const vertical = ((standing ? 52 : 37 + 13 * raised) + extra) * height + (standing ? 58 : 76) * high + 18 * depth + 6
   const bodySize = Math.max(standing ? 74 + Math.max(0, -cat.carry) * 26 : 82, vertical * Math.min(1.78, plate.width / plate.height))
   const [center, size] = ({
     Body: [point(standing ? -1.4 : -6.75, rise), bodySize],
@@ -45,41 +47,55 @@ function camera(plate: Plate, cat: Cat, { target, yaw, pitch, zoom }: Camera) {
 
 type Leg = Cat['legs'][number]
 const down = point(.1, -1)
+// Use a common local frame for the pads, toe bones and claws. During
+// recovery the plantar surface rotates with the digits, away from the floor.
+export function pawPoint(leg: Leg, x: number, y: number, z = 0) {
+  const c = cos(leg.roll), s = sin(leg.roll)
+  return shift(leg.foot, x * c + y * s, y * c - x * s, z)
+}
 export function toeAt(leg: Leg, i: number) {
   const u = (i - 1.5) / 1.5
   const x = 1.67 - .44 * u * u
-  return shift(leg.foot, x * cos(leg.roll), -.272 - x * sin(leg.roll),
+  return pawPoint(leg, x, -.272,
     (leg.front ? 1.15 : 1.04) * u * (1 + .08 * leg.load - .09 * leg.lift))
 }
 
 function paw(s: Skin, leg: Leg) {
   const { foot, front, side, load } = leg
   const pad = 0xbb7770, horn = 0xf5e4c9
-  const coat = s.color(point(front ? 11 : -14.5, 1, side * 2))
+  const raw = s.color(point(front ? 11 : -14.5, 1, side * 2))
+  const far = clamp(-s.plate.facing(point(0, 0, side)))
+  const coat = shade(s.study.coat.marking === 'Plain' ? tint(raw, s.study.coat.base, .35) : raw, .95 - .2 * far)
+  const local = (x: number, y: number) => pawPoint(leg, x, y)
   const width = (front ? 1.39 : 1.25) + load * .1
-  s.oval(shift(foot, 0, .052), 1.51, 1.035, width, coat, .14, 24, down)
+  s.oval(local(0, .052), 1.51, 1.07, width, coat, .2, 24, down)
+  // A furred instep connects the wrist to the toe knuckles. Rotate the
+  // taper with the paw, including in close-ups of a folded wrist.
+  s.loft([[between(leg.ankle, foot, .63), 1.04, width * .78],
+    [local(.22, .19), 1.01, width * .94], [local(.94, .04), .84, width * .93],
+    [local(1.68, -.17), .44, width * .62]], 'path', coat, .24, 16)
   // A broad continuous heel tapering to a narrower leading lobe.
   s.loft([
-    [shift(foot, -.93, -.68), .02, .06],
-    [shift(foot, -.81, -.75), .25, width * .52],
-    [shift(foot, -.58, -.81), .34, width * .67],
-    [shift(foot, -.23, -.85), .3, width * .64],
-    [shift(foot, .09, -.81), .34, width * .47],
-    [shift(foot, .42, -.75), .31, width * .33],
-    [shift(foot, .56, -.73), .13, .16],
-    [shift(foot, .62, -.7), 0, 0],
+    [local(-.93, -.68), .02, .06],
+    [local(-.81, -.75), .25, width * .52],
+    [local(-.58, -.81), .34, width * .67],
+    [local(-.23, -.85), .3, width * .64],
+    [local(.09, -.81), .34, width * .47],
+    [local(.42, -.75), .31, width * .33],
+    [local(.56, -.73), .13, .16],
+    [local(.62, -.7), 0, 0],
   ], 'x', pad, 0, 22)
   for (let i = 0; i < 4; ++i) {
     const toe = toeAt(leg, i)
-    s.oval(toe, .9, .765, .512, coat, .126, 20, down)
-    s.oval(shift(toe, .14, -.575), .47, .303, .34, pad, 0, 22)
+    s.oval(toe, .93, .765, .525, coat, .185, 20, down)
+    s.oval(shift(toe, .14 * cos(leg.roll) - .575 * sin(leg.roll), -.575 * cos(leg.roll) - .14 * sin(leg.roll)), .47, .303, .34, pad, 0, 22)
     if (s.study.claws) {
       const curve: Ring[] = []
       for (let j = 0; j <= 7; ++j) {
         const t = j / 7, a = (1 - s.study.claws) * 1.94 - 1.38 * t + .33
         const r = (1 - t) * .142
-        const root = shift(toe, .34, .05)
-        curve.push([shift(root, .97 * t * cos(a * .6), .8 * t * sin(a * .6), side * .17 * (1 - s.study.claws)), r, r * .62])
+        const root = shift(toe, .34 * cos(leg.roll), .05 - .34 * sin(leg.roll))
+        curve.push([shift(root, .97 * t * cos(a * .6 - leg.roll), .8 * t * sin(a * .6 - leg.roll), side * .17 * (1 - s.study.claws)), r, r * .62])
       }
       s.loft(curve, 'path', horn, 0, 7)
     }
@@ -113,7 +129,7 @@ export function drawCat(plate: Plate, cat: Cat, study: Study, view: Camera) {
     }
   } else {
     const rings: Ring[] = tail.map((p, i) => {
-      const r = i === 22 ? 0 : i === 21 ? .73 : 1.66 - .032 * i
+      const r = i === 22 ? 0 : i === 21 ? .98 : 1.78 - .029 * i
       return [p, r, r]
     })
     if (view.target !== 'Portrait' && view.target !== 'Right eye') {

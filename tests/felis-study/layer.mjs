@@ -9,7 +9,7 @@ export function layer(row, fit, view) {
   const plate = new Plate(1240, 820),
     cat = pose(fit)
   const camera = { ...home, yaw: fit.yaw, pitch: fit.tilt, zoom: 0.8 }
-  const coat = coats[row.track || row.id.startsWith('step') ? 52 : 4]
+  const coat = coats[row.coat ?? 4]
   drawCat(
     plate,
     cat,
@@ -18,8 +18,8 @@ export function layer(row, fit, view) {
       coat,
       eyes: eyeColors.Hazel,
       time: cat.time,
-      length: 0.88,
-      light: 0.57,
+      length: row.groom ?? 0.88,
+      light: row.light ?? 0.85,
       wet: 0,
       wind: 0.12,
       claws: 0,
@@ -29,7 +29,20 @@ export function layer(row, fit, view) {
     camera,
   )
   plate.isolate()
-  return { plate, origin: plate.project({ x: 0, y: 0, z: 0 }), size: fit.k / plate.scale }
+  const shadows = []
+  if (view === 'Coat') {
+    const place = (x, z, r, d, opacity) => {
+      const p = plate.project({ x, y: 0, z })
+      const angle = Math.abs(Math.sin((fit.tilt * Math.PI) / 180))
+      shadows.push({ x: p.x, y: p.y, rx: r * plate.scale, ry: (0.62 + d * angle) * plate.scale, opacity })
+    }
+    for (const leg of cat.legs) {
+      place(leg.foot.x, leg.foot.z, 5.6, 3, 0.21 - 0.13 * leg.lift)
+      place(leg.foot.x + 0.65, leg.foot.z, 2.8, 1.5, 0.39 * (1 - leg.lift))
+    }
+    for (let x = -16; x <= 16; x += 5) place(x, 0, 10, 7, 0.09)
+  }
+  return { shadows, plate, origin: plate.project({ x: 0, y: 0, z: 0 }), size: fit.k / plate.scale }
 }
 
 // One-way nearest outline. A whisker can be closer than the cheek and an
@@ -56,4 +69,20 @@ export function nearestBoundary({ plate, origin, size }, marks, fit) {
     }
   }
   return out
+}
+
+// Draw only on the opaque comparison panel. Keep shadows out of the
+// isolated matte so shadows never count as fur in the contour report.
+export function ground(ctx, layer) {
+  for (const { x, y, rx, ry, opacity } of layer.shadows) {
+    ctx.save()
+    ctx.translate(x, y)
+    ctx.scale(rx, ry)
+    const falloff = ctx.createRadialGradient(0, 0, 0, 0, 0, 1)
+    falloff.addColorStop(0, 'rgba(35,24,17,' + opacity + ')')
+    falloff.addColorStop(1, 'rgba(35,24,17,0)')
+    ctx.fillStyle = falloff
+    ctx.fillRect(-1, -1, 2, 2)
+    ctx.restore()
+  }
 }

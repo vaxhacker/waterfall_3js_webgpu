@@ -52,6 +52,9 @@ export class Skin {
       const fill = .74 + .26 * clamp(.46 + v.z / (this.plate.scale * 8))
       return shade(c, fill * (.62 + .42 * key + .12 * y + rim) * (.77 + .31 * light))
     }
+    // Scattered light in the undercoat softens the transition into shadow,
+    // especially on the lower ribs and the sides of the legs.
+    if (view === 'Coat') return shade(c, (.78 + .062 * y + .31 * key + .77 * rim) * (.62 + .55 * light))
     return shade(view === 'Clay' ? 0xb5ab98 : c,
       (.6 + .11 * y + .46 * key + rim) * (.62 + .55 * light))
   }
@@ -135,13 +138,16 @@ export class Skin {
     const spread = min(.55, .21 * size / max(.01, Math.sqrt(area)))
     const gather = (.29 + .59 * wet) * min(1, length)
     const fall = length * .17 + .3 * wet
+    const body = !plate.headFrame && size > .24
+    const tabby = body && this.study.coat.pattern === 'Mackerel'
+    const pale = tabby ? shade(tint(this.study.coat.base, 0xfff3da, .47), .62 + .55 * this.study.light) : 0
     let centerU = 0, centerV = 0, lean = 0, tone = 0
     for (let i = 0; i < count; ++i) {
       if (i % 3 === 0) {
         centerU = rand()
         centerV = rand()
         lean = (rand() - .5) * .34
-        tone = (rand() - .5) * .27
+        tone = (rand() - .5) * (body ? .46 : .27)
       }
       const u = 1 - abs(1 - abs(centerU + spread * (2 * rand() - 1)))
       const v = 1 - abs(1 - abs(centerV + spread * (2 * rand() - 1)))
@@ -175,7 +181,11 @@ export class Skin {
         len * (.91 * t.z + lift * n.z + scatter * side.z + .3 * gust) + du * (b.p.z - a.p.z) + dv * (d.p.z - a.p.z))
       if (end.y < .07) continue
       const base = tint(tint(a.color, b.color, u), tint(d.color, c.color, u), v)
-      const color = shade(base, (.75 + .48 * gloss + tone) * (1 - wet * .22))
+      // Pale hairs break up the dark bars in small tufts. Let the effect
+      // fade where the underlying coat is already bright.
+      const ticking = tabby ? clamp((tone - .06) * 4) * clamp(((pale >> 16) - (base >> 16)) / 86) : 0
+      const hair = ticking ? tint(base, pale, ticking * .66) : base
+      const color = shade(hair, (.75 + .48 * gloss + tone) * (1 - wet * .22))
       const tip = plate.project(end)
       const bow = .42 * lean
       const bend = plate.project(shift(root, len * (.47 * t.x + lift * n.x + bow * side.x),
@@ -188,7 +198,7 @@ export class Skin {
           y: g * g * r.y + 2 * f * g * bend.y + f * f * tip.y,
           z: g * g * r.z + 2 * f * g * bend.z + f * f * tip.z, c: color }
         // A paler band below the dark tip of the longer guard hairs.
-        const band = guard ? .83 + 1.23 * g * f : .91 + .21 * f
+        const band = guard ? .78 + 1.74 * g * f : .91 + .21 * f
         plate.line(last, next, shade(color, band), (guard ? .69 : .56) * (1 - .59 * f))
         last = next
       }

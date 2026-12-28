@@ -28,7 +28,7 @@ function irisColor(color: number, side: number, x: number, y: number, detail: nu
   const streak = noise(17 * a + 3 * r, 17 * b + side + cloud)
   const fibres = noise(44 * a + 4 * r, 44 * b - 7 * r + streak)
   const speck = noise(62 * x, 62 * y + side)
-  const edge = .82 + .018 * streak + .014 * cloud - r
+  const edge = .731 + .018 * streak + .014 * cloud - r
   const collar = clamp((.48 + streak * .1 + .08 * cloud - r) * 4.2)
   const base = tint(color, color === eyeColors.Ice ? 0x487786 : 0xa06024, .73 * collar)
   const gold = color === eyeColors.Ice ? 0xc0e5f6 : 0xffc35b
@@ -46,18 +46,21 @@ function eye(skin: Skin, head: Point, side: number) {
   const center = plate.project(globe), margin = 4 * plate.scale
   if (center.x < -margin || center.x > plate.width + margin ||
     center.y < -margin || center.y > plate.height + margin) return
-  const dark = 1 - study.light, rx = .018 + .645 * dark ** .87, ry = .41 + dark * .26
+  const dark = 1 - study.light, rx = .017 + .54 * dark ** .87, ry = .339 + dark * .22
+  const halfWidth = .738
   const width = Math.min(218, max(18, Math.ceil(plate.scale * 2)))
   const rows = study.close === 1 ? 1 : Math.ceil(width * .82)
-  const relax = .041 * sin(study.time * 1.83 + .25 * side) + .016 * side * study.gaze
+  const relax = .031 * sin(study.time * 1.83 + .25 * side) + .014 * side * study.gaze
   const delta = (study.gaze * 21 - side * 1.7) / 58.6
   // The apparent entrance pupil is offset from the geometric axis by
   // the curved front surface. This offset is an art-direction parameter.
   const aim = (side * .94 * delta - .16) / hypot(1, delta)
-  const key = unit(.64 + plate.facing(point(1, 0)), .69 + plate.facing(point(0, 1)), .31 + plate.facing(point(0, 0, 1)))
+  const key = unit(.64 + plate.facing(point(1, 0)), .415 + plate.facing(point(0, 1)), .31 + plate.facing(point(0, 0, 1)))
   const projectedWidth = max(rx, .65 / plate.scale)
   const columns = Array.from({ length: width + 1 }, (_, i) => i * 2 / width - 1)
-  for (const x of [aim - projectedWidth, aim, aim + projectedWidth]) if (abs(x) < .85) columns.push(x / .85)
+  for (const x of [aim - projectedWidth, aim, aim + projectedWidth]) {
+    if (abs(x) < halfWidth) columns.push(x / halfWidth)
+  }
   columns.sort((a, b) => a - b)
   const exposure = clamp((plate.facing(point(.94, 0, side * .341)) - .16) * 5)
   if (!exposure) return
@@ -66,28 +69,30 @@ function eye(skin: Skin, head: Point, side: number) {
     const row: Vertex[] = []
     let lid: SkinPoint[] = []
     for (let i = 0; i < columns.length; ++i) {
-      const u = columns[i]!, v = j / rows, z = .85 * u
-      const opening = (1 - u * u) ** .52
-      const seam = .105 * u - .173 * opening
-      const upper = (.69 + .08 * u + relax) * opening
-      const lower = (.487 - .078 * u) * opening
+      // The inner corner sits low. The flatter upper lid shades the iris,
+      // while the lower margin curves up towards the temple.
+      const u = columns[i]!, v = j / rows, z = halfWidth * u
+      const opening = (1 - u * u) ** .64
+      const seam = .141 * u - .126 * opening
+      const upper = (.524 + .023 * u + relax) * opening
+      const lower = (.37 - .056 * u) * opening
       const y = seam + (v * (upper + lower) - lower) * (1 - study.close)
       const x = Math.sqrt(max(.001, 1 - z * z - y * y))
       const n = point(x * .94 - z * .341, y, side * (.341 * x + z * .94))
       const p = shift(globe, n.x, n.y, n.z)
-      const pupilX = z - aim, pupilY = y - .022
+      const pupilX = z - aim, pupilY = y + .019
       const apex = clamp(1 - (pupilY / ry) ** 2)
       const aperture = projectedWidth * apex ** (.5 + .35 * study.light)
       const dist = max(abs(pupilX) - aperture, abs(pupilY) - ry)
       const iris = irisColor(study.eyes, side, pupilX, pupilY, clamp(width / 108 - .27))
-      const shadow = .34 + .66 * clamp((1 - v) * opening * 3.24)
-      const base = shade(iris, (.96 - .44 * y) * (.67 + .39 * study.light) * shadow)
+      const shadow = .26 + .74 * clamp((1 - v) * opening * 2.86)
+      const base = shade(iris, (.87 - .34 * y) * (.66 + .39 * study.light) * shadow)
       const pigment = tint(0x080911, base, clamp(.5 + dist * Math.min(60, plate.scale * .65)))
       // A broad, cool reflection with a soft-edged window and a narrow mullion.
       // Both eyes reflect the same light source, independent of gaze.
       const dx = n.z - key.z + .15 * (y - key.y)
       const dy = y - key.y - .12 * dx + .65 * dx * dx
-      const pane = clamp((.147 - abs(dx)) * 24) * clamp((.105 - abs(dy)) * 28)
+      const pane = clamp((.129 - abs(dx)) * 24) * clamp((.091 - abs(dy)) * 28)
       const window = pane * (.72 - .53 * gauss((dx + .022) / .009))
       const glint = .39 * gauss((dx - .083) / .047) * gauss((dy - .05) / .023)
       const sky = tint(pigment, 0x97bde4, .19 * gauss(dx / .39) * gauss(dy / .25))
@@ -95,7 +100,7 @@ function eye(skin: Skin, head: Point, side: number) {
       const rim = j ? 0x190f0f : 0x392121
       const wet = .33 * gauss((v - .025) / .014) * gauss((u + .23) / .39)
       const c = j === 0 || j === rows ? rim : tint(glass, 0xffe4ca, wet)
-      const color = study.view === 'Coat' ? tint(study.coat.base, c, exposure) : skin.light(c, n, plate.project(p))
+      const color = study.view === 'Coat' ? tint(0x201517, c, exposure) : skin.light(c, n, plate.project(p))
       const visible = plate.facing(n) > .08
       const vertex = plate.project(p, skin.wire ? 0xb5e2da : visible ? color : 0)
       row.push(vertex)
@@ -107,25 +112,32 @@ function eye(skin: Skin, head: Point, side: number) {
         if (!skin.wire) {
           // A strip of short fur follows each lid between the fixed orbital
           // boundary and the moving seam, including when the eye is shut.
-          const rise = .115 * u + opening * (j ? 1.17 : -1.12)
-          const spread = side * (1.91 + u * 1.1)
-          const anchor = shift(head, muzzle(.37 + rise, spread) - .044, .37 + rise, spread)
+          const rise = .141 * u + sqrt(1 - u * u) * (j ? 1.05 : -.98)
+          const spread = side * (1.98 + u * 1.08)
+          const anchor = shift(head, muzzle(.37 + rise, spread), .37 + rise, spread)
+          const lidNormal = unit(1, rise * .4, side * (.36 + u * .6))
           const next: SkinPoint[] = []
           const groom = point(-.31, j ? .78 - .46 * u : -.65 + .61 * u, side * (.72 + .33 * u))
           const bands = width > 70 ? 10 : 6
           for (let band = 0; band <= bands; ++band) {
             const f = band / bands, fold = f * (1 - f) * opening
-            const q = shift(between(p, anchor, f), .58 * fold, 0, .19 * side * fold)
-            const v = plate.project(q), normal = unit(1, rise * .41, side * (.36 + u * .6))
-            const local = faceColor(skin, q.x - head.x, q.y - head.y, q.z - head.z)
-            const soft = tint(rim, local, clamp(f * 3.3))
-            const color = shade(soft, 1 + .16 * noise(u * 61 + side, 7 * f))
+            const q = shift(between(p, anchor, f), .38 * fold, 0, .11 * side * fold)
+            // Rejoin the cheek at its own depth and slope. Blending albedo
+            // alone leaves a distinct crescent across the short facial fur.
+            const h = q.y - head.y, w = q.z - head.z
+            const t = clamp((f - .32) / .68), mix = t * t * (3 - 2 * t)
+            if (mix) q.x += mix * (head.x + muzzle(h, w) - .017 - q.x)
+            const normal = mix ? between(lidNormal, muzzleNormal(h, w), mix) : lidNormal
+            const v = plate.project(q)
+            const local = faceColor(skin, q.x - head.x, h, w)
+            const soft = tint(rim, local, clamp(f * 4.8))
+            const color = shade(soft, 1 + .14 * (1 - mix) * noise(u * 61 + side, 7 * f))
             v.c = skin.light(color, normal, v)
             next.push({ p: q, n: normal, v, color: v.c })
             // Keep the rest of the face's fibre seeds independent of varying
             // lid tessellation, pupil width and which eyes are in frame.
             if (band && i) skin.patch(lid[band - 1]!, next[band - 1]!, next[band]!, lid[band]!,
-              groom, band === 1 ? 0 : .132, 32000 + 8000 * side + (j ? 4096 : 0) + 16 * i + band)
+              groom, band === 1 ? 0 : .125 + .054 * mix, 32000 + 8000 * side + (j ? 4096 : 0) + 16 * i + band)
           }
           lid = next
         }
@@ -137,7 +149,8 @@ function eye(skin: Skin, head: Point, side: number) {
   }
 }
 
-const widthAt = (y: number) => (4.59 + .14 * gauss(y + 1)) * sqrt(max(0, 1 - ((y - .1) / 4.03) ** 2))
+const widthAt = (y: number) =>
+  (4.59 + .14 * gauss(y + 1) - .26 * clamp(-y - 1.88)) * sqrt(max(0, 1 - ((y - .1) / 4.03) ** 2))
 
 // One shell from occiput through cheeks, nose bridge, whisker pads and jaw.
 // The same surface locates each follicle, including the roots under the fur.
@@ -147,7 +160,7 @@ function muzzle(y: number, z: number) {
   const f = sqrt(max(0, 1 - (z / max(.001, w)) ** 2))
   const side = abs(z)
   const skull = .813 * w * f
-  const cheek = .39 * gauss((side - 2.32) / 1.46) * gauss((y + 1) / 1.62)
+  const cheek = (.39 + .16 * clamp(side - 1)) * gauss((side - 2.32) / 1.46) * gauss((y + 1) / 1.62)
   const orbit = .52 * gauss((side - 2) / .87) * gauss((y - .35) / .671)
   const bridge = (.83 * gauss((y + 1.27) / 1.26) + .17 * gauss((y + .2) / 1.7)) * gauss(z / .86)
   const pad = 1.65 * gauss((side - .92) / 1.13) * gauss((y + 1.81) / .83)
@@ -156,39 +169,43 @@ function muzzle(y: number, z: number) {
   return centre + skull + f * (cheek + bridge + pad - orbit + chin - lip)
 }
 
+function muzzleNormal(y: number, z: number) {
+  return unit(.072, muzzle(y - .036, z) - muzzle(y + .036, z), muzzle(y, z - .036) - muzzle(y, z + .036))
+}
+
 function faceColor(s: Skin, x: number, y: number, z: number) {
   const coat = s.study.coat
-  const side = abs(z), tabby = coat.pattern === 'Mackerel' || coat.pattern === 'Marble'
+  const side = abs(z), tabby = coat.pattern === 'Mackerel' || coat.pattern === 'Marble' || coat.pattern === 'Spotted'
   const pale = coat.marking === 'Bib' || coat.marking === 'Piebald'
   const cream = 0xfff1d9
   const local = s.color(point(21 + x, 25 + y, z))
   const fleck = noise(z * 6 + .4 * x, y * 5)
   const jitter = .1 * fleck + .12 * noise(z * 2, y * 2)
-  const orbit = hypot(side - 1.96, (y - .37) * 1.09)
+  const orbit = hypot(side - 1.98, (y - .34 - .18 * (side - 1.98)) * 1.31)
   let c = local
   if (tabby) {
     const t = side + jitter, h = y + jitter
     const crown = clamp((h - 1.02) * 2.37)
     const stripes = max(gauss((t - .35 - .28 * (y - 1.15)) / .207),
       gauss((t - 1.28 - .23 * sin(y * 2.56)) / .23), gauss((t - 2.75 + y * .14) / .3))
-    const stripe = gauss((h - .82 + .48 * (side - 2.7) - .14 * cos(x * 1.4)) / .215)
-    const streak = gauss((h + .84 - .3 * (side - 2.2) - .33 * cos(x * 1.54)) / .24)
-    const cheek = gauss((h + 1.82 - .38 * (side - 2.23) + .23 * sin(x * 2.9)) / .22)
-    const bars = max(crown * stripes, clamp((side - 2.34) * 2.4) * stripe,
-      clamp((side - 1.52) * 1.2) * (.84 * streak + .7 * cheek))
-    const tone = tint(coat.base, coat.ink, clamp(.94 * bars + .15 * fleck))
+    const stripe = gauss((h - .69 + .27 * (side - 2.7) - .14 * cos(x * 1.4)) / .172)
+    const streak = gauss((h + .85 - .34 * (side - 2.2) - .21 * cos(x * 1.54)) / .235)
+    const cheek = gauss((h + 1.82 - .38 * (side - 2.23) + .18 * sin(x * 2.9)) / .18)
+    const bars = max(crown * stripes, clamp((side - 2.32) * 3) * stripe,
+      clamp((side - 1.4) * 1.2) * (.86 * streak + .69 * cheek))
+    const tone = tint(coat.base, coat.ink, clamp(.8 * bars + .19 * fleck))
     c = tint(local, tone, clamp((x + .88) * .81))
   }
-  const mask = gauss((orbit - .979 + .31 * jitter) / .36) * clamp((3.13 - side) * 1.72)
-  const liner = gauss((orbit - .54) / .24)
-  const milk = clamp((3.1 - side + jitter) * .78) * clamp((-.85 - y - .11 * side + jitter) * 2.5)
+  const mask = gauss((orbit - .96 + .54 * jitter) / .373) * clamp((3.19 - side) * 1.84)
+  const liner = gauss((orbit - .59) / .169)
+  const milk = clamp((3.45 - side + jitter) * .73) * clamp((-.71 - y - .128 * side + jitter) * 2.14)
   const bib = pale ? .8 * clamp((-y - 2.03) * 1.37) : 0
-  const light = clamp((tabby ? .8 : .3) * mask + max(milk * (pale ? .99 : tabby ? .88 : .45), bib))
+  const light = clamp((tabby ? .62 : .19) * mask + max(milk * (pale ? .99 : tabby ? .87 : .45), bib))
   const front = clamp((x - .84) * .7)
   c = tint(c, cream, light * front)
   const mouth = gauss((y + 2.29 + .14 * side) / .13) * gauss(z / 1.25)
   const tear = gauss((side - .98 + jitter) / .21) * gauss((y + .55) / .46)
-  const accent = clamp(.8 * liner + .45 * tear + .78 * mouth)
+  const accent = clamp(.51 * liner + .52 * tear + .66 * mouth)
   return shade(tint(c, coat.ink, accent * front), 1 + .11 * fleck)
 }
 
@@ -203,7 +220,7 @@ function face(s: Skin, head: Point) {
       const a = (i / segments - .5) * PI * 2, z = w * sin(a)
       const x = cos(a) > 0 ? muzzle(y, z) : .12 + .71 * gauss((y + 3.38) / 1.12) + 1.037 * w * cos(a)
       const n = cos(a) > .14 && w > .3
-        ? unit(.072, muzzle(y - .036, z) - muzzle(y + .036, z), muzzle(y, z - .036) - muzzle(y, z + .036))
+        ? muzzleNormal(y, z)
         : unit(cos(a) * cos(lat), sin(lat), sin(a) * cos(lat))
       const p = shift(head, x, y, z), v = s.plate.project(p)
       v.c = s.light(faceColor(s, x, y, z), n, v)
@@ -230,19 +247,24 @@ function ear(s: Skin, h: Point, side: number) {
   const rows = 32, cols = 48
   const flick = .24 * sin(2.36 * s.study.time + side)
   const local = (v: number, a: number) => {
-    const taper = sqrt(max(0, 1 - v)) * (1 + .26 * sin(v * PI * 1.29))
-    const z = 2.79 + 1.74 * v + 1.86 * taper * sin(a)
+    // Embed the root under the temples, then open the cup outwards. The
+    // rotation leaves the moving ear tip on the same skull landmark.
+    const root = (1 - v) ** 10
+    const taper = sqrt(max(0, 1 - v)) * (1 + .15 * sin(v * PI * 1.2) - .39 * root)
     const cup = max(0, cos(a))
-    const fold = .53 * cup * gauss((v - .31 - .09 * sin(a * 3)) / .073)
-    const x = -.62 - .39 * v + v * flick + taper * (1.45 * cos(a) - 1.48 * cup ** 4 - .27 * sin(a) + fold)
-    return shift(h, x, 1.49 + 4.95 * v + .18 * taper * sin(a), side * z)
+    const fold = .49 * cup * gauss((v - .31 - .09 * sin(a * 3)) / .081)
+    const depth = 1.34 * cos(a) - 1.27 * cup ** 4 + fold
+    const x = -.62 - .39 * v + v * flick + taper * (.9 * depth - .81 * sin(a))
+    const z = 2.79 + 1.74 * v + taper * (.435 * depth + 1.67 * sin(a))
+    return shift(h, x, 1.49 + 4.95 * v - .39 * root + .18 * taper * sin(a), side * z)
   }
   let last: SkinPoint[] = []
   for (let j = 0; j <= rows; ++j) {
     const row: SkinPoint[] = [], v = j / rows
     for (let i = 0; i < cols; ++i) {
       const a = i * PI * 2 / cols, p = local(v, a)
-      const n = unit(cos(a), .24, side * (sin(a) - 1.96 * sin(a) * max(0, cos(a)) ** 2))
+      const lateral = sin(a) * (1 - 1.96 * max(0, cos(a)) ** 2)
+      const n = unit(.9 * cos(a) - .435 * lateral, .24, side * (.435 * cos(a) + .9 * lateral))
       const front = clamp((cos(a) - .38) * 3.7) * clamp((.98 - v) * 13)
       const valley = gauss((v - .338 - .092 * sin(a * 3)) / .085)
       const skin = .04 + .8 * v + .28 * abs(sin(a)) - .24 * valley + .071 * noise(sin(a) * 10, v * 18)
@@ -282,20 +304,21 @@ function feelers(s: Skin, head: Point, side: number) {
   const { study, plate } = s
   for (let i = 0; i < 16; ++i) {
     const brow = i >= 12, row = i % 4, col = Math.floor(i / 4)
-    const z = brow ? 1.29 + .31 * row : 1.15 + col * .36 + .093 * sin(i * 2.3)
-    const y = brow ? 1.68 + .12 * row : -1.34 - row * .231 - .06 * col + .054 * sin(i * 4)
+    const z = brow ? 1.29 + .31 * row : 1.09 + col * .364 + .098 * sin(i * 2.3)
+    const y = brow ? 1.68 + .12 * row : -1.38 - row * .211 - .08 * col + .047 * sin(i * 4)
     const root = shift(head, muzzle(y, z) + .021, y, side * z)
-    if (!brow) s.oval(root, .038, .062, .095, tint(study.coat.ink, 0xe3c197, .34), 0, 8)
-    const length = (brow ? 3.25 : 6.93) - .31 * row + 1.11 * grain(i, 5 * side)
+    if (!brow) s.oval(root, .027, .049, .086, tint(study.coat.ink, 0xe3c197, .55), 0, 8)
+    const length = (brow ? 2.83 : 6.32) - .24 * row + 1.15 * grain(i, 5 * side)
+    const opacity = (brow ? .31 : .46) * (.45 + .55 * study.light) * (.62 + .38 * clamp(plate.scale / 26))
     const flick = sin(study.time * 2.4 + .14 * i) * .12
     let last = plate.project(root)
     for (let j = 1; j <= 14; ++j) {
       const u = j / 14, t = u * length
-      const p = shift(root, t * (brow ? .34 : .48 - col * .18 + flick - .43 * u - study.wind * u * .22),
-        t * (brow ? .89 - u * .24 : .23 - row * .114 - u * (.29 + .14 * cos(i)) + .052 * grain(i, side)),
+      const p = shift(root, t * (brow ? .34 : .43 - col * .2 + flick - .52 * u - study.wind * u * .22),
+        t * (brow ? .89 - u * .24 : .137 - row * .111 - u * (.227 + .101 * cos(i)) + .073 * grain(i, side)),
         side * t * (brow ? .27 + row * .18 : .91))
       const v = plate.project(p)
-      plate.line(last, v, i % 5 ? 0xfff4dc : 0x806d5a, (brow ? .45 : .64) * (1 - .84 * u), max(1, plate.scale * .021 * (1 - u)))
+      plate.line(last, v, i % 5 ? 0xfff4dc : 0x806d5a, opacity * (1 - .84 * u), max(1, plate.scale * .017 * (1 - u)))
       last = v
     }
   }

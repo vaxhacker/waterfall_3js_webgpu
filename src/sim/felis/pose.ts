@@ -1,3 +1,5 @@
+import type { Build } from './conformation'
+
 // Adult study rig, centimetres. +X towards nose, +Y up, +Z on the cat's right.
 // Camera follows the body. Add travel to x for world-space ground contacts.
 export type Point = { x: number, y: number, z: number }
@@ -42,18 +44,18 @@ export function scentAt(time: number, period: number) {
   return amount * (.91 - .09 * Math.cos(turn * t * 5))
 }
 
-export function catPose(time: number, action: Action, look = 0, lower = 0, carry = 0, nod = 0) {
+export function catPose(time: number, action: Action, look = 0, lower = 0, carry = 0, nod = 0, build: Build = {}) {
   const stalk = action === 'Stalk', moving = action !== 'Stand'
   const period = stalk ? 1.22 : cycle
-  const pace = moving ? time / period : 0, distance = stalk ? 22 : moving ? stride : 0
+  const pace = moving ? time / period : 0, distance = moving ? (stalk ? 22 : stride) + (build.stride ?? 0) : 0
   const wave = (offset: number) => moving ? Math.sin(turn * (pace + offset)) : 0
   const bob = moving ? .4 * Math.cos(turn * (2 * pace - .052)) : 0
   const dip = stalk ? 4.3 : 0
   // The loaded shoulder sinks while the pelvis stays high. Compensate
   // most of that excursion at the poll until the end of weight transfer.
   const yieldAtShoulder = moving ? 1.98 * (.5 - .5 * Math.cos(turn * (2 * pace - .14))) ** 2 : 0
-  const rib = point(7, 20.7 + bob - dip - yieldAtShoulder, .48 * wave(-.25))
-  const hip = point(-13.74, 22.65 - bob - dip * .76, .58 * wave(-.03))
+  const rib = point(7, 20.7 + (build.shoulder ?? 0) + bob - dip - yieldAtShoulder, .48 * wave(-.25))
+  const hip = point(-13.74 - (build.length ?? 0), 22.65 + (build.croup ?? 0) - bob - dip * .76, .58 * wave(-.03))
   const breath = Math.sin(time * 2.9) * .12
   // Sweep the atlas about the base of the neck. The head has its own
   // rotation here, independent of the lateral turn and the back's bob.
@@ -62,12 +64,13 @@ export function catPose(time: number, action: Action, look = 0, lower = 0, carry
   // The nose stays nearly level through forepaw touchdown. Let the
   // head settle onto the supporting limb a little later than the ribs.
   const settle = moving ? .47 * (.5 + .5 * Math.cos(turn * (2 * pace - .59))) ** 10 : 0
-  const head = shift(rib, 7.2 + 8.06 * Math.cos(neck),
+  const head = shift(rib, 7.2 + (build.neck ?? 0) + 8.06 * Math.cos(neck),
     .4 + 8.06 * Math.sin(neck) + breath - settle + 1.01 * yieldAtShoulder, .31 * wave(-.17))
   const pitch = nod * Math.PI / 180 + Math.max(0, lower) * (.23 + .39 * lower) +
     (moving ? -.025 * Math.cos(strideAngle - 2.58) - .009 * wave(.27) : 0)
   const legs = sides.flatMap(side => [false, true].map(front => {
-    const phase = pace - (side < 0 ? .5 : 0) - (front ? .206 : 0)
+    const adjustment = build.legs?.[(side < 0 ? 2 : 0) + Number(front)]
+    const phase = pace - (side < 0 ? .5 : 0) - (front ? .206 + (build.lag ?? 0) : 0) + (adjustment?.timing ?? 0)
     const u = phase - Math.floor(phase)
     const duty = (front ? .64 : .60) + (stalk ? .09 : 0)
     const s = moving ? Math.max(0, (u - duty) / (1 - duty)) : 0
@@ -78,38 +81,92 @@ export function catPose(time: number, action: Action, look = 0, lower = 0, carry
     const arc = s + (front ? .38 : -.11) * s * (1 - s)
     const lift = 16 * (arc * (1 - arc)) ** 2
     const fold = lift * (1 - s) * (front ? 1.44 : .86)
-    const roll = fold + (front ? .28 : -.21) * lift * s
+    // The phalanges trail during recovery. Turn the heel over the toes
+    // shortly after toe-off, then spread and extend before landing.
+    const recovery = Math.sin(Math.PI * Math.min(1, s / (front ? .69 : .67))) ** 2
+    const roll = front ? fold + .69 * lift * s + 1.13 * recovery
+      : fold + 1.33 * recovery - .15 * lift * s
     const step = distance * (duty / 2 - u + glide)
     const load = s ? 0 : moving ? Math.sin(Math.PI * u / duty) : .7
-    const foot = point((front ? 11.3 : -16.48) + step, 1.15 + lift * (stalk ? 1.86 : front ? 3.22 : 2.85), side * (moving ? (front ? 1.59 : 1.51) + .61 * lift : 2.9))
+    // A brief heel lift lets the hind toes clear the ground while the
+    // hock is still behind the body. Zero velocity at either end.
+    const release = front ? 0 : .48 * Math.sin(Math.PI * Math.min(1, s / .28)) ** 2
+    const height = release + Math.max(1.64 * Math.sin(roll) - .27 * (1 - Math.cos(roll)),
+      lift * Math.max(1.1, (stalk ? 1.86 : front ? 3.22 : 2.85) + (build.lift ?? 0)))
+    const track = (moving ? (front ? 1.59 : 1.51) + .61 * lift : 2.9) + (build.track ?? 0)
+    const foot = point((front ? 11.3 : hip.x - 2.74) + step + (adjustment?.offset ?? 0),
+      1.15 + height, side * Math.max(1.32, track))
     // The hock passes over the toes during push-off. The heel comes
     // forward, then folds back as the leg clears the ground.
     const push = moving && !front ? Math.max(0, 1 - ((u - duty + .026) / .166) ** 2) ** 2 : 0
-    const angle = front ? .08 + step * .033 - fold * .87 + .33 * lift * s
-      : .53 + step * .033 + lift * .32 - .48 * push
-    const length = front ? 2.61 : 6
+    const swing = front ? .08 + step * .042 - fold * 1.04 + .64 * lift * s
+      : .53 + step * .033 + lift * (.32 - .76 * (1 - s)) - .48 * push
+    // A heel may pass its toes at push-off. Blend out that freedom as
+    // the limb returns under load, including during fitted playback.
+    const flex = adjustment?.flex ?? 0
+    const toeOff = Math.max(0, 1 - ((u - duty + .019) / .17) ** 2) ** 2
+    const trail = Math.min(0, flex) * recovery * (1 - s)
+    const angle = Math.max(front ? -1.05 : .035 - .91 * toeOff + trail, Math.min(1.26, swing + flex))
+    const bone = 1 + (build.limb ?? 0)
+    const length = (front ? 2.61 : 6) * bone
     const ankle = shift(foot, -length * Math.sin(angle), length * Math.cos(angle))
     const socket = front
       ? shift(rib, 4.58 + step * .39, -.95 - load * .34 - .024 * step * step, side * 3.14)
       : shift(hip, -1 + step * .16, .55 - load * .32 - .012 * step * step, side * 3.05)
-    if (front && action === 'Walk') socket.y = foot.y + Math.sqrt(reach(u) ** 2 - (foot.x - socket.x) ** 2)
-    const joint = front ? hinge(socket, ankle, 9.28, 9.47, -1) : hinge(socket, ankle, 9.8, 11.1, 1)
+    socket.x += adjustment?.socket ?? 0
+    if (front && action === 'Walk') {
+      const span = reach(u) * bone
+      const y = foot.y + Math.sqrt(Math.max(0, span ** 2 - (foot.x - socket.x) ** 2))
+      socket.y = y + (build.shoulder ?? 0) * .62 + (build.blade ?? 0)
+    }
+    // Keep each bone rigid even at full extension. The shoulder glides
+    // over the ribs and the pelvis follows the load instead of pulling the
+    // supporting paw off its fixed point on the ground.
+    const upper = (front ? 9.28 : 9.8) * bone, lower = (front ? 9.47 : 11.1) * bone
+    socket.y = Math.max(ankle.y + 1.9, socket.y)
+    const d = Math.hypot(socket.x - ankle.x, socket.y - ankle.y, socket.z - ankle.z)
+    if (d > upper + lower) Object.assign(socket, between(ankle, socket, (upper + lower - .0001) / d))
+    const joint = hinge(socket, ankle, upper, lower, front ? -1 : 1)
     const dx = -2.8 - step * .15, dy = 4.9 + load * .52 - lift * .5 - Math.max(0, socket.y - rib.y + .48) * .74
     const k = 5.77 / Math.hypot(dx, dy, .4)
     const blade = shift(socket, dx * k, dy * k, side * .4 * k)
     return { front, side, foot, ankle, joint, socket, blade, planted: !s, load, lift, roll, phase: u }
   }))
   const tail = [shift(hip, -4, 1.6)]
+  let restHeight = 0, tailRise = 0
   for (let i = 1; i <= 22; ++i) {
     const u = i / 22
+    if (build.tail) {
+      const j = (i - 1) * 3, a = build.tail[j]!, b = build.tail[j + 1]!, c = build.tail[j + 2]!
+      const delta = time - (build.reference ?? 0)
+      const sweep = .17 * u * Math.sin(2.7 * delta), bend = carry * (.93 - .41 * u) + .07 * u * Math.sin(3.9 * delta)
+      const lift = carry * (.93 - .41 * u)
+      restHeight += b * Math.cos(lift) - a * Math.sin(lift)
+      tailRise = Math.max(tailRise, restHeight)
+      const x = a * Math.cos(bend) + b * Math.sin(bend)
+      const dy = b * Math.cos(bend) - a * Math.sin(bend)
+      const base = tail[i - 1]!
+      const y = Math.max(.95 - base.y, dy)
+      // Once the tail touches the floor, deflect the remaining length along it.
+      const flat = Math.hypot(x, c)
+      const radius = Math.sqrt(Math.max(0, flat * flat + dy * dy - y * y))
+      const direction = Math.atan2(c, x || -1e-9) + sweep
+      tail.push(shift(base, radius * Math.cos(direction), y, radius * Math.sin(direction)))
+      continue
+    }
     const pitch = carry * (.93 - .41 * u) + (stalk ? -.86 : moving ? -.37 : .33) + (moving ? 1.54 : 1.93) * u +
       .23 * Math.sin(4 * u - time * 1.8) - .095 - Math.max(0, u - .78) ** 2 * 8
     const yaw = .58 * Math.sin(4 * u - time * 1.89) * u - .31 * u
     tail.push(shift(tail[i - 1]!, -1.34 * Math.cos(pitch) * Math.cos(yaw),
       1.34 * Math.sin(pitch), 1.34 * Math.cos(pitch) * Math.sin(yaw)))
   }
+  // Surface of the brisket moves with the reaching shoulder. A lifted
+  // head draws the front of the chest up and away from the forelimbs.
+  const reachX = Math.max(legs[1]!.socket.x, legs[3]!.socket.x) - rib.x - 4.58
+  const brisket = shift(rib, 7.98 + .34 * reachX + 1.42 * Math.sin(neck),
+    -6.31 + 2.69 * Math.sin(neck))
   const angle = look * Math.PI / 180
-  return { time, action, rib, hip, head, legs, tail, breath, travel: pace * distance,
+  return { time, action, brisket, tailRise, skull: headScale * (1 + (build.head ?? 0)), belly: build.belly ?? 0, rib, hip, head, legs, tail, breath, travel: pace * distance,
     carry, lower, pitch, nodCos: Math.cos(pitch), nodSin: Math.sin(pitch),
     turnCos: Math.cos(angle), turnSin: Math.sin(angle) }
 }
@@ -131,8 +188,8 @@ export function headDirection(cat: Cat, x: number, y: number, z: number) {
     forward * cat.turnSin + z * cat.turnCos)
 }
 export function headPoint(cat: Cat, p: Point) {
-  const { head } = cat
-  const v = headDirection(cat, (p.x - head.x) * headScale + 3.8, (p.y - head.y) * headScale,
-    (p.z - head.z) * headScale)
+  const { head, skull } = cat
+  const v = headDirection(cat, (p.x - head.x) * skull + 3.8, (p.y - head.y) * skull,
+    (p.z - head.z) * skull)
   return shift(head, v.x - 3.8, v.y, v.z)
 }

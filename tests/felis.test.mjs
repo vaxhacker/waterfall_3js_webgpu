@@ -4,7 +4,7 @@ import { build } from 'esbuild'
 
 const { outputFiles: [file] } = await build({
   stdin: {
-    contents: ['sim/felis/pose', 'sim/felis/coat', 'sim/felis/fibre', 'ui/felis/portrait',
+    contents: ['sim/felis/conformation', 'sim/felis/pose', 'sim/felis/coat', 'sim/felis/fibre', 'ui/felis/portrait',
       'ui/felis/plate', 'ui/felis/skin', 'ui/felis/specimen'].map(path => `export * from './src/${path}'`).join('\n'),
     resolveDir: process.cwd(),
   },
@@ -205,4 +205,50 @@ test('isolating the projected body removes the matte and leaves the subject', ()
   assert.equal(plate.pixels[4 * 54 + 3], 255)
   assert.equal(plate.pixels[4 * 21 + 3], 0)
   assert.equal(plate.pixels[3], 0)
+})
+
+test('photo parameters are finite and bounded when read from an offline link', () => {
+  assert.equal(m.readBuild('not json'), undefined)
+  assert.equal(m.readBuild('null'), undefined)
+  const build = m.readBuild(JSON.stringify({
+    length: 90, limb: -9, tail: Array(66).fill(0), legs: [{ flex: 4, offset: '5' }, null, {}, {}, {}],
+  }))
+  assert.equal(build.length, m.limits.length)
+  assert.equal(build.limb, -m.limits.limb)
+  assert.equal(build.tail, undefined)
+  assert.equal(build.legs.length, 4)
+  assert.deepEqual(build.legs[0], { flex: m.limbLimits.flex })
+})
+
+test('photo proportions and timing preserve bone lengths, pad contacts and tail length', () => {
+  const build = m.readBuild(JSON.stringify({
+    length: 3, croup: -2, limb: -.13, stride: 4, lag: .12, shoulder: -2, head: .15,
+    legs: [{ timing: .034, flex: -.64 }, { offset: 2, socket: -1.45 }, { timing: -.03 }, {}],
+    tail: Array.from({ length: 22 }, () => [-.6, -1, .3]).flat(),
+  }))
+  let previous
+  for (let i = 0; i <= 450; i++) {
+    const cat = m.catPose(i * .002, 'Walk', 46, .32, -.5, 12, build)
+    for (let k = 1; k <= 22; k++) {
+      close(distance(cat.tail[k], cat.tail[k - 1]), Math.hypot(.6, 1, .3))
+      assert.ok(cat.tail[k].y >= .95 - 1e-9)
+    }
+    for (const [j, l] of cat.legs.entries()) {
+      close(distance(l.socket, l.joint), .87 * (l.front ? 9.28 : 9.8))
+      close(distance(l.joint, l.ankle), .87 * (l.front ? 9.47 : 11.1))
+      close(distance(l.ankle, l.foot), .87 * (l.front ? 2.61 : 6))
+      assert.ok(m.toeAt(l, 1).y >= .77)
+      if (l.planted && previous?.legs[j].planted) {
+        close(l.foot.x + cat.travel, previous.legs[j].foot.x + previous.travel)
+      }
+    }
+    previous = cat
+  }
+})
+
+test('a rear paw trails the heel in early recovery and opens before landing', () => {
+  const leg = u => m.catPose(u * m.cycle, 'Walk').legs[0]
+  assert.ok(m.toeAt(leg(.73), 1).x < leg(.73).foot.x)
+  assert.ok(m.toeAt(leg(.95), 1).x > leg(.95).foot.x)
+  close(leg(0).roll, 0)
 })

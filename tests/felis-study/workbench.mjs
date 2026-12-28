@@ -1,5 +1,5 @@
 import { angle, anchors, length, rad, registered, search } from './fit.mjs'
-import { layer, nearestBoundary } from './layer.mjs'
+import { ground, layer, nearestBoundary } from './layer.mjs'
 // Everything stays local. Photos are decoded by the browser only for the
 // current reference and nearby thumbnails. Never sample the source image.
 const $ = id => document.getElementById(id)
@@ -86,7 +86,7 @@ const labels = k => {
   if (!k) return '—'
   if (k.startsWith('edge')) return 'Edge ' + k.slice(4)
   let name = k.replace(/([A-Z])/g, ' $1').toLowerCase()
-  if (row.split && /eye|shoulder|elbow|pad|hip|knee/.test(name)) {
+  if (row.split && /eye|shoulder|elbow|pad|hip|knee|toe|wrist|hock/.test(name)) {
     const left = name.startsWith('far ') === (row.flip === 1)
     name = (left ? 'L ' : 'R ') + name.replace(/^far /, '')
   }
@@ -132,7 +132,7 @@ function fitPhoto(auto = false) {
   const [x, y, w, h] = row.box
   zoom = 1
   pan = [x + w / 2, y + h / 2]
-  if (auto && row.group === 'Profiles') {
+  if (auto && (row.group === 'Profiles' || (row.split && row.fit))) {
     const xx = keys.map(k => row.marks[k][0]),
       yy = keys.map(k => row.marks[k][1])
     const left = Math.min(...xx),
@@ -140,7 +140,14 @@ function fitPhoto(auto = false) {
       top = Math.min(...yy),
       bottom = Math.max(...yy)
     pan = [(left + right) / 2, (top + bottom) / 2]
-    zoom = Math.max(1, Math.min(w / (right - left), h / (bottom - top)) * 0.89)
+    const size = Math.min(canvas.clientWidth / w, canvas.clientHeight / h)
+    const margin = row.split ? 0.72 : 0.88
+    if (size)
+      zoom = clamp(
+        (Math.min(canvas.clientWidth / (right - left), canvas.clientHeight / (bottom - top)) * margin) / size,
+        1,
+        10,
+      )
   }
   $('zoom').value = String(zoom)
   draw()
@@ -199,6 +206,7 @@ function show(i) {
   $('hover').hidden = true
   $('transport').hidden = !row.track
   $('comparison').hidden = !row.fit
+  $('compareBar').hidden = !row.fit
   $('noFit').hidden = !!row.fit
   $('refit').hidden = !saved
   $('rim').disabled = !row.marks.edge001
@@ -284,8 +292,8 @@ function updateFit(value) {
     for (const [name, key, min, max, unit] of [
       ['Phase', 'phase', 0, 100, '%'],
       ['Neck drop', 'lower', -75, 100, '%'],
-      ['Pitch trim', 'nod', -20, 45, '°'],
-      ['Head turn', 'turn', -45, 45, '°'],
+      ['Pitch trim', 'nod', -32, 48, '°'],
+      ['Head turn', 'turn', -110, 110, '°'],
       ['Tail', 'carry', -100, 100, '%'],
     ]) {
       const label = document.createElement('label'),
@@ -303,18 +311,20 @@ function updateFit(value) {
       tick(slider, () => {
         fit[key] = Number(slider.value) / (unit === '%' ? 100 : 1)
         out.textContent = slider.value + unit
-        if (!$('mix').valueAsNumber) $('mix').value = 45
+        if (!paired && !$('mix').valueAsNumber) $('mix').value = 45
         poseChange()
       })
     }
   poseChange()
 }
+let paired = true
 let rendered,
   requested = false
 function poseChange() {
   model = fit ? registered(fit) : {}
   if (
     row.boundary &&
+    fit &&
     $('mode').value === 'fit' &&
     $('layer').value === 'Coat' &&
     ['phase', 'turn', 'lower', 'nod', 'carry'].every(k => fit[k] === row.fit[k]) &&
@@ -349,11 +359,15 @@ function refresh() {
     const params = new URLSearchParams({
       action: fit.action,
       view: $('layer').value,
-      coat: row.track || row.id.startsWith('step') ? '52' : '4',
+      coat: row.coat ?? 4,
+      groom: row.groom ?? 0.88,
+      light: row.light ?? 0.85,
+      flip: fit.flip,
     })
     for (const key of ['phase', 'nod', 'lower', 'turn', 'yaw', 'tilt', 'carry']) params.set(key, fit[key])
+    if (fit.build) params.set('build', JSON.stringify(fit.build))
     $('openPose').href = 'FELIS.html#' + params
-    put('openPose', fit.flip === -1 ? 'Animate facing right ↗' : 'Animate this pose ↗')
+    put('openPose', 'Animate this pose ↗')
     let diff = 0,
       sum = 0,
       max = -1,
@@ -404,7 +418,7 @@ function renderLayer() {
   image.width = plate.width
   image.height = plate.height
   image.getContext('2d').putImageData(new ImageData(plate.pixels, plate.width, plate.height), 0, 0)
-  rendered = { image, origin, size }
+  rendered = { image, origin, size, shadows: result.shadows }
 }
 
 const screen = ([x, y]) => [width / 2 + (x - pan[0]) * scale, height / 2 + (y - pan[1]) * scale]
@@ -459,6 +473,9 @@ function ruler(a, b, value, color) {
 }
 function draw() {
   if (!row || $('layout').hidden) return
+  const pair = paired && !!fit
+  $('pairStage').classList.toggle('duo', pair)
+  $('modelPane').hidden = !pair
   width = canvas.clientWidth
   height = canvas.clientHeight
   if (!width || !height) return
@@ -478,12 +495,29 @@ function draw() {
   const mix = $('mix').valueAsNumber
   put('mixVal', mix + '%')
   put('swap', mix ? 'Photo only' : 'Show model')
-  if (mix && fit) {
+  const current = pair ? 'pair' : !mix ? 'photo' : mix === 100 ? 'model' : 'overlay'
+  for (const id of ['pair', 'photo', 'model', 'overlay'])
+    $(id).setAttribute('aria-pressed', String(current === id))
+  if (pair) {
+    const pane = $('modelCanvas')
+    if (pane.width !== w || pane.height !== h) {
+      pane.width = w
+      pane.height = h
+    }
+    const other = pane.getContext('2d')
+    other.setTransform(ratio, 0, 0, ratio, 0, 0)
+    other.fillStyle = ink
+    other.fillRect(0, 0, width, height)
+    other.fillStyle =
+      $('layer').value !== 'Coat' ? '#202d32' : row.track ? '#c3b9a5' : row.split ? '#536168' : '#f6f7f9'
+    other.fillRect(...base, bw * scale, bh * scale)
+  }
+  if ((mix || pair || checked('gaps')) && fit) {
     if (!rendered && !requested) {
       requested = true
       requestAnimationFrame(() => {
         requested = false
-        if (fit && !rendered && $('mix').valueAsNumber) {
+        if (fit && !rendered && (paired || checked('gaps') || $('mix').valueAsNumber)) {
           renderLayer()
           draw()
         }
@@ -491,14 +525,19 @@ function draw() {
     }
     if (rendered) {
       const { image, origin, size } = rendered
-      ctx.save()
-      ctx.globalAlpha = mix / 100
-      ctx.fillStyle = ink
-      ctx.fillRect(0, 0, width, height)
-      ctx.translate(...screen([fit.x, fit.y]))
-      ctx.scale(size * scale * fit.flip, size * scale)
-      ctx.drawImage(image, -origin.x, -origin.y)
-      ctx.restore()
+      const target = pair ? $('modelCanvas').getContext('2d') : ctx
+      target.save()
+      if (!pair) {
+        target.globalAlpha = mix / 100
+        target.fillStyle = ink
+        target.fillRect(0, 0, width, height)
+      }
+      target.translate(...screen([fit.x, fit.y]))
+      target.scale(size * scale * fit.flip, size * scale)
+      target.translate(-origin.x, -origin.y)
+      if (pair) ground(target, rendered)
+      target.drawImage(image, 0, 0)
+      target.restore()
     }
   }
   const pts = Object.fromEntries(keys.map(k => [k, screen(row.marks[k])]))
@@ -612,6 +651,10 @@ function draw() {
       if (checked('names') && p[0] > 0 && p[0] < width && p[1] > 0 && p[1] < height)
         text(p, labels(k), estimate ? gold : mint, 5, k.startsWith('far') ? 13 : -12)
     }
+  if (!checked('rulers') && !checked('circle') && !checked('names')) {
+    if (hover && pts[hover]) dot(pts[hover], 6, pink)
+    return
+  }
   ruler(a, b, ab / scale, gold)
   ruler(b, c, bc / scale, mint)
   if (ab > 4 && bc > 4) {
@@ -729,6 +772,7 @@ function bound(p) {
 }
 function choose(k) {
   if (!k) return
+  $('rulers').checked = true
   $(trio[slot]).value = k
   slot = (slot + 1) % 3
   $('preset').value = 'Custom'
@@ -754,7 +798,10 @@ canvas.onpointerdown = e => {
     choose(name)
   } else if (tool === 'Measure') choose(k)
   else if (k || tool === 'Pan') {
-    if (tool === 'Move point') addHistory()
+    if (tool === 'Move point') {
+      $('points').checked = true
+      addHistory()
+    }
     canvas.setPointerCapture(e.pointerId)
     drag = { p, k, pan, tool }
   }
@@ -818,6 +865,7 @@ $('undo').onclick = () => {
   show(index)
 }
 $('reset').onclick = () => {
+  paired = true
   edits.delete(row.id)
   $('mix').value = 0
   $('tool').selectedIndex = 0
@@ -842,20 +890,46 @@ $('refit').onclick = () => {
 $('mode').onchange = () => updateFit(row[$('mode').value])
 $('layer').onchange = () => {
   rendered = undefined
-  if (!$('mix').valueAsNumber) $('mix').value = 70
+  if (!paired && !$('mix').valueAsNumber) $('mix').value = 70
   refresh()
 }
+for (const [id, amount] of [
+  ['pair', 0],
+  ['photo', 0],
+  ['overlay', 48],
+  ['model', 100],
+]) {
+  $(id).onclick = () => {
+    paired = id === 'pair'
+    $('mix').value = amount
+    draw()
+    if (zoom <= 1.01) fitPhoto(true)
+  }
+}
+$('modelCanvas').onclick = () => $('model').click()
+$('modelCanvas').onwheel = e => {
+  e.preventDefault()
+  const bounds = $('modelCanvas').getBoundingClientRect()
+  magnify(zoom * Math.exp(-0.0017 * e.deltaY), [e.clientX - bounds.left, e.clientY - bounds.top])
+}
 $('swap').onclick = () => {
+  paired = false
   $('mix').value = $('mix').valueAsNumber ? 0 : 100
   draw()
 }
-for (const id of ['points', 'names', 'rim', 'bones', 'mesh', 'circle', 'gaps', 'mix']) tick($(id), draw)
+tick($('mix'), () => {
+  paired = false
+  draw()
+})
+for (const id of ['points', 'names', 'rim', 'bones', 'mesh', 'circle', 'gaps', 'rulers']) tick($(id), draw)
 $('preset').onchange = () => {
+  $('rulers').checked = true
   const keys = preset[$('preset').value]
   if (keys) selectThree(keys)
 }
 for (const id of trio)
   $(id).onchange = () => {
+    $('rulers').checked = true
     $('preset').value = 'Custom'
     refresh()
   }

@@ -1,4 +1,4 @@
-import { clamp, shade, tint } from '../../sim/felis/coat'
+import { clamp, tint } from '../../sim/felis/coat'
 import { headDirection, headPoint, point, type Cat, type Point } from '../../sim/felis/pose'
 
 export type Vertex = Point & { c: number }
@@ -151,13 +151,34 @@ export class Plate {
   }
   finish(pixel: boolean) {
     if (!pixel) return
-    // Indexed 3:3:2 palette. Render the geometry at the selected pixel pitch.
+    // 216 colour cube entries, 24 warm fur tones and 16 cool greys for
+    // the matte. Fixed ramps avoid jumps as the animal moves in frame.
     const p = this.pixels
     for (let i = 0; i < p.length; i += 4) {
-      const color = shade((p[i]! << 16) | (p[i + 1]! << 8) | p[i + 2]!, 1.08)
-      p[i] = round((color >> 16) * 7 / 255) * 255 / 7
-      p[i + 1] = round(((color >> 8) & 255) * 7 / 255) * 255 / 7
-      p[i + 2] = round((color & 255) * 3 / 255) * 255 / 3
+      const r = p[i]!, g = p[i + 1]!, b = p[i + 2]!
+      if (this.depth[i >> 2]! < -90000) {
+        const v = Math.min(15, round(g / 3.5))
+        p[i] = v * 2.42
+        p[i + 1] = v * 3.5
+        p[i + 2] = v * 3.94
+        continue
+      }
+      const rr = round(r / 51) * 51, gg = round(g / 51) * 51, bb = round(b / 51) * 51
+      let red = rr, green = gg, blue = bb
+      if (r > g && g >= b) {
+        const v = Math.min(11, round((r - 39) / 19.5))
+        const warm = Math.max(0, v)
+        const pale = b > .51 * r
+        const x = 39 + 19.5 * warm, y = x * (pale ? .79 : .64), z = x * (pale ? .59 : .34)
+        if ((r-x)**2 + (g-y)**2 + (b-z)**2 < (r-rr)**2 + (g-gg)**2 + (b-bb)**2) {
+          red = x
+          green = y
+          blue = z
+        }
+      }
+      p[i] = red
+      p[i + 1] = green
+      p[i + 2] = blue
     }
   }
 }
