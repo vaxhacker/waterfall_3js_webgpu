@@ -1,6 +1,6 @@
 import { html, nothing } from 'lit'
 import { insertOwners } from '../sim/insert-design'
-import { combVoices, dubModels, echoClocks, echoHeads, echoTime,
+import { combVoices, dubModels, echoHeads, echoTime,
   spaceAdvice, spaceControls, spaceLabels, spaceMix, spacePower, spacePresets, type SpaceEffect, type SpaceKey } from '../sim/space-design'
 import type { Field } from './fields'
 import { MeteredInsert } from './insert-status'
@@ -43,7 +43,7 @@ class SpaceDevice extends MeteredInsert<SpaceKey> {
     if (model !== 2) return dubModels[model]
     const ms = echoTime(s[k.audioEchoTime], s[k.audioEchoClock], s.audioTempo)
     const mode = Math.round(s[k.audioEchoMode])
-    return mode === 11 ? 'Spring only' : echoHeads(mode).map(n => Math.round(ms * n)).join(' / ') + ' ms' + (mode >= 4 ? ' + spring' : '')
+    return mode === 11 ? 'Spring only' : echoHeads(mode).map(n => Math.round(ms * n)).join(' · ') + ' ms' + (mode >= 4 ? ' + spring' : '')
   }
   private recorder() {
     const s = this.settings, k = this.keys
@@ -86,8 +86,7 @@ class SpaceDevice extends MeteredInsert<SpaceKey> {
         ${tape || both ? html`
           ${this.model('audioEchoModel', deckMenu)}
           ${this.model('audioEchoMode', headMenu)}
-          ${this.beatDial(k.audioEchoClock, spaceControls.audioEchoClock[0], echoClocks,
-            echoTime(s[k.audioEchoTime], s[k.audioEchoClock], s.audioTempo))}` : nothing}
+          ${this.beatStrip(k.audioEchoClock, spaceControls.audioEchoClock[0])}` : nothing}
       </div>
       <space-pad .scene=${this.editVisit} .track=${this.track} .effect=${id} .settings=${this.base ?? s} .live=${s}
         .sample=${this.sample} .active=${this.active}></space-pad>

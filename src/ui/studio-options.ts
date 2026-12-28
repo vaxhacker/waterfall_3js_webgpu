@@ -4,28 +4,59 @@ import {
   clocks, converterBanks, converterFilters, filterPositions, filterTypes, noiseTypes, quantizers, valvePositions,
 } from '../sim/converter-design'
 import { coilNames } from '../sim/echo-reel-design'
-import { echoTimes, flightModes } from '../sim/flight-design'
+import { echoBeats, flightModes } from '../sim/flight-design'
 import { sweepLengths } from '../sim/fumarole-design'
-import { tapGrids } from '../sim/multitap-design'
-import { scriptureNoteNames } from '../sim/scripture-design'
-import { insertOwners, type DeviceKey } from '../sim/insert-design'
-import type { Parameter } from '../sim/settings'
-import { combVoices, dubModels, echoClocks, echoModels, echoModes } from '../sim/space-design'
+import { gridBeats } from '../sim/multitap-design'
+import { echoTime as returnTime } from '../sim/return-design'
+import { inTime, scriptureCadences, scriptureLandings, scriptureNotes, scriptureTimings, timedEchoes } from '../sim/scripture-design'
+import { deviceKeys, insertOwners, type DeviceKey } from '../sim/insert-design'
+import type { Parameter, Settings } from '../sim/settings'
+import { combVoices, dubModels, echoTime, echoModels, echoModes, spaceControls } from '../sim/space-design'
 import { tapeIds, tapeKey } from '../sim/tape-design'
 import { valveModels } from '../sim/valve-design'
 import { tankNames } from '../sim/vintage-room-design'
+import { beatScale, type BeatScale } from './beat-scale'
 
-export const turnNames = sweepLengths.map(([name]) => name)
-const divisions = new Set<readonly string[]>([turnNames, echoTimes, echoClocks, tapGrids, scriptureNoteNames])
-export const isBeatList = (options: readonly string[]) => divisions.has(options)
+const flight = beatScale(echoBeats)
+const scripture = beatScale(scriptureNotes.map(([, steps]) => steps / 4), 'In ms')
+const ticks = Array.from({ length: 17 }, (_, i) => i / 8)
+const lengths: Partial<Record<Parameter | DeviceKey, BeatScale>> = {
+  audioReturnEchoBeats: beatScale(ticks, 'Offset only'),
+  audioDelayBeats: beatScale(ticks.slice(0, 9), 'Off'),
+  audioReturnEchoGrid: beatScale(gridBeats),
+  audioVentLength: beatScale(sweepLengths.map(([, steps]) => steps / 4)),
+  audioScriptureLeftNote: scripture,
+  audioScriptureRightNote: scripture,
+  audioFlightLeft: flight,
+  audioFlightRight: flight,
+  // At 60 BPM the first head's time in seconds is also its length in beats.
+  audioEchoClock: beatScale(Array.from({ length: spaceControls.audioEchoClock[2] + 1 }, (_, clock) => echoTime(0, clock, 60) / 1000)),
+}
+
+export function studioBeats(key: Parameter) {
+  return lengths[insertOwners.get(key)?.key ?? key]
+}
+
+/** Read the device's clock, including its offset, free time or delay limit. */
+export function beatTime(key: Parameter, scale: BeatScale, s: Settings) {
+  if (key === 'audioReturnEchoBeats') return returnTime(s) * 1000
+  if (scale === scripture) {
+    if (!inTime(s)) return
+    const times = timedEchoes(s)
+    return key === 'audioScriptureLeftNote' ? times.audioScriptureLeft : times.audioScriptureRight
+  }
+  const owner = insertOwners.get(key)
+  if (owner?.key === 'audioEchoClock')
+    return echoTime(s[deviceKeys(owner.id).audioEchoTime], s[key], s.audioTempo)
+  return 60000 * (scale.beats[Math.round(s[key])] ?? 0) / s.audioTempo
+}
 
 /** Indexed audio controls keep their numeric setting and automation routes.
  * Resolve a local strip back to the same options as the device face. */
 const names: Partial<Record<Parameter | DeviceKey, readonly string[]>> = {
-  audioReturnEchoGrid: tapGrids,
-  audioVentLength: turnNames,
-  audioScriptureLeftNote: scriptureNoteNames,
-  audioScriptureRightNote: scriptureNoteNames,
+  audioScriptureTiming: scriptureTimings,
+  audioScriptureCadence: scriptureCadences,
+  audioScriptureLand: scriptureLandings,
   audioConverterClock: clocks,
   audioConverterQuantizer: quantizers,
   audioConverterFilter: filterTypes,
@@ -37,8 +68,6 @@ const names: Partial<Record<Parameter | DeviceKey, readonly string[]>> = {
   audioConverterSockets: valvePositions,
   audioConverterValve: valveModels,
   audioFlightBank: flightModes,
-  audioFlightLeft: echoTimes,
-  audioFlightRight: echoTimes,
   audioFlightValve: valveModels,
   audioWarmBands: ['One band', 'Three bands'],
   audioWarmModel: warmModels,
@@ -48,7 +77,6 @@ const names: Partial<Record<Parameter | DeviceKey, readonly string[]>> = {
   audioTankValve: valveModels,
   audioCombVoice: combVoices,
   audioDubModel: dubModels,
-  audioEchoClock: echoClocks,
   audioEchoMode: echoModes,
   audioEchoModel: echoModels,
   audioEchoRecordValve: valveModels,
@@ -63,7 +91,8 @@ for (const lane of tapeIds) {
 }
 
 export function studioOptions(key: Parameter) {
-  return names[insertOwners.get(key)?.key ?? key]
+  const local = insertOwners.get(key)?.key ?? key
+  return lengths[local]?.names ?? names[local]
 }
 
 export function studioValue(key: string, value: unknown) {

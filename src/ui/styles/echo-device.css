@@ -51,7 +51,7 @@ text { fill: var(--aqua); font-size: 15px; }
 text:last-child { fill: var(--sun); }
 .signal strong { color: var(--aqua); }
 .bank { --columns: 6; }
-.bank :is(beat-dial, flow-slider):nth-child(-n + 2) { --ring: var(--sun); }
+.bank :is(beat-strip, flow-slider):nth-child(-n + 2) { --ring: var(--sun); }
 .bank flow-slider:nth-child(n + 5) { --ring: #aad3ff; }
 @container (width < 712px) {
   .bank { --columns: 3; }

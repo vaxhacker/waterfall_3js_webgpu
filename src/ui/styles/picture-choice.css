@@ -26,7 +26,7 @@ button {
 }
 button > :not(span) { opacity: .62; transition: opacity .16s; }
 button:hover > :not(span) { opacity: .85; }
-button:hover, button:focus-visible { color: var(--choice-on, currentColor); }
+button:hover, button:focus-visible { color: var(--choice-hover,var(--choice-on, currentColor)); }
 /* A name that turns bold may stand out a little, but never breaks. */
 span { white-space: nowrap; }
 [aria-checked='true'] { --picture-ink: var(--choice-picked, currentColor); color: var(--choice-on, currentColor); background: var(--choice-paper, none); box-shadow: var(--choice-frame, none); font-weight: 700; }

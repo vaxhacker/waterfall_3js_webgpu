@@ -11,7 +11,6 @@ import { PanelOutput } from './panel-output'
 import type { Recipe } from './preset-picker'
 import './device-strip'
 import { returnStatus } from './return-status'
-import { thirtySeconds } from './beat-dial'
 import { RackConnection } from './rack-audio'
 import './reverb-scope'
 import { tankNames, tankNotes } from '../sim/vintage-room-design'
@@ -70,7 +69,6 @@ const numerals = [63, 6, 91, 79, 102, 109, 125, 7, 127, 111].map((mask) =>
 // follow several visits. Remember the last blend at each authored address.
 const blends = new WeakMap<object, Map<Field, number>>()
 
-const preDelayNotes = thirtySeconds.slice(0, 9)
 
 export class ReverbDevice extends SettingsPanel {
   static override styles = [...super.styles, styles, chassis]
@@ -295,11 +293,10 @@ export class ReverbDevice extends SettingsPanel {
         </div>
       </section>
       <section class="time" aria-label="Pre-delay">
-        <h3>Pre-delay <span>1/32 at ${Math.round(this.settings.audioTempo)} BPM</span></h3>
+        <h3>Pre-delay <span>${Math.round(this.settings.audioTempo)} BPM</span></h3>
         <div class="pair">
           ${this.knob('audioPredelay', 'Pre-delay')}
-          ${this.beatDial(this.key('audioDelayBeats'), '32nd notes', preDelayNotes,
-            7500 * this.settings[this.key('audioDelayBeats')] / this.settings.audioTempo)}
+          ${this.beatStrip(this.key('audioDelayBeats'), 'Beat delay')}
         </div>
       </section>
       <section aria-label="Tone">

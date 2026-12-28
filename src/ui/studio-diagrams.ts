@@ -4,13 +4,13 @@ import { clocks, converterBanks, converterFilters, filterPositions, filterTypes,
   valvePositions } from '../sim/converter-design'
 import { coilNames } from '../sim/echo-reel-design'
 import { flightModes } from '../sim/flight-design'
-import { scriptureCadences } from '../sim/scripture-design'
+import { scriptureCadences, scriptureLandings, scriptureTimings } from '../sim/scripture-design'
 import { valveModels } from '../sim/valve-design'
 import { tankNames } from '../sim/vintage-room-design'
 import type { FaceChoice } from './face-picker'
+import type { PictureOption } from './picture-choice'
 
-// Illustrations of the choices, not measured responses. The sketches live
-// only inside the list. They never change the size of a closed face.
+// Choice diagrams are schematic. The scopes on each device read live signals.
 type Sketch = readonly [trace: string, reference?: string]
 const flat = 'M5 9H67'
 const low = 'M5 9H28C40 9 43 32 67 32'
@@ -28,6 +28,10 @@ function rhythm(places: number[], answering = false): Sketch {
   return [ticks.join(''), 'M4 19H68M6 26v4M22 26v4M38 26v4M54 26v4']
 }
 const eighths = [0, 2, 4, 6, 8, 10, 12, 14]
+function landing(at: number): Sketch {
+  const x = 7 + at * 20
+  return [`M${x} 14h16v10h-16Z`, 'M7 19h56']
+}
 const diagrams = new Map<readonly string[], readonly Sketch[]>([
   [filterTypes, [
     [flat], [low], ['M5 32C29 32 32 9 44 9H67'],
@@ -71,11 +75,37 @@ const diagrams = new Map<readonly string[], readonly Sketch[]>([
     ['M5 32Q10 6 30 6H43V32H67', 'M5 32H67M43 5V32'],
   ]],
   [coilNames, [[spring], [spring, 'M6 8l5 -4 5 8 5 -8 5 8 5 -8 5 8 5 -8 5 8 5 -8 5 8 5 -8 5 4M6 30l5 -4 5 8 5 -8 5 8 5 -8 5 8 5 -8 5 8 5 -8 5 8 5 -8 5 4']]],
+  [scriptureTimings, [
+    ['M6 20Q12 4 19 19T31 19T40 19T46 19T57 19L66 19'], rhythm([0, 4, 8, 12]),
+  ]],
+  [scriptureLandings, [landing(0), landing(2), landing(1)]],
   [scriptureCadences, [
     rhythm(eighths), rhythm([0, 3, 6, 8, 11, 14]), rhythm(Array.from({ length: 12 }, (_, i) => i * 4 / 3)),
     rhythm([0, 4, 8, 12]), rhythm(eighths, true),
   ]],
 ])
+// Short captions fit directly under each drawing. Keep the full names
+// on the radio buttons for assistive technology and voice control.
+const patterns = new Map<readonly string[], readonly PictureOption[]>()
+for (const [names, labels] of [
+  [scriptureTimings, scriptureTimings],
+  [scriptureLandings, ['First', 'Last', 'Picked']],
+  [scriptureCadences, ['Even', 'Dotted', 'Triplets', 'Slow', 'Reply']],
+] as const) {
+  const traces = diagrams.get(names)
+  if (!traces) continue
+  patterns.set(names, names.map((name, i) => {
+    const [trace, reference] = traces[i] ?? ['']
+    return { id: name, label: labels[i] ?? name, name,
+      picture: html`<svg aria-hidden="true" viewBox="0 0 72 38" fill="none" stroke="currentColor">
+        ${reference ? svg`<path d=${reference} opacity=".55" stroke-width="1.6"/>` : ''}
+        <path d=${trace} stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>`,
+    }
+  }))
+}
+export const rhythmChoices = (names: readonly string[]) => patterns.get(names)
+
 const illustrated = new WeakMap<readonly string[], readonly FaceChoice[]>()
 
 export function studioDiagrams(names: readonly string[]) {

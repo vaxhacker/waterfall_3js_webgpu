@@ -15,7 +15,9 @@ const { outputFiles } = await build({
       export { macroKeys } from './src/sim/macro-dials'
       export { availableEffects } from './src/sim/effect-chains'
       export { channelIds, deviceKeys } from './src/sim/insert-design'
-      export { studioOptions, studioValue } from './src/ui/studio-options'
+      export { studioOptions, studioValue, studioBeats, beatTime } from './src/ui/studio-options'
+      export { beatScale } from './src/ui/beat-scale'
+      export { divisions } from './src/sim/px24'
       export { describeChanges, valueText } from './src/ui/setting-changes'
       export { missingInsert, searchRows } from './src/ui/setting-availability'
       export { editRack } from './src/sim/rack-edit'
@@ -233,8 +235,8 @@ test('rack and Explorer use the same menu on every source, return and Master', (
     assert.equal(m.studioValue(key, list.length), undefined)
   }
   const expected = {
-    audioVentLength: '4 bars', audioEchoClock: '1/16',
-    audioFlightBank: 'Studio', audioFlightValve: '12AX7', audioFlightLeft: '1/8 triplet', audioFlightRight: '1/8 triplet',
+    audioVentLength: '4 bars', audioEchoClock: '4 per beat',
+    audioFlightBank: 'Studio', audioFlightValve: '12AX7', audioFlightLeft: '3 per beat', audioFlightRight: '3 per beat',
     audioConverterValve: '12AX7', audioConverterSockets: 'After', audioTankValve: '12AX7', audioTankModel: 'Clock hall',
     audioWarmValve: '12AX7', audioWarmStock: 'Ferric', audioTapeStock: 'Ferric', audioTapeRecordValve: '12AX7',
     audioTapePlayValve: '12AX7', audioEchoStock: 'Ferric', audioEchoRecordValve: '12AX7',
@@ -252,13 +254,73 @@ test('rack and Explorer use the same menu on every source, return and Master', (
     assert.equal(m.studioValue(prefix + 'Stock', 2), 'High output')
   }
   assert.equal(m.studioValue('audioTankModel', 2), 'Steel plate')
-  assert.equal(m.studioValue('audioReturnEchoGrid', 1), '1/16 T')
-  assert.equal(m.studioValue('audioScriptureLeftNote', 4), '1/8 dotted')
-  assert.equal(m.studioValue('audioScriptureRightNote', 5), '1/4')
+  assert.equal(m.studioValue('audioReturnEchoGrid', 1), '6 per beat')
+  assert.equal(m.studioValue('audioScriptureLeftNote', 4), '4 in 3 beats')
+  assert.equal(m.studioValue('audioScriptureRightNote', 5), '1 beat')
   const key = m.deviceKeys('Falls').audioEchoPlayValve
   const change = m.describeChanges(defaults, { ...defaults, [key]: 2 }, [key]).get(key)
   assert.equal(change.was, 'Original')
   assert.equal(change.now, '12AU7')
+})
+
+test('beat strips get longer to the right, without rewriting the stored order or using fractions', () => {
+  const check = scale => {
+    const { beats, names, position } = scale
+    let last = -1
+    assert.equal(new Set(names).size, beats.length)
+    for (let slot = 0; slot < beats.length; slot++) {
+      const index = position(slot)
+      assert.equal(position(index), slot)
+      assert.ok(beats[index] > last, names[index])
+      assert.doesNotMatch(names[index], /[/⁄¼½¾⅛⅜⅝⅞]/)
+      last = beats[index]
+    }
+  }
+  const mapped = Object.keys(m.controls).filter(key => m.studioBeats(key))
+  for (const key of mapped) {
+    const scale = m.studioBeats(key)
+    check(scale)
+    assert.equal(m.studioOptions(key), scale.names)
+    for (const [i, label] of scale.names.entries()) assert.equal(m.valueText(key, i), label)
+  }
+  check(m.beatScale(m.divisions.map(n => 1 / n)))
+  assert.deepEqual(m.studioOptions('audioReturnEchoGrid'), ['8 per beat','6 per beat','4 per beat'])
+  assert.equal(m.studioOptions('audioReturnEchoBeats').length, 17)
+  assert.equal(m.studioValue('audioReturnEchoBeats', 7), '7 ticks')
+  assert.equal(m.studioValue('audioDelayBeats', 0), 'Off')
+  for (const id of [...m.channelIds, 'Master']) {
+    const keys = m.deviceKeys(id)
+    for (const field of ['audioFlightLeft', 'audioFlightRight', 'audioVentLength', 'audioEchoClock'])
+      assert.ok(mapped.includes(keys[field]), keys[field])
+    assert.equal(m.studioBeats(keys.audioVentLength).position(0), 8)
+  }
+})
+
+test('rhythm readouts follow the right strip, free time, offsets, tempo and the SCRIPTURE limit', () => {
+  const s = { ...m.defaults, audioTempo: 120, audioReturnEchoMs: 10, audioScriptureTiming: 1, audioScriptureLeft: 91 }
+  const ms = (key, value) => m.beatTime(key, m.studioBeats(key), { ...s, [key]: value })
+  const falls = m.deviceKeys('Falls'), master = m.deviceKeys('Master')
+  s[falls.audioEchoTime] = 146
+  s[master.audioEchoTime] = 233
+  assert.equal(ms(falls.audioEchoClock, 0), 146)
+  assert.equal(ms(master.audioEchoClock, 0), 233)
+  assert.equal(ms(falls.audioEchoClock, 4), 375)
+  assert.equal(ms(falls.audioFlightLeft, 3), 375)
+  assert.equal(ms(falls.audioFlightRight, 4), 500)
+  assert.equal(Math.round(ms(falls.audioFlightLeft, 1)), 167)
+  assert.equal(ms(master.audioVentLength, 0), 16000)
+  assert.equal(ms(master.audioVentLength, 8), 125)
+  assert.equal(ms('audioScriptureLeftNote', 0), 91)
+  for (let i = 0; i < 17; i++) {
+    assert.equal(ms('audioReturnEchoBeats', i), Math.max(20, i * 62.5 + 10))
+    if (i <= 8) assert.equal(ms('audioDelayBeats', i), i * 62.5)
+  }
+  s.audioTempo = 40
+  assert.equal(ms('audioScriptureRightNote', 7), 1500)
+  assert.equal(ms('audioReturnEchoGrid', 1), 250)
+  assert.equal(ms(falls.audioEchoClock, 4), 1125)
+  s.audioScriptureTiming = 0
+  assert.equal(ms('audioScriptureRightNote', 7), undefined)
 })
 
 test('a branch keeps its rows until its settings change', () => {
