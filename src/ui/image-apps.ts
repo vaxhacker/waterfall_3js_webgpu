@@ -1,4 +1,3 @@
-import { keysOf, motion } from '../sim/picture-devices'
 import { darkroomKeys } from '../sim/darkroom-programs'
 import { lensKeys } from '../sim/lens'
 import { activeProfile, activeFilter } from '../sim/lens-profiles'
@@ -15,7 +14,7 @@ export const imageApps = [
     id: 'lens',
     group: 'Video',
     element: 'lens-controls',
-    keys: [...lensKeys, ...keysOf(motion)],
+    keys: lensKeys,
     needs: ['scene', 'live', 'running', 'readTime', 'readTargetDistance', 'watchVideo'],
     active: (s) =>
       s.lensMotion || s.lensDrag || s.lensRush || s.lensTwirl ||
