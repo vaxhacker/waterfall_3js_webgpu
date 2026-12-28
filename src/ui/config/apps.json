@@ -968,14 +968,14 @@
     "lore": "The hillside rolls away to reveal a shelf of spare horizons."
   },
   "spectra": {
-    "words": "signal analyzer audio spectrum visualizer visualiser sound waveform spectrogram waterfall frequency stereo phase levels",
+    "words": "signal analyzer audio spectrum visualizer visualiser sound waveform spectrogram waterfall frequency stereo phase levels meters loudness LUFS RMS VU true peak goniometer metra",
     "glyph": "M2 12v3M5 8v10M9 3v18M13 6v13M17 11v4M21 9v9",
     "tags": [
       "audio",
       "visualizer",
       "analysis"
     ],
-    "use": "Choose a signal and inspect its spectrum, waveform and movement.",
+    "use": "Inspect a spectrum or open Meter suite for stereo levels, dynamics and loudness.",
     "lore": "The sound engineer drew a river where the graph paper ended."
   },
   "spheres": {

@@ -12,6 +12,7 @@ import { menuMeter, MenuMeters } from './menu-meters'
 import { choiceIcon } from './spectra-choice'
 import meterStyles from './styles/menu-meters.css'
 import styles from './styles/spectra-scope.css'
+import './meter-suite'
 
 const sourceNames = new Map<MeterId, string>([
   ['Master', 'Master'], ['TapeA', 'Return A'], ['TapeB', 'Return B'],
@@ -44,13 +45,14 @@ export class SpectraScope extends LitElement {
   static override properties = {
     audio: { attribute: false }, settings: { attribute: false },
     playing: { type: Boolean }, audible: { type: Boolean },
-    source: { state: true }, view: { state: true }, palette: { state: true }, held: { state: true },
+    suite: { state: true }, source: { state: true }, view: { state: true }, palette: { state: true }, held: { state: true },
   }
   static override styles = [...foundation, meterStyles, styles]
   declare audio?: Pick<FallsAudio, 'scopeTap' | 'state'>
   declare settings?: Settings
   declare playing: boolean
   declare audible: boolean
+  declare private suite: boolean
   declare private source: MeterId
   declare private view: SpectraView
   declare private palette: SpectraPalette
@@ -81,6 +83,7 @@ export class SpectraScope extends LitElement {
     this.view = 'Waterfall'
     this.palette = 'Jade falls'
     this.held = false
+    this.suite = false
   }
   override connectedCallback() {
     super.connectedCallback()
@@ -108,7 +111,7 @@ export class SpectraScope extends LitElement {
   protected override firstUpdated() {
     this.trace = this.renderRoot.querySelector<HTMLCanvasElement>('.trace')!
     this.status = this.renderRoot.querySelector<HTMLElement>('.state')!
-    this.holdButton = this.renderRoot.querySelector('button')!
+    this.holdButton = this.renderRoot.querySelector('.controls button')!
     this.metrics = [...this.renderRoot.querySelectorAll<HTMLElement>('dd b')]
     paintGorge(this.renderRoot.querySelector('.gorge')!, this.renderRoot.querySelector('.banner')!)
     this.watch(this.trace)
@@ -147,7 +150,7 @@ export class SpectraScope extends LitElement {
   private readonly sync = () => {
     const active = this.playing && this.audible && this.audio
     if (!active) this.held = false
-    if (!this.isConnected || !this.visible || document.hidden || this.held || !active) {
+    if (this.suite || !this.isConnected || !this.visible || document.hidden || this.held || !active) {
       this.stop()
       this.paint()
       return
@@ -290,8 +293,12 @@ export class SpectraScope extends LitElement {
       this.view === 'Level history' ? 'Peak · RMS' :
       mid || this.view === 'Waveform' ? 'Time · ms' : 'Frequency · Hz'
     const description = views[this.view] + (this.cartesian ? ' Inspect with the pointer or arrow keys.' : '')
-    return html`<article style=${'--left:' + ink[3] + ';--right:' + ink[4]}>
+    return html`<article ?hidden=${this.suite} style=${'--left:' + ink[3] + ';--right:' + ink[4]}>
       <header>
+        <button class="suite" type="button" title="Levels, stereo history and loudness" @click=${() => {
+          this.held = false
+          this.suite = true
+        }}>Meter suite</button>
         <canvas class="banner" aria-hidden="true"></canvas>
         ${logo}<div><h2>SPECTRASCOPE</h2><span class="state"></span></div>
       </header>
@@ -325,7 +332,12 @@ export class SpectraScope extends LitElement {
         ${['Peak', 'RMS', 'Strongest', 'Correlation'].map((name, i) => html`
           <div data-tip=${levelHelp[i]}><dt>${name}</dt><dd><b>—</b>${['dBFS','dBFS','Hz',''][i]}</dd></div>`)}
       </dl>
-    </article>`
+    </article>
+    ${this.suite ? html`<meter-suite .audio=${this.audio} .source=${this.source} .sources=${sourceNames}
+      .audible=${this.audible} .playing=${this.playing} @spectrum=${(e: CustomEvent<MeterId>) => {
+        this.source = e.detail
+        this.suite = false
+      }}></meter-suite>` : nothing}`
   }
 }
 customElements.define('spectra-scope', SpectraScope)
