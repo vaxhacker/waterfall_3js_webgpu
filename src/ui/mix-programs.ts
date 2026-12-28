@@ -9,6 +9,7 @@ import { resetReturn } from '../sim/return-design'
 import { glueKeys } from '../sim/glue-design'
 import { outputEQDefaults } from '../sim/equalizer'
 import type { Recipe } from './preset-picker'
+import { landscapeEffects } from './landscape-effects'
 import { naturePresets } from '../sim/wildlife'
 
 const notes: Record<keyof typeof environmentPresets, string> = {
@@ -37,6 +38,7 @@ export const soundPrograms:Recipe[] = [
   ...arrangements('Sessions',sessionPresets,sessionNotes),
   ...arrangements('Divine Moment of Truth',divinePresets,divineNotes),
   ...arrangements('Environments',environmentPresets,notes),
+  ...landscapeEffects,
   ...Object.entries(naturePresets).map(([name,patch])=>({name,patch,partial:true,group:'Birds and crickets only',
     description:'Changes bird and cricket voices together. Keeps all other sounds.'})),
   ...Object.entries(mixerPresets).map(([name,patch])=>({name,patch,partial:true,group:'Channel balances only',
