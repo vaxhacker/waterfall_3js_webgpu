@@ -131,7 +131,7 @@ button:focus-visible { outline: 2px solid var(--command-accent); outline-offset:
 .starter button:first-child { color: var(--terminal-highlight); }
 .starter button:first-child:hover { color: white; }
 .starter span { color: var(--command-soft); font-size: 13px; }
-command-prompt { text-shadow: none; margin-top: 12px; scroll-margin-bottom: 4px; }
+command-prompt { margin-top: 8px; scroll-margin-bottom: 4px; }
 /* Below the scroll bar, so neither covers the other. */
 size-grip {
   --grip-shade: var(--terminal-paper);

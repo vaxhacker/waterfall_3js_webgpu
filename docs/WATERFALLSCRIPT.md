@@ -2,7 +2,7 @@
 
 Open **Apps → WaterfallScript**. Type `flow()` at `WS>` and press Enter. The answer includes a slider tied to the current scene. Drag it, or run `flow(17, 4)` to reach 17 m³/s over four seconds. Type `undo()` on a fresh line to go back one scene edit.
 
-The first example puts a button next to a live control in the transcript. Clicking an example fills the prompt. **Enter** or **Run** executes it.
+The first example puts a button next to a live control in the transcript. Clicking an example fills the prompt. Press **Enter** to execute it. On touch screens, **Run** and **New line** appear when you start typing.
 
 ```ts
 column(slider("flow"), button("Surge", () => flow(17)))

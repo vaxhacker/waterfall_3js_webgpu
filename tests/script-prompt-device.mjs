@@ -28,6 +28,16 @@ export async function checkScriptPrompt(page) {
   }
   const caret = (at, end = at) => input.evaluate((el, [at, end]) => { el.focus(); el.setSelectionRange(at, end) }, [at, end])
   try {
+    await input.fill('flow(12)')
+    const prompt = repl.locator('command-prompt')
+    assert.equal(await prompt.getByRole('button').count(), 0, 'no desktop prompt toolbar')
+    assert.ok(await input.evaluate(el => {
+      const label = el.closest('label')
+      return [label, el].every(node => {
+        const style = getComputedStyle(node)
+        return style.borderWidth === '0px' && style.padding === '0px' && style.backgroundColor === 'rgba(0, 0, 0, 0)'
+      }) && label.offsetHeight === el.offsetHeight
+    }), 'the prompt and caret share a plain line of the transcript')
     // First the rest of the word, then what the line needs, then the hint.
     for (const [line, after] of [
       ['function storm() { rain(90', ')}'], ['flow(18)', ''], ['(1 + 3', ')'], ['visc', 'osity'],

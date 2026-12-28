@@ -270,7 +270,7 @@ export class WaterfallScriptListener extends LitElement {
             this.revision++
             this.prompt?.focus()
           }}>×</button>
-          <span>Press Enter or Run to build the panel.</span>
+          <span>Press Enter to build the panel.</span>
         </div>`}
       <command-log .entries=${this.preview ? [] : active.entries} .prompt=${prompt} .draw=${this.draw}
         @script-action=${({ detail }: CustomEvent<Action>) => this.enter(detail.code, detail)}

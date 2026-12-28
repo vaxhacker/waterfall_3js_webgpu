@@ -285,12 +285,9 @@ export class CommandPrompt extends LitElement {
     ${long ? html`<div role="alert">Too long to run. ${value.length} characters exceed the ${inputLimit} limit.</div>` : nothing}
     <match-list .items=${menu?.found.options ?? nothingNext.options} .at=${menu?.at ?? -1} .heading=${menu?.found.loose ? `Nothing starts with “${menu.found.typed}”. Close:` : ''}
       @match-pick=${(e: CustomEvent<number>) => menu && this.choose(menu, e.detail, false)}></match-list>
-    ${this.readonly ? nothing : html`<div class="tools">
-      <button type="button" aria-label="Previous command" ?disabled=${this.back >= this.earlier.length} @click=${() => this.recall(1)}>↑</button>
-      <button type="button" aria-label="Next command" ?disabled=${!this.back} @click=${() => this.recall(-1)}>↓</button>
-      <button type="button" class="break" ?disabled=${value.length >= inputLimit} @click=${this.newLine}>New line</button>
-      <span class="keys">${needed ? 'Ctrl/⌘+Enter runs the whole input' : 'Tab completes · Shift+Enter adds a line'}</span>
-      <button type="button" class="run" ?disabled=${long || !value.trim()} @click=${this.enter}>Run</button>
+    ${this.readonly || !value || !touch() ? nothing : html`<div class="touch">
+      <button type="button" ?disabled=${value.length >= inputLimit} @click=${this.newLine}>New line</button>
+      <button type="button" ?disabled=${long || !value.trim()} @click=${this.enter}>Run</button>
     </div>`}`
   }
 }
