@@ -285,6 +285,9 @@ export function warmKernel(
       Object.assign(levels, goals)
       return
     }
+    // Input and bleed run before the oversampled colour stage advances
+    // its selectors. Latch the desk chosen during silence on frame zero.
+    if (quiet) for (const ear of ears) ear.line.clear()
     quiet = false
     let sum = 0, out = 0
     for (let start = 0; start < frames; start += span) {

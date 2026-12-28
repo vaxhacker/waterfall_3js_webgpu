@@ -73,22 +73,25 @@ export function digitalTape(host: number) {
   // The analog deck never becomes audible during a DAT clock edit.
   return function channel() {
     let a = stream(), b = stream()
-    let current = -1, next = -1, target = -1, warmup = 0, blend = 0
+    let current = -1, next = -1, target = -1, priming = 0, warmup = 0, blend = 0
     const step = 1 / (.008 * host)
+    const history = (delay: number, mode: number) => delay + wing + Math.ceil(2 * host / clocks[mode]!)
     function set(mode: number) {
       target = mode
       if (current < 0) {
         current = mode
         a.set(current)
+        priming = history(a.delay, current)
       }
     }
     function tick(x: number) {
       if (next < 0 && target !== current) {
         next = target
         b.set(next)
-        warmup = b.delay + wing + Math.ceil(2 * host / clocks[next]!)
+        warmup = history(b.delay, next)
       }
       const start = a.tick(x)
+      if (priming) priming--
       if (next < 0) return start
       const end = b.tick(x)
       if (warmup-- > 0) return start
@@ -108,8 +111,8 @@ export function digitalTape(host: number) {
     }
     function clear() {
       current = next = target = -1
-      blend = 0
+      priming = blend = 0
     }
-    return { tick, dry, set, clear }
+    return { tick, dry, set, clear, get ready() { return !priming } }
   }
 }

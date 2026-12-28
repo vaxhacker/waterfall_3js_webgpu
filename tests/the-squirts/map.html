@@ -19,9 +19,9 @@ dl{display:grid;grid-template-columns:1fr 1fr;gap:6px}dd{font:14px monospace;tex
 </style>
 <header><h1>TheSquirts</h1><select id="mode" aria-label="Probe group"><option>Ordinary probes</option><option>Overload only</option></select></header>
 <p>Rows feed columns. Choose a cell for its loudest second-stage output, then inspect any of its seven trials. Each block of six covers one family. Use the arrow keys to move.</p>
-<main><section><div id="cells" aria-label="Ordered pairs"></div><p id="legend"></p><p id="guide"></p></section>
-<aside><small id="position"></small><h2 id="pair"></h2><div id="passes"></div><p id="signal"></p><button id="reverse"></button><dl id="values"></dl><pre id="command"></pre></aside></main>
-<script type="application/json" id="records">/* map-data */</script>
+<main><section aria-label="Ordered pairs"><div id="cells"></div><p id="legend"></p><p id="guide"></p></section>
+<aside><small id="position"></small><h2 id="pair">Device order</h2><div id="passes"></div><p id="signal"></p><button type="button" id="reverse">Reverse order</button><dl id="values"></dl><pre id="command"></pre></aside></main>
+<script type="application/json" id="records">"__PAIR_DATA__"</script>
 <script>
 const el = id => document.getElementById(id)
 const { names, grid, columns, seed } = JSON.parse(el('records').textContent)

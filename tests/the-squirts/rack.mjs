@@ -117,7 +117,7 @@ export async function prepare({ lockControls = false } = {}) {
     room: m.roomNetwork,
   }
 
-  function stage(family, id, rate, seed = 1973) {
+  function stage(family, id, rate, seed = 1973, wetOnly = false) {
     const entry = catalog[family]?.[id - 1]
     if (!entry || !Number.isInteger(id)) throw RangeError(`Unknown stage ${family} #${id}`)
     const base = lockControls ? catalog[family][0] : entry
@@ -137,7 +137,7 @@ export async function prepare({ lockControls = false } = {}) {
     // The two time effects return wet alone. Retain some attack for the next
     // stage, with no limiter or normalization to hide gain or feedback faults.
     const delta = family === 'converter' || family === 'tape' || family === 'glue'
-    const wet = family === 'room' || family === 'echo' ? .56 : 0
+    const wet = family === 'room' || family === 'echo' ? (wetOnly ? 1 : .56) : 0
     if (wet) settings.wet = wet
     function process(l, r, outL, outR, frame = 0) {
       if (family === 'glue') unit.process(s, -1, l, r, outL, outR)
@@ -148,7 +148,7 @@ export async function prepare({ lockControls = false } = {}) {
           outL[i] += l[i]
           outR[i] += r[i]
         }
-      } else if (wet) {
+      } else if (wet && wet !== 1) {
         for (let i = 0; i < l.length; i++) {
           outL[i] = l[i] + wet * (outL[i] - l[i])
           outR[i] = r[i] + wet * (outR[i] - r[i])

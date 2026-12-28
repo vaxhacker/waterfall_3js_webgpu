@@ -91,8 +91,8 @@ export function tapeKernel(rate: number, insert: boolean, seed: number, valve = 
       const cassetteTarget = +!!profile.compander
       if (digitalMix < 0) digitalMix = digitalTarget
       if (cassette < 0) cassette = cassetteTarget
-      dat.set(mode)
-      const wasDigital = digitalMix, wasCassette = cassette
+      if (digitalTarget || digitalMix) dat.set(mode)
+      const wasCassette = cassette
       const resistance = (s.ValveBias ?? 100) / 100, reservoir = (s.ValveSag ?? 60) / 100
       inputValve.set(s.TubePre > 0 ? s.RecordValve : 0, s.TubePre, resistance, reservoir)
       outputValve.set(s.TubePost > 0 ? s.PlayValve : 0, s.TubePost, resistance, reservoir)
@@ -111,7 +111,10 @@ export function tapeKernel(rate: number, insert: boolean, seed: number, valve = 
         const fade = frames[at + 9]!, delay = frames[at + 10]!, center = frames[at + 11]!
         const coercion = memory * 0.048
         const dry = input[j]!
-        digitalMix += Math.max(-transition, Math.min(transition, digitalTarget - digitalMix))
+        // Feed the new head before turning down the old one. Fading
+        // through the empty DAT delay line makes a notch on live swaps.
+        const digitalOut = digitalTarget || digitalMix ? dat.tick(dry) : 0
+        if (!digitalTarget || dat.ready) digitalMix += Math.max(-transition, Math.min(transition, digitalTarget - digitalMix))
         cassette += Math.max(-transition, Math.min(transition, cassetteTarget - cassette))
         const gate = Math.min(1, 12000 * Math.abs(dry))
         activity += (gate - activity) * (gate > activity ? rise : fall)
@@ -193,7 +196,7 @@ export function tapeKernel(rate: number, insert: boolean, seed: number, valve = 
           + 0.5 * odd[(i - 4) & 7]!
         let wet = trim * read(tape, p, delay + 1)
         if (digitalMix) {
-          const pcm = trim * dat.tick(dry)
+          const pcm = trim * digitalOut
           wet = digitalMix === 1 ? pcm : wet + digitalMix * (pcm - wet)
         }
         if (!insert) {
@@ -211,7 +214,7 @@ export function tapeKernel(rate: number, insert: boolean, seed: number, valve = 
         if (digitalMix) aligned += digitalMix * (dat.dry(original, p, mask) - aligned)
         output[j] = fade * (aligned + blend * (wet - aligned) - dry)
       }
-      if (!digitalMix && wasDigital) dat.clear()
+      if (!digitalMix && !digitalTarget) dat.clear()
       if (!cassette && wasCassette) {
         encode.clear()
         decode.clear()

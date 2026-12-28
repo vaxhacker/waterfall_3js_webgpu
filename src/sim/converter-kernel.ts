@@ -297,7 +297,8 @@ export function converterKernel(
     if (first) { machine = request; railMix = amount = +!!machine; speed = ratio; transpose = +!!pitch }
     const inputPole = pole(hzIn * (request === 4 ? .62 : .54))
     const cut = Math.tan(Math.PI * Math.min(.46, hzIn / host * bandwidth[request]! / Math.max(1, ratio)))
-    law = Math.round(s.audioConverterReplay ?? 0) || replay[machine]!
+    const interpolation = Math.round(s.audioConverterReplay ?? 0)
+    law = interpolation || replay[machine]!
     const unity = !pitch && !request && !sample && !mode && !kind &&
       s.audioConverterDrive + s.audioConverterBoost + s.audioConverterTrim === 0
     const on = !unity && s.audioConverterBypass < 0.5 && s.audioConverterMix > 0
@@ -343,6 +344,9 @@ export function converterKernel(
         amount = Math.max(0, amount - transition)
         if (!amount) {
           machine = request
+          // Auto follows the read head on the actual swap sample, even
+          // when that sample falls in the middle of a process block.
+          law = interpolation || replay[machine]!
           samplerL.reset()
           samplerR.reset()
         }
@@ -425,7 +429,9 @@ export function converterKernel(
       // the rail engaged across that frame, fading it only at the boundary
       // with the original, unguarded native path.
       railMix = request ? Math.min(1, railMix + transition) : Math.max(0, railMix - transition)
-      const limit = transpose || guarded || sockets || studio || protection || drive > 16 ? 1 : railMix
+      // Native pitch is a crossfade too. Treating its first nonzero
+      // weight as fully wet would snap a hot native signal to the rail.
+      const limit = guarded || sockets || studio || protection || drive > 16 ? 1 : Math.max(transpose, railMix)
       if (limit) {
         if (Math.max(Math.abs(convertedL), Math.abs(convertedR)) > 1) meter.overload = 1
         if (limit === 1) {

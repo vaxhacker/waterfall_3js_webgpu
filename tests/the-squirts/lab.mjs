@@ -90,7 +90,7 @@ export function render(bench, trial, patches = {}, retain = false) {
       }
       const row = measure(input, output, rate)
       validate(row, probe)
-      if (probe !== 'silence' && (dry || chain.length === 1) && !row[0]) throw Error('unexpected silence')
+      if (probe !== 'silence' && (dry || chain.length <= 2) && !row[0]) throw Error('unexpected silence')
       rows.push(row)
       const swap = output
       output = input

@@ -1271,6 +1271,8 @@ Use a dedicated clean checkout with an empty `dist` and keep the same revision f
 WATERFALL_RECORD_PACKAGE=1 npm run build
 ```
 
+Each production build checks the 42 device fingerprints. Recording a release also runs [TheSquirts](../tests/the-squirts/README.md) before issuing a receipt. Keep its evidence directory with the build log. On disposable hosts set `WATERFALL_SQUIRT_ARCHIVE` to durable storage outside the checkout. The full offline run includes live switching checks, 12,758 rack trials, a pair map and blind listening files. Run `npm run audio:release` to check audio separately.
+
 Keep the printed `WATERFALL_CHECK_INPUT=package-…` value with the build log. Set it on each test command together with the path to its receipt. The example below assumes the value is in the shell variable `pin`, including the `package-` prefix.
 
 ```sh

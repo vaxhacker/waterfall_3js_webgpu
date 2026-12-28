@@ -170,3 +170,61 @@ test('the stereo probe completes the delayed right release before the silence wi
   assert.ok(Math.abs(r[stop - 1]) <= .38 * .37 / 96)
   assert.ok(r.subarray(stop).every(x => x === 0))
 })
+
+test('the first attack goes through the selected console even after a silent change', () => {
+  for (const waking of [true, false]) {
+    const s = { ...m.audiowarmer.defaults, audioWarmMachine: 2, audioWarmBleed: 100, audioWarmDrive: 0,
+      audioWarmMix: 100, audioWarmHP: 0, audioWarmBypass: 0 }
+    const unit = m.makeWarmth(48000, waking ? { ...s, audioWarmMachine: 0 } : s)
+    const l = new Float32Array(1024), r = l.slice(), a = l.slice(), b = l.slice()
+    if (waking) {
+      unit.process(0, l, r, a, b)
+      unit.update(s)
+    }
+    l[0] = .75
+    unit.process(0, l, r, a, b)
+    assert.ok(Math.max(...b.map(Math.abs)) > .001, 'missing right channel attack')
+  }
+})
+
+const native = { ...m.converter.defaults, audioConverterClock: 1, audioConverterQuantizer: 0,
+  audioConverterBypass: 0, audioConverterMix: 100, audioConverterDrive: 0, audioConverterTrim: 0 }
+
+test('enabling or releasing native pitch ramps the overload guard too', () => {
+  const unit = m.converterKernel(48000, m.converterTables(48000), true)
+  const x = new Float32Array(8192).fill(.75), y = x.slice()
+  let previous = 0
+  for (const pitch of [0, .1, 0]) {
+    unit.process({ ...native, audioConverterTrim: 12, audioConverterPitch: pitch }, x, x, y, x.slice())
+    if (previous) assert.ok(Math.max(Math.abs(previous - y[0]), step(y)) < .01, 'guard discontinuity')
+    previous = y.at(-1)
+  }
+})
+
+test('Auto interpolation follows the sampler on its swap frame, independent of block size', () => {
+  function render(size) {
+    const unit = m.converterKernel(48000, m.converterTables(48000), true)
+    const x = Float32Array.from({ length: 9216 }, (_, i) => .2 * Math.sin(i * Math.PI / 4))
+    const y = new Float32Array(x.length), s = { ...native, audioConverterReplay: 0, audioConverterPitch: -12 }
+    for (let i = 0; i < x.length; i += size) {
+      const input = x.subarray(i, i + size)
+      unit.process({ ...s, audioConverterMachine: i < 8192 ? 4 : 3 }, input, input, y.subarray(i, i+size), input.slice())
+    }
+    return y
+  }
+  const a = render(128), b = render(1024)
+  assert.ok(a.every((value, i) => Math.abs(value - b[i]) < 1e-6))
+})
+
+test('analog to DAT primes the new clock before fading up on inserts and wet returns', () => {
+  for (const insert of [false, true]) for (const Digital of [0, 1, 2]) {
+    const unit = m.tapeKernel(48000, insert, 21)
+    const s = { ...m.headDials.defaults, Machine: 0, Mix: 100, Trim: 0, Digital, Hiss: 0, Stock: 0,
+      TubePre: 0, TubePost: 0, Saturation: 0, Wear: 0, Wow: 0, Flutter: 0, Warble: 0 }
+    const x = new Float32Array(128).fill(.75), y = x.slice(), z = x.slice()
+    for (let i = 0; i < 375; i++) unit.process(s, x, x, y, z)
+    const previous = y.at(-1)
+    unit.process({ ...s, Machine: 6 }, x, x, y, z)
+    assert.ok(Math.max(step(y), Math.abs(y[0] - previous)) < .004, `DAT ${Digital} step ${step(y)}`)
+  }
+})
