@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { build } from 'esbuild'
 
 const { outputFiles } = await build({
-  entryPoints: ['src/sim/reverb-processor.ts'],
+  entryPoints: ['src/audio/reverb-processor.ts'],
   bundle: true, minify: true, platform: 'node', format: 'esm', target: 'es2022', write: false,
 })
 const m = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
@@ -76,13 +76,17 @@ test('a bad sample does not stay in the room, and a silent room is exactly silen
   assert.ok(quiet.every(ear => ear.subarray(1000).every(v => v === 0)))
 })
 
-test('the source of the audio module stands on its own', () => {
+function worklet(slices) {
   let made
   const port = { posted: [], postMessage(data) { this.posted.push(data) } }
   const scope = { AudioWorkletProcessor: class { port = port }, registerProcessor(name, type) { made = { name, type } } }
   new Function(...Object.keys(scope), m.roomSource())(...Object.values(scope))
   assert.equal(made.name, m.roomName)
-  const node = new made.type({ processorOptions: { slices: 3 } })
+  return { port, node: new made.type({ processorOptions: { slices } }) }
+}
+
+test('the source of the audio module stands on its own', () => {
+  const { port, node } = worklet(3)
   port.onmessage({ data: new Float32Array(3 * 4 * (m.roomSlice + 1)) })
   assert.deepEqual(port.posted, ['loaded'])
   const out = [new Float32Array(128).fill(1), new Float32Array(128).fill(1)]
@@ -90,4 +94,27 @@ test('the source of the audio module stands on its own', () => {
   assert.ok(out.every(ear => ear.every(v => v === 0)))
   port.onmessage({ data: 'close' })
   assert.equal(node.process([[]], [out]), false)
+})
+
+test('the packaged room places a mono tap at the start of the tail with a distinct gain in each ear', () => {
+  const { port, node } = worklet(1)
+  // An impulse at the start of a slice has the same real gain in every
+  // frequency bin. Include the inverse transform scale in the response.
+  const response = new Float32Array(4 * (m.roomSlice + 1))
+  for (let i = 0; i < response.length; i += 4) {
+    response[i] = 0.5 / (2 * m.roomSlice)
+    response[i + 2] = -0.25 / (2 * m.roomSlice)
+  }
+  port.onmessage({ data: response })
+  const tap = new Float32Array(128)
+  tap[17] = 1
+  const out = ears(m.roomHead + tap.length, () => 0)
+  for (let at = 0; at < out[0].length; at += tap.length) {
+    const block = out.map(ear => ear.subarray(at, at + tap.length))
+    assert.equal(node.process([at ? [] : [tap]], [block]), true)
+  }
+  const expected = ears(out[0].length, () => 0)
+  expected[0][m.roomHead + 17] = 0.5
+  expected[1][m.roomHead + 17] = -0.25
+  assert.ok(worst(out, expected) < 1e-6)
 })
