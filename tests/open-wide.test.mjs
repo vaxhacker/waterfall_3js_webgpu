@@ -9,7 +9,7 @@ const { outputFiles } = await build({
       export { faceCarved, faceGroups, faceLooks, firstFace, openWideIdle, openWideKeys } from './src/ui/open-wide-settings'
       export { faceHandles, leversOf, pulled, pullHandle } from './src/ui/face-pull'
       export { toothShapes, lowerFangs, rowHalf } from './src/ui/tooth-shapes'
-      export { shadeAt, shadePoint } from './src/ui/shade-guide'
+      export { shadeAt, shadePoint } from './src/ui/shade-fan'
       export { tintOf } from './src/ui/tint-of'
       export { farthestTurn, faceParts, facePlace, faceTop } from './src/gpu/face-view'
       export { faceMesh, faceShape, faceStride } from './src/gpu/face-mesh'
@@ -20,12 +20,18 @@ const { outputFiles } = await build({
   },
   bundle: true, write: false, platform: 'node', format: 'esm', target: 'es2022',
   loader: { '.bin': 'empty', '.css': 'empty', '.wgsl': 'empty', '.webp': 'empty' },
-  // The shade guide is an element. Its geometry needs no page.
-  banner: { js: 'globalThis.HTMLElement ??= class extends EventTarget {}; globalThis.customElements ??= { define() {}, get() {} };' },
 })
+// This module may share a worker with tests that distinguish elements from plain objects.
+const browserGlobals = () => [globalThis.HTMLElement, globalThis.customElements]
+const before = browserGlobals()
 const m = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString('base64')}`)
+const after = browserGlobals()
 const { controls, defaults, openWideKeys } = m
 const carved = { ...defaults, maskScale: 1.5 }
+
+test('OPEN WIDE geometry leaves the worker’s browser globals alone', () => {
+  assert.deepEqual(after, before)
+})
 
 test('OPEN WIDE holds every setting of the mask once', () => {
   const world = Object.entries(m.settingLocations).filter(([path]) => path.startsWith('World › Spillway mask')).flatMap(([, keys]) => keys.split(' ')).sort()
