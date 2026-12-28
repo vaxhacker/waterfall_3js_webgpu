@@ -263,7 +263,7 @@ From the bridge, look over the crest. From the opposite bank, the same span belo
 
 **Other angles at the source**
 
-- [Autumn overlook and divided face](https://hikingwnc.com/002-high-falls-dupont-forest/) · Chris / HikingWNC · High Falls from the overlook - October 2015 
+- [Autumn overlook and divided face](https://hikingwnc.com/002-high-falls-dupont-forest/) · Chris / HikingWNC · High Falls from the overlook - October 2015
 - [Covered span through the trunks](https://hikingwnc.com/002-high-falls-dupont-forest/) · Chris / HikingWNC · High Falls from below the overlook - October 2012
 - [Downstream view from the bridge](https://hikingwnc.com/002-high-falls-dupont-forest/) · Chris / HikingWNC · High Falls from the Covered Bridge - July 2015
 
@@ -488,7 +488,7 @@ At deck height look up and down the flow. From the side preserve the dark gap be
 - [Upstream from the crossing](https://hikingwnc.com/057-juney-whank-falls/) · Chris / HikingWNC · DSC_1014.JPG
 - [Reverse down the lower run](https://stephpurk.com/juney-whank-falls/) · Steph Purk · Looking at the Lower falls of Juney Whank from the bridge
 - [Side view before the bridge](https://hikingwnc.com/057-juney-whank-falls/) · Chris / HikingWNC · DSC_1013.JPG
-- [Looking up through green leaves](https://blueridgeawaits.com/deep-creek-waterfall-loop/) · Blue Ridge Awaits · Juney Whank Falls spilling onto darkened rocks. 
+- [Looking up through green leaves](https://blueridgeawaits.com/deep-creek-waterfall-loop/) · Blue Ridge Awaits · Juney Whank Falls spilling onto darkened rocks.
 
 Background and location · [National Park Service](https://www.nps.gov/places/juney-whank-falls.htm) · [Blue Ridge Awaits](https://blueridgeawaits.com/deep-creek-waterfall-loop/) · [Steph Purk](https://stephpurk.com/juney-whank-falls/) · [Chris / HikingWNC](https://hikingwnc.com/057-juney-whank-falls/)
 
