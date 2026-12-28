@@ -142,7 +142,7 @@ for (const [land, patch] of [['a gorge', {}], ['a lake cliff, whose own stone li
       const grown = async (change) => {
         let last
         do last = await w.draw({ mossKind: 'Wild mix', ...change })
-        while (w.renderer.moss.growing)
+        while (w.renderer.objects.moss.growing)
         return last
       }
       // Dry moss leaves out the flat paint and the wet skin, so all that differs is what has a body.

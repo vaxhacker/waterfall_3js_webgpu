@@ -1,7 +1,12 @@
 import type { Settings } from '../sim/settings'
 import { box, face, globe, rod, tau, turn, type Point, type Surface, type Triangle } from './waterfront-parts'
 
-const edges = [[0, 1], [1, 2], [2, 3], [3, 0]] as const
+const edges = [
+  [0, 1],
+  [1, 2],
+  [2, 3],
+  [3, 0],
+] as const
 
 // Stone uses the terrace finishes. Only the two alloys and their glass
 // inserts need their own shading, all in the same static draw.
@@ -171,7 +176,16 @@ function gate(draw: Surface, low: number, height: number, preview: boolean) {
       high = phi + delta * 0.5
     const z = 0.83 + (i % 4 === 0 ? 0.068 : 0.007 * Math.sin(3 * i))
     const key = i % 4 === 0
-    voussoir(arch, low, high, 3.49, key ? 4.52 : 4.28 + 0.049 * Math.sin(7 * i), 0, z, key ? carving : masonry)
+    voussoir(
+      arch,
+      low,
+      high,
+      3.49,
+      key ? 4.52 : 4.28 + 0.049 * Math.sin(7 * i),
+      0,
+      z,
+      key ? carving : masonry,
+    )
     voussoir(arch, low, high, 3.54, 3.82, z, 0.05, jade)
     if (!preview) {
       voussoir(arch, low, high, 3.79, 3.86, z + 0.065, 0.034, gold)
@@ -379,7 +393,8 @@ function gauge(draw: Surface, low: number, side: number, preview: boolean) {
     const major = i % 5 === 0,
       w = major ? 0.158 : 0.082
     box(post, [w - 0.158, i / 10, 0.248], w, major ? 0.021 : 0.012, 0.014, major ? turquoise : amber)
-    if (!preview && i > 0 && i % 5 === 0) box(post, [0, i / 10, 0.282], 0.044, 0.044, 0.022, gold, Math.PI / 4)
+    if (!preview && i > 0 && i % 5 === 0)
+      box(post, [0, i / 10, 0.282], 0.044, 0.044, 0.022, gold, Math.PI / 4)
   }
   lamp(post, [0, 1.752, 0], 0.768, preview)
 }

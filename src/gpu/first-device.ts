@@ -30,13 +30,14 @@ export async function requestGraphics(mobile = appleMobile()): Promise<Graphics>
     // The phone path has no need for a 16K canvas, a discrete GPU or
     // optional timestamp queries. Request only the WebGPU baseline.
     const adapter = await gpu.requestAdapter()
-    if (!adapter) throw unavailable('WebGPU did not provide a graphics device. Close other graphics tabs and try again.')
+    if (!adapter)
+      throw unavailable('WebGPU did not provide a graphics device. Close other graphics tabs and try again.')
     return { adapter, device: await adapter.requestDevice() }
   }
   // Chrome that has only just started can answer the first request with nothing
   // and the next one with the graphics card. A link often opens such a Chrome.
   const ask = () => gpu?.requestAdapter({ powerPreference: 'high-performance' })
-  const adapter = await ask() ?? await ask()
+  const adapter = (await ask()) ?? (await ask())
   if (!adapter)
     throw unavailable(
       'WebGPU is unavailable. Enable hardware acceleration in a WebGPU browser and open this page over HTTPS or localhost.',
@@ -106,9 +107,14 @@ export function softwareAdapter({ info }: GPUAdapter) {
   return !!info?.isFallbackAdapter || /llvmpipe|swiftshader|software rasterizer/i.test(label)
 }
 
-export const handheldScreen = () => appleMobile() ||
-  touchScreen(screen.width, screen.height, matchMedia('(pointer: coarse)').matches,
-    matchMedia('(hover: hover)').matches)
+export const handheldScreen = () =>
+  appleMobile() ||
+  touchScreen(
+    screen.width,
+    screen.height,
+    matchMedia('(pointer: coarse)').matches,
+    matchMedia('(hover: hover)').matches,
+  )
 
 /** Compiling shaders is most of a first visit, and needs only the graphics
  * device. Begin before the app has arrived, unless it already took over.
@@ -117,7 +123,7 @@ export function startPipelines(start: (device: GPUDevice) => Plan) {
   const early = (globalThis as Page).waterfallOpening
   if (!early?.graphics || handheldScreen()) return
   early.pipelines = early.graphics.then(
-    ({ adapter, device }) => softwareAdapter(adapter) ? undefined : start(device),
+    ({ adapter, device }) => (softwareAdapter(adapter) ? undefined : start(device)),
     () => undefined,
   )
 }

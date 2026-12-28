@@ -263,8 +263,8 @@ test('a scene opens with the trees it had when rocks were placed or its slope wa
     const start = { mangroves: 6, foliage: false, ...before }
     const trees = (scene, s) => {
       do scene.renderer.render(scene.output, scene.rig, scene.sim, s, 0)
-      while (scene.renderer.growing && scene.renderer.treeRoots.growing)
-      const { vertices, indices } = scene.renderer.treeRoots.mesh
+      while (scene.renderer.growing && scene.renderer.objects.treeRoots.growing)
+      const { vertices, indices } = scene.renderer.objects.treeRoots.mesh
       return [vertices.size, indices.size]
     }
     const live = setup(start), opened = setup({ ...start, ...after })

@@ -141,7 +141,7 @@ test('each depth fill keeps the solid ranges and pipelines, with one draw in pre
         set(p)
       }
       pass.setBindGroup = (i, group) => {
-        const flag = renderer.assets.bankPasses.indexOf(group)
+        const flag = renderer.assets.bank?.passes.indexOf(group) ?? -1
         if (i === 1 && flag >= 0) {
           phase = { flag, calls: [] }
           phases.push(phase)
@@ -164,7 +164,7 @@ test('each depth fill keeps the solid ranges and pipelines, with one draw in pre
   const preview = renderer.preview(output.format, s)
   const tiny = device.createTexture({ size: [128, 72], format: output.format })
   try {
-    assert.equal(renderer.assets.bankPasses, preview.assets.bankPasses)
+    assert.equal(renderer.assets, preview.assets)
     assert.deepEqual(render(preview, 'High'), [0, 0])
     assert.deepEqual(render(renderer, 'Low', tiny), [0, 0])
     for (const quality of ['Low', 'High', 'Ultra']) {
@@ -557,7 +557,7 @@ if (process.env.CASCADE_DAWN)
           return data
         }
         const capture = async (mix) => {
-          renderer.shadowKey = ''
+          renderer.shadows.invalidate()
           renderer.render(output, camera, sim, s, 0, mix)
           return read(output)
         }
@@ -631,7 +631,7 @@ if (process.env.CASCADE_DAWN)
         }
         renderer.hemp = []
         renderer.field.project = () => undefined
-        if (renderer.bindings) renderer.bindings.skyKey = ''
+        if (renderer.bindings) renderer.bindings.sky.key = ''
         const full = await capture()
         renderer.hemp = fans
         delete renderer.drawBanks

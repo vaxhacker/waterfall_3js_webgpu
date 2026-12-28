@@ -54,7 +54,7 @@ export function unit(v: Point): Point {
   return [v[0] / d, v[1] / d, v[2] / d]
 }
 export function curve(a: Point, b: Point, c: Point, d: Point): Curve {
-  return (t) => {
+  return t => {
     const u = 1 - t,
       i = u * u * u,
       j = 3 * u * u * t,
@@ -130,13 +130,13 @@ export function shop(tri: Triangle, preview: boolean) {
     }
   }
   function rod(a: Point, b: Point, r: number, f: number, sides = 9) {
-    tube((t) => mix(a, b, t), r, f, 1, sides)
+    tube(t => mix(a, b, t), r, f, 1, sides)
   }
   function disc(p: Point, r: number, d: number, f: number, sides = 20) {
     rod(add(p, front, -d / 2), add(p, front, d / 2), r, f, sides)
   }
   function torus(p: Point, r: number, bore: number, f: number) {
-    tube((t) => add(p, [cos(tau * t) * r, sin(tau * t) * r, 0]), bore, f, 44, 8, 1, false)
+    tube(t => add(p, [cos(tau * t) * r, sin(tau * t) * r, 0]), bore, f, 44, 8, 1, false)
   }
   // A clipped plate with a bevel around its front rim. The bevel catches a
   // narrow highlight even on a dark wall or a bank of closed shutters.

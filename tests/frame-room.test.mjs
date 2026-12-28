@@ -1,13 +1,64 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { globalsLength, m, setup } from './gpu-commands.mjs'
+import { globalLayout, globalSource } from '../build/global-layout.mjs'
+import { globalSpan, globalsLength, m, readGlobal, setup } from './gpu-commands.mjs'
 
-// Several parts append to the numbers of a frame, each on a branch of its own.
-// Every one can fit alone and the sum of them not.
-test('the numbers of a frame fit the room for them, and a frame writes them all', () => {
-  assert.ok(globalsLength <= m.frameRoom, `Globals in common.wgsl holds ${globalsLength} numbers, frameRoom ${m.frameRoom}`)
-  assert.ok(m.frameRoom * 4 <= 65536, 'every graphics card binds 64 KiB of uniforms, not more')
+test('every Globals offset matches the shader, including fields used only by a second camera', () => {
+  const shader = readFileSync('src/gpu/common.wgsl', 'utf8')
+  assert.equal(globalSource(shader), readFileSync('src/gpu/frame/globals.ts', 'utf8'))
+  assert.equal(m.frameRoom, globalsLength)
+  const data = new Float32Array(globalsLength)
+  let written = 0
+  for (const [name, offset] of Object.entries(m.globalOffset)) {
+    const span = globalSpan(data, name)
+    assert.equal(span.byteOffset, offset * Float32Array.BYTES_PER_ELEMENT, name)
+    assert.equal(offset, written, name)
+    written += span.length
+  }
+  assert.equal(written, globalsLength)
+})
+
+test('the Globals reader accepts comments and spacing but refuses to guess a new layout', () => {
+  const { offsets, size } = globalLayout(`
+    // struct Globals { wrong: vec4f }
+    struct Globals  {
+      view : mat4x4f, /* nested /* comment */ */
+      roots: array <vec4f, 3>, end: vec4f
+    }`)
+  assert.deepEqual([...offsets], [['view', 0], ['roots', 16], ['end', 28]])
+  assert.equal(size, 32)
+  assert.throws(() => globalLayout('struct Globals { x: f32 }'), /Unsupported/)
+  assert.throws(() => globalLayout('struct Globals { x: vec4f, x: vec4f }'), /Duplicate/)
+  assert.throws(() => globalLayout('struct Globals { x: array<vec4f, 4097> }'), /Invalid/)
+  assert.throws(() => globalLayout('struct Globals { x: vec4f, @align(64) y: vec4f }'), /Unsupported/)
+})
+
+test('named writes catch a displaced field even if two bad blocks would cancel out', () => {
+  assert.throws(() => new m.FrameWriter(new Float32Array(globalsLength + 1)), /Globals needs/)
+  const data = new Float32Array(globalsLength)
+  const writer = new m.FrameWriter(data)
+  writer.begin()
+  writer.block('vp', new Float32Array(15))
+  assert.throws(() => writer.block('inv', new Float32Array(17)), /Globals.inv starts at float 16, wrote 15/)
+  assert.throws(() => writer.finish(), /Globals needs/)
+  writer.begin()
+  const matrix = Float32Array.from({ length: 16 }, (_, i) => i + 1)
+  writer.block('vp', matrix.subarray(0, 6), matrix.subarray(6))
+  matrix.fill(0)
+  writer.block('inv', matrix)
+  writer.block('light', matrix)
+  assert.throws(() => writer.vector('sun', { x: 1, y: 2, z: 3 }, 4), /Globals.sun/)
+  writer.vector('eye', { x: 3, y: 4, z: 5 }, 6)
+  writer.row('sun', 7, 8, 9, 10)
+  assert.deepEqual(readGlobal(data, 'vp'), Array.from({ length: 16 }, (_, i) => i + 1))
+  assert.deepEqual(readGlobal(data, 'eye'), [3, 4, 5, 6])
+  assert.deepEqual(readGlobal(data, 'sun'), [7, 8, 9, 10])
+  writer.block('fluid', new Float32Array(globalsLength - m.globalOffset.fluid))
+  assert.equal(writer.finish(), data)
+})
+
+test('a frame uploads exactly the storage reserved for Globals', () => {
   const { device, maps, output, renderer, rig, sim, s } = setup()
   try {
     renderer.render(output, rig, sim, s, 0)

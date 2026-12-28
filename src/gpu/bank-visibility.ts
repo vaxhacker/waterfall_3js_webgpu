@@ -1,4 +1,4 @@
-import { Box3, Frustum, Matrix4, Vector3, WebGPUCoordinateSystem } from 'three'
+import { Box3, Frustum, type Matrix4, Vector3, WebGPUCoordinateSystem } from 'three'
 import type { Settings } from '../sim/settings'
 import { overhangs } from './lake-cliff'
 import { linearProjection, mirrorExtent } from './scan-visibility'
@@ -34,14 +34,20 @@ export function bankBounds(vertices: Float32Array, end: number) {
   const boxes = new Float32Array(n * stride)
   for (let i = 0; i < n; i++) {
     const start = i * verticesPerBox * 8
-    let x0 = Infinity, y0 = Infinity, z0 = Infinity
-    let x1 = -Infinity, y1 = -Infinity, z1 = -Infinity
+    let x0 = Infinity,
+      y0 = Infinity,
+      z0 = Infinity
+    let x1 = -Infinity,
+      y1 = -Infinity,
+      z1 = -Infinity
     for (let j = start; j < start + verticesPerBox * 8; j += 8) {
       if ((vertices[j + 6] !== 0 && !overhangs(vertices[j + 6]!)) || vertices[j + 7]! < 0) {
         x0 = Infinity
         break
       }
-      const x = vertices[j]!, y = vertices[j + 1]!, z = vertices[j + 2]!
+      const x = vertices[j]!,
+        y = vertices[j + 1]!,
+        z = vertices[j + 2]!
       x0 = Math.min(x0, x)
       y0 = Math.min(y0, y)
       z0 = Math.min(z0, z)
@@ -77,10 +83,19 @@ export class BankView {
 
   /** Whatever the kept list hides is still outside the view. */
   private serves() {
-    const { reach: { x, y, z }, shift } = this
+    const {
+      reach: { x, y, z },
+      shift,
+    } = this
     return this.frustum.planes.every(({ normal: n, constant }, i) => {
       const { normal: m, constant: before } = this.kept.planes[i]!
-      return Math.abs(n.x - m.x) * x + Math.abs(n.y - m.y) * (y + shift) + Math.abs(n.z - m.z) * z + Math.abs(constant - before) < slack
+      return (
+        Math.abs(n.x - m.x) * x +
+          Math.abs(n.y - m.y) * (y + shift) +
+          Math.abs(n.z - m.z) * z +
+          Math.abs(constant - before) <
+        slack
+      )
     })
   }
 
@@ -93,7 +108,8 @@ export class BankView {
     const depth = foreground ? near : hidden
     const shift = mirror ? mirrorExtent(s) : 0
     frustum.setFromProjectionMatrix(vp, WebGPUCoordinateSystem)
-    if (this.shift === shift && this.source === bounds && this.depthGaps === depth && this.serves()) return hidden
+    if (this.shift === shift && this.source === bounds && this.depthGaps === depth && this.serves())
+      return hidden
     if (this.source !== bounds) {
       const reach = this.reach.set(0, 0, 0)
       for (let k = 0; k < bounds.length; k += 3) {
@@ -109,7 +125,8 @@ export class BankView {
     for (const plane of frustum.planes) plane.constant += slack
     hidden.length = near.length = 0
     const e = vp.elements
-    let start = 0, first = 0
+    let start = 0,
+      first = 0
     // The final iteration flushes an entirely invisible tail.
     for (let k = 0, end = 0; k <= bounds.length; k += stride, end += verticesPerBox) {
       let distant = false
@@ -125,8 +142,12 @@ export class BankView {
         // Clip W grows into the scene. Prime blocks whose centers are on
         // the camera side of the pool center, with half a metre of overlap.
         // Distant blocks still participate in the ordinary material pass.
-        if (foreground) distant = e[3] * (box.min.x + box.max.x) + e[7] * (box.min.y + box.max.y) +
-          e[11] * (box.min.z + box.max.z) > 1
+        if (foreground)
+          distant =
+            e[3] * (box.min.x + box.max.x) +
+              e[7] * (box.min.y + box.max.y) +
+              e[11] * (box.min.z + box.max.z) >
+            1
       }
       if (foreground && !distant) {
         if (end - first >= depthRun) near.push(first, end)

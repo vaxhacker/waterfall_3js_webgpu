@@ -256,12 +256,13 @@ export function poolHall(s: Settings, tri: Triangle, preview = false) {
         }
       }
     }
-    if (!s.resortEnabled) for (let j = 0; j < s.hallRails; j++) {
-      if ((j % 2 ? 1 : -1) !== side) continue
-      const z = start + span * (0.53 + Math.floor(j / 2))
-      if (z > end - 0.56) break
-      swimLadder(tri, side, z, width, deck, preview, -s.depth + 0.014)
-    }
+    if (!s.resortEnabled)
+      for (let j = 0; j < s.hallRails; j++) {
+        if ((j % 2 ? 1 : -1) !== side) continue
+        const z = start + span * (0.53 + Math.floor(j / 2))
+        if (z > end - 0.56) break
+        swimLadder(tri, side, z, width, deck, preview, -s.depth + 0.014)
+      }
   }
   for (let i = 0; i <= bays; i++) {
     const z = start + i * span

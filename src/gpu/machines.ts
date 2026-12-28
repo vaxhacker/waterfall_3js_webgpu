@@ -62,14 +62,14 @@ function vaults({ tube, foot, disc, preview }: Shop, s: Settings) {
       }
       const base = arch(0)
       foot(add(base, up, 0.29), 0.69, onyx)
-      tube(arch, (t) => 0.26 + 0.29 * (1 - t) ** 6 + 0.13 * t ** 4, tendon, 30, 12, 1.12)
+      tube(arch, t => 0.26 + 0.29 * (1 - t) ** 6 + 0.13 * t ** 4, tendon, 30, 12, 1.12)
       for (let k = 0; k < joints; k++) {
         const t = (k + 0.5) / joints
         const p = arch(t),
           u = sin(Math.PI * t)
         const radius = 0.36 + 0.33 * (1 - t) ** 7 + 0.21 * t ** 6
         const step = (q: number) => arch(t + ((q - 0.5) * 0.87) / joints)
-        tube(step, (q) => radius * (0.94 + 0.15 * sin(q * Math.PI) - 0.17 * q), bone, 4, 10, 1.08)
+        tube(step, q => radius * (0.94 + 0.15 * sin(q * Math.PI) - 0.17 * q), bone, 4, 10, 1.08)
         const tip = add(p, front, radius * 0.97)
         if (s.machineNerves >= 0.5 && (k + row) % 3) {
           // Alternate the exposed pivots with slips of overlapping bone.
@@ -83,7 +83,7 @@ function vaults({ tube, foot, disc, preview }: Shop, s: Settings) {
             )
             tube(
               fin,
-              (q) => radius * (0.041 + 0.234 * sin(Math.PI * q)),
+              q => radius * (0.041 + 0.234 * sin(Math.PI * q)),
               sign < 0 ? cartilage : ivory,
               6,
               6,
@@ -110,7 +110,7 @@ function vaults({ tube, foot, disc, preview }: Shop, s: Settings) {
             add(p, [side * 0.97, 0.71, 0.38], length),
             add(p, [side * 0.83, 1.17, 0.14], length),
           )
-          tube(swept, (q) => 0.011 + radius * 0.57 * (1 - q) ** 1.35, ivory, 5, 6, 0.72)
+          tube(swept, q => 0.011 + radius * 0.57 * (1 - q) ** 1.35, ivory, 5, 6, 0.72)
         }
       }
       for (const sign of banks) {
@@ -128,7 +128,7 @@ function vaults({ tube, foot, disc, preview }: Shop, s: Settings) {
             -0.11 * q,
             0.22 + 0.073 * i + 0.063 * sin(14 * q + i),
           ])
-        tube((q) => filament(t * q), 0.021 + i * 0.003, nerve, 16, 6)
+        tube(q => filament(t * q), 0.021 + i * 0.003, nerve, 16, 6)
         const junction = filament(t)
         disc(junction, 0.104, 0.11, onyx, 9)
         disc(add(junction, front, 0.061), 0.061, 0.043, vein, 8)
@@ -157,14 +157,14 @@ function vaults({ tube, foot, disc, preview }: Shop, s: Settings) {
           )
           tube(
             collar,
-            (q) => 0.024 + 0.152 * (1 - q) + 0.049 * sin(q * Math.PI),
+            q => 0.024 + 0.152 * (1 - q) + 0.049 * sin(q * Math.PI),
             j % 2 ? cartilage : ivory,
             12,
             8,
             0.87,
           )
           if (!preview && j === 1)
-            tube((q) => add(collar(q), front, 0.12 * (1 - q) + 0.034), 0.024, nerve, 12, 6)
+            tube(q => add(collar(q), front, 0.12 * (1 - q) + 0.034), 0.024, nerve, 12, 6)
         }
         const base = arch(0.05)
         tube(
@@ -174,7 +174,7 @@ function vaults({ tube, foot, disc, preview }: Shop, s: Settings) {
             add(base, [-side * 0.71, 0.97, 0.72]),
             add(base, [-side * 0.72, 1.41, 0.19]),
           ),
-          (q) => 0.019 + 0.174 * (1 - q),
+          q => 0.019 + 0.174 * (1 - q),
           ivory,
           9,
           8,
@@ -190,7 +190,7 @@ function vaults({ tube, foot, disc, preview }: Shop, s: Settings) {
           const a = arch(t),
             b = add(a, [0, 0, stride])
           const line = curve(a, add(a, [-0.52 * side, -0.53, 0.93]), add(b, [-0.45 * side, -0.96, -1.1]), b)
-          tube(line, (q) => 0.074 + 0.13 * (1 - sin(Math.PI * q)), i % 2 ? bone : cartilage, 9)
+          tube(line, q => 0.074 + 0.13 * (1 - sin(Math.PI * q)), i % 2 ? bone : cartilage, 9)
         }
       }
     }
@@ -203,13 +203,13 @@ function vaults({ tube, foot, disc, preview }: Shop, s: Settings) {
           add(skull, [side * 1.13, -0.71, 1.21]),
           add(skull, [side * 0.22, -1.03, 0.87]),
         )
-        tube(claw, (q) => 0.03 + 0.19 * (1 - q) + 0.071 * sin(q * Math.PI), ivory, 11, 8, 0.76)
-        tube((q) => add(claw(q), front, 0.161 - 0.12 * q), 0.038, nerve, 11, 6)
+        tube(claw, q => 0.03 + 0.19 * (1 - q) + 0.071 * sin(q * Math.PI), ivory, 11, 8, 0.76)
+        tube(q => add(claw(q), front, 0.161 - 0.12 * q), 0.038, nerve, 11, 6)
       }
     }
     tube(
-      (t) => add(skull, [0, -0.67 * cos(t * Math.PI), 0.74 * sin(t * Math.PI)]),
-      (t) => 0.02 + 0.65 * sin(t * Math.PI),
+      t => add(skull, [0, -0.67 * cos(t * Math.PI), 0.74 * sin(t * Math.PI)]),
+      t => 0.02 + 0.65 * sin(t * Math.PI),
       onyx,
       15,
       16,
@@ -223,7 +223,7 @@ function vaults({ tube, foot, disc, preview }: Shop, s: Settings) {
     }
   }
   if (rows > 1)
-    tube((t) => [axis, h + 0.07, s.machineZ + stride * (rows - 1) * t], 0.35, bone, 1, 14, 1, true, up)
+    tube(t => [axis, h + 0.07, s.machineZ + stride * (rows - 1) * t], 0.35, bone, 1, 14, 1, true, up)
 }
 
 function weir({ block, tube, rod, panel }: Shop, s: Settings) {
@@ -264,7 +264,7 @@ function weir({ block, tube, rod, panel }: Shop, s: Settings) {
           [x, 6.24, -3.29],
         )
         const f = s.machineNerves >= 0.5 && i < 3 ? onyx : i % 3 ? bone : cartilage
-        tube(stem, (t) => w * (0.035 + 0.014 * cos(tau * 3 * t)), f, 18)
+        tube(stem, t => w * (0.035 + 0.014 * cos(tau * 3 * t)), f, 18)
       }
     }
   }
@@ -528,7 +528,7 @@ function overhead(kit: Shop, s: Settings) {
   }
   bearing(kit, pulley, 0.35, 0.53)
   tube(
-    (t) => add(pulley, [0.21 * sin(4.6 * t), -0.24 - 0.5 * t + 0.088 * sin(6.9 * t), 0]),
+    t => add(pulley, [0.21 * sin(4.6 * t), -0.24 - 0.5 * t + 0.088 * sin(6.9 * t), 0]),
     0.067,
     chrome,
     11,
@@ -578,19 +578,19 @@ function station({ block, foot, rod, tube, disc, railing }: Shop, s: Settings, s
     rod(p(-0.189, 0.866, 0.09 * k), p(-0.112, 1.382, 0.09 * k), 0.087, iron)
   }
   const torso = (t: number) => p(t * 0.132, 0.79 + t * 0.591, 0)
-  tube(torso, (t) => 0.147 + 0.053 * sin(Math.PI * t), suit, 5, 10, 1.25)
+  tube(torso, t => 0.147 + 0.053 * sin(Math.PI * t), suit, 5, 10, 1.25)
   rod(torso(0.19), torso(0.32), 0.218, iron)
   rod(torso(0.94), torso(1.1), 0.142, hose)
   tube(
-    (t) => p(0.189, 1.365 + 0.375 * t, 0),
-    (t) => 0.046 + 0.151 * sin(Math.PI * t) ** 0.66,
+    t => p(0.189, 1.365 + 0.375 * t, 0),
+    t => 0.046 + 0.151 * sin(Math.PI * t) ** 0.66,
     cream,
     8,
     12,
   )
   tube(
-    (t) => p(0.287, 1.488 + 0.156 * t, 0),
-    (t) => 0.091 + 0.055 * sin(Math.PI * t),
+    t => p(0.287, 1.488 + 0.156 * t, 0),
+    t => 0.091 + 0.055 * sin(Math.PI * t),
     visor,
     5,
     10,

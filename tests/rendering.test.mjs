@@ -44,6 +44,31 @@ test('the checker has one mesh per view without displacing packed solids or drop
   assert.equal(device.log.live, 0)
 })
 
+test('a splash crown lasts a second in both views, even in the last ring slot', () => {
+  const { s, device, maps, output, rig, sim, renderer } = setup({ reflection: 100, crown: 1 })
+  function crowns(time, crown = 1) {
+    sim.time = time
+    device.log.draws.length = 0
+    renderer.render(output, rig, sim, { ...s, crown }, 0)
+    return device.log.draws.filter(([name]) => name === 'crownVS').length
+  }
+  try {
+    // Each ring holds x, z, start time and size. Ignore recent empty slots.
+    sim.rings.set([3, 4, 2, 0])
+    assert.equal(crowns(2), 0)
+    sim.rings.set([3, 4, 2, 0.5], sim.rings.length - 4)
+    assert.equal(crowns(2), 2)
+    assert.equal(crowns(2.5, 0), 0)
+    assert.equal(crowns(2.99), 2)
+    assert.equal(crowns(3), 0)
+  } finally {
+    renderer.destroy()
+    output.destroy()
+    maps.destroy()
+  }
+  assert.equal(device.log.live, 0)
+})
+
 test('shutting off the feed drains the curtain instead of erasing it', () => {
   const { s, device, maps, output, rig, sim, renderer } = setup({
     riverEnabled: false,
@@ -149,6 +174,37 @@ test('spray shares four corners across six indices and keeps its winding in both
     assert.deepEqual(Array.from(indices, (i) => corner[i]), corner)
   } finally {
     renderer.destroy()
+    maps.destroy()
+  }
+  assert.equal(device.log.live, 0)
+})
+
+test('spray reuses the empty depth view in the mirror and tracks the main depth across resizes', () => {
+  const { s, device, maps, output, rig, sim, renderer } = setup({
+    quality: 'High', model: 'Physical', reflection: 100, spray: 100, mist: 0,
+  })
+  const sampled = []
+  const bind = device.createBindGroup
+  device.createBindGroup = spec => {
+    if (spec.layout === renderer.p.airDepth) sampled.push(spec.entries[0].resource)
+    return bind(spec)
+  }
+  try {
+    const draw = () => renderer.render(output, rig, sim, s, 0)
+    draw()
+    assert.equal(sampled.length, 2)
+    assert.equal(sampled[0], renderer.assets.fallbackDepth)
+    assert.equal(sampled[1].texture, renderer.images.depth)
+    draw()
+    assert.equal(sampled.length, 2)
+    output.width /= 2
+    draw()
+    assert.equal(sampled.length, 3)
+    assert.equal(sampled[2].texture, renderer.images.depth)
+    assert.ok(sampled[1].texture.disposed)
+  } finally {
+    renderer.destroy()
+    output.destroy()
     maps.destroy()
   }
   assert.equal(device.log.live, 0)

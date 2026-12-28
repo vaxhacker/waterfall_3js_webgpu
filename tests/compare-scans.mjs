@@ -79,7 +79,7 @@ export async function compareScans(m, device, dir, { atlas, sky }) {
           : fullBanks
         if (renderer.curtainProbe) renderer.curtainProbe.key = ''
         if (renderer.spheres?.capture) renderer.spheres.capture.key = ''
-        renderer.shadowKey = ''
+        renderer.shadows.invalidate()
         renderer.clear()
         renderer.render(image, camera, sim, s, 0)
         const frame = { image: await read(image), depth: await read(renderer.images.depth) }
