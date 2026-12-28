@@ -1,5 +1,5 @@
 /**
- * Mr. BOILS: boiling mud and its vents. Its window is in mudd.ts.
+ * Mr. BOILS: boiling mud and its vents. Its window is in instruments/mudd/mudd.ts.
  */
 import { defineApp } from './app-definition'
 import { boilHeat, muddKeys } from './mudd-settings'
