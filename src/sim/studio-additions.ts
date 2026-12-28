@@ -1,3 +1,4 @@
+import { rotorFields } from './rotor-design'
 import { echoReel } from './echo-reel-design'
 import { vintageRoom } from './vintage-room-design'
 import { warmStation } from './audiowarmer-catalog'
@@ -27,6 +28,7 @@ const firstBank = studioAdditions.size
 register(Object.keys(warmStation))
 register(Object.keys(vintageRoom.defaults))
 register(Object.keys(echoReel.defaults))
+register(rotorFields)
 
 /** Save the same two banks in the same order for controls and scene values. */
 export function studioBanks(table: object) {

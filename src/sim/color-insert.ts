@@ -1,3 +1,4 @@
+import { rotorFactory, rotorReadings } from './rotor-kernel'
 import { flightSource, flightReadings } from './flight-processor'
 import { color, colorFields, colorMix, colorPower, type ColorEffect } from './color-catalog'
 import { colorKernel, type ColorFrame } from './color-kernel'
@@ -13,8 +14,12 @@ function make(effect: ColorEffect) {
   // and fade repeats already on the delay line with the Master.
   const processorSource = effect === 'Peak' ? stripProcessor : volumeStripProcessor
   return stripWorklet<ColorFrame>({
-    processor, readings: effect === 'TURBULENCE' ? flightReadings : 1, lasts: effect === 'Peak',
-    source: () => effect === 'TURBULENCE' ? flightSource(processor) : processorSource(processor, `(rate,s)=>(${colorKernel.toString()})(rate,s,'${effect}')`),
+    processor, readings: effect === 'TURBULENCE' ? flightReadings : effect === 'ROT0R' ? rotorReadings : 1, lasts: effect === 'Peak',
+    source() {
+      if (effect === 'TURBULENCE') return flightSource(processor)
+      if (effect === 'ROT0R') return volumeStripProcessor(processor, rotorFactory())
+      return processorSource(processor, `(rate,s)=>(${colorKernel.toString()})(rate,s,'${effect}')`)
+    },
     // A quick comparison should leave at least one pass through the delay
     // in memory. Bypass still fades to dry immediately.
     bypassHold(s) {

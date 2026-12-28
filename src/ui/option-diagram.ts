@@ -4,6 +4,7 @@ import type { SweepPattern } from '../sim/sweep'
 import { shipOutline } from './space-display'
 
 const drawings = {
+  ROT0R: 'M29 13a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM55 13a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM15 17l8-8m18 0 8 8',
   TURBULENCE: 'M2 14L25 10L29 2H34L38 10L62 14L62 17L37 15L34 23H29L26 15L2 17Z',
   Spectrum: 'M5 20V16M12 20V9M19 20V13M26 20V6M33 20V3M40 20V13M47 20V7M54 20V18',
   Trails: 'M2 4C23 4 39 21 61 21M2 21C23 21 39 4 61 4',

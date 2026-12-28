@@ -287,6 +287,7 @@ function returnPasses(s: Settings, id: TapeReturn) {
       case 'SPACEDUB': return s[port.audioDubBypass] < .5 && s[port.audioDubMix] > 0
       case 'FUMAR0LE': return s[port.audioVentBypass] < .5 && s[port.audioVentMix] > 0
       case 'AUDIOWARMER': return s[port.audioWarmBypass] < .5 && s[port.audioWarmMix] > 0
+      case 'ROT0R': return s[port.audioRotorBypass] < .5 && s[port.audioRotorMix] > 0
       case 'Gate': return gateWorks(s[port.audioGateBypass], s[port.audioGateFloor])
       case 'Reverb': return s[port.audioReverbBypass] < .5 && s[port.audioReverbMix] > 0
       case 'EQ': {

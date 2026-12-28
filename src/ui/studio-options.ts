@@ -1,3 +1,4 @@
+import { rotorSpeeds } from '../sim/rotor-design'
 import { warmModels } from '../sim/audiowarmer-color'
 import { tapeStocks } from '../sim/coating-design'
 import {
@@ -22,6 +23,7 @@ export const isBeatList = (options: readonly string[]) => divisions.has(options)
 /** Indexed audio controls keep their numeric setting and automation routes.
  * Resolve a local strip back to the same options as the device face. */
 const names: Partial<Record<Parameter | DeviceKey, readonly string[]>> = {
+  audioRotorSpeed: rotorSpeeds,
   audioReturnEchoGrid: tapGrids,
   audioVentLength: turnNames,
   audioScriptureLeftNote: scriptureNoteNames,

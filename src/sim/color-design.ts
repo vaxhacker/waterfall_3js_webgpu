@@ -1,3 +1,4 @@
+import { rotorDials, rotorFields } from './rotor-design'
 import { defineDials } from './dials'
 
 export const color = defineDials({
@@ -37,6 +38,7 @@ export const color = defineDials({
   audioBurnCutoff: [8200, 'Cutoff', 150, 18000, 1, 'Hz', 'Roll off the harmonics of the driven signal.'],
   audioBurnMix: [70, 'Mix', 0, 100, 1, '%', 'Blend the filtered saturation with the input.'],
   audioBurnBypass: [0, 'Bypass', 0, 1, 1, '', 'Pass the original sound and retain settings.'],
+  ...rotorDials,
 })
 export type ColorKey = keyof typeof color.defaults
 export const colorFields = {
@@ -46,13 +48,14 @@ export const colorFields = {
   Peak: ['audioPeakCeiling', 'audioPeakRelease', 'audioPeakBypass'],
   Dotted: ['audioDottedFeedback', 'audioDottedMix', 'audioDottedBypass'],
   Drive: ['audioBurnDrive', 'audioBurnCutoff', 'audioBurnMix', 'audioBurnBypass'],
+  ROT0R: rotorFields,
 } as const satisfies Record<string, readonly ColorKey[]>
 export type ColorEffect = keyof typeof colorFields
 // IDs travel in saved rack orders. Everywhere a person looks up a device
 // (picker, rack, parameter search) should use the same display name.
 export const colorLabels = {
   TURBULENCE: 'TURBULENCE', Spectrum: 'Spectral delay', Trails: 'Stereo trails',
-  Peak: 'Peak limiter', Dotted: 'Dotted echo', Drive: 'Overdrive',
+  Peak: 'Peak limiter', Dotted: 'Dotted echo', Drive: 'Overdrive', ROT0R: 'ROT0R',
 } as const satisfies Record<ColorEffect, string>
 export const colorNames = Object.keys(colorFields) as ColorEffect[]
 export const colorPower = {
@@ -62,6 +65,7 @@ export const colorPower = {
   Peak: 'audioPeakBypass',
   Dotted: 'audioDottedBypass',
   Drive: 'audioBurnBypass',
+  ROT0R: 'audioRotorBypass',
 } as const
 export const colorMix = {
   TURBULENCE: 'audioFlightMix',
@@ -70,5 +74,6 @@ export const colorMix = {
   Peak: undefined,
   Dotted: 'audioDottedMix',
   Drive: 'audioBurnMix',
+  ROT0R: 'audioRotorMix',
 } as const
 export const isColor = (id: string): id is ColorEffect => Object.hasOwn(colorFields, id)

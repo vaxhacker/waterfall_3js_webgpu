@@ -209,7 +209,7 @@ export function insertPath(
         const delay = previous.delay.attach(next)
         colors.push({ ...previous, delay })
         connect(end, delay.input)
-      } else if (name === 'Dotted' || name === 'Trails' || name === 'Spectrum' || name === 'TURBULENCE') {
+      } else if (name === 'Dotted' || name === 'Trails' || name === 'Spectrum' || name === 'TURBULENCE' || name === 'ROT0R') {
         const outlet = gain(1)
         const stage = colorInsert(name, id, outlet)
         const delay = delayRoute(stage, outlet, next)
