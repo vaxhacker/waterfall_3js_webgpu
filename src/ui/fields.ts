@@ -452,7 +452,6 @@ export abstract class SettingsPanel extends LitElement {
       .rotary=${!!rotary}
       .dialOptions=${typeof rotary === 'object' ? rotary : undefined}
       .idleHint=${idleHint}
-      .direct=${this.directEdits}
       .compact=${!!rotary || compact}
       .mask=${this.settings.routes[key] ?? 0}
       .amounts=${this.settings.routeAmounts?.[key]}
