@@ -33,6 +33,18 @@ try {
   await button('Meter suite',host).click()
   await suite.getByText('Audio off',{ exact:false }).waitFor()
   await shot('off')
+  const highlighted = el => {
+    const style = getComputedStyle(el)
+    return [style.backgroundColor,style.color]
+  }
+  await button('Reset').press('Tab')
+  const setup = button('Setup')
+  assert.ok(await setup.evaluate(el => el.matches(':focus-visible')))
+  const active = await setup.evaluate(highlighted)
+  assert.notDeepEqual(active,await button('Reset').evaluate(highlighted))
+  await page.emulateMedia({ forcedColors:'active' })
+  assert.equal(await setup.evaluate(el => getComputedStyle(el).outlineStyle),'solid')
+  await page.emulateMedia({ forcedColors:'none' })
   await host.evaluate(el => {
     const context = new OfflineAudioContext(2,48000*6,48000)
     const tap = context.createGain()
@@ -102,7 +114,11 @@ try {
   await suite.locator('[data-panel="History"] input').press('Tab')
   await shot('detail')
   const chart = suite.locator('[data-panel="Loudness"] canvas')
+  const reading = suite.locator('[data-panel="Loudness"] output')
+  const idle = await reading.evaluate(highlighted)
   await chart.press('ArrowLeft')
+  assert.notDeepEqual(idle,active)
+  assert.deepEqual(await reading.evaluate(highlighted),active)
   assert.match(await chart.getAttribute('aria-valuetext'),/LUFS/)
   const bounds = await chart.boundingBox()
   await page.mouse.move(bounds.x+bounds.width-23,bounds.y+26+(bounds.height-50)*26/54)

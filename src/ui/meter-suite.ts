@@ -8,7 +8,11 @@ import { bars, chartGeometry, clamp, duration, fmt, snapshot, StereoTrace, surfa
 import { readouts } from './meter-readouts'
 import { cleanSettings, factory, levelUnit, luUnit, MeterLibrary, panels, type MeterSettings, type Panel } from './meter-settings'
 import { watchMeter } from './window-stack'
-import styles from './styles/meter-suite.css'
+import focus from './styles/focus.css'
+import meters from './styles/meter-suite.css'
+
+// Share the same keyboard feedback with detached panels.
+const styles = [...focus, ...meters]
 
 const pages = ['Levels','Loudness','Scope','Colors','Presets'] as const
 type Page = typeof pages[number]
