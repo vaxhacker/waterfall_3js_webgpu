@@ -1,4 +1,4 @@
-import { converterDelay } from './converter-kernel'
+import { converterLatency } from './converter-kernel'
 import { glideLead } from './audio-nodes'
 import { channelIds, deviceKeys, isReturn, type Binding } from './insert-design'
 import { effectOrder, type EffectChains } from './effect-chains'
@@ -16,13 +16,14 @@ export function mixTiming(s: TimingState, floor = immediate, rate = 48000): MixT
   for (const { id, key, aux } of stages) {
     const order = effectOrder(s, id)
     const glue = (s[key.audioGlueMix] ?? 0) > 0 && (s[key.audioGlueBypass] ?? 0) < .5 && order.includes('Glue')
-    const clock = order.includes('Converter') && (s[key.audioConverterBypass] ?? 1) < .5 &&
-      (s[key.audioConverterMix] ?? 0) > 0 && (s[key.audioConverterClock] ?? 0) < .5 &&
-      (s[key.audioConverterRate] ?? 12000) < rate
+    const sampler = order.includes('Converter') && (s[key.audioConverterBypass] ?? 1) < .5 &&
+      (s[key.audioConverterMix] ?? 0) > 0
+    const frames = sampler ? converterLatency(rate, s[key.audioConverterClock], s[key.audioConverterRate],
+      s[key.audioConverterBank], s[key.audioConverterWideHz], s[key.audioConverterValve]) : 0
     // Waits in series add. Parallel strips all wait for the longest. Here Glue is
-    // in seconds and converterDelay is in frames. Saved knobs can outlive a
+    // in seconds and converterLatency is in frames. Saved knobs can outlive a
     // removed effect, so the rack order also matters.
-    const wait = (glue ? aheadSeconds(s[key.audioGlueLookahead]) : 0) + (clock ? converterDelay(rate)/rate : 0)
+    const wait = (glue ? aheadSeconds(s[key.audioGlueLookahead]) : 0) + frames / rate
     if (aux) returns = Math.max(returns, wait)
     else sources = Math.max(sources, wait)
   }

@@ -1,3 +1,8 @@
+import { softRail } from '../audio/headroom'
+import { quadValve } from '../audio/quad-valve'
+import { triode } from '../audio/triode'
+import { crossover } from '../audio/crossover'
+import { variableClock } from '../audio/variable-clock'
 import { converter, converterKeys, type ConverterDesign } from './converter-design'
 import { converterKernel, type ConverterTables } from './converter-kernel'
 
@@ -19,7 +24,10 @@ declare function registerProcessor(name: string, processor: new (options: Option
 // overshoot, so with B frames per block a report takes ceil(sampleRate / (24 B))
 // blocks. For B = 128 that gives 15 blocks at 44.1 kHz and 16 at 48 kHz, or 22.97
 // and 23.44 reports per second.
-function register(make: typeof converterKernel, name: string, descriptors: Descriptor[]) {
+function register(
+  make: typeof converterKernel, valve: typeof triode, oversample: typeof quadValve,
+  clock: typeof variableClock, split: typeof crossover, rail: typeof softRail, name: string, descriptors: Descriptor[],
+) {
   class Converter extends AudioWorkletProcessor {
     static get parameterDescriptors() { return descriptors }
     private readonly settings = {} as ConverterDesign
@@ -28,7 +36,7 @@ function register(make: typeof converterKernel, name: string, descriptors: Descr
     private elapsed = 0
     constructor({ processorOptions }: Options) {
       super()
-      this.dsp = make(sampleRate, processorOptions.tables, processorOptions.immediate)
+      this.dsp = make(sampleRate, processorOptions.tables, processorOptions.immediate, valve, oversample, clock, split, rail)
       this.port.onmessage = () => { this.active = false }
     }
     process(
@@ -60,5 +68,6 @@ export function converterSource() {
     name, minValue: converter.controls[name][1], maxValue: converter.controls[name][2],
     defaultValue: converter.defaults[name], automationRate: 'k-rate',
   }))
-  return `(${register.toString()})(${converterKernel.toString()}, '${converterName}', ${JSON.stringify(descriptors)})`
+  const factories = [converterKernel, triode, quadValve, variableClock, crossover, softRail].map(fn => fn.toString()).join(',')
+  return `(${register.toString()})(${factories}, '${converterName}', ${JSON.stringify(descriptors)})`
 }
