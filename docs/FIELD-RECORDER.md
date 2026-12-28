@@ -37,7 +37,7 @@ For drums, open **Rivet** and raise **Drum level**. Choose **Legowelt · Punch**
 2. Drag the mic from the bank toward the crest. Dotted lines mark the bank, pool and crest. Adjust **Reach** to move a little beyond a line. **Height** covers 0 to 450 cm.
 3. Turn the arrow to aim, then adjust **Tilt**. With a mic or its arrow focused, the arrow keys move or turn it. Shift gives larger key steps and finer pointer movement. Escape cancels a drag.
 4. Click the selected mic’s picture to change its capsule. Pick **+** to add one of up to eight mics. Every stand accepts all thirteen types.
-5. Select a stand and open **Channel** to adjust just that microphone. **Mute** silences it. **Solo** lets you hear it on its own. Choose **Remove** or press Delete to take it off the map. Removing the last mic restores the original recording.
+5. Select a stand and open **Channel** to adjust just that microphone. **Mute** silences it. **Solo** lets you hear it on its own. Click the selected mic again in the bottom row to remove it. You can also focus the stand on the map and press Delete. Removing the last mic restores the original recording.
 
 Press **Bank**, **Pool** or **Crest** to snap the selected microphone to that line. The label on the drawing shows the stand number, line and distance left or right of center. The sound comes from the selected take. On a stereo recording, distance, apparent direction and height are modeled using the original left and right channels. Moving a stand does not recover sounds that the recorder missed.
 
