@@ -93,7 +93,7 @@ export async function checkSourceHistory(app, page) {
     el.explorerOpen = false
     el.lab.sim.paused = true
     el.canvas = el.shadowRoot.querySelector('canvas')
-    window.addEventListener('keydown', el.key)
+    el.connectInputs()
     el.lab.ready = true
     el.choosePreset(1)
     el.toggleMixer()
@@ -225,7 +225,7 @@ export async function checkSourceHistory(app, page) {
     }), ['A', 0, true, true])
     console.log('Falls, Belfry, Metal, Brïn Éo and Carrier source edits across visits and A/B passed', level, adapted)
   } finally {
-    await app.evaluate(el => { window.removeEventListener('keydown', el.key); el.lab.ready = false })
+    await app.evaluate(el => { el.disconnectInputs(); el.lab.ready = false })
   }
 }
 

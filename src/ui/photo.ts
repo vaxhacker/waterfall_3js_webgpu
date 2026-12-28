@@ -250,6 +250,9 @@ export class PhotoStudio extends LitElement {
     const ratio = p.done / p.total
     const rendering = p.phase === 'Rendering'
     const done = rendering ? 0.9 * ratio : p.phase === 'Encoding' ? 0.9 + 0.1 * ratio : 0
+    // firstPass is a completion time. Three finished exposures give two measured
+    // intervals, excluding setup and the first render. The estimate below covers
+    // only the remaining exposures. Encoding has its own last 10% of the bar.
     const remaining = ((performance.now() - this.firstPass) * (p.total - p.done)) / (p.done - 1) / 1000
     const estimate =
       rendering && p.done > 2 && remaining > 2

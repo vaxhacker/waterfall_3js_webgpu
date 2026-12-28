@@ -19,6 +19,9 @@ import { fieldKey, loadScans } from './gpu/field'
 import { Miniatures } from './gpu/landscape-worker'
 import type { LandscapeData } from './gpu/preparation'
 import { landscapes } from './gpu/cache'
+import { placeRocks } from './gpu/placed-rocks'
+import type { PrepareTerrain } from './placement/world'
+import { seatRocks } from './sim/rock-seat'
 import { Sidechain } from './sim/sidechain'
 import { weatherActive } from './sim/forecast-cycle'
 import type { GradePreview } from './sim/zones'
@@ -203,6 +206,19 @@ export class Lab {
   }
   /** The ground with the rock of a slope, and without the boulders someone put on it. Deer and trees keep to it. */
   get land() { return this.ready ? this.renderer?.ground : undefined }
+  /** Let an app try an edit on the same terrain the renderer will use.
+   * Keep the current frame running while the landscape worker builds it. */
+  readonly prepareTerrain: PrepareTerrain = async (s, current) => {
+    const settings = this.budget.render(s)
+    if (!landscapes.terrain(settings)) {
+      const waiting = landscapes.request(settings)
+      while (current() && waiting?.()) await new Promise<void>(done => requestAnimationFrame(() => done()))
+    }
+    if (!current()) return
+    const terrain = landscapes.terrain(settings) ?? landscapes.read(settings).terrain
+    const rocks = seatRocks(settings)
+    return rocks.length ? placeRocks(rocks, terrain).terrain : terrain
+  }
   readonly audio: FallsAudio = new FallsAudio((base, other, beside) => {
     const stage = other ? this.stage.arriving : this.stage
     if (!stage) return
@@ -1809,6 +1825,9 @@ export class Lab {
         settings = renderSettings(scene, this.sim, this.chain)
       let audible = settings
       this.chain.syncWater(this.sim, settings)
+      // The pilot follows elapsed wall seconds even after a missed frame. Navigation
+      // and live physics use dt, capped at 100 ms so a long stall cannot produce a
+      // single huge movement. The scene clock then advances in fixed steps.
       const elapsed = Math.max(0, (now - this.before) / 1000)
       const dt = Math.min(0.1, elapsed)
       this.before = now
@@ -2052,7 +2071,7 @@ export class Lab {
       (ray) => {
         const hot = tool === 'Stick' ? pickHearth(ray,s,this.sim,false)
           : tool === 'Pour' || tool === 'Splash' ? this.sim.drumFires.pick(ray,s) ?? pickHearth(ray,s,this.sim,true) : null
-        const candidate = hot ?? this.sim.pickWater(ray,s)
+        const candidate = hot ?? this.sim.pickWater(ray, s, this.camera.dive.active)
         if(tool==='Orbit'||tool==='pan')return candidate
         const hit=this.sim.spheres.pick(ray,s,this.sim.time,this.sim.riverTravel)
         if(!hit || (candidate && ray.origin.distanceToSquared(hit)>=ray.origin.distanceToSquared(candidate)))return candidate

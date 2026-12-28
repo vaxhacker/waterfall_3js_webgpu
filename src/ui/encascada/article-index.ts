@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../../controls/input-dispatcher'
 import { html, LitElement, nothing } from 'lit'
 import type { Chapter } from '../../encyclopedia/contents'
 import { isFall, type Entry } from '../../encyclopedia/entry'
@@ -65,7 +66,7 @@ export class ArticleIndex extends LitElement {
   }
   protected override render() {
     const current = this.chosen || this.chapters[0]?.articles[0]?.id || ''
-    return html`<div @keydown=${this.key}>
+    return html`<div @keydown=${inputDispatcher.focused(this.key)}>
       ${this.chapters.map(({ title, articles }) => html`<section>
         <h3>${title} ${this.chapters.length > 1 ? html`<span>${articles.length}</span>` : nothing}</h3>
         <ul>${articles.map((entry) => this.row(entry, current))}</ul>

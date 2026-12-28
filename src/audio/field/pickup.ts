@@ -30,16 +30,26 @@ export function channelWeights(t: Float64Array, mic: PickupMic, gain: number) {
   for (const count of [2, 4]) {
     const o = count === 2 ? 8 : 0
     for (let j = 0; j < count; j++) {
+      // Order the inputs front left, front right, rear left, rear right. Measure
+      // bearing from the forward axis so a centred stand sees the front pair at ±45°.
+      // Stereo uses just that pair.
       const side = j % 2 ? 1 : -1, front = j < 2 ? 1 : -1
       const dx = side - .56 * horizontal, dz = front - .55 * z
       const bearing = Math.atan2(dx, dz)
       const distanceToChannel = Math.hypot(dx, dz)
+      // Horizontal units span 3.5 m each. With the mic centred, level and 1.85 m
+      // high, the front channels arrive at ±45° with no elevation. Aim a figure
+      // eight 45° right and the left channel lands at cos(90°) = 0. Turning the
+      // mic 180° reverses polarity.
       const rise = Math.atan2((front > 0 ? 1.85 : .65) - height, 3.5 * distanceToChannel)
       const dot = limit(h * Math.cos(rise) * Math.cos(bearing - forward) + Math.sin(elevation) * Math.sin(rise), -1, 1)
       let polar = 1
       // The two lobes of a ribbon have opposite polarity and a side null.
       if (m.pattern === 'eight') polar = dot
       else if (m.focus) polar = 1 - m.focus + m.focus * ((1 + dot) * .5) ** sharpness
+      // At ±45°, multiplying by sqrt(2) pans the two sources fully apart at unit width.
+      // The square roots below split power between ears. Their squared gains sum to
+      // scale² at every pan position.
       const u = Math.sin(bearing - rotation) * Math.SQRT2
       const stereo = limit(u * widthScale * (1 - Math.abs(pan)) + pan, -1, 1)
       const near = limit(1.37 / Math.max(.82, distanceToChannel), .56, 1.38)

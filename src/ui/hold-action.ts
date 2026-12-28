@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { noChange } from 'lit'
 import { AsyncDirective, directive, type ElementPart } from 'lit/async-directive.js'
 
@@ -35,7 +36,7 @@ class HoldAction extends AsyncDirective {
     for (const name of ['pointerup', 'pointercancel', 'lostpointercapture'] as const)
       button.addEventListener(name, this.end, { signal })
     button.addEventListener('contextmenu', this.context, { signal })
-    button.addEventListener('keydown', this.key, { signal })
+    button.addEventListener('keydown', inputDispatcher.focused(this.key), { signal })
     button.addEventListener('click', this.click, { capture: true, signal })
     window.addEventListener('blur', this.cancel, { signal })
   }

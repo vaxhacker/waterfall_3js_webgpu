@@ -2,7 +2,7 @@ import { appTitles } from '../app-titles'
 import { html, LitElement, nothing, svg } from 'lit'
 import { Euler } from 'three'
 import { PilotControls, actions, pilotMap, type PilotAction } from '../controls/pilot'
-import { type InputMonitor, sourceLabel } from '../controls/devices'
+import { sourceLabel, type InputOwner } from '../controls/devices'
 import { response, shapes, type Shape } from '../controls/bindings'
 import type { CameraRig } from '../sim/camera'
 import { Flight, centered, duration, neutral, type Sticks, type Track } from '../sim/pathfinder'
@@ -17,15 +17,10 @@ import style from './styles/pathfinder.css'
 
 const timecode = (t: number) => [Math.floor(t / 60), Math.floor(t % 60), Math.floor(t * 100 % 100)]
   .map(n => String(n).padStart(2, '0')).join(':')
-export type PilotSession = {
+export type PilotSession = Omit<InputOwner, 'app' | 'active'> & {
   scene: string
   blocked?: string
-  suspend: () => void
   flight: Flight
-  monitor: InputMonitor
-  update: (dt: number, enabled: boolean, zone: number) => void
-  key: (event: KeyboardEvent) => boolean
-  release: (event: KeyboardEvent) => void
   panel?: StudioWindow
   trials?: FlightTrials
   exit: () => void
@@ -119,10 +114,12 @@ class PathfinderStudio extends LitElement {
     const e = new Euler().setFromQuaternion(camera.quaternion, 'YXZ')
     const flight = new Flight({ x, y, z, yaw: e.y, pitch: e.x, roll: e.z, fov: camera.fov, t: 0 }, this.track)
     flight.sticks = centered
-    const { device, assignments } = this.pad
-    const gate: PilotSession = { scene: this.scene, flight, monitor: { device, assignments },
-      update: this.updatePilot, key: this.key, suspend: this.suspend,
-      exit: () => this.exit(), release: e => this.pad.device.release(e) }
+    const gate: PilotSession = { scene: this.scene, flight, controls: this.pad,
+      update: this.updatePilot, suspend: this.suspend,
+      exit: () => this.exit(), key: e => this.pad.key(e, this.command, () => {
+        if (flight.take || flight.playing) this.command('Brake')
+        else this.exit()
+      }) }
     emit(this, 'pilot-enter', gate)
     if (!gate.leave) {
       this.status = gate.blocked ?? 'Finish the tour or A/B mix to fly.'
@@ -144,7 +141,6 @@ class PathfinderStudio extends LitElement {
     this.session.flight.stop()
     this.collect()
     this.pad.testing = false
-    this.suspend()
     this.session.leave?.()
     delete this.owner
     delete this.session
@@ -168,7 +164,7 @@ class PathfinderStudio extends LitElement {
       this.flight.input = neutral()
     }
   }
-  private readonly updatePilot = (dt: number, enabled: boolean, zone: number) => {
+  private readonly updatePilot = (dt: number, pads: readonly (Gamepad | null)[], enabled: boolean, zone: number) => {
     const f = this.flight!
     if (!this.isConnected || this.rig !== this.owner) return this.exit()
     this.pilotEnabled = enabled
@@ -176,8 +172,7 @@ class PathfinderStudio extends LitElement {
     if (!dt) return this.suspend()
     const panel = this.session?.panel
     if (this.pointers.size && (panel?.folded || panel?.hidden || !this.checkVisibility())) this.releaseSticks()
-    const device = this.pad.device
-    const input = this.pad.read(dt, enabled ? device.gamepads() ?? [] : [], zone, this.command)
+    const input = this.pad.read(dt, pads, zone, this.command)
     f.sticks = this.pad.sticks
     f.input = f.playing || this.pad.level('Brake') >= .55 ? neutral() : input
     this.session?.trials?.steer(this.pad, f)
@@ -220,20 +215,6 @@ class PathfinderStudio extends LitElement {
     }
     this.collect()
     this.requestUpdate()
-  }
-  private key = (e: KeyboardEvent) => {
-    if (e.key === 'Escape') {
-      if (this.pad.testing) this.command('Controls')
-      else if (this.flight?.take || this.flight?.playing) this.command('Brake')
-      else this.exit()
-    } else {
-      if (this.pad.testing) {
-        if (e.key.toLowerCase() !== 'c') return false
-        if (!e.repeat) this.command('Controls')
-      } else if (!this.pad.press(e, this.command)) return false
-    }
-    e.preventDefault()
-    return true
   }
   private instruments() {
     const f = this.display, p = f?.eye

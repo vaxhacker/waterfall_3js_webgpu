@@ -71,6 +71,22 @@ const {
   present,
 } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 
+test('a new reel follows the existing tours and scenes', () => {
+  assert.deepEqual(tours.slice(80, 89).map(tour => tour.name), [
+    'Where the Tide Turns',
+    'The Deer Were Here First',
+    'Bring a Coat',
+    'Eight Ways to Say No',
+    'Once Around the Power Station',
+    'Environments',
+    'Dub at Low Water',
+    'Night Glass FM',
+    'Crossing Multnomah Creek',
+  ])
+  assert.equal(presetIndex('Multnomah Falls'), 86)
+  assert.equal(presetIndex('Closed Until the Thaw'), 519)
+})
+
 const example = {
   name: 'Field notes',
   loop: false,

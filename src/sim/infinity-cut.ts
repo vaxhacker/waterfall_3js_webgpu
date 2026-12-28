@@ -39,6 +39,8 @@ function print(index: number, step: number): Cut {
   let bassPhase = 0, shellPhase = 0, air = 0, body = 0, wire = 0
   let slap = 0, thud = 0, tail = 0, skin = 0, buzz = 0, edge = 0, open = 0
   let l = 0, r = 0
+  // After τ × rate samples these factors multiply to exp(−1) ≈ .368. At 24 kHz a
+  // 12 ms time constant spans 288 samples.
   const fall = (seconds:number) => Math.exp(-1 / (seconds * printRate))
   const d1 = fall(.012), d2 = fall(.062), d3 = fall(.003), d4 = fall(.026)
   const d5 = fall(index ? .039 : .033), d6 = fall(.012), d7 = fall(.051)
@@ -71,6 +73,9 @@ function print(index: number, step: number): Cut {
     const tip = (n - air + .45*(air-wire)) * (edge + open) * attack
     // Short asymmetric room reflections. A soft ceiling and a single
     // low-pass polish the printed sound before any channel processing.
+    // The opposite channel feeds back after 283 and 413 frames. One round trip
+    // takes (283 + 413)/24000 = 29 ms with gain .102 × .087 ≈ .00887 before the
+    // filters and soft ceilings.
     const a = beater + drum * .96 + tip * (1 - pan) + .102*(right[i - 283] ?? 0)
     const b = beater + drum + tip * (1 + pan) + .087*(left[i - 413] ?? 0)
     l += .81*(a-l)
@@ -101,11 +106,15 @@ export function loopCut(index: number, step: number) {
 const paths: string[] = []
 export function loopWave(index: number) {
   if (paths[index]) return paths[index]
+  // At 160 BPM each sixteenth spans 2,250 samples at 24 kHz. The 32 slices occupy
+  // 72,000 samples, exactly 150 per column of the 480-column display.
   const samples = printRate * 15 / 160
   const mono = new Float32Array(samples * 32)
   for (let i = 0; i < 32; i++) {
     const cut = loopCut(index,i)
     for (let j = 0; j < cut.left.length; j++) {
+      // The first columns can still contain the previous turn's releases. Omitting
+      // the wrap changed 14 peak columns in Night Swim at the reference speed.
       const position = (samples*i+j) % mono.length
       mono[position] = mono[position]! + (cut.left[j]! + cut.right[j]!) * .5
     }

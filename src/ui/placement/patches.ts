@@ -1,3 +1,4 @@
+import { appTitles } from '../../app-titles'
 import { html, nothing } from 'lit'
 import { automaticRoots, mushroomLine, patchResolver, placePatches } from '../../gpu/planting'
 import { occupied } from '../../placement/scene'
@@ -119,7 +120,7 @@ export function patchPanel(s: Settings, terrain: Terrain, selected: number, sele
     html`<label>${label}<input type="range" min=${min} max=${max} .value=${String(patch[key])}
       @input=${(e: Event) => write(change({ ...patch, [key]: (e.target as HTMLInputElement).valueAsNumber }))}><output>${value}</output></label>`
   return html`<div class="patch-panel">
-    <div class="patch-head"><strong aria-label="SHROOMZ">${shroomzMark}</strong>
+    <div class="patch-head"><strong aria-label=${appTitles.shroomz}>${shroomzMark}</strong>
       <button type="button" ?disabled=${!current && !zoom} aria-pressed=${!!zoom}
         @click=${() => setZoom(!zoom && current ? { x: current.x - 2.4, z: current.z - 2.4, across: 4.8 } : undefined)}>${zoom ? 'Whole' : 'Zoom'}</button>
       <button type="button" data-setting="mushroomPatches" aria-label="Done"

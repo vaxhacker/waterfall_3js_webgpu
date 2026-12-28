@@ -108,6 +108,8 @@ const lamps = Object.fromEntries(
 export const advice: Record<Exclude<keyof Settings, 'routes'>, string> = {
   explorerFolders: 'Organize shortcuts saved with this scene. Personal folders stay on this device.',
   effectChains: 'Choose the effects in each signal chain and drag their headers to change the processing order.',
+  vintageFX: 'Open Vintage on a rack device to add a circuit that follows its bypass and position.',
+  vintageEQ: 'Open EQ+ beside Tone to shape this channel with a vintage equalizer before the rack.',
   macroLibrary: 'Save named macro positions for this scene. Picking a preset moves the faders while keeping their assignments.',
   octopus: 'Connect one input to up to eight settings. Reverse an arm or give it a separate range.',
   macroMap: 'Rename a master slider, choose its targets and shape each range.',

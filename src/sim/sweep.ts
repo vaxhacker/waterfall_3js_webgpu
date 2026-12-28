@@ -39,6 +39,9 @@ function path(t: number, mode: SweepPattern) {
   if (mode === 'Pendulum') return 0.5 - 0.5 * Math.cos(Math.PI * t)
   // Cross the middle, pull back, then land. Each section covers 1.6
   // times its time fraction so speed stays constant past both reversals.
+  // The path 0 → .65 → .35 → 1 has length .65 + .30 + .65 = 1.60. The turns are at
+  // .65/1.6 = 13/32 and .95/1.6 = 19/32 of the duration. Half mix occurs three
+  // times, at 5/16, 1/2 and 11/16.
   if (mode === 'Double back') return t < 0.40625 ? 1.6 * t : t < 0.59375 ? 1.3 - 1.6 * t : 1.6 * t - 0.6
   return t
 }
@@ -82,6 +85,9 @@ export class SweepClock {
   retime(seconds: number) {
     const leg = this.cursor >= this.span ? 1 : 0
     const elapsed = this.cursor - leg * this.span
+    // During travel the fraction elapsed identifies both position and direction.
+    // In the hold the invariant is elapsed seconds, so 200 ms into a 500 ms hold
+    // still leaves 300 ms after a tempo change.
     const next = elapsed < this.seconds
       ? (elapsed / this.seconds) * seconds
       : seconds + (elapsed - this.seconds)

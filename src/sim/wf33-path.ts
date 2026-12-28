@@ -18,6 +18,9 @@ export function wf33Way(path: number, phase: number, at: Float64Array) {
     // Clockwise from the top left. A jump takes the last eighth of each stay.
     const place = (phase * 4) % 4
     const corner = Math.floor(place)
+    // Each corner gets ¼ of a cycle. The move takes its last ⅛, hence 1/32 of the
+    // whole path. On the first move the stick leaves (−1,1) at phase 7/32, crosses
+    // (0,1) at 15/64 and arrives at (1,1) at ¼.
     const gone = Math.max(0, (place - corner) * 8 - 7)
     const ease = gone * gone * (3 - 2 * gone)
     const x = corner === 1 || corner === 2 ? 1 : -1
@@ -41,6 +44,9 @@ export function wf33Way(path: number, phase: number, at: Float64Array) {
 export function wf33Blend(x: number, y: number, gains: Float64Array) {
   const right = (Math.max(-1, Math.min(1, x)) + 1) / 2
   const up = (Math.max(-1, Math.min(1, y)) + 1) / 2
+  // The squared gains factor as ((1−right)+right)·(up+(1−up)) = 1. That fixes
+  // expected power for unrelated inputs. At centre each gain is .5, so four
+  // identical, phase-aligned signals add to twice one signal.
   gains[0] = Math.sqrt((1 - right) * up)
   gains[1] = Math.sqrt(right * up)
   gains[2] = Math.sqrt((1 - right) * (1 - up))

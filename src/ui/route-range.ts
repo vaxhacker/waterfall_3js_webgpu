@@ -1,7 +1,7 @@
 import { logarithmicDial } from '../sim/dials'
 import { fittingScale } from '../sim/modulation'
 import { numberField } from './number-field'
-import { LitElement, html, nothing } from 'lit'
+import { LitElement, html, nothing, type PropertyValues } from 'lit'
 import { controls, type Parameter, type RouteRange } from '../sim/settings'
 import focus from './styles/focus.css'
 import panel from './styles/route-panel.css'
@@ -17,12 +17,33 @@ export class RouteRangeEditor extends LitElement {
     range: { attribute: false },
     depth: { type: Number },
     mic: { type: Boolean },
+    level: { type: Number },
+    source: {},
+    learning: { state: true },
   }
   static override styles = [focus, panel, display, styles]
   declare param: Parameter
   declare range?: RouteRange
   declare depth: number
   declare mic: boolean
+  declare level?: number
+  declare source?: string
+  declare private learning: { low: number; high: number } | undefined
+
+  private get percent() {
+    return this.level === undefined || !Number.isFinite(this.level) ? undefined
+      : Number((Math.min(1, Math.max(0, this.level)) * 100).toPrecision(9))
+  }
+  protected override willUpdate(changes: PropertyValues<this>) {
+    if (!this.learning) return
+    const level = this.percent
+    if (level === undefined || changes.has('source') || changes.has('param') || changes.has('range')) {
+      this.learning = undefined
+      return
+    }
+    this.learning.low = Math.min(this.learning.low, level)
+    this.learning.high = Math.max(this.learning.high, level)
+  }
 
   private commit(range: RouteRange | null) {
     this.dispatchEvent(new CustomEvent('edit-range', { detail: range }))
@@ -30,7 +51,7 @@ export class RouteRangeEditor extends LitElement {
   private fit() {
     return fittingScale(this.depth)
   }
-  private field(range: RouteRange, key: keyof RouteRange, label: string, min: number, max: number, tip: string) {
+  private field(range: RouteRange, key: 'min' | 'max' | 'scale' | 'curve', label: string, min: number, max: number, tip: string) {
     const integer = (key === 'min' || key === 'max') && controls[this.param][3] === 1
     // A fitted reciprocal often repeats. Keep its exact value when editing
     // the endpoints and show the full input for a manually chosen scale.
@@ -46,6 +67,43 @@ export class RouteRangeEditor extends LitElement {
       (value) => this.commit({ ...range, [key]: value }),
       integer,
     )
+  }
+  private sourceRange(range: RouteRange) {
+    const { sourceMin: low = 0, sourceMax: high = 100, ...original } = range
+    const level = this.percent, seen = this.learning
+    const set = (sourceMin: number, sourceMax: number, fit = false) => {
+      this.learning = undefined
+      const next = fit ? { ...original, scale: this.fit() } : original
+      this.commit(sourceMin === 0 && sourceMax === 100 ? next : { ...next, sourceMin, sourceMax })
+    }
+    const tip = 'Stretch the source between these percentages to cover the destination range.'
+    // Keep the focused button mounted. Explorer returns focus to its list
+    // when a focused control disappears, which dismisses the SC popover.
+    const waiting = level === undefined || !!seen && seen.low === seen.high
+    return html`<div class="source-range">
+      <div class="bar"><b>Source range</b><span class="level">${level === undefined ? 'No signal' : Number(level.toFixed(6)) + '%'}</span></div>
+      <fieldset class="source-fields" ?disabled=${!!seen}>
+        ${numberField('Source low %', seen?.low ?? low, 0, seen ? 100 : high, tip, v => set(v, high), false,
+          v => v < high ? '' : 'Low must be below high.')}
+        ${numberField('Source high %', seen?.high ?? high, seen ? 0 : low, 100, tip, v => set(low, v), false,
+          v => v > low ? '' : 'High must be above low.')}
+      </fieldset>
+      <div class="bar">
+        <button id="learn" class=${seen ? 'route-key primary' : 'route-key'} type="button" aria-disabled=${String(waiting)}
+          aria-description="Watch the playing source, then use its lowest and highest levels and fit the current depth."
+          @click=${() => {
+            if (waiting || level === undefined) return
+            if (seen) set(seen.low, seen.high, true)
+            else this.learning = { low: level, high: level }
+          }}>${seen ? 'Use range' : 'Learn range'}</button>
+        ${!seen && range.sourceMin === undefined ? nothing : html`<button class="route-key" type="button" @click=${() => {
+          this.renderRoot.querySelector<HTMLButtonElement>('#learn')?.focus({ preventScroll: true })
+          if (seen) this.learning = undefined
+          else set(0, 100)
+        }}>${seen ? 'Cancel' : 'Reset source'}</button>`}
+      </div>
+      ${seen && waiting ? html`<small>Waiting for the level to change…</small>` : nothing}
+    </div>`
   }
   private endpoint(range: RouteRange, key: 'min' | 'max', label: string) {
     const [, low, high, step, unit] = controls[this.param]
@@ -82,7 +140,8 @@ export class RouteRangeEditor extends LitElement {
       </div>
       ${
         range
-          ? html`${this.endpoint(range, 'min', 'Min')}${this.endpoint(range, 'max', 'Max')}
+          ? html`${this.mic ? this.sourceRange(range) : nothing}
+              ${this.endpoint(range, 'min', 'Min')}${this.endpoint(range, 'max', 'Max')}
               <details><summary>Exact values, scale and curve</summary>
               <div class="exact"><div class="fields">
                 ${this.field(range, 'min', 'Min', min, range.max, 'Lower destination value, in the slider’s own units.')}

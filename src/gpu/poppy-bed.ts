@@ -3,8 +3,7 @@ import { poppyKinds, poppyLife, stemStage, type PoppyKind } from '../sim/poppies
 import { slideBuries, slideShape } from '../sim/rock-slide'
 import type { Settings } from '../sim/settings'
 import type { Terrain } from '../sim/terrain'
-import { cliffSites, lakeLand } from './lake-cliff'
-import { plantSite } from './planting'
+import { ownSites, plantSite } from './planting'
 import { buildPoppies, type Shape } from './poppy-mesh'
 import { linearProjection, mirrorExtent } from './scan-visibility'
 
@@ -63,7 +62,7 @@ function shoreline(terrain: Terrain, side: number, z: number) {
 /** Every place a poppy can stand, for each bank, in the order they come up.
  * Only the ground decides them, so no poppy setting ever moves a stem. */
 export function poppyRoots(s: Settings, terrain: Terrain) {
-  const top = lakeLand(s) ? cliffSites(s) : undefined
+  const top = ownSites(s)
   let state = 11846
   const random = () => {
     state = (Math.imul(1664525, state) + 1013904223) >>> 0
@@ -77,7 +76,7 @@ export function poppyRoots(s: Settings, terrain: Terrain) {
       // look across. A new one opens every few stems, the rest fill those standing.
       if (i % drift === 0) {
         const z = -.9 + 8.6 * ((.41 + .618034 * drifts.length) % 1) + .4 * (random() - .5)
-        // On a lake cliff x runs along its edge instead, and z counts back from it.
+        // On a lake cliff or in a gorge x runs along its edge instead, and z counts back from it.
         if (top) drifts.push({ x: side * (3.4 + .95 * z), z: .2 + 1.3 * random() ** 1.6, tone: random() })
         else drifts.push({ x: shoreline(terrain, side, z) + side * (.15 + .95 * random() ** 1.6), z, tone: random() })
       }
@@ -224,8 +223,8 @@ export class PoppyBed {
     const moved = [s.poppyFringe, s.poppyCrumple, s.poppySway, s.poppyNod].join()
     if (this.grown !== grown) {
       this.grown = grown
-      // A rock slope swallows some of them. The others stay where they are. On a lake cliff they stand above it.
-      const buried = slideBuries(s), above = lakeLand(s)
+      // A rock slope swallows some of them. The others stay where they are. On a lake cliff or in a gorge they stand above it.
+      const buried = slideBuries(s), above = !!ownSites(s)
       this.stand(poppyStems(s, this.roots.banks).filter(({ x, y, z }) => above || !buried(x, y, z)))
     } else if (this.moved !== moved) this.revision++
     this.moved = moved

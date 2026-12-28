@@ -18,6 +18,9 @@ class Section {
   right = 0
 
   constructor(omega: number, high: boolean, pole: number) {
+    // For order six the three conjugate pole pairs give 1/(2Q) = cos(15°), cos(45°) and
+    // cos(75°). Multiply by sin(omega) and divide all coefficients by a0 = 1 + alpha.
+    // The numerator is symmetric, so push reuses b0 for b2.
     const alpha = Math.sin(omega) * Math.cos(((2 * pole + 1) * Math.PI) / 12)
     const c = Math.cos(omega)
     this.b0 = (1 + (high ? c : -c)) / (2 * (1 + alpha))
@@ -70,6 +73,9 @@ export class EnergyWindow {
       peak = Math.max(peak, this.peaks[slot]!)
     }
     this.cursor = (this.cursor + 1) % this.powers.length
+    // Each block contains stride frames and two squared samples per frame. Take the
+    // root after averaging both channels. Mixing them before squaring would make
+    // opposite-polarity signals disappear.
     this.rms = Math.sqrt(sum / (2 * blocks * stride))
     this.peak = peak
     this.power = this.top = 0
@@ -93,6 +99,9 @@ class Band extends EnergyWindow {
 }
 
 export function splitBands(rate: number) {
+  // At a Butterworth cutoff the squared gain is 1/2. A steady 190 Hz sine reads
+  // .7071 of its input RMS in both bass and mid. At 2400 Hz the same split moves
+  // to mid and treble. Reversing one ear leaves those readings intact.
   return [
     new Band(cutoff(rate, bassEdge, false)),
     new Band([...cutoff(rate, bassEdge, true), ...cutoff(rate, trebleEdge, false)]),

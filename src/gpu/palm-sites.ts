@@ -1,4 +1,6 @@
 import { freeOfBuildings } from '../sim/built-space'
+import { gorgeLand } from '../sim/basalt-gorge'
+import { gorgeGround } from '../sim/gorge-places'
 import { palmKinds, palmsUnmoved, type PalmKind } from '../sim/palms'
 import { authoredSettings, defaults, draftFrame, type Settings } from '../sim/settings'
 import { waterMark } from '../sim/shot'
@@ -6,7 +8,7 @@ import type { Terrain } from '../sim/terrain'
 import { cliffGround, cliffPalms, lakeLand } from './lake-cliff'
 import { palmForms } from './palm-kinds'
 import { alongTrunk, fallsInView, openingView, type Spot } from './palm-view'
-import { plantSite } from './planting'
+import { ownSites, plantSite } from './planting'
 import { poolSite } from './pool-site'
 import { trunkGround } from './redwoods/sites'
 import { hash } from './tree-roots'
@@ -320,8 +322,9 @@ export function findGround(s: Settings, terrain: Terrain, roots: Float32Array): 
   /** Whether the rock of a slope covers a place. */
   const { bare } = terrain, rock = (x: number, z: number) => !!bare && terrain.at(x, z) > bare.at(x, z) + .05
   if (!count) return []
-  if (lakeLand(s)) {
-    const places = palmsUnmoved(s) ? plainPlaces(roots).slice(0, count) : cliffPalms(s, count, hash).map((at) => ({ ...at, y: at.y - root }))
+  const top = ownSites(s)
+  if (top) {
+    const places = palmsUnmoved(s) ? plainPlaces(roots).slice(0, count) : cliffPalms(s, count, hash, top).map((at) => ({ ...at, y: at.y - root }))
     return places.map((at) => wood(at.x, at.z, .35) ? undefined : at)
   }
   const falls = fallsPlan(s), view = openingView(s), steady = !!terrain.buildings?.space
@@ -456,7 +459,7 @@ export function underPalms(s: Settings, terrain: Terrain, ground: readonly (Grou
   const count = Math.round(shrubLimit * s.palmUnder / 100), shrubs: Shrub[] = [], homes = ground.filter((home) => home !== undefined)
   if (!count || !homes.length) return shrubs
   const taken: Ground[] = homes.map(({ x, y, z }) => ({ x, y, z }))
-  const random = dice(90217), top = lakeLand(s) ? cliffGround(s) : undefined
+  const random = dice(90217), top = lakeLand(s) ? cliffGround(s) : gorgeLand(s) ? gorgeGround(s) : undefined
   for (let i = 0; i < 2 * shrubLimit && taken.length < homes.length + count; i++) {
     const home = homes[Math.floor(random() * homes.length)]!
     const angle = 2 * Math.PI * random(), far = .45 + 1.5 * random() ** 1.4

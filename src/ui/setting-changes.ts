@@ -1,7 +1,8 @@
 import { rewired, sceneChanges } from '../sim/scene-changes'
-import { controls, type Settings } from '../sim/settings'
+import { controls, type Parameter, type Settings } from '../sim/settings'
 import type { Field } from './fields'
 import { displayValue } from './parameter-help'
+import { dialNumber } from './setting-step'
 import type { SettingChange } from './setting-row'
 import { byPlace } from './setting-tree'
 
@@ -19,7 +20,7 @@ function words(key: Field, value: unknown, other: unknown) {
 
 /** A value as its slider shows it, for places with room for just that. */
 export const valueText = (key: Field, value: unknown) =>
-  displayValue(key, typeof value === 'number' ? value.toFixed(digits(key)) : value)
+  displayValue(key, typeof value === 'number' ? dialNumber(key as Parameter, value, digits(key)) : value)
 
 /** What changed between two versions of a scene, in words and in the order
  * of the settings tree. `touched` can say which settings may differ. */

@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { html, svg } from 'lit'
 import type { Settings } from '../sim/settings'
 import { GestureAxis } from './gesture-axis'
@@ -147,7 +148,7 @@ export class AviaryPair extends ScenePart {
       <div class="stage" tabindex="0" role="group" aria-label="Songbird stereo field"
         aria-description=${tip} data-tip=${tip}
         @pointerdown=${this.start} @pointermove=${this.move} @pointerup=${this.end}
-        @pointercancel=${this.cancel} @lostpointercapture=${this.cancel} @blur=${this.cancel} @keydown=${this.key}>
+        @pointercancel=${this.cancel} @lostpointercapture=${this.cancel} @blur=${this.cancel} @keydown=${inputDispatcher.focused(this.key)}>
         <div class="rail" aria-hidden="true"
           style=${`--left:${position(left)};--right:${position(right)};--pan:${position(this.pan)}`}>
           ${pair}

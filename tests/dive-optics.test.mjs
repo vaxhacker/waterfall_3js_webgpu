@@ -307,3 +307,60 @@ if (process.env.CASCADE_DAWN) test('a split jet sends the diverted share to disc
     assert.ok(Math.abs(rows[k + 3] - 102 / 160) < 1e-6)
   }
 })
+
+test('Manual flight draws the submerged pool and bubbles and can pick the water from below', () => {
+  const { sim, rig, s, device, renderer, maps, output } = setup({ ...waterline, diveEnabled: false })
+  try {
+    rig.advance(.8, s, new Set(['q']))
+    rig.update(16/9, s.fov, 0, s, sim.terrain, sim)
+    assert.ok(rig.dive.depth > .5)
+    let surface
+    rig.pick(.5, .5, ray => {
+      surface = sim.pickWater(ray, s, rig.dive.active)
+      return surface
+    })
+    assert.ok(surface && Math.abs(surface.y - sim.poolLevel(s, surface.x, surface.z)) < .0001)
+    renderer.render(output, rig, sim, s, 0)
+    const frame = device.log.uniforms.find(u => u.length === globalsLength)
+    assert.deepEqual(readGlobal(frame, 'dive'), [1, rig.dive.surface, rig.dive.depth, 1].map(Math.fround))
+    assert.ok(device.log.draws.some(([entry, , , , , , first]) => entry === 'sprayVS' && first === 131072))
+  } finally {
+    renderer.destroy()
+    maps.destroy()
+    output.destroy()
+  }
+})
+
+test('The inspector finds the pool through a manual dive and clears it when the eye rises', async () => {
+  const { sim, rig, s, device, renderer, maps, output } = setup({ ...waterline, diveEnabled: false })
+  try {
+    // The opaque pass sees sky behind the water. Keep its depth at the far plane
+    // and let the camera and the simulation supply the actual surface position.
+    const probe = new m.PixelProbe(device)
+    renderer.probe = probe
+    const pixels = new ArrayBuffer(probe.result.size)
+    const sample = new Float32Array(pixels, 0, 5)
+    probe.result.getMappedRange = () => pixels
+    const inspect = async (key, alpha) => {
+      rig.advance(.8, s, new Set([key]))
+      rig.update(16 / 9, s.fov, 0, s, sim.terrain, sim)
+      assert.equal(s.diveEnabled, false)
+      renderer.render(output, rig, sim, s, 0)
+      sample.set([1, 0, 0, 0, alpha])
+      return renderer.inspect({ x: .5, y: .5 }, output, rig, s, sim)
+    }
+    const underwater = await inspect('q', 1.125)
+    assert.ok(rig.dive.active && rig.dive.depth > .5)
+    assert.equal(underwater.zone, 'Pool')
+    const [x, y, z] = underwater.world
+    assert.ok(Math.abs(y - sim.poolLevel(s, x, z)) < .0001)
+    const above = await inspect('e', 0)
+    assert.equal(rig.dive.active, false)
+    assert.equal(above.zone, 'Sky')
+    assert.equal(above.world, undefined)
+  } finally {
+    renderer.destroy()
+    maps.destroy()
+    output.destroy()
+  }
+})

@@ -1,4 +1,5 @@
 import { toneFields, toneInitial, toneKeys, type ToneField } from './strip-eq'
+import { valveBias, valveSag } from './valve-design'
 import { defineDials } from './dials'
 
 export const tapeReturns = ['TapeA', 'TapeB'] as const
@@ -10,6 +11,17 @@ export const tapeSpeeds = [1.875, 3.75, 7.5, 15, 30] as const
 
 // All three paths share this calibration. The insert has a dry blend.
 // Each auxiliary is entirely wet and has its own level and pan.
+export const tapeStation = {
+  RecordValve: [0, 'Record valve', 0, 2, 1, '',
+    'Choose the circuit before the record head. Original keeps the old tube curve. Raise Tube pre above zero to hear it.'],
+  PlayValve: [0, 'Playback valve', 0, 2, 1, '',
+    'Choose the circuit after the playback head. Original keeps the old tube curve. Raise Tube post above zero to hear it.'],
+  ValveBias: valveBias,
+  ValveSag: valveSag,
+  Stock: [0, 'Tape stock', 0, 2, 1, '',
+    'Choose the original response or a hysteresis model. Ferric bends sooner. High output leaves more room for peaks. Raise Saturation to hear the coating.'],
+} as const
+export const tapeStocks = ['Original', 'Ferric', 'High output'] as const
 const head = {
   Speed: [
     15,
@@ -119,6 +131,7 @@ const head = {
     'dB',
     'Adjust the processed signal after the output valve. Match its level before comparing with bypass.',
   ],
+  ...tapeStation,
 } as const
 
 const insert = {
@@ -289,6 +302,16 @@ export const tapePresets = [
       Wear: 80,
       Hiss: 68,
     },
+  },
+  {
+    name: 'Valve reel',
+    description: '15 IPS. Push the record grid into a ferric coating, then replay through a higher-headroom valve.',
+    patch: { Speed: 15, RecordValve: 1, PlayValve: 2, TubePre: 14, TubePost: 9, Stock: 1, Saturation: 46, ValveSag: 65, Bump: 1.8 },
+  },
+  {
+    name: 'Headroom',
+    description: '30 IPS. Keep crisp attacks on high-output tape and warm the return through a 12AU7.',
+    patch: { Speed: 30, RecordValve: 2, PlayValve: 2, TubePre: 7, TubePost: 13, Stock: 2, Saturation: 33, ValveBias: 125, ValveSag: 22, Bump: .8 },
   },
 ] satisfies { name: string; description: string; patch: Partial<TapeHead> }[]
 

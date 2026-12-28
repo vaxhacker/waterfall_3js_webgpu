@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { GestureAxis } from './gesture-axis'
 import { LitElement, html, nothing, svg, type PropertyValues } from 'lit'
 import { grainFigure, grainRate } from '../sim/grain-score'
@@ -123,6 +124,9 @@ class GrainDisplay extends LitElement {
     const rect = drag.target.getBoundingClientRect()
     if (rect.width) {
       const x = (event.clientX - rect.left) / rect.width
+      // The pointer follows the slice center. Subtract half its width to get the
+      // start, then divide by the distance a start can travel. At span = 1 that
+      // distance vanishes, which is why pointer-down rejects a full slice.
       this.setPosition(100 * (x - drag.span / 2) / (1 - drag.span))
     }
   }
@@ -162,6 +166,9 @@ class GrainDisplay extends LitElement {
     const state = !live ? 'Field recording' : meter ? states[meter.state] : this.running ? 'Waiting' : 'Falls preview'
     const elapsed = meter?.seconds ? `${(ms / 1000).toFixed(2)} s` : ''
     const rate = grainRate(s)
+    // At +12 semitones a 125 ms grain reads 250 ms of history. In a one-second
+    // capture that leaves 750 ms for possible starts. Without scatter, a 25%
+    // playhead covers 187.5 through 437.5 ms.
     const span = live ? Math.min(1, s.audioGrainSize * rate / ms) : 0
     const scatter = s.audioSpread / 200
     const position = s.audioPlayhead / 100
@@ -198,7 +205,7 @@ class GrainDisplay extends LitElement {
         aria-disabled=${!!blocked} aria-description=${tip} data-tip=${tip}
         @pointerdown=${blocked ? nothing : scrub} @pointermove=${scrub}
         @pointerup=${this.finish} @pointercancel=${this.finish} @lostpointercapture=${this.finish}
-        @keydown=${(e: KeyboardEvent) => this.key(e, !!blocked)} @blur=${this.finish}>
+        @keydown=${inputDispatcher.focused((e: KeyboardEvent) => this.key(e, !!blocked))} @blur=${this.finish}>
         <svg viewBox="0 0 600 32" preserveAspectRatio="none" role="img" aria-label=${label}>
           <path d="M0 16H600" stroke="currentColor" opacity=".5" />
           <rect x=${600 * from} width=${600 * (to - from)} height="32" fill="url(#spread)" />

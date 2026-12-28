@@ -2,7 +2,7 @@ import { Vector3 } from 'three'
 import type { Body } from './dynamics'
 import { dripMoment, dripPace, dripPlaces, dripThickness, hangingDrop, maxDripPlaces } from './drips'
 import { RibbonProfile, beadNoise, formDials, maxFlyingBeads } from './liquid-forms'
-import { riverAt, riverPoint } from './channel'
+import { riverAt, riverPoint, riverYaw } from './channel'
 import type { OrbResponse } from './sphere-contacts'
 import { defineDials } from './dials'
 import { shareOf } from './liquid-mix'
@@ -704,12 +704,7 @@ export function sphereAnchor(s: Settings, travel = 0) {
   const loop = ((offset % (2 * length)) + 2 * length) % (2 * length)
   const distance = s.riverEnabled ? Math.max(0, s.orbAnchor - 1) * Math.min(loop, 2 * length - loop) : 0
   const point = riverPoint(s, distance, s.orbAcross * 0.005)
-  let yaw = 0
-  if (distance > 0 && s.orbBend) {
-    const front = riverPoint(s, Math.max(0, distance - 0.08))
-    const rear = riverPoint(s, Math.min(length, distance + 0.08))
-    yaw = Math.atan2(rear.x - front.x, front.z - rear.z) * s.orbBend * Math.min(1, distance)
-  }
+  const yaw = s.orbBend ? riverYaw(s, distance) * s.orbBend : 0
   return {
     x: lerp(s.orbX, point.x, amount),
     y: lerp(s.orbY, point.y + s.orbClear, amount),

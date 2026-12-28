@@ -48,9 +48,9 @@ export function macroMatrix(m) {
     // Keep the expected scale independent of the implementation under test.
     const logDials = new Set([
       'viscosity', 'magmaViscosity', 'gasPressure', 'skinDepth', 'orreryYear', 'orreryMoonPeriod', 'orreryPlanetPeriod',
-      'frontDistance', 'audioWf2080Attack', 'audioWf2080Release', 'audioWf2080Speed',
+      'frontDistance', 'audioConverterWideHz', 'audioWf2080Attack', 'audioWf2080Release', 'audioWf2080Speed',
     ])
-    const logInsert = /^audioFx\w+(?:VentHz[AB]|Gate(?:Attack|Hold|Release))$/
+    const logInsert = /^audioFx\w+(?:ConverterWideHz|VentHz[AB]|Gate(?:Attack|Hold|Release))$/
     const capacity = macroKeys.length * maxMacroTargets
     for (let start = 0; start < keys.length; start += capacity) {
       const s = preset(0)

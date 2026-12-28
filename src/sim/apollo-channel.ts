@@ -9,6 +9,9 @@ function carrier(ctx: BaseAudioContext) {
   let seed = 11
   for (let i = 0; i < x.length; ++i) {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+    // 120π radians/s means 60 cycles/s. The 64,000 samples at 16 kHz span 240
+    // cycles at 60 Hz and 480 at 120 Hz. Both hum components meet their starting
+    // phase at the loop boundary.
     const phase = i * Math.PI * 120 / 16000
     x[i] = (seed / 2147483648 - 1) * .032 + .004 * Math.sin(phase) + .002 * Math.sin(2 * phase)
   }
@@ -33,6 +36,10 @@ export function apolloChannel(nodes: VoiceNodes, destination: AudioNode) {
   noise.buffer = carrier(ctx)
   noise.loop = true
   noise.connect(filter('lowpass', 3750)).connect(hiss).connect(output)
+  // The modulo joins a running four-second bed. At 48 kHz a 128-frame block spans
+  // 42⅔ source samples, so every third block starts on a whole one. Two settled
+  // beds started 468 blocks apart nearly cancelled on subtraction in Chrome. At
+  // 469 blocks a residual remained through the next loop.
   noise.start(ctx.currentTime, ctx.currentTime % noise.buffer.duration)
   let meter: AnalyserNode | undefined
   const samples = new Float32Array(2048)
@@ -55,6 +62,9 @@ export function apolloChannel(nodes: VoiceNodes, destination: AudioNode) {
       set(treble.frequency, Math.min(ctx.sampleRate * .47, s.audioApolloTreble))
       set(tones.gain, s.audioApolloTones)
       set(hiss.gain, s.audioApolloNoise / 100)
+      // The two sines together range within ±2. At fade 100 their combined depth
+      // is bounded by ±.46 around a base gain of .54. The settled signal stays
+      // between .08 and 1.
       set(depth.gain, s.audioApolloFade * .0023)
       set(signal.gain, 1 - s.audioApolloFade * .0046)
       set(output.gain, s.audioApollo * .008, .018)

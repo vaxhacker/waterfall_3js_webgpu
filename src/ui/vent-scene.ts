@@ -1,9 +1,10 @@
 /**
- * The picture of FUMAR0LE: a mountain at night whose ridge is the response of
+ * The picture of FUMAR0LE: a waterfall at dusk whose ridge is the response of
  * the filter. The sound glows inside the rock as far as it is loud, and steam
  * rises where the two vents stand now. Everything follows real numbers, and
  * nothing jumps in brightness.
  */
+import { VentValley } from './vent-landscape'
 import type { ventPlace as place } from '../sim/fumarole-design'
 
 export const emberInk = '#ff8148', sulphurInk = '#ecd873'
@@ -42,7 +43,7 @@ export interface VentView {
 
 const stars = Array.from({ length: 70 }, (_, i) => {
   const hash = (n: number) => { const x = Math.sin(n * 91.7 + 7.3) * 9157.3; return x - Math.floor(x) }
-  return [hash(i), hash(i + 200) ** 1.5 * .62, .1 + .5 * hash(i + 400) ** 4] as const
+  return [hash(i), hash(i + 200) ** 1.5 * .21, .1 + .5 * hash(i + 400) ** 4] as const
 })
 
 let puff: HTMLCanvasElement | undefined
@@ -62,6 +63,7 @@ function puffSprite() {
 /** Puffs of steam. Each keeps the place and the strength it was born with, so
  * a sweeping vent leaves a leaning trail. */
 export class Steam {
+  readonly valley = new VentValley()
   private static readonly count = 34
   private readonly puffs = Array.from({ length: 2 * Steam.count }, (_, i) => ({
     age: (i % Steam.count) / Steam.count, x: 0, y: 0, strength: 0, lean: Math.sin(i * 2.4), size: .7 + .5 * Math.abs(Math.sin(i * 5.1)),
@@ -106,12 +108,7 @@ const at = (line: Float32Array, place: number) => line[Math.round(Math.min(1, Ma
 export function drawVents(c: CanvasRenderingContext2D, w: number, h: number, view: VentView, steam: Steam, now: number, scale: typeof place) {
   const floor = h - edge.bottom
 
-  const sky = c.createLinearGradient(0, 0, 0, h)
-  sky.addColorStop(0, '#0b0d15')
-  sky.addColorStop(.5, '#1b1620')
-  sky.addColorStop(1, '#43211c')
-  c.fillStyle = sky
-  c.fillRect(0, 0, w, h)
+  steam.valley.paint(c, w, h, now * .001, Math.max(...view.steam))
   c.fillStyle = '#efe6ea'
   for (const [x, y, light] of stars) {
     c.globalAlpha = light
@@ -128,9 +125,9 @@ export function drawVents(c: CanvasRenderingContext2D, w: number, h: number, vie
   c.lineTo(edge.side, floor)
   c.closePath()
   const rock = c.createLinearGradient(0, edge.top, 0, floor)
-  rock.addColorStop(0, '#41302f')
-  rock.addColorStop(.55, '#221a1c')
-  rock.addColorStop(1, '#120e10')
+  rock.addColorStop(0, '#082833a0')
+  rock.addColorStop(.55, '#07303785')
+  rock.addColorStop(1, '#091f2797')
   c.fillStyle = rock
   c.fill()
   c.save()
@@ -139,8 +136,8 @@ export function drawVents(c: CanvasRenderingContext2D, w: number, h: number, vie
   c.lineWidth = 1
   for (let i = 1; i < 8; i++) {
     trace(c, view.middle, w, h, i * 13 + i * i * 1.4)
-    c.strokeStyle = '#d8b9ad'
-    c.globalAlpha = .17 - .016 * i
+    c.strokeStyle = '#b9f8e4'
+    c.globalAlpha = .14 - .016 * i
     c.stroke()
   }
   c.restore()
@@ -173,9 +170,9 @@ export function drawVents(c: CanvasRenderingContext2D, w: number, h: number, vie
 
   // Zero dB and three places on the scale
   c.save()
-  c.fillStyle = c.strokeStyle = '#e8d6cd'
+  c.fillStyle = c.strokeStyle = '#fff3d0'
   c.font = '12px "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif'
-  c.globalAlpha = .16
+  c.globalAlpha = .34
   c.setLineDash([2, 5])
   c.beginPath()
   c.moveTo(edge.side, plotY(0, h))
@@ -187,7 +184,9 @@ export function drawVents(c: CanvasRenderingContext2D, w: number, h: number, vie
     const x = plotX(scale(hz), w)
     c.globalAlpha = .3
     c.fillRect(x, floor, 1, 4)
-    c.globalAlpha = .78
+    c.globalAlpha = 1
+    c.shadowColor = '#03151c'
+    c.shadowBlur = 4
     c.fillText(name, x, h - 7)
   }
   c.restore()
@@ -205,8 +204,11 @@ export function drawVents(c: CanvasRenderingContext2D, w: number, h: number, vie
   }
   trace(c, view.middle, w, h)
   c.lineJoin = 'round'
+  c.lineWidth = 5
+  c.strokeStyle = '#081922ba'
+  c.stroke()
   c.lineWidth = 2
-  c.strokeStyle = '#cdb9b1'
+  c.strokeStyle = '#e7ffeb'
   c.stroke()
   for (const [i, [x, y]] of spots.entries()) {
     if (!view.open[i]) continue

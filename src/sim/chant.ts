@@ -18,6 +18,9 @@ function resonance(value: number, index: Band) {
   const i = Math.floor(t)
   const a = vowels[i] ?? vowels[0]
   const b = vowels[i + 1] ?? a
+  // The exponent interpolates in log frequency. Halfway from 300 to 470 Hz the
+  // first formant is √(300 × 470) ≈ 375.5 Hz, the same frequency ratio from either
+  // end.
   return a[index] * (b[index] / a[index]) ** (t - i)
 }
 export function chantFormants(value: number) {
@@ -150,6 +153,9 @@ export function createChant(
     function update(s: ChantSettings) {
       const size = Math.round(s.audioChantGroup)
       const harmony = 0.008 * s.audioChantHarmony
+      // The harmony contributes harmony² to the sum of squared gains. Four voices
+      // plus full harmony give four gains of .441 and one of .353. Their squares
+      // sum to .95² before the shared filters.
       const normal = 0.95 / Math.sqrt(size + harmony ** 2)
       singers.forEach(({ level, depth }, i) => {
         set(level, normal * (i === 4 ? harmony : i < size ? 1 : 0))

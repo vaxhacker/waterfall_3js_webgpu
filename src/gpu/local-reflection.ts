@@ -28,6 +28,8 @@ const direction = (axis: number, coordinate: number) => (Math.abs(axis) === coor
 export function faceProjection(face: number, center: Vector3, result = new Matrix4()) {
   const [r, v, f] = bases[face]!
   const offset = (axis: number) => -Math.sign(axis) * center.getComponent(Math.abs(axis) - 1)
+  // For forward distance d, clip.w = d and clip.z = scale × (d − near). Their
+  // quotient runs from 0 to 1 and is linear in 1/d, which recordFace recovers.
   const scale = far / (far - near)
   return result.set(
     direction(r, 1),
@@ -218,6 +220,9 @@ export class LocalReflection {
       s.orbAnchor,
       stream,
     ].join('|')
+    // Measure travel from the shared capture centre. Three 20 cm moves in one
+    // direction cross the 52 cm limit even though no single move does. Recentring
+    // all six faces together keeps a single origin for their distances.
     const delta = Math.hypot(
       this.position.x - anchor.x,
       this.position.y - Math.max(0.24, anchor.y),

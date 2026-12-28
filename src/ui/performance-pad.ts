@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { html, LitElement, nothing } from 'lit'
 import { emit } from './events'
 import { foundation } from './foundation'
@@ -94,7 +95,7 @@ export class PerformancePad extends LitElement {
       aria-description=${this.momentary ? this.hint : this.hint + ' Hold to audition. Release to restore. Tap to apply.'}
       data-tip=${this.hint}
       @pointerdown=${this.down} @pointerup=${this.up} @pointercancel=${this.cancel}
-      @lostpointercapture=${this.cancel} @blur=${this.cancel} @keydown=${this.key} @keyup=${this.key}
+      @lostpointercapture=${this.cancel} @blur=${this.cancel} @keydown=${inputDispatcher.focused(this.key)} @keyup=${inputDispatcher.focused(this.key)}
       @contextmenu=${(e: Event) => {
         if (this.pressing) e.preventDefault()
       }}

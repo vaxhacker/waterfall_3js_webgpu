@@ -9,10 +9,10 @@ export async function checkConverterRender(page) {
       contents: `
         import { createInsert } from './src/sim/insert'
         import { masterConverter } from './src/sim/converter'
-        import { converterDelay } from './src/sim/converter-kernel'
+        import { converterDelay, converterLatency } from './src/sim/converter-kernel'
         import { audioDefaults as defaults } from './src/sim/audio-design'
         import { SoundMixer } from './src/sim/sound-morph'
-        window.converterFixture = { createInsert, masterConverter, converterDelay, defaults, SoundMixer }
+        window.converterFixture = { createInsert, masterConverter, converterDelay, converterLatency, defaults, SoundMixer }
       `,
       resolveDir: process.cwd(),
     },
@@ -139,10 +139,10 @@ export async function checkConverterRender(page) {
  * temporary latency tap before the first frame of an offline recording. */
 async function checkStripTiming(page) {
   const offsets = await page.evaluate(async () => {
-    const { createInsert, converterDelay, defaults } = window.converterFixture
+    const { createInsert, converterLatency, defaults } = window.converterFixture
     const results = []
     for (const rate of [32000, 44100, 48000, 96000]) {
-      for (const id of ['Falls', 'TapeA', 'TapeB']) for (const glue of [false, true]) {
+      for (const id of ['Falls', 'TapeA', 'TapeB']) for (const glue of [false, true]) for (const valve of [0, 1]) {
         const ctx = new OfflineAudioContext(2, Math.ceil(rate * .1), rate)
         const source = ctx.createBufferSource()
         source.buffer = ctx.createBuffer(2, ctx.length, rate)
@@ -150,10 +150,11 @@ async function checkStripTiming(page) {
         for (const ear of [0, 1]) source.buffer.getChannelData(ear)[at] = .25
         const unit = createInsert(id, source, ctx.destination)
         const k = 'audioFx' + id + 'Converter'
-        const delay = converterDelay(rate)
+        const delay = converterLatency(rate, 0, 12000, valve, 9800, valve)
         unit.update({
           ...defaults, effectChains: { [id]: glue ? ['Converter', 'Glue'] : ['Converter'] },
           [k + 'Rate']: 12000, [k + 'Bypass']: 0, [k + 'Clock']: 0, [k + 'Mix']: 1,
+          [k + 'Bank']: valve, [k + 'WideHz']: 9800, [k + 'Valve']: valve, [k + 'Grid']: 20, [k + 'Sockets']: 2,
           [k + 'Dither']: 0, [k + 'Jitter']: 0, [k + 'Drive']: 0, [k + 'Trim']: 0, [k + 'Quantizer']: 0,
         }, delay / rate)
         await unit.ready
@@ -169,7 +170,7 @@ async function checkStripTiming(page) {
     }
     return results
   })
-  assert.equal(offsets.length, 48)
+  assert.equal(offsets.length, 96)
   for (const row of offsets) {
     assert.equal(row.state, 'active', JSON.stringify(row))
     assert.equal(row.offset, row.delay, JSON.stringify(row))

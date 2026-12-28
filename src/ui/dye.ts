@@ -1,3 +1,5 @@
+import { accentTitle } from './accent-title'
+import { appTitles } from '../app-titles'
 import { appBanks } from './app-banks'
 import { html } from 'lit'
 import { dyePatch, dyeRamp, loadPigments, pigments, type Pigment } from '../sim/dye'
@@ -14,6 +16,8 @@ import './preset-picker'
 import './studio-tabs'
 import './dye-print'
 import dyeStyles from './styles/dye.css'
+
+const panelTitle = accentTitle(appTitles.chroma, /(\S+)$/, part => html`<span>${part}</span>`)
 
 export type DyeAction = 'fill' | 'pick' | 'dose' | 'clear' | 'undo' | { pigment: Pigment }
 const tabs = [
@@ -131,7 +135,7 @@ export class ChromaFlow extends SettingsPanel {
             <path d="M2 26C17 26 13 16 24 16S31 26 46 26" stroke="var(--ink-b)"/>
             <path d="M2 38C17 38 13 28 24 28S31 38 46 38" stroke="var(--ink-c)"/>
           </svg>
-          Chroma <span>Flow</span>
+          ${panelTitle}
         </h1>
         <preset-picker instant compact .bank=${appBanks.chroma}
           .settings=${this.settings} subject="Dye + river"></preset-picker>

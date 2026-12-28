@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { observeSize } from './observe-size'
 import { html, nothing, type PropertyValues } from 'lit'
 import { logarithmicDial } from '../sim/dials'
@@ -132,7 +133,7 @@ export class SettingFace extends ScenePart {
       aria-orientation=${this.axis === 'x' ? 'horizontal' : 'vertical'}
       aria-description=${`${help} Drag, or use the arrow keys. Hold Shift for fine changes. Double-click to reset. Press to see what moves it.`}
       data-tip=${help ?? nothing}
-      @keydown=${(e: KeyboardEvent) => this.hands.begin(e, param, this.base)}
+      @keydown=${inputDispatcher.focused((e: KeyboardEvent) => this.hands.begin(e, param, this.base))}
       @input=${(e: Event) => {
         const at = (e.currentTarget as HTMLInputElement).valueAsNumber
         emit(this, 'use-setting', param)

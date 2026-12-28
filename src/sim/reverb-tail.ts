@@ -72,6 +72,9 @@ async function split(
     re.set(left.subarray(from, from + roomSlice))
     im.set(right.subarray(from, from + roomSlice))
     transform(re, im)
+    // Both transforms in roomKernel are unnormalized. Storing gain/N here, with N
+    // = 8192, puts a unit tail tap at the same level as a unit head tap. A second
+    // division on playback would leave a 20 log10(N) ≈ 78 dB step at the join.
     separate(re, im, spectra, i * width, gain / (2 * roomSlice))
   }
   return { head, slices, spectra }

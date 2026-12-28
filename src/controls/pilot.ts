@@ -107,6 +107,23 @@ export class PilotControls {
     this.touch.clear()
     this.velocity = neutral()
   }
+  key(e: KeyboardEvent, fire: (action: PilotAction) => void, leave: () => void) {
+    if (e.key === 'Escape') {
+      if (!e.repeat) {
+        if (this.learning) this.clear()
+        else if (this.testing) fire('Controls')
+        else leave()
+      }
+      return true
+    }
+    if (!this.testing) return this.press(e, fire)
+    const source = keySource(e)
+    if (!source) return false
+    if (this.assignments.get(source) === 'Controls') {
+      if (!e.repeat) fire('Controls')
+    } else this.device.press(e)
+    return true
+  }
   press(e: KeyboardEvent, fire: (action: PilotAction) => void) {
     const key = keySource(e)
     const action = key && this.assignments.get(key)

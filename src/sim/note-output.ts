@@ -18,11 +18,15 @@ export function noteReserve<K, T>(ctx: BaseAudioContext, build: (kind: K) => T) 
   return (kind: K, until: number) => {
     const now = ctx.currentTime
     for (const lane of lanes) {
+      // A note ending at 1 s still owns its lane at 1.100 s. One sample later the
+      // same wiring can serve another note.
       if (lane.kind !== kind || lane.until + rest >= now) continue
       lane.until = until
       return lane
     }
     const lane = { kind, until, path: build(kind) }
+    // Sixteen bounds the number kept for reuse. A seventeenth simultaneous note
+    // gets a working path too, but this player will never lend it out again.
     if (lanes.length < 16) lanes.push(lane)
     return lane
   }

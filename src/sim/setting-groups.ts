@@ -11,6 +11,7 @@ import { waterwaySettings } from './waterway'
 import { boilSettings } from './boil-away'
 import { iceSettings } from './ice-cone'
 import { frontSettings } from './ice-front'
+import { gorgeSettings } from './gorge-settings'
 import { cliffSettings } from './lake-cliff'
 import { lavaFireSettings } from './lava'
 import { lipDesignSettings } from './lip-plan'
@@ -69,6 +70,7 @@ export const settingGroups = [
   underwaterSettings,
   debrisSettings,
   octopusSettings,
+  gorgeSettings,
 ] as const
 
 type Groups = typeof settingGroups

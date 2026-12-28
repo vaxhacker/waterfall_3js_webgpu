@@ -1,3 +1,5 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
+import { appTitles } from '../app-titles'
 import { appBanks } from './app-banks'
 import { channelIndicator } from './channel-indicator'
 import { channelStatus } from './channel-status'
@@ -50,7 +52,7 @@ export class MushikagoStudio extends InstrumentPanel {
         <input type="range" min=${min} max=${max} step=${step} .value=${String(n)}
           aria-label=${`${label} cord`} aria-description=${tip} aria-orientation="vertical"
           aria-valuetext=${`${n} ${name.toLowerCase()}`} data-tip=${tip}
-          @pointerdown=${(e: PointerEvent) => this.held.press(e, key, n)} @keydown=${(e: KeyboardEvent) => this.held.key(e, key, n)}
+          @pointerdown=${(e: PointerEvent) => this.held.press(e, key, n)} @keydown=${inputDispatcher.focused((e: KeyboardEvent) => this.held.key(e, key, n))}
           @input=${(e: Event) => {
             const next = (e.currentTarget as HTMLInputElement).valueAsNumber
             this.held.move(key, next)
@@ -122,7 +124,7 @@ export class MushikagoStudio extends InstrumentPanel {
     const block = this.blocker()
     return html`<div class="case">
       <header>
-        <h2>${seal}Mushikago</h2>
+        <h2>${seal}${appTitles.crickets}</h2>
         ${channelIndicator(s, 'Crickets', block, 'Edits shape upcoming chirps')}
         <preset-picker .scene=${this.scene} compact instant subject="Crickets" .bank=${appBanks.crickets} .settings=${this.own}
           hint="Recalls Voices, Spread, Variation, Wing tone, Chirp rate, Pulses and Spacing. Keeps a level you set, Distance, Seed and mixer settings."></preset-picker>

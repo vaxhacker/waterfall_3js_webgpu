@@ -47,6 +47,8 @@ export function animationPlan(source: ClipSize, options: AnimationOptions) {
     1,
     Math.min(side, width) / source.width,
     side / source.height,
+    // Both dimensions shrink by scale. Take the square root of the pixel budget ratio
+    // because total work varies with scale squared.
     Math.sqrt(24_000_000 / (source.width * source.height * frames)),
   )
   return {
@@ -74,9 +76,15 @@ export async function encodeAnimation(
   const parts = [encoder.header]
   // Round the cumulative time so 12 fps GIFs alternate 8 and 9 centiseconds
   // without accumulating drift. APNG uses the same rule in milliseconds.
+  // The delays telescope to tick(frames) − tick(0). In a one-second 12 fps file,
+  // GIF writes 8,9,8 four times and APNG writes 83,84,83 four times. Rounding each
+  // GIF delay independently would lose 40 ms per loop.
   const tick = (i: number) => Math.round((i * seconds * encoder.ticksPerSecond) / frames)
   for (let i = 0; i < frames; i++) {
     signal.throwIfAborted()
+    // A two-second clip at 10 fps needs pictures at 0 through 1.9 seconds. The 2.0
+    // second boundary sets the final delay and can lie past the last decodable
+    // picture.
     const pixels = await read(options.start + (seconds * i) / frames, width, height)
     signal.throwIfAborted()
     if (pixels.length !== width * height * 4) throw Error('Could not read the whole video frame.')

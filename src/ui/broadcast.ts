@@ -749,6 +749,9 @@ export class Broadcast extends EventTarget {
         this.audioLevel = item.audioLevel
       }
     })
+    // Packet and energy counters belong to one track. Establish a new baseline after a
+    // swap. A flat counter is actionable only if the local mixer tap shows sound that
+    // should be reaching the sender.
     const last = this.previousMix
     this.previousMix = { track, packets, energy }
     if (last?.track !== track) return

@@ -9,6 +9,9 @@ import type { Settings } from './settings'
 const clamp = (n: number) => Math.min(1, Math.max(0, n))
 
 function sheetPoint(lip: ReturnType<typeof waterMark>, impact: ReturnType<typeof waterMark>, t: number) {
+  // Here t is the fraction of the drop. With steady horizontal speed and vertical
+  // distance proportional to elapsed time squared, a quarter of the drop takes
+  // half the flight and covers half the horizontal span.
   const point = lip.clone().lerp(impact, Math.sqrt(t))
   point.y = lip.y + t * (impact.y - lip.y)
   return point
@@ -60,10 +63,16 @@ export function beamMeter(s: Settings, seconds: number, clock: CircuitClock, red
       incident(x: number, y: number, z: number) {
         if (!power) return 0
         const u = x - ox, v = y - oy, w = z - oz
+        // Project the point onto the tube’s half-axis. Clamping k to ±1 picks the
+        // nearer end once the perpendicular falls beyond it. A point moving
+        // parallel to the tube at fixed depth sees a flat reading between the
+        // ends.
         const k = Math.max(-1, Math.min(1, (u * ax + v * ay + w * az) / length2))
         const dx = u - k * ax, dy = v - k * ay, dz = w - k * az
         const d2 = Math.max(.0001, dx * dx + dy * dy + dz * dz)
         const cos = (dx * aimX + dy * aimY + dz * aimZ) / Math.sqrt(d2)
+        // The cubic reaches half gain halfway through the feather in cosine space.
+        // At full softness on a 60° cone that is acos((1 + cos 60°)/2) ≈ 41.4°.
         const a = edge < -.99999 ? 1 : clamp((cos - edge) / feather)
         return power * a * a * (3 - 2 * a) / (d2 + radius2)
       },
@@ -75,6 +84,8 @@ export function beamMeter(s: Settings, seconds: number, clock: CircuitClock, red
     const lip = trace ? undefined : waterMark(s, 'Lip', u)
     const impact = trace ? undefined : waterMark(s, 'Impact', u)
     return Array.from({ length: 7 }, (_, row) => {
+      // Rows are evenly spaced in flight time. Squaring gives successive vertical
+      // gaps of 1, 3, 5, 7, 9 and 11 parts in 36 of the drop.
       const t = row / 6
       const point = lip && impact ? sheetPoint(lip, impact, t * t) : trace?.(t)
       if (!point) return [0, 0, 0] as const

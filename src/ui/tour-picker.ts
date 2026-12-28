@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import type { Preview } from './browser'
 import { LitElement, html, nothing, type PropertyValues } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
@@ -158,7 +159,7 @@ export class TourPicker extends LitElement {
   protected override render() {
     const choices = this.options()
     const tabstop = this.source && choices.includes(this.source) ? this.source : choices[0]
-    return html`<div class="browse" @keydown=${this.navigate}>
+    return html`<div class="browse" @keydown=${inputDispatcher.focused(this.navigate)}>
         <label
           >${icon('search', 15)}
           <input

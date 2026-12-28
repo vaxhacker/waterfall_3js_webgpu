@@ -1,3 +1,4 @@
+import { appTitles } from '../app-titles'
 import { html, type PropertyValues, svg } from 'lit'
 import type { VideoFeed } from '../gpu/video-monitor'
 import { iceShown } from '../sim/ice-cone'
@@ -78,12 +79,12 @@ export class MuddStudio extends InstrumentPanel {
   protected override render() {
     const s = this.settings, now = this.live ?? s, { bath, ice, air } = this.outcome()
     const matching = looks.find(({ id }) => matchesRecipe(s, muddLooks[id] ?? {}))?.id
-    return html`<article aria-label="Mr. BOILS">
+    return html`<article aria-label=${appTitles.mudd}>
       <div class="picture">
         <mud-glass .watchVideo=${this.watchVideo} .settings=${s} .live=${this.live}
           @place-vents=${(event: CustomEvent<VentPlace>) => this.editOwn(event.detail)}></mud-glass>
         <header>
-          <h2 aria-label="Mr. BOILS">${muddMark}</h2>
+          <h2 aria-label=${appTitles.mudd}>${muddMark}</h2>
           <program-bar label="Look" placeholder="Choose a look" .options=${looks} .value=${matching ?? this.last.name}
             .note=${matching || !this.last.name ? undefined : 'edited'} @choose=${(event: CustomEvent<string>) => this.apply(event.detail)}></program-bar>
         </header>

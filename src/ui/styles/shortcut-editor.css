@@ -1,0 +1,12 @@
+:host { display: block; }
+details {
+  padding: 8px 16px;
+  max-height: 38dvh;
+  overflow: auto;
+  border-bottom: 1px solid var(--rim);
+}
+details summary { color: var(--mint); cursor: pointer; }
+details div { display: flex; gap: 6px; align-items: center; margin-block: 4px; }
+details span { flex: 1; }
+details button { padding: 4px 7px; font-size: 12px; }
+small:not(:empty) { display: block; color: var(--amber); margin-block: 6px; }

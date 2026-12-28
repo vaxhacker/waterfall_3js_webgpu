@@ -31,6 +31,9 @@ function rawTap(source: AudioNode) {
   tap.channelCountMode = 'explicit'
   tap.channelCount = 2
   source.connect(tap)
+  // At 48 kHz the requested 160 ms rounds up to 8192 frames (171 ms). Only the
+  // newest 2048 frames (43 ms) enter RMS. An isolated full-scale click 100 ms ago
+  // still gives peak 1 and RMS 0.
   const { meters, samples, start, disconnect } = stereoAnalysers(ctx, tap, 0.16)
   return {
     read() {
@@ -45,6 +48,9 @@ function rawTap(source: AudioNode) {
           }
         }
       }
+      // Square the ears separately before averaging. Equal and opposite .25
+      // samples on left and right give RMS .25 even though adding the channels
+      // first would give silence.
       return { rms: Math.sqrt(sum / (2 * (samples.length - start))), peak }
     },
     close() {

@@ -87,6 +87,8 @@ function contour(c: Ink, count: number, width: number, y: (i: number) => number,
   c.fill()
 }
 
+// 81 rows span 80 intervals. Four seconds then give exactly 50 ms between targets,
+// including both now and four seconds ago.
 const steps = 81
 type Rows = ReturnType<SpectraFrame['history']['rows']>
 
@@ -111,6 +113,9 @@ export class SpectraPlot {
           const a = (rgb[k - 1]! >> (16 - j * 8)) & 255, b = (rgb[k]! >> (16 - j * 8)) & 255
           this.colors[4 * i + j] = a + p * (b - a)
         }
+        // Opacity reaches 255 at index 43. At −80 dB the computed index before
+        // rounding is 42.49999999999999, so the pixel still gets alpha 252. A
+        // level just above −80 dB can already be opaque.
         this.colors[4 * i + 3] = Math.min(255, i * 6)
       }
     }
@@ -151,6 +156,9 @@ export class SpectraPlot {
     c.lineJoin = 'round'
     c.textBaseline = 'middle'
     const ink = palettes[palette], left = ink[3], right = ink[4]
+    // Each row borrows the nearest measurement within the tolerance. With just two
+    // measurements four seconds apart, .066 s fills rows 0, 1, 79 and 80. The
+    // transparent gap preserves the missing time.
     const rows = frame?.history.rows(steps, reduced ? .17 : .066)
     const a = probe?.x ?? .5, b = probe?.y ?? .5
     const bin = Math.min(bands - 1, Math.floor(a * bands))
@@ -268,10 +276,15 @@ export class SpectraPlot {
     } else if (view === 'Spectrogram') {
       if (rows) {
         c.save()
+        // The raster starts with bass at x = 0 and the newest row at y = 0. After
+        // scaling to h by w, (x,y) → (w−y,h−x) puts that corner at bottom right.
+        // Picking runs the same swap and reversals backwards.
         c.transform(0, -1, -1, 0, w, h)
         c.drawImage(this.rasterize(rows, ink), 0, 0, h, w)
         c.restore()
         let index = Math.round((1 - a) * (steps - 1))
+        // Over a gap, the probe searches toward now. A pointer 2 s back can report
+        // the row marked 0.05 s even though its own pixel is transparent.
         while (index > 0 && !rows[index]) index--
         const row = rows[index]
         const k = Math.min(bands - 1, Math.floor((1 - b) * bands))
@@ -295,6 +308,9 @@ export class SpectraPlot {
         if (split) {
           const dx = w / 40
           for (let i = 0; i < 40; i++) {
+            // Each bar takes the loudest of ten adjacent log bands. The label is
+            // their geometric centre, regardless of which band won. A narrow peak
+            // anywhere in columns 200–209 lights the same 689 Hz bar.
             const peak = Math.max(...values.subarray(i * 10, i * 10 + 10))
             const size = intensity(peak) * range * sign
             if (!size) continue
@@ -359,6 +375,8 @@ export class SpectraPlot {
         tick(base - .22 * h, '+' + limit)
         tick(base + .22 * h, '−' + limit)
         if (!frame) continue
+        // 40 ms spans 1,920 samples at 48 kHz and 3,840 at 96 kHz. Offsets 0 to n
+        // − 1 from length − n include the latest sample at the right edge.
         const n = Math.round(frame.rate * .04)
         const sample = (i: number) => {
           const k = frame.left.length - n + i
@@ -388,6 +406,9 @@ export class SpectraPlot {
 }
 
 function autoScale(frame?: SpectraFrame) {
+  // The 1, 2, 5 steps keep the scale still across small peak changes. A rise from
+  // .20 to .21 jumps the full scale from .2 to .5, so a louder signal can draw
+  // shorter.
   const peak = frame?.rangePeak || 1
   return [.001, .002, .005, .01, .02, .05, .1, .2, .5, 1, 2, 5].find(p => p >= peak) ?? Math.ceil(peak)
 }
@@ -432,6 +453,8 @@ function circular(c: Ink, view: SpectraView, ink: Ramp, w: number, h: number, fr
       c.scale(span, sign * radius)
       c.fillStyle = fill
       for (let i = 0; i < n; i++) {
+        // Sharing the rounded boundary between adjacent wedges covers each band
+        // once. This still holds when n does not divide 400.
         const first = Math.floor(i * bands / n), last = Math.floor((i + 1) * bands / n)
         const r = gauge(intensity(Math.max(...values.subarray(first, last))))
         const start = pi * (1 - (i + .88) / n), end = pi * (1 - (i + .12) / n)
@@ -475,6 +498,10 @@ function circular(c: Ink, view: SpectraView, ink: Ramp, w: number, h: number, fr
   }
   if (!frame) return
   c.beginPath()
+  // Before the screen's y flip, x = (R−L)/2 and y = (L+R)/2. Squaring and adding
+  // cancels the cross terms, so radius² in signal units is (L²+R²)/2. A hard-left
+  // sample reaches 1/√2 of the radius of the same sample in both ears. The Mid /
+  // Side trace uses the opposite sign for Side.
   const k = radius / (scale * 2)
   for (let i = frame.start; i < frame.left.length; i++) {
     const l = frame.left[i]!, r = frame.right[i]!

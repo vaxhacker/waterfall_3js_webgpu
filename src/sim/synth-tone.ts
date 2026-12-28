@@ -1,5 +1,6 @@
 import { moodPitch } from './mood-design'
-import { setBassWave } from './bass-waves'
+import { twinBass } from './twin-bass'
+import { bassWaveIndex, setBassWave, twinWave } from './bass-waves'
 import { acidGate } from './acid-patterns'
 import type { Hit, Sequence, SynthTone } from './sequencer'
 import type { VoiceNodes } from './voice'
@@ -8,6 +9,9 @@ import type { VoiceNodes } from './voice'
 // from absolute audio time, so moving between timbres never resets it.
 export function wowCurve(s: SynthTone, time: number, duration: number) {
   return Float32Array.from({ length: Math.ceil(36 * duration) + 2 }, (_, k) => {
+    // N samples delimit N−1 intervals. The final point falls at time + duration,
+    // so adjacent notes share a sample of the same pitch drift even when their
+    // point counts differ.
     const t = time + (duration * k) / (Math.ceil(36 * duration) + 1)
     return s.audioSynthWow * (0.72 * Math.sin(t * 2.41) + 0.19 * Math.sin(t * 5.9) + 0.09 * Math.sin(t * 30.7))
   })
@@ -23,6 +27,10 @@ export function attackFM(
   depth?.disconnect()
   const mod = ctx.createOscillator(), index = depth ?? gain(0)
   mod.frequency.value = Math.min(hz * (high ? 2.98 : 2.03), ctx.sampleRate * 0.44)
+  // This gain sets peak frequency deviation in Hz. Dividing by modulation
+  // frequency gives the FM index. At 200 Hz with FM 40 the deviation starts at 200
+  // Hz and the low modulator at 406 Hz (index .493). Doubling the carrier
+  // preserves that ratio until the frequency cap.
   index.gain.setValueAtTime(hz * s.audioSynthFM * 0.025, time)
   index.gain.exponentialRampToValueAtTime(0.01, time + duration * 0.52)
   mod.connect(index).connect(carrier.frequency)
@@ -34,7 +42,7 @@ export function createAcidBass(nodes: VoiceNodes, master: GainNode) {
   const { ctx, gain, filter, set } = nodes
   const active = new Set<{ shape: BiquadFilterNode; gate: GainNode; end: number }>()
   let drive: WaveShaperNode | undefined
-  let tied = -1, tailEnd = -1
+  let tied = -1, tailEnd = -1, previous = 0
 
   // A single soft knee for the resonant peaks. Leave the entire graph
   // unallocated on decks that only play the original Synth patterns.
@@ -49,7 +57,10 @@ export function createAcidBass(nodes: VoiceNodes, master: GainNode) {
   }
 
   function update(s: SynthTone) {
-    if (!s.audioSynth) tied = -1
+    if (!s.audioSynth) {
+      tied = -1
+      previous = 0
+    }
     if (drive && ctx.currentTime > tailEnd + 0.5) {
       drive.disconnect()
       drive = undefined
@@ -66,10 +77,14 @@ export function createAcidBass(nodes: VoiceNodes, master: GainNode) {
 
   // A slide is one attack with two pitches. The gate never falls between
   // them, and the second pitch inherits the ongoing filter decay and FM.
-  function strike(s: SynthTone, hit: Hit, time: number, tick: number, target?: Hit, swing = 0) {
+  function strike(s: SynthTone, pattern: Sequence, hit: Hit, time: number, tick: number, target?: Hit, swing = 0) {
     const first = tick * (1 + swing)
     const tail = target ? tick * (1 - swing) * acidGate(target[2], s.audioSynthLength) : 0
-    const duration = target ? first + tail : first * acidGate(hit[2], s.audioSynthLength)
+    // Older scores include long notes. The next strike closes the gate
+    // even when a long note or a scene impact would overlap it.
+    const duration = target ? first + tail : !pattern.acid
+      ? Math.min(8, tick * hit[2] * s.audioSynthLength)
+      : first * acidGate(hit[2], s.audioSynthLength)
     const end = time + duration
     const attack = Math.min(0.004, duration * 0.15)
     const amplitude = hit[3]
@@ -95,6 +110,9 @@ export function createAcidBass(nodes: VoiceNodes, master: GainNode) {
 
     const shape = filter('lowpass', Math.min(s.audioSynthTone, ctx.sampleRate * 0.44))
     shape.Q.value = s.audioSynthPeak
+    // Detune is in cents. A peak offset of 1200 log₂(A) multiplies the cutoff by A
+    // because 2^(peak/1200) = A. A half-strength hit therefore opens the filter an
+    // octave lower.
     const peak = 1200 * Math.log2(amplitude)
     const depth = s.audioSynthSweep * 57
     shape.detune.setValueAtTime(peak - depth * 0.37, time)
@@ -108,13 +126,18 @@ export function createAcidBass(nodes: VoiceNodes, master: GainNode) {
     const pitch = (h: Hit) => moodPitch(s, s.audioRoot * 2 ** ((h[1] + s.audioSynthTune) / 12))
     const hz = pitch(hit)
     const carrier = ctx.createOscillator(), body = ctx.createOscillator()
-    setBassWave(carrier, s.audioSynthWave)
-    carrier.connect(shape)
+    setBassWave(carrier, s.audioSynthWave, pattern.soft)
+    const second = bassWaveIndex(s.audioSynthWave) === twinWave
+      ? twinBass(carrier, shape, time, duration, s.audioSynthTone, s.audioSynthSweep, s.audioSynthPeak) : undefined
+    if (!second) carrier.connect(shape)
     // Keep a little of the fundamental when the filter closes.
     body.connect(gain(0.21)).connect(gate)
-    const wow = wowCurve(s, time, duration)
-    for (const o of [carrier, body]) {
-      o.frequency.setValueAtTime(hz, time)
+    // Classic phrases glide into the current step. Acid ties glide into
+    // their destination without starting another envelope.
+    const bend = previous && !pattern.acid ? Math.min(duration * 0.62, s.audioSynthGlide * 0.001) : 0
+    for (const o of second ? [carrier, body, second] : [carrier, body]) {
+      o.frequency.setValueAtTime(bend ? previous : hz, time)
+      if (bend) o.frequency.exponentialRampToValueAtTime(hz, time + bend)
       if (target) {
         const glide = Math.min(tail * 0.78, s.audioSynthGlide * 0.001)
         const boundary = time + first
@@ -123,10 +146,10 @@ export function createAcidBass(nodes: VoiceNodes, master: GainNode) {
           o.frequency.exponentialRampToValueAtTime(pitch(target), boundary + glide)
         } else o.frequency.setValueAtTime(pitch(target), boundary)
       }
-      o.detune.setValueCurveAtTime(wow, time, duration)
       o.start(time)
       o.stop(end)
     }
+    previous = pattern.acid ? 0 : hz
     attackFM(nodes, carrier, s, hz, time, duration, false)
   }
 
@@ -138,7 +161,7 @@ export function createAcidBass(nodes: VoiceNodes, master: GainNode) {
     if (!hit) return
     const target = pattern.acid?.slides.has(at) ? pattern.bass[index + 1] : undefined
     tied = target ? step + 1 : -1
-    strike(s, hit, time, tick, target, (step % 2 ? -1 : 1) * s.audioSwing / 100)
+    strike(s, pattern, hit, time, tick, target, (step % 2 ? -1 : 1) * s.audioSwing / 100)
   }
   return { pulse, strike, update }
 }

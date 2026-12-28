@@ -29,6 +29,9 @@ export function followEQ(
       let reader: ReturnType<EQScope['open']> | undefined
       function attach() {
         const next = select()
+        // The display keeps one reader across rack changes. Its analyser belongs
+        // to the path. Refreshing a stable rack leaves the analyser connected,
+        // while a replacement path takes over even if the display never closed.
         if (owner === next) return
         reader?.close()
         owner = next
@@ -60,6 +63,9 @@ function retainedDelays(path: Path, order: Order, restartRoom: boolean, restartE
     if (restartEcho && name === 'Dotted') return false
     if (!delay || !order.includes(name)) return false
     if (!(name === 'Dotted' ? unit.running : unit.processing)) return false
+    // If the old path contains A → B and the new one B → A, sharing both feeds A
+    // back into itself. With three active adjacent delays reversed in place, this
+    // scan keeps the first one's history and starts the other two fresh.
     for (const other of kept) {
       const from = path.order.indexOf(other), to = order.indexOf(other)
       if (from >= 0 && to >= 0 && (from < path.order.indexOf(name)) !== (to < order.indexOf(name))) return false
@@ -81,11 +87,16 @@ function flatSource(id: TrackId) {
   return (s: InsertFrame, open: boolean) => {
     if (open && ((s[keys.audioGlueMix] ?? 0) > 0 && (s[keys.audioGlueBypass] ?? 0) < 0.5 ||
         (s[keys.audioTapeBypass] ?? 1) < 0.5 && (s[keys.audioTapeMix] ?? 100) > 0)) return false
+    if (s.vintageFX?.[id] || s.vintageEQ?.[id]?.on) return false
     if ((s[tone.Bypass] ?? 0) < 0.5 && (s[tone.Model] || s[tone.Low] || s[tone.Mid] || s[tone.High])) return false
     return !needsEQ(s)
   }
 }
 
+// At halfway, averaging a sine with a copy delayed by d seconds gives amplitude
+// |cos(π f d)|. At 500 Hz a 1 ms mismatch nulled the midpoint of this 16 ms fade
+// in a 48 kHz render. With 0 or 2 ms delay the amplitude stayed at unity. Even a
+// perfect gain ramp depends on the path delays.
 function crossfade(from: AudioParam, to: AudioParam, start: number, end: number) {
   from.setValueAtTime(1, start)
   from.linearRampToValueAtTime(0, end)
@@ -164,7 +175,7 @@ export function createInsert(
       active.hole?.feed.cancelScheduledValues(pending.start)
       for (const { delay } of active.colors) delay?.input.gain.cancelScheduledValues(pending.start)
       finish(pending, true)
-      if (sameOrder(active.order, order)) {
+      if (sameOrder(active.order, order) && !active.missingBoard(s)) {
         active.eq?.scope.monitor(solo)
         scope.refresh()
         return active
@@ -184,7 +195,7 @@ export function createInsert(
     const fill = moveEcho && active ? active.echoWarmup(s) : 0
     const keep = active && ctx.currentTime > 0 ? retainedDelays(active, order, restartRoom, fill > 0) : undefined
     const next = insertPath(id, order, source, destination, key, parallelInput, library,
-      restartRoom ? undefined : active?.reverb, active?.hole, keep)
+      restartRoom ? undefined : active?.reverb, active?.hole, keep, s.vintageFX?.[id])
     next.eq?.scope.monitor(solo)
     const now = ctx.currentTime
     if (!active || now === 0) {
@@ -229,7 +240,7 @@ export function createInsert(
     }
     if (latestFlat) expand()
     let path = active
-    if (!path) path = change(order, stagger, s)
+    if (!path || path.missingBoard(s)) path = change(order, stagger, s)
     else if (!sameOrder(path.order, order)) {
       if (path.moveEQ(order, s, solo)) scope.refresh()
       else path = change(order, stagger, s)
@@ -289,12 +300,13 @@ export function createInsert(
     get resonator() { return active?.resonator },
     get dub() { return active?.dub },
     get vent() { return active?.vent },
+    get flight() { return active?.colors.find(stage => stage.name === 'TURBULENCE')?.unit },
     get warmth() { return active?.warmth },
     get gate() { return active?.gate },
     get converter() { return active?.sampler?.meter },
     get seconds() { return (active?.compressor?.seconds ?? 0) + (active?.sampler?.seconds ?? 0) },
     get ready() {
-      return Promise.all([active?.compressor?.ready, active?.deck?.ready, active?.sampler?.ready, active?.reverb?.ready, active?.hole?.ready, active?.resonator?.ready, active?.dub?.ready, active?.vent?.ready, active?.warmth?.ready, active?.gate?.ready, ...(active?.colors.map(stage => stage.unit.ready) ?? [])])
+      return Promise.all([...(active?.boards.map(b => b.unit.ready) ?? []), active?.tone?.ready, active?.compressor?.ready, active?.deck?.ready, active?.sampler?.ready, active?.reverb?.ready, active?.hole?.ready, active?.resonator?.ready, active?.dub?.ready, active?.vent?.ready, active?.warmth?.ready, active?.gate?.ready, ...(active?.colors.map(stage => stage.unit.ready) ?? [])])
     },
     pause() {
       active?.sampler?.unwatch()
@@ -305,6 +317,7 @@ export function createInsert(
       active?.vent?.silence()
       active?.warmth?.silence()
       active?.gate?.silence()
+      for (const b of active?.boards ?? []) b.pause()
       for (const stage of active?.colors ?? []) stage.unit.silence()
       for (const fade of fading) {
         fade.path.reverb?.silence()
@@ -314,6 +327,7 @@ export function createInsert(
         fade.path.vent?.silence()
         fade.path.warmth?.silence()
         fade.path.gate?.silence()
+        for (const b of fade.path.boards) b.pause()
         for (const stage of fade.path.colors) stage.unit.silence()
       }
     },

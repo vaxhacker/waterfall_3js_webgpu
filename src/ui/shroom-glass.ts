@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { html, nothing, type PropertyDeclarations } from 'lit'
 import type { ShroomOrbit, ShroomShot } from '../gpu/shroom-monitor'
 import { icon } from './icons'
@@ -89,7 +90,7 @@ export class ShroomGlass extends SceneGlass {
   private controls() {
     return html`<div class="orbit" role="group" tabindex="0" aria-label="Rotate mushroom"
         aria-description="Drag or use arrow keys to orbit. Plus and minus zoom, Home resets the view, Escape returns to the grove."
-        @keydown=${this.keys} @pointerdown=${this.grab} @pointermove=${this.move}
+        @keydown=${inputDispatcher.focused(this.keys)} @pointerdown=${this.grab} @pointermove=${this.move}
         @lostpointercapture=${() => { this.drag = undefined }}></div>
       <div class="lens" role="group" aria-label="Inspect mushroom">
         <button type="button" aria-label="Zoom out" ?disabled=${this.orbit.zoom <= .75}

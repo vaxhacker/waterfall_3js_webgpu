@@ -11,6 +11,8 @@ export function tapVoices(s: TapFrame, rate: number) {
       interval: Math.round(period * rate),
       level: s[tapKey(n, 'Level')] / 100,
       pan: s[tapKey(n, 'Pan')] / 100,
+      tape: s.audioReturnEchoLoopTone>=1.5?1:0,
+      damp: s.audioReturnEchoLoopTone >= .5 ? 1 : 0,
       filter: tone >= 18000 ? 1 : -Math.expm1(-2 * Math.PI * tone / rate),
       same: s.audioReturnEchoPingPong < 0.5 ? feedback : 0,
       cross: s.audioReturnEchoPingPong < 0.5 ? 0 : feedback,
@@ -22,18 +24,40 @@ type Voices = ReturnType<typeof tapVoices>
 /** Fully wet. Share the input history across all lines, but give each its
  * own stereo feedback ring. Up to eight sixteenths at 40 BPM per loop.
  * Pan the incoming strike before recirculation so ping-pong can move it,
- * then tone and level the output once, outside the feedback loop. */
+ * then optionally return the filtered signal to the ring. Output level
+ * stays outside the loop so a muted voice can keep circulating. */
 export function tapKernel(rate: number, initial: Voices) {
+  // The longest sixteenth is 60 / (40 * 4) = .375 seconds. Allow a whole extra stride
+  // in the input ring because the next chunk is written before any delayed taps are
+  // read.
   const stride = Math.ceil(rate * 0.01)
   const history = Math.ceil(rate * 0.375 * 16.2) + stride + 1
   const loop = Math.ceil(rate * 0.375 * 8) + 1
   const inputL = new Float32Array(history), inputR = new Float32Array(history)
   const fade = Math.ceil(rate * 0.012)
   const slew = -Math.expm1(-1 / (rate * 0.005))
-  const lines = initial.map(v => ({
-    ...v, previous: v.delay, priorInterval: v.interval, remaining: 0,
-    left: new Float32Array(loop), right: new Float32Array(loop),
-    lowL: 0, lowR: 0, age: 0,
+  const travel = Math.ceil(rate * 0.002) + 2
+  const loss = -Math.expm1((-2 * Math.PI * 4600) / rate)
+  const offset = (samples: number, lane: number) =>
+    rate *
+    (0.00089 +
+      0.00054 * Math.sin((3.58 * samples) / rate + lane * 0.11) +
+      0.000067 * Math.sin((46.3 * samples) / rate + lane * 0.36))
+  const lines = initial.map((v) => ({
+    ...v,
+    previous: v.delay,
+    priorInterval: v.interval,
+    remaining: 0,
+    left: new Float32Array(loop),
+    right: new Float32Array(loop),
+    tapeL: new Float32Array(travel),
+    tapeR: new Float32Array(travel),
+    poleL: 0,
+    poleR: 0,
+    tapeAge: 0,
+    lowL: 0,
+    lowR: 0,
+    age: 0,
   }))
   let targets = initial
   let source = 0, write = 0
@@ -82,7 +106,7 @@ export function tapKernel(rate: number, initial: Voices) {
         // A muted repeating line keeps its loop. Empty one-shots skip
         // the entire sample loop and invalidate old ring contents by age.
         if (!t.level && !t.same && !t.cross && v.level < 1e-6 && v.same + v.cross < 1e-6) {
-          v.level = v.age = v.lowL = v.lowR = v.same = v.cross = v.remaining = 0
+          v.tapeAge=v.poleL=v.poleR=v.level = v.age = v.lowL = v.lowR = v.same = v.cross = v.remaining = 0
           continue
         }
         if (!v.age) {
@@ -90,6 +114,8 @@ export function tapKernel(rate: number, initial: Voices) {
           v.interval = t.interval
           v.same = t.same
           v.cross = t.cross
+          v.tape=t.tape
+          v.damp = t.damp
           v.filter = t.filter
           v.pan = t.pan
         }
@@ -103,21 +129,35 @@ export function tapKernel(rate: number, initial: Voices) {
           v.remaining = fade
         }
         const l = v.left, r = v.right
-        let level = v.level, pan = v.pan, same = v.same, cross = v.cross, filter = v.filter
+        let level = v.level, pan = v.pan, same = v.same, cross = v.cross, filter = v.filter, damp = v.damp
         let lowL = v.lowL, lowR = v.lowR, peak = peaks[lane] ?? 0
+        // Use a shared capstan clock. Linear interpolation of the short
+        // moving read head also keeps the loop contractive at full regen.
+        let tape = v.tape
+        const motion = t.tape || tape > 1e-6
+        let lag = motion ? offset(v.age, lane) : 0
+        const speed = motion ? (offset(v.age + end - start, lane) - lag) / (end - start) : 0
+        if (!motion) v.tapeAge = v.poleL = v.poleR = tape = 0
         let head = source, pos = write
         for (let i = start; i < end; i++) {
           level += (t.level - level) * slew
           pan += (t.pan - pan) * slew
           same += (t.same - same) * slew
           cross += (t.cross - cross) * slew
+          damp += (t.damp - damp) * slew
           filter += (t.filter - filter) * slew
+          // a finds the first arrival in the shared input. b finds the previous repeat
+          // in this line's private ring. First and repeat times can differ, so each
+          // ring has its own cursor and wrap length.
           const a = head >= v.delay ? head - v.delay : head - v.delay + history
           const b = pos >= v.interval ? pos - v.interval : pos - v.interval + loop
           let x = inputL[a] ?? 0, y = inputR[a] ?? 0
           let echoL = v.age < v.interval ? 0 : l[b] ?? 0
           let echoR = v.age < v.interval ? 0 : r[b] ?? 0
           if (v.remaining) {
+            // During a timing edit read the old and new taps at fixed delays and
+            // crossfade them. Sliding one read position through the buffer would bend
+            // pitch on every tempo change.
             const mix = v.remaining-- / fade
             const p = head >= v.previous ? head - v.previous : head - v.previous + history
             const q = pos >= v.priorInterval ? pos - v.priorInterval : pos - v.priorInterval + loop
@@ -130,12 +170,39 @@ export function tapKernel(rate: number, initial: Voices) {
           const mid = (x + y) * 0.5
           x += (pan < 0 ? mid - x : -x) * Math.abs(pan)
           y += (pan > 0 ? mid - y : -y) * Math.abs(pan)
+          // Pan acts on the strike. At 120 BPM on sixteenths, swing +20% and
+          // timing +10% put tap 1 at 1.3 × 6000 = 7800 frames at 48 kHz.
+          // With spacing 8 and ping-pong, the right peak follows at 55800.
+          // These are open-filter peaks. Tape moves the read head on each pass.
           const u = x + same * echoL + cross * echoR
           const w = y + same * echoR + cross * echoL
-          l[pos] = u
-          r[pos] = w
-          lowL += (u - lowL) * filter
-          lowR += (w - lowR) * filter
+          // With Tape off the read head has no transport delay.
+          let headL = u, headR = w
+          if (motion) {
+            tape += (t.tape - tape) * slew
+            // Bounded record transfer followed by reproduce loss.
+            v.poleL += loss * (u / Math.sqrt(1 + 6 * u * u) - v.poleL)
+            v.poleR += loss * (w / Math.sqrt(1 + 6 * w * w) - v.poleR)
+            const k = v.tapeAge % travel
+            v.tapeL[k] = v.poleL
+            v.tapeR[k] = v.poleR
+            const back = Math.floor(lag),
+              frac = lag - back
+            const h = (k + travel - back) % travel,
+              prev = h ? h - 1 : travel - 1
+            const a = v.tapeAge >= back ? 1 - frac : 0,
+              b = v.tapeAge > back ? frac : 0
+            headL += tape * (v.tapeL[h]! * a + v.tapeL[prev]! * b - u)
+            headR += tape * (v.tapeR[h]! * a + v.tapeR[prev]! * b - w)
+            lag += speed
+            v.tapeAge++
+          }
+          lowL += (headL - lowL) * filter
+          lowR += (headR - lowR) * filter
+          // A convex mix with a unity-DC one-pole cannot increase the
+          // peak bound. Keep the original unfiltered write at zero.
+          l[pos] = headL + (lowL - headL) * damp
+          r[pos] = headR + (lowR - headR) * damp
           const wetL = level * lowL, wetR = level * lowR
           outL[i] = (outL[i] ?? 0) + wetL
           outR[i] = (outR[i] ?? 0) + wetR
@@ -148,6 +215,8 @@ export function tapKernel(rate: number, initial: Voices) {
         v.pan = pan
         v.same = same
         v.cross = cross
+        v.tape = tape
+        v.damp = damp
         v.filter = filter
         v.lowL = lowL
         v.lowR = lowR
@@ -170,7 +239,7 @@ export function tapKernel(rate: number, initial: Voices) {
   }
   return {
     process, peaks, update: (next: Voices) => { targets = next },
-    bytes: 2 * (history + lines.length * loop) * Float32Array.BYTES_PER_ELEMENT,
+    bytes: 2 * (history + lines.length * (loop+travel)) * Float32Array.BYTES_PER_ELEMENT,
   }
 }
 

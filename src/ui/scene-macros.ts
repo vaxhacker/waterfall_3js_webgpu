@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { guard as stable } from 'lit/directives/guard.js'
 import './parameter-picker'
 import type { MacroAssignment } from './macro-target'
@@ -216,14 +217,14 @@ export class SceneMacros extends SettingsPanel {
           aria-description="Rename this fader for the current scene. Enter applies the name and Escape cancels."
           maxlength=${macroLabelLimit}
           .value=${slot.label}
-          @keydown=${(e: KeyboardEvent) => {
+          @keydown=${inputDispatcher.focused((e: KeyboardEvent) => {
             if (e.isComposing || e.keyCode === 229 || (e.key !== 'Enter' && e.key !== 'Escape')) return
             e.stopPropagation()
             e.preventDefault()
             const input = e.currentTarget as HTMLInputElement
             if (e.key === 'Escape') input.value = slot.label
             input.blur()
-          }}
+          })}
           @change=${(e: Event) => {
             const input = e.currentTarget as HTMLInputElement
             const label = current(e) ? input.value.trim() || slot.label : slot.label
@@ -235,14 +236,14 @@ export class SceneMacros extends SettingsPanel {
         <input type="text" aria-label="Section name" placeholder="Scene"
           aria-description="Group consecutive faders under one heading. Leave blank for Scene."
           maxlength=${macroLabelLimit} .value=${slot.section ?? ''}
-          @keydown=${(event: KeyboardEvent) => {
+          @keydown=${inputDispatcher.focused((event: KeyboardEvent) => {
             if (event.isComposing || event.keyCode === 229 || (event.key !== 'Enter' && event.key !== 'Escape')) return
             event.stopPropagation()
             event.preventDefault()
             const input = event.currentTarget as HTMLInputElement
             if (event.key === 'Escape') input.value = slot.section ?? ''
             input.blur()
-          }}
+          })}
           @change=${(event: Event) => {
             const input = event.currentTarget as HTMLInputElement
             input.value = current(event) ? input.value.trim() : slot.section ?? ''

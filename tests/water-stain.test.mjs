@@ -38,7 +38,14 @@ test('water keeps its color in every other scene', () => {
     if (steeped.has(p.name)) return
     const s = m.preset(i)
     for (const key of keys) assert.equal(s[key], waterStain.defaults[key], p.name + ' ' + key)
-    assert.deepEqual(liquidTint(s, s.liquid), liquids[s.liquid].tint, p.name)
+    // The walls darken the pool even without silt or tannin. Keep the stain
+    // checks above and below for both seasonal views.
+    if (p.name === 'Multnomah Falls' || p.name === 'Closed Until the Thaw') {
+      assert.equal(s.region, 'Basalt gorge')
+      assert.equal(s.liquid, 'Water')
+      assert.deepEqual(liquidTint(s, s.liquid), [.012, .02, .016], p.name)
+      assert.deepEqual(liquidTint({ ...s, region: 'Cedar ravine' }, s.liquid), liquids.Water.tint, p.name)
+    } else assert.deepEqual(liquidTint(s, s.liquid), liquids[s.liquid].tint, p.name)
     assert.deepEqual([0, 1, 2, 3, 4, 6].map((i) => stainUniforms(s)[i]), [0, 0, 0, 0, 0, 0], p.name)
   })
 })

@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { html, LitElement, type PropertyValues } from 'lit'
 import type { BoulderShape } from '../sim/boulder-shapes'
 import { rockMaterialNames, type Boulder, type RockMaterial } from '../sim/placed-rocks'
@@ -61,6 +62,7 @@ export class BoulderFalls extends LitElement {
   private complete = false
   /** The pointer that is followed. */
   private pointer: number | undefined
+  private stopKeys?: () => void
   /** Texts this element has sent that have not come back yet. */
   private readonly sent = new Set<string>()
   /** Seconds left in which something may still move. */
@@ -247,6 +249,12 @@ export class BoulderFalls extends LitElement {
   private begin(event: PointerEvent, shape?: BoulderShape) {
     this.pointer = event.pointerId
     this.bench?.down(this.point(event), event.pointerType === 'touch', shape)
+    this.stopKeys = inputDispatcher.register('drag', e => {
+      if (e.key !== 'Escape' || !this.bench?.holding) return
+      e.preventDefault()
+      e.stopPropagation()
+      this.drop(true)
+    })
     for (const [name, run] of this.following) addEventListener(name, run as EventListener, true)
     this.wake()
   }
@@ -254,17 +262,12 @@ export class BoulderFalls extends LitElement {
     ['pointermove', (e: PointerEvent) => this.move(e)], ['pointerup', (e: PointerEvent) => this.up(e)],
     ['pointercancel', (e: PointerEvent) => { if (e.pointerId === this.pointer) this.drop(true) }],
     ['blur', (e: Event) => { if (e.target === window) this.drop(true) }],
-    ['keydown', (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || !this.bench?.holding) return
-      e.preventDefault()
-      e.stopPropagation()
-      this.drop(true)
-    }],
   ] as const
   /** Forgets the pointer. With `back` a boulder in the hand returns to where it was. */
   private drop(back: boolean) {
     if (this.pointer === undefined) return
     this.pointer = undefined
+    this.stopKeys?.()
     for (const [name, run] of this.following) removeEventListener(name, run as EventListener, true)
     this.toggleAttribute('held', false)
     if (back) this.bench?.cancel()
@@ -340,7 +343,7 @@ export class BoulderFalls extends LitElement {
     return html`<canvas aria-hidden="true" style="width:${w}px;height:${h}px" @pointerdown=${this.down} @pointermove=${this.hover}
         @touchstart=${this.touched} @webglcontextlost=${this.lost} @webglcontextrestored=${this.restored}></canvas>
       ${this.failed ? html`<p role="alert">This drawing needs WebGL2, which this browser does not offer. The shelf and the stones still work.</p>` : ''}
-      <div role="group" aria-label="Boulders in the falls" @keydown=${this.keys} @focusin=${this.focused}>${standing.map(({ boulder: b, place }, n) => {
+      <div role="group" aria-label="Boulders in the falls" @keydown=${inputDispatcher.focused(this.keys)} @focusin=${this.focused}>${standing.map(({ boulder: b, place }, n) => {
         const { at: [x, y, z], by, cut, yaw } = bench!.seated(place), { X, Y } = outline(b.shape, cut > .5, yaw)
         const a = screen(view, x + by[0] * X[0], y + by[1] * Y[1], z), c = screen(view, x + by[0] * X[1], 0, z)
         return html`<button type="button" class="seat" data-seat=${n} aria-pressed=${b === bench?.chosen}

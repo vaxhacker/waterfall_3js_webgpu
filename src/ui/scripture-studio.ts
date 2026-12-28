@@ -1,3 +1,5 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
+import { appTitles } from '../app-titles'
 import { appBanks } from './app-banks'
 import { html, nothing, type PropertyValues } from 'lit'
 import { guard } from 'lit/directives/guard.js'
@@ -5,8 +7,7 @@ import { live } from 'lit/directives/live.js'
 import { monitorStatus } from './monitor-status'
 import { phraseBars, phraseGap, phrasePan, startingPhrase, type ScriptureFrame } from '../sim/scripture'
 import { composeLine } from '../sim/scripture-cadence'
-import { inTime, scripture, scriptureCadences, scriptureCollections, scriptureLandings, scriptureModes, scriptureNoteNames,
-  scripturePool, scriptureTimings, timedEchoes } from '../sim/scripture-design'
+import { inTime, scripture, scriptureCollections, scripturePool, timedEchoes } from '../sim/scripture-design'
 import type { Parameter, Settings } from '../sim/settings'
 import { scriptureDelayIdle, scriptureRhythmIdle, scriptureTimingIdle } from './instrument-entry'
 import { HeldSettings } from './held-value'
@@ -21,7 +22,6 @@ import { delayLength, overview, reading, reply, scope } from './scripture-traces
 import { VisibleMeter } from './visible-meter'
 import styles from './styles/scripture.css'
 
-const collections = scriptureCollections.map((name, i) => i === 0 ? 'All books' : name)
 const reference = (i: number) => {
   const cut = reading(i)
   return cut.book + ' ' + cut.verse
@@ -173,8 +173,8 @@ export class ScriptureStudio extends InstrumentPanel {
     const rows = this.pool
     return html`<section class="library" aria-label="Readings">
       <div class="choices">
-        ${this.indexed('audioScriptureCollection','Collection',collections)}
-        ${this.indexed('audioScriptureMode','Playback',scriptureModes)}
+        ${this.indexed('audioScriptureCollection', 'Collection')}
+        ${this.indexed('audioScriptureMode', 'Playback')}
       </div>
       <div class="choice">
         <span data-tip=${scripture.advice.audioScriptureCut}>Starting phrase</span>
@@ -229,7 +229,7 @@ export class ScriptureStudio extends InstrumentPanel {
           <input type="range" min="-100" max="100" step="1" .value=${String(at)}
             aria-label="Voice position" aria-valuetext=${positionText}
             aria-description=${scripture.advice.audioScripturePan}
-            @pointerdown=${(e:PointerEvent) => this.held.press(e,'audioScripturePan',at)} @keydown=${(e:KeyboardEvent) => this.held.key(e,'audioScripturePan',at)}
+            @pointerdown=${(e:PointerEvent) => this.held.press(e,'audioScripturePan',at)} @keydown=${inputDispatcher.focused((e:KeyboardEvent) => this.held.key(e,'audioScripturePan',at))}
             @input=${(e:Event) => this.slide('audioScripturePan',e)}>
         </div>
       </div>
@@ -240,7 +240,7 @@ export class ScriptureStudio extends InstrumentPanel {
             ?disabled=${!!this.idle} min="0" max="160" step="1" .value=${String(width)}
             aria-label=${'Echo width · ' + side} aria-valuetext=${widthText}
             aria-description=${this.idle ?? scripture.advice.audioScriptureWidth}
-            @pointerdown=${(e:PointerEvent) => this.held.press(e,'audioScriptureWidth',width)} @keydown=${(e:KeyboardEvent) => this.held.key(e,'audioScriptureWidth',width)}
+            @pointerdown=${(e:PointerEvent) => this.held.press(e,'audioScriptureWidth',width)} @keydown=${inputDispatcher.focused((e:KeyboardEvent) => this.held.key(e,'audioScriptureWidth',width))}
             @input=${(e:Event) => this.slide('audioScriptureWidth',e)}>`)}
         </div>
         <div class="scale"><span>160</span><span>Echo width · ${width}%</span><span>160</span></div>
@@ -312,17 +312,17 @@ export class ScriptureStudio extends InstrumentPanel {
 
   private rhythm() {
     const s = this.settings, idle = this.untimed
-    const list = (key: Parameter, label: string, options: readonly string[], rest = idle) => this.indexed(key,label,options,rest)
+    const list = (key: Parameter, label: string, rest = idle) => this.indexed(key,label,rest)
     const knob = (key: Parameter, label: string, rest = idle) => this.slider(key,label,undefined,true,rest)
     return html`<div class="bank rhythm">
       <h4>Rhythm <span>${idle ? 'Free' : `${Math.round(s.audioTempo * 10) / 10} BPM`}</span></h4>
       <div class="steps">
         <div class="lists">
-          ${this.indexed('audioScriptureTiming','Timing',scriptureTimings)}
-          ${list('audioScriptureCadence','Cadence',scriptureCadences)}
-          ${list('audioScriptureLand','Landing word',scriptureLandings)}
-          ${list('audioScriptureLeftNote','Left echo',scriptureNoteNames, idle ?? this.idle)}
-          ${list('audioScriptureRightNote','Right echo',scriptureNoteNames, idle ?? this.idle)}
+          ${this.indexed('audioScriptureTiming', 'Timing')}
+          ${list('audioScriptureCadence','Cadence')}
+          ${list('audioScriptureLand','Landing word')}
+          ${list('audioScriptureLeftNote','Left echo', idle ?? this.idle)}
+          ${list('audioScriptureRightNote','Right echo', idle ?? this.idle)}
         </div>
         ${knob('audioScripturePull','Cadence amount')}
         ${knob('audioScriptureTurns','Word changes')}
@@ -338,12 +338,12 @@ export class ScriptureStudio extends InstrumentPanel {
     const echo = (key: 'Left'|'Right'|'Feedback'|'Duck'|'Attack'|'Release'|'Width', label: string) =>
       this.slider(`audioScripture${key}`,label,undefined,true,this.idle ?? this.still(`audioScripture${key}`))
     const echoes = timedEchoes(s), bars = this.still('audioScriptureGap')
-    return html`<article aria-label="SCRIPTURE" ?data-dry=${!!this.idle} ?data-single=${!!repeat} ?data-cued=${!!lead}
+    return html`<article aria-label=${appTitles.scripture} ?data-dry=${!!this.idle} ?data-single=${!!repeat} ?data-cued=${!!lead}
       ?data-free=${!!this.untimed} ?data-barred=${!!bars} ?data-left=${!!this.still('audioScriptureLeft')} ?data-right=${!!this.still('audioScriptureRight')}>
       <header>
-        <h3 aria-label="SCRIPTURE">${initial}CRIPTURE</h3>
+        <h3 aria-label=${appTitles.scripture}>${appTitles.scripture.startsWith('S') ? html`${initial}${appTitles.scripture.slice(1)}` : appTitles.scripture}</h3>
         <div class="gilt">${seal}</div>
-        <preset-picker .scene=${this.scene} instant compact subject="SCRIPTURE" .settings=${this.base ?? s} .bank=${appBanks.scripture}></preset-picker>
+        <preset-picker .scene=${this.scene} instant compact subject=${appTitles.scripture} .settings=${this.base ?? s} .bank=${appBanks.scripture}></preset-picker>
       </header>
       <div class="folio">${this.library()}${this.player()}</div>
       <div class="bank voice">

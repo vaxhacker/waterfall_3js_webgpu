@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { html, LitElement, nothing } from 'lit'
 import type { MeterId, MeterReader, MeterStage } from '../sim/mixer'
 import { emit } from './events'
@@ -104,7 +105,7 @@ export class RackDevice extends LitElement {
           aria-label=${'Position of ' + this.heading} aria-valuenow=${this.offset + 1} aria-valuemin="1"
           aria-valuemax=${this.length} aria-orientation="vertical"
           title="Drag to reorder, or use the up and down keys."
-          @keydown=${(e: KeyboardEvent) => {
+          @keydown=${inputDispatcher.focused((e: KeyboardEvent) => {
             const i = this.offset ?? 0
             const to = new Map([
               ['ArrowUp', i - 1],
@@ -116,7 +117,7 @@ export class RackDevice extends LitElement {
             e.preventDefault()
             e.stopPropagation()
             this.shift(to)
-          }}>⠿</span>`
+          })}>⠿</span>`
             : nothing
         }
         <button class="remove" type="button" aria-label=${'Remove ' + this.heading}

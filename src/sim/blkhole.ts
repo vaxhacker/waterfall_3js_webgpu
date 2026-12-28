@@ -115,6 +115,9 @@ export function blkholeInsert(destination: AudioNode) {
     if (!strike) return false
     // Parameter events reach the very first offline render quantum too.
     // Carry a serial number so repeated notes at the same pitch retrigger.
+    // The processor decodes semitones as code % 32 − 1. Adding one reserves 0 for
+    // idle even when the serial wraps. The maximum is 8191 × 32 + 25 = 262137, so
+    // Float32 represents all 204800 codes exactly.
     serial = (serial + 1) % 8192
     node.parameters.get('level')?.setValueAtTime(level, ctx.currentTime)
     strike.setValueAtTime(32 * serial + 1 + Math.min(24, Math.max(0, Math.round(semitones))), ctx.currentTime)

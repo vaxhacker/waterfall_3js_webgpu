@@ -1,3 +1,5 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
+import { appTitles } from '../app-titles'
 import { channelIndicator } from './channel-indicator'
 import { monitorStatus } from './monitor-status'
 import { observeSize } from './observe-size'
@@ -143,7 +145,7 @@ class WindDrone extends StrikePanel {
             ${channelIndicator(s, 'Didgeridoo', blocked, this.outputs.notice || 'Sustaining')}
           </div>
         </div>
-        <preset-picker .scene=${this.scene} instant compact subject="Didgeridoo" .bank=${appBanks.didgeridoo} .settings=${this.own}></preset-picker>
+        <preset-picker .scene=${this.scene} instant compact subject=${appTitles.didgeridoo} .bank=${appBanks.didgeridoo} .settings=${this.own}></preset-picker>
       </header>
       <div class="body">
         <div class="source">
@@ -161,7 +163,7 @@ class WindDrone extends StrikePanel {
           <div class="pad"><canvas tabindex="0" role="group" aria-label="Mouth pad"
             aria-description=${`${mouthHint} Vowel ${s.audioDidgeridooVowel}%, breath ${s.audioDidgeridooBreath}%.`}
             data-tip=${mouthHint} @pointerdown=${this.down} @pointermove=${this.move}
-            @lostpointercapture=${this.up} @pointerup=${this.up} @pointercancel=${this.up} @keydown=${this.key}></canvas></div>
+            @lostpointercapture=${this.up} @pointerup=${this.up} @pointercancel=${this.up} @keydown=${inputDispatcher.focused(this.key)}></canvas></div>
           <button class="accent" ?disabled=${blocked} aria-label="Tap accent"
             aria-description=${accentTip} data-tip=${accentTip} @pointerdown=${this.hit}
             @click=${(e: MouseEvent) => { if (!e.detail && !this.blocked) this.playNote(0, 0.86) }}>

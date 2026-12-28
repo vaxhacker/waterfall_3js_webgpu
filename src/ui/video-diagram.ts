@@ -26,6 +26,9 @@ export function videoDiagram(recipe: VideoTransition, position: number) {
       case 'Down': return svg`<rect x="-10" y="-10" width="180" height=${t*h+10}/>`
       case 'Corner': return svg`<path d=${'M-10 -10H'+(2*edge+18)+'L-10 '+(2*h*t+6)+'Z'}/>`
       case 'Barn doors': {
+        // Each door travels the distance to the farther edge. At x = 20%, halfway
+        // gives a gap of 64 on either side of 32. Clipping [−32,96] to the card
+        // reveals 96/160 = 60%.
         const gap = t * Math.max(cx, w-cx)
         return svg`<rect x=${cx-gap} y="-10" width=${2*gap} height="110"/>`
       }
@@ -34,10 +37,16 @@ export function videoDiagram(recipe: VideoTransition, position: number) {
       case 'Checkers':
       case 'Tiles': return Array.from({length: 40}, (_, i) => {
         const row = Math.floor(i/8), col = i%8
+        // A tile starts between t = 0 and .6 and takes .4 to open. Opposite start
+        // times add to .6, so at halfway their widths add to 20. At that instant
+        // 32 tiles are partly open, while Checkers has 20 full and 20 closed.
         const p = name === 'Checkers' ? t*2-(col+row)%2 : (t-.3*(col/7+row/4))/.4
         return svg`<rect x=${col*20} y=${row*18} width=${20*Math.max(0,Math.min(1,p))} height="18"/>`
       })
       case 'Clock': {
+        // Radius 200 exceeds the card diagonal (≈184) even for a pivot in a
+        // corner. Past halfway the same endpoints need the large SVG arc to keep
+        // sweeping forward.
         const rad = t * Math.PI * 2
         return svg`<path d=${`M${cx} ${cy}v-200A200 200 0 ${t>.5 ? 1 : 0} 1 ${cx+200*Math.sin(rad)} ${cy-200*Math.cos(rad)}Z`}/>`
       }

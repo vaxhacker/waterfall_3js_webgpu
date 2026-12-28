@@ -3,6 +3,7 @@
  * the stick to blend them. Give it two signed percentage dials, names and
  * pictures for the corners and a path for the stick.
  */
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { html, nothing, svg } from 'lit'
 import type { Parameter, Settings } from '../sim/settings'
 import { wf33Blend } from '../sim/wf33-path'
@@ -103,7 +104,7 @@ export class VectorField extends PadControl {
     const shaft = `height:${Math.hypot(x, y)}%;transform:rotate(${Math.atan2(x, -y)}rad)`
     return html`<div class="well" style=${lights} role="group" tabindex="0" aria-label="Vector control" data-tip=${this.hint || nothing}
         aria-description=${`Left–right ${base[axes[0]]}, down–up ${base[axes[1]]}. Use arrow keys to move the stick. Shift moves ten steps.`}
-        @pointerdown=${this.start} @pointermove=${this.move} @pointerup=${this.stop} @pointercancel=${this.stop} @keydown=${this.key}>
+        @pointerdown=${this.start} @pointermove=${this.move} @pointerup=${this.stop} @pointercancel=${this.stop} @keydown=${inputDispatcher.focused(this.key)}>
       ${corners.map((id) => html`<i class="light ${id}"></i>`)}
       ${this.corners.map(({ name, wave }, i) => html`<figure class=${corners[i] ?? ''}>
         <svg viewBox="0 0 100 40" preserveAspectRatio="none">${svg`<path d=${wave}/>`}</svg>

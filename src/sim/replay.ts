@@ -19,10 +19,17 @@ export class ReplayClock {
   private held = { elapsedUs: 0, wallUs: 0, resumedUs: 0, untilUs: 0 }
 
   frame(mediaTime: number, presentationTime = mediaTime * 1000): number | undefined {
+    // mediaTime arrives in seconds and presentationTime in milliseconds. Convert both
+    // to microseconds. elapsedUs is clip time, while wallUs tracks the corresponding
+    // point on the page clock for audio().
     const now = Math.round(mediaTime * 1e6)
     if (!Number.isSafeInteger(now) || now <= this.sourceUs) return
     const delta = this.sourceUs < 0 ? 0 : now - this.sourceUs
     const { elapsedUs, wallUs, resumedUs } = this
+    // If the first two pictures arrive at page times 1 s and 4 s, three media
+    // seconds apart, they land at clip times 0 and 1 s. Late sound at 1,999,999 µs
+    // still maps to 999,999 µs. The cut drops [2 s, 4 s), so the resumed audio
+    // starts at clip time 1 s.
     this.elapsedUs += Math.min(1_000_000, delta)
     // AudioData uses the page clock while canvas mediaTime starts at zero.
     // Advance the anchor with mediaTime so callback jitter cannot shift it.
@@ -72,6 +79,10 @@ export class ReplayBuffer {
     group.push(chunk)
     this.latest = chunk.timestamp
     this.bytes += chunk.byteLength
+    // With a key every 15 frames at 30 fps, frame 180 fills six seconds. Frame 181
+    // evicts the first 15 together because the deltas need their key. That leaves
+    // 5.533 s. The compressed frames also share the byte budget with the audio
+    // ring.
     while (this.groups.length &&
       (this.durationMs > replaySeconds * 1000 || this.bytes + this.reservedBytes > byteLimit)) {
       for (const frame of this.groups.shift()!) this.bytes -= frame.byteLength
@@ -105,6 +116,9 @@ function float(value: number) {
 }
 function block(frame: EncodedVideoChunk | EncodedAudioChunk, track: 1 | 2, time: number, padding = 0) {
   const data = new Uint8Array(4 + frame.byteLength)
+  // The first four bytes are the one-byte track number with its length marker, a signed
+  // two-byte time relative to this cluster in milliseconds, and the flags. The high bit
+  // in the flags marks a seekable SimpleBlock.
   data[0] = 0x80 | track
   new DataView(data.buffer).setInt16(1, time)
   data[3] = !padding && (track === 2 || frame.type === 'key') ? 0x80 : 0
@@ -161,6 +175,9 @@ function webm(groups: EncodedVideoChunk[][], duration: number, width: number, he
   const start = groups[0]![0]!.timestamp
   const tick = (frame: EncodedVideoChunk) => Math.round((frame.timestamp - start) / 1000)
   const cues: Blob[] = []
+  // A cue points to the first byte of a Cluster relative to the Segment payload.
+  // At offset zero a reader sees Info, then Tracks, so both sizes count before the
+  // first keyframe.
   let offset = info.size + tracks.size
   const packets = sound?.packets ?? []
   let packet = 0
@@ -179,6 +196,9 @@ function webm(groups: EncodedVideoChunk[][], duration: number, width: number, he
         const elapsed = pending.timestamp - origin
         const time = Math.round(elapsed / 1000)
         if (time >= until) break
+        // A 1 s clip can end in a packet reaching 1020 ms. With pre-skip 312/48000
+        // s, the decoded audio lasts 1013.5 ms. DiscardPadding then removes
+        // 13,500,000 ns. Packet times enter in µs and duration in ms.
         const padding = packet === packets.length - 1
           ? Math.max(0, (elapsed + (pending.duration ?? 0)) * 1000 - delay - duration * 1e6)
           : 0

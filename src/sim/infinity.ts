@@ -16,6 +16,9 @@ export function infinityEntry(clock: PulseClock, now: number, from: Meter, to: M
   const pulse = clock.points.at(-1)
   if (!pulse || pulse.seconds !== 15 / from.audioTempo || pulse.swing !== from.audioSwing ||
       now > pulse.time + pulse.seconds) return
+  // The three rates take 64, 32 and 16 ticks to wrap. Each shorter period divides
+  // the longer one, so the slower wrap is always common to both. At 120 BPM the
+  // strict half-tick window excludes exactly 62.5 ms either side.
   const span = 32 / Math.min(loopRate(from.audioInfinitySpeed), loopRate(to.audioInfinitySpeed))
   const start = pulse.time + (span * Math.round(pulse.step / span) - pulse.step) * pulse.seconds
   if (Math.abs(start - now) < pulse.seconds / 2) return start
@@ -52,6 +55,8 @@ export function createInfinity(nodes: ReturnType<typeof audioNodes>, bus: AudioN
   // Leave a render quantum alone. Its samples may already be on the way
   // to the listener. Released slices continue through their natural tails.
   function forgetStarted() {
+    // At 48 kHz, starts through frame +128 are already committed. Frame +129 can
+    // still be replaced on a rotation edit.
     const committed = ctx.currentTime + 128 / ctx.sampleRate
     while (queued[0] && queued[0].time <= committed) queued.shift()
   }
@@ -72,6 +77,8 @@ export function createInfinity(nodes: ReturnType<typeof audioNodes>, bus: AudioN
     }
     const gain = hit.envelope?.gain
     if (!gain) return
+    // A linear 55 ms attack joined 22 ms late starts at gain 22/55 = .4. It
+    // reaches unity 33 ms later at the same instant as a hit heard from the start.
     const when = hit.time + offset
     gain.cancelScheduledValues(when)
     gain.setValueAtTime(attack > offset ? offset / attack : 1, when)
@@ -101,6 +108,9 @@ export function createInfinity(nodes: ReturnType<typeof audioNodes>, bus: AudioN
       if (rate === .5 && p.step % 2) continue
       slice(p.step * rate, p.swung)
       if (rate === 2) {
+        // With 25% swing at 120 BPM the odd attack lands at 156.25 ms. Double
+        // speed inserts hits halfway through the long and short intervals, at
+        // 78.125 and 203.125 ms. Source pitch stays fixed.
         const end = p.time + p.seconds * (p.step % 2 ? 1 : 1 + p.swing / 100)
         slice(p.step * rate + 1, (p.swung + end) / 2)
       }

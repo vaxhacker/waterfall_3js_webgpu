@@ -61,6 +61,7 @@ import { dyeDefaults, dye, type dyeFeeds } from './dye'
 import { flightControls } from './decompression'
 import { nappe } from './nappe'
 import { realFalls } from './real-falls'
+import type { VintageBanks } from './vintage-effects'
 import type { Pattern } from './px24'
 import { placementSettings } from './moss'
 import { debrisSettings } from './debris-design'
@@ -102,6 +103,7 @@ import { chainDefaults, chainControls } from './sidechain-design'
 import type { DrumLane } from './break-score'
 import type { GrainLane } from './grain-score'
 import type { SceneLane } from './scene-signals'
+import { studioAdditions } from './studio-additions'
 import { insertDefaults, insertControls, isSpaceInsert, type SpaceInsertKey } from './insert-design'
 import { audioDefaults, audioControls } from './audio-design'
 import { effectDefaults, effectControls } from './zone-effects'
@@ -159,8 +161,8 @@ const lfoControls = Object.fromEntries(
 import { skipDefaults, skipControls, type skipPatterns } from './skipping'
 import type { StoneColor, StoneShape } from './stone'
 // Keep the original field recorder and pool controls at their saved indices.
-const { audioNightGlass, audioNightBank, audioBreakKit, audioSynthWave, audioBeatDevil, ...audio } = audioDefaults
-const { audioNightGlass: glassControl, audioNightBank: bankControl, audioBreakKit: kitControl, audioSynthWave: waveControl, audioBeatDevil: beatControl, ...dials } = audioControls
+const { audioNightGlass, audioNightBank, audioBreakKit, audioSynthWave, audioBeatDevil, audioReturnEchoLoopTone, ...audio } = audioDefaults
+const { audioNightGlass: glassControl, audioNightBank: bankControl, audioBreakKit: kitControl, audioSynthWave: waveControl, audioBeatDevil: beatControl, audioReturnEchoLoopTone: loopToneControl, ...dials } = audioControls
 // Preserve the released 1.16 strip immediately after Monolith. Later
 // processors extend every strip, including this one, at the end of the file.
 function splitAudio<T extends object>(table: T) {
@@ -168,15 +170,30 @@ function splitAudio<T extends object>(table: T) {
   type Pipe = Exclude<Extract<keyof T, `audio${'' | 'Mix' | 'Tone' | 'Fx'}LeakyPipe${string}`>, Space>
   const original = {}, pipe = {}, space = {}
   for (const [key, value] of Object.entries(table)) {
+    if (studioAdditions.has(key)) continue
     const group = isSpaceInsert(key) ? space : /^audio(?:Mix|Tone|Fx)?LeakyPipe/.test(key) ? pipe : original
     Reflect.set(group, key, value)
   }
-  return [original as Omit<T, Pipe | Space>, pipe as Pick<T, Pipe>, space as Pick<T, Space>] as const
+  const additions = Object.fromEntries(Array.from(studioAdditions.keys(), key => [key, Reflect.get(table, key)]))
+  return [original as Omit<T, Pipe | Space>, pipe as Pick<T, Pipe>, space as Pick<T, Space>, additions as object] as const
 }
-const [originalAudio, pipeDefaults, spaceDefaults] = splitAudio({ ...audio, ...insertDefaults })
-const [originalAudioControls, pipeControls, spaceControls] = splitAudio({ ...dials, ...insertControls })
+const [originalAudio, pipeDefaults, spaceDefaults, studioDefaults] = splitAudio({ ...audio, ...insertDefaults })
+const [originalAudioControls, pipeControls, spaceControls, studioControls] = splitAudio({ ...dials, ...insertControls })
 const { resortReplace, ...poolDefaults } = resortDefaults
 const { resortReplace: replaceControl, ...poolControls } = resort.controls
+// Keep the audio extensions after the Octopus and folder metadata.
+// Later setting groups append after the studio dials and the two board banks.
+const afterOctopus = settingGroups.findIndex(group => group === octopusSettings) + 1
+const storedVintage = {
+  controls: { audioReturnEchoLoopTone: loopToneControl },
+  defaults: { audioReturnEchoLoopTone, vintageEQ: null, vintageFX: null },
+}
+const storedGroups = [
+  ...settingGroups.slice(0, afterOctopus),
+  { controls: studioControls, defaults: studioDefaults },
+  storedVintage,
+  ...settingGroups.slice(afterOctopus),
+]
 // Extensions of older instruments follow the last group in their release.
 // Keep their saved positions when a later version adds another group.
 function orderedGroups<P extends 'controls' | 'defaults', T extends object, U extends object>(
@@ -185,7 +202,7 @@ function orderedGroups<P extends 'controls' | 'defaults', T extends object, U ex
   pipe: P extends 'controls' ? typeof pipeControls : typeof pipeDefaults,
   studio: U,
 ) {
-  const groups = settingGroups.map(group => {
+  const groups = storedGroups.map(group => {
     if (group === placementSettings) return { ...group[part], ...extra }
     if (group === slabGroup) return { ...group[part], ...pipe }
     if (group === debrisSettings) return { ...group[part], ...studio }
@@ -194,7 +211,7 @@ function orderedGroups<P extends 'controls' | 'defaults', T extends object, U ex
       return { ...group.defaults, octopus: emptyOctopus, explorerFolders: emptyFolders }
     return group[part]
   })
-  return Object.assign({}, ...groups) as (P extends 'controls' ? typeof groupControls : typeof groupDefaults & { octopus: Octopus; explorerFolders: Folders }) & T & typeof pipe & U
+  return Object.assign({}, ...groups) as (P extends 'controls' ? typeof groupControls : typeof groupDefaults & { octopus: Octopus; explorerFolders: Folders }) & T & typeof pipe & U & (typeof storedVintage)[P]
 }
 // The Sun columns dial belongs with the light controls in the UI. Its saved
 // position follows all 1.16 settings, including every Leaky Pipe insert.
@@ -533,11 +550,15 @@ export const controls = {
   } as const),
 } as const
 export type Parameter = keyof typeof controls
-export type RouteRange = { min: number; max: number; scale: number; curve: number }
+export type RouteRange = {
+  min: number; max: number; scale: number; curve: number
+  /** Optional SC envelope endpoints in percent, before shared depth. */
+  sourceMin?: number; sourceMax?: number
+}
 // A missing entry keeps the original combined detector. Lane assignments
 // survive a source change without binding the file to a particular device.
 export type ChainLane = 1 | 2 | 3 | SceneLane | GrainLane | DrumLane
-export type Settings = Record<Parameter, number> & Omit<typeof groupDefaults, Parameter> & GradeSettings &
+export type Settings = Record<Parameter, number> & Omit<typeof groupDefaults, Parameter> & GradeSettings & VintageBanks &
   Record<`shape${Channel}`, (typeof shapes)[number]> &
   Record<`${'sync' | 'loop' | 'envelope'}${Channel}`, boolean> & {
     px24: Pattern | null

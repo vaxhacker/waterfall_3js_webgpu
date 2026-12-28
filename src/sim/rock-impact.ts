@@ -77,6 +77,8 @@ export class RockImpact {
     // between neighbouring facets and teleports a whole waterfall strand.
     // Each smoothstep ramp integrates to half its duration. The pressure
     // profile still carries valve, LFO and user flow changes down the jet.
+    // On a ramp, smoothstep(u) + smoothstep(1 − u) = 1. The missing share is
+    // therefore pulse/100 × 1/2 × the fraction of time spent ramping, giving .005.
     const mean = 1 - .005 * s.pulse * (s.attack+s.decay)/(s.attack+s.hold+s.decay)
     const discharge = (t: number) => {
       const cell = Math.min(31, t * 15)
@@ -218,6 +220,10 @@ export class RockImpact {
     const nx = (faceHeight(face, x - .05, d) - faceHeight(face, x + .05, d)) * 10
     const nz = (faceHeight(face, x, d - .05) - faceHeight(face, x, d + .05)) * 10
     const ny = 1 - nz
+    // In flight-time units the incident velocity is v = (0, −2 LIP × hit, 1.7).
+    // Projecting out its inward component needs max(0, −v·n) / (n·n) copies of n
+    // because this gradient has no unit-length guarantee. The turn and fan below
+    // shape the resulting flow.
     const impulse = Math.max(0, 2 * LIP * hit * ny - 1.7 * nz) / (nx * nx + ny * ny + nz * nz)
     // A trickle clings to the rock. At higher flow, redirect some of the
     // arrested fall across the crown, keeping the thick centre together.

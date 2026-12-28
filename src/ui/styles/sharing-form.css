@@ -92,7 +92,7 @@ textarea {
   color: var(--silver-ink, var(--desk-text, inherit));
   font-weight: 600;
 }
-input[type='radio'] {
+input:is([type='radio'], [type='checkbox']) {
   flex: none;
   margin: 0;
   width: 17px;

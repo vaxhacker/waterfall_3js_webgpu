@@ -58,6 +58,9 @@ export async function encodePhoto(
       const bottom = Math.min(height, end * stride)
       const data = new Uint8Array((bottom - top) * scan)
       for (let y = top; y < bottom; y++) {
+        // Undo the interleaving in photoSample. The remainders of y and x select a
+        // layer, while the quotients select a pixel within it. At stride two, odd rows
+        // alternate between layers 2 and 3.
         const offset = Math.floor((y - top) / stride) * passRowBytes
         const index = (y % stride) * stride
         const line = (y - top) * scan
@@ -73,6 +76,9 @@ export async function encodePhoto(
           }
         }
         proof?.scan(y, data, line + 1)
+        // Descending addresses keep the pixel on the left unfiltered. Subtraction
+        // wraps modulo 256. Red values 250, 2, 250 become bytes 250, 8, 248 even
+        // when adjacent pixels came from different layers.
         for (let i = line + scan - 1; i > line + 3; --i) data[i] = data[i]! - data[i - 3]!
       }
       await writer.write(data)

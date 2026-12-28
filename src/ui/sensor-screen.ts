@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { html, nothing, svg, type PropertyValues } from 'lit'
 import { sceneSensors, sensorIndex, isPictureLane, isTrigger, type SceneLane } from '../sim/scene-detectors'
 import { quietReason } from './sensor-layout'
@@ -139,11 +140,11 @@ class SensorScreen extends ScenePart {
         aria-valuetext=${`${-threshold} dB`} .value=${String(-threshold)}
         data-tip="Drag the dashed line to set the trigger threshold for every scene sensor. Lower it to catch weaker hits."
         @pointerdown=${(e: PointerEvent) => this.held.press(e, 'sceneThreshold', saved)}
-        @keydown=${(e: KeyboardEvent) => {
+        @keydown=${inputDispatcher.focused((e: KeyboardEvent) => {
           if (!this.held.key(e, 'sceneThreshold', saved)) return
           const input = e.currentTarget as HTMLInputElement
           input.valueAsNumber = this.held.value('sceneThreshold', saved)
-        }}
+        })}
         @input=${(e: Event) => {
           const sceneThreshold = (e.currentTarget as HTMLInputElement).valueAsNumber
           this.held.move('sceneThreshold', sceneThreshold)

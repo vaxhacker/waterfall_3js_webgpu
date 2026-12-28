@@ -1,3 +1,4 @@
+import { appTitles } from '../app-titles'
 import { html, nothing, svg } from 'lit'
 import { controls, type Parameter, type Settings } from '../sim/settings'
 import './gallium-drop'
@@ -44,7 +45,7 @@ class GalliumStudio extends MaterialStudio {
     const s = this.material
     return html`<article ?inert=${!!this.preview}>
       <header>
-        <h2 aria-label="Gallium">${wordmark}</h2>
+        <h2 aria-label=${appTitles.gallium}>${wordmark}</h2>
         ${this.materialHeader()}
       </header>
       <main>

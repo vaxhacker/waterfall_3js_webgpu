@@ -37,7 +37,9 @@ export async function checkVideoRack(page) {
     await performance.waitFor()
     assert.equal(await rack.evaluate((el) => el.edits.length), 0)
     assert.equal(await rack.evaluate((el) => el.monitors), 1)
-    assert.equal(await rack.locator('flow-slider').count(), 16)
+    assert.equal(await rack.locator('flow-slider').count(), 15)
+    const seed = rack.getByRole('textbox', { name: 'Rack seed' })
+    assert.equal(await seed.inputValue(), String(await get('rackSeed')))
     assert.equal(await rack.getByRole('combobox').count(), 1)
     assert.equal(await rack.locator('patch-jack').count(), 18)
     assert.equal(await rack.locator('patch-cords svg g').count(), 6)
@@ -45,7 +47,7 @@ export async function checkVideoRack(page) {
     for (const width of [960, 800, 700, 616, 520, 400, 360, 320, 245]) {
       const items = await rack.evaluate((el, w) => {
         el.style.width = w + 'px'
-        return [el, ...el.shadowRoot.querySelectorAll('section,header,.master,.rail,.sockets,flow-slider')]
+        return [el, ...el.shadowRoot.querySelectorAll('section,header,.master,.rail,.sockets,flow-slider,.number-entry')]
           .filter((n) => n.scrollWidth > n.clientWidth + 1)
           .map((n) => n.outerHTML.slice(0, 60))
       }, width)
@@ -114,10 +116,19 @@ export async function checkVideoRack(page) {
     const lift = rack.getByRole('slider', { name: 'Beam lift' })
     const angle = () => lift.evaluate(el => getComputedStyle(el).getPropertyValue('--live-turn'))
     const initial = await angle()
-    await rack.evaluate(el => { el.live = { ...el.settings, rackLift: 98 } })
+    const original = await get('rackSeed')
+    await rack.evaluate(el => { el.live = { ...el.settings, rackLift: 98, rackSeed: 93 } })
     assert.notEqual(await angle(), initial)
     assert.equal(await lift.inputValue(), '74')
+    assert.equal(await seed.inputValue(), '93')
+    await seed.focus()
+    assert.equal(await seed.inputValue(), String(original))
+    await seed.fill('241')
     await rack.evaluate(el => { el.live = undefined })
+    assert.equal(await seed.inputValue(), '241')
+    await seed.press('Escape')
+    assert.equal(await seed.inputValue(), String(original))
+    assert.equal(await get('rackSeed'), original)
     await rack.getByRole('switch', { name: 'RIFT power' }).click()
     assert.equal(await get('rackRiftOff'), true)
     assert.deepEqual(await get('routes'), { rackPitch: 2 })

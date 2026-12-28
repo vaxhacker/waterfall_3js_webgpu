@@ -1,3 +1,4 @@
+import { appTitles } from '../app-titles'
 import { html, LitElement, nothing, svg } from 'lit'
 import { galleryPower } from '../sim/hall-programs'
 import { galleryOn, sceneBase } from '../sim/scene-base'
@@ -7,6 +8,7 @@ import { advice } from './advice'
 import './device-power'
 import { emit } from './events'
 import { foundation } from './foundation'
+import { placementOptions } from './number-editors'
 import { indexedSelect } from './select-field'
 import { waterStyle } from './water-style'
 import styles from './styles/landscape-controls.css'
@@ -27,8 +29,6 @@ function layouts(): Saved[] {
   return []
 }
 
-const roomPlacement = ['Share banks', 'Fit to banks', 'Replace land']
-const poolPlacement = ['Fit to banks', 'Replace land']
 
 /** One section through the actual site. The outer banks, gallery shell
  * and pool lining can all be present at once. */
@@ -95,8 +95,8 @@ class LandscapeControls extends LitElement {
       indoor && !live.hallCut ? 'Sharing ' + live.region :
       indoor || pool ? 'Fitted to ' + live.region : 'Original terrain'
     const banks = match(route(live)).source === 'Forest river' && base !== 'landscape'
-    const placement = (key: 'hallCut' | 'resortReplace', label: string, choices: string[]) =>
-      indexedSelect({ label, hint: advice[key], setting: key }, choices, s[key], value => {
+    const placement = (key: 'hallCut' | 'resortReplace', label: string) =>
+      indexedSelect({ label, hint: advice[key], setting: key }, placementOptions[key], s[key], value => {
         if (s[key] !== value) this.tune({ [key]: value })
       })
     return html`<div class="site">
@@ -107,14 +107,14 @@ class LandscapeControls extends LitElement {
       </div>
     </div>
     <div class="layers">
-      <device-power label="Liminal" accessible="Liminal Spaces" field="hallBypass"
+      <device-power label="Liminal" accessible=${appTitles.hall} field="hallBypass"
         .enabled=${room} hint="Keep the pool and the landscape when switching the room on or off."
         @power-change=${(e: CustomEvent<boolean>) => this.tune(galleryPower(s, e.detail))}></device-power>
-      <label>Room placement${placement('hallCut', 'Room placement', roomPlacement)}</label>
-      <device-power label="Riveria" accessible="Riveria pool" field="resortEnabled" .enabled=${s.resortEnabled}
+      <label>Room placement${placement('hallCut', 'Room placement')}</label>
+      <device-power label=${appTitles.resort} accessible="${appTitles.resort} pool" field="resortEnabled" .enabled=${s.resortEnabled}
         hint="Add or remove the pool. An active room stays in place."
         @power-change=${() => this.tune({ resortEnabled: !s.resortEnabled })}></device-power>
-      <label>${indoor ? 'When outdoors' : 'Pool placement'}${placement('resortReplace', 'Outdoor pool placement', poolPlacement)}</label>
+      <label>${indoor ? 'When outdoors' : 'Pool placement'}${placement('resortReplace', 'Outdoor pool placement')}</label>
       <device-power label="River" accessible="Upstream river" field="riverEnabled" .enabled=${s.riverEnabled}
         hint="Switch between direct feed and the stored upstream channel. Keep the entrance."
         @power-change=${() => this.tune({ riverEnabled: !s.riverEnabled })}></device-power>

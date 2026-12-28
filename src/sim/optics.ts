@@ -172,6 +172,12 @@ export class OpticalClock {
     this.restartTurns = restart - Math.floor(restart)
     const running = s.bubbleRadius > 0
     this.local = running && this.active && this.previous <= time ? this.local + dt * s.bubbleSpeed : time
+    // Shutter measures scene seconds. Over .4 screen seconds at quarter speed, a
+    // .4 s shutter keeps 2^(−.1/.4) ≈ .841 while keepStreaks leaves exp(−1) ≈ .368
+    // of its gap. Multiplying frame retentions adds the intervals in the exponent.
+    // An identical timestamp keeps all history with the shutter open. Even one
+    // step back counts as a rewind. In JS, .4 * 6 / 6 followed by .4 does just
+    // that.
     const retention =
       this.recording && s.shutter > 0 && time >= this.previous ? Math.pow(0.5, dt / s.shutter) : 0
     this.recording = s.shutter > 0
@@ -224,6 +230,9 @@ export function airNoise(x: number, y: number) {
   // Repeating linear sampler with texel centres at half-integers.
   const u = Math.floor(x - .5), v = Math.floor(y - .5)
   const a = x - .5 - u, b = y - .5 - v
+  // The half-texel offset puts integer coordinates halfway between samples. At x =
+  // 0 the two neighbours are 511 and 0, each with weight ½. Masking wraps negative
+  // indices too.
   const left = u & 511, right = (u + 1) & 511
   const top = (v & 511) * 512, bottom = ((v + 1) & 511) * 512
   const row0 = red[top + left]! * (1 - a) + red[top + right]! * a
@@ -238,6 +247,9 @@ export function airSource(p: { x:number; y:number }, aspect: number, s: Settings
   const h = clamp((p.y - s.shimmerLine + .32) / .36)
   const strength = h * h * (3 - 2 * h) * s.shimmerAir * 1.7 / 1080
   const x = p.x * aspect * 39 / s.shimmerSize, y = p.y * 17 / s.shimmerSize
+  // Match the f32 multiply in post.wgsl when picking through heat shimmer. At
+  // 604800.02 s and speed .77 the shader sees 465696. Leaving the phase at
+  // 465696.0154 moved some picks by half a pixel at 1080p with 8 px shimmer.
   const t = Math.fround(Math.fround(time) * Math.fround(s.shimmerRate))
   const drift = .17 * Math.sin(1.5 * t + y)
   const flow = airNoise(x + drift, y + t)

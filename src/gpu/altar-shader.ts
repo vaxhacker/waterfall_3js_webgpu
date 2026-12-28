@@ -4,18 +4,17 @@ import { inscriptions, outerRadius } from '../sim/altar-glyphs'
 
 // Generate only from fixed numerical glyph data at module load. No scene
 // strings enter a shader. Every material and engraving shares one pipeline.
-const point = (x: number, y: number) => `vec2f(${Number(x.toFixed(7))},${Number(y.toFixed(7))})`
+const point = (x: number, y: number) => `${Number(x.toFixed(7))},${Number(y.toFixed(7))}`
 const inverted = altarMarks.indexOf('Inverted star')
 const shapes = altarMarks.map((mark, id) => {
   if (id === inverted) return ''
   const { lines, rings } = inscriptions[mark]
-  const carve = (distance: string) => `d=min(d,${distance});`
+  // Keep the strokes unrolled. Pass the origin and delta as numbers so the
+  // projection and distance update are written just once in the shader.
+  const strokes = lines.map(([a, b]) => `d=altarLine(d,p,${point(...a)},${point(b[0] - a[0], b[1] - a[1])});`)
+  const circles = rings.slice(1).map(([x, y, r]) => `d=min(d,abs(length(p-vec2f(${point(x, y)}))-${r}));`)
   return `case ${id}: {
-    ${rings
-      .slice(1)
-      .map(([x, y, r]) => carve(`abs(length(p-${point(x, y)})-${r})`))
-      .join('\n')}
-    ${lines.map(([a, b]) => carve(`altarLine(p-${point(...a)},${point(b[0] - a[0], b[1] - a[1])})`)).join('\n')}
+    ${[...circles, ...strokes].join('\n')}
   }`
 })
 
@@ -23,8 +22,10 @@ export const altarShader = `
 const ALTAR_RADIUS = ${outerRadius};
 const ALTAR_PENTAGRAM = ${inverted};
 
-fn altarLine(q: vec2f, line: vec2f) -> f32 {
-  return length(q - line * sat(dot(q, line) / dot(line, line)));
+fn altarLine(d: f32, p: vec2f, x: f32, y: f32, dx: f32, dy: f32) -> f32 {
+  let q = p - vec2f(x, y);
+  let line = vec2f(dx, dy);
+  return min(d, length(q - line * sat(dot(q, line) / dot(line, line))));
 }
 
 fn altarDistance(q: vec2f) -> f32 {

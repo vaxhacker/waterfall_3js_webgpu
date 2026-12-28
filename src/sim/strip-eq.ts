@@ -65,6 +65,9 @@ export function channelTone<K extends string>(
     if (!stages) {
       if (off || !bands.some((b) => s[b.gain] !== 0)) return
       input.disconnect(output)
+      // Nyquist is half the sample rate. The 0.49 limit leaves the corner 2% below
+      // it. The same 20 kHz Air setting lands at 15,680 Hz on a 32 kHz context and
+      // at the full 20 kHz on a 48 kHz context.
       stages = bands.map((b) => filter(b.type, Math.min(ctx.sampleRate * 0.49, s[b.hz])))
       let tap = input
       for (const stage of stages) tap = tap.connect(stage)
@@ -73,6 +76,9 @@ export function channelTone<K extends string>(
     for (let i = 0; i < bands.length; i++) {
       const b = bands[i]!,
         stage = stages[i]!
+      // At the center of a peaking filter, +6 dB gives 10^(6/20) ≈ 2 times the
+      // amplitude. At 0 dB the multiplier settles to 1 even with the same center
+      // and Q.
       const db = off ? 0 : s[b.gain],
         hz = Math.min(ctx.sampleRate * 0.49, s[b.hz])
       if (first) {

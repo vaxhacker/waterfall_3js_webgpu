@@ -39,6 +39,9 @@ export function fordPhrase(s: Score): { steps: number; notes: FordNote[] } {
 /** The shared root in the octave above D2, in hertz. `written` chooses the
  * octave, where a mood has moved the root. */
 export function fordRoot(root: number, written = root) {
+  // Fold the written pitch first. If tuning raises 145 Hz to 150 Hz the small bend
+  // stays small. Folding the tuned value instead would drop it to 75 Hz as it
+  // crossed 146.8 Hz.
   let hz = written
   while (hz >= 146.8) hz /= 2
   while (hz < 73.4) hz *= 2
@@ -51,6 +54,8 @@ export const fordPitch = (s: Pick<PanFordDesign, 'audioPanFordRoot'> & { audioRo
 /** A full note is held this long and then falls by 8.7 dB in each `fade`. */
 const held = 0.35, fade = 5 / 3.2
 export function fordFade(s: Pick<PanFordDesign, 'audioPanFordLength'>, length: number) {
+  // Once scale reaches 1, the held portion stays at .35 s. Doubling the length
+  // from there doubles only the release constant, from 1.5625 to 3.125 s.
   const scale = length * s.audioPanFordLength / 100
   return { held: held * Math.min(1, scale), fade: fade * scale }
 }
@@ -67,6 +72,9 @@ export function touchOf(
   const turn = cycle * notes.length + index
   const loose = cycle ? s.audioPanFordDrift / 100 : 0
   return {
+    // At zero Late and full Drift this is 90 ms × max(0, u−.4). About 40% of a
+    // uniform spread lands exactly on the beat. The rest averages 27 ms late,
+    // giving 16.2 ms overall across 100000 turns after the first pass.
     late: Math.max(0, s.audioPanFordLate / 1000 + loose * 0.09 * (scatter(turn) - 0.4)),
     velocity: notes[index]!.velocity * (1 - loose * 0.5 * scatter(turn * 3 + 1)),
     echo: escapes(s, turn),
@@ -75,5 +83,8 @@ export function touchOf(
 /** A quarter means every fourth note, and never the first one. */
 export function escapes(s: Pick<PanFordDesign, 'audioPanFordEcho'>, turn: number) {
   const share = s.audioPanFordEcho / 100
+  // The floor counts whole echoes earned so far. Comparing successive totals
+  // spends each one once. At 25%, for example, the first four turns earn 0, 0, 0
+  // and 1 echo.
   return Math.floor((turn + 1) * share + 1e-6) > Math.floor(turn * share + 1e-6)
 }

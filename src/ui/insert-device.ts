@@ -69,8 +69,8 @@ export abstract class InsertDevice<Key extends DeviceKey> extends OutputDevice {
   protected knobs(...keys: Key[]) {
     return keys.map(key => this.knob(key))
   }
-  protected choice(key: Key, options: readonly string[], label: string = this.design.controls[key][0]) {
-    return this.indexed(this.keys[key], label, options)
+  protected choice(key: Key, label: string = this.design.controls[key][0]) {
+    return this.indexed(this.keys[key], label)
   }
   protected modelPicker<T extends string>(key: Key, menu: ModelMenu<T>, label: string) {
     const field = this.keys[key], { options, preview } = menu

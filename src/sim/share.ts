@@ -3,6 +3,7 @@ import { linkScenes } from './link-releases'
 import { brand } from '../brand'
 import { compactTour, parseTour, sameTour, tours, sceneIndex, type Tour } from './tours'
 import { Crossfader } from './crossfader'
+import { compactBoards, expandBoards } from './vintage-link'
 import { reels } from './reels'
 import { preset, presets } from './settings'
 import { presetPatch, previousTitles, restorePatch, restoreScene, sceneJSON } from './config'
@@ -59,8 +60,10 @@ export function presetURL(index: number, base = playSite) {
   if (!item) throw invalid()
   return link(base, '#p=' + entryCode(item.name))
 }
-async function encode(raw: unknown) {
-  const data = new TextEncoder().encode(JSON.stringify(raw))
+async function encode(raw: unknown, compact?: () => unknown) {
+  const encoder = new TextEncoder()
+  let data = encoder.encode(JSON.stringify(raw))
+  if (data.length > limit && compact) data = encoder.encode(JSON.stringify(compact()))
   if (data.length > limit) throw new RangeError('Too much data for a link. Save a JSON file instead.')
   const bytes = await transform(data, true)
   return btoa(String.fromCharCode(...bytes))
@@ -155,10 +158,11 @@ export async function shareURL(json: string, base: string) {
   const tail: unknown[] = [saved, transit, airMotion, remainder || undefined, checker, physics.sphereImpacts, physics.forge, physics.dye, physics.floor, physics.dripPhase, physics.floodMemory, physics.headworks,
     undefined, physics.mossGrowth, physics.debrisFeed, debris.length ? debris : undefined]
   while (tail.length && tail.at(-1) == null) tail.pop()
-  return link(
-    base,
-    prefix + (await encode([name, patch, view, time, signalTime, riverTravel, paused, ...tail])),
-  )
+  const payload = (changes: unknown) => [name, changes, view, time, signalTime, riverTravel, paused, ...tail]
+  // Keep the original wire form whenever it fits. Dense racks can share
+  // dial names without raising the byte limit or dropping any edits.
+  const compact = patch.vintageEQ || patch.vintageFX ? () => payload(compactBoards(patch)) : undefined
+  return link(base, prefix + (await encode(payload(patch), compact)))
 }
 
 export async function readShare(hash: string) {
@@ -211,7 +215,7 @@ export async function readShare(hash: string) {
     sim = new Simulation()
   // Build a default physics shell without checkpointing the decoded
   // settings against the new simulation's zero clock.
-  const settings = restorePatch(index, patch, invalid, name, scenes)
+  const settings = restorePatch(index, expandBoards(patch, invalid), invalid, name, scenes)
   const scene = JSON.parse(sceneJSON(preset(index), rig, sim, index))
   const [title, by] = Array.isArray(credit) ? credit : []
   const snapshot = {

@@ -7,6 +7,8 @@ import { jetImpacts } from './drains'
 import { envelope, STEP, type Impact, type Simulation } from './dynamics'
 import { fallTime, jetSection, LIP } from './nappe'
 import { riverFlow, riverSurface, riverVelocity } from './environment'
+import { hasGorge } from './basalt-gorge'
+import { slideBlow } from './slide-flow'
 import type { AreaResponse } from './environmental-acoustics'
 import type { Settings } from './settings'
 import { whirlAt, whirlField } from './whirlpool'
@@ -85,11 +87,16 @@ class EnergyReturn {
       const whole = Math.floor(ticks)
       const i = (this.cursor + line.length - whole) % line.length
       const before = i ? i - 1 : line.length - 1
+      // This ring stores power. At 1¼ ticks and gain .5 a unit hit contributes .5²
+      // × .75 and .5² × .25. With diffusion off, an all-reflection pickup reads
+      // √.1875 ≈ .433 and √.0625 = .25 in successive ticks.
       early += square(tap.gain) * mix(line[i] ?? 0, line[before] ?? 0, ticks - whole)
     }
     line[this.cursor] = power
     this.cursor = (this.cursor + 1) % line.length
     const decay = Math.max(area.decay, s.audioTail)
+    // A quiet tick multiplies the stored power by (10⁻⁶)^(STEP/decay). After one
+    // decay interval the amplitude is √(10⁻⁶) = .001 of its starting value.
     this.diffuse += (early - this.diffuse) * -Math.expm1((Math.log(1e-6) * STEP) / decay)
     const spread = mix(area.scatter, 1, s.audioDiffusion / 100)
     return mix(early, this.diffuse, spread * 0.9)
@@ -99,6 +106,9 @@ class EnergyReturn {
 // Map relative power to detector amplitude. A soft knee leaves headroom
 // for the simultaneous arrival of several sources and very dense liquids.
 function amplitude(power: number, gain: number) {
+  // At low power this follows √power. For large inputs the denominator grows in
+  // step and the result approaches .0022 × gain / √.18. At power = 1/.18 the
+  // amplitude is already 1/√2 of that limit.
   return 0.0022 * gain * Math.sqrt(power / (1 + 0.18 * power))
 }
 
@@ -117,6 +127,9 @@ class WaterSignal {
     const blend = s.senseFalls / 100
     this.direct = Math.sqrt(dry)
     this.reflected = Math.sqrt(reflected)
+    // dry, crest and reflected are powers. Contact levels arrive as amplitudes, so
+    // square them before blending. The final square root returns the follower to
+    // amplitude units.
     const combined = mix(dry, reflected, wet)
     this.scene = Math.sqrt(combined)
     this.rms = Math.min(1, Math.sqrt(mix(square(contact), combined, blend)))
@@ -173,7 +186,8 @@ export class WaterfallPickup extends WaterSignal {
     const q = riverFlow(s)
     const thaw = 1 - s.freeze / 100
     const motion = thaw * Math.min(1.5, Math.abs(s.fallDirection))
-    const speed = (2 * LIP) / flight
+    // In a gorge it is the short lower fall that strikes the pool.
+    const speed = ((2 * LIP) / flight) * (hasGorge(s) ? slideBlow(s) : 1)
     const drag = Math.log10(1 + s.viscosity)
     const density = Math.sqrt(s.density / 1000)
     // Mirror arrivalFlow and the signed pulse clock in the ribbon and wave
@@ -184,6 +198,9 @@ export class WaterfallPickup extends WaterSignal {
         liquidShare(s, i / 15) *
         motion) /
       10.5
+    // The endpoints of the 16-station transit profile represent the lip and the foot.
+    // Sampling each at its own flight age lets a pulse reach the crest pickup before
+    // the plunge pickup.
     const lip = arrival(0)
     const shape = designerUniforms(s)
     const [half, arc, broad, stepped, ax, az, width, reach] = landingShape(s, shape)

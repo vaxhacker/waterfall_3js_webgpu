@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { emit } from './events'
 import { LitElement, html, nothing, type PropertyValues } from 'lit'
 import { mixKey, type Strip } from '../sim/mixer'
@@ -11,6 +12,9 @@ import style from './styles/audio-fader.css'
 
 type FaderMode = 'Dry' | 'Pan' | TapeReturn
 
+// Each 12 dB step down multiplies amplitude by 10^(−12/20) ≈ 0.251. The last mark
+// is a hard mute. One tenth up from it, −59.9 dB still passes about 0.1%
+// amplitude.
 const decibelMarks = [0, -12, -24, -36, -48, -60]
 const volumeMarks = [100, 75, 50, 25, 0]
 
@@ -69,6 +73,8 @@ export class AudioFader extends LitElement {
     const [name, min, max, step, unit] = controls[this.key]
     const label = this.destination === 'stream' ? 'Stream volume' : this.destination === 'speakers' ? 'Speaker volume' : name
     const reset = () => this.tune(defaults[this.key])
+    // Between drags the thumb can show the saved setting while automation moves
+    // the signal. A stored mute can therefore read “Off · Live -18.0 dB”.
     const text = this.master ? Math.round(value) + '%' : format(value, mode)
     const decibels = this.master ? text : value <= -60 ? 'Off' : text + ' ' + unit
     const live = !this.master && this.hand.value === undefined && this.value !== value
@@ -98,7 +104,7 @@ export class AudioFader extends LitElement {
         <precise-value .scene=${this.scene} .param=${this.key} .value=${value} .label=${label} .text=${text} .live=${live}></precise-value>
         <input type="range" data-setting=${this.key} min=${min} max=${max} step=${step} .value=${String(value)}
           aria-label=${label} aria-valuetext=${pan ? spoken + (live ? ' · Live ' + live : '') : spokenLevel} aria-description=${tip}
-          @input=${input} @dblclick=${reset} @keydown=${key}
+          @input=${input} @dblclick=${reset} @keydown=${inputDispatcher.focused(key)}
           @pointerdown=${press}
           @pointermove=${(e: PointerEvent) => this.hand.turn(e)}
           @lostpointercapture=${this.hand.end} />
@@ -107,7 +113,7 @@ export class AudioFader extends LitElement {
     if (this.horizontal) return html`<input type="range" data-setting=${this.key}
       min=${min} max=${max} step=${step} .value=${String(value)}
       aria-label=${label} aria-valuetext=${spokenLevel} @input=${input} @dblclick=${reset}
-      @pointerdown=${press} @keydown=${key} />
+      @pointerdown=${press} @keydown=${inputDispatcher.focused(key)} />
       <precise-value .scene=${this.scene} .param=${this.key} .value=${value} .label=${label} .text=${text} .live=${live}></precise-value>`
     return html`
       <div class="track" style=${`--interval:${100 * (this.master ? 25 : 12) / (max - min)}%`}>
@@ -123,7 +129,7 @@ export class AudioFader extends LitElement {
           aria-description=${this.destination === 'stream' ? 'Volume for viewers. Double-click to reset.'
             : this.master ? 'Master volume for playback and recording. Double-click to reset.' : this.returnId ? 'Set the wet return level. Double-click for −9 dB. Home silences the return.'
             : 'Set the direct sound. Double-click for 0 dB. Home turns it off and leaves both sends unchanged.'}
-          @input=${input} @dblclick=${reset} @pointerdown=${press} @keydown=${key} />
+          @input=${input} @dblclick=${reset} @pointerdown=${press} @keydown=${inputDispatcher.focused(key)} />
       </div>
       <precise-value .scene=${this.scene} .param=${this.key} .value=${value} .label=${label} .text=${text} .live=${live}></precise-value>`
   }

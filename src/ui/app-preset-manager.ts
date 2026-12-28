@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { LitElement, html, nothing } from 'lit'
 import { appCatalog, appDirectory, families, familyOf, type AppId } from './app-directory'
 import { appIcon } from './app-activity'
@@ -111,7 +112,7 @@ export class AppPresetManager extends LitElement {
     const saved = items.filter(item => item.saved), factory = items.filter(item => !item.saved)
     return html`<dialog class="glass" aria-label="App presets" data-no-tips
       style=${`--family:${families[familyOf(app)]}`} @close=${() => this.remove()}
-      @keydown=${(e: KeyboardEvent) => e.stopPropagation()}>
+      @keydown=${inputDispatcher.focused((e: KeyboardEvent) => e.stopPropagation())}>
       <header><strong>${icon('layers', 18)} Presets</strong>
         <button aria-label="Close presets" @click=${() => this.dialog.close()}>${icon('close', 17)}</button></header>
       <div class="find">

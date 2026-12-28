@@ -13,11 +13,17 @@ const frequency = (hz: number) => Math.min(1, Math.log10(hz / 20) / 3)
 // Show just the time and amplitude grids, independent of filter and mix.
 function preview(rate: number, bits: number, mode: number) {
   const wave = (f: number) => 0.61 * Math.sin(4 * Math.PI * f) + 0.23 * Math.sin(10 * Math.PI * f)
+  // At 44.1 kHz this window is 132.3 sample intervals wide. The 133rd hold starts
+  // just before the right edge and fills the final .3 interval. Rounding count
+  // would also move every earlier sample.
   const count = 0.003 * rate, scale = 2 ** (bits - 1), offset = mode === 2 ? 0.5 : 0
   let original = 'M0 50', held = 'M0 50', marks = ''
   for (let i = 1; i <= 160; i++) original += 'L' + i*3 + ' ' + (50 - 48 * wave(i/160)).toFixed(2)
   for (let i = 0; i < count; i++) {
     const sample = wave(i / count)
+    // With four bits, scale is 8. A zero input draws 0 in the integer grid and
+    // +1/16 in the half-step grid, halfway to the next integer level. The latter
+    // has no code for exact silence.
     const step = Math.max(-scale, Math.min(scale - 1, Math.floor(sample * scale + 0.5 - offset)))
     const x = Math.round(480 * i / count)
     const y = (50 - 48 * (mode ? (step + offset) / scale : sample)).toFixed(2)
@@ -73,6 +79,8 @@ class ConverterScope extends LitElement {
     </div>`
   }
   private spectrum() {
+    // At 40 kHz the Nyquist frequency is exactly the 20 kHz right edge. Above that
+    // rate the clipped log position leaves no hatched region in this view.
     const x = 480 * frequency(this.rate / 2)
     return svg`<rect x=${x} y="0" width=${480-x} height="100" fill="url(#hatch)"/>
       <path class="original" d=${line(this.input)} stroke-dasharray="2 4"/>

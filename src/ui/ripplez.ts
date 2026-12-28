@@ -1,3 +1,4 @@
+import { appTitles } from '../app-titles'
 import { html, nothing } from 'lit'
 import type { PoolFeed } from '../gpu/pool-monitor'
 import { ripplezKeys } from '../sim/ripples'
@@ -92,7 +93,7 @@ export class RipplezStudio extends SettingsPanel {
       </div>`
     // Only the open instrument gets the scene's pool feed. Show two taps
     // rendered by the pool shader without scheduling a new pavement painting.
-    return html`<section class="slab" aria-label="RiPPLEZ">
+    return html`<section class="slab" aria-label=${appTitles.ripplez}>
       ${this.preview
         ? html`${previewPool()}${face}`
         : html`<pool-basin .settings=${this.live ?? this.settings} .watchPool=${this.watchPool}>${face}</pool-basin>`}

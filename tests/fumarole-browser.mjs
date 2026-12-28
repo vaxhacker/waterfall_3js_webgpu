@@ -26,7 +26,7 @@ export async function checkVents(page) {
     await face.locator('vent-lens canvas').waitFor()
     await checkFace(page, face, read)
     const widths = []
-    for (const width of [890, 700, 480, 360, 295]) {
+    for (const width of [890, 760, 700, 480, 430, 360, 330, 295, 260, 242]) {
       const report = await face.evaluate(async (el, width) => {
         el.style.width = width + 'px'
         await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
@@ -157,6 +157,30 @@ async function checkLive(face) {
 }
 
 async function checkVentMeter(page, face) {
+  const scenery = await face.locator('vent-lens').evaluate(lens => {
+    const valley = lens.steam.valley
+    const paper = document.createElement('canvas')
+    paper.width = 620
+    paper.height = 250
+    const c = paper.getContext('2d')
+    const draw = (time, energy) => {
+      valley.paint(c, 620, 250, time, energy)
+      return paper.toDataURL()
+    }
+    const first = draw(0, 0), layer = valley.layer
+    // A transparent pixel at the corner detects clearing or repainting the whole layer.
+    layer.getContext('2d').clearRect(0, 0, 1, 1)
+    draw(1, 1)
+    const cached = layer === valley.layer && !layer.getContext('2d').getImageData(0, 0, 1, 1).data[3]
+    valley.release()
+    const still = draw(2, 0) === first
+    const lit = draw(1, 1), moving = lit !== draw(1.5, 1) && first !== lit
+    c.setTransform(3, 0, 0, 3, 0, 0)
+    valley.paint(c, 310, 125, 1, 1)
+    return { still, moving, cached, width: valley.layer.width, height: valley.layer.height }
+  })
+  assert.deepEqual(scenery, { still: true, moving: true, cached: true, width: 620, height: 250 })
+
   const heat = await face.evaluate(async el => {
     let values = Float32Array.of(360, 360, 1200, 1200), level = 1
     el.audio = { vent: () => values && {

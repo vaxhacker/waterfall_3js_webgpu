@@ -84,12 +84,18 @@ export function tongueBand(vowel: number) {
  * the upper ee resonance moving without letting it whistle over the bore. */
 export function tongueBoost(vowel: number, lips: number) {
   const db = 11 + 10 * vowel + 3 * lips
+  // tanh has slope 1 at zero. The outer .9 cancels the inner division at the join,
+  // so gain and slope are continuous there. Even the hardest setting approaches
+  // just 18.1 + .9 = 19 dB.
   return db <= 18.1 ? db : 18.1 + 0.9 * Math.tanh((db - 18.1) / 0.9)
 }
 
 /** Even spacing with a changing stress pattern. Use absolute sixteenths so
  * a dropped frame or tempo change cannot restart the phrase. */
 export function tongueAttack(step: number, count: number) {
+  // Add count to an accumulator modulo 16 each step. A remainder below count means
+  // it just wrapped. There are count wraps per bar, including the one at step
+  // zero.
   if ((step * Math.round(count)) % 16 >= Math.round(count)) return 0
   return step % 16 === 0 ? 1 : 0.67 + 0.23 * Math.sin(step * 1.91)
 }

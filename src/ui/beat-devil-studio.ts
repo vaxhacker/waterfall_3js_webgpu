@@ -1,3 +1,4 @@
+import { appTitles } from '../app-titles'
 import { html, nothing } from 'lit'
 import { beatPair, beatReading, type BeatPair } from '../sim/beat-devil'
 import { beatSign, signs } from '../sim/beat-devil-design'
@@ -38,7 +39,7 @@ class BeatDevilStudio extends InstrumentPanel {
     const [symbol, name, help] = beatSign(live)
     const pair = beatPair(this.settings)
     this.pair = pair
-    return html`<article aria-label="BEAT DEVIL">
+    return html`<article aria-label=${appTitles.beatdevil}>
       <header><maker-mark></maker-mark>${this.routing('audioBeatDevil')}</header>
       <beat-devil-dial .stops=${labels} .value=${Math.round(this.own.audioBeatDevil)} .live=${live}
         label="Beat sign" setting="audioBeatDevil" .tip=${help} @choose=${this.choose}></beat-devil-dial>

@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { html, nothing, svg } from 'lit'
 import { keyRows, sourceLabel } from '../controls/input-names'
 import { shell } from './gamepad-shell'
@@ -22,12 +23,12 @@ function keycap(m: Mirror, id: string, style = '', text = '') {
       m.down(id)
     }}
     @lostpointercapture=${up} @pointerup=${up} @pointercancel=${up} @blur=${up}
-    @keydown=${(e: KeyboardEvent) => {
+    @keydown=${inputDispatcher.focused((e: KeyboardEvent) => {
       if (e.key !== ' ' && e.key !== 'Enter') return
       e.preventDefault()
       if (!e.repeat) m.down(id)
-    }}
-    @keyup=${(e: KeyboardEvent) => { if (e.key === ' ' || e.key === 'Enter') up() }}
+    })}
+    @keyup=${inputDispatcher.focused((e: KeyboardEvent) => { if (e.key === ' ' || e.key === 'Enter') up() })}
     @click=${(e: MouseEvent) => { if (!e.detail) m.pick(id) }}>${text}</button>`
 }
 

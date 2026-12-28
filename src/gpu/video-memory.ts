@@ -20,6 +20,9 @@ export class VideoMemory {
         format: FLOAT,
         usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
       })
+    // A frozen return still needs one seed frame. prepare reports whether the pass can
+    // sample an earlier capture, while record decides whether capture may replace it
+    // after drawing. The first draw can write but cannot read.
     this.record = active && time > this.time && (!hold || !Number.isFinite(this.time))
     return active && Number.isFinite(this.time)
   }
@@ -48,9 +51,15 @@ export function videoUniforms(
 ) {
   const speed = videoPace(s)
   const shifts = sim?.videoPaces.apart(s, time)
+  // Keep phase continuous when a dial moves. The vertical scan repeats every turn, but
+  // dataBusFS hashes the integer packet number to choose a new pattern of broken
+  // blocks. Wrapping both here would freeze the pattern.
   const field = speed.field * time + (shifts?.field ?? 0)
   const packets = speed.packets * time + (shifts?.packets ?? 0)
   const rack = rackActive(s)
+  // Globals reads eight vec4s from videoPass through rescan. The rack sends phase
+  // in radians and gains as fractions. Bypassing an individual rack section zeroes
+  // its contribution while Settings keeps the dial values.
   return [
     +bashActive(s),
     +rack,

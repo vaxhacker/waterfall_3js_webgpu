@@ -199,6 +199,10 @@ export function lunarBeams(s: Settings, bounce: number, altitude: number, phase?
 /** Light the moon gives to the air, before the beam control. At most 3. */
 export function lunarGain(s: Settings, bounce: number, altitude: number, phase?: number) {
   if (altitude <= 0 || bounce <= 0) return 0
+  // At zero solar latitude the manual bounce already contains the same phase
+  // fraction f. Taking √(bounce × f) then gives gain proportional to f until the
+  // cap. At 60° latitude a manual new moon retains ¼ of the full equatorial
+  // bounce, while f still shuts the shafts off.
   const lit = s.orreryEnabled && !s.orreryPhaseLock
     ? phase ?? 0
     : .5 + .5 * Math.cos(s.moonPhase * Math.PI / 180)

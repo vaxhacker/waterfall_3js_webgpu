@@ -1,3 +1,4 @@
+import { appTitles } from '../app-titles'
 import { placementCounter } from './placement-counter'
 import { html, type PropertyValues } from 'lit'
 import { themeColors } from '../gpu/christmas/baubles'
@@ -74,12 +75,19 @@ export class TinselStudio extends InstrumentPanel {
     this.survey.stop()
     super.disconnectedCallback()
   }
+  openSetting(field: string) {
+    if (field === 'xmasTrees' && !this.offer && !this.planting?.full) return this.survey.untilFirst()
+  }
   /** Another scene brings other land and other places. */
   private look() {
     this.terrain = this.readTerrain?.()
     this.land = this.readLand?.()
     const { settings: s, land } = this
-    if (!s || !land || this.preview) return
+    if (!s || !land || this.preview) {
+      this.survey.stop()
+      this.offer = undefined
+      return
+    }
     const screen = screenOf(innerWidth, innerHeight)
     this.offer = this.survey.read(treesKey(s, land, screen), land, () => treePlaces(s, land, screen))
   }
@@ -159,7 +167,7 @@ export class TinselStudio extends InstrumentPanel {
   protected override render() {
     const s = this.settings, { planting } = this, slot = planting?.chosen(this.ring.slot) ?? -1, tree = planting?.slots[slot], count = planting?.count ?? 0
     const height = tree?.height ?? this.height, refused = planting && this.refused?.planting === planting ? this.refused.why : this.warning, { offer } = this
-    return html`<article aria-label="TINSEL" ?inert=${this.preview} style="--ball:${pageColor(themeColors[s.xmasTheme][0], 1.15)}">
+    return html`<article aria-label=${appTitles.tinsel} ?inert=${this.preview} style="--ball:${pageColor(themeColors[s.xmasTheme][0], 1.15)}">
       <div class="picture">${word}
         <tree-glass .watchVideo=${this.watchVideo} .slotted=${Math.max(0, slot)} .height=${height} .crown=${52} .floor=${74} .side=${14} ?still=${this.reduced.matches} label="A Christmas tree as these settings make it"></tree-glass>
         <div class="frame" aria-hidden="true"></div>

@@ -89,6 +89,9 @@ function processor(attackStage: typeof createAttack, tailStage: typeof createTai
         const level = Math.max(Math.abs(x), Math.abs(y))
         envelope += (level - envelope) * (level > envelope ? attack : release)
         duckDepth += slew * (duck - duckDepth)
+        // The detector follows the incoming sound, but attenuation is applied at the
+        // output. The reverberation keeps evolving behind a loud foreground and becomes
+        // audible again as the envelope falls.
         const attenuate = 1 / (1 + duckDepth * envelope)
         reduction = Math.max(reduction, 1 - attenuate)
         dc += slew * (cutoff - dc)
@@ -122,6 +125,9 @@ function processor(attackStage: typeof createAttack, tailStage: typeof createTai
         }
         period += slew * (desired - period)
         tone += slew * (settings.audioHoleSing / 100 - tone)
+        // The delay in samples sets the period of each recirculating tone. Dividing the
+        // second period by 1.5 raises its frequency by a perfect fifth. Interpolated
+        // reads let tuning move between integer delays.
         const rootTap = read(tuneL, period), fifth = read(tuneR, period / 1.5)
         tuneL[resonator] = .97 * rootTap + .16 * l
         tuneR[resonator] = .97 * fifth + .16 * r
@@ -130,6 +136,9 @@ function processor(attackStage: typeof createAttack, tailStage: typeof createTai
         const tail = tank.sample(field[0]!, field[1]!, cosine, sine)
         width += slew * (settings.audioHoleWidth / 100 - width)
         early += slew * ((closed ? 0 : earlyGain) - early)
+        // Convert the early stereo field to mid and side before adding it to the tank
+        // outputs. Scaling only the side term makes width zero yield identical channels
+        // when mid ± side is decoded below.
         const mid = tail[0]! * lateGain + early * (field[0]! + field[1]!) * .5
         const side = (tail[1]! * lateGain + early * (field[0]! - field[1]!) * .5) * width
         currentBalance += slew * (balance - currentBalance)

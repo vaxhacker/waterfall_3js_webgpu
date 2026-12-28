@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import type { Hearth } from '../sim/hearth'
 import type { ReactiveController, ReactiveControllerHost } from 'lit'
 import { validateSettings } from '../sim/config'
@@ -41,6 +42,7 @@ export class AchievementWatch implements ReactiveController {
   private round: number
   private baseline: { loaded: Settings; settings: Settings } | undefined
   private timer = 0
+  private stopKeys?: () => void
   private untouched = 0
   private held = new Set<Deed>()
   private glowing = false
@@ -208,7 +210,8 @@ export class AchievementWatch implements ReactiveController {
     this.measuring = window.setInterval(this.measure, second)
     document.addEventListener('visibilitychange', this.interrupt)
     addEventListener('storage', this.receive)
-    for (const event of ['pointerdown', 'pointermove', 'wheel', 'keydown'] as const)
+    this.stopKeys = inputDispatcher.register('observe', this.touch)
+    for (const event of ['pointerdown', 'pointermove', 'wheel'] as const)
       addEventListener(event, this.touch, { capture: true, passive: true })
   }
   hostDisconnected() {
@@ -217,7 +220,8 @@ export class AchievementWatch implements ReactiveController {
     document.removeEventListener('visibilitychange', this.interrupt)
     this.interrupt()
     removeEventListener('storage', this.receive)
-    for (const event of ['pointerdown', 'pointermove', 'wheel', 'keydown'] as const)
+    this.stopKeys?.()
+    for (const event of ['pointerdown', 'pointermove', 'wheel'] as const)
       removeEventListener(event, this.touch, { capture: true })
   }
 

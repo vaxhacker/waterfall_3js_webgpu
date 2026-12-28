@@ -61,6 +61,10 @@ export function moodStep(s: Pick<AudioDesign, 'audioMood'>, step: number) {
  * the same pitch as the synth, without the old harmonic's tuning offset. */
 export function moodPitch(s: Mooded, hz: number) {
   if (!moodOf(s) || !(hz > 0)) return hz
+  // Twelve equal ratios of 2^(1/12) make an octave. A pure fifth has 12 log₂(3/2)
+  // ≈ 7.01955 semitones. Over 100 Hz in Calm, 150 Hz qualifies as step 7 and keeps
+  // its extra 1.955 cents. A 135 Hz input moves to step 4 and gets 100 × 2^(4/12)
+  // ≈ 125.99 Hz.
   const step = Math.round(12 * Math.log2(hz / s.audioRoot))
   const target = moodStep(s, step)
   return target === step ? hz : s.audioRoot * 2 ** (target / 12)

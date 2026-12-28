@@ -1,7 +1,7 @@
 import type { Settings } from '../sim/settings'
 import { Buildings, builtSpace, type BuildingParts } from '../sim/built-space'
 import { copySettings } from '../sim/frames'
-import { solidCells } from '../sim/solid-cells'
+import { solidLayers } from '../sim/solid-cells'
 import { Terrain } from '../sim/terrain'
 import { bankBounds } from './bank-visibility'
 import { populate } from './field'
@@ -18,7 +18,7 @@ export function buildingsAgain(settings: Settings, miniature: boolean, terrain: 
   return new Buildings(buildings, () => builtSpace(terrain, landscape(s, miniature, undefined, true).vertices, buildings))
 }
 export function prepare(s: Settings, miniature = false, scratch?: Float32Array, compact = false) {
-  const { vertices, solidCount, roots, architecture, buildings, branches, vines, stones } = landscape(s, miniature, scratch, compact)
+  const { vertices, solidCount, channelSurface, roots, architecture, buildings, branches, vines, stones } = landscape(s, miniature, scratch, compact)
   // Only geometry-key settings belong here. Changing flow or quality
   // should not rebuild a landscape or miss the prepared ledges. Without them
   // a side stream would end in the air above the first one, in a small picture too.
@@ -28,7 +28,8 @@ export function prepare(s: Settings, miniature = false, scratch?: Float32Array, 
   terrain.vines = vines
   const field = populate(s, terrain)
   terrain.twin = undefined
-  terrain.solid = solidCells(terrain, vertices, solidCount)
+  Object.assign(terrain, solidLayers(terrain, vertices, solidCount, channelSurface))
+  terrain.channelRocks = channelSurface?.rocks
   const planted = groundPlants(vertices, roots, terrain, s, places)
   terrain.plants = plantSpots(planted, roots, field)
   // Fan leaves follow the grass. A tail of rooted hemp disappears at

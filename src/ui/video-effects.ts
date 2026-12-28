@@ -1,3 +1,4 @@
+import { appTitles } from '../app-titles'
 import { videoPreview } from './video-preview'
 import { appBanks } from './app-banks'
 export { videoEffectLooks } from './video-programs'
@@ -42,14 +43,14 @@ export class VideoEffectsStudio extends InstrumentPanel {
   }
   protected override render() {
     const s = this.settings
-    return html`<article aria-label="Video effects">
+    return html`<article aria-label=${appTitles.videofx}>
       <header>
-        <h2>Video effects</h2>
+        <h2>${appTitles.videofx}</h2>
         <button type="button" class="fade" ?disabled=${!!this.preview} aria-pressed=${!!this.black}
           aria-description="Fade the picture out or back in over one second. Audio keeps playing."
           @click=${() => emit(this, 'program-fade', null)}>${this.black ? 'Fade back up' : 'Fade to Black'}</button>
         <small>Picture only · 1 s</small>
-        <preset-picker instant compact subject="Video effects" .bank=${appBanks.videofx} .settings=${s} .hint=${lookHint}></preset-picker>
+        <preset-picker instant compact subject=${appTitles.videofx} .bank=${appBanks.videofx} .settings=${s} .hint=${lookHint}></preset-picker>
       </header>
       <div class="screen" ?hidden=${!this.watchVideo}>
         <canvas role="img" aria-label="Live output"></canvas>

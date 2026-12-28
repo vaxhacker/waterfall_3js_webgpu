@@ -12,6 +12,9 @@ const install = audioModule(limiterSource)
 export const guardKnee = 37 / 64
 export function outputGuardCurve() {
   // The knee falls exactly on a table entry. Interpolation below it is unity.
+  // The positive knee is table index 2048 + 2048 × 37/64 = 3232. tanh starts with
+  // slope 1, so the shoulder meets the straight line smoothly. As tanh tends to 1
+  // the output tends to 38/64, about −4.53 dBFS.
   const width = 1 / 64
   return Float32Array.from({ length: 4097 }, (_, i) => {
     const x = i / 2048 - 1

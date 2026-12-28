@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { ScenePart } from './scene-part'
 import { html, type PropertyValues } from 'lit'
 import { controls, defaults, type Settings } from '../sim/settings'
@@ -236,7 +237,7 @@ class TextureSample extends ScenePart {
       aria-description=${`Scale ${this.scale}×, relief ${this.relief}×. ${hint}`}
       data-tip=${hint} aria-keyshortcuts="ArrowLeft ArrowRight ArrowDown ArrowUp Home"
       @pointerdown=${this.down} @pointermove=${this.move} @lostpointercapture=${this.end} @pointerup=${this.end}
-      @pointercancel=${this.end} @keydown=${this.keys} @dblclick=${this.reset}>
+      @pointercancel=${this.end} @keydown=${inputDispatcher.focused(this.keys)} @dblclick=${this.reset}>
       <canvas width="640" height="360" aria-hidden="true"></canvas>
       <i aria-hidden="true" style=${`left:${x}%;top:${y}%`}></i>
     </div>`

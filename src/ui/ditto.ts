@@ -1,3 +1,6 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
+import { accentTitle } from './accent-title'
+import { appTitles } from '../app-titles'
 import { html, LitElement, nothing, type PropertyValues } from 'lit'
 import { live } from 'lit/directives/live.js'
 import { keyed } from 'lit/directives/keyed.js'
@@ -5,6 +8,8 @@ import { brand } from '../brand'
 import { logo } from './icons'
 import { keepConflict, noteConflict, presetNote, savePresetNote, watchPresetNote } from './preset-notes'
 import styles from './styles/ditto.css'
+
+const panelTitle = accentTitle(appTitles.ditto, /(\d+)$/, part => html`<span>${part}</span>`)
 
 /** A single, private, plain-text document for the loaded scene. */
 class DittoEditor extends LitElement {
@@ -112,7 +117,7 @@ class DittoEditor extends LitElement {
     return html`<article>
       <header>
         <div class="wordmark" aria-label=${brand.name}>${logo}<span>${brand.wordmark}</span></div>
-        <strong>DITT<span>0</span></strong>
+        <strong>${panelTitle}</strong>
       </header>
       <div class="file">
         <svg width="17" height="18" viewBox="0 0 17 18" aria-hidden="true">
@@ -134,7 +139,7 @@ class DittoEditor extends LitElement {
           this.scene,
           html`<textarea spellcheck="true" dir="auto" aria-label=${`Notes for ${this.scene}`}
           ?readonly=${this.preview || !this.scene} data-scene=${this.scene} .value=${live(this.entry.text)}
-          @input=${this.write} @keyup=${this.caret} @pointerup=${this.caret} @select=${this.caret}
+          @input=${this.write} @keyup=${inputDispatcher.focused(this.caret)} @pointerup=${this.caret} @select=${this.caret}
           placeholder="Write a note…"></textarea>`,
         )}
       </div>

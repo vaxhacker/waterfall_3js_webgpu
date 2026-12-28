@@ -278,6 +278,9 @@ function variation(seed: number, id: number, n: number) {
 export function cricketPhrase(s: Nature, lane: number, index: number) {
   const u = (i: number) => variation(s.audioNatureSeed, lane, i)
   const swing = s.audioCricketSwing * 0.01
+  // The draws for pan, pitch and pulse spacing depend on the lane and seed. Only
+  // the gap and level also use the chirp index. Scheduling out of order therefore
+  // preserves a cricket's identity.
   const pitch = s.audioCricketHz * (1 + (u(2) - 0.5) * 0.26 * swing)
   const step = s.audioCricketSpan * 0.001 * (1 + (u(3) - 0.5) * 0.48 * swing)
   const pulses = Math.round(s.audioCricketPulses)
@@ -286,10 +289,15 @@ export function cricketPhrase(s: Nature, lane: number, index: number) {
   return {
     pitch,
     pan: (2 * u(0) - 1) * s.audioCricketWidth * 0.01,
+    // Divide by √N so N unrelated voices have the same expected combined power. A
+    // lane with gain .667 alone gives .333 in a group of four.
     gain: (0.65 + 0.35 * u(2 * index + 7)) / Math.sqrt(Math.round(s.audioCricketCount)),
     pulses,
     step,
     length,
+    // Eight pulses 50 ms apart span (8−.24)·50 = 388 ms with variation off. Even
+    // at five chirps per second the next onset waits 421 ms for that call to
+    // finish and leave 33 ms clear.
     interval: Math.max(gap, length + 0.033),
     onset: lane === 0 ? 0.01 : 0.035 + u(1) * Math.min(1.7, gap),
   }
@@ -300,6 +308,8 @@ export function songPhrase(s: Nature, index: number) {
   const phrase = phrases[Math.round(s.audioSongType) - 1] ?? phrases[0]!
   const side = u(1) < 0.5 ? -1 : 1
   const center = s.audioSongPan * 0.01
+  // The nearest edge is 1−|center| away. At a centre of .7 and full spread the two
+  // perches are .4 and 1, still symmetric about .7.
   const spread = (1 - Math.abs(center)) * s.audioSongWidth * 0.01
   const pace = (0.92 + 0.16 * u(2)) / s.audioSongPace
   const pitch = 2 ** ((s.audioSongPitch + (u(3) - 0.5) * 1.6) / 12)
@@ -331,6 +341,9 @@ export function recordedPhrase(s: Nature, index: number, bird: typeof recordings
   const lead = (index + (variation(s.audioNatureSeed, -3, 0) < 0.5 ? 1 : 0)) % 2
   const rate = 2 ** (s.audioSongPitch / 12)
   function call(take: number, when: number, sign: number, level: number) {
+    // A one-octave rise plays the take twice as fast. Halving its duration here
+    // advances the reply by half the original length, preserving the pause between
+    // calls.
     const clip = bird.takes[take]!
     return { when, length: clip.duration / rate, rate, clip, pan: center + sign * spread, level }
   }

@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { html, LitElement, nothing } from 'lit'
 import { controlStyles, labelStyles, sameLook, wallpapers, type MacroLook } from '../sim/macro-look'
 import { automaticScheme, matchingScheme, schemes } from '../sim/macro-schemes'
@@ -37,12 +38,12 @@ export class MacroLookPicker extends LitElement {
   constructor() {
     super()
     // Escape closes this sheet. Left alone, it would go on to close the window.
-    this.addEventListener('keydown', event => {
+    this.addEventListener('keydown', inputDispatcher.focused(event => {
       if (event.key !== 'Escape' || !this.open) return
       event.preventDefault()
       event.stopPropagation()
       this.sheet.hidePopover()
-    })
+    }))
   }
   show(opener: HTMLElement) {
     this.opener = opener
@@ -173,7 +174,7 @@ export class MacroLookPicker extends LitElement {
             <h2 class="handle" ${this.stripes}><span class="grip" aria-hidden="true"></span>Panel look<small id="chosen">${look ? name : `Automatic · ${name}`}</small></h2>
             <button type="button" class="square" aria-label="Close panel look" @click=${() => this.sheet.hidePopover()}>${icon('close', 17)}</button>
           </header>
-          <div class="grid" id="content" role="listbox" aria-label="Looks" @keydown=${this.walk}>
+          <div class="grid" id="content" role="listbox" aria-label="Looks" @keydown=${inputDispatcher.focused(this.walk)}>
             ${this.tile(automatic.name, automatic, undefined, !look, 'The look this scene picks for itself.', !look || !match)}
             ${schemes.map(scheme => this.tile(scheme.name, scheme, scheme, scheme === match, scheme.note, scheme === match))}
           </div>

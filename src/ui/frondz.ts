@@ -1,3 +1,4 @@
+import { appTitles } from '../app-titles'
 import { html, nothing, type PropertyValues } from 'lit'
 import type { VideoFeed } from '../gpu/video-monitor'
 import { palmKinds, palmPlaces, type PalmKind, type PalmPlace } from '../sim/palms'
@@ -84,11 +85,11 @@ export class FrondzStudio extends InstrumentPanel {
     const s = this.settings, mixed = s.palmShare > 0 || !!s.routes.palmShare
     const matching = looks.find(({ id }) => matchesRecipe(s, palmLooks[id] ?? {}))?.id
     const others: readonly FaceChoice<Second>[] = named([none, ...palmKinds.filter(kind => kind !== s.palmKind)])
-    return html`<article aria-label="FRONDZ">
+    return html`<article aria-label=${appTitles.frondz}>
       <div class="picture">
         <palm-glass .watchVideo=${this.watchVideo} label="An example of the palms"></palm-glass>
         <header>
-          <h2 aria-label="FRONDZ">${frondzMark}</h2>
+          <h2 aria-label=${appTitles.frondz}>${frondzMark}</h2>
           <program-bar label="Look" placeholder="Choose a look" .options=${looks} .value=${matching ?? this.last.name}
             .note=${matching || !this.last.name ? undefined : 'edited'} @choose=${(event: CustomEvent<string>) => this.apply(event.detail)}></program-bar>
         </header>

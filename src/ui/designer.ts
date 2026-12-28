@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { tabIndexFor } from './tab-keys'
 import { html, noChange, nothing, svg, type PropertyValues } from 'lit'
 import { guard } from 'lit/directives/guard.js'
@@ -186,9 +187,9 @@ export class WaterfallDesigner extends SettingsPanel {
           this.tune({ ...patch })
           if (!profile) emit(this, 'recipe-applied', name)
         }}
-        @keydown=${(e: KeyboardEvent) => {
+        @keydown=${inputDispatcher.focused((e: KeyboardEvent) => {
           if (e.key === 'Escape' || e.key === 'Tab') this.clearPreview()
-        }}>
+        })}>
         ${profile ? nothing : html`<option value="" ?hidden=${!!current} disabled .selected=${!current}>Custom</option>`}
         ${items.map(
           ([name, patch]) => html`<option value=${name} .selected=${name === current?.[0]}
@@ -258,7 +259,7 @@ export class WaterfallDesigner extends SettingsPanel {
         ${rapids ? html`<lip-designer .scene=${this.scene} .settings=${s} .running=${this.running}
           @lip-done=${this.closeLip}></lip-designer>` : nothing}
       </section>
-      <nav role="tablist" aria-label="Waterfall controls" @keydown=${this.turn}>
+      <nav role="tablist" aria-label="Waterfall controls" @keydown=${inputDispatcher.focused(this.turn)}>
         ${banks.map(
           (name) => html`<button type="button" role="tab" aria-selected=${name === this.bank}
           id=${`bank-${name}`} aria-description=${descriptions[name]} aria-controls="bank"

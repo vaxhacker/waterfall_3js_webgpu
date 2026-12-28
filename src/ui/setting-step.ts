@@ -14,7 +14,11 @@ export function travel(key: Parameter, start: number, distance: number) {
 // slider, the live badge and assistive technology should agree.
 export function dialNumber(key: Parameter, value: number, digits = String(controls[key][3]).split('.')[1]?.length ?? 0) {
   const text = value.toFixed(digits)
-  return controls[key] === lfoDials.rate && Number(text) !== value ? value.toFixed(3) : text
+  if (Number(text) === value) return text
+  if (controls[key] === lfoDials.rate) return value.toFixed(3)
+  // Keep short exact edits such as 12.75 on a 0.1-step slider visible.
+  // Live calculations with long fractional tails retain the dial precision.
+  return digits && Number(value.toFixed(digits + 2)) === value ? String(value) : text
 }
 
 /** The value in the control's own precision, with its unit. */

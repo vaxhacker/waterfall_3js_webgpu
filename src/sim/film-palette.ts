@@ -61,6 +61,9 @@ export function printSample(stock: FilmStock, [r, g, b]: Sample): Sample {
     }
     case 'LomoChrome Purple':
     case 'LomoChrome Turquoise': {
+      // For r ≥ g ≥ b, split the sample into b of grey, g−b of yellow and r−g of
+      // red. These weights sum to the peak r. Pairwise minima and maxima handle
+      // all six channel orders and leave grey unchanged.
       const gray = Math.min(r, g, b)
       const w = [
         Math.max(0, r - Math.max(g, b)),

@@ -2,6 +2,7 @@
  * Color that the water itself carries, from bogs and from clay, and what it
  * does to the look of each liquid.
  */
+import { hasGorge } from './basalt-gorge'
 import { defineDials } from './dials'
 import { hasLakeCliff } from './lake-cliff'
 import { shareOf } from './liquid-mix'
@@ -55,11 +56,13 @@ export function stainOf(s: Settings) {
   return { water, absorb, scatter, share }
 }
 
+const gorgeWater: Rgb = [.012, .02, .016]
 /** A liquid's pigment. That of stained water is the light left after a hand's
  * breadth of it, the color of water with some air in it. */
 export function liquidTint(s: Settings, liquid: Liquid): Rgb {
-  const clean = liquids[liquid].tint
-  if (liquid !== 'Water') return clean
+  if (liquid !== 'Water') return liquids[liquid].tint
+  // Little light gets down between the walls of a gorge, so its pool is nearly black.
+  const clean = hasGorge(s) ? gorgeWater : liquids[liquid].tint
   const { water, absorb, share } = stainOf(s)
   return water ? map((i) => clean[i] + share / water * (Math.exp(-.12 * absorb[i] / water) - clean[i])) : clean
 }

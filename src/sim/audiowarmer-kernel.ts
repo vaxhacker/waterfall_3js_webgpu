@@ -85,6 +85,9 @@ export function warmKernel(
   /** Split a tuned ear into three bands that add up to the whole again, only turned in phase. */
   function split(ear: typeof ears[number], frames: number) {
     const { tone, lows, middles, highs, split: z } = ear
+    // A split adds up to 2·down + 2·band − x, an all-pass response. It preserves
+    // amplitude but rotates phase. Sending the low branch through the same upper
+    // corner as the middle and high branches gives the sum both rotations.
     const g = cross[0], h = cross[1], g1 = 1 / (1 + g * (g + 2)), h1 = 1 / (1 + h * (h + 2))
     let a = z[0]!, b = z[1]!, c = z[2]!, d = z[3]!, e = z[4]!, f = z[5]!
     for (let i = 0; i < frames; i++) {
@@ -118,6 +121,10 @@ export function warmKernel(
   /** The original, turned in phase like the three bands, so that a blend of both has no holes. */
   function turned(ear: typeof ears[number], input: Float32Array | undefined, start: number, frames: number) {
     const { plain, turn } = ear
+    // At frequency f put u = tan(πf/rate). Each corner c in cross turns phase by
+    // −2 atan(u/c). At u² = cross[0]·cross[1] the angles add to −π. At 48 kHz
+    // that's 693.37 Hz. A 50/50 mix of the unity-gain band sum and an unturned
+    // sine nearly nulls there. These two first-order sections match the dry phase.
     const g = cross[0] / (1 + cross[0]), h = cross[1] / (1 + cross[1])
     const slope = (levels.three - was.three) / frames
     let a = turn[0]!, b = turn[1]!, share = +was.three
@@ -143,6 +150,9 @@ export function warmKernel(
     const quick = quickHold[band]!, long = longHold[band]!
     quickHold[band] = quick + (target - quick) * (target > quick ? grips[band]! : quickFall)
     longHold[band] = long + (.8 * target - long) * (.8 * target > long ? slowUp : longFall)
+    // Both memories store positive gain reduction in dB. Use the stronger of the fast
+    // peak response and the slower sustained response. Adding them would compress a
+    // long note twice.
     const back = Math.max(quickHold[band]!, longHold[band]!)
     gain[band] = levels.push * 10 ** (-back / 20)
     backs[band] = back

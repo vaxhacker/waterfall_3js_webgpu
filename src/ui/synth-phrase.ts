@@ -2,17 +2,15 @@ import { html, nothing, svg } from 'lit'
 import { acidGate } from '../sim/acid-patterns'
 import type { Sequence } from '../sim/sequencer'
 
-/** Both lanes share the audio clock's 32 subdivisions. Separating the
- * pitch ranges prevents a high bass slide from hiding a quiet chord. */
-export function phraseGraphic(phrase: Sequence, length: number, keys: number, triggered: boolean) {
-  const { upper, bass, acid } = phrase
+/** The pitch plot and lenses use the same 32 steps as the sequencer. */
+export function phraseGraphic(phrase: Sequence, length: number, triggered: boolean) {
+  const { bass, acid } = phrase
   const x = (step: number) => 20 * step
-  const y = (pitch: number) => 99 - (pitch + 12) * 1.45
+  const y = (pitch: number) => 98 - (pitch + 12) * 3.25
   const gate = (steps: number) => acid ? acidGate(steps, length) : steps * length
   const span = (at: number, steps: number) => Math.max(5, x(Math.min(32 - at, steps)) - 2)
   const label = [
     phrase.name, 'Two bars', `${bass.length} bass notes`,
-    triggered ? 'Upper keys paused' : keys ? `${upper.length} key attacks` : 'Upper keys at zero',
     acid && !triggered ? `${acid.slides.size} slides` : '',
     acid ? `${bass.filter(hit => hit[3] === 1).length} accents` : '',
   ].filter(Boolean).join(' · ')
@@ -22,21 +20,16 @@ export function phraseGraphic(phrase: Sequence, length: number, keys: number, tr
       <pattern id="ticks" width="80" height="118" patternUnits="userSpaceOnUse">
         <path d="M0 0V118" stroke="#8aa5d059" stroke-width="2"></path>
         <path d="M20 0V104M40 0V104M60 0V104" stroke="#8aa5d022"></path>
-        <path d="M0 14H80M0 34H80M0 74H80M0 94H80" stroke="#a4aacf1f"></path>
-        <path d="M0 51H80" stroke="#8aa5d04a"></path>
+        <path d="M0 20H80M0 40H80M0 80H80M0 100H80" stroke="#a4aacf1f"></path>
+        <path d="M0 60H80" stroke="#8aa5d04a"></path>
       </pattern>
     </defs>
     <rect width="640" height="118" fill="url(#ticks)"></rect>
     <path d="M320 0V106" stroke="#dcf3ff73" stroke-width="2"></path>
-    <g class="high" opacity=${triggered || !keys ? 0.18 : 0.45 + keys * 0.0055}>
-      ${upper.map(([at, pitch, steps, accent, ...stack]) => [pitch, ...stack].map(key => svg`
-        <rect x=${x(at) + 1} y=${43 - (key - 12) * 1.67} width=${span(at, steps * length)}
-          height="6" rx="1" opacity=${0.52 + 0.48 * accent}></rect>`))}
-    </g>
     <g class="low">
       ${bass.map(([at, pitch, steps, strength], i) => {
         const target = !triggered && acid?.slides.has(at) ? bass[i + 1] : undefined
-        const width = span(at, target ? 1 : gate(steps))
+        const width = span(at, target ? 1 : Math.min(gate(steps), (bass[i + 1]?.[0] ?? 32) - at))
         const start = x(at) + 1
         return svg`
           ${target ? svg`<path class="slide" d=${`M${start + 8} ${y(pitch)} L${start + 24} ${y(target[1])}`}></path>` : nothing}

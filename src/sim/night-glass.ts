@@ -60,6 +60,9 @@ export function nightGlass(nodes: VoiceNodes, tapes: ReturnType<typeof glassTape
     source.buffer = tape
     const speed = Math.min(4, Math.max(.25, rate))
     source.playbackRate.value = speed
+    // Offset and length are seconds of tape. The gain and stop times use seconds
+    // at the speaker. A 160 ms cut at 2× plays for 80 ms unless limit shortens it.
+    // A 30 ms limit leaves the final 10 ms for the fade.
     const start = playableAt(ctx, when), duration = Math.min(length / speed, limit), end = start + duration
     const gain = output(source, target, end, pan)
     gain.setValueAtTime(level, start)

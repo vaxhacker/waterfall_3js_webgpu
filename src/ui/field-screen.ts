@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { html, type PropertyValues } from 'lit'
 import { guard } from 'lit/directives/guard.js'
 import { fieldRecordings, type FieldRegion } from '../sim/field-design'
@@ -160,7 +161,7 @@ class FieldScreen extends ScenePart {
     return html`<span class=${`handle ${key}`} tabindex="0" role="slider" data-handle=${key}
       style=${`--edge:${position}%;--mid:${mid}%`} aria-label=${`Waveform · ${labels[key]}`}
       aria-valuemin=${min} aria-valuemax=${max} aria-valuenow=${value} aria-valuetext=${`${value}%`}
-      aria-description=${editTip} @keydown=${(e: KeyboardEvent) => this.key(e, key)}></span>`
+      aria-description=${editTip} @keydown=${inputDispatcher.focused((e: KeyboardEvent) => this.key(e, key))}></span>`
   }
 
   private envelope() {

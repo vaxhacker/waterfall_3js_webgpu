@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { html, LitElement, nothing } from 'lit'
 import { type Broadcast, BroadcastWatch } from './broadcast'
 import './audio-fader'
@@ -51,7 +52,7 @@ export class VolumePanel extends LitElement {
     window.addEventListener('pointerup', this.release, { signal, capture: true })
     window.addEventListener('pointercancel', this.release, { signal, capture: true })
     window.addEventListener('lostpointercapture', this.release, { signal, capture: true })
-    window.addEventListener('keydown', this.key, { signal, capture: true })
+    inputDispatcher.register('popover', this.key, signal)
     window.addEventListener('resize', this.close, { signal })
     window.addEventListener('blur', this.release, { signal })
     this.panel.showPopover()

@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { html, LitElement, nothing, type PropertyValues } from 'lit'
 import { hasGain, hasQ, toneCurve, type EQScope, type TonePoint } from '../sim/equalizer'
 import type { MeterId, SpectrumReader } from '../sim/mixer'
@@ -7,10 +8,15 @@ import { shareSpectrum, SignalTraces } from './signal-traces'
 import { watchMeter } from './window-stack'
 import style from './styles/eq-plot.css'
 
+// 20 Hz to 20 kHz spans three decades. 720 equal steps give 240 per decade, with
+// both endpoints included. The centre sits at √(20 × 20000) ≈ 632.46 Hz.
 export const plotFrequencies = Array.from({ length: 721 }, (_, i) => 20 * 1000 ** (i / 720))
 const limit = (n: number, low: number, high: number) => Math.max(low, Math.min(high, n))
 const x = (hz: number) => 4 + (92 * Math.log10(hz / 20)) / 3
 const y = (gain: number) => 50 - limit(gain, -18, 18) * 2.4
+// For a filter without gain, doubling Q adds 4.5 display units. At 2.4% of the
+// plot per unit this lifts the handle 10.8% regardless of its starting Q, until
+// the display clamps.
 const position = (point: TonePoint) => (hasGain(point.type) ? point.gain : 4.5 * Math.log2(point.q))
 const fixed = (n: number) => n.toFixed(2)
 const scale = [20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000]
@@ -165,6 +171,9 @@ class EqPlot extends LitElement {
     const node = this.renderRoot.querySelector<HTMLElement>('.probe')
     if (!node?.firstElementChild) return
     const hz = 20 * 1000 ** ((limit(u, 4, 96) - 4) / 92)
+    // Each doubling adds an octave. 12 log₂(hz/440) counts semitones from A4, MIDI
+    // note 69. The pitch label rounds in semitones while the curve lookup compares
+    // distances in Hz.
     const midi = Math.round(69 + 12 * Math.log2(hz / 440))
     const pitch = notes[midi % 12]! + (Math.floor(midi / 12) - 1)
     let start = 0,
@@ -226,6 +235,9 @@ class EqPlot extends LitElement {
       this.updatePoint(index, point.hz, point.gain, point.q * 2 ** (dy / 4.5))
       return
     }
+    // The 4% margins leave 92% for the three decades. Subtracting two log
+    // positions gives log of a ratio, so a relative drag multiplies the written
+    // frequency by 1000^(dx/92).
     const hz = absolute ? 20 * 1000 ** ((u - 4) / 92) : point.hz * 1000 ** (dx / 92)
     const height = absolute ? (50 - v) / 2.4 : position(point) + dy
     if (hasGain(point.type)) this.updatePoint(index, hz, height)
@@ -298,8 +310,8 @@ class EqPlot extends LitElement {
           class=${active === false ? 'off' : ''}
           @focus=${() => emit(this, 'select-point', index)}
           @click=${() => emit(this, 'select-point', index)}
-          @keydown=${(event: KeyboardEvent) => this.nudge(event, index)}
-          @keyup=${(event: KeyboardEvent) => this.nudging.delete(event.key)}
+          @keydown=${inputDispatcher.focused((event: KeyboardEvent) => this.nudge(event, index))}
+          @keyup=${inputDispatcher.focused((event: KeyboardEvent) => this.nudging.delete(event.key))}
           @blur=${() => this.nudging.clear()}
           >${this.studio ? String(index + 1) : nothing}</button>`
       })}

@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { observeSize } from './observe-size'
 import { html, LitElement, nothing } from 'lit'
 import { PoolMonitor, puddleArea, wettestSpot, type PoolFeed, type PoolSpot } from '../gpu/pool-monitor'
@@ -221,7 +222,7 @@ export class PoolBasin extends LitElement {
     return html`<canvas class="ground" aria-hidden="true"></canvas>
       <canvas class="live" tabindex="0" role="application" aria-label="The waterfall’s pool from above"
         aria-description="Tap to drop a ring in the waterfall’s pool. With the keyboard, aim with the arrow keys and press Enter."
-        @pointerdown=${this.down} @keydown=${this.key}></canvas>
+        @pointerdown=${this.down} @keydown=${inputDispatcher.focused(this.key)}></canvas>
       <canvas class="splashes" aria-hidden="true"></canvas>
       ${aim ? html`<i style=${`left:${aim.u * 100}%;top:${aim.v * 100}%`}></i>` : nothing}
       <slot name="mark"></slot>

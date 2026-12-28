@@ -1,0 +1,11 @@
+:host { container-type: inline-size; display: flex; flex-direction: column; gap: 8px; min-width: 0; min-height: 0; }
+.bank:not([across]) { gap: 8px; }
+.bank { overflow: auto; overscroll-behavior: contain; padding: 2px 5px; scroll-padding-inline: 5px; }
+@container (min-width: 630px) {
+  :host([across]) .pair + footer button[aria-label] { display: none; }
+}
+footer { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding-top: 6px; border-top: var(--ui-stroke); }
+button { min-height: 29px; padding: 4px 8px; font-size: var(--ui-detail); border: var(--ui-stroke); }
+button:first-child { color: var(--aqua); }
+size-grip { margin-inline-start: auto; align-self: end; }
+@media (pointer:coarse) { button { min-height:40px; } }

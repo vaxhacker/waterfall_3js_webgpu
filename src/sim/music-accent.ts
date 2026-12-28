@@ -15,6 +15,10 @@ export class AccentMeter {
   sample(energy: number, audible: boolean, dt: number) {
     this.cooldown = Math.max(0, this.cooldown - dt)
     const rise = energy - this.baseline
+    // The threshold tracks both the bed and the RMS of positive rises. A rise sets
+    // high even inside the 140 ms cooldown. After one 1 ms pulse, a sustained step
+    // at 100 ms counts no second hit when the timer expires. Moving it to 180 ms
+    // gives two hits.
     const threshold = Math.max(this.baseline * 0.12, 1.8 * Math.sqrt(this.variation))
     if (!audible || rise <= threshold * 0.35) this.high = false
     if (audible && !this.high && rise > threshold) {

@@ -311,8 +311,7 @@ struct Varyings {
 fn mineral(p: vec3f, normal: vec3f, footprint: f32, base: vec3f) -> vec3f {
   let scale = .38 * g.style.z;
   let q = p * vec3f(scale, -scale, scale);
-  let a = normal * normal;
-  let w = a * a / max(.0001, dot(a, a));
+  let w = rockWeights(normal);
   let lod = max(0., log2(max(.0001, footprint * scale * f32(textureDimensions(geologyMap).x))));
   let rgb =
     textureSampleLevel(geologyMap, linear, q.zy, lod).rgb * w.x
@@ -355,8 +354,7 @@ fn mineralNormal(p: vec3f, face: vec3f, n: vec3f, footprint: f32, wet: f32) -> v
   }
   let scale = .38 * g.style.z;
   let q = p * vec3f(scale, -scale, scale);
-  let a = face * face;
-  let w = a * a / max(.0001, dot(a, a));
+  let w = rockWeights(face);
   let side = f32(textureDimensions(geologyMap).x);
   let d = max(1. / side, footprint * scale);
   let lod = log2(d * side);
@@ -366,13 +364,6 @@ fn mineralNormal(p: vec3f, face: vec3f, n: vec3f, footprint: f32, wet: f32) -> v
   let slope = vec3f(y.x + z.x, -x.y - z.y, x.x + y.y);
   let tangent = slope - n * dot(n, slope);
   return normalize(n - tangent * (1.52 - .76 * sat(wet)) * gain);
-}
-
-fn triplanar(p: vec3f, w: vec3f, layer: i32, lod: f32) -> vec3f {
-  return
-    material(p.zy, layer, lod).rgb * w.x
-      + material(p.xz, layer, lod).rgb * w.y
-      + material(p.xy, layer, lod).rgb * w.z;
 }
 
 // OpenGL normals point toward negative texture V. Each projection has
@@ -501,6 +492,10 @@ fn weathered(p: vec3f) -> vec3f {
 }
 
 fn displace(v: Geometry, speed: ptr<function, f32>) -> vec3f {
+  // The hidden stone of a gorge only stops the water. Neither the eye nor the sun meets it.
+  if (inGorge() && v.kind.x == 0. && v.kind.y == 1.) {
+    return vec3f(0., -900., 0.);
+  }
   // Most bank vertices are fixed stone. Its position is already final
   // in unwarped space, unless a negative shade marks a river bank.
   if (v.kind.x == 0. && v.kind.y >= 0. && g.pattern.x == 0. && g.scene.z < 2.) {
@@ -531,7 +526,7 @@ fn displace(v: Geometry, speed: ptr<function, f32>) -> vec3f {
     p = weathered(p);
   }
   let kind = floor(v.kind.x);
-  if (hasObjects() && kind == 11.) {
+  if (hasRegionalObjects() && kind == 11.) {
     return bambooPoint(v, speed);
   }
   if (kind >= 7.) {
@@ -576,6 +571,12 @@ fn displace(v: Geometry, speed: ptr<function, f32>) -> vec3f {
         h * (1. - sprout) + (1.5 * h + .12) * (1. - clearOfFalls(p - vec3f(0., h, 0.)) * clearOfTrees(p));
     }
   }
+  // A tree of the gorge says at each place how far the wind moves it.
+  if (inGorge() && (kind == 1. || kind == 2.)) {
+    let sample = windSample(p, fract(v.kind.x), 0.);
+    *speed = sample.w;
+    return warp(p + sample.xyz);
+  }
   if (kind >= 7. || kind == 3. || kind == 1.) {
     let blade = kind == 8. || kind == 9.;
     let rooted = select(sat(p.y * .83), sat(length(v.n) - 1.), blade);
@@ -608,7 +609,7 @@ fn displace(v: Geometry, speed: ptr<function, f32>) -> vec3f {
       }
     }
   }
-  if (hasObjects() && v.kind.x == 6.4375) {
+  if (hasRegionalObjects() && v.kind.x == 6.4375) {
     p.y -= courseLoss(v.kind.y);
   }
   if (v.kind.x == 5.125 && v.kind.y >= 170. && v.kind.y < 171.) {
@@ -675,21 +676,26 @@ fn rockVS(v: Geometry, @builtin(vertex_index) vid: u32) -> Varyings {
   let id = select(floor(v.kind.x), v.kind.x, floor(v.kind.x) == 6. || (atLake() && v.kind.x < 1.));
   var normal = v.n;
   var shade = abs(v.kind.y);
-  if (hasObjects() && id == 11.) {
+  if (hasRegionalObjects() && id == 11.) {
     return bambooVertex(v, p, tri, speed);
   }
   if (id == 0.) {
     if (v.kind.y > 2.) {
       let code = u32(v.kind.y);
       shade = f32(code & 4095u) / 2048.;
-      if ((g.style.x == 3. || g.style.x == 4.) && bankBed() <= 1.) {
+      if (photoLook() && bankBed() <= 1.) {
         let slope = shootNormal(vec2f(f32((code >> 12u) & 63u), f32(code >> 18u)) / 63.);
         normal = normalize(mix(v.n, slope, select(.68, .84, bankBed() == 1.)));
       }
     }
+    if (inGorge() && v.kind.x > 0. && gorgeCold() > 0.) {
+      let ice = gorgeGrown(v.p, v.n, shade);
+      p += ice.p - v.p;
+      normal = ice.n;
+    }
     return Varyings(clip(p), p, normal, vec2f(id, shade), v.p, tri, speed);
   }
-  if (hasObjects() && v.kind.x == 6. && v.kind.y == 10. && g.style.w == 12.) {
+  if (hasRegionalObjects() && v.kind.x == 6. && v.kind.y == 10. && g.style.w == 12.) {
     p.z -= .19 * stationRecess(v.p);
   }
   if (v.kind.x >= 5.25 && v.kind.x < 6.) {
@@ -711,7 +717,7 @@ fn rockVS(v: Geometry, @builtin(vertex_index) vid: u32) -> Varyings {
   }
   var local = v.p;
   // Keep the courses of a worn pyramid level.
-  if (hasObjects() && id == 6.4375) {
+  if (hasRegionalObjects() && id == 6.4375) {
     local.y -= courseLoss(shade);
     shade = coursePlace(shade);
   }
@@ -1322,10 +1328,16 @@ fn bankLook(v: Varyings, kind: i32) -> ZonePixel {
   let dt = dpdy(v.local.xy);
   let across = dpdy(p) * ds.x - dpdx(p) * dt.x;
   let footprint = max(length(dpdx(p)), length(dpdy(p))) * g.sampling.x;
+  if (inGorge() && abs(v.kind.x - BRIDGE_RAIL) < .001) {
+    discard;
+  }
   if (g.detail.z > 0. && p.y < poolStage()) {
     discard;
   }
-  if (hasObjects() && v.kind.x > 11.005 && v.kind.x < 11.5 && bambooGap(v)) {
+  if (hasRegionalObjects() && v.kind.x > 11.005 && v.kind.x < 11.5 && bambooGap(v)) {
+    discard;
+  }
+  if (inGorge() && gorgeGap(i32(v.kind.x + .5), v.kind.y, v.tri, vec2f(dpdx(v.tri.z), dpdy(v.tri.z)))) {
     discard;
   }
   if (bankDepthOnly != 0u) {
@@ -1340,13 +1352,14 @@ fn bankLook(v: Varyings, kind: i32) -> ZonePixel {
   let glacier = kind == 0 && glacialBed();
   let terrace = kind == 6 && v.kind.x > 6.011 && v.kind.x < 6.106;
   let relief = terrace && abs(v.kind.x - RELIEF) < .001;
-  let atStation = hasObjects() && !terrace && g.style.w == 12. && (kind == 4 || kind == 6) && p.z < 0.;
+  let atStation =
+    hasRegionalObjects() && !terrace && g.style.w == 12. && (kind == 4 || kind == 6) && p.z < 0.;
   let finish = i32(round(v.kind.y));
   let fixture = atStation;
   let eye = select(g.eye.xyz, scenePoint(g.eye.xyz), fixture || (kind == 10 && g.hemp.x > 0.));
   let view = normalize(eye - p);
   let plant = kind == 1 || kind == 2 || kind == 3 || kind >= 7;
-  let ribbon = kind >= 8 && kind <= 11 && (g.style.x == 3. || g.style.x == 4.);
+  let ribbon = kind >= 8 && kind <= 11 && photoLook();
   let hemp = kind == 10 && g.hemp.x > 0.;
   let flower = hemp && v.local.z < -2.5;
   let fan = hemp && v.local.z >= 0. && g.living.w > 0.;
@@ -1360,10 +1373,10 @@ fn bankLook(v: Varyings, kind: i32) -> ZonePixel {
     }
   }
   let part = round(-.25 * v.local.z);
-  let culm = hasObjects() && kind == 11 && v.local.z < 0.;
+  let culm = hasRegionalObjects() && kind == 11 && v.local.z < 0.;
   var n = normalize(v.normal);
   var uv = vec2f(p.x + p.z * 0.72, p.y + p.z * 0.58 - p.x * 0.16);
-  if (hasObjects() && kind == 6 && !terrace && g.style.w == 11.) {
+  if (hasRegionalObjects() && kind == 6 && !terrace && g.style.w == 11.) {
     uv = pyramidSheet(p, n);
   }
   var fine = .5;
@@ -1439,7 +1452,7 @@ fn bankLook(v: Varyings, kind: i32) -> ZonePixel {
     if (kind == 10) {
       color = vec3f(0.068, 0.225, 0.023);
     }
-    if (hasObjects() && kind == 11) {
+    if (hasRegionalObjects() && kind == 11) {
       color = vec3f(0.042, 0.15, 0.052);
     }
     if (kind == 2 || kind == 12) {
@@ -1502,9 +1515,9 @@ fn bankLook(v: Varyings, kind: i32) -> ZonePixel {
         color *= 1. + clear * g.hemp.w * (fiber - .45) * .84;
       }
     }
-    if (hasObjects() && culm) {
+    if (hasRegionalObjects() && culm) {
       color = bambooWood(v.local, max(abs(ds), abs(dt)) * g.sampling.x, &n, wet, &rough);
-    } else if (hasObjects() && kind == 11 && ribbon) {
+    } else if (hasRegionalObjects() && kind == 11 && ribbon) {
       let span = max(abs(ds), abs(dt)) * g.sampling.x;
       let blade = sat((v.local.z - .66) * 2.5);
       let bladeNormal = normalize(v.normal);
@@ -1533,20 +1546,16 @@ fn bankLook(v: Varyings, kind: i32) -> ZonePixel {
   } else if (!fixture && !glacier && !relief) {
     let layers = fbm(vec2f(uv.x * 2., (p.y - p.x * 0.132 - p.z * 0.06) * 11. * g.wild.w) + blotch * 2.);
     let vein = smoothstep(0.06, 0.23, abs(layers - 0.54));
-    let spots = textureSampleLevel(grain, linear, uv * 0.093, 0.).rgb - 0.5;
-    var mossPatch = blotch;
+    let spots = textureSampleLevel(grain, linear, uv * .093, 0.).rgb - .5;
+    var patches = blotch;
     if (g.carpet.y != 1.) {
-      mossPatch = fbm(uv * 1.6 / g.carpet.y + fine * .42);
+      patches = fbm(uv * 1.6 / g.carpet.y + fine * .42);
     }
     let moss =
-      peltSite(p, n)
-        * plantProgress(p, 7.38)
-        * min(1., bankMoss())
-        * select(
-          0.,
-          smoothstep(0.51, 0.7, mossPatch * 0.84 + fine * 0.21 + n.y * 0.26) * smoothstep(-0.1, 0.39, p.y),
-          bankBed() == 0.,
-        );
+      carpetSite(p, n)
+        * f32(bankBed() == 0.)
+        * smoothstep(.51, .7, patches * .84 + fine * .21 + n.y * .26)
+        * smoothstep(-.1, .39, p.y);
     let stone = fbm(uv * 48. + layers * 2.);
     let seams = smoothstep(0.01, 0.064, abs(layers + fine * 0.1 - 0.50));
     color *=
@@ -1554,8 +1563,7 @@ fn bankLook(v: Varyings, kind: i32) -> ZonePixel {
         0.1,
         0.12 + 1.28 * layers + vein * 0.51 + spots.b * 0.42 + (stone - 0.5) * 1.6,
       ) * (0.54 + 0.46 * seams);
-    let mossTint = leafPigment(g.carpet.z) * vec3f(.34, .17, .17) + vec3f(.018, .017, .021);
-    color = mix(color, mossTint * (0.08 + fine + stone * 0.83 + spots.r * 0.72), moss);
+    color = mix(color, carpetTint() * (.08 + fine + stone * .83 + spots.r * .72), moss);
     color *= 1. - 0.52 * wet;
     n =
       normalize(
@@ -1568,15 +1576,14 @@ fn bankLook(v: Varyings, kind: i32) -> ZonePixel {
         q = (floor(q * 64.) + .5) / 64.;
       }
       let lod = max(0., log2(max(.0001, 1910. * scale * footprint)));
-      var w = pow(abs(normalize(v.normal)), vec3f(4.));
-      w /= max(0.001, w.x + w.y + w.z);
+      let w = rockWeights(v.normal);
       var base = pow(triplanar(q, w, 0, lod), vec3f(2.2));
       if (g.geometry.w > 0. && kind == 0) {
         base = mineral(p, v.normal, footprint, base);
       }
       let arm = triplanar(q, w, 2, lod);
       var tangent = stoneSlope(q, w, lod);
-      let photo = (g.style.x == 3. || g.style.x == 4.) && kind == 0 && !atLake();
+      let photo = photoLook() && kind == 0 && !atLake();
       var fracture = .5;
       // Blue in the normal map holds a second scan, at outcrop scale.
       // The small startup sheet has only the original two normal channels.
@@ -1605,7 +1612,7 @@ fn bankLook(v: Varyings, kind: i32) -> ZonePixel {
       }
       let reflectance =
         base * (bedColor() * 5.6 + 0.21) * mix(vec3f(1.), color / max(.025, dot(color, vec3f(.333))), .11);
-      let growth = mossTint * vec3f(.71, .88, .62) * smoothstep(0.18, 0.65, base.g + 0.21);
+      let growth = carpetTint() * vec3f(.71, .88, .62) * smoothstep(0.18, 0.65, base.g + 0.21);
       // Moss keeps off the stone that water runs over.
       let skinColor = mix(reflectance, growth, moss * (0.83 - .6 * soaked));
       color = mix(color, skinColor * arm.r * (1. - wet * 0.48) * (1. - .34 * soaked), 0.8);
@@ -1614,15 +1621,18 @@ fn bankLook(v: Varyings, kind: i32) -> ZonePixel {
         let open = smoothstep(.16, .52, fracture);
         let weather = vec3f(1.1, 1., .88) * (.58 + .83 * fracture);
         color *= mix(weather * mix(.32, 1.09, open), vec3f(1.), moss * .85);
-        if (moss > 0.) {
-          color *= 1. + .8 * moss * mossGrain(p, w, footprint);
-        }
         rough = mix(rough, .68, .45 * (1. - open));
       }
-      if ((g.style.x == 3. || g.style.x == 4.) && bankBed() == 0.) {
-        let pile = moss * g.carpet.w * (1. - smoothstep(.004, .024, footprint));
-        color *= 1. + pile * (.37 * spots.x + .26 * spots.y + .31 * (stone - .5));
-        rough = mix(rough, max(rough, .58), .5 * moss);
+      if (photoLook() && moss > 0.) {
+        let mat = carpetPile(p, w, footprint, patches, fine);
+        // Running water scours the slide. Fade both the pile and its relief.
+        let pileCover = moss * (1. - soaked);
+        color = mix(color, mat.rgb * arm.r * (1. - .42 * wet), pileCover);
+        // Fade height with coverage before taking derivatives in wetNormal.
+        // Bare rock retains the fracture relief computed above.
+        rockRelief += pileCover * mat.a;
+        n = normalize(mix(n, normalize(v.normal), .48 * pileCover));
+        rough = mix(rough, .84 - .24 * wet, pileCover);
       }
     }
     if (bankBed() == 4. || bankBed() == 3. || bankBed() == 1.) {
@@ -1693,7 +1703,7 @@ fn bankLook(v: Varyings, kind: i32) -> ZonePixel {
     rough = .81;
   }
   var sunned = 1.;
-  if (hasObjects() && !terrace && kind == 6 && g.style.w == 11.) {
+  if (hasRegionalObjects() && !terrace && kind == 6 && g.style.w == 11.) {
     let stone =
       pyramidStone(
         v.local,
@@ -1744,17 +1754,8 @@ fn bankLook(v: Varyings, kind: i32) -> ZonePixel {
     if (face.y > .7 && bankBed() == 0.) {
       // Moss settles on the ledges of the ruins.
       let moss =
-        peltSite(p, n)
-          * plantProgress(p, 7.38)
-          * min(1., bankMoss())
-          * smoothstep(.51, .7, blotch * .84 + fine * .21 + .26)
-          * smoothstep(-.1, .39, p.y);
-      color =
-        mix(
-          color,
-          (leafPigment(g.carpet.z) * vec3f(.34, .17, .17) + vec3f(.018, .017, .021)) * (.5 + fine),
-          .8 * moss,
-        );
+        carpetSite(p, n) * smoothstep(.51, .7, blotch * .84 + fine * .21 + .26) * smoothstep(-.1, .39, p.y);
+      color = mix(color, carpetTint() * (.5 + fine), .8 * moss);
     } else {
       // Rain draws dark streaks down their walls.
       color *= 1. - .4 * smoothstep(.5, .8, noise(vec2f(side * 11., p.y * .7 + 2. * blotch)));
@@ -1828,9 +1829,42 @@ fn bankLook(v: Varyings, kind: i32) -> ZonePixel {
     n = stone.normal;
     rough = clamp(stone.rough + g.finish.w, .06, 1.);
   }
+  if (inGorge() && kind == 6 && !terrace && g.scene.x == 0.) {
+    cap = vec2f(0.);
+    let bridge =
+      bridgeConcrete(
+        v.local,
+        normalize(v.normal),
+        fine,
+        blotch,
+        wet,
+        footprint,
+        abs(v.kind.x - BRIDGE_STONE) < .001,
+      );
+    color = bridge.base;
+    n = bridge.normal;
+    rough = clamp(bridge.rough + g.finish.w, .06, 1.);
+    snow = bridge.snow;
+  }
   if (atLake() && (kind == 1 || kind == 2)) {
     color = lakeTree(p, kind, v.kind.y, fine, blotch);
     n = normalize(mix(n, normalize(v.normal), .6));
+  }
+  if (inGorge() && kind == 0 && g.scene.x == 0.) {
+    let stone = gorgeStone(p, v.local, v.kind.y, v.normal, wet, footprint);
+    color = stone.base;
+    n = stone.normal;
+    rough = clamp(stone.rough + g.finish.w, .06, 1.);
+    snow = stone.snow;
+    // These two run along one slope, and would smear on the others.
+    fine = .5;
+    blotch = .5;
+    cap = vec2f(0.);
+    wet = stone.wet;
+  }
+  if (inGorge() && (kind == 1 || kind == 2)) {
+    n = normalize(v.normal);
+    color = gorgePlant(p, kind, v.kind.y, v.tri, n, fine, blotch);
   }
   // The cliff and its trees take their colors last, and snow lies on them.
   if (atLake() && g.ice.z > 0. && bankBed() == 0.) {
@@ -1878,7 +1912,7 @@ fn bankLook(v: Varyings, kind: i32) -> ZonePixel {
     rough = mix(rough, lime.w, crust.a);
   }
   var stationEmission = vec3f(0.);
-  if (hasObjects() && atStation) {
+  if (hasRegionalObjects() && atStation) {
     let span = clamp(sqrt(ds * ds + dt * dt) * g.sampling.x, vec2f(.0004), vec2f(.38));
     let surface =
       stationFinish(v.local, normalize(v.normal), view, finish, footprint, span, wet, fine, blotch);
@@ -1966,7 +2000,7 @@ fn bankLook(v: Varyings, kind: i32) -> ZonePixel {
       n = detail.normal;
     }
   }
-  if (g.wetPigments.w > 0. || g.living.w > 0. || g.style.x == 3. || g.style.x == 4.) {
+  if (g.wetPigments.w > 0. || g.living.w > 0. || photoLook()) {
     n = wetNormal(p, n, wetHeight + rockRelief * (1. - snow));
   }
   // Unresolved facets on the distant ice rim should share a broad lobe.
@@ -1992,11 +2026,11 @@ fn bankLook(v: Varyings, kind: i32) -> ZonePixel {
   // Integrate normal variance over the screen footprint. Bound the added
   // roughness so glints on wet rock soften without erasing the material.
   let variance = (dot(dpdx(n), dpdx(n)) + dot(dpdy(n), dpdy(n))) * g.sampling.x * g.sampling.x;
-  if (g.style.x == 3. || g.style.x == 4.) {
+  if (photoLook()) {
     rough = sqrt(rough * rough + min(.11, variance * .13) + .062 * smoothstep(.003, .074, footprint));
-  }
-  if (!plant && (g.style.x == 3. || g.style.x == 4.)) {
-    rough = wetLobe(rough, max(wet, film), n, view, footprint, variance);
+    if (!plant) {
+      rough = wetLobe(rough, max(wet, film), n, view, footprint, variance);
+    }
   }
   // Wet stone beside a falling sheet catches a broad reflection of its
   // white face. Break the film over exposed grains and in dry patches.
@@ -2059,6 +2093,12 @@ fn bankLook(v: Varyings, kind: i32) -> ZonePixel {
     if (atLake() && cliff) {
       lit += color * lakeSun(light, l, fill, n.y);
     }
+    if (inGorge() && kind == 0 && g.scene.x == 0.) {
+      lit = gorgeLight(lit, color, n, length(v.normal));
+    }
+    if (inGorge() && kind == 6 && g.scene.x == 0.) {
+      lit = gorgeLight(lit, color, n, 1.);
+    }
     if (!plant && (!atStation || finish != 4)) {
       let reflectedDir = reflect(-view, n);
       lit *= 1. - .17 * water.shadow * g.post.y;
@@ -2084,12 +2124,7 @@ fn bankLook(v: Varyings, kind: i32) -> ZonePixel {
         * (1. + .45 * g.bounce.w)
         * (.26 * sat(dot(n, g.sun.xyz)) + translucence * leafGlint(n, view));
     let leaf = color * select(max(.14, v.kind.y), 1., ribbon) * (diffuseSky + sunlit);
-    lit =
-      mix(
-        lit + lightColor() * color * leafGlint(n, view) * l,
-        leaf,
-        select(.12, .79, g.style.x == 3. || g.style.x == 4.),
-      );
+    lit = mix(lit + lightColor() * color * leafGlint(n, view) * l, leaf, select(.12, .79, photoLook()));
     if (fan && ribbon) {
       let sheen = pow(sat(dot(n, normalize(view + g.sun.xyz))), mix(49., 12., sat(rough)));
       lit += lightColor() * l * sheen * (.016 + .009 * wet) * (1. - smoothstep(4., 7., leafLod));
@@ -2108,13 +2143,17 @@ fn bankLook(v: Varyings, kind: i32) -> ZonePixel {
       lit += lightColor() * (dew * select(.15, .042, ribbon) + pow(rim, 2.) * select(.012, .003, ribbon));
     }
   }
-  if (hasObjects() && g.style.w == 12.) {
+  // Leaves let the light of the sky through, so they get it from both sides.
+  if (inGorge() && (kind == 1 || kind == 2)) {
+    lit = gorgeLight(lit, color * select(1., 2.2, kind == 1), n, v.kind.y);
+  }
+  if (hasRegionalObjects() && g.style.w == 12.) {
     lit += stationEmission + sluiceLight(p, n, view, color, rough, false);
     if (p.y > 5.8 && p.y < 12.45 && p.z < -2.6 && (!atStation || finish != 4)) {
       lit += stationSpill(stationBay(select(v.local, p, kind >= 8 && kind <= 11)), n, color);
     }
   }
-  if (hasObjects() && atStation && finish == 11 && g.roofShift.x > 0.) {
+  if (hasRegionalObjects() && atStation && finish == 11 && g.roofShift.x > 0.) {
     lit *= roofContact(v.local);
   }
   if (hasObjects() && shrine) {
@@ -2316,7 +2355,7 @@ fn builtFS(v: Varyings) -> ZonePixel {
   // Integrate normal variance over the screen footprint. Bound the added
   // roughness so glints on wet rock soften without erasing the material.
   let variance = (dot(dpdx(n), dpdx(n)) + dot(dpdy(n), dpdy(n))) * g.sampling.x * g.sampling.x;
-  if (g.style.x == 3. || g.style.x == 4.) {
+  if (photoLook()) {
     rough = sqrt(rough * rough + min(.11, variance * .13) + .062 * smoothstep(.003, .074, footprint));
   }
   let spec = ggx(n, view, rough, mix(0.04, 0.66, metallic));
@@ -2592,6 +2631,7 @@ fn stoneLook(v: Scan) -> ZonePixel {
   var wet = gradeRain(p.y);
   var albedo = pow(tex.rgb, vec3f(2.2)) * v.data.z;
   var relief = 1.;
+  var pileHeight = 0.;
   let fine = fbm(uv * 13.);
   let broad = fbm(uv * 1.7 + vec2f(v.data.w));
   var rough = mix(.76, .23, wet);
@@ -2641,42 +2681,43 @@ fn stoneLook(v: Scan) -> ZonePixel {
     rough = mix(.76, .23, wet);
     let lichen = ridges(uv * 8.);
     albedo *= 1. + .22 * (g.wild.w - 1.) * (fbm(vec2f(uv.x, p.y * 11. * g.wild.w) + fine) - .5);
-    var mossPatch = broad;
+    var patches = broad;
     if (g.carpet.y != 1.) {
-      mossPatch = fbm(uv * 1.7 / g.carpet.y + vec2f(v.data.w));
+      patches = fbm(uv * 1.7 / g.carpet.y + vec2f(v.data.w));
     }
     var carpet =
-      peltSite(p, n)
-        * plantProgress(p, 7.38)
-        * min(1., bankMoss())
-        * smoothstep(.37, .66, mossPatch * .6 + fine * .27 + sat(n.y) * .34 + g.fractal.x * (lichen - .5));
+      carpetSite(p, n) * smoothstep(
+        .37,
+        .66,
+        patches * .6 + fine * .27 + sat(n.y) * .34 + g.fractal.x * (lichen - .5),
+      );
     // The saturated flank stays dark and polished below a broken moss cap.
     if (sillRock) {
-      let tuft = smoothstep(.35, .65, .38 * mossPatch + .62 * fine);
+      let tuft = smoothstep(.35, .65, .38 * patches + .62 * fine);
       carpet *= smoothstep(-.12, .71, v.n.y + .27 * (fine - .5)) * (1. - .81 * lipWet) * (.22 + .78 * tuft);
     }
     var moss =
       (vec3f(.012, .013, .018) + leafPigment(g.carpet.z) * vec3f(.164, .104, .104)) * (.45
         + fine
         + g.fractal.x * lichen);
-    if ((g.style.x == 3. || g.style.x == 4.) && bankBed() == 0. && bankMoss() > 0.) {
+    if (photoLook() && bankBed() == 0. && bankMoss() > 0.) {
       // Keep the scan's crevices and flecks visible through a moss patch.
       // Thin it out at the waterline and on steep faces, retaining some
       // damp growth where the rock itself is dark.
       let slope = smoothstep(-.27, .74, v.n.y);
       let value = smoothstep(.09, .51, dot(tex.rgb, vec3f(.33, .53, .14)));
-      let pile = g.carpet.w * (1. - smoothstep(.004, .027, footprint));
-      let fleck = textureSampleLevel(grain, linear, (p.xy + p.z * vec2f(.73, .39)) * .16, 0.).xyz - .5;
-      let spread =
-        smoothstep(.29, .72, mossPatch * .57 + fine * .34 + .18 * (1. - value) + .12 * pile * fleck.y);
+      let spread = smoothstep(.29, .72, patches * .57 + fine * .34 + .18 * (1. - value));
       carpet *= smoothstep(-.08, .34, p.y) * (.27 + spread * .48 + .26 * slope);
       if (carpet > 0.) {
-        let w = v.n * v.n;
-        moss *= 1. + mossGrain(p, w * w / max(.0001, dot(w, w)), footprint);
+        let mat = carpetPile(p, rockWeights(v.n), footprint, patches, fine);
+        carpet = smoothstep(.02, .76, carpet);
+        moss = mat.rgb * (.53 + .7 * value);
+        // The boulder scan already has a bump normal. Ease it toward the
+        // mesh under the mat so the new leaf relief can catch the light.
+        pileHeight = carpet * mat.a;
+        n = normalize(mix(n, normalize(v.n), carpet * .56));
+        rough = mix(rough, .84 - .24 * wet, carpet);
       }
-      moss *= vec3f(1.12, .98, .87) * (.61 + .87 * value + pile * (.4 * fleck.y + .31 * fleck.x));
-      n = normalize(n + fleck * .44 * pile * carpet);
-      rough = mix(rough, max(.62, rough), carpet * .63);
     }
     albedo = mix(albedo * vec3f(.61, .73, .78), moss, carpet * .84);
     n = normalize(n + (.25 * carpet * (g.carpet.w - .65)) * bump);
@@ -2825,8 +2866,10 @@ fn stoneLook(v: Scan) -> ZonePixel {
   if (g.wetPattern.x > 0.) {
     livingGlow += wetGlow * (1. - snow);
   }
-  if (g.wetPigments.w > 0.) {
-    n = wetNormal(p, n, wetHeight * (1. - snow));
+  // Evaluate the combined height across the whole pixel quad, including
+  // uncovered neighbours. A branch on pileHeight would split edge quads.
+  if (g.wetPigments.w > 0. || photoLook()) {
+    n = wetNormal(p, n, (wetHeight + pileHeight) * (1. - snow));
   }
   let shade = shadow(p + normalize(v.n) * mix(.012, .004, g.stability.w)) * sprayTransmission(p);
   let nl = sat(dot(n, g.sun.xyz));
@@ -2841,7 +2884,7 @@ fn stoneLook(v: Scan) -> ZonePixel {
     albedo = mix(albedo, vec3f(.76, .85, .92), snow);
   }
   let variance = (dot(dpdx(n), dpdx(n)) + dot(dpdy(n), dpdy(n))) * g.sampling.x * g.sampling.x;
-  if (g.style.x == 3. || g.style.x == 4.) {
+  if (photoLook()) {
     let blur =
       select(
         min(.14, variance * .14),

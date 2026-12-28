@@ -20,9 +20,14 @@ export function createPercussion(nodes: ReturnType<typeof audioNodes>, noise: Au
 
   function play(s: AudioDesign, part: Pattern, step: number, scheduled: number) {
     const human = s.audioHumanize / 100
+    // The timing draw is one-sided. At full Humanize the mean delay is 11 ms and
+    // the mean level multiplier before accent is 1 − .34/2 = .83.
     const time = scheduled + Math.random() * 0.022 * human
     const accent = step % 4 === 0 || step % part.steps === part.rotation ? 1 : 1 - s.audioAccent * 0.0056
     const level = part.level * 0.01 * accent * (1 - Math.random() * 0.34 * human)
+    // The pan phase advances about 137.5° per step. After 16 steps it has moved
+    // about 40.1° past six whole turns, so a repeated downbeat lands in a
+    // different stereo position.
     const position = Math.sin(step * 2.39996 + part.id * 3.4) * (part.instrument === 'Kick' ? 0.18 : 0.9)
     const lane = hit(part.instrument, time)
     const { bus, place, layers } = lane.path

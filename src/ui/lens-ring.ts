@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { html } from 'lit'
 import type { SceneHands } from './scene-part'
 import type { SceneGesture } from './scene-gesture'
@@ -114,14 +115,14 @@ export class LensRing {
           this.finish(e, key)
         }}
         @pointercancel=${(e: PointerEvent) => this.finish(e, key)}
-        @lostpointercapture=${(e: PointerEvent) => this.finish(e, key)} @keydown=${(e: KeyboardEvent) => {
+        @lostpointercapture=${(e: PointerEvent) => this.finish(e, key)} @keydown=${inputDispatcher.focused((e: KeyboardEvent) => {
           if (this.drags.get(key)?.input !== e.currentTarget) this.hands.begin(e, key, manual)
           else if (e.key === 'Escape') {
             e.preventDefault()
             e.stopPropagation()
             this.release(key, true)
           } else if (/^(Arrow|Page|Home$|End$)/.test(e.key)) e.preventDefault()
-        }}
+        })}
         @input=${(e: Event) => {
           const input = e.currentTarget as HTMLInputElement
           // Chrome also moves a native range to wherever a finger lands.

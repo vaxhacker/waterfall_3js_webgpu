@@ -1,3 +1,5 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
+import { appTitles } from '../app-titles'
 import { appBanks } from './app-banks'
 import { html, nothing, type PropertyValues } from 'lit'
 import { fireDynamics } from '../sim/environment'
@@ -41,7 +43,7 @@ class CampfirePad extends PadControl {
     this.addEventListener('pointermove', this.move)
     this.addEventListener('pointerup', this.stop)
     this.addEventListener('pointercancel', this.stop)
-    this.addEventListener('keydown', e => { if (!this.preview) this.key(e) })
+    this.addEventListener('keydown', inputDispatcher.focused(e => { if (!this.preview) this.key(e) }))
   }
   protected get padSettings() { return this.settings }
   protected override get padMode() { return this.preview }
@@ -93,16 +95,16 @@ export class CampfireStudio extends SettingsPanel {
   private header() {
     const s = this.settings
     return html`<header>
-      <h1 aria-label="Campfire">${campMark}</h1>
+      <h1 aria-label=${appTitles.campfire}>${campMark}</h1>
       <div class="recipes">
-        <preset-picker subject="Campfire" instant compact .bank=${appBanks.campfire}
+        <preset-picker subject=${appTitles.campfire} instant compact .bank=${appBanks.campfire}
           .settings=${s}></preset-picker>
         <button type="button" aria-label="Reset fire sliders" class="reset"
           aria-description="Restore the fire sliders. Keep power, tint, shelter and water settings."
           @click=${() => this.tune({ ...fireBase })}>${icon('reset', 17)}</button>
       </div>
       <div class="power">
-        <device-power field="fire" label="Fire" accessible="Campfire" .enabled=${s.fire}
+        <device-power field="fire" label="Fire" accessible=${appTitles.campfire} .enabled=${s.fire}
           hint="Switch the campfire in the scene on or off. Keep its settings and leave FireSound unchanged."
           @power-change=${(e: CustomEvent<boolean>) => this.tune({ fire: e.detail })}></device-power>
         ${this.pin('fire', 'Campfire')}
@@ -147,7 +149,7 @@ export class CampfireStudio extends SettingsPanel {
     const sample = this.preview ? s : this.live ?? s
     const out = !!(s.fire && this.doused)
     const status = !s.fire ? 'Preview' : out ? 'Doused' : 'Burning'
-    return html`<article aria-label="Campfire" ?inert=${this.preview}>
+    return html`<article aria-label=${appTitles.campfire} ?inert=${this.preview}>
       ${this.guardControls([], () => this.header())}
       <campfire-pad class="print" role="group" tabindex="0" aria-label="Flame height and local draft"
         .settings=${this.writtenDials} .scene=${this.sliderVisit} ?preview=${this.preview}

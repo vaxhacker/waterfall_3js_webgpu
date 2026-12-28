@@ -97,7 +97,7 @@ export const waterApps = [
     element: 'spheres-studio',
     opaque: true,
     keys: sphereKeys,
-    needs: ['live', 'running', 'windowRig', 'scene', 'readSpheres', 'preview'],
+    needs: ['live', 'running', 'windowRig', 'scene', 'prepareTerrain', 'readSpheres', 'preview'],
     active: (s) => (s.orbCount >= 0.5 ? 'Suspended spheres' : ''),
   }),
   defineApp({

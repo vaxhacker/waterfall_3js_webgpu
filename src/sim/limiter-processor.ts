@@ -28,6 +28,9 @@ export function limiterKernel(rate: number, immediate = true, seconds = limiterA
   const wanted = new Float64Array(size), frames = new Float64Array(size)
   // Two running averages in a row make a smooth, triangular fade that spans
   // the lookahead exactly, for the cost of four additions.
+  // Cascading averages of lengths near and far spans near + far - 1 samples, including
+  // the current sample. The oldest term is exactly ahead frames back, aligned with the
+  // audio read below.
   const near = (ahead >> 1) + 1, far = ahead + 2 - near
   const held = new Float64Array(size).fill(1), eased = new Float64Array(size).fill(1)
   let nearSum = near, farSum = far
@@ -56,6 +59,9 @@ export function limiterKernel(rate: number, immediate = true, seconds = limiterA
       const l = left[i] ?? 0, r = right[i] ?? l
       const peak = gain * Math.max(Math.abs(l), Math.abs(r))
       const want = peak > ceiling ? ceiling / peak : 1
+      // Keep a monotonic queue of gain requests. A newer, lower gain outlives every
+      // larger one it removes. Expire old frames at the front. Only array addresses
+      // wrap, so age comparisons still work across the ring boundary.
       while (end > first && wanted[(end - 1) & mask]! >= want) end--
       wanted[end & mask] = want
       frames[end & mask] = frame
@@ -82,6 +88,10 @@ export function limiterKernel(rate: number, immediate = true, seconds = limiterA
       delayR[frame & mask] = gain * r
       const outL = attenuation * delayL[(frame - ahead) & mask]!
       const outR = attenuation * delayR[(frame - ahead) & mask]!
+      // Adding l back gives (1−blend)l + blend·outL. At 48 kHz with Peak guard (−6
+      // dBFS), an impulse of 1 at frame 127 gave corrections of −1 there and +.501
+      // at frame 199. The audible peak lands in the next block even if that block
+      // has no input.
       deltaL[i] = blend * (outL - l)
       deltaR[i] = blend * (outR - r)
       meter.input = Math.max(peak, meter.input * fall)

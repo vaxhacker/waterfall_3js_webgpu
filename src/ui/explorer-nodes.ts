@@ -70,7 +70,7 @@ export function pruned(nodes: readonly ExplorerNode[], keys: ReadonlySet<Field>,
   return nodes.map(visit).filter((node) => !!node)
 }
 
-const leaf = (parent: string, key: Field, label: string): ExplorerNode => ({ id: leafId(parent, key), label, field: key, filled: true })
+const leaf = (parent: string, key: Field, label: string): ExplorerNode => ({ id: leafId(parent, key), label, field: key, filled: parent !== branches.recent })
 const nameOf = (scene: Settings, key: Field, name: (key: Field) => string) => isMacro(key) ? macroLabel(scene, key) : name(key)
 
 /** The row with the controls that a folder has besides its settings. */

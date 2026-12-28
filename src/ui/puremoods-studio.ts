@@ -1,3 +1,4 @@
+import { appTitles } from '../app-titles'
 import { html, type PropertyValues } from 'lit'
 import { mood, moodOf, moods } from '../sim/mood-design'
 import type { Settings } from '../sim/settings'
@@ -24,7 +25,7 @@ export class PuremoodsStudio extends InstrumentPanel {
 
   protected override render() {
     const { own } = this, live = this.live ?? own
-    return html`<article aria-label="PUREMOODS" data-mood=${moodOf(live)?.name ?? 'Off'}>
+    return html`<article aria-label=${appTitles.puremoods} data-mood=${moodOf(live)?.name ?? 'Off'}>
       <header><maker-mark></maker-mark>${this.routing('audioMood')}</header>
       <div class="cover">
         ${sleeve}

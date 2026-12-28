@@ -1,5 +1,7 @@
 import { transportWeight } from './transit-tube'
 import { envelope, type CascadeTransit } from './cascade'
+import { hasGorge } from './basalt-gorge'
+import { gorgePath } from './gorge-flow'
 import { slides } from './rock-slide'
 import { slidePath } from './slide-flow'
 import { sheetWind, airLoad, dragTravel } from './decompression'
@@ -77,7 +79,7 @@ export function designSurface(s: Settings, time: number, transit?: DesignTransit
   const side = sideSprings(s) * (1 - smooth(0.32, 0.87, strength * gather))
   const landing = jetSection(s, 1, discharge)
   const lip = jetSection(s, 0, discharge)
-  const rock = slides(s) ? slidePath(s) : undefined
+  const rock = slides(s) ? slidePath(s) : hasGorge(s) ? gorgePath(s, discharge) : undefined
   const breakup = s.breakup * (1 - ice) * (0.31 + landing.voidFraction) * s.fallFlutter
 
   // Common.wgsl arrivalFlow followed by flowPulse. The profile holds

@@ -1,3 +1,4 @@
+import { appTitles } from '../app-titles'
 import { html, nothing, type PropertyValues } from 'lit'
 import type { VideoFeed } from '../gpu/video-monitor'
 import type { Parameter, Settings } from '../sim/settings'
@@ -7,7 +8,7 @@ import { LastLook } from './last-look'
 import { openWideMark } from './open-wide-mark'
 import { faceCarved, type FaceGroup, faceGroups, faceLooks, firstFace, openWideIdle, openWideKeys } from './open-wide-settings'
 import { matchesRecipe } from './preset-picker'
-import type { Shade } from './shade-guide'
+import type { Shade } from './shade-fan'
 import './bone-film'
 import './gaze-lamps'
 import './maker-mark'
@@ -71,8 +72,8 @@ export class OpenWideStudio extends InstrumentPanel {
   protected override render() {
     const s = this.settings, now = this.live ?? s, resting = !faceCarved(s)
     const matching = looks.find(({ id }) => matchesRecipe(s, faceLooks[id] ?? {}))?.id
-    return html`<article aria-label="OPEN WIDE">
-      <h2 aria-label="OPEN WIDE">${openWideMark}</h2>
+    return html`<article aria-label=${appTitles.openwide}>
+      <h2 aria-label=${appTitles.openwide}>${openWideMark}</h2>
       <program-bar label="Look" placeholder="Choose a look" .options=${looks} .value=${resting ? undefined : matching ?? this.last.name}
         .note=${resting || matching || !this.last.name ? undefined : 'edited'} @choose=${(event: CustomEvent<string>) => this.apply(event.detail)}></program-bar>
       <div class="patient">

@@ -1,6 +1,7 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { guard } from 'lit/directives/guard.js'
 import { dialNumber } from './setting-step'
-import { selectField } from './select-field'
+import { indexedSelect, selectField } from './select-field'
 import { logarithmicDial } from '../sim/dials'
 import { findMarks, type ControlMarks } from './control-marks'
 import { ControlScene } from './control-scene'
@@ -10,8 +11,10 @@ export { emit } from './events'
 import { isMacro, macroKeys } from '../sim/macro-dials'
 import { macroLabel, macros } from '../sim/macros'
 import { desktopFor } from '../sim/desktops'
-import { choices, isChoice, isSwitch, isText, settingLabel, switches, sliderLabel, textSettings, type TextSetting } from './catalog'
+import { isChoice, isSwitch, settingEditor, settingLabel, sliderLabel, type TextSetting } from './catalog'
+import { numberEditor } from './number-editors'
 import './precise-value'
+import './gate-steps'
 import { ParameterRoutes } from './parameter-routes'
 export { lfoColors } from './parameter-routes'
 import focusStyles from './styles/focus.css'
@@ -31,7 +34,7 @@ import { LitElement, html, nothing, type TemplateResult, type PropertyDeclaratio
 import { advice } from './advice'
 import { displayValue } from './parameter-help'
 import { controls, defaults, palette, themes, type Parameter, type Settings } from '../sim/settings'
-import { assignable, channels } from '../sim/modulation'
+import { assignable } from '../sim/modulation'
 import { onlyMovesWithScene } from '../sim/slides'
 import { icon, type Icon } from './icons'
 
@@ -147,7 +150,6 @@ export class FlowSlider extends ParameterRoutes {
       emit(this, 'tune', { [this.param]: tuned })
     }
     const mappable = assignable(this.param) && (!this.direct || !!this.mask)
-    const mapped = [...channels, 'Sidechain'].filter((_, i) => this.mask & (1 << i)).join(', ')
     const { dress } = this
     const drawn = !!dress && isKnob(dress.control)
     const turning = this.rotary || drawn
@@ -181,11 +183,11 @@ export class FlowSlider extends ParameterRoutes {
         style="--fill:${pct * 100}%"
         @input=${set}
         @pointerdown=${start}
-        @keydown=${(e: KeyboardEvent) => {
+        @keydown=${inputDispatcher.focused((e: KeyboardEvent) => {
           if (!this.hand.key(e, value)) return
           if (log) this.arrow = /^Arrow(Righ|U)/.test(e.key) ? 1 : e.key.startsWith('Arrow') ? -1 : 0
-        }}
-        @keyup=${log ? (e: KeyboardEvent) => { if (e.key.startsWith('Arrow')) this.arrow = 0 } : nothing}
+        })}
+        @keyup=${inputDispatcher.focused(log ? (e: KeyboardEvent) => { if (e.key.startsWith('Arrow')) this.arrow = 0 } : nothing)}
         @focus=${this.focused}
         @blur=${this.focused}
         @pointermove=${turning ? (e: PointerEvent) => this.hand.turn(e) : nothing}
@@ -197,27 +199,7 @@ export class FlowSlider extends ParameterRoutes {
         <label part="label" data-tip=${description} for="v"><span>${this.caption ?? label}</span>${
           dress?.label === 'Masking tape' ? html`<tape-label .text=${label} .seed=${dress.seed}></tape-label>` : nothing}</label>
         <precise-value .scene=${this.scene} part="value" ?inert=${!!this.idleHint} .param=${this.param} .value=${value} .text=${display} .live=${live} .count=${count} .label=${label}></precise-value>
-        ${
-          !mappable || this.rotary
-            ? nothing
-            : !this.compact
-              ? routing
-              : html`<button
-                  class=${mapped ? 'map active' : 'map'}
-                  aria-label=${'Map LFO · ' + label}
-                  aria-expanded=${!!this.mapping}
-                  aria-description=${
-                    (mapped ? 'Mapped to ' + mapped + '. ' : '') +
-                    'Choose A–D for an oscillator. Drag a connected letter for amount or click to edit. SC shows the source, amount and range here.'
-                  }
-                  @click=${() => {
-                    this.mapping = !this.mapping
-                    this.editing = 0
-                  }}
-                >
-                  ${icon('math', 17)}
-                </button>`
-        }
+        ${!mappable || this.rotary ? nothing : this.compact ? this.mapButton(label) : routing}
         <slot></slot>
       </div>
       ${this.rotary ? html`<div class="rotor" part="knob" style=${'--turn:' + pct * 270 + 'deg'}>
@@ -245,8 +227,8 @@ export class FlowSelect extends LitElement {
   static override properties = { label: {}, field: {}, value: {}, options: { attribute: false }, compact: { type: Boolean } }
   declare compact?: boolean
   declare label: string
-  declare field: SettingKey<string>
-  declare value: string
+  declare field: SettingKey<string> | Parameter
+  declare value: string | number
   declare options: readonly string[]
   static override styles = [focusStyles, selectStyles, samples]
   private get swatches() {
@@ -273,14 +255,17 @@ export class FlowSelect extends LitElement {
     )
   }
   protected override render() {
+    const { field, label, value } = this
+    const select = { id: 'v', label, hint: advice[field] }
+    const choose = (next: string | number) => emit(this, 'tune', { [field]: next })
     return html`<div class="row">
         <label part="label" data-tip=${advice[this.field]} for="v">${this.label}</label><slot></slot>
       </div>
       <div class="input" part="input" data-tip=${advice[this.field]}>
-        ${this.swatches ? html`<span aria-hidden="true" class="liquid-drop" style=${this.swatches[this.value]}></span>` : nothing}
-        ${selectField({
-          id: 'v', label: this.label, hint: advice[this.field], swatches: !!this.swatches, themes: this.field === 'theme',
-        }, this.choices(), value => emit(this, 'tune', { [this.field]: value }))}${icon('down', 16)}
+        ${this.swatches ? html`<span aria-hidden="true" class="liquid-drop" style=${this.swatches[String(value)]}></span>` : nothing}
+        ${typeof value === 'number' && !isChoice(field)
+          ? indexedSelect(select, this.options, Math.round(value), choose, controls[field][1])
+          : selectField({ ...select, swatches: !!this.swatches, themes: field === 'theme' }, this.choices(), choose)}${icon('down', 16)}
       </div>`
   }
 }
@@ -341,12 +326,21 @@ export abstract class SettingsPanel extends LitElement {
     super.disconnectedCallback()
   }
 
-  protected control(key: Field) {
-    if (isText(key)) return html`<div class="toggle-row"><span>${settingLabel(key)}</span>
-      <button class="link" data-setting=${key} aria-label=${`${settingLabel(key)}, open ${textSettings[key][1]}`} aria-description=${advice[key]} @click=${() => emit(this, 'open-apps', key)}>${displayValue(key, this.settings[key])} · ${textSettings[key][1]} ↗</button></div>`
-    if (isChoice(key)) return this.select(choices[key][0], key, choices[key][1])
-    if (isSwitch(key)) return this.toggle(switches[key], key)
-    return this.slider(key, isMacro(key) ? macroLabel(this.settings, key) : sliderLabel(key))
+  protected control(key: Field, alias?: string) {
+    const label = alias || (isMacro(key) ? macroLabel(this.settings, key) : settingLabel(key))
+    const editor = settingEditor(key)
+    switch (editor.kind) {
+      case 'structured': {
+        const summary = displayValue(key, this.settings[key])
+        return html`<div class="toggle-row"><span class="field-name">${label}</span>
+          ${this.directEdits ? html`<output aria-label=${label}>${summary}</output>`
+            : html`<button class="link" data-setting=${key} aria-label=${`${label}, open ${editor.app}`} aria-description=${advice[key]}
+              @click=${() => emit(this, 'open-apps', key)}>${summary} · ${editor.app} ↗</button>`}</div>`
+      }
+      case 'select': return this.select(label, editor.key, editor.options)
+      case 'switch': return this.toggle(label, editor.key)
+      default: return this.numeric(editor, label)
+    }
   }
   protected tune(patch: Partial<Settings>) {
     emit(this, 'tune', patch)
@@ -389,9 +383,30 @@ export abstract class SettingsPanel extends LitElement {
 
   protected slider(key: Parameter, label: string = controls[key][0], action?: TemplateResult, rotary = false, idleHint?: string,
     dress?: SliderDress, live?: number) {
+    return this.numeric(numberEditor(key), label, action, rotary, idleHint, dress, live)
+  }
+
+  private numeric(editor: ReturnType<typeof numberEditor>, label: string, action?: TemplateResult,
+    rotary = false, idleHint?: string, dress?: SliderDress, live?: number) {
+    const { key } = editor
+    if (editor.kind === 'indexed') return this.select(label, key, editor.options)
+    if (editor.kind === 'switch') return this.toggle(label, key)
     const dials = this.dialValues
     const now = dials[key]
     const saved = dials === this.settings ? this.writtenDials[key] : now
+    const moved = live ?? (now !== saved ? now : undefined)
+    const compact = this.compactSliders ?? !!this.pins
+    if (editor.kind === 'steps') return html`<div class="toggle-row">
+      <span class="field-name">${label}</span>${this.routing(key, label)}</div>
+      <gate-steps .field=${key} .label=${label} .value=${saved}></gate-steps>`
+    if (editor.kind === 'number') return html`<div class="number-entry" ?data-rotary=${rotary} data-setting=${key}
+      data-idle-hint=${idleHint ?? nothing} data-tip=${idleHint ?? advice[key]}>
+      <span class="field-name">${label}</span>
+      <precise-value entry tabindex="-1" .scene=${this.sliderVisit} ?inert=${!!idleHint} .param=${key} .label=${label}
+        .value=${saved} .text=${displayValue(key, saved)}
+        .live=${moved === undefined ? undefined : displayValue(key, moved)}></precise-value>
+      ${action}${this.routing(key, label, !rotary && compact)}
+    </div>`
     return html`<flow-slider
       .scene=${this.sliderVisit}
       .param=${key}
@@ -400,32 +415,33 @@ export abstract class SettingsPanel extends LitElement {
       .rotary=${rotary}
       .idleHint=${idleHint}
       .direct=${this.directEdits}
-      .compact=${rotary || !!this.pins || !!this.compactSliders}
+      .compact=${rotary || compact}
       .mask=${this.settings.routes[key] ?? 0}
       .amounts=${this.settings.routeAmounts?.[key]}
       .ranges=${this.settings.routeRanges?.[key]}
       .sources=${this.settings}
       .value=${saved}
-      .live=${live ?? (now !== saved ? now : undefined)}
+      .live=${moved}
       >${action}${this.pin(key, label)}</flow-slider
     >`
   }
 
-  protected routing(key: Parameter, label = controls[key][0]) {
-    return html`<parameter-routes .scene=${this.sliderVisit} .param=${key} .label=${label} .sources=${this.settings}
+  protected routing(key: Parameter, label = controls[key][0], compact = false) {
+    if (this.directEdits && !this.settings.routes[key]) return this.pin(key, label)
+    return html`<parameter-routes .compact=${compact} .scene=${this.sliderVisit} .param=${key} .label=${label} .sources=${this.settings}
       .mask=${this.settings.routes[key] ?? 0} .amounts=${this.settings.routeAmounts?.[key]}
       .ranges=${this.settings.routeRanges?.[key]}>${this.pin(key,label)}</parameter-routes>`
   }
   /** A stepped numeric setting, with the same mapping and pin controls as
    * its continuous counterpart. Selection applies the setting immediately. */
-  protected indexed(key: Parameter, label: string, options: readonly string[], idle?: string) {
+  protected indexed(key: Parameter, label: string, idle?: string) {
+    const editor = numberEditor(key)
+    if (editor.kind !== 'indexed') return this.control(key, label)
     const selected = Math.round(this.writtenDials[key])
     return html`<div class="device-choice">
       <label data-tip=${idle ?? advice[key]}>${label}
-        <select aria-label=${label} aria-description=${idle ?? advice[key]} data-setting=${key}
-          @change=${(e: Event) => this.tune({ [key]: (e.target as HTMLSelectElement).selectedIndex })}>
-          ${options.map((name,i) => html`<option value=${i} .selected=${selected === i}>${name}</option>`)}
-        </select>
+        ${indexedSelect({ label, hint: idle ?? advice[key], setting: key }, editor.options, selected,
+          value => this.tune({ [key]: value }), controls[key][1])}
       </label>
       ${this.routing(key, label)}
     </div>`
@@ -438,19 +454,22 @@ export abstract class SettingsPanel extends LitElement {
     return keys.map((key) => this.slider(key))
   }
 
-  protected select(label: string, field: SettingKey<string>, options: readonly string[], compact = false) {
+  protected select(label: string, field: SettingKey<string> | Parameter, options: readonly string[], compact = false) {
+    const indexed = !isChoice(field)
     return html`<flow-select
       ?compact=${compact}
       .label=${label}
       .field=${field}
       .options=${options}
-      .value=${this.settings[field]}
-      >${this.pin(field, label)}</flow-select
+      .value=${indexed ? this.writtenDials[field] : this.settings[field]}
+      >${indexed ? this.routing(field, label) : this.pin(field, label)}</flow-select
     >`
   }
 
-  protected toggle(label: string, field: SettingKey<boolean>, options: { icon?: Icon; text?: boolean } = {}) {
-    const on = this.settings[field]
+  protected toggle(label: string, field: SettingKey<boolean> | Parameter, options: { icon?: Icon; text?: boolean } = {}) {
+    const numeric = !isSwitch(field)
+    const on = numeric ? this.writtenDials[field] >= 0.5 : this.settings[field]
+    // Start the edit inside the panel so local Undo can observe it before the scene changes.
     const toggle = html`<button
       class=${options.text ? 'toggle' : 'toggle with-switch'}
       aria-label=${label}
@@ -458,11 +477,13 @@ export abstract class SettingsPanel extends LitElement {
       data-tip=${advice[field]}
       aria-description=${advice[field]}
       aria-pressed=${on}
-      @click=${() => this.tune({ [field]: !on })}
+      @click=${(event: Event) => emit(event.currentTarget as Element, 'tune', { [field]: numeric ? Number(!on) : !on })}
     >
       ${options.icon ? icon(options.icon, 19) : nothing} ${label}
       ${options.text ? html`<span>${on ? 'On' : 'Off'}</span>` : html`<span class="switch"></span>`}
     </button>`
-    return this.pins ? html`<div class="toggle-row">${toggle}${this.pin(field, label)}</div>` : toggle
+    return this.pins || numeric
+      ? html`<div class="toggle-row">${toggle}${numeric ? this.routing(field, label) : this.pin(field, label)}</div>`
+      : toggle
   }
 }

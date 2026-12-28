@@ -76,6 +76,9 @@ export function colorUniforms(s: Settings) {
   const values: number[] = []
   for (const id of colorTargets) {
     tint(s, id, rgb)
+    // HSL describes the display color. The shader multiplies light, so #808080
+    // contributes about 0.216 per RGB channel. The fourth number is a mixing
+    // fraction and 50% stays 0.5.
     values.push(rgb.r, rgb.g, rgb.b, s[`tint${id}Amount`] / 100)
   }
   return values

@@ -54,6 +54,8 @@ const fade = (age: number, span: number) =>
 function dip(sign: number, age: number, force: number) {
   switch (sign) {
     case 1: return 7 * force * fade(age, 2)
+    // At full force the dip is 9, 4.5 and 0 dB at ages 0, 2 and 4. Half the dB
+    // reduction gives the square root of the initial gain.
     case 2: return 9 * force * fade(age, 4)
     case 3: return 9 * force * fade(age - 1, 1.5)
     case 4: return 13 * force * Math.max(fade(age, 2), .75 * fade(age - 3, 1.5))
@@ -79,6 +81,9 @@ export function beatReading(s: AudioDesign, pair: BeatPair, tick: number) {
       reduction = Math.max(reduction, dip(sign, age, force))
     }
     for (let step = Math.floor(tick); step >= 0 && step > tick - 12; step--) {
+      // 25% swing puts step 1 at tick 1.25. The order of subtraction matters for
+      // other settings. At 20%, 1.2 − 1 − .2 is slightly negative, so this read
+      // misses the attack. drumSignal forms the onset before subtracting it.
       const age = tick - step - (step % 2 ? s.audioSwing / 100 : 0)
       if (age < 0) continue
       switch (pair.leader) {
@@ -103,6 +108,7 @@ export function beatReading(s: AudioDesign, pair: BeatPair, tick: number) {
     }
   }
   // Never hit the strip's hard mute at −60 dB, even near the floor.
+  // At −59 dB even a 9 dB dip has only .9 dB to spend.
   return { pulse, reduction: Math.min(reduction, Math.max(0, s[mixKey(pair.target, 'Dry')] + 59.9)) }
 }
 

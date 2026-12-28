@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { html, LitElement } from 'lit'
 import { emit } from './events'
 import { foundation } from './foundation'
@@ -86,7 +87,7 @@ export class SpanSlider extends LitElement {
       aria-valuemin=${min / 10} aria-valuemax=${max / 10} aria-valuenow=${value / 10}
       aria-valuetext=${percent(value) + '%'}
       aria-description="Use arrows for 0.1%, Shift and arrows for 1%, or Page Up and Page Down for 5%."
-      @keydown=${(e: KeyboardEvent) => {
+      @keydown=${inputDispatcher.focused((e: KeyboardEvent) => {
         const step = e.shiftKey ? 10 : 1
         const keys: Record<string, number> = {
           ArrowRight: value + step,
@@ -102,7 +103,7 @@ export class SpanSlider extends LitElement {
         e.stopPropagation()
         e.preventDefault()
         this.setEdge(which, keys[e.key]!)
-      }}
+      })}
     ></span>`
   }
   private field(edge: Handle) {
@@ -116,7 +117,7 @@ export class SpanSlider extends LitElement {
         if (Number.isFinite(el.valueAsNumber)) this.setEdge(edge, Math.round(el.valueAsNumber * 10))
         el.value = percent(this[edge])
       }}
-      @keydown=${(e: KeyboardEvent) => {
+      @keydown=${inputDispatcher.focused((e: KeyboardEvent) => {
         if (e.key === 'Escape' || e.key === 'Enter') {
           e.preventDefault()
           e.stopPropagation()
@@ -124,7 +125,7 @@ export class SpanSlider extends LitElement {
           if (e.key === 'Escape') el.value = percent(this[edge])
           el.blur()
         }
-      }}
+      })}
     >%</label>`
   }
   protected override render() {

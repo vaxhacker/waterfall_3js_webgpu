@@ -59,8 +59,6 @@ class FieldMicDesk extends InstrumentPanel {
     new VisibleMeter(this, 65, () => this.active && this.running, () => this.refresh(), () => this.resetLevels())
   }
 
-  protected override get directEdits() { return true }
-
   protected override willUpdate() {
     const take = Math.round(this.own.audioFieldTake)
     if (!this.active || take !== this.take) this.gestures.retire()
@@ -79,6 +77,7 @@ class FieldMicDesk extends InstrumentPanel {
     if (!display) return
     display.level = level
     const map = this.renderRoot.querySelector<FieldStandMap>('field-stand-map')
+    // The stand's waves span 60 dB, so −30 dB gives half signal here.
     map?.showSignal(display.state ? 0 : Math.min(1, (peakDb(level) + 60) / 60))
   }
 
@@ -96,6 +95,9 @@ class FieldMicDesk extends InstrumentPanel {
     this.showLevel(this.unavailable ? 0 : this.peaks[this.selected - 1] ?? 0)
     this.renderRoot.querySelectorAll<HTMLElement>('[data-meter]').forEach((node, i) => {
       const level = this.peaks[i] ?? 0
+      // The small bars span 50 dB. With dB = 20 log₁₀(amplitude), fill = 100 + 2 ×
+      // dB gives 40% at −30 dB. At −50 dB the bar is empty while the map still has
+      // 1/6 of its range.
       const value = Math.max(0, Math.min(100, 100 + 40 * Math.log10(level || .0001)))
       node.style.setProperty('--fill', Math.round(value) + '%')
     })

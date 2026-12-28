@@ -443,6 +443,7 @@ const instruments = bench(async (page) => {
   await (await import('./reverb-device.mjs')).checkReverbDevice(page)
   await (await import('./return-devices.mjs')).checkReturnDevices(page)
   await (await import('./converter-device.mjs')).checkConverter(page)
+  await (await import('./turbulence-browser.mjs')).checkFlight(page)
   await (await import('./multitap-render.mjs')).checkMultitapRender(page)
   await (await import('./multitap-device.mjs')).checkMultitapDevice(page, outputFiles[0].text)
   await (await import('./carrier-device.mjs')).checkCarrier(page)
@@ -749,12 +750,22 @@ const settings = bench(async (page) => {
       }
       for (const r of roots) hints.inspect(r)
       for (const routes of fields('parameter-routes')) {
+        // Compact number entries disclose their sockets just like sliders.
+        const map = routes.shadowRoot.querySelector('.map[aria-expanded=false]')
+        if (map) {
+          map.click()
+          await routes.updateComplete
+        }
         const keys = routes.shadowRoot.querySelectorAll('.channels button[data-bit]')
-        if (keys.length === 5 && new Set([...keys].map((b) => b.dataset.bit)).size === 5)
-          mapped.add(routes.param)
+        const bits = new Set([...keys].map((button) => Number(button.dataset.bit)))
+        if (keys.length === 5 && [1, 2, 4, 8, 16].every((bit) => bits.has(bit))) mapped.add(routes.param)
+        if (map) {
+          map.click()
+          await routes.updateComplete
+        }
       }
-      // Rivet has one row of mapping controls that follows the selected beat.
-      for (const bank of fields('break-velocity')) {
+      // Fader banks share one set of mapping controls that follows the selected beat.
+      for (const bank of fields('break-velocity,flight-levels')) {
         for (const input of bank.shadowRoot.querySelectorAll('input[data-setting]')) {
           input.dispatchEvent(new FocusEvent('focus'))
           await bank.updateComplete
@@ -787,7 +798,8 @@ const settings = bench(async (page) => {
         const input = shadow.querySelector('input')
         if (
           !input?.labels.length ||
-          window.model.controlHint(input)?.heading !== input.labels[0].textContent.trim() ||
+          (slider.caption && (input.labels[0].textContent.trim() !== slider.caption || input.ariaLabel !== slider.label)) ||
+          window.model.controlHint(input)?.heading !== (slider.caption ? slider.label : input.labels[0].textContent.trim()) ||
           !input.getAttribute('aria-description') ||
           !Number.isFinite(input.valueAsNumber)
         )
@@ -814,7 +826,7 @@ const settings = bench(async (page) => {
         if (
           !select?.labels.length ||
           !select.getAttribute('aria-description') ||
-          select.value !== explorer.settings[field.field]
+          select.value !== String(explorer.settings[field.field])
         )
           issues.push(field.field)
         labels.add(field.label)
@@ -949,6 +961,8 @@ const settings = bench(async (page) => {
           const echo = row.querySelector('echo-device')
           const original = echo.settings
           echo.settings = { ...original, audioReturnEchoMode: 1 }
+          await echo.updateComplete
+          echo.inspect('audioReturnEchoGrid')
           await echo.updateComplete
           const ruler = echo.shadowRoot.querySelector('tap-ruler')
           await ruler.updateComplete
