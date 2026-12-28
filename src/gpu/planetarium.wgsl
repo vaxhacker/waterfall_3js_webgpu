@@ -445,6 +445,9 @@ fn globeShade(
   if (g.moonSun.w > 0. && sun.z > 0.) {
     // The host covers the star progressively across its diameter.
     let offset = length(sun.xy + p.xy * radius);
+    // The first term is the star’s projected radius. Widen the transition by half
+    // a pixel on the disc. At zero pixel width the CPU hostShade curve gives the
+    // same shadow.
     let width = sin(sourceRadius) + px * radius * .5;
     let depth = sat(g.moonSun.w / sourceRadius);
     let shade = depth * depth * smoothstep(-width, width, sin(g.moonSun.w) - offset);

@@ -121,6 +121,9 @@ export const lampControls = Object.fromEntries(
 export function lampUniforms(s: Settings, levels?: readonly number[]) {
   const rad = Math.PI / 180
   return fixtures.flatMap((id, i) => {
+    // Zero azimuth points along −Z. Elevation leaves cos(el) of the unit vector in
+    // the horizontal plane, so at a vertical aim the azimuth becomes
+    // indeterminate.
     const az = s[`${id}Azimuth`] * rad,
       el = s[`${id}Tilt`] * rad
     return [
@@ -141,6 +144,9 @@ export function lampUniforms(s: Settings, levels?: readonly number[]) {
 }
 export function orbitalIrradiance(size: number, phase: number, power: number, latitude = 0) {
   const rad = Math.PI / 180
+  // A disc of angular radius r projects to radius sin r on the unit viewing
+  // sphere. Its area supplies the sin² r factor. The visible lit fraction is (1 +
+  // cos α)/2, with cos α given by the sun direction toward the viewer.
   const litFraction = 0.5 + 0.5 * Math.cos(phase * rad) * Math.cos(latitude * rad)
   return power * Math.sin(size * rad) ** 2 * litFraction
 }
