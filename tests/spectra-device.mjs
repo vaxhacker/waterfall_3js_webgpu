@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { build } from 'esbuild'
+import { checkProtectedPeaks } from './the-squirts/output.mjs'
 
 // Measure an exact FFT line through the shipped analyser, including the
 // polarity case that disappears with a simple Web Audio mono downmix.
@@ -93,6 +94,7 @@ export async function checkCalibration(page) {
 
 export async function checkSpectra(page, { artwork = false } = {}) {
   await checkCalibration(page)
+  await checkProtectedPeaks(page)
   const host = page.locator('#spectra-test')
   const source = host.getByRole('combobox', { name: 'Source', exact: true })
   const view = host.getByRole('combobox', { name: 'View', exact: true })

@@ -17,6 +17,8 @@ npm run audio:release -- --fingerprint
 
 Keep the printed directory with the build log. The default path is `.cache/TheSquirts/<version>/<build or standalone>/<attempt>`. Point `WATERFALL_SQUIRT_ARCHIVE` at durable storage outside the checkout for disposable build hosts. Each attempt gets a fresh directory. The recorded build captures the release stamp and Git revision in `run.json`. Only `passed.json` indicates a complete run. Inspect `failed.json` and the saved measurements after a failure. An interrupted run can have neither marker. Keep the raw JSONL for further analysis. The WAVs and reports stay out of `dist`.
 
+The full run writes `ordinary-peaks.json` for stages above 0 dBFS outside the deliberate overload probe. Each entry includes the trial to replay, stage, sample peak and number of frames over full scale. These readings are taken before output protection. The Spectra browser check also replays both A80s, both Z-Planes and a deliberately hot tape chain through the fixed guard, with the master limiter bypassed and enabled. It measures the protected sample and true peaks separately.
+
 ### Inspect a change
 
 Compare `fingerprint.json` with the committed `reference.json`. The lab records changes beyond tolerance in `changes.json`. It also fails on missing or renamed devices, changed preset identities, missing readings and protocol mismatches. To compare with an earlier archive as well, add `--against /path/to/fingerprint.json`. That comparison is informational in `comparison.json` and the checked-in reference always gates the build.

@@ -18,15 +18,25 @@ export function makeMap(file, destination) {
   const index = new Map(names.map(({ key }, i) => [key, i]))
   const size = names.length
   if (!Number.isSafeInteger(header.seed)) throw Error('Invalid seed')
+  const overs = []
   const grid = Array.from({ length: size * size }, () => [])
   for (const { id, probe, rate, chain, motion, field, seed, seconds, active, rows } of trials) {
     if (!Number.isSafeInteger(id) || id < 1) throw Error('Invalid trial number')
+    if (probe !== 'overload') {
+      for (const [i, row] of rows.entries()) {
+        if (row.at(-1)) overs.push({
+          id, stage: i + 1, chain, probe, field, rate, motion,
+          peakDbFS: 20 * Math.log10(row[0]), overFrames: row.at(-1),
+        })
+      }
+    }
     if (chain.length !== 2) continue
     const [a, b] = chain.map(stage => index.get(stage.join('/')))
     if (a == null || b == null || rows.length !== 2 || rows[1].length !== columns.length || !rows[1].every(Number.isFinite))
       throw Error(`Invalid pair response in trial ${id}`)
     grid[a * size + b].push({ id, probe, rate, motion, field, seed, seconds, active, row: rows[1], hot: rows.some(r => r.at(-1)) })
   }
+  if (overs.length !== footer.summary.ordinaryAboveFullScale) throw Error('Inconsistent count of ordinary peaks')
   const signals = probes.filter(p => p !== 'silence')
   for (const [i, cell] of grid.entries()) {
     const opposite = grid[(i % size) * size + Math.floor(i / size)]
@@ -42,7 +52,7 @@ export function makeMap(file, destination) {
   // The embedded data is plain JSON. Escape even an unexpected closing script tag.
   const data = JSON.stringify({ names, grid, columns, seed: header.seed }).replaceAll('<', '\\u003c')
   writeFileSync(destination, page.replace('"__PAIR_DATA__"', () => data), { flag: 'wx' })
-  return { names, grid, summary: footer.summary }
+  return { names, grid, overs, summary: footer.summary }
 }
 
 // These ratios discount output gain. Only compare an identical input with

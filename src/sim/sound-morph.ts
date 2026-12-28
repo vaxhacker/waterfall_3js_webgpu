@@ -22,7 +22,7 @@ import type { HammerBlow } from './forge-bell'
 import { audioDefaults } from './audio-design'
 import { stereoImage } from '../audio/stereo-image'
 import { outputOwners } from './master-output'
-import { masterLimiter, outputGuardCurve } from './limiter'
+import { createOutputGuard, masterLimiter } from './limiter'
 import type { KeyReader } from './bus-glue'
 import type { EdgeReader } from './scene-sensors'
 import type { Crossfader, SceneSlot, Side } from './crossfader'
@@ -183,8 +183,7 @@ function fader(ctx: BaseAudioContext, library: SpaceLibrary, key?: KeyReader) {
   // reversals between display frames retain equal power at the crossover.
   const position = ctx.createConstantSource()
   position.offset.value = 0
-  const limit = ctx.createWaveShaper()
-  limit.curve = outputGuardCurve()
+  const limit = createOutputGuard(ctx)
   const output = ctx.createGain()
   // A shared Mix key must see the music before its own gain reduction.
   const monitor = ctx.createGain()

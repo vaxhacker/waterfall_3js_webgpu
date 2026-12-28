@@ -23,6 +23,12 @@ export function outputGuardCurve() {
   })
 }
 
+export function createOutputGuard(ctx: BaseAudioContext) {
+  const guard = ctx.createWaveShaper()
+  guard.curve = outputGuardCurve()
+  return guard
+}
+
 /** This single processor follows Glue on the shared output. The fixed
  * guard after it also protects capture while loading, bypassed or failed. */
 export function masterLimiter(source: AudioNode, guard: AudioNode) {

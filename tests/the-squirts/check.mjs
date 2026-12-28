@@ -42,6 +42,7 @@ export async function checkRelease({ version, release, revision, full, against,
       const rows = join(root, 'responses.jsonl')
       node('./run.mjs', '--suite', 'deep', '--seed', String(snapshot.seed), '--out', rows)
       const map = makeMap(rows, join(root, 'TheSquirts.html'))
+      save('ordinary-peaks.json', map.overs)
       const picks = discoveries(map)
       const trios = auditions(bench, join(root, 'masked'), snapshot.seed, picks)
       for (const [i, pick] of picks.entries()) pick.trio = trios - picks.length + i + 1
