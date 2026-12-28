@@ -45,7 +45,7 @@ class RouteFollower extends LitElement {
         @change=${(e: Event) => set({ enabled: (e.target as HTMLInputElement).checked })}>
         Follower</label>
     ${response?.enabled ? keyed(param + source, html`
-      <follower-trace .base=${base} .param=${param} .label=${label} .range=${this.range}></follower-trace>`) : nothing}
+      <follower-trace .base=${base} .param=${param} .label=${label} .range=${this.range}></follower-trace>`) : html`<slot name="readout"></slot>`}
     <slot></slot>
     ${response?.enabled ? html`
       <div class="fields">${controls.map(([key, name, tip]) => {

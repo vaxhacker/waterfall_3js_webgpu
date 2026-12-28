@@ -10,11 +10,11 @@ A gust, a splash or a flash happens in the world. **Sens0R** measures it. You de
 
 Mapping the dial earns **Point to Point** in the Playtest checklist.
 
-![Wind level raises Spray from 75% to 83% at a positive amount of 40%](../studio/sc-wind.png)
+![Spray and its SC panel with Wind level mapped from 20% to 160%](../reviews/sc-follower/spray-context.png)
 
 **SC** beside a control opens its connection in place. You can see the reading, envelope and amount there. **Change source** lets you replace the reading. In an empty SC, choose the source and response, then click a name under **Connect**. Closing an empty SC leaves the dial untouched.
 
-![Sidechain details with amount and live values beside the destination](../studio/sc-local.png)
+![Spray with Range options and the shared scene envelope open](../reviews/sc-follower/spray-open.png)
 
 With two scenes in the Mixer, Sens0R follows the scene on screen. If you try to map a dial on the other bank, Map stays ready. Pick a control in the active scene or bring the other scene forward and start again.
 
@@ -33,13 +33,13 @@ With two scenes in the Mixer, Sens0R follows the scene on screen. If you try to 
 
 ## Read the matrix
 
-The choices appear above an empty matrix. With saved rows, press **Choose reading** to open them. **Source** picks a group. **Scene** measures the world, **Synesthesia** measures the picture and **Drums & grains** follows the two sequencers. The **Pattern** reading under Scene measures wet growth on rock. **Input** appears when a source is connected. In the example, the check marks show **Scene → Wind → Level**. The button says exactly what you will map.
+The choices appear above an empty matrix. With saved rows, press **Choose reading** to open them. **Source** picks a group. **Scene** measures the world, **Synesthesia** measures the picture and **Drums & grains** follows the two sequencers. The **Pattern** reading under Scene measures wet growth on rock. **Input** appears when a source is connected. The highlights show **Scene → Wind → Level**. The button says exactly what you will map.
 
-![The source choices with Scene, Wind and Level selected](../studio/sc-choices.png)
+![Choose reading open with Scene, Wind and Level selected](../reviews/sc-follower/choices.png)
 
-Press **Map Wind level** again and click **Mist density**. Give Spray and Mist density opposite amounts. Reading across either row shows how the same gust moves two controls in different directions.
+Here Wind level is mapped to **Filter peak** in Tiny Acid. The same connection is shown below in the editor. To move two controls in opposite directions, map one reading to both and give one of them a negative amount.
 
-[![Seven connections in the Matrix](../reviews/sc-follower/movement/overview.png)](../reviews/sc-follower/movement/overview-phone.png)
+[![Wind level mapped to Filter peak in the Matrix](../reviews/sc-follower/overview.png)](../reviews/sc-follower/phone-list.png)
 
 | Part of a row | How to read it |
 | --- | --- |
@@ -55,11 +55,11 @@ Each dial has room for one sidechain and four LFOs. If you map over another side
 
 Open **SC** beside the slider or click its destination in **Matrix**. Turn on **Follower**. The gold line tracks the last three seconds of slider movement. **Live** shows where the line ends, in the same units as the slider. **Base** is the saved setting. Press **‹ Matrix** or Escape to return to the list.
 
-![Wind level moving Filter peak in Hz, with limits from 1100 to 7200 Hz](../reviews/sc-follower/movement/focused.png)
+![Wind level moving Filter peak in Hz, with limits from 1100 to 7200 Hz](../reviews/sc-follower/matrix.png)
 
 - **Attack** slows a rise in the signal. **Hold** waits before a fall. **Release** eases the fall. Drag or type the time in milliseconds. Turning the follower off keeps your times.
-- **Map range** adds dashed lines for **Min** and **Max**. Type the endpoints below the graph. At +100% Amount a stronger signal moves toward Max. At −100% it moves toward Min. A smaller amount blends in the base, and other mappings can move the slider beyond these two lines.
-- **Range options** contains the endpoint sliders, scale, curve and **Learn range**. Learning measures the smoothed level. Changing the reading clears the learned source percentages and keeps the times and endpoints. Reconnecting the same reading keeps its percentages too.
+- **Map range** puts **Min** and **Max** below the meter. Both stay editable when you turn **Follower** off. With the follower on, dashed lines mark the endpoints on the graph. At +100% Amount a stronger signal moves toward Max. At −100% it moves toward Min. A smaller amount blends in the base, and other mappings can move the slider beyond these two lines.
+- **Range options** contains the endpoint sliders, scale, curve and **Learn range**. Learning measures the source level when **Follower** is off and the smoothed level when it is on. Switching between the two cancels a measurement in progress. Changing the reading clears the learned source percentages and keeps the times and endpoints. Reconnecting the same reading keeps its percentages too.
 
 Try a short release on Spray and a long one on Mist density. Both can respond to the same gust and settle at different speeds.
 
@@ -71,7 +71,7 @@ For a ready-made set of mappings, expand **Route presets** on **Signals**. Click
 
 On a phone, press **Choose reading** to see the keys above the live meter.
 
-[![The reading keys and meter on a compact screen](../studio/sc-keys-phone.png)](../studio/sc-keys.png)
+[![The reading keys and meter on a compact screen](../reviews/sc-follower/choices-touch.png)](../reviews/sc-follower/choices.png)
 
 ## When to connect Water
 
@@ -105,4 +105,4 @@ The picture checks exercise touch and keyboard selection, hue sampling, signed a
 
 [Input](INPUT.md) · [Mixer](MIXES.md) · [Studio map](../STUDIO-MAP.md)
 
-[Mapping design and research](MAPPING-DESIGN.md) · [Usability review](SENSOR-UX-REVIEW.md)
+[Mapping design and research](MAPPING-DESIGN.md) · [Earlier usability study with historical screenshots](SENSOR-UX-REVIEW.md)

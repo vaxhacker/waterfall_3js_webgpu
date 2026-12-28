@@ -138,7 +138,7 @@ export class RouteRangeEditor extends LitElement {
       Map range ${unit ? `· ${unit}` : ''}
     </label>`
     const contents = range ? this.options(range, min, max, fitHelp) : undefined
-    return html`<div class=${this.following ? 'bounds' : 'bar'}>${toggle}${contents?.tools}</div>${contents?.details}`
+    return html`<div class=${this.mic ? 'bounds' : 'bar'}>${toggle}${contents?.tools}</div>${contents?.details}`
   }
   private options(range: RouteRange, min: number, max: number, fitHelp: string) {
     const fit = html`<button class="route-key" type="button" aria-description=${fitHelp} @click=${() => this.commit({ ...range, scale: this.fit() })}>Fit depth</button>`
@@ -149,22 +149,23 @@ export class RouteRangeEditor extends LitElement {
     const shape = html`
       ${this.field(range, 'scale', 'Scale ×', 0, 100, 'Multiply source depth before clipping to the range. Fit depth calculates the scale and shows a rounded value.')}
       ${this.field(range, 'curve', 'Curve', 0.1, 5, 'Use 1 for a straight response, below 1 to open early, or above 1 to wait for peaks.')}`
-    if (this.following) return {
+    // Keep the SC limits and open disclosure mounted when the input switches
+    // between the source and its follower. Other routes have no calibration.
+    if (this.mic) return {
       tools: html`<div class="fields">${limits}</div>`,
       details: html`<details @toggle=${(e: Event) => { if (!(e.currentTarget as HTMLDetailsElement).open) this.learning = undefined }}>
         <summary>Range options</summary>
         ${sliders}
         ${this.sourceRange(range)}
-        <div class="fields">${shape}</div>${fit}
+        <div class="exact"><div class="fields">${shape}</div><slot></slot></div>${fit}
       </details>`,
     }
     return { tools: fit, details: html`
-      ${this.mic ? this.sourceRange(range) : nothing}
       ${sliders}
       <details><summary>Exact values, scale and curve</summary>
         <div class="exact"><div class="fields">${limits}${shape}</div><slot></slot></div>
       </details>
-      <small>${this.mic ? 'Silence to peak' : 'Trough to crest'} ·
+      <small>Trough to crest ·
         ${logarithmicDial(this.param) ? 'logarithmic' : 'negative amount reverses'}</small>` }
   }
 }

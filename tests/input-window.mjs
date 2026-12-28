@@ -99,6 +99,20 @@ async function checkFollower(app, page, local, sensor, menu) {
   const calibration = () => app.evaluate(el => el.editable.routeRanges.spray[16])
   const endpoints = await calibration()
   assert.deepEqual([endpoints.min, endpoints.max], [20,160])
+  // Bypassing the follower swaps the meter without rearranging the range
+  // editor, resetting the endpoints or closing the user's open options.
+  const limits = local.locator('route-range .bounds')
+  const min = await endpoint('Min').elementHandle()
+  for (const enabled of [false, true]) {
+    await toggle(local).setChecked(enabled)
+    await local.getByText(enabled ? 'Follower range' : 'Source range', { exact:true }).waitFor()
+    assert.ok(await min.evaluate(el => el.isConnected))
+    assert.equal(await limits.getByRole('spinbutton', { name:'Min' }).inputValue(), '20')
+    assert.equal(await limits.getByRole('spinbutton', { name:'Max' }).inputValue(), '160')
+    assert.equal(await local.locator('route-range details[open]').count(), 1)
+    assert.equal(await local.locator('signal-plot').count(), enabled ? 0 : 1)
+    assert.deepEqual(await calibration(), endpoints)
+  }
   for (const [name, text] of [['Source low %','40'], ['Source high %','42']]) {
     const field = local.getByRole('spinbutton', { name })
     await field.fill(text)
@@ -232,7 +246,7 @@ export async function checkInputWindow(app, page, curveOnly = false) {
     await local.locator('route-range summary').click()
     const preview = explorer.locator('.amount.route-panel:visible')
     await checkRouteDisplay(preview, '+40%')
-    const fields = await local.locator('route-range .fields').boundingBox()
+    const fields = await local.locator('route-range .exact .fields').boundingBox()
     const graph = await local.locator('figure.lcd').boundingBox()
     assert.ok(graph.width && graph.height && fields.width && fields.height)
     assert.ok(graph.x >= fields.x + fields.width - 1 || graph.y >= fields.y + fields.height - 1)

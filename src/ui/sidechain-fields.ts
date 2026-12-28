@@ -171,19 +171,19 @@ export class SidechainFields extends LitElement {
           void this.updateComplete.then(() => this.focusAmount())
         }}></route-sources>` : nothing}
       ${this.active ? html`
-        ${this.inline || following ? nothing : html`<div class="readout">
-          ${this.focused ? nothing : html`${scoreSource(lane) ? 'Pattern' : 'Reading ' + measured(input) + ' → ' + (isTrigger(lane) ? 'Trigger' : 'Envelope')} ${measured(level)}<br>`}
-          Base ${display(key,base[key])}${live === undefined ? '' : ' → Live ' + display(key,live)}
-          ${live === undefined ? nothing : this.travel(quiet,peak,live)}
-        </div>`}
         ${this.inline ? nothing : html`<route-amount .label=${'Sidechain amount · ' + label} .amount=${amount}
           @edit-amount=${(e: CustomEvent<number>) => this.change({ amount: e.detail })}></route-amount>`}
-        ${following || this.focused ? nothing : html`<output>Quiet ${display(key,quiet)} → peak ${display(key,peak)}</output>`}
         ${depth === 100 || !depth ? nothing : html`<small>Shared depth ${depth}%</small>`}
         ${!scoreSource(lane) && sensorIndex(lane) < 0 && !chain?.mode ? html`<small>Input disconnected. Connect a source to resume this mapping.</small>` : nothing}
         ${quiet === peak ? html`<small>${!depth ? 'Shared depth is zero.' : !amount ? 'Amount is zero.' : 'No travel. Reverse the amount or widen the range.'}</small>` : nothing}
         ${moved.length ? html`<small>${key === base.octopus.source ? 'Octopus' : 'Macro'} moves ${moved.map(k => targetLabel(base,k)).join(', ')}.</small>` : nothing}
         <route-follower .param=${key} .base=${base} .label=${label} .source=${readingName} .range=${range}>
+          ${this.inline || following ? nothing : html`<div slot="readout" class="readout">
+            ${this.focused ? nothing : html`${scoreSource(lane) ? 'Pattern' : 'Reading ' + measured(input) + ' → ' + (isTrigger(lane) ? 'Trigger' : 'Envelope')} ${measured(level)}<br>`}
+            Base ${display(key,base[key])}${live === undefined ? '' : ' → Live ' + display(key,live)}
+            ${live === undefined ? nothing : this.travel(quiet,peak,live)}
+          </div>`}
+          ${following || this.focused ? nothing : html`<output slot="readout">Quiet ${display(key,quiet)} → peak ${display(key,peak)}</output>`}
           <route-range mic .param=${key} .range=${range} .depth=${depth}
             .level=${following && level !== undefined ? response?.level : level} .source=${readingName} .following=${!!following}
             @edit-range=${(e: CustomEvent<RouteRange | null>) => this.change({ range: e.detail ?? undefined })}>
