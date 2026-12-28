@@ -37,6 +37,43 @@ const pictures = {
   oldgrowth: ['old-growth-studio', 5, 15],
 }
 
+// Checking only the outline misses a face that put the bottom panel on
+// top, or folded its controls into an inaccessible tab inside the picture.
+const desktopPanels = {
+  oldgrowth: ['old-growth-studio', '.picture', 'tree-scale', '.groups'],
+  openwide: ['open-wide-studio', '.mouth', '.patient', '.sight'],
+  stacks: ['stacks-studio', 'stacks-picture', 'falls-names', 'kind-list'],
+}
+
+async function checkDesktopLayout(preview, id) {
+  if (id === 'encascada') {
+    assert.ok(await preview.locator('catalog-page outline-list').isVisible(), 'Encascada keeps Browse beside the index')
+    const counts = await preview.locator('article-index').evaluate(el => [el.chapters.length,
+      el.getBoundingClientRect().height, el.parentElement.getBoundingClientRect().height])
+    assert.equal(counts[0], 2)
+    assert.ok(counts[1] >= counts[2], 'the sample fills the visible index')
+  }
+  if (id === 'dryft') {
+    const channels = await preview.locator('dryft-studio .rack .channel').evaluateAll(items =>
+      items.map(el => el.getBoundingClientRect().top))
+    assert.equal(channels.length, 8)
+    assert.equal(new Set(channels).size, 1, 'DRYFT keeps its eight channels together')
+  }
+  if (id === 'pelt') {
+    const dial = await preview.locator('pelt-studio arc-slider').boundingBox()
+    const buttons = await preview.locator('stone-picker button').evaluateAll(items =>
+      items.map(el => el.getBoundingClientRect().top + el.getBoundingClientRect().height / 2))
+    assert.equal(buttons.length, 14)
+    assert.ok(buttons.every(y => y >= dial.y && y <= dial.y + dial.height), 'MOSS stones flank the dial')
+  }
+  if (!Object.hasOwn(desktopPanels, id)) return
+  const [panel, ...parts] = desktopPanels[id]
+  const boxes = await preview.locator(panel).evaluate((el, selectors) =>
+    selectors.map(selector => el.shadowRoot.querySelector(selector).getBoundingClientRect().toJSON()), parts)
+  assert.ok(boxes.every((box, i) => box.width > 0 && (!i || box.left >= boxes[i - 1].right - 1)) &&
+    Math.max(...boxes.map(b => b.top)) < Math.min(...boxes.map(b => b.bottom)), `${id} panels sit side by side`)
+}
+
 /** Inspect the first visible frame, before the usual font and layout wait. */
 async function checkPictures(preview, id) {
   const [panel, count, controls] = pictures[id]
@@ -57,7 +94,8 @@ async function checkPictures(preview, id) {
         images: images.length,
         ready: images.every(img => img.src.startsWith('data:image/webp;base64,') && img.complete && img.naturalWidth > 0),
         live: roots.some(r => !!r.querySelector('pool-basin,river-block,redwood-glass,foot-drawing,far-trees')),
-        controls: root.querySelectorAll('flow-slider').length,
+        // OLD GROWTH's Arrangement is a numeric seed entry.
+        controls: root.querySelectorAll('flow-slider, .number-entry').length,
       }
     }
   })
@@ -157,6 +195,7 @@ export async function auditPreviews(fixture, page, { samples, validate = true } 
       if (validate) {
         assert.equal(data.app, id)
         assert.equal(data.caption, id)
+        await checkDesktopLayout(preview, id)
         if (id === 'panford' || id === 'whitewater') await checkControls(preview, id)
         if (id === 'ripplez') {
           assert.deepEqual(data.layout, [640, 800])

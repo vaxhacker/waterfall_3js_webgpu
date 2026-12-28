@@ -10,6 +10,7 @@ import type { AppPreset, MenuPresets } from './app-presets'
 import { emit } from './events'
 import { foundation } from './foundation'
 import { icon } from './icons'
+import nameStyles from './styles/app-name.css'
 import styles from './styles/app-folders.css'
 
 export interface Folder {
@@ -58,7 +59,7 @@ export class AppFolders extends LitElement {
     personal: { state: true }, draft: { state: true }, message: { state: true },
     groups: { attribute: false }, selected: { attribute: false }, banks: { attribute: false },
   }
-  static override styles = [...foundation, styles]
+  static override styles = [...foundation, nameStyles, styles]
   declare groups: Folder[]
   declare selected?: string
   declare banks?: MenuPresets

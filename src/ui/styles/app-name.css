@@ -1,0 +1,38 @@
+/* Only the text travels. The icon, meter, window marker and buttons stay put. */
+.name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.name > span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  /* The search field owns keyboard focus. Give the pointer priority when
+     it is over a different row. A preview alone never starts a scroll. */
+  :is([role=option]:hover, .app:is(:hover, :focus-visible),
+      #launcher:focus-within .directory:not(:has(.entry:hover)) [aria-selected=true]) > .name {
+    container-type: inline-size;
+    > span {
+      animation: read-name 3.6s .55s cubic-bezier(.35, 0, .65, 1);
+      /* Soften the cut edge while moving. If the title fits, both fades
+         sit outside the text, even on a title that fits exactly. */
+      mask: linear-gradient(90deg, transparent, black 7px, black calc(100% - 7px), transparent) -7px 0 no-repeat;
+      mask-size: calc(100cqi + 14px - min(7px, 100% - 100cqi)) 100%;
+    }
+  }
+  /* One pass, a pause to read the end, then back to the ellipsis.
+     Fit the track to at least its box so shorter titles stay still. */
+  @keyframes read-name {
+    0%, 100% { min-width: max-content; transform: translateX(0); }
+    39%, 61% {
+      min-width: max-content;
+      transform: translateX(min(0px, 100cqi - 100%));
+      mask-position: calc(100% + 7px) 0;
+    }
+  }
+}

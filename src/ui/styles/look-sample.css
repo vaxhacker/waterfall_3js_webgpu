@@ -18,7 +18,7 @@
   contain: strict;
 }
 :host([only]) { --scale: .5; --wide: 132px; --high: 84px; }
-:host([only='label']) { --scale: .8; --wide: 122px; --high: 34px; }
+:host([only='label']) { --scale: .8; --wide: 122px; --high: 44px; }
 panel-surface {
   display: grid;
   grid-template: 22px minmax(0, 1fr) / 1fr 1fr;
@@ -42,15 +42,19 @@ hr {
 }
 div { display: grid; justify-items: center; gap: 5px; }
 /* A name of two lines leaves its knob in line with the other. */
-div:has(control-face) { align-self: end; padding-bottom: 14px; }
+div:has(control-face) { align-self: end; padding-bottom: 6px; }
 b {
   max-width: 124px;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
   font: 500 13px/18px var(--desk-font, Inter), 'Segoe UI', Arial, sans-serif;
   overflow-wrap: anywhere;
   text-align: center;
   text-wrap: balance;
 }
-b:is(.Print, .Engraved) { padding: 3px 0 2px; font: 700 10.5px/13px var(--panel-type, inherit); letter-spacing: .025em; text-transform: uppercase; }
+b:is(.Print, .Engraved) { padding: 3px 0 2px; font: 700 10.5px/13px var(--panel-type, system-ui); letter-spacing: .025em; text-transform: uppercase; }
 b.Engraved { text-shadow: 0 1px 0 var(--panel-cut-light, #0000); }
 /* The plain slider. */
 i {
