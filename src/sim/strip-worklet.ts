@@ -172,7 +172,7 @@ export function stripWorklet<Frame extends object>(effect: StripEffect<Frame>) {
     let measure: ReturnType<typeof meterReader> | undefined
     let generation = 0
     let cancelRelease: (() => void) | undefined
-    let scope: { reader: ReturnType<typeof peakReader>; until: number } | undefined
+    let scope: { reader: ReturnType<typeof peakReader>; before?: ReturnType<typeof peakReader>; until: number } | undefined
 
     function adjust(param: AudioParam, value: number) {
       if (ctx.currentTime === 0) nodes.initialize(param, value)
@@ -185,6 +185,7 @@ export function stripWorklet<Frame extends object>(effect: StripEffect<Frame>) {
     }
     function unwatch() {
       scope?.reader.disconnect()
+      scope?.before?.disconnect()
       scope = undefined
     }
     function release() {
@@ -284,10 +285,14 @@ export function stripWorklet<Frame extends object>(effect: StripEffect<Frame>) {
         return reading
       },
       /** What comes out, as levels along the frequencies. Listens only while it is asked. */
-      spectrum(bins: Float32Array) {
+      spectrum(bins: Float32Array, before?: Float32Array) {
         if (!node || !on) return false
         scope ??= { reader: peakReader(ctx, output), until: 0 }
         scope.until = ctx.currentTime + .5
+        if (before) {
+          scope.before ??= peakReader(ctx, input)
+          scope.before.spectrum(before)
+        }
         return scope.reader.spectrum(bins)
       },
       close() {

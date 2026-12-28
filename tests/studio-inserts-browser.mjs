@@ -23,7 +23,7 @@ export async function checkStudioInserts(page, capture) {
   })
   const host = page.locator('#studio-test')
   try {
-    for (const id of ['RIPTIDE', 'MISTBANK']) {
+    for (const id of ['RIPTIDE', 'MISTBANK', 'UNDERTOW']) {
       await host.evaluate((el, id) => el.show(id), id)
       const face = host.locator(id.toLowerCase() + '-device')
       const pick = host.getByRole('combobox', { name: id + ' preset', exact: true })
@@ -40,6 +40,27 @@ export async function checkStudioInserts(page, capture) {
         assert.equal(await get('RipRoute'), 2)
         await face.getByRole('combobox', { name: 'B filter' }).selectOption('4')
         assert.equal(await get('RipBMode'), 4)
+      } else if (id === 'UNDERTOW') {
+        const key = name => face.getByRole('button', { name, exact: true })
+        assert.equal(await face.locator('.pad').count(), 12)
+        await key('G · Glass canyon').click()
+        assert.equal(await get('Tow3Feedback'), 58)
+        await face.getByRole('combobox', { name: 'Band 2 type' }).selectOption('5')
+        assert.equal(await get('Tow2Type'), 5)
+        await key('Store').click()
+        await key('C · Shore break').click()
+        await pick.selectOption({ label: 'Clear water' })
+        assert.equal(await get('Tow2Type'), 0)
+        await key('C · Stored sound 1').click()
+        assert.equal(await get('Tow2Type'), 5)
+        await key('Factory').click()
+        await key('C · Shore break').click()
+        assert.equal(await get('Tow2Type'), 1)
+        await key('Band 4 Solo').click()
+        assert.equal(await get('Tow4Solo'), 1)
+        await key('Routes').click()
+        assert.ok(await face.locator('parameter-routes').last().isVisible())
+        await key('Routes').click()
       } else {
         const mix = await get('MistMix')
         const lock = face.getByRole('button', { name: 'Lock mix' })
@@ -65,7 +86,7 @@ export async function checkStudioInserts(page, capture) {
         if (capture && [960, 390].includes(width)) await capture(face, id, width)
       }
       await face.getByRole('switch', { name: id }).click()
-      assert.equal(await get(id === 'RIPTIDE' ? 'RipBypass' : 'MistBypass'), 1)
+      assert.equal(await get(id === 'UNDERTOW' ? 'TowBypass' : id === 'RIPTIDE' ? 'RipBypass' : 'MistBypass'), 1)
     }
     const runs = await page.evaluate(async () => {
       const { createInsert, defaults, deviceKeys } = window.model
@@ -79,7 +100,7 @@ export async function checkStudioInserts(page, capture) {
           for (let i = 0; i < data.length; i++) data[i] = .3 * Math.sin(2 * Math.PI * (381 + 152 * c) * i / rate)
         }
         const rack = createInsert(id, src, ctx.destination)
-        const order = ['RIPTIDE', 'MISTBANK']
+        const order = ['UNDERTOW', 'RIPTIDE', 'MISTBANK']
         const s = { ...defaults, effectChains: { [id]: order },
           [keys.audioRipValve]: 1, [keys.audioMistValve]: 2, [keys.audioMistMix]: 100 }
         if (id === 'Master') rack.updateMaster(s, order)
@@ -100,9 +121,9 @@ export async function checkStudioInserts(page, capture) {
     for (const row of runs) {
       assert.equal(row.start, 0, JSON.stringify(row))
       assert.ok(row.tail > .00001 && row.tail < 2, JSON.stringify(row))
-      assert.deepEqual(row.modules, [['active', 1], ['active', 2]], row.id)
+      assert.deepEqual(row.modules, [['active', undefined], ['active', 1], ['active', 2]], row.id)
     }
-    console.log('RIPTIDE and MISTBANK panels, locked mix and stereo valve paths', JSON.stringify(runs))
+    console.log('UNDERTOW, RIPTIDE and MISTBANK panels, locked mix and stereo valve paths', JSON.stringify(runs))
   } finally {
     await host.evaluate(el => el.remove())
     if (previous) await page.setViewportSize(previous)

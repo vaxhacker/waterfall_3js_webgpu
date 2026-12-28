@@ -264,7 +264,7 @@ export function insertPath(
     } else if (name === 'AUDIOWARMER') {
       warmth = audiowarmerInsert(next)
       connect(end, warmth.input)
-    } else if (isColor(name) || name === 'RIPTIDE' || name === 'MISTBANK') {
+    } else if (isColor(name) || name === 'UNDERTOW' || name === 'RIPTIDE' || name === 'MISTBANK') {
       const previous = keep?.find(stage => stage.name === name)
       if (previous?.delay) {
         const delay = previous.delay.attach(next)
@@ -277,7 +277,7 @@ export function insertPath(
         colors.push({ ...stage, name, delay })
         connect(end, delay.input)
       } else {
-        const stage = name === 'RIPTIDE' ? studioInsert.RIPTIDE(id, next) : colorInsert(name, id, next)
+        const stage = isColor(name) ? colorInsert(name, id, next) : studioInsert[name](id, next)
         colors.push({ ...stage, name })
         connect(end, stage.unit.input)
       }

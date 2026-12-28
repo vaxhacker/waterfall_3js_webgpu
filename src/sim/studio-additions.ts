@@ -1,4 +1,5 @@
 import { mistbankFields } from './mistbank-design'
+import { undertowFields } from './undertow-design'
 import { riptideFields } from './riptide-design'
 import { echoReel } from './echo-reel-design'
 import { vintageRoom } from './vintage-room-design'
@@ -31,6 +32,7 @@ register(Object.keys(vintageRoom.defaults))
 register(Object.keys(echoReel.defaults))
 register(riptideFields)
 register(mistbankFields)
+register(undertowFields)
 
 /** Save the same two banks in the same order for controls and scene values. */
 export function studioBanks(table: object) {

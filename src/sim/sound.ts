@@ -143,7 +143,7 @@ export class FallsAudio {
     if (this.state !== 'running') return
     return id === 'Master' ? this.studio?.vent : this.studio?.insert(id)?.vent
   }
-  studioEffect(id: TrackId, name: 'RIPTIDE' | 'MISTBANK') {
+  studioEffect(id: TrackId, name: 'RIPTIDE' | 'MISTBANK' | 'UNDERTOW') {
     if (this.state !== 'running') return
     return id === 'Master' ? this.studio?.studioEffect(name) : this.studio?.insert(id)?.studioEffect(name)
   }

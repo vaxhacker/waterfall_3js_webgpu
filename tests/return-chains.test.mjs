@@ -11,6 +11,7 @@ import './strip-colors.test.mjs'
 import './turbulence.test.mjs'
 import './riptide.test.mjs'
 import './mistbank.test.mjs'
+import './undertow.test.mjs'
 import './studio-inserts.test.mjs'
 
 const { outputFiles } = await build({

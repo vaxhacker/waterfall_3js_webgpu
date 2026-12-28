@@ -1,4 +1,5 @@
 import { mistbankOptions } from '../sim/mistbank-design'
+import { undertowOptions } from '../sim/undertow-design'
 import { riptideOptions } from '../sim/riptide-design'
 import { warmModels } from '../sim/audiowarmer-color'
 import { tapeStocks } from '../sim/coating-design'
@@ -28,7 +29,7 @@ const names: Partial<Record<Parameter | DeviceKey, readonly string[]>> = {
   audioVentLength: turnNames,
   audioScriptureLeftNote: scriptureNoteNames,
   audioScriptureRightNote: scriptureNoteNames,
-  ...riptideOptions, ...mistbankOptions,
+  ...riptideOptions, ...mistbankOptions, ...undertowOptions,
   audioConverterClock: clocks,
   audioConverterQuantizer: quantizers,
   audioConverterFilter: filterTypes,

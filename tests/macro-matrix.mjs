@@ -52,6 +52,9 @@ export function macroMatrix(m) {
       'frontDistance', 'audioConverterWideHz', 'audioWf2080Attack', 'audioWf2080Release', 'audioWf2080Speed',
     ])
     const logInsert = /^audioFx\w+(?:ConverterWideHz|VentHz[AB]|Gate(?:Attack|Hold|Release))$/
+    // The three crossovers, final filter, four gate pairs and four
+    // feedback pitches follow octaves on each of the 33 strips.
+    const towScales = /^audioFx\w+Tow(?:Low|Mid|High|Cut|[1-4](?:Attack|Release|Pitch))$/
     const capacity = macroKeys.length * maxMacroTargets
     for (let start = 0; start < keys.length; start += capacity) {
       const s = preset(0)
@@ -64,7 +67,7 @@ export function macroMatrix(m) {
           const [, min, max, step] = controls[key]
           const end = p < 50 ? low : high
           const amount = (Math.abs(p - 50) / 50) ** curve
-          const expected = logDials.has(key) || logInsert.test(key) || logBands.test(key)
+          const expected = logDials.has(key) || logInsert.test(key) || logBands.test(key) || towScales.test(key)
             ? Math.exp(Math.log(home) * (1 - amount) + Math.log(end) * amount)
             : home * (1 - amount) + end * amount
           assert.ok(next[key] >= min && next[key] <= max, key)

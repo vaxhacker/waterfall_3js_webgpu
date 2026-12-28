@@ -337,6 +337,7 @@ export async function checkRack(page) {
       ['AUDIOWARMER', 'audiowarmer-device'],
       ['RIPTIDE', 'riptide-device'],
       ['MISTBANK', 'mistbank-device'],
+      ['UNDERTOW', 'undertow-device'],
       ['Gate', 'gate-device'],
       ['Converter', 'converter-device'],
       ['TURBULENCE', 'color-device'],
