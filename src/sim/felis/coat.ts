@@ -1,7 +1,7 @@
 import type { Point } from './pose'
 
 export const palettes = [
-  ['Russet', 0xc57a42, 0x572917], ['Wheat', 0xe4b478, 0x814728], ['Sable', 0x754932, 0x241615],
+  ['Russet', 0xe69452, 0x642e10], ['Wheat', 0xe4b478, 0x814728], ['Sable', 0x754932, 0x241615],
   ['Slate', 0x88929d, 0x242833], ['Smoke', 0x55535a, 0x171722], ['Silver', 0xc5c6c1, 0x464448],
   ['Chestnut', 0xa2664a, 0x3e241e], ['Sand', 0xd5b395, 0x654833], ['Ivory', 0xe8ddd1, 0x998676],
   ['Cinnamon', 0xbb5a27, 0x762a14], ['Fawn', 0xb39986, 0x533f39], ['Seal', 0x50403a, 0x21191b],
@@ -31,11 +31,16 @@ export function pigment(c: Coat, { x, y, z }: Point) {
   const { base, ink, pattern, marking, seed } = c
   const mask = sin(.65 * x + .49 * z + seed) + cos(.6 * y - .68 * z) + .56 * sin(1.9 * x - y + z)
   const tail = x < -18, face = x > 18
-  const bar = tail ? x * 2.6 : face ? z * 4.2 + .3 * x : y < 12 ? y * 3 : x * 2.4 + 1.6 * sin(.48 * y + seed) + .39 * z
+  const bar = tail ? x * 2.6 : face ? z * 4.2 + .3 * x : y < 12 ? y * 2.46 - .35 * x : x * 2.4 + 1.6 * sin(.48 * y + seed) + .39 * z
   const wave = tail || face ? 0 : .91 * sin(.62 * x + .37 * y + seed) + .74 * cos(.68 * y + .42 * z)
   const stripe = clamp((sin(bar + mask * .48 + wave) - .11 + mask * .17) * 1.72)
   let color: number = base
-  if (pattern === 'Mackerel') color = tint(base, ink, stripe)
+  if (pattern === 'Mackerel') {
+    const fade = clamp((18 - y) * .14)
+    const tabby = (y < 12 ? .76 : 1) * (tail ? .9 : .84 + .098 * sin(x + .32 * y + seed))
+    color = tint(base, ink, stripe * tabby)
+    if (!tail) color = tint(color, 0xffedce, .28 * fade)
+  }
   if (pattern === 'Marble') color = tint(base, ink, clamp(.55 + .93 * sin(x * .9 + 3 * cos(.46 * y + z * .16) + mask)))
   if (pattern === 'Spotted') color = tint(base, ink, tail ? stripe : clamp((mask - .57) * 2.8))
   if (pattern === 'Tortie') color = tint(tint(0xdf8741, 0x884221, stripe), ink,

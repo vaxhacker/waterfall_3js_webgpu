@@ -49,19 +49,23 @@ function image({ width, height, pixels }) {
 }
 
 const cases = [
+  ['welcome', 'Body', 23, 6, 'Coat', .106], ['turned', 'Portrait', 59, 1],
   ['body', 'Body', 28, 9], ['front', 'Portrait', 90, 0], ['eye', 'Right eye', 74, 3],
-  ['foot', 'Forepaw', 26, -22], ['rig', 'Body', 4, 8, 'Rig'], ['side', 'Body', 0, 3],
+  ['foot', 'Forepaw', 26, -22], ['rig', 'Body', 4, 8, 'Rig'],
+  ['skull', 'Portrait', 18, 4, 'Rig'], ['ribs', 'Chest', 29, 7, 'Rig'],
+  ['pelvis', 'Pelvis', -26, 7, 'Rig'], ['rig-walk', 'Body', 15, 1, 'Rig', .14], ['side', 'Body', 0, 3],
   ['profile', 'Portrait', 28, 1], ['socks', 'Body', 28, 9, 'Coat', .7, 113],
   ['wire', 'Body', 0, 8, 'Wire'], ['clay', 'Body', 12, 5, 'Clay'], ['pixel', 'Body', 19, 4],
   ['shut', 'Right eye', 72, 1], ['shadow', 'Portrait', 90, 1], ['sole', 'Forepaw', 0, -75],
   ['lift', 'Body', 8, 8, 'Coat', .54], ['back', 'Body', 166, 12], ['dark', 'Portrait', 73, 0, 'Coat', .7, 96],
 ]
 for (const [name, target, yaw, pitch, view = 'Coat', time = .2, coat = 4] of cases) {
-  const pixel = name === 'pixel'
-  const plate = new Plate(pixel ? 320 : 720, pixel ? 192 : 460)
-  drawCat(plate, catPose(time, 'Walk'), {
-    view, coat: coats[coat], time, wind: .15, length: 1, wet: 0, light: name === 'shadow' ? .07 : .78,
-    claws: 1, close: name === 'shut' ? 1 : 0, gaze: 0, eyes: 0x99b861,
+  const pixel = name === 'pixel', welcome = name === 'welcome'
+  const plate = new Plate(pixel ? 320 : welcome ? 960 : 720, pixel ? 192 : welcome ? 600 : 460)
+  drawCat(plate, catPose(time, 'Walk', welcome ? 32 : name === 'turned' ? 23 : 0), {
+    view, coat: coats[coat], time, wind: welcome ? .12 : .15, length: welcome ? .88 : 1, wet: 0,
+    light: welcome ? .57 : name === 'shadow' ? .07 : .78,
+    claws: welcome ? 0 : 1, close: name === 'shut' ? 1 : 0, gaze: 0, eyes: welcome ? 0xc2ae52 : 0x99b861,
   }, { ...home, target, yaw, pitch, pixel })
   await writeFile(join(output, name + '.png'), image(plate))
 }

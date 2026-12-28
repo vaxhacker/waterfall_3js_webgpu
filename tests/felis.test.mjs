@@ -115,3 +115,44 @@ test('full blink masks all iris pigment and claw changes do not reseed a portrai
   assert.notDeepEqual(eye, blink)
   assert.deepEqual(blink, render('Coat', 'Right eye', false, { close: 1, eyes: m.eyeColors.Ice }))
 })
+
+test('head turn rotates eyes and skull around one neck pivot without moving a planted foot', () => {
+  const neutral = m.catPose(.13, 'Walk')
+  const a = m.eyeCenter(neutral.head, 1), b = m.eyeCenter(neutral.head, -1)
+  for (const angle of [-45, 0, 32, 45]) {
+    const pose = m.catPose(.13, 'Walk', angle)
+    const eye = m.headPoint(pose, a), other = m.headPoint(pose, b)
+    const pivot = m.shift(pose.head, -3.8, 0)
+    close(distance(eye, other), 3.4 * m.headScale)
+    close(distance(eye, pivot), distance(m.headPoint(neutral, a), pivot))
+    for (const [i, l] of pose.legs.entries()) close(distance(l.foot, neutral.legs[i].foot), 0)
+  }
+})
+
+test('blink closes fully before a slower recovery and scrubs deterministically', () => {
+  assert.equal(m.blinkAt(0), 0)
+  assert.equal(m.blinkAt(2.83), 1)
+  assert.equal(m.blinkAt(3.3), 0)
+  assert.ok(m.blinkAt(2.74) < m.blinkAt(3.04))
+  for (let i = 0; i < 600; ++i) close(m.blinkAt(i / 100), m.blinkAt(i / 100 + 5.41))
+})
+
+test('standing tail and all four feet stay framed through a full orbit', () => {
+  const study = { view: 'Rig', coat: m.coats[4], time: 0, wind: 0, length: .88, light: .57, wet: 0,
+    claws: 0, close: 0, gaze: 0, eyes: m.eyeColors.Hazel }
+  const plate = new m.Plate(320, 200)
+  for (const pitch of [6, 35, -56]) for (let yaw = 0; yaw < 360; yaw += 24) {
+    const cat = m.catPose(yaw * .7 / 360, 'Stand', 32)
+    m.drawCat(plate, cat, study, { ...m.home, yaw, pitch })
+    for (const joint of [...cat.tail, ...cat.legs.map(l => l.foot)]) {
+      const p = plate.project(joint)
+      assert.ok(p.x >= 4 && p.x < 316 && p.y >= 8 && p.y < 192, JSON.stringify({ yaw, joint, p }))
+    }
+  }
+})
+
+test('pose changes do not contaminate a later render of the same specimen', () => {
+  const first = render('Coat', 'Body')
+  render('Rig', 'Portrait')
+  assert.deepEqual(render('Coat', 'Body'), first)
+})

@@ -1,6 +1,6 @@
 import { html, LitElement } from 'lit'
 import { coats, markings, palettes, patterns, type Coat } from '../../sim/felis/coat'
-import { actions, catPose, cycle, type Action } from '../../sim/felis/pose'
+import { actions, blinkAt, catPose, cycle, type Action } from '../../sim/felis/pose'
 import { VisibleMeter } from '../visible-meter'
 import { Plate } from './plate'
 import { eyeColors } from './portrait'
@@ -10,8 +10,8 @@ import styles from './studio.css'
 
 const speeds = ['0.1×', '0.25×', '0.5×', '1×'] as const
 const initial = (): Study => ({
-  view: 'Coat', time: .14, coat: coats[4]!, eyes: eyeColors.Jade, length: .88,
-  wet: 0, wind: .12, light: .77, claws: 0, close: 0, gaze: 0,
+  view: 'Coat', time: .106, coat: coats[4]!, eyes: eyeColors.Hazel, length: .88,
+  wet: 0, wind: .12, light: .57, claws: 0, close: 0, gaze: 0,
 })
 const pose = (target: Target): Camera => ({
   ...home, target,
@@ -29,6 +29,8 @@ export class FelisStudio extends LitElement {
   private camera = pose('Body')
   private action: Action = 'Walk'
   private playing = false
+  private look = 32
+  private blink = true
   private speed = 1
   private previous = 0
   private drag?: { x: number, y: number, yaw: number, pitch: number } | undefined
@@ -61,13 +63,15 @@ export class FelisStudio extends LitElement {
       canvas.width = width
       canvas.height = height
     }
-    const cat = catPose(this.study.time, this.action)
-    drawCat(this.plate, cat, this.study, this.camera)
+    const cat = catPose(this.study.time, this.action, this.look)
+    const close = this.blink ? Math.max(this.study.close, blinkAt(this.study.time)) : this.study.close
+    drawCat(this.plate, cat, { ...this.study, close }, this.camera)
     canvas.getContext('2d')?.putImageData(new ImageData(this.plate.pixels, width, height), 0, 0)
   }
   private redraw() { this.requestUpdate() }
   private framePart(target: Target) {
     this.camera = { ...pose(target), pixel: this.camera.pixel }
+    if (target === 'Portrait' || target === 'Right eye') this.camera.yaw -= this.look
     this.redraw()
   }
   private get period() { return this.action === 'Stalk' ? 1.22 : cycle }
@@ -85,7 +89,7 @@ export class FelisStudio extends LitElement {
   private move(e: PointerEvent) {
     if (!this.drag || !e.isPrimary) return
     const { x, y, yaw, pitch } = this.drag
-    this.camera.yaw = ((yaw + (e.clientX - x) * .52 + 5400) % 360) - 180
+    this.camera.yaw = ((yaw + (e.clientX - x) * .52 + 5580) % 360) - 180
     this.camera.pitch = range(pitch + (e.clientY - y) * .45, -89, 89)
     this.redraw()
   }
@@ -116,7 +120,7 @@ export class FelisStudio extends LitElement {
     const phase = s.time / this.period % 1
     return html`
     <header><b>FELIS</b><span>Felis catus</span>
-      <button @click=${() => { this.playing = false; this.action = 'Walk'; this.study = initial(); this.speed = 1; this.camera = pose('Body'); this.redraw() }}>Reset</button>
+      <button @click=${() => { this.playing = false; this.action = 'Walk'; this.study = initial(); this.look = 32; this.blink = true; this.speed = 1; this.camera = pose('Body'); this.redraw() }}>Reset</button>
     </header>
     <main>
       <section>
@@ -130,7 +134,7 @@ export class FelisStudio extends LitElement {
             aria-label=${[c.tone, c.pattern, c.marking, this.action, camera.target, s.view].join(', ')}
             @pointerdown=${this.down} @pointermove=${this.move}
             @lostpointercapture=${() => { this.drag = undefined; this.redraw() }}></canvas>
-          <small>${s.view === 'RGB bands' ? 'False color · RGB luminance' : s.view === 'Rig' ? 'Joint model · amber marks support' : 'Drag to orbit'}</small>
+          <small>${s.view === 'RGB bands' ? 'False color · RGB luminance' : s.view === 'Rig' ? 'Skeleton · amber marks support' : 'Drag to orbit'}</small>
         </div>
         <div class="three">
           ${this.slider('Orbit', camera.yaw, v => { camera.yaw = v }, -180, 180, 1, '°')}
@@ -167,8 +171,11 @@ export class FelisStudio extends LitElement {
         ${this.slider('Wetness', s.wet, v => { s.wet = v })}
         <h3>Details</h3>
         ${this.slider('Light', s.light, v => { s.light = v })}
+        ${this.slider('Head turn', this.look, v => { this.look = v }, -45, 45, 1, '°')}
         ${this.slider('Gaze', s.gaze, v => { s.gaze = v }, -1)}
-        ${this.slider('Lid closure', s.close, v => { s.close = v })}
+        ${this.slider('Lid closure', s.close, v => { s.close = v; this.blink = false })}
+        <label class="auto"><input type="checkbox" .checked=${this.blink}
+          @change=${(e: Event) => { this.blink = (e.target as HTMLInputElement).checked; this.redraw() }}>Natural blink</label>
         ${this.slider('Claws', s.claws, v => { s.claws = v })}
       </aside>
     </main>`

@@ -39,9 +39,9 @@ Give each note a checklist ID, revision, reference ID, preset and seed, scene, c
 
 ## What works in the study
 
-Use Apps → Scene → FELIS. The local viewer starts on a paused walking tabby. Choose Portrait, Right eye or Forepaw from Focus, then drag across the specimen or adjust Orbit and Tilt. Lower Light to widen the pupils. Select an underside view for pads and claws. Choose Rig for the joint model and amber support marks. Pausing restores a 960 × 600 study after reduced-resolution playback. Stepping advances or rewinds 1/60 second. The 8-bit control selects a 320 × 200 image with a 3:3:2 indexed palette.
+Use Apps → Scene → FELIS. The local viewer starts on a paused walking tabby. Choose Portrait, Right eye or Forepaw from Focus, then drag across the specimen or adjust Orbit and Tilt. Lower Light to widen the pupils. Select an underside view for pads and claws. Choose Rig for the illustrative skeleton and amber support marks. Inspect the skull in Portrait, then switch to Chest or Pelvis. Head turn moves the face and skull about the same pivot. Dragging Lid closure switches off Natural blink for manual inspection. Portrait and Right eye exclude the tail from the coated view so it cannot cross the face. Pausing restores a 960 × 600 study after reduced-resolution playback. Stepping advances or rewinds 1/60 second. The 8-bit control selects a 320 × 200 image with a 3:3:2 indexed palette.
 
-The study clock and controls belong to the viewer. They reset when the element is destroyed. A new gait starts a separate paused study. The body travels over a level moving ruler. It cannot yet visit the simulated river. The six display modes include a simplified rig, a wire cage and an RGB brightness map. True spectral measurements, a complete anatomical skeleton, physical contact with water and free-moving cats in the waterfall scene remain open.
+The study clock and controls belong to the viewer. They reset when the element is destroyed. A new gait starts a separate paused study. The diagnostic views show a level moving ruler. It cannot yet visit the simulated river. The six display modes include an illustrative skeleton, a wire cage and an RGB brightness map. True spectral measurements, a complete anatomical skeleton, physical contact with water and free-moving cats in the waterfall scene remain open.
 
 The 288 procedural recipes combine 12 palettes, six pattern families and four white layouts. They are artistic variations. The pigment tests distinguish their sampled fields. Visual uniqueness and breed fidelity remain open. Wind uses damped guide responses at two frequencies. The wetness control changes shape, drag and value. It approximates a wet appearance without simulating water transport or individual hair collisions.
 
@@ -49,10 +49,11 @@ The 288 procedural recipes combine 12 palettes, six pattern families and four wh
 
 - [Production checks](CHECKLIST.md) contains 280 tests of references, body form, movement, eyes, behavior, the scene, product quality and the final shot.
 - [Hair checks](HAIR.md) contains 120 tests across twelve specializations.
+- [Reference review](REFERENCE-REVIEW.md) records the later visual comparison and the measured gap under the belly.
 - [Photo study](PHOTO-STUDY.md) records the foreground analysis and its limitations.
 - [Model and motion evidence](MODELS.md) compares five approaches and records the rig and optical references.
 - [Hair evidence](GROOM.md) separates research observations from proposed grooming controls.
-- [Blind image review](REVIEW.md) records both decisions, including disagreements and regressions.
+- [Blind image review](REVIEW.md) records the two decisions for the first study. The new surfaces have no panel acceptance yet.
 
 The open boxes represent production acceptance. Numeric tests and the two still comparisons are supporting evidence. They cannot close the production checks by themselves.
 
@@ -67,6 +68,6 @@ node tests/felis-panel.mjs prepare .cache/before .cache/after .cache/round maker
 node tests/felis-panel.mjs tally .cache/round > .cache/verdict.json
 ```
 
-Open .cache/after/FELIS.html locally. The plate script also produces seventeen PNGs. The blind review uses eight paired views. Give different reviewers the numbered subfolders only. Before tallying, each judge fills in their own ballot.json with a name, a concrete comparative note for every view and integer scores for both sides. Leave the IDs, filenames and hashes intact. The maker keeps key.json private until both ballots are complete.
+Open .cache/after/FELIS.html locally. The plate script also produces 23 PNGs. The blind review uses eight paired views. Give different reviewers the numbered subfolders only. Before tallying, each judge fills in their own ballot.json with a name, a concrete comparative note for every view and integer scores for both sides. Leave the IDs, filenames and hashes intact. The maker keeps key.json private until both ballots are complete.
 
 A successful tally means both judges met the still threshold. Exit code 2 means the images require revision or discussion. A malformed or stale ballot, reused judge name, altered image or missing score fails validation. File checks establish which bytes were scored. Independence and faithful camera matching require a review lead. Keep the key, originals, ballots and verdict together with the tested revision.

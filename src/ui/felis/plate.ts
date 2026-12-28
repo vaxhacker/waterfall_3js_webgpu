@@ -1,5 +1,5 @@
 import { clamp, shade, tint } from '../../sim/felis/coat'
-import { point, type Point } from '../../sim/felis/pose'
+import { headPoint, point, type Cat, type Point } from '../../sim/felis/pose'
 
 export type Vertex = Point & { c: number }
 const { min, max, ceil, floor, abs, sin, cos, round } = Math
@@ -11,6 +11,7 @@ export class Plate {
   readonly width: number
   readonly height: number
   private readonly depth: Float32Array
+  headFrame: Cat | undefined
   scale = 1
   origin = point(0, 0)
   private cy = 1
@@ -42,13 +43,20 @@ export class Plate {
     }
   }
   project(p: Point, c = 0): Vertex {
+    if (this.headFrame) p = headPoint(this.headFrame, p)
     const x = p.x - this.origin.x, y = p.y - this.origin.y, z = p.z - this.origin.z
     const d = x * this.sy + z * this.cy
     return { x: this.width / 2 + this.scale * (x * this.cy - z * this.sy),
       y: this.height / 2 - this.scale * (y * this.cp - d * this.sp),
       z: this.scale * (d * this.cp + y * this.sp), c }
   }
-  facing(p: Point) { return (p.x * this.sy + p.z * this.cy) * this.cp + p.y * this.sp }
+  facing(p: Point) {
+    if (this.headFrame) {
+      const { turnCos: c, turnSin: s } = this.headFrame
+      p = point(p.x * c - p.z * s, p.y, p.x * s + p.z * c)
+    }
+    return (p.x * this.sy + p.z * this.cy) * this.cp + p.y * this.sp
+  }
   dot(x: number, y: number, z: number, c: number, coverage = 1) {
     if (x < 0 || y < 0 || x >= this.width || y >= this.height || coverage < .02) return
     const i = y * this.width + x
@@ -112,6 +120,31 @@ export class Plate {
         const t = clamp(1 - ((x - o.x) / w) ** 2 - ((y - o.y) / h) ** 2)
         this.dot(x, y, -1e5, 0x02080a, amount * t * t)
       }
+  }
+  // Small screen-space creases at occluding edges. Keep strand coverage,
+  // silhouette and the diagnostic color channels independent of this pass.
+  contactShade(amount: number) {
+    const { width, height, depth, pixels, scale } = this
+    const radius = min(15, max(1, round(scale * .39)))
+    const directions = [1, width, -1, -width, width + 1, width - 1, 1 - width, -width - 1]
+    const limit = scale * 5
+    for (let y = radius; y < height - radius; ++y) {
+      const end = (y + 1) * width - radius
+      for (let i = y * width + radius; i < end; ++i) {
+        const z = depth[i]!
+        if (z < -90000) continue
+        let w = 0
+        for (let j = 0; j < 8; ++j) {
+          const delta = depth[i + directions[j]! * radius]! - z
+          if (delta > radius && delta < limit) w += min(1, delta / radius - 1) * (1 - delta / limit)
+        }
+        const a = 1 - amount * w / 5
+        const o = 4 * i
+        pixels[o] = pixels[o]! * a
+        pixels[o + 1] = pixels[o + 1]! * a
+        pixels[o + 2] = pixels[o + 2]! * a
+      }
+    }
   }
   finish(pixel: boolean) {
     if (!pixel) return

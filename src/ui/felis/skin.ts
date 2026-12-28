@@ -19,7 +19,7 @@ export interface Study {
   eyes: number
 }
 export type Ring = [Point, number, number]
-type SkinPoint = { v: Vertex, p: Point, n: Point, color: number }
+export type SkinPoint = { v: Vertex, p: Point, n: Point, color: number }
 type Paint = number | ((u: number, a: number, p: Point) => number)
 const comb = point(-1, -.38)
 export function unit(x: number, y: number, z: number) {
@@ -44,8 +44,15 @@ export class Skin {
       const k = (c >> 16) * .25 + ((c >> 8) & 255) * .65 + (c & 255) * .1
       return k < 112 ? tint(0x23154c, 0x25c7c2, k / 112) : tint(0x25c7c2, 0xffbb59, (k - 112) / 143)
     }
-    const key = max(0, n.x * .51 + n.y * .81 + n.z * .29)
+    const frame = this.plate.headFrame
+    const x = frame ? n.x * frame.turnCos - n.z * frame.turnSin : n.x
+    const z = frame ? n.x * frame.turnSin + n.z * frame.turnCos : n.z
+    const key = max(0, x * .51 + n.y * .81 + z * .29)
     const rim = (1 - abs(this.plate.facing(n))) ** 3 * (.12 + .11 * n.y)
+    if (view === 'Rig') {
+      const fill = .74 + .26 * clamp(.46 + v.z / (this.plate.scale * 8))
+      return shade(c, fill * (.62 + .42 * key + .12 * n.y + rim) * (.77 + .31 * light))
+    }
     return shade(view === 'Clay' ? 0xb5ab98 : c,
       (.6 + .11 * n.y + .46 * key + rim) * (.62 + .55 * light))
   }
@@ -80,25 +87,28 @@ export class Skin {
       if (last) for (let j = 0; j < segments; ++j) {
         const next = (j + 1) % segments
         const a = last[j]!, b = row[j]!, c = row[next]!, d = last[next]!
-        const seed = fur ? ++this.seed : 0
-        if (this.wire) {
-          plate.line(a.v, b.v, 0x82e1ce, .7)
-          plate.line(b.v, c.v, 0x82e1ce, .7)
-          continue
-        }
-        plate.triangle(a.v, b.v, d.v)
-        plate.triangle(c.v, b.v, d.v)
-        if (!fur || this.study.view !== 'Coat' || this.study.length <= 0) continue
-        const scale = plate.scale, edge = 5 * scale
-        if (a.v.x < -edge || a.v.x > plate.width + edge || a.v.y < -edge || a.v.y > plate.height + edge ||
-            plate.facing(a.n) < -.52) continue
-        const area = hypot(a.p.x - b.p.x, a.p.y - b.p.y, a.p.z - b.p.z) *
-          hypot(a.p.x - d.p.x, a.p.y - d.p.y, a.p.z - d.p.z)
-        const direction = axis === 'path' ? tangent : groom
-        this.passes.push(() => this.fibres(a, b, c, d, direction, fur, area, seed))
+        this.patch(a, b, c, d, axis === 'path' ? tangent : groom, fur)
       }
       last = row
     }
+  }
+  patch(a: SkinPoint, b: SkinPoint, c: SkinPoint, d: SkinPoint, direction: Point, fur: number, patchId?: number) {
+    const plate = this.plate
+    const seed = patchId ?? (fur ? ++this.seed : 0)
+    if (this.wire) {
+      plate.line(a.v, b.v, 0x82e1ce, .7)
+      plate.line(b.v, c.v, 0x82e1ce, .7)
+      return
+    }
+    plate.triangle(a.v, b.v, d.v)
+    plate.triangle(c.v, b.v, d.v)
+    if (!fur || this.study.view !== 'Coat' || this.study.length <= 0) return
+    const scale = plate.scale, edge = 5 * scale
+    if (a.v.x < -edge || a.v.x > plate.width + edge || a.v.y < -edge || a.v.y > plate.height + edge ||
+        plate.facing(a.n) < -.52) return
+    const area = hypot(a.p.x - b.p.x, a.p.y - b.p.y, a.p.z - b.p.z) *
+      hypot(a.p.x - d.p.x, a.p.y - d.p.y, a.p.z - d.p.z)
+    this.passes.push(() => this.fibres(a, b, c, d, direction, fur, area, seed))
   }
   private fibres(a: SkinPoint, b: SkinPoint, c: SkinPoint, d: SkinPoint, groom: Point, size: number, area: number, seed: number) {
     const plate = this.plate, { time, length, wet, wind } = this.study
