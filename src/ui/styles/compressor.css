@@ -98,3 +98,62 @@
   padding-inline: 4px;
   text-decoration: underline;
 }
+
+/* The circuit row spans both the gain computer and the separate output
+   bank on a wide rack. Keep the picker and its route controls together
+   when the same strip lives inside a narrow instrument window. */
+.circuit {
+  --knob: 40px;
+  --ring: #ffc070;
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: minmax(155px, 26%) minmax(120px, 18%) minmax(0, 1fr) minmax(105px, 14%);
+  gap: 12px;
+  align-items: center;
+  min-width: 0;
+  margin-bottom: 9px;
+  padding-bottom: 9px;
+  border-bottom: 1px solid #090d13;
+  box-shadow: 0 1px #ffffff18;
+}
+.circuit .sketched { color: #ffc98c; }
+.circuit face-picker::part(trigger) { color: #ffe2af; border-color: #b98e62; min-height: 32px; }
+.voice, .response {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  font: 12px/1.35 system-ui, sans-serif;
+}
+.voice strong { color: #ffcf95; font-size: 14px; }
+.voice small { color: #b5d8df; font: 11px/1.4 ui-monospace, monospace; }
+.response {
+  justify-items: center;
+  padding: 4px 6px 6px;
+  border: 1px solid #020b11;
+  border-radius: 5px;
+  background: #0c1d22;
+  box-shadow: inset 0 2px 4px #0006, 0 1px #ffffff29;
+  color: #a0f7d4;
+  font: 11px/1.2 ui-monospace, monospace;
+}
+.response svg { width: 100%; max-height: 62px; fill: none; }
+.response .grid { stroke: #27464b; stroke-width: .5; }
+.response .pulse { stroke: #d6a561; stroke-width: .75; }
+.response .trace { stroke: #85ffcf; stroke-width: 1.35; stroke-linejoin: round; }
+@container (width >= 984px) {
+  .circuit { margin-bottom: 0; }
+}
+@container (width < 690px) {
+  .circuit { grid-template-columns: minmax(0, 1fr) minmax(108px, 33%); gap: 10px; }
+  .voice { grid-column: 1; }
+}
+@container (width < 355px) {
+  .circuit { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+  .circuit .device-choice, .voice { grid-column: 1 / -1; }
+  .voice { grid-row: 3; }
+  .response { font-size: 10px; }
+}
+@container (width < 225px) {
+  .circuit { grid-template-columns: minmax(0, 1fr); }
+  .voice { grid-row: auto; }
+}

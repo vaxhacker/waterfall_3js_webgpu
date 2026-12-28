@@ -1,3 +1,5 @@
+import { glueModels } from '../sim/glue-models'
+import { glueDiagrams } from './glue-response'
 import { html, svg } from 'lit'
 import { tapeStocks } from '../sim/coating-design'
 import { clocks, converterBanks, converterFilters, filterPositions, filterTypes, noiseTypes, quantizers,
@@ -79,6 +81,9 @@ const diagrams = new Map<readonly string[], readonly Sketch[]>([
 const illustrated = new WeakMap<readonly string[], readonly FaceChoice[]>()
 
 export function studioDiagrams(names: readonly string[]) {
+  // Only build the seven reference traces when someone opens a Glue
+  // control. Browsing a different instrument shouldn't run its detector.
+  if (names === glueModels && !diagrams.has(names)) diagrams.set(names, glueDiagrams())
   const paths = diagrams.get(names)
   if (!paths || paths.length !== names.length) return
   const ready = illustrated.get(names)

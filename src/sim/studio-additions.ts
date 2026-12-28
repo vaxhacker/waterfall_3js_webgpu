@@ -5,6 +5,7 @@ import { echoReel } from './echo-reel-design'
 import { vintageRoom } from './vintage-room-design'
 import { warmStation } from './audiowarmer-catalog'
 import { flightStation } from './flight-design'
+import { glue, glueStation } from './glue-design'
 import { converter, converterStation } from './converter-design'
 import { insertDefaults, insertOwners } from './insert-design'
 import { tape, tapeIds, tapeKey, tapeStation } from './tape-design'
@@ -13,7 +14,7 @@ import { tape, tapeIds, tapeKey, tapeStation } from './tape-design'
 // release's group together, including the old unprefixed Master and return
 // addresses. Walking the extended table in strip order would renumber links.
 const tapeFields = Object.keys(tapeStation) as (keyof typeof tapeStation)[]
-const direct = { ...tape.defaults, ...converter.defaults, ...vintageRoom.defaults }
+const direct = { ...tape.defaults, ...converter.defaults, ...vintageRoom.defaults, ...glue.defaults }
 export const studioAdditions = new Map<string, number>()
 function register(keys: readonly string[]) {
   const fields = new Set(keys)
@@ -33,6 +34,10 @@ register(Object.keys(echoReel.defaults))
 register(riptideFields)
 register(mistbankFields)
 register(undertowFields)
+
+// Glue already has a place in each rack. Append only its two new controls
+// after all earlier insert banks, never beside the original Glue settings.
+register(Object.keys(glueStation))
 
 /** Save the same two banks in the same order for controls and scene values. */
 export function studioBanks(table: object) {

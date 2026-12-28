@@ -1,0 +1,41 @@
+/** Indices travel in scene files, automation lanes and AudioParams. Append
+ * new circuits at the end. Slot zero is also the sound of a missing field. */
+export const glueModels = ['Clean', 'Opto', 'FET', 'VCA', 'Vari-Mu', 'Vintage tube', 'Diode bridge'] as const
+export type GlueModel = (typeof glueModels)[number]
+
+export const glueNotes: Record<GlueModel, string> = {
+  Clean: 'Linked peaks and a clear signal path. Color has no effect.',
+  Opto: 'The light cell holds on longer after a sustained note. Try it on voices.',
+  FET: 'Fast feedback catches the leading edge. Push Color for a gritty drum sound.',
+  VCA: 'Linked peaks and a ratio-sensitive knee keep the stereo bus together.',
+  'Vari-Mu': 'The farther the signal rises, the harder the paired valves squeeze.',
+  'Vintage tube': 'Average level drives a soft knee. Valve bias warms up on long notes.',
+  'Diode bridge': 'A rectifier feeds back into the bridge. Bass drives the iron harder.',
+}
+
+/** Map the shared timing dials to nominal circuit times in ms. Separate
+ * functions also let the rack print the actual times without importing the
+ * processor. Keep them closed over no module state for worklet serialization.
+ * These are design choices for the simulator, not measurements of a unit. */
+export function glueAttack(model: number, ms: number) {
+  switch (model) {
+    case 1: return 2 + .8 * ms
+    case 2: return .018 + .025 * ms
+    case 3: return ms
+    case 4: return .12 + .08 * ms
+    case 5: return 1 + 1.4 * ms
+    case 6: return .8 + .55 * ms
+    default: return ms
+  }
+}
+
+export function glueRelease(model: number, ms: number) {
+  switch (model) {
+    case 1: return .3 * ms
+    case 2: return .45 * ms
+    case 4: return 1.35 * ms
+    case 5: return 1.15 * ms
+    case 6: return .8 * ms
+    default: return ms
+  }
+}

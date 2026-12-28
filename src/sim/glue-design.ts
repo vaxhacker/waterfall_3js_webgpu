@@ -1,8 +1,18 @@
 import { defineDials } from './dials'
+import { glueModels } from './glue-models'
 import { detectorLanes } from './scene-detectors'
 
 export const lookaheads = [0,1,10] as const
 export const aheadSeconds = (option = 0) => (lookaheads[Math.round(option)] ?? 0) / 1000
+// Keep these in one group so studio-additions can append both the Master
+// and every local address without moving any pre-existing control.
+export const glueStation = {
+  audioGlueModel: [0, 'Glue circuit', 0, glueModels.length - 1, 1, '',
+    'Choose how Glue hears and reduces a hit. Clean keeps the original sound. Changing circuit keeps the settings and crossfades the sound.'],
+  audioGlueColor: [55, 'Glue color', 0, 100, 1, '%',
+    'Drive the circuit harder for more harmonics. Zero isolates the gain reduction. Clean always passes the tone unchanged.'],
+} as const
+
 export const glue = defineDials({
   audioGlueLookahead: [0, 'Glue lookahead', 0, 2, 1, '',
     'Off, 1 ms or 10 ms. Delay the sound so the detector can catch the attack. Parallel paths wait together. External envelopes include input latency.'],
@@ -13,15 +23,15 @@ export const glue = defineDials({
   audioGlueThreshold: [-26, 'Glue threshold', -72, 0, 0.1, 'dB',
     'Turn down the threshold to compress quieter material. Watch gain reduction while adjusting.'],
   audioGlueRatio: [2, 'Glue ratio', 1, 20, 0.1, ':1',
-    'At 2 to 1, each 2 dB over the knee adds 1 dB to the output until the reduction limit.'],
+    'Clean at 2 to 1 adds 1 dB for every 2 dB above the knee until the limit. Vari-Mu approaches the chosen ratio gradually.'],
   audioGlueKnee: [6, 'Glue knee', 0, 30, 0.1, 'dB',
     'Round the transition around threshold. Zero gives a sharp corner.'],
   audioGlueRange: [4, 'Reduction limit', 0, 36, 0.1, 'dB',
     'Cap gain reduction even during an unusually loud hit. Try 2 dB to keep the original dynamics.'],
   audioGlueAttack: [10, 'Glue attack', 0.1, 100, 0.1, 'ms',
-    'Short attacks catch sharp hits. Try 10 or 30 ms to let the leading edge through.'],
+    'Short attacks catch sharp hits. The circuit shows the resulting time. FET can respond in microseconds.'],
   audioGlueRelease: [300, 'Glue release', 40, 2400, 1, 'ms',
-    'Recovery time after the detector falls. Auto uses this as the starting point.'],
+    'Set the recovery time. The circuit scales this starting point before Auto reacts to sustained sounds.'],
   audioGlueAuto: [100, 'Auto release', 0, 100, 1, '%',
     'Recover quickly after a short strike and slowly after a sustained passage. Zero uses a fixed release.'],
   audioGlueHPF: [75, 'Detector low cut', 0, 600, 1, 'Hz',
@@ -30,6 +40,7 @@ export const glue = defineDials({
     'Trim the compressed path. Keep this at zero when comparing with Match level.'],
   audioGlueMatch: [0, 'Match level', 0, 100, 1, '%',
     'Estimate lost power over one second and compensate by up to 6 dB before makeup. Toggle bypass to compare.'],
+  ...glueStation,
   audioGlueBypass: [0, 'Glue bypass', 0, 1, 1, '',
     'Pass through the original signal. Preserve the amount of compression, dry blend and detector.'],
 })
@@ -62,6 +73,43 @@ export const gluePresets = [
       ...gentle, audioGlueMix: 34, audioGlueThreshold: -37, audioGlueRatio: 10, audioGlueAttack: 3,
       audioGlueRelease: 240, audioGlueRange: 12, audioGlueKnee: 11, audioGlueMatch: 0, audioGlueMakeup: 5,
     },
+  },
+  // A recipe recalls the entire strip compressor. The circuit selector
+  // alone leaves the sidechain, mix, timing and makeup untouched for A/B.
+  {
+    name: 'Opto · Float',
+    description: 'Ease a voice into the mix. A held note keeps the light cell warm.',
+    patch: { ...gentle, audioGlueModel: 1, audioGlueRatio: 3, audioGlueRange: 7, audioGlueKnee: 12 },
+  },
+  {
+    name: 'FET · Crack',
+    description: 'A fast, colored parallel path under the dry drum hit.',
+    patch: { ...gentle, audioGlueModel: 2, audioGlueRatio: 8, audioGlueKnee: 2, audioGlueAttack: 4,
+      audioGlueRange: 14, audioGlueRelease: 160, audioGlueMix: 48, audioGlueColor: 76 },
+  },
+  {
+    name: 'VCA · Lock',
+    description: 'Pass the leading edge and keep bass out of the stereo detector.',
+    patch: { ...gentle, audioGlueModel: 3, audioGlueRatio: 4, audioGlueAttack: 30,
+      audioGlueRange: 4, audioGlueRelease: 100, audioGlueHPF: 110, audioGlueColor: 32 },
+  },
+  {
+    name: 'Vari-Mu · Bloom',
+    description: 'Let the valves lean into a rising pad or string section.',
+    patch: { ...gentle, audioGlueModel: 4, audioGlueRatio: 5, audioGlueKnee: 14,
+      audioGlueRange: 6, audioGlueRelease: 420, audioGlueColor: 68 },
+  },
+  {
+    name: 'Vintage tube · Ember',
+    description: 'Round out the body of a quiet voice or a field recording.',
+    patch: { ...gentle, audioGlueModel: 5, audioGlueThreshold: -32, audioGlueRange: 8,
+      audioGlueKnee: 16, audioGlueAttack: 15, audioGlueColor: 72 },
+  },
+  {
+    name: 'Diode bridge · Weight',
+    description: 'Give a bass line a dense center. Let the detector hear its low notes.',
+    patch: { ...gentle, audioGlueModel: 6, audioGlueRatio: 3, audioGlueKnee: 4, audioGlueRange: 8,
+      audioGlueHPF: 35, audioGlueRelease: 220, audioGlueColor: 65 },
   },
   {
     name: 'Bass duck',

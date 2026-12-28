@@ -6,6 +6,7 @@ import { tapeStocks } from '../sim/coating-design'
 import {
   clocks, converterBanks, converterFilters, filterPositions, filterTypes, noiseTypes, quantizers, valvePositions,
 } from '../sim/converter-design'
+import { glueModels } from '../sim/glue-models'
 import { coilNames } from '../sim/echo-reel-design'
 import { echoTimes, flightModes } from '../sim/flight-design'
 import { sweepLengths } from '../sim/fumarole-design'
@@ -44,6 +45,7 @@ const names: Partial<Record<Parameter | DeviceKey, readonly string[]>> = {
   audioFlightLeft: echoTimes,
   audioFlightRight: echoTimes,
   audioFlightValve: valveModels,
+  audioGlueModel: glueModels,
   audioWarmBands: ['One band', 'Three bands'],
   audioWarmModel: warmModels,
   audioWarmValve: valveModels,

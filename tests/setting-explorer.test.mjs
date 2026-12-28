@@ -317,6 +317,8 @@ test('rack and Explorer use the same menu on every source, return and Master', (
     for (const [field, label] of Object.entries(expected)) {
       assert.equal(m.studioOptions(keys[field])?.[1], label, keys[field])
     }
+    assert.deepEqual(m.studioOptions(keys.audioGlueModel),
+      ['Clean', 'Opto', 'FET', 'VCA', 'Vari-Mu', 'Vintage tube', 'Diode bridge'], keys.audioGlueModel)
     assert.equal(m.studioOptions(keys.audioWarmGrid), undefined)
   }
   for (const prefix of ['audioTape', 'audioTapeA', 'audioTapeB']) {
