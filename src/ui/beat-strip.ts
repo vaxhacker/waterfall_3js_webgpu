@@ -109,7 +109,7 @@ class BeatStrip extends LitElement {
               ?data-set=${i === at} ?data-live=${turning && i === position(live)}></i>`)}
           </div>
           <input id="time" type="range" min="0" max=${max} step="1" .value=${String(at)}
-            aria-valuetext=${reading} aria-description=${hint} data-tip=${hint}
+            aria-label=${this.label} aria-valuetext=${reading} aria-description=${hint} data-tip=${hint}
             data-setting=${key ?? nothing} data-entry
             @input=${(e: Event) => this.set(position((e.currentTarget as HTMLInputElement).valueAsNumber))}
             @keydown=${(e: KeyboardEvent) => this.hand.key(e, value)}
