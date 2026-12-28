@@ -417,3 +417,122 @@ test('live edits wait for a complete output callback after construction and bypa
     eq.disconnect()
   }
 })
+
+// The incoming EQ now needs 6,144 fewer frames, while Converter is
+// still offline. Never subtract a converter twice, or leave a hole for
+// a converter that failed to load. Exercise both serial orders.
+for (const failed of [false, true]) {
+  test('Max to STD with a cold converter that ' + (failed ? 'fails' : 'starts late'), async () => {
+    const previous = globalThis.AudioWorkletNode
+    try {
+      for (const order of [['EQ', 'Converter'], ['Converter', 'EQ']]) {
+        const { ctx, node, advance, ramps, param, delays } = graph(48000)
+        const loading = deferred()
+        ctx.audioWorklet = { async addModule() {
+          await loading.promise
+          if (failed) throw Error('simulated load failure')
+        } }
+        globalThis.AudioWorkletNode = workletStub(node, param)
+        const rack = createInsert('Drone', node(), ctx.destination)
+        const scene = { effectChains: { Drone: order } }
+        const old = { ...scene, ...localPatch('Drone', { audioEqEngine: 4, audioConverterBypass: 1 }) }
+        const next = { ...scene, ...localPatch('Drone', {
+          audioEqEngine: 2, audioConverterBypass: 0, audioConverterMix: 75, audioConverterRate: 12000,
+        }) }
+        const stage = 8192 / ctx.sampleRate
+        rack.update(old, stage)
+        advance(.3)
+        rack.update(next, stage)
+        assert.equal(rack.converter.state, 'loading')
+        advance(.7)
+        assert.equal(ramps.length, 0, 'outgoing EQ must play until module resolution')
+        loading.resolve()
+        await rack.ready
+        assert.equal(rack.converter.state, failed ? 'unavailable' : 'active')
+        assert.equal(Math.round(rack.seconds * ctx.sampleRate), 8192)
+        assert.deepEqual(ramps.map(r => r.value), [0, 1])
+        assert.ok(ramps.every(r => r.at >= .7 + stage))
+        // Retarget the incoming parallel stage before the fade starts.
+        // The original longer schedule must not reappear on a late marker.
+        advance(.73)
+        rack.align(stage / 2)
+        assert.equal(Math.round(rack.seconds * ctx.sampleRate), 4096)
+        assert.equal(ramps.length, 2)
+        assert.ok(ramps.every(r => r.at > .73 + stage / 2 && r.at < .7 + stage))
+        advance(1.2)
+        const active = delays.filter(d => !d.disconnected).map(d => Math.round(d.delayTime.value * ctx.sampleRate))
+        assert.deepEqual(active.sort((a, b) => a - b), [2048 - (failed ? 0 : converterDelay(ctx.sampleRate)), 2048])
+        rack.close()
+        advance(2)
+        assert.ok(delays.every(d => d.disconnected))
+      }
+    } finally {
+      if (previous) globalThis.AudioWorkletNode = previous
+      else delete globalThis.AudioWorkletNode
+    }
+  })
+}
+
+test('a reused mixer frame follows independent source, return and Master clocks through rack automation', () => {
+  // Change several controls on the same frame. Derive delays from sample
+  // counts and milliseconds so the expected side never calls mixTiming,
+  // rackSeconds or the device-specific delay helpers.
+  const frame = { effectChains: {} }
+  const converterFrames = new Map([[16000, 148], [44100, 402], [48000, 436], [96000, 868]])
+  const orders = [['EQ', 'Glue', 'Converter'], ['Converter', 'EQ', 'Glue'], ['Glue', 'EQ'], ['EQ'], []]
+  for (const rate of [16000, 44100, 48000, 96000]) {
+    for (let tick = 0; tick < 120; tick++) {
+      const worklets = tick % 3 !== 0
+      const expected = []
+      for (const [i, track] of ['Falls', 'Drone', 'TapeA', 'TapeB', 'Master'].entries()) {
+        const n = tick + i * 7
+        const effects = orders[Math.floor(n / 4) % orders.length]
+        frame.effectChains[track] = effects
+        const engine = n % 5, doubled = n % 2
+        const lookahead = n % 3
+        const eqOn = n % 7 !== 0 && n % 11 !== 0
+        const converterOn = n % 4 !== 0
+        Object.assign(frame, localPatch(track, {
+          audioEqEngine: engine, audioEqOversample: doubled, audioEqMix: n % 7 ? 35 : 0,
+          audioEqBypass: +(n % 11 === 0), audioGlueMix: 50, audioGlueLookahead: lookahead,
+          audioConverterClock: 0, audioConverterRate: 12000, audioConverterMix: 80,
+          audioConverterBypass: +!converterOn,
+        }))
+        let samples = 0
+        if (eqOn && effects.includes('EQ')) {
+          if (engine === 1 && doubled) samples += rate === 16000 ? 256 : 64
+          if (engine >= 2) samples += [0, 0, 2048, 4096, 8192][engine] * (rate > 48000 ? 2 : 1)
+        }
+        if (worklets && effects.includes('Glue')) samples += [0, .001, .01][lookahead] * rate
+        if (worklets && effects.includes('Converter') && converterOn)
+          samples += converterFrames.get(rate)
+        expected.push(samples)
+      }
+      const timing = mixTiming(frame, immediate, rate, worklets)
+      const master = rackSeconds(frame, deviceKeys('Master'), frame.effectChains.Master, rate, worklets)
+      const label = rate + ' Hz, frame ' + tick
+      assert.ok(Math.abs(timing.sources * rate - Math.max(expected[0], expected[1])) < 1e-7, label)
+      assert.ok(Math.abs(timing.returns * rate - Math.max(expected[2], expected[3])) < 1e-7, label)
+      assert.ok(Math.abs(master * rate - expected[4]) < 1e-7, label)
+    }
+  }
+})
+
+test('closing while a replacement warms cancels the queued rebuild and all delayed paths', () => {
+  const { ctx, advance, delays } = graph(48000)
+  const eq = createEqualizer(ctx, 'audio')
+  const frame = { ...outputEQDefaults, audioEqEngine: 4, audioEqCGain: 3 }
+  eq.update(frame)
+  advance(.5)
+  for (let edit = 0; edit < 32; edit++) {
+    frame.audioEqCHz += 1
+    eq.update(frame)
+  }
+  assert.equal(delays.length, 2, 'only the playing and warming graphs are required')
+  eq.disconnect()
+  eq.disconnect()
+  advance(2)
+  eq.update(frame)
+  assert.equal(delays.length, 2, 'late marker must not recreate the graph')
+  assert.ok(delays.every(line => line.disconnected))
+})

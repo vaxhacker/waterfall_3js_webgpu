@@ -10,7 +10,8 @@ const { outputFiles } = await build({
       export { controls, defaults, preset, settingNames } from './src/sim/settings'
       export { laterDefaults } from './src/sim/later-settings'
       export { eqPlan, eqCurve, eqRecipes, outputEQDefaults } from './src/sim/equalizer'
-      export { channelIds, deviceKeys, insertOwners, localPatch } from './src/sim/insert-design'
+      export { writeEQCurve, readEQCurve } from './src/sim/eq-exchange'
+      export { channelIds, deviceKeys, eqFields, insertOwners, insertPatch, localPatch } from './src/sim/insert-design'
       export { equalizerAddress } from './src/ui/eq-address'
       export { presetPatch, restorePatch, sceneJSON, restoreScene, validateSettings } from './src/sim/config'
       export { CameraRig } from './src/sim/camera'
@@ -126,4 +127,80 @@ test('Filter solo applies a subset of the authored curve independently of region
   assert.equal(plan.lanes[1].level, 0)
   assert.equal(m.eqPlan('audio', patch, { lane: 0, band: 3 }).lanes[0].filters[0].type, 'bandpass')
   assert.equal(m.eqPlan('audio', patch).common.length, 1)
+})
+
+// Routing a complete table through every strip must also work when
+// controls are absent from the factory patch or hidden on the editor.
+test('each strip keeps all 91 authored EQ settings through CSV, without copying routing or other effects', () => {
+  const curve = { ...m.outputEQDefaults, audioEqEngine: 3, audioEqMode: 0, audioEqOversample: 1,
+    audioEqTrim: -2.05, audioEqWidth: 148, audioEqScale: -83, audioEqAdaptive: 1,
+    audioEqLowCut: 31, audioEqHighCut: 17100, audioEqMix: 72, audioEqBypass: 1 }
+  for (const [i, id] of [...'ABCDEFGH', ...[...'ABCDEFGH'].map(c => 'Side' + c)].entries()) {
+    const band = 'audioEq' + id
+    curve[band + 'On'] = i % 2
+    curve[band + 'Type'] = i % 11
+    curve[band + 'Hz'] = 31 + i * 1200
+    curve[band + 'Gain'] = (i - 8) * 1.37
+    curve[band + 'Q'] = .05 + i * 1.29
+  }
+  assert.equal(Object.keys(curve).length, 91)
+  const used = new Set()
+  const csv = m.writeEQCurve(curve)
+  for (const id of tracks) {
+    const local = m.insertPatch(m.eqFields, 'Master', id, m.readEQCurve(csv))
+    assert.deepEqual(local, m.localPatch(id, curve), id)
+    const settings = { ...m.defaults, ...local, audioLevel: 22, audioGlueMix: 51 }
+    const snapshot = m.equalizerAddress('audio', id).snapshot(settings)
+    assert.deepEqual(snapshot.data, curve, id)
+    assert.equal(m.writeEQCurve(m.insertPatch(m.eqFields, id, 'Master', settings)), csv, id)
+    for (const key of Object.keys(local)) {
+      assert.ok(!used.has(key), id + ' shares ' + key)
+      used.add(key)
+    }
+    // Meter updates reuse the same frame. A dormant-lane edit must
+    // invalidate its plot while unrelated fader movement must not.
+    settings.audioLevel = 18
+    assert.ok(snapshot.matches(settings))
+    settings[m.deviceKeys(id).audioEqSideGGain]++
+    assert.ok(!snapshot.matches(settings))
+  }
+  assert.equal(used.size, tracks.length * 91)
+})
+
+test('adaptive Q follows scaled gain and stays local to active bells', () => {
+  const scene = Object.freeze({ ...m.outputEQDefaults, audioEqEngine: 1, audioEqMode: 2,
+    audioEqAdaptive: 1, audioEqScale: -75, audioEqAGain: 24, audioEqAQ: 19,
+    audioEqCGain: -24, audioEqCQ: 3, audioEqSideCGain: 12, audioEqSideCQ: 2,
+    audioEqSideHGain: 18, audioEqSideHOn: 0 })
+  const [left, right] = m.eqPlan('audio', scene).lanes
+  assert.deepEqual(left.filters.map(f => [f.type, f.gain, f.q]), [
+    ['lowshelf', -18, 1.41], ['peaking', 18, 6],
+  ])
+  assert.equal(right.filters.length, 1)
+  assert.equal(right.filters[0].gain, -9)
+  assert.ok(Math.abs(right.filters[0].q - 2 * Math.SQRT2) < 1e-10)
+  assert.ok(m.eqPlan('audio', { ...scene, audioEqScale: 0 }).lanes.every(lane => !lane.filters.length))
+  assert.equal(m.eqPlan('audio', { ...scene, audioEqAdaptive: 0 }).lanes[0].filters[1].q, 3)
+})
+
+test('every cut slope reaches its designed corner and respects stored Q across shape changes', () => {
+  const expected = -10 * Math.log10(2)
+  for (const type of [5, 6, 7, 8, 9, 10]) {
+    const cutoff = 1000
+    const order = type <= 6 ? 2 : type <= 8 ? 8 : 4
+    const q = order === 4 ? 1 : order === 2 ? 20 : Math.SQRT1_2
+    const scene = { ...m.outputEQDefaults, audioEqEngine: 1, audioEqCType: type, audioEqCHz: cutoff, audioEqCQ: q }
+    const out = m.eqPlan('audio', scene).lanes[0].filters
+    assert.equal(out.length, order / 2)
+    const highpass = type % 2 === 1
+    // Check the entire cascade at the knee and one octave beyond it.
+    // Correct for bilinear warping with tan, independent of the biquads.
+    const stop = highpass ? cutoff / 2 : cutoff * 2
+    const [knee, measured] = m.eqCurve('audio', scene, [cutoff, stop], 48000)
+    const ratio = Math.tan(Math.PI * stop / 48000) / Math.tan(Math.PI * cutoff / 48000)
+    const target = -10 * Math.log10(1 + ratio ** (highpass ? -2 * order : 2 * order))
+    assert.ok(Math.abs(knee - expected) < 1e-6, type + ' knee ' + knee)
+    assert.ok(Math.abs(measured - target) < 1e-6, type + ' stop ' + measured)
+    assert.equal(scene.audioEqCQ, q)
+  }
 })

@@ -137,3 +137,44 @@ test('minimum phase resolves slow poles even with the 2× converter active', () 
     close(masterCurve([low, low], rate, 1, true, [hz], 1, 0)[0], -48, .001)
   }
 })
+
+test('mutable automation frames cannot poison cached kernels or their signed previews', () => {
+  // Alternate more designs than the cache holds, using the same objects.
+  // Compare the mixed response directly with the actual tap sum so a
+  // stale spectrum cannot pass just because the new kernel is correct.
+  const bank = [{ type: 'highpass', q: .7, gain: 0, hz: 800 }]
+  const original = masterKernel(bank, rate, 2, true)
+  const probes = [0, .1, 17.9, 125, 799.8, 4001, 19400, rate / 2]
+  for (let i = 0; i < 10; i++) {
+    bank[0].hz = 800 + 17 * i
+    const engine = 2 + i % 3
+    const doubled = i % 2 === 0
+    const taps = masterKernel(bank, rate, engine, doubled)
+    const curve = masterCurve(bank, rate, engine, doubled, probes, .75, .25)
+    for (const [j, frequency] of probes.entries()) {
+      const expected = db(measure(taps, frequency / rate, taps.length / 2, .75, .25))
+      close(curve[j], expected, .0001)
+    }
+    taps.fill(NaN)
+    assert.deepEqual(masterCurve(bank, rate, engine, doubled, probes, .75, .25), curve)
+  }
+  bank[0].hz = 800
+  assert.deepEqual(masterKernel(bank, rate, 2, true), original)
+})
+
+test('every supported shape stays stable at the rate, Q and gain extremes', () => {
+  // For normalized z² + a1 z + a2, these strict inequalities put
+  // both poles inside the unit circle without a root finder.
+  for (const type of ['peaking', 'lowshelf', 'highshelf', 'notch', 'bandpass', 'highpass', 'lowpass']) {
+    for (const host of [16000, 44100, 48000, 96000, 192000]) {
+      for (const hz of [20, 20000]) for (const q of [.05, 20]) for (const gain of [-24, 24]) {
+        const terms = masterCoefficients({ type, hz, gain, q }, host)
+        const [, , , a0, a1, a2] = terms
+        const label = [type, host, hz, q, gain].join('/')
+        assert.ok(terms.every(Number.isFinite), label)
+        assert.equal(a0, 1, label)
+        assert.ok(Math.abs(a2) < 1 && 1 + a1 + a2 > 0 && 1 - a1 + a2 > 0, label)
+      }
+    }
+  }
+})

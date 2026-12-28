@@ -77,6 +77,30 @@ export async function checkMastering(page, source) {
       }
     }
 
+    // At low host rates the longer converter needs 256 dry frames.
+    // Mid/Side width is applied to the wet Side before stereo decoding.
+    // Measure the actual two output impulses, including a partial dry mix.
+    let matrixChecks = 0
+    for (const hz of [16000, 32000, 44100, 48000]) {
+      for (const engine of [1, 2, 3, 4]) {
+        const frames = engine === 1 ? (hz < 44100 ? 256 : 64) : 2 ** (engine + 9)
+        for (const width of [0, 160]) {
+          const patch = { ...flat, audioEqMode: 1, audioEqEngine: engine, audioEqOversample: 1,
+            audioEqWidth: width, audioEqMix: 60, audioEqTrim: -6 }
+          // A hard-left impulse contains equal Mid and Side. This predicts
+          // the decoded right channel independently of the preview.
+          const pair = await impulse(hz, patch, frames, 0)
+          for (const ear of [0, 1]) {
+            const dry = ear ? 0 : .4
+            const wet = .6 * 10 ** (-6 / 20) * (1 + (ear ? -1 : 1) * width / 100) / 2
+            pair[ear][frames] -= amplitude * (dry + wet)
+            near(peak(pair[ear]), 0, .00001, 'M/S dry alignment ' + [hz, engine, width, ear].join('/'))
+            matrixChecks++
+          }
+        }
+      }
+    }
+
     const rate = 48000
     // This bell takes seconds to decay. A 16k finite substitute at 48 kHz
     // misses almost half the requested boost and leaves a very audible notch.
@@ -260,6 +284,45 @@ export async function checkMastering(page, source) {
     const blendError = peak(master.map((v, i) => v - (reference[i - 8192] ?? 0) * 10 ** (-6 / 20)))
     near(blendError, 0, .0001, 'one shared Master across the deck blend')
 
+    // Simulate an automation lane reusing one mutable settings frame.
+    // The last edit lands inside Max's first warm-up period, then the UI
+    // stops sending updates. Nothing else should have to flush the queue.
+    const automation = new OfflineAudioContext(2, rate, rate)
+    const sweep = createEqualizer(automation, 'audio')
+    const frame = { ...flat, audioEqEngine: 4, audioEqOversample: 1, audioEqCHz: 1000, audioEqCQ: 1 }
+    sweep.update(frame)
+    const testTone = automation.createOscillator()
+    testTone.frequency.value = 1000
+    const drive = automation.createGain()
+    drive.gain.value = amplitude
+    testTone.connect(drive).connect(sweep.input)
+    sweep.output.connect(automation.destination)
+    testTone.start()
+    const steps = Array.from({ length: 24 }, (_, i) => automation.suspend(.2 + .005 * i).then(() => {
+      frame.audioEqCGain = i === 23 ? -9 : i % 2 ? 6 : -3
+      frame.audioEqTrim = i === 23 ? -3 : 0
+      frame.audioEqMix = i === 23 ? 75 : 100
+      sweep.update(frame)
+      return automation.resume()
+    }))
+    // Offline rendering can finish before the control thread receives
+    // the marker's ended event. Yield after the first handoff without
+    // sending any further settings, just as the live audio clock would.
+    const handoff = automation.suspend(.48).then(async () => {
+      await new Promise(resolve => setTimeout(resolve, 0))
+      await automation.resume()
+    })
+    const [automated] = await Promise.all([automation.startRendering(), handoff, ...steps])
+    sweep.disconnect()
+    // The final 100 ms holds exactly 100 cycles. An analytical RMS target
+    // catches both a stale kernel and a stale dry/wet or trim value.
+    const target = amplitude * Math.SQRT1_2 * (.25 + .75 * 10 ** (-12 / 20))
+    for (const ear of [0, 1]) {
+      const last = automated.getChannelData(ear).subarray(-rate / 10)
+      const rms = Math.sqrt(last.reduce((sum, v) => sum + v * v, 0) / last.length)
+      near(rms, target, .0001, 'last queued EQ edit, channel ' + ear)
+    }
+
     // Interrupt Max before its delayed fade starts. A stale scheduled
     // mute would interrupt the bypass long after the operator let go.
     const moving = new OfflineAudioContext(2, rate / 2, rate)
@@ -283,7 +346,8 @@ export async function checkMastering(page, source) {
     eq.disconnect()
     const deviation = peak(output.getChannelData(0).map(v => v - amplitude))
     near(deviation, 0, .00001, 'interrupting a warm kernel')
-    return { checks, worstDb, worstPhase, deviation, residual, blendError, fallback, liveEdit, surge }
+    return { checks, matrixChecks, worstDb, worstPhase, deviation, residual, blendError, fallback, liveEdit, surge }
   }, source)
+  await (await import('./mastering-capture.mjs')).checkMasteringCapture(page, source)
   console.log('TIDEGLASS offline transfer, phase, Side hunt, parallel sources and bypass', report)
 }

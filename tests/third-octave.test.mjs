@@ -117,3 +117,45 @@ test('Broadband sample peaks retain isolated stereo overloads and ignore invalid
     assert.deepEqual(peaks(), [.125, 1.5])
   }
 })
+
+test('low-rate analysis silences only bands whose upper edge is out of range', () => {
+  // Check the last usable band as well as every empty slot, including
+  // the 20 kHz slot that is available at 48 kHz but not 44.1 kHz.
+  for (const [hz, usable] of [[16000, 26], [32000, 29], [44100, 30], [48000, 31]]) {
+    for (const selective of [false, true]) {
+      const bank = octaveBank(hz, octaveCentres, { ...prefs, selective })
+      const click = new Float32Array(256)
+      click[7] = .5
+      bank.process(click)
+      for (let i = 0; i < 31; i++) {
+        for (const level of [bank.levels[i], bank.levels[31 + i]]) {
+          assert.ok(Number.isFinite(level))
+          if (i < usable) assert.ok(level > 0, hz + ' Hz lost band ' + i)
+          else assert.equal(level, 0, hz + ' Hz aliased band ' + i)
+        }
+      }
+      assert.deepEqual(Array.from(bank.levels.slice(-2)), [.5, .5])
+    }
+  }
+})
+
+test('analyzer history, hold and stereo peaks are invariant to uneven block boundaries', () => {
+  const signal = tone(1000, 4096)
+  const opposite = signal.map(v => -v)
+  for (const peak of [false, true]) {
+    const create = () => octaveBank(rate, [125, 1000, 8000], { ...prefs, peak, split: true, hold: .02 })
+    const whole = create(), blocked = create()
+    whole.process(signal, opposite)
+    let start = 0
+    for (const frames of [1, 63, 128, 7, 512, 17, 2048, 1320]) {
+      blocked.process(signal.subarray(start, start + frames), opposite.subarray(start, start + frames))
+      start += frames
+    }
+    assert.equal(start, signal.length)
+    assert.ok(whole.levels[1] > .5, 'opposite-polarity ears must not cancel in the analyzer')
+    assert.deepEqual(blocked.levels, whole.levels)
+    whole.process(undefined, undefined, 4096)
+    for (let i = 0; i < 32; i++) blocked.process(undefined, undefined, 128)
+    assert.deepEqual(blocked.levels, whole.levels)
+  }
+})

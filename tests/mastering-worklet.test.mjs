@@ -85,3 +85,31 @@ test('A short source excites the entire 20 Hz resonance, even after the input di
   const db = 20 * Math.log10(Math.hypot(real, imag))
   assert.ok(Math.abs(db - 24) < .005, db)
 })
+
+test('one channel can drop out and rejoin without losing its tail or contaminating the other ear', () => {
+  // Use the same signal as an uninterrupted control, replacing missing
+  // samples with explicit silence. A one-channel block must still advance
+  // the other ear's filter history for every high-rate phase.
+  for (const doubled of [false, true]) {
+    const sections = [
+      { type: 'peaking', hz: 83, gain: 18, q: 15 },
+      { type: 'highshelf', hz: 13500, gain: -7, q: .7 },
+    ].map(s => masterCoefficients(s, doubled ? 96000 : 48000))
+    const live = create(sections, doubled, 2)
+    const control = create(sections, doubled, 2)
+    const render = (processor, input, length) => {
+      const output = Array.from({ length: doubled ? 2 : 1 }, () => [new Float32Array(length), new Float32Array(length)])
+      assert.equal(processor.process([input], output), true)
+      return output
+    }
+    for (const [block, length] of [128, 64, 256, 128, 192].entries()) {
+      const left = Float32Array.from({ length }, (_, i) => .1 * Math.sin(.17 * i))
+      const right = new Float32Array(length)
+      if (!block || block === 4) right[3] = .4
+      const expected = render(control, [left, right], length)
+      const actual = render(live, block > 0 && block < 4 ? [left] : [left, right], length)
+      assert.deepEqual(actual, expected)
+      if (block === 2) assert.ok(actual[0][1].some(v => Math.abs(v) > 1e-5))
+    }
+  }
+})
