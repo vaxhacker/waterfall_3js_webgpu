@@ -1,7 +1,7 @@
-import { deviceControls, type VintageFX, type Boards } from './vintage-effects'
+import { deviceControls, type VintageBanks, type Boards } from './vintage-effects'
 import { vintageInsert } from './vintage-kernel'
 import { vintagePlan } from './vintage-filter'
-import type { Vintage, VintageRack } from './vintage-design'
+import { sameVintage, type Vintage } from './vintage-design'
 import { analogStage } from './analog'
 import type { AnalogState } from './analog-design'
 import { audioNodes } from './audio-nodes'
@@ -39,7 +39,7 @@ export type InsertStage = 'Source' | 'Channel' | RackEffect
 
 type Port = Binding | HoleKey | SpaceKey | VentKey | WarmKey | GateKey | 'audioLevel' | keyof TapeDesign | keyof ConverterDesign | ReverbKey |
   'audioTempo' | 'audioTapeAHeadBypass' | 'audioTapeBHeadBypass'
-export type InsertFrame = Partial<Record<Port, number> & AnalogState> & { effectChains?: EffectChains; vintageEQ?: VintageRack; vintageFX?: VintageFX }
+export type InsertFrame = Partial<Record<Port, number> & AnalogState & VintageBanks> & { effectChains?: EffectChains }
 
 // Bind parameter addresses once. Project into a small reusable object, never
 // copy the simulation frame. Old strips can supply just their original dials.
@@ -186,8 +186,9 @@ export function insertPath(
     const [power, wet] = deviceControls(name)
     const bypass = aux && name === 'Tape' ? tapeBypassKey : keys[power]
     const mix = wet && !(aux && name === 'Tape') ? keys[wet] : undefined
-    let last: Vintage | undefined,
-      level = 0
+    let last: Vintage | undefined
+    let plan: ReturnType<typeof vintagePlan> | undefined
+    let level = 0
     boards.push({
       name,
       unit,
@@ -203,7 +204,8 @@ export function insertPath(
           if (last) unit.silence()
           last = undefined
         } else if (last !== v || level !== loudness) {
-          unit.update({ plan: vintagePlan(v, ctx.sampleRate), loudness }, true)
+          if (!plan || !sameVintage(last, v)) plan = vintagePlan(v, ctx.sampleRate)
+          unit.update({ plan, loudness }, true)
           last = v
           level = loudness
           if (direct && unit.ready && before !== unit.ready) void unit.ready.then(route)

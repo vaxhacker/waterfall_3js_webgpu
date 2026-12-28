@@ -100,6 +100,7 @@ function unit(
     knob('core', 'Magnetics', 0, 100, 72, 1, '%'),
     knob('wear', 'Age', 0, 100, 12, 1, '%'),
     knob('spread', 'L/R drift', 0, 100, 0, 1, '%'),
+    dial('oversample', 'Oversample', [2, 4], 2, '×'),
   ])
   models.push({ id, name, family, paint, cap, guide, groups: all, dials: all.flatMap(([, ...d]) => d), example })
 }
@@ -432,6 +433,17 @@ export interface Vintage {
 export type VintageRack = Partial<Record<TrackId, Vintage>> | null
 export const starting = (u: Unit): Dials => Object.fromEntries(u.dials.map((d) => [d.key, d.start]))
 
+// The scene loader and A/B can supply fresh objects with the same dials.
+// Replacing a running circuit here would discard its stored energy.
+export function sameVintage(a: Vintage | undefined, b: Vintage | undefined) {
+  if (a === b) return true
+  if (!a || !b || a.id !== b.id || a.on !== b.on) return false
+  if (a.values === b.values) return true
+  for (const key in a.values) if (a.values[key] !== b.values[key]) return false
+  for (const key in b.values) if (!Object.hasOwn(a.values, key)) return false
+  return true
+}
+
 export function readVintage(raw: unknown): VintageRack {
   if (raw === null) return null
   const result: NonNullable<VintageRack> = {}
@@ -454,7 +466,7 @@ export function readVintage(raw: unknown): VintageRack {
     const values: Dials = {}
     for (const d of unit.dials) {
       const x =
-        ['bias', 'wear', 'core', 'spread'].includes(d.key) && !Object.hasOwn(v.values, d.key)
+        ['bias', 'wear', 'core', 'spread', 'oversample'].includes(d.key) && !Object.hasOwn(v.values, d.key)
           ? d.start
           : v.values[d.key]!
       if (!Number.isFinite(x) || x < d.min || x > d.max || (d.stops && !d.stops.includes(x))) throw bad()

@@ -1,4 +1,4 @@
-import type { Vintage, VintageRack } from './vintage-design'
+import { sameVintage, type Vintage, type VintageRack } from './vintage-design'
 import { vintagePlan } from './vintage-filter'
 import { vintageInsert } from './vintage-kernel'
 import { analogBands, analogKeys, analogModel, type AnalogState } from './analog-design'
@@ -32,7 +32,7 @@ export function analogStage(nodes: ReturnType<typeof audioNodes>, id: TrackId, s
   }
   function update(s: Partial<AnalogState> & { vintageEQ?: VintageRack }) {
     const eq = s.vintageEQ?.[id]
-    if (last !== eq) {
+    if (!sameVintage(last, eq)) {
       if (eq?.on) {
         if (!vintage) {
           vintage = vintageInsert(output)
@@ -43,8 +43,8 @@ export function analogStage(nodes: ReturnType<typeof audioNodes>, id: TrackId, s
         }
         vintage.update({ plan: vintagePlan(eq,ctx.sampleRate), loudness: 1 }, true)
       } else vintage?.silence()
-      last = eq
     }
+    last = eq
     const next = Math.round(s[keys.Model] ?? 0)
     const bass = s[keys.Low] ?? 0
     const body = s[keys.Mid] ?? 0

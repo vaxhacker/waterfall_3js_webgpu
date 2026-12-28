@@ -104,6 +104,8 @@ interface StripEffect<Frame extends object> {
   readings: number
   /** Whether these settings change the sound at all. */
   heard(frame: Frame): boolean
+  /** A live kernel can accept a smaller update. Startup always uses the full frame. */
+  message?(before: Readonly<Frame>, next: Readonly<Frame>): Partial<Frame>
   /** Keep working while a strip fades out. For an effect that holds sound
    * back, or the dry wire would let it out for that moment. */
   lasts?: boolean
@@ -223,6 +225,7 @@ export function stripWorklet<Frame extends object>(effect: StripEffect<Frame>) {
         cancelRelease = undefined
         on = true
         leaving = false
+        const message = node && effect.message?.(sent, frame)
         let changed = false
         for (const key in frame) {
           if (sent[key] === frame[key]) continue
@@ -230,7 +233,7 @@ export function stripWorklet<Frame extends object>(effect: StripEffect<Frame>) {
           changed = true
         }
         if (reading.state === 'idle' || (reading.state === 'unavailable' && !failure.lasts)) ready = load(++generation)
-        else if (node && changed) node.port.postMessage(sent)
+        else if (node && changed) node.port.postMessage(message ?? sent)
         sync()
       },
       /** A parallel return is fed past its effects. It must not get a second dry copy here. */

@@ -58,8 +58,7 @@ import { dyeDefaults, dye, type dyeFeeds } from './dye'
 import { flightControls } from './decompression'
 import { nappe } from './nappe'
 import { realFalls } from './real-falls'
-import type {VintageFX} from './vintage-effects'
-import type { VintageRack } from './vintage-design'
+import type { VintageBanks } from './vintage-effects'
 import type { Pattern } from './px24'
 import { placementSettings } from './moss'
 import { debrisSettings } from './debris-design'
@@ -176,6 +175,18 @@ const [originalAudio, pipeDefaults, spaceDefaults] = splitAudio({ ...audio, ...i
 const [originalAudioControls, pipeControls, spaceControls] = splitAudio({ ...dials, ...insertControls })
 const { resortReplace, ...poolDefaults } = resortDefaults
 const { resortReplace: replaceControl, ...poolControls } = resort.controls
+// Keep the extra return dial and the two board banks together after Octopus
+// and its saved metadata. Later groups must append without moving these keys.
+const afterOctopus = settingGroups.findIndex(group => group === octopusSettings) + 1
+const storedVintage = {
+  controls: { audioReturnEchoLoopTone: loopToneControl },
+  defaults: { audioReturnEchoLoopTone, vintageEQ: null, vintageFX: null },
+}
+const storedGroups = [
+  ...settingGroups.slice(0, afterOctopus),
+  storedVintage,
+  ...settingGroups.slice(afterOctopus),
+]
 // Extensions of older instruments follow the last group in their release.
 // Keep their saved positions when a later version adds another group.
 function orderedGroups<P extends 'controls' | 'defaults', T extends object, U extends object>(
@@ -184,14 +195,14 @@ function orderedGroups<P extends 'controls' | 'defaults', T extends object, U ex
   pipe: P extends 'controls' ? typeof pipeControls : typeof pipeDefaults,
   studio: U,
 ) {
-  const groups = settingGroups.map(group => {
+  const groups = storedGroups.map(group => {
     if (group === placementSettings) return { ...group[part], ...extra }
     if (group === slabGroup) return { ...group[part], ...pipe }
     if (group === debrisSettings) return { ...group[part], ...studio }
     if (part === 'defaults' && group === octopusSettings) return { ...group.defaults, octopus: emptyOctopus }
     return group[part]
   })
-  return Object.assign({}, ...groups) as (P extends 'controls' ? typeof groupControls : typeof groupDefaults & { octopus: Octopus }) & T & typeof pipe & U
+  return Object.assign({}, ...groups) as (P extends 'controls' ? typeof groupControls : typeof groupDefaults & { octopus: Octopus }) & T & typeof pipe & U & (typeof storedVintage)[P]
 }
 // The Sun columns dial belongs with the light controls in the UI. Its saved
 // position follows all 1.16 settings, including every Leaky Pipe insert.
@@ -1122,18 +1133,15 @@ export const controls = {
     bashMosh: ['Vector smear', 0, 1, .01, ''],
     audioBeatDevil: beatControl,
   } as const),
-  audioReturnEchoLoopTone: loopToneControl,
 } as const
 export type Parameter = keyof typeof controls
 export type RouteRange = { min: number; max: number; scale: number; curve: number }
 // A missing entry keeps the original combined detector. Lane assignments
 // survive a source change without binding the file to a particular device.
 export type ChainLane = 1 | 2 | 3 | SceneLane | GrainLane | DrumLane
-export type Settings = Record<Parameter, number> & Omit<typeof groupDefaults, Parameter> & GradeSettings &
+export type Settings = Record<Parameter, number> & Omit<typeof groupDefaults, Parameter> & GradeSettings & VintageBanks &
   Record<`shape${Channel}`, (typeof shapes)[number]> &
   Record<`${'sync' | 'loop' | 'envelope'}${Channel}`, boolean> & {
-    vintageEQ: VintageRack
-    vintageFX: VintageFX
     px24: Pattern | null
     effectChains: EffectChains
     octopus: Octopus
@@ -1360,9 +1368,6 @@ export const defaults: Settings = {
     px24: null,
     audioBeatDevil,
   }),
-  audioReturnEchoLoopTone,
-  vintageEQ: null,
-  vintageFX: null,
 }
 
 /** Every setting, in order. Listing the thousands of names again takes about

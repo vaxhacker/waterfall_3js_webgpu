@@ -1,10 +1,33 @@
 import { availableEffects, type RackEffect } from './effect-chains'
 import { channelIds, type TrackId } from './insert-design'
-import { readVintage, type Vintage } from './vintage-design'
+import { readVintage, sameVintage, type Vintage, type VintageRack } from './vintage-design'
 import { colorMix, colorPower, isColor } from './color-design'
 
 export type Boards = Partial<Record<RackEffect, Vintage>>
 export type VintageFX = Partial<Record<TrackId, Boards>> | null
+export type VintageBanks = { vintageEQ: VintageRack; vintageFX: VintageFX }
+
+// A/B checks the two scenes every frame. Stop at the first different
+// board and never serialize the whole mixer in that loop.
+function sameRows<T extends object>(
+  left: Record<string, T> | null,
+  right: Record<string, T> | null,
+  equal: (a: T, b: T) => boolean,
+) {
+  if (left === right) return true
+  if (!left || !right) return false
+  for (const name in left) {
+    const a = left[name],
+      b = right[name]
+    if (a !== b && (!a || !b || !equal(a, b))) return false
+  }
+  for (const name in right) if (!Object.hasOwn(left, name)) return false
+  return true
+}
+
+export const sameBoards = (a: Record<string, Vintage> | null, b: Record<string, Vintage> | null) =>
+  sameRows<Vintage>(a, b, sameVintage)
+export const sameVintageFX = (a: VintageFX, b: VintageFX) => sameRows<Boards>(a, b, sameBoards)
 
 export function readVintageFX(value: unknown): VintageFX {
   if (value === null) return null
