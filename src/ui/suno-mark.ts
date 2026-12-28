@@ -1,3 +1,4 @@
+import { appTitles } from '../app-titles'
 import { html, LitElement, svg } from 'lit'
 import styles from './styles/suno-mark.css'
 
@@ -6,7 +7,10 @@ class SunoMark extends LitElement {
   static override styles = styles
 
   protected override render() {
-    return html`<span role="img" aria-label="SunO)))">Sun
+    const title = appTitles.suno
+    // The illustration replaces the solar disc and waves at the end of the name.
+    if (!title.endsWith('O)))')) return html`<span>${title}</span>`
+    return html`<span role="img" aria-label=${title}>${title.slice(0, -4)}
       <svg viewBox="0 0 110 80" aria-hidden="true">
         <g transform="translate(38 40)">
           <g fill="#ef6226">

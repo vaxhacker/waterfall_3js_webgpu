@@ -145,7 +145,7 @@ world-icon { width: 100%; height: 58px; margin-bottom: 2px; }
   grid-auto-rows: 46px;
   column-gap: 26px;
   align-content: start;
-  overflow: hidden scroll;
+  overflow: hidden auto;
   scrollbar-width: auto;
   scrollbar-color: auto;
   overscroll-behavior: contain;
@@ -213,21 +213,34 @@ preset-picker::part(select) {
   box-shadow: inset 1.5px 1.5px var(--lit), inset -1.5px -1.5px var(--low), 0 0 0 1px var(--ink);
 }
 
-/* The scrollbar of the picture, arrows and all, where it can be styled. */
-.rows::-webkit-scrollbar { width: 25px; }
-.rows::-webkit-scrollbar-track { background: #77728a; box-shadow: inset 0 0 0 1px var(--ink), inset 4px 0 var(--face), inset 6px 2px #45414f; }
-.rows::-webkit-scrollbar-thumb, .rows::-webkit-scrollbar-button:is(:vertical:decrement:start, :vertical:increment:end) {
-  border: solid transparent;
-  border-width: 2px 2px 2px 6px;
-  background-color: var(--face);
-  background-clip: padding-box;
-  box-shadow: inset 6px 2px var(--low), inset -2px -2px var(--ink);
+/* Match the slider bevel. Explicit start/end buttons avoid doubled arrows. */
+.rows::-webkit-scrollbar { width: 18px; }
+.rows::-webkit-scrollbar-track {
+  background: #77728a;
+  box-shadow: inset 0 0 0 1px var(--ink), inset 2px 2px #45414f;
 }
-.rows::-webkit-scrollbar-thumb { min-height: 42px; background-image: repeating-linear-gradient(var(--low) 0 1px, var(--lit) 1px 2px, transparent 2px 5px); background-size: 9px 17px; background-position: center; background-repeat: no-repeat; }
-.rows::-webkit-scrollbar-button:is(:vertical:decrement:start, :vertical:increment:end) { display: block; height: 22px; background-repeat: no-repeat; background-position: center; background-size: 10px 8px; }
-.rows::-webkit-scrollbar-button:vertical:decrement:start { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 8'%3E%3Cpath d='M5 0l5 8H0z' fill='%235b566b'/%3E%3C/svg%3E"); }
-.rows::-webkit-scrollbar-button:vertical:increment:end { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 8'%3E%3Cpath d='M0 0h10L5 8z' fill='%235b566b'/%3E%3C/svg%3E"); }
-.rows::-webkit-scrollbar-button:is(:vertical:increment:start, :vertical:decrement:end) { display: none; }
+.rows::-webkit-scrollbar-thumb,
+.rows::-webkit-scrollbar-button {
+  border: 1px solid var(--ink);
+  background-color: var(--face);
+  background-position: center;
+  background-repeat: no-repeat;
+  box-shadow: inset 2px 2px var(--lit), inset -2px -2px var(--low);
+}
+.rows::-webkit-scrollbar-thumb {
+  min-height: 28px;
+  background-image: repeating-linear-gradient(var(--low) 0 1px, var(--lit) 1px 2px, transparent 2px 5px);
+  background-size: 8px 12px;
+}
+.rows::-webkit-scrollbar-button { display: none; height: 18px; background-size: 8px 6px; }
+.rows::-webkit-scrollbar-thumb:hover,
+.rows::-webkit-scrollbar-button:hover { background-color: #ccc8d6; }
+.rows::-webkit-scrollbar-thumb:active,
+.rows::-webkit-scrollbar-button:active { box-shadow: inset 2px 2px var(--low), inset -2px -2px var(--lit); }
+.rows::-webkit-scrollbar-button:vertical:decrement:start,
+.rows::-webkit-scrollbar-button:vertical:increment:end { display: block; }
+.rows::-webkit-scrollbar-button:vertical:decrement:start { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 6'%3E%3Cpath d='M4 0l4 6H0z' fill='%2324222c'/%3E%3C/svg%3E"); }
+.rows::-webkit-scrollbar-button:vertical:increment:end { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 6'%3E%3Cpath d='M0 0h8L4 6z' fill='%2324222c'/%3E%3C/svg%3E"); }
 
 footer { flex: none; height: 26px; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 1px 10px 0 9px; font-size: 13px; }
 maker-mark {
@@ -284,7 +297,6 @@ article[data-narrow] {
 [data-narrow] .shelf span { height: 25px; display: flex; align-items: center; justify-content: center; margin-bottom: 2px; }
 [data-narrow] .rows { height: clamp(100px, 100dvh - var(--world-top, 0px) - 480px, 190px); margin: 5px 4px 0; padding: 7px 9px 0; column-gap: 14px; grid-auto-rows: 45px; }
 [data-narrow] flow-slider::part(label) { font-size: 12.5px; letter-spacing: -.3px; }
-[data-narrow] .rows::-webkit-scrollbar { width: 23px; }
 [data-narrow] footer { height: 24px; font-size: 12px; }
 [data-narrow] maker-mark { --maker-size: 12px; }
 [data-narrow] .strip { gap: 6px; }

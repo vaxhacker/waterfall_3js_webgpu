@@ -1,4 +1,4 @@
-import { appBanks } from './app-banks'
+import { appBanks, extraBanks } from './app-banks'
 import { html } from 'lit'
 import { keyed } from 'lit/directives/keyed.js'
 import { repeat } from 'lit/directives/repeat.js'
@@ -109,7 +109,7 @@ export class Beamz extends SettingsPanel {
       ${this.strip('Outage & restart', fluorescentBank.groups[0].fields)}
       <section aria-label="Timing by row"><h2>Timing by row</h2>
         ${this.sliders('tubeSync', 'tubeDelay')}
-        <preset-picker instant compact subject="Circuit" .recipes=${fluorescentBank.recipes}
+        <preset-picker instant compact subject="Circuit" .bank=${extraBanks.beamz[0]}
           .settings=${this.settings} hint=${fluorescentBank.help}></preset-picker>
       </section>
     </div>`

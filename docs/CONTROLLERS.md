@@ -1,6 +1,6 @@
-# KEYBINDINGZZZZZ
+# KEYBINDINGZ
 
-Open **Apps → System → KEYBINDINGZZZZZ** or press **?** and choose **Edit keyboard and gamepad bindings**. With a gamepad, press and release a button to connect, center the sticks and press **Start**.
+Open **Apps → System → KEYBINDINGZ** or press **?** and choose **Edit keyboard and gamepad bindings**. With a gamepad, press and release a button to connect, center the sticks and press **Start**.
 
 ## Connect in Chrome
 
@@ -20,7 +20,7 @@ Try **R3**, the right stick click. Hold it until the three meters settle, then r
 
 During a [PATHFINDER flight](PATHFINDER.md#pilot-controls), the mirror follows your hands. Select RT to see **PATHFINDER · Climb** with the default pilot layout. The rows show the scene outputs for RT. They stay idle while you fly. Choose **Test** to try those settings safely. Release the buttons and center the sticks before returning to flight.
 
-In WaterfallLISP, enter `(embed "KEYBINDINGZZZZZ")` to see the same signals and edit the same layout in a panel. Both views share Test mode.
+In WaterfallLISP, enter `(embed "KEYBINDINGZ")` to see the same signals and edit the same layout in a panel. Both views share Test mode.
 
 ![The standard controller with three independent outputs on R3](studio/bindings-gamepad.png)
 
@@ -90,7 +90,7 @@ Choose **All routes** to filter the current layout by input or destination. Sele
 | X / Square | Freeze and orbit |
 | Y / Triangle | Hide or show the controls |
 | D-pad left / right | Previous / next scene |
-| Start | Open KEYBINDINGZZZZZ |
+| Start | Open KEYBINDINGZ |
 
 With one output, the graph plots the response from zero to full input. The dot follows the actual output through attack and release.
 
@@ -100,13 +100,15 @@ The picture follows the browser’s standard gamepad layout. Pads without a stan
 
 ## Keyboard
 
-Choose **Keyboard** to edit a key just like a gamepad button. Use **+ Learn** for keys missing from the drawing. Printable keys, Space, Shift, the arrows and Shift+C, Shift+P and Shift+R are supported. Bindings use the character produced by the current keyboard layout. Browser commands, typing, Tab, Escape and **?** keep their usual roles. Tour navigation, the Probe and focused controls keep their own keys. Click the waterfall to return keyboard focus there.
+Choose **Keyboard** to edit a key just like a gamepad button. Use **+ Learn** for keys missing from the drawing. You can bind printable keys, Space, Shift, the arrows, Shift+C, Shift+M, Shift+P and Shift+R. Bindings use the character produced by the current keyboard layout. Browser commands, typing, Tab, Escape and **?** keep their usual roles. Tour navigation, the Probe and focused controls keep their own keys. Click the waterfall to return keyboard focus there.
 
 ![Keyboard mirror showing two keys held together](studio/bindings-keyboard.png)
 
 ## Local preferences
 
 Bindings work with the app closed. The layout and dead zone stay in this browser, separately from scenes and recordings. Earlier single-output layouts load automatically. Existing slider bindings retain full-speed Adjust. No controller name is saved. If storage is unavailable, the editor reports session-only changes. If gamepad access is unavailable, try opening the simulator directly over HTTPS or localhost. Keyboard controls keep working.
+
+If the editor reports **Unreadable layout**, your saved controls stay untouched. Edits work for this session. To replace that layout and save again, select **Reset** and confirm **Restore defaults**. This resets both the keyboard and gamepad.
 
 ## Scripting a controller
 

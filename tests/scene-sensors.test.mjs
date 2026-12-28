@@ -14,6 +14,7 @@ const { outputFiles } = await build({
     resolveDir: process.cwd(),
   },
   bundle: true, write: false, format: 'esm', platform: 'node',
+  loader: { '.wgsl': 'text' },
 })
 const m = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 const near = (v, target, epsilon = 1e-6) => assert.ok(Math.abs(v - target) < epsilon, `${v} ≠ ${target}`)

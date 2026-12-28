@@ -149,6 +149,14 @@ export function forecastSample(s: Settings) {
   return frames.get(s)
 }
 
+// Both a scrub and a newly chosen cycle put the playhead at a specific
+// position without moving scene time. Save the shift on the dial's grid.
+export function stormOffset(time: number, period: number, position: number) {
+  const now = ((time % period) / period) * 100
+  const offset = (Math.min(position, 99.9) - now + 100) % 100
+  return Math.round(offset * 10) / 10
+}
+
 // Recipes specify public controls only. No uploads, sound activation or flashes.
 function pattern(weather: Settings['weather'], rain: number, wind: number, slant: number,
   mist: number, haze: number, rise: number, hold: number, clear: number, rest: number, offset: number,

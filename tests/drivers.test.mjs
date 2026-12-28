@@ -37,7 +37,10 @@ const { outputFiles } = await build({
     `,
   },
 })
-const m = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
+// Keep a failing assertion from printing the whole bundled app in every stack frame.
+const m = await import(
+  'data:text/javascript;base64,' + Buffer.from(`${outputFiles[0].text}\n//# sourceURL=drivers-app.mjs`).toString('base64')
+)
 
 const bare = { lfoClock: m.preset(0).lfoClock, routes: {}, routeAmounts: {}, routeRanges: {}, chainLanes: {} }
 /** Three stops with mist at 20, 80 and 40, and the flow at 2, 6 and 4. */

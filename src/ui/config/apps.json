@@ -1,0 +1,1212 @@
+{
+  "achievements": {
+    "words": "achievements trophies trophy medals awards badges unlock progress goals secrets lore collection rewards",
+    "glyph": "M7 3h10v7a5 5 0 0 1-10 0ZM7 5H3q0 5 4 6M17 5h4q0 5-4 6M12 15v4M7 21h10M9.5 19h5",
+    "tags": [
+      "system",
+      "achievements",
+      "progress"
+    ],
+    "use": "See what you have unlocked, read its lore and find what to try next.",
+    "lore": "The trophy case by the canteen, one shelf kept empty for floods."
+  },
+  "agate": {
+    "words": "euclidean rings rhythms percussion beats drums beat sequencer music",
+    "glyph": "M21 12a9 9 0 1 1-9-9m5 1 2 2M7 12a5 5 0 1 0 10 0m-5-2v4m-2-2h4",
+    "tags": [
+      "audio",
+      "rhythm",
+      "euclidean"
+    ],
+    "use": "Space beats around rings, then rotate the patterns against each other.",
+    "lore": "The stones in the lock gate tick as the wheel turns."
+  },
+  "altar": {
+    "words": "altar shrine ritual sigil seal star sculpture temple carving glyph standing stone gold pentagram statue satanic sabbath pagan wiccan santería santeria yemayá yemaya chacmool chac mool monolith slab 2001 candles offerings",
+    "glyph": "M2 20h20M4 17h16M5 17V9h14v8M3 9V5h18v4M7 5V3h10v2m-8 8 3-3 3 3-3 3Z",
+    "tags": [
+      "architecture",
+      "stone",
+      "light"
+    ],
+    "use": "Turn a sculpture, carve a glowing seal or shape a Monolith and light its edges.",
+    "lore": "The first rubbing came back blank. The second was still warm."
+  },
+  "apollo": {
+    "words": "apollo 11 apollo 8 genesis christmas eve 1968 anders lovell borman radio nasa flight communications archive houston moon lunar quindar mission chatter telemetry astronauts",
+    "glyph": "M4 6a10 10 0 0 0 14 14L4 6Zm7 7 5-5m-1-1a1 1 0 1 1 2 2 1 1 0 1 1-2-2M15 4a5 5 0 0 1 5 5m-6-8a9 9 0 0 1 9 9M8 19l-2 3h10",
+    "tags": [
+      "audio",
+      "samples",
+      "space"
+    ],
+    "use": "Scatter real mission recordings, radio calls and telemetry through the mix.",
+    "lore": "A patch cord from Mission Control reaches the pump house."
+  },
+  "bash": {
+    "words": "glitch video interference distortion corruption",
+    "glyph": "M2 5h17v4h-7l-4 5h9v5H2zM20 11h2m-2 5h2M4 9h3",
+    "tags": [
+      "video",
+      "glitch",
+      "retro"
+    ],
+    "use": "Bend the video signal with glitches, color splits and image offsets.",
+    "lore": "The switcher survived a lightning strike during a live broadcast."
+  },
+  "beamz": {
+    "words": "lighting beam key fill rim lamps strips fixtures studio backlit water backlighting haze fluorescent circuits mist flare dimmer color wheel temperature lights spotlight",
+    "glyph": "M2 6l4-4 5 5-4 4zM9 12l5 10m-2-13 10 5M11 11l9 9M15 2v4m-2-2h4M4 14v4m-2-2h4",
+    "tags": [
+      "light",
+      "lamps",
+      "waterfall"
+    ],
+    "use": "Aim the light fixtures and set their colors, spread and flicker.",
+    "lore": "Three waterproof lamps from the company night photography kit."
+  },
+  "beatdevil": {
+    "words": "beat devil rhythm duck ducking sidechain ghost wood pulse answer groove planet alchemy kick",
+    "glyph": "M12 2 20.7 17H3.3Z M12 22 20.7 7H3.3Z M4.5 12a7.5 7.5 0 1 0 15 0a7.5 7.5 0 1 0-15 0",
+    "tags": [
+      "audio",
+      "rhythm",
+      "ducking"
+    ],
+    "use": "Turn the dial to let a generated rhythm move the dry level of another strip. Salt turns it off.",
+    "lore": "The first model kept perfect time. The second knew when to get out of the way."
+  },
+  "bells": {
+    "words": "chime hammer campanology church tower music",
+    "glyph": "M4 17h16q-3-4-3-9a5 5 0 0 0-10 0q0 5-3 9Zm6 3q2 3 4 0M12 2v1",
+    "tags": [
+      "audio",
+      "percussion",
+      "bells"
+    ],
+    "use": "Set the hammer strikes and the ringing tone of the bells.",
+    "lore": "The bell tower kept its voice after the town went underwater."
+  },
+  "bindings": {
+    "words": "keybindings keyboard gamepad controller joystick buttons sticks shortcuts learn input routes mapping controls WF-88 mirror triggers response curves",
+    "glyph": "M6 6h12q3 0 4 9t-6 1H8q-7 8-6-1T6 6M5 11h5m-2.5-2.5v5M16 12h.1M18 10h.1",
+    "tags": [
+      "gamepad",
+      "keyboard",
+      "routes"
+    ],
+    "use": "Send a button, stick or key to several actions and sliders.",
+    "lore": "Spare key under the space bar."
+  },
+  "birds": {
+    "words": "chirps macaw calls parrots birdcall jungle toucan kiskadee owl lyrebird Legowelt",
+    "glyph": "M3 16q5 0 8-7 2-6 7-3l4 2-4 1q0 10-11 10H3l4-3m7-4-4 3m6-8h.1",
+    "tags": [
+      "audio",
+      "nature",
+      "birds"
+    ],
+    "use": "Choose a jungle birdcall or a synth phrase and hear it answered across the falls.",
+    "lore": "The aviary has an answering service run by a macaw."
+  },
+  "boulder": {
+    "words": "boulder bouncer bounce rocks rock stone boulders obstacle object place base pool collision impact strike pile",
+    "glyph": "M2 20l3-8 5-3 4 4 3-2 5 9zM10 9l1 6 3-2M12 1v5m4-4-1 5M8 2l1 4",
+    "tags": [
+      "rocks",
+      "water",
+      "impact"
+    ],
+    "use": "Drag up to eight boulders to the foot of the falls. Each finds its place, and neighbors step aside.",
+    "lore": "The survey crew chalked a cross on every stone the river had moved by morning."
+  },
+  "brin": {
+    "words": "ambient generative overlapping sustained drone scales harmonic drift glass bows piano felt meditation relaxing calm sleep music",
+    "glyph": "M3 17a9 9 0 0 1 18 0M7 17a5 5 0 0 1 10 0M3 20h18M13 5a2 2 0 1 1-4 0a2 2 0 1 1 4 0",
+    "tags": [
+      "audio",
+      "ambient",
+      "melody"
+    ],
+    "use": "Layer slowly overlapping notes of felt piano, bowed tones and glass.",
+    "lore": "The conservatory opens for a single concert lasting all afternoon."
+  },
+  "caldera": {
+    "words": "magma lava molten rock eruption hot basalt heat cooling front crust plates fissures fracture volcanic fire volcano",
+    "glyph": "M2 21l7-13h6l7 13H2zm5 0 4-9 2 6 1-4 3 7M12 5V2M6 4l2 2m8 0 2-2",
+    "tags": [
+      "liquid",
+      "magma",
+      "heat"
+    ],
+    "use": "Adjust the lava flow, cooling crust and glowing cracks.",
+    "lore": "The thermometer came back from the crater as a bead of glass."
+  },
+  "campfire": {
+    "words": "camp campfire scouting scout bonfire wood campsite visual fireplace embers warmth flames relight douse quench sparks smoke steam",
+    "glyph": "M3 21l18-5M3 16l18 5M12 2C13 7 8 7 8 11c-1-1-2-2-2-4-3 5 0 8 6 8s8-5 4-10c0 3-1 4-2 4 0-3-1-5-2-7Z",
+    "tags": [
+      "nature",
+      "fire",
+      "light"
+    ],
+    "use": "Set the fire, shape the flames and tune the sparks, smoke and steam.",
+    "lore": "Troop 32 earned its last badge drying socks in the spray."
+  },
+  "carrier": {
+    "words": "carrier tone frequencies divine moment meditation hypnotic music",
+    "glyph": "M2 13c5-21 4 21 10 0s6 21 10 0M3 6h3m12 12h3",
+    "tags": [
+      "audio",
+      "drone",
+      "tone"
+    ],
+    "use": "Shape the carrier tones and their spacing with the flower.",
+    "lore": "A pressed flower in the logbook started vibrating at dawn."
+  },
+  "chant": {
+    "words": "chant vowel voice throat vocals singing monks meditation music",
+    "glyph": "M8 10V7a4 4 0 0 1 8 0v3a4 4 0 0 1-8 0ZM5 10a7 7 0 0 0 14 0m-7 7v4m-4 0h8",
+    "tags": [
+      "audio",
+      "voice",
+      "drone"
+    ],
+    "use": "Drag across the waterfall or lips to change the vowel. Drag up or down to transpose.",
+    "lore": "The water tower learned one word and held it all winter."
+  },
+  "choir": {
+    "words": "voices chorus vowel vocals singing singers church music",
+    "glyph": "M3 15V9a3 3 0 0 1 6 0v6m6 0V9a3 3 0 0 1 6 0v6M9 9V6a3 3 0 0 1 6 0v3m-4 10h2M6 18h.1m12 0h.1",
+    "tags": [
+      "audio",
+      "voice",
+      "harmony"
+    ],
+    "use": "Blend synthetic voices and adjust their vowels and width.",
+    "lore": "Every arch in the old mill sings a different part."
+  },
+  "chroma": {
+    "words": "dye tracer tracers flow prints pigment ink marbling stream pulse river source print paint",
+    "glyph": "M12 2C9 7 4 11 4 15a8 8 0 0 0 16 0c0-4-5-8-8-13ZM5 12q3-3 7 0t7 0M4 16q3-3 8 0t8 0M7 20q2-3 6-1t6 0",
+    "tags": [
+      "water",
+      "color",
+      "dye"
+    ],
+    "use": "Trace the current with pulses of colored dye and tune their spread.",
+    "lore": "A single spot of ink mapped the caves under the spillway."
+  },
+  "city": {
+    "words": "midnight neon city ambient synthwave wet streets asphalt cars traffic tires spray sirens chords skyline night",
+    "glyph": "M2 17V9h5v8m0-9V5h5v12m0-6h5v6m0-11h4v11M3 20h7m3 0h8M9 5V2m10 4V4",
+    "tags": [
+      "audio",
+      "ambient",
+      "city"
+    ],
+    "use": "Mix passing cars, wet streets and distant city sounds.",
+    "lore": "The last bus crosses the spillway at 2:15 every morning."
+  },
+  "cliffz": {
+    "words": "cliffs rock formation height width bank banks walls fault tilt strata frequency geology terrain seed stone layers minerals crystals scale tide line glint efflorescence deposits",
+    "glyph": "M2 21V7l4-3 4 1-2 7 2 2-1 7H2Zm20 0V3l-5 1-2 6 2 4-3 7h8ZM2 10l7-2m-7 8 7-2m7-6 6-2m-6 10 6-2",
+    "tags": [
+      "rocks",
+      "terrain",
+      "minerals"
+    ],
+    "use": "Drag the cliff tops and rock face to shape both banks. Set the tide line for mineral deposits.",
+    "lore": "The geologist sketched the tower on the right before the survey party crossed the river."
+  },
+  "color": {
+    "words": "kolors color colors colour grading palette tints hue eq materials wax crayon crayons tone curves paint brightness contrast saturation",
+    "glyph": "M12 2a10 10 0 1 0 9.8 12q.4-2-2-2h-5q-3 0-2-3l2-5q1-2-2.8-2ZM7 8h.2M6 13h.2M9 17h.2M15 18h.2",
+    "tags": [
+      "image",
+      "color",
+      "grading"
+    ],
+    "use": "Balance color bands, tint materials and adjust the overall grade.",
+    "lore": "The lab kept its first sunset in a tin of wax crayons."
+  },
+  "crickets": {
+    "words": "insects field calls nocturnal japanese night",
+    "glyph": "M4 18 8 8l8 9-5-3H5m7 0 6-6 4 3m-4-3 2-5M6 4l13 13m-8-2-2 5",
+    "tags": [
+      "audio",
+      "nature",
+      "insects"
+    ],
+    "use": "Build a night chorus of cricket calls and vary its rhythm.",
+    "lore": "A little reed cage hangs in the open window of the station."
+  },
+  "darkroom": {
+    "words": "camera film grain print photo vintage analog filters black white monochrome exposure contrast",
+    "glyph": "M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M8 4l5 8m6-6-6 10m7-1H9m6 5L9 10M4 17l6-10M4 9h10",
+    "tags": [
+      "image",
+      "film",
+      "grain"
+    ],
+    "use": "Pick a film stock and blend its color response and grain into the image.",
+    "lore": "Leave the negatives to dry above the red lamp."
+  },
+  "debris": {
+    "words": "floating debris materials logs branches leaves driftwood crates trash litter storm surge autumn flood current release map collision flotation drag",
+    "glyph": "M2 16q2.5-2.5 5 0t5 0 5 0 5 0M2 20q2.5-2.5 5 0t5 0 5 0 5 0M4 9l12-5q4-1 5 5l-12 5M4 9c-2 2 2 7 5 5s-2-7-5-5Z",
+    "tags": [
+      "water",
+      "debris",
+      "current"
+    ],
+    "use": "Place outlets on the chart. Watch driftwood, leaves or litter wash onto the banks.",
+    "lore": "The river keeps a careful inventory of what the woods let go."
+  },
+  "demo": {
+    "words": "demoscene demo effect tunnel kaleidoscope copper bars liquid glass radial folds phase speed display psychedelic trippy",
+    "glyph": "M2 4h20v15H2zM5 8h4l4 4-4 4H5m9 0h5M5 2v2m14-2v2",
+    "tags": [
+      "video",
+      "demoscene",
+      "retro"
+    ],
+    "use": "Mix demoscene effects into the picture and control their reach by material.",
+    "lore": "The whole show once fit on a floppy in the operator’s jacket."
+  },
+  "designer": {
+    "words": "waterfall designer waterway entrance intake arch spillway floodgate tunnel shape ribbons flow laminar spray lip designer edit lip rocks rapids whitewater shelf chute lip foam direction nozzle burst sputter pulse trigger width height size wider taller",
+    "glyph": "M2 4h15l4 4v12M3 8h12l2 2v9M3 12h7l3 2v5M2 19h8M9 4v8m5-8v4M3 4v8",
+    "tags": [
+      "water",
+      "shape",
+      "spray"
+    ],
+    "use": "Shape the lip, split the curtain into ribbons and watch the survey drawing respond.",
+    "lore": "A damp blueprint from the first Waterfall Co. proving ground."
+  },
+  "didgeridoo": {
+    "words": "drone wind mouth tube australian music",
+    "glyph": "M19 2 8 10l-6 2 6 9 4-7 10-9zM8 10l4 4m3-8 3 3",
+    "tags": [
+      "audio",
+      "drone",
+      "breath"
+    ],
+    "use": "Shape a sustained wind tone with mouth position, breath and accents.",
+    "lore": "The low pipe makes ripples in a cup of tea."
+  },
+  "ditto": {
+    "words": "ditto notepad notes comment text editor write document preset",
+    "glyph": "M4 2h12l4 4v16H4zM15 2v6h5M8 11h8M8 15h8M8 19h5",
+    "tags": [
+      "system",
+      "notes",
+      "scene"
+    ],
+    "use": "Write a note for the current scene and keep it in this browser.",
+    "lore": "The company stationery still bears a faint ring from a coffee mug."
+  },
+  "drone": {
+    "words": "pads ambient chord sustained meditation relaxing calm sleep music",
+    "glyph": "M2 9q5-7 10 0t10 0M2 13q5-7 10 0t10 0M2 17q5-7 10 0t10 0",
+    "tags": [
+      "audio",
+      "drone",
+      "ambient"
+    ],
+    "use": "Build a sustained harmonic bed and shape its movement.",
+    "lore": "A deep note runs underneath the valley from bank to bank."
+  },
+  "droplets": {
+    "words": "spray drops water shape",
+    "glyph": "M13 2C10 7 5 12 5 15a7 7 0 0 0 14 0c0-4-4-7-6-13ZM8 15q0 3 3 4",
+    "tags": [
+      "water",
+      "shape",
+      "spray"
+    ],
+    "use": "Drag the drop profile to change its taper, bend and waist.",
+    "lore": "One drop held still under the glass at the falls."
+  },
+  "drums": {
+    "words": "breakbeat pattern percussion kit drums drum machine beat beats sequencer techno electronic music",
+    "glyph": "M2 9h20v10H2zM3 9l4 10 5-10 5 10 4-10M4 3l6 4m10-4-6 4",
+    "tags": [
+      "audio",
+      "rhythm",
+      "drums"
+    ],
+    "use": "Program a percussion pattern and shape the sound and weight of each hit.",
+    "lore": "The maintenance crew played the toolbox through lunch."
+  },
+  "dryft": {
+    "words": "drift dryft cathedral light ether vat particles fog mist haze ash embers cinders pollen fireflies insects gnats glitter flakes motes dust atmosphere vapor vapour plume etherite smoke dusty foggy",
+    "glyph": "M8 2h8M9 2v3Q4 8 4 13v8h16v-8q0-5-5-8V2M7 17q2.5-2.5 5 0t5 0M8 13h.1m4-3h.1m3 3h.1",
+    "tags": [
+      "nature",
+      "fog",
+      "particles"
+    ],
+    "use": "Mix fog, mist, ash, embers, pollen, fireflies and glitter in the ether vat.",
+    "lore": "Bottled at the falls. The label says to keep the stopper in on windy days."
+  },
+  "encascada": {
+    "words": "encascada encyclopedia encyclopaedia reference book articles waterfalls falls lava magma volcanoes facts atlas world map timeline diagrams waterfall calculator hydraulics discharge trajectory physics geology history learn education study niagara wiki",
+    "glyph": "M12 6q-4-3-9-1v14q5-2 9 1q4-3 9-1V5q-5-2-9 1zM12 6v14M6 9h3m-3 4h3m6-5v8m3-8v8",
+    "tags": [
+      "educational",
+      "encyclopedia",
+      "nature"
+    ],
+    "use": "Look up waterfalls and lava flows, try the diagrams and open the waterfall calculator.",
+    "lore": "Volume W is the only one in the company library with water damage."
+  },
+  "events": {
+    "words": "event viewer log console errors warnings messages events debug diagnostics crash",
+    "glyph": "M4 2h16v20H4zM8 7h.1M11 7h6M8 12h.1M11 12h6M8 17h.1M11 17h6",
+    "tags": [
+      "system",
+      "log",
+      "errors"
+    ],
+    "use": "Read what the app did, what went wrong and when, and copy it for a bug report.",
+    "lore": "The gatehouse ledger has a coffee ring on every page but one."
+  },
+  "falls": {
+    "words": "water waterfall spray roar splash white noise relaxing calm sleep",
+    "glyph": "M2 5h9q6 0 6 6v6M2 9h8q3 0 3 4v3M4 13h5v3m-6 4q3-3 6-1t6 0 6 0",
+    "tags": [
+      "audio",
+      "water",
+      "nature"
+    ],
+    "use": "Mix the roar of falling water with the finer sound of spray.",
+    "lore": "The first take soaked both microphones."
+  },
+  "fathomz": {
+    "words": "sea creatures creature seacreature sea life ocean marine animals fish reef school shoal goldfish manta ray rays stingray jellyfish jelly jellies moon jellies aquarium tank underwater swim pool pond",
+    "glyph": "M3 12q7-8 14 0q-7 8-14 0M17 12l4-4v8zM7 11h.1M12 9q2 3 0 6",
+    "tags": [
+      "nature",
+      "animals",
+      "water"
+    ],
+    "use": "Let reef fish, manta rays and moon jellies swim in the pool, at your depth, speed and colors.",
+    "lore": "A stamp album from the pump room. Nothing in it should fit through the intake."
+  },
+  "field": {
+    "words": "field recorder recording sample ambience nature quad quadraphonic quadphonic birdsong streams thunder insects ambisonic",
+    "glyph": "M6 9h12v12H6zM8 9 4 5l2-2 5 6m2 0 5-6 2 2-4 4M9 13h6m-5 4h.1m4 0h.1",
+    "tags": [
+      "audio",
+      "microphones",
+      "nature"
+    ],
+    "use": "Pick a recording, move the microphones and listen from the pool or crest.",
+    "lore": "A reel of river sounds from a suitcase found in the reeds."
+  },
+  "fire": {
+    "words": "firesound crackle audio flame embers logs combustion",
+    "glyph": "M11 2q2 6-4 10l-1-4Q-2 20 12 22q12-1 7-14l-2 3q0-6-6-9Zm0 19q-3-4 2-7 3 5-1 7",
+    "tags": [
+      "audio",
+      "fire",
+      "nature"
+    ],
+    "use": "Shape the crackle and low roar of the fire in the soundtrack.",
+    "lore": "A small tape reel marked “Embers, side B.”"
+  },
+  "flood": {
+    "words": "flood memory pool rise high water tide mark wet rock stain moss drying drawdown soak surge shore waterline",
+    "glyph": "M2 8h20M5 8V4M19 8V4M2 13q2.5-2 5 0t5 0t5 0t5 0M2 18q2.5-2 5 0t5 0t5 0t5 0M12 2v4M10 4l2-2 2 2",
+    "tags": [
+      "water",
+      "pool",
+      "rock"
+    ],
+    "use": "Raise the pool in slow floods, then watch the wet rock dry and the moss come up.",
+    "lore": "Every stone here knows how high it got."
+  },
+  "foam": {
+    "words": "foam bubbles suds soap froth lather raft pool film drainage lace rafts shore",
+    "glyph": "M2 17h20M7 17a4 4 0 1 1 .1 0M15 17a5 5 0 1 1 .1 0M11 8a2.500 2.500 0 1 1 .1 0M18 5h.1M4 21h16",
+    "tags": [
+      "water",
+      "foam",
+      "pool"
+    ],
+    "use": "Blow bigger bubbles, stretch the raft and watch it drain, pop and drift away.",
+    "lore": "The company sold the plunge pool by the box until somebody asked what was in it."
+  },
+  "forecast": {
+    "words": "weather storms rain hail snow blizzard drizzle crosswind gusts precipitation wetness mist lightning thunderstorm wind windy clouds winter",
+    "glyph": "M6 16a4 4 0 0 1 0-8 6 6 0 0 1 11.8 1A3.5 3.5 0 0 1 18 16H6ZM9 18l-1 3m5-3-1 3m5-3-1 3",
+    "tags": [
+      "sky",
+      "weather",
+      "rain"
+    ],
+    "use": "Choose a weather pattern and set the timing and strength of passing storms.",
+    "lore": "Your local forecast, broadcast from a blue room above the falls."
+  },
+  "frondz": {
+    "words": "palm palms palm trees coconut coconuts royal fan date jungle fronds leaves tropical beach island grove hurricane",
+    "glyph": "M11 22q-1-7 2-13M13 9Q9 3 3 7q6-1 10 2M13 9q-5 0-7 6 3-4 7-6M13 9q0-6 6-6-4 2-6 6M13 9q6-3 9 3-4-3-9-3M13 9q4 2 3 7-1-4-3-7M7 22h9",
+    "tags": [
+      "nature",
+      "trees",
+      "wind"
+    ],
+    "use": "Plant six kinds of palm by the water, shape their crowns and send wind through them.",
+    "lore": "A postcard of the falls with a palm on it. There were no palms there then."
+  },
+  "gallium": {
+    "words": "metal mercury molten liquid chrome silver specular gloss reflection mirror roughness surface tension beads necks drops",
+    "glyph": "M12 2C10 6 4 10 4 15a8 7 0 0 0 16 0C20 10 14 6 12 2ZM8 15q0-2 2-4M10 19q5 2 7-2",
+    "tags": [
+      "liquid",
+      "metal",
+      "reflection"
+    ],
+    "use": "Shape the silver stream and adjust how sharply its surface reflects the scene.",
+    "lore": "A mirror slipped out of its frame and made it to the river."
+  },
+  "grains": {
+    "words": "granular synthesis particles sample",
+    "glyph": "M2 12h.5M6 8v8m4-13v18m4-14v10m4-8v6m3-3h.5",
+    "tags": [
+      "audio",
+      "samples",
+      "granular"
+    ],
+    "use": "Turn tiny slices of sound into a moving cloud of grains.",
+    "lore": "A flour mill for sound, right down to the dust on the floor."
+  },
+  "grip": {
+    "words": "grip hand griphand camera motion path travel framing entrance drift orbit crane dolly roll starting view waterline underwater dive bubbles wet lens drip muffle pan fly flyover animation",
+    "glyph": "M2 6h13v9H2zM15 9l6-3v9l-6-3M8 15v3l-4 4m4-4 4 4M4 3h8M1 10h4",
+    "tags": [
+      "camera",
+      "motion",
+      "orbit"
+    ],
+    "use": "Set a camera move, from a slow drift to a sweeping pass over the lip.",
+    "lore": "Cable car No. 2 came back with a camera in place of its seats."
+  },
+  "growroom": {
+    "words": "vegetation greenhouse foliage plants hemp fan leaf leaves grass shrubs forest garden cannabis bank trees weed",
+    "glyph": "M12 22v-5M12 17Q3 20 1 13q5 0 8 2Q3 10 4 5q6 4 7 9Q8 6 12 1q4 5 1 13 1-5 7-9 1 5-5 10 3-2 8-2-2 7-11 4Z",
+    "tags": [
+      "nature",
+      "plants",
+      "growth"
+    ],
+    "use": "Plant the banks, set the canopy and train vines up the scenery.",
+    "lore": "A seed lodged in a drainpipe. By May the greenhouse had moved outside."
+  },
+  "hall": {
+    "words": "architecture rooms liminal hallway backrooms buildings indoors",
+    "glyph": "M3 21V3h18v18M3 3l6 5h6l6-5M3 21l6-5h6l6 5M9 8v8m6-8v8",
+    "tags": [
+      "architecture",
+      "liminal",
+      "light"
+    ],
+    "use": "Arrange corridors, openings and lights around the water.",
+    "lore": "The directory lists a pool between floors six and seven."
+  },
+  "headworks": {
+    "words": "headworks dam gate sluice spillway reservoir head weir discharge flow hydrograph level basin pool water control drainage",
+    "glyph": "M2 4h20M4 4v11M20 4v11M12 2v6M7 8h10v5H7zM2 17q2-2 5 0t5 0t5 0t5 0M2 21q2-2 5 0t5 0t5 0t5 0",
+    "tags": [
+      "water",
+      "river",
+      "flow"
+    ],
+    "use": "Set the water supply, move the gate and follow the surge downstream.",
+    "lore": "The night shift at Sluice No. 4 kept a pencil mark for every flood."
+  },
+  "history": {
+    "words": "history undo redo steps versions branches back commands changes log timeline revert",
+    "glyph": "M3 4v5h5M3.6 8.6a9 9 0 1 1-.5 4.6M12 7v5l4 2",
+    "tags": [
+      "system",
+      "undo",
+      "versions"
+    ],
+    "use": "Read every change you have made, go back to any of them and return to what you undid.",
+    "lore": "The night shift logs each turn of the wheel, including the ones it takes back."
+  },
+  "hush": {
+    "words": "deer buck stag hart doe hind fawn calf antlers velvet herd whitetail white-tailed red fallow roe animals wildlife watchfulness bank",
+    "glyph": "M9 12.5Q9 10 12 10t3 2.5l-1.3 7Q12 21 10.3 19.5ZM9 12.5 4.5 11Q5.5 14 9.2 14M15 12.5l4.5-1.5q-1 3-4.7 3M10.5 10Q6 8.5 6.5 3M8 7.3 9.5 4M13.5 10Q18 8.5 17.5 3M16 7.3 14.5 4",
+    "tags": [
+      "nature",
+      "animals",
+      "deer"
+    ],
+    "use": "Place deer on the map and choose a pose for each one.",
+    "lore": "The night guard logged footsteps in the shallows. Four sets, all in pairs."
+  },
+  "hydro": {
+    "words": "hydrodynamics current stream flow field streamlines whirlpool whirl vortex eddy eddies maelstrom drain swirl spiral funnel circulation turbulence tide chart",
+    "glyph": "M12 12.5a1.5 1.5 0 1 0-1.5-1.5 4 4 0 1 0 4-3.5 6.5 6.5 0 1 0 5 6M2 5q4-3 8 0M14 21q4 2 8-1",
+    "tags": [
+      "water",
+      "current",
+      "whirlpool"
+    ],
+    "use": "Steer the current in the pool and spin a whirlpool into it on a moving chart.",
+    "lore": "A tide table for a pool that has no tide. Somebody has kept it up to date."
+  },
+  "icicle": {
+    "words": "icicle ice frozen waterfall freeze winter cold frost thaw melt glacier snow",
+    "glyph": "M2 4h20M4 4l2 9 2-9M9 4l3 17 3-17M16 4l2 7 2-7",
+    "tags": [
+      "water",
+      "ice",
+      "winter"
+    ],
+    "use": "Freeze the falls from the banks inward, then lengthen and thicken the icicles.",
+    "lore": "The key to the ice house has hung from the same icicle since March."
+  },
+  "infinity": {
+    "words": "infinity big bud downtempo atmospheric drum and bass dnb breakbeat loops sampler drums beat beats music",
+    "glyph": "M12 12C7 4 2 6 2 12S7 20 12 12 22 4 22 12 17 20 12 12Z",
+    "tags": [
+      "audio",
+      "rhythm",
+      "breaks"
+    ],
+    "use": "Loop a break, choose its starting slice and settle it into the pulse.",
+    "lore": "Two loops on a cassette with a handwritten infinity sign."
+  },
+  "input": {
+    "words": "input sidechain side chain microphone mic tab file audio in source detector compressor response automation reactive",
+    "glyph": "M2 12h4l2-6 4 12 2-6h6m-3-3 3 3-3 3M22 3v18",
+    "tags": [
+      "audio",
+      "sidechain",
+      "mic"
+    ],
+    "use": "Move sliders with a tab, file, mic or the Mixer. Press O to open it.",
+    "lore": "One socket in the wall is labeled “the outside.”"
+  },
+  "interface": {
+    "words": "window theme glass appearance desktop display properties user interface opacity font lettering tooltips amiga atari st windows macintosh dark light mode skins preferences options look",
+    "glyph": "M2 4h20v16H2zM2 9h20M5 6.5h1m2 0h1m-3 6h11m-11 4h11M9 11v3m4 1v3",
+    "tags": [
+      "system",
+      "theme",
+      "desktop"
+    ],
+    "use": "Choose a desktop style and tune window colors and transparency.",
+    "lore": "The computer museum left the machines plugged in."
+  },
+  "julia": {
+    "words": "julia fractal detail constant mandelbrot burning ship orbit trap cubic contour refraction complex plane ridges psychedelic trippy",
+    "glyph": "M12 2c11 1 12 16 2 17-6 1-10-8-4-10 4-2 7 4 3 5M11 22C1 21-2 9 7 5m-1 7c1-7 11-8 13-2",
+    "tags": [
+      "video",
+      "fractal",
+      "math"
+    ],
+    "use": "Drag through a fractal and adjust how it bends the scene.",
+    "lore": "The survey team found the same valley inside every contour."
+  },
+  "leakypipe": {
+    "words": "leaky pipe drip droplets plink splash tap faucet water plumbing bubbles",
+    "glyph": "M2 7h7V4H6m3 0h3M2 12h12v2h6v-3a4 4 0 0 0-4-4H9m8 9c-1 2-2 2-2 4a2 2 0 0 0 4 0c0-2-1-2-2-4Z",
+    "tags": [
+      "audio",
+      "water",
+      "drips"
+    ],
+    "use": "Open the valve for an uneven drip, or set the rate to zero and tap out drops by hand.",
+    "lore": "Maintenance came by on Tuesday. We asked them to leave it."
+  },
+  "lens": {
+    "words": "camera lens bokeh iris aperture f stop autofocus auto focus follow waterfall pick macro prime optical blur zoom depth field exposure shutter",
+    "glyph": "M2 6h20v14H2zM7 6l2-3h6l2 3M17 13a5 5 0 1 1-10 0 5 5 0 0 1 10 0M10 13a2 2 0 0 1 2-2M19 9h.5",
+    "tags": [
+      "camera",
+      "focus",
+      "optics"
+    ],
+    "use": "Choose a lens, set the aperture and bring a plane of the scene into focus.",
+    "lore": "The lens case still smells of leather and wet stone."
+  },
+  "lfo": {
+    "words": "oscillator low frequency eurorack designer modular patch modulation envelope adsr waveform mappings tempo sync automation automate wobble random animate",
+    "glyph": "M2 12c3-13 7-13 10 0s7 13 10 0M2 3h5m10 18h5M4 16v5h5M15 3h5v5",
+    "tags": [
+      "modulation",
+      "motion",
+      "rhythm"
+    ],
+    "use": "Shape four oscillators and their envelopes to move assigned controls over time.",
+    "lore": "Four clocks on the same wall. None of them agree."
+  },
+  "liquid": {
+    "words": "liquid mixer blend mixing water oil rainbow film iridescence slick prism storm petrol blue ratio marbling viscosity density fluidity refraction surface tension",
+    "glyph": "M12 21S2 15 2 8.7a5.3 5.3 0 0 1 10-2.5 5.3 5.3 0 0 1 10 2.5C22 15 12 21 12 21ZM3 11q3-3 9 0t9 0M8 8h.2",
+    "tags": [
+      "water",
+      "liquid",
+      "mix"
+    ],
+    "use": "Blend liquids and tune their viscosity, surface tension and sheen.",
+    "lore": "Four bottles from the lab. The fifth ate through the shelf."
+  },
+  "lisp": {
+    "words": "waterfalllisp lisp repl command line cli console terminal prompt shell script scripting programming code clisp commands",
+    "glyph": "M9 3C4 7 4 17 9 21M15 3c5 4 5 14 0 18M12 8v8",
+    "tags": [
+      "system",
+      "terminal",
+      "programming"
+    ],
+    "use": "Type a line of Lisp to change settings, load scenes and write your own commands.",
+    "lore": "The gatehouse terminal has answered in parentheses since before the bridge."
+  },
+  "metal": {
+    "words": "industrial noise steel impacts",
+    "glyph": "M5 4h14l-4 5v6l4 5H5l4-5V9zM9 9h6m-6 6h6",
+    "tags": [
+      "audio",
+      "metal",
+      "noise"
+    ],
+    "use": "Layer industrial noise and tune the metallic texture.",
+    "lore": "An empty foundry with one machine still running."
+  },
+  "mixer": {
+    "words": "channel mixer desk console master fader volume pan mute solo sends returns echo reverb eq strips equalizer loud quiet",
+    "glyph": "M5 3v18m7-18v18m7-18v18M2.5 8h5v3h-5zM9.5 14h5v3h-5zM16.5 6h5v3h-5z",
+    "tags": [
+      "audio",
+      "mix",
+      "effects"
+    ],
+    "use": "Balance every channel, shape its tone and send it to Echo and Reverb. Press M or L to open it.",
+    "lore": "The desk came from a river ferry. The faders still know the crossing."
+  },
+  "moonbeamz": {
+    "words": "moonbeams moonlight moonbow lunar optics silver glint reflection moonlit mist corona night telescope rainbow lights",
+    "glyph": "M13 2a8 8 0 1 0 6 12A7 7 0 0 1 13 2ZM15 15l5 7M11 17l2 5M6 16l-2 6",
+    "tags": [
+      "sky",
+      "light",
+      "moon"
+    ],
+    "use": "Shape moonlight on the water, shafts in the mist, a lunar ring and the moonbow.",
+    "lore": "Returned from the far side with a film canister nobody had loaded."
+  },
+  "mudd": {
+    "words": "mr mister mudd mud muds boil boils boiling bubble bubbles bubbling vent vents geothermal hot spring springs mudpot mud pot paint pot fumarole steam vapor heat temperature clay mineral minerals bath thermal",
+    "glyph": "M2 19h20M4 19q0-8 6-8t6 8M14.500 13q1-2 3-2 4 0 4 8M8 8q-1.500-1.500 0-3t0-3M13 8q-1.500-1.500 0-3t0-3",
+    "tags": [
+      "mud",
+      "boiling",
+      "vents"
+    ],
+    "use": "Bring the pool to a boil, move its vents and shape the bubbles.",
+    "lore": "A kitchen timer from the canteen, set to nine hours. The porridge was never collected."
+  },
+  "octopus": {
+    "words": "meta device macro controller parameter router link fan out automation one to many eight arms hydra",
+    "glyph": "M6 12V8a6 6 0 0 1 12 0v4m-9-3h.5m5 0h.5M6 12c-1 3-4 2-4 0m6 1c-2 7-6 6-6 5m8-4c0 4-1 7-4 7M11 14l-1 8m3-8 1 8M14 14c0 4 1 7 4 7m-2-8c2 7 6 6 6 5m-4-6c1 3 4 2 4 0",
+    "tags": [
+      "modulation",
+      "routing",
+      "macro"
+    ],
+    "use": "Drive eight controls from one dial or scene parameter. Set each arm’s range and direction.",
+    "lore": "The two-spot octopus requested a ninth knob. It wanted to turn the lights down."
+  },
+  "oldgrowth": {
+    "words": "old growth redwoods giant redwood sequoia sequoias big trees tall trees forest grove plants trunk bark log heartwood",
+    "glyph": "M9 22q1.5-3 1.5-9V2h3v11q0 6 1.5 9M4 22h16M10.5 6 6 8M13.5 5l4.5 2M10.5 10l-3.5 1.5M13.5 9l3.5 1.5",
+    "tags": [
+      "nature",
+      "trees",
+      "wind"
+    ],
+    "use": "Grow giant redwoods around the falls. Drag the top of the tree to set the height.",
+    "lore": "The survey crew ran out of tape at the first branch."
+  },
+  "onair": {
+    "words": "on air utility twitch stream streaming live go live broadcast obs channel viewers",
+    "glyph": "M9 12a3 3 0 1 0 6 0 3 3 0 1 0-6 0M7 6a8 8 0 0 0 0 12m10-12a8 8 0 0 1 0 12M4 3a13 13 0 0 0 0 18M20 3a13 13 0 0 1 0 18",
+    "tags": [
+      "system",
+      "twitch",
+      "streaming"
+    ],
+    "use": "Stream the falls to your Twitch channel straight from this browser.",
+    "lore": "The red lamp came from the station that covered the 1962 flood."
+  },
+  "openwide": {
+    "words": "gargoyle grotesque mascaron mask face skull head idol giant jaw mouth teeth tooth fangs tusks overbite dentist dental eyes eyeballs sockets stare cross-eyed ribs rib cage skeleton bones fossil wrinkles brow cheeks headdress sculpture carving x-ray",
+    "glyph": "M12 5.500Q9.500 3 7 3 3 3 3.500 8 4 11.500 5.500 13.500 6.500 21 8.700 21 10.300 21 10.700 16.500 11 14.500 12 14.500T13.300 16.500Q13.700 21 15.300 21 17.500 21 18.500 13.500 20 11.500 20.500 8 21 3 17 3 14.500 3 12 5.500M7 6.500Q6.300 7.200 6.700 9",
+    "tags": [
+      "stone",
+      "face",
+      "sculpture"
+    ],
+    "use": "Carve the giant face the water falls from: its jaw, teeth, eyes and ribs, and the age of its stone.",
+    "lore": "An appointment card from 1962. Under “Reason for visit” someone wrote “constant dripping”."
+  },
+  "opium": {
+    "words": "opium poppy poppies papaver flowers blossom bloom petals buds seed pods capsules meconopsis garden bank plants",
+    "glyph": "M12 22v-3M12 19C3 19 4 9 12 9S21 19 12 19ZM9 9V7h6v2M5 3.5 9 7M19 3.5 15 7M9.5 2 11 7M14.5 2 13 7M8.5 12q-1 2 .5 4",
+    "tags": [
+      "nature",
+      "flowers",
+      "growth"
+    ],
+    "use": "Plant poppies on both banks and take them from bud to dry pod.",
+    "lore": "A paper seed packet left in the gauge house. Nobody remembers sowing it."
+  },
+  "orbita": {
+    "words": "orbita clock tempo metronome tuning song key pitch root swing bpm nixie time soviet",
+    "glyph": "M12 2a10 10 0 1 1 0 20a10 10 0 1 1 0-20M12 6v6l5 3",
+    "tags": [
+      "audio",
+      "tempo",
+      "tuning"
+    ],
+    "use": "Set the shared tempo, swing, root note and tuning.",
+    "lore": "An orange clock salvaged from a riverside tracking station."
+  },
+  "orrery": {
+    "words": "planet solar sun moon tide sky orbit position elevation bearing size radius eclipse moonlight antikythera space astronomy stars time of day night dawn dusk",
+    "glyph": "M6 9a7 7 0 1 1 5 10M4 16C-5 20 9 8 17 6s6 2-3 7S1 20 2 17M6 5h.1",
+    "tags": [
+      "sky",
+      "orbit",
+      "planets"
+    ],
+    "use": "Position celestial bodies and set their paths through the sky.",
+    "lore": "A brass observatory small enough to carry up the gorge."
+  },
+  "panford": {
+    "words": "bass drone dub reggae sub motif generator boom reverb spring tail deep ambient music",
+    "glyph": "M12 3a9 9 0 1 0 .1 0M5 12q2-5 4.7 0t4.7 0 4.7 0M12 3v2.5",
+    "tags": [
+      "audio",
+      "bass",
+      "drone"
+    ],
+    "use": "Let slow bass phrases play themselves into a long echo.",
+    "lore": "The hydrophone picked it up twice a day, always just after the ferry had gone."
+  },
+  "pathfinder": {
+    "words": "camera path fly pilot gamepad controller train track rail ride route recorder dolly joystick cockpit",
+    "glyph": "M2 9 12 3l10 6-3 10H5zM6 16l3-4h6l3 4M12 6v3M8 19v2m8-2v2",
+    "tags": [
+      "camera",
+      "flight",
+      "rail"
+    ],
+    "use": "Fly the camera and record one path per scene. Play it back as flown.",
+    "lore": "The pilot has logged 840 hours and is still three metres from the departure platform."
+  },
+  "pelt": {
+    "words": "pelt moss mosses lichen lichens cushion fern sphagnum peat beard crust colony spores overgrowth green stone bark bryophyte placement tideline spray zone ledges walls",
+    "glyph": "M2.5 12a9.5 9.5 0 1 0 19 0 9.5 9.5 0 1 0-19 0M12 21.5V9M12 13q-4-.5-4.5-4.5 4 .3 4.5 4.5q.3-4.3 4.5-4.5-.4 4-4.5 4.5M12 17.5q-3-.3-3.5-3.3 3 .2 3.5 3.3 .3-3 3.5-3.3-.4 3-3.5 3.3",
+    "tags": [
+      "nature",
+      "moss",
+      "growth"
+    ],
+    "use": "Grow moss and lichen on the stone and look at them close by.",
+    "lore": "The surveyor marked this rock in 1911. The mark is still under there."
+  },
+  "philter": {
+    "words": "filter filters video display format jpeg gif interlaced bbs ansi crt game boy vhs halftone dos vga pixels vintage old tv ascii 8 bit",
+    "glyph": "M3 4h18v16H3zM6 7v5m4-5v5m4-5v5m4-5v5M6 16h4m4 0h4",
+    "tags": [
+      "image",
+      "filter",
+      "retro"
+    ],
+    "use": "Process the picture with old displays, interlacing and digital compression.",
+    "lore": "A stack of mislabeled signal adapters from the video cupboard."
+  },
+  "puremoods": {
+    "words": "pure moods mood dial key scale harmony tuning major minor pentatonic feeling calm warm bright dreamy sacred sad dark tense chord in tune synth drone",
+    "glyph": "M12 3a9 9 0 1 1 0 18a9 9 0 1 1 0-18M12 7a5 5 0 1 1 0 10a5 5 0 1 1 0-10M12 7V10M12 1V2M22 12H23M1 12H2M19.5 4.5L20.2 3.8M4.5 4.5L3.8 3.8",
+    "tags": [
+      "audio",
+      "mood",
+      "harmony"
+    ],
+    "use": "Turn the dial to give the scene one scale. Off plays it as written.",
+    "lore": "Not sold in stores. The operators at the gauge house were standing by."
+  },
+  "px24": {
+    "words": "px24 px 24 step sequencer sequence automation audio video controller parameter modulation pattern swing glide rhythm",
+    "glyph": "M2 20h20M3 16V8h2v8M9 16V3h2v13M15 16v-5h2v5M21 16V6",
+    "tags": [
+      "sequencer",
+      "audio",
+      "video"
+    ],
+    "use": "Draw two loops of up to 24 steps each. Assign either track to sound or picture.",
+    "lore": "The night operator marked the water level on a strip of paper. Someone fed it through the organ."
+  },
+  "rainmaker": {
+    "words": "rainstick beads rattle shaker music",
+    "glyph": "M15 2 2 15l7 7L22 9zM5 12l7 7M12 5l7 7m-7-1h.1m1.9 3h.1m-5-1h.1",
+    "tags": [
+      "audio",
+      "percussion",
+      "rain"
+    ],
+    "use": "Tip the rain stick and listen to a cascade of small impacts.",
+    "lore": "One hollow branch, a handful of seeds and a pocket-sized storm."
+  },
+  "resort": {
+    "words": "swimming pools basin mosaic baths industrial",
+    "glyph": "M2 16q3-3 6 0t6 0t6 0M2 21q3-3 6 0t6 0t6 0M6 13V5a3 3 0 0 1 6 0m2 8V5a3 3 0 1 1 6 0M6 8h8M6 12h8",
+    "tags": [
+      "water",
+      "pool",
+      "architecture"
+    ],
+    "use": "Build a swimming pool or an industrial basin and finish the edges and tiles.",
+    "lore": "Page seven of a pool catalog left in the sun since 1984."
+  },
+  "ripplez": {
+    "words": "ripplez ripples rings waves swell interference pool surface wavelength spacing damping travel chop tap drop splash",
+    "glyph": "M12 12h.1M12 8a4 4 0 1 0 .1 0M12 3a9 9 0 1 0 .1 0",
+    "tags": [
+      "water",
+      "waves",
+      "pool"
+    ],
+    "use": "Dials for the rings, the swell and the pool waves. Tap the puddle to try them on the real pool.",
+    "lore": "Somebody tagged the pump house wall. The puddle under it has kept time ever since."
+  },
+  "river": {
+    "words": "upstream river waterway channel style canal aqueduct liminal corridor bend meander bank bed width depth slope rapids riffles silt sediment current discharge stream feed",
+    "glyph": "M9 2c-6 5 9 7 3 12-3 3-6 4-6 8M15 2c-5 5 9 8 3 13-3 3-5 4-5 7M2 8h3M20 6h2M3 16h2M20 19h2",
+    "tags": [
+      "water",
+      "river",
+      "flow"
+    ],
+    "use": "Drag the bend, banks and bed of the river that feeds the falls.",
+    "lore": "Plate 27 of the company atlas, corrected in pencil after every spring."
+  },
+  "sankyoku": {
+    "words": "三曲 japanese classical trio koto shamisen shakuhachi shime daiko polyrhythm strings flute 筝 箏 三味線 尺八 traditional music",
+    "glyph": "M12 2 2 10q5 3 7 10h6q2-7 7-10ZM12 3v16M8 6l2 11m6-11-2 11M8 21h8",
+    "tags": [
+      "audio",
+      "melody",
+      "rhythm"
+    ],
+    "use": "Layer plucked strings, flute and drum patterns in a generative ensemble.",
+    "lore": "Rehearsals begin when the last ferry leaves the opposite bank."
+  },
+  "saver": {
+    "words": "screensaver flying toasters bubbles",
+    "glyph": "M2 4h20v13H2zM8 21h8m-4-4v4M7 10l2-2 2 2-2 2zM14 13l3-4",
+    "tags": [
+      "video",
+      "screensaver",
+      "retro"
+    ],
+    "use": "Choose a screensaver, adjust its moving parts or switch the effect off.",
+    "lore": "The toasters fly south over the spillway at the first frost."
+  },
+  "scripture": {
+    "words": "bible scripture readings spoken word voice verse psalms poetry ecclesiastes genesis amos 9 13 sweet wine librivox stereo delay echoes rhythm cadence beat bars landing word repeat stutter",
+    "glyph": "M12 8Q8 4 2 6V19Q7 17 12 21Q17 17 22 19V6Q16 4 12 8V21M5 10l4 1m-4 3 4 1m6-4 4-1m-4 5 4-1M12 2v2",
+    "tags": [
+      "audio",
+      "samples",
+      "voice"
+    ],
+    "use": "Space spoken passages through the mix, or read them on its beat.",
+    "lore": "Someone slipped a punched card between the pages of Amos."
+  },
+  "sensor": {
+    "words": "sensor synesthesia synaesthesia synethesia color hue chroma warmth brightness environmental scene signals modulation sidechain water pickup contacts impacts followers triggers thresholds crest spray rain lightning wind fire patterns branching pigment automation automate reactive",
+    "glyph": "M2 12h4l2-7 4 15 3-13 2 5h5M4 6a10 10 0 0 1 16 0M4 18a10 10 0 0 0 16 0",
+    "tags": [
+      "modulation",
+      "water",
+      "triggers"
+    ],
+    "use": "Use water, weather or the colors in Synesthesia to drive sidechain controls.",
+    "lore": "A copper wire disappears into the foam. The other end is humming."
+  },
+  "shroomz": {
+    "words": "shrooms shroom mushroom mushrooms fungus fungi toadstool toadstools fly agaric cubensis psilocybe liberty cap chanterelle inkcap amethyst morel morels morchella caps gills spores glow bioluminescence black light psychedelic trippy ridges honeycomb rings stripes spiral sway rainbow shape color motion",
+    "glyph": "M2 12q0-9 10-9t10 9q-10 3-20 0M9.500 13.500q1 4-1 8h7q-2-4-1-8M7 7.500h.1M12 6h.1M16.500 8h.1",
+    "tags": [
+      "nature",
+      "mushrooms",
+      "glow"
+    ],
+    "use": "Grow mushrooms by the water. Shape the caps, mix colors and save your favorite looks.",
+    "lore": "A black light bulb in the night watchman’s drawer. The order form says it was for the gauges."
+  },
+  "skybox": {
+    "words": "sky landscape sunset galaxy panorama background horizon cloud haze backdrop digital stars milky way clouds sunrise dawn dusk night",
+    "glyph": "M2 5h20v14H2zM2 15l6-5 5 5 4-3 5 4M16 8.5a1 1 0 1 1 0 .1",
+    "tags": [
+      "sky",
+      "landscape",
+      "clouds"
+    ],
+    "use": "Choose a panorama and set the horizon, cloud cover and atmosphere.",
+    "lore": "The hillside rolls away to reveal a shelf of spare horizons."
+  },
+  "spectra": {
+    "words": "signal analyzer audio spectrum visualizer visualiser sound waveform spectrogram waterfall frequency stereo phase levels",
+    "glyph": "M2 12v3M5 8v10M9 3v18M13 6v13M17 11v4M21 9v9",
+    "tags": [
+      "audio",
+      "visualizer",
+      "analysis"
+    ],
+    "use": "Choose a signal and inspect its spectrum, waveform and movement.",
+    "lore": "The sound engineer drew a river where the graph paper ended."
+  },
+  "spheres": {
+    "words": "spheres suspended orbs balls beads droplets floating chrome mercury lens glass ribbons mobius möbius band torus tether satellites dripping refraction pearls",
+    "glyph": "M10 3a7 7 0 1 0 .01 0M7 8a3 3 0 0 1 3-2M19 15a3 3 0 1 0 .01 0M20 4.5a1.5 1.5 0 1 0 .01 0",
+    "tags": [
+      "water",
+      "chrome",
+      "suspended"
+    ],
+    "use": "Pick a place for liquid orbs and ribbons. Set them in motion and shape the drops they shed.",
+    "lore": "The pressing plant returned the sleeve. Nobody could get the drops to stay on it."
+  },
+  "spirit": {
+    "words": "radio static noise scanner spirit box ghost paranormal",
+    "glyph": "M2 8h20v12H2zM5 8l12-6M7 11a3 3 0 1 0 0 6 3 3 0 1 0 0-6m6 1h6m-6 4h3",
+    "tags": [
+      "audio",
+      "radio",
+      "noise"
+    ],
+    "use": "Sweep through static and passing bands of radio noise.",
+    "lore": "The dial has one extra station after midnight."
+  },
+  "stacks": {
+    "words": "stacks surges surge pushes heavy falls stacked lip brink tap send waves pulses tall height crash weight pace skogafoss gullfoss yosemite bridalveil staubbach victoria niagara iguazu thruscross tongues rockets billows rolls tears smoke beads",
+    "glyph": "M4 3h16M4 3q1 6 3.5 6T10 3M10 3q0 11 3.5 11T17 3M7 9q0 12 3 12t3.2-7",
+    "tags": [
+      "water",
+      "falls",
+      "surges"
+    ],
+    "use": "Seven kinds of heavy surges and eight real falls. Tap along the lip to send your own.",
+    "lore": "The ferry pilots counted seven, then waited for the eighth."
+  },
+  "steel": {
+    "words": "pans drum mallet caribbean tropical music",
+    "glyph": "M3 7q9 6 18 0v6q-9 9-18 0zM2 2l6 5m14-5-6 5M8 18l-2 4m10-4 2 4",
+    "tags": [
+      "audio",
+      "percussion",
+      "melody"
+    ],
+    "use": "Shape the bright attack and ringing notes of a steel pan.",
+    "lore": "A dented oil drum turned up in the orchestra pit."
+  },
+  "suno": {
+    "words": "suno sun solar sunlight lighting lightmap light map shafts beams god rays volumetric columns shadows ambient sky fill starlight ice crystals halo sundogs pillars rainbow parhelion sunrise sunset morning time of day lights",
+    "glyph": "M14 12a6 6 0 1 1-12 0 6 6 0 1 1 12 0M6 11v.3m4-.3v.3M6 14q2 2 4 0M8 2v2m0 16v2M1 5l1.5 1.5M1 19l1.5-1.5M15 7q4 5 0 10M18 4q7 8 0 16",
+    "tags": [
+      "sky",
+      "light",
+      "sun"
+    ],
+    "use": "Tune daylight, shadows, sun dogs and light through the spray.",
+    "lore": "On a clear morning the canteen serves three little suns with breakfast."
+  },
+  "synth": {
+    "words": "synthesizer bass acid step sequence keyboard sequencer techno electronic music",
+    "glyph": "M2 5h20v14H2zM8 5v14m8-14v14M6 5v8h4V5m4 0v8h4V5",
+    "tags": [
+      "audio",
+      "bass",
+      "synth"
+    ],
+    "use": "Sequence an acid bass line and shape the filter and resonance.",
+    "lore": "A silver box from the lost property desk at the all-night ferry."
+  },
+  "tekher": {
+    "words": "idm glitch patch percussion fm tekher awtekher11 drums beat beats electronic music",
+    "glyph": "M3 5h6v5H3zM15 14h6v5h-6zM6 10v7h9m-6-10h9v7M12 2v3M3 20h3",
+    "tags": [
+      "audio",
+      "rhythm",
+      "glitch"
+    ],
+    "use": "Build irregular electronic percussion from interacting patterns.",
+    "lore": "A faulty adding machine kept tapping long after closing time."
+  },
+  "tension": {
+    "words": "water surface tension cohesion wetting meniscus contact angle capillary length ripples droplet drops pendant drop beading",
+    "glyph": "M8 3h8M10 3c0 4-3 5-3 8a5 5 0 0 0 10 0c0-3-3-4-3-8M10 11q0 2 2 2M2 16q0 5 5 5h10q5 0 5-5",
+    "tags": [
+      "water",
+      "tension",
+      "ripples"
+    ],
+    "use": "Pull a drop to set surface tension. Bend the waterline and watch ripples spread from a splash.",
+    "lore": "The last drop has been cleared to fall. It is waiting for the paperwork to let go."
+  },
+  "textures": {
+    "words": "texture mode materials finish roughness relief comic ink anime cartoon oils sgi vrml cgi ega dos playstation ps1 n64 voxel medieval guild pulse elden ring retro film photorealistic art style painting drawing pixels",
+    "glyph": "M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5M7 5l10 5M7 10l10-5",
+    "tags": [
+      "image",
+      "material",
+      "retro"
+    ],
+    "use": "Switch the rendering style and tune its surfaces, edges and detail.",
+    "lore": "A tray of rock samples, each cut from a different decade."
+  },
+  "timeline": {
+    "words": "tour editor tours timeline slides scenes cues sequences arrange transitions slideshow presentation animation story intro text title card",
+    "glyph": "M2 5h20M2 9h6v10H2zM11 9h11v10H11zM14 3v18",
+    "tags": [
+      "video",
+      "tour",
+      "motion"
+    ],
+    "use": "Arrange scenes, shape transitions and show the tour name as optional lead-in text.",
+    "lore": "A strip of tape marks the route from the headwaters to the sea."
+  },
+  "tinsel": {
+    "words": "christmas tree trees xmas noel tannenbaum weihnachten yule navidad holiday holidays fairy lights string lights baubles bauble ornaments ornament decorations garland beads ribbon star angel bow topper presents gifts toy train fir spruce snow santa advent december",
+    "glyph": "M12 1.5V5M12 5 6.5 11H9L4.5 17H19.5L15 11H17.5ZM12 17v5M9 22h6",
+    "tags": [
+      "nature",
+      "trees",
+      "christmas"
+    ],
+    "use": "Put up to seven Christmas trees on the banks and dress them with lights, baubles and garlands.",
+    "lore": "Strung up by the night shift in 1954. Nobody has found the plug."
+  },
+  "toxic": {
+    "words": "toxic waste effluent sewage sewer scum sludge clumps floc slick pollution pollutant plume outfall drain wastewater fluorescent glow flecks pulse chemical spill reactor acid slime green goo",
+    "glyph": "M2 3v9M2 4h8q2 0 2 3.500T10 11H2M12 6q6 0 6 10M10 11q2 1 2 5M3 20q2.250-2.500 4.500 0t4.500 0 4.500 0 4.500 0",
+    "tags": [
+      "water",
+      "waste",
+      "glow"
+    ],
+    "use": "Set the scum, sludge and glow of sewage and toxic waste.",
+    "lore": "Outfall 2 was closed years ago. The night shift says it still hums."
+  },
+  "underwater": {
+    "words": "underwater optics submerge dive particles sediment cloudiness visibility depth water color ambient scattering absorption bubbles light shafts caustics",
+    "glyph": "M2 6q2.5-2.5 5 0t5 0 5 0 5 0M9 9 3 18m10-9-3 12m7-12 2 6m1 4a1.5 1.5 0 1 0 0 .01",
+    "tags": [
+      "water",
+      "light",
+      "dive"
+    ],
+    "use": "Shape sunbeams and caustics, tint the depths and adjust bubbles and drifting particles.",
+    "lore": "The window came from a diving bell. The glass still bears the marks of its last descent."
+  },
+  "videofx": {
+    "words": "video effects fade to black blackout strobe mosaic paint posterize feedback howlround proc amp tbc vintage broadcast amiga vj",
+    "glyph": "M3 10q0-3 3-3h12q3 0 3 3v9H3zM7 7V3h4v4M13 7V3h4v4M6 19v2M18 19v2M17 11v5M7 13h6",
+    "tags": [
+      "video",
+      "feedback",
+      "retro"
+    ],
+    "use": "Adjust the picture, feedback and analog signal of the current scene.",
+    "lore": "It came with a tape of a wedding, a county fair and one very long waterfall."
+  },
+  "videorack": {
+    "words": "analog analogue video eurorack modular synthesis feedback composite glitch circuit bending rescan scanlines RIFT",
+    "glyph": "M2 4h20v16H2zM9 4v16m6-16v16M5 8h1m6 0h.1M18 8h1M5 15q6 7 7 0t7 0",
+    "tags": [
+      "video",
+      "analog",
+      "feedback"
+    ],
+    "use": "Pick a patch, twist the live picture or pull it into ridges of light.",
+    "lore": "Built to measure spray height until somebody plugged the output back into the input."
+  },
+  "walker": {
+    "words": "syrup syrups maple honey molasses treacle pouring thermal drag transmission bubbles coils",
+    "glyph": "M7 2h10l-2 5H9ZM9 7q0 4-3 7m9-7q0 4 3 7M12 8v8m-3-2c-9 3 15 4 6 0M6 17c-11 6 23 6 12 0",
+    "tags": [
+      "liquid",
+      "syrup",
+      "flow"
+    ],
+    "use": "Draw out thick strands of syrup and change how they fold as they land.",
+    "lore": "The old sugar house measured winter by the length of a thread."
+  },
+  "wf2080": {
+    "words": "waterfall 2080 synthesizer module synth rack 1990s nineties digital drone strings pad ambient chords shoegaze music",
+    "glyph": "M2 6h20v12H2zM5 9h8v6H5zM16 10h3M16 14h3",
+    "tags": [
+      "audio",
+      "drone",
+      "strings"
+    ],
+    "use": "Play a deep drone, wide strings or both from one lit button each.",
+    "lore": "It was racked behind the falls in 1996 and nobody has switched it off since."
+  },
+  "wf33": {
+    "words": "waterfall-33 waterfall 33 wf33 wf-33 vector synth synthesizer joystick stick blend morph pad chords chimes bells sequence bass fm digital 1990 brine legowelt elektrovolt sy35 jv-2080",
+    "glyph": "M3 3h18v18H3zM12 12m-3.2 0a3.2 3.2 0 1 0 6.4 0a3.2 3.2 0 1 0-6.4 0M6 6h.1M18 6h.1M6 18h.1M18 18h.1",
+    "tags": [
+      "audio",
+      "synth",
+      "vector"
+    ],
+    "use": "Blend four elements with one stick, or let it travel in time with the music.",
+    "lore": "Four departments, one lever. Nobody has agreed on where the middle is."
+  },
+  "whitewater": {
+    "words": "whitewater rapids aeration air bubbles froth breakup threads strands crest lip impact plunge plume rebound splash waterfall",
+    "glyph": "M3 4h6q6 1 6 13M3 8h4q4 1 4 9M2 20q2-2 5 0t5 0 5 0 5 0M18 15q2-5 3-1M8 15Q5 10 4 15M18 9h.1M21 7h.1",
+    "tags": [
+      "water",
+      "air",
+      "spray"
+    ],
+    "use": "Drag the falling sheet, its plume and the rebound spray, and watch the falls break up.",
+    "lore": "Section drawing 31 from the survey at the foot of the falls."
+  },
+  "widget": {
+    "words": "performance statistics telemetry fps gpu monitor system audio load cpu latency lag framerate stats",
+    "glyph": "M2 4h20v16H2zM4 13h4l2-6 4 10 3-6 1 2h2",
+    "tags": [
+      "system",
+      "performance",
+      "meters"
+    ],
+    "use": "Read frame timing, rendering load and audio latency while the scene runs.",
+    "lore": "The control room keeps this gauge in sight of the red telephone."
+  },
+  "wrlds": {
+    "words": "wrlds vrml wrl sgi irix cosmo siggraph materials finishes original marble jade cobalt obsidian copper chrome arcade arch doorway stairs delta aircraft loggia beacon virtual worlds models temple pavilion orb windmill mill sails jetty towers saucer spacecraft ufo sphere box 3d buildings houses",
+    "glyph": "M12 2l8 4.5v11L12 22l-8-4.5v-11zM4 6.5l8 4.5 8-4.5M12 11v11",
+    "tags": [
+      "vrml",
+      "models",
+      "3d"
+    ],
+    "use": "Pick a model, preview its finishes and place it beside the falls.",
+    "lore": "Found on a tape marked “valley, do not touch”. Somebody had touched it."
+  }
+}

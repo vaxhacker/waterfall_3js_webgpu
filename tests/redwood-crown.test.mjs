@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { build } from 'esbuild'
 import { m, setup } from './gpu-commands.mjs'
+import { readShader } from './wgsl-parts.mjs'
 
 const { outputFiles } = await build({
   stdin: {
@@ -35,7 +35,7 @@ function grown(patch) {
 }
 
 test('a storey holds as many limbs in the shader as in the code', () => {
-  const [, count] = /const RED_LIMBS=(\d+)u;/.exec(readFileSync('src/gpu/redwoods/crown.wgsl', 'utf8'))
+  const [, count] = /const RED_LIMBS=(\d+)u;/.exec(readShader('redwoods/crown'))
   const { look } = grown({})
   for (const { pass, mesh, row } of look({})) if (pass === 'limb') assert.equal(mesh.quads, +count * row[4] * row[5])
 })
