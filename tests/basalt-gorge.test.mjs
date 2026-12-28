@@ -262,8 +262,12 @@ test('the new scene, old edited links and saved close-ups keep their respective 
   assert.deepEqual([old.tintStoneHue, old.tintStoneSaturation, old.tintStoneLightness, old.tintStoneAmount], [28, 35, 54, 0])
   assert.deepEqual([old.surfaceColor, old.surfaceContrast, old.surfaceFinish, old.keyHue, old.relief, old.microDetail], [1, 1, 0, 34, 1, 1])
   assert.deepEqual([old.zoneStoneSaturation, old.zoneStoneBrightness, old.zonePlantsSaturation, old.zonePlantsBrightness, old.zonePoolBrightness], [0, 0, 0, 0, 0])
+  assert.deepEqual([old.leafGold, old.leafTransmission, old.tintWaterAmount, old.tintWaterLightness], [.22, .82, 0, 46])
+  assert.deepEqual([old.zonePlantsShift, old.zonePoolSaturation, old.zoneSheetBrightness], [0, 0, 0])
+  const grade = { vibrance: 119, haze: .47, zonePlantsShift: 9, zonePoolSaturation: 24, zoneSheetBrightness: .36 }
   for (const { patch } of Object.values(m.multnomahViews)) {
-    const edited = { ...scene, weather: 'Rain', mist: 51, flow: 6.7, ...patch }
+    const edited = { ...scene, ...grade, weather: 'Rain', mist: 51, flow: 6.7, ...patch }
+    for (const [key, value] of Object.entries(grade)) assert.equal(edited[key], value, key)
     assert.equal(edited.weather, 'Rain')
     assert.equal(edited.mist, 51)
     assert.equal(edited.flow, 6.7)

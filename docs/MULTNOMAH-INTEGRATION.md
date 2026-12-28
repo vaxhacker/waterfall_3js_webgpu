@@ -1,6 +1,6 @@
 # Bringing Multnomah Falls into WaterfallSim
 
-This is a local candidate for review after 1.19. It starts from 1.18 at `066058c1e`. The first rebuild is `a8e129d5c` on `multnomah-engine-1227`. Keep both the model update at `1364c8d2f` and the footing changes with it. The 1.19 candidate at `95c5f4d0d` is a rehearsal target only. Release ownership stays with the release lead.
+This is a local candidate for review after 1.19. It starts from 1.18 at `066058c1e`. The first rebuild is `a8e129d5c` on `multnomah-engine-1227`. Keep the model update at `1364c8d2f`, the footing changes at `4e72f9dd6` and the color settings with it. The 1.19 candidate at `95c5f4d0d` is a rehearsal target only. Release ownership stays with the release lead.
 
 ## What a scene author can do now
 
@@ -16,8 +16,11 @@ This is a local candidate for review after 1.19. It starts from 1.18 at `066058c
 | Side arches | 4 | View from below, silhouette of openings and piers |
 | Footing projection | 1× | View both end posts from the deck, then check the bearing ledges from below at both extremes of Arch rise |
 | Ledge plants / size | 61% / 0.74× | Scattered clumps with bare dark rock between them |
-| Moss cover / scale / pile | 0.64 / 0.42 / 0.15 | Finer shoots on ledges in Wet stone |
-| Wetness / Lichen | 65 / 0.12 | Glints in spray and smaller pale areas above the lower pool |
+| Moss cover / scale / pile | 0.80 / 0.42 / 0.15 | Finer shoots on ledges in Wet stone |
+| Wetness / Lichen | 72 / 0.12 | Glints in spray and smaller pale areas above the lower pool |
+| Vibrance / Contrast / Atmosphere | 94% / 1.05× / 0.74× | White detail in the falling sheet against shadowed basalt |
+| Autumn color / Light intensity | 72% / 0.93× | Gold maple leaves and green firs at the overlook |
+| Pool saturation / brightness | +18 / +1.50 | Teal reflections beneath the lower drop and white foam at impact |
 | Flow / mist / impact mist | 12.8 / 19 / 32 | Lip breakup, upper impact behind the arch, lower pool edge |
 
 ## Where the boundary lies
@@ -29,7 +32,7 @@ The dial group is appended in `src/sim/setting-groups.ts` for stable saved order
 ## Integration order
 
 1. Start a separate integration branch from the actual released base once the release lead assigns it. Recheck the proposed head, base and overlaps, including other post-1.19 additions to the catalogue and settings. Keep existing settings, scenes, tour and region indices stable. Append new entries after the entries on the destination branch. Regenerate setting locations in the integrated app.
-2. Port all three commits together. A scratch `git merge-tree` rehearsal against `95c5f4d0d` found the following conflicts. Recheck them at the real base. Do not copy the old pipeline graph over the release version.
+2. Port the four commits together. A scratch `git merge-tree` rehearsal against `95c5f4d0d` found the following conflicts. Recheck them at the real base. Do not copy the old pipeline graph over the release version.
 
 | Path | Resolution to verify |
 | --- | --- |

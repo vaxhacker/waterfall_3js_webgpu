@@ -22,7 +22,9 @@ Open **Apps → Video → LENS**. The strip appears in the Basalt gorge region. 
 | Wet stone | Ferns project from the rock where the moss thins. | [Basalt wall](https://commons.wikimedia.org/wiki/File:Basalt_Cliff_1781.jpg) |
 | Lower pool | The short fall leaves the lip unevenly and spreads to the left. | [Plunge pool](https://commons.wikimedia.org/wiki/File:Plunge_Pool_(21123259259).jpg) |
 
-Turn Autumn color down, then raise Flow for the spring view. For winter choose **Closed Until the Thaw**, open Icicle, and ease back the frozen fraction while keeping frost high. Compare the [March 2019 freeze photographed by Bart Kicklighter, USFS](https://commons.wikimedia.org/wiki/File:20190305_FS_CRGNSA_A_frozen_Multnomah_Falls_Bart_Kicklighter.jpg).
+The wide view starts with **Fluid → Vibrance** at 94%, **Apps → Local Forecast → Atmosphere** at 0.74× and **Apps → Darkroom → Contrast** at 1.05×. Use **Color → Materials** to adjust Vegetation, Pool & river and Waterfall separately. Look for gold against dark green on the banks and white threads above the blue-green pool. The seven LENS views preserve those choices.
+
+For the spring view in the tour, set Autumn color to 6%, Drifting leaves to 0%, Flow rate to 13.5 m³/s and Mist density to 13%. For winter choose **Closed Until the Thaw**, open Icicle, and ease back the frozen fraction while keeping frost high. Compare the [March 2019 freeze photographed by Bart Kicklighter, USFS](https://commons.wikimedia.org/wiki/File:20190305_FS_CRGNSA_A_frozen_Multnomah_Falls_Bart_Kicklighter.jpg).
 
 ## Scale and evidence
 
