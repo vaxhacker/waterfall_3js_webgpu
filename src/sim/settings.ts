@@ -157,8 +157,15 @@ const lfoControls = Object.fromEntries(
 import { skipDefaults, skipControls, type skipPatterns } from './skipping'
 import type { StoneColor, StoneShape } from './stone'
 // Keep the original field recorder and pool controls at their saved indices.
-const { audioNightGlass, audioNightBank, audioBreakKit, audioSynthWave, audioBeatDevil, ...audio } = audioDefaults
-const { audioNightGlass: glassControl, audioNightBank: bankControl, audioBreakKit: kitControl, audioSynthWave: waveControl, audioBeatDevil: beatControl, ...dials } = audioControls
+const {
+  audioNightGlass, audioNightBank, audioBreakKit, audioSynthWave, audioBeatDevil,
+  audioHammerStrike, audioMacawStrike, audioDiveInput, audioWaterInput, ...audio
+} = audioDefaults
+const {
+  audioNightGlass: glassControl, audioNightBank: bankControl, audioBreakKit: kitControl,
+  audioSynthWave: waveControl, audioBeatDevil: beatControl, audioHammerStrike: hammerControl,
+  audioMacawStrike: macawControl, audioDiveInput: diveControl, audioWaterInput: waterControl, ...dials
+} = audioControls
 // Preserve the released 1.16 strip immediately after Monolith. Later
 // processors extend every strip, including this one, at the end of the file.
 function splitAudio<T extends object>(table: T) {
@@ -1121,6 +1128,11 @@ export const controls = {
     bashMosh: ['Vector smear', 0, 1, .01, ''],
     audioBeatDevil: beatControl,
   } as const),
+  // Append the four Sens0R inputs after all previously saved indices.
+  audioHammerStrike: hammerControl,
+  audioMacawStrike: macawControl,
+  audioDiveInput: diveControl,
+  audioWaterInput: waterControl,
 } as const
 export type Parameter = keyof typeof controls
 export type RouteRange = { min: number; max: number; scale: number; curve: number }
@@ -1356,6 +1368,7 @@ export const defaults: Settings = {
     px24: null,
     audioBeatDevil,
   }),
+  audioHammerStrike, audioMacawStrike, audioDiveInput, audioWaterInput,
 }
 
 /** Every setting, in order. Listing the thousands of names again takes about
