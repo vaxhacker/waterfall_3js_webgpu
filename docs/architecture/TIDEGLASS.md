@@ -32,6 +32,12 @@ The readout shows this EQ's delay at the mix rate. Other effects and the device 
 
 **Oversample** designs the response at twice the mix rate to refine the high end. Linear modes retain the same delay either way. [Playback](../../src/sim/audio-playback.ts) follows the device up to 48 kHz. The 2× option leaves that clock unchanged. Below about 43.48 kHz the converter uses a longer filter to protect the highest usable frequencies. That adds 256 frames in minimum phase, versus 64 frames at 44.1 and 48 kHz.
 
+### When a narrow boost sounds too soft
+
+With a 48 kHz mix, 2× enabled and the other controls flat, set a bell to 20 Hz, Q 20 and +24 dB. The response at 20 Hz reaches +2.91 dB in STD, +5.07 dB in High and +9.41 dB in Max. A one-hertz-wide correction needs a long response. Even Max cuts off part of that response. A linear filter also spreads a sharp attack on both sides of the delayed signal.
+
+Select the band with the plot visible. When the linear and minimum-phase responses differ by at least 0.25 dB at its center, the editor shows both estimates for the current curve. These include the other bands, mix and trim. **Use minimum phase** changes the whole EQ, preserves the two curves and reaches the full boost in this example. **Undo** restores the previous engine. Reduce your monitoring level before trying a large boost.
+
 ## Shape and inspect the mix
 
 Each curve has eight bands. **Stereo** shares a curve. **Mid/Side** and **Left/Right** let you edit each component independently. Try **Open shore**, select **Side** and toggle **Solo Side** to hear the reflections. **Link edits** applies each control you change to both curves. Editing a muted band wakes it locally. A linked frequency change leaves the other curve’s mute and gain alone. Use **Copy** to match the whole curve or **Swap** to exchange the two curves.
@@ -46,6 +52,10 @@ Each curve has eight bands. **Stereo** shares a curve. **Mid/Side** and **Left/R
 2. Open another track's Equalizer, choose **My EQs**, select the saved name and press **Recall**. Faders, sends, routing and automation stay on their own tracks. **Undo** reverses a recall.
 3. To update a saved preset, select it and choose **Replace** twice. Editing the name first also renames it. **Delete** asks for confirmation too.
 4. Use **Export bank** and **Import bank** to transfer a Waterfall EQ bank between browsers. Import validates the entire file before writing. If a local name already exists, it keeps the local version. Import leaves playback alone. Scene links carry the applied settings only.
+
+5. To move just the current settings, choose **Export CSV**. On the destination strip choose **Open CSV**. A successful import is one undoable edit and leaves the saved bank alone. If several reads overlap, the last file selected wins. Changing scenes or closing the library cancels outstanding reads.
+
+The first row identifies version 1. The next 11 rows describe global controls. Below the header, include bands 1–8 once each for Primary and Secondary. Primary holds Stereo, Mid or Left. Secondary holds the stored second lane, Side or Right. Keep shape names as exported and use decimal points for numbers. The reader accepts quoted cells, reordered bands and a UTF-8 byte order mark. Files over 16 KiB, unknown fields, repeats, missing rows and out-of-range values fail before any settings change. Fractional switches from older scenes export the choice heard in playback. Continuous values keep their precision.
 
 ## Sample rate study
 
@@ -67,11 +77,12 @@ A higher playback rate would require a new audio context. At 96 kHz the browser 
 | --- | --- |
 | Add a shape or mode | [Equalizer](../../src/sim/equalizer.ts) builds one plan for playback and preview. Append numeric codes, preserve [strip addresses](../../src/sim/insert-design.ts) and supply [older scene defaults](../../src/sim/later-settings.ts). |
 | Add a portable processor bank | [InsertLibrary](../../src/ui/insert-library.ts) uses [AppPresetLibrary](../../src/ui/app-presets.ts) with its own storage key. Supply the device fields to `insertPatch` so old strip aliases and canonical Master names map in either direction. |
-| Design a response | [Mastering DSP](../../src/audio/mastering.ts) takes sections in Hz, Q and dB. It shares [Fourier transforms](../../src/audio/fourier.ts) with reverb. Each linear lane combines its sections, takes the magnitude and applies a Hamming window. A leading zero before the symmetric coefficients gives an integer delay. |
+| Add a single-file exchange format | Pass a typed reader and writer to [InsertLibrary](../../src/ui/insert-library.ts). Follow the [curve codec](../../src/sim/eq-exchange.ts) for a versioned format that validates every field before recall. Keep the exchange vocabulary independent of translated labels. |
+| Design a response | [Mastering DSP](../../src/audio/mastering.ts) takes sections in Hz, Q and dB. It shares [Fourier transforms](../../src/audio/fourier.ts) with reverb. Each linear lane combines its sections, takes the magnitude and applies a Hamming window. A leading zero before the symmetric coefficients gives an integer delay. The graph packs even and odd samples into a half-size FFT and retains one real spectrum per cached design. |
 | Render and align | [Lane construction](../../src/sim/mastering-path.ts) uses the [recursive worklet](../../src/audio/mastering-worklet.ts) for subsequent minimum-phase edits after loading. The first edit and fallback use native IIR filters. A symmetric FIR recombines the two phases at 2×. Linear modes use unnormalized convolution. Keep `masterDelay` consistent with the [dry blend](../../src/sim/eq-graph.ts), [parallel compensation](../../src/sim/audio-timing.ts) and [shared Master](../../src/sim/sound-morph.ts) through deck fades. |
 | Add a meter | Follow [third-octave analysis](../../src/audio/third-octave.ts) and its [panel](../../src/ui/third-octave.ts). Close the `EQScope.tap` subscription when the view stops reading. The meter worklet has no output. |
 
-See the [Neon manual comparison](TIDEGLASS-PARITY.md) for source pages, algorithm choices, rate limits and differences from the plug-in.
+Use the [acceptance checklist](TIDEGLASS-CHECKLIST.md) to track coverage, measurements and remaining device checks.
 
 ## Verify a change
 
@@ -83,8 +94,13 @@ node --test --test-concurrency=1 tests/app-orders.test.mjs tests/focus-lines.tes
 node --test --test-concurrency=1 tests/setting-groups.test.mjs tests/leaky-pipe.test.mjs tests/strip-migration.test.mjs
 node --test --test-concurrency=1 --test-name-pattern='EQ |strip|legacy|sound engine loads' tests/audio.test.mjs
 node tests/mastering-rates.mjs
+node tests/mastering-delivery.mjs --software
 ```
 
-Latency compensation follows the active Waterfall graph automatically. There is no external host delay-reporting switch. The preset bank uses Waterfall data and cannot import PSP session files.
+The muted delivery test compares bypass, Minimum 2× and Max 2× while editing both curves. It measures the audio clock, channel frequencies and missing or invalid render blocks. It checks a settled −6 dB trim after the sweep. Reported request counts include edits that may be combined before rendering. Use `--short` for a one-second smoke test.
+
+On an idle machine, run `node tests/mastering-delivery.mjs --device` for device statistics. The probe sends silence to the output. Keep the tab active. The test fails on unavailable or stalled counters and on detected underruns. The reported rate belongs to the playback context. Record the physical device and its configured rate separately.
+
+Waterfall compensates the active signal paths automatically. The playback and recording clocks stay under host control.
 
 The [browser renders](../../tests/mastering-render.mjs) exercise the native audio graph. The rate study compares the actual filter taps from 44.1 to 192 kHz offline. For live checks, compare bypass and partial Mix, then change resolution during an A/B fade with a parallel return. Check for dropouts and verify that closing the editor ends auditions and leaves playback running.
