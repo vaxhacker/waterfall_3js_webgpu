@@ -80,8 +80,7 @@ export class FlowSlider extends ParameterRoutes {
   declare count?: number
   /** Says what this control does when the setting's own help would mislead. */
   declare hint?: string
-  /** The same value in a second, point-of-use editor. Show existing routes,
-   * keep creation of new routes in the full parameter editor. */
+  /** A painted control can share the panel’s routing strip with its neighbors. */
   declare direct?: boolean
   private readonly hand = new DialGesture(this, this.gestures, () => this.param)
   /** The way an arrow key that is down moves the value. */
@@ -369,6 +368,7 @@ export abstract class SettingsPanel extends LitElement {
     </button>`
   }
 
+  /** Summarize structured values here. Numeric controls always offer their first connection. */
   protected get directEdits(): boolean { return false }
 
   /** Off-state devices may audition defaults before the first committed edit. */
@@ -418,7 +418,6 @@ export abstract class SettingsPanel extends LitElement {
       .dress=${dress}
       .rotary=${rotary}
       .idleHint=${idleHint}
-      .direct=${this.directEdits}
       .compact=${rotary || compact}
       .mask=${this.settings.routes[key] ?? 0}
       .amounts=${this.settings.routeAmounts?.[key]}
@@ -431,7 +430,6 @@ export abstract class SettingsPanel extends LitElement {
   }
 
   protected routing(key: Parameter, label = controls[key][0], compact = false) {
-    if (this.directEdits && !this.settings.routes[key]) return this.pin(key, label)
     return html`<parameter-routes .compact=${compact} .scene=${this.sliderVisit} .param=${key} .label=${label} .sources=${this.settings}
       .mask=${this.settings.routes[key] ?? 0} .amounts=${this.settings.routeAmounts?.[key]}
       .ranges=${this.settings.routeRanges?.[key]}>${this.pin(key,label)}</parameter-routes>`

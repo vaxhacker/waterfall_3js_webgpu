@@ -99,6 +99,7 @@ export class EffectRack {
   /** Both hosts render this same strip between their instrument and inserts.
    * Local folding state never changes the audio graph or another view. */
   channel(track: TrackId, options: {
+    localRoutes?: boolean
     scene?: unknown
     enabled: boolean
     paused: boolean
@@ -140,6 +141,7 @@ export class EffectRack {
       ${this.add(track)}
     </div>
     <mix-strip horizontal id="strip" role="group" aria-label=${name + ' channel controls'}
+      .localRoutes=${options.localRoutes} .pins=${options.localRoutes ? this.host.pins : undefined}
       .scene=${options.scene} .sampleRate=${options.sampleRate}
       ?hidden=${!expanded} .settings=${this.host.settings} .base=${this.host.base}
       .track=${track} .reader=${expanded && options.enabled ? options.reader : undefined}

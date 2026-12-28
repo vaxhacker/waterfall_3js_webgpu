@@ -20,7 +20,7 @@ export interface SettingChange {
   readonly rewired: boolean
 }
 
-const wiring = ['routes', 'routeAmounts', 'routeRanges'] as const
+const wiring = ['routes', 'routeAmounts', 'routeRanges', 'chainLanes'] as const
 /** Whether a control of this setting would look different. */
 export function moved(a: Settings, b: Settings, field: Field) {
   if (a[field] !== b[field] || isMacro(field)) return true

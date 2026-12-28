@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { checkSidechain } from './sidechain-controls.mjs'
 
 // A deterministic card exercises layout, accessibility and actual pointer
 // capture on the CPU-only interface run. The WebGPU run below checks pixels.
@@ -170,6 +171,14 @@ export async function checkProbeControls(page) {
   assert.deepEqual(await probe.evaluate(el=>el.actions),[])
   const edit=probe.locator('material-edit')
   assert.match(await edit.locator('strong').innerText(),/^Vegetation · entire scene/)
+  const maps = edit.getByRole('button',{name:/^Map LFO · /})
+  assert.equal(await maps.count(),4)
+  const brightness = edit.getByRole('button',{name:'Map LFO · Brightness',exact:true})
+  await brightness.click()
+  assert.equal(await edit.locator('.channels button[data-bit]:visible').count(),5)
+  await checkSidechain(edit.getByRole('button',{name:'Sidechain · Brightness',exact:true}), 'zonePlantsBrightness')
+  await brightness.click()
+  assert.deepEqual(await probe.evaluate(el=>el.actions),[])
   const level=edit.getByRole('slider',{name:'Brightness',exact:true})
   await level.press('End')
   assert.deepEqual(await probe.evaluate(el=>el.actions),[['tune',{zonePlantsBrightness:3}]])
