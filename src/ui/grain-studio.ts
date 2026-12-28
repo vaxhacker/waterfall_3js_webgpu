@@ -2,7 +2,6 @@ import { appTitles } from '../app-titles'
 import { appBanks } from './app-banks'
 import { channelStatus } from './channel-status'
 import { html, type PropertyValues } from 'lit'
-import { grainFigures } from '../sim/grain-score'
 import { grainStudies } from '../sim/grain-studies'
 import { addChainRoutes, suggestedRoutes } from '../sim/sidechain-presets'
 import { RackConnection } from './rack-audio'
@@ -10,7 +9,6 @@ import { InstrumentPanel } from './instrument-panel'
 import './grain-display'
 import styles from './styles/grain-studio.css'
 
-const figures = grainFigures.map(({ name }) => name)
 const plate = html`<svg viewBox="0 0 196 33" aria-hidden="true" fill="currentColor" fill-rule="evenodd">
   <path d="M0 0h9l7 12H7zm13 0h9l7 12h-9zm13 0h9l7 12h-9zM8 15h34l-8 8H16zm9 11h6v6h-6zm10 0h6v6h-6z"/>
   <path d="M53 0h15l4 4v6h-8V7h-7v19h7v-6h-4v-7h12v16l-4 4H53l-4-4V4Z
@@ -180,7 +178,7 @@ export class GrainStudio extends InstrumentPanel {
       </div>
       <div class="performance">
         ${this.freeze()}
-        ${this.indexed('audioGrainFigure', 'Burst figure', figures)}
+        ${this.indexed('audioGrainFigure', 'Burst figure')}
         <grain-figure .score=${s} .running=${this.running && s.audioGrains > 0}
           .clock=${this.audio?.readTick ?? this.beatClock} .pressed=${this.pressed}></grain-figure>
         <div class="pads" role="group" aria-label="Play tuned grains">

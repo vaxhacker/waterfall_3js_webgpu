@@ -1,43 +1,25 @@
-import { html, LitElement, nothing, type PropertyDeclarations } from 'lit'
+import { html, nothing, type PropertyDeclarations } from 'lit'
 import { channels } from '../sim/modulation'
 import type { Parameter } from '../sim/settings'
 import type { Field } from './fields'
 import { foundation } from './foundation'
 import { icon } from './icons'
 import { valueText } from './setting-changes'
-import type { SettingFeed } from './setting-feed'
+import { FeedReader } from './setting-feed'
 import styles from './styles/setting-brief.css'
-
-/** Reads a feed while it is on the page. */
-abstract class FeedReader extends LitElement {
-  static override properties: PropertyDeclarations = { feed: { attribute: false } }
-  static override styles = [...foundation, styles]
-  declare feed: SettingFeed
-  private stop?: (() => void) | undefined
-
-  /** Look at the feed, and ask for an update only if something shows. */
-  protected abstract read(): void
-  override connectedCallback() {
-    super.connectedCallback()
-    this.stop = this.feed.read(() => this.read())
-    this.read()
-  }
-  override disconnectedCallback() {
-    this.stop?.()
-    super.disconnectedCallback()
-  }
-}
 
 const sidechain = 16
 
 /** One setting in a line: its value now, and small marks if it was changed,
  * pinned, or is moved by an LFO or the sidechain. It only shows. */
 export class SettingBrief extends FeedReader {
+  static override styles = [...foundation, styles]
   static override properties: PropertyDeclarations = { field: {}, valueless: { type: Boolean }, shown: { state: true } }
   declare field: Field
   /** Leave the value out, for example beside a control that has it. */
   declare valueless: boolean
   declare private shown: string
+  private lastField?: Field
   private value: unknown
   private text = ''
   private changed = false
@@ -51,9 +33,10 @@ export class SettingBrief extends FeedReader {
   }
   protected read() {
     const { feed, field } = this
-    if (!feed.settings || !feed.base) return
+    if (!field || !feed.settings || !feed.base) return
     const value = feed.settings[field]
-    if (value !== this.value || !this.text) {
+    if (field !== this.lastField || value !== this.value) {
+      this.lastField = field
       this.value = value
       this.text = valueText(field, value)
     }
@@ -62,11 +45,6 @@ export class SettingBrief extends FeedReader {
     this.mask = feed.base.routes[field as Parameter] ?? 0
     // Most frames move a value by less than the text can show.
     this.shown = `${this.text}|${this.changed}|${this.pinned}|${this.mask}`
-  }
-  protected override willUpdate() {
-    // The same row can be given another setting.
-    this.text = ''
-    this.read()
   }
   protected override render() {
     const { changed, pinned, mask, text } = this
@@ -85,15 +63,13 @@ customElements.define('setting-brief', SettingBrief)
 
 /** How many settings changed inside a folder. Nothing if none did. */
 export class FolderBrief extends FeedReader {
+  static override styles = [...foundation, styles]
   static override properties: PropertyDeclarations = { folder: {}, total: { state: true } }
   declare folder: string
   declare private total: number
 
   protected read() {
     this.total = this.feed.inside.get(this.folder) ?? 0
-  }
-  protected override willUpdate() {
-    this.read()
   }
   protected override render() {
     const { total } = this

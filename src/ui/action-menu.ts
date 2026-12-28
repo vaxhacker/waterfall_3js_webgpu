@@ -1,4 +1,4 @@
-import { html, LitElement, nothing } from 'lit'
+import { html, LitElement, nothing, type PropertyValues } from 'lit'
 import { emit, focusWindow, watchScroll } from './events'
 import { foundation } from './foundation'
 import { icon } from './icons'
@@ -22,10 +22,14 @@ export class ActionMenu extends LitElement {
   static override properties = {
     label: {},
     actions: { attribute: false },
+    point: { attribute: false },
     open: { state: true },
   }
   declare label: string
   declare actions: readonly Action[]
+  /** Mounted at a pointer or keyboard position by a context-menu owner.
+   * The owner handles its own cancel shortcut and unmounts on `menu-closed`. */
+  declare point?: { x: number; y: number }
   declare private open?: boolean
   private watching: AbortController | undefined
 
@@ -37,6 +41,9 @@ export class ActionMenu extends LitElement {
   }
   private get rows() {
     return [...this.renderRoot.querySelectorAll<HTMLElement>('[role=menuitem]')]
+  }
+  protected override updated(changes: PropertyValues<this>) {
+    if (this.point && changes.has('point') && this.isConnected) void this.show()
   }
   override disconnectedCallback() {
     this.closed()
@@ -52,24 +59,35 @@ export class ActionMenu extends LitElement {
     this.open = false
   }
   private async show() {
-    this.open = true
-    this.menu.showPopover()
+    this.watching?.abort()
+    if (!this.open) {
+      this.open = true
+      this.menu.showPopover()
+    }
     this.watching = new AbortController()
     const { signal } = this.watching
     await this.updateComplete
-    if (!this.open) return
+    if (!this.open || signal.aborted) return
     this.place()
     // The key can move under an open menu. A phone also reports a new size some
     // time after a turn, or when its keyboard or address bar goes away. So the
     // menu goes along with the key, and closes only once that is out of sight.
     window.addEventListener('resize', this.follow, { signal })
-    watchScroll(this, this.follow, signal)
-    const sight = new IntersectionObserver(([key]) => {
-      if (!key!.isIntersecting) this.close()
-    })
-    sight.observe(this.key)
-    signal.addEventListener('abort', () => sight.disconnect())
-    focusWindow(this.rows[0]!)
+    if (this.point) {
+      this.menu.scrollTop = 0
+      window.addEventListener('pointerdown', event => {
+        if (!event.composedPath().includes(this)) this.close()
+      }, { signal, capture: true })
+    } else {
+      watchScroll(this, this.follow, signal)
+      const sight = new IntersectionObserver(([key]) => {
+        if (!key!.isIntersecting) this.close()
+      })
+      sight.observe(this.key)
+      signal.addEventListener('abort', () => sight.disconnect())
+    }
+    const first = this.rows[0]
+    if (first) focusWindow(first)
   }
   /** Later in the same frame, when the window around it has found its place. */
   private readonly follow = () => requestAnimationFrame(() => this.place())
@@ -77,8 +95,13 @@ export class ActionMenu extends LitElement {
   private place() {
     const { menu } = this
     if (!this.open) return
-    const key = this.key.getBoundingClientRect()
     const { width, height } = menu.getBoundingClientRect()
+    if (this.point) {
+      menu.style.left = `${Math.max(6, Math.min(this.point.x, innerWidth - width - 6))}px`
+      menu.style.top = `${Math.max(6, Math.min(this.point.y, innerHeight - height - 6))}px`
+      return
+    }
+    const key = this.key.getBoundingClientRect()
     const below = window.innerHeight - key.bottom >= height + 11
     menu.style.left = `${Math.max(6, Math.min(key.right - width, window.innerWidth - width - 6))}px`
     menu.style.top = `${Math.max(6, below ? key.bottom + 5 : key.top - height - 5)}px`
@@ -90,7 +113,7 @@ export class ActionMenu extends LitElement {
     if (key === 'Tab') return this.close()
     if (key === 'Enter' || key === ' ') return event.stopPropagation()
     const at = rows.indexOf(event.target as HTMLElement), last = rows.length - 1
-    if (key === 'Escape') this.close()
+    if (key === 'Escape' && !this.point) this.close()
     else if (key === 'ArrowDown') rows[at === last ? 0 : at + 1]?.focus()
     else if (key === 'ArrowUp') rows[at > 0 ? at - 1 : last]?.focus()
     else if (key === 'Home') rows[0]?.focus()
@@ -106,7 +129,7 @@ export class ActionMenu extends LitElement {
 
   protected override render() {
     const { label, open } = this
-    return html`<button type="button" class="key" part="key" popovertarget="menu" aria-haspopup="menu"
+    return html`${this.point ? nothing : html`<button type="button" class="key" part="key" popovertarget="menu" aria-haspopup="menu"
         aria-label=${label} aria-expanded=${!!open} data-tip=${open ? nothing : label}
         @keydown=${open ? this.walk : nothing}
         @click=${(event: Event) => {
@@ -114,11 +137,14 @@ export class ActionMenu extends LitElement {
           event.preventDefault()
           if (this.open) this.close()
           else void this.show()
-        }}>${icon('more', 18)}</button>
-      <div id="menu" popover="auto" role="menu" aria-label=${label} @keydown=${this.walk}
+        }}>${icon('more', 18)}</button>`}
+      <div id="menu" popover=${this.point ? 'manual' : 'auto'} role="menu" aria-label=${label} @keydown=${this.walk}
         @beforetoggle=${(event: ToggleEvent) => {
           if (event.newState !== 'closed') return
-          if (this.menu.contains(this.shadowRoot!.activeElement)) focusWindow(this.key)
+          // Dismissal belongs to the menu. A studio window also listens
+          // for its own close command on the containing element.
+          if (this.point) this.dispatchEvent(new Event('menu-closed'))
+          else if (this.menu.contains(this.shadowRoot!.activeElement)) focusWindow(this.key)
           this.closed()
         }}>
         ${open ? this.actions.map(({ id, label: name, hint, detail, apart }) => html`<button type="button" role="menuitem"

@@ -368,6 +368,24 @@ export class ParameterRoutes extends LitElement {
       </div>`}
     </div>`)
   }
+  protected mapButton(label: string) {
+    const mapped = [...channels, 'Sidechain'].filter((_, i) => this.mask & (1 << i)).join(', ')
+    return html`<button
+      class=${mapped ? 'map active' : 'map'}
+      aria-label=${'Map LFO · ' + label}
+      aria-expanded=${!!this.mapping}
+      aria-description=${
+        (mapped ? 'Mapped to ' + mapped + '. ' : '') +
+        'Choose A–D for an oscillator. Drag a connected letter for amount or click to edit. SC shows the source, amount and range here.'
+      }
+      @click=${() => {
+        this.mapping = !this.mapping
+        this.editing = 0
+      }}
+    >
+      ${icon('math', 17)}
+    </button>`
+  }
   protected routeRow(label: string, inline = false) {
     return html`<div part="sockets" class="channels ${inline ? 'letters' : this.compact ? 'routing' : ''}" aria-label=${'Modulation · ' + label} role="group">
       ${!inline && this.compact ? 'LFO' : nothing}
@@ -377,7 +395,12 @@ export class ParameterRoutes extends LitElement {
   }
   protected override render() {
     const label = this.label ?? controls[this.param][0]
-    return html`<div class="routes">${assignable(this.param) ? this.routeRow(label, true) : nothing}<slot></slot></div>
+    const mappable = assignable(this.param)
+    return html`<div class="routes">
+        ${!mappable ? nothing : this.compact ? this.mapButton(label) : this.routeRow(label, true)}
+        <slot></slot>
+      </div>
+      ${mappable && this.compact && this.mapping ? this.routeRow(label, true) : nothing}
       ${this.editing ? this.amountEditor(label) : nothing}`
   }
 }

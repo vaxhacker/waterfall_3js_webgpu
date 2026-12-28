@@ -17,6 +17,39 @@ const bundle = async () => (await build({
       import './src/ui/settings-explorer'
       import './src/ui/tag-filters'
       import './src/ui/bindings-studio'
+      import {FolderWindows} from './src/ui/folder-windows'
+      import {html, LitElement} from 'lit'
+      class PanelDesk extends LitElement {
+        windows = new FolderWindows(this, {
+          bindings: () => ({ explorer: explorer().folders.keys }),
+          show: async path => {
+            const x = explorer()
+            x.style.display = ''
+            await x.showFolder(path)
+          },
+          tune: e => {
+            const x = explorer()
+            x.settings = x.base = applyPatch(x.base, e.detail)
+            this.requestUpdate()
+          },
+        })
+        render(){
+          const x = explorer()
+          return this.windows.render(x.base, x.settings, x.origin, false)
+        }
+      }
+      customElements.define('panel-desk',PanelDesk)
+      window.mountPanels = () => {
+        const x = explorer()
+        const desk = document.createElement('panel-desk')
+        desk.style.cssText = '--aqua:#acee80;--panel:#172f32;--opacity:1;--blur:10px;--radius:12px;font:14px system-ui'
+        document.body.append(desk)
+        x.addEventListener('open-folder-panel',({detail}) => {
+          desk.windows.open(detail,x.origin)
+          if(!detail.keep)x.style.display='none'
+        })
+      }
+
       import './src/ui/share-panel'
       import {CameraRig} from './src/sim/camera'
       import {sceneJSON,restoreScene} from './src/sim/config'
@@ -24,6 +57,7 @@ const bundle = async () => (await build({
       import {Devices} from './src/controls/devices'
       import {openBodies} from './src/ui/tree-view'
       import {SettingTree} from './src/ui/setting-tree'
+      import {SettingFeed} from './src/ui/setting-feed'
       import {folderPieces} from './src/ui/scene-folders'
       import {LoadedScenes} from './src/ui/loaded-scenes'
       import {settingLocations} from './src/ui/setting-locations'
@@ -38,10 +72,11 @@ const bundle = async () => (await build({
       import {unlinkRiver} from './src/sim/river-link'
       import {macros} from './src/sim/macros'
       import {editRack} from './src/sim/rack-edit'
+      import {deviceKeys} from './src/sim/insert-design'
       import {editMapping} from './src/sim/modulation'
       import {defaults,preset,presets} from './src/sim/settings'
       window.model={CameraRig,sceneJSON,restoreScene,readShare,Devices,recentSettings,SettingTree,folderPieces,macros,editRack,openBodies,LoadedScenes,settingLocations,legacyColorKey,revealSetting,settingLabel,Simulation,applyPatch,unlinkRiver,editMapping,defaults,preset,presets}
-      Object.assign(window,{ringJump,spotlight});Object.assign(model,{settingPlace,settingEntry})
+      Object.assign(window,{ringJump,spotlight});Object.assign(model,{settingPlace,settingEntry,SettingFeed,deviceKeys})
       // Keys that get past the element, as main.ts would see them.
       window.outside=[]
       addEventListener('keydown',e=>outside.push(e.key))
@@ -1253,6 +1288,227 @@ const counting = () => {
   return n
 }
 
+// A shared field can move to a new feed without carrying an edit or
+// subscribing twice. It also works outside either Explorer window.
+async function standaloneRow(page) {
+  await page.evaluate(async () => {
+    const feed = flow => {
+      const data = new model.SettingFeed()
+      const base = { ...model.defaults, flow }
+      data.publish({ base, settings: base })
+      return data
+    }
+    const field = mount('setting-row', { field: 'flow', feed: feed(3), inline: true }, ['tune'])
+    field.nextFeed = feed(7)
+    await settle(field)
+  })
+  const row = page.locator('setting-row')
+  const readout = row.getByRole('button', { name: 'Edit value · Flow rate' })
+  const input = row.getByRole('textbox', { name: 'Exact value · Flow rate' })
+  await readout.click()
+  await input.fill('2.75')
+  await row.evaluate(async field => {
+    field.feed = field.nextFeed
+    await settle(field)
+  })
+  assert.equal(await input.count(), 0)
+  assert.equal((await readout.innerText()).trim(), '7.0 m³/s')
+  assert.deepEqual(await row.evaluate(field => field.heard), [])
+  await row.evaluate(async field => {
+    const feed = field.feed
+    field.remove()
+    const base = { ...feed.base, flow: 11 }
+    feed.publish({ base, settings: base })
+    document.querySelector('main').append(field)
+    await settle(field)
+  })
+  assert.equal((await readout.innerText()).trim(), '11.0 m³/s')
+  await readout.click()
+  await input.fill('2.75')
+  await input.press('Enter')
+  assert.deepEqual(await row.evaluate(field => field.heard), [['tune',{flow:2.75}]])
+  const pattern = await page.evaluate(() => {
+    const field = model.deviceKeys('Master').audioFlightPattern
+    mount('setting-row', { field, settings: { ...model.defaults, [field]: 5 }, located: true }, ['tune'])
+    return field
+  })
+  assert.equal(await row.locator('gate-steps button').count(), 16)
+  await row.getByRole('button', { name: 'Gate step 2', exact: true }).click()
+  assert.deepEqual(await row.evaluate(field => field.heard), [['tune', { [pattern]: 7 }]])
+  await row.evaluate(el => el.remove())
+}
+
+async function panelControls(page) {
+  const x = page.locator('settings-explorer')
+  await page.evaluate(async () => {
+    localStorage.clear()
+    localStorage.setItem('cascade.recentSettings.v1', JSON.stringify({keys:['flow']}))
+    const scene = { ...model.preset(0), explorerFolders: [
+      { id:'water', name:'Water study', parent:'', note:'', links:[{key:'flow'},{key:'lip', alias:'Crest width'},{key:'riverEnabled'},{key:'look'},{key:'rocks'},
+        {key:'terrainSeed'}, {key:'audioNightBank'}, {key:'audioSpiritHold'}, {key:'audioSongType'}] },
+      { id:'light', name:'Light', parent:'', note:'', links:[{key:'bloom'},{key:'exposure'}] }
+    ] }
+    const el = explore(scene,scene,'Hidden Sanctuary',900)
+    mountPanels()
+    el.pins = ['flow']
+    el.tagged.tags.add('flow', 'river')
+    el.folders.keys.assign('panel','F6')
+    el.folders.keys.assign('window','F7')
+    el.folders.keys.assign('cancel','F8')
+    el.folders.keys.assign('accept','F9')
+    await place(el, '~recent', ['~recent'])
+  })
+  const panel = page.locator('studio-window.folder-window').first()
+  const panelButton = x.getByRole('button',{name:'Open as compact panel',exact:true})
+  for (const path of ['~recent', '~favorites', '~tags › river']) {
+    await x.evaluate((el,path) => place(el,path,['~tags',path]),path)
+    const entry = x.locator('[role=treeitem][data-id="' + path + '"]')
+    if (path === '~recent') await panelButton.click()
+    else if (path === '~favorites') await entry.press('F6')
+    else {
+      await entry.locator('> .row').click({button:'right'})
+      await x.locator('.folder-menu').getByRole('menuitem',{name:/Open as compact panel/}).click()
+    }
+    await x.waitFor({state:'hidden'})
+    await panel.getByRole('slider',{name:'Flow rate', exact:true}).waitFor()
+    await panel.getByRole('button',{name:'Back to Explorer'}).click()
+    await panel.waitFor({state:'detached'})
+    assert.equal(await x.evaluate(el => el.current), path)
+  }
+  await x.evaluate(el => place(el,'~shared › water',['~shared','~shared › water']))
+  const list = x.locator('tree-view[fields]')
+  const readout = parent => parent.getByRole('button', {name:'Edit value · Flow rate', exact:true})
+  const input = parent => parent.getByRole('textbox', {name:'Exact value · Flow rate', exact:true})
+  const value = () => x.evaluate(el => el.base.flow)
+  const shared = async parent => {
+    assert.equal(await parent.locator('setting-jump, control-path, .link').count(), 0)
+    assert.equal(await parent.locator('setting-row flow-slider').count(), 2)
+    assert.equal(await parent.locator('setting-row flow-select').count(), 3)
+    assert.equal(await parent.getByRole('textbox').count(), 1)
+    await parent.getByRole('textbox', {name:'Terrain seed', exact:true}).waitFor()
+    await parent.getByRole('slider', {name:'Crest width', exact:true}).waitFor()
+    await parent.getByRole('slider', {name:'Flow rate', exact:true}).waitFor()
+  }
+  await shared(list)
+  const seed = list.getByRole('textbox', {name:'Terrain seed'})
+  await seed.fill('173')
+  await seed.press('F9')
+  assert.equal(await x.evaluate(el => el.base.terrainSeed), 173)
+  const bank = list.getByRole('combobox', {name:/Night glass bank/i})
+  await bank.selectOption({label:'Marsh radio'})
+  assert.equal(await x.evaluate(el => el.base.audioNightBank), 1)
+  const phrase = list.getByRole('combobox', {name:'Bird phrase'})
+  await phrase.selectOption({label:'Keel-billed Toucan'})
+  assert.equal(await x.evaluate(el => el.base.audioSongType), 6)
+  const hold = list.locator('button[data-setting="audioSpiritHold"]')
+  const prior = await x.evaluate(el => el.base.audioSpiritHold)
+  await hold.click()
+  assert.equal(await x.evaluate(el => el.base.audioSpiritHold), Number(!prior))
+  const toggle = list.getByRole('button', {name:'Upstream river'})
+  const enabled = await toggle.getAttribute('aria-pressed') === 'true'
+  await toggle.click()
+  assert.equal(await x.evaluate(el => el.base.riverEnabled), !enabled)
+  const mode = list.getByRole('combobox', {name:'Texture mode'})
+  await mode.selectOption({index: (await mode.evaluate(el => el.selectedIndex)) ? 0 : 1})
+  assert.equal(await x.evaluate(el => el.base.look), await mode.inputValue())
+  const before = await value()
+  await readout(list).click()
+  await input(list).fill('12.75')
+  await x.evaluate(async el => {
+    el.settings = { ...el.base, flow: 2 }
+    await settle(el)
+  })
+  assert.equal(await input(list).inputValue(), '12.75', 'a live value cannot replace a draft')
+  await input(list).press('Enter')
+  assert.equal(await value(), before, 'unassigned Enter cannot write a value')
+  await input(list).press('F8')
+  assert.equal(await value(), before)
+  await readout(list).click()
+  await input(list).fill('12.75')
+  await input(list).press('F9')
+  assert.equal(await value(), 12.75)
+  assert.equal(await input(list).count(), 0)
+  assert.equal((await readout(list).innerText()).trim(), '12.75 m³/s')
+  await readout(list).click()
+  assert.equal(await input(list).inputValue(), '12.75', 'typed precision survives reopening the editor')
+  await input(list).press('F8')
+  await x.evaluate(el => { el.style.width = '380px' })
+  // Both layouts use the same row id. Wait for the resize observer to
+  // replace the desktop tree before starting an edit in its mobile peer.
+  const narrow = x.locator('[data-shape="one"] [data-id="~shared › water#flow"]')
+  await readout(narrow).click()
+  await input(narrow).fill('9.5')
+  await input(narrow).press('Tab')
+  assert.equal(await value(), 9.5, 'a field in the tree commits on Tab')
+  assert.equal(await narrow.locator('setting-jump,control-path').count(),0)
+  await x.evaluate(el => { el.style.width = '900px' })
+  await panelButton.click()
+  await panel.waitFor()
+  await x.waitFor({state:'hidden'})
+  const flow = input(panel)
+  await shared(panel.locator('setting-list'))
+  assert.equal(await panel.getByRole('combobox', {name:/Night glass bank/i}).inputValue(), '1')
+  assert.equal(await panel.getByRole('combobox', {name:'Bird phrase'}).inputValue(), '6')
+  assert.equal(await panel.getByRole('textbox', {name:'Terrain seed'}).inputValue(), '173')
+  await readout(panel).click()
+  await flow.fill('1000')
+  await flow.press('F9')
+  assert.equal(await flow.evaluate(el => el.validity.valid), false)
+  assert.equal(await value(), 9.5)
+  await flow.press('F8')
+  assert.ok(await panel.isVisible())
+  assert.equal(await flow.count(), 0)
+  await readout(panel).click()
+  assert.equal(await flow.evaluate(el => el.validity.valid), true)
+  await flow.fill('10,5')
+  await flow.press('F9')
+  assert.equal(await value(), 10.5)
+  await panel.getByRole('button',{name:'Horizontal',exact:true}).click()
+  await panel.getByRole('button',{name:'Next controls'}).click()
+  assert.ok(await panel.locator('.bank').evaluate(bank => bank.scrollLeft > 0))
+  await panel.getByRole('button',{name:'Previous controls'}).click()
+  await panel.getByRole('button',{name:'Vertical',exact:true}).click()
+  await panel.getByRole('button',{name:'Back to Explorer'}).click()
+  await panel.waitFor({state:'detached'})
+  assert.equal(await x.evaluate(el=>el.current),'~shared › water')
+  await x.locator('[role=treeitem][data-id="~shared › water"]').press('F7')
+  await panel.waitFor()
+  await panel.locator('.handle').press('F8')
+  await panel.waitFor({state:'detached'})
+  const water = x.locator('[role=treeitem][data-id="~shared › water"]')
+  const menu = x.getByRole('menu', { name: 'Folder actions' })
+  await water.press('Shift+F10')
+  await menu.waitFor()
+  await page.keyboard.press('End')
+  assert.ok(await menu.getByRole('menuitem',{name:'Close'}).evaluate(el => el.matches(':focus')))
+  await page.keyboard.press('Escape')
+  assert.ok(await menu.isVisible(), 'a context menu obeys the remapped cancel shortcut')
+  await page.keyboard.press('F8')
+  await menu.waitFor({state:'detached'})
+  assert.ok(await water.evaluate(el => el.matches(':focus')))
+  await x.getByRole('button',{name:'Folder actions'}).click()
+  await x.getByRole('menuitem',{name:/Open in new window/}).click()
+  await panel.waitFor()
+  await x.evaluate(el => place(el,'~shared › light',['~shared']))
+  await panelButton.click()
+  await page.locator('folder-panel').nth(1).waitFor()
+  assert.equal(await page.locator('folder-panel').count(),2)
+  await page.setViewportSize({width:390,height:780})
+  await page.evaluate(() => new Promise(done => requestAnimationFrame(()=>requestAnimationFrame(done))))
+  const box = await panel.boundingBox()
+  assert.ok(box.x >= 0 && box.x + box.width <= 391 && box.y + box.height <= 781, JSON.stringify(box))
+  await page.evaluate(async () => {
+    const desk = document.querySelector('panel-desk')
+    const el = explorer()
+    el.settings = el.base = el.origin = model.preset(1)
+    desk.requestUpdate()
+    await settle(desk)
+  })
+  await panel.waitFor({state:'detached'})
+  await page.evaluate(() => { document.querySelector('panel-desk').remove(); explorer().remove(); localStorage.clear() })
+  await page.setViewportSize({width:700,height:860})
+}
+
 async function folderControls(page) {
   const x = page.locator('settings-explorer')
   const row = name => x.locator('tree-view .row').filter({ has: page.getByText(name, { exact: true }) }).first()
@@ -1277,8 +1533,26 @@ async function folderControls(page) {
   await keys.getByText('Explorer shortcuts',{exact:true}).click()
   const bind = keys.getByRole('button',{name:'Rebind Rename'})
   await bind.click()
+  await bind.press('Control+c')
+  assert.match(await keys.locator('shortcut-editor [role=status]').innerText(), /Already used by Copy/)
   await bind.press('F4')
+  assert.equal(await bind.innerText(), 'F4')
+  const jump = keys.getByRole('button', {name:'Rebind Jump to control'})
+  assert.equal(await jump.innerText(), 'Shift+Enter')
+  await x.evaluate(el => place(el, 'Apps › Droplets', ['Apps', 'Apps › Droplets']))
+  const drop = x.locator('[role=treeitem][data-id="Apps › Droplets#dropTaper"]')
+  assert.equal(await drop.getAttribute('aria-keyshortcuts'), 'Shift+Enter')
+  await keys.getByRole('button', {name:'Unbind Jump to control'}).click()
+  assert.equal(await drop.getAttribute('aria-keyshortcuts'), null)
+  await jump.click()
+  await jump.press('Control+F7')
+  assert.equal(await drop.getAttribute('aria-keyshortcuts'), 'Control+F7')
   await page.evaluate(() => { document.querySelector('bindings-studio').remove(); window.x.style.display = '' })
+  await x.evaluate(el => { el.heard = [] })
+  await drop.press('Shift+Enter')
+  assert.deepEqual(await x.evaluate(el => el.heard), [])
+  await drop.press('Control+F7')
+  assert.deepEqual(await x.evaluate(el => el.heard.splice(0)), [['open-apps', 'dropTaper']])
   await row('My folders').click()
   await x.getByRole('button', {name:'New folder', exact:true}).click()
   await name.fill('Water study')
@@ -1286,6 +1560,10 @@ async function folderControls(page) {
   await row('Water study').waitFor()
   await x.getByRole('button',{name:'Add settings'}).click()
   const search = x.getByLabel('Find settings to add')
+  assert.equal(await x.getByRole('searchbox').count(),1)
+  await search.fill('Light')
+  await x.getByRole('button', { name:'Next page' }).click()
+  await x.getByRole('button', { name:'Previous page' }).click()
   for (const term of ['Flow rate','Lip width','Impact impulse']) {
     await search.fill(term)
     await x.locator('.folder-picker button').filter({hasText:term}).first().click()
@@ -1296,7 +1574,7 @@ async function folderControls(page) {
   assert.deepEqual(shared, [])
   assert.deepEqual(mine[0].links.map(l=>l.key), ['flow','lip','plunge'])
   await row('Water study').click({button:'right'})
-  await page.getByRole('button',{name:'Copy to scene'}).click()
+  await page.getByRole('menuitem',{name:'Copy to scene'}).click()
   const copied = (await state())[1]
   assert.deepEqual(copied[0].links, mine[0].links)
   assert.notEqual(copied[0].id,mine[0].id)
@@ -1322,12 +1600,20 @@ async function folderControls(page) {
   await name.press('Escape')
   assert.equal((await state())[1][0].name,'Try these')
   assert.equal((await state())[2],flow)
-  const link = key => x.locator('[aria-level="3"][data-id$="#' + key + '"][data-id^="~shared › "] > .row').first()
-  await link('flow').click()
-  await link('lip').click({modifiers:['Control']})
+  await target.locator('> .row').click()
+  assert.equal(await x.locator('tree-view:not([fields]) [data-id^="~shared"][data-id$="#flow"]').count(), 0)
+  const link = key => x.locator('tree-view[fields] [data-id$="#' + key + '"] > .row')
+  await link('flow').locator('.label').click()
+  await link('lip').locator('.label').click({modifiers:['Control']})
   await x.getByRole('button',{name:'Copy',exact:true}).click()
   await sub.press('Control+v')
   assert.deepEqual((await state())[1][1].links.map(l => l.key), ['flow','lip'])
+  await target.locator('> .row').click()
+  await link('plunge').locator('.label').click({button:'right'})
+  await x.getByRole('menuitem',{name:'Add to folder…'}).click()
+  await x.getByRole('menu', {name:'Add to folder'}).getByRole('menuitem',{name:'Scene › Subfolder'}).click()
+  assert.deepEqual((await state())[1][1].links.map(l => l.key), ['flow','lip','plunge'])
+  await target.locator('> .row').click()
   await link('plunge').dragTo(link('flow'))
   assert.deepEqual((await state())[1][0].links.map(l=>l.key), ['plunge','flow','lip'])
   await target.press('Control+c')
@@ -1380,7 +1666,12 @@ async function recentControls(page) {
   assert.deepEqual(await x.evaluate(() => model.recentSettings.read().keys), ['rain'])
   await page.evaluate(() => { explore(model.preset(1)) })
   await treeOf(x).click('~recent')
-  await x.getByRole('button', { name: /Remove Intensity from Recent/ }).click()
+  const recent = x.locator('tree-view[fields]')
+  await recent.getByRole('slider', { name: 'Intensity', exact: true }).waitFor()
+  assert.equal(await recent.locator('input[type=text], setting-jump, control-path').count(), 0)
+  assert.equal(await extra.count(), 0)
+  await recent.locator('.label').filter({ hasText: 'Intensity' }).click({ button: 'right' })
+  await x.getByRole('menuitem', { name: /Remove from Recent/ }).click()
   assert.deepEqual(await page.evaluate(() => model.recentSettings.read().keys), [])
   await page.evaluate(() => { localStorage.clear(); explorer().remove() })
 }
@@ -1833,6 +2124,42 @@ async function onPhones(browser, code, errors) {
     assert.ok(await x.evaluate((el) => { const area = el.shadowRoot.querySelector('.settings'); return area.scrollWidth <= area.clientWidth + 1 }))
     await x.getByLabel('Search settings').press('Escape')
     await x.getByRole('tree').waitFor()
+    // Eight nested folders are valid. Indentation must leave room for
+    // the name and the input even on the narrower phone.
+    await page.evaluate(async () => {
+      const links = ['flow','lip','plunge','foam','spray','crestClarity','riverEnabled','look'].map(key => ({key}))
+      const explorerFolders = Array.from({length:8}, (_, i) => ({
+        id: 'set' + i, parent: i ? 'set' + (i - 1) : '', name: 'Folder ' + (i + 1), note: '', links: i === 7 ? links : [],
+      }))
+      const scene = { ...model.preset(0), explorerFolders }
+      const el = explore(scene,scene,'Hidden Sanctuary',innerWidth - 40)
+      mountPanels()
+      await settle(el)
+      let path = '~shared'
+      const open = [path]
+      for (const f of explorerFolders) {
+        path += ' › ' + f.id
+        open.push(path)
+      }
+      await place(el,path,open)
+    })
+    const rows = x.locator('.row:has(setting-row[inline])')
+    const sizes = await rows.evaluateAll(nodes => nodes.map(row =>
+      [row.querySelector('.label').offsetWidth, row.querySelector('setting-row[inline]').offsetWidth, row.offsetHeight]))
+    assert.equal(sizes.length,8)
+    assert.ok(sizes.every(([name, value, h]) => name >= 60 && value >= 110 && h >= 44), JSON.stringify(sizes))
+    await x.getByRole('button',{name:'Open as compact panel'}).tap()
+    const panel = page.locator('folder-panel')
+    const [horizontal, vertical] = await panel.locator('setting-list').evaluate(el =>
+      [el.scrollWidth - el.clientWidth, el.scrollHeight - el.clientHeight])
+    assert.ok(horizontal <= 1)
+    if (height === 844) assert.ok(vertical <= 1, 'eight fields fit above the panel footer')
+    const mode = panel.getByRole('combobox',{name:'Texture mode'})
+    await mode.scrollIntoViewIfNeeded()
+    assert.ok(await mode.evaluate(el => {
+      const bank = el.getRootNode().host.getRootNode().host.getRootNode().host
+      return el.getBoundingClientRect().bottom <= bank.getBoundingClientRect().bottom + 1
+    }))
     await page.close()
   }
 
@@ -1977,11 +2304,14 @@ async function details(browser, code, errors) {
   await x.locator('[role=treeitem][data-id$="#rocks"]').last().locator('> .row').click()
   await about.getByRole('button', { name: 'Boulders, open Boulder' }).waitFor()
   assert.equal(await about.locator('flow-slider').count(), 0)
-  // BOULDER now edits individual stones. The nine bank sliders live in CLIFFZ.
+  // BOULDER now edits individual stones. CLIFFZ has eight sliders and a direct-entry seed.
   await x.evaluate((el) => el.reveal('terrainSeed'))
   await framed('terrainSeed')
+  await x.locator('.settings').getByRole('textbox', { name: 'Terrain seed', exact: true }).waitFor()
+  await about.getByRole('textbox', { name: 'Terrain seed', exact: true }).waitFor()
+  assert.equal(await about.getByRole('slider', { name: 'Terrain seed', exact: true }).count(), 0)
   assert.deepEqual(await x.locator('.settings flow-slider').evaluateAll((all) => all.map(el => el.param).sort()),
-    ['terrainSeed', 'rockHeight', 'rockWidth', 'rockTilt', 'strata', 'efflorescence', 'crystalScale', 'mineralHeight', 'mineralGlint'].sort())
+    ['rockHeight', 'rockWidth', 'rockTilt', 'strata', 'efflorescence', 'crystalScale', 'mineralHeight', 'mineralGlint'].sort())
   // Two columns: using a control opens nothing. Its name does.
   await x.evaluate((el) => (el.style.width = '560px'))
   await x.evaluate(async (el) => { el.opened = undefined; await settle(el) })
@@ -2042,7 +2372,9 @@ export async function checkExplorer(browser) {
   const code = await bundle()
   const errors = []
   const page = await open(browser, code, errors)
+  await standaloneRow(page)
   await folderControls(page)
+  await panelControls(page)
   await recentControls(page)
   await treeAlone(page)
   await navigationAlone(page)
@@ -2078,7 +2410,11 @@ if (import.meta.url === `file://${process.argv[1]}`) {
       const errors = []
       const page = await open(browser, await bundle(), errors, { viewport: { width: 1000, height: 780 } })
       page.on('pageerror', e => console.error(e.message))
+      await standaloneRow(page)
+      await recentControls(page)
       await folderControls(page)
+      await panelControls(page)
+      console.log('Explorer Recent, folders and compact panels passed')
       assert.deepEqual(errors, [])
     } else if (process.argv.includes('--details')) {
       const errors = []

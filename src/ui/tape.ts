@@ -4,11 +4,11 @@ import { deviceKeys, isReturn, localPatch, trackName, type TrackId, type DeviceK
 import type { Settings } from '../sim/settings'
 import { RackConnection } from './rack-audio'
 import { returnStatus } from './return-status'
-import { headDials, tapeStocks, tapeKey, tapePatch, tapePresets, tapeSpeeds, type TapeHead, type TapeId } from '../sim/tape-design'
+import { headDials, tapeKey, tapePatch, tapePresets, tapeSpeeds, type TapeHead, type TapeId } from '../sim/tape-design'
 import { SettingsPanel } from './fields'
 import './tape-meters'
 import './device-strip'
-import { valveModels, valveBank } from './valve-bank'
+import { valveBank } from './valve-bank'
 import chassis from './styles/valve-bank.css'
 import styles from './styles/tape.css'
 
@@ -92,9 +92,9 @@ export class TapeStudio extends SettingsPanel {
           { label: 'REC', model: s[this.key('RecordValve')], drive: s[this.key('TubePre')] },
           { label: 'PLAY', model: s[this.key('PlayValve')], drive: s[this.key('TubePost')] },
         ], s[this.key('ValveBias')], s[this.key('ValveSag')],
-          this.indexed(this.key('RecordValve'), 'Record valve', valveModels),
-          this.indexed(this.key('Stock'), 'Tape stock', tapeStocks),
-          this.indexed(this.key('PlayValve'), 'Playback valve', valveModels),
+          this.indexed(this.key('RecordValve'), 'Record valve'),
+          this.indexed(this.key('Stock'), 'Tape stock'),
+          this.indexed(this.key('PlayValve'), 'Playback valve'),
           this.head('ValveBias'), this.head('ValveSag'))}
         <div class="row">
           ${this.head('Speed')}${this.head('Wow')}${this.head('Flutter')}${this.head('Warble')}

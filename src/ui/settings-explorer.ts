@@ -12,7 +12,7 @@ import { findsAudioInput, settingLabel } from './catalog'
 import { ControlMarks } from './control-marks'
 import type { Crumb } from './crumb-trail'
 import { controlField } from './events'
-import { ExplorerFolders } from './explorer-folders'
+import { ExplorerFolders, inlineFolder } from './explorer-folders'
 import { folderId, owner } from './folder-library'
 import { nodeIcon } from './explorer-icon'
 import { branches, ExplorerTree, fieldsIn, foldersIn, isBranch, pruned, tagId, trailTo, wholeId, type ExplorerNode, type TagBranch } from './explorer-nodes'
@@ -28,7 +28,6 @@ import { PinController } from './pins'
 import { depths, recentSettings } from './recent-settings'
 import { recipeKeys } from './recipe-keys'
 import { revealSetting } from './reveal'
-import type { SearchField } from './search-field'
 import { inactiveSetting, searchRows } from './setting-availability'
 import { describeChanges } from './setting-changes'
 import { SettingFeed } from './setting-feed'
@@ -185,12 +184,14 @@ export class SettingsExplorer extends SettingsPanel {
     }
     this.open = opened
     this.remember()
-  })
+  }, id => trailTo(this.all, id).find(node => node.id === id))
   private readonly model = new ExplorerTree()
   private readonly feed = new SettingFeed()
   /** Everything, and what the tree shows of it. */
   private all: readonly ExplorerNode[] = []
   private nodes: readonly ExplorerNode[] = []
+  private navigationFor: readonly ExplorerNode[] = []
+  private navigationOnly: readonly ExplorerNode[] = []
   /** From the top down to the folder whose settings show. */
   private trail: readonly ExplorerNode[] = []
   private crumbs: readonly Crumb[] = []
@@ -394,6 +395,14 @@ export class SettingsExplorer extends SettingsPanel {
       custom: this.folders.nodes(), recent: this.recent.keys, favorites: this.favorites, tags, whole: this.shape === 'one' })
     const matches = this.results()
     this.nodes = matches ? pruned(this.all, new Set(matches), base, this.asksForMix ? mixFolder : undefined) : this.all
+    // With a separate column for the values, list each one only there.
+    if (this.shape !== 'one' && !matches && this.navigationFor !== this.all) {
+      this.navigationFor = this.all
+      const folders = (node: ExplorerNode): ExplorerNode => ({
+        ...node, children: (node.children ?? []).filter(child => !child.field).map(folders),
+      })
+      this.navigationOnly = this.all.map(node => inlineFolder(node.id) ? folders(node) : node)
+    }
     const trail = trailTo(this.all, this.current)
     const chosen = trail.at(-1)
     if (!chosen) this.current = branches.scene
@@ -429,13 +438,15 @@ export class SettingsExplorer extends SettingsPanel {
     this.beside.refresh()
   }
 
+  private get inlineList() { return !this.searching && inlineFolder(this.current) }
   /** The setting whose details show, unless a macro has lost its targets. */
   private get detailed() {
+    if (this.inlineList) return undefined
     const field = this.shape === 'three' ? this.chosen : this.opened
     return field && !unassignedMacro(this.base, field) ? field : undefined
   }
   private get shape(): Shape {
-    return this.width >= roomFor.three ? 'three' : this.width >= roomFor.two ? 'two' : 'one'
+    return this.width >= roomFor.three && !this.inlineList ? 'three' : this.width >= roomFor.two ? 'two' : 'one'
   }
   private get searching() {
     return !!this.query.trim() || this.picked.size > 0
@@ -446,7 +457,9 @@ export class SettingsExplorer extends SettingsPanel {
   }
   /** A control has the keyboard, not a row, a heading or a button here. */
   private get editing() {
-    return !!this.shadowRoot?.activeElement?.matches('setting-list, setting-row, setting-folder, settings-folders, scene-recipe')
+    const active = this.shadowRoot?.activeElement
+    return !!active?.matches('setting-list, setting-row, setting-folder, settings-folders, scene-recipe') ||
+      !!active?.shadowRoot?.activeElement?.matches('setting-row[inline]')
   }
   /** The keyboard is on the A/B mix. Crossing its middle hands over the other
    * scene, but its controls stay. */
@@ -462,6 +475,7 @@ export class SettingsExplorer extends SettingsPanel {
   /** Something here follows live values. */
   private get live() {
     if (this.shape === 'one' && !this.searching) return this.bodies.length > 0
+    if (this.inlineList) return false // The fields subscribe to the feed.
     return this.list ? this.searching || !this.current.startsWith(branches.changed) : this.trail.at(-1)?.id !== branches.scene
   }
   // The pane beside the list follows the control in use. It has a size of
@@ -469,6 +483,7 @@ export class SettingsExplorer extends SettingsPanel {
   // Focus that stays inside one list is not heard out here. The key that
   // moved it is, and so is a drag.
   private readonly follow = (event: Event) => {
+    if (this.inlineList) return
     const found = settingAt(event)
     if (!found) return
     this.chosen = found.key
@@ -571,7 +586,10 @@ export class SettingsExplorer extends SettingsPanel {
     else next.delete(id)
     this.open = next
     // In one column an open row is the place you are in.
-    if (this.shape === 'one') this.current = id
+    if (this.shape === 'one') {
+      this.current = id
+      if (open && inlineFolder(id)) void this.updateComplete.then(() => this.tree?.showNode(id, 'start'))
+    }
     const field = trailTo(this.nodes, id).at(-1)?.field
     if (open && field) this.chosen = field
     this.remember()
@@ -583,6 +601,7 @@ export class SettingsExplorer extends SettingsPanel {
     this.go(id)
     this.scoped = !node.field
     await this.updateComplete
+    if (node.field && this.inlineList) return
     if (node.field) {
       this.chosen = node.field
       if (this.opened) this.opened = node.field
@@ -645,6 +664,16 @@ export class SettingsExplorer extends SettingsPanel {
     if (list) return (await list.show(field)) && revealSetting(list, field)
     return this.renderRoot.querySelector<SettingsFolders>('.settings settings-folders')?.reveal(field) ?? false
   }
+  /** Restore a panel's place, even if Explorer was closed in another branch. */
+  async showFolder(path: string) {
+    this.search('')
+    await this.updateComplete
+    this.go(path)
+    this.open = new Set([...this.open, ...trailTo(this.all, path).map(node => node.id)])
+    this.remember()
+    await this.updateComplete
+    await this.tree?.focusNode(path, this.shape === 'one' ? 'start' : 'nearest')
+  }
   /** Go to a setting in its folder and focus its control. */
   async reveal(field: Field) {
     this.search('')
@@ -684,7 +713,7 @@ export class SettingsExplorer extends SettingsPanel {
     if (this.shadowRoot?.activeElement?.localName === 'tag-editor') this.holdFocus()
   }
   override focus(options?: FocusOptions) {
-    this.renderRoot.querySelector<SearchField>('search-field')?.focus(options)
+    this.renderRoot.querySelector<HTMLElement>('search-field, parameter-picker')?.focus(options)
   }
 
   private shelf() {
@@ -752,12 +781,15 @@ export class SettingsExplorer extends SettingsPanel {
       return html`${this.shelf()}${this.picked.size ? say(`${counted(list.length)} with the chosen tags`) : nothing}`
     if (at && owner(at)) return html`${this.folders.header(at)}
       ${!list.length && this.shape !== 'one' ? say(folderId(at) ? 'Add settings or drag them here.' : 'Create a folder or choose one in the tree.') : nothing}`
-    if (at === branches.recent) return html`<div class="changed">
+    const panel = () => list.length && at ? html`<button class="all" aria-label="Open as compact panel" @click=${() => this.folders.openPanel(at)}>Panel</button>` : nothing
+    if (at === branches.recent) return html`<div class="changed">${panel()}
       ${say(list.length ? 'Edited on this device' : 'Adjust a control to see it here.')}
       <select aria-label="Recent settings limit" @change=${(e: Event) => recentSettings.trim(Number((e.target as HTMLSelectElement).value))}>
         ${depths.map(n => html`<option ?selected=${this.recent.depth === n}>${n}</option>`)}</select>
       <button class="all" ?disabled=${!list.length} @click=${() => recentSettings.remove()}>Clear</button></div>`
-    if (at === branches.favorites) return say(list.length ? 'Pinned settings' : 'Pin a setting anywhere to keep it here.')
+    if (at === branches.favorites && list.length) return html`<div class="changed">${say('Pinned settings')}${panel()}</div>`
+    if (at === branches.favorites) return say('Pin a setting anywhere to keep it here.')
+    if (at?.startsWith(branches.tags) && list.length) return html`<div class="changed">${say(counted(list.length))}${panel()}</div>`
     if (at !== branches.changed) return say(counted(list.length))
     const loaded = scene ? `${scene} loaded` : 'the scene loaded'
     if (!list.length && !this.structure.length) return say(`Nothing has changed since ${loaded}.`)
@@ -770,11 +802,16 @@ export class SettingsExplorer extends SettingsPanel {
   }
   private listing(list: readonly Field[]) {
     const { current, query, tagged, searching } = this
+    if (this.inlineList) {
+      const folder = this.trail.at(-1)
+      return html`${this.heading(list)}${list.length && folder ? html`<tree-view fields picks .label=${folder.label}
+        .nodes=${folder.children?.filter(row => row.field)} .selected=${current} .detail=${this.detail}
+        .decorate=${this.folders.decorate} @choose-node=${this.chooseRow}></tree-view>` : nothing}`
+    }
     const changed = !searching && current.startsWith(branches.changed)
     // A key gives each list its own rows and its own length.
     return html`${this.heading(list)}${keyed(query.trim() ? 'search' : [searching || this.trail.at(-1)?.id, this.loads, ...this.picked].join(), html`<setting-list
-      .links=${!searching && owner(current) ? this.folders.aliases(current) : undefined}
-      .recent=${!searching && current.startsWith(branches.recent)} .fields=${list} .base=${this.base} .settings=${changed ? this.base : this.settings} .pins=${this.pins} .hold=${changed}
+      .fields=${list} .base=${this.base} .settings=${changed ? this.base : this.settings} .pins=${this.pins} .hold=${changed}
       .tags=${tagged.tags.entries} .changes=${this.changes} .selected=${this.chosen}></setting-list>`)}`
   }
   private content() {
@@ -794,7 +831,7 @@ export class SettingsExplorer extends SettingsPanel {
     if (!field) return nothing
     const inactive = inactiveSetting(base, field)
     return html`<div slot=${id}>
-      <setting-row unnamed .recent=${id.startsWith(branches.recent)} .located=${inactive !== 'insert'} .field=${field} .path=${pathFor(field)} .inactive=${inactive}
+      <setting-row unnamed .located=${inactive !== 'insert'} .field=${field} .path=${pathFor(field)} .inactive=${inactive}
         .settings=${settings} .pins=${pins} .tags=${this.tagged.tags.of(field)} .change=${changes.get(field)}
         .selected=${field === this.chosen}></setting-row>
       <button class="more" aria-label=${`Details of ${settingLabel(field)}`} @click=${() => { this.chosen = this.opened = field }}>Details</button>
@@ -802,22 +839,21 @@ export class SettingsExplorer extends SettingsPanel {
   }
   private readonly detail = (node: ExplorerNode, open: boolean) => {
     const { id, field, folder, unused } = node
+    if (field && !this.searching && inlineFolder(id)) return html`<setting-row inline compactSliders .field=${field}
+      .alias=${node.label} .feed=${this.feed}
+      @click=${(event: Event) => event.stopPropagation()}></setting-row>`
     if (field) return html`<setting-brief .feed=${this.feed} .field=${field} .valueless=${open}></setting-brief>`
     // While searching, the only number is that of the matches.
     return folder && !unused && !isBranch(id) && !this.searching ? html`<folder-brief .feed=${this.feed} .folder=${folder.id}></folder-brief>` : undefined
   }
   // For the selected row. In one column the control open under it has its own.
-  private readonly jump = ({ field, label }: ExplorerNode) =>
-    field && settingPlace(field, this.base).window !== 'explorer' && html`<setting-jump look="compact" .scene=${this.base} unreached .field=${field} .label=${label}></setting-jump>`
-  private readonly jumpRow = ({ detail: id }: CustomEvent<string>) => {
-    const node = trailTo(this.nodes, id).at(-1)
-    const field = node?.field ?? node?.unused
-    if (node?.id === id && field) jumpTo(this, field)
-  }
+  private readonly jump = ({ id, field, label }: ExplorerNode) =>
+    !inlineFolder(id) && field && settingPlace(field, this.base).window !== 'explorer' && html`<setting-jump look="compact" .scene=${this.base} unreached .field=${field} .label=${label}></setting-jump>`
   private navigation() {
-    const { nodes } = this
     const place = this.trail.at(-1)
     const one = this.shape === 'one'
+    const nodes = one || this.searching ? this.nodes : this.navigationOnly
+    const selected = this.inlineList && !one ? place?.id : this.current
     return html`<div class="side">
       <div class="spread">
         <button aria-label=${`Expand all below ${place?.label}`} data-tip=${`Open every folder below ${place?.label}.`}
@@ -826,10 +862,10 @@ export class SettingsExplorer extends SettingsPanel {
       </div>
       ${one && place && owner(place.id) ? this.folders.header(place.id)
         : one && place && isBranch(place.id) && !place.count ? html`<div class="note">${this.heading(empty)}</div>`
-        : one && (place?.id === branches.changed || place?.id === branches.recent || place?.id === branches.tags) ? html`<div class="note">${this.heading(fieldsIn(place))}</div>` : nothing}
+        : one && (place?.id === branches.changed || place?.id === branches.favorites || place?.id?.startsWith(branches.tags) || place?.id === branches.recent) ? html`<div class="note">${this.heading(fieldsIn(place))}</div>` : nothing}
       <div class="scroll" @focusin=${this.follow} @keyup=${this.follow} @input=${this.follow} @click=${this.follow}>
-        ${nodes.length ? html`<tree-view label="Settings" ?picks=${!one} .nodes=${nodes} .expanded=${this.open} .selected=${this.searching && !this.scoped ? '' : this.current}
-          .decorate=${this.folders.decorate} .symbol=${nodeIcon} .detail=${this.detail} .action=${this.jump} @act-node=${this.jumpRow} @toggle-node=${this.openRow} @choose-node=${this.chooseRow}>
+        ${nodes.length ? html`<tree-view label="Settings" ?picks=${!one} .nodes=${nodes} .expanded=${this.open} .selected=${this.searching && !this.scoped ? '' : selected}
+          .decorate=${this.folders.decorate} .symbol=${nodeIcon} .detail=${this.detail} .action=${this.jump} @toggle-node=${this.openRow} @choose-node=${this.chooseRow}>
           ${repeat(this.bodies, ({ id }) => id, (node) => this.body(node))}
         </tree-view>` : html`<small>Nothing to show in the folders.</small>`}
       </div>
@@ -842,7 +878,7 @@ export class SettingsExplorer extends SettingsPanel {
     const free = width - splitter * (three ? 2 : 1) - narrowest.settings
     const fit = (value: number, least: number, most: number) => Math.round(Math.max(least, Math.min(most, value)))
     const mostTree = free - (three ? narrowest.about : 0)
-    const tree = fit(columns.tree || width * (three ? usual.tree : 0.4), narrowest.tree, mostTree)
+    const tree = fit(columns.tree || width * (three || this.inlineList ? usual.tree : 0.4), narrowest.tree, mostTree)
     const mostAbout = free - tree
     return { tree, mostTree, mostAbout, about: fit(columns.about || width * usual.about, narrowest.about, mostAbout) }
   }
@@ -874,9 +910,9 @@ export class SettingsExplorer extends SettingsPanel {
   protected override render() {
     const { tagging } = this
     const { tags } = this.tagged
-    return html`<search-field label="Search settings" .value=${this.query}
+    return html`${this.folders.picking ? nothing : html`<search-field label="Search settings" .value=${this.query}
         hint="Search by name, place, option or your own tags. Escape clears."
-        @search-change=${(e: CustomEvent<string>) => this.search(e.detail)}></search-field>
+        @search-change=${(e: CustomEvent<string>) => this.search(e.detail)}></search-field>`}
       <div class="panes" data-shape=${this.shape} style=${this.grid}
         data-described=${this.shape === 'three' ? '' : this.detailed ?? nothing}
         @open-section=${(e: CustomEvent<Field>) => { e.stopPropagation(); void this.reveal(e.detail) }}

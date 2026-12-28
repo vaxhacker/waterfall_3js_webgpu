@@ -1,3 +1,4 @@
+import { LitElement, type PropertyDeclarations } from 'lit'
 import type { Settings } from '../sim/settings'
 import type { Field } from './fields'
 import type { SettingChange } from './setting-row'
@@ -24,4 +25,40 @@ export class SettingFeed {
     this.readers.add(reader)
     return () => void this.readers.delete(reader)
   }
+}
+
+/** Follow a feed while a Lit host is connected. Reused rows can change
+ * source, and moving a row must never leave two subscriptions behind. */
+export function readFeed(host: LitElement & { feed?: SettingFeed },
+  read: (feed: SettingFeed) => void) {
+  let source: SettingFeed | undefined
+  let stop: (() => void) | undefined
+  const disconnect = () => {
+    stop?.()
+    source = stop = undefined
+  }
+  host.addController({
+    hostConnected() { if (host.hasUpdated && host.feed) host.requestUpdate() },
+    hostUpdate() {
+      if (!host.isConnected) return
+      const { feed } = host
+      if (source !== feed) {
+        disconnect()
+        source = feed
+        if (feed) stop = feed.read(() => read(feed))
+      }
+      if (feed) read(feed)
+    },
+    hostDisconnected: disconnect,
+  })
+}
+
+export abstract class FeedReader extends LitElement {
+  static override properties: PropertyDeclarations = { feed: { attribute: false } }
+  declare feed: SettingFeed
+  constructor() {
+    super()
+    readFeed(this, () => this.read())
+  }
+  protected abstract read(): void
 }

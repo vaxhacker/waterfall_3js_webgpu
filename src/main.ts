@@ -63,6 +63,7 @@ import './ui/color-console'
 import type { ColorConsole, ColorPick, ProbeTransfer } from './ui/color-console'
 import { SoundMixer } from './ui/mixer'
 import { recentSettings } from './ui/recent-settings'
+import { FolderWindows, type OpenFolder } from './ui/folder-windows'
 import type { SettingsExplorer } from './ui/settings-explorer'
 import type { VolumePanel } from './ui/volume-panel'
 import type { Field } from './ui/fields'
@@ -688,6 +689,18 @@ export class CascadeLab extends LitElement implements HistoryShell {
   // Follow the picture until the listener explicitly selects a mixer bank.
   // Keep that physical scene selected across a fader pass or A/B label swap.
   private mixerSlot: SceneSlot | undefined
+  private readonly folderWindows = new FolderWindows(this, {
+    bindings: () => this.devices,
+    show: async path => {
+      const panel = await this.showStudio('explorer')
+      if (!panel || !this.explorerOpen || this.foreground !== 'explorer') return
+      const explorer = this.renderRoot.querySelector<SettingsExplorer>('settings-explorer')
+      await explorer?.showFolder(path)
+    },
+    tune: event => this.change(event),
+    map: event => this.mapLFO(event),
+    amount: event => this.routeAmount(event),
+  })
   private inputScene: SceneOwner = {}
   /** Stands for what was opened last: one scene, or a tour with all its stops.
    * It stays through edits, an A/B mix and the end of a tour, until something
@@ -2546,6 +2559,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.updateLayout()
   }
   private raiseStudio = (event: Event) => {
+    this.folderWindows.raise()
     const id = (event.currentTarget as HTMLElement).id
     this.windows.raise(id)
   }
@@ -3584,6 +3598,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
       else if (this.magnifying && !this.popup) this.toggleLoupe()
       else if (this.hiddenUI) this.hide()
       else if (this.presenting && !this.popup) this.exitPresentation()
+      else if (!this.popup && this.folderWindows.raised) return
       else if (!this.popup && this.closable) this.toggleStudio(this.closable)
       else if (!this.popup && this.fader) {
         if (!this.fader.closeOptions()) this.finishMix('cancel')
@@ -3787,7 +3802,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     return html`<studio-window id=${id} class=${isInstrument(id) ? 'instrument' : nothing}
       ?tool=${isToolApp(id)} ?opaque=${isInstrument(id) && isOpaque(id)}
       .heading=${heading} .subtitle=${subtitle}
-      @pointerdown=${this.raiseStudio} @focusin=${this.raiseStudio} ?front=${this.foreground === id}
+      @pointerdown=${this.raiseStudio} @focusin=${this.raiseStudio} ?front=${!this.folderWindows.raised && this.foreground === id}
       @dismiss=${() => this.toggleStudio(id)} ?hidden=${hidden}
       @pilot-enter=${this.pilot}
       @pilot-stop=${this.releasePath}
@@ -4066,7 +4081,10 @@ export class CascadeLab extends LitElement implements HistoryShell {
       ${cache(this.timelineOpen && !this.hiddenUI && !this.presenting
         ? this.appWindow('timeline', editor('timeline'), cover) : nothing)}
       ${cache(this.explorerOpen && !this.hiddenUI && !this.presenting ? this.appWindow('explorer', html`
-          <settings-explorer .base=${this.editable} .origin=${loaded} .passing=${this.track.passing} .mix=${lab.crossfader} .ready=${lab.ready}
+          <settings-explorer @open-folder-panel=${(e: CustomEvent<OpenFolder>) => {
+            this.folderWindows.open(e.detail, this.loadedScene)
+            if (!e.detail.keep && this.explorerOpen) this.toggleStudio('explorer', false)
+          }} .base=${this.editable} .origin=${loaded} .passing=${this.track.passing} .mix=${lab.crossfader} .ready=${lab.ready}
             @show-toaster=${async (e: CustomEvent<boolean>) => {
               if (this.mixCollapsed) this.openMix()
               await this.updateComplete
@@ -4077,6 +4095,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
             .floodMonitor=${sim} .paused=${sim.paused}
             @restart-recipe=${this.restartRecipe} @reset-patterns=${this.resetPatterns}
             @play-tour=${this.startTour}></settings-explorer>`, cover) : nothing)}
+      ${this.folderWindows.active ? this.folderWindows.render(this.editable, separate ? editFrame() : now.live, loaded, away || clearView) : nothing}
       <achievement-sticky ?reading=${this.apps.has('achievements')}
         ?hidden=${away || !lab.ready || clearView || !!this.popup || this.photo?.busy ||
           this.recorder?.busy || this.replay?.reviewing || this.score?.busy || this.dialogOpen}

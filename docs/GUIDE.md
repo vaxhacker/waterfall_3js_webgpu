@@ -1164,6 +1164,8 @@ The [Lit controls](../src/ui) compose [shared stylesheets](../src/ui/styles) ins
 
 A new prop starts in [the prop registry](../src/gpu/props.ts). Give it an id, WGSL vertex and fragment entry points, an instance-count function and either a static vertex count or a mesh generator keyed by quality. Macaws use a generated mesh. The grove and bats use procedural vertices. Mark blended draws as transparent and order them after opaque geometry. The registry caches each generated mesh until disposal.
 
+Use [settingEditor](../src/ui/catalog.ts) to look up a setting’s control. A numeric range normally uses a slider with optional exact entry. Unit-step ranges from zero to one use switches. Declare named numeric choices, direct-entry numbers and step patterns in [number-editors.ts](../src/ui/number-editors.ts). Reuse the device’s option order. The first option uses the parameter’s minimum saved value, which is 1 for Bird phrase and 0 for Night glass bank. Mixer inserts inherit their device port’s editor. Use `SettingsPanel.control` or `setting-row` to render it. Folders store keys and optional aliases, so the same definition reaches Recent and floating panels.
+
 For a slider, add its default and range to [settings](../src/sim/settings.ts), give it a [tooltip](../src/ui/advice.ts), then use the reusable [SettingsPanel](../src/ui/fields.ts) in one of the [scene folders](../src/ui/scene-folders.ts). [Texture studio](../src/ui/texture.ts) is a small example. The [texture definitions](../src/sim/textures.ts) generate slider bounds, initial values and help from one table. New parameters still need a simulation or shader consumer and a test. Keep the order of packed shader uniforms synchronized with [Globals](../src/gpu/common.wgsl).
 
 ## Implementation

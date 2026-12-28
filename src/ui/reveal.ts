@@ -28,7 +28,7 @@ export function wholeControl(found: HTMLElement, field: Field): HTMLElement {
     const box = up.getBoundingClientRect()
     if (box.height > 180 || box.width > Math.max(260, width * 1.6)) break
     if ([...up.querySelectorAll(others)].some((el) => el !== item && !item.contains(el))) break
-    // A display: contents wrapper has no box for the ring.
+    // A display: contents wrapper groups the controls without drawing a box.
     if (box.width && box.height) whole = up
   }
   return whole

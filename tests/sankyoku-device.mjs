@@ -53,7 +53,8 @@ export async function checkSankyoku(page) {
       assert.deepEqual((await played()).slice(-13).map(note => note.note), Array.from({ length: 13 }, (_, i) => i))
     }
     assert.equal(await changes(), 0)
-    assert.equal(await host.getByRole('slider').count(), 37)
+    assert.equal(await host.getByRole('slider').count(), 36)
+    assert.equal(await host.getByRole('textbox', { name: 'Seed', exact: true }).inputValue(), '37')
     assert.equal(await host.locator('[data-string]').count(), 13)
     assert.equal(await picker.inputValue(), '', 'no sound is chosen while silent')
     assert.match(await key(0).getAttribute('aria-label'), /D4/)
@@ -233,7 +234,7 @@ export async function checkSankyoku(page) {
         el.theme(theme)
         for (const size of [940, 900, 850, 842, 841, 784, 720, 688, 687, 650, 540, 512, 500, 390, 351, 348, 320, 285, 245]) {
           el.style.width = `${size}px`
-          for (const target of [el, ...el.shadowRoot.querySelectorAll('header, .signature, article, section, .fader, .part, parameter-routes, flow-slider, preset-picker, .ratio, .strings, button[data-string]')]) {
+          for (const target of [el, ...el.shadowRoot.querySelectorAll('header, .signature, article, section, .fader, .part, parameter-routes, flow-slider, .number-entry, preset-picker, .ratio, .strings, button[data-string]')]) {
             if (target.scrollWidth > target.clientWidth + 1)
               errors.push([theme, size, target.param ?? target.className, target.scrollWidth, target.clientWidth])
           }
@@ -251,7 +252,7 @@ export async function checkSankyoku(page) {
       await page.setViewportSize({ width, height: width >= 850 ? 900 : 2350 })
       const result = await host.evaluate(async el => {
         await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
-        const overflow = [el, ...el.shadowRoot.querySelectorAll('header, .signature, article, section, .fader, .part, parameter-routes, flow-slider, preset-picker, .ratio, .strings, button[data-string]')]
+        const overflow = [el, ...el.shadowRoot.querySelectorAll('header, .signature, article, section, .fader, .part, parameter-routes, flow-slider, .number-entry, preset-picker, .ratio, .strings, button[data-string]')]
           .filter(e => e.scrollWidth > e.clientWidth + 1)
           .map(e => [e.param ?? e.className ?? e.localName, e.scrollWidth, e.clientWidth])
         return { height: el.scrollHeight, overflow }

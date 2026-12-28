@@ -107,7 +107,7 @@ async function checkLayout(host, pictures) {
       const chart = root.querySelector('break-roll')
       const selected = velocities.shadowRoot.querySelector('input')
       const paths = [
-        ...root.querySelectorAll('.case,header,footer,.clock,.brand,preset-picker,.device-choice,.bank,flow-slider,parameter-routes'),
+        ...root.querySelectorAll('.case,header,footer,.clock,.brand,preset-picker,.device-choice,.bank,flow-slider,.number-entry,parameter-routes'),
         ...velocities.shadowRoot.querySelectorAll('.face,.bank,.numbers,.detail,.amount,parameter-routes'),
         ...chart.shadowRoot.querySelectorAll('.row'),
       ]
@@ -515,8 +515,10 @@ export async function checkBreakDevice(page, pictures = false) {
   const patch = fields => host.evaluate((el, fields) => { el.settings = { ...el.settings, ...fields } }, fields)
   try {
     assert.equal(await host.evaluate(el => el.writes.length), 0)
-    assert.equal(await host.locator('flow-slider').count(), 12)
-    assert.equal(await host.getByRole('slider').count(), 20)
+    assert.equal(await host.locator('flow-slider').count(), 11)
+    assert.equal(await host.getByRole('slider').count(), 19)
+    assert.equal(await host.getByRole('textbox', { name: 'Fill seed' }).inputValue(),
+      await host.evaluate(el => String(el.settings.audioBreakSeed)))
     assert.equal(await host.locator('[data-bit="16"]').count(), 15)
     assert.equal(await button('Apply Drum kit preset').count(), 0)
     assert.match(await status(), /off or paused/)
