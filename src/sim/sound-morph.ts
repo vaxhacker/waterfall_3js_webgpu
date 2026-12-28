@@ -3,7 +3,7 @@ import { atDrive, OutputLevels } from './output-levels'
 import { blendDive, createDiveFilter, type DiveAudio } from './dive-audio'
 import { nextScene } from './audio-module'
 import { afterFade, glideLead, peakReader } from './audio-nodes'
-import { atAudioTime, immediate, mixTiming, type MixTiming } from './audio-timing'
+import { atAudioTime, eqSeconds, immediate, mixTiming, type MixTiming } from './audio-timing'
 import type { MonitoredVoice, VoiceId } from './voice'
 import type { EQScope, EQSolo } from './equalizer'
 import { channelIds, deviceKeys, insertKeys, insertReverbDefaults, isInsert, type ChannelId } from './insert-design'
@@ -131,7 +131,10 @@ function crossesFader(order: readonly RackEffect[], s: SoundScene, worklets: boo
 }
 // PAN•FORD joins behind its deck's Tape and EQ. When either is shaping the
 // sound, move them to the shared bus so they shape PAN•FORD as well.
-const masterEQ = eqProbe(deviceKeys('Master'))
+const masterKeys = deviceKeys('Master')
+const masterEQ = eqProbe(masterKeys)
+const delayedMaster = (s: SoundScene | undefined, rate: number) =>
+  !!s?.audioEqEngine && eqSeconds(s, masterKeys, rate) > 0
 const shapesDeck = (s: SoundScene) => masterEQ(s) || (s.audioTapeBypass < 0.5 && s.audioTapeMix > 0)
 function masterRoute(order: readonly RackEffect[], crossed = false) {
   const local = (name: RackEffect) => name === 'Tape' || name === 'EQ'
@@ -245,7 +248,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     // Both sides of a transition hear the same momentary solo request.
     // The editor follows the leading cue, just like the channel meters.
     this.view = followEQ(
-      ctx.sampleRate,
+      ctx,
       () => this.quiet ? undefined : this.fade.master.hasEQ ? this.fade.master.scope : this.lead?.eqScope,
       (solo) => {
         this.eqSolo = solo
@@ -611,7 +614,12 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     const going = p?.kind === 'cut' ? undefined : p
     const bass = [design, going?.from, going?.to].some(s => s && s.audioPanFord > 0) ||
       (p?.kind !== 'cut' && !!this.voices[this.active]?.bass)
-    const crossed = crossesFader(order, design, !!this.ctx.audioWorklet) || (bass && shapesDeck(design))
+    // A delayed Master must see the summed decks exactly once. Keep it
+    // shared throughout a blend even while the displayed endpoint is dry.
+    const rate = this.ctx.sampleRate
+    const delayed = order.includes('EQ') &&
+      (delayedMaster(design, rate) || delayedMaster(p?.from, rate) || delayedMaster(p?.to, rate))
+    const crossed = delayed || crossesFader(order, design, !!this.ctx.audioWorklet) || (bass && shapesDeck(design))
     let toShared = false
     if (crossed !== this.route.crossed || !sameOrder(order, this.route.order)) {
       const previous = this.route
@@ -669,7 +677,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
       // A cut keeps the old cue audible for the remainder of its fade.
       // Release the common delay floor only once its port is silent.
       const retiring = this.releaseAt > 0 ? this.voices[this.other] : undefined
-      const timing = retiring && mixTiming(design, retiring.timing, this.ctx.sampleRate)
+      const timing = retiring && mixTiming(design, retiring.timing, this.ctx.sampleRate, !!this.ctx.audioWorklet)
       if (timing) retiring?.align(timing)
       active.update(flow, distance, design, time, area, impact, timing)
       this.begins(mix)
@@ -682,8 +690,8 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     // Opening the second voice for the first time must leave the first
     // editor playing. Compare the physical deck after both ports exist.
     this.releaseDetachedPads()
-    const floor = live ? mixTiming(first?.settings ?? p.from, undefined, this.ctx.sampleRate) : active.timing
-    const timing = mixTiming(second?.settings ?? (p.kind === 'cut' ? design : p.to), floor, this.ctx.sampleRate)
+    const floor = live ? mixTiming(first?.settings ?? p.from, undefined, this.ctx.sampleRate, !!this.ctx.audioWorklet) : active.timing
+    const timing = mixTiming(second?.settings ?? (p.kind === 'cut' ? design : p.to), floor, this.ctx.sampleRate, !!this.ctx.audioWorklet)
     if (!live) active.align(timing)
     // A cut or a fade through black can discard the previous stage early.
     // Keep its last listener position and let the old notes ring out.
@@ -747,7 +755,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
   private handOver(p: Passage, stage: ReturnType<Listen>, distance: number, time: number) {
     const active = this.open(this.active), base = p.late ? p.to : p.from
     const retiring = this.releaseAt > 0 ? this.voices[this.other] : undefined
-    const timing = retiring && mixTiming(stage?.settings ?? base, retiring.timing, this.ctx.sampleRate)
+    const timing = retiring && mixTiming(stage?.settings ?? base, retiring.timing, this.ctx.sampleRate, !!this.ctx.audioWorklet)
     if (timing) retiring.align(timing)
     this.render(active, base, stage, distance, time, timing)
     this.begins()

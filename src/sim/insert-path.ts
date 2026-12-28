@@ -63,7 +63,7 @@ export function eqProbe(keys: ReturnType<typeof deviceKeys>) {
   }))
   return (s: InsertFrame) => {
     if ((s[keys.audioEqBypass] ?? 0) >= 0.5 || s[keys.audioEqMix] === 0) return false
-    if (s[keys.audioEqMode] || s[keys.audioEqTrim] || s[keys.audioEqLowCut] ||
+    if (s[keys.audioEqEngine] || s[keys.audioEqMode] || s[keys.audioEqTrim] || s[keys.audioEqLowCut] ||
         (s[keys.audioEqHighCut] ?? 20000) < 20000) return true
     for (const band of shapes) {
       const shape = filterChoices[Math.round(s[band.type] ?? 0)]
@@ -332,14 +332,16 @@ export function insertPath(
       else set(bypass.gain, value, 0.012)
     }
   }
-  // Only the matching strip pays the sampler delay inside the device.
-  const remainder = (seconds: number) => Math.max(0, seconds - (sampler?.seconds ?? 0))
+  // Deduct delays already in the signal path before adding the external
+  // alignment tap. Glue owns the residual delay even when bypassed.
+  const remainder = (seconds: number) =>
+    Math.max(0, seconds - (sampler?.seconds ?? 0) - (eq?.seconds ?? 0))
   let stageWait = 0
   function align(wait: number) {
     stageWait = wait
     wait = remainder(wait)
-    alignment?.move(ctx.audioWorklet ? wait : 0)
-    compressor?.align(wait)
+    alignment?.move(wait, stageWait)
+    compressor?.align(wait, stageWait)
   }
   /** `loudness` is what the volume in front of Master does to its sound, beside a volume of 55. */
   function update(
@@ -353,8 +355,6 @@ export function insertPath(
       if (!open) values.audioConverterBypass = 1
       sampler.update(values)
       if (wasOn && !sampler.meter) release = true
-      stageWait = wait ?? 0
-      if (wait !== undefined) wait = remainder(wait)
       // Replace the temporary delay tap as soon as the sampler loads.
       // Offline renders may never receive another control tick.
       if (!wasOn && sampler.ready) void sampler.ready.then(() => {
@@ -363,13 +363,15 @@ export function insertPath(
         if (direct) route()
       })
     }
-    alignment?.move(ctx.audioWorklet ? wait ?? 0 : 0)
     tone?.update(s)
     if (eq && readEQ && needsEQ) {
       bypassed = (s[keys.audioEqBypass] ?? 0) >= .5
       deferred = first || eq.processing || eq.observed || needsEQ(s) ? undefined : s
       if (!deferred) eq.update(readEQ(s))
     }
+    stageWait = wait ?? 0
+    if (wait !== undefined) wait = remainder(wait)
+    alignment?.move(wait ?? 0, stageWait)
     if (hole && readHole) {
       const before = hole.ready
       // Master comes after the deck fader. Its note pads must still obey
@@ -426,10 +428,10 @@ export function insertPath(
         if (!on) release = true
         const frame = readGlue(s)
         if (!open) frame.audioGlueMix = 0
-        compressor.update(frame, wait)
+        compressor.update(frame, wait, stageWait)
         if (direct && !glueOn && on) void compressor.ready?.then(route)
         glueOn = on
-      } else compressor.align(wait ?? 0)
+      } else compressor.align(wait ?? 0, stageWait)
     }
     if (deck && readTape) {
       const enabled = open && (s[tapeBypass] ?? (aux ? 0 : 1)) < 0.5
@@ -486,6 +488,9 @@ export function insertPath(
   return {
     get order() { return order },
     get eq() { return eq },
+    get seconds() {
+      return (compressor?.seconds ?? alignment?.seconds ?? 0) + (sampler?.seconds ?? 0) + (eq?.seconds ?? 0)
+    },
     moveEQ, tap, update, align, close, processing, echoWarmup, deck, compressor, sampler, reverb, hole, resonator, dub, vent, warmth, gate: door, colors,
     level: output.gain,
   }

@@ -1,6 +1,6 @@
 import { analogKeys } from './analog-design'
 import { glideLead } from './audio-nodes'
-import { atAudioTime } from './audio-timing'
+import { atAudioTime, eqSeconds } from './audio-timing'
 import type { KeyReader } from './bus-glue'
 import { channelEffects, effectOrder, type RackEffect } from './effect-chains'
 import type { AreaResponse } from './environmental-acoustics'
@@ -16,13 +16,36 @@ export const sameOrder = (a: Order, b: Order) =>
 // Rebind open analysers on a move, even if the editor skips frames while
 // the replacement starts. A hidden EQ owns no live analysis nodes.
 export function followEQ(
-  sampleRate: number, select: () => EQScope | undefined, monitor: EQScope['monitor'],
+  ctx: BaseAudioContext, select: () => EQScope | undefined, monitor: EQScope['monitor'],
 ): EQScope & { refresh(): void } {
   const readers = new Set<() => void>()
   return {
-    sampleRate, monitor,
+    sampleRate: ctx.sampleRate, monitor,
     refresh() {
       if (readers.size) for (const attach of readers) attach()
+    },
+    // Retain one analysis endpoint while the selected rack or deck changes.
+    // The old subscription owns and releases only its own input edge.
+    tap(pre) {
+      const node = ctx.createGain()
+      let owner: EQScope | undefined
+      let source: ReturnType<EQScope['tap']> | undefined
+      function attach() {
+        const next = select()
+        if (owner === next) return
+        source?.close()
+        owner = next
+        source = next?.tap(pre)
+        source?.node.connect(node)
+      }
+      readers.add(attach)
+      attach()
+      return { node, close() {
+        readers.delete(attach)
+        source?.close()
+        source = undefined
+        node.disconnect()
+      } }
     },
     open(pre) {
       let owner: EQScope | undefined
@@ -142,7 +165,7 @@ export function createInsert(
     }
     return active
   }
-  const scope = followEQ(ctx.sampleRate, () => expand(true)?.eq?.scope, (next) => {
+  const scope = followEQ(ctx, () => expand(true)?.eq?.scope, (next) => {
     if (next === solo) return
     solo = next
     expand(true)?.eq?.scope.monitor(next)
@@ -153,7 +176,7 @@ export function createInsert(
     fade.cancel()
     if (!keep) fade.path.close()
   }
-  function change(order: Order, stagger: boolean, s: InsertFrame) {
+  function change(order: Order, stagger: boolean, s: InsertFrame, wait = 0) {
     // Coalesce edits to a path that has not played a single sample yet.
     // At most one pair can be audible, plus a single warming replacement.
     if (pending && ctx.currentTime < pending.start) {
@@ -193,7 +216,11 @@ export function createInsert(
       if (next.reverb) next.reverb.feed.value = 1
       if (next.hole) next.hole.feed.value = 1
     } else {
-      const start = now + lead + warmup + fill + (stagger ? transfer : 0)
+      // Long EQ kernels can outlast the ordinary rack warm-up. A strip
+      // without an EQ may have an equally long sibling compensation tap.
+      const latency = order.includes('EQ') ? eqSeconds(s, deviceKeys(id), ctx.sampleRate) : 0
+      const prime = Math.max(warmup, Math.max(wait, latency) + .012)
+      const start = now + lead + prime + fill + (stagger ? transfer : 0)
       const end = start + transfer
       crossfade(active.level, next.level, start, end)
       if (active.reverb && next.reverb && !restartRoom) crossfade(active.reverb.feed, next.reverb.feed, start, end)
@@ -229,10 +256,10 @@ export function createInsert(
     }
     if (latestFlat) expand()
     let path = active
-    if (!path) path = change(order, stagger, s)
+    if (!path) path = change(order, stagger, s, wait)
     else if (!sameOrder(path.order, order)) {
       if (path.moveEQ(order, s, solo)) scope.refresh()
-      else path = change(order, stagger, s)
+      else path = change(order, stagger, s, wait)
     }
     if (fading.size) {
       for (const fade of fading) {
@@ -292,7 +319,7 @@ export function createInsert(
     get warmth() { return active?.warmth },
     get gate() { return active?.gate },
     get converter() { return active?.sampler?.meter },
-    get seconds() { return (active?.compressor?.seconds ?? 0) + (active?.sampler?.seconds ?? 0) },
+    get seconds() { return active?.seconds ?? 0 },
     get ready() {
       return Promise.all([active?.compressor?.ready, active?.deck?.ready, active?.sampler?.ready, active?.reverb?.ready, active?.hole?.ready, active?.resonator?.ready, active?.dub?.ready, active?.vent?.ready, active?.warmth?.ready, active?.gate?.ready, ...(active?.colors.map(stage => stage.unit.ready) ?? [])])
     },

@@ -345,9 +345,9 @@ export function createMixer(
     // Respond even if the next graphics frame is still being rendered.
     if (latest) update(latest, timing, listener)
   }
-  function update(s: MixerFrame, plan = mixTiming(s, immediate, ctx.sampleRate), area?: AreaResponse) {
+  function update(s: MixerFrame, plan = mixTiming(s, immediate, ctx.sampleRate, !!ctx.audioWorklet), area?: AreaResponse) {
     listener = area
-    timing = ctx.audioWorklet ? plan : immediate
+    timing = plan
     dryTime.move(timing.returns)
     latest = s
     const solo = anySolo(s)
@@ -385,7 +385,7 @@ export function createMixer(
     get ready(){return Promise.all(strips.map(strip=>strip.insert.ready))},
     get timing(){return timing},
     align(plan: MixTiming) {
-      if (!ctx.audioWorklet || plan === timing) return
+      if (plan === timing) return
       timing = plan
       dryTime.move(plan.returns)
       for (const strip of strips) strip.insert.align(plan.sources)
