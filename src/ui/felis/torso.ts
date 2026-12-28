@@ -1,12 +1,12 @@
 import { clamp, shade, tint } from '../../sim/felis/coat'
 import { between, headPoint, point, shift, type Cat, type Point } from '../../sim/felis/pose'
-import { pawPoint, toeAt } from './paws'
+import { limb, limbPigment } from './limb'
 import { unit, type Skin, type SkinPoint } from './skin'
 
 const { min, max, floor, ceil, sqrt, abs } = Math
 
 // Blend signed distances locally, then extract one connected surface with
-// surface nets. Limbs can move under the skin without exposing a second shell.
+// surface nets. Only the shoulders and haunches merge with the trunk.
 class Volume {
   readonly nx: number
   readonly ny: number
@@ -83,15 +83,13 @@ class Volume {
           }
         }
         const p = point((x + sx / n) * step - 36, (y + sy / n) * step - 2, (z + sz / n) * step - 10)
-        const normal = unit(gx, gy, gz)
+        let normal = unit(gx, gy, gz)
         const v = s.plate.project(p)
         const dip = 20.7 - (cat.hip.y - 1.95 + (cat.rib.y - cat.hip.y + 1.95) * clamp((p.x - cat.hip.x) / (cat.rib.x - cat.hip.x)))
         const h = p.y + dip
         const lower = clamp((17 - h) / 6)
         const front = p.x > (cat.action === 'Fold' ? 7 : 0)
         const leg = cat.legs[(p.z > 0 ? 0 : 2) + (front ? 1 : 0)]!
-        const t = clamp((p.y - leg.ankle.y) / max(1, leg.joint.y - leg.ankle.y))
-        const local = between(leg.ankle, leg.joint, t)
         // Project stripes onto the length of each limb. A texture sampled
         // at world height would draw one band all the way across the belly.
         const dx = leg.joint.x - leg.ankle.x, dy = leg.joint.y - leg.ankle.y
@@ -99,8 +97,21 @@ class Volume {
         const forward = p.x - leg.ankle.x, up = p.y - leg.ankle.y
         const lateral = (forward * dy - up * dx) / axis
         const path = (forward * dx + up * dy) / axis
-        const localFoot = Math.hypot(p.x - leg.foot.x, p.y - leg.foot.y, p.z - leg.foot.z)
-        const paw = clamp((3.8 - localFoot) * .69)
+        const t = clamp(path / axis)
+        const local = between(leg.ankle, leg.joint, t)
+        // Fade out the rounded end of the upper muscle where it meets its
+        // own shin. Use the same rest coordinates and radial normal on both
+        // surfaces, without extending a blend across the opposite limb.
+        const zOffset = p.z - local.z
+        const radius = front ? 1.07 + 1.18 * t : 1.16 + 1.43 * t
+        const radial = Math.hypot(lateral, zOffset * 1.22)
+        const join = clamp(radius + 1.15 - radial) * clamp((1 - t) * (front ? 3 : 2)) *
+          clamp((t - .12) * 5) * clamp((leg.joint.y + 2 - p.y) * .55)
+        if (join) {
+          const side = unit(lateral * dy / axis - .11 * dx / axis, -lateral * dx / axis - .11 * dy / axis, zOffset * 1.4)
+          const smooth = between(normal, side, join)
+          normal = unit(smooth.x, smooth.y, smooth.z)
+        }
         const along = cat.action === 'Fold' ? clamp((3.6 - p.y) * .63) * clamp((3.8 - abs(p.z - local.z)) * .6)
           : clamp((16.5 - h) * .24) * clamp((abs(p.x) - 3) * .18) * clamp((5 - abs(lateral)) * .43)
         const rump = p.x > -12 ? p.x : -12 - 5.94 * Math.tanh((-12 - p.x) / 6)
@@ -113,24 +124,14 @@ class Volume {
           const crease = Math.exp(-curve * curve * .66) * clamp((abs(p.z) - 4) * .66) * clamp((14.1 - p.y) * .31)
           torso = shade(torso, 1 - .44 * crease)
         }
-        let limb = s.color(point((front ? 11 : -14) + lateral * .71,
-          leg.ankle.y - leg.foot.y + 1.15 + path, p.z - local.z + leg.side * 2))
-        if (s.study.coat.marking === 'Bib' && !front && p.y < 11.5)
-          limb = tint(limb, 0xfff5ea, clamp((11.5 - p.y) * .66))
-        if (paw > 0) {
-          const cuff = s.study.coat.marking === 'Bib' || s.study.coat.marking === 'Socks'
-          const level = front && cuff ? Math.max(1, p.y - leg.foot.y + 1.15) : 1
-          limb = tint(limb, s.color(point(front ? 11 : -14.5, level, leg.side * 2)), paw)
-        }
+        const level = front ? 3.76 + 9.47 * t : 7.15 + 11.1 * t
+        const pigment = limbPigment(s, leg, level, lateral, zOffset)
         if (s.study.coat.tone === 'Silver' && s.study.length > 1.35) {
           const bib = clamp((p.x - 10) * .19) * clamp((p.y - 4) * .19) * clamp((7.55 - p.z) * .27)
           torso = tint(torso, 0xf9e6c8, bib)
-          if (front) {
-            const silverCuff = clamp((p.y - 2.45) * .46) * clamp((5.56 - p.z) * .31)
-            limb = tint(limb, 0xfeeace, silverCuff)
-          }
         }
         if (cat.action === 'Cradle') {
+          const localFoot = Math.hypot(p.x - leg.foot.x, p.y - leg.foot.y, p.z - leg.foot.z)
           if (front) torso = tint(torso, s.color(point(11, 1, leg.side * 2)), clamp((7.4 - localFoot) * .28))
           // The elbow lies across the torso and shades the shorter fur below.
           const seam = p.x - cat.rib.x - 5.11 + .16 * (p.y - 13.2)
@@ -140,7 +141,7 @@ class Volume {
         const ruff = s.study.coat.tone === 'Silver' && s.study.length > 1.35
         const shadeSide = ruff ? 1 - .48 * clamp((p.z + 1.4) * .24) * clamp((23 - h) * .18) : 1
         const occlusion = shadeSide * (.8 + .2 * clamp(abs(p.z) * .44 + (h - 11) * .12)) * (1 - .21 * far * along)
-        v.c = s.light(shade(tint(torso, limb, max(paw, along)), occlusion), normal, v)
+        v.c = s.light(shade(tint(torso, pigment, max(join, along)), occlusion), normal, v)
         const a = { v, color: v.c, p, n: normal }
         const address = i % (2 * plane)
         cells[address] = a
@@ -169,6 +170,7 @@ export function torso(s: Skin, cat: Cat, detailed: boolean) {
   const { hip, rib, breath, head, legs } = cat
   const folded = cat.action === 'Fold', reach = cat.action === 'Reach'
   const gathered = folded || reach || cat.action === 'Cradle' || cat.action === 'Sniff'
+  const tucked = folded || cat.action === 'Cradle'
   const field = new Volume(s.plate.width < 540 ? .82 : .5)
   const loin = shift(hip, gathered ? 2.23 : -.28, reach ? -.94 : -2.3 - cat.belly * .46)
   const chest = shift(rib, .86, folded ? -.89 : -1.57 - cat.belly * .46)
@@ -216,14 +218,19 @@ export function torso(s: Skin, cat: Cat, detailed: boolean) {
   field.sweep(shift(rib, 4.14, -1.61), shift(cat.brisket, -2.52, 1.5),
     4.56, 2.96, 2.22, 1.04, 1.13)
   for (const leg of legs) {
-    const { socket, ankle, foot, joint, front, side, blade } = leg
+    const { socket, ankle, joint, front, side, blade } = leg
     const high = shift(between(socket, joint, .21), front ? -.68 : -.93, .53, side * .26)
-    const low = shift(joint, front ? .84 : -.99, .82, side * .13)
+    const low = front && !tucked ? shift(between(joint, socket, .13), .49, .22, side * .13)
+      : shift(joint, front ? .84 : -.99, .82, side * .13)
     if (front) {
       const bladeTop = shift(blade, -.31, -2.19)
       if (folded) bladeTop.y = min(bladeTop.y, rib.y + 2.48)
       field.sweep(bladeTop, high, 2.39, 3.51, 2.63, 1.12, .73)
-      field.sweep(high, low, 3.57, folded ? 2.12 : 2.52, 2.52, 1, .71)
+      field.sweep(high, low, 3.57, folded ? 2.12 : tucked ? 2.52 : 2.31, 2.52, 1, .71)
+      // Bury the shoulder inside its own forearm before the arms cross.
+      // A hard spherical end here leaves a visible lip around the elbow.
+      if (!tucked) field.sweep(shift(joint, .12, .46), between(joint, ankle, .38),
+        2.19, 1.45, 1.29, 1, .77)
     } else {
       if (folded) {
         const haunch = shift(hip, 1.41, -3.62, side * 2.73)
@@ -237,24 +244,9 @@ export function torso(s: Skin, cat: Cat, detailed: boolean) {
         field.sweep(shift(high, .89, -1.14), shift(low, .41, -2.27), 3.41, 3.19, 2.18, .89, .73)
       } else field.sweep(shift(high, folded ? 1.52 : gathered ? .14 : -1.35, folded ? -2.16 : gathered ? -.83 : .08), low,
         gathered ? 4.01 : 5.22, 3.6, 2.42, gathered ? 1.01 : 1.16, .63)
-      if (cat.action !== 'Cradle') field.sweep(shift(low, -.42, 0), between(joint, ankle, .67), 3.32, 1.96, 1.51, .95, .7)
+      if (cat.action !== 'Cradle')
+        field.sweep(shift(low, -.42, 0), between(joint, ankle, folded ? .67 : .43), 3.32, folded ? 1.96 : 2.26, 1.51, .95, .7)
     }
-    const wrist = front ? (cat.action === 'Cradle' ? 1.56 : 1.24) : 1.28
-    const start = !front && cat.action === 'Cradle' ? between(joint, ankle, .12) : joint
-    field.sweep(start, ankle, front ? (folded ? 1.77 : 1.98) : 2.31, wrist, 1.24, 1, .91)
-    field.sweep(ankle, pawPoint(leg, -.09, .11), wrist, cat.action === 'Cradle' ? 1.34 : 1.05, .81, 1, .95)
-    if (!detailed) {
-      const ball = pawPoint(leg, .91, -.14)
-      const spread = (front ? 1.4 : 1.27) + .09 * leg.load
-      // In recovery the toe bed turns with the phalanges. Only the
-      // outer ends of the two middle toes lead the soft common contour.
-      field.sweep(between(ankle, foot, .74), ball, 1.01, .96, .67, 1, spread)
-      for (let i = 0; i < 4; ++i) {
-        const toe = toeAt(leg, i)
-        field.sweep(between(ball, toe, .41), toe, .76, .72 + .095 * leg.load, .36, 1, .72)
-      }
-    }
-    if (!front && !folded) field.sweep(shift(ankle, -.53, .59), ankle, .95, 1.05, .78, 1, .87)
   }
   if (folded || !detailed) {
     // Support the resting flank on the ground. Constrain the field
@@ -265,4 +257,5 @@ export function torso(s: Skin, cat: Cat, detailed: boolean) {
           field.data[i] = max(field.data[i]!, 2.08 - y * field.step)
   }
   field.draw(s, cat)
+  for (let i = 0; i < legs.length; i++) limb(s, cat, i, detailed)
 }

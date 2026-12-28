@@ -32,11 +32,28 @@ For subjects with a tail, curves through visible guides supply its projection. T
 
 The search gives extra weight to reliable features and penalizes extreme adjustments. The reported RMS uses a separate consistent weighting rule. Estimated points have weight 0.34, nose and foot endpoints have a 1.65 multiplier, and tail midpoint and tip have a 0.16 multiplier. Edge samples and custom pins are excluded. The fixed-neck control uses the standard build with neutral neck drop, pitch trim and tail carriage. These are in-sample residuals. Added controls and annotations can reduce them without improving generalization. The photo set is small, and a single perspective cannot determine joint depth.
 
-## Pose review 06
+## Pose review 07
 
-Open Focus.html to compare a photograph, the render from 89973c271 and the current render. The first crop follows the suspended front paw on the right of 11. Step through 12–16 using the arrow keys. Whole shows the entire frame and Detail restores the selected crop. The same control works on all 17 frames in this review. The complete gallery in Changes.html includes the other 18 subjects. All photos remain local.
+Open Focus.html to compare the photograph, the render from 390d9dfe2 and the current model. In 11, select Foreleg gap. The slider moves all three rulers between the inner edges of the planted leg and the raised paw. Use the arrow keys to follow the landing through 16. Whole and Detail switch between the complete frame and a matched crop. Changes.html covers all 35 fitted records.
 
-The standing rig now glides the scapula to support the carpus. The wrist and paw form one continuous surface at body scale. Four toe endpoints still drive the common mound, while the sole, forepaw, hock, hind paw and low underside views expose the individual pads. The toes rotate with the paw through recovery. The macro studies still expose the dewclaw, carpal pad and retractable claws.
+The torso surface stops inside the upper legs. Each lower limb now has a separate mesh from the elbow or stifle through the toes. Its taper, toe spread, fur direction and markings follow the limb. A soft shadow helps distinguish the nearer leg at a crossing. The wrist yields as weight passes over the front pad. The palm stays anchored during stance. Close-up views retain separate pads, claws and dewclaws.
+
+| Foreleg spacing in 11, source px | Photograph | Review 06 | Review 07 |
+| --- | ---: | ---: | ---: |
+| At row 400 | 21 | 14 | 21 |
+| Mean over ten rows | 20.5 | 13.3 | 19.3 |
+| Mean absolute difference from photo | — | 7.2 | 1.8 |
+| Largest absolute difference | — | 10 | 6 |
+
+At rows 384 through 420 in steps of four, each ruler spans the two facing foreground samples. The local package includes research/review-seven/gap.csv and method.txt with the thresholds and raw readings. Fur, lighting and the printed grid affect the estimated edges. Row 416 remains six pixels too narrow. These ten rows describe the same photograph used during refinement. They cannot establish how the legs separate in depth or how closely a complete stride matches.
+
+The mean of the six shared-fit landmark RMS values moved from 10.39 to 10.40 px. The nine profile studies retained a median normalized landmark error of 2.73%, and the pooled median silhouette gap changed from 4.32 to 4.26 px. At higher magnification the median outline gap rose from 5.80 to 6.29 px for 30 and fell from 15.66 to 15.53 px for 31. Their landmark scores were unchanged. The motion audit sampled 6,335 poses and 25,340 limbs, including 18,743 consecutive planted intervals. Additional tests inspect the mesh at narrow track widths and the rendered gap from both sides.
+
+## Historical pose review 06
+
+Review 06 compared the render from 89973c271 with 390d9dfe2. The first crop follows the suspended front paw on the right of 11. Step through 12–16 using the arrow keys. Whole shows the entire frame and Detail restores the selected crop. The same control works on all 17 frames in this review. The complete gallery in Changes.html includes the other 18 subjects. All photos remain local.
+
+In review 06 the standing rig began to glide the scapula to support the carpus. The wrist and paw form one continuous surface at body scale. Four toe endpoints still drive the common mound, while the sole, forepaw, hock, hind paw and low underside views expose the individual pads. The toes rotate with the paw through recovery. The macro studies still expose the dewclaw, carpal pad and retractable claws.
 
 | Study | Larger of the two forearm inclinations, degrees | Mean front wrist, pad and toe error, px |
 | --- | ---: | ---: |
@@ -55,7 +72,7 @@ The inclination measures the model elbow-to-wrist line from vertical in its sagi
 - 32 uses Cradle for the lower-left kitten in 40625-1. The back rounds over the pelvis and both forepaws are raised without ground contact shadows. The lap obscures the hind paws. The newly marked far ear is visible, and the hind pad is now flagged as inferred. The second kitten in 40625-2 keeps its own pose.
 - 35 explicitly ends the model at the sacral anchor in both fits. The image gives no evidence for a projecting tail. Its breed is unknown. The back remains flatter than the reference.
 
-Details.html compares the same landmarks and the same edge samples in both versions. The median nearest-edge distance is measured at the larger plate size. The raw values are in detail/30.csv and detail/31.csv. Sampling near a whisker or a different limb can underestimate the contour gap.
+The detail pass compared the same landmarks and the same edge samples in both versions. The median nearest-edge distance was measured at the larger plate size. The original rows are preserved in research/review-seven/previous-30.csv and previous-31.csv. Sampling near a whisker or a different limb can underestimate the contour gap.
 
 | Study | Marks | Weighted RMS in px | Excluding inferred joints in px | Edge samples | Median outline gap in px |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -66,7 +83,7 @@ The nine profiles retain 2.73% median normalized landmark error. Their pooled me
 
 ## Historical detail review 05
 
-The first detailed pass compared 53fff563c with 89973c271. The current page compares the subsequent revision with 89973c271. Drag to pan the photograph and both renders together. The 2880 × 1904 comparison renders use the same 1024 × 768 source coordinates as the photographs. The Geometry viewer doubles the plate dimensions at 2× zoom. For individual hairs, open Fur or Whiskers in the live model.
+The first detailed pass compared 53fff563c with 89973c271. Drag to pan the photograph and both renders together. The 2880 × 1904 comparison renders use the same 1024 × 768 source coordinates as the photographs. The Geometry viewer doubles the plate dimensions at 2× zoom. For individual hairs, open Fur or Whiskers in the live model.
 
 For these two rows the error calculation keeps the original marks and their weights. The later solve in that pass included the extra annotations. A new landmark at each far ear and three far foreleg marks on 30 bring the total to five new anatomical marks. The two new sets of hand-marked edge samples are independent of the landmark solve. The edge columns use the median nearest silhouette gap at the larger plate size. The regular contours table uses the standard 1240 × 820 render.
 

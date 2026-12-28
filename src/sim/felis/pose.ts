@@ -118,14 +118,14 @@ export function catPose(time: number, action: Action, look = 0, lower = 0, carry
     const s = moving ? Math.max(0, (u - duty) / (1 - duty)) : 0
     // Flex the carpus early. The hind foot lifts later and follows a
     // lower arc. Both horizontal endpoints remain world-locked.
-    const t = s + (front ? .13 : -.08) * s * (1 - s)
+    const recovery = Math.sin(Math.PI * Math.min(1, s / (front ? .69 : .67))) ** 2
+    const t = s + (front ? .13 + .095 * recovery : -.08) * s * (1 - s)
     const glide = t ** 3 * (10 + t * (6 * t - 15))
     const arc = s + (front ? .38 : -.11) * s * (1 - s)
     const lift = 16 * (arc * (1 - arc)) ** 2
     const fold = lift * (1 - s) * (front ? 1.44 : .86)
     // The phalanges trail during recovery. Turn the heel over the toes
     // shortly after toe-off, then spread and extend before landing.
-    const recovery = Math.sin(Math.PI * Math.min(1, s / (front ? .69 : .67))) ** 2
     const roll = cradle ? (front ? .54 : .22) : front ? fold + .69 * lift * s + 1.13 * recovery
       : fold + 1.33 * recovery - .15 * lift * s
     const step = distance * (duty / 2 - u + glide)
@@ -156,7 +156,11 @@ export function catPose(time: number, action: Action, look = 0, lower = 0, carry
     // The hock passes over the toes during push-off. The heel comes
     // forward, then folds back as the leg clears the ground.
     const push = moving && !front ? Math.max(0, 1 - ((u - duty + .026) / .166) ** 2) ** 2 : 0
-    const swing = front ? .08 + step * .042 - fold * 1.04 + .64 * lift * s
+    // As weight passes over the front foot the palm stays down and the
+    // wrist yields behind it. The effect vanishes smoothly at both transfers.
+    const transfer = Math.max(0, (u / duty - .62) / .38)
+    const yieldAtWrist = front && moving && !s ? .34 * load ** 3 - .21 * Math.sin(Math.PI * transfer) ** 2 : 0
+    const swing = front ? .08 + step * .042 - fold * 1.04 + .64 * lift * s + yieldAtWrist
       : .53 + step * .033 + lift * (.32 - .76 * (1 - s)) - .48 * push
     // A heel may pass its toes at push-off. Blend out that freedom as
     // the limb returns under load, including during fitted playback.

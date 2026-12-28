@@ -5,7 +5,7 @@ import { build } from 'esbuild'
 const { outputFiles: [file] } = await build({
   stdin: {
     contents: ['sim/felis/conformation', 'sim/felis/pose', 'sim/felis/coat', 'sim/felis/fibre', 'ui/felis/portrait',
-      'ui/felis/plate', 'ui/felis/skin', 'ui/felis/specimen'].map(path => `export * from './src/${path}'`).join('\n'),
+      'ui/felis/plate', 'ui/felis/skin', 'ui/felis/specimen', 'ui/felis/limb', 'ui/felis/torso'].map(path => `export * from './src/${path}'`).join('\n'),
     resolveDir: process.cwd(),
   },
   bundle: true, write: false, format: 'esm', platform: 'node',
@@ -192,6 +192,57 @@ test('stance stays flat while the wrist flexes and the trailing heel passes over
     for (const leg of m.catPose(.003 * i, action).legs) {
       if (leg.planted) close(leg.roll, 0)
       for (let toe = 0; toe < 4; ++toe) assert.ok(m.toeAt(leg, toe).y >= .77)
+    }
+  }
+})
+
+test('each lower limb stays on its own track through recovery and contact', () => {
+  const plate = new m.Plate(280, 180)
+  plate.begin(m.point(0, 8), 0, 0, 5)
+  const skin = new m.Skin(plate, { view: 'Clay', coat: m.coats[4], light: .8, length: 0 })
+  // Inspect the actual triangle vertices before rasterization, even on the
+  // obscured side. Exercise narrow tracks where the toe beds used to merge.
+  for (const action of ['Stand', 'Walk', 'Stalk']) for (let frame = 0; frame < (action === 'Stand' ? 1 : 32); frame++) {
+    const time = frame / 32 * (action === 'Walk' ? m.cycle : 1.22)
+    const cat = m.catPose(time, action, 0, 0, 0, 0, { track: -.48 })
+    for (const [index, leg] of cat.legs.entries()) {
+      let clearance = Infinity, floor = Infinity, longest = 0
+      skin.patch = (a, b) => {
+        clearance = Math.min(clearance, leg.side * a.p.z, leg.side * b.p.z)
+        floor = Math.min(floor, a.p.y, b.p.y)
+        longest = Math.max(longest, distance(a.p, b.p))
+      }
+      m.limb(skin, cat, index, false)
+      assert.ok(clearance > 0 && floor >= 0 && longest < 4, JSON.stringify({ action, frame, index, clearance, floor, longest }))
+      if (leg.planted) assert.ok(floor <= .14, 'planted toe bed floats')
+    }
+  }
+})
+
+test('the crossing forelegs leave an open window between wrist and toes from either side', () => {
+  // Rounded measurements of the shared gait at exposure 11.
+  const cat = m.catPose(.10276 * m.cycle, 'Walk', 0, 0, 0, 0, {
+    lag: .07578, stride: -.55, lift: .627, limb: -.057, track: -.19, blade: 1.48,
+    legs: [{}, { offset: -.956, flex: .083, socket: -.95 }, {}, { offset: -1.634, flex: .043, socket: -.29 }],
+  })
+  assert.ok(cat.legs[3].planted && !cat.legs[1].planted)
+  for (const yaw of [0, Math.PI]) {
+    const plate = new m.Plate(640, 320, true)
+    plate.begin(m.point(10, 5), yaw, 0, 32)
+    const skin = new m.Skin(plate, { view: 'Clay', coat: m.coats[4], light: .8, length: 0 })
+    m.torso(skin, cat, false)
+    for (const y of [3.6, 4, 4.5, 5, 5.5]) {
+      const row = Math.floor(plate.project(m.point(0, y)).y) * plate.width
+      const edges = []
+      let filled = false
+      for (let x = 0; x < plate.width; x++) {
+        if (plate.hasSurface(row + x) === filled) continue
+        filled = !filled
+        edges.push(x)
+      }
+      assert.equal(edges.length, 4, JSON.stringify({ yaw, y, edges }))
+      const gap = (edges[2] - edges[1]) / plate.scale
+      assert.ok(gap >= 1.85 && gap <= 3.9, JSON.stringify({ yaw, y, gap }))
     }
   }
 })
