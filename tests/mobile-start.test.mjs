@@ -346,3 +346,33 @@ test('a computer asks twice for its graphics before it gives up, and a phone onc
   await assert.rejects(m.requestGraphics(true), /did not provide a graphics device/)
   assert.equal(asked, 1)
 })
+
+test('a stale desktop adapter gets one fresh request with its own limits', async t => {
+  const before = Object.getOwnPropertyDescriptor(globalThis, 'navigator')
+  t.after(() => {
+    if (before) Object.defineProperty(globalThis, 'navigator', before)
+    else delete globalThis.navigator
+  })
+  const lost = new DOMException('A valid external Instance reference no longer exists.', 'OperationError')
+  const stale = {
+    features: new Set(), limits: { maxTextureDimension2D: 8192 },
+    requestDevice: async () => { throw lost },
+  }
+  const fresh = {
+    features: new Set(['timestamp-query']), limits: { maxTextureDimension2D: 32768 },
+    requestDevice: async options => {
+      assert.deepEqual(options, { requiredFeatures: ['timestamp-query'], requiredLimits: { maxTextureDimension2D: 16384 } })
+      return 'fresh device'
+    },
+  }
+  let cards = [stale, fresh]
+  const gpu = { requestAdapter: async () => cards.shift() }
+  Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { gpu } })
+  assert.deepEqual(await m.requestGraphics(false), { adapter: fresh, device: 'fresh device' })
+  cards = [stale, { ...stale }, fresh]
+  await assert.rejects(m.requestGraphics(false), lost)
+  assert.deepEqual(cards, [fresh])
+  cards = [{ ...stale, requestDevice: async () => { throw Error('invalid descriptor') } }, fresh]
+  await assert.rejects(m.requestGraphics(false), /invalid descriptor/)
+  assert.deepEqual(cards, [fresh])
+})
