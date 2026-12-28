@@ -138,8 +138,13 @@ class BreakVelocity extends SettingsPanel {
     const { bank, index, value, before, after } = stroke
     const x = Math.floor((event.clientX - bank.left) * keys.length / bank.width)
     const end = Math.max(0, Math.min(keys.length - 1, x))
+    // The 16 px cap leaves 8 px at each end. Adding the grab offset recovers the
+    // cap centre, so starting a stroke on either rim gives the same level.
     const level = bounded(max * (bank.bottom - 8 - event.clientY + stroke.offset) / (bank.height - 16))
     // Interpolate across missed columns even on fast swipes.
+    // With a vertical drag the distance is zero. One iteration at sign(0) = 0
+    // writes the new level to the current beat. Otherwise i/count reaches 1 at the
+    // far beat in either direction.
     const count = Math.max(1, Math.abs(end - index))
     const delta: Levels = {}
     for (let i = 1; i <= count; i++) {
