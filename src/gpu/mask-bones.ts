@@ -26,7 +26,7 @@ function shaft(
     tri,
     preview ? 10 : 18,
     preview ? 14 : 28,
-    (t) => {
+    t => {
       const p = path(t)
       const tangent = unit(add(path(t + 0.002), path(t - 0.002), -1))
       const u = unit(cross(tangent, guide))
@@ -35,7 +35,7 @@ function shaft(
       const depth = material === rib ? 0.743 + 0.119 * cos(6.3 * t) : 0.21 + 0.29 * cos(5 * t)
       const offset = 0.73 * depth + 0.176 * sin(11 * t)
       const branch = material === rib ? 0.62 * smooth(0, 0.24, t) * (1 - smooth(0.57, 0.88, t)) : 0
-      return (angle) => {
+      return angle => {
         const x = bevel(sin(angle), 0.79)
         const y = bevel(cos(angle), 0.79)
         const flute =
@@ -64,7 +64,7 @@ export function jaw(s: Settings, tri: Triangle<Finish>, point: Carving, side: nu
     point,
     arch,
     up,
-    (t) => 0.147 + 0.221 * bell((t - 0.109) / 0.197) + 0.106 * bell((t - 0.82) / 0.147) + 0.058 * cheeks,
+    t => 0.147 + 0.221 * bell((t - 0.109) / 0.197) + 0.106 * bell((t - 0.82) / 0.147) + 0.058 * cheeks,
     1.084,
     bone,
     preview,
@@ -74,7 +74,7 @@ export function jaw(s: Settings, tri: Triangle<Finish>, point: Carving, side: nu
   // A split mandible. The ramus dives behind the arch. At the angle
   // the two arms swing forwards and curl in under the last molars.
   const length = s.maskJaw
-  loft(tri, preview ? 20 : 40, preview ? 18 : 34, (t) => {
+  loft(tri, preview ? 20 : 40, preview ? 18 : 34, t => {
     const y = 1.365 * t - 2.19 * length * (1 - t)
     const turn = bell((t - 0.19) / 0.215)
     const x = 1.731 - 0.086 * turn + 0.213 * bell((t - 0.61) / 0.341)
@@ -82,7 +82,7 @@ export function jaw(s: Settings, tri: Triangle<Finish>, point: Carving, side: nu
     const w =
       (0.302 + 0.193 * turn + 0.038 * cos(t * 6) + 0.066 * bell((t - 0.82) / 0.112) + 0.059 * cheeks) * taper
     const depth = taper * (1.215 + 0.946 * turn + 0.064 * t)
-    return (u) => {
+    return u => {
       const X = bevel(sin(u), 0.79)
       const Z = bevel(cos(u), 0.69)
       const notch = bell((t - 0.61) / 0.24) * bell((Z - 0.47 * t + 0.17) / 0.46)
@@ -117,12 +117,12 @@ export function jaw(s: Settings, tri: Triangle<Finish>, point: Carving, side: nu
     const x = 1.367 + i * 0.061
     const y = 0.264 - length * (1.524 - 0.036 * i)
     const height = 0.218 + scale * (canine ? 1.096 + 0.057 * s.maskOdd * side : 0.813 - 0.069 * i)
-    loft(tri, preview ? 10 : 16, preview ? 8 : 14, (t) => {
+    loft(tri, preview ? 10 : 16, preview ? 8 : 14, t => {
       const r = sin(t * PI) ** (canine ? 0.503 : 0.226)
       const w = (canine ? 0.243 * (1 - 0.711 * t) : 0.132) * r
       const hook = scale * t * (canine ? 0.056 + 0.342 * t : 0.178)
       const bow = scale * t * (1 - 0.96 * t) * (canine ? 0.52 : 0.134)
-      return (u) => {
+      return u => {
         const X = bevel(sin(u), 0.73)
         const Z = bevel(cos(u), 0.764)
         const groove = bell((X + 0.083 * Z) / 0.26) * (canine ? 0.24 : 1)
@@ -153,7 +153,7 @@ export function ribs(s: Settings, tri: Triangle<Finish>, point: Carving, side: n
       point,
       path,
       [0, 0, 1],
-      (t) =>
+      t =>
         (0.172 +
           0.29 * (1 - t) ** 5 +
           0.085 * bell((t - 0.23) / 0.116) +

@@ -88,6 +88,46 @@
   font-weight: 600;
 }
 .channel-heading button:hover { color:var(--aqua); }
+.channel-heading .used-routes {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  flex-shrink: 0;
+  margin-left: auto;
+  font: 600 12px/1.2 system-ui, sans-serif;
+  border: 1px solid color-mix(in srgb, currentColor 24%, transparent);
+  border-radius: var(--ui-radius);
+}
+.channel-heading .used-routes[aria-pressed=true] {
+  color: var(--aqua);
+  border-color: currentColor;
+  background: color-mix(in srgb, currentColor 14%, transparent);
+}
+@media (forced-colors: active) {
+  .channel-heading .used-routes[aria-pressed=true] { outline: 2px solid Highlight; }
+}
+@container studio-chain (440px <= width < 590px) {
+  .channel-name { display: grid; grid-template-columns: minmax(0,1fr) var(--rack-peak-width); gap: 2px 6px; }
+  .channel-name button { justify-self: start; margin-left: 0; }
+  .channel-name stereo-meter { grid-area: 1 / 2 / 3; }
+}
+@container studio-chain (width < 440px) {
+  .channel-name .used-routes { grid-row: 2; grid-column: 1 / -1; justify-self: end; }
+}
+@container studio-chain (width < 320px) {
+  .used-routes svg { display: none; }
+  .channel-heading .used-routes { font-size: 11px; padding-inline: 4px; }
+}
+@container studio-chain (width < 220px) {
+  .channel-name .used-routes { grid-row: 3; justify-self: start; margin-left: 0; }
+}
+/* The instrument and every insert read the same view preference. A
+   different window can still show the full rack for this channel. */
+:is(.editor, .app-chain):has(> .channel-heading[data-used-only]) {
+  --unused-routes: none;
+  --rack-dial-alignment: start;
+}
 .channel-heading span {
   color: var(--aqua);
 }

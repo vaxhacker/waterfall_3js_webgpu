@@ -7,12 +7,24 @@ import { box, fixed, rod, rotor, tau, turn, type Point } from './waterfront-part
 // The existing built-material pass and shadow map cover these finishes.
 // Only large solids receive caps in the shared contact raster. Rails and
 // shades leave the moving water, swimmers and objects underneath them free.
-const lining = 114, coping = 115, stone = 116, steel = 117, grille = 118, accent = 119
+const lining = 114,
+  coping = 115,
+  stone = 116,
+  steel = 117,
+  grille = 118,
+  accent = 119
 
 // Sweep a single tube over the bend. Shared rings and radial normals
 // keep the reflected highlight continuous through the chrome elbow.
 export function swimLadder(
-  tri: Triangle, side: number, z: number, width: number, deck: number, preview: boolean, floor: number, pool = false,
+  tri: Triangle,
+  side: number,
+  z: number,
+  width: number,
+  deck: number,
+  preview: boolean,
+  floor: number,
+  pool = false,
 ) {
   const { block } = masonry(tri)
   const x = axis + side * (width - 0.25)
@@ -24,10 +36,11 @@ export function swimLadder(
   for (const edge of [-1, 1]) {
     const p = z + edge * 0.334
     function ring(angle: number, y: number) {
-      const c = Math.cos(angle), s = Math.sin(angle)
+      const c = Math.cos(angle),
+        s = Math.sin(angle)
       const u = x + side * 0.313 * (1 - c)
       return Array.from({ length: sides }, (_, k) => {
-        const t = k * tau / sides
+        const t = (k * tau) / sides
         const n: Point = [c * Math.cos(t), -side * s * Math.cos(t), Math.sin(t)]
         const v: Point = [u + 0.034 * n[0], y + 0.034 * n[1], p + 0.034 * n[2]]
         return { n, v }
@@ -35,11 +48,14 @@ export function swimLadder(
     }
     let a = ring(0, foot)
     for (let k = 0; k <= steps + 1; k++) {
-      const angle = Math.PI * Math.min(k, steps) / steps
+      const angle = (Math.PI * Math.min(k, steps)) / steps
       const b = ring(angle, k > steps ? deck : deck + 0.36 + Math.sin(angle) * 0.313)
       for (let i = 0; i < sides; i++) {
         const j = (i + 1) % sides
-        const lower = a[i]!, upper = b[i]!, next = b[j]!, base = a[j]!
+        const lower = a[i]!,
+          upper = b[i]!,
+          next = b[j]!,
+          base = a[j]!
         tri(lower.v, upper.v, next.v, 5.125, metal, lower.n, upper.n, next.n)
         tri(lower.v, next.v, base.v, 5.125, metal, lower.n, next.n, base.n)
       }
@@ -50,8 +66,7 @@ export function swimLadder(
   }
   const rungs = Math.max(1, Math.round((deck - foot - 0.08) / 0.29))
   const pitch = (deck - foot - 0.08) / rungs
-  for (let rung = 0; rung < rungs; rung++)
-    block(x, deck - (rung + 0.56) * pitch, z, 0.1, 0.048, 0.676, metal)
+  for (let rung = 0; rung < rungs; rung++) block(x, deck - (rung + 0.56) * pitch, z, 0.1, 0.048, 0.676, metal)
 }
 
 function terrace(tri: Triangle, p: ResortPlan, preview: boolean) {
@@ -60,13 +75,22 @@ function terrace(tri: Triangle, p: ResortPlan, preview: boolean) {
   for (let i = 0; i < p.seats; i++) {
     const side = i % 2 ? 1 : -1
     const n = side > 0 ? Math.floor(p.seats / 2) : Math.ceil(p.seats / 2)
-    const z = head + p.service + (p.length - p.service) * (Math.floor(i / 2) + 0.5) / n
+    const z = head + p.service + ((p.length - p.service) * (Math.floor(i / 2) + 0.5)) / n
     const x = axis + side * (p.half + p.deck * 0.59)
     const draw = fixed(tri, [x, p.edge - 0.05, z], side > 0 ? 0 : Math.PI, 1)
     const h = 2.36 + 0.12 * Math.sin(i * 17)
     const radius = Math.min(1.57, p.deck * 0.39)
     rod(draw, [0, 0, 0], [0, h + 0.09, 0], 0.033, steel)
-    turn(draw, [0, 0, 0], [[0, 0.23, steel], [0.12, 0.18, steel], [0.19, 0, steel]], 8)
+    turn(
+      draw,
+      [0, 0, 0],
+      [
+        [0, 0.23, steel],
+        [0.12, 0.18, steel],
+        [0.19, 0, steel],
+      ],
+      8,
+    )
     const steps = preview ? 12 : 24
     const ring = (j: number, offset: number, drop: number): Point => {
       const angle = (j * tau) / steps + i * 0.54
@@ -74,10 +98,11 @@ function terrace(tri: Triangle, p: ResortPlan, preview: boolean) {
     }
     for (let j = 0; j < steps; j++) {
       const shade = Math.floor(j / (steps / 12)) % 2 ? accent : stone
-      const sag = (k: number) => !preview && k % 2 ? 0.047 : 0
+      const sag = (k: number) => (!preview && k % 2 ? 0.047 : 0)
       const a = ring(j, 0.48, 0.112 + sag(j) * 0.33)
       const b = ring(j + 1, 0.48, 0.112 + sag(j + 1) * 0.33)
-      const c = ring(j + 1, 1, 0.52 + sag(j + 1)), d = ring(j, 1, 0.52 + sag(j))
+      const c = ring(j + 1, 1, 0.52 + sag(j + 1)),
+        d = ring(j, 1, 0.52 + sag(j))
       draw([0, h, 0], b, a, shade)
       draw(a, b, c, shade)
       draw(a, c, d, shade)
@@ -95,11 +120,12 @@ function terrace(tri: Triangle, p: ResortPlan, preview: boolean) {
       for (const leg of [-0.76, 0.31]) {
         box(draw, [leg, 0.178, t], 0.033, 0.186, 0.281, steel, Math.sign(leg) * 0.29)
       }
-      if (!preview) for (const edge of [-0.336, 0.336]) {
-        const at = t + edge
-        rod(draw, [-1.02, 0.36, at], [0.26, 0.36, at], 0.027, steel)
-        rod(draw, [0.26, 0.36, at], [0.847, 0.8, at], 0.027, steel)
-      }
+      if (!preview)
+        for (const edge of [-0.336, 0.336]) {
+          const at = t + edge
+          rod(draw, [-1.02, 0.36, at], [0.26, 0.36, at], 0.027, steel)
+          rod(draw, [0.26, 0.36, at], [0.847, 0.8, at], 0.027, steel)
+        }
     }
   }
 }
@@ -152,12 +178,20 @@ function poolRim(tri: Triangle, p: ResortPlan, bottom: number) {
   const { face } = masonry(tri)
   const { radius, half, edge, end, coping: width } = p
   const lip = Math.min(width, p.apron)
-  const profile = [[0.021, -0.122], [-0.037, -0.122], [-0.065, -0.095],
-    [-0.065, -0.031], [-0.053, -0.011], [-0.032, 0], [1, 0], [1, -0.068]] as const
+  const profile = [
+    [0.021, -0.122],
+    [-0.037, -0.122],
+    [-0.065, -0.095],
+    [-0.065, -0.031],
+    [-0.053, -0.011],
+    [-0.032, 0],
+    [1, 0],
+    [1, -0.068],
+  ] as const
   function section(x: number, z: number, dx: number, dz: number) {
-    return profile.map(([v, y]): Point => [
-      x + dx * (v === 1 ? width : v), edge + y, z + dz * (v === 1 ? lip : v),
-    ])
+    return profile.map(
+      ([v, y]): Point => [x + dx * (v === 1 ? width : v), edge + y, z + dz * (v === 1 ? lip : v)],
+    )
   }
   function span(a: Point[], b: Point[]) {
     for (let j = 1; j < a.length; j++) face(a[j - 1]!, b[j - 1]!, b[j]!, a[j]!, coping)
@@ -175,35 +209,45 @@ function poolRim(tri: Triangle, p: ResortPlan, bottom: number) {
   span(section(axis + half - radius, end, 0, 1), section(axis - half + radius, end, 0, 1))
   if (!radius) return
   const count = Math.max(3, Math.ceil(Math.sqrt(radius) * 5.5))
-  for (const side of [-1, 1]) for (const direction of [-1, 1]) {
-    const x = axis + side * half, z = direction > 0 ? end : head
-    const top = edge - 0.047
-    const low = ([u, , v]: Point): Point => [u, bottom, v]
-    let a: Point = [0, 0, 0]
-    let last: Point[] = []
-    for (let i = 0; i <= count; i++) {
-      const j = side === direction ? i : count - i
-      const angle = j * Math.PI / (2 * count)
-      const dx = side * Math.cos(angle), dz = direction * Math.sin(angle)
-      const b: Point = [x + radius * (dx - side), top, z + radius * (dz - direction)]
-      const next = section(b[0], b[2], dx, dz)
-      if (i) {
-        tri([x, top, z], a, b, 5.125, stone)
-        tri([x, top - 0.014, z], [a[0], top - 0.014, a[2]], [b[0], top - 0.014, b[2]], 4, 0.74)
-        face(a, low(a), low(b), b, lining)
-        span(last, next)
+  for (const side of [-1, 1])
+    for (const direction of [-1, 1]) {
+      const x = axis + side * half,
+        z = direction > 0 ? end : head
+      const top = edge - 0.047
+      const low = ([u, , v]: Point): Point => [u, bottom, v]
+      let a: Point = [0, 0, 0]
+      let last: Point[] = []
+      for (let i = 0; i <= count; i++) {
+        const j = side === direction ? i : count - i
+        const angle = (j * Math.PI) / (2 * count)
+        const dx = side * Math.cos(angle),
+          dz = direction * Math.sin(angle)
+        const b: Point = [x + radius * (dx - side), top, z + radius * (dz - direction)]
+        const next = section(b[0], b[2], dx, dz)
+        if (i) {
+          tri([x, top, z], a, b, 5.125, stone)
+          tri([x, top - 0.014, z], [a[0], top - 0.014, a[2]], [b[0], top - 0.014, b[2]], 4, 0.74)
+          face(a, low(a), low(b), b, lining)
+          span(last, next)
+        }
+        last = next
+        a = b
       }
-      last = next
-      a = b
     }
-  }
 }
 
 function headwall(s: Settings, p: ResortPlan, tri: Triangle) {
   const { block } = masonry(tri)
   // Keep existing intakes and the upstream river. An excavated outdoor
   // pool receives its own stepped headwall under the same 6.48 m lip.
-  if (s.riverEnabled || s.waterwayEntry !== 'Match' || p.channel || (p.indoor && s.hallBack) || s.region === 'Power station') return
+  if (
+    s.riverEnabled ||
+    s.waterwayEntry !== 'Match' ||
+    p.channel ||
+    (p.indoor && s.hallBack) ||
+    s.region === 'Power station'
+  )
+    return
   const width = p.half + p.deck
   if (p.indoor || s.resortWeir <= p.edge) {
     block(axis, (p.edge - 8) / 2, head - 0.58, width * 2, p.edge + 8, 1.16, lining, true)
@@ -218,7 +262,7 @@ function headwall(s: Settings, p: ResortPlan, tri: Triangle) {
   for (const side of [-1, 1]) {
     const reach = width - mouth
     for (let j = 0; j < 3; j++) {
-      const x = axis + side * (mouth + (j + 0.5) * reach / 3)
+      const x = axis + side * (mouth + ((j + 0.5) * reach) / 3)
       const top = h * (1 - j * 0.288)
       block(x, (top - 8) / 2, head - 1.12, reach / 3, top + 8, 2.23, stone, true)
       block(x, top + 0.057, head - 1.12, reach / 3 + 0.13, 0.143, 2.35, coping)
@@ -235,12 +279,15 @@ export function resortPool(s: Settings, tri: Triangle, preview = false) {
   const bottom = -s.depth
   // Stop the foundation inside the existing bed, including on a raised tank.
   const bed = bottom - 0.04
-  const left = axis - half, right = axis + half
+  const left = axis - half,
+    right = axis + half
   // Two coincident slopes, one recessed just inside the visible tile.
   // The floor never replaces the wave surface or its depth buffer.
   const slope = (offset: number): [Point, Point, Point, Point] => [
-    [left, bottom + rise + offset, end], [right, bottom + rise + offset, end],
-    [right, bottom + offset, head], [left, bottom + offset, head],
+    [left, bottom + rise + offset, end],
+    [right, bottom + rise + offset, end],
+    [right, bottom + offset, head],
+    [left, bottom + offset, head],
   ]
   face(...slope(0.036), lining)
   const [a, b, c, d] = slope(0)
@@ -267,7 +314,7 @@ export function resortPool(s: Settings, tri: Triangle, preview = false) {
   if (p.seats) terrace(tri, p, preview)
   for (const side of [-1, 1]) {
     for (const d of resortLadders(s, p, side).places) {
-      const floor = bottom + rise * (d + 0.37) / length + 0.036
+      const floor = bottom + (rise * (d + 0.37)) / length + 0.036
       swimLadder(tri, side, head + d, half, edge, preview, floor, true)
     }
   }

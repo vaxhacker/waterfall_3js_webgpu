@@ -1,5 +1,5 @@
 import { inputDispatcher } from '../controls/input-dispatcher'
-import { html, LitElement, nothing, svg, type TemplateResult } from 'lit'
+import { html, LitElement, nothing, svg, type PropertyValues, type TemplateResult } from 'lit'
 import { emit } from './events'
 import styles from './styles/picture-choice.css'
 
@@ -44,6 +44,12 @@ export class PictureChoice<T extends string = string> extends LitElement {
     event.stopPropagation()
     emit(this, 'choose', options[to]!.id)
     this.renderRoot.querySelectorAll('button')[to]?.focus({ preventScroll: true })
+  }
+  protected override updated(changed: PropertyValues<this>) {
+    // A reset can change the selected radio after focus has returned.
+    // Only move it within a group that still owns the keyboard.
+    if (changed.has('value') && this.shadowRoot?.activeElement?.ariaChecked === 'false')
+      this.renderRoot.querySelector<HTMLButtonElement>('button[aria-checked="true"]')?.focus({ preventScroll: true })
   }
   protected override render() {
     const any = this.options.some(({ id }) => id === this.value)

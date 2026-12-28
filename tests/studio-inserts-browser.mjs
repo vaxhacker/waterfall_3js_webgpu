@@ -1,0 +1,149 @@
+import assert from 'node:assert/strict'
+
+/** Real Lit controls on a dry strip. Worklets are exercised with no output
+ * device using the same insert graph as an instrument, return or Master. */
+export async function checkStudioInserts(page, capture) {
+  const previous = page.viewportSize()
+  await page.setViewportSize({ width: 1040, height: 980 })
+  await page.evaluate(() => {
+    const { defaults, updateWindowStyle } = window.model
+    const host = document.createElement('main')
+    host.id = 'studio-test'
+    host.style.cssText = 'position:fixed;top:0;left:0;z-index:1200;background:#111a21;overflow:auto;max-height:100vh;width:930px'
+    updateWindowStyle(host.style, defaults)
+    host.show = async effect => {
+      const face = document.createElement(effect.toLowerCase() + '-device')
+      const s = { ...defaults, effectChains: { Falls: [effect] }, audioTempo: 120 }
+      Object.assign(face, { settings: s, base: s, track: 'Falls', pins: [] })
+      face.addEventListener('tune', e => { face.settings = face.base = { ...face.settings, ...e.detail } })
+      host.replaceChildren(face)
+      await face.updateComplete
+    }
+    document.body.append(host)
+  })
+  const host = page.locator('#studio-test')
+  try {
+    for (const id of ['RIPTIDE', 'MISTBANK', 'UNDERTOW']) {
+      await host.evaluate((el, id) => el.show(id), id)
+      const face = host.locator(id.toLowerCase() + '-device')
+      const pick = host.getByRole('combobox', { name: id + ' preset', exact: true })
+      const get = k => face.evaluate((el, k) => el.settings['audioFxFalls' + k], k)
+      if (id === 'RIPTIDE') {
+        const routes = face.getByRole('radiogroup', { name: 'Route' })
+        assert.equal(await routes.getByRole('radio').count(), 9)
+        await routes.getByRole('radio').nth(8).click()
+        assert.equal(await get('RipRoute'), 8)
+        await routes.getByRole('radio').nth(8).press('ArrowRight')
+        assert.equal(await get('RipRoute'), 0)
+        await pick.selectOption({ label: 'Furnace spray' })
+        assert.equal(await get('RipValve'), 1)
+        assert.equal(await get('RipRoute'), 2)
+        await face.getByRole('combobox', { name: 'B filter' }).selectOption('4')
+        assert.equal(await get('RipBMode'), 4)
+      } else if (id === 'UNDERTOW') {
+        const key = name => face.getByRole('button', { name, exact: true })
+        const hints = await face.evaluate(el => [...el.shadowRoot.querySelectorAll('button[data-setting]')]
+          .map(key => [key.dataset.tip, key.ariaDescription]))
+        assert.equal(hints.length, 13)
+        assert.ok(hints.every(([tip, spoken]) => tip && spoken === tip))
+        assert.ok(await face.getByText('Playback stopped', { exact: true }).isVisible())
+        const pads = face.locator('.pad')
+        assert.equal(await pads.count(), 12)
+        const sharp = pads.nth(1)
+        const surface = async el => {
+          await Promise.all(el.getAnimations().map(animation => animation.finished))
+          return getComputedStyle(el).background
+        }
+        const resting = await sharp.evaluate(surface)
+        await pads.first().press('Tab')
+        assert.ok(await sharp.evaluate(el => el.matches(':focus-visible')))
+        assert.notEqual(await sharp.evaluate(surface), resting)
+        await sharp.press('Tab')
+        assert.equal(await sharp.evaluate(surface), resting)
+        await key('G · Glass canyon').click()
+        assert.equal(await get('Tow3Feedback'), 58)
+        await face.getByRole('combobox', { name: 'Band 2 type' }).selectOption('5')
+        assert.equal(await get('Tow2Type'), 5)
+        await key('Store').click()
+        await key('C · Shore break').click()
+        await pick.selectOption({ label: 'Clear water' })
+        assert.equal(await get('Tow2Type'), 0)
+        await key('C · Stored sound 1').click()
+        assert.equal(await get('Tow2Type'), 5)
+        await key('Factory').click()
+        await key('C · Shore break').click()
+        assert.equal(await get('Tow2Type'), 1)
+        await key('Band 4 Solo').click()
+        assert.equal(await get('Tow4Solo'), 1)
+        await key('Routes').click()
+        assert.ok(await face.locator('parameter-routes').last().isVisible())
+        await key('Routes').click()
+      } else {
+        const mix = await get('MistMix')
+        const lock = face.getByRole('button', { name: 'Lock mix' })
+        await lock.click()
+        await pick.selectOption({ label: 'Dotted spill' })
+        assert.equal(await get('MistMix'), mix)
+        assert.match(await face.locator('.times').innerText(), /375 ms/)
+        await lock.click()
+        await pick.selectOption({ label: 'Candle vault' })
+        assert.equal(await get('MistMix'), 36)
+        assert.equal(await get('MistValve'), 1)
+      }
+      for (const width of [960, 750, 620, 485, 390, 320, 270, 242]) {
+        const overflow = await host.evaluate(async (el, w) => {
+          el.style.width = w + 'px'
+          await new Promise(requestAnimationFrame)
+          const face = el.firstElementChild
+          return [face, ...face.shadowRoot.querySelectorAll('section, .dials, .display, .device-choice, picture-choice, .screen, .valve-bank')]
+            .filter(x => x.scrollWidth > x.clientWidth + 1)
+            .map(x => [w, x.className || x.localName, x.clientWidth, x.scrollWidth])
+        }, width)
+        assert.deepEqual(overflow, [], id + ' ' + JSON.stringify(overflow))
+        if (capture && [960, 390].includes(width)) await capture(face, id, width)
+      }
+      await face.getByRole('switch', { name: id }).click()
+      assert.equal(await get(id === 'UNDERTOW' ? 'TowBypass' : id === 'RIPTIDE' ? 'RipBypass' : 'MistBypass'), 1)
+      if (id === 'UNDERTOW') assert.ok(await face.getByText('Bypassed', { exact: true }).isVisible())
+    }
+    const runs = await page.evaluate(async () => {
+      const { createInsert, defaults, deviceKeys } = window.model
+      const results = []
+      for (const id of ['Falls', 'TapeA', 'TapeB', 'Master']) {
+        const rate = 48000, ctx = new OfflineAudioContext(2, rate * .6, rate)
+        const keys = deviceKeys(id), src = ctx.createBufferSource()
+        src.buffer = ctx.createBuffer(2, rate / 8, rate)
+        for (const c of [0, 1]) {
+          const data = src.buffer.getChannelData(c)
+          for (let i = 0; i < data.length; i++) data[i] = .3 * Math.sin(2 * Math.PI * (381 + 152 * c) * i / rate)
+        }
+        const rack = createInsert(id, src, ctx.destination)
+        const order = ['UNDERTOW', 'RIPTIDE', 'MISTBANK']
+        const s = { ...defaults, effectChains: { [id]: order },
+          [keys.audioRipValve]: 1, [keys.audioMistValve]: 2, [keys.audioMistMix]: 100 }
+        if (id === 'Master') rack.updateMaster(s, order)
+        else rack.update(s, 0)
+        await rack.ready
+        const units = order.map(name => rack.studioEffect(name))
+        src.start()
+        const read = ctx.suspend(.1).then(() => { for (const u of units) u.read(); return ctx.resume() })
+        const [pcm] = await Promise.all([ctx.startRendering(), read])
+        const left = pcm.getChannelData(0)
+        const peak = a => a.reduce((p, x) => Math.max(p, Math.abs(x)), 0)
+        results.push({ id, start: peak(left.slice(0, 384)), tail: peak(left.slice(rate / 4)),
+          modules: units.map(u => { const m = u.read(); return [m.state, m.valves?.[0]] }) })
+        rack.close()
+      }
+      return results
+    })
+    for (const row of runs) {
+      assert.equal(row.start, 0, JSON.stringify(row))
+      assert.ok(row.tail > .00001 && row.tail < 2, JSON.stringify(row))
+      assert.deepEqual(row.modules, [['active', undefined], ['active', 1], ['active', 2]], row.id)
+    }
+    console.log('UNDERTOW, RIPTIDE and MISTBANK panels, locked mix and stereo valve paths', JSON.stringify(runs))
+  } finally {
+    await host.evaluate(el => el.remove())
+    if (previous) await page.setViewportSize(previous)
+  }
+}

@@ -5,8 +5,10 @@ type Client = Pick<Navigator, 'maxTouchPoints' | 'platform' | 'userAgent'>
 export function appleMobile(client: Client | undefined = globalThis.navigator): boolean {
   if (!client) return false
   const { platform, userAgent, maxTouchPoints } = client
-  return /iPhone|iPad|iPod/i.test(userAgent) ||
+  return (
+    /iPhone|iPad|iPod/i.test(userAgent) ||
     (maxTouchPoints > 1 && (/^Mac/.test(platform) || /Macintosh/i.test(userAgent)))
+  )
 }
 
 const openingKey = 'waterfallsim.graphics-opening'
@@ -31,16 +33,26 @@ export class MobileStart {
 
   mark(now = Date.now()) {
     this.token = String(now)
-    try { this.store.setItem(openingKey, this.token) } catch { /* Storage denied. */ }
+    try {
+      this.store.setItem(openingKey, this.token)
+    } catch {
+      /* Storage denied. */
+    }
   }
 
   complete() {
     try {
       if (this.store.getItem(openingKey) === this.token) this.store.removeItem(openingKey)
-    } catch { /* Storage denied. */ }
+    } catch {
+      /* Storage denied. */
+    }
   }
 }
 
 export function mobileStart() {
-  try { return new MobileStart(sessionStorage) } catch { return undefined }
+  try {
+    return new MobileStart(sessionStorage)
+  } catch {
+    return undefined
+  }
 }

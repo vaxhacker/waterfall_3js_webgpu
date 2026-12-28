@@ -24,6 +24,15 @@ export function vintageKernel(
 ) {
   const duration = Math.ceil(rate * 0.016)
   const meter = new Float32Array(2)
+  // A board can feed another board in every occupied slot. Five coincident
+  // boosts and trim can add 132 dB each time. Six such boards can overflow
+  // the Float32 link and spoil even a quiet cue that follows. Keep 240 dB
+  // of headroom on that link. An isolated full-scale sweep, including its
+  // peaks, still measures the linear network. This is far above the range
+  // in which the color stages or the Master limiter do their work.
+  function sample(value: number) {
+    return Number.isFinite(value) ? Math.max(-1e12, Math.min(1e12, value)) : 0
+  }
   function channel(p: Plan, ear: 0 | 1) {
     if (p.circuit) {
       const run = electronics(rate * (p.oversample ?? 2), p.circuit[ear])
@@ -32,7 +41,7 @@ export function vintageKernel(
       const block = new Float64Array(128),
         up = new Float64Array(256)
       return (input: Float32Array | undefined, start: number, n: number) => {
-        for (let i = 0; i < n; i++) block[i] = input?.[start + i] ?? 0
+        for (let i = 0; i < n; i++) block[i] = sample(input?.[start + i] ?? 0)
         oversample.up(block, 0, n, up)
         if (extra) {
           const { filter, buffer } = extra
@@ -43,7 +52,6 @@ export function vintageKernel(
           for (let i = 0; i < 2 * n; i++) up[i] = run(up[i]!)
         }
         oversample.down(up, n, block, 0)
-        for (let i = 0; i < n; i++) block[i] = block[i]! * p.trim
         return block
       }
     }
@@ -70,7 +78,7 @@ export function vintageKernel(
     }
     const y = new Float64Array(128)
     return (input: Float32Array | undefined, start: number, n: number) => {
-      for (let i = 0; i < n; i++) y[i] = input?.[start + i] ?? 0
+      for (let i = 0; i < n; i++) y[i] = sample(input?.[start + i] ?? 0)
       if (pre) bend(y, n)
       if (matrix) {
         const a = matrix.values
@@ -102,21 +110,56 @@ export function vintageKernel(
         delays[j * 2 + 1] = v
       }
       if (!pre) bend(y, n)
-      for (let i = 0; i < n; i++) y[i] = y[i]! * p.trim
       return y
     }
   }
-  const pairOf = (plan: Plan) => ({ l: channel(plan, 0), r: channel(plan, 1) })
+  // A message crosses the worklet boundary by value. The same coil or
+  // biquad comes back as a fresh object even if the user only turned a
+  // disconnected knob. Compare the small compiled plans on edits, never
+  // inside the sample loop. Include both ears and every companion history's
+  // coefficient. A changed pole still needs a separate, stable crossfade.
+  function equal(a: unknown, b: unknown): boolean {
+    if (a === b) return true
+    if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false
+    if (a instanceof Float64Array && b instanceof Float64Array) {
+      if (a.length !== b.length) return false
+      for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false
+      return true
+    }
+    for (const k in a) {
+      if (!equal((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k])) return false
+    }
+    for (const k in b) if (!Object.hasOwn(a, k)) return false
+    return true
+  }
+  function samePath(a: Plan, b: Plan) {
+    return a === b || (
+      a.color === b.color && a.oversample === b.oversample && a.makeup === b.makeup &&
+      (!a.color || (a.pre === b.pre && a.drive === b.drive)) &&
+      equal(a.sections, b.sections) && equal(a.matrix, b.matrix) && equal(a.circuit, b.circuit)
+    )
+  }
+  const pairOf = (plan: Plan) => ({ plan, l: channel(plan, 0), r: channel(plan, 1) })
   let current = pairOf(first.plan),
     incoming: typeof current | undefined,
     pending: Plan | undefined
   let age = 0
+  // Output trim follows the board. It can change while a tank rings or
+  // while two boards overlap. Give it one stereo ramp so a second edit
+  // starts at the gain already reached by the first one.
+  let gain = first.plan.trim, target = gain, ramp = 0
   return {
     meter,
     update(f: Partial<Frame>) {
-      // The volume wrapper takes fader moves. Preserve both the ringing
-      // circuit and any queued switch until a new EQ plan arrives.
-      if (f.plan) pending = f.plan
+      // A fader-only message must leave a queued board change alone. When
+      // the dial returns to the incoming board, retire the queued change.
+      const plan = f.plan
+      if (!plan) return
+      if (plan.trim !== target) {
+        target = plan.trim
+        ramp = duration
+      }
+      pending = samePath((incoming ?? current).plan, plan) ? undefined : plan
     },
     process(
       _time: number,
@@ -138,8 +181,12 @@ export function vintageKernel(
           d = incoming?.r(right ?? left, offset, count)
         for (let i = 0; i < count; i++) {
           const t = Math.min(1, (age + i) / duration)
-          outL[offset + i] = c ? a[i]! + t * (c[i]! - a[i]!) : a[i]!
-          outR[offset + i] = d ? b[i]! + t * (d[i]! - b[i]!) : b[i]!
+          if (ramp) {
+            gain += (target - gain) / ramp
+            ramp--
+          }
+          outL[offset + i] = sample(gain * (c ? a[i]! + t * (c[i]! - a[i]!) : a[i]!))
+          outR[offset + i] = sample(gain * (d ? b[i]! + t * (d[i]! - b[i]!) : b[i]!))
         }
         if (incoming) age += count
         if (incoming && age >= duration) {

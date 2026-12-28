@@ -14,12 +14,14 @@ import { converter, converterKeys, type ConverterDesign } from './converter-desi
 import type { EffectChains, RackEffect } from './effect-chains'
 import type { AreaResponse } from './environmental-acoustics'
 import { dubInsert, combInsert } from './space-insert'
+import { echoReel } from './echo-reel-design'
 import { dub as roomDub, echo, comb, spaceFields, type SpaceKey } from './space-design'
 import { fumarole, ventFields, type VentKey } from './fumarole-design'
 import { fumaroleInsert } from './fumarole'
-import { audiowarmer, warmFields, type WarmKey } from './audiowarmer-design'
+import { audiowarmer, warmFields, type WarmKey } from './audiowarmer-catalog'
 import { audiowarmerInsert } from './audiowarmer'
 import { gate, gateFields, type GateKey } from './gate-design'
+import { studioInsert } from './studio-insert'
 import { colorInsert } from './color-insert'
 import { isColor } from './color-design'
 import { gateInsert } from './gate'
@@ -206,7 +208,11 @@ export function insertPath(
         if (!on) {
           if (last) unit.silence()
           last = undefined
-        } else if (last !== v || level !== loudness) {
+        } else if (last !== v || level !== loudness || !before) {
+          // A failed load or processor error clears ready. A new scene
+          // can open with exactly the same board and level. Let the
+          // strip's scene latch decide when to retry, even if no one
+          // has touched a knob since the failure.
           if (!plan || !sameVintage(last, v)) plan = vintagePlan(v, ctx.sampleRate)
           unit.update({ plan, loudness }, true)
           last = v
@@ -262,20 +268,20 @@ export function insertPath(
     } else if (name === 'AUDIOWARMER') {
       warmth = audiowarmerInsert(next)
       connect(end, warmth.input)
-    } else if (isColor(name)) {
+    } else if (isColor(name) || name === 'UNDERTOW' || name === 'RIPTIDE' || name === 'MISTBANK') {
       const previous = keep?.find(stage => stage.name === name)
       if (previous?.delay) {
         const delay = previous.delay.attach(next)
         colors.push({ ...previous, delay })
         connect(end, delay.input)
-      } else if (name === 'Dotted' || name === 'Trails' || name === 'Spectrum' || name === 'TURBULENCE') {
+      } else if (name === 'Dotted' || name === 'Trails' || name === 'Spectrum' || name === 'TURBULENCE' || name === 'MISTBANK') {
         const outlet = gain(1)
-        const stage = colorInsert(name, id, outlet)
+        const stage = name === 'MISTBANK' ? studioInsert.MISTBANK(id, outlet) : colorInsert(name, id, outlet)
         const delay = delayRoute(stage, outlet, next)
         colors.push({ ...stage, name, delay })
         connect(end, delay.input)
       } else {
-        const stage = colorInsert(name, id, next)
+        const stage = isColor(name) ? colorInsert(name, id, next) : studioInsert[name](id, next)
         colors.push({ ...stage, name })
         connect(end, stage.unit.input)
       }
@@ -328,11 +334,11 @@ export function insertPath(
   const readConverter = sampler && reader(converterKeys, converter.defaults, keys)
   const readHole = hole && reader(holeFields, blkhole.defaults, keys)
   const readComb = resonator && reader(spaceFields.Comb, { ...comb.defaults, loudness: 1 }, keys)
-  const readDub = dub && reader(spaceFields.SPACEDUB, { ...roomDub.defaults, ...echo.defaults, audioTempo: 96, loudness: 1 }, keys)
+  const readDub = dub && reader(spaceFields.SPACEDUB, { ...roomDub.defaults, ...echo.defaults, ...echoReel.defaults, audioTempo: 96, loudness: 1 }, keys)
   const readVent = vent && reader(ventFields, { ...fumarole.defaults, audioTempo: 96, loudness: 1 }, keys)
   const readWarmth = warmth && reader(warmFields, { ...audiowarmer.defaults, loudness: 1 }, keys)
   const readGate = door && reader(gateFields, { ...gate.defaults, loudness: 1 }, keys)
-  const readReverb = reverb && reader(reverbFields, { ...insertReverbDefaults, audioTempo: 96 }, keys)
+  const readReverb = reverb && reader(reverbFields, { ...insertReverbDefaults, audioTempo: 96, loudness: 1 }, keys)
   const tapeBypass = aux ? (id === 'TapeA' ? 'audioTapeAHeadBypass' : 'audioTapeBHeadBypass') : keys.audioTapeBypass
   let first = true
   let parallel = false
@@ -486,6 +492,7 @@ export function insertPath(
     }
     if (reverb && readReverb) {
       const frame = readReverb(s)
+      frame.loudness = stepped(loudness)
       frame.audioTempo = s.audioTempo ?? 96
       reverbOn = reverb.update(frame, open, area)
     }

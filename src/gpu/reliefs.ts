@@ -42,10 +42,29 @@ const slabs: Record<Exclude<Relief, 'column'>, Slab> = {
     bounds: [72, 65, 526, 289],
     size: [0.3683, 0.1651, 0.105],
     outline: [
-      [80, 78], [98, 70], [223, 68], [342, 65], [506, 70], [517, 73], [522, 98],
-      [520, 131], [526, 229], [524, 278], [512, 284], [423, 289], [398, 280],
-      [351, 284], [326, 289], [253, 289], [224, 281], [121, 284], [81, 276],
-      [75, 242], [74, 154], [77, 130], [72, 107],
+      [80, 78],
+      [98, 70],
+      [223, 68],
+      [342, 65],
+      [506, 70],
+      [517, 73],
+      [522, 98],
+      [520, 131],
+      [526, 229],
+      [524, 278],
+      [512, 284],
+      [423, 289],
+      [398, 280],
+      [351, 284],
+      [326, 289],
+      [253, 289],
+      [224, 281],
+      [121, 284],
+      [81, 276],
+      [75, 242],
+      [74, 154],
+      [77, 130],
+      [72, 107],
     ],
   },
   lintel: {
@@ -53,9 +72,25 @@ const slabs: Record<Exclude<Relief, 'column'>, Slab> = {
     bounds: [12, 10, 590, 592],
     size: [0.876, 0.889, 0.07],
     outline: [
-      [19, 13], [194, 12], [440, 10], [584, 12], [590, 29], [588, 190], [582, 310],
-      [579, 406], [583, 497], [580, 586], [443, 585], [249, 592], [24, 591],
-      [17, 579], [21, 556], [12, 511], [14, 343], [19, 190], [21, 136],
+      [19, 13],
+      [194, 12],
+      [440, 10],
+      [584, 12],
+      [590, 29],
+      [588, 190],
+      [582, 310],
+      [579, 406],
+      [583, 497],
+      [580, 586],
+      [443, 585],
+      [249, 592],
+      [24, 591],
+      [17, 579],
+      [21, 556],
+      [12, 511],
+      [14, 343],
+      [19, 190],
+      [21, 136],
     ],
   },
   ship: {
@@ -63,11 +98,35 @@ const slabs: Record<Exclude<Relief, 'column'>, Slab> = {
     bounds: [116, 25, 555, 455],
     size: [0.7, 0.8, 0.011],
     outline: [
-      [116, 43], [133, 40], [190, 48], [220, 78], [274, 56], [350, 31], [385, 25],
-      [471, 36], [524, 37], [527, 50], [555, 130], [536, 163], [506, 191], [485, 203],
-      [462, 246], [472, 282], [462, 304], [442, 337], [406, 372], [390, 395],
-      [363, 432], [347, 441], [312, 449], [214, 446], [188, 455], [160, 452],
-      [128, 385], [123, 255], [120, 233],
+      [116, 43],
+      [133, 40],
+      [190, 48],
+      [220, 78],
+      [274, 56],
+      [350, 31],
+      [385, 25],
+      [471, 36],
+      [524, 37],
+      [527, 50],
+      [555, 130],
+      [536, 163],
+      [506, 191],
+      [485, 203],
+      [462, 246],
+      [472, 282],
+      [462, 304],
+      [442, 337],
+      [406, 372],
+      [390, 395],
+      [363, 432],
+      [347, 441],
+      [312, 449],
+      [214, 446],
+      [188, 455],
+      [160, 452],
+      [128, 385],
+      [123, 255],
+      [120, 233],
     ],
   },
   cornice: {
@@ -75,8 +134,18 @@ const slabs: Record<Exclude<Relief, 'column'>, Slab> = {
     bounds: [204, 185, 418, 241],
     size: [1.14, 0.31, 0.088],
     outline: [
-      [208, 186], [284, 186], [392, 185], [417, 186], [418, 237], [411, 241],
-      [297, 240], [217, 241], [209, 239], [207, 228], [207, 212], [204, 200],
+      [208, 186],
+      [284, 186],
+      [392, 185],
+      [417, 186],
+      [418, 237],
+      [411, 241],
+      [297, 240],
+      [217, 241],
+      [209, 239],
+      [207, 228],
+      [207, 212],
+      [204, 200],
     ],
   },
 }
@@ -86,13 +155,15 @@ export function insetRelief(tri: Draw, name: keyof typeof slabs, place: Place) {
   const { vertex, draw } = painter(tri, name, ...image)
   const [l, t, r, b] = bounds
   const [w, h, depth] = size
-  const cx = (l + r) / 2, cy = (t + b) / 2
+  const cx = (l + r) / 2,
+    cy = (t + b) / 2
   const center = vertex(place(0, 0, depth), cx, cy, true)
   if (name === 'ship') {
     // Return a beveled edge into the broken outline. Seat
     // the photographed face 13 mm below its lip, with a dark mortar seam.
     const socket = outline.map(([x, y], i) => {
-      const u = (w * (x - cx)) / (r - l), v = (h * (cy - y)) / (b - t)
+      const u = (w * (x - cx)) / (r - l),
+        v = (h * (cy - y)) / (b - t)
       const half = 1 / Math.max(Math.abs(u) / 0.74, Math.abs(v) / 0.56)
       const chip = Math.sin(4.78 * i)
       return [
@@ -114,8 +185,12 @@ export function insetRelief(tri: Draw, name: keyof typeof slabs, place: Place) {
     let last = socket.at(-1)
     for (const edge of socket) {
       for (let i = 1; i < edge.length; i++) {
-        const a = last?.[i - 1], b = edge[i - 1], c = edge[i], d = last?.[i]
-        const inside = occlusion[i - 1], outside = occlusion[i]
+        const a = last?.[i - 1],
+          b = edge[i - 1],
+          c = edge[i],
+          d = last?.[i]
+        const inside = occlusion[i - 1],
+          outside = occlusion[i]
         if (!a || !b || !c || !d || !inside || !outside) continue
         const normal = i >= 4 ? slope : undefined
         tri(a, b, c, reliefSetting, [inside, inside, outside], normal)
@@ -127,7 +202,8 @@ export function insetRelief(tri: Draw, name: keyof typeof slabs, place: Place) {
   // Taper the exposed rim through two profiles. The back intersects
   // the supporting wall even where the masonry underneath is uneven.
   const ring = outline.map(([x, y], i) => {
-    const u = (w * (x - cx)) / (r - l), v = (h * (cy - y)) / (b - t)
+    const u = (w * (x - cx)) / (r - l),
+      v = (h * (cy - y)) / (b - t)
     const chip = Math.sin(7.51 * i + 0.42)
     const k = 0.971 + 0.012 * chip
     return [
@@ -154,8 +230,12 @@ export function insetRelief(tri: Draw, name: keyof typeof slabs, place: Place) {
 export function engagedColumn(tri: Draw, place: Place, preview: boolean) {
   const { vertex, draw } = painter(tri, 'column', 397, 624)
   const sections = [
-    [37, 108, 270, 0.291], [69, 104, 278, 0.32], [235, 98, 292, 0.357],
-    [304, 96, 294, 0.369], [514, 109, 287, 0.334], [566, 116, 277, 0.316],
+    [37, 108, 270, 0.291],
+    [69, 104, 278, 0.32],
+    [235, 98, 292, 0.357],
+    [304, 96, 294, 0.369],
+    [514, 109, 287, 0.334],
+    [566, 116, 277, 0.316],
     [588, 139, 253, 0.283],
   ] as const
   const count = preview ? 8 : 14
@@ -173,10 +253,13 @@ export function engagedColumn(tri: Draw, place: Place, preview: boolean) {
       const b = vertex(point, x, y, !end && j > 0 && j < count)
       // Split the end-cap normals, but blend the radial normals along
       // the barrel. The original flutes survive even on a small mesh.
-      const dx = point[0] - center[0][0], dz = point[2] - center[0][2]
+      const dx = point[0] - center[0][0],
+        dz = point[2] - center[0][2]
       const scale = 1 / Math.hypot(dx, dz)
       b[2] = [dx * scale, 0, dz * scale]
-      const a = row[j - 1], c = previous[j], d = previous[j - 1]
+      const a = row[j - 1],
+        c = previous[j],
+        d = previous[j - 1]
       if (a && c && d) {
         draw(d, a, b)
         draw(d, b, c)

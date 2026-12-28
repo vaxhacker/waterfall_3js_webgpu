@@ -31,6 +31,9 @@ export async function checkExplorerShell({ page, app }) {
   const slider = explorer.getByRole('slider', { name: 'Flow rate', exact: true })
   const box = await slider.boundingBox()
   assert.ok(box.width >= 100)
+  const map = await explorer.getByRole('button', { name: 'Map LFO · Flow rate', exact: true }).boundingBox()
+  assert.ok(map && map.width > 0 && map.height > 0)
+  assert.ok(box.x + box.width <= map.x || map.y + map.height <= box.y, 'the Map button leaves the slider track clear')
   const y = box.y + box.height / 2
   await page.mouse.move(box.x + box.width / 4, y)
   await page.mouse.down()

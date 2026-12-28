@@ -1,7 +1,7 @@
 import { hasLakeCliff } from './lake-cliff'
 import { carryFeedback } from './modulation'
 import { slideKeys, slideShape } from './rock-slide'
-import { copySettings, type Settings } from './settings'
+import { copySettings, type Parameter, type Settings } from './settings'
 
 /** Seconds between two rocks while a hand drags their shape. */
 const pause = .3
@@ -14,11 +14,18 @@ export class SlideDrag {
   private stands: Settings | undefined
   private key = ''
   private built = -Infinity
+  private releasedShape = ''
   private copy: { of: Settings; key: string; view: Settings } | undefined
   /** Call this when a hand has changed the scene. Any other new scene, from a
    * preset, a tour or a morph, gets its own rock at once. */
   edit(s: Settings) {
     this.edited = s
+  }
+  /** Give the released shape one turn outside the drag timer. A later
+   * edit of the same rock can still arrive before the next frame. */
+  release(s: Settings, key: Parameter) {
+    if (s !== this.edited || !this.stands || this.stands[key] === s[key]) return
+    if (key === 'lip' || slideKeys.some(part => part === key)) this.releasedShape = slideShape(s)
   }
   /** The scene with the rock that stands now. */
   view(s: Settings): Settings {
@@ -39,8 +46,10 @@ export class SlideDrag {
   /** The scene to draw in this frame, which may bring a newer rock. */
   next(s: Settings, seconds: number): Settings {
     const view = this.view(s)
-    if (view !== s && seconds - this.built < pause) return view
     const key = slideShape(s)
+    const released = key === this.releasedShape
+    this.releasedShape = ''
+    if (view !== s && !released && seconds - this.built < pause) return view
     if (key !== this.key) this.built = seconds
     this.key = key
     this.stands = key ? s : undefined

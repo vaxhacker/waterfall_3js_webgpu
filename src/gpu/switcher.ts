@@ -12,7 +12,10 @@ const libraries = new WeakMap<GPUDevice, Library>()
 function library(device: GPUDevice) {
   let known = libraries.get(device)
   if (!known) {
-    known = { module: device.createShaderModule({ label: 'Video switcher', code: source }), pipelines: new Map() }
+    known = {
+      module: device.createShaderModule({ label: 'Video switcher', code: source }),
+      pipelines: new Map(),
+    }
     libraries.set(device, known)
   }
   return known
@@ -21,7 +24,9 @@ function library(device: GPUDevice) {
 export class SwitcherPass {
   private readonly uniform: GPUBuffer
   private readonly sampler: GPUSampler
-  private inputs?: { one: GPUTexture; two: GPUTexture; format: GPUTextureFormat; group: GPUBindGroup } | undefined
+  private inputs?:
+    | { one: GPUTexture; two: GPUTexture; format: GPUTextureFormat; group: GPUBindGroup }
+    | undefined
 
   constructor(private readonly device: GPUDevice) {
     this.sampler = device.createSampler({ magFilter: 'linear', minFilter: 'linear' })
@@ -60,7 +65,15 @@ export class SwitcherPass {
     this.inputs = { one, two, format, group }
     return group
   }
-  draw(cmd: GPUCommandEncoder, one: GPUTexture, two: GPUTexture, output: GPUTexture, switcher: Switcher, progress: number, film?: Exposure) {
+  draw(
+    cmd: GPUCommandEncoder,
+    one: GPUTexture,
+    two: GPUTexture,
+    output: GPUTexture,
+    switcher: Switcher,
+    progress: number,
+    film?: Exposure,
+  ) {
     const { width, height } = film?.plan ?? output
     // Desk in switcher.wgsl receives four vec4s for the controls and one for the
     // current photo sample. The wipe uses the whole picture's aspect even when a pass

@@ -507,6 +507,7 @@ test('interleaved exposures share a centered secondary image and invalidate it o
   const plan=m.photoPlan(127,121,settings,small)
   const image=device.createTexture({size:[plan.passWidth,plan.passHeight],format:'rgba16float'})
   const pose=Float32Array.from(rig.vp.elements)
+  const inverse=Float32Array.from(rig.inverse.elements)
   function sample(batch,layer,expected) {
     const film=rig.exposure(plan,{...m.photoSample(plan,layer,1),batch})
     device.log.uniforms.length=0
@@ -516,9 +517,11 @@ test('interleaved exposures share a centered secondary image and invalidate it o
     const main=uniforms.find(row=>readGlobal(row,'detail')[2]===0)
     assert.equal(mirrors.length,expected)
     assert.equal(readGlobal(main,'sampling')[3],1)
-    assert.deepEqual([...main.slice(0,16)],[...Float32Array.from(film.vp.elements)])
+    assert.deepEqual(readGlobal(main,'vp'),film.vp.elements.map(Math.fround))
+    assert.deepEqual(readGlobal(main,'inv'),film.inverse.elements.map(Math.fround))
     if(expected){
-      assert.deepEqual([...mirrors[0].slice(0,16)],[...pose])
+      assert.deepEqual(readGlobal(mirrors[0],'vp'),[...pose])
+      assert.deepEqual(readGlobal(mirrors[0],'inv'),[...inverse])
       assert.deepEqual([...readGlobal(mirrors[0],'photoUV')],[1,1,0,0])
       assert.equal(readGlobal(mirrors[0],'sampling')[0],1)
     }
@@ -572,6 +575,31 @@ test('shutter curves repeat exact time strata and bound every integration interv
   }
   for(const invalid of [{shutter:'Forever'},{shutter:'toString'},{curve:'maybe'}])
     assert.throws(()=>m.photoPlan(640,480,{...settings,...invalid}))
+})
+
+test('a new moving exposure follows a changed live wave resolution', () => {
+  const { s, device, sim, rig, output, maps, renderer } = setup({ quality: 'High' })
+  const plan = m.photoPlan(97, 85, { ...settings, samples: 2, shutter: '1/4 s' }, small)
+  const image = device.createTexture({ size: [plan.passWidth, plan.passHeight], format: 'rgba16float' })
+  try {
+    for (const quality of ['High', 'Low', 'Ultra']) {
+      const current = { ...s, quality }
+      renderer.render(output, rig, sim, current, 0)
+      const live = renderer.grid
+      const film = rig.exposure(plan, { ...m.photoSample(plan, 0, 0), batch: Symbol(quality) })
+      assert.ok(film.film.offset.motion.first)
+      renderer.render(image, film, sim, current, 0, undefined, output.format)
+      assert.equal(renderer.grid, live)
+      assert.equal(renderer.darkroom.grid.n, live.n)
+      assert.notEqual(renderer.darkroom.grid, live)
+    }
+  } finally {
+    renderer.destroy()
+    image.destroy()
+    output.destroy()
+    maps.destroy()
+  }
+  assert.equal(device.log.live, 0)
 })
 
 test('motion integrates a disposable private trajectory for each layer and both sides of A/B',()=>{

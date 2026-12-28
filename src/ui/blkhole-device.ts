@@ -85,8 +85,8 @@ export class BlkholeDevice extends InsertDevice<HoleKey> {
     const predelay = pre >= 1000 ? `${+(pre / 1000).toFixed(3)} s` : `${Math.round(pre)} ms`
     return html`<section class="chassis" aria-label="BLKH0LE stereo reverb">
       ${this.strip('BLKH0LE', holePresets, html`<div class="sustain">
-        ${this.latch('audioHoleInfinite', 'Infinite tail')}
-        ${this.latch('audioHoleHold', 'Freeze tail')}
+        ${this.latch('audioHoleInfinite', { route: 'Infinite tail' })}
+        ${this.latch('audioHoleHold', { route: 'Freeze tail' })}
       </div>`)}
       <div class="vintage">
         ${this.model('audioHoleModel', holeMenu)}

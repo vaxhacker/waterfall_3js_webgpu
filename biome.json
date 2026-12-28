@@ -2,7 +2,7 @@
   "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
   "overrides": [
     {
-      "includes": ["src/gpu/**/*.ts"],
+      "includes": ["src/gpu/**/*.ts", "src/gpu/**/*.json"],
       "formatter": {
         "indentStyle": "space",
         "indentWidth": 2,

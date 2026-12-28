@@ -197,3 +197,20 @@ test('hits move the vents as far on a quiet strip as on a loud one', () => {
     assert.ok(high > 900 && low < 420, `at ${loud}: ${low} to ${high} Hz`)
   }
 })
+
+test('a vent above the internal Nyquist limit never turns a gentle low pass into an oscillator', () => {
+  for (const rate of [8000, 11025, 12000, 16000, 22050, 44100, 96000]) {
+    const s = { ...still, audioVentShapeA: 1, audioVentShapeB: 0, audioVentPeakA: 0, audioVentHzA: 20000, audioVentMix: 100 }
+    const dsp = m.makeVents(rate, s)
+    const tone = Float32Array.from({ length: 4096 }, (_, i) => .04 * Math.sin(2 * Math.PI * 379 * i / rate))
+    const [out] = play(dsp, tone, rate)
+    const top = Math.min(20000, .499 * (rate < 80000 ? 2 * rate : rate))
+    assert.ok(Math.abs(dsp.meter[0] - top) < .01)
+    assert.ok(loudest(out) > .035 && loudest(out) < .05)
+    // The preview also runs when the live meters have gone to sleep.
+    // The corner chosen from dials alone must match the sounding one.
+    const graph = hz => m.ventCurve(s, [hz, s.audioVentHzB], [379, rate * .32, rate * .46], rate)
+    assert.deepEqual(graph(20000), graph(top))
+    assert.ok(loudest(play(dsp, new Float32Array(8192), rate)[0].subarray(7168)) < .00001)
+  }
+})

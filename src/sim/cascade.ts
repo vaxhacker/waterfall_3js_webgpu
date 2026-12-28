@@ -272,7 +272,7 @@ export class CascadeTransit {
       s.syrupTransmission / 100,
       s.syrupRise,
       ...this.profile,
-    ]
+    ] as const
   }
   /** The river at each station as if none of it had boiled away. */
   private whole(s: Settings, flow: number) {
@@ -305,6 +305,6 @@ export class CascadeTransit {
     const share = 1 - 1 / tallTime(s)
     const lead = (fraction + (this.initialized ? 0 : time)) * s.fallDirection * share
     const stretch = this.initialized ? this.stretch : tallTime(s)
-    return [seconds - this.leadSeconds - lead, cycles + this.leadCycles + lead / flight, flight * stretch, 1 / stretch]
+    return [seconds - this.leadSeconds - lead, cycles + this.leadCycles + lead / flight, flight * stretch, 1 / stretch] as const
   }
 }

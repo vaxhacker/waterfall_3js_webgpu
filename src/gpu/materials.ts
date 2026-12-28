@@ -478,9 +478,14 @@ export class MaterialStream {
     const side = Math.min(this.texture.width, 1024)
     this.gorgeMaps ??= this.device.createTexture({
       label: 'Multnomah · basalt, moss, concrete and wet stone',
-      size: [side, side], format: 'rgba8unorm', mipLevelCount: Math.log2(side) - 2,
-      usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.STORAGE_BINDING |
-        GPUTextureUsage.COPY_DST | GPUTextureUsage.RENDER_ATTACHMENT,
+      size: [side, side],
+      format: 'rgba8unorm',
+      mipLevelCount: Math.log2(side) - 2,
+      usage:
+        GPUTextureUsage.TEXTURE_BINDING |
+        GPUTextureUsage.STORAGE_BINDING |
+        GPUTextureUsage.COPY_DST |
+        GPUTextureUsage.RENDER_ATTACHMENT,
     })
     return this.gorgeMaps
   }

@@ -13,7 +13,8 @@ const { outputFiles } = await build({
       export { mossDials, mossDefaults, mossGrows, lichenGrows, mossPlacements } from './src/sim/moss'
       export { growthUniforms } from './src/sim/growth'
       export { mossUniforms, strandsGrow } from './src/gpu/moss-coat'
-      export { MossStrands, siteRoom, strandLists, strandPlan, strandStarts } from './src/gpu/moss-strands'
+      export { MossStrands } from './src/gpu/moss-strands'
+      export { siteRoom, strandLists, strandPlan, strandStarts } from './src/gpu/moss-plan'
       export { MossTiles, warmMossTiles } from './src/gpu/moss-tiles'
       export { pyramids } from './src/gpu/pyramids'
       export { slideFront } from './src/sim/rock-slide'
@@ -318,12 +319,12 @@ test('nothing is stored, computed or drawn for the flat kinds, and leaving a new
   /** Frames until every sheet of close detail is there. */
   const settled = (patch) => {
     let last = frame(patch)
-    for (let i = 0; i < 9 && renderer.moss.growing; i++) last = frame(patch)
+    for (let i = 0; i < 9 && renderer.objects.moss.growing; i++) last = frame(patch)
     return last
   }
   const none = { draws: new Set(), steps: new Set() }
   assert.deepEqual(frame({ mossDepth: 3, mossStalks: 1 }), none)
-  assert.equal(renderer.moss, undefined)
+  assert.equal(renderer.objects.moss, undefined)
   const before = device.log.live
   const wild = { mossKind: 'Wild mix', lichenKind: 'Wild mix', mossCover: 1, lichen: .5 }
   assert.deepEqual(frame(wild), none, 'nothing is drawn while its passes compile')
@@ -331,11 +332,11 @@ test('nothing is stored, computed or drawn for the flat kinds, and leaving a new
   const grown = settled(wild)
   assert.ok(['mossBankVS', 'lichenBankVS', 'strandVS'].every((name) => grown.draws.has(name)), [...grown.draws].join())
   const picking = ['mossPick', 'mossCut', 'mossCount', 'mossSum', 'mossPlace', 'mossShape']
-  assert.deepEqual([...grown.steps], ['mossMeasure', 'mossSurvey', ...picking])
+  assert.deepEqual([...grown.steps], ['mossMeasure', 'mossSelect', 'mossOffsets', 'mossSurvey', ...picking])
   assert.deepEqual([...frame(wild).steps], picking, 'the stone is searched once')
   assert.equal(frame({ ...wild, mossStalks: 0, mossHang: 0, lichenKind: 'Map' }).steps.size, 0)
   assert.deepEqual(frame({}), none)
-  assert.equal(renderer.moss, undefined)
+  assert.equal(renderer.objects.moss, undefined)
   assert.equal(device.log.live, before)
   renderer.destroy()
 })
@@ -412,14 +413,14 @@ test('a new kind waits for its sheets while the one before it stays', async () =
   const write = device.queue.writeBuffer.bind(device.queue)
   let kind
   device.queue.writeBuffer = (buffer, at, data, ...rest) => {
-    if (buffer === renderer.moss?.buffers[0]) kind = data[0]
+    if (buffer.label === 'Moss in the camera') kind = data[0]
     return write(buffer, at, data, ...rest)
   }
   const kinds = { Cushion: 0, 'Wild mix': 5 }
   const frame = (mossKind) => {
     device.log.draws.length = 0
     renderer.render(output, rig, sim, { ...s, mossCover: 1, mossStalks: 0, mossHang: 0, mossKind }, 0)
-    return { sheets: renderer.moss?.tiles.drawn.size, kind, drawn: device.log.draws.some(([vertex]) => vertex === 'mossBankVS') }
+    return { sheets: renderer.objects.moss?.tiles.drawn.size, kind, drawn: device.log.draws.some(([vertex]) => vertex === 'mossBankVS') }
   }
   frame('Carpet')
   frame('Cushion')
@@ -428,8 +429,8 @@ test('a new kind waits for its sheets while the one before it stays', async () =
   for (const sheets of [2, 3, 4]) assert.deepEqual(frame('Wild mix'), { sheets, kind: kinds.Cushion, drawn: true })
   assert.deepEqual(frame('Wild mix'), { sheets: 5, kind: kinds['Wild mix'], drawn: true })
   // The first frame of a scene has nothing to hold on to.
-  renderer.moss.destroy()
-  delete renderer.moss
+  renderer.objects.moss.destroy()
+  delete renderer.objects.moss
   renderer.clear()
   assert.deepEqual(frame('Wild mix'), { sheets: 5, kind: kinds['Wild mix'], drawn: true })
   renderer.destroy()
@@ -446,16 +447,16 @@ test('automation takes the cover through zero without building anything again', 
   frame({})
   await renderer.looks.pending
   for (let i = 0; i < 4; i++) frame({})
-  const coat = renderer.moss, { live } = device.log
+  const coat = renderer.objects.moss, { live } = device.log
   assert.ok(coat && frame({}))
   assert.equal(frame({ mossCover: 0 }), false)
   assert.equal(frame({}), true)
-  assert.equal(renderer.moss, coat)
+  assert.equal(renderer.objects.moss, coat)
   assert.equal(device.log.live, live)
   assert.ok(!device.log.dispatches.some(([step]) => step === 'mossSurvey'), 'the stone is not searched again')
   // By hand it is gone, and so is all that it held.
   assert.equal(frame({ mossCover: 0, routes: {} }), false)
-  assert.equal(renderer.moss, undefined)
+  assert.equal(renderer.objects.moss, undefined)
   renderer.destroy()
 })
 
@@ -690,11 +691,13 @@ test('what stands off the coat grows only where the coat does, and goes where th
       return Array.from({ length: corners.length / 12 }, (_, i) => new Triangle(corner(3 * i), corner(3 * i + 1), corner(3 * i + 2)))
     }
     /** How many strands hang from a stone, and how far the worst is from it. */
-    const hangs = async (data, vertices, { rooted = false, propGrowth = 0 } = {}) => {
+    const hangs = async (data, vertices, { rooted = false, propGrowth = 0, corners } = {}) => {
       const scene = sceneOf(data), stone = filled(vertices, B.STORAGE)
       const strands = new MossStrands(device, plan, drawing, [filled(new Float32Array(mossUniforms({ ...ctx.s, ...moss, propGrowth }, 1, 2)), B.UNIFORM)], tiles)
       const cmd = device.createCommandEncoder()
-      strands.survey(cmd, 'here', () => [{ vertices: stone, triangles: vertices.length / 24, rooted }], scene)
+      const indices = corners && { buffer: filled(corners, B.STORAGE), format: 'uint32' }
+      const triangles = corners ? corners.length / 3 : vertices.length / 24
+      strands.survey(cmd, 'here', () => [{ vertices: stone, triangles, indices, rooted }], scene)
       strands.pick(cmd, 0, scene)
       device.queue.submit([cmd.finish()])
       const draws = new Uint32Array(await read(buffers['Moss draws'])), items = new Float32Array(await read(buffers['Moss strands']))
@@ -702,11 +705,33 @@ test('what stands off the coat grows only where the coat does, and goes where th
       strands.destroy()
       const drawn = roots.length ? await stood(rooted ? 'mossRootVS' : 'mossBankVS', rooted ? 'treePoint' : 'displace', scene, stone) : [], near = new Vector3()
       assert.deepEqual(errors, [])
-      return { count: roots.length, off: Math.max(0, ...roots.map((root) => Math.min(...drawn.map((face) => face.closestPointToPoint(root, near).distanceTo(root))))) }
+      return { roots, count: roots.length, off: Math.max(0, ...roots.map((root) => Math.min(...drawn.map((face) => face.closestPointToPoint(root, near).distanceTo(root))))) }
     }
     const onStone = ({ count, off }, name, near = .02) => assert.ok(count > 20 && off < near, `${name}: ${count} strands, up to ${off.toFixed(3)} m off the stone`)
     const beside = [3, 2, 1], wood = 63 << 12, tree = 32, foot = [4.5, 0, 2]
-    onStone(await hangs(plain, patch(0, 1, beside)), 'a bank')
+    const bankPatch = patch(0, 1, beside)
+    const bankView = await hangs(plain, bankPatch)
+    onStone(bankView, 'a bank')
+    // The translucent edges blend in draw order. Rebuild the survey
+    // itself on every repeat to exercise the ordering of its GPU workgroups.
+    for (let repeat = 0; repeat < 3; repeat++) {
+      const next = await hangs(plain, bankPatch)
+      assert.equal(next.count, bankView.count)
+      for (const [i, root] of next.roots.entries()) {
+        assert.ok(root.equals(bankView.roots[i]), 'changed strand order at instance ' + i)
+      }
+    }
+    // Straddle a full survey batch with one indexed bank. All preceding
+    // triangles have zero area. Both halves must survive the second scan.
+    const corners = bankPatch.length / 8
+    const shared = new Uint32Array(3 * 262144 + corners / 2)
+    const start = shared.length - corners
+    for (let i = 0; i < corners; i++) shared[start + i] = i
+    const split = await hangs(plain, bankPatch, { corners: shared })
+    onStone(split, 'a bank across two survey batches')
+    assert.ok(split.roots.some(root => root.z < 2), 'first half retained')
+    assert.ok(split.roots.some(root => root.z > 3), 'second half appended')
+
     assert.equal(globalSpan(tideline, 'support')[3], 1)
     assert.equal((await hangs(tideline, patch(0, 1, beside))).count, 0, 'the bank above the tideline stays bare')
     onStone(await hangs(tideline, patch(0, 1, [3, .23, 1])), 'the damp edge of the pool')

@@ -6,6 +6,7 @@
   grid-template-columns: 25px minmax(0, 1fr) 25px;
   grid-template-rows: auto var(--size) auto;
   align-items: center;
+  align-content: var(--rack-dial-alignment, normal);
   justify-items: center;
   min-width: 0;
   row-gap: 1px;

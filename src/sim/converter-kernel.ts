@@ -9,6 +9,7 @@ export interface ConverterMeter {
   input: number
   output: number
   overload: number
+  valves?: Float32Array | undefined
 }
 
 // Two equal windows around capture and reconstruction. Keep the delay
@@ -62,7 +63,15 @@ export function converterKernel(
   const wide = clock(host, delay)
   let sockets = 0, bass = 0, protection = 0, studio = 0, originalReady = 0, wideReady = 0
   let rectangular = false, selected = false
-  const meter: ConverterMeter = { input: 0, output: 0, overload: 0 }
+  const panel = new Float32Array(8)
+  const meter: ConverterMeter = {
+    input: 0, output: 0, overload: 0,
+    get valves() {
+      if (!(recordL.active || playL.active)) return undefined
+      recordL.probe(recordR.meter, panel)
+      return playL.probe(playR.meter, panel, 4)
+    },
+  }
   const decay = Math.exp(-1 / (host * 0.28))
   const slew = -Math.expm1(-1 / (host * 0.005))
   const transition = 1 / (host * 0.008)

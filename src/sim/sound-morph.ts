@@ -6,7 +6,7 @@ import { afterFade, glideLead, peakReader } from './audio-nodes'
 import { atAudioTime, immediate, mixTiming, type MixTiming } from './audio-timing'
 import type { MonitoredVoice, VoiceId } from './voice'
 import type { EQScope, EQSolo } from './equalizer'
-import { channelIds, deviceKeys, insertKeys, insertReverbDefaults, isInsert, type ChannelId } from './insert-design'
+import { channelIds, deviceKeys, insertKeys, insertReverbDefaults, isInsert, type ChannelId, type TrackId } from './insert-design'
 import { createInsert, followEQ, sameOrder } from './insert'
 import { blkhole } from './blkhole-design'
 import { dub, comb } from './space-design'
@@ -119,13 +119,22 @@ function crossesFader(order: readonly RackEffect[], s: SoundScene, worklets: boo
       (s.audioFxMasterVentMix ?? fumarole.defaults.audioVentMix) > 0
     else if (name === 'AUDIOWARMER') common ||= worklets && (s.audioFxMasterWarmBypass ?? 0) < .5 &&
       (s.audioFxMasterWarmMix ?? audiowarmer.defaults.audioWarmMix) > 0
+    else if (name === 'RIPTIDE') common ||= worklets && (s.audioFxMasterRipBypass ?? 0) < .5 && (s.audioFxMasterRipMix ?? 100) > 0
+    else if (name === 'MISTBANK') common ||= worklets && (s.audioFxMasterMistBypass ?? 0) < .5 && (s.audioFxMasterMistMix ?? 100) > 0
+    else if (name === 'UNDERTOW') common ||= worklets && (s.audioFxMasterTowBypass ?? 0) < .5 && (s.audioFxMasterTowMix ?? 100) > 0
     else if (isColor(name)) {
       const k = deviceKeys('Master'), mix = colorMix[name]
       const frame = s as Settings
       common ||= worklets && (frame[k[colorPower[name]]] ?? 0) < .5 && (!mix || (frame[k[mix]] ?? 100) > 0)
     }
-    else if (name === 'Gate') common ||= worklets && gateWorks(s.audioFxMasterGateBypass ?? 0,
-      s.audioFxMasterGateFloor ?? gate.defaults.audioGateFloor)
+    else if (name === 'Gate') {
+      // At a 0 dB floor the gate itself is a wire. An enabled board after
+      // it still colors the signal. Keep Gate → Tape in that order across
+      // the deck fader, including when PAN•FORD is silent.
+      const bypass = s.audioFxMasterGateBypass ?? 0
+      common ||= worklets && (gateWorks(bypass, s.audioFxMasterGateFloor ?? gate.defaults.audioGateFloor) ||
+        (bypass < .5 && !!s.vintageFX?.Master?.Gate?.on))
+    }
     else if (name === 'Reverb') common ||= (s.audioFxMasterReverbBypass ?? 0) < 0.5 &&
       (s.audioFxMasterReverbMix ?? insertReverbDefaults.audioReverbMix) > 0
     else if (common) return true
@@ -287,6 +296,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
   get resonator() { return this.quiet ? undefined : this.fade.master.resonator }
   get dub() { return this.quiet ? undefined : this.fade.master.dub }
   get vent() { return this.quiet ? undefined : this.fade.master.vent }
+  studioEffect(name: 'RIPTIDE' | 'MISTBANK' | 'UNDERTOW') { return this.quiet ? undefined : this.fade.master.studioEffect(name) }
   get flight() { return this.quiet ? undefined : this.fade.master.flight }
   get warmth() { return this.quiet ? undefined : this.fade.master.warmth }
   get gate() { return this.quiet ? undefined : this.fade.master.gate }
@@ -443,6 +453,10 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
   readonly tapeMeter = (id: TapeId) => {
     if (this.quiet) return
     return (id === 'Tape' ? this.fade.master.tape : undefined) ?? this.lead?.tapeMeter(id)
+  }
+  readonly roomValves = (id?: TrackId) => {
+    if (this.quiet) return
+    return (id === 'Master' ? this.fade.master.roomValves : undefined) ?? this.lead?.roomValves(id)
   }
   readonly tapMeter = () => this.quiet ? undefined : this.lead?.tapMeter()
   /** Read one physical deck even when the other owns the picture. A MIX

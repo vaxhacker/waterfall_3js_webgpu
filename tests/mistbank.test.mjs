@@ -1,0 +1,221 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { build } from 'esbuild'
+
+const { outputFiles } = await build({
+  stdin: {
+    contents: `export * from './src/sim/mistbank-design'
+      export * from './src/sim/mistbank-processor'`,
+    resolveDir: process.cwd(),
+  },
+  bundle: true, format: 'esm', minify: true, platform: 'node', target: 'es2022', write: false,
+})
+const m = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
+const wet = { ...m.mistbank.defaults, audioTempo: 120, audioMistPre: 0, audioMistMix: 100, audioMistDuck: 0 }
+const clear = {
+  audioMistEarlyMotion: 0, audioMistEarlyCut: 0, audioMistEarlyLight: 100, audioMistEarlyDiffusion: 0,
+  audioMistLateMotion: 0, audioMistLateCut: 0, audioMistLateLight: 100,
+}
+const late = { ...clear, audioMistEarlyLevel: -60 }
+const energy = x => x.reduce((sum, v) => sum + v * v, 0)
+const peak = x => x.reduce((max, v) => Math.max(max, Math.abs(v)), 0)
+const density = x => x.filter(v => Math.abs(v) > 1e-5).length
+const brightness = x => x.reduce((sum, v, i) => sum + (v - (x[i - 1] ?? 0)) ** 2, 0) / energy(x)
+function render(unit, count, left, right) {
+  const l = new Float32Array(count), r = new Float32Array(count)
+  unit.process(0, left, right, l, r)
+  assert.ok(l.every(Number.isFinite) && r.every(Number.isFinite))
+  assert.equal(unit.meter[5], 0)
+  return { l, r }
+}
+function impulse(patch, count = 9600, rate = 48000, mono = true) {
+  const unit = m.makeMistbank(rate, { ...wet, ...patch })
+  const x = new Float32Array(count)
+  x[0] = .6
+  return render(unit, count, x, mono ? undefined : new Float32Array(count))
+}
+
+test('the first wall follows milliseconds, tempo divisions and dotted bars at the slowest tempo', () => {
+  for (const rate of [44100, 48000, 96000, 8000]) {
+    const first = patch => impulse(patch, Math.ceil((m.mistbankTimes({ ...wet, ...patch }).pre + .02) * rate), rate)
+      .l.findIndex(v => Math.abs(v) > 1e-7)
+    const onset = first({})
+    assert.equal(onset, Math.round(.0087 * rate * m.mistbankTimes(wet).earlyScale))
+    assert.equal(first({ audioMistPre: 137 }), onset + Math.round(.137 * rate))
+    assert.equal(first({ audioMistClock: 4, audioMistFeel: 2 }), onset + Math.round(.375 * rate))
+    assert.equal(first({ audioMistClock: 5, audioMistFeel: 1 }), onset + Math.round(rate / 12))
+    if (rate === 8000) assert.equal(first({ audioMistClock: 1, audioMistFeel: 2, audioTempo: 40 }), onset + 9 * rate)
+  }
+})
+
+test('early and late diffusion increase echo density without a corresponding jump in energy', () => {
+  for (const [patch, field] of [[{ ...clear, audioMistLateLevel: -60 }, 'audioMistEarlyDiffusion'],
+    [late, 'audioMistLateDiffusion']]) {
+    const dry = impulse({ ...patch, [field]: 0 }).l
+    const diffuse = impulse({ ...patch, [field]: 100 }).l
+    assert.ok(density(diffuse) > 2 * density(dry), field)
+    assert.ok(Math.abs(energy(diffuse) / energy(dry) - 1) < .1)
+  }
+  const a = impulse({ audioMistLateLevel: -60 }).l
+  const b = impulse({ audioMistLateLevel: -60, audioMistEarlyMotion: 0 }).l
+  assert.notDeepEqual(a, b)
+  assert.notDeepEqual(impulse(late).l, impulse({ ...late, audioMistLateMotion: 70 }).l)
+})
+
+test('reverse-integrated stereo decay follows the nominal decay with tone losses open', () => {
+  function decayAt(rate, feedback) {
+    const s = { ...wet, ...late, audioMistFeedback: feedback }
+    const { l, r } = impulse(s, 4 * rate, rate)
+    const remaining = new Float64Array(l.length)
+    let sum = 0
+    for (let i = remaining.length - 1; i >= 0; i--) remaining[i] = sum += l[i] ** 2 + r[i] ** 2
+    const time = db => remaining.findIndex(v => v < sum * 10 ** (-db / 10)) / rate
+    const decay = 2 * (time(35) - time(5))
+    assert.ok(Math.abs(decay / m.mistbankTimes(s).late - 1) < .05, rate + ' Hz decay ' + decay)
+    return decay
+  }
+  const short = decayAt(48000, 30)
+  for (const rate of [44100, 48000, 96000]) assert.ok(decayAt(rate, 60) > short * 3)
+  const bright = impulse(late).l
+  assert.ok(brightness(impulse({ ...late, audioMistLateLight: 0 }).l) < .3 * brightness(bright))
+  assert.ok(energy(impulse({ ...late, audioMistLateCut: 18000 }).l) < .3 * energy(bright))
+})
+
+test('the early low cut is down 3 dB at its displayed corner and zero is a genuine bypass', () => {
+  const rate = 48000, omega = 2 * Math.PI * 500 / rate
+  function amplitude(cut) {
+    const { l } = impulse({ ...clear, audioMistEarlyCut: cut, audioMistLateLevel: -60 })
+    let x = 0, y = 0
+    for (let i = 0; i < l.length; i++) {
+      x += l[i] * Math.cos(i * omega)
+      y += l[i] * Math.sin(i * omega)
+    }
+    return Math.hypot(x, y)
+  }
+  assert.ok(Math.abs(amplitude(500) / amplitude(0) - Math.SQRT1_2) < .001)
+})
+
+test('early EQ feeds the tank upstream of balance and fader, late EQ cannot alter stored feedback', () => {
+  const s = { ...wet, ...late }
+  const flat = impulse(s).l
+  assert.ok(energy(flat) > .01)
+  assert.deepEqual(impulse({ ...s, audioMistEarlyBalance: 100, audioMistEarlyLevel: 12 }).l, flat)
+  assert.notDeepEqual(impulse({ ...s, audioMistEarlyGain: 6 }).l, flat)
+  for (const shape of [0, 1, 2]) {
+    const patch = { ...s, audioMistLateGain: 10, audioMistLateShape: shape }
+    assert.notDeepEqual(impulse({ ...patch, audioMistLateWidth: .5 }).l, impulse({ ...patch, audioMistLateWidth: 4 }).l)
+    const a = m.makeMistbank(48000, s), b = m.makeMistbank(48000, patch)
+    const x = new Float32Array(9600)
+    x[0] = .4
+    assert.notDeepEqual(render(a, x.length, x).l, render(b, x.length, x).l)
+    b.update(s)
+    // Allow the coefficient glide to finish, then compare the continuing tail.
+    render(a, 1024)
+    render(b, 1024)
+    const next = render(a, 2048)
+    assert.ok(energy(next.l) > 1e-5)
+    assert.deepEqual(render(b, 2048), next)
+  }
+})
+
+test('crosstalk crosses the room, stereo tails decorrelate and M/S balance isolates each component', () => {
+  const early = { audioMistCross: 0, audioMistLateLevel: -60 }
+  assert.equal(energy(impulse(early, 5200, 48000, false).r), 0)
+  const hit = impulse({ ...early, audioMistCross: 100 }, 5200, 48000, false)
+  assert.ok(energy(hit.r) > .001 && hit.r.findIndex(Boolean) > hit.l.findIndex(Boolean))
+  const { l, r } = impulse({ audioMistEarlyLevel: -60 })
+  const correlation = l.reduce((sum, x, i) => sum + x * r[i], 0) / Math.sqrt(energy(l) * energy(r))
+  assert.ok(Math.abs(correlation) < .4)
+  for (const sign of [-1, 1]) {
+    const side = impulse({ audioMistMode: 1, audioMistEarlyBalance: sign * 100, audioMistLateBalance: sign * 100 })
+    assert.ok(energy(side.l) > .001)
+    assert.ok(side.l.every((v, i) => v + sign * side.r[i] === 0))
+  }
+})
+
+test('ducking follows anti-phase input, recovers in silence and leaves the dry wire alone', () => {
+  const x = Float32Array.from({ length: 9600 }, (_, i) => .42 * Math.cos(.058 * i)), y = x.map(v => -v)
+  for (const patch of [{ audioMistBypass: 1 }, { audioMistMix: 0 }]) {
+    const dsp = m.makeMistbank(48000, { ...wet, audioMistOutput: 12, ...patch })
+    assert.deepEqual(render(dsp, x.length, x, y), { l: x, r: y })
+  }
+  const dsp = m.makeMistbank(48000, { ...wet, audioMistDuck: 100, audioMistSpeed: 0 })
+  const loud = render(m.makeMistbank(48000, wet), x.length, x, y)
+  const soft = render(dsp, x.length, x, y)
+  assert.ok(energy(soft.l) < .15 * energy(loud.l))
+  assert.ok(dsp.meter[4] > .7)
+  assert.ok(energy(render(dsp, 18000).l) > .001)
+  assert.ok(dsp.meter[4] < .01)
+})
+
+test('output trim follows the mix law and peak meters hold brief reflections between polls', () => {
+  function first(curve, output) {
+    return impulse({ audioMistMix: 50, audioMistCurve: curve, audioMistOutput: output }, 1).l[0]
+  }
+  assert.ok(Math.abs(first(0, 0) - .3) < 1e-6)
+  assert.ok(Math.abs(first(100, 0) - .6 * Math.SQRT1_2) < 1e-6)
+  assert.equal(first(100, -60), 0)
+  const dsp = m.makeMistbank(48000, { ...wet, ...clear, audioMistLateLevel: -60 })
+  const x = new Float32Array(4800)
+  x[0] = .5
+  render(dsp, x.length, x)
+  const held = dsp.meter.slice()
+  render(dsp, 6720)
+  for (const i of [0, 1, 2]) {
+    assert.ok(held[i] > .01)
+    assert.ok(Math.abs(dsp.meter[i] / held[i] - Math.exp(-1)) < 1e-6)
+  }
+})
+
+test('hot edits across extreme room, filter and valve settings remain finite and bounded', () => {
+  const x = Float32Array.from({ length: 128 }, (_, i) => 2.5 * Math.sin(.14 * i))
+  for (const rate of [8000, 48000, 96000]) {
+    const unit = m.makeMistbank(rate, { ...wet, audioMistValve: 1, audioMistGrid: 28 })
+    let max = 0
+    for (let i = 0; i < 85; i++) {
+      const high = i % 7 < 3
+      unit.update({ ...wet, audioMistGrid: 28, audioMistValve: 1, audioMistSag: high ? 100 : 0,
+        audioMistEarlySize: high ? 100 : 0, audioMistLateSize: high ? 0 : 100,
+        audioMistEarlyMotion: 100, audioMistLateMotion: 100, audioMistFeedback: 100,
+        audioMistEarlyGain: high ? 24 : -24, audioMistLateGain: 24, audioMistEarlyShape: i % 3,
+        audioMistEarlyHz: high ? 22000 : 20, audioMistLateHz: high ? 20 : 22000,
+        audioMistLateShape: i % 3, audioMistLateCut: high ? 0 : 22000, audioMistOutput: 12 })
+      const { l, r } = render(unit, x.length, x)
+      assert.ok(unit.meter.every(Number.isFinite))
+      max = Math.max(max, peak(l), peak(r))
+    }
+    assert.ok(max > .01 && max <= 1.25)
+    assert.ok(unit.valves[1] > 0 && unit.valves[2] > 0)
+  }
+})
+
+test('minified worklet matches both oversampled triodes at irregular block sizes and isolates instances', () => {
+  let Processor
+  const rate = 44100
+  const name = 'mistbank-probe'
+  Function('AudioWorkletProcessor', 'registerProcessor', 'sampleRate', 'currentTime', m.mistbankSource(name))(
+    class { port = { postMessage(data) { this.reading = data } } },
+    (id, ctor) => { assert.equal(id, name); Processor = ctor }, rate, 0)
+  const x = Float32Array.from({ length: 4096 }, (_, i) => .42 * Math.cos(i * .076))
+  const seen = []
+  for (const model of [0, 1, 2]) {
+    const frame = { ...wet, audioMistValve: model, audioMistGrid: 21 }
+    const target = render(m.makeMistbank(rate, frame), x.length, x)
+    const worklet = new Processor({ processorOptions: frame })
+    const idle = new Processor({ processorOptions: frame })
+    const l = new Float32Array(x.length), r = l.slice()
+    for (let i = 0; i < x.length; i += 113) {
+      worklet.process([[x.subarray(i, i + 113)]], [[l.subarray(i, i + 113), r.subarray(i, i + 113)]])
+    }
+    assert.deepEqual({ l, r }, target)
+    worklet.port.onmessage({ data: 'read' })
+    const row = worklet.port.reading
+    assert.equal((row.values instanceof Float32Array ? row.values : row).length, m.mistbankReadings)
+    if (model) assert.equal(row.valves[0], model)
+    for (const old of seen) assert.notDeepEqual(l, old)
+    seen.push(l)
+    const quiet = new Float32Array(2048)
+    idle.process([[]], [[quiet, quiet.slice()]])
+    assert.equal(energy(quiet), 0)
+  }
+})

@@ -7,6 +7,8 @@ const { outputFiles } = await build({
   plugins: [litStyles],
   stdin: {
     contents: `
+      export { assignable } from './src/sim/destinations'
+      export { editRoute } from './src/sim/routing'
       export { readFolders } from './src/sim/control-folders'
       export { collect, paste, without } from './src/ui/folder-library'
       export { sceneJSON, restoreScene } from './src/sim/config'
@@ -23,6 +25,8 @@ const { outputFiles } = await build({
       export { macroKeys } from './src/sim/macro-dials'
       export { availableEffects } from './src/sim/effect-chains'
       export { channelIds, deviceKeys } from './src/sim/insert-design'
+      export { studioOptions, studioValue } from './src/ui/studio-options'
+      export { describeChanges, valueText } from './src/ui/setting-changes'
       export { missingInsert, searchRows } from './src/ui/setting-availability'
       export { editRack } from './src/sim/rack-edit'
       export { resetScene, resetSetting, sceneChanges, structureChanges } from './src/sim/scene-changes'
@@ -57,6 +61,26 @@ const settings = Object.keys(defaults).filter((key) =>
 const places = ['Fluid', 'World', 'Motion', 'Render']
 const tree = () => new m.SettingTree(folderPieces)
 const flat = (nodes) => nodes.flatMap((node) => [node, ...flat(node.children)])
+
+test('every numeric setting is registered and each live destination accepts A–D and SC together', () => {
+  const numeric = Object.keys(defaults).filter(key => typeof defaults[key] === 'number')
+  assert.deepEqual(new Set(Object.keys(m.controls)), new Set(numeric))
+  for (const key of numeric) {
+    if (m.legacyColorKey(key)) continue // retained for old files only
+    const wire = { routes: {}, routeAmounts: {}, routeRanges: {}, chainLanes: {} }
+    if (!m.assignable(key)) {
+      for (const bit of [1, 16]) assert.throws(() => m.editRoute(wire, { key, bit, amount: 1 }), /Invalid route destination/, key)
+      continue
+    }
+    for (const bit of [1, 2, 4, 8, 16]) {
+      const edit = bit === 16 ? { key, bit, lane: 8, amount: -.25 } : { key, bit, amount: .5 }
+      Object.assign(wire, m.editRoute(wire, edit))
+    }
+    assert.equal(wire.routes[key], 31, key)
+    assert.equal(wire.chainLanes[key], 8, key)
+    assert.deepEqual(wire.routeAmounts[key], { 1: .5, 2: .5, 4: .5, 8: .5, 16: -.25 }, key)
+  }
+})
 
 test('every generic editor follows its parameter, including numeric choices and repeated insert ports', () => {
   const { settingEditor, displayValue, controls, choices, switches, textSettings } = m
@@ -265,6 +289,50 @@ test('a jump to Turbulence goes to the app that owns it', () => {
     assert.equal(m.inspectorPath('turbulence', riverLinked, riverEnabled), home.id)
   }
   assert.equal(m.inspectorPath('riverSpeed', true, false), 'Apps › Upstream River')
+})
+
+test('rack and Explorer use the same menu on every source, return and Master', () => {
+  const mapped = Object.keys(m.controls).filter(key => m.studioOptions(key))
+  for (const key of mapped) {
+    const list = m.studioOptions(key)
+    assert.deepEqual(m.controls[key].slice(1, 4), [0, list.length - 1, 1], key)
+    assert.equal(new Set(list).size, list.length, key)
+    for (const [i, label] of list.entries()) {
+      assert.equal(m.studioValue(key, i), label, key)
+      assert.equal(m.valueText(key, i), label, key)
+    }
+    assert.equal(m.studioValue(key, .5), undefined)
+    assert.equal(m.studioValue(key, list.length), undefined)
+  }
+  const expected = {
+    audioVentLength: '4 bars', audioEchoClock: '1/16',
+    audioFlightBank: 'Studio', audioFlightValve: '12AX7', audioFlightLeft: '1/8 triplet', audioFlightRight: '1/8 triplet',
+    audioConverterValve: '12AX7', audioConverterSockets: 'After', audioTankValve: '12AX7', audioTankModel: 'Clock hall',
+    audioWarmValve: '12AX7', audioWarmStock: 'Ferric', audioTapeStock: 'Ferric', audioTapeRecordValve: '12AX7',
+    audioTapePlayValve: '12AX7', audioEchoStock: 'Ferric', audioEchoRecordValve: '12AX7',
+    audioEchoPlayValve: '12AX7', audioEchoCoils: 'Three springs',
+  }
+  for (const id of [...m.channelIds, 'Master']) {
+    const keys = m.deviceKeys(id)
+    for (const [field, label] of Object.entries(expected)) {
+      assert.equal(m.studioOptions(keys[field])?.[1], label, keys[field])
+    }
+    assert.deepEqual(m.studioOptions(keys.audioGlueModel),
+      ['Clean', 'Opto', 'FET', 'VCA', 'Vari-Mu', 'Vintage tube', 'Diode bridge'], keys.audioGlueModel)
+    assert.equal(m.studioOptions(keys.audioWarmGrid), undefined)
+  }
+  for (const prefix of ['audioTape', 'audioTapeA', 'audioTapeB']) {
+    assert.equal(m.studioValue(prefix + 'RecordValve', 2), '12AU7')
+    assert.equal(m.studioValue(prefix + 'Stock', 2), 'High output')
+  }
+  assert.equal(m.studioValue('audioTankModel', 2), 'Steel plate')
+  assert.equal(m.studioValue('audioReturnEchoGrid', 1), '1/16 T')
+  assert.equal(m.studioValue('audioScriptureLeftNote', 4), '1/8 dotted')
+  assert.equal(m.studioValue('audioScriptureRightNote', 5), '1/4')
+  const key = m.deviceKeys('Falls').audioEchoPlayValve
+  const change = m.describeChanges(defaults, { ...defaults, [key]: 2 }, [key]).get(key)
+  assert.equal(change.was, 'Original')
+  assert.equal(change.now, '12AU7')
 })
 
 test('a branch keeps its rows until its settings change', () => {

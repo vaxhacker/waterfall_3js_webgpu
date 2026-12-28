@@ -256,11 +256,12 @@ test('macro links retain exactly the recalled controls in tours, scene URLs, and
   assert.deepEqual(m.restoreScene(restored, new m.CameraRig(), new m.Simulation()).settings, s)
 })
 
-test('archived fractional Glue detector homes stay reloadable when a master returns to zero', () => {
+test('fractional Glue detector and circuit homes stay reloadable when a master returns to zero', () => {
   const base = custom()
-  const detectors = Object.keys(base).filter(key => key.endsWith('GlueSource') && m.canMap(key))
-  assert.ok(detectors.includes('audioGlueSource'))
-  for (const key of detectors) {
+  const choices = Object.keys(base).filter(key => /Glue(Source|Model)$/.test(key) && m.canMap(key))
+  assert.ok(choices.includes('audioGlueSource'))
+  assert.ok(choices.includes('audioGlueModel'))
+  for (const key of choices) {
     const saved = structuredClone(base)
     saved.macro1 = 50
     saved[key] = 3

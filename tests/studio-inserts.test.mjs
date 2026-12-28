@@ -1,0 +1,110 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { build } from 'esbuild'
+
+const { outputFiles } = await build({
+  stdin: {
+    resolveDir: process.cwd(),
+    contents: ['settings', 'config', 'share', 'camera', 'dynamics', 'crossfader', 'modulation',
+      'riptide-design', 'mistbank-design', 'undertow-design', 'effect-chains', 'insert-design', 'rack-edit', 'audio-timing']
+      .map(name => `export * from './src/sim/${name}'`).join('\n') + "\nexport * from './src/ui/studio-options'",
+  },
+  bundle: true, minify: true, platform: 'node', format: 'esm', write: false,
+})
+const m = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
+const tracks = [...m.channelIds, 'Master']
+test('UNDERTOW buttons keep their readouts without creating two-choice menus', () => {
+  for (const id of tracks) {
+    const keys = m.deviceKeys(id)
+    const buttons = ['audioTowLink', 'audioTowBypass', ...[1, 2, 3, 4].flatMap(i =>
+      ['Solo', 'Mute', 'Side'].map(part => `audioTow${i}${part}`))]
+    for (const field of buttons) {
+      const key = keys[field]
+      assert.equal(m.studioOptions(key), undefined, key)
+      assert.deepEqual([0, 1].map(value => m.studioValue(key, value)), ['Off', 'On'], key)
+    }
+    assert.ok(m.studioOptions(keys.audioTow1Type).length > 2)
+    assert.ok(m.studioOptions(keys.audioTow1Family).length > 1)
+  }
+})
+
+const devices = [
+  ['RIPTIDE', m.riptide, m.riptidePresets, m.riptideOptions],
+  ['MISTBANK', m.mistbank, m.mistbankPresets, m.mistbankOptions],
+  ['UNDERTOW', m.undertow, m.undertowPresets, m.undertowOptions],
+]
+
+test('RIPTIDE, MISTBANK and UNDERTOW are optional, with separate dial banks appended after the reel heads', () => {
+  const old = { ...m.preset(0), effectChains: {} }
+  const ports = []
+  for (const [device, bank, recipes, menus] of devices) {
+    for (const id of tracks) {
+      assert.ok(m.availableEffects(id).includes(device))
+      assert.ok(!m.effectOrder(old, id).includes(device))
+      for (const [field, value] of Object.entries(bank.defaults)) {
+        const key = m.deviceKeys(id)[field]
+        assert.deepEqual(m.insertOwners.get(key), { id, key: field, device })
+        assert.ok(m.assignable(key) && m.insertAdvice[key])
+        assert.deepEqual(m.controls[key].slice(1), bank.controls[field].slice(1))
+        assert.equal(old[key], value)
+        if (menus[field]) assert.deepEqual(m.studioOptions(key), menus[field])
+        ports.push(key)
+        delete old[key]
+      }
+    }
+    for (const [name, patch] of Object.entries(recipes)) {
+      for (const [key, value] of Object.entries(patch)) {
+        const [, lo, hi] = bank.controls[key]
+        assert.ok(value >= lo && value <= hi, name + ' · ' + key)
+      }
+      assert.ok(!Object.keys(patch).some(k => k.endsWith('Bypass')))
+    }
+  }
+  assert.equal(new Set(ports).size, ports.length)
+  for (const table of [m.defaults, m.controls]) {
+    const list = Object.keys(table)
+    const start = list.indexOf('audioFxMasterEchoDecay') + 1
+    assert.deepEqual(list.slice(start, start + ports.length), ports)
+  }
+  const restored = m.validateSettings(old)
+  for (const key of ports) assert.equal(restored[key], m.defaults[key], key)
+})
+
+test('studio inserts survive order edits, device removal, routing, links, scene files and A/B', async () => {
+  const s = { ...m.preset(0), effectChains: {} }
+  for (const id of ['Falls', 'TapeA', 'TapeB', 'Master']) {
+    const initial = m.rackOrder(s, id)
+    for (const [add] of devices) {
+      Object.assign(s, m.editRack(s, id, { add }))
+      assert.equal(m.editRack(s, id, { add }), undefined)
+    }
+    Object.assign(s, m.editRack(s, id, { move: 'MISTBANK', to: 0 }))
+    assert.deepEqual(m.rackOrder(s, id), ['MISTBANK', ...initial, 'RIPTIDE', 'UNDERTOW'])
+    Object.assign(s, m.localPatch(id, m.riptidePresets['Furnace spray']),
+      m.localPatch(id, m.mistbankPresets['Dotted spill']), m.localPatch(id, m.undertowPresets['Glass canyon']))
+    Object.assign(s, m.editRack(s, id, { remove: 'RIPTIDE' }))
+    Object.assign(s, m.editRack(s, id, { add: 'RIPTIDE' }))
+    assert.equal(s[m.deviceKeys(id).audioRipRoute], 2)
+  }
+  for (const [key, bit] of [['audioFxFallsTow2Gain', 2], ['audioFxFallsRipBHz', 1], ['audioFxTapeBMistLateMotion', 16]]) {
+    Object.assign(s, m.editMapping(s, { key, bit, amount: -.33, lane: 3 }))
+  }
+  const camera = new m.CameraRig(), sim = new m.Simulation()
+  const json = m.sceneJSON(s, camera, sim, 0)
+  const url = await m.shareURL(json, 'https://example.org/')
+  const link = m.restoreScene(await m.readShare(new URL(url).hash), camera, sim).settings
+  const ab = m.Crossfader.restore(new m.Crossfader({ index: 0, settings: s }).serialize()).slot('A').settings
+  for (const restored of [m.restoreScene(json, camera, sim).settings, link, ab]) {
+    assert.deepEqual(restored.effectChains, s.effectChains)
+    assert.deepEqual(restored.routes, s.routes)
+    assert.deepEqual(restored.chainLanes, s.chainLanes)
+    for (const key of m.insertKeys) assert.equal(restored[key], s[key], key)
+  }
+  assert.throws(() => m.validateSettings({ ...s, audioFxTapeARipRoute: 9 }))
+  assert.throws(() => m.validateSettings({ ...s, audioFxMasterMistLateWidth: 20 }))
+  assert.throws(() => m.readEffectChains({ TapeB: ['MISTBANK', 'MISTBANK'] }))
+  const dry = { ...s, audioFxTapeATowMix: 0, audioFxTapeARipMix: 0, audioFxTapeAMistMix: 0, effectChains: { TapeA: [] } }
+  for (const [add] of devices) Object.assign(dry, m.editRack(dry, 'TapeA', { add }))
+  assert.ok(dry.audioFxTapeATowMix > 0 && dry.audioFxTapeARipMix > 0 && dry.audioFxTapeAMistMix > 0)
+  assert.deepEqual(m.mixTiming(dry), { sources: 0, returns: 0 })
+})

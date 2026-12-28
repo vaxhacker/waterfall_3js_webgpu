@@ -24,10 +24,10 @@ export async function checkStudioDiscovery(page) {
     ['flow prints', 'Chroma Flow', 'Dye tracers', 'dyeEnabled'],
     ['camera travel', 'GR1PH4ND', 'Camera path', 'path'],
   ]) {
-    await panel.evaluate(el => el.addEventListener('open-apps', e => { el.opened = e.detail }, { once: true }))
+    await panel.evaluate(el => el.addEventListener('open-apps', e => { el.openedApp = e.detail }, { once: true }))
     await find.fill(query)
     await button(`Apps › ${app} · ${label}`).press('Enter')
-    assert.equal(await panel.evaluate(el => el.opened), field)
+    assert.equal(await panel.evaluate(el => el.openedApp), field)
   }
   await find.fill('branches')
   assert.equal(await panel.getByRole('slider', { name: 'Branching density' }).inputValue(), '1')
@@ -78,10 +78,10 @@ export async function checkStudioDiscovery(page) {
   await panel.evaluate((el) => {
     window.model.show(el, { ...window.model.defaults, routes: { flow: 1 }, routeAmounts: { flow: { 1: -0.34 } } })
   })
-  await panel.evaluate(el => el.addEventListener('open-apps', e => { el.opened = e.detail }, { once: true }))
+  await panel.evaluate(el => el.addEventListener('open-apps', e => { el.openedApp = e.detail }, { once: true }))
   await find.fill('LFO B · Depth')
   await button('Apps › LFO Studio · LFO B · Depth').click()
-  assert.equal(await panel.evaluate(el => el.opened), 'depthB')
+  assert.equal(await panel.evaluate(el => el.openedApp), 'depthB')
   assert.deepEqual(await panel.evaluate(el => el.settings.routeAmounts), { flow: { 1: -0.34 } })
   await find.fill('')
   await panel.evaluate((el) => void window.model.show(el, { ...window.model.defaults }))
@@ -96,14 +96,32 @@ async function checkLandscapeSearch(page, panel, find) {
   const previous = page.viewportSize()
   const style = await panel.evaluate((el) => el.style.cssText)
   try {
+    // Open the details the way a user does, then search with them still open.
+    await find.fill('LFO B · Depth')
+    const depth = panel.locator('.settings setting-row').filter({
+      has: page.getByRole('button', { name: 'Apps › LFO Studio · LFO B · Depth' }),
+    })
+    await depth.locator('flow-slider label').first().click()
+    await panel.locator('aside setting-about').waitFor()
     await page.setViewportSize({ width: 568, height: 320 })
     await panel.evaluate((el) => (el.style.cssText = 'width:300px;height:157px'))
     await find.fill('no-such-setting')
     await find.fill('grain size')
-    const row = await panel.locator('control-path button.path').first().boundingBox()
+    // The resize observer replaces the old two-column results. Measure the new list.
+    await panel.locator('.panes[data-shape="one"]').waitFor()
+    const path = panel.locator('control-path button.path').first()
+    const row = await path.boundingBox()
     const box = await panel.boundingBox()
-    assert.ok((await find.boundingBox()).y >= box.y)
+    const list = await panel.locator('.settings').boundingBox()
+    const search = await find.boundingBox()
+    assert.ok(row && box && search && list)
+    assert.ok(search.y >= box.y && row.y >= search.y + search.height)
     assert.ok(row.y + row.height <= box.y + box.height)
+    assert.ok(row.y >= list.y && row.y + row.height <= list.y + list.height)
+    // A locator click could scroll the result into view and conceal an overlap.
+    await path.evaluate(el => el.addEventListener('click', () => { el.reached = true }, { once: true }))
+    await page.mouse.click(row.x + row.width / 2, row.y + row.height / 2)
+    assert.ok(await path.evaluate(el => el.reached))
     await find.press('Escape')
   } finally {
     await panel.evaluate((el, css) => (el.style.cssText = css), style)
