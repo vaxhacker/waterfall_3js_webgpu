@@ -3933,6 +3933,8 @@ fn crownVS(@builtin(vertex_index) id: u32, @builtin(instance_index) i: u32) -> P
   var p = vec3f(ring.x + cos(a) * radius, uv.y * peak * size - .024, ring.y + sin(a) * radius);
   if (g.checkTone.y > 0.) {
     p.y += floorLevel(p.xz);
+  } else {
+    p.y += whirlSurface(p.xz).x;
   }
   let slope = PI * height * cos(PI * age);
   let rate = sqrt(g.physics.x / 9.81) / max(.05, .46 * sqrt(size));

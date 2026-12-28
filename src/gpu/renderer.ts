@@ -3192,8 +3192,9 @@ export class Renderer {
     const details = p.plain ? openingDetails(s, camera.dive.active) : undefined
     const base = p.forView(details)
     const primary = masks ? p.forView(details, masks.matte ? p.shaped : p.masked) : base
-    const crown =
-      s.crown > 0 && sim.rings.some((v, j) => j % 4 === 3 && v > 0 && sim.time - sim.rings[j - 1]! < 1)
+    // Keep the pass alive for the same gravity-scaled lifetime as crownVS.
+    const crown = s.crown > 0 && sim.rings.some((size, j) => j % 4 === 3 && size > 0 &&
+      (sim.time - (sim.rings[j - 1] ?? 0)) * Math.sqrt(s.gravity / 9.81) < Math.max(.05, .46 * Math.sqrt(size * s.crown)))
     const sampleTime = layer?.source || film ? undefined : this.gpuSample
     let timer: RenderTimer | undefined
     if (sampleTime && device.features.has('timestamp-query') && !this.timer?.busy) {

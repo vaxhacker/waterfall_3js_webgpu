@@ -5,6 +5,7 @@ export async function checkDebris(page) {
   await waterPanel(page, 'debris', async ({ host, panel, button, input, read }) => {
     await host.evaluate(view => {
       const sim = new window.model.Simulation()
+      view.readTerrain = () => ({ at: x => x > 0 ? 1.04 : -2 })
       view.readDebris = () => sim.bodies.map(b => ({ x: b.p.x, z: b.p.z, form: b.debris }))
       view.addEventListener('debris-action', ({ detail }) => {
         if (detail === 'clear') sim.clearDebris()
@@ -12,6 +13,11 @@ export async function checkDebris(page) {
       })
     })
     const source = label => panel.getByRole('button', { name: new RegExp('^Outlet ' + label) })
+    const map = panel.locator('debris-map')
+    const sites = map.locator('.sites')
+    assert.match(await sites.textContent(), /A · Pool/)
+    assert.match(await sites.textContent(), /B · Bank .1.04 m/)
+    assert.ok(await map.locator('.banks path').getAttribute('d'))
     const start = await read('debrisAX')
     await source('A').press('Shift+ArrowRight')
     assert.equal(await read('debrisOutlet'), 'A')
@@ -35,9 +41,23 @@ export async function checkDebris(page) {
     assert.equal(await read('debrisRate'), 58, 'restore the storm rate')
     await button('Stop feed').click()
     await button('Release one').click()
-    assert.equal(await panel.locator('debris-map i').count(), 1)
+    assert.equal(await map.locator('i').count(), 1)
+    assert.equal(await source('A').locator('.near').textContent(), '1')
     await button('Clear all debris').click()
     assert.equal(await panel.locator('debris-map i').count(), 0)
+    assert.equal(await map.locator('.near').count(), 0)
+    await host.evaluate(view => {
+      view.settings = view.base = { ...view.base, debrisRate: 60, flow: 0, riverEnabled: true, debrisOutlet: 'Automatic' }
+    })
+    assert.match(await map.locator('output').textContent(), /Feed paused/)
+    await button('Release one').click()
+    assert.match(await sites.textContent(), /1 off map/)
+    await button('Clear all debris').click()
+    await host.evaluate(view => {
+      view.settings = view.base = { ...view.base, flow: 10, riverEnabled: false, boilAway: 1 }
+    })
+    assert.equal(await button('Release one').isDisabled(), true)
+    await host.evaluate(view => { view.settings = view.base = { ...view.base, boilAway: 0 } })
     await input('debrisCatch').press('End')
     assert.equal(await read('debrisCatch'), 100)
     await button('Autumn drift').click()

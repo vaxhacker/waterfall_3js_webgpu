@@ -155,8 +155,12 @@ export async function shareURL(json: string, base: string) {
   const checker = i < 0 ? undefined : [physics.bodies[i], physics.wakes]
   // Preserve floating pieces, without including unrelated spray and throws.
   const debris = physics.bodies.filter((b: { debris?: string }) => b.debris)
+  // Wakes affect buoyancy on the very next step. Older readers ignore
+  // extra feed fields. The checker already carries the same ring buffer.
+  const feed = debris.length && !checker && physics.wakes
+    ? { ...simulation.debrisFeed, wakes: physics.wakes } : physics.debrisFeed
   const tail: unknown[] = [saved, transit, airMotion, remainder || undefined, checker, physics.sphereImpacts, physics.forge, physics.dye, physics.floor, physics.dripPhase, physics.floodMemory, physics.headworks,
-    undefined, physics.mossGrowth, physics.debrisFeed, debris.length ? debris : undefined]
+    undefined, physics.mossGrowth, feed, debris.length ? debris : undefined]
   while (tail.length && tail.at(-1) == null) tail.pop()
   const payload = (changes: unknown) => [name, changes, view, time, signalTime, riverTravel, paused, ...tail]
   // Keep the original wire form whenever it fits. Dense racks can share
@@ -233,7 +237,7 @@ export async function readShare(hash: string) {
       floodMemory,
       headworks: headworks ?? undefined,
       mossGrowth: mossGrowth ?? undefined,
-      debrisFeed: debrisFeed ?? undefined,
+      debrisFeed: debrisFeed == null ? undefined : { fraction: debrisFeed.fraction, sequence: debrisFeed.sequence },
       time,
       signalTime,
       riverTravel,
@@ -245,7 +249,7 @@ export async function readShare(hash: string) {
       floor,
       remainder: remainder ?? 0,
       bodies: [...(checker ? [checker[0]] : []), ...(debris ?? [])],
-      ...(checker && { wakes: checker[1] }),
+      wakes: checker ? checker[1] : debris?.length ? debrisFeed?.wakes : undefined,
     },
   }
   // Validation also removes retired targets from routes and macro banks.
