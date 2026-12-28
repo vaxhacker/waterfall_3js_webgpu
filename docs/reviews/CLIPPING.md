@@ -24,6 +24,18 @@ The native scan uses the scene shader to position solids, including the skiff, l
 
 Inspect flagged views in motion, especially the crest and landing. Some contact is intentional. Missing water samples are inconclusive. The probe does not cover spray or lighting.
 
+## Hidden Sanctuary’s left cascade
+
+Follow the thin cascade between the ferns and the main fall. Its outer edge used to pass through the upper bank and come back into view lower down. Setting **Gather side jets** to 9% moves the small streams inward while keeping the camera and rock formations fixed. To compare the old path, set the control to 0%.
+
+The close-ups plot samples from the left stream at frame 46 in Ultra with Cinematic geometry. Cyan shows visible water. Orange marks samples at least 8 cm inside the rock by the two-ray test. The horizontal rows show the sampling grid. The full-color views use the same scene time on High with compact textures.
+
+| Before · 0% | After · 9% |
+| --- | --- |
+| ![Orange samples along the left bank](sanctuary-bank-before.png) | ![The cascade clears the rock](sanctuary-bank-after.png) |
+| ![Desktop view with the small cascade against the bank](sanctuary-896-before.webp) | ![Desktop view with the small cascade farther inward](sanctuary-896-after.webp) |
+| ![Portrait framing before the adjustment](sanctuary-384-before.webp) | ![Portrait framing with the same camera after the adjustment](sanctuary-384-after.webp) |
+
 ## A folded pool
 
 Hidden Sanctuary at 640 × 360, High, frame 1, Gorge, Origami, amplitude 1.1, frequency 0.59 and rate 0. The foreground hides much of the contact. Use the native clipping test to measure the water behind it.
