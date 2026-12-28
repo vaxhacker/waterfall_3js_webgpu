@@ -9,7 +9,7 @@ export function oxide(rate: number) {
   let pinning = .3, reversible = .8, multiplier = 1, c = .8, k = .3, g = 1
   const ramp = 1 / (.008 * rate), smooth = -Math.expm1(-1 / (.014 * rate))
   const alpha = .003, pickup = -Math.expm1(-2 * Math.PI * 10 / rate)
-  let dc = 0
+  let dc = 0, target = 0, slope = 1
   function set(stock: number, bias: number, depth: number) {
     formulation = Math.round(stock)
     amount = formulation && depth > 0 ? Math.min(1, depth * 5) : 0
@@ -27,14 +27,21 @@ export function oxide(rate: number) {
       g = multiplier
     }
   }
-  function curve(x: number) {
-    // Langevin function. The expansion avoids cancellation near zero.
-    return Math.abs(x) < .04 ? x * (1 / 3 + x * x * (-1 / 45 + x * x * (2 / 945))) : 1 / Math.tanh(x) - 1 / x
+  // L(q)/q for the Langevin equilibrium. The continued fraction through
+  // 25, 1/(3 + q²/(5 + ...)), has a finite limit at zero. Evaluate its
+  // two polynomials together and reuse the result in 3 L'(q).
+  function ratio(q: number) {
+    if (Math.abs(q) > 4) return (1 / Math.tanh(q) - 1 / q) / q
+    const z = q * q
+    const p = 2635284526875 + z * (210822762150 + z * (4714049340 + z * (38798760 + z * (116025 + z * 90))))
+    const r = 7905853580625 + z * (1159525191825 + z * (41247931725 + z * (523783260 + z * (2552550 + z * (4095 + z)))))
+    return p / r
   }
   function tick(x: number, reference: number) {
     if (mix !== amount) mix += Math.max(-ramp, Math.min(ramp, amount - mix))
     if (!mix) {
-      h = m = dc = 0
+      h = m = dc = target = 0
+      slope = 1
       return reference
     }
     c += (reversible - c) * smooth
@@ -43,30 +50,58 @@ export function oxide(rate: number) {
     const next = Math.min(8, Math.max(-8, x * g))
     const step = next - h
     if (step) {
-      // Integrate in field rather than time. Split large steps so the
-      // anhysteretic target is nearly linear during each exponential step.
-      const n = Math.min(32, Math.ceil(Math.abs(step) * 4))
-      const dh = step / n
-      let target = curve(3 * (h + alpha * m))
+      // Integrate in field. Work in the direction of motion so a positive
+      // gap always means domains can unpin. Bound the cost of an overload.
+      const d = step < 0 ? -1 : 1, distance = Math.abs(step)
+      const n = Math.min(32, Math.ceil(distance * 3))
+      const u = distance / n, dh = step / n, free = 1 - c
+      const midpoint = 1 / (k + .5 * u), coupling = alpha / free, decay = u / k
       for (let i = 0; i < n; i++) {
         h += dh
-        const end = curve(3 * (h + alpha * m))
-        const diff = end - target
-        const gap = target - m
-        const signed = dh > 0 ? gap : -gap
-        if (signed < 0 && (gap + (1 - c) * diff) * dh <= 0) {
-          // Moving away from the equilibrium curve, only reversible motion.
-          m += c * diff
-        } else {
-          // If the path crosses the curve only the remaining field travels
-          // in the direction of irreversible motion.
-          const part = signed >= 0 ? 1 : Math.max(0, 1 + gap / ((1 - c) * diff))
-          const width = k - alpha * Math.max(0, signed) / (1 - c)
-          const z = Math.abs(dh) * part / width
-          const rise = -Math.expm1(-z)
-          m = end - (signed >= 0 ? gap * (1 - rise) : 0) - (1 - c) * diff * part * (z ? rise / z : 1)
+        const q = 3 * (h + alpha * m)
+        const scaled = ratio(q)
+        const end = q * scaled
+        const D = 3 * (1 - end * end - 2 * scaled)
+        const gap = d * (target - m)
+        const diff = d * (end - target)
+        // The effective field is H + αM. Carry the reversible feedback
+        // through the step and predict pinning at the midpoint.
+        const susceptibility = 1 / (1 - c * alpha * D)
+        const mid = Math.max(0, gap + .5 * free * diff) * midpoint
+        const delta = diff + alpha * D * susceptibility * (c * diff + u * mid)
+        let irreversible = 0
+        if (gap + free * delta > 0) {
+          // Use a quadratic path between the two equilibrium values.
+          // If starting on the wrong side, solve for the crossing first.
+          const bend = .5 * u * (D - slope)
+          let part = 1, rise = delta
+          if (gap < 0) {
+            const missing = -gap / free
+            const tangent = delta - bend
+            const root = Math.sqrt(Math.max(0, tangent * tangent + 4 * bend * missing))
+            const jump = 2 * missing / (tangent + root)
+            part = Math.max(0, 1 - jump)
+            rise -= missing
+          }
+          const z = decay * part / (1 - coupling * mid)
+          // Exponential relaxation for the moving fraction. The diagonal
+          // [6/6] Padé form gives all three integrals over one denominator,
+          // without subtracting nearly equal numbers on quiet passages.
+          const z2 = z * z
+          const odd = z * (332640 + z2 * (10080 + 42 * z2))
+          const even = z2 * (75600 + z2 * (840 + z2)) + 665280
+          const denom = 1 / (even + odd)
+          const weight = 2 * odd
+          const offset = 55440 + z2 * (756 + z2)
+          const remainder = odd + z2 * offset
+          const correction = z * offset
+          irreversible = (Math.max(0, gap) * weight +
+            free * (rise * remainder - 2 * bend * part * part * correction)) * denom
         }
-        target = end
+        const increment = d * susceptibility * (c * diff + irreversible)
+        m += increment
+        target = end + alpha * D * increment
+        slope = D
       }
       h = next
     }
@@ -76,5 +111,13 @@ export function oxide(rate: number) {
     dc += pickup * (flux - dc)
     return reference + mix * (flux - dc - reference)
   }
-  return { set, tick, get magnetization() { return m }, get active() { return !!(mix || amount) } }
+  function clear() {
+    h = m = dc = target = 0
+    slope = 1
+    c = reversible
+    k = pinning
+    g = multiplier
+    mix = amount
+  }
+  return { set, tick, clear, get magnetization() { return m }, get active() { return !!(mix || amount) } }
 }
