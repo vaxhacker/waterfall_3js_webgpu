@@ -8,6 +8,8 @@
 | --- | --- |
 | ![Original single drop beyond a flat crossing](before.webp) | ![Two drops entering separate pools](after.webp) |
 
+[Open the autumn view at 2560 × 1440](scene-large.webp) or [inspect the arch at the same resolution](arch.webp).
+
 The rebuilt view pulls back to include the upper lip and the lower pool. Look through the arch for the spray from the upper impact. These two frames use the same output size and each version's own starting camera.
 
 | Earlier color settings | Current settings, same camera |
@@ -39,9 +41,17 @@ Compare the small openings above the curve, the cap on the railing and the turn 
 | --- | --- |
 | ![Rock crosses the walking surface](prior-end.webp) | ![Clear trail beyond both end posts](end.webp) |
 
-| Cast concrete | Wet basalt |
+## A closer look at the textures
+
+WaterfallSim rendered each pair on the same RTX 4090 at Ultra, 1280 × 720. The camera, light, color settings and four source tiles match. Open the images at full size to compare.
+
+| Earlier rendering | Current rendering |
 | --- | --- |
-| ![Rings, grooves and runoff beneath the railing](rail.webp) | ![Moss growing beside the upper drop](moss.webp) |
+| ![Soft rock edges beside the upper fall](texture-before-moss.webp) | ![Fractures and fine moss along the wet ledges](moss.webp) |
+| ![Earlier concrete grain on the balusters](texture-before-rail.webp) | ![Grain following each round shaft and its square foot](rail.webp) |
+| ![Earlier stone above the left footing](texture-before-left.webp) | ![Damp stone courses, concrete and moss at the same support](left.webp) |
+
+In **Apps → Video → LENS**, select **Wet stone** or **Railing**. Search for **Fine detail** and move it down to zero, then up to 1×. Watch the rock between the plants and the shallow pits in the rail. **Texture scale** changes the grain size.
 
 ## Switching off the bridge
 

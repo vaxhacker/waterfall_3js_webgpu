@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
 import { build } from 'esbuild'
 import { nativeGpu } from './native-gpu.mjs'
+import { withParts } from './wgsl-parts.mjs'
 
 const { outputFiles } = await build({
   stdin: {
@@ -313,3 +314,69 @@ test('the ground follows the bridge, while thinning plants leaves the bed alone'
     assert.equal(m.bedKey({ ...scene, ...change }), m.bedKey(scene))
   }
 })
+
+test('gorge photo grain stays anchored and filters within its tile as the camera recedes',
+  { skip: !process.env.CASCADE_DAWN }, async () => {
+    const { gpu, globals } = nativeGpu()
+    const { GPUTextureUsage, GPUBufferUsage, GPUMapMode } = globals
+    const device = await (await gpu.requestAdapter()).requestDevice()
+    try {
+      // The first tile is a horizontal ramp at every mip. The three green
+      // neighbours make any sampling across the mirrored edges visible.
+      const atlas = device.createTexture({
+        size: [64, 64], format: 'rgba8unorm', mipLevelCount: 4,
+        usage: GPUTextureUsage.COPY_DST | GPUTextureUsage.TEXTURE_BINDING,
+      })
+      for (let mipLevel = 0; mipLevel < 4; mipLevel++) {
+        const n = 64 >> mipLevel, bytes = new Uint8Array(n * n * 4)
+        for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+          const ramp = Math.round(255 * (x + 0.5) / (n / 2))
+          bytes.set(x < n / 2 && y < n / 2 ? [ramp, 0, 0, 255] : [0, 255, 0, 255], 4 * (y * n + x))
+        }
+        device.queue.writeTexture({ texture: atlas, mipLevel }, bytes, { bytesPerRow: n * 4 }, [n, n])
+      }
+      const sampler = device.createSampler({
+        minFilter: 'linear', magFilter: 'linear', mipmapFilter: 'linear', addressModeU: 'repeat', addressModeV: 'repeat',
+      })
+      const code = await withParts(`
+        @group(0) @binding(0) var geologyMap:texture_2d<f32>;
+        @group(0) @binding(1) var linear:sampler;
+        @group(0) @binding(2) var<storage,read_write> result:array<vec4f>;
+        @compute @workgroup_size(1) fn compare(@builtin(global_invocation_id) id:vec3u){
+          let lod=f32(id.x)/8.;
+          let inset=exp2(lod)/32.;
+          let a=gorgePatch(vec2f(.69,.3),vec2f(0.),lod,inset);
+          let b=gorgePatch(vec2f(0.),vec2f(0.),lod,inset);
+          let c=gorgePatch(vec2f(1.),vec2f(0.),lod,inset);
+          let d=gorgePatch(vec2f(-.69,-.3),vec2f(0.),lod,inset);
+          result[id.x]=vec4f(a.r,b.g,c.g,d.r);
+        }`, 'basalt-gorge')
+      const pipeline = await device.createComputePipelineAsync({
+        layout: 'auto', compute: { module: device.createShaderModule({ code }), entryPoint: 'compare' },
+      })
+      const count = 25, size = count * 16
+      const result = device.createBuffer({ size, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC })
+      const copy = device.createBuffer({ size, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ })
+      const resources = [atlas.createView(), sampler, { buffer: result }]
+      const commands = device.createCommandEncoder()
+      const pass = commands.beginComputePass()
+      pass.setPipeline(pipeline)
+      pass.setBindGroup(0, device.createBindGroup({
+        layout: pipeline.getBindGroupLayout(0), entries: resources.map((resource, binding) => ({ binding, resource })),
+      }))
+      pass.dispatchWorkgroups(count)
+      pass.end()
+      commands.copyBufferToBuffer(result, 0, copy, 0, size)
+      device.queue.submit([commands.finish()])
+      await copy.mapAsync(GPUMapMode.READ)
+      const values = new Float32Array(copy.getMappedRange())
+      for (let i = 0; i < count; i++) {
+        const [red, high, low, reflected] = values.subarray(4 * i, 4 * i + 4)
+        assert.ok(Math.abs(red - 0.31) < 0.006 && Math.abs(reflected - 0.31) < 0.006, 'grain moved at mip ' + i / 8)
+        assert.equal(high + low, 0, 'tile bled at mip ' + i / 8)
+      }
+      copy.unmap()
+    } finally {
+      device.destroy()
+    }
+  })

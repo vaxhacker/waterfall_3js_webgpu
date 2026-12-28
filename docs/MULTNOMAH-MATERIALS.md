@@ -11,6 +11,14 @@ Each quadrant repeats independently. The 1024 × 1024 WebP stores sRGB color. It
 | 0, 512 | Benson Bridge concrete | 167, 161, 147 | 161 ± 19 |
 | 512, 512 | Wet rock and vegetation above the lower pool | 94, 103, 97 | 101 ± 26 |
 
+## How the grain behaves in motion
+
+The renderer projects each tile along three axes in the rock's resting position. As the camera recedes, it clamps the sampling footprint near the reflected edges. The interior keeps the same coordinates across resolution levels. On the railing, the grain follows the curve of each round shaft. The collars and square feet retain their original silhouettes.
+
+At close range the renderer samples the same wet stone and concrete tiles again at a different angle. This breaks up repeated patterns without loading another image. The **Fine detail** control sets the strength of that layer and the relief. **Texture scale** changes the spacing. Damp stone, dry stone and moss contribute to the relief in proportion to their visible coverage. Wet highlights follow the spray and rain mask independently of the grain's brightness.
+
+The [matched views](media/multnomah/README.md#a-closer-look-at-the-textures) show the same cameras before and after the change. The GPU test in `tests/basalt-gorge.test.mjs` samples a horizontal ramp at 25 positions across four mip levels. Green tiles beside the ramp reveal any color that crosses the boundaries.
+
 ## Photo records
 
 The four U.S. Forest Service, Pacific Northwest Region photos carry the [Public Domain Mark](https://creativecommons.org/publicdomain/mark/1.0/) on the agency's Flickr account. The corresponding Commons records also identify them as U.S. government works. All four samples use the **3,840 px wide Commons previews**. The source pages offer several sizes, so check dimensions before cropping.

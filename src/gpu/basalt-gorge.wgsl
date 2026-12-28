@@ -7,7 +7,7 @@
 // nothing smears where the ground turns. Broken stone shows in the lean of its
 // faces and has no outlines. What grows has no pieces at all, only grain. Each
 // size fades into its mean before it is smaller than a pixel.
-struct GorgeStone { base:vec3f, normal:vec3f, rough:f32, snow:f32 }
+struct GorgeStone { base:vec3f, normal:vec3f, rough:f32, snow:f32, wet:f32 }
 // Uneven grain in four sizes: about 60, 15, 3 and 1 cm. Three numbers of each.
 struct GorgeGrain { broad:vec3f, mid:vec3f, fine:vec3f, tiny:vec3f }
 // The piece of broken rock around a point: numbers of its own, the way to the
@@ -42,6 +42,8 @@ fn gorgeTex(p:vec3f)->vec3f{
 }
 // Three sizes of it, each turned against the last, so that no grid shows.
 const GORGE_TURN=mat3x3f(0.,-1.704,-1.278,1.704,.767,-1.022,1.278,-1.022,1.363);
+// Reuse the rotation without the change of frequency for surface detail.
+const GORGE_DETAIL_TURN=GORGE_TURN*(1./2.13);
 fn gorgeFold(p:vec3f)->vec3f{
   let q=GORGE_TURN*p;
   return .625*gorgeTex(p)+.375*gorgeTex(q)+.25*gorgeTex(GORGE_TURN*q)-.125;
@@ -144,7 +146,10 @@ fn gorgeShore(p:vec3f,s:GorgeGrain,stone:GorgePiece)->vec3f{
 // coarser mip to keep the other three photographs outside the filter.
 fn gorgePatch(uv:vec2f,quadrant:vec2f,lod:f32,inset:f32)->vec3f{
   let local=abs(fract(.5*uv)*2.-1.);
-  return textureSampleLevel(geologyMap,linear,.5*(quadrant+mix(vec2f(inset),vec2f(1.-inset),local)),lod).rgb;
+  // Only the filter footprint near an edge needs to move. Scaling the
+  // whole tile with the mip level makes the grain swim during a dolly.
+  let bounded=clamp(local,vec2f(inset),vec2f(1.-inset));
+  return textureSampleLevel(geologyMap,linear,.5*(quadrant+bounded),lod).rgb;
 }
 fn gorgeSample(p:vec3f,n:vec3f,quadrant:vec2f,scale:f32,pixel:f32)->vec3f{
   if(g.geometry.w>=0.){return vec3f(.5);}
@@ -161,14 +166,16 @@ fn gorgeSample(p:vec3f,n:vec3f,quadrant:vec2f,scale:f32,pixel:f32)->vec3f{
 // Relief from local luminance differences in the tangent plane. The map
 // contains reflected light, so constrain the slope and fade at a distance.
 fn gorgeRelief(p:vec3f,n:vec3f,quadrant:vec2f,scale:f32,pixel:f32,rgb:vec3f)->vec3f{
-  let stepSize=max(.0025/scale,pixel);
+  // One texel at the active material scale, or a pixel when minified.
+  let pitch=scale*g.style.z;
+  let stepSize=max(2./(f32(textureDimensions(geologyMap).x)*pitch),pixel);
   let axis=select(vec3f(0.,1.,0.),vec3f(1.,0.,0.),abs(n.y)>.9);
   let u=normalize(cross(n,axis));
   let v=cross(n,u);
   let luma=vec3f(.24,.66,.1);
   let dx=dot(rgb-gorgeSample(p+u*stepSize,n,quadrant,scale,pixel),luma);
   let dy=dot(rgb-gorgeSample(p+v*stepSize,n,quadrant,scale,pixel),luma);
-  return (u*dx+v*dy)*min(2.4,.018/(scale*stepSize));
+  return (u*dx+v*dy)*min(2.6,.018/(pitch*stepSize));
 }
 
 fn gorgeStone(p:vec3f,rest:vec3f,shade:f32,surface:vec3f,rain:f32,pixel:f32)->GorgeStone{
@@ -185,6 +192,7 @@ fn gorgeStone(p:vec3f,rest:vec3f,shade:f32,surface:vec3f,rain:f32,pixel:f32)->Go
   var base:vec3f;
   var lean=soft;
   var cover=0.;
+  var jointDepth=0.;
   if(part==0){
     let stone=gorgePiece(27.*p+s.mid);
     base=gorgeShore(p,s,stone);
@@ -193,11 +201,16 @@ fn gorgeStone(p:vec3f,rest:vec3f,shade:f32,surface:vec3f,rain:f32,pixel:f32)->Go
   }else{
     // Faces of very different size, and holes.
     let q=(p*vec3f(1.,.62,1.)+.16*(s.mid-.5)+.3*(s.broad-.5))*select(1.,1.8,part==2);
-    let big=gorgePiece(q*5.).id-.5;
+    let block=gorgePiece(q*5.);
+    let big=block.id-.5;
     let small=(gorgePiece((q+.05*(s.fine-.5))*15.).id-.5)*seen.y;
     let dark=(1.-.5*smoothstep(.41,.28,.6*grit.x+.4*s.fine.y))*(.55+.9*s.fine.z);
     let tone=smoothstep(.25,.95,.34*big.x+.2*small.x+.17+.5*s.broad.y+.35*grit.y);
     let broken=big+.7*small+soft;
+    // Only short stretches of the existing block boundaries open into
+    // cracks. Damp pockets along the join retain a darker mineral edge.
+    let exposed=smoothstep(.34,.68,.6*s.mid.z+.4*s.fine.x);
+    jointDepth=exposed*(1.-smoothstep(.0,.105+pixel*4.,block.gap));
     if(part==1){
       let ground=gorgeLow(p,face,s,tone,dark,wet);
       base=ground.rgb;
@@ -217,33 +230,48 @@ fn gorgeStone(p:vec3f,rest:vec3f,shade:f32,surface:vec3f,rain:f32,pixel:f32)->Go
   damp*=sat(1.12*g.fx.x);
   var rough=mix(.92,.38,damp);
   if(g.geometry.w<0.){
-    let site=rest+.02*(s.broad-.5);
-    let cliff=gorgeSample(site,face,vec2f(0.),.56,pixel*.7);
-    let slick=gorgeSample(site,face,vec2f(1.),1.25,pixel*.7);
-    let mat=gorgeSample(site,face,vec2f(1.,0.),2.1,pixel*.7);
+    // Let the grain follow the undistorted rock. Warping every frequency
+    // with the moss pattern smears small cracks across the wet ledges.
+    let cliff=gorgeSample(rest,face,vec2f(0.),.56,pixel*.7);
+    let slick=gorgeSample(rest,face,vec2f(1.),1.25,pixel*.7);
+    let mat=gorgeSample(rest,face,vec2f(1.,0.),2.1,pixel*.7);
+    // Let the shoots interrupt the moss boundary. A distant mip should
+    // preserve the authored cover even as its finest detail fades.
+    let resolved=1.-smoothstep(.002,.012,pixel);
+    cover=sat(cover+cover*(1.-cover)*3.1*(mat.g-.46)*resolved);
     let stone=mix(cliff,slick,damp);
     let grainRGB=mix(stone,mat,cover);
     // Preserve large-scale shade and the transitions between dry stone,
     // spray and moss. Blend in chroma as well as the fine grain.
-    let mid=mix(mix(.44,.34,damp),.41,cover);
+    let mid=mix(mix(.422,.396,damp),.425,cover);
     let chroma=grainRGB-vec3f(dot(grainRGB,vec3f(.24,.66,.1)));
-    let gain=clamp(exp2(4.1*(grainRGB-mid-.45*chroma)),vec3f(.22),vec3f(2.45));
+    let gain=clamp(exp2((4.1+1.35*resolved)*(grainRGB-mid-.45*chroma)),vec3f(.22),vec3f(2.45));
     base=mix(base,vec3f(dot(base,vec3f(.24,.66,.1))),.27)*gain;
+    lean*=.59;
+    if(resolved>0.&&g.finishDetail.x>0.){
+      // A second orientation of the wet rock sample breaks the mirror
+      // pattern. Keep the chips and pore shadows at close range only.
+      let chips=gorgeSample(GORGE_DETAIL_TURN*rest,GORGE_DETAIL_TURN*face,vec2f(1.),1.55,pixel*.75);
+      let speck=clamp(dot(chips,vec3f(.24,.66,.1))-.396,-.21,.22);
+      let mineral=1.-cover;
+      let cuts=1.-.68*jointDepth*mineral;
+      base*=mix(1.,exp2(3.35*speck)*cuts,resolved*sat(g.finishDetail.x*1.45));
+      base*=mix(vec3f(1.),vec3f(.82,.92,1.),mineral*resolved*smoothstep(.28,.57,cliff.g));
+      // Match the relief to the visible material. Fade the less visible
+      // layers out before skipping their texture reads.
+      let weights=smoothstep(vec3f(.06),vec3f(.94),vec3f((1.-cover)*vec2f(1.-damp,damp),cover));
+      var relief=vec3f(0.);
+      if(weights.x>0.){relief+=weights.x*gorgeRelief(rest,face,vec2f(0.),.56,pixel*.7,cliff);}
+      if(weights.y>0.){relief+=weights.y*gorgeRelief(rest,face,vec2f(1.),1.25,pixel*.7,slick);}
+      if(weights.z>0.){relief+=weights.z*gorgeRelief(rest,face,vec2f(1.,0.),2.1,pixel*.7,mat);}
+      lean+=relief*g.finishDetail.x*resolved*(1.+cover*g.carpet.w);
+    }
     if(part==2){
       // Dark fractured flow tops and the thin ledges left by softer beds.
       // Leave uninterrupted runs for the water on the polished slabs below.
       let line=rest.y*7.+.35*rest.x+.37*(s.broad.x-.5)+.24*(cliff.g-.5);
       let joint=1.-smoothstep(.0,.12+3.*pixel,abs(fract(line)-.5));
       base*=1.-.48*joint*smoothstep(3.4,4.6,p.y)*(1.-smoothstep(.02,.05,pixel));
-    }
-    lean*=.66;
-    if(pixel<.013){
-      let moss=cover>.5;
-      let square=select(vec2f(step(.5,damp)),vec2f(1.,0.),moss);
-      let pitch=select(mix(.56,1.25,square.x),2.1,moss);
-      let rgb=select(mix(cliff,slick,square.x),mat,moss);
-      let relief=gorgeRelief(site,face,square,pitch,pixel*.7,rgb);
-      lean+=relief*g.finishDetail.x*(1.-smoothstep(.005,.013,pixel))*(1.+cover*g.carpet.w);
     }
     rough=clamp(rough+.24*(.5-grainRGB.g)+.12*cover,.19,.96);
   }
@@ -285,7 +313,7 @@ fn gorgeStone(p:vec3f,rest:vec3f,shade:f32,surface:vec3f,rain:f32,pixel:f32)->Go
     snow=max(snow,cover);
   }
   // The scene multiplies every stone by its shade, which means something else here.
-  return GorgeStone(base/max(.02,shade),n,rough,snow);
+  return GorgeStone(base/max(.02,shade),n,rough,snow,damp*(1.-snow));
 }
 
 // The gorge lies in its own shade most of the day. Light comes down from the

@@ -16,6 +16,7 @@ This feature is proposed for the release after 1.19. The branch starts from 1.18
 | Side arches | 4 | View from below, silhouette of openings and piers |
 | Footing projection | 1× | View both end posts from the deck, then check the bearing ledges from below at both extremes of Arch rise |
 | Ledge plants / size | 61% / 0.74× | Scattered clumps with bare dark rock between them |
+| Fine detail / Texture scale | 0.58× / 2.65× | Pits in the concrete and edges of wet joints as the camera moves |
 | Moss cover / scale / pile | 0.80 / 0.42 / 0.15 | Finer shoots on ledges in Wet stone |
 | Wetness / Lichen | 72 / 0.12 | Glints in spray and smaller pale areas above the lower pool |
 | Vibrance / Contrast / Atmosphere | 94% / 1.05× / 0.74× | White detail in the falling sheet against shadowed basalt |
@@ -47,7 +48,7 @@ The dial group is appended in `src/sim/setting-groups.ts` for stable saved order
 | src/sim/shipped-pictures.json | Generate this from the integrated app. Never hand-merge its hashes. |
 
 3. Run the commands below on the integrated tree, with the shared gallery reserved for the picture pass. Review the generated changes and retain the source records and notices with the atlas. Keep the original scene at index 86. Locate the new winter scene by name if another scene has since been appended.
-4. Compare the full view, upper fall, arch, deck, rail, wet stone and pool in both orientations. Check high and low detail, cold and warm shader starts, hardware and software, then play Crossing Multnomah Creek. Verify the bridge-off case in direct light, shadows and reflections. Check ordinary landscapes and the lake for regressions. Test an old edited Cedar ravine link, a new custom bridge, a scene file, an A/B slot and a tour after reload.
+4. Run the photo grain test in `tests/basalt-gorge.test.mjs` with `CASCADE_DAWN` set to a local Dawn binding. Move slowly from Wet stone to the overlook. Check that small cracks stay put while the level of detail changes. Inspect **Fine detail** at zero and 1× and sweep **Texture scale** on Railing. Compare the full view, upper fall, arch, deck, rail, wet stone and pool in both orientations. Check high and low detail, cold and warm shader starts, hardware and software, then play Crossing Multnomah Creek. Verify the bridge-off case in direct light, shadows and reflections. Check ordinary landscapes and the lake for regressions. Test an old edited Cedar ravine link, a new custom bridge, a scene file, an A/B slot and a tour after reload.
 5. Treat visible clipping, dangling plants, stale gallery cards, label searches that miss their control and saves that turn the bridge back on as release blockers. Keep comparison renders and photo records with the review. Supply the integrated candidate for release review. Roll back on that branch by reverting the integration and regenerating its pictures and catalogue together.
 
 ```sh

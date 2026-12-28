@@ -1356,7 +1356,7 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
     color=stone.base;n=stone.normal;rough=clamp(stone.rough+g.finish.w,.06,1.);snow=stone.snow;
     // These two run along one slope, and would smear on the others.
     fine=.5;blotch=.5;cap=vec2f(0.);
-    wet=sat(1.84-2.*stone.rough)*(1.-snow);
+    wet=stone.wet;
   }
   if(inGorge()&&(kind==1||kind==2)){n=normalize(v.normal);color=gorgePlant(p,kind,v.kind.y,v.tri,n,fine,blotch);}
   // The cliff and its trees take their colors last, and snow lies on them.

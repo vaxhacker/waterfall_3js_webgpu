@@ -50,10 +50,14 @@ fn bridgeConcrete(at:vec3f,face:vec3f,fine:f32,broad:f32,wet:f32,pixel:f32,mason
   let aggregate=photo-select(.5,.675,g.geometry.w<0.);
   let sand=mix(.5,noise(vec2f(along*210.,q.y*190.+q.z*90.)),near);
   var base=mix(vec3f(.445,.433,.406),vec3f(.66,.65,.615),smoothstep(.22,.78,.65*cloud+.35*broad));
-  base*=exp2(2.3*aggregate)*(.92+.16*sand);
-  let pits=smoothstep(.02,.23,-aggregate.g);
+  base*=exp2((2.3+.7*near)*aggregate)*(.92+.16*sand);
   var normal=face;
-  if(near>0.&&g.geometry.w<0.){
+  let pits=smoothstep(.02,.23,-aggregate.g);
+  if(near>0.&&g.geometry.w<0.&&!masonry){
+    // Keep the fine aggregate off the casting's vertical axis. Use the
+    // same survey tile at a second angle so the two periods do not align.
+    let grit=gorgeSample(GORGE_DETAIL_TURN*q,GORGE_DETAIL_TURN*face,vec2f(0.,1.),25.,pixel).g;
+    base*=exp2(near*sat(g.finishDetail.x*1.45)*clamp(3.55*(grit-.63),-.6,.45));
     let relief=gorgeRelief(q,face,vec2f(0.,1.),14.,pixel,photo);
     normal=normalize(face+near*(.76+.42*pits)*relief*g.finishDetail.x);
   }
@@ -162,6 +166,7 @@ const RAIL_EAVE=.071;
   var cover=1.;
   var shade=1.;
   var normal=v.face;
+  var casting=v.at;
   if(v.part==1u){shade=.48;}
   if(v.part==2u){normal=normalize(mix(v.face,vec3f(0.,1.,0.),smoothstep(RAIL.x-.004,RAIL.x,y)*sat(2.*g.ice.z)));}
   if(v.part==0u){
@@ -195,9 +200,14 @@ const RAIL_EAVE=.071;
     let round=front*sqrt(1.-side*side)+side*tangent;
     let lip=vec3f(0.,collar*clamp(collarY/.0007,-1.,1.),0.);
     normal=normalize(mix(v.face,round,near*shaft)+lip);
+    // The rail mesh sits on the front tangent plane. Follow the view ray
+    // to the round shaft for its grain only. Depth and coverage still use
+    // the original plane, including the square feet and solid cap.
+    let travel=.5*(1.-v.face.z*round.z*radius/RAIL.z);
+    casting+=near*shaft*travel*vec3f(through,-2.*v.face.z*RAIL.z);
     shade=(1.-.34*exp(-abs(y-RAIL_EAVE)/.009))*(1.-.33*foot-.12*collar);
   }
-  let look=bankLook(Varyings(v.pos,v.world,normal,vec2f(BRIDGE_CONCRETE,min(1.,shade)),BRIDGE+v.at,vec3f(1.),0.));
+  let look=bankLook(Varyings(v.pos,v.world,normal,vec2f(BRIDGE_CONCRETE,min(1.,shade)),BRIDGE+casting,vec3f(1.),0.));
   if(cover<.02){discard;}
   var pixel=look;
   pixel.color.a=cover;
