@@ -45,6 +45,22 @@ The standard standalone window presents the instrument, channel and effects. Bel
 
 Preserve the distinction between an authored value and a live automated reading. A mute keeps source levels. The Source switch remembers those levels. A performance control may deliberately wake a voice. Navigation must do none of those things. Use a stable scene token through both hosts for held gestures. A settings object changes on ordinary edits, and even a preset name plus take can repeat across loads.
 
+## Measuring startup in Chrome
+
+The optional onset probe runs in the playback test only. In a complete checkout, run the same case in separate browser sessions with each hint. Keep the device, output route, workload and reported CPU count fixed. Rotate the order across repeats.
+
+```sh
+WATERFALL_AUDIO_PROBE=current npm run test:browser -- --audio-soak --steady="Into K-Space" --seconds=60
+WATERFALL_AUDIO_PROBE=interactive npm run test:browser -- --audio-soak --steady="Into K-Space" --seconds=60
+WATERFALL_AUDIO_PROBE=12ms npm run test:browser -- --audio-soak --steady="Into K-Space" --seconds=60
+```
+
+Read `startup` in the playback summary. The gesture here is the fixture calling toggle. Activation includes opening the output. Setup measures installing the probe. The first scheduled pulse has an audio time in seconds. A silent worklet observes the first sample over 0.000001 in each ear at the Master output. Frame −1 means that ear did not arrive within the observation window. A timeout means the worklet failed to report.
+
+`graphMs` starts when the probe is armed just before the first play call. `estimatedMs` uses the browser's paired output timestamp from the same clock origin. A missing or stale reading stays null. The base and output latency estimates are informational. Adding them to the projected timestamp would double count delay.
+
+Use the steady interval to check skipped pulses and delivery counters separately. Repeat with the usual 600-second duration before deciding on a change. Test warm manual notes, two decks and a loaded renderer separately. Use wired loopback for physical latency. An output timestamp cannot measure the speaker or a Bluetooth codec.
+
 ## Next extractions
 
 1. Split dial data from node construction in `sim/mixer.ts`. Today the settings registry reaches insert construction through `sim/audio-design.ts`. Bundle the settings entry in isolation to check the dependency change.
