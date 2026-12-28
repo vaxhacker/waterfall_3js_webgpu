@@ -3,7 +3,7 @@ import { sourceText, type Value } from '../sim/lisp'
 import { controls, preset, type Parameter } from '../sim/settings'
 import { choices, isChoice, isSwitch, isText } from './catalog'
 import type { Field } from './fields'
-import { displayValue } from './parameter-help'
+import { literalValue } from './parameter-help'
 import { known } from './setting-finder'
 
 /** What settings are called at the prompt, and how their values read there. */
@@ -42,7 +42,7 @@ export const isToggle = (key: Field) => isSwitch(key) || (hasTwoStops(key) && !e
 export const isOn = (value: unknown) => value === true || (typeof value === 'number' && value >= .5)
 const rounded = (value: unknown) => typeof value === 'number' ? Number(value.toPrecision(6)) : value
 /** The value as people read it, with its unit. */
-export const valueWords = (key: Field, value: unknown) => displayValue(key, isToggle(key) ? isOn(value) : rounded(value))
+export const valueWords = (key: Field, value: unknown) => literalValue(key, isToggle(key) ? isOn(value) : rounded(value))
 export const reading = (key: Field, value: unknown) => `${lispName(key)} ${valueWords(key, value)}`
 /** What a setting is, as Lisp says it. 0 would be true there. */
 export function asValue(key: Field, value: unknown): Value {
@@ -54,7 +54,7 @@ export const settingCall = (key: Field, value: unknown) => `(${lispName(key)} ${
 /** What a setting accepts, for the hint at the prompt and for a refusal. */
 export function accepts(key: Field) {
   if (isToggle(key)) return 't or nil'
-  if (isNumber(key)) return `${controls[key][1]} to ${displayValue(key, controls[key][2])}`
+  if (isNumber(key)) return `${controls[key][1]} to ${literalValue(key, controls[key][2])}`
   if (isChoice(key)) {
     const all = choices[key][1].map((name) => `"${name}"`)
     return all.slice(0, 4).join(', ') + (all.length > 4 ? ` and ${all.length - 4} more` : '')
