@@ -68,3 +68,21 @@ for (const [engine, name] of [[2, 'STD'], [3, 'High'], [4, 'Max']]) {
       fixed(base.bass), fixed(base.air), fixed(twice.bass), fixed(twice.air), ...deltas].join('\t'))
   }
 }
+
+// This deliberately asks for a much narrower correction than the linear
+// windows can resolve. The independent tap sum includes truncation and the
+// actual Float32 window. A long recursive response has no such time limit.
+console.log('48 kHz · 2× · 20 Hz Q 20 stress test · dB at the band center')
+console.log('Mode\tBell (+24 dB)\tNotch\tPre-center energy (% of bell impulse)')
+for (const [engine, name] of [[2, 'STD'], [3, 'High'], [4, 'Max']]) {
+  const center = masterDelay(48000, engine, true)
+  const kernel = type => masterKernel([{ type, hz: 20, gain: 24, q: 20 }], 48000, engine, true)
+  const bell = kernel('peaking')
+  const gain = response(bell, 48000, center, 20)
+  const notch = response(kernel('notch'), 48000, center, 20)
+  const energy = samples => samples.reduce((sum, x) => sum + x * x, 0)
+  const early = energy(bell.subarray(0, center))
+  const late = energy(bell.subarray(center + 1))
+  assert.ok(early > 0 && Math.abs(early - late) < 1e-10)
+  console.log([name, fixed(gain), fixed(notch), fixed(100 * early / energy(bell))].join('\t'))
+}

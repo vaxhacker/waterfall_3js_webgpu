@@ -172,6 +172,8 @@ function design(sections: readonly MasterSection[], rate: number, engine: number
   const fft = transform(n)
   fft(re, im)
   for (let i = 0; i < n; i++) re[i] = Math.hypot(re[i]!, im[i]!) / n
+  // Swapping real and imaginary buffers makes our forward FFT run
+  // backwards. The division by n above accounts for its inverse scale.
   im.fill(0)
   fft(im, re)
   // A symmetric odd support with one leading zero gives integer delay,
@@ -209,11 +211,33 @@ export function masterKernel(sections: readonly MasterSection[], rate: number, e
 // conversion, the window and any cancellation against the parallel dry path.
 function analyze(taps: Float32Array, delay: number) {
   const n = taps.length * 4
-  const re = new Float64Array(n), im = new Float64Array(n)
-  re.set(taps.subarray(delay))
-  re.set(taps.subarray(0, delay), n - delay)
-  transform(n)(re, im)
-  return { re, im }
+  const half = n >> 1
+  const mask = half - 1
+  // Pack even and odd samples as the real and imaginary channels of a
+  // half-size FFT. Centering the symmetric taps makes the final transform
+  // real. Keep its sign because the wet branch can cancel against dry.
+  const re = new Float64Array(half), im = new Float64Array(half)
+  for (let i = 0; i < taps.length; i += 2) {
+    const j = ((i - delay) >> 1) & mask
+    re[j] = taps[i]!
+    im[j] = taps[i + 1]!
+  }
+  transform(half)(re, im)
+  const bins = new Float64Array(n)
+  // Separate the even and odd transforms using conjugate symmetry, then
+  // account for the one-sample offset of the odd taps. Mirror the result
+  // around Nyquist so the interpolator can wrap through DC as usual.
+  for (let k = 0; k <= half; k++) {
+    const j = k & mask, mirror = -k & mask
+    const angle = Math.PI * k / half
+    const even = re[j]! + re[mirror]!
+    const oddReal = im[j]! + im[mirror]!
+    const oddImag = re[mirror]! - re[j]!
+    const value = (even + Math.cos(angle) * oddReal + Math.sin(angle) * oddImag) / 2
+    bins[k] = value
+    if (k) bins[n - k] = value
+  }
+  return bins
 }
 
 function interpolate(bins: Float64Array, position: number) {
@@ -238,10 +262,10 @@ export function masterCurve(
   if (engine >= 2) {
     const item = kernel(sections, rate, engine, oversample)
     item.spectrum ??= analyze(item.taps, masterDelay(rate, engine, oversample))
-    const { re, im } = item.spectrum
+    const bins = item.spectrum
     return frequencies.map(hz => {
-      const x = re.length * Math.min(0.5, hz / rate)
-      return db(interpolate(re, x), interpolate(im, x))
+      const x = bins.length * Math.min(0.5, hz / rate)
+      return db(interpolate(bins, x), 0)
     })
   }
   const cascade = sections.map(point => masterCoefficients(corner(point, rate), oversample ? 2 * rate : rate))

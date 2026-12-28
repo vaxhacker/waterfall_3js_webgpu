@@ -96,7 +96,7 @@ test('2× processing follows the high-rate response without changing the host cl
 
 test('the preview measures the actual mixed kernel, with and without phase cancellation', () => {
   const sections = [bell, { ...bell, type: 'highpass', hz: 75 }, { ...bell, type: 'highshelf', hz: 9200, gain: -8 }]
-  const frequencies = [31.4, 67.3, 82, 103.7, 709, 1173, 3021, 7643, 19749]
+  const frequencies = [0, .1, 31.4, 67.3, 82, 103.7, 709, 1173, 3021, 7643, 19749, rate / 2 - .1, rate / 2]
   for (const [engine, oversample] of [[2, false], [3, true], [4, false]]) {
     const d = masterDelay(rate, engine, oversample)
     const h = masterKernel(sections, rate, engine, oversample)
