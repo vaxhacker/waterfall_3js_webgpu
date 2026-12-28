@@ -100,6 +100,7 @@ export class InputDispatcher {
   register(mode: Mode, run: Handler, signal?: AbortSignal) {
     const entry = { mode, run }
     const remove = () => {
+      signal?.removeEventListener('abort', remove)
       this.entries.delete(entry)
       this.listen()
     }

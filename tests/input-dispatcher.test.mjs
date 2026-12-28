@@ -87,6 +87,29 @@ test('one dispatch per press, priority across modes and newest first within a mo
   assert.deepEqual(actions, ['recent', 'old', 'mapping', 'popover', 'escape'])
 })
 
+test('a drag can outlive the host and release its listeners before the view aborts', t => {
+  const view = new AbortController()
+  const listeners = () => [
+    ...['pointerdown', 'keydown', 'keyup', 'blur'].map(type => getEventListeners(window, type)),
+    getEventListeners(document, 'visibilitychange'),
+    getEventListeners(view.signal, 'abort'),
+  ]
+  const before = listeners()
+  const { dispatcher, host, actions, press } = fixture(t)
+  const leave = dispatcher.register('drag', e => actions.push(e.key), view.signal)
+  dispatcher.disconnect(host)
+  press('Escape')
+  assert.deepEqual(actions, ['Escape'])
+  leave()
+  assert.deepEqual(listeners(), before)
+  dispatcher.connect(host)
+  view.abort()
+  press('Escape')
+  assert.deepEqual(actions, ['Escape', 'escape'])
+  dispatcher.disconnect(host)
+  assert.deepEqual(listeners(), before)
+})
+
 test('a focused child claims once, keeps its receiver and leaves composition and keyup alone', t => {
   const { dispatcher, actions, host, event } = fixture(t)
   const field = new HTMLElement()
