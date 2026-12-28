@@ -295,7 +295,8 @@ const noSphereCasts = new Float32Array(20)
 const noTreeLamps: readonly number[] = Array<number>(56).fill(0)
 
 /** A fog bank spilling over the lip needs neither a particular liquid nor flowing water. */
-const mistActive = (s: Settings) => s.mistfall > 0 || (photographic(s) && plumeActive(s))
+const farbankActive = (s: Settings) => s.mistfall > 0 || s.mistfallBankLeft > 0 || s.mistfallBankRight > 0
+const mistActive = (s: Settings) => farbankActive(s) || (photographic(s) && plumeActive(s))
 const airborne = (s: Settings) => mistActive(s) || boils(s)
 const plantShadowRate = (s: Settings, miniature: boolean) => miniature ? 2 : s.quality === 'Low' ? 8 : 20
 
@@ -1052,7 +1053,7 @@ export class Renderer {
     }
     // Placed rocks are drawn with their water even before any comes down.
     const rock = this.rockIn(s, falling)
-    const misty = !this.miniature && (s.mistfall > 0 || (falling && mistActive(s) && shareOf(s, 'Water') > 0))
+    const misty = !this.miniature && (farbankActive(s) || (falling && mistActive(s) && shareOf(s, 'Water') > 0))
     const stain = stainActive(s)
     // The sheet of the falls is there before Flow leaves 0.
     if (stain) p.warmStained(looks, rock, photographic(s), slides(s), lake, shaped)
@@ -2166,7 +2167,7 @@ export class Renderer {
     // The fog of falls that boil goes with any liquid and look. Its passes come with theirs.
     const fog = boil && wantsBoil && airy
     const plume = plumeActive(s) && !this.miniature && photoreal && shareOf(s, 'Water') > 0 && airy
-    const spill = s.mistfall > 0 && !this.miniature
+    const spill = farbankActive(s) && !this.miniature
     const misty = fog || shows('mist', plume || spill, `${rock} ${run}`, () => p.ready(() => {
       // The settings alone do not say whether the falls strike any rock.
       p.warmMist(rock, false, shaped)
@@ -2937,6 +2938,8 @@ export class Renderer {
       real.push(misty && spill ? s.mistfall : 0, s.mistfallSpeed, s.mistfallWidth, s.mistfallSpread)
       const heading = s.mistfallHeading * Math.PI / 180
       real.push(s.mistfallSource, s.mistfallAim, s.mistfallThrow, s.mistfallDirected,
+        misty && spill ? s.mistfallBankLeft : 0, misty && spill ? s.mistfallBankRight : 0, s.mistfallBankWidth, s.mistfallBankHeight,
+        s.opening, s.bankStart, 0, 0,
         Math.sin(heading), Math.cos(heading), s.mistfallCurl, 0)
       uniformLength = values.length + phases.length + real.length
       u.set(phases, values.length)

@@ -180,6 +180,6 @@ export const waterApps = [
     keys: Object.keys(mistfallDials.defaults),
     needs: ['live'],
     opaque: true,
-    active: (s) => (s.mistfall > 0 ? 'Mistfall' : ''),
+    active: (s) => s.mistfall > 0 ? 'Mistfall' : s.mistfallBankLeft || s.mistfallBankRight ? 'Bank mist' : '',
   }),
 ] as const

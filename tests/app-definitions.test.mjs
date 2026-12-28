@@ -84,14 +84,15 @@ test('a new app is in the catalog, the menu, search and the notes', () => {
   assert.deepEqual(m.findApps('zeppelin').ids, ['trial'])
 })
 
-test('Farbank is searchable under Water and owns only its falling mist', () => {
+test('Farbank is searchable under Water and owns the mistfall and riverbank fog', () => {
   const app = m.definedApps.find(({ id }) => id === 'farbank')
   assert.equal(m.appDirectory.farbank.title, 'Farbank')
   assert.ok(m.findApps().groups.flat().find(({ label }) => label === 'Water').ids.includes(app.id))
-  for (const term of ['Farbank', 'far bank', 'mistfall', 'falling fog', 'waterfall fog', '#mistfall'])
+  for (const term of ['Farbank', 'far bank', 'mistfall', 'falling fog', 'waterfall fog', '#mistfall', 'riverbank', 'shore mist'])
     assert.ok(m.findApps(term).ids.includes(app.id), term)
   assert.equal(m.sceneActivity(app.id, m.defaults), '')
   assert.equal(m.sceneActivity(app.id, { ...m.defaults, mistfall: 1, flow: 0 }), 'Mistfall')
+  assert.equal(m.sceneActivity(app.id, { ...m.defaults, mistfallBankRight: .4 }), 'Bank mist')
   assert.deepEqual(new Set(app.keys), new Set(Object.keys(m.defaults).filter(key => key.startsWith('mistfall'))))
   for (const key of app.keys)
     assert.deepEqual(m.settingPlace(key, m.defaults), { window: 'apps', app: app.id, name: 'Farbank' }, key)

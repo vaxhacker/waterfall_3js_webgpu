@@ -568,6 +568,8 @@ struct Globals {
   subTravel: vec4f, // integrated grain displacement and caustic clock
   mistfall: vec4f, // density, descent speed, lip width multiplier, runout in metres
   mistfallRoute: vec4f, // source across the lip, lateral aim, throw in metres, directed
+  bankMist: vec4f, // density on each bank, spread towards the centre and height
+  bankPool: vec4f, // lower bank widening and its start in metres
   mistfallPool: vec4f, // sine and cosine of the heading across the pool, curl, spare
 }
 

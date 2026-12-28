@@ -23,6 +23,14 @@ export const mistfallDials = defineDials({
     'Choose Natural (0) to follow the scene wind or Directed (1) to hold the landing when speed or wind changes.'],
   mistfallCurl: [1, 'Mistfall curl', 0, 2, .01, '×',
     'Shape the folds, from a smooth curtain to tangled eddies. The landing stays in place.'],
+  mistfallBankLeft: [0, 'Left bank mist', 0, 2, .01, '×',
+    'Raise low mist along the left edge of the river, or the pool shore when there is no upstream river.'],
+  mistfallBankRight: [0, 'Right bank mist', 0, 2, .01, '×',
+    'Raise low mist along the right edge. Both sides work independently of the falling curtain.'],
+  mistfallBankWidth: [1.2, 'Bank mist width', .35, 3, .01, 'm',
+    'Spread mist away from each bank towards the middle of the channel.'],
+  mistfallBankHeight: [.85, 'Bank mist height', .25, 2.5, .01, 'm',
+    'Keep the fog low over the water or let it billow above the banks.'],
 })
 
 export const mistfallSettings = settingGroup({
@@ -30,5 +38,3 @@ export const mistfallSettings = settingGroup({
   dials: mistfallDials,
   words: 'Farbank mistfall falling mist fog cloud bank cascade brink crest landing direction',
 })
-
-export const mistAlone = { ...mistfallDials.defaults, mistfall: 1.35, flow: 0 }

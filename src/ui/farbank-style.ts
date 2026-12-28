@@ -198,6 +198,7 @@ export const farbankStyle = css`
     box-shadow: 0 1px #9d6b3c85;
   }
   .tabs {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     margin-block: 10px 8px;
     gap: 0;
     padding-block: 3px;

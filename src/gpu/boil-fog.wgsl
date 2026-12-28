@@ -73,7 +73,7 @@ fn mistPlace() {
       + vec3f(max(0., drift), 0., 0.);
   // Without any mist from the landing the whole grid serves the bank.
   let landed = mistStrength() * (g.realLand.z + g.realLand.w) * mistMost(mistField.plume.life);
-  if (landed <= .0001 && g.mistfall.x <= 0.) {
+  if (landed <= .0001 && g.mistfall.x <= 0. && !hasBankMist()) {
     mistField.low = low;
     mistField.high = high;
   } else {
@@ -171,7 +171,7 @@ fn boilThick(p: vec3f, at: vec4f) -> f32 {
 }
 
 fn mistLands() -> bool {
-  return g.mistfall.x > 0. || mistField.plume.dense + mistField.plume.thin > 0.;
+  return g.mistfall.x > 0. || hasBankMist() || mistField.plume.dense + mistField.plume.thin > 0.;
 }
 
 var<private> boilHere: f32; // the share of the mist at a point that comes from the bank

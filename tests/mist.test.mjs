@@ -115,11 +115,42 @@ test('Farbank sends a held landing and independent pool heading to dry and mixed
   }
 })
 
+test('Farbank follows either river edge or the lower shores without enabling the falls', () => {
+  const ctx = setup({
+    riverEnabled: true, riverLength: 15, meander: 1.3, mistfallBankLeft: .9, mistfallBankWidth: 1.55,
+    mistfallBankHeight: .72, flow: 0, groundFog: 0, quality: 'High',
+  })
+  const { s, sim, renderer, maps, output, device: { log } } = ctx
+  try {
+    for (const [left, right, riverEnabled, fall] of [[.9, 0, true, 0], [0, 1.2, true, 0], [.5, .7, false, 1]]) {
+      const scene = { ...s, mistfallBankLeft: left, mistfallBankRight: right, riverEnabled, mistfall: fall }
+      log.uniforms.length = 0
+      sim.tick(scene)
+      const steps = draw(ctx, scene)
+      // The main camera and its reflection march the same volume.
+      assert.equal(steps.filter(name => name === 'mistPlace').length, 1)
+      assert.equal(steps.filter(name => name === 'mistMarch').length, 2)
+      const frame = log.uniforms.find(u => u.length === globalsLength)
+      assert.deepEqual(readGlobal(frame, 'bankMist'), [left, right, 1.55, .72].map(Math.fround))
+      assert.equal(readGlobal(frame, 'channel')[0] > 0, riverEnabled)
+      assert.equal(readGlobal(frame, 'mistfall')[0], fall)
+      assert.deepEqual(readGlobal(frame, 'realLand').slice(2), [0, 0])
+    }
+    assert.deepEqual(draw(ctx, { ...s, mistfallBankLeft: 0 }), [])
+  } finally {
+    renderer.destroy()
+    output.destroy()
+    maps.destroy()
+  }
+  assert.equal(log.live, 0)
+})
+
 test('mistfall settings survive scene files and edited links, older scenes stay clear', async () => {
   const patch = {
     mistfall: 1.35, mistfallSpeed: .75, mistfallWidth: 1.24, mistfallSpread: 4,
     mistfallSource: .8, mistfallAim: -3.1, mistfallThrow: 2.5,
     mistfallHeading: 75, mistfallDirected: 1, mistfallCurl: 1.2,
+    mistfallBankLeft: 1.35, mistfallBankRight: .22, mistfallBankWidth: 1.5, mistfallBankHeight: .6,
   }
   const rig = new m.CameraRig(), sim = new m.Simulation()
   const saved = m.sceneJSON({ ...m.preset(0), ...patch, flow: 0 }, rig, sim, 0)
@@ -133,6 +164,7 @@ test('mistfall settings survive scene files and edited links, older scenes stay 
   const initialPath = {
     mistfallSource: 0, mistfallAim: 0, mistfallThrow: 1.35,
     mistfallHeading: 0, mistfallDirected: 0, mistfallCurl: 1,
+    mistfallBankLeft: 0, mistfallBankRight: 0, mistfallBankWidth: 1.2, mistfallBankHeight: .85,
   }
   for (const key of Object.keys(initialPath)) delete legacy.settings[key]
   const original = m.restoreScene(JSON.stringify(legacy), rig, sim).settings
