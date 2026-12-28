@@ -51,29 +51,34 @@ encascada-mark { --mark: 32px; }
 /* Contents has the large one. The space stays, so the tabs hold still. */
 encascada-mark[data-away] { visibility: hidden; }
 .sections { display: flex; align-items: stretch; gap: clamp(8px, 2.5cqi, 30px); }
-.options { margin-left: auto; }
+.calculator {
+  margin-left: auto;
+  --book-line: #bca66e;
+  --book-ink: #ffebad;
+  --side: 9px;
+}
 .stage { position: relative; min-height: 0; min-width: 0; }
 options-panel { position: absolute; top: 4px; right: 10px; max-height: calc(100% - 8px); z-index: 5; overflow: auto; }
-@container book (max-width: 700px) {
+@container book (max-width: 880px) {
   .bar { gap: 10px; padding: 0 10px; }
   encascada-mark { display: none; }
   .sections { gap: 1.5cqi; }
   .options { --words: none; }
 }
-@container book (max-width: 550px) {
-  .bar { display: grid; grid-template-columns: 1fr auto; gap: 0; padding-top: 2px; }
+@container book (max-width: 630px) {
+  .bar { display: grid; grid-template-columns: 1fr auto auto; gap: 0 8px; padding-top: 2px; }
   .sections { grid-column: 1 / -1; grid-row: 2; justify-content: space-between; gap: 0; }
-  .options { grid-column: 2; grid-row: 1; --words: inline; }
+  .calculator { grid-column: 2; grid-row: 1; }
+  .options { grid-column: 3; grid-row: 1; --words: inline; }
   .sections tool-key { --tab: clamp(11px, 3.5cqi, 14px); --bar-height: 36px; }
 }
 
-@container book (max-width: 550px) and (max-height: 380px) {
-  .bar { display: flex; padding: 0 5px; gap: 8px; }
+@container book (width > 540px) and (width <= 630px) and (height <= 380px) {
+  .bar { display: flex; padding: 0 5px; gap: 6px; }
   .sections { flex: 1; }
   .sections tool-key { --tab: 12px; }
   .options { --words: none; }
 }
-@container book (max-width: 455px) and (max-height: 380px) {
-  .bar { display: grid; gap: 0; }
-  .options { --words: inline; }
+@container book (max-width: 319px) {
+  .options { --words: none; }
 }

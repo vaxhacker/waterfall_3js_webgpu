@@ -656,6 +656,7 @@ export const lockGroups = {
     'desktopShade',
     'lettering',
     'macroLook',
+    'explorerFolders',
     ...tips,
   ],
 } satisfies Record<Lock, (keyof Settings)[]>

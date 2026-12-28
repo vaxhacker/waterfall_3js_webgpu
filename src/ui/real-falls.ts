@@ -28,7 +28,7 @@ export const surgeMixes: Readonly<Record<string, Partial<Settings>>> = {
     realLight: .8, realAir: .8, realCoarsen: .6, realGaps: .2, realClumps: .5, realPlume: .5, realVeil: .4 },
 }
 
-export const realFallsBank: ParameterBankSpec = {
+export const realFallsBank = {
   title: 'real falls',
   help: 'Bring the falls closer to photos of real ones. Everything here starts off. Start with a preset, then set how tall they should seem.',
   recipes: {
@@ -46,4 +46,4 @@ export const realFallsBank: ParameterBankSpec = {
     { title: 'Surges', open: true, fields: ['realSurges', 'surgeKind', 'surgeSize', 'surgeRate', 'surgeWidth', 'surgeEdge', 'surgeTail', 'surgeBetween', 'surgeBreak', 'surgeSway', 'surgeRound'] },
     { title: 'Mist', open: true, fields: ['realPlume', 'realVeil', 'realPuffs', 'realGlow'] },
   ],
-}
+} satisfies ParameterBankSpec

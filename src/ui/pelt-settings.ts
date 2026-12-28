@@ -3,17 +3,19 @@ import { mossChoices, type LichenKind, type MossKind } from '../sim/moss'
 import { automated } from '../sim/moss-growth'
 import { defaults, type Parameter, type Settings } from '../sim/settings'
 import type { Field } from './fields'
+import { sliderGroups } from './slider-groups'
 
-/** The sliders of each group, in the order the window shows them. */
-export const peltGroups = {
-  Moss: ['mossDepth', 'mossShoots', 'mossScale', 'mossPile', 'mossHang', 'mossStalks', 'mossDrops', 'mossGlow', 'mossBlush', 'mossHue'],
-  Lichen: ['lichenSize', 'lichenCurl', 'lichenHue'],
-  Place: ['mossHabitat', 'mossDry', 'mossSpeed', 'propGrowth', 'growthWet'],
-} as const satisfies Record<string, readonly Parameter[]>
-export type PeltGroup = keyof typeof peltGroups
 export const peltKeys = [
-  'mossPlacement', 'mossKind', 'lichenKind', 'mossCover', 'lichen', 'mossSpread', ...peltGroups.Moss, ...peltGroups.Lichen, ...peltGroups.Place,
+  'mossPlacement', 'mossKind', 'lichenKind', 'mossCover', 'lichen', 'mossSpread', 'mossDepth',
+  'mossShoots', 'mossScale', 'mossPile', 'mossHang', 'mossStalks', 'mossDrops', 'mossGlow', 'mossBlush',
+  'mossHue', 'lichenSize', 'lichenCurl', 'lichenHue', 'mossHabitat', 'mossDry', 'mossSpeed',
+  'propGrowth', 'growthWet',
 ] as const satisfies readonly Field[]
+export const peltGroups = sliderGroups(
+  'pelt', peltKeys, ['Moss', 'Lichen', 'Place'],
+  ['mossPlacement', 'mossKind', 'lichenKind', 'mossCover', 'lichen', 'mossSpread'],
+)
+export type PeltGroup = keyof typeof peltGroups
 
 /** Automation can bring an amount up from zero, so it counts as raised. */
 const raised = (s: Settings, key: Parameter) => !!s[key] || automated(s, key)

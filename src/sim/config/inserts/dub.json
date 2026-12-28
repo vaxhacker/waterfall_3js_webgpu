@@ -1,0 +1,12 @@
+{
+  "audioDubModel": {"default": 0, "label": "Emulation", "min": 0, "max": 2, "step": 1, "unit": "", "help": "Choose a self-regulating reverb, a signal-driven drone or a three-head tape echo."},
+  "audioDubBypass": {"default": 0, "label": "Bypass", "min": 0, "max": 1, "step": 1, "unit": "", "help": "Pass the original sound and retire the cloud."},
+  "audioDubCut": {"default": 0, "label": "Input cut", "min": 0, "max": 1, "step": 1, "unit": "", "help": "Close the entrance and let the space sing. Open briefly to throw a phrase."},
+  "audioDubSize": {"default": 64, "label": "Size", "min": 0, "max": 100, "step": 1, "unit": "%", "help": "Stretch four diffuse paths together. Moving Size bends the stored sound."},
+  "audioDubDecay": {"default": 68, "label": "Decay", "min": 0, "max": 100, "step": 1, "unit": "%", "help": "Lengthen the internal reverb tail."},
+  "audioDubCenter": {"default": 740, "label": "Band centre", "min": 90, "max": 6500, "step": 1, "unit": "Hz", "help": "Tune the band that returns to the reverb."},
+  "audioDubDrift": {"default": 53, "label": "Drift", "min": 0, "max": 100, "step": 1, "unit": "%", "help": "Let the return filter wander around its centre."},
+  "audioDubRegen": {"default": 58, "label": "Regenerate", "min": 0, "max": 100, "step": 1, "unit": "%", "help": "Feed the filtered field back through the room. The level follower reins in loud swells."},
+  "audioDubSwing": {"default": 37, "label": "Orbit", "min": 0, "max": 100, "step": 1, "unit": "%", "help": "Rotate the diffuse tail between speakers."},
+  "audioDubMix": {"default": 36, "label": "Mix", "min": 0, "max": 100, "step": 1, "unit": "%", "help": "Blend the dry signal with the sound of the chamber."}
+}

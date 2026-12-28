@@ -9,7 +9,8 @@ const { outputFiles } = await build({
     contents: `
       export { shroomGroups, shroomLooks, shroomsPlanted, shroomzIdle, shroomzKeys, shroomSliders, shroomPageFor, pageNames } from './src/ui/shroomz-settings'
       export { shroomDefaults, shroomTraits, shroomUniforms } from './src/sim/shroom-traits'
-      export { shroomSnapshot, shuffleShrooms, varyShrooms, savedShrooms, storeShrooms } from './src/ui/shroomz-play'
+      export { shroomSnapshot, shuffleShrooms, varyShrooms } from './src/ui/shroomz-play'
+      export { libraries } from './src/ui/app-presets'
       export { shroomDrawings } from './src/ui/shroom-shapes'
       export { shroomGrids, shroomIndices } from './src/gpu/shroom-grid'
       export { ShroomMonitor, shroomNumbers } from './src/gpu/shroom-monitor'
@@ -27,7 +28,7 @@ const { outputFiles } = await build({
 const {
   shroomGroups, shroomLooks, shroomsPlanted, shroomzIdle, shroomzKeys, shroomDrawings, shroomNumbers, mushrooms, controls, defaults, rootedPatches, cliffGround, Terrain,
   ShroomMonitor, shroomGrids, shroomIndices, otherLocations, settingLocations, shroomSliders, shroomPageFor, pageNames, shroomDefaults, shroomTraits, shroomUniforms,
-  shroomSnapshot, shuffleShrooms, varyShrooms, savedShrooms, storeShrooms,
+  shroomSnapshot, shuffleShrooms, varyShrooms, libraries,
 } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
 
 test('SHROOMZ holds every setting of the mushrooms once', () => {
@@ -137,20 +138,26 @@ test('a personal look recalls only SHROOMZ settings and tolerates blocked or dam
   const look = shroomSnapshot({ ...defaults, ...shroomLooks['Lava lamps'], flow: 99, routes: { fungi: 1 } })
   assert.deepEqual(look, shroomLooks['Lava lamps'])
   const row = { name: 'My lanterns', look }
+  const library = libraries.get('shroomz')
+  const savedShrooms = () => library.saved().map(({ name, patch }) => ({ name, look: patch }))
   const storage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
-  let value
+  let value = null
   try {
     Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
       getItem: () => value, setItem: (_key, saved) => { value = saved },
     } })
-    assert.ok(storeShrooms([row]))
+    library.save(row.name, { patch: look })
+    assert.deepEqual(JSON.parse(value), [row])
     assert.deepEqual(savedShrooms(), [row])
     value = JSON.stringify([null, { name: 'lost' }, { ...row, look: { ...look, fungi: 999 } }, { ...row, look: { ...look, flow: 666 } }])
     assert.deepEqual(savedShrooms(), [row])
+    const damaged = value
+    assert.throws(() => library.remove(row.name))
+    assert.equal(value, damaged)
     value = '{'
     assert.deepEqual(savedShrooms(), [])
     Object.defineProperty(globalThis, 'localStorage', { configurable: true, get() { throw new Error('blocked') } })
-    assert.equal(storeShrooms([row]), false)
+    assert.throws(() => library.save(row.name, { patch: look }))
     assert.deepEqual(savedShrooms(), [])
   } finally {
     if (storage) Object.defineProperty(globalThis, 'localStorage', storage)

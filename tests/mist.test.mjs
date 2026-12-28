@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { m, setup } from './gpu-commands.mjs'
+import { nativeGpu } from './native-gpu.mjs'
+import { globalsLength, m, setup } from './gpu-commands.mjs'
 
 const misty = { realPlume: 1, realVeil: 1 }
 function draw({ device, renderer, output, rig, sim }, s) {
@@ -133,6 +134,8 @@ test('settling mist and its receivers share the sunlight gate and delayed supply
     assert.equal(water.match(gate)?.[0], enabled)
     for (const fog of [false, true]) {
       const plan = p.mist('clear', fog)
+      const place = plan.step('place').compute.module.code
+      assert.equal(place.includes('mistField.rows[i].veil=veil'), fog)
       const settle = plan.step('settle').compute.module.code
       const march = plan.step('march').compute.module.code
       assert.equal(settle.match(gate)?.[0], enabled)
@@ -148,3 +151,62 @@ test('settling mist and its receivers share the sunlight gate and delayed supply
     maps.destroy()
   }
 })
+
+if (process.env.CASCADE_DAWN)
+  test('the veil clears down the sheet before the last water lands', async () => {
+    const { gpu, globals } = nativeGpu()
+    const { GPUBufferUsage: B, GPUMapMode: M } = globals
+    const device = await (await gpu.requestAdapter()).requestDevice()
+    const ctx = setup({ ...m.preset(130), flow: 21.7, pulse: 0, fallDelay: .79 })
+    const { s, sim, renderer, maps, output } = ctx
+    try {
+      const code = `${renderer.p.mist('clear').step('place').compute.module.code}
+        @group(0) @binding(10) var<storage,read_write> rows:array<MistRow,9>;
+        @compute @workgroup_size(1) fn sampleRow(@builtin(global_invocation_id) id:vec3u){
+          let flow=sqrt(max(0.,mistFeed(0.))/10.5);
+          rows[id.x]=mistOutline(MIST_DROP*(1.-f32(id.x)/8.),flow);
+        }`
+      const pipeline = await device.createComputePipelineAsync({
+        layout: 'auto', compute: { module: device.createShaderModule({ code }), entryPoint: 'sampleRow' },
+      })
+      const size = 9 * 48
+      const uniform = device.createBuffer({ size: globalsLength * 4, usage: B.UNIFORM | B.COPY_DST })
+      const buffer = device.createBuffer({ size, usage: B.STORAGE | B.COPY_SRC })
+      const read = device.createBuffer({ size, usage: B.COPY_DST | B.MAP_READ })
+      const group = device.createBindGroup({
+        layout: pipeline.getBindGroupLayout(0),
+        entries: [{ binding: 0, resource: { buffer: uniform } }, { binding: 10, resource: { buffer } }],
+      })
+      async function weights(settings) {
+        ctx.device.log.uniforms.length = 0
+        draw(ctx, settings)
+        device.queue.writeBuffer(uniform, 0, ctx.device.log.uniforms.find(u => u.length === globalsLength))
+        const cmd = device.createCommandEncoder(), pass = cmd.beginComputePass()
+        pass.setPipeline(pipeline)
+        pass.setBindGroup(0, group)
+        pass.dispatchWorkgroups(9)
+        pass.end()
+        cmd.copyBufferToBuffer(buffer, 0, read, 0, size)
+        device.queue.submit([cmd.finish()])
+        await read.mapAsync(M.READ)
+        const data = new Float32Array(read.getMappedRange())
+        const veil = Array.from({ length: 9 }, (_, i) => data[i * 12 + 7])
+        read.unmap()
+        return veil
+      }
+      seconds(sim, s, 1)
+      assert.deepEqual(await weights(s), Array(9).fill(1))
+      const dry = { ...s, flow: 0 }
+      seconds(sim, dry, 3.5)
+      const veil = await weights(dry)
+      assert.ok(veil[0] === 0 && veil[4] < .5 && veil[8] === 1, JSON.stringify(veil))
+      assert.ok(veil.every((q, i) => !i || q >= veil[i - 1]))
+      seconds(sim, dry, 4)
+      assert.deepEqual(await weights(dry), Array(9).fill(0))
+    } finally {
+      renderer.destroy()
+      output.destroy()
+      maps.destroy()
+      device.destroy()
+    }
+  })

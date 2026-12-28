@@ -115,6 +115,9 @@ export function jetSection(s: Settings, u: number, feed=riverFlow(s)) {
   const width = outlet(s)
   const unitFlow = feed / width
   const distance = jetReach(s,feed) * (1-.48*Math.sqrt(s.freeze/100)) * (1.48+.75*Math.sqrt(feed/10.5))
+  // Horizontal speed is distance / flight time. The drop grows as LIP * u², so vertical
+  // speed is 2 * LIP * u / flight time. Dividing discharge per metre of lip by the
+  // combined speed gives the liquid thickness before air is added.
   const speed = Math.hypot(distance,2*LIP*u) / fallTime(s)
   const depth = unitFlow / speed
   const air = 2 * spread(s) * LIP * u * u

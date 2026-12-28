@@ -56,7 +56,7 @@ export class TourIntro extends LitElement {
   protected override render() {
     const { intro } = this
     return html`<details ?open=${this.open} @toggle=${(e: Event) => { this.open = (e.currentTarget as HTMLDetailsElement).open }}>
-      <summary aria-label=${`Title style: ${titleStyles[intro.style].name}`}>Style · <strong>${titleStyles[intro.style].name}</strong></summary>
+      <summary aria-label=${`Title style: ${titleStyles[intro.style].name}`}>Style<span> · <strong>${titleStyles[intro.style].name}</strong></span></summary>
       ${this.open ? html`
         <button class="preview" type="button" ?disabled=${!intro.text}
           @click=${() => emit(this, 'show-intro', intro)}>${icon('eye', 15)}Show now</button>

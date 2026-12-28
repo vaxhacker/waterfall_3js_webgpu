@@ -158,6 +158,9 @@ async function phoneScenario(page, url, begin) {
     await gesture('touchStart', 35)
     await gesture('touchMove', 60)
     await gesture('touchMove', 85)
+    // Finish the pinch with the fingers at rest. A fast lift can make
+    // Chrome swallow the next tap even on a plain button.
+    await page.waitForTimeout(100)
     await gesture('touchEnd', 0)
     const result = await app.evaluate(({ lab }) => [lab.camera.radius, lab.pointers.size])
     assert.ok(result[0] < start.orbit, 'Pinching out moves the lens closer')

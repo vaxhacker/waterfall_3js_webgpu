@@ -68,27 +68,3 @@ export function varyShrooms(s: ShroomLook, page: ShroomPage, random = Math.rando
 export interface SavedShrooms { name: string, look: ShroomLook }
 export const storageKey = 'cascade.shroomz.looks.v1'
 export const nameLimit = 32
-
-/** A stored look is data, never an unrestricted patch to the scene. */
-export function savedShrooms(): SavedShrooms[] {
-  try {
-    const rows: unknown = JSON.parse(localStorage.getItem(storageKey) ?? '[]')
-    if (!Array.isArray(rows)) return []
-    const saved: SavedShrooms[] = []
-    for (const row of rows) {
-      if (typeof row?.name !== 'string' || !row.name.trim() || row.name.length > nameLimit) continue
-      const { name, look } = row
-      if (!mushrooms.includes(look?.mushroom)) continue
-      if (!shroomSliders.every(key => Number.isFinite(look[key]) && look[key] >= controls[key][1] && look[key] <= controls[key][2])) continue
-      saved.push({ name, look: shroomSnapshot(look) })
-    }
-    return saved
-  } catch { return [] }
-}
-
-export function storeShrooms(saved: SavedShrooms[]) {
-  try {
-    localStorage.setItem(storageKey, JSON.stringify(saved))
-    return true
-  } catch { return false }
-}

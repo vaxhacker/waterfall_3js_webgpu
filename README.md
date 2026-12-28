@@ -18,7 +18,7 @@
 
 Use a browser with WebGPU and hardware acceleration. On a [compatible phone or tablet](docs/GUIDE.md#play-on-a-phone-or-tablet), pinch to zoom. Small touch screens start with lighter textures. Sound starts off. Some scenes use lightning, flashing patterns or fast camera moves.
 
-## Try WaterfallSim 1.18.0
+## Try WaterfallSim 1.19.0
 
 Make a button that turns up the waterfall. Open [Hidden Sanctuary](https://thewaterfall.co/#p=cwmo43), choose **Apps → WaterfallLISP**, paste this line and press **Enter**.
 
@@ -40,20 +40,22 @@ Try `(embed "Mixer")` to put a working mixer in the answer. Type `(open "Mixer")
 
 | Try next | Where to start |
 | --- | --- |
+| Collect your controls | In [Explorer](docs/PARAMETERS.md), choose **My folders → New folder**. Use **Add settings** to put Flow rate and Mist density side by side. |
+| Trace a drop | Open **Apps → Educational → Encascada**, then choose [Calculator](docs/WATERFALL-CALCULATOR.md) next to **Options**. Choose **Free overfall** and move **Distance below the lip** to see how fast the water falls. |
 | Move mist and wind together | In **Apps → Rhythm → [Octopus](docs/GUIDE.md#move-several-controls-with-octopus)**, add **Mist density** and **Crosswind**. Select ring **2**, press **Reverse** and turn **Octopus input**. |
 | Make room for the beat | With a rhythm playing, open **Apps → Sound → BEAT DEVIL**. Choose **Sun** to dip another strip with each hit, **Mars** for a double dip or **Salt** to turn it off. |
 | Record a flight | In [PATHFINDER](docs/PATHFINDER.md), press **R**, fly past the falls, press **R** again and choose **Play**. |
-| Try a controller | Open [KEYBINDINGZZZZZ](docs/CONTROLLERS.md) in **Apps → System**. Use **Test** to check the sticks without moving the camera. |
+| Try a controller | Open [KEYBINDINGZ](docs/CONTROLLERS.md) in **Apps → System**. Use **Test** to check the sticks without moving the camera. |
 | Watch a spring thaw | In **Explorer → Fluid → Pool & shoreline**, set **Seasonal runoff** to 100% and **Year length** to 60 seconds. [Follow the water through a full year](docs/GUIDE.md#run-a-seasonal-catchment). |
 | Give a channel a rhythm | In [Channel mixer](docs/audio/EFFECT-CHAINS.md), add **TURBULENCE** to a strip and click the 16 steps. Try **Bitcrusher** before and after it. |
 | Follow the falls | In **Sens0R → Water pickup**, switch off **Mix volume** and leave **Water tone** on. Fly away from the falls and listen for the change in tone. |
 | Set an exact modulation depth | Open an LFO or sidechain control. Click the digits to type a percentage. Use **Map range** to set the limits. |
 | Design a river | In [Explorer → World](docs/WATERWAY.md), add a room or pool, then set the channel and entrance independently. [Follow the Water](https://thewaterfall.co/#t=14rfqxo) takes you through six scenes. |
 | Place a microphone | Open [Field Recorder](docs/FIELD-RECORDER.md), choose **Glass rain** and open **Microphones**. Aim a stand and watch the four pickup bars change. |
-| Mix two scenes | Press **/** to open A/B mix. Press **L** for Channel mixer. Select **A** or **B** to edit either scene while the picture keeps playing. |
+| Mix two scenes | Press **/** to open A/B mix. Press **M** for Channel mixer. Select **A** or **B** to edit either scene while the picture keeps playing. |
 | Try a video transition | In Tour Editor, click a saved video exit. Choose a TOASTER wipe and press **Preview** to see how it fits the cue before applying it. |
 
-[What changed in 1.18.0](docs/release/CHANGES.md) · [Run locally](#run-locally) · [Inside the engine](#inside-the-engine)
+[What changed in 1.19.0](docs/release/CHANGES.md) · [Run locally](#run-locally) · [Inside the engine](#inside-the-engine)
 
 **Running on a smaller GPU?** Try [Detail 30](https://thewaterfall.co/?lite=detail) for high-detail water at a lower render resolution, [Laptop](https://thewaterfall.co/?lite=1) for a lighter scene or [Ultra light](https://thewaterfall.co/?lite=ultra) for the smallest budget. These links affect this visit. Use [Performance](docs/GUIDE.md#device-limits) to keep a profile across scenes and tours.
 
@@ -143,7 +145,7 @@ Open **Apps → Waterfall Designer**. Try **Profile → Corkscrew**, then change
 
 Shape the receiving pool in **Explorer → Fluid → Pool & shoreline**. To calm the surface without turning down the falls, lower **Surface swell** here and **Impact impulse** under **Hydrodynamics**.
 
-Look up a waterfall or a lava flow in **Apps → [Encascada](docs/ENCASCADA.md)**. Its 146 articles cover 98 real falls, how waterfalls form and work, and magma and lava. Drag the notch under Niagara until the cap breaks, or lower the sun until a bow stands in the spray. Then load the matching scene.
+Look up a waterfall or a lava flow in **Apps → [Encascada](docs/ENCASCADA.md)**. Its 157 articles cover 98 real falls, the rivers that feed them, how waterfalls form and work, and magma and lava. Drag the notch under Niagara until the cap breaks, or lower the sun until a bow stands in the spray. Then load the matching scene.
 
 Rate scenes with one to five stars for the picture, water, camera, sound and more, beside a scene in the library. Rate the apps the same way, beside an app in the **Apps** menu. **Export ratings** copies everything as JSON.
 
@@ -212,7 +214,7 @@ Open **Macros** beside **Tours** or press **K**. In Hidden Sanctuary, raise **Di
 
 [![Source strips in the mixer, two returns and the pinned Master](docs/studio/mixer-25.png)](https://thewaterfall.co/#t=1vpbx2w)
 
-Press **L** for **Mixer** and switch on **Audio** on Master. Select a channel name. Its instrument, linked strip and effects appear in order, with a stereo meter on each header. The same strip follows the instrument in Apps. **Source** restores or silences the generator levels. **Mute** cuts the channel and both sends while keeping the levels. **Solo** isolates a playing channel.
+Press **M** for **Mixer** and switch on **Audio** on Master. Select a channel name. Its instrument, linked strip and effects appear in order, with a stereo meter on each header. The same strip follows the instrument in Apps. **Source** restores or silences the generator levels. **Mute** cuts the channel and both sends while keeping the levels. **Solo** isolates a playing channel.
 
 | [Brïn Éo](https://thewaterfall.co/#p=1o6vsp8) | [Dub at Low Water](https://thewaterfall.co/#t=1vpbx2w) |
 | --- | --- |
@@ -248,7 +250,7 @@ In **Apps → Chroma Flow**, release [dye in the river](docs/DYE.md). A material
 
 [The Last Bend](https://thewaterfall.co/#p=dx9o7b) → [Clear Over the Lip](https://thewaterfall.co/#p=p4ul1e) → [In the White Room](https://thewaterfall.co/#p=1ca8sav) → [The Downstream Side](https://thewaterfall.co/#p=fhmmmj)
 
-In **Fluid → Upstream river**, link the river to the fall or set its current independently. Under **Whitewater**, lower the aeration to see through the crest. Bring it back up and watch the strands separate into foam. **M** opens the equations behind the motion. **P** samples the image and the surface beneath the pointer.
+In **Fluid → Upstream river**, link the river to the fall or set its current independently. Under **Whitewater**, lower the aeration to see through the crest. Bring it back up and watch the strands separate into foam. **Shift+M** opens the equations behind the motion. **P** samples the image and the surface beneath the pointer.
 
 ## Pick a world
 
@@ -308,6 +310,8 @@ npm run play
 Open [127.0.0.1:5173](http://127.0.0.1:5173/). For the self-contained edition, run `npm run build` and open `dist/offline.html` in a WebGPU browser. No remote asset service or sign-in is required. The public build checks for updates while visible. **?** shows the running version.
 
 Some browsers can lose track of the current History when you reload a local file. Look in [Earlier sessions](docs/HISTORY.md#earlier-sessions) for your edits. To keep a separate copy, [export the scene](docs/GUIDE.md#save-and-remix) before reloading.
+
+To tune the simulator, edit the [JSON configuration](src/sim/config/README.md). Change the starting flow in `water.json` or adjust spray for Hidden Sanctuary in `scenes.json`. See [Apps configuration](src/ui/config/README.md) to edit app names, search words, menu order and slider groups.
 
 ## Inside the engine
 

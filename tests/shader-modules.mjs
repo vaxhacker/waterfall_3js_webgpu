@@ -1,5 +1,7 @@
 import { mkdir, writeFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
+import { build } from 'esbuild'
+import { shaderText } from '../build/shader-text.mjs'
 import { deviceForAudit, m } from './gpu-commands.mjs'
 
 // The layout, source and compiler checks read the same descriptors. Build
@@ -60,6 +62,39 @@ function collect(expanded) {
   return { modules: [...modules.values()], pipelines, made }
 }
 
+// Build the actual monitor constructors with the shipping WGSL loader. The
+// canvas and scene are unnecessary until the first draw. Different entry
+// points and override constants need independent pipeline validation.
+export async function instrumentDisplays() {
+  const sources = [
+    'christmas/monitor', 'deer-monitor', 'glass-monitor', 'loupe', 'moonfall-monitor',
+    'moss-monitor', 'mud-monitor', 'palm-monitor', 'poppy-monitor', 'redwood-monitor',
+    'scene-monitor', 'shroom-monitor', 'sky-monitor', 'tank-monitor', 'video-monitor',
+  ]
+  const { outputFiles } = await build({
+    stdin: {
+      contents: sources.map(name => `export * from './src/gpu/${name}'`).join('\n'),
+      resolveDir: process.cwd(),
+    },
+    bundle: true, write: false, format: 'esm', platform: 'node', target: 'es2022',
+    plugins: [shaderText],
+    loader: { '.bin': 'binary', '.webp': 'empty' },
+  })
+  const classes = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
+  const choices = {
+    DeerMonitor: [{ outlined: false }, { outlined: true }],
+    RedwoodMonitor: [{ redwood: 'foot' }, { redwood: 'whole' }],
+    VideoMonitor: ['wide', 'source'],
+  }
+  const displays = []
+  for (const [name, Monitor] of Object.entries(classes)) {
+    if (!name.endsWith('Monitor')) continue
+    for (const shot of choices[name] ?? [{}]) displays.push(new Monitor({}, shot).display)
+  }
+  if (displays.length !== sources.length + 3) throw Error('Incomplete monitor pipeline inventory')
+  return displays
+}
+
 // Run in the browser under test. A validation error alone can omit the
 // line that failed, so ask the module for the compiler's diagnostics too.
 async function check(modules) {
@@ -76,7 +111,15 @@ async function check(modules) {
     for (const [i, spec] of modules.entries()) {
       status.textContent = `Checking ${i + 1} of ${modules.length} · ${spec.label}`
       device.pushErrorScope('validation')
-      const info = await device.createShaderModule(spec).getCompilationInfo()
+      const module = device.createShaderModule(spec)
+      const info = await module.getCompilationInfo()
+      if (spec.display && !info.messages.some(message => message.type === 'error')) {
+        device.createRenderPipeline({
+          label: spec.label, layout: 'auto',
+          vertex: { module, entryPoint: 'vertex' },
+          fragment: { module, ...spec.display, targets: [{ format: 'bgra8unorm' }] },
+        })
+      }
       const error = await device.popErrorScope()
       if (lost) throw Error(lost.message || 'WebGPU device lost.')
       const lines = info.messages.filter(m => m.type === 'error').map(m => `${m.lineNum}:${m.linePos} ${m.message}`)
@@ -96,7 +139,12 @@ async function check(modules) {
 
 // Write a self-contained check for a stock browser, without a test driver.
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const { modules } = everyModule(true)
+  const modules = [...everyModule(true).modules]
+  const device = { createShaderModule: spec => spec }
+  for (const display of await instrumentDisplays()) {
+    const { module, entryPoint, constants } = display.descriptor(device, 'bgra8unorm').fragment
+    modules.push({ ...module, display: { entryPoint, constants } })
+  }
   const data = JSON.stringify(modules).replaceAll('<', '\\u003c')
   const file = '.cache/shaders.html'
   await mkdir('.cache', { recursive: true })
