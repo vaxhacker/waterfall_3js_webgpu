@@ -1,5 +1,5 @@
 import { appTitles } from '../app-titles'
-import { html, LitElement, nothing, svg } from 'lit'
+import { html, LitElement, nothing } from 'lit'
 import { gluePresets } from '../sim/glue-design'
 import { detectorLanes, firstSceneLane, isPictureLane, sensorLabel } from '../sim/scene-signals'
 import type { Sidechain } from '../sim/sidechain'
@@ -9,27 +9,17 @@ import { SettingsPanel, emit } from './fields'
 import { foundation } from './foundation'
 import {deviceKeys, localPatch, trackName, type TrackId} from '../sim/insert-design'
 import { VisibleMeter } from './visible-meter'
+import { needleScale } from './needle-gauge'
 import './device-strip'
 import './chain-lane'
 import styles from './styles/compressor.css'
 import meterStyles from './styles/gain-reduction.css'
 
-// Place ticks along the dial and the needle tip on the same elliptical arc.
-const pivot = 84
-function point(db: number, offset = 0) {
-  // The needle travels in log(1 + reduction), so zero is finite. Half the angular
-  // sweep is at ln(1 + d) = ln(37)/2, or d ≈ 5.08 dB. Small reductions get most of
-  // the room on the dial.
-  const a = 1.18 * (1 - (2 * Math.log1p(Math.min(36, db))) / Math.log(37))
-  return [118 + (96 + offset) * Math.sin(a), pivot - (53 + offset) * Math.cos(a)] as const
-}
-const scale = (from: number, to: number) => `M${point(from)} A96 53 0 0 1 ${point(to)}`
-const marks = [0, 1, 2, 4, 8, 12, 20, 36].map((db) => {
-  const [x, y] = point(db, 13)
-  return svg`
-    <path d=${`M${point(db)} L${point(db, -6)}`}/>
-    <text x=${x} y=${y + 3}>${db}</text>
-  `
+const scale = needleScale({
+  width: 236, height: 92, pivot: 84, radius: 96, radiusY: 53,
+  marks: [36, 20, 12, 8, 4, 2, 1, 0], warning: [36, 12],
+  // Half travel at ln(1 + d) = ln(37)/2, or about 5.08 dB of reduction.
+  angle: db => 1.18 * (1 - 2 * Math.log1p(db) / Math.log(37)),
 })
 
 // A compressed scale keeps the first two decibels legible alongside the
@@ -58,17 +48,9 @@ class GlueGauge extends LitElement {
       : meter.state === 'unavailable' ? 'AudioWorklet unavailable · dry'
       : meter.state === 'waiting' ? 'Waiting for input · dry'
       : `Key ${input} dB · Match +${meter.match.toFixed(1)} dB`
-    return html`<svg viewBox="0 0 236 92" role="meter" aria-label=${trackName(this.track)+' gain reduction'}
-      aria-valuemin="0" aria-valuemax="36" aria-valuenow=${db} aria-valuetext=${db + ' dB'}
-      data-tip="Gain reduction before makeup and dry blend. Small changes move the needle farther.">
-      <path class="arc" d=${scale(36, 0)} opacity=".67" />
-      <path class="deep" d=${scale(36, 12)} />
-      ${marks}
-      <text x="118" y="54" class="caption">REDUCTION</text>
-      <text x="118" y="66" class="unit">dB</text>
-      <path d=${`M118 ${pivot} L${point(gr, -3)}`} class="needle" />
-      <circle cx="118" cy=${pivot} r="4" />
-    </svg>
+    return html`<needle-gauge .scale=${scale} .value=${gr} .label=${trackName(this.track) + ' gain reduction'}
+      .text=${db + ' dB'} caption="REDUCTION" detail="dB"
+      data-tip="Gain reduction before makeup and dry blend. Small changes move the needle farther."></needle-gauge>
     <output><b>${db} dB reduction</b><small>${state}</small></output>`
   }
 }

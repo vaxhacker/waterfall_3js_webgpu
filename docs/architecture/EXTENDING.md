@@ -77,6 +77,13 @@ Things to know:
 - Draw meters through [`VisibleMeter`](../../src/ui/visible-meter.ts). It stops while the window is folded, covered or hidden.
 - Import `emit` from [events.ts](../../src/ui/events.ts), not from `fields`, which brings the whole settings catalog.
 
+### Reusing meters
+
+The panel owns the audio reader, smoothing and refresh schedule. Pass the latest reading to either element as `.value` and give it a `label`. Each exposes one accessible meter. Use `.text` for an exact reading such as `−∞ dBFS` when the drawing stops at the bottom of its scale.
+
+- Import [`level-gauge`](../../src/ui/level-gauge.ts) for a bar. For example, `<level-gauge label="Input" min="-60" max="6" unit="dBFS" .value=${db} .marker=${peak}></level-gauge>`. Add `vertical` and `.marks` for a printed scale. The marker and marks use the same units as the reading. Set `--gauge-color` or supply a gradient in `--gauge-fill`.
+- Import [`needleScale`](../../src/ui/needle-gauge.ts) to register `needle-gauge` and create a calibration once at module scope. Pass `.scale` to each face that shares it. List marks from left to right. The optional `angle` function maps a reading to radians clockwise from vertical for both the ticks and the pointer. See [Tape](../../src/ui/tape-meters.ts) for paired VU meters with peak lamps and [Limiter](../../src/ui/limiter-gauge.ts) for a reversed logarithmic dial with a digital readout.
+
 ### Keyboard and gamepad input
 
 The [input dispatcher](../../src/controls/input-dispatcher.ts) owns the page listeners and chooses one gamepad adapter per frame. The [focus and conflict rules](../CONTROLLERS.md#which-control-receives-a-press) apply to every window, including embedded versions of apps.

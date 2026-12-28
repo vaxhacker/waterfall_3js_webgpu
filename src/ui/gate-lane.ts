@@ -1,14 +1,18 @@
-/** The sound of the last seconds as running water, with the line of Gate laid
- * across it. Drag the line up or down. At the right stands the gate itself. */
 import { inputDispatcher } from '../controls/input-dispatcher'
 import { html, type PropertyValues } from 'lit'
 import { gate } from '../sim/gate-design'
 import { InsertPad } from './insert-pad'
+import './level-gauge'
+import type { LevelGauge } from './level-gauge'
+import { requiredElements } from './required-element'
 import { clamp, tenth } from './motion-pad'
 import style from './styles/gate-lane.css'
 
 const [, lowest, highest] = gate.controls.audioGateThreshold
-const count = 320, column = 3, boardWidth = 58, edge = 12
+const count = 320, column = 3, edge = 12
+const gainMarks = [0, -10, -20, -30, -40, -50, -60, -70, -80]
+const phosphor = '#a3ffcc'
+const amber = '#ffcc72'
 /** Height of a level in dB, from the top. */
 const heightOf = (db: number, h: number) => edge + (highest - db) / (highest - lowest) * (h - 2 * edge)
 
@@ -26,11 +30,17 @@ export class GateLane extends InsertPad {
   private next = 0
   private filled = 0
   private readonly reduced = matchMedia('(prefers-reduced-motion: reduce)')
-  /** How far the board is up, 0 to 1. */
+  private gauge!: LevelGauge
+  /** Smoothed gain in the original indicator's square-root scale. */
   private lift = 1
 
   private source: Float32Array | undefined
   private get field() { return this.keys.audioGateThreshold }
+
+  protected override firstUpdated() {
+    super.firstUpdated()
+    this.gauge = requiredElements(this.renderRoot)<LevelGauge>('level-gauge')
+  }
 
   private resetTrace(source?: Float32Array) {
     this.source = source
@@ -64,56 +74,45 @@ export class GateLane extends InsertPad {
     else this.lift = 1
     this.tell(values ? values[2]! > 0 : undefined)
 
-    const edgeX = 33, lane = w - boardWidth, span = lane - edgeX
-    const s = this.shown, threshold = s[this.field], y = heightOf(threshold, h)
+    const s = this.shown, k = this.keys, threshold = s[this.field]
+    // Keep the original lift response and undo its compression for the dB scale.
+    this.gauge.value = tenth(Math.max(lowest, 40 * Math.log10(this.lift)))
+    this.gauge.marker = s[k.audioGateFloor]
+    this.gauge.label = values ? 'Gate gain' : 'Gate gain preview'
+    const edgeX = 34, lane = w - 10, span = lane - edgeX
+    const y = heightOf(threshold, h)
     const shut = heightOf(Math.max(lowest, threshold - 4), h)
     c.clearRect(0, 0, w, h)
-    c.font = '10px ui-monospace, monospace'
-    c.textBaseline = 'middle'
-    c.textAlign = 'right'
-    for (let db = 0; db >= lowest; db -= 5) {
-      const row = Math.round(heightOf(db, h))
-      c.fillStyle = db % 20 ? '#90e1c314' : '#90e1c341'
-      c.fillRect(edgeX, row, span, 1)
-      if (db % 20 === 0) {
-        c.fillStyle = '#b6d9c9'
-        c.fillText(String(db), edgeX - 6, row)
-      }
-    }
-    c.fillStyle = '#90e1c327'
-    for (let i = 0; i <= 10; i++) c.fillRect(edgeX + Math.round(span * i / 10), edge, 1, h - edge * 2)
-    c.fillStyle = '#f2b55725'
-    c.fillRect(edgeX, y, span, shut - y)
+    this.graticule(c, edgeX, span, h)
     c.save()
     c.beginPath()
-    c.rect(edgeX, edge - 2, span, h - edge * 2 + 4)
+    c.rect(edgeX, edge - 3, span, h - edge * 2 + 6)
     c.clip()
+    c.lineJoin = 'round'
+    c.lineCap = 'round'
+    c.beginPath()
     if (values) {
       const still = this.reduced.matches
       const points = Math.min(still ? count : this.filled, Math.ceil(span / column))
-      c.beginPath()
       for (let i = 0; i < points; i++) {
         const at = (this.next - 1 - (still ? 0 : i) + count) % count
         const x = lane - (i + 1) * column
         const top = heightOf(this.levels[at]!, h)
-        c.fillStyle = this.opens[at] ? '#45cba386' : '#70998e69'
+        c.fillStyle = this.opens[at] ? '#40babb83' : '#6a928d62'
         c.fillRect(x, top, column, h - edge - top)
-        c.fillStyle = this.opens[at] ? '#8affd6' : '#a6bdb7'
+        c.fillStyle = this.opens[at] ? '#7becee' : '#a6bdb7'
         c.fillRect(x, top, column, 2)
         c.lineTo(x + column / 2, heightOf(this.gains[at]!, h))
       }
-      c.strokeStyle = '#ff986b'
-      c.lineWidth = 2
-      c.stroke()
+      this.trace(c)
     } else {
       // Show the gain response to one opening followed by hold and release.
       // Match the kernel's exponential time constants. No invented input history.
-      const k = this.keys, attack = s[k.audioGateAttack], hold = s[k.audioGateHold]
+      const attack = s[k.audioGateAttack], hold = s[k.audioGateHold]
       const release = s[k.audioGateRelease], floor = s[k.audioGateFloor]
       const base = floor <= lowest ? 0 : 10 ** (floor / 20)
       const duration = attack + hold + release * 2
       const peak = 1 - (1 - base) * Math.exp(-3 * (attack + hold) / attack)
-      c.beginPath()
       for (let i = 0; i <= span; i++) {
         const ms = duration * (i / span - .06) / .92
         const gain = ms < 0 ? base : ms < attack + hold
@@ -121,49 +120,98 @@ export class GateLane extends InsertPad {
           : base + (peak - base) * Math.exp(-3 * (ms - attack - hold) / release)
         c.lineTo(edgeX + i, heightOf(20 * Math.log10(Math.max(.0001, gain)), h))
       }
-      c.lineWidth = 2
-      c.strokeStyle = '#ff986b'
+      this.trace(c)
+      const wash = c.createLinearGradient(0, edge, 0, h - edge)
+      wash.addColorStop(0, '#7affbb43')
+      wash.addColorStop(.55, '#2be6b61a')
+      wash.addColorStop(1, '#1fcbb403')
+      c.lineTo(lane, h - edge)
+      c.lineTo(edgeX, h - edge)
+      c.closePath()
+      c.fillStyle = wash
+      c.fill()
+      // The break in the envelope marks the start of release. It still
+      // lines up when an extreme Hold leaves only a few pixels of decay.
+      const x = edgeX + span * (.06 + .92 * (attack + hold) / duration)
+      const top = heightOf(20 * Math.log10(peak), h)
+      c.fillStyle = '#96fac467'
+      for (let i = top; i < h - edge; i += 5) c.fillRect(Math.round(x), i, 1, 2)
+      c.fillStyle = '#09241e'
+      c.strokeStyle = phosphor
+      c.lineWidth = 1.5
+      c.beginPath()
+      c.arc(x, top, 3, 0, 2 * Math.PI)
+      c.fill()
       c.stroke()
     }
     c.restore()
-    this.board(c, lane, w, h)
-    c.fillStyle = '#eeb362'
-    for (let i = edgeX; i < lane - 3; i += 7) c.fillRect(i, shut, 3, 1)
-    c.fillStyle = '#ffd27a'
-    c.fillRect(edgeX, y - 1, span, 2)
-    c.beginPath()
-    const mid = edgeX + span / 2
-    c.roundRect(mid - 32, y - 10, 64, 20, 4)
-    c.fill()
-    c.fillStyle = '#172821'
-    c.textAlign = 'center'
-    c.font = 'bold 11px ui-monospace, monospace'
-    c.fillText(threshold.toFixed(1) + ' dB', mid, y + .5)
+    this.cursor(c, edgeX, span, y, shut, threshold)
     this.readout(values
       ? 'Detector ' + values[0]!.toFixed(1) + ' dB   /   Gain ' + values[1]!.toFixed(1) + ' dB'
+      : w >= 520 ? 'Gain preview   /   Attack ' + tenth(s[k.audioGateAttack]) + ' ms   ·   Hold ' + Math.round(s[k.audioGateHold]) +
+        ' ms   ·   Release ' + Math.round(s[k.audioGateRelease]) + ' ms'
       : 'Gain preview   /   Attack · Hold · Release')
   }
-  /** Two posts and a red board that slides between them. */
-  private board(c: CanvasRenderingContext2D, x: number, w: number, h: number) {
-    const post = 9, left = x + 6, wide = w - left - 6, inside = wide - 2 * post
-    c.fillStyle = '#58c9b4'
-    c.globalAlpha = .85 * this.lift
-    c.fillRect(left + post, 8, inside, h - 10)
-    c.globalAlpha = 1
-    const tall = h - 14, y = 8 - tall * .86 * this.lift
-    c.save()
+
+  private graticule(c: CanvasRenderingContext2D, x: number, span: number, h: number) {
+    c.font = '10px ui-monospace, monospace'
+    c.textBaseline = 'middle'
+    c.textAlign = 'right'
+    for (let db = 0; db >= lowest; db -= 5) {
+      const row = Math.round(heightOf(db, h))
+      const major = db % 20 === 0
+      c.fillStyle = major ? '#9ae4c23b' : '#9ae4c212'
+      c.fillRect(x, row, span, 1)
+      c.fillStyle = major ? '#c0decc' : '#68897b'
+      c.fillRect(x - (major ? 4 : 2), row, major ? 4 : 2, 1)
+      if (major) c.fillText(String(db), x - 7, row + .5)
+    }
+    // Fine edge divisions and a dotted centre rule, like a scope reticle.
+    const fine = span > 300 ? 5 : 2
+    for (let i = 0; i <= 10 * fine; i++) {
+      const at = x + Math.round(span * i / (10 * fine))
+      if (!(i % fine)) {
+        c.fillStyle = '#90e1c326'
+        c.fillRect(at, edge, 1, h - edge * 2)
+      }
+      c.fillStyle = '#aadfc77a'
+      c.fillRect(at, edge, 1, 3)
+      c.fillRect(at, h - edge - 2, 1, 3)
+      c.fillRect(at, Math.round(h / 2) - 1, 1, 3)
+    }
+  }
+
+  private trace(c: CanvasRenderingContext2D) {
+    c.strokeStyle = '#37ef9240'
+    c.lineWidth = 5
+    c.stroke()
+    c.strokeStyle = phosphor
+    c.lineWidth = 1.7
+    c.stroke()
+  }
+
+  private cursor(c: CanvasRenderingContext2D, x: number, span: number, y: number, shut: number, threshold: number) {
+    c.fillStyle = '#f2b5572b'
+    c.fillRect(x, y, span, shut - y)
+    c.fillStyle = amber
+    for (let i = x; i < x + span - 3; i += 7) c.fillRect(i, Math.round(shut), 3, 1)
+    c.fillRect(x, y - 1, span, 2)
+    const mid = Math.round(x + span / 2)
+    c.fillStyle = '#161f19'
+    c.strokeStyle = amber
+    c.lineWidth = 1
     c.beginPath()
-    c.rect(left + post, 4, inside, h - 6)
-    c.clip()
-    c.fillStyle = '#b8543a'
-    c.fillRect(left + post, y, inside, tall)
-    c.fillStyle = '#7d3223'
-    for (let n = 1; n < 5; n++) c.fillRect(left + post, y + tall * n / 5 - 1, inside, 2)
-    c.fillRect(left + post, y + tall - 5, inside, 5)
-    c.restore()
-    c.fillStyle = '#a9bdb7'
-    for (const side of [left, left + wide - post]) c.fillRect(side, 3, post, h - 5)
-    c.fillRect(left - 3, 2, wide + 6, 6)
+    c.roundRect(mid - 40.5, Math.round(y) - 10.5, 81, 21, 3)
+    c.fill()
+    c.stroke()
+    c.fillStyle = '#ffda93'
+    c.textAlign = 'center'
+    c.font = 'bold 12px ui-monospace, monospace'
+    c.fillText(threshold.toFixed(1) + ' dB', mid, y + .5)
+    for (const sign of [-1, 1]) {
+      c.fillRect(mid + sign * 33, y - 4, 1, 8)
+      c.fillRect(mid + sign * 36, y - 3, 1, 6)
+    }
   }
 
   protected override drag(_x: number, y: number, _w: number, h: number) {
@@ -189,7 +237,11 @@ export class GateLane extends InsertPad {
         aria-description=${this.help} data-tip=${this.help}
         @pointerdown=${this.start} @pointermove=${this.move} @pointerup=${this.stop}
         @pointercancel=${this.stop} @lostpointercapture=${this.stop} @keydown=${inputDispatcher.focused(this.key)}></canvas>
-      <span></span>`
+      <span></span>
+      <aside data-tip="Gain in dB. The amber stop marks Floor. Preview shows the fully open gate.">
+        <level-gauge vertical label="Gate gain preview" unit="dB" .min=${lowest} .max=${highest} .marks=${gainMarks}></level-gauge>
+        <b>Gain <small>dB</small></b>
+      </aside>`
   }
 }
 customElements.define('gate-lane', GateLane)

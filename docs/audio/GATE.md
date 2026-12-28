@@ -2,7 +2,11 @@
 
 Lets a sound through while it is loud, and closes when it gets quiet. Open **Mixer**, select an instrument, a return or Master, then choose **Add effect → Gate**. It works alone or together with any other effect, in any order.
 
-The picture shows the sound of the last seconds. Drag the yellow line: whatever rises above it opens the gate. Water that got through is bright, water that was held back is dull.
+Drag the amber line to set **Threshold**. The gate opens when the detector rises above it. The dotted line sits 4 dB lower and shows where the gate starts counting down its hold time. The orange cap identifies the Threshold knob. Its white stripe shows the setting.
+
+While sound plays, the bars show the detector level. Bright bars show when the gate was open. The mint trace shows how much gain the gate applied. Read the current gain on the right, where 0 dB means the signal passes at full strength. The short amber line on that meter marks **Floor**.
+
+With playback stopped, **Gain preview** shows one opening, hold and release using the current settings. The small circle marks the start of the release.
 
 | Sound | Made for |
 | --- | --- |

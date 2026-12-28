@@ -61,11 +61,11 @@ path { vector-effect: non-scaling-stroke; }
 }
 .level + .level { color: var(--aqua); }
 .level b { font-weight: 500; text-align: right; }
-.level i {
-  min-width: 0;
+.level level-gauge {
   height: 7px;
-  background: linear-gradient(to right, currentColor var(--peak), #a6c2db30 var(--peak));
-  mask: repeating-linear-gradient(to right, black 0 3px, transparent 3px 4px);
+  --gauge-color: currentColor;
+  --gauge-bed: #a6c2db30;
+  --gauge-pitch: 4px;
 }
 @container (width < 307px) {
   .levels { grid-template-columns: 1fr; gap: 3px; }

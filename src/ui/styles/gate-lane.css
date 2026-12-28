@@ -1,23 +1,72 @@
 :host {
+  --register: clamp(54px, 8%, 70px);
+  --caption: 25px;
   height: 193px;
-  border: 3px solid #111a16;
+  border: 3px solid #0d1513;
   border-radius: 7px;
   background: repeating-linear-gradient(0deg, transparent 0 2px, #0002 2px 3px),
-    radial-gradient(ellipse at 47% 50%, #173632, #091c1b 85%);
+    radial-gradient(ellipse at 46% 44%, #183b32, #081a19 86%);
   box-shadow: inset 0 3px 12px #010908, 0 1px #ffffff54, 0 -1px #0e1513;
 }
-canvas, canvas:active { cursor: ns-resize; height: calc(100% - 25px); }
-span {
+canvas, canvas:active {
+  cursor: ns-resize;
+  width: calc(100% - var(--register));
+  height: calc(100% - var(--caption));
+}
+aside {
+  position: absolute;
+  inset: 0 0 0 auto;
+  box-sizing: border-box;
+  width: var(--register);
+  border-left: 1px solid #45665a;
+  background: linear-gradient(90deg, #0b1714, #152b25 62%, #0c1c18);
+  box-shadow: inset 0 2px 6px #010b0a;
+}
+level-gauge {
+  position: absolute;
+  inset: 6px 10px calc(var(--caption) + 6px) 6px;
+  width: auto;
+  height: auto;
+  --gauge-fill: linear-gradient(to top, #248773, #5ce6ad 68%, #bcffcf);
+  --gauge-marker: #ffcc72;
+  --gauge-bed: #254138;
+}
+level-gauge::part(rail) {
+  box-shadow: 0 0 0 2px #071611, 0 0 0 3px #395047, 0 1px 6px 2px #0009;
+}
+span, aside b {
+  position: absolute;
+  inset: auto 0 0;
+  box-sizing: border-box;
+  height: var(--caption);
+  display: flex;
+  align-items: center;
+  justify-content: center;
   color: #e9edd4;
   background: #0a1616;
   border-top: 1px solid #538370;
   white-space: pre-wrap;
-  font: 600 clamp(10px, 2cqi, 12px)/14px ui-monospace, monospace;
-  padding: 5px 0;
+  font: 600 clamp(10px, 1.8cqi, 12px)/14px ui-monospace, monospace;
+  padding: 0 2px;
 }
-@container (width < 350px) {
-  :host { height: 207px; }
-  canvas, canvas:active { height: calc(100% - 39px); }
+span { right: var(--register); }
+aside b {
+  gap: 3px;
+  color: #a3ffcc;
+  font-size: 10px;
+  text-transform: uppercase;
+}
+aside small { font-size: inherit; text-transform: none; color: #cbe1d6; }
+:host::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 var(--caption);
+  pointer-events: none;
+  background: linear-gradient(170deg, #e0fff90d, transparent 40%);
+  box-shadow: inset 0 1px #e6fff222, inset 0 0 4px #040d0cbb;
+}
+@container (width < 400px) {
+  :host { height: 207px; --caption: 39px; }
 }
 @media (forced-colors: active) { :host { border: 1px solid CanvasText; } }
 canvas[data-manual-hold] { outline: 2px solid var(--hold-color, #f5b64b); outline-offset: -3px; }
