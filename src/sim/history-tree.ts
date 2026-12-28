@@ -55,7 +55,7 @@ export class HistoryTree<S extends HistoryStep> extends Map<number, S> {
   }
 
   /** The latest step made from this one, however far on. Itself if none. */
-  newest(id: number, next = this.children()): number {
+  newest(id: number, next: ReadonlyMap<number, readonly S[]> = this.children()): number {
     let latest = id
     const open = [id]
     for (let at = open.pop(); at !== undefined; at = open.pop()) {
