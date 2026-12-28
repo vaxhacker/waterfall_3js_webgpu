@@ -7,12 +7,7 @@ import type { Settings } from '../sim/settings'
 import { blossom, strandCode, type Strand, type VineParts } from './vine-parts'
 
 export function hasVines(s: Settings) {
-  return (
-    s.vineDensity > 0 ||
-    s.vineDrop > 0 ||
-    automated(s, 'vineDensity') ||
-    automated(s, 'vineDrop')
-  )
+  return s.vineDensity > 0 || s.vineDrop > 0 || automated(s, 'vineDensity') || automated(s, 'vineDrop')
 }
 
 /** Root filaments on the same triangles used for rendering. Each climbing
@@ -20,7 +15,13 @@ export function hasVines(s: Settings) {
  * Draw probabilities are per strand, independent of the landscape RNG.
  * The facets of a fine mesh are too small to climb, so there every vine
  * hangs. */
-export function creepers(vertices: Float32Array, s: Settings, preview: boolean, parts: VineParts, fine = false) {
+export function creepers(
+  vertices: Float32Array,
+  s: Settings,
+  preview: boolean,
+  parts: VineParts,
+  fine = false,
+) {
   const strands: Strand[] = []
   let seed = 307 + Math.round(s.terrainSeed) * 1664525
   const random = () => {
@@ -71,7 +72,7 @@ export function creepers(vertices: Float32Array, s: Settings, preview: boolean, 
     const prop = pool === props
     for (const i of pool) {
       const corners = [0, 8, 16]
-        .map((offset) => new Vector3().fromArray(vertices, i + offset))
+        .map(offset => new Vector3().fromArray(vertices, i + offset))
         .sort((a, b) => a.y - b.y)
       const face = new Vector3().fromArray(vertices, i + 3).normalize()
       const across = face.clone().cross(axis).normalize()
@@ -82,9 +83,16 @@ export function creepers(vertices: Float32Array, s: Settings, preview: boolean, 
       const goal = high.clone().lerp(middle, random() * 0.44)
       // Nothing climbs the wall between the gate piers, behind the falls.
       // Whatever stands in front of the dam and reaches past them keeps its vines.
-      const dam = origin.z < -1.5 || Math.max(...corners.map((point) => Math.abs(point.x))) < 2.6
-      if (station && prop && dam && origin.y < 6.2 &&
-        Math.min(origin.x, goal.x) < stationX + 3.4 && Math.max(origin.x, goal.x) > stationX - 3.4) continue
+      const dam = origin.z < -1.5 || Math.max(...corners.map(point => Math.abs(point.x))) < 2.6
+      if (
+        station &&
+        prop &&
+        dam &&
+        origin.y < 6.2 &&
+        Math.min(origin.x, goal.x) < stationX + 3.4 &&
+        Math.max(origin.x, goal.x) > stationX - 3.4
+      )
+        continue
       const shade = random(),
         priority = 0.002 + 0.996 * random()
       const hang = random() < 0.37 || fine
@@ -119,35 +127,114 @@ export function creepers(vertices: Float32Array, s: Settings, preview: boolean, 
         path.push(next)
       }
       if (path.length < 2) continue
-      const strand = { priority, prop, hang }, code = strandCode(strand)
-      const heading = path.map((p, j) => path[j + 1]?.clone().sub(path[j - 1] ?? p).normalize() ?? p.clone().sub(path[j - 1]!).normalize())
-      const facet = new Triangle(low, middle, high), rise = across.clone().cross(face)
+      const strand = { priority, prop, hang },
+        code = strandCode(strand)
+      const heading = path.map(
+        (p, j) =>
+          path[j + 1]
+            ?.clone()
+            .sub(path[j - 1] ?? p)
+            .normalize() ??
+          p
+            .clone()
+            .sub(path[j - 1]!)
+            .normalize(),
+      )
+      const facet = new Triangle(low, middle, high),
+        rise = across.clone().cross(face)
       for (let j = 1; j < path.length; j++) {
-        const f = j / count, foot = path[j]!, along = heading[j]!, at = code | Math.round(255 * 0.949 * f)
+        const f = j / count,
+          foot = path[j]!,
+          along = heading[j]!,
+          at = code | Math.round(255 * 0.949 * f)
         const wide = (t: number) => 0.6 * halfWidth * (1 - 0.7 * t)
-        parts.wood(path[j - 1]!, foot, wide(f - 1 / count), wide(f), heading[j - 1]!, along, face, face, [0.75 * (1 - f), 0, shade, 0], at)
+        parts.wood(
+          path[j - 1]!,
+          foot,
+          wide(f - 1 / count),
+          wide(f),
+          heading[j - 1]!,
+          along,
+          face,
+          face,
+          [0.75 * (1 - f), 0, shade, 0],
+          at,
+        )
         if (!hang && !preview) {
           const support = foot.clone().addScaledVector(face, -foot.clone().sub(low).dot(face))
-          const lee = square.map(([x, y]) => support.clone().addScaledVector(across, 0.12 * x).addScaledVector(rise, 0.12 * y))
-          if (lee.every((corner) => facet.containsPoint(corner))) parts.shade(lee.map((corner) => corner.addScaledVector(face, 0.004)), at)
+          const lee = square.map(([x, y]) =>
+            support
+              .clone()
+              .addScaledVector(across, 0.12 * x)
+              .addScaledVector(rise, 0.12 * y),
+          )
+          if (lee.every(corner => facet.containsPoint(corner)))
+            parts.shade(
+              lee.map(corner => corner.addScaledVector(face, 0.004)),
+              at,
+            )
         }
         const young = f ** 4
         for (let k = 0; k < (preview ? 1 : 2); k++) {
           const sign = (j + k) % 2 === 0 ? 1 : -1
           const [a, b, c, d] = [random(), random(), random(), random()] as const
           const long = size * (0.12 + 0.14 * c) * (1 - 0.5 * f)
-          const arm = across.clone().multiplyScalar(sign).addScaledVector(face, 0.35 + 0.5 * a).addScaledVector(axis, 0.7 * b - 0.35)
-            .normalize().multiplyScalar(long * (0.3 + 0.4 * d))
-          const tip = across.clone().multiplyScalar(sign * (0.25 + 0.6 * b)).addScaledVector(axis, 0.9 * young - 0.95 + 0.4 * (d - 0.5))
-            .addScaledVector(face, 0.08 + 0.25 * a).normalize()
-          const front = face.clone().addScaledVector(axis, 0.3 + 0.5 * d).addScaledVector(across, sign * (0.5 * a - 0.1))
-          parts.leaf(foot, long, arm, 0.86 + 0.3 * d, tip, front, [young, b, (13 * a) % 1, 0], [c, a, d, b], at, false)
+          const arm = across
+            .clone()
+            .multiplyScalar(sign)
+            .addScaledVector(face, 0.35 + 0.5 * a)
+            .addScaledVector(axis, 0.7 * b - 0.35)
+            .normalize()
+            .multiplyScalar(long * (0.3 + 0.4 * d))
+          const tip = across
+            .clone()
+            .multiplyScalar(sign * (0.25 + 0.6 * b))
+            .addScaledVector(axis, 0.9 * young - 0.95 + 0.4 * (d - 0.5))
+            .addScaledVector(face, 0.08 + 0.25 * a)
+            .normalize()
+          const front = face
+            .clone()
+            .addScaledVector(axis, 0.3 + 0.5 * d)
+            .addScaledVector(across, sign * (0.5 * a - 0.1))
+          parts.leaf(
+            foot,
+            long,
+            arm,
+            0.86 + 0.3 * d,
+            tip,
+            front,
+            [young, b, (13 * a) % 1, 0],
+            [c, a, d, b],
+            at,
+            false,
+          )
         }
         if (!preview && j % 3 === 1 && shade < 0.8) {
-          const [a, b, c] = [(j * 0.618 + shade) % 1, (j * 0.382 + priority) % 1, (j * 0.755 + phase) % 1] as const
-          const arm = face.clone().addScaledVector(across, 1.2 * (a - 0.5)).addScaledVector(axis, 0.3 - 0.4 * b).normalize().multiplyScalar(0.12 + 0.05 * c)
-          const front = face.clone().addScaledVector(across, 1.2 * (b - 0.5)).addScaledVector(axis, 0.8 * c - 0.45).normalize()
-          parts.bloom(foot, 0.044 + 0.016 * b, arm, Math.min(1, 0.25 + 1.3 * (1 - f) * (0.4 + a)), front, [a, b, c, 0], at | blossom)
+          const [a, b, c] = [
+            (j * 0.618 + shade) % 1,
+            (j * 0.382 + priority) % 1,
+            (j * 0.755 + phase) % 1,
+          ] as const
+          const arm = face
+            .clone()
+            .addScaledVector(across, 1.2 * (a - 0.5))
+            .addScaledVector(axis, 0.3 - 0.4 * b)
+            .normalize()
+            .multiplyScalar(0.12 + 0.05 * c)
+          const front = face
+            .clone()
+            .addScaledVector(across, 1.2 * (b - 0.5))
+            .addScaledVector(axis, 0.8 * c - 0.45)
+            .normalize()
+          parts.bloom(
+            foot,
+            0.044 + 0.016 * b,
+            arm,
+            Math.min(1, 0.25 + 1.3 * (1 - f) * (0.4 + a)),
+            front,
+            [a, b, c, 0],
+            at | blossom,
+          )
         }
       }
       parts.close()

@@ -47,7 +47,7 @@ export function videoUniforms(
   digitalHistory: boolean,
   analogHistory: boolean,
   sim?: Pick<Simulation, 'videoPaces'>,
-  time = 0
+  time = 0,
 ) {
   const speed = videoPace(s)
   const shifts = sim?.videoPaces.apart(s, time)

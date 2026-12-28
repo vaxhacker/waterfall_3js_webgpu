@@ -85,6 +85,18 @@ export function editRack(s: Settings, id: TrackId, edit: InsertEdit): Partial<Se
         patch[keys.audioWarmBypass] = 0
         if (!s[keys.audioWarmMix]) patch[keys.audioWarmMix] = audiowarmer.defaults.audioWarmMix
         break
+      case 'RIPTIDE':
+        patch[keys.audioRipBypass] = 0
+        if (!s[keys.audioRipMix]) patch[keys.audioRipMix] = defaults[keys.audioRipMix]
+        break
+      case 'UNDERTOW':
+        patch[keys.audioTowBypass] = 0
+        if (!s[keys.audioTowMix]) patch[keys.audioTowMix] = defaults[keys.audioTowMix]
+        break
+      case 'MISTBANK':
+        patch[keys.audioMistBypass] = 0
+        if (!s[keys.audioMistMix]) patch[keys.audioMistMix] = defaults[keys.audioMistMix]
+        break
       case 'Gate':
         patch[keys.audioGateBypass] = 0
         if (!s[keys.audioGateFloor]) patch[keys.audioGateFloor] = gate.defaults.audioGateFloor

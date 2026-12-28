@@ -7,7 +7,7 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: [
-      'audiowarmer-design', 'audiowarmer-processor', 'audiowarmer-color', 'insert-design', 'effect-chains', 'rack-edit', 'settings', 'config',
+      'audiowarmer-catalog', 'audiowarmer-processor', 'audiowarmer-color', 'insert-design', 'effect-chains', 'rack-edit', 'settings', 'config',
       'modulation', 'camera', 'dynamics', 'share',
     ].map(name => `export * from './src/sim/${name}'`).join('\n'),
   },
@@ -293,4 +293,147 @@ test('model changes interpolate the output instead of resetting the old stage mi
   assert.ok(Math.abs(last - out[0]) < .002)
   for (let i = 1; i < out.length; i++) assert.ok(Math.abs(out[i] - out[i - 1]) < .01)
   assert.deepEqual(out, other)
+})
+
+test('a hard knee starts at the selected limit and soft knees are continuous at either end', () => {
+  assert.equal(m.squeeze(-14, 0), 0)
+  assert.equal(m.squeeze(-8, 0), 4)
+  assert.equal(m.squeeze(-14, 24), 2)
+  for (const knee of [0, .1, 1, 24, 36]) {
+    for (const edge of [-14 - knee / 2, -14 + knee / 2]) {
+      const increase = m.squeeze(edge + .0001, knee) - m.squeeze(edge - .0001, knee)
+      assert.ok(increase >= 0 && increase < .0002)
+    }
+  }
+})
+
+test('AUDIOWARMER moves both splits and keeps a quiet blend flat across their range', () => {
+  for (const [low, high] of [[45, 1000], [155, 3650], [600, 11000]]) {
+    const s = { ...plain, audioWarmDrive: 0, audioWarmBands: 1, audioWarmMix: 50, audioWarmKnee: 0, audioWarmLowHz: low, audioWarmHighHz: high }
+    for (const hz of [low, high, 600, 3000]) {
+      const out = play(m.makeWarmth(48000, s), tone(hz, .004, 1.25))
+      assert.ok(Math.abs(20 * Math.log10(part(out, hz) / .004)) < .6, JSON.stringify({ low, high, hz }))
+    }
+  }
+})
+
+test('band limits, releases and saturation move their own bands, and stay out of One band', () => {
+  const s = { ...plain, audioWarmBands: 1, audioWarmDrive: 18, audioWarmKnee: 8 }
+  for (const [index, range, hz] of [[0, 'Low', 55], [1, 'Mid', 650], [2, 'High', 9000]]) {
+    const signal = tone(hz, .22, .16), quiet = tone(hz, .0001, .12)
+    const playBand = patch => {
+      const unit = m.makeWarmth(48000, { ...s, ...patch })
+      const out = play(unit, signal), back = [...unit.meter.slice(2, 5)]
+      play(unit, quiet)
+      return { out, back, fall: unit.meter[2 + index] }
+    }
+    const key = 'audioWarm' + range
+    const original = playBand({})
+    const lower = playBand({ [key + 'Limit']: -8 })
+    assert.ok(lower.back[index] > original.back[index] + 4, range)
+    for (let i = 0; i < 3; i++) if (i !== index) assert.equal(lower.back[i], original.back[i], range)
+    const shorter = playBand({ [key + 'Release']: .25 })
+    const longer = playBand({ [key + 'Release']: 4 })
+    assert.ok(shorter.fall < longer.fall - 1, range)
+    assert.ok(playBand({ audioWarmRelease: .25 }).fall < playBand({ audioWarmRelease: 4 }).fall - 1, range)
+    const color = playBand({ [key + 'Bend']: 18 })
+    assert.ok(color.out.some((v, i) => Math.abs(v - original.out[i]) > .01), range)
+    const single = playBand({ audioWarmBands: 0 })
+    const changed = playBand({ audioWarmBands: 0, [key + 'Limit']: -8, [key + 'Release']: 4, [key + 'Bend']: 18 })
+    assert.deepEqual(changed.out, single.out)
+  }
+})
+
+test('Studio 15 stocks and the shared valves can be auditioned independently', () => {
+  const signal = noise(.13, .23)
+  const s = { ...plain, audioWarmModel: 1, audioWarmDrive: 18 }
+  const render = patch => play(m.makeWarmth(48000, { ...s, ...patch }), signal)
+  const original = render({})
+  const magnetic = render({ audioWarmStock: 1 })
+  const warmed = render({ audioWarmValve: 1 })
+  const different = (a, b) => assert.ok(a.some((v, i) => Math.abs(v - b[i]) > 1e-5))
+  different(original, magnetic)
+  different(original, warmed)
+  different(magnetic, render({ audioWarmStock: 2 }))
+  different(magnetic, render({ audioWarmStock: 1, audioWarmBias: -90 }))
+  different(magnetic, render({ audioWarmStock: 1, audioWarmFlux: 75 }))
+  different(warmed, render({ audioWarmValve: 2 }))
+  for (const [field, value] of [['Grid', 32], ['Cathode', 165], ['Sag', 0]]) {
+    different(warmed, render({ audioWarmValve: 1, ['audioWarm' + field]: value }))
+  }
+  assert.deepEqual(original, render({ audioWarmStock: 1, audioWarmFlux: 0 }))
+  assert.deepEqual(render({ audioWarmModel: 0 }), render({ audioWarmModel: 0, audioWarmStock: 2 }))
+  const simple = Object.fromEntries(Object.entries(s).filter(([field]) => !(field in m.warmStation)))
+  assert.deepEqual(original, play(m.makeWarmth(48000, simple), signal))
+})
+
+test('live mastering edits respect stereo silence and the sample ceiling from 8 to 192 kHz', () => {
+  const s = { ...plain, ...m.warmPresets['Ember press'], audioWarmCeiling: -6, audioWarmModel: 1 }
+  let seed = 93
+  const roll = () => {
+    seed = Math.imul(16807, seed) >>> 0
+    return seed / 4294967296
+  }
+  for (const rate of [8000, 32000, 44100, 48000, 96000, 192000]) {
+    const dsp = m.makeWarmth(rate, s)
+    const src = new Float32Array(128), zero = new Float32Array(128), out = new Float32Array(128), right = new Float32Array(128)
+    dsp.process(0, zero, zero, out, right)
+    assert.equal(loudest(out), 0)
+    for (let step = 0; step < 160; step++) {
+      const patch = { ...s }
+      for (const field of Object.keys(m.warmStation)) {
+        const [, lo, hi] = m.audiowarmer.controls[field]
+        patch[field] = lo + (hi - lo) * roll()
+      }
+      if (step % 20 === 0) patch.audioWarmModel = Math.round(4 * roll())
+      dsp.update(patch)
+      for (let i = 0; i < src.length; i++) src[i] = 2 * roll() - 1
+      dsp.process(step * 128 / rate, src, zero, out, right)
+      assert.ok(dsp.meter.every(Number.isFinite) && loudest(out) <= .50119, rate + ' / ' + step)
+      assert.equal(loudest(right), 0, rate + ' / ' + step)
+    }
+  }
+})
+
+test('Three keeps its warmth after sleep even if the valve controls never send another frame', () => {
+  const hit = tone(700, .22, .04)
+  function recall(bend, edit) {
+    const s = { ...plain, audioWarmModel: 0, audioWarmValve: 0, audioWarmBands: 1,
+      audioWarmLowBend: bend, audioWarmMidBend: bend, audioWarmHighBend: bend, audioWarmGrid: 15 }
+    const dsp = m.makeWarmth(48000, s)
+    play(dsp, hit)
+    play(dsp, new Float32Array(blocks(2)))
+    // Grid is parked with Original. Its only effect here is delivering
+    // another settings frame. Both boards should wake up already warm.
+    if (edit) dsp.update({ ...s, audioWarmGrid: 21 })
+    return play(dsp, hit)
+  }
+  for (const db of [0, 6, 24]) assert.deepEqual(recall(db, false), recall(db, true))
+  assert.notDeepEqual(recall(0, false), recall(24, false))
+})
+
+test('a parked split or dry filter cannot store a strike for the next Mix or Bands edit', () => {
+  for (const change of [{ audioWarmBands: 0 }, { audioWarmMix: 100 }]) {
+    const s = { ...plain, audioWarmDrive: 24, audioWarmBands: 1, audioWarmMix: 37,
+      audioWarmLowBend: 13, audioWarmMidBend: 18, audioWarmHighBend: 17, audioWarmLowHz: 45 }
+    const dsp = m.makeWarmth(48000, s)
+    const a = tone(78, .42, .1).subarray(0, 128), b = tone(440, .075, .1).subarray(0, 128)
+    const l = new Float32Array(128), r = new Float32Array(128)
+    function run(count) {
+      let top = 0
+      while (count--) {
+        dsp.process(0, a, b, l, r)
+        top = Math.max(top, loudest(l))
+      }
+      assert.ok(loudest(r) > .001)
+      return top
+    }
+    assert.ok(run(26) > .001)
+    dsp.update({ ...s, ...change })
+    run(115) // Finish the 22 ms slew and park the branch with audio present.
+    a.fill(0)
+    run(750) // Two seconds of silence on just the left. The strip stays awake.
+    dsp.update(s)
+    assert.ok(run(34) < .00001, JSON.stringify(change))
+  }
 })

@@ -20,7 +20,7 @@ export interface SettingChange {
   readonly rewired: boolean
 }
 
-const wiring = ['routes', 'routeAmounts', 'routeRanges'] as const
+const wiring = ['routes', 'routeAmounts', 'routeRanges', 'chainLanes'] as const
 /** Whether a control of this setting would look different. */
 export function moved(a: Settings, b: Settings, field: Field) {
   if (a[field] !== b[field] || isMacro(field)) return true
@@ -34,6 +34,7 @@ export function moved(a: Settings, b: Settings, field: Field) {
  *
  * @fires everything the control does: tune, map-lfo, route-amount, pin-setting
  * @fires edit-tags, reset-setting the field
+ * @fires prepare-spheres when the count control appears
  * @fires pick-tag a tag shown under the control
  * @fires open-section and the open events of control-path
  */
@@ -98,6 +99,10 @@ export class SettingRow extends SettingsPanel {
       && (this.base ?? this.writtenFor(before))[this.field] === this.writtenDials[this.field]) return false
     return super.shouldUpdate(changed)
   }
+  protected override updated(changed: PropertyValues<this>) {
+    super.updated(changed)
+    if (changed.has('field') && this.field === 'orbCount') emit(this, 'prepare-spheres', undefined)
+  }
   // The row draws its own marks, so it does not ask for the view's.
   protected override findMarks() {
     return undefined
@@ -107,10 +112,22 @@ export class SettingRow extends SettingsPanel {
     return html`<span class="beside"><setting-marks .scene=${this.settings} .field=${field} .label=${label} .tags=${this.tags}
       ?selected=${this.selected}></setting-marks>${super.pin(field, label)}</span>`
   }
+  // A menu, dial or radio group can put the setting on its own active
+  // input. Look one shadow root down, only when someone presses Reset.
+  private markedInput() {
+    const selector = `[data-setting="${this.field}"]`
+    const direct = this.renderRoot.querySelector<HTMLElement>(selector)
+    if (direct) return direct
+    for (const child of this.renderRoot.querySelectorAll('*')) {
+      const input = child.shadowRoot?.querySelector<HTMLElement>(selector)
+      if (input) return input
+    }
+    return
+  }
   private readonly reset = () => {
     // This button goes away with the change. Keep the keyboard on the row.
     const control = this.renderRoot.querySelector('flow-slider, flow-select, precise-value, gate-steps')
-    const target = control?.shadowRoot?.querySelector<HTMLElement>('input, select, [data-entry]') ?? this.renderRoot.querySelector<HTMLElement>('[data-setting]')
+    const target = control?.shadowRoot?.querySelector<HTMLElement>('input, select, [data-entry]') ?? this.markedInput()
     target?.focus({ preventScroll: true })
     emit(this, 'reset-setting', this.field)
   }

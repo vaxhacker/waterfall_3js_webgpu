@@ -1,7 +1,9 @@
+export const fallsStrip = { id: 'Falls', name: 'Falls', sources: ['audioRoar', 'audioSpray', 'audioDrops'] } as const
+
 // Each source feeds exactly one strip. The source controls are the existing
 // instruments' own macros. Changing a balance never overwrites their levels.
 export const mixerBuses = [
-  { id: 'Falls', name: 'Falls', sources: ['audioRoar', 'audioSpray', 'audioDrops'] },
+  fallsStrip,
   { id: 'Field', name: 'Recording', sources: ['audioField'] },
   { id: 'Birds', name: 'Birds', sources: ['audioCalls', 'audioBirdsong', 'audioMacaw'] },
   { id: 'Crickets', name: 'Crickets', sources: ['audioCrickets'] },

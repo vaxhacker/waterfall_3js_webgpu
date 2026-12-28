@@ -325,11 +325,11 @@ test('trees that were not expected never hold up a frame, and their shaders are 
   device.createComputePipeline = (spec) => { waited(spec); return createComputePipeline(spec) }
   device.createComputePipelineAsync = async (spec) => createComputePipeline(spec)
   let frames = 0
-  for (; !renderer.redwoods && frames < 400; frames++) {
+  for (; !renderer.objects.redwoods && frames < 400; frames++) {
     renderer.render(output, rig, sim, grown, 0)
     await step()
   }
-  assert.ok(renderer.redwoods && shaders > 30 && frames > shaders / 2, `${shaders} shaders in ${frames} frames`)
+  assert.ok(renderer.objects.redwoods && shaders > 30 && frames > shaders / 2, `${shaders} shaders in ${frames} frames`)
   assert.equal(most, 1)
   renderer.destroy()
 })
@@ -356,7 +356,7 @@ test('redwoods leave no trace outside the gorge, even where they were still comi
   for (let i = 0; i < 3; i++) renderer.render(output, rig, sim, s, 0)
   assert.ok(renderer.growing)
   renderer.render(output, rig, sim, { ...s, space: 'Orbit' }, 0)
-  assert.equal(renderer.redwoods, undefined)
+  assert.equal(renderer.objects.redwoods, undefined)
   assert.equal(renderer.growing, false, 'and a scene at rest stays at rest')
   const eye = (redwoods, space, yaw) => {
     const other = new m.CameraRig()
@@ -419,7 +419,7 @@ test('nothing is stored or drawn at zero, and lowering Redwoods frees it all', a
     return new Set(device.log.draws.map(([vertex]) => vertex).filter((vertex) => names.has(vertex) || vertex?.startsWith('red')))
   }
   assert.equal(frame({}).size, 0)
-  assert.equal(renderer.redwoods, undefined)
+  assert.equal(renderer.objects.redwoods, undefined)
   assert.equal(renderer.building, false)
   const before = device.log.live
   assert.equal(frame({ redwoods: 5 }).size, 0, 'nothing is drawn while its passes compile')
@@ -433,9 +433,9 @@ test('nothing is stored or drawn at zero, and lowering Redwoods frees it all', a
   for (const name of ['redTrunkVS', 'redTrunkSun', 'redFarSun', 'redAirVS']) assert.ok(drawn.has(name), name)
   assert.ok(device.log.live > before)
   assert.ok(!frame({ redwoods: 5, redwoodFog: 0 }).has('redAirVS'), 'clear air costs nothing')
-  assert.equal(renderer.redwoods.air, undefined, 'and keeps nothing')
+  assert.equal(renderer.objects.redwoods.air, undefined, 'and keeps nothing')
   assert.equal(frame({}).size, 0)
-  assert.equal(renderer.redwoods, undefined)
+  assert.equal(renderer.objects.redwoods, undefined)
   assert.equal(device.log.live, before)
   renderer.destroy()
 })
@@ -446,7 +446,7 @@ test('a scene with automation has its trees, and neither an LFO nor a morph make
   await renderer.p.settled()
   const draw = (settings) => {
     renderer.render(output, rig, sim, settings, 0)
-    const { wood } = renderer.redwoods
+    const { wood } = renderer.objects.redwoods
     if (wood.length) groves.add(wood)
     return wood.length
   }
@@ -457,7 +457,7 @@ test('a scene with automation has its trees, and neither an LFO nor a morph make
     assert.ok(!Object.hasOwn(live, 'redwoods'), 'a frame stores only what moves')
     draw(live)
   }
-  assert.ok(renderer.redwoods.wood.length > 6)
+  assert.ok(renderer.objects.redwoods.wood.length > 6)
   draw(s)
   assert.equal(groves.size, 1, 'they are the trees of the scene')
   const to = { ...s, redwoods: 15, redwoodSeed: 3, redwoodGirth: 8, redwoodHeight: 40, redwoodLimbs: 20, redwoodCrown: .4, redwoodFerns: 0, redwoodMoss: 1 }
@@ -472,15 +472,15 @@ test('a slider that keeps moving still shows groves, and a picture that is saved
   await renderer.p.settled()
   for (let i = 0; i < 60; i++) {
     renderer.render(output, rig, sim, { ...s, redwoodGirth: 3 + i / 20 }, 0)
-    groves.add(renderer.redwoods.wood)
+    groves.add(renderer.objects.redwoods.wood)
   }
   assert.ok(groves.size > 8 && groves.size < 20, `${groves.size} groves in a second`)
   renderer.finishTrees = true
   renderer.render(output, rig, sim, { ...s, redwoodGirth: 8 }, 0)
-  const last = renderer.redwoods.wood
+  const last = renderer.objects.redwoods.wood
   assert.ok(!groves.has(last))
   renderer.render(output, rig, sim, { ...s, redwoodGirth: 8 }, 0)
-  assert.equal(renderer.redwoods.wood, last)
+  assert.equal(renderer.objects.redwoods.wood, last)
   renderer.destroy()
 })
 
@@ -490,18 +490,18 @@ test('the other kind waits for its bark while the trees that stand go on', async
   await renderer.p.settled()
   const kind = (patch) => {
     renderer.render(output, rig, sim, { ...s, ...patch }, 0)
-    return renderer.redwoods?.sequoia
+    return renderer.objects.redwoods?.sequoia
   }
   assert.equal(kind({}), false)
   // Roots settle over some frames, and until then the shadows are drawn anew.
   for (let i = 0; i < 60; i++) kind({})
-  const live = device.log.live, shade = renderer.shadowKey
+  const live = device.log.live, shade = renderer.shadows.key
   kind({})
-  assert.equal(renderer.shadowKey, shade, 'a grove that stands still keeps its shadows')
+  assert.equal(renderer.shadows.key, shade, 'a grove that stands still keeps its shadows')
   assert.equal(kind({ redwoodKind: 'Giant sequoia' }), false, 'still the coast redwoods')
   await renderer.looks.pending
   assert.equal(kind({ redwoodKind: 'Giant sequoia' }), true)
-  assert.notEqual(renderer.shadowKey, shade, 'the sequoias cast shadows of their own')
+  assert.notEqual(renderer.shadows.key, shade, 'the sequoias cast shadows of their own')
   assert.equal(kind({}), false, 'what has been compiled comes back at once')
   assert.equal(kind({ redwoodKind: 'Giant sequoia' }), true, 'and so does the other kind')
   assert.equal(kind({}), false)

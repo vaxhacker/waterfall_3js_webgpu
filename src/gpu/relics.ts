@@ -1,7 +1,14 @@
+import { galleryPost, gatePier } from './court-plan'
+import { poolAxis as axis } from '../sim/resort'
 import type { Settings } from '../sim/settings'
 import { box, face, globe, rod, tau, turn, type Point, type Surface, type Triangle } from './waterfront-parts'
 
-const edges = [[0, 1], [1, 2], [2, 3], [3, 0]] as const
+const edges = [
+  [0, 1],
+  [1, 2],
+  [2, 3],
+  [3, 0],
+] as const
 
 // Stone uses the terrace finishes. Only the two alloys and their glass
 // inserts need their own shading, all in the same static draw.
@@ -15,7 +22,6 @@ const bronze = 26,
   turquoise = 27,
   gold = 126,
   amber = 127
-const axis = -0.72
 const sides = [-1, 1]
 
 function place(draw: Surface, [x, y, z]: Point, yaw = 0, size = 1): Surface {
@@ -132,8 +138,8 @@ function lamp(draw: Surface, p: Point, scale: number, preview: boolean) {
 function gate(draw: Surface, low: number, height: number, preview: boolean) {
   const spring = height * 4.37
   for (const sign of sides) {
-    const pier = place(draw, [sign * 4.42, 0, 0])
-    footing(pier, 1.29, 1.25, low, 0.36, slate)
+    const pier = place(draw, [sign * gatePier.offset, 0, 0])
+    footing(pier, gatePier.width, gatePier.depth, low, 0.36, slate)
     footing(pier, 1.19, 1.17, 0.36, 0.66, carving)
     footing(pier, 0.96, 0.89, 0.66, 0.66 + spring, masonry)
     const crown = place(pier, [0, 0.66 + spring, 0])
@@ -171,7 +177,16 @@ function gate(draw: Surface, low: number, height: number, preview: boolean) {
       high = phi + delta * 0.5
     const z = 0.83 + (i % 4 === 0 ? 0.068 : 0.007 * Math.sin(3 * i))
     const key = i % 4 === 0
-    voussoir(arch, low, high, 3.49, key ? 4.52 : 4.28 + 0.049 * Math.sin(7 * i), 0, z, key ? carving : masonry)
+    voussoir(
+      arch,
+      low,
+      high,
+      3.49,
+      key ? 4.52 : 4.28 + 0.049 * Math.sin(7 * i),
+      0,
+      z,
+      key ? carving : masonry,
+    )
     voussoir(arch, low, high, 3.54, 3.82, z, 0.05, jade)
     if (!preview) {
       voussoir(arch, low, high, 3.79, 3.86, z + 0.065, 0.034, gold)
@@ -207,14 +222,14 @@ function gate(draw: Surface, low: number, height: number, preview: boolean) {
 
 function galleries(draw: Surface, low: number, bays: number, preview: boolean) {
   for (const sign of sides) {
-    const row = place(draw, [axis + sign * 5.83, 0, 0.29])
-    const span = 2.24
+    const row = place(draw, [axis + sign * galleryPost.offset, 0, galleryPost.z])
+    const { span } = galleryPost
     const ruinedEnd = sign > 0 || bays > 2
     for (let i = 0; i <= bays; i++) {
       const post = place(row, [0, 0, i * span])
       const broken = i === bays && ruinedEnd
       const h = broken ? 1.14 + 0.28 * sign : 3.97 + 0.44 * sign
-      footing(post, 0.72, 0.67, low, 0.26, slate)
+      footing(post, galleryPost.width, galleryPost.depth, low, 0.26, slate)
       footing(post, 0.57, 0.57, 0.26, 0.54, carving)
       footing(post, 0.374, 0.38, 0.54, h, masonry)
       if (broken) {
@@ -379,7 +394,8 @@ function gauge(draw: Surface, low: number, side: number, preview: boolean) {
     const major = i % 5 === 0,
       w = major ? 0.158 : 0.082
     box(post, [w - 0.158, i / 10, 0.248], w, major ? 0.021 : 0.012, 0.014, major ? turquoise : amber)
-    if (!preview && i > 0 && i % 5 === 0) box(post, [0, i / 10, 0.282], 0.044, 0.044, 0.022, gold, Math.PI / 4)
+    if (!preview && i > 0 && i % 5 === 0)
+      box(post, [0, i / 10, 0.282], 0.044, 0.044, 0.022, gold, Math.PI / 4)
   }
   lamp(post, [0, 1.752, 0], 0.768, preview)
 }
@@ -445,7 +461,7 @@ export function floodedCity(s: Settings, tri: Triangle, preview: boolean) {
     else tri(a, b, c, 6 + (m % 100) / 256, m === bronze || m === turquoise ? 0.38 : 1)
   }
   const low = -s.depth - 0.23
-  if (s.relicGate) gate(place(draw, [axis, 0, -1.034]), low, s.relicGate, preview)
+  if (s.relicGate) gate(place(draw, [axis, 0, gatePier.z]), low, s.relicGate, preview)
   if (s.relicBays) galleries(draw, low, s.relicBays, preview)
   if (s.relicIbis) for (const side of sides) ibis(draw, low, side, s.relicIbis, preview)
   // Keep the protected trailing vertex count so creepers may colonise

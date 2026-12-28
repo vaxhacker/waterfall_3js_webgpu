@@ -1,3 +1,5 @@
+import { glueCell } from './glue-cell'
+import { glueAttack, glueRelease } from './glue-models'
 import { glue, glueKeys, type GlueDesign } from './glue-design'
 import { meterFeed } from './worklet-meter'
 
@@ -7,21 +9,20 @@ export interface GlueMeter {
   input: number
 }
 
-/** The complete stereo kernel is self-contained so the exact same code
- * runs in the worklet, the offline single-file build and the DSP tests. */
+/** Use the same dependency list for direct DSP tests and the serialized
+ * worklet. No imports survive Function.toString() in the standalone page. */
 export function glueKernel(rate: number) {
+  return stereoGlue(rate, glueCell, glueAttack, glueRelease)
+}
+
+function stereoGlue(rate: number, create: typeof glueCell, rise: typeof glueAttack, fall: typeof glueRelease) {
   const db = Math.LN10 / 20
-  // The remaining gap after n samples is exp(−n/(rate·ms/1000)) times the initial
-  // gap. With a 10 ms attack, 6 dB of requested reduction reaches 6(1−1/e) ≈ 3.79
-  // dB in 480 frames at 48 kHz. expm1 retains precision on small steps.
-  const coefficient = (ms: number) => -Math.expm1(-1000 / (rate * ms))
-  const smooth = coefficient(6)
-  const peakFall = 1 - coefficient(12)
-  const build = coefficient(185)
-  const relax = coefficient(690)
-  let lowL = 0, lowR = 0, peak = 0, reduction = 0, sustained = 0
+  const smooth = -Math.expm1(-1000 / (rate * 6))
+  const fadeFrames = Math.max(1, Math.round(.012 * rate))
+  let active = create(rate, rise, fall), spare = create(rate, rise, fall)
+  let fading = 0, color = 0, range = 0, started = false
+  let lowL = 0, lowR = 0
   let dryPower = 0, wetPower = 0, matched = 0, blend = 0, trim = 1
-  let range: number | undefined
   const meter: GlueMeter = { reduction: 0, match: 0, input: 0 }
 
   function process(
@@ -31,61 +32,81 @@ export function glueKernel(rate: number) {
     right: Float32Array,
     deltaL: Float32Array,
     deltaR: Float32Array,
-    detectorL:Float32Array = left,
-    detectorR:Float32Array = right,
+    detectorL: Float32Array = left,
+    detectorR: Float32Array = right,
   ) {
     const self = s.audioGlueSource === 0
     const mix = !(s.audioGlueBypass >= .5) && (self || external >= 0) ? s.audioGlueMix / 100 : 0
     const lowPass = -Math.expm1((-2 * Math.PI * s.audioGlueHPF) / rate)
-    const attack = coefficient(s.audioGlueAttack)
-    const release = coefficient(s.audioGlueRelease)
-    const fast = coefficient(0.28 * s.audioGlueRelease)
-    const slow = coefficient(3 * s.audioGlueRelease)
-    const auto = s.audioGlueAuto / 100
-    const slope = 1 - 1 / s.audioGlueRatio
-    const knee = s.audioGlueKnee
-    const half = knee * 0.5
     const match = matched * (s.audioGlueMatch / 100)
     const makeup = Math.exp(db * (s.audioGlueMakeup + match))
-    // The clamp below follows this limit at once, so a move of it has to glide.
-    range ??= s.audioGlueRange
+    const model = Math.round(s.audioGlueModel ?? 0)
+    const tint = (s.audioGlueColor ?? 55) / 100
+    if (!started) {
+      // A new studio may already have an edited circuit. Don't play a
+      // fragment of Clean before the first transient of that scene.
+      active.reset(model, 0)
+      range = s.audioGlueRange
+      color = tint
+      started = true
+    }
+    // Never restart an audible fade. At the next free block boundary the
+    // latest request wins, even if automation moved across six positions.
+    if (!fading && active.model !== model) {
+      spare.reset(model, active.reduction)
+      fading = fadeFrames
+    }
+    active.configure(s)
+    if (fading) spare.configure(s)
     let before = 0, after = 0
     for (let i = 0; i < left.length; i++) {
       const l = left[i]!, r = right[i]!
-      // The filter only touches the detector. Link the two channels with
-      // the louder instantaneous peak. Anti-phase material cannot vanish.
+      // Only the key sees the low cut. It may be ahead of the program by
+      // 1 or 10 ms. Never send its samples to the output or color stage.
       const keyL = detectorL[i]!, keyR = detectorR[i]!
       lowL += lowPass * (keyL - lowL)
       lowR += lowPass * (keyR - lowR)
-      peak = self
-        ? Math.max(peak * peakFall, Math.abs(lowPass ? keyL - lowL : keyL), Math.abs(lowPass ? keyR - lowR : keyR))
+      const key = self
+        ? Math.max(Math.abs(lowPass ? keyL - lowL : keyL), Math.abs(lowPass ? keyR - lowR : keyR))
         : Math.max(0, external)
-      const over = Math.log(Math.max(1e-8, peak)) / db - s.audioGlueThreshold
-      // For knee width W, (over + W/2)²/(2W) has slope 0 at −W/2 and 1 at +W/2. It
-      // joins both lines smoothly. Right at threshold the excess is W/8, so an 8
-      // dB knee at 4:1 already takes off .75 dB once settled. The outer cases also
-      // handle W=0.
-      const excess = over <= -half ? 0 : over >= half ? over : (over + half) ** 2 / (2 * knee)
       range += (s.audioGlueRange - range) * smooth
-      const target = Math.min(range, slope * excess)
-      // A brief drum strike sees the fast return. Sustained pressure
-      // charges a second memory that gradually favours the slow return.
-      const load = Math.min(1, target / 1.5)
-      sustained += (load - sustained) * (load > sustained ? build : relax)
-      const recovery = release + auto * (fast + (slow - fast) * sustained - release)
-      reduction += (target - reduction) * (target > reduction ? attack : recovery)
-      reduction = Math.min(reduction, range)
-      const compressed = Math.exp(-db * reduction)
+      color += (tint - color) * smooth
+      active.process(l, r, key, self, range, color)
       const energy = l * l + r * r
       before += energy
-      after += energy * compressed * compressed
       trim += (makeup - trim) * smooth
       blend += (mix - blend) * smooth
-      // The dry conductor remains connected through the final safety
-      // limiter. Send only the difference, aligned to the same sample.
-      const delta = blend * (compressed * trim - 1)
-      deltaL[i] = l * delta
-      deltaR[i] = r * delta
+      // The uninterrupted dry conductor reaches the final safety limiter.
+      // Emit the difference only. Keep the old order of operations for
+      // Clean, including the power estimate used by the next block.
+      if (!fading && active.model === 0) {
+        after += energy * active.gain * active.gain
+        const delta = blend * (active.gain * trim - 1)
+        deltaL[i] = l * delta
+        deltaR[i] = r * delta
+        continue
+      }
+      let wetL = active.left, wetR = active.right
+      if (fading) {
+        spare.process(l, r, key, self, range, color)
+        // These paths are correlated. Complementary weights preserve unity
+        // where equal-power weights would give a 3 dB bump in the middle.
+        fading--
+        const x = 1 - fading / fadeFrames
+        const w = x * x * (3 - 2 * x)
+        wetL += w * (spare.left - wetL)
+        wetR += w * (spare.right - wetR)
+        if (!fading) {
+          const previous = active
+          active = spare
+          spare = previous
+        }
+      }
+      // Measure the actual colored signal. Using the envelope gain alone
+      // misses power lost to saturation and would bias A/B comparisons.
+      after += wetL * wetL + wetR * wetR
+      deltaL[i] = blend * (wetL * trim - l)
+      deltaR[i] = blend * (wetR * trim - r)
     }
     const alpha = -Math.expm1(-left.length / rate)
     dryPower += (before / left.length - dryPower) * alpha
@@ -94,9 +115,9 @@ export function glueKernel(rate: number) {
     // before makeup keeps the correction from cancelling its own estimate.
     const correction = wetPower > 1e-9 ? 10 * Math.log10(dryPower / wetPower) : 0
     matched += (Math.max(0, Math.min(6, correction)) - matched) * -Math.expm1(-left.length / (0.18 * rate))
-    meter.reduction = reduction
+    meter.reduction = active.reduction
     meter.match = match
-    meter.input = peak
+    meter.input = active.input
   }
   return { process, meter }
 }
@@ -116,12 +137,13 @@ type Descriptor = {
   automationRate: 'k-rate'
 }
 
-function register(make: typeof glueKernel, feed: typeof meterFeed, name: string, descriptors: Descriptor[]) {
+function register(make: typeof stereoGlue, create: typeof glueCell, rise: typeof glueAttack, fall: typeof glueRelease,
+  feed: typeof meterFeed, name: string, descriptors: Descriptor[]) {
   class Glue extends AudioWorkletProcessor {
     static get parameterDescriptors() {
       return descriptors
     }
-    private readonly dsp = make(sampleRate)
+    private readonly dsp = make(sampleRate, create, rise, fall)
     private readonly settings = {} as GlueDesign
     private readonly meter: ReturnType<typeof feed>
     constructor(options?: { processorOptions?: { live: boolean } }) {
@@ -154,5 +176,6 @@ export function processorSource() {
   }))
   // A negative key is disconnected. A connected, silent input is zero.
   descriptors.push({ name: 'detector', minValue: -1, maxValue: 1, defaultValue: -1, automationRate: 'k-rate' })
-  return `(${register.toString()})(${glueKernel.toString()}, ${meterFeed.toString()}, '${processorName}', ${JSON.stringify(descriptors)})`
+  return `(${register.toString()})(${stereoGlue.toString()}, ${glueCell.toString()},
+    ${glueAttack.toString()}, ${glueRelease.toString()}, ${meterFeed.toString()}, '${processorName}', ${JSON.stringify(descriptors)})`
 }

@@ -1,8 +1,8 @@
 import { PerspectiveCamera, WebGPUCoordinateSystem } from 'three'
+import { frameRoom, globalOffset as offset } from './frame/globals'
 import { InstrumentDisplay } from './instrument-display'
 import { type ShroomGrid, shroomIndices } from './shroom-grid'
 import { hash } from './tree-roots'
-import { frameRoom } from './vertex-layouts'
 import {
   aloft,
   daylight,
@@ -40,21 +40,6 @@ export interface ShroomFrame extends WindowFrame {
   spores: GPURenderPipeline
 }
 
-/** Where common.wgsl keeps the numbers that the example sets for itself.
- * tests/shroomz.test.mjs compares them with the shader. */
-export const shroomNumbers = {
-  flash: 280,
-  alien: 512,
-  ambient: 572,
-  bounce: 576,
-  roots: 648,
-  plantGrade: 920,
-  mycelium: 948,
-  veilSky: 1256,
-  season: 1284,
-  fanSource: 2232,
-  orrery: 3444,
-} as const
 /** The scene keeps 32 places for plants. Mushrooms stand on the last 16. */
 const firstRoot = 16
 const widest = 4096
@@ -200,7 +185,7 @@ export class ShroomMonitor {
   /** Puts roots under the example and steps back until all of it is in the picture. */
   private plant({ globals, s }: WindowFrame, aspect: number, tendrils: readonly Spot[], orbit?: ShroomOrbit) {
     const { camera, numbers } = this,
-      { alien, roots, plantGrade, season, fanSource } = shroomNumbers
+      { alien, roots, plantGrade, season, fanSource } = offset
     // Allow for the whole swing of a moving cap. Framing its current pose
     // would make the camera breathe along with it.
     const morel = s.mushroom === 'Morel'
@@ -223,7 +208,7 @@ export class ShroomMonitor {
     numbers.set(globals)
     // Every number below this is a mushroom, whatever the scene has planted.
     numbers[alien] = tendrilsFrom
-    numbers[shroomNumbers.mycelium + 3] = orbit ? 2 : 1
+    numbers[offset.mycelium + 3] = orbit ? 2 : 1
     // Fully grown, out of the wind machine, and in the colors of the settings.
     numbers[season] = 1
     numbers[fanSource + 3] = 0
@@ -304,7 +289,7 @@ export class ShroomMonitor {
   /** Night, without the moons, the fill light, lightning or a colored veil of the scene. */
   private darken() {
     const { numbers } = this,
-      { ambient, bounce, flash, orrery, veilSky } = shroomNumbers
+      { ambient, bounce, flash, orrery, veilSky } = offset
     numbers[ambient + 3] = numbers[bounce] = numbers[bounce + 1] = numbers[flash] = numbers[veilSky] = 0
     // The sky of a real day, with the sun down.
     numbers[orrery] = 1

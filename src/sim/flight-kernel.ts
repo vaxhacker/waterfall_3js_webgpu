@@ -247,7 +247,11 @@ export function flightKernel(
         meter[3] = loss
       }
     }
-    return { tune, run, faults: () => l.stage.meter.faults + r.stage.meter.faults }
+    const panel = new Float32Array(4)
+    return { tune, run,
+      get valves() { return l.stage.active ? l.stage.probe(r.stage.meter, panel) : undefined },
+      faults: () => l.stage.meter.faults + r.stage.meter.faults,
+    }
   }
 
 
@@ -308,5 +312,5 @@ export function flightKernel(
     if (selected && fadeIn === 1) prior = undefined
     if (!selected && !fadeIn) vintage = undefined
   }
-  return { update, process, meter }
+  return { update, process, meter, get valves() { return selected ? vintage?.valves : undefined } }
 }

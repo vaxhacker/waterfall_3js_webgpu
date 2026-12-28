@@ -121,7 +121,7 @@ export async function checkScripture(page) {
         window.model.updateWindowStyle(el.style,{...el.settings,...window.model.palette(w%2?'Atari ST':'Lagoon')})
       },width)
       const dimensions = await panel.evaluate(el => {
-        const nodes = [el,...el.shadowRoot.querySelectorAll('.folio,.record,.choice,.choices,.device-choice,.knobs,.steps,.lists,flow-slider,.index,.times,.scale'),
+        const nodes = [el,...el.shadowRoot.querySelectorAll('.folio,.record,.choice,.choices,.device-choice,.knobs,.steps,.lists,.note-times,beat-dial,flow-slider,.index,.times,.scale'),
           ...el.shadowRoot.querySelector('scripture-bars').shadowRoot.querySelectorAll('.bars,.sheet,.edit')]
         return [el.clientHeight,nodes.filter(n=>n.scrollWidth>n.clientWidth+1).map(n=>n.className||n.localName)]
       })
@@ -400,7 +400,7 @@ async function checkBars(page, host, panel, set, photo) {
   const word = name => bars.locator('button.word').filter({hasText:new RegExp(`^${name}$`)})
   const saved = () => host.evaluate(el => [el.settings.scriptureWords,el.settings.audioScriptureLand])
   const timing = panel.getByLabel('Timing',{exact:true})
-  const cadence = panel.getByLabel('Cadence',{exact:true})
+  const cadence = panel.getByRole('combobox',{name:'Cadence',exact:true})
   const height = await panel.evaluate(el => el.clientHeight)
   assert.equal(await timing.inputValue(),'0')
   assert.equal(await word('mountains').isDisabled(),true)
@@ -415,6 +415,13 @@ async function checkBars(page, host, panel, set, photo) {
   assert.equal(await panel.getByRole('slider',{name:'Pause',exact:true}).isDisabled(),true)
   assert.equal(await panel.getByRole('slider',{name:'Left',exact:true}).isDisabled(),true)
   assert.match(await panel.locator('.times').textContent(),/L · 469 ms\s+R · 625 ms/)
+  const leftNote = panel.getByRole('slider', {name:'Left echo',exact:true})
+  const rightNote = panel.getByRole('slider', {name:'Right echo',exact:true})
+  assert.equal(await leftNote.getAttribute('aria-valuetext'), '1/8 dotted · 469 ms')
+  assert.equal(await rightNote.getAttribute('aria-valuetext'), '1/4 · 625 ms')
+  await leftNote.press('End')
+  assert.equal(await leftNote.getAttribute('aria-valuetext'), '1/2 · 1250 ms')
+  await panel.getByRole('button', {name:'Left echo · 1/8 dotted',exact:true}).click()
   assert.equal(await panel.evaluate(el => el.clientHeight),height,'Timing moves the window')
   // Thirteen words once each, "melt" on the first beat of its row.
   assert.equal(await bars.locator('.word').count(),13)
@@ -467,7 +474,8 @@ async function checkBars(page, host, panel, set, photo) {
   assert.equal(await panel.evaluate(el => el.clientHeight),height,'Editing moves the window')
   await bars.getByRole('button',{name:'Reset words',exact:true}).click()
   assert.deepEqual(await saved(),['',2])
-  await cadence.selectOption('4')
+  await cadence.click()
+  await panel.getByRole('option', {name:'Call and answer',exact:true}).click()
   await panel.getByLabel('SCRIPTURE preset').selectOption('Night watch')
   assert.equal(await timing.inputValue(),'0')
   await page.evaluate(() => document.activeElement?.blur())

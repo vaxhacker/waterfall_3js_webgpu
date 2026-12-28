@@ -21,7 +21,8 @@ export function packBodies(
     dropEnd = bodyCount
   // Pack solids first and glass last without allocating an array per drop.
   let burningDrums = false
-  let ducks = 0, debris = 0
+  let ducks = 0,
+    debris = 0
   for (const b of bodies) {
     if (b.kind === 'Checkerball') continue
     if (flying && b.suspended !== undefined && b.kind === 'drop') {
@@ -51,7 +52,13 @@ export function packBodies(
     data[i + 5] = b.v.y
     data[i + 6] = b.v.z
     data[i + 7] = b.age
-    data[i + 8] = mesh ? 13 + mesh : b.kind === 'drop' ? 0 : b.kind === 'stone' ? 1 : 2 + balls.indexOf(b.kind)
+    data[i + 8] = mesh
+      ? 13 + mesh
+      : b.kind === 'drop'
+        ? 0
+        : b.kind === 'stone'
+          ? 1
+          : 2 + balls.indexOf(b.kind)
     data[i + 9] = b.angle
     // For a drop, the camera's exposure in seconds of the scene.
     data[i + 10] = b.kind === 'drop' ? Math.min(1, s.timeScale) / 75 : 0

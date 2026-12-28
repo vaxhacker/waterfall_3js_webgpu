@@ -1,4 +1,5 @@
 import { gorgeLand } from '../sim/basalt-gorge'
+import { covers, type Footprint } from './bank-space'
 import type { Settings } from '../sim/settings'
 
 type Point = [number, number, number]
@@ -6,7 +7,7 @@ type Triangle = (a: Point, b: Point, c: Point, material: number, shade: number) 
 
 // Solid basalt is included in the shoreline raster. The open span uses the
 // same dressed stone as the masonry arches and casts a shadow over the water.
-export function placeTerrain(s: Settings, tri: Triangle, preview: boolean) {
+export function placeTerrain(s: Settings, tri: Triangle, preview: boolean, piers?: readonly Footprint[]) {
   // The gorge has a wall and a bridge of its own.
   if (gorgeLand(s)) return
   const bridge = s.waterfallShape === 'Multnomah'
@@ -20,6 +21,13 @@ export function placeTerrain(s: Settings, tri: Triangle, preview: boolean) {
   // Jointed, gently splayed basalt. Vary the cap height and hexagon phase
   // down each row without advancing the forest's random seed.
   function column(x: number, z: number, height: number, radius: number, seed: number) {
+    // Bound the whole leaning shaft, including the radial noise and
+    // the sway of the rings. Leave intact columns under the central lip.
+    if (piers) {
+      const lean = 0.06 * (x - cx)
+      const r = radius * 1.12
+      if (piers.some(p => covers(p, x + lean / 2, z, r + 0.036 + Math.abs(lean) / 2, r + 0.052))) return
+    }
     const steps = preview ? 3 : 9
     const ring = (j: number, k: number): Point => {
       const t = j / steps

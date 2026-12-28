@@ -2312,6 +2312,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     })
     this.addEventListener('prepare-zones', (e) => this.lab.prepareZones((e as CustomEvent<string>).detail))
     this.addEventListener('prepare-rocks', () => this.lab.prepareRocks())
+    this.addEventListener('prepare-spheres', () => this.lab.prepareSpheres())
     this.addEventListener('prepare-surges', (e) => this.lab.prepareSurges((e as CustomEvent<Partial<Settings>>).detail))
     this.addEventListener('prepare-fire', () => this.lab.prepareFire())
     this.pictures.start(this.lab.drawPicture, this.lab.canDrawPicture)
@@ -2756,6 +2757,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
       this.achievements.progress.collect('app', id)
       if (id === 'videorack') this.lab.prepareZones('rackWire')
       if (id === 'flood' || id === 'headworks') this.lab.prepareFlood()
+      if (id === 'spheres') this.lab.prepareSpheres()
       if (id === 'openwide') this.lab.prepareBuildings()
     },
     closed: id => this.jumps.leave(id),
@@ -2829,6 +2831,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     const live = detail.hold.value === undefined ? editable
       : bank ? this.mixerSample(bank) : modulate(editable, lab.sim.signalTime, lab.chain)
     this.drivers.take('hand', detail, editable, live, sceneToken(bank ?? this.sceneOwner))
+    if (bank === undefined && detail.hold.value === undefined && detail.hold.moved) lab.finishDrag(detail.key)
     this.renderRoot?.querySelector<ManualIndicator>('manual-indicator')?.track?.(detail)
     lab.invalidate()
   }

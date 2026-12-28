@@ -22,12 +22,24 @@ const { createLeakyPipe, droplet, controls, defaults, laterDefaults, leakyPipePr
 
 test('the silent valve and its whole strip come after the released settings', () => {
   assert.equal(defaults.audioLeakyPipe, 0)
+  // The packed links use this order, even when a processor adds more dials.
+  const fields = [
+    'HoleModel', 'CombBypass', 'CombVoice', 'CombPitch', 'CombRing', 'CombDamp', 'CombSpread', 'CombMix',
+    'DubModel', 'DubBypass', 'DubCut', 'DubSize', 'DubDecay', 'DubCenter', 'DubDrift', 'DubRegen', 'DubSwing', 'DubMix',
+    'EchoModel', 'EchoMode', 'EchoClock', 'EchoTime', 'EchoFeedback', 'EchoDrive', 'EchoAge', 'EchoBass',
+    'EchoTreble', 'EchoCross', 'EchoSpring', 'EchoDuck',
+  ]
   const effects = [...channelIds, 'Master'].flatMap(id => {
     const key = deviceKeys(id)
-    return ['audioHoleModel', ...Object.keys(spaceDefaults)].map(field => key[field])
+    // Later SPACEDUB controls belong to the studio bank.
+    const released = ['audioHoleModel', ...Object.keys(spaceDefaults)].map(field => key[field]).filter(name => !studioAdditions.has(name))
+    const expected = fields.map(field => 'audioFx' + id + field)
+    assert.deepEqual(new Set(released), new Set(expected), id)
+    return expected
   })
   const extra = new Set(effects)
   assert.equal(extra.size, effects.length)
+  assert.equal(extra.size, 990)
   for (const table of [controls, defaults]) {
     const keys = Object.keys(table)
     const added = keys.filter(key => key.includes('LeakyPipe') && !extra.has(key) && !studioAdditions.has(key))
@@ -43,7 +55,7 @@ test('the silent valve and its whole strip come after the released settings', ()
     const instruments = ['audioNightBank', 'audioBreakKit', 'audioSynthWave']
     const inserts = tape + instruments.length
     assert.deepEqual(keys.slice(tape, inserts), instruments)
-    assert.deepEqual(new Set(keys.slice(inserts, inserts + effects.length)), extra)
+    assert.deepEqual(keys.slice(inserts, inserts + effects.length), effects)
     for (const key of [...added, ...effects]) {
       assert.ok(Object.hasOwn(defaults, key), key)
       assert.equal(laterDefaults[key], defaults[key], key)
@@ -51,15 +63,28 @@ test('the silent valve and its whole strip come after the released settings', ()
   }
 })
 
-test('studio extensions stay together after Octopus, including later Leaky Pipe controls', () => {
+test('studio controls keep their original bank and append new effects after the gorge', () => {
   const studio = [...studioAdditions.keys()]
-  assert.ok(studio.some(key => key.includes('LeakyPipe')))
+  // The 1.20 bank ends with the last step of the Master Flight sequencer.
+  const split = studio.indexOf('audioFxMasterFlightStep16') + 1
+  assert.equal(split, 1848)
+  const first = studio.slice(0, split)
+  const effects = studio.slice(split)
+  assert.ok(first.some(key => key.includes('LeakyPipe')))
   for (const table of [controls, defaults]) {
     const keys = Object.keys(table)
     const last = table === controls ? 'octopusInput' : Object.hasOwn(defaults, 'explorerFolders') ? 'explorerFolders' : 'octopus'
     const start = keys.indexOf(last) + 1
     assert.ok(start > 0)
-    assert.deepEqual(keys.slice(start, start + studio.length), studio)
+    assert.deepEqual(keys.slice(start, start + first.length), first)
+    if (effects.length) {
+      const gorge = ['bridgeRise', 'bridgeRing', 'bridgeBays', 'bridgeSeat', 'ledgeCover', 'ledgeScale']
+      const between = table === controls ? ['audioReturnEchoLoopTone', ...gorge]
+        : ['audioReturnEchoLoopTone', 'vintageEQ', 'vintageFX', ...gorge, 'bridgeModel']
+      const next = table === controls ? 14881 : 15061
+      assert.deepEqual(keys.slice(start + first.length, next), between)
+      assert.deepEqual(keys.slice(next, next + effects.length), effects)
+    }
   }
   for (const [key, value] of studioAdditions) {
     assert.equal(defaults[key], value, key)

@@ -3,10 +3,30 @@ import { m } from './gpu-commands.mjs'
 import { nativeGpu } from './native-gpu.mjs'
 
 export const width = 480, height = 272
+
+// A timed-out draw can finish after the next test has opened its device.
+// Restore the command recorder's constants only after the last draw closes.
+const previous = new Map()
+let open = 0
+function useDawn(globals) {
+  if (!open) {
+    for (const key of Object.keys(globals)) previous.set(key, Object.getOwnPropertyDescriptor(globalThis, key))
+    Object.assign(globalThis, globals)
+  }
+  open++
+}
+function releaseDawn() {
+  if (--open) return
+  for (const [key, descriptor] of previous) {
+    if (descriptor) Object.defineProperty(globalThis, key, descriptor)
+    else delete globalThis[key]
+  }
+  previous.clear()
+}
+
 /** Draws one scene on a real device, on plain gray materials. */
 export async function studio(name, patch = {}) {
-  const { gpu, globals } = nativeGpu(), kept = Object.fromEntries(Object.keys(globals).map((key) => [key, globalThis[key]]))
-  Object.assign(globalThis, globals)
+  const { gpu, globals } = nativeGpu()
   const { GPUTextureUsage: T, GPUBufferUsage: B, GPUMapMode } = globals
   const device = await (await gpu.requestAdapter()).requestDevice(), errors = []
   device.addEventListener('uncapturederror', ({ error }) => errors.push(error.message))
@@ -22,10 +42,25 @@ export async function studio(name, patch = {}) {
   camera.arrival = base.settle
   camera.update(width / height, base.fov, 0, base)
   sim.time = 3
-  const renderer = new m.Renderer(device, output.format, maps, base)
-  renderer.syncTerrain(base, sim)
+  let renderer, closed = false
+  function end() {
+    if (closed) return
+    closed = true
+    try {
+      for (const thing of [renderer, maps, output, buffer, device]) thing?.destroy()
+    } finally { releaseDawn() }
+    assert.deepEqual(errors, [])
+  }
+  useDawn(globals)
+  try {
+    renderer = new m.Renderer(device, output.format, maps, base)
+    renderer.syncTerrain(base, sim)
+  } catch (error) {
+    end()
+    throw error
+  }
   return {
-    renderer, sim, camera,
+    renderer, sim, camera, end,
     /** The scene with these settings, once all it needs has been compiled. */
     async draw(change = {}) {
       const s = m.validateSettings({ ...base, ...change })
@@ -42,11 +77,6 @@ export async function studio(name, patch = {}) {
       for (let y = 0; y < height; y++) data.set(rows.subarray(y * 2048, y * 2048 + width * 4), y * width * 4)
       buffer.unmap()
       return data
-    },
-    end() {
-      assert.deepEqual(errors, [])
-      for (const thing of [renderer, maps, output, buffer, device]) thing.destroy()
-      Object.assign(globalThis, kept)
     },
   }
 }

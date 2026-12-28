@@ -208,3 +208,28 @@ The last command rebuilds `.cache/Vintage.html`. Open it locally, press **Hear e
 - Compatibility checks preserved all 13,026 numeric positions and the existing setting keys in order for both 1.18 (13,202) and 1.19 (13,203). Four edited links from each release serializer (scene indices 0, 81, 250 and 518) decoded to identical legacy values. The added defaults are empty EQ+ and effect slots and Output only.
 - An oversized shared scene gets a second encoding attempt with one list of dial names per model. Every row contains its model, power and every knob value, including defaults. The stress case with 429 boards produced a 117,789-byte patch and a 47,387-byte packed scene. The test reverses each header and its corresponding values, checks the recovered mix and rejects malformed headers, rows and assignments. Links within the original byte budget, files and A/B use the existing representation. The 65,536-byte scene and 32,768-character hash limits still apply. Save JSON for larger projects.
 - For a fidelity claim obtain authorized reference renders or real hardware captures at known source/load and level. Measure stepped controls alone and in pairs, group delay, harmonic products versus level, two-tone intermodulation, alias energy, bypass nulls and CPU under simultaneous channel edits. Fit on one subset, hold out other combinations, then run randomized level-matched comparisons. The current numbers describe Waterfall’s internal consistency and electrical constraints only.
+
+### Trace a control from the panel to both ears
+
+Use these longer studies when a knob looks right and sounds wrong. They run offline. The stress inputs include bursts above full scale and extreme gain stacks. Keep the measurement buffers away from speakers and headphones.
+
+```sh
+node tests/audio-slider-travel.mjs
+RATES=8000,22050,32000,44100,48000,96000,192000 node tests/vintage-controls.mjs
+ALL=1 RATES=8000,32000,44100,48000,96000,192000 node tests/audio-rack-stress.mjs
+ALL=1 VINTAGE=1 RATES=8000,48000,192000 node tests/audio-rack-stress.mjs
+ALL=1 STEPS=1 FRAMES=2048 RATES=8000,44100,48000,96000,192000 node tests/audio-rack-stress.mjs
+```
+
+1. **Address.** The first study mounts the shared slider for every audio address. It moves through five positions and returns to the bottom. `FROM=300 COUNT=20` restricts a rerun to twenty shared sliders. The complete run also opens EQ+ and tries every visible rotary control, exact entry and switch stop. A setting already on that stop should emit no edit.
+2. **Sound.** The second study saves and reloads each EQ+ setting and compares the resulting stereo samples. A flat band can hide a working frequency knob, so each board gets the gain and mode switches it needs. On a transformerless board the stored Magnetics value must leave both ears unchanged. This test checks for a measurable difference. It cannot say whether a listener can distinguish two stops.
+3. **Rack.** Start at the defaults, then use the low and high ends together, repeat the high end with power on, alternate extremes and return to the defaults. The last buffer has no new input. `STEPS=1` instead moves one address at a time, restoring its previous setting before the next control. To isolate a problem use, for example, `EFFECTS=Comb RATES=8000 ALL=1 STEPS=1 FRAMES=2048 node tests/audio-rack-stress.mjs`.
+4. **Output.** The rack report measures upstream of Master protection. A peak above one here can be correct. The separate Master report follows a left-only tone through the rack, the linked limiter and the fixed output guard. At a −36 dBFS ceiling each protected peak must fit, the note must still carry energy and the right ear must stay silent. These are sample peaks. The check does not certify reconstructed true peaks.
+
+The short buffer stresses edits and block boundaries. Use the room and echo tests for long tails. For a questionable selector, repeat with the relevant mode active, compare the recorded channels separately and check that the next quiet sound survives.
+
+### Why the trim and limiter paths matter
+
+Ride Output while a narrow bass boost rings. Output uses a 16 ms stereo ramp after the filter. A move of an unused control leaves the ringing section alone. A new frequency or topology gets its own filter state and fades in. For a stepped design the selected contact determines the filter type. Drift can move its corner slightly without putting one ear on a different contact.
+
+Five bells at +24 dB and +12 dB of trim reach +132 dB at a common center. The next insert can multiply that by the same amount. EQ+ limits the magnitude passed between boards to 10¹², well outside normal operating levels. The final limiter carries the entire signal through its own bypass fade. Adding a rounded correction to a separate dry signal could cancel a quiet sample or overshoot a low ceiling. The fixed output guard stays downstream even during module loading and failure.

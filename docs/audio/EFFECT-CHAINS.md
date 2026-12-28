@@ -17,7 +17,7 @@ Select a channel by name in Mixer. The rack reads from top to bottom. Opening an
 
 | Add effect | What to try |
 | --- | --- |
-| Equalizer, Tape, Glue compressor | Move EQ ahead of Tape to drive its input. Move Glue after Tape to control the result. |
+| Equalizer, Tape, [Glue compressor](GLUE.md) | Move EQ ahead of Tape to drive its input. Move Glue after Tape to control the result. |
 | Bitcrusher | Start with Eight-bit tails, then Broken pocket. Rate and Bits work independently. |
 | Reverb, BLKH0LE | Add a local space while keeping both returns free. |
 | [SPACEDUB and Comb filter](SPACEDUB.md) | Feed a drifting chamber, play an input-driven drone or throw tape echoes. Tune the separate resonator before or after the room. |
@@ -28,6 +28,9 @@ Select a channel by name in Mixer. The rack reads from top to bottom. Opening an
 | Spectral delay | Set eight delay times from bass to treble. Spread alternates the bands between ears. |
 | Dotted echo, Stereo trails | Use a dotted eighth repeat or unequal crossing delays on a single strip. |
 | Overdrive | Saturate one channel and filter the new harmonics. |
+| [RIPTIDE](RIPTIDE-MISTBANK.md#riptide) | Keep bass clean, drive a resonant band through a germanium pair and filter the harmonics. |
+| [MISTBANK](RIPTIDE-MISTBANK.md#mistbank) | Set the early walls and the moving tail independently. Duck both behind the dry attack. |
+| [UNDERTOW](UNDERTOW.md) | Split the sound into four bands. Shape each attack, tune feedback and morph between distortion presets. |
 | Peak limiter | Limit sample peaks at this point in the chain. The final Master protection stays in place. |
 
 **Saved scenes.** Older scenes without an explicit order use Tape → EQ → Glue, then Bitcrusher on Master. Its saved device ID remains `Converter`. The editor shows the configured and modulated effects. The first rack edit stores the visible order in `effectChains`. An explicit `[]` leaves only the fixed stages.

@@ -15,6 +15,7 @@ export async function checkMenuActivity(page) {
       el.settings = { ...defaults, resortEnabled: true, audioRoar: 40, audioMixFallsDry: 0,
         audioSteel: 0, audioChant: 70, audioMixChantMute: 1 }
       el.open = new Set(['steel'])
+      el.order = 'Groups'
       const ctx = new AudioContext()
       const tone = ctx.createOscillator()
       const tap = ctx.createChannelMerger(2)
@@ -70,12 +71,33 @@ export async function checkMenuActivity(page) {
     assert.ok(levels[0] > levels[1] && levels[1] > 0)
     await menu.evaluate(el => { el.settings = { ...el.settings, resortEnabled: false } })
     assert.equal(await menu.locator('[data-app="resort"][data-on]').count(), 0)
-    await menu.getByRole('combobox').press('Escape')
+    // Keep matching entries in place. Filtered and closed entries should
+    // come back with current window and effect indicators.
+    const search = menu.getByRole('combobox')
+    await menu.evaluate(el => {
+      el.resortRow = el.shadowRoot.querySelector('[data-app="resort"]')
+      el.agateRow = el.shadowRoot.querySelector('[data-app="agate"]')
+    })
+    await search.fill('a')
+    assert.equal(await menu.evaluate(el => el.agateRow === el.shadowRoot.querySelector('[data-app="agate"]')), true)
+    await search.fill('agate')
+    assert.equal(await menu.evaluate(el => el.resortRow.isConnected), false)
+    await menu.evaluate(el => { el.open = new Set(['resort']) })
+    await search.press('Escape')
+    assert.equal(await menu.evaluate(el => el.resortRow === el.shadowRoot.querySelector('[data-app="resort"][data-shown]')), true)
+    await search.press('Escape')
+    assert.equal(await menu.evaluate(el => el.resortRow.isConnected), false)
+    await menu.evaluate(el => {
+      el.open = new Set()
+      el.settings = { ...el.settings, resortEnabled: true }
+    })
     const stopped = await reads()
     await page.waitForTimeout(240)
     assert.equal(await reads(), stopped)
     await page.emulateMedia({ reducedMotion:'reduce' })
     await button.click()
+    assert.equal(await menu.evaluate(el =>
+      el.resortRow === el.shadowRoot.querySelector('[data-app="resort"][data-on]:not([data-shown])')), true)
     await page.waitForTimeout(240)
     assert.equal(await reads(), stopped)
     console.log('Menu source level, mute, effect state, dismissal and reduced motion passed', levels)

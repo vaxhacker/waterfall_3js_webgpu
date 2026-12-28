@@ -177,26 +177,39 @@ export class VintagePanel extends LitElement {
       max = Math.min(rate * 0.48, 20000),
       span = Math.log(max / 20)
     const hz = (t: number) => 20 * Math.exp(span * t)
-    const data = vintageResponse(
-      v,
-      rate,
-      Array.from({ length: 361 }, (_, i) => hz(i / 360)),
-    )
+    const grips = handles(unitFor(v), v)
+    const position = (f: number) => Math.max(0, Math.min(1, Math.log(f / 20) / span))
+    const center = (h: Handle) => Math.min(max, Math.max(20, v.values[h.x.key]! * h.multiple))
+    // A high-Q bell at the top of the plot can fit entirely between two
+    // points on the log grid. Keep that grid cheap while dragging. Add the
+    // exact band centers and a few points on either side of each peak so
+    // the line, vertical scale and handle all use the same measurement.
+    const frequencies = Array.from({ length: 361 }, (_, i) => hz(i / 360))
+    for (const h of grips) {
+      const f = center(h)
+      frequencies.push(f)
+      for (const offset of [0.001, 0.004, 0.01]) {
+        if (f * (1 - offset) > 20) frequencies.push(f * (1 - offset))
+        if (f * (1 + offset) < max) frequencies.push(f * (1 + offset))
+      }
+    }
+    frequencies.sort((a, b) => a - b)
+    const data = vintageResponse(v, rate, frequencies)
     const range = Math.max(6, Math.ceil(Math.min(36, Math.max(...data.map((x) => Math.abs(x.db)))) / 6) * 6)
     const path = data
-      .map(({ db }, i) => 40 + i * 2 + ',' + (68 - 56 * Math.max(-1, Math.min(1, db / range))).toFixed(2))
+      .map(({ db }, i) => (40 + 720 * position(frequencies[i]!)).toFixed(3) + ',' +
+        (68 - 56 * Math.max(-1, Math.min(1, db / range))).toFixed(2))
       .join(' ')
     const inspect = (e: PointerEvent) => {
       this.adjust?.(e)
       const box = (e.currentTarget as SVGElement).getBoundingClientRect()
-      const i = Math.min(
-        360,
-        Math.max(0, Math.round((360 * (((e.clientX - box.left) / box.width) * 780 - 40)) / 720)),
-      )
-      const point = data[i]!
+      // The pointer is continuous. Rounding to a column before evaluating
+      // the gain could report the shoulder of a notch at its exact center.
+      const f = hz(Math.max(0, Math.min(1, (((e.clientX - box.left) / box.width) * 780 - 40) / 720)))
+      const point = vintageResponse(v, rate, [f])[0]!
       const text = this.renderRoot.querySelector('output')!
       text.textContent =
-        Math.round(hz(i / 360)) +
+        Math.round(f) +
         ' Hz  ·  ' +
         point.db.toFixed(2) +
         ' dB  ·  ' +
@@ -224,10 +237,10 @@ export class VintagePanel extends LitElement {
             return svg`<path d=${'M' + x + ' 12v112'}/><text x=${x} y="147" text-anchor="middle">${freqLabel(f)}</text>`
           })}
         <polyline points=${path} />
-        ${handles(unitFor(v), v).map((h) => {
+        ${grips.map((h) => {
           const f = v.values[h.x.key]! * h.multiple
-          const t = Math.max(0, Math.min(1, Math.log(f / 20) / span))
-          const y = 68 - 56 * Math.max(-1, Math.min(1, data[Math.round(t * 360)]!.db / range))
+          const t = position(f)
+          const y = 68 - 56 * Math.max(-1, Math.min(1, data[frequencies.indexOf(center(h))]!.db / range))
           // Give the grip a screen-space hit area independent of the
           // chart's viewBox. Keep the center small enough to see the line.
           return svg`<g transform="translate(${40 + 720 * t} ${y})">

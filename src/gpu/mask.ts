@@ -80,14 +80,14 @@ export function gargoyle(s: Settings, tri: Triangle<Finish>, preview = false) {
     tri,
     preview ? 94 : 176,
     preview ? 54 : 99,
-    (t) => {
+    t => {
       const [v, w, front, back] = section(t)
       const mid = 0.5 * (front + back)
       const radius = w + 0.24 * cheeks * bell((v - 1.24) / 0.42) * smooth(0, 0.9, v)
       const slope = odd * 0.056 * smooth(2.67, 3.88, v)
       const level = v + Math.max(0, v - 2.67) * (s.maskCrane - 1) * 0.68
       const plate = smooth(0, 0.126, t) * (1 - smooth(0.814, 1, t))
-      return (u) => {
+      return u => {
         const radial = Math.cos(u)
         const x = Math.sin(u) * radius
         const a = Math.abs(x)
@@ -194,11 +194,11 @@ export function gargoyle(s: Settings, tri: Triangle<Finish>, preview = false) {
       tri,
       preview ? 24 : 40,
       preview ? 14 : 28,
-      (t) => {
+      t => {
         const v = Math.PI * (t - 0.5),
           Y = Math.sin(v),
           radius = Math.cos(v)
-        return (u) => {
+        return u => {
           const X = Math.sin(u) * radius,
             Z = Math.cos(u) * radius
           const distance = Math.hypot(X - gx, Y - gy)
@@ -218,7 +218,7 @@ export function gargoyle(s: Settings, tri: Triangle<Finish>, preview = false) {
       tri,
       preview ? 8 : 12,
       preview ? 5 : 8,
-      (t) => (u) =>
+      t => u =>
         point(
           ex + rx * (x + 0.073 * Math.sin(t * Math.PI) * Math.sin(u)),
           o.y + ry * (y - 0.08 * Math.cos(t * Math.PI)) + lid * x,

@@ -4,16 +4,19 @@ import { channelIndicator } from './channel-indicator'
 import { channelStatus } from './channel-status'
 import { html, type PropertyDeclarations, type PropertyValues } from 'lit'
 import { guard } from 'lit/directives/guard.js'
+import { copyParkedLevels, sourcePower } from '../sim/arrival'
 import { noSignal, type MeterReader } from '../sim/mixer'
 import { controls } from '../sim/settings'
+import { fallsStrip } from '../sim/strip-catalog'
 import { advice } from './advice'
 import { LayerFaders } from './layer-faders'
 import { InstrumentPanel } from './instrument-panel'
 import { paintBasin, paintCurtain, paintMist, shimmer } from './falls-plate'
+import './device-power'
 import './stereo-meter'
 import styles from './styles/falls-studio.css'
 
-const layers = ['audioRoar', 'audioSpray', 'audioDrops'] as const
+const layers = fallsStrip.sources
 type Layer = typeof layers[number]
 
 // A mix never changes the shared tide or the level of the recording.
@@ -80,8 +83,13 @@ export class FallsStudio extends InstrumentPanel {
   }
   protected override updated(changes: PropertyValues<this>) {
     const s = changes.get('settings')
+    if (!changes.has('scene')) copyParkedLevels(this.base ? changes.get('base') : s, this.own, this.scene)
     if (changes.has('running') || changes.has('meterLevels') || (!this.moving && s?.audioDrops !== this.settings.audioDrops))
       this.still()
+  }
+  // Share the three saved levels with Source in Channel & FX.
+  private readonly power = (event: CustomEvent<boolean>) => {
+    this.tune(sourcePower(this.own, fallsStrip, event.detail, this.scene))
   }
   private readonly still = () => {
     const s = this.settings
@@ -137,7 +145,12 @@ export class FallsStudio extends InstrumentPanel {
         <h2>${logo}${appTitles.falls}</h2>
         <preset-picker .scene=${this.scene} instant compact subject="Falls mix" .bank=${appBanks.falls} .settings=${this.own}
           hint="Sets Low roar, Fine spray and Bubble density. Keeps the shared tide."></preset-picker>
-        ${channelIndicator(s, 'Falls', block)}
+        <div class="power">
+          <device-power label="Falls" .enabled=${layers.some(key => this.own[key] > 0)}
+            hint="Turn off roar, spray and bubbles together. Turn back on to restore their levels. Recording and the shared tide stay unchanged."
+            @power-change=${this.power}></device-power>
+          ${channelIndicator(s, 'Falls', block)}
+        </div>
       </header>
       <section class="mix" aria-label="Falls mix">
         <div class="stage">
