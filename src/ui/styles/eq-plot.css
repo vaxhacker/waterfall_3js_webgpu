@@ -144,3 +144,25 @@ button[aria-pressed="true"].off { color: var(--curve); background: #18222c; }
 @media (forced-colors: active) and (prefers-color-scheme: light) {
   canvas { filter: brightness(.4); }
 }
+[data-mastering] .top { top: 6.8%; transform: translateY(-50%); }
+[data-mastering] .bottom { top: 93.2%; transform: translateY(-50%); }
+.overtones {
+  vector-effect: non-scaling-stroke;
+  stroke: var(--reference);
+  stroke-dasharray: 1 4;
+  opacity: .48;
+}
+[data-hunt] .guide { stroke: var(--reference); stroke-dasharray: none; opacity: .9; }
+.harmonic {
+  position: absolute;
+  pointer-events: none;
+  bottom: 3%;
+  right: 4%;
+  padding: 4px 6px;
+  background: #09151dec;
+  border: 1px solid currentColor;
+  border-radius: 3px;
+  color: var(--reference);
+  font-variant-numeric: tabular-nums;
+}
+[data-hunt] button[aria-pressed="true"] { background: var(--reference); border-color: var(--reference); }
