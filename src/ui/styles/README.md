@@ -1,5 +1,21 @@
 # Styling WaterfallSim
 
+**The wardrobe** · *We took in the mixer by twelve pixels. It can finally sit down on a phone.*
+
+[![Mixer with the Falls instrument open over Hidden Sanctuary](../../../docs/postcards/mixer.webp)](../../../docs/postcards/mixer.webp)
+
+[Open Hidden Sanctuary](https://thewaterfall.co/#p=cwmo43) · [Mixer · full size](../../../docs/postcards/mixer.webp)
+
+Start at the component that owns the shadow root. When changing a shared rule, compare a standalone window, its embedded face and a narrow view.
+
+[WORKSTATIONS-30.md](../../../docs/reviews/WORKSTATIONS-30.md) · [window-controller.ts](../window-controller.ts)
+
+## One window, two faceplates
+
+| **Field Recorder** | **Microphones** |
+| --- | --- |
+| [![The Field Recorder and its recording controls over Multnomah Falls](../../../docs/postcards/field.webp)](../../../docs/postcards/field.webp) | [![The microphone desk in Field Recorder over Multnomah Falls](../../../docs/postcards/mics.webp)](../../../docs/postcards/mics.webp) |
+
 Each CSS file exports one Lit `CSSResult` through the [esbuild plugin](../../../build/styles.mjs). Lit reuses the same compiled stylesheet between instances. Rules stay inside the receiving shadow root. The desktop, offline and browser-test bundles use the same loader.
 
 | Responsibility | Start here |
@@ -143,3 +159,7 @@ An illustration that follows the settings is drawn in code. Nothing pre-rendered
 - Keep static resources in the bundle. The scene sheet uses one direct background URL because the offline data URI exceeds CSS custom-property limits in some browsers.
 
 Run `npm run play -- --test --interface` to check adopted stylesheet reuse, inherited color, keyboard focus, card decoding and controls. Use `--tour` to check toolbar overlap. Use `--desktop` for the live gallery, tour and presentation controls.
+
+---
+
+[↑ ui](../README.md) · [Postcards](../../../docs/postcards/README.md) · [WaterfallSim](../../../README.md)

@@ -1,3 +1,4 @@
+import { isAsset, assetsIn } from './build/assets.mjs'
 import { checkConfig } from './build/check-config.mjs'
 import { designerWorker } from './build/designer-worker.mjs'
 import { brand, brandPage } from './build/identity.mjs'
@@ -7,7 +8,7 @@ import { checkTestSelection } from './build/test-selection.mjs'
 import { build, context, transform } from 'esbuild'
 import { createHash } from 'node:crypto'
 import { availableParallelism } from 'node:os'
-import { cp, mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
+import { cp, mkdir, readFile, writeFile } from 'node:fs/promises'
 
 const test = process.argv.includes('--test')
 if (test) checkTestSelection(process.argv.slice(2))
@@ -35,7 +36,7 @@ const destination = develop ? '.cache/dev' : balanceTest ? '.cache/balance' : 'd
 if (!verified) {
   await checkConfig()
   await mkdir(destination, { recursive: true })
-  await cp('public', destination, { recursive: true })
+  await cp('public', destination, { recursive: true, filter: isAsset })
   await cp('LICENSE', destination + '/LICENSE.txt')
 }
 const options = {
@@ -166,7 +167,7 @@ if (verified) {
     recordings('scripture', 'scripture-cuts.json'),
   ])).flat()
   const museum = Object.fromEntries(
-    await Promise.all((await readdir('public/museum')).sort().map(async (name) => {
+    await Promise.all((await assetsIn('public/museum')).map(async (name) => {
       const file = `museum/${name}`
       const jpeg = await readFile(`public/${file}`)
       return [file, `data:image/jpeg;base64,${jpeg.toString('base64')}`]
@@ -174,7 +175,7 @@ if (verified) {
   )
   // Keep the stone files separate so an offline load unwraps only the
   // selected layers. Hosted scenes fetch these paths on demand.
-  const minerals = await Promise.all((await readdir('public/minerals')).sort().map(async name => {
+  const minerals = await Promise.all((await assetsIn('public/minerals')).map(async name => {
     const path = 'minerals/' + name
     const data = await readFile('public/' + path)
     return { path, tag: `<script type="text/plain" id="${path}">data:image/jpeg;base64,${data.toString('base64')}</script>` }
@@ -239,7 +240,7 @@ if (verified) {
       ...archive.map(item => item.path),
       ...Object.keys(museum),
       ...minerals.map(item => item.path),
-      ...(await readdir('public/gallery')).sort().map((file) => 'gallery/' + file),
+      ...(await assetsIn('public/gallery')).map((file) => 'gallery/' + file),
       ...outputs,
     ]),
   )

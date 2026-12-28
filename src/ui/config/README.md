@@ -1,5 +1,21 @@
 # Edit the Apps menu and slider panels
 
+**The switchboard** · *The Apps menu briefly had a search party looking for its search box.*
+
+[![The scene toolbar and tools around the sunlit pool in Hidden Sanctuary](../../../docs/postcards/pool.webp)](https://thewaterfall.co/#p=cwmo43)
+
+[Open Hidden Sanctuary](https://thewaterfall.co/#p=cwmo43) · [Full size](../../../docs/postcards/pool.webp)
+
+If a tool has the right name in the wrong place, compare its entry in the app list with its position in the menu. Check the search result and the toolbar shortcut together.
+
+[apps.json](apps.json) · [menu.json](menu.json) · [tools.json](tools.json)
+
+## A folder and its presets
+
+| **Apps** | **Presets** |
+| --- | --- |
+| [![The switchboard · Apps](../../../docs/reviews/app-folders/after-1440.webp)](../../../docs/reviews/app-folders/after-1440.webp) | [![The switchboard · Presets](../../../docs/reviews/app-folders/after-presets1440.webp)](../../../docs/reviews/app-folders/after-presets1440.webp) |
+
 Run `npm run play` and reload after saving an edit. Run `node --test tests/core-settings.test.mjs tests/app-definitions.test.mjs tests/app-orders.test.mjs` to check it. Both editions include the JSON at build time.
 
 ## Find an app
@@ -22,3 +38,7 @@ To put HUSH's watchfulness slider after movement, reverse the two IDs in `hush.w
 ## Add a feature
 
 Register a new editor and its services in TypeScript and add the same permanent ID to the title, description and menu files. See [adding an app](../../../docs/architecture/EXTENDING.md#an-app). To expose another panel, use [sliderGroups](../slider-groups.ts) with the editor's ordered keys, named sections and fixed controls. Keep the setting owner list independent of panel order. [OPIUM](../opium-settings.ts) is a small example.
+
+---
+
+[↑ ui](../README.md) · [Postcards](../../../docs/postcards/README.md) · [WaterfallSim](../../../README.md)

@@ -1,5 +1,21 @@
 # Models from the early 3D web
 
+**An early web expedition** · *These buildings predate several of our rocks. Please close the portal when you leave.*
+
+[![Benson Bridge over the lower fall in the autumn gorge at Multnomah](../../docs/postcards/bridge.webp)](https://thewaterfall.co/#p=1qbu8ls)
+
+[Open Multnomah Falls](https://thewaterfall.co/#p=1qbu8ls) · [Full size](../../docs/postcards/bridge.webp)
+
+Pick a model below and follow its geometry back to the original example. Keep the source notes beside any conversion.
+
+[Temple.wrl](Temple.wrl) · [Column.wrl](Column.wrl) · [TowerPart.wrl](TowerPart.wrl)
+
+## Through the portal
+
+| **Framing** | **Tour** |
+| --- | --- |
+| [![An early web expedition · Framing](../../docs/reviews/wrlds/framing.webp)](../../docs/reviews/wrlds/framing.webp) | [![An early web expedition · Tour](../../docs/reviews/wrlds/tour.webp)](../../docs/reviews/wrlds/tour.webp) |
+
 These examples come from the [SIGGRAPH 98 course](https://www.web3d.org/x3d/content/examples/Vrml2Sourcebook/Siggraph98Course/index.html)
 in the Web3D VRML 2 Sourcebook. The WRL files here are the archive’s VRML97 exports, which include the authors, translation history and references to the originals.
 [Temple.wrl](Temple.wrl) retains only the building layout and metadata. See the [Web3D notice](../../public/THIRD-PARTY-NOTICES.txt) for credits and license terms.
@@ -15,3 +31,7 @@ in the Web3D VRML 2 Sourcebook. The WRL files here are the archive’s VRML97 ex
 Run `node build/vrml/extract.mjs` to regenerate `src/gpu/course-data.ts`.
 This is a numeric extractor for these particular files. The runtime uses the resulting geometry and local surface shaders.
 It never follows external URLs or loads scripts, artwork or audio from the examples.
+
+---
+
+[↑ build](../README.md) · [Postcards](../../docs/postcards/README.md) · [WaterfallSim](../../README.md)
