@@ -7,6 +7,7 @@ import type { Terrain } from '../sim/terrain'
 import { headUniforms } from './deer-head'
 import { headForm } from './deer-head-forms'
 import { deerLevels, type SkinJob } from './deer-mesh'
+import { smooth } from './deer-mind'
 import { deerMotion } from './deer-motion'
 import { poseFloats, solvePose, type DeerPose } from './deer-pose'
 import { jointIndex, rigOf, type Joint, type Point3 } from './deer-rig'
@@ -46,6 +47,8 @@ const nameOf = ({ animal, seed }: Pick<Deer, 'animal' | 'seed'>) => `${animal.ki
  * window can draw one deer of its own beside the pool. */
 export class DeerHerd {
   readonly group: GPUBindGroup
+  /** Actual contacts with the pool, including those from a dry bank. */
+  readonly sips = new Float32Array(4 * deerLimit)
   /** Whoever stands there now. */
   deer: readonly Deer[] = []
   /** Whoever takes their place as soon as every one of them has a skin. */
@@ -116,6 +119,8 @@ export class DeerHerd {
     const s = this.coming && this.last || now, grown = this.size ? s.deerSize / this.size : 1
     this.last = s
     this.antlers = ageOf(s)
+    this.sips.fill(0)
+    let contacts = 0
     for (const [i, placed] of this.deer.entries()) {
       const deer = grown === 1 ? placed : { ...placed, size: grown * placed.size, placed: placed.size }
       const pose = poses?.[i] ?? deerMotion(deer, s, time, this.deer, surface), { animal, seed, size } = deer, rig = rigOf(animal)
@@ -129,13 +134,25 @@ export class DeerHerd {
         ...atlas, skull / .3,
         ...axis, middle[0] * axis[0] + middle[1] * axis[1] + middle[2] * axis[2],
         rig.at.bladeL[1], skull, Math.sin(pose.heading), Math.cos(pose.heading),
+        -((rig.at.neck1[1] - atlas[1] - middle[1]) * axis[1] + (rig.at.neck1[2] - atlas[2] - middle[2]) * axis[2]),
+        pose.sip?.phase ?? 0, pose.sip?.strength ?? 0, 0,
       ], looksAt + lookFloats * i)
       // The head is modelled about its atlas, so its frame is the joint and the way there.
       const m = this.data.subarray(i * poseFloats + 12 * jointIndex.head)
       const frame = new Matrix4().set(m[0]!, m[1]!, m[2]!, m[3]!, m[4]!, m[5]!, m[6]!, m[7]!, m[8]!, m[9]!, m[10]!, m[11]!, 0, 0, 0, 1)
         .multiply(new Matrix4().makeTranslation(...atlas))
       const [up, left] = pose.gaze, [l, r] = pose.ears
-      this.data.set(headUniforms(headForm(animal), frame.elements, {
+      const head = headForm(animal)
+      if (surface && pose.sip) {
+        // The first row of the head net is the centre of the muzzle, in mm.
+        const lip = new Vector3(...head.net[0]![5]!).multiplyScalar(.001).applyMatrix4(frame)
+        const water = surface(lip.x, lip.z), scale = size * skull
+        const touch = pose.sip.strength * (1 - smooth(.012, .045, Math.abs(lip.y - water + .009 * scale) / scale))
+        const angle = 2 * Math.PI * pose.sip.phase
+        if (touch && deer.ground(lip.x, lip.z) < water)
+          this.sips.set([lip.x, lip.z, touch * Math.cos(angle), touch * Math.sin(angle)], 4 * contacts++)
+      }
+      this.data.set(headUniforms(head, frame.elements, {
         gaze: [-left, up, left, up], ears: [...l, ...r], lids: [pose.blink, pose.blink], jaw: pose.jaw, grind: pose.grind ?? 0, breath: pose.breath,
         winter: s.deerWinter, chance: seed, pupils: pose.head[0], shine: 0,
       }), headsAt + headFloats * i)

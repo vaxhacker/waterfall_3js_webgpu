@@ -399,19 +399,21 @@ export function deerHead(form: HeadForm, level: 0 | 1 | 2 = 2, hairs = level < 2
       (1 - smooth(0.07 * thin, 0.26 * thin, abs(v - lips)))
     return max(pad, lip)
   }
+  // The ear root shares the coat of the nape. Measure from its final
+  // surface, since the ear can extend back over the neck ring.
+  const neck = form.neck && { at: vec(form.neck.at), back: vec(form.neck.axis).normalize().negate() }
+  function neckFlow(p: Vector3, flow: Vector3, far: number) {
+    if (!neck) return
+    const ahead = -p.clone().sub(neck.at).dot(neck.back)
+    if (ahead < far) flow.lerp(neck.back, 1 - smooth(12, far, ahead)).normalize()
+  }
   function skullSite(u: number, v: number): Required<Site> {
     const p = skin(u, v),
       e = 0.03
     const flow = skin(min(lastRow, u + e), v).sub(skin(max(0, u - e), v))
     // Fur grows from the nose back, and leans away from the middle line on the forehead.
     flow.normalize()
-    // Toward the neck it turns into the neck's own, or a line would show where they meet.
-    if (form.neck) {
-      const { at, axis } = form.neck,
-        back = vec(axis).normalize().negate(),
-        ahead = -p.clone().sub(vec(at)).dot(back)
-      flow.lerp(back, 1 - smooth(12, 45, ahead)).normalize()
-    }
+    neckFlow(p, flow, 45)
     const naked = bare(p, u, v)
     const lower = v > lips || (v === lips && u > form.mouth)
     return {
@@ -701,6 +703,7 @@ export function deerHead(form: HeadForm, level: 0 | 1 | 2 = 2, hairs = level < 2
         const w = t ** 2.4
         const flow = here.flow.clone().lerp(out, w).normalize()
         here.p.lerp(shell(-0.16 * (1 - t), lanes[k]!, 0), w)
+        neckFlow(here.p, flow, 22)
         return { ...here, flow, part: part.ear, share: 0.3 * w, sky: 1 - 0.3 * w, stuff: stuff.fur, cover: 1 }
       },
     )

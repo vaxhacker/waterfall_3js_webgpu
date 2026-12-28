@@ -30,6 +30,31 @@ fn wadersContact(p: vec2f, pixel: f32) -> vec3f {
   return vec3f(result.xy, min(.5, result.z));
 }
 
+// A small ring travels out as the lower jaw closes. At the lips the
+// surface climbs toward the muzzle. A bank drinker can have four dry feet.
+fn drinkingContact(p: vec2f, pixel: f32) -> vec3f {
+  var result = vec3f(0.);
+  let fine = 1. - smoothstep(.008, .035, pixel);
+  for (var i = 0u; i < 9u; i++) {
+    let sip = g.sips[i];
+    if (all(sip.zw == vec2f(0.))) {
+      break;
+    }
+    let d = p - sip.xy;
+    if (dot(d, d) > .16) {
+      continue;
+    }
+    let r = length(d);
+    let touch = length(sip.zw);
+    let angle = 49. * r + 1.4;
+    let wave = dot(sip.zw, vec2f(sin(angle), -cos(angle)));
+    let slope = .072 * wave * exp(-6. * r) * smoothstep(0., .035, r) * (1. - smoothstep(.25, .4, r));
+    let edge = touch * (1. - smoothstep(.012, .064, r));
+    result += vec3f(d / max(.002, r) * fine * (.13 * edge + slope * sat(3. * g.waves.x)), .28 * edge);
+  }
+  return result;
+}
+
 @group(1) @binding(0) var<storage, read> field: array<vec4f>;
 @group(1) @binding(1) var opaque: texture_2d<f32>;
 @group(1) @binding(2) var depth: texture_depth_2d;
@@ -1068,6 +1093,10 @@ fn poolFS(v: Pool) -> ZonePixel {
   if (any(g.waders[0] != vec4f(0.))) {
     let legs = wadersContact(p.xz, pixel);
     pads = vec4f(pads.xy + legs.xy, max(pads.z, legs.z), pads.w);
+  }
+  if (any(g.sips[0].zw != vec2f(0.)) && pixel < .035) {
+    let lips = drinkingContact(p.xz, pixel);
+    pads = vec4f(pads.xy + lips.xy, max(pads.z, lips.z), pads.w);
   }
   let discharge = arrivalFlow(1.) * flowPulse(-g.fallPace.z);
   let stream = sqrt(discharge / 10.5);

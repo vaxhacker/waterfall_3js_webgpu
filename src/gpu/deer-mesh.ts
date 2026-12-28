@@ -32,18 +32,29 @@ function body(animal: Animal, level: number): Mesh {
   // muscle. Start at the withers and finish on the rigid skull just before
   // the two meshes overlap. The long slope into the poll needs a gradual
   // hand-off, especially when the head is down.
-  const length = -past(...at.neck1)
+  // The thicker underside of a stag's neck needs a longer transition
+  // over the breast so that the inner face of the bend stays open.
+  const length = -past(...at.neck1), stag = animal.role === 'male'
   const clamp = (t: number) => Math.max(0, Math.min(1, t))
+  const ease = (t: number) => t * t * (3 - 2 * t)
   drawSkin(form, {
     bind(x, y, z, share, total) {
       const t = 1 + past(x, y, z) / length
-      if (t <= .1) return
-      const neck = clamp((t - .1) / .41), top = clamp((t - .23) / .54)
-      const head = clamp((t - .22) / .75) ** 3
-      for (let i = 0; i < share.length; i++) share[i]! *= 1 - neck
-      share[jointIndex.neck2]! += total * neck * (1 - head) * (1 - top)
-      share[jointIndex.neck3]! += total * neck * (1 - head) * top
-      share[jointIndex.head]! += total * neck * head
+      if (t <= -.27) return
+      // Carry the shoulder into the first joint before the bend. Keep
+      // the skull's influence close to the ears so it can't pull the
+      // nape into a hollow when the deer tips its head to drink.
+      const blend = ease(clamp((t + .27) / .39))
+      const base = clamp(stag ? (t + .37) / .79 : (t + .17) / .53)
+      const neck = ease(clamp(stag ? (t - .16) / .58 : (t - .07) / .56))
+      const top = clamp((t - .23) / .54)
+      const head = clamp((t - .22) / .75) ** 4, carried = total * blend
+      for (let i = 0; i < share.length; i++) share[i]! *= 1 - blend
+      share[jointIndex.chest]! += carried * (1 - neck) * (1 - base)
+      share[jointIndex.neck1]! += carried * (1 - neck) * base
+      share[jointIndex.neck2]! += carried * neck * (1 - head) * (1 - top)
+      share[jointIndex.neck3]! += carried * neck * (1 - head) * top
+      share[jointIndex.head]! += carried * neck * head
     },
     min: [0, knee - .08, tail], max: [.34 * wide, at.head[1] + .3 * skull, at.head[2] + .7 * skull], cell: [trunk, trunk, trunk],
     keep: (x, y, z) => Math.min(y - knee + overlap, .04 * skull - past(x, y, z)),

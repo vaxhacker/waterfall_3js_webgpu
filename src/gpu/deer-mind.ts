@@ -139,10 +139,10 @@ export const sounds = new Stretches<Sound>(19, (n, from) => {
 
 /** Something short that a deer does now and then. */
 export interface Act { from: number; to: number; need: number; side: 1 | -1; kind: number; pace: number }
-const acts = (who: number, what: number, long: number, shortest: number, longest: number) => new Stretches<Act>(long, (n, start) => {
+const acts = (who: number, what: number, long: number, shortest: number, longest: number, shift = begins(who, what, long)) => new Stretches<Act>(long, (n, start) => {
   const own = dice(who, what, n), from = start + (.05 + .4 * own()) * long
   return { from, to: from + shortest + (longest - shortest) * own(), need: own(), side: own() < .5 ? -1 : 1, kind: own(), pace: own() }
-}, begins(who, what, long))
+}, shift)
 
 /** A step or two on the spot: which feet are set down anew, and where the body goes. */
 export interface Shuffle {
@@ -220,7 +220,10 @@ function makeMind(seed: number, stance: DeerStance, role: DeerRole): Mind {
     bearing: new Restless(who, 6, 15, (own) => ({ to: [own() ** 1.6], takes: 1.1 + own() })),
     patch: new Restless(who, 7, 2.3 * haste, (own) => ({ to: [2 * own() - 1, 2 * own() - 1, 2 * own() - 1], takes: .45 + .5 * own() })),
     ears: [ear(0), ear(1)],
-    dips: acts(who, 8, 17 * slow, 1.6, 6.5), sips: acts(who, 10, 5.4 * slow, .8, 2), licks: acts(who, 11, 83 * slow, 1.5, 2.9), shakes: acts(who, 12, 27 * slow, .55, .9),
+    dips: acts(who, 8, 17 * slow, 1.6, 6.5),
+    // Start a drink in the water. The first pause comes a few swallows later.
+    sips: acts(who, 10, 5.4 * slow, .38, .92, -1.25 * slow),
+    licks: acts(who, 11, 83 * slow, 1.5, 2.9), shakes: acts(who, 12, 27 * slow, .55, .9),
     flicks: [acts(who, 13, 3.1 * haste, .16, .55), acts(who, 14, 3.7 * haste, .16, .55)], tail: acts(who, 15, 4.3 * haste, .35, 1.7),
     naps: acts(who, 16, 41, 7, 15), rests: acts(who, 17, 26 * slow, 9, 15), blinks: acts(who, 18, 3.4, .13, .2),
   }

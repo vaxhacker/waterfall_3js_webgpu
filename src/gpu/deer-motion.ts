@@ -101,8 +101,8 @@ function headAt(self: Self, looks: ReturnType<typeof looksNow>, time: number): H
   // It smells at something on the ground, or takes a bite.
   if (stance === 'Standing' && !posing) head.lift -= during(mind.dips, time, (act, since) => does(act.need * 1.6) * (act.kind < .45 ? .4 + .25 * act.pace : 1) * eased(since, .75 * haste) * (1 - flung(time - act.to, .7 * haste)))
   if (walking.meal) head.lift -= does(walking.meal.need) * eased(time - walking.meal.from, .8 * haste) * (1 - flung(time - walking.meal.to, .75 * haste))
-  // Between two draughts the muzzle comes off the water and drips.
-  if (stance === 'Drinking') head.lift += live * during(mind.sips, time, (act, since) => (.12 + .26 * act.pace) * flung(since, .5) * (1 - eased(time - act.to, .6)))
+  // A small lift for air between draughts. A full lift belongs to a look.
+  if (stance === 'Drinking') head.lift += live * during(mind.sips, time, (act, since) => (.045 + .075 * act.pace) * eased(since, .48) * (1 - eased(time - act.to, .52)))
   if (lies) head.lift -= during(mind.naps, time, (act, since) => does(act.need * 1.5) * eased(since, 3.2) * (1 - flung(time - act.to, .4)))
   const most = (1 - .55 * calm) * (posing ? .5 : 1)
   for (const { look, counts } of looks) if (time > look.from) goes(counts * shareOf(look, time), look.lift * (1 - .42 * feintOf(look, time)), look.alert, most * aimOf(look, time), .07 * look.alert)
@@ -193,9 +193,15 @@ export function deerMotion(deer: Deer, s: Settings, now: number, herd: readonly 
   /** Up to a right angle the neck does a good half of a turn, and more of what is beyond. */
   const share = (yaw: number) => yaw * (.56 + (flank.neck / flank.head - .56) * smooth(1, 2.4, abs(yaw)))
 
-  const shakes = live * calm * during(mind.shakes, time, (act, since) => self.does(act.need * 1.5) * sin(PI * clamp(since / (act.to - act.from))) ** .7 * sin(35 / haste * since))
+  const shakes = live * calm * (drinks ? clamp(skull.lift) : 1) * during(mind.shakes, time, (act, since) => self.does(act.need * 1.5) * sin(PI * clamp(since / (act.to - act.from))) ** .7 * sin(35 / haste * since))
   const chewing = live * calm * (1 - skull.licks) * (1 - walking.speed) * ((eats ? .9 : .8 * jaws.cud) * (1 - feeds) + .4 * feeds * (1 - jaws.bites))
-  const chews = jaws.grinds * (drinks ? .35 * feeds : chewing)
+  const chews = drinks ? 0 : jaws.grinds * chewing
+  // A small opening of the lower jaw, followed by a swallow. The coat and
+  // the pool take the very same beat, even when the clock is scrubbed.
+  const strength = drinks ? live * (1 - smooth(.01, .08, skull.lift)) : 0
+  const beat = strength ? time * (.93 + .22 * seed) + 7 * seed + .07 * sin(2.3 * time + 11 * seed) : 0
+  const phase = beat - floor(beat)
+  const draw = strength * smooth(.02, .22, phase) * (1 - smooth(.22, .42, phase))
   const licking = skull.licks * sin(2 * PI * 1.9 * time)
   // The nose starts up before the shoulders follow. Let the deer reach
   // forward into the lift and draw back as the chest catches up.
@@ -211,10 +217,11 @@ export function deerMotion(deer: Deer, s: Settings, now: number, herd: readonly 
     // The upper half of the neck comes after the lower.
     crook: .5 * (neckUp(breast) - neckUp(skull)),
     head: [
-      noseLow + (high.nose - noseLow) * neck.lift + skull.nose * clamp(skull.lift) + .24 * skull.alert - .35 * nod + .06 * push + .07 * bite * jaws.tugs - (drinks ? 0 : .04 * chews) - .09 * licking,
+      noseLow + (high.nose - noseLow) * neck.lift + skull.nose * clamp(skull.lift) + .24 * skull.alert - .35 * nod + .06 * push + .07 * bite * jaws.tugs - .04 * chews - .09 * licking,
       yawOf(skull) + curve.soon + .12 * shakes, skull.tilt * clamp(skull.lift) + .3 * shakes + .12 * skull.licks * sign(skull.yaw),
     ],
-    jaw: .13 * bite * jaws.opens + .075 * chews, grind: drinks ? 0 : .021 * chewing * jaws.across,
+    ...strength ? { sip: { phase, strength } } : {},
+    jaw: .13 * bite * jaws.opens + .075 * chews + .018 * draw, grind: drinks ? 0 : .021 * chewing * jaws.across,
     ears: earsOf(self, time, skull, shakes),
     gaze: [live * clamp(gazeUp, -.15, .15), live * clamp(yawOf(eyes) - yawOf(skull), -.35, .35)],
     blink: clamp(blinkAt(self, time) + (lies ? .85 * smooth(.5, .1, skull.lift) : 0) + .25 * skull.licks),

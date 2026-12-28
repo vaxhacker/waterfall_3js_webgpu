@@ -49,7 +49,9 @@ export function markingsOf(animal: Animal) {
     const dark = fallow ? max(.85 * spine, .16 * back, .9 * rim, tail * (1 - under)) : max(.62 * spine, .42 * back, .42 * neck, red ? .55 * rim : 0, shaggy, .25 * tail * (1 - under))
     // Hair is long below the neck, along the belly and around the seat.
     const throat = smooth(at.neck1[2] - .1 * long, at.neck1[2], z) * smooth(.2, -.5, ny) * smooth(0, -.1, past(px, y, z)), rump = smooth(.1, .7, -nz) * smooth(1.9, 1, spot)
-    const longer = 1 + .9 * throat + .8 * rump * (1 - tail) + .5 * belly
-    return { longer, white: min(1, white), dark: min(1, dark) * (1 - .8 * white), down }
+    // Buff hair along the windpipe blends out before the white jaw patch.
+    const bib = throat * smooth(-.05, -.65, ny) * smooth(-.2, .55, nz) * smooth(at.armL[2], at.neck2[2], z)
+    const longer = 1 + .9 * throat + .35 * bib + .8 * rump * (1 - tail) + .5 * belly
+    return { longer, white: max(min(1, white), (red ? .06 : .18) * bib), dark: min(1, dark) * (1 - .8 * white), down }
   }
 }

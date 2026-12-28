@@ -19,7 +19,8 @@ const { outputFiles } = await build({
       export { bodyForms, pastRing } from './src/gpu/deer-body'
       export { Form } from './src/gpu/deer-form'
       export { makeSkin } from './src/gpu/deer-mesh'
-      export { deerStride, skinLayout } from './src/gpu/deer-layouts'
+      export { furOn } from './src/gpu/deer-fur'
+      export { deerStride, furStride, skinLayout } from './src/gpu/deer-layouts'
       export { solidCells } from './src/sim/solid-cells'
       export { PIT } from './src/sim/hearth'
       export * from './src/gpu/deer-sites'
@@ -230,6 +231,51 @@ test('a sip puts the lip at the local surface, nostrils clear and the neck reach
   }
 })
 
+function checkNeck(rig, spot, out) {
+  const { animal } = rig
+  // Check the actual triangles and the centre seam with the packed weights the shader sees.
+  const { vertices, indices } = r.makeSkin({ animal, part: 'body', level: 1 }), view = new DataView(vertices)
+  const past = r.pastRing(animal), length = -past(...rig.at.neck1), nape = [], neck = new Map()
+  for (let o = 0; o < vertices.byteLength; o += r.deerStride) {
+    const x = view.getFloat32(o, true), y = view.getFloat32(o + 4, true), z = view.getFloat32(o + 8, true)
+    const t = 1 + past(x, y, z) / length
+    if (t < -.1 || t > 1) continue
+    const bent = (a, b, c, w) => {
+      const point = spot.head.clone().set(0, 0, 0)
+      for (let k = 0; k < 4; k++) {
+        const joint = 12 * view.getUint8(o + 24 + k), weight = view.getUint8(o + 28 + k) / 255
+        const at = (j) => weight * (out[j] * a + out[j + 1] * b + out[j + 2] * c + out[j + 3] * w)
+        point.x += at(joint)
+        point.y += at(joint + 4)
+        point.z += at(joint + 8)
+      }
+      return point
+    }
+    const p = bent(x, y, z, 1), normal = (offset) => view.getInt16(o + offset, true) / 32767
+    neck.set(o / r.deerStride, { p, n: bent(normal(12), normal(14), normal(16), 0).normalize() })
+    if (!x && t >= .32 && t <= .97 && z < rig.at.head[2] + (y - rig.at.head[1]) * .78) nape.push({ t, p })
+  }
+  // The throat used to fold back inside the breast while the spine still looked straight.
+  let area = 0, reversed = 0
+  for (let i = 0; i < indices.length; i += 3) {
+    const a = neck.get(indices[i]), b = neck.get(indices[i + 1]), c = neck.get(indices[i + 2])
+    if (!a || !b || !c) continue
+    const face = b.p.clone().sub(a.p).cross(c.p.clone().sub(a.p))
+    area += face.length()
+    if (face.dot(a.n) + face.dot(b.n) + face.dot(c.n) < 0) reversed += face.length()
+  }
+  assert.ok(reversed < .001 * area, `${100 * reversed / area}% of the neck turns inward`)
+  return nape
+}
+
+test('the inside of a stag’s heavier neck stays open as he drinks', () => {
+  const animal = { kind: 'Red deer', role: 'male' }, rig = r.rigOf(animal)
+  const deer = { ...flat('Drinking'), animal, ground: (x, z) => z > .65 ? -.2 : 0 }
+  const pose = r.deerMotion(deer, { deerMovement: 0, deerAlert: 0 }, 0)
+  const out = new Float32Array(r.poseFloats), { spot } = r.solvePose(rig, pose, out)
+  checkNeck(rig, spot, out)
+})
+
 test('the drawn nape runs smoothly into the head on the bank in First Down to the Water', () => {
   const s = m.preset(m.presets.findIndex(p => p.name === 'First Down to the Water')), { terrain } = m.landscapes.read(s)
   const [deer] = r.herdOf(s, terrain), { animal, size, ground } = deer, rig = r.rigOf(animal)
@@ -238,23 +284,7 @@ test('the drawn nape runs smoothly into the head on the bank in First Down to th
   const { spot, spin } = r.solvePose(rig, pose, out, 0, size)
   const lip = spot.head.clone().set(...r.headForm(animal).net[0][5]).multiplyScalar(.001).applyQuaternion(spin.head).add(spot.head).multiplyScalar(size)
   assert.ok(ground(pose.x + lip.x, pose.z + lip.z) < -.04 && Math.abs(pose.y + lip.y) < .006)
-  // Follow the centre seam of the mesh with the packed joint weights the shader sees.
-  const { vertices } = r.makeSkin({ animal, part: 'body', level: 1 }), view = new DataView(vertices)
-  const past = r.pastRing(animal), length = -past(...rig.at.neck1), nape = []
-  for (let o = 0; o < vertices.byteLength; o += r.deerStride) {
-    const x = view.getFloat32(o, true), y = view.getFloat32(o + 4, true), z = view.getFloat32(o + 8, true)
-    const t = 1 + past(x, y, z) / length
-    if (x || t < .32 || t > .97 || z > rig.at.head[2] + (y - rig.at.head[1]) * .78) continue
-    const p = spot.head.clone().set(0, 0, 0)
-    for (let k = 0; k < 4; k++) {
-      const joint = 12 * view.getUint8(o + 24 + k), weight = view.getUint8(o + 28 + k) / 255
-      const at = (j) => weight * (out[j + 1] * y + out[j + 2] * z + out[j + 3])
-      p.x += at(joint)
-      p.y += at(joint + 4)
-      p.z += at(joint + 8)
-    }
-    nape.push({ t, p })
-  }
+  const nape = checkNeck(rig, spot, out)
   nape.sort((a, b) => a.t - b.t)
   assert.ok(nape.length > 12)
   const first = nape[0].p, axis = nape.at(-1).p.clone().sub(first).normalize()
@@ -262,6 +292,31 @@ test('the drawn nape runs smoothly into the head on the bank in First Down to th
     const deviation = p.clone().sub(first).cross(axis).length()
     assert.ok(deviation < .03 * size, `nape bows ${deviation} m`)
     if (i) assert.ok(p.clone().sub(nape[i - 1].p).dot(axis) > 0, 'skin folds back')
+  }
+})
+
+test('coat roots share the bend of the triangle underneath them', () => {
+  // A neck triangle with one joint per corner. The two coordinates are
+  // also the fractions belonging to its second and third joints.
+  const vertices = new ArrayBuffer(3 * r.deerStride), view = new DataView(vertices)
+  const neck = [r.jointIndex.neck1, r.jointIndex.neck2, r.jointIndex.neck3]
+  for (const [i, bone] of neck.entries()) {
+    const at = i * r.deerStride
+    view.setFloat32(at, i === 1 ? 1 : 0, true)
+    view.setFloat32(at + 4, i === 2 ? 1 : 0, true)
+    view.setUint8(at + 24, bone)
+    view.setUint8(at + 28, 255)
+  }
+  const coat = new DataView(r.furOn({ vertices, indices: new Uint32Array([0, 1, 2]) }, 64))
+  for (let o = 0; o < coat.byteLength; o += r.furStride) {
+    const x = coat.getFloat32(o, true), y = coat.getFloat32(o + 4, true)
+    const expected = [1 - x - y, x, y], weights = [0, 0, 0]
+    for (let k = 0; k < 4; k++) {
+      const part = coat.getUint8(o + 24 + k)
+      if (part) weights[neck.indexOf(coat.getUint8(o + 20 + k))] += part
+    }
+    assert.equal(weights.reduce((a, b) => a + b), 255)
+    assert.ok(weights.every((w, i) => Math.abs(w - 255 * expected[i]) <= 1))
   }
 })
 
@@ -275,6 +330,53 @@ test('drinking sites need reachable water under the muzzle even at low tide', ()
   assert.equal(here({ lowWater: -.16 }), undefined)
   assert.equal(here({ inPool: () => false }), undefined)
   assert.equal(here({ wades: 0 }), undefined)
+})
+
+test('the bank doe starts a sip at the pool, swallows, lifts clear and comes back to the same water', () => {
+  const s = m.preset(m.presets.findIndex(p => p.name === 'First Down to the Water')), { terrain } = m.landscapes.read(s)
+  const herd = r.herdOf(s, terrain), [deer] = herd, { animal, size } = deer
+  const rig = r.rigOf(animal), head = r.headForm(animal), out = new Float32Array(r.poseFloats)
+  const drawn = new r.DeerHerd(deviceForAudit(), {})
+  drawn.stand(herd)
+  const beat = new Set()
+  let wet = 0, dry = 0, again = 0
+  try {
+    for (let i = 0; i < 150; i++) {
+      const t = i / 24, surface = (x, z) => .018 * Math.sin(3 * t + x + z)
+      const pose = r.deerMotion(deer, s, t, herd, surface)
+      const { spot, spin } = r.solvePose(rig, pose, out, 0, size)
+      const point = (p) => spot.head.clone().set(...p).multiplyScalar(.001).applyQuaternion(spin.head).add(spot.head).multiplyScalar(size)
+      const lip = point(head.net[0][5]), x = pose.x + lip.x, z = pose.z + lip.z
+      const gap = pose.y + lip.y - surface(x, z)
+      drawn.move(s, t, undefined, surface)
+      const [cx, cz, cos, sin, ...others] = drawn.sips
+      assert.ok(others.every(v => v === 0), 'the standing fawn makes a ring')
+      if (i === 0) assert.ok(Math.abs(gap) < .006 && Math.hypot(cos, sin) > .8)
+      if (Math.hypot(cos, sin)) {
+        assert.ok(Math.abs(gap) < .02 && Math.hypot(cx - x, cz - z) < .0001)
+        assert.ok(deer.ground(x, z) < surface(x, z))
+        if (i < 24) beat.add(Math.floor(4 * pose.sip.phase))
+        if (dry) again++
+        wet++
+      }
+      if (gap > .05) {
+        assert.equal(Math.hypot(cos, sin), 0)
+        dry++
+      }
+    }
+    assert.ok(wet > 60 && dry > 15 && again > 15)
+    assert.equal(beat.size, 4)
+    drawn.move(s, 0, undefined, () => 0)
+    const first = drawn.sips.slice()
+    drawn.stand([])
+    drawn.move(s, 1, undefined, () => 0)
+    assert.ok(drawn.sips.every(v => v === 0))
+    drawn.stand(herd)
+    drawn.move(s, 0, undefined, () => 0)
+    assert.deepEqual(drawn.sips, first)
+  } finally {
+    drawn.destroy()
+  }
 })
 
 test('a resting deer lies on its folded legs, and none of them goes through the ground', () => {

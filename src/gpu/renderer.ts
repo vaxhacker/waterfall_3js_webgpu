@@ -2931,7 +2931,7 @@ export class Renderer {
         surface ? s.rockScan / 100 : 0, columns, rt.mirror.height,
         photoreal && s.model === 'Physical' ? cinema?.light ?? 0 : 0)
       real.push(...videoUniforms(s, packetReady, returnReady, sim, camera.pictureTime))
-      real.push(...underwaterUniforms(s, diveSamples), ...submerged)
+      real.push(...underwaterUniforms(s, diveSamples), ...submerged, ...deer?.sips ?? noLegs)
       uniformLength = values.length + phases.length + real.length
       u.set(phases, values.length)
       u.set(real, values.length + phases.length)

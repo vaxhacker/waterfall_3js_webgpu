@@ -24,6 +24,8 @@ export interface DeerPose {
   steady?: number
   /** The skull against the horizon: nose up, turned to the left of the body, tilted. */
   head: readonly [up: number, left: number, tilt: number]
+  /** A sip, from drawing water at the lips to swallowing down the throat. */
+  sip?: { phase: number; strength: number }
   jaw: number
   /** Sideways angle of the lower jaw during a chew. */
   grind?: number
@@ -275,7 +277,7 @@ export function solvePose(rig: Rig, pose: DeerPose, out: Float32Array, start = 0
   // Each cross-section turns as a whole, preserving depth at the withers.
   spin.neck3.slerp(spin.neck2, .45)
   spin.neck2.slerp(spin.neck1, .22)
-  spin.neck1.slerp(spin.chest, .20)
+  spin.neck1.slerp(spin.chest, .28)
   // From the modelled place of a point to the world.
   for (const name of joints) {
     const e = matrix.makeRotationFromQuaternion(spin[name]).elements, { x, y, z } = scratch.copy(rest[name]).applyQuaternion(spin[name]).sub(spot[name]).multiplyScalar(-size).add(root), o = start + 12 * jointIndex[name]

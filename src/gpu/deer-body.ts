@@ -36,13 +36,26 @@ export function bodyForms(animal: Animal): Tube[] {
     return [(half - sunk) * Math.cos(angle), middle + ((turn > 0 ? above : below) - sunk) * Math.sin(angle), z]
   }
 
+  // On each side a low ridge runs from the shoulder toward the ear. Keep
+  // it on the surface of the taper, under the same skin as the main neck.
+  const crest = (p: Point3, section: Point3, turn: number, depth: number): Station => {
+    const [, y, z] = ring.axis, high = section[turn > 0 ? 1 : 2] * turn
+    return flesh([section[0] * Math.sqrt(1 - turn * turn) - .006 * muscle, p[1] + high * z, p[2] - high * y], depth)
+  }
+  // The line of the nape continues over the last vertebra to the poll.
+  const [, high, forward] = mix(at.neck2, neckEnd, .55)
+  const upperNeck: Point3 = [0, high + .018 * skull, forward - .032 * skull]
   const trunkForms: Tube[] = [
     { joint: ['pelvis', 'pelvis', 'pelvis', 'loin', 'loin', 'chest', 'chest', 'chest', 'chest'], lay: -1, soft: .05, breath: .5, fur: .014,
       stations: trunk.map(([z, y, wide, above, below]): Station => [0, y, z, wide, above, below]) },
     // At the ring the skin belongs to the skull, as the head's own does. Past it the neck slips under the head's skin.
     { joint: ['chest', 'neck1', 'neck2', 'neck3', 'head', 'head'], lay: -1, blend: .08, soft: .05, fur: mane, swept: true, stations: [
-      oval(mix(at.chest, at.neck1, .55), [1.02 * neck[0][0], 1.05 * neck[0][1], neck[0][2]]), oval(at.neck1, neck[0]), oval(at.neck2, neck[1]), oval(mix(at.neck2, neckEnd, .55), neck[2]),
+      oval(mix(at.chest, at.neck1, .55), [1.02 * neck[0][0], 1.05 * neck[0][1], neck[0][2]]), oval(at.neck1, neck[0]), oval(at.neck2, neck[1]), oval(upperNeck, neck[2]),
       oval(neckEnd, [ring.wide, ring.nape, ring.throat]), oval(beyond, [under * ring.wide, under * ring.nape, under * ring.throat]),
+    ] },
+    { joint: 'neck2', pair: true, relief: true, blend: .022, stations: [
+      crest(at.neck1, neck[0], .3, .005), crest(at.neck2, neck[1], .16, .008),
+      crest(upperNeck, neck[2], -.05, .005), crest(mix(upperNeck, neckEnd, .53), neck[2], -.17, .002),
     ] },
     // Hanging, the tail is flat and broad, widest below its middle.
     { joint: ['tail1', 'tail1', 'tail2', 'tail2', 'tail2'], blend: .035, fur: .07 * tuft, stations: [
