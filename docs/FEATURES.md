@@ -41,7 +41,7 @@ Checked features are implemented. The notes identify the model used and the rema
 - [x] [The Rain Camera](rain-camera.md) introduces eight slow scenes and five synthesized figures.
 - [x] [Mixer](audio/TAPE.md) adds two tape returns, independent sends, a master tape machine and tube stages. The [EQ](audio/EQ.md) offers eight editable bands, mid and side processing, solo and a live analyzer. [Bus glue and signal routing](audio/MULTIBAND.md) connect internal, external and environmental sources.
 - [x] [Lights and motion](LIGHTS-AND-MOTION.md) covers adjustable fluorescent fixtures, the mill and the three-monitor installation.
-- [x] [The Drowned Forge](FORGE.md) couples the wheel, hammer, water, sparks, light and sound. [The WebGPU study](WEBGPU-AUDIT.md) covers draw costs and matched-image checks.
+- [x] [The Drowned Forge](FORGE.md) drives the hammer with a water wheel. Its editable Sens0R connection plays Belfry on each new blow. [The WebGPU study](WEBGPU-AUDIT.md) covers draw costs and matched-image checks.
 
 - [x] [Living Score](LIVING-SCORE.md) lets a [pigment front](DYE.md), a [new fork](BRANCHES.md) or a [changing wet surface](WET-PATTERNS.md) play the instruments. [Grains](audio/GRAINS.md) can read the current waterfall. Visual parameters can listen to those notes in turn.
 - [x] [Reverse Label](REVERSE-LABEL.md) couples canyon falls, three drum parts and indexed paint cycles. [The Big Drip](SPILLWAY.md) sends individual drips from the carved mouth to the pool.

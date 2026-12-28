@@ -553,6 +553,8 @@ export function createStudio(
     if (s.audioFlame || s.audioTimber || s.audioEmbers)
       fire ??= parts.build('Fire', () => createFire(nodes, noise, wind, inputs.Fire))
     parts.run('Fire', () => fire?.update(s))
+    // A mapped zero is a measurement. With full response it closes the water
+    // inputs. An unassigned zero leaves gain at unity and tone at its .65 pivot.
     const linked = !!s.routes?.audioWaterInput || s.audioWaterInput > 0
     const intensity = linked ? s.audioWaterInput / 100 : .65
     const response = linked ? mixResponse(s, intensity) : 1

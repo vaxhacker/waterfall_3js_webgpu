@@ -51,6 +51,8 @@ export class SceneSensor {
   sample(s: Settings, dt: number, gain: number, threshold: number, raw: number, hit: number, edges = true) {
     this.input = Math.min(1, gain * raw)
     const time = this.input > this.level ? s.sceneAttack : s.sceneRelease
+    // The remaining gap shrinks by exp(−Δt/τ) on every tick. The factors multiply,
+    // so three 120 Hz ticks with a 25 ms attack cover 1 − exp(−1) ≈ 63.2% of a step.
     this.level += (this.input - this.level) * -Math.expm1(-1000 * dt / time)
     this.age += dt
     if (this.input < 0.56 * threshold) this.high = false
@@ -61,6 +63,8 @@ export class SceneSensor {
       this.count = (this.count + 1) >>> 0
       this.trigger = 1
     } else if (this.trigger > 0) {
+      // Trigger decay measures time to 5%. After one decay interval the accumulated
+      // exponent is −ln(20), leaving 1/20 of the peak regardless of tick rate.
       this.trigger *= Math.exp(-Math.log(20) * 1000 * dt / s.sceneDecay)
       if (this.trigger < 0.0001) this.trigger = 0
     }
@@ -111,6 +115,8 @@ export class SceneSensors {
     if (flock) {
       // Sample the same flight lanes as birdVS. Crossing a boundary is an
       // event, even when another bird is already in the listening area.
+      // Eight birds at spacing 1 give a span of 32. At flight 1 the pattern
+      // repeats every 32/4 = 8 s, including for times before zero.
       const span = 24 + s.birds * s.spacing
       const speed = 4 * s.flight
       let level = 0, hit = 0
@@ -132,6 +138,8 @@ export class SceneSensors {
     if (forge) {
       if (s.oreForge && s.tideWheel && s.tideDrive) {
         const { age } = sim.forge.read(s, sim.time)
+        // Time and age advance together between blows, leaving their difference
+        // fixed. The raw input falls to 1/e in 1/12 s, ten ticks at 120 Hz.
         const at = sim.time - age
         const struck = age < dt && Math.abs(at - this.lastBlow) > 1e-6
         this.lastBlow = at

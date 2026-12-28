@@ -9,8 +9,12 @@ export function forgeBell(strike: Strike, attack?: (gain: number, pan: number) =
   const read = strikeReader('audioHammerStrike', edge)
   let side = 1
   return (s: SoundScene, restart: boolean) => {
+    // Read before testing mute. A fresh trigger advances the stored count even
+    // when silent, so unmuting a held pulse cannot replay it.
     const signal = read(s, restart)
     if (signal === undefined || !s.routes?.audioHammerStrike || !s.audioHammer || !s.audioLevel || !busAudible(s, 'Bells')) return
+    // The trigger supplies strength. With width 80 and a 110 Hz root, successive
+    // hits alternate between +.8 and −.8 while the main ring settles at 440 Hz.
     const pan = side * s.audioBellWidth * 0.01
     side *= -1
     const gain = s.audioHammer * 0.01 * Math.min(1, signal / 100)

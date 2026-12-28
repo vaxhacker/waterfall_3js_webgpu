@@ -128,6 +128,8 @@ export function createSoundscape(
     nextMacaw = t + 1.8 + Math.random() * 1.6
   }
   function flyby(s: SoundScene, restart: boolean) {
+    // An eligible trigger gets one draw. Repeating the draw for n frames would
+    // raise the chance from p to 1 − (1 − p)ⁿ, or 93.75% for four tries at 50%.
     const signal = trigger(s, restart)
     set(flock.gain, s.audioMacaw * 0.0021)
     if (signal === undefined || !s.routes?.audioMacawStrike || !s.audioMacaw || !s.audioLevel ||
