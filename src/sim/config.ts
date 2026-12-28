@@ -747,6 +747,7 @@ export function restoreScene(text: string, camera: CameraRig, sim: Simulation) {
         : {}),
       ...(b.kind === 'Oil drum' ? { heat: number(b.heat ?? 1, 0, 1) } : {}),
       ...(b.kind === 'drop' && b.suspended !== undefined ? { suspended: number(b.suspended,-1,1) } : {}),
+      ...(b.kind === 'drop' && b.poured !== undefined ? { poured: flag(b.poured) } : {}),
       ...(b.overBrink !== undefined ? { overBrink: flag(b.overBrink) } : {}),
       ...(b.kind === 'stone' ? { stone: readStone(b.stone, settings) } : {}),
     }
@@ -857,7 +858,8 @@ export function restoreScene(text: string, camera: CameraRig, sim: Simulation) {
   const dripPhase=number(physics.dripPhase??0,0,Number.MAX_SAFE_INTEGER-8)
   const wakes = physics.wakes == null ? null : record(physics.wakes)
   const cursor = wakes ? number(wakes.cursor, 0, 7) : 0
-  if (!Number.isInteger(cursor) || (wakes && (!Array.isArray(wakes.rings) || wakes.rings.length !== 32)))
+  const poured = number(wakes?.poured ?? 0, 0, 255)
+  if (!Number.isInteger(poured) || !Number.isInteger(cursor) || (wakes && (!Array.isArray(wakes.rings) || wakes.rings.length !== 32)))
     throw Error('Invalid wake history')
   const rings =
     wakes && (wakes.rings as unknown[]).map((x, i) => (i % 4 === 3 ? number(x, 0, 100) : number(x)))
@@ -899,7 +901,7 @@ export function restoreScene(text: string, camera: CameraRig, sim: Simulation) {
     sim.boils.follow(live, sim.time)
   }
   sim.restoreBodies(bodies)
-  if (rings) sim.restoreWakes(cursor, rings)
+  if (rings) sim.restoreWakes(cursor, rings, poured)
   Object.assign(sim.hearth, hearth)
   sim.hearth.tip.copy(tip)
   sim.hearth.velocity.copy(velocity)

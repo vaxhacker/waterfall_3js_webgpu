@@ -93,6 +93,10 @@ export function warmScene(s: Settings, view: SceneView, options: HintOptions) {
   const { target, edit, morph = false } = options
   const shaped = coverageShape(s, edit)
   const prepare = (item: SceneProp) => p.warmProp(item, shaped)
+  if (s.pourLocked) {
+    p.warm('glass', shaped)
+    if (s.crown && !s.hardFloor) p.warm('crown', shaped)
+  }
   if (target === 'staged') view.props.warm(s, birdPlumage(s, miniature), prepare)
   else for (const prop of sceneProps) if (prop.instances(s) > 0) prepare(prop)
   const roots = treeRootPasses(s)

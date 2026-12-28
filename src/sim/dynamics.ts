@@ -35,7 +35,7 @@ import { PaceClocks, patternPace, ventPace, videoPace } from './pace-clocks'
 import type { WaterInput } from './sidechain'
 import { grainRestitution } from './sand'
 import { pickRiver, riverAt, riverPoint, riverCeiling, RiverWakes } from './channel'
-import { pourDrop, pourRate } from './pour'
+import { pourCrown, pourDrop, pourRate, pourWakeSlot } from './pour'
 import { initialDropSeed, nextDropSeed, sampleValue, pourRadius, splashRadius } from './launch-sample'
 import { burstVelocity, burstCohesion } from './splash'
 import { rainStrikes, riverFlow, riverVelocity, weatherFrame } from './environment'
@@ -128,6 +128,8 @@ export interface Body {
   overBrink?: boolean
   /** Originating suspended material hue offset for airborne droplets. */
   suspended?: number
+  /** A primary nozzle parcel, even after the user releases Pour. */
+  poured?: boolean
   stone?: Stone
   drive?: CheckerDrive
 }
@@ -275,12 +277,15 @@ export class Simulation {
   readonly rings = new Float32Array(8 * 4)
   readonly riverWakes = new RiverWakes()
   private nextRing = 0
+  // One bit per wake. Automated pours may recycle only their own live slots.
+  private pourRings = 0
   wakeSnapshot() {
     if (!this.rings.some((x) => x !== 0)) return
-    return { cursor: this.nextRing, rings: Array.from(this.rings) }
+    return { cursor: this.nextRing, rings: Array.from(this.rings), ...(this.pourRings && { poured: this.pourRings }) }
   }
-  restoreWakes(cursor: number, rings: number[]) {
+  restoreWakes(cursor: number, rings: number[], poured = 0) {
     this.nextRing = cursor
+    this.pourRings = poured
     this.rings.set(rings)
   }
   private ring(p: Vector3, size: number) {
@@ -289,6 +294,7 @@ export class Simulation {
       return
     }
     this.rings.set([p.x, p.z, this.time, size], 4 * this.nextRing)
+    this.pourRings &= ~(1 << this.nextRing)
     this.nextRing = (this.nextRing + 1) % 8
   }
   get remainder() {
@@ -441,6 +447,7 @@ export class Simulation {
     out.ventData.set(this.ventData)
     out.rings.set(this.rings)
     out.nextRing = this.nextRing
+    out.pourRings = this.pourRings
     out.riverWakes.copy(this.riverWakes)
     out.skipSchedule.restore(this.skipSchedule.snapshot())
     out.transit.copy(this.transit)
@@ -496,6 +503,7 @@ export class Simulation {
     this.spheres.restore()
     this.patterns.reset()
     this.rings.fill(0)
+    this.pourRings = 0
     this.nextRing = 0
     this.drumFires.restore()
     this.hearth.reset()
@@ -653,7 +661,9 @@ export class Simulation {
 
   private emit(kind: Kind, p: Vector3, v: Vector3, radius: number) {
     if (this.bodies.length >= MAX_BODIES) return
-    this.bodies.push({ kind, p, v, radius, angle: 0, age: 0, skips: 0 })
+    const body: Body = { kind, p, v, radius, angle: 0, age: 0, skips: 0 }
+    this.bodies.push(body)
+    return body
   }
 
   private hit(p: Vector3, strength: number, radius: number, weather?: Settings['weather']) {
@@ -750,11 +760,34 @@ export class Simulation {
       const { position, velocity } = pourDrop(s, this.time, this.outlet++, source, sample)
       // Stagger each drop within this tick to avoid visible stacks at high flow rates.
       position.addScaledVector(velocity, (STEP * i) / count)
-      this.emit(
-        'drop',
-        position,
-        velocity,
-        pourRadius(s, sample()),
+      const drop = this.emit('drop', position, velocity, pourRadius(s, sample()))
+      if (drop) drop.poured = true
+    }
+  }
+
+  private landPour(s: Settings, b: Body, surface: number) {
+    const { p, v, radius } = b
+    const size = pourCrown(s, radius, -v.y)
+    if (!size) return
+    const slot = pourWakeSlot(s, this.rings, this.pourRings, this.time, p)
+    if (slot < 0) return
+    this.rings.set([p.x, p.z, this.time, size], 4 * slot)
+    this.pourRings |= 1 << slot
+
+    // A few beads peel off the rim. Derive their directions from the
+    // incoming parcel without advancing the nozzle's random sequence.
+    // These ordinary drops cannot spawn another crown on their return.
+    const count = Math.min(8, Math.round(8 * Math.sqrt(s.spray / 100)), MAX_BODIES - this.bodies.length)
+    const lift = Math.min(-v.y * .4, Math.sqrt(2 * s.gravity * size))
+    const offset = radius * .9
+    for (let j = 0; j < count; j++) {
+      const angle = radius * 1000 + 2 * Math.PI * j / count
+      const x = Math.cos(angle), z = Math.sin(angle)
+      const speed = lift * (.64 + .18 * Math.sin(3 * angle))
+      this.emit('drop',
+        new Vector3(p.x + x * offset, surface + .012, p.z + z * offset),
+        new Vector3(.24 * v.x + x * speed, lift * (.82 + .18 * Math.cos(5 * angle)), .24 * v.z + z * speed),
+        radius * (.24 + .06 * Math.sin(7 * angle)),
       )
     }
   }
@@ -1261,8 +1294,10 @@ export class Simulation {
             this.ring(p, Math.min(1.2, -v.y * radius * 0.55) * response)
           if (river) {
             if (kind === 'drop') this.riverWakes.hit(p, this.time, Math.max(0.026, -v.y * radius))
-          } else if (v.y < 0 && response)
+          } else if (v.y < 0 && response) {
             this.hit(p, Math.min(4, -v.y * radius * 1.4) * response, Math.max(0.12, radius * 1.4))
+            if (b.poured && !b.skips && !floor && !outsidePool(p, basin)) this.landPour(s, b, surface)
+          }
         }
       }
       if (floor && !river && (b.overBrink || height <= 0) && p.y > -s.depth - 0.2) {

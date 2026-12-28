@@ -1950,6 +1950,9 @@ export class Renderer {
     const crown =
       s.crown > 0 &&
       sim.rings.some((start, i, rings) => i % 4 === 2 && (rings[i + 1] ?? 0) > 0 && sim.time - start < 1)
+    // A submerged eye sees the rim through the refracting pool. Above
+    // water the opaque metal surface would paint over it in that pass.
+    const overPool = crown && !(camera.dive.active && camera.dive.immersion > 0)
     const sampleTime = layer?.source || film ? undefined : this.gpuSample
     let timer: RenderTimer | undefined
     if (sampleTime && device.features.has('timestamp-query') && !this.timer?.busy) {
@@ -1992,6 +1995,7 @@ export class Renderer {
       base,
       primary,
       crown,
+      overPool,
       sampleTime,
       timer,
       frozen,
@@ -2310,7 +2314,7 @@ export class Renderer {
       if (i && combustion.flames) combustion.drawHeat(pass, ordinary)
       if (i) particles.drawMotes(pass, variant, true)
       combustion.drawBarrels(pass, variant)
-      if (light.crown) {
+      if (light.crown && (i || !light.overPool)) {
         pass.setPipeline(variant(p.crown))
         pass.draw(96 * 6, 8)
       }
@@ -2394,6 +2398,7 @@ export class Renderer {
       particles: draws.particles,
       rain: grid.rain,
       contacts,
+      overPool: light.overPool,
       vents: !!world.heat.heat,
       drops: instances.bodyCount - solidCount,
       solidCount,
