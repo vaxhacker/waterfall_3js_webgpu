@@ -2,7 +2,7 @@
 // Keep both renderers on one adapter through edits, resizes and hard cuts.
 // Compare every frame, including the first draw of each new configuration.
 import assert from 'node:assert/strict'
-import { comparison, waitForLooks } from './render-comparison.mjs'
+import { compareBuffers, compareTextures, comparison, drawPair, waitForLooks } from './render-comparison.mjs'
 import { frameStudy } from './render-pass-study.mjs'
 import { observeDevice } from './render-resources.mjs'
 import { edits, sampleTimes, slideEdits } from './slider-path.mjs'
@@ -187,13 +187,16 @@ async function visit(index, round, run) {
     const { phase, patch } = event
     if (frame && frame % 72 === 0) console.log(JSON.stringify({ index, round, frame, phase }))
     try {
-      // Alternate order so the same side does not always pay cold compilation.
-      for (const slot of step % 2 ? [1, 0] : [0, 1]) {
+      const render = async slot => {
         const player = players[slot]
         observer.run(player, () => draw(player, event, frame))
         await device.queue.onSubmittedWorkDone()
         if (study) player.gpuMs.push((await study.read()).frame)
       }
+      const snapshots = await drawPair(step, render, async slot => ({
+        textures: await pair.capture(players[slot]),
+        buffers: await pair.captureBuffers(players[slot]),
+      }))
       assert.deepEqual(pair.errors, [])
       uploads += checkCameras()
       if (trackers) {
@@ -209,8 +212,8 @@ async function visit(index, round, run) {
         if (stamp === 255 && next === 1) rolled = true
         stamp = next
       }
-      buffers += await pair.compareBuffers(players)
-      readbacks += await pair.compare(players, name, frame)
+      buffers += compareBuffers(snapshots.map(s => s.buffers))
+      readbacks += compareTextures(snapshots.map(s => s.textures), name, frame)
       await waitForLooks(players)
       editsSent += Object.keys(patch).length
     } catch (error) {
