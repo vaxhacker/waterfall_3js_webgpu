@@ -18,6 +18,7 @@ import { inTime, scriptureNotes, timedEchoes } from '../sim/scripture-design'
 import { deviceKeys, insertOwners, type DeviceKey } from '../sim/insert-design'
 import { channels, controls, type Channel, type Parameter, type Settings } from '../sim/settings'
 import { combVoices, dubModels, echoTime, echoModels, echoModes, spaceControls } from '../sim/space-design'
+import { serviceChoices } from '../sim/tape-service-design'
 import { tapeIds, tapeKey } from '../sim/tape-design'
 import { valveModels } from '../sim/valve-design'
 import { tankNames } from '../sim/vintage-room-design'
@@ -95,6 +96,7 @@ const names: Partial<Record<Parameter | DeviceKey, readonly string[]>> = {
   audioTankValve: valveModels,
   audioCombVoice: combVoices,
   audioDubModel: dubModels,
+  audioEchoDistance: ['Clock', 'Inches', 'Milliseconds'],
   audioEchoMode: echoModes,
   audioEchoModel: echoModels,
   audioEchoRecordValve: valveModels,
@@ -106,6 +108,9 @@ for (const lane of tapeIds) {
   names[tapeKey(lane, 'RecordValve')] = valveModels
   names[tapeKey(lane, 'PlayValve')] = valveModels
   names[tapeKey(lane, 'Stock')] = tapeStocks
+  for (const field of Object.keys(serviceChoices) as (keyof typeof serviceChoices)[]) {
+    names[tapeKey(lane, field)] = serviceChoices[field]
+  }
 }
 
 export function studioOptions(key: Parameter) {

@@ -7,13 +7,10 @@ import { color, colorMix, colorPower, isColor } from './color-design'
 import { gate } from './gate-design'
 import { deviceKeys, eqFields, insertReverbDefaults, isReturn, type TrackId } from './insert-design'
 import { automated } from './macros'
+import { tapePower } from './tape-address'
 import { defaults, type Parameter, type Settings } from './settings'
 
 export type InsertEdit = { add: RackEffect } | { remove: RackEffect } | { move: RackEffect; to: number }
-
-function tapePower(id: TrackId) {
-  return isReturn(id) ? (`audio${id}HeadBypass` as const) : deviceKeys(id).audioTapeBypass
-}
 
 /** Legacy scenes have a fixed set of processors, most at unity or bypassed.
  * Expose existing processing without editing the scene just by looking at it.

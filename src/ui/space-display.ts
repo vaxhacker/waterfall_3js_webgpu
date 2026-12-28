@@ -1,4 +1,6 @@
-import { combChords, echoHeads } from '../sim/space-design'
+import type { KeyMap } from '../sim/insert-design'
+import type { Settings } from '../sim/settings'
+import { combChords, echoHeads, transport } from '../sim/space-design'
 
 type Surface = CanvasRenderingContext2D
 export const noteHz = (note: number) => 440 * 2 ** ((note - 69) / 12)
@@ -78,7 +80,20 @@ export function repeats(mode: number, feedback: number) {
   return { heads, taps }
 }
 
-export function tape(c: Surface, w: number, h: number, mode: number, feedback: number, spring: number) {
+// Only the preview needs a list. The worklet keeps each delay as a
+// scalar and uses the identical conversion from the transport factory.
+export function headPositions(s: Settings, k: KeyMap) {
+  const mode = s[k.audioEchoDistance]
+  if (mode < .5) return undefined
+  const ips = s[k.audioEchoSpeed], free = mode >= 1.5
+  return [
+    transport.seconds(s[k.audioEchoInch1], ips, free ? s[k.audioEchoTime] : undefined),
+    transport.seconds(s[k.audioEchoInch2], ips, free ? s[k.audioEchoTime2] : undefined),
+    transport.seconds(s[k.audioEchoInch3], ips, free ? s[k.audioEchoTime3] : undefined),
+  ]
+}
+
+export function tape(c: Surface, w: number, h: number, mode: number, feedback: number, spring: number, distances?: readonly number[]) {
   const { heads, taps } = repeats(mode, feedback)
   const gap = w / taps.length
   if (mode >= 4 && spring > 0) {
@@ -96,6 +111,18 @@ export function tape(c: Surface, w: number, h: number, mode: number, feedback: n
   c.textAlign = 'center'
   c.font = 'bold 11px monospace'
   const base = h - 19
+  if (distances) {
+    // Off-grid heads can arrive in any order. Draw actual first arrivals
+    // on separate rows, without predicting repeats on a fictitious grid.
+    const scale = (w - 40) / Math.max(...distances)
+    for (const [i, time] of distances.entries()) {
+      const x = 18 + time * scale, y = 15 + i * (base - 20) / 3
+      c.fillStyle = heads.includes(i + 1) ? '#ffba6e' : '#87a9a4'
+      c.fillRect(6, y + 4, x - 6, 1)
+      c.fillText('H' + (i + 1), x, y)
+    }
+    return
+  }
   for (let i = 1; i < taps.length; i++) {
     const x = Math.round(i * gap), direct = heads.includes(i)
     const width = Math.max(3, Math.floor(gap * .26))
