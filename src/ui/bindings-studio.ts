@@ -73,7 +73,7 @@ export class BindingsStudio extends LitElement {
           !this.moving && !this.all && this.keyboard === input.last.startsWith('key:')) this.selected = input.last
       const next = JSON.stringify([d.revision, d.testing, d.monitor?.app, this.action, input.status, input.last, ...input.levels,
         d.triggers.status, d.triggers.busy, d.triggers.connected, d.triggers.strength,
-        this.senseOpen && [!!d.triggers.input, d.effects.recording, d.effects.playing, d.effects.duration.toFixed(1)],
+        this.senseOpen && [!!d.triggers.input, d.triggers.haptics.status, d.effects.recording, d.effects.playing, d.effects.duration.toFixed(1)],
         ...input.physical, ...this.routes.map(link => isCommand(link.target) ? d.signal(link) : d.envelope(link))])
       if (next !== previous) this.requestUpdate()
       previous = next

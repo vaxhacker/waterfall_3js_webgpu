@@ -47,6 +47,12 @@ PATHFINDER keeps its pilot trigger bindings during flight. Choose **Light**, **M
 
 The **Scene light bar** follows the most common color in a small sample of the picture. It changes to amber while loading, green briefly when ready, and red when recording. Lightning can flash it white when reduced motion is off. Turn the light bar off independently of vibration.
 
+### USB haptics
+
+Standard vibration works through the controller connection. For finer feedback, connect by USB, choose **Enable USB haptics** and select the controller’s audio output if asked. This experimental mode needs a browser that can direct Web Audio to a specific device and a controller output with exactly four channels. Some systems expose only a stereo device or hide its name. In that case, or over Bluetooth, keep using standard vibration.
+
+The controller receives separate short pulses for stone strikes, spray and beats on [channels 3 and 4](https://github.com/libsdl-org/SDL/issues/9197). The other two channels stay silent on this output. Your mix and recordings stay on their existing paths. **Vibration** controls the strength. **Stop USB haptics** returns to standard vibration. Reconnect and opt in again after a reload or disconnect.
+
 ### Effects and recording
 
 Set **Gyro effect** to Filter, Distortion or Reverb and tilt right to increase the effect. Reverb uses the mixer’s Return B. Enable the sound and send audio to that return to hear it. Center the controller to release the effect.

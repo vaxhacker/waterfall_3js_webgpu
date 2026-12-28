@@ -171,6 +171,130 @@ test('a stalled frame stops vibration without clearing the light or detents', as
   assert.deepEqual([...quiet.slice(44)], [11, 22, 33])
 })
 
+function hapticOutput(t, { channels = 4, sink = 'usb', label = 'DualSense Wireless Controller' } = {}) {
+  const outputs = [], sources = [], gains = []
+  const device = { kind:'audiooutput', label, deviceId:'usb' }
+  navigator.mediaDevices = { selectAudioOutput:async () => device, getUserMedia:assert.fail }
+  const prior = Object.getOwnPropertyDescriptor(globalThis, 'AudioContext')
+  class Context extends EventTarget {
+    constructor(options) {
+      super()
+      assert.equal(options.sinkId, device.deviceId)
+      this.sinkId = sink
+      this.destination = { maxChannelCount:channels, channelCount:2 }
+      this.state = 'suspended'
+      this.sampleRate = 48000
+      this.currentTime = 0
+      outputs.push(this)
+    }
+    async resume() { this.state = 'running' }
+    async close() { this.state = 'closed' }
+    createBuffer(count, length, sampleRate) {
+      assert.equal(count, 4)
+      const data = Array.from({length:count}, () => new Float32Array(length))
+      return { data, sampleRate, getChannelData:i => data[i] }
+    }
+    createBufferSource() {
+      const source = { connect() {}, disconnect() {}, start() { sources.push(this) }, stop() { this.stopped = true } }
+      return source
+    }
+    createGain() {
+      const gain = { value:0 }
+      gains.push(gain)
+      return { gain, connect:node => assert.equal(node,this.destination), disconnect() {} }
+    }
+  }
+  Object.defineProperty(globalThis,'AudioContext',{ configurable:true, value:Context })
+  t.after(() => prior ? Object.defineProperty(globalThis,'AudioContext',prior) : Reflect.deleteProperty(globalThis,'AudioContext'))
+  return { outputs, sources, gains }
+}
+
+test('USB actuator pulses keep 1 and 2 silent, replace rumble and stop on blur or disconnect', async t => {
+  const { ds, window, reports } = await connect(t)
+  const { outputs, sources, gains } = hapticOutput(t)
+  const feedback = { left:4, right:3, strong:.6, impact:.6, beat:.4, weak:.2, light:[4,5,6] }
+  ds.output(feedback)
+  await settle()
+  assert.equal(outputs.length, 0)
+  assert.equal(reports.at(-1).data[0], 15)
+  ds.toggleHaptics()
+  await settle()
+  const [ctx] = outputs
+  assert.equal(ds.haptics.active, true)
+  assert.equal(ctx.destination.channelInterpretation, 'discrete')
+  assert.equal(ctx.destination.channelCount, 4)
+  ds.output(feedback)
+  await settle()
+  assert.deepEqual([...reports.at(-1).data.slice(0,4)], [12,4,0,0])
+  assert.deepEqual(gains.map(g => g.value), [.6,.4,.2])
+  for (const source of sources) {
+    const [left,right,a,b] = source.buffer.data
+    assert.ok(!left.some(Boolean) && !right.some(Boolean))
+    assert.ok(a.some(Boolean) && b.some(Boolean))
+    assert.ok(a.length < .1 * ctx.sampleRate)
+    assert.ok(a.every(n => Math.abs(n) <= .28))
+  }
+  assert.notDeepEqual(sources[0].buffer.data[2],sources[2].buffer.data[2])
+  window.dispatchEvent(new Event('blur'))
+  assert.ok(sources.every(s => s.stopped))
+  window.dispatchEvent(new Event('focus'))
+  ds.output(feedback)
+  await ds.disconnect()
+  assert.ok(sources.every(s => s.stopped))
+  assert.equal(ctx.state, 'closed')
+  assert.equal(ds.haptics.active, false)
+})
+
+test('an output switch restores HID vibration without sending a pulse to the new destination', async t => {
+  const { ds, reports } = await connect(t)
+  const { outputs, sources } = hapticOutput(t)
+  ds.toggleHaptics()
+  await settle()
+  outputs[0].sinkId = 'speakers'
+  ds.output({ left:0, right:4, strong:1 })
+  await settle()
+  assert.equal(sources.length, 0)
+  assert.equal(outputs[0].state, 'closed')
+  assert.equal(reports.at(-1).data[3], 255)
+})
+
+for (const options of [{channels:2},{channels:6},{sink:''},{label:'Speakers'}]) {
+  test(`decline unrelated or incompatible actuator output ${JSON.stringify(options)}`, async t => {
+    const { ds, reports } = await connect(t)
+    const { outputs, sources } = hapticOutput(t, options)
+    ds.toggleHaptics()
+    await settle()
+    assert.equal(ds.haptics.active, false)
+    assert.ok(outputs.every(ctx => ctx.state === 'closed'))
+    ds.output({ left:2, right:3, weak:1 })
+    await settle()
+    assert.equal(sources.length, 0)
+    assert.equal(reports.at(-1).data[2], 255)
+  })
+}
+
+test('Bluetooth never opens USB audio', async t => {
+  const wireless = await connect(t, true)
+  const audio = hapticOutput(t)
+  wireless.ds.toggleHaptics()
+  await settle()
+  assert.equal(audio.outputs.length, 0)
+  await wireless.ds.disconnect()
+})
+
+test('disconnect cancels an outstanding actuator request', async t => {
+  const { ds } = await connect(t)
+  const { outputs } = hapticOutput(t)
+  let finish
+  navigator.mediaDevices.selectAudioOutput = () => new Promise(resolve => { finish = resolve })
+  ds.toggleHaptics()
+  await ds.disconnect()
+  finish({ kind:'audiooutput', label:'DualSense', deviceId:'usb' })
+  await settle()
+  assert.equal(outputs.length, 0)
+  assert.equal(ds.haptics.active, false)
+})
+
 test('a slow connection drops intermediate reports and never replays an impulse after disconnect', async t => {
   const { ds, pad, reports } = await connect(t)
   let finish

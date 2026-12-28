@@ -108,7 +108,9 @@ export class SenseFeedback {
       const beat = Math.floor((lab.audio.readTick(live) ?? sim.signalTime * live.audioTempo / 15) / 4)
       const pulse = options.beat && beat > this.beat && this.beat >= 0
       this.beat = beat
-      output.strong = level * Math.max(this.impact, pulse ? .55 : 0)
+      output.impact = level * this.impact
+      output.beat = pulse ? level * .55 : 0
+      output.strong = Math.max(output.impact, output.beat)
       output.weak = level * (state?.spray ?? 0) * (.6 + .25 * Math.sin(49 * sim.time) + .15 * Math.sin(97 * sim.time))
     }
     this.impact = 0

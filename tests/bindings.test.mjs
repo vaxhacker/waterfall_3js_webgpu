@@ -88,6 +88,30 @@ test('nonstandard controls start unbound, learn without firing, and work after r
   assert.deepEqual(actions, ['next'])
 })
 
+test('raw Sony hat axes pitch in place after release and yield to learned controls', () => {
+  const d = new Devices(assert.fail)
+  const raw = { ...pad(0, 0, 0, ''), id:'DualSense', axes:[0,0,-1,0,0,-1,0,-1] }
+  const motion = new Map()
+  const read = y => {
+    raw.axes[7] = y
+    d.poll([raw])
+    d.advance(.05, defaults, motion)
+  }
+  read(-1)
+  assert.equal(d.level('pad:b12'), 0)
+  read(0)
+  read(-1)
+  assert.equal(motion.get('pitchUp'), 1)
+  read(0)
+  read(1)
+  assert.equal(motion.get('pitchDown'), 1)
+  read(0)
+  d.routes['raw:a7-'] = [route('rise')]
+  read(-1)
+  assert.equal(d.level('pad:b12'), 0)
+  assert.equal(motion.get('rise'), 1)
+})
+
 test('raw DualSense sticks arm after neutral and leave learned axes and unknown devices alone', () => {
   for (const [axes, y, trigger] of [
     [[0, 0, 0, 0], 3],

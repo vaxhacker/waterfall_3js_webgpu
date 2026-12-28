@@ -73,6 +73,11 @@ export function sensePanel(d: Devices, changed: () => void, repaint: () => void,
           save()
         }}>${strength.map((value, i) => html`<option .selected=${s.resistance === 2 * i}>${value}</option>`)}</select></label>
         ${range('vibration', 'Vibration', 0, 100, 'Set the strength of impacts, spray and beat pulses.')}
+        ${hid.usb ? html`<div class="connection">
+          <button ?disabled=${busy && !hid.haptics.active} @click=${() => hid.toggleHaptics()}>
+            ${hid.haptics.busy ? 'Cancel' : hid.haptics.active ? 'Stop USB haptics' : 'Enable USB haptics'}</button>
+          <span role="status">${hid.haptics.status || 'Optional. Requires a four-channel DualSense audio output.'}</span>
+        </div>` : nothing}
         ${toggle('beat', 'Pulse on the beat')}
         ${toggle('lights', 'Scene light bar')}
         <small>Amber while loading, green when ready and red while recording. Storms can flash the light.</small>

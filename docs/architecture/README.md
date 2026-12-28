@@ -88,6 +88,8 @@ In the other direction, [`SenseFeedback`](../../src/controls/sense-feedback.ts) 
 
 Move **Flow rate** in [Explorer](../../src/ui/settings-explorer.ts). [`FlowSlider`](../../src/ui/fields.ts) emits a composed `tune` event. [`CascadeLab.change`](../../src/main.ts) applies [recipe and macro edits](../../src/sim/recipe.ts), then `retuneEdit` in [modulation.ts](../../src/sim/modulation.ts) preserves oscillator phase. In A/B mode the edit goes to the [active endpoint](../../src/sim/crossfader.ts).
 
+The optional [USB haptic output](../../src/controls/dualsense-haptics.ts) shares the normal feedback events and the existing audio device chooser. It opens a dedicated Web Audio destination only on request. That lets the listener keep a different device for the mix and excludes actuator signals from capture. A missing, changed or incompatible output falls back to HID vibration. The app never saves the device ID.
+
 - **Listener controls** enter through [`applyListener`](../../src/main.ts). [Master volume and display settings](../../src/sim/listener-controls.ts) can change during a wait, a tour or a manual transition. They do not take over the scene, advance a clock or stop a fader. A command that also edits an instrument follows the scene edit path.
 - **Playback** uses `liveSettings` to sample routes before applying [ice and liquid mixing](../../src/sim/environment.ts). Keep edits on the base settings so a moving slider retains its starting value.
 - **Tours** run through `advanceTour` before physics. [`TourPlayer`](../../src/sim/tours.ts) times the hold. [`SlideTrack`](../../src/sim/slides.ts) supplies the same transition frame to graphics and sound.

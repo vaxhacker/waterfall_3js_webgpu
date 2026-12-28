@@ -28,7 +28,10 @@ function sonyAxes(pad: Gamepad, zone: number) {
   if (!centered(0, 1)) return
   if (a.length === 4 && centered(2, 3)) return [0, 1, 2, 3]
   if (released(3) && released(4) && centered(2, 5)) return [0, 1, 2, 5, 3, 4]
-  if (released(2) && released(5) && centered(3, 4)) return [0, 1, 3, 4, 2, 5]
+  if (released(2) && released(5) && centered(3, 4)) {
+    // Raw evdev layout. The two hat axes follow the sticks and triggers.
+    return a.length === 8 ? [0, 1, 3, 4, 2, 5, 6, 7] : [0, 1, 3, 4, 2, 5]
+  }
   return
 }
 
@@ -282,6 +285,7 @@ export class Devices extends Router {
       if (!pad.mapping && !this.learn) {
         const axes = connection.axes ?? sonyAxes(pad, this.deadZone)
         if (axes) {
+          const justMapped = !connection.axes
           connection.axes = axes
           for (const [i, axis] of axes.entries()) {
             const negative = `raw:a${axis}-`, positive = `raw:a${axis}+`
@@ -289,7 +293,14 @@ export class Devices extends Router {
                 assignments?.has(negative) || assignments?.has(positive)) continue
             const value = pad.axes[axis]
             if (value === undefined) continue
-            if (i >= 4) {
+            if (i >= 6) {
+              const first = i === 6 ? 14 : 12
+              if (justMapped && value) {
+                connection.blocked.add(`pad:b${first}`)
+                connection.blocked.add(`pad:b${first + 1}`)
+              }
+              if (Math.abs(value) === 1) values.set(`pad:b${value < 0 ? first : first + 1}`, 1)
+            } else if (i >= 4) {
               if (value > -.95) values.set(`pad:b${i + 2}`, (value + 1) / 2)
             } else axisLevel(values, `pad:a${i}`, value, pad.axes[axes[i ^ 1] ?? i] ?? 0, this.deadZone)
           }

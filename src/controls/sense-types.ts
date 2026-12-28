@@ -20,6 +20,8 @@ export interface SenseOutput {
   light?: RGB
   strong?: number
   weak?: number
+  impact?: number
+  beat?: number
 }
 export interface SenseOptions {
   motion: boolean

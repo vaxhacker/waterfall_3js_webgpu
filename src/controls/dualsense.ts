@@ -1,5 +1,6 @@
 import { crc32 } from '../crc32'
 import { SenseReader } from './dualsense-input'
+import { DualSenseHaptics } from './dualsense-haptics'
 import type { SenseOutput } from './sense-types'
 
 // Buttons and sticks still use the Gamepad API. Only the extended reports
@@ -78,6 +79,12 @@ export function triggerReport(bluetooth: boolean, seq: number, left: number, rig
 const off = payload({ left: 0, right: 0 })
 
 export class DualSenseTriggers {
+  readonly haptics = new DualSenseHaptics()
+  get usb() { return this.connected && !this.bluetooth }
+  toggleHaptics() {
+    if (this.haptics.active || this.haptics.busy) this.haptics.close()
+    else if (this.usb && !this.paused) void this.haptics.enable()
+  }
   get supported() { return !!browserHid() }
   status = ''
   private opening = false
@@ -174,6 +181,7 @@ export class DualSenseTriggers {
   }
   private release() {
     clearTimeout(this.timeout)
+    this.haptics.silence()
     this.reader.clear()
     this.send(off)
   }
@@ -188,7 +196,7 @@ export class DualSenseTriggers {
   }
   output(frame: SenseOutput) {
     if (!this.pad || this.paused) return
-    const next = payload(frame)
+    const next = payload(this.usb && this.haptics.play(frame) ? { ...frame, strong:0, weak:0 } : frame)
     if (this.lightReady > performance.now()) next[1] = 0
     clearTimeout(this.timeout)
     // A stalled animation must not leave a short impact rumbling forever.
@@ -211,7 +219,7 @@ export class DualSenseTriggers {
     }
     const bytes = next.slice()
     if (this.written?.[1] && !next[1]) bytes[1] = 0x08 // Release the light bar
-    if (this.written?.[0] === 0x0f && !next[2] && !next[3]) bytes[0] = 0x0f // Explicit zero
+    if (this.written?.[0] === 0x0f && !next[2] && !next[3] && !this.haptics.active) bytes[0] = 0x0f // Explicit zero
     this.written = next
     const { report, data } = packet(this.bluetooth, this.sequence++, bytes)
     return pad.sendReport(report, data)
@@ -242,6 +250,7 @@ export class DualSenseTriggers {
   }
   async disconnect(status = '', unplugged = false) {
     if (this.closing) return
+    this.haptics.close()
     this.generation++
     clearTimeout(this.timeout)
     this.reader.clear()

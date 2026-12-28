@@ -12,12 +12,12 @@ const { outputFiles } = await build({
     export { Sidechain } from './src/sim/sidechain'
     export { CameraRig } from './src/sim/camera'
     export { Simulation } from './src/sim/dynamics'
-    export { defaults } from './src/sim/settings'` },
+    export { defaults, presets, preset } from './src/sim/settings'` },
   bundle:true, write:false, platform:'node', format:'esm', target:'es2022',
   loader:{ '.bin':'empty', '.wgsl':'empty', '.webp':'empty' },
 })
 const { SenseController, TriggerActions, SenseFeedback, dominantColor, triggerFeel, sensePreferences,
-  Devices, choosePlayback, Sidechain, CameraRig, Simulation, defaults } =
+  Devices, choosePlayback, Sidechain, CameraRig, Simulation, defaults, presets, preset } =
   await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
 
 const idle = { pitch:0, yaw:0, roll:0, bank:0, left:0, right:0 }
@@ -195,6 +195,25 @@ test('water feedback uses stone contacts, the audio clock, flight position, curr
   feedback.reset(lab)
   lab.chain.syncWater(lab.sim, lab.settings)
   assert.equal(lab.sim.waterInput, undefined)
+})
+
+test('controller motion, effects and feedback follow the loaded settings independently of scene identity', () => {
+  const index = presets.findIndex(card => card.name === 'Through the Spokes')
+  assert.ok(index >= 0)
+  const settings = preset(index)
+  const take = (index, settings) => {
+    const { lab, d, frame, outputs } = setup()
+    Object.assign(lab, { index, settings, glance:settings })
+    Object.assign(d.sense, { motion:true, touch:'Effects', beat:true })
+    lab.camera.frame(settings)
+    frame({}, 0)
+    lab.chain.syncWater(lab.sim, settings)
+    lab.sim.waterInput.impact(settings, 'senseStone', .72, 0, 0)
+    const offsets = frame({ pitch:7, yaw:-3, touch:{ id:0, x:.7, y:.1 } }, 50)
+    assert.ok(outputs.at(-1).strong > 0 && offsets.size && lab.camera.lookPitch > 0)
+    return [outputs, [...offsets], lab.camera.lookPitch, lab.camera.lookYaw]
+  }
+  assert.deepEqual(take(index, settings), take(-1, structuredClone(settings)))
 })
 
 test('automation overlays real controls, stops on Test and replays without hardware', () => {
