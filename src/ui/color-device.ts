@@ -1,8 +1,8 @@
 import { html, nothing } from 'lit'
 import { color, colorFields, colorPower, type ColorEffect, type ColorKey } from '../sim/color-catalog'
-import { flightPresets, flightModes, echoTimes } from '../sim/flight-design'
+import { flightPresets } from '../sim/flight-design'
 import { MeteredInsert } from './insert-status'
-import { valveModels, valveBank } from './valve-bank'
+import { valveBank } from './valve-bank'
 import { keyed } from 'lit/directives/keyed.js'
 import type { FlightLevels } from './flight-levels'
 import './flight-levels'
@@ -36,7 +36,7 @@ class ColorDevice extends MeteredInsert<ColorKey> {
           .sample=${this.sample} .active=${this.active} .indicate=${this.light} .status=${this.status}></flight-radar>
       </div>
       <div class="guide" ?data-studio=${studio}>
-        ${this.choice('audioFlightBank', flightModes)}
+        ${this.indexed(keys.audioFlightBank, color.controls.audioFlightBank[0])}
         <span>${studio ? 'Drag the plane for cutoff and echo. Set each open step with its fader.'
           : 'Switch to Studio for step levels, color, movement, twin echoes and valves.'}</span>
       </div>
@@ -52,12 +52,12 @@ class ColorDevice extends MeteredInsert<ColorKey> {
         <div class="knobs">${this.knobs('audioFlightAttack', 'audioFlightRelease', 'audioFlightShuffle',
           'audioFlightPan', 'audioFlightSweep', 'audioFlightFollow', 'audioFlightFlange')}</div>
         <div class="timing">
-          ${this.choice('audioFlightLeft', echoTimes)}
-          ${this.choice('audioFlightRight', echoTimes)}
+          ${this.indexed(keys.audioFlightLeft, color.controls.audioFlightLeft[0])}
+          ${this.indexed(keys.audioFlightRight, color.controls.audioFlightRight[0])}
           ${this.knob('audioFlightTone')}
         </div>
         ${valveBank([{ label: 'PRE', model: studio ? a : 0, drive }], s[keys.audioFlightCathode], s[keys.audioFlightSag],
-          this.choice('audioFlightValve', valveModels), ...this.knobs('audioFlightGrid', 'audioFlightCathode', 'audioFlightSag'))}
+          this.indexed(keys.audioFlightValve, color.controls.audioFlightValve[0]), ...this.knobs('audioFlightGrid', 'audioFlightCathode', 'audioFlightSag'))}
       </div>`
   }
 

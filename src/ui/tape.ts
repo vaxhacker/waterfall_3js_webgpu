@@ -89,7 +89,7 @@ export class TapeStudio extends SettingsPanel {
           ${this.head('Bump')}${this.head('TubePost')}${this.head('Trim')}
         </div>
         ${reelBank(field => s[this.key(field)],
-          (field, label, options) => this.indexed(this.key(field), label, options), field => this.head(field))}
+          (field, label) => this.indexed(this.key(field), label), field => this.head(field))}
         <div class="row">
           ${this.head('Speed')}${this.head('Wow')}${this.head('Flutter')}${this.head('Warble')}
           ${this.head('Wear')}${this.head('Hiss')}

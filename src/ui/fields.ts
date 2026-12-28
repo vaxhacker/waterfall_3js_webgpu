@@ -1,5 +1,6 @@
 import { guard } from 'lit/directives/guard.js'
 import { dialNumber } from './setting-step'
+import { studioOptions } from './studio-options'
 import { selectField } from './select-field'
 import { logarithmicDial } from '../sim/dials'
 import { findMarks, type ControlMarks } from './control-marks'
@@ -346,6 +347,8 @@ export abstract class SettingsPanel extends LitElement {
       <button class="link" data-setting=${key} aria-label=${`${settingLabel(key)}, open ${textSettings[key][1]}`} aria-description=${advice[key]} @click=${() => emit(this, 'open-apps', key)}>${displayValue(key, this.settings[key])} · ${textSettings[key][1]} ↗</button></div>`
     if (isChoice(key)) return this.select(choices[key][0], key, choices[key][1])
     if (isSwitch(key)) return this.toggle(switches[key], key)
+    const options = studioOptions(key)
+    if (options) return this.indexed(key, sliderLabel(key), options)
     return this.slider(key, isMacro(key) ? macroLabel(this.settings, key) : sliderLabel(key))
   }
   protected tune(patch: Partial<Settings>) {
@@ -418,7 +421,8 @@ export abstract class SettingsPanel extends LitElement {
   }
   /** A stepped numeric setting, with the same mapping and pin controls as
    * its continuous counterpart. Selection applies the setting immediately. */
-  protected indexed(key: Parameter, label: string, options: readonly string[], idle?: string) {
+  protected indexed(key: Parameter, label: string, options = studioOptions(key), idle?: string) {
+    if (!options) return this.slider(key, label)
     const selected = Math.round(this.writtenDials[key])
     return html`<div class="device-choice">
       <label data-tip=${idle ?? advice[key]}>${label}

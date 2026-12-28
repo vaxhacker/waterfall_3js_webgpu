@@ -2,7 +2,7 @@ import { deviceKeys, localPatch, trackName, type TrackId } from '../sim/insert-d
 import { html } from 'lit'
 import { guard } from 'lit/directives/guard.js'
 import {
-  converterBanks, converterFilters, noiseTypes, valvePositions,
+  converterBanks,
   clocks, converterKeys, converter, converterPresets, filterPositions, filterTypes, quantizers, type ConverterDesign,
 } from '../sim/converter-design'
 import { OutputDevice } from './output-device'
@@ -108,7 +108,7 @@ export class ConverterDevice extends OutputDevice {
         <div class="capture">
           <div class="primary">
             ${wide ? this.knob(s, 'audioConverterWideHz', 'Wide Hz', idle) : this.knob(s, 'audioConverterRate', 'Rate', idle)}
-            ${this.indexed(this.ports.audioConverterClock, 'Clock', clocks)}
+            ${this.indexed(this.ports.audioConverterClock, 'Clock')}
           </div>
           <converter-scope .track=${this.bus} class="screen" .readAudio=${this.running ? this.readAudio : undefined}
             .enabled=${s.audioConverterBypass < 0.5} .dry=${s.audioConverterMix === 0}
@@ -116,7 +116,7 @@ export class ConverterDevice extends OutputDevice {
             .quantizer=${Math.round(s.audioConverterQuantizer)}></converter-scope>
           <div class="primary word">
             ${this.knob(s, 'audioConverterBits', 'Bits', continuous)}
-            ${this.indexed(this.ports.audioConverterQuantizer, 'Quantizer', quantizers)}
+            ${this.indexed(this.ports.audioConverterQuantizer, 'Quantizer')}
           </div>
         </div>
         <div class="bank texture">
@@ -130,8 +130,8 @@ export class ConverterDevice extends OutputDevice {
         </div>
         <div class="lattice">
           <div class="clock-rail">
-            ${this.indexed(this.ports.audioConverterBank, 'Range', converterBanks)}
-            ${this.indexed(this.ports.audioConverterNoise, 'Dither shape', noiseTypes)}
+            ${this.indexed(this.ports.audioConverterBank, 'Range')}
+            ${this.indexed(this.ports.audioConverterNoise, 'Dither shape')}
           </div>
           <div class="clock-face">
             <div class="bands screen" ?data-idle=${!!state} data-tip="Wide filter edges on a logarithmic scale. The white mark is half the Wide clock. The amber and green bars show capture and playback bandwidth.">
@@ -143,8 +143,8 @@ export class ConverterDevice extends OutputDevice {
               <div><b>${pre ? Math.round(capture) + ' Hz' : 'Open'}</b><span>${post ? Math.round(playback) + ' Hz' : 'Open'}</span></div>
             </div>
             <div class="switches">
-              ${this.indexed(this.ports.audioConverterCapture, 'Capture', converterFilters)}
-              ${this.indexed(this.ports.audioConverterRestore, 'Playback', converterFilters)}
+              ${this.indexed(this.ports.audioConverterCapture, 'Capture')}
+              ${this.indexed(this.ports.audioConverterRestore, 'Playback')}
             </div>
           </div>
           <div class="bank trims">
@@ -156,8 +156,8 @@ export class ConverterDevice extends OutputDevice {
         </div>
         <div class="filter">
           <div class="choices">
-            ${this.indexed(this.ports.audioConverterFilter, 'Filter', filterTypes)}
-            ${this.indexed(this.ports.audioConverterPosition, 'Position', filterPositions)}
+            ${this.indexed(this.ports.audioConverterFilter, 'Filter')}
+            ${this.indexed(this.ports.audioConverterPosition, 'Position')}
           </div>
           ${guard([s.audioConverterFilter, s.audioConverterPosition, s.audioConverterCutoff, s.audioConverterResonance, host],
             () => response(s, host))}
@@ -168,8 +168,8 @@ export class ConverterDevice extends OutputDevice {
         </div>
         ${valveBank([socket('REC', where !== 1), socket('PLAY', where !== 0)],
           s.audioConverterCathode, s.audioConverterSag,
-          this.indexed(this.ports.audioConverterValve, 'Valve', valveModels),
-          this.indexed(this.ports.audioConverterSockets, 'Sockets', valvePositions),
+          this.indexed(this.ports.audioConverterValve, 'Valve'),
+          this.indexed(this.ports.audioConverterSockets, 'Sockets'),
           this.dial(this.ports.audioConverterGrid, 'Grid'),
           this.dial(this.ports.audioConverterCathode, 'Cathode'),
           this.dial(this.ports.audioConverterSag, 'Sag'))}

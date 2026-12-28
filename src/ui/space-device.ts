@@ -1,13 +1,12 @@
 import { html, nothing } from 'lit'
 import { insertOwners } from '../sim/insert-design'
-import { combVoices, dubModels, echoClocks, echoHeads, echoTime,
+import { combVoices, dubModels, echoHeads, echoTime,
   spaceAdvice, spaceControls, spaceLabels, spaceMix, spacePower, spacePresets, type SpaceEffect, type SpaceKey } from '../sim/space-design'
 import type { Field } from './fields'
 import { MeteredInsert } from './insert-status'
 import { noteHz } from './space-display'
 import { chordMenu, deckMenu, dubMenu, headMenu } from './space-menu'
 import './space-pad'
-import { coilNames } from '../sim/echo-reel-design'
 import { reelBank } from './reel-bank'
 import chassis from './styles/valve-bank.css'
 import style from './styles/space-device.css'
@@ -55,12 +54,12 @@ class SpaceDevice extends MeteredInsert<SpaceKey> {
     return html`<section class="reel" aria-label="Echo tape and spring">
       <header><strong>Record loop</strong><span>${label}</span></header>
       ${reelBank(field => s[k[`audioEcho${field}`]],
-        (field, label, options) => this.choice(`audioEcho${field}`, options, label), field => this.knob(`audioEcho${field}`))}
+        (field, label) => this.indexed(k[`audioEcho${field}`], label), field => this.knob(`audioEcho${field}`))}
       <div class="bank" data-layout="reel">
         ${this.knobs('audioEchoTubePre', 'audioEchoSaturation', 'audioEchoBias', 'audioEchoBump', 'audioEchoTubePost', 'audioEchoSpeed')}
       </div>
       <div class="coil">
-        ${this.choice('audioEchoCoils', coilNames)}
+        ${this.indexed(k.audioEchoCoils, 'Spring type')}
         ${this.knob('audioEchoDecay')}
         <span>${!spring ? 'Heads 5–12 include the spring.' : !s[k.audioEchoSpring] ? 'Raise Spring to hear the tank.'
           : s[k.audioEchoCoils] >= .5 ? 'Three springs · Age adds movement and damping.' : 'Choose Three springs to adjust decay.'}</span>
@@ -86,7 +85,7 @@ class SpaceDevice extends MeteredInsert<SpaceKey> {
         ${tape || both ? html`
           ${this.model('audioEchoModel', deckMenu)}
           ${this.model('audioEchoMode', headMenu)}
-          ${this.choice('audioEchoClock', echoClocks)}` : nothing}
+          ${this.indexed(k.audioEchoClock, spaceControls.audioEchoClock[0])}` : nothing}
       </div>
       <space-pad .scene=${this.editVisit} .track=${this.track} .effect=${id} .settings=${this.base ?? s} .live=${s}
         .sample=${this.sample} .active=${this.active}></space-pad>

@@ -1,7 +1,6 @@
 /** AUDIOWARMER in the mixer: one big pool to heat, and a few stones around it. */
 import { html, nothing, svg } from 'lit'
 import { warmModel, type WarmModel } from '../sim/audiowarmer-color'
-import { tapeStocks } from '../sim/coating-design'
 import { audiowarmer, squeeze, warmPresets, type WarmKey } from '../sim/audiowarmer-catalog'
 import { warmthChoices, warmthFace, warmthKind } from './audiowarmer-face'
 import { MeteredInsert } from './insert-status'
@@ -9,7 +8,7 @@ import './maker-mark'
 import { choicePath, type PictureOption } from './picture-choice'
 import './spring-pool'
 import './reduction-meter'
-import { valveBank, valveModels } from './valve-bank'
+import { valveBank } from './valve-bank'
 import chassis from './styles/valve-bank.css'
 import style from './styles/audiowarmer-device.css'
 
@@ -120,12 +119,12 @@ export class AudiowarmerDevice extends MeteredInsert<WarmKey> {
         </section>`)}
       </div>
       ${valveBank([{ label: 'IN', model: s[k.audioWarmValve], drive: s[k.audioWarmGrid] }],
-        s[k.audioWarmCathode], s[k.audioWarmSag], this.choice('audioWarmValve', valveModels),
+        s[k.audioWarmCathode], s[k.audioWarmSag], this.indexed(k.audioWarmValve, 'Valve'),
         ...this.knobs('audioWarmGrid', 'audioWarmCathode', 'audioWarmSag'))}
       <section class="coating" aria-label="Studio 15 tape path">
         <div><h3>Studio 15</h3><span>${Math.round(s[k.audioWarmModel]) === 1
           ? 'Record head · 15 ips' : 'Choose Studio 15 above to hear the tape settings'}</span></div>
-        ${this.choice('audioWarmStock', tapeStocks)}
+        ${this.indexed(k.audioWarmStock, 'Tape stock')}
         ${this.knobs('audioWarmBias', 'audioWarmFlux')}
         <maker-mark></maker-mark>
       </section>

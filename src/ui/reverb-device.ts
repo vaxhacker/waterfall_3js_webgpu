@@ -14,7 +14,7 @@ import { returnStatus } from './return-status'
 import { RackConnection } from './rack-audio'
 import './reverb-scope'
 import { tankNames, tankNotes } from '../sim/vintage-room-design'
-import { valveBank, valveModels } from './valve-bank'
+import { valveBank } from './valve-bank'
 import chassis from './styles/valve-bank.css'
 import { tankDrawing, visibleTank } from './tank-drawing'
 import styles from './styles/reverb-device.css'
@@ -256,7 +256,7 @@ export class ReverbDevice extends SettingsPanel {
       <h3>Vintage spaces <span>${status}</span></h3>
       <div class="selection">
         <div class="diagram">${tankDrawing(model)}<b>${tankNames[model]}</b></div>
-        ${this.indexed(this.key('audioTankModel'), 'Vintage space', tankNames)}
+        ${this.indexed(this.key('audioTankModel'), 'Vintage space')}
         <div class="four">
           ${this.knob('audioTankBlend', 'Tank blend')}
           ${this.knob('audioTankDecay', 'Tank decay')}
@@ -265,7 +265,7 @@ export class ReverbDevice extends SettingsPanel {
         </div>
       </div>
       ${valveBank([{ label: 'SEND', model: s.audioTankValve, drive: s.audioTankGrid }], s.audioTankCathode, s.audioTankSag,
-        this.indexed(this.key('audioTankValve'), 'Valve', valveModels),
+        this.indexed(this.key('audioTankValve'), 'Valve'),
         this.knob('audioTankGrid', 'Grid'), this.knob('audioTankCathode', 'Cathode'), this.knob('audioTankSag', 'Sag'))}
     </section>`
   }
