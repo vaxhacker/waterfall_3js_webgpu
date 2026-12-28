@@ -160,7 +160,7 @@ export const earlierScenes: Readonly<Record<string, Partial<Settings>>> = {
     horizonHeight: 0.41, skyContrast: 0.8, ambient: 1.44, shadowFloor: 0.04, exposure: -0.55,
     tintWaterHue: 41, tintWaterSaturation: 18, tintWaterLightness: 58, tintWaterAmount: 64,
   },
-  // Through 1.18 both falls came down one cliff of square columns.
+  // Through 1.19, edited Multnomah scenes used the Cedar ravine defaults.
   'Multnomah Falls': {
     leafGold: 0.22, leafTransmission: 0.82, tintWaterAmount: 0, tintWaterLightness: 46,
     zonePlantsShift: 0, zonePoolSaturation: 0, zoneSheetBrightness: 0,
