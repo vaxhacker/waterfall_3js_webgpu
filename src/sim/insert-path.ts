@@ -203,7 +203,11 @@ export function insertPath(
         if (!on) {
           if (last) unit.silence()
           last = undefined
-        } else if (last !== v || level !== loudness) {
+        } else if (last !== v || level !== loudness || !before) {
+          // A failed load or processor error clears ready. A new scene
+          // can open with exactly the same board and level. Let the
+          // strip's scene latch decide when to retry, even if no one
+          // has touched a knob since the failure.
           if (!plan || !sameVintage(last, v)) plan = vintagePlan(v, ctx.sampleRate)
           unit.update({ plan, loudness }, true)
           last = v

@@ -124,8 +124,14 @@ function crossesFader(order: readonly RackEffect[], s: SoundScene, worklets: boo
       const frame = s as Settings
       common ||= worklets && (frame[k[colorPower[name]]] ?? 0) < .5 && (!mix || (frame[k[mix]] ?? 100) > 0)
     }
-    else if (name === 'Gate') common ||= worklets && gateWorks(s.audioFxMasterGateBypass ?? 0,
-      s.audioFxMasterGateFloor ?? gate.defaults.audioGateFloor)
+    else if (name === 'Gate') {
+      // At a 0 dB floor the gate itself is a wire. An enabled board after
+      // it still colors the signal. Keep Gate → Tape in that order across
+      // the deck fader, including when PAN•FORD is silent.
+      const bypass = s.audioFxMasterGateBypass ?? 0
+      common ||= worklets && (gateWorks(bypass, s.audioFxMasterGateFloor ?? gate.defaults.audioGateFloor) ||
+        (bypass < .5 && !!s.vintageFX?.Master?.Gate?.on))
+    }
     else if (name === 'Reverb') common ||= (s.audioFxMasterReverbBypass ?? 0) < 0.5 &&
       (s.audioFxMasterReverbMix ?? insertReverbDefaults.audioReverbMix) > 0
     else if (common) return true

@@ -31,11 +31,19 @@ export function masterLimiter(source: AudioNode, guard: AudioNode) {
   let node: AudioWorkletNode | undefined
   let opening: Promise<void> | undefined
   let frame: LimiterDesign | undefined
-  let active = false, closed = false, release = 0
+  let active = false, closed = false, through = false, release = 0
 
   function detach() {
     if (!node) return
-    source.disconnect(node)
+    // The direct route also covers a failed load. Restore it before
+    // taking down a live processor, including on processorerror.
+    // An incomplete worklet can throw while we set its first controls.
+    // Web Audio throws again if we disconnect an edge that was never made.
+    if (through) {
+      source.connect(guard)
+      source.disconnect(node)
+      through = false
+    }
     node.disconnect()
     node.onprocessorerror = null
     node.port.postMessage('close')
@@ -74,7 +82,13 @@ export function masterLimiter(source: AudioNode, guard: AudioNode) {
         if (e.target === node?.port) Object.assign(reading, e.data)
       }
       apply(true)
-      source.connect(node).connect(guard)
+      node.connect(guard)
+      source.connect(node)
+      through = true
+      // The limiter carries the entire crossfade, including its dry
+      // end. A second copy here would defeat the ceiling. Leave the
+      // fixed guard downstream on both routes, also during capture.
+      source.disconnect(guard)
       reading.state = 'active'
     } catch {
       fail()
