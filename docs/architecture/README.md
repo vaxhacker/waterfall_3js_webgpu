@@ -63,7 +63,7 @@ A frame counts at most 0.1 s, so after a stall the first two fall behind the sou
 
 ## Changing scenes
 
-The ground takes long enough to build that it must be ready before it is drawn.
+The ground takes long enough to build that it must be ready before it is drawn. See [Bank placement](banks/README.md) for how stone, buildings and planting share space while the landscape is built.
 
 - [`fieldKey`](../../src/gpu/field.ts) names a landscape. Equal keys mean equal meshes, and the cache, the worker and the previews all go by it.
 - `landscapes.request` builds one ahead in the worker, for cuts, edits, tours and previews alike. If the worker fails, the page builds the mesh itself and that change stutters.
