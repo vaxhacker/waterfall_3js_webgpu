@@ -1,21 +1,30 @@
 import { delayLine } from '../audio/delay-line'
-import { oxide } from '../audio/oxide'
 import { dispersion } from '../audio/room-diffusion'
 import { springTank } from '../audio/room-springs'
-import { triode } from '../audio/triode'
 import { echoRecorder } from './echo-reel'
-import { tapeKernel } from './tape-kernel'
+import { createTapeDeck, neutralTape } from '../audio/tape-deck'
+import { workletBindings } from './worklet-bindings'
+import { tapeDeckSource } from './tape-kernel'
 import type { echoTime, echoTransport, SpaceFrame } from './space-design'
 
 type Frame = SpaceFrame
-export const echoParts = [echoRecorder, tapeKernel, triode, oxide, springTank, delayLine, dispersion] as const
+export const echoParts = {
+  recorder: echoRecorder, tape: createTapeDeck, defaults: neutralTape,
+  springBank: springTank, line: delayLine, scatter: dispersion,
+} as const
+
+// Keep the feedback worklet lean. It shares the same recorder factory
+// as the rack, with a fixed sample rate and no second transport.
+export function echoPartsSource() {
+  return workletBindings(echoParts, { tape: tapeDeckSource(true) })
+}
 
 /** One circular tape per channel. The input gate is upstream of the
  * tape and spring, leaving the tape feedback and spring free to ring out. */
 export function echoKernel(rate: number, initial: Frame, clock: typeof echoTime,
   transport: ReturnType<typeof echoTransport>, parts = echoParts) {
-  const [recorder, tape, valve, stock, springBank, line, scatter] = parts
-  const reel = recorder(rate, tape, valve, stock)
+  const { recorder, tape, springBank, line, scatter, defaults } = parts
+  const reel = recorder(rate, tape, defaults)
   const coils = springBank(rate, line, scatter)
   const ramp = 1 / (.022 * rate)
   let contact = 0, target = 0
@@ -26,6 +35,9 @@ export function echoKernel(rate: number, initial: Frame, clock: typeof echoTime,
   const pole = (hz: number) => 1 - Math.exp(-2 * Math.PI * hz / rate)
   const tapeLength = Math.ceil(4.6 * rate) + 2
   let valid = 0, cursor = 0, phase = 0, envelope = 0
+  // With the old clock these three corrections are exactly zero. The
+  // physical mode slews each head separately, sharing the same motor.
+  let offset2 = 0, offset3 = 0, shift2 = 0, shift3 = 0
   let interval = 0, color = 0, bass = 0, wow = 0, drive = 0
   let first = 0, second = 0, third = 0, spring = 0, mono = 0
   let time = 0, low = 0, high = 0, flutter = 0, gain = 0
@@ -49,6 +61,19 @@ export function echoKernel(rate: number, initial: Frame, clock: typeof echoTime,
     target = +(s.audioEchoCoils >= .5 && spring > 0)
     if (!valid) contact = target
     interval = clock(s.audioEchoTime, s.audioEchoClock, s.audioTempo) * rate / 1000
+    if (s.audioEchoDistance >= .5) {
+      // Corrections are measured from the old 1:2:3 grid. Slewing each
+      // correction with the same pole as head one is equivalent to
+      // slewing all three absolute times, even when their order flips.
+      const free = s.audioEchoDistance >= 1.5
+      interval = rate * transport.seconds(s.audioEchoInch1, s.audioEchoSpeed, free ? s.audioEchoTime : undefined)
+      offset2 = rate * transport.seconds(s.audioEchoInch2, s.audioEchoSpeed, free ? s.audioEchoTime2 : undefined) - 2 * interval
+      offset3 = rate * transport.seconds(s.audioEchoInch3, s.audioEchoSpeed, free ? s.audioEchoTime3 : undefined) - 3 * interval
+    } else offset2 = offset3 = 0
+    if (!valid) {
+      shift2 = offset2
+      shift3 = offset3
+    }
     color = pole(Math.min(s.audioEchoTreble, deck.treble) * (1 - age * .65))
     bass = pole(s.audioEchoBass)
     drive = deck.drive + s.audioEchoDrive * .045
@@ -93,8 +118,8 @@ export function echoKernel(rate: number, initial: Frame, clock: typeof echoTime,
     const damp = pole(4400)
     let at = 0, bottom = 0, memory = 0, delayed = 0
     function heads(offset: number) {
-      const playback = h1 * read(tape, cursor - offset) + h2 * read(tape, cursor - offset * 2) +
-        h3 * read(tape, cursor - offset * 3)
+      const playback = h1 * read(tape, cursor - offset) + h2 * read(tape, cursor - offset * 2 - shift2) +
+        h3 * read(tape, cursor - offset * 3 - shift3)
       // Bandwidth belongs to playback, even with feedback at zero. Feed
       // that same signal back so each trip loses treble exactly once.
       delayed += high * (playback - delayed)
@@ -135,6 +160,8 @@ export function echoKernel(rate: number, initial: Frame, clock: typeof echoTime,
     const slope = (flutter * transport.motion(end) - motion) / outL.length
     phase = end
     for (let i = 0; i < outL.length; i++) {
+      shift2 += glide * (offset2 - shift2)
+      shift3 += glide * (offset3 - shift3)
       time += glide * (interval - time)
       low += volume * (bass - low)
       high += volume * (color - high)

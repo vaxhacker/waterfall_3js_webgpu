@@ -20,7 +20,7 @@ const marks = [-30, -20, -15, -10, -7, -5, -3, 0, 2, 4, 6].map((n) => {
   </g>`
 })
 const ticks = Array.from({ length: 27 }, (_, j) => `M${tip(j - 20)}L${tip(j - 20, 92)}`).join('')
-const db = (power: number) => Math.max(-30, Math.min(6, 18 + 10 * Math.log10(power)))
+const db = (power: number, reference: number) => Math.max(-30, Math.min(6, -reference + 10 * Math.log10(power)))
 
 // Each flange is machined from a single disk with three windows. The
 // concentric wraps stay under it. Motion follows IPS only while listening.
@@ -62,11 +62,12 @@ function valve(position: string, drive: number) {
 
 export class TapeMeters extends LitElement {
   static override properties = {
-    lane: {}, speed: { type: Number }, pre: { type: Number }, post: { type: Number },
+    reference: { type: Number }, lane: {}, speed: { type: Number }, pre: { type: Number }, post: { type: Number },
     reader: { attribute: false }, running: { type: Boolean }, status: {},
     input: { state: true },
   }
   static override styles = [...foundation, styles]
+  declare reference: number
   declare lane: TapeId
   declare pre: number
   declare post: number
@@ -78,13 +79,13 @@ export class TapeMeters extends LitElement {
   private readonly meter = new VisibleMeter(this,42,()=>this.running && !this.status && !!this.reader)
 
   private face(ear: string, power: number, peak: number) {
-    const value = db(power)
+    const value = db(power, this.reference ?? -18)
     const label = ear + ' tape ' + (this.input ? 'input' : 'output')
     const reading = value > -30 ? (value > 0 ? '+' : '') + value.toFixed(1) : '−∞'
     return html`<div class="face">
       <svg viewBox="0 0 220 105" role="meter" aria-label=${label}
         aria-valuemin="-30" aria-valuemax="6" aria-valuenow=${value.toFixed(1)} aria-valuetext=${reading + ' VU'}
-        data-tip="Average power at the tape head. Zero equals −18 dBFS RMS. The red lamp indicates a peak at full scale.">
+        data-tip="Average power at the tape head. Zero equals ${this.reference ?? -18} dBFS RMS. The red lamp indicates a peak at full scale.">
         <path d=${arc(-30, 0)}/><path class="red" d=${arc(0, 6)} stroke-width="4"/>
         <path d=${ticks}/>${marks}
         <text class="unit" x="110" y="71">VU</text>
@@ -116,7 +117,7 @@ export class TapeMeters extends LitElement {
       <button type="button" aria-pressed=${!!this.input} aria-label="Meter tape input"
         aria-description="Switch the needles between the tape input and output before the return fader."
         @click=${() => { this.input = !this.input }}>${this.input ? 'VU · In' : 'VU · Out'}</button>
-      <span>0 VU = −18 dBFS RMS</span>
+      <span>0 VU = ${this.reference ?? -18} dBFS RMS</span>
       <output>${message}</output>
     </div>`
   }

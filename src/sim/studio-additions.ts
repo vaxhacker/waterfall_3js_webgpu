@@ -1,3 +1,4 @@
+import { physicalHeads, serviceKeys } from './tape-service-design'
 import { echoReel } from './echo-reel-design'
 import { vintageRoom } from './vintage-room-design'
 import { warmStation } from './audiowarmer-catalog'
@@ -27,6 +28,9 @@ const firstBank = studioAdditions.size
 register(Object.keys(warmStation))
 register(Object.keys(vintageRoom.defaults))
 register(Object.keys(echoReel.defaults))
+// A separate pass preserves every existing per-strip address.
+register(tapeIds.flatMap(id => serviceKeys.map(key => tapeKey(id, key))))
+register(Object.keys(physicalHeads.defaults))
 
 /** Save the same two banks in the same order for controls and scene values. */
 export function studioBanks(table: object) {

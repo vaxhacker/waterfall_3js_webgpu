@@ -10,8 +10,7 @@ import { converter, converterKeys, type ConverterDesign } from './converter-desi
 import type { EffectChains, RackEffect } from './effect-chains'
 import type { AreaResponse } from './environmental-acoustics'
 import { dubInsert, combInsert } from './space-insert'
-import { echoReel } from './echo-reel-design'
-import { dub as roomDub, echo, comb, spaceFields, type SpaceKey } from './space-design'
+import { dubDefaults, comb, spaceFields, type SpaceKey } from './space-design'
 import { fumarole, ventFields, type VentKey } from './fumarole-design'
 import { fumaroleInsert } from './fumarole'
 import { audiowarmer, warmFields, type WarmKey } from './audiowarmer-catalog'
@@ -179,7 +178,7 @@ export function insertPath(
     // standard Tape → EQ → Glue strip needs no intermediate unity gains.
     const next = slots[i + 1]?.input ?? (name === 'Glue' && i === series.length - 1 ? output : gain(1))
     if (name === 'Tape') {
-      deck = tapeStage(end, next, aux ? id : 'Tape')
+      deck = tapeStage(end, next, aux ? id : 'Tape', id)
       if (aux) {
         bypass = gain(0)
         connect(end, bypass)
@@ -268,7 +267,7 @@ export function insertPath(
   const readConverter = sampler && reader(converterKeys, converter.defaults, keys)
   const readHole = hole && reader(holeFields, blkhole.defaults, keys)
   const readComb = resonator && reader(spaceFields.Comb, { ...comb.defaults, loudness: 1 }, keys)
-  const readDub = dub && reader(spaceFields.SPACEDUB, { ...roomDub.defaults, ...echo.defaults, ...echoReel.defaults, audioTempo: 96, loudness: 1 }, keys)
+  const readDub = dub && reader(spaceFields.SPACEDUB, { ...dubDefaults, audioTempo: 96, loudness: 1 }, keys)
   const readVent = vent && reader(ventFields, { ...fumarole.defaults, audioTempo: 96, loudness: 1 }, keys)
   const readWarmth = warmth && reader(warmFields, { ...audiowarmer.defaults, loudness: 1 }, keys)
   const readGate = door && reader(gateFields, { ...gate.defaults, loudness: 1 }, keys)

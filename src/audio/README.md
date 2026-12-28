@@ -20,6 +20,30 @@ Start with the symptom. Paths below are relative to `src/`. For a live directory
 - **ui/** owns Lit views, pointer capture, accessibility and meter presentation. A view reads an existing audio graph. Opening, hiding or closing it must leave playback and scheduling alone.
 - **lab.ts** connects scene time, listener, flow, impacts and acoustic data to playback. **main.ts** connects windows to their session and edited scene.
 
+## Reuse the tape deck
+
+A new effect can import a complete stereo processor without a mixer, DOM or Web Audio context. Create one deck per stream. Reuse that instance and its buffers across calls so the head filters, tape motion and magnetic history continue across block boundaries.
+
+```ts
+import { createTapeDeck, neutralTape } from './tape-deck'
+import { tapeProbe } from './tape-analysis'
+
+const settings = { ...neutralTape, Quality: 1, Stock: 1, Saturation: 46 }
+const deck = createTapeDeck(48000, { seed: 1973 })
+
+// Each block has four equally sized Float32Array planes at the host rate.
+// Change the settings between calls. Keep inputs separate from outputs.
+deck.process(settings, inL, inR, outL, outR)
+
+// Offline or on a separate worker only. This builds its own test decks.
+const measurement = tapeProbe(settings)
+```
+
+- `wet` returns the recorded signal. This is the default. `insert` produces a correction to add to the original input exactly once. `loop` is SPACEDUB's stationary recorder with eight frames of delay. Its caller owns the transport.
+- Live decks prepare all three quality settings up front. For a fixed render pass `{ fixedQuality: settings.Quality }` when creating the deck to reserve only one bank. Indices 0, 1 and 2 select 2×, 4× and 8×. A fixed deck ignores later changes to Quality.
+- For a single stage, import its factory directly, such as `tapeHead` from `./tape-head`. The named `tapeCore` and `tapeParts` tables in `tape-deck.ts` describe how a complete deck combines the stages. Keep grouping, bypass and scene keys in the host. The panel, rack and group editor use `sim/tape-address.ts` to resolve the correct strip.
+- `tests/audio-boundary.test.mjs` loads the deck and analyzer in isolation. `tests/tape-service.test.mjs` compares fixed and switchable banks and the generated worker paths. See [Tape service](../../docs/audio/TAPE-SERVICE.md) for calibration and listening limits.
+
 ## Trace one signal
 
 ```text
