@@ -49,8 +49,7 @@ svg {
   grid-template-columns: repeat(16, minmax(0, 1fr));
   gap: 4px;
 }
-button,
-select {
+button {
   cursor: pointer;
   min-height: 34px;
   border: 1px solid #567079;
@@ -97,6 +96,20 @@ button:disabled {
 }
 .tools {
   margin: 12px 0 8px;
+}
+.grid {
+  width: min(100%, 220px);
+  font-variant-numeric: tabular-nums;
+}
+picture-choice {
+  --choice-size: 11px;
+  --choice-gap: 2px;
+  --choice-height: 44px;
+  --picture-height: 16px;
+  --choice-on: #bffff6;
+  --choice-paper: #205852;
+  --choice-frame: inset 0 0 0 1px #72e0cc;
+  --choice-corner: 4px;
 }
 input {
   width: clamp(64px, 19cqi, 170px);

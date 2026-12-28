@@ -100,6 +100,14 @@ export async function checkMultitapDevice(page, bundle) {
     await role('switch', 'Echo').click()
     assert.equal(await preset.inputValue(), 'Skipping stones')
     assert.equal(await panel.locator('.pad').count(), 16)
+    const grid = role('radiogroup', 'Echo grid')
+    await grid.getByRole('radio', { name: '8 per beat' }).click()
+    assert.equal(await read('audioReturnEchoGrid'), 0)
+    await page.keyboard.press('ArrowRight')
+    assert.equal(await read('audioReturnEchoGrid'), 1)
+    await page.keyboard.press('End')
+    assert.equal(await read('audioReturnEchoGrid'), 2)
+    assert.equal(await preset.inputValue(), 'Skipping stones')
     const beforePing = await writes()
     for (const measured of [false, true]) {
       await panel.evaluate((el, active) => {

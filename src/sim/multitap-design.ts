@@ -7,11 +7,11 @@ export type TapField = typeof tapFields[number]
 export const tapKey = (n: TapNumber, field: TapField) => `audioReturnEchoTap${n}${field}` as const
 export type TapKey = ReturnType<typeof tapKey>
 
-export const tapGrids = ['1/32', '1/16 T', '1/16'] as const
-const beats = [1 / 8, 1 / 6, 1 / 4]
+export const gridBeats = [1 / 8, 1 / 6, 1 / 4] as const
+export const tapGrids = gridBeats.map(beat => `${1 / beat} per beat`)
 const clock = {
   audioReturnEchoGrid: [2, 'Return A · Multitap grid', 0, tapGrids.length - 1, 1, '',
-    'Set the interval between the 16 taps at the scene tempo. T divides one beat into six triplet steps.'],
+    'Set the interval between the 16 taps at the scene tempo. For triplets, choose six pulses per beat.'],
   audioReturnEchoSwing: [0, 'Return A · Multitap swing', 0, 50, 0.1, '%',
     'Delay odd taps by this share of a step. Even taps, repeat spacing and the scene swing stay put.'],
   audioReturnEchoRegen: [50, 'Return A · Multitap feedback', 0, 85, 0.1, '%',
@@ -55,7 +55,7 @@ export type MultitapDesign = typeof multitap.defaults
 export type TapFrame = MultitapDesign & { audioTempo: number }
 export const tapKeys = Object.keys(multitap.defaults) as (keyof MultitapDesign)[]
 export const hasTaps = (s: MultitapDesign) => tapNumbers.some(n => s[tapKey(n, 'Level')] > 0)
-export const gridSeconds = (s: TapFrame) => 60 * (beats[Math.round(s.audioReturnEchoGrid)] ?? 0.25) / s.audioTempo
+export const gridSeconds = (s: TapFrame) => 60 * (gridBeats[Math.round(s.audioReturnEchoGrid)] ?? 0.25) / s.audioTempo
 
 /** The editor and the worklet use the same read positions and loop gain.
  * Offbeats fall on odd taps because there is no tap on the dry strike. */
