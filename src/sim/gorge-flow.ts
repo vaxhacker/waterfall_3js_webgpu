@@ -93,8 +93,14 @@ export function gorgePath(s: Settings, discharge: number) {
     if (at <= 1) return coursePoint(s, 0, across, at, flow)
     at -= 1
     if (at > poolFlights) return coursePoint(s, 1, across, Math.min(1, (at - poolFlights) / seconds[2]!), flow)
-    const u = at / poolFlights, a = coursePoint(s, 0, across, 1, flow), b = coursePoint(s, 1, across, 0, flow)
-    return { x: mix(a.x, b.x, u), y: mix(a.y, b.y, u), z: mix(a.z, b.z, u), half: mix(a.half, b.half, u) }
+    // Invert the travel time used by the pool shader. The water gathers
+    // speed as the channel narrows under the bridge.
+    const u = at / poolFlights, k = 1 + poolGather
+    const d = 2 * u / (k + Math.sqrt(k * k - 4 * poolGather * u))
+    const a = coursePoint(s, 0, across, 1, flow), b = coursePoint(s, 1, across, 0, flow)
+    const brink = clamp((d - .9) / .1, 0, 1)
+    const fall = .4 * d + .6 * brink * brink * (3 - 2 * brink)
+    return { x: mix(a.x, b.x, d), y: mix(a.y, b.y, fall), z: mix(a.z, b.z, d), half: mix(a.half, b.half, d) }
   }
 }
 
@@ -105,6 +111,9 @@ export const lowerPace = (s: Pick<Settings, 'realPace'>) =>
   (lowerDrop / 6.4) ** ((1 - s.realPace) / 2) * (21 / 165) ** (s.realPace / 2)
 /** The water needs this many flights of the upper fall to cross the pool. */
 export const poolFlights = 0.6
+/** Elapsed fraction at distance d is d + gather × d × (1 − d).
+ * Keep gather below one so the speed at the outlet stays finite. */
+export const poolGather = 0.56
 
 /** Half the width of the water where it lands, and how far out that is, for landingShape(). */
 export const gorgeImpact = (s: Settings) =>

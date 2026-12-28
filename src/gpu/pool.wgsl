@@ -800,20 +800,26 @@ fn trace(origin: vec3f, dir: vec3f, thickness: f32, budget: f32) -> vec3f {
   return vec3f(fallback, 0.);
 }
 
-// Foam on the pool of a gorge: a small bright patch where the lower fall lands,
-// and little beyond it. Returns the foam, and how much of it is that patch.
+// The narrow impact under the arch spreads sideways. Broken tongues of
+// foam carry on downstream before the dark reflection closes around them.
 const GORGE_LANDING = vec2f(-.56, 2.65);
 
-fn gorgeFoam(p: vec2f, rough: f32, foam: f32, discharge: f32) -> vec2f {
-  let off = length((p - GORGE_LANDING) / vec2f(.46, .34));
-  let far = off + 2.2 * rough;
-  let fresh =
-    (1. - smoothstep(.3, 1.3, far))
-      * (1. - smoothstep(1.1, 1.7, off))
-      * openWater()
-      * sat(discharge / 8.)
-      * sat(2. * g.fx.y);
-  return vec2f(max(fresh, foam * mix(.7, .2, smoothstep(.6, 1.6, far))), fresh);
+fn gorgeFoam(p: vec2f, rough: f32, foam: f32, discharge: f32, froth: vec3f) -> vec2f {
+  let d = p - GORGE_LANDING;
+  let power = openWater() * sat(discharge / 8.) * sat(2. * g.fx.y);
+  let scale = mix(.64, 1.09, sat(sqrt(discharge / 13.)));
+  let width = .39 + .18 * smoothstep(0., .68, d.y);
+  let off = length(vec2f(d.x / width, (d.y - .06) / .37)) / scale;
+  let far = off + 1.1 * rough + .54 * (.5 - froth.x);
+  let fresh = (1. - smoothstep(.38, 1.36, far)) * power;
+  let air = .48 * froth.x + .32 * froth.y + .2 * froth.z + .45 * rough;
+  let fan =
+    (1. - smoothstep(.65, 1.46, abs(d.x) / width + .32 * rough))
+      * (1. - smoothstep(.21, 1.13, d.y))
+      * smoothstep(-.15, .21, d.y);
+  let tail = fan * smoothstep(.29, .68, air) * power;
+  let broken = foam * mix(.67, .19, smoothstep(.6, 1.7, far));
+  return vec2f(max(broken, sat(fresh + tail)), sat(fresh + .8 * tail));
 }
 
 // Sparse, unequal air pockets in a raft of finer froth. Look up the
@@ -1098,7 +1104,10 @@ fn poolFS(v: Pool) -> ZonePixel {
     let lips = drinkingContact(p.xz, pixel);
     pads = vec4f(pads.xy + lips.xy, max(pads.z, lips.z), pads.w);
   }
-  let discharge = arrivalFlow(1.) * flowPulse(-g.fallPace.z);
+  var discharge = arrivalFlow(1.) * flowPulse(-g.fallPace.z);
+  if (inGorge()) {
+    discharge = gorgeDischarge(lowerLane(1.));
+  }
   let stream = sqrt(discharge / 10.5);
   let projection = landingSpeed();
   let radius = landingRadius(projection, g.ice.x, g.impactSpan);
@@ -1650,13 +1659,14 @@ fn poolFS(v: Pool) -> ZonePixel {
     white = stainMilk(white, .55 * turbulence + .7 * cells);
   }
   if (inGorge() && water > 0.) {
-    let own = gorgeFoam(p.xz, .7 * turbulence + .5 * grainFoam - .6, foam, discharge);
-    white =
-      mix(
-        white,
-        paleLight(skyTint()) * (.42 + 1.05 * grainFoam) + .14 * l * paleLight(lightColor()),
-        .9 * own.y,
-      );
+    var froth = vec3f(.5, .5, 0.);
+    if (distance(p.xz, GORGE_LANDING) < 1.7) {
+      froth = plungeFroth(p, pixel);
+    }
+    let own = gorgeFoam(p.xz, .7 * turbulence + .5 * grainFoam - .6, foam, discharge, froth);
+    if (own.y > 0.) {
+      white = mix(white, plungeLight(froth, n, l), own.y);
+    }
     foam = mix(foam, own.x, water);
   }
   let line = footLine();
@@ -1933,22 +1943,7 @@ fn poolFS(v: Pool) -> ZonePixel {
     let glaze =
       smoothstep(.29, .61, cover + .19 * shore + .21 * grainIce - .22 * air - .32 * air * (1. - cover));
     if (glaze > 0.) {
-      let domain =
-        st * vec2f(.94, 1.62) + .23 * vec2f(fbm(st * 2.87), fbm(st * 4.74 + 15.)) + .065 * fbm(st * 11.7);
-      let q = floor(domain);
-      var first = 10.;
-      var second = 10.;
-      for (var j = -1; j <= 1; j++) {
-        for (var k = -1; k <= 1; k++) {
-          let cell = q + vec2f(f32(j), f32(k));
-          let m = dot(cell, vec2f(3.728, 49.13));
-          let center = cell + .13 + .74 * vec2f(hash(m), hash(m + 17.));
-          let d = distance(center, domain);
-          second = min(second, max(first, d));
-          first = min(first, d);
-        }
-      }
-      let fissure = exp(-59. * (second - first)) * smoothstep(.22, .68, grainIce);
+      let fissure = poolFissure(st, grainIce);
       let hair = exp(-128. * abs(fbm(st * 5.64 + grainIce) - .54));
       let airIce = sat(.26 * g.ice.z + g.frost.y * (grainIce * .6 + .19 * hair) + .18 * shore);
       let transIce = exp(-vec3f(2.35, .76, .37) * g.crystal.z * (.21 + cover) * (.45 + grainIce));

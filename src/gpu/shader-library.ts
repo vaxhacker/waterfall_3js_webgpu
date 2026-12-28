@@ -8,7 +8,7 @@ import bambooEdgesShader from './bamboo-edges.wgsl'
 import gorgeShader from './basalt-gorge.wgsl'
 import bridgeShader from './benson-bridge.wgsl'
 import gorgeTreeShader from './gorge-trees.wgsl'
-import { courseFiles } from './gorge-water'
+import { courseFiles, gorgeTiming } from './gorge-water'
 import bambooShader from './bamboo.wgsl'
 import bankLightShader from './bank-lightmap.wgsl'
 import boilFalls from './boil-falls.wgsl'
@@ -284,6 +284,7 @@ export function shaderLibrary(device: GPUDevice) {
       lakeCliffShader,
       lakeWaterShader,
       poolPaths,
+      ...gorgeTiming,
       pool,
     ),
     grade: shader(

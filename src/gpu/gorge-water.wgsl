@@ -140,14 +140,6 @@ fn impactFan(x: f32, across: f32, cycle: Fallen, t: f32, layer: f32, flow: f32, 
   return head * vec3f(lateral * (.012 + .02 * tongue.x), .03 * tongue.y, .03 + .04 * tongue.x);
 }
 
-// ---- The clock. The lower fall is the same water a little later, and it falls
-// faster: a fraction of the flight of the upper one takes it down.
-fn lowerPace() -> f32 {
-  let tall = log(max(1., g.realLand.y / 6.4));
-  let asked = select(0., sat(-2. * log(g.fallPace.w) / max(.01, tall)), tall > .02);
-  return pow(LOWER_DROP / 6.4, .5 * (1. - asked)) * pow(.127, .5 * asked);
-}
-
 fn courseJet(instance: u32, x: f32, t: f32) -> SheetPoint {
   let h = sat(t) * sat(t);
   if (course == 0u) {
@@ -156,7 +148,7 @@ fn courseJet(instance: u32, x: f32, t: f32) -> SheetPoint {
     jet.lag = vec4f(0., .42 * smoothstep(.44, .62, h), 0., 0.);
     return jet;
   }
-  let history = 1. + POOL_FLIGHTS + (lowerPace() - 1.) * max(0., t);
+  let history = lowerLane(max(0., t)) - max(0., t);
   var jet = sheetPoint(instance, x, t, history, 0.);
   // Two fifths down it bursts on a ledge at its left side.
   jet.lag =
@@ -370,8 +362,8 @@ fn mistLanding(lane: u32, x: f32, flow: f32) -> vec3f {
 }
 
 // ---- The pool between the two falls
-const POOL_ACROSS = 20u;
-const POOL_ALONG = 44u;
+const POOL_ACROSS = 36u;
+const POOL_ALONG = 76u;
 
 struct UpperPool {
   @builtin(position) pos: vec4f,
@@ -379,14 +371,51 @@ struct UpperPool {
   @location(1) along: vec2f,
 }
 
+// Distance from the impact, excluding the skirt tucked behind the sheet.
+// Match gorgePath. A parcel spends more of its flight in the wide bowl.
+fn poolLane(d: f32) -> f32 {
+  return 1. + POOL_FLIGHTS * d * (1. + POOL_GATHER * (1. - d));
+}
+
+// A hollow where the falling sheet dives under the surface, followed by a
+// breaking shoulder. The shoulder spreads as the incoming sheet widens.
+fn gorgeRoller(delta: vec2f, half: f32) -> vec3f {
+  let d = length(vec2f(max(0., abs(delta.x) - .63 * half), delta.y));
+  let pulse = plungeTongue(delta.x, fallFlight(1.));
+  let turn = .17 + .13 * pulse.x + .044 * pulse.y;
+  let u = (d - turn) / .14;
+  let rise = exp(-u * u);
+  let phase = clockAngle(fallFlight(1.), 12., 22. * d + 1.8 * pulse.y);
+  let wake = sin(phase) * (1. - smoothstep(.3, 1.22, d));
+  return vec3f(.057 * rise - .036 * exp(-76. * d * d) + .011 * wake, rise, wake);
+}
+
 @vertex
 fn upperPoolVS(@builtin(vertex_index) id: u32) -> UpperPool {
   course = 0u;
   let cell = vec2f(f32(id / 6u % POOL_ACROSS), f32(id / 6u / POOL_ACROSS));
   let uv = (cell + corner(id)) / vec2f(f32(POOL_ACROSS), f32(POOL_ALONG));
-  let z = mix(coursePoint(1., 1.).z - .3, LOWER_LIP + .01, uv.y);
-  let x = mix(-.77, -.64, uv.y) + courseLean(z) + 2. * (uv.x - .5) * mix(1.9, .3, smoothstep(0., .92, uv.y));
-  let y = mix(upperPool() - .05 * uv.y, LOWER_DROP, smoothstep(.94, 1., uv.y));
+  let feed = sqrt(gorgeDischarge(1.) / 10.5);
+  let foot = coursePoint(1., feed);
+  let z = mix(foot.z - .3, LOWER_LIP, uv.y);
+  let down = sat((z - foot.z) / (LOWER_LIP - foot.z));
+  let x =
+    mix(foot.middle, -.64 + courseLean(LOWER_LIP), down) + 2.
+      * (uv.x - .5)
+      * mix(1.9, .3, smoothstep(.2, .97, down));
+  let delta = vec2f(x - foot.middle, z - foot.z);
+  let roll = gorgeRoller(delta, foot.left);
+  let fall = .4 * down + .6 * smoothstep(.9, 1., down);
+  // A dry notch leaves the depression filled up to the stone sill.
+  // Use the local delayed rate so it draws down behind the departing tail.
+  let local = runoffFlow(poolLane(down));
+  let full = max(g.ice.x, smoothstep(0., 1.1, local));
+  let sill = max(lowerPool(), LOWER_DROP - .045 * (1. - smoothstep(0., .01, local)));
+  let y =
+    mix(sill, mix(upperPool(), max(LOWER_DROP, lowerPool()), fall), full) + roll.x
+      * plungePower(feed)
+      * openWater()
+      * sat(g.jetSpray.z);
   let p = vec3f(x, y, z);
   return UpperPool(clip(p), p, uv);
 }
@@ -405,87 +434,151 @@ fn upperDepth(v: UpperPool) -> f32 {
   return max(0., away) * max(.05, -ray.y) / max(.05, dot(ray, ahead));
 }
 
+// Carry the streaks in release time instead of sliding a flat texture over
+// the banks. The current fans out at the impact and converges at the notch.
+fn gorgeCurrent(x: f32, down: f32, lane: f32, pixel: f32) -> vec4f {
+  let spread = (.42 + .24 * smoothstep(0., .19, down)) * (1. - .66 * smoothstep(.21, 1., down));
+  let across = x / spread;
+  let wake = fallFlight(lane + .052 * min(2., across * across) * (1. - down));
+  let curl = realGrain(vec2f(2.9 * across, clockCells(wake, 12., 74.))) - .5;
+  let trace = across + (.24 * curl.x + .12 * curl.z) * (1. - down);
+  let seam = realGrain(vec2f(10.7 * trace, clockCells(wake, 39., 17. + 1.3 * curl.y))) - .5;
+  let fine = realGrain(vec2f(24. * trace + 1.3 * seam.y, clockCells(wake, 72., 53. + 1.6 * seam.z))) - .5;
+  let bed = 1. - smoothstep(.54, 1.4, abs(across + .21 * curl.y));
+  let foam =
+    .32 * curl.z
+      + .77 * seam.y * realKeep(10.7 * pixel / spread)
+      + .72 * fine.x * realKeep(24. * pixel / spread);
+  return vec4f(curl.xy + .71 * seam.zw, foam, bed);
+}
+
 @fragment
 fn upperPoolFS(v: UpperPool) -> ZonePixel {
+  course = 0u;
   let p = v.world;
-  let foot = coursePoint(1., 1.);
-  let down = v.along.y;
-  let away = length(vec2f(max(0., abs(p.x - foot.middle) - .3), p.z - foot.z - .05));
-  // Two pictures of the ripples run out from the landing and on toward the
-  // lip, one after the other, so that neither is ever drawn out.
-  let speed = mix(.35, 1.6, smoothstep(.45, 1., down));
-  let clock = fract(vec2f(clockRounds(fallFlight(0.), .7), clockRounds(clockLater(fallFlight(0.), .35), .7)));
-  let out = normalize(vec2f(.6 * (p.x - foot.middle), p.z - foot.z + .3));
-  let q = p.xz * vec2f(1., mix(1., .6, smoothstep(.6, 1., down)));
-  let a = realGrain(9. * (q + speed * out * (clock.x - .5)) + 3.) - .5;
-  let b = realGrain(9. * (q + speed * out * (clock.y - .5)) + 71.) - .5;
-  let c = realGrain(27. * (q + speed * out * (clock.x - .5)) + 19.) - .5;
-  let d = realGrain(27. * (q + speed * out * (clock.y - .5)) + 47.) - .5;
-  let share = abs(2. * clock.x - 1.);
-  let wave = mix(a, b, share);
-  let chop = mix(c, d, share);
+  let foot = coursePoint(1., sqrt(gorgeDischarge(1.) / 10.5));
+  let delta = p.xz - vec2f(foot.middle, foot.z);
+  let down = sat(delta.y / (LOWER_LIP - foot.z));
+  let lane = poolLane(down);
+  let rate = gorgeDischarge(lane);
+  let wet = openWater() * sat(rate / 6.);
+  let pixel = max(length(dpdx(p)), length(dpdy(p))) * g.sampling.x;
   let depth = upperDepth(v);
-  let pixel = length(fwidth(p)) * g.sampling.x;
-  let rough = 1. - smoothstep(.1, 1.4, away) + .5 * smoothstep(.7, 1., down);
-  let n =
-    normalize(
-      vec3f((.05 + .3 * rough) * (wave.x + .6 * chop.x), 1., (.05 + .3 * rough) * (wave.y + .6 * chop.y)),
-    );
+  let x = p.x - mix(foot.middle, -.64 + courseLean(LOWER_LIP), down);
+  let channel = x + .101 * sin(8.4 * down - 1.8) * sin(PI * down);
+  let current = gorgeCurrent(channel, down, lane, pixel);
+  let roll = gorgeRoller(delta, foot.left);
+  let fan = length(vec2f(max(0., abs(delta.x) - .47 * foot.left), delta.y - .1));
+  let impact = 1. - smoothstep(.07, .84, fan + .15 * current.y);
+  let pull = smoothstep(.58, .98, down);
+  let rapids = pull * current.w;
+  // Two overlapping patches carry the short ripples. Fade each out before
+  // it wraps so the return current along the banks can turn independently.
+  let out = delta / max(.06, length(delta));
+  let eddy = vec2f(.18 * current.x, .36 * current.w - .12);
+  let drift = wet * (mix(eddy, out * .37, impact) + vec2f(-.26 * x, .62) * rapids);
+  let phase = fract(clockRounds(fallFlight(0.), .48));
+  let a = p.xz + drift * (phase - .5);
+  let b = p.xz + drift * (fract(phase + .5) - .5);
+  let share = abs(2. * phase - 1.);
+  let wave = mix(realGrain(13. * a + 3.), realGrain(13. * b + 71.), share) - .5;
+  let chop = (mix(realGrain(39. * a + 19.), realGrain(39. * b + 47.), share) - .5) * realKeep(39. * pixel);
+  let rough = wet * (.54 + .95 * impact + .48 * rapids);
+  let detail = realGrain(84. * p.xz + 2.1 * wave.xy + 2.6 * chop.yz) - .5;
+  let slope = wave.xy + .9 * chop.xy + vec2f(.24, .13) * current.xy + .61 * detail.xy * realKeep(pixel * 84.);
+  let ripples = (.043 + .41 * rough) * slope + .115 * wet * roll.z * out;
+  let normal = normalize(vec3f(ripples.x * g.waves.z, 1., ripples.y * g.waves.z + .14 * pull));
   let view = normalize(g.eye.xyz - p);
   let l = shadow(p);
-  // Dark water over a dark bed, with the light of the glen on it.
-  var color =
-    mix(vec3f(.024, .023, .017), vec3f(.007, .010, .009), smoothstep(0., .3, depth)) * (.55
-      * skyTint()
-      * g.ambient.x + .4 * l * lightColor());
-  // From below it mirrors the dark walls and the fall, hardly ever the sky.
-  let ray = reflect(-view, n);
-  let reach = max(0., p.z - foot.z) / max(.05, -ray.z);
-  let mirrored = 1. - smoothstep(.2, .5, abs(p.x + ray.x * reach - foot.middle));
-  color +=
-    mix(vec3f(.045, .05, .043), vec3f(.24, .26, .27), mirrored * sat(.5 + 1.6 * wave.x))
-      * skyTint()
-      * schlick(.02, max(.02, dot(n, view)));
-  let bubbles = wave.x + .8 * wave.z + .8 * chop.x + .5 * chop.y;
-  // White where the fall lands, and in thin lines where the run speeds up.
-  let landing =
-    1. - smoothstep(.05, 1., length(vec2f(.85 * (p.x - foot.middle), p.z - foot.z - .1)) + .3 * wave.y);
-  let uneven = noise(vec2f(5.5 * p.x + 1.5 * wave.x, 7.)) - .5;
-  let lip = max(smoothstep(.85, .98, down + .05 * wave.z + .24 * uneven), smoothstep(.97, 1., down));
-  let run = .5 * (1. - lip) * smoothstep(.72, .95, down) * smoothstep(-.05, .45, wave.z + .4 * chop.z);
-  let foam =
-    openWater()
-      * sat(.35 + g.fluid.x / 12.)
-      * max(
-        .9 * smoothstep(-.35, .75, bubbles + 1.9 * landing - .95),
-        run + .26 * smoothstep(.47, .85, down) * sat(.65 + bubbles),
-      );
-  color = mix(color, courseLight(n, .84 + .2 * bubbles, l), sat(foam));
-  // At the lip it already has the threads of the fall below.
+  let sky = skyTint();
+  // The shallow margins show the warm basalt bed. In deeper water a
+  // cloud of entrained air under the current scatters blue-green light.
+  let cloud = wet * sat(.56 * impact + .23 * current.w * (.6 + current.z + .53 * chop.y));
+  let bed = mix(vec3f(.053, .046, .027), vec3f(.003, .022, .018), smoothstep(.005, .12, depth));
+  var color = (bed + vec3f(.045, .115, .108) * cloud) * (.64 * sky * g.ambient.x + .35 * l * lightColor());
+  let ray = reflect(-view, normal);
+  let reach = max(0., delta.y) / max(.05, -ray.z);
+  let mirror = 1. - smoothstep(.11, .49, abs(delta.x + ray.x * reach));
+  // Only a narrow opening between the two shoulders reflects the sky.
+  let gap = 1. - smoothstep(.19, .45, abs(ray.x + .24 * x) + .21 * wave.y);
+  let glen = vec3f(.019, .041, .022) + vec3f(.19, .26, .32) * gap * smoothstep(.25, .86, ray.y);
+  let reflection = mix(glen, vec3f(.68, .74, .76), mirror * smoothstep(.05, .38, -ray.z) * wet);
+  let fresnel = schlick(.024, sat(dot(normal, view)));
+  // Let the real bed show through at the edges, with a short refraction
+  // offset. Never sample an unbound view or the mirrored camera's target.
+  if (textureDimensions(solidDepth).x > 1u && g.detail.z == 0.) {
+    let uv = project(p + min(depth, .19) * refract(-view, normal, 1. / g.fluid.w));
+    let texel = textureSampleLevel(backdrop, linear, clamp(uv, vec2f(.001), vec2f(.999)), 0.).rgb;
+    color =
+      mix(color, min(texel, vec3f(.19)) * vec3f(.51, .74, .64), .73 * (1. - smoothstep(.015, .21, depth)));
+  }
+  color += reflection * sky * g.waves.w * (.028 + .97 * fresnel);
+  // Ripples break the reflection of the bright strip of sky into short
+  // highlights along the current. Filter sun flecks at a distance.
+  let sheen = smoothstep(.84, .985, ray.y - .33 * abs(ray.x)) * gap;
+  color += sky * g.waves.w * sheen * (.026 + .091 * wet) * realKeep(34. * pixel);
+  let glint = pow(sat(dot(ray, g.sun.xyz)), 128.);
+  color += l * lightColor() * glint * g.waves.w * (.13 + .29 * rough);
+
+  // Dense white inside the breaker, loose strings of bubbles in the tail,
+  // then broken standing waves where the current squeezes past the banks.
+  let froth = plungeFroth(p, pixel);
+  let air = froth.x - .5 + .56 * (froth.y - .5) + .38 * froth.z;
+  let bubbles = .84 * current.z + .3 * wave.z + .3 * chop.z + .58 * air;
+  let filaments = (1. - smoothstep(.016, .131, abs(bubbles - .24))) * smoothstep(.09, .52, froth.z + .31);
+  let shallows = 1. - smoothstep(.012, .082, depth + .034 * chop.z);
+  let toe = smoothstep(.24, .96, .71 * impact + .26 * roll.y + .71 * bubbles);
+  let strands = .24 * filaments + smoothstep(.31, .72, bubbles + .18 * impact + .12 * pull);
+  let tail = current.w * strands * (.51 + .49 * smoothstep(-.29, .37, wave.w + current.y));
+  let streak = smoothstep(.08, .53, current.z + .3 * air) * rapids;
+  let bank = shallows * smoothstep(.05, .44, air + .46 * chop.x);
+  let foam = wet * sat(2. * g.fx.y) * sat(.82 * toe + .57 * tail + .36 * streak + .34 * bank);
+  color = mix(color, plungeLight(froth, normal, l) * (.77 + .29 * air), foam);
+
+  // The arch shades the last few metres. Hand off to the exact width,
+  // release clock and strands sampled by the sheet at its first row.
   var narrow = 0.;
+  let lip = smoothstep(.84, 1., down + .045 * wave.z * (1. - smoothstep(.9, 1., down)));
   if (lip > 0.) {
     course = 1u;
-    let start = coursePoint(0., 1.);
-    let x = p.x + .64 - courseLean(p.z);
-    let across = .5 * x / select(start.right, start.left, x < 0.) + .12 * wave.x * (1. - down);
-    let release = releaseSeconds(1. + POOL_FLIGHTS - 1.5 * (1. - down));
+    let start = coursePoint(0., sqrt(rate / 10.5));
+    let across = .5 * x / select(start.right, start.left, x < 0.);
     let own =
       courseWater(
-        Ribbon(v.pos, p, vec3f(across, release, 0.), 0., -1., vec2f(0.), vec4f(0.), .5, p.y),
+        Ribbon(v.pos, p, vec3f(across, releaseSeconds(lane), 0.), 0., -1., vec2f(0.), vec4f(0.), .5, p.y),
         l,
         pixel,
       );
     narrow = smoothstep(.95, 1., down) * smoothstep(.42, .52, abs(across));
-    color = mix(color, own.rgb, own.a * lip);
+    color = mix(color, own.rgb, own.a * lip * smoothstep(.01, .55, rate));
   }
-  // The edge is wet stone under a film, not the rim of a plate.
+  // Frost grows from the rock into the slack margins first. Keep the
+  // boundary in world space so floes never follow the travelling bubbles.
+  let cover = g.crystal.w * g.ice.x;
+  if (cover > 0.) {
+    let st = p.xz / g.crystal.x;
+    let crystal = realGrain(st * 31.) - .5;
+    let floes = fbm(st * 4.6 + .24 * crystal.xy);
+    let shore = smoothstep(.04, .48, abs(channel) + .27 * (floes - .5) + .09 * crystal.x);
+    let clear = (1. - shore) * (1. - smoothstep(.82, 1., cover));
+    let front = cover + .44 * (floes - .5) + .1 * crystal.y - .36 * clear;
+    let frozen = smoothstep(.32, .56, front);
+    let edge = poolFissure(st * 2.4, floes);
+    let scatter = exp(-vec3f(1.7, .72, .34) * g.crystal.z * cover * floes);
+    let rime =
+      mix(scatter * vec3f(.28, .46, .54), vec3f(.64, .72, .74), sat(.26 * g.ice.z + g.frost.y * floes));
+    let light = (.74 + .21 * crystal.y) * (sky + .21 * l * lightColor());
+    let frost = vec3f(.42, .63, .76) * edge * g.crystal.y * (.3 + .5 * l);
+    color = mix(color, mix(rime * light, reflection, .24 * fresnel) + frost, frozen);
+  }
+  // Fade the film against the actual bank depth.
   let ragged = .5 * wave.w + .35 * chop.w + .6 * (noise(vec2f(4. * p.x, 4. * p.z + 19.)) - .5);
   let rim =
     smoothstep(0., .05 + .05 * sat(ragged), depth)
       * (1. - smoothstep(.41, .5, abs(v.along.x - .5) + .07 * ragged))
-      * smoothstep(0., .05, down + .05 * ragged)
+      * smoothstep(0., .05, v.along.y + .05 * ragged)
       * (1. - narrow);
-  return zonePixel(vec4f(color, rim), Z_POOL);
+  return zonePixel(vec4f(waterPaint(color), rim), Z_POOL);
 }
 
 // Mist at the foot of the upper fall.

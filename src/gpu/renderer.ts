@@ -1,7 +1,7 @@
 import { routedPicture } from '../sim/video-router'
 import { LightWriter } from './light-writer'
 import { railVertices } from './benson-bridge'
-import { hasGorge } from '../sim/basalt-gorge'
+import { gorgeLand, hasGorge } from '../sim/basalt-gorge'
 import { boils } from '../sim/boil-away'
 import type { CameraRig } from '../sim/camera'
 import { lipRun } from '../sim/channel'
@@ -2194,8 +2194,10 @@ export class Renderer {
           )
           // The pool and sphere probes include the falls. Bind the fallback
           // cube while drawing the curtain so the pass cannot sample itself.
-          if ((spheres?.capture || view.reflection.survey) && falls)
-            draws.fallsDraw.probe(pass, base, m, bindings.curtain)
+          if (spheres?.capture || view.reflection.survey) {
+            if (falls) draws.fallsDraw.probe(pass, base, m, bindings.curtain)
+            else if (gorgeLand(s)) draws.fallsDraw.basin(pass, base, bindings.curtain)
+          }
           if (instances.solidCount) {
             pass.setPipeline(p.bodies)
             drawSolids(pass, instances)
@@ -2288,11 +2290,13 @@ export class Renderer {
         pass.setPipeline(variant(p.outfalls))
         pass.draw(12 * 24 * 6, Math.round(s.outfallCount))
       }
-      if (falls) {
-        const m = world.subdivisions[i]
+      if (falls || gorgeLand(s)) {
         if (!i && solid) pass = views.refract(pass, solid)
-        draws.fallsDraw.draw(pass, variant, m, i ? bindings.curtain : reflections.curtain)
-        if (i) particles.drawSpray(pass, variant, true)
+        const behind = i ? bindings.curtain : reflections.curtain
+        if (falls) {
+          draws.fallsDraw.draw(pass, variant, world.subdivisions[i], behind)
+          if (i) particles.drawSpray(pass, variant, true)
+        } else draws.fallsDraw.basin(pass, variant, behind)
       }
       const rail = railVertices(s)
       if (rail) {

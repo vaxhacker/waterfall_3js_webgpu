@@ -10,7 +10,30 @@ Follow the deck to the arch, then step back to the whole gorge. The comparison p
 
 [deck.webp](deck.webp) · [arch.webp](arch.webp) · [scene.webp](scene.webp)
 
-[Open the three scenes and two inspection tours](../../MULTNOMAH.md#scenes-to-import) • [Photo credits](../../MULTNOMAH-MATERIALS.md#comparison-photographs) • [Integration checks](../../MULTNOMAH-INTEGRATION.md)
+[Open the three scenes and three tours](../../MULTNOMAH.md#scenes-to-import) • [Photo credits](../../MULTNOMAH-MATERIALS.md#comparison-photographs) • [Integration checks](../../MULTNOMAH-INTEGRATION.md)
+
+## Between the falls
+
+Open [the Apps walkthrough](../../MULTNOMAH.md#make-a-two-tier-shot-with-apps) or download [the eight-shot tour](../../examples/multnomah/between-the-falls.json). The new cameras appear in LENS when the region is **Basalt gorge**.
+
+Each row uses the same camera, time and settings on both builds. WaterfallSim rendered these 960 × 540 frames at High quality with software WebGPU. The original renderer uses the new camera coordinates for comparison.
+
+| Original · 31fa781fb | Updated · 0138debba |
+| --- | --- |
+| **Both tiers** ![The upper and lower falls with a dark channel between them](tiers/whole-before.webp) | **Both tiers** ![The blue-green pool sits behind the crossing between the two drops](tiers/whole-after.webp) |
+| **Upper pool** ![A narrow basin with a pale patch under the upper fall](tiers/bowlcam-before.webp) | **Upper pool** ![Foam spreads across the wider bowl and past the two shelves](tiers/bowlcam-after.webp) |
+| **Above the bridge** ![The original approach to the arch from above](tiers/top-before.webp) | **Above the bridge** ![The current narrows between the banks as it reaches the arch](tiers/top-after.webp) |
+| **Spillway** ![Looking toward the brink from the original pool](tiers/spillcam-before.webp) | **Spillway** ![Streaks converge at the lip under the arch](tiers/spillcam-after.webp) |
+| **Lower landing** ![A small white patch at the lower impact](tiers/foot-before.webp) | **Lower landing** ![A broken fan of foam extends into the lower pool](tiers/foot-after.webp) |
+| **Tap off** ![Exposed bed after the tap shuts](tiers/dry-before.webp) | **Tap off** ![Water rests below the rock sill](tiers/dry-after.webp) |
+| **Ice** ![The original upper pool at 89 percent freeze](tiers/frozen-before.webp) | **Ice** ![A dark central channel through fixed plates of ice](tiers/frozen-after.webp) |
+| **Overlook** ![Opening camera across the lower pool](tiers/base-before.webp) | **Overlook** ![Same opening composition with the new lower impact](tiers/base-after.webp) |
+
+The same three LENS views at 384 × 832 show the framing on a tall screen.
+
+| Both tiers | Upper pool | Spillway |
+| --- | --- | --- |
+| ![The full course in portrait](tiers/whole-portrait.webp) | ![The upper impact in portrait](tiers/bowlcam-portrait.webp) | ![The narrow outlet in portrait](tiers/spillcam-portrait.webp) |
 
 ## From the lower pool
 
@@ -73,9 +96,9 @@ In **Apps → Video → LENS**, select **Wet stone** or **Railing**. Search for 
 
 | Explorer controls | LENS camera choices |
 | --- | --- |
-| ![Open arch with six editable sliders](gorge-390.webp) | ![Seven views in the camera strip](lens-390.webp) |
+| ![Open arch with six editable sliders](gorge-390.webp) | ![Ten views in the camera strip](lens-390.webp) |
 
-The two narrow screenshots show the individual WaterfallSim controls rendered in isolation at a 390 px browser width. Open **Apps → Video → LENS** in the simulator to move between cameras. Switch off the bridge and four landscape views remain.
+The two narrow screenshots show the individual WaterfallSim controls rendered in isolation at a 390 px browser width. Open **Apps → Video → LENS** in the simulator to move between cameras. Switch off the bridge and seven landscape views remain.
 
 ## Following the water
 
