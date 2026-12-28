@@ -32,16 +32,17 @@ export const slideKeys = Object.keys(rockSlide.defaults) as (keyof typeof rockSl
 export const slideSettings = settingGroup({ lock: 'Falls & river', dials: rockSlide, ground: slideKeys })
 
 export type SlideWorld = Pick<Settings, 'slideRun' | 'space' | 'pattern' | 'region' | 'riverEnabled' | 'hardFloor' | 'waterfallShape'>
+export const riverBlocksSlide = 'Upstream river is on. Choose Direct feed to use rock steps.'
 /** Why the main falls can't run down rock here, or nothing when they can. */
 export function slideBlocked(s: SlideWorld) {
   if (s.space !== 'Gorge' || s.pattern !== 'None') return 'This world has no gorge, so the falls have no rock to run down.'
   if (s.region === 'Power station') return 'The power station takes the place of the falls here.'
-  if (s.riverEnabled) return 'Upstream river is on, and its falls don’t run down rock yet.'
   if (hasGorge(s)) return 'The falls of the Basalt gorge follow the rock of their own land.'
-  if (s.hardFloor) return 'Hard floor is on, and falls onto it don’t run down rock yet.'
+  if (s.hardFloor) return 'Turn off Hard floor to use rock steps.'
   if (['Horseshoe', 'Victoria', 'Multnomah', 'Latourell'].includes(s.waterfallShape))
-    return `${s.waterfallShape} falls take a path of their own that doesn’t run down rock yet.`
-  return ''
+    return `${s.waterfallShape} has its own path. Choose a profile such as Natural to use rock steps.`
+  // Offer Direct feed only when switching off the river would actually help.
+  return s.riverEnabled ? riverBlocksSlide : ''
 }
 export const slides = (s: SlideWorld) => s.slideRun > 0 && !slideBlocked(s)
 /** The rock is built for the width of its falls. No morph and no modulator

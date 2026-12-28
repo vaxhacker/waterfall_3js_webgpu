@@ -12,7 +12,7 @@ import { fit } from './designer-view'
 import { icon } from './icons'
 import { designerFrame, drawDesigner } from './designer-glass'
 import { DesignerRaster } from './designer-raster'
-import type { DesignerBank, DesignerDial } from './designer-programs'
+import { rockIdle, type DesignerBank, type DesignerDial } from './designer-programs'
 import { emit } from './events'
 import { VisibleMeter } from './visible-meter'
 import styles from './styles/designer-screen.css'
@@ -165,6 +165,7 @@ export class DesignerScreen extends ScenePart {
     super.disconnectedCallback()
   }
   protected override updated(changes: PropertyValues<this>) {
+    if (this.drag && !this.drag.target.isConnected) this.finish()
     if (changes.has('bank')) {
       this.finish()
       const previous = changes.get('bank')
@@ -321,6 +322,7 @@ export class DesignerScreen extends ScenePart {
   private handle(grip: Grip, index: number) {
     const [key, label, yKey] = grip
     const s = this.settings
+    if (this.bank === 'Rock' && rockIdle(key, s)) return null
     const [name, min, max] = controls[key]
     const left = index === 1
     const width = key === 'fallWaist'

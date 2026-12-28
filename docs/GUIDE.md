@@ -139,7 +139,9 @@ Opening the tab leaves the scene alone. Picking a layout raises the rocks to 92%
 
 The plan looks down on the last 1.7 m of water. The dashed line marks the drop. The turquoise outline shows where the selected rock’s center can go. Stripes mark the limits at the banks and the opening that must stay clear for water. The outline changes with the rock’s width. Drag a numbered rock or select it and use the arrow keys. Hold Shift for bigger steps. Escape cancels a drag. If two rocks overlap, pick one by number in the menu. Try turning the wide rock in **Left shelf** and watch its wake change sides. Set **Height** to zero to hide one rock. **Done** keeps your edits and returns to Shape. **Reset** clears the brink and restores the default layout and lip foam.
 
-Open **Rock** and raise **Slope** to let the water run down rock. **Steps** breaks the rock into ledges, and **Gather** draws the water into a chute or spreads it into a fan. The presets Sable steps, Bridalveil fan, Chapel slide and Mosquito steps start from four falls on the south shore of Lake Superior.
+Open **Rock** and raise **Slope** to **3 m**. Try **5 Steps**, then change **Ledge depth**. **Gather** draws the water into a chute or spreads it into a fan. Set **Slope** to zero to return to free fall. The presets Sable steps, Bridalveil fan, Chapel slide and Mosquito steps start from four falls on the south shore of Lake Superior.
+
+If **Rock** is grey, open the tab to see why. In **Carmine Returns**, open **Upstream River** and choose **Direct feed** to use rock steps. This stops the dye. Choose **River channel** to bring it back. The Rock settings stay saved while the river is on.
 
 Try **Ribbons → Worn lip**, then sweep **Notch pattern**. Small streams appear between the main ones as you raise **Thread flow**. The troughs in the impact foam follow the new gaps. [Compare the four ribbon settings](RIBBONS.md).
 

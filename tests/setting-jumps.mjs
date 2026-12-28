@@ -205,7 +205,11 @@ export const cases = [
   { key: 'moonLight', scene: { orreryEnabled: false, moon: 5 }, found: 'moonLight', name: 'Moonbeamz' },
   { key: 'impactMist', after: 'orreryYear', found: 'impactMist', name: 'DRYFT' },
   { key: 'waterwaySource', scene: { riverEnabled: false }, found: 'waterwaySource', name: 'Upstream River' },
-  { key: 'waterwayEntry', scene: { riverEnabled: false }, found: 'waterwayEntry', name: 'Waterfall Designer' },
+  { key: 'waterwayEntry', scene: { riverEnabled: false }, found: 'waterwayEntry', name: 'Explorer' },
+  { key: 'waterwayEntry', scene: { riverEnabled: true }, size: [390, 844], found: 'waterwayEntry', name: 'Explorer' },
+  { key: 'slideSteps', scene: { riverEnabled: true }, found: 'slideSteps', idle: true, hint: /Upstream river is on.*Direct feed/ },
+  { key: 'slideSteps', scene: { riverEnabled: false, slideRun: 0 }, size: [390, 844], found: 'slideSteps', idle: true, hint: /Raise Slope/ },
+  { key: 'slideSteps', scene: { riverEnabled: false, slideRun: 3 }, found: 'slideSteps' },
   { key: 'riverSpeed', scene: { riverEnabled: true, riverLinked: false }, found: 'riverLinked', hint: /Turn on Link to waterfall/ },
   { key: 'riverDepth', scene: { riverEnabled: true }, found: 'riverDepth', name: 'Upstream River' },
   // The sound buttons move to the upper rack on the first phone layout.

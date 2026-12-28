@@ -27,7 +27,7 @@ Turn on **Riveria**, choose **Fit to banks**, then turn on **Liminal**. Set **Ro
 - Turn **River** on for an upstream channel. **Auto** follows the site. A named style stays fixed through room and pool changes. Turning the river off keeps that choice for next time.
 - **Forest river** uses built banks when a structure replaces the land. Choose **Fit to banks** on the active structure to keep natural banks.
 
-**Upstream River** also has the channel style beside its flow controls. **Waterfall Designer** has the entrance beside the nozzle. Save the scene to keep the whole combination.
+Choose **Entrance** in **Explorer → World**. **Upstream River** also has the channel style beside its flow controls. Save the scene to keep the whole combination.
 
 If this device has old Waterway combinations, **Saved layouts** recalls the channel, entrance and destination together. Lake, Cavern and Flooded ruins select their named landscape. Gorge uncovers the land you already have.
 

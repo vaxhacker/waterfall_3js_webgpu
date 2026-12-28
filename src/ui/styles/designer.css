@@ -437,6 +437,10 @@ parameter-routes {
   }
 }
 
+#bank:has(.rock-note) {
+  grid-template-rows: auto;
+}
+
 /* The same two master dials accompany every rock layout. */
 .rapids #bank:has(.layouts) {
   grid-template-columns: minmax(0, 1fr) repeat(2, 12.5%);
@@ -519,32 +523,48 @@ parameter-routes {
   .layouts button { height: 50px; }
 }
 
-/* Keep the entrance beside the preset bank, outside preset recall. */
-header .water-style {
-  --course-bg: linear-gradient(172deg,#071118,#112129);
-  --course-water: #72c7f0;
-  --ui-muted: #a9bfd0;
-  --ui-stroke: 1px solid #050c15;
-  grid-template-columns: 32px minmax(0,1fr) 13px;
-  gap: 0 5px;
-  padding: 3px 6px;
+/* Leave the tab reachable so it can explain the lock, including on touch. */
+nav button[data-blocked] {
+  color: #b4bdc3;
+  background: #20282e;
 }
-@container (width >= 770px) {
-  header { grid-template-columns: clamp(48px,7cqi,74px) minmax(0,1.2fr) repeat(3,minmax(0,1fr)) minmax(0,1.34fr); }
+nav button[data-blocked][aria-selected='true'] {
+  color: #d4dbe0;
+  background: #11191e;
 }
-@container (610px <= width < 770px) {
-  header { grid-template-columns: minmax(0,1.2fr) repeat(3,minmax(0,1fr)) minmax(0,1.3fr); }
+@container (width < 756px) {
+  nav button[data-blocked] svg {
+    display: block;
+    width: 13px;
+    height: 13px;
+  }
 }
-@container (810px <= width < 900px) {
-  header .water-style { grid-template-columns: 26px minmax(0,1fr) 12px; font-size: 12px; }
-  header .water-style span { letter-spacing: 0; }
+#bank designer-dial[inert] {
+  filter: grayscale(1);
+  opacity: .58;
 }
-@container (610px <= width < 810px) {
-  header .water-style { grid-template-columns: minmax(0,1fr) 14px; }
-  header .water-style > svg:first-child { display: none; }
-  header .water-style > svg:last-child { grid-column: 2; }
-  header .water-style :is(span,b) { grid-column: 1; }
+.rock-note {
+  grid-column: 1 / -1;
+  grid-row: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  text-align: center;
+  gap: 4px 12px;
+  padding: 3px 6px 6px;
+  color: var(--amber);
+  font-size: 12px;
 }
-@container (width < 610px) {
-  header .water-style { grid-column: 1 / -1; }
+#bank .rock-note button {
+  min-height: 28px;
+  padding: 2px 7px;
+  border: 1px solid #79c8c799;
+  border-radius: 4px;
+  background: #0b282e;
+  font-weight: 600;
+  color: var(--trim);
+}
+#bank .rock-note button:hover {
+  background: #184048;
 }

@@ -251,7 +251,10 @@ export async function checkDesigner(page) {
     assert.equal(await image(), view)
     const all = await host.evaluate(async (el) => {
       const keys = new Set()
+      const original = el.settings
       for (const tab of el.shadowRoot.querySelectorAll('[role=tab]')) {
+        // The Rock controls only take focus with a slope under the falls.
+        if (tab.id === 'bank-Rock') el.settings = { ...original, slideRun: 3, slideSteps: 3, riverEnabled: false }
         tab.click()
         await el.updateComplete
         for (const dial of el.shadowRoot.querySelectorAll('designer-dial')) {
@@ -272,6 +275,7 @@ export async function checkDesigner(page) {
           keys.add(key)
         }
       }
+      el.settings = original
       if (!(await el.reveal('lipPlan'))) throw Error('Missing lip editor')
       if (el.shadowRoot.activeElement?.ariaLabel !== 'Left shelf') throw Error('Layout focus')
       if (!(await el.reveal('waterfallShape'))) throw Error('Missing profile')
@@ -600,14 +604,50 @@ export async function checkDesigner(page) {
       assert.ok(fits, `lip plan fits at ${width}`)
       await control('button', 'Done').click()
     }
-    const entrance = control('combobox', 'Waterfall entrance')
-    const entranceStart = await writes()
-    await entrance.selectOption('Roman arch')
-    await entrance.selectOption('Roman arch')
-    await entrance.selectOption('Match')
-    assert.deepEqual(await host.evaluate((el, n) => el.changes.slice(n), entranceStart), [
-      { waterwayEntry: 'Roman arch' }, { waterwayEntry: 'Match' },
-    ])
+    assert.equal(await host.locator('[data-setting=waterwayEntry]').count(), 0)
+    assert.equal(await host.evaluate(el => el.reveal('waterwayEntry')), false)
+    for (const width of [1180, 390, 282]) {
+      await page.setViewportSize({ width, height: 844 })
+      await host.evaluate(el => {
+        const { preset, presets } = window.model
+        el.settings = preset(presets.findIndex(scene => scene.name === 'Carmine Returns'))
+        el.addEventListener('open-instrument', e => { el.destination = e.detail }, { once: true })
+      })
+      const count = await writes()
+      const tab = control('tab', 'Rock')
+      await tab.click()
+      assert.match(await tab.getAttribute('aria-description'), /Upstream river is on.*Direct feed/)
+      assert.match(await host.locator('.rock-note').innerText(), /Direct feed stops the dye/)
+      assert.equal(await host.locator('#bank designer-dial[inert] input:disabled').count(), 8)
+      assert.equal(await host.locator('designer-screen [role=slider]').count(), 0)
+      assert.equal(await preset('Waterfall').locator('option[value="Sable steps"]').isDisabled(), true)
+      assert.ok(await host.evaluate(el => el.scrollWidth <= el.clientWidth + 1), `blocked Rock fits at ${width}`)
+      assert.match(await host.evaluate(el => el.reveal('slideSteps')), /Upstream river is on/)
+      await dial('slideSteps').dispatchEvent('dblclick')
+      await control('button', 'Upstream River').click()
+      assert.deepEqual(await host.evaluate(el => el.destination), { app: 'river', field: 'riverEnabled' })
+      assert.equal(await writes(), count, 'opening the river leaves the feed and dye alone')
+      await host.evaluate(el => { el.settings = { ...el.settings, riverEnabled: false } })
+      assert.match(await host.locator('.rock-note').innerText(), /Raise Slope/)
+      assert.equal(await dial('slideRun').isEnabled(), true)
+      assert.equal(await dial('slideSteps').isDisabled(), true)
+      await dial('slideRun').press('ArrowRight')
+      assert.equal(await dial('slideSteps').isEnabled(), true)
+      await dial('slideSteps').press('Home')
+      assert.equal(await dial('slideLedge').isDisabled(), true)
+      assert.match(await host.locator('.rock-note').innerText(), /Steps to 2/)
+      await dial('slideSteps').press('ArrowRight')
+      assert.equal(await read('slideSteps'), 2)
+      assert.equal(await dial('slideLedge').isEnabled(), true)
+      assert.equal(await host.locator('.rock-note').count(), 0)
+      assert.equal(await host.locator('designer-screen [role=slider]').count(), 3)
+      await preset('Waterfall').selectOption('Mosquito steps')
+      assert.equal(await read('slideSteps'), 5)
+      assert.equal(await read('dyeEnabled'), true)
+      await host.evaluate(el => { el.settings = { ...el.settings, riverEnabled: true } })
+      assert.equal(await dial('slideSteps').isDisabled(), true)
+      assert.equal(await read('slideSteps'), 5, 'keep the stored steps')
+    }
   } finally {
     await host.evaluate((el) => el.remove())
     if (viewport) await page.setViewportSize(viewport)

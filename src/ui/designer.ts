@@ -7,7 +7,7 @@ import { directionRecipes, envelope } from '../sim/cascade'
 import { designerUniforms, ribbonRecipes, waterfallShapes } from '../sim/designer'
 import { nozzle, sputterValve } from '../sim/nozzle'
 import { draftFrame } from '../sim/frames'
-import { slideHolds } from '../sim/rock-slide'
+import { riverBlocksSlide, slideHolds } from '../sim/rock-slide'
 import { controls, type Settings } from '../sim/settings'
 import { diagram, type Diagram, type DesignPreview } from './designer-diagram'
 import { dialText } from './designer-dial'
@@ -18,6 +18,8 @@ import {
   designerKeys,
   mainDials,
   nozzlePrograms,
+  rockBlock,
+  rockIdle,
   waterfallPrograms,
   type DesignerBank,
   type DesignerDial as Dial,
@@ -29,8 +31,7 @@ import { SettingsPanel, emit, type Field } from './fields'
 import { icon } from './icons'
 import { matchesRecipe } from './preset-picker'
 import { revealSetting } from './reveal'
-import { waterStyle } from './water-style'
-import stylePicker from './styles/water-style.css'
+import { jumpTo } from './setting-place'
 import styles from './styles/designer.css'
 import menuStyles from './styles/designer-menu.css'
 
@@ -123,7 +124,7 @@ export class WaterfallDesigner extends SettingsPanel {
     selected: { state: true },
     preview: { state: true },
   }
-  static override styles = [...super.styles, stylePicker, styles, menuStyles]
+  static override styles = [...super.styles, styles, menuStyles]
   declare live?: Settings
   declare running?: boolean
   declare readTime?: () => number
@@ -140,7 +141,7 @@ export class WaterfallDesigner extends SettingsPanel {
 
   /** Search and keyboard navigation share a single ownership map. */
   async reveal(key: string) {
-    if (key !== 'waterwayEntry' && !designerKeys.some((id) => id === key)) return false
+    if (!designerKeys.some((id) => id === key)) return false
     const bank = banks.find((name) => designerBanks[name].some((field) => field === key))
     if (key === 'lipPlan') this.choose('Rapids')
     else if (bank) this.choose(bank)
@@ -170,6 +171,10 @@ export class WaterfallDesigner extends SettingsPanel {
     const items: ReadonlyArray<readonly [string, Partial<Settings>]> = profile
       ? profiles
       : Object.entries(groups[group].recipes)
+    // A program can replace a profile that rules out rock steps. Check the
+    // recalled profile against the land and water supply it would keep.
+    const block = (patch: Partial<Settings>) => patch.slideRun
+      ? rockBlock(Object.assign(Object.create(this.settings) as Settings, patch)) : ''
     const current = items.find(([, patch]) => matchesRecipe(this.settings, patch))
     const peek = (name: string, patch: Partial<Settings>) => {
       if (this.preview?.patch === patch) return
@@ -183,7 +188,7 @@ export class WaterfallDesigner extends SettingsPanel {
           this.clearPreview()
           const name = (e.currentTarget as HTMLSelectElement).value
           const patch = items.find(([id]) => id === name)?.[1]
-          if (!patch || matchesRecipe(this.settings, patch)) return
+          if (!patch || block(patch) || matchesRecipe(this.settings, patch)) return
           this.tune({ ...patch })
           if (!profile) emit(this, 'recipe-applied', name)
         }}
@@ -192,10 +197,15 @@ export class WaterfallDesigner extends SettingsPanel {
         })}>
         ${profile ? nothing : html`<option value="" ?hidden=${!!current} disabled .selected=${!current}>Custom</option>`}
         ${items.map(
-          ([name, patch]) => html`<option value=${name} .selected=${name === current?.[0]}
-          @pointermove=${() => peek(name, patch)} @pointerleave=${this.clearPreview}
-          @focus=${() => peek(name, patch)} @blur=${this.clearPreview}
-          >${richMenus ? diagram(group, name, patch) : nothing}${name}</option>`,
+          ([name, patch]) => {
+            const why = block(patch)
+            const preview = () => why ? this.clearPreview() : peek(name, patch)
+            const suffix = why === riverBlocksSlide ? ' · River on' : why ? ' · Rock off' : ''
+            return html`<option value=${name} .selected=${name === current?.[0]} ?disabled=${!!why}
+              title=${why || nothing} @pointermove=${preview} @pointerleave=${this.clearPreview}
+              @focus=${preview} @blur=${this.clearPreview}
+              >${richMenus ? diagram(group, name, patch) : nothing}${name}${suffix}</option>`
+          },
         )}
       </select>${diagram(group, current?.[0] ?? '', current?.[1] ?? this.settings)}${icon('down', 15)}
     </label>`
@@ -227,15 +237,25 @@ export class WaterfallDesigner extends SettingsPanel {
     const [, , , , count, gap] = designerUniforms(live)
     const selected = this.selected
     const text = controls[selected][0]
+    const blocked = rockBlock(s)
+    const river = blocked === riverBlocksSlide
+    const note = rockIdle('slideLedge', s, blocked)
     // Nothing but a hand moves these. While it does, the rock follows a little later.
     const built = (key: Dial) => key.startsWith('slide') || slideHolds(key, s)
-    const dial = (key: Dial, large = false) => html`<designer-dial .scene=${this.scene} ?large=${large}
-      .param=${key} .value=${s[key]} .live=${built(key) ? s[key] : live[key]} .count=${count}
-      .mapped=${!!s.routes[key]} .selected=${selected === key}
-      .inactive=${designerIdle(key, live, count, gap) || null}
-      @focusin=${() => {
-        this.selected = key
-      }}></designer-dial>`
+    const idle = (key: Dial) => key.startsWith('slide') ? rockIdle(key, s, blocked) : designerIdle(key, live, count, gap)
+    const dial = (key: Dial, large = false) => {
+      const reason = idle(key)
+      const disabled = key.startsWith('slide') && !!reason
+      return html`<designer-dial .scene=${this.scene} ?large=${large}
+        .param=${key} .value=${s[key]} .live=${built(key) ? s[key] : live[key]} .count=${count}
+        .mapped=${!!s.routes[key]} .selected=${selected === key}
+        .inactive=${reason || null} ?inert=${disabled} data-idle-hint=${disabled ? reason : nothing}
+        @focusin=${() => {
+          this.selected = key
+        }}></designer-dial>`
+    }
+    const value = built(selected) ? s[selected] : live[selected]
+    const status = selected.startsWith('slide') ? (idle(selected) && 'Unavailable') : idle(selected)
     const keys = designerBanks[this.bank]
     const rapids = this.bank === 'Rapids'
     // A settings jump can land directly on Rapids before the first render.
@@ -244,7 +264,6 @@ export class WaterfallDesigner extends SettingsPanel {
       <header>
         <company-seal></company-seal>
         ${guard([s], () => [this.preset('Waterfall'), this.preset('Profile'), this.preset('Ribbons'), this.preset('Nozzle')])}
-        ${waterStyle('waterwayEntry', s, patch => this.tune(patch), live)}
       </header>
       <section class="main" aria-label="Waterfall">
         ${dial(mainDials[0], true)}${dial(mainDials[1], true)}
@@ -262,11 +281,15 @@ export class WaterfallDesigner extends SettingsPanel {
       <nav role="tablist" aria-label="Waterfall controls" @keydown=${inputDispatcher.focused(this.turn)}>
         ${banks.map(
           (name) => html`<button type="button" role="tab" aria-selected=${name === this.bank}
-          id=${`bank-${name}`} aria-description=${descriptions[name]} aria-controls="bank"
+          id=${`bank-${name}`} aria-controls="bank"
+          ?data-blocked=${name === 'Rock' && !!blocked}
+          data-tip=${name === 'Rock' && blocked ? blocked : nothing}
+          aria-description=${name === 'Rock' && blocked ? blocked : descriptions[name]}
           tabindex=${name === this.bank ? 0 : -1}
           @click=${() => this.choose(name)}>
           <svg aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.55" fill="none"
-            stroke-linecap="round" stroke-linejoin="round"><path d=${symbols[name]} /></svg>${name}</button>`,
+            stroke-linecap="round" stroke-linejoin="round"><path d=${name === 'Rock' && blocked
+              ? 'M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3M12 14v3' : symbols[name]} /></svg>${name}</button>`,
         )}
       </nav>
       <section id="bank" role="tabpanel" aria-labelledby=${`bank-${this.bank}`} style=${`--count:${keys.length}`}>
@@ -276,11 +299,16 @@ export class WaterfallDesigner extends SettingsPanel {
           (key) => key,
           (key) => dial(key),
         )}
+        ${this.bank === 'Rock' && note ? html`<div class="rock-note" role="status">
+          <span>${note}${river && s.dyeEnabled ? ' Direct feed stops the dye.' : ''}</span>
+          ${river ? html`<button type="button" @click=${() => jumpTo(this, 'riverEnabled', 'river')}>
+            Upstream River ${icon('open', 15)}</button>` : nothing}
+        </div>` : nothing}
       </section>
       <footer>
         <div class="routing">
           <strong>${text}</strong>
-          <output aria-live="off">${designerIdle(selected, live, count, gap) || (built(selected) || s[selected] === live[selected] ? '' : '→ ') + dialText(selected, built(selected) ? s[selected] : live[selected])}</output>
+          <output aria-live="off">${status || (s[selected] === value ? '' : '→ ') + dialText(selected, value)}</output>
           ${this.routing(selected, text)}
         </div>
         ${guard(
