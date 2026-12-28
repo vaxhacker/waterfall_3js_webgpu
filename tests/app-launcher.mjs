@@ -168,6 +168,7 @@ export async function checkLauncher(root, page, apps) {
   assert.equal(await preview.locator('instrument-view').count(), 1)
   await checkPreviewPane(root, page)
   const education = dialog.getByRole('group', { name: 'Educational', exact: true })
+  assert.equal(await education.locator('[data-app="calculator"]').count(), 1)
   assert.equal(await education.locator('[data-app="encascada"]').count(), 1)
   assert.equal(await dialog.locator('[data-app="encascada"]').count(), 1)
   const editors = dialog.getByRole('group', { name: 'Editors', exact: true })

@@ -1,0 +1,4 @@
+:host { display: block; min-width: 0; }
+svg { display: block; width: 100%; border-radius: 5px; forced-color-adjust: none; }
+text { fill: #fff8df; font: 600 15px system-ui; font-variant-numeric: tabular-nums; }
+.dimension { stroke: #ffda88; stroke-width: 1.5; fill: none; }

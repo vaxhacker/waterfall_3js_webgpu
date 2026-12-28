@@ -1,12 +1,12 @@
 # Encascada
 
-Open **Apps → Educational → Encascada**. The book has 146 articles. 98 are about waterfalls, on every continent and one under the sea. 29 tell how falls work and how they form, and 19 are about magma and lava. You can search the articles, play a picture or try any of ten interactive diagrams without changing the scene behind the book.
+Open **Apps → Educational → Encascada**. The book has 157 articles. 98 are about waterfalls, on every continent and one under the sea. 11 follow rivers and cascades, 29 tell how falls work and how they form, and 19 are about magma and lava. You can search the articles, play a picture or try any of ten interactive diagrams without changing the scene behind the book.
 
 ![Encascada Contents under its logo and the Waterfall Co. seal, with the reading list and a Victoria Falls preview](reviews/studio-35/contents.png)
 
 ## Look something up
 
-**Contents** opens first. Pick **How falls work**, **How falls form**, **Magma and lava** or one of eight regions. On a narrow screen, the same choices are under **Topics & places**. Select a title once to read it.
+**Contents** opens first. Pick **How falls work**, **Rivers and cascades**, **How falls form**, **Magma and lava** or one of eight regions. On a narrow screen, the same choices are under **Topics & places**. Select a title once to read it.
 
 Search by name, river, location or a word from the article. Try **Mosi-oa-Tunya** to find Victoria Falls. Press **Enter** for the top match. With a title focused, use the arrow keys or type an initial to move through the list. Choose **A–Z** in the order menu for alphabetical browsing.
 
@@ -20,6 +20,14 @@ Search by name, river, location or a word from the article. Try **Mosi-oa-Tunya*
 | **Back** and **Forward** | Retrace your steps, with your search and your place on the page kept. **Alt+←** and **Alt+→** do the same. |
 
 Links in the text lead to another article, a scene, an app or a control. **Options** sets the size of the text and holds the pictures still. Closing the window keeps your place until you reload the page.
+
+## Follow the river
+
+Under **Rivers and cascades**, start with **Gauging a river on a bend**. Trace a pulse of dye to a shoal, compare a standing wave with a hydraulic jump and work out how far the water leaves the cliff in **Drawdown at the brink**. The last five articles follow the sheet into ribbons, spray, foam and the wet mark on a rock. Each has worked numbers and sources.
+
+## Calculate a waterfall
+
+Open **Waterfall calculator** below the title of **Drawdown at the brink**, **A thinner sheet and a wider veil** or **Niagara Falls**. The [worksheet](WATERFALL-CALCULATOR.md) starts with a different example in each. A place marked **height only** supplies the drop. Its other values are illustrative. The same calculator opens on its own under **Apps → Educational**.
 
 ## Work a diagram
 
@@ -84,7 +92,7 @@ The words live apart from the parts that show them.
 
 Put new facts about real waterfalls and lava here. A guide or a report says what the simulator does and names the article for the rest.
 
-1. Write the entry in [`src/encyclopedia/falls/`](../src/encyclopedia/falls) or, for how falls work and form and for lava, beside it in `water.ts`, `rock.ts` or `lava.ts`. [`entry.ts`](../src/encyclopedia/entry.ts) describes the fields. Use your own words, give at least two publishers and add a note to every range.
+1. Write the entry in [`src/encyclopedia/falls/`](../src/encyclopedia/falls) or, for how falls work and form and for lava, beside it in `water.ts`, `rivers.ts`, `rock.ts` or `lava.ts`. [`entry.ts`](../src/encyclopedia/entry.ts) describes the fields. Use your own words, give at least two publishers and add a note to every range.
 2. Another article has to lead to the new one, in its text or under **See also**. Keep a title that begins with “Falls” for a real fall, or a search for *Horseshoe Falls* will find the wrong page first.
 3. Write links inside the text the way Markdown does. The target is the id of an entry, or `scene:`, `app:`, `control:` or `diagram:` followed by a scene name, an app id, a setting or a diagram id.
 4. Run `node --test tests/encyclopedia.test.mjs`. It follows every link, checks sources, ranges, coordinates and dates, and compares the numbers of articles given here, in the README and in the feature list with the book. `tests/encyclopedia-models.test.mjs` compares what an article says of its scene with the scene.
