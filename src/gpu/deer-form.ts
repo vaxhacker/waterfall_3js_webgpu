@@ -249,7 +249,7 @@ export class Form {
   }
   /** Who carries the skin at a point: four joints with their shares, the lie
    * of the hair and the marks of the nearest tube. */
-  owners(x: number, y: number, z: number, list: readonly number[]) {
+  owners(x: number, y: number, z: number, list: readonly number[], bind?: Zone['bind']) {
     const { data } = this,
       found: { d: number; u: number; limb: Limb; piece: number }[] = []
     for (let j = 0; j < list.length; ) {
@@ -285,6 +285,7 @@ export class Form {
       breath += w * (tube.breath ?? 0)
       total += w
     }
+    bind?.(x, y, z, share, total)
     const order = [...share.keys()].sort((a, b) => share[b]! - share[a]!).slice(0, 4)
     const sum = order.reduce((n, i) => n + share[i]!, 0)
     return {
@@ -389,6 +390,8 @@ export interface Zone {
   min: Point3
   max: Point3
   cell: Point3
+  /** Redistribute the influence of joints before keeping the four strongest. */
+  bind?: (x: number, y: number, z: number, share: Float32Array, total: number) => void
   /** Above zero where this zone draws the skin. Neighbours overlap a little. */
   keep?: (x: number, y: number, z: number) => number
 }
@@ -497,7 +500,7 @@ export function drawSkin(
       y -= move * g[1]
       z -= move * g[2]
     }
-    const own = form.owners(x, y, z, list)
+    const own = form.owners(x, y, z, list, zone.bind)
     const open = (h: number) => clamp(form.distance(x + h * g[0], y + h * g[1], z + h * g[2], list) / h)
     const shade = clamp(0.35 * open(0.012) + 0.35 * open(0.03) + 0.3 * open(0.06))
     const along = own.lay[0]! * g[0] + own.lay[1]! * g[1] + own.lay[2]! * g[2]

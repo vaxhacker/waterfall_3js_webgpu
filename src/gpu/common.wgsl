@@ -566,6 +566,7 @@ struct Globals {
   subWater: vec4f, // absorption, scattering, extra extinction per metre, depth loss
   subTone: vec4f, // underwater RGB and ambient gain
   subTravel: vec4f, // integrated grain displacement and caustic clock
+  sips: array<vec4f, 9>, // drinking deer: lip xz and the cosine and sine of a sip, scaled by contact
 }
 
 @group(0) @binding(0) var<uniform> g: Globals;

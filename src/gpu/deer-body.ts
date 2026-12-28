@@ -79,6 +79,19 @@ export function bodyForms(animal: Animal): Tube[] {
     ]
   }
 
+  // On each side a low ridge runs from the shoulder toward the ear. Keep
+  // it on the surface of the taper, under the same skin as the main neck.
+  const crest = (p: Point3, section: Point3, turn: number, depth: number): Station => {
+    const [, y, z] = ring.axis,
+      high = section[turn > 0 ? 1 : 2] * turn
+    return flesh(
+      [section[0] * Math.sqrt(1 - turn * turn) - 0.006 * muscle, p[1] + high * z, p[2] - high * y],
+      depth,
+    )
+  }
+  // The line of the nape continues over the last vertebra to the poll.
+  const [, high, forward] = mix(at.neck2, neckEnd, 0.55)
+  const upperNeck: Point3 = [0, high + 0.018 * skull, forward - 0.032 * skull]
   const trunkForms: Tube[] = [
     {
       joint: ['pelvis', 'pelvis', 'pelvis', 'loin', 'loin', 'chest', 'chest', 'chest', 'chest'],
@@ -100,9 +113,21 @@ export function bodyForms(animal: Animal): Tube[] {
         oval(mix(at.chest, at.neck1, 0.55), [1.02 * neck[0][0], 1.05 * neck[0][1], neck[0][2]]),
         oval(at.neck1, neck[0]),
         oval(at.neck2, neck[1]),
-        oval(mix(at.neck2, neckEnd, 0.55), neck[2]),
+        oval(upperNeck, neck[2]),
         oval(neckEnd, [ring.wide, ring.nape, ring.throat]),
         oval(beyond, [under * ring.wide, under * ring.nape, under * ring.throat]),
+      ],
+    },
+    {
+      joint: 'neck2',
+      pair: true,
+      relief: true,
+      blend: 0.022,
+      stations: [
+        crest(at.neck1, neck[0], 0.3, 0.005),
+        crest(at.neck2, neck[1], 0.16, 0.008),
+        crest(upperNeck, neck[2], -0.05, 0.005),
+        crest(mix(upperNeck, neckEnd, 0.53), neck[2], -0.17, 0.002),
       ],
     },
     // Hanging, the tail is flat and broad, widest below its middle.

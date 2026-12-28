@@ -1,4 +1,4 @@
-import { floodLimit } from '../sim/flood-memory'
+import { floodLimit, shoreBand } from '../sim/flood-memory'
 import { PIT } from '../sim/hearth'
 import { readDeer, type DeerStance, type PlacedDeer } from '../sim/placed-deer'
 import { redwoodGround } from '../sim/redwoods'
@@ -8,8 +8,9 @@ import type { Liquid } from '../sim/liquids'
 import { slides } from '../sim/rock-slide'
 import { authoredSettings, type Settings } from '../sim/settings'
 import type { Terrain } from '../sim/terrain'
-import { holdAt, settleOver, squareOf, type Hold } from './deer-footing'
+import { holdAt, settleOver, squareOf, standingRise, type Hold } from './deer-footing'
 import { walk, type Path } from './deer-gait'
+import { drinkAt } from './deer-pose'
 import { rigOf, type Animal } from './deer-rig'
 import { trunkGround } from './redwoods/sites'
 import { treeTrunks } from './tree-trunks'
@@ -98,12 +99,17 @@ const wadesIn = ({ liquid, liquidMix, temperature, freeze, iceGlaze }: Settings)
 /** As high as the pool ever stands: at the top of a flood, with the tide on it. */
 const highWater = (s: Settings) => floodLimit(s) + (s.orreryEnabled && !s.hardFloor ? s.orreryTide : 0)
 
+/** A drinking place must still have water when the tide and flood recede. */
+const lowWater = (s: Settings) => shoreBand(s)[0] - (s.orreryEnabled && !s.hardFloor ? 0.5 * s.orreryTide : 0)
+
 /** The ground of a scene, and whatever on it leaves no room for a deer. */
 export interface Land {
   ground: Deer['ground']
   splash: Splash
   /** Height of the pool, at the top of its floods. */
   water: number
+  lowWater: number
+  inPool: (x: number, z: number) => boolean
   /** How deep a deer goes into the pool, in heights at the withers. Nothing
    * where it is no water, or freezes over. */
   wades: number
@@ -116,12 +122,15 @@ export function landOf(s: Settings, terrain: Terrain): Land {
   const { solid, spacing } = terrain,
     { fire } = s,
     trunks = treeTrunks(s, terrain)
-  const wood = trunkGround(s, terrain)
+  const wood = trunkGround(s, terrain),
+    scene = authoredSettings(s)
   return {
     ground: groundUnder(terrain),
     splash: splashOf(s),
-    water: highWater(authoredSettings(s)),
-    wades: wadesIn(authoredSettings(s)) ? belly : 0,
+    water: highWater(scene),
+    lowWater: lowWater(scene),
+    wades: wadesIn(scene) ? belly : 0,
+    inPool: (x, z) => terrain.cell(x, z) >= 0,
     clear(x, z, near) {
       if (wood(x, z, near)) return false
       if (trunks.some(trunk => Math.hypot(x - trunk.x, z - trunk.z) < trunk.near + near)) return false
@@ -233,6 +242,7 @@ function carries(
     tall = girth(body.animal, body.size) * 0.865,
     lying = stance === 'Lying down',
     back = backOf(spot, tall)
+  if (stance === 'Drinking' && !wades) return false
   const deep = water + (lying || !wades ? 0.03 : (passing ? -0.36 : -wades) * tall),
     under = squareOf(body).map(([side, fore]) => ahead(spot, fore, side)),
     rough = under.map(([x, z]) => ground(x, z))
@@ -242,7 +252,7 @@ function carries(
   const holds = under.map(([x, z]) => holdAt(ground, x, z, tall))
   const heights = holds.map(({ y }) => y),
     low = Math.min(...heights),
-    { y, pitch, long, across } = settleOver(heights, tall, lying)
+    { y, pitch, roll, long, across } = settleOver(heights, tall, lying)
   if (low < deep) return false
   /** How far the ground comes up toward the back, over the slope of the trunk. */
   const bulge = Math.max(...back.map(([x, z], i) => ground(x, z) - y - along[i]! * tall * Math.sin(pitch)))
@@ -261,13 +271,27 @@ function carries(
   )
     return false
   if (stance !== 'Drinking') return true
-  const [wx, wz] = ahead(spot, 0.95 * tall),
+  // A wet point beyond the bank is of no use if the muzzle lands short
+  // of it. Check the low-water reach, allowing for small steps and sway.
+  const level = land.lowWater,
     [fx, fz] = ahead(spot, 0.35 * tall)
-  // The mouth comes down to the water only from a low bank.
+  if (Math.max(heights[0]!, heights[1]!) > level + 0.24 * tall || ground(fx, fz) <= water - wades * tall)
+    return false
+  const { animal, size } = body,
+    rig = rigOf(animal),
+    target = (level - y) / size
+  const sip = drinkAt(rig, target, pitch, roll, standingRise(rig.at.bladeL[1]))
+  if (sip.height > target || sip.reach * size < 0.68 * tall) return false
+  const [x, z] = ahead(spot, sip.reach * size, sip.side * size),
+    radius = 0.055 * tall
+  const wet = (x: number, z: number) => land.inPool(x, z) && ground(x, z) < level - 0.025 * tall
   return (
-    ground(wx, wz) < water - 0.04 &&
-    ground(fx, fz) > water + (wades ? -wades : -0.14) * tall &&
-    Math.max(heights[0]!, heights[1]!) < water + 0.24 * tall
+    wet(x, z) &&
+    wet(x - radius, z) &&
+    wet(x + radius, z) &&
+    wet(x, z - radius) &&
+    wet(x, z + radius) &&
+    land.clear(x, z, 0.1 * tall)
   )
 }
 
@@ -462,7 +486,7 @@ function walking(
  * no LFO moves a deer. */
 export function siteKey(s: Settings, terrain: Terrain) {
   const scene = authoredSettings(s)
-  return [landKey(s, terrain), wadesIn(scene), highWater(scene)].join()
+  return [landKey(s, terrain), wadesIn(scene), highWater(scene), lowWater(scene)].join()
 }
 
 /** The deer of a scene on their ground, in the order they were placed. One

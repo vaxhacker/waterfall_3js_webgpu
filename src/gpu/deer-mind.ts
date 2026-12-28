@@ -213,7 +213,14 @@ export interface Act {
   kind: number
   pace: number
 }
-const acts = (who: number, what: number, long: number, shortest: number, longest: number) =>
+const acts = (
+  who: number,
+  what: number,
+  long: number,
+  shortest: number,
+  longest: number,
+  shift = begins(who, what, long),
+) =>
   new Stretches<Act>(
     long,
     (n, start) => {
@@ -228,7 +235,7 @@ const acts = (who: number, what: number, long: number, shortest: number, longest
         pace: own(),
       }
     },
-    begins(who, what, long),
+    shift,
   )
 
 /** A step or two on the spot: which feet are set down anew, and where the body goes. */
@@ -366,7 +373,8 @@ function makeMind(seed: number, stance: DeerStance, role: DeerRole): Mind {
     })),
     ears: [ear(0), ear(1)],
     dips: acts(who, 8, 17 * slow, 1.6, 6.5),
-    sips: acts(who, 10, 5.4 * slow, 0.8, 2),
+    // Start a drink in the water. The first pause comes a few swallows later.
+    sips: acts(who, 10, 5.4 * slow, 0.38, 0.92, -1.25 * slow),
     licks: acts(who, 11, 83 * slow, 1.5, 2.9),
     shakes: acts(who, 12, 27 * slow, 0.55, 0.9),
     flicks: [acts(who, 13, 3.1 * haste, 0.16, 0.55), acts(who, 14, 3.7 * haste, 0.16, 0.55)],

@@ -1,3 +1,4 @@
+import { joints } from './deer-rig'
 import { deerStride, furStride } from './deer-layouts'
 import { skins, type Mesh } from './deer-form'
 
@@ -23,6 +24,8 @@ export function furOn({ vertices, indices }: Mesh, count: number): ArrayBuffer {
     }
     areas[f] = whole
   }
+  const influence = new Float32Array(joints.length),
+    bones: number[] = []
   let state = 7
   const chance = () => {
     state = (Math.imul(state ^ (state >>> 15), 0x2c1b3c6d) + 0x6d2b79f5) | 0
@@ -53,7 +56,34 @@ export function furOn({ vertices, indices }: Mesh, count: number): ArrayBuffer {
       o + 19,
       Math.min(127, Math.round(byte(near, 23) * (0.7 + 0.5 * chance() + 0.35 * chance() ** 6))),
     )
-    for (let k = 0; k < 8; k++) hairs.setUint8(o + 20 + k, view.getUint8(n + 24 + k))
+    // A root between vertices needs the same blend as the triangle under
+    // it. Taking the nearest vertex's joints lifts tufts off a bent neck.
+    bones.length = 0
+    for (const [j, vertex] of corners.entries()) {
+      const at = vertex * deerStride
+      for (let k = 0; k < 4; k++) {
+        const weight = view.getUint8(at + 28 + k) * shares[j]!
+        if (!weight) continue
+        const bone = view.getUint8(at + 24 + k)
+        if (!influence[bone]) bones.push(bone)
+        influence[bone]! += weight
+      }
+    }
+    if (bones.length > 4) bones.sort((a, b) => influence[b]! - influence[a]!)
+    const kept = Math.min(4, bones.length)
+    let total = 0,
+      sent = 0,
+      sum = 0
+    for (let k = 0; k < kept; k++) total += influence[bones[k]!]!
+    for (let k = 0; k < kept; k++) {
+      const bone = bones[k]!
+      sum += influence[bone]!
+      const next = Math.round((255 * sum) / total)
+      hairs.setUint8(o + 20 + k, bone)
+      hairs.setUint8(o + 24 + k, next - sent)
+      sent = next
+    }
+    for (const bone of bones) influence[bone] = 0
     for (let k = 0; k < 3; k++) hairs.setUint8(o + 28 + k, view.getUint8(n + 33 + k))
     hairs.setUint8(o + 31, Math.round(255 * Math.min(1, Math.max(0, view.getFloat32(n + 36, true) / 0.64))))
   }

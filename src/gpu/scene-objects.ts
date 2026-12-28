@@ -213,7 +213,7 @@ export class SceneObjects {
     }
     this.deer?.gather(s, frame.ground, frame.area, wait)
     const deer = shows('deer', !!this.deer?.any, `${s.shadows}`) ? this.deer : undefined
-    deer?.move(s, sim.time)
+    deer?.move(s, sim.time, undefined, (x, z) => sim.poolLevel(s, x, z))
     return deer
   }
 

@@ -565,6 +565,7 @@ export const globalOffset = {
   subWater: 4428,
   subTone: 4432,
   subTravel: 4436,
+  sips: 4440,
 } as const
 
-export const frameRoom = 4440
+export const frameRoom = 4476

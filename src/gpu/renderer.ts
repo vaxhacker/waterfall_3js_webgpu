@@ -61,7 +61,7 @@ import { SceneLighting } from './frame/lighting'
 import { writeMaterials } from './frame/materials'
 import { waterTiming } from './frame/timing'
 import { writeLens, writeTransport, writeView } from './frame/view'
-import { writeBanks, writeFalls, writeWater } from './frame/water'
+import { writeBanks, writeFalls, writeSips, writeWater } from './frame/water'
 import { writeWorld } from './frame/world'
 import { FrameWriter } from './frame/writer'
 import { prepareHeat } from './heat-draw'
@@ -1847,6 +1847,7 @@ export class Renderer {
       delayed: view.post.echo || view.post.switching,
       diveSamples: reflections.diveSamples,
     })
+    writeSips(frame, world.objects.deer)
     uploadCameras(
       device.queue,
       this.uniforms,

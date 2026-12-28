@@ -103,6 +103,10 @@ export function writeFalls(u: FrameWriter, scene: FrameScene, options: Falls) {
   u.block('stain', stainUniforms(inked))
 }
 
+export function writeSips(u: FrameWriter, deer: DeerHerd | undefined) {
+  u.block('sips', deer?.sips ?? noLegs)
+}
+
 interface Banks {
   weatherLight: ReturnType<typeof stormSky>
   redwoods: boolean
