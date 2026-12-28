@@ -1,4 +1,5 @@
 import { html, LitElement, nothing } from 'lit'
+import { shortcutTitles } from '../app-titles'
 import { appDirectory, type AppId } from './app-directory'
 import { acceptLink, appButton, dropLink, leaveLink } from './app-links'
 import { foundation } from './foundation'
@@ -7,34 +8,43 @@ import styles from './styles/app-shortcuts.css'
 
 const key = 'waterfallsim.app-start.v1'
 const starters: AppId[] = ['designer', 'boulder', 'forecast', 'lens', 'color', 'agate', 'ripplez', 'campfire']
-const labels: Partial<Record<AppId, string>> = { designer: 'Designer', forecast: 'Weather' }
 type Slot = AppId | null
 
-function load(): Slot[] {
-  try {
-    const saved: unknown = JSON.parse(localStorage.getItem(key) ?? 'null')
-    if (Array.isArray(saved) && saved.length === starters.length) {
-      const seen = new Set<string>()
-      return saved.map(id => {
-        if (typeof id !== 'string' || !Object.hasOwn(appDirectory, id) || seen.has(id)) return null
-        seen.add(id)
-        return id as AppId
-      })
-    }
-  } catch { /* Private storage is optional. */ }
-  return starters
+function shortcuts(raw: string | null): Slot[] {
+  if (raw === null) return starters
+  const saved: unknown = JSON.parse(raw)
+  if (!Array.isArray(saved) || saved.length !== starters.length) throw Error('Invalid shortcuts')
+  const seen = new Set<string>()
+  return saved.map(id => {
+    if (typeof id !== 'string' || !Object.hasOwn(appDirectory, id) || seen.has(id)) return null
+    seen.add(id)
+    return id as AppId
+  })
 }
 
 export class AppShortcuts extends LitElement {
-  static override properties = { apps: { state: true }, selected: { state: true }, temporary: { state: true } }
+  static override properties = { apps: { state: true }, selected: { state: true }, message: { state: true } }
   static override styles = [...foundation, styles]
   declare private apps: Slot[]
   declare private selected: number | undefined
-  declare private temporary: boolean
+  declare private message: string | undefined
+  private raw: string | null = null
 
   constructor() {
     super()
-    this.apps = load()
+    try {
+      this.raw = localStorage.getItem(key)
+    } catch {
+      this.apps = starters
+      this.message = 'Storage unavailable'
+      return
+    }
+    try {
+      this.apps = shortcuts(this.raw)
+    } catch {
+      this.apps = []
+      this.message = 'Could not read shortcuts.'
+    }
   }
 
   cancel() {
@@ -51,12 +61,19 @@ export class AppShortcuts extends LitElement {
 
   private replace(slot: number, id: Slot) {
     const was = this.apps[slot] ?? null
-    this.apps = this.apps.map((other, i) => i === slot ? id : id && other === id ? was : other)
+    const next = this.apps.map((other, i) => i === slot ? id : id && other === id ? was : other)
     this.cancel()
     try {
-      localStorage.setItem(key, JSON.stringify(this.apps))
-      this.temporary = false
-    } catch { this.temporary = true }
+      if (localStorage.getItem(key) !== this.raw) {
+        this.message = 'Shortcuts changed. Reopen Apps to refresh.'
+        return
+      }
+      const raw = JSON.stringify(next)
+      localStorage.setItem(key, raw)
+      this.raw = raw
+      this.message = undefined
+    } catch { this.message = 'Storage unavailable' }
+    this.apps = next
   }
 
   private shortcut(id: Slot, slot: number) {
@@ -68,7 +85,7 @@ export class AppShortcuts extends LitElement {
         const link = dropLink(e)
         if (link) this.replace(slot, link.app)
       }}>
-      ${id ? html`${appButton(id, { slot, label: labels[id], selected, pick })}
+      ${id ? html`${appButton(id, { slot, label: shortcutTitles[id], selected, pick })}
         <button class="remove" aria-label=${'Remove ' + appDirectory[id].title + ' from Start here'}
           @click=${async (e: MouseEvent) => {
             const row = (e.currentTarget as Element).parentElement
@@ -84,8 +101,8 @@ export class AppShortcuts extends LitElement {
   protected override render() {
     return html`<strong>Start here</strong>
       <div role="group" aria-label="Start here">${this.apps.map((id, slot) => this.shortcut(id, slot))}</div>
-      ${this.selected !== undefined || this.temporary ? html`<small role="status">${this.selected !== undefined
-        ? 'Choose an app to put here' : 'Storage unavailable'}</small>` : nothing}`
+      ${this.selected !== undefined || this.message ? html`<small role="status">${this.selected !== undefined
+        ? 'Choose an app to put here' : this.message}</small>` : nothing}`
   }
 }
 customElements.define('app-shortcuts', AppShortcuts)

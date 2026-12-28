@@ -274,11 +274,13 @@ export async function checkLisp(page) {
     assert.deepEqual((await events()).slice(-3), [['tune', { flow: 6 }], ['open-app', 'history'], ['close-app', 'events']])
     await say('(undo)')
     assert.deepEqual(await events(), [['history-move', -1]])
-    // Clicking a line puts it at the prompt.
+    // Show the published title, but insert the permanent app ID for saved programs.
     await say('(open "ice")')
     await log.getByRole('button', { name: /^Icicle/ }).click()
-    assert.equal(await input.inputValue(), '(open "Icicle")')
-    await input.fill('')
+    assert.equal(await input.inputValue(), '(open "icicle")')
+    assert.deepEqual(await events(), [], 'choosing the suggestion waits for Enter')
+    await input.press('Enter')
+    assert.deepEqual(await events(), [['open-app', 'icicle']])
     assert.equal(await page.evaluate(() => window.lispLeaks), 0, 'keys stay in the prompt')
   } finally {
     await page.evaluate((key) => {

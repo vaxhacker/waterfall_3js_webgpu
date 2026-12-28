@@ -380,6 +380,10 @@ app-caption {
     .browser:has(.preview) { grid-template-columns: minmax(0, 1fr) 43%; }
     .preview { grid-template-rows: 106px minmax(0, 1fr); }
     .browser:has(.preview) .groups { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+    /* The last column has six headings. Give its names room before a wrap pushes System below the fold. */
+    .browser:not([data-folders])[data-view=grid]:has(.preview) .groups:not([data-flat], [data-rated]) {
+      grid-template-columns: repeat(3, minmax(0, 1fr)) fit-content(30%);
+    }
   }
 
   @container (max-width: 1299px) {
@@ -459,9 +463,9 @@ app-caption {
     [role='option'] { min-height: 21.1px; padding-block: 0; }
   }
 }
-@media (hover: hover) and (min-height: 1030px) {
+@media (hover: hover) and (min-height: 1070px) {
   @container (min-width: 1300px) {
-    [role='option'] { min-height: 27px; padding-block: 2px; }
+    [role='option'] { min-height: 24px; padding-block: 1px; }
   }
 }
 
@@ -631,6 +635,17 @@ h3 .stars {
   line-height: 1.4;
   font-size: 13px;
 }
+.summary.contents { grid-row: 1 / 4; gap: 12px; }
+.contents ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr));
+  width: 100%;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+}
+.contents li { display: flex; align-items: center; gap: 8px; overflow-wrap: anywhere; }
+.contents svg { flex: none; color: var(--desk-text, var(--aqua)); }
 .summary strong { font-size: 16px; }
 .summary button { min-height: 29px; }
 .browser:has(.preview) .preview { grid-row: 2; }
@@ -688,7 +703,7 @@ h3 .stars {
 .browser[data-folder][data-view=list] [role=option] { min-height: 48px; }
 .browser[data-folder][data-view=list] .about { white-space: normal; }
 .browser[data-folder][data-view=list] .entry { border-bottom: 1px solid color-mix(in srgb, currentColor 8%, transparent); }
-@media (hover: hover) and (min-height: 700px) and (max-height: 970px) {
+@media (hover: hover) and (min-height: 700px) and (max-height: 985px) {
   @container (min-width: 1300px) {
     .start { margin-block-start: 5px; padding-block-end: 5px; }
     .browser:not([data-folders])[data-view=grid] [role=option] { min-height: 19px; }

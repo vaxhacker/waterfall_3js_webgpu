@@ -97,6 +97,18 @@ test('release follows the physical key even when the modifier changes', () => {
   assert.equal(d.levels.size, 0)
 })
 
+test('M and L toggle Mixer, Shift+M opens Live math and / keeps the A/B crossfader', () => {
+  const actions = [], d = new Devices(action => actions.push(action))
+  for (const key of [{key:'m', code:'KeyM'}, {key:'l'}, {key:'M', code:'KeyM', shiftKey:true}, {key:'/'}]) {
+    assert.ok(d.press(key))
+    d.press({...key, repeat:true})
+    d.release(key)
+  }
+  assert.deepEqual(actions, ['mixer', 'mixer', 'math', 'mix'])
+  assert.equal(d.shortcut('mixer'), 'M')
+  assert.equal(d.shortcut('math'), 'Shift+M')
+})
+
 test('analog flight, orbit and zoom work on a held shot, keyboard and pad release independently', () => {
   const d = new Router(() => assert.fail()), motion = new Map(), camera = new CameraRig()
   const {yaw, radius} = camera
@@ -257,14 +269,21 @@ test('a stored layout validates every route before replacing the defaults', t =>
     else Reflect.deleteProperty(globalThis, 'localStorage')
   })
   const d = new Devices(() => assert.fail())
+  d.restore()
+  assert.equal(d.saveState, 'defaults')
+  assert.equal(d.saved, false)
   d.poll([pad(5, 0, 0)])
   d.deadZone = .31
   d.enabled = false
+  d.bind('key:m', [route('pause')])
   d.bind('raw:a5+', [route('-spray', {shape:'Late', amount:45, attack:40, release:140}), route('forward')])
   assert.doesNotMatch(stored, /Pad 5/)
   const restored = new Devices(() => assert.fail())
   restored.restore()
+  assert.equal(restored.saved, true)
   assert.deepEqual(restored.routes, d.routes)
+  assert.equal(restored.shortcut('mixer'), 'L')
+  assert.equal(restored.shortcut('math'), 'Shift+M')
   assert.equal(restored.deadZone, .31)
   assert.equal(restored.enabled, false)
   stored = undefined
@@ -287,6 +306,20 @@ test('a stored layout validates every route before replacing the defaults', t =>
     const other = new Devices(() => assert.fail())
     other.restore()
     assert.deepEqual(other.routes, routes)
+    assert.equal(other.saved, false)
+    assert.equal(other.saveState, 'unreadable')
+  }
+  for (const broken of ['{', '', '{"routes":false}']) {
+    stored = broken
+    const device = new Devices(() => assert.fail())
+    device.restore()
+    device.bind('key:j', [route('hide')])
+    assert.equal(device.routes['key:j'][0].target, 'hide')
+    assert.equal(device.saved, false)
+    assert.equal(stored, broken)
+    device.reset()
+    assert.deepEqual(JSON.parse(stored).routes, routes)
+    assert.equal(device.saved, true)
   }
 })
 
@@ -564,4 +597,26 @@ test('test and live slider achievements count distinct outputs on a single input
   d.advance(.1, defaults, new Map())
   controllerFrame(progress, d, new Map())
   assert.deepEqual(read, [['padTest', 2], ['padTest', 1]])
+})
+
+test('Explorer bindings use the device save and reset path without stealing canvas commands', () => {
+  let stored
+  const previous = globalThis.localStorage
+  try {
+    globalThis.localStorage = { getItem: () => stored, setItem: (_, s) => { stored = s } }
+    const d = new Devices(() => assert.fail())
+    assert.equal(d.explorer.lookup('Ctrl+Shift+N'), 'create')
+    assert.match(d.explorer.assign('rename', 'Ctrl+C'), /Already used/)
+    assert.equal(d.explorer.assign('rename', 'F4'), '')
+    assert.equal(d.explorer.assign('remove', ''), '')
+    d.save()
+    const fresh = new Devices(() => assert.fail())
+    fresh.restore()
+    assert.equal(fresh.explorer.lookup('F4'), 'rename')
+    assert.equal(fresh.explorer.lookup('F2'), undefined)
+    assert.equal(fresh.explorer.lookup('Delete'), undefined)
+    fresh.reset()
+    assert.equal(fresh.explorer.lookup('F2'), 'rename')
+    assert.equal(fresh.explorer.lookup('Delete'), 'remove')
+  } finally { globalThis.localStorage = previous }
 })

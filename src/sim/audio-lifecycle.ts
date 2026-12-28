@@ -21,7 +21,7 @@ export function watchPlayback(studio: Pick<SoundMixer<AudioContext>, 'ctx' | 'ou
   let unchanged = 0
   let opening: { checks: number } | undefined
   let cancelRefill: (() => void) | undefined
-  const countDropouts = watchDropouts(ctx)
+  let countDropouts: ReturnType<typeof watchDropouts> | undefined
   const probe = probes.get(ctx) ?? ctx.createAnalyser()
   probes.set(ctx, probe)
   probe.fftSize = 2048
@@ -75,6 +75,7 @@ export function watchPlayback(studio: Pick<SoundMixer<AudioContext>, 'ctx' | 'ou
   function checkClock() {
     if (!away && ctx.state === 'suspended' && outputFailed(ctx)) return reopen()
     if (!visible() || ctx.state !== 'running') return
+    countDropouts ??= watchDropouts(ctx)
     countDropouts()
     if (broken()) confirm = window.setTimeout(renew, 100)
     const now = ctx.currentTime
@@ -104,6 +105,8 @@ export function watchPlayback(studio: Pick<SoundMixer<AudioContext>, 'ctx' | 'ou
       studio.retire()
       return
     }
+    // Even a trip away shorter than one polling interval can lose sound.
+    if (!visible() || ctx.state !== 'running') countDropouts = undefined
     if (away || ctx.state === 'running') opening = undefined
     if (away) return
     if (ctx.state !== 'running') {

@@ -3,30 +3,15 @@
  * soft ceiling behind one big drive. Its dials, its starting sounds and the
  * two curves that the sound and the face share. The sound is in audiowarmer-kernel.ts.
  */
-import { defineDials } from './dials'
+import { configuredDials } from './configured-dials'
+import audiowarmerDials from './config/inserts/audiowarmer.json'
 import { warmModels } from './audiowarmer-color'
 
-export const audiowarmer = defineDials({
-  audioWarmDrive: [12, 'Heat', 0, 36, 0.1, 'dB',
-    'Push the sound into the warmth. Loud parts are pressed together and grow rich, and the loudness stays about the same.'],
-  audioWarmLow: [1, 'Low', -12, 12, 0.1, 'dB',
-    'More or less below about 110 Hz, ahead of the heat. More bass makes the whole sound move with it.'],
-  audioWarmHigh: [1.5, 'High', -12, 12, 0.1, 'dB',
-    'More or less above about 5 kHz, ahead of the heat. Hot highs turn soft by themselves.'],
-  audioWarmSpeed: [50, 'Speed', 0, 100, 1, '%',
-    'How fast the sound springs back after a loud part. Slow holds it calm, fast lets it breathe with the beat. Long loud parts always take longer.'],
-  audioWarmBands: [0, 'Bands', 0, 1, 1, '',
-    'One presses the whole sound at once. Three press lows, middles and highs apart, so that a kick does not pull the rest down.'],
-  audioWarmCeiling: [-0.5, 'Ceiling', -18, 0, 0.1, 'dB',
-    'Nothing comes out louder than this. The way up to it is soft.'],
-  audioWarmOutput: [0, 'Output', -18, 18, 0.1, 'dB',
-    'Louder or quieter after the heat and before the ceiling.'],
-  audioWarmMix: [100, 'Mix', 0, 100, 1, '%',
-    'Blend the original sound with the warm one. Zero passes the original.'],
-  audioWarmBypass: [0, 'Bypass', 0, 1, 1, '',
-    'Pass the original sound and keep the settings.'],
-  audioWarmModel: [0, 'Vintage model', 0, warmModels.length - 1, 1, '',
-    'Original keeps the previous response. Studio 15, Triode, Line Iron and Germanium emulate tape, valve, transformer and diode saturation.'],
+export const audiowarmer = configuredDials(audiowarmerDials, [
+  'audioWarmDrive', 'audioWarmLow', 'audioWarmHigh', 'audioWarmSpeed', 'audioWarmBands',
+  'audioWarmCeiling', 'audioWarmOutput', 'audioWarmMix', 'audioWarmBypass', 'audioWarmModel',
+], {
+  audioWarmModel: warmModels.length - 1,
 })
 export type WarmKey = keyof typeof audiowarmer.defaults
 export interface WarmFrame extends Record<WarmKey, number> {

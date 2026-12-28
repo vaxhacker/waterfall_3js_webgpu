@@ -1,8 +1,23 @@
-import { readFile } from 'node:fs/promises'
+import { readdirSync, readFileSync } from 'node:fs'
+import { compactShader, uncomment } from '../build/shader-text.mjs'
+
+const folder = new URL('../src/gpu/', import.meta.url)
+
+/** Formula tests read the same text as the driver. A final comma in an
+ * argument list is optional and doesn't add another argument. */
+export function readShader(name) {
+  const source = readFileSync(new URL(name + '.wgsl', folder), 'utf8')
+  return compactShader(source).replaceAll(',)', ')')
+}
+
+export function topLevelShaders() {
+  const files = readdirSync(folder).filter(file => file.endsWith('.wgsl'))
+  return Object.fromEntries(files.map(file => [file, readShader(file.slice(0, -5))]))
+}
 
 /** What some WGSL declares at its top level, without comments, by name. A function has a bracket after its name. */
 function declarations(text) {
-  const code = text.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, ''), found = new Map()
+  const code = uncomment(text), found = new Map()
   let depth = 0, from = 0
   for (const { 0: sign, index } of code.matchAll(/[{};]/g)) {
     if (sign !== ';') depth += sign === '{' ? 1 : -1
@@ -15,12 +30,18 @@ function declarations(text) {
   return found
 }
 
+export function shaderFunction(text, name) {
+  const part = declarations(text).get(name + '(')
+  if (!part) throw Error('Missing WGSL function ' + name)
+  return part.trim()
+}
+
 /** The shader of a test with all it needs from these files of src/gpu: what it calls and names
  * there, what that needs in turn, and so on. What the test declares itself stands in for the app's own. */
 export async function withParts(code, ...files) {
   const own = declarations(code), theirs = new Map(), parts = [code]
   for (const file of files)
-    for (const [name, part] of declarations(await readFile(new URL(`../src/gpu/${file}.wgsl`, import.meta.url), 'utf8')))
+    for (const [name, part] of declarations(readShader(file)))
       if (!own.has(name)) theirs.set(name, part)
   // The list grows while it is read. A name after a dot is a field.
   for (const part of parts)

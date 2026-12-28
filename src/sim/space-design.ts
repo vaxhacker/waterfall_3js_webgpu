@@ -1,4 +1,7 @@
-import { defineDials } from './dials'
+import { configuredDials } from './configured-dials'
+import echoDials from './config/inserts/echo.json'
+import combDials from './config/inserts/comb.json'
+import dubDials from './config/inserts/dub.json'
 
 export const echoModels = ['Space Echo · 201', 'Dub desk · Stereo', 'Worn tape · Mono'] as const
 export const combVoices = ['Single', 'Open fifths', 'Minor ninth', 'Steel cluster'] as const
@@ -28,20 +31,11 @@ export function echoTime(ms: number, clock: number, tempo: number) {
   const beats = [0, .25, 1 / 3, .5, .75, 1][Math.round(clock)]
   return beats ? beats * 60000 / Math.max(40, tempo) : ms
 }
-export const echo = defineDials({
-  audioEchoModel: [1, 'Vintage emulation', 0, 2, 1, '', 'Choose the tape bandwidth, saturation, drift and stereo routing.'],
-  audioEchoMode: [10, 'Playback heads', 0, 11, 1, '', 'Choose one of twelve tape and spring routings.'],
-  audioEchoClock: [1, 'Head clock', 0, 5, 1, '', 'Follow the scene tempo or choose Free to set head one in milliseconds.'],
-  audioEchoTime: [185, 'Free time', 25, 750, 1, 'ms', 'In Free, drag to bend tape pitch. Heads two and three follow at double and triple time.'],
-  audioEchoFeedback: [63, 'Feedback', 0, 108, 1, '%', 'Recycle the head mix. Above unity the tape can swell into saturation. Cut to zero to unwind.'],
-  audioEchoDrive: [31, 'Drive', 0, 100, 1, '%', 'Push the record amplifier harder on every trip around the tape.'],
-  audioEchoAge: [22, 'Age', 0, 100, 1, '%', 'Wear down the treble and increase slow wow and fast flutter.'],
-  audioEchoBass: [95, 'Low cut', 20, 900, 1, 'Hz', 'Keep low notes out of the feedback path.'],
-  audioEchoTreble: [5300, 'High cut', 400, 16000, 1, 'Hz', 'Roll the top off each successive echo.'],
-  audioEchoCross: [73, 'Crossfeed', 0, 100, 1, '%', 'Send repeats to the opposite side. Mono tape sums both sides.'],
-  audioEchoSpring: [24, 'Spring', 0, 100, 1, '%', 'Blend in the parallel dispersive spring tank on modes 5 through 12.'],
-  audioEchoDuck: [14, 'Duck', 0, 100, 1, '%', 'Dip the wet return while the dry voice is present.'],
-})
+export const echo = configuredDials(echoDials, [
+  'audioEchoModel', 'audioEchoMode', 'audioEchoClock', 'audioEchoTime', 'audioEchoFeedback',
+  'audioEchoDrive', 'audioEchoAge', 'audioEchoBass', 'audioEchoTreble', 'audioEchoCross',
+  'audioEchoSpring', 'audioEchoDuck',
+])
 export type EchoSettings = typeof echo.defaults
 export type EchoKey = keyof EchoSettings
 
@@ -59,15 +53,10 @@ export const echoPresets = {
   'Tape · Slow reel': patch({ audioEchoModel: 2, audioEchoAge: 48, audioEchoClock: 0, audioEchoTime: 520, audioEchoMode: 6, audioEchoFeedback: 72, audioEchoSpring: 42 }),
 }
 
-export const comb = defineDials({
-  audioCombBypass: [0, 'Bypass', 0, 1, 1, '', 'Pass the original signal.'],
-  audioCombVoice: [0, 'Voicing', 0, 3, 1, '', 'Play one tuned delay or six parallel resonators.'],
-  audioCombPitch: [57, 'Note', 24, 96, 1, 'MIDI', 'Tune the feedback period. A4 is MIDI 69.'],
-  audioCombRing: [92, 'Resonance', -99, 99, 1, '%', 'Negative feedback moves the peaks to odd multiples of half the tuned frequency.'],
-  audioCombDamp: [12, 'Damping', 0, 100, 1, '%', 'Absorb higher harmonics inside each resonator.'],
-  audioCombSpread: [22, 'Spread', 0, 100, 1, 'ct', 'Detune the left and right banks in opposite directions.'],
-  audioCombMix: [39, 'Mix', 0, 100, 1, '%', 'Blend the resonators with the dry signal.'],
-})
+export const comb = configuredDials(combDials, [
+  'audioCombBypass', 'audioCombVoice', 'audioCombPitch', 'audioCombRing', 'audioCombDamp',
+  'audioCombSpread', 'audioCombMix',
+])
 export const combPresets = {
   'Tin roof': [0, 69, 95, 0, 0],
   'Drainpipe': [0, 42, -97, 21, 5],
@@ -78,18 +67,10 @@ export const combPresets = {
 } as const
 
 export const dubModels = ['Deep Space 1968', 'Space Machine 2', 'ME-201 · Space Echo'] as const
-export const dub = defineDials({
-  audioDubModel: [0, 'Emulation', 0, 2, 1, '', 'Choose a self-regulating reverb, a signal-driven drone or a three-head tape echo.'],
-  audioDubBypass: [0, 'Bypass', 0, 1, 1, '', 'Pass the original sound and retire the cloud.'],
-  audioDubCut: [0, 'Input cut', 0, 1, 1, '', 'Close the entrance and let the space sing. Open briefly to throw a phrase.'],
-  audioDubSize: [64, 'Size', 0, 100, 1, '%', 'Stretch four diffuse paths together. Moving Size bends the stored sound.'],
-  audioDubDecay: [68, 'Decay', 0, 100, 1, '%', 'Lengthen the internal reverb tail.'],
-  audioDubCenter: [740, 'Band centre', 90, 6500, 1, 'Hz', 'Tune the band that returns to the reverb.'],
-  audioDubDrift: [53, 'Drift', 0, 100, 1, '%', 'Let the return filter wander around its centre.'],
-  audioDubRegen: [58, 'Regenerate', 0, 100, 1, '%', 'Feed the filtered field back through the room. The level follower reins in loud swells.'],
-  audioDubSwing: [37, 'Orbit', 0, 100, 1, '%', 'Rotate the diffuse tail between speakers.'],
-  audioDubMix: [36, 'Mix', 0, 100, 1, '%', 'Blend the dry signal with the sound of the chamber.'],
-})
+export const dub = configuredDials(dubDials, [
+  'audioDubModel', 'audioDubBypass', 'audioDubCut', 'audioDubSize', 'audioDubDecay', 'audioDubCenter',
+  'audioDubDrift', 'audioDubRegen', 'audioDubSwing', 'audioDubMix',
+])
 export const cloudPresets = {
   'Space dub · Radio return': [64, 68, 740, 53, 58, 37],
   'Deep space · 1968': [91, 86, 512, 94, 88, 19],

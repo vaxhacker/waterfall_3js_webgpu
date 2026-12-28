@@ -4,6 +4,7 @@ export type Figure = number | readonly [low: number, high: number]
 export const subjects = {
   falls: { title: 'Falls of the world', note: 'Famous falls, place by place' },
   water: { title: 'How falls work', note: 'Falling water, pools, spray, light and power' },
+  rivers: { title: 'Rivers and cascades', note: 'Follow a current from bank to brink and through the pool' },
   rock: { title: 'How falls form', note: 'Rock, ice and the way a fall moves' },
   lava: { title: 'Magma and lava', note: 'Melted rock, how it moves and falls, and what it leaves' },
 } as const
@@ -44,6 +45,7 @@ export interface Source {
 /** Formulas an article can set out. The app draws them. */
 export const formulaNames = [
   'power', 'free-fall', 'drag', 'drop-speed', 'discharge', 'critical-depth', 'reach', 'jet', 'stone', 'bow', 'bubble', 'overhang', 'columns', 'ice', 'sight', 'stream-power', 'travertine', 'froude', 'gap',
+  'crossing', 'storage', 'wave', 'jump', 'thickness', 'retraction', 'capillary',
   'melt', 'glow', 'lava-slope', 'crust',
 ] as const
 export type FormulaName = typeof formulaNames[number]

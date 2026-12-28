@@ -2,6 +2,7 @@
 import { createHash } from 'node:crypto'
 import { readdir, readFile } from 'node:fs/promises'
 import { build, transform } from 'esbuild'
+import { compactShader } from './shader-text.mjs'
 
 export const folder = 'public/gallery'
 export const list = 'src/sim/shipped-pictures.json'
@@ -77,7 +78,7 @@ async function drawingCode() {
   const parts = await Promise.all([...found].sort().map(async (file) => {
     const bytes = await readFile(file)
     const plain = file.endsWith('.ts') ? (await transform(bytes.toString(), { loader: 'ts', minify: true, target: 'es2022' })).code
-      : file.endsWith('.wgsl') ? bytes.toString().replace(/\/\/.*$/gm, '').replace(/\s+/g, ' ')
+      : file.endsWith('.wgsl') ? compactShader(bytes.toString()).replaceAll('\n', '')
       : bytes
     return file + createHash('sha256').update(plain).digest('hex')
   }))

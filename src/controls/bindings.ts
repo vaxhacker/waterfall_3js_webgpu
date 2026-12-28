@@ -1,3 +1,4 @@
+import { appTitles } from '../app-titles'
 import { assignable } from '../sim/destinations'
 import { controls, type Parameter, type Settings } from '../sim/settings'
 
@@ -5,12 +6,12 @@ export const commands = {
   pause: 'Pause / resume', step: 'Single step', bullet: 'Frozen orbit',
   home: 'Reset camera', wide: 'Wide view', previous: 'Previous scene', next: 'Next scene',
   random: 'Random scene', flip: 'Turn upside down', hide: 'Show / hide controls',
-  Orbit: 'Orbit tool', Pour: 'Pour tool', Splash: 'Splash tool', Skip: 'Skip tool', Drop: 'Drop tool',
-  stick: 'Drop stick', loupe: 'Loupe', probe: 'Probe', photo: 'Photo', png: 'Quick PNG',
+  Orbit: `${appTitles.orbit} tool`, Pour: `${appTitles.pour} tool`, Splash: `${appTitles.splash} tool`, Skip: `${appTitles.skip} tool`, Drop: `${appTitles.drop} tool`,
+  stick: 'Drop stick', loupe: appTitles.loupe, probe: 'Probe', photo: 'Photo', png: 'Quick PNG',
   copy: 'Copy PNG', record: 'Record video', replay: 'Instant replay', tours: 'Tour browser',
   mix: 'Crossfader', shuffle: 'Randomize', json: 'Scene JSON', explorer: 'Explorer',
-  color: 'K0LORS', input: 'Input', mixer: 'Mixer', macros: 'Scene macros', math: 'Equations',
-  bindings: 'KEYBINDINGZZZZZ',
+  color: appTitles.color, input: appTitles.input, mixer: appTitles.mixer, macros: 'Scene macros', math: 'Equations',
+  bindings: appTitles.bindings,
 }
 export const movement = {
   forward: 'Fly forward', back: 'Fly back', left: 'Strafe left', right: 'Strafe right',
@@ -35,7 +36,7 @@ const singles: Record<string, Target> = {
   'key:c': 'png', 'key:shift+c': 'copy', 'key:v': 'record', 'key:u': 'replay',
   'key:f': 'tours', 'key:/': 'mix', 'key:x': 'shuffle', 'key:j': 'json',
   'key:n': 'explorer', 'key:y': 'explorer', 'key:g': 'color', 'key:o': 'input',
-  'key:l': 'mixer', 'key:k': 'macros', 'key:m': 'math',
+  'key:m': 'mixer', 'key:l': 'mixer', 'key:k': 'macros', 'key:shift+m': 'math',
 }
 export function adjustable(key: string): key is Parameter {
   return Object.hasOwn(controls, key) && assignable(key as Parameter)

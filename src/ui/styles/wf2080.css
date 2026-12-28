@@ -231,6 +231,7 @@ canvas { display: block; width: 380px; height: 230px; box-shadow: 0 0 0 1px #021
 .glass { --x: 12px; --y: 14px; }
 .layer { position: absolute; translate: var(--x) var(--y); }
 .layer flow-slider, .reach flow-slider { display: block; }
+.layer flow-slider { height: 100%; }
 .layer flow-slider::part(row), .reach flow-slider::part(row) { display: contents; }
 .layer flow-slider::part(label), .layer flow-slider::part(value) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .layer flow-slider::part(track) { position: absolute; inset: 0 -14px 0 -14px; width: calc(100% + 28px); height: 100%; margin: 0; opacity: 0; }
