@@ -227,15 +227,18 @@ test('an effect outside its chain is one row until it is added', () => {
   assert.ok(rows.filter((node) => node.unused).length > 80)
 })
 
-test('search offers exactly one preview per missing insert across every strip, then exposes its controls', () => {
+test('search offers exactly one preview per missing insert with numeric settings across every strip, then exposes its controls', () => {
   const strips = ['Master', ...m.channelIds]
   const scene = { ...defaults, effectChains: Object.fromEntries(strips.map((track) => [track, []])) }
   const full = { ...scene, effectChains: Object.fromEntries(strips.map((track) => [track, m.availableEffects(track)])) }
   const missing = settings.filter((key) => m.missingInsert(scene, key))
   const previews = m.searchRows(scene, missing)
-  assert.deepEqual(new Set(previews.map((key) => m.missingInsert(scene, key))),
-    new Set(strips.flatMap((track) => m.availableEffects(track).map((effect) => `${track}/${effect}`))))
-  assert.equal(previews.length, strips.reduce((count, track) => count + m.availableEffects(track).length, 0))
+  // EQ+ stores an entire circuit. Its preview belongs to Add effect,
+  // without a made-up slider address in the settings search.
+  const numeric = strips.flatMap(track => m.availableEffects(track)
+    .filter(effect => effect !== 'EQ+').map(effect => `${track}/${effect}`))
+  assert.deepEqual(new Set(previews.map((key) => m.missingInsert(scene, key))), new Set(numeric))
+  assert.equal(previews.length, numeric.length)
   assert.deepEqual(m.searchRows(full, missing), missing)
   for (const key of ['audioLimiterGain', 'audioReturnReverbBypass', 'audioReturnEchoMs', 'audioLevel']) {
     assert.equal(m.missingInsert(scene, key), undefined, key)

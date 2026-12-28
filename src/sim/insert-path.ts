@@ -189,7 +189,7 @@ export function insertPath(
     const unit = vintageInsert(outlet)
     connect(from, unit.input)
     const [power, wet] = deviceControls(name)
-    const bypass = aux && name === 'Tape' ? tapeBypassKey : keys[power]
+    const bypass = aux && name === 'Tape' ? tapeBypassKey : power && keys[power]
     const mix = wet && !(aux && name === 'Tape') ? keys[wet] : undefined
     let last: Vintage | undefined
     let plan: ReturnType<typeof vintagePlan> | undefined
@@ -203,8 +203,10 @@ export function insertPath(
       },
       update(s: InsertFrame, open: boolean, loudness: number) {
         const before = unit.ready
-        const v = s.vintageFX?.[id]?.[name]
-        const on = v?.on && open && (s[bypass] ?? 0) < 0.5 && (!mix || (s[mix] ?? 100) > 0)
+        // A partial scene import can retain a legacy strip board. Give it
+        // the same precedence as the editor so it never plays twice.
+        const v = name === 'EQ+' && s.vintageEQ?.[id] ? undefined : s.vintageFX?.[id]?.[name]
+        const on = v?.on && open && (!bypass || (s[bypass] ?? 0) < 0.5) && (!mix || (s[mix] ?? 100) > 0)
         if (!on) {
           if (last) unit.silence()
           last = undefined
@@ -237,6 +239,11 @@ export function insertPath(
     }
     const name = series[i]
     if (!name) break
+    if (name === 'EQ+') {
+      end = board(name, end)
+      taps[name] = end
+      continue
+    }
     // Reuse an adjacent input or the final fader for summation. The
     // standard Tape → EQ → Glue strip needs no intermediate unity gains.
     if (name === 'Peak') end = board(name, end)

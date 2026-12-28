@@ -50,6 +50,8 @@ export function readVintageFX(value: unknown): VintageFX {
 }
 
 export function deviceControls(name: RackEffect) {
+  // EQ+ owns its circuit's power switch. Only attached boards follow a host.
+  if (name === 'EQ+') return [undefined, undefined] as const
   if (isColor(name)) return [colorPower[name], colorMix[name]] as const
   const stems = {
     EQ: 'Eq',

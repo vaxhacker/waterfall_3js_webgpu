@@ -465,7 +465,7 @@ test('a dense vintage rack fits a shared scene and survives reordered link colum
   const ids = [...m.channelIds, 'Master']
   for (const [i, track] of ids.entries()) {
     vintageEQ[track] = unit(models[i % models.length], { spread: i })
-    const names = m.availableEffects(track).slice(0, 12)
+    const names = m.availableEffects(track).filter(name => name !== 'EQ+').slice(0, 12)
     effectChains[track] = names
     vintageFX[track] = Object.fromEntries(
       names.map((name, j) => {
@@ -837,12 +837,57 @@ test('coil and iron controls alter a loaded transient and gain calibration can r
   assert.throws(() => calibrate(m, v, []))
   assert.throws(() => probe(m, v, 30000, 0))
 })
+test('EQ+ moves independently of the strip, Equalizer, and attached circuits on every track', async () => {
+  const tracks = [...m.channelIds, 'Master']
+  let s = { ...m.preset(0), effectChains: {}, vintageFX: null, vintageEQ: null }
+  for (const [index, id] of tracks.entries()) {
+    const circuit = unit(models[index % models.length])
+    const attached = unit(models[1])
+    const added = m.editRack(s, id, { add: 'EQ+' })
+    assert.deepEqual(Object.keys(added).sort(), ['effectChains', 'vintageFX'])
+    assert.equal(added.vintageFX[id]['EQ+'].on, true)
+    assert.equal(m.editRack({ ...s, ...added }, id, { add: 'EQ+' }), undefined)
+    // Preserve the original legacy processor on load and on unrelated edits.
+    const old = {
+      ...s, vintageEQ: { [id]: circuit },
+      vintageFX: { ...s.vintageFX, [id]: { EQ: attached } },
+      effectChains: { ...s.effectChains, [id]: ['EQ'] },
+    }
+    assert.deepEqual(m.rackOrder(old, id), ['EQ+', 'EQ'])
+    assert.deepEqual(m.effectOrder(old, id), ['EQ'])
+    const longer = { ...old, ...m.editRack(old, id, { add: 'Gate' }) }
+    assert.deepEqual(m.rackOrder(longer, id), ['EQ+', 'EQ', 'Gate'])
+    assert.deepEqual(m.effectOrder(longer, id), ['EQ', 'Gate'])
+    assert.equal(longer.vintageEQ[id], circuit)
+    const moved = { ...longer, ...m.editRack(longer, id, { move: 'EQ+', to: 1 }) }
+    assert.equal(moved.vintageEQ, null)
+    assert.deepEqual(m.effectOrder(moved, id), ['EQ', 'EQ+', 'Gate'])
+    assert.deepEqual(moved.vintageFX[id], { EQ: attached, 'EQ+': circuit })
+    for (const source of [longer, moved]) {
+      const removed = { ...source, ...m.editRack(source, id, { remove: 'EQ+' }) }
+      assert.equal(removed.vintageEQ, null)
+      assert.deepEqual(m.rackOrder(removed, id), ['EQ', 'Gate'])
+      s = { ...removed, ...m.editRack(removed, id, { add: 'EQ+' }) }
+      assert.deepEqual(m.effectOrder(s, id), ['EQ', 'Gate', 'EQ+'])
+      assert.deepEqual(s.vintageFX[id], moved.vintageFX[id])
+    }
+  }
+  const rig = new m.CameraRig(), sim = new m.Simulation()
+  const saved = m.sceneJSON(s, rig, sim, 0)
+  const link = await m.shareURL(saved, 'https://example.org/')
+  const copy = m.restoreScene(await m.readShare(new URL(link).hash), rig, sim).settings
+  assert.deepEqual(copy.effectChains, s.effectChains)
+  assert.deepEqual(copy.vintageFX, s.vintageFX)
+  assert.equal(copy.vintageEQ, null)
+})
+
 test('rack boards follow authored device addresses and reject invalid track, processor and dial names', () => {
   for (const id of ['Master', ...m.channelIds]) {
     const k = m.deviceKeys(id)
     for (const name of m.availableEffects(id)) {
       const [power, mix] = m.deviceControls(name)
-      if (!(name === 'Tape' && ['TapeA', 'TapeB'].includes(id))) {
+      if (name === 'EQ+') assert.deepEqual([power, mix], [undefined, undefined])
+      else if (!(name === 'Tape' && ['TapeA', 'TapeB'].includes(id))) {
         for (const control of mix ? [power, mix] : [power]) {
           const address = k[control]
           assert.ok(address in m.defaults, id + ' ' + control)

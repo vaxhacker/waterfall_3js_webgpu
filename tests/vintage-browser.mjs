@@ -1,5 +1,7 @@
 import './background.mjs'
 import './vintage-listen.mjs'
+import { addEffect } from './rack-ui.mjs'
+import { eqPlusOrder, eqPlusGeometry } from './eq-plus.mjs'
 import { litStyles } from '../build/styles.mjs'
 import { designerWorker } from '../build/designer-worker.mjs'
 import { launchChrome } from './launch-chrome.mjs'
@@ -45,6 +47,8 @@ try {
   })
   await page.goto(pathToFileURL('.cache/Vintage.html').href)
   await page.addScriptTag({ content: bundle.outputFiles[0].text })
+  console.log('EQ+ order', await page.evaluate(eqPlusOrder))
+  console.log('EQ+ layout', await page.evaluate(eqPlusGeometry))
   // Keep sending audio after the pads go dark. With a short impulse a
   // disconnected mute control can pass simply because the echoes died.
   const taps = await page.evaluate(async () => {
@@ -509,22 +513,29 @@ try {
     ['Master', 'module'],
   ]) {
     await pick(track)
-    await button('Open vintage equalizers').click({ timeout: 5000 })
-    await select.selectOption(name)
-    await button('Try sound').click()
-    await page.keyboard.press('Escape')
+    assert.equal(await mixer.locator('strip-tone vintage-panel').count(), 0)
+    await addEffect(mixer, 'EQ+')
+    const panel = mixer.locator('rack-device[data-device="EQ+"] vintage-panel')
+    assert.equal(await panel.count(), 1)
+    await panel.getByRole('combobox', { name: 'EQ+ model' }).click()
+    assert.equal(await panel.locator('[role=option] svg polyline').count(), names.length)
+    await panel.locator('[role=option][data-id="' + name + '"]').click()
+    await panel.locator('.actions summary').click()
+    await panel.getByRole('button', { name: 'Try sound' }).click()
   }
   await pick('Drone')
-  await button('Open vintage equalizers').click()
-  assert.equal(await select.inputValue(), 'mid')
-  const stored = await mixer.evaluate((el) => Object.entries(el.base.vintageEQ).map(([k, v]) => [k, v.id, v.on]))
+  const inline = mixer.locator('rack-device[data-device="EQ+"]')
+  assert.equal(await inline.locator('face-picker.model').evaluate(el => el.value), 'mid')
+  await inline.getByRole('slider', { name: 'Position of EQ+' }).press('Home')
+  assert.deepEqual(await mixer.evaluate(el => el.base.effectChains.Drone), ['EQ+', 'EQ', 'Drive'])
+  const stored = await mixer.evaluate((el) => Object.entries(el.base.vintageFX)
+    .map(([k, row]) => [k, row['EQ+'].id, row['EQ+'].on]))
   assert.deepEqual(stored, [
     ['Drone', 'mid', true],
     ['TapeA', 'line', true],
     ['Master', 'module', true],
   ])
-  await page.keyboard.press('Escape')
-  assert.deepEqual(await mixer.evaluate((el) => Object.keys(window.resetMixer(el.base).vintageEQ)), ['Master'])
+  assert.deepEqual(await mixer.evaluate((el) => Object.keys(window.resetMixer(el.base).vintageFX)), ['Master'])
   await button('Vintage stage · Drive').click()
   await select.selectOption('classic')
   await button('Try sound').click()
@@ -582,11 +593,11 @@ try {
         v.values.spread,
         v.values.drive,
         v.values.oversample,
-        el.base.vintageEQ.Drone.id,
-        window.resetMixer(el.base).vintageFX,
+        el.base.vintageFX.Drone['EQ+'].id,
+        window.resetMixer(el.base).vintageFX.Drone,
       ]
     }),
-    ['classic', true, 43, 9, 4, 'mid', null],
+    ['classic', true, 43, 9, 4, 'mid', undefined],
   )
   await page.screenshot({ path: '.cache/mixer-vintage.png', fullPage: true })
   // The return stays open when both banks show the same rack. Give A
@@ -774,17 +785,17 @@ async function checkAllHosts(page) {
         const k = deviceKeys(track)
         const [power, wet] = deviceControls(name)
         const head = track === 'TapeA' && name === 'Tape'
-        const bypass = head ? 'audioTapeAHeadBypass' : k[power]
+        const bypass = head ? 'audioTapeAHeadBypass' : power && k[power]
         const mix = wet && !head && k[wet]
         const base = {
           ...audioDefaults,
           ...insertDefaults,
-          [bypass]: 0,
+          ...(bypass ? { [bypass]: 0 } : {}),
           [k.audioPeakCeiling]: -18,
           effectChains: { [track]: [name] },
         }
         if (mix) base[mix] = 55
-        const cases = [{}, { [bypass]: 1 }]
+        const cases = [{}, bypass ? { [bypass]: 1 } : {}]
         if (mix) cases.push({ [mix]: 0 })
         const limiter = name === 'Peak'
         const channels = 4 * cases.length + (limiter ? 2 : 0)
@@ -792,22 +803,23 @@ async function checkAllHosts(page) {
         const collect = ctx.createChannelMerger(channels)
         collect.connect(ctx.destination)
         const racks = []
-        function path(input, settings, fitted) {
+        function path(input, settings, fitted, on = true) {
           const src = ctx.createBufferSource()
           src.buffer = ctx.createBuffer(2, length, rate)
           for (const [i, wave] of input.entries()) src.buffer.getChannelData(i).set(wave)
           const split = ctx.createChannelSplitter(2)
           for (let i = 0; i < 2; i++) split.connect(collect, i, 2 * racks.length + i)
           const rack = createInsert(track, src, split)
-          const s = { ...base, ...settings, vintageFX: fitted ? { [track]: { [name]: v } } : null }
+          const circuit = on ? v : { ...v, on: false }
+          const s = { ...base, ...settings, vintageFX: fitted ? { [track]: { [name]: circuit } } : null }
           if (track === 'Master') rack.updateMaster(s, [name])
           else rack.update(s)
           racks.push(rack)
           src.start()
         }
-        for (const patch of cases) {
+        for (const [i, patch] of cases.entries()) {
           path(signal, patch, false)
-          path(signal, patch, true)
+          path(signal, patch, true, name !== 'EQ+' || i === 0)
         }
         // Peak must see the board's output so its ceiling still holds.
         if (limiter) path(process(signal), {}, false)

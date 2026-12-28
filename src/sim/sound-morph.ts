@@ -108,6 +108,7 @@ function crossesFader(order: readonly RackEffect[], s: SoundScene, worklets: boo
   let common = false
   for (const name of order) {
     if (name === 'Glue') common ||= worklets && s.audioGlueBypass < 0.5 && s.audioGlueMix > 0
+    else if (name === 'EQ+') common ||= worklets && !s.vintageEQ?.Master && !!s.vintageFX?.Master?.['EQ+']?.on
     else if (name === 'Converter') common ||= worklets && s.audioConverterBypass < 0.5 && s.audioConverterMix > 0
     else if (name === 'BLKH0LE') common ||= worklets && (s.audioFxMasterHoleBypass ?? 0) < .5 &&
       (s.audioFxMasterHoleMix ?? blkhole.defaults.audioHoleMix) > 0

@@ -4,7 +4,11 @@
 
 The 1.18 **Passive** switch is a curve recipe. The later **Program, Broadcast, Cinema and Air Coil** designs capture a real property of an isolated coil circuit. None of the eight Tone choices solves a shared, loaded network. Keep them for scene recall. **EQ+** adds four original passive filter circuits and nine console or bus designs. Only the four raw filter networks are passive. Recovery gain, output trim and color are separate stages.
 
-To hear the difference, open Mixer, select a channel and open **EQ+** next to **Tone**. Use **Try sound** to load the selected example and switch it in. The path is Tone → EQ+ → movable rack. Bypassing Tone leaves EQ+ in place. Each source, both returns and Master have their own choice. Use Remove to clear the slot. In older scenes the slot starts empty.
+Select a source, return or Master in Mixer. Choose **Add effect → EQ+**. Each strip can have one EQ+ alongside the regular Equalizer. Use the model menu to pick a circuit. Each picture shows its example response. Open **Compare, reset & tips → Try sound** to hear that example. The graph and knobs always show your current settings.
+
+![Spillway in the Drone rack with its example settings](panels/eq-plus-rack/after-desktop.jpg)
+
+Drag the EQ+ header above Tape to shape the sound going into the tape. Move it below Tape to shape the result. Bypassing Tone leaves EQ+ in place. The rack’s minus button removes EQ+ and keeps its tuning for reinsertion. A saved strip EQ+ appears first and stays on its original signal path until you move or remove it.
 
 ### Three listening passes
 
@@ -94,7 +98,7 @@ The largest discrepancy is deep in the stopband of Line 600's 4 kHz low-pass. At
 
 New EQ+ units start in **Circuit**. Open **Electronics** under the amplifier to vary bias, magnetic behavior on iron-equipped units, component age and left/right spread. Start with spread at zero for exact tracking. Store A, raise Drive, listen for the second strike after a loud hit, then try the same knobs in Clean. Compare with Output adjusted to the same perceived level. A passive test needs Clean, Raw, Output at 0 dB and RMS matching off.
 
-Inside a movable effect open **Vintage**. The initial choice is Velvet with neutral bands. Switch it in for a small change or choose a different model. **Try sound** loads the model's full example. EQ+ and each rack effect have separate choices. The effect stage follows the device's mix output, except Peak where it precedes the ceiling. It switches out on host bypass, zero wet mix or removal. It colors the whole device output at nonzero mix. Removing a device retains its tuning for reinsertion. Remove inside the vintage editor clears just its board. Empty slots cost no audio processors. A first placement uses the existing rack crossfade. Edits crossfade filter states over 16 ms. A circuit change can reset the new stage's magnetic and supply memory.
+Inside another movable effect open **Vintage**. The initial choice is Velvet with neutral bands. Switch it in for a small change or choose a different model. **Try sound** loads the model's full example. EQ+ and each rack effect have separate choices. The effect stage follows the device's mix output, except Peak where it precedes the ceiling. It switches out on host bypass, zero wet mix or removal. It colors the whole device output at nonzero mix. Removing a device retains its tuning for reinsertion. Remove inside the vintage editor clears just its board. Empty slots cost no audio processors. A first placement uses the existing rack crossfade. Edits crossfade filter states over 16 ms. A circuit change can reset the new stage's magnetic and supply memory.
 
 The models use four amplifier families with separate parameters for each unit. They use half-band interpolation and decimation. **Oversample** in Electronics runs the complete Circuit signal path at 2× by default or at 4×. Higher resolution can help a bright, driven strip and takes about twice as much processing. Switching rates also changes the nominal treble response and phase. These are normalized signal models. Manufacturing variation is deterministic. The bias, age, coil and headroom scales are design choices.
 

@@ -38,6 +38,6 @@ The Tone selector keeps four original curves, including Passive’s coupled shel
 
 The bells use a loaded series RLC branch and reciprocal makeup for boost. The shelves are approximations. The models are original designs, with no claim to reproduce a measured unit or its distortion. The preview uses the same transfer functions as playback. The knobs retain the requested value between models. The chart shows the effective switched settings.
 
-Open **EQ+** beside Tone to use [the vintage equalizers](VINTAGE-EQ.md). Four of them solve interacting passive networks with adjustable source and load. Tone and EQ+ have independent bypasses.
+Choose **Add effect → EQ+** to use [the vintage equalizers](VINTAGE-EQ.md). Four of them solve interacting passive networks with adjustable source and load. Tone and EQ+ have independent bypasses.
 
 Design references include [PSP NobleQ](https://www.pspaudioware.com/products/psp-nobleq) for offset shelves and [Waves on the RS56](https://www.waves.com/behind-the-rs56-passive-equalizer) for stepped frequencies and gain.

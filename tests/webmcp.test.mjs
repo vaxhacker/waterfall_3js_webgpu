@@ -641,6 +641,15 @@ test('sound effects change their order, and a verse its words', async () => {
   assert.deepEqual((await use('order_effects', { track, effects: [canTake[2], canTake[0]] })).effects, [canTake[2], canTake[0]])
   assert.deepEqual((await use('order_effects', { track, effects: [] })).effects, [])
   assert.deepEqual(effectOrder(host.settings, 'Master'), tracks[0].effects)
+  const effects = ['EQ+', 'Tape', 'EQ']
+  assert.deepEqual((await use('order_effects', { track: 'Master', effects })).effects, effects)
+  const board = host.settings.vintageFX.Master['EQ+']
+  assert.ok(board.on && board.values)
+  host.settings = { ...host.settings, vintageEQ: { Master: board }, vintageFX: null, effectChains: { Master: ['Tape'] } }
+  assert.deepEqual((await use('read_effects'))[0].effects, ['EQ+', 'Tape'])
+  assert.deepEqual((await use('order_effects', { track: 'Master', effects: ['Tape', 'EQ+'] })).effects, ['Tape', 'EQ+'])
+  assert.equal(host.settings.vintageEQ, null)
+  assert.deepEqual(host.settings.vintageFX.Master['EQ+'], board)
   assert.match((await use('order_effects', { track, effects: ['EQ', 'EQ'] })).error, /at most once/)
   const { verse, words } = await use('read_verse')
   const edited = await use('edit_verse', { verse, repeat: [1], rest: [2], landing_word: words.length })
