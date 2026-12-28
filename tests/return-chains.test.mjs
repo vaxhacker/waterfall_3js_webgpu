@@ -91,10 +91,11 @@ test('local rooms keep their settings, LFO and detector across links, saves and 
   const s = {
     ...m.preset(0), effectChains: { Birds: ['Reverb'], TapeA: ['Reverb'], TapeB: ['Reverb'], Master: ['Reverb', 'Glue'] },
     ...m.localPatch('Birds', { ...m.areaPresets['Below the pool'], audioReverbMix: 76.5 }),
-    ...m.localPatch('TapeA', m.reverbPresets['Lake echo']),
+    ...m.localPatch('TapeA', { ...m.reverbPresets['Steel mist'], audioTankBlend: 66, audioTankSag: 42 }),
     ...m.localPatch('TapeB', { ...m.reverbPresets['Zero gravity'], audioReverbBypass: 1 }),
-    ...m.localPatch('Master', m.reverbPresets['Reverse hit']),
+    ...m.localPatch('Master', m.reverbPresets['Spring runoff']),
     audioArea: 0, audioRoom: 1, audioTail: 5.8, audioTapeBLevel: -60,
+    audioTankModel: 4, audioTankDecay: 2.8, audioTankDark: 18, audioTankMotion: 73, audioTankValve: 1,
   }
   assert.ok(m.needsArea(s))
   assert.equal(m.needsArea({ ...s, effectChains: {} }), false)
@@ -103,7 +104,8 @@ test('local rooms keep their settings, LFO and detector across links, saves and 
   const expected = m.areaResponse({ ...s, ...m.areaPresets['Below the pool'] })
   assert.deepEqual(room.taps, expected.taps)
   assert.notDeepEqual(room.taps, world.taps)
-  for (const [key, bit] of [['audioFxBirdsReverbMix', 16], ['audioFxMasterPredelay', 1]]) {
+  for (const [key, bit] of [['audioFxBirdsReverbMix', 16], ['audioFxMasterPredelay', 1],
+    ['audioFxTapeATankBlend', 16], ['audioTankDark', 16], ['audioFxMasterTankGrid', 1]]) {
     Object.assign(s, m.editMapping(s, { key, bit, amount: -0.24, lane: 3 }))
   }
   const camera = new m.CameraRig(), sim = new m.Simulation()
@@ -116,9 +118,12 @@ test('local rooms keep their settings, LFO and detector across links, saves and 
     assert.deepEqual(other.effectChains, s.effectChains)
     assert.deepEqual(other.routes, s.routes)
     assert.deepEqual(other.chainLanes, s.chainLanes)
-    for (const key of [...m.insertKeys, 'audioArea', 'audioTail', 'audioTapeBLevel']) assert.equal(other[key], s[key], key)
+    for (const key of [...m.insertKeys, ...Object.keys(m.reverbDefaults), 'audioTapeBLevel']) assert.equal(other[key], s[key], key)
     const live = m.modulate(other, 0, { value: 0, lane: () => 0.75 })
     assert.ok(live.audioFxBirdsReverbMix < s.audioFxBirdsReverbMix)
+    assert.ok(live.audioFxTapeATankBlend < s.audioFxTapeATankBlend)
+    assert.ok(live.audioTankDark < s.audioTankDark)
+    assert.equal(live.audioTankBlend, s.audioTankBlend)
     assert.equal(live.audioFxTapeAReverbMix, s.audioFxTapeAReverbMix)
   }
 })
@@ -419,4 +424,93 @@ test('vintage passive banks retain node order and model loaded coils and switche
   assert.equal(points('Cinema')[3].gain, 3.4)
   assert.ok(points('Program')[1].gain < 0)
   assert.equal(points('Air Coil')[4].hz, 14200)
+})
+
+test('landscape effects listen to the world on one source without starting instruments or replacing a chain', () => {
+  const programs = m.soundPrograms.filter(item => item.group === 'Landscape effects')
+  assert.equal(programs.length, 8)
+  const base = {
+    ...m.preset(0), routes: {}, routeAmounts: {}, routeRanges: {}, chainLanes: {}, macroMap: [],
+    effectChains: { Master: ['Glue', 'Tape'] }, audioLevel: 24, audioTempo: 117,
+  }
+  const seen = new Set()
+  for (const program of programs) {
+    const owners = new Set(Object.keys(program.patch).map(k => m.insertOwners.get(k)?.id))
+    assert.equal(owners.size, 1, program.name)
+    const [id] = owners
+    assert.ok(id && !seen.has(id))
+    seen.add(id)
+    const before = { ...base, effectChains: { ...base.effectChains, [id]: ['EQ', 'Gate'] } }
+    const s = { ...before, ...program.resolve(before) }
+    assert.ok(program.matches(s), program.name)
+    assert.deepEqual(s.effectChains.Master, base.effectChains.Master)
+    assert.deepEqual(s.effectChains[id].slice(0, 2), ['EQ', 'Gate'])
+    assert.ok(s.effectChains[id].length >= 3)
+    assert.equal(new Set(s.effectChains[id]).size, s.effectChains[id].length)
+    for (const key of Object.keys(program.patch)) {
+      assert.ok(s.effectChains[id].includes(m.insertOwners.get(key).device))
+      assert.equal(s[key], program.patch[key])
+    }
+    assert.equal(s.audioLevel, 24)
+    assert.equal(s.audioTempo, 117)
+    assert.equal(s.audioSynth, base.audioSynth)
+    assert.equal(s.audioBeat, base.audioBeat)
+    const quiet = m.modulate(s, 0, { value: 0, lane: () => 0 })
+    const full = m.modulate(s, 0, { value: 0, lane: () => 1 })
+    assert.equal(Object.keys(s.routes).length, 2)
+    for (const [key, mask] of Object.entries(s.routes)) {
+      const { min, max } = s.routeRanges[key][16]
+      const direction = s.routeAmounts[key][16]
+      assert.equal(mask, 16)
+      assert.equal(m.insertOwners.get(key).id, id)
+      near(quiet[key], direction > 0 ? min : max)
+      near(full[key], direction > 0 ? max : min)
+      near(quiet[key], s[key])
+    }
+    assert.equal(program.resolve(s).effectChains, undefined)
+    assert.deepEqual(program.resolve(s), {})
+    assert.equal(program.matches(m.validateSettings(s)), true)
+  }
+  assert.deepEqual(base.routes, {})
+  assert.deepEqual(base.effectChains, { Master: ['Glue', 'Tape'] })
+})
+
+test('landscape programs keep active, parked, linked and manually assigned controls', () => {
+  const wind = m.soundPrograms.find(p => p.name === 'Falls · Wind coast')
+  const gain = 'audioFxFallsFlightMix', cutoff = 'audioFxFallsFlightCutoff'
+  const s = { ...m.preset(0), [gain]: 28, [cutoff]: 5411,
+    routes: { [gain]: 17 }, chainLanes: { [gain]: 7, [cutoff]: 14 },
+    routeAmounts: { [gain]: { 16: -.2 } }, routeRanges: { [cutoff]: { 16: { min: 410, max: 6700, scale: .3, curve: 2 } } },
+  }
+  const next = { ...s, ...wind.resolve(s) }
+  assert.equal(next[gain], 28)
+  assert.equal(next[cutoff], 5411)
+  assert.equal(next.routes, s.routes)
+  assert.equal(next.chainLanes, s.chainLanes)
+  assert.equal(next.routeAmounts, s.routeAmounts)
+  assert.equal(next.routeRanges, s.routeRanges)
+  assert.ok(!wind.matches(next))
+  const source = 'audioFxFallsFlightDrive', end = 'audioFxFallsFlightDepth'
+  const linked = { ...s, octopus: { ...s.octopus, source, targets: [{ key: end }] },
+    macroMap: [{ targets: [{ key: 'audioFxFallsFlightGrid' }] }] }
+  const apply = wind.resolve(linked)
+  for (const key of [source, end, 'audioFxFallsFlightGrid']) assert.ok(!Object.hasOwn(apply, key))
+})
+
+test('eight landscape effects travel together in a named scene, a link and an A/B slot', async () => {
+  const programs = m.soundPrograms.filter(p => p.group === 'Landscape effects')
+  let s = { ...m.preset(0), routes: {}, routeAmounts: {}, routeRanges: {}, chainLanes: {}, effectChains: {} }
+  for (const program of programs) s = { ...s, ...program.resolve(s) }
+  const rig = new m.CameraRig(), sim = new m.Simulation()
+  const saved = m.sceneJSON(s, rig, sim, 0)
+  const address = await m.shareURL(saved, 'https://example.org/')
+  const slots = new m.Crossfader({ index: 0, settings: s })
+  for (const copy of [m.restoreScene(saved, rig, sim).settings,
+    m.restoreScene(await m.readShare(new URL(address).hash), rig, sim).settings,
+    m.Crossfader.restore(slots.serialize()).slot('A').settings]) {
+    assert.deepEqual(copy.effectChains, s.effectChains)
+    assert.equal(Object.keys(copy.chainLanes).length, 16)
+    assert.deepEqual(copy.routeRanges, s.routeRanges)
+    for (const item of programs) assert.ok(item.matches(copy), item.name)
+  }
 })

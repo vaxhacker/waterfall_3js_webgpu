@@ -80,8 +80,9 @@ export async function checkReverbInsert(page) {
       }
       return { ctx, library, strike }
     }
-    async function render(patch = {}, edit = [], length = edit.length ? 1.1 : 0.55) {
+    async function render(patch = {}, edit = [], length = edit.length ? 1.1 : 0.55, unavailable = false) {
       const { ctx, library, strike } = bench(length)
+      if (unavailable) Object.defineProperty(ctx, 'audioWorklet', { value: undefined })
       const nodes = audioNodes(ctx)
       const sum = nodes.gain(1)
       sum.connect(ctx.destination)
@@ -166,6 +167,38 @@ export async function checkReverbInsert(page) {
       for (const ear of [0, 1]) comparisons.push([error(actual[ear], fixed[ear]), peak(fixed[ear])])
       digital.push([room.audioRoom, onset(actual[0]), peak(actual[0])])
     }
+    // Compare each real vintage processor in an insert and in the full
+    // wet Return B. Loading no impulse at 100% tank is important on phones.
+    const vintage = []
+    for (const name of ['Hall at dusk', 'Steel mist', 'Spring runoff', 'Flash flood']) {
+      const room = reverbPresets[name]
+      const before = created
+      const actual = await render(localPatch('Birds', { ...room, audioReverbMix: 100 }))
+      const fixed = await render({ ...send('TapeB'), ...room, effectChains: off, audioReturnReverbBypass: 0 })
+      for (const ear of [0, 1]) comparisons.push([error(actual[ear], fixed[ear]), peak(fixed[ear])])
+      vintage.push([room.audioTankModel, onset(actual[0]), peak(actual[0]), created - before])
+    }
+    const noTank = localPatch('Birds', { audioTankModel: 0 })
+    const space = blend => localPatch('Birds', { audioTankModel: 1, audioTankBlend: blend })
+    const [digitalOnly] = await render(space(100))
+    const [impulseOnly] = await render(space(0))
+    const [combined] = await render(space(50))
+    const [unsupported] = await render(space(100), [], .55, true)
+    const tankMix = error(full, impulseOnly) + error(full, unsupported) +
+      error(combined, digitalOnly.map((v, i) => Math.SQRT1_2 * (v + full[i])))
+    const [liveEdit] = await render(space(100), [
+      [.18, localPatch('Birds', { audioTankDark: 58 })],
+      [.20, localPatch('Birds', { audioTankMotion: 90 })],
+    ])
+    const changed = peak(liveEdit.subarray(.22 * rate))
+    const [switches] = await render(space(100), [
+      [.235, localPatch('Birds', { audioTankModel: 2 })],
+      [.25, localPatch('Birds', { audioTankModel: 3 })],
+      [.265, localPatch('Birds', { audioTankModel: 4 })],
+      [.29, noTank], [.32, space(45)], [.45, noTank],
+    ])
+    const switched = [peak(switches), peak(switches.subarray(.9 * rate))]
+
     const tails = []
     for (const [stop, resume] of [
       [{ audioFxBirdsReverbBypass: 1 }, { audioFxBirdsReverbBypass: 0 }],
@@ -301,13 +334,29 @@ export async function checkReverbInsert(page) {
       engine.close()
       return pcm.getChannelData(0)
     }
+    // Valve drive and spring feedback stay at reference level when the
+    // fader in front of Master changes. Use an exact half-dB grid point.
+    async function spring(level) {
+      const { ctx, library, strike } = bench()
+      const input = ctx.createGain()
+      const unit = createInsert('Master', input, ctx.destination, undefined, undefined, library)
+      const patch = { ...reverbPresets['Spring runoff'], audioTankGrid: 28, audioReverbMix: 100 }
+      unit.updateMaster({ ...base, ...localPatch('Master', patch) }, verb, false, undefined, level)
+      strike(input, level, -.5 * level)
+      await unit.ready
+      const pcm = await ctx.startRendering()
+      unit.close()
+      return pcm.getChannelData(0).map(v => v / level)
+    }
+    const control = await spring(1), quiet = await spring(10 ** (-12 / 20))
+    const reference = [peak(control), error(control, quiet)]
     const open = await master(verb)
     const trimmed = await master(['Reverb', 'EQ'])
     const skipped = await master(verb, 1)
     const paused = await master(verb, 0, true)
     delete window.reverbTest
     return {
-      renders, created, active: live.size, idle, sameRoom, comparisons, digital, history, allocations, tails, moved, stale,
+      reference, vintage, tankMix, switched, changed, renders, created, active: live.size, idle, sameRoom, comparisons, digital, history, allocations, tails, moved, stale,
       silence: peak(muted) + peak(empty) + peak(leak) + peak(retiredRoom),
       transparent: error(dry, bypass) + error(dry, zero),
       blend: error(mix, full.map((v, i) => 0.35 * v + 0.65 * dry[i])),
@@ -320,8 +369,13 @@ export async function checkReverbInsert(page) {
   console.log('Reverb insert renders', report)
   assert.equal(report.active + report.idle + report.stale, 0)
   assert.equal(report.sameRoom, 1)
+  assert.ok(report.reference[0] > .001 && report.reference[1] < .00001, 'stable drive at −12 dB')
   assert.deepEqual(report.digital.map(([id]) => id), [11, 12, 13, 14])
   assert.equal(new Set(report.digital.map(([, start]) => start)).size, 4)
+  assert.deepEqual(report.vintage.map(([id]) => id), [1, 2, 3, 4])
+  assert.ok(report.vintage.every(([, at, peak, count]) => at > 0 && peak > .0001 && count === 4), 'two oscillators per tank, no convolver')
+  assert.ok(report.tankMix < 1e-6 && report.changed > .00001, 'blend, module fallback and retained live signal')
+  assert.ok(report.switched[0] > .0001 && report.switched[0] < 1 && report.switched[1] < 1e-6)
   assert.equal(report.transparent + report.silence, 0)
   assert.ok(report.blend + report.returns < 1e-6)
   for (const [diff, peak] of [...report.comparisons, ...report.history]) assert.ok(diff < 1e-6 && peak > 0.0001)

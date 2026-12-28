@@ -6,7 +6,7 @@ import { afterFade, glideLead, peakReader } from './audio-nodes'
 import { atAudioTime, immediate, mixTiming, type MixTiming } from './audio-timing'
 import type { MonitoredVoice, VoiceId } from './voice'
 import type { EQScope, EQSolo } from './equalizer'
-import { channelIds, deviceKeys, insertKeys, insertReverbDefaults, isInsert, type ChannelId } from './insert-design'
+import { channelIds, deviceKeys, insertKeys, insertReverbDefaults, isInsert, type ChannelId, type TrackId } from './insert-design'
 import { createInsert, followEQ, sameOrder } from './insert'
 import { blkhole } from './blkhole-design'
 import { dub, comb } from './space-design'
@@ -443,6 +443,10 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
   readonly tapeMeter = (id: TapeId) => {
     if (this.quiet) return
     return (id === 'Tape' ? this.fade.master.tape : undefined) ?? this.lead?.tapeMeter(id)
+  }
+  readonly roomValves = (id?: TrackId) => {
+    if (this.quiet) return
+    return (id === 'Master' ? this.fade.master.roomValves : undefined) ?? this.lead?.roomValves(id)
   }
   readonly tapMeter = () => this.quiet ? undefined : this.lead?.tapMeter()
   /** Read one physical deck even when the other owns the picture. A MIX

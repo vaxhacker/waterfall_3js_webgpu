@@ -1,3 +1,4 @@
+import { tapeSaturation, tapeBias, tapeStock } from './coating-design'
 import { toneFields, toneInitial, toneKeys, type ToneField } from './strip-eq'
 import { valveBias, valveSag } from './valve-design'
 import { defineDials } from './dials'
@@ -18,10 +19,9 @@ export const tapeStation = {
     'Choose the circuit after the playback head. Original keeps the old tube curve. Raise Tube post above zero to hear it.'],
   ValveBias: valveBias,
   ValveSag: valveSag,
-  Stock: [0, 'Tape stock', 0, 2, 1, '',
-    'Choose the original response or a hysteresis model. Ferric bends sooner. High output leaves more room for peaks. Raise Saturation to hear the coating.'],
+  Stock: tapeStock,
 } as const
-export const tapeStocks = ['Original', 'Ferric', 'High output'] as const
+export { tapeStocks } from './coating-design'
 const head = {
   Speed: [
     15,
@@ -41,24 +41,8 @@ const head = {
     'dB',
     'Drive the input valve before recording. Adds even harmonics to the signal reaching the tape. Zero bypasses the valve.',
   ],
-  Saturation: [
-    28,
-    'Saturation',
-    0,
-    100,
-    0.1,
-    '%',
-    'Round loud transients with magnetic saturation. Push higher for distortion. Zero keeps the recording stage linear.',
-  ],
-  Bias: [
-    0,
-    'Bias',
-    -100,
-    100,
-    0.1,
-    '%',
-    'Lower bias for grain and brighter edges. Higher bias softens the top end and cleans up low levels.',
-  ],
+  Saturation: tapeSaturation,
+  Bias: tapeBias,
   Bump: [
     1.4,
     'Head bump',
@@ -215,6 +199,7 @@ export const tape = defineDials({
 export type TapeDesign = typeof tape.defaults
 export type TapeKey = keyof TapeDesign
 export type TapeHead = Record<keyof typeof head, number>
+export const tapeHeadDials = head
 export const headDials = defineDials(head)
 export const headKeys = Object.keys(head) as (keyof TapeHead)[]
 export const tapeKeys = Object.keys(tape.defaults) as TapeKey[]

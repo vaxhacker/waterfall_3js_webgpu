@@ -23,6 +23,7 @@ async function load(added) {
       resolveDir: process.cwd(),
       contents: `
         export { settingGroups } from './src/sim/setting-groups'
+        export { studioAdditions, withStudioEffects } from './src/sim/studio-additions'
         export { controls, defaults, preset, presets, settingNames } from './src/sim/settings'
         export { laterDefaults } from './src/sim/later-settings'
         export { presetPatch, randomScene, restorePatch, validateSettings } from './src/sim/config'
@@ -70,6 +71,33 @@ test('every group reaches the lists that are built from it', () => {
       assert.ok(m.advice[key], `${key} has no help`)
       assert.ok(m.lockGroups[group.lock].includes(key), `${key} is not in ${group.lock}`)
     }
+})
+
+test('later studio inserts preserve the first rack, both board banks, and gorge addresses', () => {
+  const rack = { defaults: { audioFxMasterFlightStep16: 75 } }
+  const boards = { defaults: { audioReturnEchoLoopTone: 0, vintageEQ: null, vintageFX: null } }
+  const gorge = { defaults: { bridgeRise: 100, bridgeModel: 'Concrete arch' } }
+  const effects = { defaults: { audioFxFallsWarmKnee: 24 } }
+  const next = { defaults: { trialReeds: 0 } }
+  for (const previous of [[rack], [rack, boards], [rack, gorge], [rack, boards, gorge]]) {
+    const result = m.withStudioEffects([...previous, next], rack.defaults, effects)
+    assert.deepEqual(result, [...previous, effects, next])
+  }
+  const keys = [...m.studioAdditions.keys()]
+  const split = keys.indexOf('audioFxFallsWarmKnee')
+  assert.equal(split, 1848)
+  assert.equal(keys[split - 1], 'audioFxMasterFlightStep16')
+  for (const order of [m.settingNames, Object.keys(m.controls)]) {
+    const start = order.indexOf(keys[0]), after = order.indexOf(keys[split])
+    assert.ok(start > 0 && after >= start + split)
+    assert.deepEqual(order.slice(start, start + split), keys.slice(0, split))
+    assert.deepEqual(order.slice(after, after + keys.length - split), keys.slice(split))
+    for (const field of ['audioReturnEchoLoopTone', 'vintageEQ', 'vintageFX', 'bridgeRise', 'ledgeScale', 'bridgeModel']) {
+      const at = order.indexOf(field)
+      if (at >= 0) assert.ok(at >= start + split && at < after, field)
+    }
+    assert.ok(after + keys.length - split <= order.indexOf('trialReeds'))
+  }
 })
 
 test('a new group goes last, with its sliders and choices', () => {

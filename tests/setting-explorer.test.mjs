@@ -23,6 +23,8 @@ const { outputFiles } = await build({
       export { macroKeys } from './src/sim/macro-dials'
       export { availableEffects } from './src/sim/effect-chains'
       export { channelIds, deviceKeys } from './src/sim/insert-design'
+      export { studioOptions, studioValue } from './src/ui/studio-options'
+      export { describeChanges, valueText } from './src/ui/setting-changes'
       export { missingInsert, searchRows } from './src/ui/setting-availability'
       export { editRack } from './src/sim/rack-edit'
       export { resetScene, resetSetting, sceneChanges, structureChanges } from './src/sim/scene-changes'
@@ -265,6 +267,48 @@ test('a jump to Turbulence goes to the app that owns it', () => {
     assert.equal(m.inspectorPath('turbulence', riverLinked, riverEnabled), home.id)
   }
   assert.equal(m.inspectorPath('riverSpeed', true, false), 'Apps › Upstream River')
+})
+
+test('rack and Explorer use the same menu on every source, return and Master', () => {
+  const mapped = Object.keys(m.controls).filter(key => m.studioOptions(key))
+  for (const key of mapped) {
+    const list = m.studioOptions(key)
+    assert.deepEqual(m.controls[key].slice(1, 4), [0, list.length - 1, 1], key)
+    assert.equal(new Set(list).size, list.length, key)
+    for (const [i, label] of list.entries()) {
+      assert.equal(m.studioValue(key, i), label, key)
+      assert.equal(m.valueText(key, i), label, key)
+    }
+    assert.equal(m.studioValue(key, .5), undefined)
+    assert.equal(m.studioValue(key, list.length), undefined)
+  }
+  const expected = {
+    audioVentLength: '4 bars', audioEchoClock: '1/16',
+    audioFlightBank: 'Studio', audioFlightValve: '12AX7', audioFlightLeft: '1/8 triplet', audioFlightRight: '1/8 triplet',
+    audioConverterValve: '12AX7', audioConverterSockets: 'After', audioTankValve: '12AX7', audioTankModel: 'Clock hall',
+    audioWarmValve: '12AX7', audioWarmStock: 'Ferric', audioTapeStock: 'Ferric', audioTapeRecordValve: '12AX7',
+    audioTapePlayValve: '12AX7', audioEchoStock: 'Ferric', audioEchoRecordValve: '12AX7',
+    audioEchoPlayValve: '12AX7', audioEchoCoils: 'Three springs',
+  }
+  for (const id of [...m.channelIds, 'Master']) {
+    const keys = m.deviceKeys(id)
+    for (const [field, label] of Object.entries(expected)) {
+      assert.equal(m.studioOptions(keys[field])?.[1], label, keys[field])
+    }
+    assert.equal(m.studioOptions(keys.audioWarmGrid), undefined)
+  }
+  for (const prefix of ['audioTape', 'audioTapeA', 'audioTapeB']) {
+    assert.equal(m.studioValue(prefix + 'RecordValve', 2), '12AU7')
+    assert.equal(m.studioValue(prefix + 'Stock', 2), 'High output')
+  }
+  assert.equal(m.studioValue('audioTankModel', 2), 'Steel plate')
+  assert.equal(m.studioValue('audioReturnEchoGrid', 1), '1/16 T')
+  assert.equal(m.studioValue('audioScriptureLeftNote', 4), '1/8 dotted')
+  assert.equal(m.studioValue('audioScriptureRightNote', 5), '1/4')
+  const key = m.deviceKeys('Falls').audioEchoPlayValve
+  const change = m.describeChanges(defaults, { ...defaults, [key]: 2 }, [key]).get(key)
+  assert.equal(change.was, 'Original')
+  assert.equal(change.now, '12AU7')
 })
 
 test('a branch keeps its rows until its settings change', () => {

@@ -26,7 +26,7 @@ export { createStudio, grainPitch, grainShape, joinLoop } from './sound-studio'
 export type RackAudio = Pick<FallsAudio,
   'readTick' | 'readStep' | 'readVoice' | 'playVoice' | 'beginVoice' |
   'holdGrain' | 'grainMeter' | 'readField' | 'meterLevels' | 'clearTail' |
-  'insert' | 'tapeMeter' | 'tapMeter' | 'ping' | 'hole' | 'glue' | 'eqScope' |
+  'insert' | 'tapeMeter' | 'tapMeter' | 'roomValves' | 'ping' | 'hole' | 'glue' | 'eqScope' |
   'sampleRate' | 'limiter' | 'converter' | 'vent' | 'flight' | 'warmth' | 'gate' | 'resonator' | 'dub'> & {
     /** A scoped deck can see a different scene and listener from the main view. */
     readonly area?: AreaResponse | undefined
@@ -84,6 +84,7 @@ export class FallsAudio {
       ping: test => test.track === 'Master' ? this.ping(test) : !!deck()?.ping(test),
       tapeMeter: id => id === 'Tape' ? this.tapeMeter(id) : deck()?.tapeMeter(id),
       tapMeter: () => deck()?.tapMeter(),
+      roomValves: id => id === 'Master' ? this.roomValves(id) : deck()?.roomValves(id),
       readTick: () => deck()?.readTick(),
       readStep: () => deck()?.readStep() ?? -1,
       readVoice: id => deck()?.readVoice(id),
@@ -112,6 +113,7 @@ export class FallsAudio {
   readonly clearTail = (end?: 'from' | 'to') => this.studio?.clearTail(end)
   readonly readField = () => this.state === 'running' ? this.studio?.readField() : undefined
   readonly tapeMeter = (id: TapeId) => this.state === 'running' ? this.studio?.tapeMeter(id) : undefined
+  readonly roomValves = (id?: TrackId) => this.state === 'running' ? this.studio?.roomValves(id) : undefined
   readonly tapMeter = () => this.state === 'running' ? this.studio?.tapMeter() : undefined
   deckLevels(mix: Crossfader, side: Side, contribution: boolean, ...args: Parameters<MeterReader>) {
     return this.state === 'running' && this.studio ? this.studio.deckLevels(mix, side, contribution, ...args) : noSignal

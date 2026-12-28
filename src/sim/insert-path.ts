@@ -14,10 +14,11 @@ import { converter, converterKeys, type ConverterDesign } from './converter-desi
 import type { EffectChains, RackEffect } from './effect-chains'
 import type { AreaResponse } from './environmental-acoustics'
 import { dubInsert, combInsert } from './space-insert'
+import { echoReel } from './echo-reel-design'
 import { dub as roomDub, echo, comb, spaceFields, type SpaceKey } from './space-design'
 import { fumarole, ventFields, type VentKey } from './fumarole-design'
 import { fumaroleInsert } from './fumarole'
-import { audiowarmer, warmFields, type WarmKey } from './audiowarmer-design'
+import { audiowarmer, warmFields, type WarmKey } from './audiowarmer-catalog'
 import { audiowarmerInsert } from './audiowarmer'
 import { gate, gateFields, type GateKey } from './gate-design'
 import { colorInsert } from './color-insert'
@@ -328,11 +329,11 @@ export function insertPath(
   const readConverter = sampler && reader(converterKeys, converter.defaults, keys)
   const readHole = hole && reader(holeFields, blkhole.defaults, keys)
   const readComb = resonator && reader(spaceFields.Comb, { ...comb.defaults, loudness: 1 }, keys)
-  const readDub = dub && reader(spaceFields.SPACEDUB, { ...roomDub.defaults, ...echo.defaults, audioTempo: 96, loudness: 1 }, keys)
+  const readDub = dub && reader(spaceFields.SPACEDUB, { ...roomDub.defaults, ...echo.defaults, ...echoReel.defaults, audioTempo: 96, loudness: 1 }, keys)
   const readVent = vent && reader(ventFields, { ...fumarole.defaults, audioTempo: 96, loudness: 1 }, keys)
   const readWarmth = warmth && reader(warmFields, { ...audiowarmer.defaults, loudness: 1 }, keys)
   const readGate = door && reader(gateFields, { ...gate.defaults, loudness: 1 }, keys)
-  const readReverb = reverb && reader(reverbFields, { ...insertReverbDefaults, audioTempo: 96 }, keys)
+  const readReverb = reverb && reader(reverbFields, { ...insertReverbDefaults, audioTempo: 96, loudness: 1 }, keys)
   const tapeBypass = aux ? (id === 'TapeA' ? 'audioTapeAHeadBypass' : 'audioTapeBHeadBypass') : keys.audioTapeBypass
   let first = true
   let parallel = false
@@ -486,6 +487,7 @@ export function insertPath(
     }
     if (reverb && readReverb) {
       const frame = readReverb(s)
+      frame.loudness = stepped(loudness)
       frame.audioTempo = s.audioTempo ?? 96
       reverbOn = reverb.update(frame, open, area)
     }

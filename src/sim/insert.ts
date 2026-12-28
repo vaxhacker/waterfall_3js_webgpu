@@ -303,7 +303,8 @@ export function createInsert(
     get flight() { return active?.colors.find(stage => stage.name === 'TURBULENCE')?.unit },
     get warmth() { return active?.warmth },
     get gate() { return active?.gate },
-    get converter() { return active?.sampler?.meter },
+    get converter() { return active?.sampler?.readMeter() },
+    get roomValves() { return active?.reverb?.valves },
     get seconds() { return (active?.compressor?.seconds ?? 0) + (active?.sampler?.seconds ?? 0) },
     get ready() {
       return Promise.all([...(active?.boards.map(b => b.unit.ready) ?? []), active?.tone?.ready, active?.compressor?.ready, active?.deck?.ready, active?.sampler?.ready, active?.reverb?.ready, active?.hole?.ready, active?.resonator?.ready, active?.dub?.ready, active?.vent?.ready, active?.warmth?.ready, active?.gate?.ready, ...(active?.colors.map(stage => stage.unit.ready) ?? [])])

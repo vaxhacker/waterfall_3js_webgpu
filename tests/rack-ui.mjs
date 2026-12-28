@@ -191,6 +191,36 @@ export async function checkSpaceInserts(mixer) {
   await bank.dispose()
 }
 
+async function checkUsedRoutes(mixer) {
+  const button = mixer.getByRole('button', { name: 'Used routes only · Master', exact: true })
+  const panel = mixer.locator('rack-device[data-device=Converter] converter-device')
+  const row = name => panel.getByRole('button', { name: `LFO B · ${name}`, exact: true })
+  assert.equal(await button.getAttribute('aria-pressed'), 'false')
+  await row('Bits').waitFor()
+  await row('Rate').waitFor()
+  const initial = await mixer.evaluateHandle(el => el.settings)
+  try {
+    await button.press('Space')
+    assert.equal(await button.getAttribute('aria-pressed'), 'true')
+    assert.equal(await row('Bits').count(), 0)
+    assert.equal(await row('Rate').count(), 0)
+    assert.ok(await panel.getByRole('slider', { name: 'Bits', exact: true }).isVisible())
+    assert.ok(await mixer.evaluate((el, saved) => el.settings === saved, initial), 'view never edits the scene')
+    await mixer.evaluate(el => {
+      el.settings = el.base = { ...el.settings, routes: { ...el.settings.routes, audioConverterBits: 2 } }
+    })
+    await row('Bits').waitFor()
+    assert.equal(await row('Bits').getAttribute('aria-pressed'), 'true')
+    assert.equal(await row('Rate').count(), 0)
+    await button.click()
+    await row('Rate').waitFor()
+    assert.equal(await row('Bits').getAttribute('aria-pressed'), 'true')
+  } finally {
+    await mixer.evaluate((el, saved) => { el.settings = el.base = saved }, initial)
+    await initial.dispose()
+  }
+}
+
 export async function checkRack(page) {
   await page.evaluate(() => {
     const { defaults } = window.model
@@ -437,6 +467,7 @@ export async function checkRack(page) {
     await mixer.getByRole('button', { name: 'Remove BLKH0LE', exact: true }).click()
     await add('EQ')
     await add('Converter')
+    await checkUsedRoutes(mixer)
     assert.deepEqual(await order(), ['Dry', 'EQ', 'Converter', 'Limiter'])
     await checkRoom('Master')
     assert.deepEqual(await order(), ['Dry', 'EQ', 'Converter', 'Reverb', 'Limiter'])
@@ -463,6 +494,12 @@ export async function checkRack(page) {
     await strip('Falls').locator('.owner').click()
     assert.deepEqual(await order(), ['Source', 'EQ', 'Tape'])
     await page.screenshot({ path: '.cache/strip-chain.png' })
+    const view = host => host.getByRole('button', { name: 'Used routes only · Falls', exact: true })
+    await view(mixer).click()
+    await strip('Master').locator('.owner').click()
+    assert.equal(await mixer.locator('.used-routes').getAttribute('aria-pressed'), 'false')
+    await strip('Falls').locator('.owner').click()
+    assert.equal(await view(mixer).getAttribute('aria-pressed'), 'true')
     const levels = () => mixer.evaluate(({ base: s }) => [s.audioRoar, s.audioSpray, s.audioDrops])
     const original = await levels()
     await mixer.locator('.editor mix-strip[horizontal]').getByRole('switch', { name: 'Falls source' }).click()
@@ -495,6 +532,7 @@ export async function checkRack(page) {
       el.lastElementChild.style.display = 'block'
       el.lastElementChild.hidden = false
     })
+    assert.equal(await view(app).getAttribute('aria-pressed'), 'false', 'a separate view of Falls starts with all routes')
     const fold = app.getByRole('button', { name: /Falls · Channel/ })
     const bar = app.locator('mix-strip')
     await bar.locator('[data-setting=audioMixFallsPan]').press('ArrowUp')
@@ -519,6 +557,12 @@ export async function checkRack(page) {
     for (const width of [1024, 390, 320]) {
       await page.setViewportSize({ width, height: 830 })
       await bar.evaluate((el) => el.scrollIntoView({ block: 'center' }))
+      const controlsFit = await app.locator('.channel-heading').evaluate(el => {
+        const rects = [...el.querySelectorAll('button, stereo-meter, rack-add')].map(node => node.getBoundingClientRect())
+        return el.scrollWidth <= el.clientWidth + 1 && rects.every((a, i) => rects.slice(i + 1).every(b =>
+          a.right <= b.left || a.left >= b.right || a.bottom <= b.top || a.top >= b.bottom))
+      })
+      assert.ok(controlsFit, `Channel header fits at ${width}`)
       const diff = await bar.evaluate((el) => el.scrollWidth - el.clientWidth)
       assert.ok(diff <= 2, `Horizontal strip overflow ${diff} at ${width}`)
       await bench.evaluate((el) => {

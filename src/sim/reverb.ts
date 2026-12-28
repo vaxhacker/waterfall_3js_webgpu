@@ -1,3 +1,4 @@
+import { roomResponses } from './vintage-room'
 import type { audioNodes } from './audio-nodes'
 import { sceneFailure } from './audio-module'
 import { afterFade } from './audio-timing'
@@ -7,7 +8,7 @@ import { roomImpulse } from './reverb-impulses'
 import { roomTail, splitRoom } from './reverb-tail'
 
 type Rack = ReturnType<typeof audioNodes>
-type Mix = ReverbSettings & { audioTempo: number }
+type Mix = ReverbSettings & { audioTempo: number; loudness?: number }
 
 // Free milliseconds and thirty-second notes are additive. Leave room for
 // the modulation to swing in either direction without crossing zero.
@@ -380,7 +381,8 @@ export function createReverb(
 
   const room = gain(1)
   let local: ReturnType<typeof createReflections> | undefined
-  const chooseRoom = spaces(nodes, damping, room, gorge, read, signal, cache)
+  const chooseRoom = roomResponses(nodes, damping, room, signal,
+    (output, life) => spaces(nodes, damping, output, gorge, read, life, cache))
   const reflected = gain(0)
   const walls = ctx.createChannelMerger(2)
   const sides = ctx.createChannelSplitter(2)
@@ -432,9 +434,9 @@ export function createReverb(
   })
   stereo.connect(wet)
   let first = true
-  return (s: Mix, area?: AreaResponse) => {
+  function play(s: Mix, area?: AreaResponse) {
     const blend = area ? s.audioArea / 100 : 0
-    const ready = blend < 1 ? chooseRoom(Math.round(s.audioRoom), Math.round(s.audioSize)) : undefined
+    const ready = chooseRoom(s, blend < 1)
     if (area && blend && !local) {
       local = createReflections(nodes, damping, area)
       local.out.connect(loop)
@@ -478,4 +480,5 @@ export function createReverb(
     first = false
     return ready
   }
+  return Object.assign(play, { readValves: chooseRoom.readValves })
 }
