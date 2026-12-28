@@ -213,7 +213,7 @@ flow-slider::part(knob)::after {
   max-width: 100%;
   cursor: pointer;
 }
-.pattern:focus-visible { outline: 2px solid var(--bass); }
+.pattern:focus-visible { background: var(--bass); color: #101516; }
 .plot, .roll {
   position: relative;
   width: 100%;
@@ -419,6 +419,7 @@ flow-slider[mapping] {
   .mark strong { font-size: 26px; }
 }
 @media (forced-colors: active) {
+  .pattern:focus-visible { outline: 2px solid Highlight; }
   .wave-knob:has(:focus-visible) { outline: 2px solid Highlight; outline-offset: 3px; }
   .wave-knob input { opacity: 1; appearance: auto; }
   .wave-knob::before, .wave-knob::after { display: none; }

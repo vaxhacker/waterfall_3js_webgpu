@@ -319,7 +319,11 @@ article[data-phone] { height: clamp(560px, 100dvh - var(--sleeve-top, 0px) - 62p
 .axis + .axis { border-top: 1px dotted #1a142a96; }
 .axis input { width: 100%; min-width: 0; margin: 0; height: 36px; accent-color: var(--ink); font: inherit; }
 .axis input[type=number] { background: #fcffe0; border: 1px solid var(--ink); color: var(--ink); padding: 0 3px; text-align: right; }
-.axis input:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
+.axis:has(input:focus-visible) { background: var(--lemon); }
+.axis input[type=number]:focus-visible { background: var(--ink); color: var(--lemon); }
+@media (forced-colors: active) {
+  .axis input:focus-visible { outline: 2px solid Highlight; outline-offset: 1px; }
+}
 .axis:has(:disabled) { opacity: .55; }
 [data-phone] .axis { grid-template-columns: 62px minmax(0, 1fr) 62px 12px; gap: 4px; font-size: 12px; }
 [data-phone] :is(.map-switch, .adjust) { padding: 0 7px; height: 40px; font-size: 13px; }
