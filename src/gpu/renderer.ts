@@ -1982,6 +1982,9 @@ export class Renderer {
         usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
       })
     }
+    // Only live frames advance the feedback textures. If a photo tile entered the
+    // history, the next live frame could echo a cropped view. An allocated texture
+    // may still be waiting for its first valid frame.
     const recording = !film && !inspecting && !layer?.source
     const packetReady = recording && this.packets.prepare(device, w, h, sim.time, digital && !!(s.bashHold || s.bashMosh))
     const returnReady = recording && this.returnLoop.prepare(device, w, h, sim.time, analog && !s.rackLoopOff && !!s.rackReturn, s.rackFreeze)
@@ -3836,6 +3839,9 @@ export class Renderer {
     }
     // Reuse the opaque target as the graded input to the optional pixel
     // format pass, even at 16K.
+    // The shutter retains scene light, bloom spreads it, and finish in post.wgsl
+    // develops the picture. With inserts enabled, alpha carries the transition
+    // weight to the display pass. Otherwise finish composites both shots itself.
     const filtered = !maskPreview && (displayActive(s) || digital || analog)
     const postPass = (target: GPUTexture, pipeline: GPURenderPipeline, inputs: GPUBindGroup, vertices = 3, instances = 1) => {
       const pass = cmd.beginRenderPass({
@@ -3885,6 +3891,9 @@ export class Renderer {
         postPass(out, p.rack, returnReady ? bindings.processor(digital, this.returnLoop.texture) : source)
         if (recording) this.returnLoop.capture(cmd, out, sim.time)
       }
+      // Grading starts in opaque. Each enabled insert swaps the read and write
+      // textures, so exactly one insert leaves the result in color. bindings.finish
+      // reads color and bindings.display reads opaque. RIFT swaps them once more.
       let fromColor = digital !== analog
       if (riftActive(s)) {
         postPass(fromColor ? rt.opaque : rt.color, p.rescan, fromColor ? bindings.finish : bindings.display,

@@ -496,6 +496,9 @@ export class Stage {
         }
         next.renderer!.render(this.image, secondCamera, partner, state, budget, undefined, format)
         renderer.render(this.near, camera, sim, settings, steps, undefined, format)
+        // Scrubbing past the midpoint can swap which Stage owns the main camera.
+        // Restore the original A/B order for the switcher so a wipe keeps moving in the
+        // same direction through the swap.
         const [one, two] = this.reversed ? [this.image, this.near] : [this.near, this.image]
         this.switcher ??= new SwitcherPass(renderer.device)
         const cmd = renderer.device.createCommandEncoder({ label: 'Video switcher' })
@@ -517,6 +520,9 @@ export class Stage {
       let [first, second] = this.reversed ? [state, settings] : [settings, state]
       if (videoEffectsActive(first) || videoEffectsActive(second)) {
         const [joins, other] = this.reversed ? [next.renderer!, renderer] : [renderer, next.renderer!]
+        // Feedback belongs to the composite. Move its history to the renderer doing the
+        // join, then neutralize the other input on a temporary settings frame.
+        // Processing both independently would leave two trails through the transition.
         joins.takeVideoEffects(other)
         if (matching) first = Object.assign(draftFrame(first), videoEffectsBetween(first, second, this.matchLevel))
         second = Object.assign(draftFrame(second), videoEffectDials.defaults)

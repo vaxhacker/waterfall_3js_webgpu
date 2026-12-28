@@ -56,6 +56,9 @@ export const videoEffectsActive = (s: Settings) =>
 export function videoEffectsBetween(a: Settings, b: Settings, at: number) {
   const between = {} as Record<VideoEffectKey, number>
   for (const key of videoEffectKeys) {
+    // Hue wraps. Adding one turn plus 180° keeps the remainder nonnegative, then
+    // shifting back picks a difference in [-180°, 180°). A move from 179° to -179°
+    // therefore travels two degrees.
     const way = b[key] - a[key]
     between[key] = a[key] + (key === 'vtHue' ? ((way + 540) % 360) - 180 : way) * at
   }
@@ -71,6 +74,9 @@ export function videoEffectUniforms(s: Settings, aspect: number, step: number) {
     s.vtMosaic ? 240 * (6 / 240) ** (s.vtMosaic / 100) : 0,
     // Steps of light, from 24 down to 2
     s.vtPaint ? 24 - 22 * Math.sqrt(s.vtPaint / 100) : 0,
+    // Feedback and zoom multiply once per nominal frame, whereas angles add. At 30 fps
+    // a step of two retains 0.8² = 64% with feedback set to 80%, and applies twice the
+    // turn.
     (s.vtFeedback / 100) ** Math.max(step, 0),
     aspect,
 
