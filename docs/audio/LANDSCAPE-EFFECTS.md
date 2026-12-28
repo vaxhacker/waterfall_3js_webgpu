@@ -1,6 +1,6 @@
 # Playing with the landscape
 
-Open **Mixer → Sound → Landscape effects**. Pick a program for a strip that is already playing. The name before the dot tells you which strip changes. Turn on its instrument separately if needed. All eight programs leave the scene, weather, tempo, sources, faders, sends and Master alone.
+In the **Mixer** header, open the **Sound preset** menu. Under **Landscape effects**, pick a program for a strip that is already playing. The name before the dot tells you which strip changes. Turn on its instrument separately if needed. All eight programs leave the scene, weather, tempo, sources, faders, sends and Master alone.
 
 The values below assume 100% Scene depth. Select **SC** on a moving control to inspect its source and range. A level follows the changing world. A trigger jumps on an event and falls away. If an event never happens in this scene the control stays at the first value.
 
