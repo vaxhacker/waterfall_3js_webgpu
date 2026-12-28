@@ -1,0 +1,117 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { build } from 'esbuild'
+
+const { outputFiles: [file] } = await build({
+  stdin: {
+    contents: ['sim/felis/pose', 'sim/felis/coat', 'sim/felis/fibre', 'ui/felis/portrait',
+      'ui/felis/plate', 'ui/felis/skin', 'ui/felis/specimen'].map(path => `export * from './src/${path}'`).join('\n'),
+    resolveDir: process.cwd(),
+  },
+  bundle: true, write: false, format: 'esm', platform: 'node',
+})
+const m = await import('data:text/javascript;base64,' + Buffer.from(file.contents).toString('base64'))
+const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z)
+function close(a, b) { assert.ok(Math.abs(a - b) < 1e-6, `${a} vs ${b}`) }
+
+test('level walk has the intended contact sequence and absolute stance anchors', () => {
+  const support = [0, 0, 0, 0, 0], contact = [], anchors = []
+  let previous = m.catPose(-.0005 * m.cycle, 'Walk').legs
+  for (let i = 0; i < 1000; i++) {
+    const { legs, travel } = m.catPose((i + .5) * .001 * m.cycle, 'Walk')
+    support[legs.filter(l => l.planted).length]++
+    for (const [j, l] of legs.entries()) {
+      if (l.planted && !previous[j].planted) contact.push([i, j])
+      if (!l.planted) anchors[j] = undefined
+      else {
+        anchors[j] ??= travel + l.foot.x
+        close(anchors[j], travel + l.foot.x)
+        close(l.foot.y, 1.15)
+      }
+    }
+    previous = legs
+  }
+  assert.deepEqual(contact, [[0, 0], [206, 1], [500, 2], [706, 3]])
+  assert.deepEqual(support, [0, 0, 520, 480, 0])
+})
+
+test('blade and limb lengths stay fixed and the hock does not invert', () => {
+  for (const action of m.actions) for (let i = 0; i < 1000; ++i) {
+    const { legs, head, tail } = m.catPose(i * .0013, action)
+    close(distance(m.eyeCenter(head, 1), m.eyeCenter(head, -1)), 3.4)
+    for (let j = 1; j < tail.length; ++j) close(distance(tail[j], tail[j - 1]), 1.34)
+    for (const { socket, joint, ankle, foot, blade, front } of legs) {
+      close(distance(socket, joint), front ? 9.28 : 9.8)
+      close(distance(joint, ankle), front ? 9.47 : 11.1)
+      close(distance(ankle, foot), front ? 2.61 : 6)
+      if (front) close(distance(socket, blade), 5.77)
+      else {
+        assert.ok(ankle.x < foot.x && ankle.y > foot.y)
+        assert.ok((joint.x - ankle.x) * (foot.y - ankle.y) < (joint.y - ankle.y) * (foot.x - ankle.x))
+      }
+    }
+  }
+})
+
+test('fore reach peaks at terminal stance and folds at mid swing', () => {
+  for (const [u, goal] of [[0, 18.7], [.32, 17.9], [.64, 20.2], [.82, 13.9]]) {
+    const { socket: a, foot: b } = m.catPose((u + .206) * m.cycle, 'Walk').legs[1]
+    close(Math.hypot(a.x - b.x, a.y - b.y), goal)
+  }
+})
+
+test('all coat recipes have distinct pigment fields, white markings preserve the tabby underneath', () => {
+  assert.equal(m.coats.length, 288)
+  assert.equal(new Set(m.coats.map(c => c.id)).size, m.coats.length)
+  const colors = new Set()
+  for (const coat of m.coats) {
+    const samples = []
+    for (let x = -22; x < 24; x += .5) for (const y of [1, 9, 14, 19, 23]) {
+      samples.push(m.pigment(coat, m.point(x, y, Math.sin(x) * 3)))
+    }
+    colors.add(samples.join(','))
+  }
+  assert.equal(colors.size, m.coats.length)
+  for (const z of [-5, 5]) {
+    const red = []
+    for (let x = -16; x <= 13; x += .32) {
+      const p = m.point(x, 20, z)
+      const a = m.pigment(m.coats[4], p), b = m.pigment(m.coats[5], p)
+      assert.equal(a, b)
+      red.push(a >> 16)
+    }
+    assert.ok(red.filter((r, i) => r > 143 && red[i - 1] <= 143).length >= 8)
+  }
+})
+
+test('wind response depends on length and wetness and is stable on seek', () => {
+  const sample = (t, length, wet) => m.guide(t, 1.2, 3, length, wet, 1)
+  const start = sample(.31, 1, 0)
+  assert.notEqual(start, sample(.31, 2, 0))
+  assert.notEqual(start, sample(.31, 1, 1))
+  assert.equal(start, sample(.31, 1, 0))
+  assert.equal(m.guide(.2, 1, 3, 2, 0, 0), 0)
+})
+
+const render = (view, target, pixel = false, edit = {}) => {
+  const plate = new m.Plate(192, 120)
+  m.drawCat(plate, m.catPose(.2, 'Walk'), {
+    view, coat: m.coats[4], time: .2, wind: .3, length: .9, wet: 0, light: .7, claws: 0,
+    close: 0, gaze: 0, eyes: m.eyeColors.Jade, ...edit,
+  }, { ...m.home, yaw: target === 'Body' ? 24 : 75, target, pixel })
+  return plate.pixels
+}
+test('diagnostic plates differ, and indexed output uses a bounded palette', () => {
+  const keys = new Set(m.views.map(view => Buffer.from(render(view, 'Body')).toString('base64')))
+  assert.equal(keys.size, m.views.length)
+  const pixels = render('Coat', 'Body', true)
+  const colors = new Set(new Uint32Array(pixels.buffer))
+  assert.ok(colors.size > 8 && colors.size <= 256)
+})
+test('full blink masks all iris pigment and claw changes do not reseed a portrait', () => {
+  const eye = render('Coat', 'Right eye')
+  assert.deepEqual(eye, render('Coat', 'Right eye', false, { claws: 1 }))
+  const blink = render('Coat', 'Right eye', false, { close: 1 })
+  assert.notDeepEqual(eye, blink)
+  assert.deepEqual(blink, render('Coat', 'Right eye', false, { close: 1, eyes: m.eyeColors.Ice }))
+})

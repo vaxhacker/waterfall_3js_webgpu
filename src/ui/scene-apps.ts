@@ -72,6 +72,14 @@ export const sceneApps = [
     active: (s) => (s.deer ? 'Deer' : ''),
   }),
   defineApp({
+    id: 'felis',
+    group: 'World',
+    element: 'felis-studio',
+    opaque: true,
+    keys: [],
+    needs: ['preview'],
+  }),
+  defineApp({
     id: 'tinsel',
     group: 'World',
     element: 'tinsel-studio',

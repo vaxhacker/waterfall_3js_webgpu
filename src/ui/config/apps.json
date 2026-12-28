@@ -395,6 +395,17 @@
     "use": "Let reef fish, manta rays and moon jellies swim in the pool, at your depth, speed and colors.",
     "lore": "A stamp album from the pump room. Nothing in it should fit through the intake."
   },
+  "felis": {
+    "words": "cat cats feline fur hair coat paws anatomy eyes whiskers gait skeleton rig",
+    "glyph": "M4 11 3 3l6 4a13 13 0 0 1 6 0l6-4-1 8q4 9-8 10Q0 20 4 11ZM7 12l2 1m8-1-2 1m-4 2h2l-1 1zM2 15l5 1m15-1-5 1",
+    "tags": [
+      "nature",
+      "animals",
+      "cats"
+    ],
+    "use": "Study a cat in motion. Freeze a step, inspect its paws or orbit a single eye.",
+    "lore": "The night guard reports one cat on both banks. The paw prints agree."
+  },
   "field": {
     "words": "field recorder recording sample ambience nature quad quadraphonic quadphonic birdsong streams thunder insects ambisonic",
     "glyph": "M6 9h12v12H6zM8 9 4 5l2-2 5 6m2 0 5-6 2 2-4 4M9 13h6m-5 4h.1m4 0h.1",

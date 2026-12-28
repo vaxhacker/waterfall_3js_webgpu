@@ -1,0 +1,164 @@
+import { guide } from '../../sim/felis/fibre'
+import { clamp, pigment, shade, tint, type Coat } from '../../sim/felis/coat'
+import { point, shift, turn, type Point } from '../../sim/felis/pose'
+import type { Plate, Vertex } from './plate'
+
+const { cos, sin, abs, max, min, hypot } = Math
+export const views = ['Coat', 'Clay', 'Rig', 'Wire', 'Depth', 'RGB bands'] as const
+export interface Study {
+  coat: Coat
+  view: (typeof views)[number]
+  time: number
+  wind: number
+  length: number
+  wet: number
+  light: number
+  claws: number
+  close: number
+  gaze: number
+  eyes: number
+}
+export type Ring = [Point, number, number]
+type SkinPoint = { v: Vertex, p: Point, n: Point, color: number }
+type Paint = number | ((u: number, a: number, p: Point) => number)
+const comb = point(-1, -.38)
+export function unit(x: number, y: number, z: number) {
+  const d = hypot(x, y, z) || 1
+  return point(x / d, y / d, z / d)
+}
+function cross(a: Point, b: Point) {
+  return unit(a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x)
+}
+export class Skin {
+  private seed = 0
+  // Finish opaque surfaces before partially covered fibres can claim depth.
+  private readonly passes: (() => void)[] = []
+  finish() { for (const pass of this.passes) pass() }
+  readonly wire: boolean
+  constructor(readonly plate: Plate, readonly study: Study) { this.wire = study.view === 'Wire' }
+  color(p: Point) { return pigment(this.study.coat, p) }
+  light(c: number, n: Point, v: Point) {
+    const { view, light } = this.study
+    if (view === 'Depth') return tint(0x183451, 0xffde86, clamp(.5 + v.z / (this.plate.scale * 42)))
+    if (view === 'RGB bands') {
+      const k = (c >> 16) * .25 + ((c >> 8) & 255) * .65 + (c & 255) * .1
+      return k < 112 ? tint(0x23154c, 0x25c7c2, k / 112) : tint(0x25c7c2, 0xffbb59, (k - 112) / 143)
+    }
+    const key = max(0, n.x * .51 + n.y * .81 + n.z * .29)
+    const rim = (1 - abs(this.plate.facing(n))) ** 3 * (.12 + .11 * n.y)
+    return shade(view === 'Clay' ? 0xb5ab98 : c,
+      (.6 + .11 * n.y + .46 * key + rim) * (.62 + .55 * light))
+  }
+  stroke(a: Point, b: Point, color: number, width = 1, alpha = 1) {
+    this.plate.line(this.plate.project(a), this.plate.project(b), color, alpha, width)
+  }
+  // Parallel transport avoids sudden roll around a bent tail. Explicit axes
+  // keep a face or chest cross-section stable when its centre shifts.
+  loft(rings: Ring[], axis: 'x' | 'y' | 'path', paint: Paint, fur = 0, segments = 16, groom = comb) {
+    const plate = this.plate
+    let last: SkinPoint[] | undefined
+    let depth = point(0, 0, 1)
+    for (let i = 0; i < rings.length; ++i) {
+      const [o, r, w] = rings[i]!, u = i / (rings.length - 1)
+      const [a, ar] = rings[max(0, i - 1)]!, [b, br] = rings[min(rings.length - 1, i + 1)]!
+      const tangent = unit(b.x - a.x, b.y - a.y, b.z - a.z)
+      const up = axis === 'path' ? cross(depth, tangent) : axis === 'x' ? point(0, 1) : point(1, 0)
+      if (axis === 'path') depth = cross(tangent, up)
+      const slope = (ar - br) / max(.01, hypot(b.x - a.x, b.y - a.y, b.z - a.z))
+      const row: SkinPoint[] = []
+      for (let j = 0; j < segments; ++j) {
+        const theta = turn * j / segments, h = cos(theta), k = sin(theta)
+        const p = shift(o, up.x * h * r + depth.x * k * w, up.y * h * r + depth.y * k * w,
+          up.z * h * r + depth.z * k * w)
+        const n = unit(up.x * h + depth.x * k + tangent.x * slope,
+          up.y * h + depth.y * k + tangent.y * slope, up.z * h + depth.z * k + tangent.z * slope)
+        const v = plate.project(p)
+        const raw = typeof paint === 'number' ? paint : paint(u, theta, p)
+        v.c = this.light(raw, n, v)
+        row.push({ p, n, v, color: v.c })
+      }
+      if (last) for (let j = 0; j < segments; ++j) {
+        const next = (j + 1) % segments
+        const a = last[j]!, b = row[j]!, c = row[next]!, d = last[next]!
+        const seed = fur ? ++this.seed : 0
+        if (this.wire) {
+          plate.line(a.v, b.v, 0x82e1ce, .7)
+          plate.line(b.v, c.v, 0x82e1ce, .7)
+          continue
+        }
+        plate.triangle(a.v, b.v, d.v)
+        plate.triangle(c.v, b.v, d.v)
+        if (!fur || this.study.view !== 'Coat' || this.study.length <= 0) continue
+        const scale = plate.scale, edge = 5 * scale
+        if (a.v.x < -edge || a.v.x > plate.width + edge || a.v.y < -edge || a.v.y > plate.height + edge ||
+            plate.facing(a.n) < -.52) continue
+        const area = hypot(a.p.x - b.p.x, a.p.y - b.p.y, a.p.z - b.p.z) *
+          hypot(a.p.x - d.p.x, a.p.y - d.p.y, a.p.z - d.p.z)
+        const direction = axis === 'path' ? tangent : groom
+        this.passes.push(() => this.fibres(a, b, c, d, direction, fur, area, seed))
+      }
+      last = row
+    }
+  }
+  private fibres(a: SkinPoint, b: SkinPoint, c: SkinPoint, d: SkinPoint, groom: Point, size: number, area: number, seed: number) {
+    const plate = this.plate, { time, length, wet, wind } = this.study
+    const cap = plate.width < 540 ? 105 : 340
+    const count = min(cap, Math.ceil(area * min(cap, plate.scale ** 1.35 * .44)))
+    // The random sequence is local to each patch, independent of visibility.
+    const rand = () => {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+      return seed / 4294967296
+    }
+    const light = guide(time, a.p.x, a.p.z, size * length, wet, wind)
+    const heavy = guide(time, a.p.x, a.p.z, size * length * 2.3, wet, wind)
+    for (let i = 0; i < count; ++i) {
+      const u = rand(), v = rand(), kind = rand(), guard = kind > .93
+      const gust = guard ? heavy : light
+      const len = (guard ? 2.6 : kind > .81 ? 1.78 : 1.23) * size * length * (.65 + .47 * rand())
+      const near = u + v <= 1
+      const l = near ? a : c, wb = near ? u : 1 - v, wd = near ? v : 1 - u, wl = 1 - wb - wd
+      const root = point(l.p.x * wl + b.p.x * wb + d.p.x * wd, l.p.y * wl + b.p.y * wb + d.p.y * wd,
+        l.p.z * wl + b.p.z * wb + d.p.z * wd)
+      const n = unit(l.n.x * wl + b.n.x * wb + d.n.x * wd, l.n.y * wl + b.n.y * wb + d.n.y * wd,
+        l.n.z * wl + b.n.z * wb + d.n.z * wd)
+      const dot = groom.x * n.x + groom.y * n.y + groom.z * n.z
+      const t = unit(groom.x - dot * n.x, groom.y - dot * n.y, groom.z - dot * n.z)
+      const r = plate.project(root)
+      r.z += .32
+      const scatter = (rand() - .5) * (.42 - .31 * wet)
+      const gloss = rand()
+      const margin = len * plate.scale * 1.67
+      if (r.x < -margin || r.y < -margin || r.x > plate.width + margin || r.y > plate.height + margin) continue
+      const lift = (.18 + .18 * rand()) * (1 - .7 * wet)
+      const fall = length * .17 + .3 * wet
+      const end = shift(root, len * (.91 * t.x + lift * n.x - .42 * gust),
+        len * (.91 * t.y + lift * n.y + scatter - fall + .18 * gust),
+        len * (.91 * t.z + lift * n.z + scatter + .3 * gust))
+      const base = tint(tint(a.color, b.color, u), tint(d.color, c.color, u), v)
+      const color = shade(base, (.66 + .63 * gloss) * (1 - wet * .22))
+      if (root.y < .56 || end.y < .07) continue
+      const tip = plate.project(end)
+      const bend = plate.project(shift(root, len * (.47 * t.x + lift * n.x), len * (.47 * t.y + lift * n.y),
+        len * (.47 * t.z + lift * n.z)))
+      const steps = plate.scale * len > 21 && plate.width >= 540 ? 4 : 2
+      let last = r
+      for (let k = 1; k <= steps; ++k) {
+        const f = k / steps, g = 1 - f
+        const next = { x: g * g * r.x + 2 * f * g * bend.x + f * f * tip.x,
+          y: g * g * r.y + 2 * f * g * bend.y + f * f * tip.y,
+          z: g * g * r.z + 2 * f * g * bend.z + f * f * tip.z, c: color }
+        plate.line(last, next, shade(color, 1 + (guard ? .2 : .06) * f), (guard ? .76 : .55) * (1 - .55 * f))
+        last = next
+      }
+    }
+  }
+  oval(o: Point, rx: number, ry: number, rz: number, color: Paint, fur = 0, seg = 14, groom = comb) {
+    const list: Ring[] = []
+    const steps = max(6, Math.round(seg * .5))
+    for (let i = 0; i <= steps; ++i) {
+      const a = Math.PI * i / steps
+      list.push([shift(o, -rx * cos(a), 0), ry * sin(a), rz * sin(a)])
+    }
+    this.loft(list, 'x', color, fur, seg, groom)
+  }
+}
