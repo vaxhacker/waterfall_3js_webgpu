@@ -100,12 +100,12 @@ export abstract class InsertDevice<Key extends DeviceKey> extends OutputDevice {
       ${this.routing(field, label)}
     </div>`
   }
-  protected latch(key: Key, route?: string) {
+  protected latch(key: Key, { caption, route }: { caption?: string, route?: string } = {}) {
     const field = this.keys[key], label = this.design.controls[key][0], hint = this.design.advice[key]
     const on = this.writtenDials[field] >= .5
     return html`<div class="latch">
       <button type="button" data-setting=${field} aria-pressed=${on} aria-label=${label}
-        data-tip=${hint} aria-description=${hint} @click=${() => this.pick(key, +!on)}>${label}</button>
+        data-tip=${hint} aria-description=${hint} @click=${() => this.pick(key, +!on)}>${caption ?? label}</button>
       ${this.routing(field, route ?? label)}
     </div>`
   }

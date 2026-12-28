@@ -73,6 +73,7 @@ async function checkEffectPreviews(page, picker, trigger) {
         )
         const context = sample.getByText(/\bFalls\b|Playback stopped|Enable audio and resume|^Bypassed$/)
         assert.equal(await context.filter({ visible: true }).count(), 0, id + ' leaked source or transport status')
+        if (id === 'UNDERTOW') assert.ok(await sample.getByText('IN OUT', { exact: true }).isVisible())
         slates.push({ view: width, ...slate })
       }
       await trigger.press('Escape')

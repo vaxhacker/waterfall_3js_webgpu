@@ -42,6 +42,11 @@ export async function checkStudioInserts(page, capture) {
         assert.equal(await get('RipBMode'), 4)
       } else if (id === 'UNDERTOW') {
         const key = name => face.getByRole('button', { name, exact: true })
+        const hints = await face.evaluate(el => [...el.shadowRoot.querySelectorAll('button[data-setting]')]
+          .map(key => [key.dataset.tip, key.ariaDescription]))
+        assert.equal(hints.length, 13)
+        assert.ok(hints.every(([tip, spoken]) => tip && spoken === tip))
+        assert.ok(await face.getByText('Playback stopped', { exact: true }).isVisible())
         const pads = face.locator('.pad')
         assert.equal(await pads.count(), 12)
         const sharp = pads.nth(1)
@@ -99,6 +104,7 @@ export async function checkStudioInserts(page, capture) {
       }
       await face.getByRole('switch', { name: id }).click()
       assert.equal(await get(id === 'UNDERTOW' ? 'TowBypass' : id === 'RIPTIDE' ? 'RipBypass' : 'MistBypass'), 1)
+      if (id === 'UNDERTOW') assert.ok(await face.getByText('Bypassed', { exact: true }).isVisible())
     }
     const runs = await page.evaluate(async () => {
       const { createInsert, defaults, deviceKeys } = window.model

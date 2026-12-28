@@ -72,23 +72,17 @@ class UndertowDevice extends MeteredInsert<UndertowKey> {
     </div>`
   }
 
-  private button(field: UndertowKey, text: string) {
-    const key = this.keys[field], label = undertow.controls[field][0]
-    const enabled = this.writtenDials[key] >= .5
-    return html`<div class="key">
-      <button type="button" data-setting=${key} aria-label=${label} aria-pressed=${enabled}
-        data-tip=${undertow.advice[field]} @click=${() => this.pick(field, +!enabled)}>${text}</button>
-      ${this.routing(key, label)}
-    </div>`
-  }
-
   private band(id: TowBand, lo: number, hi: number) {
     const k = `audioTow${id}` as const
     const label = 'Band ' + id
     const pretty = (hz: number) => hz >= 1000 ? +(hz / 1000).toFixed(2) + 'k' : Math.round(hz)
     return html`<section class="band" aria-label=${label} ?data-off=${hi <= lo}>
       <h3>${label}<small>${hi <= lo ? 'Off' : pretty(lo) + ' – ' + pretty(hi) + ' Hz'}</small></h3>
-      <div class="keys">${this.button(`${k}Solo`, 'Solo')}${this.button(`${k}Mute`, 'Mute')}${this.button(`${k}Side`, 'M/S')}</div>
+      <div class="keys">
+        ${this.latch(`${k}Solo`, { caption: 'Solo' })}
+        ${this.latch(`${k}Mute`, { caption: 'Mute' })}
+        ${this.latch(`${k}Side`, { caption: 'M/S' })}
+      </div>
       <h4>Noise gate</h4>
       <div class="pair gates">
         ${this.knob(`${k}Threshold`, 'Thresh')}${this.knob(`${k}Depth`, 'Amount')}
@@ -122,11 +116,11 @@ class UndertowDevice extends MeteredInsert<UndertowKey> {
         <button class="map" type="button" title="Show modulation routes and pins" aria-pressed=${this.routes}
           @click=${() => { this.routes = !this.routes; this.requestUpdate() }}>Routes</button>`)}</header>
       <div class="console">
-        <div class="ends">${this.knobs('audioTowInput', 'audioTowPre')}${this.button('audioTowLink', 'Link')}</div>
+        <div class="ends">${this.knobs('audioTowInput', 'audioTowPre')}${this.latch('audioTowLink', { caption: 'Link' })}</div>
         <div class="glass">
           <div class="lcd"><b>${undertow.controls[this.selected][0]}</b><b>${studioValue(field, s[field]) ?? displayValue(field, s[field])}</b></div>
           <undertow-scope .edges=${edges} .levels=${levels} .read=${this.read} .active=${this.active}></undertow-scope>
-          <div class="lcd"><span>${this.status || 'Stereo'}</span><span class="legend">IN <b>OUT</b></span></div>
+          <div class="lcd"><span class="status">${this.status || 'Stereo'}</span><span class="legend">IN <b>OUT</b></span></div>
         </div>
         <div class="ends">${this.knobs('audioTowCut','audioTowRes')}${this.knobs('audioTowTrim','audioTowMix')}</div>
       </div>
