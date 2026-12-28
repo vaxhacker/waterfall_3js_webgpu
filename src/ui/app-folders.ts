@@ -5,7 +5,7 @@ import { appDirectory, families, familyOf, type AppId } from './app-directory'
 import { acceptLink, appButton, dropLink, leaveLink, presetButton, previewLink } from './app-links'
 import { collectionKey, collections, readCollections, target, type Collection } from './app-collections'
 import './app-folder-editor'
-import type { AppPreset } from './app-presets'
+import type { AppPreset, MenuPresets } from './app-presets'
 import { emit } from './events'
 import { foundation } from './foundation'
 import { icon } from './icons'
@@ -60,7 +60,7 @@ export class AppFolders extends LitElement {
   static override styles = [...foundation, styles]
   declare groups: Folder[]
   declare selected?: string
-  declare banks?: ReadonlyMap<AppId, readonly AppPreset[]>
+  declare banks?: MenuPresets
   declare private personal: Collection[]
   declare private draft: Collection | undefined
   declare private message: string | undefined

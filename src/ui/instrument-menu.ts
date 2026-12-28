@@ -1,12 +1,14 @@
 import { popularity } from '../analytics'
 import { LitElement, html, nothing, type PropertyValues } from 'lit'
+import { cache } from 'lit/directives/cache.js'
+import { guard } from 'lit/directives/guard.js'
 import { ifDefined } from 'lit/directives/if-defined.js'
 import type { AppPreviewRenderer } from './app-preview'
 import { achievements } from '../achievements/catalog'
 import { dragApp, presetButton } from './app-links'
 import type { AppShortcuts } from './app-shortcuts'
 import type { AppFolders, Folder, Peek } from './app-folders'
-import type { AppPreset } from './app-presets'
+import type { AppPreset, MenuPresets } from './app-presets'
 import './app-folders'
 import './app-preview'
 import { warmPreview } from './preview-picture'
@@ -63,6 +65,11 @@ const recentKey = 'waterfallsim.app-recent.v1'
 
 /** Apps that open in a place of their own, and not in the list of windows. */
 const drawers = ['color', 'timeline', 'mixer', 'input', 'widget'] as const
+
+// Filtering removes empty groups and columns from the search results. Keep
+// their positions here so Lit can restore the same entries as the query changes.
+const unfiltered = findApps()
+const maxColumnRows = Math.ceil(unfiltered.ids.length / unfiltered.groups.length)
 
 const everything = 'All'
 const familyKeys = [{ id: everything }, ...Object.entries(families).map(([id, tint]) => ({ id, tint }))]
@@ -139,7 +146,8 @@ export class InstrumentMenu extends LitElement {
   declare private folders: boolean
   declare private folder: Folder | undefined
   declare private detail: Peek | undefined
-  declare private banks: ReadonlyMap<AppId, readonly AppPreset[]> | undefined
+  declare private banks: MenuPresets | undefined
+  private presetIndex?: typeof MenuPresets
   private tip = ''
   private showTree = true
   private readonly wide = matchMedia('(hover: hover) and (min-width: 1141px) and (min-height: 556px)')
@@ -172,7 +180,7 @@ export class InstrumentMenu extends LitElement {
   /** The app that is about to take over the preview. */
   private next: AppId | undefined
   private readonly canPreview = matchMedia('(hover: hover) and (min-height: 411px)')
-  private results = findApps()
+  private results = unfiltered
   /** The latest app first. */
   private recent: ReadonlySet<AppId> = loadStars(recentKey, savedApps)
   private wasOpen?: ReadonlySet<AppId>
@@ -272,8 +280,14 @@ export class InstrumentMenu extends LitElement {
       this.banks = undefined
       return
     }
-    void import('./app-presets').then(module => {
-      if (this.expanded && this.folders) this.banks = module.listAppPresets()
+    // Once loaded, give the tree its new lists on the first render.
+    if (this.presetIndex) {
+      this.banks = new this.presetIndex()
+      return
+    }
+    void import('./app-presets').then(({ MenuPresets }) => {
+      this.presetIndex = MenuPresets
+      if (this.expanded && this.folders && !this.banks) this.banks = new MenuPresets()
     }).catch(() => { /* The ordinary launcher still works offline. Retry on next open. */ })
   }
   /** Apps also open from Explorer, the toolbar and shortcuts. */
@@ -373,10 +387,10 @@ export class InstrumentMenu extends LitElement {
     this.filter('')
     this.expanded = true
     this.drawer.showPopover()
-    this.peek(this.results.ids[0])
     this.place()
     this.listen(true)
     await this.updateComplete
+    this.scrollToStart()
     this.focusSearch(event)
   }
   private toggle(e: ToggleEvent) {
@@ -502,8 +516,13 @@ export class InstrumentMenu extends LitElement {
     const id = this.results.ids[first]
     if (this.folder) this.peek(undefined, { folder: this.folder })
     else this.peek(id)
+    if (this.expanded) void this.updateComplete.then(() => {
+      this.scrollToStart()
+      if (id && (this.family || keyword)) this.bringUp(id)
+    })
+  }
+  private scrollToStart() {
     this.renderRoot.querySelector('.directory')?.scrollTo(0, 0)
-    if (id && (this.family || keyword)) void this.updateComplete.then(() => this.bringUp(id))
   }
   private key(e: KeyboardEvent) {
     e.stopPropagation()
@@ -591,37 +610,44 @@ export class InstrumentMenu extends LitElement {
     }
     return next
   }
-  private row(id: AppId) {
+  private rowState(id: AppId, solo?: boolean) {
     const tile = this.folder && this.view === 'grid'
     const count = this.folder && this.banks?.get(id)?.length
     const active = this.results.ids[this.current] === id
     const shown = id === 'color' || id === 'timeline' || id === 'mixer' || id === 'input' || id === 'widget'
       ? this[`${id}Open`] : this.open?.has(id)
     const bus = appBus(id)
-    const reason = bus ? sourceStatus(this.settings, bus, undefined, id) : ''
-    const effect = sceneActivity(id, this.settings)
+    const reason = bus ? sourceStatus(this.settings, bus, solo, id) : ''
+    const effect = bus ? '' : sceneActivity(id, this.settings)
     // The mixer has no source of its own. It is on while sound plays.
     const enabled = id === 'mixer' ? !!this.audio : bus ? !!this.settings && !reason : !!effect
-    const action = shown ? 'Bring ' + appDirectory[id].title + ' forward.' : 'Open ' + appDirectory[id].title + '.'
     const detail = bus ? reason || (this.audio ? 'Dry stereo levels.' : id === 'mixer' ? 'Sound is off.' : 'Source enabled. Playback off.')
       : effect ? effect + ' active.' : ''
+    return {
+      id, active, shown, bus, enabled, detail, count, tile, view: this.view,
+      dim: !this.lit(id), peek: this.shown === id, saved: this.stars.has(id), stars: this.wholeStars(id),
+      scope: id === 'color' ? this.scope : undefined,
+    } as const
+  }
+  private row(id: AppId, state = this.rowState(id)) {
+    const { active, shown, bus, enabled, detail, count, tile, view, dim, peek, saved, stars, scope } = state
+    const action = shown ? 'Bring ' + appDirectory[id].title + ' forward.' : 'Open ' + appDirectory[id].title + '.'
     const hint = [action, detail].filter(Boolean).join(' ')
-    const stars = this.wholeStars(id)
-    return html`<div class="entry" style=${`--family:${families[familyOf(id)]}`} ?data-dim=${!this.lit(id)} @pointerenter=${(e: PointerEvent) => this.point(e, id)}
+    return html`<div class="entry" style=${`--family:${families[familyOf(id)]}`} ?data-dim=${dim} @pointerenter=${(e: PointerEvent) => this.point(e, id)}
       @pointermove=${(e: PointerEvent) => this.point(e, id)} @pointerleave=${() => { if (this.next === id) this.keepShown() }}>
       <div role="option" id="app-${id}" data-app=${id} aria-selected=${active}
-      ?data-on=${enabled} ?data-shown=${shown} ?data-peek=${this.shown === id}
-      aria-description=${[hint, appNotes[id].use, this.stars.has(id) ? 'Saved in favorites.' : '', stars ? `Rated ${stars} of ${mostStars}.` : ''].join(' ')}
+      ?data-on=${enabled} ?data-shown=${shown} ?data-peek=${peek}
+      aria-description=${[hint, appNotes[id].use, saved ? 'Saved in favorites.' : '', stars ? `Rated ${stars} of ${mostStars}.` : ''].join(' ')}
       draggable="true" @dragstart=${(e: DragEvent) => dragApp(e, id)} @click=${() => this.choose(id)}>
       ${appIcon(id, tile ? 32 : 20)}
       ${id === 'suno' ? html`<suno-mark></suno-mark>`
-        : id === 'color' ? html`<kolors-mark .scope=${this.scope}></kolors-mark>`
+        : id === 'color' ? html`<kolors-mark .scope=${scope}></kolors-mark>`
         : html`<span class="name">${appDirectory[id].title}</span>`}
-      ${this.view === 'list' ? html`<span class="about" aria-hidden="true">${appNotes[id].use}</span>` : nothing}
+      ${view === 'list' ? html`<span class="about" aria-hidden="true">${appNotes[id].use}</span>` : nothing}
       ${bus && enabled ? menuMeter(bus) : nothing}
       ${shown ? html`<i title="Open" aria-label="Open"></i>` : nothing}
       </div>
-      ${favoriteButton(appDirectory[id].title, this.stars.has(id), (event) => this.favorite(id, event), active ? 0 : -1)}
+      ${favoriteButton(appDirectory[id].title, saved, (event) => this.favorite(id, event), active ? 0 : -1)}
       ${count ? html`<button class="reveal" aria-label=${'Show presets for ' + appDirectory[id].title}
         @focus=${() => this.peek(id)}
         @click=${() => this.renderRoot.querySelector<AppFolders>('app-folders')?.reveal(id)}>
@@ -636,13 +662,10 @@ export class InstrumentMenu extends LitElement {
     }))
   }
 
-  private directory() {
-    const { ids, groups } = this.results
-    const folder = this.detail?.folder
-    const preset = this.detail?.preset
+  private controls() {
+    const { ids } = this.results
     const id = ids[this.current]
     const count = ids.filter((id) => this.lit(id)).length
-    const rated = [...this.ratings.keys()].filter((id) => id in appDirectory).length
     return html`
       <div class="find">
       <label data-no-tips>
@@ -668,34 +691,71 @@ export class InstrumentMenu extends LitElement {
         <app-shortcuts data-no-tips @peek-app=${this.peekApp} @open-app=${(event: CustomEvent<AppId>) => this.choose(event.detail, true)}></app-shortcuts>
         <div class="tip"><b>Psst!</b> ${this.tip}</div>
       </div>
-      <div class="browser" data-view=${this.view} ?data-folders=${this.folders} ?data-folder=${!!this.folder}>
-      ${this.folders ? html`<app-folders .groups=${this.folderGroups()} .selected=${this.folder?.key ?? this.folder?.name} .banks=${this.banks}
-        @manage-presets=${this.dismiss} @peek-app=${this.peekApp} @all-apps=${this.allApps}
-        @pick-folder=${(event: CustomEvent<Folder | undefined>) => this.pickFolder(event.detail)}
-        @open-app=${(event: CustomEvent<AppId>) => this.choose(event.detail, true)} @apply-preset=${(event: CustomEvent<AppPreset>) => this.applyPreset(event.detail)}></app-folders>` : nothing}
+    `
+  }
+
+  private choices(rated: number) {
+    const { ids, groups } = this.results
+    const solo = this.settings && anySolo(this.settings)
+    const flat = !this.rated && this.order !== 'Groups'
+    const visible = new Set(ids)
+    const row = (id?: AppId) => {
+      // Compare the values on this row, even if the live settings object changed.
+      const state = id && this.rowState(id, solo)
+      return guard(state ? Object.values(state) : [], () => cache(state ? this.row(state.id, state) : nothing))
+    }
+    const group = ({ label, ids }: typeof groups[number][number]) => {
+      if (!ids.some(id => visible.has(id))) return cache(nothing)
+      const family = !this.rated && ids[0] && familyOf(ids[0])
+      const lit = ids.some(id => visible.has(id) && this.lit(id))
+      return cache(html`<div role="group" aria-label=${label} style=${ifDefined(family ? `--family:${families[family]}` : undefined)}>
+        <h3 ?data-dim=${!lit}>${this.rated && ids[0] ? starsGiven(this.wholeStars(ids[0])) : label}</h3>
+        ${ids.map(id => row(visible.has(id) ? id : undefined))}
+      </div>`)
+    }
+    const columns = this.rated ? groups : unfiltered.groups
+    const column = (items: typeof columns[number], index: number) => {
+      // A–Z and Recent redistribute results evenly across the columns.
+      const list = flat ? groups[index]?.[0]?.ids : undefined
+      if (flat ? !list : !items.some(item => item.ids.some(id => visible.has(id)))) return cache(nothing)
+      return cache(html`<div class="column">${list
+        ? Array.from({ length: maxColumnRows }, (_, i) => row(list[i]))
+        : items.map(group)}</div>`)
+    }
+    return html`
       <div id="choices" role="listbox" class="directory" aria-label="Available apps">
       ${this.folder ? html`<div class="folder-title">${icon('folder', 18)}${this.folder.name}</div>
         ${this.folder.pins?.length ? html`<div class="pins" @apply-preset=${(event: CustomEvent<AppPreset>) => this.applyPreset(event.detail)}
           @peek-app=${this.peekApp}>${this.folder.pins.map(item => presetButton(item, true))}</div>` : nothing}` : nothing}
-      <div class="groups" ?data-flat=${!this.rated && this.order !== 'Groups'} ?data-rated=${this.rated}>
-        ${this.folder && this.view === 'grid' ? ids.map(app => this.row(app)) : groups.map(
-          (column) => html`<div class="column">
-          ${column.map(
-            ({ label, ids }) => {
-              if (!label) return ids.map((id) => this.row(id))
-              const family = !this.rated && ids[0] && familyOf(ids[0])
-              return html`<div role="group" aria-label=${label} style=${ifDefined(family ? `--family:${families[family]}` : undefined)}>
-            <h3 ?data-dim=${!ids.some((id) => this.lit(id))}>${this.rated && ids[0] ? starsGiven(this.wholeStars(ids[0])) : label}</h3>${ids.map((id) => this.row(id))}
-          </div>`
-            },
-          )}
-        </div>`,
-        )}
+      <div class="groups" ?data-flat=${flat} ?data-rated=${this.rated}>
+        ${this.folder && this.view === 'grid' ? ids.map(row) : columns.map(column)}
       </div>
         ${ids.length || this.folder?.pins?.length ? nothing : html`<p role="status">${this.query ? 'No matching apps' : this.rated && !rated ? 'No rated apps yet' : this.starred && !this.stars.size ? 'No favorite apps yet' : 'No matching apps'}</p>`}
       </div>
+    `
+  }
+
+  private directory() {
+    const folder = this.detail?.folder
+    const preset = this.detail?.preset
+    const rated = this.expanded ? [...this.ratings.keys()].filter((id) => id in appDirectory).length : 0
+    // Keep the directory between opens. Recreate shortcuts, folder drafts
+    // and live previews so they pick up saved changes and release resources.
+    const main = !this.folder && !this.rated
+    return html`
+      ${this.expanded ? this.controls() : nothing}
+      <div class="browser" data-view=${this.view} ?data-folders=${this.folders} ?data-folder=${!!this.folder}>
+      ${this.expanded && this.folders ? html`<app-folders
+        .groups=${guard([this.query, this.family, this.starred, this.starred && this.stars, this.rated, this.rated && this.ratings],
+          () => this.folderGroups())}
+        .selected=${this.folder?.key ?? this.folder?.name} .banks=${this.banks}
+        @manage-presets=${this.dismiss} @peek-app=${this.peekApp} @all-apps=${this.allApps}
+        @pick-folder=${(event: CustomEvent<Folder | undefined>) => this.pickFolder(event.detail)}
+        @open-app=${(event: CustomEvent<AppId>) => this.choose(event.detail, true)} @apply-preset=${(event: CustomEvent<AppPreset>) => this.applyPreset(event.detail)}></app-folders>` : nothing}
+      ${cache(this.expanded && main ? this.choices(rated) : nothing)}
+      ${this.expanded && !main ? this.choices(rated) : nothing}
       ${
-        this.preview
+        this.expanded && this.preview
           ? html`<div class="preview" @pointerenter=${this.keepShown}>
         ${folder ? html`<div class="summary contents">
           <strong>${folder.name} · ${folder.ids.length + (folder.pins?.length ?? 0)}</strong>
@@ -742,7 +802,7 @@ export class InstrumentMenu extends LitElement {
       </button>
       <div class="glass" id="launcher" popover="auto" role="dialog" aria-label="Apps" tabindex="-1"
           @toggle=${this.toggle} @keydown=${this.key}>
-        ${this.expanded ? this.directory() : nothing}
+        ${this.directory()}
       </div>`
   }
 }

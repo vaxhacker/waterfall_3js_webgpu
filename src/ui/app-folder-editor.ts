@@ -1,7 +1,7 @@
 import { LitElement, html, nothing } from 'lit'
 import { appCatalog, appDirectory, type AppId } from './app-directory'
 import { nameLimit, type Collection, type AppLink } from './app-collections'
-import type { AppPreset } from './app-presets'
+import type { AppPreset, MenuPresets } from './app-presets'
 import { appIcon } from './app-activity'
 import { emit } from './events'
 import { foundation } from './foundation'
@@ -18,7 +18,7 @@ export class AppFolderEditor extends LitElement {
   static override styles = [...foundation, styles]
   declare draft: Collection
   declare editing: boolean
-  declare banks?: ReadonlyMap<AppId, readonly AppPreset[]>
+  declare banks?: MenuPresets
   declare message?: string
   declare private query?: string
   declare private showing: AppId | undefined
