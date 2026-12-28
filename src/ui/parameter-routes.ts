@@ -369,7 +369,8 @@ export class ParameterRoutes extends LitElement {
     </div>`)
   }
   protected routeRow(label: string, inline = false) {
-    return html`<div part="sockets" class="channels ${inline ? 'letters' : this.compact ? 'routing' : ''}" aria-label=${'Modulation · ' + label} role="group">
+    return html`<div part="sockets" ?data-unused=${!this.mask && !this.editing && !this.mapping}
+      class="channels ${inline ? 'letters' : this.compact ? 'routing' : ''}" aria-label=${'Modulation · ' + label} role="group">
       ${!inline && this.compact ? 'LFO' : nothing}
       ${channels.map((letter, i) => this.routeButton(label, 1 << i, letter))}
       ${this.routeButton(label, 16)}
