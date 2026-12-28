@@ -1,11 +1,16 @@
 import { deer, deerKinds, type DeerKind } from '../sim/deer'
 import type { Settings } from '../sim/settings'
 import type { Field } from './fields'
+import { sliderGroups } from './slider-groups'
 
-export const watching = ['deerAlert', 'deerMovement'] as const
-export const antlers = ['deerAntlers', 'deerVelvet'] as const
-export const coat = ['deerSize', 'deerWinter', 'deerColor', 'deerSpots', 'deerFur', 'deerWet'] as const
-export const hushKeys = ['deer', 'deerKind', ...watching, ...antlers, ...coat] as const satisfies readonly Field[]
+export const hushKeys = [
+  'deer', 'deerKind', 'deerAlert', 'deerMovement', 'deerAntlers', 'deerVelvet', 'deerSize', 'deerWinter',
+  'deerColor', 'deerSpots', 'deerFur', 'deerWet',
+] as const satisfies readonly Field[]
+export const { watching, antlers, coat } = sliderGroups(
+  'hush', hushKeys, ['watching', 'antlers', 'coat'],
+  ['deer', 'deerKind'],
+)
 
 export const kindNames: Record<DeerKind, string> = { 'White-tailed deer': 'White-tailed', 'Red deer': 'Red', 'Fallow deer': 'Fallow' }
 export { deerKinds }

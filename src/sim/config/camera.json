@@ -1,0 +1,46 @@
+{
+  "fStop": {"default": 2.8, "label": "Aperture · f-number", "min": 0.7, "max": 22, "step": 0.1, "unit": "", "help": "Open the iris with a lower f-number for softer backgrounds. Exposure link can brighten the image as well."},
+  "blades": {"default": 8, "label": "Iris blades", "min": 3, "max": 14, "step": 1, "unit": "", "help": "Fewer blades produce more angular out-of-focus highlights."},
+  "irisAngle": {"default": 0, "label": "Iris rotation", "min": -180, "max": 180, "step": 1, "unit": "°", "help": "Rotate the polygon formed by the iris blades."},
+  "roundIris": {"default": 0.85, "label": "Blade rounding", "min": 0, "max": 1, "step": 0.01, "unit": "", "help": "Smooth the corners of the aperture toward a circle."},
+  "stretchLens": {"default": 1, "label": "Anamorphic squeeze", "min": 0.5, "max": 2.5, "step": 0.01, "unit": "×", "help": "Stretch out-of-focus highlights into horizontal or vertical ovals."},
+  "tiltFocus": {"default": 0, "label": "Focus tilt", "min": -20, "max": 20, "step": 0.1, "unit": "m", "help": "Move the focus plane nearer or farther across the height of the image."},
+  "focusPull": {"default": 0, "label": "Focus sweep", "min": 0, "max": 12, "step": 0.1, "unit": "m", "help": "Move focus back and forth this far around the selected distance."},
+  "pullRate": {"default": 0.08, "label": "Rack focus rate", "min": 0.01, "max": 1, "step": 0.01, "unit": "Hz", "help": "Set how often the focus sweep repeats."},
+  "sensor": {"default": 24, "label": "Sensor height", "min": 8, "max": 52, "step": 0.1, "unit": "mm", "help": "At fixed field of view a taller sensor uses a longer focal length and changes blur."},
+
+  "iso": {"default": 100, "label": "Film ISO", "min": 25, "max": 6400, "step": 25, "unit": "", "help": "Raise exposure gain and amplify grain."},
+  "grainSize": {"default": 1.2, "label": "Grain size", "min": 0.5, "max": 8, "step": 0.05, "unit": "px", "help": "Increase the size of individual film grains."},
+  "grainColor": {"default": 0.12, "label": "Color noise", "min": 0, "max": 1, "step": 0.01, "unit": "", "help": "Blend neutral grain toward independent color noise."},
+  "filmRate": {"default": 24, "label": "Film cadence", "min": 1, "max": 60, "step": 1, "unit": "fps", "help": "Set how often a new grain pattern appears."},
+  "contrast": {"default": 1, "label": "Contrast", "min": 0.25, "max": 2, "step": 0.01, "unit": "×", "help": "Separate shadows and highlights around a middle gray."},
+  "halation": {"default": 0, "label": "Halation", "min": 0, "max": 2, "step": 0.01, "unit": "", "help": "Add warm scattered light around bright features."},
+  "filmMix": {"default": 1, "label": "Stock strength", "min": 0, "max": 1, "step": 0.01, "unit": "", "help": "Blend just the stock’s color or monochrome response. Contrast, grain and halation keep their levels."},
+  "filmWet": {"default": 100, "label": "Film wet/dry", "min": 0, "max": 100, "step": 1, "unit": "%", "help": "Fade the whole print from dry to developed, including the stock, contrast, grain and halation. ISO and exposure stay on the camera."},
+
+  "foreground": {"default": 0.48, "label": "Foreground leaves", "min": 0, "max": 1, "step": 0.01, "unit": "", "help": "Bring more leaves into the near foreground. Focus past them for soft framing."},
+  "bokeh": {"default": 0.32, "label": "Bokeh highlights", "min": 0, "max": 2, "step": 0.01, "unit": "×", "help": "Give bright details more weight in the lens blur."},
+
+  "intro": {"default": 0.76, "label": "Entry sway", "min": 0, "max": 3, "step": 0.01, "unit": "×", "help": "Add a brief settling movement when entering a scene."},
+  "settle": {"default": 5, "label": "Settle time", "min": 0.5, "max": 20, "step": 0.1, "unit": "s", "help": "Set how long the entrance movement lasts."},
+  "breath": {"default": 0, "label": "Continuous sway", "min": 0, "max": 3, "step": 0.01, "unit": "×", "help": "Add a small continuous camera sway."},
+  "breathPeriod": {"default": 8, "label": "Sway period", "min": 1, "max": 40, "step": 0.1, "unit": "s", "help": "Set the length of one camera sway cycle."},
+  "panArc": {"default": 9, "label": "Drift arc", "min": 0, "max": 45, "step": 0.1, "unit": "°", "help": "Increase the side-to-side angle of the Drift path."},
+  "tiltArc": {"default": 2.4, "label": "Drift pitch", "min": 0, "max": 16, "step": 0.1, "unit": "°", "help": "Increase the vertical angle of the Drift path."},
+  "rollArc": {"default": 0.34, "label": "Sway roll", "min": 0, "max": 8, "step": 0.01, "unit": "°", "help": "Tilt the horizon during sway and entry motion."},
+  "push": {"default": 0.24, "label": "Dolly distance", "min": 0, "max": 0.45, "step": 0.01, "unit": "×", "help": "Move the Dolly camera closer to the target."},
+  "crane": {"default": 26, "label": "Crane lift", "min": 0, "max": 65, "step": 1, "unit": "°", "help": "Increase the vertical sweep of the Crane path."},
+  "zoomRise": {"default": 38, "label": "Wide view lift", "min": 0, "max": 65, "step": 1, "unit": "°", "help": "Raise the camera as you zoom out, even on flat ground."},
+  "bankGuard": {"default": 0, "label": "Clear banks", "min": 0, "max": 100, "step": 1, "unit": "%", "help": "Raise the orbit above ridges between the lens and the subject. Turn down for a low shot through foreground rocks. Close macro shots stay on the lens rail."},
+  "bankSpace": {"default": 0.38, "label": "Bank clearance", "min": 0, "max": 2.4, "step": 0.01, "unit": "m", "help": "Leave more room over the ridge with Clear banks enabled. The terrain map follows solid banks and rocks. It cannot see hanging leaves or roof openings."},
+  "bankLookahead": {"default": 6, "label": "Orbit lookahead", "min": 0, "max": 24, "step": 0.1, "unit": "°", "help": "Look ahead to either side of an orbit. A wider arc starts the lift earlier and lowers the camera more gradually as the ridge passes."},
+
+  "roll": {"default": 0, "label": "Camera roll", "min": -180, "max": 180, "step": 1, "unit": "°", "help": "Rotate the horizon around the viewing axis."},
+  "focus": {"default": 14, "label": "Focus distance", "min": 0.5, "max": 35, "step": 0.1, "unit": "m", "help": "Choose the distance that stays sharp."},
+  "aperture": {"default": 11, "label": "Lens blur", "min": 0, "max": 100, "step": 1, "unit": "%", "help": "Scale the lens blur. Zero keeps all distances sharp."},
+  "drift": {"default": 0.4, "label": "Camera speed", "min": 0.05, "max": 2, "step": 0.05, "unit": "×", "help": "Set the speed of automatic camera paths."},
+  "smoothing": {"default": 0.12, "label": "Camera easing", "min": 0, "max": 0.8, "step": 0.01, "unit": "s", "help": "Ease pointer and scroll movement over time."},
+  "grain": {"default": 0, "label": "Film grain", "min": 0, "max": 100, "step": 1, "unit": "%", "help": "Increase film noise, amplified by ISO."},
+
+  "fov": {"default": 48, "label": "Field of view", "min": 25, "max": 95, "step": 1, "unit": "°", "help": "Widen the lens to fit more of the scene. Set Focal length to zero for this dial to control the lens."}
+}

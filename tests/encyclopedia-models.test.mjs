@@ -277,7 +277,7 @@ test('book examples use only a single drop, or explicitly state the Horseshoe as
   assert.equal(exampleFor(entryOf('dry-falls')), undefined)
   assert.equal(exampleFor(entryOf('mocona')), undefined)
   assert.equal(exampleFor(entryOf('kegon')), undefined)
-  near(exampleFor(entryOf('yosemite')).survey.height, 1430 * 0.3048, 1e-10)
+  assert.equal(exampleFor(entryOf('yosemite')).survey.height, 435.864, '1,430 feet in meters without a rounding tail')
   assert.equal(exampleFor(entryOf('thinning-sheet')), waterfall.cases.lab)
   assert.equal(exampleFor(entryOf('brink')), waterfall.cases.channel)
   for (const fall of falls) {

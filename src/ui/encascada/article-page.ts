@@ -121,7 +121,7 @@ export class ArticlePage extends LitElement {
           if (entry === this.entry && (event.currentTarget as HTMLDetailsElement).open) this.calculating = true
         }}>
           <summary>Waterfall calculator <span>· ${this.example.label}</span></summary>
-          ${this.calculating ? html`<waterfall-calculator embedded .initial=${this.example}></waterfall-calculator>` : ''}
+          ${this.calculating ? html`<waterfall-calculator .initial=${this.example}></waterfall-calculator>` : ''}
         </details>`) : ''}
         ${this.diagram ? html`<section class="bench">
           <p class="lead">${entry.summary}</p>

@@ -1,3 +1,4 @@
+import { checkConfig } from './build/check-config.mjs'
 import { designerWorker } from './build/designer-worker.mjs'
 import { brand, brandPage } from './build/identity.mjs'
 import { litStyles, stylesForEditions } from './build/styles.mjs'
@@ -32,6 +33,7 @@ const pageHTML = brandPage(await readFile('public/index.html', 'utf8'))
   .replace('<head>', `<head><meta name="app-version" content="${version}">`)
 const destination = develop ? '.cache/dev' : balanceTest ? '.cache/balance' : 'dist'
 if (!verified) {
+  await checkConfig()
   await mkdir(destination, { recursive: true })
   await cp('public', destination, { recursive: true })
   await cp('LICENSE', destination + '/LICENSE.txt')
