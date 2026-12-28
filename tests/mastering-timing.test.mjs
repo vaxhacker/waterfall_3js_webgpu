@@ -6,12 +6,12 @@ import { deferred } from './deferred.mjs'
 const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
-    contents: ['audio-timing', 'converter-kernel', 'insert-design', 'insert']
+    contents: ['equalizer', 'audio-timing', 'converter-kernel', 'insert-design', 'insert']
       .map(name => `export * from './src/sim/${name}'`).join('\n'),
   },
   bundle: true, write: false, format: 'esm', platform: 'node', target: 'es2022', minify: true,
 })
-const { mixTiming, rackSeconds, deviceKeys, immediate, delayBank, localPatch, channelIds, converterDelay, createInsert } =
+const { createEqualizer, outputEQDefaults, mixTiming, rackSeconds, deviceKeys, immediate, delayBank, localPatch, channelIds, converterDelay, createInsert } =
   await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 
 test('all strips reserve the active EQ kernel exactly once and release it on bypass or removal', () => {
@@ -52,10 +52,13 @@ test('series waits add, parallel waits take a maximum and a retiring deck sets t
 // A small control-thread model. It checks actual tap requests, rack timing
 // and scheduled crossfades without interpreting audio samples in JavaScript.
 function graph(rate) {
-  const delays = [], ramps = [], markers = new Set()
+  const delays = [], ramps = [], fades = [], markers = new Set()
   const param = () => ({
-    value: 1, setValueAtTime() {}, setTargetAtTime() {},
+    value: 1, setValueAtTime() {},
+    setTargetAtTime(value, at) { fades.push({ param: this, value, at }) },
     cancelScheduledValues(at) {
+      for (let i = fades.length - 1; i >= 0; i--)
+        if (fades[i].param === this && fades[i].at >= at) fades.splice(i, 1)
       for (let i = ramps.length - 1; i >= 0; i--)
         if (ramps[i].param === this && ramps[i].at >= at) ramps.splice(i, 1)
     },
@@ -89,7 +92,7 @@ function graph(rate) {
     }
   }
   ctx.destination = node()
-  return { ctx, delays, ramps, node, param, advance }
+  return { ctx, delays, ramps, fades, node, param, advance }
 }
 
 test('long alignment taps finish filling before their fade, including a shorter residual', () => {
@@ -383,5 +386,34 @@ test('a shared Master primes the full serial EQ, Glue and Converter delay in eit
     const seconds = rackSeconds(s, deviceKeys('Master'), order, rate, true)
     assert.equal(Math.round(seconds * rate), 8192 + 480 + converterDelay(rate))
     assert.equal(rackSeconds(s, deviceKeys('Master'), order, rate, false), 8192 / rate)
+  }
+})
+
+
+test('live edits wait for a complete output callback after construction and bypass revokes the pending fade', () => {
+  for (const doubled of [0, 1]) {
+    const { ctx, node, advance, fades } = graph(44100)
+    ctx.baseLatency = .049
+    ctx.createIIRFilter = node
+    const eq = createEqualizer(ctx, 'audio')
+    const saved = { ...outputEQDefaults, audioEqEngine: 1, audioEqOversample: doubled, audioEqCGain: -6 }
+    eq.update(saved)
+    advance(1)
+    // Simulate a renderer that advances while connecting the new nodes.
+    ctx.createIIRFilter = () => { ctx.currentTime += .01; return node() }
+    eq.update({ ...saved, audioEqCHz: 995 })
+    assert.deepEqual(fades.map(f => f.value), [0, 1])
+    assert.ok(fades.every(f => f.at >= ctx.currentTime + ctx.baseLatency + eq.seconds))
+    const requested = ctx.currentTime
+    eq.update({ ...saved, audioEqBypass: 1 })
+    assert.equal(eq.processing, false)
+    assert.equal(eq.seconds, 0)
+    // A disconnected replacement may retain its fade-in. No connected
+    // path should be scheduled to mute after the dry wire opens.
+    assert.deepEqual(fades.filter(f => !f.value).map(f => f.at), [requested])
+    assert.ok(fades.some(f => f.value === 1 && f.at === requested))
+    advance(2)
+    assert.equal(eq.processing, false)
+    eq.disconnect()
   }
 })

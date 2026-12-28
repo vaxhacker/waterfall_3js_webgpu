@@ -299,7 +299,9 @@ export function createEqualizer<B extends EQBus>(
     // A knob drag can send dozens of kernel edits during one Max delay.
     // Finish the current handoff, then apply just the most recent frame.
     // A bypass or latency change must follow the mixer clock immediately.
-    if (pending && !first && wait === seconds && !force) {
+    // Minimum phase at 1× and bypass both report zero frames. Never
+    // queue a dry request behind a same-delay filter being primed.
+    if (pending && !first && plan.wet && wait === seconds && !force) {
       queued = true
       return
     }
@@ -308,6 +310,7 @@ export function createEqualizer<B extends EQBus>(
       pending = undefined
       queued = false
     }
+    const sameDelay = wait === seconds
     seconds = wait
     // Choosing a lane view alone must not allocate a stereo matrix.
     // Flat delayed audio still needs a clock, but it must not open a
@@ -317,8 +320,17 @@ export function createEqualizer<B extends EQBus>(
     const process = !!wait || shaped
     processing = shaped || Math.abs(plan.dry + plan.wet - 1) > 1e-8
     const replace = process && !active?.matches(plan)
-    const fill = !first && replace ? wait : 0
-    const start = now + lead + fill
+    // Build the silent replacement before scheduling the old path out.
+    // Kernel design and connecting two lanes can span an output callback.
+    // A start measured before construction can mute the only ready path.
+    const replacement = replace ? wetPath(input, output, plan) : undefined
+    // Live devices pull several quanta at once. When the delay stays the
+    // same, allow a whole callback for the new graph to begin rendering
+    // before counting its own delay. Latency changes follow the mix clock.
+    const warm = sameDelay && plan.engine && !('startRendering' in ctx)
+      ? Math.max(.012, (ctx as AudioContext).baseLatency || 0) : 0
+    const fill = !first && replace ? wait + warm : 0
+    const start = ctx.currentTime + lead + fill
     if (fill) {
       const previous = active
       const before = targets.get(direct.gain)
@@ -364,7 +376,7 @@ export function createEqualizer<B extends EQBus>(
     if (process) {
       const created = !active
       if (created) opened = now
-      active ??= wetPath(input, output, plan)
+      active ??= replacement!
       active.update(plan, first || created)
       if (created && !first) initialize(active.level, 0)
       fade(active.level, wait ? 1 : plan.wet, start, first)
