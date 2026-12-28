@@ -18,7 +18,7 @@ export function buildingsAgain(settings: Settings, miniature: boolean, terrain: 
   return new Buildings(buildings, () => builtSpace(terrain, landscape(s, miniature, undefined, true).vertices, buildings))
 }
 export function prepare(s: Settings, miniature = false, scratch?: Float32Array, compact = false) {
-  const { vertices, solidCount, roots, architecture, buildings, branches, vines, stones } = landscape(s, miniature, scratch, compact)
+  const { vertices, solidCount, roots, architecture, buildings, branches, vines, stones, plan } = landscape(s, miniature, scratch, compact)
   // Only geometry-key settings belong here. Changing flow or quality
   // should not rebuild a landscape or miss the prepared ledges. Without them
   // a side stream would end in the air above the first one, in a small picture too.
@@ -26,10 +26,10 @@ export function prepare(s: Settings, miniature = false, scratch?: Float32Array, 
   const places = stones ? stalkGround(terrain, vertices, solidCount, stones) : terrain
   terrain.branches = branches
   terrain.vines = vines
-  const field = populate(s, terrain)
+  const field = populate(s, terrain, plan)
   terrain.twin = undefined
   terrain.solid = solidCells(terrain, vertices, solidCount)
-  const planted = groundPlants(vertices, roots, terrain, s, places)
+  const planted = groundPlants(vertices, roots, terrain, s, places, plan)
   terrain.plants = plantSpots(planted, roots, field)
   // Fan leaves follow the grass. A tail of rooted hemp disappears at
   // zero density in displace(). Never truncate vines or other geometry.

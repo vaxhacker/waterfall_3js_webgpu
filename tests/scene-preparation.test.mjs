@@ -117,36 +117,38 @@ test('grass is slim, keeps a direction for its on-screen width and never collaps
   }
 })
 
-test('Jade Monsoon keeps both groves clear of the main curtain and side streams', () => {
-  const s = preset(presetIndex('Jade Monsoon'))
-  const sheet = designSurface(steady(s), 0)
-  // Cross sections of the five outlets in landing.wgsl, at each centimetre
-  // of height. The low spring starts 68 cm downstream of the upper lip.
-  const slices = Array.from({ length: 649 }, () => [])
-  for (const [slot, height] of [6.48, 6.39, 6.32, 6.43, 2.64].entries()) {
-    const left = sheet.filament(-0.5, slot), right = sheet.filament(0.5, slot)
-    for (let i = 0; i / 100 <= height; i++) {
-      const row = sheet.station(Math.sqrt(1 - i / 100 / height))
-      const a = left(row), b = right(row)
-      slices[i].push([a.x - 0.72, b.x - 0.72, a.z - (slot === 4 ? 2.58 : 3.26)])
-    }
-  }
-  for (const [preview, compact] of [[false, false], [true, false], [false, true]]) {
-    const { vertices: v } = prepare(s, preview, undefined, compact)
-    const [first, count] = bambooRun(v)
-    const banks = [new Set(), new Set()]
-    for (let i = first * 8; i < (first + count) * 8; i += 8) {
-      const x = v[i], y = v[i + 1], z = v[i + 2]
-      if ((v[i + 7] & 3) === 1 && y === v[i + 4]) banks[+(x > 0)].add(`${v[i + 3]}/${v[i + 5]}`)
-      if (y < 0 || y > 6.48) continue
-      for (const [left, right, depth] of slices[Math.round(y * 100)]) {
-        if (x > left - 0.1 && x < right + 0.1 && Math.abs(z - depth) < 0.55)
-          assert.fail(`bamboo in the falls at ${x}, ${y}, ${z}`)
+for (const [name, counts] of [['Jade Monsoon', [13, 6]], ['Bamboo Downpour', [7, 10]]]) {
+  test(`${name} keeps both groves clear of the main curtain and side streams`, () => {
+    const s = preset(presetIndex(name))
+    const sheet = designSurface(steady(s), 0)
+    // Cross sections of the five outlets in landing.wgsl, at each centimetre
+    // of height. The low spring starts 68 cm downstream of the upper lip.
+    const slices = Array.from({ length: 649 }, () => [])
+    for (const [slot, height] of [6.48, 6.39, 6.32, 6.43, 2.64].entries()) {
+      const left = sheet.filament(-0.5, slot), right = sheet.filament(0.5, slot)
+      for (let i = 0; i / 100 <= height; i++) {
+        const row = sheet.station(Math.sqrt(1 - i / 100 / height))
+        const a = left(row), b = right(row)
+        slices[i].push([a.x - 0.72, b.x - 0.72, a.z - (slot === 4 ? 2.58 : 3.26)])
       }
     }
-    assert.deepEqual(banks.map((bank) => bank.size), [13, 6], 'keep the original number of stalks on each bank')
-  }
-})
+    for (const [preview, compact] of [[false, false], [true, false], [false, true]]) {
+      const { vertices: v } = prepare(s, preview, undefined, compact)
+      const [first, count] = bambooRun(v)
+      const banks = [new Set(), new Set()]
+      for (let i = first * 8; i < (first + count) * 8; i += 8) {
+        const x = v[i], y = v[i + 1], z = v[i + 2]
+        if ((v[i + 7] & 3) === 1 && y === v[i + 4]) banks[+(x > 0)].add(`${v[i + 3]}/${v[i + 5]}`)
+        if (y < 0 || y > 6.48) continue
+        for (const [left, right, depth] of slices[Math.round(y * 100)]) {
+          if (x > left - 0.1 && x < right + 0.1 && Math.abs(z - depth) < 0.55)
+            assert.fail(`bamboo in the falls at ${x}, ${y}, ${z}`)
+        }
+      }
+      assert.deepEqual(banks.map((bank) => bank.size), counts, 'keep both banks planted')
+    }
+  })
+}
 
 test('bamboo leaf joints share their stalk height and buried growth origin', () => {
   const scene = preset(presets.findIndex((p) => p.name === 'Bamboo Downpour'))

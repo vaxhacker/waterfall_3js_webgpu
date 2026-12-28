@@ -1,6 +1,6 @@
 import type { Settings } from '../sim/settings'
 import type { Finish, Point, Triangle } from './architecture'
-import { bankScale } from './planting'
+import { colonnade, columnX, type Court } from './court-plan'
 import { insetRelief } from './reliefs'
 
 const dressed = 6, coursed = 6.125, fluted = 6.1875, gilding = 6.25, carving = 6.375
@@ -16,36 +16,9 @@ const capital: Profile = [
   [0.39, 7.31], [0.4, 7.42], [0.46, 7.45], [0.59, 7.53], [0.64, 7.6], [0.62, 7.635],
 ]
 
-const centerX = -0.68, spacing = 3.84, front = 5.2, bayDepth = 2.3
-// Front bays move apart with the banks, each as one piece.
-function columnX(s: Settings, side: number, z: number) {
-  const expansion = 2.48 * (bankScale(s.opening, max(0.6, s.bankStart), z) - 1)
-  const hearth = side < 0 && s.fire ? 1.23 * min(1, max(0, (z - 1.6) / 1.43)) : 0
-  return centerX + side * (spacing + min(2.85, max(hearth, expansion)))
-}
-
-/** Keep both kinds of bank stone out of the stairs and footings. The
- * central rock shelf still carries the falls between the two rear piers. */
-export function ruinCourt(s: Settings) {
-  if (s.region !== 'Ancient ruins') return
-  const margin = 1.1 // half a plinth plus room for worn edges and weathering
-  const end = front + margin
-  // Start with the widest bay so a rock cut back to the next one
-  // is checked there too. The rear two pairs share the same width.
-  const bays = [0, 1, 2].map((bay) => {
-    const z = front - bay * bayDepth
-    const left = columnX(s, -1, z), right = columnX(s, 1, z)
-    const start = bay === 2 ? z - bayDepth - margin : z - margin
-    return { axis: (left + right) / 2, width: (right - left) / 2 + margin, start, end }
-  })
-  for (const side of [-1, 1]) {
-    bays.push({ axis: centerX + side * spacing, width: margin, start: front - 4 * bayDepth - margin, end })
-  }
-  return bays
-}
-
-/** Ten fluted columns on stepped footings. The rear six carry a beam and an arch. */
-export function ruins(s: Settings, tri: Triangle<Finish>) {
+/** The rear six columns carry the beam and arch. The front four are broken. */
+export function ruins(s: Settings, tri: Triangle<Finish>, { arch, forecourt, bays }: Court) {
+  const { centerX, front, half } = colonnade
   let seed = 90731
   const rand = () => {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
@@ -177,14 +150,13 @@ export function ruins(s: Settings, tri: Triangle<Finish>) {
   }
 
   for (const side of [-1, 1]) {
-    for (let bay = 0; bay < 5; bay++) {
-      const z = front - bay * bayDepth
-      const x = columnX(s, side, z)
+    for (const { bay, z, left, right } of bays) {
+      const x = side < 0 ? left : right
       const drums = bay === 0 ? (side > 0 ? 2 : 4) : bay === 1 ? 6 : 8
       slab(x, z, 0.99, 0.99, -s.depth - 0.1, 0.7, coursed)
       slab(x, z, 1.02, 1.02, 0.7, 0.804)
       if (bay === 0) {
-        slab(x, z, 1.025, 1.025, 0.055, 0.17)
+        slab(x, z, half, half, 0.055, 0.17)
         slab(x, z, 1.005, 1.005, 0.604, 0.69, carving)
         rosette(x, 0.39, z + 0.99, 0.2)
       }
@@ -208,23 +180,25 @@ export function ruins(s: Settings, tri: Triangle<Finish>) {
       slab(x, z, 0.69, 0.69, shaftTop + 0.385, shaftTop + 0.47)
     }
 
-    // Two long stones meet over the middle column, under dentils and a
-    // cornice that has lost one of its five blocks.
-    const x = columnX(s, side, -1.7)
-    for (const end of [-1, 1]) slab(x, -1.7 + end * 1.4545, 0.54, 1.4545, shaftTop + 0.47, shaftTop + 0.8)
-    slab(x, -1.7, 0.53, 2.9, shaftTop + 0.8, shaftTop + 0.93, carving)
-    for (let i = 0; i < 24; i++)
-      for (const face of [-1, 1])
-        slab(x + face * 0.57, 1.1 - i * 0.243, 0.045, 0.06, shaftTop + 0.82, shaftTop + 0.93, dressed, 0)
-    for (let i = 0; i < 5; i++)
-      if (i !== (side > 0 ? 2 : 1)) slab(x, 0.66 - i * 1.18, 0.64, 0.59, shaftTop + 0.93, shaftTop + 1.1)
-    if (side > 0) insetRelief(tri, 'cornice', (u, v, d) => [x + u, shaftTop + 0.66 + v, 1.209 + d])
+    if (arch) {
+      // Two long stones meet over the middle column, under dentils and a
+      // cornice that has lost one of its five blocks.
+      const x = columnX(s, side, -1.7)
+      for (const end of [-1, 1]) slab(x, -1.7 + end * 1.4545, 0.54, 1.4545, shaftTop + 0.47, shaftTop + 0.8)
+      slab(x, -1.7, 0.53, 2.9, shaftTop + 0.8, shaftTop + 0.93, carving)
+      for (let i = 0; i < 24; i++)
+        for (const face of [-1, 1])
+          slab(x + face * 0.57, 1.1 - i * 0.243, 0.045, 0.06, shaftTop + 0.82, shaftTop + 0.93, dressed, 0)
+      for (let i = 0; i < 5; i++)
+        if (i !== (side > 0 ? 2 : 1)) slab(x, 0.66 - i * 1.18, 0.64, 0.59, shaftTop + 0.93, shaftTop + 1.1)
+      if (side > 0) insetRelief(tri, 'cornice', (u, v, d) => [x + u, shaftTop + 0.66 + v, 1.209 + d])
+    }
 
     // Each tread joins the next along the same edge even where the bays
     // fan out. The contact surface follows the sloping sides of the stone.
-    const ends = [-1.7, -0.55, 0.6, 1.75, 2.9, 4.05, front, 6.12]
+    const ends = [...arch ? [-1.7, -0.55, 0.6, 1.75] : [], ...forecourt ? [2.9, 4.05, front, 6.12] : []]
     for (let step = 0; step < 5; step++) {
-      let back = -2.62
+      let back = arch ? -2.62 : 1.75
       for (const near of ends) {
         const top = min(0.77, step * 0.18 + 0.108 + rand() * 0.036)
         const corner = (v: number, y: number, w: number): Point => {
@@ -242,6 +216,7 @@ export function ruins(s: Settings, tri: Triangle<Finish>) {
     }
   }
 
+  if (!arch) return
   // Radial wedges with a raised outer band, locked by a proud keystone.
   function wedge(j: number, low: number, high: number, near: number, kind?: number) {
     stone(Array.from({ length: 8 }, (_, v): Point => {

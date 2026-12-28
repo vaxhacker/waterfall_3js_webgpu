@@ -7,7 +7,7 @@ import { cliffGround, cliffPalms, lakeLand } from './lake-cliff'
 import { palmForms } from './palm-kinds'
 import { alongTrunk, fallsInView, openingView, type Spot } from './palm-view'
 import { plantSite } from './planting'
-import { poolSite } from './pool-site'
+import { bankPlan } from './bank-plan'
 import { trunkGround } from './redwoods/sites'
 import { hash } from './tree-roots'
 
@@ -112,10 +112,10 @@ const nearby = asides.filter(({ out, along }) => Math.hypot(out, along) < straye
 /** The nearest free ground to where a palm would like to stand. If buildings leave none, the
  * nearest where they are least in its way, as `crowd` counts it, and nothing worse than `most`. */
 function settle(s: Settings, terrain: Terrain, wish: Wish, taken: Ground[], free: (site: Ground, wish: Wish) => boolean, crowd: (site: Ground) => number, most = Infinity) {
-  const { low = 0, high, steady } = wish, x = onLand(wish.x, wish.usual?.x), z = onLand(wish.z, wish.usual?.z), bounds = poolSite(s), side = wish.home ?? (Math.sign(x - middle) || 1)
+  const { low = 0, high, steady } = wish, x = onLand(wish.x, wish.usual?.x), z = onLand(wish.z, wish.usual?.z), plan = bankPlan(s), side = wish.home ?? (Math.sign(x - middle) || 1)
   let best: Ground & { crowd: number } | undefined
   const look = (dx: number, dz: number) => {
-    const site = plantSite(terrain, x + dx, z + dz, 'palm', s, 1, taken, bounds, high)
+    const site = plantSite(terrain, x + dx, z + dz, 'palm', s, 1, taken, plan, high)
     if (!site || site.y < low) return
     const inWay = crowd(site)
     if (inWay < (best?.crowd ?? most) && free(site, wish)) best = { ...site, crowd: inWay }
@@ -456,6 +456,7 @@ export function underPalms(s: Settings, terrain: Terrain, ground: readonly (Grou
   const count = Math.round(shrubLimit * s.palmUnder / 100), shrubs: Shrub[] = [], homes = ground.filter((home) => home !== undefined)
   if (!count || !homes.length) return shrubs
   const taken: Ground[] = homes.map(({ x, y, z }) => ({ x, y, z }))
+  const plan = bankPlan(s)
   const random = dice(90217), top = lakeLand(s) ? cliffGround(s) : undefined
   for (let i = 0; i < 2 * shrubLimit && taken.length < homes.length + count; i++) {
     const home = homes[Math.floor(random() * homes.length)]!
@@ -463,7 +464,7 @@ export function underPalms(s: Settings, terrain: Terrain, ground: readonly (Grou
     const shrub = growShrub(home, random)
     // On a lake cliff the ground goes on behind a palm, and may end in front of it.
     const site = top ? top(home.x + .7 * far * Math.cos(angle), home.z - far * Math.abs(Math.sin(angle)))
-      : plantSite(terrain, home.x + far * Math.cos(angle), home.z + far * Math.sin(angle), 'shrub', s, 9, taken)
+      : plantSite(terrain, home.x + far * Math.cos(angle), home.z + far * Math.sin(angle), 'shrub', s, 9, taken, plan)
     if (!site) continue
     taken.push(site)
     if (kept.includes(home)) shrubs.push({ ...shrub, x: site.x, y: site.y - .03, z: site.z })

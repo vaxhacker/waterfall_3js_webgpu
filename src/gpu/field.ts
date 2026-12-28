@@ -5,18 +5,18 @@ import { placedBoxes, scanBoxes, ScanView, linearProjection, type ScanBatch } fr
 import { reflectionRocks } from './reflection-rocks'
 import { hasVines } from './creepers'
 import { hasBranches } from '../sim/branches'
-import { bankPosition, patchDensity, plantSite } from './planting'
+import { bankPlan } from './bank-plan'
+import { bankPosition, overlaps } from './bank-space'
+import { patchDensity, plantSite } from './planting'
 import { Euler, Matrix4, Vector3 } from 'three'
 import type { Support } from './moss-strands'
 import { formation } from './outcrops'
-import { ruinCourt } from './ruins'
 import geometry from '../materials/field.bin'
 import { PIT } from '../sim/hearth'
 import { foundryTerrain } from '../sim/foundry'
 import { hallTerrain } from '../sim/liminal'
-import { poolSite } from './pool-site'
-import { poolAxis, resortTerrain } from '../sim/resort'
-import { machineTerrain, machineExcavated } from '../sim/machines'
+import { resortTerrain } from '../sim/resort'
+import { machineTerrain } from '../sim/machines'
 import { maskTerrain } from '../sim/mask'
 import { palaceTerrain } from '../sim/palace'
 import { terraceTerrain } from '../sim/terraces'
@@ -186,14 +186,12 @@ export function localBoxes(scans: Scans) {
   return boxes
 }
 
-export function populate(s: Settings, terrain: Terrain) {
+export function populate(s: Settings, terrain: Terrain, plan = bankPlan(s)) {
   if (sceneBase(s) !== 'landscape') return { draws: [], values: new Float32Array() }
   const scans = fieldScans()
   const { meshes, vertices, indices } = scans
-  const siteBounds = poolSite(s)
-  const cutBank = s.cityBasin > 0 || s.citySluice > 0 || machineExcavated(s)
-  const court = !siteBounds && !cutBank && ruinCourt(s)
-  const rockBounds = (siteBounds || court) && !cutBank && localBoxes(scans)
+  const { site, cutBank } = plan
+  const rockBounds = plan.natural.length > 0 && localBoxes(scans)
   const groups = meshes.map(() => [] as number[])
   // The lake cliff has stone and trees of its own.
   if (hasLakeCliff(s) && !cutBank) return { draws: [], values: new Float32Array() }
@@ -216,6 +214,7 @@ export function populate(s: Settings, terrain: Terrain) {
     v = new Vector3()
   const coords = new Float32Array(Math.max(...meshes.map((mesh) => mesh.count)) * 3)
   let shapeRocks = true
+  let cuts = plan.natural
   const slid = slides(s)
   function place(
     id: number,
@@ -228,7 +227,7 @@ export function populate(s: Settings, terrain: Terrain) {
     density = 0,
   ) {
     if (cutBank && id < 5) return
-    if (siteBounds && !s.foliage && id >= 5) {
+    if (site && !s.foliage && id >= 5) {
       // Preserve the seed for interleaved rocks without uploading leaves
       // that the active site cannot draw.
       random()
@@ -276,12 +275,9 @@ export function populate(s: Settings, terrain: Terrain) {
     const phase = random() * 6.28
     if (id < 5 && rockBounds) {
       const box = rockBounds.get(mesh.start)!.clone().applyMatrix4(matrix)
-      if (siteBounds && box.max.x > poolAxis - siteBounds.width && box.min.x < poolAxis + siteBounds.width &&
-          box.max.z > siteBounds.start && box.min.z < siteBounds.end) return
-      // Keep the hearth's own foundation. Check each natural scan before
-      // it is added to either the picture or the collision raster.
-      if (court && shapeRocks && court.some(cut => box.max.x > cut.axis - cut.width && box.min.x < cut.axis + cut.width &&
-          box.max.z > cut.start && box.min.z < cut.end)) return
+      // A rejected scan contributes neither triangles nor contact heights.
+      for (const cut of cuts)
+        if (overlaps(cut, box.min.x, box.max.x, box.min.z, box.max.z)) return
     }
     const m = matrix.elements
     const layer = id === 0 ? 3 : id < 5 ? 5 : id < 7 ? 7 : id < 9 ? 8 : 9
@@ -374,6 +370,7 @@ export function populate(s: Settings, terrain: Terrain) {
   // but stays out of the single-height pool collision field below it.
   const deep = s.shelter === 'Deep cave' || (s.shelter === 'Landscape' && cave)
   if (s.fire || deep || s.shelter === 'Rock shelter') {
+    cuts = plan.fixed
     const { x, y, z } = PIT
     place(3, [x - 0.75, y - 1.14, z - 0.04], [2.22, 0.99, 1.96], 1.67)
     if (deep || s.shelter === 'Rock shelter') {
@@ -382,6 +379,7 @@ export function populate(s: Settings, terrain: Terrain) {
       // Keep the stone ledge below the sightline to the fire.
       if (deep) place(2, [x - 2.61, y - 0.26, z + 0.45], [1.28, 0.57, 0.91], 1.8)
     }
+    cuts = plan.natural
   }
 
   {
@@ -391,7 +389,7 @@ export function populate(s: Settings, terrain: Terrain) {
         const bank = side * (2.98 + i * 0.23) - 0.6
         const x = spread(bank, z)
         place(2, [x, -0.24, z], unit(0.94), i * 2.21)
-        const site = plantSite(terrain, x, z, 'fern', s, 17, undefined, siteBounds)
+        const site = plantSite(terrain, x, z, 'fern', s, 17, undefined, plan)
         if (site)
           place(
             5,
@@ -413,7 +411,7 @@ export function populate(s: Settings, terrain: Terrain) {
       const width = s.plantLayout === 'Waterside' ? 1.6 : 2.11
       const x = spread(-0.61 + sign * (inner + random() * width), z)
       const bush = i % 5 === 0
-      const site = plantSite(terrain, x, z, bush ? 'shrub' : 'fern', s, 5, undefined, siteBounds)
+      const site = plantSite(terrain, x, z, bush ? 'shrub' : 'fern', s, 5, undefined, plan)
       if (!site) continue
       const id = bush ? 7 + (i % 2) : i % 4 === 0 ? 9 : 5 + Math.floor(random() * 2)
       const r =
@@ -434,7 +432,7 @@ export function populate(s: Settings, terrain: Terrain) {
       for (let i = 0; i < 15; i++) {
         const z = random() * 9 - 5.3
         const x = spread(side * (4.62 + random() * 1.32) - 0.75, z)
-        const site = plantSite(terrain, x, z, 'shrub', s, 9, undefined, siteBounds)
+        const site = plantSite(terrain, x, z, 'shrub', s, 9, undefined, plan)
         if (!site) continue
         place(
           7 + (i % 2),
