@@ -282,3 +282,23 @@ section.expanded { --eq-height: clamp(260px, 37vh, 410px); }
   .timing { text-align: start; }
   .hunt-tools button, .hunt-tools select { min-height: 34px; }
 }
+
+.insert-library {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  flex-basis: 100%;
+  min-width: 0;
+  border-top: var(--desk-ruler);
+  padding-top: 7px;
+}
+.insert-library select, .insert-library input { flex: 1 1 140px; min-width: 0; max-width: 100%; }
+.insert-library input {
+  color: var(--desk-field-ink);
+  background: var(--desk-field-bg);
+  padding: 6px;
+  border: var(--ui-stroke);
+  border-radius: var(--ui-radius);
+}
+.insert-library small { overflow-wrap: anywhere; }

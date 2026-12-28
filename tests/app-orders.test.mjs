@@ -12,6 +12,7 @@ const { outputFiles } = await build({
       import { libraries, AppPresetLibrary, listAppPresets } from './src/ui/app-presets'
       export * from './src/ui/app-collections'
       export { appBanks, banksFor } from './src/ui/app-banks'
+      export { insertPatch, deviceKeys, eqFields } from './src/sim/insert-design'
       export { libraryFor } from './src/ui/app-presets'
       export { asList, prepareRecipe, preservedKeys, recallRecipe } from './src/ui/recipes'
       export { levelsTaken } from './src/sim/arrival'
@@ -267,6 +268,36 @@ test('each library can round-trip a named preset without editing a factory entry
     assert.equal(library.list().length, library.factory.length)
   }
   assert.equal(data.size, m.libraries.size)
+})
+
+test('personal EQs travel between inserts without touching the mixer bank or faders', () => {
+  const data = new Map()
+  const storage = () => ({ getItem: key => data.get(key) ?? null, setItem: (key, value) => data.set(key, value) })
+  const mixer = new m.AppPresetLibrary('mixer', storage)
+  mixer.save('Mist', mixer.capture(m.defaults))
+  const original = data.get(mixer.storageKey)
+  const eq = () => new m.AppPresetLibrary('mixer', storage, { id: 'EQ', keys: m.eqFields })
+  const settings = {
+    ...m.defaults, audioMixFallsDry: -12, audioMixFallsBass: 7.04, audioFxFallsEqMode: 1,
+    audioFxFallsEqEngine: 4, audioFxFallsEqSideCGain: -2.04, audioFxFallsEqOversample: 1,
+  }
+  const patch = m.insertPatch(m.eqFields, 'Falls', 'Master', settings)
+  assert.equal(Object.keys(patch).length, m.eqFields.length)
+  assert.equal(patch.audioEqAGain, 7.04)
+  eq().save('Mist', { patch })
+  assert.throws(() => eq().save('Fader', { patch: { audioMixFallsDry: -12 } }))
+  const saved = eq().saved()[0].recall(m.defaults)
+  for (const track of ['TapeA', 'Drone', 'Master']) {
+    const next = m.insertPatch(m.eqFields, 'Master', track, saved)
+    const keys = m.deviceKeys(track)
+    assert.equal(next[keys.audioEqAGain], 7.04)
+    assert.equal(next[keys.audioEqSideCGain], -2.04)
+    assert.equal(next[keys.audioEqEngine], 4)
+    assert.equal(next[keys.audioEqOversample], 1)
+    assert.deepEqual(m.insertPatch(m.eqFields, track, 'Master', next), patch)
+  }
+  eq().remove('Mist')
+  assert.equal(data.get(mixer.storageKey), original)
 })
 
 test('preset storage rejects unrelated fields, corrupt data and failed writes', () => {

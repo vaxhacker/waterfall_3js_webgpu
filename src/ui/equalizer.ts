@@ -29,7 +29,8 @@ import { RackConnection } from './rack-audio'
 import { VisibleMeter } from './visible-meter'
 import { FlowSlider, SettingsPanel, emit } from './fields'
 import { equalizerAddress, eqScope } from './eq-address'
-import { trackName, type TrackId } from '../sim/insert-design'
+import { InsertLibrary } from './insert-library'
+import { eqFields, trackName, type TrackId } from '../sim/insert-design'
 import { effectPower } from './device-power'
 import './preset-picker'
 import './third-octave'
@@ -114,6 +115,7 @@ export class Equalizer extends SettingsPanel {
     zoomDb: { state: true },
     frequencyLock: { state: true },
     snapOvertones: { state: true },
+    pairEdits: { state: true },
     expanded: { type: Boolean, reflect: true },
   }
   declare authored?: Settings
@@ -137,6 +139,8 @@ export class Equalizer extends SettingsPanel {
   declare private snapOvertones: boolean
   declare private expanded: boolean
   static override styles = [...super.styles, faceStyle, eqStyle]
+  private readonly memory = new InsertLibrary('EQ', eqFields, () => this.requestUpdate())
+  declare private pairEdits: boolean
   private chain?: Sidechain
   private readonly port = new RackConnection(this)
   private view: EQScope | undefined
@@ -200,6 +204,7 @@ export class Equalizer extends SettingsPanel {
     this.observer.observe(this)
   }
   override disconnectedCallback() {
+    this.memory.close()
     this.stop()
     this.observer?.disconnect()
     this.chain?.removeEventListener('status', this.refresh)
@@ -308,6 +313,7 @@ export class Equalizer extends SettingsPanel {
       this.frozen = false
       this.lane=0
       this.frequencyLock = this.snapOvertones = false
+      this.memory.close()
       this.history.length=0
       this.cursor=0
       this.plot=undefined
@@ -315,6 +321,7 @@ export class Equalizer extends SettingsPanel {
     if (this.history.length && (changes.has('settings') || changes.has('authored'))) this.reconcile(true)
     const view = this.currentScope()
     const modeChanged = this.lastMode !== this.mode
+    if (modeChanged || !this.mastering) this.pairEdits = false
     if (modeChanged) {
       this.release()
       if (this.mode === 0 && this.lastMode > 0) this.lane = 0
@@ -362,10 +369,21 @@ export class Equalizer extends SettingsPanel {
   // Record only changed base values. A moving LFO must never become a saved
   // gain after Undo. Keep one history entry for the whole pointer gesture.
   private remember = (event: Event) => {
-    if (this.changing || this.linked) return
+    if (this.changing) return
+    const patch = (event as CustomEvent<Patch>).detail
+    // Link only hand edits. Complete presets and two-way swaps already
+    // specify both sides. A one-way copy sets only the opposite lane.
+    if (this.pairEdits && this.mastering && this.mode) {
+      const { at } = this.book
+      for (const { id } of bands) for (const field of bandFields) {
+        const a = at(`${bandID(this.lane, id)}${field}`)
+        const b = at(`${bandID(this.lane ? 0 : 1, id)}${field}`)
+        if (patch[a] !== undefined && patch[b] === undefined) patch[b] = patch[a]
+      }
+    }
+    if (this.linked) return
     const base = this.historyBase
     if (!base) return
-    const patch = (event as CustomEvent<Patch>).detail
     const entry = this.gesture ?? { before: {}, after: {}, links: new EditLinks() }
     const changed: Patch = {}
     for (const field of Object.keys(patch) as (keyof Settings)[]) {
@@ -611,6 +629,11 @@ export class Equalizer extends SettingsPanel {
           label: 'Edit curve', hint: 'Change the solid curve. The dashed curve shows the other channel.',
         }, this.mode ? modeNames[this.mode]! : ['Stereo', 'Side / Right'], this.lane, i => this.chooseLane(i as EQLane))}
       </label>`}
+      ${this.mode && this.mastering ? html`<label>
+        <input type="checkbox" aria-label="Link band edits"
+          aria-description="Apply the control you edit to both curves. Other settings stay independent."
+          .checked=${live(this.pairEdits)} @change=${() => { this.pairEdits = !this.pairEdits }}>Link edits
+      </label>` : nothing}
       ${this.mode ? html`<label><span>Curves</span>
         <select aria-label="Curve action" aria-description="Copy or swap the two curves once. Each curve keeps its own automation."
           @change=${(e:Event)=>{
@@ -650,10 +673,16 @@ export class Equalizer extends SettingsPanel {
         }, eqOversampling, Math.round(this.base[oversample]), i => this.change('Oversample', i))}
         ${this.routing(oversample, 'EQ oversampling')}
       </div>` : nothing}
+      <button type="button" aria-expanded=${this.memory.open}
+        @click=${() => this.memory.toggle()}>My EQs</button>
       <div class="timing">
         <span>${engines[liveEngine]} · ${this.rate / 1000} kHz${twice ? ' × 2' : ''}</span>
         <span>${delay ? (delay * 1000 / this.rate).toFixed(2) + ' ms' : '0 ms'} EQ delay</span>
       </div>
+      ${this.memory.render(this.track, this.base, patch => {
+        this.chooseLane(0)
+        this.tune(patch)
+      })}
     </div>`
   }
 

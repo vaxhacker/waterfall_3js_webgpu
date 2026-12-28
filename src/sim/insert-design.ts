@@ -132,6 +132,20 @@ export const masteringKeys: ReadonlySet<string> = new Set(
 export const insertKeys = Object.keys(insertDefaults) as InsertKey[]
 export const isInsert = (key: string): key is InsertKey => Object.hasOwn(insertDefaults,key)
 
+// A preset can travel between tracks without carrying a strip ID, fader,
+// automation or effect order. Store the Master's canonical device addresses.
+export function insertPatch(
+  fields: readonly DeviceKey[], source: TrackId, target: TrackId, settings: Partial<Record<Binding, number>>,
+) {
+  const from = deviceKeys(source), to = deviceKeys(target)
+  const patch: Partial<Record<Binding, number>> = {}
+  for (const key of fields) {
+    const value = settings[from[key]]
+    if (value !== undefined) patch[to[key]] = value
+  }
+  return patch
+}
+
 export function localPatch(id: TrackId, patch: Partial<Record<DeviceKey, number>>) {
   const keys = deviceKeys(id)
   const changes: Partial<Record<Binding, number>> = {}
