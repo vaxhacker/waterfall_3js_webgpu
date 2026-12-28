@@ -47,15 +47,40 @@ test('the dials that rest on a slide change nothing there', when, async () => {
   try {
     // The reflections and the mist take a few frames to settle.
     for (let i = 0; i < 4; i++) await w.draw()
-    const still = await w.draw(), resting = Object.keys(controls).filter((key) => slideIdles(key, { ...m.defaults, slideRun: 3 }))
+    const still = await w.draw()
+    // All dials see the same slide. Copying the whole world per dial is quadratic.
+    const slide = { ...m.defaults, slideRun: 3 }
+    const resting = Object.keys(controls).filter((key) => slideIdles(key, slide))
     assert.ok(resting.length > 10)
     for (const key of resting) for (const end of controls[key].slice(1, 3))
       // Wave still moves a loose drop or two.
       assert.ok(differs(await w.draw({ [key]: end, ...(key.startsWith('laminarR') ? { laminar: 100 } : {}) }), still, 0).length < 10, `${key} ${end}`)
     // This one moves the foam at the foot, and the jets still follow a free fall.
     assert.ok(differs(await w.draw({ fallStrength: 2 }), still).length > 100)
-    assert.ok(!slideIdles('fallBend', { ...m.defaults, slideRun: 3, jetSpray: 40 }))
+    assert.ok(!slideIdles('fallBend', { ...slide, jetSpray: 40 }))
   } finally { w.end() }
+})
+
+test('a later picture keeps real buffer flags when the first studio closes', when, async () => {
+  const previous = globalThis.GPUBufferUsage
+  const first = await studio('Through the Ferns')
+  const flags = globalThis.GPUBufferUsage
+  let second
+  try {
+    second = await studio('Through the Ferns')
+  } finally { first.end() }
+  try {
+    assert.equal(globalThis.GPUBufferUsage, flags)
+    const { device } = second.renderer
+    device.pushErrorScope('validation')
+    const sample = device.createBuffer({ size: 4, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.VERTEX })
+    try {
+      device.queue.writeBuffer(sample, 0, new Uint32Array([1]))
+      await device.queue.onSubmittedWorkDone()
+    } finally { sample.destroy() }
+    assert.equal(await device.popErrorScope(), null)
+  } finally { second.end() }
+  assert.equal(globalThis.GPUBufferUsage, previous)
 })
 
 test('mist rises where a slide meets the pool, and dry rock beside it stays clear', when, async () => {
