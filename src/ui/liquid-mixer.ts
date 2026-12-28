@@ -13,7 +13,6 @@ import { filmColor } from './oil-film'
 import { color } from './pour-light'
 import { pigment } from './pour-model'
 import { PourPanel } from './pour-panel'
-import './pour-response'
 import styles from './styles/liquid-love.css'
 
 const panelTitle = accentTitle(appTitles.liquid, /(\S+)$/, part => html`<span>${part}</span>`)
@@ -98,8 +97,6 @@ export class LiquidMixer extends PourPanel {
             ${this.feed(inlet, shares[i] ?? 0, volume)}`)}
         </section>
       </div>
-      <pour-response .scene=${this.editVisit} .authored=${s} .source=${live}
-        .running=${this.running} .readTime=${this.readTime}></pour-response>
       <div class="physical">
         ${this.bank('Liquid A', ['viscosity', 'density', 'tension', 'ior', 'absorption'])}
         ${this.bank('Flow & blend', ['fluidity', 'mixDrag', 'mixSurface'])}

@@ -402,7 +402,7 @@ async function checkHeld(page) {
     ['scripture', '[aria-label="Voice position"]', 'audioScripturePan', -50, 80],
     ['scripture', '[aria-label="Echo width · left"]', 'audioScriptureWidth', 40, 150],
     ['sensor', '[aria-label="Graph trigger threshold"]', 'sceneThreshold', -50, -5, 'settings'],
-    ['liquid', '[aria-label="B setting on viscosity curve"]', 'liquidMix', 20, 90],
+    ['liquid', 'role=slider[name="Liquid B share"]', 'liquidMix', 20, 90],
     ['liquid', '[aria-label="Beaker dose C"]', 'mixDoseC', 20, 180],
     ['liquid', '[aria-label="Beaker dose D"]', 'mixDoseD', 30, 160],
     ['walker', '[aria-label="Ropes in sight glass"]', 'syrupWidth', 2, 11],
