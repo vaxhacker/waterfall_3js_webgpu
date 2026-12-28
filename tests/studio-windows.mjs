@@ -60,9 +60,10 @@ export async function checkStudioWindows(page) {
   const startFlow = await current('flow')
   await trigger.click()
   await region.waitFor()
-  assert.equal(await rack.locator('flow-slider').count(), 10)
+  assert.equal(await rack.locator('flow-slider').count(), 9)
   await rack.getByRole('slider', { name: 'Canopy distance', exact: true }).waitFor()
-  await rack.getByRole('slider', { name: 'Spray balance', exact: true }).waitFor()
+  // The opening scene already drives both balance targets with Sens0R.
+  assert.equal(await rack.getByRole('slider', { name: 'Spray balance', exact: true }).count(), 0)
   assert.equal(await trigger.getAttribute('aria-expanded'), 'true')
   const overflow = (box) => box.evaluate((el) => el.scrollWidth > el.clientWidth + 1)
   assert.ok(!(await overflow(rack)))

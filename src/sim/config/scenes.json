@@ -2,6 +2,10 @@
   "Hidden Sanctuary": {
     "description": "Forest light · Ferns and mist",
     "options": {
+      "audioResponse": 80,
+      "audioRoar": 59,
+      "audioSpray": 36,
+      "audioDrops": 4,
       "fallDirection": 0.65,
       "spray": 75,
       "jetBulk": 1.04,

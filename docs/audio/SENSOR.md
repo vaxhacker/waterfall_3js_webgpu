@@ -2,6 +2,20 @@
 
 A gust, a splash or a flash happens in the world. **Sens0R** measures it. You decide which dial that reading moves. An instrument can turn the movement into sound. A visual control can use the same reading with sound off.
 
+## Listen to the opening scene
+
+Turn on sound in **Hidden Sanctuary** and drop a cork in the pool. Listen for a plunk when it hits. Try a stronger crosswind, then ease down Flow rate. Open **Apps → Sens0R → Matrix** to see the three connections.
+
+| Reading | Falls control | What you hear |
+| --- | --- | --- |
+| Crest level | Low roar | A deeper wash as more water crosses the lip. |
+| Wind level | Fine spray | A brighter hiss that swells with gusts from either side. |
+| Impact trigger | Bubble density | A plunk on contact with a lighter bubble just after it. Stronger hits sound lower and louder. |
+
+Edit the amount on any row or click **×** to remove it. The plunk uses a positive amount with **Map range** off. For manual **Spray balance** in the automatic Macros panel, remove the **Low roar** and **Fine spray** connections.
+
+To add the connections to another scene, choose **Signals → Route presets → Natural falls → Apply response**. This fills free destinations and keeps existing sidechains and mixer levels. The three readings work with Input disconnected.
+
 ## Map a dial
 
 1. Open **Apps → Sens0R → Signals**. Select **Wind** and **Level**. A check mark shows each selection.

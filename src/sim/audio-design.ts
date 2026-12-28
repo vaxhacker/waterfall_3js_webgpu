@@ -265,7 +265,7 @@ export const audioAdvice: Record<keyof AudioDesign, string> = {
   audioField: 'Blend in the looping water recording. A filtered noise layer fills in while it loads.',
   audioRoar: 'Raise the deep, turbulent sound of the plunge pool.',
   audioSpray: 'Add the bright hiss of airborne droplets above the falls.',
-  audioDrops: 'Scatter rising bubble tones between the left and right channels.',
+  audioDrops: 'Scatter rising bubbles in stereo. Map Impact trigger with a positive amount for a plunk on water contact.',
   audioSwell: 'Make the water sound louder and brighter at the crest of each wave.',
   audioCycle: 'Set the time between swells in the water sound. Raise Tidal swell to hear them.',
   audioGrains:

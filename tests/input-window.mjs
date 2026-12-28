@@ -77,11 +77,16 @@ export async function checkInputWindow(app, page, curveOnly = false) {
   const mapped = () => app.evaluate(el => !!el.achievements.progress.unlockedAt({ id: 'map-dial' }))
   const banner = app.locator('.sc-mapping')
   assert.equal(await grid.locator('input[type=search],select').count(),0)
+  // The opening scene arrives with three editable sound connections.
+  assert.deepEqual(original.lanes, { audioRoar:4, audioSpray:8, audioDrops:12 })
+  for (const key of Object.keys(original.lanes)) await grid.locator(`[data-edit="${key}"]`).waitFor()
+  await button(grid,'Choose reading').click()
+  await button(grid,'Level').click()
   // A disconnected input is setup, never a default mapping source.
   assert.equal(await button(grid,'Input').count(),0)
   assert.equal(await grid.locator('[data-lane="0"]').count(),0)
   await grid.locator('[data-lane="8"]').click()
-  // The source meter must work before the first mapping, with no other
+  // The source meter must work before the first manual mapping, with no other
   // app update. This toolbar fixture does not start the render loop.
   await page.waitForFunction(() => document.querySelector('toolbar-fixture').lab.chain.observers > 0)
   const wind = await app.evaluate(el => {
@@ -263,6 +268,7 @@ export async function checkInputWindow(app, page, curveOnly = false) {
   await button(explorer,'Apps › Sens0R · Scene trim').press('Enter')
   assert.ok(await sensor.getByRole('slider',{name:'Scene trim',exact:true}).evaluate(el => el.matches(':focus')))
   await button(sensor,'Rain').click()
+  await button(sensor,'Level').click()
   await button(sensor,'Map Rain level').click()
   await banner.waitFor()
   await button(sensor,'Trigger').press('Enter')
@@ -401,6 +407,7 @@ export async function checkMixerMapping(app) {
   const sensor = app.locator('#sensor sensor-studio')
   await sensor.getByRole('tab', {name:'Signals'}).click()
   await sensor.getByRole('button', {name:'Wind',exact:true}).click()
+  await sensor.getByRole('button', {name:'Level',exact:true}).click()
   await sensor.getByRole('button', {name:'Map Wind level',exact:true}).click()
   await apps.choose('mixer')
   await fader.press('Enter')

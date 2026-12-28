@@ -14,6 +14,8 @@ export const detectors: Response[] = chainPresets.map(r => ({
   ...r, name: r === signalCheck ? 'Quiet sound response' : r.name,
   group: 'Detector presets', scope: r === signalCheck ? 'Detector and targets' : 'Detector only', detector: r,
 }))
+const waterInput = 'Use Water as the source for the waterfall pickup. Audio uses the same slots as music bands.'
+const independent = 'Independent scene signals. Enable playback in Mixer to hear the sound. A Synth trigger can play a new note.'
 export const responses: Response[] = [
   ...detectors,
   ...[...musicResponses, ...musicLooks].map((r: MusicLook): Response => ({
@@ -21,15 +23,13 @@ export const responses: Response[] = [
     scope: r.picture ? 'Include picture' : 'Detector and targets',
   })),
   ...[
-    { ...waterfallMotion, title: 'Waterfall motion' },
-    { ...waterfallSound, title: 'Waterfall sound' },
-    { ...splitFalls, title: 'Split the falls' },
+    { ...waterfallMotion, title: 'Waterfall motion', description: waterInput },
+    { ...waterfallSound, title: 'Waterfall sound', description: waterInput },
+    { ...splitFalls, title: 'Split the falls', description: waterInput },
     ...sceneSuggestions,
   ].map((r): Response => ({
     ...r, name: r.title, group: 'Water and scene', scope: 'Targets only',
-    description: r.title.startsWith('Waterfall') || r.title === 'Split the falls'
-      ? 'Use Water as the source for the waterfall pickup. Audio uses the same slots as music bands.'
-      : 'Independent scene signals. Enable playback in Mixer to hear the sound. A Synth trigger can play a new note.',
+    description: r.description ?? independent,
   })),
 ]
 export const groups = [...new Set(responses.map(r => r.group))]

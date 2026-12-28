@@ -12,6 +12,7 @@ import { suspension } from './suspended'
 import scenes from './config/scenes.json'
 import { core, initial, initialLiquid, initialOscillators, sceneChoices } from './core-settings'
 import { sanctuaryOpening } from './studio-materials'
+import { addChainRoutes, naturalFalls } from './sidechain-presets'
 import { flyby, habitat, hearth, soundBeds } from './scene-sounds'
 import { cycleDefaults, schedule } from './forecast-cycle'
 import { diveDefaults, diveDials } from './dive-design'
@@ -762,7 +763,7 @@ const sources: Preset[] = [
   // flicker over the flash limit.
   // Keep the roll over the sill, then let the seven ribbons open at uneven intervals.
   // Low sun catches the left bank without drawing a bright band across the crest.
-  coreScene('Hidden Sanctuary', sanctuaryOpening),
+  coreScene('Hidden Sanctuary', sanctuaryOpening, addChainRoutes(defaults, naturalFalls)),
   coreScene('Golden Hour', habitat('After sunset', 67, 43)),
   coreScene('Ember Grotto', soundBeds.stone, hearth('Pine logs', -24)),
   // Carry the frozen curtain past the shoulders of the basalt shelf.

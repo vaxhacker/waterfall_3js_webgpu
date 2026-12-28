@@ -873,7 +873,7 @@ test('old edits keep omitted scene values and new shares retain the current fram
   }
 })
 
-test('Sanctuary edits retain the original crest and light while bookmarks follow the current scene', async () => {
+test('Sanctuary edits retain the original crest, light and mix while bookmarks follow the current scene', async () => {
   const name = 'Hidden Sanctuary', index = presets.findIndex(p => p.name === name)
   const { camera } = JSON.parse(await readFile('tests/fixtures/mix-v1.json', 'utf8'))
   const open = async hash => restoreScene(await readShare(hash), new CameraRig(), new Simulation()).settings
@@ -887,8 +887,8 @@ test('Sanctuary edits retain the original crest and light while bookmarks follow
   const saved = await open(wire('scene', [name, patch, camera, 7, 6, 12, true]))
   const now = preset(index)
   for (const [key, value] of Object.entries(sanctuary115)) {
-    assert.equal(old[key], value, key)
-    assert.equal(saved[key], value, key)
+    assert.deepEqual(old[key], value, key)
+    assert.deepEqual(saved[key], value, key)
   }
   assert.deepEqual(saved, { ...now, ...sanctuary115 })
   assert.ok(now.fallGather > saved.fallGather)
@@ -896,7 +896,10 @@ test('Sanctuary edits retain the original crest and light while bookmarks follow
   assert.ok(now.fallGap > saved.fallGap)
   assert.notEqual(now.sun, saved.sun)
   assert.deepEqual(await open(new URL(presetURL(index, 'https://example.com/')).hash), now)
-  for (const s of [old, saved, now, { ...now, bloom: 41, spray: 25, fallGap: -12, sun: -4 }]) {
+  // Removing a Matrix row keeps its lane and amount for reconnection.
+  const onlyDrops = { ...now, routes: { audioDrops: 16 } }
+  const disconnected = { ...now, routes: {}, routeAmounts: {}, chainLanes: {} }
+  for (const s of [old, saved, now, onlyDrops, disconnected, { ...now, bloom: 41, spray: 25, fallGap: -12, sun: -4 }]) {
     const json = sceneJSON(s, new CameraRig(), new Simulation(), index)
     assert.deepEqual(await open(new URL(await shareURL(json, 'https://example.com/')).hash), s)
   }

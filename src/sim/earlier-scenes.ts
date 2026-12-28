@@ -16,6 +16,9 @@ export const earlierScenes: Readonly<Record<string, Partial<Settings>>> = {
   // Through 1.15, Sanctuary edits omitted the original crest, light and camera.
   // Pre-1.11 edits also omitted spray. Real falls values come from laterDefaults.
   'Hidden Sanctuary': {
+    // Older edits omitted the steady Falls mix and its empty Matrix.
+    audioResponse: 100, audioRoar: 78, audioSpray: 48, audioDrops: 19,
+    routes: {}, routeAmounts: {}, chainLanes: {},
     // Earlier edits left the side streams at their full separation.
     fallGather: 0,
     spray: 129, jetBulk: 1.31, crestClarity: .89, jetRibs: .96, jetFold: .93, crestRoll: .86,
