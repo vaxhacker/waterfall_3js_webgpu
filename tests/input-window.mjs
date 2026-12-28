@@ -412,6 +412,9 @@ export async function checkDestinationPicker(app, page) {
   const row = grid.locator('[data-edit=audioSynthTone][aria-expanded=true]')
   await row.waitFor()
   assert.deepEqual(await state(),[start[0]|16,8,true,false])
+  // Return to the list before searching for a second destination.
+  await row.press('Escape')
+  assert.ok(await grid.locator('[data-edit=audioSynthTone][aria-expanded=false]').evaluate(el => el.matches(':focus')))
   await open()
   await search.fill('audioSynthTone')
   await grid.getByRole('option',{ name:/Filter peak.*Wind level/ }).first().click()
