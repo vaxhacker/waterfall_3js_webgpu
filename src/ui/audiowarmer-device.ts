@@ -119,7 +119,7 @@ export class AudiowarmerDevice extends MeteredInsert<WarmKey> {
         </section>`)}
       </div>
       ${valveBank([{ label: 'IN', model: s[k.audioWarmValve], drive: s[k.audioWarmGrid] }],
-        s[k.audioWarmCathode], s[k.audioWarmSag], this.indexed(k.audioWarmValve, 'Valve'),
+        s[k.audioWarmCathode], s[k.audioWarmSag], this.valveReader, this.indexed(k.audioWarmValve, 'Valve'),
         ...this.knobs('audioWarmGrid', 'audioWarmCathode', 'audioWarmSag'))}
       <section class="coating" aria-label="Studio 15 tape path">
         <div><h3>Studio 15</h3><span>${Math.round(s[k.audioWarmModel]) === 1

@@ -35,6 +35,7 @@
 }
 .valve-bank .socket b {display:block;color:#efe2d1;font-size:10px;letter-spacing:.01em}
 .valve-bank .socket[data-hot] b { color: #ffc076; }
+.valve-bank .socket .voltage { color: #9be5d3; font-variant-numeric: tabular-nums; }
 .valve-bank .socket i {
   position:relative;
   flex: 0 0 25px; height:42px;

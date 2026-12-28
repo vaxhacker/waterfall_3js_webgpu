@@ -54,7 +54,8 @@ class SpaceDevice extends MeteredInsert<SpaceKey> {
     return html`<section class="reel" aria-label="Echo tape and spring">
       <header><strong>Record loop</strong><span>${label}</span></header>
       ${reelBank(field => s[k[`audioEcho${field}`]],
-        (field, label) => this.indexed(k[`audioEcho${field}`], label), field => this.knob(`audioEcho${field}`))}
+        (field, label) => this.indexed(k[`audioEcho${field}`], label), field => this.knob(`audioEcho${field}`),
+        Math.round(s[k.audioDubModel]) === 2 && Math.round(s[k.audioEchoMode]) !== 11 ? this.valveReader : undefined)}
       <div class="bank" data-layout="reel">
         ${this.knobs('audioEchoTubePre', 'audioEchoSaturation', 'audioEchoBias', 'audioEchoBump', 'audioEchoTubePost', 'audioEchoSpeed')}
       </div>

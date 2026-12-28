@@ -56,7 +56,7 @@ class ColorDevice extends MeteredInsert<ColorKey> {
           ${this.indexed(keys.audioFlightRight, color.controls.audioFlightRight[0])}
           ${this.knob('audioFlightTone')}
         </div>
-        ${valveBank([{ label: 'PRE', model: studio ? a : 0, drive }], s[keys.audioFlightCathode], s[keys.audioFlightSag],
+        ${valveBank([{ label: 'PRE', model: studio ? a : 0, drive }], s[keys.audioFlightCathode], s[keys.audioFlightSag], this.valveReader,
           this.indexed(keys.audioFlightValve, color.controls.audioFlightValve[0]), ...this.knobs('audioFlightGrid', 'audioFlightCathode', 'audioFlightSag'))}
       </div>`
   }

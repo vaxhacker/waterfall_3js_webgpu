@@ -47,7 +47,8 @@ function tankKernel(
     meter[0] = peak
     meter[1] = l.meter.faults + r.meter.faults
   }
-  return { update, process, meter }
+  const panel = new Float32Array(4)
+  return { update, process, meter, get valves() { return l.active ? l.probe(r.meter, panel) : undefined } }
 }
 
 const parts = [delayLine, variableClock, quadValve, triode, softRail, diffusionTank, dispersion,

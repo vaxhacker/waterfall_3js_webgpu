@@ -302,11 +302,11 @@ export function insertPath(
     cancelRelease = undefined
     if (!glueOn) compressor?.retire()
     if (!tapeOn) deck?.stop()
-    if (!sampler?.meter) sampler?.retire()
+    if (!sampler?.state) sampler?.retire()
   }
 
   function processing() {
-    return colors.some(stage => stage.unit.processing) || sampler?.meter?.state === 'active' || !!hole?.processing || !!resonator?.processing || !!dub?.processing || !!vent?.processing || !!warmth?.processing || !!door?.processing || reverbOn || !!tone?.processing || !!eq?.processing || compressor?.state === 'active' || deck?.state === 'active'
+    return colors.some(stage => stage.unit.processing) || sampler?.state === 'active' || !!hole?.processing || !!resonator?.processing || !!dub?.processing || !!vent?.processing || !!warmth?.processing || !!door?.processing || reverbOn || !!tone?.processing || !!eq?.processing || compressor?.state === 'active' || deck?.state === 'active'
   }
   function route() {
     if (closed) return
@@ -349,11 +349,11 @@ export function insertPath(
     let release = false
     parallel = feed
     if (sampler && readConverter) {
-      const wasOn = !!sampler.meter
+      const wasOn = !!sampler.state
       const values = readConverter(s)
       if (!open) values.audioConverterBypass = 1
       sampler.update(values)
-      if (wasOn && !sampler.meter) release = true
+      if (wasOn && !sampler.state) release = true
       stageWait = wait ?? 0
       if (wait !== undefined) wait = remainder(wait)
       // Replace the temporary delay tap as soon as the sampler loads.

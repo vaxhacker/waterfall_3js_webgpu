@@ -445,5 +445,12 @@ export function warmKernel(
     meter[6] = Math.max(out, meter[6]! * .96)
     meter[7] = decibels(now.match)
   }
-  return { process, update: take, meter }
+  const panel = new Float32Array(4)
+  return {
+    process, update: take, meter,
+    get valves() {
+      const left = ears[0]!.tube
+      return !quiet && left.active ? left.probe(ears[1]!.tube.meter, panel) : undefined
+    },
+  }
 }

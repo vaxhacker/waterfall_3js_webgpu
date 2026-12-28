@@ -2,6 +2,7 @@ import { audioModule, sceneFailure } from './audio-module'
 import { converterKeys, type ConverterDesign } from './converter-design'
 import { converterLatency, converterTables, type ConverterMeter } from './converter-kernel'
 import { converterName, converterSource } from './converter-processor'
+import { watchMeter } from './worklet-meter'
 import { peakReader } from './audio-nodes'
 
 const install = audioModule(converterSource)
@@ -63,6 +64,7 @@ export function masterConverter(source: AudioNode, target: AudioNode) {
     node.port.postMessage('close')
     node.port.close()
     node = undefined
+    meter.valves = undefined
     meter.input = meter.output = meter.overload = 0
   }
   function fail() {
@@ -87,7 +89,7 @@ export function masterConverter(source: AudioNode, target: AudioNode) {
       node = new AudioWorkletNode(ctx, converterName, {
         numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2],
         channelCountMode: 'explicit', channelCount: 2,
-        processorOptions: { immediate: ctx.currentTime === 0, tables: converterTables(ctx.sampleRate) },
+        processorOptions: { live: !('startRendering' in ctx), immediate: ctx.currentTime === 0, tables: converterTables(ctx.sampleRate) },
       })
       node.onprocessorerror = fail
       node.port.onmessage = (event: MessageEvent<ConverterMeter>) => {
@@ -127,7 +129,12 @@ export function masterConverter(source: AudioNode, target: AudioNode) {
     update,
     unwatch,
     get ready() { return opening },
-    get meter() { return active ? meter : undefined },
+    get state() { return active ? meter.state : undefined },
+    get meter() {
+      if (!active) return undefined
+      watchMeter(node)
+      return meter
+    },
     get seconds() {
       return active && node && frame ? converterLatency(ctx.sampleRate,
         frame.audioConverterClock, frame.audioConverterRate, frame.audioConverterBank,

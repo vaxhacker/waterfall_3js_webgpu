@@ -445,6 +445,7 @@ const instruments = bench(async (page) => {
   await (await import('./turbulence-browser.mjs')).checkFlight(page)
   await (await import('./landscape-effects.mjs')).checkLandscapeEffects(page)
   await (await import('./studio-options.mjs')).checkStudioOptions(page)
+  await (await import('./valve-panels.mjs')).checkValvePanels(page)
   await (await import('./multitap-render.mjs')).checkMultitapRender(page)
   await (await import('./multitap-device.mjs')).checkMultitapDevice(page, outputFiles[0].text)
   await (await import('./carrier-device.mjs')).checkCarrier(page)

@@ -43,6 +43,7 @@ export function tapeStage(source: AudioNode, target: AudioNode, id: TapeId) {
     node.port.close()
     node.onprocessorerror = null
     node = undefined
+    meter.valves = undefined
     meter.inputL = meter.inputR = meter.outputL = meter.outputR = meter.cents = meter.peakL = meter.peakR = 0
   }
 

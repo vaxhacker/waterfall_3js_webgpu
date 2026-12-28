@@ -2,6 +2,7 @@ import { valveTable } from '../audio/quad-valve'
 import { audioModule, sceneFailure } from './audio-module'
 import { afterFade, type audioNodes } from './audio-nodes'
 import { tankFields, vintageRoom, type TankFrame } from './vintage-room-design'
+import { meterReader } from './strip-worklet'
 import { tankName, tankSource } from './vintage-room-processor'
 
 const install = audioModule(tankSource)
@@ -56,7 +57,9 @@ export function roomResponses(nodes: ReturnType<typeof audioNodes>, source: Audi
     source.connect(processor).connect(level).connect(sink)
     return {
       processor, level, model, revision,
+      readValves: meterReader(processor.port, { values: new Float32Array(2) }),
       close() {
+        processor.port.onmessage = null
         processor.onprocessorerror = null
         processor.port.postMessage('close')
         processor.port.close()
@@ -139,7 +142,7 @@ export function roomResponses(nodes: ReturnType<typeof audioNodes>, source: Audi
     playing = undefined
   }, { once: true })
 
-  return (s: Frame, active: boolean) => {
+  function update(s: Frame, active: boolean) {
     if (signal.aborted) return
     enabled = active
     room = Math.round(s.audioRoom)
@@ -164,4 +167,9 @@ export function roomResponses(nodes: ReturnType<typeof audioNodes>, source: Audi
     const ready = sync()
     return pending ?? ready
   }
+  function readValves() {
+    if (!enabled || !state.audioTankBlend || playing?.model !== Math.round(state.audioTankModel)) return
+    return playing.readValves()
+  }
+  return Object.assign(update, { readValves })
 }

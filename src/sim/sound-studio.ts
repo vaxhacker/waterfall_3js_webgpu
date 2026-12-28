@@ -33,6 +33,7 @@ import { chordPitch, overlay } from './mood-design'
 import { echoPlayer } from './echo'
 import { createInsert, sameOrder } from './insert'
 import { masterEffects, type RackEffect } from './effect-chains'
+import type { TrackId } from './insert-design'
 import type { TapeId } from './tape-design'
 import type {KeyReader} from './bus-glue'
 import { tapeRack } from './tape'
@@ -660,6 +661,8 @@ export function createStudio(
     setMasterOrder,
     tapeMeter: (id: TapeId) => id === 'Tape' ? master.tape : tape.read(id),
     tapMeter: tape.a.effect.readTaps,
+    roomValves: (id?: TrackId) => id === 'Master' ? master.roomValves
+      : id ? mixer.insert(id)?.roomValves : tape.b.effect.readValves(),
     grainMeter: grains.meter,
     readField: () => stopRefill === undefined ? undefined : waterPlayer.read(),
     holdGrain: (pitch: number) => stopRefill === undefined ? undefined : grains.hold(design, pitch),

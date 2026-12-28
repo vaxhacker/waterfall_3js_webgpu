@@ -43,6 +43,7 @@ function response(s: ConverterDesign, host: number) {
 
 export class ConverterDevice extends OutputDevice {
   private readonly readAudio = () => this.audio
+  private readonly readValves = () => (this.bus === 'Master' ? this.audio?.converter : this.audio?.insert(this.bus)?.converter)?.valves
   static override properties = { ...super.properties, track: {}, live: { attribute: false } }
   static override styles = [...super.styles, styles, chassis]
   declare live?: typeof this.settings
@@ -168,6 +169,7 @@ export class ConverterDevice extends OutputDevice {
         </div>
         ${valveBank([socket('REC', where !== 1), socket('PLAY', where !== 0)],
           s.audioConverterCathode, s.audioConverterSag,
+          this.running && s.audioConverterBypass < .5 && s.audioConverterMix ? this.readValves : undefined,
           this.indexed(this.ports.audioConverterValve, 'Valve'),
           this.indexed(this.ports.audioConverterSockets, 'Sockets'),
           this.dial(this.ports.audioConverterGrid, 'Grid'),

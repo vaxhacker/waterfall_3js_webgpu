@@ -118,6 +118,7 @@ export function reverbInsert(destination: AudioNode, library?: SpaceLibrary) {
         initial = false
       },
       get ready() { return ready },
+      get valves() { return mix ? room?.play.readValves() : undefined },
       close() {
         input.disconnect()
         dry.disconnect()

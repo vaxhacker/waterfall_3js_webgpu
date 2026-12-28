@@ -11,6 +11,7 @@ export interface TapeMeter {
   peakL: number
   peakR: number
   cents: number
+  valves?: Float32Array | undefined
 }
 
 // Pass both factories explicitly when building the processor in the
@@ -30,7 +31,6 @@ export function tapeKernel(rate: number, insert: boolean, seed: number, valve = 
   const hold = 1 + Math.expm1(-1 / (0.75 * rate))
   const dc = pole(14), dirt = pole(1600), noiseHigh = pole(2100)
   const relax = 1 - pole(8)
-  const meter: TapeMeter = { inputL: 0, inputR: 0, outputL: 0, outputR: 0, peakL: 0, peakR: 0, cents: 0 }
   // The delay varies around its center. Both ears use the same position.
   const period = 2 ** Math.ceil(Math.log2(rate * 0.022 + 32))
   const mask = period - 1
@@ -201,7 +201,7 @@ export function tapeKernel(rate: number, insert: boolean, seed: number, valve = 
       held.mag = held.low = held.high = held.head1 = held.head2 = held.gap1 = held.gap2 = 0
       held.valveDC = held.outputDC = held.lowNoise = held.smoothNoise = held.oxide = held.activity = 0
     }
-    return { process, clear, faults: () => inputValve.meter.faults + outputValve.meter.faults }
+    return { process, clear, inputValve, outputValve, faults: () => inputValve.meter.faults + outputValve.meter.faults }
   }
 
   function read(tape: Float32Array, p: number, distance: number) {
@@ -345,6 +345,15 @@ export function tapeKernel(rate: number, insert: boolean, seed: number, valve = 
   }
 
   const left = channel(seed ^ 0x6ac55493), right = channel(seed ^ 0x11662ba7)
+  const panel = new Float32Array(8)
+  const meter: TapeMeter = {
+    inputL: 0, inputR: 0, outputL: 0, outputR: 0, peakL: 0, peakR: 0, cents: 0,
+    get valves() {
+      if (first || !(left.inputValve.active || left.outputValve.active)) return undefined
+      left.inputValve.probe(right.inputValve.meter, panel)
+      return left.outputValve.probe(right.outputValve.meter, panel, 4)
+    },
+  }
   function process(s: TapeFrame, l: Float32Array, r: Float32Array, outL: Float32Array, outR: Float32Array) {
     const starting = inLoop && first
     advance(s, l.length)

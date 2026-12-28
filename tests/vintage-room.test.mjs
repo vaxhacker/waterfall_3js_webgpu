@@ -184,8 +184,33 @@ function roomGraph(t, addModule = async () => {}) {
       marker.onended()
     }
   }
-  return { ctx, playing, impulses, advance, set, stop, models: () => Array.from(playing, p => p.model) }
+  return { ctx, playing, impulses, advance, set, stop, read: update.readValves, models: () => Array.from(playing, p => p.model) }
 }
+
+test('only the selected tank can report valve current through a room change', async t => {
+  const { set, playing, read, advance, stop } = roomGraph(t)
+  const old = Float32Array.of(1, .12, 258, .84)
+  await set(1, { audioTankValve: 1 })
+  const [hall] = playing
+  assert.equal(read(), undefined)
+  assert.deepEqual(hall.messages, ['read'])
+  hall.port.onmessage({ data: { values: new Float32Array(2), valves: old } })
+  assert.equal(read(), old)
+  advance(.1)
+  await set(2, { audioTankValve: 2 })
+  hall.port.onmessage({ data: { values: new Float32Array(2), valves: old } })
+  assert.equal(read(), undefined)
+  const [, plate] = playing
+  const next = Float32Array.of(2, .17, 260, .47)
+  plate.port.onmessage({ data: { values: new Float32Array(2), valves: next } })
+  assert.equal(read(), next)
+  await set(2, { audioTankBlend: 0 })
+  assert.equal(read(), undefined)
+  stop.abort()
+  assert.equal(read(), undefined)
+  assert.equal(plate.port.onmessage, null)
+  assert.equal(hall.port.onmessage, null)
+})
 
 test('rapid switching bounds the wet graph, applies the last edit and frees every voice', async t => {
   const graph = roomGraph(t)

@@ -66,5 +66,5 @@ export function quadValve(host: number, h: Float64Array, circuit: typeof triode)
     }
     return .25 * sum
   }
-  return { tick, set: stage.set, meter: stage.meter }
+  return { tick, set: stage.set, meter: stage.meter, probe: stage.probe, get active() { return stage.active } }
 }

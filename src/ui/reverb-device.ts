@@ -88,6 +88,7 @@ export class ReverbDevice extends SettingsPanel {
   // Only a rack can override the silent scene preview. Like ping, Master
   // follows the shared output while returns and inserts follow their deck.
   private readonly rack = new RackConnection(this, RackConnection.nearest)
+  private readonly readValves = () => this.rack.current?.roomValves?.(this.track)
   private readonly readArea = (local?: Frame) => {
     const deck = this.track === 'Master' ? undefined : this.rack.current
     const world = deck?.area ?? this.chain?.area
@@ -265,6 +266,7 @@ export class ReverbDevice extends SettingsPanel {
         </div>
       </div>
       ${valveBank([{ label: 'SEND', model: s.audioTankValve, drive: s.audioTankGrid }], s.audioTankCathode, s.audioTankSag,
+        this.enabled && !this.paused && this.settings[this.bypass] < .5 && visibleTank(s) ? this.readValves : undefined,
         this.indexed(this.key('audioTankValve'), 'Valve'),
         this.knob('audioTankGrid', 'Grid'), this.knob('audioTankCathode', 'Cathode'), this.knob('audioTankSag', 'Sag'))}
     </section>`

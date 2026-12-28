@@ -46,7 +46,7 @@ export function dubKernel(rate: number, initial: SpaceFrame, cloud: typeof cloud
     }
     meter[0] = target ? tape.meter[0]! : room.meter[0]!
   }
-  return { process, update, meter }
+  return { process, update, meter, get valves() { return target ? tape.valves : undefined } }
 }
 const dubName = 'cascade-spacedub', combName = 'cascade-comb'
 export const dubSource = () => volumeStripProcessor(dubName, `(r,s)=>(${dubKernel.toString()})(r,s,

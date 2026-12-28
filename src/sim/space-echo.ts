@@ -189,5 +189,5 @@ export function echoKernel(rate: number, initial: Frame, clock: typeof echoTime,
     coils.clear()
     contact = target
   }
-  return { update, process, meter, reset, get faults() { return reel.faults } }
+  return { update, process, meter, reset, get valves() { return reel.valves }, get faults() { return reel.faults } }
 }

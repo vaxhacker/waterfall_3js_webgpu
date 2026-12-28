@@ -43,6 +43,7 @@ export class TapeStudio extends SettingsPanel {
   }
   private readonly reader = (lane:TapeId) => this.track==='Master'||isReturn(this.track)
     ? this.port.current?.tapeMeter(lane) : this.port.current?.insert(this.track)?.tape
+  private readonly readValves = () => this.reader(isReturn(this.track) ? this.track : 'Tape')?.valves
   private status(){
     const s=this.settings, id=this.track
     if (s[headSwitch(id)] >= 0.5) return 'Bypassed'
@@ -89,7 +90,8 @@ export class TapeStudio extends SettingsPanel {
           ${this.head('Bump')}${this.head('TubePost')}${this.head('Trim')}
         </div>
         ${reelBank(field => s[this.key(field)],
-          (field, label) => this.indexed(this.key(field), label), field => this.head(field))}
+          (field, label) => this.indexed(this.key(field), label), field => this.head(field),
+          this.running && s[bypass] < .5 && (wet || s[k.audioTapeMix]) ? this.readValves : undefined)}
         <div class="row">
           ${this.head('Speed')}${this.head('Wow')}${this.head('Flutter')}${this.head('Warble')}
           ${this.head('Wear')}${this.head('Hiss')}

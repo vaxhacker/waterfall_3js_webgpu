@@ -424,7 +424,7 @@ export function createReverb(
   })
   stereo.connect(wet)
   let first = true
-  return (s: Mix, area?: AreaResponse) => {
+  function play(s: Mix, area?: AreaResponse) {
     const blend = area ? s.audioArea / 100 : 0
     const ready = chooseRoom(s, blend < 1)
     if (area && blend && !local) {
@@ -470,4 +470,5 @@ export function createReverb(
     first = false
     return ready
   }
+  return Object.assign(play, { readValves: chooseRoom.readValves })
 }

@@ -61,5 +61,10 @@ export function echoRecorder(rate: number, make: typeof tapeKernel, tube: typeof
     }
     if (!mix) clear()
   }
-  return { left, right, gains, tune, write, clear, get active() { return !!(mix || target) }, get faults() { return deck.faults } }
+  return {
+    left, right, gains, tune, write, clear,
+    get active() { return !!(mix || target) },
+    get valves() { return target ? deck.meter.valves : undefined },
+    get faults() { return deck.faults },
+  }
 }
