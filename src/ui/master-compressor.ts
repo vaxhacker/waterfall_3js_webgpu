@@ -1,5 +1,7 @@
 import { html, LitElement, nothing, svg } from 'lit'
-import { gluePresets, lookaheads } from '../sim/glue-design'
+import { glueAttack, glueModels, glueNotes, glueRelease } from '../sim/glue-models'
+import { glueResponse } from './glue-response'
+import { glue, gluePresets, lookaheads } from '../sim/glue-design'
 import { detectorLanes, firstSceneLane, isPictureLane, sensorLabel } from '../sim/scene-signals'
 import type { Sidechain } from '../sim/sidechain'
 import type { Settings } from '../sim/settings'
@@ -70,6 +72,7 @@ class GlueGauge extends LitElement {
 }
 customElements.define('glue-gauge', GlueGauge)
 
+const showTime = (ms: number) => ms < 1 ? Math.round(ms * 1000) + ' µs' : +ms.toFixed(2) + ' ms'
 const times = lookaheads.map(ms => ms ? ms + ' ms' : 'Off')
 const programs=(track:TrackId)=>gluePresets.map(({patch,...info})=>({...info,patch:localPatch(track,patch)}))
 
@@ -101,6 +104,48 @@ export class MasterCompressor extends SettingsPanel {
   override disconnectedCallback(){
     this.chain?.removeEventListener('status',this.refresh)
     super.disconnectedCallback()
+  }
+  // The response follows the written knobs. A live LFO must not force a
+  // new 600 ms simulation every animation frame or move a control in hand.
+  // The gauge below remains the actual live gain reduction.
+  private response?: ReturnType<typeof glueResponse>
+  private signature = ''
+  private circuit() {
+    const s = this.writtenDials, k = deviceKeys(this.track)
+    const model = Math.round(s[k.audioGlueModel])
+    const name = glueModels[model] ?? 'Clean'
+    const attack = s[k.audioGlueAttack], release = s[k.audioGlueRelease]
+    const ratio = s[k.audioGlueRatio], knee = s[k.audioGlueKnee], limit = s[k.audioGlueRange], auto = s[k.audioGlueAuto]
+    const signature = [model, attack, release, ratio, knee, limit, auto].join('/')
+    if (!this.response || signature !== this.signature) {
+      this.signature = signature
+      this.response = glueResponse({ ...glue.defaults, audioGlueModel: model, audioGlueAttack: attack,
+        audioGlueRelease: release, audioGlueRatio: ratio, audioGlueKnee: knee, audioGlueRange: limit, audioGlueAuto: auto })
+    }
+    const live = glueModels[Math.round(this.settings[k.audioGlueModel])]
+    const { path, peak } = this.response
+    const caption = 'Gain reduction for a 160 ms pulse 12 dB above threshold, then 440 ms of silence. The plot uses the saved controls.'
+    return html`
+      <div class="circuit">
+        ${this.indexed(k.audioGlueModel, 'Circuit')}
+        <div class="response" data-tip=${caption}>
+          <svg viewBox="0 0 72 36" role="img" aria-label=${caption + ' Peak reduction ' + peak.toFixed(1) + ' dB.'}>
+            <path class="grid" d="M4 6H68M4 12H68M4 18H68M4 24H68M4 30H68M8 3V33M24 3V33M40 3V33M56 3V33M68 3V33"/>
+            <path class="pulse" d="M5 32H8V6H24V32H68"/>
+            <path class="trace" d=${path}/>
+          </svg>
+          <span>Pulse · ${peak.toFixed(1)} dB</span>
+        </div>
+        <div class="voice">
+          <strong>${name}${live && live !== name ? ' · Live ' + live : ''}</strong>
+          <span>${glueNotes[name]}</span>
+          <small data-tip="Nominal circuit timing before the detector and automatic recovery.">
+            Attack ${showTime(glueAttack(model, attack))} · Release ${showTime(glueRelease(model, release))}
+          </small>
+        </div>
+        ${this.dial(k.audioGlueColor, 'Color')}
+      </div>
+    `
   }
   private describe(key:number){
     const mode=this.chain?.mode
@@ -135,6 +180,7 @@ export class MasterCompressor extends SettingsPanel {
         </div>
       </device-strip>
       <section class="chassis" aria-label=${trackName(this.track)+' compressor'}>
+        ${this.circuit()}
         <div class="instruments">
           <div class="bank detector">
             ${this.dial(k.audioGlueThreshold,'Threshold')}

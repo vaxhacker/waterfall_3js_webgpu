@@ -1,3 +1,4 @@
+import { glue, glueStation } from './glue-design'
 import { echoReel } from './echo-reel-design'
 import { vintageRoom } from './vintage-room-design'
 import { warmStation } from './audiowarmer-catalog'
@@ -10,7 +11,7 @@ import { tape, tapeIds, tapeKey, tapeStation } from './tape-design'
 // release's group together, including the old unprefixed Master and return
 // addresses. Walking the extended table in strip order would renumber links.
 const tapeFields = Object.keys(tapeStation) as (keyof typeof tapeStation)[]
-const direct = { ...tape.defaults, ...converter.defaults, ...vintageRoom.defaults }
+const direct = { ...tape.defaults, ...converter.defaults, ...vintageRoom.defaults, ...glue.defaults }
 export const studioAdditions = new Map<string, number>()
 function register(keys: string[]) {
   const fields = new Set(keys)
@@ -27,6 +28,7 @@ const firstBank = studioAdditions.size
 register(Object.keys(warmStation))
 register(Object.keys(vintageRoom.defaults))
 register(Object.keys(echoReel.defaults))
+register(Object.keys(glueStation))
 
 /** Save the same two banks in the same order for controls and scene values. */
 export function studioBanks(table: object) {

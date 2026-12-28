@@ -73,7 +73,29 @@ export async function checkGlue() {
     const look = panel.getByLabel('Lookahead',{exact:true})
     const power = panel.getByRole('switch',{name:'Glue',exact:true})
     assert.equal(await look.inputValue(),'0')
+    // Browsing must be silent and reversible. Committing the choice
+    // changes only this strip, even if its program was already recalled.
+    const circuit = panel.getByRole('combobox', { name: 'Circuit', exact: true })
+    await circuit.click()
+    assert.equal(await panel.locator('face-picker [role=option]').count(), 7)
+    await circuit.press('End')
+    await circuit.press('Escape')
+    assert.equal(await read('audioGlueModel'), 0)
+    await circuit.click()
+    await panel.getByRole('option', { name: 'FET', exact: true }).click()
+    assert.equal(await read('audioGlueModel'), 2)
+    assert.match(await panel.locator('.voice small').textContent(), /µs/)
+    assert.equal(await read('audioGlueMix'), 0)
+    await preset('Opto · Float')
+    assert.equal(await read('audioGlueModel'), 1)
+    await panel.evaluate(el => { el.track = 'TapeB' })
+    await circuit.press('End')
+    await circuit.press('Enter')
+    assert.equal(await read('audioFxTapeBGlueModel'), 6)
+    assert.equal(await read('audioGlueModel'), 1)
+    await panel.evaluate(el => { el.track = 'Master' })
     await preset('Light touch')
+    assert.equal(await read('audioGlueModel'), 0)
     assert.equal(await read('audioGlueMix'),100)
     assert.equal(await read('audioGlueRange'),2)
     await preset('Parallel lift')
@@ -154,6 +176,13 @@ export async function checkGlue() {
         const early = amp(pcm, 0.22, 0.36), late = amp(pcm, 0.82, 0.96)
         insert.close()
         return { early, late, state }
+      }
+      // Exercise the real, minified AudioWorklet. Keep color off for the
+      // polarity null above. The harmonic tests cover the nonlinear stages.
+      const voices = []
+      for (let audioGlueModel = 0; audioGlueModel < 7; audioGlueModel++) {
+        const { early } = await render(1000, .5, { audioGlueModel, audioGlueColor: 0 })
+        voices.push(early)
       }
       const dry = await render(1000, 0.5, { audioGlueMix: 0 })
       const compressed = await render(1000, 0.5, {})
@@ -257,9 +286,11 @@ export async function checkGlue() {
       const meter = { ...engine.glue }
       chain.disconnect()
       engine.close()
-      return { dry, compressed, cut, external, missing, silent, color, listened, keyed, meter, lifecycle }
+      return { voices, dry, compressed, cut, external, missing, silent, color, listened, keyed, meter, lifecycle }
     })
     const info = JSON.stringify(result)
+    assert.ok(result.voices.every(v => v > .04 && v < .16), info)
+    assert.ok(new Set(result.voices).size >= 5, info)
     assert.equal(result.dry.early, 0.5)
     assert.ok(Math.abs(result.compressed.early - 0.06306) < 0.003, info)
     assert.ok(result.cut.early > 0.245, info)

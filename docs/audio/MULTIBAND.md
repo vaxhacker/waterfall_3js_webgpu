@@ -71,7 +71,9 @@ Each sensor has a separate delay line and diffuse tail. They share the scene’s
 
 The default **Bus glue mix** is zero. At zero, the dry path stays connected through the master safety limiter and the optional processor is released after its short fade. Enabling it creates one stereo processor on the shared master, including during A/B and cue transitions.
 
-| Recipe | Starting point |
+Each strip has its own [Glue circuit and Color control](GLUE.md). The five Clean recipes below keep the original response. The six other presets each recall a different compressor. Use Circuit alone to compare them on the same detector, routing and knob settings.
+
+| Clean recipe | Starting point |
 | --- | --- |
 | Light touch | 2 to 1, 10 ms attack, Auto release, 2 dB limit and level matching |
 | Keep the snap | 4 to 1 with a 30 ms attack to pass the leading edge |
@@ -79,9 +81,9 @@ The default **Bus glue mix** is zero. At zero, the dry path stays connected thro
 | Bass duck | Up to 8 dB of ducking from Bass or the selected Water crest |
 | Duck test | Up to 30 dB from the whole input. Try Water impacts and Splash |
 
-**Self** follows the louder instantaneous stereo peak at audio rate. **Detector low cut** reduces bass influence without filtering the output. **Input** and the three input bands take the positive sidechain envelope before Depth. The **Key** menu also offers scene levels and triggers before Scene depth. Shape an external key with the visualizer’s own filters or scene controls.
+**Self** feeds the larger absolute sample of the two channels to the selected detector at audio rate. **Detector low cut** reduces bass influence without filtering the output. **Input** and the three input bands take the positive sidechain envelope before Depth. The **Key** menu also offers scene levels and triggers before Scene depth. Shape an external key with the visualizer’s own filters or scene controls.
 
-Set **Threshold**, **Ratio** and **Knee** together. **Reduction limit** caps attenuation. Fixed release uses the release time directly. Auto recovers quickly after a short hit and more slowly after sustained pressure. The needle shows reduction before makeup and wet blend. **Match level** compares dry and compressed stereo power over about one second, compensating by up to 6 dB before manual makeup. It is a power estimate, so use your ears for the final comparison.
+Set **Threshold**, **Ratio** and **Knee** together. **Reduction limit** caps attenuation. Fixed release uses the nominal circuit time displayed next to the pulse trace. Auto recovers quickly after a short hit and more slowly after sustained pressure. The needle shows reduction before makeup and wet blend. **Match level** compares dry and compressed stereo power over about one second, compensating by up to 6 dB before manual makeup. It is a power estimate, so use your ears for the final comparison.
 
 Mix reads the stereo bus before glue. Speakers, capture and the master meter use the protected final signal. External sources send only a level to the processor. If an input disconnects or stops updating for half a second, the processor fades back to dry, including makeup. If AudioWorklet cannot load, the panel reports an unavailable processor and the dry path remains audible.
 
@@ -94,6 +96,6 @@ Mix reads the stereo bus before glue. Speakers, capture and the master meter use
 
 ## Checks
 
-Run `node tests/multiband.test.mjs`, `node tests/scene-sensors.test.mjs` and `node tests/glue.test.mjs` for deterministic routes, envelopes, room timing, presets, links and processor measurements. Run `npm run play -- --test --background --audio` for the Chrome controls and real Web Audio graphs.
+Run `node tests/multiband.test.mjs`, `node tests/scene-sensors.test.mjs`, `node tests/glue.test.mjs` and `node tests/glue-circuits.test.mjs` for deterministic routes, envelopes, room timing, presets, links and processor measurements. Run `npm run play -- --test --background --audio` for the Chrome controls and real Web Audio graphs.
 
 The browser fixtures use synthetic sources and offline rendering. They check opposite-phase stereo at quiet and loud levels, alternating bands, two off-grid synth hits during music analysis, the pre-glue Mix tap, wet/dry switching and recovery from a missing key. These checks leave physical microphones and live system capture untested.

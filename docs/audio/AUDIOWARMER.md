@@ -52,7 +52,7 @@ The two crossover frequencies default to 170 Hz and 2.8 kHz. Band saturation add
 
 ## Next to Glue and Tape
 
-**Glue** holds a mix together and adds no color of its own. **Tape** adds the color and the wobble of a machine, and has no compressor. AUDIOWARMER presses and colors at once from one dial, without wobble, and keeps the loudness level.
+[Glue](GLUE.md) can keep a mix transparent with Clean or add harmonics with its six vintage circuits. **Tape** adds the color and the wobble of a machine, and has no compressor. AUDIOWARMER presses and colors at once from one dial, without wobble, and keeps the loudness level.
 
 ## Engineering notes
 

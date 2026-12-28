@@ -1,3 +1,4 @@
+import { glueModels } from '../sim/glue-models'
 import { warmModels } from '../sim/audiowarmer-color'
 import { tapeStocks } from '../sim/coating-design'
 import {
@@ -42,6 +43,7 @@ const names: Partial<Record<Parameter | DeviceKey, readonly string[]>> = {
   audioFlightValve: valveModels,
   audioWarmBands: ['One band', 'Three bands'],
   audioWarmModel: warmModels,
+  audioGlueModel: glueModels,
   audioWarmValve: valveModels,
   audioWarmStock: tapeStocks,
   audioTankModel: tankNames,
