@@ -1,5 +1,5 @@
 import { mistbankOptions } from '../sim/mistbank-design'
-import { undertowOptions } from '../sim/undertow-design'
+import { undertowButtons, undertowOptions } from '../sim/undertow-design'
 import { riptideOptions } from '../sim/riptide-design'
 import { warmModels } from '../sim/audiowarmer-color'
 import { tapeStocks } from '../sim/coating-design'
@@ -72,5 +72,7 @@ export function studioOptions(key: Parameter) {
 
 export function studioValue(key: string, value: unknown) {
   if (typeof value !== 'number' || !Number.isInteger(value)) return
+  const port = insertOwners.get(key)?.key
+  if (port && undertowButtons.has(port)) return ['Off', 'On'][value]
   return studioOptions(key as Parameter)?.[value]
 }

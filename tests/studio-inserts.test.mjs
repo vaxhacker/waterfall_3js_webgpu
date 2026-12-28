@@ -13,6 +13,21 @@ const { outputFiles } = await build({
 })
 const m = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 const tracks = [...m.channelIds, 'Master']
+test('UNDERTOW buttons keep their readouts without creating two-choice menus', () => {
+  for (const id of tracks) {
+    const keys = m.deviceKeys(id)
+    const buttons = ['audioTowLink', 'audioTowBypass', ...[1, 2, 3, 4].flatMap(i =>
+      ['Solo', 'Mute', 'Side'].map(part => `audioTow${i}${part}`))]
+    for (const field of buttons) {
+      const key = keys[field]
+      assert.equal(m.studioOptions(key), undefined, key)
+      assert.deepEqual([0, 1].map(value => m.studioValue(key, value)), ['Off', 'On'], key)
+    }
+    assert.ok(m.studioOptions(keys.audioTow1Type).length > 2)
+    assert.ok(m.studioOptions(keys.audioTow1Family).length > 1)
+  }
+})
+
 const devices = [
   ['RIPTIDE', m.riptide, m.riptidePresets, m.riptideOptions],
   ['MISTBANK', m.mistbank, m.mistbankPresets, m.mistbankOptions],
