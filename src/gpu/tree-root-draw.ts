@@ -68,8 +68,16 @@ export class TreeRootDraw {
     this.revision++
     this.stale = false
     if (!mesh) return
-    this.buffers = {
-      vertices: this.upload(mesh.vertices), indices: this.upload(mesh.indices), count: mesh.indices.length,
+    let vertices: GPUBuffer | undefined
+    try {
+      vertices = this.upload(mesh.vertices)
+      this.buffers = { vertices, indices: this.upload(mesh.indices), count: mesh.indices.length }
+    } catch (error) {
+      // The old pair is gone. Let the same scene try again on its next frame.
+      vertices?.destroy()
+      this.key = ''
+      this.stale = true
+      throw error
     }
   }
   /** The mesh, for what grows on it. */

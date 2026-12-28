@@ -124,6 +124,42 @@ test('nothing is built when off, and a drag grows one tree a frame behind the ol
   assert.equal(draw.active, false)
 })
 
+for (const [failed, method] of [['vertices', 'getMappedRange'], ['indices', 'unmap']]) {
+  test(`an interrupted upload of tree ${failed} leaves no buffers and the same cut retries`, () => {
+    const { s, terrain, palms } = grow('Palm Spring', { mangroves: 2 })
+    const { renderer, device, maps, output } = setup()
+    const { live } = device.log
+    const draw = new TreeRootDraw(data => renderer.assets.upload(data,
+      data instanceof Uint32Array ? GPUBufferUsage.INDEX : GPUBufferUsage.VERTEX))
+    const frame = area => draw.update(s, terrain, area, palms, 1)
+    try {
+      frame('before')
+      assert.equal(device.log.live, live + 2)
+      const first = draw.revision
+      const create = device.createBuffer
+      device.createBuffer = spec => {
+        const buffer = create(spec)
+        if (spec.usage & (failed === 'indices' ? GPUBufferUsage.INDEX : GPUBufferUsage.VERTEX)) {
+          buffer[method] = () => { throw Error('upload interrupted') }
+        }
+        return buffer
+      }
+      assert.throws(() => frame('after'), /upload interrupted/)
+      assert.equal(device.log.live, live, 'no old landscape or half-uploaded mesh')
+      assert.equal(draw.active, false)
+      device.createBuffer = create
+      frame('after')
+      assert.ok(draw.active && draw.revision > first, 'the same cut must try again')
+      assert.equal(device.log.live, live + 2)
+      draw.destroy()
+      draw.destroy()
+      assert.equal(device.log.live, live)
+    } finally {
+      for (const part of [draw, renderer, output, maps]) part.destroy()
+    }
+  })
+}
+
 test('a routed scene grows the same trees', () => {
   const { s, terrain, palms } = grow('Hidden Sanctuary')
   const built = (settings) => {

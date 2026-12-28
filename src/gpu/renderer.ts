@@ -428,9 +428,14 @@ class RenderAssets {
   }
   upload(data: Float32Array | Uint16Array | Uint32Array, usage: GPUBufferUsageFlags) {
     const buf = this.device.createBuffer({ size: data.byteLength, usage, mappedAtCreation: true })
-    new Uint8Array(buf.getMappedRange()).set(new Uint8Array(data.buffer, data.byteOffset, data.byteLength))
-    buf.unmap()
-    return buf
+    try {
+      new Uint8Array(buf.getMappedRange()).set(new Uint8Array(data.buffer, data.byteOffset, data.byteLength))
+      buf.unmap()
+      return buf
+    } catch (error) {
+      buf.destroy()
+      throw error
+    }
   }
   grid(n: number) {
     let grid = this.grids.get(n)
