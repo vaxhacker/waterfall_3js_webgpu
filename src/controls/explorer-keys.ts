@@ -1,10 +1,11 @@
-/** Explorer's file operations have their own focus scope. A binding here
+/** Explorer's commands have their own focus scope. A binding here
  * never starts an action on the canvas, or captures the system clipboard. */
 export const explorerCommands = {
   create: ['New folder', 'Ctrl+Shift+N'],
   rename: ['Rename', 'F2'],
   panel: ['Open as compact panel', ''],
   window: ['Open in new window', ''],
+  jump: ['Jump to control', 'Shift+Enter'],
   copy: ['Copy', 'Ctrl+C'],
   cut: ['Cut', 'Ctrl+X'],
   paste: ['Paste', 'Ctrl+V'],
@@ -47,6 +48,8 @@ export class ExplorerKeys {
       if (typeof key !== 'string' || invalid(action, key)) return
       next[action] = key
     }
+    // Keep an older layout that assigned the former fixed shortcut to another command.
+    if (!Object.hasOwn(value, 'jump') && explorerActions.some(a => a !== 'jump' && next[a] === next.jump)) next.jump = ''
     const bound = Object.values(next).filter(Boolean)
     if (new Set(bound).size === bound.length) this.keys = next
   }

@@ -846,12 +846,6 @@ export class SettingsExplorer extends SettingsPanel {
   // For the selected row. In one column the control open under it has its own.
   private readonly jump = ({ id, field, label }: ExplorerNode) =>
     !inlineFolder(id) && field && settingPlace(field, this.base).window !== 'explorer' && html`<setting-jump look="compact" .scene=${this.base} unreached .field=${field} .label=${label}></setting-jump>`
-  private readonly jumpRow = ({ detail: id }: CustomEvent<string>) => {
-    if (inlineFolder(id)) return
-    const node = trailTo(this.nodes, id).at(-1)
-    const field = node?.field ?? node?.unused
-    if (node?.id === id && field) jumpTo(this, field)
-  }
   private navigation() {
     const place = this.trail.at(-1)
     const one = this.shape === 'one'
@@ -868,7 +862,7 @@ export class SettingsExplorer extends SettingsPanel {
         : one && (place?.id === branches.changed || place?.id === branches.favorites || place?.id?.startsWith(branches.tags) || place?.id === branches.recent) ? html`<div class="note">${this.heading(fieldsIn(place))}</div>` : nothing}
       <div class="scroll" @focusin=${this.follow} @keyup=${this.follow} @input=${this.follow} @click=${this.follow}>
         ${nodes.length ? html`<tree-view label="Settings" ?picks=${!one} .nodes=${nodes} .expanded=${this.open} .selected=${this.searching && !this.scoped ? '' : selected}
-          .decorate=${this.folders.decorate} .symbol=${nodeIcon} .detail=${this.detail} .action=${this.jump} @act-node=${this.jumpRow} @toggle-node=${this.openRow} @choose-node=${this.chooseRow}>
+          .decorate=${this.folders.decorate} .symbol=${nodeIcon} .detail=${this.detail} .action=${this.jump} @toggle-node=${this.openRow} @choose-node=${this.chooseRow}>
           ${repeat(this.bodies, ({ id }) => id, (node) => this.body(node))}
         </tree-view>` : html`<small>Nothing to show in the folders.</small>`}
       </div>

@@ -60,7 +60,6 @@ interface Row {
  *
  * @fires toggle-node {id, open}
  * @fires choose-node id
- * @fires act-node id
  */
 export class TreeView extends LitElement {
   static override properties: PropertyDeclarations = {
@@ -88,10 +87,10 @@ export class TreeView extends LitElement {
    * a value that changes often, return an element that updates itself. */
   declare detail?: (node: TreeNode, open: boolean) => unknown
   /** Draws a button for the end of a row. It shows on the selected row only,
-   * so keep it out of the Tab order. Shift+Enter reports `act-node` for it. */
+   * so keep it out of the Tab order. The owner supplies its shortcut. */
   declare action?: (node: TreeNode) => unknown
   /** A branch of fields reserves room for both columns even when deeply nested. */
-  declare decorate?: (node: TreeNode) => { marked: boolean; drag: boolean; fields?: boolean; editor?: unknown }
+  declare decorate?: (node: TreeNode) => { marked: boolean; drag: boolean; fields?: boolean; editor?: unknown; actionKey?: string }
   declare private active: string
   private readonly growing = new GrowingList(this, 90)
   private typed = ''
@@ -216,8 +215,7 @@ export class TreeView extends LitElement {
       for (const other of rows)
         if (other.parent === parent && this.opens(other.node) && !this.expanded.has(other.node.id))
           emit(this, 'toggle-node', { id: other.node.id, open: true })
-    } else if (e.key === 'Enter' && e.shiftKey && this.action) emit(this, 'act-node', node.id)
-    else if (e.key === 'Enter' || (e.key === ' ' && !this.typing(e))) this.activate(node)
+    } else if ((e.key === 'Enter' && !e.shiftKey) || (e.key === ' ' && !this.typing(e))) this.activate(node)
     else if (e.key.length === 1 && (/[\p{L}\p{N}]/u.test(e.key) || e.key === ' ')) go(this.typeahead(e, rows.map((r) => r.node), at))
     else return
     e.preventDefault()
@@ -264,7 +262,7 @@ export class TreeView extends LitElement {
       const action = this.action?.(node)
       return html`<li role="treeitem" ?data-fields=${decor?.fields} data-id=${id} aria-labelledby=${key} aria-describedby=${detail ? `${key}-more` : nothing}
           aria-level=${level} aria-setsize=${nodes.length} aria-posinset=${i + 1} aria-expanded=${folder ? open : nothing}
-          aria-selected=${this.picks ? id === this.selected : nothing} aria-keyshortcuts=${action ? 'Shift+Enter' : nothing}
+          aria-selected=${this.picks ? id === this.selected : nothing} aria-keyshortcuts=${action && decor?.actionKey ? decor.actionKey : nothing}
           tabindex=${id === this.active ? 0 : -1}>
         <div class="row" ?data-marked=${decor?.marked} draggable=${decor?.drag && !decor.editor ? 'true' : nothing} @click=${(e: Event) => this.press(e, node)}
           @dblclick=${(e: Event) => { if (this.picks && !(e.target as Element).closest('.twist, .action')) this.toggle(node) }}>

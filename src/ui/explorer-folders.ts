@@ -7,6 +7,7 @@ import type { Settings } from '../sim/settings'
 import type { Action } from './action-menu'
 import './action-menu'
 import { settingLabel } from './catalog'
+import { jumpTo } from './setting-place'
 import type { Field } from './fields'
 import './parameter-picker'
 import { provideValueKeys } from './precise-value'
@@ -89,17 +90,19 @@ export class ExplorerFolders implements ReactiveController {
     }
     return root?.querySelector<TreeView>('tree-view')
   }
-  private refreshRows() {
+  private readonly refreshRows = () => {
     this.host.shadowRoot?.querySelectorAll<TreeView>('tree-view').forEach(tree => { tree.requestUpdate() })
   }
   hostConnected() {
     emit(this.host, 'get-bindings', (device: Devices) => { this.devices = device; this.keys = device.explorer })
     window.addEventListener('storage', this.load)
+    window.addEventListener('bindings-change', this.refreshRows)
     if (!this.memory) this.mine = personalFolders()
   }
   hostDisconnected() {
     clearTimeout(this.timer)
     window.removeEventListener('storage', this.load)
+    window.removeEventListener('bindings-change', this.refreshRows)
     this.edit = this.menu = undefined
     this.message = ''
     this.endDrag()
@@ -255,7 +258,8 @@ export class ExplorerFolders implements ReactiveController {
       @input=${(e: Event) => { edit.value = (e.target as HTMLInputElement).value }}
       @blur=${() => { if (this.edit === edit) this.finish() }}
       @click=${(e: Event) => e.stopPropagation()}>` : undefined
-    return { fields: inlineFolder(node.id), marked: this.marked.includes(node.id), drag: !!node.field || (!!owner(node.id) && !!folderId(node.id)), editor }
+    const actionKey = this.keys.layout.jump.replace('Ctrl+', 'Control+')
+    return { actionKey, fields: inlineFolder(node.id), marked: this.marked.includes(node.id), drag: !!node.field || (!!owner(node.id) && !!folderId(node.id)), editor }
   }
   private target(event: Event) {
     let source = ''
@@ -401,6 +405,16 @@ export class ExplorerFolders implements ReactiveController {
     const el = e.composedPath()[0]
     if (!(el instanceof HTMLElement)) return
     const action = this.actionFor(e)
+    if (action === 'jump') {
+      if (!treeElement(el) || !el.dataset.id || inlineFolder(el.dataset.id)) return
+      const node = this.lookup(el.dataset.id)
+      const field = node?.field ?? node?.unused
+      if (!field) return
+      e.stopPropagation()
+      e.preventDefault()
+      if (!e.repeat) jumpTo(this.host, field)
+      return
+    }
     if (this.edit && el.hasAttribute('data-folder-edit')) {
       if (action !== 'accept' && action !== 'cancel') {
         e.stopPropagation()
