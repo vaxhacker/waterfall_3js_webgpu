@@ -33,6 +33,10 @@ try {
   await button('Meter suite',host).click()
   await suite.getByText('Audio off',{ exact:false }).waitFor()
   await shot('off')
+  await page.evaluate(() => {
+    window.held = []
+    document.addEventListener('master-reading-frozen', e => window.held.push(e.detail))
+  })
   const highlighted = el => {
     const style = getComputedStyle(el)
     return [style.backgroundColor,style.color]
@@ -96,6 +100,7 @@ try {
   })
   assert.ok(Math.abs(checks.tp+6.375)<.1 && Math.abs(checks.corr)<.1 && Number.isFinite(checks.integrated), JSON.stringify(checks))
   await button('Freeze').click()
+  assert.deepEqual(await page.evaluate(() => window.held), [3, 6], 'only a new Master freeze reports measured loudness seconds')
   await shot('studio')
   await suite.getByRole('combobox',{ name:'Workspace' }).selectOption('All panels')
   assert.equal(await suite.locator('section').count(),7)

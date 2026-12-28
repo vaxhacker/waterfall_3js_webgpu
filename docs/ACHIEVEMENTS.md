@@ -12,6 +12,25 @@ Open **Apps → ACHIEV~1.EXE** for all of them. Open a divider tab for one categ
 - For manual goals, only what you do yourself counts. Automatic scene movement cannot stand in for flying or recording. A challenge that asks for a tour transition counts that transition. Goals about one scene count what you add to it. What the scene came with, and any preset or recipe of more than four settings, is not yours. Neither are settings that a macro moves.
 - Progress stays in this browser. It is not in scenes, links or exports. Start over at the bottom of the window.
 
+## Audio Engineer
+
+Open **Apps → ACHIEV~1.EXE → Audio Engineer** for 32 studio challenges. Finish the first 31 to earn **Chief Engineer**. Search for a device name within the tab or star a challenge to keep its instructions on screen while you mix.
+
+Turn on sound at a comfortable level. Start with a playing source and leave Master above zero. Adjust the named controls by hand, then give the mix a second to register. If a setting already matches the target when the scene loads, try a different starting sound. Each device challenge uses one copy of the effect. Check power, Mix, mute, solo, sends and return levels if progress stops.
+
+| Try | A setup that works |
+| --- | --- |
+| Three Faders | In Falls move Low roar, Fine spray and Bubble density. Leave all three up. |
+| Hold That Reading | In SPECTRASCOPE open Meter suite and choose Master. Wait until the loudness timer reaches six seconds and integrated loudness has a reading, then press Freeze. |
+| The Outdoor Console | Send Crest, Impact and Rain levels to separate sound controls. An Octopus input linked to multiple sound controls counts as one sensor. |
+| Two Hands on the Clock | Turn up two synced LFOs. Map one to BAD MATH’s Fill density and one to Reverb width. In builds with Evolving IR, try Brownian on IR morph. |
+| Six to the Beat | In Mixer raise a channel’s Return A send. Select RIPPLE. With a tap playing, choose 6 per beat and set Swing to 25%. |
+| Three Heads Are Better | Insert SPACEDUB, choose ME-201 and playback mode 11. Choose Milliseconds and set the heads to 125, 250 and 375 ms. |
+| Three Turns to Two | Put ROT0R on Falls, select Fast and turn Bass hold off. Try 450 rpm for the horn and 300 rpm for the drum. |
+| Print the Take | Arrange Gate, Glue and Tape in that order on one source or Master. Enable them, raise Glue and Tape Mix, then adjust the gate threshold, compressor attack and tape speed. |
+
+**Keys to Four Rooms**, **Six Ways to Squeeze** and **Keep the Needle Still** remember distinct tanks, compressor circuits and EX boards across scenes. Repeating a model counts once. For a tank or Glue circuit that was already selected, change Tank decay or Color. For an EX board, turn on its power, raise Drive above 0 dB and lower Output below 0 dB. If you use **Try sound**, adjust both knobs yourself afterward.
+
 ## Playtest with friends
 
 Open **Apps → ACHIEV~1.EXE** and select the gold **Playtest** tab. Its counter shows how many challenges you have finished. A turning gold star marks an open test. A green check marks a completed one. Reduced motion keeps the stars still.
@@ -90,6 +109,7 @@ Add an entry to [the catalog](../src/achievements/catalog.ts): an id, a title, t
 | [Progress](../src/achievements/progress.ts) | Counts, unlocks and saves. Merges with other tabs |
 | [Watch](../src/achievements/watch.ts) | Turns what a person does into progress |
 | [Crafts](../src/achievements/crafts.ts), [tour craft](../src/achievements/tour-craft.ts) | Measures what a person built, against the scene as it was loaded |
+| [Audio Engineer](../src/achievements/engineer-track.ts) and [studio checks](../src/achievements/audio-engineer.ts) | The 32 studio challenges, their device settings and collections |
 | [Search](../src/achievements/search.ts) | Search and order |
 | [Foreman's lines](../src/achievements/foreman.ts) | What he says, by how far along you are |
 | [Browser](../src/ui/achievements-browser.ts), [card](../src/ui/achievement-card.ts), [pixel icon](../src/ui/pixel-icon.ts) | The window |

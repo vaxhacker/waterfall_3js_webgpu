@@ -19,7 +19,11 @@ const { outputFiles } = await build({
       export { AchievementWatch } from './src/achievements/watch'
       export { signalProgress, crafts, choices, gateHolds, splitHolds } from './src/achievements/crafts'
       export { tourCraft } from './src/achievements/tour-craft'
-      export { skipUnused } from './src/sim/config'
+      export { skipUnused, validateSettings } from './src/sim/config'
+      export { addArm } from './src/sim/octopus'
+      export { engineerProgress } from './src/achievements/audio-engineer'
+      export { localPatch } from './src/sim/insert-design'
+      export { starting, vintageUnits } from './src/sim/vintage-design'
       export { Simulation } from './src/sim/dynamics'
       export { stoneShapes } from './src/sim/stone'
       export { blendFractions } from './src/sim/liquid-mix'
@@ -80,7 +84,7 @@ test('every achievement is complete, distinct and possible', () => {
   const most = {
     scene: m.presets.length, region: m.regions.length, app: Object.keys(m.appDirectory).length,
     setting: Object.keys(m.controls).length, object: m.balls.length, tour: m.tours.length, day: Infinity,
-    postcard: m.regions.length, style: m.looks.length, stoneShape: m.stoneShapes.length,
+    postcard: m.regions.length, style: m.looks.length, stoneShape: m.stoneShapes.length, studio: 12,
   }
   for (const { id, title, task, lore, tags, goal, art } of achievements) {
     assert.match(id, /^[a-z\d-]+$/)
@@ -1351,5 +1355,185 @@ test('scene round trip verifies applied settings, and scene visits require pause
       assert.equal(done('second-wind'), i - 1)
     }
     assert.ok(got('second-wind'))
+  })
+})
+
+const engineer = 'Audio Engineer'
+test('Audio Engineer is its own searchable 32-goal track and Chief Engineer needs this track alone', () => {
+  const { progress, storage } = open()
+  const track = search(progress, '', engineer)
+  assert.equal(track.length, 32)
+  assert.deepEqual(search(progress, 'audio engineer'), track)
+  assert.equal(search(progress, 'ROT0R', engineer)[0].id, 'rotor-ratio')
+  assert.deepEqual(m.tallies(progress).find(row => row.name === engineer), { name: engineer, done: 0, total: 32 })
+  assert.ok(track.every(one => !one.secret && !m.playtests.includes(one)))
+  progress.did('sound')
+  assert.equal(progress.steps(item('chief-engineer')).done, 0)
+  progress.collect('studio', 'Opto', 'Opto', 'Steel plate', 'unknown')
+  assert.equal(progress.steps(item('glue-circuits')).done, 1)
+  const again = open(storage).progress
+  assert.equal(again.steps(item('room-collection')).done, 1)
+  assert.equal(again.steps(item('ex-boards')).done, 0)
+  again.startOver()
+  assert.equal(again.steps(item('glue-circuits')).done, 0)
+})
+
+test('complete the Audio Engineer logbook through real controls, racks, collections and a Master reading', () => {
+  studio(({ edit, got, at, progress, done }) => {
+    const finish = (id, ...patches) => {
+      for (const patch of patches) edit(patch)
+      assert.ok(got(id), id)
+    }
+    const rack = (...names) => edit({ effectChains: { Master: names } })
+    const insert = patch => m.localPatch('Master', patch)
+    finish('falls-trio', { audioRoar: 33, audioSpray: 21, audioDrops: 11 })
+    finish('wet-only', { audioMixFallsTapeA: -12, audioMixFallsTapeB: -9, audioMixFallsDry: -60 })
+    finish('wf-duo', { audioWf33: 20, audioWf2080: 20, audioMixWf33Pan: -40, audioMixWf2080Pan: 40 })
+    finish('pan-spring', { audioPanFord: 22, audioPanFordTail: 1, audioPanFordSync: 1, audioPanFordBeats: .75 })
+    const lanes = { audioRoar: 4, audioSpray: 5, audioDrops: 7 }
+    edit({ sceneDepth: 55 })
+    finish('sensor-mix', { chainLanes: lanes }, { routes: { audioRoar: 16, audioSpray: 16, audioDrops: 16 } })
+    finish('clock-mix', { syncA: true, syncB: true, depthA: 10, depthB: 20 },
+      { routes: { ...at.now.routes, audioRoar: 17, audioDrops: 18 } })
+    finish('stereo-bounce', { audioReturnEchoCross: 100, audioReturnEchoBeats: 4 })
+    finish('ripple-swing', { audioReturnEchoMode: 1, audioReturnEchoGrid: 1, audioReturnEchoSwing: 25 })
+    edit({ audioReturnEchoPingPong: 1 })
+    for (const n of [1, 2, 3, 4]) edit({ [`audioReturnEchoTap${n}Level`]: 30, [`audioReturnEchoTap${n}Feedback`]: 40,
+      [`audioReturnEchoTap${n}Pan`]: n % 2 ? -70 : 70 })
+    finish('ripple-pan')
+    for (const audioTankModel of [1, 2, 3, 4]) edit({ audioTankModel })
+    finish('room-collection')
+    finish('area-room', { audioArea: 50, audioPredelay: 25 })
+    rack('MISTBANK', 'SPACEDUB', 'ROT0R')
+    finish('mist-pulse', insert({ audioMistClock: 4, audioMistFeel: 1 }))
+    finish('mist-sides', insert({ audioMistMode: 1, audioMistEarlyBalance: -50, audioMistLateBalance: 50 }))
+    finish('dub-heads', insert({ audioDubModel: 2, audioEchoDistance: 2 }),
+      insert({ audioEchoTime: 125, audioEchoTime2: 250, audioEchoTime3: 375 }))
+    finish('dub-spring', insert({ audioEchoCoils: 1, audioEchoDecay: 5 }))
+    finish('rotor-ratio', insert({ audioRotorSpeed: 2, audioRotorHold: 0, audioRotorHornFast: 450, audioRotorDrumFast: 300 }))
+    rack('RIPTIDE', 'UNDERTOW', 'AUDIOWARMER')
+    finish('rip-filters', insert({ audioRipAHz: 120, audioRipBHz: 800, audioRipCHz: 6000 }))
+    finish('tow-types', insert({ audioTow1Type: 1, audioTow2Type: 2, audioTow3Type: 3, audioTow4Type: 4 }))
+    finish('warm-bands', insert({ audioWarmBands: 1, audioWarmLowBend: 1, audioWarmMidBend: 2, audioWarmHighBend: 3 }))
+    finish('valve-sag', insert({ audioWarmModel: 2, audioWarmValve: 1, audioWarmGrid: 18, audioWarmSag: 80 }))
+    rack('FUMAR0LE', 'BLKH0LE', 'Converter')
+    finish('event-horizon', insert({ audioVentHzA: 700, audioHoleGravity: -30 }))
+    finish('wide-clock', { audioConverterBypass: 0, audioConverterBank: 1, audioConverterWideHz: 8000, audioConverterProtect: 100 })
+    for (const id of ['programEx', 'classicEx']) {
+      const values = { ...m.starting(m.vintageUnits.find(unit => unit.id === id)), drive: 3, trim: -3 }
+      edit({ vintageEQ: { Master: { id, on: true, values } } })
+    }
+    finish('ex-boards')
+    rack('EQ', 'Gate', 'Glue', 'Tape')
+    finish('parallel-glue', { audioGlueMix: 50, audioGlueRatio: 4 })
+    for (const audioGlueModel of [1, 2, 3, 4, 5, 6]) edit({ audioGlueModel })
+    finish('glue-circuits')
+    finish('linear-glass', { audioEqEngine: 2, audioEqOversample: 1, audioEqLowCut: 50 })
+    finish('glass-width', { audioEqMode: 1, audioEqWidth: 125, audioEqTrim: -2 })
+    finish('head-gaps', { audioTapeBypass: 0, audioTapeProfile: 1, audioTapeWriteGap: 8, audioTapeReadGap: 4 })
+    finish('tape-codec', { audioTapeEncode: 2, audioTapeDecode: 6, audioTapeRecord: 2 })
+    finish('strip-order', insert({ audioGateThreshold: -36, audioGlueAttack: 20, audioTapeSpeed: 30 }))
+    // The scene reader checks the address, control range and rack order of the final patch.
+    m.validateSettings(at.now)
+    assert.equal(done('chief-engineer'), 30)
+    progress.reach('meterFreeze', 3)
+    assert.ok(!got('chief-engineer'))
+    progress.reach('meterFreeze', 6)
+    assert.ok(got('meter-freeze') && got('chief-engineer'))
+    assert.equal(m.tallies(open(globalThis.localStorage).progress).find(r => r.name === engineer).done, 32)
+  })
+})
+
+test('Audio Engineer requires a working path and all edits on the same active device', () => {
+  const base = { ...m.defaults, audioMixFallsSolo: 1 }
+  const keys = { audioRotorSpeed: 2, audioRotorHold: 0, audioRotorHornFast: 450, audioRotorDrumFast: 300 }
+  const scene = { ...base, effectChains: { Falls: ['ROT0R'] }, ...m.localPatch('Falls', keys) }
+  const score = (patch, start = base) => m.engineerProgress({ ...scene, ...patch }, start).scores.rotorRatio ?? 0
+  assert.equal(score({}), 1)
+  assert.equal(score({}, scene), 0)
+  for (const patch of [
+    { audioMixFallsMute: 1 }, { audioMixFallsDry: -60, audioMixFallsTapeB: -60 }, { effectChains: {} },
+    { audioRoar: 0, audioSpray: 0, audioDrops: 0 }, { audioTapeASolo: 1 },
+    m.localPatch('Falls', { audioRotorBypass: 1 }), m.localPatch('Falls', { audioRotorMix: 0 }),
+    m.localPatch('Falls', { audioRotorHold: 1 }), m.localPatch('Falls', { audioRotorHornFast: 449 }),
+    { ...m.localPatch('Falls', { audioRotorDrumFast: 348 }), ...m.localPatch('Master', keys) },
+  ]) assert.equal(score(patch), 0, JSON.stringify(patch))
+  const tap = { audioMixFallsTapeA: -12, audioReturnEchoMode: 1, audioReturnEchoGrid: 1, audioReturnEchoSwing: 20 }
+  const swing = patch => m.engineerProgress({ ...base, ...tap, ...patch }, base).scores.rippleSwing ?? 0
+  assert.equal(swing({}), 1)
+  for (const patch of [{ audioTapeALevel: -60 }, { audioTapeBSolo: 1 }, { audioTapeAMute: 1 },
+    { audioReturnEchoBypass: 1 }, { audioReturnEchoMode: 0 }, { audioMixFallsTapeA: -60 },
+    { audioReturnEchoTap3Level: 0, audioReturnEchoTap6Level: 0, audioReturnEchoTap10Level: 0, audioReturnEchoTap15Level: 0 },
+  ]) assert.equal(swing(patch), 0)
+})
+
+test('Audio Engineer skips silent work, presets, empty bands and connections without depth', () => {
+  studio(({ at, watch, edit, done, progress }) => {
+    at.live = quiet
+    edit({ audioRoar: 23, audioSpray: 17, audioDrops: 9 })
+    at.live = loud
+    edit({ audioLevel: 0 })
+    assert.equal(done('falls-trio'), 0)
+    edit({ audioLevel: 22 })
+    assert.equal(done('falls-trio'), 3)
+    progress.startOver()
+    watch.measure()
+    assert.equal(done('falls-trio'), 0)
+    edit({ audioRoar: 18, audioSpray: 22, audioDrops: 12, audioField: 11, audioPad: 20 })
+    assert.equal(done('falls-trio'), 0)
+    edit({ audioRoar: 19 })
+    assert.equal(done('falls-trio'), 1)
+  })
+  const types = patch => m.engineerProgress({ ...m.defaults, effectChains: { Master: ['UNDERTOW'] },
+    ...m.localPatch('Master', { audioTow1Type: 1, audioTow2Type: 2, audioTow3Type: 3, audioTow4Type: 4, ...patch }),
+  }, m.defaults).scores.towTypes ?? 0
+  assert.equal(types({ audioTowHigh: 20000 }), 3)
+  assert.equal(types({ audioTow1Solo: 1 }), 1)
+  assert.equal(types({ audioTow3Type: 2, audioTow4Mute: 1 }), 2)
+  assert.equal(types({ audioTow4Mix: 0 }), 3)
+  const wires = { ...m.defaults, sceneDepth: 30, syncA: true, depthA: 0, routes: { audioRoar: 17, audioSpray: 16, audioDrops: 16 },
+    chainLanes: { audioRoar: 4, audioSpray: 5, audioDrops: 7 }, routeAmounts: { audioRoar: { 16: 0 } },
+    routeRanges: { audioSpray: { 16: { min: 1, max: 1 } } } }
+  assert.equal(m.engineerProgress(wires, m.defaults).scores.sensorMix, 1)
+  assert.equal(m.engineerProgress(wires, m.defaults).scores.clockMix, 0)
+  assert.equal(m.engineerProgress(wires, wires).scores.sensorMix, 0)
+})
+
+test('Audio Engineer requires tuning both EX dials after Try sound on a strip or an insert', () => {
+  studio(({ edit, done }) => {
+    edit({ effectChains: { Master: ['EQ'] } })
+    for (const [index, id] of ['programEx', 'classicEx'].entries()) {
+      const unit = m.vintageUnits.find(one => one.id === id)
+      const panel = values => {
+        const board = { id, on: true, values }
+        edit(index ? { vintageFX: { Master: { EQ: board } } } : { vintageEQ: { Master: board } })
+      }
+      const example = { ...m.starting(unit), ...unit.example }
+      panel(m.starting(unit))
+      panel(example)
+      assert.equal(done('ex-boards'), index)
+      panel({ ...example, drive: 9 })
+      assert.equal(done('ex-boards'), index)
+      panel({ ...example, drive: 9, trim: -5 })
+      assert.equal(done('ex-boards'), index + 1)
+    }
+  })
+})
+
+test('an Octopus sidechain counts once but its automatic fader moves never earn Three Faders', () => {
+  studio(({ at, watch, done }) => {
+    let base = m.defaults
+    for (const key of ['audioRoar', 'audioSpray', 'audioDrops']) base = { ...base, ...m.addArm(base, key) }
+    assert.equal(base.octopus.targets.length, 3)
+    at.loaded = base
+    const patch = { octopusInput: 75 }
+    at.now = m.applyPatch(base, patch)
+    assert.notEqual(at.now.audioRoar, base.audioRoar)
+    watch.tuned(patch, base, base, at.now)
+    watch.measure()
+    assert.equal(done('falls-trio'), 0)
+    const wired = { ...at.now, sceneDepth: 55, routes: { octopusInput: 16 }, chainLanes: { octopusInput: 4 } }
+    assert.equal(m.engineerProgress(wired, base).scores.sensorMix, 1)
+    assert.equal(m.engineerProgress({ ...wired, octopus: m.defaults.octopus }, base).scores.sensorMix, 0)
   })
 })
