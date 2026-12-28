@@ -19,6 +19,7 @@ import { cpuPlan, distribute, gpuLanes, nativePlan, redwoodLanes, runJobs, testP
 // device or a reference checkout. Their helpers still need a caller.
 const studies = [
   'meter-suite-device', // Muted Chrome, with optional review pictures.
+  'audio-rack-stress', 'audio-slider-travel', 'vintage-controls',
   'audio-layout', 'check-link-release', 'dive-coverage', 'fader-study', 'field-delivery', 'field-desk-live', 'frame-cpu', 'gallery-native', 'loupe-gpu',
   'orrery-performance', 'performance-study', 'render-pairs', 'render-stress', 'rock-rebuilds', 'routing-matrix', 'scene-clipping', 'scene-performance',
   'slider-stress', 'sphere-motion', 'strip-isolation', 'studio-levels', 'studio-score', 'vintage-browser', 'webgpu-study',

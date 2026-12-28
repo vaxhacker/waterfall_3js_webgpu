@@ -293,7 +293,7 @@ test('linked limiter sees both ears’ peaks 1.5 ms ahead and never passes its c
         dsp.process({ ...setup, audioLimiterCeiling: ceiling }, part(l), part(r), part(dl), part(dr))
         reduction = Math.max(reduction, dsp.meter.reduction)
       }
-      const outL = l.map((x, i) => x + dl[i]), outR = r.map((x, i) => x + dr[i])
+      const outL = dl, outR = dr
       const heard = [3, 28].map(i => i + ahead)
       for (const out of [outL, outR]) {
         assert.ok(out.every((x, i) => heard.includes(i) || Math.abs(x) < 1e-6), 'only the two peaks, 1.5 ms late')
@@ -318,7 +318,7 @@ test('the limiter turns a held bass note down without buzz, at any release', () 
       const part = a => a.subarray(i, i + 128)
       dsp.process(s, part(x), part(x), part(l), part(r))
     }
-    const out = l.map((d, i) => d + x[i]).subarray(rate)
+    const out = l.subarray(rate)
     let sine = 0, cosine = 0, power = 0
     for (const [i, y] of out.entries()) {
       sine += y * Math.sin(2 * Math.PI * hz * i / rate) * 2 / rate
@@ -341,17 +341,50 @@ test('release sets recovery, live bypass ramps back to exact unity, silence adds
     const dl = new Float32Array(l.length), dr = new Float32Array(l.length)
     l[0] = 0.9
     dsp.process(s, l, r, dl, dr)
-    const after = dl[rate / 10] + l[rate / 10]
+    const after = dl[rate / 10]
     const previous = dl.at(-1)
     s.audioLimiterBypass = 1
     l[0] = l[1]
     dsp.process(s, l, r, dl, dr)
     near(dl[0], previous, 0.00015)
-    assert.equal(dl.at(-1), 0)
+    assert.equal(dl.at(-1), l.at(-1))
     assert.ok(dr.every(v => !v))
     return after
   }
   assert.ok(render(10) > render(1500) * 2)
+})
+
+test('a low limiter ceiling survives a hot EQ, a broken sample and the next quiet cue', () => {
+  const limit = amp(-36)
+  const settings = { ...m.limiter.defaults, audioLimiterBypass: 0, audioLimiterGain: 18,
+    audioLimiterCeiling: -36, audioLimiterRelease: 10 }
+  for (const rate of [8000, 32000, 44100, 48000, 96000, 192000]) {
+    const ahead = Math.round(m.limiterAhead * rate)
+    const dsp = m.limiterKernel(rate)
+    // Place the first attack at the very end of a render quantum.
+    // The dry wire used to cancel the whole delayed note at these
+    // levels. A zero buffer would also satisfy a peak-only test.
+    for (const drive of [1e6, 1e12, 3e38]) {
+      const l = new Float32Array(Math.ceil(0.35 * rate)), r = new Float32Array(l.length)
+      const left = new Float32Array(l.length), right = new Float32Array(l.length)
+      l[127] = drive
+      r[127] = -drive / 4
+      l[159] = NaN
+      r[202] = Infinity
+      const cue = Math.floor(0.30 * rate)
+      r[cue] = 0.001
+      for (let i = 0; i < l.length; i += 128) {
+        const part = x => x.subarray(i, i + 128)
+        dsp.process(settings, part(l), part(r), part(left), part(right))
+      }
+      assert.ok(left.every(x => Math.abs(x) <= limit + 1e-7))
+      assert.ok(right.every(x => Math.abs(x) <= limit + 1e-7))
+      near(left[127 + ahead], limit)
+      near(right[127 + ahead], -limit / 4)
+      near(right[cue + ahead], 0.001 * amp(18))
+      assert.ok(Object.values(dsp.meter).every(Number.isFinite))
+    }
+  }
 })
 
 test('limiter worklet failure keeps the fixed guard connected and bypass stays idle', async () => {
@@ -372,6 +405,46 @@ test('limiter worklet failure keeps the fixed guard connected and bypass stays i
   stage.close()
   assert.equal(stage.meter, undefined)
   assert.equal(wire, undefined)
+})
+
+test('a broken limiter hands the strip back to the one protected path, even during setup', async t => {
+  // Model disconnect(destination) strictly. Calling it without that wire
+  // throws in Chrome and can strand the port before we get to close it.
+  const original = globalThis.AudioWorkletNode
+  t.after(() => {
+    if (original === undefined) delete globalThis.AudioWorkletNode
+    else globalThis.AudioWorkletNode = original
+  })
+  for (const incomplete of [true, false]) {
+    let processor, closed = 0
+    const guard = {}, wires = new Set()
+    const input = {
+      context: { currentTime: 4, audioWorklet: { async addModule() {} } },
+      connect(target) { wires.add(target); return target },
+      disconnect(target) { assert.ok(wires.delete(target)) },
+    }
+    globalThis.AudioWorkletNode = class {
+      constructor() { processor = this }
+      parameters = { get: () => incomplete ? undefined : { setValueAtTime() {} } }
+      port = { postMessage(type) { assert.equal(type, 'close') }, close() { closed++ } }
+      connect(target) { assert.equal(target, guard); return target }
+      disconnect() {}
+    }
+    const stage = m.masterLimiter(input, guard)
+    const setup = { ...m.defaults, audioLimiterBypass: 0 }
+    stage.update(setup)
+    await stage.ready
+    if (!incomplete) {
+      assert.deepEqual([...wires], [processor])
+      processor.onprocessorerror()
+    }
+    assert.equal(stage.meter.state, 'unavailable')
+    stage.update(setup)
+    assert.deepEqual([...wires], [guard])
+    stage.close()
+    assert.equal(closed, 1)
+    assert.equal(wires.size, 0)
+  }
 })
 
 test('every strip tone survives links, files and A/B independently of the full EQ', async () => {

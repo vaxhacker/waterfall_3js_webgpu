@@ -5,6 +5,8 @@ import { deflateSync, inflateSync } from 'node:zlib'
 import { build } from 'esbuild'
 
 const files = [
+  'audio-module',
+  'insert',
   'insert-design',
   'vintage-network',
   'vintage-design',
@@ -891,5 +893,140 @@ test('tape heads change the first transient, drift over time, and decay even wit
     assert.ok(peak(l.slice(-rate / 4)) < 0.001)
     const one = Math.max(...l.subarray(t, t + Math.ceil(rate * 0.001)))
     assert.ok(one < 0.4 && one > 0.025)
+  }
+})
+
+function flatBoard(id, values) {
+  // Use the neutral positions, including the switches, instead of a listening
+  // example. Read the same dial limits a file or a link would have to meet.
+  const u = models.find((u) => u.id === id)
+  return m.readVintage({ Master: { id, on: true, values: { ...m.starting(u), ...values } } }).Master
+}
+
+test('the two Red Room bass switches stay on the same contact and an unused coil keeps its tolerance', () => {
+  const rate = 48000
+  function levels(v, hz, length) {
+    const dsp = m.makeVintage(rate, m.vintagePlan(v, rate))
+    const x = Float32Array.from({ length }, (_, i) => 0.001 * Math.sin((2 * Math.PI * hz * i) / rate))
+    const l = new Float32Array(length), r = new Float32Array(length)
+    dsp.process(0, x, x, l, r)
+    const power = (a) => a.subarray(length / 2).reduce((sum, y) => sum + y * y, 0)
+    return [l, r].map((a) => db(Math.sqrt(power(a) / power(x))))
+  }
+  // The two drifted frequencies straddle 120. Choosing the shelf from
+  // the drifted value used to put a bell in one ear and a shelf in the
+  // other. A one percent spread gave more than 14 dB of separation.
+  const tracking = flatBoard('tracking', { color: 5, a: -16, aHz: 120, spread: 1, wear: 0, bIn: 0, dIn: 0 })
+  const [l, r] = levels(tracking, 40, 14400)
+  assert.ok(Math.abs(l - r) < 0.01, String([l, r]))
+
+  // Bring in a 35 Hz branch while watching a completely different
+  // resonator. The two ears can disagree here. Each ear should keep
+  // its own high-frequency parts when the low coil takes a socket.
+  const high = (a) => levels(flatBoard('bridge', {
+    color: 5, spread: 100, wear: 0, core: 0, drive: 0,
+    a, aHz: 35, aQ: 1, d: 10, dHz: 10000, dQ: 4,
+  }), 10000, 3840)
+  const off = high(0), on = high(0.5)
+  assert.ok(Math.abs(off[0] - off[1]) > 0.01)
+  for (const ear of [0, 1]) assert.ok(Math.abs(on[ear] - off[ear]) < 0.04, String([off, on]))
+})
+
+test('trim rides a ringing note and parked dials leave its tail alone', () => {
+  const rate = 48000
+  const x = Float32Array.from({ length: rate / 5 }, (_, i) => 0.03 * Math.sin((2 * Math.PI * 50 * i) / rate))
+  for (const color of [0, 5]) {
+    const plan = (patch) => m.vintagePlan(flatBoard('master', { color, c: 20, cHz: 50, cQ: 12, ...patch }), rate)
+    function tail(patch) {
+      const dsp = m.makeVintage(rate, plan({}))
+      dsp.process(0, x, x, new Float32Array(x.length), new Float32Array(x.length))
+      // No new energy after the edit. A cold copy of this filter would
+      // sound correct on a steady sine once it warmed up, yet erase the
+      // rest of this note in the 16 ms crossfade.
+      if (patch) dsp.update({ plan: plan(patch), loudness: 1 })
+      const y = new Float32Array(4096)
+      dsp.process(0.2, undefined, undefined, y, new Float32Array(y.length))
+      return y
+    }
+    const held = tail()
+    assert.ok(peak(held.subarray(1024)) > 0.001)
+    assert.deepEqual(tail({ hpHz: 210 }), held)
+    const moved = tail({ trim: -0.1 })
+    const factor = 10 ** (-0.1 / 20)
+    for (let i = 0; i < moved.length; i++) {
+      const fade = Math.min(1, (i + 1) / 768)
+      assert.ok(Math.abs(moved[i] - held[i] * (1 + fade * (factor - 1))) < 1e-6)
+    }
+  }
+})
+
+test('seven Clean boards can share the same maximum boost without losing a channel to Float32 overflow', () => {
+  const rate = 48000
+  const patch = { color: 0, trim: 12, aMode: 1, eMode: 1 }
+  for (const key of 'abcde') Object.assign(patch, { [key]: 24, [key + 'Hz']: 997, [key + 'Q']: 0.7 })
+  const board = flatBoard('master', patch)
+  let x = Float32Array.from({ length: 8192 }, (_, i) => 0.24 * Math.sin((2 * Math.PI * 997 * i) / rate))
+  for (let n = 1; n <= 7; n++) {
+    x = render(board, rate, x)
+    const hot = peak(x.subarray(4096))
+    // Five coincident bells plus trim are +132 dB. Verify the linear
+    // gain of one board as well as the finite handoff between boards.
+    if (n === 1) assert.ok(Math.abs(db(hot / 0.24) - 132) < 0.01)
+    assert.ok(hot > 1000 && hot <= Math.fround(1e12))
+  }
+})
+
+test('the next scene can retry an identical board without a fader or knob edit', async () => {
+  const original = globalThis.AudioWorkletNode
+  const boards = new Set()
+  class Wire {
+    constructor(context) {
+      this.context = context
+      this.gain = { value: 1, setTargetAtTime() {}, setValueAtTime() {}, cancelScheduledValues() {} }
+    }
+    connect(to) { return to }
+    disconnect() {}
+  }
+  globalThis.AudioWorkletNode = class extends Wire {
+    constructor(ctx, name, options) {
+      super(ctx)
+      if (options.processorOptions.plan) boards.add(this)
+      this.port = { postMessage() {}, close: () => boards.delete(this) }
+    }
+  }
+  try {
+    for (const failure of ['module', 'processor']) {
+      let loads = 0
+      const ctx = {
+        currentTime: 0, sampleRate: 48000, state: 'running', createGain: () => new Wire(ctx),
+        audioWorklet: { async addModule() { if (++loads === 1 && failure === 'module') throw Error('missing module') } },
+      }
+      const rack = m.createInsert('Master', new Wire(ctx), new Wire(ctx))
+      // At floor zero the gate itself needs no worklet. The board on
+      // its output is the only one which can request a module here.
+      const s = { ...m.defaults, audioFxMasterGateFloor: 0, audioFxMasterGateBypass: 0,
+        vintageFX: { Master: { Gate: flatBoard('tracking', { a: 4 }) } } }
+      async function frame() {
+        rack.updateMaster(s, ['Gate'], false, undefined, 1)
+        await rack.ready
+      }
+      await frame()
+      if (failure === 'processor') {
+        assert.equal(boards.size, 1)
+        ;[...boards][0].onprocessorerror()
+      }
+      for (let i = 0; i < 8; i++) await frame()
+      assert.equal(boards.size, 0)
+      assert.equal(loads, 1, 'one attempt in the failed scene')
+      m.nextScene(ctx)
+      await frame()
+      assert.equal(boards.size, 1, failure)
+      assert.equal(loads, failure === 'module' ? 2 : 1)
+      rack.close()
+      assert.equal(boards.size, 0)
+    }
+  } finally {
+    if (original === undefined) delete globalThis.AudioWorkletNode
+    else globalThis.AudioWorkletNode = original
   }
 })

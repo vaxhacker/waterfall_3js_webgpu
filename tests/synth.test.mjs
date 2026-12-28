@@ -6,7 +6,7 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: ['settings', 'config', 'sequencer', 'bass-waves', 'acid-patterns', 'modulation',
-      'percussion', 'audio-nodes', 'audio-playback', 'pulse-clock', 'note-output']
+      'percussion', 'audio-nodes', 'audio-playback', 'pulse-clock', 'note-output', 'synth-tone']
       .map(name => `export * from './src/sim/${name}'`).join('\n'),
   },
   bundle: true, platform: 'node', format: 'esm', target: 'es2022', write: false,
@@ -228,5 +228,37 @@ test('acid dials share normal mapping and the positive Synth scene route alone s
   for (const off of [{ sceneDepth: 0 }, { routes: { audioSynth: 1 } }, { chainLanes: { audioSynth: 5 } },
     { routeAmounts: { audioSynth: { 16: -0.1 } } }]) {
     assert.equal(m.synthTrigger({ ...s, ...off }), undefined)
+  }
+})
+
+test('the old TWIN generators stop at the legato fade, including the two control sources and FM', () => {
+  // Count scheduled stops on the audio clock. A gate that reaches zero
+  // is no evidence that its upstream oscillators stopped doing work.
+  const sources = []
+  const param = {
+    setValueAtTime() {}, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {},
+    cancelAndHoldAtTime() {}, setValueCurveAtTime() {},
+  }
+  const node = () => ({
+    context: ctx, gain: param, frequency: param, Q: param, detune: param, offset: param,
+    connect: to => to, start() { sources.push(this) },
+    stop(t) {
+      assert.ok(t <= (this.until ?? Infinity), 'a replacement stop must never lengthen a note')
+      this.until = t
+    },
+  })
+  const ctx = { currentTime: 0, sampleRate: 48000, createGain: node, createOscillator: node,
+    createBiquadFilter: node, createWaveShaper: node, createConstantSource: node }
+  const bass = m.createAcidBass({ ctx, gain: node, filter: node }, node())
+  const settings = { ...m.synthDefaults, audioRoot: 110, audioMood: 0, audioSwing: 0, audioSynthWave: m.twinWave,
+    audioSynthLength: 2, audioSynthFM: 100 }
+  const pattern = { ...m.acidPatterns[0], bass: [[0, 0, .85, 1]], acid: { slides: new Set() } }
+  for (let hit = 0; hit < 120; hit++) {
+    ctx.currentTime = hit / 20
+    const start = ctx.currentTime + .005, cut = start + .004
+    bass.pulse(settings, pattern, 0, start, .375)
+    assert.equal(sources.length, 6 * (hit + 1))
+    if (hit) for (const source of sources.slice(-12, -6)) assert.equal(source.until, cut)
+    assert.equal(sources.filter(source => source.until > cut).length, 6)
   }
 })
