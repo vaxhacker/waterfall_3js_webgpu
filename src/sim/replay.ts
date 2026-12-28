@@ -3,6 +3,7 @@ import type { ReplayOpus } from './replay-audio'
 
 export const replaySeconds = 6
 export const replayFps = 30
+export const opusClockRate = 48_000
 export const opusFrameUs = 20_000 // WebCodecs default packet duration
 const byteLimit = 12 * 1024 * 1024
 
@@ -134,7 +135,7 @@ function webm(groups: EncodedVideoChunk[][], duration: number, width: number, he
   // OpusHead pre-skip is always measured at 48 kHz. Matroska stores
   // CodecDelay, SeekPreRoll and final DiscardPadding in nanoseconds.
   const skip = sound ? new DataView(sound.head.buffer, sound.head.byteOffset).getUint16(10, true) : 0
-  const delay = Math.round(skip * 1e9 / 48000)
+  const delay = Math.round(skip * 1e9 / opusClockRate)
   const audio = sound ? element(
     0xae,
     element(0xd7, uint(2)),
@@ -144,7 +145,7 @@ function webm(groups: EncodedVideoChunk[][], duration: number, width: number, he
     element(0x63a2, sound.head),
     element(0x56aa, uint(delay)),
     element(0x56bb, uint(80_000_000)),
-    element(0xe1, element(0xb5, float(48000)), element(0x9f, uint(2))),
+    element(0xe1, element(0xb5, float(opusClockRate)), element(0x9f, uint(2))),
   ) : new Blob()
   const tracks = element(
     0x1654ae6b,

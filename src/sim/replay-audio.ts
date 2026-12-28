@@ -1,4 +1,4 @@
-import { opusFrameUs, type ReplayBuffer, type ReplayClock, replaySeconds } from './replay'
+import { opusClockRate, opusFrameUs, type ReplayBuffer, type ReplayClock, replaySeconds } from './replay'
 import type { FallsAudio } from './sound'
 
 // Chrome exposes this on Window for generated audio tracks. Other browsers
@@ -136,12 +136,13 @@ export function startReplayAudio(audio: FallsAudio, clock: ReplayClock) {
           })
           encoder.configure({ codec: 'opus', sampleRate: rate, numberOfChannels: 2, bitrate: 128000 })
           const total = Math.round((buffer.durationMs * rate) / 1000)
+          // Chrome can flush short when resampling. Add a packet of silence
+          // to the final block, sized for the higher clock. At 11.025 kHz
+          // just 20 ms of input can still leave the last packet missing.
+          const paddingFrames = Math.ceil(Math.max(rate, opusClockRate) * opusFrameUs / 1e6)
           for (let i = 0; i < total;) {
             const count = Math.min(Math.round(rate / 5), total - i)
-            // At 44.1 kHz Chrome can flush one packet short of the cut.
-            // Feed one extra Opus frame of silence without reading past the clip.
-            const silenceFrames = i + count === total ? Math.ceil(rate * opusFrameUs / 1e6) : 0
-            const data = samples.read(start + i, count, silenceFrames)
+            const data = samples.read(start + i, count, i + count === total ? paddingFrames : 0)
             const block = new AudioData({
               format: 's16', sampleRate: rate, numberOfChannels: 2, numberOfFrames: data.length / 2,
               timestamp: Math.round((i * 1e6) / rate), data, transfer: [data.buffer],

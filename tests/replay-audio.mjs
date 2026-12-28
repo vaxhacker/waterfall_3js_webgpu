@@ -272,7 +272,7 @@ async function checkReplayEnds(page) {
     const Processor = window.MediaStreamTrackProcessor
     const results = []
     try {
-      for (const rate of [44100, 48000]) {
+      for (const rate of [44100, 48000, 11025]) {
         for (const ms of [53, 54, 199, 200, 201, 1633, 1634, 1642, 1643, 6000]) {
           const startUs = 125000
           const buffer = new ReplayBuffer()
@@ -284,7 +284,7 @@ async function checkReplayEnds(page) {
           window.MediaStreamTrackProcessor = class {
             readable = new ReadableStream({
               start(controller) {
-                const data = new Int16Array(2 * rate / 100)
+                const data = new Int16Array(2 * Math.round(rate / 100))
                 for (let i = 0; i < data.length / 2; i++)
                   data[2 * i] = data[2 * i + 1] = 12000 * Math.sin(2 * Math.PI * 1000 * i / rate)
                 controller.enqueue(new AudioData({

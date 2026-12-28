@@ -176,8 +176,8 @@ test('extra encoder input is silent even when the ring holds sound past the last
     numberOfFrames: 4410, sampleRate: 44100, numberOfChannels: 2,
     copyTo(out) { out.fill(1234) },
   })
-  const end = samples.read(439, 2, 882)
-  assert.equal(end.length, (2 + 882) * 2)
+  const end = samples.read(439, 2, 960)
+  assert.equal(end.length, (2 + 960) * 2)
   assert.deepEqual([...end.subarray(0, 4)], [1234, 1234, 1234, 1234])
   assert.ok(end.subarray(4).every(value => value === 0))
   assert.deepEqual([...samples.read(441, 1)], [1234, 1234])
