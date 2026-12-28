@@ -50,14 +50,15 @@ function perBand<T>(entries: Record<Field, T>, label: (id: TowBand, v: T) => T) 
   }
   return result
 }
-const switches = ['Off', 'On']
-export const undertowOptions: Partial<Record<TowDial | 'audioTowLink' | 'audioTowBypass', readonly string[]>> = {
-  audioTowLink: switches, audioTowBypass: switches,
-}
+// Buttons have readout labels, but they are not indexed menus.
+export const undertowButtons: ReadonlySet<string> = new Set([
+  'audioTowLink', 'audioTowBypass',
+  ...towBands.flatMap(id => ['Solo', 'Mute', 'Side'].map(key => `audioTow${id}${key}`)),
+])
+export const undertowOptions: Partial<Record<TowDial, readonly string[]>> = {}
 for (const id of towBands) {
   undertowOptions[`audioTow${id}Type`] = shapes
   undertowOptions[`audioTow${id}Family`] = families
-  for (const key of ['Solo', 'Mute', 'Side'] as const) undertowOptions[`audioTow${id}${key}`] = switches
 }
 
 export const undertow = {

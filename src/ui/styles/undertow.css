@@ -54,7 +54,6 @@ button[aria-pressed=true]:not(.pin) {
   color: white;
   border-color: #650c0c;
 }
-.chassis :is(button,select):focus-visible {outline: 2px solid #276c98;outline-offset: 2px}
 .console,.ends,.plate,.pair,.drive,.trio,.bands,.band,.splits,.keys,.selectors {
   display: grid;
   align-items: center;
@@ -229,6 +228,13 @@ flow-slider::part(wheel)::after {background: linear-gradient(#a90b0d,#bf2425) ce
   .glass {grid-area: 1/1}
   .trio {--value-size: 11px}
   .pads {width: 100%}
+}
+/* The dark keys and the side panels have their own resting colours. */
+.chassis :is(button,select):focus-visible,
+.chassis button.pad:focus-visible,
+.chassis .key button:focus-visible {
+  background: #ffdb85;
+  color: #241d1c;
 }
 @media (forced-colors: active) {
   .glass,.band,.pad,.key button {border: 1px solid CanvasText}

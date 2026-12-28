@@ -42,7 +42,19 @@ export async function checkStudioInserts(page, capture) {
         assert.equal(await get('RipBMode'), 4)
       } else if (id === 'UNDERTOW') {
         const key = name => face.getByRole('button', { name, exact: true })
-        assert.equal(await face.locator('.pad').count(), 12)
+        const pads = face.locator('.pad')
+        assert.equal(await pads.count(), 12)
+        const sharp = pads.nth(1)
+        const surface = async el => {
+          await Promise.all(el.getAnimations().map(animation => animation.finished))
+          return getComputedStyle(el).background
+        }
+        const resting = await sharp.evaluate(surface)
+        await pads.first().press('Tab')
+        assert.ok(await sharp.evaluate(el => el.matches(':focus-visible')))
+        assert.notEqual(await sharp.evaluate(surface), resting)
+        await sharp.press('Tab')
+        assert.equal(await sharp.evaluate(surface), resting)
         await key('G · Glass canyon').click()
         assert.equal(await get('Tow3Feedback'), 58)
         await face.getByRole('combobox', { name: 'Band 2 type' }).selectOption('5')

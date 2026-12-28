@@ -175,7 +175,7 @@ test('a named dropdown or step pattern still reads as a usable number at the pro
 })
 
 /** What a slider with two stops says when it is on, or off. */
-const onOff = /\b(mute|solo|bypass|enabled|adaptive|freeze|infinite|hold|loop|ping-pong|input cut|natural banks|spillway wall)\b/i
+const onOff = /\b(mute|solo|bypass|enabled|adaptive|freeze|infinite|hold|loop|ping-pong|input cut|natural banks|spillway wall|stereo link|mid\/side)\b/i
 test('a new slider with two stops has to say whether it is a switch', () => {
   const two = m.allFields().filter(m.hasTwoStops)
   assert.deepEqual(two.filter((key) => m.isToggle(key) !== onOff.test(m.controls[key][0])), [],
