@@ -73,14 +73,19 @@ export function bankMoves(s: Settings, matches: (key: Parameter) => boolean, mas
   if (hasPatternRoute(s, matches)) return true
   const downstream = octopus?.targets.some(({ key }) => matches(key))
   if (downstream) {
-    const { source, targets } = octopus
-    const feed = (routes[source] ?? 0) & mask
+    const { source, targets, mix } = octopus
+    if (mix && !mix.bypass && mix.sources.some(({ lane }) => {
+      const bit = typeof lane === 'number' || lane === 'Manual' ? 16 : 1 << ('ABCD'.indexOf(lane))
+      return (bit & mask) && (typeof lane !== 'number' || !isPictureLane(lane) ||
+        targets.some(({ key }) => pictureTarget(key) && matches(key)))
+    })) return true
+    const feed = !mix && (routes[source] ?? 0) & mask
     if (feed && (feed !== 16 || !isPictureLane(s.chainLanes?.[source] ?? 0) ||
       targets.some(({ key }) => pictureTarget(key) && matches(key)))) return true
   }
   return resolve(s)?.some(({ targets }, i) => {
     const route = routes[macroKeys[i]!]
-    return route && (route & mask) !== 0 && targets.some(({ key }) => matches(key) || (downstream && key === octopus.source))
+    return route && (route & mask) !== 0 && targets.some(({ key }) => matches(key) || (downstream && !octopus.mix && key === octopus.source))
   }) ?? false
 }
 

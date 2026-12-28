@@ -51,7 +51,7 @@ function assignments(s: Settings) {
 function octopusChanged(from: Settings, to: Settings) {
   const before = from.octopus, after = to.octopus
   if (before === after) return false
-  if (before.source !== after.source || !same(ranges(before.targets), ranges(after.targets))) return true
+  if (before.source !== after.source || !same(before.mix, after.mix) || !same(ranges(before.targets), ranges(after.targets))) return true
   // Moving a dial already has its own row. Once both dials are back,
   // a new pivot can still change the curve on the next sweep.
   return from[before.source] === to[before.source] && before.targets.some(({ key, at, home }, i) => {

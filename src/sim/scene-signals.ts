@@ -29,7 +29,7 @@ export function sensorLabel(id: number) {
 }
 
 type DetectorFrame = Partial<Pick<Settings, Binding | 'effectChains'>>
-type Surface = Pick<Settings, 'chainLanes' | 'routes'> & DetectorFrame
+type Surface = Pick<Settings, 'chainLanes' | 'routes'> & Partial<Pick<Settings, 'octopus'>> & DetectorFrame
 
 // Use the DSP addresses, including return inserts. Keep sensors alive for
 // a listening strip even if Master and every other route are switched off.
@@ -51,9 +51,13 @@ function glueMask(s: DetectorFrame, input: boolean) {
 }
 export const usesSplitDetector=(s:DetectorFrame)=>!!glueMask(s,true)
 
-/** Only an active route or a live compressor key arms a scene sensor. */
+/** A source scope also needs live sensors before its first destination. */
 export function sceneMask(s: Surface) {
   let mask = glueMask(s,false)
+  if (s.octopus?.mix) for (const { lane } of s.octopus.mix.sources) {
+    const index = typeof lane === 'number' ? sensorIndex(lane) : -1
+    if (index >= 0) mask |= 1 << index
+  }
   for (const target in s.chainLanes) {
     const param = target as Parameter
     const index = sensorIndex(s.chainLanes[param]!)

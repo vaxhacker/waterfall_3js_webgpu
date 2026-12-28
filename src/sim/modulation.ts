@@ -1,4 +1,5 @@
 import { applyPattern, position, retimePattern, valueAt } from './px24'
+import { carryMix, mixTimed, sampleMix } from './signal-mix'
 import { playOctopus } from './octopus'
 import { modulationClocks as internal } from './setting-options'
 import { controlOwner } from './control-owner'
@@ -123,7 +124,10 @@ export interface ChainDetector {
 export type ChainSignal = number | ChainDetector
 
 function signalFor(base: Settings, key: Parameter, input: ChainSignal, t: number, scene: Settings, tick?: number) {
-  const lane = base.chainLanes[key]
+  return laneValue(base.chainLanes[key] ?? 0, input, t, scene, tick)
+}
+
+function laneValue(lane: ChainLane | 0, input: ChainSignal, t: number, scene: Settings, tick?: number) {
   const score = lane && scoreSource(lane)
   if (score) return score.signal(scene, tick ?? (t * scene.audioTempo) / 15, score.id)
   if (typeof input === 'number') return input
@@ -354,6 +358,10 @@ function sample(
   // Checkpoints only need phase. The direct controls were already sampled
   // for this frame and must not poll the detector again.
   if (clockOnly) return out
+  // Score sources follow the written pattern on the same transport as SC.
+  // Sampling before the arms also breaks a loop back into a drum control.
+  const mix = base.octopus.mix
+  if (mix) sampleMix(base, out, mix, t, pace, 1 / samples, signals, lane => laneValue(lane, input, t, base, step))
   run(early, signals, t, step)
   if (score.length) apply(base, out, score, signals, input, t, step, linked)
   keepHeld()
@@ -403,7 +411,7 @@ export function snapshotLfo(base: Settings, t: number) {
   const keys = Object.keys(base.routes) as Parameter[]
   if (!keys.some((key) => feedsBack(base, key))) {
     // Stopped or shared between two scenes, it goes on from the same phase.
-    const clock = keys.length ? running(base, base.lfoClock, t) : base.lfoClock
+    const clock = keys.length || base.octopus?.mix ? running(base, base.lfoClock, t) : base.lfoClock
     if (clock === base.lfoClock) return base
     const cycles = channels.map((id, i) => clock.cycles[i]! + (t - clock.time) * frequency(base, id))
     return { ...base, lfoClock: { ...clock, time: t, cycles } }
@@ -435,6 +443,10 @@ export function retuneEdit(base: Settings, next: Settings, t: number, input: Cha
   next.macroMap = routedMacros(next)
   retimePattern(base, next, t)
   next.lfoClock = { ...clock, triggers }
+  if (next.octopus?.mix) {
+    carryMix(base, next, running)
+    carryMix(base, next, ownPace)
+  }
   // In a mix the sound of the scene is in another phase, and stays in it.
   const { sound, ahead } = runs.get(controlOwner(base)) ?? {}
   if (sound) runs.set(next, { frame: next, clock: next.lfoClock, time: t, speeds: channels.map((id) => frequency(next, id)), ahead: [0, 0, 0, 0],
@@ -466,7 +478,7 @@ function unrouted(base: Settings, input: ChainSignal, copy: (scene: Settings) =>
 
 export function modulate(base: Settings, t: number, input: ChainSignal = 0, pace = running) {
   const keys = Object.keys(base.routes) as Parameter[]
-  if (!keys.length && !base.px24?.on && t >= base.lfoClock.time) return unrouted(base, input, copySettings)
+  if (!keys.length && !base.octopus?.mix && !base.px24?.on && t >= base.lfoClock.time) return unrouted(base, input, copySettings)
   return sample(base, t, routesFor(base, keys), input, undefined, pace)
 }
 
@@ -483,7 +495,7 @@ export function liveSettings(base: Settings, sim: Clock, input: ChainSignal = 0,
 // serialization and capture. A draw only needs a read-through view.
 export function renderSettings(base: Settings, sim: Clock, input: ChainSignal = 0, pace = running) {
   const keys = Object.keys(base.routes) as Parameter[]
-  if (!keys.length && !base.px24?.on && sim.signalTime >= base.lfoClock.time) return frameAir(unrouted(base, input, draftFrame), sim)
+  if (!keys.length && !base.octopus?.mix && !base.px24?.on && sim.signalTime >= base.lfoClock.time) return frameAir(unrouted(base, input, draftFrame), sim)
   const live = applyAir(sample(base, sim.signalTime, routesFor(base, keys), input, draftFrame(base), pace), sim.time, sim.airMotion)
   return sim.works && worksRunning(live) ? bindWorks(live, sim.works) : live
 }
@@ -506,7 +518,7 @@ export function advanceLive(
 ) {
   if (sim.paused || seconds <= 0) return 0
   const keys = Object.keys(base.routes) as Parameter[]
-  if (!keys.length && !base.px24?.on) return sim.advance(seconds, first ?? renderSettings(base, sim, detector))
+  if (!keys.length && !base.octopus?.mix && !base.px24?.on) return sim.advance(seconds, first ?? renderSettings(base, sim, detector))
   const origin = base.lfoClock.time <= sim.signalTime + 1e-10 ? base.lfoClock.time : 0
   const end = sim.signalTime + Math.min(seconds, 0.1)
   let tick = Math.floor((sim.signalTime - origin) * samples + 1e-8)
@@ -520,7 +532,8 @@ export function advanceLive(
   // The rendered preview samples the live audio clock at the end of the
   // frame. Reconstruct the earlier score positions, including interval
   // zero. Read once even when the sound clock is currently unavailable.
-  const transport = detector && ((base.px24?.on && base.px24.sync) || keys.some(key => listensTo(base, key)))
+  const transport = detector && ((base.px24?.on && base.px24.sync) || mixTimed(base.octopus.mix)
+    || keys.some(key => listensTo(base, key)))
     ? scoreTime(base, detector, end) : null
   const start = sim.signalTime
   while (end - sim.signalTime > 1e-12) {

@@ -2,8 +2,10 @@ import { defineDials } from './dials'
 import type { MacroTarget } from './macro-dials'
 import type { Parameter } from './settings'
 import { settingGroup } from './setting-group'
+import type { SignalMix } from './signal-mix'
 
 export interface Octopus {
+  readonly mix?: SignalMix
   readonly source: Parameter
   readonly targets: readonly MacroTarget[]
 }

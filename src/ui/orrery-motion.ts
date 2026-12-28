@@ -71,7 +71,7 @@ export function motionOf(s: Settings, id: Body, of: Place, seconds: number): Mot
   if (direct) release.routes = Object.fromEntries(routes.filter(route => !mapped.includes(route)))
 
   const keys = new Set(mapped.map(([key]) => key))
-  const { source, targets } = s.octopus
+  const { source, targets, mix } = s.octopus
   // A macro can move this reading directly, through Octopus, or both.
   const bank = routedMacros(s)
   let sources = direct, viaMacro = 0, remaining: SceneMacro[] | undefined
@@ -79,7 +79,7 @@ export function motionOf(s: Settings, id: Body, of: Place, seconds: number): Mot
     const mask = sourcesOf(s, macroKeys[i]!)
     if (!mask) continue
     const kept = macro.targets.filter(({ key }) => {
-      if (key === source) viaMacro |= mask
+      if (!mix && key === source) viaMacro |= mask
       if (!keys.has(key) && !reaches(key)) return true
       keys.add(key)
       return false
@@ -94,7 +94,8 @@ export function motionOf(s: Settings, id: Body, of: Place, seconds: number): Mot
 
   // The lamp follows the input. Stop detaches only the arms reaching
   // this reading, leaving that input available to every other arm.
-  const input = sourcesOf(s, source)
+  const input = mix ? mix.bypass ? 0 : mix.sources.reduce((mask, { lane }) =>
+    mask | (typeof lane === 'number' || lane === 'Manual' ? 16 : 1 << channels.indexOf(lane)), 0) : sourcesOf(s, source)
   if (targets.length && (input || viaMacro)) {
     const kept = targets.filter(({ key }) => {
       const mask = viaMacro | (pictureBlocked(s, key) ? input & 15 : input)
@@ -105,7 +106,7 @@ export function motionOf(s: Settings, id: Body, of: Place, seconds: number): Mot
     })
     if (kept.length !== targets.length) {
       by.push('Octopus')
-      release.octopus = { source, targets: kept }
+      release.octopus = { ...s.octopus, targets: kept }
     }
   }
   if (!by.length && !carried) return

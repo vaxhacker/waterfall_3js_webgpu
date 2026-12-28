@@ -22,7 +22,7 @@ function canFlash(s: Settings, differs: Differs = () => false) {
   if (macroTargets(s, 'lightning').some(({ low, home, high }) => Math.max(low, home, high) > 0)) return true
   const { source, targets } = s.octopus
   if (targets.some(({ key, low, home, high }) => key === 'lightning' && Math.max(low, home, high) > 0)
-    && (macroTargets(s, source).length || activeRoute(s, source, differs))) return true
+    && (s.octopus.mix || macroTargets(s, source).length || activeRoute(s, source, differs))) return true
   return activeRoute(s, 'lightning', differs)
 }
 

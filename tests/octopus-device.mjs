@@ -18,6 +18,8 @@ export async function checkOctopus(studio, page) {
   const routing = () => panel.evaluate(el => el.settings.octopus)
   const button = name => panel.getByRole('button', { name, exact: true })
   try {
+    await checkMixer(panel, button, routing)
+    await button('Manual routing').click()
     await panel.locator('.tank img').evaluate(el => el.decode())
     assert.equal(await panel.locator('.port').count(), 8)
     await panel.getByText(/Master volume belongs to the listener/).waitFor()
@@ -324,4 +326,65 @@ async function checkStarter(panel) {
   assert.deepEqual(result, { edits: 1, routes: { mist: 2, wind: 16, octopusInput: 16 },
     chainLanes: { wind: 8, octopusInput: 30 }, routeAmounts: { wind: { 16: .2 }, octopusInput: { 16: .4 } },
     keys: ['mist', 'wind'] })
+}
+
+async function checkMixer(panel, button, routing) {
+  await panel.evaluate(el => {
+    el.preMix = el.settings
+    el.settings = { ...el.settings, routes: {}, chainLanes: {}, routeAmounts: {}, routeRanges: {} }
+  })
+  await button('Kick + Rain example').click()
+  const rows = panel.locator('modulation-destination')
+  const mist = rows.first()
+  assert.deepEqual((await routing()).mix.sources.map(s => [s.lane, s.weight]), [[30, 70], [7, 30]])
+  await button('Reverse Mist density').press('Enter')
+  assert.deepEqual((await routing()).targets.map(t => t.low), [20, 40])
+  const low = mist.getByLabel('At 0%', { exact: true })
+  await low.fill('31')
+  await low.press('Enter')
+  assert.equal((await routing()).targets[0].low, 31)
+  assert.ok(await low.evaluate(el => el.matches(':focus')))
+  await low.fill('48')
+  await low.press('Escape')
+  assert.equal(await low.inputValue(), '31')
+  assert.ok(await low.evaluate(el => el.matches(':focus')))
+  await button('Solo A Kick').click()
+  assert.equal((await routing()).mix.solo, 0)
+  await button('Bypass').click()
+  assert.ok((await routing()).mix.bypass)
+  await button('Bypassed').click()
+  await button('Shape B Rain level').click()
+  const attack = panel.getByLabel('B Attack (ms)', { exact: true })
+  await attack.fill('78')
+  await attack.press('Enter')
+  assert.equal((await routing()).mix.sources[1].attack, 78)
+  await button('+ Add source').press('Enter')
+  await button('Drums & grains').click()
+  assert.equal((await routing()).mix.sources.length, 2)
+  await button('Snare').press('Enter')
+  assert.equal((await routing()).mix.sources[2].lane, 31)
+  assert.ok(await button('+ Add source').isDisabled())
+  await button('Multiply').click()
+  assert.equal((await routing()).mix.mode, 'Multiply')
+  await button('+ Map control').click()
+  await panel.locator('parameter-picker').getByRole('button', { name: 'Crosswind', exact: true }).click()
+  assert.equal((await routing()).targets[2].key, 'wind')
+  for (const w of [320, 480, 660, 880]) {
+    await panel.evaluate((el, width) => { el.style.width = width + 'px' }, w)
+    assert.ok(await panel.evaluate(el => el.scrollWidth <= el.clientWidth + 1), 'Mixer at ' + w)
+  }
+  const old = await low.elementHandle()
+  const saved = await routing()
+  await panel.evaluate(el => { el.scene = {} })
+  await old.evaluate(el => {
+    el.value = '72'
+    el.dispatchEvent(new Event('change'))
+  })
+  await old.dispose()
+  assert.deepEqual(await routing(), saved)
+  await panel.evaluate(el => {
+    el.settings = el.preMix
+    delete el.preMix
+    el.style.width = 'min(880px,100%)'
+  })
 }
