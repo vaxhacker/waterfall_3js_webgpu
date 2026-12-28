@@ -1,4 +1,4 @@
-import { inputDispatcher } from '../controls/input-dispatcher'
+import { focusedKey } from '../controls/focused-key'
 import { tabIndexFor } from './tab-keys'
 import { html, LitElement, nothing } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
@@ -54,7 +54,7 @@ export class TagFilters extends LitElement {
     if (!row) return nothing
     return html`
       <div class="head">
-        <div role="tablist" aria-label="Filter groups" @keydown=${inputDispatcher.focused(this.keys)}>
+        <div role="tablist" aria-label="Filter groups" @keydown=${focusedKey(this.keys)}>
           ${repeat(
             this.sections,
             (r) => r.title,

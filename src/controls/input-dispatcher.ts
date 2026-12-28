@@ -1,8 +1,8 @@
 import type { AppHandlers, FocusedApp, Scope } from './app-bindings'
 import type { Devices } from './devices'
+import { claimed, focusedKey, type KeyHandler as Handler } from './focused-key'
 import { keySource } from './input-names'
 
-type Handler = (event: KeyboardEvent) => void
 export interface InputHost {
   devices: Devices
   clear: () => void
@@ -27,10 +27,6 @@ const priority = ['learn', 'drag', 'mapping', 'popover', 'preview'] as const
 type Mode = typeof priority[number] | 'observe' | 'release'
 type Entry = { mode: Mode; run: Handler }
 
-function claimed(event: KeyboardEvent) {
-  return event.defaultPrevented || event.cancelBubble || event.isComposing || event.keyCode === 229
-}
-
 function editable(field: EventTarget | undefined) {
   return field instanceof HTMLTextAreaElement || field instanceof HTMLElement && field.isContentEditable ||
     field instanceof HTMLInputElement && !['range', 'checkbox', 'radio', 'color', 'button', 'submit'].includes(field.type)
@@ -45,7 +41,7 @@ const widget = '[role="slider"], [role="listbox"], [role="tablist"], [role="spin
 export class InputDispatcher {
   private readonly entries = new Set<Entry>()
   private readonly apps = new Map<HTMLElement, FocusedApp>()
-  private readonly wrappers = new WeakMap<Handler, Handler>()
+  readonly focused = focusedKey
   private host: InputHost | undefined
   private listening = false
   private clicked: EventTarget | undefined
@@ -208,23 +204,6 @@ export class InputDispatcher {
       entry.run(e)
       if (claimed(e)) return
     }
-  }
-
-  /** Keep Lit's host receiver and the browser's currentTarget intact.
-   * A child can take a key with preventDefault alone. Cleanup on keyup
-   * always runs, even if a child took the corresponding press. */
-  focused(run: Handler): Handler
-  focused(run: Handler | symbol | undefined): Handler | symbol | undefined
-  focused(run: Handler | symbol | undefined) {
-    if (typeof run !== 'function') return run
-    let wrapper = this.wrappers.get(run)
-    if (!wrapper) {
-      wrapper = function(this: unknown, e: KeyboardEvent) {
-        if (e.type === 'keyup' || !claimed(e)) run.call(this, e)
-      }
-      this.wrappers.set(run, wrapper)
-    }
-    return wrapper
   }
 
   private readonly release = (e: KeyboardEvent) => {
