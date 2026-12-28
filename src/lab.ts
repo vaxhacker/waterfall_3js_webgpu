@@ -2016,9 +2016,9 @@ export class Lab {
         // The LFO may have got there in these steps.
         this.keepLand(live)
         this.camera.update(width / height, live.fov, 0, live, this.sim.terrain, this.sim, (pilot ?? playback)?.eye, elapsed)
-        // Sensor levels and triggers now include every completed weather
-        // step. Deliver the same routed sample that this frame displays.
-        if (this.audio.enabled && (live.weather !== 'Clear' || weatherActive(live, this.sim.airMotion))) {
+        // Match each fresh sensor edge to the dial value from the same
+        // physics tick, including pool contacts under a clear sky.
+        if (this.audio.enabled && (this.chain.scene || live.weather !== 'Clear' || weatherActive(live, this.sim.airMotion))) {
           audible = live
           if (this.chain.area && (live.wind !== settings.wind || live.airTemp !== settings.airTemp))
             this.chain.observeArea(live, this.sim, this.camera.camera)

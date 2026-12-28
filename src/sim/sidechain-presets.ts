@@ -321,7 +321,15 @@ export const splitFalls: Suggestions = {
   suggestions: { crestGlint: 0.87, ripple: 0.82, shafts: 0.68 },
   lanes: { crestGlint: 1, ripple: 2, shafts: 3 },
 }
-export const sceneSuggestions: readonly (Suggestions & { title: string })[] = [
+type SceneSuggestion = Suggestions & { title: string; description?: string }
+export const naturalFalls: SceneSuggestion = {
+  title: 'Natural falls',
+  description: 'Flow deepens the roar, wind raises the spray hiss and objects landing in water make a plunk. Turn on sound to listen.',
+  suggestions: { audioRoar: 0.85, audioSpray: 0.6, audioDrops: 0.65 },
+  lanes: { audioRoar: 4, audioSpray: 8, audioDrops: 12 },
+}
+export const sceneSuggestions: readonly SceneSuggestion[] = [
+  naturalFalls,
   {
     title: 'Water keys',
     suggestions: { audioSynth: 0.58, audioSynthTone: 0.47, audioTapeBLevel: 0.59 },

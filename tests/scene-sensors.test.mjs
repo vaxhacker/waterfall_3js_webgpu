@@ -8,9 +8,9 @@ const { outputFiles } = await build({
   stdin: {
     contents: [
       'settings', 'sidechain', 'sidechain-presets', 'scene-signals', 'scene-sensors', 'config', 'tours',
-      'sequencer', 'modulation', 'dynamics', 'environmental-acoustics', 'environmental-design',
+      'sequencer', 'modulation', 'dynamics', 'environmental-acoustics', 'environmental-design', 'audio-water',
       'environment', 'thermal', 'camera', 'share', 'music-motion', 'music-looks', 'picture-signals', '../gpu/picture-reader',
-    ].map((name) => `export * from './src/sim/${name}'`).join('\n'),
+    ].map((name) => `export * from './src/sim/${name}'`).join('\n') + "\nexport { Vector3 } from 'three'",
     resolveDir: process.cwd(),
   },
   bundle: true, write: false, format: 'esm', platform: 'node',
@@ -30,6 +30,91 @@ const setup = (lanes, patch) => {
   const tick = (n = 1) => { for (let i = 0; i < n; i++) sim.tick(s) }
   return { s, sim, chain, tick }
 }
+
+test('the opening falls respond to flow, gusts and a falling cork without connecting Input', () => {
+  const s = m.preset(0)
+  assert.deepEqual(s.chainLanes, { audioRoar: 4, audioSpray: 8, audioDrops: 12 })
+  assert.deepEqual(s.routes, { audioRoar: 16, audioSpray: 16, audioDrops: 16 })
+  const sim = new m.Simulation()
+  const chain = new m.Sidechain(() => assert.fail('No audio input needed'), () => s)
+  chain.syncWater(sim, s)
+  const bubbles = []
+  const plunk = m.impactBubbles(id => chain.scene.trigger(id), (...args) => bubbles.push(args))
+  const advance = n => {
+    for (let i = 0; i < n; i++) sim.tick(s)
+    const live = m.modulate(s, sim.time, chain)
+    plunk(live, false)
+    return live
+  }
+  plunk(s, true)
+  const breeze = advance(180)
+  assert.ok(breeze.audioRoar > s.audioRoar && breeze.audioRoar < 100)
+  assert.ok(breeze.audioSpray > s.audioSpray && breeze.audioSpray < 100)
+  assert.equal(breeze.audioDrops, s.audioDrops)
+  sim.float(new m.Vector3(0, 0, 2), s)
+  assert.equal(advance(24).audioDrops, s.audioDrops)
+  assert.equal(bubbles.length, 0, 'neither startup nor release is a splash')
+  let landed
+  for (let i = 0; i < 60 && !bubbles.length; i++) landed = advance(1)
+  assert.equal(bubbles.length, 2, 'one pair of bubbles at the waterline')
+  assert.ok(landed.audioDrops > s.audioDrops)
+  assert.equal(bubbles[0][0], 0)
+  assert.ok(bubbles[1][0] > 0 && bubbles[0][4] > bubbles[1][4])
+  assert.ok(advance(60).audioDrops < landed.audioDrops)
+  assert.equal(bubbles.length, 2)
+  const bypass = { ...s, sceneDepth: 0 }
+  sim.tick(bypass)
+  const still = m.modulate(bypass, sim.time, chain)
+  assert.deepEqual([still.audioRoar, still.audioSpray, still.audioDrops], [s.audioRoar, s.audioSpray, s.audioDrops])
+  const calm = { ...s, flow: 0, wind: 0 }
+  for (let i = 0; i < 240; i++) sim.tick(calm)
+  const quiet = m.modulate(calm, sim.time, chain)
+  assert.deepEqual([quiet.audioRoar, quiet.audioSpray], [s.audioRoar, s.audioSpray])
+  assert.equal(chain.mode, undefined)
+  assert.deepEqual(s, m.preset(0))
+})
+
+test('a plunk follows only fresh contacts on the playing deck and respects Matrix edits and mute', () => {
+  const s = m.preset(0)
+  const sensor = new m.SceneSensor()
+  const notes = []
+  const play = m.impactBubbles(id => id === 12 ? sensor : undefined, (...args) => notes.push(args))
+  const hit = (patch = {}, strength = 1, restart = false) => {
+    sensor.sample(s, 0.2, 1, 0.1, 1, strength)
+    play({ ...s, ...patch }, restart)
+    play(s, false)
+  }
+  hit({}, 1, true)
+  hit({ audioMixFallsMute: 1 })
+  hit({ audioLevel: 0 })
+  hit({ sceneDepth: 0 })
+  hit({ routes: {} })
+  hit({ chainLanes: { audioDrops: 5 } })
+  hit({ routeAmounts: { audioDrops: { 16: -1 } } })
+  hit({ routeRanges: { audioDrops: { 16: { min: 0, max: 0, scale: 1, curve: 1 } } } })
+  assert.equal(notes.length, 0)
+  hit({}, 0.25)
+  hit()
+  assert.equal(notes.length, 4)
+  assert.ok(notes[0][1] > notes[2][1] && notes[0][4] < notes[2][4], 'heavier entries are lower and louder')
+  sensor.sample(s, 0.2, 1, 0.1, 1, 1)
+  sensor.sample(s, 0.2, 1, 0.1, 1, 0)
+  play(s, false)
+  assert.equal(notes.length, 4, 'no backlog after a stall')
+})
+
+test('Natural falls adds only free sidechains and keeps other automation intact', () => {
+  const s = { ...m.defaults, routes: { audioRoar: 2, audioDrops: 16 },
+    chainLanes: { audioDrops: 14 }, routeAmounts: { audioRoar: { 2: -0.4 }, audioDrops: { 16: -0.8 } } }
+  const program = m.sceneSuggestions.find(p => p.title === 'Natural falls')
+  const patch = m.addChainRoutes(s, program)
+  assert.deepEqual(patch.routes, { audioRoar: 18, audioSpray: 16, audioDrops: 16 })
+  assert.deepEqual(patch.chainLanes, { audioRoar: 4, audioSpray: 8, audioDrops: 14 })
+  assert.deepEqual(patch.routeAmounts.audioRoar, { 2: -0.4, 16: m.preset(0).routeAmounts.audioRoar[16] })
+  assert.deepEqual(patch.routeAmounts.audioDrops, { 16: -0.8 })
+  assert.deepEqual(m.addChainRoutes(patch, program), patch)
+  assert.deepEqual(s.routes, { audioRoar: 2, audioDrops: 16 })
+})
 
 test('a dormant mapping has no contact callback, room, bank or playback cost', () => {
   const { s, sim, chain, tick } = setup({})
@@ -239,7 +324,7 @@ test('scene notes advance the score once per edge, skip muted history and retain
 })
 
 test('all scene choices survive links and preset auditions with independent depth and ranges', async () => {
-  const lanes = {}
+  const lanes = { audioRoar: 4, audioSpray: 8 }
   const destinations = ['flow', 'audioSynth', 'audioGrains', 'audioPad', 'audioToneGrainsHigh', 'audioTapeBLevel', 'audioMixGrainsTapeA',
     'audioDamping', 'audioChoir', 'audioVowel', 'audioTempo', 'audioBells', 'audioDrops', 'audioSynthTone']
   for (const [index, key] of destinations.entries()) lanes[key] = index + m.firstSceneLane

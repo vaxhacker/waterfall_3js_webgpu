@@ -16,7 +16,7 @@ import { playBreak } from './break-score'
 import { forgeBell, type HammerBlow } from './forge-bell'
 import { afterFade, audioNodes, noiseBuffer } from './audio-nodes'
 import type { EdgeReader } from './scene-sensors'
-import { whitewater } from './audio-water'
+import { impactBubbles, whitewater } from './audio-water'
 import { fieldLibrary } from './field-library'
 import type { FieldClip } from './field-monitor'
 import { createFieldPlayer } from './field-player'
@@ -375,6 +375,8 @@ export function createStudio(
     o.start(time)
     o.stop(time + duration)
   }
+  const plunk = impactBubbles(edge, (delay, start, end, duration, level) =>
+    strike(water, ctx.currentTime + 0.004 + delay, start, end, duration, level))
   const hammer = forgeBell((first, last, seconds, level, position) =>
     strike(inputs.Bells, ctx.currentTime + 0.004, first, last, seconds, level, position),
     (level, position) => glass.play('hammer', inputs.Bells, ctx.currentTime + .004, 1, level * .86, position),
@@ -605,6 +607,7 @@ export function createStudio(
     // Falls that boil away in mid-air land softly or not at all. Music keeps its level.
     const landing = Math.sqrt(landedShare(s))
     parts.run('Falls', () => cascade.update(s, intensity, landing))
+    parts.run('Drops', () => plunk(s, stopRefill === undefined))
     parts.run('Field', () => waterPlayer.update(s, area))
     set(field.gain, s.audioField * 0.01 * landing)
     parts.run('Grains', () => grains.update(s))

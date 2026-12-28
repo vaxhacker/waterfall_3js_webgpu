@@ -1,6 +1,37 @@
 import { waterTone } from './water-response'
 import type { AudioDesign } from './audio-design'
 import type { audioNodes } from './audio-nodes'
+import { busAudible } from './mixer'
+import { sceneSensors } from './scene-detectors'
+import type { EdgeReader } from './scene-sensors'
+import type { Settings } from './settings'
+import type { SoundScene } from './soundscape'
+
+// The random bubble scheduler looks ahead. A contact needs an attack now,
+// even if the next bubble is already booked well beyond the splash.
+type Bubble = (delay: number, start: number, end: number, duration: number, gain: number) => void
+export function impactBubbles(edge: EdgeReader | undefined, play: Bubble) {
+  const lane = sceneSensors[1].trigger
+  let last: ReturnType<EdgeReader>
+  let count = 0
+  return (s: SoundScene & Partial<Pick<Settings, 'routeRanges'>>, restart: boolean) => {
+    const amount = s.routeAmounts?.audioDrops?.[16] ?? 1
+    const sensor = ((s.routes?.audioDrops ?? 0) & 16) && s.chainLanes?.audioDrops === lane &&
+      amount > 0 && !s.routeRanges?.audioDrops?.[16] ? edge?.(lane) : undefined
+    const fresh = sensor && sensor === last && sensor.count !== count && sensor.age <= 0.16
+    // Each deck consumes its own edge, including hits while muted. Never
+    // replay an old splash on resume, on mapping or on a scene change.
+    last = sensor
+    count = sensor?.count ?? 0
+    if (!fresh || restart || !sensor.hit || !s.audioDrops || !s.audioLevel || !busAudible(s, 'Falls')) return
+    const level = amount * (s.sceneDepth ?? 100) / 100 * Math.sqrt(sensor.hit)
+    if (!level) return
+    // A deeper pocket of air for the stronger entry, then a smaller bubble.
+    const pitch = 540 - 320 * sensor.hit
+    play(0, pitch, pitch * 1.62, 0.17, level * 0.32)
+    play(0.026, pitch * 2.1, pitch * 3, 0.095, level * 0.14)
+  }
+}
 
 // Leave space between short spray bursts. The three phases never reset at
 // a scene boundary. A larger discharge brings more of the turbulent layer

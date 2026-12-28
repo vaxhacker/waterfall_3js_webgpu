@@ -105,7 +105,8 @@ test('legacy patches keep the dock, wheel and live routes and discard retired se
   // uses the water that Hidden Sanctuary had when the patch was written.
   const archived = {
     ...clean, hallCut: 1, resortReplace: 0,
-    ...sanctuary115, spray: 129, realLight: 0, realAir: 1, realShade: 1, realFootLine: 0, realGlow: 0,
+    ...sanctuary115, routes: clean.routes, routeAmounts: clean.routeAmounts,
+    spray: 129, realLight: 0, realAir: 1, realShade: 1, realFootLine: 0, realGlow: 0,
   }
   assert.deepEqual(validateSettings(restorePatch(0, legacy, invalid)), archived)
   const explicit = { ...legacy, spray: 82, realAir: .74 }
