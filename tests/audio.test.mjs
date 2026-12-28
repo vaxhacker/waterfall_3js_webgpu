@@ -397,7 +397,7 @@ test('EQ buses tune independently with a flat bypass and correctly centred param
   const frequencies = [30, 80, 300, 1000, 3600, 11000, 19000]
   for (const bus of ['chain', 'audio']) {
     const recipes = eqRecipes(bus)
-    assert.equal(Object.keys(recipes.Flat).length, 9 + 2 * model.bands.length * model.bandFields.length)
+    assert.equal(Object.keys(recipes.Flat).length, (bus === 'audio' ? 11 : 9) + 2 * model.bands.length * model.bandFields.length)
     for (const patch of Object.values(recipes)) {
       assert.ok(Object.keys(patch).every((k) => k.startsWith(bus + 'Eq')))
       assert.ok(eqCurve(bus, patch, frequencies).every(Number.isFinite))
@@ -1694,6 +1694,7 @@ if (process.env.CASCADE_AUDIO_BROWSER) {
           await (await import('./moving-delays.mjs')).checkMovingDelays(page)
           await (await import('./rack-levels.mjs')).checkRackLevels(page, source)
           await checkEqualizer(page, source)
+          await (await import('./mastering-render.mjs')).checkMastering(page, source)
           await (await import('./delay-bypass-render.mjs')).checkDelayBypass(page)
           await checkChannelTone(page, source, mixerBuses)
           await (await import('./analog-render.mjs')).checkAnalogRender(page, source)

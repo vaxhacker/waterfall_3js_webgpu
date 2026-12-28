@@ -37,12 +37,14 @@ test('the silent valve and its whole strip come after the released settings', ()
     assert.deepEqual(new Set(released), new Set(expected), id)
     return expected
   })
+  const pipe = deviceKeys('LeakyPipe')
+  const mastering = [pipe.audioEqEngine, pipe.audioEqOversample]
   const extra = new Set(effects)
   assert.equal(extra.size, effects.length)
   assert.equal(extra.size, 990)
   for (const table of [controls, defaults]) {
     const keys = Object.keys(table)
-    const added = keys.filter(key => key.includes('LeakyPipe') && !extra.has(key) && !studioAdditions.has(key))
+    const added = keys.filter(key => key.includes('LeakyPipe') && !extra.has(key) && !studioAdditions.has(key) && !mastering.includes(key))
     assert.ok(added.length > 6)
     // Preserve the earlier 1.16 control positions, including the Monolith.
     const start = keys.indexOf('slabRate') + 1
@@ -56,7 +58,8 @@ test('the silent valve and its whole strip come after the released settings', ()
     const inserts = tape + instruments.length
     assert.deepEqual(keys.slice(tape, inserts), instruments)
     assert.deepEqual(keys.slice(inserts, inserts + effects.length), effects)
-    for (const key of [...added, ...effects]) {
+    for (const key of mastering) assert.ok(keys.indexOf(key) >= inserts + effects.length)
+    for (const key of [...added, ...effects, ...mastering]) {
       assert.ok(Object.hasOwn(defaults, key), key)
       assert.equal(laterDefaults[key], defaults[key], key)
     }
