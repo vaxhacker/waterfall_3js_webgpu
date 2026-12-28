@@ -1,3 +1,4 @@
+import { northCarolina } from './north-carolina'
 import { strandlineScenes } from './strandline-tour'
 import { scenes as rockhoundScenes } from './rockhound-tour'
 import { scenes as waterwayScenes } from './waterway-tour'
@@ -158,4 +159,5 @@ export const reels: Reel[] = [
   { name: 'Follow the Water', scenes: waterwayScenes },
   { name: 'The River Collects Rocks', scenes: rockhoundScenes },
   { name: 'Where the Tide Turns', scenes: strandlineScenes },
+  northCarolina,
 ]
