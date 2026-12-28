@@ -8,7 +8,7 @@ export const gorgeBank = {
   recipes: [
     { name: 'Open arch', description: 'Four small openings on either side of the crown.', patch: {} },
     { name: 'High arch', description: 'A steeper crossing with narrow openings and low ferns.',
-      patch: { bridgeRise: 120, bridgeRing: 85, bridgeBays: 6, ledgeCover: 60, ledgeScale: .7 } },
+      patch: { bridgeRise: 120, bridgeRing: 85, bridgeBays: 6, bridgeSeat: 1.12, ledgeCover: 60, ledgeScale: .7 } },
     { name: 'Bare ravine', description: 'A clear view of the rock and water between the trees.',
       patch: { bridgeModel: 'None', ledgeCover: 0 } },
   ],

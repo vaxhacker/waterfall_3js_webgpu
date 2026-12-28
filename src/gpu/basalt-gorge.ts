@@ -3,7 +3,7 @@
  * inside one another, and a coarser copy behind them that water, thrown things
  * and the shore of the pool are measured against.
  */
-import { gorgeForm, leaning, trailHeight, type GorgeForm } from '../sim/basalt-gorge'
+import { crossing, gorgeForm, leaning, type GorgeForm } from '../sim/basalt-gorge'
 import { wetByLowerFall, wetByUpperFall } from '../sim/gorge-places'
 import type { Settings } from '../sim/settings'
 import type { Finish } from './architecture'
@@ -182,7 +182,18 @@ function frontSheet(s: Settings, form: GorgeForm, tri: Triangle, { fine, rows }:
     // Behind the shoulders the ground turns away from the viewer, and so does the rock.
     return form.frontRelief(x, run[i]! + Math.max(0, form.shoulderZ(x) - p[2]), p[1], p[2], 1 - smooth(0.3, 0.75, n[1]))
   })
-  for (const column of sheet) for (const p of column) p[1] = trailHeight(...p)
+  for (const [i, column] of sheet.entries()) for (const [j, p] of column.entries()) {
+    // Flattening an overhang onto a sloping cut can turn its triangles
+    // inside out. Preserve the original grid across the bearing and soften
+    // the transition to displaced rock beyond the approach.
+    if (s.bridgeModel !== 'None' && base[i]![j]![1] > 1.64) {
+      const [x, y, z] = base[i]![j]!
+      const cut = smooth(1.64, 1.94, y) * smooth(1.38, 0.76, Math.abs(x - crossing.x)) * smooth(0.92, 0.53, Math.abs(z - crossing.z))
+      p[0] += cut * (x - p[0])
+      p[2] += cut * (z - p[2])
+    }
+    p[1] = form.trailHeight(...p)
+  }
   const line = deep.length + face + bank
   weave(sheet, tri, (p, i, j) => code('front', j > line && p[1] < form.water.foot.y + 0.06 ? 1 : wetByLowerFall(across[i]!, p[1])))
   core(sheet, tri, 0.75 * s.basin)

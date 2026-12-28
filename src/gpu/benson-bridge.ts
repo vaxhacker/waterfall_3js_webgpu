@@ -8,7 +8,8 @@
  * so the rail is drawn by a pass of its own that lets the falls through between
  * the balusters. The mesh carries it only for the sun, whose shadow needs it.
  */
-import { gorgeLand } from '../sim/basalt-gorge'
+import { dice } from './christmas/shape'
+import { crossing, gorgeLand, seatAt } from '../sim/basalt-gorge'
 import { bridgeFoot, gorgeBridgePlace } from '../sim/gorge-places'
 import type { Settings } from '../sim/settings'
 import type { Finish } from './architecture'
@@ -18,7 +19,7 @@ type Triangle = (a: Point, b: Point, c: Point, material: Finish, shade: Finish, 
 type Span = readonly [from: number, to: number]
 
 /** The materials of the bridge, and of the rail that only the sun sees. */
-export const concrete = 6.3125, railShade = 6 + 26 / 256
+export const concrete = 6.3125, masonry = 6.328125, railShade = 6 + 26 / 256
 
 /** HAER OR-36-I, p. 11 specifies a 42 in rail with 5 in round balusters.
  * Bay spacing, the plinths, and the caps are fitted to photos I-2 and I-3.
@@ -26,7 +27,7 @@ export const concrete = 6.3125, railShade = 6 + 26 / 256
 export const bridgeParts = {
   slab: 0.016,
   /** The paths continue beyond the pillars to meet the uneven ground. */
-  ends: [-0.81, 1.14],
+  ends: crossing.ends,
   /** How thick the arch is in its middle and where the opening ends. */
   ring: [0.019, 0.03],
   /** The small arches: posts this far apart, the first beside the crown. */
@@ -67,6 +68,47 @@ export function bensonBridge(s: Settings, tri: Triangle, light = false) {
     for (const [x, way] of [[x1, 1], [x0, -1]] as const) quad(at(x, y0, z0), at(x, y0, z1), at(x, y1, z1), at(x, y1, z0), [way, 0, 0], shade, material)
     quad(at(x0, y1, z0), at(x1, y1, z0), at(x1, y1, z1), at(x0, y1, z1), [0, 1, 0], shade, material)
     quad(at(x0, y0, z0), at(x1, y0, z0), at(x1, y0, z1), at(x0, y0, z1), [0, -1, 0], 0.5 * shade, material)
+  }
+
+  // A broken stone face over a continuous backing. Each block has its own
+  // pitch and split edges. The small mesh keeps the backing and the coping.
+  function courses([lo, hi]: Span, bottom: number, top: number, z: number, way: number, rows: number) {
+    if (light) return
+    const rand = dice(0.5 + 0.3 * lo + 0.11 * way + 0.17 * z), height = (top - bottom) / rows
+    // Adjacent rows use the same uneven bed line at their common joint.
+    const bedAt = (x: number, row: number) => {
+      const split = row === 0 || row === rows ? 0 : 0.12 * Math.sin(122 * x + 4 * row) + 0.073 * Math.sin(237 * x + row)
+      return bottom + (row + split) * height
+    }
+    for (let row = 0; row < rows; row++) {
+      const seam = 0.00028
+      let x = lo
+      while (x < hi) {
+        let next = x + height * (1.5 + 1.45 * rand()) * (row % 2 && x === lo ? 0.58 : 1)
+        if (hi - next < 0.88 * height) next = hi
+        const a = x + seam, b = next - seam
+        const lip = (0.075 + 0.12 * rand()) * height
+        const point = (x: number, y: number, bevel: number) =>
+          at(x, y, z + way * (bevel ? lip * (0.78 + 0.34 * rand()) : -0.0003))
+        const rim = (bevel: number) => {
+          const cut = () => bevel * (0.035 + 0.16 * rand()) * height
+          return [
+            point(a + cut(), bedAt(a, row) + seam + cut(), bevel),
+            point(b - cut(), bedAt(b, row) + seam + cut(), bevel),
+            point(b - cut(), bedAt(b, row + 1) - seam - cut(), bevel),
+            point(a + cut(), bedAt(a, row + 1) - seam - cut(), bevel),
+          ] as const
+        }
+        const inside = rim(0), face = rim(1), tone = 0.64 + 0.36 * rand()
+        quad(...face, [0, 0, way], tone, masonry)
+        const normals: Point[] = [[0, -0.8, way * 0.6], [0.8, 0, way * 0.6], [0, 0.8, way * 0.6], [-0.8, 0, way * 0.6]]
+        for (const [i, n] of normals.entries()) {
+          const k = (i + 1) % 4
+          quad(inside[i]!, inside[k]!, face[k]!, face[i]!, n, [0.49, 0.49, tone, tone], masonry)
+        }
+        x = next
+      }
+    }
   }
 
   // ---- The arch
@@ -119,9 +161,22 @@ export function bensonBridge(s: Settings, tri: Triangle, light = false) {
       for (const z of [1, -1]) quad(at(side * l, arch(l), z * back), at(side * r, arch(r), z * back), at(side * r, arch(r), z * wall), at(side * l, arch(l), z * wall), normal, 0.6)
     }
   }
-  // Beyond them solid walls stand in the rock.
+  // Embed a wider bearing beneath each spring. Its top overlaps the arch
+  // slightly, even at the shallowest rise. The heel steps up to the last pier.
   const abutment = posts.first + posts.count * posts.apart + posts.wide
-  for (const span of [[ends[0], -abutment], [abutment, ends[1]]] as const) box(span, [-0.42, -slab], [-wall, wall], 0.92)
+  const seat = seatAt(s), bed = inner(seat) + 0.012
+  for (const side of [-1, 1]) {
+    const span = (from: number, to: number): Span => side < 0 ? [-to, -from] : [from, to]
+    const heel = span(abutment, Math.abs(side < 0 ? ends[0] : ends[1]))
+    box(heel, [-0.42, -slab], [-wall, wall], 0.64, masonry)
+    const base = span(seat, abutment + 0.08)
+    box(base, [-0.42, bed - 0.009], [-0.085, 0.085], 0.65, masonry)
+    box(span(seat - 0.003, abutment + 0.08), [bed - 0.009, bed], [-0.091, 0.091], 0.78)
+    for (const way of [-1, 1]) {
+      courses(base, bed - 0.115, bed - 0.009, 0.085 * way, way, 3)
+      courses(span(abutment, 0.72), -0.152, -slab, wall * way, way, 4)
+    }
+  }
 
   // ---- The deck and its pillars
   const edge = depth / 2, [left, right] = ends
@@ -156,8 +211,9 @@ export function bensonBridge(s: Settings, tri: Triangle, light = false) {
   for (const x of ends) for (const way of [-1, 1]) {
     const span: Span = x < 0 ? [x, -length / 2] : [length / 2, x]
     const z = way * rail.middle
-    box(span, [-slab, 0.046], [z - 0.013, z + 0.013], 0.82)
-    box(span, [0.046, 0.051], [z - 0.015, z + 0.015])
+    box(span, [-slab, 0.046], [z - 0.013, z + 0.013], 0.54, masonry)
+    for (const out of [-1, 1]) courses(span, -slab, 0.046, z + 0.013 * out, out, 3)
+    box(span, [0.046, 0.051], [z - 0.017, z + 0.017])
   }
 
   // ---- The rail as the sun sees it, a little inside of what is drawn

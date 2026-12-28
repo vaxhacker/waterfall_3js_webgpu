@@ -4,7 +4,7 @@ Open **Multnomah Falls** in Scenes, or play **Crossing Multnomah Creek** in Tour
 
 ## Edit the crossing
 
-Open **World → Basalt gorge**. Set Footbridge to None for an uninterrupted view of the upper pool. Concrete arch restores the crossing. Change its rise, thickness and number of side arches. Ledge plants and Ledge plant size control the growth on the rock. Use Growroom to thin shrubs or grass.
+Open **World → Basalt gorge**. Set Footbridge to None for an uninterrupted view of the upper pool. Concrete arch restores the crossing. Change its rise, thickness and number of side arches. Use Footing projection to bring the stone supports forward or tuck them into the banks. Ledge plants and Ledge plant size control the growth on the rock. Use Growroom to thin shrubs or grass.
 
 Any landscape can start from Open arch, High arch or Bare ravine. Choose Apply, then use LENS to frame the crossing. See the [scene settings and integration plan](MULTNOMAH-INTEGRATION.md) for the exact starting values and limits.
 
@@ -49,7 +49,8 @@ One foot at the bridge corresponds to 1.16 / 52 scene units. The surrounding gor
 * In the [1994 HAER series](https://www.loc.gov/resource/hhh.or0369.photos/?st=gallery), compare the front view with the two above-deck views. Scored walking surface, low stone approach walls, rectangular plinths, paired rings, roof-shaped caps and three rail bays survive the change of angle.
 * The [2015 Forest Service view](https://commons.wikimedia.org/wiki/File:Upper_Footbridge_at_Multnomah_Falls-_Columbia_River_Gorge.jpg) shows 16 central openings. From the 3840-pixel preview, take a 1490 × 510 pixel crop beginning at (1190, 710). Around its centre, the top of the rail, walking surface and lower edge of the arch appear at about rows 70, 296 and 425. The angle of view makes these projected distances approximate. The cutouts beside the crown widen towards the banks and a small stained outlet is visible under the centre.
 * Compare the [1992 Forest Service oblique](https://commons.wikimedia.org/wiki/File:Bridge_at_Multnomah_Falls,_Columbia_River_Gorge_National_Scenic_Area.jpg) with the 1994 deck photograph. The fawn discoloration at the plinths and slab edge contrasts with the brighter, cooler arch face. The deck sample supplies a surface pattern. Bump relief and response to wetness are inferred in the shader.
-* Arch rise, ring thickness, drainage detail, cap depth, outer bay divisions and retaining-wall geometry are visual fits. The photos do not establish survey dimensions for those details.
+* From below, look for a narrow bearing under each end of the arch. The bank is cut back below the walking surface. Staggered courses of stone flank the approach behind each end post. The control sets the projection of each modeled support relative to its default, leaving the deck length unchanged.
+* Arch rise, ring thickness, drainage detail, cap depth, outer bay divisions, footing projection and retaining-wall geometry are visual fits. The photos do not establish survey dimensions for those details.
 
 ## Ground and canopy
 

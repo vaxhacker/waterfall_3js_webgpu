@@ -8,8 +8,10 @@ const { outputFiles } = await build({
   stdin: {
     contents: `
       export { pipelinePlan } from './src/gpu/pipelines'
+      export { basaltGorgeMesh } from './src/gpu/basalt-gorge'
+      export { seatAt } from './src/sim/basalt-gorge'
       export { prepare } from './src/gpu/preparation'
-      export { bensonBridge, bridgeParts, concrete, railShade, railVertices } from './src/gpu/benson-bridge'
+      export { bensonBridge, bridgeParts, concrete, masonry, railShade, railVertices } from './src/gpu/benson-bridge'
       export { gorgeBridgePlace } from './src/sim/gorge-places'
       export { hasMasonry } from './src/sim/growth'
       export { presets, preset } from './src/sim/settings'
@@ -23,29 +25,32 @@ const m = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0]
 const scene = m.preset(m.presets.findIndex(({ name }) => name === 'Multnomah Falls'))
 const place = m.gorgeBridgePlace(scene), { middle } = place, parts = m.bridgeParts
 
-function build3d(light) {
+function build3d(light, settings = scene) {
   const faces = []
-  m.bensonBridge(scene, (a, b, c, material, shade, normal) => faces.push({ corners: [a, b, c], material, shade, normal }), light)
+  m.bensonBridge(settings, (a, b, c, material, shade, normal) => faces.push({ corners: [a, b, c], material, shade, normal }), light)
   return faces
 }
 const faces = build3d(false), drawn = faces.filter(({ material }) => material === m.concrete), local = ([x, y, z]) => [x - middle.x, y - middle.y, z - middle.z]
 
 /** The drawn rock above and below a place, from the stone of the land itself. */
-const rock = (() => {
-  const { vertices: v, solidCount } = m.prepare(scene), near = []
-  for (let i = 0; i < solidCount * 8; i += 24) {
-    if (v[i + 6] !== 0.25) continue
-    const t = [0, 8, 16].map((k) => [v[i + k], v[i + k + 1], v[i + k + 2]])
-    if (t.every(([x]) => Math.abs(x - middle.x) < 1.7) && t.some(([, , z]) => Math.abs(z - middle.z) < 0.8)) near.push(t)
-  }
+function rockHeights(near) {
   return (x, z) => near.flatMap(([a, b, c]) => {
     const area = (b[0] - a[0]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[0] - a[0])
     if (Math.abs(area) < 1e-9) return []
     const u = ((x - a[0]) * (c[2] - a[2]) - (z - a[2]) * (c[0] - a[0])) / area, w = ((b[0] - a[0]) * (z - a[2]) - (b[2] - a[2]) * (x - a[0])) / area
     return u < 0 || w < 0 || u + w > 1 ? [] : [a[1] + u * (b[1] - a[1]) + w * (c[1] - a[1])]
   })
+}
+const ground = (() => {
+  const { vertices: v, solidCount } = m.prepare(scene), near = []
+  for (let i = 0; i < solidCount * 8; i += 24) {
+    if (v[i + 6] !== 0.25) continue
+    const t = [0, 8, 16].map((k) => local([v[i + k], v[i + k + 1], v[i + k + 2]]))
+    if (t.every(([x]) => Math.abs(x) < 1.7) && t.some(([, , z]) => Math.abs(z) < 0.8)) near.push(t)
+  }
+  const heights = rockHeights(near)
+  return (x, z) => Math.max(...heights(x, z))
 })()
-const ground = (x, z) => Math.max(...rock(middle.x + x, middle.z + z)) - middle.y
 
 test('the shader and the mesh have the same sizes', async () => {
   const text = await readFile('src/gpu/benson-bridge.wgsl', 'utf8')
@@ -57,6 +62,7 @@ test('the shader and the mesh have the same sizes', async () => {
   }
   same('BRIDGE', [middle.x, middle.y, middle.z])
   same('BRIDGE_CONCRETE', [m.concrete])
+  same('BRIDGE_STONE', [m.masonry])
   assert.match(text, /const BRIDGE_RAIL=6\.\+26\.\/256\.;/)
   assert.equal(m.railShade, 6 + 26 / 256)
   same('BRIDGE_SLAB', [parts.slab])
@@ -111,11 +117,11 @@ test('the scale preserves the deck, barrel arch and precast rail measurements', 
   }
 })
 
-test('every face is whole, faces outward and is made of concrete', () => {
+test('every face is whole and uses the bridge materials', () => {
   assert.ok(faces.length > 1500 && faces.length < 8000, `${faces.length} triangles`)
   assert.ok(build3d(true).length < 0.85 * faces.length, 'a phone gets a lighter one')
   for (const { corners, material, shade, normal } of faces) {
-    assert.ok(material === m.concrete || material === m.railShade)
+    assert.ok(material === m.concrete || material === m.masonry || material === m.railShade)
     for (const v of [corners, shade, normal].flat(3)) assert.ok(Number.isFinite(v))
     const [a, b, c] = corners
     const u = b.map((v, i) => v - a[i]), w = c.map((v, i) => v - a[i])
@@ -172,6 +178,40 @@ test('no end hangs in the air or comes out of the rock', (t) => {
   assert.ok(ground(0, 0) < place.spring - middle.y - 0.2 && slab < rail.height, 'the gap under it is free')
 })
 
+test('both arch bearings penetrate rock and no bank rises through the walkway at any detail level', () => {
+  for (const [preview, light] of [[false, false], [false, true], [true, true]]) {
+    for (const [bridgeSeat, bridgeRise] of [[.7, 125], [1, 100], [1.3, 75]]) {
+      const model = { ...scene, bridgeSeat, bridgeRise }, seat = m.seatAt(model)
+      const near = []
+      m.basaltGorgeMesh(model, (a, b, c, material) => {
+        if (material !== .25) return
+        const t = [a, b, c].map(local)
+        if (t.every(([x, y, z]) => Math.abs(z) < .46 && y > -.38 && Math.abs(x) < .73)) {
+          const up = (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2])
+          assert.ok(up >= -1e-9, 'no folded faces along the cut')
+        }
+        if (t.some(([x, y, z]) => Math.abs(x) < 1.3 && Math.abs(z) < .22 && y > -.51)) near.push(t)
+      }, preview, light)
+      const heights = rockHeights(near)
+      const blocks = build3d(light, model).filter(t => t.material === m.masonry).flatMap(t => t.corners.map(local))
+      for (const side of [-1, 1]) {
+        const inside = blocks.filter(([x]) => Math.abs(x - side * seat) < 1e-6).map(p => p[1])
+        assert.ok(inside.length, 'the bearing follows the footing control')
+        const bottom = Math.min(...inside), top = Math.max(...inside)
+        const underside = place.crown - middle.y - .141 * bridgeRise / 100 * (seat / place.open) ** 2
+        assert.ok(top > underside && top < underside + .02, 'the arch enters the seat')
+        for (const z of [-.077, 0, .077]) {
+          const rock = Math.max(...heights(side * seat, z))
+          assert.ok(rock > bottom + .06 && rock < top + .025, 'the foot is set into rock')
+          for (let x = .33; x < .78; x += .02) {
+            assert.ok(heights(side * x, z).every(y => y < 0), 'the deck and rails stay clear')
+          }
+        }
+      }
+    }
+  }
+})
+
 test('the rail stands in the mesh once, for the sun, with every baluster', () => {
   const shade = faces.filter(({ material }) => material === m.railShade)
   const balusters = parts.bays.reduce((sum, [, , count], i) => sum + (i ? 2 : 1) * (count + 1), 0)
@@ -190,8 +230,8 @@ test('only the gorge has a bridge, and moss on buildings knows it', () => {
     return found
   }
   const own = kinds(scene), other = kinds(m.preset(0)), lost = kinds({ ...scene, cityBasin: 1 })
-  assert.ok(own.has(m.concrete) && own.has(Math.fround(m.railShade)))
-  for (const land of [other, lost]) assert.ok(!land.has(m.concrete) && !land.has(Math.fround(m.railShade)))
+  assert.ok(own.has(m.concrete) && own.has(m.masonry) && own.has(Math.fround(m.railShade)))
+  for (const land of [other, lost]) assert.ok(!land.has(m.concrete) && !land.has(m.masonry) && !land.has(Math.fround(m.railShade)))
 })
 
 test('the browser compiles the concrete and the rail', { skip: !process.env.CASCADE_DAWN }, async (t) => {
@@ -233,6 +273,6 @@ test('the crossing works on a second landscape and can be removed with its shado
       assert.ok(area > 1e-12, JSON.stringify({ bridgeBays, bridgeRing, bridgeRise, a, b, c }))
       drawn++
     })
-    assert.ok(drawn > 1500)
+    assert.ok(drawn > 1500 && drawn < 8000)
   }
 })

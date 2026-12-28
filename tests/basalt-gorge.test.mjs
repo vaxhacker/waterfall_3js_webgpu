@@ -299,7 +299,7 @@ test('any landscape can choose a Basalt gorge recipe and save its own crossing',
 })
 
 test('the ground follows the bridge, while thinning plants leaves the bed alone', () => {
-  for (const change of [{ bridgeModel: 'None' }, { bridgeRing: 80 }, { bridgeRise: 115 }, { bridgeBays: 3 }]) {
+  for (const change of [{ bridgeModel: 'None' }, { bridgeRing: 80 }, { bridgeSeat: 1.2 }, { bridgeRise: 115 }, { bridgeBays: 3 }]) {
     assert.notEqual(m.fieldKey({ ...scene, ...change }), m.fieldKey(scene))
   }
   const bare = { ...scene, bridgeModel: 'None' }

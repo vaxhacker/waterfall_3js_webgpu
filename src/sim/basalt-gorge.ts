@@ -23,19 +23,23 @@ const smooth = (a: number, b: number, x: number) => {
   const t = clamp((x - a) / (b - a), 0, 1)
   return t * t * (3 - 2 * t)
 }
+/** The trail, terrain cut and bridge use the same local coordinates. */
+export const crossing = {
+  x: -0.459459, y: 2.42, z: 2.15, ends: [-0.81, 1.14],
+  crown: -0.045, open: 0.45,
+} as const
+
+/** Distance from the centre to the inner face of either bearing. */
+export const seatAt = (s: Settings) => 0.556 - 0.102 * s.bridgeSeat
+export const archRise = (s: Settings) => 0.141 * s.bridgeRise / 100
+
 /** Two short sections of the trail. Keep the centre just under the concrete
  * until the last post, then turn into the bank. See the gravel in basalt-gorge.wgsl. */
 export function approach(x: number, z: number) {
-  const along = x + 0.459459, distance = Math.abs(along)
-  const past = Math.max(0, distance - (along < 0 ? 0.81 : 1.14))
-  const side = Math.abs(z - 2.15 + 0.58 * past * past)
+  const along = x - crossing.x, distance = Math.abs(along)
+  const past = Math.max(0, distance - (along < 0 ? -crossing.ends[0] : crossing.ends[1]))
+  const side = Math.abs(z - crossing.z + 0.58 * past * past)
   return smooth(0.54, 0.72, distance) * smooth(1.92, 1.57, distance) * smooth(0.23, 0.113, side)
-}
-
-export function trailHeight(x: number, y: number, z: number) {
-  if (y < 1.95 || z < 1.1 || z > 2.4) return y
-  const past = Math.max(0, Math.abs(x + 0.459459) - (x < -0.459459 ? 0.81 : 1.14))
-  return mix(y, 2.414 + 0.145 * past, approach(x, z) * smooth(1.95, 2.28, y))
 }
 
 /** The lower of two heights, rounded over `r` metres where they meet. */
@@ -287,6 +291,27 @@ export function gorgeForm(s: Settings) {
     return 0.095 * Math.min(far, 4) + stones + (0.13 * away + 0.5 * Math.sin(0.21 * x + 0.13 * z) * smooth(0, 9, away)) * Math.exp(-0.006 * away)
   }
 
+  // Cut both shoulders back under the ends of the arch. The path alone used
+  // to flatten the ground beyond the posts, leaving a hump across the deck.
+  const seat = seatAt(s), spring = crossing.crown - archRise(s) * (seat / crossing.open) ** 2
+  function trailHeight(x: number, y: number, z: number) {
+    if (y < 1.88 || z < 1.1 || z > 2.88) return y
+    const along = x - crossing.x, d = Math.abs(along), side = Math.abs(z - crossing.z)
+    const past = Math.max(0, d - (along < 0 ? -crossing.ends[0] : crossing.ends[1]))
+    const path = mix(y, crossing.y - 0.006 + 0.145 * past, approach(x, z) * smooth(1.95, 2.28, y))
+    if (s.bridgeModel === 'None' || d > 1.25 || d < 0.21 || side > 0.68) return path
+    // Beyond the opening, bring the slope up under the approach slab.
+    // Ease out of the cut across the rock so it keeps its irregular edge.
+    const run = d - seat, fall = Math.max(0, -run)
+    const shelf = spring - 0.018 - 1.25 * fall
+    const bank = mix(shelf, -0.011, smooth(0, 0.245, run) ** 0.55)
+    const rough = (noise(x * 13, z * 12, 52) - 0.5) * 0.061 + (noise(28 * x, 31 * z, 53) - 0.5) * 0.032
+    const verge = smooth(0.1, 0.31, side)
+    const cut = crossing.y + bank + rough * (1 - smooth(0.53, 0.69, d) * (1 - verge)) - verge * 0.019
+    const blend = smooth(0.21, 0.32, d) * smooth(0.68, 0.32, side) * smooth(1.25, 0.69, d)
+    return mix(path, Math.min(path, cut), blend)
+  }
+
   /** How high the ground is at a place of the scene. */
   function top(px: number, pz: number) {
     return trailHeight(px, groundAt(px - leaning(pz), pz) ?? nearShore(px, pz), pz)
@@ -326,7 +351,7 @@ export function gorgeForm(s: Settings) {
     lowerFoot: spot(-0.76, 0, landingZ),
   }
   return {
-    seed, water, top, rim, hill, nearShore, cliffZ, stepAt, slope, glen, wallAt, frontRelief, wallRelief,
+    seed, water, top, trailHeight, rim, hill, nearShore, cliffZ, stepAt, slope, glen, wallAt, frontRelief, wallRelief,
     byLowerFall, byUpperFall, slabZ, wallLine, coveLine, shoulderZ, shoulderLine, spot, coveRun, wallRun, wallFace, frontFace,
   }
 }

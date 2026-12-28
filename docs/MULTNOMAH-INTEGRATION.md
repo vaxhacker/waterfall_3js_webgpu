@@ -1,12 +1,12 @@
 # Bringing Multnomah Falls into WaterfallSim
 
-This is a local candidate for review after 1.19. It starts from 1.18 at `066058c1e`. The first rebuild is `a8e129d5c` on `multnomah-engine-1227`. Keep the follow-up with it. The 1.19 candidate at `95c5f4d0d` is a rehearsal target only. Release ownership stays with the release lead.
+This is a local candidate for review after 1.19. It starts from 1.18 at `066058c1e`. The first rebuild is `a8e129d5c` on `multnomah-engine-1227`. Keep both the model update at `1364c8d2f` and the footing changes with it. The 1.19 candidate at `95c5f4d0d` is a rehearsal target only. Release ownership stays with the release lead.
 
 ## What a scene author can do now
 
 1. Open Multnomah Falls in Scenes. In a different landscape choose **World → Basalt gorge → Open arch → Apply**. This selects the same formation and keeps the other scene's water, lighting and camera. Frame the crossing with **Apps → Video → LENS → Benson Bridge**.
 2. In **World → Basalt gorge**, switch **Footbridge** to **None**. The gap, trees and two courses of water remain. Select **Concrete arch** to restore the crossing. High arch and Bare ravine are starting points. Applying a starting point also resets the other controls in this group.
-3. Adjust **Arch rise** and **Arch thickness** independently. **Side arches** counts openings on each side. The range is two to six. The deck stays anchored, and the sun uses the same model. The documented dimensions and photo estimates are in [the field notes](MULTNOMAH.md).
+3. Adjust **Arch rise** and **Arch thickness** independently. **Side arches** counts openings on each side. The range is two to six. Move **Footing projection** from 0.70× to 1.30× to shift the inner faces of the supports. Each bearing follows the rise of the arch and the bank follows the bearing. The deck stays anchored, and the sun uses the same model. The documented dimensions and photo estimates are in [the field notes](MULTNOMAH.md).
 4. Use **Ledge plants** to thin whole clumps. Use **Ledge plant size** to shorten the survivors without reseeding the rock. In **Growroom** adjust shrub density and silver grass. Search settings for **Lichen**, **Moss cover**, **Wetness** and **Texture scale**. Check the lower pool with Lichen at zero before bringing the pale patches back.
 5. Save the scene, change a setting and load the file. Repeat with a tour cue. A saved scene needs a build that contains this formation. The crossing and atlas travel with the app. The file holds native settings and camera state.
 
@@ -14,6 +14,7 @@ This is a local candidate for review after 1.19. It starts from 1.18 at `066058c
 | --- | ---: | --- |
 | Arch rise / thickness | 100% / 100% | Upper pool visible through the crown, no gap at either bank |
 | Side arches | 4 | View from below, silhouette of openings and piers |
+| Footing projection | 1× | View both end posts from the deck, then check the bearing ledges from below at both extremes of Arch rise |
 | Ledge plants / size | 61% / 0.74× | Scattered clumps with bare dark rock between them |
 | Moss cover / scale / pile | 0.64 / 0.42 / 0.15 | Finer shoots on ledges in Wet stone |
 | Wetness / Lichen | 65 / 0.12 | Glints in spray and smaller pale areas above the lower pool |
@@ -21,14 +22,14 @@ This is a local candidate for review after 1.19. It starts from 1.18 at `066058c
 
 ## Where the boundary lies
 
-The formation owns the two drops, bed, impact locations, tree sites and bridge anchors. Any landscape using it can use these controls. The presets, seasonal changes and camera positions are data. There is no scene-name check for the model. The engine still has a dedicated Basalt gorge terrain and shader variant, including a separate rail pass. The deck length, width, rail height, bay layout of the parapet and mounting points are fixed. The bridge is not a free-standing object that can be dropped on an arbitrary bank.
+The formation owns the two drops, bed, impact locations, tree sites and bridge anchors. Any landscape using it can use these controls. The presets, seasonal changes and camera positions are data. There is no scene-name check for the model. The engine still has a dedicated Basalt gorge terrain and shader variant, including a separate rail pass. The deck length, width, rail height, bay layout of the parapet and deck mounting points are fixed. The bridge is not a free-standing object that can be dropped on an arbitrary bank.
 
-The dial group is appended in `src/sim/setting-groups.ts` for stable saved ordering. Its five geometry controls stay out of continuously driven modulation. The field key changes with the model, and excludes inactive controls. Ledge edits leave the bed key unchanged. Growroom density changes use the existing forest uniform. A selected cinema scan takes precedence over the gorge's [four photo tiles](MULTNOMAH-MATERIALS.md).
+The dial group is appended in `src/sim/setting-groups.ts` for stable saved ordering. Its six geometry controls stay out of continuously driven modulation. The field key changes with the model, and excludes inactive controls. Ledge edits leave the bed key unchanged. Growroom density changes use the existing forest uniform. A selected cinema scan takes precedence over the gorge's [four photo tiles](MULTNOMAH-MATERIALS.md).
 
 ## Integration order
 
 1. Start a separate integration branch from the actual released base once the release lead assigns it. Recheck the proposed head, base and overlaps, including other post-1.19 additions to the catalogue and settings. Keep existing settings, scenes, tour and region indices stable. Append new entries after the entries on the destination branch. Regenerate setting locations in the integrated app.
-2. Port both commits together. A scratch `git merge-tree` rehearsal against `95c5f4d0d` found the following conflicts. Recheck them at the real base. Do not copy the old pipeline graph over the release version.
+2. Port all three commits together. A scratch `git merge-tree` rehearsal against `95c5f4d0d` found the following conflicts. Recheck them at the real base. Do not copy the old pipeline graph over the release version.
 
 | Path | Resolution to verify |
 | --- | --- |

@@ -1347,7 +1347,7 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
   }
   if(inGorge()&&kind==6&&!terrace&&g.scene.x==0.){
     cap=vec2f(0.);
-    let bridge=bridgeConcrete(v.local,normalize(v.normal),fine,blotch,wet,footprint);
+    let bridge=bridgeConcrete(v.local,normalize(v.normal),fine,blotch,wet,footprint,abs(v.kind.x-BRIDGE_STONE)<.001);
     color=bridge.base;n=bridge.normal;rough=clamp(bridge.rough+g.finish.w,.06,1.);snow=bridge.snow;
   }
   if(atLake()&&(kind==1||kind==2)){color=lakeTree(p,kind,v.kind.y,fine,blotch);n=normalize(mix(n,normalize(v.normal),.6));}

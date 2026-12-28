@@ -8,7 +8,7 @@
  * material. Where the trees stand is in gorge-places.ts. Small plants take root
  * on the finished rock, so they follow every change of it.
  */
-import { approach, leaning } from '../sim/basalt-gorge'
+import { approach, crossing, leaning } from '../sim/basalt-gorge'
 import { gorgeShoots, gorgeShoreCover, gorgeTreePlaces, gorgeValley, gorgeWoods, type TreePlace } from '../sim/gorge-places'
 import { rockNoise } from '../sim/rock-profile'
 import type { Settings } from '../sim/settings'
@@ -285,7 +285,10 @@ function undergrowth(plant: Planter, s: Settings, ground: Float32Array, detail: 
     const x = spot[0] + ax * a + ny * az * b, y = spot[1] + (nz * ax - nx * az) * b, z = spot[2] + az * a - ny * ax * b, own = x - leaning(z), steep = 1 - ny
     // The water, its stream and the bridge stay free.
     if (abs(own + 0.68) < 0.32 + 0.1 * smooth(1.5, 0.4, y) && y < 2.2) return
-    if (abs(own + 0.67) < 0.68 && y > 2.05 && y < 2.62 && z > 1.95) return
+    // Leave the deck and seats clear, while letting the ledges around
+    // each abutment carry the same ferns and shrubs as the rest of the bank.
+    const bank = abs(x - crossing.x), depth = abs(z - crossing.z)
+    if (y > 2.05 && y < 2.62 && bank < 0.68 && depth < 0.146) return
     const at: Point = [x, y, z], kind = r(), luck = r()
     // Patches of thick and thin growth. Most places are out before they are asked for.
     const drift = () => 0.6 * patch(1.7 * x + 0.5 * z, 1.7 * y - 0.5 * z, 1) + 0.4 * patch(4.5 * x + z, 4.5 * y - z, 3)
@@ -306,7 +309,16 @@ function undergrowth(plant: Planter, s: Settings, ground: Float32Array, detail: 
     if (y > 2.29 && approach(x, z) > 0.3) return
     // Thick patches with rock between them. Fewer and larger plants far to the
     // sides, and behind the edge, where the trees hide them.
-    const far = smooth(2, 4.6, abs(own + 0.7)), behind = smooth(1.3, -0.6, z), hidden = (1 - 0.72 * far) * (1 - 0.6 * behind)
+    const verge = smooth(0.38, 0.55, bank) * smooth(1.32, 0.94, bank) * smooth(0.63, 0.34, depth) * smooth(1.91, 2.26, y)
+    // Plants in the trail margins root on the actual slope. Smaller fronds
+    // cling on the steepest faces and shrubs fill the shoulders above them.
+    if (verge > 0 && depth > 0.15 && low < verge * under * (0.58 + 0.65 * drift())) {
+      const size = reach * larger * (0.068 + 0.07 * r())
+      if (ny < 0.28 || kind > 0.46) fern(plant, spot, normal, size, toned(), r, fewer(9))
+      else shrub(plant, spot, normal, size, toned(), r, fewer(13), 'shrub')
+      return
+    }
+    const far = smooth(2, 4.6, abs(own + 0.7)), behind = smooth(1.3, -0.6, z), hidden = (1 - 0.72 * far) * (1 - 0.6 * behind) * (1 + verge)
     const upper = smooth(1, 1.5, y), dry = 1 - 0.55 * wet * (1 - upper)
     if (low > under * 0.88 * mix(0.6, 1, upper) * dry * hidden && rank > under * 0.25 * dry * hidden) return
     const thick = smooth(0.36, 0.6, drift() + 0.14 * upper), scale = reach * larger * (1 + 0.55 * far) * (1 + 0.3 * behind)

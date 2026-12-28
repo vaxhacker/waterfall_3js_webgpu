@@ -10,12 +10,14 @@ export const gorgeDials = defineDials({
     'Thicken the curved band below the deck. The inside edge stays at the same height.'],
   bridgeBays: [4, 'Side arches', 2, 6, 1, '',
     'Choose how many small openings sit above each end of the main arch.'],
+  bridgeSeat: [1, 'Footing projection', 0.7, 1.3, 0.01, '×',
+    'Extend the stone abutments under the arch. The rock cut follows the seats while the deck stays level.'],
   ledgeCover: [100, 'Ledge plants', 0, 100, 1, '%',
     'Thin the clumps of ferns, shrubs and grass on the rock face. The trees and moss stay in place.'],
   ledgeScale: [1, 'Ledge plant size', 0.4, 1.3, 0.01, '×',
     'Change the reach of the fronds and shoots without moving their roots.'],
 })
-export const bridgeKeys = ['bridgeRise', 'bridgeRing', 'bridgeBays'] as const
+export const bridgeKeys = ['bridgeRise', 'bridgeRing', 'bridgeBays', 'bridgeSeat'] as const
 export const ledgeKeys = ['ledgeCover', 'ledgeScale'] as const
 export const gorgeSettings = settingGroup({
   lock: 'Landscape',

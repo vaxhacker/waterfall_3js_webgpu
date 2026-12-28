@@ -3,6 +3,7 @@
 // compares. Only land with the gorge is compiled with this, see inGorge().
 const BRIDGE=vec3f(-.459459,2.42,2.15); // the middle of its deck
 const BRIDGE_CONCRETE=6.3125;
+const BRIDGE_STONE=6.328125;
 const BRIDGE_RAIL=6.+26./256.; // what only the sun sees
 const BRIDGE_SLAB=.016;
 const BRIDGE_RAILS=vec2f(-.568,.568); // between the two end pillars
@@ -35,7 +36,7 @@ fn railGaps(at:f32,open:f32,wide:f32)->f32{
 // ---- The concrete
 // Pale, cast in 1914. Rain has run down from the deck and drawn dark streaks,
 // and a little moss sits where water stands: on the ledges and under the rail.
-fn bridgeConcrete(at:vec3f,face:vec3f,fine:f32,broad:f32,wet:f32,pixel:f32)->BridgeStone{
+fn bridgeConcrete(at:vec3f,face:vec3f,fine:f32,broad:f32,wet:f32,pixel:f32,masonry:bool)->BridgeStone{
   let q=at-BRIDGE;
   let upright=1.-smoothstep(.3,.7,abs(face.y));
   let along=q.x+.7*q.z;
@@ -80,10 +81,20 @@ fn bridgeConcrete(at:vec3f,face:vec3f,fine:f32,broad:f32,wet:f32,pixel:f32)->Bri
     base*=1.-.32*near*groove-.32*rim;
   }
   // The retaining walls use the darker local rock with a concrete coping.
-  if(abs(q.x)>.58&&q.y<.046&&(q.y<-BRIDGE_SLAB||abs(q.z)>.052)){
-    let stone=gorgeSample(q,face,vec2f(0.),7.,pixel);
-    base=vec3f(.048,.044,.039)*exp2(2.*(stone-.4))*(.7+.6*cloud);
+  if(masonry){
+    let stone=gorgeSample(q,face,vec2f(0.),5.,pixel);
+    let grain=gorgeSample(q,face,vec2f(1.),9.,pixel);
+    let tone=exp2(4.1*(mix(stone,grain,.28)-.41));
+    base=vec3f(.172,.154,.14)*tone*(.58+.84*cloud);
+    base*=.58+.42*smoothstep(.0,.016,abs(q.y-.046));
+    let film=smoothstep(.36,.67,.65*grain.g+.35*cloud)*sat(g.carpet.x);
+    base=mix(base,vec3f(.046,.061,.022)*tone,film);
+    normal=normalize(face+near*gorgeRelief(q,face,vec2f(0.),5.,pixel,stone)*(1.8*g.finishDetail.x));
   }
+  // Darker runoff on the approach and the buried ends of the arch.
+  let foot=smoothstep(.34,.55,abs(q.x)+.035*(cloud-.5))*smoothstep(-.02,-.16,q.y);
+  let damp=max(foot,.68*smoothstep(.55,.65,abs(q.x)));
+  base*=mix(vec3f(1.),vec3f(.28,.31,.24),damp*(.67+.33*run));
   let lip=(q.y-.001)/.012;
   let ledge=max(.75*(1.-upright)*step(0.,face.y),upright*exp(-lip*lip));
   let moss=ledge*smoothstep(.38,.7,mix(.5,noise(vec2f(along*46.,q.y*60.+q.z*40.)),mid)+.5*(cloud-.5));
