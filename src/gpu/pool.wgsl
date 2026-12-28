@@ -636,6 +636,9 @@ fn waterHit(start: vec3f, direction: vec3f, mirrored: bool, steps: i32, reach: f
   var remaining: i32 = count;
   for (var i = 1; i <= steps + count; i++) {
     let f = f32(i) / f32(steps);
+    // Squaring the step fraction puts more tests near the origin. With 8 steps
+    // over 8 m the last gap spans 8·(1−(7/8)²) = 1.875 m. On a flat depth field,
+    // three bisections narrow it to 23.44 cm and five to 5.86 cm.
     let d = select(.035 + reach * f * f, .5 * (lo + hi), refining);
     let q = base + d * delta;
     if (q.w <= .001) {
@@ -657,6 +660,9 @@ fn waterHit(start: vec3f, direction: vec3f, mirrored: bool, steps: i32, reach: f
     if (refining) {
       remaining--;
     }
+    // Depth 1 is clear sky. A surface at z lies in front of the ray if z <
+    // q.z/q.w. The positive w check lets us multiply through without reversing
+    // that comparison.
     if (z < 1. && z * q.w < q.z) {
       hi = d;
       site = uv;
@@ -839,11 +845,17 @@ fn poolAnalyzer(view: vec3f, n: vec3f, mu: f32, water: f32, footprint: f32) -> f
     let ct = sqrt(max(0., 1. - (1. - mu * mu) / (eta * eta)));
     let rs = (mu - eta * ct) / (mu + eta * ct);
     let rp = (eta * mu - ct) / (eta * mu + ct);
+    // At Brewster incidence, tan θ = η, the p reflection vanishes. For η = 1.333
+    // that is 53.12°. With full filter and water, footprint zero, the gain then
+    // runs 2, 1, 0 at 0°, 45°, 90° to the s axis.
     let degree = (rs * rs - rp * rp) / max(.000001, rs * rs + rp * rp);
     let axis = g.filterAxis.xyz;
     let plane = cross(view, n);
     let alignment = dot(axis, plane);
     let length2 = dot(plane, plane) * (1. - dot(axis, view) * dot(axis, view));
+    // The squared projection divided by both squared lengths gives cos²θ. Using
+    // cos 2θ = 2 cos²θ − 1 makes a half-turn repeat the same brightness. The
+    // smoothstep removes the angle when a projected axis collapses.
     let angle = 2. * sat(alignment * alignment / max(.000001, length2)) - 1.;
     analyzer +=
       degree * angle * g.filterGlass.w * water * (1. - .64 * footprint) * smoothstep(0., .001, length2);

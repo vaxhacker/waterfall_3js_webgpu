@@ -54,6 +54,8 @@ fn waterPath(signedDepth: f32, up: f32, range: f32) -> f32 {
   if (up <= 0.) {
     return range;
   }
+  // The ray rises by up metres per metre travelled. From .5 m down at up = .25 it
+  // reaches air after 2 m, unless a nearer object ends the path.
   return min(range, signedDepth / up);
 }
 
@@ -100,6 +102,9 @@ fn suspendedLight(dir: vec3f, path: f32) -> f32 {
   // skip a neighbouring cell halfway through a particle's projected disc.
   var cell = floor(eye);
   let stepDir = select(vec3f(-1.), vec3f(1.), dir >= vec3f(0.));
+  // The lattice has four cells per metre. Along each axis, 1/|dir| is the ray
+  // distance between faces in cell units. From a cell centre on the (1,1,1)
+  // diagonal the first corner is √3/2 units away.
   let interval = 1. / max(abs(dir), vec3f(.000001));
   var boundary = (.5 + stepDir * (cell + .5 - eye)) * interval;
   let reach = min(2.5, path) * 4.;
@@ -124,6 +129,8 @@ fn suspendedLight(dir: vec3f, path: f32) -> f32 {
     if (next >= reach) {
       break;
     }
+    // At that corner all three distances tie. Step all three axes together or the
+    // loop spends two of its visits in cells the ray only touches.
     let crossed = boundary <= vec3f(next);
     cell += select(vec3f(0.), stepDir, crossed);
     boundary += select(vec3f(0.), interval, crossed);
@@ -155,6 +162,9 @@ fn divePath(c: vec3f, uv: vec2f, line: f32) -> vec3f {
   let density = g.tint.w / max(.05, g.surface.y);
   let absorption = vec3f(1.17, .495, .458) - min(pigment, vec3f(.72)) * .52;
   let rayLight = vec3f(.045, .063, .065);
+  // Each metre passes the same fraction of the remaining light. With total loss k
+  // per metre, T(a+b) = T(a)T(b) = exp(−k(a+b)). At k = .35, 1 m passes .7047 and
+  // 2 m passes .4966. This applies separately to R, G and B before the stain.
   var trans = exp(-path * (absorption * density * g.subWater.x + rayLight * g.subWater.y + g.subWater.z));
   let head = sat(dot(direction, g.sun.xyz));
   let level = g.dive.y;
@@ -196,6 +206,9 @@ fn divePath(c: vec3f, uv: vec2f, line: f32) -> vec3f {
       let visibility = shadow(atSurface) * (1. - g.ice.x * (1. - sat(g.ice.w)));
       weight += visibility * smoothstep(edge, edge + .32, light) * exp(-.45 * distanceBelow / g.subBeam.z);
     }
+    // All three sets of points have mean position ½. Multiplying by 3/taps makes
+    // constant and linearly varying light agree across quality levels. A narrow
+    // shadow can still fall between samples.
     shafts =
       weight
         * (3. / f32(taps))
