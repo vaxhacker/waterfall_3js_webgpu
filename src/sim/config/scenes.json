@@ -15,6 +15,7 @@
       "fallNotch": 113,
       "fallFray": 100,
       "fallTrickle": 22,
+      "fallGather": 9,
       "sun": 36,
       "elevation": 22,
       "shadowFloor": 0.19,
