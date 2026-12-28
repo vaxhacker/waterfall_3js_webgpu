@@ -28,6 +28,7 @@ export const designerBanks = {
   Pulse: ['pulse', 'attack', 'hold', 'decay', 'fallSmoothing', 'fallDelay'],
   Nozzle: ['laminar', 'laminarReach', 'laminarRipple', 'sputter', 'sputterHz', 'sputterDuty', 'sputterDrift'],
   Spray: ['jetSpray', 'jetRelease', 'jetSpeed', 'jetAim', 'jetLift', 'jetCone', 'jetAspect', 'jetRim'],
+  Course: ['slideDrop', 'slideBend', 'slideFinish', 'slideSplit'],
   Rock: ['slideRun', 'slideSteps', 'slideLedge', 'slideRound', 'slideBulge', 'slideCut', 'slideGather', 'slideBeds'],
 } as const satisfies Record<string, readonly Parameter[]>
 
@@ -58,7 +59,8 @@ export function designerIdle(key: DesignerDial, s: Settings, bands: number, gap:
   if (key.startsWith('slide')) {
     if (slideBlocked(s)) return 'Not in this world'
     if (key !== 'slideRun' && !s.slideRun) return 'Free fall'
-    return key === 'slideLedge' && s.slideSteps < 2 ? '1 step' : ''
+    if (key === 'slideBend' && s.slideSteps < 3) return 'Needs 3 steps'
+    return (key === 'slideLedge' || key === 'slideFinish') && s.slideSteps < 2 ? '1 step' : ''
   }
   if (slideIdles(key, s)) return 'On rock'
   if (key === 'laminarReach' || key === 'laminarRipple') return !s.laminar ? 'Laminar 0%' : ''
@@ -363,6 +365,12 @@ export const waterfallPrograms = {
     fallFocus: 54,
   }),
   // Water over the sandstone of Lake Superior's south shore.
+  'Granite slide': design({
+    slideRun: 8, slideDrop: 2.52, slideSteps: 1, slideRound: .32, slideGather: .1, slideBeds: 0, lip: .9, flow: 3.2,
+  }),
+  'Split gorge': design({
+    slideRun: 6.4, slideSteps: 3, slideLedge: .76, slideBend: -1.2, slideSplit: .85, slideFinish: .6, slideGather: .75, lip: 1.15,
+  }),
   'Sable steps': design({ slideRun: 3.2, slideSteps: 3, slideLedge: .6, slideRound: .55, slideGather: .55, lip: .95 }),
   'Bridalveil fan': design({
     slideRun: 4.2, slideSteps: 1, slideRound: .3, slideBulge: .6, slideCut: .5, slideGather: -.6, lip: .2, flow: 4.6,

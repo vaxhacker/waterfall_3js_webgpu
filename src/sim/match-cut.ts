@@ -4,7 +4,7 @@ import type { CameraRig } from './camera'
 import type { Terrain } from './terrain'
 import type { Settings } from './settings'
 import { transitionDefaults, type TransitionShape } from './transition'
-import { waterMark } from './shot'
+import { curtainMark, waterMark } from './shot'
 import { riverFlow } from './discharge'
 
 export const matchMarks = ['Impact', 'Lip', 'Curtain', 'View centre', 'Picked point'] as const
@@ -79,7 +79,7 @@ function landmark(view: ShotView, s: TransitionShape, from: boolean) {
   if (kind === 'Lip') return waterMark(view.settings, 'Lip', along)
   const hit = waterMark(view.settings, 'Impact', along)
   if (kind === 'Impact') return hit
-  return waterMark(view.settings, 'Lip', along).lerp(hit, 0.66).setY(3.15)
+  return curtainMark(view.settings, along, hit, 3.15)
 }
 
 function measure(view: ShotView, s: TransitionShape, from: boolean): Spot | undefined {

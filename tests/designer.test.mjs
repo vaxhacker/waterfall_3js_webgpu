@@ -27,7 +27,7 @@ const { outputFiles } = await build({
       export {smartLipPlan} from './src/sim/lip-placement'
       export {lipCut} from './src/sim/lip-cut'
       export {riverPoint} from './src/sim/channel'
-      export {rockSlide} from './src/sim/rock-slide'
+      export {rockSlide, courseDials} from './src/sim/rock-slide'
       export {slideCourse,slidePath} from './src/sim/slide-flow'
       export {measurements} from './src/ui/designer-survey'
     `,
@@ -44,7 +44,7 @@ const { defaults, designSurface, LIP, waterfallPrograms, nozzlePrograms, home } 
 const close = (a, b) => assert.ok(Math.abs(a - b) < 1e-8, [a, b].join(' vs '))
 
 test('each designer field appears once, with complete, reproducible presets of exactly its own scope', () => {
-  const keys = Object.keys({ ...m.designerDefaults, ...m.cascadeDefaults, ...m.nozzle.defaults, ...m.rockSlide.defaults, ...m.lipSettings.defaults, ...m.lipDesignSettings.defaults }).concat(
+  const keys = Object.keys({ ...m.designerDefaults, ...m.cascadeDefaults, ...m.nozzle.defaults, ...m.rockSlide.defaults, ...m.courseDials.defaults, ...m.lipSettings.defaults, ...m.lipDesignSettings.defaults }).concat(
     'flow',
     'lip',
     'reach',
@@ -525,8 +525,12 @@ test('the numbers beside a slope are those of the water on the rock, with a dash
       set: (own, key, value) => { own[key] = value; return true },
     })
     m.measurements(ctx, s, m.projection(620, 420, home), home, designSurface(s, 0), probe)
-    return Object.fromEntries(['THROW', 'SPEED', 'CORE', 'AIR'].map((label) => [label, words[words.indexOf(label) + 1]]))
+    return Object.fromEntries(['THROW', 'SPEED', 'CORE', 'AIR', 'DROP'].map((label) => [label, words[words.indexOf(label) + 1]]))
   }
+  const low = { ...defaults, ...waterfallPrograms['Granite slide'] }
+  assert.equal(read(low).DROP, '2.52 m')
+  assert.equal(read({ ...defaults, ...waterfallPrograms['Split gorge'] }).DROP, '6.43 m')
+  assert.ok(parseFloat(read(low, { lane: 0, t: .5, slot: 0, distance: 0 }).DROP) < 2.52)
   for (const name of ['Sable steps', 'Chapel slide']) {
     const s = { ...defaults, pulse: 0, ...waterfallPrograms[name] }, path = m.slidePath(s)
     // The path is solved for the time a free fall takes on Earth without any drag.
@@ -542,6 +546,6 @@ test('the numbers beside a slope are those of the water on the rock, with a dash
     assert.ok(parseFloat(read({ ...s, gravity: 2 }).SPEED) < .6 * parseFloat(read(s).SPEED), 'less gravity, slower water')
   }
   const free = { ...defaults, pulse: 0 }, { distance, speed, depth, voidFraction } = m.jetSection(free, 1)
-  assert.deepEqual(read(free), { THROW: `${distance.toFixed(2)} m`, SPEED: `${speed.toFixed(1)} m/s`,
+  assert.deepEqual(read(free), { DROP: '6.40 m', THROW: `${distance.toFixed(2)} m`, SPEED: `${speed.toFixed(1)} m/s`,
     CORE: `${Math.round(1000 * depth)} mm`, AIR: `${(100 * voidFraction).toFixed(1)}%` })
 })
