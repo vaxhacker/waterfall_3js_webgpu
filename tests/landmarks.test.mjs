@@ -92,6 +92,31 @@ test('Ancient ruins widen by moving whole bays. Fire never shears a capital or a
   }
 })
 
+test('Temple of Tides keeps both the bank mesh and the scanned rocks off all ten plinths', () => {
+  const s = scene('Temple of Tides')
+  for (const preview of [true, false]) {
+    const { vertices, solidCount } = landscape(s, preview)
+    const terrain = new Terrain(vertices, solidCount, s.basin, s.depth)
+    // Read each footing from its actual horizontal contact surface. Keep
+    // the scan and the procedural checks separate so neither can hide a hit.
+    const feet = []
+    for (let k = 0; k < 8 * solidCount; k += 24) {
+      if (vertices[k + 6] !== 4 || Math.abs(vertices[k + 1] - 0.79) > 1e-5) continue
+      if (vertices[k + 8] - vertices[k] < 1.9 || vertices[k + 2] !== vertices[k + 10]) continue
+      feet.push([(vertices[k] + vertices[k + 8]) / 2, (vertices[k + 2] + vertices[k + 18]) / 2])
+    }
+    assert.equal(feet.length, 10)
+    const check = () => {
+      for (const [x, z] of feet) for (const dx of [-0.8, 0, 0.8]) for (const dz of [-0.8, 0, 0.8])
+        assert.equal(terrain.at(x + dx, z + dz), Math.fround(0.79), `buried plinth at ${x}, ${z}`)
+      assert.ok(terrain.at(-0.72, -3.7) > 6, 'retain the rock sill under the falls')
+    }
+    check()
+    populate(s, terrain)
+    check()
+  }
+})
+
 test('the ruins are the same sound mesh at every detail level', () => {
   const meshes = [true, false].map((preview) => {
     const { vertices, solidCount } = landscape(scene('Temple of Tides'), preview)

@@ -37,12 +37,16 @@ export function buriedBank(
 // Compress just the crossing shoulder and preserve its relief. Leave
 // points more than two metres away untouched. Cull mostly buried stones
 // with very little exposed flank.
-export function fitBank(site: PoolSite, points: Point[], count: number, scale: (z: number) => number) {
+export function fitBank(
+  site: Pick<PoolSite, 'width' | 'start' | 'end'> & { axis?: number },
+  points: Point[], count: number, scale: (z: number) => number,
+) {
+  const axis = site.axis ?? poolAxis
   let left = Infinity, right = -Infinity, rear = Infinity, front = -Infinity
   for (let i = 0; i < count; i++) {
     const p = points[i]
     if (!p) return false
-    const x = p[0] * scale(p[2]) - poolAxis
+    const x = p[0] * scale(p[2]) - axis
     left = Math.min(left, x)
     right = Math.max(right, x)
     rear = Math.min(rear, p[2])
@@ -57,7 +61,7 @@ export function fitBank(site: PoolSite, points: Point[], count: number, scale: (
   const size = lateral ? right - left : front - rear
   if (reach < Math.min(1.65, Math.max(0.18, size * 0.44))) return false
   const sign = lateral ? right > -left ? 1 : -1 : reach === back ? -1 : 1
-  const limit = lateral ? poolAxis + sign * site.width : sign < 0 ? site.start : site.end
+  const limit = lateral ? axis + sign * site.width : sign < 0 ? site.start : site.end
   const band = Math.min(reach, 2)
   const ratio = band / (band + size - reach)
   for (let i = 0; i < count; i++) {

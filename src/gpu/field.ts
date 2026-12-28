@@ -9,6 +9,7 @@ import { bankPosition, patchDensity, plantSite } from './planting'
 import { Euler, Matrix4, Vector3 } from 'three'
 import type { Support } from './moss-strands'
 import { formation } from './outcrops'
+import { ruinCourt } from './ruins'
 import geometry from '../materials/field.bin'
 import { PIT } from '../sim/hearth'
 import { foundryTerrain } from '../sim/foundry'
@@ -191,7 +192,8 @@ export function populate(s: Settings, terrain: Terrain) {
   const { meshes, vertices, indices } = scans
   const siteBounds = poolSite(s)
   const cutBank = s.cityBasin > 0 || s.citySluice > 0 || machineExcavated(s)
-  const rockBounds = siteBounds && !cutBank && localBoxes(scans)
+  const court = !siteBounds && !cutBank && ruinCourt(s)
+  const rockBounds = (siteBounds || court) && !cutBank && localBoxes(scans)
   const groups = meshes.map(() => [] as number[])
   // The lake cliff has stone and trees of its own.
   if (hasLakeCliff(s) && !cutBank) return { draws: [], values: new Float32Array() }
@@ -272,10 +274,14 @@ export function populate(s: Settings, terrain: Terrain) {
     // when omitted so later placements remain on the original bank.
     const shade = 0.74 + random() * 0.45
     const phase = random() * 6.28
-    if (id < 5 && siteBounds && rockBounds) {
+    if (id < 5 && rockBounds) {
       const box = rockBounds.get(mesh.start)!.clone().applyMatrix4(matrix)
-      if (box.max.x > poolAxis - siteBounds.width && box.min.x < poolAxis + siteBounds.width &&
+      if (siteBounds && box.max.x > poolAxis - siteBounds.width && box.min.x < poolAxis + siteBounds.width &&
           box.max.z > siteBounds.start && box.min.z < siteBounds.end) return
+      // Keep the hearth's own foundation. Check each natural scan before
+      // it is added to either the picture or the collision raster.
+      if (court && shapeRocks && court.some(cut => box.max.x > cut.axis - cut.width && box.min.x < cut.axis + cut.width &&
+          box.max.z > cut.start && box.min.z < cut.end)) return
     }
     const m = matrix.elements
     const layer = id === 0 ? 3 : id < 5 ? 5 : id < 7 ? 7 : id < 9 ? 8 : 9

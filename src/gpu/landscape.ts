@@ -20,7 +20,7 @@ import { seaArch, type Boulder } from './sea-arch'
 import type { Terrain } from '../sim/terrain'
 import { IcosahedronGeometry } from 'three'
 import { station } from './station'
-import { ruins } from './ruins'
+import { ruinCourt, ruins } from './ruins'
 import { terraceArchitecture } from './terraces'
 import { floodedCity } from './relics'
 import { pyramids } from './pyramids'
@@ -221,6 +221,8 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
   const site = poolSite(s)
   const resort = site?.pool
   const cutBank = channel || machineExcavated(s)
+  const court = !site && !cutBank && ruinCourt(s)
+  let rigid = false
   // A cliff in open water takes the place of every bank stone and ridge.
   const lake = hasLakeCliff(s) && !cutBank
   let banks = lake
@@ -445,6 +447,9 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
       }
     }
     if (local && !fitBank(site, deformed, points.length, scaleAt)) return
+    if (court && !rigid && !onRiver && mat === 0) {
+      for (const cut of court) if (!fitBank(cut, deformed, points.length, scaleAt)) return
+    }
     if (shapeOnly) {
       shapeOnly(deformed, points.length, indices)
       return
@@ -680,6 +685,7 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
   // the campfire used to leave one corner of a column fixed while the
   // other three moved several metres. Keep complete structures together.
   const rigidStart = cursor
+  rigid = true
   banks = false
   if (s.altar) {
     // The cut stone sits on a fractured outcrop. Bedrock continues below
@@ -850,7 +856,7 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
     return {
       light: near,
       addFull(places: Terrain) {
-        let coords = new Float32Array(4096), rigid = false
+        let coords = new Float32Array(4096)
         details = full
         shapeOnly = (points, count, indices) => {
           if (coords.length < 3 * count) coords = new Float32Array(3 * count)
