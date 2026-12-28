@@ -277,7 +277,9 @@ section.expanded { --eq-height: clamp(260px, 37vh, 410px); }
 }
 @container (width <= 510px) {
   .processing { gap: 7px; padding: 8px; }
-  .processing strong { flex: 1 0 100%; }
+  .processing strong { flex: 1 0 calc(100% - 84px); order: -2; }
+  .processing > button { order: -1; min-height: 34px; }
+  .hunt-tools { grid-template-columns: repeat(2, minmax(0,1fr)); }
   .processor { flex-basis: 138px; grid-template-columns: minmax(0, 1fr); }
   .timing { text-align: start; }
   .hunt-tools button, .hunt-tools select { min-height: 34px; }

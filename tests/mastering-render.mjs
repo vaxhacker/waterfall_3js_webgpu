@@ -2,7 +2,7 @@
 // timing and transfer from the output samples without importing the DSP.
 export async function checkMastering(page, source) {
   const report = await page.evaluate(async code => {
-    const { createEqualizer, eqRecipes, eqCurve, audioNodes, createMixer, audioDefaults } = await import(
+    const { createEqualizer, eqRecipes, eqCurve, audioNodes, createMixer, audioDefaults, SoundMixer } = await import(
       'data:text/javascript;base64,' + btoa(unescape(encodeURIComponent(code)))
     )
     const flat = eqRecipes('audio').Flat
@@ -150,6 +150,45 @@ export async function checkMastering(page, source) {
     const residual = Math.max(peak(opposed.getChannelData(0)), peak(opposed.getChannelData(1)))
     near(residual, 0, .0001, 'live strip retiming')
 
+    // Render the production deck transition twice. A flat Max on the
+    // shared Master should give one delayed and trimmed copy of both decks,
+    // including the crossover between two different carrier frequencies.
+    async function blend(engine) {
+      const context = new OfflineAudioContext(2, rate, rate)
+      const studio = new SoundMixer(context)
+      studio.output.connect(context.destination)
+      const from = {
+        ...audioDefaults, audioResponse: 0, audioLevel: 55, audioCarrier: 25, audioCarrierHz: 375,
+        audioMixCarrierSolo: 1, audioMixCarrierTapeB: -60, routes: {}, macroMap: [], flow: 12, freeze: 0,
+        effectChains: { Master: ['EQ'] }, audioLimiterBypass: 1, audioEqEngine: engine, audioEqTrim: engine ? -6 : 0,
+      }
+      const to = { ...from, audioCarrierHz: 750 }
+      studio.update(12, 6, from, 0)
+      await studio.ready
+      const frames = Array.from({ length: 11 }, (_, i) => {
+        const time = .22 + .032 * i
+        return context.suspend(time).then(async () => {
+          studio.transition(from, {
+            mode: 'Dissolve', target: to, progress: i / 10, complete: i === 10, incoming: i > 5, settings: from,
+          })
+          studio.update(12, 6, i === 10 ? to : from, time)
+          await studio.ready
+          near(studio.timing.master * rate, engine ? 8192 : 0, 1e-5, 'shared Master delay')
+          return context.resume()
+        })
+      })
+      const [render] = await Promise.all([context.startRendering(), ...frames])
+      studio.close()
+      return render.getChannelData(0)
+    }
+    const reference = await blend(0), master = await blend(4)
+    for (const start of [.16, .38, .72]) {
+      if (peak(reference.subarray(start * rate, (start + .04) * rate)) < .001)
+        throw Error('Missing carrier during deck blend')
+    }
+    const blendError = peak(master.map((v, i) => v - (reference[i - 8192] ?? 0) * 10 ** (-6 / 20)))
+    near(blendError, 0, .0001, 'one shared Master across the deck blend')
+
     // Interrupt Max before its delayed fade starts. A stale scheduled
     // mute would interrupt the bypass long after the operator let go.
     const moving = new OfflineAudioContext(2, rate / 2, rate)
@@ -173,7 +212,7 @@ export async function checkMastering(page, source) {
     eq.disconnect()
     const deviation = peak(output.getChannelData(0).map(v => v - amplitude))
     near(deviation, 0, .00001, 'interrupting a warm kernel')
-    return { checks, worstDb, worstPhase, deviation, residual }
+    return { checks, worstDb, worstPhase, deviation, residual, blendError }
   }, source)
   console.log('TIDEGLASS offline transfer, phase, Side hunt, parallel sources and bypass', report)
 }
