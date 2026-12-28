@@ -24,7 +24,19 @@ Press **Surge** to change the water. The arrow function delays the edit until yo
 
 Try `visc` then Tab. Type `sky("` to explore sky names. Enter `help()` for a short tour or `help("topics")` for the index. Use `find("mist")` to search settings and `describe("flow")` for a range and a location.
 
-The page keeps up to 200 recent inputs and 200 transcript entries. Close and reopen the window to pick up a draft. `clear()` clears the transcript and panels. `reset()` also drops names and recall history. Neither resets the scene. Reloading the page discards the session. Copy any code you want to keep.
+Each terminal keeps up to 200 recent inputs and 200 transcript entries. Close and reopen the window to pick up a draft. `clear()` clears the transcript and panels. `reset()` also drops names and recall history. Neither resets the scene. Reloading the page discards the session. Copy any code you want to keep.
+
+## Multiple terminals
+
+Use **+** above the waterfall to open another terminal. Each tab has its own prompt, draft, recall history, transcript, variables, closures, panels and last value (`_`). You can have up to eight open. All edit the same running simulation. For example, leave `flow()` open in Terminal 1, run `flow(17)` in Terminal 2 and return to Terminal 1 to see the slider move.
+
+- Click a tab to resume typing. With a tab focused, use **←** and **→** to switch, **Home** and **End** to jump, and **Enter** to focus its prompt.
+- Drag a tab sideways to reorder it. With the keyboard, hold **Shift** and use those navigation keys. On a phone, drag the selected tab or swipe over the others to scroll.
+- Use the arrow at the end of the bar to dock it at the bottom or return it to the top. You can also drag that button across the window.
+- **×** or **Delete** on a tab closes the current terminal. **Reopen Terminal** near the waterfall restores the last one closed. The last open tab stays available.
+- `clear()` and `reset()` affect just the active terminal. `undo()` affects the shared scene. Closing and reopening WaterfallScript keeps the tab order and bar position for the page.
+
+The `tabs(...)` layout in a script groups controls inside one answer. The terminal bar manages whole sessions.
 
 ## Make a reusable control
 
@@ -70,7 +82,7 @@ A submission has room for 8,192 UTF-16 code units, 50,000 units of work and 48 n
 
 ## Coming from WaterfallLISP
 
-WaterfallScript replaces the Lisp evaluator. Saved Lisp functions, panels and custom tour programs are left untouched and inert. Port them by hand. There is no automatic conversion. Existing shortcuts still use the stable app ID `lisp`.
+WaterfallScript replaces the Lisp evaluator. Saved Lisp functions, panels and custom tour programs are left untouched and inert. Port them by hand. There is no automatic conversion. The app ID is now `waterfallscript`. Recreate shortcuts or favorites that pointed to the retired ID.
 
 | Previous input | WaterfallScript |
 | --- | --- |

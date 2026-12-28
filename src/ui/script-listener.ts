@@ -1,6 +1,6 @@
 import { inputDispatcher } from '../controls/input-dispatcher'
-import type { Action } from './lisp-panel'
-import type { StudioHost } from './lisp-studio'
+import type { Action } from './script-panel'
+import type { StudioHost } from './script-studio'
 import { html, LitElement, nothing, type PropertyValues } from 'lit'
 import type { EditHistory } from '../sim/edit-history'
 import { eventLog } from '../sim/event-log'
@@ -10,35 +10,26 @@ import type { Settings } from '../sim/settings'
 import type { AppId } from './app-directory'
 import './ascii-picture'
 import './command-log'
-import type { Entry, Line } from './command-log'
+import type { Line } from './script-shown'
+import './movable-tabs'
+import type { TabRequest } from './tab-group'
+import { type ScriptSession, ScriptTerminals } from './script-terminals'
 import { inputLimit, type CommandPrompt } from './command-prompt'
 import type { SceneVisit } from './encascada/scene-visit'
 import { emit } from './events'
 import type { Field } from './fields'
 import { waterfall } from './falls-text'
-import { SceneScript, type Answer, type AppView } from './scene-script'
+import type { Answer, AppView } from './scene-script'
 import { KeepInView } from './keep-in-view'
 import { examples } from './script-help'
-import { allFields } from './lisp-names'
-import { AnswerFeed, type LispAnswer } from './lisp-answer'
+import { allFields } from './script-names'
+import { AnswerFeed, type ScriptAnswer } from './script-answer'
 import type { GlideEdit } from './setting-glides'
 import './size-grip'
-import styles from './styles/lisp-listener.css'
+import styles from './styles/script-listener.css'
 
 const prompt = 'WS>'
-const kept = 200
 const settingsCount = allFields().length.toLocaleString('en')
-
-/** This page owns the session. Reopening a window keeps the draft and history.
- * Previews share none of it and opening a window never executes stored code. */
-let session: SceneScript | undefined
-const language = () => session ??= new SceneScript()
-let entries: readonly Entry[] = []
-let typed: readonly string[] = []
-let draft = ''
-let dismissed = false
-let opened: object | undefined
-let cueOwner: object | undefined
 
 /** Only answers show these. They look for themselves what is new, so the prompt
  * is not drawn again with every picture of the scene. */
@@ -48,17 +39,27 @@ const followed = {
   readTime: { attribute: false }, meters: { attribute: false }, sampleRate: { attribute: false },
 }
 
-/** Connect the WaterfallScript REPL to the scene. Keep the permanent window ID.
+/** Connect the WaterfallScript REPL to the scene.
  *
  * @fires glide-settings settings to move over time, with any immediate changes in the same edit
  * @fires stop-glides the settings to leave where they are, or all of them
  * @fires open-app the app to open
  * @fires close-app the app to close
  */
-class WaterfallScriptListener extends LitElement {
+export class WaterfallScriptListener extends LitElement {
   static override styles = styles
   static override properties = {
-    ...followed, settings: { attribute: false }, readOpened: { attribute: false }, history: { attribute: false }, moving: {}, readOpenApps: { attribute: false }, noHdr: { attribute: false }, preview: { type: Boolean }, text: { state: true }, answers: { state: true },
+    ...followed, session: { attribute: false }, settings: { attribute: false }, readOpened: { attribute: false }, history: { attribute: false }, moving: {}, readOpenApps: { attribute: false }, noHdr: { attribute: false }, preview: { type: Boolean }, revision: { state: true },
+  }
+  /** Supply the same object before mounting a replacement view to reopen its
+   * terminals. Standalone listeners and previews start with private state. */
+  declare session: ScriptSession | undefined
+  private readonly local: ScriptSession = {}
+  private get state() { return this.preview ? this.local : this.session ?? this.local }
+  private get terminals() {
+    const state = this.state
+    state.terminals ??= new ScriptTerminals()
+    return state.terminals
   }
   declare hostApp: StudioHost | undefined
   /** The saved values of the scene being edited. */
@@ -81,8 +82,7 @@ class WaterfallScriptListener extends LitElement {
   /** Why HDR can't be turned on here, when it can't. */
   declare noHdr: string | undefined
   declare preview: boolean
-  private declare text: string
-  private declare answers: readonly Entry[]
+  private declare revision: number
   private readonly sight = new KeepInView(this, '.screen', 'command-prompt')
   private readonly feed = new AnswerFeed()
 
@@ -90,8 +90,7 @@ class WaterfallScriptListener extends LitElement {
     super()
     this.preview = this.running = false
     this.pins = []
-    this.text = draft
-    this.answers = entries
+    this.revision = 0
   }
   private get app(): AppView {
     const { noHdr, history, moving } = this
@@ -105,9 +104,11 @@ class WaterfallScriptListener extends LitElement {
    * A window that comes back with the page leaves the keyboard alone. */
   protected override firstUpdated() {
     if (this.preview) return
+    const active = this.terminals.selected
+    if (active.position) void this.prompt?.restore(active.draft, active.position)
     setTimeout(() => {
-      if (!this.isConnected) return
-      if (entries.length || draft) this.sight.show()
+      if (!this.isConnected || this.preview || active !== this.terminals.selected) return
+      if (active.entries.length || active.draft) this.sight.restore(active.scroll)
       if (matchMedia('(pointer: coarse)').matches) return
       const root = this.getRootNode()
       const pane = root instanceof ShadowRoot ? root.host.closest('studio-window') : null
@@ -120,13 +121,14 @@ class WaterfallScriptListener extends LitElement {
     document.addEventListener('copy', this.tell, true)
   }
   override disconnectedCallback() {
+    if (!this.preview && this.hasUpdated) this.remember()
     document.removeEventListener('copy', this.tell, true)
     super.disconnectedCallback()
   }
   /** What someone copies is what they see, not what an answer once was. */
   private readonly tell = () => {
     const log = this.renderRoot.querySelector('command-log')?.shadowRoot
-    for (const answer of log?.querySelectorAll<LispAnswer>('lisp-answer') ?? []) answer.say(this.settings)
+    for (const answer of log?.querySelectorAll<ScriptAnswer>('script-answer') ?? []) answer.say(this.settings)
   }
 
   protected override shouldUpdate(changed: PropertyValues<this>) {
@@ -138,47 +140,56 @@ class WaterfallScriptListener extends LitElement {
   protected override willUpdate() {
     if (!this.preview) this.catchUp()
   }
-  /** Keep the transcript, releasing embedded editors and the closures they hold. */
-  private retirePanels() {
-    entries = entries.map(entry => {
-      if (!entry.lines.some(line => line.shown?.kind === 'panel')) return entry
-      const lines = entry.lines.map(line => line.shown?.kind === 'panel'
-        ? { text: line.text, note: 'Panel closed on scene change.' } : line)
-      return { ...entry, lines }
-    })
-    this.answers = entries
+  private remember() {
+    const active = this.terminals.selected
+    active.position = this.prompt?.capture()
+    active.scroll = this.sight.position
   }
-  /** The scene can change while the window is closed or before a click reaches us. */
+  private async switchTab(request: TabRequest) {
+    if (this.preview) return
+    const previous = this.terminals.selected
+    this.remember()
+    this.terminals.apply(request)
+    const active = this.terminals.selected
+    this.revision++
+    const activate = request.action === 'select' && request.activate
+    if (previous === active) {
+      if (activate) this.prompt?.focus({ preventScroll: true })
+      return
+    }
+    // Keep one prompt and transcript mounted. Leaving a terminal disconnects
+    // its embedded editors and releases any meter or panel subscriptions.
+    await this.prompt?.restore(active.draft, active.position)
+    await this.updateComplete
+    await this.renderRoot.querySelector<LitElement>('command-log')?.updateComplete
+    if (!this.isConnected || active !== this.terminals.selected) return
+    this.sight.restore(active.scroll)
+    if (activate || request.action === 'add' || request.action === 'reopen' || request.action === 'close')
+      this.prompt?.focus({ preventScroll: true })
+  }
+  private readonly tabs = (event: CustomEvent<TabRequest>) => {
+    if (event.target !== event.currentTarget) return
+    event.stopPropagation()
+    void this.switchTab(event.detail)
+  }
+  /** The scene can change before a click arrives, or with the window closed. */
   private catchUp() {
-    const now = this.readOpened?.() ?? this.visit
-    const cue = this.hostApp?.clock().owner
-    const changed = !!now && now !== opened
-    if (!changed && cueOwner === cue) return false
-    if (changed) language().leave()
-    else if (!cue) language().endTour()
-    else language().nextCue()
-    cueOwner = cue
-    opened = now
-    this.retirePanels()
-    return true
+    return this.terminals.catchUp(this.readOpened?.() ?? this.visit, this.hostApp?.clock().owner)
   }
 
   private async enter(input: string, action?: Action) {
     if (this.preview || !this.isConnected) return
-    if (this.catchUp() && action) return
-    const answer = language().run(input, this.settings, this.app, action?.callback)
-    if (answer.reset) typed = []
-    else if (!action && typed.at(-1) !== input) typed = [...typed, input].slice(-kept)
-    if (answer.visit !== undefined) this.retirePanels()
-    const entry = action?.label ? { action: action.label, lines: answer.lines } : { input, lines: answer.lines }
-    entries = answer.clear || answer.reset ? [] : [...entries, entry].slice(-kept)
-    this.answers = entries
+    if (this.catchUp() && action) { this.revision++; return }
+    const active = this.terminals.selected
+    const answer = this.terminals.enter(input, this.settings, this.app, action)
+    this.revision++
     // A failed submission stays editable. A panel action leaves the draft alone.
     if (!action && (answer.errorOffset !== undefined || answer.lines.some(line => line.wrong)))
       void this.prompt?.put(input, answer.errorOffset ?? input.length)
     this.carryOut(answer)
     await this.updateComplete
     await this.renderRoot.querySelector<LitElement>('command-log')?.updateComplete
+    if (!this.isConnected || active !== this.terminals.selected) return
     if (answer.focusPanel !== undefined)
       this.feed.panels.get(answer.focusPanel)?.scrollIntoView({ block: 'center' })
     else if (!action) this.sight.follow()
@@ -188,8 +199,7 @@ class WaterfallScriptListener extends LitElement {
     if (playback) this.hostApp?.playback(playback)
     if (visit !== undefined) {
       emit<SceneVisit>(this, 'visit-scene', { index: visit })
-      opened = this.readOpened?.()
-      cueOwner = undefined
+      this.terminals.visited(this.readOpened?.())
     }
     const keys = Object.keys(patch)
     if (glides.size) emit<GlideEdit>(this, 'glide-settings', { glides, ...(keys.length && { now: patch }) })
@@ -202,10 +212,10 @@ class WaterfallScriptListener extends LitElement {
     if (showBinding) void this.hostApp?.bindings.show(showBinding)
     if (bye) emit(this, 'dismiss', null)
   }
-  private readonly complete = (line: string, caret: number) => language().complete(line, caret, this.settings, this.app)
+  private readonly complete = (line: string, caret: number) => this.terminals.selected.language.complete(line, caret, this.settings, this.app)
   /** A click anywhere continues typing, unless it pressed or selected something. */
   private readonly aim = (event: MouseEvent) => {
-    if (event.composedPath().some(node => node instanceof HTMLElement && node.localName === 'lisp-panel')) return
+    if (event.composedPath().some(node => node instanceof HTMLElement && node.localName === 'script-panel')) return
     const pressed = event.composedPath().some((node) => node instanceof HTMLElement && node.matches('button, input, select, label'))
     // A selection inside a shadow root counts as collapsed, but has its text.
     if (!pressed && !document.getSelection()?.toString()) this.prompt?.focus({ preventScroll: true })
@@ -214,7 +224,7 @@ class WaterfallScriptListener extends LitElement {
   /** After turning a control one can simply type on. Its arrows and a space that
    * presses it stay its own, and so does a field for text. */
   private readonly typeOn = (event: KeyboardEvent) => {
-    if (event.composedPath().some(node => node instanceof HTMLElement && node.localName === 'lisp-panel')) return
+    if (event.composedPath().some(node => node instanceof HTMLElement && node.localName === 'script-panel')) return
     const { key, ctrlKey, metaKey, altKey } = event, [on] = event.composedPath()
     const own = on instanceof HTMLInputElement ? on.type !== 'range' : !(on instanceof HTMLButtonElement)
     if (own || key.length !== 1 || key === ' ' || ctrlKey || metaKey || altKey || event.isComposing) return
@@ -224,42 +234,50 @@ class WaterfallScriptListener extends LitElement {
     this.sight.show()
   }
   private readonly draw = (lines: readonly Line[], last: boolean) =>
-    html`<lisp-answer .lines=${lines} .feed=${this.feed} .fresh=${last}></lisp-answer>`
+    html`<script-answer .lines=${lines} .feed=${this.feed} .fresh=${last}></script-answer>`
 
   private async fill(code: string) {
     await this.prompt?.put(code)
     this.sight.follow()
   }
   protected override render() {
-    const text = this.preview ? '' : this.text
-    return html`<div class="screen" @click=${this.aim} @keydown=${inputDispatcher.focused(this.typeOn)}>
+    const { terminals } = this
+    const active = terminals.selected
+    const text = this.preview ? '' : active.draft
+    const screen = html`<div class="screen" @click=${this.aim} @keydown=${inputDispatcher.focused(this.typeOn)}>
       <ascii-picture .art=${waterfall} ?still=${this.preview}></ascii-picture>
       <div class="about">
         <span>TypeScript sandbox</span><span>${settingsCount} settings</span>
+        ${!this.preview && terminals.canAdd && terminals.closed ? html`<button type="button" class="restore"
+          @click=${() => this.switchTab({ action: 'reopen' })}>Reopen ${terminals.closed.label}</button>` : nothing}
         <button type="button" ?disabled=${this.preview} @click=${() => this.fill('help()')}>help()</button>
       </div>
-      ${this.preview || dismissed || this.answers.length || typed.length || text ? nothing : html`
+      ${this.preview || this.state.dismissed || active.entries.length || active.typed.length || text ? nothing : html`
         <div class="starter">
           <button type="button" @click=${() => this.fill(examples.column!)}>Try a flow slider and Surge button</button>
           <button type="button" aria-label="Dismiss example" @click=${() => {
-            dismissed = true
-            this.requestUpdate()
+            this.state.dismissed = true
+            this.revision++
             this.prompt?.focus()
           }}>×</button>
           <span>Press Enter or Run to build the panel.</span>
         </div>`}
-      <command-log .entries=${this.preview ? [] : this.answers} .prompt=${prompt} .draw=${this.draw}
-        @lisp-action=${({ detail }: CustomEvent<Action>) => this.enter(detail.code, detail)}
+      <command-log .entries=${this.preview ? [] : active.entries} .prompt=${prompt} .draw=${this.draw}
+        @script-action=${({ detail }: CustomEvent<Action>) => this.enter(detail.code, detail)}
         @pick-line=${(e: CustomEvent<string>) => this.fill(e.detail)}></command-log>
       <command-prompt .prompt=${prompt} label="WaterfallScript" .value=${text}
         .complete=${this.complete} .closers=${closers} .pair=${pairAt}
-        .hint=${!text || text.length > inputLimit ? '' : language().hint(text, this.settings)}
-        .earlier=${this.preview ? [] : typed} ?readonly=${this.preview}
-        @prompt-change=${(e: CustomEvent<string>) => { this.text = draft = e.detail }}
+        .hint=${!text || text.length > inputLimit ? '' : active.language.hint(text, this.settings)}
+        .earlier=${this.preview ? [] : active.typed} ?readonly=${this.preview}
+        @prompt-change=${(e: CustomEvent<string>) => { if (!this.preview) { active.draft = e.detail; this.revision++ } }}
         @prompt-enter=${(e: CustomEvent<string>) => this.enter(e.detail)}
         @prompt-stop=${() => emit(this, 'stop-glides', null)}></command-prompt>
-    </div>
-    ${this.preview ? nothing : html`<size-grip></size-grip>`}`
+    </div>`
+    if (this.preview) return screen
+    return html`<movable-tabs closable label="Terminals" add-label="New terminal" .tabs=${terminals.items}
+      .selected=${active.id} .edge=${terminals.edge} .full=${!terminals.canAdd} @tabs-request=${this.tabs}>
+      ${screen}
+    </movable-tabs><size-grip></size-grip>`
   }
 }
-customElements.define('lisp-listener', WaterfallScriptListener)
+customElements.define('script-listener', WaterfallScriptListener)

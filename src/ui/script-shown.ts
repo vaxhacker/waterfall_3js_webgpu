@@ -1,4 +1,5 @@
-import type { Panel } from './lisp-studio'
+import type { Entry as LogEntry, Line as LogLine } from './command-log'
+import type { Panel } from './script-studio'
 import type { Channel } from '../sim/modulation'
 import type { TrackId } from '../sim/insert-design'
 import type { Field } from './fields'
@@ -12,3 +13,6 @@ export type Shown =
   | { readonly kind: 'channel'; readonly id: TrackId }
   | { readonly kind: 'scene'; readonly index: number }
   | { readonly kind: 'panel'; panel: Panel }
+
+export type Line = LogLine<Shown>
+export type Entry = LogEntry<Shown>

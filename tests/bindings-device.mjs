@@ -230,8 +230,8 @@ export async function checkBindings(app, page) {
   await range('Amount', 64)
   // A listener can embed the same editor. Both views report the same
   // signals and changes. Only hiding the view that began Test ends it.
-  await app.evaluate(el => el.openInstrument('lisp'))
-  const listener = app.locator('studio-window#lisp')
+  await app.evaluate(el => el.openInstrument('waterfallscript'))
+  const listener = app.locator('studio-window#waterfallscript')
   const prompt = listener.getByLabel('WaterfallScript', {exact:true})
   await prompt.fill('embed("KEYBINDINGZ")')
   await prompt.press('Enter')

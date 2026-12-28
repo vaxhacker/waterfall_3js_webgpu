@@ -26,7 +26,7 @@ Make a button that turns up the waterfall. In a build with WaterfallScript, open
 column(slider("flow"), button("Surge", () => flow(17)))
 ```
 
-Press **Surge** and watch the flow rise from 13.6 to 17 m³/s. Type `undo()` to bring it back. Drag the slider to try a different rate.
+Press **Surge** and watch the flow rise from 13.6 to 17 m³/s. Type `undo()` to bring it back. Drag the slider to try a different rate. Use **+** to open another terminal on the same waterfall. Drag tabs to reorder them or use the arrow to move the bar to the bottom.
 
 <details>
 <summary>See the working panel on desktop and phone</summary>

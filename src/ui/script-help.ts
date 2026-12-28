@@ -1,6 +1,6 @@
-import type { Line } from './command-log'
-import { bindingCommands } from './lisp-bindings'
-import { things } from './lisp-things'
+import type { Line } from './script-shown'
+import { bindingCommands } from './script-bindings'
+import { things } from './script-things'
 
 /** Each entry is a real operation. Help and Tab use the same spelling as the
  * interpreter. Selecting an example fills the prompt without executing it. */
@@ -21,11 +21,11 @@ const chapters: Record<string, readonly Entry[]> = {
   ],
   session: [
     ['print', 'print("Flow", flow())', 'Print values. console.log works too. The last result is _.'],
-    ['vars', 'vars()', 'Inspect page bindings. They survive closing this window and changing scenes.'],
+    ['vars', 'vars()', 'Inspect bindings in this terminal. They survive closing this window and changing scenes.'],
     ['source', 'source("surge")', 'Recall the declaration for editing.'],
     ['forget', 'forget("surge")', 'Remove a binding from the session.'],
-    ['clear', 'clear()', 'Clear the transcript and its panels. Keep bindings and recall history.'],
-    ['reset', 'reset()', 'Clear the transcript, bindings and recall history. Scene settings stay put.'],
+    ['clear', 'clear()', 'Clear this terminal’s transcript and panels. Keep bindings and recall history.'],
+    ['reset', 'reset()', 'Clear this terminal’s transcript, bindings and recall history. Scene settings stay put.'],
     ['bye', 'bye()', 'Close WaterfallScript. Reopen it from Apps.'],
   ],
   layouts: [
@@ -64,7 +64,7 @@ const chapters: Record<string, readonly Entry[]> = {
     ['stop', 'stop()', 'Leave the tour on the current scene.'],
   ],
   sound: Object.entries(things).map(([name, { example, note }]) => [name, example, note]),
-  controllers: bindingCommands.map(([id, call, note]) => [id.replace(/-([a-z])/g, (_, c: string) => c.toUpperCase()), call, note]),
+  controllers: bindingCommands,
 }
 const entries = Object.values(chapters).flat()
 export const examples: Record<string, string> = Object.fromEntries(entries.map(([name, call]) => [name, call]))
@@ -87,6 +87,7 @@ export function documentation(query: string): Line[] {
     { text: 'flow(17, 4)', fill: 'flow(17, 4)', note: 'Reach 17 in four seconds.' },
     ...['find','undo','column','embed','vars'].map(key => line(entries.find(([name]) => name === key)!)),
     line(language[0]!), index,
+    { text: 'Use + for a new terminal. Drag tabs to reorder. Use the arrow on the bar to move it above or below the prompt.' },
     { text: 'Tab completes · ↑ / ↓ recall · Shift+Enter adds a line · Ctrl+C cancels' },
   ]
   if (term === 'topics') return [index]

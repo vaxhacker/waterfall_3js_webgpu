@@ -8,8 +8,10 @@ const { outputFiles } = await build({
   stdin: {
     contents: `
       export { examples, topics, documentation } from './src/ui/script-help'
+      export { ScriptTerminals } from './src/ui/script-terminals'
+      export { TabGroup } from './src/ui/tab-group'
       export { SceneScript } from './src/ui/scene-script'
-      export { fieldNamed, lispName } from './src/ui/lisp-names'
+      export { fieldNamed } from './src/ui/script-names'
       export { LoadedScenes, sceneToken } from './src/ui/loaded-scenes'
       export { known } from './src/ui/setting-finder'
       export { isText } from './src/ui/catalog'
@@ -36,10 +38,10 @@ test('every setting has a name of its own', () => {
   const commands = ['scene', 'scenes', 'find', 'describe', 'forget', 'open', 'close', 'events', 'history', 'undo', 'redo', 'help', 'bye']
   assert.ok(commands.every(name => Object.hasOwn(m.examples, name)))
   const keys = Object.keys(m.defaults).filter((key) => m.known(key) && !m.isText(key))
-  assert.equal(new Set(keys.map(m.lispName)).size, keys.length)
+  assert.equal(new Set(keys.map(m.fieldNamed)).size, keys.length)
   for (const key of keys) {
-    assert.equal(m.fieldNamed(m.lispName(key)), key)
-    assert.ok(!commands.includes(m.lispName(key)), key)
+    assert.equal(m.fieldNamed(key), key)
+    assert.ok(!commands.includes(key), key)
   }
 })
 test('a line changes settings, or nothing at all', () => {
@@ -91,7 +93,7 @@ test('an owner that takes over a scene has its token', () => {
 test('apps open and close by name, together with the rest of the line', () => {
   const repl = new m.SceneScript()
   const windows = (line, openApps = new Set()) => [...repl.run(line, m.defaults, { openApps }).windows]
-  for (const [line, id] of [['open("event viewer")', 'events'], ['open("Event")', 'events'], ['open("lisp")', 'lisp'], ['open("infinity")', 'infinity'], ['open("∞")', 'infinity'], ['open("undo redo")', 'history']])
+  for (const [line, id] of [['open("event viewer")', 'events'], ['open("Event")', 'events'], ['open("waterfallscript")', 'waterfallscript'], ['open("infinity")', 'infinity'], ['open("∞")', 'infinity'], ['open("undo redo")', 'history']])
     assert.deepEqual(windows(line), [[id, true]], line)
   for (const [id, { title }] of Object.entries(m.appDirectory)) assert.deepEqual(windows(`open(${JSON.stringify(title)})`), [[id, true]], title)
   const some = repl.run('flow(3); open("ice")', m.defaults)
@@ -99,23 +101,23 @@ test('apps open and close by name, together with the rest of the line', () => {
   assert.deepEqual([some.patch, some.windows.size], [{}, 0])
   assert.match(first(repl.run('open("zzqq")', m.defaults)), /No app is called/)
   // Only an open one can close.
-  const open = new Set(['events', 'lisp'])
+  const open = new Set(['events', 'waterfallscript'])
   assert.deepEqual(windows('close("event")', open), [['events', false]])
   assert.match(first(repl.run('close("history")', m.defaults, { openApps: open })), /No open window/)
   assert.deepEqual(repl.run('close()', m.defaults, { openApps: open }).lines.map(({ text }) => text), ['Event Viewer', 'WaterfallScript'])
   assert.deepEqual(windows('open("history"); flow(99)'), [])
-  const gone = repl.run('close("lisp")', m.defaults, { openApps: open })
+  const gone = repl.run('close("waterfallscript")', m.defaults, { openApps: open })
   assert.deepEqual([gone.bye, gone.windows.size], [true, 0])
   const both = repl.run('flow(4); open("history"); close("event viewer")', m.defaults, { openApps: open })
   assert.deepEqual([both.patch, [...both.windows]], [{ flow: 4 }, [['history', true], ['events', false]]])
 })
 test('one line sees the windows it has already opened and closed', () => {
   const repl = new m.SceneScript()
-  const run = (line) => repl.run(line, m.defaults, { openApps: new Set(['lisp', 'events']) })
+  const run = (line) => repl.run(line, m.defaults, { openApps: new Set(['waterfallscript', 'events']) })
   const both = run('flow(4); open("mixer"); close("mixer")')
   assert.deepEqual([both.patch, [...both.windows]], [{ flow: 4 }, []])
   assert.deepEqual([...run('close("events"); open("events")').windows], [['events', true]])
-  assert.equal(run('bye(); open("lisp")').bye, false)
+  assert.equal(run('bye(); open("waterfallscript")').bye, false)
   const gone = run('flow(4); close("events"); close("events")')
   assert.deepEqual([gone.lines[0].wrong, gone.patch, gone.windows.size], [true, {}, 0])
   assert.equal(run('open("mixer"); close().length').lines.at(-1).text, '3')
@@ -315,7 +317,7 @@ test('help and the clickable examples use valid TypeScript and match the command
 test('omitted and mistyped options cannot clear connections', () => {
   const repl = new m.SceneScript()
   const scene = { ...m.defaults, routes: { flow: 1 } }
-  for (const expr of ['disconnect("a", {})','disconnect("a", null)','disconnect("a", undefined)',
+  for (const expr of ['disconnect("a", {})','disconnect("a", null)','disconnect("a", undefined)','disconnect("a", false)',
     'lfo("a", { sync: null })', 'channel("drone", { mute: null })', 'lfo("a", { moves: null })']) {
     const result = repl.run(`flow(10); ${expr}`, scene)
     assert.equal(result.lines[0].wrong, true, expr)
@@ -338,5 +340,100 @@ test('the guide’s examples build working panels and a reusable counter', async
     const firstPress = run(action.source, action)
     assert.equal(firstPress.patch.flow, source.includes('stepper') ? 12 : 17)
     if (source.includes('stepper')) assert.equal(run(action.source, action).patch.flow, 14)
+  }
+})
+
+test('a reusable tab group keeps stable items, order and one recoverable close', () => {
+  const group = new m.TabGroup(n => ({ id: String(n), label: `Page ${n}` }), 3)
+  const act = (action, fields) => group.apply({ action, ...fields })
+  const ids = () => group.items.map(item => item.id)
+  assert.equal(group.edge, 'top')
+  act('close')
+  assert.deepEqual(ids(), ['1'])
+  act('add')
+  const second = group.selected
+  act('add')
+  act('add')
+  assert.equal(group.canAdd, false)
+  act('move', { id: '2', to: 0 })
+  assert.deepEqual(ids(), ['2', '1', '3'])
+  act('move', { id: '2', to: -1 })
+  act('select', { id: 'absent' })
+  assert.equal(group.selected.id, '3')
+  act('select', { id: '2' })
+  act('dock', { edge: 'bottom' })
+  assert.equal(group.selected, second)
+  act('close')
+  assert.equal(group.selected.id, '1')
+  assert.equal(group.closed, second)
+  act('reopen')
+  assert.equal(group.selected, second)
+  assert.equal(group.closed, undefined)
+  assert.deepEqual(ids(), ['2', '1', '3'])
+  assert.equal(group.edge, 'bottom')
+  act('close')
+  act('add')
+  act('reopen')
+  assert.deepEqual(ids(), ['1', '3', '4'])
+})
+
+test('terminal variables, completions, last values, drafts and 200-entry limits are local', () => {
+  const sessions = new m.ScriptTerminals()
+  const enter = text => sessions.enter(text, m.defaults, {})
+  const value = text => enter(text).lines.at(-1).text
+  const first = sessions.selected
+  first.draft = 'flow(1'
+  enter('const wetSeason = 7')
+  assert.equal(value('wetSeason + 2'), '9')
+  sessions.apply({ action: 'add' })
+  const second = sessions.selected
+  assert.equal(second.draft, '')
+  assert.deepEqual(second.typed, [])
+  assert.ok(enter('wetSeason').lines[0].wrong)
+  assert.ok(enter('_').lines[0].wrong)
+  assert.equal(second.language.complete('wetSeas', 7, m.defaults).options.some(o => o.text === 'wetSeason'), false)
+  enter('const wetSeason = 20')
+  assert.equal(value('wetSeason'), '20')
+  for (let i = 0; i < 210; i++) enter(String(i))
+  assert.equal(second.entries.length, 200)
+  assert.equal(second.typed.length, 200)
+  assert.equal(second.typed[0], '10')
+  enter('clear()')
+  assert.equal(second.entries.length, 0)
+  assert.equal(value('wetSeason'), '20')
+  enter('reset()')
+  assert.deepEqual(second.typed, [])
+  assert.ok(enter('wetSeason').lines[0].wrong)
+  sessions.apply({ action: 'select', id: first.id })
+  assert.equal(first.draft, 'flow(1')
+  assert.deepEqual(first.typed, ['const wetSeason = 7','wetSeason + 2'])
+  assert.equal(value('_ + wetSeason'), '16')
+})
+
+test('a new visit or cue retires actions in the selected, inactive and restorable terminals', () => {
+  for (const transition of ['scene', 'visit', 'cue']) {
+    const sessions = new m.ScriptTerminals()
+    const opened = {}
+    sessions.catchUp(opened, undefined)
+    const enter = text => sessions.enter(text, m.defaults, {})
+    const callbacks = new Map()
+    for (let i = 0; i < 3; i++) {
+      if (i) sessions.apply({ action: 'add' })
+      enter('const targetFlow = 15')
+      const panel = enter('button("Go", () => flow(targetFlow))').lines[0].shown.panel
+      callbacks.set(sessions.selected, panel.action)
+    }
+    sessions.apply({ action: 'close' })
+    if (transition === 'scene') {
+      const answer = enter('scene("Hidden Sanctuary"); button("Fresh", () => flow(3))')
+      const action = answer.lines.find(line => line.shown?.kind === 'panel').shown.panel.action
+      assert.deepEqual(sessions.selected.language.run(action.source, m.defaults, {}, action).patch, { flow: 3 })
+    } else sessions.catchUp(transition === 'visit' ? {} : opened, transition === 'cue' ? {} : undefined)
+    sessions.apply({ action: 'reopen' })
+    for (const [tab, callback] of callbacks) {
+      assert.equal(tab.entries[1].lines[0].shown, undefined)
+      assert.equal(tab.language.run(callback.source, m.defaults, {}, callback).lines[0].wrong, true)
+      assert.equal(tab.language.run('targetFlow', m.defaults).lines[0].text, '15')
+    }
   }
 })

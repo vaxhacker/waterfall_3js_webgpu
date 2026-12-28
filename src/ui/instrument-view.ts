@@ -42,7 +42,7 @@ import type { SphereFeed } from './spheres-layout'
 export class InstrumentView extends AudioPanel {
   static override properties: PropertyDeclarations = {
     deck: { attribute: false },
-    lispHost: { attribute: false },
+    scriptHost: { attribute: false },
     loupe: { attribute: false },
     history: { attribute: false }, sessions: { attribute: false }, moving: {},
     owner: {attribute:false}, sceneName: {}, noHdr: {attribute:false}, readOpenApps: {attribute:false}, readOpened: {attribute:false}, standalone: {type:Boolean}, app: {},
@@ -82,7 +82,7 @@ export class InstrumentView extends AudioPanel {
   }
   static override styles = [...super.styles,rackStyles]
   private readonly effects = new EffectRack(this)
-  declare lispHost?: import('./lisp-studio').StudioHost
+  declare scriptHost?: import('./script-studio').StudioHost
   declare owner?: object
   /** The scene as it was loaded. Only windows that compare with it get it. */
   declare origin?: Settings | undefined
@@ -282,9 +282,9 @@ export class InstrumentView extends AudioPanel {
     }
     if (this.app === 'history') return html`<history-browser .history=${this.history} .sessions=${this.sessions} ?preview=${!this.standalone}></history-browser>`
     if (this.app === 'ditto') return html`<ditto-editor .scene=${this.sceneName ?? ''} ?preview=${!this.standalone}></ditto-editor>`
-    if (this.app === 'lisp') return html`<lisp-listener .hostApp=${this.lispHost} .visit=${this.owner} .settings=${this.base ?? this.settings} .live=${this.settings} .pins=${this.pins}
+    if (this.app === 'waterfallscript') return html`<script-listener .session=${this.scriptHost?.session} .hostApp=${this.scriptHost} .visit=${this.owner} .settings=${this.base ?? this.settings} .live=${this.settings} .pins=${this.pins}
       .sceneName=${this.sceneName} .running=${this.playing} .readTime=${this.readTime}
-      .meters=${this.audible ? this.audio?.meterLevels : undefined} .sampleRate=${this.audio?.sampleRate} .readOpened=${this.readOpened} .history=${this.history} .moving=${this.moving} .readOpenApps=${this.readOpenApps} .noHdr=${this.noHdr} ?preview=${!this.standalone}></lisp-listener>`
+      .meters=${this.audible ? this.audio?.meterLevels : undefined} .sampleRate=${this.audio?.sampleRate} .readOpened=${this.readOpened} .history=${this.history} .moving=${this.moving} .readOpenApps=${this.readOpenApps} .noHdr=${this.noHdr} ?preview=${!this.standalone}></script-listener>`
     if (this.app === 'onair') return html`<on-air .broadcast=${this.broadcast} .audible=${this.audible} ?preview=${!this.standalone}></on-air>`
     if (this.app === 'orbita') return html`<clock-studio .editVisit=${this.owner} .base=${this.base} .settings=${this.settings} .pins=${this.pins} .audio=${this.sourceAudio}
       .enabled=${this.audible} .paused=${!this.playing}></clock-studio>`

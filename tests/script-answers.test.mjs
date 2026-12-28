@@ -8,8 +8,8 @@ const { outputFiles } = await build({
   stdin: {
     contents: `
       export { SceneScript } from './src/ui/scene-script'
-      export { reading, settingCall } from './src/ui/lisp-names'
-      export { things, wordingOf } from './src/ui/lisp-things'
+      export { reading, settingCall } from './src/ui/script-names'
+      export { things, wordingOf } from './src/ui/script-things'
       export { colorOf } from './src/sim/scene-colors'
       export { colorTargets } from './src/sim/color'
       export { stops, zones } from './src/sim/zones'

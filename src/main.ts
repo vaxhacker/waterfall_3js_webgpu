@@ -1,7 +1,7 @@
 import { appTitles, windowTitles } from './app-titles'
 import { keepPaths, pathPending, savedPath } from './path-store'
 import type { PilotSession } from './ui/pathfinder'
-import type { StudioHost } from './ui/lisp-studio'
+import type { StudioHost } from './ui/script-studio'
 import { atTime, liveOffset, tourTiming } from './sim/tour-timing'
 import './ui/event-capture'
 import { Devices, sourceLabel } from './controls/devices'
@@ -759,7 +759,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
   colorOpen = false
   timelineOpen = false
   private ruler: { tour: Tour; timing: ReturnType<typeof tourTiming> } | undefined
-  private readonly lispClock: StudioHost['clock'] = () => {
+  private readonly scriptSession: StudioHost['session'] = {}
+  private readonly scriptClock: StudioHost['clock'] = () => {
     const player = this.tour, tour = player?.tour
     if (tour && this.ruler?.tour !== tour) this.ruler = { tour, timing: tourTiming(tour) }
     const item = player && this.ruler?.timing.intervals[player.position]
@@ -767,7 +768,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     return { tour, owner: player ? this.inputScene : undefined, cue: player && !player.entering ? player.position : -1,
       time: item ? item.start + offset : 0 }
   }
-  private readonly lispPlayback: StudioHost['playback'] = ({ action, tour, seconds }) => {
+  private readonly scriptPlayback: StudioHost['playback'] = ({ action, tour, seconds }) => {
     if (tour && action === 'edit-tour') this.editTour(structuredClone(tour))
     else if (tour) this.playTour(tour)
     else if (action === 'stop') this.stopTour()
@@ -775,7 +776,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     else if (this.tour && seconds !== undefined) {
       const ruler = tourTiming(this.tour.tour)
       const time = Math.min(ruler.total, seconds), item = atTime(ruler, time)
-      // A playhead jump normally starts playback. Lisp can seek between pause and resume.
+      // A playhead jump normally starts playback. WaterfallScript can seek between pause and resume.
       const paused = this.tour.manual
       this.jumpToCue(item.index, time - item.start)
       if (paused && !this.tour.held) this.holdTour()
@@ -2780,7 +2781,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
   private toggleStudio(id: WindowId, focus = true) {
     if (this.colorPicking || (this.probing && small())) this.toggleProbe()
     this.windows.toggle(id, focus)
-    if (!this.mixerOpen && !this.apps.has('lisp')) this.mixerSlot = undefined
+    if (!this.mixerOpen && !this.apps.has('waterfallscript')) this.mixerSlot = undefined
   }
   private toggleMacros = () => this.toggleStudio('macros')
   private toggleInput = () => this.toggleStudio('input')
@@ -2832,7 +2833,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.renderRoot?.querySelector<ManualIndicator>('manual-indicator')?.track?.(detail)
     lab.invalidate()
   }
-  // A single Lisp answer can have both a mixer on B and a dial on A.
+  // A single WaterfallScript answer can have both a mixer on B and a dial on A.
   // Follow the deck shown when the control rendered, even after Swap. A
   // retired deck or visit (null) must never fall through to the picture.
   private mixerBank(event: Event, holding = false) {
@@ -3168,7 +3169,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.lab.invalidate()
   }
   /** A panel sends a liquid or a camera path together with what belongs to it,
-   * so none of that was set by itself. An agent and Lisp name what they set. */
+   * so none of that was set by itself. An agent and WaterfallScript name what they set. */
   private change = (e: CustomEvent<Partial<Settings>>, set = chooses(e.detail) ? {} : e.detail, held = this.inHand) => {
     const { mossGrowth, time, works } = this.lab.sim
     const chosen = finitePatch(e.detail)
@@ -3210,7 +3211,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.edits.gave(given)
     if (active) this.brought = { ...this.brought, ...given }
   }
-  /** One history step for the immediate and gradual parts of a Lisp or WebMCP edit. */
+  /** One history step for the immediate and gradual parts of a WaterfallScript or WebMCP edit. */
   private startGlide(glides: Glides, now?: Partial<Settings>) {
     this.edits.apart()
     if (now && !Object.keys(now).length) now = undefined
@@ -3228,9 +3229,9 @@ export class CascadeLab extends LitElement implements HistoryShell {
   }
   private changeNamed = (e: CustomEvent<Partial<Settings>>) => this.change(e, e.detail)
   /** A line at the prompt names what it sets. A control in its answer is one of a panel. */
-  private changeByLisp = (e: CustomEvent<Partial<Settings>>) => {
+  private changeByScript = (e: CustomEvent<Partial<Settings>>) => {
     const [from] = e.composedPath()
-    if (from instanceof Element && from.localName === 'lisp-listener') this.changeNamed(e)
+    if (from instanceof Element && from.localName === 'script-listener') this.changeNamed(e)
     else this.change(e)
   }
   /** A listener command never owns the transport. Keep the snapshots used
@@ -3653,8 +3654,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
     const heading = id === 'explorer' ? 'Explorer' : id === 'macros' ? 'Scene macros'
       : windowTitles[id] ?? appDirectory[id].title
     const mix = id === 'input' && lab.crossfader
-    const tune = id === 'lisp' ? this.changeByLisp : this.change
-    const editsBank = lab.crossfader && (id === 'lisp' || id === 'mixer' || (isInstrument(id) && instruments[id].group === 'Sound'))
+    const tune = id === 'waterfallscript' ? this.changeByScript : this.change
+    const editsBank = lab.crossfader && (id === 'waterfallscript' || id === 'mixer' || (isInstrument(id) && instruments[id].group === 'Sound'))
     const subtitle = mix ? 'Editing ' + mix.side + ' · Mix ' + Math.round(100 * mix.position) + '% B'
       : side && lab.crossfader ? side + ' · ' + presets[lab.crossfader.slot(side).index]?.name
       : id === 'explorer' && lab.crossfader ? 'Editing ' + lab.crossfader.side
@@ -3779,7 +3780,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     const seen = this.held ?? now
     const mix = lab.crossfader
     // Both audio decks keep their own LFO pace while the picture blends
-    // their speeds. Share each reading across the Mixer, sound apps and Lisp.
+    // their speeds. Share each reading across the Mixer, sound apps and WaterfallScript.
     let firstFrame: Settings | undefined, secondFrame: Settings | undefined
     const sample = (slot: SceneSlot) => controlScene.sample(this.mixerSample(slot), slot.settings)
     const mixerFrame = (slot: SceneSlot) => {
@@ -3808,14 +3809,15 @@ export class CascadeLab extends LitElement implements HistoryShell {
       draftScene: this.draftScene, showIntro: this.showIntro,
     }
     function editor(id: EditorId) {
-      return shell.appHost.render(id, inputs, frame, id === 'lisp' ? host : undefined)
+      return shell.appHost.render(id, inputs, frame, id === 'waterfallscript' ? host : undefined)
     }
     const host: StudioHost = {
+      session: this.scriptSession,
       bindings: this.bindingHost,
       render: editor,
       tours: () => [...tours.map(t => withKeptFollow(t)), ...savedTours()],
-      clock: this.lispClock,
-      playback: this.lispPlayback,
+      clock: this.scriptClock,
+      playback: this.scriptPlayback,
     }
     updateWindowStyle(this.style, live, this.renderRoot)
     this.style.setProperty('--busy', this.waiting ? waitPointer(live) : '')

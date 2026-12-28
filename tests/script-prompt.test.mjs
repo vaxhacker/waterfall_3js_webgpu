@@ -5,7 +5,7 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: { resolveDir: process.cwd(), contents: `
     export * from './src/ui/script-prompt'
-    export { allFields } from './src/ui/lisp-names'
+    export { allFields } from './src/ui/script-names'
     export { defaults } from './src/sim/settings'
   ` },
   bundle: true, platform: 'node', write: false, format: 'esm', loader: { '.webp': 'empty', '.css': 'empty' },

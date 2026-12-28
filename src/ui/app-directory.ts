@@ -17,7 +17,7 @@ export const appDirectory = {
 } as const
 export type AppId = keyof typeof appDirectory
 // Tour Editor owns this tab's recovery draft. ON AIR owns one preview canvas.
-const windowOnly = ['widget', 'lisp', 'timeline', 'onair'] as const satisfies readonly AppId[]
+const windowOnly = ['widget', 'waterfallscript', 'timeline', 'onair'] as const satisfies readonly AppId[]
 export type EmbeddedApp = Exclude<AppId, typeof windowOnly[number]>
 export const canEmbed = (id: AppId): id is EmbeddedApp => !windowOnly.some(own => own === id)
 const appIds = Object.keys(appDirectory) as AppId[]

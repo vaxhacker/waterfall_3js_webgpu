@@ -659,8 +659,8 @@
     "use": "Blend liquids and tune their viscosity, surface tension and sheen.",
     "lore": "Four bottles from the lab. The fifth ate through the shelf."
   },
-  "lisp": {
-    "words": "waterfallscript typescript javascript js ts waterfalllisp lisp repl command line cli console terminal prompt shell script scripting programming code clisp commands",
+  "waterfallscript": {
+    "words": "waterfallscript typescript javascript js ts repl command line cli console terminal prompt shell script scripting programming code commands",
     "glyph": "M4 5l7 7-7 7M13 19h8",
     "tags": [
       "system",

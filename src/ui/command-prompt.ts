@@ -1,4 +1,4 @@
-import { inputDispatcher } from '../controls/input-dispatcher'
+import { focusedKey } from '../controls/focused-key'
 import { html, LitElement, nothing } from 'lit'
 import { nothingNext, type Completion } from './completion'
 import { emit } from './events'
@@ -11,6 +11,14 @@ interface Menu {
   readonly found: Completion
   readonly line: string
   readonly at: number
+}
+/** A prompt may be shared among many histories. Keep the selection and the
+ * unsent line underneath a recalled command, never an open completion menu. */
+export interface PromptPosition {
+  start: number
+  end: number
+  back: number
+  draft: string
 }
 const touch = () => matchMedia('(pointer: coarse)').matches
 /** A row for fingers holds this many matches. */
@@ -98,6 +106,21 @@ export class CommandPrompt extends LitElement {
   }
   override focus(options?: FocusOptions) {
     this.input?.focus(options)
+  }
+  capture(): PromptPosition {
+    const { selectionStart: start, selectionEnd: end } = this.input ?? { selectionStart: this.value.length, selectionEnd: this.value.length }
+    return { start, end, back: this.back, draft: this.draft }
+  }
+  /** Switch editors without emitting input or submitting the text. */
+  async restore(value: string, position?: PromptPosition) {
+    this.menu = undefined
+    this.value = value
+    this.back = position?.back ?? 0
+    this.draft = position?.draft ?? ''
+    const { start = value.length, end = value.length } = position ?? {}
+    this.caret = start === end ? end : -1
+    await this.updateComplete
+    if (this.isConnected && value === this.value) this.input?.setSelectionRange(start, end)
   }
   /** Replace the text and continue typing after it. */
   async put(text: string, caret = text.length, back = 0) {
@@ -256,7 +279,7 @@ export class CommandPrompt extends LitElement {
     return html`<label data-no-tips class=${long ? 'long' : ''}><b>${this.prompt}</b><span class="field">
       <textarea rows="1" aria-keyshortcuts="Control+Enter Meta+Enter" class=${pair.length ? 'paired' : ''} aria-label=${this.label} .value=${value} ?readonly=${this.readonly}
         autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go"
-        @input=${this.type} @focus=${this.follow} @keydown=${inputDispatcher.focused(this.key)} @selectionchange=${this.follow}></textarea>
+        @input=${this.type} @focus=${this.follow} @keydown=${focusedKey(this.key)} @selectionchange=${this.follow}></textarea>
       <span class="ghost" aria-hidden="true"><i .textContent=${long ? '' : value}></i><wbr><span class="after">${colored(rest, classes, value.length)}<span class="closers">${colored(closers, classes, whole.length)}</span>${hint && !rest ? ` ${hint}` : ''}\u200b</span></span>
     </span></label>
     ${long ? html`<div role="alert">Too long to run. ${value.length} characters exceed the ${inputLimit} limit.</div>` : nothing}

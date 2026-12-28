@@ -12,7 +12,7 @@ Each CSS file exports one Lit `CSSResult` through the [esbuild plugin](../../../
 | Explorer | [Explorer](settings-explorer.css), [folders](settings-folders.css), [tree](tree-view.css), [value and marks in a row](setting-brief.css), [breadcrumb](crumb-trail.css), [column splitter](column-splitter.css), [setting row](setting-row.css), [setting details](setting-about.css) and [its marks](setting-marks.css), [search box](search-field.css), and tag [chips](tag-chips.css), [editor](tag-editor.css), [manager](tag-manager.css) and [shelf](tag-shelf.css) |
 | History | [Window](history-browser.css), [timeline](step-timeline.css), [sheet](step-sheet.css), [details](step-details.css) and [sessions](session-list.css) |
 | Achievements | [Browser](achievements-browser.css), [unlock toasts](achievement-toasts.css), [toast stack](toast-stack.css), [card](achievement-card.css), [pixel icon](pixel-icon.css), [record list](record-list.css), [notebook](divider-notebook.css), [bent title](warp-title.css), [small waterfall](falls-banner.css), [beaker](water-beaker.css), [check box](clip-art-checkbox.css), [foreman](clip-art-foreman.css), [ink of both](ink.css), [brush lettering](brush-lettering.css), [yellow note](desk-note.css), [Warp colors](warp.css) |
-| WaterfallScript | [Window](lisp-listener.css), [prompt](command-prompt.css), [answers](command-log.css), [answers with controls](lisp-answer.css), [wave of an LFO](lfo-wave.css) and [ASCII picture](ascii-picture.css) |
+| WaterfallScript | [Window](script-listener.css), [terminal tabs](movable-tabs.css), [prompt](command-prompt.css), [answers](command-log.css), [answers with controls](script-answer.css), [wave of an LFO](lfo-wave.css) and [ASCII picture](ascii-picture.css) |
 | Event Viewer | [Window](event-viewer.css) and the [table](row-table.css) it shares with any list of records |
 | Ratings in the scene library and the Apps menu | [Rows of a scene or an app](rating-rows.css), [stars](star-rating.css) and [export](ratings-export.css) |
 | Titles of tours | [Fields](tour-intro.css) in the Tour Editor, [samples](title-sample.css) and the [canvas over the scene](title-overlay.css). The styles are [drawn](../titles/styles.ts), not styled |
@@ -68,6 +68,38 @@ customElements.define('current-controls', CurrentControls)
 - Keep the black case, LCD, keys and source menus consistent across desktop themes. Share [panel](route-panel.css), [display](route-display.css) and [picker](route-picker.css) styles. Instruments can size the A–D and SC buttons to fit. Use the same SC controls on the destination and in the matrix. Check both editors with range expanded, including the narrow layout and forced colors.
 
 For a plain `LitElement`, start with `...foundation`. For a small isolated field, import only the focus rules and its local sheet. Use [FlowAction](../action.ts) for labeled toolbar icons. The component owns the native button, its pressed state, accessible description and help text. The parent supplies the action.
+
+## Reuse the terminal controls
+
+[MovableTabs](../movable-tabs.ts) is a Lit element with a single default slot. The owner supplies `tabs` (each with an ID and label), `selected` and `edge`. The element emits `tabs-request` for a change. Handle that event on the element to keep the request separate from any other tab controls in the slotted content. [TabGroup](../tab-group.ts) is an optional data model for adding, moving, selecting, closing and reopening tabs. An owner can keep it when its view is unmounted.
+
+```ts
+import './movable-tabs'
+import { TabGroup, type TabRequest } from './tab-group'
+
+// In a LitElement. Put any view in the slot.
+private readonly pages = new TabGroup(n => ({ id: String(n), label: `Page ${n}` }), 6)
+
+protected override render() {
+  const pages = this.pages
+  return html`<movable-tabs closable label="Pages" add-label="New page"
+    .tabs=${pages.items} .selected=${pages.selected.id} .edge=${pages.edge} .full=${!pages.canAdd}
+    @tabs-request=${(event: CustomEvent<TabRequest>) => {
+      if (event.target !== event.currentTarget) return
+      pages.apply(event.detail)
+      this.requestUpdate()
+    }}>
+    <p>${pages.selected.label}</p>
+  </movable-tabs>`
+}
+```
+
+Set `add-label` for an add button and `closable` for a close button and the Delete shortcut. Omit both to keep a predefined set of tabs. Style `::part(bar)`, `::part(tab)` or `::part(panel)` from outside the shadow root. Give the host an available height and the slotted page its own overflow rules. The bar stays outside that scroll area. Set `--tabs-accent`, `--tabs-background`, `--tabs-selected`, `--tabs-line` and `--tabs-hover` on the element to match the surrounding window.
+
+[CommandPrompt](../command-prompt.ts) takes the current value, earlier inputs and completion callbacks. Save `capture()` before switching histories and use `restore(value, position)` to recover the selection and any unsent line underneath a recalled command. Restoring never submits a command. [CommandLog](../command-log.ts) takes immutable entries. The optional `draw` callback renders a group of lines carrying any application-specific `shown` data. Plain text and clickable examples work on their own. Both elements inherit the font and foreground. Set `--command-background`, `--command-accent`, `--command-on-accent` and `--command-run-hover` for a custom prompt theme. Neither element imports the interpreter.
+
+[ScriptListener](../script-listener.ts) connects those elements to the simulator. Each instance starts with an independent set of terminals. To retain state across a window close, keep a `ScriptSession` object (`{}` initially) in the owner and set `.session` on the replacement listener before mounting. Previews always use private state.
+
 
 ## Reuse the pieces of Explorer
 

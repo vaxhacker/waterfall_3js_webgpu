@@ -8,9 +8,9 @@ import { appCatalog, canEmbed } from './app-directory'
 import { choices, isChoice, settingLabel } from './catalog'
 import { completion, nothingNext, type Candidate, type Completion } from './completion'
 import type { Field } from './fields'
-import { bindingChoices } from './lisp-bindings'
-import { accepts, allFields, fieldNamed, isNumber, isToggle, valueWords } from './lisp-names'
-import { things } from './lisp-things'
+import { bindingChoices } from './script-bindings'
+import { accepts, allFields, fieldNamed, isNumber, isToggle, valueWords } from './script-names'
+import { things } from './script-things'
 import type { AppView } from './scene-script'
 import { examples, topics } from './script-help'
 
@@ -243,7 +243,6 @@ const commands = once(() => Object.entries(examples).map(([text, example]) => ({
 const scenes = once(() => sceneCatalog().map(({ name, description }) => ({ text: name, words: description, note: () => description })))
 const literal = (value = '') => /^(['"]).*\1$/s.test(value) ? value.slice(1, -1) : ''
 const fieldAt = ({ head, args }: Place): Field | undefined => head === 'set' ? fieldNamed(literal(args[0])) : fieldNamed(head)
-const binding = (head: string) => head.replace(/[A-Z]/g, c => '-' + c.toLowerCase())
 
 function strings(place: Place, settings: Settings, app: AppView, own: readonly string[]): Candidate[] {
   const { head, args, typed, parent, previous, before } = place
@@ -278,13 +277,7 @@ function strings(place: Place, settings: Settings, app: AppView, own: readonly s
   }
   if (app.bindings && (args.length === 0 && ['bindings', 'bindInput', 'unbindInput', 'bindingPreview', 'showBinding', 'moveBindings'].includes(head)
     || args.length === 1 && ['bindInput', 'unbindInput', 'moveBindings'].includes(head))) {
-    const quoted = args.map(arg => JSON.stringify(literal(arg)))
-    const matches = bindingChoices(binding(head), quoted, app.bindings, settings, typed)
-    // Source IDs already have escapes for a double-quoted string. Let the
-    // shared insertion code escape the original text for either quote style.
-    if (!args.length || head === 'moveBindings')
-      return matches.map(row => ({ ...row, text: row.text.replace(/\\(["\\])/g, '$1') }))
-    return matches
+    return bindingChoices(head, args.map(arg => literal(arg)), app.bindings, settings, typed)
   }
   const thing = Object.hasOwn(things, head) ? things[head] : undefined
   if (thing) {

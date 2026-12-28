@@ -9,6 +9,8 @@
   text-align: left;
   color: #f1f8ff;
   background: #081d33;
+  --command-background: #00152a;
+  --command-run-hover: #b0fff1;
   --command-accent: #80f0d9;
   --command-on-accent: #052238;
   --command-soft: #abc8e5;
@@ -17,6 +19,14 @@
   --command-current: #80f0d9;
   --command-on-current: #08213b;
   --command-edge: #325270;
+}
+movable-tabs {
+  flex: 1;
+  --tabs-accent: var(--command-accent);
+  --tabs-line: var(--command-edge);
+  --tabs-hover: var(--command-hover);
+  --tabs-background: #05172a;
+  --tabs-selected: #11385c;
 }
 .screen {
   flex: 1;
@@ -93,6 +103,8 @@ size-grip {
 /* Phones zoom in on a field with smaller text. */
 @media (pointer: coarse) {
   :host { font-size: 16px; }
+  /* The grip extends its touch area 22px above the visible 16px corner. */
+  movable-tabs[edge=bottom]::part(bar) { padding-inline-end: 38px; }
   button { min-width: 44px; min-height: 44px; }
   .starter button + button { min-width: 44px; }
 }

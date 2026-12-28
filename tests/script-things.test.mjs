@@ -8,8 +8,8 @@ const { outputFiles } = await build({
   stdin: {
     contents: `
       export { SceneScript } from './src/ui/scene-script'
-      export { fieldNamed } from './src/ui/lisp-names'
-      export { things } from './src/ui/lisp-things'
+      export { fieldNamed } from './src/ui/script-names'
+      export { things } from './src/ui/script-things'
       export { controls, defaults, preset, presets } from './src/sim/settings'
       export { applyPatch } from './src/sim/recipe'
       export { editMapping } from './src/sim/modulation'
@@ -142,10 +142,10 @@ test('every channel answers to a plain name, and to the one people see', () => {
 test('what does not fit is explained, and nothing changes', () => {
   const at = after('lfo("a", { moves: ["flow"] })')
   for (const [line, why] of [
-    ['lfo("a", { rate: 2, depth: 900 })', /depthA takes 0 to 100%\. Nothing changed\.$/], ['channel("drone", { dry: 20 })', /drone :dry takes -60 to 6 dB\. Nothing changed\.$/], ['channel("drone", { level: 2 })', /There is no :level here\. 'drone has :dry, :pan/],
+    ['lfo("a", { rate: 2, depth: 900 })', /depthA takes 0 to 100%\. Nothing changed\.$/], ['channel("drone", { dry: 20 })', /drone :dry takes -60 to 6 dB\. Nothing changed\.$/], ['channel("drone", { level: 2 })', /There is no :level here\. drone has :dry, :pan/],
     ['lfo("a", { shape: "Plaid" })', /shapeA takes "Sine"/], ['lfo("a", { sync: 3 })', /syncA takes true or false/],
     ['lfo("x")', /There is no LFO x\. There are .*d\./], ['channel("bass", { dry: 2 })', /There is no channel bass\. channel\(\) lists them/],
-    ['lfo(":rate", 2)', /Say which LFO first/], ['lfo("a", 2)', /words with a colon/], ['lfo("a", false)', /words with a colon/], ['lfo("a", { speed: 2 })', /There is no :speed here.*:rate/],
+    ['lfo(":rate", 2)', /Say which LFO first/], ['lfo("a", 2)', /options object/], ['lfo("a", false)', /options object/], ['lfo("a", { speed: 2 })', /There is no :speed here.*:rate/],
     ['lfo("a", ":rate", 2, ":depth")', /:depth needs a value/], ['lfo("a", ":rate", ":over", 4)', /:rate needs a value/], ['lfo("a", { over: 4 })', /Say what should move/],
     ['lfo("a", { rate: 2, over: 900 })', /up to 600/], ['lfo("a", { rate: 2, over: "x" })', /up to 600/], ['lfo("a", { shape: "Saw", over: 3 })', /:shape can’t move gradually\. Leave out :over/], ['channel("drone", { mute: true, over: 3 })', /:mute can’t move gradually/],
     ['lfo("a", { moves: ["rockHeight"] })', /can’t move rockHeight\. Nothing changed/], ['lfo("a", { moves: ["mist", "sky"] })', /can’t move sky/], ['lfo("a", { moves: ["mist", "flwo"] })', /Unknown setting flwo/], ['lfo("a", { moves: 3 })', /3 is none/], ['lfo("a", { moves: [3] })', /3 is none/],
@@ -353,7 +353,7 @@ const oscillator = (s, id) => {
 
 // Every scene and tour stop takes over a minute, so that is for SCRIPT_ALL=1,
 // after changes to connections or scenes. Otherwise one in twelve.
-const everything = !!(process.env.SCRIPT_ALL || process.env.LISP_ALL)
+const everything = !!process.env.SCRIPT_ALL
 test('a copy is the same LFO, with its waveform and its connections', () => {
   const script = new m.SceneScript()
   let copied = 0
@@ -414,7 +414,7 @@ test('a copy of a channel is the same strip', () => {
   // The Equalizer and the source are not on the strip.
   assert.deepEqual([next.audioPad, next.audioMixBellsMid], [at.audioPad, still.audioMixBellsMid])
   assert.deepEqual(after('channel("return-b", channel("return-a"))', { ...at, audioTapeALevel: -30 }).audioTapeBLevel, -30)
-  refuses('channel("return-a", channel("drone"))', /There is no :dry here\. 'return-a has :level/)
+  refuses('channel("return-a", channel("drone"))', /There is no :dry here\. return-a has :level/)
   // Equal ones still get an answer, whatever the number of settings.
   const same = Object.keys(still).filter(key => /^(rate|depth|phase|attack)[A-D]$/.test(key)).map(key => `${key}(${still[key]})`).join('; ')
   for (const line of ['channel("bells", channel("drone"))', 'channel("bells", channel("drone"), { over: 3 })', 'lfo("a", lfo("a"))', same]) {

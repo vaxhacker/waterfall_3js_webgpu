@@ -1,11 +1,11 @@
 import type { BindingHost, BindingView, Profile } from '../controls/profiles'
-import { bindingCommand, BindingLine } from './lisp-bindings'
+import { bindingCommand, BindingLine } from './script-bindings'
 import { documentation, examples } from './script-help'
 import { scriptCompletion, scriptHint } from './script-prompt'
 import { appNotes } from './app-notes'
-import { called, components, makePanel, nativeApp, scenesCalled, transport, type Clock, type Playback } from './lisp-studio'
+import { called, components, makePanel, nativeApp, scenesCalled, transport, type Clock, type Playback } from './script-studio'
 import { Diagnostic, display, Fields, Part, WaterfallScript, type Host, type ScriptFunction, type Value as Result } from '../sim/waterfall-script'
-import { isEmpty, isName, options, output, show, type Spend, type Value } from './script-data'
+import { soundOptions, show, type Spend, type Value } from './script-data'
 import type { Tour } from '../sim/tours'
 import { readAppPatch } from '../sim/config'
 import type { EditHistory } from '../sim/edit-history'
@@ -16,12 +16,12 @@ import { sceneCatalog, sceneFilter, type Scene } from '../sim/scene-search'
 import { controls, preset, type Parameter, type Settings } from '../sim/settings'
 import { appDirectory, findApps, canEmbed, type AppId } from './app-directory'
 import { choices, isChoice, searchSettings, settingLabel } from './catalog'
-import type { Line } from './command-log'
+import type { Line } from './script-shown'
 import type { EditedScene } from './edit-history-controller'
 import { clockTime, findEvents } from './event-words'
 import type { Field } from './fields'
-import { accepts, asValue, fieldNamed, isNumber, isToggle, lispName, reading, settingCall, usable, valueWords } from './lisp-names'
-import { things, useThing, valueInPart, type Alias, type Bench } from './lisp-things'
+import { accepts, asValue, fieldNamed, isNumber, isToggle, reading, settingCall, usable, valueWords } from './script-names'
+import { things, useThing, valueInPart, type Alias, type Bench } from './script-things'
 import { pathFor } from './paths'
 import type { Glide } from './setting-glides'
 import { sheetRows } from './sheet-rows'
@@ -175,12 +175,12 @@ class Submission implements Host {
       if (id === 'get' ? args.length !== 1 : args.length < 2) throw Error(`Try ${examples[name]}.`)
       result = this.setting(text(args[0]), args.slice(1), spend)
     } else if (Object.hasOwn(things, name)) {
-      const data = this.thing(name, options(args, spend, true), spend)
-      result = (id === 'connect' || id === 'disconnect') && data === null ? undefined : output(data)
-    } else if (bindingCommand(id)) {
-      spend(id === 'binding-targets' ? 8000 : costly)
+      const data = this.thing(name, soundOptions(args, spend), spend)
+      result = (id === 'connect' || id === 'disconnect') && data === null ? undefined : data
+    } else if (bindingCommand(name)) {
+      spend(name === 'bindingTargets' ? 8000 : costly)
       if (!this.bindings) throw Error('The controller profile is unavailable here.')
-      result = output(this.bindings.run(id, options(args, spend, false, id === 'show-binding'), this.work, this.listing))
+      result = this.bindings.run(name, args, this.work, this.listing)
     } else if (Object.hasOwn(examples, name)) {
       spend(['find', 'scene', 'scenes', 'apps', 'describe-app', 'open', 'close'].includes(id) ? 5000 : costly)
       result = this.command(id, args, spend)
@@ -220,7 +220,7 @@ class Submission implements Host {
     } else if (!this.presented && result !== undefined) {
       // A button like () => flow(17) already reports the value with its unit.
       const only = fromButton && changed.length === 1 ? changed[0] : undefined
-      if (!only || result !== output(asValue(only, this.now(only)))) this.lines.push({ text: display(result) })
+      if (!only || result !== asValue(only, this.now(only))) this.lines.push({ text: display(result) })
     }
     if (!this.lines.length && !leaving) this.lines.push({ text: 'OK' })
     if (this.lines.reduce((size, line) => size + line.text.length + (line.note?.length ?? 0), 0) > 16_384)
@@ -272,17 +272,17 @@ class Submission implements Host {
       if (typeof value !== 'string' && typeof value !== 'number' && typeof value !== 'boolean')
         throw Error(`${key} takes ${accepts(key)}.`)
       spend(costly)
-      this.set(key, value === false ? null : value, seconds)
+      this.set(key, value, seconds)
     } else this.listing.push({ text: reading(key, this.now(key)), shown: { kind: 'setting', field: key } })
-    return output(asValue(key, this.now(key)))
+    return asValue(key, this.now(key))
   }
   private set(key: Field, value: Value, seconds: number, alias?: Alias) {
-    const name = alias?.name ?? lispName(key)
+    const name = alias?.name ?? key
     const wrong = () => Error(`${name} takes ${accepts(key)}. Nothing changed.`)
     let next: unknown
     if (isToggle(key)) {
       const on = value === true || value === 1
-      if (!on && !isEmpty(value) && value !== 0) throw wrong()
+      if (!on && value !== false && value !== 0) throw wrong()
       next = isNumber(key) ? Number(on) : on
     } else if (isNumber(key)) {
       const [, low, high] = controls[key]
@@ -292,7 +292,7 @@ class Submission implements Host {
       if (!(meant >= low && meant <= high)) throw wrong()
       next = meant
     } else if (isChoice(key)) {
-      const said = isName(value) ? value.text : value
+      const said = value
       next = typeof said === 'string' ? choices[key][1].find((option) => option.toLowerCase() === said.toLowerCase()) : undefined
     }
     if (key === 'hdr' && next === true && this.app.noHdr) throw Error(`${this.app.noHdr} Nothing changed.`)
@@ -459,7 +459,7 @@ class Submission implements Host {
       if (open) openApps.add(id)
       else openApps.delete(id)
     }
-    if (this.leaving) openApps.delete('lisp')
+    if (this.leaving) openApps.delete('waterfallscript')
     const all = name === 'close' ? [...openApps] : findApps().ids
     const line = (id: AppId): Line => ({ text: titleOf(id), note: appDirectory[id].group, fill: `${name}(${show(id)})` })
     if (wanted === undefined) {
@@ -472,8 +472,8 @@ class Submission implements Host {
     const only = this.one(found.length ? found : findApps(wanted).ids.filter((id) => all.includes(id)), wanted, 'apps', line)
     if (!only) throw Error(name === 'open' ? `No app is called ${show(wanted)}. open() lists them.` : `No open window is called ${show(wanted)}. close() lists them.`)
     // Closing the window with the prompt is the same as leaving it.
-    if (only === 'lisp') this.leaving = name === 'close'
-    if (name === 'close' && (only === 'lisp' || !this.app.openApps?.has(only))) this.windows.delete(only)
+    if (only === 'waterfallscript') this.leaving = name === 'close'
+    if (name === 'close' && (only === 'waterfallscript' || !this.app.openApps?.has(only))) this.windows.delete(only)
     else this.windows.set(only, name === 'open')
     this.lines.push({ text: titleOf(only), note: name === 'open' ? 'opens' : 'closes' })
     return titleOf(only)

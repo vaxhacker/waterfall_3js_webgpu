@@ -1,3 +1,4 @@
+import { tabIndexFor } from './tab-keys'
 import { inputDispatcher } from '../controls/input-dispatcher'
 import { LitElement, html, nothing, svg } from 'lit'
 import type { ScriptFunction } from '../sim/waterfall-script'
@@ -6,11 +7,11 @@ import { guard } from 'lit/directives/guard.js'
 import { keyed } from 'lit/directives/keyed.js'
 import { appGlyph } from './app-directory'
 import { emit } from './events'
-import type { AnswerFeed } from './lisp-answer'
-import { reading, isNumber } from './lisp-names'
-import type { Shown } from './lisp-shown'
-import type { Panel } from './lisp-studio'
-import styles from './styles/lisp-panel.css'
+import type { AnswerFeed } from './script-answer'
+import { reading, isNumber } from './script-names'
+import type { Shown } from './script-shown'
+import type { Panel } from './script-studio'
+import styles from './styles/script-panel.css'
 
 export type View = Extract<Shown, { kind: 'panel' }>
 export interface Action { code: string; label?: string; callback?: ScriptFunction }
@@ -22,7 +23,7 @@ function followsScene(panel: Panel): boolean {
     || (panel.kind === 'layout' && panel.children.some(followsScene))
 }
 
-export class LispPanel extends LitElement {
+export class ScriptPanel extends LitElement {
   static override styles = styles
   static override properties = { view: { attribute: false }, feed: { attribute: false } }
   declare view: View
@@ -50,9 +51,7 @@ export class LispPanel extends LitElement {
     this.subscribe()
   }
   private navigate(event: KeyboardEvent, panel: Panel, index: number, count: number) {
-    if (event.altKey || event.ctrlKey || event.metaKey) return
-    const next = event.key === 'Home' ? 0 : event.key === 'End' ? count - 1 :
-      event.key === 'ArrowLeft' ? (index + count - 1) % count : event.key === 'ArrowRight' ? (index + 1) % count : undefined
+    const next = tabIndexFor(event, index, count)
     if (next === undefined) return
     event.preventDefault()
     event.stopPropagation()
@@ -65,9 +64,9 @@ export class LispPanel extends LitElement {
     const { feed } = this, { title } = panel
     switch (panel.kind) {
       case 'native': return html`<div class="editor">${feed.hostApp?.render(panel.id) ?? 'This view needs the simulator.'}</div>`
-      case 'control': return guard([panel, feed], () => html`<lisp-answer .feed=${feed} .lines=${[{ text: title, shown: panel.shown }]} fresh></lisp-answer>`)
-      case 'launch': return html`<button class="action" @click=${() => this.isConnected && emit<Action>(this, 'lisp-action', { code: 'open(' + JSON.stringify(panel.id) + ')' })}>${title}</button>`
-      case 'button': return html`<button class="action" @click=${() => this.isConnected && emit<Action>(this, 'lisp-action', { code: panel.action.source, label: title, callback: panel.action })}>${title}</button>`
+      case 'control': return guard([panel, feed], () => html`<script-answer .feed=${feed} .lines=${[{ text: title, shown: panel.shown }]} fresh></script-answer>`)
+      case 'launch': return html`<button class="action" @click=${() => this.isConnected && emit<Action>(this, 'script-action', { code: 'open(' + JSON.stringify(panel.id) + ')' })}>${title}</button>`
+      case 'button': return html`<button class="action" @click=${() => this.isConnected && emit<Action>(this, 'script-action', { code: panel.action.source, label: title, callback: panel.action })}>${title}</button>`
       case 'label': return html`<strong>${title}</strong>`
       case 'plot': case 'meter': {
         const { field } = panel
@@ -113,4 +112,4 @@ export class LispPanel extends LitElement {
     </section>`
   }
 }
-customElements.define('lisp-panel', LispPanel)
+customElements.define('script-panel', ScriptPanel)

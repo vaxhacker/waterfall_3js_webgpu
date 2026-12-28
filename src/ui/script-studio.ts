@@ -6,8 +6,8 @@ import type { Tour } from '../sim/tours'
 import { appCatalog, appDirectory, findApps, canEmbed, type AppId, type EmbeddedApp } from './app-directory'
 import { isChoice } from './catalog'
 import type { Field } from './fields'
-import { fieldNamed, isNumber, isToggle } from './lisp-names'
-import type { Shown } from './lisp-shown'
+import { fieldNamed, isNumber, isToggle } from './script-names'
+import type { Shown } from './script-shown'
 
 export type Panel =
   | { kind: 'native'; id: EmbeddedApp; title: string }
@@ -92,6 +92,7 @@ export function scenesCalled(wanted: string) {
 }
 
 export interface StudioHost {
+  session: import('./script-terminals').ScriptSession
   bindings: BindingHost
   render: (id: EmbeddedApp) => unknown
   clock: () => Clock

@@ -4800,7 +4800,7 @@ test('a volume of zero that an LFO lifts stays zero in PAN•FORD and WF-2080', 
 })
 
 function editorTemplates(shell) {
-  shell.apps = new Set(['lisp', 'events'])
+  shell.apps = new Set(['waterfallscript', 'events'])
   shell.mixerOpen = true
   // Replay mounts after the shell first renders.
   const { querySelector } = shell.renderRoot
@@ -4809,8 +4809,8 @@ function editorTemplates(shell) {
   const repeat = template.values.find(part => part?.values?.[0] === shell.apps)
   const windowFor = repeat.values[2]
   const content = pane => pane.values.at(-1)
-  const listener = windowFor('lisp')
-  const host = bound(content(listener), '.lispHost')
+  const listener = windowFor('waterfallscript')
+  const host = bound(content(listener), '.scriptHost')
   const mixer = template.values.find(part => part?.strings?.[0].includes('<studio-window') && bound(part, 'id') === 'mixer')
   return { windowFor, listener, host, mixer, content }
 }
@@ -4818,6 +4818,9 @@ function editorTemplates(shell) {
 test('WaterfallScript and native windows share the editor and scene, with one edit handler per window', () => {
   const { shell } = controller()
   const { windowFor, listener, host, mixer, content } = editorTemplates(shell)
+  assert.ok(host.session)
+  assert.equal(editorTemplates(shell).host.session, host.session, 'a render keeps the terminal session')
+  assert.notEqual(editorTemplates(controller().shell).host.session, host.session, 'each simulator owns its terminals')
   for (const [id, pane] of [['mixer', mixer], ['events', windowFor('events')]]) {
     const editor = content(pane)
     const inline = host.render(id)
@@ -4826,7 +4829,7 @@ test('WaterfallScript and native windows share the editor and scene, with one ed
     assert.equal(bound(inline, '.settings'), bound(editor, '.settings'))
     assert.equal(bound(inline, '@tune'), undefined)
     assert.equal(bound(pane, '@tune'), shell.change)
-    assert.equal(bound(listener, '@tune'), shell.changeByLisp)
+    assert.equal(bound(listener, '@tune'), shell.changeByScript)
   }
   assert.equal(bound(shell.previewInstrument('mixer'), '?preview'), true)
   assert.equal(bound(host.render('mixer'), '?preview'), false)

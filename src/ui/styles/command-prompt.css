@@ -73,7 +73,7 @@ label {
   border: 1px solid var(--command-edge, currentcolor);
   border-radius: 6px;
   padding: 9px 10px;
-  background: #00152a;
+  background: var(--command-background, transparent);
   cursor: text;
 }
 label:focus-within { border-color: var(--command-accent, currentcolor); }
@@ -108,7 +108,7 @@ button:focus-visible { outline: 2px solid var(--command-accent, currentcolor); o
   min-width: 66px;
   border-color: transparent;
 }
-.run:enabled:hover { background: #b0fff1; }
+.run:enabled:hover { background: var(--command-run-hover, var(--command-accent, CanvasText)); }
 @container (max-width: 445px) {
   .keys { display: none; }
   .run { margin-inline-start: auto; }

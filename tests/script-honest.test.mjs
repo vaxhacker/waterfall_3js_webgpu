@@ -8,7 +8,7 @@ const { outputFiles } = await build({
   stdin: {
     contents: `
       export { SceneScript } from './src/ui/scene-script'
-      export { allFields, fieldNamed, hasTwoStops, isToggle, accepts, valueWords, settingCall } from './src/ui/lisp-names'
+      export { allFields, fieldNamed, hasTwoStops, isToggle, accepts, valueWords, settingCall } from './src/ui/script-names'
       export { idleIn } from './src/ui/why-idle'
       export { isSwitch } from './src/ui/catalog'
       export { controls, defaults, preset, presets } from './src/sim/settings'

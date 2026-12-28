@@ -91,18 +91,18 @@ export async function checkMixBanks(page, app) {
   assert.deepEqual(routes, [0,1])
   // The script panel and the window share a bank. An edit from inside the
   // listener must not also bubble through to the scene on screen.
-  await app.evaluate(el => el.openInstrument('lisp'))
-  const lisp = app.locator('#lisp lisp-listener')
-  const prompt = lisp.getByLabel('WaterfallScript', { exact: true })
+  await app.evaluate(el => el.openInstrument('waterfallscript'))
+  const repl = app.locator('#waterfallscript script-listener')
+  const prompt = repl.getByLabel('WaterfallScript', { exact: true })
   await prompt.fill('embed("Mixer")')
   await prompt.press('Enter')
-  const embedded = lisp.locator('lisp-panel sound-mixer')
+  const embedded = repl.locator('script-panel sound-mixer')
   const chosen = (desk, side) => desk.locator('.banks button[aria-pressed=true]').getByText(side, { exact: true }).waitFor()
   await chosen(embedded, 'B')
   const mute = embedded.locator('.console mix-strip[track=Falls] .mute')
   await mute.click()
   assert.deepEqual(await state(), [.37, 'A', true, 0, 1])
-  assert.equal(await lisp.getByText('Detach', { exact: true }).count(), 0)
+  assert.equal(await repl.getByText('Detach', { exact: true }).count(), 0)
   await mute.click()
   assert.deepEqual(await state(), before)
   const mapped = await embedded.evaluate(el => {
@@ -118,7 +118,7 @@ export async function checkMixBanks(page, app) {
   await embedded.locator('.banks button').getByText('B',{ exact: true }).click()
   await chosen(mixer, 'B')
   assert.deepEqual(await state(), before)
-  await app.evaluate(el => el.toggleStudio('lisp'))
+  await app.evaluate(el => el.toggleStudio('waterfallscript'))
   await page.emulateMedia({reducedMotion:'no-preference'})
   await mixer.locator('.console').evaluate(el=>{
     el.motion = []

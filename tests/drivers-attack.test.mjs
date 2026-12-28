@@ -512,11 +512,11 @@ test('the first branches in the next scene of a blend are built by the worker, a
   }
 })
 
-test('a value that an agent or Lisp names goes along, but not the liquid beside it with what that brings', () => {
+test('a value that an agent or WaterfallScript names goes along, but not the liquid beside it with what that brings', () => {
   const named = { liquid: 'Magma', viscosity: 500, mist: 5 }
   const ways = {
     agent: (app) => m.agentTools.find(({ name }) => name === 'change_settings').run(app.shell.agentHost, { settings: named }),
-    Lisp: (app) => app.shell.changeNamed({ detail: named }),
+    WaterfallScript: (app) => app.shell.changeNamed({ detail: named }),
   }
   for (const [way, change] of Object.entries(ways)) for (const mode of ['Soft morph', 'Cascade morph', 'Match', 'Fade']) {
     const tour = trial(m, { mode }), app = launch(m, { tour }), { settings: own } = tour.cues[1], what = `${way}, ${mode}`

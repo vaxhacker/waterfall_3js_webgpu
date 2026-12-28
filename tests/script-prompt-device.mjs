@@ -2,18 +2,18 @@ import assert from 'node:assert/strict'
 
 /** What the prompt draws behind and after the text. The ghost has the same
  * letters as the field, and they have to stand in the same spots. */
-export async function checkLispPrompt(page) {
+export async function checkScriptPrompt(page) {
   await page.evaluate(() => {
     const host = document.createElement('div')
     host.id = 'prompt-check'
     host.style.cssText = 'position:fixed;left:2px;top:2px;width:320px;height:560px;z-index:99'
-    const lisp = document.createElement('lisp-listener')
-    lisp.settings = window.model.defaults
-    host.append(lisp)
+    const repl = document.createElement('script-listener')
+    repl.settings = window.model.defaults
+    host.append(repl)
     document.body.append(host)
   })
-  const lisp = page.locator('#prompt-check lisp-listener')
-  const input = lisp.getByLabel('WaterfallScript', { exact: true })
+  const repl = page.locator('#prompt-check script-listener')
+  const input = repl.getByLabel('WaterfallScript', { exact: true })
   const settle = () => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => setTimeout(done))))
   /** The text after the line, and the letters in the color of the pair. The
    * one under a block caret has that color around it, and is not among them. */
@@ -78,7 +78,7 @@ export async function checkLispPrompt(page) {
         el.parentElement.append(sheet)
       }, style)
       await settle()
-      const picture = await lisp.locator('command-prompt').screenshot({ animations: 'disabled' })
+      const picture = await repl.locator('command-prompt').screenshot({ animations: 'disabled' })
       await input.evaluate((el) => el.parentElement.querySelector('style').remove())
       return picture
     }
@@ -97,7 +97,7 @@ export async function checkLispPrompt(page) {
       assert.deepEqual(await input.evaluate((el) => [el.scrollTop, el.scrollHeight > el.clientHeight]), [0, false], line)
     }
 
-    const log = lisp.locator('command-log')
+    const log = repl.locator('command-log')
     const prior = await log.locator('.entry').count()
     await input.fill('flow(5)')
     await input.dispatchEvent('keydown', { key: 'Enter', isComposing: true, bubbles: true, composed: true })

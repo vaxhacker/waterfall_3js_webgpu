@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { checkMovableTabs } from './movable-tabs-device.mjs'
 import { build } from 'esbuild'
 import { launchChrome } from './launch-chrome.mjs'
 import { litStyles } from '../build/styles.mjs'
@@ -11,7 +12,7 @@ async function bundle() {
     stdin: {
       resolveDir: process.cwd(),
       contents: `
-        import './src/ui/lisp-listener'
+        import './src/ui/script-listener'
         import { SettingGlides } from './src/ui/setting-glides'
         import { applyPatch } from './src/sim/recipe'
         import { defaults, preset, presets } from './src/sim/settings'
@@ -32,18 +33,20 @@ const start = (page, width) => page.evaluate((width) => {
   document.body.replaceChildren(host)
   const base = { ...window.defaults, routes: {}, routeAmounts: {}, routeRanges: {}, chainLanes: {} }
   const app = {
-    host, base, live: base, pins: [], sceneName: 'One', events: [], leaks: 0, time: 0,
-    get lisp() { return host.firstElementChild },
-    get log() { return app.lisp.renderRoot.querySelector('command-log').renderRoot },
-    get answers() { return [...app.log.querySelectorAll('lisp-answer')] },
+    host, base, live: base, session: {}, pins: [], sceneName: 'One', events: [], leaks: 0, time: 0,
+    get repl() { return host.firstElementChild },
+    get log() { return app.repl.renderRoot.querySelector('command-log').renderRoot },
+    get answers() { return [...app.log.querySelectorAll('script-answer')] },
     get awake() { return app.answers.filter((answer) => answer.renderRoot.querySelector('.answer')).length },
     show(base, live = base) {
       Object.assign(app, { base, live })
-      Object.assign(app.lisp, { settings: base, live, pins: app.pins, sceneName: app.sceneName, running: true, readTime: () => app.time })
+      Object.assign(app.repl, { settings: base, live, pins: app.pins, sceneName: app.sceneName, running: true, readTime: () => app.time })
     },
     open() {
-      host.replaceChildren(document.createElement('lisp-listener'))
-      app.lisp.readOpened = () => app
+      const listener = document.createElement('script-listener')
+      listener.session = app.session
+      host.replaceChildren(listener)
+      app.repl.readOpened = () => app
       app.show(app.base, app.live)
     },
     settle: () => new Promise((done) => requestAnimationFrame(() => setTimeout(() => requestAnimationFrame(() => setTimeout(done))))),
@@ -62,18 +65,18 @@ const start = (page, width) => page.evaluate((width) => {
 
 async function dismissStarter(page) {
   await start(page, 640)
-  const lisp = page.locator('lisp-listener')
-  await lisp.getByRole('button', { name: 'Dismiss example' }).click()
+  const repl = page.locator('script-listener')
+  await repl.getByRole('button', { name: 'Dismiss example' }).click()
   await page.evaluate(() => window.app.open())
-  assert.equal(await lisp.locator('.starter').count(), 0)
-  assert.equal(await lisp.getByLabel('WaterfallScript', { exact: true }).inputValue(), '')
+  assert.equal(await repl.locator('.starter').count(), 0)
+  assert.equal(await repl.getByLabel('WaterfallScript', { exact: true }).inputValue(), '')
 }
 
 async function starter(page) {
   await start(page, 320)
-  const lisp = page.locator('lisp-listener'), input = lisp.getByLabel('WaterfallScript', { exact: true })
-  const example = lisp.getByRole('button', { name: /Try a flow slider/ })
-  const fits = async () => assert.ok(await lisp.locator('.screen').evaluate(el => el.scrollWidth <= el.clientWidth))
+  const repl = page.locator('script-listener'), input = repl.getByLabel('WaterfallScript', { exact: true })
+  const example = repl.getByRole('button', { name: /Try a flow slider/ })
+  const fits = async () => assert.ok(await repl.locator('.screen').evaluate(el => el.scrollWidth <= el.clientWidth))
   await fits()
   await input.fill('flow(12')
   assert.equal(await example.count(), 0)
@@ -81,22 +84,22 @@ async function starter(page) {
   await input.fill('')
   await example.click()
   assert.equal(await input.inputValue(), 'column(slider("flow"), button("Surge", () => flow(17)))')
-  assert.equal(await lisp.locator('lisp-panel').count(), 0)
+  assert.equal(await repl.locator('script-panel').count(), 0)
   await input.press('Enter')
-  const panel = lisp.locator('lisp-panel')
+  const panel = repl.locator('script-panel')
   await panel.getByRole('slider').waitFor()
   assert.deepEqual(await page.evaluate(() => window.app.events), [], 'building a panel never runs its button')
   await panel.getByRole('button', { name: 'Surge' }).click()
   await page.evaluate(() => window.app.settle())
   assert.deepEqual(await page.evaluate(() => window.app.events), [['tune', { flow: 17 }]])
   assert.equal(await panel.getByRole('slider').inputValue(), '17')
-  const press = lisp.locator('command-log .entry').last()
+  const press = repl.locator('command-log .entry').last()
   assert.equal(await press.locator('.input').textContent(), '▶ Surge')
   assert.deepEqual(await press.locator('.line').allTextContents(), ['flow 17 m³/s'])
   await fits()
   await input.fill('tabs(slider("flow"), slider("mist"), tabs(slider("rain"), slider("wind")))')
   await input.press('Enter')
-  const panelTabs = lisp.locator('lisp-panel').last()
+  const panelTabs = repl.locator('script-panel').last()
   const tab = name => panelTabs.getByRole('tab', { name, exact: true })
   await tab('flow').press('ArrowLeft')
   assert.equal(await tab('tabs').getAttribute('aria-selected'), 'true')
@@ -111,7 +114,7 @@ async function starter(page) {
   await input.press('Enter')
   await input.fill('row(button("Step A", stepper(5)), button("Step B", stepper(9)))')
   await input.press('Enter')
-  const step = name => lisp.getByRole('button', { name, exact: true })
+  const step = name => repl.getByRole('button', { name, exact: true })
   await step('Step A').waitFor()
   await input.fill('mist(10)')
   for (const name of ['Step A', 'Step B', 'Step A']) await step(name).click()
@@ -123,8 +126,8 @@ async function starter(page) {
 /** One of each kind, by hand and by keyboard. */
 async function eachKind(page) {
   await start(page, 640)
-  const lisp = page.locator('lisp-listener'), input = lisp.getByLabel('WaterfallScript', { exact: true })
-  const last = lisp.locator('command-log .entry').last(), answer = last.locator('lisp-answer')
+  const repl = page.locator('script-listener'), input = repl.getByLabel('WaterfallScript', { exact: true })
+  const last = repl.locator('command-log .entry').last(), answer = last.locator('script-answer')
   const settle = () => page.evaluate(() => window.app.settle())
   const say = async (text) => { await input.fill(text); await input.press('Enter'); await settle() }
   const events = () => page.evaluate(() => window.app.events.splice(0))
@@ -154,7 +157,7 @@ async function eachKind(page) {
   assert.equal(await page.evaluate(() => window.app.leaks), 0)
   await input.press('Enter')
   // Next to a control, a click goes on typing. On it, the control has it.
-  await lisp.locator('.input').first().click()
+  await repl.locator('.input').first().click()
   assert.ok(await typing())
 
   // The same marks as in its window.
@@ -222,7 +225,7 @@ async function eachKind(page) {
   // Another scene is open now. Every answer shows it, and none asks for a change.
   await settle()
   const shows = await page.evaluate(async () => {
-    const { app } = window, screen = app.lisp.renderRoot.querySelector('.screen'), seen = []
+    const { app } = window, screen = app.repl.renderRoot.querySelector('.screen'), seen = []
     // Those in view, and then those that slept when it opened.
     for (const top of [screen.scrollHeight, 0]) {
       screen.scrollTop = top
@@ -285,10 +288,10 @@ async function longSession(page) {
   const cost = await page.evaluate(async () => {
     const { app } = window, waits = []
     const say = async (line) => {
-      const prompt = app.lisp.renderRoot.querySelector('command-prompt'), before = performance.now()
+      const prompt = app.repl.renderRoot.querySelector('command-prompt'), before = performance.now()
       prompt.dispatchEvent(new CustomEvent('prompt-enter', { detail: line }))
-      await app.lisp.updateComplete
-      app.lisp.offsetHeight
+      await app.repl.updateComplete
+      app.repl.offsetHeight
       waits.push(performance.now() - before)
       await app.settle()
     }
@@ -299,8 +302,8 @@ async function longSession(page) {
         const before = performance.now()
         app.show(app.base, { ...app.base, flow: 5 + i / 10, rain: i / 3 })
         await Promise.resolve()
-        await app.lisp.updateComplete
-        app.lisp.offsetHeight
+        await app.repl.updateComplete
+        app.repl.offsetHeight
         spent += performance.now() - before
         if (i % 10 === 9) await app.settle()
       }
@@ -310,12 +313,12 @@ async function longSession(page) {
     const one = await follow(), kinds = ['flow()', 'rain()', 'lfo("a")', 'sky()', 'mist()', 'tintWaterHue()', 'scenes("rain")']
     for (let i = 0; i < 99; i++) await say(kinds[i % kinds.length])
     waits.sort((a, b) => a - b)
-    return { one, hundred: await follow(), middle: waits[50], slowest: waits.at(-1), awake: app.awake, answers: app.answers.length, height: app.lisp.renderRoot.querySelector('.screen').scrollHeight }
+    return { one, hundred: await follow(), middle: waits[50], slowest: waits.at(-1), awake: app.awake, answers: app.answers.length, height: app.repl.renderRoot.querySelector('.screen').scrollHeight }
   })
   assert.equal(cost.answers, 100)
   assert.ok(cost.awake < 15, `only the near ones follow: ${cost.awake}`)
   const place = await page.evaluate(async () => {
-    const { app } = window, screen = app.lisp.renderRoot.querySelector('.screen')
+    const { app } = window, screen = app.repl.renderRoot.querySelector('.screen')
     const near = () => app.answers.map((answer) => !!answer.renderRoot.querySelector('.answer'))
     const inView = () => { const a = screen.getBoundingClientRect(); return app.answers.every((answer) => { const b = answer.getBoundingClientRect(); return b.bottom < a.top || b.top > a.bottom || !!answer.renderRoot.querySelector('.answer') }) }
     const wait = (ms) => new Promise((done) => setTimeout(done, ms))
@@ -327,7 +330,7 @@ async function longSession(page) {
     screen.scrollTop = screen.scrollHeight
     await wait(200)
     const held = near()[0]
-    app.lisp.renderRoot.querySelector('command-prompt').focus({ preventScroll: true })
+    app.repl.renderRoot.querySelector('command-prompt').focus({ preventScroll: true })
     await wait(200)
     const middle = []
     for (let y = 0; y < screen.scrollHeight; y += 400) { screen.scrollTop = y; await wait(60); middle.push(inView()) }
@@ -342,12 +345,12 @@ async function longSession(page) {
 
   // The window closes: nobody follows. It opens again at the prompt, with every answer in its place.
   const again = await page.evaluate(async () => {
-    const { app } = window, old = app.lisp, wait = (ms) => new Promise((done) => setTimeout(done, ms))
+    const { app } = window, old = app.repl, wait = (ms) => new Promise((done) => setTimeout(done, ms))
     old.remove()
     const closed = old.feed.readers.size
     app.open()
     await wait(300)
-    const screen = app.lisp.renderRoot.querySelector('.screen')
+    const screen = app.repl.renderRoot.querySelector('.screen')
     return { closed, height: screen.scrollHeight, awake: app.awake }
   })
   assert.equal(again.closed, 0)
@@ -359,18 +362,115 @@ async function longSession(page) {
 /** The narrowest window: nothing is cut off, and nothing scrolls sideways. */
 async function narrow(page) {
   await start(page, 320)
-  const input = page.locator('lisp-listener').getByLabel('WaterfallScript', { exact: true })
+  const input = page.locator('script-listener').getByLabel('WaterfallScript', { exact: true })
   for (const line of ['flow()', 'sky()', 'tintWaterHue()', 'lfo("a")', 'channel("drone")', 'scenes("rain")']) {
     await input.fill(line)
     await input.press('Enter')
     await page.evaluate(() => window.app.settle())
     assert.deepEqual(await page.evaluate(() => {
-      const { app } = window, screen = app.lisp.renderRoot.querySelector('.screen'), answer = app.answers.at(-1), edge = screen.getBoundingClientRect().right
+      const { app } = window, screen = app.repl.renderRoot.querySelector('.screen'), answer = app.answers.at(-1), edge = screen.getBoundingClientRect().right
       const parts = [...answer.renderRoot.querySelectorAll('.answer *')].filter((part) => part.getBoundingClientRect().right > edge)
       return [screen.scrollWidth <= screen.clientWidth, parts.map(({ localName }) => localName)]
     }), [true, []], line)
   }
 }
+
+/** Tabs share live simulator values. Each has a private command session. */
+async function terminals(page) {
+  await start(page, 640)
+  const repl = page.locator('script-listener')
+  const bar = repl.locator('movable-tabs').first()
+  const tab = number => bar.getByRole('tab', { name: `Terminal ${number}`, exact: true })
+  const button = name => repl.getByRole('button', { name, exact: true })
+  const input = repl.getByLabel('WaterfallScript', { exact: true })
+  const log = repl.getByRole('log')
+  const say = async text => { await input.fill(text); await input.press('Enter') }
+  const latest = () => log.locator('.entry').last().locator('.line').last().textContent()
+  const settle = () => page.evaluate(() => window.app.settle())
+  assert.ok((await tab(1).boundingBox()).y < (await repl.locator('ascii-picture').boundingBox()).y)
+  await say('const stageValue: number = 5')
+  await say('const bump = (n: number) => () => flow(++n)')
+  const layout = 'column(slider("flow"), button("Raise", bump(stageValue)))'
+  await say(layout)
+  await button('Raise').click()
+  await settle()
+  assert.equal(await latest(), 'flow 6 m³/s')
+  await input.fill('mist(42)')
+  await input.press('ArrowUp')
+  assert.equal(await input.inputValue(), layout)
+  await input.evaluate(el => el.setSelectionRange(3, 8))
+  await button('New terminal').click()
+  assert.equal(await tab(2).getAttribute('aria-selected'), 'true')
+  assert.equal(await log.locator('.entry').count(), 0)
+  assert.equal(await input.inputValue(), '')
+  assert.equal(await repl.locator('script-panel').count(), 0)
+  assert.equal(await repl.evaluate(el => el.feed.panels.size), 0)
+  await input.press('ArrowUp')
+  assert.equal(await input.inputValue(), '')
+  await say('stageValue')
+  assert.match(await latest(), /Unknown name/)
+  await say('const stageValue = 16; flow(stageValue)')
+  assert.equal(await latest(), 'flow 16 m³/s')
+  await input.fill('stageV')
+  await input.press('Tab')
+  assert.equal(await input.inputValue(), 'stageValue')
+  await tab(1).click()
+  await settle()
+  assert.equal(await input.inputValue(), layout)
+  assert.deepEqual(await input.evaluate(el => [el.selectionStart, el.selectionEnd]), [3, 8])
+  await input.evaluate(el => el.setSelectionRange(el.value.length, el.value.length))
+  await input.press('ArrowDown')
+  assert.equal(await input.inputValue(), 'mist(42)', 'the scratch line under recalled history survives a switch')
+  assert.equal(await repl.getByRole('slider').inputValue(), '16', 'both terminals see the same setting')
+  await button('Raise').click()
+  await settle()
+  assert.equal(await latest(), 'flow 7 m³/s', 'the button keeps its own closure')
+  await say('stageValue')
+  assert.equal(await latest(), '5')
+  await tab(1).press('Shift+ArrowRight')
+  assert.equal(await bar.getByRole('tab').first().getAttribute('aria-label'), 'Terminal 2')
+  await tab(1).press('Home')
+  assert.equal(await input.inputValue(), 'stageValue')
+  await input.press('Enter')
+  assert.equal(await latest(), '16')
+  await input.fill('wind(3)')
+  const separate = await page.evaluate(async () => {
+    const other = document.createElement('script-listener')
+    other.settings = window.app.base
+    document.body.append(other)
+    await other.updateComplete
+    const tabs = other.renderRoot.querySelector('movable-tabs')
+    const prompt = other.renderRoot.querySelector('command-prompt')
+    const state = [tabs.tabs.length, prompt.value, prompt.earlier.length]
+    other.remove()
+    return state
+  })
+  assert.deepEqual(separate, [1, '', 0], 'independent listeners do not share the app session')
+  await button('Move tabs to bottom').click()
+  assert.ok((await tab(2).boundingBox()).y > (await repl.locator('.screen').boundingBox()).y + 400)
+  await page.evaluate(() => window.app.open())
+  await settle()
+  assert.equal(await tab(2).getAttribute('aria-selected'), 'true')
+  assert.equal(await input.inputValue(), 'wind(3)')
+  await button('Move tabs to top').click()
+  await button('Close Terminal 2').click()
+  assert.equal(await tab(2).count(), 0)
+  await button('Reopen Terminal 2').click()
+  assert.equal(await input.inputValue(), 'wind(3)')
+  await say('reset()')
+  assert.equal(await log.locator('.entry').count(), 0)
+  await say('scene("Hidden Sanctuary")')
+  await tab(1).click()
+  assert.equal(await repl.locator('script-panel').count(), 0)
+  await say('stageValue')
+  assert.equal(await latest(), '5')
+  await tab(1).press('Delete')
+  assert.equal(await tab(1).count(), 0)
+  assert.equal(await button('Close Terminal 2').count(), 0)
+  assert.equal(await page.evaluate(() => window.app.events.filter(([name]) => name === 'tune').length), 3)
+  console.log('WaterfallScript · independent terminals, shared settings, reordering, reopening and panel retirement passed')
+}
+
 
 /** A real coarse pointer, without a desktop Tab key. */
 async function touchSession(browser, code, errors) {
@@ -382,13 +482,13 @@ async function touchSession(browser, code, errors) {
     await page.goto('http://script.test/')
     await page.addScriptTag({ content: code })
     await start(page, 316)
-    const lisp = page.locator('lisp-listener')
-    const input = lisp.getByLabel('WaterfallScript', { exact: true })
-    const button = name => lisp.getByRole('button', { name, exact: true })
+    const repl = page.locator('script-listener')
+    const input = repl.getByLabel('WaterfallScript', { exact: true })
+    const button = name => repl.getByRole('button', { name, exact: true })
     const run = button('Run')
     await input.tap()
     await input.fill('visc')
-    await lisp.getByRole('list', { name: 'Matches' }).getByRole('button', { name: /^viscosity/ }).tap()
+    await repl.getByRole('list', { name: 'Matches' }).getByRole('button', { name: /^viscosity/ }).tap()
     assert.equal(await input.inputValue(), 'viscosity')
     const line = 'flow(15); mist(23)'
     await input.fill(line)
@@ -406,17 +506,38 @@ async function touchSession(browser, code, errors) {
     const tooLong = 'flow(16); //' + 'x'.repeat(8192)
     await input.fill(tooLong)
     assert.ok(await run.isDisabled())
-    await lisp.getByRole('alert').waitFor()
+    await repl.getByRole('alert').waitFor()
     assert.equal(await input.inputValue(), tooLong, 'long input remains editable, never silently truncated')
     await input.fill('flow(12')
     await run.tap()
-    await lisp.locator('.wrong').last().waitFor()
+    await repl.locator('.wrong').last().waitFor()
     assert.equal(await input.inputValue(), 'flow(12')
     assert.deepEqual(await page.evaluate(() => window.app.events), [])
     await input.fill('flow(12)')
     await run.tap()
     assert.deepEqual(await page.evaluate(() => window.app.events), [['tune', { flow: 12 }]])
-    assert.ok(await lisp.locator('.screen').evaluate(el => el.scrollWidth <= el.clientWidth))
+    assert.ok(await repl.locator('.screen').evaluate(el => el.scrollWidth <= el.clientWidth))
+    await input.fill('flow(4)')
+    await button('New terminal').tap()
+    assert.equal(await input.inputValue(), '')
+    await button('Move tabs to bottom').tap()
+    const dock = await button('Move tabs to top').boundingBox()
+    const grip = await repl.locator('size-grip').boundingBox()
+    assert.ok(dock.x + dock.width <= grip.x - 22, 'the resize grip has its own touch area')
+    await repl.getByRole('tab', { name: 'Terminal 1' }).tap()
+    assert.equal(await input.inputValue(), 'flow(4)')
+    await button('Move tabs to top').tap()
+    for (let i = 3; i <= 8; i++) await button('New terminal').tap()
+    assert.ok(await button('New terminal').isDisabled())
+    const active = repl.getByRole('tab', { name: 'Terminal 8' })
+    assert.equal(await active.getAttribute('aria-selected'), 'true')
+    assert.ok(await active.evaluate(el => {
+      const box = el.getBoundingClientRect(), area = el.parentElement.getBoundingClientRect()
+      return box.left >= area.left - 1 && box.right <= area.right + 1
+    }), 'the new tab stays visible in a narrow window')
+    assert.ok(await repl.evaluate(el => el.scrollWidth <= el.clientWidth))
+    await button('Close Terminal 8').tap()
+    assert.ok(await button('New terminal').isEnabled())
   } finally {
     await context.close()
   }
@@ -424,7 +545,7 @@ async function touchSession(browser, code, errors) {
 
 // tests/interface.mjs already runs the keyboard journeys on its own fixture.
 // Standalone --repl includes them here, using just the component bundle.
-export async function checkLispAnswers(browser, withPrompt = false) {
+export async function checkScriptAnswers(browser, withPrompt = false) {
   const code = await bundle(), errors = []
   const context = await browser.newContext({ viewport: { width: 1000, height: 640 } })
   let cost
@@ -432,11 +553,11 @@ export async function checkLispAnswers(browser, withPrompt = false) {
     const page = await context.newPage()
     page.on('pageerror', (error) => errors.push(error.message))
     // A real origin, so that the page has storage.
-    await page.route('http://lisp.test/', (route) => route.fulfill({ contentType: 'text/html', body: '<!doctype html><body style="--aqua:#62eed8;background:#123">' }))
-    const checks = [dismissStarter, starter, eachKind, longSession, narrow]
-    if (withPrompt) checks.unshift((await import('./lisp-device.mjs')).checkLisp, (await import('./lisp-prompt-device.mjs')).checkLispPrompt)
+    await page.route('http://repl.test/', (route) => route.fulfill({ contentType: 'text/html', body: '<!doctype html><body style="--aqua:#62eed8;background:#123">' }))
+    const checks = [checkMovableTabs, terminals, dismissStarter, starter, eachKind, longSession, narrow]
+    if (withPrompt) checks.unshift((await import('./script-device.mjs')).checkScript, (await import('./script-prompt-device.mjs')).checkScriptPrompt)
     for (const check of checks) {
-      await page.goto('http://lisp.test/')
+      await page.goto('http://repl.test/')
       await page.addScriptTag({ content: code })
       cost = await check(page) ?? cost
     }
@@ -450,13 +571,13 @@ export async function checkLispAnswers(browser, withPrompt = false) {
 }
 
 /** In the app: Undo, LFOs, pins and another scene in between. */
-export async function checkLispAnswersScene(page) {
+export async function checkScriptAnswersScene(page) {
   const app = page.locator('cascade-lab')
-  await app.evaluate((el) => el.openInstrument('lisp'))
-  const lisp = page.locator('studio-window#lisp lisp-listener'), input = lisp.getByLabel('WaterfallScript', { exact: true })
-  // A layout can hold further lisp-answer controls. Wait for the outer
+  await app.evaluate((el) => el.openInstrument('waterfallscript'))
+  const repl = page.locator('studio-window#waterfallscript script-listener'), input = repl.getByLabel('WaterfallScript', { exact: true })
+  // A layout can hold further script-answer controls. Wait for the outer
   // response, then check the requested editor or control inside it.
-  const answer = lisp.locator('command-log .entry').last().locator('lisp-answer').first()
+  const answer = repl.locator('command-log .entry').last().locator('script-answer').first()
   const say = async (text) => { await input.fill(text); await input.press('Enter'); await answer.locator('.answer').first().waitFor() }
   const scene = () => app.evaluate(async (el) => {
     await el.updateComplete
@@ -467,7 +588,7 @@ export async function checkLispAnswersScene(page) {
   for (const [title, tag] of [['Tour Editor', 'tour-editor'], ['ON AIR', 'on-air']]) {
     await say(`embed("${title}")`)
     await answer.getByRole('button', { name: 'Open ' + title }).waitFor()
-    assert.equal(await lisp.locator(tag).count(), 0)
+    assert.equal(await repl.locator(tag).count(), 0)
   }
   // Inline apps use the same editors and event path as native windows.
   for (const [title, tag] of [['Mixer', 'sound-mixer'], ['K0LORS', 'color-console'], ['Event Viewer', 'event-viewer']]) {
@@ -482,10 +603,10 @@ export async function checkLispAnswersScene(page) {
       assert.deepEqual(ticks, ['0°', '60°', '120°', '180°', '240°', '300°', '360°'], 'the hue labels stay below the graph')
     }
   }
-  assert.equal(await answer.locator('lisp-panel').evaluate(el => el.shadowRoot.querySelectorAll('button').length), 0)
+  assert.equal(await answer.locator('script-panel').evaluate(el => el.shadowRoot.querySelectorAll('button').length), 0)
   const before = await scene()
   await say('column(slider("flow"), button("Surge", () => flow(17)))')
-  const panel = lisp.locator('lisp-panel').last()
+  const panel = repl.locator('script-panel').last()
   await panel.getByRole('button', { name: 'Surge', exact: true }).click()
   const changed = await scene()
   assert.equal(changed.flow, 17)
@@ -505,8 +626,8 @@ export async function checkLispAnswersScene(page) {
   assert.equal((await scene()).flow, start.flow)
   await page.waitForFunction((flow) => {
     const { shadowRoot } = document.querySelector('cascade-lab')
-    const log = shadowRoot.querySelector('studio-window#lisp instrument-view').renderRoot.querySelector('lisp-listener').renderRoot.querySelector('command-log')
-    return [...log.renderRoot.querySelectorAll('lisp-answer')].at(-1).feed.base.flow === flow
+    const log = shadowRoot.querySelector('studio-window#waterfallscript instrument-view').renderRoot.querySelector('script-listener').renderRoot.querySelector('command-log')
+    return [...log.renderRoot.querySelectorAll('script-answer')].at(-1).feed.base.flow === flow
   }, start.flow)
   await answer.getByRole('button', { name: /^Map LFO/ }).click()
   await answer.getByRole('button', { name: /LFO A/ }).first().click()
@@ -522,14 +643,14 @@ export async function checkLispAnswersScene(page) {
   await say('flow()')
   assert.equal(await answer.locator('setting-row').evaluate((el) => el.settings.flow === undefined), false)
   assert.match(await answer.locator('p').textContent(), new RegExp(`^flow ${String(Number(flow.toPrecision(6))).replace('.', '\\.')} `))
-  await app.evaluate((el, index) => { el.load(index); el.toggleStudio('lisp') }, start.index)
+  await app.evaluate((el, index) => { el.load(index); el.toggleStudio('waterfallscript') }, start.index)
   console.log('WaterfallScript answers in the app · Undo, LFOs, pins and another scene passed')
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   const browser = await launchChrome({ channel: 'chrome', headless: true })
   try {
-    await checkLispAnswers(browser, process.argv.includes('--repl'))
+    await checkScriptAnswers(browser, process.argv.includes('--repl'))
   } finally {
     await browser.close()
   }

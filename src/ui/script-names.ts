@@ -9,7 +9,6 @@ import { known } from './setting-finder'
 /** What settings are called at the prompt, and how their values read there. */
 
 /** Accept older hyphenated names in string arguments. Code uses the actual keys. */
-export const lispName = (key: string) => key
 const plain = (name: string) => name.replaceAll('-', '').toLowerCase()
 let named: ReadonlyMap<string, Field> | undefined
 /** Boulders, deer, repeating pushes and the words of a reading are set in their own windows. */
@@ -34,10 +33,10 @@ export const isOn = (value: unknown) => value === true || (typeof value === 'num
 const rounded = (value: unknown) => typeof value === 'number' ? Number(value.toPrecision(6)) : value
 /** The value as people read it, with its unit. */
 export const valueWords = (key: Field, value: unknown) => literalValue(key, isToggle(key) ? isOn(value) : rounded(value))
-export const reading = (key: Field, value: unknown) => `${lispName(key)} ${valueWords(key, value)}`
+export const reading = (key: Field, value: unknown) => `${key} ${valueWords(key, value)}`
 /** Convert two-stop controls to their logical values. */
 export function asValue(key: Field, value: unknown): Value {
-  if (isToggle(key)) return isOn(value) || null
+  if (isToggle(key)) return isOn(value)
   return typeof value === 'number' || typeof value === 'string' ? value : null
 }
 /** The call that gives a setting this value, such as flow(18). */

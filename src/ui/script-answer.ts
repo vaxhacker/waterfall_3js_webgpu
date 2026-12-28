@@ -5,22 +5,21 @@ import { colorOf, type SceneColor } from '../sim/scene-colors'
 import type { Settings } from '../sim/settings'
 import './color-plane'
 import type { ColorPoint } from './color-plane'
-import type { Line } from './command-log'
 import type { SceneVisit } from './encascada/scene-visit'
 import { emit } from './events'
 import type { Field } from './fields'
 import './lfo-wave'
-import './lisp-panel'
-import type { LispPanel } from './lisp-panel'
-import type { StudioHost } from './lisp-studio'
-import { lispName, reading, settingCall } from './lisp-names'
-import type { Shown } from './lisp-shown'
-import { lfoParts, movedByLfo, wordingOf } from './lisp-things'
+import './script-panel'
+import type { ScriptPanel } from './script-panel'
+import type { StudioHost } from './script-studio'
+import { reading, settingCall } from './script-names'
+import type { Line, Shown } from './script-shown'
+import { lfoParts, movedByLfo, wordingOf } from './script-things'
 import './mix-strip'
 import { SettingFeed } from './setting-feed'
 import { moved } from './setting-row'
 import './setting-row'
-import styles from './styles/lisp-answer.css'
+import styles from './styles/script-answer.css'
 import './thumbnail'
 
 interface Surroundings {
@@ -37,7 +36,7 @@ interface Surroundings {
 export class AnswerFeed extends SettingFeed implements Surroundings {
   visit: object | undefined
   hostApp: StudioHost | undefined
-  readonly panels = new Map<number, LispPanel>()
+  readonly panels = new Map<number, ScriptPanel>()
   sceneName: string | undefined
   running = false
   readTime: (() => number) | undefined
@@ -53,14 +52,14 @@ type Subject<Kind extends Shown['kind']> = Extract<Shown, { kind: Kind }>
 /** Answers this close to what can be seen are ready before they come into view. */
 const margin = '240px'
 const sight = once(() => new IntersectionObserver((entries) => {
-  for (const { target, isIntersecting } of entries) (target as LispAnswer).look(isIntersecting)
+  for (const { target, isIntersecting } of entries) (target as ScriptAnswer).look(isIntersecting)
   // Inside a scrolled area only the second margin reaches past its edge.
 }, { rootMargin: margin, scrollMargin: margin } as IntersectionObserverInit))
 /** How tall an answer is with its controls. A window that opens again finds the
  * same answers, and they keep their places while they are away. */
 const heights = new WeakMap<Line, number>()
 const sizes = once(() => new ResizeObserver((entries) => {
-  for (const { target, borderBoxSize: [box] } of entries) (target as LispAnswer).measured(box?.blockSize ?? 0)
+  for (const { target, borderBoxSize: [box] } of entries) (target as ScriptAnswer).measured(box?.blockSize ?? 0)
 }))
 
 /** Lines of an answer as what they are about: the app's own controls for it.
@@ -71,7 +70,7 @@ const sizes = once(() => new ResizeObserver((entries) => {
  * @fires visit-scene the scene whose picture was pressed
  * @fires pick-line the call that makes it as it is now, for the prompt
  */
-export class LispAnswer extends LitElement {
+export class ScriptAnswer extends LitElement {
   static override styles = styles
   static override properties: PropertyDeclarations = {
     lines: { attribute: false }, feed: { attribute: false }, fresh: { type: Boolean }, awake: { state: true },
@@ -169,7 +168,7 @@ export class LispAnswer extends LitElement {
   private get base() {
     return this.feed.base ?? this.feed.settings!
   }
-  private setting(field: Field, scene: Settings, name = lispName(field), call = () => settingCall(field, this.base[field]), color?: SceneColor) {
+  private setting(field: Field, scene: Settings, name: string = field, call = () => settingCall(field, this.base[field]), color?: SceneColor) {
     return html`${this.name(name, call)}<div class="control">${color ? this.swatch(color, scene) : nothing}
       <setting-row inline .field=${field} .editVisit=${this.feed.visit} .settings=${scene} .pins=${this.feed.pins}></setting-row></div>`
   }
@@ -209,7 +208,7 @@ export class LispAnswer extends LitElement {
       }
       case 'lfo': return this.lfo(shown, scene)
       case 'channel': return this.strip(shown, scene)
-      case 'panel': return html`<lisp-panel .feed=${this.feed} .view=${shown}></lisp-panel>`
+      case 'panel': return html`<script-panel .feed=${this.feed} .view=${shown}></script-panel>`
       case 'scene': return this.scene(shown, line)
       default: return nothing
     }
@@ -223,7 +222,7 @@ export class LispAnswer extends LitElement {
       : html`<div style=${`height:${(first && heights.get(first)) ?? this.lines.length * 30}px`}></div>`}`
   }
 }
-customElements.define('lisp-answer', LispAnswer)
+customElements.define('script-answer', ScriptAnswer)
 
 function differs(shown: Shown, before: Settings, now: Settings) {
   switch (shown.kind) {

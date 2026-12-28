@@ -12,7 +12,7 @@ import { definitions } from './apps'
 import type { ColorPick } from './color-console'
 import { instrumentOwner } from './instrument-owner'
 import type { InstrumentView } from './instrument-view'
-import type { StudioHost } from './lisp-studio'
+import type { StudioHost } from './script-studio'
 import { sceneToken, type SceneOwner } from './loaded-scenes'
 import type { PlayTourAt } from './tours'
 
@@ -156,7 +156,7 @@ export class AppHost {
       : frame?.separate || material ? seen.frame() : seen.live
     const dye = frame && needs.includes('dye') ? sim.dye : undefined
     const live = frame?.live
-    return html`<instrument-view .deck=${lab.crossfader?.active} ?standalone=${!!frame} .lispHost=${listener} .app=${id}
+    return html`<instrument-view .deck=${lab.crossfader?.active} ?standalone=${!!frame} .scriptHost=${listener} .app=${id}
       .doused=${needs.includes('doused') && sim.quench.out}
       .owner=${seen && instrumentOwner(id, seen.owner)} .editVisit=${frame?.visit}
       .origin=${origin ? frame?.loaded : undefined}
@@ -164,7 +164,7 @@ export class AppHost {
       .audio=${lab.audio} .playing=${!sim.paused} .audible=${lab.audio.state === 'running'}
       .watchVideo=${error ? undefined : lab.watchVideo} .watchSky=${error ? undefined : lab.watchSky}
       .watchPool=${frame && needs.includes('watchPool') && !error ? lab.watchPool : undefined}
-      .readTime=${id === 'lfo' || id === 'px24' || (frame && id === 'lisp') ? this.readSignalTime : this.readSimTime}
+      .readTime=${id === 'lfo' || id === 'px24' || (frame && id === 'waterfallscript') ? this.readSignalTime : this.readSimTime}
       .readTransit=${this.readTransit} .readWasteTurn=${lab.readWasteTurn}
       .pathClock=${id === 'pathfinder' && frame ? lab.paths : undefined}
       .readTerrain=${this.readTerrain} .readLand=${this.readLand}
