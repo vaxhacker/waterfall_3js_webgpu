@@ -48,6 +48,9 @@ class HoleLens extends InsertPad {
     return (px: number, py: number) => {
       if (id !== this.track) return
       const patch: Partial<Settings> = {}
+      // Decay runs from 1 to 240 seconds over 48% of the pad width. Half that
+      // travel multiplies time by √240 ≈ 15.49. Using the displacement keeps the
+      // ratio independent of where the drag began.
       const tail = px === x ? startDecay : tenth(clamp(startDecay * Math.exp(span * (px - x) / (w * xTravel)), 1, 240))
       const amount = py === y ? startMix : Math.round(clamp(startMix + 100 * (y - py) / (h * yTravel), 0, 100))
       if (tail !== this.settings[decay]) patch[decay] = tail

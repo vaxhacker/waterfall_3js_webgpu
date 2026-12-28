@@ -109,6 +109,9 @@ export class SidechainFields extends LitElement {
   }
   private travel(quiet: number, peak: number, live: number) {
     const [, min, max] = controls[this.param]
+    // For a logarithmic dial, half travel is the geometric mean. Gate release
+    // spans 5 to 2000 ms, so 100 ms sits at 50%. Swapping quiet and peak changes
+    // the direction but leaves the highlighted interval in place.
     const position = (value: number) => 100 * (logarithmicDial(this.param)
       ? Math.log(value/min) / Math.log(max/min) : (value-min)/(max-min))
     const a = position(quiet), b = position(peak)
