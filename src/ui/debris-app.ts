@@ -7,6 +7,6 @@ export const debrisApp = defineApp({
   element: 'debris-studio',
   keys: Object.keys(debrisSettings.defaults),
   opaque: true,
-  needs: ['live', 'running', 'scene', 'readTransit', 'readTime', 'readDebris'],
+  needs: ['live', 'running', 'scene', 'readTransit', 'readTime', 'readTerrain', 'readDebris'],
   active: s => s.debrisRate ? s.debrisKind : '',
 })

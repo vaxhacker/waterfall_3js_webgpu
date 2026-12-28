@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { Vector3 } from 'three'
-import { m } from './gpu-commands.mjs'
+import { m, setup } from './gpu-commands.mjs'
 
 const pool = { ...m.defaults, wind: 0, ripple: 0, swell: 0, freeze: 0, fallDirection: 1, flow: 8, spray: 0,
   hardFloor: false, riverEnabled: false, debrisRate: 0, debrisOutlet: 'A + B', debrisSpread: 0 }
@@ -207,4 +207,158 @@ test('automatic releases follow the lower Multnomah landing and respect a manual
   assert.ok(Math.abs(sim.bodies[0].p.z - 2.65) < .01, 'crate reaches the lower pool')
   assert.ok(sim.dropDebris({ ...s, debrisOutlet: 'A' }))
   assert.equal(sim.bodies[1].p.z, s.debrisAZ)
+})
+
+const still = { ...pool, flow: 0, current: 0, debrisOutlet: 'A', debrisKind: 'Logs', debrisAX: 0, debrisAZ: 3.1 }
+
+test('the outlet readout predicts raised launches and ignores terrain in wrapped spaces', () => {
+  const terrain = m.prepare(m.defaults).terrain
+  const sample = (x, z, space = still.space) => {
+    const sim = new m.Simulation()
+    sim.terrain = terrain
+    const s = { ...still, debrisAX: x, debrisAZ: z, space }
+    const lift = m.outletLift(s, terrain, x, z, 0)
+    sim.dropDebris(s)
+    assert.equal(sim.bodies[0].p.y, .38 + lift)
+    for (let i = 0; i < 120 && !sim.rings[3]; ++i) sim.tick(s)
+    return { lift, time: sim.rings[2], size: sim.rings[3] }
+  }
+  const a = sample(-1.8, -.75), b = sample(1.8, -.75)
+  assert.equal(a.lift, 0)
+  assert.ok(a.size > 0 && b.lift > 1 && b.size > a.size && b.time > a.time)
+  assert.deepEqual(sample(1.8, 0), a)
+  for (const space of ['Klein bottle', 'Möbius strip']) assert.deepEqual(sample(1.8, -.75, space), a)
+  assert.equal(m.outletLift(still, terrain, 1.8, -.75, 1.5), 0)
+})
+
+test('a floating piece settles after entry and can still splash again from height', () => {
+  for (const debrisKind of m.debrisForms) {
+    const sim = new m.Simulation(), s = { ...still, ripple: 82, debrisKind, debrisSize: .12 }
+    sim.dropDebris(s)
+    run(sim, s, 2)
+    assert.ok(sim.rings[3] > 0, debrisKind)
+    const first = sim.wakeSnapshot()
+    run(sim, s, 8)
+    assert.deepEqual(sim.wakeSnapshot(), first, debrisKind)
+    sim.bodies[0].p.y = 1
+    run(sim, s, 1)
+    assert.notDeepEqual(sim.wakeSnapshot(), first, debrisKind)
+  }
+})
+
+test('stacked logs rest on their drafts and a fast vertical throw cannot tunnel', () => {
+  const sim = new m.Simulation()
+  sim.dropDebris(still)
+  run(sim, still, 2)
+  sim.dropDebris(still)
+  run(sim, still, 6)
+  const [a, b] = sim.bodies
+  const height = m.halfHeight(a, still) + m.halfHeight(b, still)
+  assert.ok(Math.abs(b.p.y - a.p.y - height) < .005)
+  a.p.set(0, 0, 0)
+  b.p.set(0, -1, 0)
+  a.v.set(0, 0, 0)
+  b.v.set(0, -2 / m.STEP, 0)
+  m.collide([a, b], 1, m.STEP, still)
+  assert.ok(b.p.y - a.p.y >= height && b.v.y > a.v.y)
+})
+
+test('paused bursts spread without losing or teleporting pieces', () => {
+  for (const debrisKind of [...m.debrisForms, 'Mixed']) {
+    const sim = new m.Simulation(), s = { ...still, debrisKind, debrisSize: .36, debrisLife: 3 }
+    sim.paused = true
+    for (let i = 0; i < 48; ++i) assert.ok(sim.dropDebris(s))
+    const start = sim.bodies.map(b => b.p.clone())
+    sim.paused = false
+    sim.tick(s)
+    assert.ok(sim.bodies.every((b, i) => start[i].distanceTo(b.p) < .15), debrisKind)
+    run(sim, s, 2.9)
+    assert.equal(pieces(sim).length, 48, debrisKind)
+    run(sim, s, .2)
+    assert.equal(pieces(sim).length, 0, debrisKind)
+  }
+})
+
+test('bank retention releases a log travelling away from either river edge', () => {
+  for (const side of [-1, 1]) {
+    const speed = (debrisCatch, direction) => {
+      const sim = new m.Simulation()
+      const s = { ...still, riverEnabled: true, riverWidth: 1, riverLinked: false, riverVelocity: 0,
+        debrisOutlet: 'Automatic', debrisSize: .15, debrisCatch }
+      sim.dropDebris(s)
+      const [log] = sim.bodies
+      log.p.copy(m.riverPoint(s, 4, side * .49))
+      log.v.set(side * direction, 0, 0)
+      sim.tick(s)
+      return side * log.v.x
+    }
+    assert.equal(speed(0, -1), speed(100, -1))
+    assert.ok(speed(100, 1) < speed(0, 1))
+  }
+})
+
+test('a saturated rain or hail frame still has room for a log impact', () => {
+  for (const weather of ['Rain', 'Hail']) {
+    const sim = new m.Simulation(), s = { ...still, weather, rain: 100, fallSpeed: 3 }
+    sim.dropDebris(s)
+    run(sim, s, 24 * m.STEP)
+    assert.equal(sim.impacts.length, m.MAX_IMPACTS)
+    assert.ok(sim.impacts.some(hit => !hit.weather && hit.x === 0 && hit.z === 3.1), weather)
+  }
+})
+
+test('a debris link without a checker resumes the same wakes and trajectory', async () => {
+  const sim = new m.Simulation(), s = { ...still, ripple: 100, debrisKind: 'Mixed' }
+  for (let i = 0; i < 6; ++i) sim.dropDebris(s)
+  run(sim, s, .4)
+  assert.ok(sim.wakeSnapshot())
+  const camera = new m.CameraRig(), next = new m.Simulation()
+  const url = await m.shareURL(m.sceneJSON(s, camera, sim, 0), m.playSite)
+  const { settings } = m.restoreScene(await m.readShare(new URL(url).hash), camera, next)
+  assert.deepEqual(next.wakeSnapshot(), sim.wakeSnapshot())
+  run(sim, s, 1)
+  run(next, settings, 1)
+  assert.deepEqual(next.bodies, sim.bodies)
+})
+
+test('a low gravity crown is still drawn after one second and retires at its shader lifetime', () => {
+  const { s, sim, rig, renderer, maps, output, device } = setup({ gravity: .5, crown: 1 })
+  try {
+    sim.rings.set([0, 3, 0, 1])
+    for (const time of [1.5, 2.2]) {
+      sim.time = time
+      device.log.draws.length = 0
+      renderer.render(output, rig, sim, s, 0)
+      assert.equal(device.log.draws.some(([name]) => name === 'crownVS'), time < 2)
+    }
+  } finally {
+    renderer.destroy()
+    output.destroy()
+    maps.destroy()
+  }
+})
+
+test('every debris form, hand drop and skipping profile travels over the brink into the pool', () => {
+  const s = { ...m.defaults, wind: 0, checkerBall: 0, riverEnabled: true, riverLinked: true,
+    debrisRate: 0, debrisSpread: 0, debrisOutlet: 'Automatic' }
+  const { terrain } = m.prepare(s)
+  const launch = (name, release) => {
+    const sim = new m.Simulation()
+    sim.terrain = terrain
+    release(sim, m.riverPoint(s, 4))
+    const body = name === 'Stick' ? sim.hearth.wood : sim.bodies[0]
+    let crossed = false
+    for (let i = 0; i < 6 / m.STEP && !sim.rings[3]; i++) {
+      sim.tick(s)
+      if (body.overBrink) crossed = true
+    }
+    assert.ok(crossed && sim.rings[3] > 0, name)
+    assert.ok(Number.isFinite(body.p.length() + body.v.length()), name)
+  }
+  for (const debrisKind of m.debrisForms)
+    launch(debrisKind, sim => sim.dropDebris({ ...s, debrisKind }))
+  for (const ball of m.dropObjects)
+    launch(ball, (sim, p) => ball === 'Stick' ? sim.hearth.release(s, p) : sim.float(p, { ...s, ball }))
+  for (const skipShape of m.stoneShapes)
+    launch(skipShape, (sim, p) => sim.skip(p, new Vector3(.12, 0, 1), { ...s, skipShape }))
 })

@@ -87,6 +87,8 @@ With **Hard floor** on, the waterline follows the actual inflow and drains. Clos
 
 **Automatic** releases upstream on the river or below the falls. Drag A on the current map to use a pool outlet. Drag B to alternate between both. Arrow keys move a point by a centimetre, or ten with Shift. Dots show the pieces inside the map. The count includes all pieces, up to 48. Ice, reverse falls and stopped flow suspend the feed.
 
+On a regular pool, tan cells show the banks. A and B report how far each bank raises the release above the pool level. The number on an outlet counts pieces underneath it. **Off map** counts pieces beyond the view. In **Cedar ravine**, stop the feed, choose **Logs**, **A + B** and **Size variation** 0%. Pause and release twice. Resume to watch the log at B roll off its ledge. Move **B along** from −0.75 m to 0.00 m to start both over water. Existing waves can still affect the next pair.
+
 Try **Storm surge** for a burst every 20 seconds. **Spring thaw** and **Autumn drift** follow the runoff year without changing the weather. **Log jam** increases bank retention. Raise density to waterlog the material or lower rebound so pieces settle at the edges. Size and material affect new releases. Drag, buoyancy, density, rebound, bank retention and lifetime also affect pieces already in the water. Scene files and shared links remember the pieces and the release clock.
 
 ### Raise the pool and drain it

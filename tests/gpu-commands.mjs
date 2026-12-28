@@ -116,6 +116,7 @@ const { outputFiles } = await build({
       'sim/settings',
       'sim/collections',
       'sim/dynamics',
+      'sim/stone',
       'sim/debris-design',
       'sim/debris',
       'sim/debris-presets',

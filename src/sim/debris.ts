@@ -1,10 +1,23 @@
 import { debrisForms, debrisMaterials, type DebrisForm } from './debris-design'
+import { riverFlow } from './discharge'
+import type { Terrain } from './terrain'
 import type { Settings } from './settings'
 
 export interface DebrisFeed {
   /** Fraction of the next piece already accrued and the last piece released. */
   fraction: number
   sequence: number
+}
+
+export function forwardFeed(s: Settings) {
+  return s.freeze < 99 && s.fallDirection > 0 && riverFlow(s) > 0
+}
+
+/** Extra lift at a pool outlet. Wrapped worlds ignore the collision raster. */
+export function outletLift(s: Settings, terrain: Terrain | undefined, x: number, z: number, level: number) {
+  if (!terrain || s.space === 'Klein bottle' || s.space === 'Möbius strip') return 0
+  const bed = terrain.at(x, z)
+  return bed > 0 ? Math.max(0, bed - level) : 0
 }
 
 const year = (s: Settings, time: number) => time / s.seasonLength % 1
