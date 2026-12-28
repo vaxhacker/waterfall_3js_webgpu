@@ -1,27 +1,17 @@
+import { crc32 } from '../crc32'
 import { brand } from '../brand'
 // PNG eXIf carries TIFF directly, without the JPEG APP1 preamble.
 // Store the portable ASCII JSON in IFD0 ImageDescription (0x010e).
 const encoder = new TextEncoder()
 const decoder = new TextDecoder()
 export const pngSignature = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10])
-// Animated files also checksum every compressed frame. Do the polynomial
-// division once per possible byte instead of eight iterations per pixel byte.
-const remainders = Uint32Array.from({ length: 256 }, (_, value) => {
-  for (let i = 0; i < 8; i++) value = (value >>> 1) ^ (value & 1 ? 0xedb88320 : 0)
-  return value
-})
-function crc(bytes: Uint8Array) {
-  let value = 0xffffffff
-  for (const byte of bytes) value = (value >>> 8) ^ remainders[(value ^ byte) & 255]!
-  return (value ^ 0xffffffff) >>> 0
-}
 export function pngChunk(type: string, data: Uint8Array) {
   const bytes = new Uint8Array(data.length + 12)
   const view = new DataView(bytes.buffer)
   view.setUint32(0, data.length)
   bytes.set(encoder.encode(type), 4)
   bytes.set(data, 8)
-  view.setUint32(bytes.length - 4, crc(bytes.subarray(4, -4)))
+  view.setUint32(bytes.length - 4, crc32(bytes.subarray(4, -4)))
   return bytes
 }
 function verify(bytes: Uint8Array) {
@@ -65,7 +55,7 @@ export async function sceneFromPNG(file: Blob) {
       end = i + size + 8
     if (end + 4 > bytes.length) break
     if (decoder.decode(bytes.subarray(i + 4, i + 8)) === 'eXIf' && size >= 26) {
-      if (crc(bytes.subarray(i + 4, end)) !== v.getUint32(end)) throw Error('Damaged scene metadata')
+      if (crc32(bytes.subarray(i + 4, end)) !== v.getUint32(end)) throw Error('Damaged scene metadata')
       const offset = i + 8
       if (v.getUint32(offset) !== 0x4d4d002a || v.getUint16(offset + 10) !== 270) break
       const start = offset + v.getUint32(offset + 18)

@@ -5,6 +5,9 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: { resolveDir: process.cwd(), contents: `
     export * from './src/controls/devices'
+    export { triggerReport } from './src/controls/dualsense'
+    export { sceneJSON, restoreScene } from './src/sim/config'
+    export { Simulation } from './src/sim/dynamics'
     export { controllerFrame } from './src/achievements/controller'
     export { Router, defaults as routes, validTarget, route, response } from './src/controls/bindings'
     export { ControlFrame, shifted } from './src/controls/control-frame'
@@ -17,6 +20,7 @@ const { outputFiles } = await build({
   loader: { '.bin': 'empty', '.wgsl': 'empty', '.webp': 'empty' },
 })
 const { Devices, Router, controllerFrame, navigate, CameraRig, defaults, controls, routes, validTarget, keySource,
+  triggerReport, sceneJSON, restoreScene, Simulation,
   ControlFrame, makeTarget, shifted, materializeFrame, route, response } =
   await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
 
@@ -84,6 +88,215 @@ test('nonstandard controls start unbound, learn without firing, and work after r
   assert.deepEqual(actions, ['next'])
 })
 
+test('raw Sony hat axes pitch in place after release and yield to learned controls', () => {
+  const d = new Devices(assert.fail)
+  const raw = { ...pad(0, 0, 0, ''), id:'DualSense', axes:[0,0,-1,0,0,-1,0,-1] }
+  const motion = new Map()
+  const read = y => {
+    raw.axes[7] = y
+    d.poll([raw])
+    d.advance(.05, defaults, motion)
+  }
+  read(-1)
+  assert.equal(d.level('pad:b12'), 0)
+  read(0)
+  read(-1)
+  assert.equal(motion.get('pitchUp'), 1)
+  read(0)
+  read(1)
+  assert.equal(motion.get('pitchDown'), 1)
+  read(0)
+  d.routes['raw:a7-'] = [route('rise')]
+  read(-1)
+  assert.equal(d.level('pad:b12'), 0)
+  assert.equal(motion.get('rise'), 1)
+})
+
+test('raw DualSense sticks arm after neutral and leave learned axes and unknown devices alone', () => {
+  for (const [axes, y, trigger] of [
+    [[0, 0, 0, 0], 3],
+    [[0, 0, 0, -1, -1, 0], 5, 4],
+    [[0, 0, -1, 0, 0, -1, 0, 0], 4, 5],
+  ]) {
+    const d = new Devices(assert.fail)
+    const raw = { ...pad(0, 0, 0, ''), id:'Wireless Controller (Vendor: 054c Product: 0ce6)', axes }
+    axes[y] = -1
+    d.poll([raw])
+    assert.equal(d.level('pad:a3-'), 0)
+    axes[y] = 0
+    d.poll([raw])
+    axes[y] = -1
+    d.poll([raw])
+    assert.equal(d.level('pad:a3-'), 1)
+    if (trigger) {
+      assert.equal(d.level('pad:b7'), 0)
+      axes[trigger] = 1
+      d.poll([raw])
+      assert.equal(d.level('pad:b7'), 1)
+    }
+    d.routes[`raw:a${y}-`] = [route('rise')]
+    d.poll([raw])
+    assert.equal(d.level('pad:a3-'), 0)
+    assert.equal(d.level(`raw:a${y}-`), 1)
+  }
+})
+
+test('DualSense resistance uses only trigger flags, ordered forces and the Bluetooth output checksum', () => {
+  const { report, data } = triggerReport(false, 0, 2, 6)
+  assert.equal(report, 2)
+  assert.equal(data.length, 47)
+  assert.equal(data[0], 12)
+  assert.ok(data.slice(1, 10).every(v => !v) && data.slice(32).every(v => !v))
+  for (const [at, peak] of [[10, 6], [21, 2]]) {
+    assert.deepEqual([...data.slice(at, at + 3)], [0x21, 252, 3])
+    const bits = new DataView(data.buffer).getUint32(at + 3, true)
+    const zones = Array.from({ length:8 }, (_, i) => 1 + ((bits >>> (3 * (i + 2))) & 7))
+    assert.equal(zones[0], 1)
+    assert.equal(zones.at(-1), peak)
+    assert.deepEqual(zones, [...zones].sort())
+  }
+  const bt = triggerReport(true, 18, 2, 6)
+  assert.equal(bt.report, 0x31)
+  assert.equal(bt.data.length, 77)
+  assert.deepEqual([...bt.data.slice(0, 2)], [0x20, 0x10])
+  assert.deepEqual(bt.data.slice(2, 49), data)
+  let crc = -1
+  for (const byte of [0xa2, 0x31, ...bt.data.slice(0, -4)]) {
+    crc ^= byte
+    for (let i = 0; i < 8; i++) crc = (crc >>> 1) ^ (crc & 1 ? 0xedb88320 : 0)
+  }
+  assert.equal(Buffer.from(bt.data).readUInt32LE(73), ~crc >>> 0)
+})
+
+function mockDualSense(t, id = 2) {
+  const hid = new EventTarget(), window = new EventTarget(), document = new EventTarget()
+  document.hasFocus = () => true
+  for (const [key, value] of Object.entries({ navigator:{ hid }, window, document })) {
+    const prior = Object.getOwnPropertyDescriptor(globalThis, key)
+    Object.defineProperty(globalThis, key, { configurable:true, value })
+    t.after(() => prior ? Object.defineProperty(globalThis, key, prior) : Reflect.deleteProperty(globalThis, key))
+  }
+  const writes = [], calls = []
+  const pad = {
+    vendorId:0x054c, productId:0x0ce6,
+    collections:[{ outputReports:[{ reportId:id }], children:[] }],
+    async open() { calls.push('open') },
+    async close() { calls.push('close') },
+    async sendReport(report, data) { writes.push({ report, data }) },
+  }
+  hid.requestDevice = async ({ filters }) => {
+    calls.push(filters.map(f => [f.vendorId, f.productId]))
+    return [pad]
+  }
+  const d = new Devices(assert.fail)
+  return { d, triggers:d.triggers, writes, calls, pad, hid, window, document }
+}
+const drained = () => new Promise(setImmediate)
+
+test('DualSense is opt-in, stiffens the zoom end stops, releases on blur, Test and disable', async t => {
+  const { d, triggers, writes, calls, window } = mockDualSense(t)
+  d.feedback(37, false)
+  d.feedback(10, false)
+  assert.deepEqual(calls, [])
+  await triggers.connect()
+  assert.deepEqual(calls, [[[0x054c, 0x0ce6], [0x054c, 0x0df2]], 'open'])
+  assert.equal(triggers.status, 'USB')
+  assert.deepEqual(writes, [triggerReport(false, 0, 4, 4)])
+  d.feedback(37, false)
+  d.feedback(37, false)
+  await drained()
+  assert.equal(writes.length, 2)
+  assert.deepEqual(writes.at(-1), triggerReport(false, 0, 6, 4))
+  triggers.setStrength(6)
+  d.feedback(.45, false)
+  await drained()
+  assert.deepEqual(writes.at(-1), triggerReport(false, 0, 6, 8))
+  window.dispatchEvent(new Event('blur'))
+  await drained()
+  assert.deepEqual([writes.at(-1).data[10], writes.at(-1).data[21]], [5, 5])
+  window.dispatchEvent(new Event('focus'))
+  await drained()
+  assert.deepEqual(writes.at(-1), triggerReport(false, 0, 6, 8))
+  d.testing = true
+  d.feedback(.45, false)
+  await drained()
+  assert.deepEqual(writes.at(-1), triggerReport(false, 0, 0, 0))
+  d.testing = false
+  d.routes['pad:b7'] = [route('rise')]
+  d.feedback(.45, false)
+  await drained()
+  assert.deepEqual(writes.at(-1), triggerReport(false, 0, 6, 6))
+  d.enabled = false
+  d.save()
+  await drained()
+  assert.equal(triggers.connected, false)
+  assert.deepEqual(writes.at(-1), triggerReport(false, 0, 0, 0))
+  assert.equal(calls.at(-1), 'close')
+})
+
+test('DualSense handles cancellation, a pending Bluetooth write during Off and disconnect', async t => {
+  const { triggers, pad, hid, calls, writes } = mockDualSense(t, 0x31)
+  const choose = hid.requestDevice
+  hid.requestDevice = async () => []
+  await triggers.connect()
+  assert.equal(triggers.connected, false)
+  assert.deepEqual(writes, [])
+  hid.requestDevice = choose
+  pad.productId = 0x0df2
+  await triggers.connect()
+  assert.deepEqual(writes[0], triggerReport(true, 0, 4, 4))
+  let finish
+  const send = pad.sendReport
+  pad.sendReport = async (...args) => {
+    void send(...args)
+    if (!finish) await new Promise(resolve => { finish = resolve })
+  }
+  triggers.setStrength(2)
+  triggers.setStrength(6)
+  const off = triggers.disconnect()
+  finish()
+  await off
+  assert.equal(writes.length, 3)
+  assert.deepEqual(writes.at(-1), triggerReport(true, 2, 0, 0))
+  await triggers.connect()
+  hid.dispatchEvent(Object.assign(new Event('disconnect'), { device:pad }))
+  await drained()
+  assert.equal(triggers.connected, false)
+  assert.equal(calls.at(-1), 'close')
+  assert.equal(writes.length, 4)
+})
+
+test('denied or lost WebHID access leaves normal gamepad input available', async t => {
+  const { d, triggers, pad:device, hid, calls } = mockDualSense(t)
+  const choose = hid.requestDevice
+  hid.requestDevice = async () => { throw new Error('Denied') }
+  await triggers.connect()
+  assert.equal(triggers.busy || triggers.connected, false)
+  assert.deepEqual(calls, [])
+  hid.requestDevice = choose
+  device.sendReport = async () => { throw new Error('Closed') }
+  await triggers.connect()
+  await drained()
+  assert.equal(triggers.busy || triggers.connected, false)
+  assert.equal(calls.at(-1), 'close')
+  d.poll([pad(0, 0, 0)])
+  d.poll([pad(0, 1, 0)])
+  assert.equal(d.level('pad:a0+'), 1)
+})
+
+test('disabling gamepads during the device chooser prevents a late connection', async t => {
+  const { d, triggers, pad, hid, calls } = mockDualSense(t)
+  let choose
+  hid.requestDevice = () => new Promise(resolve => { choose = resolve })
+  const opening = triggers.connect()
+  d.enabled = false
+  d.save()
+  choose([pad])
+  await opening
+  assert.deepEqual(calls, [])
+  assert.equal(triggers.busy || triggers.connected, false)
+})
+
 test('release follows the physical key even when the modifier changes', () => {
   const actions = [], d = new Devices(action => actions.push(action))
   for (const {target} of Object.values(routes).flat()) assert.ok(validTarget(target))
@@ -127,6 +340,40 @@ test('analog flight, orbit and zoom work on a held shot, keyboard and pad releas
   d.clear()
   d.advance(.1, defaults, motion)
   assert.equal(motion.size, 0)
+})
+
+test('D-pad pitch turns the lens in place, releases, saves and resets independently of orbit', () => {
+  const s = { ...defaults, intro:0, breath:0, path:'Manual', diveEnabled:false, smoothing:0 }
+  const sim = new Simulation(), rig = new CameraRig(), motion = new Map(), d = new Devices(assert.fail)
+  const gamepad = { ...pad(0, 0, 0), buttons:Array.from({ length:17 }, () => ({ value:0 })) }
+  const frame = button => {
+    for (const [i, b] of gamepad.buttons.entries()) b.value = Number(i === button)
+    d.poll([gamepad])
+    d.advance(.1, s, motion)
+    navigate(rig, .1, s, motion, true)
+    rig.update(1, 55, 0, s)
+    return rig.camera.getWorldDirection(rig.target.clone()).y
+  }
+  const start = frame(), position = rig.camera.position.clone(), orbit = rig.pitch
+  const old = sceneJSON(s, rig, sim, 0)
+  assert.equal(JSON.parse(old).camera.lookPitch, undefined)
+  const up = frame(12)
+  assert.ok(up > start)
+  assert.equal(frame(), up)
+  assert.equal(rig.fork().lookPitch, rig.lookPitch)
+  const saved = sceneJSON(s, rig, sim, 0)
+  frame(13)
+  assert.ok(frame(13) < start)
+  assert.ok(rig.camera.position.distanceTo(position) < 1e-8)
+  assert.equal(rig.pitch, orbit)
+  restoreScene(saved, rig, sim)
+  assert.equal(frame(), up)
+  restoreScene(old, rig, sim)
+  assert.equal(frame(), start)
+  rig.lookBy(9)
+  assert.equal(rig.lookPitch, Math.PI / 2)
+  rig.frame(s)
+  assert.equal(rig.lookPitch, 0)
 })
 
 test('full analog flight matches the original keyboard rig through close-ups, boosts and settling', () => {
@@ -288,6 +535,23 @@ test('a stored layout validates every route before replacing the defaults', t =>
   assert.equal(restored.apps.lookup('timeline', 'key:h'), 'next')
   assert.equal(restored.deadZone, .31)
   assert.equal(restored.enabled, false)
+  const old = JSON.parse(stored)
+  delete old.pitchLayout
+  delete old.routes['pad:b12']
+  delete old.routes['pad:b13']
+  stored = JSON.stringify(old)
+  restored.restore()
+  assert.equal(restored.routes['pad:b12'][0].target, 'pitchUp')
+  assert.equal(restored.routes['pad:b13'][0].target, 'pitchDown')
+  restored.bind('pad:b12', [])
+  restored.bind('pad:b13', [])
+  restored.restore()
+  assert.equal(restored.routes['pad:b12'], undefined)
+  old.routes['pad:b13'] = [route('pause')]
+  stored = JSON.stringify(old)
+  restored.restore()
+  assert.equal(restored.routes['pad:b12'], undefined)
+  assert.equal(restored.routes['pad:b13'][0].target, 'pause')
   stored = undefined
   legacy = JSON.stringify({routes:{'key:r':'home', 'pad:b7':'-mist'}, deadZone:.23})
   const migrated = new Devices(() => assert.fail())

@@ -69,6 +69,7 @@ export class ClipRecorder extends LitElement {
   get busy() {
     return this.recording || !!this.renderRoot?.querySelector('dialog[open]')
   }
+  get capturing() { return this.recording }
   open(lab: Lab, canvas: HTMLCanvasElement) {
     if (this.recording) {
       this.stop()

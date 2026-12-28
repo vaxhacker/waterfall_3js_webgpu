@@ -86,6 +86,32 @@ export async function checkBindingOwners(app, page) {
   assert.equal(await app.evaluate(el => el.devices.monitor), undefined)
 }
 
+// Settings can be inspected and edited without opening a device prompt.
+export async function checkSensePanel(ui) {
+  const tab = name => ui.getByRole('button', { name, exact:true })
+  const triggers = ui.getByRole('combobox', { name:'Triggers', exact:true })
+  await tab('DualSense').click()
+  await tab('Connect DualSense').waitFor()
+  assert.equal(await triggers.inputValue(), 'Default')
+  await triggers.selectOption('Photo')
+  await ui.getByText(/Half-press R2/).waitFor()
+  await tab('Gamepad').click()
+  await tab('DualSense').click()
+  assert.equal(await triggers.inputValue(), 'Photo')
+  assert.ok(await ui.locator('.sense, .sense-grid, .sense .connection, .sense .take').evaluateAll(
+    nodes => nodes.length > 0 && nodes.every(node => node.scrollWidth <= node.clientWidth + 1)))
+  assert.ok(await ui.locator('.sense label:has(input[type=range])').evaluateAll(
+    labels => labels.length === 2 && labels.every(label => {
+      const text = document.createRange()
+      const caption = [...label.childNodes].find(node => node.nodeType === Node.TEXT_NODE && node.textContent.trim())
+      if (!caption) return false
+      text.selectNodeContents(caption)
+      return text.getClientRects().length === 1
+    })), 'each slider caption fits on one line')
+  await triggers.selectOption('Default')
+  await tab('Gamepad').click()
+}
+
 export async function checkBindings(app, page) {
   await app.evaluate(el => {
     el.canvas = el.shadowRoot.querySelector('canvas')
@@ -478,7 +504,7 @@ export async function checkBindings(app, page) {
   await click('Reset')
   await click('Restore defaults')
   await ui.getByText('Saved in this browser', { exact: true }).waitFor()
-  await click('Gamepad')
+  await checkSensePanel(ui)
   const enable = ui.getByRole('checkbox', {name:'Enable gamepads'})
   await enable.uncheck()
   assert.deepEqual((await sample({},[1])).motion, {})

@@ -10,6 +10,57 @@ If a gamepad is missing, check **Enable gamepads** and try the simulator directl
 
 After connecting or returning to the tab, center each held stick before steering. Rolling it into a different direction keeps the whole stick disarmed until it returns to the dead zone. Other controls stay available.
 
+## Pitch and orbit
+
+Hold **D-pad up** or **D-pad down** to tilt the main camera in place. Release to keep the angle. **B / Circle** resets the shot. The right stick still orbits the falls. To put pitch on a stick, assign **Pitch up** and **Pitch down** to its two vertical directions in **Gamepad**. A custom D-pad layout keeps its assignments.
+
+In [PATHFINDER](PATHFINDER.md#pilot-controls), the right stick looks up and down and the D-pad controls zoom. If a DualSense appears with numbered axes, release the triggers and center both sticks so the app can recognize their layout. For an unrecognized layout, use **Learn** for each direction.
+
+## DualSense
+
+Choose **DualSense → Connect DualSense** in KEYBINDINGZ. Pick your DualSense or DualSense Edge in the [WebHID](https://developer.chrome.com/docs/capabilities/hid) prompt. Start with a USB data cable on desktop Chrome. Bluetooth also works with full input and output reports. Release both triggers and lift your fingers from the touchpad. Hold the controller still and level, then choose **Center gyro**.
+
+Your choices stay in this browser. Reconnect after reloading. Stick, button and D-pad controls work independently of WebHID. **Test**, **Learn** and leaving the tab suspend motion and feedback. **Disconnect DualSense**, disabling gamepads or resetting the layout releases the triggers, vibration and light bar.
+
+### Aim and touch
+
+Turn on **Gyro aim** to look up and down, turn and roll. **Sensitivity** scales motion, banking and tilt effects. In PATHFINDER, **Tilt to bank** lets you hold the controller at an angle to keep banking. Leave Gyro aim off to use tilt for effects alone.
+
+| Touchpad | Gesture |
+| --- | --- |
+| Camera | Drag to pan or spread two fingers to zoom. In flight, drag to strafe and climb. |
+| Water | Tap the visible pool for a ripple or trace a trail. Drag to steer the stream while pouring. |
+| Effects | Move right to open the filter and up to add echo. Lift to release both controls. |
+| Off | Ignore touch input. |
+
+### Triggers and feedback
+
+| Triggers | Action |
+| --- | --- |
+| Default | Follow the Gamepad layout. With the factory bindings, L2 zooms out and R2 zooms in. Resistance increases near the zoom limits. |
+| Photo | Half-press R2 to hold a shot. Release to cancel or pull through the stop to save one Quick PNG. Release before the next shot. |
+| Pour | Pull R2 to start a stream. Half travel uses the scene’s flow and speed. Pull farther to add pressure and resistance. |
+| Tools | Press L2 or R2 through the stop to select the previous or next tool. |
+| Speed | Hold L2 to slow movement or R2 to boost. |
+
+PATHFINDER keeps its pilot trigger bindings during flight. Choose **Light**, **Medium**, **Firm** or **Off** for resistance. The triggers respond to opposing currents near water and stiffen near the pool bed or the surface during a dive. **Vibration** sets the strength of stone impacts and spray near the falling water. Turn on **Pulse on the beat** for a rhythmic pulse from the mixer or the simulation clock.
+
+The **Scene light bar** follows the most common color in a small sample of the picture. It changes to amber while loading, green briefly when ready, and red when recording. Lightning can flash it white when reduced motion is off. Turn the light bar off independently of vibration.
+
+### USB haptics
+
+Standard vibration works through the controller connection. For finer feedback, connect by USB, choose **Enable USB haptics** and select the controller’s audio output if asked. This experimental mode needs a browser that can direct Web Audio to a specific device and a controller output with exactly four channels. Some systems expose only a stereo device or hide its name. In that case, or over Bluetooth, keep using standard vibration.
+
+The controller receives separate short pulses for stone strikes, spray and beats on [channels 3 and 4](https://github.com/libsdl-org/SDL/issues/9197). The other two channels stay silent on this output. Your mix and recordings stay on their existing paths. **Vibration** controls the strength. **Stop USB haptics** returns to standard vibration. Reconnect and opt in again after a reload or disconnect.
+
+### Effects and recording
+
+Set **Gyro effect** to Filter, Distortion or Reverb and tilt right to increase the effect. Reverb uses the mixer’s Return B. Enable the sound and send audio to that return to hear it. Center the controller to release the effect.
+
+Choose **Record**, perform an effect or move a Hold control, then choose **Stop**. **Play** repeats it once. A live gesture takes priority on the same dial. A take lasts up to 60 seconds and stays in memory until replaced, cleared, reset or reloaded. It excludes master volume. Use [PATHFINDER](PATHFINDER.md#pilot-controls) to record the camera.
+
+With sound on, **Choose speaker** routes the existing mix to an available [audio output](https://developer.chrome.com/blog/audiocontext-setsinkid). The controller must appear as an audio device. If the browser cannot switch outputs, try your operating system’s sound settings. **System default** restores normal playback. Speaker routing is separate from WebHID and never requests microphone access.
+
 ## Try the mirror
 
 The green LCD strip shows the selected input’s name, percentage and travel. The rows beside it belong to that input. Selecting **A** shows the pause threshold. Selecting **R3** brings back three independent slider routes. Selecting a different input leaves the routes you just viewed intact.
@@ -89,6 +140,7 @@ Choose **All routes** to filter the current layout by input or destination. Sele
 | B / Circle | Reset the camera |
 | X / Square | Freeze and orbit |
 | Y / Triangle | Hide or show the controls |
+| D-pad up / down | Pitch up / down in place |
 | D-pad left / right | Previous / next scene |
 | Start | Open KEYBINDINGZ |
 
