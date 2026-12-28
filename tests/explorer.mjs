@@ -1345,7 +1345,7 @@ async function panelControls(page) {
     localStorage.setItem('cascade.recentSettings.v1', JSON.stringify({keys:['flow']}))
     const scene = { ...model.preset(0), explorerFolders: [
       { id:'water', name:'Water study', parent:'', note:'', links:[{key:'flow'},{key:'lip', alias:'Crest width'},{key:'riverEnabled'},{key:'look'},{key:'rocks'},
-        {key:'terrainSeed'}, {key:'audioNightBank'}, {key:'audioSpiritHold'}] },
+        {key:'terrainSeed'}, {key:'audioNightBank'}, {key:'audioSpiritHold'}, {key:'audioSongType'}] },
       { id:'light', name:'Light', parent:'', note:'', links:[{key:'bloom'},{key:'exposure'}] }
     ] }
     const el = explore(scene,scene,'Hidden Sanctuary',900)
@@ -1383,7 +1383,7 @@ async function panelControls(page) {
   const shared = async parent => {
     assert.equal(await parent.locator('setting-jump, control-path, .link').count(), 0)
     assert.equal(await parent.locator('setting-row flow-slider').count(), 2)
-    assert.equal(await parent.locator('setting-row flow-select').count(), 2)
+    assert.equal(await parent.locator('setting-row flow-select').count(), 3)
     assert.equal(await parent.getByRole('textbox').count(), 1)
     await parent.getByRole('textbox', {name:'Terrain seed', exact:true}).waitFor()
     await parent.getByRole('slider', {name:'Crest width', exact:true}).waitFor()
@@ -1397,6 +1397,9 @@ async function panelControls(page) {
   const bank = list.getByRole('combobox', {name:/Night glass bank/i})
   await bank.selectOption({label:'Marsh radio'})
   assert.equal(await x.evaluate(el => el.base.audioNightBank), 1)
+  const phrase = list.getByRole('combobox', {name:'Bird phrase'})
+  await phrase.selectOption({label:'Keel-billed Toucan'})
+  assert.equal(await x.evaluate(el => el.base.audioSongType), 6)
   const hold = list.locator('button[data-setting="audioSpiritHold"]')
   const prior = await x.evaluate(el => el.base.audioSpiritHold)
   await hold.click()
@@ -1445,6 +1448,7 @@ async function panelControls(page) {
   const flow = input(panel)
   await shared(panel.locator('setting-list'))
   assert.equal(await panel.getByRole('combobox', {name:/Night glass bank/i}).inputValue(), '1')
+  assert.equal(await panel.getByRole('combobox', {name:'Bird phrase'}).inputValue(), '6')
   assert.equal(await panel.getByRole('textbox', {name:'Terrain seed'}).inputValue(), '173')
   await readout(panel).click()
   await flow.fill('1000')

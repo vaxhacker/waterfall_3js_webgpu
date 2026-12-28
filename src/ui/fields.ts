@@ -33,7 +33,7 @@ import { LitElement, html, nothing, type TemplateResult, type PropertyDeclaratio
 import { advice } from './advice'
 import { displayValue } from './parameter-help'
 import { controls, defaults, palette, themes, type Parameter, type Settings } from '../sim/settings'
-import { assignable, channels } from '../sim/modulation'
+import { assignable } from '../sim/modulation'
 import { onlyMovesWithScene } from '../sim/slides'
 import { icon, type Icon } from './icons'
 
@@ -149,7 +149,6 @@ export class FlowSlider extends ParameterRoutes {
       emit(this, 'tune', { [this.param]: tuned })
     }
     const mappable = assignable(this.param) && (!this.direct || !!this.mask)
-    const mapped = [...channels, 'Sidechain'].filter((_, i) => this.mask & (1 << i)).join(', ')
     const { dress } = this
     const drawn = !!dress && isKnob(dress.control)
     const turning = this.rotary || drawn
@@ -199,27 +198,7 @@ export class FlowSlider extends ParameterRoutes {
         <label part="label" data-tip=${description} for="v"><span>${this.caption ?? label}</span>${
           dress?.label === 'Masking tape' ? html`<tape-label .text=${label} .seed=${dress.seed}></tape-label>` : nothing}</label>
         <precise-value .scene=${this.scene} part="value" ?inert=${!!this.idleHint} .param=${this.param} .value=${value} .text=${display} .live=${live} .count=${count} .label=${label}></precise-value>
-        ${
-          !mappable || this.rotary
-            ? nothing
-            : !this.compact
-              ? routing
-              : html`<button
-                  class=${mapped ? 'map active' : 'map'}
-                  aria-label=${'Map LFO · ' + label}
-                  aria-expanded=${!!this.mapping}
-                  aria-description=${
-                    (mapped ? 'Mapped to ' + mapped + '. ' : '') +
-                    'Choose A–D for an oscillator. Drag a connected letter for amount or click to edit. SC shows the source, amount and range here.'
-                  }
-                  @click=${() => {
-                    this.mapping = !this.mapping
-                    this.editing = 0
-                  }}
-                >
-                  ${icon('math', 17)}
-                </button>`
-        }
+        ${!mappable || this.rotary ? nothing : this.compact ? this.mapButton(label) : routing}
         <slot></slot>
       </div>
       ${this.rotary ? html`<div class="rotor" part="knob" style=${'--turn:' + pct * 270 + 'deg'}>
@@ -283,8 +262,8 @@ export class FlowSelect extends LitElement {
       </div>
       <div class="input" part="input" data-tip=${advice[this.field]}>
         ${this.swatches ? html`<span aria-hidden="true" class="liquid-drop" style=${this.swatches[String(value)]}></span>` : nothing}
-        ${typeof value === 'number'
-          ? indexedSelect(select, this.options, Math.round(value), choose)
+        ${typeof value === 'number' && !isChoice(field)
+          ? indexedSelect(select, this.options, Math.round(value), choose, controls[field][1])
           : selectField({ ...select, swatches: !!this.swatches, themes: field === 'theme' }, this.choices(), choose)}${icon('down', 16)}
       </div>`
   }
@@ -414,15 +393,17 @@ export abstract class SettingsPanel extends LitElement {
     const dials = this.dialValues
     const now = dials[key]
     const saved = dials === this.settings ? this.writtenDials[key] : now
+    const moved = live ?? (now !== saved ? now : undefined)
+    const compact = this.compactSliders ?? !!this.pins
     if (editor.kind === 'steps') return html`<div class="toggle-row">
       <span class="field-name">${label}</span>${this.routing(key, label)}</div>
       <gate-steps .field=${key} .label=${label} .value=${saved}></gate-steps>`
-    if (editor.kind === 'number') return html`<div class="number-entry" data-setting=${key} data-tip=${idleHint ?? advice[key]}>
+    if (editor.kind === 'number') return html`<div class="number-entry" ?data-rotary=${rotary} data-setting=${key} data-tip=${idleHint ?? advice[key]}>
       <span class="field-name">${label}</span>
       <precise-value entry tabindex="-1" .scene=${this.sliderVisit} ?inert=${!!idleHint} .param=${key} .label=${label}
         .value=${saved} .text=${displayValue(key, saved)}
-        .live=${now === saved ? undefined : displayValue(key, now)}></precise-value>
-      ${action}${this.routing(key, label)}
+        .live=${moved === undefined ? undefined : displayValue(key, moved)}></precise-value>
+      ${action}${this.routing(key, label, !rotary && compact)}
     </div>`
     return html`<flow-slider
       .scene=${this.sliderVisit}
@@ -432,20 +413,20 @@ export abstract class SettingsPanel extends LitElement {
       .rotary=${rotary}
       .idleHint=${idleHint}
       .direct=${this.directEdits}
-      .compact=${rotary || (this.compactSliders ?? !!this.pins)}
+      .compact=${rotary || compact}
       .mask=${this.settings.routes[key] ?? 0}
       .amounts=${this.settings.routeAmounts?.[key]}
       .ranges=${this.settings.routeRanges?.[key]}
       .sources=${this.settings}
       .value=${saved}
-      .live=${live ?? (now !== saved ? now : undefined)}
+      .live=${moved}
       >${action}${this.pin(key, label)}</flow-slider
     >`
   }
 
-  protected routing(key: Parameter, label = controls[key][0]) {
+  protected routing(key: Parameter, label = controls[key][0], compact = false) {
     if (this.directEdits && !this.settings.routes[key]) return this.pin(key, label)
-    return html`<parameter-routes .scene=${this.sliderVisit} .param=${key} .label=${label} .sources=${this.settings}
+    return html`<parameter-routes .compact=${compact} .scene=${this.sliderVisit} .param=${key} .label=${label} .sources=${this.settings}
       .mask=${this.settings.routes[key] ?? 0} .amounts=${this.settings.routeAmounts?.[key]}
       .ranges=${this.settings.routeRanges?.[key]}>${this.pin(key,label)}</parameter-routes>`
   }
@@ -458,7 +439,7 @@ export abstract class SettingsPanel extends LitElement {
     return html`<div class="device-choice">
       <label data-tip=${idle ?? advice[key]}>${label}
         ${indexedSelect({ label, hint: idle ?? advice[key], setting: key }, editor.options, selected,
-          value => this.tune({ [key]: value }))}
+          value => this.tune({ [key]: value }), controls[key][1])}
       </label>
       ${this.routing(key, label)}
     </div>`

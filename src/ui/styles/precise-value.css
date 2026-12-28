@@ -33,7 +33,9 @@ input {
   color: var(--desk-field-ink, var(--aqua));
   border-color: var(--aqua);
 }
+:host([entry]) { max-width: 100%; }
 :host([entry]) input {
+  max-width: 100%;
   min-height: 30px;
   font-size: var(--ui-label, 13px);
 }

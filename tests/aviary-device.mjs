@@ -137,7 +137,11 @@ export async function checkAviary(page) {
       assert.ok(mappings === 5 && pin, key)
       const before = await value(key)
       if (key === 'audioSongType') await phrase.selectOption({ label: 'Canopy trill' })
-      else await slider(label).press('ArrowRight')
+      else if (key === 'audioNatureSeed') {
+        const seed = host.getByRole('textbox', { name: label, exact: true })
+        await seed.fill(String(before + 1))
+        await seed.press('Enter')
+      } else await slider(label).press('ArrowRight')
       assert.ok(await value(key) > before, label)
       assert.deepEqual(await host.evaluate(el => Object.keys(el.writes.at(-1))), [key])
     }
@@ -285,7 +289,7 @@ export async function checkAviary(page) {
             el.settings = { ...el.settings, audioSongType: 4, audioSongPan: -100, audioSongPitch: -18, audioSongGap: 45,
               birds: level ? 32 : 0, audioMacaw: level, audioMacawChance: level, audioBirdsong: level, audioCalls: level }
             await el.updateComplete
-            const targets = [el, ...el.shadowRoot.querySelectorAll('.case,header,.banks,.voices,.phrase,.knobs,h3,preset-picker,flow-slider')]
+            const targets = [el, ...el.shadowRoot.querySelectorAll('.case,header,.banks,.voices,.phrase,.knobs,h3,preset-picker,flow-slider,.number-entry')]
             for (const t of targets) {
               if (t.scrollWidth > t.clientWidth + 1) bad.push([theme, width, t.className || t.param || t.localName, t.scrollWidth, t.clientWidth])
             }

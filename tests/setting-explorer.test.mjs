@@ -65,9 +65,10 @@ test('every generic editor follows its parameter, including numeric choices and 
     assert.equal(editor.key, key)
     const [, min, max, step] = controls[key]
     if (editor.kind === 'indexed') {
-      assert.deepEqual([min, max, step], [0, editor.options.length - 1, 1], key)
+      assert.deepEqual([max - min + 1, step], [editor.options.length, 1], key)
       assert.ok(editor.options.every(name => typeof name === 'string' && name.trim()), key)
-      assert.equal(displayValue(key, max), editor.options[max], key)
+      assert.equal(displayValue(key, min), editor.options[0], key)
+      assert.equal(displayValue(key, max), editor.options.at(-1), key)
     } else if (editor.kind === 'steps') {
       assert.deepEqual([min, max, step], [0, 65535, 1], key)
       assert.equal(displayValue(key, 3), '2 of 16 steps')
@@ -88,6 +89,7 @@ test('every generic editor follows its parameter, including numeric choices and 
   assert.equal(settingEditor('terrainSeed').kind, 'number')
   assert.equal(settingEditor('audioNightBank').kind, 'indexed')
   assert.equal(displayValue('audioNightBank', 1), 'Marsh radio')
+  assert.equal(displayValue('audioSongType', 6), 'Keel-billed Toucan')
   for (const track of m.channelIds) {
     assert.equal(settingEditor(m.deviceKeys(track).audioFlightPattern).kind, 'steps')
     for (const key of ['audioConverterClock', 'audioEqAType', 'audioGlueLookahead']) {

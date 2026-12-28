@@ -166,7 +166,7 @@ export function displayValue(key: Field, value: unknown) {
   if (key === 'mushroomPatches') return value ? 'Custom' : 'Automatic'
   if (key === 'xmasTrees') return treeCount(value)
   const editor = settingEditor(key)
-  if (editor.kind === 'indexed') return editor.options[Math.round(Number(value))] ?? String(value)
+  if (editor.kind === 'indexed') return editor.options[Math.round(Number(value)) - controls[editor.key][1]] ?? String(value)
   if (editor.kind === 'steps') return Math.round(Number(value)).toString(2).replaceAll('0', '').length + ' of 16 steps'
   if (editor.kind === 'switch') return Number(value) >= 0.5 ? 'on' : 'off'
   if (editor.kind !== 'slider' && editor.kind !== 'number') return String(value)

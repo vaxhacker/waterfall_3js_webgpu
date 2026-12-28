@@ -168,7 +168,9 @@ export async function checkSynth(page) {
     await input.press(key)
   }
   try {
-    assert.equal(await panel.getByRole('slider').count(), 16)
+    assert.equal(await panel.getByRole('slider').count(), 15)
+    const seed = panel.getByRole('textbox', { name: 'Seed', exact: true })
+    assert.equal(await seed.inputValue(), String(await read('Seed')))
     assert.equal(await panel.getByRole('combobox').count(), 2)
     assert.equal(await panel.evaluate(el => el.writes.length), 0)
     assert.match(await status.innerText(), /off or paused/)
@@ -226,10 +228,12 @@ export async function checkSynth(page) {
     await edit('Synth level', 31)
     await cursor.waitFor({ state: 'visible' })
     assert.equal(await cursor.evaluate(el => el.style.left), '40.625%')
-    await edit('Seed', 893, 'Escape')
+    await seed.fill('893')
+    await seed.press('Escape')
     assert.equal(await read('Seed'), 23)
-    await edit('Seed', 73)
-    await dial('Seed').press('ArrowRight')
+    assert.equal(await seed.inputValue(), '23')
+    await seed.fill('74')
+    await seed.press('Enter')
     assert.equal(await read('Seed'), 74)
     await dial('Accents').press('End')
     await dial('Slides').press('Home')
@@ -306,17 +310,18 @@ export async function checkSynth(page) {
       el.style.width = '360px'
     })
     await button('Map LFO · Seed').click()
-    assert.ok(await panel.evaluate(el => [...el.shadowRoot.querySelectorAll('flow-slider')].every(slider =>
+    assert.ok(await panel.evaluate(el => [...el.shadowRoot.querySelectorAll('flow-slider, .number-entry')].every(slider =>
       slider.scrollWidth <= slider.clientWidth + 1)))
     await button('Map LFO · Seed').click()
-    const seed = dial('Seed')
     if (await page.evaluate(() => navigator.maxTouchPoints > 0)) await seed.tap()
     else await seed.click()
-    assert.notEqual(await read('Seed'), 23)
+    await page.keyboard.type('137')
+    await seed.press('Enter')
+    assert.equal(await read('Seed'), 137)
     const issues = await panel.evaluate(async el => {
       const list = []
       const reads = el.reads
-      const nodes = el.shadowRoot.querySelectorAll('header,.shell,.scope,.lamps,.rack,.bank,.wave,.wave-source,flow-slider,preset-picker,.device-choice')
+      const nodes = el.shadowRoot.querySelectorAll('header,.shell,.scope,.lamps,.rack,.bank,.wave,.wave-source,flow-slider,.number-entry,preset-picker,.device-choice')
       for (const theme of ['Lagoon', 'Windows 3.11', 'Amiga Workbench']) {
         el.theme(theme)
         for (const width of [940, 900, 850, 820, 750, 650, 615, 530, 430, 390, 330, 270, 245]) {

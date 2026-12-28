@@ -33,6 +33,7 @@ import { rackVoices, rackWires } from '../sim/video-rack'
 import { worldEditions, worldFinishes } from '../sim/vr-world'
 import { wf33Paths, wf33Sounds } from '../sim/wf33-design'
 import { wfSounds } from '../sim/wf2080-design'
+import { birdRecordings, songNames } from '../sim/wildlife'
 
 /** Numeric codes use their device's option order. An insert on any track
  * inherits the definition of the device port it was made from. */
@@ -47,6 +48,7 @@ const names: Partial<Record<Port, readonly string[]>> = {
   ...placementOptions,
   rackVoice: rackVoices.map(([name]) => name),
   rackWire: rackWires.map(([name]) => name),
+  audioSongType: [...songNames, ...birdRecordings.map(({ name }) => name)],
   audioNightBank: ['Original', 'Marsh radio'],
   audioFieldRigListen: ['Mix', ...stands.map(n => 'Mic ' + n)],
   audioFieldRigSpace: micSpaces,
