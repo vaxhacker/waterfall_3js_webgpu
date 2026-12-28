@@ -158,8 +158,13 @@ class CarrierScope extends ScenePart {
     const { audioCarrierOffset: offset, audioCarrierHz: target, audioCarrierGlide: glide } = this.pair
     // Echo the source's pitch smoothing on visible edits. Reopening the
     // window starts at the current target, without simulating a new attack.
+    // Each update multiplies the remaining pitch error by exp(−4.6 dt/glide). The
+    // factors multiply across frames. After one glide time exp(−4.6) ≈ .01005
+    // remains, since ln(100) ≈ 4.605.
     this.pitch = dt && glide ? target + (this.pitch - target) * Math.exp(-dt * 4.6 / glide) : target
     // Keep fast detunings legible without high-rate flashes.
+    // An 8 Hz difference still reads as a 125 ms beat. Only the animation slows to
+    // a 500 ms period.
     this.beat = offset ? (this.beat + dt * Math.min(2, offset)) % 1 : 0
     this.sweep = (this.sweep + dt / this.pair.audioCarrierCycle) % 1
     this.requestUpdate()
