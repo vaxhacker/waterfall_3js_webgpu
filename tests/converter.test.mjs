@@ -205,3 +205,98 @@ test('An unavailable worklet or zero mix preserves the permanent wire without re
   stage.close()
   assert.equal(wire, undefined)
 })
+
+
+const wide = { ...clean, audioConverterBank: 1 }
+test('Wide clock spans 44 Hz to 44.1 kHz with fractional timing, no silent-channel noise or block dependence', () => {
+  for (const hz of [44, 150, 9800, 11025, 44100]) {
+    const s = { ...wide, audioConverterWideHz: hz, audioConverterNoise: 1, audioConverterDither: 95,
+      audioConverterJitter: 100, audioConverterQuantizer: 2, audioConverterBits: 7 }
+    const x = wave(48000, 1111), zero = new Float32Array(48000)
+    const dsp = kernel(48000)
+    const full = render(dsp, s, x, zero)
+    assert.equal(dsp.ticks, hz)
+    assert.equal(peak(full[1]), 0)
+    const parts = kernel(48000)
+    for (let j = 0; j < x.length; j += 137) {
+      const out = render(parts, s, x.subarray(j, j + 137), zero.subarray(j, j + 137))
+      assert.deepEqual(out[0], full[0].subarray(j, j + 137))
+      assert.equal(peak(out[1]), 0)
+    }
+  }
+})
+
+test('Wide capture and playback filters independently admit aliases and images at four host rates', () => {
+  for (const fs of rates) {
+    const read = (hz, binHz, opts) => bin(render(kernel(fs), { ...wide, ...opts }, wave(fs, hz))[0], binHz)
+    const alias = read(8000, 4000, { audioConverterCapture: 0 })
+    const image = read(2000, 10000, { audioConverterRestore: 0 })
+    assert.ok(alias > .60 && image > .15)
+    assert.ok(read(8000, 4000, {}) < alias * .06)
+    assert.ok(read(8000, 4000, { audioConverterDeviation: 100 }) > alias * .98)
+    assert.ok(read(2000, 10000, {}) < image * .006)
+    assert.ok(read(2000, 10000, { audioConverterImages: 100 }) > image * .99)
+    assert.ok(read(1000, 1000, {}) > .98)
+  }
+})
+
+test('Matched 4× sockets reproduce circuit harmonics, isolate ears and align the direct path at every position', () => {
+  const fs = 48000, x = wave(fs, 1000).map(v => .6 * v), zero = new Float32Array(fs)
+  for (const model of [1, 2]) for (const slot of [0, 1, 2]) {
+    const dsp = kernel(fs)
+    const s = { ...native, audioConverterValve: model, audioConverterGrid: 30, audioConverterSockets: slot }
+    const [y, silence] = render(dsp, s, x, zero)
+    assert.equal(peak(silence), 0)
+    assert.equal(dsp.faults, 0)
+    const harmonic = bin(y, 2000) / bin(y, 1000)
+    if (slot === 2) assert.ok(harmonic > (model === 1 ? .88 : .64))
+    else near(harmonic, model === 1 ? .836 : .515, .002)
+    assert.deepEqual(render(kernel(fs), { ...s, audioConverterMix: 0 }, x.subarray(0, 500))[0], x.subarray(0, 500))
+  }
+  for (const host of [8000, ...rates, 192000]) {
+    const delay = m.converterLatency(host, 0, 12000, 1, 6000, 1)
+    assert.ok(delay <= .015 * host)
+    const impulse = new Float32Array(2 * delay)
+    impulse[0] = .1
+    const [y] = render(kernel(host), { ...wide, audioConverterWideHz: 6000, audioConverterMix: 1, audioConverterValve: 1 }, impulse)
+    assert.equal(y.indexOf(peak(y)), delay)
+  }
+})
+
+test('A burst cannot reappear through an idle socket or frozen clock on a silent strip', () => {
+  const fs = 48000
+  const s = { ...wide, audioConverterWideHz: 125, audioConverterValve: 2, audioConverterSockets: 2,
+    audioConverterDeviation: 45, audioConverterJitter: 30 }
+  const dsp = kernel(fs), x = new Float32Array(3000).fill(.2), zero = new Float32Array(5000)
+  render(dsp, s, x)
+  render(dsp, native, zero)
+  const [wake] = render(dsp, s, zero)
+  assert.equal(peak(wake), 0)
+})
+
+test('Protect keeps low notes around the code staircase, and the two valve positions straddle the clock', () => {
+  const quiet = wave(48000, 40).map(v => .08 * v)
+  const two = { ...native, audioConverterBits: 2, audioConverterQuantizer: 1 }
+  assert.equal(peak(render(kernel(48000), two, quiet)[0]), 0)
+  const safe = render(kernel(48000), { ...two, audioConverterProtect: 350 }, quiet)[0]
+  assert.ok(bin(safe, 40) > .078)
+  const x = wave(48000, 2300).map(v => .4 * v)
+  const s = { ...wide, audioConverterValve: 1, audioConverterGrid: 28, audioConverterWideHz: 6400 }
+  const before = render(kernel(48000), s, x)[0], after = render(kernel(48000), { ...s, audioConverterSockets: 1 }, x)[0]
+  assert.ok(bin(after, 4600) > 20 * bin(before, 4600))
+})
+
+
+test('Wide range, preamp and socket changes bound downstream levels during overload', () => {
+  const fs = 48000, x = wave(fs, 750).subarray(0, 128)
+  const dsp = kernel(fs)
+  for (let j = 0; j < 120; j++) {
+    const s = { ...wide, audioConverterFilter: 1, audioConverterResonance: 6, audioConverterCutoff: 750,
+      audioConverterValve: j % 3, audioConverterSockets: j % 2, audioConverterBoost: 24,
+      audioConverterDrive: 24, audioConverterTrim: 12, audioConverterGrid: 36, audioConverterWideHz: j % 2 ? 44 : 44000 }
+    const [y] = render(dsp, s, x)
+    assert.ok(peak(y) < 1.251)
+  }
+  assert.equal(dsp.faults, 0)
+  assert.ok(dsp.meter.overload > .95)
+})
