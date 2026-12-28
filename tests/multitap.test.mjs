@@ -175,6 +175,8 @@ test('a blocked processor leaves unrelated audio connections alone and reports t
     const stage = m.createMultitap(input, {}, empty)
     await stage.ready
     assert.equal(stage.read().state, 'unavailable')
+    assert.equal(stage.ping(assert.fail), false)
+    assert.equal(stage.read().pingAge, undefined)
     stage.close()
   }
   assert.equal(attempts, 1)

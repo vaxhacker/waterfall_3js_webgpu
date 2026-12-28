@@ -119,3 +119,9 @@ input {
     padding: 7px;
   }
 }
+
+@media (prefers-reduced-motion: reduce) {
+  .ping-line {
+    display: none;
+  }
+}

@@ -10,7 +10,6 @@ import './stereo-meter'
 import './tap-ruler'
 import './tap-play'
 import { emit } from './events'
-import { areaResponse } from '../sim/environmental-acoustics'
 import { mixerBuses, mixKey, busAudible, anySolo } from '../sim/mixer'
 import styles from './styles/echo-device.css'
 
@@ -85,7 +84,8 @@ export class EchoDevice extends OutputDevice {
     if ((s.audioReturnEchoMode >= 0.5) !== multi) return multi ? 'Stereo mode' : 'Multitap mode'
     if (multi && !hasTaps(s)) return 'All taps down'
     const reason = returnStatus(s, 'TapeA')
-    if (reason === 'No open sends') return 'Open a send to A'
+    if (multi && this.running && this.outputs.notice) return this.outputs.notice
+    if (reason === 'No open sends') return multi ? 'No input send' : 'Open a send to A'
     if (reason) return reason
     if (!this.running) return 'Playback stopped'
     return this.outputs.destination ? 'Wet only' : this.outputs.muteReason('Master level 0')
@@ -103,8 +103,7 @@ export class EchoDevice extends OutputDevice {
     const reason = returnStatus(s, 'TapeA')
     const solo = anySolo(s)
     const audible = mixerBuses.filter((b) => busAudible(s, b.id, solo))
-    const bus =
-      audible.find((b) => b.sources.some((k) => s[k] > 0)) ?? (reason === 'No open sends' ? audible[0] : undefined)
+    const bus = audible.find((b) => b.sources.some((k) => s[k] > 0))
     const tune = (patch: Partial<Settings>) => emit(this, 'tune', patch)
     if (s.audioReturnEchoMode < 0.5) return nothing
     if (s.audioReturnEchoBypass >= 0.5)
@@ -112,11 +111,19 @@ export class EchoDevice extends OutputDevice {
     if (reason === 'Muted') return html`<button @click=${() => tune({ audioTapeAMute: 0 })}>Unmute A</button>`
     if (reason === 'Level off')
       return html`<button @click=${() => tune({ audioTapeALevel: -9 })}>Set A to −9 dB</button>`
-    if ((reason === 'No open sends' || reason === 'Sources off') && bus)
-      return html`<button @click=${() => tune({ [mixKey(bus.id, 'TapeA')]: -12 })}>Send ${bus.name} to A · −12 dB</button>`
-    if (!this.running) return html`<button @click=${() => emit(this, 'toggle-audio', null)}>Enable sound</button>`
-    if (reason === 'No open sends' || reason === 'Other return soloed' || !hasTaps(s)) return nothing
-    return html`<button @click=${() => this.audio?.ping({ area: areaResponse(s), mode: 'mix', track: 'TapeA' })}>Ping return</button>`
+    if (reason === 'Other return soloed')
+      return html`<button @click=${() => tune({ audioTapeASolo: 1 })}>Solo A too</button>`
+    if (!hasTaps(s) || (this.running && !this.outputs.destination)) return nothing
+    const send = (reason === 'No open sends' || reason === 'Sources off') && bus
+      ? html`<button @click=${() => tune({ [mixKey(bus.id, 'TapeA')]: -12 })}>Send ${bus.name} to A · −12 dB</button>`
+      : nothing
+    const ping = this.running
+      ? html`<button title="Hear a test strike through Return A without opening a send" @click=${() => {
+          const audio = this.audio
+          audio?.ping({ area: audio.area, mode: 'mix', track: 'TapeA', previewTaps: true })
+        }}>Ping return</button>`
+      : html`<button @click=${() => emit(this, 'toggle-audio', null)}>Enable sound</button>`
+    return html`${ping}${send}`
   }
   private multitap() {
     const live = this.live ?? this.settings

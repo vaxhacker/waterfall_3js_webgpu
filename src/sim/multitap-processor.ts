@@ -141,8 +141,8 @@ export function tapKernel(rate: number, initial: Voices) {
           pan += (t.pan - pan) * slew
           same += (t.same - same) * slew
           cross += (t.cross - cross) * slew
-          filter += (t.filter - filter) * slew
           damp += (t.damp - damp) * slew
+          filter += (t.filter - filter) * slew
           const a = head >= v.delay ? head - v.delay : head - v.delay + history
           const b = pos >= v.interval ? pos - v.interval : pos - v.interval + loop
           let x = inputL[a] ?? 0, y = inputR[a] ?? 0
@@ -161,8 +161,10 @@ export function tapKernel(rate: number, initial: Voices) {
           const mid = (x + y) * 0.5
           x += (pan < 0 ? mid - x : -x) * Math.abs(pan)
           y += (pan > 0 ? mid - y : -y) * Math.abs(pan)
-          let u = x + same * echoL + cross * echoR
-          let w = y + same * echoR + cross * echoL
+          const u = x + same * echoL + cross * echoR
+          const w = y + same * echoR + cross * echoL
+          // With Tape off the read head has no transport delay.
+          let headL = u, headR = w
           if (motion) {
             tape += (t.tape - tape) * slew
             // Bounded record transfer followed by reproduce loss.
@@ -177,17 +179,17 @@ export function tapKernel(rate: number, initial: Voices) {
               prev = h ? h - 1 : travel - 1
             const a = v.tapeAge >= back ? 1 - frac : 0,
               b = v.tapeAge > back ? frac : 0
-            u += tape * (v.tapeL[h]! * a + v.tapeL[prev]! * b - u)
-            w += tape * (v.tapeR[h]! * a + v.tapeR[prev]! * b - w)
+            headL += tape * (v.tapeL[h]! * a + v.tapeL[prev]! * b - u)
+            headR += tape * (v.tapeR[h]! * a + v.tapeR[prev]! * b - w)
             lag += speed
             v.tapeAge++
           }
-          lowL += (u - lowL) * filter
-          lowR += (w - lowR) * filter
+          lowL += (headL - lowL) * filter
+          lowR += (headR - lowR) * filter
           // A convex mix with a unity-DC one-pole cannot increase the
           // peak bound. Keep the original unfiltered write at zero.
-          l[pos] = u + (lowL - u) * damp
-          r[pos] = w + (lowR - w) * damp
+          l[pos] = headL + (lowL - headL) * damp
+          r[pos] = headR + (lowR - headR) * damp
           const wetL = level * lowL, wetR = level * lowR
           outL[i] = (outL[i] ?? 0) + wetL
           outR[i] = (outR[i] ?? 0) + wetR
@@ -200,7 +202,7 @@ export function tapKernel(rate: number, initial: Voices) {
         v.pan = pan
         v.same = same
         v.cross = cross
-        v.tape=tape
+        v.tape = tape
         v.damp = damp
         v.filter = filter
         v.lowL = lowL

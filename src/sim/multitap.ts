@@ -9,6 +9,8 @@ const install = audioModule(tapSource)
 export interface TapReading {
   state: 'loading' | 'active' | 'unavailable'
   peaks: Float32Array
+  /** Seconds on the audio clock since the last accepted test strike. */
+  pingAge?: number
 }
 
 /** One wet branch per active cue. A failed processor leaves the original
@@ -17,6 +19,7 @@ export function createMultitap(input: AudioNode, target: AudioNode, frame: TapFr
   const ctx = input.context
   const reading: TapReading = { state: 'loading', peaks: new Float32Array(17) }
   let node: AudioWorkletNode | undefined
+  let lastPing: number | undefined
   let pending = false, closed = false
   const current = {} as TapFrame
 
@@ -66,7 +69,15 @@ export function createMultitap(input: AudioNode, target: AudioNode, frame: TapFr
   update(frame)
   return {
     update, ready: start(),
+    // A test strike is silent at its leading edge. Feed it past the
+    // source ramp so a freshly opened bank plays it at the normal level.
+    ping(strike: (target: AudioNode) => boolean) {
+      if (!node || !strike(node)) return false
+      lastPing = ctx.currentTime
+      return true
+    },
     read() {
+      if (lastPing !== undefined) reading.pingAge = ctx.currentTime - lastPing
       // Only the visible meter requests a snapshot. Bound the queue even
       // when rendering has been suspended with the window still open.
       if (node && !pending) {

@@ -12,6 +12,7 @@ import {
 import type { FallsAudio } from '../sim/sound'
 import { emit } from './events'
 import { VisibleMeter } from './visible-meter'
+import { pingLine, showPing, tapWarning } from './tap-meter'
 import styles from './styles/tap-play.css'
 
 /** A pad is a level switch. Never overwrite a hand-drawn pan, spacing
@@ -31,6 +32,9 @@ class TapPlay extends LitElement {
   declare read?: FallsAudio['tapMeter']
   declare stored: Partial<MultitapDesign> | undefined
   private beforeTape = 0
+  private line: Element | null = null
+  private warning: Element | null = null
+  private pads: HTMLElement[] = []
   private readonly muted = new Map<number, number>()
   constructor() {
     super()
@@ -40,19 +44,23 @@ class TapPlay extends LitElement {
       () => !!this.read,
       () => {
         const levels = this.read?.()
-        const status = this.renderRoot.querySelector('.warning')
-        if (status)
-          status.textContent =
-            levels?.state === 'unavailable'
-              ? 'AudioWorklet unavailable'
-              : (levels?.peaks[16] ?? 0) > 1
-                ? 'Over 0 dB · Lower tap levels'
-                : ''
-        this.renderRoot.querySelectorAll<HTMLElement>('.pad').forEach((pad, i) => {
-          pad.style.setProperty('--peak', String(Math.min(1, Math.sqrt(levels?.peaks[i] ?? 0) * 2)))
+        const age = levels?.pingAge
+        showPing(this.line, age === undefined ? -1 : 20 + (age * this.live.audioTempo * 140) / 60, 580)
+        const warning = tapWarning(levels)
+        // A steady meter should neither repaint the pads nor repeat a live
+        // announcement every 50 ms. The readout still uses the live samples.
+        if (this.warning && this.warning.textContent !== warning) this.warning.textContent = warning
+        this.pads.forEach((pad, i) => {
+          const glow = Math.min(1, Math.sqrt(levels?.peaks[i] ?? 0) * 2).toFixed(3)
+          if (pad.style.getPropertyValue('--peak') !== glow) pad.style.setProperty('--peak', glow)
         })
       },
     )
+  }
+  protected override firstUpdated() {
+    this.line = this.renderRoot.querySelector('.ping-line')
+    this.warning = this.renderRoot.querySelector('.warning')
+    this.pads = Array.from(this.renderRoot.querySelectorAll<HTMLElement>('.pad'))
   }
   protected override willUpdate(c: PropertyValues<this>) {
     if (c.has('scene')) {
@@ -61,9 +69,9 @@ class TapPlay extends LitElement {
       this.muted.clear()
     }
     if (c.has('read') && !this.read) {
-      for (const pad of this.renderRoot.querySelectorAll<HTMLElement>('.pad')) pad.style.removeProperty('--peak')
-      const status = this.renderRoot.querySelector('.warning')
-      if (status) status.textContent = ''
+      for (const pad of this.pads) pad.style.removeProperty('--peak')
+      showPing(this.line, -1, 580)
+      if (this.warning) this.warning.textContent = ''
     }
   }
   protected override shouldUpdate(c: PropertyValues<this>) {
@@ -108,6 +116,7 @@ class TapPlay extends LitElement {
             stroke=${i ? '#7aeada' : '#ffbd70'} stroke-width=${i ? 3 : 5} stroke-linecap="round"/>`
           }),
         )}
+        ${pingLine}
       </svg>
       <div class="pads">${tapNumbers.map((n) => {
         const key = tapKey(n, 'Level'),

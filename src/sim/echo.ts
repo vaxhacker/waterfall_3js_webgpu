@@ -2,7 +2,10 @@ import type { audioNodes } from './audio-nodes'
 import type { TrackId } from './insert-design'
 import type { AreaResponse } from './environmental-acoustics'
 
-export type EchoTest = { area: AreaResponse; mode: 'mix' | 'early' | number; track?: TrackId | undefined }
+export type EchoTest = { track?: TrackId | undefined } & (
+  | { mode: 'mix'; area?: AreaResponse | undefined; previewTaps?: boolean }
+  | { mode: 'early' | number; area: AreaResponse }
+)
 export type EchoView = 'Plan' | 'Height'
 
 /** Orthographic views of the same reflection points used by the six delay
@@ -36,7 +39,11 @@ export function echoProjection(area: AreaResponse, view: EchoView, width = 308, 
 // A short, repeatable wooden click at conservative level. A two-pole
 // spectrum here is a listening aid. The 'mix' button runs the actual graph.
 export function echoClick(test: EchoTest, rate: number) {
-  const { area, mode } = test
+  // Mix injects a single direct strike. The live graph supplies all
+  // reflections and repeats, even with no terrain measurement.
+  const direct = { taps: [], predelay: 0, cutoff: 12000 }
+  const { mode } = test
+  const area = test.mode === 'mix' ? direct : test.area
   const taps = area.taps.filter((tap, index) => tap.gain > 0 && (mode === 'early' || mode === index))
   const duration = Math.ceil(rate * 0.042)
   const latest = Math.max(0, ...taps.map((t) => t.delay + area.predelay))
@@ -65,7 +72,7 @@ export function echoClick(test: EchoTest, rate: number) {
       output[1][index]! += level * b * right
     }
   }
-  write(0, mode === 'mix' ? 0.12 : amplitude * 0.48, 0, 12000)
+  write(0, mode === 'mix' ? 0.12 : amplitude * 0.48, 0, direct.cutoff)
   for (const tap of taps) write(area.predelay + tap.delay, amplitude * tap.gain, tap.pan, area.cutoff)
   return output
 }
@@ -76,23 +83,25 @@ export function echoPlayer(
   dry: AudioNode,
   reverb: AudioNode,
   input?: (id: TrackId) => AudioNode,
+  prepareTaps?: (strike: (target: AudioNode) => boolean) => boolean,
 ) {
   const { ctx } = nodes
   let active: AudioBufferSourceNode | undefined
-  let next = 0
+  let next = 0, generation = 0
   const stop = () => {
+    generation++
     active?.stop()
     active = undefined
   }
-  const play = (test: EchoTest) => {
-    if (ctx.currentTime < next) return false
+  const strike = (test: EchoTest, wet?: AudioNode) => {
     stop()
     const click = echoClick(test, ctx.sampleRate)
     const source = nodes.track(ctx.createBufferSource())
     const buffer = ctx.createBuffer(2, click[0].length, ctx.sampleRate)
     for (const [index, channel] of click.entries()) buffer.getChannelData(index).set(channel)
     source.buffer = buffer
-    if (test.mode === 'mix' && test.track && input) source.connect(input(test.track))
+    if (wet) source.connect(wet)
+    else if (test.mode === 'mix' && test.track && input) source.connect(input(test.track))
     else if (test.mode === 'mix') {
       source.connect(dry)
       source.connect(reverb)
@@ -103,8 +112,17 @@ export function echoPlayer(
     }
     next = ctx.currentTime + 0.135
     active = source
-    source.start()
+    source.start(ctx.currentTime)
     return true
+  }
+  function play(test: EchoTest) {
+    if (ctx.currentTime < next) return false
+    if (test.mode === 'mix' && test.previewTaps) {
+      if (test.track !== 'TapeA' || !prepareTaps) return false
+      const token = generation
+      return prepareTaps(target => token === generation && strike(test, target))
+    }
+    return strike(test)
   }
   return { play, stop }
 }

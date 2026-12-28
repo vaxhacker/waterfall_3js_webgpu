@@ -221,6 +221,7 @@ export function createStudio(
   dryBus.output.connect(sum)
   const ping = echoPlayer(nodes, sum, dryBus.input, tape.b.input, id =>
     id === 'Master' ? sum : id === 'TapeA' ? tape.a.input : id === 'TapeB' ? tape.b.input : inputs[id],
+    mixer.pingEcho,
   )
   // Keep each cue's peak guard and listener gain at the original handoff.
   // SoundMixer owns the common inserts after the two cues have mixed.

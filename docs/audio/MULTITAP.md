@@ -8,7 +8,9 @@ Start with a short sound such as a bell or a snare. On its channel, raise **A Ec
 
 ![Return A playing Skipping stones with pad levels and the four-beat preview](MULTITAP-PADS.png)
 
-Use the action beside **Edit taps** to switch on Echo or open a send from an active source at −12 dB. The action explains what it will change. **Ping return** sends a short click into Return A when the route is open. The Return A fader, mute, other return solo and master still apply. The moving lights below each pad read actual samples. Amber bars preview first hits, green bars preview subsequent repeats over four beats. The upper half is left and the lower half is right.
+Use the action beside **Edit taps** to switch on Echo or open a send from an active source at −12 dB. The action explains what it will change. **Ping return** sends a short click into the real delay, even with all sends closed and no room measurement. It waits for the delay and the inserts to load. Only delayed hits come back. The temporary path sleeps after the tail if no channel feeds it. Ping leaves the mix unchanged. The Return A fader, mute, other return solo and Master still apply. **Solo A too** lets both soloed returns through. Check the status first if only the stream is audible. The moving lights below each pad read actual samples. Amber bars preview first hits, green bars preview subsequent repeats over four beats. The upper half is left and the lower half is right.
+
+After a Ping, a white line moves across the preview in time with the audio clock. Amber marks each tap’s first hit and green marks repeats. Above the center line is left, below is right. The dots under the pads show actual signal. Reduced motion hides the moving line.
 
 Tap a number to add or mute a hit. **Grid** changes the spacing, **Tail** scales feedback and **Bounce** swaps the stereo sides each trip around the loop. A bank of one-shots offers **Repeat first hit**. Pan a tap to hear Bounce clearly. **Tape** gives even the first hit a worn edge and the next hits progressively less treble. Try **Lantern dub** for crossing triplets or **Worn cartridge** for a close slap and a longer answer.
 
