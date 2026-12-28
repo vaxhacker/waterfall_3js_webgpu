@@ -64,6 +64,28 @@ test('Lunar Dub raises crowns at all four landing sites and draws the returning 
   assert.equal(device.log.live, 0)
 })
 
+test('all five manual nozzles raise crowns in ordinary water after release', () => {
+  const water = m.preset(m.sceneIndex('Palm Spring'))
+  const { vertices, solidCount } = m.landscape(water)
+  const terrain = new m.Terrain(vertices, solidCount, water.basin, water.depth)
+  const widths = { Stream: .06, Fan: .65, Shower: .52, Helix: .34, Fountain: .22 }
+  for (const [nozzle, pourWidth] of Object.entries(widths)) {
+    const sim = new m.Simulation()
+    sim.terrain = terrain
+    const s = {
+      ...water, nozzle, pourWidth, pourHeight: 2.4, pourSpeed: 3.6, pourJets: 4,
+      pourSpin: .25, pourWobble: .03, pourSpread: nozzle === 'Fan' ? 22 : 3, pourLocked: false,
+    }
+    sim.beginPour(new Vector3(0, 0, 4), s)
+    advance(sim, 12, s)
+    sim.pourAt = null
+    assert.equal(sim.wakeSnapshot(), undefined, nozzle)
+    advance(sim, nozzle === 'Fountain' ? 150 : 52, s)
+    assert.ok(sim.wakeSnapshot()?.poured, nozzle)
+    assert.ok(sim.bodies.some(b => !b.poured && b.v.y > 0), nozzle)
+  }
+})
+
 // Release Pour before contact. Place one real nozzle parcel one tick above
 // the pool so no other jet, terrain or display step can cause the splash.
 function parcel(sim, x = 1, z = 4) {

@@ -26,3 +26,12 @@ Files retain the marker on airborne parcels and a bit per ring indicating which 
 The reflective pool covered the rim when the renderer drew it into the refraction image. Above water, the main view now draws the rim over the pool and before the beads. The mirror still draws its own copy. An immersed camera sees the rim through the refracting surface.
 
 The same six-second run now produces 44 crowns, starting at 2.71 seconds. At 2.93 seconds all four landing sites have a live crown. Matched software WebGPU renders at 640 × 360 and 320 × 512 showed the rims disappear when **Splash crown** was set to zero at that instant. The expanding ripples remained visible.
+
+| Original | Splash crown 0 | Splash crown 1 |
+| --- | --- | --- |
+| ![The jets land without a rim](lunar-dub/before-640.webp) | ![Ripples at the four landings](lunar-dub/crown-off-640.webp) | ![Crowns at the waterline](lunar-dub/after-640.webp) |
+| ![Portrait before the fix](lunar-dub/before-320.webp) | ![Portrait with the rim hidden](lunar-dub/crown-off-320.webp) | ![Portrait with a raised rim](lunar-dub/after-320.webp) |
+
+## Other nozzles
+
+To check manual pours in water at normal gravity, open **Palm Spring**. Place the nozzle at X = 0 m and Z = 4 m, set its height to 2.4 m and its exit speed to 3.6 m/s. Try Stream, Fan, Shower, Helix and Fountain. Release Pour after a tenth of a second. The beads already in the air should still make a splash. The automated check uses this setup for all five nozzles.
