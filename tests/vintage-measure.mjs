@@ -1,6 +1,7 @@
 // Amplitude and distortion at the *same* operating point. Input levels
 // are sine peaks in dBFS. Measure the last quarter second on a DFT bin.
 import { build } from 'esbuild'
+import { execFileSync } from 'node:child_process'
 import { readFile } from 'node:fs/promises'
 import { pathToFileURL } from 'node:url'
 
@@ -80,6 +81,83 @@ function sweepFolds(engine, rate) {
   return rows
 }
 
+// A fixed EQ must scale its output with the input even when its bands
+// interact. Fit just one shared gain to a quieter take. The remainder
+// measures level dependence without assuming a particular harmonic law.
+function fieldTest(m, clip, oversample) {
+  if (!['waterfall', 'cistern', 'spillway'].includes(clip) || ![2, 4].includes(oversample))
+    throw Error('Choose waterfall, cistern or spillway, followed by 2 or 4')
+  const rate = 48000
+  const file = execFileSync(
+    'ffmpeg',
+    [
+      '-threads',
+      '1',
+      '-nostdin',
+      '-loglevel',
+      'error',
+      '-i',
+      `public/audio/field/${clip}.mp3`,
+      '-ss',
+      '5',
+      '-t',
+      '6',
+      '-ac',
+      '2',
+      '-ar',
+      '48000',
+      '-f',
+      'f32le',
+      'pipe:1',
+    ],
+    { maxBuffer: 4096000 },
+  )
+  if (file.length !== rate * 6 * 8) throw Error('Expected six seconds of stereo audio')
+  const channels = [0, 1].map((c) =>
+    Float32Array.from({ length: rate * 6 }, (_, i) => file.readFloatLE((2 * i + c) * 4)),
+  )
+  m.prepareLoop(channels, true)
+  const full = channels.map((ch) => ch.slice(rate, 2 * rate))
+  const quiet = full.map((ch) => ch.map((x) => x / 8))
+  function dot(a, b) {
+    let sum = 0
+    for (let c = 0; c < 2; c++) for (let i = 0; i < a[c].length; i++) sum += a[c][i] * b[c][i]
+    return sum
+  }
+  function nullTest(board, color, drive) {
+    const unit = { ...board, values: { ...board.values, color, drive } }
+    const [y, z] = [full, quiet].map((input) => {
+      const out = input.map(() => new Float32Array(rate))
+      m.makeVintage(rate, m.vintagePlan(unit, rate)).process(0, ...input, ...out)
+      return out
+    })
+    const g = dot(y, z) / dot(z, z)
+    let error = 0
+    for (let c = 0; c < 2; c++) for (let i = 0; i < rate; i++) error += (y[c][i] - g * z[c][i]) ** 2
+    return { residualDb: 10 * Math.log10(Math.max(1e-24, error / dot(y, y))), gainChangeDb: 20 * Math.log10(g / 8) }
+  }
+  return m.vintageUnits.map((model) => {
+    const board = { id: model.id, on: true, values: { ...m.starting(model), ...model.example, oversample } }
+    const [a, b] = m.matchedPair(rate, board, channels)
+    const peak = [...a, ...b].reduce((max, ch) => ch.reduce((p, x) => Math.max(p, Math.abs(x)), max), 0)
+    const mismatchDb = Math.abs(10 * Math.log10(dot(a, a) / dot(b, b)))
+    const clean = nullTest(board, 0, 0),
+      circuit = nullTest(board, 5, 0),
+      driven = nullTest(board, 5, 12)
+    if (
+      !(
+        mismatchDb < 0.00001 &&
+        peak <= 0.280001 &&
+        clean.residualDb < -119 &&
+        circuit.residualDb > clean.residualDb &&
+        Number.isFinite(driven.residualDb)
+      )
+    )
+      throw Error(`Check input and levels for ${model.name}`)
+    return { clip, oversample, id: model.id, peak, mismatchDb, clean, circuit, driven }
+  })
+}
+
 export function calibrate(engine, unit, reference, rate = 48000) {
   if (!Array.isArray(reference) || reference.length < 3 || reference.some((r) => !Number.isFinite(r.gain)))
     throw Error('Need at least three measured gains')
@@ -103,6 +181,7 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
     stdin: {
       contents: ['vintage-design', 'vintage-filter', 'vintage-kernel']
         .map((k) => 'export * from "./src/sim/' + k + '"')
+        .concat('export {matchedPair,prepareLoop} from "./tests/vintage-abx.mjs"')
         .join('\n'),
       resolveDir: process.cwd(),
     },
@@ -116,6 +195,8 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
   const [, , id = 'program', file] = process.argv
   if (id === '--folds') {
     console.log(JSON.stringify(sweepFolds(m, Number(file ?? 48000))))
+  } else if (id === '--field') {
+    console.log(JSON.stringify(fieldTest(m, file ?? 'waterfall', Number(process.argv[4] ?? 2)), null, 2))
   } else {
     const model = m.vintageUnits.find((u) => u.id === id)
     if (!model) throw Error('Unknown model')

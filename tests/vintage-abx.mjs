@@ -3,6 +3,19 @@
 import { makeVintage } from '../src/sim/vintage-kernel'
 import { vintagePlan } from '../src/sim/vintage-filter'
 
+// Apply short edge fades and one stereo gain. Preserve the attack of
+// the test strike. The command-line field test uses the same input gain.
+export function prepareLoop(channels, fadeIn) {
+  let peak = 0.001
+  for (const pcm of channels) {
+    for (let i = 0; i < pcm.length; i++) {
+      pcm[i] *= Math.min(1, (pcm.length - i) / 600, fadeIn ? i / 600 : 1)
+      peak = Math.max(peak, Math.abs(pcm[i]))
+    }
+  }
+  for (const pcm of channels) for (let i = 0; i < pcm.length; i++) pcm[i] *= 0.45 / peak
+}
+
 export function matchedPair(rate, board, channels) {
   const frames = channels[0].length
   if (!frames || channels.length !== 2 || channels[1].length !== frames) throw Error('Choose a stereo loop.')

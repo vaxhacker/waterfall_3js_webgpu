@@ -32,7 +32,7 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-    import { compareBlind } from './tests/vintage-abx.mjs'
+    import { compareBlind, prepareLoop } from './tests/vintage-abx.mjs'
     import './src/ui/strip-tone'
     import './src/ui/tap-ruler'
     import './src/ui/tap-play'
@@ -125,7 +125,6 @@ const { outputFiles } = await build({
       const rate=context.sampleRate,n=rate*6
       const raw=clip<3?await context.decodeAudioData(Uint8Array.from(atob(clips[clip]),s=>s.charCodeAt(0)).buffer):null
       const buf=context.createBuffer(2,n,rate)
-      let peak=.001
       for(let c=0;c<2;c++){
         const pcm=buf.getChannelData(c)
         if(raw)pcm.set(raw.getChannelData(Math.min(c,raw.numberOfChannels-1)).subarray(rate*5,rate*5+n))
@@ -133,15 +132,8 @@ const { outputFiles } = await build({
           const t=(i%(rate*3))/rate
           if(t<.24)pcm[i]=(Math.sin(2*Math.PI*(392*t+.42*(1-Math.exp(-t*80))))+.44*Math.sin(2*Math.PI*1521*t)+.6*Math.sin(2*Math.PI*92*t))*Math.exp(-t*28)*Math.min(1,t*700)
         }
-        for(let i=0;i<n;i++){
-          pcm[i]*=Math.min(1,(n-i)/600,raw?i/600:1)
-          peak=Math.max(peak,Math.abs(pcm[i]))
-        }
       }
-      for(let c=0;c<2;c++){
-        const pcm=buf.getChannelData(c)
-        for(let i=0;i<n;i++)pcm[i]*=.45/peak
-      }
+      prepareLoop([buf.getChannelData(0),buf.getChannelData(1)],!!raw)
       return buf
     }
     async function start(clip){
