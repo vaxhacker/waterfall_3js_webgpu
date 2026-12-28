@@ -5,8 +5,9 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export { searchSettings } from './src/ui/catalog'
-      export { displayValue } from './src/ui/parameter-help'
+      export { searchSettings, eqEngines, eqOversampling } from './src/ui/catalog'
+      export { numberEditor } from './src/ui/number-editors'
+      export { displayValue, literalValue } from './src/ui/parameter-help'
       export { pathFor } from './src/ui/paths'
       export { channelIds, deviceKeys, trackName } from './src/sim/insert-design'
     `,
@@ -14,7 +15,7 @@ const { outputFiles } = await build({
   },
   bundle: true, platform: 'node', format: 'esm', target: 'es2022', write: false,
 })
-const { searchSettings, displayValue, pathFor, channelIds, deviceKeys, trackName } =
+const { searchSettings, eqEngines, eqOversampling, numberEditor, displayValue, literalValue, pathFor, channelIds, deviceKeys, trackName } =
   await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 
 test('Tideglass search leads to Master and finds the same controls on every mixer strip', () => {
@@ -29,8 +30,13 @@ test('Tideglass search leads to Master and finds the same controls on every mixe
       assert.ok(found.has(key), key)
       assert.equal(pathFor(key), 'Mixer › ' + trackName(track) + ' › EQ')
     }
+    assert.deepEqual(numberEditor(audioEqEngine), { kind: 'indexed', key: audioEqEngine, options: eqEngines })
+    assert.deepEqual(numberEditor(audioEqOversample), { kind: 'indexed', key: audioEqOversample, options: eqOversampling })
     assert.equal(displayValue(audioEqEngine, 4), '4 · Linear · Max')
     assert.equal(displayValue(audioEqOversample, '1'), '1 · 2×')
+    assert.equal(literalValue(audioEqEngine, 4), '4')
+    assert.equal(literalValue(audioEqOversample, 1), '1')
   }
-  assert.equal(displayValue('audioEqMode', 2), '2')
+  assert.deepEqual([0, 1, 2].map(n => displayValue('audioEqMode', n)), ['Stereo', 'Mid/Side', 'Left/Right'])
+  assert.deepEqual([0, 1, 2].map(n => literalValue('audioEqMode', n)), ['0', '1', '2'])
 })

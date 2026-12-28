@@ -36,7 +36,6 @@ button {
   padding: 4px 9px;
   color: #c3d9dc;
 }
-button:focus-visible { box-shadow: 0 0 0 2px #fff; }
 .close { margin-left: auto; font: 21px/1 var(--mono); }
 .choices { border: 1px solid var(--rule); border-radius: 6px; gap: 1px; padding: 2px; }
 .choices button { flex: auto; font-size: 11px; padding: 3px 8px; }
@@ -138,7 +137,14 @@ rect { fill: currentColor; }
 .plot input::-moz-range-thumb { width: 1px; height: 100%; border: none; }
 .plot input.bins::-webkit-slider-thumb { width: 12.5%; }
 .plot input.bins::-moz-range-thumb { width: 12.5%; }
-.plot:has(input:focus-visible) { box-shadow: 0 0 0 2px var(--mint); }
+@media (forced-colors: none) {
+  .choices:first-child button:focus-visible, .choices button:focus-visible,
+  .compare button:enabled:focus-visible, button:focus-visible {
+    background: #fff0ae;
+    color: #16262b;
+  }
+  .plot:has(input:focus-visible) { background-color: #1d514e; }
+}
 @container (width < 700px) {
   .choices { flex: auto; }
   .toolbar .choices:first-child { flex-basis: 100%; }
@@ -177,7 +183,7 @@ rect { fill: currentColor; }
 }
 @media (forced-colors: active) {
   .plot { background: #081418; forced-color-adjust: none; }
-  .plot:has(input:focus-visible) { outline: 2px solid Highlight; }
+  button:focus-visible, .plot:has(input:focus-visible) { outline: 2px solid Highlight; }
 }
 .difference { color: #e0eeee; margin: 0 0 10px; font-variant-numeric: tabular-nums; }
 .readings small::before {

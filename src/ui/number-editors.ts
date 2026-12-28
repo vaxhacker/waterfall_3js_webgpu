@@ -41,7 +41,11 @@ export const placementOptions = {
   hallCut: ['Share banks', 'Fit to banks', 'Replace land'],
   resortReplace: ['Fit to banks', 'Replace land'],
 } as const
+export const eqEngines = ['Classic', 'Minimum phase', 'Linear · STD', 'Linear · High', 'Linear · Max'] as const
+export const eqOversampling = ['Off', '2×'] as const
 const names: Partial<Record<Port, readonly string[]>> = {
+  audioEqEngine: eqEngines,
+  audioEqOversample: eqOversampling,
   ...placementOptions,
   rackVoice: rackVoices.map(([name]) => name),
   rackWire: rackWires.map(([name]) => name),

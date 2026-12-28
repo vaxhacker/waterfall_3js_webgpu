@@ -1,7 +1,7 @@
 /**
  * What every setting is called, where it is listed and which words find it.
  */
-import { numberEditor } from './number-editors'
+import { eqEngines, eqOversampling, numberEditor } from './number-editors'
 import { once } from '../sim/once'
 import { masteringKeys } from '../sim/insert-design'
 import { calderaFireKeys, calderaKeys, galliumKeys } from '../sim/material-studio'
@@ -511,8 +511,7 @@ const startingControls: Partial<Record<Field, string[]>> = {
 }
 // Keep the numerical mixer addresses for automation. Reuse the picker
 // names in search and in settings that show a saved or live value.
-export const eqEngines = ['Classic', 'Minimum phase', 'Linear · STD', 'Linear · High', 'Linear · Max'] as const
-export const eqOversampling = ['Off', '2×'] as const
+export { eqEngines, eqOversampling }
 export function masteringLabels(key: Field) {
   if (masteringKeys.has(key)) return key.endsWith('Engine') ? eqEngines : eqOversampling
 }

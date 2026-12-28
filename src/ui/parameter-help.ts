@@ -157,6 +157,8 @@ function treeCount(text: unknown) {
 
 /** The control can show a name or a pattern for a stored number. */
 export function displayValue(key: Field, value: unknown) {
+  const name = masteringLabels(key)?.[Number(value)]
+  if (name) return String(value) + ' · ' + name
   const editor = settingEditor(key)
   if (editor.kind === 'indexed') return editor.options[Math.round(Number(value)) - controls[editor.key][1]] ?? String(value)
   if (editor.kind === 'steps') return Math.round(Number(value)).toString(2).replaceAll('0', '').length + ' of 16 steps'
@@ -178,8 +180,6 @@ export function literalValue(key: Field, value: unknown) {
   if (key === 'mushroomPatches') return value ? 'Custom' : 'Automatic'
   if (key === 'xmasTrees') return treeCount(value)
   if (isChoice(key) || isSwitch(key) || isText(key)) return String(value)
-  const name = masteringLabels(key)?.[Number(value)]
-  if (name) return String(value) + ' · ' + name
   const unit = controls[key][4]
   return String(value) + (unit && !['%', '×', '°', ':1'].includes(unit) ? ' ' : '') + unit
 }
