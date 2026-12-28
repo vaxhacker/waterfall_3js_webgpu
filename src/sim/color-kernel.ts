@@ -1,4 +1,4 @@
-import type { ColorEffect, ColorKey } from './color-design'
+import type { ColorEffect, ColorKey } from './color-catalog'
 
 export type ColorFrame = Partial<Record<ColorKey, number>> & { audioTempo: number; phase?: number }
 

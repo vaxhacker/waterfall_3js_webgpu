@@ -1,4 +1,5 @@
-import { color, colorFields, colorMix, colorPower, type ColorEffect } from './color-design'
+import { flightSource, flightReadings } from './flight-processor'
+import { color, colorFields, colorMix, colorPower, type ColorEffect } from './color-catalog'
 import { colorKernel, type ColorFrame } from './color-kernel'
 import { deviceKeys, type TrackId } from './insert-design'
 import type { InsertFrame } from './insert-path'
@@ -12,11 +13,12 @@ function make(effect: ColorEffect) {
   // and fade repeats already on the delay line with the Master.
   const processorSource = effect === 'Peak' ? stripProcessor : volumeStripProcessor
   return stripWorklet<ColorFrame>({
-    processor, readings: 1, lasts: effect === 'Peak',
-    source: () => processorSource(processor, `(rate,s)=>(${colorKernel.toString()})(rate,s,'${effect}')`),
+    processor, readings: effect === 'TURBULENCE' ? flightReadings : 1, lasts: effect === 'Peak',
+    source: () => effect === 'TURBULENCE' ? flightSource(processor) : processorSource(processor, `(rate,s)=>(${colorKernel.toString()})(rate,s,'${effect}')`),
     // A quick comparison should leave at least one pass through the delay
     // in memory. Bypass still fades to dry immediately.
     bypassHold(s) {
+      if (effect === 'TURBULENCE') return 120 / Math.max(24, s.audioTempo)
       // A dotted eighth lasts 3/4 of a quarter note, hence (3/4)(60/BPM) seconds.
       // Trails uses the later stereo tap, so 400 ms on the dial needs 548 ms of
       // history. Spectrum can have a different last echo on every band.

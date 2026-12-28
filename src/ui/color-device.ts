@@ -1,37 +1,64 @@
 import { html, nothing } from 'lit'
-import { color, colorFields, colorPower, type ColorEffect, type ColorKey } from '../sim/color-design'
-import { InsertDevice } from './insert-device'
+import { color, colorFields, colorPower, type ColorEffect, type ColorKey } from '../sim/color-catalog'
+import { flightPresets, flightModes, echoTimes } from '../sim/flight-design'
+import { MeteredInsert } from './insert-status'
+import { valveModels, valveBank } from './valve-bank'
+import { keyed } from 'lit/directives/keyed.js'
+import type { FlightLevels } from './flight-levels'
+import './flight-levels'
+import './flight-radar'
+import chassis from './styles/valve-bank.css'
 import { effectNames } from './rack-add'
 import sky from './turbulence.webp'
 import style from './styles/color-device.css'
 
-const flightPresets = {
-  'Mist approach': { audioFlightPattern: 46811, audioFlightDepth: 65,
-    audioFlightDrive: 6, audioFlightCutoff: 4600, audioFlightResonance: 24, audioFlightEcho: 22, audioFlightFeedback: 29 },
-  'Wake turbulence': { audioFlightPattern: 21845, audioFlightDepth: 96,
-    audioFlightDrive: 14, audioFlightCutoff: 2100, audioFlightResonance: 50, audioFlightEcho: 43, audioFlightFeedback: 48 },
-  'Clear air': { audioFlightPattern: 65535, audioFlightDepth: 0,
-    audioFlightDrive: 2, audioFlightCutoff: 12500, audioFlightResonance: 8, audioFlightEcho: 12, audioFlightFeedback: 15 },
-}
-
-class ColorDevice extends InsertDevice<ColorKey> {
+class ColorDevice extends MeteredInsert<ColorKey> {
   static override properties = { ...super.properties, effect: {} }
-  static override styles = [...super.styles, style]
+  static override styles = [...super.styles, style, chassis]
   declare effect: ColorEffect
   protected readonly design = color
   protected get powerKey() { return colorPower[this.effect] }
 
+  protected get unit() { return this.effect === 'TURBULENCE' ? this.audio?.flight?.(this.track) : undefined }
+  protected override get mix() { return this.effect === 'TURBULENCE' ? this.settings[this.keys.audioFlightMix] : 100 }
+  private readonly light = (step: number) => {
+    this.renderRoot.querySelector<FlightLevels>('flight-levels')?.light(step)
+  }
+
   private flight() {
-    const pattern = this.keys.audioFlightPattern
-    const mask = Math.round((this.base ?? this.settings)[pattern])
-    return html`<div class="window"><img src=${sky} alt="A twin-engine plane banks over a waterfall">
-      <strong>TURBULENCE</strong><span>WF · 16</span></div>
-      <div class="steps" role="group" aria-label="Gate pattern in sixteenth notes" data-setting=${pattern}>
-        ${Array.from({ length: 16 }, (_, i) => html`<button type="button"
-          aria-label=${'Gate step ' + (i + 1)} aria-pressed=${!!(mask & (1 << i))}
-          @click=${() => this.pick('audioFlightPattern', mask ^ (1 << i))}>${i + 1}</button>`)}
+    const keys = this.keys, s = this.settings
+    const studio = s[keys.audioFlightBank] >= .5
+    const a = s[keys.audioFlightValve], drive = s[keys.audioFlightGrid]
+    return html`<div class="cockpit">
+        <div class="window"><img src=${sky} alt="A twin-engine plane banks over a waterfall">
+          <strong>TURBULENCE</strong><span>WF · 16</span></div>
+        <flight-radar .settings=${this.writtenDials} .live=${this.settings} .track=${this.track}
+          .sample=${this.sample} .active=${this.active} .indicate=${this.light} .status=${this.status}></flight-radar>
       </div>
-      <div class="legend"><b>GATE · 1/16</b>${this.routing(pattern, 'Gate pattern')}</div>`
+      <div class="guide" ?data-studio=${studio}>
+        ${this.choice('audioFlightBank', flightModes)}
+        <span>${studio ? 'Drag the plane for cutoff and echo. Set each open step with its fader.'
+          : 'Switch to Studio for step levels, color, movement, twin echoes and valves.'}</span>
+      </div>
+      ${keyed(this.track, html`<flight-levels .track=${this.track} .scene=${this.sliderVisit} .pins=${this.pins}
+        .settings=${this.settings} .base=${this.writtenDials}></flight-levels>`)}
+      <div class="knobs primary">${this.knobs('audioFlightDrive', 'audioFlightCutoff', 'audioFlightResonance',
+        'audioFlightDepth', 'audioFlightEcho', 'audioFlightFeedback', 'audioFlightMix')}</div>
+      <div class="engine" ?data-idle=${!studio}>
+        <div class="label">${studio ? 'Studio' : 'Studio idle'} · Parallel color</div>
+        <div class="knobs">${this.knobs('audioFlightLow', 'audioFlightHigh', 'audioFlightFold',
+          'audioFlightExcite', 'audioFlightCrush', 'audioFlightBass', 'audioFlightPress')}</div>
+        <div class="label">Motion</div>
+        <div class="knobs">${this.knobs('audioFlightAttack', 'audioFlightRelease', 'audioFlightShuffle',
+          'audioFlightPan', 'audioFlightSweep', 'audioFlightFollow', 'audioFlightFlange')}</div>
+        <div class="timing">
+          ${this.choice('audioFlightLeft', echoTimes)}
+          ${this.choice('audioFlightRight', echoTimes)}
+          ${this.knob('audioFlightTone')}
+        </div>
+        ${valveBank([{ label: 'PRE', model: studio ? a : 0, drive }], s[keys.audioFlightCathode], s[keys.audioFlightSag],
+          this.choice('audioFlightValve', valveModels), ...this.knobs('audioFlightGrid', 'audioFlightCathode', 'audioFlightSag'))}
+      </div>`
   }
 
   protected override render() {
@@ -43,8 +70,8 @@ class ColorDevice extends InsertDevice<ColorKey> {
       ${id === 'Spectrum' ? html`<div class="spectrum" aria-label="Delay times from bass to treble">
         ${colorFields.Spectrum.slice(0, 8).map(k => html`<i style=${'height:'+(3+97*this.settings[ports[k]]/1200)+'%'}></i>`)}
       </div>` : nothing}
-      <div class="knobs">${colorFields[id].map(k => k === power || k === 'audioFlightPattern'
-        ? nothing : this.knob(k))}</div>
+      ${id === 'TURBULENCE' ? nothing : html`<div class="knobs">${colorFields[id].map(k => k === power
+        ? nothing : this.knob(k))}</div>`}
       ${id === 'Peak' ? html`<small>Stereo sample peaks · The final output guard stays on.</small>` : nothing}
     </section>`
   }

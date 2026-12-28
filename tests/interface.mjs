@@ -443,6 +443,7 @@ const instruments = bench(async (page) => {
   await (await import('./reverb-device.mjs')).checkReverbDevice(page)
   await (await import('./return-devices.mjs')).checkReturnDevices(page)
   await (await import('./converter-device.mjs')).checkConverter(page)
+  await (await import('./turbulence-browser.mjs')).checkFlight(page)
   await (await import('./multitap-render.mjs')).checkMultitapRender(page)
   await (await import('./multitap-device.mjs')).checkMultitapDevice(page, outputFiles[0].text)
   await (await import('./carrier-device.mjs')).checkCarrier(page)
@@ -753,8 +754,8 @@ const settings = bench(async (page) => {
         if (keys.length === 5 && new Set([...keys].map((b) => b.dataset.bit)).size === 5)
           mapped.add(routes.param)
       }
-      // Rivet has one row of mapping controls that follows the selected beat.
-      for (const bank of fields('break-velocity')) {
+      // Fader banks share one set of mapping controls that follows the selected beat.
+      for (const bank of fields('break-velocity,flight-levels')) {
         for (const input of bank.shadowRoot.querySelectorAll('input[data-setting]')) {
           input.dispatchEvent(new FocusEvent('focus'))
           await bank.updateComplete

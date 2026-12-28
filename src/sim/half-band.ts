@@ -28,6 +28,15 @@ export function halfBandWeights(count: number, gap: number) {
   })
 }
 
+// Doubling the rate puts an image of a tone at the old sample rate minus its
+// frequency. With a unit 20 kHz sine going from 48 to 96 kHz, the 28 kHz image
+// measured −87 dB with eight weights and −28 dB with four. On the 96 to 192 kHz
+// step that image is at 76 kHz, where four weights gave −114 dB.
+// Share immutable coefficient tables, never filter memories. The first
+// stage passes the audible band. The second has extra transition width.
+export const baseHalfBand = halfBandWeights(8, .025)
+export const upperHalfBand = halfBandWeights(4, .2)
+
 /** One channel. `up` fills twice as many samples as it takes, `down` the other
  * way round and uses up what it is given. The number of weights is a multiple
  * of four. Sent to the audio thread as text, so it uses nothing from outside. */
