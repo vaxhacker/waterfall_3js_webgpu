@@ -56,6 +56,8 @@ type VolumeFrame = { loudness?: number }
  * Keep its feedback buffers at the reference level. Turning Master down
  * also fades echoes already in memory. Other strips take the unity path. */
 function followMaster(rate: number, first: VolumeFrame, kernel: StripKernel<VolumeFrame>): StripKernel<VolumeFrame> {
+  // The .001 floor caps the inverse gain at 1000. It also keeps the division
+  // finite at a silent Master.
   const volume = (frame: VolumeFrame) => Math.max(.001, frame.loudness ?? 1)
   let target = volume(first), current = target
   let l = new Float32Array(128), r = new Float32Array(128)
@@ -75,6 +77,9 @@ function followMaster(rate: number, first: VolumeFrame, kernel: StripKernel<Volu
       // Follow the fader over 22 ms. Undo and restore the same ramp so
       // that any dry component remains continuous while the fader moves.
       const distance = current - target
+      // Block endpoints follow the exponential. From 1 toward .001, the endpoint
+      // after 1056 frames at 48 kHz is .001 + .999/e ≈ .36851. The samples between
+      // them follow a straight ramp, with the next block owning its first point.
       const next = Math.abs(distance) < 1e-6 ? target : target + distance * Math.exp(-count / (.022 * rate))
       const step = (next - current) / count
       for (let i = 0; i < count; i++) {

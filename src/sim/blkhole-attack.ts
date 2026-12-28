@@ -18,6 +18,9 @@ export function createAttack(rate: number, initial: HoleFrame) {
   ]
   const edge = new Int32Array(delays.length + 1)
   for (let i = 0; i < delays.length; i++) {
+    // The edges accumulate delays. Each pair of adjacent edges bounds the history
+    // of one stage. OR with 1 leaves odd frame counts alone and extends an even
+    // delay by a single frame.
     edge[i + 1] = edge[i]! + (Math.round(delays[i]! * rate / 48000) | 1)
   }
   const tape = new Float32Array(2 ** Math.ceil(Math.log2(edge[delays.length]! + 1)))
@@ -38,6 +41,9 @@ export function createAttack(rate: number, initial: HoleFrame) {
   // Four unequal delay splits produce sixteen arrival times. Their
   // signed stereo sums are complementary, so spreading the onset does
   // not impose a comb response on sustained notes.
+  // Each bit selects one fraction. Complementary bit patterns add to the full span
+  // before rounding. Since .512 exceeds the other three together, bit 3 selects
+  // the later half.
   const splits = [.059, .147, .282, .512]
   const length = 2 ** Math.ceil(Math.log2(rate * 2 + 1)), mask = length - 1
   const left = new Float32Array(length), right = new Float32Array(length)
@@ -66,6 +72,9 @@ export function createAttack(rate: number, initial: HoleFrame) {
         if (i & (1 << k)) offset += Math.round(rate * seconds * splits[k]!)
       }
       const t = Math.min(1, offset / (rate * seconds))
+      // At Size 60 and Gravity −100 the last tap is 1.592 s out. It has 50 times
+      // the amplitude of the first. At 48 kHz the back eight then hold 96.3% of
+      // the squared tap gains, before mixing delayed samples.
       const level = 1 + (.98 * t ** (1.5 - .55 * g) - .98) * bias
       energy += level * level
       pending.gain[i] = level * signs[i]!
@@ -103,6 +112,8 @@ export function createAttack(rate: number, initial: HoleFrame) {
 
   function sample(l: number, r: number) {
     const a = diffuse(0, l), b = diffuse(5, r)
+    // cos 30° = √3/2 and sin 30° = ½. Rotate the two signals before assigning
+    // alternate taps. The cross terms cancel in left² + right².
     left[cursor] = .8660254037844386 * a + .5 * b
     right[cursor] = .8660254037844386 * b - .5 * a
     let front = accumulate(now, 0), back = accumulate(now, 8)
@@ -112,6 +123,9 @@ export function createAttack(rate: number, initial: HoleFrame) {
       back = oldBack + blend * (back - oldBack)
       blend += fade
     }
+    // The same front group reaches both ears and the back group changes sign.
+    // Adding the channels at this point would remove the entire back group. Each
+    // final diffuser moves that energy to different times.
     const x = front + back, y = front - back
     pair[0] = diffuse(10, x)
     pair[1] = diffuse(15, y)

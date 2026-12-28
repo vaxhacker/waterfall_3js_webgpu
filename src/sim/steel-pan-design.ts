@@ -58,6 +58,8 @@ export const steelPresets = [
 
 // Fourths clockwise from the player, fifths anticlockwise. The inside
 // ring is an octave higher and the centre is the double octave.
+// Five is its own inverse modulo 12. Adding five semitones advances the index by
+// 25 ≡ 1, exactly one 30° sector. Adding an octave comes back to the same bearing.
 export const steelAngle = (note: number) => ((note * 5) % 12) * 30
 export const steelPitch = (root: number, note: number) => 2 * root * 2 ** (note / 12)
 const names = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B']
@@ -78,6 +80,9 @@ export function steelStroke(s: Pick<Patch, 'audioSteelHits' | 'audioSteelReach'>
   // Keep a downbeat. Move the rounding error around between the other
   // strokes so successive bars have slightly different syncopation.
   const phase = (bar * 17 + Math.floor(count / 2)) % count
+  // Count crossings of multiples of 16. Phase is smaller than count, so the index
+  // jumps from −1 to 0 at beat zero. Over 16 steps the numerator advances by 16 ×
+  // count, guaranteeing exactly count strikes.
   const index = Math.floor((beat * count + phase) / 16)
   if (index === Math.floor(((beat - 1) * count + phase) / 16)) return
   const reach = Math.round(s.audioSteelReach)

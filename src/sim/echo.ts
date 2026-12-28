@@ -16,6 +16,9 @@ export function echoProjection(area: AreaResponse, view: EchoView, width = 308, 
   const hi = (j: number) => Math.max(max[j]!, area.listener[j]!, area.source[j]!)
   const w = hi(horizontal) - lo(horizontal),
     h = hi(vertical) - lo(vertical)
+  // Fit both the room and its two endpoints with 14 pixels on each side. A single
+  // pixels-per-metre scale for both axes preserves angles even when the listener
+  // stands outside the room.
   const factor = Math.min((width - 28) / Math.max(0.1, w), (height - 28) / Math.max(0.1, h))
   const point = (v: AreaResponse['source']) =>
     [
@@ -38,6 +41,9 @@ export function echoProjection(area: AreaResponse, view: EchoView, width = 308, 
 export function echoClick(test: EchoTest, rate: number) {
   const { area, mode } = test
   const taps = area.taps.filter((tap, index) => tap.gain > 0 && (mode === 'early' || mode === index))
+  // At 48 kHz, .042 × 48000 evaluates to 2016.0000000000002 in JS, so this
+  // allocates 2017 frames. A tap's arrival is rounded separately and its first
+  // sample is zero because the attack starts at zero.
   const duration = Math.ceil(rate * 0.042)
   const latest = Math.max(0, ...taps.map((t) => t.delay + area.predelay))
   const length = duration + Math.ceil(rate * latest)
@@ -45,6 +51,9 @@ export function echoClick(test: EchoTest, rate: number) {
   const amplitude = 0.16 / Math.max(1, 0.48 + taps.reduce((sum, t) => sum + t.gain, 0))
   function write(time: number, level: number, pan: number, cutoff: number) {
     const offset = Math.round(time * rate)
+    // With θ = (pan + 1)π/4 the gains run from (1,0) to (0,1). Their squares sum
+    // to 1, so moving an isolated tap changes the balance while keeping its
+    // combined energy.
     const left = Math.cos(((pan + 1) * Math.PI) / 4),
       right = Math.sin(((pan + 1) * Math.PI) / 4)
     const k = 1 - Math.exp((-Math.PI * 2 * cutoff) / rate)

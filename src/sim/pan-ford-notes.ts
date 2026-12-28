@@ -61,6 +61,9 @@ export function createNotes(
         return 100 * (moodStep(scene, root + semitone) - moodStep(scene, root) - semitone)
       }
       let shift = bend(s)
+      // At 110 Hz the two fundamentals differ by 110·(2^(2.5/1200) −
+      // 2^(−2.5/1200)) ≈ .318 Hz. The swell repeats about every 3.15 s. An octave
+      // higher it repeats twice as fast.
       const tones = [-2.5, 2.5].flatMap(cents => [body, edge].map(into => {
         const tone = slowly(track(ctx.createOscillator()), 'frequency', 'detune')
         if (into === edge) tone.setPeriodicWave(overtones)
@@ -77,6 +80,9 @@ export function createNotes(
       }
       let stopped = Infinity
       const note: Ringing = {
+        // The release multiplier is exp(−t/fade). At 2.3 time constants it's
+        // .1003, the −20 dB mark tracked here. The source itself lasts ten
+        // constants, about −87 dB.
         at, until: end + 2.3 * fade,
         tune(next) {
           const target = bend(next)
