@@ -365,6 +365,10 @@ test('parallel Chrome sessions share child thread budgets and finish even if one
     import assert from 'node:assert/strict'
     import { cpuBudget } from './tests/background.mjs'
     import { runParts } from './tests/side-by-side.mjs'
+    const reports = []
+    const log = console.log
+    console.log = (label, json) => label === 'Browser timings' ? reports.push(JSON.parse(json)) : log(label, json)
+    process.env.CASCADE_BROWSER_TIMINGS = '1'
     const entries = n => Object.fromEntries(Array.from({ length: n }, (_, i) => ['view' + i, async () => new Promise(setImmediate)]))
     for (const [requested, count, failed] of [[4, 9, false], [16, 17, false], [2, 1, false], [2, 5, true]]) {
       if (requested !== 4) process.env.CASCADE_BROWSER_WORKERS = String(requested)
@@ -380,6 +384,14 @@ test('parallel Chrome sessions share child thread budgets and finish even if one
       const result = runParts({ alone: entries(1), sideBySide: entries(count) }, launch)
       if (failed) await assert.rejects(result, /Failed: view0/)
       else await result
+      const report = reports.shift()
+      assert.equal(report.workers, lanes)
+      assert.equal(report.requested, requested)
+      assert.equal(report.timings.length, count + 1)
+      const [solo, ...parallel] = report.timings
+      assert.ok(solo.isolated && solo.passed)
+      assert.ok(parallel.every(t => !t.isolated && t.startMs >= solo.endMs && t.endMs >= t.startMs))
+      assert.deepEqual(parallel.filter(t => !t.passed).map(t => t.name), failed ? ['view0'] : [])
       assert.equal(peak, lanes)
       assert.equal(active, 0)
       assert.equal(shares.length, count + 1)

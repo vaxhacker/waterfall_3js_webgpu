@@ -710,7 +710,7 @@ test('bundled field recording and measured spaces have stereo WAVE headers', asy
 
 // Drive the shipped Lit window and controls in isolation. Keep browser access
 // to the real audio graph independent of GPU availability and scene timing.
-async function testMixer(page, context) {
+async function testMixer(page, context, ownershipOnly = false) {
   const { outputFiles } = await build({
     stdin: {
       resolveDir: process.cwd(),
@@ -835,6 +835,16 @@ async function testMixer(page, context) {
     }, id + ' · ' + device)
     assert.ok(await editor.isVisible())
     assert.equal(await writes(), before, 'Navigation must never write settings · '+id+' '+device+' '+JSON.stringify(await mixer.evaluate(el=>el.writes.at(-1)??null)).slice(0,80))
+  }
+  if (ownershipOnly) {
+    await viewport(1440, 900)
+    await open()
+    for (const track of ['Falls', 'Chant']) {
+      for (const device of ['Source', 'Tape', 'EQ', 'Glue']) await visit(track, device)
+    }
+    await visit('Master', 'Limiter')
+    assert.equal(await power('Master audio').getAttribute('aria-checked'), 'false')
+    return
   }
   const exact = async (label, value, key = 'Enter') => {
     const trigger={ name:'Edit value · ' + label,exact:true }
@@ -1600,6 +1610,24 @@ async function testMixer(page, context) {
 }
 
 // Opt in alongside the browser tests. Unit tests stay usable without Chrome.
+if (process.env.CASCADE_MIXER_PREFLIGHT === '1' && !process.env.CASCADE_AUDIO_BROWSER) {
+  test('the mixer preflight checks insert ownership without playback', async context => {
+    const { launchChrome } = await import('./launch-chrome.mjs')
+    const browser = await launchChrome({ channel: 'chrome', headless: true, args: ['--mute-audio'] })
+    try {
+      const page = await browser.newPage({ hasTouch: true })
+      const errors = []
+      page.on('pageerror', error => errors.push(error.message))
+      await page.route('https://cascade.test/', route =>
+        route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>Mixer</title>' }))
+      await testMixer(page, context, true)
+      assert.deepEqual(errors, [])
+    } finally {
+      await browser.close()
+    }
+  })
+}
+
 if (process.env.CASCADE_AUDIO_BROWSER) {
   const { testPlaybackLife } = await import('./audio-lifecycle.mjs')
   testPlaybackLife(files)
