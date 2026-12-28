@@ -1,18 +1,22 @@
 import { crc32 } from '../crc32'
+import { SenseReader } from './dualsense-input'
+import type { SenseOutput } from './sense-types'
 
-// The Gamepad API supplies input. Only the optional trigger motors use WebHID.
+// Buttons and sticks still use the Gamepad API. Only the extended reports
+// require a second, explicitly granted WebHID connection.
 const filters = [0x0ce6, 0x0df2].map(productId => ({ vendorId: 0x054c, productId }))
 interface Collection {
   outputReports: readonly { reportId: number }[]
   children: readonly Collection[]
 }
-interface Pad {
+interface Pad extends EventTarget {
   vendorId: number
   productId: number
   collections: readonly Collection[]
   open(): Promise<void>
   close(): Promise<void>
   sendReport(report: number, data: Uint8Array): Promise<void>
+  receiveFeatureReport(report: number): Promise<DataView>
 }
 interface HID extends EventTarget {
   requestDevice(options: { filters: typeof filters }): Promise<Pad[]>
@@ -20,38 +24,58 @@ interface HID extends EventTarget {
 const browserHid = () => (globalThis.navigator as (Navigator & { hid?: HID }) | undefined)?.hid
 const hasReport = (groups: readonly Collection[], id: number): boolean =>
   groups.some(group => group.outputReports.some(r => r.reportId === id) || hasReport(group.children, id))
+const quantize = (value: number, max: number) => Math.min(max, Math.max(0, Math.round(value))) || 0
 
-// Feedback mode has ten travel zones. Keep the beginning of the pull free,
-// then increase resistance towards the stop. Each active zone stores force − 1.
-function spring(data: Uint8Array, at: number, peak: number) {
+// Feedback mode has ten travel zones. An isolated zone gives a tactile
+// detent. For a spring, leave the first fifth free then increase the force.
+function spring(data: Uint8Array, at: number, strength: number, stop?: number) {
+  const peak = quantize(strength, 8)
   if (!peak) {
     data[at] = 0x05 // Explicit Off. Zero force in an enabled zone still pushes.
     return
   }
   data[at] = 0x21
   const view = new DataView(data.buffer, data.byteOffset + at)
-  view.setUint16(1, 0x3fc, true)
+  const zone = quantize(stop ?? 0, 8)
+  view.setUint16(1, zone ? 1 << zone : 0x3fc, true)
   let levels = 0
-  for (let i = 2; i < 10; i++) levels |= Math.round((i - 2) / 7 * (peak - 1)) << (3 * i)
+  if (zone) levels = (peak - 1) << (3 * zone)
+  else for (let i = 2; i < 10; i++) levels |= Math.round((i - 2) / 7 * (peak - 1)) << (3 * i)
   view.setUint32(3, levels, true)
 }
 
-/** WebHID supplies the report ID separately. Bluetooth also checks the HID
- * output prefix and report ID, followed by all but the last four bytes. */
-export function triggerReport(bluetooth: boolean, seq: number, left: number, right: number) {
-  const report = bluetooth ? 0x31 : 0x02
-  const bytes = new Uint8Array(bluetooth ? 79 : 47)
-  const data = bluetooth ? bytes.subarray(2) : bytes
-  const at = bluetooth ? 2 : 0
-  data[at] = 0x0c // Only L2 and R2. Leave audio, rumble and LEDs alone.
-  spring(data, at + 10, right)
-  spring(data, at + 21, left)
-  if (bluetooth) {
-    bytes.set([0xa2, report, (seq & 15) << 4, 0x10])
-    new DataView(bytes.buffer).setUint32(75, crc32(bytes.subarray(0, 75)), true)
+/** Keep all speaker, microphone and player LED enable bits clear. */
+function payload(frame: SenseOutput) {
+  const data = new Uint8Array(47)
+  data[0] = 0x0c
+  spring(data, 10, frame.right, frame.rightStop)
+  spring(data, 21, frame.left, frame.leftStop)
+  data[2] = quantize((frame.weak ?? 0) * 255, 255)
+  data[3] = quantize((frame.strong ?? 0) * 255, 255)
+  if (data[2] || data[3]) data[0] = 0x0f // Compatible vibration, both motors
+  if (frame.light) {
+    data[1] = 0x04
+    data.set(frame.light.map(v => quantize(v, 255)), 44)
   }
-  return { report, data }
+  return data
 }
+
+/** WebHID supplies the report ID separately. Bluetooth checksums the HID
+ * output prefix and report ID, followed by all but the last four bytes. */
+function packet(bluetooth: boolean, seq: number, data: Uint8Array) {
+  if (!bluetooth) return { report: 2, data }
+  const bytes = new Uint8Array(79)
+  bytes.set([0xa2, 0x31, (seq & 15) << 4, 0x10])
+  bytes.set(data, 4)
+  new DataView(bytes.buffer).setUint32(75, crc32(bytes.subarray(0, 75)), true)
+  return { report: 0x31, data: bytes.subarray(2) }
+}
+
+export function triggerReport(bluetooth: boolean, seq: number, left: number, right: number) {
+  return packet(bluetooth, seq, payload({ left, right }))
+}
+
+const off = payload({ left: 0, right: 0 })
 
 export class DualSenseTriggers {
   get supported() { return !!browserHid() }
@@ -63,13 +87,24 @@ export class DualSenseTriggers {
   private pad: Pad | undefined
   private bluetooth = false
   private sequence = 0
+  private lightReady = 0
   private listeners: AbortController | undefined
-  private last = -1
   private limited = 0
   private suspended = false
+  private blurred = false
+  private reader = new SenseReader()
+  private last: Uint8Array | undefined
+  private written: Uint8Array | undefined
+  private pending: Uint8Array | undefined
   private writing: Promise<void> | undefined
+  private timeout = 0
   private generation = 0
   get connected() { return !!this.pad }
+  get input() { return this.reader.read(performance.now()) }
+  calibration = ''
+  calibrate() {
+    this.calibration = this.reader.calibrate(performance.now()) ? 'Gyro centered.' : 'Hold still and try again.'
+  }
 
   // Called directly by the Connect button. No silent reconnect on page load.
   async connect() {
@@ -91,15 +126,30 @@ export class DualSenseTriggers {
       this.pad = pad
       this.sequence = 0
       this.bluetooth = bluetooth
+      this.lightReady = bluetooth ? performance.now() + 3400 : 0
+      this.blurred = false
+      this.reader = new SenseReader()
       this.listeners = new AbortController()
       const { signal } = this.listeners
       hid.addEventListener('disconnect', e => {
         if ((e as Event & { device: Pad }).device === pad) void this.disconnect('Disconnected', true)
       }, { signal })
-      window.addEventListener('blur', this.release, { signal })
-      window.addEventListener('focus', this.refresh, { signal })
+      pad.addEventListener?.('inputreport', event => {
+        if (this.paused) return
+        const { reportId, data } = event as Event & { reportId: number; data: DataView }
+        // Bluetooth ignores RGB during its pairing animation. The controller
+        // clock is in thirds of a microsecond and can already be past it.
+        if (this.lightReady && reportId === 0x31 && data.byteLength >= 77 &&
+            !(data.getUint8(0) & 2) && data.getUint32(28, true) >= 10_200_000) this.lightReady = 0
+        this.reader.receive(reportId, data, bluetooth, performance.now())
+      }, { signal })
+      window.addEventListener('blur', () => { this.blurred = true; this.release() }, { signal })
+      window.addEventListener('focus', () => { this.blurred = false; this.refresh() }, { signal })
       window.addEventListener('pagehide', () => void this.disconnect(), { signal })
       document.addEventListener('visibilitychange', this.refresh, { signal })
+      // Bluetooth starts with a short report lacking the IMU and touchpad.
+      // Reading the calibration feature asks for extended input reports.
+      if (bluetooth) void pad.receiveFeatureReport?.(5).catch(() => {})
       this.refresh()
       await this.writing
     } catch {
@@ -109,7 +159,7 @@ export class DualSenseTriggers {
     }
   }
   setStrength(value: number) {
-    if (![2, 4, 6].includes(value)) return
+    if (![0, 2, 4, 6].includes(value)) return
     this.strength = value
     this.refresh()
   }
@@ -119,52 +169,98 @@ export class DualSenseTriggers {
     this.limited = limited
     this.refresh()
   }
-  private release = () => this.send(0, 0)
+  private get paused() {
+    return this.suspended || this.blurred || document.hidden || !document.hasFocus()
+  }
+  private release() {
+    clearTimeout(this.timeout)
+    this.reader.clear()
+    this.send(off)
+  }
   private refresh = () => {
     if (!this.pad) return
-    if (document.hidden || !document.hasFocus() || this.suspended) return this.release()
+    if (this.paused) return this.release()
     const force = this.strength
-    this.send(force + (this.limited < 0 ? 2 : 0), force + (this.limited > 0 ? 2 : 0))
+    this.output({
+      left: force && force + (this.limited < 0 ? 2 : 0),
+      right: force && force + (this.limited > 0 ? 2 : 0),
+    })
   }
-  private write(pad: Pad, left: number, right: number) {
-    const { report, data } = triggerReport(this.bluetooth, this.sequence++, left, right)
+  output(frame: SenseOutput) {
+    if (!this.pad || this.paused) return
+    const next = payload(frame)
+    if (this.lightReady > performance.now()) next[1] = 0
+    clearTimeout(this.timeout)
+    // A stalled animation must not leave a short impact rumbling forever.
+    if (next[2] || next[3]) this.timeout = setTimeout(() => {
+      const quiet = next.slice()
+      quiet[0] = 0x0c
+      quiet[2] = quiet[3] = 0
+      this.send(quiet)
+    }, 150)
+    this.send(next)
+  }
+  private async write(pad: Pad, next: Uint8Array) {
+    if (this.bluetooth && next[1] && !this.written?.[1]) {
+      // End the controller-owned animation before setting a custom color.
+      const reset = new Uint8Array(47)
+      reset[1] = 0x08
+      const { report, data } = packet(true, this.sequence++, reset)
+      await pad.sendReport(report, data)
+      if (pad !== this.pad || this.paused) return
+    }
+    const bytes = next.slice()
+    if (this.written?.[1] && !next[1]) bytes[1] = 0x08 // Release the light bar
+    if (this.written?.[0] === 0x0f && !next[2] && !next[3]) bytes[0] = 0x0f // Explicit zero
+    this.written = next
+    const { report, data } = packet(this.bluetooth, this.sequence++, bytes)
     return pad.sendReport(report, data)
   }
-  private send(left: number, right: number) {
-    const pad = this.pad, key = left * 16 + right
-    if (!pad || this.last === key) return
-    this.last = key
+  private send(next: Uint8Array) {
+    const pad = this.pad
+    if (!pad || this.last?.every((byte, i) => byte === next[i])) return
+    this.last = next
+    this.pending = next
+    if (this.writing) return
+    // Keep at most one queued frame. If HID falls behind, send the current
+    // state after the in-flight write instead of replaying stale impulses.
     const run = async () => {
-      if (pad !== this.pad || key !== this.last) return
       try {
-        await this.write(pad, left, right)
-        if (pad === this.pad) this.status = key ? this.bluetooth ? 'Bluetooth' : 'USB' : 'Paused'
+        while (pad === this.pad && this.pending) {
+          const data = this.pending
+          this.pending = undefined
+          await this.write(pad, data)
+          if (pad === this.pad) this.status = this.paused ? 'Paused' : this.bluetooth ? 'Bluetooth' : 'USB'
+        }
       } catch {
         if (pad === this.pad) void this.disconnect('Write failed. Try USB.')
+      } finally {
+        this.writing = undefined
       }
     }
-    // A late write must never put the springs back after Off.
-    const current = this.writing ? this.writing.then(run) : run()
-    this.writing = current
-    void current.then(() => { if (current === this.writing) this.writing = undefined })
+    this.writing = run()
   }
   async disconnect(status = '', unplugged = false) {
     if (this.closing) return
     this.generation++
+    clearTimeout(this.timeout)
+    this.reader.clear()
     this.listeners?.abort()
+    this.calibration = ''
     this.listeners = undefined
     const pad = this.pad
     this.pad = undefined
-    this.last = -1
+    this.last = this.pending = undefined
     this.status = status
     if (!pad) return
     this.closing = true
     try {
       if (this.writing) await this.writing
-      if (!unplugged) await this.write(pad, 0, 0)
+      if (!unplugged) await this.write(pad, off)
     } catch {
       this.status = 'Reset failed. Reconnect the controller.'
     } finally {
+      this.written = undefined
       await pad.close().catch(() => {})
       this.closing = false
     }

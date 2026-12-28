@@ -10,6 +10,7 @@ import { outputName } from './binding-output'
 import { emit } from './events'
 import type { MirrorInput } from './input-mirror'
 import { rangeInput } from './range-field'
+import { sensePanel } from './sense-panel'
 import { routeDigits } from './route-digits'
 import { signalMeter, signalPercent } from './signal-meter'
 import { VisibleMeter } from './visible-meter'
@@ -49,6 +50,16 @@ export class BindingsStudio extends LitElement {
   private resetting = false
   private moving?: { source: string; routes: readonly Route[]; destination?: readonly Route[] }
   private filter = ''
+  private senseOpen = false
+  private speaker = ''
+  private chooseSpeaker = (useDefault: boolean) => {
+    this.speaker = 'Choosing…'
+    this.requestUpdate()
+    emit(this, 'choose-speaker', { useDefault, done: (status: string) => {
+      this.speaker = status
+      this.requestUpdate()
+    } })
+  }
   private editing?: { index: number; routes: readonly Route[] }
   private listening?: AbortController
 
@@ -62,6 +73,7 @@ export class BindingsStudio extends LitElement {
           !this.moving && !this.all && this.keyboard === input.last.startsWith('key:')) this.selected = input.last
       const next = JSON.stringify([d.revision, d.testing, d.monitor?.app, this.action, input.status, input.last, ...input.levels,
         d.triggers.status, d.triggers.busy, d.triggers.connected, d.triggers.strength,
+        this.senseOpen && [!!d.triggers.input, d.effects.recording, d.effects.playing, d.effects.duration.toFixed(1)],
         ...input.physical, ...this.routes.map(link => isCommand(link.target) ? d.signal(link) : d.envelope(link))])
       if (next !== previous) this.requestUpdate()
       previous = next
@@ -119,6 +131,7 @@ export class BindingsStudio extends LitElement {
     this.cancel()
     this.devices.tryInput('', 0)
     this.trackInput(this.input)
+    this.senseOpen = false
     this.selected = id
     this.follow = follow
     this.all = false
@@ -212,7 +225,7 @@ export class BindingsStudio extends LitElement {
     const level = d.level(id)
     if (this.listening) return this.instructions(this.moving ? `Move ${layoutName(this.moving.source)}` : 'Listening for input…',
       d.enabled ? 'Press a key or button, move a stick, or choose a control on the mirror.' : 'Press a key or choose a control on the mirror.')
-    if (this.resetting) return this.instructions('Restore both layouts?', 'This replaces custom routes and restores the gamepad dead zone.',
+    if (this.resetting) return this.instructions('Restore both layouts?', 'This replaces custom routes, restores the dead zone and DualSense settings, and clears the automation take.',
       'Restore defaults', () => { d.reset(); this.pick('pad:b11', true); this.changed() })
     if (this.moving) {
       if (this.stale) return this.instructions('An input changed in another view.', 'Cancel and start the move again to review its current outputs.')
@@ -279,7 +292,6 @@ export class BindingsStudio extends LitElement {
   }
   private mirror() {
     const d = this.devices
-    const triggers = d.triggers
     const selected = this.selected
     const input = this.input
     const level = input.level(selected)
@@ -324,21 +336,6 @@ export class BindingsStudio extends LitElement {
             tip: 'Ignore this much stick travel around the center.',
             change: value => { d.deadZone = value / 100; this.requestUpdate() } })}
           <b>${signalPercent(d.deadZone)}</b></label>
-      </aside>
-      <aside class="triggers">
-        ${triggers.supported ? html`
-          <button ?disabled=${!d.enabled || triggers.busy || this.preview}
-            @click=${() => triggers.connected ? triggers.disconnect() : triggers.connect()}>
-            ${triggers.connected ? 'Turn off DualSense resistance' : 'Connect DualSense'}</button>
-          <label>L2 / R2
-            <select aria-label="Trigger resistance" ?disabled=${!d.enabled}
-              @change=${(event: Event) => triggers.setStrength(Number((event.target as HTMLSelectElement).value))}>
-              ${[2, 4, 6].map((value, i) => html`<option .value=${String(value)} .selected=${triggers.strength === value}>
-                ${['Light', 'Medium', 'Firm'][i]}</option>`)}
-            </select>
-          </label>
-          <span role="status">${triggers.status}</span>` :
-          'DualSense trigger resistance needs WebHID. Regular controls still work.'}
       </aside>`}
     </div>`
   }
@@ -385,18 +382,24 @@ export class BindingsStudio extends LitElement {
     const status = d.monitor ? `${d.monitor.app} · ${this.action ?? 'Unassigned'} · ${label}` : label
     return html`<article ?inert=${this.preview}>
       <nav>
-        <button aria-pressed=${!this.keyboard} @click=${() => this.pick('pad:b11', true)}>Gamepad</button>
-        <button aria-pressed=${this.keyboard} @click=${() => this.pick('key:w', true)}>Keyboard</button>
+        <button aria-pressed=${!this.senseOpen && !this.keyboard} @click=${() => this.pick('pad:b11', true)}>Gamepad</button>
+        <button aria-pressed=${!this.senseOpen && this.keyboard} @click=${() => this.pick('key:w', true)}>Keyboard</button>
+        <button aria-pressed=${this.senseOpen} @click=${() => {
+          this.cancel()
+          this.senseOpen = true
+          this.requestUpdate()
+        }}>DualSense</button>
         <span class="status" title=${status} ?data-live=${this.keyboard || (d.enabled && input.hasPad)}>
           ${this.monitoring ? 'Testing · Scene controls paused' : status}</span>
         <button class="test" aria-pressed=${this.monitoring} @click=${this.monitor}>${this.monitoring ? 'End test' : 'Test'}</button>
-        <button class="go" ?disabled=${this.preview || !!this.listening} @click=${() => this.learn()}>+ Learn</button>
+        <button class="go" ?disabled=${this.senseOpen || this.preview || !!this.listening} @click=${() => this.learn()}>+ Learn</button>
       </nav>
-      ${this.keyboard ? this.folderKeys() : nothing}
-      <main>${this.mirror()}<div class="rack">${this.rack()}</div></main>
+      ${this.senseOpen ? sensePanel(d, () => this.changed(), () => this.requestUpdate(), this.chooseSpeaker, this.speaker) :
+        html`${this.keyboard ? this.folderKeys() : nothing}
+          <main>${this.mirror()}<div class="rack">${this.rack()}</div></main>`}
       <footer>
         <span>${saveLabels[d.saveState]}</span>
-        <button @click=${() => { this.cancel(); this.resetting = true }}>Reset</button>
+        <button @click=${() => { this.cancel(); this.senseOpen = false; this.resetting = true }}>Reset</button>
       </footer>
     </article>`
   }

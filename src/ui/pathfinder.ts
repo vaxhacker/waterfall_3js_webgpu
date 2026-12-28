@@ -18,6 +18,7 @@ import style from './styles/pathfinder.css'
 const timecode = (t: number) => [Math.floor(t / 60), Math.floor(t % 60), Math.floor(t * 100 % 100)]
   .map(n => String(n).padStart(2, '0')).join(':')
 export type PilotSession = {
+  acceptsMotion?: () => boolean
   scene: string
   blocked?: string
   suspend: () => void
@@ -121,6 +122,7 @@ class PathfinderStudio extends LitElement {
     flight.sticks = centered
     const { device, assignments } = this.pad
     const gate: PilotSession = { scene: this.scene, flight, monitor: { device, assignments },
+      acceptsMotion: () => !this.pad.testing && !this.pad.learning && !flight.playing && this.pad.level('Brake') < .55,
       update: this.updatePilot, key: this.key, suspend: this.suspend,
       exit: () => this.exit(), release: e => this.pad.device.release(e) }
     emit(this, 'pilot-enter', gate)

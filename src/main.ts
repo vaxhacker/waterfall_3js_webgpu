@@ -5,6 +5,7 @@ import type { StudioHost } from './ui/lisp-studio'
 import { atTime, liveOffset, tourTiming } from './sim/tour-timing'
 import './ui/event-capture'
 import { Devices, keySource, sourceLabel } from './controls/devices'
+import { SenseController } from './controls/sense-controller'
 import type { BindingHost } from './controls/profiles'
 import { defaults as factoryRoutes, label as targetName, type Command } from './controls/bindings'
 import { ProbeSession } from './ui/probe-session'
@@ -557,6 +558,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.requestUpdate()
   }
   private readonly devices = new Devices(action => this.perform(action))
+  private readonly sense = new SenseController()
+  private readonly senseTool = (tool: Tool) => this.tool(tool)
   private release = (event: KeyboardEvent) => {
     this.pilotControls?.release(event)
     this.devices.release(event)
@@ -564,6 +567,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
   private clearKeys = () => {
     // A hidden tab can stop producing frames before the next readControls.
     this.pilotControls?.suspend()
+    this.sense.reset(this.lab, this.devices)
     this.devices.clear()
     this.lab.keys.clear()
     this.syncControls()
@@ -599,7 +603,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
   private syncControls() {
     const { controlFrame } = this.lab
     const active = controlFrame.active
-    if (!controlFrame.update(this.devices.offsets)) return
+    if (!controlFrame.update(this.sense.offsets(this.devices))) return
     this.lab.invalidate()
     if (active !== controlFrame.active) this.requestUpdate()
   }
@@ -658,25 +662,34 @@ export class CascadeLab extends LitElement implements HistoryShell {
     const dt = Math.min(.1, Math.max(0, (now - this.lastInput) / 1000))
     this.lastInput = now
     const { devices, lab } = this
-    if (devices.triggers.connected) devices.feedback(lab.camera.radius, !!this.controlsBlocked)
     const pilot = this.currentPilot
     if (pilot) {
       if (this.controlsBlocked) return this.clearKeys()
       // In Test and Learn, the bindings editor gets the input and the pilot stays neutral.
       if (!this.editingBindings) {
         pilot.update(dt, devices.enabled, devices.deadZone)
+        if (this.sense.active(devices)) {
+          if (pilot.acceptsMotion?.() === false) this.sense.reset(lab, devices)
+          else this.sense.advance(lab, devices, dt, now, this.recorder.capturing, this.senseTool)
+          this.syncControls()
+        }
         return
       }
       pilot.suspend()
     }
     const pads = devices.enabled ? devices.gamepads() : undefined
-    if (!devices.busy && !lab.controlFrame.active && !lab.keys.size && !devices.hasPad && !pads?.some(Boolean)) return
+    if (!devices.busy && !lab.controlFrame.active && !lab.keys.size && !devices.hasPad && !pads?.some(Boolean) &&
+        !this.sense.active(devices)) return
     if (this.controlsBlocked) {
       this.clearKeys()
       return
     }
     if (pads) devices.poll(pads)
     const detail = devices.advance(dt, this.editable, lab.keys)
+    if (this.sense.active(devices)) {
+      if (this.controlsBlocked) this.sense.reset(lab, devices)
+      else this.sense.advance(lab, devices, dt, now, this.recorder.capturing, this.senseTool)
+    }
     controllerFrame(this.achievements.progress, devices, lab.keys, detail)
     this.syncControls()
     if (detail) this.change(new CustomEvent('tune', { detail }))
@@ -2259,6 +2272,10 @@ export class CascadeLab extends LitElement implements HistoryShell {
     })
     this.addEventListener('hold-setting', this.holdSetting)
     this.devices.restore()
+    this.addEventListener('choose-speaker', event => {
+      const request = (event as CustomEvent<{ useDefault: boolean; done: (status: string) => void }>).detail
+      void this.lab.audio.chooseSpeaker(request.useDefault).then(request.done)
+    })
     this.addEventListener('get-bindings', event => {
       const receive = (event as CustomEvent<(devices: Devices) => void>).detail
       receive(this.devices)
@@ -2478,6 +2495,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
   }
   override disconnectedCallback() {
     super.disconnectedCallback()
+    this.sense.reset(this.lab, this.devices)
     void this.devices.triggers.disconnect()
     this.agentTools?.abort()
     this.broadcast.stop()

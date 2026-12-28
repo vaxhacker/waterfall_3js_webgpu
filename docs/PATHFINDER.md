@@ -37,6 +37,8 @@ While you fly, the pilot layout takes over the controller. **Test** and **Learn*
 | Fold / expand | H | Y |
 | Pilot controls | C | Start |
 
+With a [connected DualSense](CONTROLLERS.md#dualsense), enable **Gyro aim** for fine pitch, yaw and roll. **Tilt to bank in PATHFINDER** uses your angle from level for banking. You can use this with the right stick while Gyro aim is off. The Camera touchpad pans and pinches to zoom. Pilot bindings keep control of the triggers throughout the flight.
+
 The sticks show your movement, aim and lift inputs as you fly. Playback repeats those inputs on the panel while the camera follows the recorded frames. Paths saved before stick recording still play with centered sticks.
 
 Touch **Fly** on a phone to show the move and look sticks. Use **+** and **−** to climb and descend.

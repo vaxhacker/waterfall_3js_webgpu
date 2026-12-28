@@ -537,6 +537,8 @@ export class Lab {
     }
   }
   private pictureReader?: PictureReader
+  /** Share the color sensor's tiny readback with a connected light bar. */
+  onColors?: (rgba: Uint8Array) => void
   // The optional color sampler used to compile synchronously in the first
   // picture of a sensor scene. Start it with the cut and reuse it on resume.
   private mosaic?: { device: GPUDevice; pipeline?: GPURenderPipeline }
@@ -563,9 +565,10 @@ export class Lab {
     this.chain.previewPicture?.reset()
   }
   private readPicture(device: GPUDevice, output: GPUTexture, s: Settings, now: number) {
-    if (this.sim.paused || this.capture || (!this.chain.scene?.picture && !this.chain.previewPicture))
+    const sensors = this.chain.scene?.picture || this.chain.previewPicture
+    if (this.sim.paused || this.capture || (!sensors && !this.onColors))
       return this.stopPicture()
-    if (now - this.lastPicture < 80) return
+    if (now - this.lastPicture < (sensors ? 80 : 300)) return
     try {
       this.capturePicture(device, output, s, now)
     } catch (error) {
@@ -590,6 +593,7 @@ export class Lab {
           sim.time < sampled || sim.time - sampled > .5 || sim.paused || this.capture) return
       if (live && live === chain.scene?.picture) live.receive(pixels, s, aspect)
       if (preview && preview === chain.previewPicture) preview.receive(pixels, s, aspect)
+      this.onColors?.(pixels)
     })) this.lastPicture = now
   }
 

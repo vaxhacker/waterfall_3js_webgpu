@@ -1,5 +1,7 @@
 import { ExplorerKeys } from './explorer-keys'
 import { DualSenseTriggers } from './dualsense'
+import { sensePreferences } from './sense-types'
+import { SenseEffects } from './sense-effects'
 import { Router, route, type Route, type Target } from './bindings'
 import { padChannels, shiftedKeys, sourceLabel, validSource } from './input-names'
 import { defaultDeadZone, defaultProfile, readRoutes, type BindingState, type Profile } from './profiles'
@@ -71,6 +73,8 @@ export interface InputMonitor {
 export class Devices extends Router {
   readonly explorer = new ExplorerKeys()
   readonly triggers = new DualSenseTriggers()
+  sense = sensePreferences()
+  readonly effects = new SenseEffects()
   deadZone = defaultDeadZone
   enabled = true
   status = 'Press a button to connect a gamepad'
@@ -91,13 +95,17 @@ export class Devices extends Router {
   delegate?: InputMonitor & { app: string }
   get monitor() { return this.testing || this.learn ? undefined : this.delegate }
 
-  feedback(radius: number, blocked: boolean) {
+  zoomLimit(radius: number) {
     // Only add a stop at the end of zoom travel if the trigger still zooms.
     const zoom = (button: string, target: Target) => !this.monitor &&
       this.routes[button]?.some(link => link.target === target && link.amount)
-    const limit = radius >= 33 && zoom('pad:b6', 'farther') ? -1 :
+    return radius >= 33 && zoom('pad:b6', 'farther') ? -1 :
       radius <= .6 && zoom('pad:b7', 'closer') ? 1 : 0
-    this.triggers.update(blocked || this.testing || !!this.learn, limit)
+  }
+  feedback(radius: number, blocked: boolean) {
+    const zoom = this.sense.triggers === 'Default' ? this.zoomLimit(radius) : 0
+    this.triggers.update(blocked || this.testing || !!this.learn, zoom)
+    return zoom
   }
 
   private shortcuts?: Map<Target, string>
@@ -131,7 +139,7 @@ export class Devices extends Router {
     }
     if (raw == null) return
     try {
-      const { routes, deadZone, enabled, explorer, pitchLayout } = JSON.parse(raw)
+      const { routes, deadZone, enabled, explorer, pitchLayout, sense } = JSON.parse(raw)
       const valid = readRoutes(routes, current == null)
       if (!valid) throw Error('Invalid bindings')
       // Before pitch was available, the factory D-pad used only left/right.
@@ -143,6 +151,8 @@ export class Devices extends Router {
       }
       delete this.shortcuts
       this.explorer.restore(explorer)
+      this.sense = sensePreferences(sense)
+      this.triggers.setStrength(this.sense.resistance)
       this.routes = valid
       this.revision++
       if (typeof deadZone === 'number' && deadZone >= .05 && deadZone <= .5) this.deadZone = deadZone
@@ -151,7 +161,10 @@ export class Devices extends Router {
     } catch { this.saveState = 'unreadable' }
   }
   save() {
-    if (!this.enabled) void this.triggers.disconnect()
+    if (!this.enabled) {
+      this.effects.stop()
+      void this.triggers.disconnect()
+    }
     this.revision++
     delete this.shortcuts
     this.clear()
@@ -159,7 +172,7 @@ export class Devices extends Router {
     if (this.saveState === 'unreadable') return
     const { routes, deadZone, enabled } = this
     try {
-      localStorage.setItem(storageKey, JSON.stringify({ routes, deadZone, enabled, explorer: this.explorer.layout, pitchLayout: true }))
+      localStorage.setItem(storageKey, JSON.stringify({ routes, deadZone, enabled, explorer: this.explorer.layout, pitchLayout: true, sense: this.sense }))
       this.saveState = 'saved'
     } catch { this.saveState = 'unavailable' }
   }
@@ -184,6 +197,9 @@ export class Devices extends Router {
   }
   reset() {
     void this.triggers.disconnect()
+    this.sense = sensePreferences()
+    this.triggers.setStrength(this.sense.resistance)
+    this.effects.clear()
     // The editor confirms before replacing both keyboard and gamepad routes.
     this.saveState = 'defaults'
     this.explorer.reset()
@@ -279,8 +295,20 @@ export class Devices extends Router {
           }
         }
       }
-      connection.held = values
       const { blocked } = connection
+      // Keep these physical inputs visible, but block their normal routes
+      // until release, even if the HID stream drops in the middle of a pull.
+      if (this.triggers.connected && !this.testing && !this.learn && this.sense.triggers !== 'Default' &&
+          /DualSense|^Wireless Controller$|054c.*(?:0ce6|0df2)/i.test(pad.id) && this.triggers.input) {
+        const first = this.sense.triggers === 'Tools' || this.sense.triggers === 'Speed' ? 6 : 7
+        for (let button = first; button <= 7; button++) {
+          blocked.add(`pad:b${button}`)
+          blocked.add(`raw:b${button}`)
+          const axis = connection.axes?.[button - 2]
+          if (axis !== undefined) blocked.add(`raw:a${axis}`)
+        }
+      }
+      connection.held = values
       if (blocked.size) {
         const held = new Set([...values.keys()].map(controlFor))
         for (const control of blocked) if (!held.has(control)) blocked.delete(control)

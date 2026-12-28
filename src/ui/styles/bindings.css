@@ -7,7 +7,6 @@ article {
 }
 nav button { font-weight:650; }
 footer button, .source button, .rack-head button, .trial button { font-size:12px; min-height:29px; padding:4px 9px; }
-.triggers button, .triggers select { width:auto; font-size:12px; min-height:30px; padding:4px 8px; }
 button.test[aria-pressed=true] { background:var(--amber); color:#302717; }
 footer, aside, .status { font-size:12px; color:var(--muted); }
 nav, footer, .rack-head, .source, aside, .trial {
@@ -73,8 +72,6 @@ aside b { width:4ch; text-align:right; }
 aside { border-top:1px solid var(--rim); padding:12px 18px; justify-content:space-between; gap:18px; }
 aside label { display:flex; align-items:center; gap:7px; white-space:nowrap; }
 aside label + label { flex:1; max-width:280px; }
-aside.triggers { flex-wrap:wrap; gap:8px; }
-.triggers [role=status]:empty { display:none; }
 
 .rack {
   height:clamp(455px,100dvh - 196px,471px);
@@ -157,3 +154,22 @@ binding-outputs + .actions { justify-content:space-between; }
 .folder-keys div { display: flex; gap: 6px; align-items: center; margin-block: 4px; }
 .folder-keys span { flex: 1; }
 .folder-keys button { padding: 4px 7px; font-size: 12px; }
+.sense { display:grid; gap:14px; padding:16px; }
+.sense .connection, .sense .take { display:flex; align-items:center; flex-wrap:wrap; gap:10px; }
+.sense .connection span { font-size:13px; color:var(--muted); flex:1; min-width:125px; }
+.sense-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,275px),1fr)); gap:12px; }
+.sense-grid section, .sense .take { padding:14px; background:#15252c; border:1px solid var(--rim); border-radius:8px; }
+.sense-grid section { display:grid; align-content:start; gap:11px; min-width:0; }
+.sense h3 { font-size:14px; color:var(--mint); margin:0; }
+.sense label { display:flex; gap:8px; align-items:center; font-size:13px; }
+.sense select { margin-left:auto; width:52%; padding:4px 8px; }
+.sense output { color:var(--amber); font:12px ui-monospace,monospace; white-space:nowrap; }
+.sense .take { justify-content:space-between; }
+.sense .actions { justify-content:flex-start; }
+.sense .take small { flex-basis:100%; }
+@container (width < 650px) {
+  .sense { padding:10px; gap:10px; }
+  .sense-grid section, .sense .take { padding:11px; }
+  .sense button { padding-inline:8px; }
+  nav { flex-wrap:wrap; }
+}

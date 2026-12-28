@@ -5,7 +5,7 @@ import type {ChannelId, TrackId} from './insert-design'
 import type { TapeId } from './tape-design'
 import type { HammerBlow } from './forge-bell'
 import { audioDefaults } from './audio-design'
-import { outputFailed, startOutput } from './audio-output'
+import { choosePlayback, outputFailed, startOutput } from './audio-output'
 import { playbackContext, playbackStats, watchBlends } from './audio-playback'
 import { prepareRooms } from './reverb-tail'
 import { watchPlayback } from './audio-lifecycle'
@@ -44,6 +44,9 @@ export class FallsAudio {
   private stopWatching: (() => void) | undefined
   private cancelRetire: (() => void) | undefined
   enabled = false
+  chooseSpeaker(useDefault: boolean) {
+    return choosePlayback(this.enabled ? this.studio?.ctx : undefined, useDefault)
+  }
   /** The loudest master volume a scene or tour opened from a link, file or gist
    * may reach: the listener's own slider. Everything else has no limit. */
   ceiling: number | undefined

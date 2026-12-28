@@ -1,6 +1,31 @@
 import { logger } from './event-log'
 
 const log = logger('Sound')
+
+/** Change only the existing playback destination. No microphone request,
+ * extra audio context, feedback loop through capture, or persisted device ID. */
+export async function choosePlayback(ctx: AudioContext | undefined, useDefault: boolean) {
+  if (!ctx || ctx.state === 'closed') return 'Turn on sound first.'
+  const output = ctx as AudioContext & { setSinkId?: (id: string) => Promise<void> }
+  const devices = navigator.mediaDevices as (MediaDevices & { selectAudioOutput?: () => Promise<MediaDeviceInfo> }) | undefined
+  if (!output.setSinkId) return 'Choose a speaker in your system sound settings.'
+  try {
+    if (useDefault) {
+      await output.setSinkId('')
+      return 'Using the system default.'
+    }
+    // Some browsers expose only devices the user has already authorized.
+    const device = devices?.selectAudioOutput ? await devices.selectAudioOutput() :
+      (await devices?.enumerateDevices())?.find(item => item.kind === 'audiooutput' &&
+        item.deviceId && !['default', 'communications'].includes(item.deviceId) && /DualSense|Wireless Controller/i.test(item.label))
+    if (!device?.deviceId) return 'No controller speaker available. Try USB or system sound settings.'
+    await output.setSinkId(device.deviceId)
+    return device.label ? `Playing through ${device.label}` : 'Playing through the chosen speaker.'
+  } catch (error) {
+    return (error as Error)?.name === 'NotAllowedError' ? 'Speaker selection cancelled.' :
+      'Could not switch speakers. Check the audio device.'
+  }
+}
 // Outputs that failed and have not played since.
 const failed = new WeakSet<BaseAudioContext>()
 export const outputFailed = (ctx: BaseAudioContext) => failed.has(ctx)

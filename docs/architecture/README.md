@@ -74,9 +74,17 @@ The ground takes long enough to build that it must be ready before it is drawn.
 
 Expensive looks compile when first needed. [`Looks`](../../src/gpu/looks.ts) keeps the old look on screen until the new one is ready.
 
+Neighboring scenes can already have a mesh when you press Next. A distant picker result may need a fresh one. On eligible desktops, hovering a card or leaving one search match for 120 ms starts preparing that cut. While the mesh builds, the renderer can prepare the extra passes for water striking rock. The picture sensor also starts its sampler asynchronously.
+
+When a manual switch waits a second, look for **Scene load pending** in the console. **Scene load** reports switches taking at least 250 ms. Compare the source and the terrain state first. Resident means the renderer can reuse the current mesh, cached means the worker has already built it, and requested means it needs to be fetched from the worker. All times start at selection. Terrain and primary effects can overlap. A gap from those milestones to `preparedMs` includes terrain-dependent effects and camera preparation. The gap to `submittedMs` covers first-frame preparation. `firstFrameMs` ends when queued GPU work finishes. The display can present that frame later.
+
 ## Controls and tours
 
 ![A slider edit and a timed tour can each update Lab.settings. Scene saves use these base values. LFOs and the detector shape Lab.live for playback.](settings.svg)
+
+[`Devices`](../../src/controls/devices.ts) reads ordinary buttons and sticks. The optional [DualSense connection](../CONTROLLERS.md#dualsense) retains only the latest full sensor report. Once per frame, [`SenseController`](../../src/controls/sense-controller.ts) adds motion to the current camera or pilot input, sends touch and pressure to the water tools and combines effect gestures with the existing Hold routes in `ControlFrame`. Playback stores those temporary offsets for the session. Camera angles belong to the shot, while device preferences belong to the browser.
+
+In the other direction, [`SenseFeedback`](../../src/controls/sense-feedback.ts) reads stone contacts from the sidechain, the existing picture sensor for color, and the current and camera for resistance. With only the light bar listening, color sampling runs at most once per 300 ms. [`DualSenseTriggers`](../../src/controls/dualsense.ts) owns the USB and Bluetooth packets and keeps at most one pending output. The simulation and renderer have no device handles.
 
 Move **Flow rate** in [Explorer](../../src/ui/settings-explorer.ts). [`FlowSlider`](../../src/ui/fields.ts) emits a composed `tune` event. [`CascadeLab.change`](../../src/main.ts) applies [recipe and macro edits](../../src/sim/recipe.ts), then `retuneEdit` in [modulation.ts](../../src/sim/modulation.ts) preserves oscillator phase. In A/B mode the edit goes to the [active endpoint](../../src/sim/crossfader.ts).
 

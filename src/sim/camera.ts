@@ -120,8 +120,10 @@ export class CameraRig {
   private readonly picker = new Raycaster()
   yaw = 0
   pitch = 0
-  /** Tilt relative to the composed shot. The orbit and the eye stay put. */
+  /** Lens rotations relative to the composed shot. The orbit and eye stay put. */
   lookPitch = 0
+  lookYaw = 0
+  lookRoll = 0
   radius = 15
   auto = false
   clock = 0
@@ -138,6 +140,8 @@ export class CameraRig {
     const next = new CameraRig(), { yaw, pitch, radius, auto, clock, arrival, reducedMotion, inspectingMask, pictureTime } = this
     Object.assign(next, { yaw, pitch, radius, auto, clock, arrival, reducedMotion, inspectingMask, pictureTime })
     next.lookPitch = this.lookPitch
+    next.lookYaw = this.lookYaw
+    next.lookRoll = this.lookRoll
     next.basin = this.basin
     next.picture = this.picture
     next.framedDistance = this.framedDistance
@@ -249,8 +253,15 @@ export class CameraRig {
     this.pending.x += x
     this.pending.y += y
   }
-  lookBy(radians: number) {
-    this.lookPitch = clamp(this.lookPitch + radians, -Math.PI / 2, Math.PI / 2)
+  lookBy(pitch: number, yaw = 0, roll = 0) {
+    this.lookPitch = clamp(this.lookPitch + pitch, -Math.PI / 2, Math.PI / 2)
+    this.lookYaw = (this.lookYaw + yaw) % (2 * Math.PI)
+    this.lookRoll = (this.lookRoll + roll) % (2 * Math.PI)
+  }
+  private aim() {
+    if (this.lookYaw) this.camera.rotateY(this.lookYaw)
+    if (this.lookPitch) this.camera.rotateX(this.lookPitch)
+    if (this.lookRoll) this.camera.rotateZ(this.lookRoll)
   }
   zoomBy(amount: number) {
     this.pending.z += amount
@@ -300,7 +311,7 @@ export class CameraRig {
   }
 
   reset() {
-    this.lookPitch = 0
+    this.lookPitch = this.lookYaw = this.lookRoll = 0
     this.manualLens = undefined
     this.dive.reset()
     this.beside = undefined
@@ -318,7 +329,7 @@ export class CameraRig {
   /** Hand the projected shot to the orbit controls. Its center of rotation
    * is four metres down the optical axis, even for a steep or banked shot. */
   takeOver(eye: CameraFrame) {
-    this.lookPitch = 0
+    this.lookPitch = this.lookYaw = this.lookRoll = 0
     this.beside = undefined
     this.clock = 0
     this.pending.setScalar(0)
@@ -409,7 +420,7 @@ export class CameraRig {
       }
       const roll = lens.roll ?? ((s?.roll ?? 0) + (s?.inverted ? 180 : 0)) * Math.PI / 180
       camera.rotation.set(eye?.pitch ?? -pitch, eye?.yaw ?? yaw, roll, 'YXZ')
-      if (!eye && this.lookPitch) camera.rotateX(this.lookPitch)
+      if (!eye) this.aim()
       camera.fov = lens.fov ?? (s ? angleOfView(s) : fov)
       if (s?.diveEnabled) this.dive.observe(camera.position, s, elapsed, terrain, sim)
       else if (this.dive.active) this.dive.reset()
@@ -461,7 +472,7 @@ export class CameraRig {
         Math.PI) /
         180,
     )
-    if (this.lookPitch) camera.rotateX(this.lookPitch)
+    this.aim()
     this.project(offset)
   }
 
