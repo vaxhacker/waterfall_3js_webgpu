@@ -1825,6 +1825,9 @@ export class Lab {
         settings = renderSettings(scene, this.sim, this.chain)
       let audible = settings
       this.chain.syncWater(this.sim, settings)
+      // The pilot follows elapsed wall seconds even after a missed frame. Navigation
+      // and live physics use dt, capped at 100 ms so a long stall cannot produce a
+      // single huge movement. The scene clock then advances in fixed steps.
       const elapsed = Math.max(0, (now - this.before) / 1000)
       const dt = Math.min(0.1, elapsed)
       this.before = now

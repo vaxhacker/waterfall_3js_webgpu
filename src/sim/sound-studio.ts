@@ -55,11 +55,16 @@ export function joinLoop(buffer: AudioBuffer) {
   for (let c = 0; c < buffer.numberOfChannels; c++) {
     const samples = buffer.getChannelData(c)
     for (let i = 0; i < n; i++) {
+      // cos²θ + sin²θ = 1 keeps the expected power steady for unrelated samples.
+      // At the seam's midpoint, matching crests add to √2 times one crest and
+      // opposite crests cancel.
       const theta = (i * Math.PI) / (2 * n)
       const j = samples.length - n + i
       samples[j] = samples[j]! * Math.cos(theta) + samples[i]! * Math.sin(theta)
     }
   }
+  // The loop start skips the head now mixed into the tail. AudioBufferSourceNode takes
+  // this offset in seconds, while n counts sample frames.
   return n / buffer.sampleRate
 }
 
@@ -194,6 +199,9 @@ export function createStudio(
     return limiter
   }
 
+  // A voice can reach sum twice, directly and via a tape return. Master tone, deck
+  // inserts and the peak guard act on that combined signal before it reaches the
+  // live crossfader.
   const dryBus = dryDSP(nodes)
   const sum = gain(1)
   const output = gain(0)
@@ -440,6 +448,9 @@ export function createStudio(
   let stopRefill: (() => void) | undefined
   let silentFrom = 0
   function schedule(clock = ctx.currentTime, origin?: number) {
+    // Leave 8 ms to start a note on the audio thread. Both bounds are absolute
+    // AudioContext seconds. One sixteenth note takes (60 seconds per minute / BPM) / 4,
+    // hence the 15 in tick.
     const now = clock + 0.008
     const horizon = now + scheduleAhead
     const s = design
@@ -466,6 +477,9 @@ export function createStudio(
     nextDrop = Math.max(nextDrop, now)
     if (s.audioDrops) parts.run('Drops', () => {
       while (nextDrop < horizon) {
+        // For uniform U in [0,1), P(U² ≤ x) = √x on that interval. Half the drops
+        // start below 470 + 2100/4 = 995 Hz. The mean is higher, 1170 Hz, since
+        // E[U²] = 1/3.
         const f = 470 + Math.random() ** 2 * 2100
         strike(
           water,
@@ -476,6 +490,9 @@ export function createStudio(
           0.045 + Math.random() * 0.09,
           2 * Math.random() - 1,
         )
+        // The numerator averages 1. With Drops at 50, the mean gap is 1/7 s and
+        // the long-run rate is seven drops per second. The shortest gap is a
+        // quarter of that mean.
         nextDrop += (0.25 + 1.5 * Math.random()) / (0.5 + s.audioDrops * 0.13)
       }
     })

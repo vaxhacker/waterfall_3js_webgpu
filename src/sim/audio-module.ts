@@ -37,6 +37,9 @@ export function sceneFailure(ctx: BaseAudioContext) {
  * context, and rejects where audio modules don't work. After a failure it
  * loads again in the next scene. */
 export function audioModule(source: () => string) {
+  // The promise belongs to one context. If two inserts ask while a load is pending
+  // they get the same promise, even across a scene change. A rejection is charged
+  // to the scene that sees it settle. The next scene can retry.
   const loads = new WeakMap<BaseAudioContext, { ready: Promise<void>; failed?: number }>()
   let retries = 0
   return (ctx: BaseAudioContext) => {

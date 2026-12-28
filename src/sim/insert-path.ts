@@ -51,6 +51,9 @@ function reader<K extends Port, T extends Record<K, number>>(
 }
 
 /** Loudness in half decibels, or the breathing water would send news with every picture. */
+// One half-dB step multiplies amplitude by 10^(1/40). Half a step either way
+// around unity spans 10^(±1/80), so .972 and 1.029 both send 1. The .001 floor is
+// −60 dB.
 const stepped = (loudness: number) => 10 ** (Math.round(40 * Math.log10(Math.max(.001, loudness))) / 40)
 
 export function eqProbe(keys: ReturnType<typeof deviceKeys>) {
@@ -333,6 +336,9 @@ export function insertPath(
     }
   }
   // Only the matching strip pays the sampler delay inside the device.
+  // At 48 kHz, a 10 ms Glue and a 12 kHz Converter in series ask for 916 frames.
+  // The Converter already spends 436, leaving 480 for Glue. A parallel strip with
+  // neither effect has to wait all 916.
   const remainder = (seconds: number) => Math.max(0, seconds - (sampler?.seconds ?? 0))
   let stageWait = 0
   function align(wait: number) {

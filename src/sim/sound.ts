@@ -32,6 +32,8 @@ export type RackAudio = Pick<FallsAudio,
     readonly area?: AreaResponse | undefined
   }
 
+// FallsAudio owns the device and pending start. The capture stream stays connected
+// to SoundMixer while individual scene decks come and go.
 export class FallsAudio {
   private studio: SoundMixer<AudioContext> | undefined
   constructor(
@@ -226,6 +228,9 @@ export class FallsAudio {
     }
     const studio = this.studio
     if (!this.enabled) studio.levels.route(undefined, false)
+    // A second click can mute or start another attempt while the device opens.
+    // Only the current attempt may enable playback or clear its own cancellation
+    // handle.
     const start = new AbortController()
     this.starting = start
     try {
@@ -307,6 +312,9 @@ export class FallsAudio {
   capture(stream = false) {
     if (!this.studio || !this.enabled) return
     const { ctx } = this.studio
+    // Recording and instant replay follow the main output. Broadcast can tap an
+    // independent stream level. Each caller owns a separate destination so ending
+    // one capture can leave the other tracks live.
     const output = stream ? this.studio.levels.stream : this.studio.output
     if (!ctx.createMediaStreamDestination) return
     const bus = ctx.createMediaStreamDestination()
