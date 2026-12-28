@@ -4,8 +4,8 @@ import { build } from 'esbuild'
 
 const { outputFiles: [file] } = await build({
   stdin: {
-    contents: ['sim/felis/conformation', 'sim/felis/pose', 'sim/felis/coat', 'sim/felis/fibre', 'ui/felis/portrait',
-      'ui/felis/plate', 'ui/felis/skin', 'ui/felis/specimen', 'ui/felis/limb', 'ui/felis/torso'].map(path => `export * from './src/${path}'`).join('\n'),
+    contents: ['sim/felis/conformation', 'sim/felis/pose', 'sim/felis/drink', 'sim/felis/coat', 'sim/felis/fibre', 'ui/felis/portrait',
+      'ui/felis/plate', 'ui/felis/drinking', 'ui/felis/skin', 'ui/felis/specimen', 'ui/felis/limb', 'ui/felis/torso'].map(path => `export * from './src/${path}'`).join('\n'),
     resolveDir: process.cwd(),
   },
   bundle: true, write: false, format: 'esm', platform: 'node',
@@ -501,4 +501,89 @@ test('compact faces keep a rigid gaze pivot and correctly transformed normals', 
     const n = m.headNormal(cat, m.point(1, -1))
     close((t.x - origin.x) * n.x + (t.y - origin.y) * n.y + (t.z - origin.z) * n.z, 0)
   }
+})
+
+test('the approach brakes over planted paws and preserves the three-foot hold', () => {
+  let previous, landed = 0
+  for (let i = 0; i <= m.drinkDuration * 240; i++) {
+    const t = i / 240, { cat, edge } = m.drinkPose(t)
+    const supports = cat.legs.filter(l => l.planted).length
+    assert.ok(supports >= 2)
+    if (t >= 1.64 && t <= 1.91) {
+      assert.equal(supports, 3)
+      assert.ok(cat.legs[1].foot.y > 4 && !cat.legs[1].planted)
+    }
+    if (t >= 2.31) assert.equal(supports, 4)
+    if (t >= 1.64) close(cat.travel, m.stopDistance)
+    if (previous) assert.ok(cat.travel >= previous.travel - 1e-9)
+    for (const [j, l] of cat.legs.entries()) {
+      close(distance(l.socket, l.joint), l.front ? 9.28 : 9.8)
+      close(distance(l.joint, l.ankle), l.front ? 9.47 : 11.1)
+      close(distance(l.ankle, l.foot), l.front ? 2.61 : 6)
+      close(distance(l.blade, l.socket), 5.77)
+      assert.ok(l.foot.x + 2.6 < edge)
+      if (l.planted) close(l.foot.y, 1.15)
+      else close(l.load, 0)
+      if (!previous) continue
+      const prev = previous.legs[j]
+      if (l.planted && !prev.planted) landed++
+      if (l.planted && prev.planted) {
+        close(previous.travel + prev.foot.x, cat.travel + l.foot.x)
+        close(l.foot.z, prev.foot.z)
+      }
+      assert.ok(distance(l.joint, prev.joint) < .65, JSON.stringify({ t, j }))
+    }
+    previous = cat
+  }
+  // The first swing is already in progress at the start of the shot.
+  assert.equal(landed, 9)
+  assert.ok(m.drinkPose(3.5).cat.rib.y < m.drinkPose(2).cat.rib.y - 6)
+})
+
+test('each lap touches once, withdraws with the water column and clears the nose', () => {
+  let touches = 0, previous = false
+  for (let i = 0; i <= m.drinkDuration * 240; ++i) {
+    const t = i / 240, f = m.drinkPose(t)
+    const touching = f.tip.y < f.waterLevel + 1e-7
+    const nose = m.headPoint(f.cat, m.shift(f.cat.head, 5.38, -1.57))
+    assert.ok(nose.y > f.waterLevel + 1)
+    assert.ok(f.tip.y >= f.waterLevel - 1e-8)
+    if (touching) {
+      assert.ok(f.tip.x > f.edge + 4)
+      if (!previous) close(t, m.touchAt(touches++))
+    }
+    previous = touching
+  }
+  assert.equal(touches, 7)
+  for (let i = 0; i < touches; ++i) {
+    const f = m.drinkPose(m.touchAt(i) + 2 / 48)
+    assert.ok(f.column > .9 && f.tip.y > f.waterLevel + .5)
+  }
+  assert.ok(m.drinkPose(m.drinkDuration).mouth.y > m.drinkPose(4).mouth.y + 4)
+})
+
+test('both cameras use exactly the same pose, including after seeking backwards', () => {
+  const plate = new m.Plate(384, 216, true)
+  const shot = m.drawDrink(plate, 3.875)
+  const pixels = plate.pixels.slice()
+  const macro = m.drawDrink(plate, 3.875, true)
+  assert.deepEqual(shot.cat, macro.cat)
+  assert.deepEqual(shot.tip, macro.tip)
+  assert.notDeepEqual(shot.center, macro.center)
+  const tip = plate.project(macro.tip)
+  assert.ok(tip.x > 0 && tip.x < 384 && tip.y > 0 && tip.y < 216)
+  m.drawDrink(plate, 5)
+  m.drawDrink(plate, 3.875)
+  assert.ok(Buffer.from(pixels).equals(Buffer.from(plate.pixels)))
+})
+
+test('the bank inspector renders the same pose from either side without cached pixels', () => {
+  const render = (angle, mode, target) => Buffer.from(m.inspectDrink(1.75, angle, 8, mode, target, 320))
+  const near = render(8, 'Coat', 'Body')
+  assert.equal(near.length, 320 * 180 * 4)
+  for (const args of [[-172, 'Coat', 'Body'], [8, 'Rig', 'Body'], [24, 'Wire', 'Mouth'],
+    [8, 'Coat', 'Hind paw'], [8, 'Clay', 'Forepaw']]) {
+    assert.ok(!near.equals(render(...args)))
+  }
+  assert.ok(near.equals(render(8, 'Coat', 'Body')))
 })

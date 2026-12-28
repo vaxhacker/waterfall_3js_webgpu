@@ -16,7 +16,7 @@ export const actions: Action[] = ['Stand', 'Walk', 'Stalk', 'Fold', 'Reach', 'Sn
 
 // A sagittal hinge with a small change of track between the socket and ankle.
 // Solve in the plane spanned by the inclined vertical and the forward axis.
-function hinge(a: Point, b: Point, upper: number, lower: number, bend: number) {
+export function hinge(a: Point, b: Point, upper: number, lower: number, bend: number) {
   const x = b.x - a.x, y = b.y - a.y, z = b.z - a.z
   const h = Math.hypot(y, z), d = Math.hypot(x, h)
   const along = (d * d + upper * upper - lower * lower) / (2 * d)
@@ -39,7 +39,7 @@ function softMin(a: number, b: number, width: number) {
 // A straight two-link chain is singular. Ease the shoulder or hip toward
 // the ankle before full extension so the joint can reverse without a snap.
 // The rational falloff matches position, slope and curvature at entry.
-function spanAtLimit(distance: number, length: number, scale: number) {
+export function spanAtLimit(distance: number, length: number, scale: number) {
   const margin = .96 * scale
   const end = length - .055 * scale
   if (distance <= end - margin) return distance

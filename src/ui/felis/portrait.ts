@@ -276,7 +276,8 @@ function face(s: Skin, head: Point) {
       const n = cos(a) > .14 && w > .3
         ? muzzleNormal(y, z)
         : unit(cos(a) * cos(lat), sin(lat), sin(a) * cos(lat))
-      const p = shift(head, x, y, z), v = s.plate.project(p)
+      const opening = (s.study.jaw ?? 0) * clamp((-y - 2.32) * 4) * clamp((x - .5) / 3.4)
+      const p = shift(head, x - .19 * opening, y - .32 * opening, z), v = s.plate.project(p)
       v.c = s.light(faceColor(s, x, y, z), n, v)
       row.push({ p, n, v, color: v.c })
     }
@@ -377,14 +378,16 @@ function whiskers(s: Skin, head: Point, side: number) {
     const steps = Math.min(48, max(12, Math.ceil(sqrt(length * plate.scale) * 1.58)))
     const step = length / steps
     let p = shift(head, x - .022, y, z)
-    let clearance = cat ? (headPoint(cat, p).y - .04) / cat.skull : Infinity
+    const pool = study.water ?? 0
+    let clearance = cat ? (headPoint(cat, p).y - pool - .04) / cat.skull : Infinity
+    const lift = study.water === undefined ? 0 : clamp(1 - clearance / 6)
     const points = [p]
     // Integrate a rotating unit tangent. Protraction changes the angle
     // at the pad, while wind and water bend the more flexible outer shaft.
     for (let j = 0; j < steps; ++j) {
       const u = (j + .5) / steps
-      const a = forward + advance - sweep * u - .38 * wind * u * u
-      const b = rise + bend * u * (.76 + .24 * u) - .19 * study.wet * u * u
+      const a = forward + advance - sweep * u - .38 * wind * u * u - .23 * lift
+      const b = rise + bend * u * (.76 + .24 * u) - .19 * study.wet * u * u + lift * (.52 + .27 * grain(i, 5))
       let dx = sin(a), dy = cos(a) * sin(b), dz = side * cos(a) * cos(b)
       // A lowered muzzle can brush the ground. Redirect the descending
       // tangent along the floor, preserving length in the tilted head frame.

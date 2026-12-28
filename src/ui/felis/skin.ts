@@ -17,6 +17,8 @@ export interface Study {
   close: number
   gaze: number
   eyes: number
+  jaw?: number
+  water?: number
 }
 export type Ring = [Point, number, number]
 export type SkinPoint = { v: Vertex, p: Point, n: Point, color: number }

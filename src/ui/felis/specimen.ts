@@ -1,7 +1,7 @@
 import { tint } from '../../sim/felis/coat'
 import { paw, pawPoint, toeAt } from './paws'
 export { pawPoint, toeAt } from './paws'
-import { between, headPoint, point, shift, type Cat } from '../../sim/felis/pose'
+import { between, headPoint, point, shift, type Cat, type Point } from '../../sim/felis/pose'
 import { torso } from './torso'
 import { skeleton } from './skeleton'
 import { eyeCenter, portrait } from './portrait'
@@ -16,10 +16,15 @@ export interface Camera {
   pitch: number
   zoom: number
   pixel: boolean
+  frame?: { center: Point, width: number }
 }
 export const home: Camera = { target: 'Body', yaw: 23, pitch: 6, zoom: 1, pixel: false }
 const { sin, cos, PI } = Math
-function camera(plate: Plate, cat: Cat, { target, yaw, pitch, zoom }: Camera) {
+function camera(plate: Plate, cat: Cat, { target, yaw, pitch, zoom, frame }: Camera) {
+  if (frame) {
+    plate.begin(frame.center, yaw * PI / 180, pitch * PI / 180, plate.width / frame.width)
+    return
+  }
   const { head, legs, tail, rib } = cat
   // Keep a stable framing through a complete stride. A standing animal
   // carries its tail upright, and at high pitch length can span the short axis.

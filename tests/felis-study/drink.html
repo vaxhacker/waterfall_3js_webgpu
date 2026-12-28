@@ -1,0 +1,329 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FELIS 09 · At the water’s edge</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--line:#334546;--ink:#f6f1e4;--muted:#b8cbc9;--mint:#ace5ce;--amber:#f4c990;background:#0a1517;color:var(--ink);font:15px/1.48 system-ui,sans-serif}
+body{margin:0 auto;padding:0 clamp(14px,3vw,50px) 25px;max-width:1680px}
+header,nav,footer,.flex,.transport,.bar,.tag{display:flex;align-items:center;gap:12px}
+nav{padding:17px 0;border-bottom:1px solid var(--line);color:var(--muted);font-size:13px;letter-spacing:.11em}
+nav b{color:var(--ink);letter-spacing:.29em;font-size:16px}nav a{letter-spacing:normal;font-size:14px}
+header{padding:clamp(14px,2.2vh,26px) 0;justify-content:space-between;flex-wrap:wrap}
+h1,h2,p{margin:0}h1{font:normal clamp(33px,3.25vw,55px)/1.1 Georgia,serif;letter-spacing:-.028em}
+.grow{margin-right:auto}a{color:var(--mint);text-underline-offset:4px}a:hover{color:white}
+button,select{min-height:39px;border-radius:6px;font:inherit;cursor:pointer;background:#132629;border:1px solid #445c5c;color:var(--ink);padding:7px 13px}
+button:hover,select:hover{background:#284141}
+button:focus-visible,select:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(--amber);outline-offset:3px}
+button[aria-pressed=true],#play{background:var(--mint);border-color:var(--mint);color:#0a2421;font-weight:600}
+.group{display:flex;border:0;margin:0;padding:0;min-width:0}.group button{border-radius:0}.group button+button{margin-left:-1px}.group button:first-child{border-radius:6px 0 0 6px}.group button:last-child{border-radius:0 6px 6px 0}
+main{display:grid;grid-template-columns:minmax(0,1fr) clamp(255px,22vw,318px);gap:clamp(16px,2.2vw,38px)}
+.stage{aspect-ratio:16/9;position:relative;isolation:isolate;overflow:hidden;border-radius:10px;background:#101e22;box-shadow:0 0 0 1px #354847}
+video,#overlay{position:absolute;width:100%;height:100%;inset:0}
+video{object-fit:contain}#overlay{pointer-events:none}
+[hidden]{display:none!important}
+#failure{position:absolute;inset:40% 10% auto;text-align:center;padding:10px;background:#0a1517}
+.transport{gap:9px;flex-wrap:wrap}#play{width:87px}.bar{gap:15px;padding:15px 0 11px;font:13px ui-monospace,monospace;color:var(--muted)}
+#current{color:var(--ink)}#scrub{flex:1;min-width:40px;accent-color:var(--mint);cursor:pointer;margin:0;height:25px}
+#count{color:var(--muted);font:14px ui-monospace,monospace;white-space:nowrap}
+.step{font:18px system-ui;line-height:1;width:40px;padding:6px}
+aside{display:flex;flex-direction:column;gap:20px}
+aside h2{font:500 12px/1.15 system-ui;letter-spacing:.17em;color:var(--muted);text-transform:uppercase}
+#chapters{margin-top:12px;border-block:1px solid var(--line)}
+#chapters button{display:grid;align-items:center;grid-template-columns:54px 1fr 13px;width:100%;text-align:left;border:none;border-radius:0;padding:12px 5px 12px 3px;background:transparent;color:var(--muted);font-size:15px}
+#chapters button+button{border-top:1px solid var(--line)}
+#chapters button:hover{background:#152829}
+#chapters span{font:12px ui-monospace,monospace;color:#9cafaf}
+#chapters .now,#chapters .now span{color:var(--mint)}
+#chapters .now:after{content:"";width:8px;height:8px;background:var(--mint);border-radius:50%}
+#trace{width:100%;height:70px;display:block;margin:6px 0 0}
+.num{font-variant-numeric:tabular-nums;color:var(--amber)}
+#paws{display:grid;grid-template-columns:1fr 1fr;gap:7px 12px;margin:12px 0}
+.tag{gap:7px;font-size:14px;color:#aebfbe}.tag:before{content:"";width:8px;height:8px;border-radius:50%;border:1px solid #708583}
+.on:before{background:var(--mint);border-color:var(--mint)}.on{color:var(--ink)}
+small{font-size:13px;color:var(--muted)}footer{margin-top:23px;border-top:1px solid var(--line);padding-top:16px;font-size:14px;color:var(--muted);flex-wrap:wrap;gap:13px 24px}
+footer p{max-width:84ch}
+details{margin-top:20px;border-block:1px solid var(--line);padding:14px 0}summary{cursor:pointer;color:var(--mint)}
+details p{color:var(--muted);font-size:14px;max-width:94ch;margin:12px 0}
+@media(min-width:1460px) and (max-height:895px){body{max-width:1490px}nav{padding:12px 0}header{padding:14px 0}h1{font-size:39px}}
+@media(max-height:790px) and (min-width:981px){body{max-width:1290px}header,nav{padding:10px 0}h1{font-size:36px}aside{gap:13px}#chapters button{padding-block:9px}}
+@media(max-width:980px){main{display:block}aside{display:grid;grid-template-columns:1fr 1fr;gap:15px 26px;padding-top:24px}aside section:first-child{grid-row:span 2}#chapters button{padding-block:9px}.transport{gap:7px}button,select{font-size:14px}#trace{height:57px}}
+@media(max-width:640px){nav{font-size:11px;gap:8px}nav b{font-size:14px}nav a{font-size:13px}header{gap:13px}header .flex{width:100%;justify-content:space-between}aside{grid-template-columns:1fr}aside section:first-child{grid-row:auto}button,select{padding:7px 10px;font-size:14px}#count{font-size:12px}.bar{gap:8px}#chapters button{padding-block:9px}#paws{grid-template-columns:repeat(2,1fr)}#loop{margin-left:auto}#play{width:74px}}
+dialog{border-radius:10px;width:min(95vw,1060px);border:1px solid var(--line);padding:18px;background:#0b191b;color:var(--ink)}
+dialog::backdrop{background:#000b}
+dialog .flex{flex-wrap:wrap;gap:9px}
+#model{aspect-ratio:16/9;width:100%;height:auto;display:block;cursor:grab;touch-action:none;margin:12px 0;background:#132123;border-radius:6px}
+#model:active{cursor:grabbing}
+dialog input{flex:1;min-width:90px;width:100%;accent-color:var(--mint)}
+dialog label{display:flex;flex:1;gap:12px;font-size:14px;align-items:center}
+dialog p{font-size:13px;color:var(--muted);margin-top:13px}
+@media(max-width:530px){dialog{padding:11px}dialog label{flex-basis:100%}dialog b{width:100%}dialog .flex{gap:6px}}
+</style>
+</head>
+<body>
+<nav><b>FELIS</b><span class="grow">/ 09</span><a id="previous" href="Motion.html" hidden>Stride study 08</a><a id="movie" href="drink09/wide.mp4" download>Save film ↓</a></nav>
+<header>
+<h1>At the water’s edge</h1>
+<div class="flex">
+<fieldset class="group" aria-label="Camera">
+<button type="button" id="far" aria-pressed="true">Full body</button><button type="button" id="near" aria-pressed="false">Close-up</button>
+</fieldset>
+<button type="button" id="joints" aria-pressed="false">Joints</button>
+</div>
+</header>
+<main>
+<div>
+<div class="stage">
+<video id="wide" src="drink09/wide.mp4" muted playsinline preload="auto" aria-label="A spotted cat approaches a stream and lowers its head to drink"></video>
+<video id="closeup" src="drink09/close.mp4" muted playsinline preload="auto" hidden aria-label="The cat touches the water with its tongue and draws up a thin column of water"></video>
+<canvas id="overlay" width="1280" height="720" aria-hidden="true"></canvas>
+<div id="failure" role="alert" hidden>Keep the drink09 folder beside Drink.html and open this page in a browser that plays H.264 video.</div>
+</div>
+<div class="bar"><output id="current">0.00 s</output><input type="range" min="0" max="299" value="0" id="scrub" aria-label="Frame"><span>6.25 s</span></div>
+<div class="transport">
+<div class="group">
+<button type="button" id="back" class="step" aria-label="Previous frame">‹</button><button type="button" id="play">Play</button><button type="button" id="next" class="step" aria-label="Next frame">›</button>
+</div>
+<select id="speed" aria-label="Playback speed"><option value=".125">⅛×</option><option value=".25">¼×</option><option value=".5">½×</option><option value="1" selected>1×</option></select>
+<button type="button" id="loop" aria-pressed="false">Loop</button>
+<button type="button" id="orbit">Inspect 3D</button>
+<span class="grow"></span><output id="count"></output>
+</div>
+</div>
+<aside>
+<section>
+<h2>Inspect a moment</h2>
+<div id="chapters">
+<button type="button" data-frame="0"><span>0.00</span>Approach</button>
+<button type="button" data-frame="84"><span>1.75</span>Raised paw</button>
+<button type="button" data-frame="111"><span>2.31</span>Last footfall</button>
+<button type="button" data-frame="141"><span>2.94</span>Weight shift</button>
+<button type="button" data-frame="186"><span>3.88</span>First lap</button>
+<button type="button" data-frame="188"><span>3.92</span>Water column</button>
+<button type="button" data-frame="284"><span>5.92</span>Swallow</button>
+</div>
+</section>
+<section>
+<div class="flex"><h2 class="grow">Mouth above water</h2><output id="height" class="num"></output></div>
+<canvas id="trace" width="624" height="144" aria-label="Height of the upper lip over the sequence"></canvas>
+</section>
+<section>
+<div class="flex"><h2 class="grow">Planted paws</h2><output id="supports" class="num"></output></div>
+<div id="paws"><span class="tag" data-leg="1">Right fore</span><span class="tag" data-leg="3">Left fore</span><span class="tag" data-leg="0">Right hind</span><span class="tag" data-leg="2">Left hind</span></div>
+<small id="tip"></small>
+</section>
+</aside>
+</main>
+<footer>
+<p class="grow">Use ← and → to step, Space to play or pause, and C to change cameras. Close-up starts as the muzzle approaches the water. Select First lap, then step twice to see the water rise.</p>
+<a href="drink09/frames.json" download>Frame data ↓</a>
+</footer>
+<details>
+<summary>How to read this study</summary>
+<p>Both cameras use the same procedural 3D cat at 48 frames per second. The full shot lasts 6.25 seconds. The close-up covers its second half. Time and frame numbers always use the full shot. Mint lines follow the cat’s right legs, amber the left. A short bar marks a planted foot. The close-up marker follows the tongue tip.</p>
+<p>The last step slows into a three-paw hold. The model keeps the supporting feet fixed while the shoulders drop. The height trace measures the upper lip relative to the pool. A planted paw is a contact constraint, not a measurement of force.</p>
+<p>The seven laps follow a four-per-second rhythm informed by <a href="https://news.mit.edu/2010/cat-lapping-1112">MIT’s report on feline lapping</a>. The posture was also guided by a <a href="https://www.meowingtons.com/blogs/lolcats/fun-bengal-cat-facts">streamside Bengal photograph</a>. The animation, water surface, reflection and rocks are generated locally. The water column and ripples are timed visual effects. This is an isolated motion study with no connection to the running waterfall simulation.</p>
+</details>
+<dialog id="inspector" aria-labelledby="inspectTitle">
+<div class="flex">
+<b class="grow" id="inspectTitle">Pose in 3D</b>
+<select id="material" aria-label="Render mode"><option>Coat</option><option>Rig</option><option>Clay</option><option>Wire</option><option>Depth</option><option>RGB bands</option></select>
+<select id="focus" aria-label="Focus"><option>Body</option><option>Mouth</option><option>Forepaw</option><option>Hind paw</option></select>
+<button type="button" id="done">Done</button>
+</div>
+<canvas id="model" width="960" height="540" aria-label="Rotatable model of the current frame"></canvas>
+<div class="flex">
+<label>Orbit <input id="yaw" type="range" min="-180" max="180" value="8"></label>
+<label>Tilt <input id="pitch" type="range" min="-85" max="85" value="8"></label>
+<button type="button" id="reset">Reset</button>
+<div class="group"><button type="button" id="prior" aria-label="Step pose back">‹</button><button type="button" id="after" aria-label="Step pose forward">›</button></div>
+<output id="stamp" class="num"></output>
+</div>
+<p>Drag to orbit. Step with the arrow keys. The gold line marks the bank edge, the blue lines mark the water level. Rig shows an illustrative skeleton.</p>
+</dialog>
+<script src="drink09/model.js"></script>
+<script>
+'use strict'
+const $=id=>document.getElementById(id)
+const clip=CLIP_DATA
+const {fps,total,start}=clip
+const chapters=Array.from(document.querySelectorAll('[data-frame]'))
+const tags=Array.from(document.querySelectorAll('[data-leg]'))
+const ctx=$('overlay').getContext('2d'),chart=$('trace').getContext('2d')
+let film=$('wide'),frame=0,show=false,loop=false
+const closeView=()=>film===$('closeup')
+const offset=()=>closeView()?start:0
+const pressed=(id,state)=>$(id).setAttribute('aria-pressed',String(state))
+function path(points,color,width){
+ ctx.strokeStyle=color;ctx.lineWidth=width;ctx.beginPath()
+ points.forEach(([x,y],i)=>{if(i)ctx.lineTo(x*1280,y*720);else ctx.moveTo(x*1280,y*720)})
+ ctx.stroke()
+}
+function circle([x,y],radius,fill){
+ ctx.beginPath();ctx.arc(x*1280,y*720,radius,0,2*Math.PI)
+ ctx.fillStyle=fill;ctx.fill();ctx.strokeStyle='#0e1b1c';ctx.lineWidth=1.5;ctx.stroke()
+}
+function overlay(f){
+ ctx.clearRect(0,0,1280,720)
+ if(!show)return
+ ctx.lineJoin='round';ctx.lineCap='round'
+ for(const i of [2,3,0,1]){
+  const l=f.feet[i],color=i<2?'#acffe1':'#ffca86'
+  if(closeView()&&i!==1)continue
+  path(l.chain,'#0c191e',6);path(l.chain,color,2.5)
+  for(const p of l.chain)circle(p,5,color)
+  if(l.contact){
+   const [x,y]=l.chain[3],dy=closeView()?.064:.025
+   path([[x-.015,y+dy],[x+.026,y+dy]],color,4)
+  }
+ }
+ if(closeView()){
+  path([f.lip,f.tip],'rgba(250,246,223,.85)',2)
+  circle(f.tip,6,f.gap<.01?'#aaffdc':'#ffcf86')
+ }
+}
+const plotY=f=>134-4.92*f.chin
+function trace(){
+ chart.clearRect(0,0,624,144);chart.lineWidth=2
+ for(const y of [34,84,134]){
+  chart.strokeStyle='#334749';chart.beginPath();chart.moveTo(0,y);chart.lineTo(624,y);chart.stroke()
+ }
+ chart.beginPath()
+ for(let i=0;i<total;i++)chart.lineTo(i*612/(total-1)+6,plotY(clip.wide[i]))
+ chart.strokeStyle='#91d9bf';chart.lineWidth=3;chart.stroke()
+ const x=frame*612/(total-1)+6
+ chart.strokeStyle='#f4c990';chart.lineWidth=2;chart.beginPath();chart.moveTo(x,6);chart.lineTo(x,140);chart.stroke()
+ chart.fillStyle='#f4c990';chart.beginPath();chart.arc(x,plotY(clip.wide[frame]),6,0,2*Math.PI);chart.fill()
+}
+function paint(i){
+ frame=Math.min(total-1,Math.max(offset(),i))
+ const f=closeView()?clip.close[frame-start]:clip.wide[frame]
+ $('current').textContent=f.t.toFixed(2)+' s'
+ $('scrub').value=frame
+ $('count').textContent=String(frame+1).padStart(3,'0')+' / '+total
+ $('height').textContent=f.chin.toFixed(1)+' cm'
+ $('supports').textContent=f.feet.filter(l=>l.contact).length+' / 4'
+ for(const el of tags)el.classList.toggle('on',f.feet[Number(el.dataset.leg)].contact)
+ $('tip').textContent=f.t<3.75?'Travel  ·  '+f.travel.toFixed(1)+' cm':f.t>=5.5?'Seven laps complete':'Lap '+Math.min(7,Math.floor((f.t-3.75)*4)+1)+' / 7  ·  '+(f.gap<.01?'Water contact':(f.gap*10).toFixed(1)+' mm above water')
+ const chapter=frame<72?0:frame<111?1:frame<126?2:frame<180?3:frame>=266?6:frame>=186&&(frame-186)%12>=1&&(frame-186)%12<=4?5:4
+ chapters.forEach((el,j)=>{el.classList.toggle('now',j===chapter)})
+ overlay(f);trace()
+}
+function sync(){
+ $('play').textContent=film.ended?'Replay':film.paused?'Play':'Pause'
+ $('failure').hidden=!film.error
+}
+function play(){
+ if(film.ended||frame===total-1)seek(offset())
+ film.playbackRate=Number($('speed').value)
+ film.play().catch(()=>sync())
+}
+function toggle(){if(film.paused)play();else film.pause()}
+function select(close){
+ film.pause()
+ film.hidden=true
+ film=close?$('closeup'):$('wide')
+ film.hidden=false
+ film.loop=loop
+ pressed('near',close);pressed('far',!close)
+ $('movie').href=film.getAttribute('src')
+ sync()
+}
+function seek(i){
+ film.pause()
+ i=Math.max(0,Math.min(total-1,i))
+ if(closeView()&&i<start)select(false)
+ film.currentTime=(i-offset()+.05)/fps
+ paint(i);sync()
+}
+function camera(close){
+ if(close===closeView())return
+ const running=!film.paused
+ select(close)
+ seek(close&&frame<start?start:frame)
+ if(running)play()
+}
+for(const v of [$('wide'),$('closeup')]){
+ for(const name of ['play','pause','error','loadeddata','ended'])v.addEventListener(name,()=>{if(v===film)sync()})
+ const tick=(now,meta)=>{
+  if(film===v&&!v.paused&&!v.seeking){
+   const i=Math.floor((meta?meta.mediaTime:v.currentTime)*fps+.001)+offset()
+   if(i!==frame)paint(i)
+  }
+  if(v.requestVideoFrameCallback)v.requestVideoFrameCallback(tick)
+  else requestAnimationFrame(tick)
+ }
+ tick()
+}
+$('play').onclick=toggle
+$('back').onclick=()=>seek(frame-1);$('next').onclick=()=>seek(frame+1)
+$('scrub').oninput=e=>seek(Number(e.target.value))
+$('speed').onchange=e=>{film.playbackRate=Number(e.target.value)}
+$('far').onclick=()=>camera(false);$('near').onclick=()=>camera(true)
+$('loop').onclick=()=>{loop=!loop;film.loop=loop;pressed('loop',loop)}
+$('joints').onclick=()=>{show=!show;pressed('joints',show);paint(frame)}
+for(const el of chapters)el.onclick=()=>{
+ const i=Number(el.dataset.frame)
+ if(i===186||i===188)select(true)
+ seek(i)
+}
+const modal=$('inspector'),model=$('model')
+let drag,request
+function renderPose(preview=false){
+ cancelAnimationFrame(request)
+ const width=preview?384:960,height=width*9/16
+ $('stamp').textContent=(frame/fps).toFixed(3)+' s'
+ request=requestAnimationFrame(()=>{
+  if(!modal.open)return
+  const pixels=FelisBank.inspectDrink(frame/fps,Number($('yaw').value),Number($('pitch').value),$('material').value,$('focus').value,width)
+  model.width=width;model.height=height
+  model.getContext('2d').putImageData(new ImageData(pixels,width,height),0,0)
+ })
+}
+function stepPose(delta){seek(frame+delta);if(modal.open)renderPose()}
+function resetView(){
+ $('yaw').value=$('focus').value==='Mouth'?24:8
+ $('pitch').value=8
+ renderPose()
+}
+$('orbit').onclick=()=>{
+ film.pause()
+ $('focus').value=closeView()?'Mouth':'Body'
+ modal.showModal()
+ resetView()
+}
+$('done').onclick=()=>modal.close()
+$('reset').onclick=resetView
+$('material').onchange=$('focus').onchange=()=>renderPose()
+$('prior').onclick=()=>stepPose(-1);$('after').onclick=()=>stepPose(1)
+for(const id of ['yaw','pitch']){
+ $(id).oninput=()=>renderPose(true)
+ $(id).onchange=()=>renderPose()
+}
+model.onpointerdown=e=>{
+ if(!e.isPrimary)return
+ drag={id:e.pointerId,x:e.clientX,y:e.clientY,yaw:Number($('yaw').value),pitch:Number($('pitch').value)}
+ model.setPointerCapture(e.pointerId)
+}
+model.onpointermove=e=>{
+ if(!drag||e.pointerId!==drag.id)return
+ $('yaw').value=((drag.yaw+(e.clientX-drag.x)*.6+540)%360)-180
+ $('pitch').value=drag.pitch+(e.clientY-drag.y)*.44
+ renderPose(true)
+}
+model.onlostpointercapture=()=>{drag=undefined;renderPose()}
+document.addEventListener('keydown',e=>{
+ if(e.altKey||e.ctrlKey||e.metaKey||e.target.tagName==='SELECT')return
+ if(modal.open&&e.target.tagName==='INPUT')return
+ if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();stepPose(e.key==='ArrowLeft'?-1:1)}
+ if(modal.open)return
+ if(e.key.toLowerCase()==='c')camera(!closeView())
+ if(e.code==='Space'&&!['BUTTON','SUMMARY','A'].includes(e.target.tagName)){e.preventDefault();toggle()}
+})
+select(false);paint(0)
+if(!window.matchMedia('(prefers-reduced-motion: reduce)').matches)play()
+</script>
+</body>
+</html>

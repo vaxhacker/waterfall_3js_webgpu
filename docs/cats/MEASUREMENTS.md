@@ -32,6 +32,25 @@ For subjects with a tail, curves through visible guides supply its projection. T
 
 The search gives extra weight to reliable features and penalizes extreme adjustments. The reported RMS uses a separate consistent weighting rule. Estimated points have weight 0.34, nose and foot endpoints have a 1.65 multiplier, and tail midpoint and tip have a 0.16 multiplier. Edge samples and custom pins are excluded. The fixed-neck control uses the standard build with neutral neck drop, pitch trim and tail carriage. These are in-sample residuals. Added controls and annotations can reduce them without improving generalization. The photo set is small, and a single perspective cannot determine joint depth.
 
+## At the water’s edge · Review 09
+
+Open Drink.html in the local review folder. Start with the wide shot, then select Raised paw and Inspect 3D. Drag across the cat to see the supporting legs from the opposite bank. In the film, First lap switches to the close-up. Step forward twice for the water column. Both cameras and the inspector use the same clock. The upper lip trace, foot markers and exported frame data refer to the model.
+
+| Moment | Time in seconds | What to check |
+| --- | ---: | --- |
+| Three-paw pause | 1.750 | Right wrist folded, toes suspended, other paws braced |
+| Final placement | 2.310 | The right forepaw settles short of the lip of the rock |
+| Lean | 2.938 | Shoulders descend farther than the hips |
+| First water contact | 3.875 | The curled tongue reaches the pool with the nose clear |
+| First withdrawal | 3.917 | A short water column follows the tip |
+| Swallow | 5.917 | Head lifting while all four pads remain down |
+
+The nominal bank ends 18.9 cm ahead of the stopped body origin. The shelf and pool levels differ by 1.35 cm. The terminal step plan moves each last footprint during its swing and holds the planted pad at a fixed world coordinate. The wrist, hock, elbow and knee are solved again after the shift. The shoulders settle before the first drink. A separate tail clock continues during the pause. The test samples 1,501 instants at 240 Hz, including both endpoints, for contact changes, segment lengths, nose clearance and the seven tongue contacts. The foothold test uses the nominal bank edge. It excludes surface roughness, individual hairs and ornamental stones.
+
+The [streamside Bengal photograph](https://www.meowingtons.com/blogs/lolcats/fun-bengal-cat-facts) informed the lifted haunches and low shoulders. The [MIT account of feline lapping](https://news.mit.edu/2010/cat-lapping-1112) informed the curled tongue, surface touch and roughly four laps per second. The durations, paw placement, body proportions and reach are animation choices. No photograph is embedded. The water column, ripples and approximate reflection are visual effects in a separate offline study. There is no fluid solver, weight sensor, full-body motion capture or connection to the live waterfall here.
+
+Run `node tests/felis-drink.mjs .cache/felis-bank` from the checkout with FFmpeg and libx264 installed. Use an empty output directory for a full render. The generator writes 300 wide frames and 150 close-up frames at 1280 × 720 and 48 fps in two silent movies, plus a local model bundle, data and player. For player-only changes with the same model and previously rendered films, append `--viewer`. The close-up begins at wide frame 150 counting from zero. Frame data stores times in seconds, distances in centimetres, projected points as fractions of the viewport and the upper lip height in the chin field.
+
 ## Stride review 08
 
 Open Motion.html in the local review folder. Walk uses the shared build from 11–16. Stalk uses a standard adult. Both compare d3a796bf6 with the revised motion. Inspect elbow and Inspect toe lift stop at the same instant on both sides. Use the arrow keys to step or select negative speed to reverse. Joints shows the near limbs in mint, the opposite limbs in amber and floor ticks spaced one sixteenth of a stride apart. Live studio opens the revised 3D model at the selected phase. Focus.html and the original studio retain review 07.
