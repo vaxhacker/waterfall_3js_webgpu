@@ -233,7 +233,7 @@ test('rack and Explorer use the same menu on every source, return and Master', (
     assert.equal(m.studioValue(key, list.length), undefined)
   }
   const expected = {
-    audioGlueModel: 'Opto', audioVentLength: '4 bars', audioEchoClock: '1/16',
+    audioVentLength: '4 bars', audioEchoClock: '1/16',
     audioFlightBank: 'Studio', audioFlightValve: '12AX7', audioFlightLeft: '1/8 triplet', audioFlightRight: '1/8 triplet',
     audioConverterValve: '12AX7', audioConverterSockets: 'After', audioTankValve: '12AX7', audioTankModel: 'Clock hall',
     audioWarmValve: '12AX7', audioWarmStock: 'Ferric', audioTapeStock: 'Ferric', audioTapeRecordValve: '12AX7',
@@ -245,6 +245,8 @@ test('rack and Explorer use the same menu on every source, return and Master', (
     for (const [field, label] of Object.entries(expected)) {
       assert.equal(m.studioOptions(keys[field])?.[1], label, keys[field])
     }
+    assert.deepEqual(m.studioOptions(keys.audioGlueModel),
+      ['Clean', 'Opto', 'FET', 'VCA', 'Vari-Mu', 'Vintage tube', 'Diode bridge'], keys.audioGlueModel)
     assert.equal(m.studioOptions(keys.audioWarmGrid), undefined)
   }
   for (const prefix of ['audioTape', 'audioTapeA', 'audioTapeB']) {

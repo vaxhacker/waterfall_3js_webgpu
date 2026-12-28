@@ -13,6 +13,9 @@ import type { glueAttack, glueRelease } from './glue-models'
  */
 export function glueCell(rate: number, attackTime: typeof glueAttack, releaseTime: typeof glueRelease) {
   const db = Math.LN10 / 20
+  // One time constant closes 1 − exp(−1) of the remaining gap. At 48 kHz,
+  // a 10 ms attack reaches 3.79 dB of a 6 dB step after 480 samples.
+  // expm1 keeps small updates accurate even at very long release times.
   const coefficient = (ms: number) => -Math.expm1(-1000 / (rate * ms))
   const build = coefficient(185), relax = coefficient(690)
   const light = coefficient(2.8), charge = coefficient(240)
@@ -89,7 +92,9 @@ export function glueCell(rate: number, attackTime: typeof glueAttack, releaseTim
     // Above the knee, feeding part of the previous control voltage back in
     // dB is equivalent to detecting a partially attenuated copy of the key.
     const over = Math.log(Math.max(1e-8, sensed)) / db - threshold - feedback * cell.reduction
-    // The parabola joins both straight lines with a continuous slope.
+    // The parabola meets the straight segments with slopes zero and one.
+    // At threshold the excess is W/8. An 8 dB knee on Clean at 4 to 1
+    // therefore asks for 0.75 dB of reduction at that point.
     // When knee = 0 one of the first two branches always wins.
     let excess = over <= -half ? 0 : over >= half ? over : (over + half) ** 2 / (2 * knee)
     // A remote-cutoff pair changes transconductance with bias. Small

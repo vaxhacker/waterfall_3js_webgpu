@@ -1,10 +1,10 @@
 import { html, LitElement, nothing, svg } from 'lit'
-import { glueAttack, glueModels, glueNotes, glueRelease } from '../sim/glue-models'
-import { glueResponse } from './glue-response'
-import { glue, gluePresets, lookaheads } from '../sim/glue-design'
+import { gluePresets, lookaheads } from '../sim/glue-design'
 import { detectorLanes, firstSceneLane, isPictureLane, sensorLabel } from '../sim/scene-signals'
 import type { Sidechain } from '../sim/sidechain'
 import type { Settings } from '../sim/settings'
+import { glueAttack, glueModels, glueNotes, glueRelease } from '../sim/glue-models'
+import { glueResponse } from './glue-response'
 import { RackConnection } from './rack-audio'
 import { SettingsPanel, emit } from './fields'
 import { foundation } from './foundation'
@@ -15,6 +15,7 @@ import './chain-lane'
 import styles from './styles/compressor.css'
 import meterStyles from './styles/gain-reduction.css'
 
+const showTime = (ms: number) => ms < 1 ? Math.round(ms * 1000) + ' µs' : +ms.toFixed(2) + ' ms'
 // Place ticks along the dial and the needle tip on the same elliptical arc.
 const pivot = 84
 function point(db: number, offset = 0) {
@@ -72,7 +73,6 @@ class GlueGauge extends LitElement {
 }
 customElements.define('glue-gauge', GlueGauge)
 
-const showTime = (ms: number) => ms < 1 ? Math.round(ms * 1000) + ' µs' : +ms.toFixed(2) + ' ms'
 const times = lookaheads.map(ms => ms ? ms + ' ms' : 'Off')
 const programs=(track:TrackId)=>gluePresets.map(({patch,...info})=>({...info,patch:localPatch(track,patch)}))
 
@@ -119,7 +119,7 @@ export class MasterCompressor extends SettingsPanel {
     const signature = [model, attack, release, ratio, knee, limit, auto].join('/')
     if (!this.response || signature !== this.signature) {
       this.signature = signature
-      this.response = glueResponse({ ...glue.defaults, audioGlueModel: model, audioGlueAttack: attack,
+      this.response = glueResponse({ audioGlueModel: model, audioGlueAttack: attack,
         audioGlueRelease: release, audioGlueRatio: ratio, audioGlueKnee: knee, audioGlueRange: limit, audioGlueAuto: auto })
     }
     const live = glueModels[Math.round(this.settings[k.audioGlueModel])]

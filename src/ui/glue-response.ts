@@ -12,7 +12,10 @@ import { glueAttack, glueModels, glueRelease } from '../sim/glue-models'
  * waveform. Color and makeup cannot move this trace. A fixed 12 dB scale
  * makes two models comparable even if one barely moves the needle.
  */
-export function glueResponse(s: GlueDesign) {
+export function glueResponse(patch: Pick<GlueDesign, 'audioGlueModel'> & Partial<GlueDesign>) {
+  // The menu and the live panel share one reference level. Only the knobs
+  // under comparison need to be supplied by either caller.
+  const s = { ...glue.defaults, ...patch }
   const rate = 12000
   const cell = glueCell(rate, glueAttack, glueRelease)
   cell.reset(s.audioGlueModel, 0)
@@ -36,7 +39,7 @@ export function glueResponse(s: GlueDesign) {
 // The diagram cache lives in the picker and never retains a scene or node.
 export function glueDiagrams() {
   return glueModels.map((_, audioGlueModel) => [
-    glueResponse({ ...glue.defaults, audioGlueModel, audioGlueRange: 12, audioGlueRatio: 4 }).path,
+    glueResponse({ audioGlueModel, audioGlueRange: 12, audioGlueRatio: 4 }).path,
     'M5 32H8V6H24V32H68',
   ] as const)
 }
