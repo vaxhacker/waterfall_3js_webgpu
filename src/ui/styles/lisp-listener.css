@@ -2,53 +2,46 @@
   display: flex;
   flex-direction: column;
   height: 100%;
-  background: #0055aa;
+  container-type: inline-size;
   color-scheme: dark;
   --command-font: 'DejaVu Sans Mono', Menlo, Consolas, 'Liberation Mono', monospace;
   font: 14px/1.45 var(--command-font);
-  color: #fff;
   text-align: left;
-  --command-accent: #ffbd70;
-  --command-on-accent: #001c3d;
-  --command-soft: #c4dcfa;
-  --command-wrong: #ffd9a8;
-  --command-hover: #003f86;
-  --command-current: #fff;
-  --command-on-current: #0055aa;
+  color: #f1f8ff;
+  background: #081d33;
+  --command-accent: #80f0d9;
+  --command-on-accent: #052238;
+  --command-soft: #abc8e5;
+  --command-wrong: #ffba9d;
+  --command-hover: #18416a;
+  --command-current: #80f0d9;
+  --command-on-current: #08213b;
+  --command-edge: #325270;
 }
 .screen {
   flex: 1;
   min-height: 0;
   overflow: auto;
   overscroll-behavior: contain;
-  padding: 10px 14px 4px;
-  scrollbar-color: #fff #0055aa;
+  padding: 10px clamp(9px, 3cqi, 16px) 4px;
+  scrollbar-color: #517595 #081d33;
   overflow-wrap: anywhere;
   cursor: text;
+  background: linear-gradient(#0f345d, transparent 340px) no-repeat local;
 }
-p { margin: 12px 0 0; }
-command-prompt { margin-top: 8px; scroll-margin-bottom: 4px; }
-/* Below the scroll bar, so neither covers the other. */
-size-grip {
-  --grip-shade: #002f66;
-  --grip-light: #fff;
-  --grip-focus: #003f86;
-  flex: none;
-  align-self: flex-end;
-}
-/* Phones zoom in on a field with smaller text. */
-@media (pointer: coarse) { :host { font-size: 16px; } }
-
-.starter {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+ascii-picture { max-width: 460px; margin: 0 auto; }
+.about {
+  display: flex;
   align-items: center;
-  margin-top: 10px;
-  padding: 4px 6px 8px 10px;
-  background: var(--command-hover);
-  border-inline-start: 3px solid var(--command-accent);
+  flex-wrap: wrap;
+  gap: 0 1.5ch;
+  padding-block: 4px;
+  color: var(--command-soft);
+  font-size: 13px;
+  border-block-end: 1px solid var(--command-edge);
 }
-.starter button {
+.about button { margin-inline-start: auto; }
+button {
   font: inherit;
   color: var(--command-accent);
   text-align: left;
@@ -58,12 +51,51 @@ size-grip {
   border: 0;
   cursor: pointer;
   padding: 0;
-  min-height: 34px;
+  min-height: 32px;
 }
-.starter button + button { font-size: 20px; color: white; min-width: 34px; text-align: center; text-decoration: none; }
-.starter button:hover { color: white; }
-.starter button:focus-visible { color: var(--command-on-accent); background: var(--command-accent); }
+button:hover { color: white; }
+button:focus-visible { outline: 2px solid var(--command-accent); outline-offset: 2px; }
+.starter {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 6px;
+  margin-top: 12px;
+  padding: 4px 4px 8px 12px;
+  background: #133556;
+  border-inline-start: 3px solid #ffbd70;
+}
+.starter button:first-child { color: #ffcd93; }
+.starter button:first-child:hover { color: white; }
+.starter button + button {
+  grid-row: 1 / 3;
+  grid-column: 2;
+  align-self: start;
+  font-size: 20px;
+  min-width: 34px;
+  color: var(--command-soft);
+  text-align: center;
+  text-decoration: none;
+}
+.starter span { color: var(--command-soft); font-size: 13px; }
+command-prompt { margin-top: 12px; scroll-margin-bottom: 4px; }
+/* Below the scroll bar, so neither covers the other. */
+size-grip {
+  --grip-shade: #052238;
+  --grip-light: #abc8e5;
+  --grip-focus: #80f0d9;
+  flex: none;
+  align-self: flex-end;
+}
+@container (max-width: 370px) {
+  .about { font-size: 12px; gap: 0 1ch; }
+  .about span:nth-child(2) { display: none; }
+}
+/* Phones zoom in on a field with smaller text. */
+@media (pointer: coarse) {
+  :host { font-size: 16px; }
+  button { min-width: 44px; min-height: 44px; }
+  .starter button + button { min-width: 44px; }
+}
 @media (forced-colors: active) {
-  .starter button:focus-visible { outline: 2px solid Highlight; outline-offset: 2px; }
+  button:focus-visible { outline: 2px solid Highlight; }
 }
-.starter span { grid-column: 1/-1; color: var(--command-soft); font-size: .9em; }

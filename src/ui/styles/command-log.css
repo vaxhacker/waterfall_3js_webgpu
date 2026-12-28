@@ -1,8 +1,8 @@
 /* The owner sets the font and the --command colours. */
 :host { display: block; }
 b { color: var(--command-accent, currentcolor); }
-.entry { margin-top: 8px; }
-.input { white-space: pre-wrap; }
+.entry { margin-top: 12px; }
+.input { white-space: pre-wrap; color: var(--command-soft, currentcolor); margin-bottom: 3px; }
 .line, .pick {
   padding: 0;
   border: 0;
@@ -23,6 +23,7 @@ b { color: var(--command-accent, currentcolor); }
 /* Names and what they are line up in two columns. */
 .line > span:first-child:not(:only-child) { min-width: min(24ch, 100%); }
 button { cursor: pointer; }
+button > span:first-child, .pick { text-decoration: underline; text-decoration-color: var(--command-edge); text-underline-offset: 3px; }
 button:hover { background: var(--command-hover, #0003); }
 button:focus-visible { background: color-mix(in srgb, var(--command-accent, currentcolor) 26%, transparent); }
 /* As faint as they were at the prompt. */
@@ -32,4 +33,10 @@ button:focus-visible { background: color-mix(in srgb, var(--command-accent, curr
   .closers { color: GrayText; }
 }
 .note { color: var(--command-soft, currentcolor); }
-.wrong { color: var(--command-wrong, currentcolor); }
+.wrong {
+  color: var(--command-wrong, currentcolor);
+  border-inline-start: 2px solid currentcolor;
+  padding-inline-start: 1ch;
+  box-sizing: border-box;
+}
+@media (pointer: coarse) { button { min-height: 36px; align-items: center; } }

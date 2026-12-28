@@ -1,6 +1,6 @@
 import { inputDispatcher } from '../controls/input-dispatcher'
 import { LitElement, html, nothing, svg } from 'lit'
-import type { Value } from '../sim/lisp'
+import type { ScriptFunction } from '../sim/waterfall-script'
 import { controls } from '../sim/settings'
 import { guard } from 'lit/directives/guard.js'
 import { keyed } from 'lit/directives/keyed.js'
@@ -13,7 +13,7 @@ import type { Panel } from './lisp-studio'
 import styles from './styles/lisp-panel.css'
 
 export type View = Extract<Shown, { kind: 'panel' }>
-export interface Action { code: string; state: Map<string, Value> }
+export interface Action { code: string; label?: string; callback?: ScriptFunction }
 let serial = 0
 const ids = new WeakMap<View, number>()
 const tabs = new WeakMap<Panel, number>()
@@ -62,11 +62,12 @@ export class LispPanel extends LitElement {
     bar.querySelectorAll('button')[next]?.focus()
   }
   private draw(panel: Panel, path = 'root'): unknown {
-    const { feed, view } = this, { title } = panel
+    const { feed } = this, { title } = panel
     switch (panel.kind) {
       case 'native': return html`<div class="editor">${feed.hostApp?.render(panel.id) ?? 'This view needs the simulator.'}</div>`
       case 'control': return guard([panel, feed], () => html`<lisp-answer .feed=${feed} .lines=${[{ text: title, shown: panel.shown }]} fresh></lisp-answer>`)
-      case 'button': return html`<button class="action" @click=${() => emit<Action>(this, 'lisp-action', { code: panel.action, state: view.state })}>${title}</button>`
+      case 'launch': return html`<button class="action" @click=${() => this.isConnected && emit<Action>(this, 'lisp-action', { code: 'open(' + JSON.stringify(panel.id) + ')' })}>${title}</button>`
+      case 'button': return html`<button class="action" @click=${() => this.isConnected && emit<Action>(this, 'lisp-action', { code: panel.action.source, label: title, callback: panel.action })}>${title}</button>`
       case 'label': return html`<strong>${title}</strong>`
       case 'plot': case 'meter': {
         const { field } = panel

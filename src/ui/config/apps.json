@@ -660,15 +660,15 @@
     "lore": "Four bottles from the lab. The fifth ate through the shelf."
   },
   "lisp": {
-    "words": "waterfalllisp lisp repl command line cli console terminal prompt shell script scripting programming code clisp commands",
-    "glyph": "M9 3C4 7 4 17 9 21M15 3c5 4 5 14 0 18M12 8v8",
+    "words": "waterfallscript typescript javascript js ts waterfalllisp lisp repl command line cli console terminal prompt shell script scripting programming code clisp commands",
+    "glyph": "M4 5l7 7-7 7M13 19h8",
     "tags": [
       "system",
       "terminal",
       "programming"
     ],
-    "use": "Type a line of Lisp to change settings, load scenes and write your own commands.",
-    "lore": "The gatehouse terminal has answered in parentheses since before the bridge."
+    "use": "Use a sandboxed TypeScript REPL to tune the falls, explore scenes and build live control panels.",
+    "lore": "The gatehouse terminal remembers the last thing you asked the river."
   },
   "metal": {
     "words": "industrial noise steel impacts",

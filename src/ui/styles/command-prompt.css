@@ -1,12 +1,20 @@
 /* The owner sets the font and the --command colours. */
-:host { display: flex; flex-direction: column; }
-label { display: flex; gap: 1ch; }
+:host { display: flex; flex-direction: column; container-type: inline-size; }
 /* A finger covers what is under it. */
 @media (pointer: coarse) { match-list { order: -1; } }
 b { flex: none; color: var(--command-accent, currentcolor); }
 /* The ghost holds the same text, so it makes the field as tall as it needs.
  * Every letter of it stands exactly on its own in the field. */
-.field { display: grid; flex: 1; min-width: 0; }
+/* Keep Run reachable on long programs. The field and ghost scroll together. */
+.field {
+  display: grid;
+  grid-template-rows: max-content;
+  flex: 1;
+  min-width: 0;
+  max-height: min(12lh, 36dvh);
+  overflow: auto;
+  scrollbar-width: thin;
+}
 textarea, .ghost {
   grid-area: 1 / 1;
   box-sizing: border-box;
@@ -57,4 +65,64 @@ textarea {
 @media (forced-colors: active) {
   .ghost { forced-color-adjust: none; }
   .after, .closers { color: GrayText; }
+}
+
+label {
+  display: flex;
+  gap: 1ch;
+  border: 1px solid var(--command-edge, currentcolor);
+  border-radius: 6px;
+  padding: 9px 10px;
+  background: #00152a;
+  cursor: text;
+}
+label:focus-within { border-color: var(--command-accent, currentcolor); }
+.long textarea { overflow: auto; height: 5lh; }
+[role=alert] { color: var(--command-wrong, currentcolor); }
+.tools {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 7px;
+}
+.break { display: none; }
+.keys { font-size: 12px; color: var(--command-soft, currentcolor); margin-inline: auto; }
+button {
+  font: inherit;
+  border: 1px solid var(--command-edge, currentcolor);
+  color: inherit;
+  background: transparent;
+  border-radius: 5px;
+  min-height: 30px;
+  min-width: 32px;
+  padding: 0 7px;
+  cursor: pointer;
+}
+button:disabled { opacity: .52; cursor: default; }
+button:enabled:hover { background: var(--command-hover, #0003); }
+button:focus-visible { outline: 2px solid var(--command-accent, currentcolor); outline-offset: 2px; }
+.run {
+  background: var(--command-accent, CanvasText);
+  color: var(--command-on-accent, Canvas);
+  font-weight: bold;
+  min-width: 66px;
+  border-color: transparent;
+}
+.run:enabled:hover { background: #b0fff1; }
+@container (max-width: 445px) {
+  .keys { display: none; }
+  .run { margin-inline-start: auto; }
+}
+@media (pointer: coarse) {
+  button { min-height: 44px; min-width: 44px; }
+  .break { display: block; font-size: 13px; }
+  .keys { display: none; }
+  .run { margin-inline-start: auto; min-width: 78px; }
+}
+@container (width < 270px) {
+  .tools { flex-wrap: wrap; }
+}
+@media (forced-colors: active) {
+  label:focus-within, button:focus-visible { outline: 2px solid Highlight; }
+  button:disabled { opacity: 1; color: GrayText; }
 }

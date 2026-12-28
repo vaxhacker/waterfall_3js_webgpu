@@ -163,7 +163,7 @@ export function displayValue(key: Field, value: unknown) {
   return literalValue(key, value)
 }
 
-/** Keep the number and its unit where the reader needs to type it, as in Lisp. */
+/** Keep the number and its unit where the reader needs to type it, as in WaterfallScript. */
 export function literalValue(key: Field, value: unknown) {
   if (typeof value === 'boolean') return value ? 'on' : 'off'
   if (key === 'diveShafts' && value === -1) return 'Follow caustics'

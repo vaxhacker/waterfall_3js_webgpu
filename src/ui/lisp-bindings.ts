@@ -3,23 +3,23 @@ import { previewBinding } from '../controls/binding-preview'
 import { isCommand, shapes, slider } from '../controls/bindings'
 import { sourceLabel } from '../controls/input-names'
 import { batchLimit, editProfile, integer, sourceId, type BindingState, type BindingView, type Profile } from '../controls/profiles'
-import { isName, show, type Value } from '../sim/lisp'
+import { isName, show, type Value } from './script-data'
 import type { Settings } from '../sim/settings'
 import { bindingInputs, bindingTargets, outputName } from './binding-catalog'
 import type { Line } from './command-log'
 import type { Candidate } from './completion'
 
 export const bindingCommands = [
-  ['bindings', '(bindings "pad:b11")', 'List one input or omit it for all assignments. Each row gives source, target, percent, shape, attack ms, release ms and mode.'],
-  ['binding-inputs', '(binding-inputs "R3")', 'Find button, stick and keyboard IDs. Returns IDs you can pass to bindings.'],
-  ['binding-targets', '(binding-targets "spray")', 'Find commands, movements and signed sliders. A minus sign lowers a slider.'],
-  ['bind-input', '(bind-input "pad:b7" "+spray" :amount 55 :shape "Early" :attack 140 :release 720)', 'Add or update one output. Commands take a threshold and shape. Sliders also accept :mode "Hold" for a temporary offset or "Adjust" to edit the scene.'],
-  ['unbind-input', '(unbind-input "pad:b7" "+spray")', 'Remove this output. Omit the target to clear the input.'],
-  ['move-bindings', '(move-bindings "pad:b11" "key:-")', 'Move all outputs to a free input.'],
-  ['gamepads', '(gamepads :enabled t :dead-zone 16)', 'Read with (gamepads). Set :enabled t or nil and stick :dead-zone from 5 to 50 percent.'],
-  ['binding-preview', '(binding-preview "pad:b11" 68 :hold-ms 400 :release-ms 120)', 'Isolated Test. Returns target, held percent and optionally released percent. Omit times for settled levels.'],
-  ['show-binding', '(show-binding "pad:b11" 68)', 'Open the mirror. A percent starts Test, which suspends live controls. Use nil to end Test or omit the level to select only.'],
-  ['reset-bindings', '(reset-bindings "defaults")', 'Replace both layouts and gamepad options with factory defaults in this browser.'],
+  ['bindings', 'bindings("pad:b11")', 'List one input or omit it for all assignments. Each row gives source, target, percent, shape, attack ms, release ms and mode.'],
+  ['binding-inputs', 'bindingInputs("R3")', 'Find button, stick and keyboard IDs. Returns IDs you can pass to bindings.'],
+  ['binding-targets', 'bindingTargets("spray")', 'Find commands, movements and signed sliders. A minus sign lowers a slider.'],
+  ['bind-input', 'bindInput("pad:b7", "+spray", { amount: 55, shape: "Early", attack: 140, release: 720 })', 'Add or update one output. Commands take a threshold and shape. Sliders also accept mode "Hold" for a temporary offset or "Adjust" to edit the scene.'],
+  ['unbind-input', 'unbindInput("pad:b7", "+spray")', 'Remove this output. Omit the target to clear the input.'],
+  ['move-bindings', 'moveBindings("pad:b11", "key:-")', 'Move all outputs to a free input.'],
+  ['gamepads', 'gamepads({ enabled: true, deadZone: 16 })', 'Read with gamepads(). Set enabled to true or false and deadZone from 5 to 50 percent.'],
+  ['binding-preview', 'bindingPreview("pad:b11", 68, { holdMs: 400, releaseMs: 120 })', 'Isolated Test. Returns target, held percent and optionally released percent. Omit times for settled levels.'],
+  ['show-binding', 'showBinding("pad:b11", 68)', 'Open the mirror. A percent starts Test, which suspends live controls. Use null to end Test or omit the level to select only.'],
+  ['reset-bindings', 'resetBindings("defaults")', 'Replace both layouts and gamepad options with factory defaults in this browser.'],
 ] as const
 export const bindingCommand = (name: string) => bindingCommands.some(([key]) => key === name)
 const switches: Record<string, readonly string[]> = {
@@ -34,7 +34,7 @@ function options(name: string, args: readonly Value[]) {
     if (!switches[name]?.includes(id) || value === undefined) throw Error(`Expected a keyword and value for (${name}).`)
     const field = id.replace(/-([a-z])/g, (_: string, c: string) => c.toUpperCase())
     if (Object.hasOwn(fields, field)) throw Error(`Use :${id} once.`)
-    if (id === 'enabled' && value !== true && value !== null) throw Error('Use :enabled t or :enabled nil.')
+    if (id === 'enabled' && value !== true && value !== null) throw Error('Use enabled with true or false.')
     fields[field] = id === 'enabled' ? value === true : value
   }
   return fields
@@ -111,7 +111,7 @@ export class BindingLine {
       }
       case 'reset-bindings':
         limit(1)
-        if (first !== 'defaults') throw Error('Use (reset-bindings "defaults") to replace both layouts.')
+        if (first !== 'defaults') throw Error('Use resetBindings("defaults") to replace both layouts.')
         change({ action: 'reset' })
         lines.push({ text: 'Restored keyboard and gamepad defaults.' })
         return true

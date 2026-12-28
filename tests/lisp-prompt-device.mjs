@@ -13,7 +13,7 @@ export async function checkLispPrompt(page) {
     document.body.append(host)
   })
   const lisp = page.locator('#prompt-check lisp-listener')
-  const input = lisp.getByLabel('Lisp', { exact: true })
+  const input = lisp.getByLabel('WaterfallScript', { exact: true })
   const settle = () => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => setTimeout(done))))
   /** The text after the line, and the letters in the color of the pair. The
    * one under a block caret has that color around it, and is not among them. */
@@ -30,16 +30,15 @@ export async function checkLispPrompt(page) {
   try {
     // First the rest of the word, then what the line needs, then the hint.
     for (const [line, after] of [
-      ['(defun storm () (rain 90', '))'], ['(flow 18)', ''], ['flow 18', ''], ['(visc', 'osity )'], ['(sky "Suns', 'et")'], ['(find "a (b', '")'],
-      ['(defun storm () ; not (this', ''], ['(defun storm () ; not (this\n', ')'], ['(rain 90))', ''],
+      ['function storm() { rain(90', ')}'], ['flow(18)', ''], ['(1 + 3', ')'], ['visc', 'osity'],
+      ['sky("Suns', 'et")'], ['find("a (b', '")'], ['[1, /* ( */ 2', ']'],
+      ['function storm() { // not (this', ''], ['function storm() { // not (this\n', '}'], ['rain(90))', ''],
     ]) {
       await input.fill(line)
       assert.equal((await look()).after, after, line)
     }
-    await input.fill('(flow ')
-    assert.match((await look()).after, /^\) \S+ m³\/s now, takes /, 'the closers stay with the line, and the hint comes last')
-    await input.fill('flow ')
-    assert.match((await look()).after, /^ \S+ m³\/s now, takes /)
+    await input.fill('flow(')
+    assert.match((await look()).after, /^\) .*m³\/s/, 'the closers stay with the line, and the hint comes last')
     // With the list of matches open there is only the line itself.
     await input.fill('(storm')
     await input.press('Tab')
@@ -47,7 +46,7 @@ export async function checkLispPrompt(page) {
     await input.press('Escape')
 
     // The pair follows the caret, also to a closer that is not there yet.
-    await input.fill('(a (b)(c) (d')
+    await input.fill('(1 (2)(3) (4')
     for (const [at, pair, why] of [[0, ')', 'under the caret'], [1, '()', 'after it'], [6, '()', 'between )('], [2, '', 'beside a letter'], [11, '()', 'an open one'], [12, '', 'at the end']]) {
       await caret(at)
       assert.equal((await look()).pair, pair, why)
@@ -56,12 +55,12 @@ export async function checkLispPrompt(page) {
     await page.keyboard.press('ArrowLeft')
     assert.equal((await look()).pair, '', 'the arrow keys')
     await page.keyboard.press('ArrowRight')
-    assert.equal((await look()).pair, ')', 'back at (b), with the caret on its (')
+    assert.equal((await look()).pair, ')', 'back at (2), with the caret on its (')
     await caret(3, 6)
     assert.equal((await look()).pair, '', 'nothing while text is selected')
     await caret(6)
     await page.keyboard.type(')')
-    assert.equal(await input.inputValue(), '(a (b))(c) (d')
+    assert.equal(await input.inputValue(), '(1 (2))(3) (4')
     assert.deepEqual(await look(), { after: ')', pair: '()' }, 'typing in the middle')
     await input.evaluate((el) => el.blur())
     assert.equal((await look()).pair, '', 'nothing without the keyboard')
@@ -84,8 +83,8 @@ export async function checkLispPrompt(page) {
       return picture
     }
     for (const line of [
-      "(defun storm (n) (rain (* n 30) :over 4) (dolist (p '((flow . 12) (mist . 40))) (funcall (car p) (cdr p))))",
-      '(defun storm (n)\n\t(rain\t(* n 30)) ; heavy\n\n  (wind 3)   ', `(find "${'w'.repeat(70)}")${' '.repeat(60)}`, '(flow 18\n',
+      '(function storm(n: number) { rain(n * 30, 4); for (const level of [1, 2, 3]) { flow(level) } })',
+      '(function storm(n: number) {\n\train(\tn * 30) // heavy\n\n  wind(3)   ', `(find("${'w'.repeat(70)}"))${' '.repeat(60)}`, '(1 + 18\n',
     ]) {
       await input.fill(line)
       await caret(1)
@@ -98,21 +97,72 @@ export async function checkLispPrompt(page) {
       assert.deepEqual(await input.evaluate((el) => [el.scrollTop, el.scrollHeight > el.clientHeight]), [0, false], line)
     }
 
-    // The line goes out as it was typed. The log adds what was read.
-    await input.fill('(+ 1 (* 2 3')
+    const log = lisp.locator('command-log')
+    const prior = await log.locator('.entry').count()
+    await input.fill('flow(5)')
+    await input.dispatchEvent('keydown', { key: 'Enter', isComposing: true, bubbles: true, composed: true })
+    assert.equal(await input.inputValue(), 'flow(5)', 'committing composition does not submit the line')
+    assert.equal(await log.locator('.entry').count(), prior)
+    // Missing brackets are previews. Enter continues a block without running it.
+    const prefix = 'function plusOne(n: number) {'
+    await input.fill(prefix)
     await input.press('Enter')
-    const line = lisp.locator('command-log .input').last()
-    assert.equal(await line.textContent(), 'WaterfallLISP> (+ 1 (* 2 3))')
-    assert.equal(await line.locator('.closers').textContent(), '))')
+    assert.match(await input.inputValue(), /\{\n +$/)
+    await page.keyboard.insertText('return n + 1')
+    await input.press('Shift+Enter')
+    assert.equal(await log.locator('.entry').count(), prior)
+    await page.keyboard.insertText('}')
+    const source = await input.inputValue()
+    await input.press('Enter')
+    assert.equal(await log.locator('.input').last().textContent(), 'WS> ' + source)
+    assert.equal(await log.locator('.closers').count(), 0)
     await input.press('ArrowUp')
-    assert.equal(await input.inputValue(), '(+ 1 (* 2 3')
-    assert.equal((await look()).after, '))')
-    await input.fill('(+ 1 2))')
+    assert.equal(await input.inputValue(), source)
+    await input.press('ArrowUp')
+    assert.equal(await input.inputValue(), source, 'arrows inside multiline history move the caret')
+    await input.fill('plusOne(6')
+    await input.press('Control+Enter')
+    await log.locator('.entry').last().locator('.wrong').first().waitFor()
+    assert.equal(await input.inputValue(), 'plusOne(6')
+    assert.equal((await look()).after, ')')
+    await input.press('End')
+    await page.keyboard.insertText(')')
     await input.press('Enter')
-    await lisp.getByText('There is one ) too many, after (+ 1 2).', { exact: true }).waitFor()
+    assert.equal(await log.locator('.entry').last().locator('.line').last().textContent(), '7')
+
+    const bad = 'flow(8);\nconst x = ;'
+    await input.fill(bad)
+    await input.press('Enter')
+    const error = log.locator('.entry').last().locator('.wrong').first()
+    assert.match(await error.textContent(), /Line 2, column 11/)
+    assert.equal(await input.inputValue(), bad)
+    assert.deepEqual(await input.evaluate(el => [el.selectionStart, el.selectionEnd]), [bad.length - 1, bad.length - 1])
     assert.equal(await input.evaluate((el) => el.nextElementSibling.getAttribute('aria-hidden')), 'true', 'screen readers hear only the text')
+    await input.evaluate(el => el.setSelectionRange(0, el.value.length))
+    await input.press('Control+c')
+    assert.equal(await input.inputValue(), bad, 'Ctrl+C on selected code copies instead of cancelling')
+    await input.press('End')
+    await input.press('Control+c')
+    assert.equal(await input.inputValue(), '')
+
+    // Clear the transcript independently of the page session, then reset both.
+    await input.fill('clear()')
+    await input.press('Enter')
+    assert.equal(await log.locator('.entry').count(), 0)
+    await input.fill('plusOne(7)')
+    await input.press('Enter')
+    assert.equal(await log.locator('.line').last().textContent(), '8')
+    await input.fill('reset()')
+    await input.press('Enter')
+    await input.press('ArrowUp')
+    assert.equal(await input.inputValue(), '')
+    assert.equal(await log.locator('.entry').count(), 0)
+    await input.fill('plusOne(7)')
+    await input.press('Enter')
+    await log.locator('.wrong').first().waitFor()
+    await input.fill('')
   } finally {
     await page.evaluate(() => document.querySelector('#prompt-check').remove())
   }
-  console.log('WaterfallLISP prompt · closers, the pair, the ghost on the text and the log passed')
+  console.log('WaterfallScript prompt · closers, the pair, the ghost on the text and the log passed')
 }

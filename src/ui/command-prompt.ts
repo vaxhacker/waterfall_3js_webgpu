@@ -1,5 +1,5 @@
 import { inputDispatcher } from '../controls/input-dispatcher'
-import { html, LitElement } from 'lit'
+import { html, LitElement, nothing } from 'lit'
 import { nothingNext, type Completion } from './completion'
 import { emit } from './events'
 import './match-list'
@@ -15,6 +15,8 @@ interface Menu {
 const touch = () => matchMedia('(pointer: coarse)').matches
 /** A row for fingers holds this many matches. */
 const few = 8
+/** Never use maxlength. Pasting a long program could run a truncated prefix. */
+export const inputLimit = 8192
 /** Colors letters without taking the text apart, which would move the rest of it
  * by a hair. All prompts of a page share it. */
 const pairs = typeof Highlight === 'undefined' ? undefined : new Highlight()
@@ -53,7 +55,7 @@ function colored(text: string, classes: ReadonlyMap<number, string>, start: numb
 export class CommandPrompt extends LitElement {
   static override styles = styles
   static override properties = {
-    prompt: {}, label: {}, value: {}, complete: { attribute: false }, closers: { attribute: false }, pair: { attribute: false }, hint: {}, earlier: { attribute: false }, readonly: { type: Boolean }, menu: { state: true }, caret: { state: true },
+    prompt: {}, label: {}, value: {}, complete: { attribute: false }, closers: { attribute: false }, pair: { attribute: false }, hint: {}, earlier: { attribute: false }, readonly: { type: Boolean }, menu: { state: true }, caret: { state: true }, back: { state: true },
   }
   declare prompt: string
   declare label: string
@@ -74,7 +76,7 @@ export class CommandPrompt extends LitElement {
   /** -1 while something is selected. */
   private declare caret: number
   /** How many lines back the prompt is, and the text it left to go there. */
-  private back = 0
+  private declare back: number
   private draft = ''
   /** The colored letters of the text. */
   private painted: readonly StaticRange[] = []
@@ -84,7 +86,7 @@ export class CommandPrompt extends LitElement {
     this.prompt = '>'
     this.label = 'Command'
     this.value = this.hint = ''
-    this.caret = 0
+    this.caret = this.back = 0
     this.complete = () => nothingNext
     this.closers = () => ''
     this.pair = () => []
@@ -98,10 +100,12 @@ export class CommandPrompt extends LitElement {
     this.input?.focus(options)
   }
   /** Replace the text and continue typing after it. */
-  async put(text: string, caret = text.length) {
+  async put(text: string, caret = text.length, back = 0) {
+    this.back = back
     this.menu = undefined
     this.change(text, caret)
     await this.updateComplete
+    if (!this.isConnected || this.value !== text) return
     this.focus({ preventScroll: true })
     this.input?.setSelectionRange(caret, caret)
   }
@@ -112,7 +116,7 @@ export class CommandPrompt extends LitElement {
     emit(this, 'prompt-change', text)
   }
   private look(line: string, caret: number): Menu | undefined {
-    if (!line.trim()) return undefined
+    if (line.length > inputLimit || !line.trim()) return undefined
     const found = this.complete(line, caret)
     if (!found.options.length || (touch() && !found.typed)) return undefined
     return { found: touch() ? { ...found, options: found.options.slice(0, few) } : found, line, at: -1 }
@@ -137,6 +141,7 @@ export class CommandPrompt extends LitElement {
   }
   private readonly type = (event: InputEvent) => {
     const { value, selectionEnd } = event.currentTarget as HTMLTextAreaElement
+    this.back = 0
     this.change(value, selectionEnd)
   }
   private readonly follow = () => {
@@ -164,6 +169,9 @@ export class CommandPrompt extends LitElement {
   }
   private enter() {
     const text = this.value
+    if (this.readonly || text.length > inputLimit) return
+    this.focus({ preventScroll: true })
+    this.draft = ''
     this.back = 0
     this.menu = undefined
     this.change('', 0)
@@ -173,26 +181,44 @@ export class CommandPrompt extends LitElement {
     const back = this.back + by
     if (back < 0 || back > this.earlier.length) return
     if (!this.back) this.draft = this.value
-    this.back = back
-    void this.put(back ? this.earlier.at(-back) ?? '' : this.draft)
+    const text = back ? this.earlier.at(-back) ?? '' : this.draft
+    void this.put(text, text.length, back)
+  }
+  /** Use the same insertion on a touch screen and when continuing an open block. */
+  private newLine() {
+    const { input } = this
+    if (!input || this.readonly || this.value.length >= inputLimit) return
+    const { selectionStart, selectionEnd } = input
+    const before = this.value.slice(0, selectionStart)
+    const line = before.slice(before.lastIndexOf('\n') + 1)
+    const more = ['(', '{', '['].includes(line.trimEnd().slice(-1))
+    const indent = (line.match(/^[ \t]*/)?.[0] ?? '') + (more ? '  ' : '')
+    const next = before + '\n' + indent
+    void this.put(next + this.value.slice(selectionEnd), next.length)
   }
   private key(event: KeyboardEvent) {
     // A key can arrive before the browser sends selectionchange.
     this.follow()
     const { menu } = this
     // The arrows and letters belong to the prompt, not to whatever is behind it.
-    if (event.key !== 'Escape' || menu) event.stopPropagation()
+    if (event.key !== 'Escape' || menu || event.isComposing) event.stopPropagation()
     if (event.isComposing || this.readonly) return
     const { selectionStart, selectionEnd } = event.currentTarget as HTMLTextAreaElement
-    if (menu && event.key === 'Escape') {
+    const force = event.ctrlKey || event.metaKey
+    // Within a selection or between lines the arrows belong to the editor.
+    const history = !force && !event.shiftKey && !event.altKey && selectionStart === selectionEnd
+    if (event.key === 'Enter' && force) this.enter()
+    else if (menu && event.key === 'Escape') {
       void this.put(menu.line, menu.found.from + menu.found.typed.length)
       // On a phone putting the original text back offers matches again.
       this.menu = undefined
-    } else if (menu && menu.at >= 0 && event.key === 'Enter') this.menu = undefined
-    else if (event.key === 'Enter' && !event.shiftKey) this.enter()
-    // Between lines the arrows move the caret.
-    else if (event.key === 'ArrowUp' && !this.value.slice(0, selectionStart).includes('\n')) this.recall(1)
-    else if (event.key === 'ArrowDown' && !this.value.slice(selectionEnd).includes('\n')) this.recall(-1)
+    } else if (menu && menu.at >= 0 && event.key === 'Enter' && !event.shiftKey) this.menu = undefined
+    else if (event.key === 'Enter' && !event.shiftKey) {
+      // Never submit suggested closing delimiters.
+      if (this.value.length < inputLimit && this.closers(this.value)) this.newLine()
+      else this.enter()
+    } else if (history && event.key === 'ArrowUp' && !this.value.slice(0, selectionStart).includes('\n')) this.recall(1)
+    else if (history && event.key === 'ArrowDown' && !this.value.slice(selectionEnd).includes('\n')) this.recall(-1)
     else if (event.key === 'Tab') {
       if (!this.tab(event.shiftKey ? -1 : 1, selectionEnd)) return
     } else if (event.key === 'c' && event.ctrlKey && selectionStart === selectionEnd) {
@@ -208,32 +234,41 @@ export class CommandPrompt extends LitElement {
     const text = this.renderRoot.querySelector('.ghost i')?.firstChild
     // A block caret has the color of the pair, and the letter in it would be gone.
     const covered = CSS.supports('caret-shape', 'block') ? caret : -1
-    const places = this.pair(value, caret).filter((at) => at < value.length && at !== covered)
+    const places = value.length > inputLimit ? [] : this.pair(value, caret).filter((at) => at < value.length && at !== covered)
     this.paint(text ? places.map((at) => new StaticRange({ startContainer: text, startOffset: at, endContainer: text, endOffset: at + 1 })) : [])
   }
   protected override render() {
     const { hint, value, menu, caret } = this
-    const { agreed, typed } = value && !menu && caret === value.length ? this.complete(value, caret) : nothingNext
+    const long = value.length > inputLimit
+    const { agreed, typed } = !long && value && !menu && caret === value.length ? this.complete(value, caret) : nothingNext
     const rest = agreed.toLowerCase().startsWith(typed.toLowerCase()) ? agreed.slice(typed.length) : ''
     const whole = value + rest
-    const needed = this.closers(whole)
+    const needed = long ? '' : this.closers(whole)
     // What needs a line of its own waits until there is one.
     const closers = needed.startsWith('\n') ? '' : needed
-    const pair = this.pair(whole, caret)
+    const pair = long ? [] : this.pair(whole, caret)
     const classes = new Map(pair.map((at) => [at, at === caret ? 'pair under' : 'pair']))
     // The caret stands on what comes next.
     if (caret === value.length && !classes.has(caret)) classes.set(caret, 'under')
     // The copy breaks its lines where the field does only if the text ends by
     // itself. That takes the <wbr>, and something after a last empty line.
     // A tip could only repeat the name of the field, and would cover the log.
-    return html`<label data-no-tips><b>${this.prompt}</b><span class="field">
-      <textarea rows="1" class=${pair.length ? 'paired' : ''} aria-label=${this.label} .value=${value} ?readonly=${this.readonly}
+    return html`<label data-no-tips class=${long ? 'long' : ''}><b>${this.prompt}</b><span class="field">
+      <textarea rows="1" aria-keyshortcuts="Control+Enter Meta+Enter" class=${pair.length ? 'paired' : ''} aria-label=${this.label} .value=${value} ?readonly=${this.readonly}
         autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go"
-        @input=${this.type} @keydown=${inputDispatcher.focused(this.key)} @selectionchange=${this.follow}></textarea>
-      <span class="ghost" aria-hidden="true"><i .textContent=${value}></i><wbr><span class="after">${colored(rest, classes, value.length)}<span class="closers">${colored(closers, classes, whole.length)}</span>${hint && !rest ? ` ${hint}` : ''}\u200b</span></span>
+        @input=${this.type} @focus=${this.follow} @keydown=${inputDispatcher.focused(this.key)} @selectionchange=${this.follow}></textarea>
+      <span class="ghost" aria-hidden="true"><i .textContent=${long ? '' : value}></i><wbr><span class="after">${colored(rest, classes, value.length)}<span class="closers">${colored(closers, classes, whole.length)}</span>${hint && !rest ? ` ${hint}` : ''}\u200b</span></span>
     </span></label>
+    ${long ? html`<div role="alert">Too long to run. ${value.length} characters exceed the ${inputLimit} limit.</div>` : nothing}
     <match-list .items=${menu?.found.options ?? nothingNext.options} .at=${menu?.at ?? -1} .heading=${menu?.found.loose ? `Nothing starts with “${menu.found.typed}”. Close:` : ''}
-      @match-pick=${(e: CustomEvent<number>) => menu && this.choose(menu, e.detail, false)}></match-list>`
+      @match-pick=${(e: CustomEvent<number>) => menu && this.choose(menu, e.detail, false)}></match-list>
+    ${this.readonly ? nothing : html`<div class="tools">
+      <button type="button" aria-label="Previous command" ?disabled=${this.back >= this.earlier.length} @click=${() => this.recall(1)}>↑</button>
+      <button type="button" aria-label="Next command" ?disabled=${!this.back} @click=${() => this.recall(-1)}>↓</button>
+      <button type="button" class="break" ?disabled=${value.length >= inputLimit} @click=${this.newLine}>New line</button>
+      <span class="keys">${needed ? 'Ctrl/⌘+Enter runs the whole input' : 'Tab completes · Shift+Enter adds a line'}</span>
+      <button type="button" class="run" ?disabled=${long || !value.trim()} @click=${this.enter}>Run</button>
+    </div>`}`
   }
 }
 customElements.define('command-prompt', CommandPrompt)

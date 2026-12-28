@@ -7,9 +7,9 @@ const { outputFiles } = await build({
   plugins: [litStyles],
   stdin: {
     contents: `
-      export { SceneLisp } from './src/ui/scene-lisp'
-      export { reading } from './src/ui/lisp-names'
-      export { shownThing, things, wordingOf } from './src/ui/lisp-things'
+      export { SceneScript } from './src/ui/scene-script'
+      export { reading, settingCall } from './src/ui/lisp-names'
+      export { things, wordingOf } from './src/ui/lisp-things'
       export { colorOf } from './src/sim/scene-colors'
       export { colorTargets } from './src/sim/color'
       export { stops, zones } from './src/sim/zones'
@@ -27,76 +27,80 @@ const { outputFiles } = await build({
 })
 const m = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
 const still = { ...m.defaults, routes: {}, routeAmounts: {}, routeRanges: {}, chainLanes: {} }
-const run = (line, at = still, lisp = new m.SceneLisp()) => lisp.run(line, at)
-const shown = (line, at, lisp) => run(line, at, lisp).lines.map((line) => line.shown)
+const run = (line, at = still, session = new m.SceneScript()) => session.run(line, at)
+const shown = (line, at, session) => run(line, at, session).lines.map((line) => line.shown)
 const setting = (field) => ({ kind: 'setting', field })
 
-test('reading a setting shows its control, and the text stays', () => {
-  for (const [line, field] of [['(flow)', 'flow'], ['flow', 'flow'], ['(rock-height)', 'rockHeight'], ['(sky)', 'sky'], ['(rate-a)', 'rateA']]) {
+test('reading a setting shows its control and keeps the reading with its unit', () => {
+  for (const [line, field] of [
+    ['flow()', 'flow'], ['get("flow")', 'flow'], ['rockHeight()', 'rockHeight'],
+    ['get("rock-height")', 'rockHeight'], ['sky()', 'sky'], ['rateA()', 'rateA'],
+  ]) {
     const { lines } = run(line)
     assert.deepEqual(lines, [{ text: m.reading(field, still[field]), shown: setting(field) }], line)
   }
-  assert.equal(run('(flow)', { ...still, flow: 18 }).lines[0].text, 'flow 18 m³/s')
+  assert.equal(run('flow()', { ...still, flow: 18 }).lines[0].text, 'flow 18 m³/s')
 })
-test('everything else stays text', () => {
-  for (const line of ['(flow 18)', '(flow 18 :over 3)', '(* 2 (flow))', '(+ (flow) 0)', '(list 1 2)', "'flow", '"flow"', '(sky "Night")', '(help)', "(describe 'flow)", '(lfo)', '(channel)', '(connect)', "(lfo 'a :rate)", '(foo)', '(flow "x")', '(events)', "'(flow 18)", "'(flow 18 mist)", '(list (flow) (mist))', 'nil'])
-    assert.ok(shown(line).every((about) => !about), line)
-  assert.deepEqual(run("(lfo 'a :moves)", { ...still, routes: { flow: 1, mist: 1 } }).lines, [{ text: '(flow mist)' }])
-  // Someone's own function of that name says what it returns.
-  const lisp = new m.SceneLisp()
-  lisp.restore(['(defun flow () 3)'])
-  assert.deepEqual(shown('(flow)', still, lisp), [undefined])
+
+test('calculations, writes, help and diagnostic messages stay text', () => {
+  for (const line of [
+    'flow(18)', 'flow(18, 3)', '2 * flow()', 'flow() + 0', '[1, 2]', 'flow', '"flow"', 'sky("Night")',
+    'help()', 'describe("flow")', 'lfo()', 'channel()', 'connect()', 'lfo("a", ":rate")', 'foo()',
+    'flow("x")', 'events()', '["flow", 18]', '["flow", 18, "mist"]', '[flow(), mist()]', 'null',
+  ]) assert.ok(shown(line).every(about => !about), line)
+  assert.deepEqual(run('lfo("a", ":moves")', { ...still, routes: { flow: 1, mist: 1 } }).lines,
+    [{ text: '["flow", "mist"]' }])
+  assert.deepEqual(run('((flow) => flow())(() => 3)').lines, [{ text: '3' }])
 })
-test('an LFO and a strip of the mixer', () => {
-  assert.deepEqual(shown("(lfo 'b)"), [{ kind: 'lfo', id: 'B' }])
-  assert.deepEqual(shown("(channel 'drone)"), [{ kind: 'channel', id: 'Drone' }])
-  // The text beside them is the call that makes them again.
-  const at = m.applyPatch(still, run("(lfo 'b :shape \"Saw\" :rate 2 :depth 40 :moves '(flow))").patch)
+
+test('the text beside an LFO or mixer strip can set it up again', () => {
+  assert.deepEqual(shown('lfo("b")'), [{ kind: 'lfo', id: 'B' }])
+  assert.deepEqual(shown('channel("drone")'), [{ kind: 'channel', id: 'Drone' }])
+  const edit = run('lfo("b", { shape: "Saw", rate: 2, depth: 40, moves: ["flow"] })')
+  assert.equal(edit.errorOffset, undefined, edit.lines[0].text)
+  const at = m.applyPatch(still, edit.patch)
   for (const kind of ['lfo', 'channel']) for (const one of m.things[kind].all()) {
     const { name, call } = m.wordingOf(one.shown)
     assert.equal(name, `${kind} ${one.name}`)
-    assert.equal(call(at), run(`(${kind} '${one.name})`, at).lines[0].fill)
-    assert.deepEqual(run(call(at), still).lines.filter(({ wrong }) => wrong), [])
+    assert.equal(call(at), run(`${kind}(${JSON.stringify(one.name)})`, at).lines[0].fill)
+    const copy = run(call(at), still)
+    assert.equal(copy.errorOffset, undefined, `${call(at)} → ${copy.lines[0].text}`)
+    assert.equal(call(m.applyPatch(still, copy.patch)), call(at), name)
   }
   const { call } = m.wordingOf({ kind: 'lfo', id: 'B' })
-  assert.deepEqual([call(at, ':rate'), call(at, ':depth')], ["(lfo 'b :rate 2)", "(lfo 'b :depth 40)"])
+  assert.deepEqual([call(at, ':rate'), call(at, ':depth')], ['lfo("b", ":rate", 2)', 'lfo("b", ":depth", 40)'])
 })
-test('scenes by search, by question and by name', () => {
-  const { lines } = run('(scenes "rain")')
+
+test('scene suggestions select a single scene only after the user runs their choice', () => {
+  const { lines } = run('scenes("rain")')
   assert.ok(lines.length > 2)
-  for (const { text, shown, fill } of lines.slice(0, 5)) {
+  for (const { text, shown, fill } of lines.filter(line => line.shown).slice(0, 5)) {
     assert.equal(m.presets[shown.index].name, text)
     assert.equal(run(fill).visit, shown.index)
   }
-  const asked = run('(scene "night")')
+  const session = new m.SceneScript()
+  const asked = run('let pendingVisit = 1; flow(17); scene("night")', still, session)
   assert.ok(asked.lines.length > 2 && asked.visit === undefined)
-  assert.deepEqual(asked.lines.map(({ shown }) => !!shown), asked.lines.map(({ fill }) => !!fill), 'the question is text, its scenes are not')
-  assert.deepEqual(shown('(car (scenes "rain"))'), [lines[0].shown])
-  assert.deepEqual(shown('(list (car (scenes "rain")) (car (scenes "rain")))'), [lines[0].shown, lines[0].shown])
+  assert.deepEqual(asked.patch, {})
+  assert.equal(run('pendingVisit', still, session).lines[0].wrong, true)
+  assert.deepEqual(asked.lines.map(({ shown }) => !!shown), asked.lines.map(({ fill }) => !!fill))
+  assert.equal(run('scene(scenes("rain")[0])').visit, lines[0].shown.index)
 })
-test('a list of names is a group, also from someone’s own function', () => {
-  const lisp = new m.SceneLisp()
-  run("(defun desk () '(flow mist (lfo a) (channel drone)))", still, lisp)
-  assert.deepEqual(shown('(desk)', still, lisp), [setting('flow'), setting('mist'), { kind: 'lfo', id: 'A' }, { kind: 'channel', id: 'Drone' }])
-  assert.deepEqual(shown("'((lfo 'a) \"rock-height\")"), [{ kind: 'lfo', id: 'A' }, setting('rockHeight')])
-  assert.deepEqual(run("'(flow mist)").lines.map(({ text }) => text), [m.reading('flow', still.flow), m.reading('mist', still.mist)])
-  // Only settings: (find) says the names, so each can be used in a line.
-  const found = run('(find "fog")').lines
-  assert.ok(found.length > 1 && found.filter(({ fill }) => fill).every(({ text, shown, fill }) => shown.kind === 'setting' && fill === `(${text} `))
-  // A long one ends like every other list.
-  const many = run('(find "e")').lines
+
+test('search gives editable calls and reports omitted results', () => {
+  const found = run('find("fog")').lines.filter(line => line.shown)
+  assert.ok(found.length > 1)
+  for (const { text, shown, fill } of found) {
+    assert.deepEqual(shown, setting(text))
+    assert.equal(fill, m.settingCall(text, still[text]))
+  }
+  const many = run('find("xmas")').lines
   assert.match(many.at(-1).text, /^12 of \d+ settings/)
   assert.equal(many.at(-1).shown, undefined)
-  const long = run("'(flow mist flow mist flow mist flow mist flow mist flow mist flow)").lines
-  assert.deepEqual([long.length, long.at(-1)], [13, { text: 'and 1 more' }])
-  // Words that a program made its data of are no names, also when a setting is called so.
-  for (const [line, text] of [['(list (weather))', '("Rain")'], ['(let ((all nil)) (setq all (cons (sky) all)) all)', '("Moonlight")']])
-    assert.deepEqual(run(line, { ...still, weather: 'Rain', sky: 'Moonlight' }).lines, [{ text }], line)
-  assert.deepEqual(shown("(flow 18) '(flow mist)"), [undefined, setting('flow'), setting('mist')], 'all of the panel, also after a change of one')
-  assert.deepEqual(shown('(flow 18) (flow)'), [undefined])
-  assert.deepEqual(shown("(progn (flow 18) '(flow))"), [undefined, setting('flow')], 'a deliberate one-control panel')
-  for (const line of ["'(flow nothing)", "'((lfo e))", "'((lfo a b))", "'(1 flow)", "'(nil)", "'(())"]) assert.deepEqual(shown(line), [undefined], line)
+  assert.equal(many.length, 13)
+  assert.equal(run('find("xmas").length').lines[0].text, many.at(-1).text.split(' ')[2])
 })
+
 test('the parts of a color know the others, and a new color can be seen', () => {
   const count = m.colorTargets.length + m.stops.length + m.zones.length, found = new Set()
   for (const key of Object.keys(m.defaults)) {
@@ -116,51 +120,60 @@ test('the parts of a color know the others, and a new color can be seen', () => 
   assert.equal(m.colorOf('flow'), undefined)
 })
 
-test('the call returning to the listener supplies the live control through functions and branches', () => {
-  const lisp = new m.SceneLisp()
-  const ask = (form) => run(form, still, lisp).lines
-  ask('(defun strip (id) (channel id))')
-  ask('(defun choose-strip (n) (if (= n 0) (strip \'wf-2080) (choose-strip (1- n))))')
-  const strip = ask("(channel 'wf-2080)")
-  assert.equal(strip[0].shown.kind, 'channel')
-  for (const form of ["(strip 'wf-2080)", "(apply #'strip '(wf-2080))", "(apply #'channel '(wf-2080))", '(choose-strip 2000)',
-    "(let ((f (lambda (id) (channel id)))) (funcall f 'wf-2080))", "((lambda (f) (funcall f 'wf-2080)) #'channel)"])
-    assert.deepEqual(ask(form), strip, form)
-  assert.deepEqual(ask("(if t (lfo 'a) nil)"), ask("(lfo 'a)"))
-  assert.deepEqual(ask("(or (strip 'wf-2080) (flow))"), strip)
-  assert.deepEqual(ask("(cond ((strip 'wf-2080)) (t (flow)))"), strip)
-  assert.deepEqual(ask("(and (strip 'wf-2080) 3)"), [{ text: '3' }])
-  assert.deepEqual(ask("(cond ((strip 'wf-2080) 4))"), [{ text: '4' }])
-  assert.deepEqual(ask("(or (progn (strip 'wf-2080) nil) (flow))"), ask('(flow)'))
-  assert.deepEqual(ask("(let* ((reader #'flow)) (funcall reader))"), ask('(flow)'))
-  assert.deepEqual(ask("((lambda (read) (read)) #'flow)"), ask('(flow)'))
-  assert.deepEqual(ask("(let ((read #'channel)) (read 'wf-2080))"), strip)
-  assert.deepEqual(ask("(list #'flow #'mist)"), [{ text: "(#'flow #'mist)" }])
-  assert.deepEqual(ask('(progn (scenes "rain") (flow))'), ask('(flow)'))
-  assert.deepEqual(ask('(when t (scenes "rain"))'), ask('(scenes "rain")'))
-  assert.equal(ask('(scene (car (scenes "rain")))').length, 1)
-  assert.deepEqual(ask("(mapcar (lambda (id) (list 'channel id)) '(drone wf-2080))").map(line => line.shown),
-    [ask("(channel 'drone)")[0].shown, strip[0].shown])
-  ask("(defun desk () (mist 30) '(flow mist (channel wf-2080)))")
-  assert.deepEqual(ask('(desk)').map(line => line.shown), [undefined, setting('flow'), setting('mist'), strip[0].shown])
-  const restored = new m.SceneLisp()
-  restored.restore(lisp.sources.values())
-  assert.deepEqual(run("(strip 'wf-2080)", still, restored).lines, strip)
+test('a named layout can return controls, and a button waits for an explicit press', () => {
+  const session = new m.SceneScript()
+  const ask = code => run(code, still, session)
+  const definition = ask(`function makeDesk(amount: number) {
+    return column(slider("flow"), slider("mist"), button("Surge", () => flow(amount)))
+  }`)
+  assert.equal(definition.errorOffset, undefined)
+  const built = ask('makeDesk(17)')
+  assert.deepEqual(built.patch, {})
+  const panel = built.lines[0].shown.panel
+  assert.equal(panel.layout, 'column')
+  assert.deepEqual(panel.children.slice(0, 2).map(item => item.shown), [setting('flow'), setting('mist')])
+  const { action, title } = panel.children[2]
+  assert.equal(title, 'Surge')
+  const press = () => session.run(action.source, still, {}, action)
+  assert.deepEqual(press().patch, { flow: 17 })
+  const failed = ask('column(slider("mist"), button("Oops", flow(8)))')
+  assert.equal(failed.lines[0].wrong, true)
+  assert.deepEqual(failed.patch, {})
+  assert.deepEqual(press().patch, { flow: 17 })
+  session.leave()
+  assert.deepEqual(press().patch, {})
+  assert.equal(press().lines[0].wrong, true)
+  assert.equal(ask('makeDesk(10)').lines[0].shown.kind, 'panel')
 })
 
-test('programs get ordinary values and only complete panels turn into controls', () => {
-  const lisp = new m.SceneLisp()
-  const ask = (form) => run(form, still, lisp).lines
-  ask('(defun read-flow () (flow))')
-  assert.deepEqual(ask('(+ 2 (read-flow))'), [{ text: String(2 + still.flow) }])
-  assert.deepEqual(ask('(list (read-flow) (mist))'), [{ text: `(${still.flow} ${still.mist})` }])
-  assert.deepEqual(ask("(length (channel 'wf-2080))").map(line => line.shown), [undefined])
-  assert.deepEqual(ask("(list (list 'flow (not t)))"), [{ text: '((flow nil))' }])
-  for (const form of ["'((flow nil))", "'((channel drone :dry))", "'((lfo (quote a b)))", "'((flow 1))"])
-    assert.equal(ask(form)[0].shown, undefined, form)
-  const mixed = `(${'flow '.repeat(12)}42)`
-  assert.deepEqual(ask(`'${mixed}`), [{ text: mixed }])
-  ask('(defvar flow (lambda () 11))')
-  assert.deepEqual(ask('(flow)'), [{ text: '11' }])
-  assert.deepEqual(ask('(read-flow)'), [{ text: '11' }])
+test('a top-level call can use a stored reader while nested reads stay plain values', () => {
+  const session = new m.SceneScript()
+  const ask = code => run(code, still, session).lines
+  ask('const readStrip = channel')
+  assert.deepEqual(ask('readStrip("wf-2080")'), ask('channel("wf-2080")'))
+  ask('const readRate = flow')
+  assert.deepEqual(ask('readRate()'), ask('flow()'))
+  assert.deepEqual(ask('2 + readRate()'), [{ text: String(2 + still.flow) }])
+  assert.deepEqual(ask('[readRate(), mist()]'), [{ text: `[${still.flow}, ${still.mist}]` }])
+  assert.deepEqual(ask('["flow", "mist"].map(get)'), [{ text: `[${still.flow}, ${still.mist}]` }])
+  assert.ok(Number(ask('channel("wf-2080").length')[0].text) > 1)
+  assert.equal(ask('true ? flow() : mist()')[0].text, String(still.flow))
+  assert.deepEqual(ask('false && flow(3)'), [{ text: 'false' }])
+  assert.deepEqual(ask('[["flow", !true]]'), [{ text: '[["flow", false]]' }])
+  assert.deepEqual(run('[weather(), sky()]', { ...still, weather: 'Rain', sky: 'Moonlight' }).lines, [{ text: '["Rain", "Moonlight"]' }])
+})
+
+test('only explicit layouts mount panels and a rejected layout cancels its edits', () => {
+  for (const form of ['[["flow", null]]', '[["channel", "drone", ":dry"]]', '[["lfo", ["a", "b"]]]', '[["flow", 1]]']) {
+    const answer = run(form)
+    assert.deepEqual(answer.lines, [{ text: form }])
+  }
+  for (const form of ['column(slider("flow"), "mist")', 'slider("sky")', 'toggle("flow")', 'column(1)', 'button("Go", 3)']) {
+    const answer = run(`flow(18); ${form}`)
+    assert.equal(answer.lines[0].wrong, true, form)
+    assert.deepEqual(answer.patch, {}, form)
+  }
+  const answer = run('flow(18); column(slider("flow"), slider("mist"))')
+  assert.deepEqual(answer.patch, { flow: 18 })
+  assert.equal(answer.lines.at(-1).shown.kind, 'panel')
 })

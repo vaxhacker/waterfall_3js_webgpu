@@ -7,12 +7,11 @@ const { outputFiles } = await build({
   plugins: [litStyles],
   stdin: {
     contents: `
-      export { SceneLisp, fieldNamed, lispName } from './src/ui/scene-lisp'
-      export { allFields, hasTwoStops, isToggle, accepts, valueWords, settingCall } from './src/ui/lisp-names'
+      export { SceneScript } from './src/ui/scene-script'
+      export { allFields, fieldNamed, hasTwoStops, isToggle, accepts, valueWords, settingCall } from './src/ui/lisp-names'
       export { idleIn } from './src/ui/why-idle'
-      export { isSwitch, settingLabel } from './src/ui/catalog'
+      export { isSwitch } from './src/ui/catalog'
       export { controls, defaults, preset, presets } from './src/sim/settings'
-      export { applyPatch } from './src/sim/recipe'
     `,
     resolveDir: process.cwd(),
   },
@@ -25,53 +24,52 @@ const { outputFiles } = await build({
 })
 const m = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
 const still = { ...m.defaults, routes: {}, routeAmounts: {}, routeRanges: {}, chainLanes: {} }
-const run = (line, at = still, lisp = new m.SceneLisp()) => lisp.run(line, at)
-const notes = (line, at) => run(line, at).lines.map(({ text, note }) => note ? `${text} | ${note}` : text)
-const last = (line, at, lisp) => run(line, at, lisp).lines.at(-1)?.text
-const restored = (...sources) => {
-  const lisp = new m.SceneLisp()
-  lisp.restore(sources)
-  return lisp
+const run = (line, at = still, session = new m.SceneScript()) => session.run(line, at)
+const notes = (line, at) => {
+  const answer = run(line, at)
+  assert.equal(answer.errorOffset, undefined, `${line} → ${answer.lines[0].text}`)
+  return answer.lines.map(({ text, note }) => note ? `${text} | ${note}` : text)
 }
+const last = (line, at, session) => run(line, at, session).lines.at(-1)?.text
 
 test('a change that does nothing yet says why, in the words of its window', () => {
   const synced = { ...still, syncA: true, rateA: 1 }
   const why = 'No effect yet. Switch off Sync to edit the free rate.'
-  assert.deepEqual(notes('(rate-a 2)', synced), [`rate-a 2 Hz | ${why}`])
-  assert.deepEqual(notes("(lfo 'a :rate 2)", synced), [`rate-a 2 Hz | ${why}`])
-  assert.deepEqual(notes("(setf (rate-a) 2)", synced), [`rate-a 2 Hz | ${why}`])
-  // It is made all the same.
-  assert.deepEqual(run('(rate-a 2)', synced).patch, { rateA: 2 })
-  assert.deepEqual(notes('(rate-a 2)', { ...synced, syncA: false }), ['rate-a 2 Hz'])
-  assert.match(notes('(river-riffles 1)')[0], /\| No effect yet\. Turn on Upstream river to set /)
+  assert.deepEqual(notes('rateA(2)', synced), [`rateA 2 Hz | ${why}`])
+  assert.deepEqual(notes("lfo('a', { rate: 2 })", synced), [`rateA 2 Hz | ${why}`])
+  assert.deepEqual(notes('set({ rateA: 2 })', synced), [`rateA 2 Hz | ${why}`])
+  // The inactive setting still records the edit.
+  assert.deepEqual(run('rateA(2)', synced).patch, { rateA: 2 })
+  assert.deepEqual(notes('rateA(2)', { ...synced, syncA: false }), ['rateA 2 Hz'])
+  assert.match(notes('riverRiffles(1)')[0], /\| No effect yet\. Turn on Upstream river to set /)
   for (const [line, reason] of [
-    ['(foam-life 2)', /Foam is at 0%/], ['(palm-lean .3)', /Plant palms first/], ['(xmas-glow 1.2)', /Raise Lights first/],
-    ['(sputter-hz 5)', /Sputter 0%/], ['(poppy-fringe .4)', /Choose Scarlet fringe/], ['(moss-hang .4)', /Pick a moss/], ['(audio-pan-ford-time 1)', /Echo /],
+    ['foamLife(2)', /Foam is at 0%/], ['palmLean(.3)', /Plant palms first/], ['xmasGlow(1.2)', /Raise Lights first/],
+    ['sputterHz(5)', /Sputter 0%/], ['poppyFringe(.4)', /Choose Scarlet fringe/], ['mossHang(.4)', /Pick a moss/], ['audioPanFordTime(1)', /Echo /],
   ]) {
     const at = { ...still, foam: 0, palms: 0, xmasLights: 0, sputter: 0, poppyKind: 'Lilac', poppyShare: 0, mossCover: 0, lichen: 0, audioPanFordTail: 0 }
-    if (m.fieldNamed(line.slice(1).split(' ')[0])) assert.match(notes(line, at)[0], reason, line)
-    else assert.fail(`${line} is no setting any more`)
+    assert.ok(m.fieldNamed(line.split('(')[0]), line)
+    assert.match(notes(line, at)[0], reason, line)
   }
 })
 
 test('the scene after the whole line decides', () => {
   const synced = { ...still, syncA: true, moonLight: 0, moon: 1 }
-  for (const line of ["(lfo 'a :sync nil :rate 2)", "(lfo 'a :rate 2 :sync nil)", '(rate-a 2) (sync-a nil)', '(sync-a 0) (rate-a 2)'])
+  for (const line of ["lfo('a', { sync: false, rate: 2 })", "lfo('a', { rate: 2, sync: false })", 'rateA(2); syncA(false)', 'syncA(0); rateA(2)'])
     assert.ok(!notes(line, synced).some((text) => text.includes('No effect')), line)
-  assert.match(notes('(sync-a t) (rate-a 2)', { ...synced, syncA: false }).at(-1), /No effect yet/)
+  assert.match(notes('syncA(true); rateA(2)', { ...synced, syncA: false }).at(-1), /No effect yet/)
   // What a gradual change gets to counts, and both notes fit on one line.
-  assert.deepEqual(notes('(moon-light 2 :over 4) (moon-glint 1)', synced).filter((text) => text.includes('No effect')), [])
-  assert.match(notes('(rate-a 2 :over 4)', synced)[0], /^rate-a 2 Hz \| in 4 s\. No effect yet\. Switch off Sync/)
+  assert.deepEqual(notes('moonLight(2, 4); moonGlint(1)', synced).filter((text) => text.includes('No effect')), [])
+  assert.match(notes('rateA(2, 4)', synced)[0], /^rateA 2 Hz \| in 4 s\. No effect yet\. Switch off Sync/)
 })
 
 test('what an LFO moves counts as raised, and reading says nothing', () => {
   const at = { ...still, sputter: 0 }
-  assert.match(notes('(sputter-hz 5)', at)[0], /Sputter 0%/)
-  assert.deepEqual(notes('(sputter-hz 5)', { ...at, routes: { sputter: 1 } }).map((text) => text.includes('No effect')), [false])
-  assert.deepEqual(notes('(sputter-hz)', at).map((text) => text.includes('|')), [false])
+  assert.match(notes('sputterHz(5)', at)[0], /Sputter 0%/)
+  assert.deepEqual(notes('sputterHz(5)', { ...at, routes: { sputter: 1 } }).map((text) => text.includes('No effect')), [false])
+  assert.deepEqual(notes('sputterHz()', at).map((text) => text.includes('|')), [false])
 })
 
-test('every setting can be asked in many scenes, and a long line stays quick', () => {
+test('every setting can explain its state across scenes and long edits have a short summary', () => {
   const all = m.allFields()
   let found = 0
   for (let i = 0; i < m.presets.length; i += 97) {
@@ -84,93 +82,92 @@ test('every setting can be asked in many scenes, and a long line stays quick', (
     }
   }
   assert.ok(found > 1000)
-  // Only the lines that show are asked about, so hundreds more cost nothing.
-  const { controls } = m, keys = all.filter((key) => controls[key] && !m.isToggle(key)).slice(0, 800)
-  const line = keys.map((key) => `(${m.lispName(key)} ${controls[key][1]})`).join(' ')
+  // The report stays short even when a batch edits dozens of settings.
+  const { controls } = m, keys = all.filter((key) => controls[key] && !m.isToggle(key)).slice(0, 60)
+  const line = keys.map((key) => `set("${key}", ${controls[key][1]})`).join('; ')
   const { lines } = run(line)
   assert.equal(lines.at(-1).text.replace(/\d+/, 'n'), 'and n more')
   assert.ok(lines.length <= 13)
 })
 
-test('a setting makes no variable, and the answer says what to type', () => {
-  for (const [line, instead] of [
-    ['(setq flow 18)', '(flow 18)'], ['(setf flow 18)', '(flow 18)'], ['setq flow 18', '(flow 18)'], ['(setq a 1 flow (+ 1 2))', '(flow 3)'], ['(setf sky "Sunset")', '(sky "Sunset")'],
-    ['(setq river-riffles 1)', '(river-riffles 1)'], ['(defun f () (setq flow 3)) (f)', '(flow 3)'], ['(let ((n 2)) (setq flow n))', '(flow 2)'],
-  ]) {
-    const { lines, patch } = run(line), [name] = instead.slice(1).split(' ')
-    assert.deepEqual([lines, patch], [[{ wrong: true, text: `${name} is a setting. Type ${instead}.`, fill: instead }], {}], line)
+test('a global cannot replace a setting, even in a submission that already made edits', () => {
+  const session = new m.SceneScript()
+  for (const code of ['flow = 4', 'const flow = 3', 'function flow() { return 9 }', 'let flow = () => 12']) {
+    const answer = run(`let unsaved = 1; mist(10); ${code}`, still, session)
+    assert.equal(answer.lines[0].wrong, true, code)
+    assert.match(answer.lines[0].text, /flow/)
+    assert.deepEqual(answer.patch, {})
+    assert.equal(run('unsaved', still, session).lines[0].wrong, true)
+    assert.deepEqual(run('flow(18)', still, session).patch, { flow: 18 })
   }
-  // A line that fails leaves no variable either.
-  const lisp = new m.SceneLisp()
-  run('(setq a 1 flow 3)', still, lisp)
-  assert.match(last('a', still, lisp), /no value/)
-  const [long] = run("(setq l '(1 2 3 4 5 6 7 8 9)) (setq flow (append l l l l))").lines
-  assert.deepEqual([long.text, long.fill], ['flow is a setting. Type (flow …).', undefined])
 })
 
-test('a function that would make a variable of a setting is refused when it is made, not only when it runs', () => {
-  for (const [line, instead] of [
-    ['(defun f () (setq flow 18) (rain 5))', '(flow 18)'], ['(defun f (n) (when n (setf wind (+ n 1))))', '(wind (+ n 1))'], ['(setq go (lambda () (setq flow 2)))', '(flow 2)'],
-  ]) assert.equal(last(line), `${instead.slice(1).split(' ')[0]} is a setting. Type ${instead}.`, line)
-  // So a reload can't change what one does.
-  for (const line of [
-    '(defun f (&optional flow) (setq flow 2) flow)', '(defun f () (let ((flow 1)) (setq flow 2) flow))', '(defun f () (dolist (flow (list 1)) (setq flow 2)) 2)',
-    "(defun f () '(setq flow 2) 2)", '(defvar flow 1) (defun f () (setq flow 2) flow)',
+test('local names can shadow a setting without replacing its control', () => {
+  for (const code of [
+    'function plus(flow: number) { flow += 1; return flow } plus(2)',
+    '(() => { let flow = 1; flow = 3; return flow })()',
+    '((flow: number) => () => flow)(3)()',
   ]) {
-    const lisp = new m.SceneLisp()
-    assert.equal(last(`${line} (f)`, still, lisp), '2', line)
-    assert.equal(last('(f)', still, restored(...lisp.sources.values())), '2', line)
+    const session = new m.SceneScript()
+    const answer = run(code, still, session)
+    assert.deepEqual(answer.patch, {})
+    assert.equal(answer.lines[0].text, '3', code)
+    assert.deepEqual(run('flow(5)', still, session).patch, { flow: 5 })
   }
-  assert.deepEqual(run('(defun f () (setf (flow) 2)) (f)').patch, { flow: 2 })
 })
 
-test('a parameter, a (let) and what people saved keep such a name', () => {
-  for (const [line, want] of [
-    ['(defun f (flow) (setq flow (+ flow 1)) flow) (f 2)', '3'], ['(let ((flow 2)) (setf flow 5) flow)', '5'], ['(defvar flow 3) (setq flow 4) flow', '4'],
-    ['(dolist (flow (list 1 2)) (setq flow 3)) 7', '7'], ['(setq calm 4 x 5) (list calm x)', '(4 5)'], ['(setq lfo 3) lfo', '3'],
-  ]) assert.equal(last(line), want, line)
-  assert.equal(last('(setq flow 6) flow', still, restored('(setq flow 3)')), '6')
-  assert.equal(last('(flow 2)', still, restored('(defun flow (n) (* n 100))')), '200')
-  // A function from before may use one inside, and so may what it makes.
-  const lisp = restored('(defun calm () (setq flow 3) (* flow 2))', '(defun later () (lambda () (setq rain 4) rain))')
-  assert.equal(last('(calm)', still, lisp), '6')
-  assert.equal(last('(funcall (later))', still, lisp), '4')
-  assert.match(last('(setq wind 3)', still, lisp), /wind is a setting/)
+test('typed settings use the current scene and a bad value cancels all staged edits', () => {
+  const session = new m.SceneScript()
+  run('const increment = (by: number) => flow(flow() + by)', still, session)
+  assert.deepEqual(run('increment(1)', { ...still, flow: 6 }, session).patch, { flow: 7 })
+  for (const code of ['increment("2")', 'increment(25)', 'set({ rain: 20, flow: -1 })', 'flow(false)']) {
+    const answer = run(`mist(30); flow(5, 4); ${code}`, still, session)
+    assert.equal(answer.lines[0].wrong, true, code)
+    assert.deepEqual(answer.patch, {})
+    assert.equal(answer.glides.size, 0)
+  }
+  assert.deepEqual(run('increment(2)', { ...still, flow: 11 }, session).patch, { flow: 13 })
 })
 
-test('every switch takes t, nil, 1 and 0', () => {
+test('every switch takes booleans and 1 or 0, and reads as a boolean', () => {
   const toggles = m.allFields().filter(m.isToggle)
   assert.ok(toggles.length > 100)
-  const lisp = new m.SceneLisp(), kept = (key, on) => m.isSwitch(key) ? !!on : on
-  // Ten in a line, because a line costs about 10 ms and there are over 900.
+  const session = new m.SceneScript(), kept = (key, on) => m.isSwitch(key) ? !!on : on
   for (let i = 0; i < toggles.length; i += 10) {
-    const keys = toggles.slice(i, i + 10), names = keys.map(m.lispName)
+    const keys = toggles.slice(i, i + 10)
     const all = (on) => ({ ...still, ...Object.fromEntries(keys.map((key) => [key, kept(key, on)])) })
-    for (const [value, on] of [['t', 1], ['1', 1], ['nil', 0], ['0', 0]]) {
-      const { lines, patch } = run(names.map((name) => `(${name} ${value})`).join(' '), all(1 - on), lisp)
-      for (const [j, key] of keys.entries()) {
-        assert.equal(patch[key], kept(key, on), `${names[j]} ${value}: ${lines[0].text}`)
-        assert.ok(lines.some(({ text }) => text === `${names[j]} ${on ? 'on' : 'off'}`), names[j])
+    for (const [value, on] of [['true', 1], ['1', 1], ['false', 0], ['0', 0]]) {
+      const { lines, patch } = run(keys.map(key => `set("${key}", ${value})`).join('; '), all(1 - on), session)
+      for (const key of keys) {
+        assert.equal(patch[key], kept(key, on), `${key} ${value}: ${lines[0].text}`)
+        assert.ok(lines.some(({ text }) => text === `${key} ${on ? 'on' : 'off'}`), key)
       }
     }
-    for (const on of [0, 1]) assert.equal(last(`(list ${names.map((name) => `(if (${name}) 1 0)`).join(' ')})`, all(on), lisp), `(${names.map(() => on).join(' ')})`)
-    for (const name of names) for (const value of ['2', '0.5', '"yes"', '-1']) assert.equal(last(`(${name} ${value})`, still, lisp), `${name} takes t or nil. Nothing changed.`)
+    for (const on of [0, 1]) {
+      const reads = keys.map(key => `get("${key}")`).join(', ')
+      assert.deepEqual(JSON.parse(last(`[${reads}]`, all(on), session)), keys.map(() => !!on))
+    }
+    for (const key of keys) for (const value of ['2', '0.5', '"yes"', '-1']) {
+      const refused = run(`set("${key}", ${value})`, still, session)
+      assert.equal(refused.lines[0].wrong, true, key)
+      assert.ok(refused.lines[0].text.includes(`${key} takes true or false`), refused.lines[0].text)
+      assert.deepEqual(refused.patch, {})
+    }
   }
-  assert.equal(lisp.hint('(audio-tape-a-mute ', still), 'off now, takes t or nil')
-  assert.deepEqual(run("(describe 'audio-tape-a-mute)").lines.map(({ text, fill }) => [text, fill]), [['audio-tape-amute off', '(audio-tape-amute nil)'], ['Takes t or nil', undefined]])
-  // The words of an LFO are the same switches.
-  assert.equal(run("(lfo 'a :sync 1)", { ...still, syncA: false }).patch.syncA, true)
+  assert.equal(session.hint('audioTapeAMute(', still), 'off now, takes true or false')
+  assert.deepEqual(run('describe("audioTapeAMute")').lines.map(({ text, fill }) => [text, fill]),
+    [['audioTapeAMute', 'audioTapeAMute(false)'], ['Takes true or false', undefined]])
+  assert.equal(run('lfo("a", { sync: 1 })', { ...still, syncA: false }).patch.syncA, true)
 })
 
 test('a named dropdown or step pattern still reads as a usable number at the prompt', () => {
-  const lisp = new m.SceneLisp()
+  const session = new m.SceneScript()
   for (const [key, value] of [['vrMillForm', 0], ['audioSongType', 6], ['audioBreakKit', 2], ['audioFxMasterFlightPattern', 3]]) {
     const [, low, high] = m.controls[key]
-    const name = m.lispName(key)
     assert.equal(m.valueWords(key, value), String(value))
     assert.equal(m.accepts(key), `${low} to ${high}`)
-    assert.equal(m.settingCall(key, value), `(${name} ${value})`)
-    assert.equal(lisp.hint(`(${name} `, { ...still, [key]: value }), `${value} now, takes ${low} to ${high}`)
+    assert.equal(m.settingCall(key, value), `${key}(${value})`)
+    assert.equal(session.hint(`${key}(`, { ...still, [key]: value }), `${value} now, takes ${low} to ${high}`)
   }
 })
 
@@ -181,32 +178,26 @@ test('a new slider with two stops has to say whether it is a switch', () => {
   assert.deepEqual(two.filter((key) => m.isToggle(key) !== onOff.test(m.controls[key][0])), [],
     'Is it on or off, or does it choose between two things? Give two named choices an indexed editor in number-editors.ts')
   for (const key of ['audioReturnEchoPingPong', 'audioInfinityLoop']) {
-    assert.equal(m.accepts(key), 't or nil')
-    const name = m.lispName(key)
-    assert.equal(last(`(${name} t)`), `${name} on`)
-    assert.equal(last(`(${name} nil)`), `${name} off`)
+    assert.equal(m.accepts(key), 'true or false')
+    assert.equal(last(`${key}(true)`), `${key} on`)
+    assert.equal(last(`${key}(false)`), `${key} off`)
   }
   for (const key of two.filter((each) => !m.isToggle(each))) {
     assert.equal(m.accepts(key), '0 to 1', key)
-    const name = m.lispName(key)
     for (const value of [0, 1]) {
-      assert.equal(last(`(${name} ${value})`), `${name} ${value}`)
-      assert.equal(last(`(list (${name}))`, { ...still, [key]: value }), `(${value})`)
+      assert.equal(last(`${key}(${value})`), `${key} ${value}`)
+      assert.equal(last(`[get("${key}")]`, { ...still, [key]: value }), `[${value}]`)
     }
   }
 })
 
-test('a switch still counts as 1 or 0 in what people saved', () => {
-  const lisp = restored('(defun muted () (= (audio-tape-a-mute) 1))', '(defun flip () (audio-tape-a-mute (- 1 (audio-tape-a-mute))))',
-    '(defun many () (+ (audio-tape-a-mute) (audio-tape-b-mute) 1))')
-  const [off, on] = [0, 1].map((audioTapeAMute) => ({ ...still, audioTapeAMute, audioTapeBMute: 1 }))
-  assert.deepEqual([last('(muted)', on, lisp), last('(muted)', off, lisp)], ['t', 'nil'])
-  assert.deepEqual([run('(flip)', on, lisp).patch, run('(flip)', off, lisp).patch], [{ audioTapeAMute: 0 }, { audioTapeAMute: 1 }])
-  assert.deepEqual([last('(many)', on, lisp), last('(many)', off, lisp)], ['3', '2'])
-  // Before, such a slider read as a number, and (eq) could ask for it.
-  const eq = restored('(defun quiet () (if (eq (audio-tape-a-mute) 1) "yes" "no"))', '(defun loud () (equal 0 (audio-tape-a-mute)))')
-  assert.deepEqual([last('(quiet)', on, eq), last('(quiet)', off, eq), last('(loud)', on, eq), last('(loud)', off, eq)], ['"yes"', '"no"', 'nil', 't'])
-  assert.deepEqual([last('(eq (rain) nil)', { ...still, rain: 0 }), last('(eq 0 nil)'), last('(eq (audio-tape-a-mute) nil)', off)], ['nil', 'nil', 't'])
-  assert.equal(last('(* 20 (fire))', { ...still, fire: true }), '20')
-  assert.match(last("(+ 1 '(2))"), /works on numbers/)
+test('a switch reads as a boolean even when its mixer field is numeric', () => {
+  const session = new m.SceneScript()
+  run('function flip() { audioTapeAMute(!audioTapeAMute()) }', still, session)
+  const [off, on] = [0, 1].map(audioTapeAMute => ({ ...still, audioTapeAMute }))
+  assert.deepEqual([run('flip()', on, session).patch, run('flip()', off, session).patch], [{ audioTapeAMute: 0 }, { audioTapeAMute: 1 }])
+  assert.equal(last('audioTapeAMute() === false', off), 'true')
+  assert.equal(last('audioTapeAMute() === 0', off), 'false')
+  assert.equal(last('audioTapeAMute() ? 20 : 0', on), '20')
+  assert.equal(last('rain() === false', { ...still, rain: 0 }), 'false')
 })

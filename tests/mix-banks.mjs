@@ -89,12 +89,12 @@ export async function checkMixBanks(page, app) {
     return ['A','B'].map(side=>el.mix.slot(side).settings.routes.audioMixFallsDry ?? 0)
   })
   assert.deepEqual(routes, [0,1])
-  // The Lisp panel and the window share a bank. An edit from inside the
+  // The script panel and the window share a bank. An edit from inside the
   // listener must not also bubble through to the scene on screen.
   await app.evaluate(el => el.openInstrument('lisp'))
   const lisp = app.locator('#lisp lisp-listener')
-  const prompt = lisp.getByLabel('Lisp', { exact: true })
-  await prompt.fill('(embed "Mixer")')
+  const prompt = lisp.getByLabel('WaterfallScript', { exact: true })
+  await prompt.fill('embed("Mixer")')
   await prompt.press('Enter')
   const embedded = lisp.locator('lisp-panel sound-mixer')
   const chosen = (desk, side) => desk.locator('.banks button[aria-pressed=true]').getByText(side, { exact: true }).waitFor()

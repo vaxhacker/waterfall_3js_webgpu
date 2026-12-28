@@ -19,6 +19,7 @@ export interface Line {
 /** What was typed, and the answer to it. */
 export interface Entry {
   readonly input?: string
+  readonly action?: string
   /** What that still needed at its end, and was read with. */
   readonly closers?: string
   readonly lines: readonly Line[]
@@ -61,9 +62,10 @@ export class CommandLog extends LitElement {
     const kind = wrong ? 'line wrong' : 'line'
     return fill ? button(kind, fill, body) : html`<div class=${kind}>${body}</div>`
   }
-  private entry({ input, closers, lines }: Entry, last: boolean) {
+  private entry({ input, action, closers, lines }: Entry, last: boolean) {
     const { draw } = this
     return html`<div class="entry">
+      ${action ? html`<div class="input"><b>▶</b> ${action}</div>` : nothing}
       ${input ? html`<div class="input"><b>${this.prompt}</b> ${input}${closers ? html`<span class="closers">${closers}</span>` : nothing}</div>` : nothing}${
         draw ? pieces(lines).map((piece) => Array.isArray(piece) ? draw(piece, last) : this.line(piece)) : lines.map((line) => this.line(line))}</div>`
   }

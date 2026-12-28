@@ -1,4 +1,4 @@
-import { sourceText, type Value } from '../sim/lisp'
+import { sourceText, type Value } from './script-data'
 import { controls, preset, type Parameter } from '../sim/settings'
 import { choices, isChoice, isSwitch, isText } from './catalog'
 import type { Field } from './fields'
@@ -8,8 +8,8 @@ import { known } from './setting-finder'
 
 /** What settings are called at the prompt, and how their values read there. */
 
-/** rockHeight is rock-height at the prompt. Either works. */
-export const lispName = (key: string) => key.replace(/([a-z\d])([A-Z])/g, '$1-$2').toLowerCase()
+/** Accept older hyphenated names in string arguments. Code uses the actual keys. */
+export const lispName = (key: string) => key
 const plain = (name: string) => name.replaceAll('-', '').toLowerCase()
 let named: ReadonlyMap<string, Field> | undefined
 /** Boulders, deer, repeating pushes and the words of a reading are set in their own windows. */
@@ -25,7 +25,7 @@ export const hasTwoStops = (key: Field) => {
   return low === 0 && high === 1 && step === 1
 }
 /** Share the panel's distinction between a switch and two named choices.
- * Keep the existing t/nil calls for Ping-pong and Infinity loop even
+ * Keep the boolean values for Ping-pong and Infinity loop even
  * though both controls are now presented as menus. */
 export const isToggle = (key: Field) => isSwitch(key) || key === 'audioReturnEchoPingPong' ||
   key === 'audioInfinityLoop' || (isNumber(key) && numberEditor(key).kind === 'switch')
@@ -35,20 +35,20 @@ const rounded = (value: unknown) => typeof value === 'number' ? Number(value.toP
 /** The value as people read it, with its unit. */
 export const valueWords = (key: Field, value: unknown) => literalValue(key, isToggle(key) ? isOn(value) : rounded(value))
 export const reading = (key: Field, value: unknown) => `${lispName(key)} ${valueWords(key, value)}`
-/** What a setting is, as Lisp says it. 0 would be true there. */
+/** Convert two-stop controls to their logical values. */
 export function asValue(key: Field, value: unknown): Value {
   if (isToggle(key)) return isOn(value) || null
   return typeof value === 'number' || typeof value === 'string' ? value : null
 }
-/** The call that gives a setting this value, such as (flow 18). */
-export const settingCall = (key: Field, value: unknown) => `(${lispName(key)} ${sourceText(asValue(key, value))})`
+/** The call that gives a setting this value, such as flow(18). */
+export const settingCall = (key: Field, value: unknown) => `${key}(${sourceText(asValue(key, value))})`
 /** What a setting accepts, for the hint at the prompt and for a refusal. */
 export function accepts(key: Field) {
-  if (isToggle(key)) return 't or nil'
+  if (isToggle(key)) return 'true or false'
   if (isNumber(key)) return `${controls[key][1]} to ${literalValue(key, controls[key][2])}`
   if (isChoice(key)) {
     const all = choices[key][1].map((name) => `"${name}"`)
     return all.slice(0, 4).join(', ') + (all.length > 4 ? ` and ${all.length - 4} more` : '')
   }
-  return 't or nil'
+  return 'true or false'
 }

@@ -2386,7 +2386,7 @@ test('an edit made while a slider is held stays in History when a mix is opened 
   assert.deepEqual(made.at('flow', 'mist'), [20, 20, m.preset(20).flow, 77])
 })
 
-/** Moves settings as WaterfallLISP does, in pictures of 1/60 s. */
+/** Moves settings as WaterfallScript does, in pictures of 1/60 s. */
 function gliding(t, made = recorded()) {
   const { edits, glides } = made.shell
   let now = 1000
@@ -4815,7 +4815,7 @@ function editorTemplates(shell) {
   return { windowFor, listener, host, mixer, content }
 }
 
-test('WaterfallLISP and native windows share the editor and scene, with one edit handler per window', () => {
+test('WaterfallScript and native windows share the editor and scene, with one edit handler per window', () => {
   const { shell } = controller()
   const { windowFor, listener, host, mixer, content } = editorTemplates(shell)
   for (const [id, pane] of [['mixer', mixer], ['events', windowFor('events')]]) {

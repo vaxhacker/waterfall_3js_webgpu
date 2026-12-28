@@ -3,7 +3,7 @@ import { build } from 'esbuild'
 import { launchChrome } from './launch-chrome.mjs'
 import { litStyles } from '../build/styles.mjs'
 
-/** Answers of WaterfallLISP that are controls, without the app around them.
+/** Answers of WaterfallScript that are controls, without the app around them.
  * Run this file alone, or as part of tests/interface.mjs. */
 async function bundle() {
   const { outputFiles } = await build({
@@ -12,9 +12,10 @@ async function bundle() {
       resolveDir: process.cwd(),
       contents: `
         import './src/ui/lisp-listener'
+        import { SettingGlides } from './src/ui/setting-glides'
         import { applyPatch } from './src/sim/recipe'
         import { defaults, preset, presets } from './src/sim/settings'
-        Object.assign(window, { applyPatch, defaults, preset, presets })
+        Object.assign(window, { applyPatch, defaults, preset, presets, model: { defaults, SettingGlides } })
       `,
     },
     loader: { '.webp': 'dataurl' },
@@ -65,30 +66,35 @@ async function dismissStarter(page) {
   await lisp.getByRole('button', { name: 'Dismiss example' }).click()
   await page.evaluate(() => window.app.open())
   assert.equal(await lisp.locator('.starter').count(), 0)
-  assert.equal(await lisp.getByLabel('Lisp', { exact: true }).inputValue(), '')
+  assert.equal(await lisp.getByLabel('WaterfallScript', { exact: true }).inputValue(), '')
 }
 
 async function starter(page) {
   await start(page, 320)
-  const lisp = page.locator('lisp-listener'), input = lisp.getByLabel('Lisp', { exact: true })
+  const lisp = page.locator('lisp-listener'), input = lisp.getByLabel('WaterfallScript', { exact: true })
   const example = lisp.getByRole('button', { name: /Try a flow slider/ })
   const fits = async () => assert.ok(await lisp.locator('.screen').evaluate(el => el.scrollWidth <= el.clientWidth))
   await fits()
-  await input.fill('(flow 12')
+  await input.fill('flow(12')
   assert.equal(await example.count(), 0)
-  assert.equal(await input.inputValue(), '(flow 12')
+  assert.equal(await input.inputValue(), 'flow(12')
   await input.fill('')
   await example.click()
-  assert.equal(await input.inputValue(), '(column (flow) (button "Surge" (flow 17)))')
+  assert.equal(await input.inputValue(), 'column(slider("flow"), button("Surge", () => flow(17)))')
   assert.equal(await lisp.locator('lisp-panel').count(), 0)
   await input.press('Enter')
   const panel = lisp.locator('lisp-panel')
+  await panel.getByRole('slider').waitFor()
+  assert.deepEqual(await page.evaluate(() => window.app.events), [], 'building a panel never runs its button')
   await panel.getByRole('button', { name: 'Surge' }).click()
   await page.evaluate(() => window.app.settle())
   assert.deepEqual(await page.evaluate(() => window.app.events), [['tune', { flow: 17 }]])
   assert.equal(await panel.getByRole('slider').inputValue(), '17')
+  const press = lisp.locator('command-log .entry').last()
+  assert.equal(await press.locator('.input').textContent(), '▶ Surge')
+  assert.deepEqual(await press.locator('.line').allTextContents(), ['flow 17 m³/s'])
   await fits()
-  await input.fill('(tabs (flow) (mist) (tabs (rain) (wind)))')
+  await input.fill('tabs(slider("flow"), slider("mist"), tabs(slider("rain"), slider("wind")))')
   await input.press('Enter')
   const panelTabs = lisp.locator('lisp-panel').last()
   const tab = name => panelTabs.getByRole('tab', { name, exact: true })
@@ -99,12 +105,25 @@ async function starter(page) {
   await tab('tabs').press('Home')
   assert.equal(await tab('flow').getAttribute('aria-selected'), 'true')
   await fits()
+
+  // Each mounted button owns its real captured counter. It runs only on press.
+  await input.fill('function stepper(n: number) { return () => { n += 1; flow(n) } }')
+  await input.press('Enter')
+  await input.fill('row(button("Step A", stepper(5)), button("Step B", stepper(9)))')
+  await input.press('Enter')
+  const step = name => lisp.getByRole('button', { name, exact: true })
+  await step('Step A').waitFor()
+  await input.fill('mist(10)')
+  for (const name of ['Step A', 'Step B', 'Step A']) await step(name).click()
+  assert.equal(await input.inputValue(), 'mist(10)', 'button presses leave the draft intact')
+  assert.deepEqual(await page.evaluate(() => window.app.events.map(([, patch]) => patch.flow)), [17, 6, 10, 7])
+  await fits()
 }
 
 /** One of each kind, by hand and by keyboard. */
 async function eachKind(page) {
   await start(page, 640)
-  const lisp = page.locator('lisp-listener'), input = lisp.getByLabel('Lisp', { exact: true })
+  const lisp = page.locator('lisp-listener'), input = lisp.getByLabel('WaterfallScript', { exact: true })
   const last = lisp.locator('command-log .entry').last(), answer = last.locator('lisp-answer')
   const settle = () => page.evaluate(() => window.app.settle())
   const say = async (text) => { await input.fill(text); await input.press('Enter'); await settle() }
@@ -113,7 +132,7 @@ async function eachKind(page) {
   const promptIs = async (text) => { await settle(); assert.deepEqual([await input.inputValue(), await typing()], [text, true]) }
 
   // A setting: its slider follows the scene and changes it.
-  await say('(flow)')
+  await say('flow()')
   const slider = answer.getByRole('slider', { name: 'Flow rate', exact: true })
   assert.equal(await answer.locator('p').textContent(), 'flow 10.5 m³/s')
   assert.ok(await typing(), 'the keyboard stays at the prompt')
@@ -125,13 +144,13 @@ async function eachKind(page) {
   assert.equal(await page.evaluate(() => { window.app.show(window.app.base, { ...window.app.base, flow: 20 }); return window.app.settle().then(() => window.app.answers[0].renderRoot.querySelector('setting-row').settings.flow) }), 20)
   // The name puts what was set at the prompt, not where an LFO has it.
   await answer.getByRole('button', { name: 'flow', exact: true }).click()
-  await promptIs(`(flow ${patch.flow})`)
+  await promptIs(`flow(${patch.flow})`)
   // Typing on after a slider goes to the prompt, and is no shortcut.
   await input.fill('')
   await slider.focus()
   await page.evaluate(() => { window.app.leaks = 0 })
-  await page.keyboard.type('(mist)')
-  await promptIs('(mist)')
+  await page.keyboard.type('mist()')
+  await promptIs('mist()')
   assert.equal(await page.evaluate(() => window.app.leaks), 0)
   await input.press('Enter')
   // Next to a control, a click goes on typing. On it, the control has it.
@@ -139,7 +158,7 @@ async function eachKind(page) {
   assert.ok(await typing())
 
   // The same marks as in its window.
-  await say('(flow)')
+  await say('flow()')
   await answer.getByRole('button', { name: /^Map LFO/ }).click()
   await answer.getByRole('button', { name: /LFO A/ }).first().click()
   assert.deepEqual(await events(), [['map-lfo', { key: 'flow', bit: 1 }]])
@@ -147,25 +166,25 @@ async function eachKind(page) {
   assert.deepEqual(await events(), [['pin-setting', 'flow']])
 
   // Lists and switches.
-  await say('(sky)')
+  await say('sky()')
   const list = answer.getByRole('combobox')
   const [, other] = await list.locator('option').evaluateAll((all) => all.map(({ value }) => value))
   await list.selectOption(other)
   assert.deepEqual(await events(), [['tune', { sky: other }]])
-  await say('(weather-cycle)')
+  await say('weatherCycle()')
   await answer.getByRole('button', { name: 'Repeat storm', exact: true }).click()
   assert.deepEqual(await events(), [['tune', { weatherCycle: true }]])
 
   // A color: the swatch opens the picker of the system, and turns the tint on.
-  await say("'(tint-water-hue tint-water-saturation flow)")
-  assert.deepEqual([await answer.locator('color-plane').count(), await answer.locator('setting-row').count()], [1, 3], 'one swatch for one color')
+  await say('find("tintWater")')
+  assert.deepEqual([await answer.locator('color-plane').count(), await answer.locator('setting-row').count()], [1, 4], 'one swatch for one color')
   await answer.locator('color-plane input[type=color]').evaluate((el) => { el.value = '#2040c0'; el.dispatchEvent(new Event('input', { bubbles: true })) })
   const [[, color]] = await events()
   assert.deepEqual(Object.keys(color).sort(), ['tintWaterAmount', 'tintWaterHue', 'tintWaterLightness', 'tintWaterSaturation'])
   assert.equal(Math.round(color.tintWaterHue), 228)
 
   // An LFO: its wave, and the rate that counts.
-  await say("(lfo 'a)")
+  await say('lfo("a")')
   const wave = answer.locator('lfo-wave')
   assert.ok((await wave.boundingBox()).height > 60)
   const dot = () => wave.locator('circle').evaluate((el) => `${el.getAttribute('cx')} ${el.getAttribute('cy')}`)
@@ -175,7 +194,8 @@ async function eachKind(page) {
   assert.notEqual(await dot(), before, 'the wave runs')
   await answer.getByText('moves flow', { exact: true }).waitFor()
   await answer.getByRole('button', { name: ':depth', exact: true }).click()
-  await promptIs(`(lfo 'a :depth ${await page.evaluate(() => window.app.base.depthA)})`)
+  assert.match(await input.inputValue(), /^lfo\("a",\s*":depth",/)
+  assert.equal(Number((await input.inputValue()).split(',').at(-1).slice(0, -1)), await page.evaluate(() => window.app.base.depthA))
   await answer.getByRole('slider').first().press('ArrowRight')
   assert.deepEqual((await events()).map(([, patch]) => Object.keys(patch)), [['rateA']])
   await page.evaluate(() => window.app.show({ ...window.app.base, syncA: true }))
@@ -183,17 +203,17 @@ async function eachKind(page) {
   assert.deepEqual(await answer.locator('.name').allTextContents(), ['lfo a', ':division', ':depth'])
 
   // A strip of the mixer.
-  await say("(channel 'drone)")
+  await say('channel("drone")')
   await answer.getByRole('button', { name: /^Mute/ }).click()
   assert.deepEqual(await events(), [['tune', { audioMixDroneMute: 1 }]])
   assert.equal(await answer.getByRole('button', { name: /^Mute/ }).getAttribute('aria-pressed'), 'true')
 
   // Scenes: the picture opens one, the name goes to the prompt.
-  await say('(scenes "rain")')
+  await say('scenes("rain")')
   const pictures = answer.locator('.picture'), first = await answer.locator('.name').first().textContent()
   assert.ok(await pictures.count() > 2)
   await answer.getByRole('button', { name: first, exact: true }).click()
-  await promptIs(`(scene "${first}")`)
+  await promptIs(`scene("${first}")`)
   await input.fill('')
   await pictures.first().click()
   const [[visit, { index }]] = await events()
@@ -219,8 +239,8 @@ async function eachKind(page) {
   assert.deepEqual(await events(), [])
 
   // What is copied is in order, and is what the scene is.
-  await say('(defun desk () \'(flow mist))')
-  await say('(desk)')
+  await say('flow()')
+  await say('mist()')
   const flow = await page.evaluate(() => window.app.base.flow)
   const copied = await page.evaluate(() => {
     const [first, last] = [...window.app.log.querySelectorAll('.entry')].slice(-2)
@@ -228,36 +248,32 @@ async function eachKind(page) {
     document.execCommand('copy')
     return document.getSelection().toString()
   })
-  assert.match(copied, new RegExp(`\\(desk\\)\\s+flow ${String(flow).replace('.', '\\.')} m³/s\\s+mist \\d`))
+  assert.match(copied, new RegExp(`flow\\(\\)\\s+flow ${String(flow).replace('.', '\\.')} m³/s\\s+WS> mist\\(\\)\\s+mist \\d`))
   assert.ok(!copied.includes('Map'), 'nothing of the controls')
   await page.evaluate(() => document.getSelection().empty())
-  // A user function can return an actual mixer strip, or the same value as data.
-  await say('(defun strip (id) (if id (channel id) (flow)))')
-  await say("(apply #'strip '(wf-2080))")
+  // A string variable can select a mixer strip. A setting used in arithmetic
+  // contributes only its value to the result.
+  await say('let stripId: string = "wf-2080"')
+  await say('channel(stripId)')
   const mute = answer.getByRole('button', { name: /^Mute/ })
   const wasMuted = await mute.getAttribute('aria-pressed')
   await mute.click()
   assert.deepEqual(await events(), [['tune', { audioMixWf2080Mute: wasMuted === 'true' ? 0 : 1 }]])
-  await say('(strip nil)')
+  await say('flow()')
   await slider.press('End')
   assert.deepEqual(await events(), [['tune', { flow: 24 }]])
-  await say('(+ 1 (strip nil))')
+  await say('1 + flow()')
   assert.equal(await last.locator('.line').last().textContent(), '25')
   assert.equal(await answer.locator('setting-row').count(), 0)
-  // Editing the reader should leave it connected to its channel selector.
-  await say("(let* ((id 'wf-2080) (reader (lambda () (channel id)))) (defun choose! (next) (setq id next)) (defun selected () (reader)))")
-  await say('(describe selected)')
-  await last.locator('button.line').first().click()
-  await input.press('Enter')
-  await settle()
-  await say("(choose! 'drone)")
-  await say('(selected)')
+  await say('const selectedStrip = () => stripId')
+  await say('stripId = "drone"')
+  await say('channel(selectedStrip())')
   const droneMuted = await mute.getAttribute('aria-pressed')
   await mute.click()
   assert.deepEqual(await events(), [['tune', { audioMixDroneMute: droneMuted === 'true' ? 0 : 1 }]])
 
-  await say("(list (list 'flow nil))")
-  assert.equal(await last.locator('.line').last().textContent(), '((flow nil))')
+  await say('[["flow", null]]')
+  assert.equal(await last.locator('.line').last().textContent(), '[["flow", null]]')
   assert.equal(await answer.locator('setting-row').count(), 0)
   // Screen readers get the answer once, and no number that moves.
   assert.ok(await page.evaluate(() => window.app.answers.every((answer) => !answer.renderRoot.querySelector('.answer') || answer.renderRoot.querySelector('.answer').ariaLive === 'off' || answer.renderRoot.querySelector('.answer').getAttribute('aria-live') === 'off')))
@@ -290,8 +306,8 @@ async function longSession(page) {
       }
       return spent / 120
     }
-    await say('(flow)')
-    const one = await follow(), kinds = ['(flow)', '(rain)', "(lfo 'a)", '(sky)', "'(mist flow (lfo b))", '(tint-water-hue)', '(scenes "rain")']
+    await say('flow()')
+    const one = await follow(), kinds = ['flow()', 'rain()', 'lfo("a")', 'sky()', 'mist()', 'tintWaterHue()', 'scenes("rain")']
     for (let i = 0; i < 99; i++) await say(kinds[i % kinds.length])
     waits.sort((a, b) => a - b)
     return { one, hundred: await follow(), middle: waits[50], slowest: waits.at(-1), awake: app.awake, answers: app.answers.length, height: app.lisp.renderRoot.querySelector('.screen').scrollHeight }
@@ -343,8 +359,8 @@ async function longSession(page) {
 /** The narrowest window: nothing is cut off, and nothing scrolls sideways. */
 async function narrow(page) {
   await start(page, 320)
-  const input = page.locator('lisp-listener').getByLabel('Lisp', { exact: true })
-  for (const line of ['(flow)', '(sky)', '(tint-water-hue)', "(lfo 'a)", "(channel 'drone)", '(scenes "rain")']) {
+  const input = page.locator('lisp-listener').getByLabel('WaterfallScript', { exact: true })
+  for (const line of ['flow()', 'sky()', 'tintWaterHue()', 'lfo("a")', 'channel("drone")', 'scenes("rain")']) {
     await input.fill(line)
     await input.press('Enter')
     await page.evaluate(() => window.app.settle())
@@ -356,7 +372,59 @@ async function narrow(page) {
   }
 }
 
-export async function checkLispAnswers(browser) {
+/** A real coarse pointer, without a desktop Tab key. */
+async function touchSession(browser, code, errors) {
+  const context = await browser.newContext({ viewport: { width: 320, height: 568 }, hasTouch: true })
+  try {
+    const page = await context.newPage()
+    page.on('pageerror', error => errors.push(error.message))
+    await page.route('http://script.test/', route => route.fulfill({ contentType: 'text/html', body: '<!doctype html><body>' }))
+    await page.goto('http://script.test/')
+    await page.addScriptTag({ content: code })
+    await start(page, 316)
+    const lisp = page.locator('lisp-listener')
+    const input = lisp.getByLabel('WaterfallScript', { exact: true })
+    const button = name => lisp.getByRole('button', { name, exact: true })
+    const run = button('Run')
+    await input.tap()
+    await input.fill('visc')
+    await lisp.getByRole('list', { name: 'Matches' }).getByRole('button', { name: /^viscosity/ }).tap()
+    assert.equal(await input.inputValue(), 'viscosity')
+    const line = 'flow(15); mist(23)'
+    await input.fill(line)
+    assert.deepEqual(await page.evaluate(() => window.app.events), [])
+    await run.tap()
+    await page.evaluate(() => window.app.settle())
+    assert.deepEqual(await page.evaluate(() => window.app.events.splice(0)), [['tune', { flow: 15, mist: 23 }]])
+    assert.equal(await input.inputValue(), '')
+    await input.fill('mist(8)')
+    await button('Previous command').tap()
+    assert.equal(await input.inputValue(), line)
+    await button('Next command').tap()
+    assert.equal(await input.inputValue(), 'mist(8)')
+    assert.deepEqual(await page.evaluate(() => window.app.events), [])
+    const tooLong = 'flow(16); //' + 'x'.repeat(8192)
+    await input.fill(tooLong)
+    assert.ok(await run.isDisabled())
+    await lisp.getByRole('alert').waitFor()
+    assert.equal(await input.inputValue(), tooLong, 'long input remains editable, never silently truncated')
+    await input.fill('flow(12')
+    await run.tap()
+    await lisp.locator('.wrong').last().waitFor()
+    assert.equal(await input.inputValue(), 'flow(12')
+    assert.deepEqual(await page.evaluate(() => window.app.events), [])
+    await input.fill('flow(12)')
+    await run.tap()
+    assert.deepEqual(await page.evaluate(() => window.app.events), [['tune', { flow: 12 }]])
+    assert.ok(await lisp.locator('.screen').evaluate(el => el.scrollWidth <= el.clientWidth))
+  } finally {
+    await context.close()
+  }
+}
+
+// tests/interface.mjs already runs the keyboard journeys on its own fixture.
+// Standalone --repl includes them here, using just the component bundle.
+export async function checkLispAnswers(browser, withPrompt = false) {
   const code = await bundle(), errors = []
   const context = await browser.newContext({ viewport: { width: 1000, height: 640 } })
   let cost
@@ -365,7 +433,9 @@ export async function checkLispAnswers(browser) {
     page.on('pageerror', (error) => errors.push(error.message))
     // A real origin, so that the page has storage.
     await page.route('http://lisp.test/', (route) => route.fulfill({ contentType: 'text/html', body: '<!doctype html><body style="--aqua:#62eed8;background:#123">' }))
-    for (const check of [dismissStarter, starter, eachKind, longSession, narrow]) {
+    const checks = [dismissStarter, starter, eachKind, longSession, narrow]
+    if (withPrompt) checks.unshift((await import('./lisp-device.mjs')).checkLisp, (await import('./lisp-prompt-device.mjs')).checkLispPrompt)
+    for (const check of checks) {
       await page.goto('http://lisp.test/')
       await page.addScriptTag({ content: code })
       cost = await check(page) ?? cost
@@ -373,16 +443,17 @@ export async function checkLispAnswers(browser) {
   } finally {
     await context.close()
   }
+  await touchSession(browser, code, errors)
   assert.deepEqual(errors, [])
   const ms = (value) => `${value.toFixed(2)} ms`
-  console.log(`WaterfallLISP answers · settings, colors, LFOs, strips, scenes, copying, another scene and 320 px passed. 100 answers: ${cost.awake} awake, ${ms(cost.hundred)} per picture (one answer ${ms(cost.one)}), a line ${ms(cost.middle)}, at most ${ms(cost.slowest)}`)
+  console.log(`WaterfallScript answers · settings, colors, LFOs, strips, scenes, copying, another scene and 320 px passed. 100 answers: ${cost.awake} awake, ${ms(cost.hundred)} per picture (one answer ${ms(cost.one)}), a line ${ms(cost.middle)}, at most ${ms(cost.slowest)}`)
 }
 
 /** In the app: Undo, LFOs, pins and another scene in between. */
 export async function checkLispAnswersScene(page) {
   const app = page.locator('cascade-lab')
   await app.evaluate((el) => el.openInstrument('lisp'))
-  const lisp = page.locator('studio-window#lisp lisp-listener'), input = lisp.getByLabel('Lisp', { exact: true })
+  const lisp = page.locator('studio-window#lisp lisp-listener'), input = lisp.getByLabel('WaterfallScript', { exact: true })
   // A layout can hold further lisp-answer controls. Wait for the outer
   // response, then check the requested editor or control inside it.
   const answer = lisp.locator('command-log .entry').last().locator('lisp-answer').first()
@@ -394,13 +465,13 @@ export async function checkLispAnswersScene(page) {
     return { flow, routed: routes.flow ?? 0, index: el.lab.index, steps: el.edits.history.size }
   })
   for (const [title, tag] of [['Tour Editor', 'tour-editor'], ['ON AIR', 'on-air']]) {
-    await say(`(embed "${title}")`)
+    await say(`embed("${title}")`)
     await answer.getByRole('button', { name: 'Open ' + title }).waitFor()
     assert.equal(await lisp.locator(tag).count(), 0)
   }
   // Inline apps use the same editors and event path as native windows.
   for (const [title, tag] of [['Mixer', 'sound-mixer'], ['K0LORS', 'color-console'], ['Event Viewer', 'event-viewer']]) {
-    await say(`(embed "${title}")`)
+    await say(`embed("${title}")`)
     await answer.locator(tag).waitFor()
     assert.ok((await answer.locator(tag).boundingBox()).height > 0)
     if (tag === 'color-console') {
@@ -413,7 +484,7 @@ export async function checkLispAnswersScene(page) {
   }
   assert.equal(await answer.locator('lisp-panel').evaluate(el => el.shadowRoot.querySelectorAll('button').length), 0)
   const before = await scene()
-  await say('(column (flow) (button "Surge" (flow 17)))')
+  await say('column(slider("flow"), button("Surge", () => flow(17)))')
   const panel = lisp.locator('lisp-panel').last()
   await panel.getByRole('button', { name: 'Surge', exact: true }).click()
   const changed = await scene()
@@ -424,7 +495,7 @@ export async function checkLispAnswersScene(page) {
   const start = await scene()
   assert.equal(start.flow, before.flow)
   assert.equal(Number(await panel.getByRole('slider').inputValue()), before.flow)
-  await say('(flow)')
+  await say('flow()')
   const slider = answer.getByRole('slider', { name: 'Flow rate', exact: true })
   await slider.press('End')
   const full = await scene()
@@ -444,21 +515,21 @@ export async function checkLispAnswersScene(page) {
   await answer.getByRole('button', { name: /^Pin/ }).click()
   await answer.getByRole('button', { name: /^Unpin/ }).click()
   // The first scene of a search opens, and the slider above is about it.
-  await say('(scenes "rain")')
+  await say('scenes("rain")')
   await answer.locator('.picture').first().click()
   await page.waitForFunction((index) => document.querySelector('cascade-lab').lab.index !== index, start.index)
   const { flow } = await scene()
-  await say('(flow)')
+  await say('flow()')
   assert.equal(await answer.locator('setting-row').evaluate((el) => el.settings.flow === undefined), false)
   assert.match(await answer.locator('p').textContent(), new RegExp(`^flow ${String(Number(flow.toPrecision(6))).replace('.', '\\.')} `))
   await app.evaluate((el, index) => { el.load(index); el.toggleStudio('lisp') }, start.index)
-  console.log('WaterfallLISP answers in the app · Undo, LFOs, pins and another scene passed')
+  console.log('WaterfallScript answers in the app · Undo, LFOs, pins and another scene passed')
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   const browser = await launchChrome({ channel: 'chrome', headless: true })
   try {
-    await checkLispAnswers(browser)
+    await checkLispAnswers(browser, process.argv.includes('--repl'))
   } finally {
     await browser.close()
   }

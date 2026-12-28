@@ -1,13 +1,13 @@
 import { strict as assert } from 'node:assert'
 
-/** Exercise the registered Chrome tools, the full window and Lisp in the
+/** Exercise the registered Chrome tools, the full window and WaterfallScript in the
  * same tab. The non-GPU WebMCP fixture advances the router explicitly. */
 export async function checkBindingTools(page, use, ask, picture = async () => {}) {
   const app = page.locator('cascade-lab')
   const shell = app.locator('studio-window#bindings')
   const ui = shell.locator('bindings-studio')
   const lisp = app.locator('studio-window#lisp')
-  const prompt = lisp.getByLabel('Lisp', { exact:true })
+  const prompt = lisp.getByLabel('WaterfallScript', { exact:true })
   const say = async code => {
     await prompt.fill(code)
     await prompt.press('Enter')
@@ -53,19 +53,19 @@ export async function checkBindingTools(page, use, ask, picture = async () => {}
   await ui.getByRole('button',{name:'Cancel',exact:true}).click()
   await use('edit_bindings', { edits:[first] })
   await use('set_app', { id:'lisp', open:true })
-  await say('(bindings "pad:b7")')
+  await say('bindings("pad:b7")')
   await lisp.getByText(/pad:b7 → -mist/).first().waitFor()
-  await say('(binding-preview "pad:b7" 68 :hold-ms 500 :release-ms 120)')
+  await say('bindingPreview("pad:b7", 68, {holdMs:500, releaseMs:120})')
   await lisp.getByText(/49\.368%/).first().waitFor()
   await picture('readback', lisp)
-  await say('(bind-input "key:-" "+spray" :amount 35 :shape "Early") (gamepads :dead-zone 99)')
+  await say('bindInput("key:-", "+spray", {amount:35, shape:"Early"}); gamepads({deadZone:99})')
   await lisp.getByText(/deadZone must/).first().waitFor()
   assert.equal((await use('get_bindings',{source:'key:-'})).results[0].outputs.length,0)
-  await say('(bind-input "key:-" "+spray" :amount 35 :shape "Early")')
+  await say('bindInput("key:-", "+spray", {amount:35, shape:"Early"})')
   await lisp.getByText(/key:- → \+spray/).first().waitFor()
   assert.equal((await use('get_bindings',{source:'key:-'})).results[0].outputs[0].amount,35)
   await picture('rollback', lisp)
-  await say('(show-binding "key:-" 80)')
+  await say('showBinding("key:-", 80)')
   await ui.locator('[data-input="key:-"][data-live]').waitFor()
   assert.deepEqual(await frame(),original)
   await ui.locator('.output[data-live]').waitFor()
@@ -73,8 +73,8 @@ export async function checkBindingTools(page, use, ask, picture = async () => {}
   await use('set_app', { id:'bindings', open:false })
   await shell.waitFor({state:'detached'})
   assert.equal((await rt()).testing,false)
-  await say('(help "controllers")')
-  await lisp.getByText(/reset-bindings/).first().waitFor()
+  await say('help("controllers")')
+  await lisp.getByText(/resetBindings/).first().waitFor()
   await picture('help', lisp)
   await use('set_app', { id:'lisp', open:false })
   await use('edit_bindings', { edits:[{ action:'reset' }] })
