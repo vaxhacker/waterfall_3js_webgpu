@@ -85,12 +85,17 @@ export function analogBands(model: AnalogModel, low: number, mid: number, hz: nu
 // Match that transfer to the peaking biquad's two damping terms. Positive
 // moves use the reciprocal response with makeup gain. L is in henries.
 export function coil(label: string, hz: number, inductance: number, resistance: number, gain: number): TonePoint {
+  // Resonance gives (2πf)²LC=1. Since R+Rs = R·10^(|gain|/20), the Q below
+  // simplifies to (2πfL/R)·10^(−|gain|/40). Boost and cut have the same Q. At ±12
+  // dB it is about half the zero-gain value.
   const capacitance = 1 / ((2 * Math.PI * hz) ** 2 * inductance)
   const series = resistance * Math.expm1(Math.abs(gain) * Math.LN10 / 20)
   return { label, type: 'peaking', hz, gain,
     q: Math.sqrt(inductance / (capacitance * resistance * (resistance + series))) }
 }
 
+// Equal log distances put the switch at √(a·b). Between the 1 and 2 kHz Broadcast
+// taps, 1414 Hz selects the lower one and 1415 Hz the upper.
 const switched = (hz: number, bank: number[]) =>
   bank.reduce((a, b) => Math.abs(Math.log(hz/a)) < Math.abs(Math.log(hz/b)) ? a : b)
 
