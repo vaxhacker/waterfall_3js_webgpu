@@ -18,7 +18,7 @@ export async function checkValvePanels(page) {
   await page.setViewportSize({ width: 1110, height: 820 })
   await page.evaluate(async () => {
     const { defaults, createInsert, deviceKeys } = window.model
-    const ctx = new AudioContext({ sampleRate: 48000 })
+    const ctx = new AudioContext({ sampleRate: 48000, sinkId: { type: 'none' } })
     await ctx.resume()
     const tone = ctx.createOscillator(), input = ctx.createGain(), silent = ctx.createGain()
     tone.frequency.value = 370
