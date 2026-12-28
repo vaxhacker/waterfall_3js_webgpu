@@ -347,7 +347,7 @@ test('a streamed panorama replaces the sky already on screen gradually, then sta
 
 test('Cinematic scans are native 4K and only the current choice owns a texture', async t => {
   const folder = new URL('../src/materials/geology/', import.meta.url)
-  const files = await readdir(folder)
+  const files = (await readdir(folder)).filter(name => name !== 'README.md')
   assert.equal(files.length, m.geology.length - 1)
   for (const name of files) assert.deepEqual(dimensions(await readFile(new URL(name, folder))), [4096, 4096])
   let decodes = 0, closed = 0, fail = false

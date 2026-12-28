@@ -1,5 +1,17 @@
 # WaterfallSim architecture
 
+**The workings** · *A stone walks into a pool. Four clocks disagree about when it happened.*
+
+[![The scene toolbar and tools around the sunlit pool in Hidden Sanctuary](../postcards/pool.webp)](https://thewaterfall.co/#p=cwmo43)
+
+[Open Hidden Sanctuary](https://thewaterfall.co/#p=cwmo43) · [Full size](../postcards/pool.webp)
+
+Trace the bounce from the pointer to the wave grid below. If the splash lines up but the music drifts, skip to the clock table.
+
+[lab.ts](../../src/lab.ts) · [dynamics.ts](../../src/sim/dynamics.ts) · [solver.ts](../../src/gpu/solver.ts)
+
+[↑ docs](../README.md) · [Postcards](../postcards/README.md) · [WaterfallSim](../../README.md)
+
 [Version](../../package.json) · [One frame](#one-frame) · [Changing scenes](#changing-scenes) · [Controls and tours](#controls-and-tours) · [Saved work](#saved-work) · [Sound and sidechain](#sound-and-sidechain)
 
 Next: [add a feature](EXTENDING.md) · [what to improve, and which parts could be libraries](LIBRARIES.md)

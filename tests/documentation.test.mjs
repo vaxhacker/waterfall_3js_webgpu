@@ -2,8 +2,9 @@ import assert from 'node:assert/strict'
 import { readFile, readdir, stat } from 'node:fs/promises'
 import { test } from 'node:test'
 import { sanctuary115 } from './fixtures/sanctuary-115.mjs'
-import { dirname, join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import { createHash } from 'node:crypto'
+import { assetsIn, isAsset } from '../build/assets.mjs'
 import { brand } from '../build/identity.mjs'
 
 const read = (file) => readFile(file, 'utf8')
@@ -39,6 +40,14 @@ test('source line references stay within the linked document, alongside named he
   for (const name of ['missing', 'L0', 'L5', 'L3-L1', 'L2-L5']) assert.ok(!hasAnchor(sample, name), name)
 })
 
+test('directory guides stay out of public assets and picture signatures', async () => {
+  for (const folder of ['public', 'public/audio/field', 'public/museum', 'public/minerals', 'public/gallery']) {
+    const files = await readdir(folder)
+    assert.equal(isAsset(join(folder, 'README.md')), false)
+    assert.deepEqual(await assetsIn(folder), files.filter(name => name !== 'README.md').sort())
+  }
+})
+
 test('every scene list marks the lightning scenes', async () => {
   for (const file of ['docs/CATALOG.md', 'docs/reviews/MACROS.md', 'docs/reviews/SCENE-FINAL.md'])
     assert.match(await read(file), /\[Jade Monsoon\]\([^)]*\) ⚡/, file)
@@ -63,6 +72,11 @@ test('documentation images, internal anchors and short links point to the curren
   for (const directory of ['docs', 'reports']) {
     for (const name of await readdir(directory, { recursive: true })) {
       if (name.endsWith('.md')) files.push(join(directory, name))
+    }
+  }
+  for (const directory of ['analytics', 'build', 'public', 'renders', 'src', 'tests']) {
+    for (const name of await readdir(directory, { recursive: true })) {
+      if (basename(name) === 'README.md') files.push(join(directory, name))
     }
   }
   const checked = new Set()

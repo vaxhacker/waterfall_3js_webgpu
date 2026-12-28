@@ -1,5 +1,15 @@
 # Multnomah Falls in WaterfallSim
 
+**Bridge inspection** · *The chief engineer left a note under the arch. We have narrowed the search to two very wet places.*
+
+[![Benson Bridge over the lower fall in the autumn gorge at Multnomah](../../postcards/bridge.webp)](https://thewaterfall.co/#p=1qbu8ls)
+
+[Open Multnomah Falls](https://thewaterfall.co/#p=1qbu8ls) · [Full size](../../postcards/bridge.webp)
+
+Follow the deck to the arch, then step back to the whole gorge. The comparison photographs have separate credits below.
+
+[deck.webp](deck.webp) · [arch.webp](arch.webp) · [scene.webp](scene.webp)
+
 [Open the three scenes and two inspection tours](../../MULTNOMAH.md#scenes-to-import) • [Photo credits](../../MULTNOMAH-MATERIALS.md#comparison-photographs) • [Integration checks](../../MULTNOMAH-INTEGRATION.md)
 
 ## From the lower pool
@@ -80,3 +90,7 @@ The two narrow screenshots show the individual WaterfallSim controls rendered in
 Search for **Benson Bridge** to find the article, timeline and source records.
 
 ![Multnomah Falls in Encascada](encascada.webp)
+
+---
+
+[↑ media](../README.md) · [Postcards](../../postcards/README.md) · [WaterfallSim](../../../README.md)

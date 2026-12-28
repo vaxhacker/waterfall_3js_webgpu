@@ -7,14 +7,20 @@
 
 **[Play in your browser](https://thewaterfall.co/)** &nbsp;·&nbsp; [Watch Chasing daylight](https://thewaterfall.co/#t=17w63j8) &nbsp;·&nbsp; [Browse 547 scenes](docs/CATALOG.md#scenes) &nbsp;·&nbsp; [Controls](docs/GUIDE.md#controls) &nbsp;·&nbsp; [Changes](docs/release/CHANGES.md) &nbsp;·&nbsp; [AGPL v3](LICENSE)
 
-<a href="https://thewaterfall.co/#p=cwmo43">
-  <picture>
-    <source media="(prefers-reduced-motion: reduce)" srcset="renders/Sanctuary.webp">
-    <img src="renders/Hidden-Sanctuary-motion.webp" width="960" alt="Sunlight glitters across the pool under a curtain of water in Hidden Sanctuary. Open this scene.">
-  </picture>
-</a>
+**Throw a stone. Freeze the splash. Fly through it.** WaterfallSim is a real-time waterfall simulator and audiovisual instrument built with WebGPU, Three.js, TypeScript and Lit.
 
-**Throw a stone. Freeze the splash. Fly through it.** WaterfallSim is a real-time waterfall simulator and audiovisual instrument built with WebGPU, Three.js, TypeScript and Lit. The loop above comes from the running simulation. [Open the full still](renders/Sanctuary.webp) or [inspect the whole gallery](renders/Gallery.webp).
+[![A white curtain of water spills between mossy boulders into a turquoise pool](docs/postcards/sanctuary.webp)](https://thewaterfall.co/#p=cwmo43)
+
+*Hidden Sanctuary · The Waterfall Co. proudly offers a pause button for a river. The river’s union negotiated single-frame overtime.*
+
+**Choose your first detour.** Click a scene to jump straight in.
+
+| [Lunar Dub](https://thewaterfall.co/#p=1gf7z94) | [Carmine Returns](https://thewaterfall.co/#p=cblhfl) |
+| --- | --- |
+| [![Earth over four silver jets and a blue pool in a lunar crater](docs/postcards/lunar-dub.webp)](https://thewaterfall.co/#p=1gf7z94) | [![Ribbons of pink and gold spill down the right side of the falls](docs/postcards/carmine-returns.webp)](https://thewaterfall.co/#p=cblhfl) |
+| Four silver streams under Earth. The Moon has no atmosphere. Luckily, it has Return A. | Watch the pink edge reach the pool. Turn on **Audio** in Mixer to hear the low note it plays. |
+
+**[Take the postcard tour](docs/postcards/README.md)** · [Visit the listening room](docs/audio/README.md) · [Follow a splash through the code](src/README.md)
 
 Use a browser with WebGPU and hardware acceleration. On a [compatible phone or tablet](docs/GUIDE.md#play-on-a-phone-or-tablet), pinch to zoom. Small touch screens start with lighter textures. Sound starts off. Some scenes use lightning, flashing patterns or fast camera moves.
 
@@ -26,7 +32,7 @@ Make a button that turns up the waterfall. Open [Hidden Sanctuary](https://thewa
 (column (flow) (button "Surge" (flow 17)))
 ```
 
-Press **Surge** and watch the flow rise from 13.6 to 17 m³/s. Type `(undo)` to bring it back. Drag the slider to try a different rate.
+Press **Surge** and watch the flow rise from 13.6 to 17 m³/s. That’s 3,400 extra litres a second. Type `(undo)` to bring it back. Undo is cheaper than a plumber. Drag the slider to try a different rate.
 
 <details>
 <summary>See the working panel on desktop and phone</summary>
@@ -133,9 +139,30 @@ Try `(embed "Mixer")` to put a working mixer in the answer. Type `(open "Mixer")
 
 </details>
 
+## A bridge with a front-row seat
+
+[![Benson Bridge over the lower fall in the autumn gorge at Multnomah](docs/postcards/bridge.webp)](https://thewaterfall.co/#p=1qbu8ls)
+
+[Open Multnomah Falls](https://thewaterfall.co/#p=1qbu8ls) and find Benson Bridge. Try the [Crossing Multnomah Creek tour](https://thewaterfall.co/#t=1rrn40) to see both drops from eight angles. We reserved you a spot on the bridge. Bring a towel for the walk back.
+
+| **Autumn in the gorge** | **Encascada** |
+| --- | --- |
+| [![The Multnomah Falls controls above the autumn canopy and stone bridge](docs/postcards/ui.webp)](docs/postcards/ui.webp) | [![The Multnomah Falls entry open in Encascada](docs/media/multnomah/encascada.webp)](docs/media/multnomah/encascada.webp) |
+
+Look up **Multnomah Falls** in Encascada. For the science behind the drop, open **Calculator** and try **Free overfall**. [Take the worksheet for a spin](docs/WATERFALL-CALCULATOR.md).
+
 ## A minute at the falls
 
-1. Press **F** or open **Tours** to browse [86 tours](docs/CATALOG.md#tours). Hover to preview. Selecting one holds its opening shot. Choose **Play tour** to follow the timing or **Present** to advance with **← →**.
+<a href="https://thewaterfall.co/#p=cwmo43">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="renders/Sanctuary.webp">
+    <img src="renders/Hidden-Sanctuary-motion.webp" width="960" alt="Sunlight glitters across the pool under a curtain of water in Hidden Sanctuary. Open this scene.">
+  </picture>
+</a>
+
+[Open the full still](renders/Sanctuary.webp) · [Inspect the whole gallery](renders/Gallery.webp)
+
+1. Press **F** or open **Tours** to browse [89 tours](docs/CATALOG.md#tours). Hover to preview. Selecting one holds its opening shot. Choose **Play tour** to follow the timing or **Present** to advance with **← →**.
 2. **Press 4** for Skip. Drag across the pool. Select **Skip** on the bottom bar to change the stone, spin and angle. Try **3** for a burst of water.
 3. **Press B** in midair to freeze and orbit. Scroll to move closer. Advance one 1/120-second tick with **.** and resume with **Space**.
 4. **Press J → Copy URL** to share your camera and settings. The share icon also trades [scenes, tours and packs](docs/GUIDE.md#trade-scenes-and-tours) through a link, a file or a GitHub Gist. **C** saves a quick PNG with the scene inside it. [Photo](docs/GUIDE.md#print-a-frozen-frame) on **Shift+P** renders up to 16K. **Shift+C** copies just the image. Wait for **PNG copied**, then paste into chat.
@@ -172,6 +199,12 @@ The Apps orb glows twice when you earn an achievement, unless you prefer reduced
 **Try [Lunar Falls](https://thewaterfall.co/#p=1408fv5).** In **Fluid → Pressure & flight**, change the depth of the exposed water film and watch the spray whiten. [See the frame and the math](docs/reviews/LUNAR-FLIGHT.md).
 
 ## Hear the waterfall make music
+
+| **WF-33** | **Field Recorder** |
+| --- | --- |
+| [![The WF-33 synthesizer with its pad, envelope, filter and output controls over Multnomah Falls](docs/postcards/wf33.webp)](docs/postcards/wf33.webp) | [![The Field Recorder and its recording controls over Multnomah Falls](docs/postcards/field.webp)](docs/postcards/field.webp) |
+
+**The house band takes requests.** In **Apps → WF-33**, choose **Brine** and drag from Pond to Bird. Open **Field Recorder** and put **Glass rain** behind it. Start low and switch on **Audio** on Master to listen. [Try the listening room](docs/audio/README.md) or [make a skipped stone play bass](src/audio/README.md#make-a-stone-play-bass).
 
 [Living Score](https://thewaterfall.co/#t=h2cw0q) is a nine-scene tour where water, leaves and pigment play the instruments. In the app, choose **Tours → Living Score → Play tour**, then **Mixer → Master → Audio**. In the opening scene, each new patch of green on the rock triggers a low synth note.
 
@@ -215,7 +248,11 @@ Open **Macros** beside **Tours** or press **K**. In Hidden Sanctuary, raise **Di
 
 ## Mix the soundtrack
 
-[![Source strips in the mixer, two returns and the pinned Master](docs/studio/mixer-25.png)](https://thewaterfall.co/#t=1vpbx2w)
+[![Mixer with the Falls instrument open over Hidden Sanctuary](docs/postcards/mixer.webp)](docs/postcards/mixer.webp)
+
+*We asked the waterfall to hold one note. It’s been six hours.*
+
+[See the full mixer](docs/studio/mixer-25.png) · [Play Dub at Low Water](https://thewaterfall.co/#t=1vpbx2w)
 
 Press **M** for **Mixer** and switch on **Audio** on Master. Select a channel name. Its instrument, linked strip and effects appear in order, with a stereo meter on each header. The same strip follows the instrument in Apps. **Source** restores or silences the generator levels. **Mute** cuts the channel and both sends while keeping the levels. **Solo** isolates a playing channel.
 
@@ -317,6 +354,12 @@ Some browsers can lose track of the current History when you reload a local file
 To tune the simulator, edit the [JSON configuration](src/sim/config/README.md). Change the starting flow in `water.json` or adjust spray for Hidden Sanctuary in `scenes.json`. See [Apps configuration](src/ui/config/README.md) to edit app names, search words, menu order and slider groups.
 
 ## Inside the engine
+
+| **Sens0R** | **Agate** |
+| --- | --- |
+| [![The Sens0R mapping window over Multnomah Falls](docs/postcards/sensor.webp)](docs/postcards/sensor.webp) | [![Agate rhythm controls over Multnomah Falls](docs/postcards/agate.webp)](docs/postcards/agate.webp) |
+
+**Backstage passes** &nbsp; [Source tour](src/README.md) · [Sound processors](src/audio/README.md) · [Graphics](src/gpu/README.md) · [Build](build/README.md) · [Tests](tests/README.md) · [Artwork](public/README.md) · [Renders](renders/README.md) · [Reports](reports/README.md) · [Analytics](analytics/README.md)
 
 A 120 Hz simulation drives contacts, droplets and transported flow. WebGPU compute evolves the pool height field. The renderer combines refracted light, Fresnel reflection, depth-dependent absorption, several scales of surface detail, and foam at the landing zone. Three.js supplies scene geometry and spatial math. Lit supplies reusable control panels.
 

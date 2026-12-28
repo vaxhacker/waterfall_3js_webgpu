@@ -237,7 +237,7 @@ test('every scene and tour has a picture that shows it as it is now', async () =
   assert.deepEqual(tours.filter(({ cues }) => !names.has(cues[0]?.scene)).map(({ name }) => name), [], 'These tours start with a scene that does not exist')
   assert.deepEqual(scenes.filter(({ key, look }) => pictures[key].split(' ')[1] !== look).map(({ name }) => name), [], `These scenes look different since their pictures were made. ${redo}`)
   assert.equal(Object.keys(pictures).length, scenes.length, `The list names scenes that are gone. ${redo}`)
-  const files = await readdir(folder)
+  const files = (await readdir(folder)).filter(name => name !== 'README.md')
   assert.deepEqual(files.sort(), [...new Set(Object.values(pictures))].map((entry) => entry.split(' ')[0] + '.webp').sort(), redo)
   let size = 0
   for (const file of files) {
