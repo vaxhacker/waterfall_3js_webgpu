@@ -4,11 +4,12 @@ import { stereoAnalysers } from './audio-nodes'
 // Keep physical levels for readout. Only the drawing clamps to the scale.
 export const bands = 400
 export const seconds = 4
+export const maxHistory = 12
 export const hzAt = (p: number) => 20 * 1000 ** p
 export const hzPosition = (hz: number) => Math.log10(hz / 20) / 3
 export const decibels = (x: number) => 20 * Math.log10(x)
 export const silence = -96
-export const intensity = (db: number) => Math.max(0, Math.min(1, 1 - db / silence))
+export const intensity = (db: number, range = -silence) => Math.max(0, Math.min(1, 1 + db / range))
 
 /** The analyser returns the magnitude of one side of a normalized DFT
  * after a Blackman window (mean 0.42). Calibrate a bin-centred sine at
@@ -77,7 +78,7 @@ export function stereoStats(left: Float32Array, right: Float32Array, start = 0) 
 // Audio-clock history. Short gaps between samples are quantized to the
 // nearest measured frame. Long gaps stay empty, including after a hold.
 export class SpectraHistory {
-  private readonly frames = Array.from({ length: 112 }, () => ({
+  private readonly frames = Array.from({ length: maxHistory * 20 + 2 }, () => ({
     at: -Infinity, bins: band(), peakL: 0, peakR: 0, rms: 0,
   }))
   private first = 0
@@ -92,14 +93,14 @@ export class SpectraHistory {
     for (let i = 0; i < bands; i++) row.bins[i] = Math.max(l[i]!, r[i]!)
   }
   /** Return one snapshot per step, from now back to the oldest visible row. */
-  rows(count: number, tolerance: number) {
+  rows(count: number, tolerance: number, span = seconds) {
     const list = this.frames
     const result = []
     let pos = this.first, row = this.current
     for (let i = 0; i < count; i++) {
       // Both ends are visible, so n rows span n−1 gaps. With five rows and
       // readings at 0, 1, 3 and 4 s, tolerance .1 s leaves the centre row empty.
-      const target = this.current.at - i * seconds / (count - 1)
+      const target = this.current.at - i * span / (count - 1)
       while (row.at > target) {
         const prev = (pos + list.length - 1) % list.length
         const before = list[prev]!

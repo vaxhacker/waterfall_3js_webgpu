@@ -1,8 +1,10 @@
-import { bands, decibels, hzAt, hzPosition, intensity, seconds, type SpectraFrame } from '../sim/spectra'
+import type { SpectraReading } from '../sim/meter-tap'
+import { bands, decibels, hzAt, hzPosition, intensity, type SpectraFrame } from '../sim/spectra'
+import type { Display } from './spectra-display'
 
 export const views = {
-  'Waterfall': 'The brighter the stream, the louder the frequency. The current spectrum flows down through four seconds of history.',
-  'Curtains': 'The crest of each fall measures the stronger channel at that frequency. Ripples carry the last four seconds from crest to pool.',
+  'Waterfall': 'The brighter the stream, the louder the frequency. The current spectrum flows down over the older sound.',
+  'Curtains': 'The crest of each fall measures the stronger channel at that frequency. Ripples carry its history from crest to pool.',
   'Ridges': 'Each contour shows the stronger channel at every frequency. The nearest ridge is the newest.',
   'Spectrogram': 'Frequency runs from bass at the bottom to treble at the top. The newest spectrum enters from the right.',
   'Spectrum': 'Left and right FFT peaks on a logarithmic frequency scale. A full-scale sine centred on a bin measures 0 dBFS.',
@@ -11,7 +13,9 @@ export const views = {
   'Waveform': 'Simultaneous left and right sample amplitudes. Both traces share the same automatic vertical scale.',
   'Mid / Side': 'Mid is half the sum of both channels. Side is half the difference. Mono produces no side signal.',
   'Stereo field': 'Phase scope. Mono is vertical and opposing channels are horizontal. Diagonals show hard left and right. The scale follows peak amplitude.',
-  'Level history': 'Four seconds of left and right sample peaks. The filled contour shows stereo RMS. Gaps indicate missing samples.',
+  'Level history': 'Left and right sample peaks over time. The filled contour shows stereo RMS. Gaps indicate missing samples.',
+  Levels: 'The solid bars show the average level in each ear. The thin marks catch the highest peaks.',
+  Loudness: 'Compare the last 400 milliseconds with a slower three-second trace. The dashed line shows the average for this pass.',
 }
 export type SpectraView = keyof typeof views
 
@@ -100,7 +104,7 @@ export class SpectraPlot {
   private readonly colors = new Uint8ClampedArray(256 * 4)
   private ramp?: Ramp
 
-  private rasterize(rows: Rows, ink: Ramp) {
+  private rasterize(rows: Rows, ink: Ramp, range: number) {
     if (ink !== this.ramp) {
       this.ramp = ink
       this.raster.width = bands
@@ -127,7 +131,7 @@ export class SpectraPlot {
         continue
       }
       for (let x = 0; x < bands; x++) {
-        const offset = Math.round(intensity(row.bins[x]!) * 255) * 4
+        const offset = Math.round(intensity(row.bins[x]!, range) * 255) * 4
         const i = 4 * (y * bands + x)
         pixels[i] = this.colors[offset]!
         pixels[i + 1] = this.colors[offset + 1]!
@@ -140,7 +144,8 @@ export class SpectraPlot {
   }
 
   draw(canvas: HTMLCanvasElement, area: ReturnType<typeof plotArea>, view: SpectraView,
-    palette: SpectraPalette, frame?: SpectraFrame, probe?: Probe, reduced = false) {
+    palette: SpectraPalette, display: Display, frame?: SpectraFrame, meters?: SpectraReading,
+    probe?: Probe, reduced = false) {
     const c = canvas.getContext('2d')!
     const { width, height, x0, y0, w, h } = area
     if (!width || !height) return ''
@@ -159,7 +164,12 @@ export class SpectraPlot {
     // Each row borrows the nearest measurement within the tolerance. With just two
     // measurements four seconds apart, .066 s fills rows 0, 1, 79 and 80. The
     // transparent gap preserves the missing time.
-    const rows = frame?.history.rows(steps, reduced ? .17 : .066)
+    const seconds = view === 'Loudness' ? display.duration : display.history
+    const depth = view === 'Levels' || view === 'Loudness' ? display.levels : display.range
+    const strength = (db: number) => intensity(db, depth)
+    const history = view === 'Waterfall' || view === 'Ridges' || view === 'Curtains' ||
+      view === 'Spectrogram' || view === 'Level history'
+    const rows = history ? frame?.history.rows(steps, reduced ? .17 : .066, seconds) : undefined
     const a = probe?.x ?? .5, b = probe?.y ?? .5
     const bin = Math.min(bands - 1, Math.floor(a * bands))
     const hz = Math.round(hzAt((bin + .5) / bands))
@@ -180,8 +190,12 @@ export class SpectraPlot {
       for (const k of chooseTicks(w)) division(w * hzPosition(k), formatHz(k))
       label(c, -19, h + 16, 'Hz', 'right')
     }
+    function ago(fraction: number) {
+      return fraction ? '−' + fraction * seconds + 's' : 'Now'
+    }
     function time() {
-      for (let i = 0; i <= seconds; i++) division(w * (1 - i / seconds), i ? '−' + i + 's' : 'Now')
+      const count = Math.min(seconds, w < 225 ? 2 : 4)
+      for (let i = 0; i <= count; i++) division(w * (1 - i / count), ago(i / count))
     }
 
     if (view === 'Waterfall' || view === 'Ridges') {
@@ -191,16 +205,16 @@ export class SpectraPlot {
         if (rows) {
           c.save()
           c.translate(0, lip)
-          c.drawImage(this.rasterize(rows, ink), 0, 0, w, h - lip)
+          c.drawImage(this.rasterize(rows, ink, depth), 0, 0, w, h - lip)
           c.restore()
         }
         tick(0, '0')
-        tick(lip / 2, '−48')
-        tick(lip, '−96')
+        tick(lip / 2, '−' + depth / 2)
+        tick(lip, '−' + depth)
         if (frame) {
           const ramp = c.createLinearGradient(0, lip, 0, 0)
           for (const [i, color] of ink.entries()) ramp.addColorStop(stops[i]!, color)
-          contour(c, bands, w, i => lip * (1 - intensity(frame.history.current.bins[i]!)), lip,
+          contour(c, bands, w, i => lip * (1 - strength(frame.history.current.bins[i]!)), lip,
             ink[5], ramp, 1.5)
         }
       } else if (rows) {
@@ -211,12 +225,13 @@ export class SpectraPlot {
           if (!row) continue
           const base = h - j / (steps - 1) * (h - lip)
           const fill = wash(c, base - lip, base, ink[3] + 'f2', ink[2], ink[1], '#06161a')
-          contour(c, bands, w, i => base - lip * intensity(row.bins[i]!), base, j ? ramp : ink[5], fill, j ? 1.15 : 1.7)
+          contour(c, bands, w, i => base - lip * strength(row.bins[i]!), base, j ? ramp : ink[5], fill, j ? 1.15 : 1.7)
         }
       }
-      for (let i = 0; i <= seconds; i++) {
-        const y = falls ? lip + i / seconds * (h - lip) : h - i / seconds * (h - lip)
-        if (i || !falls) tick(y, i ? '−' + i + 's' : 'Now')
+      const marks = Math.min(4, seconds)
+      for (let i = 0; i <= marks; i++) {
+        const offset = i / marks * (h - lip)
+        if (i || !falls) tick(falls ? lip + offset : h - offset, ago(i / marks))
       }
       frequency()
       if (probe && rows) {
@@ -232,7 +247,7 @@ export class SpectraPlot {
           for (let i = 0; i < steps; i += 4) {
             const row = rows[i]
             if (!row) continue
-            const y = h - i / (steps - 1) * (h - lip) - lip * intensity(row.bins[bin]!)
+            const y = h - i / (steps - 1) * (h - lip) - lip * strength(row.bins[bin]!)
             const distance = Math.abs(y - b * h)
             if (distance < nearest) {
               nearest = distance
@@ -246,11 +261,11 @@ export class SpectraPlot {
       }
     } else if (view === 'Curtains') {
       frequency()
-      for (let i = 0; i <= 6; i++) tick(h * i / 6, String(-16 * i))
+      for (let i = 0; i <= 6; i++) tick(h * i / 6, String(-depth * i / 6))
       if (frame && rows) {
         const bins = frame.history.current.bins
-        const crest = (i: number) => h * (1 - intensity(bins[i]!))
-        const raster = this.rasterize(rows, ink)
+        const crest = (i: number) => h * (1 - strength(bins[i]!))
+        const raster = this.rasterize(rows, ink, depth)
         const dx = w / bands
         // Stretch the same measured history over the distance to the
         // pool. The water has no independent particle or animation clock.
@@ -262,7 +277,7 @@ export class SpectraPlot {
           const x = i * dx
           c.drawImage(raster, i, 0, 1, steps, x, y, dx + .15, h - y)
           const contrast = Math.max(0, (bins[i]! - (rows[3]?.bins[i] ?? bins[i]!)) / 20)
-          const light = Math.min(1, contrast + .16 * intensity(bins[i]!))
+          const light = Math.min(1, contrast + .16 * strength(bins[i]!))
           c.globalAlpha = light
           c.fillStyle = ink[5]
           c.fillRect(x, y, Math.max(.65, dx * .48), h - y)
@@ -280,7 +295,7 @@ export class SpectraPlot {
         // scaling to h by w, (x,y) → (w−y,h−x) puts that corner at bottom right.
         // Picking runs the same swap and reversals backwards.
         c.transform(0, -1, -1, 0, w, h)
-        c.drawImage(this.rasterize(rows, ink), 0, 0, h, w)
+        c.drawImage(this.rasterize(rows, ink, depth), 0, 0, h, w)
         c.restore()
         let index = Math.round((1 - a) * (steps - 1))
         // Over a gap, the probe searches toward now. A pointer 2 s back can report
@@ -299,8 +314,8 @@ export class SpectraPlot {
       const baseline = split ? h / 2 : h
       const range = split ? baseline : h
       if (split) {
-        for (const i of [-2, -1, 0, 1, 2]) tick(baseline + i * h / 4, String(48 * Math.abs(i) - 96))
-      } else for (let i = 0; i <= 6; i++) tick(h * i / 6, String(-16 * i))
+        for (const i of [-2, -1, 0, 1, 2]) tick(baseline + i * h / 4, String(depth * (Math.abs(i) / 2 - 1)))
+      } else for (let i = 0; i <= 6; i++) tick(h * i / 6, String(-depth * i / 6))
       frequency()
       for (const [values, sign, color] of [[frame?.r, split ? 1 : -1, right], [frame?.l, -1, left]] as const) {
         if (!values) continue
@@ -312,7 +327,7 @@ export class SpectraPlot {
             // their geometric centre, regardless of which band won. A narrow peak
             // anywhere in columns 200–209 lights the same 689 Hz bar.
             const peak = Math.max(...values.subarray(i * 10, i * 10 + 10))
-            const size = intensity(peak) * range * sign
+            const size = strength(peak) * range * sign
             if (!size) continue
             c.fillStyle = fill
             c.fillRect(i * dx + 1, baseline, dx - 2, size)
@@ -320,7 +335,7 @@ export class SpectraPlot {
             c.fillRect(i * dx + 1, baseline + size, dx - 2, -2 * sign)
           }
         } else {
-          contour(c, bands, w, i => h * (1 - intensity(values[i]!)), h, color, fill)
+          contour(c, bands, w, i => h * (1 - strength(values[i]!)), h, color, fill)
         }
       }
       if (probe && frame) {
@@ -328,9 +343,15 @@ export class SpectraPlot {
         const db = (values: Float32Array) => formatDb(split ? Math.max(...values.subarray(i, i + 10)) : values[bin]!)
         readout = (split ? Math.round(hzAt((i + 5) / bands)) : hz) + ' Hz   L ' + db(frame.l) + '  R ' + db(frame.r)
       }
+    } else if (view === 'Levels') {
+      levels(c, ink, w, h, depth, meters?.levels)
+    } else if (view === 'Loudness') {
+      time()
+      for (let i = 0; i <= 6; i++) tick(h * i / 6, String(-depth * i / 6))
+      readout = loudness(c, ink, w, h, depth, seconds, meters?.loud, probe)
     } else if (view === 'Level history') {
       time()
-      for (let i = 0; i <= 6; i++) tick(h * i / 6, String(-16 * i))
+      for (let i = 0; i <= 6; i++) tick(h * i / 6, String(-depth * i / 6))
       if (rows) {
         const fill = wash(c, 0, h, ink[3] + 'cc', ink[2] + '1a')
         for (const [key, color] of [['rms',ink[2]], ['peakR', right], ['peakL', left]] as const) {
@@ -342,7 +363,7 @@ export class SpectraPlot {
               drawing = false
               continue
             }
-            const x = w * (1 - i / (steps - 1)), y = h * (1 - intensity(decibels(row[key])))
+            const x = w * (1 - i / (steps - 1)), y = h * (1 - strength(decibels(row[key])))
             if (key === 'rms') {
               c.fillStyle = fill
               c.fillRect(Math.max(0, x - w / (steps - 1)), y, w / (steps - 1), h - y)
@@ -361,12 +382,12 @@ export class SpectraPlot {
       }
     } else if (view === 'Sunburst' || view === 'Stereo field') {
       c.translate(w / 2 - 10, h / 2 + 7)
-      circular(c, view, ink, w, h, frame)
+      circular(c, view, ink, w, h, display, frame, meters)
     } else {
       const mid = view === 'Mid / Side'
-      const scale = autoScale(frame)
-      const limit = String(scale).replace(/^0\./, '.')
-      for (let i = 0; i <= 4; i++) division(i * w / 4, i === 4 ? 'Now' : '−' + (4 - i) * 10)
+      const scale = autoScale(frame) / display.zoom
+      const limit = scaleLabel(scale)
+      for (let i = 0; i <= 4; i++) division(i * w / 4, i === 4 ? 'Now' : '−' + (4 - i) * display.sweep / 4)
       label(c, -19, h + 16, 'ms', 'right')
       for (let j = 0; j < 2; j++) {
         const base = (.25 + .5 * j) * h, color = j ? right : left
@@ -375,34 +396,43 @@ export class SpectraPlot {
         tick(base - .22 * h, '+' + limit)
         tick(base + .22 * h, '−' + limit)
         if (!frame) continue
-        // 40 ms spans 1,920 samples at 48 kHz and 3,840 at 96 kHz. Offsets 0 to n
-        // − 1 from length − n include the latest sample at the right edge.
-        const n = Math.round(frame.rate * .04)
+        const n = Math.min(frame.left.length, Math.round(frame.rate * display.sweep / 1000))
         const sample = (i: number) => {
           const k = frame.left.length - n + i
           const l = frame.left[k]!, r = frame.right[k]!
           return mid ? (l + (j ? -r : r)) / 2 : j ? r : l
         }
+        c.save()
+        c.beginPath()
+        c.rect(0, base - h / 4, w, h / 2)
+        c.clip()
         contour(c, n, w, i => base - sample(i) / scale * .22 * h, base, color, color + '56', 1.12)
+        c.restore()
         if (probe) readout += ' ' + name + ' ' + sample(Math.round((n - 1) * a)).toFixed(4)
       }
     }
-    if (probe && frame && view !== 'Sunburst' && view !== 'Stereo field') {
+    if (probe && frame && view !== 'Sunburst' && view !== 'Stereo field' && view !== 'Levels') {
       const px = a * w, py = probeY
       line(c, px, 0, px, h, '#ffffffb0')
       if (view === 'Waterfall' || view === 'Ridges' || view === 'Spectrogram')
         line(c, 0, py, w, py, '#ffffffa0')
       const text = readout || '—'
-      const size = c.measureText(text).width + 12
-      const x = Math.min(w - size, Math.max(0, px - size / 2))
+      const size = Math.min(c.measureText(text).width + 12, width - 8)
+      const x = Math.max(4 - x0, Math.min(w - size, Math.max(0, px - size / 2)))
       const y = py < h / 2 ? h - 27 : 4
       c.fillStyle = '#041419ee'
       c.fillRect(x, y, size, 23)
-      label(c, x + 6, y + 12, text, 'left', '#fffce9')
+      c.fillStyle = '#fffce9'
+      c.textAlign = 'left'
+      c.fillText(text, x + 6, y + 12, size - 12)
     }
     c.restore()
     return readout
   }
+}
+
+function scaleLabel(value: number) {
+  return String(Number(value.toPrecision(2))).replace(/^0\./, '.')
 }
 
 function autoScale(frame?: SpectraFrame) {
@@ -415,12 +445,13 @@ function autoScale(frame?: SpectraFrame) {
 
 // The phase display uses equal physical scales for (R−L)/2 and (L+R)/2.
 // A wider window leaves space for the two component waveforms alongside it.
-function circular(c: Ink, view: SpectraView, ink: Ramp, w: number, h: number, frame?: SpectraFrame) {
+function circular(c: Ink, view: SpectraView, ink: Ramp, w: number, h: number, display: Display,
+  frame?: SpectraFrame, meters?: SpectraReading) {
   const burst = view === 'Sunburst'
   const radius = Math.min(h, w) * .43
   const span = burst ? w * .46 : radius
   const left = ink[3], right = ink[4]
-  const scale = autoScale(frame)
+  const scale = autoScale(frame) / display.zoom
   const gauge = (fraction: number) => burst ? .16 + .84 * fraction : fraction
   for (let i = 0; i <= 4; i++) {
     const t = gauge(i / 4)
@@ -456,7 +487,7 @@ function circular(c: Ink, view: SpectraView, ink: Ramp, w: number, h: number, fr
         // Sharing the rounded boundary between adjacent wedges covers each band
         // once. This still holds when n does not divide 400.
         const first = Math.floor(i * bands / n), last = Math.floor((i + 1) * bands / n)
-        const r = gauge(intensity(Math.max(...values.subarray(first, last))))
+        const r = gauge(intensity(Math.max(...values.subarray(first, last)), display.range))
         const start = pi * (1 - (i + .88) / n), end = pi * (1 - (i + .12) / n)
         c.beginPath()
         c.arc(0, 0, r, start, end)
@@ -473,7 +504,7 @@ function circular(c: Ink, view: SpectraView, ink: Ramp, w: number, h: number, fr
   line(c, 0, -radius, 0, radius)
   line(c, -radius, 0, radius, 0)
   label(c, 0, -radius - 12, 'Mono')
-  label(c, 0, radius + 13, '±' + scale)
+  label(c, 0, radius + 13, '±' + scaleLabel(scale))
   for (const sign of [-1, 1]) {
     const diag = radius / Math.SQRT2
     const color = sign < 0 ? left : right
@@ -491,18 +522,40 @@ function circular(c: Ink, view: SpectraView, ink: Ramp, w: number, h: number, fr
       if (frame) {
         const samples = sign < 0 ? frame.left : frame.right
         contour(c, samples.length - frame.start, 2 * radius,
-          i => samples[frame.start + i]! * room / scale, 0, color, color + '67', .8)
+          i => Math.max(-1, Math.min(1, samples[frame.start + i]! / scale)) * room, 0, color, color + '67', .8)
       }
       c.restore()
     }
   }
   if (!frame) return
   c.beginPath()
+  c.arc(0, 0, radius, 0, pi * 2)
+  c.clip()
   // Before the screen's y flip, x = (R−L)/2 and y = (L+R)/2. Squaring and adding
   // cancels the cross terms, so radius² in signal units is (L²+R²)/2. A hard-left
   // sample reaches 1/√2 of the radius of the same sample in both ears. The Mid /
   // Side trace uses the opposite sign for Side.
   const k = radius / (scale * 2)
+  // Use measured points in audio order. A repaint, resize or palette change
+  // while held cannot darken or age the image.
+  const trail = meters?.trail
+  if (trail && display.trail) {
+    c.lineWidth = 1
+    c.strokeStyle = left
+    for (let age = Math.min(trail.length, Math.round(display.trail * 20)); age > 0; age--) {
+      const points = trail[trail.length - age]
+      if (!points) continue
+      c.beginPath()
+      for (let i = 0; i < points.length; i += 2) {
+        const l = points[i] ?? 0, r = points[i + 1] ?? 0
+        c.lineTo(k * (r - l), -k * (l + r))
+      }
+      c.globalAlpha = .34 * Math.exp(-age / (display.trail * 8))
+      c.stroke()
+    }
+    c.globalAlpha = 1
+  }
+  c.beginPath()
   for (let i = frame.start; i < frame.left.length; i++) {
     const l = frame.left[i]!, r = frame.right[i]!
     c.lineTo(k * (r - l), -k * (l + r))
@@ -514,4 +567,85 @@ function circular(c: Ink, view: SpectraView, ink: Ramp, w: number, h: number, fr
   c.strokeStyle = left + 'b2'
   c.lineWidth = .85
   c.stroke()
+}
+
+function levels(c: Ink, ink: Ramp, w: number, h: number, depth: number, frame: SpectraReading['levels']) {
+  const divisions = w < 370 ? 4 : 6
+  const bar = h * .26
+  for (let i = 0; i <= divisions; i++) {
+    const x = w * i / divisions
+    line(c, x, 0, x, h)
+    label(c, x, h + 16, String((i - divisions) * depth / divisions))
+  }
+  for (const i of [0, 1] as const) {
+    const ear = frame?.ears[i]
+    const y = h * (.25 + i * .5), color = i ? ink[4] : ink[3]
+    label(c, -16, y, i ? 'R' : 'L', 'center', color)
+    const ramp = c.createLinearGradient(0, 0, w, 0)
+    ramp.addColorStop(0, ink[1])
+    ramp.addColorStop(.7, color)
+    ramp.addColorStop(.92, color)
+    ramp.addColorStop(1, ink[5])
+    const width = (db: number) => intensity(db, depth) * w
+    const average = ear ? width(ear.rms) : 0
+    const peak = ear ? width(ear.bar) : 0
+    c.fillStyle = '#0210139c'
+    c.fillRect(0, y - bar / 2, w, bar)
+    c.fillStyle = ramp
+    c.fillRect(0, y - bar / 2, average, bar)
+    c.globalAlpha = .32
+    c.fillRect(average, y - bar / 2, Math.max(0, peak - average), bar)
+    c.globalAlpha = 1
+    c.fillStyle = '#021013a8'
+    for (let x = 0; x < w; x += Math.max(4, w / 100)) c.fillRect(x, y - bar / 2, 1, bar)
+    if (average) line(c, average, y - bar / 2, average, y + bar / 2, color)
+    if (ear && ear.held > -depth) {
+      const mark = width(ear.held)
+      line(c, mark, y - bar * .63, mark, y + bar * .63, ear.held > 0 ? '#ff7667' : ink[5])
+    }
+  }
+}
+
+function loudness(c: Ink, ink: Ramp, w: number, h: number, depth: number, span: number,
+  rows: SpectraReading['loud'] | undefined, probe?: Probe) {
+  const latest = rows?.at(-1)
+  if (!rows || !latest) return ''
+  const y = (db: number) => h * (1 - intensity(db, depth))
+  const steps = span * 20
+  const x = (i: number) => w * (1 - (rows.length - 1 - i) / steps)
+  for (const key of ['momentary', 'short'] as const) {
+    const fast = key === 'momentary'
+    // A partial window has no reading yet, even for a silent source.
+    const warmup = fast ? .4 : 3
+    if (latest.time < warmup) continue
+    const visible = Math.min(steps, Math.round((latest.time - warmup) * 20))
+    const first = Math.max(0, rows.length - 1 - visible)
+    c.beginPath()
+    for (let i = first; i < rows.length; i++) {
+      const row = rows[i]
+      if (row) c.lineTo(x(i), y(row[key]))
+    }
+    c.strokeStyle = fast ? ink[3] : ink[4]
+    c.lineWidth = fast ? 1.5 : 2
+    c.stroke()
+    if (fast) {
+      c.lineTo(w, h)
+      c.lineTo(x(first), h)
+      c.fillStyle = wash(c, 0, h, ink[3] + 'b0', ink[2] + '65', ink[1] + '0a')
+      c.fill()
+    }
+  }
+  if (latest.integrated > -depth) {
+    const at = y(latest.integrated)
+    c.setLineDash([5, 5])
+    line(c, 0, at, w, at, ink[5] + 'aa')
+    c.setLineDash([])
+  }
+  if (!probe) return ''
+  const age = Math.round((1 - probe.x) * steps)
+  const row = rows[rows.length - 1 - age]
+  if (!row) return '—'
+  const fast = row.time >= .4 ? formatDb(row.momentary) : '—'
+  const slow = row.time >= 3 ? formatDb(row.short) : '—'
+  return (age / 20).toFixed(2) + 's  ' + fast + ' / ' + slow + ' LUFS'
 }

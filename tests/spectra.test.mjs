@@ -5,7 +5,7 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   entryPoints: ['src/sim/spectra.ts'], bundle: true, write: false, format: 'esm', platform: 'node',
 })
-const { bands, hzAt, hzPosition, intensity, seconds, SpectraHistory, stereoStats } =
+const { bands, hzAt, hzPosition, intensity, maxHistory, seconds, SpectraHistory, stereoStats } =
   await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 
 test('spectrascope keeps isolated, silent and antiphase channels distinct', () => {
@@ -39,4 +39,23 @@ test('spectrascope history follows the audio clock through skipped frames and wr
   assert.equal(frames.at(-1).bins[0], -16)
   assert.equal(frames[0].at - frames.at(-1).at, seconds)
   assert.equal(frames[40], undefined)
+})
+
+test('the scope dials rescale existing data and keep the same latest measurement', () => {
+  const history = new SpectraHistory()
+  const levels = stereoStats(Float32Array.of(.3), Float32Array.of(.1))
+  const a = new Float32Array(bands), b = new Float32Array(bands).fill(-Infinity)
+  for (let i = 0; i <= 600; i++) history.add(i / 20, a.fill(i - 640), b, levels)
+  for (const span of [1, seconds, 9, maxHistory]) {
+    const rows = history.rows(81, .066, span)
+    assert.ok(rows.every(Boolean))
+    assert.equal(rows[0], history.current)
+    assert.equal(rows.at(-1).at, 30 - span)
+    assert.equal(rows.at(-1).bins[0], -40 - span * 20)
+  }
+  const peak = history.current.bins[0]
+  assert.equal(intensity(peak, 80), .5)
+  assert.equal(intensity(peak, 36), 0)
+  assert.equal(intensity(-Infinity, 36), 0)
+  assert.equal(history.current.bins[0], -40)
 })

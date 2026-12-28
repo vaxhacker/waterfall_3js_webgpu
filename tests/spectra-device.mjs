@@ -120,7 +120,7 @@ export async function checkSpectra(page, { artwork = false } = {}) {
     const frozen = await image()
     await page.waitForTimeout(140)
     assert.equal(await image(), frozen)
-    const chart = host.getByRole('slider')
+    const chart = host.locator('canvas.trace[role=slider]')
     await chart.press('ArrowRight')
     assert.equal(await chart.getAttribute('aria-valuenow'), '51')
     assert.match(await chart.getAttribute('aria-valuetext'), /Hz.+dB/)
@@ -179,7 +179,8 @@ export async function checkSpectra(page, { artwork = false } = {}) {
     assert.deepEqual(resized, Array(3).fill([1, true, .49, '49']))
     const box = await hold.boundingBox()
     const all = await view.locator('option').evaluateAll(list => list.map(el => el.value))
-    assert.equal(all.length, 11)
+    assert.equal(all.length, 13)
+    assert.deepEqual(all.slice(-2), ['Levels', 'Loudness'])
     for (const name of all) {
       await view.selectOption(name)
       await shot(name.replace(/[^a-z]/gi,''))
@@ -258,7 +259,7 @@ export async function checkSpectra(page, { artwork = false } = {}) {
     await hold.click()
     await host.evaluate(el => {el.playing = false})
     assert.deepEqual(await host.evaluate(el => [el.writes, el.hasAttribute('signal')]), [[],false])
-    console.log('Spectrascope live mix, eleven views, local palettes, freeze, silent source, layout and visibility passed')
+    console.log('Spectrascope live mix, thirteen views, local palettes, freeze, silent source, layout and visibility passed')
   } finally {
     if (await host.count()) await host.evaluate(async el => {
       el.remove()

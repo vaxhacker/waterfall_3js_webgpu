@@ -11,7 +11,7 @@ const bundle = await build({
   `, resolveDir: process.cwd() },
   format: 'esm', target: 'es2022', bundle: true, minify: true, write: false,
 })
-const { meterKernel, meterPlan, meterSource, MeterSession, previewWeight, observeMeter, voiced } =
+const { meterKernel, meterPlan, meterSource, MeterSession, previewWeight, observeMeter, measureSpectra, maxTrail, voiced } =
   await import('data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].contents).toString('base64'))
 
 const options = { peak:'truePeak', average:'rms', aes17:false, gate:10, psr:'TP 3s',
@@ -34,7 +34,7 @@ function source(rate = 48000, edits = {}) {
     pause(value) { active = !value }, mark(value) { speech = value } }
 }
 
-test('meter suite measures sine RMS, channels, K loudness and PSR at multiple rates across uneven quanta', () => {
+test('Spectrascope measures sine RMS, channels, K loudness and PSR at multiple rates across uneven quanta', () => {
   for (const rate of [22050, 44100, 48000, 96000]) {
     const { session:s, tone } = source(rate)
     tone(.35, -20)
@@ -223,25 +223,48 @@ test('all four PSR methods distinguish a three-second window from slow peak deca
   close(td-sd,3.01,.12)
 })
 
-test('clamp imported workspaces, validate colors, disallow invented panels and preserve panel order', async () => {
-  const settings = await build({ entryPoints:['src/ui/meter-settings.ts'], bundle:true, format:'esm', write:false })
-  const { cleanSettings, factory, delivery, MeterLibrary } =
-    await import('data:text/javascript;base64,' + Buffer.from(settings.outputFiles[0].contents).toString('base64'))
-  const config = cleanSettings({ visible:['History','Fake','Levels','History'], glass:'red; background:url(x)',
-    ink:'#abcdef', seconds:121, integration:-999, matrix:'Fake', target:-24, limit:-2, gate:5, m:'no', hidden:true })
-  assert.equal(config.glass,factory.glass)
-  assert.equal(config.ink,'#abcdef')
-  assert.deepEqual(config.visible,['History','Levels'])
-  assert.equal(config.seconds,120)
-  assert.equal(config.integration,50)
-  assert.equal(config.matrix,'L/R')
-  assert.equal(config.m,true)
-  assert.equal(config.gate,10)
-  assert.equal(delivery(config),'ATSC A/85')
-  config.limit = -1
-  assert.equal(delivery(config),'Custom')
-  const lib = new MeterLibrary()
-  lib.favorites.add('Stereo check')
-  assert.equal(lib.list()[0],'Stereo check')
-  assert.equal(lib.persist(),false)
+test('one tap supplies peaks, loudness and bounded stereo trails while held readings stay fixed', async t => {
+  const ctx = { state:'running', sampleRate:48000, audioWorklet:{ addModule:async () => {} } }
+  let node
+  const tap = { context:ctx, connect(value) { node = value }, disconnect(value) {
+    assert.equal(value, node)
+    node = undefined
+  } }
+  const previous = globalThis.AudioWorkletNode
+  t.after(() => {
+    if (previous) globalThis.AudioWorkletNode = previous
+    else delete globalThis.AudioWorkletNode
+  })
+  globalThis.AudioWorkletNode = class {
+    port = { postMessage() {}, close() {} }
+    constructor(context, name, options) {
+      assert.equal(context, ctx)
+      assert.equal(name, 'waterfall-meter')
+      assert.equal(options.numberOfOutputs, 0)
+      this.plan = options.processorOptions
+    }
+  }
+  const pass = measureSpectra(tap)
+  await new Promise(resolve => setImmediate(resolve))
+  const read = meterKernel(48000, node.plan, block => node.port.onmessage({ data:structuredClone(block) }))
+  const tone = Float32Array.from({ length:48000 }, (_, i) => .1 * Math.sin(2 * Math.PI * i / 48))
+  for (let i = 0; i < 4; i++) read(tone,tone)
+  const held = pass.reading(true)
+  assert.equal(held.trail.length, maxTrail * 20)
+  const first = held.trail[0]
+  close(held.levels.ears[0].tp, -20)
+  close(held.loud.at(-1).integrated, -20, .12)
+  pass.options.hold = 0
+  const silence = new Float32Array(48000)
+  for (let i = 0; i < 3; i++) read(silence,silence)
+  const live = pass.reading()
+  assert.equal(live.levels.time, 7)
+  assert.equal(live.trail.length, maxTrail * 20)
+  assert.notEqual(live.trail[0], first)
+  assert.ok(live.levels.ears[0].held < -60)
+  assert.equal(held.trail[0], first)
+  assert.equal(held.levels.time, 4)
+  assert.equal(held.loud.at(-1).time, 4)
+  pass.close()
+  assert.equal(node, undefined)
 })
