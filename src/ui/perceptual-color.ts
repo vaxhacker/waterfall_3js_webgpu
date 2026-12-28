@@ -30,6 +30,9 @@ export function toOKLCH({ r, g, b }: Color, fallbackHue = 0): OKLCH {
   const x = 1.9779984951 * u - 2.428592205 * v + 0.4505937099 * w
   const y = 0.0259040371 * u + 0.7827717662 * v - 0.808675766 * w
   const c = Math.hypot(x, y)
+  // Hue is the angle of (x,y). Near the origin even roundoff can turn it a long
+  // way. Linear grey (.125,.125,.125) gives L ≈ .5 after the cube root and keeps
+  // the user's last hue.
   return c < 0.000004
     ? { l, c: 0, h: fallbackHue }
     : { l, c, h: (Math.atan2(y, x) / rad + 360) % 360 }
@@ -56,6 +59,9 @@ export function hueSlice(degrees: number) {
   }
   const extent = (l: number) => {
     if (l <= 0 || l >= 1) return 0
+    // At L = .5 the usable chroma reaches about .091 at 180° and .281 at 270°.
+    // Searching along the chosen hue avoids clipping a channel and turning the
+    // hue. Eighteen halvings leave a bracket .4/2¹⁸ ≈ 1.53×10⁻⁶ wide.
     let low = 0, high = 0.4
     for (let i = 0; i < 18; i++) {
       const c = (low + high) * 0.5

@@ -13,6 +13,9 @@ export interface ScopeReading {
 }
 export type ScopeReader = (picture?: boolean) => Promise<ScopeReading | undefined>
 
+// The shader writes 300 words. Four header words precede the hue and light bins,
+// then five sets of R, G, B and count. The first word is the floating-point
+// threshold, which survives clearing the counters.
 const summaryBytes = 4 * (4 + 180 + 96 + 5 * 4)
 const size = summaryBytes + 4 * 192 * 112
 
@@ -82,6 +85,9 @@ export class ColorScope {
 
   async read(image: GPUTexture, neutralCut: number, picture = false) {
     if (this.busy || (this.reading && (!picture || this.reading.image))) return this.reading
+    // Leave one word bound for the trailing pixels array in a summary read.
+    // readScope uses arrayLength > 1 to decide whether to write the preview. Both
+    // paths produce the same first 1200 bytes.
     const length = picture ? size : summaryBytes + 4
     this.busy = true
     const { revision, device, pipeline } = this
