@@ -49,6 +49,12 @@ export async function checkFlight(page) {
     assert.equal(await read('Echo'), 50)
     const leftTime = face.getByRole('slider', { name: 'Left time', exact: true })
     const rightTime = face.getByRole('slider', { name: 'Right time', exact: true })
+    for (const dial of [leftTime, rightTime]) {
+      const { name, caption } = await dial.evaluate(input => ({
+        name: input.ariaLabel, caption: input.labels[0].textContent.trim(),
+      }))
+      assert.equal(name, caption)
+    }
     assert.equal(await leftTime.inputValue(), '3')
     assert.equal(await rightTime.inputValue(), '4')
     const shorter = face.getByRole('button', { name: 'Shorter · Left time', exact: true })
