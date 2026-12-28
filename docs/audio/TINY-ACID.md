@@ -17,9 +17,9 @@ The first stop restores the original oscillator, **SAW** for acid bass or **TRI*
 | YOLO | Roland Alpha Juno | `Synth Aciddump10noRezzz.wav` |
 | M-mm | E-mu Vintage Pro | `BASS-303-esque.wav` |
 
-The built-in card uses [48 harmonic levels per wave](../../src/sim/bass-waves.ts), measured from [Legowelt’s instrument packs](https://www.legowelt.org/samples/). Each profile averages five windows of eight cycles each. Tiny Acid supplies the phase, pitch, envelope and filter. No WAV files are needed.
+The four sample-card stops use [48 harmonic levels per wave](../../src/sim/bass-waves.ts), measured from [Legowelt’s instrument packs](https://www.legowelt.org/samples/). Each profile averages five windows of eight cycles each. Tiny Acid supplies the phase, pitch, envelope and filter. No WAV files are needed.
 
-**TWIN** adds a second, slightly sharp saw oscillator with independent drift. A moving comparator turns it into a pulse with varying width. The pulse and first saw share a saturating buffer, a coupling high-pass and a swept low-pass before the normal instrument filter. Both oscillators follow slides and wow. Attack FM reaches the first oscillator. The upper keys keep their original sound. For a darker bass try TWIN with the filter peak near 1.2 kHz, a little resonance and a short sweep.
+For a darker bass, tap **TWIN** and try a filter peak near 1.2 kHz, a little resonance and a short sweep. Two saw oscillators follow the same slide. The second runs slightly sharp and drifts. A moving threshold turns it into a pulse whose width changes over time. The pulse and first saw share a saturating buffer, a coupling high-pass and a swept low-pass before the instrument filter. Attack FM reaches the first oscillator. Upper keyboard parts keep their original sound.
 
 ## Make a variation
 

@@ -129,6 +129,7 @@ test('bass wave is saved separately from the notes and absent on old links', () 
   const legacy = m.restorePatch(0, { audioSynthPattern: 21 }, () => Error('invalid old patch'))
   assert.equal(legacy.audioSynthWave, 0)
   assert.ok(m.assignable('audioSynthWave'))
+  assert.equal(m.twinWave, 6)
   const phrase = read(legacy)
   for (let i = 0; i < 7; i++) {
     const patch = m.presetPatch(0, { ...legacy, audioSynthWave: i })
