@@ -1,3 +1,4 @@
+import { appTitles } from '../app-titles'
 import { html, svg } from 'lit'
 import type { ResortPlan } from '../sim/resort'
 import type { Settings } from '../sim/settings'
@@ -153,7 +154,7 @@ const panorama = svg`<svg class="panorama" aria-hidden="true" viewBox="0 0 900 1
 export const resortMasthead = html`<div class="masthead">
   ${panorama}
   <div class="brand">
-    <h2 aria-label="Riveria">${signature}</h2>
+    <h2 aria-label=${appTitles.resort}>${signature}</h2>
     <strong>Swimming pools</strong>
   </div>
 </div>`

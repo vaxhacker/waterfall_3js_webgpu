@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { popularity } from '../analytics'
 import { favoriteButton, favoritesOnly, keywordButton, loadStars, ratedOnly, starsGiven, toggleStar } from './library-controls'
 import { inSpareMoments } from './spare-moments'
@@ -732,7 +733,7 @@ export class PresetBrowser extends LitElement {
                 aria-description="Combine names, effects and #tags. Press Down to browse or Enter to load the first match."
                 placeholder="Names or #tags"
                 .value=${this.query}
-                @keydown=${(e: KeyboardEvent) => {
+                @keydown=${inputDispatcher.focused((e: KeyboardEvent) => {
                   if (e.key === 'Enter' && !e.isComposing) {
                     // Selection restores focus to the launcher, which would also receive Enter.
                     e.preventDefault()
@@ -742,7 +743,7 @@ export class PresetBrowser extends LitElement {
                     e.preventDefault()
                     this.firstCard()?.focus()
                   }
-                }}
+                })}
                 @input=${(e: Event) => this.filter(this.group, (e.target as HTMLInputElement).value)}
             /></label>
             <label class="filter"
@@ -768,10 +769,10 @@ export class PresetBrowser extends LitElement {
           @pointerout=${this.cancelHold}
           @pointerup=${this.cancelHold}
           @contextmenu=${this.showTiming}
-          @keydown=${(e: KeyboardEvent) => {
+          @keydown=${inputDispatcher.focused((e: KeyboardEvent) => {
             this.rateKey(e)
             this.showTiming(e)
-          }}
+          })}
         >
           <article
             @scroll=${this.scrolled}

@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { html, nothing, type PropertyValues } from 'lit'
 import { keyed } from 'lit/directives/keyed.js'
 import { ScenePart } from './scene-part'
@@ -26,7 +27,7 @@ export function micRange(mix: FieldMix, saved: FieldMix, ranges: HeldSettings, k
       step=${step} .value=${String(v)} style=${`--value:${(v - min) / (max - min) * 100}%`}
       @dblclick=${() => edit({ [key]: fieldMics.defaults[key] })}
       @pointerdown=${(e: PointerEvent) => ranges.press(e, key, v)}
-      @keydown=${(e: KeyboardEvent) => ranges.key(e, key, v)}
+      @keydown=${inputDispatcher.focused((e: KeyboardEvent) => ranges.key(e, key, v))}
       @input=${(e: Event) => {
         const value = (e.currentTarget as HTMLInputElement).valueAsNumber
         ranges.move(key, value)

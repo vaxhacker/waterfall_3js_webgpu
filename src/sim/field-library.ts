@@ -11,6 +11,10 @@ export function fieldWindow(clip: FieldClip, region: FieldRegion) {
   const end = head + Math.round((length - head) * region.end / 100)
   const shaped = !!(region.start || region.end !== 100 || region.attack || region.release)
   const divisor = !shaped ? 1 : rate >= 64000 ? 8 : rate >= 32000 ? 4 : rate >= 16000 ? 2 : 1
+  // With 84003 usable frames at 48 kHz and a shaped cut, rounding down leaves
+  // 84000 audio frames and 21000 control frames at 12 kHz. Both repeat every 1.75
+  // s. Leaving three unmatched samples would shift the envelope by one millisecond
+  // in sixteen loops.
   const frames = Math.floor((end - from) / divisor) * divisor
   return { offset: from / rate, duration: frames / rate, frames: frames / divisor, rate: rate / divisor, shaped }
 }
@@ -22,6 +26,9 @@ export function fieldEnvelope(samples: Float32Array, rate: number, region: Field
     const n = Math.min(samples.length >> 1, Math.round(Math.max(.006 * rate, samples.length * percent / 100)))
     for (let i = 0; i < n; i++) {
       const x = i / n
+      // The derivative of 3x² − 2x³ is 6x(1−x). Both ends have zero slope where
+      // the gain meets silence or the flat part. At 12 kHz a 6 ms ramp spans 72
+      // steps and sample 36 has gain .5.
       samples[reverse ? samples.length - 1 - i : i] = x * x * (3 - 2 * x)
     }
   }

@@ -2,8 +2,24 @@ import assert from 'node:assert/strict'
 import { waterPanel } from './water-panel.mjs'
 
 export async function checkUnderwater(page) {
-  await waterPanel(page, 'underwater', async ({ host, button, input, read }) => {
+  await waterPanel(page, 'underwater', async ({ host, panel, button, input, read }) => {
     const path = await read('path')
+    // A keyboard dive belongs to the live camera. Exiting it must not
+    // select the programmed shot or change any of the scene controls.
+    await host.evaluate(el => {
+      const rig = new window.model.CameraRig()
+      el.rig = rig
+      rig.frame(el.base)
+      rig.advance(2, el.base, new Set(['q']))
+      rig.update(1, el.base.fov, 0, el.base)
+      el.addEventListener('surface-camera', () => { rig.descent = 0 }, { once: true })
+    })
+    const preview = panel.locator('scene-glass')
+    await preview.dispatchEvent('scene-frame')
+    await button('Exit dive').click()
+    assert.equal(await host.evaluate(el => el.rig.descent), 0)
+    assert.equal(await read('diveEnabled'), false)
+    await preview.dispatchEvent('scene-frame')
     await button('Dive in').click()
     assert.equal(await read('diveEnabled'), true)
     await button('Tropical Lagoon').click()

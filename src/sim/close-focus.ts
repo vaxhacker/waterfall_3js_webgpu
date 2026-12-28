@@ -99,6 +99,9 @@ export function macroAmount({ macroRatio }: Magnification) {
  * requires a little clearance. Ease the first 5% of reproduction so LFOs
  * can start from zero without travelling through infinity. */
 export function workingDistance(s: Magnification, mm: number) {
+  // With object distance u, image distance v and m = v/u, the thin lens equation
+  // 1/f = 1/u + 1/v gives u = f(1 + 1/m). The 85 mm floor can change the achieved
+  // ratio. A 17 mm lens set to 1× reaches 17/(85−17) = .25× here.
   return Math.max(0.085, (mm * (1 + 1 / Math.max(0.035, s.macroRatio))) / 1000)
 }
 
@@ -108,6 +111,8 @@ export function reproduction(s: Magnification, mm: number) {
 }
 
 export function extensionLoss(s: Magnification, mm: number) {
+  // At 1× with a 100 mm lens both distances are 200 mm. Spreading the same light
+  // across twice the image width and height costs a factor of four, or two stops.
   return 2 * Math.log2(1 + reproduction(s, mm))
 }
 

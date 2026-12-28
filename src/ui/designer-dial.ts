@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { GestureAxis } from './gesture-axis'
 import { ScenePart } from './scene-part'
 import { html, type PropertyValues } from 'lit'
@@ -137,10 +138,10 @@ export class DesignerDial extends ScenePart {
           }}
           @pointermove=${(e: PointerEvent) => this.drag.move(e)}
           @pointerup=${this.finish} @pointercancel=${this.finish} @lostpointercapture=${this.finish}
-          @keydown=${(e: KeyboardEvent) => {
+          @keydown=${inputDispatcher.focused((e: KeyboardEvent) => {
             this.hands.begin(e, key, base)
             this.finish(e)
-          }} @blur=${this.finish}
+          })} @blur=${this.finish}
           @dblclick=${() => this.set(defaults[key])}>
       </div>
       <precise-value .scene=${this.scene} .param=${key} .label=${label} .text=${text} .value=${base}></precise-value>`

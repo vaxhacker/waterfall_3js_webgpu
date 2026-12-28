@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { ScenePart } from './scene-part'
 import { html, nothing, svg, type PropertyValues } from 'lit'
 import { live } from 'lit/directives/live.js'
@@ -247,8 +248,8 @@ class LipDesigner extends ScenePart {
           .value=${live(String(value))} @input=${(e: Event) => this.edit({ [key]: (e.target as HTMLInputElement).valueAsNumber * scale })}>
       </label>`
     }
-    return html`<section aria-label="Lip Designer" @keydown=${this.keys}
-      @keyup=${(e: KeyboardEvent) => this.keysDown.delete(e.key)}>
+    return html`<section aria-label="Lip Designer" @keydown=${inputDispatcher.focused(this.keys)}
+      @keyup=${inputDispatcher.focused((e: KeyboardEvent) => this.keysDown.delete(e.key))}>
       <header>
         <strong>Lip Designer</strong>
         <span aria-live="polite">${name}</span>

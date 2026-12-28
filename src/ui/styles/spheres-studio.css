@@ -94,7 +94,7 @@ maker-mark {
   top: calc(var(--side) + 8px);
   bottom: 42px;
   display: grid;
-  grid-template-rows: 42px minmax(0, 1fr) 27px;
+  grid-template-rows: 42px minmax(0, 1fr) 42px;
 }
 .quick header { display: flex; align-items: center; justify-content: space-between; border-bottom: 2px solid var(--ink); }
 .quick h2 { font: 700 23px/1 var(--desk-font); margin: 0; letter-spacing: -.04em; }
@@ -125,7 +125,6 @@ maker-mark {
 }
 .choices button[aria-pressed=true]:focus-visible svg, .coordinate:focus-visible b { color: var(--lemon); }
 .quick p { align-self: center; margin: 0; font-size: 13px; }
-.quick[data-tight] { grid-template-rows: 42px minmax(0, 1fr) 42px; }
 .status { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .fit { flex: none; white-space: nowrap; color: var(--lemon); background: var(--ink); height: 36px; padding: 0 12px; font-weight: 700; }
 .quick[data-drips] { grid-template-rows: 42px minmax(0, 1fr) 58px; }
@@ -226,11 +225,10 @@ article > .presets { position: absolute; left: calc(var(--spine) + 21px); bottom
 article[data-phone] { height: clamp(560px, 100dvh - var(--sleeve-top, 0px) - 62px, 700px); }
 [data-phone] .modes button { font-size: 12px; }
 [data-phone] .quantity output { font-size: 27px; }
-[data-phone] .quick { left: calc(var(--spine) + 11px); right: 11px; top: calc(var(--side) + 5px); bottom: 84px; grid-template-rows: 48px minmax(0, 1fr) 32px; }
+[data-phone] .quick { left: calc(var(--spine) + 11px); right: 11px; top: calc(var(--side) + 5px); bottom: 84px; grid-template-rows: 48px minmax(0, 1fr) 46px; }
 [data-phone] .quick h2 { font-size: 19px; }
 [data-phone] .auto { height: 40px; font-size: 13px; padding: 0 8px; }
 [data-phone] .quick p { font-size: 12px; line-height: 1.15; }
-[data-phone] .quick[data-tight] { grid-template-rows: 48px minmax(0, 1fr) 46px; }
 [data-phone] .fit { height: 41px; font-size: 13px; }
 [data-phone] .choices button { padding: 0 1px; justify-content: center; gap: 5px; font-size: 13px; }
 [data-phone] .choices svg { width: 22px; height: 18px; }
@@ -307,8 +305,32 @@ article[data-phone] { height: clamp(560px, 100dvh - var(--sleeve-top, 0px) - 62p
   nav button[aria-current], .sw button { border: 1px solid ButtonText; clip-path: none; }
 }
 
-.map-switch { padding: 0 12px; height: 35px; font-weight: 700; color: var(--ink); border: 1.5px solid currentColor; background: var(--lavender); }
+.map-switch, .adjust { padding: 0 12px; height: 35px; font-weight: 700; color: var(--ink); border: 1.5px solid currentColor; background: var(--lavender); }
 .map-switch[aria-pressed=true] { background: var(--ink); color: var(--lemon); }
+.map-switch[aria-pressed=false] { background: transparent; }
+.adjustments { display: grid; grid-template-rows: repeat(3, minmax(0, 1fr)); border-bottom: 1.5px solid var(--ink); }
+.axis {
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr) 74px 14px;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+}
+.axis + .axis { border-top: 1px dotted #1a142a96; }
+.axis input { width: 100%; min-width: 0; margin: 0; height: 36px; accent-color: var(--ink); font: inherit; }
+.axis input[type=number] { background: #fcffe0; border: 1px solid var(--ink); color: var(--ink); padding: 0 3px; text-align: right; }
+.axis:has(input:focus-visible) { background: var(--lemon); }
+.axis input[type=number]:focus-visible { background: var(--ink); color: var(--lemon); }
+@media (forced-colors: active) {
+  .axis input:focus-visible { outline: 2px solid Highlight; outline-offset: 1px; }
+}
+.axis:has(:disabled) { opacity: .55; }
+[data-phone] .axis { grid-template-columns: 62px minmax(0, 1fr) 62px 12px; gap: 4px; font-size: 12px; }
+[data-phone] :is(.map-switch, .adjust) { padding: 0 7px; height: 40px; font-size: 13px; }
+@container (max-width: 350px) {
+  [data-phone] :is(.map-switch, .adjust, .auto, .fit) { font-size: 12px; padding-inline: 5px; }
+  .auto::before { display: none; }
+}
 .plan {
   position: absolute; left: var(--spine); top: 0; width: var(--side); height: var(--side);
   display: grid; grid-template-rows: minmax(0, 1fr) 42px;

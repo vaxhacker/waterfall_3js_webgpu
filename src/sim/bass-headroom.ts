@@ -23,6 +23,10 @@ export function headroomKernel(rate: number, ahead: number, room: number) {
     for (let i = 0; i < out.length; i++) {
       level = Math.max(level * fall, Math.abs(restL?.[i] ?? 0), Math.abs(restR?.[i] ?? 0))
       const peak = Math.max(Math.abs(bassL?.[i] ?? 0), Math.abs(bassR?.[i] ?? 0))
+      // The worst case is level + peak × gain ≤ room, even if the two peaks
+      // currently have opposite signs. With room .9, level .5 and peak .8, the
+      // target is .5. A floor of .8 wins over that target and leaves more for the
+      // output guard.
       const fits = peak + level > room ? Math.max(floor, (room - level) / peak) : 1
       if (fits <= target) {
         target = fits
@@ -30,9 +34,13 @@ export function headroomKernel(rate: number, ahead: number, room: number) {
       } else if (held > 0) held--
       else target = target > 1 - 1e-6 ? 1 : target + (1 - target) * release
       // The mean of the last few milliseconds turns each step into a ramp.
+      // A target change from 1 to .5 replaces one entry per frame. With ahead=240,
+      // the gain reaches .75 after 120 frames and .5 after 240.
       sum += target - recent[at]!
       recent[at] = target
       at = at + 1 === ahead ? 0 : at + 1
+      // This sample drives an AudioParam. Web Audio adds it to output.gain's base value
+      // of 1, so a zero correction (or a detached worklet) passes the bass unchanged.
       out[i] = sum / ahead - 1
     }
   }

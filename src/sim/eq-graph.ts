@@ -36,6 +36,9 @@ function wetPath(input: AudioNode, output: AudioNode, plan: Plan) {
         const f = filters[i]!
         const { hz, type, q, gain } = params[i]!
         // Web Audio specifies resonance in dB only on the two cuts.
+        // At the cutoff a single low-pass or high-pass has amplitude Q. With Q = 2
+        // at 1.2 kHz, 20 log10(2) = 6.02 dB matched the curve. A band-pass with
+        // the same Q peaks at unity.
         const resonance = type === 'highpass' || type === 'lowpass' ? 20 * Math.log10(q) : q
         const frequency = Math.min(ctx.sampleRate * 0.49, hz)
         if (initial) {

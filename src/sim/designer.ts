@@ -115,7 +115,7 @@ function gapShare(s: typeof designerDefaults) {
 export const fallsParted = (s: typeof designerDefaults) => s.fallStrength > 0 && gapShare(s) > .12
 
 // Ordered like fallShape, fallRibbons, fallPath and fallSite in Globals.
-export function designerUniforms(s: typeof designerDefaults) {
+export function designerUniforms(s: typeof designerDefaults & { region?: string }) {
   const profile = profiles[s.waterfallShape]
   const bands = Math.round(s.fallBands) || profile.bands || 1
   const gap = gapShare(s)
@@ -125,10 +125,16 @@ export function designerUniforms(s: typeof designerDefaults) {
   const pleat = (profile.pleat ?? 0) + s.fallPleat
   const arch = (profile.bow ?? 0) + s.fallArch
   const wave = (profile.curve ?? 0) + s.fallWave
+  // A setting of 50% gathers half of what the profile left free. Curtain starts at
+  // 90%, so the combined value is 95%. Multiplying the two free fractions keeps
+  // the result within 1.
   const gather = 1 - (1 - (profile.gather ?? 0)) * (1 - s.fallGather / 100)
   const shaped = width !== 1 || waist !== 1 || gap || turns || pleat || s.fallBend || arch || wave || gather
+  // The land leads both falls of a gorge at any strength. The four shapes with
+  // a path of their own have none there.
+  const gorge = s.region === 'Basalt gorge', own = (shape: WaterfallShape) => Number(s.waterfallShape === shape && !gorge)
   return [
-    shaped ? s.fallStrength / 100 : 0,
+    gorge ? 1 : shaped ? s.fallStrength / 100 : 0,
     width,
     waist,
     s.fallFocus / 100,
@@ -140,10 +146,10 @@ export function designerUniforms(s: typeof designerDefaults) {
     arch,
     wave,
     gather,
-    s.waterfallShape === 'Horseshoe' ? 3.7 : 0,
-    Number(s.waterfallShape === 'Victoria'),
-    Number(s.waterfallShape === 'Multnomah'),
-    Number(s.waterfallShape === 'Latourell'),
+    own('Horseshoe') * 3.7,
+    own('Victoria'),
+    own('Multnomah'),
+    own('Latourell'),
   ] as const
 }
 

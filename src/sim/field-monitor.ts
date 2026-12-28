@@ -29,7 +29,13 @@ function overview(clip: FieldClip) {
     const samples = buffer.getChannelData(ear)
     let i = head
     for (let j = 0; j < bins; j++) {
+      // Round the cumulative boundary so even a one-sample peak at the end
+      // survives. With 1546 usable frames and 512 columns, a fixed three frames
+      // per column would lose the last ten.
       const end = head + Math.floor((j + 1) * (buffer.length - head) / bins)
+      // Each ear extends the same low and high limits. Simultaneous +.75 and −.75
+      // samples leave both extremes visible, even when a mono downmix would be
+      // silent.
       let lo = peaks[2 * j] ?? 0, hi = peaks[2 * j + 1] ?? 0
       for (; i < end; i++) {
         const sample = samples[i] ?? 0

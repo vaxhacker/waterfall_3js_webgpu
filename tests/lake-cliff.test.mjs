@@ -48,9 +48,8 @@ const horseshoe = { ...lake, waterfallShape: 'Horseshoe', fallStrength: 100, lip
 const crests = [['a horseshoe', horseshoe], ['a horseshoe without a river', { ...horseshoe, riverEnabled: false, cliffShore: 100, cliffBelly: -80 }],
   ['Victoria', { ...horseshoe, waterfallShape: 'Victoria', cliffShore: 0, cliffBelly: 0 }]]
 
-test('the formation comes last, so older links keep their number', () => {
-  assert.equal(m.regions.at(-1), 'Lake cliff')
-  assert.equal(m.regions.length, 15)
+test('newer formations come after it, so older links keep their number', () => {
+  assert.deepEqual(m.regions.slice(14), ['Lake cliff', 'Basalt gorge'])
 })
 
 test('its settings touch no other landscape', () => {
@@ -432,7 +431,8 @@ test('no spring comes out of the bare wall, and elsewhere they run as before', (
   for (const sideJets of [0, 0.6, 1]) {
     assert.equal(m.besideFalls({ ...lake, sideJets }), 0)
     assert.equal(m.sideSprings({ ...lake, sideJets }), 0)
-    for (const region of m.regions.slice(0, -1)) for (const riverEnabled of [false, true]) {
+    // The gorge brings both of its falls itself.
+    for (const region of m.regions.slice(0, 14)) for (const riverEnabled of [false, true]) {
       const s = { ...lake, region, riverEnabled, sideJets }
       assert.equal(m.besideFalls(s), sideJets)
       assert.equal(m.sideSprings(s), riverEnabled || region === 'Power station' ? 0 : sideJets)

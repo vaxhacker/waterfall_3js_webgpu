@@ -1,4 +1,4 @@
-import { converterDelay } from './converter-kernel'
+import { converterLatency } from './converter-kernel'
 import { glideLead } from './audio-nodes'
 import { channelIds, deviceKeys, isReturn, type Binding } from './insert-design'
 import { effectOrder, type EffectChains } from './effect-chains'
@@ -16,10 +16,14 @@ export function mixTiming(s: TimingState, floor = immediate, rate = 48000): MixT
   for (const { id, key, aux } of stages) {
     const order = effectOrder(s, id)
     const glue = (s[key.audioGlueMix] ?? 0) > 0 && (s[key.audioGlueBypass] ?? 0) < .5 && order.includes('Glue')
-    const clock = order.includes('Converter') && (s[key.audioConverterBypass] ?? 1) < .5 &&
-      (s[key.audioConverterMix] ?? 0) > 0 && (s[key.audioConverterClock] ?? 0) < .5 &&
-      (s[key.audioConverterRate] ?? 12000) < rate
-    const wait = (glue ? aheadSeconds(s[key.audioGlueLookahead]) : 0) + (clock ? converterDelay(rate)/rate : 0)
+    const sampler = order.includes('Converter') && (s[key.audioConverterBypass] ?? 1) < .5 &&
+      (s[key.audioConverterMix] ?? 0) > 0
+    const frames = sampler ? converterLatency(rate, s[key.audioConverterClock], s[key.audioConverterRate],
+      s[key.audioConverterBank], s[key.audioConverterWideHz], s[key.audioConverterValve]) : 0
+    // Waits in series add. Parallel strips all wait for the longest.
+    // Convert the sampler and valve delays from frames to seconds before
+    // adding Glue. Saved knobs can outlive an effect, so check rack order.
+    const wait = (glue ? aheadSeconds(s[key.audioGlueLookahead]) : 0) + frames / rate
     if (aux) returns = Math.max(returns, wait)
     else sources = Math.max(sources, wait)
   }
@@ -79,7 +83,13 @@ export function delayBank(source: AudioNode) {
       // Fill a new delay line with real samples before changing the mix.
       // Give every sibling the same onset, even a short or zero tap.
       const change = first ? now : now + .012
+      // At the midpoint the taps average. Adding two sines Δt apart gives
+      // amplitude |cos(π f Δt)|. With zero lead on a move from 0 to 1 ms, 500 Hz
+      // vanished and 1 kHz kept full level at 16 ms (12 to fill, 4 into the fade).
       const finish = first ? now : change + .008
+      // A second edit can arrive halfway through a crossfade. Reconstruct each tap's
+      // weight at the reschedule time from the previous linear ramp. Starting again
+      // from either endpoint would create a discontinuity.
       const progress = end <= start ? 1 : Math.min(1, Math.max(0, (now-start)/(end-start)))
       for (const [count, tap] of taps) {
         const param = tap.weight.gain

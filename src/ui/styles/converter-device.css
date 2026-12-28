@@ -134,3 +134,49 @@ small.scope { min-height: 3.1em; }
 .badge b {font:italic 900 19px Arial,sans-serif;letter-spacing:.055em}
 .chassis .texture {background:#191b1c; border-block:1px solid #746b58; padding:8px 0}
 .chassis .screen {background:#101f19; border:2px solid #141715; box-shadow:inset 0 2px 4px #000a,0 1px #ffffff42}
+.chassis .badge i {
+  flex: 1; height: 13px;
+  background: repeating-linear-gradient(112deg,#282621 0 4px, transparent 4px 7px);
+  mask: linear-gradient(to left,black 0 5%,#0000 40%,#0000 55%,#000a);
+  margin-inline: 6px;
+}
+.chassis .device-choice select { background: #232823; border-color: #817965; color: #ffebd1; }
+.lattice {
+  display: grid;
+  grid-template-columns: minmax(130px, .65fr) minmax(249px, 1.25fr) minmax(406px, 2.1fr);
+  align-items: center;
+  gap: var(--gap);
+  padding-bottom: var(--gap);
+  border-bottom: 1px solid #746b58;
+}
+.clock-rail, .clock-face {display:grid;min-width:0;gap:8px}
+.switches {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+.lattice .device-choice label {display:grid;text-align:center;gap:3px}
+.lattice .device-choice select {width:100%;min-height:25px}
+.bands {font:11px/1.4 ui-monospace,monospace;color:#c6ffdc;gap:4px;padding:6px 10px}
+.bands > div {display:flex;justify-content:space-between;gap:4px;flex-wrap:wrap}
+.bands b {color:#ffbd62;font-weight:normal}
+.bands[data-idle] {opacity:.8}
+.bands .bandwidth {
+  display:grid;grid-template-columns:minmax(0,1fr);gap:4px;position:relative;
+  background: repeating-linear-gradient(90deg,#9edbaa49 0 1px,transparent 1px 5%);
+  padding-block:3px
+}
+.bandwidth::before {position:absolute;inset:0 auto 0 var(--marker);content:"";width:1px;background:white}
+.bandwidth i {display:block;height:4px;background:#ffb256;box-shadow:0 0 5px #fc935566}
+.bandwidth i + i {background:#9ce6ae;box-shadow:0 0 5px #98e49566}
+.trims {--columns:4;--knob:48px;gap:0;--ring:#edac6b;}
+@container (width < 880px) {
+  .lattice {grid-template-columns:minmax(0,1fr) minmax(0,2fr)}
+  .trims {grid-column:1/-1}
+}
+@container (width < 465px) {
+  .lattice {grid-template-columns:minmax(0,1fr)}
+  .clock-rail {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .trims {--columns:2}
+  .trims .knob:nth-child(odd){border:0}
+}
+@container (width < 285px) {
+  .clock-rail,.switches,.trims {grid-template-columns:minmax(0,1fr)}
+  .trims .knob {border:0}
+}

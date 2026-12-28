@@ -19,6 +19,9 @@ export function scope(s: Settings, id: Channel, time: number, still: boolean) {
   const y = (level: number) => 36 - 32 * level / scale
   let d = ''
   for (let x = 0; x <= 192; x++) {
+    // Seconds per column = cycles shown / (192 × Hz). This keeps the shape the
+    // same width when the rate changes. A 1 Hz sine uses 96 columns per second, a
+    // 3 Hz sine uses 96 per third of a second.
     const level = output(time + (x - 96) * span / (192 * hz))
     d += (x ? 'L' : 'M') + x + ' ' + y(level).toFixed(1)
   }

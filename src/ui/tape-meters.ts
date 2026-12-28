@@ -8,6 +8,9 @@ import styles from './styles/tape-meters.css'
 // Calibrate a pair of moving-coil faces from the kernel's smoothed power.
 // The scale is expanded at low levels to make a quiet return readable.
 function tip(value: number, radius = 96) {
+  // 10^((value−6)/40) is a square root in amplitude, or a fourth root in power. It
+  // spans about .126 to 1 from −30 to +6. Removing .126 and dividing by the
+  // remaining .874 maps it onto the arc. The upright needle is about −3.98 VU.
   const arc = -0.92 + 1.84 * ((10 ** ((value - 6) / 40) - 0.126) / 0.874)
   return [110 + radius * Math.sin(arc), 127 - radius * Math.cos(arc)] as const
 }
@@ -20,6 +23,8 @@ const marks = [-30, -20, -15, -10, -7, -5, -3, 0, 2, 4, 6].map((n) => {
   </g>`
 })
 const ticks = Array.from({ length: 27 }, (_, j) => `M${tip(j - 20)}L${tip(j - 20, 92)}`).join('')
+// Power is amplitude squared. 10 log₁₀(power) = 20 log₁₀(RMS), so power 10^−1.8
+// reads 0 after the 18 dB offset.
 const db = (power: number) => Math.max(-30, Math.min(6, 18 + 10 * Math.log10(power)))
 
 // Each flange is machined from a single disk with three windows. The

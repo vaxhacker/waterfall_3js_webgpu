@@ -1,6 +1,7 @@
 /**
  * What every setting is called, where it is listed and which words find it.
  */
+import { numberEditor } from './number-editors'
 import { once } from '../sim/once'
 import { calderaFireKeys, calderaKeys, galliumKeys } from '../sim/material-studio'
 import { sphereKeys } from './spheres-layout'
@@ -231,6 +232,15 @@ export const isField = (key: string): key is Field =>
 
 export const settingLabel = (key: Field) =>
   isText(key) ? textSettings[key][0] : isChoice(key) ? choices[key][0] : isSwitch(key) ? switches[key] : sliderLabel(key)
+
+/** The editor is part of the parameter description. Scene storage stays
+ * unchanged, including for switches and choices represented by numbers. */
+export function settingEditor(key: Field) {
+  if (isText(key)) return { kind: 'structured', key, app: textSettings[key][1] } as const
+  if (isChoice(key)) return { kind: 'select', key, options: choices[key][1] } as const
+  if (isSwitch(key)) return { kind: 'switch', key } as const
+  return numberEditor(key)
+}
 
 const fields = Object.keys({ ...controls, ...choices, ...switches, ...textSettings }) as Field[]
 function colorTerms(key: string) {

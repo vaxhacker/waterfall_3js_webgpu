@@ -8,6 +8,8 @@ import { headDials, tapeKey, tapePatch, tapePresets, tapeSpeeds, type TapeHead, 
 import { SettingsPanel } from './fields'
 import './tape-meters'
 import './device-strip'
+import { valveBank } from './valve-bank'
+import chassis from './styles/valve-bank.css'
 import styles from './styles/tape.css'
 
 const headSwitch = (id: TrackId) => isReturn(id) ? `audio${id}HeadBypass` as const : deviceKeys(id).audioTapeBypass
@@ -25,7 +27,7 @@ function programs(id:TrackId) {
  * Return tape is wet-only. Routing belongs to the sending channel strip. */
 export class TapeStudio extends SettingsPanel {
   static override properties = {track:{},running:{type:Boolean},base:{attribute:false}}
-  static override styles = [...super.styles,styles]
+  static override styles = [...super.styles,styles,chassis]
   declare base?: Settings
   protected override get writtenDials() { return this.base ?? super.writtenDials }
   declare track:TrackId
@@ -86,6 +88,14 @@ export class TapeStudio extends SettingsPanel {
           ${this.head('TubePre')}${this.head('Saturation')}${this.head('Bias')}
           ${this.head('Bump')}${this.head('TubePost')}${this.head('Trim')}
         </div>
+        ${valveBank([
+          { label: 'REC', model: s[this.key('RecordValve')], drive: s[this.key('TubePre')] },
+          { label: 'PLAY', model: s[this.key('PlayValve')], drive: s[this.key('TubePost')] },
+        ], s[this.key('ValveBias')], s[this.key('ValveSag')],
+          this.indexed(this.key('RecordValve'), 'Record valve'),
+          this.indexed(this.key('Stock'), 'Tape stock'),
+          this.indexed(this.key('PlayValve'), 'Playback valve'),
+          this.head('ValveBias'), this.head('ValveSag'))}
         <div class="row">
           ${this.head('Speed')}${this.head('Wow')}${this.head('Flutter')}${this.head('Warble')}
           ${this.head('Wear')}${this.head('Hiss')}

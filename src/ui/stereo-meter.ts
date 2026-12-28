@@ -75,6 +75,8 @@ export class StereoMeter extends LitElement {
   }
   private tick(now: number) {
     const first = !this.previous
+    // Five seconds at 38 dB/s exceeds the full 66 dB scale. The first reading can
+    // therefore clear even a maximum level left over from the previous source.
     const elapsed = first ? 5 : (now - this.previous) / 1000
     this.previous = now
     const signal = this.reader?.(this.bus, this.stage)
@@ -84,6 +86,10 @@ export class StereoMeter extends LitElement {
       const { rail, fill, hold } = bar
       const db = peakDb(signal?.[i])
       const level = Math.max(db, this.levels[i] - 38 * elapsed)
+      // The hold uses the entire interval that crosses the 850 ms deadline. One
+      // second after a 0 dBFS peak followed by silence, the bar reaches −38 dB.
+      // The marker reaches −21 with a single update, or −4.2 with ten evenly
+      // spaced updates.
       const held = this.holds[i]
       if (level >= held || !signal) {
         this.holds[i] = level

@@ -147,6 +147,9 @@ export function timedReader(nodes: VoiceNodes, dry: AudioNode, wet: AudioNode, c
   /** Play the recording from one word to another without a cut. */
   function speak(l: Line, index: number, first: Part, last: Part, due: number, buffer: AudioBuffer) {
     const rate = speed()
+    // Offset is in recording seconds. A word with 8 ms of lead-in needs the source
+    // to start 4 ms early at 2× speed, or 16 ms early at ½×. Before playableAt
+    // clamps a late start, at + (first.from − offset)/rate = due.
     const offset = Math.max(0, first.from - rise + .001)
     const at = playableAt(ctx, due - (first.from - offset) / rate)
     const until = at + (last.to - offset) / rate
@@ -199,6 +202,9 @@ export function timedReader(nodes: VoiceNodes, dry: AudioNode, wet: AudioNode, c
     const soon = Math.max(h.step + Number(!read?.buffer),
       l.opening ? h.step + (openFrom + (mode === 2 ? 0 : s.audioScriptureLead) - h.time) / h.seconds
         : rest(phraseBars(s, before?.swing ?? 0)))
+    // The line begins at base + start, so base ≥ soon − start. A two-step pickup
+    // allowed to begin at step 14 can land on 16. The tolerance is in bars, about
+    // 2 µs at 120 BPM.
     l.base = bar * Math.ceil((soon - score.start) / bar - 1e-6)
   }
 
@@ -246,6 +252,9 @@ export function timedReader(nodes: VoiceNodes, dry: AudioNode, wet: AudioNode, c
         continue
       }
       if (due < now - .02) {
+        // Advancing by the smallest whole number of bars that covers the lateness
+        // preserves the word's place within the bar. At 120 BPM, 2.1 s late costs
+        // two bars.
         l.base += bar * Math.ceil((now - due) / (bar * h.seconds))
         l.begun = true
         continue

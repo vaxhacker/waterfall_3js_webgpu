@@ -68,8 +68,24 @@ const later = [
   'The Cliff Is Still Warm', 'The Swifts Sleep Behind It',
 ]
 
+const gorge = new Map([
+  ['Multnomah Falls', { realPace: 0.58, realAir: 1.15, realCoarsen: 0.3, realClumps: 0.22, realGaps: 0.13, realPlume: 0.32 }],
+  ['Closed Until the Thaw', { realPace: 0.68, realAir: 1.6 }],
+])
+
+test('both gorge seasons light the two drops and only the autumn fall has a plume', () => {
+  for (const [name, season] of gorge) {
+    const index = m.presets.findIndex(p => p.name === name)
+    assert.ok(index >= 0, name)
+    const s = m.preset(index)
+    assert.equal(s.region, 'Basalt gorge')
+    const expected = { ...defaults, realHeight: 189, realLight: 0.85, realVeil: 0.2, ...season }
+    for (const key of keys) assert.equal(s[key], expected[key], name + ' ' + key)
+  }
+})
+
 // Scenes made for this water. Every other one keeps the look it had before.
-const made = new Set(['Hidden Sanctuary', 'Skógafoss', ...['bank13', 'bank14'].flatMap((bank) => Object.keys(m.collections[bank] ?? {})), ...surging, ...later])
+const made = new Set(['Hidden Sanctuary', 'Skógafoss', ...['bank13', 'bank14'].flatMap((bank) => Object.keys(m.collections[bank] ?? {})), ...surging, ...later, ...gorge.keys()])
 
 test('real falls stay off in every scene that was not made for them', () => {
   m.presets.forEach((p, i) => {

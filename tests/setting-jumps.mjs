@@ -22,12 +22,20 @@ const bundle = async () => bundled ??= (await build({
       import {choices, isChoice, isField, isSwitch} from './src/ui/catalog'
       import {legacyColorKey} from './src/sim/material-edits'
       import {defaults, presets} from './src/sim/settings'
-      class WindowFixture extends CascadeLab{firstUpdated(){}}
+      import {landscapes} from './src/gpu/cache'
+      class WindowFixture extends CascadeLab {
+        firstUpdated() {}
+        // The renderer normally supplies the ground for the placement buttons.
+        prepareLand() {
+          const {terrain} = landscapes.read(this.lab.settings)
+          Object.defineProperty(this.lab, 'land', {value: terrain, configurable: true})
+        }
+      }
       customElements.define('window-fixture',WindowFixture)
       Object.assign(window,{choices,isChoice,isSwitch,loadStudios,presets,settingPlace,every:Object.keys(defaults).filter(key=>isField(key)&&!legacyColorKey(key))})
     `,
   },
-  loader: { '.wgsl': 'text', '.webp': 'dataurl', '.bin': 'empty' },
+  loader: { '.wgsl': 'text', '.webp': 'dataurl', '.bin': 'binary' },
   bundle: true,
   write: false,
   target: 'es2022',
@@ -40,6 +48,7 @@ const visit = async (keys) => {
   const results = []
   for (const key of keys) {
     document.querySelector('setting-spotlight')?.remove()
+    if (key === 'xmasTrees' || key === 'deer') app.prepareLand()
     const { base } = explorer
     jump.field = key
     await jump.updateComplete
@@ -83,8 +92,17 @@ const visit = async (keys) => {
       const own = edges(control)[i]
       return Math.abs(edge - own) <= 8 || (i < 2 ? edge === 4 : true)
     }))
+    // A number editor can be inert itself. PAN•FORD puts the whole cell
+    // around a dial or a button's shadow host to rest.
+    const inert = inside.some((el) => {
+      if (!names(el).includes(key)) return false
+      for (; el; el = el.assignedSlot ?? el.parentElement ?? el.getRootNode().host) {
+        if (el.inert) return true
+      }
+      return false
+    })
     results.push({
-      key, place,
+      key, place, inert,
       front: app.foreground,
       found: inside.find((el) => names(el).includes(key)) ? key : inside.map((el) => names(el).find((name) => name in base)).find(Boolean) ?? control?.className,
       option: control?.textContent.trim() || focused.at(-1)?.ariaLabel, covered: control && windowOf(hit) !== windowOf(control),
@@ -132,7 +150,7 @@ export async function openWindows(browser, options = {}) {
 
 /** What went wrong with a jump, if anything. A ring around another control
  * is right only when words on screen say why. */
-const fault = ({ key, place, front, found, around, focused, hint, same, explorer, covered, searched }) => {
+const fault = ({ key, place, front, found, around, focused, inert, hint, same, explorer, covered, searched }) => {
   // Explorer leaves these out of a scene that has no such macro.
   if (/^macro1[12]$/.test(key) && /does not use/.test(hint)) return
   if (!around) return 'no ring around a control'
@@ -140,7 +158,10 @@ const fault = ({ key, place, front, found, around, focused, hint, same, explorer
   if (place.window === 'mix' && covered) return 'something covers the A/B button'
   if (place.window === 'mix') return hint ? undefined : 'nothing says how to start a mix'
   if (front !== (place.app ?? place.window)) return `${front} is in front`
-  if (!focused) return 'the control does not have the keyboard'
+  if (/^.+ is idle here · \S.+\.$/.test(hint)) {
+    if (found !== key || !inert) return 'the idle hint is not on the requested inert control'
+    if (focused) return 'an idle control took the keyboard'
+  } else if (!focused) return 'the control does not have the keyboard'
   if (found !== key && !hint) return `the ring is around ${found}, unexplained`
   if (!same) return 'the scene changed'
   if (covered) return 'something covers the control'
@@ -153,7 +174,7 @@ const fault = ({ key, place, front, found, around, focused, hint, same, explorer
 const sample = [
   'flow', 'dropTaper', 'filter', 'skipShape', 'bankStart', 'whirlSpeed', 'orreryPhaseLock', 'tension', 'contactAngle', 'capillaryWaves',
   'floodPeriod', 'roofWorkers', 'celSteps', 'orreryYear', 'dropHertz', 'worksCrest', 'divisionA',
-  'stormClouds', 'airTemp',
+  'stormClouds', 'airTemp', 'audioBreakKit', 'audioBreakSeed',
   'chainEqAQ', 'chainEqWidth', 'chainEqSideFQ', 'chainEqAHz', 'audioLevel', 'tintFireHue', 'macro1', 'mixBias', 'audioMixFallsMute', 'audioWf2080Sound', 'revealLevel', 'pourX', 'crestGlint',
 ]
 
@@ -187,6 +208,8 @@ export const cases = [
   { key: 'waterwayEntry', scene: { riverEnabled: false }, found: 'waterwayEntry', name: 'Waterfall Designer' },
   { key: 'riverSpeed', scene: { riverEnabled: true, riverLinked: false }, found: 'riverLinked', hint: /Turn on Link to waterfall/ },
   { key: 'riverDepth', scene: { riverEnabled: true }, found: 'riverDepth', name: 'Upstream River' },
+  // The sound buttons move to the upper rack on the first phone layout.
+  { key: 'audioWf2080Sound', size: [390, 844], found: 'audioWf2080Sound' },
   { key: 'chainEqAGain', scene: { chainEqAType: 3 }, found: 'chainEqAType', hint: /bell or a shelf/ },
   { key: 'audioEqAGain', scene: { audioEqAType: 3, effectChains: { Master: ['EQ'] } }, found: 'audioEqAType', hint: /bell or a shelf/ },
   { key: 'floorDrain', scene: { hardFloor: false }, found: 'hardFloor', hint: /Turn on Hard floor/ },
@@ -197,6 +220,10 @@ export const cases = [
   { key: 'foam', scene: { riverEnabled: true, riverLinked: true }, found: 'foam' },
   { key: 'foam', scene: { riverEnabled: false, riverLinked: false }, found: 'foam' },
   { key: 'foam', scene: { riverEnabled: true, riverLinked: false }, found: 'foam' },
+  // First visit to a map. No earlier jump has filled the survey cache.
+  { key: 'xmasTrees', found: 'xmasTrees' },
+  { key: 'xmasTrees', size: [390, 844], found: 'xmasTrees' },
+  { key: 'deer', found: 'deer' },
   { key: 'warp', scene: { space: 'Vortex' }, found: 'warp' },
   { key: 'sugar', scene: { liquid: 'Kool-Aid' }, found: 'sugar' },
   { key: 'tension', scene: { liquidMix: 100 }, found: 'liquidMix', name: 'Liquid Love', hint: /Reduce the B share/ },
@@ -208,6 +235,13 @@ export const cases = [
   { key: 'roofInterval', scene: { region: 'Power station', resortEnabled: false, hallBypass: false, hallBays: 3, hallCut: 50 }, found: 'hallCut', name: 'Liminal Spaces', hint: /removes the station roof/ },
   { key: 'riverVelocity', scene: { riverEnabled: true, riverLinked: true }, found: 'riverLinked', hint: /Turn off/ },
   { key: 'rasterLines', scene: { filter: 'CRT', look: 'Ultra photorealistic' }, found: 'rasterLines', name: 'PHiLTER' },
+  { key: 'palmGirth', scene: { palms: 0 }, found: 'palmGirth', idle: true, hint: /is idle here · Plant palms first\.$/ },
+  { key: 'palmGirth', scene: { palms: 4 }, found: 'palmGirth' },
+  { key: 'whirlX', size: [390, 844], scene: { whirlSpeed: 0 }, found: 'whirlX', idle: true, hint: /is idle here · Start the whirlpool first\.$/ },
+  { key: 'palmSeed', scene: { palms: 0 }, found: 'palmSeed', idle: true, hint: /is idle here · Plant palms first\.$/ },
+  { key: 'palmSeed', scene: { palms: 4 }, found: 'palmSeed' },
+  { key: 'redwoodSeed', size: [390, 844], scene: { space: 'Gorge', redwoods: 0 }, found: 'redwoodSeed', idle: true, hint: /is idle here · Grow redwoods first\.$/ },
+  { key: 'redwoodSeed', size: [390, 844], scene: { space: 'Gorge', redwoods: 9 }, found: 'redwoodSeed' },
   { key: 'audioPanFordTime', scene: { audioPanFordTail: 0 }, found: 'audioPanFordTime', idle: true, hint: /is idle here · Echo type is Room\.$/ },
   { key: 'audioPanFordBeats', scene: { audioPanFordTail: 1, audioPanFordSync: 0 }, found: 'audioPanFordBeats', idle: true, hint: /is idle here · Echo repeat timing is Seconds\.$/ },
   { key: 'revealLevel', mix: 'through', found: 'revealLevel' },
@@ -250,6 +284,8 @@ export async function checkJumpCases(browser, some) {
       if (got.searched && !got.hint) say('only a search result shows it')
       if (got.covered) say('something covers the control')
       if (got.stray) say('its folder does not have the control')
+      if (idle && !got.inert) say('the idle control is not inert')
+      if (idle && got.focused) say('an idle control took the keyboard')
       if (!idle && !got.focused) say('the control does not have the keyboard')
       if (got.found !== found) say(`the ring is around ${got.found}`)
       if (option && !got.option?.includes(option)) say(`the ring is around the option ${got.option}`)
@@ -278,8 +314,85 @@ export async function checkJumpCases(browser, some) {
   assert.deepEqual(wrong, [])
 }
 
+/** A user can go back to an existing window while a new one unfolds. The
+ * earlier request must yield even if there was no second setting jump. */
+export async function checkWindowActivation(browser) {
+  for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+    const { page, errors } = await openWindows(browser, { viewport })
+    try {
+      const problems = await page.evaluate(async () => {
+        const app = document.querySelector('window-fixture')
+        const explorer = app.shadowRoot.querySelector('#explorer')
+        const prototype = customElements.get('studio-window').prototype
+        const expand = prototype.expand
+        const wrong = []
+        const visits = [
+          ['designer', 'explorer'], ['mixer', 'explorer'], ['mixer', 'control'],
+          ['mixer', 'explorer', true], ['mixer', 'control', true], ['mixer', 'canvas', true],
+        ]
+        for (const [id, choice, queued] of visits) {
+          let release, paused = false, opened = false
+          const held = new Promise(resolve => { release = resolve })
+          prototype.expand = async function (...args) {
+            if (this.id === id) {
+              paused = true
+              await held
+            }
+            return expand.apply(this, args)
+          }
+          try {
+            const request = id === 'mixer' ? app.openStudio(id, () => { opened = true }) : app.openInstrument(id)
+            await app.updateComplete
+            await new Promise(requestAnimationFrame)
+            if (!paused) wrong.push(`${id} never began unfolding`)
+            // The same click must retire a second command still in the queue.
+            const next = queued ? app.openStudio(id, () => { opened = true }) : undefined
+            const target = choice === 'canvas' ? app : choice === 'control' ? app.shadowRoot.querySelector(`#${id}`) : explorer
+            const control = target.shadowRoot.querySelector(
+              choice === 'canvas' ? 'canvas' : choice === 'control' ? 'button[aria-label^="Close "]' : '.handle',
+            )
+            control.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true }))
+            control.focus()
+            if (target !== app && app.foreground !== target.id) wrong.push(`could not raise ${target.id}`)
+            release()
+            await Promise.all([request, next])
+            if ((target !== app && app.foreground !== target.id) || target.shadowRoot.activeElement !== control)
+              wrong.push(`${id} reclaimed the keyboard from ${choice}`)
+            if (opened) wrong.push(`${id} ran the old editor command`)
+          } finally {
+            release()
+            prototype.expand = expand
+          }
+        }
+        // A deeply nested editor can already be searching its pages.
+        // Going back by hand must stop that search without a second jump.
+        const orrery = customElements.get('orrery-studio').prototype
+        const turn = orrery.turnToKey
+        const handle = explorer.shadowRoot.querySelector('.handle')
+        handle.focus()
+        let pages = 0
+        orrery.turnToKey = function (field) {
+          if (!pages++) {
+            handle.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true }))
+            handle.focus()
+          }
+          return turn.call(this, field)
+        }
+        try { await app.openInstrument('orrery', 'orreryYear') }
+        finally { orrery.turnToKey = turn }
+        if (pages !== 1 || app.foreground !== 'explorer' || explorer.shadowRoot.activeElement !== handle ||
+          document.querySelector('setting-spotlight')) wrong.push('Orrery kept searching after a manual focus change')
+        return wrong
+      })
+      assert.deepEqual(problems, [], `window activation at ${viewport.width}px`)
+      assert.deepEqual(errors, [])
+    } finally { await page.close() }
+  }
+}
+
 /** A jump that waits for its window must not take over from a later one. */
 export async function checkJumpOrder(browser) {
+  await checkWindowActivation(browser)
   const { page } = await openWindows(browser)
   const wrong = await page.evaluate(async () => {
     const app = document.querySelector('window-fixture')
@@ -292,7 +405,7 @@ export async function checkJumpOrder(browser) {
       let release
       const held = new Promise((done) => (release = done))
       const own = customElements.get('studio-window').prototype.expand
-      customElements.get('studio-window').prototype.expand = async function () { if (this.id === id) await held; return own.call(this) }
+      customElements.get('studio-window').prototype.expand = async function (...args) { if (this.id === id) await held; return own.apply(this, args) }
       await press(slow)
       await wait(50)
       await press('dropTaper')

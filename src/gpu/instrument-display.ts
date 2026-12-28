@@ -1,3 +1,6 @@
+// The vertex indices give UVs (0,0), (2,0), (0,2). The diagonal u + v = 2 just
+// touches the far corner of the unit square, covering every pixel with one
+// triangle. The negative Y scale puts v = 0 at the top.
 import pass from './monitors/display.wgsl'
 
 interface Comparison {
@@ -60,6 +63,9 @@ export class InstrumentDisplay {
     if (!context) throw Error(`${label} needs a WebGPU canvas`)
     const format = hdr ? 'rgba16float' : navigator.gpu.getPreferredCanvasFormat()
     const pipeline = device.createRenderPipeline(this.descriptor(device, format))
+    // The first texel center is at u = 0.5 / width. A half-texel shift between
+    // values 60 and 66 yields 63. At the texture boundary the sampler repeats the
+    // edge texel.
     const sampler = device.createSampler({ label, magFilter: 'linear', minFilter: 'linear' })
     context.configure({
       device,

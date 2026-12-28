@@ -1,3 +1,6 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
+import { accentTitle } from './accent-title'
+import { appTitles } from '../app-titles'
 import { appBanks } from './app-banks'
 import { html, nothing, svg } from 'lit'
 import { brand } from '../brand'
@@ -9,6 +12,8 @@ import { InstrumentPanel } from './instrument-panel'
 import styles from './styles/tekher.css'
 import './tekher-monitor'
 import './tekher-pad'
+
+const panelTitle = accentTitle(appTitles.tekher, /(\S+)$/, part => html`<span>${part}</span>`)
 
 const slots = Array.from({ length: 16 }, (_, i) => i)
 const emblem = html`<svg aria-hidden="true" class="mark" viewBox="0 0 50 42">
@@ -60,7 +65,7 @@ export class TekherStudio extends InstrumentPanel {
         <div class="length" style=${`--end:${(value - 0.5) * 100 / max}%`}></div>
         <input type="range" data-setting=${key} id=${key} min=${min} max=${max} step="1" .value=${String(value)}
           aria-label=${label} aria-valuetext=${`${value} sixteenths`} aria-description=${hint} data-tip=${hint}
-          @pointerdown=${(e: PointerEvent) => this.held.press(e, key, value)} @keydown=${(e: KeyboardEvent) => this.held.key(e, key, value)}
+          @pointerdown=${(e: PointerEvent) => this.held.press(e, key, value)} @keydown=${inputDispatcher.focused((e: KeyboardEvent) => this.held.key(e, key, value))}
           @input=${(e: Event) => {
             const n = (e.currentTarget as HTMLInputElement).valueAsNumber
             this.held.move(key, n)
@@ -104,13 +109,13 @@ export class TekherStudio extends InstrumentPanel {
     return html`<div class="unit">
       <div class="top">
         <div class="signature">${emblem}
-          <div><h2>BAD <span>MATH</span></h2><div class="maker">${brand.wordmark}</div></div>
+          <div><h2>${panelTitle}</h2><div class="maker">${brand.wordmark}</div></div>
         </div>
         <div class="timing" data-tip="The clock follows simulation playback with audio enabled. Raising Level leaves the mixer and global audio settings alone.">
           <span role="status" class=${this.running ? 'running' : ''}>${this.status()}</span>
           <span data-tip="Shared audio tempo and root pitch. Adjust these in the mixer.">${s.audioTempo} BPM · ${s.audioRoot} Hz</span>
         </div>
-        <preset-picker .scene=${this.scene} instant compact subject="BAD MATH" .settings=${this.own} .bank=${appBanks.tekher}></preset-picker>
+        <preset-picker .scene=${this.scene} instant compact subject=${appTitles.tekher} .settings=${this.own} .bank=${appBanks.tekher}></preset-picker>
       </div>
       <div class="patch">
         <section class="timers part">

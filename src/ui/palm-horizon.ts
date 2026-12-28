@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { html, LitElement, nothing } from 'lit'
 import { palmKinds, type PalmKind } from '../sim/palms'
 import { advice } from './advice'
@@ -28,7 +29,7 @@ export class PalmHorizon extends LitElement {
   }
   protected override render() {
     const { kind, other } = this
-    return html`<div role="radiogroup" aria-label="Kind of palm" @keydown=${this.keys}>${palmKinds.map(name => html`<button type="button"
+    return html`<div role="radiogroup" aria-label="Kind of palm" @keydown=${inputDispatcher.focused(this.keys)}>${palmKinds.map(name => html`<button type="button"
       role="radio" aria-checked=${name === kind} ?data-second=${name === other && name !== kind} tabindex=${name === kind ? 0 : -1} ?data-entry=${name === kind}
       aria-label=${name} aria-description=${name === kind ? advice.palmKind : name === other ? 'Mixed in' : nothing} @click=${() => emit(this, 'choose', name)}>
       <svg viewBox="-39 -122 78 122" preserveAspectRatio="xMidYMax" aria-hidden="true"><path d=${palmShape(name)}/></svg><span>${name}</span></button>`)}</div>`

@@ -91,9 +91,19 @@ export type BankPass = 'rocks' | 'floodRocks' | 'floor' | 'slideStone' | 'floodS
 /** The passes that some land has with parts of its own. */
 export type LandPass = BankPass | 'pool' | 'stained pool'
 /** What the stone is usually compiled without, and what a pass with that part is called. */
-const landNames: Record<LandPart, string> = { lake: 'at a lake', objects: 'with objects' }
-const everyPart: readonly LandPart[] = ['lake', 'objects']
-const landForms: readonly (readonly LandPart[])[] = [['lake'], ['objects'], everyPart]
+const landNames: Record<LandPart, string> = {
+  lake: 'at a lake',
+  gorge: 'in a gorge',
+  objects: 'with objects',
+}
+const everyPart: readonly ShaderPart[] = ['lake', 'gorge', 'objects', 'regionalObjects']
+const landForms: readonly (readonly LandPart[])[] = [
+  ['lake'],
+  ['gorge'],
+  ['objects'],
+  ['lake', 'objects'],
+  ['gorge', 'objects'],
+]
 // Only a plain visit predicts the first scene. Each pass has at most one
 // additional version, even if several effects become active together.
 const firstParts = {
@@ -695,9 +705,17 @@ export function pipelinePlan(
       descriptor(env, 'scanVS', 'leafEdgesFS', { scanned: true, transparent: true, depth: 'read' }),
     poolLeaves: () =>
       descriptor(env, 'poolLeavesVS', 'poolLeavesFS', { scanned: true, transparent: true, depth: 'read' }),
+    bridgeRail: () =>
+      descriptor(shaders.bridgeRail(), 'railVS', 'railFS', {
+        without: ['lake', 'objects', 'regionalObjects'],
+        transparent: true,
+        depth: 'write',
+        extra: bankPhase,
+        flooding: true,
+      }),
     bambooRim: () =>
       descriptor(shaders.bamboo(), 'bambooEdgesVS', 'bambooRimFS', {
-        without: ['lake'],
+        without: ['lake', 'gorge'],
         geometry: true,
         transparent: true,
         depth: 'write',
@@ -706,7 +724,7 @@ export function pipelinePlan(
       }),
     bambooWisp: () =>
       descriptor(shaders.bamboo(), 'bambooEdgesVS', 'bambooWispFS', {
-        without: ['lake'],
+        without: ['lake', 'gorge'],
         geometry: true,
         transparent: true,
         depth: 'read',
@@ -779,6 +797,26 @@ export function pipelinePlan(
     kindsCurtain: () => sheet(drops, 'write', 'Kinds'),
     kindsGlisten: () => sheet(drops, 'read', 'Kinds'),
     // The same passes where the main falls strike rock.
+    coursesMotes: () =>
+      descriptor(shaders.courses(), 'moteVS', 'moteFS', {
+        depth: 'read',
+        transparent: true,
+        extra: airDepth,
+      }),
+    upperPool: () =>
+      descriptor(shaders.courses(), 'upperPoolVS', 'upperPoolFS', {
+        depth: 'write',
+        transparent: true,
+        extra: curtainInputs,
+      }),
+    coursesCurtain: () => sheet(shaders.courses(), 'write'),
+    coursesGlisten: () => sheet(shaders.courses(), 'read'),
+    coursesRealCurtain: () => sheet(shaders.courses(), 'write', 'Real'),
+    coursesRealGlisten: () => sheet(shaders.courses(), 'read', 'Real'),
+    coursesSurgeCurtain: () => sheet(shaders.courses(), 'write', 'Surge'),
+    coursesSurgeGlisten: () => sheet(shaders.courses(), 'read', 'Surge'),
+    coursesKindsCurtain: () => sheet(shaders.courses(), 'write', 'Kinds'),
+    coursesKindsGlisten: () => sheet(shaders.courses(), 'read', 'Kinds'),
     struckCurtain: () => sheet(shaders.struck(), 'write'),
     struckGlisten: () => sheet(shaders.struck(), 'read'),
     struckRealCurtain: () => sheet(shaders.struck(), 'write', 'Real'),
@@ -795,6 +833,13 @@ export function pipelinePlan(
     partedSurgeGlisten: () => sheet(shaders.parted(), 'read', 'Surge'),
     partedKindsCurtain: () => sheet(shaders.parted(), 'write', 'Kinds'),
     partedKindsGlisten: () => sheet(shaders.parted(), 'read', 'Kinds'),
+    coursesSpray: () =>
+      descriptor(shaders.courses(), 'sprayVS', 'particleFS', {
+        depth: 'read',
+        transparent: true,
+        extra: airDepth,
+      }),
+    coursesMistSpray: () => veiledSpray('courses'),
     struckSpray: () =>
       descriptor(shaders.struck(), 'sprayVS', 'particleFS', {
         depth: 'read',
@@ -1017,7 +1062,11 @@ export function pipelinePlan(
   }
   const landSpec = (pass: LandPass, own: readonly LandPart[]) => () =>
     own.reduce(
-      (spec, part) => twin(spec, [part, 'water', 'lighting'], landNames[part]),
+      (spec, part) => {
+        const features: ShaderPart[] = [part, 'water', 'lighting']
+        if (part === 'objects' && !own.includes('gorge')) features.push('regionalObjects')
+        return twin(spec, features, landNames[part])
+      },
       pass === 'stained pool'
         ? stainedSpec('pool')()
         : pass === 'pool' || pass === 'rocks'
@@ -1294,6 +1343,15 @@ export function pipelinePlan(
     },
     get poolLeaves() {
       return effect('poolLeaves')
+    },
+    get bridgeRail() {
+      return effect('bridgeRail')
+    },
+    get coursesMotes() {
+      return effect('coursesMotes')
+    },
+    get upperPool() {
+      return effect('upperPool')
     },
     get bambooRim() {
       return effect('bambooRim')

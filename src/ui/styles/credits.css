@@ -5,6 +5,16 @@
   line-height: 1.4;
   overflow-wrap: anywhere;
 }
+.player {
+  display: block;
+  width: min(80%, 222px);
+  margin: 4px auto 12px;
+  text-decoration: none;
+}
+company-seal { width: 100%; margin: 0; }
+.player:is(:hover, :focus-visible) {
+  filter: brightness(1.12) drop-shadow(0 0 5px #91f2ce99);
+}
 blockquote {
   max-width: 34ch;
   margin: 0 auto 16px;

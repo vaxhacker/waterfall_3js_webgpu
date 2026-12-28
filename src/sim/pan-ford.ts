@@ -96,6 +96,9 @@ export const createPanFord: VoiceBuilder = (nodes, destination) => {
       // With nothing left to fade, open at once: a ramp would soften the first note.
       const opening = !current && ctx.currentTime - silentSince > 0.15 + lead
       current = s
+      // A ratio r is log₂(r) octaves, or 1200 log₂(r) cents. With a 110 Hz
+      // reference, a common +1200 cent shift doubles every connected pitch without
+      // changing the intervals.
       adjust(tuning.offset, 1200 * Math.log2(fordPitch(s) / reference), 0.03)
       adjust(ground.offset, 1200 * Math.log2(fordRoot(s.audioRoot, writtenRoot(s)) / reference), 0.05)
       notes.update(s)
@@ -115,6 +118,9 @@ export const createPanFord: VoiceBuilder = (nodes, destination) => {
       if (!current || step < 0) return
       const { steps, notes: written } = fordPhrase(s)
       const from = begun
+      // Round the distance from the hand strike to the nearest sixteenth. At 120
+      // BPM a 60 ms gap counts as the same step and a 65 ms gap counts as the next
+      // one. This decides whether the opening attack has already sounded.
       if (from) origin = step - from.step - Math.round((when - from.at) / duration)
       const place = step - origin, at = (place % steps + steps) % steps
       clock = { at: when, step: place, seconds: duration }
@@ -165,6 +171,8 @@ export const createPanFord: VoiceBuilder = (nodes, destination) => {
       const { steps } = fordPhrase(s)
       const latest = history.findLast(note => note.at <= time), last = sent(time)
       // Pulses are written a moment ahead of their time.
+      // Negative fractions are useful here. If step 1 is due in 62.5 ms at 120
+      // BPM, the listener is at step .5. Only forward extrapolation is capped.
       const place = clock && clock.step + Math.min(1, (time - clock.at) / clock.seconds)
       return {
         time, rate: ctx.sampleRate, sounding: notes.sounding,

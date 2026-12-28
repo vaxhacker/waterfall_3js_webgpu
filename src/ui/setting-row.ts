@@ -1,9 +1,11 @@
+import { keyed } from 'lit/directives/keyed.js'
 import { html, nothing, type PropertyDeclarations, type PropertyValues } from 'lit'
-import { recentSettings } from './recent-settings'
 import { isMacro } from '../sim/macro-dials'
 import type { Parameter, Settings } from '../sim/settings'
 import { settingLabel } from './catalog'
 import { emit, SettingsPanel, type Field } from './fields'
+import { inactiveSetting } from './setting-availability'
+import { readFeed, type SettingFeed } from './setting-feed'
 import './control-path'
 import './setting-marks'
 import './tag-chips'
@@ -37,8 +39,10 @@ export function moved(a: Settings, b: Settings, field: Field) {
  */
 export class SettingRow extends SettingsPanel {
   static override properties: PropertyDeclarations = {
-    alias: {}, saved: { type: Boolean }, field: {},
-    recent: { type: Boolean },
+    field: {},
+    alias: {},
+    feed: { attribute: false },
+    base: { attribute: false },
     path: {},
     located: { type: Boolean },
     unnamed: { type: Boolean, reflect: true },
@@ -49,10 +53,11 @@ export class SettingRow extends SettingsPanel {
     selected: { type: Boolean },
   }
   static override styles = [...super.styles, controlStack, styles]
-  declare alias?: string
-  declare saved: boolean
   declare field: Field
-  declare recent: boolean
+  declare alias?: string
+  /** A compact row can follow live edits without redrawing its parent tree. */
+  declare feed?: SettingFeed
+  declare base?: Settings
   /** Where the setting lives. */
   declare path: string
   /** The row is already in that place. Leave out the line that names it. */
@@ -63,24 +68,34 @@ export class SettingRow extends SettingsPanel {
   /** On one line, without the path and the tags. For a place that shows the
    * name in front of it. */
   declare inline: boolean
-  declare inactive?: 'macro' | 'insert'
+  declare inactive?: 'macro' | 'insert' | undefined
   declare tags: readonly string[]
   declare change?: SettingChange | undefined
   /** It is the one in use. See setting-marks. */
   declare selected: boolean
 
+  private observed?: Field
   constructor() {
     super()
     this.path = ''
-    this.saved = this.recent = false
     this.located = this.unnamed = this.inline = this.selected = false
     this.tags = []
+    readFeed(this, ({ base, settings }) => {
+      if (!base || !settings || !this.field) return
+      if (this.field === this.observed && base === this.base && this.settings && !moved(this.settings, settings, this.field)) return
+      this.observed = this.field
+      this.base = base
+      this.settings = settings
+      this.inactive = inactiveSetting(base, this.field)
+    })
   }
+  protected override get writtenDials() { return this.base ?? super.writtenDials }
+  protected override get directEdits() { return !!this.feed }
   // Live values arrive on every frame. Only this setting matters here.
   protected override shouldUpdate(changed: PropertyValues<this>) {
     const before = changed.get('settings')
     if (this.hasUpdated && changed.size === 1 && before && !moved(before, this.settings, this.field)
-      && this.writtenFor(before)[this.field] === this.writtenDials[this.field]) return false
+      && (this.base ?? this.writtenFor(before))[this.field] === this.writtenDials[this.field]) return false
     return super.shouldUpdate(changed)
   }
   // The row draws its own marks, so it does not ask for the view's.
@@ -88,14 +103,14 @@ export class SettingRow extends SettingsPanel {
     return undefined
   }
   protected override pin(field: Field, label: string) {
-    if (this.inline) return super.pin(field, label)
+    if (this.inline || this.feed) return super.pin(field, label)
     return html`<span class="beside"><setting-marks .scene=${this.settings} .field=${field} .label=${label} .tags=${this.tags}
       ?selected=${this.selected}></setting-marks>${super.pin(field, label)}</span>`
   }
   private readonly reset = () => {
     // This button goes away with the change. Keep the keyboard on the row.
-    const control = this.renderRoot.querySelector('flow-slider, flow-select')
-    const target = control?.shadowRoot?.querySelector<HTMLElement>('input, select') ?? this.renderRoot.querySelector<HTMLElement>('[data-setting]')
+    const control = this.renderRoot.querySelector('flow-slider, flow-select, precise-value, gate-steps')
+    const target = control?.shadowRoot?.querySelector<HTMLElement>('input, select, [data-entry]') ?? this.renderRoot.querySelector<HTMLElement>('[data-setting]')
     target?.focus({ preventScroll: true })
     emit(this, 'reset-setting', this.field)
   }
@@ -110,16 +125,23 @@ export class SettingRow extends SettingsPanel {
   // still work without suggesting a slider will affect the output.
   private savedControl() {
     const { field, change, tags, inactive } = this
-    if (!inactive) return this.control(field)
-    if (!this.saved && !this.recent && !change && !tags.length && !this.pins?.includes(field)) return nothing
+    if (!inactive) return this.control(field, this.alias)
+    if (this.feed) {
+      const name = this.alias || settingLabel(field)
+      return html`<div class="toggle-row"><span class="field-name">${name}</span><output aria-label=${name}>—</output></div>`
+    }
+    if (!change && !tags.length && !this.pins?.includes(field)) return nothing
     const label = settingLabel(field)
     return html`<div class="change"><small>${label}${inactive === 'macro' ? ' · unassigned' : ''}</small>${this.pin(field, label)}</div>`
   }
   protected override render() {
     const { field, change, tags, inactive } = this
-    const body = html`${this.alias ? html`<b>${this.alias}</b>` : nothing}${this.savedControl()}
-      ${this.recent ? html`<div class="change"><button aria-label=${'Remove ' + settingLabel(field) + ' from Recent'} @click=${() => recentSettings.remove(field)}>Remove from Recent</button></div>` : nothing}
-      ${change ? this.changed(change) : nothing}
+    if (!field || !this.settings) return nothing
+    if (this.feed) {
+      if (!this.feed.base || !this.feed.settings) return nothing
+      return keyed(this.feed, this.savedControl())
+    }
+    const body = html`${this.savedControl()}${change ? this.changed(change) : nothing}
       ${tags.length ? html`<tag-chips verb="Show settings tagged" .tags=${tags}></tag-chips>` : nothing}`
     return this.located || this.inline ? body : html`<control-path .scene=${this.settings} .field=${field} .path=${this.path} .preview=${inactive === 'insert'}>${body}</control-path>`
   }

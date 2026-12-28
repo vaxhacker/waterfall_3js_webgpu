@@ -1,3 +1,4 @@
+import { appTitles } from '../app-titles'
 import { svg } from 'lit'
 
 // Original sleeve and disc. The artwork is static, the existing dial turns it.
@@ -76,9 +77,9 @@ export const sleeve = svg`<svg class="sleeve" xmlns="http://www.w3.org/2000/svg"
     </g>
   </g>
   <g font-family="Georgia, 'Times New Roman', serif" font-size="52" font-weight="bold" font-style="italic" text-anchor="middle" letter-spacing="-2">
-    <text x="206" y="77" fill="#07061e" stroke="#160f36" stroke-width="6">PUREMOODS</text>
-    <text x="206" y="73" fill="#87613b" stroke="#c19755" stroke-width="2">PUREMOODS</text>
-    <text x="206" y="71" fill="url(#gold)" stroke="#fff6bf" stroke-width=".5">PUREMOODS</text>
+    <text x="206" y="77" fill="#07061e" stroke="#160f36" stroke-width="6">${appTitles.puremoods}</text>
+    <text x="206" y="73" fill="#87613b" stroke="#c19755" stroke-width="2">${appTitles.puremoods}</text>
+    <text x="206" y="71" fill="url(#gold)" stroke="#fff6bf" stroke-width=".5">${appTitles.puremoods}</text>
   </g>
   <use href="#gleam" x="71" y="39"/>
   <path d="M30 88h355" stroke="#ffeab599"/>

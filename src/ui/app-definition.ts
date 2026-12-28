@@ -17,6 +17,7 @@ export type AppNeed =
   | 'readTick'
   | 'readTransit'
   | 'readTerrain'
+  | 'prepareTerrain'
   | 'readLand'
   | 'readQuench'
   | 'readMotes'

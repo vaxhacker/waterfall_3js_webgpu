@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { html, nothing } from 'lit'
 import type { Crossfader } from '../sim/crossfader'
 import type { Settings } from '../sim/settings'
@@ -155,7 +156,7 @@ export class SceneCrossfader extends MixPart {
   }
   private options() {
     const mix = this.mix
-    return html`<aside class="glass" aria-label="Mix settings" @keydown=${this.optionsKey}>
+    return html`<aside class="glass" aria-label="Mix settings" @keydown=${inputDispatcher.focused(this.optionsKey)}>
       <header>
         <h2>${icon('sliders', 17)}Mix settings</h2>
         <button class="square" aria-label="Close mix settings" @click=${this.closeOptions}>
@@ -190,7 +191,7 @@ export class SceneCrossfader extends MixPart {
           aria-expanded=${!!this.expanded}
           title="Shape the morph, adjust timing or capture the current settings."
           @click=${this.toggleOptions}
-          @keydown=${this.optionsKey}
+          @keydown=${inputDispatcher.focused(this.optionsKey)}
         >
           Settings${icon(this.expanded ? 'down' : 'up', 13)}
         </button>

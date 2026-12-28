@@ -104,6 +104,23 @@ Choose **Keyboard** to edit a key just like a gamepad button. Use **+ Learn** fo
 
 ![Keyboard mirror showing two keys held together](studio/bindings-keyboard.png)
 
+### App shortcuts
+
+Select a key or gamepad control, choose **App shortcuts**, then choose an action. **+ Learn** also works here. For example, assign **H** to **Next cue** and **A / Cross** to **Previous cue**. In Tour Editor, focus a button or the timeline and try them. The name field still accepts text. On the waterfall, H still shows or hides controls and A still pauses playback with the default scene layout.
+
+One input can run one action per app. The editor shows the existing assignment and any scene outputs. Choose **Remove** before reassigning it. Space, Shift alone and arrow keys stay available for native controls and navigation. Gamepad shortcuts fire once at 55% and rearm below 30%. After a focus change release the control first. **Test** lights the assigned row at the trigger point without running it.
+
+App shortcuts start empty. They live in this browser alongside the scene layout. Reset clears them. Editing a scene route or installing a scene profile leaves them alone.
+
+### Which control receives a press?
+
+- **Learn** listens first. Escape cancels it. Tab or moving into a field leaves Learn. A Shift press is learned on release so you can still play a chord.
+- **Temporary controls** get the next chance in this order — drag, connection mapping, volume panel, then title preview. Among two active drags, the newest gets the first chance to handle Escape.
+- **Focus** goes from the innermost control out through its app. An app can take a key for its own controls or history. Text entry, selected text, native picker keys and slider navigation stay with the browser. Space activates a button reached by Tab. An open dialog or library keeps shortcuts away from the scene.
+- **Test** reads assignable inputs, including unbound keys, without firing their outputs. During flight, Test and Learn in KEYBINDINGZZZZZ suspend steering. The PATHFINDER Pad page also lets you try pilot keys safely. Press Escape to cancel pilot learning, then again to leave Pad.
+- **Flight, Probe and tours** take their own keys before a scene binding. For example, R records in flight and T holds a tour. An unclaimed arrow on the waterfall checks your binding before browsing scenes.
+- **Release** reaches the controls even if an app takes the keyup. Moving focus releases the previous control’s keyboard holds. Leaving the page releases both the keyboard and gamepad. Center sticks and release buttons before using them again.
+
 ## Local preferences
 
 Bindings work with the app closed. The layout and dead zone stay in this browser, separately from scenes and recordings. Earlier single-output layouts load automatically. Existing slider bindings retain full-speed Adjust. No controller name is saved. If storage is unavailable, the editor reports session-only changes. If gamepad access is unavailable, try opening the simulator directly over HTTPS or localhost. Keyboard controls keep working.

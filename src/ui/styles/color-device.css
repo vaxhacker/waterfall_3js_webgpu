@@ -15,13 +15,85 @@
 .window strong,.window span {position:absolute;bottom:0;padding:4px 10px;background:#123338f2;border-top:3px solid #ef813a}
 .window strong {left:0;font:italic 900 clamp(15px,3.6cqi,32px)/1 Arial,sans-serif;letter-spacing:.055em}
 .window span {right:0;font:700 12px monospace}
-.steps {display:grid;grid-template-columns:repeat(16,1fr);gap:4px;padding:6px;border-radius:6px;background:#101817}
-.steps button {padding:0;min-width:0;min-height:34px;border:1px solid #101316;box-shadow:inset 0 2px #fff4,0 2px 2px #0008;
-  background:linear-gradient(#515755,#222925);color:#e3dfcc;border-radius:5px;font:bold 12px monospace;cursor:pointer}
-.steps button[aria-pressed=true] {background:linear-gradient(#ffdb81,#e77821);color:#281705;box-shadow:inset 0 2px #fff7,0 0 5px #ff8d3f6e}
-.steps button:focus-visible {background:#8fffe2;color:#102e2b}
-.steps button[aria-pressed=true]:focus-visible {background:linear-gradient(#8fffe2 60%,#ffab43 60%);color:#281705}
-.legend {display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
 .spectrum {display:flex;gap:4px;align-items:end;height:62px;background:#121919;padding:6px}
 .spectrum i {flex:1;background:linear-gradient(#e1c170,#4da694)}
-@container (width < 610px) { .steps {grid-template-columns:repeat(8,1fr)} .window span {display:none} }
+@container (width < 610px) { .window span {display:none} }
+.cockpit {
+  display:grid;
+  grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);
+  gap:10px;
+}
+.cockpit .window img {height:100%;min-height:155px;position:absolute;inset:0;width:100%}
+.cockpit .window {min-height:clamp(155px,22cqi,211px)}
+.cockpit flight-radar {
+  border:4px solid #101b19;
+  min-height:158px;
+  border-radius:18px 18px 7px 7px;
+  box-shadow:0 1px #dbbd86,inset 0 0 6px black;
+}
+.guide,.timing {
+  display:grid;
+  grid-template-columns:minmax(144px,1fr) minmax(0,3fr);
+  align-items:center;
+  gap:12px;
+}
+.guide {
+  background:linear-gradient(110deg,#142922,#1c3735);
+  padding:7px 11px;
+  border-inline-start:5px solid #bfad87;
+  border-radius:4px;
+  font:12px/1.4 system-ui;
+}
+.guide[data-studio] {border-inline-start-color:#f69438}
+.guide .device-choice,.timing .device-choice {display:grid;justify-items:center;min-width:0;gap:4px}
+.guide .device-choice label,.timing label {display:flex;width:100%;gap:7px;align-items:center;justify-content:center}
+.panel .device-choice select {
+  min-width:0;max-width:100px;flex:1 1 auto;
+  color:#ffefc9;
+  background:#152420;
+  border:1px solid #a8966c;
+  border-radius:4px;
+  min-height:28px;
+  text-align:center;
+  font:12px/1 ui-monospace,monospace;
+}
+.engine {
+  display:grid;grid-template-columns:minmax(0,1fr);gap:10px;
+  background:linear-gradient(165deg,#262f2b,#132421);
+  padding:10px;
+  border:1px solid #172723;
+  box-shadow:inset 0 1px 2px #0006,0 1px #fff3;
+  border-radius:5px;
+  --knob:clamp(42px,5.1cqi,55px);
+  --ring:#a2d9bc;
+}
+.engine[data-idle] {--ring:#b9b5a8}
+.engine .label {
+  display:flex;align-items:center;gap:10px;
+  color:#ffd9a1;font:700 11px ui-monospace,monospace;text-transform:uppercase;letter-spacing:.075em
+}
+.engine .label::after {content:"";flex:1;height:1px;background:#c2944a7a}
+.engine .timing {grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid #c2944a7a;padding-top:10px}
+@container (width < 825px) {
+  .panel[data-effect=TURBULENCE] .knobs {grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+@container (width < 630px) {
+  .cockpit {grid-template-columns:minmax(0,1fr)}
+  .cockpit .window {min-height:clamp(109px,29cqi,166px)}
+  .cockpit .window img {min-height:0}
+  .panel[data-effect=TURBULENCE] .knobs {grid-template-columns:repeat(3,minmax(0,1fr))}
+  .timing .device-choice label {flex-direction:column}
+  .timing label select {width:100%;flex:none}
+}
+@container (width < 440px) {
+  .panel[data-effect=TURBULENCE] .knobs {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .panel[data-effect=TURBULENCE] .knobs > :last-child:nth-child(odd) {grid-column:1/-1}
+  .guide {grid-template-columns:minmax(0,1fr);gap:5px}
+  .timing {gap:4px}
+  .engine .timing {grid-template-columns:repeat(2,minmax(0,1fr));row-gap:12px}
+  .timing flow-slider {grid-column:1/-1}
+}
+@container (width < 295px) {
+  .panel[data-effect=TURBULENCE] .knobs,.engine .timing {grid-template-columns:minmax(0,1fr)}
+  .engine {padding:6px}
+}

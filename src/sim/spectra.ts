@@ -13,10 +13,16 @@ export const intensity = (db: number) => Math.max(0, Math.min(1, 1 - db / silenc
 /** The analyser returns the magnitude of one side of a normalized DFT
  * after a Blackman window (mean 0.42). Calibrate a bin-centred sine at
  * full amplitude to 0 dBFS. These are narrowband peaks, not total power. */
+// At 48 kHz with 8192 samples, a .5 sine at 750 Hz lands on bin 128. The raw peak
+// read −19.58 dB and the corrected one −6.02. Moving half a bin to 752.93 Hz
+// spread the same tone across bins. The highest then read −7.12 dB.
 const calibration = -decibels(.42 / 2)
 const band = () => new Float32Array(bands).fill(-Infinity)
 
 function spectralScale(sampleRate: number, fft: number) {
+  // A bin lies in [lo, hi) exactly when ceil(lo) ≤ j < ceil(hi), with both edges
+  // in bin units. Adjacent columns never claim the same integer bin. A narrow
+  // column with no bin interpolates at its centre instead.
   const centres = Float64Array.from({ length: bands }, (_, i) => hzAt((i + .5) / bands) * fft / sampleRate)
   const edges = Uint32Array.from({ length: bands + 1 }, (_, i) => Math.ceil(hzAt(i / bands) * fft / sampleRate))
   return (input: Float32Array, output: Float32Array) => {
@@ -58,7 +64,12 @@ export function stereoStats(left: Float32Array, right: Float32Array, start = 0) 
   }
   return {
     peakL, peakR, peak: Math.max(peakL, peakR),
+    // Opposite unit sines give zero in a mono sum but √((.5 + .5)/2) ≈ .707 here.
+    // Silencing one side brings this stereo RMS down to .5.
     rms: Math.sqrt((ll + rr) / (2 * (left.length - start))),
+    // Dividing by the two channel norms gives +1 for identical signals and -1 for
+    // inverted copies. If either side is silent the angle is undefined. A displayed
+    // zero would suggest two uncorrelated signals.
     correlation: ll && rr ? Math.max(-1, Math.min(1, lr / Math.sqrt(ll * rr))) : undefined,
   }
 }
@@ -86,6 +97,8 @@ export class SpectraHistory {
     const result = []
     let pos = this.first, row = this.current
     for (let i = 0; i < count; i++) {
+      // Both ends are visible, so n rows span n−1 gaps. With five rows and
+      // readings at 0, 1, 3 and 4 s, tolerance .1 s leaves the centre row empty.
       const target = this.current.at - i * seconds / (count - 1)
       while (row.at > target) {
         const prev = (pos + list.length - 1) % list.length

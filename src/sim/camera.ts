@@ -90,7 +90,7 @@ export const cameraMoves = [
   'diveEnabled', 'diveLoop', ...(Object.keys(diveDials.controls) as (keyof typeof diveDials.controls)[]),
 ] as const satisfies readonly (keyof Settings)[]
 
-// Flight uses local camera axes. Older callers can still supply pressed keys.
+// Older callers can still supply pressed keys in place of analog motion.
 interface Flight {
   x: number
   y: number
@@ -111,6 +111,8 @@ export class CameraRig {
   readonly vp = new Matrix4()
   readonly inverse = new Matrix4()
   readonly reflected = new Matrix4()
+  /** Metres lowered by hand from the bank-cleared orbit. */
+  descent = 0
   private basin = 24
   private picture: Settings | undefined
   inspectingMask = false
@@ -135,6 +137,7 @@ export class CameraRig {
   fork() {
     const next = new CameraRig(), { yaw, pitch, radius, auto, clock, arrival, reducedMotion, inspectingMask, pictureTime } = this
     Object.assign(next, { yaw, pitch, radius, auto, clock, arrival, reducedMotion, inspectingMask, pictureTime })
+    next.descent = this.descent
     next.basin = this.basin
     next.picture = this.picture
     next.framedDistance = this.framedDistance
@@ -221,6 +224,12 @@ export class CameraRig {
       this.radius = 17.5
       this.pitch = -0.11
       this.yaw = 0.52
+    } else if (s.region === 'Basalt gorge') {
+      // From the near shore, where both falls stand on one line.
+      this.target.set(-0.57, 2.35, -0.9)
+      this.radius = 12.75
+      this.pitch = -0.138
+      this.yaw = 0.039
     } else if (s.region === 'Sea arch') {
       this.yaw = s.fire ? 0.055 : 0.16
       this.pitch = 0.12
@@ -264,6 +273,9 @@ export class CameraRig {
     if (this.auto) this.arrival = Math.max(this.arrival, s.settle)
     if (this.auto) this.yaw += dt * s.drift
     if (!held && s.path !== 'Manual' && !this.auto) this.clock += dt * s.drift
+    // The stored drag shrinks by exp(−dt/smoothing). Those factors multiply across
+    // frames, so a single 100 px horizontal drag rotates by .5·(1−1/e) ≈ .316
+    // radians in one time constant, whether split into one step or 48.
     const k = s.smoothing > 0 ? 1 - Math.exp(-dt / s.smoothing) : 1
     const moving = this.pending.lengthSq() + this.panMotion.lengthSq() > 0.001
     // A hand or key hurries the opening glide to its end, without a jump.
@@ -280,7 +292,15 @@ export class CameraRig {
       const { x, y, z, boost } = flight
       const speed = dt * (3 + 6 * boost) * (s.macroRatio ? Math.min(1, this.viewDistance / 12) : 1)
       const limit = this.manualLens ? 1010 : 20
-      this.target.add(new Vector3(x, y, z).multiplyScalar(speed).applyQuaternion(this.camera.quaternion)).clampScalar(-limit, limit)
+      // Lower the eye after bank clearance. Lowering the orbit target instead
+      // makes the bank guard pitch the camera back up as we approach water.
+      let lift = y * speed
+      if (!s.diveEnabled) {
+        const travel = Math.min(lift, this.descent)
+        this.descent -= travel
+        lift -= travel
+      }
+      this.target.add(new Vector3(x * speed, lift, z * speed).applyQuaternion(this.camera.quaternion)).clampScalar(-limit, limit)
     }
     if (held || this.manualLens) return moving || passing || !!flight || this.auto
     const sway = !this.reducedMotion && (s.breath > 0 || (s.intro > 0 && this.arrival <= s.settle + dt))
@@ -295,6 +315,7 @@ export class CameraRig {
 
   reset() {
     this.manualLens = undefined
+    this.descent = 0
     this.dive.reset()
     this.beside = undefined
     this.clock = 0
@@ -311,6 +332,7 @@ export class CameraRig {
   /** Hand the projected shot to the orbit controls. Its center of rotation
    * is four metres down the optical axis, even for a steep or banked shot. */
   takeOver(eye: CameraFrame) {
+    this.descent = 0
     this.beside = undefined
     this.clock = 0
     this.pending.setScalar(0)
@@ -344,6 +366,8 @@ export class CameraRig {
   }
 
   zoom(dy: number) {
+    // The same scroll covers the same fraction of the current distance. Opposite
+    // deltas cancel because exp(x) exp(−x) = 1, until one hits a stop.
     this.radius = clamp(this.radius * Math.exp(dy * 0.0013), 0.45, 37)
   }
 
@@ -402,8 +426,9 @@ export class CameraRig {
       const roll = lens.roll ?? ((s?.roll ?? 0) + (s?.inverted ? 180 : 0)) * Math.PI / 180
       camera.rotation.set(eye?.pitch ?? -pitch, eye?.yaw ?? yaw, roll, 'YXZ')
       camera.fov = lens.fov ?? (s ? angleOfView(s) : fov)
+      if (eye || s?.diveEnabled) this.descent = 0
       if (s?.diveEnabled) this.dive.observe(camera.position, s, elapsed, terrain, sim)
-      else if (this.dive.active) this.dive.reset()
+      else this.fly(s, elapsed, terrain, sim)
       this.project(offset)
       return
     }
@@ -442,8 +467,10 @@ export class CameraRig {
     const trunks = s && redwoodsGrow(s) && terrain?.trunks?.(s, camera.position)
     if (trunks) this.beside ??= new BesideTrunks()
     this.beside?.lead(camera.position, target, trunks || [], terrain)
-    if (s?.diveEnabled) this.dive.compose(camera.position, s, this.reducedMotion, terrain, sim)
-    else if (this.dive.active) this.dive.reset()
+    if (s?.diveEnabled) {
+      this.descent = 0
+      this.dive.compose(camera.position, s, this.reducedMotion, terrain, sim)
+    } else this.fly(s, elapsed, terrain, sim)
     camera.lookAt(target)
     camera.rotateZ(
       (((s?.roll ?? 0) +
@@ -453,6 +480,12 @@ export class CameraRig {
         180,
     )
     this.project(offset)
+  }
+
+  private fly(s: Settings | undefined, elapsed: number, terrain?: Terrain, sim?: Simulation) {
+    if (s && this.descent > 0)
+      this.descent = this.dive.lower(this.camera.position, this.descent, s, elapsed, terrain, sim)
+    else if (this.dive.active) this.dive.reset()
   }
 
   private project(offset: number) {
@@ -471,6 +504,9 @@ export class CameraRig {
   shiftFilm(scale: number, x: number, y: number) {
     const { camera } = this
     const m = camera.projectionMatrix.elements
+    // After perspective division x′ = m[0]·X/depth − m[8]. To get scale·x′ + x,
+    // multiply both coefficients and subtract the shift from m[8]. Depth keeps its
+    // original mapping.
     m[0] *= scale
     m[5] *= scale
     m[8] = m[8] * scale - x
@@ -502,6 +538,10 @@ export class CameraRig {
    * Read the final projection here so match-cut shifts are included. */
   scenePoint(p: { x: number; y: number }, s = this.picture) {
     if (!s || this.inspectingMask) return p
+    // Each map asks which earlier pixel supplied this one. Near the soft rim, a
+    // small shift can cross a large change in magnification. With a 2× lens, 20%
+    // edge and 8 px shimmer, applying shimmer first moved a pick by 25 px at
+    // 1080p.
     const film = magnifierSource(p, this.camera.aspect, s)
     const uv = airSource(film, this.camera.aspect, s, this.pictureTime)
     const { bend } = lensCharacter(s)

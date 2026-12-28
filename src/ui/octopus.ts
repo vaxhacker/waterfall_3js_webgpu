@@ -1,3 +1,5 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
+import { appTitles } from '../app-titles'
 import { html, nothing, type PropertyValues } from 'lit'
 import { guard } from 'lit/directives/guard.js'
 import { keyed } from 'lit/directives/keyed.js'
@@ -127,7 +129,7 @@ export class OctopusStudio extends SettingsPanel {
         && (input ? octopusSource(key) : octopusTarget(key, source))
       return html`<parameter-picker ?compact=${input} .suggestions=${suggestions} .allow=${allowed}
         .label=${input ? 'Find an input…' : 'Add a destination…'}
-        @keydown=${input ? this.cancelPicker : nothing}
+        @keydown=${inputDispatcher.focused(input ? this.cancelPicker : nothing)}
         @choose-parameter=${(event: CustomEvent<Parameter>) => {
           if (owner !== this.sliderVisit || !(event.currentTarget instanceof Element) ||
               !controlAvailable(event.currentTarget) || !allowed(event.detail) ||
@@ -181,7 +183,7 @@ export class OctopusStudio extends SettingsPanel {
     // so a late change from a numeric editor cannot rewire another scene.
     return html`<article>
       <header>
-        <h2>Octopus</h2>
+        <h2>${appTitles.octopus}</h2>
         <span>${targets.length} / ${octopusLimit} arms</span>
       </header>
       <div class="console">

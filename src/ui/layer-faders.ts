@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { html, nothing } from 'lit'
 import { controls, defaults, type Parameter } from '../sim/settings'
 import { emit } from './events'
@@ -82,7 +83,7 @@ export class LayerFaders {
       aria-description=${hint} data-tip=${hint}
       @pointerdown=${(e: PointerEvent) => this.press(e, key, value)}
       @pointerup=${release} @pointercancel=${release} @lostpointercapture=${release}
-      @keydown=${(e: KeyboardEvent) => { this.held.key(e, key, value); release(e) }}
+      @keydown=${inputDispatcher.focused((e: KeyboardEvent) => { this.held.key(e, key, value); release(e) })}
       @input=${(e: Event) => this.change(e, key, value)}
       @dblclick=${reset ? () => emit(this.panel, 'tune', { [key]: defaults[key] }) : nothing}>`
   }

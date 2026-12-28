@@ -11,6 +11,9 @@ export interface GlueMeter {
  * runs in the worklet, the offline single-file build and the DSP tests. */
 export function glueKernel(rate: number) {
   const db = Math.LN10 / 20
+  // The remaining gap after n samples is exp(−n/(rate·ms/1000)) times the initial
+  // gap. With a 10 ms attack, 6 dB of requested reduction reaches 6(1−1/e) ≈ 3.79
+  // dB in 480 frames at 48 kHz. expm1 retains precision on small steps.
   const coefficient = (ms: number) => -Math.expm1(-1000 / (rate * ms))
   const smooth = coefficient(6)
   const peakFall = 1 - coefficient(12)
@@ -58,6 +61,10 @@ export function glueKernel(rate: number) {
         ? Math.max(peak * peakFall, Math.abs(lowPass ? keyL - lowL : keyL), Math.abs(lowPass ? keyR - lowR : keyR))
         : Math.max(0, external)
       const over = Math.log(Math.max(1e-8, peak)) / db - s.audioGlueThreshold
+      // For knee width W, (over + W/2)²/(2W) has slope 0 at −W/2 and 1 at +W/2. It
+      // joins both lines smoothly. Right at threshold the excess is W/8, so an 8
+      // dB knee at 4:1 already takes off .75 dB once settled. The outer cases also
+      // handle W=0.
       const excess = over <= -half ? 0 : over >= half ? over : (over + half) ** 2 / (2 * knee)
       range += (s.audioGlueRange - range) * smooth
       const target = Math.min(range, slope * excess)
@@ -83,6 +90,8 @@ export function glueKernel(rate: number) {
     const alpha = -Math.expm1(-left.length / rate)
     dryPower += (before / left.length - dryPower) * alpha
     wetPower += (after / left.length - wetPower) * alpha
+    // These are mean squared amplitudes, so their ratio takes 10 log10. Measuring
+    // before makeup keeps the correction from cancelling its own estimate.
     const correction = wetPower > 1e-9 ? 10 * Math.log10(dryPower / wetPower) : 0
     matched += (Math.max(0, Math.min(6, correction)) - matched) * -Math.expm1(-left.length / (0.18 * rate))
     meter.reduction = reduction

@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { html, LitElement } from 'lit'
 import { lampWhite } from '../sim/color-temperature'
 import type { Lamp, LightPatch } from '../sim/light-edit'
@@ -93,7 +94,7 @@ class BeamColor extends LitElement {
         <div class="wheel" tabindex="0" role="group" style=${`--white:${white}`}
           aria-label=${`${this.lamp} color wheel · ${values}`} aria-description=${hint} data-tip=${hint}
           @pointerdown=${this.point} @pointermove=${this.point} @pointerup=${this.release}
-          @pointercancel=${this.cancel} @lostpointercapture=${this.release} @keydown=${this.key}>
+          @pointercancel=${this.cancel} @lostpointercapture=${this.release} @keydown=${inputDispatcher.focused(this.key)}>
         </div>
         <div class="index" style=${`--angle:${this.hue}deg`}></div>
         <div class="pointer"><i style=${position}></i></div>

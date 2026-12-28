@@ -62,6 +62,9 @@ function stop(run: Run | undefined, now: number) {
 function retime(run: Run, at: number, rate: number) {
   if (!run.playing || run.until <= at) return
   const offset = position(run, at)
+  // Unplayed recording seconds = wall time left × old speed. Divide by the new
+  // speed to get the new duration. One second left at 1.5× becomes two at .75×.
+  // For a queued start the wait consumes no recording.
   const remaining = (run.until - Math.max(at, run.at)) * run.rate / rate
   run.offset = offset
   run.at = Math.max(at, run.at)
@@ -166,6 +169,11 @@ export function scriptureVoice(random = Math.random): VoiceBuilder {
       // Align the new source to the existing origin. Ten milliseconds
       // spans whole samples in both the 44.1 kHz archive and the usual
       // output rates. An arbitrary join can round the two decks apart.
+      // At 1×, 490 ms spans 21,609 archive samples and 23,520 output frames at 48
+      // kHz. Subtracting two copies of a 44.1 kHz test signal (3.1 and 4.1 kHz
+      // tones) in Chrome left a peak below 10⁻⁶ at 490 ms and .187 at 483.777 ms.
+      // Pitch shifts also scale the archive offset, so cancellation depends on
+      // rate.
       const at = active.at + Math.ceil((now + .02 - active.at) * 100) / 100
       const cue = resume(at)
       cue.delay += at - now

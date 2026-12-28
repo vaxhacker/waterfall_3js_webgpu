@@ -19,6 +19,9 @@ export function voiceGuard() {
     if (!before) faults.set(part, times)
     if (!count || times.length >= 3) return
     const now = performance.now()
+    // Failures at 0, 5 and 10 s leave two timestamps because the first expires at
+    // equality. Put the third at 9.999 s and the voice stays out until restart.
+    // The clock here is elapsed real time, even during an audio pause.
     while (times[0] !== undefined && now - times[0] >= 10_000) times.shift()
     for (let i = 0; i < count && times.length < 3; i++) times.push(now)
   }

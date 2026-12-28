@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { ScenePart } from './scene-part'
 import { html, svg } from 'lit'
 import { tekher } from '../sim/tekher-design'
@@ -70,6 +71,9 @@ export class TekherPad extends ScenePart {
       const phase = p * (1.6 + 0.021 * this.bend * env)
       const mod = Math.sin(p * 4 + t * 7) * 5.6 * x * env
       const body = Math.sin(phase + mod + t * 2.4)
+      // The outer env makes the tick fall as env⁴. On the last row at maximum
+      // decay, the body keeps 61% of its amplitude and the tick just 14%. The cos²
+      // window brings both height and slope to zero at p = ±π.
       const tick = 0.0038 * this.snap * Math.sin(phase * 7.7) * env ** 3
       const height = 42 * env * Math.cos(p / 2) ** 2 * (body + tick)
       path.push(`${(i ? 'L' : 'M') + (i * 1.21 + 33 - 25 * t).toFixed(1)} ${(54 + 88 * t - height).toFixed(1)}`)
@@ -88,7 +92,7 @@ export class TekherPad extends ScenePart {
         this.gestures.capture(e, () => { this.pointer = undefined })
         this.point(e)
       }} @pointermove=${this.point} @pointerup=${this.release} @pointercancel=${this.release}
-      @lostpointercapture=${this.release} @keydown=${this.keys}>
+      @lostpointercapture=${this.release} @keydown=${inputDispatcher.focused(this.keys)}>
       <svg viewBox="0 0 234 169" preserveAspectRatio="none" aria-hidden="true">
         ${Array.from({ length: 18 }, (_, i) => this.ribbon(i, x, y))}
       </svg>

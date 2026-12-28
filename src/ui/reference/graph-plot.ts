@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../../controls/input-dispatcher'
 import { html, LitElement, svg } from 'lit'
 import { emit } from '../events'
 import focus from '../styles/focus.css'
@@ -123,7 +124,7 @@ export class GraphPlot extends LitElement {
           @pointerdown=${this.point}
           @pointerleave=${() => delete this.probe}
           @blur=${() => delete this.probe}
-          @keydown=${this.key}
+          @keydown=${inputDispatcher.focused(this.key)}
         >
           <rect x=${box.left} y=${box.top} width=${right - box.left} height=${foot - box.top} class="area" />
           ${this.yMarks.map(({ at, label }) => svg`<path class="grid" d=${`M${box.left} ${this.y(at)}H${right}`} /><text class="left" x=${box.left - 5} y=${this.y(at) + 4}>${label}</text>`)}

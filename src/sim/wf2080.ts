@@ -195,6 +195,9 @@ export function createWf2080(
       // The clock skipped a downbeat. Join the current chord, even if
       // several bars went by, without striking a held chord again.
       const bars = playing && barsOf(playing, s)
+      // With four bars per chord, bars 4 and 7 belong to group 1. A jump from 7 to
+      // 13 crosses two boundaries and enters group 3 directly, with no attack for
+      // the missed group.
       if (playing && bars && Math.floor(bar / bars) !== Math.floor(next / bars)) {
         send({ when: ctx.currentTime, notes: wfSteps(playing, s, next) })
       }

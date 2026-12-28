@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { html, LitElement, nothing, type TemplateResult } from 'lit'
 import { emit } from './events'
 import { arrowStep, oneWay, PressDrag, snap, wheelStep } from './press-drag'
@@ -79,7 +80,7 @@ export class KeyRack extends LitElement {
         aria-description=${key.hint ?? nothing} data-tip=${key.hint ?? nothing}
         @click=${(e: MouseEvent) => { if (!key.range || !e.detail) this.pick(key) }}
         @pointerdown=${(e: PointerEvent) => this.start(e, key)} @pointermove=${this.gesture.move} @pointerup=${this.gesture.end}
-        @pointercancel=${this.gesture.cancel} @keydown=${(e: KeyboardEvent) => this.step(e, key)} @wheel=${(e: WheelEvent) => this.turn(e, key)}
+        @pointercancel=${this.gesture.cancel} @keydown=${inputDispatcher.focused((e: KeyboardEvent) => this.step(e, key))} @wheel=${(e: WheelEvent) => this.turn(e, key)}
       >${key.icon ?? nothing}<span>${key.label}</span></button>`
     })}</div>`
   }

@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { html, nothing } from 'lit'
 import { appIcon } from './app-activity'
 import { appDirectory, families, familyOf, type AppId } from './app-directory'
@@ -70,13 +71,13 @@ export function appButton(id: AppId, slot?: Shortcut) {
     aria-keyshortcuts=${slot ? 'F2 Shift+Enter' : nothing}
     aria-description=${slot ? 'Drop an app here to replace it. Hold, right-click or press F2 to choose another app.' : nothing}
     ${slot ? holdAction(slot.pick) : nothing}
-    @keydown=${slot ? (e: KeyboardEvent) => {
+    @keydown=${inputDispatcher.focused(slot ? (e: KeyboardEvent) => {
       if (e.key === 'F2') {
         e.preventDefault()
         e.stopPropagation()
         if (!e.repeat) slot.pick()
       }
-    } : nothing}
+    } : nothing)}
     @pointerenter=${(e: PointerEvent) => previewLink(e, id)}
     @focus=${(e: FocusEvent) => previewLink(e, id)}
     @dragstart=${(e: DragEvent) => dragApp(e, id)}

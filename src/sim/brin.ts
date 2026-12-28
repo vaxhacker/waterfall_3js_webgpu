@@ -73,6 +73,8 @@ function strike(ctx: BaseAudioContext, wave: PeriodicWave, note: BrinNote): Tone
   const { time, pitch, index, attack, peak, hold, tail } = note
   const top = time + attack
   const end = top + tail
+  // The two directions of drift cross at the loudest instant. ±1.7 cents means a
+  // ratio 2^(±1.7/1200), about ±.43 Hz at 440 Hz.
   const cents = index % 2 ? -1.7 : 1.7
   source.frequency.value = pitch
   source.detune.setValueAtTime(cents, time)
@@ -85,6 +87,8 @@ function strike(ctx: BaseAudioContext, wave: PeriodicWave, note: BrinNote): Tone
   amp.linearRampToValueAtTime(peak, top)
   if (hold) amp.linearRampToValueAtTime(peak * 0.74, top + hold)
   amp.exponentialRampToValueAtTime(peak * 0.16, top + (hold + tail) * 0.5)
+  // An exponential ramp interpolates by ratio and needs a positive endpoint. At
+  // .001 of peak (−60 dB) the final 20 ms can close linearly to zero.
   amp.exponentialRampToValueAtTime(peak * 0.001, end - 0.02)
   amp.linearRampToValueAtTime(0, end)
   source.connect(envelope)

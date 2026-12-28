@@ -16,6 +16,9 @@ function mode(data: Float32Array, hz: number, amplitude: number, decay: number, 
   const r = Math.exp(-decay / modelRate)
   const a = 2 * r * Math.cos(w), b = r * r
   let last = Math.sin(phase) * amplitude
+  // For y[n] = A rⁿ sin(φ+nω), adding the sines one step either side gives y[n+1]
+  // = 2r cos(ω)y[n] − r²y[n−1]. The seed at n = −1 needs 1/r. After 8.3 decay
+  // constants the envelope is exp(−8.3), about −72.1 dB.
   let prior = Math.sin(phase - w) * amplitude / r
   const end = Math.min(data.length, Math.ceil(modelRate * 8.3 / decay))
   for (let i = 0; i < end; i++) {
@@ -64,6 +67,10 @@ function pluck(data: Float32Array, hz: number, koto: boolean) {
     const pitch = hz * n * Math.sqrt(1 + stiffness * (n * n - 1))
     if (pitch > 9400) break
     const f = pitch / 1000
+    // At a tenth of the string length (koto near 383.72 Hz), sin(nπ/10) vanishes
+    // for mode 10 and changes sign between 9 and 11. The denominator keeps the
+    // fundamental at unity coupling. Stiffness shifts the mode frequencies but
+    // leaves that node in place.
     const coupling = Math.sin(Math.PI * n * position) / (n * Math.sin(Math.PI * position))
     // Retain a pitch centre even at extreme transpositions of the zither.
     const radiation = koto ? Math.max(n === 1 ? 0.56 : 0, board(f, hz)) : skin(f)

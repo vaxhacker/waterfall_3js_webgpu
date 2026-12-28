@@ -132,16 +132,25 @@ export class VideoEffects {
     }
     const fresh = feeds && !images.copies
     if (fresh) images.copies = [this.texture('Video copies', width, height), this.texture('Video copies', width, height)]
+    // Strobe holds the input picture. Feedback remembers the processed output.
     const keeps = feeds && (passed > 0 || fresh)
+    // The exponent counts sixtieths of a second. A flash fading into black at 80%
+    // leaves .8^6 ≈ .262 after 100 ms, in one step or six. A single one-second
+    // stall also leaves .262 because of the six-step cap.
     if (keeps) this.step = Math.min(6, Math.max(0, passed) * 60)
     if (keeps && !this.fits(images.copies![1], picture)) {
       images.copies![1].destroy()
       images.copies![1] = this.texture('Video copies', width, height)
     }
+    // A new frame reads newest, writes older and swaps them. Repainting reads
+    // older without swapping. Changing feedback from 80% to 50% and back while
+    // paused restores the original trail, however many times the slider moved.
     const [newest, older] = images.copies ?? [picture, picture]
     // No time has passed: draw the newest copy again from the one before it.
     const past = !feeds ? picture : keeps ? newest : older
 
+    // Use the full exposure aspect for square tiles and rotations. Only the final
+    // lookup in video-effects.wgsl maps those coordinates to this photo tile.
     const { width: whole, height: tall } = film?.plan ?? picture
     const values = videoEffectUniforms(s, whole / tall, this.step)
     if (!feeds) values[2] = 0

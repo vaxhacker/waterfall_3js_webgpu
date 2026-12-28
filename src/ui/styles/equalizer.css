@@ -119,6 +119,17 @@ section.expanded { --eq-height: clamp(260px, 37vh, 410px); }
 .dials { align-items: stretch; grid-template-columns: 2fr 7fr; gap: 0; }
 .band-dials, .global { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0; }
 .dials flow-slider { padding-block: 6px; }
+/* Adaptive Q occupies one dial slot. Keep the switch and its routes in that slot. */
+.dials .toggle-row {
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  gap: 6px;
+  padding: 6px 2px;
+}
+.dials .toggle-row .toggle { flex: none; flex-wrap: wrap; justify-content: center; max-width: 100%; }
+.dials .toggle-row parameter-routes { width: min(100%, 144px); }
+.dials .toggle-row parameter-routes::part(sockets) { flex-wrap: wrap; }
 @container (width <= 950px) {
   header { gap: 8px; grid-template-columns: 19% 119px minmax(112px, 1fr) 124px auto auto; }
   .case { --knob: 41px; padding-inline: 11px; }
@@ -142,7 +153,7 @@ section.expanded { --eq-height: clamp(260px, 37vh, 410px); }
   .case { --eq-height: 179px; }
   .dials { display: flex; flex-wrap: wrap; --column: 20%; }
   .band-dials, .global { display: contents; }
-  .dials flow-slider { flex: 1 1 var(--column); border-top: 1px solid #d0cebf29; }
+  .dials flow-slider, .dials .toggle-row { flex: 1 1 var(--column); border-top: 1px solid #d0cebf29; }
 }
 @container (width <= 745px) {
   header { grid-template-columns: minmax(0, 1fr) 122px 128px auto; }

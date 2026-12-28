@@ -110,15 +110,22 @@ export const beacons = [
 /** Convert a doubled, bipolar tuner input back to the band, reflecting
  * rather than sticking at either end. The largest drift is < half a band. */
 export function foldBand(input: number) {
+  // The shaper receives half the bipolar position to leave room beyond both edges.
+  // A dial excursion to 6650 kHz folds 50 kHz back from 6600 and lands on 6550.
   const x = 2 * input
   return Math.sign(x) * (1 - Math.abs(1 - Math.abs(x)))
 }
 
 export function reception(offsetInWidths: number) {
+  // The raised cosine reaches half amplitude halfway to the edge. At a full width
+  // both the value and slope reach zero, so a passing whistle joins silence
+  // smoothly.
   return Math.abs(offsetInWidths) >= 1 ? 0 : 0.5 + 0.5 * Math.cos(Math.PI * offsetInWidths)
 }
 
 /** Unit amplitude, unipolar rise (0..1) and the two visible percentages. */
 export function swellGain(rise: number, depth: number, shape: number) {
+  // At full depth, increasing Shape moves from a linear rise to its sixth power.
+  // Halfway up, gain falls from ½ to 1/64 while the top stays at 1.
   return 1 - depth / 100 * (1 - rise - (rise ** 6 - rise) * shape / 100)
 }

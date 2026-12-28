@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { html, nothing } from 'lit'
 import { valueScale, type ValueScale } from '../sim/value-scale'
 import { afterInputBlur, controlAvailable } from './concealed'
@@ -186,7 +187,7 @@ export class DragValue extends ConsoleControl {
   protected override render() {
     if (!this.editing) return html`<button type="button" data-entry ?disabled=${this.disabled} aria-label=${'Edit value · ' + this.label}
       aria-description=${this.describe(`${this.text}. ${this.help ?? 'Drag it, use the arrow keys, or click to type a value.'}`)} data-tip=${this.help ?? nothing}
-      @pointerdown=${this.take} @pointermove=${this.move} @pointerup=${this.up} @keydown=${this.key} @click=${(e: MouseEvent) => {
+      @pointerdown=${this.take} @pointermove=${this.move} @pointerup=${this.up} @keydown=${inputDispatcher.focused(this.key)} @click=${(e: MouseEvent) => {
         // A finger's own mouse events come after it lifts and would close
         // text opened any earlier than its click.
         if (!this.grab && (!e.detail || !this.spent)) void this.edit()
@@ -208,7 +209,7 @@ export class DragValue extends ConsoleControl {
       }}
       @blur=${(e: Event) => afterInputBlur(e, input => {
         if (this.renderRoot.contains(input)) void this.finish(true)
-      })} @keydown=${this.type}><i>${this.unit}</i></label>
+      })} @keydown=${inputDispatcher.focused(this.type)}><i>${this.unit}</i></label>
       <span id="range" hidden>${this.parse ? this.help : `From ${min} to ${max}. Enter applies and Escape cancels.`}</span>
       ${this.wrong ? html`<small role="alert">${this.parse ? this.help : `${min} to ${max}`}</small>` : nothing}`
   }

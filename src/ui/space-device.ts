@@ -1,6 +1,6 @@
 import { html, nothing } from 'lit'
 import { insertOwners } from '../sim/insert-design'
-import { combVoices, dubModels, echoClocks, echoHeads, echoTime,
+import { combVoices, dubModels, echoHeads, echoTime,
   spaceAdvice, spaceControls, spaceLabels, spaceMix, spacePower, spacePresets, type SpaceEffect, type SpaceKey } from '../sim/space-design'
 import type { Field } from './fields'
 import { MeteredInsert } from './insert-status'
@@ -62,7 +62,7 @@ class SpaceDevice extends MeteredInsert<SpaceKey> {
         ${tape || both ? html`
           ${this.model('audioEchoModel', deckMenu)}
           ${this.model('audioEchoMode', headMenu)}
-          ${this.choice('audioEchoClock', echoClocks)}` : nothing}
+          ${this.choice('audioEchoClock')}` : nothing}
       </div>
       <space-pad .scene=${this.editVisit} .track=${this.track} .effect=${id} .settings=${this.base ?? s} .live=${s}
         .sample=${this.sample} .active=${this.active}></space-pad>

@@ -65,6 +65,9 @@ export const grainSignalFields = [
 
 export const grainRate = (s: GrainScore, interval = 0) =>
   2 ** (Math.min(24, Math.max(-24, s.audioPitch + interval)) / 12)
+// A 300 ms history read an octave up lasts 150 ms. For a 500 ms grain with 50%
+// rise and zero hold the live window peaks at 75 ms while the file window peaks at
+// 250 ms.
 export const liveDuration = (s: GrainScore, interval = 0) =>
   Math.min(s.audioGrainSize, s.audioGrainHistory / grainRate(s, interval))
 export const grainFigure = (s: GrainScore) => grainFigures[Math.round(s.audioGrainFigure)]!
@@ -120,6 +123,9 @@ export function grainSignal(s: GrainScore, tick: number, lane: number) {
     return pitch == null ? 0 : (pitch + 12) / 24
   }
   const stride = Math.round(s.audioGrainStride)
+  // A sixteenth lasts 60000/(4 × BPM) ms. Count back one extra tick because a roll
+  // can start partway through its tick. At 200 BPM a 600 ms grain from the third
+  // tap at tick ⅔ lasts until tick 8⅔.
   const duration = s.audioGrainSize * s.audioTempo / 15000
   let peak = 0
   for (let i = Math.floor(tick / stride) * stride; i >= 0 && tick - i < 1 + duration; i -= stride) {
@@ -127,6 +133,8 @@ export function grainSignal(s: GrainScore, tick: number, lane: number) {
       const age = (tick - i - fraction) * 15000 / s.audioTempo
       const field = grainWindow(s, age / s.audioGrainSize)
       const water = s.audioGrainLive ? grainWindow(s, age / liveDuration(s, pitch)) : field
+      // The lane follows the strongest window. Two overlapping peaks at .7 each
+      // still give .7. The field/live blend happens separately for each tap.
       peak = Math.max(peak, level * (field + (water - field) * s.audioGrainLive / 100))
     })
   }

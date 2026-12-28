@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { html, LitElement } from 'lit'
 import { afterInputBlur, controlAvailable } from './concealed'
 import { routeDigits } from './route-digits'
@@ -63,14 +64,14 @@ export class RouteAmount extends LitElement {
       ${this.typing ? html`<input type="number" min="-100" max="100" step="any" required
         aria-label="Amount %" .value=${String(value)}
         @blur=${(e: Event) => afterInputBlur(e, input => this.finish(input, true))}
-        @keydown=${(e: KeyboardEvent) => {
+        @keydown=${inputDispatcher.focused((e: KeyboardEvent) => {
           e.stopPropagation()
           if (e.isComposing || e.keyCode === 229) return
           if (e.key === 'Enter' || e.key === 'Escape') {
             e.preventDefault()
             void this.finish(e.currentTarget as HTMLInputElement, e.key === 'Enter', true)
           }
-        }}>` : html`<button type="button" aria-label=${'Type ' + this.label + ' · ' + text}
+        })}>` : html`<button type="button" aria-label=${`Type ${this.label} · ${text}`}
           @click=${this.type}>${routeDigits(text)}%</button>`}
     </div>`
   }

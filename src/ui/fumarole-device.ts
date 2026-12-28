@@ -1,7 +1,7 @@
 /** FUMAR0LE in the mixer: the mountain with its two vents, and below it what
  * shapes them and what moves them. */
 import { html, nothing } from 'lit'
-import { fumarole, sweepLengths, sweepWaves, ventPresets, ventRoutes, type VentKey } from '../sim/fumarole-design'
+import { fumarole, sweepWaves, ventPresets, ventRoutes, type VentKey } from '../sim/fumarole-design'
 import { MeteredInsert } from './insert-status'
 import './maker-mark'
 import { choicePath, type PictureOption } from './picture-choice'
@@ -79,7 +79,7 @@ export class FumaroleDevice extends MeteredInsert<VentKey> {
         <div class="group big">${this.knob('audioVentSweep')}</div>
         <div class="sweep">
           ${this.pictures('audioVentWave', waves)}
-          ${this.choice('audioVentLength', sweepLengths.map(([name]) => name), 'One turn')}
+          ${this.choice('audioVentLength', 'One turn')}
         </div>
         <div class="group big">${this.knob('audioVentFollow')}</div>
         <div class="group">${this.knobs('audioVentFall', 'audioVentSecond')}</div>

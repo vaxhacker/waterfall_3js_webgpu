@@ -1,6 +1,8 @@
 :host {
   gap: 5px;
 }
+:host([inline]) { width: 100%; }
+:host(:is([unnamed], [inline])) .field-name,
 :host(:is([unnamed], [inline])) :is(flow-slider, flow-select)::part(label) {
   position: absolute;
   overflow: hidden;
@@ -11,13 +13,16 @@
 /* The control first, then its number and its buttons. The number keeps its
  * width, so the slider doesn't change under the hand that moves it. */
 :host([inline]) :is(flow-slider, flow-select) {
-  --value-width: 11ch;
+  --value-width: 10ch;
+  --input-width: 10ch;
   --select-height: 28px;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   column-gap: 8px;
 }
+/* With only a select, give its text the full column. */
+:host([inline]) flow-select:not(:has(parameter-routes)) { column-gap: 0; }
 :host([inline]) flow-slider::part(track),
 :host([inline]) flow-select::part(input) {
   grid-area: 1 / 1;
@@ -26,9 +31,20 @@
 :host([inline]) flow-slider::part(sockets) {
   grid-column: 1 / -1;
 }
+/* Keep enough track to scrub even at the deepest level of a phone tree. */
+@container (max-width: 190px) {
+  :host([inline]) flow-slider {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 0;
+  }
+  :host([inline]) flow-slider::part(row) { grid-area: 1 / 1; justify-self: end; }
+  :host([inline]) flow-slider::part(track) { grid-area: 2 / 1; }
+}
+:host([inline]) .number-entry { justify-content: end; }
+:host([inline]) .toggle-row { justify-content: end; }
 /* The name of a switch is in front of it. */
 :host([inline]) .toggle {
-  justify-content: flex-start;
+  justify-content: end;
   font-size: 0;
 }
 .change {
@@ -57,6 +73,8 @@ b {
   font-size: var(--ui-detail);
 }
 @media (pointer: coarse) {
+  :host([inline]) flow-select { --select-height: 40px; }
+  :host([inline]) .toggle { min-height: 40px; }
   .change button {
     min-height: 36px;
     padding-inline: 14px;

@@ -510,9 +510,15 @@ export function bandSampler(s: GradeSettings, id: Band) {
   const feather = Math.max(0.00001, s[`eq${id}Feather`] / 100)
   const q = s[`eq${id}Q`]
   return (hue: number) => {
+    // Adding 540° shifts by half a turn and keeps the remainder positive.
+    // Subtracting 180° after wrapping gives the shorter arc. A hue of 1° is only
+    // 2° from a center at 359°.
     const arc = Math.abs(((hue - center + 540) % 360) - 180)
     const edge = 1 - (2 * arc) / width
     const t = Math.max(0, Math.min(1, edge / feather))
+    // The cubic has zero slope at both ends of the feather. Halfway through it w =
+    // 1/2, so the response is 1/(1 + Q). Q = 4 gives 20% there, while Q = 1/4
+    // gives 80%. The center and outer edge stay fixed.
     const w = t * t * (3 - 2 * t)
     return w / (w + (1 - w) * q)
   }
@@ -552,6 +558,8 @@ export function gradeUniforms(s: GradeSettings, preview?: GradePreview) {
       continue
     const i = 4 * used++
     band[i] = s[`eq${id}Center`] / 360
+    // The shader uses turns. Dividing by the half-width in turns gives 360 × 2 /
+    // width. An 8° band reaches zero 4° to either side of center.
     band[i + 1] = 720 / s[`eq${id}Width`]
     band[i + 2] = Math.max(0.00001, s[`eq${id}Feather`] / 100)
     band[i + 3] = s[`eq${id}Q`]

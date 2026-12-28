@@ -1,3 +1,4 @@
+import { appTitles } from '../app-titles'
 import { appBanks } from './app-banks'
 import { html, svg, type PropertyValues } from 'lit'
 import type { DropProfile } from '../sim/drop-profile'
@@ -64,7 +65,7 @@ export class DropletStudio extends SettingsPanel {
     return html`
       <div class="instrument">
         <header>
-          <div class="identity">${emblem}<strong>Droplets</strong></div>
+          <div class="identity">${emblem}<strong>${appTitles.droplets}</strong></div>
           <div class="material" data-tip=${`${material} · Refractive index ${index}. Follows the scene liquid.`}>
             <b>${material}</b> <span>n ${index}</span>
           </div>

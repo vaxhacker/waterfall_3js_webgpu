@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { observeSize } from './observe-size'
 import { html, type LitElement, nothing, svg, type PropertyValues } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
@@ -198,7 +199,7 @@ export class DryftPicture extends PadControl {
     return html`<picture-grip data-grip=${id} data-caption=${side ? '' : caption} style=${`left:${spot.x}px;top:${spot.y}px;--ink:${hue}`} .hue=${hue} .ways=${side ? 'side' : 'all'}
       .label=${`${name} · ${[kx, ky].flatMap(key => key ? [parts[key]?.[0]] : []).join(' and ')}${which}`} .text=${values}
       ?asleep=${state === 'closed' || state === 'blocked'} ?large=${this.view.at !== 'mix'} ?data-away=${spot.x !== grip.x || spot.y !== grip.y}
-      @pointerdown=${this.start} @pointermove=${this.move} @keydown=${this.key}
+      @pointerdown=${this.start} @pointermove=${this.move} @keydown=${inputDispatcher.focused(this.key)}
       @click=${(e: MouseEvent) => { if (!e.detail) this.open(grip) }} @focusin=${() => { this.near = id }}></picture-grip>`
   }
   /** Names and values of what the hand is on. */
@@ -243,7 +244,7 @@ export class DryftPicture extends PadControl {
     const { full, view } = this, vane = view.at === 'mix' || view.at === 'presets' || (view.at === 'engine' && !view.page)
     const noted = view.at === 'layer' ? view.layer : family
     return html`<div class="glass" tabindex="-1" ?data-full=${full} @pointerdown=${this.startGlass} @pointermove=${this.hover}
-        @pointerup=${this.stop} @pointercancel=${this.stop} @pointerleave=${this.leave} @keydown=${(e: KeyboardEvent) => { if (e.key === 'Escape') this.key(e) }}>
+        @pointerup=${this.stop} @pointercancel=${this.stop} @pointerleave=${this.leave} @keydown=${inputDispatcher.focused((e: KeyboardEvent) => { if (e.key === 'Escape') this.key(e) })}>
       <particle-chamber .air=${this.air} .camera=${this.camera} .readings=${this.readings}
         .noted=${full ? undefined : noted} @chamber-frame=${this.place}></particle-chamber>
       <div class="tint"></div>${dryftMark}<div class="glint"></div>

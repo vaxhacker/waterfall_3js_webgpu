@@ -151,6 +151,8 @@ Browser storage uses two prefixes, `cascade.` and `waterfallsim.`. Both stay. Tw
 
 The [hold directive](../../src/ui/hold-action.ts) separates selecting a tool from opening a [tool face](../../src/ui/tool-face.ts). Apps and the bottom bar address the same window. [Campfire](../../src/ui/campfire.ts) edits existing scene parameters. Its drawing uses [the simulation’s heat, draft and spark calculations](../../src/ui/campfire-scene.ts). Both fire editors send douse and relight to the same [quench state](../../src/sim/steam.ts).
 
+[WindowController](../../src/ui/window-controller.ts) keeps the open editors in order and returns the keyboard on close. Its `show` method gives a caller the panel and a `current()` check for that visit. Check again after waiting for the editor. A new visit can reuse the same element. Pointer and focus events go through `raise`. The shell supplies the tool buttons, probe behavior and launch effects. [JumpLine](../../src/ui/jump-line.ts) orders setting requests while each editor owns its own controls.
+
 [Window motion](../../src/ui/window-motion.ts) registers desktop panels with [the stack](../../src/ui/window-stack.ts). A [single blurred presentation](../../src/ui/studio-glass.ts) can cover the open windows. Sampling a color clears that layer. Waterfall Designer can offload [filament drawing](../../src/ui/designer-raster.ts) while the main thread owns projection and picking. See [the measurements](../reviews/FIELD-GUIDE-32.md#window-cost).
 
 ## Sound and sidechain

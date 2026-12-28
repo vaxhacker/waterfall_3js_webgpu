@@ -1,3 +1,5 @@
+import { triode } from '../audio/triode'
+import { oxide } from '../audio/oxide'
 import type { TapeHead } from './tape-design'
 
 export type TapeFrame = TapeHead & { Mix: number }
@@ -11,11 +13,11 @@ export interface TapeMeter {
   cents: number
 }
 
-// Keep the complete kernel self-contained. It also runs verbatim in the
+// Pass both factories explicitly when building the processor in the
 // worklet Blob, in the single-file edition and in offline measurement tests.
 // The state lives in local variables while a block is processed. Shared
 // closure variables gave the same samples at more than twice the cost.
-export function tapeKernel(rate: number, insert: boolean, seed: number) {
+export function tapeKernel(rate: number, insert: boolean, seed: number, valve = triode, coating = oxide) {
   const pi = Math.PI
   const db = Math.LN10 / 20
   const gain = (value: number) => Math.exp(value * db)
@@ -62,6 +64,7 @@ export function tapeKernel(rate: number, insert: boolean, seed: number) {
   let pos = 0
 
   function channel(random: number) {
+    const inputValve = valve(rate * 2), outputValve = valve(rate * 2), stock = coating(rate * 2)
     const up = new Float64Array(8), even = new Float64Array(8), odd = new Float64Array(8)
     const tape = new Float32Array(period), original = new Float32Array(period)
     const held = {
@@ -69,7 +72,12 @@ export function tapeKernel(rate: number, insert: boolean, seed: number) {
       lowNoise: 0, smoothNoise: 0, oxide: 0, activity: 0, random: random | 1,
     }
 
-    return (input: Float32Array, output: Float32Array) => {
+    return (s: TapeFrame, input: Float32Array, output: Float32Array) => {
+      const resistance = (s.ValveBias ?? 100) / 100, reservoir = (s.ValveSag ?? 60) / 100
+      inputValve.set(s.TubePre > 0 ? s.RecordValve : 0, s.TubePre, resistance, reservoir)
+      outputValve.set(s.TubePost > 0 ? s.PlayValve : 0, s.TubePost, resistance, reservoir)
+      stock.set(s.Stock ?? 0, s.Bias / 100, s.Saturation / 100)
+      const recordTube = inputValve.active, playTube = outputValve.active, magnetic = stock.active
       let {
         mag, low, high, head1, head2, gap1, gap2, valveDC, outputDC,
         lowNoise, smoothNoise, oxide, activity, random: x,
@@ -97,7 +105,8 @@ export function tapeKernel(rate: number, insert: boolean, seed: number) {
           // Unequal positive and negative compression gives each valve a second
           // harmonic. Small-signal gain stays at unity and a zero setting is linear.
           const hot = pre * sample, bent = sample / Math.sqrt(1 + hot * hot)
-          const tube = bent * (1 + 0.24 * pre * bent)
+          const originalPre = bent * (1 + 0.24 * pre * bent)
+          const tube = recordTube ? inputValve.tick(sample, originalPre) : originalPre
           valveDC += dc * (tube - valveDC)
           const signal = tube - valveDC
           // Complementary one-pole shelves put more treble onto the coating
@@ -111,7 +120,8 @@ export function tapeKernel(rate: number, insert: boolean, seed: number) {
           mag = Math.max(field - coercion, Math.min(field + coercion, mag * relax))
           const stored = field + memory * (mag - field)
           const dense = flux * stored
-          const saturated = stored / Math.sqrt(1 + dense * dense)
+          const softTape = stored / Math.sqrt(1 + dense * dense)
+          const saturated = magnetic ? stock.tick(field, softTape) : softTape
           high += replay * (saturated - high)
           const equalized = high + undo * (saturated - high)
 
@@ -138,7 +148,8 @@ export function tapeKernel(rate: number, insert: boolean, seed: number) {
           smoothNoise += noiseLow * (white - lowNoise - smoothNoise)
           const played = playback + hiss * activity * smoothNoise
           const warm = post * played, soft = played / Math.sqrt(1 + warm * warm)
-          const out = soft * (1 + 0.24 * post * soft)
+          const originalPost = soft * (1 + 0.24 * post * soft)
+          const out = playTube ? outputValve.tick(played, originalPost) : originalPost
           outputDC += dc * (out - outputDC)
           if (half) odd[i] = out - outputDC
           else even[i] = out - outputDC
@@ -156,6 +167,10 @@ export function tapeKernel(rate: number, insert: boolean, seed: number) {
         // Blend against a copy with the same nominal delay, then subtract
         // the exact input still wired to Output EQ. Bypass needs no worklet.
         original[p] = dry
+        // The nominal eight frames allow seven for the two half-band filters and
+        // one for the tape read. At 48 kHz and 15 ips with motion, noise and drive
+        // off, twice a settled 50% insert render minus a 100% render isolates the
+        // dry impulse at +8. The filtered wet pulse peaked at +9.
         const aligned = read(original, p, center + 8)
         output[j] = fade * (aligned + blend * (wet - aligned) - dry)
       }
@@ -192,6 +207,8 @@ export function tapeKernel(rate: number, insert: boolean, seed: number) {
     const track = first ? 1 : -Math.expm1(-length / (rate * 0.038))
     ips += track * (s.Speed - ips)
     bias += track * (s.Bias / 100 - bias)
+    // Tape speeds are in inches per second. Four doublings take 1.875 to 30, so this
+    // maps that range to 0–1 with equal spacing for each doubling.
     const speed = Math.log2(ips / 1.875) / 4
     const hz = 29 + 88 * (ips / 30) ** 0.88
     const cutoff = Math.min(0.46 * rate, (4700 + 16000 * speed ** 1.26) * 2 ** (-0.36 * bias))
@@ -272,6 +289,9 @@ export function tapeKernel(rate: number, insert: boolean, seed: number) {
       const roller = Math.sin(flutterPhase + 0.85 * Math.sin(2.39 * wowPhase))
       const center = rate * (wow + flutter + warble)
       const next = center + rate * (wow * wheel + flutter * roller + warble * bend)
+      // Lag is the change in delay per frame. Holding it at 1 would reread the
+      // same sample indefinitely. Limiting it here also bounds the pitch swing
+      // during abrupt edits.
       lag = Math.max(-0.09, Math.min(0.09, next - delay))
       delay += lag
       frames[at] = pre
@@ -324,8 +344,8 @@ export function tapeKernel(rate: number, insert: boolean, seed: number) {
       inputL += vu * (l[i]! * l[i]! - inputL)
       inputR += vu * (r[i]! * r[i]! - inputR)
     }
-    left(l, outL)
-    right(r, outR)
+    left(s, l, outL)
+    right(s, r, outR)
     pos = (pos + l.length) & mask
     for (let i = 0; i < l.length; i++) {
       const u = insert ? l[i]! + outL[i]! : outL[i]!, v = insert ? r[i]! + outR[i]! : outR[i]!
@@ -340,6 +360,9 @@ export function tapeKernel(rate: number, insert: boolean, seed: number) {
     meter.outputR = outputR
     meter.peakL = peakL
     meter.peakR = peakR
+    // The read position is n − delay[n]. Increasing the delay by lag each frame
+    // makes playback run at 1 − lag. The ±.09 limits give −163.27 and +149.19
+    // cents because equal pitch intervals are ratios of speeds.
     meter.cents = 1200 * Math.log2(1 - motor.lag)
   }
   return { process, meter }

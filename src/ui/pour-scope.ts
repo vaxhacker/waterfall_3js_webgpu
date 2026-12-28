@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { requiredElements } from './required-element'
 import { html, LitElement, nothing, svg, type PropertyValues } from 'lit'
 import { live } from 'lit/directives/live.js'
@@ -289,7 +290,7 @@ export class PourScope extends LitElement {
         <input type="range" min="0" max="200" step=".1" aria-orientation="vertical"
           aria-label=${'Beaker dose ' + letter} aria-description=${hint} aria-valuetext=${value.toFixed(1) + ' mL'}
           .value=${live(String(value))}
-          @pointerdown=${(event: PointerEvent) => this.held.press(event, key, value)} @keydown=${(event: KeyboardEvent) => this.held.key(event, key, value)}
+          @pointerdown=${(event: PointerEvent) => this.held.press(event, key, value)} @keydown=${inputDispatcher.focused((event: KeyboardEvent) => this.held.key(event, key, value))}
           @input=${(event: Event) => {
             const next = (event.currentTarget as HTMLInputElement).valueAsNumber
             this.held.move(key, next)
@@ -326,7 +327,7 @@ export class PourScope extends LitElement {
           <input type="range" min="1" max="12" step=".1" .value=${live(String(ropes))}
             aria-label="Ropes in sight glass" aria-valuetext=${ropes.toFixed(1) + ' ropes'}
             data-tip=${ropesHint} aria-description=${ropesHint}
-            @pointerdown=${(e: PointerEvent) => this.held.press(e, 'syrupWidth', ropes)} @keydown=${(e: KeyboardEvent) => this.held.key(e, 'syrupWidth', ropes)}
+            @pointerdown=${(e: PointerEvent) => this.held.press(e, 'syrupWidth', ropes)} @keydown=${inputDispatcher.focused((e: KeyboardEvent) => this.held.key(e, 'syrupWidth', ropes))}
             @input=${this.strands}>` : html`
           <div aria-hidden="true" class="balance" data-axis=${this.axis ?? nothing} ?data-mixing=${this.blended}
             style=${`--share:${share * 100}%;--pattern:${100 - 100 * this.base.mixPattern}%`}>
@@ -338,7 +339,7 @@ export class PourScope extends LitElement {
           </div>
           <input type="range" min="0" max="1000" step="1" .value=${live(String(Math.round(share * 1000)))}
             aria-label="Final B share" aria-valuetext=${ratio} aria-description=${directions}
-            data-tip=${directions} @input=${this.mix} @keydown=${this.stepMix}
+            data-tip=${directions} @input=${this.mix} @keydown=${inputDispatcher.focused(this.stepMix)}
             @pointerdown=${this.take} @pointermove=${this.move} @pointerup=${this.drop}
             @pointercancel=${this.release} @lostpointercapture=${this.release}>
           ${this.dose('C')}${this.dose('D')}`}

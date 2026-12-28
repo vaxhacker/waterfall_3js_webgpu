@@ -2,25 +2,31 @@
 
 ## Explorer
 
-Press **N** or **Y** to open or close Explorer. It is one tree. **This scene**, **Changed**, **Favorites** and **Tags** come first, then a folder for every part of the scene, and each opens down to single settings. A setting shows its value, a dot if you changed it, a pin if it is a favorite, and a mark if an LFO or the sidechain moves it. A folder shows how many settings inside it changed.
+Press **N** or **Y** to open or close Explorer. It is one tree. **This scene**, **Changed**, **Favorites**, **Tags**, **Recent**, **My folders** and **Scene folders** come first, then a folder for every part of the scene, and each opens down to single settings. A setting shows its value, a dot if you changed it, a pin if it is a favorite, and a mark if an LFO or the sidechain moves it. A folder shows how many settings inside it changed.
 
 Choose a folder to see its controls beside the tree, grouped by the folders inside it. Choose a setting to go straight to its control. The arrow, or a double click, only opens a branch. **Expand all below** opens every folder under the one you chose, and **Collapse all** closes the tree. The path above the controls leads back up.
 
-A wide window also shows details of the setting in use. Drag the lines between the columns to resize them, or double-click one for its usual width. In a narrower window, press a setting’s name to open its details below. On a phone it always is one column.
+In the built-in setting folders, a wide window also shows details of the setting in use. Drag the lines between the columns to resize them, or double-click one for its usual width. In a narrower window, press a setting’s name to open its details below. On a phone it always is one column.
 
 Explorer opens where you left it, with the same folder, open branches and column widths. This browser keeps them apart from your scenes. With the keyboard, use the arrow keys, Home, End, Enter, or type a name.
 
-**Open in …** takes you to a setting in its own window. It brings the window to the front, opens the right section, puts the keyboard on the control and rings it for a few seconds. The button is in the details, and as a small ↗ on the selected setting, on its row in the tree and beside its control. On any row in the tree, press Shift + Enter. A setting without an app opens here. If something else hides a control right now, the jump rings the switch or list that brings it back and says what to do. It never changes the scene.
+**Open in …** takes you to a setting in its own window. It brings the window to the front, opens the right section, puts the keyboard on the control and rings it for a few seconds. The button is in the details, and as a small ↗ on the selected setting, on its row in the tree and beside its control. On a built-in setting row, the default shortcut is Shift + Enter. Change **Jump to control** under **KEYBINDINGZZZZZ → Keyboard → Explorer shortcuts**. A setting without an app opens here. If something else hides a control right now, the jump rings the switch or list that brings it back and says what to do. It never changes the scene.
 
 **Search** covers every setting. The tree shows how many matches each folder has. Choose a folder to see only its matches, and **All results** to see the rest again.
 
-**My folders** stays on this device. **Scene folders** travels with the scene in a scene file, its original PNG or a full scene link. Use the Share checkbox to omit the folders from the scene you send. Personal folders, keyboard assignments, window positions and Recent stay private.
+**My folders** saves shortcuts in this browser. **Scene folders** saves them with the scene in files, original PNGs and full scene links. Clear **Include scene folders** in Share to omit them from the outgoing scene. Personal folders, keyboard assignments, window positions and Recent stay on this device.
+
+In either branch and in **Recent**, choose a folder to edit its settings. On a phone, expand the folder. The same setting uses the same control in Explorer and in a panel. Drag **Flow rate** or click its value to type an exact number. **Terrain seed** takes a number directly. Choose named options from a dropdown and use switches for on and off. Layouts and sequences show a summary and open for editing in their own designers.
+
+By default, Enter applies a number, Escape cancels it and Tab applies it and moves on. You can reassign the apply and cancel keys in **KEYBINDINGZZZZZ**.
 
 Choose either branch and **New folder**, type a name and press Enter. Escape cancels. Use **Add settings** or drag settings from the tree. Each shortcut edits the same live setting wherever you open it. Deleting a shortcut leaves the value in place. Right-click for more actions or press the three dots in the folder. You can rename shortcuts, edit a description, choose the first folder to open in a scene, keep a copy on this device or copy a personal folder into a scene. **My folders** also imports and exports a JSON file.
 
-Use Ctrl-click or Shift-click to select siblings. Drag onto a folder to move within the same branch, or across branches to copy. Drop on a shortcut to insert before it. The top edge of a sibling folder reorders it. Copy, Cut and Paste use Explorer’s own clipboard. Undo reverses a folder edit. On a Mac use Command for Ctrl. Under **KEYBINDINGZ → Keyboard → Explorer shortcuts**, press an assignment and type its new key. Browser shortcuts can take priority. All folder actions are also available without the keyboard.
+Use Ctrl-click or Shift-click to select siblings. Drag onto a folder to move within the same branch, or across branches to copy. Drop on a shortcut to insert before it. The top edge of a sibling folder reorders it. Copy, Cut and Paste use Explorer’s own clipboard. Undo reverses a folder edit. On a Mac use Command for Ctrl. Under **KEYBINDINGZZZZZ → Keyboard → Explorer shortcuts**, press an assignment and type its new key. Browser shortcuts can take priority. All folder actions are also available without the keyboard.
 
-**Recent** remembers the last 20 distinct controls you adjusted on this device across scenes. Choose 10, 20, 50 or 100, remove one row or clear the list. Its order holds while you edit there. A tour or automation playing does not fill the list.
+Choose **Panel** to replace Explorer with a compact window of live controls, or right-click and choose **Open in new window** to keep Explorer open. Drag the title, resize from the corner, switch between horizontal and vertical, or use **Back to Explorer**. The two opening commands start unassigned in KEYBINDINGZZZZZ. A custom panel follows changes to its folder. Scene panels close when the scene changes. Recent, Favorites and individual tags use the list from when you opened the panel.
+
+**Recent** remembers the last 20 distinct controls you adjusted on this device across scenes. Choose 10, 20, 50 or 100. Right-click a row and choose **Remove from Recent**, or use **Clear** for the whole list. Its order holds while you edit there. A tour or automation playing does not fill the list.
 
 **Favorites** holds the settings you pin in any window. Select a setting to add tags with the button beside it. Everything else about tags is in the **Tags** folder: filter by any combination of them, or choose **Rename or delete**. A tag under a setting leads to its folder. The browser stores tags by setting key, so they follow a setting when it moves. Removing the last use of a tag also clears that filter. Arrow keys stay inside Explorer while its controls have focus.
 

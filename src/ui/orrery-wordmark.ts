@@ -1,3 +1,4 @@
+import { appTitles } from '../app-titles'
 import { svg } from 'lit'
 import { starPath } from './round-parts'
 
@@ -8,7 +9,7 @@ const E = 'M0 0H23L23.6 8H22.6Q21 1.5 16 1.5H9V16.8H14Q19 16.8 19 11.5H20V23.7H1
 const Y = 'M0 0H14V1Q9.5 1 11 4L19 18L26 5Q28.5 1 23 1V0H34V1Q30.5 1 28 5L19.8 20V31Q19.8 35 24 35V36H10V35Q15 35 15 31V20L6 5Q3.5 1 0 1Z'
 const letters = [[R, 46], [R, 78], [E, 110], [R, 140], [Y, 168]] as const
 
-export const wordmark = svg`<svg class="wordmark" viewBox="-10 -6 214 50" role="img" aria-label="Orrery" fill="#fff3d5" fill-rule="evenodd">
+export const wordmark = svg`<svg class="wordmark" viewBox="-10 -6 214 50" role="img" aria-label=${appTitles.orrery} fill="#fff3d5" fill-rule="evenodd">
   <path d=${O} transform="translate(-3 -4) scale(1.16)"/>${letters.map(([d, x]) => svg`<path d=${d} transform=${`translate(${x} 3) scale(.97 .93)`}/>`)}
   <path d=${starPath} transform="translate(18 18) scale(1.1)" fill="#ebc987"/>
   <path d="M-8 30Q-7 26 8 20M27 15Q41 10 40 7Q39 6 32 7M-8 30Q-7 33 7 28L27 20" fill="none" stroke="#ebc987" stroke-width=".95"/></svg>`

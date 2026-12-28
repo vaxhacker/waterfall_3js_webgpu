@@ -8,6 +8,9 @@ function mode(ratio: number, decay: number, gain: number) {
   return {
     tune(root: number, body: number, rate: number) {
       const a = Math.PI * 2 * Math.min(0.4, root * ratio / rate)
+      // With no new drive, y + ix is multiplied by r·exp(ia). Its magnitude drops
+      // by r per frame and its phase advances by a radians. Retuning changes that
+      // next rotation while keeping the current vibration.
       const radius = Math.exp(-1 / (rate * decay * (0.3 + body)))
       c = radius * Math.cos(a)
       s = radius * Math.sin(a)
@@ -78,6 +81,9 @@ export function rainmakerKernel(rate: number) {
   }
 
   function strike(fraction: number, x: number, speed: number, cap: boolean) {
+    // At 48 kHz one motion step spans 384 samples. A pin crossing a quarter of the
+    // way through excites sample 96. An exact end hit belongs to sample 383 in
+    // this packet.
     const index = Math.min(frames - 1, Math.floor(fraction * frames))
     const pan = Math.PI / 4 * (1 + width * (2 * x - 1))
     const force = (random() < 0.5 ? -1 : 1) * (0.046 + random() * 0.14) * Math.sqrt(speed)
@@ -89,6 +95,9 @@ export function rainmakerKernel(rate: number) {
     const length = Math.round(rate * (0.004 + random() * 0.006))
     const delay = Math.round(rate * (0.001 + random() * 0.003))
     const bounce = hardness * random() * 0.64
+    // The tick loses five exponential time constants over its chosen length. The
+    // two-sample recurrence below advances its sinusoid using one cosine per impact.
+    // The delayed copy adds a weaker bounce to the same stereo position.
     const decay = Math.exp(-5 / length)
     const step = 2 * Math.cos(w)
     let a = Math.sin(w), b = 0, envelope = 1, noise = 0
@@ -118,6 +127,9 @@ export function rainmakerKernel(rate: number) {
     // Match the brightness of the rattle at 8 kHz. For a one-pole
     // smoother, 1 / |H|² = 1 + 4(1-a) sin²(π f / rate) / a².
     const a = 0.22 + 0.67 * hardness
+    // Equating the two responses gives (1−s)/s² = (1−a)·ratio²/a². This is the
+    // positive root for s. At half Rattle, .555 at 48 kHz becomes .3478 at 96 kHz
+    // with the same .63957 gain at 8 kHz.
     smoothing = rate === reference ? a : 2 / (1 + Math.sqrt(1 + 4 * (1 - a) * ratio ** 2 / (a * a)))
     width = s.audioRainmakerWidth / 100
     bed.step(s, s.audioTempo, frames / rate, strike)

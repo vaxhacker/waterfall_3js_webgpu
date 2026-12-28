@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { html, LitElement } from 'lit'
 import { emit } from './events'
 import focus from './styles/focus.css'
@@ -54,7 +55,7 @@ export class StepSlider extends LitElement {
     return html`<div class="row"><label part="label" for="v" data-tip=${hint}><span>${label}</span></label>
         <input part="value" class="exact" type="text" inputmode="decimal" autocomplete="off" .value=${text} ?disabled=${disabled}
           aria-label=${`Exact value · ${label}`} aria-description=${`From ${steps[0]} to ${steps[last]} ${this.unit}. Enter applies and Escape cancels.`}
-          @focus=${(e: FocusEvent) => (e.currentTarget as HTMLInputElement).select()} @keydown=${this.keys} @change=${this.type}></div>
+          @focus=${(e: FocusEvent) => (e.currentTarget as HTMLInputElement).select()} @keydown=${inputDispatcher.focused(this.keys)} @change=${this.type}></div>
       <input part="track" id="v" type="range" min="0" max=${last} step="1" .value=${String(at)} aria-valuetext=${text} aria-description=${hint} data-tip=${hint} ?disabled=${disabled}
         style="--fill:${100 * at / (last || 1)}%" @input=${(e: Event) => this.choose((e.currentTarget as HTMLInputElement).valueAsNumber)}>`
   }

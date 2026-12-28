@@ -71,6 +71,9 @@ export function cloudKernel(rate: number, initial: Frame) {
       }
       const u = field[0]! + field[1]!, v = field[0]! - field[1]!
       const p = field[2]! + field[3]!, q = field[2]! - field[3]!
+      // The four feedback values are signed sums of all four lines. Each sign
+      // pattern has length 2 and is perpendicular to the rest. Halving them keeps
+      // the sum of squares unchanged before loss, drive and the extra return band.
       const mid = (u + p) * .5, side = (v - q) * .5
       const level = mid * mid + side * side
       power += (level > power ? smooth : fall) * (level - power)
@@ -94,6 +97,9 @@ export function cloudKernel(rate: number, initial: Frame) {
       lines[1]![cursor] = Math.tanh((.6 - .54 * machine) * y * send + drone + loss * (v + q) * .5)
       lines[2]![cursor] = Math.tanh(-.43 * y * send + loss * (u - p) * .5 + returnBand)
       lines[3]![cursor] = Math.tanh(.43 * x * send + loss * side)
+      // Rotating by angle θ gives l² + r² = mid² + side² because c² + d² = 1 and
+      // the cross terms cancel. At full Swing θ advances .37 turns per second. The
+      // separate tanh curves can change that total at high levels.
       const l = c * mid - d * side, r = d * mid + c * side
       outL[i] = Math.tanh(l)
       outR[i] = Math.tanh(r)

@@ -143,9 +143,15 @@ export function ventCurve(
 
   // One filter at s = j·w: (through·(1 − w² + jkw) + j(band + resist·k)w + low) / (1 − w² + jkw).
   function stage({ damping, through, band, resist, low }: VentStage, w: number, x: readonly [number, number]) {
+    // Damping crosses zero at about 92.24% Peak. The display floors it at .004 so
+    // a soft lowpass can show at most 20 log₁₀(1/.004) ≈ 47.96 dB at its corner,
+    // even while the audio oscillates.
     const k = Math.max(.004, damping)
     const re = 1 - w * w, im = k * w, size = re * re + im * im
     const a = through * re + low, b = through * im + (band + resist * k) * w
+    // Divide a + ib by re + i·im by multiplying both by re − i·im. The denominator
+    // becomes re² + im². Keeping both components lets the next stage see the
+    // phase.
     const c = (a * re + b * im) / size, d = (b * re - a * im) / size
     return [x[0] * c - x[1] * d, x[0] * d + x[1] * c] as const
   }
@@ -156,6 +162,10 @@ export function ventCurve(
   for (let i = 0; i < frequencies.length; i++) {
     const warp = Math.tan(Math.PI * Math.min(.499 * fast, frequencies[i]!) / fast)
     const a = pass(0, warp, [1, 0]), b = pass(1, warp, beside ? [1, 0] : a)
+    // At a shared corner the soft lowpass and highpass at zero Peak give −i/√2 and
+    // +i/√2. In parallel they cancel to the graph's −120 dB floor. In series they
+    // multiply to ½ (−6.02 dB). A notch or bell includes a dry path. When both
+    // include it, subtract one copy.
     const wet = beside ? [a[0] + b[0] - twice, a[1] + b[1]] as const : b
     out[i] = 10 * Math.log10(Math.max(1e-12, (1 - mix + mix * wet[0]) ** 2 + (mix * wet[1]) ** 2))
   }
@@ -163,5 +173,7 @@ export function ventCurve(
 }
 
 /** Where the vents are drawn along a logarithmic scale from 20 Hz to 20 kHz. */
+// The dial spans a ratio of 1000. Equal distances multiply frequency by equal
+// factors, so halfway is √(20 × 20000) ≈ 632.46 Hz.
 export const ventPlace = (hz: number) => Math.log(hz / 20) / Math.log(1000)
 export const ventHz = (place: number) => 20 * 1000 ** Math.min(1, Math.max(0, place))

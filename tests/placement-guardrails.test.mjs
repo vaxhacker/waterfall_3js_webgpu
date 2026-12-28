@@ -22,7 +22,8 @@ const { outputFiles } = await build({
       export { poolArea } from './src/ui/deer-land'
       export { hushLooks } from './src/ui/hush-settings'
       export { tinselLooks } from './src/ui/tinsel-settings'
-      export { apart, finish, groupFor } from './src/ui/sites'
+      export { apart, finish, groupFor, Survey } from './src/ui/sites'
+      export const runSlice = () => window.slice()
       export { fitsFrame, openingShot, screens, seenIn, tallOf } from './src/ui/herd-view'
       export { landOf } from './src/gpu/deer-sites'
       export const resize = (width, height) => { innerWidth = width; innerHeight = height }
@@ -32,7 +33,10 @@ const { outputFiles } = await build({
   loader: { '.bin': 'empty', '.css': 'empty', '.wgsl': 'empty', '.webp': 'empty' },
   banner: { js: `
     let innerWidth, innerHeight
-    const window = {}, customElements = { define() {} }, ResizeObserver = class {},
+    const window = {
+      requestIdleCallback(work) { this.slice = work; return 1 },
+      cancelIdleCallback() { this.slice = undefined },
+    }, customElements = { define() {} }, ResizeObserver = class {},
       HTMLElement = class {}, HTMLInputElement = class {}, matchMedia = () => ({ matches: false }),
       requestAnimationFrame = () => 0, cancelAnimationFrame = () => {}
   ` },
@@ -56,6 +60,36 @@ function studio(app, name, screen = computer) {
   })
   return ui
 }
+
+test('a jump waits for the first places and is released on replacement or close', async () => {
+  const land = {}
+  let busy = false
+  const survey = new h.Survey(() => { busy = true }, () => busy)
+  function* places() {
+    yield
+    yield 'first'
+    return 'last'
+  }
+  assert.equal(survey.untilFirst(), undefined)
+  assert.equal(survey.read('a', land, places), undefined)
+  const waiting = survey.untilFirst()
+  assert.ok(waiting)
+  assert.equal(survey.untilFirst(), waiting)
+  h.runSlice()
+  await waiting
+  assert.equal(survey.read('a', land, places), 'first')
+  assert.equal(survey.untilFirst(), undefined)
+  survey.read('b', land, places)
+  const replaced = survey.untilFirst()
+  assert.ok(replaced)
+  survey.read('c', land, places)
+  await replaced
+  const closed = survey.untilFirst()
+  assert.ok(closed)
+  survey.stop()
+  await closed
+  assert.equal(survey.untilFirst(), undefined)
+})
 
 test('the survey follows the highest water, the shape of space and the width of a neighbouring tree', () => {
   const { settings, land } = scene('Hidden Sanctuary')

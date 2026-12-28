@@ -1,3 +1,7 @@
+import { deviceControls, type VintageBanks, type Boards } from './vintage-effects'
+import { vintageInsert } from './vintage-kernel'
+import { vintagePlan } from './vintage-filter'
+import { sameVintage, type Vintage } from './vintage-design'
 import { analogStage } from './analog'
 import type { AnalogState } from './analog-design'
 import { audioNodes } from './audio-nodes'
@@ -35,7 +39,7 @@ export type InsertStage = 'Source' | 'Channel' | RackEffect
 
 type Port = Binding | HoleKey | SpaceKey | VentKey | WarmKey | GateKey | 'audioLevel' | keyof TapeDesign | keyof ConverterDesign | ReverbKey |
   'audioTempo' | 'audioTapeAHeadBypass' | 'audioTapeBHeadBypass'
-export type InsertFrame = Partial<Record<Port, number> & AnalogState> & { effectChains?: EffectChains }
+export type InsertFrame = Partial<Record<Port, number> & AnalogState & VintageBanks> & { effectChains?: EffectChains }
 
 // Bind parameter addresses once. Project into a small reusable object, never
 // copy the simulation frame. Old strips can supply just their original dials.
@@ -51,6 +55,9 @@ function reader<K extends Port, T extends Record<K, number>>(
 }
 
 /** Loudness in half decibels, or the breathing water would send news with every picture. */
+// One half-dB step multiplies amplitude by 10^(1/40). Half a step either way
+// around unity spans 10^(±1/80), so .972 and 1.029 both send 1. The .001 floor is
+// −60 dB.
 const stepped = (loudness: number) => 10 ** (Math.round(40 * Math.log10(Math.max(.001, loudness))) / 40)
 
 export function eqProbe(keys: ReturnType<typeof deviceKeys>) {
@@ -105,7 +112,7 @@ type ColorRoute = ColorStage & { name: RackEffect; delay?: ReturnType<typeof del
 export function insertPath(
   id: TrackId, order: readonly RackEffect[], source: AudioNode, destination: AudioNode,
   readKey?: KeyReader, parallelInput?: AudioNode, library?: SpaceLibrary,
-  room?: ReturnType<typeof reverbInsert>, cloud?: ReturnType<typeof blkholeInsert>, keep?: readonly ColorRoute[],
+  room?: ReturnType<typeof reverbInsert>, cloud?: ReturnType<typeof blkholeInsert>, keep?: readonly ColorRoute[], layout?: Boards,
 ) {
   const ctx = source.context
   const nodes = audioNodes(ctx)
@@ -165,18 +172,71 @@ export function insertPath(
   let vent: ReturnType<typeof fumaroleInsert> | undefined
   let warmth: ReturnType<typeof audiowarmerInsert> | undefined
   const colors: ColorRoute[] = []
+  // Make only the requested ports. A new location needs a rack crossfade,
+  // while a knob move or bypass changes the existing processor in place.
+  const boards: {
+    name: RackEffect
+    unit: ReturnType<typeof vintageInsert>
+    pause: () => void
+    update: (s: InsertFrame, open: boolean, loudness: number) => void
+  }[] = []
+  const tapeBypassKey = id === 'TapeA' ? 'audioTapeAHeadBypass' : 'audioTapeBHeadBypass'
+  function board(name: RackEffect, from: AudioNode) {
+    if (!layout?.[name]) return from
+    const outlet = gain(1)
+    const unit = vintageInsert(outlet)
+    connect(from, unit.input)
+    const [power, wet] = deviceControls(name)
+    const bypass = aux && name === 'Tape' ? tapeBypassKey : keys[power]
+    const mix = wet && !(aux && name === 'Tape') ? keys[wet] : undefined
+    let last: Vintage | undefined
+    let plan: ReturnType<typeof vintagePlan> | undefined
+    let level = 0
+    boards.push({
+      name,
+      unit,
+      pause() {
+        unit.silence()
+        last = undefined
+      },
+      update(s: InsertFrame, open: boolean, loudness: number) {
+        const before = unit.ready
+        const v = s.vintageFX?.[id]?.[name]
+        const on = v?.on && open && (s[bypass] ?? 0) < 0.5 && (!mix || (s[mix] ?? 100) > 0)
+        if (!on) {
+          if (last) unit.silence()
+          last = undefined
+        } else if (last !== v || level !== loudness) {
+          if (!plan || !sameVintage(last, v)) plan = vintagePlan(v, ctx.sampleRate)
+          unit.update({ plan, loudness }, true)
+          last = v
+          level = loudness
+          if (direct && unit.ready && before !== unit.ready) void unit.ready.then(route)
+        }
+      },
+    })
+    return outlet
+  }
+  function missingBoard(s: InsertFrame) {
+    const fitted = s.vintageFX?.[id]
+    return !!fitted && order.some((n) => fitted[n] && !boards.some((b) => b.name === n))
+  }
   let door: ReturnType<typeof gateInsert> | undefined
   for (let i = 0; i <= series.length; i++) {
     const position = slots[i]
     if (position) {
       if (end !== position.input) connect(end, position.input)
-      end = position.output
+      end = position === eq ? board('EQ', position.output) : position.output
+      if (position === eq) taps.EQ = end
     }
     const name = series[i]
     if (!name) break
     // Reuse an adjacent input or the final fader for summation. The
     // standard Tape → EQ → Glue strip needs no intermediate unity gains.
-    const next = slots[i + 1]?.input ?? (name === 'Glue' && i === series.length - 1 ? output : gain(1))
+    if (name === 'Peak') end = board(name, end)
+    const next = layout?.[name] && name !== 'Peak'
+      ? gain(1)
+      : slots[i + 1]?.input ?? (name === 'Glue' && i === series.length - 1 ? output : gain(1))
     if (name === 'Tape') {
       deck = tapeStage(end, next, aux ? id : 'Tape')
       if (aux) {
@@ -229,7 +289,7 @@ export function insertPath(
       const missing: never = name
       throw new Error(`Unhandled rack effect ${missing}`)
     }
-    end = next
+    end = name === 'Peak' ? next : board(name, next)
     taps[name] = end
   }
   // Even [] must line up with a neighbouring strip using lookahead.
@@ -240,6 +300,7 @@ export function insertPath(
   const needsEQ = readEQ && eqProbe(keys)
   let bypassed = false
   function moveEQ(next: readonly RackEffect[], s: InsertFrame, solo?: EQSolo) {
+    if (boards.some(b => b.name === 'EQ') || s.vintageFX?.[id]?.EQ) return false
     if (positions.size < 2 || !readEQ || (eq && !bypassed) || (s[keys.audioEqBypass] ?? 0) < .5) return false
     const index = next.indexOf('EQ')
     if (index >= 0 && !slots[index]) return false
@@ -305,7 +366,7 @@ export function insertPath(
   }
 
   function processing() {
-    return colors.some(stage => stage.unit.processing) || sampler?.meter?.state === 'active' || !!hole?.processing || !!resonator?.processing || !!dub?.processing || !!vent?.processing || !!warmth?.processing || !!door?.processing || reverbOn || !!tone?.processing || !!eq?.processing || compressor?.state === 'active' || deck?.state === 'active'
+    return boards.some(b => b.unit.processing) || colors.some(stage => stage.unit.processing) || sampler?.meter?.state === 'active' || !!hole?.processing || !!resonator?.processing || !!dub?.processing || !!vent?.processing || !!warmth?.processing || !!door?.processing || reverbOn || !!tone?.processing || !!eq?.processing || compressor?.state === 'active' || deck?.state === 'active'
   }
   function route() {
     if (closed) return
@@ -317,6 +378,7 @@ export function insertPath(
     dub?.route(!parallel || processing())
     vent?.route(!parallel || processing())
     warmth?.route(!parallel || processing())
+    for (const b of boards) b.unit.route(!parallel || processing())
     for (const { unit } of colors) unit.route(!parallel || processing())
     door?.route(!parallel || processing())
     if (direct) {
@@ -332,7 +394,10 @@ export function insertPath(
       else set(bypass.gain, value, 0.012)
     }
   }
-  // Only the matching strip pays the sampler delay inside the device.
+  // At 48 kHz a 10 ms Glue adds 480 frames. A 12 kHz Converter already
+  // delays its own strip by 436 frames, or 564 with both valve stages.
+  // Subtract that delay from the 916 or 1044 frame total to leave 480
+  // for Glue. A parallel strip without either effect waits the full total.
   const remainder = (seconds: number) => Math.max(0, seconds - (sampler?.seconds ?? 0))
   let stageWait = 0
   function align(wait: number) {
@@ -347,6 +412,7 @@ export function insertPath(
   ) {
     let release = false
     parallel = feed
+    for (const b of boards) b.update(s, open, stepped(loudness))
     if (sampler && readConverter) {
       const wasOn = !!sampler.meter
       const values = readConverter(s)
@@ -364,7 +430,10 @@ export function insertPath(
       })
     }
     alignment?.move(ctx.audioWorklet ? wait ?? 0 : 0)
+    const vintageReady = tone?.ready
     tone?.update(s)
+    const loaded = tone?.ready
+    if (direct && loaded && loaded !== vintageReady) void loaded.then(route)
     if (eq && readEQ && needsEQ) {
       bypassed = (s[keys.audioEqBypass] ?? 0) >= .5
       deferred = first || eq.processing || eq.observed || needsEQ(s) ? undefined : s
@@ -476,6 +545,7 @@ export function insertPath(
       if (delay) delay.close()
       else unit.close()
     }
+    for (const b of boards) b.unit.close()
     door?.close()
     alignment?.close()
     for (const slot of slots) slot?.disconnect()
@@ -486,7 +556,7 @@ export function insertPath(
   return {
     get order() { return order },
     get eq() { return eq },
-    moveEQ, tap, update, align, close, processing, echoWarmup, deck, compressor, sampler, reverb, hole, resonator, dub, vent, warmth, gate: door, colors,
+    boards, missingBoard, moveEQ, tap, update, align, close, processing, tone, echoWarmup, deck, compressor, sampler, reverb, hole, resonator, dub, vent, warmth, gate: door, colors,
     level: output.gain,
   }
 }

@@ -89,6 +89,7 @@ export const sceneTags: Readonly<Record<string, readonly string[]>> = {
   'Victoria Falls': ['zambezi', 'southern africa', 'sundown', 'Victoria'],
   'Multnomah Falls': ['oregon', 'footbridge', 'two tiers', 'Portland', 'Columbia River Gorge'],
   'Latourell Falls': ['oregon', 'columnar basalt', 'plunge', 'Portland', 'Columbia River Gorge'],
+  'Closed Until the Thaw': ['oregon', 'footbridge', 'frozen waterfall', 'icicles', 'Columbia River Gorge'],
   'The Silent Bell': ['abbey', 'twin falls', 'medieval'],
   'Foxglove Reach': ['hill country', 'rapids', 'river bend'],
   'The Ferryman’s Toll': ['ferry', 'skipping stones', 'toll'],

@@ -38,6 +38,9 @@ export const directionRecipes = {
 export function envelope(time: number, s: Settings) {
   const u =
     ((time % (s.attack + s.hold + s.decay)) + (s.attack + s.hold + s.decay)) % (s.attack + s.hold + s.decay)
+  // The double remainder wraps even a negative time into the pulse period. The
+  // cubic 3u² − 2u³ has slope 6u(1 − u), so both ramps meet the flat parts without
+  // a sudden change of slope.
   const ramp = Math.min(1, u / s.attack, (s.attack + s.hold + s.decay - u) / s.decay)
   return (1 - (s.pulse / 100) * (1 - ramp * ramp * (3 - 2 * ramp))) * sputterValve(time, s)
 }
@@ -163,6 +166,9 @@ export class CascadeTransit {
   private transport(s: Settings, dt: number, flow: number, flight: number) {
     const speed = s.fallDirection
     const q = this.profile
+    // The 16 samples span 15 intervals. Splitting a move of d intervals into
+    // ceil(d) equal pieces gives c ≤ 1. At c = 1 the slope term goes away and a
+    // pulse moves one station intact on each pass.
     const distance = (Math.abs(speed) * dt * (q.length - 1)) / flight
     if (!distance) return
     const substeps = Math.max(1, Math.ceil(distance))
@@ -170,6 +176,9 @@ export class CascadeTransit {
     const gain = .5 * (1 - c) * s.jetTransport
     const delta = speed < 0 ? -1 : 1
     const entry = speed < 0 ? q.length - 1 : 0
+    // Each substep of length h multiplies the gap to steady flow by exp(−h/τ). The
+    // factors multiply to exp(−dt/τ), so a fixed input closes 1 − 1/e ≈ 63.2% of
+    // the gap in one smoothing time τ, however the tick was split.
     const amount = s.fallSmoothing <= 0 ? 1 : -Math.expm1(-dt / (substeps*s.fallSmoothing))
     // Monotonized central slopes. Each face's outgoing flux is the next
     // cell's incoming flux. A local extremum reverts to first-order upwind.

@@ -69,6 +69,9 @@ export const hydraulicPrograms = [
 
 /** Specific discharge over a level broad crest at critical depth. */
 export function weirFlow(width: number, head: number, gravity: number) {
+  // At depth y, the available speed is √(2g(H − y)). Maximising squared flow per
+  // metre means maximising y²(H − y), whose interior peak is at 2H/3. There v =
+  // √(gy), so doubling head multiplies discharge by √8.
   return width * Math.sqrt(gravity) * (2 * Math.max(0, head) / 3) ** 1.5
 }
 
@@ -95,6 +98,9 @@ export function gateFlow(head: number, opening: number, width: number, cd: numbe
   const r = capacityRatio(opening / head, cd)
   if (r >= crest) return free
   if (r <= 1 - band) return free * r
+  // In units of free flow the slope here is (crest − r)/(2 × band). It falls from
+  // 1 at r = .92 to 0 at 1.08, joining the two limits smoothly. At equal
+  // capacities r = 1 the rounded corner passes 98% of free flow.
   return free * (1 - (crest - r) ** 2 / (4 * band))
 }
 

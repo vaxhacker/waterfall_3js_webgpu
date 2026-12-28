@@ -11,6 +11,8 @@ const marks = [-48, -36, -24, -12, 0, 12]
 // An off-scale pivot keeps the needle on a shallow arc. The logarithmic
 // scale reserves more travel for the first few dB of attenuation.
 function point(db: number, radius = 170) {
+  // The dial runs from log(1 + 0) to log(1 + 60). Its angular midpoint solves
+  // log(1 + d) = log(61)/2, or d = √61 − 1 ≈ 6.81 dB of reduction.
   const angle = .64 * (1 - 2 * Math.log1p(db) / Math.log(61))
   return [120 + radius * Math.sin(angle), 195 - radius * Math.cos(angle)] as const
 }
@@ -45,6 +47,8 @@ class LimiterGauge extends LitElement {
   }
 
   private peak(name: string, label: string, level = 0) {
+    // The rails stop at −48 and +18 dBFS. An input of .001 and silence both draw
+    // an empty bar, but their text still distinguishes −60 dBFS from −∞.
     const raw = 20 * Math.log10(level)
     const db = Math.min(top, Math.max(floor, raw))
     const text = level > 0 ? raw.toFixed(1) : '−∞'

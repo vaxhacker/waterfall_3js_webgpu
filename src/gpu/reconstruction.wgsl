@@ -21,6 +21,9 @@ fn luma(x: vec3f) -> f32 {
 // Catmull-Rom correction relative to linear interpolation. Keeping the
 // two axes separate drops the four outer corners of a separable kernel.
 fn curvature(left: vec3f, c0: vec3f, c1: vec3f, right: vec3f, t: f32) -> vec3f {
+  // A straight ramp has three equal differences and needs no correction. Across
+  // (0,1,1,0) this adds ⅛ at the halfway point. The final clamp keeps that bright
+  // ridge at 1.
   let slope = c1 - c0;
   return .5 * t * (1. - t) * mix(c0 - left - slope, slope - right + c1, t);
 }
@@ -53,10 +56,15 @@ fn reconstruct(pixel: vec2f) -> vec3f {
   // checkerboard detail, reduce to ordinary bounded cubic reconstruction.
   let ad = abs(luma(a - d));
   let bc = abs(luma(b - c));
+  // Positive bias favours the a–d diagonal, negative favours b–c. The .032 floor
+  // suppresses unstable choices driven by tiny luma differences in near-flat areas.
   let bias = clamp((bc - ad) / (.032 + max(ad, bc)), -1., 1.);
   let along =
     select(-min(w.x * w.y, (1. - w.x) * (1. - w.y)), min(w.x, w.y) * (1. - max(w.x, w.y)), bias >= 0.);
   let diagonal = along * ((a + d) - (b + c));
+  // On a unit step with texels bright only where x > y, the four centre taps
+  // average to .25 at the midpoint. Following the dark a–d diagonal reduces it to
+  // .053 before sharpening.
   let restored = smoothColor + mix(curve, diagonal, abs(bias) * .74);
   // A limited high-pass lift, damped near a hard edge. Clamp each channel
   // to this footprint, preserving HDR headroom without adding light halos.
@@ -71,5 +79,8 @@ fn reconstruct(pixel: vec2f) -> vec3f {
 
 @fragment
 fn spatialFS(@builtin(position) p: vec4f) -> @location(0) vec4f {
+  // Fragment positions count from the corner of the output. Scale into source pixels
+  // first, then subtract half a source pixel to put integer coordinates at texel
+  // centres.
   return vec4f(reconstruct(p.xy * sizeGain.xy - .5), 1.);
 }

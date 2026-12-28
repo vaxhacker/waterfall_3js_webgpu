@@ -21,6 +21,8 @@ export class ReplaySamples {
   private end = 0
 
   constructor(readonly rate: number) {
+    // At 48 kHz the 7.25 s ring holds 348,000 stereo frames. Two signed 16-bit
+    // samples per frame reserve 1,392,000 bytes of ReplayBuffer's 12 MiB.
     this.frames = Math.ceil(rate * (replaySeconds + 1.25))
     this.samples = new Int16Array(this.frames * 2)
   }
@@ -29,6 +31,9 @@ export class ReplaySamples {
   }
   private range(start: number, end: number, visit: (part: Int16Array<ArrayBuffer>, offset: number) => void) {
     for (let at = start; at < end;) {
+      // start, end and offset count stereo frames on the clip timeline. Only the
+      // storage index wraps. Multiply by two at the array boundary for interleaved left
+      // and right samples.
       const index = at % this.frames
       const count = Math.min(end - at, this.frames - index)
       visit(this.samples.subarray(index * 2, (index + count) * 2), at - start)
@@ -41,6 +46,9 @@ export class ReplaySamples {
     let start = Math.round((timestamp * this.rate) / 1e6)
     // A device callback may deliver several 10 ms blocks with the same
     // timestamp. Follow the sample count until a real discontinuity.
+    // After 480 frames at 48 kHz, a stamp of 70,010 µs rounds to frame 3360,
+    // exactly 2880 frames late. It joins frame 480. At 70,011 µs rounding gives
+    // 3361 instead, so the gap stays and the ring gets 2881 silent frames.
     if (this.end && Math.abs(start - this.end) <= this.rate * 0.06) start = this.end
     if (start < this.end) return
     this.range(Math.max(this.end, start - this.frames), start, (part) => part.fill(0))
@@ -135,6 +143,9 @@ export function startReplayAudio(audio: FallsAudio, clock: ReplayClock) {
             },
           })
           encoder.configure({ codec: 'opus', sampleRate: rate, numberOfChannels: 2, bitrate: 128000 })
+          // The ring uses absolute frame numbers. The exported track starts at zero, so
+          // read at start + i but timestamp from i. Convert each position independently
+          // to avoid accumulating rounding error between blocks.
           const total = Math.round((buffer.durationMs * rate) / 1000)
           for (let i = 0; i < total;) {
             const count = Math.min(Math.round(rate / 5), total - i)

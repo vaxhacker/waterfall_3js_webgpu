@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { html, LitElement } from 'lit'
 import { controls, defaults, type Parameter } from '../sim/settings'
 import { emit } from './events'
@@ -132,7 +133,7 @@ export class FigureGrip extends LitElement {
       aria-orientation=${this.axis === 'x' ? 'horizontal' : 'vertical'}
       aria-valuemin=${min} aria-valuemax=${max} aria-valuenow=${this.value} aria-valuetext=${text}
       @pointerdown=${(e: PointerEvent) => this.nearest(e).grab(e)} @pointermove=${this.move} @pointerup=${this.up}
-      @pointercancel=${this.up} @lostpointercapture=${this.up} @keydown=${this.key}
+      @pointercancel=${this.up} @lostpointercapture=${this.up} @keydown=${inputDispatcher.focused(this.key)}
       @dblclick=${(e: MouseEvent) => { const hit = this.nearest(e); hit.set(defaults[hit.param]) }}>
       <svg part="mark" viewBox="-12 -12 24 24" aria-hidden="true"><circle r="9.5"/>
         <path transform=${this.axis === 'x' ? 'rotate(90)' : ''} d="M0-6.5V6.5M-3-3.5 0-6.5 3-3.5M-3 3.5 0 6.5 3 3.5"/></svg>

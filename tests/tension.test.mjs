@@ -177,6 +177,13 @@ test('pool normals match the sample wave and fade beyond pixel resolution', { sk
       let d=film.x*(1.+f32(id.x)*.5);
       g.capillary=film;g.waves.x=1.;g.wakeSize.x=1.;g.eye.w=.08;
       g.capillaryTrain=vec4f(1.,.15,1./film.x,2.*${sample.viscosity}/(film.x*film.x));
+      if(id.y==2u){
+        // Measure the driver's sin and cos at the expected phase, without
+        // calling the wake function or using its result to set the reference.
+        let phase=1.+.5*f32(id.x)-${sample.speed * .08 / sample.length};
+        result[id.x+64u]=vec4f(sin(phase),cos(phase),0.,0.);
+        return;
+      }
       if(id.y==1u){
         g.impactAxis=vec4f(1.,0.,1.,0.);
         g.cascadePhase.z=1.;
@@ -195,13 +202,28 @@ test('pool normals match the sample wave and fade beyond pixel resolution', { sk
       result[id.x]=vec4f(wallFilm(d,12.*film.x,film),slope.x,length(fineWakes(p,3.*film.x,1.)),length(fineWakes(p,0.,0.)));
     }
   `, 'pool')
-  const rows = await shaderProof(process.env.CASCADE_DAWN, code, 32, 2)
+  const rows = await shaderProof(process.env.CASCADE_DAWN, code, 32, 3)
+  const normal = slope => slope / Math.sqrt(1 + slope * slope)
   let moving = 0
   for (let i = 0; i < 32; i++) {
     const d = sample.length * (1 + .5 * i), h = sample.length / 1000000
     const slope = (m.rippleHeight(sample, d + h, .08) - m.rippleHeight(sample, d - h, .08)) / (2 * h)
     assert.equal(rows[4 * i], 0)
-    near(rows[4 * i + 1], slope / Math.sqrt(1 + slope * slope), 1e-5)
+    // The CPU finite difference remains independent of the shader. Limit
+    // total error to one signed 16-bit step, then check the derivative much
+    // more closely with just the measured sin and cos errors accounted for.
+    const actual = rows[4 * i + 1]
+    near(actual, normal(slope), 1 / 32768)
+    const x = d / sample.length, phase = x - sample.speed * .08 / sample.length
+    const ds = rows[4 * (64 + i)] - Math.sin(phase)
+    const dc = rows[4 * (64 + i) + 1] - Math.cos(phase)
+    near(ds, 0, 1 / 4096)
+    near(dc, 0, 1 / 4096)
+    // For A(x) sin(phase), the slope error is A' ds + A dc.
+    const loss = Math.exp(-.014 * phase ** 2 - 2 * sample.viscosity * .08 / sample.length ** 2)
+    const amplitude = .26 * sample.waves * loss / Math.sqrt(1 + x)
+    const bias = amplitude * (dc - (.028 * phase + .5 / (1 + x)) * ds)
+    near(actual, normal(slope + bias), 1e-6)
     assert.equal(rows[4 * i + 2], 0)
     assert.equal(rows[4 * i + 3], 0)
     const stream = rows.slice(4 * (32 + i), 4 * (33 + i))

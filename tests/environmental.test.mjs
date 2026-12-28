@@ -44,7 +44,7 @@ const {
   STEP,
   riverPoint,
   areaResponse,
-  echoProjection, echoKeys, echoClick,
+  echoProjection, echoKeys, echoClick, echoPlayer,
   sensors,
   waterfallInput,
   waterfallPresets,
@@ -144,6 +144,7 @@ test('ping audio follows position, delay and gain, stays bounded and keeps the f
   for(const rate of [32000,44100,48000,96000]){
     for(const mode of [0,1,2,3,4,5,'early','mix']){
       const [l,r]=echoClick({area,mode},rate)
+      if (mode === 'mix') assert.deepEqual(echoClick({ mode, track: 'TapeA' }, rate), [l, r])
       assert.ok(l.length===r.length&&peak(l)>0&&Math.max(peak(l),peak(r))<.16)
       assert.deepEqual(l.slice(0,.03*rate), r.slice(0,.03*rate))
       if(typeof mode!=='number')continue
@@ -157,6 +158,45 @@ test('ping audio follows position, delay and gain, stays bounded and keeps the f
   const dry=areaResponse({...defaults,...Object.fromEntries(echoKeys.map(k=>[k,0]))})
   assert.ok(Number.isFinite(dry.decay) && dry.taps.every(t=>t.gain===0))
   assert.equal(echoClick({area:dry,mode:'early'},48000)[0].length,Math.ceil(.042*48000))
+})
+
+test('a pending return strike cannot leak onto the dry bus or replace a newer ping', () => {
+  const targets = [], starts = []
+  const ctx = {
+    sampleRate: 48000,
+    currentTime: 1,
+    createBuffer: (_, length) => ({ getChannelData: () => new Float32Array(length) }),
+    createBufferSource: () => ({
+      connect: (target) => targets.push(target),
+      start: (time) => starts.push(time),
+      stop() {},
+    }),
+  }
+  const nodes = { ctx, track: (source) => source }
+  const request = { mode: 'mix', track: 'TapeA', previewTaps: true }
+  const plain = echoPlayer(nodes, 'master', 'dry', 'room', () => 'strip')
+  assert.equal(plain.play(request), false)
+  let pending
+  const player = echoPlayer(nodes, 'master', 'dry', 'room', () => 'strip', (strike) => {
+    pending = strike
+    return true
+  })
+  assert.equal(player.play({ ...request, track: 'TapeB' }), false)
+  assert.equal(player.play(request), true)
+  player.stop()
+  assert.equal(pending('late bank'), false)
+  assert.deepEqual(targets, [])
+  assert.equal(player.play(request), true)
+  assert.equal(player.play({ mode: 'mix' }), true)
+  assert.equal(pending('older bank'), false)
+  assert.deepEqual(targets, ['dry', 'room'])
+  assert.equal(player.play(request), false)
+  ctx.currentTime += 0.2
+  assert.equal(player.play(request), true)
+  assert.equal(pending('wet bank'), true)
+  assert.equal(pending('duplicate'), false)
+  assert.deepEqual(targets, ['dry', 'room', 'wet bank'])
+  assert.deepEqual(starts, [1, 1.2])
 })
 
 test('zero waterfall blend exactly preserves contacts, signed depth and threshold response', async () => {

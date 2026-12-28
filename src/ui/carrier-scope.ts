@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { html, svg } from 'lit'
 import { carrierDepth, type Carrier } from '../sim/carrier'
 import type { MeterReader } from '../sim/mixer'
@@ -158,8 +159,13 @@ class CarrierScope extends ScenePart {
     const { audioCarrierOffset: offset, audioCarrierHz: target, audioCarrierGlide: glide } = this.pair
     // Echo the source's pitch smoothing on visible edits. Reopening the
     // window starts at the current target, without simulating a new attack.
+    // Each update multiplies the remaining pitch error by exp(−4.6 dt/glide). The
+    // factors multiply across frames. After one glide time exp(−4.6) ≈ .01005
+    // remains, since ln(100) ≈ 4.605.
     this.pitch = dt && glide ? target + (this.pitch - target) * Math.exp(-dt * 4.6 / glide) : target
     // Keep fast detunings legible without high-rate flashes.
+    // An 8 Hz difference still reads as a 125 ms beat. Only the animation slows to
+    // a 500 ms period.
     this.beat = offset ? (this.beat + dt * Math.min(2, offset)) % 1 : 0
     this.sweep = (this.sweep + dt / this.pair.audioCarrierCycle) % 1
     this.requestUpdate()
@@ -187,7 +193,7 @@ class CarrierScope extends ScenePart {
       <svg viewBox="-128 -116 256 232" role="group" aria-label="Two-tone preview and dry peaks"
         tabindex="0" aria-description=${scopeTip} data-tip=${scopeTip}
         @pointerdown=${this.press} @pointermove=${this.move} @pointerup=${this.finish}
-        @lostpointercapture=${this.finish} @pointercancel=${this.finish} @keydown=${this.key}
+        @lostpointercapture=${this.finish} @pointercancel=${this.finish} @keydown=${inputDispatcher.focused(this.key)}
         ?data-grabbed=${!!this.gesture}>
         <rect x="-128" y="-116" width="256" height="232" fill="transparent" stroke="none"/>
         ${optics}

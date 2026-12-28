@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { html, LitElement } from 'lit'
 import type { Parameter } from '../sim/settings'
 import type { ValueScale } from '../sim/value-scale'
@@ -84,7 +85,7 @@ export class DrawnSlider extends LitElement {
   protected override render() {
     return html`<drag-target data-setting=${this.param} .label=${this.label} .value=${this.value} .min=${this.scale.min} .max=${this.scale.max}
       .text=${this.text} .hint=${advice[this.param]} @press=${this.press} @pull-start=${this.start} @pull=${this.pull} @step=${this.step}
-      @keydown=${this.end} @focusin=${this.focused} @focusout=${this.focused}><slot></slot></drag-target>
+      @keydown=${inputDispatcher.focused(this.end)} @focusin=${this.focused} @focusout=${this.focused}><slot></slot></drag-target>
       <slot name="value"></slot>`
   }
 }

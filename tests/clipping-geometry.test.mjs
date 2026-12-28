@@ -151,16 +151,22 @@ test('the lens checks displaced triangles without altering the cache', async () 
   await assert.rejects(placeSolids({}, land, {}, v => v.slice(0, 12)), /placed vertices/)
 })
 
-test('the clipping probe can read both linked shaders with either struct spacing', async () => {
+test('the clipping probe reads ordinary, gorge and slide shaders with either struct spacing', async () => {
   const { deviceForAudit, m } = await import('./gpu-commands.mjs')
   const { clippingShader } = await import('./clipping-water.mjs')
   const { compactShader } = await import('../build/shader-text.mjs')
   const p = m.pipelinePlan(deviceForAudit(), 'bgra8unorm').now()
-  for (const pass of [p.curtain, p.slideSheet(false)]) {
+  for (const pass of [p.curtain, p.falls('Curtain', 'courses', 'Real'), p.slideSheet(false)]) {
     const source = pass.vertex.module.code
     const slide = pass.vertex.entryPoint === 'slideVS'
     const read = text => compactShader(clippingShader(text, slide))
     const code = read(source)
+    if (!slide) {
+      assert.match(code, /fn courseSheet\(/)
+      assert.match(code, /Ribbon\(localPool\(surface\),clip\(water\)/)
+      assert.match(code, /Ribbon\(localPool\(sheet.p\),clip\(p\)/)
+      if (pass !== p.curtain) assert.match(code, /courseSheet\(id,sheet%3u\)/)
+    }
     assert.match(code, /@vertex fn auditVS\(/)
     assert.match(code, /@fragment fn auditFS\(/)
     assert.doesNotMatch(code, /@fragment fn (?:slide|falls)FS\(/)

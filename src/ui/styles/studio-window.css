@@ -414,14 +414,17 @@ small {
   left: clamp(8px, 1vw, 18px);
   top: var(--works-top);
 }
-/* The picture follows the width, and the sliders under it stay in view. */
-:host(#river) { --window-width: min(46vw, 700px, max(100dvh - 264px, 540px)); }
+/* The drawing shares the available height with the controls. */
+:host(#river) { --window-width: clamp(320px, 46vw, min(700px, max(100dvh - 264px, 540px))); }
+:host(#river) section:has(#content:not([hidden])) { height: min(852px, var(--window-height)); }
+:host(#river) #content:not([hidden]) { container: river / size; flex: 1; padding: 0; }
 @media (width < 780px) and (orientation: portrait), (width < 568px) {
   :host(#headworks), :host(#river) {
     --window-width: 100vw;
     --works-top: clamp(26dvh, 100dvh - 535px, 34dvh);
     left: 8px;
   }
+  :host(#river) { --works-top: clamp(8px, 100dvh - 726px, 34dvh); }
 }
 /* Commands change the scene, so the falls stay in view beside the prompt. */
 :host(#lisp) {
@@ -883,4 +886,27 @@ small {
 /* A size that someone chose goes before the usual one of any window. */
 :host([sized]) section:has(#content:not([hidden])) {
   height: min(var(--own-height), var(--window-height)) !important;
+}
+header .presets { flex: none; gap: 5px; padding-inline: 7px; font-size: 12px; min-height: 29px; }
+@media (max-width: 700px) {
+  header .presets span { display: none; }
+}
+
+:host(.folder-window) {
+  --window-width: 342px;
+  --window-height: calc(100dvh - 112px);
+  left: max(8px, 100vw - var(--window-width) - 18px);
+}
+:host(.folder-window[across]) { --window-width: 736px; }
+:host(.folder-window) #content:not([hidden]) { display: flex; padding: 9px; }
+:host(.folder-window) h2, :host(.folder-window) .handle { overflow: hidden; }
+:host(.folder-window) ::slotted(folder-panel) { flex: 1; min-width: 0; }
+@media (max-width: 600px), (max-height: 480px) {
+  :host(.folder-window:not([floating])) {
+    top: auto;
+    bottom: 8px;
+    left: 8px;
+    --window-width: calc(100vw - 16px);
+    --window-height: min(80dvh, max(65dvh, 280px));
+  }
 }

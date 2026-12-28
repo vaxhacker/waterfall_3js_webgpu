@@ -33,12 +33,17 @@ const smooth = (t: number) => { const u = Math.min(1, Math.max(0, t)); return u 
 export function boilAmount(s: Boiling) {
   const { boilAway = 0, freeze = 0, fallDirection = 1 } = s
   if (!boilAway || slides(s as SlideWorld)) return 0
+  // The direction fade spans −0.25 to 0. At −0.125 the unfrozen part contributes
+  // half its usual amount. At zero the factor is already 1.
   return boilAway * (1 - freeze / 100) * smooth(1 + 4 * fallDirection)
 }
 export const boils = (s: Boiling) => boilAmount(s) > 0
 
 /** Where along the flight it starts to froth and where the last of it is gone, from 0 at the lip to 1. */
 export function boilSpan(s: Pick<Settings, 'boilLevel'>) {
+  // The control measures vertical distance and the sheet runs on flight time.
+  // Since drop ∝ time², starting halfway to the cutoff in time puts the first
+  // froth at one quarter of the selected drop.
   const gone = Math.sqrt(s.boilLevel)
   return [.5 * gone, gone] as const
 }
@@ -57,6 +62,9 @@ export const landedShare = (s: Boiling) => 1 - boilAmount(s)
  * that lands and with its own current, as in pool.wgsl. */
 export function lapShare(s: Boiling, flow: number, speed: number) {
   const lap = (landing: number) => Math.min(1, landing / 10 + .38 * Math.abs(speed))
+  // Normalize after capping the two lap values. At flow 10 and speed 1, even a
+  // completely evaporated fall leaves 38% from the current. A still, dry pool gets
+  // a neutral multiplier to avoid 0/0.
   const whole = lap(flow)
   return whole > 0 ? lap(flow * landedShare(s)) / whole : 1
 }

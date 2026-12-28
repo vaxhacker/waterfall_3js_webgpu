@@ -56,6 +56,9 @@ function slot(pattern: readonly number[], swing: number, near: number, limit: nu
     for (const step of pattern) {
       const x = n * bar + step + (step % 2 === 1 ? swing : 0)
       // A word midway between two places goes to the stronger one.
+      // Between unswung steps 0 and 2 the costs cross at t − .6 = 2 − t. The beat
+      // still wins at 1.29 sixteenths, but 1.31 goes to step 2. The .6 bonus moves
+      // the boundary by half that much.
       const pull = Math.abs(x - near) - (step % 4 === 0 ? .6 : 0)
       if (allowed(x) && pull < cost) {
         best = x
@@ -84,6 +87,8 @@ export function composeLine(cut: number, seed: number, s: CadenceScene): Score {
   const seconds = scriptureCuts[cut]!.seconds
   const tick = 15 / s.audioTempo
   // Seconds of the recording in one sixteenth note at this pitch.
+  // A sixteenth lasts 60 / (4 × BPM) seconds. Raising pitch an octave doubles
+  // playback speed, so at 120 BPM a 125 ms slot fits 250 ms of recorded speech.
   const span = tick * 2 ** (s.audioScripturePitch / 12)
   const land = landingIndex(line, marks, s.audioScriptureLand)
   const state = (word: number) => marks.states[word] ?? 0
@@ -138,6 +143,8 @@ export function composeLine(cut: number, seed: number, s: CadenceScene): Score {
     let split = 1, best = -Infinity
     for (let i = 1; i < items.length; i++) {
       const middle = Math.abs(i / items.length - .5)
+      // The penalty has units of seconds. A split after a quarter of the groups
+      // needs 1.2 × .25 = .30 s more silence to tie a split at halfway.
       const score = items[i]!.from - items[i - 1]!.end - 1.2 * middle
       if (score > best) { best = score; split = i }
     }
@@ -220,10 +227,15 @@ function place(items: readonly Item[], anchor: number, pattern: readonly number[
     spoken[i] = spoken[i + 1]! - natural
     aligned[i] = slot(pattern, swing, aligned[i + 1]! - natural, aligned[i + 1]! - least, -1)
   }
+  // Subtract two successive positions and the gap itself becomes (1 − pull) ×
+  // spoken gap + pull × aligned gap. Both leave room for the same tail, lead and
+  // repeats, so every intermediate pull does too, within slot's tolerance.
   return spoken.map((x, i) => x + (aligned[i]! - x) * pull)
 }
 
 /** The bar that a line starts in and the one it ends before. */
 export function scoreBars({ start, end }: Pick<Score, 'start' | 'end'>) {
+  // The tolerance is in bars. A lead of .00001 sixteenths fits in the rounding
+  // margin (16 × 10⁻⁶), while .00002 already buys a whole pickup bar.
   return [Math.floor(start / bar + 1e-6), Math.max(1, Math.ceil(end / bar - 1e-6))] as const
 }

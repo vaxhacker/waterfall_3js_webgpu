@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { html, LitElement, type PropertyValues } from 'lit'
 import { designSurface, type DesignTransit } from '../sim/designer-flow'
 import { controls, type Settings } from '../sim/settings'
@@ -322,7 +323,7 @@ export class CurtainSection extends LitElement {
           aria-valuetext=${displayValue(key, s[key])} aria-description=${help + ' Arrow keys move it, Shift moves it finely.'}
           @pointerdown=${(e: PointerEvent) => this.start(e, key)} @pointermove=${this.move}
           @pointerup=${this.stop} @pointercancel=${this.stop} @lostpointercapture=${this.stop}
-          @keydown=${(e: KeyboardEvent) => this.key(e, key)}>
+          @keydown=${inputDispatcher.focused((e: KeyboardEvent) => this.key(e, key))}>
           <i></i><svg viewBox="0 0 24 24" aria-hidden="true" style=${`rotate:${turn}deg`}><path d="M0 12L7 5V10.3H17V5L24 12L17 19V13.7H7V19Z"/></svg>
           <b aria-hidden="true">${name}&ensp;${displayValue(key, s[key])}</b>
         </div>`

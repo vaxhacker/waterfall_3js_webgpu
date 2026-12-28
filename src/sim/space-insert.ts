@@ -12,6 +12,8 @@ export function dubKernel(rate: number, initial: SpaceFrame, cloud: typeof cloud
   const room = cloud(rate, initial), tape = echo(rate, initial, clock, transport)
   const altL = new Float32Array(128), altR = new Float32Array(128), meter = new Float32Array(1)
   let target = +(Math.round(initial.audioDubModel) === 2), blend = target
+  // The dry/wet error retains exp(−1/(0.012 × rate)) per sample. After 12 ms it
+  // has fallen to 1/e and the gain has travelled 63.2% of the step.
   const smooth = 1 - Math.exp(-1 / (.012 * rate))
   let requested = initial.audioDubMix / 100, mix = requested
   function update(s: SpaceFrame) {
@@ -27,11 +29,16 @@ export function dubKernel(rate: number, initial: SpaceFrame, cloud: typeof cloud
       const unit = target ? tape : room
       unit.process(t, left, right, outL, outR)
     } else {
+      // Only the incoming model receives fresh signal. The outgoing one can still
+      // play its stored tail until the blend reaches the other end.
       room.process(t, target ? undefined : left, target ? undefined : right, outL, outR)
       const a = outL.length === 128 ? altL : new Float32Array(outL.length)
       const b = outR.length === 128 ? altR : new Float32Array(outR.length)
       tape.process(t, target ? left : undefined, target ? right : undefined, a, b)
       for (let i = 0; i < outL.length; i++) {
+        // At 48 kHz a 0→1 switch nominally takes 48000/30 = 1600 samples. Adding
+        // 30/48000 leaves blend just shy of 1 then, even though a unit wet sample
+        // rounds to 1 in Float32. With 128-frame calls reset follows sample 1664.
         blend += Math.sign(target - blend) * Math.min(Math.abs(target - blend), 30 / rate)
         outL[i] = outL[i]! + blend * (a[i]! - outL[i]!)
         outR[i] = outR[i]! + blend * (b[i]! - outR[i]!)
@@ -44,6 +51,8 @@ export function dubKernel(rate: number, initial: SpaceFrame, cloud: typeof cloud
       outL[i] = x + mix * (outL[i]! - x)
       outR[i] = y + mix * (outR[i]! - y)
     }
+    // The meter follows the requested model from the first block, even while the
+    // other one still supplies most of the wet signal.
     meter[0] = target ? tape.meter[0]! : room.meter[0]!
   }
   return { process, update, meter }

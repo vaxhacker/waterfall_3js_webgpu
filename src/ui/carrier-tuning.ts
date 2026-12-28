@@ -19,6 +19,8 @@ export const carrierRecipes = [...Object.entries(carrierPresets), ...mixes]
 
 const [, low, high] = carrierControls.audioCarrierHz
 const [, , limit] = carrierControls.audioCarrierOffset
+// On a log ribbon, f(x) = low × (high / low)ˣ. Doubling the frequency always spans
+// 1 / log₂(80) ≈ 15.82% of the width. The centre is √(45 × 3600) ≈ 402.5 Hz.
 const octaves = Math.log2(high / low)
 const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n))
 const tenth = (n: number) => Math.round(n * 10) / 10
@@ -45,6 +47,9 @@ export function ribbonPitch(x: number) {
 export function ribbonBeat(offset: number, dy: number) {
   const distance = Math.max(0, Math.abs(dy) - 4)
   if (!distance) return offset
+  // Travel is linear in √offset, giving finer control near unison. Starting at
+  // zero, each additional 30 px past the dead zone takes the beat through 2, 8, 18
+  // and 32 Hz.
   const fraction = clamp(Math.sqrt(offset / limit) + Math.sign(dy) * distance / 120, 0, 1)
   return tenth(limit * fraction * fraction)
 }

@@ -44,9 +44,15 @@ export function clippingShader(source, slide) {
     })
   } else {
     code = edit(code, /struct Ribbon\{/, 'struct Ribbon { @location(8) poolY:f32,')
+    // The entry point selects a course. Keep its instance arithmetic intact
+    // and measure the positions where the shared sheet builds the vertices.
     instrument('fallsVS', fn => {
-      let vertex = edit(fn, /@vertex fn fallsVS\([^{}]+\)->Ribbon/, 'fn water(id:u32,sourceIndex:u32)->Ribbon')
-      vertex = edit(vertex, /return Ribbon\(vec4f/, 'return Ribbon(0.,vec4f')
+      let entry = edit(fn, /@vertex fn fallsVS\(/, 'fn water(')
+      entry = edit(entry, /@builtin\(vertex_index\)\s*/, '')
+      return edit(entry, /@builtin\(instance_index\)\s*/, '')
+    })
+    instrument('courseSheet', fn => {
+      let vertex = edit(fn, /return Ribbon\(vec4f/, 'return Ribbon(0.,vec4f')
       vertex = edit(vertex, /return Ribbon\(clip\(water\)/, 'return Ribbon(localPool(surface),clip(water)')
       return edit(vertex, /return Ribbon\(clip\(p\)/, 'return Ribbon(localPool(sheet.p),clip(p)')
     })
@@ -56,7 +62,7 @@ export function clippingShader(source, slide) {
         'if(feeder||r.coords.z<.24){discard;} let body=fallingSheet')
       return edit(fragment, /}\s*var color=body.color;[\s\S]*$/, 'return Audit(vec4f(r.world,body.alpha),r.poolY);}')
     })
-    instrument('sheetUnbroken', fn => edit(fn, /(if\(alpha<\.024\)\{\s*discard;\s*\})[\s\S]*$/,
+    instrument('sheetUnbroken', fn => edit(fn, /(if\(alpha<\.024(?:&&!\(twoCourses&&photoWater\))?\)\{\s*discard;\s*\})[\s\S]*$/,
       '$1 return FallsBody(vec3f(0.),alpha,0.,false,0.,1.,0.,0.);}'))
   }
   return code + `

@@ -28,6 +28,7 @@ A PR that is still open may already be in that checkout.
 
 | Review separately | What belongs together | Proof before integration |
 | --- | --- | --- |
+| Windows and navigation | [WindowController](../../src/ui/window-controller.ts) manages activation, Escape and keyboard return. Field selection stays with each registered editor. | Delay an editor, switch windows or select another control, then let it finish. Check close and reopen, cached panels, hidden controls and phone layouts. |
 | Small controls | Pure stepping and clamping, Lit field templates and shared resize handling. Keep parameter lookup and modulation in the editor. | Bundle each primitive alone. Test a typed off-step value, a cleared duration, keyboard bounds and an editor that reconnects without rendering. |
 | Search and registration | Keep setting labels available without constructing the search index. Build paths from the instrument owners. | Check the import graph, menu order, search results, conditional river hints and jumps to hidden controls. |
 | Probe | Give one controller the pending reading, pin and scene reset. Leave color, lens and dye decisions with their editors. | Exercise a superseded request, timeout, user takeover, cut and a late response. Verify Escape and focus in Chrome. |
@@ -44,7 +45,6 @@ distinct. A canceled gesture must never overwrite a later edit on another deck.
 
 | Area | First change | Condition for expanding it |
 | --- | --- | --- |
-| Windows and navigation | Extract activation and focus return. Keep the registered editor responsible for revealing its own fields. | A slow editor cannot take focus back. Check cached, hidden and narrow windows. |
 | Shader data | Compare every named field and byte offset with the current renderer. Generate one block of the WGSL layout and its TypeScript writer from the same ordered definition. | Compare normal, mirror, probe and photo uploads, native images and frame times. Confirm the early compiler still loads independently. |
 | Render objects | Move tree roots behind one lifecycle for preparation, drawing, shadows and disposal. Preserve pass order. | Count allocations and disposals over cuts, photos and device shutdown. Check shadow and reflection images. |
 | Simulation state | Migrate one part through reset, photo copy, snapshot, validation and restore. Keep old links positional. | A rejected file leaves the running scene untouched. A photo cannot change the original. Replay historical links and seeded scenes. |

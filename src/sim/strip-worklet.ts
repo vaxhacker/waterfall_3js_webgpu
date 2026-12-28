@@ -56,6 +56,8 @@ type VolumeFrame = { loudness?: number }
  * Keep its feedback buffers at the reference level. Turning Master down
  * also fades echoes already in memory. Other strips take the unity path. */
 function followMaster(rate: number, first: VolumeFrame, kernel: StripKernel<VolumeFrame>): StripKernel<VolumeFrame> {
+  // The .001 floor caps the inverse gain at 1000. It also keeps the division
+  // finite at a silent Master.
   const volume = (frame: VolumeFrame) => Math.max(.001, frame.loudness ?? 1)
   let target = volume(first), current = target
   let l = new Float32Array(128), r = new Float32Array(128)
@@ -75,6 +77,9 @@ function followMaster(rate: number, first: VolumeFrame, kernel: StripKernel<Volu
       // Follow the fader over 22 ms. Undo and restore the same ramp so
       // that any dry component remains continuous while the fader moves.
       const distance = current - target
+      // Block endpoints follow the exponential. From 1 toward .001, the endpoint
+      // after 1056 frames at 48 kHz is .001 + .999/e ≈ .36851. The samples between
+      // them follow a straight ramp, with the next block owning its first point.
       const next = Math.abs(distance) < 1e-6 ? target : target + distance * Math.exp(-count / (.022 * rate))
       const step = (next - current) / count
       for (let i = 0; i < count; i++) {
@@ -104,6 +109,8 @@ interface StripEffect<Frame extends object> {
   readings: number
   /** Whether these settings change the sound at all. */
   heard(frame: Frame): boolean
+  /** A live kernel can accept a smaller update. Startup always uses the full frame. */
+  message?(before: Readonly<Frame>, next: Readonly<Frame>): Partial<Frame>
   /** Keep working while a strip fades out. For an effect that holds sound
    * back, or the dry wire would let it out for that moment. */
   lasts?: boolean
@@ -223,6 +230,7 @@ export function stripWorklet<Frame extends object>(effect: StripEffect<Frame>) {
         cancelRelease = undefined
         on = true
         leaving = false
+        const message = node && effect.message?.(sent, frame)
         let changed = false
         for (const key in frame) {
           if (sent[key] === frame[key]) continue
@@ -230,7 +238,7 @@ export function stripWorklet<Frame extends object>(effect: StripEffect<Frame>) {
           changed = true
         }
         if (reading.state === 'idle' || (reading.state === 'unavailable' && !failure.lasts)) ready = load(++generation)
-        else if (node && changed) node.port.postMessage(sent)
+        else if (node && changed) node.port.postMessage(message ?? sent)
         sync()
       },
       /** A parallel return is fed past its effects. It must not get a second dry copy here. */

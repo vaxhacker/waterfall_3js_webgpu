@@ -9,6 +9,9 @@ async function deflateRGB(pixels: Uint8ClampedArray, width: number, height: numb
     rows[offset++] = 1 // PNG Sub
     for (let x = 0; x < width; x++) {
       const i = (y * width + x) * 4
+      // An RGB row is one filter byte plus 3 × width bytes. The previous red is
+      // four bytes back in the RGBA input. A fall from 250 to 2 becomes 8 because
+      // Uint8Array wraps the difference modulo 256.
       for (let c = i; c < i + 3; c++) rows[offset++] = pixels[c]! - (x ? pixels[c - 4]! : 0)
     }
   }

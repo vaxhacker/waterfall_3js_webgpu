@@ -54,8 +54,10 @@ test('Falls that refract the scene keep one picture of the depth behind them, ot
 })
 
 test('The columns under the lip of a falls with a bridge stand behind its water', () => {
-  for (const name of ['Multnomah Falls', 'The Drowned Moor']) {
-    const { vertices, solidCount } = m.landscapes.read(m.preset(m.presets.findIndex((p) => p.name === name)))
+  // A saved scene can still stand where Multnomah Falls stood before it got a land of its own.
+  const earlier = { region: 'Cedar ravine', waterfallShape: 'Multnomah', basin: 30, rockHeight: 1.14, rockWidth: 0.9, rockTilt: 0.1, strata: 1.5, opening: 1.55, lip: 0.43 }
+  for (const [name, patch] of [['Multnomah Falls', earlier], ['The Drowned Moor', {}]]) {
+    const { vertices, solidCount } = m.landscapes.read({ ...m.preset(m.presets.findIndex((p) => p.name === name)), ...patch })
     let lip = -9, cliff = -9
     for (let i = 0; i < solidCount * 8; i += 8) {
       const away = Math.abs(vertices[i] + .72), y = vertices[i + 1], z = vertices[i + 2]

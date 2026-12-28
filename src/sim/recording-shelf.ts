@@ -21,6 +21,8 @@ export function recordingShelf(folder: string, archive: readonly { file: string 
   function borrow(index: number) {
     const buffer = resident.get(index)
     if (buffer) {
+      // Map iteration follows insertion order. Borrowing A, B, A, C moves A behind
+      // B before C arrives, so eviction drops B and preserves the newly heard A.
       resident.delete(index)
       resident.set(index, buffer)
       return { buffer, ready: Promise.resolve(buffer), release() {} }
@@ -42,6 +44,9 @@ export function recordingShelf(folder: string, archive: readonly { file: string 
           return decoded
         })
         .finally(() => {
+          // Releasing the last reader during decode can already have opened a
+          // replacement at the same index. The old promise still runs its cleanup.
+          // Only the matching reader owns the slot.
           if (pending.get(index)?.reader === reader) pending.delete(index)
         })
       item = { reader, ready, count: 0 }
@@ -53,6 +58,8 @@ export function recordingShelf(folder: string, archive: readonly { file: string 
       buffer: undefined,
       ready: request.ready,
       release() {
+        // The first release leaves a shared decode alive. The last one can cancel
+        // it if the original request still owns this index.
         if (--request.count === 0 && pending.get(index) === request) {
           pending.delete(index)
           request.reader.abort()

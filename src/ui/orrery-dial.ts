@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { html, nothing, svg, type PropertyValues } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
 import { wrapDegrees } from '../sim/orrery'
@@ -314,7 +315,7 @@ export class OrreryDial extends ConsoleControl {
         }}
         @touchstart=${(e: TouchEvent) => e.preventDefault()} @pointerdown=${(e: PointerEvent) => this.down(e)} @pointermove=${this.move}
         @pointerup=${this.up} @pointerleave=${() => { if (!this.grab) this.removeAttribute('near') }}
-        @keydown=${(e: KeyboardEvent) => this.key(e)}>
+        @keydown=${inputDispatcher.focused((e: KeyboardEvent) => this.key(e))}>
       ${repeat(stack, ({ id }) => id, mark => {
         const at = plan ? polar(tracks[mark.id], mark.azimuth) : toDisc(mark.azimuth, mark.altitude), chosen = mark.id === active.id
         const style = `left:${(50 + at.x / 7.2).toFixed(3)}%;top:${(50 + at.y / 7.2).toFixed(3)}%${chosen ? ';z-index:1' : ''}`
@@ -325,13 +326,13 @@ export class OrreryDial extends ConsoleControl {
         return html`<button type="button" class="body" data-body=${mark.id} style=${style} aria-pressed=${chosen} ?data-off=${!mark.on}
           ?data-still=${view === 'observatory' && !this.placing}
           aria-label=${`${view === 'orbit' ? 'Turn' : this.placing ? 'Place' : 'Inspect'} ${mark.label}`} aria-describedby=${`state-${mark.id} how`}
-          @pointerdown=${(e: PointerEvent) => this.down(e, { body: mark.id })} @pointermove=${this.move} @pointerup=${this.up} @keydown=${(e: KeyboardEvent) => this.key(e, mark.id)}
+          @pointerdown=${(e: PointerEvent) => this.down(e, { body: mark.id })} @pointermove=${this.move} @pointerup=${this.up} @keydown=${inputDispatcher.focused((e: KeyboardEvent) => this.key(e, mark.id))}
           @click=${(e: MouseEvent) => { if (!e.detail) emit(this, 'pick-body', { id: mark.id }) }}>${model}</button>`
       })}
       ${view === 'orbit' && this.used === 'altitude' ? html`<button type="button" class="grip" role="slider" aria-label=${`${active.name} altitude`}
         aria-describedby="how" aria-valuemin="-90" aria-valuemax="90" aria-valuenow=${set.altitude.toFixed(1)}
         style=${(({ x, y }) => `left:${50 + x / 7.2}%;top:${50 + y / 7.2}%`)(polar(263, 90 - set.altitude))}
-        @pointerdown=${(e: PointerEvent) => this.down(e, { body: active.id, grip: true })} @pointermove=${this.move} @pointerup=${this.up} @keydown=${(e: KeyboardEvent) => this.key(e, active.id, true)}></button>` : nothing}
+        @pointerdown=${(e: PointerEvent) => this.down(e, { body: active.id, grip: true })} @pointermove=${this.move} @pointerup=${this.up} @keydown=${inputDispatcher.focused((e: KeyboardEvent) => this.key(e, active.id, true))}></button>` : nothing}
       ${clock ? html`<svg class="hand" viewBox="-360 -360 720 720" aria-hidden="true"><defs>${metals}</defs>
         <g transform=${rotate((day - Math.floor(day)) * 360)}>${hourHand}</g>${jewel(10)}</svg>` : nothing}`
   }

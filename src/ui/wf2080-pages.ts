@@ -114,6 +114,9 @@ function swell(d: DotDisplay, { settings: s, sound, layer }: WfView, area: Area)
   const attack = Math.max(...frame.tones.map(({ attack }) => attack)), release = Math.max(...frame.tones.map(({ release }) => release))
   const held = attack * 1.25, scale = (held + release * 0.75) / width, off = Math.round(held / scale)
   const shape = (tone: typeof t) => (x: number) => {
+    // r(2 − r) = 1 − (1 − r)² reaches 75% at half attack and meets sustain with
+    // zero slope. exp(−6.9) ≈ .001 gives −60 dB per release time. The plot shows
+    // about 45 dB of the longest decay.
     const rise = Math.min(1, x * scale / tone.attack), level = rise * (2 - rise)
     return base - high * level * (x > off ? Math.exp(-6.9 * (x - off) * scale / tone.release) : 1)
   }
@@ -144,6 +147,9 @@ function motion(d: DotDisplay, { settings: s, sound, layer }: WfView, area: Area
     const drift = frame.tones[i]!.drift
     const y = (x: number) => {
       const at = x * minute
+      // The phase inside the parentheses is in cycles. Layer i takes sweepTime /
+      // (1 − .137i) seconds per turn. A 12 s sweep lasts 20.37 s on layer four
+      // even with drift off.
       const sweep = Math.tanh(frame.sweep / 1.2) * Math.sin(2 * Math.PI * (at / frame.sweepTime * (1 - 0.137 * i) + 0.29 * i))
       const wander = drift * 0.13 * (0.6 * Math.sin(at * 0.62 + i * 2) + 0.4 * Math.sin(at * 1.7 + i))
       return middle - half * Math.max(-1, Math.min(1, sweep + wander))
@@ -167,6 +173,8 @@ function chord(d: DotDisplay, { settings: s, sound, bar }: WfView, area: Area) {
     const at = (page + i) * bars, voices = wfNotes(sound, s, at)
     return { hz: [...new Set(voices.flat())].sort((a, b) => a - b), root: moodStep(s, sound.scale.notes[wfDegree(sound, s, at)] ?? 0) }
   })
+  // On the log₂ axis one semitone occupies 1/12 unit at every pitch. A minimum
+  // half-octave span leaves room around a unison and keeps the scale finite.
   const all = chords.flatMap(({ hz }) => hz).map(Math.log2), low = Math.min(...all), high = Math.max(...all, low + 0.5)
   chords.forEach(({ hz, root }, i) => {
     const x = Math.round(left + i * pitch), w = Math.round(pitch) - 2, now = page + i === first

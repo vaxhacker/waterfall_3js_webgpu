@@ -198,11 +198,15 @@ export function chantLine(s: ChantSettings, index: number) {
   const reply = index % 2 === 1
   const [rest, ...notes] = style.lines[reply ? 1 : 0]
   const beat = 60 / (s.audioTempo * s.audioChantPace)
+  // Both halves use the same pair index with opposite signs. Four pairs make an
+  // eight-line cycle. The octave companion skips the variation.
   const shift = [0, 2, 0, -2][Math.floor(index / 2) % 4] ?? 0
   const offset = reply ? -shift : shift
   const events = notes.map(([step, beats, mouth], i) => {
     const middle = i === Math.floor(notes.length / 2) && style.companion !== 12
     const pitch = step + (middle ? offset : 0)
+    // Mouth 46 and motion 100 reproduce the written contour. Halving motion halves
+    // the distance from the dial setting before the vowel hits either limit.
     const shape = mouth - 46
     return { pitch, shape, vowel: chantVowel(s, shape), duration: beats * beat }
   })

@@ -1,3 +1,4 @@
+import { appTitles } from '../app-titles'
 import { html, nothing, type PropertyValues } from 'lit'
 import type { VideoFeed } from '../gpu/video-monitor'
 import type { Parameter, Settings } from '../sim/settings'
@@ -94,7 +95,7 @@ export class OldGrowthStudio extends InstrumentPanel {
     }
     const wait = !this.preview && this.watchVideo && (grown && this.growing ? 'Growing redwoods…' : !this.visible && !this.fallback ? 'Rendering tree…' : '')
     const matching = looks.find(({ id }) => matchesRecipe(s, treeLooks[id] ?? {}))?.id
-    return html`<article aria-label="OLD GROWTH">
+    return html`<article aria-label=${appTitles.oldgrowth}>
       ${this.preview ? previewGrove() : html`<far-trees aria-hidden="true"></far-trees>`}
       <div class="picture">
         ${this.preview ? previewTrunk() : html`
@@ -102,7 +103,7 @@ export class OldGrowthStudio extends InstrumentPanel {
           <redwood-glass .watchVideo=${this.watchVideo}
             @grove-busy=${(event: CustomEvent<boolean>) => { this.growing = event.detail }}
             @tree-shown=${(event: CustomEvent<number | undefined>) => { this.visible = event.detail ?? undefined; this.fallback = !this.visible }}></redwood-glass>`}
-        <h2><tall-type text="OLD GROWTH" width="13.5"></tall-type></h2>
+        <h2><tall-type text=${appTitles.oldgrowth} width="13.5"></tall-type></h2>
         ${wait ? html`<span class="working" role="status">
           <svg aria-hidden="true" viewBox="0 0 20 20"><path d="M4 2h12M4 18h12M5 2c0 6 5 6 5 8s-5 2-5 8M15 2c0 6-5 6-5 8s5 2 5 8"/></svg>
           ${wait}</span>` : nothing}

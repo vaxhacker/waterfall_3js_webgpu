@@ -26,9 +26,14 @@ export function gateKernel(rate: number, initial: GateFrame) {
   function take(s: GateFrame) {
     heard = s.loudness
     open = 10 ** (s.audioGateThreshold / 20) * heard
+    // At unity loudness with low cut off and floor −80 dB, a steady −26 dB signal
+    // stays silent from a closed start but passes after a louder hit. It lies
+    // between the −24 dB opening and −28 dB closing levels.
     shut = open * near
     floor = s.audioGateFloor <= silent ? 0 : 10 ** (s.audioGateFloor / 20)
     // A dial names the time in which most of the way is done.
+    // Dividing by 3000 converts milliseconds to seconds and fits three time
+    // constants into the dial time. The fraction travelled is 1 − exp(−3) ≈ 95%.
     opening = ease(s.audioGateAttack / 3000)
     closing = ease(s.audioGateRelease / 3000)
     wait = Math.round(s.audioGateHold / 1000 * rate)
@@ -46,6 +51,10 @@ export function gateKernel(rate: number, initial: GateFrame) {
   }
   /** It starts where the first sound wants it, so that nothing fades in. */
   function begin(l: Float32Array | undefined, r: Float32Array | undefined) {
+    // The initial gain uses the loudest sample in the first block. At a −24 dB
+    // threshold with unity loudness and low cut off, a −12 dB hit at frame 95
+    // passes a −50 dB lead-in from frame 0 in a 128-frame block. A 64-frame first
+    // block starts shut.
     begun = true
     for (const ear of [l, r]) if (ear) {
       for (let i = 0; i < ear.length; i++) level = Math.max(level, Math.abs(cut ? listen(ear[i]!, 0) : ear[i]!))
@@ -63,10 +72,15 @@ export function gateKernel(rate: number, initial: GateFrame) {
     if (!begun) begin(inL, inR)
     for (let i = 0; i < frames; i++) {
       const x = inL ? inL[i]! : 0, y = right ? right[i]! : 0
+      // Low cut affects only the detector. The stronger ear opens one shared gain for
+      // both original channels, so a hard-panned strike keeps its position.
       level = Math.max(level * fall, Math.abs(cut ? listen(x, 0) : x), Math.abs(cut ? listen(y, steps) : y))
       if (level > peak) peak = level
       if (level >= open) left = wait + 1
       // Between the two lines an open gate stays open, and a closed one closed.
+      // Hold starts below shut. With low cut off, a drop from -12 to -40 dB at a
+      // -24 dB threshold takes 12 ms * ln(10) * 16/20 ≈ 22.1 ms to reach -28 dB.
+      // Adding 10 ms Hold put the start of release at 32.1 ms.
       else if (left > 0 && level < shut) left--
       gain += left > 0 ? (1 - gain) * opening : (floor - gain) * closing
       outL[i] = x * gain

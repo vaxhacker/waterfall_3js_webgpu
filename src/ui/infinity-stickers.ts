@@ -1,8 +1,9 @@
+import { appTitles } from '../app-titles'
 import { html } from 'lit'
 
 // Two original die cuts for the matte faceplate.
 const ribbon = 'M51 24C38 8 28 5 19 9C7 14 6 31 18 36C30 41 40 33 51 23C61 13 71 5 82 9C95 14 94 31 82 36C73 40 63 37 51 24Z'
-export const infinitySticker = html`<svg class="logo decal" viewBox="0 0 103 49" role="img" aria-label="∞">
+export const infinitySticker = html`<svg class="logo decal" viewBox="0 0 103 49" role="img" aria-label=${appTitles.infinity}>
   <g fill="none" stroke-linejoin="round" stroke-linecap="round" transform="translate(0 1) skewX(-7)">
     <path d=${ribbon} stroke="#fff" stroke-width="16"/>
     <path d=${ribbon} stroke="#62e1e3" stroke-width="10" transform="translate(3 2)"/>

@@ -53,6 +53,9 @@ ${Array.from({ length: bandSpan / 100 + 1 }, (_, i) => html`<span aria-hidden="t
 export function swellPlot(depth: number, shape: number) {
   let path = ''
   for (let x = 0; x <= 100; x++) {
+    // One turn of the cosine puts the crest at x = 50. At x = 25 and full depth
+    // the gain ranges from 1/2 to (1/2)⁶ = 1/64 as shape rises. The crest stays at
+    // unity, so the same peak can look much narrower.
     const rise = (1 - Math.cos(x * Math.PI / 50)) / 2
     path += `${(x === 0 ? 'M' : 'L') + x} ${(28 - 25 * swellGain(rise, depth, shape)).toFixed(1)}`
   }

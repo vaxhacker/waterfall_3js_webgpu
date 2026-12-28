@@ -1,3 +1,5 @@
+import { gorgeSeasons } from './places'
+import { multnomahCues } from './multnomah-views'
 import { strandlineScenes } from './strandline-tour'
 import { scenes as rockhoundScenes } from './rockhound-tour'
 import { scenes as waterwayScenes } from './waterway-tour'
@@ -92,7 +94,7 @@ export interface Reel {
 }
 
 // Keep each tour, its gallery category and the appended preset order together.
-export const reels: Reel[] = [
+export const reelsThrough119: Reel[] = [
   { name: 'Committees of Manitoba', scenes: manitoba },
   { name: 'The Orchard Above the Storm', scenes: orchard },
   { name: 'Hotline Broward County', scenes: broward },
@@ -159,3 +161,12 @@ export const reels: Reel[] = [
   { name: 'The River Collects Rocks', scenes: rockhoundScenes },
   { name: 'Where the Tide Turns', scenes: strandlineScenes },
 ]
+
+// The seven standalone tours after the original reels keep their positions.
+// Append new reels here so both the scene list and the tour list grow at the end.
+export const laterReels: Reel[] = [
+  { name: 'Crossing Multnomah Creek', cues: multnomahCues,
+    scenes: gorgeSeasons.map(scene => ({ ...scene, exit: { mode: 'Fade', hold: 10, in: .65, out: .65 } })) },
+]
+
+export const reels: Reel[] = [...reelsThrough119, ...laterReels]

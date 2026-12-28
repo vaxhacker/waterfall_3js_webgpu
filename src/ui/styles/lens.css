@@ -606,3 +606,53 @@ button.pin {
   .mount { grid-template-columns: minmax(0,1fr) auto; }
   .mount .power { grid-column: 1 / -1; }
 }
+
+.multnomah-strip {
+  padding: 9px var(--margin) 10px;
+  font-size: var(--ui-detail);
+  background: linear-gradient(#30332f, #191c1a);
+  border-bottom: 1px solid #070908;
+}
+.multnomah-strip strong { color: var(--aqua); margin-right: 8px; }
+.multnomah-strip span { display: inline-block; color: #e2e3d9; }
+.multnomah-strip div {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 5px;
+  margin-top: 7px;
+}
+.multnomah-strip button {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 5px;
+  padding: 3px 3px 6px;
+  background: #131514;
+  color: var(--silver-ink);
+  border: 1px solid #60635c;
+  border-radius: 4px;
+  font-size: inherit;
+  white-space: normal;
+  min-width: 0;
+  height: auto;
+}
+.multnomah-strip button:is(:hover, [aria-pressed=true]) {
+  color: var(--aqua);
+  border-color: currentColor;
+}
+.multnomah-strip button:focus-visible {
+  background: #ffdc9a;
+  color: #16262b;
+}
+@media (forced-colors: active) {
+  .multnomah-strip button:focus-visible { outline: 2px solid Highlight; outline-offset: 1px; }
+}
+.multnomah-strip img { width: 100%; aspect-ratio: 16/9; object-fit: cover; }
+@container (width < 680px) {
+  .multnomah-strip button:first-child { grid-column: span 2; grid-row: span 2; }
+  .multnomah-strip div { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+}
+@container (width < 420px) {
+  .multnomah-strip div { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .multnomah-strip button:first-child { grid-column: span 3; grid-row: auto; }
+}

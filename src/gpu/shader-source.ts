@@ -51,6 +51,8 @@ function declarations(file: string) {
 export type Part =
   | 'stain'
   | 'slide'
+  | 'courses'
+  | 'regionalObjects'
   | LandPart
   | 'flooding'
   | 'drawing'
@@ -83,6 +85,12 @@ interface Feature {
 const parts: Record<Part, Feature> = {
   stain: { gates: ['stained()', 'stainedPool()'], replace: replacements('const stainedWater=false;') },
   lake: { gates: ['atLake()'], replace: replacements('fn atLake()->bool{return false;}') },
+  gorge: { gates: ['inGorge()'], replace: replacements('fn inGorge()->bool{return false;}') },
+  courses: { gates: ['twoCourses'], replace: replacements('const twoCourses=false;') },
+  regionalObjects: {
+    gates: ['hasRegionalObjects()'],
+    replace: replacements('fn hasRegionalObjects()->bool{return false;}'),
+  },
   objects: { gates: ['hasObjects()'], replace: replacements('fn hasObjects()->bool{return false;}') },
   slide: { gates: ['bySlide()'], replace: replacements('fn bySlide()->bool{return false;}') },
   // Pipeline constants can have uses outside the conditional.
@@ -174,6 +182,13 @@ function without(part: Part, item: Declaration) {
 }
 
 const twins = new WeakMap<GPUShaderModule, (...parts: Part[]) => GPUShaderModule>()
+// Omit a feature for the entire family, before indexing its entry points.
+export function omitFeature(file: string, part: Part) {
+  return declarations(file)
+    .map(item => without(part, item).text)
+    .join('')
+}
+
 /** The same shaders with a part that they were made without. */
 export const withPart = (module: GPUShaderModule, ...parts: Part[]) => twins.get(module)?.(...parts) ?? module
 

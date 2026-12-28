@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { html, nothing, type PropertyValues } from 'lit'
 import type { Parameter } from '../sim/settings'
 import { ScenePart } from './scene-part'
@@ -80,11 +81,11 @@ export class TrimWheel extends ScenePart {
       <input type="range" .min=${String(this.min)} .max=${String(this.max)} .step=${String(this.step)} .value=${String(this.value)}
         aria-label=${this.label} aria-valuetext=${this.text} aria-description=${this.hint || nothing} data-tip=${this.hint || nothing}
         @input=${(e: Event) => this.set((e.currentTarget as HTMLInputElement).valueAsNumber)}
-        @keydown=${(e: KeyboardEvent) => {
+        @keydown=${inputDispatcher.focused((e: KeyboardEvent) => {
           this.removeAttribute('data-pointer')
           if (this.param) this.hands.begin(e, this.param, this.value)
           if (e.key === 'Enter' && !e.repeat) emit(this, 'press', undefined)
-        }}
+        })}
         @wheel=${this.wheel} @touchstart=${(e: TouchEvent) => e.preventDefault()} @pointerdown=${this.start} @pointermove=${this.gesture.move} @pointerup=${this.gesture.end}
         @pointercancel=${this.gesture.cancel} @lostpointercapture=${this.gesture.cancel} />`
   }

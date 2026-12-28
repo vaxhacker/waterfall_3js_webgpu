@@ -27,6 +27,12 @@ export type Wf33Message =
   | { frame: Wf33Frame; beats?: readonly Wf33Beat[] }
   | Wf33Beat
 
+// A frame alone leaves the queue in place. An explicit empty beats array clears
+// it. Beats are consumed from the front, so a future beat would hold up an earlier
+// one queued behind it.
+// The clock is checked once per render block. In a 128-frame block a beat due on
+// frame 1 (counting from zero) starts alongside one due on frame 128, a wait of
+// 127 / 48000 ≈ 2.65 ms at 48 kHz.
 function register(
   name: string, make: typeof wf33Kernel, way: typeof wf33Way, blend: typeof wf33Blend,
   shape: typeof wf33Shape, rows: readonly number[],
