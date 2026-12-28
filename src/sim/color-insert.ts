@@ -1,5 +1,5 @@
 import { flightSource, flightReadings } from './flight-processor'
-import { color, colorFields, colorMix, colorPower, type ColorEffect } from './color-design'
+import { color, colorFields, colorMix, colorPower, type ColorEffect } from './color-catalog'
 import { colorKernel, type ColorFrame } from './color-kernel'
 import { deviceKeys, type TrackId } from './insert-design'
 import type { InsertFrame } from './insert-path'

@@ -1,5 +1,5 @@
 import { html } from 'lit'
-import { color } from '../sim/color-design'
+import { color } from '../sim/color-catalog'
 import { deviceKeys, type TrackId } from '../sim/insert-design'
 import { flightSteps } from '../sim/flight-design'
 import { LevelBank } from './level-bank'

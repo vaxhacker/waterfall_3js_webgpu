@@ -1,17 +1,15 @@
-import { flightStation } from './flight-design'
 import { defineDials } from './dials'
 
 export const color = defineDials({
-  audioFlightDrive: [6, 'Drive', 0, 24, 1, 'dB', 'Push the signal into soft saturation. In Studio, drive the folding, crushing and exciter branches.'],
+  audioFlightDrive: [6, 'Drive', 0, 24, 1, 'dB', 'Push the signal into soft saturation.'],
   audioFlightCutoff: [4600, 'Cutoff', 100, 16000, 1, 'Hz', 'Set the resonant low pass corner.'],
   audioFlightResonance: [24, 'Resonance', 0, 90, 1, '%', 'Emphasize the cutoff.'],
   audioFlightDepth: [65, 'Depth', 0, 100, 1, '%', 'Close the rhythmic gate on dark steps.'],
   audioFlightPattern: [46811, 'Pattern', 0, 65535, 1, '', 'Sixteen switches, one per sixteenth note.'],
-  audioFlightEcho: [22, 'Echo', 0, 100, 1, '%', 'Blend the stereo repeats. Original uses a dotted eighth. Studio has independent score divisions.'],
+  audioFlightEcho: [22, 'Echo', 0, 100, 1, '%', 'Add a dotted eighth echo.'],
   audioFlightFeedback: [29, 'Feedback', 0, 85, 1, '%', 'Feed the echo into the opposite ear.'],
   audioFlightMix: [65, 'Mix', 0, 100, 1, '%', 'Blend the processed signal into the input.'],
   audioFlightBypass: [0, 'Bypass', 0, 1, 1, '', 'Pass the original sound and retain settings.'],
-  ...flightStation,
   audioPrismBand1: [0, 'Sub', 0, 1200, 1, 'ms', 'Delay band 1, from bass to treble.'],
   audioPrismBand2: [35, 'Bass', 0, 1200, 1, 'ms', 'Delay band 2, from bass to treble.'],
   audioPrismBand3: [90, 'Low mid', 0, 1200, 1, 'ms', 'Delay band 3, from bass to treble.'],
@@ -42,8 +40,7 @@ export const color = defineDials({
 })
 export type ColorKey = keyof typeof color.defaults
 export const colorFields = {
-  TURBULENCE: ['audioFlightDrive', 'audioFlightCutoff', 'audioFlightResonance', 'audioFlightDepth', 'audioFlightPattern', 'audioFlightEcho', 'audioFlightFeedback', 'audioFlightMix', 'audioFlightBypass',
-    ...Object.keys(flightStation) as (keyof typeof flightStation)[]],
+  TURBULENCE: ['audioFlightDrive', 'audioFlightCutoff', 'audioFlightResonance', 'audioFlightDepth', 'audioFlightPattern', 'audioFlightEcho', 'audioFlightFeedback', 'audioFlightMix', 'audioFlightBypass'],
   Spectrum: ['audioPrismBand1', 'audioPrismBand2', 'audioPrismBand3', 'audioPrismBand4', 'audioPrismBand5', 'audioPrismBand6', 'audioPrismBand7', 'audioPrismBand8', 'audioPrismFeedback', 'audioPrismSpread', 'audioPrismMix', 'audioPrismBypass'],
   Trails: ['audioTrailTime', 'audioTrailFeedback', 'audioTrailWidth', 'audioTrailMix', 'audioTrailBypass'],
   Peak: ['audioPeakCeiling', 'audioPeakRelease', 'audioPeakBypass'],

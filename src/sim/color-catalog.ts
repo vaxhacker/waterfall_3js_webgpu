@@ -1,0 +1,16 @@
+import { color as base, colorFields as fields } from './color-design'
+import { extendDials } from './dials'
+import { flightStation } from './flight-design'
+
+export { colorNames, colorMix, colorPower, colorLabels, isColor, type ColorEffect } from './color-design'
+
+// The original catalog can be supplied by configuration. Keep the Studio
+// extension in one place, with the same shared valve fields as the other racks.
+export const color = extendDials(base, flightStation)
+export type ColorKey = keyof typeof color.defaults
+export const colorFields = {
+  ...fields,
+  TURBULENCE: [...fields.TURBULENCE, ...Object.keys(flightStation) as (keyof typeof flightStation)[]],
+} as const
+color.advice.audioFlightDrive += ' In Studio, drive the folding, crushing and exciter branches.'
+color.advice.audioFlightEcho = 'Blend the stereo repeats. Original uses a dotted eighth. Studio has independent score divisions.'
