@@ -134,7 +134,8 @@ export async function checkLauncher(root, page, apps) {
   assert.ok(await cliffs.evaluate(el => {
     const section = el.shadowRoot.querySelector('canvas')
     const ctx = section.getContext('2d')
-    return el.preview && el.shadowRoot.querySelectorAll('flow-slider').length === 9 &&
+    const seed = el.shadowRoot.querySelector('precise-value[entry]')
+    return el.preview && seed?.param === 'terrainSeed' && el.shadowRoot.querySelectorAll('flow-slider').length === 8 &&
       ctx.getImageData(section.width / 2, section.height / 2, 1, 1).data[3] === 255
   }), 'the preview shows the whole cliff section and its controls together')
   await search.fill('SunO)))')
