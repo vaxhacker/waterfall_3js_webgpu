@@ -39,6 +39,52 @@ export const slideSliders = [
   'slideBeds',
 ]
 
+// Switch between ordinary settings and paced terrain edits. Keep the
+// terrain controls in order so Rock slope enables the other seven.
+export function burstOrder(round) {
+  const quick = ['flow', 'spray', 'gravity', 'reflection', 'exposure', 'bloom', 'wind', 'sunlight']
+  return round % 2 ? [...quick, ...slideSliders] : [...slideSliders, ...quick]
+}
+
+export function checkedInput({ key, round, inputs, tunes, min, max, pressed, released }) {
+  assert.ok(released > pressed, `Lost the ${key} gesture`)
+  assert.ok(inputs.length > 8, `Too few trusted changes to ${key}`)
+  assert.equal(tunes.length, inputs.length, `Expected a tune for every change to ${key}`)
+  assert.equal(Math.min(...inputs), min, `Did not reach the minimum for ${key}`)
+  assert.equal(Math.max(...inputs), max, `Did not reach the maximum for ${key}`)
+  return { key, round, inputs, tunes, changes: inputs.length, value: tunes.at(-1) }
+}
+
+// The first matching draw must be followed by eleven more matching
+// draws. Count the edits that overlapped a later press separately.
+export function burstSummary(batch, actual, rounds) {
+  const results = batch.drags.map(checkedInput)
+  const expected = Object.fromEntries(results.map(drag => [drag.key, drag.value]))
+  const sequence = Array.from({ length: rounds }, (_, i) => burstOrder(i).map(key => [i, key])).flat()
+  assert.deepEqual(
+    results.map(drag => [drag.round, drag.key]),
+    sequence,
+    'Incomplete burst',
+  )
+  assert.deepEqual(actual, expected, 'An edit was lost')
+  assert.deepEqual(batch.seen, expected, 'Stale settings in the final draw')
+  assert.equal(batch.settled, 12)
+  assert.ok(batch.moved, 'The picture stayed frozen after the last release')
+  const elapsed = batch.released - batch.pressed
+  assert.ok(elapsed > 0 && batch.done >= batch.first && batch.first >= batch.released, 'Invalid burst timing')
+  const trustedChanges = results.reduce((n, r) => n + r.changes, 0)
+  const summary = {
+    drags: results.length,
+    trustedChanges,
+    changesPerSecond: Number(((trustedChanges * 1000) / elapsed).toFixed(2)),
+    pendingAtNextPress: batch.pendingAtNextPress,
+    catchupMs: Math.round(batch.first - batch.released),
+    gpuDoneMs: Math.round(batch.done - batch.released),
+    frameGapsMs: sampleTimes(batch.gaps),
+  }
+  return { results, summary }
+}
+
 export function dragPath(round) {
   const path = [
     0, 1, 0, 1, 0.03, 0.97, 0.31, 0.64, 0.16, 0.81, 1, 0, 0.25, 0.5, 0.75, 1, 0.75, 0.5, 0.25, 0, 1, 0, 1,
