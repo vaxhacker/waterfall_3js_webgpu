@@ -138,3 +138,50 @@ test('UNDERTOW Morph glides between programs while single edits stay responsive'
   assert.ok(Math.abs(rms(program.slice(2144, 2656)) - .5 * rms(source)) < .005)
   assert.ok(peak(program.slice(4928)) < 1e-6)
 })
+
+test('UNDERTOW keeps morph time when an unrelated dial or the Master moves', () => {
+  const start = { ...clean, audioTowGlide: 140, loudness: 1 }
+  const target = { ...start, audioTow1Level: -60, audioTow2Level: -60, audioTow3Level: -60, audioTow4Level: -60 }
+  const audio = tone(375, 1024)
+  function transition(edit) {
+    const unit = m.makeUndertow(48000, start)
+    runAudio(unit, audio)
+    unit.update(target)
+    runAudio(unit, audio)
+    // Low-pass is wide open. The resonance edit is inaudible, as is
+    // changing the drive of a clean band. Neither should end a fade.
+    if (edit) unit.update({ ...target, ...edit })
+    return runAudio(unit, tone(375, 4096), undefined, 81)
+  }
+  const expected = transition()
+  for (const patch of [{ loudness: .3 }, { audioTowRes: 67 }, { audioTow2Gain: 32 }]) {
+    const error = peak(difference(transition(patch)[0], expected[0]))
+    assert.ok(error < 1e-6, JSON.stringify({ patch, error }))
+  }
+})
+
+test('UNDERTOW recovers from invalid samples ahead of oversampling and feedback', () => {
+  const s = { ...base, audioTow2Feedback: 87, audioTow2Pitch: 240 }
+  const original = tone(375, 4096)
+  const corrupt = original.slice()
+  for (const [i, bad] of [[0, NaN], [127, -Infinity], [128, Infinity], [383, NaN]]) {
+    original[i] = 0
+    corrupt[i] = bad
+  }
+  const [l, r] = render(s, corrupt, original)
+  assert.ok(l.every(Number.isFinite) && r.every(Number.isFinite))
+  assert.deepEqual(l, r)
+  assert.ok(rms(l.slice(-512)) > .01)
+})
+
+test('UNDERTOW changes from Clean to drive without suddenly engaging the DC filter', () => {
+  const start = { ...clean, audioTowLow: 20000 }
+  const input = new Float32Array(6144).fill(.2)
+  const unit = m.makeUndertow(48000, start)
+  const [before] = runAudio(unit, input)
+  unit.update({ ...start, audioTow1Type: 1 })
+  const [after] = runAudio(unit, input)
+  const block = [before.at(-1), ...after.slice(0, 512)]
+  const jump = Math.max(...block.slice(1).map((v, i) => Math.abs(v - block[i])))
+  assert.ok(jump < .01, 'Largest step ' + jump)
+})

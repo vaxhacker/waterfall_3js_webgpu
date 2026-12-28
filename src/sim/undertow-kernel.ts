@@ -130,19 +130,37 @@ export function undertowKernel(rate: number, first: UndertowFrame, half: typeof 
   // size. Changes of waveshape run both paths through the transition.
   function ramp<T extends Record<string, number>>(initial: T) {
     const keys = Object.keys(initial) as (keyof T)[]
-    let goal = initial, remaining = 0
+    // One remaining time per coefficient. Automation, including a Master
+    // fader move, must never shorten an unrelated program transition.
+    const remaining = new Int32Array(keys.length)
+    let goal = initial, moving = 0
     const now = { ...initial }
     return {
       now,
-      set(next: T, samples: number) { goal = next; remaining = samples },
-      step() {
-        if (!remaining) return
-        const amount = Math.min(1, 16 / remaining)
+      set(next: T, samples: number) {
         for (let i = 0; i < keys.length; i++) {
           const key = keys[i]!
-          now[key] = (now[key]! + amount * (goal[key]! - now[key]!)) as T[keyof T]
+          if (next[key] === goal[key]) continue
+          if (!remaining[i]) moving++
+          remaining[i] = samples
         }
-        remaining = Math.max(0, remaining - 16)
+        goal = next
+      },
+      step() {
+        if (!moving) return
+        for (let i = 0; i < keys.length; i++) {
+          const left = remaining[i]!
+          if (!left) continue
+          const key = keys[i]!
+          if (left <= 16) {
+            now[key] = goal[key]
+            remaining[i] = 0
+            moving--
+          } else {
+            now[key] = (now[key]! + 16 / left * (goal[key]! - now[key]!)) as T[keyof T]
+            remaining[i] = left - 16
+          }
+        }
       },
     }
   }
@@ -215,7 +233,10 @@ export function undertowKernel(rate: number, first: UndertowFrame, half: typeof 
         let y = shape(type, raw)
         if (cross < 1) y += (1 - cross) * (shape(old, raw) - y)
         offset += dc * (y - offset)
-        if (type % 16 || cross < 1) y -= offset
+        // Clean is full bandwidth. Fade in the DC rejection with the
+        // distorted signal so changing curve never steps the bass level.
+        if (cross < 1) y -= offset * ((type % 16 ? cross : 0) + (old % 16 ? 1 - cross : 0))
+        else if (type % 16) y -= offset
         ring[write] = y / (1 + Math.abs(y))
         return x + v.mix * (y - x)
       }
@@ -260,7 +281,21 @@ export function undertowKernel(rate: number, first: UndertowFrame, half: typeof 
     for (const i of ids) bands[i - 1]!.set(s, !!heard[i - 1], samples)
     frame = s
   }
-  const silence = new Float32Array(span)
+  const silence = new Float32Array(span), repair = new Float32Array(span)
+  // A single non-finite input would otherwise poison both recursive
+  // filters and the feedback ring. Never write into the host's buffer.
+  function up(ear: typeof left, input: Float32Array | undefined, offset: number, count: number) {
+    if (!input) return ear.resample.up(silence, 0, count, ear.samples)
+    for (let i = 0; i < count; i++) {
+      if (Number.isFinite(input[offset + i])) continue
+      for (let j = 0; j < count; j++) {
+        const value = input[offset + j]!
+        repair[j] = Number.isFinite(value) ? value : 0
+      }
+      return ear.resample.up(repair, 0, count, ear.samples)
+    }
+    ear.resample.up(input, offset, count, ear.samples)
+  }
   function process(_t: number, inL: Float32Array | undefined, inR: Float32Array | undefined,
     outL: Float32Array, outR: Float32Array) {
     const n = outL.length, rightInput = inR ?? inL
@@ -275,8 +310,8 @@ export function undertowKernel(rate: number, first: UndertowFrame, half: typeof 
     const link = frame.audioTowLink >= .5
     for (let offset = 0; offset < n; offset += span) {
       const count = Math.min(span, n - offset)
-      left.resample.up(inL ?? silence, inL ? offset : 0, count, left.samples)
-      right.resample.up(rightInput ?? silence, rightInput ? offset : 0, count, right.samples)
+      up(left, inL, offset, count)
+      up(right, rightInput, offset, count)
       for (let i = 0; i < 2 * count; i++) {
         if (sub === 0) {
           global.step()
