@@ -601,9 +601,6 @@ export function createStudio(
     }
     set(brightness.gain, cutoff * s.audioSwell * 0.006)
     // Falls that boil away in mid-air land softly or not at all. Music keeps its level.
-    // Treat the landed fraction as a power ratio and convert it to an amplitude
-    // multiplier once. A quarter reaching the pool halves the gain of both the
-    // synthesized splash and the field recording.
     const landing = Math.sqrt(landedShare(s))
     parts.run('Falls', () => cascade.update(s, intensity, landing))
     parts.run('Field', () => waterPlayer.update(s, area))

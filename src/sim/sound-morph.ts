@@ -637,10 +637,9 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     // Only commit a new level once a port can take it. Between skips
     // a second fader gesture still needs to attenuate the old drive.
     if (going?.brief) this.takeOver(going)
-    // from and to identify the two sounds throughout the transition. entered
-    // tracks which simulation the renderer has promoted. In A/B both stay live, so
-    // after the picture switches sides the first deck still needs the opposite
-    // stage.
+    // In A/B both decks keep playing. The labels from and to stay with the
+    // original decks even after the incoming stage becomes the active one.
+    // The two sample calls therefore use opposite values of entered.
     const live = going && !going.late && (!going.entered || going.kind === 'ab')
     const first = live ? this.sample?.(going.from, going.entered, true) : undefined
     const second = going && (!going.brief || going.late)

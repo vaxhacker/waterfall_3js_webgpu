@@ -1976,10 +1976,6 @@ export class Lab {
       this.heard = undefined
       if (this.audio.enabled) {
         const { audio, crossfader, camera: { radius, dive }, chain: { area }, sim: { time, forge } } = this
-        // Capture the pose and scene time that belong to this sound. During a scene
-        // change tendSound can call this closure again after the live camera and
-        // simulation have moved on. The audio engine schedules samples on its own
-        // context clock.
         const play = (paused: boolean, settings: Settings, waiting?: boolean) => {
           // A fault in the sound does not stop the picture, nor the next try.
           try {

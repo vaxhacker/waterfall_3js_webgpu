@@ -63,9 +63,8 @@ export function createVoiceRack(
 
   function update(s: SoundScene, sceneTime: number) {
     if (closed) return
-    // Rewinding the scene invalidates the last strike edge. The half-second
-    // retirement window uses audio time, so halving scene speed leaves the same
-    // 24000-frame grace period at 48 kHz.
+    // The retirement timer uses the audio clock. Its half-second grace period
+    // lasts 24,000 frames at 48 kHz, independent of the display frame rate.
     const reset = paused || sceneTime < lastTime
     lastTime = sceneTime
     paused = false
