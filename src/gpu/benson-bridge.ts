@@ -28,26 +28,30 @@ export const bridgeParts = {
   /** The paths continue beyond the pillars to meet the uneven ground. */
   ends: [-0.81, 1.14],
   /** How thick the arch is in its middle and where the opening ends. */
-  ring: [0.014, 0.033],
+  ring: [0.019, 0.03],
   /** The small arches: posts this far apart, the first beside the crown. */
-  posts: { first: 0.2025, apart: 0.0855, wide: 0.0105, count: 4, wall: 0.014 },
-  rail: { height: 3.5 * bridgeFoot, middle: 0.066, half: 5 * bridgeFoot / 24, cap: 0.0105 },
-  pillars: { at: [-0.568, -0.194, 0.194, 0.568], half: 0.012, over: 0.011 },
+  posts: { first: 0.194, apart: 0.088, wide: 0.012, count: 4, wall: 0.016 },
+  rail: { height: 3.5 * bridgeFoot, middle: 0.068, half: 5 * bridgeFoot / 24, cap: 0.009 },
+  pillars: { at: [-0.568, -0.194, 0.194, 0.568], half: 0.012, over: 0.014 },
   /** Middle and right bay. The left mirrors the right. */
   bays: [[-0.182, 0.182, 16], [0.206, 0.556, 15]],
   /** Top of a square plinth, the two round collars, and the centre of the little arch. */
-  open: { plinth: 0.005, lower: 0.006, upper: 0.053, to: 0.064 },
+  open: { plinth: 0.0038, lower: 0.0055, upper: 0.0545, to: 0.0655 },
 } as const
 /** Per rail, the balusters plus two pitches, a fascia and the underside of
  * the beveled cap. None where a city or a machine has taken the gorge away. */
-export const railVertices = (s: Settings) => gorgeLand(s) ? 2 * 5 * 6 : 0
+export const railVertices = (s: Settings) => gorgeLand(s) && s.bridgeModel !== 'None' ? 2 * 5 * 6 : 0
 
 /** How bright a face below the deck still is. Under it the sky is out of sight. */
 const under = (y: number) => 0.58 + 0.42 * Math.min(1, Math.max(0, -y - bridgeParts.slab) / 0.035)
 
 export function bensonBridge(s: Settings, tri: Triangle, light = false) {
+  if (!railVertices(s)) return
   const { middle, depth, length, crown, spring, open, half } = gorgeBridgePlace(s)
-  const { slab, ends, ring, posts, rail, pillars, bays, open: slit } = bridgeParts
+  const { slab, ends, ring, posts: standard, rail, pillars, bays, open: slit } = bridgeParts
+  // Preserve both abutments as the number of openings changes.
+  const count = Math.round(s.bridgeBays)
+  const posts = { ...standard, count, apart: standard.apart * standard.count / count }
   const at = (x: number, y: number, z: number): Point => [middle.x + x, middle.y + y, middle.z + z]
   function quad(a: Point, b: Point, c: Point, d: Point, normal: Point, shade: number | readonly [number, number, number, number], material = concrete) {
     const [i, j, k, l] = typeof shade === 'number' ? [shade, shade, shade, shade] : shade
@@ -68,7 +72,7 @@ export function bensonBridge(s: Settings, tri: Triangle, light = false) {
   // ---- The arch
   const top = crown - middle.y, rise = crown - spring
   const inner = (x: number) => top - rise * (x / open) ** 2, lean = (x: number) => (-2 * rise * x) / open ** 2
-  const outer = (x: number) => inner(x) + (ring[0] + (ring[1] - ring[0]) * Math.min(1.3, (x / open) ** 2)) * Math.hypot(1, lean(x))
+  const outer = (x: number) => inner(x) + s.bridgeRing / 100 * (ring[0] + (ring[1] - ring[0]) * Math.min(1.3, (x / open) ** 2)) * Math.hypot(1, lean(x))
   // A short return beyond each anchor hides the join with the jagged rock.
   const face = depth / 2 - 0.008, foot = half + 0.068, steps = light ? 20 : 64
   const station = (i: number) => i < 0 ? -foot : i > steps ? foot : half * ((2 * i) / steps - 1)

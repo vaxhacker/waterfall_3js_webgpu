@@ -154,6 +154,11 @@ export const earlierScenes: Readonly<Record<string, Partial<Settings>>> = {
   },
   // Through 1.18 both falls came down one cliff of square columns.
   'Multnomah Falls': {
+    mossCover: 1, mossScale: 1, mossHue: 90, mossPile: 0.65, textureScale: 1, wetness: 89, lichen: 0,
+    realCoarsen: 0, realGaps: 0, realClumps: 0,
+    tintStoneHue: 28, tintStoneSaturation: 35, tintStoneLightness: 54, tintStoneAmount: 0,
+    zoneStoneSaturation: 0, zoneStoneBrightness: 0, zonePlantsSaturation: 0, zonePlantsBrightness: 0, zonePoolBrightness: 0,
+    surfaceColor: 1, surfaceContrast: 1, surfaceFinish: 0, keyHue: 34, relief: 1, microDetail: 1,
     realPlume: 0, realVeil: 0, contrast: 1.03,
     impactMist: 32, mistRise: 0.85, mistLife: 1.8, frameRadius: 12.5, frameYaw: 6, framePitch: 1.8, frameX: -0.45, frameY: 2.94, frameZ: -1.48,
     horizonHeight: 1.62, crestClarity: 0.78, realLight: 0, realAir: 1, realHeight: 6.4, realPace: 0, waterfallShape: 'Multnomah', fallFlare: 1.23,

@@ -85,7 +85,14 @@ fn gorgeSeason(cut:vec3i)->vec3i{
 }
 fn gorgeGap(kind:i32,shade:f32,tri:vec3f,across:vec2f)->bool{
   if(kind!=1){return false;}
-  let cut=gorgeSeason(gorgeCut(shade));
+  let leaf=gorgeCut(shade);
+  // Use the spray's fixed pattern, so thinning has the same silhouette in
+  // motion, shadow and reflection. Trees and ferns retain their canopy.
+  if(leaf.x==3||leaf.x==4){
+    let amount=select(g.forest.x,g.forest.y,leaf.x==4);
+    if((f32(leaf.z)+.5)/16.>amount){return true;}
+  }
+  let cut=gorgeSeason(leaf);
   return cut.x==7||gorgeSpray(tri,cut,length(across)*g.sampling.x).x<0.;
 }
 fn gorgePlant(p:vec3f,kind:i32,shade:f32,tri:vec3f,n:vec3f,fine:f32,broad:f32)->vec3f{

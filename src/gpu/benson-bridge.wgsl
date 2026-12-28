@@ -8,9 +8,9 @@ const BRIDGE_SLAB=.016;
 const BRIDGE_RAILS=vec2f(-.568,.568); // between the two end pillars
 // Of the rail: its height, its middle across the deck, half of a baluster and
 // half of the cap.
-const RAIL=vec4f(.07807692,.066,.00464744,.0105);
+const RAIL=vec4f(.07807692,.068,.00464744,.009);
 // Square foot, lower and upper collars and crown of the elliptical opening.
-const RAIL_OPEN=vec4f(.005,.006,.053,.064);
+const RAIL_OPEN=vec4f(.0038,.0055,.0545,.0655);
 
 struct BridgeStone { base:vec3f, normal:vec3f, rough:f32, snow:f32 }
 

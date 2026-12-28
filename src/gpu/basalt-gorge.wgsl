@@ -116,7 +116,10 @@ fn gorgeLow(p:vec3f,face:vec3f,s:GorgeGrain,tone:f32,dark:f32,wet:f32)->vec4f{
   let gloom=mix(.62,1.,smoothstep(.2,1.6,abs(gorgeAside(p)))*smoothstep(-.4,1.4,p.y));
   base*=gloom;
   let crust=smoothstep(0.,.09,.25*s.mid.y+.4*s.fine.z+.35*s.tiny.y-.67+.19*dry);
-  base=mix(base,vec3f(.25,.24,.225)*(.5+s.tiny.x),crust);
+  // Pale colonies follow the shared Lichen control. A wet face retains
+  // exposed mineral grain even with the living crust turned off.
+  let pale=mix(vec3f(.105,.098,.091),vec3f(.25,.24,.225),sat(g.lichens.x));
+  base=mix(base,pale*(.68+.64*s.tiny.x),crust*mix(.24,1.,sat(g.lichens.x)));
   // Moss from green to olive, dead stems over it, and needles.
   let live=mix(vec3f(.115,.13,.022),vec3f(.135,.108,.032),smoothstep(.42,.58,.6*s.mid.z+.4*s.fine.z)*(1.-wet));
   var growth=gorgeTint(vec3f(.017,.021,.005),live,.3*s.broad.y+.35*s.mid.y+.35*s.fine.y);

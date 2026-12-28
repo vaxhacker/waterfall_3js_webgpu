@@ -50,6 +50,7 @@ import './pour'
 import './preset-picker'
 import './rock-formation-controls'
 import { iceFrontBank } from './ice-front'
+import { gorgeBank } from './basalt-gorge'
 import { lakeCliffBank } from './lake-cliff'
 import './pressure'
 import './river'
@@ -190,6 +191,7 @@ export class SceneFolder extends SettingsPanel {
       { title: 'Growth & vines', body: (p) => p.bank(growthBank, html`<branch-score slot="branch-score" .settings=${p.base ?? p.settings}></branch-score>`) },
       { title: 'Power station', body: (p) => p.bank(stationControlsFor(p.settings)) },
       { title: 'Rock formations', body: (p) => html`<rock-formation-controls .settings=${p.settings} .pins=${p.pins}></rock-formation-controls>` },
+      { title: 'Basalt gorge', body: (p) => p.bank(gorgeBank) },
       { title: 'Lake cliff', body: (p) => p.bank(lakeCliffBank) },
       { title: 'Evergreen trees', body: (p) => p.bank(pineBank) },
       { title: 'Palm trees', body: (p) => p.bank(palmBank) },

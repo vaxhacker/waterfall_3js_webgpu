@@ -215,3 +215,24 @@ test('the browser compiles the concrete and the rail', { skip: !process.env.CASC
   assert.ok(Object.keys(sizes).some((label) => label.startsWith('Rail')) && Object.keys(sizes).length > 1)
   device.destroy()
 })
+
+test('the crossing works on a second landscape and can be removed with its shadow', () => {
+  const here = { ...m.preset(0), region: 'Basalt gorge' }
+  const bare = { ...here, bridgeModel: 'None' }
+  assert.equal(m.railVertices(bare), 0)
+  m.bensonBridge(bare, () => assert.fail('unexpected stone or shadow'))
+  assert.equal(m.railVertices(here), 60)
+  for (const bridgeBays of [2, 3, 4, 5, 6]) for (const bridgeRing of [70, 125]) for (const bridgeRise of [75, 125]) {
+    const model = { ...here, bridgeBays, bridgeRing, bridgeRise }
+    const { spring, crown } = m.gorgeBridgePlace(model)
+    assert.ok(Math.abs(crown - spring - .141 * bridgeRise / 100) < 1e-9)
+    let drawn = 0
+    m.bensonBridge(model, (a, b, c) => {
+      const u = b.map((v, i) => v - a[i]), w = c.map((v, i) => v - a[i])
+      const area = Math.hypot(...u.map((v, i) => v * w[(i + 1) % 3] - w[i] * u[(i + 1) % 3]))
+      assert.ok(area > 1e-12, JSON.stringify({ bridgeBays, bridgeRing, bridgeRise, a, b, c }))
+      drawn++
+    })
+    assert.ok(drawn > 1500)
+  }
+})

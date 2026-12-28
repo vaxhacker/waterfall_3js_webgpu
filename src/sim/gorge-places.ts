@@ -45,12 +45,12 @@ export interface TreePlace extends Spot {
  * a 52 by 7 ft deck. HAER OR-36-I, p. 11 gives the 45 ft barrel arch. */
 export const bridgeFoot = 1.16 / 52
 
-function bridgePlace(form: GorgeForm): BridgePlace {
+function bridgePlace(form: GorgeForm, rise: number): BridgePlace {
   const z = 2.15, x = -0.67 + leaning(z), length = 52 * bridgeFoot
   const end = (side: number): Spot => ({ x: x + side * length / 2, y: form.top(x + side * length / 2, z), z })
   // From below the deck-to-crown depth projects to about 57% of the rail
   // height in the May 2015 Forest Service view. The spring meets the rock.
-  return { middle: { x, y: 2.42, z }, length, depth: 7 * bridgeFoot, crown: 2.375, spring: 2.245, open: 0.44, half: 45 * bridgeFoot / 2, ends: [end(-1), end(1)] }
+  return { middle: { x, y: 2.42, z }, length, depth: 7 * bridgeFoot, crown: 2.375, spring: 2.375 - 0.141 * rise / 100, open: 0.45, half: 45 * bridgeFoot / 2, ends: [end(-1), end(1)] }
 }
 
 /** The trees that make the picture, in places of the layout.
@@ -155,7 +155,7 @@ export function gorgeSites(s: Settings) {
   }
 }
 
-export const gorgeBridgePlace = (s: Settings) => bridgePlace(gorgeForm(s))
+export const gorgeBridgePlace = (s: Settings) => bridgePlace(gorgeForm(s), s.bridgeRise)
 
 /** How wet the falls keep the high wall, from 0 to 1, by the x of the layout. */
 export function wetByUpperFall(x: number, y: number) {

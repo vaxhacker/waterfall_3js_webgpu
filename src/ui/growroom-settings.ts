@@ -17,6 +17,7 @@ export const replants = (patch: Partial<Settings>) => 'hempForm' in patch || 'pl
 // mounted while automation moves the clusters through zero.
 export function detailGate(key: Field, s: Settings) {
   const land = lakeLand(s) ? 'A lake cliff' : gorgeLand(s) ? 'The Basalt gorge' : undefined
+  if (gorgeLand(s) && (key === 'shrubs' || key === 'grass')) return undefined
   if (land && [...canopy, ...details, 'shrubs', 'grass', 'plantVariation'].includes(key))
     return { focus: key, hint: `${land} has no bank for these plants. Choose another landscape to grow them.` } as const
   if (s.hempForm === 'Classic fans' && details.some(item => item === key))

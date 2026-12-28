@@ -267,6 +267,9 @@ export async function checkLens(page) {
       assert.equal(await shot.getAttribute('aria-pressed'), 'true')
       assert.deepEqual([await read('flow'), await read('mist')], [9.5, 22])
     }
+    await view.evaluate(el => { el.settings = { ...el.settings, bridgeModel: 'None' } })
+    await host.locator('.multnomah-strip button').nth(4).waitFor({ state: 'detached' })
+    assert.deepEqual((await shots.allTextContents()).map(text => text.trim()), ['Overlook', 'Upper fall', 'Wet stone', 'Lower pool'])
     await checkLayout(host, { region: 'Basalt gorge' })
     await view.evaluate(el => { el.watchVideo = undefined })
     await host.getByText('Scene preview unavailable').waitFor()

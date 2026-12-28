@@ -8,6 +8,10 @@ const { outputFiles } = await build({
   stdin: {
     contents: `
       export { prepare } from './src/gpu/preparation'
+      export { fieldKey, bedKey } from './src/gpu/field'
+      export { gorgeBank } from './src/ui/basalt-gorge'
+      export { settingLocations } from './src/ui/setting-locations'
+      export { assignable } from './src/sim/destinations'
       export { pipelinePlan } from './src/gpu/pipelines'
       export { courseFiles } from './src/gpu/gorge-water'
       export { gorgeForm, gorgeSlab, landingZ, leaning, lowerDrop, lowerLipZ, upperLevel } from './src/sim/basalt-gorge'
@@ -253,6 +257,11 @@ test('the new scene, old edited links and saved close-ups keep their respective 
   assert.equal(i, 86)
   const old = m.restorePatch(i, { mist: 46 }, assert.fail)
   assert.deepEqual([old.region, old.waterfallShape, old.fov, old.mist], ['Cedar ravine', 'Multnomah', 38, 46])
+  assert.deepEqual([old.lichen, old.realCoarsen, old.realGaps, old.realClumps], [0, 0, 0, 0])
+  assert.deepEqual([old.textureScale, old.wetness, old.mossCover, old.mossScale, old.mossHue, old.mossPile], [1, 89, 1, 1, 90, .65])
+  assert.deepEqual([old.tintStoneHue, old.tintStoneSaturation, old.tintStoneLightness, old.tintStoneAmount], [28, 35, 54, 0])
+  assert.deepEqual([old.surfaceColor, old.surfaceContrast, old.surfaceFinish, old.keyHue, old.relief, old.microDetail], [1, 1, 0, 34, 1, 1])
+  assert.deepEqual([old.zoneStoneSaturation, old.zoneStoneBrightness, old.zonePlantsSaturation, old.zonePlantsBrightness, old.zonePoolBrightness], [0, 0, 0, 0, 0])
   for (const { patch } of Object.values(m.multnomahViews)) {
     const edited = { ...scene, weather: 'Rain', mist: 51, flow: 6.7, ...patch }
     assert.equal(edited.weather, 'Rain')
@@ -273,4 +282,30 @@ test('Crossing Multnomah Creek follows the upper water to the bridge and ends in
   assert.ok(stops[4].frameRadius < 1)
   assert.ok(stops[6].frameY < stops[2].frameY)
   assert.ok(stops.at(-1).frost > 0)
+})
+
+test('any landscape can choose a Basalt gorge recipe and save its own crossing', () => {
+  const base = m.preset(0)
+  const { fields, recipes } = m.gorgeBank
+  assert.deepEqual(fields, m.settingLocations['World › Basalt gorge'].split(' '))
+  for (const key of fields) if (key !== 'bridgeModel') assert.equal(m.assignable(key), false, key)
+  for (const { patch } of recipes) {
+    const next = { ...base, ...m.gorgeBank.base, ...patch }
+    assert.equal(next.region, 'Basalt gorge')
+    assert.deepEqual(m.validateSettings(next), next)
+    assert.deepEqual(m.restorePatch(0, m.presetPatch(0, next), assert.fail), next)
+    assert.equal(m.fieldKey({ ...next, region: base.region }), m.fieldKey(base))
+  }
+})
+
+test('the ground follows the bridge, while thinning plants leaves the bed alone', () => {
+  for (const change of [{ bridgeModel: 'None' }, { bridgeRing: 80 }, { bridgeRise: 115 }, { bridgeBays: 3 }]) {
+    assert.notEqual(m.fieldKey({ ...scene, ...change }), m.fieldKey(scene))
+  }
+  const bare = { ...scene, bridgeModel: 'None' }
+  assert.equal(m.fieldKey(bare), m.fieldKey({ ...bare, bridgeRise: 119 }))
+  for (const change of [{ ledgeCover: 0 }, { ledgeScale: 1.1 }]) {
+    assert.notEqual(m.fieldKey({ ...scene, ...change }), m.fieldKey(scene))
+    assert.equal(m.bedKey({ ...scene, ...change }), m.bedKey(scene))
+  }
 })

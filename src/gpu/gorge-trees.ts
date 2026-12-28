@@ -272,10 +272,14 @@ function cover({ tuft }: Planter, at: Point, normal: Point, half: number, tone: 
 /** Ferns, shrubs and grass in a tangle over the shoulders and the lower walls, and some on the ledges of the high wall. */
 function undergrowth(plant: Planter, s: Settings, ground: Float32Array, detail: Detail) {
   const seed = Math.round(s.terrainSeed) % 997 + 11, patch = (x: number, y: number, id: number) => rockNoise(x + 17.3 * id, y + 61 * id, seed)
+  if (!s.ledgeCover) return
+  const reach = s.ledgeScale
   const { under } = detail, fewer = (n: number) => max(3, Math.round(n * (0.4 + 0.6 * under))), larger = 1 / sqrt(mix(0.5, 1, under))
   onRock(ground, (spot, normal, part, wet, key) => {
     const r = dice(((key ^ Math.imul(seed, 0x9e3779b1)) >>> 0) / 4294967296), rank = r(), low = r()
     if (min(rank / 0.4, low / 0.9) > under) return
+    // Thin whole clumps by site. Keep the random sequence of each survivor.
+    if (s.ledgeCover < 100 && (Math.imul(key ^ seed, 0x85ebca6b) >>> 0) / 4294967296 >= s.ledgeCover / 100) return
     // Off the grid by up to half a step along the rock, or they would stand in rows.
     const [nx, ny, nz] = normal, turn = sqrt(nx * nx + nz * nz) || 1, ax = nz / turn, az = -nx / turn, a = pitch * (r() - 0.5), b = pitch * (r() - 0.5)
     const x = spot[0] + ax * a + ny * az * b, y = spot[1] + (nz * ax - nx * az) * b, z = spot[2] + az * a - ny * ax * b, own = x - leaning(z), steep = 1 - ny
@@ -295,8 +299,8 @@ function undergrowth(plant: Planter, s: Settings, ground: Float32Array, detail: 
       const chance = under * (0.5 * ledge + 0.1 * damp + 0.02) * (z < -3.6 ? 0.25 : 1)
       if (rank > chance || abs(own + 0.72) < 0.34 + 0.12 * (6.5 - y) || rank > chance * smooth(0.35, 0.6, drift())) return
       const tone = toned()
-      if (kind < 0.7) shrub(plant, at, normal, 0.035 + 0.055 * r() ** 2, tone, r, fewer(6), 'shrub')
-      else grass(plant, at, normal, 0.07, tone, r, 3)
+      if (kind < 0.7) shrub(plant, at, normal, reach * (0.035 + 0.055 * r() ** 2), tone, r, fewer(6), 'shrub')
+      else grass(plant, at, normal, reach * 0.07, tone, r, 3)
       return
     }
     if (y > 2.29 && approach(x, z) > 0.3) return
@@ -305,7 +309,7 @@ function undergrowth(plant: Planter, s: Settings, ground: Float32Array, detail: 
     const far = smooth(2, 4.6, abs(own + 0.7)), behind = smooth(1.3, -0.6, z), hidden = (1 - 0.72 * far) * (1 - 0.6 * behind)
     const upper = smooth(1, 1.5, y), dry = 1 - 0.55 * wet * (1 - upper)
     if (low > under * 0.88 * mix(0.6, 1, upper) * dry * hidden && rank > under * 0.25 * dry * hidden) return
-    const thick = smooth(0.36, 0.6, drift() + 0.14 * upper), scale = larger * (1 + 0.55 * far) * (1 + 0.3 * behind)
+    const thick = smooth(0.36, 0.6, drift() + 0.14 * upper), scale = reach * larger * (1 + 0.55 * far) * (1 + 0.3 * behind)
     if (low < under * mix(0.1, 0.88, thick) * mix(0.6, 1, upper) * dry * hidden) cover(plant, at, normal, scale * (0.032 + 0.02 * r()), toned(), r)
     if (rank > under * (0.04 + 0.15 * thick + 0.06 * upper) * mix(1, 0.5, smooth(0.75, 1, steep) * (1 - upper)) * dry * hidden) return
     // Shrubs hold the drier ground above, ferns the damp and shaded rock.

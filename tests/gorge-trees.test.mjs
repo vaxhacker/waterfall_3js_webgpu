@@ -136,6 +136,7 @@ test('palms, poppies and mushrooms find the ground of the gorge', () => {
 test('plants that need a bank rest, and say so', () => {
   assert.match(m.detailGate('hemp', scene).hint, /Basalt gorge/)
   assert.equal(m.detailGate('foreground', scene), undefined)
+  for (const key of ['grass', 'shrubs']) assert.equal(m.detailGate(key, scene), undefined)
 })
 
 test('the shader of the trees stays in its room, and only the gorge asks for it', async () => {

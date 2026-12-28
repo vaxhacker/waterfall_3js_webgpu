@@ -23,7 +23,8 @@ import { relicTerrain } from '../sim/relics'
 import { slides, slideSettles } from '../sim/rock-slide'
 import { forgePit } from '../sim/forge'
 import { waterfrontTerrain } from '../sim/waterfront'
-import { hasGorge } from '../sim/basalt-gorge'
+import { bridgeKeys, ledgeKeys } from '../sim/gorge-settings'
+import { gorgeLand, hasGorge } from '../sim/basalt-gorge'
 import { hasLakeCliff, lakeCliffTerrain } from '../sim/lake-cliff'
 import { slideShape } from '../sim/rock-slide'
 import { cliffKey } from './lake-cliff'
@@ -73,6 +74,10 @@ export const fieldKey = (s: Settings) => {
     s.depth,
     s.opening,
     s.bankStart,
+    ...(gorgeLand(s) ? [s.bridgeModel,
+      ...(s.bridgeModel === 'None' ? [] : bridgeKeys.map(key => s[key])),
+      ...(s.foliage ? ledgeKeys.map(key => s[key]) : []),
+    ] : []),
     ...(hasLakeCliff(s) ? [...cliffKey(s), s.foliage ? s.cliffTrees : 0, ...lakeCliffTerrain.map((key) => s[key]), slideShape(s)] : []),
     ...(frontLand(s) ? ['ice front'] : []),
   ].join('/')

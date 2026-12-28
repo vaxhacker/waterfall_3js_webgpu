@@ -21,7 +21,7 @@ import { LensRing, type Ring } from './lens-ring'
 import { displayValue } from './parameter-help'
 import { VisibleMeter } from './visible-meter'
 import styles from './styles/lens.css'
-import { hasGorge } from '../sim/basalt-gorge'
+import { gorgeLand } from '../sim/basalt-gorge'
 import { multnomahViews } from '../sim/multnomah-views'
 import { matchesRecipe } from './recipes'
 import overlookPhoto from './samples/multnomah-overlook.webp'
@@ -285,13 +285,15 @@ export class LensControls extends InstrumentPanel {
     </section>`
   }
 
-  private multnomahStrip() {
-    if (!hasGorge(this.settings)) return nothing
-    return html`<section class="multnomah-strip" aria-label="Multnomah Falls cameras">
-      <strong>Multnomah Falls</strong>
+  private gorgeCameras() {
+    if (!gorgeLand(this.settings)) return nothing
+    const crossing = this.settings.bridgeModel !== 'None'
+    const cameras = Object.entries(multnomahViews).filter(([id]) => crossing || !['arch', 'deck', 'rail'].includes(id))
+    return html`<section class="multnomah-strip" aria-label="Basalt gorge cameras">
+      <strong>Basalt gorge</strong>
       <span>Choose a camera · keeps the water and weather</span>
       <div>
-        ${Object.entries(multnomahViews).map(([id, { label, hint, patch }]) => html`
+        ${cameras.map(([id, { label, hint, patch }]) => html`
           <button type="button" data-tip=${hint} aria-description=${hint}
             aria-pressed=${matchesRecipe(this.settings, patch)}
             @click=${() => this.tune({ ...patch })}>
@@ -328,7 +330,7 @@ export class LensControls extends InstrumentPanel {
         <preset-picker .scene=${this.scene} instant compact .bank=${appBanks.lens} .settings=${this.settings} subject="Aperture"></preset-picker>
         <preset-picker .scene=${this.scene} instant compact .recipes=${macroKit} .settings=${this.settings} subject="Macro lens"></preset-picker>
       </header>
-      ${this.multnomahStrip()}
+      ${this.gorgeCameras()}
       ${this.accessories(s)}
       <div class="bench">
         <lens-optics .mm=${mm} .sensor=${s.sensor} .focusPlane=${this.lastDistance} .view=${angleOfView(s)}

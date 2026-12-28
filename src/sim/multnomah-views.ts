@@ -17,13 +17,13 @@ function view(label: string, hint: string, frameRadius: number, frameYaw: number
 }
 
 export const multnomahViews = {
-  overlook: view('Overlook', 'Take in both falls and the bridge from across the lower pool.', 12.75, 2.23, -7.9, -.57, 2.54, -.9, 31),
+  overlook: view('Overlook', 'Take in both falls from across the lower pool.', 12.75, 2.23, -7.9, -.57, 2.54, -.9, 31),
   upper: view('Upper fall', 'Follow the threads of white water as they strike the basalt.', 4, 10, -9, -.66, 4.23, -3, 34),
-  arch: view('Benson Bridge', 'Look up through the small arches beneath the deck.', 1.65, -3, -10, -.46, 2.34, 2.15, 31),
+  arch: view('Benson Bridge', 'Look up through the small arches beneath the deck.', 1.8, 5, -6, -.46, 2.34, 2.15, 29),
   deck: view('On the deck', 'Stand on the crossing with a view along both rails.', .74, 90, 5, -.74, 2.45, 2.15, 52),
-  rail: view('Railing', 'Inspect the round concrete balusters and the surface of the parapet.', .5, 39, 6, -.276, 2.46, 2.23, 15),
-  moss: view('Wet stone', 'Look for moss at the boundary between damp and dry rock.', 1.66, 18, 12, -.32, 4.66, -2.92, 26),
-  pool: view('Lower pool', 'Watch the short fall fan out and throw spray into the pool.', 5, 3, -6, -.46, 1.1, 2.15, 36),
+  rail: view('Railing', 'Inspect the round concrete balusters and the surface of the parapet.', .5, 23, 4, -.395, 2.46, 2.23, 15),
+  moss: view('Wet stone', 'Look for moss at the boundary between damp and dry rock.', 1.43, -14, 6, -1.14, 4.68, -3.14, 32),
+  pool: view('Lower pool', 'Watch the short fall fan out and throw spray into the pool.', 4.1, -23, -6, -.48, 1.19, 2.15, 41),
 }
 
 const cut = { mode: 'Cut', hold: 7, in: 0, out: 0 } as const

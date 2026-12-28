@@ -6,10 +6,10 @@ Each quadrant repeats independently. The 1024 × 1024 WebP stores sRGB color. It
 
 | Tile origin, px | Subject | Mean decoded RGB, 0–255 | Luma mean ± SD |
 | --- | --- | --- | --- |
-| 0, 0 | Fractured cliff beside the upper fall | 122, 111, 101 | 112 ± 30 |
-| 512, 0 | Moss tips and stems | 98, 113, 50 | 105 ± 32 |
-| 0, 512 | Benson Bridge concrete | 178, 173, 164 | 173 ± 16 |
-| 512, 512 | Wet rock and vegetation above the lower pool | 84, 87, 75 | 86 ± 36 |
+| 0, 0 | Fractured cliff beside the upper fall | 107, 108, 108 | 107 ± 22 |
+| 512, 0 | Moss tips and stems | 103, 118, 69 | 111 ± 35 |
+| 0, 512 | Benson Bridge concrete | 167, 161, 147 | 161 ± 19 |
+| 512, 512 | Wet rock and vegetation above the lower pool | 94, 103, 97 | 101 ± 26 |
 
 ## Photo records
 
@@ -41,17 +41,17 @@ Rectangles use zero-based `x,y width×height` from the upper left of the cited r
 | D | `203,1140 750×302` · `1040,1120 340×214` · `2420,812 486×375` | Two samples to the left of the plunge and one to the right. Keep their orientation. |
 | E | `1229,2570 102×346` | Near end post. |
 | E | `1580,2907 144×94` · `2210,2950 128×126` · `1890,3184 240×98` · `1716,2686 126×123` | Four deck and threshold samples. |
-| F | `18,42 538×718` | Blue-green tufts. |
-| G | `172,276 390×600` | Yellow-green shoots. |
+| F | `18,42 538×718` | Blue-green tufts, resized to 215×287. |
+| G | `172,276 390×600` | Yellow-green shoots, resized to 156×240. |
 
 ## From crops to repeating tiles
 
 1. Reduce lighting gradients in each crop using a 23 px radius neighborhood. Retain some broad variation, boost fine contrast against the 3×3 mean and soften the strongest highlights and shadows. Recenter the colors to suit the scene lighting.
 2. Quilt each tile on an 8×8 grid. Score 360 candidate 86×86 px patches per position using RGB error across 22 px overlaps and a penalty for repeating a nearby source patch. Find a low-error path across each overlap and feather across four pixels. Include the opposite edge in the final row and column. Allow horizontal flips for the cliff and fascia, both axes for deck and post, and rotations and flips for moss.
-3. Build the bridge from two independently quilted layers. Use 81% tinted survey grain from E and 19% fascia from B and C. Add 5% of the fascia's chroma difference from gray to preserve some mineral streaks. The result represents weathering across several years.
+3. Build the bridge from two independently quilted layers. Use 67% tinted survey grain from E and 33% fascia from B and C. Add 11% of the fascia's chroma difference from gray to preserve some mineral streaks. The result represents weathering across several years.
 4. Wrap each finished tile before packing. Use offsets (94,177), (133,476), (117,101) and (477,41) in reading order. Encode WebP at quality 92, method 6. Keep filtering inside each quadrant when sampling a mip level.
 
-For a seam check, decode the WebP and compare the mean absolute luma change across the two wrap boundaries against adjacent interior pixels along the same axis. Luma uses weights (0.2126, 0.7152, 0.0722) in encoded RGB. Across all eight boundaries the ratios ranged from 0.90 to 1.04. A half-tile roll brings both joins into the center for visual inspection.
+For a seam check, decode the WebP and compare the mean absolute luma change across the two wrap boundaries against adjacent interior pixels along the same axis. Luma uses weights (0.2126, 0.7152, 0.0722) in encoded RGB. Across all eight boundaries the ratios ranged from 0.89 to 1.20. A half-tile roll brings both joins into the center for visual inspection.
 
 ## Rendition checksums
 

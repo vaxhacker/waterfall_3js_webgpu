@@ -2,6 +2,12 @@
 
 Open **Multnomah Falls** in Scenes, or play **Crossing Multnomah Creek** in Tours. Search for Benson Bridge in Encascada to find the history, photographs in the source records and controls for the two seasons.
 
+## Edit the crossing
+
+Open **World → Basalt gorge**. Set Footbridge to None for an uninterrupted view of the upper pool. Concrete arch restores the crossing. Change its rise, thickness and number of side arches. Ledge plants and Ledge plant size control the growth on the rock. Use Growroom to thin shrubs or grass.
+
+Any landscape can start from Open arch, High arch or Bare ravine. Choose Apply, then use LENS to frame the crossing. See the [scene settings and integration plan](MULTNOMAH-INTEGRATION.md) for the exact starting values and limits.
+
 ## Take a closer look
 
 Open **Apps → Video → LENS**. The strip appears in the Basalt gorge region. A camera selection changes the framing, lens and focus while keeping the current water, vegetation, light and weather. Use Reset view to get the opening composition back. Each tour cue also works as a starting point for editing.
