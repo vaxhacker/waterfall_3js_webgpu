@@ -171,6 +171,47 @@ for (const kind of m.deerKinds)
     assert.ok(grow(stag, 1, 0.3, 3).indices.length < 0.1 * grow(stag, 1, 0.3, 0).indices.length)
   })
 
+// Project the triangles at a given height so a gap between mesh rows doesn't count as daylight.
+function forkGap(points, indices, side, cut, axis) {
+  const spans = []
+  for (let i = 0; i < indices.length; i += 3) {
+    const a = points[indices[i]], b = points[indices[i + 1]], c = points[indices[i + 2]]
+    if (a[0] * side < 0 || Math.max(a[1], b[1], c[1]) < cut) continue
+    const hits = []
+    for (const [p, q] of [[a, b], [b, c], [c, a]]) {
+      if ((p[1] > cut) === (q[1] > cut)) continue
+      hits.push(p[axis] + (q[axis] - p[axis]) * (cut - p[1]) / (q[1] - p[1]))
+    }
+    if (hits.length) spans.push([Math.min(...hits), Math.max(...hits)])
+  }
+  let edge = -Infinity, gap = 0
+  for (const [start, end] of spans.sort(([a], [b]) => a - b)) {
+    if (Number.isFinite(edge)) gap = Math.max(gap, start - edge)
+    edge = Math.max(edge, end)
+  }
+  return gap
+}
+
+test('a fallow buck has a visible fork above each palm from the front and side', () => {
+  const buck = { kind: 'Fallow deer', role: 'male' }
+  // Hold the head at its standing pitch and cut across each antler 5 cm below its highest tip.
+  const c = Math.cos(.42), s = Math.sin(.42)
+  for (const age of [.7, 1]) for (const level of [1, 3]) {
+    const { at, count, indices } = grow(buck, age, .37, level)
+    const points = Array.from({ length: count }, (_, i) => {
+      const [x, y, z] = at(i)
+      return [x, y * c - z * s, z * c + y * s]
+    })
+    for (const side of [-1, 1]) {
+      const cut = Math.max(...points.filter(([x]) => x * side > 0).map((p) => p[1])) - .05
+      for (const axis of [0, 2]) {
+        const gap = forkGap(points, indices, side, cut, axis)
+        assert.ok(gap > .02, `age ${age}, level ${level}, side ${side}, axis ${axis}: ${gap} m between points`)
+      }
+    }
+  }
+})
+
 for (const kind of m.deerKinds)
   test(`the antlers stand clear of the ears: ${kind}`, () => {
     const stag = { kind, role: 'male' }, atlas = m.rigOf(stag).at.head
