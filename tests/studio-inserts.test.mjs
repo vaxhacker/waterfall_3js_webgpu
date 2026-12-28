@@ -6,7 +6,7 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: ['settings', 'config', 'share', 'camera', 'dynamics', 'crossfader', 'modulation',
-      'riptide-design', 'mistbank-design', 'effect-chains', 'insert-design', 'rack-edit', 'audio-timing']
+      'riptide-design', 'mistbank-design', 'undertow-design', 'effect-chains', 'insert-design', 'rack-edit', 'audio-timing']
       .map(name => `export * from './src/sim/${name}'`).join('\n') + "\nexport * from './src/ui/studio-options'",
   },
   bundle: true, minify: true, platform: 'node', format: 'esm', write: false,
@@ -16,9 +16,10 @@ const tracks = [...m.channelIds, 'Master']
 const devices = [
   ['RIPTIDE', m.riptide, m.riptidePresets, m.riptideOptions],
   ['MISTBANK', m.mistbank, m.mistbankPresets, m.mistbankOptions],
+  ['UNDERTOW', m.undertow, m.undertowPresets, m.undertowOptions],
 ]
 
-test('RIPTIDE and MISTBANK are optional, with separate dial banks appended after the reel heads', () => {
+test('RIPTIDE, MISTBANK and UNDERTOW are optional, with separate dial banks appended after the reel heads', () => {
   const old = { ...m.preset(0), effectChains: {} }
   const ports = []
   for (const [device, bank, recipes, menus] of devices) {
@@ -63,14 +64,14 @@ test('studio inserts survive order edits, device removal, routing, links, scene 
       assert.equal(m.editRack(s, id, { add }), undefined)
     }
     Object.assign(s, m.editRack(s, id, { move: 'MISTBANK', to: 0 }))
-    assert.deepEqual(m.rackOrder(s, id), ['MISTBANK', ...initial, 'RIPTIDE'])
+    assert.deepEqual(m.rackOrder(s, id), ['MISTBANK', ...initial, 'RIPTIDE', 'UNDERTOW'])
     Object.assign(s, m.localPatch(id, m.riptidePresets['Furnace spray']),
-      m.localPatch(id, m.mistbankPresets['Dotted spill']))
+      m.localPatch(id, m.mistbankPresets['Dotted spill']), m.localPatch(id, m.undertowPresets['Glass canyon']))
     Object.assign(s, m.editRack(s, id, { remove: 'RIPTIDE' }))
     Object.assign(s, m.editRack(s, id, { add: 'RIPTIDE' }))
     assert.equal(s[m.deviceKeys(id).audioRipRoute], 2)
   }
-  for (const [key, bit] of [['audioFxFallsRipBHz', 1], ['audioFxTapeBMistLateMotion', 16]]) {
+  for (const [key, bit] of [['audioFxFallsTow2Gain', 2], ['audioFxFallsRipBHz', 1], ['audioFxTapeBMistLateMotion', 16]]) {
     Object.assign(s, m.editMapping(s, { key, bit, amount: -.33, lane: 3 }))
   }
   const camera = new m.CameraRig(), sim = new m.Simulation()
@@ -87,8 +88,8 @@ test('studio inserts survive order edits, device removal, routing, links, scene 
   assert.throws(() => m.validateSettings({ ...s, audioFxTapeARipRoute: 9 }))
   assert.throws(() => m.validateSettings({ ...s, audioFxMasterMistLateWidth: 20 }))
   assert.throws(() => m.readEffectChains({ TapeB: ['MISTBANK', 'MISTBANK'] }))
-  const dry = { ...s, audioFxTapeARipMix: 0, audioFxTapeAMistMix: 0, effectChains: { TapeA: [] } }
+  const dry = { ...s, audioFxTapeATowMix: 0, audioFxTapeARipMix: 0, audioFxTapeAMistMix: 0, effectChains: { TapeA: [] } }
   for (const [add] of devices) Object.assign(dry, m.editRack(dry, 'TapeA', { add }))
-  assert.ok(dry.audioFxTapeARipMix > 0 && dry.audioFxTapeAMistMix > 0)
+  assert.ok(dry.audioFxTapeATowMix > 0 && dry.audioFxTapeARipMix > 0 && dry.audioFxTapeAMistMix > 0)
   assert.deepEqual(m.mixTiming(dry), { sources: 0, returns: 0 })
 })

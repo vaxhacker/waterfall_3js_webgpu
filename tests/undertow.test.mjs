@@ -1,0 +1,111 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { runInNewContext } from 'node:vm'
+import { build } from 'esbuild'
+
+const { outputFiles } = await build({
+  stdin: {
+    resolveDir: process.cwd(),
+    contents: "export * from './src/sim/undertow-design'\nexport * from './src/sim/undertow-processor'",
+  },
+  write: false, minify: true, target: 'es2022', bundle: true, platform: 'node', format: 'esm',
+})
+const m = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
+const base = m.undertow.defaults
+const clean = { ...base, ...m.undertowPresets['Clear water'] }
+const tone = (hz = 375, n = 8192, amp = .2) => Float32Array.from({ length: n }, (_, i) => amp * Math.sin(2 * Math.PI * hz * i / 48000))
+const peak = a => a.reduce((p, x) => Math.max(p, Math.abs(x)), 0)
+const rms = a => Math.sqrt(a.reduce((p, x) => p + x * x, 0) / a.length)
+const difference = (a, b) => a.map((x, i) => x - b[i])
+function runAudio(unit, left, right, stride = 128) {
+  const l = new Float32Array(left.length), r = new Float32Array(l.length)
+  for (let i = 0; i < l.length; i += stride) {
+    unit.process(0, left.subarray(i, i + stride), right?.subarray(i, i + stride), l.subarray(i, i + stride), r.subarray(i, i + stride))
+  }
+  return [l, r]
+}
+const render = (s, ...input) => runAudio(m.makeUndertow(48000, s), ...input)
+
+test('UNDERTOW bypass and zero mix are transparent, including mono expansion and uneven blocks', () => {
+  const a = tone(193, 1537), b = tone(420, 1537)
+  for (const s of [{ ...base, audioTowBypass: 1 }, { ...base, audioTowMix: 0 }]) {
+    assert.deepEqual(render(s, a, b, 73), [a, b])
+    assert.deepEqual(render(s, a), [a, a])
+  }
+  assert.deepEqual(render(base, a, b, 79), render(base, a, b))
+})
+
+test('UNDERTOW flat reconstruction and partial blends hold level, including collapsed splits', () => {
+  for (const hz of [93.75, 375, 1500, 9000]) {
+    const a = tone(hz)
+    for (const patch of [{}, { audioTowMix: 45 }, { audioTowLow: 20000 }, { audioTowMid: 50 }, { audioTowHigh: 500 }]) {
+      const [l] = render({ ...clean, ...patch }, a)
+      assert.ok(Math.abs(rms(l.slice(-2048)) / rms(a) - 1) < .007, String(hz))
+    }
+  }
+  const [a] = render({ ...clean, audioTow2Mute: 1, audioTow2Solo: 1 }, tone())
+  const [b] = render({ ...clean, audioTow2Mute: 1, audioTow2Solo: 1 }, tone(6000))
+  assert.ok(rms(a) > .115 && rms(b) < .002)
+  assert.deepEqual(render({ ...clean, audioTowLow: 20000, audioTow4Solo: 1 }, tone()),
+    render({ ...clean, audioTowLow: 20000 }, tone()))
+})
+
+test('UNDERTOW side balance, full-input gate sensing, stereo link and dynamics are audible', () => {
+  const a = tone(375), quiet = tone(375, a.length, .006)
+  const s = { ...clean, audioTowLow: 20000, audioTow1Side: 1, audioTow1Pan: 100 }
+  assert.equal(peak(render(s, a, a)[0]), 0)
+  assert.ok(peak(render(s, a, a.map(x => -x))[0]) > .15)
+  const gate = { ...clean, audioTow2Solo: 1, audioTow2Depth: 100, audioTow2Release: 5, audioTow2Threshold: -32 }
+  const withHigh = difference(quiet, tone(9000))
+  const linked = render(gate, quiet, withHigh)
+  const unlinked = render({ ...gate, audioTowLink: 0 }, quiet, withHigh)
+  assert.ok(rms(unlinked[1].slice(-2048)) > .003)
+  assert.ok(rms(unlinked[0].slice(-2048)) < 1e-7)
+  assert.ok(rms(linked[0].slice(-2048)) > .003)
+  assert.ok(rms(render({ ...clean, audioTow2Shape: -95 }, quiet)[0]) > 1.8 * rms(quiet))
+})
+
+test('UNDERTOW feedback crosses ears, rings at its tuned period and cannot retrigger the gate', () => {
+  const hit = new Float32Array(16000), zero = new Float32Array(hit.length)
+  hit[0] = .22
+  const s = { ...clean, audioTowLow: 20000, audioTow1Feedback: 96, audioTow1Pitch: 100, audioTow1Spread: -100 }
+  const [, echo] = render(s, hit, zero)
+  assert.equal(peak(echo.slice(0, 470)), 0)
+  assert.ok(peak(echo.slice(480, 530)) > .05)
+  const gate = { ...s, audioTow1Depth: 100, audioTow1Threshold: -26, audioTow1Release: 2 }
+  const unit = m.makeUndertow(48000, gate)
+  runAudio(unit, hit, zero)
+  assert.ok(unit.meter[4] < .001)
+})
+
+test('UNDERTOW silence, all factory sounds, hot drive and fast updates stay finite', () => {
+  assert.equal(Object.keys(m.undertowPresets).length, 12)
+  const a = tone(650, 2048, .55)
+  for (const rate of [32000, 44100, 48000, 96000]) {
+    const unit = m.makeUndertow(rate, clean)
+    for (const patch of Object.values(m.undertowPresets)) {
+      const s = { ...base, ...patch, audioTow2Gain: 60, audioTow2Feedback: 95, audioTow2Bias: -45 }
+      assert.equal(peak(runAudio(m.makeUndertow(rate, s), new Float32Array(384))[0]), 0)
+      unit.update(s)
+      for (const output of runAudio(unit, a)) assert.ok(peak(output) <= .981)
+      assert.ok(unit.meter.every(Number.isFinite))
+    }
+  }
+})
+
+test('UNDERTOW emits a standalone minified worklet and tracks the master gain', () => {
+  let Processor
+  runInNewContext(m.undertowSource('under'), {
+    sampleRate: 48000, currentTime: 0,
+    AudioWorkletProcessor: class { port = { postMessage() {} } },
+    registerProcessor(name, ctor) { assert.equal(name, 'under'); Processor = ctor },
+  })
+  const node = new Processor({ processorOptions: { ...base, loudness: .5 } })
+  const a = tone(375, 1024), out = [new Float32Array(1024), new Float32Array(1024)]
+  assert.ok(node.process([[a.map(x => x * .5)]], [out]))
+  const ref = render(base, a)[0]
+  assert.ok(peak(difference(out[0], ref.map(x => x * .5))) < 1e-6)
+  assert.ok(peak(difference(ref, render(clean, a)[0])) > .01)
+  node.port.onmessage({ data: 'close' })
+  assert.equal(node.process([], [out]), false)
+})

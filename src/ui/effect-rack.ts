@@ -13,6 +13,8 @@ import { riptideFields } from '../sim/riptide-design'
 import { mistbankFields } from '../sim/mistbank-design'
 import './riptide-device'
 import './mistbank-device'
+import { undertowFields } from '../sim/undertow-design'
+import './undertow-device'
 import './color-device'
 import { gateFields } from '../sim/gate-design'
 import type { MeterReader } from '../sim/mixer'
@@ -40,7 +42,7 @@ import './audiowarmer-device'
 import './gate-device'
 
 const fields = {
-  ...colorFields, ...spaceFields, RIPTIDE: riptideFields, MISTBANK: mistbankFields,
+  ...colorFields, ...spaceFields, RIPTIDE: riptideFields, MISTBANK: mistbankFields, UNDERTOW: undertowFields,
   EQ: eqFields, Tape: deckFields, Glue: glueFields, Reverb: reverbFields, BLKH0LE: holeFields, FUMAR0LE: ventFields, AUDIOWARMER: warmFields, Gate: gateFields,
 }
 
@@ -168,7 +170,7 @@ export class EffectRack {
     // separate live readouts. Other effects bind their controls directly.
     const source = device === 'Converter' ? base : s
     // These say on their face why nothing comes through.
-    const tells = device === 'RIPTIDE' || device === 'MISTBANK' || isSpace(device) || device === 'BLKH0LE' || device === 'FUMAR0LE' || device === 'AUDIOWARMER' || device === 'Gate'
+    const tells = device === 'UNDERTOW' || device === 'RIPTIDE' || device === 'MISTBANK' || isSpace(device) || device === 'BLKH0LE' || device === 'FUMAR0LE' || device === 'AUDIOWARMER' || device === 'Gate'
     const path = device === 'Tape' || device === 'Reverb' || tells
     return guard([
       track, device, enabled, rate, paused, pins, folded, this.visit,
@@ -210,6 +212,9 @@ export class EffectRack {
       case 'RIPTIDE':
         return html`<riptide-device .editVisit=${this.visit} .track=${track} .settings=${s} .base=${base}
           .running=${running} .pins=${pins}></riptide-device>`
+      case 'UNDERTOW':
+        return html`<undertow-device .editVisit=${this.visit} .track=${track} .settings=${s} .base=${base}
+          .running=${running} .pins=${pins}></undertow-device>`
       case 'MISTBANK':
         return html`<mistbank-device .editVisit=${this.visit} .track=${track} .settings=${s} .base=${base}
           .running=${running} .pins=${pins}></mistbank-device>`

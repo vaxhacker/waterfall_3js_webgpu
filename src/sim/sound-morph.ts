@@ -118,6 +118,7 @@ function crossesFader(order: readonly RackEffect[], s: SoundScene, worklets: boo
       (s.audioFxMasterWarmMix ?? audiowarmer.defaults.audioWarmMix) > 0
     else if (name === 'RIPTIDE') common ||= worklets && (s.audioFxMasterRipBypass ?? 0) < .5 && (s.audioFxMasterRipMix ?? 100) > 0
     else if (name === 'MISTBANK') common ||= worklets && (s.audioFxMasterMistBypass ?? 0) < .5 && (s.audioFxMasterMistMix ?? 100) > 0
+    else if (name === 'UNDERTOW') common ||= worklets && (s.audioFxMasterTowBypass ?? 0) < .5 && (s.audioFxMasterTowMix ?? 100) > 0
     else if (isColor(name)) {
       const k = deviceKeys('Master'), mix = colorMix[name]
       const frame = s as Settings
@@ -275,7 +276,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
   get resonator() { return this.quiet ? undefined : this.fade.master.resonator }
   get dub() { return this.quiet ? undefined : this.fade.master.dub }
   get vent() { return this.quiet ? undefined : this.fade.master.vent }
-  studioEffect(name: 'RIPTIDE' | 'MISTBANK') { return this.quiet ? undefined : this.fade.master.studioEffect(name) }
+  studioEffect(name: 'RIPTIDE' | 'MISTBANK' | 'UNDERTOW') { return this.quiet ? undefined : this.fade.master.studioEffect(name) }
   get flight() { return this.quiet ? undefined : this.fade.master.flight }
   get warmth() { return this.quiet ? undefined : this.fade.master.warmth }
   get gate() { return this.quiet ? undefined : this.fade.master.gate }

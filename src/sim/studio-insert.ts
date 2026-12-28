@@ -6,6 +6,8 @@ import { riptide, riptideFields } from './riptide-design'
 import { riptideReadings, riptideSource } from './riptide-processor'
 import { beatOf } from './score-beat'
 import { stripWorklet } from './strip-worklet'
+import { undertow, undertowFields } from './undertow-design'
+import { undertowReadings, undertowSource } from './undertow-processor'
 
 // Share only the module installer. Each strip gets its own parameter frame,
 // processor and meters. Keep unrelated scene changes off the audio thread.
@@ -42,4 +44,6 @@ export const studioInsert = {
     'audioRipBypass', 'audioRipMix'),
   MISTBANK: wire('cascade-mistbank', mistbankSource, mistbankReadings, mistbank.defaults, mistbankFields,
     'audioMistBypass', 'audioMistMix', true),
+  UNDERTOW: wire('cascade-undertow', undertowSource, undertowReadings, undertow.defaults, undertowFields,
+    'audioTowBypass', 'audioTowMix'),
 }
