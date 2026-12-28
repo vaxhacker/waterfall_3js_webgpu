@@ -99,17 +99,18 @@ const antlersOf: Record<DeerKind, Antler> = {
     pitch: 0.33,
     foot: [0.026, 0.056, 0.048],
   },
-  // Above two forward points the beam opens into a palm with a row of short points behind.
+  // The leading edge of the palm narrows to a point. The back fork grows
+  // before the palm fills out, with shorter points lower down the trailing edge.
   'Fallow deer': {
     beam: [
       [0, 0, 0],
       [2.2, 4.5, -4.6],
       [6.8, 11.5, -10.8],
-      [12.6, 20, -15.2],
-      [17.6, 28.5, -16.4],
-      [20.8, 37, -14.6],
-      [22.4, 45, -10.8],
-      [22.6, 52, -6],
+      [12.6, 20, -16.5],
+      [19.5, 28.5, -20],
+      [22.8, 37, -20.5],
+      [22.6, 45, -18],
+      [19.5, 52, -13.5],
     ],
     radius: [
       [0, 2.1],
@@ -117,29 +118,27 @@ const antlersOf: Record<DeerKind, Antler> = {
       [0.35, 1.45],
       [0.55, 1.05],
       [0.9, 0.7],
-      [1, 0.3],
+      [1, 0.16],
     ],
     palm: [
       [0, 0],
-      [0.42, 0],
-      [0.58, 2.8],
-      [0.75, 5],
-      [0.87, 5.3],
-      [0.94, 4.6],
-      [0.98, 3],
-      [1, 0.8],
+      [0.45, 0],
+      [0.6, 1.6],
+      [0.75, 3],
+      [0.8, 3.3],
+      [0.88, 1.8],
+      [0.95, 0.45],
+      [1, 0],
     ],
-    plane: [0.25, 0, 1],
+    plane: [-0.5, 0, 1],
     tines: [
-      { at: 0.035, to: [2, 6, 15], bow: [1, -3, 0], from: 0.18, thick: 0.55 },
-      { at: 0.4, to: [3, 6.5, 12.5], bow: [1, -2.5, 0], from: 0.32, thick: 0.52 },
-      { at: 0.55, to: [0.4, -3.2, -8], bow: [0, 1.2, 0], from: 0.5, thick: 0.62, flat: 1.7 },
-      { at: 0.66, to: [0.5, -0.4, -7.5], bow: [0, -0.7, 0], from: 0.58, thick: 0.66, flat: 2.1 },
-      { at: 0.75, to: [0.3, 1.8, -7.4], bow: [0, -0.8, 0], from: 0.66, thick: 0.7, flat: 2.2 },
-      { at: 0.83, to: [0.2, 3.8, -7], bow: [0, -0.7, 0], from: 0.74, thick: 0.74, flat: 2.2 },
-      { at: 0.9, to: [0, 5.8, -5.5], bow: [0, -0.5, -0.3], from: 0.8, thick: 0.9, flat: 2.1 },
-      { at: 0.95, to: [-0.2, 7, -1.5], bow: [0, 0, 0.4], from: 0.86, thick: 0.9, flat: 2 },
-      { at: 0.93, to: [-0.4, 5.5, 4.2], bow: [0, 0, 0.5], from: 0.92, thick: 0.9, flat: 1.9 },
+      { at: 0.035, to: [7, 8, 17], bow: [1.8, -3, 0], from: 0.18, thick: 0.6 },
+      { at: 0.37, to: [-3, 10, 15], bow: [-1.8, -2.5, 0], from: 0.32, thick: 0.58 },
+      { at: 0.77, to: [6.5, 10, -8.5], bow: [0.6, -1, -0.9], from: 0.42, thick: 0.95, flat: 2.4 },
+      { at: 0.6, to: [8, 4.5, -12], bow: [0, -1.5, 0], from: 0.47, thick: 0.8, flat: 2 },
+      { at: 0.5, to: [3.6, -2, -6.5], bow: [0, 0.8, 0], from: 0.59, thick: 0.65, flat: 1.4 },
+      { at: 0.69, to: [4.5, 3, -7], bow: [0, -0.9, 0], from: 0.68, thick: 0.8, flat: 1.9 },
+      { at: 0.84, to: [1.1, 8.5, -2.6], bow: [0, -0.3, -0.8], from: 0.79, thick: 0.88, flat: 1.7 },
     ],
     pitch: 0.34,
     foot: [0.0235, 0.058, 0.055],
@@ -319,6 +318,21 @@ export function antlerTip(animal: Animal, age: number, seed: number, side: 1 | -
       shaped(age),
     )
   return carried(animal, antler, side).place(end)
+}
+
+/** How far the tips of a full palm can swing sideways when the head turns.
+ * The outer fork can reach well past the highest point of the beam. */
+export function palmReach(animal: Animal, seed: number, side: 1 | -1) {
+  const shape = antlersOf[animal.kind]
+  if (!shape.palm) return 0
+  const { place } = carried(animal, shape, side)
+  const [, y, z] = rigOf(animal).at.head
+  return max(
+    ...limbsOf(shape, 1, seed, side).map(({ curve }) => {
+      const [tx, ty, tz] = place(curve.getPoint(1))
+      return Math.hypot(tx, (ty - y) * sin(shape.pitch) + (tz - z) * cos(shape.pitch))
+    }),
+  )
 }
 
 /** Antlers of an animal at an age from 0 (shed) to 1 (full head), in the
