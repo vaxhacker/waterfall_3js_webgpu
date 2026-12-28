@@ -326,7 +326,10 @@ async function checkReturns(page) {
         new AbortController().signal,
       )
       const area = areaResponse(s)
-      room(s, area)
+      // A fully local room has six delay heads and leaves the impulse
+      // player asleep. With a partial blend, count its actual installation
+      // before taking the baseline for the no-rebuild check below.
+      await room(s, area)
       const initial = { ...events }
       if (move) {
         const tone = nodes.oscillator(180)
@@ -410,6 +413,7 @@ async function checkReturns(page) {
     }
     return {
       repeats,
+      mixed: await render(48000, { audioArea: 50, audioRoom: 0 }),
       air: await render(48000, {}),
       water: await render(48000, { audioImmersion: 100 }),
       chamber: await render(44100, areaPresets['Stone chamber']),
@@ -430,8 +434,13 @@ async function checkReturns(page) {
     assert.ok(Math.abs(item.onset - item.expected) < 0.001)
     assert.ok(item.energy > 0.00001 && item.peak < 1 && item.difference > 1e-6)
     assert.equal(item.events.read, 0)
-    assert.equal(item.events.createConvolver, 1)
+    assert.equal(item.events.createConvolver, 0)
   }
+  // Positive control for the counter. At half blend the synthetic gorge
+  // uses the supplied impulse. It needs one convolver and no file fetch.
+  assert.equal(report.mixed.events.createConvolver, 1)
+  assert.equal(report.mixed.events.read, 0)
+  assert.ok(report.mixed.energy > 0 && report.mixed.peak < 1)
   assert.ok(report.water.treble / report.water.energy < (0.3 * report.air.treble) / report.air.energy)
   assert.ok(report.chamber.late > 1e-8)
   for (const silent of [report.muted, report.solo]) {

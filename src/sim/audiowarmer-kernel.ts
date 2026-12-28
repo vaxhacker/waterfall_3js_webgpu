@@ -67,6 +67,7 @@ export function warmKernel(
   const calm = { power: 0, dry: 0, wet: 0, match: 1, usual: -30, needle: -60, held: 0, heat: 0 }
   const now = { ...calm }
   let quiet = true, begun = false
+  let splitLive = false, dryLive = false
   // Level into the heat in dB, the most that is held back in dB, the same for each band, harmonics 0 to 1, loudest out, match in dB
   const meter = new Float32Array(8)
 
@@ -202,6 +203,7 @@ export function warmKernel(
       for (const way of [ear.wetNarrow, ear.wetWide, ear.dryNarrow, ear.dryWide]) way.clear()
     }
     now.power = 0
+    splitLive = dryLive = false
     quiet = true
     model = to = requested
     begun = false
@@ -268,6 +270,28 @@ export function warmKernel(
       if (Math.abs(levels.three - goals.three) < 1e-4) levels.three = goals.three
       if (Math.abs(levels.mix - goals.mix) < 1e-4) levels.mix = goals.mix
       const single = was.three < 1 || levels.three < 1, triple = was.three > 0 || levels.three > 0
+
+      // Let both sides of each fade run to the stop. Then discard the
+      // samples held by that branch once. A sounding right ear keeps
+      // this strip awake even if the left has been silent for minutes.
+      // Reopening Three or turning Mix down mustn't bring an old left
+      // transient back with it. The active path keeps its own history.
+      const blended = was.mix < 1 || levels.mix < 1
+      if (splitLive && !triple) {
+        for (const ear of ears) {
+          ear.split.fill(0)
+          for (const band of ear.bends) band.clear()
+        }
+      }
+      if (dryLive && !blended) {
+        for (const ear of ears) {
+          ear.turn.fill(0)
+          ear.dryNarrow.clear()
+          ear.dryWide.clear()
+        }
+      }
+      splitLive = triple
+      dryLive = blended
 
       // Tone, and the loudness of the original
       let power = 0, whole = 0
@@ -373,7 +397,7 @@ export function warmKernel(
         if (ear.tube.active) {
           for (let i = 0; i < many; i++) wet[i] = ear.tube.tick(wet[i]!)
         }
-        const input = n ? right ?? left : left, blended = was.mix < 1 || levels.mix < 1
+        const input = n ? right ?? left : left
         if (blended) {
           const plain = turned(ear, input, start, some)
           if (times === 4) {

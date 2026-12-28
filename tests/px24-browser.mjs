@@ -33,6 +33,23 @@ try {
   await page.setContent('<!doctype html><body style="margin:0">')
   await page.addScriptTag({ content: outputFiles[0].text })
   const face = page.locator('px24-studio')
+  // One visit can end with a hand still on Rate. Keep the same DOM,
+  // replace the pattern, then finish the old gesture over the new bank.
+  await face.evaluate(el => { el.editVisit = {} })
+  const visitRate = face.locator('beat-dial.rate input')
+  const point = await visitRate.boundingBox()
+  const holdX = point.x + point.width / 2, holdY = point.y + point.height / 2
+  await page.mouse.move(holdX, holdY)
+  await page.mouse.down()
+  await face.evaluate(el => { el.editVisit = {} })
+  await page.mouse.move(holdX + 80, holdY)
+  await page.mouse.up()
+  assert.equal(await face.evaluate(el => el.settings.px24), null, 'a held pointer belongs to the outgoing pattern')
+  await visitRate.focus()
+  await visitRate.dispatchEvent('wheel', { deltaY: -75, bubbles: true, cancelable: true })
+  await face.evaluate(el => { el.editVisit = {} })
+  await visitRate.dispatchEvent('wheel', { deltaY: -30, bubbles: true, cancelable: true })
+  assert.equal(await face.evaluate(el => el.settings.px24), null, 'wheel fractions stay on their own bank')
   const button = name => face.getByRole('button', { name, exact: typeof name === 'string' })
   const pattern = () => face.evaluate(el => el.settings.px24)
   async function shot(name) {

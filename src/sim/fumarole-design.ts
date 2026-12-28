@@ -135,7 +135,10 @@ export function ventCurve(
     shapeVent(shape, peak, vent)
     return vent
   })
-  const corner = at.map(hz => Math.tan(Math.PI * Math.min(highestVent, Math.max(lowestVent, hz)) / fast))
+  // Use the same internal Nyquist margin as aim() in the audio worklet,
+  // including a stopped preview which has no live meter to read.
+  const top = Math.min(highestVent, .499 * fast)
+  const corner = at.map(hz => Math.tan(Math.PI * Math.min(top, Math.max(lowestVent, hz)) / fast))
   const alone = vents.some(([shape]) => Math.round(shape) === 0)
   const beside = s.audioVentRoute >= .5 && !alone
   // Two that both let the rest of the sound through would double it.

@@ -48,6 +48,11 @@ function program(track: Bus, title: string, description: string, effects: readon
       return effects.every(id => order.includes(id)) && fields.every(key => s[key] === patch[key]) &&
         wires.every(({ key, lane, amount, range }) => {
           const v = s.routeRanges[key]?.[16]
+          // A learned input window can turn a breeze into the full
+          // movement even when the destination marks are unchanged.
+          // These programs use the whole source and keep custom wiring
+          // on recall. Only light the name for the original connection.
+          if (v && ('sourceMin' in v || 'sourceMax' in v)) return false
           return !!((s.routes[key] ?? 0) & 16) && s.chainLanes[key] === lane && s.routeAmounts[key]?.[16] === amount &&
             v?.min === range.min && v.max === range.max && v.curve === range.curve && v.scale === range.scale
         })

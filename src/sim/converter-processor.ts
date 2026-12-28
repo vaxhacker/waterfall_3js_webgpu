@@ -5,6 +5,7 @@ import { crossover } from '../audio/crossover'
 import { variableClock } from '../audio/variable-clock'
 import { converter, converterKeys, type ConverterDesign } from './converter-design'
 import { converterKernel, type ConverterTables } from './converter-kernel'
+import { workletInput } from './worklet-input'
 import { meterFeed } from './worklet-meter'
 
 declare const sampleRate: number
@@ -27,13 +28,17 @@ declare function registerProcessor(name: string, processor: new (options: Option
 // and 23.44 reports per second.
 function register(
   make: typeof converterKernel, valve: typeof triode, oversample: typeof quadValve,
-  clock: typeof variableClock, split: typeof crossover, rail: typeof softRail, feed: typeof meterFeed, name: string, descriptors: Descriptor[],
+  clock: typeof variableClock, split: typeof crossover, rail: typeof softRail, feed: typeof meterFeed,
+  channel: typeof workletInput, name: string, descriptors: Descriptor[],
 ) {
   class Converter extends AudioWorkletProcessor {
     static get parameterDescriptors() { return descriptors }
     private readonly settings = {} as ConverterDesign
     private readonly dsp: ReturnType<typeof make>
     private readonly meter: ReturnType<typeof meterFeed>
+    private readonly left = channel()
+    private readonly right = channel()
+    private silence = new Float32Array(128)
     constructor({ processorOptions }: Options) {
       super()
       this.dsp = make(sampleRate, processorOptions.tables, processorOptions.immediate, valve, oversample, clock, split, rail)
@@ -44,13 +49,19 @@ function register(
       params: Record<keyof ConverterDesign, Float32Array>,
     ) {
       if (this.meter.closed) return false
-      const l = input[0]?.[0]
-      if (!l) return true
+      // The sampling clock keeps moving with no cable plugged in.
+      // Tick the dry delay and the held samples together or an old
+      // attack can reappear when a silent source is connected.
+      const frames = output[0][0].length
+      if (frames !== this.silence.length) this.silence = new Float32Array(frames)
+      const a = input[0]?.[0], b = input[0]?.[1]
+      const l = a ? this.left(a) : this.silence
+      const r = b ? this.right(b) : l
       for (let i = 0; i < descriptors.length; i++) {
         const { name, defaultValue } = descriptors[i]!
         this.settings[name] = params[name][0] ?? defaultValue
       }
-      this.dsp.process(this.settings, l, input[0]?.[1] ?? l, output[0][0], output[0][1])
+      this.dsp.process(this.settings, l, r, output[0][0], output[0][1])
       this.meter.update(l.length, this.dsp.meter)
       return true
     }
@@ -64,6 +75,6 @@ export function converterSource() {
     name, minValue: converter.controls[name][1], maxValue: converter.controls[name][2],
     defaultValue: converter.defaults[name], automationRate: 'k-rate',
   }))
-  const factories = [converterKernel, triode, quadValve, variableClock, crossover, softRail, meterFeed].map(fn => fn.toString()).join(',')
+  const factories = [converterKernel, triode, quadValve, variableClock, crossover, softRail, meterFeed, workletInput].map(fn => fn.toString()).join(',')
   return `(${register.toString()})(${factories}, '${converterName}', ${JSON.stringify(descriptors)})`
 }

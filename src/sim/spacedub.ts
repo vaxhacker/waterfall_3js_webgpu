@@ -62,10 +62,20 @@ export function cloudKernel(rate: number, initial: Frame) {
       send += smooth * (+(s.audioDubCut < .5) - send)
       const stretch = rate * (.26 + .018 * size)
       for (let j = 0; j < 4; j++) {
-        let at = cursor - spans[j]! * stretch
+        const delay = spans[j]! * stretch
+        let at = cursor - delay
         if (at < 0) at += length
+        // Follow the reel and Comb at the rounding edge of a full turn.
+        if (at >= length) at = 0
         const k = Math.floor(at), line = lines[j]!
-        const v = spans[j]! * stretch > valid ? 0 : line[k]! + (at - k) * (line[k + 1 === length ? 0 : k + 1]! - line[k]!)
+        // After a reset the two neighbours of a fractional read can
+        // straddle the first recording. At a delay of 4270.00014 samples
+        // we already owe almost the whole first sample at frame 4270.
+        // Only the older neighbour is still silence. The ring itself
+        // can contain a previous visit on the other side of that edge.
+        const older = delay > valid ? 0 : line[k]!
+        const newer = delay >= valid + 1 ? 0 : line[k + 1 === length ? 0 : k + 1]!
+        const v = older + (at - k) * (newer - older)
         memory[j] = memory[j]! + .76 * (v - memory[j]!)
         field[j] = memory[j]!
       }

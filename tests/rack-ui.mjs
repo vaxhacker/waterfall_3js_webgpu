@@ -180,6 +180,21 @@ export async function checkSpaceInserts(mixer) {
   }
   await preview(dub, 'Vintage emulation', 'Worn tape · Mono', 'audioFxFallsEchoModel', 2)
   await preview(dub, 'Playback heads', 'Spring only', 'audioFxFallsEchoMode', 11)
+  // A sweep can move the dot and still be silent. The spring's feed
+  // skips the record amplifier. Check both axes at the Mixer boundary
+  // and keep the Drive setting ready for the next tape head.
+  const pad = dub.locator('space-pad canvas')
+  const spring = () => mixer.evaluate(({ settings: s }) =>
+    [s.audioFxFallsEchoDuck, s.audioFxFallsEchoSpring, s.audioFxFallsEchoDrive])
+  const [duck, tank, drive] = await spring()
+  await pad.press('ArrowRight')
+  const [more] = await spring()
+  assert.ok(more > duck)
+  assert.deepEqual(await spring(), [more, tank, drive])
+  await pad.press('ArrowUp')
+  const [, louder] = await spring()
+  assert.ok(louder > tank)
+  assert.deepEqual(await spring(), [more, louder, drive])
   await preview(comb, 'Voicing', 'Steel cluster', 'audioFxFallsCombVoice', 3)
   await dub.getByRole('combobox', { name: 'SPACEDUB preset' }).selectOption({ label: 'Deep space · 1968' })
   await preview(dub, 'Emulation', 'ME-201 · Space Echo', 'audioFxFallsDubModel', 2)

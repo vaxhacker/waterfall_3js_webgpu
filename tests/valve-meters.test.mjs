@@ -135,3 +135,42 @@ test('meter readers bound the queue, preserve the original arrays and clear old 
   assert.equal(reading.values, values)
   assert.deepEqual(writes, ['read', 'read', 'read'])
 })
+
+test('a disconnected Tape or Bitcrusher clocks out the same samples as a connected silent input', () => {
+  // A missing input is an empty list of channels. An impulse at the very
+  // end of a block still has work to do in the oversampler or delay line.
+  // Flushing the effect outright would lose the tail, freezing it would
+  // replay that tail long after the unpatched source had gone away.
+  for (const [name, source, options, patch] of units.slice(0, 2)) {
+    const DSP = processor(source)
+    const make = () => new DSP({ processorOptions: { ...options, live: true } })
+    const unplugged = make(), silent = make()
+    const params = Object.fromEntries(DSP.parameterDescriptors.map(d =>
+      [d.name, Float32Array.of(patch[d.name] ?? d.defaultValue)]))
+    const hit = stereo(), zero = stereo()
+    hit[0][127] = .75
+    for (let n = 0; n < 185; n++) {
+      const a = stereo(), b = stereo()
+      const block = n === 12 ? hit : zero
+      assert.ok(unplugged.process([n > 12 && n < 180 ? [] : block], [a], params))
+      assert.ok(silent.process([block], [b], params))
+      assert.deepEqual(a, b, name + ' block ' + n)
+    }
+    // Exercise both an invalid source and finite samples just below the
+    // Float32 maximum. The other channel and all following blocks stay live.
+    const broken = [input[1].slice(), input[1].slice()]
+    broken[0].set([NaN, Infinity, -Infinity, 3e38, -3e38], 40)
+    unplugged.port.onmessage({ data: 'watch' })
+    for (let n = 0; n < 80; n++) {
+      const out = stereo()
+      unplugged.process([n ? input : broken], [out], params)
+      assert.ok(out.every(ear => ear.every(Number.isFinite)), name + ' recovery block ' + n)
+    }
+    assert.ok(Number.isNaN(broken[0][40]))
+    assert.ok(unplugged.reports.length > 0)
+    for (const report of unplugged.reports) for (const value of Object.values(report)) {
+      if (typeof value === 'number') assert.ok(Number.isFinite(value))
+      if (ArrayBuffer.isView(value)) assert.ok(value.every(Number.isFinite))
+    }
+  }
+})
