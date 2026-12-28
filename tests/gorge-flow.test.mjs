@@ -13,6 +13,7 @@ const { outputFiles } = await build({
       export { pipelinePlan } from './src/gpu/pipelines'
       export { gorgeForm, landingZ, leaning, lowerDrop, lowerLipZ, upperLevel } from './src/sim/basalt-gorge'
       export { coursePoint, gorgePath, lowerPace, poolFlights } from './src/sim/gorge-flow'
+      export { riverFlow } from './src/sim/discharge'
       export { slideBlow } from './src/sim/slide-flow'
       export { liquidTint } from './src/sim/water-stain'
       export { liquids } from './src/sim/liquids'
@@ -29,7 +30,7 @@ const falls = await readFile('src/gpu/falls.wgsl', 'utf8'), own = await readFile
 const text = m.courseFiles([falls]).join('\n')
 
 test('the water runs down all the way, from the upper lip to the lower pool', () => {
-  const at = m.gorgePath(scene)
+  const at = m.gorgePath(scene, m.riverFlow(scene))
   for (const x of [-0.5, 0, 0.5]) {
     let before = at(x, 0)
     for (let t = 0.01; t <= 1.0001; t += 0.01) {

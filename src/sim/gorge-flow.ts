@@ -7,7 +7,6 @@
  * together: tests/gorge-flow.test.mjs compares them.
  */
 import { gorgeSlab, landingZ, leaning, lowerDrop, lowerLipZ, upperLevel } from './basalt-gorge'
-import { riverFlow } from './discharge'
 import type { Settings } from './settings'
 
 /** The upper fall by height, from the lip down: the middle of the water and its
@@ -87,8 +86,8 @@ export function coursePoint(s: Settings, course: 0 | 1, x: number, t: number, fl
 
 /** Both falls after one another, as a section drawing shows them: across from
  * -.5 to .5, and t from 0 at the upper lip to 1 at the lower foot. */
-export function gorgePath(s: Settings) {
-  const seconds = [1, poolFlights, lowerPace(s)], whole = seconds.reduce((sum, v) => sum + v), flow = Math.sqrt(riverFlow(s) / 10.5)
+export function gorgePath(s: Settings, discharge: number) {
+  const seconds = [1, poolFlights, lowerPace(s)], whole = seconds.reduce((sum, v) => sum + v), flow = Math.sqrt(discharge / 10.5)
   return (across: number, t: number) => {
     let at = clamp(t, 0, 1) * whole
     if (at <= 1) return coursePoint(s, 0, across, at, flow)

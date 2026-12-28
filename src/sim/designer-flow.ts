@@ -79,7 +79,7 @@ export function designSurface(s: Settings, time: number, transit?: DesignTransit
   const side = sideSprings(s) * (1 - smooth(0.32, 0.87, strength * gather))
   const landing = jetSection(s, 1, discharge)
   const lip = jetSection(s, 0, discharge)
-  const rock = slides(s) ? slidePath(s) : hasGorge(s) ? gorgePath(s) : undefined
+  const rock = slides(s) ? slidePath(s) : hasGorge(s) ? gorgePath(s, discharge) : undefined
   const breakup = s.breakup * (1 - ice) * (0.31 + landing.voidFraction) * s.fallFlutter
 
   // Common.wgsl arrivalFlow followed by flowPulse. The profile holds
