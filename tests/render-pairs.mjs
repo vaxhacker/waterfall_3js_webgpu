@@ -1,7 +1,7 @@
 // Compare two trusted local source trees on the same WebGPU device. No
 // browser, network, persistent readbacks or production telemetry required.
 import assert from 'node:assert/strict'
-import { comparison, waitForLooks } from './render-comparison.mjs'
+import { comparePixels, compareTextures, comparison, drawPair, waitForLooks } from './render-comparison.mjs'
 import { frameStudy, medianTimes } from './render-pass-study.mjs'
 
 const photo = process.env.PHOTO === '1'
@@ -36,7 +36,7 @@ assert.ok(Number.isInteger(warmup) && warmup >= 0)
 assert.ok(Number.isInteger(frames) && frames > 0 && Number.isInteger(steps) && steps >= 0 && steps <= 8)
 if (!scenes.length) scenes.push('0', '390', '370')
 
-const { builds, device, maps, compare, pixels, errors, destroy, description } = await comparison(base, {
+const { builds, device, maps, capture, errors, destroy, description } = await comparison(base, {
   timed,
   historical,
 })
@@ -125,22 +125,24 @@ try {
       const ms = [[], []],
         startup = [[], []],
         timestamps = [[], []]
+      const snapshot = historical ? undefined : slot => capture(players[slot], reportPixels)
       const changes = []
       let readbacks = 0
       for (let frame = 0; frame <= frames + warmup; frame++) {
-        for (const slot of frame % 2 ? [1, 0] : [0, 1]) {
+        const measure = async slot => {
           const elapsed = await draw[slot](frame)
           const samples = frame > warmup ? ms : startup
           samples[slot].push(+elapsed.toFixed(2))
           if (study && frame > warmup) timestamps[slot].push(await study.read())
         }
+        const textures = await drawPair(frame, measure, snapshot)
         assert.deepEqual(errors, [])
         assert.deepEqual(players[0].rig.vp.elements, players[1].rig.vp.elements, 'view projection changed')
         // Releases can have different assets and shaders. Never report
         // historical timing as a successful image equivalence check.
         if (historical) continue
-        if (reportPixels) changes.push(await pixels(players))
-        else readbacks += await compare(players, name, frame)
+        if (reportPixels) changes.push(comparePixels(textures))
+        else readbacks += compareTextures(textures, name, frame)
         await waitForLooks(players)
       }
       if (reportPixels) {

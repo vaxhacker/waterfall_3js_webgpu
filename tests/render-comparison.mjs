@@ -95,6 +95,95 @@ export async function waitForLooks(players) {
   await Promise.all(players.map(player => player.renderer.looks.pending))
 }
 
+// Alternate who pays for cold compilation. Even in a self-comparison,
+// the next draw on a shared device can change the previous bloom targets.
+// Finish each readback before drawing again. Keep results in build order.
+export async function drawPair(frame, draw, capture) {
+  const snapshots = []
+  for (const slot of frame % 2 ? [1, 0] : [0, 1]) {
+    await draw(slot)
+    if (capture) snapshots[slot] = await capture(slot)
+  }
+  return snapshots
+}
+
+export async function captureTextures(textures, read) {
+  const snapshot = {}
+  for (const [key, texture] of Object.entries(textures)) {
+    if (!texture) continue
+    const { format, width, height, depthOrArrayLayers } = texture
+    const levels = []
+    for (let level = 0; level < texture.mipLevelCount; level++) levels.push(await read(texture, level))
+    snapshot[key] = { format, width, height, depthOrArrayLayers, levels }
+  }
+  return snapshot
+}
+
+export function compareTextures([a, b], name, frame) {
+  let readbacks = 0
+  assert.deepEqual(Object.keys(a), Object.keys(b))
+  for (const [key, left] of Object.entries(a)) {
+    const right = b[key]
+    const disabled =
+      (key === 'mirror' || key === 'mirrorDepth') && right.width === 1 && right.height === 1 && left.width > 1
+    assert.equal(left.format, right.format, key)
+    if (!disabled) {
+      assert.equal(left.width, right.width, key)
+      assert.equal(left.height, right.height, key)
+    }
+    assert.equal(left.levels.length, right.levels.length, key)
+    assert.equal(left.depthOrArrayLayers, right.depthOrArrayLayers, key)
+    for (const [level, l] of left.levels.entries()) {
+      const r = right.levels[level]
+      if (disabled) {
+        // A disabled full-size target and the new single black texel.
+        assert.ok(l.every(v => !v) && r.every(v => !v))
+      } else {
+        assert.equal(l.length, r.length, key)
+        if (!l.equals(r)) {
+          const first = l.findIndex((v, i) => v !== r[i])
+          assert.fail(
+            `${name} frame ${frame} ${key} mip ${level} first byte ${first}: ${l[first]} vs ${r[first]}`,
+          )
+        }
+      }
+      readbacks += left.depthOrArrayLayers
+    }
+  }
+  return readbacks
+}
+
+// Report all changed RGBA pixels across a moving sequence before failing.
+// This mode is useful when calibrating a reference against itself.
+export function comparePixels([before, after]) {
+  assert.equal(before.output.format, 'rgba8unorm')
+  assert.equal(after.output.format, before.output.format)
+  assert.equal(after.output.width, before.output.width)
+  assert.equal(after.output.height, before.output.height)
+  const [a] = before.output.levels
+  const [b] = after.output.levels
+  assert.equal(a.length, b.length)
+  let changed = 0,
+    max = 0
+  for (let start = 0; start < a.length; start += 4) {
+    let delta = 0
+    for (let i = start; i < start + 4; i++) delta = Math.max(delta, Math.abs(a[i] - b[i]))
+    if (delta) changed++
+    max = Math.max(max, delta)
+  }
+  return { changed, max }
+}
+
+export function compareBuffers([a, b]) {
+  assert.deepEqual(Object.keys(a), Object.keys(b))
+  for (const [key, l] of Object.entries(a)) {
+    const r = b[key]
+    assert.equal(l.length, r.length, key)
+    if (!l.equals(r)) assert.fail(`${key} differs at byte ${l.findIndex((v, i) => v !== r[i])}`)
+  }
+  return Object.keys(a).length
+}
+
 export async function comparison(
   base,
   { candidate = process.env.CANDIDATE ?? '.', historical = false, timed = false } = {},
@@ -173,88 +262,25 @@ export async function comparison(
     }
   }
 
-  // Report all changed RGBA pixels across a moving sequence before failing.
-  // This mode is useful when calibrating a reference against itself.
-  async function pixels(players) {
-    const [before, after] = players.map(p => p.output)
-    assert.equal(before.format, 'rgba8unorm')
-    assert.equal(after.format, before.format)
-    const a = await read(before, 0)
-    const b = await read(after, 0)
-    assert.equal(a.length, b.length)
-    let changed = 0,
-      max = 0
-    for (let start = 0; start < a.length; start += 4) {
-      let delta = 0
-      for (let i = start; i < start + 4; i++) delta = Math.max(delta, Math.abs(a[i] - b[i]))
-      if (delta) changed++
-      max = Math.max(max, delta)
-    }
-    assert.deepEqual(errors, [])
-    return { changed, max }
+  function capture(player, outputOnly = false) {
+    return captureTextures(outputOnly ? { output: player.output } : images(player), read)
   }
 
-  async function compareBuffers(players) {
-    let count = 0
-    const [a, b] = players.map(({ renderer }) => ({
+  async function captureBuffers({ renderer }) {
+    const sources = {
       waves: renderer.grid.current,
       light: renderer.lightGrid?.cells,
       slide: renderer.slideKey ? renderer.slide.table : undefined,
       reflections: renderer.waterHistory?.buffer,
-    }))
-    for (const [key, buffer] of Object.entries(a)) {
-      assert.equal(buffer?.size, b[key]?.size, key)
-      if (!buffer) continue
-      const readStorage = source =>
-        copy(source.size, (cmd, target) => cmd.copyBufferToBuffer(source, 0, target, 0, source.size))
-      const l = await readStorage(buffer),
-        r = await readStorage(b[key])
-      if (!l.equals(r)) assert.fail(`${key} differs at byte ${l.findIndex((v, i) => v !== r[i])}`)
-      count++
     }
-    return count
-  }
-
-  async function compare(players, name, frame) {
-    let readbacks = 0
-    const [a, b] = players.map(images)
-    assert.deepEqual(Object.keys(a), Object.keys(b))
-    for (const key of Object.keys(a)) {
-      assert.equal(!!a[key], !!b[key], key)
-      if (!a[key]) continue
-      const disabled =
-        (key === 'mirror' || key === 'mirrorDepth') &&
-        b[key].width === 1 &&
-        b[key].height === 1 &&
-        a[key].width > 1
-      assert.equal(a[key].format, b[key].format, key)
-      if (!disabled) {
-        assert.equal(a[key].width, b[key].width, key)
-        assert.equal(a[key].height, b[key].height, key)
-      }
-      assert.equal(a[key].mipLevelCount, b[key].mipLevelCount, key)
-      assert.equal(a[key].depthOrArrayLayers, b[key].depthOrArrayLayers, key)
-      for (let level = 0; level < a[key].mipLevelCount; level++) {
-        const l = await read(a[key], level),
-          r = await read(b[key], level)
-        if (disabled) {
-          // A disabled full-size target and the new single black texel.
-          assert.ok(l.every(v => !v) && r.every(v => !v))
-          readbacks++
-          continue
-        }
-        assert.equal(l.length, r.length, key)
-        if (!l.equals(r)) {
-          const first = l.findIndex((v, i) => v !== r[i])
-          assert.fail(
-            `${name} frame ${frame} ${key} mip ${level} first byte ${first}: ${l[first]} vs ${r[first]}`,
-          )
-        }
-        readbacks += a[key].depthOrArrayLayers
-      }
+    const snapshot = {}
+    for (const [key, source] of Object.entries(sources)) {
+      if (!source) continue
+      snapshot[key] = await copy(source.size, (cmd, target) =>
+        cmd.copyBufferToBuffer(source, 0, target, 0, source.size),
+      )
     }
-    assert.deepEqual(errors, [])
-    return readbacks
+    return snapshot
   }
 
   function destroy() {
@@ -268,9 +294,8 @@ export async function comparison(
     device,
     maps,
     errors,
-    compare,
-    compareBuffers,
-    pixels,
+    capture,
+    captureBuffers,
     destroy,
     description: adapter.info.description,
   }

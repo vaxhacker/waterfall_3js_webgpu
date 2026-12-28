@@ -1,7 +1,14 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { m, setup } from './gpu-commands.mjs'
-import { waitForLooks } from './render-comparison.mjs'
+import {
+  captureTextures,
+  compareBuffers,
+  comparePixels,
+  compareTextures,
+  drawPair,
+  waitForLooks,
+} from './render-comparison.mjs'
 import {
   burstOrder,
   burstSummary,
@@ -146,6 +153,58 @@ test('slider timings keep the slowest gesture and nearest-rank tail without reor
   })
   assert.deepEqual(timings([drags[0]]).gpuDoneMs, { median: 20, p95: 20, worst: 20 })
   assert.equal(drags[0].gpuDoneMs, 20)
+})
+
+test('each draw keeps its own bytes through the next draw, in either order', async () => {
+  const glow = { format: 'r8unorm', width: 2, height: 2, depthOrArrayLayers: 2, mipLevelCount: 2 }
+  for (const frame of [0, 1]) {
+    const order = []
+    const source = Buffer.alloc(8)
+    const draw = async slot => {
+      order.push(slot)
+      source.fill(slot + 1)
+    }
+    const capture = () =>
+      captureTextures({ glow, mirror: undefined }, async (texture, level) => {
+        await Promise.resolve()
+        assert.equal(texture, glow)
+        return Buffer.from(source.subarray(0, level ? 2 : 8))
+      })
+    const [a, b] = await drawPair(frame, draw, capture)
+    assert.deepEqual(order, [frame, 1 - frame])
+    assert.deepEqual(Object.keys(a), ['glow'])
+    assert.deepEqual(a.glow.levels, [Buffer.alloc(8, 1), Buffer.alloc(2, 1)])
+    assert.deepEqual(b.glow.levels, [Buffer.alloc(8, 2), Buffer.alloc(2, 2)])
+    for (const bytes of b.glow.levels) bytes.fill(1)
+    assert.equal(compareTextures([a, b], 'Cut', frame), 4)
+    b.glow.levels[1][1] = 3
+    assert.throws(() => compareTextures([a, b], 'Cut', frame), /glow mip 1 first byte 1: 1 vs 3/)
+  }
+})
+
+test('only an entirely black disabled mirror can shrink to one texel', () => {
+  const mirror = { format: 'depth32float', width: 2, height: 1, depthOrArrayLayers: 1 }
+  const a = { mirrorDepth: { ...mirror, levels: [Buffer.alloc(8)] } }
+  const b = { mirrorDepth: { ...mirror, width: 1, levels: [Buffer.alloc(4)] } }
+  assert.equal(compareTextures([a, b], 'Pool', 0), 1)
+  assert.throws(() => compareTextures([a, {}], 'Pool', 0))
+  assert.throws(() => compareTextures([{ depth: a.mirrorDepth }, { depth: b.mirrorDepth }], 'Pool', 0))
+  b.mirrorDepth.levels[0][2] = 1
+  assert.throws(() => compareTextures([a, b], 'Pool', 0))
+  b.mirrorDepth.levels[0][2] = 0
+  a.mirrorDepth.levels[0][7] = 1
+  assert.throws(() => compareTextures([a, b], 'Pool', 0))
+})
+
+test('storage and displayed pixels retain separate, exact diagnostics', () => {
+  const waves = Buffer.from([0, 0, 0, 0, 1, 2, 3, 4])
+  const changed = Buffer.from([0, 0, 0, 7, 2, 2, 3, 1])
+  assert.equal(compareBuffers([{ waves }, { waves: Buffer.from(waves) }]), 1)
+  assert.throws(() => compareBuffers([{ waves }, {}]))
+  assert.throws(() => compareBuffers([{ waves }, { waves: changed }]), /waves differs at byte 3/)
+  const output = bytes => ({ output: { format: 'rgba8unorm', width: 2, height: 1, levels: [bytes] } })
+  assert.deepEqual(comparePixels([output(waves), output(waves)]), { changed: 0, max: 0 })
+  assert.deepEqual(comparePixels([output(waves), output(changed)]), { changed: 2, max: 7 })
 })
 
 test('two draws cross a cold effect boundary together when one compilation finishes late', async () => {
