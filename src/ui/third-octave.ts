@@ -105,7 +105,8 @@ class ThirdOctave extends LitElement {
       this.requestUpdate()
       return
     }
-    const tap = this.tap = this.scope.tap(!!this.pre)
+    const tap = this.scope.tap(!!this.pre)
+    this.tap = tap
     const context = tap.node.context
     const fail = () => {
       if (tap !== this.tap) return
@@ -115,10 +116,11 @@ class ThirdOctave extends LitElement {
     }
     void install(context).then(() => {
       if (tap !== this.tap) return
-      const node = this.node = new AudioWorkletNode(context, octaveName, {
+      const node = new AudioWorkletNode(context, octaveName, {
         numberOfInputs: 1, numberOfOutputs: 0, channelCount: 2, channelCountMode: 'explicit',
         processorOptions: options(this.prefs),
       })
+      this.node = node
       node.onprocessorerror = fail
       node.port.onmessage = ({ data }: MessageEvent<Float32Array>) => {
         if (tap !== this.tap) return

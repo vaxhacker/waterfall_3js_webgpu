@@ -1,3 +1,4 @@
+import { eqEngines as engines, eqOversampling } from './catalog'
 import { indexedSelect } from './select-field'
 import { editButtons } from './edit-buttons'
 import { html, nothing, svg, type PropertyValues } from 'lit'
@@ -37,7 +38,6 @@ import { matchesRecipe } from './preset-picker'
 import eqStyle from './styles/equalizer.css'
 import faceStyle from './styles/eq-face.css'
 
-const engines = ['Classic', 'Minimum phase', 'Linear · STD', 'Linear · High', 'Linear · Max']
 const zoomSteps = [0, 3, 6, 12, 18, 24]
 const resetFields = ['Hz', 'Gain', 'Q', 'Type'] as const
 const modeHelp = [
@@ -647,7 +647,7 @@ export class Equalizer extends SettingsPanel {
         ${indexedSelect({
           id: 'oversample', label: 'EQ oversampling', setting: oversample,
           hint: 'Design the filters at twice the sample rate to refine the high end. Playback stays at the mixer rate.',
-        }, ['Off', '2×'], Math.round(this.base[oversample]), i => this.change('Oversample', i))}
+        }, eqOversampling, Math.round(this.base[oversample]), i => this.change('Oversample', i))}
         ${this.routing(oversample, 'EQ oversampling')}
       </div>` : nothing}
       <div class="timing">

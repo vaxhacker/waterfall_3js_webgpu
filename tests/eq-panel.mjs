@@ -56,6 +56,7 @@ export async function checkEqPanel(page) {
       chain,
       solo: null,
       readers: 0,
+      octaveTaps: 0,
       ticks: 0,
       theme: (name) =>
         updateWindowStyle(root.style, { ...defaults, ...palette(name), theme: name, desktopOpen: 0 }),
@@ -67,6 +68,17 @@ export async function checkEqPanel(page) {
       monitor(value) {
         state.solo = value ?? null
         audio.scope.monitor(value)
+      },
+      tap(pre) {
+        const tap = audio.scope.tap(pre)
+        state.octaveTaps++
+        return {
+          node: tap.node,
+          close() {
+            state.octaveTaps--
+            tap.close()
+          },
+        }
       },
       open(pre) {
         state.readers++
@@ -151,6 +163,7 @@ export async function checkEqPanel(page) {
   await pick('EQ traces','both')
   await watch(1)
   assert.equal(await read('audioEqMode'), 0)
+  await checkMasteringEditor(page, eq, { pick, press, preset, read, solo, watch })
   await bank.selectOption({label:'Wide banks'})
   assert.notEqual(await read('audioEqMode'),0)
   await pick('Edit curve','1')
@@ -412,4 +425,82 @@ async function silentMonitoring(page) {
     assert.ok(wave[0] > 0.28 && wave[1] < 1e-5 && wave[2] > 0.28 && wave[3] === -1, wave.join(' '))
     assert.ok(silent && released)
   }
+}
+
+// Exercise the mounted Master insert with the same detector-free stereo loop
+// as Classic. Return to Flat and the original traces before its edit checks.
+async function checkMasteringEditor(page, eq, { pick, press, preset, read, solo, watch }) {
+  const plot = eq.locator('eq-plot')
+  const point = plot.locator('button').nth(3)
+  await pick('EQ engine', '4')
+  assert.equal(await read('audioEqEngine'), 4)
+  assert.match(await eq.locator('.timing').innerText(), /170\.67 ms/)
+  await pick('EQ oversampling', '1')
+  assert.equal(await read('audioEqOversample'), 1)
+  await pick('EQ engine', '1')
+  assert.match(await eq.locator('.timing').innerText(), /1\.33 ms/)
+  await pick('EQ oversampling', '0')
+  await pick('EQ graph zoom', '1')
+  assert.equal(await plot.locator('.db.top').textContent(), '+3')
+  await pick('EQ band', '3')
+  await press('Edit value · Frequency')
+  const frequency = eq.getByRole('textbox', { name: 'Exact value · Frequency', exact: true })
+  await frequency.fill('6k8')
+  await frequency.press('Enter')
+  assert.equal(await read('audioEqDHz'), 6800)
+  await point.press('Shift+ArrowUp')
+  assert.equal(await read('audioEqDGain'), .04)
+  await press('Lock graph frequency')
+  await point.press('ArrowRight')
+  assert.equal(await read('audioEqDHz'), 6800)
+  await press('Lock graph frequency')
+  await pick('Reset EQ controls', { index: 1 })
+  assert.equal(await read('audioEqDHz'), 2350)
+  assert.equal(await read('audioEqDGain'), 0)
+
+  await press('Snap to overtones')
+  await press('Hunt frequency')
+  assert.deepEqual(await solo(), { lane: 0, band: 3, hunt: true })
+  await point.press('ArrowRight')
+  assert.equal(await read('audioEqDHz'), 4700)
+  assert.match(await plot.locator('.harmonic').textContent(), /Overtone 1/)
+  await point.press('Home')
+  assert.equal(await read('audioEqDHz'), 2350)
+  await point.press('Escape')
+  assert.equal(await solo(), null)
+  await press('Snap to overtones')
+  // Hold the pointer still to verify releasing just the modifier ends a hunt.
+  await point.hover()
+  await page.keyboard.down('Control')
+  try {
+    await page.mouse.down()
+    try {
+      assert.deepEqual(await solo(), { lane: 0, band: 3, hunt: true })
+    } finally {
+      await page.keyboard.up('Control')
+    }
+    assert.equal(await solo(), null)
+  } finally {
+    await page.mouse.up()
+  }
+  await pick('EQ graph zoom', '0')
+  await pick('EQ traces', 'octave')
+  await watch(0)
+  const meter = eq.locator('third-octave')
+  await meter.scrollIntoViewIfNeeded()
+  assert.equal(await meter.locator('.bar').count(), 31)
+  await page.waitForFunction(() => {
+    const state = window.eqCheck
+    const view = state.desk.shadowRoot.querySelector('eq-studio').shadowRoot.querySelector('third-octave')
+    return state.octaveTaps === 1 &&
+      [...view.shadowRoot.querySelectorAll('.bar')].some(bar => Number(bar.style.getPropertyValue('--level')) > 0)
+  })
+  await pick('EQ traces', 'both')
+  await page.waitForFunction(() => window.eqCheck.octaveTaps === 0)
+  await preset('Flat')
+  assert.equal(await read('audioEqEngine'), 0)
+  assert.equal(await read('audioEqOversample'), 0)
+  await pick('EQ band', '0')
+  await eq.evaluate(el => el.revealPlot())
+  await watch(1)
 }

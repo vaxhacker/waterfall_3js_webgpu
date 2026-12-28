@@ -188,7 +188,7 @@ class EqPlot extends LitElement {
     return 4.5 * Math.log2(q)
   }
   private get span() {
-    if (!this.mastering) return 18
+    if (!this.mastering) return this.points.some(point => Math.abs(this.position(point)) > 18) ? 24 : 18
     // Changing the scale mid-drag moves both the handle and its hit target.
     if (this.pointer) return this.pointer.span
     if (this.zoomDb) return this.zoomDb
@@ -208,14 +208,14 @@ class EqPlot extends LitElement {
       index,
       hz: limit(Math.round(hz), 20, 20000),
       gain: keepGain ? gain : this.mastering
-        ? limit(Math.round(gain * 25) / 25, -24, 24) : limit(Math.round(gain * 10) / 10, -18, 18),
+        ? limit(Math.round(gain * 25) / 25, -24, 24) : limit(Math.round(gain * 10) / 10, -24, 24),
     }
     if (q !== undefined) {
       const point = this.points[index]!
       if (point.passes === 2 || (this.mastering && limitedQ(point)))
         detail.q = limit(Math.round(q * 100) / 100, .35, 1.41)
       else if (this.mastering) detail.q = limit(Math.round(q * 100) / 100, .05, 20)
-      else detail.q = limit(Math.round(q * 20) / 20, this.studio ? 0.15 : 0.2, this.studio ? 16 : 12)
+      else detail.q = limit(Math.round(q * 20) / 20, .05, 20)
     }
     emit(this, 'edit-point', detail)
   }
@@ -311,7 +311,7 @@ class EqPlot extends LitElement {
       return
     }
     const height = absolute ? ((50 - v) * drag.span) / 43.2 : this.position(point) + dy
-    if (hasGain(point.type)) this.updatePoint(index, hz, height, undefined, !!this.mastering && !absolute && !dy)
+    if (hasGain(point.type)) this.updatePoint(index, hz, height, undefined, !absolute && !dy)
     else if (this.canEditQ(point)) this.updatePoint(index, hz, point.gain, 2 ** (height / 4.5))
     else this.updatePoint(index, hz, point.gain, undefined, true)
   }
@@ -346,7 +346,7 @@ class EqPlot extends LitElement {
       const harmonic = limit(Math.round(point.hz / root) + dx, 1, overtoneLimit(root))
       const next = event.key === 'Home' ? root : event.shiftKey || this.snapOvertones ? harmonic * root : hz
       this.updatePoint(index, next, point.gain, undefined, true)
-    } else if (this.mastering && (dx || fixedCut(point))) {
+    } else if (dx || (this.mastering && fixedCut(point))) {
       if (dx && !this.frequencyLock) this.updatePoint(index, hz, point.gain, undefined, true)
     } else if (this.canEditQ(point) && (event.altKey || !hasGain(point.type))) {
       const start = limitedQ(point) ? limit(point.q, .35, 1.41) : point.q
