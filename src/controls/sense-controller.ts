@@ -1,6 +1,7 @@
 import type { Lab } from '../lab'
 import { tools, type Tool } from '../sim/setting-options'
 import type { Parameter } from '../sim/settings'
+import { mixFeedback } from './controllers/outputs'
 import type { Devices } from './devices'
 import { SenseFeedback } from './sense-feedback'
 import { SenseMotion } from './sense-motion'
@@ -88,10 +89,11 @@ export class SenseController {
   private readonly gesture = new TriggerActions()
   private readonly feedback = new SenseFeedback()
   private attached = false
+  private sending = false
   private extra: Offsets = empty
 
   active(d: Devices) {
-    return this.attached || d.triggers.connected || d.effects.playing || d.effects.recording || this.extra.size > 0
+    return this.attached || this.sending || d.ports.active || d.triggers.connected || d.effects.playing || d.effects.recording || this.extra.size > 0
   }
   offsets(d: Devices) { return together(d.offsets, this.extra) }
 
@@ -101,21 +103,31 @@ export class SenseController {
     this.feedback.reset(lab)
     this.gesture.reset(lab)
     this.extra = empty
-    this.attached = false
+    this.attached = this.sending = false
+    d.ports.pause()
     d.effects.reset()
     d.triggers.update(true, 0)
   }
 
   advance(lab: Lab, d: Devices, dt: number, now: number, recording: boolean, tool: (value: Tool) => void) {
-    const { sense, triggers, effects } = d
+    const { triggers, effects, ports } = d
+    const { sense, tune } = d.hidProgram
     if (!d.enabled || d.testing || d.learn || (this.attached && !triggers.connected)) return this.reset(lab, d)
     this.attached = triggers.connected
     const pilot = !!lab.pilot
     const zoom = d.feedback(lab.camera.radius, false)
     const input = triggers.input
-    if (this.attached) {
-      const frame = this.feedback.frame(lab, now, sense, input, zoom, recording || !!lab.pilot?.take || effects.recording)
-      if (frame) triggers.output(frame)
+    const sending = this.attached || ports.active
+    if (this.sending && !sending) this.feedback.reset(lab)
+    this.sending = sending
+    if (sending) {
+      const options = { ...sense, beat:true, vibration:100, lights:this.attached && sense.lights }
+      const frame = this.feedback.frame(lab, now, options, input, zoom, recording || !!lab.pilot?.take || effects.recording)
+      if (frame) {
+        if (frame.strong !== undefined) frame.haptic = lab.audio.haptics?.read() ?? 0
+        if (this.attached) triggers.output(mixFeedback(frame, sense, tune))
+        ports.play(frame, now, d.book, d.sense, this.attached)
+      }
     }
     if (lab.switching || !input || pilot) this.gesture.reset(lab)
     else if (this.gesture.apply(lab, sense.triggers, input, tool)) return

@@ -1,0 +1,16 @@
+{
+  "title": "Gamepad",
+  "match": ".*",
+  "family": "standard",
+  "accent": "#78f1d0",
+  "buttons": [
+    "A",
+    "B",
+    "X",
+    "Y",
+    "LB",
+    "RB",
+    "LT",
+    "RT"
+  ]
+}

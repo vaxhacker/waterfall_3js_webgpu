@@ -20,6 +20,7 @@ export interface SenseOutput {
   light?: RGB
   strong?: number
   weak?: number
+  haptic?: number
   impact?: number
   beat?: number
 }

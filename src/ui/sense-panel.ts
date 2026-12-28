@@ -20,9 +20,20 @@ const modes = {
 const strength = ['Off', 'Light', 'Medium', 'Firm']
 
 export function sensePanel(d: Devices, changed: () => void, repaint: () => void,
-  speaker: (useDefault: boolean) => void, speakerStatus: string) {
-  const { sense: s, triggers: hid, effects } = d
-  const save = () => { d.save(); changed() }
+  speaker: (useDefault: boolean) => void, speakerStatus: string, port?: number) {
+  const { triggers: hid, effects } = d
+  const target = hid.connected || hid.busy ? d.ports.hidPort : port
+  const s = { ...d.program(target).sense }
+  const save = () => {
+    d.editProgram(target, p => { p.sense = s })
+    changed()
+  }
+  const connect = () => {
+    if (hid.connected) return void hid.disconnect()
+    d.ports.hidPort = port
+    hid.setStrength(s.resistance)
+    void hid.connect()
+  }
   const toggle = (key: 'motion' | 'bank' | 'lights' | 'beat', label: string) =>
     html`<label><input type="checkbox" .checked=${s[key]} @change=${() => { s[key] = !s[key]; save() }}>${label}</label>`
   function select<K extends 'triggers' | 'touch' | 'gyroEffect'>(key: K, label: string, choices: readonly string[]) {
@@ -32,15 +43,16 @@ export function sensePanel(d: Devices, changed: () => void, repaint: () => void,
     }}>${choices.map(value => html`<option .selected=${s[key] === value}>${value}</option>`)}</select></label>`
   }
   const range = (key: 'sensitivity' | 'vibration', label: string, min: number, max: number, tip: string) =>
-    html`<div @change=${save}>${rangeField({ label, value: s[key], min, max, step: 5, unit: '%', tip,
-      change: value => { s[key] = value; repaint() } })}</div>`
+    html`<div>${rangeField({ label, value: s[key], min, max, step: 5, unit: '%', tip,
+      change: value => { s[key] = value; save() } })}</div>`
   const busy = d.testing || !!d.learn
   const time = effects.duration.toFixed(1)
   const taking = effects.recording || effects.playing
   return html`<section class="sense" aria-label="DualSense settings">
     <div class="connection">
+      ${target !== undefined ? html`<strong>Controller ${target+1}</strong>` : nothing}
       <button class="go" ?disabled=${hid.busy || !hid.supported || !d.enabled}
-        @click=${() => hid.connected ? hid.disconnect() : hid.connect()}>
+        @click=${connect}>
         ${hid.connected ? 'Disconnect DualSense' : 'Connect DualSense'}</button>
       <span role="status">${!d.enabled ? 'Enable gamepads in the Gamepad tab.' :
         !hid.supported ? 'Motion and feedback need WebHID in a secure desktop browser.' :
@@ -100,7 +112,7 @@ export function sensePanel(d: Devices, changed: () => void, repaint: () => void,
     <div class="connection">
       <button ?disabled=${speakerStatus === 'Choosing…'} @click=${() => speaker(false)}>Choose speaker</button>
       <button ?disabled=${speakerStatus === 'Choosing…'} @click=${() => speaker(true)}>System default</button>
-      <span role="status">${speakerStatus || 'Route the mix to a controller speaker if your system offers one.'}</span>
+      <span role="status">${speakerStatus || 'Moves the entire mix. For separate cues, choose a controller and open Haptics & sound.'}</span>
     </div>
   </section>`
 }

@@ -1,3 +1,4 @@
+import { HapticMix } from './haptic-mix'
 import type { DiveAudio } from './dive-audio'
 import type { MonitoredVoice, VoiceId } from './voice'
 import type { EchoTest } from './echo'
@@ -35,6 +36,7 @@ export type RackAudio = Pick<FallsAudio,
 // FallsAudio owns the device and pending start. The capture stream stays connected
 // to SoundMixer while individual scene decks come and go.
 export class FallsAudio {
+  readonly haptics = new HapticMix()
   private studio: SoundMixer<AudioContext> | undefined
   constructor(
     private readonly sample?: Listen,
@@ -216,6 +218,7 @@ export class FallsAudio {
   }
 
   private stopPlaybackWatch() {
+    this.haptics.stop()
     this.stopWatching?.()
     this.stopWatching = undefined
   }
@@ -317,8 +320,10 @@ export class FallsAudio {
     if (paused) return this.holdFrame()
     if (this.studio.ctx.state === 'closed') return
     this.stopWatching ??= watchPlayback(this.studio)
-    if (this.studio.ctx.state === 'running')
+    if (this.studio.ctx.state === 'running') {
       this.studio.update(flow, distance, design, sceneTime, area, mix, impact, listener, waiting)
+      this.haptics.update(this.studio.ctx, this.studio.hapticSources)
+    }
   }
 
   /** Until the next mixer update both decks are still at the old drive.

@@ -680,6 +680,7 @@ export function createStudio(
     playVoice: instruments.play,
     beginVoice: instruments.begin,
     insert:mixer.insert,
+    hapticStrip: mixer.strip,
     setMasterOrder,
     tapeMeter: (id: TapeId) => id === 'Tape' ? master.tape : tape.read(id),
     tapMeter: tape.a.effect.readTaps,

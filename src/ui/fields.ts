@@ -311,11 +311,13 @@ export abstract class SettingsPanel extends LitElement {
     editVisit: { attribute: false },
     pins: { attribute: false },
     compactSliders: { type: Boolean },
+    localDials: { type: Boolean },
   }
   declare settings: Settings
   declare editVisit?: object | undefined
   declare pins: readonly Field[] | undefined
   declare compactSliders?: boolean
+  declare localDials?: boolean
 
   static override styles = [...foundation, settingsStyles]
 
@@ -446,6 +448,7 @@ export abstract class SettingsPanel extends LitElement {
       ${action}${this.routing(key, label, !rotary && compact)}
     </div>`
     return html`<flow-slider
+      .direct=${!!this.localDials}
       .scene=${this.sliderVisit}
       .param=${key}
       .label=${label}
@@ -465,6 +468,7 @@ export abstract class SettingsPanel extends LitElement {
   }
 
   protected routing(key: Parameter, label = controls[key][0], compact = false) {
+    if (this.localDials) return html``
     return html`<parameter-routes .compact=${compact} .scene=${this.sliderVisit} .param=${key} .label=${label} .sources=${this.settings}
       .mask=${this.settings.routes[key] ?? 0} .amounts=${this.settings.routeAmounts?.[key]}
       .ranges=${this.settings.routeRanges?.[key]}>${this.pin(key,label)}</parameter-routes>`
