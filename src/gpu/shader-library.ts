@@ -197,8 +197,7 @@ const landscape = [
   birdShader,
 ]
 
-const ordinary = omitFeature(falls, 'courses')
-const cascade = [
+const cascadeFiles = (water: string) => [
   airjetShader,
   channel,
   station,
@@ -219,7 +218,7 @@ const cascade = [
   duck,
   debris,
   diveBubbles,
-  ordinary,
+  water,
   cataract,
   whiteWater,
   elements,
@@ -234,6 +233,11 @@ const cascade = [
   lavaBlaze,
 ]
 
+// Parse the course boundaries when the first device requests shaders.
+// Subsequent devices can reuse the ordinary falls source.
+const baseCourses = cascadeFiles(falls)
+let ordinary: string[] | undefined
+
 /** One library per device plan. ShaderSource resolves declarations only when
  * a pass first asks for an entry point. Optional families are lazy too. */
 export function shaderLibrary(device: GPUDevice) {
@@ -245,7 +249,8 @@ export function shaderLibrary(device: GPUDevice) {
   }
 
   let gorge: string[] | undefined
-  const baseCourses = cascade.map(file => (file === ordinary ? falls : file))
+  ordinary ??= cascadeFiles(omitFeature(falls, 'courses'))
+  const cascade = ordinary
   const inCourses = () => (gorge ??= courseFiles(baseCourses))
   let falling: ShaderSource | undefined
 
