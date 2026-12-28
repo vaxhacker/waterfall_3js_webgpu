@@ -934,8 +934,28 @@ test('every controller preset has valid editable routes and survives a save', ()
   }
 })
 
+function controllerStorage(t) {
+  const files = new Map()
+  const storage = {
+    getItem: key => files.get(key) ?? null,
+    setItem: (key, value) => files.set(key, value),
+  }
+  const original = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
+  Object.defineProperty(globalThis, 'localStorage', { value: storage, configurable: true })
+  t.after(() => {
+    if (original) Object.defineProperty(globalThis, 'localStorage', original)
+    else delete globalThis.localStorage
+  })
+  function open() {
+    const devices = new Devices(() => assert.fail())
+    devices.restore()
+    return devices
+  }
+  return { files, open, key: 'waterfallsim.bindings.v2' }
+}
+
 test('independent presets and simultaneous trigger assignments survive edits, disconnects and reload', t => {
-  const { open, files, key } = profileStorage(t)
+  const { open, files, key } = controllerStorage(t)
   const d = open(), motion = new Map()
   const programs = controllerPresets()
   const dam = programs.find(p => p.title === 'Dam break')
@@ -970,7 +990,7 @@ test('independent presets and simultaneous trigger assignments survive edits, di
 })
 
 test('Learn can listen to one unconfigured raw controller while another is playing', t => {
-  const d = profileStorage(t).open(), learned = []
+  const d = controllerStorage(t).open(), learned = []
   d.learn = id => learned.push(id)
   d.learnPort = 1
   d.poll([pad(0,0,0),pad(1,0,0,'')])
@@ -981,7 +1001,7 @@ test('Learn can listen to one unconfigured raw controller while another is playi
 })
 
 test('motor capabilities and independent vibration gains select only the available outputs', t => {
-  const d = profileStorage(t).open(), calls = []
+  const d = controllerStorage(t).open(), calls = []
   const pads = ['dual-rumble','trigger-rumble','pulse','none'].map((type,index) => {
     const p = pad(index,0,0)
     if (type === 'pulse') p.hapticActuators = [{pulse: power => calls.push([type,power]) && Promise.resolve()}]
@@ -1004,7 +1024,7 @@ test('motor capabilities and independent vibration gains select only the availab
 })
 
 test('Haptics starts with editable 48 dB/oct cuts and a limiter, then remembers even an empty chain', t => {
-  profileStorage(t)
+  controllerStorage(t)
   const mix = new HapticMix(), stale = new HapticMix()
   assert(!mix.hasSends)
   assert.deepEqual(mix.chain,['EQ','Limiter'])
