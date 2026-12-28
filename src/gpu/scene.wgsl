@@ -492,6 +492,10 @@ fn weathered(p: vec3f) -> vec3f {
 }
 
 fn displace(v: Geometry, speed: ptr<function, f32>) -> vec3f {
+  // The hidden stone of a gorge only stops the water. Neither the eye nor the sun meets it.
+  if (inGorge() && v.kind.x == 0. && v.kind.y == 1.) {
+    return vec3f(0., -900., 0.);
+  }
   // Most bank vertices are fixed stone. Its position is already final
   // in unwarped space, unless a negative shade marks a river bank.
   if (v.kind.x == 0. && v.kind.y >= 0. && g.pattern.x == 0. && g.scene.z < 2.) {
@@ -522,7 +526,7 @@ fn displace(v: Geometry, speed: ptr<function, f32>) -> vec3f {
     p = weathered(p);
   }
   let kind = floor(v.kind.x);
-  if (hasObjects() && kind == 11.) {
+  if (hasRegionalObjects() && kind == 11.) {
     return bambooPoint(v, speed);
   }
   if (kind >= 7.) {
@@ -567,6 +571,12 @@ fn displace(v: Geometry, speed: ptr<function, f32>) -> vec3f {
         h * (1. - sprout) + (1.5 * h + .12) * (1. - clearOfFalls(p - vec3f(0., h, 0.)) * clearOfTrees(p));
     }
   }
+  // A tree of the gorge says at each place how far the wind moves it.
+  if (inGorge() && (kind == 1. || kind == 2.)) {
+    let sample = windSample(p, fract(v.kind.x), 0.);
+    *speed = sample.w;
+    return warp(p + sample.xyz);
+  }
   if (kind >= 7. || kind == 3. || kind == 1.) {
     let blade = kind == 8. || kind == 9.;
     let rooted = select(sat(p.y * .83), sat(length(v.n) - 1.), blade);
@@ -599,7 +609,7 @@ fn displace(v: Geometry, speed: ptr<function, f32>) -> vec3f {
       }
     }
   }
-  if (hasObjects() && v.kind.x == 6.4375) {
+  if (hasRegionalObjects() && v.kind.x == 6.4375) {
     p.y -= courseLoss(v.kind.y);
   }
   if (v.kind.x == 5.125 && v.kind.y >= 170. && v.kind.y < 171.) {
@@ -666,7 +676,7 @@ fn rockVS(v: Geometry, @builtin(vertex_index) vid: u32) -> Varyings {
   let id = select(floor(v.kind.x), v.kind.x, floor(v.kind.x) == 6. || (atLake() && v.kind.x < 1.));
   var normal = v.n;
   var shade = abs(v.kind.y);
-  if (hasObjects() && id == 11.) {
+  if (hasRegionalObjects() && id == 11.) {
     return bambooVertex(v, p, tri, speed);
   }
   if (id == 0.) {
@@ -678,9 +688,14 @@ fn rockVS(v: Geometry, @builtin(vertex_index) vid: u32) -> Varyings {
         normal = normalize(mix(v.n, slope, select(.68, .84, bankBed() == 1.)));
       }
     }
+    if (inGorge() && v.kind.x > 0. && gorgeCold() > 0.) {
+      let ice = gorgeGrown(v.p, v.n, shade);
+      p += ice.p - v.p;
+      normal = ice.n;
+    }
     return Varyings(clip(p), p, normal, vec2f(id, shade), v.p, tri, speed);
   }
-  if (hasObjects() && v.kind.x == 6. && v.kind.y == 10. && g.style.w == 12.) {
+  if (hasRegionalObjects() && v.kind.x == 6. && v.kind.y == 10. && g.style.w == 12.) {
     p.z -= .19 * stationRecess(v.p);
   }
   if (v.kind.x >= 5.25 && v.kind.x < 6.) {
@@ -702,7 +717,7 @@ fn rockVS(v: Geometry, @builtin(vertex_index) vid: u32) -> Varyings {
   }
   var local = v.p;
   // Keep the courses of a worn pyramid level.
-  if (hasObjects() && id == 6.4375) {
+  if (hasRegionalObjects() && id == 6.4375) {
     local.y -= courseLoss(shade);
     shade = coursePlace(shade);
   }
@@ -1313,10 +1328,16 @@ fn bankLook(v: Varyings, kind: i32) -> ZonePixel {
   let dt = dpdy(v.local.xy);
   let across = dpdy(p) * ds.x - dpdx(p) * dt.x;
   let footprint = max(length(dpdx(p)), length(dpdy(p))) * g.sampling.x;
+  if (inGorge() && abs(v.kind.x - BRIDGE_RAIL) < .001) {
+    discard;
+  }
   if (g.detail.z > 0. && p.y < poolStage()) {
     discard;
   }
-  if (hasObjects() && v.kind.x > 11.005 && v.kind.x < 11.5 && bambooGap(v)) {
+  if (hasRegionalObjects() && v.kind.x > 11.005 && v.kind.x < 11.5 && bambooGap(v)) {
+    discard;
+  }
+  if (inGorge() && gorgeGap(i32(v.kind.x + .5), v.kind.y, v.tri, vec2f(dpdx(v.tri.z), dpdy(v.tri.z)))) {
     discard;
   }
   if (bankDepthOnly != 0u) {
@@ -1331,7 +1352,8 @@ fn bankLook(v: Varyings, kind: i32) -> ZonePixel {
   let glacier = kind == 0 && glacialBed();
   let terrace = kind == 6 && v.kind.x > 6.011 && v.kind.x < 6.106;
   let relief = terrace && abs(v.kind.x - RELIEF) < .001;
-  let atStation = hasObjects() && !terrace && g.style.w == 12. && (kind == 4 || kind == 6) && p.z < 0.;
+  let atStation =
+    hasRegionalObjects() && !terrace && g.style.w == 12. && (kind == 4 || kind == 6) && p.z < 0.;
   let finish = i32(round(v.kind.y));
   let fixture = atStation;
   let eye = select(g.eye.xyz, scenePoint(g.eye.xyz), fixture || (kind == 10 && g.hemp.x > 0.));
@@ -1351,10 +1373,10 @@ fn bankLook(v: Varyings, kind: i32) -> ZonePixel {
     }
   }
   let part = round(-.25 * v.local.z);
-  let culm = hasObjects() && kind == 11 && v.local.z < 0.;
+  let culm = hasRegionalObjects() && kind == 11 && v.local.z < 0.;
   var n = normalize(v.normal);
   var uv = vec2f(p.x + p.z * 0.72, p.y + p.z * 0.58 - p.x * 0.16);
-  if (hasObjects() && kind == 6 && !terrace && g.style.w == 11.) {
+  if (hasRegionalObjects() && kind == 6 && !terrace && g.style.w == 11.) {
     uv = pyramidSheet(p, n);
   }
   var fine = .5;
@@ -1430,7 +1452,7 @@ fn bankLook(v: Varyings, kind: i32) -> ZonePixel {
     if (kind == 10) {
       color = vec3f(0.068, 0.225, 0.023);
     }
-    if (hasObjects() && kind == 11) {
+    if (hasRegionalObjects() && kind == 11) {
       color = vec3f(0.042, 0.15, 0.052);
     }
     if (kind == 2 || kind == 12) {
@@ -1493,9 +1515,9 @@ fn bankLook(v: Varyings, kind: i32) -> ZonePixel {
         color *= 1. + clear * g.hemp.w * (fiber - .45) * .84;
       }
     }
-    if (hasObjects() && culm) {
+    if (hasRegionalObjects() && culm) {
       color = bambooWood(v.local, max(abs(ds), abs(dt)) * g.sampling.x, &n, wet, &rough);
-    } else if (hasObjects() && kind == 11 && ribbon) {
+    } else if (hasRegionalObjects() && kind == 11 && ribbon) {
       let span = max(abs(ds), abs(dt)) * g.sampling.x;
       let blade = sat((v.local.z - .66) * 2.5);
       let bladeNormal = normalize(v.normal);
@@ -1681,7 +1703,7 @@ fn bankLook(v: Varyings, kind: i32) -> ZonePixel {
     rough = .81;
   }
   var sunned = 1.;
-  if (hasObjects() && !terrace && kind == 6 && g.style.w == 11.) {
+  if (hasRegionalObjects() && !terrace && kind == 6 && g.style.w == 11.) {
     let stone =
       pyramidStone(
         v.local,
@@ -1807,9 +1829,42 @@ fn bankLook(v: Varyings, kind: i32) -> ZonePixel {
     n = stone.normal;
     rough = clamp(stone.rough + g.finish.w, .06, 1.);
   }
+  if (inGorge() && kind == 6 && !terrace && g.scene.x == 0.) {
+    cap = vec2f(0.);
+    let bridge =
+      bridgeConcrete(
+        v.local,
+        normalize(v.normal),
+        fine,
+        blotch,
+        wet,
+        footprint,
+        abs(v.kind.x - BRIDGE_STONE) < .001,
+      );
+    color = bridge.base;
+    n = bridge.normal;
+    rough = clamp(bridge.rough + g.finish.w, .06, 1.);
+    snow = bridge.snow;
+  }
   if (atLake() && (kind == 1 || kind == 2)) {
     color = lakeTree(p, kind, v.kind.y, fine, blotch);
     n = normalize(mix(n, normalize(v.normal), .6));
+  }
+  if (inGorge() && kind == 0 && g.scene.x == 0.) {
+    let stone = gorgeStone(p, v.local, v.kind.y, v.normal, wet, footprint);
+    color = stone.base;
+    n = stone.normal;
+    rough = clamp(stone.rough + g.finish.w, .06, 1.);
+    snow = stone.snow;
+    // These two run along one slope, and would smear on the others.
+    fine = .5;
+    blotch = .5;
+    cap = vec2f(0.);
+    wet = stone.wet;
+  }
+  if (inGorge() && (kind == 1 || kind == 2)) {
+    n = normalize(v.normal);
+    color = gorgePlant(p, kind, v.kind.y, v.tri, n, fine, blotch);
   }
   // The cliff and its trees take their colors last, and snow lies on them.
   if (atLake() && g.ice.z > 0. && bankBed() == 0.) {
@@ -1857,7 +1912,7 @@ fn bankLook(v: Varyings, kind: i32) -> ZonePixel {
     rough = mix(rough, lime.w, crust.a);
   }
   var stationEmission = vec3f(0.);
-  if (hasObjects() && atStation) {
+  if (hasRegionalObjects() && atStation) {
     let span = clamp(sqrt(ds * ds + dt * dt) * g.sampling.x, vec2f(.0004), vec2f(.38));
     let surface =
       stationFinish(v.local, normalize(v.normal), view, finish, footprint, span, wet, fine, blotch);
@@ -2038,6 +2093,12 @@ fn bankLook(v: Varyings, kind: i32) -> ZonePixel {
     if (atLake() && cliff) {
       lit += color * lakeSun(light, l, fill, n.y);
     }
+    if (inGorge() && kind == 0 && g.scene.x == 0.) {
+      lit = gorgeLight(lit, color, n, length(v.normal));
+    }
+    if (inGorge() && kind == 6 && g.scene.x == 0.) {
+      lit = gorgeLight(lit, color, n, 1.);
+    }
     if (!plant && (!atStation || finish != 4)) {
       let reflectedDir = reflect(-view, n);
       lit *= 1. - .17 * water.shadow * g.post.y;
@@ -2082,13 +2143,17 @@ fn bankLook(v: Varyings, kind: i32) -> ZonePixel {
       lit += lightColor() * (dew * select(.15, .042, ribbon) + pow(rim, 2.) * select(.012, .003, ribbon));
     }
   }
-  if (hasObjects() && g.style.w == 12.) {
+  // Leaves let the light of the sky through, so they get it from both sides.
+  if (inGorge() && (kind == 1 || kind == 2)) {
+    lit = gorgeLight(lit, color * select(1., 2.2, kind == 1), n, v.kind.y);
+  }
+  if (hasRegionalObjects() && g.style.w == 12.) {
     lit += stationEmission + sluiceLight(p, n, view, color, rough, false);
     if (p.y > 5.8 && p.y < 12.45 && p.z < -2.6 && (!atStation || finish != 4)) {
       lit += stationSpill(stationBay(select(v.local, p, kind >= 8 && kind <= 11)), n, color);
     }
   }
-  if (hasObjects() && atStation && finish == 11 && g.roofShift.x > 0.) {
+  if (hasRegionalObjects() && atStation && finish == 11 && g.roofShift.x > 0.) {
     lit *= roofContact(v.local);
   }
   if (hasObjects() && shrine) {

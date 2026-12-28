@@ -578,8 +578,8 @@ export const layouts: Readonly<Record<string, Layout>> = {
     'surge', { spillway: 'surge', shred: 'bubbles', plume: 'distance' },
   ),
   'Multnomah Falls': cast(
-    ['spill', 'pinch', 'crest', 'plume', 'spray', 'wakes', 'stone', 'key'],
-    'duet', { spill: 'surge', plume: 'distance', spray: 'bubbles', stone: 'birds' },
+    ['spill', 'white', 'autumn', 'wind', 'haze', 'pool', 'sun', 'shade'],
+    'duet', { spill: 'surge', white: 'bubbles', autumn: 'crickets', wind: 'birds' },
   ),
   'Latourell Falls': cast(
     ['chute', 'pinch', 'crest', 'veil', 'spray', 'wind', 'polish', 'key'],
@@ -802,6 +802,10 @@ export const layouts: Readonly<Record<string, Layout>> = {
   'Shoshone Falls': cast(
     ['notches', 'spillway', 'crest', 'shred', 'plume', 'splinter', 'sun', 'amber'],
     'surge', { spillway: 'surge', shred: 'bubbles', plume: 'distance' },
+  ),
+  'Closed Until the Thaw': cast(
+    ['spill', 'white', 'ice', 'frost', 'haze', 'pool', 'sun', 'night'],
+    'nocturne', { spill: 'surge', ice: 'bells', frost: 'pluck', haze: 'distance' },
   ),
   'Grand Canyon · The Lost Spillway': cast(
     ['head', 'fan', 'crest', 'froth', 'mineral', 'see', 'stone', 'sun'],

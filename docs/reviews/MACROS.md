@@ -123,7 +123,7 @@ Use the edit button on a macro to see each slider, range and curve. After moving
 | 084 · [Blue Hour at the Spill](https://thewaterfall.co/#p=k6hquj) | Lift the veil + Spray trails | **2 Spray trails** · deeper, quicker water swells | **Blue plume** · Raise the fine fog along the lower right of a very smooth column. Keep the blue surface in sight. |
 | 085 · [Niagara · Horseshoe Falls](https://thewaterfall.co/#p=ocj9xr) | Rapids + River bend | **1 Rapids** · ↑ Bubble density, ↑ Diffusion | **Horseshoe mist** · The horseshoe already carries almost maximum flow. Roll a wave around the lip and lift the spray behind it. |
 | 086 · [Victoria Falls](https://thewaterfall.co/#p=1eppvb6) | Broken ledge + Sluice gate | **2 Sluice gate** · ↑ Tidal swell, ↓ Wave period | **Long curtain** · Separate the broad panels of the white wall. Draw the haze down to reveal their feet. |
-| 087 · [Multnomah Falls](https://thewaterfall.co/#p=1qbu8ls) | Over the edge + Cinch | **1 Over the edge** · ↑ Tidal swell, ↓ Wave period | **Under the bridge** · Keep the stream between the bridge supports. Shape the lower rebound against the stone. |
+| 087 · [Multnomah Falls](https://thewaterfall.co/#p=1qbu8ls) | Over the edge + Whitewater | **1 Over the edge** · ↑ Tidal swell, ↓ Wave period | **Under the bridge** · Keep the stream between the bridge supports. Shape the lower rebound against the stone. |
 | 088 · [Latourell Falls](https://thewaterfall.co/#p=xgq1w1) | Shoot the gap + Cinch | **6 Crosswind** · quicker, wider birdsong | **Basalt thread** · Follow the single thread down the ribbed cliff and spread its landing at pool level. |
 | 089 · [The Silent Bell](https://thewaterfall.co/#p=lvhf2) | Painted planes + Mineral veins | **2 Mineral veins** · more detuning and faster drift | **Painted bell** · Warm the split fan against the pale printed arch and keep mossy outlines on the pillars. |
 | 090 · [Foxglove Reach](https://thewaterfall.co/#p=dw61so) | Painted planes + Mineral veins | **3 Rapids** · ↑ Bubble density, ↑ Diffusion | **Foxglove river** · Trade brushy green facets for sharper ripples where the upstream bend starts. |
@@ -605,7 +605,7 @@ Use the edit button on a macro to see each slider, range and curve. After moving
 </details>
 
 <details>
-<summary><strong>501–519</strong> · Bellows Below the Falls to Each Grain Casts a Shadow</summary>
+<summary><strong>501–520</strong> · Bellows Below the Falls to Closed Until the Thaw</summary>
 
 | Scene | Macros 1 and 2 | Sound follows | First macro preset and scene note |
 | --- | --- | --- | --- |
@@ -628,6 +628,7 @@ Use the edit button on a macro to see each slider, range and curve. After moving
 | 517 · [The Blue Keyhole](https://thewaterfall.co/#p=1o3cv35) | Wet stone + Discharge | **2 Discharge** · ↑ Tidal swell, ↓ Wave period | **The arch opens** · Leave fine strings across the open gaps. Pick out wet glints on the rock. |
 | 518 · [Before the Footprints](https://thewaterfall.co/#p=ijw68j) | Grazing light + Fan out | **3 Discharge** · ↑ Tidal swell, ↓ Wave period | **First light on sand** · Let the sun climb across the back wall. Show wet detail across the stone. |
 | 519 · [Each Grain Casts a Shadow](https://thewaterfall.co/#p=1gzc7ss) | Grazing light + Clear crest | **2 Clear crest** · ↓ Low roar, ↑ Fine spray | **Edge of the shadow** · Show wet detail across the stone. Lift the sun back off the water. |
+| 520 · [Closed Until the Thaw](https://thewaterfall.co/#p=k5nvt2) | Over the edge + Whitewater | **1 Over the edge** · ↑ Tidal swell, ↓ Wave period | **Ice on both sides** · Open the lip and deepen its ridges. Cut bright veins into the ice. |
 
 </details>
 
@@ -637,9 +638,9 @@ The 1.2.1 review covered the subject, framing, movement and light of the first 4
 
 Two of those checks changed the mapping. At full travel, **Hard edges** turned the city walls and fog in [Channel 85](https://thewaterfall.co/#p=1rh7wh7) the same grey. Keeping five levels per colour channel preserves the signs. In **A Pocket of Air**, the focus pull barely registered inside the band of sharp detail. **Focus travel** now tightens the frame a little as the sweep widens.
 
-- 519 scenes have 5,549 macro slots linking to 1,192 different public sliders. Each bank has a distinct set of visual destinations even when the labels and their order are ignored.
-- The [sweep tests](../../tests/macros.test.mjs) check 128 controller positions on each of the 4,152 picture faders. Every one produces 128 distinct sets of visual values. Tests also check the endpoints on each of the 24,993 links. A small change can be subtle in the final image.
-- The [combination tests](../../tests/macro-audit.mjs) cover every single endpoint, every pair and every simultaneous extreme for each scene’s actual fader count. That gives 1,327,318 control states. They also exercise LFO and sidechain motion, hand edits, stored pivots, A/B swaps, both morph modes and scene links.
-- The [preset checks](../../tests/macro-presets.mjs) compare all 4,152 sets of positions and the resulting slider values, including three samples with each scene’s own modulation active. Each picture fader has seven distinct moves away from centre and one at centre.
+- 520 scenes have 5,561 macro slots linking to 1,192 different public sliders. Each bank has a distinct set of visual destinations even when the labels and their order are ignored.
+- The [sweep tests](../../tests/macros.test.mjs) check 128 controller positions on each of the 4,160 picture faders. Every one produces 128 distinct sets of visual values. Tests also check the endpoints on each of the 25,039 links. A small change can be subtle in the final image.
+- The [combination tests](../../tests/macro-audit.mjs) cover every single endpoint, every pair and every simultaneous extreme for each scene’s actual fader count. That gives 1,331,702 control states. They also exercise LFO and sidechain motion, hand edits, stored pivots, A/B swaps, both morph modes and scene links.
+- The [preset checks](../../tests/macro-presets.mjs) compare all 4,160 sets of positions and the resulting slider values, including three samples with each scene’s own modulation active. Each picture fader has seven distinct moves away from centre and one at centre.
 
 - The [Music tests](../../tests/music-macros.mjs) check the signal paths from each source through mute, solo, dry, sends and returns. [The scene checklist](SCENE-FINAL.md) separately tracks listening and visual review.

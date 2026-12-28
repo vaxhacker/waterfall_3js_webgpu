@@ -91,6 +91,7 @@ Tour lengths cover one pass. A tour can customize lighting, timing, sound and co
 | [Follow the Water](https://thewaterfall.co/#t=14rfqxo) | 1 min 55 s | 6 | Check In at the Weir | First Shift at the Baths |
 | [The River Collects Rocks](https://thewaterfall.co/#t=1a3nvzb) | 1 min 20 s | 8 | Milk Teeth | The Blue Keyhole |
 | [Where the Tide Turns](https://thewaterfall.co/#t=1csnmfp) | 20 s | 2 | Before the Footprints | Each Grain Casts a Shadow |
+| [Crossing Multnomah Creek](https://thewaterfall.co/#t=1rrn40) | 1 min 9 s | 8 | Multnomah Falls | Closed Until the Thaw |
 | [The Deer Were Here First](https://thewaterfall.co/#t=1isn147) | 2 min 10 s | 8 | Air, With Morning in It | Moon Crossing the Spray |
 | [Bring a Coat](https://thewaterfall.co/#t=bn54dj) | 2 min 13 s | 8 | The Mountain Clears Its Throat | Make a Wish |
 | [Eight Ways to Say No](https://thewaterfall.co/#t=u2al79) | 1 min 36 s | 8 | The Stone Says No | The Stone Says No |
@@ -101,7 +102,7 @@ Tour lengths cover one pass. A tour can customize lighting, timing, sound and co
 
 ## Scenes
 
-Use Find in your browser to search 519 scenes across 91 collections. Numbers match the in-app library. A lightning marker means the preset enables lightning. Other flashes are possible in heavily stylized shots.
+Use Find in your browser to search 520 scenes across 92 collections. Numbers match the in-app library. A lightning marker means the preset enables lightning. Other flashes are possible in heavily stylized shots.
 
 ### Natural wonders
 
@@ -300,7 +301,7 @@ Use Find in your browser to search 519 scenes across 91 collections. Numbers mat
 | ---: | --- | --- | --- | --- |
 | 85 | [Niagara · Horseshoe Falls](https://thewaterfall.co/#p=ocj9xr) | Water | Ultra photorealistic | From the Canadian bank the river curls into a horseshoe. The green water turns white as it clears the rim. |
 | 86 | [Victoria Falls](https://thewaterfall.co/#p=1eppvb6) | Water | Ultra photorealistic | Dark ribs of rock divide the Zambezi. The last light reaches through the mist on the right bank. |
-| 87 | [Multnomah Falls](https://thewaterfall.co/#p=1qbu8ls) | Water | Ultra photorealistic | The upper plunge spreads out on the shelf below the bridge. A shorter fall drops through the arch into the pool. |
+| 87 | [Multnomah Falls](https://thewaterfall.co/#p=1qbu8ls) | Water | Ultra photorealistic | The maples have turned. A long thin fall comes down the lava wall into a hidden pool, and a short one drops out of the gap below the bridge. |
 | 88 | [Latourell Falls](https://thewaterfall.co/#p=xgq1w1) | Water | Ultra photorealistic | Raking light picks out the hexagonal columns behind the free fall. A single narrow jet clears the lower ledge. |
 | 127 | [Iguazú Falls](https://thewaterfall.co/#p=1udr0ch) | Water | Ultra photorealistic | The river folds around a pocket of rising spray. Three macaws cross the sheltered bank below the lip. |
 | 128 | [Angel Falls](https://thewaterfall.co/#p=149levc) | Water | Ultra photorealistic | The stream leaves the edge of the plateau as a narrow thread. A crosswind pulls a long plume away from the wall. |
@@ -1076,3 +1077,9 @@ Use Find in your browser to search 519 scenes across 91 collections. Numbers mat
 | ---: | --- | --- | --- | --- |
 | 518 | [Before the Footprints](https://thewaterfall.co/#p=ijw68j) | Water | Ultra photorealistic | Follow the ridges along the bank until their shadows disappear into the spray. |
 | 519 | [Each Grain Casts a Shadow](https://thewaterfall.co/#p=1gzc7ss) | Water | Ultra photorealistic | Low light crosses the sand from the side. Look for separate grains between the shallow crests. |
+
+### Crossing Multnomah Creek
+
+| No. | Open scene | Liquid | Look | What to watch |
+| ---: | --- | --- | --- | --- |
+| 520 | [Closed Until the Thaw](https://thewaterfall.co/#p=k5nvt2) | Water | Ultra photorealistic | The ice has climbed down both sides all week. Only the middle is still water, and nobody is allowed on the bridge. |

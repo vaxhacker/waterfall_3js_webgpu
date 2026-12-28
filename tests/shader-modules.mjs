@@ -29,7 +29,7 @@ function collect(expanded) {
   let pipelines = 0
   for (const key of Object.keys(library)) if (library[key]?.vertex || library[key]?.compute) pipelines++
   for (const prop of m.sceneProps) library.prop(prop)
-  const rocks = ['clear', 'struck', 'parted']
+  const rocks = ['clear', 'struck', 'parted', 'courses']
   const mistSteps = ['bake', 'place', 'settle', 'fit', 'march']
   for (const rock of rocks) for (const step of mistSteps) library.mist(rock).step(step)
   for (const stain of [false, true]) {
@@ -37,7 +37,7 @@ function collect(expanded) {
     library.slideOver(stain)
     for (const lake of [false, true]) library.poolWater(lake, stain)
   }
-  for (const own of [[], ['lake'], ['objects'], ['lake', 'objects']])
+  for (const own of [[], ['lake'], ['gorge'], ['objects'], ['lake', 'objects'], ['gorge', 'objects']])
     for (const pass of ['rocks', 'floodRocks', 'floor', 'slideStone', 'floodSlideStone']) library.bank(pass, own)
   for (const plant of ['moss', 'lichen']) for (const support of ['Bank', 'Scan', 'Root', 'Slide', 'Beside']) library.coat(plant, support)
   for (const step of ['mossMeasure', 'mossSurvey', 'mossPick', 'mossCut', 'mossCount', 'mossSum', 'mossPlace', 'mossShape']) library.strandSteps().step(step)

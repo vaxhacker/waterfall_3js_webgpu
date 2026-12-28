@@ -23,6 +23,18 @@ import { LensRing, type Ring } from './lens-ring'
 import { displayValue } from './parameter-help'
 import { VisibleMeter } from './visible-meter'
 import styles from './styles/lens.css'
+import { gorgeLand } from '../sim/basalt-gorge'
+import { multnomahViews } from '../sim/multnomah-views'
+import { matchesRecipe } from './recipes'
+import overlookPhoto from './samples/multnomah-overlook.webp'
+import upperPhoto from './samples/multnomah-upper.webp'
+import archPhoto from './samples/multnomah-arch.webp'
+import deckPhoto from './samples/multnomah-deck.webp'
+import railPhoto from './samples/multnomah-rail.webp'
+import mossPhoto from './samples/multnomah-moss.webp'
+import poolPhoto from './samples/multnomah-pool.webp'
+
+const multnomahImages = { overlook: overlookPhoto, upper: upperPhoto, arch: archPhoto, deck: deckPhoto, rail: railPhoto, moss: mossPhoto, pool: poolPhoto } satisfies Record<keyof typeof multnomahViews, string>
 
 type Dial = Extract<typeof lensKeys[number], keyof typeof controls>
 const manualHint = 'Use the saved focus distance and sweep. A focus ring adjustment also selects Manual.'
@@ -267,6 +279,25 @@ export class LensControls extends InstrumentPanel {
     </section>`
   }
 
+  private gorgeCameras() {
+    if (!gorgeLand(this.settings)) return nothing
+    const crossing = this.settings.bridgeModel !== 'None'
+    const cameras = Object.entries(multnomahViews).filter(([id]) => crossing || !['arch', 'deck', 'rail'].includes(id))
+    return html`<section class="multnomah-strip" aria-label="Basalt gorge cameras">
+      <strong>Basalt gorge</strong>
+      <span>Choose a camera · keeps the water and weather</span>
+      <div>
+        ${cameras.map(([id, { label, hint, patch }]) => html`
+          <button type="button" data-tip=${hint} aria-description=${hint}
+            aria-pressed=${matchesRecipe(this.settings, patch)}
+            @click=${() => this.tune({ ...patch })}>
+            <img alt="" src=${multnomahImages[id as keyof typeof multnomahViews]} />
+            ${label}
+          </button>`)}
+      </div>
+    </section>`
+  }
+
   protected override render() {
     if (!this.settings) return nothing
     const s = this.actual
@@ -293,6 +324,7 @@ export class LensControls extends InstrumentPanel {
         <preset-picker .scene=${this.scene} instant compact .bank=${appBanks.lens} .settings=${this.settings} subject="Aperture"></preset-picker>
         <preset-picker .scene=${this.scene} instant compact .bank=${extraBanks.lens[1]} .settings=${this.settings} subject="Macro lens"></preset-picker>
       </header>
+      ${this.gorgeCameras()}
       ${this.accessories(s)}
       <div class="bench">
         <lens-optics .mm=${mm} .sensor=${s.sensor} .focusPlane=${this.lastDistance} .view=${angleOfView(s)}

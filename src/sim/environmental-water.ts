@@ -7,6 +7,8 @@ import { jetImpacts } from './drains'
 import { envelope, STEP, type Impact, type Simulation } from './dynamics'
 import { fallTime, jetSection, LIP } from './nappe'
 import { riverFlow, riverSurface, riverVelocity } from './environment'
+import { hasGorge } from './basalt-gorge'
+import { slideBlow } from './slide-flow'
 import type { AreaResponse } from './environmental-acoustics'
 import type { Settings } from './settings'
 import { whirlAt, whirlField } from './whirlpool'
@@ -184,7 +186,8 @@ export class WaterfallPickup extends WaterSignal {
     const q = riverFlow(s)
     const thaw = 1 - s.freeze / 100
     const motion = thaw * Math.min(1.5, Math.abs(s.fallDirection))
-    const speed = (2 * LIP) / flight
+    // In a gorge it is the short lower fall that strikes the pool.
+    const speed = ((2 * LIP) / flight) * (hasGorge(s) ? slideBlow(s) : 1)
     const drag = Math.log10(1 + s.viscosity)
     const density = Math.sqrt(s.density / 1000)
     // Mirror arrivalFlow and the signed pulse clock in the ribbon and wave

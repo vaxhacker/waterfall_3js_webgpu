@@ -794,6 +794,7 @@ export const settingLocations:Record<string,string>={
   "Render › Neon contours › Sunset": "neonRadius neonCuts neonSunHue",
   "Render › Translucency & glow": "leafTransmission leafScatter sprayLight sprayThickness waterfallFoam bloomScatter bloomReach biolumeFalloff",
   "World": "hallCut resortReplace waterwaySource waterwayEntry hallBypass resortEnabled region bed space warp",
+  "World › Basalt gorge": "bridgeModel bridgeRise bridgeRing bridgeBays bridgeSeat ledgeCover ledgeScale",
   "World › Bats": "bats batSize batSpeed",
   "World › Campfire & steam": "fire",
   "World › Campfire & steam › Draft & turbulence": "fireDraft flameSpeed flameTwist fireCurl fireEddy flameBreakup flicker flickerRate",

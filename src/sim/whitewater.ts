@@ -1,4 +1,6 @@
+import { hasGorge } from './basalt-gorge'
 import { defineDials } from './dials'
+import { gorgeImpact } from './gorge-flow'
 import { slides } from './rock-slide'
 import { slideLanding } from './slide-flow'
 import type { Settings } from './settings'
@@ -741,6 +743,12 @@ export const foamRecipes = recipesFor(foamKeys, [
 // the impact axes and compress the span with the same bounded z travel.
 export function landingShape(s: Settings, shape = designerUniforms(s)) {
   if (slides(s)) return slideLanding(s)
+  if (hasGorge(s)) {
+    // The lower fall lands here at any flow. The last number stays above 0,
+    // which would mean water that runs down a slide.
+    const [half, step] = gorgeImpact(s)
+    return [half, 0, 0, step, 1, 0, s.impactWidth, 0.0001] as const
+  }
   const mix = shape[0]
   const turn = shape[6] * Math.PI * 2
   // Blending the two direction vectors also changes width. For weight m and turn

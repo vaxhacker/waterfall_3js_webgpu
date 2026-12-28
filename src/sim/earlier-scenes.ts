@@ -160,4 +160,22 @@ export const earlierScenes: Readonly<Record<string, Partial<Settings>>> = {
     horizonHeight: 0.41, skyContrast: 0.8, ambient: 1.44, shadowFloor: 0.04, exposure: -0.55,
     tintWaterHue: 41, tintWaterSaturation: 18, tintWaterLightness: 58, tintWaterAmount: 64,
   },
+  // Through 1.18 both falls came down one cliff of square columns.
+  'Multnomah Falls': {
+    leafGold: 0.22, leafTransmission: 0.82, tintWaterAmount: 0, tintWaterLightness: 46,
+    zonePlantsShift: 0, zonePoolSaturation: 0, zoneSheetBrightness: 0,
+    mossCover: 1, mossScale: 1, mossHue: 90, mossPile: 0.65, textureScale: 1, wetness: 89, lichen: 0,
+    realCoarsen: 0, realGaps: 0, realClumps: 0,
+    tintStoneHue: 28, tintStoneSaturation: 35, tintStoneLightness: 54, tintStoneAmount: 0,
+    zoneStoneSaturation: 0, zoneStoneBrightness: 0, zonePlantsSaturation: 0, zonePlantsBrightness: 0, zonePoolBrightness: 0,
+    surfaceColor: 1, surfaceContrast: 1, surfaceFinish: 0, keyHue: 34, relief: 1, microDetail: 1,
+    realPlume: 0, realVeil: 0, contrast: 1.03,
+    impactMist: 32, mistRise: 0.85, mistLife: 1.8, frameRadius: 12.5, frameYaw: 6, framePitch: 1.8, frameX: -0.45, frameY: 2.94, frameZ: -1.48,
+    horizonHeight: 1.62, crestClarity: 0.78, realLight: 0, realAir: 1, realHeight: 6.4, realPace: 0, waterfallShape: 'Multnomah', fallFlare: 1.23,
+    fallWaist: 1.18, keyPower: 10, keyX: -1.8, keyY: 5.4, keyZ: 1.1, keyColor: 0.23, keyRadius: 2.4, keyAzimuth: 25, keyTilt: -48, ambient: 1.46,
+    shadowFloor: 0.11, penumbra: 1.38, sunlight: 1, autumn: 22, turbulence: 0.92, skyRise: -0.05, skyPower: 0.63, rockHeight: 1.14, rockTilt: 0.1, rockWidth: 0.9, strata: 1.5, haze: 0.84,
+    foreground: 0.26, basin: 30, opening: 1.55, bankStart: 2.5, shoreFoam: 0.38, clearWater: 1.35, swell: 0.42, panArc: 2.2, tiltArc: 0.8,
+    region: 'Cedar ravine', lip: 0.43, reach: 1.27, breakup: 0.86, shrubs: 97, grass: 18, leafFall: 6, focus: 12.5, aperture: 8, flow: 8.8, ripple: 47,
+    vibrance: 86, foam: 84, spray: 65, wind: -0.1, sun: -54, elevation: 39, mist: 27, exposure: -0.3, shafts: 25, reflection: 116, normal: 68, fov: 38,
+  },
 }

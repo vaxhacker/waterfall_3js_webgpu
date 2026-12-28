@@ -5,6 +5,8 @@ import { poolAxis, poolHead } from '../sim/resort'
 import { poolSite } from './pool-site'
 import type { Settings } from '../sim/settings'
 import type { Terrain } from '../sim/terrain'
+import { gorgeLand } from '../sim/basalt-gorge'
+import { gorgeGround, gorgeSites } from '../sim/gorge-places'
 import { cliffGround, cliffSites, lakeLand } from './lake-cliff'
 export { riverGround } from '../sim/river-line'
 
@@ -45,6 +47,9 @@ type Site = { x: number; y: number; z: number; dx: number; dz: number }
 const directions = [0, 1, 2, 3, 4, 5, 6, 7].map(
   (i) => [Math.cos(i * 0.25 * Math.PI), Math.sin(i * 0.25 * Math.PI)] as const,
 )
+
+/** The places for plants on land that has no bank: a lake cliff or the gorge. */
+export const ownSites = (s: Settings) => lakeLand(s) ? cliffSites(s) : gorgeLand(s) ? gorgeSites(s) : undefined
 
 export function bankScale(opening: number, start: number, z: number) {
   return 1 + (opening - 1) * Math.min(1, Math.max(0, (z - start) / 6))
@@ -225,10 +230,9 @@ export function automaticRoots(s: Settings, terrain: Terrain, data: Float32Array
   const minimum = mushroomLine(s)
   const used: Pick<Site, 'x' | 'z'>[] = []
   const bounds = poolSite(s)
-  // A lake cliff has no bank. Trees stand on top of it, and mushrooms at its edge.
-  // A tide or flood in the lake cannot reach the cliff top.
-  const top = lakeLand(s) ? cliffSites(s) : undefined
-  const ground = top && cliffGround(s)
+  // Trees stand on top of land without a bank, and mushrooms at its edge.
+  const top = ownSites(s)
+  const ground = lakeLand(s) ? cliffGround(s) : gorgeLand(s) ? gorgeGround(s) : undefined
   for (let i = 0; i < 32; i++) {
     const sign = i % 2 ? 1 : -1
     const palm = i < 16
