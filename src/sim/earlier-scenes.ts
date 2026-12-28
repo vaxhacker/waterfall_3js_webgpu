@@ -77,6 +77,7 @@ export const earlierScenes: Readonly<Record<string, Partial<Settings>>> = {
     vrTemple: 1.2, vrShrineX: -4.6, vrShrineZ: 3, vrOrb: 0.43, vrOrbLight: 3, vrMachYaw: 0, vrMachGloss: 0.55,
   },
   // Saved edits omitted the original landing geometry.
+  'Water Supply, Oxygen, One Gold Visor': { reach: 1, fallSpread: 0.12 },
   'First Snow': { reach: 1, fallSpread: 0.12 },
   'Where the Pennies Went': { reach: 1, fallFlare: 1 },
   // Preserve the original paths of the side streams in saved edits.

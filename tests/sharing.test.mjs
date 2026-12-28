@@ -928,6 +928,11 @@ test('links, tours and A/B slots of Hemp Garden from before its close-up open as
   await checkEarlierScene('Hemp Garden', far)
 })
 
+test('earlier Gold Visor edits keep their original projection and spray', async () => {
+  await checkEarlierScene('Water Supply, Oxygen, One Gold Visor',
+    { reach: 1, fallSpread: .12, rockSpray: 0 }, { reach: 1.1, rockSpray: .3 })
+})
+
 test('the radio presets keep their side streams only in earlier edits', async () => {
   for (const name of ['Radio at the Narrows', 'Two Signals West']) {
     const index = presets.findIndex(p => p.name === name)

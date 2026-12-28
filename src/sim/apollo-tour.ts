@@ -421,6 +421,10 @@ const visor = flight(
     orbGap: 0.5,
     waterfallShape: 'Veil',
     flow: 9,
+    // Catch the crown of the left rock and leave its outer shoulder visible.
+    reach: 1.5,
+    fallSpread: 0,
+    rockSpray: 1,
     frameRadius: 8.5,
     frameX: 1.2,
     frameY: 3.2,
