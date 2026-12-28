@@ -1,3 +1,4 @@
+import { oxide } from '../audio/oxide'
 import { html, svg } from 'lit'
 import { diodePair, warmModels, warmStage, type WarmModel } from '../sim/audiowarmer-color'
 import { squeeze } from '../sim/audiowarmer-design'
@@ -52,9 +53,11 @@ export const warmthChoices = warmModels.map((id, index) => ({
 
 // A fixed tone goes through just the selected colour stage. No AudioContext,
 // microphone, scene write or connection to the running strip.
-export function warmthFace(name: WarmModel, heat: number) {
+export function warmthFace(name: WarmModel, heat: number, stock = 0, bias = 0, flux = 40) {
   const [paint, glow, kind, note] = plates[name]
-  const id = warmModels.indexOf(name), voice = warmStage(192000, diodePair())
+  const coating = oxide(192000)
+  coating.set(stock, bias / 100, flux / 100)
+  const id = warmModels.indexOf(name), voice = warmStage(192000, diodePair(), coating)
   const hot = heat - 12, amplitude = 10 ** ((hot - squeeze(hot)) / 20)
   const period = 800, wave = new Float64Array(period)
   const probe = Float64Array.from({ length: period }, (_, i) => amplitude * Math.sin(2 * Math.PI * i / period))

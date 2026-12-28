@@ -2,7 +2,7 @@
 import { html, nothing, svg } from 'lit'
 import { warmModel, type WarmModel } from '../sim/audiowarmer-color'
 import { tapeStocks } from '../sim/coating-design'
-import { audiowarmer, squeeze, warmPresets, type WarmKey } from '../sim/audiowarmer-design'
+import { audiowarmer, squeeze, warmPresets, type WarmKey } from '../sim/audiowarmer-catalog'
 import { warmthChoices, warmthFace, warmthKind } from './audiowarmer-face'
 import { MeteredInsert } from './insert-status'
 import './maker-mark'
@@ -32,7 +32,10 @@ export class AudiowarmerDevice extends MeteredInsert<WarmKey> {
 
   private readonly circuits = {
     options: warmthChoices,
-    preview: (id: WarmModel) => warmthFace(id, this.settings[this.keys.audioWarmDrive]),
+    preview: (id: WarmModel) => {
+      const s = this.settings, k = this.keys
+      return warmthFace(id, s[k.audioWarmDrive], s[k.audioWarmStock], s[k.audioWarmBias], s[k.audioWarmFlux])
+    },
   }
   private readonly tell = (level: number, squeeze: number) => {
     const [into, back] = this.renderRoot.querySelectorAll('.read b')

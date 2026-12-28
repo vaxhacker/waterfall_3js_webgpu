@@ -14,7 +14,7 @@ import type { oxide } from '../audio/oxide'
 import type { bandBend } from './audiowarmer-bands'
 import type { warmStage } from './audiowarmer-color'
 import type { halfBand } from './half-band'
-import type { squeeze, WarmFrame } from './audiowarmer-design'
+import type { squeeze, WarmFrame } from './audiowarmer-catalog'
 
 export function warmKernel(
   rate: number, initial: WarmFrame, curve: typeof squeeze, half: typeof halfBand, narrow: Float64Array, wide: Float64Array,

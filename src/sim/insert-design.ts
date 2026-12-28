@@ -3,7 +3,7 @@ import { isSpace, spaceLabels, spaceFields, spaceNames, spaceDefaults, spaceAdvi
 import { blkhole, holeFields, type HoleKey } from './blkhole-design'
 import { defineDials } from './dials'
 import { fumarole, ventFields, type VentKey } from './fumarole-design'
-import { audiowarmer, warmFields, type WarmKey } from './audiowarmer-design'
+import { audiowarmer, warmFields, type WarmKey } from './audiowarmer-catalog'
 import { converter, converterKeys, type ConverterDesign } from './converter-design'
 import { color, colorFields, colorLabels, colorNames, isColor, type ColorEffect, type ColorKey } from './color-catalog'
 import { gate, gateFields, type GateKey } from './gate-design'

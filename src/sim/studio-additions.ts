@@ -1,4 +1,4 @@
-import { warmStation } from './audiowarmer-design'
+import { warmStation } from './audiowarmer-catalog'
 import { flightStation } from './flight-design'
 import { converter, converterStation } from './converter-design'
 import { insertDefaults, insertOwners } from './insert-design'
