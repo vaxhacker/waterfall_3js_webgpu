@@ -484,16 +484,21 @@ export class Renderer {
     this.materials.prefetch(s)
     if (!compile) return
     return this.p.gather(() => {
-      // A cut resets Looks before its first frame. It never interpolates from
-      // the outgoing sheet or needs a clean copy of a stained waterfall.
-      if (compile === 'cut') return this.hint(s, { target: 'cut' })
-      this.compileScene(s)
-      if (!blends) return
-      for (const one of blends) this.compileScene(one, true)
-      // These scenes have stones or drops by themselves, soon after they come.
+      if (compile === 'cut') {
+        // A cut only needs the incoming sheet, even if the outgoing water was stained.
+        this.hint(s, { target: 'cut' })
+      } else {
+        this.compileScene(s)
+        if (!blends) return
+        for (const one of blends) this.compileScene(one, true)
+      }
+      // An automatic throw can start on the first tick after an empty opening.
+      // Prepare its landing with the scene so neither draw has to compile a pass.
       if (s.autoSkip) this.warmSplash(s)
-      else if (boiling(s).heat) this.warmSplash(s, ['glass'])
-      else if (s.checkerBall) this.warmSplash(s, ['bodies'])
+      else {
+        if (boiling(s).heat) this.warmSplash(s, ['glass'])
+        if (s.checkerBall) this.warmSplash(s, ['bodies'])
+      }
     }, !!blends)
   }
 

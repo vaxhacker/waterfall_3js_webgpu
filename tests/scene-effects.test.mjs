@@ -147,6 +147,28 @@ for (const [name, go] of Object.entries(ways)) test(`${name} compiles nothing in
   }
 })
 
+test('picking a scene with skipping stones prepares the first throw and splash before drawing', async () => {
+  const app = await started()
+  const { shell, lab, ahead, late } = app
+  const to = scene('The Ferryman’s Toll')
+  try {
+    ahead.length = 0
+    shell.load(to)
+    await app.until(() => lab.index === to && !lab.switching, 'the cut to automatic skips')
+    // The opening can be empty. Keep drawing through the first landing.
+    let moving = false
+    for (let i = 0; i < 46; i++) {
+      await app.frame()
+      moving ||= lab.sim.bodies.length > 0
+    }
+    assert.ok(moving, 'the scene never threw a stone')
+    assert.deepEqual(late, [])
+    for (const name of ['solidFS', 'crownFS', 'lensFS']) assert.ok(ahead.includes(name), name)
+  } finally {
+    app.end()
+  }
+})
+
 test('the patterns that water leaves on stone, and stones that skip by themselves, are compiled beside the pictures too', async () => {
   const app = await started(), { shell, lab } = app
   const settings = { ...preset(plain), patternMix: 80, wetness: 1, patternStone: 100, dyeEnabled: true, riverEnabled: true, dyeOpacity: 1, dyeMask: true, autoSkip: true }

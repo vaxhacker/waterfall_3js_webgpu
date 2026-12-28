@@ -456,6 +456,45 @@ test('a morph that stops over a lake cliff keeps its rock until the worker has c
   }
 })
 
+test('a cut prepares only the splash passes the incoming scene can start on its own', async () => {
+  const cases = [
+    [{}, []],
+    [{ checkerBall: 1 }, ['solidFS']],
+    [{ temperature: 140 }, ['lensFS']],
+    [{ checkerBall: 1, temperature: 140 }, ['lensFS', 'solidFS']],
+    [{ autoSkip: true }, ['crownFS', 'lensFS', 'solidFS']],
+  ]
+  for (const [patch, expected] of cases) {
+    const { renderer, device, maps, output, s } = setup()
+    try {
+      const passes = new Set()
+      const compile = device.createRenderPipelineAsync
+      device.createRenderPipelineAsync = descriptor => {
+        const name = descriptor.fragment?.entryPoint
+        if (['solidFS', 'crownFS', 'lensFS'].includes(name)) passes.add(name)
+        return compile(descriptor)
+      }
+      const next = {
+        ...s,
+        autoSkip: false,
+        checkerBall: 0,
+        temperature: 20,
+        boilingPoint: 100,
+        freeze: 0,
+        ...patch,
+      }
+      renderer.prefetch(next, false)
+      assert.equal(passes.size, 0, 'material-only prefetch')
+      await renderer.prefetch(next, 'cut')
+      assert.deepEqual([...passes].sort(), expected, JSON.stringify(patch))
+    } finally {
+      renderer.destroy()
+      maps.destroy()
+      output.destroy()
+    }
+  }
+})
+
 test('a direct cut prepares only the incoming water, including when its rocks arrive later', async () => {
   for (const name of ['The Red Comes Back', 'Miners Falls']) {
     const index = m.presets.findIndex(item => item.name === name)
