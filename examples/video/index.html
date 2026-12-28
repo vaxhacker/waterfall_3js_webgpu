@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Signal desk</title>
+<style>
+  body { margin: auto; padding: 4vw; max-width: 58rem; background: #161822; color: #ebeaf6; font: 16px system-ui }
+  h1 { font-size: 1.6rem; letter-spacing: -.04em; margin: 0 }
+  header, nav { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem }
+  header { justify-content: space-between }
+  button { border: 1px solid #77788e; border-radius: .35em; color: inherit; background: transparent; font: inherit; padding: .5em .8em }
+  button:enabled { cursor: pointer }
+  button:disabled { opacity: .5 }
+  #start { color: #151921; background: #84e2c0 }
+  canvas { display: block; margin: 1rem auto; width: 100%; background: #0d0e14; border-radius: .6rem }
+  p { color: #b5b8d0 }
+  section { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,24rem),1fr)); gap: .8em 2em }
+  label { display: grid; grid-template-columns: 8em 1fr 4em; align-items: center }
+  input { min-width: 0; accent-color: #84e2c0 }
+  output { text-align: right; font-variant-numeric: tabular-nums }
+</style>
+<header>
+  <h1>Signal desk</h1>
+  <nav><button type="button" id="start">Test pattern</button><button type="button" id="camera" disabled>Use camera</button><button type="button" id="stop" disabled>Stop</button></nav>
+</header>
+<p role="status">Start with a test pattern. The camera stays off until you choose it.</p>
+<canvas width="960" height="540" aria-label="Processed video"></canvas>
+<section aria-label="Picture controls"></section>
+<script src="video.js"></script>
+</html>

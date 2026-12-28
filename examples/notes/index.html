@@ -64,25 +64,25 @@
         <path d="M2 23a18 18 0 0 1 36 0ZM2 26h36v3H2zm6 6h24v3H8z"/>
       </svg>Daybook</h1>
       <div class="tools">
-        <button id="load">Open file</button>
+        <button type="button" id="load">Open file</button>
         <input type="file" id="file" accept=".json,application/json" hidden>
-        <button id="save">Save file</button>
+        <button type="button" id="save">Save file</button>
       </div>
     </header>
     <article>
       <nav aria-label="Notes">
         <input type="search" id="search" aria-label="Find notes" placeholder="Find notes">
-        <button data-note="field" aria-label="Journal">Journal<span></span></button>
-        <button data-note="ideas" aria-label="Ideas">Ideas<span></span></button>
-        <button data-note="list" aria-label="Lists">Lists<span></span></button>
+        <button type="button" data-note="field" aria-label="Journal">Journal<span></span></button>
+        <button type="button" data-note="ideas" aria-label="Ideas">Ideas<span></span></button>
+        <button type="button" data-note="list" aria-label="Lists">Lists<span></span></button>
         <small id="empty" hidden>No matching notes</small>
       </nav>
       <section aria-labelledby="title">
         <div class="bar">
-          <h2 id="title"></h2>
+          <h2 id="title">Journal</h2>
           <div class="tools">
-            <button id="undo" title="Ctrl or ⌘ Z">Undo</button>
-            <button id="redo" title="Ctrl or ⌘ Shift Z">Redo</button>
+            <button type="button" id="undo" title="Ctrl or ⌘ Z">Undo</button>
+            <button type="button" id="redo" title="Ctrl or ⌘ Shift Z">Redo</button>
           </div>
         </div>
         <textarea id="editor" aria-labelledby="title" placeholder="Start writing…" spellcheck="true"></textarea>

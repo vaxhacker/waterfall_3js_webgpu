@@ -1,0 +1,59 @@
+# WaterfallSim Studio
+
+Studio provides the application runtime, simulation, rendering passes,
+input routing and Lit editors used by WaterfallSim. It is an experimental
+TypeScript package for bundlers. Each path in the export map is an entry
+point. Some editors register custom elements on import. The host controls
+startup, permissions, the page, media and worker lifetimes.
+
+Install the matching archives with Lit 3.3.3, Three.js 0.187.0, esbuild,
+TypeScript, @types/three and @webgpu/types. Use TypeScript Bundler resolution
+with JSON modules and include `@webgpu/types` and `@waterfallsim/studio/assets`
+in compilerOptions.types. Import `litStyles` from `@waterfallsim/studio/styles`
+as an esbuild plugin. Load WGSL as text, .bin and .webp as files, and
+.inline.webp as data URLs.
+
+## Draw a waterfall
+
+```ts
+import { Lab } from '@waterfallsim/studio/runtime'
+
+const lab = new Lab()
+lab.onError = reason => console.error(reason)
+window.addEventListener('pagehide', () => lab.dispose(), { once: true })
+void lab.start(document.querySelector('canvas')!)
+```
+
+Give the canvas a CSS width and height. Serve the development assets and
+the terrain worker alongside it. The generated viewer demonstrates this.
+Use one Lab per page. It shares landscape caches and browser preferences.
+An independent offscreen renderer with isolated caches remains future work.
+
+## Process a video frame
+
+```ts
+import { VideoEffects } from '@waterfallsim/studio/graphics/video-effects'
+import { videoEffectDials } from '@waterfallsim/studio/scene/video-effects'
+
+const pass = new VideoEffects(device)
+const values = { ...videoEffectDials.defaults, vtMosaic: 60, vtPaint: 35 }
+function draw(source: HTMLCanvasElement, output: GPUTexture, seconds: number) {
+  device.queue.copyExternalImageToTexture({ source }, { texture: pass.input(output) },
+    [output.width, output.height])
+  const encoder = device.createCommandEncoder()
+  pass.draw(encoder, output, values, seconds, false)
+  device.queue.submit([encoder.finish()])
+}
+```
+
+Supply a same-size canvas and a renderable output on the same device.
+Call `pass.forget()` when switching sources and `pass.destroy()` when done.
+The host owns the device and any camera tracks.
+
+## Reproduce the development project
+
+In the WaterfallSim checkout run `npm run test:sdk:studio -- --keep`.
+The printed folder has its own package-lock, SDK archives, editable host,
+examples and static files. Run `npm run build` there to rebuild. Serve
+`local/` over localhost or HTTPS. Open index.html for the simulator,
+waterfall.html for the viewer or video.html for the video controls.

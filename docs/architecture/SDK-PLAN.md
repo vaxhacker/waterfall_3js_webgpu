@@ -3,13 +3,16 @@
 ## Local SDK preview
 
 Run these commands from the checkout after installing the project dependencies.
-The SDK builds independently of the site.
+The SDK builds independently of the site release process.
 
 | Command | Result |
 | --- | --- |
 | `npm run sdk:pack` | Local `@waterfallsim/sdk` archive and import report in `.cache/sdk/` |
 | `npm run test:sdk` | Unit tests, clean archive installs, strict TypeScript consumer builds and standalone examples in `.cache/sdk/` |
 | `npm run test:sdk:browser` | Fresh installs, desktop and touch checks in Chrome, and stereo comparisons using offline audio |
+| `npm run sdk:studio` | Optional Studio archive and host imports in `.cache/sdk/` |
+| `npm run test:sdk:studio` | Rebuild the actual development host and two small graphics apps from installed archives |
+| `npm run test:sdk:studio -- --keep --check --browser` | Keep the external project, run its strict type check and exercise offline startup in Chrome with WebGPU disabled |
 
 The [package guide](../../packages/sdk/README.md) shows how to use the
 controls, DOM helpers, parameters, document history, input and standard EQ.
@@ -30,8 +33,51 @@ the SDK archive. Only UI templates need the additional Lit peer.
   mute and saved EQ. Export WAV uses the same connections as playback.
 
 Open the generated HTML files directly, including offline.
-The archive is for local testing. The full EQ editor, window host, video
-pipeline and scene renderer remain planned work.
+These development archives are for local installation. No registry
+release or stable compatibility guarantee is implied.
+
+## WaterfallSim as an SDK consumer
+
+Run `npm run test:sdk:studio -- --keep` and change to the printed directory.
+Run `npm run check` for strict typing and `npm run build` to rebuild it.
+Serve `local/` on localhost, for example with
+`python3 -m http.server 5174 --bind 127.0.0.1 --directory local`.
+
+- `index.html` runs the real development shell. The consumer owns the
+  [shell](../../src/main.ts), two startup scripts, terrain and designer
+  worker entry points, page, branding and static media. The same
+  [host build settings](../../build/host.mjs) drive local development.
+- `waterfall.html` uses [a single canvas](../../examples/waterfall/main.ts)
+  and the Studio runtime. The runtime still uses shared caches and browser
+  storage. Use one per page.
+- `video.html` uses [Signal desk](../../examples/video/main.ts). Start a
+  test pattern, change Mosaic and Feedback, then optionally enable a
+  camera. Stop releases the stream. No microphone is requested. Its bundle
+  excludes the scene settings, runtime and editor modules.
+
+The host imports only declared SDK entries, Lit and Three.js. The optional
+[Studio package](../../packages/studio/README.md) exposes typed modules
+for bundlers, including `@waterfallsim/studio/runtime`, rendering passes,
+scene logic, controller routing and editors. The [export map](../../src/package.json)
+lists the source entry points. The archive adds the style plugin and asset
+types. UI imports can register elements. The Studio archive is large because
+it includes the assets for all exported features. Bundlers can select a
+smaller graph. Editors can still depend on shared scene and window services.
+
+Studio owns its internal relative imports. Calls into the small core package
+use the same seven public paths as outside projects. The checkout resolves
+those names to source during development. The external build has no aliases,
+symlinks to project sources or root TypeScript configuration. It uses npm ci
+against the two archives and the project's locked third-party dependencies.
+
+[Boundary tests](../../tests/sdk-studio.test.mjs) check host imports,
+including type references and lazy imports, detect core bypasses and
+prevent a Studio module from importing the host. The packaging step walks
+the dependencies behind the export map and excludes every host entry point.
+The [consumer build](../../examples/waterfallsim/build.mjs) checks actual
+bundle inputs and outputs. Browser checks exercise startup without hardware.
+Hardware rendering, live camera behavior, production compression and the
+offline distribution require separate verification.
 
 ### Move a saved EQ between apps
 
@@ -51,6 +97,11 @@ absent EQ stays out of the rack. The tool rejects A/B scenes, edits that
 change inherited settings on other tracks and existing output paths.
 
 ## Implementation plan
+
+The sections below describe the original sequence and acceptance criteria.
+The working previews above cover parts of multiple stages. Rebuilding the
+development host proves the package boundary. Individual tools still need
+separate checks for state isolation and independent use.
 
 **First milestone.** Install a local package in a clean project outside this
 checkout. Use a WaterfallSim control to edit the project's own parameter.
@@ -228,7 +279,8 @@ the tree and table controls already prove the same behavior.
 
 ### Webcam glitch mixer
 
-Start with a local test pattern, a fixed clock and two known frames.
+Signal desk uses the existing pass with only its eleven dials. The next
+checks need a local test pattern, a fixed clock and two known frames.
 Define input and output textures, format, dimensions, color space and
 device ownership. Use the existing [video pass](../../src/gpu/video-effects.ts)
 for mosaic and feedback. Glitch & Bash also uses
@@ -237,8 +289,8 @@ for mosaic and feedback. Glitch & Bash also uses
 operations once for both callers. Feed the pass its own parameters and
 frame history. Explicitly mark scene-only effects that require depth or masks.
 
-Add an opt-in webcam source in the example. Start with audio disabled,
-show a clear Stop action and release camera tracks on stop or close.
+Keep the opt-in webcam source and the Stop action. Check release of
+camera tracks on stop or close.
 No upload or recording is needed. Map the right stick to tear and RGB split,
 a trigger to feedback and a button to bypass. Exercise camera refusal,
 unsupported graphics, resize, pause, stream replacement and device loss.

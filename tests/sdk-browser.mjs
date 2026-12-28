@@ -315,3 +315,44 @@ export async function checkBrowser(installedSource, work) {
     await browser.close()
   }
 }
+
+// The installed project must boot without checkout files or a graphics device.
+// Exercise the public error paths deliberately. Pixel checks need a real adapter.
+export async function checkStudioBrowser(folder) {
+  const browser = await launchChrome({
+    channel: 'chrome', headless: true, args: ['--mute-audio', '--disable-gpu', '--disable-webgl'],
+  })
+  try {
+    const page = await browser.newPage({ offline: true })
+    const errors = []
+    page.on('pageerror', error => errors.push(error.message))
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, 'gpu', { value: undefined })
+      window.cameraRequests = 0
+      Object.defineProperty(navigator, 'mediaDevices', { value: {
+        getUserMedia: async () => { window.cameraRequests++; throw Error('Camera access disabled') },
+      } })
+    })
+    const open = name => page.goto(pathToFileURL(resolve(folder, 'local', name + '.html')).href)
+    await open('index')
+    await page.waitForFunction(() => {
+      const host = document.querySelector('cascade-lab')
+      return host?.matches(':defined') && host.shadowRoot?.querySelector('canvas') && !!host.error
+    })
+    assert.match(await page.locator('cascade-lab').evaluate(host => host.error), /WebGPU is unavailable/)
+    await open('waterfall')
+    await page.getByText(/WebGPU is unavailable/).waitFor()
+    await open('video')
+    const mosaic = page.getByLabel('Mosaic', { exact: true })
+    await mosaic.fill('71')
+    assert.equal(await mosaic.getAttribute('aria-valuetext'), '71 %')
+    await page.locator('#start').click()
+    await page.getByText(/WebGPU is unavailable/).waitFor()
+    assert.equal(await page.locator('#camera').isDisabled(), true)
+    assert.equal(await page.evaluate(() => window.cameraRequests), 0)
+    assert.deepEqual(errors, [])
+    console.log('Passed offline startup without a GPU for the installed shell, viewer and video controls')
+  } finally {
+    await browser.close()
+  }
+}
