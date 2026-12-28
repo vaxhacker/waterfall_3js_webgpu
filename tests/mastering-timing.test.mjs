@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { build } from 'esbuild'
+import { deferred } from './deferred.mjs'
 
 const { outputFiles } = await build({
   stdin: {
@@ -51,13 +52,18 @@ test('series waits add, parallel waits take a maximum and a retiring deck sets t
 // A small control-thread model. It checks actual tap requests, rack timing
 // and scheduled crossfades without interpreting audio samples in JavaScript.
 function graph(rate) {
-  const delays = [], ramps = []
+  const delays = [], ramps = [], markers = new Set()
   const param = () => ({
-    value: 1, cancelScheduledValues() {}, setValueAtTime() {}, setTargetAtTime() {},
-    linearRampToValueAtTime(value, at) { ramps.push({ value, at }) },
+    value: 1, setValueAtTime() {}, setTargetAtTime() {},
+    cancelScheduledValues(at) {
+      for (let i = ramps.length - 1; i >= 0; i--)
+        if (ramps[i].param === this && ramps[i].at >= at) ramps.splice(i, 1)
+    },
+    linearRampToValueAtTime(value, at) { ramps.push({ param: this, value, at }) },
   })
   const node = () => ({
-    context: ctx, connect(target) { return target }, disconnect() {},
+    context: ctx, connect(target) { return target },
+    disconnect(target) { if (!target) this.disconnected = true },
   })
   const ctx = {
     sampleRate: rate, currentTime: 0, state: 'running',
@@ -69,10 +75,21 @@ function graph(rate) {
     },
     createBuffer: (_, frames) => ({ getChannelData: () => new Float32Array(frames) }),
     createConvolver: node,
-    createConstantSource: () => ({ ...node(), offset: param(), start() {}, stop() {} }),
+    createConstantSource: () => ({
+      ...node(), offset: param(), start() {},
+      stop(at = ctx.currentTime) { this.at = at; markers.add(this) },
+    }),
+  }
+  function advance(time) {
+    ctx.currentTime = time
+    for (const marker of markers) {
+      if (marker.at > time) continue
+      markers.delete(marker)
+      marker.onended?.()
+    }
   }
   ctx.destination = node()
-  return { ctx, delays, ramps, node }
+  return { ctx, delays, ramps, node, param, advance }
 }
 
 test('long alignment taps finish filling before their fade, including a shorter residual', () => {
@@ -90,6 +107,241 @@ test('long alignment taps finish filling before their fade, including a shorter 
   bank.move(.01, stage)
   assert.ok(ramps.find(p => p.value === 1).at >= 2 + stage)
   bank.close()
+})
+
+test('alignment retires unused delay taps after interrupted fades and returns to a direct wire', () => {
+  const { ctx, delays, node, advance } = graph(48000)
+  const bank = delayBank(node())
+  const live = () => delays.filter(line => !line.disconnected).map(line => line.delayTime.value)
+  bank.move(.04)
+  advance(1)
+  bank.move(.08)
+  advance(1.02)
+  bank.move(.12)
+  advance(1.1)
+  assert.deepEqual(live(), [.04, .08, .12], 'a canceled deadline must not prune the new tap')
+  advance(1.2)
+  assert.deepEqual(live(), [.12])
+  for (const wait of [0, .025, .04, .05, 0]) {
+    bank.move(wait)
+    advance(ctx.currentTime + .2)
+    assert.deepEqual(live(), wait ? [wait] : [])
+  }
+  bank.move(.12)
+  bank.close()
+  advance(5)
+  assert.deepEqual(live(), [])
+})
+
+test('a warming rack follows a shorter sibling deadline through updates and alignment alone', () => {
+  for (const alignOnly of [false, true]) {
+    const { ctx, node, advance, ramps } = graph(48000)
+    const rack = createInsert('Falls', node(), ctx.destination)
+    const max = { ...localPatch('Falls', { audioEqEngine: 4 }), effectChains: { Falls: ['EQ'] } }
+    const off = { ...max, ...localPatch('Falls', { audioEqBypass: 1 }) }
+    const stage = 8192 / ctx.sampleRate
+    rack.update(max, stage)
+    advance(.24)
+    rack.update(off, stage)
+    assert.ok(ramps.some(p => p.at > .4))
+    advance(.26)
+    if (alignOnly) rack.align(0)
+    else rack.update(off, 0)
+    assert.equal(rack.seconds, 0)
+    assert.deepEqual(ramps.map(p => p.value), [0, 1])
+    assert.ok(ramps.every(p => Math.abs(p.at - .28) < 1e-8))
+    advance(.5)
+    rack.close()
+  }
+})
+
+test('reversing one strip during a stage change preserves its original handoff and only the latest edit', () => {
+  for (const revert of [false, true]) {
+    const { ctx, node, advance, ramps } = graph(48000)
+    const rack = createInsert('Drone', node(), ctx.destination)
+    const max = { ...localPatch('Drone', { audioEqEngine: 4 }), effectChains: { Drone: ['EQ'] } }
+    const off = { ...max, ...localPatch('Drone', { audioEqBypass: 1 }) }
+    const stage = 8192 / ctx.sampleRate
+    rack.update(off, 0)
+    advance(.24)
+    rack.update(max, stage)
+    advance(.34)
+    rack.update(off, stage) // A sibling still needs Max.
+    if (revert) rack.update(max, stage)
+    assert.deepEqual(ramps.map(p => p.value), [0, 1])
+    assert.ok(ramps.every(p => Math.abs(p.at - (.24 + stage + .016)) < 1e-8))
+    advance(.44)
+    // No more UI updates. The queued bypass should replace Max with a
+    // compensation tap, unless the last edit kept the existing Max.
+    assert.deepEqual(ramps.slice(2).map(p => p.value), revert ? [] : [0, 1])
+    assert.ok(ramps.slice(2).every(p => p.at > .44 + stage))
+    assert.equal(rack.seconds, stage)
+    rack.close()
+  }
+})
+
+test('a replacement cancels an earlier residual tap when the shared delay changes back', () => {
+  for (const order of [['EQ'], ['EQ', 'Glue']]) for (const alignOnly of [false, true]) {
+    const { ctx, node, advance, ramps, delays } = graph(48000)
+    const rack = createInsert('Drone', node(), ctx.destination)
+    const frame = engine => ({ ...localPatch('Drone', { audioEqEngine: engine }), effectChains: { Drone: order } })
+    const stage = 8192 / ctx.sampleRate
+    rack.update(frame(0), stage)
+    advance(.24)
+    rack.update(frame(0), stage / 2) // A sibling changes Max to High.
+    const pending = delays.find(line => line.delayTime.value === stage / 2)
+    assert.ok(pending && ramps.some(p => p.at < .35))
+    if (alignOnly) {
+      advance(.28)
+      rack.update(frame(3), stage / 2)
+      advance(.30)
+      rack.align(stage)
+    } else {
+      advance(.30)
+      rack.update(frame(4), stage)
+    }
+    assert.deepEqual(ramps.map(p => p.value), [0, 1])
+    assert.ok(ramps.every(p => Math.abs(p.at - (.30 + stage + .016)) < 1e-8))
+    assert.equal(pending.disconnected, true, 'old half-length tap must be revoked')
+    assert.equal(rack.seconds, stage)
+    rack.close()
+  }
+})
+
+test('a flat linear EQ reserves delay without admitting dry sound on a parallel return', () => {
+  const { ctx, node } = graph(48000)
+  const rack = createInsert('TapeA', node(), ctx.destination, undefined, node())
+  const max = { ...localPatch('TapeA', { audioEqEngine: 4 }), effectChains: { TapeA: ['EQ'] } }
+  rack.update(max, 8192 / ctx.sampleRate, true, true)
+  assert.equal(rack.processing, false)
+  assert.equal(rack.seconds, 8192 / ctx.sampleRate)
+  rack.update({ ...max, ...localPatch('TapeA', { audioEqBypass: 1 }) }, 0, true, true)
+  assert.equal(rack.seconds, 0)
+  rack.close()
+})
+
+function workletStub(node, param) {
+  return class {
+    constructor() {
+      Object.assign(this, node(), { parameters: { get: param }, port: { postMessage() {}, close() {} } })
+    }
+  }
+}
+
+test('converter clock and residual tap enter the mix together after loading in either order', async () => {
+  const previous = globalThis.AudioWorkletNode
+  try {
+    for (const order of [['Converter'], ['Glue', 'Converter'], ['Converter', 'Glue']]) {
+      const { ctx, node, advance, ramps, param } = graph(48000)
+      const load = deferred()
+      ctx.audioWorklet = { addModule: () => load.promise }
+      globalThis.AudioWorkletNode = workletStub(node, param)
+      const rack = createInsert('Drone', node(), ctx.destination)
+      const effects = { effectChains: { Drone: order } }
+      const reduced = { ...effects, ...localPatch('Drone', { audioConverterBypass: 0, audioConverterMix: 1 }) }
+      const native = { ...reduced, ...localPatch('Drone', { audioConverterClock: 1 }) }
+      const initial = order[0] === 'Glue' ? native : effects
+      const stage = 8192 / ctx.sampleRate
+      rack.update(initial, stage)
+      if (initial === native) {
+        load.resolve()
+        await rack.ready
+      }
+      advance(.24)
+      rack.update(reduced, stage)
+      assert.equal(ramps.length, 0)
+      advance(.6)
+      load.resolve()
+      await rack.ready
+      assert.equal(rack.converter.state, 'active')
+      assert.equal(Math.round(rack.seconds * ctx.sampleRate), 8192)
+      assert.deepEqual(ramps.map(p => p.value), [0, 1])
+      assert.ok(ramps.every(p => p.at >= .6 + stage + .008))
+      advance(1)
+      ramps.length = 0
+      rack.update(initial, stage)
+      assert.equal(Math.round(rack.seconds * ctx.sampleRate), 8192)
+      assert.deepEqual(ramps.map(p => p.value), [0, 1])
+      rack.close()
+    }
+  } finally {
+    if (previous) globalThis.AudioWorkletNode = previous
+    else delete globalThis.AudioWorkletNode
+  }
+})
+
+test('a cold converter keeps its old path aligned to a changing sibling clock until ready', async () => {
+  const previous = globalThis.AudioWorkletNode
+  try {
+    const { ctx, node, advance, ramps, param } = graph(48000)
+    const load = deferred()
+    ctx.audioWorklet = { addModule: () => load.promise }
+    globalThis.AudioWorkletNode = workletStub(node, param)
+    const rack = createInsert('Drone', node(), ctx.destination)
+    const sibling = createInsert('Falls', node(), ctx.destination)
+    const frame = { effectChains: { Drone: ['Converter'], Falls: [] } }
+    const reduced = { ...frame, ...localPatch('Drone', { audioConverterBypass: 0, audioConverterMix: 1 }) }
+    rack.update(frame, 0)
+    sibling.update(frame, 0)
+    advance(.24)
+    const stage = converterDelay(ctx.sampleRate) / ctx.sampleRate
+    rack.update(reduced, stage)
+    sibling.update(reduced, stage)
+    // The output must stay on the shared clock even if loading takes
+    // longer than the whole tap transition and the clock changes again.
+    for (const at of [.24, .36]) {
+      if (at > .24) {
+        advance(at)
+        ramps.length = 0
+        rack.align(8192 / ctx.sampleRate)
+        sibling.align(8192 / ctx.sampleRate)
+      }
+      assert.deepEqual(ramps.map(p => p.value), [0, 1, 0, 1])
+      assert.ok(ramps.every(ramp => ramp.at === ramps[0].at))
+    }
+    advance(.65)
+    ramps.length = 0
+    load.resolve()
+    await rack.ready
+    assert.deepEqual(ramps.map(p => p.value), [0, 1])
+    assert.ok(ramps.every(ramp => ramp.at > .65 + 8192 / ctx.sampleRate))
+    assert.equal(rack.seconds, sibling.seconds)
+    rack.close()
+    sibling.close()
+  } finally {
+    if (previous) globalThis.AudioWorkletNode = previous
+    else delete globalThis.AudioWorkletNode
+  }
+})
+
+test('a failed or canceled converter load cannot leave half a clock change behind', async () => {
+  for (const cancel of [true, false]) {
+    const { ctx, node, advance, ramps } = graph(48000)
+    const load = deferred()
+    ctx.audioWorklet = { async addModule() {
+      await load.promise
+      if (!cancel) throw new Error('unavailable')
+    } }
+    const rack = createInsert('Drone', node(), ctx.destination)
+    const flat = { effectChains: { Drone: ['Converter'] } }
+    const reduced = { ...flat, ...localPatch('Drone', { audioConverterBypass: 0 }) }
+    const stage = 8192 / ctx.sampleRate
+    rack.update(flat, stage)
+    advance(.24)
+    rack.update(reduced, stage)
+    const ready = rack.ready
+    if (cancel) rack.update(flat, stage)
+    load.resolve()
+    await ready
+    assert.equal(rack.converter?.state, cancel ? undefined : 'unavailable')
+    assert.equal(rack.seconds, stage)
+    assert.deepEqual(ramps.map(p => p.value), cancel ? [] : [0, 1])
+    advance(1)
+    ramps.length = 0
+    rack.update(cancel ? flat : reduced, stage)
+    assert.equal(ramps.length, 0, 'a failed module must not restart the rack on every tick')
+    rack.close()
+  }
 })
 
 test('native rack subtracts its own EQ from sibling time with and without a Glue slot', () => {

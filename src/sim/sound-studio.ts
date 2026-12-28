@@ -230,9 +230,9 @@ export function createStudio(
   const master = createInsert('Master', tone.output, guard, readKey, undefined, library)
   const defaultDeck = masterEffects.slice(0, 2)
   let deckOrder: readonly RackEffect[] | undefined
-  function setMasterOrder(order: readonly RackEffect[], stagger = false) {
+  function setMasterOrder(order: readonly RackEffect[], stagger = false, hold = 0) {
     deckOrder = order
-    if (stopRefill !== undefined) master.updateMaster(design, order, stagger)
+    if (stopRefill !== undefined) master.updateMaster(design, order, hold ? { hold } : stagger)
   }
 
   // Both water strips share one tide, including its phase and brightness.
@@ -635,6 +635,7 @@ export function createStudio(
   return {
     get ready() { return Promise.all([ready, wildlife?.ready, glass.ready, waterPlayer.ready, tape.ready, grains.ready, mixer.ready, master.ready, instruments.ready, tail.ready, headroom.ready]).then(() => undefined) },
     get timing(){return mixer.timing},
+    get masterSeconds() { return master.seconds },
     get area() { return room },
     align: mixer.align,
     readVoice(id: MonitoredVoice): VoiceReading | undefined {

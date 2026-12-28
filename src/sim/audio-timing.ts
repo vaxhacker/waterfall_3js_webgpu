@@ -1,6 +1,7 @@
 import { masterDelay } from '../audio/mastering'
+import { converter } from './converter-design'
 import { converterDelay } from './converter-kernel'
-import { glideLead } from './audio-nodes'
+import { atAudioTime, glideLead } from './audio-nodes'
 import { channelIds, deviceKeys, isReturn, type Binding, type KeyMap } from './insert-design'
 import { effectOrder, type EffectChains, type RackEffect } from './effect-chains'
 import { aheadSeconds } from './glue-design'
@@ -20,21 +21,30 @@ export function eqSeconds(s: TimingState, key: KeyMap, rate: number) {
   return masterDelay(rate, engine, (s[key.audioEqOversample] ?? 0) >= .5) / rate
 }
 
+export function converterSeconds(s: TimingState, key: KeyMap, rate: number) {
+  const defaults = converter.defaults
+  const reduced = (s[key.audioConverterBypass] ?? defaults.audioConverterBypass) < .5 &&
+    (s[key.audioConverterMix] ?? defaults.audioConverterMix) > 0 &&
+    (s[key.audioConverterClock] ?? defaults.audioConverterClock) < .5 &&
+    (s[key.audioConverterRate] ?? defaults.audioConverterRate) < rate
+  return reduced ? converterDelay(rate) / rate : 0
+}
+
 /** The common Master is behind the two parallel stages but it must also
  * prime its entire serial chain before swapping a live rack. */
 export function rackSeconds(
   s: TimingState, key: KeyMap, order: readonly RackEffect[], rate: number, worklets: boolean,
 ) {
   const glue = worklets && (s[key.audioGlueMix] ?? 0) > 0 && (s[key.audioGlueBypass] ?? 0) < .5 && order.includes('Glue')
-  const clock = worklets && order.includes('Converter') && (s[key.audioConverterBypass] ?? 1) < .5 &&
-    (s[key.audioConverterMix] ?? 0) > 0 && (s[key.audioConverterClock] ?? 0) < .5 &&
-    (s[key.audioConverterRate] ?? 12000) < rate
+  const clock = worklets && order.includes('Converter') ? converterSeconds(s, key, rate) : 0
   const eq = s[key.audioEqEngine] && order.includes('EQ') ? eqSeconds(s, key, rate) : 0
-  return eq + (glue ? aheadSeconds(s[key.audioGlueLookahead]) : 0) + (clock ? converterDelay(rate)/rate : 0)
+  return eq + (glue ? aheadSeconds(s[key.audioGlueLookahead]) : 0) + clock
 }
 
 export const alignmentFade = .008
-export const alignmentFill = (stageSeconds: number) => Math.max(.012, stageSeconds)
+// A reduced clock fades in after its own history fills. A tap after
+// the converter must also wait for the end of that internal fade.
+export const alignmentFill = (stageSeconds: number) => Math.max(.012, stageSeconds + alignmentFade)
 
 export function mixTiming(s: TimingState, floor = immediate, rate = 48000, worklets = true): MixTiming {
   let { sources, returns } = floor
@@ -67,7 +77,7 @@ export function delayBank(source: AudioNode) {
   function create(samples: number) {
     const line = samples ? ctx.createDelay(Math.max(.025, samples / ctx.sampleRate + .001)) : undefined
     const weight = ctx.createGain()
-    weight.gain.value = samples ? 0 : 1
+    weight.gain.value = taps.size ? 0 : 1
     if (line) {
       // Preserve both channels of the delayed tail after a source stops.
       line.channelCountMode = 'explicit'
@@ -81,18 +91,41 @@ export function delayBank(source: AudioNode) {
   // With no lookahead, the shared output is already a unity path.
   // Only pay for two independently weighted paths when they diverge.
   source.connect(output)
-  let last = 0
+  let last = 0, previous = 0
   let start = 0, end = 0
   let initialized = false
   let closed = false
+  let cancelCleanup: (() => void) | undefined
+  function release(tap: DelayTap) {
+    source.disconnect(tap.line ?? tap.weight)
+    tap.line?.disconnect()
+    tap.weight.disconnect()
+  }
+  function settle() {
+    cancelCleanup = undefined
+    if (!last) source.connect(output)
+    for (const [count, tap] of taps) {
+      if (last && count === last) continue
+      release(tap)
+      taps.delete(count)
+    }
+  }
   return {
     output,
     get seconds() { return last / ctx.sampleRate },
-    move(seconds: number, stageSeconds = seconds) {
+    // Until the ramp begins, the old tap is still at unity. A simultaneous
+    // device swap can keep that tap and revoke the pending ramp.
+    get previousSeconds() { return ctx.currentTime < start ? previous / ctx.sampleRate : undefined },
+    // A replacement that has not entered the mix can start on the
+    // final tap directly. Its rack owns the audible crossfade.
+    move(seconds: number, stageSeconds = seconds, prime = false) {
+      if (closed) return
       const target = Math.round(seconds * ctx.sampleRate)
-      const first = !initialized || ctx.currentTime === 0
+      const first = prime || !initialized || ctx.currentTime === 0
       initialized = true
       if (target === last) return
+      cancelCleanup?.()
+      if (ctx.currentTime >= start) previous = last
       last = target
       if (!taps.size) {
         create(0)
@@ -111,7 +144,7 @@ export function delayBank(source: AudioNode) {
         tap.from += (tap.to-tap.from)*progress
         tap.to = +(count === target)
         param.cancelScheduledValues(now)
-        if (first) param.value = tap.to
+        if (first) param.setValueAtTime(tap.to, now)
         else {
           param.setValueAtTime(tap.from,now)
           param.setValueAtTime(tap.from,change)
@@ -120,16 +153,15 @@ export function delayBank(source: AudioNode) {
       }
       start = change
       end = finish
+      if (first) settle()
+      else cancelCleanup = atAudioTime(ctx, finish, settle)
     },
     close(){
       if (closed) return
       closed = true
+      cancelCleanup?.()
       if (!taps.size) source.disconnect(output)
-      for(const tap of taps.values()){
-        source.disconnect(tap.line ?? tap.weight)
-        tap.line?.disconnect()
-        tap.weight.disconnect()
-      }
+      for (const tap of taps.values()) release(tap)
       output.disconnect()
       taps.clear()
     }

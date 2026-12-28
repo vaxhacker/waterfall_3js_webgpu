@@ -3,7 +3,7 @@ import { atDrive, OutputLevels } from './output-levels'
 import { blendDive, createDiveFilter, type DiveAudio } from './dive-audio'
 import { nextScene } from './audio-module'
 import { afterFade, glideLead, peakReader } from './audio-nodes'
-import { atAudioTime, eqSeconds, immediate, mixTiming, type MixTiming } from './audio-timing'
+import { atAudioTime, eqSeconds, immediate, mixTiming, rackSeconds, type MixTiming } from './audio-timing'
 import type { MonitoredVoice, VoiceId } from './voice'
 import type { EQScope, EQSolo } from './equalizer'
 import { channelIds, deviceKeys, insertKeys, insertReverbDefaults, isInsert, type ChannelId } from './insert-design'
@@ -229,6 +229,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
   private quiet = true
   private updated = 0
   private route = masterRoute(masterEffects)
+  private sharedEQ = false
   private idle: (() => void) | undefined
   private eqSolo: EQSolo | undefined
   private readonly view: ReturnType<typeof followEQ>
@@ -281,7 +282,8 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
   insert(id:ChannelId){return this.quiet ? undefined : this.lead?.insert(id)}
   get timing(){
     const timing = this.lead?.timing ?? immediate
-    return { ...timing, master: this.fade.master.seconds + this.fade.limiter.seconds }
+    const deck = this.route.deck.includes('EQ') ? this.lead?.masterSeconds ?? 0 : 0
+    return { ...timing, master: deck + this.fade.master.seconds + this.fade.limiter.seconds }
   }
   get keyTap() {
     return this.fade.monitor
@@ -595,6 +597,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
       this.idle()
       this.idle = undefined
     }
+    const starting = this.quiet || this.ctx.currentTime === 0
     this.quiet = false
     this.updated = this.ctx.currentTime
     if (mix) this.scrub(mix)
@@ -612,24 +615,6 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     // Tape and EQ go back when the bass and its last echo are over. A scene
     // that a cut replaces no longer counts.
     const going = p?.kind === 'cut' ? undefined : p
-    const bass = [design, going?.from, going?.to].some(s => s && s.audioPanFord > 0) ||
-      (p?.kind !== 'cut' && !!this.voices[this.active]?.bass)
-    // A delayed Master must see the summed decks exactly once. Keep it
-    // shared throughout a blend even while the displayed endpoint is dry.
-    const rate = this.ctx.sampleRate
-    const delayed = order.includes('EQ') &&
-      (delayedMaster(design, rate) || delayedMaster(p?.from, rate) || delayedMaster(p?.to, rate))
-    const crossed = delayed || crossesFader(order, design, !!this.ctx.audioWorklet) || (bass && shapesDeck(design))
-    let toShared = false
-    if (crossed !== this.route.crossed || !sameOrder(order, this.route.order)) {
-      const previous = this.route
-      this.route = masterRoute(order, crossed)
-      // Finish fading a device out before bringing it in on the other
-      // side of the crossfader. Two cascaded boosts can otherwise spike.
-      const toDeck = this.route.deck.some(name => previous.shared.includes(name))
-      toShared = previous.deck.some(name => this.route.shared.includes(name))
-      for (const voice of this.voices) voice?.setMasterOrder(this.route.deck, toDeck)
-    }
     const strained = !!this.strained?.(p?.kind === 'tour' && p.opened)
     if (p?.kind === 'tour' && strained) p.brief = true
     // Only commit a new level once a port can take it. Between skips
@@ -639,6 +624,40 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     const first = live ? this.sample?.(going.from, going.entered, true) : undefined
     const second = going && (!going.brief || going.late)
       ? this.sample?.(going.to, !going.entered, going.kind === 'ab') : undefined
+    // Automation can change Engine, Mix or Bypass independently of
+    // either saved scene. Compare exactly the frames render() will use.
+    const from = first?.settings ?? p?.from
+    const to = second?.settings ?? (p?.kind === 'cut' ? design : p?.to)
+    const bass = [design, going && from, going && to].some(s => s && s.audioPanFord > 0) ||
+      (p?.kind !== 'cut' && !!this.voices[this.active]?.bass)
+    // New delayed Masters start on the sum. A live deck can keep its
+    // own filters when a second deck will use exactly the same delay.
+    const rate = this.ctx.sampleRate
+    const delayed = order.includes('EQ') &&
+      (delayedMaster(design, rate) || delayedMaster(from, rate) || delayedMaster(to, rate))
+    // Retain the owner through engine edits and unrelated reorders.
+    // Moving a live EQ to a cold rack drops its trim while that rack
+    // primes. Only differing deck clocks require a move for a blend.
+    const splitClocks = from && to && eqSeconds(from, masterKeys, rate) !== eqSeconds(to, masterKeys, rate)
+    if (starting || !this.route.order.includes('EQ') || !order.includes('EQ')) this.sharedEQ = delayed
+    else if (delayed && (this.route.crossed || splitClocks)) this.sharedEQ = true
+    else if (p && !delayed) this.sharedEQ = false
+    const crossed = this.sharedEQ || crossesFader(order, design, !!this.ctx.audioWorklet) || (bass && shapesDeck(design))
+    let toShared = false
+    if (crossed !== this.route.crossed || !sameOrder(order, this.route.order)) {
+      const previous = this.route
+      this.route = masterRoute(order, crossed)
+      // Finish fading a device out before bringing it in on the other
+      // side of the crossfader. Two cascaded boosts can otherwise spike.
+      const toDeck = this.route.deck.some(name => previous.shared.includes(name))
+      toShared = previous.deck.some(name => this.route.shared.includes(name))
+      // If an attenuating EQ really must cross (different deck clocks
+      // or a shared effect moved ahead of it), avoid a burst at unity
+      // while the serial chain fills. Keep boosts staggered as before.
+      const hold = toShared && previous.deck.includes('EQ') && design.audioEqTrim < 0
+        ? rackSeconds(design, masterKeys, this.route.shared, rate, !!this.ctx.audioWorklet) : 0
+      for (const voice of this.voices) voice?.setMasterOrder(this.route.deck, toDeck, hold)
+    }
     const single = going?.brief && (first ?? second)
     const ear = going && first && second ? blendDive(first.listener, second.listener, going.progress)
       : single ? single.listener : listener

@@ -149,14 +149,14 @@ export function glueInsert(source: AudioNode, destination: AudioNode, read?: Key
   let compressor: ReturnType<typeof busGlue> | undefined
   let closed = false
   let lookahead: number | undefined
-  function align(total: number, stageSeconds = total) {
-    program.move(total, stageSeconds)
+  function align(total: number, stageSeconds = total, prime = false) {
+    program.move(total, stageSeconds, prime)
     // A retiring cue can still need to wait for its neighbour. Preserve
     // the local detector lead without asking that cue to play new notes.
     // Round each dial independently for exact sample counts at 44.1 kHz.
     if (lookahead !== undefined) {
       const excess = Math.round(total * ctx.sampleRate) - Math.round(lookahead * ctx.sampleRate)
-      key?.move(Math.max(0, excess) / ctx.sampleRate, stageSeconds)
+      key?.move(Math.max(0, excess) / ctx.sampleRate, stageSeconds, prime)
     }
   }
   return {
@@ -173,6 +173,7 @@ export function glueInsert(source: AudioNode, destination: AudioNode, read?: Key
       compressor?.update(s)
     },
     get seconds(){return program.seconds},
+    get previousSeconds(){return program.previousSeconds},
     get meter(){return compressor?.meter},
     get state(){return compressor?.state},
     get ready(){return compressor?.ready},

@@ -3,7 +3,7 @@ import type { AnalogState } from './analog-design'
 import { audioNodes } from './audio-nodes'
 import { blkholeInsert } from './blkhole'
 import { blkhole, holeFields, type HoleKey } from './blkhole-design'
-import { afterFade, delayBank } from './audio-timing'
+import { afterFade, converterSeconds, delayBank } from './audio-timing'
 import { glueInsert, type KeyReader } from './bus-glue'
 import { masterConverter } from './converter'
 import { converter, converterKeys, type ConverterDesign } from './converter-design'
@@ -334,14 +334,17 @@ export function insertPath(
   }
   // Deduct delays already in the signal path before adding the external
   // alignment tap. Glue owns the residual delay even when bypassed.
-  const remainder = (seconds: number) =>
-    Math.max(0, seconds - (sampler?.seconds ?? 0) - (eq?.seconds ?? 0))
+  // Reserve the requested clock while its module loads so the warming
+  // path starts with the final residual tap. Fall back if loading fails.
+  let clock = 0
+  const intrinsic = () => (sampler?.ready ? clock : sampler?.seconds ?? 0) + (eq?.seconds ?? 0)
+  const remainder = (seconds: number) => Math.max(0, seconds - intrinsic())
   let stageWait = 0
-  function align(wait: number) {
+  function align(wait: number, prime = false) {
     stageWait = wait
     wait = remainder(wait)
-    alignment?.move(wait, stageWait)
-    compressor?.align(wait, stageWait)
+    alignment?.move(wait, stageWait, prime)
+    compressor?.align(wait, stageWait, prime)
   }
   /** `loudness` is what the volume in front of Master does to its sound, beside a volume of 55. */
   function update(
@@ -351,22 +354,24 @@ export function insertPath(
     parallel = feed
     if (sampler && readConverter) {
       const wasOn = !!sampler.meter
+      const prime = first
       const values = readConverter(s)
       if (!open) values.audioConverterBypass = 1
+      clock = open && ctx.audioWorklet ? converterSeconds(s, keys, ctx.sampleRate) : 0
       sampler.update(values)
       if (wasOn && !sampler.meter) release = true
-      // Replace the temporary delay tap as soon as the sampler loads.
+      // Reconcile a failed module with the dry fallback.
       // Offline renders may never receive another control tick.
       if (!wasOn && sampler.ready) void sampler.ready.then(() => {
         if (closed) return
-        if (id !== 'Master') align(stageWait)
+        if (id !== 'Master') align(stageWait, prime)
         if (direct) route()
       })
     }
     tone?.update(s)
     if (eq && readEQ && needsEQ) {
       bypassed = (s[keys.audioEqBypass] ?? 0) >= .5
-      deferred = first || eq.processing || eq.observed || needsEQ(s) ? undefined : s
+      deferred = first || eq.processing || eq.seconds || eq.observed || needsEQ(s) ? undefined : s
       if (!deferred) eq.update(readEQ(s))
     }
     stageWait = wait ?? 0
@@ -488,6 +493,12 @@ export function insertPath(
   return {
     get order() { return order },
     get eq() { return eq },
+    get requestedClock() { return clock },
+    get stageWait() { return stageWait },
+    holdAlignment() {
+      const previous = (compressor ?? alignment)?.previousSeconds
+      if (previous !== undefined) align(previous + intrinsic(), true)
+    },
     get seconds() {
       return (compressor?.seconds ?? alignment?.seconds ?? 0) + (sampler?.seconds ?? 0) + (eq?.seconds ?? 0)
     },

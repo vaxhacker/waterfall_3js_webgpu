@@ -78,6 +78,35 @@ export async function checkMastering(page, source) {
     }
 
     const rate = 48000
+    // This bell takes seconds to decay. A 16k finite substitute at 48 kHz
+    // misses almost half the requested boost and leaves a very audible notch.
+    async function lowBass(loaded) {
+      const bass = new OfflineAudioContext(2, 12 * rate, rate)
+      const bassEQ = createEqualizer(bass, 'audio')
+      if (loaded) {
+        bassEQ.update({ ...flat, audioEqEngine: 1 })
+        await bassEQ.ready
+        // A silent installation failure would exercise the fallback twice.
+        bass.createIIRFilter = () => { throw Error('Missing recursive worklet after warmup') }
+      }
+      bassEQ.update({
+        ...flat, audioEqEngine: 1, audioEqOversample: 1, audioEqMode: 2, audioEqBGain: 1e-17,
+        audioEqCHz: 20, audioEqCGain: 24, audioEqCQ: 20,
+        audioEqSideCHz: 20, audioEqSideCType: 3, audioEqSideCQ: 20,
+      })
+      bassEQ.output.connect(bass.destination)
+      hit(bass, bassEQ.input, amplitude, amplitude)
+      const ringing = await bass.startRendering()
+      bassEQ.disconnect()
+      const boost = transfer(ringing.getChannelData(0), rate, 20, 64).db
+      const notch = transfer(ringing.getChannelData(1), rate, 20, 64).db
+      near(boost, 24, .005, '2× recursive bass boost')
+      if (!(notch < -90)) throw Error('2× 20 Hz notch reached ' + notch + ' dB')
+      return { boost, notch }
+    }
+    const fallback = await lowBass(false)
+    const liveEdit = await lowBass(true)
+
     // A preset and live trim may be applied before the graph starts.
     // Keep both weights up to date even if its kernel did not change.
     const startup = new OfflineAudioContext(2, 12288, rate)
@@ -127,20 +156,25 @@ export async function checkMastering(page, source) {
 
     // Leave one strip on Max while the other trades its kernel for a
     // compensation tap, then drop the shared stage delay to zero.
-    const live = new OfflineAudioContext(2, rate, rate)
+    const live = new OfflineAudioContext(2, 1.4 * rate, rate)
     const liveNodes = audioNodes(live)
     const pair = createMixer(liveNodes, live.destination, liveNodes.gain(0), live.destination)
     const both = { ...settings, audioFxDroneEqEngine: 4 }
     pair.update(both)
     await pair.ready
-    for (let i = 0; i < rate; i += 911) {
+    for (let i = 0; i < live.length; i += 911) {
       hit(live, pair.inputs.Falls, amplitude, -amplitude, i)
       hit(live, pair.inputs.Drone, -amplitude, amplitude, i)
     }
     const retime = [
       [.24, { audioMixFallsBypass: 1 }],
-      [.52, { audioMixFallsBypass: 1, audioMixDroneBypass: 1 }],
-      [.64, { audioMixDroneBypass: 1 }],
+      [.26, { audioMixFallsBypass: 1, audioMixDroneBypass: 1 }],
+      // Both warm from zero. Reverse Drone alone before the shared
+      // handoff, then supersede a pending change in the other direction.
+      [.40, {}],
+      [.50, { audioMixDroneBypass: 1 }],
+      [.86, { audioFxFallsEqEngine: 3, audioMixDroneBypass: 1 }],
+      [.92, { audioFxFallsEqEngine: 3 }],
     ].map(([time, patch]) => live.suspend(time).then(() => {
       pair.update({ ...both, ...patch })
       return live.resume()
@@ -150,18 +184,51 @@ export async function checkMastering(page, source) {
     const residual = Math.max(peak(opposed.getChannelData(0)), peak(opposed.getChannelData(1)))
     near(residual, 0, .0001, 'live strip retiming')
 
+    const carrier = {
+      ...audioDefaults, audioResponse: 0, audioLevel: 55, audioCarrier: 25, audioCarrierHz: 375,
+      audioMixCarrierSolo: 1, audioMixCarrierTapeB: -60, routes: {}, macroMap: [], flow: 12, freeze: 0,
+      effectChains: { Master: ['EQ'] }, audioLimiterBypass: 1,
+    }
+
+    // At 375 Hz, 8192 frames are exactly 64 cycles. An unchanged trim
+    // must hold throughout a live edit, even while Max is priming.
+    async function changeEngine(max) {
+      const change = new OfflineAudioContext(2, rate, rate)
+      const single = new SoundMixer(change)
+      single.output.connect(change.destination)
+      const quiet = { ...carrier, audioEqEngine: 0, audioEqTrim: -12 }
+      single.update(12, 6, quiet, 0)
+      await single.ready
+      const edits = [[.3, max], [.56, max], [.84, 0]].map(([time, engine]) => change.suspend(time).then(async () => {
+        const Master = time < .56 ? ['EQ'] : ['EQ', 'Glue']
+        single.update(12, 6, { ...quiet, audioEqEngine: engine, audioGlueBypass: 1, effectChains: { Master } }, time)
+        await single.ready
+        near(single.timing.master * rate, engine ? 8192 : 0, 1e-5, 'live Master delay')
+        return change.resume()
+      }))
+      const [switched] = await Promise.all([change.startRendering(), ...edits])
+      single.close()
+      return switched.getChannelData(0)
+    }
+    const control = await changeEngine(0)
+    const wave = await changeEngine(4)
+    // The cue is still fading in when the switch starts. Compare to the
+    // same cue at the same gain, without an engine change.
+    if (peak(control) < .001) throw Error('Muted carrier before Master edit')
+    const surge = peak(wave) / peak(control)
+    near(surge, 1, .01, 'Master trim through engine changes')
+    near(peak(wave.subarray(.3 * rate, .45 * rate).map((v, i) => v - control[i + .3 * rate])),
+      0, .00001, 'Master trim while priming')
+
     // Render the production deck transition twice. A flat Max on the
     // shared Master should give one delayed and trimmed copy of both decks,
     // including the crossover between two different carrier frequencies.
-    async function blend(engine) {
+    async function blend(engine, modulated = false) {
       const context = new OfflineAudioContext(2, rate, rate)
-      const studio = new SoundMixer(context)
+      const studio = new SoundMixer(context, modulated ? scene =>
+        scene.audioCarrierHz === 750 ? { settings: { ...scene, audioEqEngine: 4 } } : undefined : undefined)
       studio.output.connect(context.destination)
-      const from = {
-        ...audioDefaults, audioResponse: 0, audioLevel: 55, audioCarrier: 25, audioCarrierHz: 375,
-        audioMixCarrierSolo: 1, audioMixCarrierTapeB: -60, routes: {}, macroMap: [], flow: 12, freeze: 0,
-        effectChains: { Master: ['EQ'] }, audioLimiterBypass: 1, audioEqEngine: engine, audioEqTrim: engine ? -6 : 0,
-      }
+      const from = { ...carrier, audioEqEngine: engine, audioEqTrim: engine ? -6 : 0 }
       const to = { ...from, audioCarrierHz: 750 }
       studio.update(12, 6, from, 0)
       await studio.ready
@@ -186,6 +253,10 @@ export async function checkMastering(page, source) {
       if (peak(reference.subarray(start * rate, (start + .04) * rate)) < .001)
         throw Error('Missing carrier during deck blend')
     }
+    // Both saved scenes are Classic. A live mapping on just the incoming
+    // deck must not put the two carriers on different clocks.
+    const mapped = await blend(0, true)
+    near(peak(mapped.map((v, i) => v - reference[i])), 0, .0001, 'mapped engine during dissolve')
     const blendError = peak(master.map((v, i) => v - (reference[i - 8192] ?? 0) * 10 ** (-6 / 20)))
     near(blendError, 0, .0001, 'one shared Master across the deck blend')
 
@@ -212,7 +283,7 @@ export async function checkMastering(page, source) {
     eq.disconnect()
     const deviation = peak(output.getChannelData(0).map(v => v - amplitude))
     near(deviation, 0, .00001, 'interrupting a warm kernel')
-    return { checks, worstDb, worstPhase, deviation, residual, blendError }
+    return { checks, worstDb, worstPhase, deviation, residual, blendError, fallback, liveEdit, surge }
   }, source)
   console.log('TIDEGLASS offline transfer, phase, Side hunt, parallel sources and bypass', report)
 }
