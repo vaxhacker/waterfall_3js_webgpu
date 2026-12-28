@@ -37,7 +37,7 @@ header {
   padding: 7px 9px;
   color-scheme: dark;
 }
-.map,.key button,.pad,.memory button {
+.map,.latch button,.pad,.memory button {
   color: var(--ink);
   font: inherit;
   font-size: 11px;
@@ -60,9 +60,9 @@ button[aria-pressed=true]:not(.pin) {
 }
 .console {grid-template-columns: minmax(130px,1fr) minmax(0,2.7fr) minmax(130px,1fr);gap: var(--gap)}
 .ends,.pair,.drive {grid-template-columns: repeat(2,minmax(0,1fr));gap: 5px 3px}
-.ends>.key {grid-column: 1/-1}
-.key {text-align: center}
-.key button {width: 100%;max-width: 102px}
+.ends>.latch {grid-column: 1/-1}
+.latch {text-align: center}
+.latch button {width: 100%;max-width: 102px}
 .glass {
   border-radius: 8px;
   border: 5px solid #322f2e;
@@ -81,7 +81,8 @@ button[aria-pressed=true]:not(.pin) {
   font-size: 11px;
 }
 .lcd b {color: #ff6053;text-shadow: 0 0 6px #ef301572}
-.legend {letter-spacing: .1em}
+.lcd .status {display: var(--rack-context, inline)}
+.legend {margin-inline-start: auto;letter-spacing: .1em}
 .plate {grid-template-columns: minmax(155px,1fr) minmax(188px,300px) minmax(74px,.48fr);gap: var(--gap)}
 .stamp {display: grid;justify-self: center;gap: 4px;text-align: center}
 .stamp strong {
@@ -188,7 +189,7 @@ flow-slider::part(wheel)::after {background: linear-gradient(#a90b0d,#bf2425) ce
     box-shadow: inset 0 2px 3px #000b,0 2px 1px #fff;
   }
   .ends:last-child {border-radius: 26px 4px 4px 26px}
-  .ends .key button[aria-pressed=false] {color:#382524}
+  .ends .latch button[aria-pressed=false] {color:#382524}
   .ends flow-slider {--ui-muted: #e6deda}
   .drive {--knob: clamp(42px,5.6cqi,56px)}
   .band {padding-inline: 6px;gap: 5px}
@@ -232,10 +233,10 @@ flow-slider::part(wheel)::after {background: linear-gradient(#a90b0d,#bf2425) ce
 /* The dark keys and the side panels have their own resting colours. */
 .chassis :is(button,select):focus-visible,
 .chassis button.pad:focus-visible,
-.chassis .key button:focus-visible {
+.chassis .latch button:focus-visible {
   background: #ffdb85;
   color: #241d1c;
 }
 @media (forced-colors: active) {
-  .glass,.band,.pad,.key button {border: 1px solid CanvasText}
+  .glass,.band,.pad,.latch button {border: 1px solid CanvasText}
 }
