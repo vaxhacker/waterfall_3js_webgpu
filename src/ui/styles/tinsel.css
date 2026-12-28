@@ -28,7 +28,8 @@ article {
   position: relative;
   box-sizing: border-box;
   display: grid;
-  grid-template: minmax(0, 1fr) auto auto / 292px minmax(0, 1fr) minmax(0, 1fr);
+  /* Keep 191px for each strip of choices beside its pin. */
+  grid-template: minmax(0, 1fr) auto auto / minmax(0, 292px) repeat(2, minmax(212px, 1fr));
   column-gap: 19px;
   min-width: 0;
   padding: 14px 18px 12px 14px;
@@ -167,6 +168,7 @@ picture-choice {
   --choice-on: var(--ink);
   --choice-off: var(--soft);
   --choice-size: 11px;
+  font-family: Inter, 'Segoe UI', Arial, system-ui, sans-serif;
   --choice-height: 0;
   --choice-lead: 2px;
   --choice-pad: 3px 0;
@@ -176,11 +178,11 @@ picture-choice {
   letter-spacing: -.012em;
 }
 .places { --columns: 5; --choice-gap: 0 2px; --picture-height: 38px; min-height: 57px; margin-bottom: 5px; }
-.xmasKind { --choice-tracks: 61fr 48fr 31fr 49fr; --picture-height: calc(46px + var(--shrink)); }
+.xmasKind { --choice-tracks: 64fr 48fr 30fr 47fr; --picture-height: calc(46px + var(--shrink)); }
 .xmasGarland { --columns: 4; --picture-height: calc(26px + .4 * var(--shrink)); }
 .xmasTopper { --choice-tracks: 1fr 1.05fr .95fr 1.05fr 1fr; --picture-height: calc(32px + .6 * var(--shrink)); }
 .xmasLightColor { --choice-tracks: 38fr 45fr 45fr 31fr 31fr; --picture-height: calc(24px + .3 * var(--shrink)); }
-.xmasLightShow { --columns: 4; --picture-height: 17px; }
+.xmasLightShow { --choice-tracks: 44fr 49fr 50fr 43fr; --picture-height: 17px; }
 .xmasTheme { --choice-tracks: 58fr 70fr 62fr; --picture-height: calc(31px + .6 * var(--shrink)); }
 
 /* A gold thread with a glass ball for a thumb. */
@@ -216,10 +218,10 @@ flow-slider, step-slider { color: var(--ink); }
 }
 
 /* The longest name still has its line on a small tablet. */
-@container tinsel (680px <= width < 780px) { h3 { font-size: 16px; } }
+@container tinsel (760px <= width < 780px) { h3 { font-size: 16px; } }
 
 /* One column: the tree, the land, then one group after the other. */
-@container tinsel (width < 680px) {
+@container tinsel (width < 760px) {
   article { --gap: 18px; display: flex; flex-direction: column; padding: 0 14px 14px; }
   .picture { flex: none; height: 372px; margin: 0 -2px; }
   .word { top: 34px; height: 58px; }
