@@ -3,6 +3,7 @@ import { html } from 'lit'
 import { keyed } from 'lit/directives/keyed.js'
 import { repeat } from 'lit/directives/repeat.js'
 import type { VideoFeed } from '../gpu/video-monitor'
+import { appTitles } from '../app-titles'
 import type { CameraRig } from '../sim/camera'
 import type { DesignTransit } from '../sim/designer-flow'
 import { designerKeys } from './designer-programs'
@@ -125,7 +126,7 @@ export class Beamz extends SettingsPanel {
           <path stroke="#be9bff" d="M22 16l32 4"/>
           <path stroke="#60e5ff" d="M22 17l32 12"/>
           <path stroke="white" stroke-width="1.7" d="M10 29L25 3l15 26Z"/>
-        </svg>Beamz</h1>
+        </svg>${appTitles.beamz}</h1>
         <preset-picker instant compact subject="Lighting" .bank=${appBanks.beamz} .settings=${this.settings}
           @recipe-applied=${this.preset}></preset-picker>
         <div class="selector" role="group" aria-label="Fixture">

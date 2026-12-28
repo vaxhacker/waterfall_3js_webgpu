@@ -1,3 +1,4 @@
+import { appTitles } from '../app-titles'
 import { channelIndicator } from './channel-indicator'
 import { monitorStatus } from './monitor-status'
 import { observeSize } from './observe-size'
@@ -143,7 +144,7 @@ class WindDrone extends StrikePanel {
             ${channelIndicator(s, 'Didgeridoo', blocked, this.outputs.notice || 'Sustaining')}
           </div>
         </div>
-        <preset-picker .scene=${this.scene} instant compact subject="Didgeridoo" .bank=${appBanks.didgeridoo} .settings=${this.own}></preset-picker>
+        <preset-picker .scene=${this.scene} instant compact subject=${appTitles.didgeridoo} .bank=${appBanks.didgeridoo} .settings=${this.own}></preset-picker>
       </header>
       <div class="body">
         <div class="source">

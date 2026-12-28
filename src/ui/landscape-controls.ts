@@ -1,3 +1,4 @@
+import { appTitles } from '../app-titles'
 import { html, LitElement, nothing, svg } from 'lit'
 import { galleryPower } from '../sim/hall-programs'
 import { galleryOn, sceneBase } from '../sim/scene-base'
@@ -107,11 +108,11 @@ class LandscapeControls extends LitElement {
       </div>
     </div>
     <div class="layers">
-      <device-power label="Liminal" accessible="Liminal Spaces" field="hallBypass"
+      <device-power label="Liminal" accessible=${appTitles.hall} field="hallBypass"
         .enabled=${room} hint="Keep the pool and the landscape when switching the room on or off."
         @power-change=${(e: CustomEvent<boolean>) => this.tune(galleryPower(s, e.detail))}></device-power>
       <label>Room placement${placement('hallCut', 'Room placement', roomPlacement)}</label>
-      <device-power label="Riveria" accessible="Riveria pool" field="resortEnabled" .enabled=${s.resortEnabled}
+      <device-power label=${appTitles.resort} accessible="${appTitles.resort} pool" field="resortEnabled" .enabled=${s.resortEnabled}
         hint="Add or remove the pool. An active room stays in place."
         @power-change=${() => this.tune({ resortEnabled: !s.resortEnabled })}></device-power>
       <label>${indoor ? 'When outdoors' : 'Pool placement'}${placement('resortReplace', 'Outdoor pool placement', poolPlacement)}</label>

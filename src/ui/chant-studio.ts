@@ -1,3 +1,4 @@
+import { appTitles } from '../app-titles'
 import { GestureAxis } from './gesture-axis'
 import { observeSize } from './observe-size'
 import { appBanks } from './app-banks'
@@ -247,10 +248,10 @@ export class ChantStudio extends InstrumentPanel {
               <path d="M2 22Q24.5 10 47 22Q24.5 34 2 22ZM7 17L12 10L18 13L24.5 3L31 13L37 10L42 17M8 27L17 32L24.5 37L32 32L41 27"></path>
               <path d="M24.5 11V33M20 15V29M29 15V29M15.5 18V26M33.5 18V26" stroke-width="2"></path>
             </svg>
-            <strong>Chant</strong>
+            <strong>${appTitles.chant}</strong>
           </div>
           <span class="status" ?data-ready=${!blocked}>${blocked || `Tempo · ${Math.round(s.audioTempo)} BPM`}</span>
-          <preset-picker .scene=${this.scene} instant compact subject="Chant" .bank=${appBanks.chant} .settings=${this.own}></preset-picker>
+          <preset-picker .scene=${this.scene} instant compact subject=${appTitles.chant} .bank=${appBanks.chant} .settings=${this.own}></preset-picker>
         </header>
         <section class="performance" aria-label="Vocal performance">
           <div class="source">

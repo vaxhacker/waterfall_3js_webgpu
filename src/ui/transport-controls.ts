@@ -1,3 +1,4 @@
+import { appTitles } from '../app-titles'
 import { html, svg } from 'lit'
 import type { CameraRig } from '../sim/camera'
 import { draftFrame } from '../sim/frames'
@@ -22,7 +23,7 @@ class OrbitControls extends ToolControls {
     this.tune({ ...framing(this.settings, this.rig), ...e.detail })
   }
   protected override render() {
-    return html`<tool-face instrument="Orbit" heading="Orbit">
+    return html`<tool-face instrument="Orbit" heading=${appTitles.orbit}>
       <shot-scope slot="scope" .scene=${this.editVisit} .settings=${this.settings} .rig=${this.rig}></shot-scope>
       <div @tune=${this.position}>${this.toolDials('frameYaw', 'framePitch', 'frameRadius')}</div>
       ${this.slider('smoothing')}
@@ -40,7 +41,7 @@ class SpeedControls extends ToolControls {
   }
   protected override render() {
     const rate = this.settings.timeScale
-    return html`<tool-face instrument="step" heading="Time scale">
+    return html`<tool-face instrument="step" heading=${appTitles.speed}>
       <div slot="scope" class="exposure" aria-hidden="true">
         <svg viewBox="0 0 300 62">
           <defs>

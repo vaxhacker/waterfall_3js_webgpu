@@ -1,3 +1,4 @@
+import { appTitles } from '../app-titles'
 import { html, type PropertyValues, type PropertyDeclarations } from 'lit'
 import type { Sidechain } from '../sim/sidechain'
 import type { Settings } from '../sim/settings'
@@ -37,7 +38,7 @@ export abstract class RouteEditor extends SettingsPanel {
   /** What the last undo or redo here left on screen. */
   private restored?: Settings
   protected get targets() { return this.renderRoot.querySelector<InputTargets>('input-targets') }
-  protected get editName() { return 'Sens0R' }
+  protected get editName(): string { return appTitles.sensor }
   protected get previewOnly() { return false }
   constructor() {
     super()

@@ -1,3 +1,4 @@
+import { appTitles } from '../app-titles'
 import { observeSize } from './observe-size'
 import { html, nothing, type PropertyValues } from 'lit'
 import type { VideoFeed } from '../gpu/video-monitor'
@@ -179,15 +180,15 @@ export class MoonbeamzStudio extends LivePanel {
         @click=${(e: Event) => this.go(choosing ? '' : 'presets', e)}>
         <span class="bank">${preset ? '0' + preset.number : '–'}</span><span>${this.presetName}</span>
         <svg viewBox="0 0 12 8" aria-hidden="true"><path d="m1 1 5 5 5-5"/></svg></button>
-      <button type="button" class="orrery" aria-label="Moon from Orrery" aria-expanded=${open} @click=${(e: Event) => this.go(open ? '' : 'orrery', e)}>
-        <span class="link"><i class="lamp" ?data-off=${set}></i>Orrery <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13 13 3M4 3h9v9"/></svg></span>
+      <button type="button" class="orrery" aria-label="Moon from ${appTitles.orrery}" aria-expanded=${open} @click=${(e: Event) => this.go(open ? '' : 'orrery', e)}>
+        <span class="link"><i class="lamp" ?data-off=${set}></i>${appTitles.orrery} <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13 13 3M4 3h9v9"/></svg></span>
         <span class="phase">${this.moon} <b>${eclipse ? `${(state.eclipse * 100).toFixed(1)}%` : state.radius ? `${(state.phase * 100).toFixed(1)}%` : ''}</b></span>
         ${open && this.wide ? html`<span class="position">ALT ${degree(state.altitude)} AZ ${degree((state.azimuth % 360 + 360) % 360)}</span>` : nothing}</button>
       <p class="notice" role="status">${notice}</p>`
   }
 
   private brand() {
-    return html`<div class="brand"><h2 aria-label="Moonbeamz">${moonEmblem}${moonLogo}</h2>
+    return html`<div class="brand"><h2 aria-label=${appTitles.moonbeamz}>${moonEmblem}${moonLogo}</h2>
       <p class="maker"><company-seal></company-seal><span aria-hidden="true">${brand.company}<span class="trade"> / Lunar optics</span></span></p></div><i class="divider"></i>`
   }
   private optics() {

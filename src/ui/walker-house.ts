@@ -1,3 +1,4 @@
+import { appTitles } from '../app-titles'
 import { appBanks } from './app-banks'
 import { html, svg } from 'lit'
 import { syrups } from './liquid-programs'
@@ -54,9 +55,9 @@ export class WalkerHouse extends PourPanel {
   static override styles = [...super.styles, styles]
   protected override render() {
     const [landing, optics, shared] = syrupBank.groups
-    return html`<article class="device walker" aria-label="Walker House">
+    return html`<article class="device walker" aria-label=${appTitles.walker}>
       <header>
-        <h2>${leaf}Walker House</h2>
+        <h2>${leaf}${appTitles.walker}</h2>
         ${woodcut}
         <preset-picker instant compact .swatches=${samples} subject="Syrup" .bank=${appBanks.walker} .settings=${this.settings}></preset-picker>
       </header>

@@ -1,3 +1,4 @@
+import { appTitles } from '../app-titles'
 import { html, LitElement, nothing } from 'lit'
 import { keyed } from 'lit/directives/keyed.js'
 import { shotFields, shots, shotTargets, type ShotKey, type ShotMove } from '../sim/shot'
@@ -57,7 +58,7 @@ export class ShotControls extends LitElement {
       const timing = rest === 0 ? 'Full path' : rest > 0 ? 'Hold last frame for ' + (rest / 100).toFixed(2) + ' s'
         : 'Exit at ' + this.hold.toFixed(2) + ' s'
       return html`<div class="path" title="Local recording overrides the scene camera here. The next scene starts at its first frame.">
-        <strong>PATHFINDER</strong> · ${(length / 100).toFixed(2)} s
+        <strong>${appTitles.pathfinder}</strong> · ${(length / 100).toFixed(2)} s
         <div>${timing}</div>
       </div><slot></slot>`
     }

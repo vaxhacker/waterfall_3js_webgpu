@@ -7,8 +7,9 @@ import { mkdir } from 'node:fs/promises'
 
 // Render the production toolbar with a real player, without initializing
 // WebGPU on each change of viewport. Check both a scene and a long tour.
+const renames = process.argv.includes('--app-titles') ? await import('./app-titles-device.mjs') : undefined
 const result = await build({
-  plugins: [litStyles, noShaderPictures],
+  plugins: [litStyles, noShaderPictures, ...(renames ? [renames.renameTitles] : [])],
   stdin: {
     resolveDir: process.cwd(),
     contents: `
@@ -302,7 +303,9 @@ const tinselFit = bench(async (fixture, page) => {
 const { checkClickMapping, checkInputWindow, checkMixerMapping } = await import('./input-window.mjs')
 const clickMapping = bench(checkClickMapping, { hasTouch:true })
 const mixerMapping = bench(checkMixerMapping)
-if (process.argv.includes('--window-titles')) {
+if (renames) {
+  await runParts({ alone: { appTitles: bench(renames.checkRenamedApps) } })
+} else if (process.argv.includes('--window-titles')) {
   await runParts({ alone: { windowTitles } })
 } else if (process.argv.includes('--presets')) {
   const monitor = bench(async (fixture, page) => (await import('./performance-panel.mjs')).checkPerformancePanel(fixture, page))

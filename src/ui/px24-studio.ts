@@ -1,3 +1,4 @@
+import { appTitles } from '../app-titles'
 import { html, LitElement } from 'lit'
 import { controls, type Parameter, type Settings } from '../sim/settings'
 import { divisions, initialPattern, position, steps, target, valueAt, type Lane, type Pattern } from '../sim/px24'
@@ -252,7 +253,7 @@ class PX24Studio extends LitElement {
     const p = this.pattern
     return html`<article>
       <header>
-        <div class="model"><h2>PX-24</h2><span>Parameter Sequencer</span></div>
+        <div class="model"><h2>${appTitles.px24}</h2><span>Parameter Sequencer</span></div>
         <div class="clock">
           <button class="run" aria-pressed=${p.on} @click=${() => this.patch({ on: !p.on, start: this.time, offset: 0 })}>
             ${p.on ? 'Stop' : 'Run'}</button>

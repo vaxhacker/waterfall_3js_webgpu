@@ -1,3 +1,4 @@
+import { appTitles } from '../app-titles'
 import { appBanks } from './app-banks'
 import { channelIndicator } from './channel-indicator'
 import { channelStatus } from './channel-status'
@@ -133,7 +134,7 @@ export class FallsStudio extends InstrumentPanel {
     const rate = s.audioDrops ? (.5 + .13 * s.audioDrops).toFixed(1) : '0'
     return html`<div class="case">
       <header>
-        <h2>${logo}Falls</h2>
+        <h2>${logo}${appTitles.falls}</h2>
         <preset-picker .scene=${this.scene} instant compact subject="Falls mix" .bank=${appBanks.falls} .settings=${this.own}
           hint="Sets Low roar, Fine spray and Bubble density. Keeps the shared tide."></preset-picker>
         ${channelIndicator(s, 'Falls', block)}

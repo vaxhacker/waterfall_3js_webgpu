@@ -1,3 +1,4 @@
+import { appTitles } from '../app-titles'
 import { appBanks } from './app-banks'
 import { html, nothing } from 'lit'
 import { riverFlow, riverVelocity } from '../sim/environment'
@@ -47,7 +48,7 @@ export class UpstreamRiver extends SettingsPanel {
       <div class="edition">Field Catalog<em>Plate No. 27</em></div>
     </header>
     <div class="heading">
-      <h1>Upstream River</h1>
+      <h1>${appTitles.river}</h1>
       <preset-picker instant subject="River" .bank=${appBanks.river} .settings=${this.settings}></preset-picker>
     </div>`
   }

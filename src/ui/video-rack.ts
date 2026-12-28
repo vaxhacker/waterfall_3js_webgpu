@@ -1,3 +1,4 @@
+import { appTitles } from '../app-titles'
 import { html, nothing, svg } from 'lit'
 import type { VideoFeed } from '../gpu/video-monitor'
 import { controls, type Parameter, type Settings } from '../sim/settings'
@@ -58,7 +59,7 @@ export class VideoRack extends InstrumentPanel {
     </div>`
   }
   private presets(voice: number) {
-    return html`<section class="plate presets" aria-label="VideoRack presets">
+    return html`<section class="plate presets" aria-label="${appTitles.videorack} presets">
       ${caseBadge}
       <div class="program">
         <button type="button" aria-label="Previous performance" @click=${() => this.choose((voice + rackVoices.length - 1) % rackVoices.length)}>◀</button>
@@ -116,7 +117,7 @@ export class VideoRack extends InstrumentPanel {
         <section class="plate mixer" aria-label="Master">
           <div class="strip">
             <b>Mix</b>
-            <device-power console field="rackBypass" label="Rack" accessible="VideoRack power"
+            <device-power console field="rackBypass" label="Rack" accessible="${appTitles.videorack} power"
               .enabled=${!s.rackBypass} .hint=${'Bypass the complete rack and keep the patch.'}
               @power-change=${(e: CustomEvent<boolean>) => this.tune({ rackBypass: !e.detail })}></device-power>
             ${this.pin('rackBypass', 'Bypass VideoRack')}

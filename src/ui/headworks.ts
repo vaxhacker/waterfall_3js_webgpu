@@ -1,3 +1,4 @@
+import { appTitles } from '../app-titles'
 import { appBanks } from './app-banks'
 import { html } from 'lit'
 import { basinLimit, works } from '../sim/headworks-design'
@@ -69,7 +70,7 @@ export class HeadworksStudio extends SettingsPanel {
           <svg width="42" height="40" viewBox="0 0 42 40" aria-hidden="true">
             <path fill="#ff7419" d="M0 2H42V8H0ZM5 10H11V30H5ZM31 10H37V30H31Z"/>
             <path fill="#fff" d="M14 10H28V18H14ZM14 21H18V29L14 37H7L14 28ZM20 21H23V31L25 37H17L20 31ZM25 21H28V28L35 37H28L25 30Z"/>
-          </svg>HEADWORKS
+          </svg>${appTitles.headworks}
         </h1>
         <preset-picker instant compact subject="Gate" .bank=${appBanks.headworks} .settings=${this.settings}></preset-picker>
         ${this.power()}

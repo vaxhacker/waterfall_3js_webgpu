@@ -1,3 +1,4 @@
+import { appTitles } from '../app-titles'
 import { html, type PropertyValues } from 'lit'
 import type { VideoFeed } from '../gpu/video-monitor'
 import type { Parameter, Settings } from '../sim/settings'
@@ -56,9 +57,9 @@ export class OpiumStudio extends InstrumentPanel {
 
   protected override render() {
     const s = this.settings, live = this.live ?? s
-    return html`<article aria-label="OPIUM">
+    return html`<article aria-label=${appTitles.opium}>
       <header>
-        <h2>${opiumMark}OPIUM</h2>
+        <h2>${opiumMark}${appTitles.opium}</h2>
         <face-picker frames setting="poppyKind" label="Kind of poppy" .hint=${advice.poppyKind} .value=${s.poppyKind} .options=${poppySamples.options}
           @choose=${(e: CustomEvent<PoppyKind>) => this.tune({ poppyKind: e.detail })}></face-picker>
         ${this.pin('poppyKind', 'Kind of poppy')}

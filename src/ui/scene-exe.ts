@@ -1,3 +1,4 @@
+import { appTitles } from '../app-titles'
 import { html, svg } from 'lit'
 import { demos, type Settings } from '../sim/settings'
 import { demoPower, demoPrograms, radial, type Demo } from '../sim/post-programs'
@@ -48,10 +49,10 @@ export class SceneExe extends PostPanel {
     const state = live.demoBypass ? 'Bypassed' : live.demo === 'Off' ? 'Off'
       : !zones.some(z => live[sendKey('demoMix', z)]) ? 'All sends dry'
       : live.demo + ' · ' + Math.round(live.demoMix * 100) + '%'
-    return html`<article class="demo" aria-label="SCENE.EXE">
+    return html`<article class="demo" aria-label=${appTitles.demo}>
       <header>
-        <h2>${badge}<span>SCENE.EXE</span></h2>
-        ${this.program('SCENE.EXE', demoPrograms, programs)}${this.power()}
+        <h2>${badge}<span>${appTitles.demo}</span></h2>
+        ${this.program(appTitles.demo, demoPrograms, programs)}${this.power()}
       </header>
       <div class="bench">
         ${this.screen(state)}

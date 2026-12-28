@@ -1,3 +1,4 @@
+import { appTitles } from '../app-titles'
 import { appBanks } from './app-banks'
 import { channelIndicator } from './channel-indicator'
 import { channelStatus } from './channel-status'
@@ -200,9 +201,9 @@ export class MetalStudio extends InstrumentPanel {
     const period = s.audioMetalDepth ? `${(1 / s.audioMetalRate).toFixed(2)} s cycle` : 'Raise depth'
     const focus = s.audioMetalFocus < 2 ? 'Broad hiss' : s.audioMetalFocus < 6 ? 'Focused' : 'Narrow band'
     const carrier = `${Math.round(s.audioMetalRatio * s.audioRoot)} Hz`
-    return html`<article aria-label="Metal">
+    return html`<article aria-label=${appTitles.metal}>
       <header>
-        <h2 aria-label="Metal">${logo}</h2>
+        <h2 aria-label=${appTitles.metal}>${logo}</h2>
         <span>Ring-modulated noise</span>
         <preset-picker .scene=${this.scene} instant compact subject="Metal tone" .bank=${appBanks.metal}
           .settings=${this.authored} .hint=${presetTip}></preset-picker>

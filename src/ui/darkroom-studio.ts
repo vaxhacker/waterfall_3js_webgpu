@@ -1,3 +1,4 @@
+import { appTitles } from '../app-titles'
 import { videoPreview } from './video-preview'
 import { appBanks } from './app-banks'
 import { html, nothing } from 'lit'
@@ -80,16 +81,16 @@ export class DarkroomStudio extends InstrumentPanel {
     const gain = lensExposure(live) + Math.log2(live.iso / 100)
     return html`<article ?data-bypass=${off}>
       <header>
-        <h2>${aperture}Darkroom</h2>
+        <h2>${aperture}${appTitles.darkroom}</h2>
         <div class="programs">
-          <preset-picker instant compact subject="Darkroom" .bank=${appBanks.darkroom}
+          <preset-picker instant compact subject=${appTitles.darkroom} .bank=${appBanks.darkroom}
             .settings=${s} .hint=${presetHint}></preset-picker>
         </div>
         <div class="power">
-          <device-power field="filmBypass" label="Film" accessible="Darkroom film power"
+          <device-power field="filmBypass" label="Film" accessible="${appTitles.darkroom} film power"
             .enabled=${!s.filmBypass} .hint=${powerHint}
             @power-change=${(event: CustomEvent<boolean>) => this.tune({ filmBypass: !event.detail })}></device-power>
-          ${this.pin('filmBypass', 'Bypass Darkroom')}
+          ${this.pin('filmBypass', `Bypass ${appTitles.darkroom}`)}
         </div>
       </header>
 

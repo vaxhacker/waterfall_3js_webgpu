@@ -1,3 +1,4 @@
+import { appTitles } from '../app-titles'
 import { watchMeter } from './window-stack'
 import { html, LitElement, nothing, type PropertyValues } from 'lit'
 import { mixerBuses, type MeterId } from '../sim/mixer'
@@ -293,7 +294,7 @@ export class SpectraScope extends LitElement {
     return html`<article style=${'--left:' + ink[3] + ';--right:' + ink[4]}>
       <header>
         <canvas class="banner" aria-hidden="true"></canvas>
-        ${logo}<div><h2>SPECTRASCOPE</h2><span class="state"></span></div>
+        ${logo}<div><h2>${appTitles.spectra}</h2><span class="state"></span></div>
       </header>
       <div class="controls">
         ${this.choice('Source', this.source, sourceNames, sourceHelp, v => this.source = v)}

@@ -1,3 +1,5 @@
+import { accentTitle } from './accent-title'
+import { appTitles } from '../app-titles'
 import { appBanks } from './app-banks'
 import { html } from 'lit'
 import { guard } from 'lit/directives/guard.js'
@@ -11,6 +13,8 @@ import { RotaryDrag } from './rotary'
 import { VisibleMeter } from './visible-meter'
 import { phraseGraphic, stepLights } from './synth-phrase'
 import styles from './styles/synth-studio.css'
+
+const panelTitle = accentTitle(appTitles.synth, /^(\S+)/, part => html`<em>${part}</em>`)
 
 const presetTip = 'Choose a sound with its own pattern. Keep your wave, level and mixer settings.'
 const names = synthPatterns.map(({ name }) => name.replace('Acid · ', ''))
@@ -148,7 +152,7 @@ export class SynthStudio extends InstrumentPanel {
     return html`
       <article class="shell" @tune=${this.playSolo} ?data-acid=${!!phrase.acid}>
         <header>
-          <div class="mark">${mascot}<strong><em>Tiny</em> Acid</strong></div>
+          <div class="mark">${mascot}<strong>${panelTitle}</strong></div>
           ${channelIndicator(s, 'Synth', blocked, triggered ? 'Next impact advances one step' : 'Two-bar loop')}
           <div class="program">
             <preset-picker .scene=${this.scene} instant compact subject="Synth" .settings=${this.own} .bank=${appBanks.synth} .hint=${presetTip}></preset-picker>

@@ -1,3 +1,4 @@
+import { appTitles } from '../app-titles'
 /**
  * The window of the WF-33: four sounds, the field with its stick, the
  * path the stick can take, and eight faders.
@@ -248,10 +249,10 @@ export class Wf33Studio extends InstrumentPanel {
   }
 
   protected override render() {
-    return html`<article aria-label="WF-33 vector synthesizer">
+    return html`<article aria-label="${appTitles.wf33} vector synthesizer">
       <header>
         <div class="model">
-          <h1>WF-33<svg viewBox="0 0 184 35" aria-hidden="true">
+          <h1>${appTitles.wf33}<svg viewBox="0 0 184 35" aria-hidden="true">
             <g transform="translate(7 1) skewX(-10)" stroke="currentColor" fill="none" stroke-width="2">
               <path d="M1 1H11L14 23L20 1H31L37 23L40 1H50L43 32H31L25 13L20 32H8Z"/>
               <path d="M54 1H88V8H64V14H85V21H64V32H54Z"/>

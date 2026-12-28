@@ -3,6 +3,7 @@ import './placement/map'
 import { appLibrary } from './app-presets'
 import type { LandArea } from './deer-land'
 import { patchPanel } from './placement/patches'
+import { appTitles } from '../app-titles'
 import type { Terrain } from '../sim/terrain'
 import { html, nothing, type PropertyValues } from 'lit'
 import type { VideoFeed } from '../gpu/video-monitor'
@@ -259,7 +260,7 @@ export class ShroomzStudio extends InstrumentPanel {
         <shroom-glass ?inspect=${this.inspect} ?dark=${this.dark} .watchVideo=${this.watchVideo}
           @keydown=${this.leaveInspect} label=${`Live model of ${this.specimen}`}></shroom-glass>
         <header>
-          <h2 aria-label="SHROOMZ">${shroomzMark}</h2>
+          <h2 aria-label=${appTitles.shroomz}>${shroomzMark}</h2>
           ${this.lookPicker()}
         </header>
         <div class="legend">
@@ -310,9 +311,9 @@ export class ShroomzStudio extends InstrumentPanel {
 
   protected override render() {
     const terrain = this.mapping && this.readTerrain?.()
-    if (terrain) return html`<article aria-label="SHROOMZ" class="mapping">${patchPanel(this.settings, terrain,
+    if (terrain) return html`<article aria-label=${appTitles.shroomz} class="mapping">${patchPanel(this.settings, terrain,
       this.selected, i => { this.selected = i }, patch => this.tune(patch), () => { this.mapping = false; this.zoom = undefined }, this.scene, this.zoom, area => { this.zoom = area })}</article>`
-    return html`<article aria-label="SHROOMZ" data-page=${this.page}>
+    return html`<article aria-label=${appTitles.shroomz} data-page=${this.page}>
       ${this.preview()}
       <div class="kinds">
         <shroom-row data-setting="mushroom" .kind=${this.settings.mushroom}

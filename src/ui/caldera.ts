@@ -1,10 +1,11 @@
+import { appTitles } from '../app-titles'
 import { html, type PropertyValues } from 'lit'
 import { emit } from './events'
 import { MaterialStudio } from './material-studio'
 import styles from './styles/caldera.css'
 import './caldera-display'
 
-const title = html`<h1 aria-label="Caldera">
+const title = html`<h1 aria-label=${appTitles.caldera}>
   <svg viewBox="0 0 274 46" aria-hidden="true">
     <g fill="none" stroke-linejoin="round" stroke-linecap="round">
       <path d="M3 39L16 20H34L47 39Z" stroke="#fc642a" stroke-width="4"/>
@@ -40,7 +41,7 @@ export class CalderaStudio extends MaterialStudio {
   protected override render() {
     const engaged = this.engaged
     const follow = engaged && !this.preview
-    return html`<section aria-label="Caldera" class="caldera">
+    return html`<section aria-label=${appTitles.caldera} class="caldera">
       <header>${title}${this.materialHeader()}</header>
       <caldera-display .settings=${follow ? this.material : this.dialValues} .target=${this.settings.magmaFront}
         .sample=${!engaged} .moving=${follow && this.running}
