@@ -27,9 +27,7 @@ Open **Tours → Night Glass FM** and turn on audio for a seven-stop loop. The f
 | Ghost shore | Shore wash | A ghostly Yamaha DX tone and the JV-2080’s Haunted Sea Cucumber |
 | Satellite rain | Canopy rain | Radio Salamander and Quarkulator signals between the drops |
 
-Open **Loop & fades · Night glass** at the bottom of either panel. The **Night glass** dial adds layers to the playing instruments. Solo Grains or Belfry, raise the dial and switch **Night glass bank** between **Original** and **Marsh radio**. With the dial at 100%, recorded grains come from Icepalace in Original or GrindWorm and Robotjunk in Marsh radio. Live water stays independent.
-
-For drums, open **Rivet** and raise **Drum level**. Choose **Legowelt · Punch** for a Punchtron kick and tight hats or **Legowelt · Mutant** for a laser kick, alien snare and scratched hats. Both work with Night glass at zero. Changing the groove keeps your drum sound. Choose **Synth** to follow the Night glass dial again.
+Open **Loop & fades** to set the start, end and fades for the recording. These controls affect only the Recording strip.
 
 ## Try a setup
 
@@ -47,6 +45,8 @@ Press **Bank**, **Pool** or **Crest** to snap the selected microphone to that li
 | Modern | Studio condenser, Long shotgun, Quiet omni, Wide pair | Stronger directionality from the shotgun, even pickup from the omni and a broader stereo pair |
 | Spatial | 360° array, Headphone pair | Turn either rig to move the recording between the two ears |
 | Special | Hydrophone, Rock contact, Parabolic dish | Submerged sound, low vibration or a tightly focused slice of the recording |
+
+A single cardioid, dynamic, shotgun or dish mic keeps the same front pickup level on stereo and quad takes. Turning away still reduces pickup. Multiple stands keep their array headroom, even when you solo a mic.
 
 To compare directionality, put a stand in the middle of **Pool**. Aim the **Long shotgun** at 45° toward the front right of a quad recording. Switch to **Parabolic dish** on the same stand and turn away slowly. The dish isolates a smaller area. The **Broad ribbon** picks up both ends of its axis with opposite polarity. Turn it sideways to hear its null.
 

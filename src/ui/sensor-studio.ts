@@ -223,7 +223,7 @@ export class SensorStudio extends RouteEditor {
     ${this.waterRoute(false)}
     <small>Weak flow or distance can lower all music. At 100%, stopped water silences the mix.</small>
     ${this.waterRoute(true)}
-    <small>Changes the brightness of the falls and recording. Both responses work without Input.</small>
+    <small>Changes the brightness of Falls. Both responses work without Input.</small>
     <h3>Water pickup</h3>
     <div class="line">
       <preset-picker instant compact subject="Water pickup" .bank=${appBanks.sensor} .settings=${this.base}></preset-picker>

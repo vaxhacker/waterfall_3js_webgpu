@@ -16,7 +16,7 @@ async function checkOutput(page) {
         const studio = createStudio(ctx)
         try {
           studio.update(17, 0, { ...defaults, audioVowel, audioChoir, audioMixChoirMute,
-            audioMixChoirSolo: 1, audioRoot: 110, audioDrift: 12, audioDetune: 0,
+            audioMixChoirSolo: 1, audioRoot: 110, audioChoirDrift: 12, audioChoirDetune: 0,
             audioField: 0, audioRoar: 0, audioSpray: 0, audioDrops: 0,
             audioTapeBLevel: -60, audioResponse: 0 }, 0)
           await studio.ready
@@ -102,7 +102,7 @@ export async function checkChoir(page) {
   try {
     await page.emulateMedia({ reducedMotion: 'no-preference' })
     assert.match(await status(), /off or paused/)
-    assert.equal(await host.getByRole('slider').count(), 2)
+    assert.equal(await host.getByRole('slider').count(), 4)
     assert.deepEqual(await edits(), [])
     assert.equal(await picker.inputValue(), '', 'no sound is chosen while silent')
     await picker.selectOption('Open · ah')
@@ -243,6 +243,10 @@ export async function checkChoir(page) {
       assert.equal(await vowel.inputValue(), String(i * 50))
     }
     assert.deepEqual((await edits()).slice(before.length), [{ audioVowel: 0 }, { audioVowel: 50 }, { audioVowel: 100 }])
+    await slider('Choir drift').press('ArrowUp')
+    await slider('Choir detune').press('ArrowUp')
+    assert.deepEqual((await edits()).slice(-2).map(Object.keys), [['audioChoirDrift'], ['audioChoirDetune']])
+    assert.deepEqual(await host.evaluate(el => [el.settings.audioDrift, el.settings.audioDetune]), [34, 12])
     console.log('Choir sweep, live response, cancellation, meter and 245–940 px layouts passed')
   } finally {
     await host.evaluate(el => el.remove())

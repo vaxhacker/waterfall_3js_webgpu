@@ -2,16 +2,15 @@ import type { AudioDesign } from './audio-design'
 import { grainDials } from './grain-score'
 import { addChainRoutes, type Suggestions } from './sidechain-presets'
 
-/** This editor also owns the original recording controls. The live studies
- * include shared mix settings, which keep their original editors. */
+/** Grains owns the capture and playback controls for its own buffer. */
 export const grainKeys = [
   'audioGrains', 'audioGrainSize', 'audioDensity', 'audioPitch',
   'audioPlayhead', 'audioSpread', 'audioReverse', 'audioResonance',
   ...Object.keys(grainDials.controls) as (keyof typeof grainDials.controls)[],
 ] as const satisfies readonly (keyof AudioDesign)[]
 
-// Partial mixes leave other instruments, channel strips, master volume,
-// transport and permissions alone. Links are a separate, additive gesture.
+// Living Score uses the full arrangement. The Grains picker takes only grainKeys.
+// Adding the suggested links is a separate gesture.
 function study(
   name: string, description: string, changes: Partial<AudioDesign>,
   links: Suggestions & { title: string; description: string },

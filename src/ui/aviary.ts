@@ -20,7 +20,7 @@ const plumage = html`<svg viewBox="0 0 56 46" width="49" height="40" fill="curre
   <circle cx="40" cy="18" r="1.1" fill="#123b32"/>
 </svg>`
 const addHint = 'Add three macaws. Keep existing levels and mappings. Start silent, unmapped controls at 44% volume and 65% chance.'
-const shared = 'Distance and Seed affect songbirds and crickets on separate strips. Distant calls and macaw flybys keep their own timing and sound.'
+const perches = 'Distance softens the songbirds. Seed changes their perch positions and replies.'
 
 export class AviaryStudio extends InstrumentPanel {
   static override styles = [...super.styles, styles]
@@ -145,8 +145,8 @@ export class AviaryStudio extends InstrumentPanel {
           <h3>Distant calls <span>${s.audioCalls ? 'Across banks' : 'Raise Calls'}</span></h3>
           <div class="knobs">${this.dial('audioCalls', 'Calls')}${this.dial('audioCallGap', 'Spacing')}</div>
         </section>
-        <section class="wildlife" aria-label="Shared wildlife">
-          <h3 data-tip=${shared}>Wildlife <span>Songbirds + crickets${!s.audioCrickets && !s.audioBirdsong ? ' off' : ''}</span></h3>
+        <section class="wildlife" aria-label="Songbird perches">
+          <h3 data-tip=${perches}>Perches <span>Songbirds${!s.audioBirdsong ? ' off' : ''}</span></h3>
           <div class="knobs">${this.dial('audioNatureDistance', 'Distance')}${this.dial('audioNatureSeed', 'Seed')}</div>
         </section>
         <section class="flight" aria-label="Macaw flybys">

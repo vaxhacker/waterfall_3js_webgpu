@@ -79,7 +79,6 @@ async function renderWater(page, host) {
     }
     console.log('Field level 0 / 50 / 100% RMS', off.rms, half.rms, full.rms)
     await (await import('./field-loop-render.mjs')).checkFieldLoops(page, host, source)
-    await (await import('./night-glass.mjs')).checkNightGlass(page, source)
     return { playing: half.meters, muted: muted.meters }
   } finally { await page.unroute(water, file) }
 }
@@ -140,7 +139,7 @@ async function checkOpening(page) {
   const opened = await page.evaluate(async () => {
     const { defaults } = window.model
     const cases = []
-    for (const [rig, take, key] of [[0, 0], [1, 0], [0, 5], [1, 0, 'audioFieldIn'], [1, 0, 'audioNightBank'], [0, 0, 'audioFieldMic3Aim']]) {
+    for (const [rig, take, key] of [[0, 0], [1, 0], [0, 5], [1, 0, 'audioFieldIn'], [1, 0, 'audioFieldRelease'], [0, 0, 'audioFieldMic3Aim']]) {
       const el = document.createElement('field-recorder')
       el.pins = []
       el.settings = { ...defaults, audioFieldRigEnable: rig, audioFieldTake: take }
@@ -152,7 +151,7 @@ async function checkOpening(page) {
       try {
         await el.updateComplete
         const tab = () => el.shadowRoot.querySelector('nav [aria-pressed=true]').textContent
-        if (key === 'audioNightBank' && !el.shadowRoot.querySelector('details').open) throw Error('Hidden bank selector')
+        if (key === 'audioFieldRelease' && !el.shadowRoot.querySelector('details').open) throw Error('Hidden loop controls')
         const first = tab()
         el.shadowRoot.querySelector('nav [aria-pressed=false]').click()
         el.settings = { ...el.settings, audioFieldRigEnable: 1 - rig }
@@ -369,10 +368,8 @@ export async function checkFieldRecorder(page) {
     }
     const open = host.locator('details > summary')
     await open.click()
-    await host.getByRole('combobox', { name: 'Night glass bank' }).selectOption('1')
-    assert.equal(await host.evaluate(el => el.settings.audioNightBank), 1)
-    await host.getByRole('slider', {name:'Night glass',exact:true}).press('ArrowUp')
-    assert.equal(await host.evaluate(el => el.settings.audioNightGlass), 1)
+    assert.equal(await host.locator('details flow-slider').count(), 4)
+    assert.equal(await host.locator('details select').count(), 0)
     await host.getByRole('slider', {name:'Loop in',exact:true}).press('ArrowRight')
     await host.getByRole('slider', {name:'Fade out',exact:true}).press('ArrowUp')
     assert.deepEqual(await params(), [11,90,25,16])

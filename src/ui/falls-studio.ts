@@ -15,9 +15,9 @@ import styles from './styles/falls-studio.css'
 const layers = ['audioRoar', 'audioSpray', 'audioDrops'] as const
 type Layer = typeof layers[number]
 
-// A mix never changes the shared tide or the level of the recording.
+// A mix never changes the tide.
 const dryTip = 'Stereo peaks on Falls after inserts, pan and Dry gain. The meter excludes sends, Recording and Master processing.'
-const tideTip = 'Level preview over 30 seconds. The same tide changes brightness on Falls and Recording. The curve starts at a crest.'
+const tideTip = 'Level preview over 30 seconds. The tide also changes the brightness of Falls. The curve starts at a crest.'
 const logo = html`<svg width="45" height="45" viewBox="0 0 46 46" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8">
   <path d="M9 36A20 20 0 1 1 40 33M5 36h36M10 40h26M17 44h12"/>
   <path d="M2 16H11Q19 16 19 25V31Q19 36 13 36M5 12H11Q23 12 23 24V36M8 8H11Q27 8 27 24V30Q27 36 33 36M43 20H39Q31 20 31 27V31H37"/>
@@ -135,7 +135,7 @@ export class FallsStudio extends InstrumentPanel {
       <header>
         <h2>${logo}Falls</h2>
         <preset-picker .scene=${this.scene} instant compact subject="Falls mix" .bank=${appBanks.falls} .settings=${this.own}
-          hint="Sets Low roar, Fine spray and Bubble density. Keeps the shared tide."></preset-picker>
+          hint="Sets Low roar, Fine spray and Bubble density. Keeps the tide settings."></preset-picker>
         ${channelIndicator(s, 'Falls', block)}
       </header>
       <section class="mix" aria-label="Falls mix">
@@ -156,10 +156,10 @@ export class FallsStudio extends InstrumentPanel {
           </span>
         </div>
       </section>
-      <section class="tide" aria-label="Shared tide">
+      <section class="tide" aria-label="Tide">
         <div class="heading">
-          <h3>Shared tide</h3>
-          <p>Both dials shape level and brightness on <strong>Falls</strong> and <strong>Recording</strong>.</p>
+          <h3>Tide</h3>
+          <p>Shape the level and brightness of the falling water.</p>
         </div>
         ${guard([s.audioSwell, s.audioCycle], () => tide(s.audioSwell, s.audioCycle))}
         <div class="dials">

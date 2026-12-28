@@ -15,12 +15,12 @@ A pad plays a tuned roll immediately, then repeats on the burst grid. The number
 
 ## Four starting points
 
-Each study sets the water layers, grains, tempo, root and some shared effects. It leaves the master level, strip settings, other instruments and existing modulation routes in your hands. The matching button under **Grain links** adds three routes where the pink sidechain controls are free. You can mix studies and link sets.
+Each study changes only Grains. Live capture needs sound at the source. If Falls is silent, raise Low roar or Fine spray in Falls. The matching button under **Grain links** adds three routes where the pink sidechain controls are free. You can mix studies and link sets.
 
 | Study | Try this by ear | Picture and sound link |
 | --- | --- | --- |
 | **Silt choir** | Hear the soft lower octave under the five-sixteenth calls. Raise **Burst mix** to separate the call from the overlapping grains. | **Breathe mist** opens mist on the call and lifts light shafts with pitch. Crest flow scans the slice. |
-| **Switchback** | Reversed triplets cross a fifteen-step figure at 137 BPM. Count four beats against it. The first burst arrives one sixteenth earlier in each bar. | **Skip spray** throws spray on attacks and brightens it on high notes. Impacts pull the playhead back. |
+| **Switchback** | Reversed triplets cross a fifteen-step figure at the current tempo. Count four beats against it. The first burst arrives one sixteenth earlier in each bar. | **Skip spray** throws spray on attacks and brightens it on high notes. Impacts pull the playhead back. |
 | **Flood bells** | A two-bar melody rings through narrow bands of water. Lower **Grain Q** to hear more of the original wash. | **Light the lip** puts attacks on the crest and pitches in the pool. Spray widens grain scatter. |
 | **Frost tape** | A reversed swell rises through a held cloud. Slide **Sample position** slowly, then shorten **Capture history** to repeat only the end. | **Rings on ice** sends ripples on bursts and lifts bloom with pitch. Impact energy scans the held water. |
 

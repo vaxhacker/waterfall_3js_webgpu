@@ -10,6 +10,8 @@ export function habitat(name: keyof typeof naturePresets, seed: number, distance
     ...naturePresets[name],
     audioNatureSeed: seed,
     audioNatureDistance: distance,
+    audioCricketSeed: seed,
+    audioCricketDistance: distance,
     audioMixBirdsDry: 2.5,
     audioMixCricketsDry: 4,
   }

@@ -1,6 +1,7 @@
 import { availableTarget, rangedTarget, readTarget, targetValue } from './macros'
 import type { Held } from './drivers'
 import type { MacroTarget } from './macro-dials'
+import { retiredSetting } from './legacy'
 import { emptyOctopus, type Octopus } from './octopus-design'
 import { isPictureLane, pictureTarget } from './scene-detectors'
 import { modulationClocks } from './setting-options'
@@ -21,15 +22,19 @@ export function readOctopus(value: unknown): Octopus {
   if (!value || typeof value !== 'object' || !('source' in value) || !('targets' in value))
     throw Error('Invalid Octopus assignments')
   const { source, targets } = value
-  if (typeof source !== 'string' || !octopusSource(source) || !Array.isArray(targets) || targets.length > octopusLimit)
+  if (typeof source !== 'string' || !Array.isArray(targets) || targets.length > octopusLimit)
     throw Error('Invalid Octopus input or arm count')
-  if (source === emptyOctopus.source && !targets.length) return emptyOctopus
+  // Validate surviving arms even when a retired input leaves them disconnected.
+  const input = retiredSetting(source) ? emptyOctopus.source : source
+  if (!octopusSource(input)) throw Error('Invalid Octopus input or arm count')
   const used = new Set<string>()
-  return { source, targets: Array.from(targets, item => {
+  const active = Array.from(targets).filter(item => !retiredSetting(item?.key)).map(item => {
     const target = readTarget(item, used)
-    if (!octopusTarget(target.key, source)) throw Error('Invalid Octopus destination')
+    if (!octopusTarget(target.key, input)) throw Error('Invalid Octopus destination')
     return target
-  }) }
+  })
+  if (input !== source || (input === emptyOctopus.source && !active.length)) return emptyOctopus
+  return { source: input, targets: active }
 }
 
 const position = (s: Settings, key: Parameter) => 100 * settingScale(key).to(s[key])

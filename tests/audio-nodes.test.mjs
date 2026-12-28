@@ -6,6 +6,7 @@ const { outputFiles } = await build({
   stdin: {
     contents: `export * from './src/sim/audio-nodes'
       export { BarEntry } from './src/sim/bar-entry'
+      export { createSoundscape } from './src/sim/soundscape'
       export { audioDefaults } from './src/sim/audio-design'
       export { createChant } from './src/sim/chant'
       export { createDidgeridoo } from './src/sim/didgeridoo'
@@ -332,10 +333,42 @@ function desk(t, sample, ceiling) {
 }
 const silent = Object.fromEntries(['Synth', 'Grains', 'Drops', 'Beat', 'Euclid'].map(name => [`audio${name}`, 0]))
 
+test('Strata tuning cannot change a Choir entrance, phrase length or vowel motion', t => {
+  const { ctx } = desk(t)
+  const oscillator = ctx.createOscillator
+  function sing(patch) {
+    const s = { ...m.defaults, audioChoir: 45, audioCalls: 0, audioMacaw: 0,
+      audioChoirDrift: 25, audioChoirDetune: 0, ...patch }
+    const nodes = audioNodes(ctx)
+    const inputs = { Birds: nodes.gain(0), Choir: nodes.gain(0), Drums: nodes.gain(0) }
+    const values = {}
+    ctx.createOscillator = () => {
+      const o = oscillator()
+      o.detune.setValueAtTime = cents => { values.cents = cents }
+      o.stop = time => { values.length = time - ctx.currentTime }
+      return o
+    }
+    const motion = nodes.oscillator(.033)
+    const voice = m.createSoundscape({ ...nodes, oscillator: () => motion,
+      set: (param, value) => { if (param === motion.frequency) values.hz = value },
+    }, inputs, nodes.gain(0))
+    voice.update(s)
+    voice.schedule(s, ctx.currentTime, ctx.currentTime + .1)
+    return values
+  }
+  const first = sing({ audioDrift: 2, audioDetune: 40 })
+  assert.deepEqual(first, { cents: -13, length: 8, hz: 1.4 / 25 })
+  assert.deepEqual(sing({ audioDrift: 90, audioDetune: 0 }), first)
+  const changed = sing({ audioChoirDrift: 50, audioChoirDetune: 24 })
+  assert.equal(changed.length, 16)
+  assert.equal(changed.hz, first.hz / 2)
+  assert.ok(changed.cents > first.cents)
+})
+
 test('a delayed refill plays only the remaining drums, koto and Tekher strikes', t => {
   const { ctx, mixer } = desk(t)
   const s = {
-    ...m.defaults, ...silent, audioTempo: 40, audioSwing: 0, audioBeat: 85, audioNightGlass: 0,
+    ...m.defaults, ...silent, audioTempo: 40, audioSwing: 0, audioBeat: 85,
     audioBreakPattern: 0, audioBreakShift: -2, audioBreaks: 100, audioBreakHats: 100, audioBreakKick: 0, audioBreakSnare: 0,
     audioTekher: 85, audioTekherA: 1, audioTekherGate: 100, audioTekherFills: 0, audioTekherRoll: 100,
     audioSankyoku: 88, audioSankyokuCycle: 2, audioSankyokuKotoPulses: 8, audioSankyokuKotoRests: 0,

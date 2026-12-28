@@ -144,7 +144,7 @@ The Apps menu and mixer can display the same instrument. Both use the same setti
 
 | Source | What to adjust first |
 | --- | --- |
-| Falls | Move the three faders in the ravine. Tidal swell and Wave period also shape Recording. |
+| Falls | Move the three faders in the ravine. Tidal swell and Wave period shape the sound of Falls. |
 | Recording | Field recorder offers five stereo recordings, loop markers and edge fades. See also [four-channel sources and listening cues](audio/QUAD-SOURCES.md). |
 | APOLLO | Tune the receiver and choose a mission. |
 | SCRIPTURE | Choose a reading, then Timing, and set its entry and echoes. |
@@ -157,11 +157,11 @@ The Apps menu and mixer can display the same instrument. Both use the same setti
 | Crickets | Apps → Crickets · Mushikago. Move the two cords for voices and pulses. Shape pitch, spacing and stereo width by ear. |
 | Grains | [Set the grain window](audio/GRAINS.md), freeze the source or change its size, pitch and playhead. |
 | Drone | Pad level, drift and detune |
-| Choir | Vowel and level |
+| Choir | Vowel, level, drift and detune |
 | Bells | Strikes, hammer and width |
 | Metal | Resonant noise level |
 | Drums | Breaks and the hollow pulse |
-| Rings | Agate’s Euclidean rhythm, rotation and accents |
+| Rings | Agate’s Euclidean rhythm, rotation and accents. Choosing a beat leaves Rivet, tempo and swing alone. |
 | Chant | Vocal source, vowels and phrasing |
 | Synth | [Tiny Acid](audio/TINY-ACID.md) generates a bass pattern. Adjust slide, accent, rests and filter tone. |
 | Carrier | Divine Moment of Truth’s two pitches and beat offset |

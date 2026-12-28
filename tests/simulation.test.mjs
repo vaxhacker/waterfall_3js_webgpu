@@ -2013,7 +2013,8 @@ test('Night Glass FM loops seven ten-bar scenes with three field mixes and scene
     assert.equal(scene.tempo, 100)
     assert.equal(scene.audioTempo, scene.tempo)
     close(cue.hold + cue.out + cue.in, 40 * 60 / scene.tempo)
-    assert.ok(scene.audioNightGlass > 0 && scene.audioFieldRigEnable && scene.audioFieldRigWet > 0)
+    assert.ok(!Object.hasOwn(scene, 'audioNightGlass'))
+    assert.ok(scene.audioFieldRigEnable && scene.audioFieldRigWet > 0)
     assert.equal(scene.audioFieldRigSpace, 4)
   }
 })

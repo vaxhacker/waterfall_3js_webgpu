@@ -56,18 +56,18 @@ test('saved pools and galleries keep the old banks while new patches carry their
     const open = patch => m.restorePatch(index, patch, () => Error(title), title)
     const tour = patch => ({ ...today, ...m.readTourPatch(patch, title) })
     const file = { ...today, hallCut: 1 }
-    for (const key of ['resortReplace', 'mushroomPatches', 'audioNightGlass']) delete file[key]
+    for (const key of ['resortReplace', 'mushroomPatches', 'audioChoirDrift']) delete file[key]
     for (const settings of [open(old), tour(old), m.validateSettings(file)]) {
       assert.equal(settings.hallCut, 1)
       assert.equal(settings.resortReplace, 0)
       assert.equal(m.sceneBase(settings), 'landscape')
-      assert.equal(settings.audioNightGlass, 0)
+      assert.equal(settings.audioChoirDrift, defaults.audioChoirDrift)
     }
     const base = today.hallBays ? 'gallery' : 'pool'
     assert.equal(m.sceneBase(today), base)
-    const current = { ...today, bloom: 41, audioNightGlass: 62 }
+    const current = { ...today, bloom: 41, audioChoirDrift: 62 }
     const patch = m.presetPatch(index, current)
-    assert.deepEqual(m.sparsePatch(index, { bloom: 41, audioNightGlass: 62 }), patch)
+    assert.deepEqual(m.sparsePatch(index, { bloom: 41, audioChoirDrift: 62 }), patch)
     const compact = JSON.parse(JSON.stringify({ settings: current }, m.skipUnused))
     for (const settings of [open(patch), tour(patch), m.validateSettings(compact.settings)]) {
       assert.equal(m.sceneBase(settings), base)

@@ -268,4 +268,4 @@ JS
 
 ## Water response
 
-In Sens0R, open Water pickup. The two Water → sound rows use flow and camera distance directly, even when the shared input is disconnected. Switch Mix volume off to keep instruments at their set level when the river freezes. Water tone can still change the brightness of the falls and recording. Each switch preserves its amount. Opening a previous scene reproduces its Follow scene depth on both rows until you adjust one independently.
+In Sens0R, open Water pickup. The two Water → sound rows use flow and camera distance directly, even when the shared input is disconnected. Switch Mix volume off to keep instruments at their set level when the river freezes. Water tone can still change the brightness of Falls. Each switch preserves its amount. Opening a previous scene reproduces its Follow scene depth on both rows until you adjust one independently.

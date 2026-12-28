@@ -22,7 +22,7 @@ export const voiceApps = [
     group: 'Sound',
     element: 'choir-studio',
     bus: 'Choir',
-    keys: ['audioChoir', 'audioVowel'],
+    keys: ['audioChoir', 'audioVowel', 'audioChoirDrift', 'audioChoirDetune'],
     needs: [],
   }),
   defineApp({

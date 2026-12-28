@@ -54,10 +54,11 @@ async function renderFalls(page) {
         spray: await render({ audioSpray: 90 }), bubbles: await render({ audioDrops: 100 }),
         fast: await render({ audioRoar: 78, audioSwell: 100, audioCycle: 1 }),
         slow: await render({ audioRoar: 78, audioSwell: 100, audioCycle: 2 }),
+        steady: await render({ audioMixFallsSolo: 0, audioMixFieldSolo: 1, audioField: 85 }),
         field: await render({ audioMixFallsSolo: 0, audioMixFieldSolo: 1, audioField: 85, audioSwell: 100, audioCycle: 1 }),
       }
     }, source)
-    const { idle, muted, low, roar, spray, bubbles, fast, slow, field } = takes
+    const { idle, muted, low, roar, spray, bubbles, fast, slow, steady, field } = takes
     assert.ok(Object.values(takes).every(take => take.peak < 1 && take.stopped))
     assert.equal(muted.peak, 0)
     assert.equal(idle.peak, 0)
@@ -66,11 +67,11 @@ async function renderFalls(page) {
     assert.ok(bubbles.rms > .0001)
     assert.ok(roar.levels.every(peak => peak > .001))
     assert.deepEqual(field.levels, [0, 0])
-    // Changing only the period moves the trough. Recording follows the
-    // same tide while the Falls dry meter sees none of its signal.
+    // The tide moves the Falls trough and leaves the recording alone.
     assert.ok(fast.wave[0] > fast.wave[2] * 30)
     assert.ok(slow.wave[2] > slow.wave[1] * 5)
-    assert.ok(field.wave[0] > field.wave[2] * 30)
+    assert.ok(steady.rms > .001)
+    for (const [i, value] of field.wave.entries()) assert.ok(Math.abs(value / steady.wave[i] - 1) < .001)
     console.log('Falls stereo RMS at 0/25/78%', idle.rms, low.rms, roar.rms)
     return roar.levels
   } finally { await page.unroute(water, file) }

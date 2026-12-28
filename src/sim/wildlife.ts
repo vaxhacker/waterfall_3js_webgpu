@@ -146,14 +146,18 @@ export const wildlife = defineDials({
     '%',
     'Set the width of the field while keeping individual insects at fixed positions.',
   ],
+  audioCricketDistance: [22, 'Cricket distance', 0, 100, 1, '%',
+    'Move the colony farther away, making its chirps softer and darker.'],
+  audioCricketSeed: [271, 'Cricket seed', 1, 9999, 1, '',
+    'Choose new cricket positions, pitches and rhythms.'],
   audioNatureDistance: [
     22,
-    'Wildlife distance',
+    'Songbird distance',
     0,
     100,
     1,
     '%',
-    'Darken and attenuate distant songbirds and crickets before their separate mixer sends.',
+    'Move songbirds farther away, making their calls softer and darker.',
   ],
   audioNatureSeed: [
     271,
@@ -162,7 +166,7 @@ export const wildlife = defineDials({
     9999,
     1,
     '',
-    'Choose fixed perch positions, chirp patterns and replies for a new take.',
+    'Choose perch positions and replies for the songbirds.',
   ],
 })
 
@@ -262,6 +266,7 @@ export const naturePresets = {
     audioCricketCount: 13,
     audioCricketRate: 1.06,
     audioNatureDistance: 35,
+    audioCricketDistance: 35,
   },
   'Quiet banks': wildlife.defaults,
 } satisfies Record<string, Nature>
@@ -276,7 +281,7 @@ function variation(seed: number, id: number, n: number) {
 }
 
 export function cricketPhrase(s: Nature, lane: number, index: number) {
-  const u = (i: number) => variation(s.audioNatureSeed, lane, i)
+  const u = (i: number) => variation(s.audioCricketSeed, lane, i)
   const swing = s.audioCricketSwing * 0.01
   const pitch = s.audioCricketHz * (1 + (u(2) - 0.5) * 0.26 * swing)
   const step = s.audioCricketSpan * 0.001 * (1 + (u(3) - 0.5) * 0.48 * swing)
@@ -361,7 +366,8 @@ export function wildlifeVoices(nodes: Nodes, inputs: { Birds: AudioNode; Cricket
   const lanes = Array.from({ length: 18 }, () => ({ at: -1, index: 0 }))
   let nextSong = -1,
     verse = 0,
-    seed = -1
+    seed = -1,
+    cricketSeed = -1
   type Sample = ReturnType<typeof recordedPhrase>[number] & { buffer: AudioBuffer }
   let pending: (ReturnType<typeof songPhrase>[number] | Sample)[] = []
   let choice = -1
@@ -419,18 +425,22 @@ export function wildlifeVoices(nodes: Nodes, inputs: { Birds: AudioNode; Cricket
     settleAt = -1
     pending.length = 0
   }
-  function update(s: Nature) {
-    const far = s.audioNatureDistance * 0.01
+  function place(group: typeof song, distance: number, level: number) {
+    const far = distance * 0.01
     const cutoff = Math.min(ctx.sampleRate * 0.44, 12600 * 2 ** (-2.7 * far))
-    set(song.tone.frequency, cutoff, 0.14)
-    set(crickets.tone.frequency, cutoff, 0.14)
-    set(song.volume.gain, (s.audioBirdsong * 0.0019) / (1 + far * 1.5), 0.07)
-    set(crickets.volume.gain, (s.audioCrickets * 0.0013) / (1 + far * 1.5), 0.07)
+    set(group.tone.frequency, cutoff, 0.14)
+    set(group.volume.gain, level / (1 + far * 1.5), 0.07)
+  }
+  function update(s: Nature) {
+    place(song, s.audioNatureDistance, s.audioBirdsong * 0.0019)
+    place(crickets, s.audioCricketDistance, s.audioCrickets * 0.0013)
+    // Reset only the edited instrument's future events. Leave scheduled notes alone.
     if (seed !== s.audioNatureSeed) {
       seed = s.audioNatureSeed
-      // A moving seed retunes future events, without retriggering all
-      // voices every frame or accumulating scheduled oscillator bursts.
       verse = 0
+    }
+    if (cricketSeed !== s.audioCricketSeed) {
+      cricketSeed = s.audioCricketSeed
       for (const lane of lanes) lane.index = 0
     }
     if (!s.audioBirdsong) close()

@@ -7,6 +7,7 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `export * from './src/ui/app-directory'
+      export { instruments } from './src/ui/instrument-catalog'
       export { appTitles } from './src/app-titles'
       export { searchEntry } from './src/sim/library-search'
       import { libraries, AppPresetLibrary, listAppPresets } from './src/ui/app-presets'
@@ -144,7 +145,11 @@ test('the launcher and the picker apply the same programs, including settings-de
     assert.equal(index, library.factory.length)
   }
   assert.equal(m.appPresets.get('birds')[0].recall(edited).audioBirdsong, undefined)
-  assert.equal(m.appPresets.get('drone')[0].recall(edited).audioPad, undefined)
+  const strata = m.appPresets.get('drone')[0]
+  const pad = strata.recall({ ...edited, audioPad: 0, audioChoir: 75 })
+  assert.ok(pad.audioPad > 0)
+  assert.deepEqual(pad, strata.recall({ ...edited, audioPad: 0, audioChoir: 0 }))
+  assert.ok(!Object.keys(pad).some(key => key.startsWith('audioChoir')))
   for (const item of m.appPresets.get('skybox').filter(p => p.name.startsWith('Sky · ')))
     assert.ok(!('eclipse' in item.recall(edited)))
 })
@@ -302,13 +307,36 @@ test('Shroomz My looks and the app manager share the same names and file format'
   assert.deepEqual(JSON.parse(raw), [{ name: 'Forest', look }])
 })
 
-test('personal Agate presets leave the shared clock alone even when a built-in sets it', () => {
-  const library = m.libraries.get('agate')
-  const beat = library.factory.find(item => item.name === 'Four floor').recall(m.defaults)
-  assert.equal(beat.audioTempo, 118)
-  const { patch } = library.capture({ ...m.defaults, ...beat })
+test('every instrument preset changes only its own sound, including Agate and Grains', () => {
+  for (const [id, spec] of Object.entries(m.instruments)) {
+    if (!spec.bus) continue
+    const library = m.libraries.get(id)
+    for (const preset of library?.factory ?? []) {
+      const edited = { ...m.defaults, audioBeat: 49, audioField: 62, audioTempo: 139, audioSwing: 23, audioRoar: 0 }
+      for (const patch of [preset.patch, preset.recall(m.defaults), preset.recall(edited)])
+        for (const key of Object.keys(patch)) assert.ok(library.keys.has(key), `${id} · ${preset.name} changed ${key}`)
+    }
+  }
+  const agate = m.libraries.get('agate')
+  const beat = agate.factory.find(item => item.name === 'Four floor').recall(m.defaults)
+  const { patch } = agate.capture({ ...m.defaults, ...beat })
+  assert.ok(beat.audioEuclid > 0)
   assert.equal(patch.audioEuclid, beat.audioEuclid)
   assert.ok(!('audioTempo' in patch || 'audioSwing' in patch))
+  assert.equal(m.libraries.get('grains').factory[0].recall(m.defaults).audioGrainLive, 100)
+})
+
+test('saved Field Recorder presets keep their loops and mic settings when the old bank is removed', () => {
+  const patch = { audioFieldIn: 14, audioFieldMic1Model: 5, audioNightGlass: 80, audioNightBank: 1 }
+  let raw = JSON.stringify([{ name: 'Rain', data: { patch } }])
+  const library = new m.AppPresetLibrary('field', () => ({
+    getItem: () => raw, setItem: (_, value) => { raw = value },
+  }))
+  const kept = { audioFieldIn: 14, audioFieldMic1Model: 5 }
+  assert.deepEqual(library.saved()[0].recall(m.defaults), kept)
+  library.rename('Rain', 'Rainy night')
+  assert.deepEqual(JSON.parse(raw)[0].data.patch, kept)
+  assert.throws(() => library.save('Typo', { patch: { ...kept, audioNightBanq: 1 } }))
 })
 
 test('the music starter keeps its shortcuts and respects saved folder edits', () => {

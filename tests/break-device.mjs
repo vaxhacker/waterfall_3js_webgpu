@@ -1,6 +1,17 @@
 import { checkSidechain } from './sidechain-controls.mjs'
 import assert from 'node:assert/strict'
-import { mkdir } from 'node:fs/promises'
+import { mkdir, readFile } from 'node:fs/promises'
+
+async function checkRivetSamples() {
+  const path = 'audio/rivet-kits.wav'
+  const bytes = (await readFile('public/' + path)).toString('base64')
+  const files = JSON.parse(await readFile('dist/site.json', 'utf8'))
+  assert.ok(files.includes(path))
+  assert.ok(!files.includes('audio/night-glass.mp3'))
+  assert.ok(!files.includes('audio/marsh-radio.mp3'))
+  assert.ok(!(await readFile('dist/index.html', 'utf8')).includes(path))
+  assert.ok((await readFile('dist/offline.html', 'utf8')).includes('data:audio/wav;base64,' + bytes))
+}
 
 // Isolate Classic's kick on the real Drums strip. The second kick falls
 // on beat 3. The first note in bar 2 must retain its original level.
@@ -8,8 +19,8 @@ async function checkSound(page, host) {
   // Keep the water on procedural fallback. Only explicit kit choices need the tape.
   const block = route => route.fulfill({ status: 204 })
   await page.route('**/audio/*.wav', block)
-  const tape = '**/audio/marsh-radio.mp3'
-  const load = route => route.fulfill({ path: 'public/audio/marsh-radio.mp3', contentType: 'audio/mpeg' })
+  const tape = '**/audio/rivet-kits.wav'
+  const load = route => route.fulfill({ path: 'public/audio/rivet-kits.wav', contentType: 'audio/wav' })
   await page.route(tape, load)
   try {
     await host.evaluate(el => {
@@ -54,7 +65,7 @@ async function checkSound(page, host) {
     }
     samePeaks(await render(), original)
     for (const audioBreakKit of [1, 2]) {
-      const kit = { audioBreakKit, audioNightGlass: 0 }
+      const kit = { audioBreakKit }
       const sample = await render(kit)
       assert.ok(sample.third > .001 && sample.peak < 1 && sample.silent)
       assert.ok(Math.abs(sample.third - original.third) > 1e-5, 'sample replaces the synth kick')
@@ -562,6 +573,7 @@ export async function checkBreakDevice(page, pictures = false) {
     await patch({ audioMixBellsSolo: 0, audioMixDrumsDry: -60, audioMixDrumsTapeA: -60, audioMixDrumsTapeB: -60 })
     assert.match(await status(), /Dry and sends off/)
     await host.evaluate(el => { el.running = false })
+    await checkRivetSamples()
     await checkSound(page, host)
     assert.deepEqual(await host.evaluate(el => el.signals), [
       ['pin-setting', 'audioBreakVelocity8'],

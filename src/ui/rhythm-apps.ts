@@ -1,6 +1,6 @@
-import { drumDials, drumKeys } from '../sim/break-score'
+import { drumKeys } from '../sim/break-score'
 import { infinity } from '../sim/infinity-design'
-import { rhythmControls } from '../sim/rhythm'
+import { agateKeys } from '../sim/rhythm'
 import { sceneMask } from '../sim/scene-signals'
 import { channels, lfoDials } from '../sim/settings'
 import { tekher } from '../sim/tekher-design'
@@ -65,7 +65,7 @@ export const rhythmApps = [
     group: 'Sound',
     element: 'rhythm-studio',
     bus: 'Rings',
-    keys: Object.keys(rhythmControls).filter((key) => !Object.hasOwn(drumDials.controls, key)),
+    keys: agateKeys,
     needs: [],
   }),
   defineApp({

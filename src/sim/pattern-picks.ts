@@ -9,7 +9,7 @@ import type { Parameter } from './settings'
 export const patternPicks: ReadonlySet<Parameter> = new Set<Parameter>([
   // Seeds
   'moteSeed', 'toastSeed', 'tubeSeed', 'pineSeed', 'pondSeed', 'patternSeed', 'orbSeed', 'glitchSeed', 'rackSeed',
-  'audioNatureSeed', 'audioTekherSeed', 'audioSankyokuSeed', 'audioBrinSeed', 'audioSynthSeed', 'audioBreakSeed',
+  'audioNatureSeed', 'audioCricketSeed', 'audioTekherSeed', 'audioSankyokuSeed', 'audioBrinSeed', 'audioSynthSeed', 'audioBreakSeed',
   // Water
   'fallBands', 'pourJets', 'metalCords', 'skipBurst', 'neonStreams', 'ventCount',
   // Plants and animals

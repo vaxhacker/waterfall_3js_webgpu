@@ -34,14 +34,14 @@ test('the silent valve and its whole strip come after the released settings', ()
     // Preserve the earlier 1.16 control positions, including the Monolith.
     const start = keys.indexOf('slabRate') + 1
     assert.ok(start > 0)
-    assert.ok(keys.indexOf('slabHeight') > keys.indexOf('audioNightGlass'))
+    assert.ok(keys.indexOf('slabHeight') > keys.indexOf('audioChoirDrift'))
     if (table === defaults) assert.ok(keys.indexOf('slabHeight') > keys.indexOf('waterwayEntry'))
     assert.deepEqual(keys.slice(start, start + added.length), added)
-    const tape = keys.indexOf('audioNightBank')
-    assert.ok(tape >= start + added.length)
-    const instruments = ['audioNightBank', 'audioBreakKit', 'audioSynthWave']
-    const inserts = tape + instruments.length
-    assert.deepEqual(keys.slice(tape, inserts), instruments)
+    const choir = keys.indexOf('audioChoirDetune')
+    assert.ok(choir >= start + added.length)
+    const instruments = ['audioChoirDetune', 'audioBreakKit', 'audioSynthWave']
+    const inserts = choir + instruments.length
+    assert.deepEqual(keys.slice(choir, inserts), instruments)
     assert.deepEqual(new Set(keys.slice(inserts, inserts + effects.length)), extra)
     for (const key of [...added, ...effects]) {
       assert.ok(Object.hasOwn(defaults, key), key)
