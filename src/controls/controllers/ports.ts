@@ -1,6 +1,7 @@
 import { ControllerAudio } from '../dualsense-haptics'
 import { PadOutput, mixFeedback } from './outputs'
-import type { SenseOptions, SenseOutput } from '../sense-types'
+import type { SenseOptions } from '../sense-types'
+import type { FeedbackFrame } from './scene-output'
 import type { PadBook } from './profiles'
 
 /** Connection lifetime is separate from the input router. Clearing a chord
@@ -59,13 +60,13 @@ export class ControllerPorts {
     }
     return false
   }
-  play(frame: SenseOutput, now: number, book: PadBook, defaults: SenseOptions, hid: boolean) {
+  play(frame: FeedbackFrame, now: number, book: PadBook, defaults: SenseOptions, hid: boolean) {
     for (const [port, output] of this.connected) {
       const setup = book.slots.get(port)
       const sense = setup?.sense ?? defaults, tune = setup?.tune ?? book.base.tune
       if (output.mode && !(hid && this.owns(port))) output.play(mixFeedback(frame, sense, tune), now)
       const audio = this.sounds.get(port)
-      if (audio?.active) audio.play(mixFeedback(frame, sense, tune, tune.speaker))
+      if (audio?.active) audio.play(mixFeedback(frame, sense, tune, 'speaker'))
     }
   }
 }

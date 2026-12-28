@@ -20,6 +20,18 @@ Choose **Dam break** and hold RT (R2 on a DualSense) to surge the flow, spray an
 
 To keep the main mix on your headphones and play short cues elsewhere, choose a connected pad, open **Haptics & sound** and choose **Enable sound cues**. Pick the controller speaker in the browser’s output chooser. The controller must appear as an audio output. **Sound** controls the cues independently of vibration. Choose **Stop cues** to release the output. Device permissions and audio connections are never part of a preset.
 
+## Controller feedback in Explorer
+
+Open **Explorer → Motion → Controller feedback**. With the scene running, raise **Rumble** for the strong motor or **Fine vibration** for the lighter one. A pad with one motor plays the stronger signal. Return both sliders to zero to stop their contribution. Sound can stay off.
+
+Try **SC** on Rumble. Choose **Impact trigger** in Sens0R, give it a positive amount and drop a stone. Use **A**, **B**, **C** or **D** on the same slider for a repeating pulse. A sensor and several oscillators can move the same value. The connections keep working when the windows close.
+
+**Left trigger resistance** and **Right trigger resistance** scale the adaptive trigger response. Set a base of zero and use a positive SC amount to feel resistance only when the signal rises. **Light bar hue** at zero follows the picture. Set it to 120° for green or 240° for blue, then adjust **Light bar brightness**. Recording and loading retain their status colors. These controls need an extended controller connection.
+
+**Speaker cue** plays a short knock when the level rises from zero. Map a trigger to it for separate hits. Enable sound cues on the selected pad first. The speaker and the motors have independent limits.
+
+Save the scene to keep all seven settings and their mappings. Each connected pad uses its own KEYBINDINGZ limits. Loading a scene cannot grant access to hardware, change a speaker or turn on a disabled output. The Haptics mixer send and Rumble share the strong motor. The stronger signal wins.
+
 ## Haptics in the mixer
 
 Turn on audio, start a source and raise its **H** dial beside **A** and **B**. Each send starts off. It follows the source inserts, pan, mute, solo and deck crossfade. Turn Dry down to feel the source without hearing its direct signal. The Haptics strip shows the vibration intensity. Its level and mute affect the mixer sends. Spray, impacts and beat cues have separate controls in KEYBINDINGZ.

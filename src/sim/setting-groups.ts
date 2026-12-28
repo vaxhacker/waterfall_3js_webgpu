@@ -4,6 +4,7 @@ import { pictureGroups } from './picture-devices'
  * reads from it. Add a new group at the end, because the order is part of
  * every link.
  */
+import { feedbackSettings } from './controller-feedback'
 import { octopusSettings } from './octopus-design'
 import { slabGroup } from './monolith'
 import { rockScanSettings } from './rock-scan'
@@ -76,6 +77,7 @@ export const settingGroups = [
   courseSettings,
   ...pictureGroups,
   mistfallSettings,
+  feedbackSettings,
 ] as const
 
 type Groups = typeof settingGroups

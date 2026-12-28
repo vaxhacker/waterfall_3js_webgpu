@@ -4,6 +4,11 @@ import { build } from 'esbuild'
 
 const { outputFiles } = await build({
   stdin: { resolveDir: process.cwd(), contents: `
+    export { feedbackKeys } from './src/sim/controller-feedback'
+    export { assignable, editMapping, modulate } from './src/sim/modulation'
+    export { mixFeedback } from './src/controls/controllers/outputs'
+    export { tuning } from './src/controls/controllers/profiles'
+    export { presetPatch, restorePatch, validateSettings } from './src/sim/config'
     export { SenseController, TriggerActions } from './src/controls/sense-controller'
     export { SenseFeedback, dominantColor, triggerFeel } from './src/controls/sense-feedback'
     export { sensePreferences } from './src/controls/sense-types'
@@ -16,7 +21,8 @@ const { outputFiles } = await build({
   bundle:true, write:false, platform:'node', format:'esm', target:'es2022',
   loader:{ '.bin':'empty', '.wgsl':'empty', '.webp':'empty' },
 })
-const { SenseController, TriggerActions, SenseFeedback, dominantColor, triggerFeel, sensePreferences,
+const { feedbackKeys, assignable, editMapping, modulate, mixFeedback, tuning, presetPatch, restorePatch,
+  validateSettings, SenseController, TriggerActions, SenseFeedback, dominantColor, triggerFeel, sensePreferences,
   Devices, choosePlayback, Sidechain, CameraRig, Simulation, defaults, presets, preset } =
   await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
 
@@ -31,7 +37,7 @@ function setup() {
     photoControls:'frame', beginPhoto() { actions.push('hold') }, endPhoto() { actions.push('release') },
     snapshot(clipboard, controls) { actions.push([clipboard, controls]) }, onNotice(message) { actions.push(message) } }
   const d = new Devices(assert.fail), sense = new SenseController(), outputs = []
-  const pad = { connected:true, input:idle, output(value) { outputs.push(value) }, update(suspended) { this.paused = suspended } }
+  const pad = { connected:true, input:idle, setStrength(value) { this.strength = value }, output(value) { outputs.push(value) }, update(suspended) { this.paused = suspended } }
   d.triggers = pad
   const frame = (values, now = 0) => {
     pad.input = { ...idle, ...values }
@@ -271,4 +277,100 @@ test('optional speaker output uses the current audio context and never asks for 
   devices.selectAudioOutput = async () => { throw {name:'NotAllowedError'} }
   assert.match(await choosePlayback(ctx,false), /cancelled/)
   assert.deepEqual(ids, ['pad','','usb'])
+})
+
+test('controller dials mix SC and each oscillator on the real feedback path without audio', () => {
+  for (const [i, name] of [...'ABCD'].entries()) {
+    const { lab, d, frame, outputs } = setup()
+    d.sense.vibration = 50
+    const key = 'padRumble'
+    const base = { ...lab.settings, padRumble: 10, ['depth' + name]: 20, ['phase' + name]: 0,
+      ['shape' + name]: 'Square', ['envelope' + name]: false }
+    const lfo = { ...base, ...editMapping(base, { key, bit: 1 << i, amount: 1 }) }
+    const wired = { ...lfo, ...editMapping(lfo, { key, bit: 16, amount: .6, lane: 12 }) }
+    assert.equal(wired.routes[key], 16 | (1 << i))
+    const sample = hit => modulate(wired, 0, { value: 0, lane: id => id === 12 ? hit : 0 })
+    lab.glance = sample(0)
+    frame({}, 0)
+    assert.equal(outputs.at(-1).strong, .15, name)
+    lab.glance = sample(.5)
+    frame({}, 50)
+    assert.equal(outputs.at(-1).strong, .3, name)
+    assert.equal(wired.padRumble, 10)
+  }
+})
+
+test('a fresh Sens0R impact can drive Rumble with sound and automatic impacts off', () => {
+  const { lab, d, frame, outputs } = setup()
+  const { sim, chain } = lab
+  const base = { ...lab.settings, flow: 0, sceneDepth: 100, sceneDecay: 100, sceneCooldown: 100 }
+  const scene = { ...base, ...editMapping(base, { key: 'padRumble', bit: 16, amount: .8, lane: 12 }) }
+  d.book.base.tune.impact = 0
+  const read = now => {
+    sim.tick(scene)
+    lab.glance = modulate(scene, sim.signalTime, chain)
+    frame({}, now)
+    return outputs.at(-1).strong
+  }
+  chain.syncWater(sim, scene)
+  assert.equal(read(0), 0)
+  chain.impact(scene, 'senseSplash', 1, 0, 0)
+  assert.ok(read(50) > 0)
+  for (let i = 0; i < 75; i++) sim.tick(scene)
+  assert.equal(read(700), 0)
+})
+
+test('controller feedback preserves the scene, actuator and speaker boundaries at each port', () => {
+  const { lab, d, frame, outputs } = setup()
+  const calls = []
+  const motor = { effects: ['dual-rumble'], async playEffect(_, data) { calls.push(data) } }
+  const controller = { connected: true, buttons: [], axes: [], mapping: 'standard' }
+  d.poll([{ ...controller, index: 0, id: 'Xbox', vibrationActuator: motor },
+    { ...controller, index: 1, id: 'DualSense Wireless Controller' }])
+  d.ports.hidPort = 1
+  d.sense.vibration = 50
+  d.editProgram(0, p => { p.sense.vibration = 25 })
+  Object.assign(lab.glance, { padRumble: 80, padFine: 40, padLeftForce: 0, padRightForce: 50,
+    padHue: 120, padLight: 50, padCue: 95 })
+  frame({}, 0)
+  const output = outputs.at(-1)
+  assert.deepEqual([output.strong, output.weak, output.cue], [.4, .2, 0])
+  assert.deepEqual([output.left, output.right], [0, 2])
+  assert.deepEqual(output.light, [0, 128, 0])
+  assert.deepEqual([calls[0].strongMagnitude, calls[0].weakMagnitude], [.2, .1])
+  d.sense.vibration = 0
+  d.sense.resistance = 0
+  d.sense.lights = false
+  frame({}, 60)
+  const off = outputs.at(-1)
+  assert.deepEqual([off.left, off.right, off.strong, off.weak, off.light], [0, 0, undefined, undefined, undefined])
+  lab.sim.paused = true
+  frame({}, 120)
+  assert.equal(calls.length, 2)
+})
+
+test('the mixer and direct motors share the larger intensity, never the cue destination', () => {
+  const input = { left: 0, right: 0, strong: 0, weak: 0, haptic: .8, rumble: .6, fine: .4, cue: .9 }
+  const local = sensePreferences({ vibration: 50 }), tune = tuning({ speaker: 20 })
+  const motors = mixFeedback(input, local, tune)
+  assert.deepEqual([motors.strong, motors.weak, motors.haptic, motors.cue], [.4, .2, .4, 0])
+  const cues = mixFeedback(input, local, tune, 'speaker')
+  assert.deepEqual([cues.strong, cues.weak, cues.haptic, cues.cue], [0, 0, 0, .18])
+  assert.equal(mixFeedback(input, local, tuning({ speaker: 0 }), 'speaker').cue, undefined)
+})
+
+test('controller dials and their SC routes travel in a scene while old patches stay unchanged', () => {
+  assert.equal(feedbackKeys.length, 7)
+  const old = presetPatch(0, preset(0))
+  for (const key of feedbackKeys) {
+    assert(assignable(key), key)
+    assert(!Object.hasOwn(old, key), key)
+  }
+  const base = validateSettings(restorePatch(0, old, () => Error('bad scene')))
+  assert.deepEqual(feedbackKeys.map(k => base[k]), [0, 0, 100, 100, 0, 100, 0])
+  const key = 'padFine'
+  const edited = { ...base, padFine: 35, ...editMapping(base, { key, bit: 16, amount: .75, lane: 6 }) }
+  const saved = JSON.parse(JSON.stringify(presetPatch(0, edited)))
+  const next = validateSettings(restorePatch(0, saved, () => Error('bad scene')))
+  assert.deepEqual([next.padFine, next.routes[key], next.chainLanes[key], next.routeAmounts[key][16]], [35, 16, 6, .75])
 })

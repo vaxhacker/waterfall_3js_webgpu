@@ -45,6 +45,7 @@ export class ControllerAudio {
   private buffers = new Map<Pulse, AudioBuffer>()
   private pulses = new Map<Pulse, AudioBufferSourceNode>()
   private lastSpray = -Infinity
+  private cueHeld = false
   status = ''
   busy = false
   get active() { return !!this.context && !this.busy }
@@ -115,7 +116,12 @@ export class ControllerAudio {
     try {
       if (!this.selected?.() || ctx.state !== 'running' || ctx.destination.channelCount !== (this.cues ? 2 : 4)) throw Error('Output changed')
       if (frame.strong === undefined && frame.weak === undefined) this.silence()
-      this.pulse(ctx, 'impact', frame.impact ?? frame.strong ?? 0)
+      // A sustained slider or an SC tail makes one knock, never a new
+      // audio source every frame. Re-arm independently on each speaker.
+      const cue = this.cues ? frame.cue ?? 0 : 0
+      const onset = this.cueHeld ? 0 : cue
+      this.cueHeld = cue > 0
+      this.pulse(ctx, 'impact', Math.max(frame.impact ?? frame.strong ?? 0, onset))
       this.pulse(ctx, 'beat', Math.max(frame.beat ?? 0, this.cues ? 0 : frame.haptic ?? 0))
       this.pulse(ctx, 'spray', frame.weak ?? 0)
       return true
@@ -128,6 +134,7 @@ export class ControllerAudio {
   silence() {
     for (const source of this.pulses.values()) source.stop()
     this.pulses.clear()
+    this.cueHeld = false
     this.lastSpray = -Infinity
   }
   close(status = '') {
