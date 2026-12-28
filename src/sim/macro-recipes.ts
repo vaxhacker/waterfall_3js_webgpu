@@ -1,4 +1,3 @@
-import { slideHolds } from './rock-slide'
 import { hasMixture } from './liquid-mix'
 import { analogKeys } from './analog-design'
 import { drumVelocityKeys } from './break-score'
@@ -250,8 +249,7 @@ export function macroRecipes(s: Settings): readonly MacroRecipe[] {
       strokes.push(['audioCutoff', 6800, 1.16])
       if (s.audioTapeBLevel > -60) strokes.push(['audioTapeBLevel', 5, 1.42])
     }
-    // The lip sets the mesh width on a rock slide. Offer only targets the fader can move.
-    const links = strokes.filter(([key]) => !slideHolds(key, s)).map(([key, amount, curve = 1]): Link => {
+    const links = strokes.map(([key, amount, curve = 1]): Link => {
       const [, min, max] = controls[key]
       return [key, scale(s, key, amount) / (max - min), curve]
     })

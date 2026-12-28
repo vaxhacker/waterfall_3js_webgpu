@@ -344,11 +344,17 @@ export function macroAudit(m) {
         const routed = { ...base, routes: positions((n) => (n % 2 === 1) !== inverse ? 16 : 1) }
         for (const [time, input] of [[0.25, 0], [0.75, 0.5]]) {
           const frame = m.modulate(routed, time, input)
+          // A slide is built for a fixed lip. Its fader still has that assignment
+          // for manual edits, and it moves again as soon as the water falls free.
+          const free = m.slides(routed) ? m.modulate({ ...routed, slideRun: 0 }, time, input) : null
           for (const [n, key] of macroKeys.slice(0, base.macroMap.length).entries()) {
             const position = routed.routes[key] === 16 ? 50 + 100 * input : time < 0.5 ? 100 : 0
             assert.equal(frame[key], position, name)
-            for (const t of routed.macroMap[n].targets)
-              assert.equal(frame[t.key], m.targetValue(t, position), name)
+            for (const t of routed.macroMap[n].targets) {
+              const expected = m.targetValue(t, position)
+              assert.equal(frame[t.key], free && t.key === 'lip' ? routed.lip : expected, name + ' · ' + t.key)
+              if (free) assert.equal(free[t.key], expected, name + ' · free fall · ' + t.key)
+            }
           }
         }
       }
