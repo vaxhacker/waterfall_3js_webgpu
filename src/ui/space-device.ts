@@ -7,12 +7,15 @@ import { MeteredInsert } from './insert-status'
 import { noteHz } from './space-display'
 import { chordMenu, deckMenu, dubMenu, headMenu } from './space-menu'
 import './space-pad'
+import { coilNames } from '../sim/echo-reel-design'
+import { reelBank } from './reel-bank'
+import chassis from './styles/valve-bank.css'
 import style from './styles/space-device.css'
 
 const space = { controls: spaceControls, advice: spaceAdvice }
 
 class SpaceDevice extends MeteredInsert<SpaceKey> {
-  static override styles = [...super.styles, style]
+  static override styles = [...super.styles, style, chassis]
   static override properties = { ...super.properties, effect: {}, inspectBoth: { state: true } }
   declare effect: SpaceEffect
   declare private inspectBoth: boolean
@@ -42,6 +45,27 @@ class SpaceDevice extends MeteredInsert<SpaceKey> {
     const ms = echoTime(s[k.audioEchoTime], s[k.audioEchoClock], s.audioTempo)
     const mode = Math.round(s[k.audioEchoMode])
     return mode === 11 ? 'Spring only' : echoHeads(mode).map(n => Math.round(ms * n)).join(' / ') + ' ms' + (mode >= 4 ? ' + spring' : '')
+  }
+  private recorder() {
+    const s = this.settings, k = this.keys
+    const spring = Math.round(s[k.audioEchoMode]) >= 4
+    const reel = s[k.audioEchoStock] >= .5 || s[k.audioEchoRecordValve] >= .5 || s[k.audioEchoPlayValve] >= .5
+    const label = Math.round(s[k.audioEchoMode]) === 11 ? 'Spring only · select a tape head to hear the reel'
+      : reel ? 'Each repeat passes through Tape' : 'Choose a valve or stock to engage Tape'
+    return html`<section class="reel" aria-label="Echo tape and spring">
+      <header><strong>Record loop</strong><span>${label}</span></header>
+      ${reelBank(field => s[k[`audioEcho${field}`]],
+        (field, label, options) => this.choice(`audioEcho${field}`, options, label), field => this.knob(`audioEcho${field}`))}
+      <div class="bank" data-layout="reel">
+        ${this.knobs('audioEchoTubePre', 'audioEchoSaturation', 'audioEchoBias', 'audioEchoBump', 'audioEchoTubePost', 'audioEchoSpeed')}
+      </div>
+      <div class="coil">
+        ${this.choice('audioEchoCoils', coilNames)}
+        ${this.knob('audioEchoDecay')}
+        <span>${!spring ? 'Heads 5–12 include the spring.' : !s[k.audioEchoSpring] ? 'Raise Spring to hear the tank.'
+          : s[k.audioEchoCoils] >= .5 ? 'Three springs · Age adds movement and damping.' : 'Choose Three springs to adjust decay.'}</span>
+      </div>
+    </section>`
   }
   protected override render() {
     const s = this.settings, k = this.keys, id = this.effect
@@ -75,6 +99,7 @@ class SpaceDevice extends MeteredInsert<SpaceKey> {
           this.knobs('audioDubSize', 'audioDubDecay', 'audioDubCenter', 'audioDubDrift', 'audioDubRegen', 'audioDubSwing') : nothing}
         ${this.knob(spaceMix[id])}
       </div>
+      ${tape || both ? this.recorder() : nothing}
     </section>`
   }
 }

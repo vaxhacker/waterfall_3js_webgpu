@@ -1,10 +1,24 @@
+import { delayLine } from '../audio/delay-line'
+import { oxide } from '../audio/oxide'
+import { dispersion } from '../audio/room-diffusion'
+import { springTank } from '../audio/room-springs'
+import { triode } from '../audio/triode'
+import { echoRecorder } from './echo-reel'
+import { tapeKernel } from './tape-kernel'
 import type { echoTime, echoTransport, SpaceFrame } from './space-design'
 
 type Frame = SpaceFrame
+export const echoParts = [echoRecorder, tapeKernel, triode, oxide, springTank, delayLine, dispersion] as const
 
 /** One circular tape per channel. The input gate is upstream of the
  * tape and spring, leaving the tape feedback and spring free to ring out. */
-export function echoKernel(rate: number, initial: Frame, clock: typeof echoTime, transport: ReturnType<typeof echoTransport>) {
+export function echoKernel(rate: number, initial: Frame, clock: typeof echoTime,
+  transport: ReturnType<typeof echoTransport>, parts = echoParts) {
+  const [recorder, tape, valve, stock, springBank, line, scatter] = parts
+  const reel = recorder(rate, tape, valve, stock)
+  const coils = springBank(rate, line, scatter)
+  const ramp = 1 / (.022 * rate)
+  let contact = 0, target = 0
   const meter = new Float32Array(1)
   const volume = 1 - Math.exp(-1 / (.012 * rate))
   const glide = 1 - Math.exp(-1 / (.066 * rate))
@@ -30,6 +44,10 @@ export function echoKernel(rate: number, initial: Frame, clock: typeof echoTime,
     spring = mode >= 4 && mode <= 11 ? s.audioEchoSpring / 100 : 0
     mono = deck.mono
     const age = s.audioEchoAge / 100
+    reel.tune(s, !valid)
+    coils.tune(s.audioEchoDecay ?? 2.1, age, age)
+    target = +(s.audioEchoCoils >= .5 && spring > 0)
+    if (!valid) contact = target
     interval = clock(s.audioEchoTime, s.audioEchoClock, s.audioTempo) * rate / 1000
     color = pole(Math.min(s.audioEchoTreble, deck.treble) * (1 - age * .65))
     bass = pole(s.audioEchoBass)
@@ -82,11 +100,13 @@ export function echoKernel(rate: number, initial: Frame, clock: typeof echoTime,
       delayed += high * (playback - delayed)
       return delayed
     }
-    function sample(x: number, other: number) {
+    function sample(x: number, other: number, block: Float32Array, slot: number) {
       const source = x
       const echo = delayed + cross * (other - delayed)
       bottom += low * (echo - bottom)
-      tape[cursor] = clip((source + feedback * (echo - bottom)) * gain) / gain
+      const magnetic = (source + feedback * (echo - bottom)) * gain
+      tape[cursor] = clip(magnetic) / gain
+      if (slot >= 0) block[slot] = magnetic
       // All-pass dispersion makes the spring chirp. Its loop is independent
       // of tape feedback and stays below unity even at maximum spring level.
       let wave = valid < coil.length ? 0 : coil[at]!
@@ -98,18 +118,18 @@ export function echoKernel(rate: number, initial: Frame, clock: typeof echoTime,
       memory += damp * (wave - memory)
       coil[at] = clip(source + .81 * memory)
       if (++at === coil.length) at = 0
-      return delayed + tank * wave * .7
+      return delayed + (1 - contact) * tank * wave * .7
     }
     function reset() {
       scatter.fill(0)
       bottom = memory = delayed = 0
     }
-    return { heads, sample, reset }
+    return { heads, sample, reset, tape }
   }
   const l = channel(.0317), r = channel(.0371)
   function process(_time: number, left: Float32Array | undefined, right: Float32Array | undefined,
     outL: Float32Array, outR: Float32Array) {
-    let peak = 0
+    let peak = 0, start = cursor, slot = reel.active ? 0 : -1
     const motion = flutter * transport.motion(phase)
     const end = (phase + 2 * Math.PI * .61 * outL.length / rate) % (2 * Math.PI)
     const slope = (flutter * transport.motion(end) - motion) / outL.length
@@ -136,7 +156,23 @@ export function echoKernel(rate: number, initial: Frame, clock: typeof echoTime,
       const side = (y - x) * fold * .5
       const offset = time + motion + slope * i
       const a = l.heads(offset), b = r.heads(offset)
-      const wetL = l.sample(input * (x + side), b), wetR = r.sample(input * (y - side), a)
+      const feedL = input * (x + side), feedR = input * (y - side)
+      let wetL = l.sample(feedL, b, reel.left, slot), wetR = r.sample(feedR, a, reel.right, slot)
+      if (slot >= 0) {
+        reel.gains[slot++] = gain
+        if (slot === 128 || i + 1 === outL.length) {
+          reel.write(l.tape, r.tape, start, slot)
+          slot = reel.active ? 0 : -1
+          start = (cursor + 1) % tapeLength
+        }
+      }
+      if (target || contact) {
+        const wet = coils.tick(feedL, feedR)
+        wetL += contact * tank * wet.l
+        wetR += contact * tank * wet.r
+        contact += Math.max(-ramp, Math.min(ramp, target - contact))
+        if (!contact) coils.clear()
+      }
       outL[i] = clip(wetL) * attenuate
       outR[i] = clip(wetR) * attenuate
       peak = Math.max(peak, Math.abs(wetL), Math.abs(wetR))
@@ -149,6 +185,9 @@ export function echoKernel(rate: number, initial: Frame, clock: typeof echoTime,
     valid = envelope = meter[0] = 0
     l.reset()
     r.reset()
+    reel.clear()
+    coils.clear()
+    contact = target
   }
-  return { update, process, meter, reset }
+  return { update, process, meter, reset, get faults() { return reel.faults } }
 }

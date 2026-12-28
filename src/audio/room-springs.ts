@@ -38,7 +38,12 @@ export function springTank(rate: number, line: typeof delayLine, scatter: typeof
       high += pickup * (value - low - high)
       return high
     }
-    return { tune, move, step }
+    function clear() {
+      ring.clear()
+      coil.clear()
+      memory = lf = hf = low = high = 0
+    }
+    return { tune, move, step, clear }
   })
   function tune(decay: number, dark: number, motion: number) {
     for (const path of paths) path.tune(decay)
@@ -63,5 +68,9 @@ export function springTank(rate: number, line: typeof delayLine, scatter: typeof
     output.r = .14 * a - .49 * b + .67 * c
     return output
   }
-  return { tune, tick }
+  function clear() {
+    time = 0
+    for (const path of paths) path.clear()
+  }
+  return { tune, tick, clear }
 }

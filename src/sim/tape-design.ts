@@ -199,6 +199,7 @@ export const tape = defineDials({
 export type TapeDesign = typeof tape.defaults
 export type TapeKey = keyof TapeDesign
 export type TapeHead = Record<keyof typeof head, number>
+export const tapeHeadDials = head
 export const headDials = defineDials(head)
 export const headKeys = Object.keys(head) as (keyof TapeHead)[]
 export const tapeKeys = Object.keys(tape.defaults) as TapeKey[]

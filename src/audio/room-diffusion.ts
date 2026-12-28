@@ -7,7 +7,7 @@ import type { platePickup } from './plate-modes'
 export function dispersion(stages: number, spacing: number, gain: number) {
   const z = new Float64Array(spacing * stages)
   let phase = 0
-  return (x: number) => {
+  function tick(x: number) {
     for (let i = phase; i < z.length; i += spacing) {
       const next = z[i]! + gain * x
       z[i] = x - gain * next
@@ -16,6 +16,7 @@ export function dispersion(stages: number, spacing: number, gain: number) {
     if (++phase === spacing) phase = 0
     return x
   }
+  return Object.assign(tick, { clear() { z.fill(0); phase = 0 } })
 }
 
 /**

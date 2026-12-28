@@ -83,3 +83,52 @@ space-pad { height:clamp(120px,19cqi,168px); }
   .bank[data-layout=space] { --columns:7; }
 }
 .inspect { color:#ffdbac; background:#132924; border:1px solid #81a99d; padding:7px; justify-content:center; }
+.reel {
+  min-width:0;
+  display:grid;
+  gap:11px;
+  padding:11px;
+  border-radius:6px;
+  border:1px solid #8bada04d;
+  background:linear-gradient(#152927,#0f211f);
+  --knob:46px;
+}
+.reel header {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  justify-content:space-between;
+  gap:5px;
+  color:#e2ebe3;
+  font:12px/1.35 system-ui,sans-serif;
+}
+.reel header strong {
+  font:700 13px ui-monospace,monospace;
+  letter-spacing:.07em;
+  text-transform:uppercase;
+  color:#ffc679;
+}
+.reel .coil {
+  min-width:0;
+  display:grid;
+  grid-template-columns:minmax(150px,.8fr) 120px minmax(0,1fr);
+  align-items:center;
+  gap:10px;
+  color:#c5e6d8;
+  border-top:1px solid #95cabe52;
+  padding-top:10px;
+  font:12px/1.42 system-ui,sans-serif;
+}
+.reel .coil > span {text-wrap:pretty}
+@container (width >= 800px) { .bank[data-layout=reel] {--columns:6} }
+@container (width < 800px) { .bank[data-layout=reel] {--columns:3} }
+@container (width < 540px) {
+  .reel .coil {grid-template-columns:minmax(0,1fr) 107px}
+  .reel .coil > span {grid-column:1/-1}
+}
+@container (width < 375px) {
+  .reel { padding:6px }
+  .chassis .bank[data-layout=reel] {--columns:2}
+}
+@container (width < 324px) { .reel .coil {grid-template-columns:minmax(0,1fr)} }
+@container (width < 229px) { .chassis .bank[data-layout=reel] {--columns:1} }

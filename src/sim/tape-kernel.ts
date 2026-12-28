@@ -17,7 +17,7 @@ export interface TapeMeter {
 // worklet Blob, in the single-file edition and in offline measurement tests.
 // The state lives in local variables while a block is processed. Shared
 // closure variables gave the same samples at more than twice the cost.
-export function tapeKernel(rate: number, insert: boolean, seed: number, valve = triode, coating = oxide) {
+export function tapeKernel(rate: number, insert: boolean, seed: number, valve = triode, coating = oxide, inLoop = false) {
   const pi = Math.PI
   const db = Math.LN10 / 20
   const gain = (value: number) => Math.exp(value * db)
@@ -57,7 +57,7 @@ export function tapeKernel(rate: number, insert: boolean, seed: number, valve = 
     slip: 0, slipStart: 0, slipEnd: 0, slipRate: 2, delay: 0, lag: 0,
   }
   const level = {
-    fade: 0, blend: 0, trim: 1, pre: 0, post: 0, flux: 0, memory: 0, bump: 0, hiss: 0,
+    fade: +inLoop, blend: 0, trim: 1, pre: 0, post: 0, flux: 0, memory: 0, bump: 0, hiss: 0,
     wear: 0, patch: 0, dropout: 0, remaining: 0,
   }
   let first = true
@@ -72,11 +72,18 @@ export function tapeKernel(rate: number, insert: boolean, seed: number, valve = 
       lowNoise: 0, smoothNoise: 0, oxide: 0, activity: 0, random: random | 1,
     }
 
-    return (s: TapeFrame, input: Float32Array, output: Float32Array) => {
+    function process(s: TapeFrame, input: Float32Array, output: Float32Array, starting: boolean) {
       const resistance = (s.ValveBias ?? 100) / 100, reservoir = (s.ValveSag ?? 60) / 100
       inputValve.set(s.TubePre > 0 ? s.RecordValve : 0, s.TubePre, resistance, reservoir)
       outputValve.set(s.TubePost > 0 ? s.PlayValve : 0, s.TubePost, resistance, reservoir)
       stock.set(s.Stock ?? 0, s.Bias / 100, s.Saturation / 100)
+      // An echo transport starts under its own fade. Start the heads
+      // at the new operating point when reusing a previously parked reel.
+      if (starting) {
+        inputValve.clear()
+        outputValve.clear()
+        stock.clear()
+      }
       const recordTube = inputValve.active, playTube = outputValve.active, magnetic = stock.active
       let {
         mag, low, high, head1, head2, gap1, gap2, valveDC, outputDC,
@@ -185,6 +192,16 @@ export function tapeKernel(rate: number, insert: boolean, seed: number, valve = 
       held.activity = activity
       held.random = x
     }
+    function clear() {
+      up.fill(0)
+      even.fill(0)
+      odd.fill(0)
+      tape.fill(0)
+      original.fill(0)
+      held.mag = held.low = held.high = held.head1 = held.head2 = held.gap1 = held.gap2 = 0
+      held.valveDC = held.outputDC = held.lowNoise = held.smoothNoise = held.oxide = held.activity = 0
+    }
+    return { process, clear, faults: () => inputValve.meter.faults + outputValve.meter.faults }
   }
 
   function read(tape: Float32Array, p: number, distance: number) {
@@ -329,14 +346,15 @@ export function tapeKernel(rate: number, insert: boolean, seed: number, valve = 
 
   const left = channel(seed ^ 0x6ac55493), right = channel(seed ^ 0x11662ba7)
   function process(s: TapeFrame, l: Float32Array, r: Float32Array, outL: Float32Array, outR: Float32Array) {
+    const starting = inLoop && first
     advance(s, l.length)
     let { inputL, inputR, outputL, outputR, peakL, peakR } = meter
     for (let i = 0; i < l.length; i++) {
       inputL += vu * (l[i]! * l[i]! - inputL)
       inputR += vu * (r[i]! * r[i]! - inputR)
     }
-    left(s, l, outL)
-    right(s, r, outR)
+    left.process(s, l, outL, starting)
+    right.process(s, r, outR, starting)
     pos = (pos + l.length) & mask
     for (let i = 0; i < l.length; i++) {
       const u = insert ? l[i]! + outL[i]! : outL[i]!, v = insert ? r[i]! + outR[i]! : outR[i]!
@@ -353,5 +371,15 @@ export function tapeKernel(rate: number, insert: boolean, seed: number, valve = 
     meter.peakR = peakR
     meter.cents = 1200 * Math.log2(1 - motor.lag)
   }
-  return { process, meter }
+  // Only the stationary heads in a tape delay can park during playback.
+  // They have no independent drift, dropouts, wear, hiss or trim automation.
+  function park() {
+    if (!inLoop) return
+    pos = 0
+    first = true
+    left.clear()
+    right.clear()
+    meter.inputL = meter.inputR = meter.outputL = meter.outputR = meter.peakL = meter.peakR = 0
+  }
+  return { process, meter, park, get faults() { return left.faults() + right.faults() } }
 }

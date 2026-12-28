@@ -1,3 +1,4 @@
+import { echoReel } from './echo-reel-design'
 import { vintageRoom } from './vintage-room-design'
 import { warmStation } from './audiowarmer-catalog'
 import { flightStation } from './flight-design'
@@ -15,6 +16,7 @@ const groups = [
   new Set<string>(Object.keys(flightStation)),
   new Set<string>(Object.keys(warmStation)),
   new Set<string>(Object.keys(vintageRoom.defaults)),
+  new Set<string>(Object.keys(echoReel.defaults)),
 ]
 const direct = { ...tape.defaults, ...converter.defaults, ...vintageRoom.defaults }
 export const studioAdditions = new Map<string, number>()

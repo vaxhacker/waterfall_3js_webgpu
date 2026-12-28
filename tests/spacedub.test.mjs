@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import './echo-reel.test.mjs'
 import { build } from 'esbuild'
 import { runInNewContext } from 'node:vm'
 
@@ -36,6 +37,8 @@ test('SPACEDUB is opt-in on every strip and survives old files, links, reorderin
   Object.assign(s, m.editRack(s, 'TapeB', { add: 'SPACEDUB' }))
   assert.equal(m.editRack(s, 'TapeB', { add: 'SPACEDUB' }), undefined)
   Object.assign(s, m.editRack(s, 'TapeB', { move: 'SPACEDUB', to: 0 }))
+  Object.assign(s, m.localPatch('TapeB', m.spacePresets.SPACEDUB['Reel · Crossing']))
+  Object.assign(s, m.editMapping(s, { key: 'audioFxTapeBEchoTubePre', bit: 16, amount: .34, lane: 3 }))
   const camera = new m.CameraRig(), sim = new m.Simulation()
   const saved = m.sceneJSON(s, camera, sim, 0)
   const url = await m.shareURL(saved, 'https://example.org/')
@@ -45,6 +48,13 @@ test('SPACEDUB is opt-in on every strip and survives old files, links, reorderin
     assert.deepEqual(m.effectOrder(copy, 'TapeB'), ['SPACEDUB', 'Comb'])
     assert.equal(copy.audioFxTapeBCombRing, -97)
     assert.equal(copy.audioFxMasterCombRing, 92)
+    assert.equal(copy.audioFxTapeBEchoStock, 1)
+    assert.equal(copy.audioFxTapeBEchoTubePre, 13)
+    assert.equal(copy.audioFxTapeBEchoRecordValve, 1)
+    assert.equal(copy.audioFxTapeBEchoPlayValve, 2)
+    assert.equal(copy.audioFxTapeBEchoCoils, 1)
+    assert.equal(copy.audioFxMasterEchoStock, 0)
+    assert.equal(copy.chainLanes.audioFxTapeBEchoTubePre, 3)
   }
   assert.throws(() => m.validateSettings({ ...s, audioFxMasterCombRing: 100 }))
 })
