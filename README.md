@@ -18,7 +18,7 @@
 
 Use a browser with WebGPU and hardware acceleration. On a [compatible phone or tablet](docs/GUIDE.md#play-on-a-phone-or-tablet), pinch to zoom. Small touch screens start with lighter textures. Sound starts off. Some scenes use lightning, flashing patterns or fast camera moves.
 
-## Try WaterfallSim 1.19.0
+## Try WaterfallSim 1.20.0
 
 Make a button that turns up the waterfall. Open [Hidden Sanctuary](https://thewaterfall.co/#p=cwmo43), choose **Apps → WaterfallLISP**, paste this line and press **Enter**.
 
@@ -40,6 +40,7 @@ Try `(embed "Mixer")` to put a working mixer in the answer. Type `(open "Mixer")
 
 | Try next | Where to start |
 | --- | --- |
+| Cross Benson Bridge | Play **Crossing Multnomah Creek** in Tours for eight views of [Multnomah Falls](docs/MULTNOMAH.md). In **Explorer → World → Basalt gorge**, set **Footbridge** to **None** to see the upper pool. |
 | Collect your controls | In [Explorer](docs/PARAMETERS.md), choose **My folders → New folder**. Use **Add settings** to put Flow rate and Mist density side by side. |
 | Trace a drop | Open **Apps → Educational → Encascada**, then choose [Calculator](docs/WATERFALL-CALCULATOR.md) next to **Options**. Choose **Free overfall** and move **Distance below the lip** to see how fast the water falls. |
 | Move mist and wind together | In **Apps → Rhythm → [Octopus](docs/GUIDE.md#move-several-controls-with-octopus)**, add **Mist density** and **Crosswind**. Select ring **2**, press **Reverse** and turn **Octopus input**. |
@@ -55,7 +56,7 @@ Try `(embed "Mixer")` to put a working mixer in the answer. Type `(open "Mixer")
 | Mix two scenes | Press **/** to open A/B mix. Press **M** for Channel mixer. Select **A** or **B** to edit either scene while the picture keeps playing. |
 | Try a video transition | In Tour Editor, click a saved video exit. Choose a TOASTER wipe and press **Preview** to see how it fits the cue before applying it. |
 
-[What changed in 1.19.0](docs/release/CHANGES.md) · [Run locally](#run-locally) · [Inside the engine](#inside-the-engine)
+[What changed in 1.20.0](docs/release/CHANGES.md) · [Run locally](#run-locally) · [Inside the engine](#inside-the-engine)
 
 **Running on a smaller GPU?** Try [Detail 30](https://thewaterfall.co/?lite=detail) for high-detail water at a lower render resolution, [Laptop](https://thewaterfall.co/?lite=1) for a lighter scene or [Ultra light](https://thewaterfall.co/?lite=ultra) for the smallest budget. These links affect this visit. Use [Performance](docs/GUIDE.md#device-limits) to keep a profile across scenes and tours.
 

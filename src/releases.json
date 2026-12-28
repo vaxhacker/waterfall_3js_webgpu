@@ -1,5 +1,25 @@
 [
   {
+    "version": "1.20.0",
+    "title": "Cross Benson Bridge at Multnomah Falls",
+    "changes": [
+      "Open Multnomah Falls and follow the upper drop past the bridge to the lower pool. For the same crossing in winter, try Closed Until the Thaw, the 520th scene. The eight shots in Crossing Multnomah Creek take you through both seasons.",
+      "In Explorer → World → Basalt gorge, change Side arches or move the stone supports with Footing projection. Set Footbridge to None to see the upper pool. Choose Concrete arch to bring the bridge back.",
+      "Open an Explorer folder or Recent. Drag Flow rate, click its value to type a number, or use Folder actions → Open as compact panel to keep the controls beside the falls. Reopening a panel on desktop restores its position.",
+      "In Gallery, Undo now restores a switch you just changed.",
+      "Upstream River has one scrolling area. Open the Index to see water sliders, connections and pins together. You can make your first LFO or sidechain connection there and your first microphone mapping in Field Recorder.",
+      "In Hidden Sanctuary, hold Q over the pool to dive and E to rise. In Spheres, try Bend, then open Adjust to set the distance upstream, position across the river and lift.",
+      "Look closely at the wet stone in Somebody Upholstered the Rocks. The moss follows the curve of the rock. Try Peat and raise Red tips with Dryness all the way up.",
+      "Open KEYBINDINGZ → App shortcuts. Use + Learn to assign a key or gamepad button to Next cue, then focus Tour Editor and try it. App shortcuts start unassigned.",
+      "Tiny Acid plays one bass line. Pick a pattern in its display and turn Wave to hear the new TWIN sound.",
+      "A small change in a sidechain signal can now move a slider through its whole range. Learn the changing part of the signal, then adjust Amount to control how far the slider travels.",
+      "In Mixer, open EQ+ to try the vintage circuits. Compare Oversample at 2× and 4× on a bright sound. Try Tape → Valve reel, then send a splash through Echo → Skipping stones on Return A.",
+      "Try Whitewater in Bitcrusher, draw a ramp in TURBULENCE → Low flight, or open FUMAR0LE → Warm breath and move a vent while the falls play.",
+      "TINSEL gives picture labels more room on narrow screens. Jumping to TINSEL puts focus on Add a tree. On a phone, the first jump to WF-2080 Sound keeps keyboard focus on the button.",
+      "Open Help → Credits and select the company seal to visit Pressure Drop."
+    ]
+  },
+  {
     "version": "1.19.0",
     "title": "Build an Explorer folder for your scene",
     "changes": [

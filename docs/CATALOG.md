@@ -91,7 +91,6 @@ Tour lengths cover one pass. A tour can customize lighting, timing, sound and co
 | [Follow the Water](https://thewaterfall.co/#t=14rfqxo) | 1 min 55 s | 6 | Check In at the Weir | First Shift at the Baths |
 | [The River Collects Rocks](https://thewaterfall.co/#t=1a3nvzb) | 1 min 20 s | 8 | Milk Teeth | The Blue Keyhole |
 | [Where the Tide Turns](https://thewaterfall.co/#t=1csnmfp) | 20 s | 2 | Before the Footprints | Each Grain Casts a Shadow |
-| [Crossing Multnomah Creek](https://thewaterfall.co/#t=1rrn40) | 1 min 9 s | 8 | Multnomah Falls | Closed Until the Thaw |
 | [The Deer Were Here First](https://thewaterfall.co/#t=1isn147) | 2 min 10 s | 8 | Air, With Morning in It | Moon Crossing the Spray |
 | [Bring a Coat](https://thewaterfall.co/#t=bn54dj) | 2 min 13 s | 8 | The Mountain Clears Its Throat | Make a Wish |
 | [Eight Ways to Say No](https://thewaterfall.co/#t=u2al79) | 1 min 36 s | 8 | The Stone Says No | The Stone Says No |
@@ -99,6 +98,7 @@ Tour lengths cover one pass. A tour can customize lighting, timing, sound and co
 | [Environments](https://thewaterfall.co/#t=avv74b) | 6 min | 8 | Rainforest A.M. | Hidden Sanctuary |
 | [Dub at Low Water](https://thewaterfall.co/#t=1vpbx2w) | 2 min 58 s | 5 | Parallax at Dam Seven | Blue Hour at the Spill |
 | [Night Glass FM](https://thewaterfall.co/#t=ws9cf2) | 2 min 48 s | 7 | Midnight Spillway | The Drowned Arcade |
+| [Crossing Multnomah Creek](https://thewaterfall.co/#t=1rrn40) | 1 min 9 s | 8 | Multnomah Falls | Closed Until the Thaw |
 
 ## Scenes
 
