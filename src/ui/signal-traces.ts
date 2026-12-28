@@ -1,4 +1,5 @@
 import type { EQScope } from '../sim/equalizer'
+import { palettes, spectrumInk } from './spectrum-ink'
 
 // The selected strip mirrors the editor's exact FFT frame. Use the scope as
 // identity so two independent mixers or crossfading scenes cannot cross-talk.
@@ -21,6 +22,44 @@ export function shareSpectrum(scope: EQScope | undefined, bins?: Float32Array) {
   if (views) for (const view of views) view.paint(bins)
 }
 
+// Match SPECTRASCOPE's four-second window and 50 ms rows. The EQ reader
+// supplies normalized 20 Hz–20 kHz bins, so no second FFT or tap is needed.
+const rowMs = 50
+const rows = 1 + 4000 / rowMs
+const colors = spectrumInk(palettes['Jade falls'])
+
+class SignalWaterfall {
+  readonly canvas = document.createElement('canvas')
+  private readonly image: ImageData
+  private previous = -rows
+
+  constructor(width: number) {
+    this.canvas.width = width
+    this.canvas.height = rows
+    this.image = new ImageData(width, rows)
+  }
+
+  push(bins: Float32Array) {
+    // Shift the small source image by elapsed time, independent of pixel
+    // density and timer jitter. Leave gaps after a hold or a stalled tab.
+    const row = Math.floor(performance.now() / rowMs)
+    const delta = Math.min(rows, row - this.previous)
+    this.previous = row
+    const pixels = this.image.data
+    const stride = bins.length * 4
+    if (delta > 0) {
+      pixels.copyWithin(delta * stride, 0)
+      if (delta > 5) pixels.fill(0, 0, delta * stride)
+      else for (let i = 1; i < delta; i++) pixels.copyWithin(i * stride, 0, stride)
+    }
+    for (let i = 0; i < bins.length; i++) {
+      const offset = Math.round(255 * (bins[i] ?? 0)) * 4
+      for (let j = 0; j < 4; j++) pixels[4 * i + j] = colors[offset + j] ?? 0
+    }
+    this.canvas.getContext('2d')?.putImageData(this.image, 0, 0)
+  }
+}
+
 /** Scope paint is independent of Lit's filter handles. Keep the editable
  * curve in SVG and draw just the live traces into a reusable pixel buffer.
  * Samples stay in the owner so that a frozen picture survives resizing. */
@@ -32,6 +71,7 @@ export class SignalTraces {
   private left: Float32Array | undefined
   private right: Float32Array | undefined
   private scale = 1
+  private waterfall: SignalWaterfall | undefined
 
   constructor(private canvas: HTMLCanvasElement, private compact = false) {
     this.ctx = canvas.getContext('2d')!
@@ -49,7 +89,7 @@ export class SignalTraces {
       fill.addColorStop(.55, '#56dbfb59')
       fill.addColorStop(1, '#2a8eb41f')
       this.fill=fill
-      this.paint(this.bins,this.left,this.right)
+      this.redraw()
     })
     this.observer.observe(canvas)
   }
@@ -57,11 +97,19 @@ export class SignalTraces {
     this.observer.disconnect()
     this.paint()
   }
-  paint(bins?: Float32Array, left?: Float32Array, right?: Float32Array) {
+  paint(bins?: Float32Array, left?: Float32Array, right?: Float32Array, waterfall = false) {
     if (!bins && !left && !right && !this.bins && !this.left && !this.right) return
     this.bins=bins
     this.left=left
     this.right=right
+    if (waterfall && bins) {
+      if (this.waterfall?.canvas.width !== bins.length) this.waterfall = new SignalWaterfall(bins.length)
+      this.waterfall.push(bins)
+    } else this.waterfall = undefined
+    this.redraw()
+  }
+  private redraw() {
+    const {bins, left, right} = this
     const {ctx, canvas:{width:w,height:h}}=this
     ctx.clearRect(0,0,w,h)
     if(!this.fill) return
@@ -71,6 +119,12 @@ export class SignalTraces {
       // edges. Four bins in a 1000 px editor with 4% margins land at 155, 385, 615
       // and 845 px.
       const dx=width/bins.length, height=h*0.94
+      if (this.waterfall) {
+        ctx.save()
+        ctx.globalAlpha = .85
+        ctx.drawImage(this.waterfall.canvas, x, y - height, width, height)
+        ctx.restore()
+      }
       ctx.beginPath()
       // Only the measured contour gets an outline. Closing the fill first
       // would paint spurious vertical peaks at the ends of the spectrum.
@@ -81,6 +135,7 @@ export class SignalTraces {
       ctx.lineJoin='round'
       ctx.strokeStyle = this.compact ? '#82d5f2bb' : '#9aeafaac'
       ctx.stroke()
+      if (this.waterfall) return
       ctx.lineTo(x + width, y)
       ctx.lineTo(x, y)
       ctx.closePath()

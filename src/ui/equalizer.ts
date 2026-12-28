@@ -1,7 +1,7 @@
 import { inputDispatcher } from '../controls/input-dispatcher'
 import { indexedSelect } from './select-field'
 import { editButtons } from './edit-buttons'
-import { html, nothing, svg, type PropertyValues } from 'lit'
+import { html, nothing, type PropertyValues } from 'lit'
 import { live } from 'lit/directives/live.js'
 import {
   bandFields,
@@ -14,6 +14,7 @@ import {
   filterChoices,
   hasGain,
   hasQ,
+  outputEQDefaults,
   type EQBus,
   type EQField,
   type EQLane,
@@ -29,6 +30,7 @@ import { SettingsPanel, emit } from './fields'
 import { equalizerAddress, eqScope } from './eq-address'
 import { trackName, type TrackId } from '../sim/insert-design'
 import { effectPower } from './device-power'
+import './face-picker'
 import './preset-picker'
 import { plotFrequencies, type PointEdit } from './eq-plot'
 import { matchesRecipe } from './preset-picker'
@@ -40,20 +42,26 @@ const modeHelp = [
   'Shape the center and stereo difference independently. Select Mid or Side to edit its curve.',
   'Shape the left and right channels independently. The second curve is shared with Side.',
 ]
-const glyphs = [
-  'M1 10C8 10 6 2 10 2S12 10 19 10',
-  'M1 3H6C10 3 10 10 14 10H19',
-  'M1 10H6C10 10 10 3 14 3H19',
-  'M1 2C10 2 7 11 10 11S10 2 19 2',
-  'M1 11C8 11 3 2 10 2S12 11 19 11',
-  'M1 11Q7 2 11 2H19',
-  'M1 2H9Q13 2 19 11',
-  'M1 11H7L9 2H19',
-  'M1 2H11L13 11H19',
-]
-const shapeIcon = (type: number) => svg`<svg aria-hidden="true" width="20" height="13" viewBox="0 0 20 13">
-  <path d=${glyphs[type]} fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.6"/>
-</svg>`
+// Draw each miniature with the same coefficients and cascaded poles as the
+// editor. A fixed example keeps the shapes legible even when the EQ is flat.
+const exampleHz = Array.from({ length: 65 }, (_, i) => 1000 * 2 ** ((i - 32) * 3 / 32))
+const filters = filterChoices.map(([label, type], index) => {
+  const curve = eqCurve('audio', {
+    ...outputEQDefaults, audioEqAType: index, audioEqAHz: 1000, audioEqAGain: 12, audioEqAQ: Math.SQRT1_2,
+  }, exampleHz)
+  const boost = hasGain(type)
+  const points = curve.map((db, x) => {
+    const y = boost ? 29 - db * 2 : 5 - db * 1.25
+    return (x + 4) + ',' + Math.max(4, Math.min(32, y)).toFixed(1)
+  }).join(' ')
+  const icon = html`<svg aria-hidden="true" viewBox="0 0 72 36">
+    <rect width="72" height="36" rx="4" fill="#091920"/>
+    <path d="M4 18H68M20 4V32M36 4V32M52 4V32" stroke="#31525b" stroke-width="1"/>
+    <polygon points=${'4,32 ' + points + ' 68,32'} fill="#77f2dd22"/>
+    <polyline points=${points} fill="none" stroke="#89f9df" stroke-linejoin="round" stroke-width="2.8"/>
+  </svg>`
+  return { id: String(index), label, thumbnail: icon, diagram: icon }
+})
 
 // Preserve the same plot inputs across unrelated camera, meter and LFO
 // updates. A modulation frame can be reused with new values.
@@ -102,8 +110,7 @@ export class Equalizer extends SettingsPanel {
     floating: { type: Boolean, reflect: true },
     running: { type: Boolean },
     sampleRate: { type: Number },
-    fft: { state: true },
-    wave: { state: true },
+    display: { state: true },
     pre: { state: true },
     frozen: { state: true },
     expanded: { type: Boolean, reflect: true },
@@ -119,8 +126,7 @@ export class Equalizer extends SettingsPanel {
   declare floating?: boolean
   declare running?: boolean
   declare sampleRate?: number
-  declare private fft: boolean
-  declare private wave: boolean
+  declare private display: string
   declare private pre: boolean
   declare private frozen: boolean
   declare private expanded: boolean
@@ -145,7 +151,7 @@ export class Equalizer extends SettingsPanel {
     this.track = 'Master'
     this.selected = 0
     this.lane = 0
-    this.fft = this.wave = true
+    this.display = 'waterfall'
     this.pre = this.frozen = this.expanded = false
     this.compactSliders = true
     // A crossfade can create or retire this deck's processor without
@@ -497,12 +503,12 @@ export class Equalizer extends SettingsPanel {
         <span>${this.playingLane}</span>
         ${playingOther && !this.monitor ? html`<span class="other">${playingOther}</span>` : nothing}
       </div>
-      ${stereo ? nothing : html`<label>Edit
+      ${stereo ? nothing : html`<label>Edit <span>curve</span>
         ${indexedSelect({
-          label: 'Edit curve', hint: 'Change the solid curve. The dashed curve shows the other channel.',
+          label: 'Edit curve', hint: 'Edit this channel’s EQ response. The solid line follows your edits. The dashed line shows the other channel.',
         }, this.mode ? modeNames[this.mode]! : ['Stereo', 'Side / Right'], this.lane, i => this.chooseLane(i as EQLane))}
       </label>`}
-      ${this.mode ? html`<label><span>Curves</span>
+      ${this.mode ? html`<label>
         <select aria-label="Curve action" aria-description="Copy or swap the two curves once. Each curve keeps its own automation."
           @change=${(e:Event)=>{
             const input=e.currentTarget as HTMLSelectElement
@@ -517,27 +523,28 @@ export class Equalizer extends SettingsPanel {
   }
 
   private displayTools() {
-    return html`<label><span>Display</span>
-      <select aria-label="EQ traces" aria-description="Show the frequency spectrum, stereo waveform, or both behind the filters."
-        @change=${(e:Event)=>{
-          const key=(e.currentTarget as HTMLSelectElement).value
-          this.fft=key==='both'||key==='fft'
-          this.wave=key==='both'||key==='wave'
-          this.frozen=false
+    const off = this.display === 'off'
+    return html`<label><span>Meter</span>
+      <select aria-label="EQ traces" aria-description="Waterfall shows four seconds of sound. Newest at the top, brighter where louder."
+        .value=${live(this.display)}
+        @change=${(e: Event) => {
+          this.display = (e.currentTarget as HTMLSelectElement).value
+          this.frozen = false
         }}>
-        <option value="both" .selected=${this.fft&&this.wave}>Both</option>
-        <option value="fft" .selected=${this.fft&&!this.wave}>Spectrum</option>
-        <option value="wave" .selected=${this.wave&&!this.fft}>Waveform</option>
-        <option value="off" .selected=${!this.fft&&!this.wave}>Off</option>
+        <option value="waterfall">Waterfall</option>
+        <option value="fft">Spectrum</option>
+        <option value="wave">Waveform</option>
+        <option value="both">Spectrum + wave</option>
+        <option value="off">Off</option>
       </select>
     </label>
-    <select aria-label="EQ trace position" aria-description="Choose the signal before or after filtering."
-      ?disabled=${!(this.fft||this.wave)}
+    <select aria-label="EQ trace position" aria-description="Watch the signal before or after filtering. This only changes the meter."
+      ?disabled=${off}
       @change=${(e:Event)=>{this.pre=(e.currentTarget as HTMLSelectElement).value==='pre'; this.frozen=false}}>
-      <option value="pre" .selected=${this.pre}>Pre EQ</option><option value="post" .selected=${!this.pre}>Post EQ</option>
+      <option value="pre" .selected=${this.pre}>Before EQ</option><option value="post" .selected=${!this.pre}>After EQ</option>
     </select>
     <label><input type="checkbox" aria-label="Hold traces" aria-description="Freeze the picture while audio continues."
-      ?disabled=${!this.view||!(this.fft||this.wave)}
+      ?disabled=${!this.view || off}
       .checked=${this.frozen} @change=${(e:Event)=>{this.frozen=(e.currentTarget as HTMLInputElement).checked}}>Hold</label>
     ${this.floating?html`<button type="button" aria-label=${this.expanded?'Compact EQ graph':'Expand EQ graph'}
       aria-description="Resize the response graph in this editor." @click=${()=>this.expand()}>${this.expanded?'Compact':'Expand'}</button>`:nothing}`
@@ -557,7 +564,10 @@ export class Equalizer extends SettingsPanel {
       <eq-plot studio ?secondary=${this.lane === 1} .points=${points} .selected=${this.selected}
         .scene=${this.sliderVisit} .lane=${this.lane} .editPoints=${this.editPoints}
         .frequencies=${frequencies} .curve=${curve} .other=${other} .sampleRate=${this.view?.sampleRate ?? this.sampleRate ?? 48000}
-        .scope=${this.view} .wave=${this.wave} .fft=${this.fft} .pre=${this.pre} .frozen=${this.frozen}
+        .scope=${this.view} .pre=${this.pre} .frozen=${this.frozen}
+        .wave=${this.display === 'both' || this.display === 'wave'}
+        .fft=${this.display !== 'off' && this.display !== 'wave'}
+        .waterfall=${this.display === 'waterfall'}
         .bypass=${this.bypass} .label=${this.name}
         @edit-point=${this.edit}></eq-plot>
     </div>`
@@ -621,11 +631,12 @@ export class Equalizer extends SettingsPanel {
               }, bands.map(({ id }, i) => `${i + 1} · ${Math.round(s[at(`${bandID(this.lane, id)}Hz`)])}`),
               this.selected, i => { this.selected = i })}
             </label>
-            <div class="field shape"><label for="shape">Filter ${shapeIcon(shape)}</label>
-              ${indexedSelect({
-                id: 'shape', setting: at(`${id}Type`), label: 'Band ' + index + ' filter',
-                hint: 'Choose a bell, shelf, notch, band-pass or a gentle or steep cut.',
-              }, filterChoices.map(([name]) => name), shape, i => this.change(`${id}Type`, i))}
+            <div class="field shape">
+              <span>Filter</span>
+              <face-picker frames .setting=${at(`${id}Type`)} .label=${'Band ' + index + ' filter'}
+                .options=${filters} .value=${String(shape)}
+                hint="Choose a bell, shelf, notch, band-pass or a gentle or steep cut."
+                @choose=${(event: CustomEvent<string>) => this.change(`${id}Type`, Number(event.detail))}></face-picker>
               ${this.routing(at(`${id}Type`),'Band '+index+' shape')}
             </div>
             <div class="field active">

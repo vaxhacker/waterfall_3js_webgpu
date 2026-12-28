@@ -159,11 +159,12 @@ async function checkEQControls(app) {
         input.value = value
         input.dispatchEvent(new Event('change'))
       }
-      const written = [find('EQ mode').value, find('Band 1 filter').value, mute.checked]
+      const filter = eq.shadowRoot.querySelector('.shape face-picker')
+      const written = [find('EQ mode').value, filter.value, mute.checked]
       const point = eq.shadowRoot.querySelector('eq-plot').points[0]
       const playing = [point.type, point.active, eq.shadowRoot.querySelector('.legend span').textContent]
       mute.click()
-      select('Band 1 filter', '1')
+      filter.dispatchEvent(new CustomEvent('choose', { detail: '1' }))
       select('EQ mode', '2')
       await eq.updateComplete
       select('Edit curve', '1')
