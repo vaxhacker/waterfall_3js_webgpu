@@ -262,7 +262,19 @@ export async function checkInputWorkflow(page, side) {
   const raw = side.getByRole('meter',{name:'Incoming level in dBFS'})
   await page.waitForFunction(() => window.panel.shadowRoot.querySelector('input-meter')
     .shadowRoot.querySelector('meter').value > -12)
-  assert.ok(Math.abs(await raw.evaluate(el=>el.value) + 9.03)<0.3)
+  // A newly connected analyser still has silence at the front of its
+  // 160 ms history. Half a window of this tone already crosses −12 dBFS.
+  // Allow one full history and a meter refresh on the audio clock before
+  // checking the level. Waiting for the expected answer could hide a drift.
+  const clock = await page.evaluateHandle(() => window.contexts.findLast(c => c.state === 'running'))
+  try {
+    const end = await clock.evaluate(c => c.currentTime + .16 + .05)
+    await page.waitForFunction(({ clock, end }) => clock.currentTime >= end, { clock, end })
+    const value = await raw.evaluate(el => el.value)
+    assert.ok(Math.abs(value + 9.03) < .3, 'Incoming RMS after the first full window, dBFS ' + value)
+  } finally {
+    await clock.dispose()
+  }
   await button('Stop test').press('Escape')
   assert.ok(await button('Test input').evaluate(el=>el.matches(':focus')))
   assert.deepEqual(await scene(),original)
