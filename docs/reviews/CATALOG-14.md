@@ -2,12 +2,12 @@
 
 [Studio checklist](../release/STUDIO-CHECKLIST.md) · [Scene library](../CATALOG.md#scenes) · [Play](https://thewaterfall.co/)
 
-520 scenes across 91 collections. Each scene belongs to one review group. Each checked scene has a review of its rendered opening and generative mix, plus follow-up checks for changes. See [stills, timing and mixer levels](FLOOD-22.md) and [Synesthesia’s picture sidechains](../audio/SYNESTHESIA.md). Audio measurements use browser renders. They cannot substitute for listening on different speakers.
+547 scenes across 93 collections. Each scene belongs to one review group. Each checked scene has a review of its rendered opening and generative mix, plus follow-up checks for changes. See [stills, timing and mixer levels](FLOOD-22.md) and [Synesthesia’s picture sidechains](../audio/SYNESTHESIA.md). Audio measurements use browser renders. They cannot substitute for listening on different speakers.
 
 | Group | Scenes | Checked |
 | --- | ---: | ---: |
 | [01 · Water and weather](#group-01) | 30 | 30 |
-| [02 · Landmarks and expeditions](#group-02) | 58 | 57 |
+| [02 · Landmarks and expeditions](#group-02) | 85 | 57 |
 | [03 · Material studies](#group-03) | 41 | 31 |
 | [04 · Space and planetary light](#group-04) | 42 | 42 |
 | [05 · Optical and kinetic studies](#group-05) | 18 | 18 |
@@ -158,6 +158,36 @@
 - [x] 496 · [The Sun Stays on the Rim](https://thewaterfall.co/#p=f5gzoa) — The sun stands in the notch above the lip and lights the maples, while the shale bowl below is already in shade. One beam reaches halfway down the wall. Checked from rendered stills and a measured mix, not by ear.
 - [x] 497 · [The Cliff Is Still Warm](https://thewaterfall.co/#p=ylas99) — Thin water climbs down orange ledges under a blue sky, and the sunlit rock shines wherever it is wet. The camera looks up along the wall. Checked from rendered stills and a measured mix, not by ear.
 - [x] 498 · [The Swifts Sleep Behind It](https://thewaterfall.co/#p=hfqpvi) — Seen from the rim, a river the color of tea bends over the edge and turns to cream on the way down. The haze over the forest shows how far it is to the other side. Checked from rendered stills and a measured mix, not by ear.
+
+### North Carolina waterfalls
+
+- [ ] 521 · [Sliding Rock](https://thewaterfall.co/#p=1tlqaoa)
+- [ ] 522 · [Linville Falls](https://thewaterfall.co/#p=144nbre)
+- [ ] 523 · [Rainbow Falls](https://thewaterfall.co/#p=1suvucz)
+- [ ] 524 · [Looking Glass Falls](https://thewaterfall.co/#p=1dghb3s)
+- [ ] 525 · [Moore Cove Falls](https://thewaterfall.co/#p=1djjm04)
+- [ ] 526 · [Courthouse Falls](https://thewaterfall.co/#p=1qsn5le)
+- [ ] 527 · [Second Falls](https://thewaterfall.co/#p=1gmd8z3)
+- [ ] 528 · [Bridal Veil Falls](https://thewaterfall.co/#p=10j19w9)
+- [ ] 529 · [High Falls](https://thewaterfall.co/#p=1l47fyn)
+- [ ] 530 · [Triple Falls](https://thewaterfall.co/#p=1dtcjaf)
+- [ ] 531 · [Hooker Falls](https://thewaterfall.co/#p=mcagnj)
+- [ ] 532 · [Turtleback Falls](https://thewaterfall.co/#p=10cql8m)
+- [ ] 533 · [Upper Whitewater Falls](https://thewaterfall.co/#p=14cshuz)
+- [ ] 534 · [Dry Falls](https://thewaterfall.co/#p=1b1v5p0)
+- [ ] 535 · [Cullasaja Falls](https://thewaterfall.co/#p=1uv9yzf)
+- [ ] 536 · [Soco Falls](https://thewaterfall.co/#p=6eqlub)
+- [ ] 537 · [Mingo Falls](https://thewaterfall.co/#p=kkpvdr)
+- [ ] 538 · [Juney Whank Falls](https://thewaterfall.co/#p=jp8sfv)
+- [ ] 539 · [Elk River Falls](https://thewaterfall.co/#p=ghjst1)
+- [ ] 540 · [Crabtree Falls](https://thewaterfall.co/#p=h309nl)
+- [ ] 541 · [Roaring Fork Falls](https://thewaterfall.co/#p=1803urr)
+- [ ] 542 · [Catawba Falls](https://thewaterfall.co/#p=ahoto0)
+- [ ] 543 · [Pearson’s Falls](https://thewaterfall.co/#p=1kwsim1)
+- [ ] 544 · [Hickory Nut Falls](https://thewaterfall.co/#p=1dq36oh)
+- [ ] 545 · [High Shoals Falls](https://thewaterfall.co/#p=tgppkf)
+- [ ] 546 · [Stone Mountain Falls](https://thewaterfall.co/#p=1mbprvr)
+- [ ] 547 · [Window Falls](https://thewaterfall.co/#p=6w8tdb)
 
 <a id="group-03"></a>
 

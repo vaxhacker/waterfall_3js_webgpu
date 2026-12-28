@@ -62,11 +62,13 @@ test('slide stress rebuilds every dimension and returns to free fall', () => {
 test('a burst reverses groups and keeps every terrain control after Rock slope', () => {
   const first = burstOrder(0),
     second = burstOrder(1)
-  assert.equal(new Set(first).size, 16)
+  const n = m.slideKeys.length
+  assert.equal(new Set(first).size, n + 8)
+  assert.deepEqual(first.slice(n), ['flow', 'spray', 'gravity', 'reflection', 'exposure', 'bloom', 'wind', 'sunlight'])
   assert.equal(first[0], 'slideRun')
-  assert.deepEqual(new Set(first.slice(0, 8)), new Set(m.slideKeys))
-  assert.deepEqual(first.slice(0, 8), slideSliders)
-  assert.deepEqual(second, [...first.slice(8), ...slideSliders])
+  assert.deepEqual(new Set(first.slice(0, n)), new Set(m.slideKeys))
+  assert.deepEqual(first.slice(0, n), slideSliders)
+  assert.deepEqual(second, [...first.slice(n), ...slideSliders])
   assert.deepEqual(burstOrder(2), first)
 })
 
@@ -97,10 +99,11 @@ test('a burst checks the last edit to every slider and the full gesture history'
     done: 1108,
   }
   const { results, summary } = burstSummary(batch, seen, 2)
-  assert.equal(results.length, 32)
+  const gestures = 2 * (m.slideKeys.length + 8)
+  assert.equal(results.length, gestures)
   assert.equal(summary.catchupMs, 90)
   assert.equal(summary.gpuDoneMs, 103)
-  assert.equal(summary.trustedChanges, 32 * dragPath(0).length)
+  assert.equal(summary.trustedChanges, gestures * dragPath(0).length)
   assert.equal(summary.pendingAtNextPress, 3)
   assert.equal(summary.frameGapsMs.worst, 60)
   const stale = { ...seen, flow: results.find(r => r.key === 'flow').value }
