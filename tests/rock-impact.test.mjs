@@ -24,7 +24,9 @@ function cleanup({ renderer, maps, output }) {
 }
 
 test('free outlets share one delayed rock landing with the waves, both cameras and every basin size', () => {
-  const ctx = setup(trickle)
+  // These strike coordinates describe fully separated side jets. The
+  // opening scene now gathers them before they reach the bank.
+  const ctx = setup({ ...trickle, fallGather: 0 })
   const { s, device, renderer } = ctx
   try {
     let reference
@@ -57,6 +59,16 @@ test('free outlets share one delayed rock landing with the waves, both cameras a
       }
       // A change in throw must reuse both the bank and its projection.
       const terrain = renderer.terrain
+      // At the new Sanctuary spacing both strikes move inward and still
+      // send their pressure to water on each grid.
+      const gathered = draw(ctx, { ...s, basin, fallGather: 9 })
+      for (let i = 0; i < 2; i++) {
+        const lane = 24 * (5 * i + 2)
+        const [x, z, captured, impulse] = gathered.land.slice(4 * i)
+        assert.ok(Math.abs(gathered.trace[lane]) < Math.abs(trace[lane]))
+        assert.ok(captured > .98 && captured <= 1 && impulse > 0)
+        assert.ok(renderer.terrain.at(x, z) <= 0)
+      }
       // The two curtains have different pitch. At each grazing reach only
       // the outermost lane strikes the shoulder. Both clear it at 1.78.
       for (const [fallGap, fallPleat, reach] of [[-35, .1, 1.4], [-34, .04, 1.42]]) {
