@@ -437,6 +437,23 @@ async function checkMasteringEditor(page, eq, { pick, press, preset, read, solo,
   assert.match(await eq.locator('.timing').innerText(), /170\.67 ms/)
   await pick('EQ oversampling', '1')
   assert.equal(await read('audioEqOversample'), 1)
+  // A very narrow bass boost outlasts even Max's finite window. Compare
+  // the two actual outputs and let the author choose or undo the tradeoff.
+  await pick('EQ band', '3')
+  for (const [label, value] of [['Frequency', '20'], ['Q', '20'], ['Gain', '24']]) {
+    await press('Edit value · ' + label)
+    const field = eq.getByRole('textbox', { name: 'Exact value · ' + label, exact: true })
+    await field.fill(value)
+    await field.press('Enter')
+  }
+  const comparison = eq.getByRole('group', { name: 'Response at band center' })
+  assert.match(await comparison.innerText(), /At 20 Hz .*Max 9\.41 dB.*Minimum 24\.00 dB/s)
+  await press('Use minimum phase')
+  assert.equal(await read('audioEqEngine'), 1)
+  assert.equal(await comparison.count(), 0)
+  await press('Undo EQ edit')
+  assert.equal(await read('audioEqEngine'), 4)
+  await pick('Reset EQ controls', { index: 1 })
   await pick('EQ engine', '1')
   assert.match(await eq.locator('.timing').innerText(), /1\.33 ms/)
   await pick('EQ oversampling', '0')
@@ -572,6 +589,40 @@ async function checkMasteringEditor(page, eq, { pick, press, preset, read, solo,
   assert.equal(await read('audioEqDOn'), 1)
 
   await press('My EQs')
+  // A curve can travel independently of named presets. A malformed file
+  // must leave audio and history untouched, and a good file is one edit.
+  const [curve] = await Promise.all([page.waitForEvent('download'), press('Export CSV')])
+  assert.match(curve.suggestedFilename(), /\.csv$/)
+  await checkReturnCurve(page, await curve.path())
+  await preset('Flat')
+  const csv = eq.locator('.insert-library input[accept*="csv"]')
+  await csv.setInputFiles({ name: 'damaged.csv', mimeType: 'text/csv', buffer: Buffer.from('Tideglass EQ,1') })
+  await eq.locator('.insert-library small').filter({ hasText: /^(?!Curve download started).+/ }).waitFor()
+  assert.equal(await read('audioEqEngine'), 0)
+  await press('Undo EQ edit')
+  assert.equal(await read('audioEqDGain'), -.04)
+  await press('Redo EQ edit')
+  assert.equal(await read('audioEqEngine'), 0)
+  // Finish the first read after the second, as can happen when the
+  // first file is on slower storage. Its error must not win the race.
+  await csv.evaluate(el => {
+    const old = new File(['invalid'], 'old.csv')
+    old.text = () => new Promise(resolve => { window.finishOldCurve = () => resolve('invalid') })
+    Object.defineProperty(el, 'files', { configurable: true, value: [old] })
+    el.dispatchEvent(new Event('change'))
+    delete el.files
+  })
+  await csv.setInputFiles(await curve.path())
+  await eq.getByText('Curve applied', { exact: true }).waitFor()
+  await page.evaluate(() => { window.finishOldCurve(); delete window.finishOldCurve })
+  assert.equal(await eq.locator('.insert-library small').innerText(), 'Curve applied')
+  assert.equal(await read('audioEqDGain'), -.04)
+  assert.equal(await read('audioEqSideDOn'), 0)
+  await press('Undo EQ edit')
+  assert.equal(await read('audioEqEngine'), 0)
+  await press('Redo EQ edit')
+  assert.equal(await read('audioEqEngine'), 1)
+  assert.equal(await eq.getByLabel('Saved EQ preset').inputValue(), '')
   const name = eq.getByLabel('EQ preset name')
   await name.fill('Tideglass fixture')
   await press('Save')
@@ -585,7 +636,7 @@ async function checkMasteringEditor(page, eq, { pick, press, preset, read, solo,
   await press('Delete')
   await press('Confirm Delete')
   assert.equal(await saved.inputValue(), '')
-  const picker = eq.locator('.insert-library input[type=file]')
+  const picker = eq.locator('.insert-library input[accept*="json"]')
   await picker.setInputFiles(await bank.path())
   await eq.getByText('Imported 1', { exact: true }).waitFor()
   await picker.setInputFiles(await bank.path())
@@ -632,4 +683,63 @@ async function checkMasteringEditor(page, eq, { pick, press, preset, read, solo,
   await pick('EQ band', '0')
   await eq.evaluate(el => el.revealPlot())
   await watch(1)
+}
+
+
+// Mount another editor outside the Master fixture, giving it a constant
+// modulated gain and a different saved gain at the old Return A address.
+// This also checks that an in-flight read cannot escape a scene change.
+async function checkReturnCurve(page, file) {
+  await page.evaluate(() => {
+    const el = document.createElement('eq-studio')
+    el.id = 'return-curve'
+    el.track = 'TapeA'
+    el.authored = { ...window.model.defaults, audioTapeABass: -3, audioFxTapeAEqSideDOn: 1 }
+    const update = () => { el.settings = { ...el.authored, audioTapeABass: 7 } }
+    update()
+    const holder = document.createElement('div')
+    holder.style.cssText = 'position:fixed;inset:0;z-index:99999;overflow:auto;background:#123'
+    holder.addEventListener('tune', e => {
+      el.authored = { ...el.authored, ...e.detail }
+      update()
+    })
+    holder.append(el)
+    document.body.append(holder)
+  })
+  const panel = page.locator('#return-curve')
+  const click = name => panel.getByRole('button', { name, exact: true }).click()
+  const read = () => panel.evaluate(el => [
+    el.authored.audioTapeABass, el.settings.audioTapeABass, el.authored.audioFxTapeAEqSideDOn,
+  ])
+  try {
+    await click('My EQs')
+    const [saved] = await Promise.all([page.waitForEvent('download'), click('Export CSV')])
+    const input = panel.locator('input[accept*="csv"]')
+    await input.setInputFiles(file)
+    await panel.getByText('Curve applied', { exact: true }).waitFor()
+    assert.deepEqual(await read(), [0, 7, 0])
+    await input.setInputFiles(await saved.path())
+    await page.waitForFunction(() => document.querySelector('#return-curve').authored.audioTapeABass === -3)
+    assert.deepEqual(await read(), [-3, 7, 1])
+    await click('Undo EQ edit')
+    assert.deepEqual(await read(), [0, 7, 0])
+    await click('Undo EQ edit')
+    assert.deepEqual(await read(), [-3, 7, 1])
+    await input.evaluate(async el => {
+      const panel = el.getRootNode().host
+      const old = new File([], 'late.csv')
+      let finish
+      old.text = () => new Promise(resolve => { finish = resolve })
+      Object.defineProperty(el, 'files', { configurable: true, value: [old] })
+      el.dispatchEvent(new Event('change'))
+      delete el.files
+      panel.scene = {}
+      await panel.updateComplete
+      finish('invalid')
+    })
+    await click('My EQs')
+    assert.equal(await panel.locator('.insert-library small').textContent(), '')
+  } finally {
+    await panel.evaluate(el => el.parentElement.remove())
+  }
 }

@@ -4,11 +4,20 @@ import { createRef, ref } from 'lit/directives/ref.js'
 import { deviceKeys, insertPatch, type DeviceKey, type TrackId } from '../sim/insert-design'
 import type { Settings } from '../sim/settings'
 import type { AppPreset, AppPresetLibrary } from './app-presets'
-import { readJSON, saveJSON } from './json-files'
+import { readJSON, saveJSON, saveTextFile } from './json-files'
+
+// A bank contains named presets. A CSV contains one current device,
+// including edits that have never been saved. Only a device that knows
+// its own columns should offer the latter. Both use Master addresses.
+interface CurveFile {
+  write: (patch: Partial<Settings>) => string
+  read: (text: string) => Partial<Settings>
+}
 
 export class InsertLibrary {
   private library?: AppPresetLibrary
   private readonly picker = createRef<HTMLInputElement>()
+  private readonly curvePicker = createRef<HTMLInputElement>()
   private release: (() => void) | undefined
   private rows: AppPreset[] = []
   private selected = ''
@@ -16,14 +25,17 @@ export class InsertLibrary {
   private message = ''
   private confirm = ''
   private generation = 0
+  private curveRequest = 0
   open = false
 
   constructor(
     private id: string, private fields: readonly DeviceKey[], private refresh: () => void,
+    private curve?: CurveFile,
   ) {}
 
   close() {
     this.generation++
+    this.curveRequest++
     this.release?.()
     this.release = undefined
     this.open = false
@@ -61,6 +73,45 @@ export class InsertLibrary {
         this.refresh()
       }
     }
+  }
+
+  private exportCurve(track: TrackId, settings: Settings) {
+    if (!this.curve) return
+    this.confirm = ''
+    try {
+      const patch = insertPatch(this.fields, track, 'Master', settings)
+      saveTextFile(this.curve.write(patch), this.id + ' curve', 'csv')
+      this.message = 'Curve download started'
+    } catch (error) {
+      this.message = error instanceof Error ? error.message : 'Could not export this curve'
+    }
+    this.refresh()
+  }
+
+  private async openCurve(input: HTMLInputElement, track: TrackId, recall: (patch: Partial<Settings>) => void) {
+    const file = input.files?.[0]
+    input.value = ''
+    if (!file || !this.curve) return
+    // File reads can finish out of order. Invalidate an older read even
+    // when the latest file is invalid. The bank may still be loading.
+    const request = ++this.curveRequest
+    this.confirm = ''
+    try {
+      // Check size before reading bytes. A full two-channel table is
+      // typically less than 1 KiB. Scene changes invalidate the picker.
+      if (file.size > 16 * 1024) throw Error('Choose an EQ table up to 16 KiB.')
+      const text = await file.text()
+      if (request !== this.curveRequest) return
+      // Decode the entire table before sending one ordinary recall. This
+      // preserves undo and never writes the user's private preset bank.
+      const patch = this.curve.read(text)
+      recall(insertPatch(this.fields, 'Master', track, patch))
+      this.message = 'Curve applied'
+    } catch (error) {
+      if (request !== this.curveRequest) return
+      this.message = error instanceof Error ? error.message : 'Could not read this curve'
+    }
+    this.refresh()
   }
 
   private exportBank() {
@@ -156,6 +207,13 @@ export class InsertLibrary {
         data-tip="Add presets from a JSON bank. Existing names keep their settings.">Import bank</button>
       <input type="file" accept=".json,application/json" hidden ${ref(this.picker)}
         @change=${(e: Event) => void this.importBank(e.currentTarget as HTMLInputElement)}>
+      ${this.curve ? html`
+        <button type="button" @click=${() => this.exportCurve(track, settings)}
+          data-tip="Download both curves and the current EQ controls as editable CSV.">Export CSV</button>
+        <button type="button" @click=${() => this.curvePicker.value?.click()}
+          data-tip="Apply a complete EQ table to this strip. Undo restores the previous settings.">Open CSV</button>
+        <input type="file" accept=".csv,text/csv" hidden ${ref(this.curvePicker)}
+          @change=${(e: Event) => void this.openCurve(e.currentTarget as HTMLInputElement, track, recall)}>` : nothing}
       <small role="status">${this.message}</small>
     </div>`
   }

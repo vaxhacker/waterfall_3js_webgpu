@@ -14,12 +14,14 @@ import {
   filterChoices,
   hasGain,
   hasQ,
+  outputEQDefaults,
   type EQBus,
   type EQField,
   type EQLane,
   type EQScope,
   type EQSolo,
 } from '../sim/equalizer'
+import { readEQCurve, writeEQCurve } from '../sim/eq-exchange'
 import { masterDelay } from '../audio/mastering'
 import { EditLinks } from '../sim/edit-links'
 import { defaults, type Settings } from '../sim/settings'
@@ -75,10 +77,25 @@ function preview(bus: EQBus, book:ReturnType<typeof equalizerAddress>, settings:
   const dormant = lane && !split
   const data = dormant ? { ...s, [eqKey(bus, 'Mode')]: 2 } : s
   const response = (channel: EQLane) => eqCurve(bus, data, frequencies, rate, channel, monitor)
+  const curve = response(lane)
+  const engine = bus === 'audio' ? Math.round(s.audioEqEngine) : 0
+  // Compare the whole path at the selected band, including both dry and
+  // wet. A requested +24 dB on one dial need not mean +24 dB at the output.
+  // The eight extra minimum-phase samples avoid designing another FIR.
+  const minimum = engine >= 2 && !monitor && !dormant
+    ? eqCurve(bus, { ...data, audioEqEngine: 1 }, points.map(p => p.hz), rate, lane)
+    : undefined
   return {
     points,
     frequencies,
-    curve: response(lane),
+    curve,
+    comparison(index: number) {
+      const point = points[index]!
+      if (!minimum || !point.active || point.hz > .49 * rate) return
+      const linear = curve[frequencies.indexOf(point.hz)]!
+      const direct = minimum[index]!
+      if (Math.abs(linear - direct) >= .25) return { hz: point.hz, linear, direct, engine }
+    },
     other: (split || dormant) && !monitor ? response(lane ? 0 : 1) : undefined,
     matches(next: Settings, hz: number, index: EQLane, solo?: EQSolo) {
       return (
@@ -139,7 +156,10 @@ export class Equalizer extends SettingsPanel {
   declare private snapOvertones: boolean
   declare private expanded: boolean
   static override styles = [...super.styles, faceStyle, eqStyle]
-  private readonly memory = new InsertLibrary('EQ', eqFields, () => this.requestUpdate())
+  private readonly memory = new InsertLibrary('EQ', eqFields, () => this.requestUpdate(), {
+    read: readEQCurve,
+    write: patch => writeEQCurve({ ...outputEQDefaults, ...patch }),
+  })
   declare private pairEdits: boolean
   private chain?: Sidechain
   private readonly port = new RackConnection(this)
@@ -828,6 +848,7 @@ export class Equalizer extends SettingsPanel {
       range: [-24, 24, this.mastering ? .04 : .1], exactOnDoubleClick: this.mastering,
     }
     const plot = this.meterOnly ? undefined : this.currentPlot()
+    const comparison = plot?.comparison(this.selected)
     const effectiveQ = Math.min(1.41, Math.max(.35, s[at(`${id}Q`)]))
     return html`<article class="case" aria-label=${this.name} ?data-side=${this.lane === 1} ?data-bypass=${this.bypass}
       @select-point=${(event: CustomEvent<number>) => { this.selected = event.detail }}>
@@ -878,6 +899,12 @@ export class Equalizer extends SettingsPanel {
         </div>
       </section>
       ${this.octave && !this.meterOnly ? this.meter() : nothing}
+      ${comparison ? html`<div class="resolution" role="group" aria-label="Response at band center">
+        <span>At ${comparison.hz} Hz · ${engines[comparison.engine]} ${comparison.linear.toFixed(2)} dB
+          · Minimum ${comparison.direct.toFixed(2)} dB</span>
+        <button type="button" aria-description="Change phase for the entire EQ, including both curves. Undo restores the previous engine."
+          @click=${() => { this.stop(); this.change('Engine', 1) }}>Use minimum phase</button>
+      </div>` : nothing}
       <div class="readout">
         <small role="status" class=${this.monitor || this.bypass ? 'monitoring' : ''}>${status}</small>
         ${this.mastering ? html`<small class="info">${this.playingLane} · ${index} ${filterChoices[shape]![0]}

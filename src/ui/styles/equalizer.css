@@ -321,3 +321,12 @@ section.expanded { --eq-height: clamp(260px, 37vh, 410px); }
   .filter-solo span { grid-column: 1 / -1; }
   .filter-solo button { min-height: 34px; }
 }
+
+.resolution {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 8px;
+  font-variant-numeric: tabular-nums;
+}
