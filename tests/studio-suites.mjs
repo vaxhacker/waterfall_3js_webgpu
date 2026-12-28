@@ -2,6 +2,7 @@ import './parallel.mjs'
 // Run this group in its own Node process so bundled scenes, geometry and
 // module caches are released before the next suite starts.
 import './shared-controls.test.mjs'
+import './release-evidence.test.mjs'
 import './manual-hold.test.mjs'
 import './window-regions.test.mjs'
 import './window-controller.test.mjs'
