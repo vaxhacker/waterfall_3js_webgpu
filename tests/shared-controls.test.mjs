@@ -8,24 +8,56 @@ const { outputFiles } = await build({
     contents: `
       import './src/ui/landscape-controls'
       export const LandscapeControls = elements.get('landscape-controls')
+      import './src/ui/eq-plot'
+      export const EqPlot = elements.get('eq-plot')
       export { observeSize } from './src/ui/observe-size'
       export { videoPreview } from './src/ui/video-preview'
       export { tabIndexFor } from './src/ui/tab-keys'
       export { channelStatus, outputPath } from './src/ui/channel-status'
+      export { peakDb } from './src/ui/visible-meter'
+      export { amplitudeDb } from './src/audio/meter-session'
+      export { busGain } from './src/sim/mixer'
       export { GestureAxis } from './src/ui/gesture-axis'
-      export { defaults } from './src/sim/settings'
+      export { controls, defaults } from './src/sim/settings'
     `,
   },
   bundle: true, write: false, platform: 'node', format: 'esm',
   loader: { '.bin': 'empty', '.webp': 'empty', '.css': 'empty' },
   banner: { js: `
     const elements = new Map(), customElements = { define: (name, element) => elements.set(name, element) }
+    const matchMedia = () => ({ matches: false })
     export const files = new Map()
     const localStorage = { getItem: key => files.get(key) ?? null }
   ` },
 })
-const { observeSize, videoPreview, tabIndexFor, channelStatus, outputPath, GestureAxis, defaults, files, LandscapeControls } =
-  await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
+const {
+  observeSize, videoPreview, tabIndexFor, channelStatus, outputPath, GestureAxis, controls, defaults,
+  files, LandscapeControls, EqPlot, peakDb, amplitudeDb, busGain,
+} = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
+
+test('EQ plot arrows step from the saved hundredths across Classic and Tideglass', () => {
+  const plot = new EqPlot()
+  let gain
+  plot.addEventListener('edit-point', event => { gain = event.detail.gain })
+  function nudge(start, key, shiftKey = false) {
+    gain = undefined
+    plot.points = [{ type: 'peaking', hz: 1000, q: 1, gain: start }]
+    plot.nudge({ key, shiftKey, preventDefault() {}, stopPropagation() {} }, 0)
+    return gain
+  }
+  for (const mastering of [false, true]) {
+    plot.mastering = mastering
+    assert.equal(nudge(.04, 'ArrowUp', true), mastering ? .08 : .14)
+    assert.equal(plot.span, mastering ? 3 : 18)
+    assert.equal(nudge(-.04, 'ArrowDown', true), mastering ? -.08 : -.14)
+    assert.equal(nudge(23.96, 'ArrowDown'), 22.96)
+    assert.equal(plot.span, 24)
+    assert.equal(nudge(23.99, 'ArrowUp', true), 24)
+    assert.equal(nudge(-23.99, 'ArrowDown', true), -24)
+    assert.equal(nudge(.04, 'ArrowLeft'), .04)
+    assert.equal(nudge(.04, 'Home'), 0)
+  }
+})
 
 test('World recalls Waterway app presets without applying a layout or switching on the river', t => {
   t.after(() => files.clear())
@@ -148,6 +180,23 @@ test('tabs wrap, keep modifier shortcuts free and only move vertically in a row 
   assert.equal(tabIndexFor({ key: 'Home' }, 0, 0), undefined)
   for (const modifier of ['ctrlKey', 'metaKey', 'altKey'])
     assert.equal(tabIndexFor({ key: 'ArrowLeft', [modifier]: true }, 2, 4), undefined)
+})
+
+test('a mixer fader mutes at its bottom while the desk meter clips only the reading', () => {
+  for (const key of ['audioMixChoirDry', 'audioMixChoirTapeA', 'audioMixChoirTapeB', 'audioTapeALevel', 'audioTapeBLevel'])
+    assert.deepEqual(controls[key].slice(1), [-60, 6, .1, 'dB'], key)
+  assert.equal(busGain(-60), 0)
+  assert.equal(busGain(-20), .1)
+  assert.equal(busGain(0), 1)
+  for (const db of [-59.9, -20, 0, 6]) {
+    const signal = busGain(db)
+    assert.ok(Math.abs(peakDb(signal) - db) < 1e-9, db)
+    assert.ok(Math.abs(amplitudeDb(signal) - db) < 1e-9, db)
+  }
+  assert.equal(amplitudeDb(0), -Infinity)
+  assert.equal(amplitudeDb(10), 20)
+  assert.equal(peakDb(10), 6)
+  for (const value of [0, .0001, NaN, Infinity]) assert.equal(peakDb(value), -60)
 })
 
 test('a strip reports the first silent stage but distinguishes dry mute from muted sends', () => {

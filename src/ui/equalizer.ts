@@ -36,7 +36,7 @@ import { eqFields, trackName, type TrackId } from '../sim/insert-design'
 import { effectPower } from './device-power'
 import './preset-picker'
 import { readEQZoom } from './third-octave'
-import { bandColors, plotFrequencies, zoomSteps, type PointEdit } from './eq-plot'
+import { bandColors, gainRange, plotFrequencies, zoomSteps, type PointEdit } from './eq-plot'
 import { matchesRecipe } from './preset-picker'
 import eqStyle from './styles/equalizer.css'
 import faceStyle from './styles/eq-face.css'
@@ -852,7 +852,7 @@ export class Equalizer extends SettingsPanel {
       exactOnDoubleClick: this.mastering,
     }
     const gainOptions: DialOptions = {
-      range: [-24, 24, this.mastering ? .04 : .1], exactOnDoubleClick: this.mastering,
+      range: gainRange(this.mastering), exactOnDoubleClick: this.mastering,
     }
     const plot = this.meterOnly ? undefined : this.currentPlot()
     const comparison = plot?.comparison(this.selected)

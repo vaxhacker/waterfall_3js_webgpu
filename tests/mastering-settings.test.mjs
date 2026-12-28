@@ -11,6 +11,7 @@ const { outputFiles } = await build({
       export { laterDefaults } from './src/sim/later-settings'
       export { wasDryMix } from './src/sim/legacy'
       export { combineRoutes, detectorValue } from './src/sim/route-value'
+      export { modulate } from './src/sim/modulation'
       export { shifted } from './src/controls/control-frame'
       export { eqPlan, eqCurve, eqRecipes, outputEQDefaults } from './src/sim/equalizer'
       export { writeEQCurve, readEQCurve } from './src/sim/eq-exchange'
@@ -101,7 +102,9 @@ test('relative EQ routes keep their old travel, including both returns and the i
     if (id !== 'Input') verify(at('Trim'), -24, 6)
     for (const side of ['', 'Side']) for (const band of 'ABCDEFGH') {
       const stem = side + band
-      verify(at(stem + 'Gain'), -18, 18)
+      const gain = at(`${stem}Gain`)
+      assert.deepEqual(m.controls[gain].slice(1), [-24, 24, .01, 'dB'], gain)
+      verify(gain, -18, 18)
       verify(at(stem + 'Type'), 0, 8)
       const legacy = stem === 'C' && id !== 'Master' && id !== 'Input'
       verify(at(stem + 'Q'), legacy ? .2 : .15, legacy ? 12 : 16)
@@ -160,7 +163,16 @@ test('files, patches and share links preserve independent engines, both lanes an
     audioMixFallsBass: 23.96, audioMixFallsMidQ: 20, audioTapeAAir: -24,
     audioEqSideCGain: -2.04, audioEqSideCQ: 0.05,
   }
-  const current = { ...legacy, ...edits }
+  // The same oscillator drives a reversed explicit Side mapping and a
+  // relative Mid route. Restoring must preserve both ranges.
+  const side = 'audioFxChantEqSideCGain', mid = 'audioMixChantMid'
+  const range = { min: -24, max: 24, scale: 1, curve: 1 }
+  const current = {
+    ...legacy, ...edits, audioFxChantEqMode: 1, [side]: -3, [mid]: 0,
+    shapeA: 'Square', depthA: 100, envelopeA: false,
+    routes: { [side]: 1, [mid]: 1 }, routeAmounts: { [side]: { 1: -1 } },
+    routeRanges: { [side]: { 1: range } },
+  }
   const text = m.sceneJSON(current, camera, sim, 0)
   const hash = new URL(await m.shareURL(text, 'https://example.org/')).hash
   const patch = JSON.parse(JSON.stringify(m.presetPatch(0, current)))
@@ -170,11 +182,32 @@ test('files, patches and share links preserve independent engines, both lanes an
     m.validateSettings(m.restorePatch(0, patch, assert.fail)),
   ]) {
     for (const [key, value] of Object.entries(edits)) assert.equal(restored[key], value, key)
+    assert.deepEqual(restored.routeRanges[side][1], range)
+    for (const phaseA of [0, 180]) {
+      const live = m.modulate({ ...restored, phaseA }, 0)
+      assert.equal(live[side], phaseA ? 24 : -24)
+      assert.equal(live[mid], phaseA ? -18 : 18)
+    }
     const book = m.equalizerAddress('audio', 'TapeB')
     assert.deepEqual(book.snapshot(restored).data, recipes['Tideglass · Hollow rock'])
   }
   for (const [key, bad] of [['audioEqEngine', 5], ['audioFxTapeAEqOversample', 2], ['audioMixFallsBass', 25]]) {
     assert.throws(() => m.validateSettings({ ...current, [key]: bad }), key)
+  }
+  for (const outside of [{ min: -24.01 }, { max: 24.01 }]) {
+    const routeRanges = { [side]: { 1: { ...range, ...outside } } }
+    assert.throws(() => m.validateSettings({ ...current, routeRanges }), /Invalid mapping range/)
+  }
+})
+
+test('Classic and minimum-phase bells keep the mapped gain and apply trim only to the wet signal', () => {
+  for (const audioEqEngine of [0, 1]) for (const audioEqCGain of [-24, 24]) {
+    const s = { ...m.outputEQDefaults, audioEqEngine, audioEqCGain, audioEqCHz: 1000, audioEqTrim: -6 }
+    const center = patch => m.eqCurve('audio', { ...s, ...patch }, [1000])[0]
+    assert.equal(m.eqPlan('audio', s).lanes[0].filters[0].gain, audioEqCGain)
+    assert.ok(Math.abs(center({}) - (audioEqCGain - 6)) < 1e-6)
+    assert.equal(center({ audioEqBypass: 1 }), 0)
+    assert.equal(center({ audioEqMix: 0 }), 0)
   }
 })
 

@@ -35,6 +35,10 @@ export const bands = [
 type Band = (typeof bands)[number]
 type Filter = (typeof filterChoices)[number][1]
 export const bandFields = ['Hz', 'Gain', 'Q', 'Type', 'On'] as const
+// Stored values and explicit mappings share this range, including old strip
+// aliases. Hundredths represent both Classic tenths and Tideglass 0.04 dB steps.
+// Relative routes keep their original travel in route-value.ts.
+export const eqBandGain = [-24, 24, 0.01, 'dB'] as const
 type BandField = `${'' | 'Side'}${Band['id']}${(typeof bandFields)[number]}`
 export type EQField =
   'Mix' | 'Trim' | 'LowCut' | 'HighCut' | 'Scale' | 'Width' | 'Mode' | 'Bypass' | 'Adaptive' | 'Engine' | 'Oversample' | BandField
@@ -110,8 +114,7 @@ function schema<B extends EQBus>(bus: B) {
       add(
         `${key}Gain`,
         0,
-        // A hundredth preserves old tenths as well as 0.04 dB mastering steps.
-        [title + ' gain', -24, 24, 0.01, 'dB'],
+        [title + ' gain', ...eqBandGain],
         'Boost or cut a bell or shelf. Other shapes keep this value for later.',
       )
       add(
