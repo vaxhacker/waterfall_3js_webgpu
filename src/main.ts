@@ -2301,6 +2301,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     })
     this.addEventListener('prepare-zones', (e) => this.lab.prepareZones((e as CustomEvent<string>).detail))
     this.addEventListener('prepare-rocks', () => this.lab.prepareRocks())
+    this.addEventListener('prepare-spheres', () => this.lab.prepareSpheres())
     this.addEventListener('prepare-surges', (e) => this.lab.prepareSurges((e as CustomEvent<Partial<Settings>>).detail))
     this.addEventListener('prepare-fire', () => this.lab.prepareFire())
     this.pictures.start(this.lab.drawPicture, this.lab.canDrawPicture)
@@ -2677,6 +2678,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.foreground = id
     if (id === 'videorack') this.lab.prepareZones('rackWire')
     if (id === 'flood' || id === 'headworks') this.lab.prepareFlood()
+    if (id === 'spheres') this.lab.prepareSpheres()
     if (id === 'openwide') this.lab.prepareBuildings()
     this.requestUpdate()
     await this.updateComplete

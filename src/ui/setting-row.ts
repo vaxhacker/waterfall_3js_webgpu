@@ -32,6 +32,7 @@ export function moved(a: Settings, b: Settings, field: Field) {
  *
  * @fires everything the control does: tune, map-lfo, route-amount, pin-setting
  * @fires edit-tags, reset-setting the field
+ * @fires prepare-spheres when the count control appears
  * @fires pick-tag a tag shown under the control
  * @fires open-section and the open events of control-path
  */
@@ -82,6 +83,10 @@ export class SettingRow extends SettingsPanel {
     if (this.hasUpdated && changed.size === 1 && before && !moved(before, this.settings, this.field)
       && this.writtenFor(before)[this.field] === this.writtenDials[this.field]) return false
     return super.shouldUpdate(changed)
+  }
+  protected override updated(changed: PropertyValues<this>) {
+    super.updated(changed)
+    if (changed.has('field') && this.field === 'orbCount') emit(this, 'prepare-spheres', undefined)
   }
   // The row draws its own marks, so it does not ask for the view's.
   protected override findMarks() {
