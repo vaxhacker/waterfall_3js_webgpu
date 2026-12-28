@@ -1,6 +1,8 @@
 # Draw echoes on Return A
 
-Start with a short sound such as a bell or a snare. On its channel, raise **A Echo** to about −18 dB. Select **Return A → Echo** and choose **Skipping stones**. If Echo is off, turn it on to hear the four splashes. The preset keeps the bypass switch, tempo, sends, return fader, other processors and Stereo settings intact. The original sound still follows the source’s Dry fader.
+In **Mixer → Return A → Echo**, choose **Skipping stones**, turn on Echo and enable sound. Press **Ping return** to hear four splashes. At 120 BPM the first one arrives after 375 ms. You can do this with every channel send closed.
+
+Now try a bell or a snare. On its channel, raise **A Echo** to about −18 dB. The original sound follows the source’s Dry fader. The preset keeps the bypass switch, tempo, sends, return fader, other processors and Stereo settings intact.
 
 **Echo mode** chooses Stereo or Multitap. Both banks travel with the scene. Old scenes open in Stereo with their existing timing, filtering and feedback. Switching modes keeps edits in both banks. A preset immediately recalls just its own bank and selects that mode.
 
