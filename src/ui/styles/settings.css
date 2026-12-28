@@ -115,6 +115,34 @@ small {
   font-size:var(--ui-detail);
   gap:5px;
 }
+.rhythm-choice {
+  container: rhythm / inline-size;
+  align-self: start;
+  font: 600 12px/1.25 system-ui, sans-serif;
+  text-align: center;
+  --choice-on: #112326;
+  --choice-off: #dae6e0;
+  --choice-hover: #fff;
+  --choice-paper: var(--ring, #9bdec9);
+  --choice-size: 11px;
+  --choice-height: 42px;
+  --picture-height: 20px;
+  --choice-corner: 5px;
+  --choice-lead: 0px;
+  --choice-gap: 2px;
+}
+.rhythm-choice picture-choice { background: #0a1a1dd9; border-radius: 6px; padding: 2px; }
+.rhythm-choice parameter-routes { justify-self: center; max-width: 100%; }
+@container rhythm (width < 243px) {
+  .rhythm-choice[data-choices='5'] picture-choice { --choice-tracks: repeat(3,minmax(0,1fr)); }
+}
+@container rhythm (width < 150px) {
+  .rhythm-choice picture-choice { --choice-size: 10px; }
+  .rhythm-choice[data-choices='5'] picture-choice { --choice-tracks: repeat(2,minmax(0,1fr)); }
+}
+@container rhythm (width < 108px) {
+  .rhythm-choice picture-choice { --choice-tracks: minmax(0,1fr); }
+}
 .device-choice .sketched {
   width: 100%;
   min-width: 0;

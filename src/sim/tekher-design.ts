@@ -33,7 +33,7 @@ export const tekher = defineDials({
   audioTekherDecay: [312, 'Body decay', 40, 640, 1, 'ms',
     'Length of a bass impact. Accents ring for less time. Fast repeats shorten the earlier strikes.'],
   audioTekherFeedback: [38, 'Delay feedback', 0, returnLimit, 1, '%',
-    'Cross the delayed sound between ears every three 32nd notes. Each pass loses bass and treble. Cut feedback sets this to zero.'],
+    'Cross the delayed sound between ears every three ticks. Eight ticks make one beat. Each pass loses bass and treble. Cut feedback sets this to zero.'],
 })
 
 export type TekherDesign = typeof tekher.defaults
