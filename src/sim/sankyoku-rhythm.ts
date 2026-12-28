@@ -72,6 +72,9 @@ export function sankyokuPattern(s: Sankyoku, id: Player, cycle: number) {
   const seed = Math.round(s.audioSankyokuSeed) + stream[id]
   for (let i = 0; i < count; i++) {
     const unit = ((100 * i + offset) % period + period) % period
+    // unit counts hundredths of a pulse in a cycle of 100 × count. Divide unit ×
+    // steps by that period. The quotient gives the sixteenth and remainder/period
+    // locates the attack within it.
     const beat = unit * steps
     const hit = struck(i, notes, count)
     const accent = hit && struck(Math.floor(i * notes / count), accents, notes)
@@ -94,6 +97,9 @@ export const sounds = ({ mark }: Pulse) => mark === 'note' || mark === 'accent'
 // The deck passes the already-swung start time. Interpolate to the *next*
 // swung start, stretching and compressing alternate sixteenths in pairs.
 export function pulseTime(p: Pulse, at: number, span: number, distance: number) {
+  // The delay can spend at most 70% of the time left in this step, 19% of the mean
+  // pulse spacing, or 25 ms, whichever is shortest. Even full delay at 90 ms in a
+  // 100 ms span leaves at least 3 ms before the next step.
   const remaining = span * (1 - p.fraction)
   return at + span * p.fraction + p.delay * Math.min(0.025, 0.7 * remaining, 0.19 * distance)
 }
