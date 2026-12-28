@@ -126,6 +126,47 @@ test('looking around leaves an outlying preset in place and immersion follows th
   assert.equal(rig.camera.fov, 150)
 })
 
+test('right stick pitches the pilot independently of D-pad zoom and supports inversion', () => {
+  const p = new PilotControls()
+  p.lag = 0
+  const pad = { connected:true, id:'Test', index:0, mapping:'standard', axes:[0,0,0,0],
+    buttons:Array.from({ length:17 }, () => ({ value:0 })) }
+  const read = () => p.read(.1, [pad], .16, () => {})
+  read()
+  pad.axes[3] = -1
+  assert.equal(read().tilt, 1)
+  pad.axes[3] = 1
+  assert.equal(read().tilt, -1)
+  p.inverted = true
+  assert.equal(read().tilt, 1)
+  pad.axes[3] = 0
+  pad.buttons[12].value = 1
+  assert.equal(read().zoom, 1)
+  assert.equal(read().tilt, 0)
+})
+
+test('a DualSense without a standard mapping pitches with its right stick until reassigned', () => {
+  const p = new PilotControls()
+  p.lag = 0
+  const pad = { connected:true, id:'DualSense', index:0, mapping:'', axes:[0,0,0,-1,-1,0], buttons:[] }
+  const read = () => p.read(.1, [pad], .16, () => {})
+  read()
+  pad.axes[5] = 1
+  assert.equal(read().tilt, -1)
+  p.learn('Climb')
+  pad.axes[5] = 0
+  read()
+  pad.axes[5] = 1
+  read()
+  assert.equal(p.source('Climb'), 'raw:a5+')
+  pad.axes[5] = 0
+  read()
+  pad.axes[5] = 1
+  const moved = read()
+  assert.equal(moved.lift, 1)
+  assert.equal(moved.tilt, 0)
+})
+
 test('precision keeps Record in the pilot and switching to controls fires once per key press', () => {
   const pad = new PilotControls()
   const fired = []
