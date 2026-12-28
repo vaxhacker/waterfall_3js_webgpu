@@ -20,6 +20,7 @@ import { cpuPlan, distribute, gpuLanes, nativePlan, redwoodLanes, runJobs, testP
 const studies = [
   'spectra-meters-device', // Muted Chrome, with optional review pictures.
   'audio-rack-stress', 'audio-slider-travel', 'vintage-controls',
+  'bells-master', 'dial-response', 'insert-response',
   ...(existsSync('src/audio/mastering.ts') ? ['mastering-delivery', 'mastering-rates'] : []),
   'audio-layout', 'check-link-release', 'dive-coverage', 'fader-study', 'field-delivery', 'field-desk-live', 'frame-cpu', 'gallery-native', 'loupe-gpu',
   'orrery-performance', 'performance-study', 'render-pairs', 'render-stress', 'rock-rebuilds', 'routing-matrix', 'scene-clipping', 'scene-performance',
