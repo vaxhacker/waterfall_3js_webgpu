@@ -1,0 +1,374 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Apps · WaterfallSim interaction review</title>
+<style>
+* {box-sizing:border-box}
+body{background:#09161c;color:#eaf1ee;margin:0;font:15px/1.54 system-ui,sans-serif;--aqua:#77efce;--quiet:#a9bfc5;--hair:#294148;color-scheme:dark}
+main{max-width:1180px;margin:auto;padding:26px 5% 80px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:15px 0 30px;color:var(--quiet);font-size:12px;letter-spacing:.08em;text-transform:uppercase}
+header strong{color:var(--aqua)}
+h1,h2,h3,p{margin:0}
+h1,h2{font-weight:550;line-height:1.1;letter-spacing:-.038em;text-wrap:balance}
+h1{font-size:clamp(32px,5.4vw,64px);max-width:830px}
+h2{font-size:clamp(25px,3.2vw,38px)}
+p{margin:12px 0 21px;max-width:72ch;color:var(--quiet);text-wrap:pretty}
+small,figcaption,.hint{color:var(--quiet);font-size:13px}
+.eyebrow{color:var(--aqua);font:650 12px/1.4 ui-monospace,monospace;letter-spacing:.06em;margin-bottom:12px;text-transform:uppercase}
+section{border-top:1px solid var(--hair);padding:35px 0;margin-top:20px}
+.demo{background:#10252d;display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:24px;padding:24px clamp(18px,4vw,48px);border-radius:18px}
+.sample{display:flex;flex-direction:column;align-items:center;gap:10px}
+.tools{display:grid;gap:8px}
+.tools label{display:flex;align-items:center;gap:9px;cursor:pointer}
+input{accent-color:var(--aqua);margin:0;height:17px;width:17px}
+input[type=range]{width:100%;max-width:245px;cursor:pointer}
+output{font-variant-numeric:tabular-nums;color:var(--aqua)}
+button{color:inherit;cursor:pointer;background:transparent;border:1px solid #50656c;border-radius:7px;font:inherit;padding:6px 12px}
+button:hover,button[aria-pressed=true]{background:#22444b;border-color:var(--aqua);color:#adffe7}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid #77efce;outline-offset:3px}
+.controls{display:flex;flex-wrap:wrap;gap:6px;margin:15px 0}
+.controls button{font-size:13px}
+.mini{width:min(100%,var(--width,202px));background:#0b181e;border:1px solid #32454a;padding:10px;border-radius:12px;font:13px/1.25 Arial,sans-serif;letter-spacing:.005em}
+.mini h3{margin:0 0 4px;padding:3px 8px;font-size:14px;color:#c4bdff;background:#c4bdff25;border-radius:6px}
+.line{display:flex;align-items:center;gap:7px;padding:0 6px;border-radius:6px;min-height:30px;color:#e9f2f4}
+.line svg{width:20px;height:20px;color:#c4bdff;flex:none;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.7}
+.demo .line[role=option]{cursor:default;font-weight:670}
+.line:is(:hover,:focus-visible){background:#ffffff1c}
+.line:focus-visible{outline:1px solid #baedff}
+.line.active svg{color:#75f4cf}
+.line.active .star{color:#afc9d1;font-size:16px}
+.line em{margin-left:auto}
+.line i{flex:none;margin-right:2px;width:8px;height:7px;color:currentColor;border:1px solid;border-top-width:2px;box-shadow:2px -2px currentColor}
+.line mark{background:none;width:23px;flex:none;display:grid;gap:2px}
+.line mark:before,.line mark:after{content:'';height:3px;background:linear-gradient(90deg,#72f8cc var(--extent,79%),#ffffff30 0);mask:repeating-linear-gradient(to right,black 0 3px,transparent 3px 4px)}
+.line mark:after{--extent:48%}
+.demo:has(#muted:checked) .line mark,.demo:has(#closed:checked) .line i{display:none}
+.demo:has(#muted:checked) .line.active{font-weight:400}
+.demo:has(#muted:checked) .line.active svg{color:#c4bdff}
+.demo:has(#still:checked) .name > span{animation:none!important}
+.demo:has(#still:checked) .line mark{visibility:hidden}
+@media(prefers-reduced-motion:reduce),(forced-colors:active){.line mark{visibility:hidden}}
+[hidden]{display:none!important}
+/* Only the text travels. The icon, meter, window marker and buttons stay put. */
+.name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.name > span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  /* The search field owns keyboard focus. Give the pointer priority when
+     it is over a different row. A preview alone never starts a scroll. */
+  :is([role=option]:is(:hover, :focus-visible), .app:is(:hover, :focus-visible),
+      #launcher:focus-within .directory:not(:has(.entry:hover)) [aria-selected=true]) > .name {
+    container-type: inline-size;
+    > span {
+      animation: read-name 3.6s .55s cubic-bezier(.35, 0, .65, 1);
+      /* Soften the cut edge while moving. If the title fits, both fades
+         sit outside the text, even on a title that fits exactly. */
+      mask: linear-gradient(90deg, transparent, black 7px, black calc(100% - 7px), transparent) -7px 0 no-repeat;
+      mask-size: calc(100cqi + 14px - min(7px, 100% - 100cqi)) 100%;
+    }
+  }
+  /* One pass, a pause to read the end, then back to the ellipsis.
+     Fit the track to at least its box so shorter titles stay still. */
+  @keyframes read-name {
+    0%, 100% { min-width: max-content; transform: translateX(0); }
+    39%, 61% {
+      min-width: max-content;
+      transform: translateX(min(0px, 100cqi - 100%));
+      mask-position: calc(100% + 7px) 0;
+    }
+  }
+}
+
+.gallery,.compare,.pair{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+figure{margin:0;min-width:0}
+figcaption{margin:0 0 9px;display:flex;gap:12px;align-items:center;justify-content:space-between}
+a{color:var(--aqua)}
+img{display:block;max-width:100%;height:auto;margin:auto}
+figure a{display:block;background:#11242c;border:1px solid var(--hair);border-radius:10px;overflow:hidden}
+.gallery figure a{height:clamp(240px,32vw,440px);padding:10px}
+.gallery img{height:100%;width:100%;object-fit:contain}
+.pair{margin:23px 0}
+.pair a{padding:12px}
+.smallshots{display:flex;gap:14px;flex-wrap:wrap;align-items:start;margin:30px 0}
+.smallshots figure{flex:1 1 158px}
+.smallshots img{border-radius:4px}
+table{width:100%;border-collapse:collapse;text-align:left;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{border-bottom:1px solid var(--hair);padding:14px 12px;vertical-align:top}
+th{font-weight:550;color:var(--aqua)}
+td{color:#c2d2d3}
+td:first-child{color:#ecf4f6;min-width:112px}
+.scroll{overflow-x:auto}
+details{padding:18px 0;border-top:1px solid var(--hair)}
+summary{cursor:pointer;font-size:18px}
+footer{color:var(--quiet);font-size:13px;border-top:1px solid var(--hair);padding-top:20px}
+@media(max-width:690px){.demo,.gallery,.compare{grid-template-columns:1fr}.demo{padding:16px}.tools{justify-items:start}.pair{gap:8px}.pair a{padding:0}th,td{padding:10px 6px}.gallery figure a{height:auto}.smallshots{display:grid;grid-template-columns:1fr 1fr}header{font-size:10px}}
+</style>
+<main>
+<header><strong>WaterfallSim / Apps</strong><span>Interaction review · 28 Dec 2026</span></header>
+<h1>Read the whole name without losing your place.</h1>
+<p>Hover over Divine Moment of Truth or focus it with Tab. The name stays on one line. The stereo meter, window marker and star keep their positions as the ending comes into view.</p>
+<div class="demo">
+<div class="sample">
+<div class="mini">
+<h3>Voices &amp; drones</h3>
+<div class="line"><svg viewBox="0 0 24 24"><path d="M2 17V9h5v8m0-9V5h5v12m0-6h5v6m0-11h4v11M3 20h7m3 0h8M9 5V2m10 4V4"/></svg>2815</div>
+<div class="line active" tabindex="0" role="option" aria-label="Divine Moment of Truth"><svg viewBox="0 0 24 24"><path d="M2 13c5-21 4 21 10 0s6 21 10 0M3 6h3m12 12h3"/></svg><span class="name"><span>Divine Moment of Truth</span></span><mark aria-hidden="true"></mark><i aria-hidden="true"></i><span class="star" aria-hidden="true">☆</span></div>
+<div class="line"><svg viewBox="0 0 24 24"><path d="M2 6h20v12H2zM5 9h8v6H5zM16 10h3M16 14h3"/></svg>WF-2080</div>
+</div>
+<small>Interactive mockup · example levels</small>
+</div>
+<div class="tools">
+<label for="width">Row width <output id="value">200 px</output></label>
+<input id="width" type="range" min="150" max="325" value="200">
+<label><input type="checkbox" id="muted">Mute source</label>
+<label><input type="checkbox" id="closed">Close app window</label>
+<label><input type="checkbox" id="still">Reduce motion</label>
+<small>After 550 ms, reveal the ending, hold it for about 800 ms and return. Move away to reset. System reduced motion takes precedence.</small>
+</div>
+</div>
+<div class="smallshots">
+<figure><figcaption>Original</figcaption><img src="before-names.jpg" alt="The previous title wraps"></figure>
+<figure><figcaption>At rest</figcaption><img src="after-rest.jpg" alt="Truncated title before movement"></figure>
+<figure><figcaption>Scrolling</figcaption><img src="after-mid.jpg" alt="Title partway through its pass"></figure>
+<figure><figcaption>Last word</figcaption><img src="after-end.jpg" alt="Last word of title beside meter"></figure>
+</div>
+<details><summary>Desktop menu at 1440 × 900</summary><p>Open either capture at its original size. The same source and window are enabled in both.</p><div class="compare">
+<figure><figcaption>Before</figcaption><a href="before-menu.jpg"><img src="before-menu.jpg" alt="Desktop Apps menu before"></a></figure>
+<figure><figcaption>After</figcaption><a href="after-menu.jpg"><img src="after-menu.jpg" alt="Desktop Apps menu after"></a></figure>
+</div></details>
+<details><summary>Touch at 320 × 680</summary><p>Keep a large favorite target and the ordinary single tap to launch. Touch has no hover preview, so the list gives the title more width.</p><div class="pair">
+<figure><figcaption>Before</figcaption><a href="before-touch.jpg"><img src="before-touch.jpg" alt="Touch menu before"></a></figure>
+<figure><figcaption>After</figcaption><a href="after-touch.jpg"><img src="after-touch.jpg" alt="Touch menu after"></a></figure>
+</div></details>
+<section>
+<div class="eyebrow">Preview layout</div>
+<h2>Keep the controls beside the picture.</h2>
+<p id="description"></p>
+<div class="controls" id="apps"></div>
+<div class="controls" id="screens"><button type="button" data-width="1440" aria-pressed="true">1440 × 900</button><button type="button" data-width="820" aria-pressed="false">820 × 560</button></div>
+<div class="gallery">
+<figure><figcaption>Before <span id="old"></span></figcaption><a id="old-photo"><img alt="Original app preview"></a></figure>
+<figure><figcaption>After <span id="new"></span></figcaption><a id="new-photo"><img alt="Updated app preview"></a></figure>
+</div>
+<p class="hint">Sizes show the scaled face in CSS pixels. Open either picture for its original capture. Live GPU surfaces may appear blank in this layout test.</p>
+</section>
+<section>
+<div class="eyebrow">UX review</div>
+<h2>What happens along the way</h2>
+<div class="scroll"><table><thead><tr><th>Journey</th><th>Result</th></tr></thead><tbody><tr><td>Scan the list</td><td>Names fit on one line. The gap before motion lets the pointer cross several rows without a trail of moving titles. Each title moves only as far as needed to show the end.</td></tr>
+<tr><td>Listen while browsing</td><td>A silent stereo test verified separate levels and mute behavior. The 23 px bar shows the source’s dry left and right levels. The app title uses the space left after the meter, open indicator and favorite button. Muting the source gives that space back to the name.</td></tr>
+<tr><td>Read a name</td><td>Leave the pointer on the row for one pass. Move away to reset. Short names stay put. The preview caption and accessible name keep the full text.</td></tr>
+<tr><td>Find and launch</td><td>The search box keeps keyboard focus. A single arrow step or a search with one result requests the preview on the next frame. Holding an arrow key or moving the pointer retains the 135 ms delay. Use Enter to launch.</td></tr>
+<tr><td>Star and return</td><td>The star remains a separate target. The favorite state and the selected app stay independent of the animation.</td></tr>
+<tr><td>Reduce motion</td><td>The system preference stops the scroll and hides the moving meter while keeping its space. The menu keeps its single-line layout, and search still matches the entire title.</td></tr>
+<tr><td>Use a phone</td><td>A tap opens the app immediately. There is no automatic scroll on touch. Narrow screens use fewer columns to leave room for a meter and a full-size favorite button.</td></tr>
+<tr><td>Resize and zoom</td><td>Checked 23 mouse and nine touch viewport sizes. At 3× pinch zoom on a 1280 × 900 desktop, the directory used to collapse to 4 px. It now uses 385 px. The folder tree and preview return at normal zoom. The illustrated picker kept a 230 px preview at 3× on a 768 px screen.</td></tr>
+<tr><td>Read captions</td><td>With Folders visible at 1440 × 900, 15 apps needed more space for the story and keywords. Reserving room for a second line eliminated those overflows. Tall captions leave slightly less space for the picture.</td></tr>
+<tr><td>Check extreme names</td><td>A label of 28 wide letters used to spill through the top of a macro look sample. Plain, printed, engraved and tape samples now fit within the frame. Text samples use up to two lines and an ellipsis.</td></tr>
+<tr><td>Check previews</td><td>The survey mounted all 117 apps at 1440 × 900 and 820 × 560. All six previews above have checks for the placement of their internal controls.</td></tr></tbody></table></div>
+</section>
+<section>
+<div class="eyebrow">Menu performance</div>
+<h2>How long each action took</h2>
+<p>Median of 22 warm runs per version in muted headless Chrome with a placeholder preview. Each run opens a menu with 117 apps, navigates, filters, clears and closes the menu. The timer includes JavaScript and forced layout. It excludes painting, preview construction, GPU work and live sound. Desktop uses 1420 × 810. Touch uses a 390 × 844 emulated viewport.</p>
+<div class="scroll"><table><thead><tr><th>Action</th><th>1.20</th><th>With #645</th><th>With these changes</th></tr></thead><tbody><tr><td>Desktop · reopen</td><td>27.30 ms</td><td>20.15 ms</td><td>20.50 ms</td></tr>
+<tr><td>Desktop · down one row</td><td>8.05 ms</td><td>5.80 ms</td><td>7.55 ms</td></tr>
+<tr><td>Desktop · across a column</td><td>7.60 ms</td><td>7.45 ms</td><td>7.15 ms</td></tr>
+<tr><td>Desktop · search one letter</td><td>10.90 ms</td><td>10.50 ms</td><td>11.05 ms</td></tr>
+<tr><td>Desktop · narrow to one match</td><td>2.55 ms</td><td>2.50 ms</td><td>3.00 ms</td></tr>
+<tr><td>Desktop · clear search</td><td>21.80 ms</td><td>15.75 ms</td><td>14.95 ms</td></tr>
+<tr><td>Desktop · check 60 unrelated updates</td><td>3.30 ms</td><td>3.50 ms</td><td>1.90 ms</td></tr>
+<tr><td>Touch · reopen</td><td>21.25 ms</td><td>12.45 ms</td><td>14.85 ms</td></tr>
+<tr><td>Touch · clear search</td><td>15.35 ms</td><td>10.10 ms</td><td>11.10 ms</td></tr>
+<tr><td>Row templates per down arrow</td><td>117</td><td>1</td><td>1</td></tr>
+<tr><td>Preset reads per cycle</td><td>104</td><td>7</td><td>7</td></tr></tbody></table></div>
+<p>The middle column isolates the directory and preset caching from PR #645 on the same 1.20 base. The last column adds the label, preview timing and status changes. Small differences vary between runs. The 135 ms preview delay is separate from these measurements. The cached menu accounts for most of the improvement in reopening. Checking 60 live changes got faster. Compared with the cache alone, the new design took longer to step down a row and to reopen on touch. A unique search result gets its picture sooner despite a slightly longer layout.</p>
+</section>
+<footer>Local review · WaterfallSim 1.20 and the proposed Apps changes · The toolbar fixture uses the actual components. The scene renderer and physical audio were off. Meter levels in the captures are examples.</footer>
+</main>
+<script>
+const q=id=>document.getElementById(id)
+const panel=document.querySelector('.mini')
+const update=()=>{panel.style.setProperty('--width',Number(q('width').value)+22+'px');q('value').textContent=q('width').value+' px'}
+q('width').oninput=update;update()
+const layouts={
+  "before": [
+    {
+      "id": "oldgrowth",
+      "w": 1440,
+      "box": [949, 308, 410, 454]
+    },
+    {
+      "id": "pelt",
+      "w": 1440,
+      "box": [1041, 308, 225, 454]
+    },
+    {
+      "id": "openwide",
+      "w": 1440,
+      "box": [1030, 308, 247, 454]
+    },
+    {
+      "id": "dryft",
+      "w": 1440,
+      "box": [897, 308, 512, 454]
+    },
+    {
+      "id": "stacks",
+      "w": 1440,
+      "box": [888, 308, 531, 406]
+    },
+    {
+      "id": "encascada",
+      "w": 1440,
+      "box": [888, 308, 531, 377]
+    },
+    {
+      "id": "oldgrowth",
+      "w": 820,
+      "box": [571, 415, 114, 123]
+    },
+    {
+      "id": "pelt",
+      "w": 820,
+      "box": [595, 415, 65, 123]
+    },
+    {
+      "id": "openwide",
+      "w": 820,
+      "box": [594, 415, 67, 123]
+    },
+    {
+      "id": "dryft",
+      "w": 820,
+      "box": [559, 415, 139, 123]
+    },
+    {
+      "id": "stacks",
+      "w": 820,
+      "box": [547, 415, 161, 123]
+    },
+    {
+      "id": "encascada",
+      "w": 820,
+      "box": [541, 415, 173, 123]
+    }
+  ],
+  "after": [
+    {
+      "id": "oldgrowth",
+      "w": 1440,
+      "box": [898, 346, 510, 416]
+    },
+    {
+      "id": "pelt",
+      "w": 1440,
+      "box": [900, 346, 507, 416]
+    },
+    {
+      "id": "openwide",
+      "w": 1440,
+      "box": [888, 346, 531, 377]
+    },
+    {
+      "id": "dryft",
+      "w": 1440,
+      "box": [888, 346, 531, 294]
+    },
+    {
+      "id": "stacks",
+      "w": 1440,
+      "box": [888, 346, 531, 290]
+    },
+    {
+      "id": "encascada",
+      "w": 1440,
+      "box": [888, 346, 531, 315]
+    },
+    {
+      "id": "oldgrowth",
+      "w": 820,
+      "box": [541, 415, 175, 123]
+    },
+    {
+      "id": "pelt",
+      "w": 820,
+      "box": [523, 415, 209, 123]
+    },
+    {
+      "id": "openwide",
+      "w": 820,
+      "box": [528, 415, 199, 123]
+    },
+    {
+      "id": "dryft",
+      "w": 820,
+      "box": [517, 415, 222, 123]
+    },
+    {
+      "id": "stacks",
+      "w": 820,
+      "box": [515, 415, 225, 123]
+    },
+    {
+      "id": "encascada",
+      "w": 820,
+      "box": [524, 415, 208, 123]
+    }
+  ]
+}
+const labels={
+  "oldgrowth": [
+    "OLD GROWTH",
+    "At the old width the tree and its controls split onto separate rows. The preview now lays out the full window first, then fits the tree, height markings and controls into the available space."
+  ],
+  "pelt": [
+    "MOSS",
+    "The stone selectors used to form two rows below the dial. The full window places seven stones on each side."
+  ],
+  "openwide": [
+    "OPEN WIDE",
+    "The cabinets used to drop beneath the patient. Both sides now stay level with the central picture."
+  ],
+  "dryft": [
+    "DRYFT",
+    "The eight channels could break into two rows as the preview settled. They now stay together in one row below the display."
+  ],
+  "encascada": [
+    "Encascada",
+    "The preview now includes Browse beside the index. It prepares the opening chapters and keeps the full article count. Opening the book still loads every chapter."
+  ],
+  "stacks": [
+    "Stacks",
+    "The preview now uses the desktop layout with its column of falls names. When surges are enabled, that layout has room for all nine bars. This scene starts with surges off."
+  ]
+}
+let active='oldgrowth',sz=1440
+function show(){
+ q('description').textContent=labels[active][1]
+ for(const button of q('apps').children)button.setAttribute('aria-pressed',button.dataset.id===active)
+ for(const button of q('screens').children)button.setAttribute('aria-pressed',button.dataset.width==sz)
+ for(const [side,type] of [['old','before'],['new','after']]){
+  const data=layouts[type].find(s=>s.id===active&&s.w===sz)
+  const a=q(side+'-photo')
+  a.href=type+'-'+sz+'-'+active+'.jpg'
+  a.firstElementChild.src=a.href
+  a.firstElementChild.alt=labels[active][0]+' '+type
+  q(side).textContent=data.box[2]+' × '+data.box[3]
+ }
+}
+for(const [id,[title]] of Object.entries(labels)){const btn=document.createElement('button');btn.textContent=title;btn.dataset.id=id;btn.onclick=()=>{active=id;show()};q('apps').append(btn)}
+for(const button of q('screens').children)button.onclick=()=>{sz=Number(button.dataset.width);show()}
+show()
+</script>
+</html>
