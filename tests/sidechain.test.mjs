@@ -1520,3 +1520,25 @@ test('undo coalesces one gesture, preserves other sliders and LFOs and detects a
   assert.match(history.notice, /Kept 1 later edit/)
   assert.deepEqual(resetSetting(s, later, 'spray').chainFollowers, undo.chainFollowers)
 })
+
+test('a source change clears only its calibrated percentages and Undo restores the original lane and span', () => {
+  const endpoints = { min: 0, max: 200, scale: 1, curve: 1 }
+  const wind = { ...endpoints, sourceMin: 40, sourceMax: 42 }
+  const base = { ...followed(), routeAmounts: { spray: { 16: 1 } }, routeRanges: { spray: { 16: wind } } }
+  const detached = { ...base, ...setConnection(base, 'spray', 16, false) }
+  assert.deepEqual(newConnection(detached, 'spray', 8).range, wind)
+  assert.deepEqual(newConnection(base, 'spray', 8).range, wind)
+  const history = new InputHistory()
+  const patch = editRoute(base, { bit: 16, ...newConnection(base, 'spray', 7) })
+  history.remember('Rain level', base, patch)
+  const rain = { ...base, ...patch }
+  assert.deepEqual(rain.routeRanges.spray[16], endpoints)
+  assert.deepEqual(rain.chainFollowers, base.chainFollowers)
+  assert.deepEqual(rain.routeAmounts, base.routeAmounts)
+  for (const level of [.05, .10, .15, .70, .75, .80]) close(modulate({ ...rain }, 0, level).spray, 200 * level)
+  const undo = { ...rain, ...history.restore(rain, false) }
+  assert.equal(undo.chainLanes.spray, 8)
+  assert.deepEqual(undo.routeRanges.spray[16], wind)
+  assert.deepEqual(newConnection({ ...base, chainLanes: {} }, 'spray', 0).range, wind)
+  assert.deepEqual(newConnection(base, 'spray', 0).range, endpoints)
+})

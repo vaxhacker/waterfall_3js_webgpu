@@ -53,7 +53,7 @@ Each dial has room for one sidechain and four LFOs. If you map over another side
 
 **Shape one slider.** Open its **SC** panel or expand its row in **Matrix**. Turn on **Follower**. The dashed line shows the source and the solid line shows what reaches the mapping. **Attack** slows a rise, **Hold** waits before a fall and **Release** eases the fall. Set them in milliseconds by dragging or typing. Turning the follower off keeps your times.
 
-Try a short release on Spray and a long one on Mist density. **Map range** sets the destination limits. With the follower on, **Learn range** watches the smoothed level. The live number includes the other mappings on that slider.
+Try a short release on Spray and a long one on Mist density. **Map range** sets the destination limits. With the follower on, **Learn range** watches the smoothed level. Choosing another reading clears the source percentages. Your timing and destination limits stay in place. Reconnecting the same reading keeps its percentages. The live number includes the other mappings on that slider.
 
 Open **Envelope** to change the shared timing. For the full set of scene controls, expand **Level and trigger settings** below the matrix on Signals or Synesthesia. Scene and picture levels share attack and release. Their triggers share threshold, retrigger delay and decay. Input has its own timing. Patterns follow their sequencers. To change how much one dial moves, use the amount on its row.
 

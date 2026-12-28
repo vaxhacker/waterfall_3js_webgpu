@@ -81,6 +81,18 @@ async function checkFollower(app, page, local, sensor, menu) {
   await range.check()
   await local.getByText('Follower range', { exact:true }).waitFor()
   assert.match(await local.locator('.source-range .level').innerText(), /^71\.34/)
+  const calibration = () => app.evaluate(el => el.editable.routeRanges.spray[16])
+  const endpoints = await calibration()
+  for (const [name, text] of [['Source low %','40'], ['Source high %','42']]) {
+    const field = local.getByRole('spinbutton', { name })
+    await field.fill(text)
+    await field.press('Enter')
+  }
+  assert.deepEqual(await calibration(), { ...endpoints, sourceMin:40, sourceMax:42 })
+  await local.getByRole('button', { name:'Change source' }).click()
+  await local.locator('[data-lane="7"]').click()
+  assert.deepEqual(await calibration(), endpoints)
+  assert.deepEqual(await state(), original)
   await range.uncheck()
   const hold = local.getByRole('spinbutton', { name:'Hold ms' })
   await hold.fill('150')
