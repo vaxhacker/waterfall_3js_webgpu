@@ -215,16 +215,61 @@ test('each lower limb stays on its own track through recovery and contact', () =
       m.limb(skin, cat, index, false)
       assert.ok(clearance > 0 && floor >= 0 && longest < 4, JSON.stringify({ action, frame, index, clearance, floor, longest }))
       if (leg.planted) assert.ok(floor <= .14, 'planted toe bed floats')
+      else {
+        const duty = (leg.front ? .64 : .60) + (action === 'Stalk' ? .09 : 0)
+        const swing = (leg.phase - duty) / (1 - duty)
+        if (swing >= .14 && swing <= .8)
+          assert.ok(floor > .1, JSON.stringify({ action, frame, index, swing, floor }))
+      }
     }
   }
 })
 
+// Rounded measurements of the shared gait at exposure 11.
+const crossing = {
+  lag: .07578, stride: -.55, lift: .627, limb: -.057, track: -.19, blade: 1.48, shoulder: .153,
+  legs: [{}, { offset: -.956, flex: .083, socket: -.95 }, {}, { offset: -1.634, flex: .043, socket: -.29 }],
+}
+
+test('loaded elbows reverse smoothly through extension and the stride boundary', () => {
+  // Rigid bones alone do not rule out snapping straight between samples.
+  const interior = ({ socket, joint, ankle }) => {
+    const a = distance(socket, joint), b = distance(joint, ankle), c = distance(socket, ankle)
+    return Math.acos((a * a + b * b - c * c) / (2 * a * b)) * 180 / Math.PI
+  }
+  for (const [action, build] of [['Walk', crossing], ['Walk', {}], ['Stalk', {}]]) {
+    const period = action === 'Walk' ? m.cycle : 1.22
+    let previous
+    for (let i = 0; i <= 240; ++i) {
+      const cat = m.catPose(period * i / 240, action, 0, 0, 0, 0, build)
+      if (previous) for (const index of [1, 3]) {
+        const leg = cat.legs[index], last = previous.legs[index]
+        const change = Math.abs(interior(leg) - interior(last))
+        assert.ok(change < 3.5, JSON.stringify({ action, i, index, change }))
+        assert.ok(Math.abs(leg.roll - last.roll) < .13)
+      }
+      previous = cat
+    }
+  }
+})
+
+test('chest settles after contact and stays quieter in a stalk', () => {
+  for (const lag of [-.08, 0, .08]) {
+    const excursion = action => {
+      const period = action === 'Walk' ? m.cycle : 1.22
+      const pose = dt => m.catPose(period * (.206 + lag + dt), action, 0, 0, 0, 0, { lag })
+      const high = pose(-.12), low = pose(.114)
+      assert.ok(!high.legs[1].planted && low.legs[1].planted)
+      assert.ok(low.rib.y < pose(0).rib.y)
+      return high.rib.y - low.rib.y
+    }
+    const walk = excursion('Walk'), stalk = excursion('Stalk')
+    assert.ok(stalk > 0 && walk > stalk)
+  }
+})
+
 test('the crossing forelegs leave an open window between wrist and toes from either side', () => {
-  // Rounded measurements of the shared gait at exposure 11.
-  const cat = m.catPose(.10276 * m.cycle, 'Walk', 0, 0, 0, 0, {
-    lag: .07578, stride: -.55, lift: .627, limb: -.057, track: -.19, blade: 1.48,
-    legs: [{}, { offset: -.956, flex: .083, socket: -.95 }, {}, { offset: -1.634, flex: .043, socket: -.29 }],
-  })
+  const cat = m.catPose(.10276 * m.cycle, 'Walk', 0, 0, 0, 0, crossing)
   assert.ok(cat.legs[3].planted && !cat.legs[1].planted)
   for (const yaw of [0, Math.PI]) {
     const plate = new m.Plate(640, 320, true)

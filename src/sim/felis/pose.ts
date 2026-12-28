@@ -25,6 +25,28 @@ function hinge(a: Point, b: Point, upper: number, lower: number, bend: number) {
   return shift(a, (x * along + h * off) / d, k * y, k * z)
 }
 
+// Ease into a constraint without switching velocity at the crossing. The
+// width goes to zero at toe contact so a stance stays exactly flat.
+function softMax(a: number, b: number, width: number) {
+  const blend = Math.max(0, width - Math.abs(a - b))
+  return Math.max(a, b) + (blend ? .25 * blend * blend / width : 0)
+}
+
+function softMin(a: number, b: number, width: number) {
+  return -softMax(-a, -b, width)
+}
+
+// A straight two-link chain is singular. Ease the shoulder or hip toward
+// the ankle before full extension so the joint can reverse without a snap.
+// The rational falloff matches position, slope and curvature at entry.
+function spanAtLimit(distance: number, length: number, scale: number) {
+  const margin = .96 * scale
+  const end = length - .055 * scale
+  if (distance <= end - margin) return distance
+  const t = (distance - end + margin) / margin
+  return end - margin / (1 + t + t * t)
+}
+
 // The walk reaches furthest as the load rolls from the front pad to the toes.
 // These targets are a short-stride fit, with zero slope at the two extrema.
 function reach(u: number) {
@@ -55,7 +77,10 @@ export function catPose(time: number, action: Action, look = 0, lower = 0, carry
   const dip = folded ? 10.4 : stalk ? 4.3 : 0
   // The loaded shoulder sinks while the pelvis stays high. Compensate
   // most of that excursion at the poll until the end of weight transfer.
-  const yieldAtShoulder = moving ? 1.98 * (.5 - .5 * Math.cos(turn * (2 * pace - .14))) ** 2 : 0
+  const foreDelay = .206 + (build.lag ?? 0)
+  const foreClock = pace - foreDelay + .5 * ((build.legs?.[1]?.timing ?? 0) + (build.legs?.[3]?.timing ?? 0))
+  const support = (delay: number) => .5 + .5 * Math.cos(turn * 2 * (foreClock - delay))
+  const yieldAtShoulder = moving ? (stalk ? 1.16 : 1.98) * support(.114) ** 2 : 0
   const shoulder = build.shoulder ?? 0, croup = build.croup ?? 0
   const shoulderHeight = folded ? Math.max(-.8, Math.min(1.1, shoulder)) : shoulder
   const hipHeight = folded ? 10.8 + Math.max(-1, Math.min(.95, croup)) : (reaching ? 15.3 : 22.65) + croup
@@ -81,7 +106,7 @@ export function catPose(time: number, action: Action, look = 0, lower = 0, carry
     (moving ? .041 * Math.cos(strideAngle) : 0)
   // The nose stays nearly level through forepaw touchdown. Let the
   // head settle onto the supporting limb a little later than the ribs.
-  const settle = moving ? .47 * (.5 + .5 * Math.cos(turn * (2 * pace - .59))) ** 10 : 0
+  const settle = moving ? (stalk ? .26 : .47) * support(.15) ** 4 : 0
   const head = shift(rib, (folded ? 3.8 : 7.2) + (build.neck ?? 0) + 8.06 * Math.cos(neck),
     .4 + 8.06 * Math.sin(neck) + breath - settle + 1.01 * yieldAtShoulder, folded ? 4.15 : .31 * wave(-.17))
   if (cradle) {
@@ -112,7 +137,7 @@ export function catPose(time: number, action: Action, look = 0, lower = 0, carry
   }
   const legs = sides.flatMap(side => [false, true].map(front => {
     const adjustment = build.legs?.[(side < 0 ? 2 : 0) + Number(front)]
-    const phase = pace - (side < 0 ? .5 : 0) - (front ? .206 + (build.lag ?? 0) : 0) + (adjustment?.timing ?? 0)
+    const phase = pace - (side < 0 ? .5 : 0) - (front ? foreDelay : 0) + (adjustment?.timing ?? 0)
     const u = phase - Math.floor(phase)
     const duty = (front ? .64 : .60) + (stalk ? .09 : 0)
     const s = moving ? Math.max(0, (u - duty) / (1 - duty)) : 0
@@ -126,8 +151,11 @@ export function catPose(time: number, action: Action, look = 0, lower = 0, carry
     const fold = lift * (1 - s) * (front ? 1.44 : .86)
     // The phalanges trail during recovery. Turn the heel over the toes
     // shortly after toe-off, then spread and extend before landing.
-    const roll = cradle ? (front ? .54 : .22) : front ? fold + .69 * lift * s + 1.13 * recovery
-      : fold + 1.33 * recovery - .15 * lift * s
+    // Delay the initial curl to keep the toes from whipping under the
+    // wrist. Return to the fitted arc by the middle of the swing.
+    const early = Math.sin(Math.PI * Math.min(1, s * 2)) ** 2
+    const roll = cradle ? (front ? .54 : .22) : front ? fold + .69 * lift * s + 1.13 * recovery - .33 * early
+      : fold + 1.33 * recovery - .15 * lift * s - .14 * early
     const step = distance * (duty / 2 - u + glide)
     // In a two-paw reach the far paw is just clearing the lip while
     // the near toes take weight. Keep the other three contacts fixed.
@@ -136,8 +164,10 @@ export function catPose(time: number, action: Action, look = 0, lower = 0, carry
     // A brief heel lift lets the hind toes clear the ground while the
     // hock is still behind the body. Zero velocity at either end.
     const release = front ? 0 : .48 * Math.sin(Math.PI * Math.min(1, s / .28)) ** 2
-    const height = release + Math.max(1.64 * Math.sin(roll) - .27 * (1 - Math.cos(roll)),
-      lift * Math.max(1.1, (stalk ? 1.86 : front ? 3.22 : 2.85) + (build.lift ?? 0)))
+    const arcHeight = lift * Math.max(1.1, (stalk ? 1.86 : front ? 3.22 : 2.85) + (build.lift ?? 0))
+    // Lift the outside of the curled toe bed as well as its pad centre.
+    const toeRise = 2.19 * Math.sin(roll) - .42 * (1 - Math.cos(roll))
+    const height = release + (moving ? softMax(arcHeight, toeRise, .5 * arcHeight) : 0)
     const track = (moving ? (front ? 1.59 : 1.51) + .61 * lift : 2.9) + (build.track ?? 0)
     // In the low rest the hind metatarsus lies along the floor. The
     // shoulder slides back while the forefeet tuck beneath the chin.
@@ -167,12 +197,15 @@ export function catPose(time: number, action: Action, look = 0, lower = 0, carry
     const flex = adjustment?.flex ?? 0
     const toeOff = Math.max(0, 1 - ((u - duty + .019) / .17) ** 2) ** 2
     const trail = Math.min(0, flex) * recovery * (1 - s)
+    const minimum = front ? -1.05 : .035 - .91 * toeOff + trail
+    const cushion = moving ? .09 : 0
+    const swingAngle = softMax(minimum, softMin(1.26, swing + flex, cushion), cushion)
     const angle = action === 'Stand' ? (front ? .11 + .16 * flex : .34 + .33 * flex)
       : cradle ? (front ? 1.84 : 1.21) + .17 * flex
       : sniff ? (front ? .42 : .82) + .28 * flex
       : folded ? Math.min(1.39, Math.max(1.13, 1.28 + .21 * flex))
       : reaching && front ? Math.min(1.32, Math.max(.58, 1.06 + flex))
-      : Math.max(front ? -1.05 : .035 - .91 * toeOff + trail, Math.min(1.26, swing + flex))
+      : swingAngle
     const bone = 1 + (build.limb ?? 0)
     const length = (front ? 2.61 : 6) * bone
     const ankle = shift(foot, -length * Math.sin(angle), length * Math.cos(angle))
@@ -211,9 +244,10 @@ export function catPose(time: number, action: Action, look = 0, lower = 0, carry
       const elbow = ankle.x - span
       socket.y = Math.max(socket.y, 2.18 + Math.sqrt(Math.max(0, upper ** 2 - (socket.x - elbow) ** 2)))
     }
-    socket.y = Math.max(ankle.y + 1.9, socket.y)
+    socket.y = softMax(ankle.y + 1.9, socket.y, moving ? .65 : 0)
     const d = Math.hypot(socket.x - ankle.x, socket.y - ankle.y, socket.z - ankle.z)
-    if (d > upper + lower) Object.assign(socket, between(ankle, socket, (upper + lower - .0001) / d))
+    const span = moving ? spanAtLimit(d, upper + lower, bone) : Math.min(d, upper + lower - .0001)
+    if (span < d) Object.assign(socket, between(ankle, socket, span / d))
     const joint = hinge(socket, ankle, upper, lower, front ? -1 : 1)
     const dx = -2.8 - step * .15, dy = 4.9 + load * .52 - lift * .5 - Math.max(0, socket.y - rib.y + .48) * .74
     const k = 5.77 / Math.hypot(dx, dy, .4)
@@ -254,7 +288,7 @@ export function catPose(time: number, action: Action, look = 0, lower = 0, carry
   }
   // Surface of the brisket moves with the reaching shoulder. A lifted
   // head draws the front of the chest up and away from the forelimbs.
-  const reachX = Math.max(legs[1]!.socket.x, legs[3]!.socket.x) - rib.x - 4.58
+  const reachX = softMax(legs[1]!.socket.x, legs[3]!.socket.x, moving ? 1.34 : 0) - rib.x - 4.58
   const brisket = shift(rib, (reaching ? 10.3 : 7.98) + .34 * reachX + 1.42 * Math.sin(neck),
     (reaching ? -8.55 : -6.31) + 2.69 * Math.sin(neck))
   if (cradle) Object.assign(brisket, shift(rib, 7.3, -2))

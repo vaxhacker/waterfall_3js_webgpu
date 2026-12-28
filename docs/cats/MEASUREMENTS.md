@@ -32,9 +32,27 @@ For subjects with a tail, curves through visible guides supply its projection. T
 
 The search gives extra weight to reliable features and penalizes extreme adjustments. The reported RMS uses a separate consistent weighting rule. Estimated points have weight 0.34, nose and foot endpoints have a 1.65 multiplier, and tail midpoint and tip have a 0.16 multiplier. Edge samples and custom pins are excluded. The fixed-neck control uses the standard build with neutral neck drop, pitch trim and tail carriage. These are in-sample residuals. Added controls and annotations can reduce them without improving generalization. The photo set is small, and a single perspective cannot determine joint depth.
 
+## Stride review 08
+
+Open Motion.html in the local review folder. Walk uses the shared build from 11–16. Stalk uses a standard adult. Both compare d3a796bf6 with the revised motion. Inspect elbow and Inspect toe lift stop at the same instant on both sides. Use the arrow keys to step or select negative speed to reverse. Joints shows the near limbs in mint, the opposite limbs in amber and floor ticks spaced one sixteenth of a stride apart. Live studio opens the revised 3D model at the selected phase. Focus.html and the original studio retain review 07.
+
+The shoulder and hip now ease toward their reach limits before the joint straightens. The chest settles after forepaw contact and the head follows with a smaller dip. The stalk has less vertical movement. During recovery the wrist curls more gradually and the lift accounts for the outside of the toe bed. Both loops use 60 procedural frames per stride with the same camera, clock and coat within each pair. They hold breathing, ear twitches, wind, strand time and tail pose relative to the hips steady. The studio runs these separately.
+
+| Test | 07 | 08 |
+| --- | ---: | ---: |
+| Walk, largest right elbow angle change per 1/240 stride | 8.89° | 2.88° |
+| Walk, largest left elbow angle change per 1/240 stride | 8.19° | 2.89° |
+| Stalk, mid-swing samples touching the floor, all four paws | 30 / 184 | 0 / 184 |
+| Mean of the six landmark RMS errors at the fixed 07 registration | 10.40 px | 10.57 px |
+| Mean absolute error in foreleg gap at the ten heights in 11 | 1.8 px | 1.8 px |
+
+The CSV in motion08/checks.csv samples each limb 240 times per stride. The elbow measurement uses the internal 3D angle from shoulder through elbow to wrist, including the change across the loop boundary. Stalk clearance uses the lowest vertex of the body-view leg mesh above its 0.08 cm floor. Count a touch within 0.01 mm of the floor between 14% and 80% of swing, allowing toe roll near takeoff and landing. The smallest gaps there were 2.18 mm in front and 2.80 mm behind on the revised model. These are consecutive samples in model units. Hair, claws and the separate close-up paw geometry are excluded.
+
+The six photographs span only part of the walk. The elbow reversal and the stalk lie outside that evidence. The slightly higher landmark error uses identical labels, camera, scale, translations, build and fitted times without refitting. Both inner edges in 11 stayed unchanged at all ten measured heights. The audit of the 35 fitted records checked 6,335 poses and 18,743 consecutive stance intervals. The pad anchors held their world positions within 0.0001 cm. These checks do not measure ground forces or validate the entire stride against a real animal.
+
 ## Pose review 07
 
-Open Focus.html to compare the photograph, the render from 390d9dfe2 and the current model. In 11, select Foreleg gap. The slider moves all three rulers between the inner edges of the planted leg and the raised paw. Use the arrow keys to follow the landing through 16. Whole and Detail switch between the complete frame and a matched crop. Changes.html covers all 35 fitted records.
+Open Focus.html to compare the photograph, the render from 390d9dfe2 and the model from d3a796bf6. In 11, select Foreleg gap. The slider moves all three rulers between the inner edges of the planted leg and the raised paw. Use the arrow keys to follow the landing through 16. Whole and Detail switch between the complete frame and a matched crop. Changes.html covers all 35 fitted records.
 
 The torso surface stops inside the upper legs. Each lower limb now has a separate mesh from the elbow or stifle through the toes. Its taper, toe spread, fur direction and markings follow the limb. A soft shadow helps distinguish the nearer leg at a crossing. The wrist yields as weight passes over the front pad. The palm stays anchored during stance. Close-up views retain separate pads, claws and dewclaws.
 
