@@ -106,18 +106,20 @@ visit('Triple Falls', 'Little River · DuPont',
     slideRound: .24, slideGather: -.14, flow: 12.8, lip: .82, slideBeds: .24, autumn: 43,
   }, view(-18, 21, 16, 3, 1), view(32, 43, 14, 3, 1), view(4, 1, 9, 1.6, 3))
 
+// Short drops at Hooker, Turtleback and Soco need lighter water to keep
+// the time of the course without triggering the flicker limit.
 visit('Hooker Falls', 'Little River · DuPont',
   'Follow the low broken crest from one bank to the other, then find it again in the reflection.', {
     terrainSeed: 140, slideDrop: 1.65, slideRun: .9, slideSteps: 1, slideCut: .35,
     slideRound: .12, slideGather: -.04, flow: 16.4, lip: 1.7, cliffLedges: 12, cliffShore: 12,
-    mist: 5, spray: 20, reflection: 110, swell: .15, realFootLine: .85, audioRoar: 39,
+    mist: 5, spray: 20, reflection: 110, swell: .15, realLight: .41, realFootLine: .85, audioRoar: 39,
   }, view(5, 5, 11.8, .8, -1), view(-37, 16, 11.4, 1, -1.6), view(15, 2, 8, .62, -1, 37))
 
 visit('Turtleback Falls', 'Horsepasture River · Above Rainbow Falls',
   'The water clings to the round shell until the stone curls away beneath it.', {
     terrainSeed: 281, slideDrop: 3.6, slideRun: 3.4, slideSteps: 1, slideRound: .92,
     slideBulge: 1.28, slideCut: .52, slideBeds: .04, slideGather: -.27,
-    flow: 11.2, lip: .85, foam: 56, mist: 9, sun: 83, cliffShore: 32,
+    flow: 11.2, lip: .85, realLight: .62, foam: 56, mist: 9, sun: 83, cliffShore: 32,
   }, view(19, 11, 10.4, 1.6, -.3), view(-47, 8, 10.8, 1.5, -.35), view(9, 32, 7, 2.3, -.68, 41))
 
 visit('Upper Whitewater Falls', 'Whitewater River · Nantahala',
@@ -145,7 +147,7 @@ visit('Cullasaja Falls', 'Cullasaja Gorge · Nantahala',
 visit('Soco Falls', 'Soco Creek and Brush Creek · Qualla Boundary',
   'Two streams converge in a pocket of shade. Trace the dark seam between them toward the pool.', {
     terrainSeed: 19, waterfallShape: 'Curtain', fallBands: 2, fallGap: .58, fallIrregularity: .52,
-    fallGather: 89, fallWaist: .69, fallFocus: 74, fallFlare: .55, lip: .93, flow: 8.7,
+    fallGather: 89, fallWaist: .69, fallFocus: 74, fallFlare: .55, lip: .93, flow: 8.7, realLight: .58,
     cliffShore: 98, cliffLedges: 49, mossCover: 1.48, sun: 56, sunlight: .78,
   }, view(-8, 16, 12, 2.9, -1.75), view(28, 26, 11.6, 3.4, -2), view(-24, 2, 7.7, 1.6, -1.34))
 
