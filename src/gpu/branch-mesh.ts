@@ -70,7 +70,10 @@ class Plant {
       const from = trunk[k - 1] ?? { at: start, p: centers[0]!, r: radius[0]! }
       const beyond = trunk[k + 1]?.p ?? to.p, behind = trunk[k - 2]?.p ?? (k ? centers[0]! : centers[start.children[0]!]!)
       const along = to.p.clone().sub(behind).normalize(), on = beyond.clone().sub(from.p).normalize()
-      const code = clock(this.id, k / 10, 0)
+      // trace() takes at most 16 steps. Keep their order independently of
+      // the rounded growth times, which can coincide on consecutive steps.
+      const run = (trunk.length - 1) << 4 | k
+      const code = clock(this.id, k / 10, 0, run << 23)
       this.wood(from.p, to.p, from.r, to.r, k ? along : axes[0]!.clone().negate(), on, from.at.n, to.at.n, 1, code, root ? 2 : 1, root)
       const young = root ? 0.4 * (1 - k / stem.length) : 0
       this.leaves(to.p, on.clone().negate(), to.at.n, k, root ? 0.8 : 1.05, young, clock(this.id, 1 + k / 10, 0, root ? crown : 0), root ? 1 : 0.6)
@@ -82,15 +85,21 @@ class Plant {
       const a = centers[from]!, b = centers[i]!, away = b.clone().sub(a).normalize()
       const code = clock(this.id, tip.depth - 1, tip.gate)
       const r = lateral ? Math.min(radius[from]!, radius[i]! * 1.13) : radius[from]!
-      this.wood(a, b, r, radius[i]!, lateral ? away.addScaledVector(axes[from]!, 0.7).normalize() : axes[from]!, axes[i]!,
+      const leave = lateral ? away.addScaledVector(axes[from]!, 0.7).normalize() : axes[from]!
+      this.wood(a, b, r, radius[i]!, leave, axes[i]!,
         parent.n, tip.n, Math.min(1, (root ? 0.5 : 0) + ahead[i]! / 9), code, root ? tip.mass > 5 ? 2 : 1 : tip.mass > 6 ? 1 : 0, root)
       const leafed = clock(this.id, tip.depth, wait[i]!)
       if (tip.hold) this.holdfast(tip, b, tip.hold, radius[i]!, leafed)
       if (!root) {
         const young = age[i]!, size = 1 - 0.62 * young
         this.leaves(b, axes[i]!, tip.n, i, size, young, leafed, 1)
-        if (!preview) this.leaves(a.clone().lerp(b, 0.5).addScaledVector(tip.n, 0.004), axes[i]!, tip.n, i + 1, 0.82 * size, young,
-          clock(this.id, tip.depth - 0.5, wait[i]!), 0.8, true)
+        if (!preview) {
+          // The stalk sprouts halfway around the bend. Match vineWood's
+          // Hermite curve at s = 0.5, including the turn into a fork.
+          const scale = a.distanceTo(b) / 8
+          const mid = a.clone().lerp(b, 0.5).addScaledVector(leave, scale).addScaledVector(axes[i]!, -scale)
+          this.leaves(mid, axes[i]!, tip.n, i + 1, 0.82 * size, young, clock(this.id, tip.depth - 0.5, wait[i]!), 0.8, true)
+        }
       }
       if (tip.lee) this.parts.shade(tip.lee, leafed)
     }

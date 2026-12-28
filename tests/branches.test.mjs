@@ -210,6 +210,42 @@ test('every piece of a vine belongs to its plant, waits for the joint it grows o
   assert.ok(small.data.byteLength < 0.75 * vines.data.byteLength)
 })
 
+test('sections of an old stem stay in growth order even when two joints share a rounded time', () => {
+  const codes = new Uint32Array(vines.data)
+  let shared = 0
+  for (const [site, { stem, root }] of colonies.entries()) {
+    assert.ok(stem.length <= 16)
+    const copies = root ? 3 : 2
+    let last = -1
+    for (let j = 0; j < stem.length; j++) {
+      const start = vines.spans.wood[site] + copies * j
+      const code = codes[start * b.pieceWords + 12]
+      assert.equal(code >>> 27, stem.length - 1)
+      assert.equal((code >>> 23) & 15, j)
+      if (last === (code & 255)) shared++
+      last = code & 255
+      for (let k = 1; k < copies; k++) assert.equal(codes[(start + k) * b.pieceWords + 12], code)
+    }
+  }
+  assert.ok(shared > 0)
+})
+
+test('extra leaves start on the curved stem at its half joint', () => {
+  const parts = new b.VineParts()
+  const mids = [], fills = []
+  // Capture the unquantized tangents as the plant is assembled.
+  parts.wood = (a, end, _ra, _rb, leave, arrive) => {
+    const delta = leave.clone().sub(arrive).multiplyScalar(a.distanceTo(end) / 8)
+    mids.push(a.clone().lerp(end, 0.5).add(delta))
+  }
+  parts.leaf = (foot, _length, _arm, _wide, _tip, _face, _look, _bend, _code, fill) => {
+    if (fill) fills.push(foot)
+  }
+  b.branchMesh(colonies.slice(0, 12), false, parts)
+  assert.ok(fills.length > 20)
+  for (const foot of fills) assert.ok(mids.some((mid) => mid.distanceTo(foot) < 1e-6))
+})
+
 test('the shapes of leaves, flowers and wood are whole at every level of detail', () => {
   const { points, faces, levels } = b.buildForms()
   assert.ok(points.every(Number.isFinite))
@@ -221,6 +257,39 @@ test('the shapes of leaves, flowers and wood are whole at every level of detail'
     assert.ok(counts.every((n, i) => !i || n >= counts[i - 1]) && counts[0] <= 10, `${key} ${counts}`)
   }
   for (const tag of [30, 31, 32, 33]) assert.equal(m.identify(tag, base).target, 'Plants')
+})
+
+test('all vine forms carry stalks, solid flower centers and unfolded leaf triangles', () => {
+  const { points, faces, levels } = b.buildForms()
+  const triangles = ({ first, count }, part) => {
+    const result = []
+    for (let i = first; i < first + count; i += 3) {
+      const tri = Array.from(faces.subarray(i, i + 3), (id) => points.subarray(id * b.formFloats, (id + 1) * b.formFloats))
+      if (tri[0][5] === b.vineParts.indexOf(part)) result.push(tri)
+    }
+    return result
+  }
+  for (const { leaf, flower } of levels) {
+    for (const form of [leaf, flower]) {
+      const ends = triangles(form, 'stalk').flat().map((p) => p[1])
+      assert.ok(ends.includes(0) && ends.includes(1))
+    }
+    for (const tri of triangles(leaf, 'blade')) for (const w of [0, 0.25, 0.5, 0.75, 1]) {
+      const [[x, y], [ax, ay], [bx, by]] = tri.map(([x, y, u, v]) => [x + w * (u - x), y + w * (v - y)])
+      const area = (ax - x) * (by - y) - (ay - y) * (bx - x)
+      assert.ok(area * Math.sign(x + ax + bx) < -1e-6, 'each blade half keeps its winding from heart to arrow')
+    }
+    const throat = triangles(flower, 'throat')
+    if (!throat.length) {
+      const cup = triangles(flower, 'petal')
+      assert.ok(cup.length >= 5 && cup.every((tri) => tri.some(([x, y, z, w]) => x === 0 && y === 0 && z === 0 && w === 1)))
+      continue
+    }
+    const floor = throat.filter((tri) => tri.every((p) => p[1] === 0))
+    assert.ok(floor.length >= 5 && floor.length % 5 === 0)
+    for (const tri of floor) assert.ok(tri.some(([x, , z]) => x === 0 && z === 0))
+    assert.equal(throat.filter((tri) => tri.filter((p) => p[1] === 1).length === 2).length, floor.length)
+  }
 })
 
 test('branch growth is opt-in, routed through zero and stable under extreme LFO, macro and weather edits', () => {

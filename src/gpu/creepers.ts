@@ -125,7 +125,11 @@ export function creepers(vertices: Float32Array, s: Settings, preview: boolean, 
       for (let j = 1; j < path.length; j++) {
         const f = j / count, foot = path[j]!, along = heading[j]!, at = code | Math.round(255 * 0.949 * f)
         const wide = (t: number) => 0.6 * halfWidth * (1 - 0.7 * t)
-        parts.wood(path[j - 1]!, foot, wide(f - 1 / count), wide(f), heading[j - 1]!, along, face, face, [0.75 * (1 - f), 0, shade, 0], at)
+        // A creeper has no secondary wood. Use its strand byte for the
+        // preceding joint's reach so growth spans exactly one section.
+        const before = 0.949 * ((j - 1) / count)
+        parts.wood(path[j - 1]!, foot, wide(f - 1 / count), wide(f), heading[j - 1]!, along, face, face,
+          [0.75 * (1 - f), before, shade, 0], at)
         if (!hang && !preview) {
           const support = foot.clone().addScaledVector(face, -foot.clone().sub(low).dot(face))
           const lee = square.map(([x, y]) => support.clone().addScaledVector(across, 0.12 * x).addScaledVector(rise, 0.12 * y))
