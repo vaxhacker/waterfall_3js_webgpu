@@ -262,7 +262,11 @@ export function ruins(s: Settings, tri: Triangle<Finish>, { arch, forecourt, bay
         const corner = (v: number, y: number, w: number): Point => {
           const z = v & 4 ? near : back
           const x = columnX(s, side, min(front, z)) + side * (step * 0.39 - 1.48)
-          return [x + (v & 1 ? w : -w), y, z]
+          // A metre of level landing on the pool side of the lowest tread.
+          // Taper it away behind the forecourt, clear of the plunge.
+          const inward = v & 1 ? side < 0 : side > 0
+          const reach = forecourt && step === 0 && z > 0 && inward ? w + 1 : w
+          return [x + (v & 1 ? reach : -reach), y, z]
         }
         stone(
           Array.from({ length: 8 }, (_, v) => corner(v, v & 2 ? top + 0.014 : -s.depth - 0.08, 0.21)),
