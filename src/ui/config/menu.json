@@ -1,0 +1,222 @@
+{
+  "families": {
+    "Water": "#7fe3c4",
+    "Scene": "#f7c385",
+    "Picture": "#f7a69a",
+    "Music": "#c4bdff",
+    "Sound": "#8fcdf9",
+    "Tools": "#b1f072"
+  },
+  "columns": [
+    [
+      {
+        "heading": "Water",
+        "family": "Water",
+        "ids": [
+          "designer",
+          "headworks",
+          "flood",
+          "river",
+          "whitewater",
+          "stacks",
+          "foam",
+          "ripplez",
+          "spheres",
+          "icicle",
+          "underwater",
+          "fathomz",
+          "mudd",
+          "toxic",
+          "hydro",
+          "debris",
+          "tension",
+          "liquid",
+          "gallium",
+          "caldera",
+          "walker",
+          "droplets",
+          "chroma",
+          "resort"
+        ]
+      },
+      {
+        "heading": "Tools",
+        "family": "Tools",
+        "ids": [
+          "orbit",
+          "pour",
+          "splash",
+          "skip",
+          "drop",
+          "loupe",
+          "speed"
+        ]
+      }
+    ],
+    [
+      {
+        "heading": "Scene",
+        "family": "Scene",
+        "ids": [
+          "boulder",
+          "growroom",
+          "opium",
+          "frondz",
+          "openwide",
+          "shroomz",
+          "cliffz",
+          "oldgrowth",
+          "pelt",
+          "hush",
+          "tinsel",
+          "campfire",
+          "dryft",
+          "altar",
+          "beamz",
+          "wrlds",
+          "orrery",
+          "suno",
+          "moonbeamz",
+          "forecast",
+          "skybox",
+          "hall"
+        ]
+      },
+      {
+        "heading": "Image",
+        "family": "Picture",
+        "ids": [
+          "color",
+          "lens",
+          "grip",
+          "textures",
+          "darkroom",
+          "philter"
+        ]
+      }
+    ],
+    [
+      {
+        "heading": "Video",
+        "family": "Picture",
+        "ids": [
+          "bash",
+          "demo",
+          "julia",
+          "saver",
+          "videofx",
+          "videorack",
+          "pathfinder"
+        ]
+      },
+      {
+        "heading": "Rhythm",
+        "family": "Music",
+        "ids": [
+          "px24",
+          "lfo",
+          "octopus",
+          "sensor",
+          "drums",
+          "infinity",
+          "agate",
+          "tekher"
+        ]
+      },
+      {
+        "heading": "Instruments",
+        "family": "Music",
+        "ids": [
+          "synth",
+          "steel",
+          "didgeridoo",
+          "bells",
+          "rainmaker",
+          "sankyoku"
+        ]
+      },
+      {
+        "heading": "Voices & drones",
+        "family": "Music",
+        "ids": [
+          "chant",
+          "choir",
+          "drone",
+          "brin",
+          "city",
+          "carrier",
+          "wf2080",
+          "panford",
+          "wf33"
+        ]
+      }
+    ],
+    [
+      {
+        "heading": "Editors",
+        "family": "Tools",
+        "ids": [
+          "timeline"
+        ]
+      },
+      {
+        "heading": "Timekeeping",
+        "family": "Tools",
+        "ids": [
+          "orbita"
+        ]
+      },
+      {
+        "heading": "Soundscape",
+        "family": "Sound",
+        "ids": [
+          "leakypipe",
+          "falls",
+          "fire",
+          "birds",
+          "crickets",
+          "field",
+          "apollo",
+          "scripture"
+        ]
+      },
+      {
+        "heading": "Sound design",
+        "family": "Sound",
+        "ids": [
+          "mixer",
+          "input",
+          "spectra",
+          "grains",
+          "metal",
+          "spirit",
+          "puremoods",
+          "beatdevil"
+        ]
+      },
+      {
+        "heading": "Educational",
+        "family": "Tools",
+        "ids": [
+          "encascada",
+          "calculator"
+        ]
+      },
+      {
+        "heading": "System",
+        "family": "Tools",
+        "ids": [
+          "history",
+          "onair",
+          "widget",
+          "events",
+          "achievements",
+          "ditto",
+          "lisp",
+          "interface",
+          "bindings"
+        ]
+      }
+    ]
+  ]
+}

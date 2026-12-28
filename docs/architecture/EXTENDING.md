@@ -8,6 +8,8 @@ Each list names every place to edit. **Quiet** marks a place where forgetting it
 
 ## A setting
 
+To tune an existing core slider, startup value or original scene, see [JSON configuration](../../src/sim/config/README.md). The [core settings](../../src/sim/core-settings.ts) keep the original saved positions and supply the same defaults, controls and hints as other dials.
+
 Declare the number once with [`defineDials`](../../src/sim/dials.ts): start value, label, range, step, unit and help. In a group that exists, add the control to its app and you are nearly done. [tree-roots.ts](../../src/sim/tree-roots.ts) is a clean example of a new group.
 
 A new group is one definition and one line. In short, from [palms.ts](../../src/sim/palms.ts):
@@ -45,11 +47,11 @@ Zero, or off, should leave every old scene as it was.
 
 ## A choice
 
-Put it under `choices` in its group. For older settings outside a group the list is written twice: `choices` in [config.ts](../../src/sim/config.ts) for reading files, and `choices` in [catalog.ts](../../src/ui/catalog.ts) for the menu.
+Put it under `choices` in its group. For older settings outside a group, check the reader in [config.ts](../../src/sim/config.ts) and the menu in [catalog.ts](../../src/ui/catalog.ts). The reader shares [sceneChoices](../../src/sim/core-settings.ts) with the JSON configuration.
 
 ## Renaming an app in code
 
-Change the value for the app's ID in [`appTitles`](../../src/app-titles.ts). For the keyboard and gamepad editor, edit the value of `bindings`. Keep that key intact. Folders, favorites, controller commands, preset banks, automation and generated Lisp commands use the ID. The catalog, launcher, window and help text read the title. A few apps have separate shortcut, window or alphabetical labels at the bottom of the file. Check those too.
+Change the value for the app's ID in [titles.json](../../src/ui/config/titles.json). For the keyboard and gamepad editor, edit the value of `bindings`. Keep that key intact. Folders, favorites, controller commands, preset banks, automation and generated Lisp commands use the ID. The catalog, launcher, window and help text read the title. A few apps have separate shortcut, window or alphabetical labels in [app-titles.ts](../../src/app-titles.ts). Check those too.
 
 - Use `appTitles.bindings` for a direct reference from a command, achievement or error. Use `appDirectory[id].title` when the caller already has the catalog. Keep imports in the title file free of UI, audio and simulation code.
 - Explorer records which app owns a control by ID. A change of name alone needs no path regeneration. Regenerate the paths when controls move between apps.
@@ -59,9 +61,9 @@ Change the value for the app's ID in [`appTitles`](../../src/app-titles.ts). For
 
 ## An app
 
-Describe an instrument with [`defineApp`](../../src/ui/app-definition.ts). Start with [OPIUM](../../src/ui/opium-app.ts). The definition supplies the catalog, menu, search terms, icon, setting ownership, notes, activity light and editor tag.
+Start with [OPIUM](../../src/ui/opium-app.ts). [defineApp](../../src/ui/app-definition.ts) joins the editor and its active state to the [Apps configuration](../../src/ui/config/README.md) by permanent ID.
 
-1. Give the app a permanent ID and add its display name in [app-titles.ts](../../src/app-titles.ts). Add the definition to its group, such as [water-apps.ts](../../src/ui/water-apps.ts). [apps.ts](../../src/ui/apps.ts) collects the groups. Position within a heading sets the launcher order.
+1. Add its name to [titles.json](../../src/ui/config/titles.json), its icon, keywords, tags and notes to [apps.json](../../src/ui/config/apps.json), and its ID to one group in [menu.json](../../src/ui/config/menu.json). Register the editor in its group, such as [water-apps.ts](../../src/ui/water-apps.ts). [apps.ts](../../src/ui/apps.ts) collects the groups. Keep registration order stable for setting ownership. Change the menu order in JSON.
 2. Import the Lit element in [instrument-studios.ts](../../src/ui/instrument-studios.ts). Keep element imports out of the definitions so the launcher can load before the editors.
 3. Include the window in [app-windows.mjs](../../tests/app-windows.mjs). Run `node tests/app-definitions.test.mjs` and `npm run test:browser -- --toolbar`. Check both the preview and the open window.
 

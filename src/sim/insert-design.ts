@@ -1,7 +1,8 @@
 import { outputEQAdvice, outputEQControls, outputEQDefaults, type Tuning } from './equalizer'
 import { isSpace, spaceLabels, spaceFields, spaceNames, spaceDefaults, spaceAdvice, spaceControls, type SpaceKey, type SpaceEffect } from './space-design'
 import { blkhole, holeFields, type HoleKey } from './blkhole-design'
-import { defineDials } from './dials'
+import { configuredDials } from './configured-dials'
+import blendDials from './config/inserts/reverb-blend.json'
 import { fumarole, ventFields, type VentKey } from './fumarole-design'
 import { audiowarmer, warmFields, type WarmKey } from './audiowarmer-design'
 import { converter, converterKeys, type ConverterDesign } from './converter-design'
@@ -22,12 +23,9 @@ type MasterKey = keyof ConverterDesign | OutputKey | keyof GlueDesign | DeckKey
 
 // The original unprefixed room controls belong exclusively to Return B.
 // Give even Master its own local copy, with a mix and a power switch.
-const blend = defineDials({
-  audioReverbMix: [35, 'Mix', 0, 100, 1, '%',
-    'Blend the input with its reflections. Zero passes the original sound. At 100% only the reflections pass.'],
-  audioReverbBypass: [0, 'Bypass', 0, 1, 1, '',
-    'Skip this reverb while keeping its room and mix settings.'],
-})
+const blend = configuredDials(blendDials, [
+  'audioReverbMix', 'audioReverbBypass',
+])
 export const insertReverbDefaults = { ...reverbDefaults, ...blend.defaults }
 const roomControls = { ...reverbControls, ...blend.controls }
 const roomAdvice = { ...reverbAdvice, ...blend.advice }

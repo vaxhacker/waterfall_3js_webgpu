@@ -1,0 +1,53 @@
+{
+  "airTemp": {"default": -12, "label": "Air temperature", "min": -55, "max": 35, "step": 0.5, "unit": "°C", "help": "Cold air lets snow settle and grows exposed ice. Warming through 0 to 2 °C turns falling snow into surface water."},
+  "iceHours": {"default": 0, "label": "Cold exposure", "min": 0, "max": 240, "step": 0.1, "unit": "h", "help": "Set how long the starting ice has been exposed to the selected air temperature."},
+  "iceGrowth": {"default": 0, "label": "Time lapse", "min": 0, "max": 6, "step": 0.01, "unit": "h/s", "help": "Advance the freezing or melting clock by hours for each simulated second."},
+
+  "iceGrain": {"default": 1, "label": "Crystal scale", "min": 0.25, "max": 4, "step": 0.01, "unit": "×", "help": "Change the scale of the frozen plates. Smaller crystals produce more fine seams."},
+  "iceFissure": {"default": 0.75, "label": "Ice fractures", "min": 0, "max": 2, "step": 0.01, "unit": "×", "help": "Illuminate hairline cracks inside the ice and along the edges of frozen plates."},
+  "iceScatter": {"default": 1, "label": "Blue ice depth", "min": 0, "max": 2, "step": 0.01, "unit": "×", "help": "Increase the absorption of warm light through thick ice, leaving blue depths."},
+  "iceGlaze": {"default": 0.78, "label": "Pool ice", "min": 0, "max": 1, "step": 0.01, "unit": "", "help": "Grow a stationary ice skin inward from sheltered water as the falls freeze."},
+
+  "iceRidge": {"default": 1, "label": "Icicle radius", "min": 0.25, "max": 2.5, "step": 0.01, "unit": "×", "help": "Thicken the rigid columns of ice."},
+
+  "iceVeins": {"default": 0.65, "label": "Trapped air", "min": 0, "max": 1, "step": 0.01, "unit": "", "help": "Increase light scattered by fractures and trapped air."},
+  "iceDrip": {"default": 0.48, "label": "Drip rate", "min": 0, "max": 2, "step": 0.01, "unit": "×", "help": "Speed up drops leaving partially frozen tips. Zero stops them."},
+
+  "boltRate": {"default": 5, "label": "Strike interval", "min": 1, "max": 30, "step": 0.1, "unit": "s", "help": "Seconds between lightning strikes. Longer intervals give a calmer storm."},
+  "flashDuration": {"default": 0.36, "label": "Afterglow", "min": 0.1, "max": 1, "step": 0.01, "unit": "s", "help": "Lengthen the luminous decay of each strike."},
+  "branches": {"default": 5, "label": "Fork count", "min": 0, "max": 12, "step": 1, "unit": "", "help": "Increase the number of forks and secondary branches."},
+  "boltWidth": {"default": 1, "label": "Channel width", "min": 0.1, "max": 4, "step": 0.01, "unit": "×", "help": "Widen the lightning core and surrounding corona."},
+  "boltReach": {"default": 1, "label": "Fork length", "min": 0.1, "max": 3, "step": 0.01, "unit": "×", "help": "Extend the side branches from the main bolt."},
+  "boltX": {"default": 1.25, "label": "Strike position", "min": -8, "max": 8, "step": 0.1, "unit": "m", "help": "Shift the center of the lightning path across the scene."},
+  "boltSpread": {"default": 2, "label": "Wander", "min": 0, "max": 7, "step": 0.1, "unit": "m", "help": "Let successive strikes land farther apart."},
+  "boltColor": {"default": 0.62, "label": "Blue shift", "min": 0, "max": 1, "step": 0.01, "unit": "", "help": "Move from warm lightning to blue-white arcs."},
+  "sheetGlow": {"default": 0.68, "label": "Sky flash", "min": 0, "max": 2, "step": 0.01, "unit": "×", "help": "Spread the flash across the clouds and nearby surfaces."},
+  "chainLinks": {"default": 4, "label": "Chain links", "min": 2, "max": 8, "step": 1, "unit": "", "help": "Set the number of arcs across the Chain path."},
+
+  "breeze": {"default": 0.76, "label": "Sway speed", "min": 0, "max": 4, "step": 0.01, "unit": "×", "help": "Speed up the movement shared by windblown plants."},
+  "bearing": {"default": 22, "label": "Wind bearing", "min": -180, "max": 180, "step": 1, "unit": "°", "help": "Turn the direction of vegetation movement."},
+  "gust": {"default": 0.42, "label": "Gust strength", "min": 0, "max": 2, "step": 0.01, "unit": "×", "help": "Add brief surges to the steady wind. Set Gust period to space them farther apart."},
+  "gustPeriod": {"default": 9, "label": "Gust period", "min": 0.5, "max": 36, "step": 0.1, "unit": "s", "help": "Increase the interval between gusts."},
+  "flutter": {"default": 0.52, "label": "Leaf flutter", "min": 0, "max": 2, "step": 0.01, "unit": "×", "help": "Add rapid motion at the tips of leaves."},
+  "windScale": {"default": 4.6, "label": "Gust width", "min": 0.2, "max": 25, "step": 0.1, "unit": "m", "help": "Make distant plants respond to the same gust."},
+  "fernFlex": {"default": 0.84, "label": "Fern bend", "min": 0, "max": 3, "step": 0.01, "unit": "×", "help": "Allow fern fronds to bend farther."},
+  "grassFlex": {"default": 1, "label": "Grass bend", "min": 0, "max": 3, "step": 0.01, "unit": "×", "help": "Scale the movement of grass blades."},
+  "hempFlex": {"default": 0.81, "label": "Hemp bend", "min": 0, "max": 3, "step": 0.01, "unit": "×", "help": "Increase the flexibility of hemp stalks."},
+  "leafSpeed": {"default": 0.75, "label": "Leaf fall speed", "min": 0, "max": 4, "step": 0.01, "unit": "×", "help": "Change how quickly leaves descend."},
+  "twirl": {"default": 0.8, "label": "Leaf spin", "min": 0, "max": 4, "step": 0.01, "unit": "×", "help": "Rotate leaves as they fall."},
+  "swirl": {"default": 0.7, "label": "Leaf wander", "min": 0, "max": 4, "step": 0.01, "unit": "×", "help": "Let falling leaves wander farther sideways."},
+  "mistDrift": {"default": 0.9, "label": "Mist drift", "min": 0, "max": 3, "step": 0.01, "unit": "×", "help": "Move fine mist sideways above the pool."},
+  "eddies": {"default": 1, "label": "Eddy speed", "min": 0, "max": 4, "step": 0.01, "unit": "×", "help": "Speed up swirling details at the surface."},
+
+  "freeze": {"default": 0, "label": "Frozen fraction", "min": 0, "max": 100, "step": 1, "unit": "%", "help": "Set the initial ice coverage. Exposure and time lapse grow or melt it."},
+  "icicles": {"default": 1, "label": "Icicle length", "min": 0, "max": 3, "step": 0.05, "unit": "×", "help": "Extend ice columns farther down from the lip."},
+  "frost": {"default": 0, "label": "Frost", "min": 0, "max": 100, "step": 1, "unit": "%", "help": "Coat upward-facing surfaces with pale frost."},
+  "translucency": {"default": 36, "label": "Ice transparency", "min": 0, "max": 100, "step": 1, "unit": "%", "help": "Let more background light through ice."},
+
+  "rain": {"default": 58, "label": "Intensity", "min": 0, "max": 100, "step": 1, "unit": "%", "help": "Increase the number of falling weather particles. Clear suspends precipitation."},
+  "slant": {"default": 1.5, "label": "Side drift", "min": -18, "max": 18, "step": 0.1, "unit": "m/s", "help": "Drive precipitation sideways. Sideways rain and Blizzard add 6 m/s."},
+  "fallSpeed": {"default": 1, "label": "Fall speed", "min": 0.1, "max": 3, "step": 0.05, "unit": "×", "help": "Change the fall speed of rain, hail, snow and windblown leaves."},
+  "flakes": {"default": 1, "label": "Particle size", "min": 0.25, "max": 3, "step": 0.05, "unit": "×", "help": "Scale individual rain, hail or snow particles."},
+  "fluff": {"default": 65, "label": "Fluffiness", "min": 0, "max": 100, "step": 1, "unit": "%", "help": "Soften the edges of flakes in Snow or Blizzard."},
+  "lightning": {"default": 0, "label": "Lightning", "min": 0, "max": 100, "step": 1, "unit": "%", "help": "Increase flash brightness. Set to zero to disable flashes. Strike interval sets how often they come."}
+}
