@@ -68,6 +68,13 @@ function straight(p: Pattern, tempo: number, time: number) {
     : p.offset + Math.max(0, time - p.start) * tempo * p.division / 60
 }
 
+// A saved tempo edit marks one simulation's time. A fresh simulation
+// starts on the downbeat. Undo on a running visit keeps its own anchor.
+export function onPatternClock(pattern: Pattern | null, live?: Pattern | null) {
+  const start = live?.start ?? 0, offset = live?.offset ?? 0
+  return pattern && (pattern.start !== start || pattern.offset !== offset) ? { ...pattern, start, offset } : pattern
+}
+
 export function retimePattern(base: Settings, next: Settings, time: number) {
   const p = base.px24, q = next.px24
   if (p?.on && q?.on && !q.sync && (base.audioTempo !== next.audioTempo || p.division !== q.division))

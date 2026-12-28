@@ -24,6 +24,10 @@ globalThis.historyPage = Object.assign(new EventTarget(), {
 const storage = {
   name: 'storage',
   setup(b) {
+    // Exercise the PX-24 editor's preset handlers without mounting its child controls.
+    b.onResolve({ filter: /\/(preset-strip|step-values|search-field|choice-keys)$/ }, ({ importer }) =>
+      importer.endsWith('/px24-studio.ts') ? { path: 'child', namespace: 'child' } : undefined)
+    b.onLoad({ filter: /.*/, namespace: 'child' }, () => ({ contents: '' }))
     b.onResolve({ filter: /\/history-store$/ }, () => ({ path: 'history-store', namespace: 'stub' }))
     b.onLoad({ filter: /.*/, namespace: 'stub' }, () => ({ contents: `
       const disk = globalThis.historyPage.disk
@@ -59,11 +63,18 @@ const storage = {
 }
 const { outputFiles } = await build({
   plugins: [storage, litStyles],
+  banner: { js: 'const elements = new Map(), customElements = { define: (tag, editor) => elements.set(tag, editor) }' },
   stdin: {
     contents: `
       export { EditHistoryController } from './src/ui/edit-history-controller'
       export { Crossfader } from './src/sim/crossfader'
-      export { arrival, arrive, followParkedLevels, levelsTaken, savedSwitch, setSavedSwitch } from './src/sim/arrival'
+      export { arrival, arrive, followParkedLevels, levelsTaken, savedSwitch, setSavedSwitch, sourcePower } from './src/sim/arrival'
+      export { mixerBuses } from './src/sim/mixer'
+      export { initialPattern, position } from './src/sim/px24'
+      export { px24Presets } from './src/sim/px24-presets'
+      export { retune } from './src/sim/modulation'
+      import './src/ui/px24-studio'
+      export const Studio = elements.get('px24-studio')
       export { sceneToken } from './src/ui/loaded-scenes'
       export { applyPatch } from './src/sim/recipe'
       export { validateSettings } from './src/sim/config'
@@ -345,6 +356,134 @@ test('undo on the other bank follows a paired Master change only while both line
   look()
   assert.deepEqual([a.settings.audioLevel, b.settings.audioLevel, a.settings.audioMixFallsPan], [60, 47, 12])
   assert.equal(edits.history.line.at, at)
+})
+
+test('Master keeps each deck’s parked source through Redo and Undo of the next edit', async () => {
+  const { edits, mix, a, b, look, pan } = await mixerHistory()
+  const strip = m.mixerBuses.find(row => row.sources.includes('audioWf33'))
+  const decks = [[a, 5], [b, 11]]
+  for (const [slot, level] of decks) {
+    const visit = m.sceneToken(slot)
+    slot.settings = { ...slot.settings, audioWf33: level }
+    m.followParkedLevels(visit, slot.settings)
+    const off = m.sourcePower(slot.settings, strip, false, visit)
+    m.levelsTaken(off, visit)
+    slot.settings = { ...slot.settings, ...off }
+    m.followParkedLevels(visit, slot.settings)
+    look()
+  }
+  edits.master(60, () => mix.listen({ audioLevel: 60 }))
+  look()
+  for (const [slot, level] of decks) {
+    const wake = () => m.sourcePower(slot.settings, strip, true, m.sceneToken(slot)).audioWf33
+    edits.undo(false, slot)
+    edits.redo(false, slot)
+    assert.equal(wake(), level)
+    pan(slot, 12)
+    edits.undo(false, slot)
+    assert.equal(wake(), level)
+  }
+})
+
+test('Cancel restores the pre-mix source balance while keeping a reversible Master edit', async () => {
+  const shell = await start(), { edits } = shell
+  const { owner } = shell.scene, visit = m.sceneToken(owner)
+  const strip = m.mixerBuses.find(row => row.sources.includes('audioWf33'))
+  shell.tune({ audioLevel: 23, audioWf33: 5 })
+  const off = m.sourcePower(shell.scene.settings, strip, false, visit)
+  m.levelsTaken(off, visit)
+  shell.tune(off)
+  const { settings } = shell.scene
+  const mix = new m.Crossfader({ index: 0, settings }, 1)
+  mix.active.token = visit
+  shell.put({ mix, owner: mix.active })
+  edits.look()
+  edits.master(60, () => mix.listen({ audioLevel: 60 }))
+  // The same token can since have gained a different parked balance on A.
+  m.sourcePower({ ...settings, audioWf33: 16 }, strip, false, visit)
+  shell.put({ mix: undefined, owner, settings: { ...settings, audioLevel: 60 } })
+  edits.mixCancelled()
+  const check = level => {
+    assert.equal(shell.level, level)
+    assert.equal(m.sourcePower(shell.scene.settings, strip, true, visit).audioWf33, 5)
+  }
+  check(60)
+  edits.undo()
+  check(23)
+  edits.redo()
+  check(60)
+})
+
+test('PX-24 restarts on opening a history visit and keeps time on edits within it', async () => {
+  const shell = await start()
+  const base = { ...preset(1), audioTempo: 90, px24: { ...m.initialPattern(), on: true } }
+  const changed = m.retune(base, { ...base, audioTempo: 120 }, 5)
+  const step = shell.open(1, changed)
+  shell.tune({ mist: 52 })
+  shell.edits.undo()
+  assert.equal(shell.scene.settings.px24.offset, 30)
+  shell.save()
+  const restored = await reload()
+  assert.equal(restored.scene.settings.px24.offset, 0)
+  assert.equal(restored.scene.settings.px24.start, 0)
+  shell.open(2)
+  shell.edits.go(step)
+  const phase = time => m.position(shell.scene.settings.px24, 120, time)
+  assert.ok(phase(4.99) < phase(5))
+  assert.equal(phase(5), 40)
+  shell.tune({ mist: 64 })
+  shell.edits.undo()
+  assert.equal(phase(5), 40)
+  assert.equal(changed.px24.offset, 30)
+})
+
+test('PX-24 restarts on inactive deck reload and capture, preserving the playing deck', () => {
+  const pattern = { ...m.initialPattern(), on: true, start: 5, offset: 30 }
+  const mix = new m.Crossfader({ index: 0, settings: { ...preset(0), px24: pattern } }, 1)
+  mix.slot('B').settings = { ...mix.slot('B').settings, px24: pattern }
+  for (const [active, other] of [['A', 'B'], ['B', 'A']]) {
+    const saved = mix.serialize(10)
+    const patch = (other === 'A' ? saved.a : saved.b).patch
+    assert.equal(patch.px24.offset, 0)
+    patch.px24 = pattern // Older files stored both anchors.
+    const copy = m.Crossfader.restore(saved)
+    assert.equal(copy.slot(active).settings.px24.offset, 30)
+    assert.equal(copy.slot(other).settings.px24.start, 0)
+    assert.equal(copy.slot(other).settings.px24.offset, 0)
+    copy.capture(other)
+    assert.equal(copy.slot(other).settings.px24.offset, 0)
+    mix.swap()
+  }
+  assert.equal(pattern.offset, 30)
+})
+
+test('PX-24 Restore pattern belongs to the visit that tried the preset', () => {
+  const editor = new m.Studio()
+  const actions = () => editor.presets().values.filter(value => typeof value === 'function')
+  editor.addEventListener('tune', e => { editor.settings = { ...editor.settings, ...e.detail } })
+  const choose = index => actions().at(-1)({ stopPropagation() {}, detail: { px24: m.px24Presets[index] } })
+  const open = first => {
+    editor.editVisit = {}
+    editor.settings = { ...preset(0), px24: m.initialPattern() }
+    editor.settings.px24.lanes[0].values[0] = first
+  }
+  open(19)
+  choose(2)
+  const lateRestore = actions()[0]
+  const a = editor.editVisit
+  const first = editor.settings
+  open(81)
+  actions()[0]()
+  lateRestore()
+  assert.equal(editor.settings.px24.lanes[0].values[0], 81)
+  choose(2)
+  choose(3)
+  actions()[0]()
+  assert.equal(editor.settings.px24.lanes[0].values[0], 81)
+  editor.editVisit = a
+  editor.settings = first
+  actions()[0]()
+  assert.equal(editor.settings.px24.lanes[0].values[0], 19)
 })
 
 test('a Master drag stays separate from the prior edit on either deck', async () => {
