@@ -1,6 +1,6 @@
 import { spaceControls, type SpaceEffect, type SpaceKey } from '../sim/space-design'
 import { pitchName } from '../sim/note'
-import { noteHz, orbits, ship, tape, teeth } from './space-display'
+import { headPositions, noteHz, orbits, ship, tape, teeth } from './space-display'
 import { InsertPad } from './insert-pad'
 import { clamp } from './motion-pad'
 
@@ -51,7 +51,8 @@ class SpacePad extends InsertPad {
     c.fillRect(0, 0, w, h)
     if (mode === 'cloud') orbits(c, w, h - 26, Math.round(s[k.audioDubModel]) === 1, s[k.audioDubSize], peak)
     else if (mode === 'comb') teeth(c, w, h - 26, Math.round(s[k.audioCombVoice]), s[k.audioCombPitch], s[k.audioCombRing])
-    else tape(c, w, h - 26, Math.round(s[k.audioEchoMode]), s[k.audioEchoFeedback], s[k.audioEchoSpring])
+    else tape(c, w, h - 26, Math.round(s[k.audioEchoMode]), s[k.audioEchoFeedback], s[k.audioEchoSpring],
+      headPositions(s, k))
     c.fillStyle = '#8ee4c2'
     c.fillRect(w - 7, h - 34, 3, -(h - 46) * peak)
     if (mode === 'cloud') ship(c, px, py, peak)

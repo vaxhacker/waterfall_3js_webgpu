@@ -51,6 +51,14 @@ The **Playback heads** menu compares the twelve routings at 50% feedback. The pa
 
 The settings follow the [Roland mode table and head spacing](https://cdn.roland.com/assets/media/pdf/RE-20_OM.pdf#page=18). In **Spring only**, drag right to increase **Duck** and up to raise **Spring**. Try a few short drum hits. More Duck clears room for each attack and lets the tank rise between hits. The tank takes its signal before the record amplifier, so Drive waits for a tape head. The Space Echo deck rolls off the top, Dub desk leaves more treble and Worn tape sums the tape input to mono, with stronger wow and saturation. Crossfeed only recirculates the tape. The parallel spring has its own decay and stereo path.
 
+## Set each head in inches
+
+Choose ME-201 and set **Head spacing** to **Inches**. Speed sets the tape velocity even if the record loop has no valve or stock selected. Set heads 1, 2 and 3 to 1.50, 2.25 and 3.00 inches and enable mode 11. At 15 IPS the first passes arrive at 100, 150 and 200 ms. At 7½ IPS all three times double. Positions may coincide or arrive out of order. The display marks first arrivals and highlights the selected heads.
+
+For independent delays that ignore speed, set **Head spacing** to **Milliseconds**. Use **Free time** for the first head and **Time 2** and **Time 3** for the others.
+
+Changing the distances or speed during playback in Inches mode bends the pitch. Times are limited to 25 ms through 4.4 s for safe writing and playback at low sample rates. Switch back to **Clock** to use the previous Free or tempo setting. Feedback, spring, age and the optional tape recording stage remain available in both modes. Use [Tape service](TAPE-SERVICE.md) on the strip for a separate through-zero flange.
+
 ## Recording the feedback through Tape
 
 Choose **Reel · Crossing** for stereo triplet repeats. The two lit sockets show the calculated idle voltage and current. Leave one note hanging and close the input. Raise Tube pre for a harder first edge, then compare Ferric and High output at the same Saturation. Open the input again to hear how the next note lands. For softer, slower returns try **Reel · Distant bank**. **Reel · Amber slap** folds the input to mono before the first head.
