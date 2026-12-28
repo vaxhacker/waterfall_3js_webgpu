@@ -242,5 +242,9 @@ export function triode(rate: number) {
     const out = pad * solve(scale * Math.min(8, Math.max(-8, x)), frequency)
     return amount === 1 ? out : reference + amount * (out - reference)
   }
-  return { set, tick, meter, get active() { return !!kind } }
+  function clear() {
+    switchTo()
+    amount = kind ? 1 : 0
+  }
+  return { set, tick, clear, meter, get active() { return !!kind } }
 }

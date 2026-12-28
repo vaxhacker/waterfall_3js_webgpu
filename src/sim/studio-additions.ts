@@ -1,3 +1,4 @@
+import { warmStation } from './audiowarmer-design'
 import { flightStation } from './flight-design'
 import { converter, converterStation } from './converter-design'
 import { insertDefaults, insertOwners } from './insert-design'
@@ -11,6 +12,7 @@ const groups = [
   new Set<string>(tapeIds.flatMap(id => tapeFields.map(key => tapeKey(id, key)))),
   new Set<string>(Object.keys(converterStation)),
   new Set<string>(Object.keys(flightStation)),
+  new Set<string>(Object.keys(warmStation)),
 ]
 const direct = { ...tape.defaults, ...converter.defaults }
 export const studioAdditions = new Map<string, number>()
