@@ -507,6 +507,7 @@ test('interleaved exposures share a centered secondary image and invalidate it o
   const plan=m.photoPlan(127,121,settings,small)
   const image=device.createTexture({size:[plan.passWidth,plan.passHeight],format:'rgba16float'})
   const pose=Float32Array.from(rig.vp.elements)
+  const inverse=Float32Array.from(rig.inverse.elements)
   function sample(batch,layer,expected) {
     const film=rig.exposure(plan,{...m.photoSample(plan,layer,1),batch})
     device.log.uniforms.length=0
@@ -516,9 +517,11 @@ test('interleaved exposures share a centered secondary image and invalidate it o
     const main=uniforms.find(row=>readGlobal(row,'detail')[2]===0)
     assert.equal(mirrors.length,expected)
     assert.equal(readGlobal(main,'sampling')[3],1)
-    assert.deepEqual([...main.slice(0,16)],[...Float32Array.from(film.vp.elements)])
+    assert.deepEqual(readGlobal(main,'vp'),film.vp.elements.map(Math.fround))
+    assert.deepEqual(readGlobal(main,'inv'),film.inverse.elements.map(Math.fround))
     if(expected){
-      assert.deepEqual([...mirrors[0].slice(0,16)],[...pose])
+      assert.deepEqual(readGlobal(mirrors[0],'vp'),[...pose])
+      assert.deepEqual(readGlobal(mirrors[0],'inv'),[...inverse])
       assert.deepEqual([...readGlobal(mirrors[0],'photoUV')],[1,1,0,0])
       assert.equal(readGlobal(mirrors[0],'sampling')[0],1)
     }

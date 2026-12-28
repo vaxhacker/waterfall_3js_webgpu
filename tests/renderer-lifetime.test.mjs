@@ -416,6 +416,49 @@ test('a missing index buffer leaves the last complete tree roots until the next 
   }
 })
 
+test('a mapped root upload can fail midway and retry without losing the visible pair', () => {
+  const state = setup({ mangroves: 6, foliage: false })
+  const { renderer, output, rig, sim, s, device } = state
+  const make = device.createBuffer
+  try {
+    renderer.render(output, rig, sim, s, 0)
+    // Use the real upload callback. An exception inside it happens before
+    // the allocation group can register the new buffer for cleanup.
+    const draw = renderer.objects.treeRoots
+    const palms = new Float32Array(128)
+    const update = rootSpread => draw.update({ ...s, rootSpread }, renderer.terrain, 'here', palms, 1, true)
+    let spread = 1
+    update(spread)
+    const live = device.log.live
+    for (const role of ['VERTEX', 'INDEX']) {
+      for (const method of ['getMappedRange', 'unmap']) {
+        const { mesh, revision } = draw
+        const error = Error(`interrupted ${role} ${method}`)
+        device.createBuffer = spec => {
+          const buffer = make.call(device, spec)
+          if (spec.usage & GPUBufferUsage[role]) buffer[method] = () => { throw error }
+          return buffer
+        }
+        spread += 0.125
+        assert.throws(() => update(spread), error)
+        device.createBuffer = make
+        assert.equal(draw.mesh, mesh)
+        assert.equal(draw.revision, revision)
+        assert.equal(device.log.live, live)
+        assert.ok(draw.growing)
+        update(spread)
+        assert.equal(draw.revision, revision + 1)
+        assert.ok(mesh.vertices.disposed && mesh.indices.disposed)
+        assert.equal(draw.growing, false)
+        assert.equal(device.log.live, live)
+      }
+    }
+  } finally {
+    device.createBuffer = make
+    close(state)
+  }
+})
+
 test('a failed moss view releases the texture created for it', () => {
   const device = deviceForAudit()
   const create = device.createTexture.bind(device)
