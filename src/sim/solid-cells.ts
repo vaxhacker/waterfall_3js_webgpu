@@ -66,7 +66,12 @@ export function solidLayers(terrain: Terrain, vertices: Float32Array, count: num
     }
   }
   for (let i = 0; i < walls.length; i++) {
-    if (walls[i]! > 0) cells[i] = 1
+    if (walls[i]! > 0) {
+      cells[i] = 1
+      // A high river can miss every near-ground sample. Its surface
+      // still carries floaters, even with no low wall elsewhere in the mesh.
+      if (columns && walls[i]! > columns[i]!) any = true
+    }
     if (channel && columns && columns[i]! > 0) channel[i] = 1
   }
   return { solid: any ? cells : undefined, channelSolid: channel }
