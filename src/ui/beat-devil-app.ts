@@ -9,6 +9,7 @@ export const beatDevilApp = defineApp({
   keys: Object.keys(beatDevil.controls),
   opaque: true,
   console: true,
+  monitor: 'BeatDevil',
   needs: [],
   active: s => s.audioBeatDevil ? beatSign(s.audioBeatDevil)[1] : '',
 })

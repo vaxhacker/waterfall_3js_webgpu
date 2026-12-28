@@ -16,6 +16,7 @@ import './mistbank-device'
 import { undertowFields } from '../sim/undertow-design'
 import './undertow-device'
 import './color-device'
+import './wavefolder-device'
 import { gateFields } from '../sim/gate-design'
 import type { MeterReader } from '../sim/mixer'
 import { insertBlock } from './channel-status'
@@ -231,6 +232,9 @@ export class EffectRack {
       case 'Reverb':
         return html`<reverb-device .editVisit=${this.visit} .track=${track} .settings=${s} .authored=${base}
           .enabled=${enabled} .paused=${paused} .pins=${pins}></reverb-device>`
+      case 'Wavefolder':
+        return html`<wavefolder-device .editVisit=${this.visit} .track=${track} .settings=${s} .base=${base}
+          .running=${running} .pins=${pins}></wavefolder-device>`
       case 'TURBULENCE':
       case 'Spectrum':
       case 'Trails':

@@ -173,6 +173,7 @@ export function literalValue(key: Field, value: unknown) {
   if (key === 'lipPlan') return lipName(value)
   if (key === 'rocks') return rockCount(value)
   if (key === 'surgePattern') return pushCount(value)
+  if (key === 'audioTekherLoop') return value ? String(value).split(',').length + ' frozen steps' : 'Live'
   if (key === 'scriptureWords') return wordCount(value)
   if (key === 'deer') return deerCount(value)
   if (key === 'mushroomPatches') return value ? 'Custom' : 'Automatic'

@@ -37,8 +37,8 @@ export async function checkMasterColorLevel(page) {
       return [pcm.getChannelData(0), pcm.getChannelData(1)]
     }
     const results = []
-    for (const name of ['Drive', 'TURBULENCE', 'Spectrum', 'Dotted', 'Trails', 'Peak']) {
-      const tail = name !== 'Drive' && name !== 'Peak'
+    for (const name of ['Drive', 'Wavefolder', 'TURBULENCE', 'Spectrum', 'Dotted', 'Trails', 'Peak']) {
+      const tail = name !== 'Drive' && name !== 'Wavefolder' && name !== 'Peak'
       const reference = await render(name, 1, false)
       const test = await render(name, tail ? 1 : name === 'Peak' ? 2 : .1, tail)
       for (const ear of [0, 1]) {

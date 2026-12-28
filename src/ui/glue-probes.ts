@@ -8,7 +8,8 @@ import { glueAttack, glueRelease } from '../sim/glue-models'
 // optical memory, valve bias and transformer history. The only thing shared
 // with the audio thread is the implementation, never mutable circuit state.
 export const probeRate = 48000
-export type ProbeDials = Pick<GlueDesign, 'audioGlueModel' | 'audioGlueAttack' | 'audioGlueRelease' |
+export type ProbeDials = Pick<GlueDesign, 'audioGlueModel' | 'audioGlueMachine' |
+  'audioGlueAttack' | 'audioGlueRelease' |
   'audioGlueKnee' | 'audioGlueRange' | 'audioGlueRatio' | 'audioGlueAuto' | 'audioGlueColor'>
 
 export type Probe =
@@ -24,7 +25,9 @@ export type ProbeView = typeof probeViews[number]
 // measured reduction of that exact hold, never an assumed steady state.
 export function measureEnvelope(dials: ProbeDials, model: number, probe: Extract<Probe, { above: number }>) {
   const cell = glueCell(probeRate, glueAttack, glueRelease)
-  const s = { ...glue.defaults, ...dials, audioGlueModel: model }
+  // model is the resolved voice under test, independent of the selector
+  // positions remembered by the strip. Never pass it to a saved dial.
+  const s = { ...glue.defaults, ...dials }
   cell.reset(model, 0)
   cell.configure(s)
   const key = 10 ** ((s.audioGlueThreshold + probe.above) / 20)
@@ -64,7 +67,7 @@ export function measureTone(dials: ProbeDials, model: number, probe: Extract<Pro
   cell.reset(model, 0)
   // Fix the gain at unity. Otherwise a different amount of compression
   // would move both the fundamental and the drive of the output stage.
-  cell.configure({ ...glue.defaults, audioGlueModel: model, audioGlueRatio: 1 })
+  cell.configure({ ...glue.defaults, audioGlueRatio: 1 })
   const period = probeRate / probe.frequency
   const color = dials.audioGlueColor / 100
   const wave: number[] = []
@@ -88,7 +91,7 @@ export function measureTone(dials: ProbeDials, model: number, probe: Extract<Pro
 
 // A cache belongs to one open comparison. Changing the cursor, a live LFO,
 // the mixer transport or the other circuit costs no new measurements.
-// At most seven results survive. Switching between a wave and its spectrum
+// One result per voice survives. Switching between a wave and its spectrum
 // reuses the same samples, so both views always describe the same test.
 export function probeBank() {
   let signature = ''

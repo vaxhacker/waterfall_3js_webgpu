@@ -166,10 +166,12 @@ export const stocks = [
   'LomoChrome Purple',
   'LomoChrome Turquoise',
 ] as const
-export const shapes = ['Sine', 'Triangle', 'Saw', 'Square', 'Hold', 'Smooth random'] as const
+export const shapes = ['Sine', 'Triangle', 'Saw', 'Square', 'Hold', 'Smooth random',
+  'Brownian', 'Lorenz', 'Logistic map', 'Perlin noise', 'Probability gate', 'Clock pulse'] as const
 export const channels = ['A', 'B', 'C', 'D'] as const
 export type Channel = (typeof channels)[number]
 export const lfoDials = {
+  chance: ['Gate chance', 0, 100, 1, '%'],
   rate: ['Rate', 0.01, 12, 0.01, 'Hz'],
   depth: ['Depth', 0, 100, 0.1, '%'],
   phase: ['Phase', 0, 360, 1, '°'],

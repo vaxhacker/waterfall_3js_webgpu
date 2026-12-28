@@ -354,7 +354,9 @@ async function checkRackOwnership(app) {
         await view.updateComplete
         gauge.requestUpdate()
         await gauge.updateComplete
-        return gauge.shadowRoot.querySelector('[role=meter]').getAttribute('aria-valuenow')
+        const dial = gauge.shadowRoot.querySelector('needle-gauge')
+        await dial.updateComplete
+        return dial.shadowRoot.querySelector('[role=meter]').getAttribute('aria-valuenow')
       }
       const reductions = [await measure(b), await measure(a), await measure(b), gauge.isConnected]
       const point = plot.shadowRoot.querySelectorAll('button')[2]

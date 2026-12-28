@@ -24,6 +24,7 @@ export function colorKernel(rate: number, first: ColorFrame, effect: ColorEffect
   let head = 0, level = 1, gate = 1, blend = 0, wet = 0
   let firstStep = true
   let steps = 0, phase = 0, speed = 0, depth = 0, echoes = 0, feedback = 0, width = 0
+  let stereo = 0, stagger = 0
   let gain = 1, corner = 0, damping = 1, release = 0, ceiling = 1
   const glide = Math.round(rate * .012)
   let targetCorner = 0, ratio = 1, remaining = 0
@@ -32,6 +33,12 @@ export function colorKernel(rate: number, first: ColorFrame, effect: ColorEffect
     wet = (s.audioFlightMix ?? s.audioPrismMix ?? s.audioTrailMix ?? s.audioDottedMix ?? s.audioBurnMix ?? 100) / 100
     feedback = (s.audioFlightFeedback ?? s.audioPrismFeedback ?? s.audioTrailFeedback ?? s.audioDottedFeedback ?? 0) / 100
     width = (s.audioTrailWidth ?? s.audioPrismSpread ?? 0) / 100
+    if (flight) {
+      stereo = (s.audioFlightTrails ?? 0) >= .5 ? 1 : 0
+      width = (s.audioFlightTrailWidth ?? 120) / 100
+      taps[2] = (s.audioFlightTrailTime ?? 370) * rate / 1000
+      taps[3] = taps[2] * 1.37
+    }
     if (spectrum) {
       for (let i=0; i<8; i++) taps[i] = (s[(`audioPrismBand${i+1}`) as ColorKey] ?? 0) * rate / 1000
     } else if (trails) {
@@ -72,6 +79,7 @@ export function colorKernel(rate: number, first: ColorFrame, effect: ColorEffect
   }
   update(first)
   offsets.set(taps)
+  stagger = stereo
   blend = wet
   function read(track: number, delay: number) {
     const point = head - Math.max(1, delay)
@@ -114,6 +122,10 @@ export function colorKernel(rate: number, first: ColorFrame, effect: ColorEffect
         gate = firstStep ? target : gate + (target - gate) * ease
         firstStep = false
         meter[0] = step
+        // Fade between read heads on the same delay line. A mode change
+        // keeps the tail without sweeping its pitch through the two times.
+        stagger += (stereo - stagger) * ease
+        if (Math.abs(stereo - stagger) < 1e-6) stagger = stereo
       }
       if (spectrum) {
         for (let j=0; j<8; j++) offsets[j] = offsets[j]! + (taps[j]! - offsets[j]!) * ease
@@ -157,13 +169,23 @@ export function colorKernel(rate: number, first: ColorFrame, effect: ColorEffect
           }
           if (drive) { mix[ear] = signal; continue }
           offsets[ear] = offsets[ear]! + (taps[ear]! - offsets[ear]!) * ease
-          const tap = read(ear, offsets[ear]!)
+          let tap = read(ear, offsets[ear]!)
+          if (flight) {
+            const n = 2 + ear
+            offsets[n] = offsets[n]! + (taps[n]! - offsets[n]!) * ease
+            if (stagger) tap += stagger * (read(ear, offsets[n]!) - tap)
+          }
           const repeat = filters[2 + ear]! + roll * (tap - filters[2 + ear]!)
           filters[2 + ear] = repeat
           ring[(dotted ? ear : 1 - ear) * length + head] = signal + feedback * repeat
           mix[ear] = flight ? signal + repeat * echoes : repeat
         }
         if (gainLeft && !--gainLeft) currentGain = nextGain
+        if (flight && stagger) {
+          const extra = (filters[2]! - filters[3]!) * (width - 1) * .5 * stagger * echoes
+          mix[0] = mix[0]! + extra
+          mix[1] = mix[1]! - extra
+        }
         if (trails) {
           const mid = (mix[0]! + mix[1]!) / 2, side = (mix[0]! - mix[1]!) * width / 2
           mix[0] = mid + side

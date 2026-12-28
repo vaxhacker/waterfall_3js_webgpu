@@ -15,7 +15,7 @@ const { outputFiles } = await build({
       export { otherLocations, settingLocations } from './src/ui/setting-locations'
       export { instruments } from './src/ui/instrument-catalog'
       export { mixerAddress } from './src/ui/mixer-address'
-      export { legacyColorKey } from './src/sim/material-edits'
+      export { legacyControlKey } from './src/sim/legacy-controls'
       export { isField } from './src/ui/catalog'
       export { defaults } from './src/sim/settings'
     `,
@@ -29,7 +29,7 @@ const { outputFiles } = await build({
   target: 'es2022',
 })
 const m = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
-const keys = Object.keys(m.defaults).filter((key) => m.isField(key) && !m.legacyColorKey(key))
+const keys = Object.keys(m.defaults).filter((key) => m.isField(key) && !m.legacyControlKey(key))
 
 // The locations are generated from the controls each window draws. A setting
 // that is missing there has nothing for a jump to show.

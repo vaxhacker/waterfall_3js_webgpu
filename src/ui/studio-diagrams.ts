@@ -3,7 +3,7 @@ import { glueDiagrams } from './glue-response'
 import { html, svg } from 'lit'
 import { mistbankOptions } from '../sim/mistbank-design'
 import { tapeStocks } from '../sim/coating-design'
-import { clocks, converterBanks, converterFilters, filterPositions, filterTypes, noiseTypes, quantizers,
+import { clocks, converterBanks, converterFilters, noiseTypes, quantizers,
   valvePositions } from '../sim/converter-design'
 import { coilNames } from '../sim/echo-reel-design'
 import { flightModes } from '../sim/flight-design'
@@ -58,10 +58,6 @@ const diagrams = new Map<readonly string[], readonly Sketch[]>([
     ['M5 24H16C27 24 26 6 36 6S45 24 56 24H67', 'M5 24H67'],
     ['M5 24H24C36 24 36 7 48 7H67', 'M5 24H67'],
   ]],
-  [filterTypes, [
-    [flat], [low], ['M5 32C29 32 32 9 44 9H67'],
-    ['M5 32C22 32 24 7 36 7S50 32 67 32'], ['M5 9H23C32 9 32 32 36 32S40 9 49 9H67'],
-  ]],
   [converterFilters, [[flat], [low]]],
   [quantizers, [
     [ramp, zero], ['M7 31H18V25H30V19H42V13H54V7H65', zero],
@@ -75,10 +71,6 @@ const diagrams = new Map<readonly string[], readonly Sketch[]>([
   [converterBanks, [
     ['M23 19H54M23 13V25M54 13V25', wire],
     ['M6 19H66M6 13V25M66 13V25', wire],
-  ]],
-  [filterPositions, [
-    ['M5 11H10Q15 11 18 21T24 27', chip + 'M45 19H67'],
-    ['M48 11H53Q58 11 61 21T67 27', chip + 'M5 19H27'],
   ]],
   [valvePositions, [[before, chip + links], [after, chip + links], [before + after, chip + links]]],
   [valveModels, [

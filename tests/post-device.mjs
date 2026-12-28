@@ -303,7 +303,7 @@ export async function checkPost(page) {
     const missing = await host.evaluate(async el => {
       const missing = []
       for (const key of window.model.instruments[el.app].keys) {
-        if (!window.model.legacyColorKey(key) && !await window.model.revealSetting(el, key)) missing.push(key)
+        if (!window.model.legacyControlKey(key) && !await window.model.revealSetting(el, key)) missing.push(key)
       }
       const panel = el.shadowRoot.querySelector('scene-exe,julia-fracter')
       for (const detail of panel.shadowRoot.querySelectorAll('settings-details')) detail.removeAttribute('open')

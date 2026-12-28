@@ -71,4 +71,7 @@ export const warmPresets = {
     audioWarmLowLimit: 3, audioWarmLowRelease: 2, audioWarmMidBend: 9, audioWarmHighBend: 4, audioWarmHighRelease: .6,
     audioWarmStock: 1, audioWarmFlux: 55, audioWarmBias: 16,
   },
+  ...Object.fromEntries(Object.entries(factory)
+    .filter(([, patch]) => patch.audioWarmMachine > 0)
+    .map(([name, patch]) => [name, { ...start, ...patch }])),
 } satisfies Record<string, typeof start>

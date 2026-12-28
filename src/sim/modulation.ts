@@ -1,3 +1,4 @@
+import { pathValue, perlin, probabilityGate } from './generative-wave'
 import { applyPattern, position, retimePattern, valueAt } from './px24'
 import { carryMix, mixTimed, sampleMix } from './signal-mix'
 import { playOctopus } from './octopus'
@@ -61,12 +62,12 @@ export function oscillator(s: Settings, id: Channel, t: number) {
   // square still reads +1 there, while sampling once at .5 s gives −1.
   const boundary = Math.round(2 * raw) / 2
   const phase = Math.abs(raw - boundary) < 1e-10 ? boundary : raw
-  return waveform(s[`shape${id}`], id, phase, lfoEnvelope(s, id, t))
+  return waveform(s[`shape${id}`], id, phase, lfoEnvelope(s, id, t), s[`chance${id}`])
 }
 
 /** The unwrapped phase seeds each random step. Menus sample this function
  * at unity without consulting the transport or advancing the scene. */
-export function waveform(shape: Settings['shapeA'], id: Channel, phase: number, level = 1) {
+export function waveform(shape: Settings['shapeA'], id: Channel, phase: number, level = 1, chance = 50) {
   const f = phase - Math.floor(phase)
   switch (shape) {
     case 'Sine':
@@ -77,6 +78,16 @@ export function waveform(shape: Settings['shapeA'], id: Channel, phase: number, 
       return f < 0.5 ? level : -level
     case 'Saw':
       return level * (2 * f - 1)
+    case 'Brownian':
+    case 'Lorenz':
+    case 'Logistic map':
+      return level * pathValue(shape, id, phase)
+    case 'Perlin noise':
+      return level * perlin(id, phase)
+    case 'Probability gate':
+      return level * probabilityGate(id, phase, chance)
+    case 'Clock pulse':
+      return f < .25 ? level : -level
     case 'Hold':
     case 'Smooth random': {
       const random = (index: number) => {

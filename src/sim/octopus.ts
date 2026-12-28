@@ -1,6 +1,7 @@
 import { mixReading, readMix } from './signal-mix'
 import { retiredSetting } from './legacy'
-import { availableTarget, rangedTarget, readTarget, targetValue } from './macros'
+import { legacyConverterKey } from './converter-design'
+import { availableTarget, canMap, rangedTarget, readTarget, targetValue } from './macros'
 import type { Held } from './drivers'
 import type { MacroTarget } from './macro-dials'
 import { emptyOctopus, type Octopus } from './octopus-design'
@@ -28,12 +29,13 @@ export function readOctopus(value: unknown): Octopus {
     throw Error('Invalid Octopus input or arm count')
   const mix = 'mix' in value ? readMix(value.mix) : undefined
   const input = retiredSetting(source) ? emptyOctopus.source : source
-  if (!octopusSource(input)) throw Error('Invalid Octopus input or arm count')
+  // Stored legacy filter assignments remain readable without appearing in the picker.
+  if (!octopusSource(input) && !(legacyConverterKey(input) && canMap(input))) throw Error('Invalid Octopus input or arm count')
   const used = new Set<string>()
   const arms = Array.from(targets).flatMap(item => {
     if (retiredSetting(item?.key)) return []
     const target = readTarget(item, used)
-    if (!octopusTarget(target.key, input)) throw Error('Invalid Octopus destination')
+    if (!octopusTarget(target.key, input) && !(legacyConverterKey(target.key) && target.key !== input)) throw Error('Invalid Octopus destination')
     return [target]
   })
   // A missing input must not transfer control of its arms to another dial.

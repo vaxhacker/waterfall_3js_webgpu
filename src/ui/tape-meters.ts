@@ -3,26 +3,15 @@ import { html, LitElement, svg } from 'lit'
 import type { FallsAudio } from '../sim/sound'
 import type { TapeId } from '../sim/tape-design'
 import { foundation } from './foundation'
+import { needleScale } from './needle-gauge'
 import styles from './styles/tape-meters.css'
 
-// Calibrate a pair of moving-coil faces from the kernel's smoothed power.
-// The scale is expanded at low levels to make a quiet return readable.
-function tip(value: number, radius = 96) {
-  // 10^((value−6)/40) is a square root in amplitude, or a fourth root in power. It
-  // spans about .126 to 1 from −30 to +6. Removing .126 and dividing by the
-  // remaining .874 maps it onto the arc. The upright needle is about −3.98 VU.
-  const arc = -0.92 + 1.84 * ((10 ** ((value - 6) / 40) - 0.126) / 0.874)
-  return [110 + radius * Math.sin(arc), 127 - radius * Math.cos(arc)] as const
-}
-const arc = (from: number, to: number) => `M${tip(from)} A96 96 0 0 1 ${tip(to)}`
-const marks = [-30, -20, -15, -10, -7, -5, -3, 0, 2, 4, 6].map((n) => {
-  const [x, y] = tip(n, 108)
-  return svg`<g class=${n >= 0 ? 'red' : ''}>
-    <path d=${`M${tip(n)}L${tip(n, 87)}`} />
-    <text x=${x} y=${y + 3}>${n > 0 ? '+' + n : n}</text>
-  </g>`
+const scale = needleScale({
+  width: 220, height: 105, pivot: 127, radius: 96, signed: true,
+  marks: [-30, -20, -15, -10, -7, -5, -3, 0, 2, 4, 6], warning: [0, 6],
+  // Fourth root of power stretches the quiet end. Upright at about −3.98 VU.
+  angle: value => -.92 + 1.84 * ((10 ** ((value - 6) / 40) - .126) / .874),
 })
-const ticks = Array.from({ length: 27 }, (_, j) => `M${tip(j - 20)}L${tip(j - 20, 92)}`).join('')
 // Power is amplitude squared. 10 log₁₀(power) = 20 log₁₀(RMS).
 // At the original setting of −18 dB, power 10^−1.8 reads 0 VU.
 const db = (power: number, reference: number) => Math.max(-30, Math.min(6, -reference + 10 * Math.log10(power)))
@@ -87,19 +76,9 @@ export class TapeMeters extends LitElement {
     const value = db(power, this.reference ?? -18)
     const label = ear + ' tape ' + (this.input ? 'input' : 'output')
     const reading = value > -30 ? (value > 0 ? '+' : '') + value.toFixed(1) : '−∞'
-    return html`<div class="face">
-      <svg viewBox="0 0 220 105" role="meter" aria-label=${label}
-        aria-valuemin="-30" aria-valuemax="6" aria-valuenow=${value.toFixed(1)} aria-valuetext=${reading + ' VU'}
-        data-tip="Average power at the tape head. Zero equals ${this.reference ?? -18} dBFS RMS. The red lamp indicates a peak at full scale.">
-        <path d=${arc(-30, 0)}/><path class="red" d=${arc(0, 6)} stroke-width="4"/>
-        <path d=${ticks}/>${marks}
-        <text class="unit" x="110" y="71">VU</text>
-        <text class="ear" x="110" y="85">${ear.toUpperCase()}</text>
-        <path class="needle" d=${'M110 127L' + tip(value, 99)}/>
-        <circle cx="110" cy="121" r="26" fill="#211c1c"/>
-        <circle class=${peak >= 1 ? 'hot' : 'lamp'} cx="202" cy="88" r="5"/>
-      </svg>
-    </div>`
+    return html`<needle-gauge class="face" .scale=${scale} .value=${value} .label=${label}
+      .text=${reading + ' VU'} .lamp=${peak >= 1} caption="VU" .detail=${ear.toUpperCase()}
+      data-tip="Average power at the tape head. Zero equals ${this.reference ?? -18} dBFS RMS. The red lamp indicates a peak at full scale."></needle-gauge>`
   }
 
   protected override render() {

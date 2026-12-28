@@ -204,6 +204,12 @@ if (verified) {
     .update(preview)
     .digest('hex')
     .slice(0, 16)
+  // Fingerprint every production build. A recorded release must also
+  // pass the complete rack run before it can receive a package receipt.
+  if (!test) {
+    const { checkRelease } = await import('./tests/the-squirts/check.mjs')
+    await checkRelease({ version, release, revision: start?.head, full: record })
+  }
   await writeFile('dist/version.json', JSON.stringify(release))
   const siteHTML = html.replace(
     '<head>',

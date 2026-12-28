@@ -439,3 +439,137 @@ test('sliding the highest chord into a two-sample Comb period keeps both banks a
     assert.ok(l.some(v => Math.abs(v) > .001) && r.some(v => Math.abs(v) > .001))
   }
 })
+
+test('Delay circuits survive minification, keep the inactive ear empty and clear their recording states', () => {
+  const rate = 48000
+  const inputs = Float32Array.from({ length: 128 }, (_, i) => Math.sin(i * .29) * .24)
+  const zero = new Float32Array(128)
+  const signatures = new Set()
+  for (let audioEchoMachine = 0; audioEchoMachine <= 6; audioEchoMachine++) {
+    const frame = { ...initial, audioDubModel: 2, audioEchoMachine, audioEchoMode: 0,
+      audioEchoTime: 25, audioEchoAge: 37, audioEchoFlutter: 53, audioEchoPitch: 8 }
+    const direct = m.echoKernel(rate, frame, m.echoTime, m.transport)
+    const unit = worklet(m.dubSource, frame)
+    const left = new Float32Array(128), right = new Float32Array(128)
+    const a = new Float32Array(128), b = new Float32Array(128)
+    let energy = 0
+    for (let n = 0; n < 28; n++) {
+      const x = n ? zero : inputs
+      direct.process(128 * n / rate, x, zero, left, right)
+      unit.process([[x, zero]], [[a, b]])
+      // Summing dry +0 into a decaying negative sample can change −0 to
+      // +0. Compare the numeric samples exactly, including all subnormals.
+      assert.ok(a.every((value, i) => value === left[i]))
+      assert.deepEqual(b, zero)
+      for (const y of left) energy += y * y
+    }
+    assert.ok(Number.isFinite(energy) && energy > .01)
+    signatures.add(energy.toFixed(5))
+    direct.reset()
+    for (let n = 0; n < 28; n++) {
+      direct.process(128 * n / rate, zero, zero, left, right)
+      assert.deepEqual(left, zero)
+    }
+  }
+  assert.equal(signatures.size, 7)
+})
+
+test('MicroPitch moves the two channels in opposite directions by the same cents on every head', () => {
+  // Fit the periods between rising crossings once both overlapping windows
+  // are full. A shift applied to the head spacing would triple on head three.
+  for (const rate of [32000, 48000, 96000]) for (const audioEchoMode of [0, 2]) {
+    const frame = { ...initial, audioEchoMachine: 4, audioEchoMode, audioEchoPitch: 37, audioEchoTime: 25 }
+    const unit = m.echoKernel(rate, frame, m.echoTime, m.transport)
+    const x = Float32Array.from({ length: rate }, (_, i) => .12 * Math.sin(2 * Math.PI * 440 * i / rate))
+    const left = new Float32Array(rate), right = new Float32Array(rate)
+    unit.process(0, x, x, left, right)
+    for (const [signal, cents] of [[left, 37], [right, -37]]) {
+      const crossings = []
+      for (let i = rate / 4; i < rate; i++) if (signal[i - 1] < 0 && signal[i] >= 0)
+        crossings.push(i - signal[i] / (signal[i] - signal[i - 1]))
+      const frequency = rate * (crossings.length - 1) / (crossings.at(-1) - crossings[0])
+      assert.ok(Math.abs(1200 * Math.log2(frequency / 440) - cents) < 1, String(frequency))
+    }
+  }
+})
+
+test('Chorus clocks shorten free head times, obey sync and differentiate stereo motion from mono', () => {
+  const rate = 32000, x = new Float32Array(Math.floor(rate / 3))
+  for (let i = 0; i < x.length; i++) x[i] = .12 * Math.sin(.2 * i)
+  for (const [audioEchoMachine, factor] of [[5, .5], [6, .25]]) {
+    const frame = { ...initial, audioEchoMode: 0, audioEchoMachine, audioEchoTime: 40 }
+    assert.equal(render(frame, .1, rate).findIndex(Boolean), 1280 * factor)
+    assert.equal(render({ ...frame, audioEchoClock: 1 }, .2, rate).findIndex(Boolean), 4000)
+    const unit = m.echoKernel(rate, { ...frame, audioEchoAge: 55 }, m.echoTime, m.transport)
+    const l = new Float32Array(x.length), r = new Float32Array(x.length)
+    unit.process(0, x, x, l, r)
+    assert.equal(l.some((v, i) => Math.abs(v - r[i]) > .05), audioEchoMachine === 5)
+  }
+})
+
+test('Retuning mid-fade keeps the feedback loop bounded and finishes on the latest circuit', () => {
+  const rate = 44100
+  const frame = { ...initial, audioEchoTime: 25, audioEchoMode: 0, audioEchoFeedback: 108,
+    audioEchoModel: 2, audioEchoAge: 100, audioEchoFlutter: 100, audioEchoDrive: 100 }
+  const unit = m.echoKernel(rate, frame, m.echoTime, m.transport)
+  const x = Float32Array.from({ length: 128 }, (_, i) => 9 * Math.sin(i * i * .025))
+  const a = new Float32Array(128), b = new Float32Array(128)
+  let peak = 0
+  for (let i = 0; i < 120; i++) {
+    unit.update({ ...frame, audioEchoMachine: (i * 3) % 7, audioEchoPitch: i % 2 ? 50 : -50 })
+    unit.process(i * 128 / rate, x, x, a, b)
+    for (let j = 0; j < 128; j++) peak = Math.max(peak, Math.abs(a[j]), Math.abs(b[j]))
+  }
+  assert.ok(peak > .01 && peak <= 1, String(peak))
+  const last = { ...initial, audioEchoTime: 28, audioEchoMode: 0, audioEchoMachine: 6 }
+  unit.update(last)
+  for (let i = 0; i < 500; i++) unit.process(i * 128 / rate, undefined, undefined, a, b)
+  // At zero depth this must now sound exactly like a cold CE-2. All old
+  // charge, feedback, head motion and conversion gain have had time to settle.
+  const reference = m.echoKernel(rate, last, m.echoTime, m.transport)
+  const l = new Float32Array(128), r = new Float32Array(128)
+  for (let i = 0; i < 8; i++) {
+    unit.process(i * 128 / rate, x, x, a, b)
+    reference.process(i * 128 / rate, x, x, l, r)
+    assert.ok(a.every((y, j) => Math.abs(y - l[j]) < .001))
+  }
+})
+
+test('short chorus and detuned heads read the completed reel at small and large block sizes', () => {
+  // At 8 kHz a fast CE-2 head can read 32 frames behind the cursor.
+  // Compare a full worklet quantum against one smaller than that delay.
+  for (const rate of [8000, 32000]) for (const audioEchoMachine of [4, 5, 6]) {
+    const frame = { ...initial, audioEchoMachine, audioEchoMode: 0, audioEchoTime: 25,
+      audioEchoAge: 100, audioEchoPitch: 50, audioEchoStock: 1, audioEchoSaturation: 65 }
+    const x = Float32Array.from({ length: rate / 4 }, (_, i) => .37 * Math.cos(i * .17))
+    function pass(stride, audioEchoStock) {
+      const unit = m.echoKernel(rate, { ...frame, audioEchoStock }, m.echoTime, m.transport)
+      const l = new Float32Array(x.length), r = new Float32Array(x.length)
+      for (let i = 0; i < x.length; i += stride) {
+        const read = buffer => buffer.subarray(i, i + stride)
+        unit.process(i / rate, read(x), undefined, read(l), read(r))
+      }
+      assert.equal(unit.faults, 0)
+      assert.ok(l.every(Number.isFinite) && l.some(v => Math.abs(v) > .01))
+      return l
+    }
+    const reel = pass(128, 1)
+    assert.deepEqual(reel, pass(13, 1))
+    assert.notDeepEqual(reel, pass(128, 0))
+  }
+})
+
+test('the physical head bank overrides free-time scaling in both chorus circuits', () => {
+  // The third head leads, reversing the ordinary 1:2:3 clock. Check all
+  // three taps at zero depth so there is no ambiguity about arrival times.
+  for (const audioEchoMachine of [5, 6]) {
+    const shape = { audioEchoMachine, audioEchoMode: 10, audioEchoSpring: 0, audioEchoDistance: 2,
+      audioEchoTime: 210, audioEchoTime2: 150, audioEchoTime3: 45 }
+    const wet = render(shape, .3, 32000)
+    assert.equal(wet.findIndex(Boolean), 45 * 32)
+    for (const ms of [45, 150, 210]) {
+      assert.ok(Math.abs(wet[ms * 32 - 1]) < 1e-5)
+      assert.ok(Math.abs(wet[ms * 32]) > .001)
+    }
+  }
+})

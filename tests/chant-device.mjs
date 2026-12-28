@@ -183,8 +183,7 @@ export async function checkChant(page) {
   const preset = panel.getByRole('combobox', { name: 'Chant preset' })
   const melody = panel.getByRole('combobox', { name: 'Chant melody' })
   const pad = panel.getByRole('group', { name: 'Vowel and register' })
-  const glass = pad.locator('scene-glass')
-  const still = glass.getByRole('img', { name: 'Moonrise at the twin falls' })
+  const emblem = panel.getByRole('img', { name: 'Waterfall logo' })
   const status = panel.locator('.status')
   const light = panel.locator('.sounding')
   const cursor = panel.locator('.cursor')
@@ -197,32 +196,8 @@ export async function checkChant(page) {
   try {
     assert.equal(await count(), 0)
     assert.match(await status.innerText(), /off or paused/)
-    await still.waitFor({ state: 'visible' })
-    assert.ok(await still.evaluate(async img => { await img.decode(); return img.naturalWidth > 0 }))
-    // Scene frames must not depend on starting the audio context.
-    await panel.evaluate(el => {
-      el.attached = el.released = 0
-      el.watchVideo = (_, view) => {
-        el.attached++
-        el.view = view
-        return () => el.released++
-      }
-      el.camera = {
-        matrixWorld: { elements: [1,0,0,0, 0,1,0,0, 0,0,1,0, -.72,3.24,20,1] },
-        projectionMatrix: { elements: [1,0,0,0, 0,1.6,0,0, 0,0,1,0, 0,0,0,1] },
-      }
-    })
-    await glass.getByRole('img', { name: 'Waterfall from the scene camera' }).waitFor({ state: 'visible' })
-    await panel.evaluate(el => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
-    const [crop, shifted, rate] = await panel.evaluate(el => {
-      const first = el.view.cut()
-      el.camera.matrixWorld.elements[12] += 2
-      return [first, el.view.cut(), el.view.rate]
-    })
-    assert.ok(crop.across > 0 && crop.down > 0)
-    assert.ok(Math.abs(crop.width * 1.6 / crop.height - crop.across / crop.down) < 1e-6)
-    assert.ok(shifted.x < crop.x)
-    assert.equal(rate, 20)
+    await emblem.waitFor({ state: 'visible' })
+    assert.equal(await pad.locator('scene-glass, img').count(), 0)
     assert.equal(await panel.getByRole('slider').count(), 15)
     for (const source of ['LFO A', 'LFO B', 'LFO C', 'LFO D', 'Sidechain'])
       assert.equal(await panel.getByRole('button', { name: new RegExp(`^${source} · `) }).count(), 16)
@@ -264,8 +239,8 @@ export async function checkChant(page) {
     })
     await pad.press('ArrowUp')
     assert.deepEqual(await panel.evaluate(el => el.writes.at(-1)), { audioChantRegister: 2 })
-    const falls = await glass.boundingBox()
-    await page.mouse.move(falls.x + falls.width / 2, y)
+    const singer = await pad.locator('.singer').boundingBox()
+    await page.mouse.move(singer.x + singer.width / 2, y)
     await page.mouse.down()
     await page.mouse.move(x(74), y - 32)
     assert.deepEqual(await panel.evaluate(el => el.writes.at(-1)), { audioChantMouth: 74, audioChantRegister: 4 })
@@ -288,7 +263,7 @@ export async function checkChant(page) {
       assert.deepEqual(await read(), [20, 20])
     })
     // A second editor takes the vowel. Only our register move should roll back.
-    await page.mouse.move(falls.x + falls.width / 2, y)
+    await page.mouse.move(singer.x + singer.width / 2, y)
     await page.mouse.down()
     try {
       await page.mouse.move(x(74), y - 32)
@@ -360,14 +335,8 @@ export async function checkChant(page) {
       el.settings = { ...el.settings, audioLevel: 39, audioMixChantDry: -60, audioMixChantTapeA: -60, audioMixChantTapeB: -60 }
     })
     assert.match(await status.innerText(), /Dry and sends off/)
-    assert.deepEqual(await panel.evaluate(el => [el.attached, el.released]), [1, 0])
-    await panel.evaluate(el => el.view.failed())
-    await still.waitFor({ state: 'visible' })
-    await panel.evaluate(el => { el.watchVideo = el.watchVideo.bind(el) })
-    await glass.getByRole('img', { name: 'Waterfall from the scene camera' }).waitFor({ state: 'visible' })
     await page.emulateMedia({ reducedMotion: 'reduce' })
-    await still.waitFor({ state: 'visible' })
-    assert.deepEqual(await panel.evaluate(el => [el.attached, el.released]), [2, 2])
+    await emblem.waitFor({ state: 'visible' })
     await panel.evaluate(el => { el.settings = { ...el.settings, audioLevel: 39, audioMixChantDry: 0 } })
     await cursor.waitFor({ state: 'hidden' })
     assert.deepEqual(await panel.evaluate(el => [el.settings.audioTempo, el.settings.audioSynth, el.settings.routes]),

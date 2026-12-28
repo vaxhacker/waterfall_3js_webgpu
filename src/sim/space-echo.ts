@@ -1,6 +1,8 @@
 import { delayLine } from '../audio/delay-line'
 import { dispersion } from '../audio/room-diffusion'
 import { springTank } from '../audio/room-springs'
+import { delayCircuit } from '../audio/delay-circuit'
+import { oxide } from '../audio/oxide'
 import { echoRecorder } from './echo-reel'
 import { createTapeDeck, neutralTape } from '../audio/tape-deck'
 import { workletBindings } from './worklet-bindings'
@@ -9,7 +11,7 @@ import type { echoTime, echoTransport, SpaceFrame } from './space-design'
 
 type Frame = SpaceFrame
 export const echoParts = {
-  recorder: echoRecorder, tape: createTapeDeck, defaults: neutralTape,
+  circuit: delayCircuit, coating: oxide, recorder: echoRecorder, tape: createTapeDeck, defaults: neutralTape,
   springBank: springTank, line: delayLine, scatter: dispersion,
 } as const
 
@@ -25,6 +27,12 @@ export function echoKernel(rate: number, initial: Frame, clock: typeof echoTime,
   transport: ReturnType<typeof echoTransport>, parts = echoParts) {
   const { recorder, tape, springBank, line, scatter, defaults } = parts
   const reel = recorder(rate, tape, defaults)
+  // The reel writes its results eight frames back. At 8 kHz the shortest
+  // CE-2 head can arrive after just 32 frames. Flush in smaller chunks at
+  // low rates, retaining a guard while an advancing pitch head crosses it.
+  const chunk = Math.min(128, Math.max(1, Math.floor(rate * .0035) - 8))
+  const rampIn = 1 / (.012 * rate)
+  let send = 0, route = 0
   const coils = springBank(rate, line, scatter)
   const ramp = 1 / (.022 * rate)
   let contact = 0, target = 0
@@ -43,6 +51,9 @@ export function echoKernel(rate: number, initial: Frame, clock: typeof echoTime,
   let time = 0, low = 0, high = 0, flutter = 0, gain = 0
   let h1 = 0, h2 = 0, h3 = 0, tank = 0, fold = 0
   let input = 0, feedback = 0, cross = 0, duck = 0
+  // Independent flutter has a 14 Hz excursion of at most 0.2 ms.
+  const flutterStep = 23 * 2 * Math.PI * .61 / rate
+  let intensity = 0, fast = 0
   let s = initial
   function update(frame: Frame) {
     s = frame
@@ -64,7 +75,13 @@ export function echoKernel(rate: number, initial: Frame, clock: typeof echoTime,
     coils.tune(s.audioEchoDecay ?? 2.1, age, age)
     target = +(s.audioEchoCoils >= .5 && spring > 0)
     if (!valid) contact = target
-    interval = clock(s.audioEchoTime, s.audioEchoClock, s.audioTempo) * rate / 1000
+    const machine = Math.round(s.audioEchoMachine ?? 0)
+    route = +!!machine
+    if (!valid) send = route
+    l.circuit.tune(machine, age, s.audioEchoPitch ?? 0, !valid)
+    r.circuit.tune(machine, age, s.audioEchoPitch ?? 0, !valid)
+    intensity = (s.audioEchoFlutter ?? 0) * .000002 * rate
+    interval = clock(s.audioEchoTime, s.audioEchoClock, s.audioTempo, machine) * rate / 1000
     if (s.audioEchoDistance >= .5) {
       // Corrections are measured from the old 1:2:3 grid. Slewing each
       // correction with the same pole as head one is equivalent to
@@ -81,10 +98,13 @@ export function echoKernel(rate: number, initial: Frame, clock: typeof echoTime,
     color = pole(Math.min(s.audioEchoTreble, deck.treble) * (1 - age * .65))
     bass = pole(s.audioEchoBass)
     drive = deck.drive + s.audioEchoDrive * .045
-    wow = rate * age * deck.wow
+    // The choruses have their own modulation clocks. Avoid a common tape
+    // wobble that masks the stereo movement or swamps MicroPitch at one cent.
+    wow = machine >= 4 ? 0 : rate * age * deck.wow
     // Glide live changes. An empty tape has no earlier sound to bend,
     // and must honor the selected heads, clock and input cut immediately.
     if (valid) return
+    fast = intensity
     time = interval
     low = bass
     high = color
@@ -100,7 +120,6 @@ export function echoKernel(rate: number, initial: Frame, clock: typeof echoTime,
     cross = s.audioEchoCross / 100
     duck = s.audioEchoDuck / 100
   }
-  update(initial)
   function read(line: Float32Array, at: number) {
     // A fractional read just before the first recording still includes
     // part of sample zero. The earlier neighbor is silence, even on reset.
@@ -118,14 +137,25 @@ export function echoKernel(rate: number, initial: Frame, clock: typeof echoTime,
   }
   // Soft saturation has unity slope around zero in the regenerating path.
   function clip(x: number) { return x / Math.sqrt(1 + x * x) }
-  function channel(span: number) {
+  function channel(span: number, side: number) {
     const tape = new Float32Array(tapeLength)
     const coil = new Float32Array(Math.round(rate * span)), scatter = new Float64Array(12)
     const damp = pole(4400)
     let at = 0, bottom = 0, memory = 0, delayed = 0
+    const circuit = parts.circuit(rate, side, (offset, move) => {
+      // While gliding out of a short chorus, the advancing pitch head must
+      // never read ahead of the write cursor. The slowest clock spans 4.5 s,
+      // leaving 100 ms for motion and the 18.25 ms half-window.
+      const minimum = reel.active ? chunk + 8 : 1
+      // Independent heads can exchange places. Limit against the earliest
+      // one, then move them together so every repeat has the same detune.
+      const earliest = Math.min(offset, 2 * offset + shift2, 3 * offset + shift3)
+      const shift = Math.max(minimum - earliest, move)
+      return h1 * read(tape, cursor - offset - shift) + h2 * read(tape, cursor - offset * 2 - shift2 - shift) +
+        h3 * read(tape, cursor - offset * 3 - shift3 - shift)
+    }, parts.coating)
     function heads(offset: number) {
-      const playback = h1 * read(tape, cursor - offset) + h2 * read(tape, cursor - offset * 2 - shift2) +
-        h3 * read(tape, cursor - offset * 3 - shift3)
+      const playback = circuit.play(offset)
       // Bandwidth belongs to playback, even with feedback at zero. Feed
       // that same signal back so each trip loses treble exactly once.
       delayed += high * (playback - delayed)
@@ -136,8 +166,12 @@ export function echoKernel(rate: number, initial: Frame, clock: typeof echoTime,
       const echo = delayed + cross * (other - delayed)
       bottom += low * (echo - bottom)
       const magnetic = (source + feedback * (echo - bottom)) * gain
-      tape[cursor] = clip(magnetic) / gain
-      if (slot >= 0) block[slot] = magnetic
+      const recorded = circuit.record(magnetic)
+      tape[cursor] = recorded / gain
+      // In Original the reel replaces the soft clip, just as before. In the
+      // other circuits feed their output into the optional reel so that a
+      // valve or stock edit can never bypass the selected converter.
+      if (slot >= 0) block[slot] = magnetic + send * (recorded - magnetic)
       // All-pass dispersion makes the spring chirp. Its loop is independent
       // of tape feedback and stays below unity even at maximum spring level.
       let wave = valid < coil.length ? 0 : coil[at]!
@@ -156,18 +190,21 @@ export function echoKernel(rate: number, initial: Frame, clock: typeof echoTime,
       return delayed + (1 - contact) * tank * wave * .7
     }
     function reset() {
+      circuit.clear()
       scatter.fill(0)
       bottom = memory = delayed = 0
     }
-    return { heads, sample, reset, tape }
+    return { heads, sample, reset, circuit, tape }
   }
-  const l = channel(.0317), r = channel(.0371)
+  const l = channel(.0317, 1), r = channel(.0371, -1)
+  update(initial)
   function process(_time: number, left: Float32Array | undefined, right: Float32Array | undefined,
     outL: Float32Array, outR: Float32Array) {
     let peak = 0, start = cursor, slot = reel.active ? 0 : -1
     const motion = flutter * transport.motion(phase)
     const end = (phase + 2 * Math.PI * .61 * outL.length / rate) % (2 * Math.PI)
     const slope = (flutter * transport.motion(end) - motion) / outL.length
+    const flutterPhase = 23 * phase
     phase = end
     for (let i = 0; i < outL.length; i++) {
       shift2 += glide * (offset2 - shift2)
@@ -191,13 +228,19 @@ export function echoKernel(rate: number, initial: Frame, clock: typeof echoTime,
       envelope += (level > envelope ? volume : release) * (level - envelope)
       const attenuate = 1 / (1 + 20 * duck * duck * envelope)
       const side = (y - x) * fold * .5
-      const offset = time + motion + slope * i
+      let offset = time + motion + slope * i
+      if (fast || intensity) {
+        fast += volume * (intensity - fast)
+        if (!intensity && fast < 1e-7) fast = 0
+        offset += fast * Math.sin(flutterPhase + flutterStep * i)
+      }
+      if (send !== route) send += Math.max(-rampIn, Math.min(rampIn, route - send))
       const a = l.heads(offset), b = r.heads(offset)
       const feedL = input * (x + side), feedR = input * (y - side)
       let wetL = l.sample(feedL, b, reel.left, slot), wetR = r.sample(feedR, a, reel.right, slot)
       if (slot >= 0) {
         reel.gains[slot++] = gain
-        if (slot === 128 || i + 1 === outL.length) {
+        if (slot === chunk || i + 1 === outL.length) {
           reel.write(l.tape, r.tape, start, slot)
           slot = reel.active ? 0 : -1
           start = (cursor + 1) % tapeLength

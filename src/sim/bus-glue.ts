@@ -58,7 +58,8 @@ export function busGlue(source: AudioNode, limiter: AudioNode, read?: KeyReader,
       const param = params.get(key)!
       // A ramp from Clean to Diode bridge would audition five other circuits.
       // The kernel fades between the two complete paths at audio rate.
-      if (initial || key === 'audioGlueSource' || key === 'audioGlueModel') param.setValueAtTime(value, now)
+      if (initial || key === 'audioGlueSource' || key === 'audioGlueModel' || key === 'audioGlueMachine')
+        param.setValueAtTime(value, now)
       else param.setTargetAtTime(value, now + lead, 0.008)
       last[key] = value
     }

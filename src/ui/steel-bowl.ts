@@ -90,7 +90,7 @@ export const bowl = svg`
   </g>
 `
 
-export function noteField(root: number, note: number, selected: number, mapped: number, sounding = note) {
+export function noteField(root: number, note: number, selected: number, mapped: number, sounding = note, tunedRoot = root) {
   const angle = steelAngle(note)
   const top = note === 24
   const low = note < 12
@@ -98,7 +98,7 @@ export function noteField(root: number, note: number, selected: number, mapped: 
   const y = top ? 0 : low ? 175 : 96
   const hz = steelPitch(root, sounding)
   const name = steelName(hz)
-  const label = `${name} · ${hz.toFixed(1)} Hz`
+  const label = `${name} · ${steelPitch(tunedRoot, sounding).toFixed(1)} Hz`
   return svg`<g transform=${`rotate(${angle})`} class=${low ? 'low' : top ? 'top' : 'high'}
       data-note=${note} role="button" aria-current=${mapped === note} aria-label=${`Strike ${label}`} aria-description=${playingTip}
       tabindex=${selected === note ? '0' : '-1'} data-tip=${`${label}. ${playingTip}`}>

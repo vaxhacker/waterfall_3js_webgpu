@@ -2,6 +2,7 @@ import { deviceControls, type VintageBanks, type Boards } from './vintage-effect
 import { vintageInsert } from './vintage-kernel'
 import { vintagePlan } from './vintage-filter'
 import { sameVintage, type Vintage } from './vintage-design'
+import { pitchShift } from './concert-pitch'
 import { analogStage } from './analog'
 import type { AnalogState } from './analog-design'
 import { audioNodes } from './audio-nodes'
@@ -453,11 +454,14 @@ export function insertPath(
       // Master comes after the deck fader. Its note pads must still obey
       // low listening levels. Channel pads already pass through the fader.
       const level = s.audioLevel ?? 55
-      hole.update(readHole(s), open && level > 0, id === 'Master' ? Math.min(1, level / 55) : 1)
+      const frame = readHole(s)
+      frame.audioHoleRoot += pitchShift
+      hole.update(frame, open && level > 0, id === 'Master' ? Math.min(1, level / 55) : 1)
       if (direct && !before && hole.ready) void hole.ready.then(route)
     }
     if (resonator && readComb) {
       const before = resonator.ready, frame = readComb(s)
+      frame.audioCombPitch += pitchShift
       frame.loudness = stepped(loudness)
       resonator.update(frame, open)
       if (direct && !before && resonator.ready) void resonator.ready.then(route)

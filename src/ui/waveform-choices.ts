@@ -7,16 +7,16 @@ type Shape = typeof shapes[number]
 const menu = new Map<Channel, readonly FaceChoice<Shape>[]>()
 
 function trace(shape: Shape, id: Channel) {
-  const random = shape === 'Hold' || shape === 'Smooth random'
+  const random = !['Sine', 'Triangle', 'Saw', 'Square', 'Clock pulse'].includes(shape)
   const periods = random ? 8 : 2
-  const samples = shape === 'Hold' ? 1 : shape === 'Square' || shape === 'Triangle' ? 2
+  const samples = shape === 'Clock pulse' || shape === 'Probability gate' ? 4 : shape === 'Hold' || shape === 'Logistic map' ? 1 : shape === 'Square' || shape === 'Triangle' ? 2
     : shape === 'Saw' ? 1 : random ? 12 : 48
   const count = periods * samples
   const x = (i: number) => 4 + i * 96 / count
   const y = (phase: number) => Number((18 - waveform(shape, id, phase) * 12).toFixed(2))
   let line = 'M4 ' + y(0)
   for (let i = 1; i <= count; i++) {
-    if (shape === 'Square' || shape === 'Hold') {
+    if (['Square', 'Clock pulse', 'Probability gate', 'Logistic map', 'Hold'].includes(shape)) {
       line += 'H' + x(i)
       if (i < count) line += 'V' + y(i / samples)
     } else if (shape === 'Saw') {

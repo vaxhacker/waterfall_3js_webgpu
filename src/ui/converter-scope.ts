@@ -4,6 +4,7 @@ import type { TrackId } from '../sim/insert-design'
 import type { FallsAudio } from '../sim/sound'
 import { foundation } from './foundation'
 import { VisibleMeter } from './visible-meter'
+import './level-gauge'
 import styles from './styles/converter-scope.css'
 
 const grid = Array.from({ length: 21 }, (_, i) => 'M' + 24*i + ' 0v100').join('')
@@ -72,11 +73,11 @@ class ConverterScope extends LitElement {
   private reading(label: string, value = 0) {
     const db = Math.max(-72, Math.min(18, amplitudeDb(value)))
     const text = db <= -72 ? '−∞' : db.toFixed(1)
-    return html`<div class="level" role="meter" aria-label=${'Bitcrusher ' + label}
-      aria-valuemin="-72" aria-valuemax="18" aria-valuenow=${db.toFixed(1)}
-      aria-valuetext=${text + ' dBFS'}>
-      <span>${label}</span><i style=${'--peak:' + (db + 72) * 100 / 90 + '%'}></i>
-      <b>${text}</b>
+    return html`<div class="level">
+      <span aria-hidden="true">${label}</span>
+      <level-gauge digits="1" min="-72" max="18" .label=${'Bitcrusher ' + label} .value=${db}
+        .text=${text + ' dBFS'}></level-gauge>
+      <b aria-hidden="true">${text}</b>
     </div>`
   }
   private spectrum() {

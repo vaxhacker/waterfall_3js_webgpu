@@ -73,7 +73,7 @@ const bundle = async () => (await build({
       import {folderPieces} from './src/ui/scene-folders'
       import {LoadedScenes} from './src/ui/loaded-scenes'
       import {settingLocations} from './src/ui/setting-locations'
-      import {legacyColorKey} from './src/sim/material-edits'
+      import {legacyControlKey} from './src/sim/legacy-controls'
       import {revealSetting} from './src/ui/reveal'
       import {ringJump,spotlight} from './src/ui/setting-spotlight'
       import {settingPlace} from './src/ui/setting-place'
@@ -87,7 +87,7 @@ const bundle = async () => (await build({
       import {deviceKeys} from './src/sim/insert-design'
       import {editMapping} from './src/sim/modulation'
       import {defaults,preset,presets} from './src/sim/settings'
-      window.model={CameraRig,sceneJSON,restoreScene,readShare,Devices,recentSettings,SettingTree,folderPieces,macros,editRack,openBodies,LoadedScenes,settingLocations,legacyColorKey,revealSetting,settingLabel,Simulation,applyPatch,unlinkRiver,editMapping,defaults,preset,presets}
+      window.model={CameraRig,sceneJSON,restoreScene,readShare,Devices,recentSettings,SettingTree,folderPieces,macros,editRack,openBodies,LoadedScenes,settingLocations,legacyControlKey,revealSetting,settingLabel,Simulation,applyPatch,unlinkRiver,editMapping,defaults,preset,presets}
       Object.assign(window,{ringJump,spotlight});Object.assign(model,{settingPlace,settingEntry,SettingFeed,deviceKeys})
       // Keys that get past the element, as main.ts would see them.
       window.outside=[]
@@ -561,7 +561,7 @@ async function settingElementsAlone(page) {
   })
   assert.deepEqual(renders, [0, 1], 'a row follows its own setting and no other')
 
-  await page.evaluate(() => drive(mount('setting-list', { fields: Object.keys(model.defaults).filter((k) => typeof model.defaults[k] === 'number' && !model.legacyColorKey(k)).slice(0, 300) }), model.defaults))
+  await page.evaluate(() => drive(mount('setting-list', { fields: Object.keys(model.defaults).filter((k) => typeof model.defaults[k] === 'number' && !model.legacyControlKey(k)).slice(0, 300) }), model.defaults))
   const list = page.locator('setting-list')
   await list.locator('setting-row').first().waitFor()
   assert.ok(await list.locator('setting-row').count() < 120, 'a long list is built as it scrolls')

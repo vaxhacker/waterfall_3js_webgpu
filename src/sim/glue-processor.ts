@@ -1,5 +1,5 @@
 import { glueCell } from './glue-cell'
-import { glueAttack, glueRelease } from './glue-models'
+import { glueAttack, glueRelease, glueVoice } from './glue-models'
 import { glue, glueKeys, type GlueDesign } from './glue-design'
 import { meterFeed } from './worklet-meter'
 
@@ -12,10 +12,10 @@ export interface GlueMeter {
 /** Use the same dependency list for direct DSP tests and the serialized
  * worklet. No imports survive Function.toString() in the standalone page. */
 export function glueKernel(rate: number) {
-  return stereoGlue(rate, glueCell, glueAttack, glueRelease)
+  return stereoGlue(rate, glueCell, glueAttack, glueRelease, glueVoice)
 }
 
-function stereoGlue(rate: number, create: typeof glueCell, rise: typeof glueAttack, fall: typeof glueRelease) {
+function stereoGlue(rate: number, create: typeof glueCell, rise: typeof glueAttack, fall: typeof glueRelease, voice: typeof glueVoice) {
   const db = Math.LN10 / 20
   const smooth = -Math.expm1(-1000 / (rate * 6))
   const fadeFrames = Math.max(1, Math.round(.012 * rate))
@@ -40,7 +40,7 @@ function stereoGlue(rate: number, create: typeof glueCell, rise: typeof glueAtta
     const lowPass = -Math.expm1((-2 * Math.PI * s.audioGlueHPF) / rate)
     const match = matched * (s.audioGlueMatch / 100)
     const makeup = Math.exp(db * (s.audioGlueMakeup + match))
-    const model = Math.round(s.audioGlueModel ?? 0)
+    const model = voice(s.audioGlueModel ?? 0, s.audioGlueMachine)
     const tint = (s.audioGlueColor ?? 55) / 100
     if (!started) {
       // A new studio may already have an edited circuit. Don't play a
@@ -138,12 +138,12 @@ type Descriptor = {
 }
 
 function register(make: typeof stereoGlue, create: typeof glueCell, rise: typeof glueAttack, fall: typeof glueRelease,
-  feed: typeof meterFeed, name: string, descriptors: Descriptor[]) {
+  voice: typeof glueVoice, feed: typeof meterFeed, name: string, descriptors: Descriptor[]) {
   class Glue extends AudioWorkletProcessor {
     static get parameterDescriptors() {
       return descriptors
     }
-    private readonly dsp = make(sampleRate, create, rise, fall)
+    private readonly dsp = make(sampleRate, create, rise, fall, voice)
     private readonly settings = {} as GlueDesign
     private readonly meter: ReturnType<typeof feed>
     constructor(options?: { processorOptions?: { live: boolean } }) {
@@ -177,5 +177,5 @@ export function processorSource() {
   // A negative key is disconnected. A connected, silent input is zero.
   descriptors.push({ name: 'detector', minValue: -1, maxValue: 1, defaultValue: -1, automationRate: 'k-rate' })
   return `(${register.toString()})(${stereoGlue.toString()}, ${glueCell.toString()},
-    ${glueAttack.toString()}, ${glueRelease.toString()}, ${meterFeed.toString()}, '${processorName}', ${JSON.stringify(descriptors)})`
+    ${glueAttack.toString()}, ${glueRelease.toString()}, ${glueVoice.toString()}, ${meterFeed.toString()}, '${processorName}', ${JSON.stringify(descriptors)})`
 }
