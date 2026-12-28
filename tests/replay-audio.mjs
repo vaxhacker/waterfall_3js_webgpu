@@ -14,7 +14,9 @@ export async function checkReplayAudio(browser) {
         import { FallsAudio } from './src/sim/sound'
         import { audioDefaults } from './src/sim/audio-design'
         import { animationFromVideo } from './src/ui/video-frames'
-        window.fixture = { FallsAudio, audioDefaults, animationFromVideo }
+        import { ReplayBuffer } from './src/sim/replay'
+        import { startReplayAudio } from './src/sim/replay-audio'
+        window.fixture = { FallsAudio, audioDefaults, animationFromVideo, ReplayBuffer, startReplayAudio }
       `,
     },
     bundle: true,
@@ -29,6 +31,7 @@ export async function checkReplayAudio(browser) {
       route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>Replay</title>' }))
     await page.goto('https://replay.test/')
     await page.addScriptTag({ content: outputFiles[0].text })
+    await checkReplayEnds(page)
     const result = await page.evaluate(async () => {
       const { FallsAudio, audioDefaults, animationFromVideo } = window.fixture
       const audio = new FallsAudio()
@@ -238,4 +241,87 @@ export async function checkReplayAudio(browser) {
   } finally {
     await page.close()
   }
+}
+
+// Use fixed video endpoints so a one-millisecond shift in the live capture
+// cannot hide a missing final packet. Only the device input is simulated.
+async function checkReplayEnds(page) {
+  const results = await page.evaluate(async () => {
+    const { ReplayBuffer, startReplayAudio } = window.fixture
+    const canvas = new OffscreenCanvas(16, 16)
+    canvas.getContext('2d').fillRect(0, 0, 16, 16)
+    let picture
+    const video = new VideoEncoder({
+      output(chunk) {
+        picture = new Uint8Array(chunk.byteLength)
+        chunk.copyTo(picture)
+      },
+      error(error) { throw error },
+    })
+    const frame = new VideoFrame(canvas, { timestamp: 0 })
+    try {
+      video.configure({ codec: 'vp8', width: 16, height: 16, bitrate: 80000, framerate: 30 })
+      video.encode(frame, { keyFrame: true })
+      await video.flush()
+    } finally {
+      frame.close()
+      video.close()
+    }
+
+    const context = new OfflineAudioContext(2, 1, 48000)
+    const Processor = window.MediaStreamTrackProcessor
+    const results = []
+    try {
+      for (const rate of [44100, 48000]) {
+        for (const ms of [53, 54, 199, 200, 201, 1633, 1634, 1642, 1643, 6000]) {
+          const startUs = 125000
+          const buffer = new ReplayBuffer()
+          for (const timestamp of [startUs, startUs + (ms - 33) * 1000])
+            buffer.push(new EncodedVideoChunk({ type: 'key', timestamp, data: picture }))
+
+          // A single 10 ms marker starts 8 ms before the cut. Losing the last
+          // 9 ms at 44.1 kHz used to remove it entirely from the 1,642 ms clip.
+          window.MediaStreamTrackProcessor = class {
+            readable = new ReadableStream({
+              start(controller) {
+                const data = new Int16Array(2 * rate / 100)
+                for (let i = 0; i < data.length / 2; i++)
+                  data[2 * i] = data[2 * i + 1] = 12000 * Math.sin(2 * Math.PI * 1000 * i / rate)
+                controller.enqueue(new AudioData({
+                  format: 's16', sampleRate: rate, numberOfChannels: 2, numberOfFrames: data.length / 2,
+                  timestamp: startUs + (ms - 8) * 1000, data,
+                }))
+                controller.close()
+              },
+            })
+          }
+          const { promise, resolve } = Promise.withResolvers()
+          const stream = startReplayAudio({
+            enabled: true,
+            capture: () => ({ track: { getSettings: () => ({ sampleRate: rate }), stop() {} }, detach: resolve }),
+          }, { audio: timestamp => timestamp })
+          if (!stream) throw Error('Replay audio unavailable')
+          await promise
+          const sound = await stream.encode(buffer)
+          if (!sound) throw Error('No Opus packets')
+          const clip = buffer.clip(16, 16, sound)
+          const decoded = await context.decodeAudioData(await clip.file.arrayBuffer())
+          const tail = decoded.getChannelData(0).subarray(-192) // Last 4 ms at 48 kHz
+          const peak = tail.reduce((level, sample) => Math.max(level, Math.abs(sample)), 0)
+          results.push({ rate, ms, duration: clip.seconds, decoded: decoded.duration, peak })
+        }
+      }
+    } finally {
+      window.MediaStreamTrackProcessor = Processor
+    }
+    return results
+  })
+  for (const result of results) {
+    const { ms, duration, decoded, peak } = result
+    assert.equal(duration, ms / 1000)
+    assert.ok(Math.abs(decoded - duration) < 0.002, JSON.stringify(result))
+    assert.ok(peak > 0.05, JSON.stringify(result))
+  }
+  console.log('Replay endings', results.length, 'clips, worst error in ms',
+    Math.max(...results.map(r => Math.abs(r.decoded - r.duration) * 1000)))
 }

@@ -3,6 +3,7 @@ import type { ReplayOpus } from './replay-audio'
 
 export const replaySeconds = 6
 export const replayFps = 30
+export const opusFrameUs = 20_000 // WebCodecs default packet duration
 const byteLimit = 12 * 1024 * 1024
 
 /**
@@ -162,10 +163,14 @@ function webm(groups: EncodedVideoChunk[][], duration: number, width: number, he
   const tick = (frame: EncodedVideoChunk) => Math.round((frame.timestamp - start) / 1000)
   const cues: Blob[] = []
   let offset = info.size + tracks.size
-  const packets = sound?.packets ?? []
+  const encoded = sound?.packets ?? []
+  const origin = encoded[0]?.timestamp ?? 0
+  // DiscardPadding can shorten the last packet. Drop whole packets of
+  // encoder padding first, counting the decoder pre-skip in the track length.
+  const endNs = duration * 1e6 + delay
+  const packets = encoded.filter(chunk => (chunk.timestamp - origin) * 1000 < endNs)
   let packet = 0
   let pending = packets[0]
-  const origin = pending?.timestamp ?? 0
   const clusters = groups.map((group, index) => {
     const base = tick(group[0]!)
     const nextKey = groups[index + 1]?.[0]
@@ -180,7 +185,7 @@ function webm(groups: EncodedVideoChunk[][], duration: number, width: number, he
         const time = Math.round(elapsed / 1000)
         if (time >= until) break
         const padding = packet === packets.length - 1
-          ? Math.max(0, (elapsed + (pending.duration ?? 0)) * 1000 - delay - duration * 1e6)
+          ? Math.max(0, (elapsed + (pending.duration ?? opusFrameUs)) * 1000 - endNs)
           : 0
         blocks.push(block(pending, 2, time - base, padding))
         pending = packets[++packet]
