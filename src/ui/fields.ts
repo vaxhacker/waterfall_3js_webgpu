@@ -467,6 +467,7 @@ export abstract class SettingsPanel extends LitElement {
   protected toggle(label: string, field: SettingKey<boolean> | Parameter, options: { icon?: Icon; text?: boolean } = {}) {
     const numeric = !isSwitch(field)
     const on = numeric ? this.writtenDials[field] >= 0.5 : this.settings[field]
+    // Start the edit inside the panel so local Undo can observe it before the scene changes.
     const toggle = html`<button
       class=${options.text ? 'toggle' : 'toggle with-switch'}
       aria-label=${label}
@@ -474,7 +475,7 @@ export abstract class SettingsPanel extends LitElement {
       data-tip=${advice[field]}
       aria-description=${advice[field]}
       aria-pressed=${on}
-      @click=${() => this.tune({ [field]: numeric ? Number(!on) : !on })}
+      @click=${(event: Event) => emit(event.currentTarget as Element, 'tune', { [field]: numeric ? Number(!on) : !on })}
     >
       ${options.icon ? icon(options.icon, 19) : nothing} ${label}
       ${options.text ? html`<span>${on ? 'On' : 'Off'}</span>` : html`<span class="switch"></span>`}
