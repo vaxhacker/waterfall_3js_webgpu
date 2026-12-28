@@ -121,8 +121,7 @@ import { hasLakeCliff, lakeCliffUniforms } from '../sim/lake-cliff'
 import { FireMap, lavaBurning, lavaFireDraws, lavaFireUniforms, nearFire } from './lava-fire'
 import { canStrikeRock, strikesRock } from '../sim/rock-contact'
 import { RockSpray } from './rock-spray'
-import { TreeRootDraw, treeRootProp } from './tree-root-draw'
-import { hasTreeRoots } from '../sim/tree-roots'
+import { TreeRootDraw, treeRootPasses } from './tree-root-draw'
 import { IceConeDraw } from './ice-cone'
 import { hasIceCone } from '../sim/ice-cone'
 import { frontPasses, IceFrontDraw } from './ice-front'
@@ -568,7 +567,6 @@ export class Renderer {
   private readonly shared: GPUBindingResource[]
   private sunGroup?: GPUBindGroup
   private fanSun?: GPUBindGroup
-  private treeSun?: GPUBindGroup
   private plainSun?: GPUBindGroup
   private architecture: LandscapeData['architecture']
   private readonly banks = [new BankView(false), new BankView(true)]
@@ -957,7 +955,8 @@ export class Renderer {
     const prepare = (item: SceneProp) => p.warmProp(item, shaped)
     if (target === 'staged') this.assets.props.warm(s, this.birdLevel(s), prepare)
     else for (const prop of sceneProps) if (prop.instances(s) > 0) prepare(prop)
-    if (hasTreeRoots(s)) prepare(treeRootProp)
+    const roots = treeRootPasses(s)
+    if (roots) prepare(roots.surface)
     const falling = s.flow > 0 || s.worksEnabled || s.freeze > 0 || s.riverEnabled
     const look = sheetLook(s)
     // A send or mask edit keeps the current sheet and any incoming one.
@@ -984,7 +983,7 @@ export class Renderer {
       p.warm('shadow')
       p.warm('scanShadow')
       if (s.foliage && s.hemp > 0 && s.hempForm !== 'Classic fans') p.warm('hempShadow')
-      if (hasTreeRoots(s)) p.warm('treeShadow')
+      if (roots) p.warm(roots.shadow)
       if (s.poppies > 0) p.warm('poppyShadow')
       if (palmGrove(s)) p.warm('groveShadow')
       if (s.foliage && (hasBranches(s) || hasVines(s))) p.warm('vineShadow')
@@ -2213,8 +2212,7 @@ export class Renderer {
     const mirrorGrid = Math.min(standardSheet, this.miniature ? 32 : [44, 88, 152][q]!)
     const subdivisions = [meshSize, Math.ceil(mirrorGrid * 0.52)]
     const birdLevel = this.birdLevel(s, !!film)
-    if (hasTreeRoots(s)) this.treeRoots ??= new TreeRootDraw((data) =>
-      this.assets.upload(data, GPUBufferUsage.STORAGE | (data instanceof Uint32Array ? GPUBufferUsage.INDEX : GPUBufferUsage.VERTEX)))
+    if (treeRootPasses(s)) this.treeRoots ??= new TreeRootDraw((data, usage) => this.assets.upload(data, usage))
     // They stay where they grow when someone places rocks, but stand on the rock of a slide.
     this.treeRoots?.update(s, this.ground, this.area, this.roots, q && !this.miniature ? 1 : 0,
       !!film || this.assets.finishTrees)
@@ -3112,11 +3110,7 @@ export class Renderer {
         pass.setBindGroup(0, this.fanSun)
       }
       this.bankVertices(pass, count, density, start)
-      if (treeRoots) {
-        this.treeSun ??= this.group(p.treeShadow.getBindGroupLayout(0), [{ buffer: this.uniforms[0]! }])
-        pass.setBindGroup(0, this.treeSun)
-        treeRoots.draw(pass, () => p.treeShadow)
-      }
+      treeRoots?.drawShadow(pass, p, layout => this.group(layout, [{ buffer: this.uniforms[0]! }]))
       if (poppies) {
         pass.setPipeline(p.poppyShadow)
         pass.setBindGroup(0, this.plantSun)
@@ -3387,7 +3381,7 @@ export class Renderer {
         lipStones?.draw(pass, scanPass)
         if (this.stones?.any) this.stones.draw(pass, stone())
         drawSlide(pass, ordinary)
-        treeRoots?.draw(pass, () => p.prop(treeRootProp))
+        treeRoots?.draw(pass, p, ordinary)
         iceCone?.draw(pass, () => p.icicles, () => p.iceGround, () => p.iceShell)
         iceFront?.drawSolid(pass, () => p.frontIce, () => p.frontBerg, () => p.frontSea)
         if (poppies) {
@@ -3494,7 +3488,7 @@ export class Renderer {
         if (parted) this.stones.draw(pass, variant(p.rockWater), close)
       }
       drawSlide(pass, variant)
-      treeRoots?.draw(pass, () => variant(p.prop(treeRootProp)))
+      treeRoots?.draw(pass, p, variant)
       iceCone?.draw(pass, () => variant(p.icicles), () => variant(p.iceGround), () => variant(p.iceShell))
       const plantPixels = perMeter * (detailScale || 1) * (i ? 1 : 1 + .5 * (cinema?.vegetation ?? 0))
       if (grove) {
@@ -3555,7 +3549,7 @@ export class Renderer {
           const scan = variant(p.coat(plant, 'Scan'))
           this.field.draw(pass, scan, false, projected, i ? mirrorScans : 'all')
           this.stones?.draw(pass, scan, close)
-          treeRoots?.draw(pass, () => variant(p.coat(plant, 'Root')))
+          treeRoots?.drawCoat(pass, p, plant, variant)
           slide?.drawStone(pass, variant(p.coat(plant, 'Slide')), layers)
         }
         if (stands) this.moss.drawStrands(pass, () => variant(p.mossStrands), i)

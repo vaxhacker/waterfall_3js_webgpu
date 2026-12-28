@@ -3,12 +3,15 @@ import { slideShape } from '../sim/rock-slide'
 import type { Settings } from '../sim/settings'
 import type { Terrain } from '../sim/terrain'
 import { hasMangroves, hasTreeRoots, rootedPalms, treeRoots } from '../sim/tree-roots'
+import type { Variant } from './coverage'
+import type { CoatPlant } from './moss-coat'
+import type { pipelinePlan } from './pipelines'
 import type { SceneProp } from './props'
 import { growTrees, type TreeMesh } from './tree-roots'
 
 /** One draw for every mangrove and palm root in a scene. It is compiled and
  * built only when a scene uses it, from that scene's own ground. */
-export const treeRootProp: SceneProp = {
+const surface: SceneProp = {
   id: 'tree-roots',
   module: 'landscape',
   vertex: 'treeVS',
@@ -17,14 +20,33 @@ export const treeRootProp: SceneProp = {
   geometry: { generate: () => { throw Error('Tree roots need a landscape.') } },
 }
 
+const passes = { surface, shadow: 'treeShadow' } as const
+type Pipelines = Pick<ReturnType<typeof pipelinePlan>['library'], 'prop' | 'treeShadow' | 'coat'>
+
+/** The renderer schedules these passes in scene order. Only the tree knows
+ * which ones to request. Checking a scene does not allocate its mesh. */
+export function treeRootPasses(s: Settings) {
+  return hasTreeRoots(s) ? passes : undefined
+}
+
+interface RootMesh { vertices: GPUBuffer; indices: GPUBuffer; count: number }
+
+function drawMesh(pass: GPURenderPassEncoder, pipeline: GPURenderPipeline, mesh: RootMesh) {
+  pass.setPipeline(pipeline)
+  pass.setVertexBuffer(0, mesh.vertices)
+  pass.setIndexBuffer(mesh.indices, 'uint32')
+  pass.drawIndexed(mesh.count)
+}
+
 export class TreeRootDraw {
+  private sun: GPUBindGroup | undefined
   private key = ''
   private place = ''
   private growth: Generator<void, TreeMesh | undefined, void> | undefined
-  private buffers: { vertices: GPUBuffer; indices: GPUBuffer; count: number } | undefined
+  private buffers: RootMesh | undefined
   /** Changes with the mesh, so the sun redraws its shadow. */
   revision = 0
-  constructor(private readonly upload: (data: Float32Array | Uint32Array) => GPUBuffer) {}
+  constructor(private readonly upload: (data: Float32Array | Uint32Array, usage: GPUBufferUsageFlags) => GPUBuffer) {}
 
   /** A new scene grows its trees before its first frame. While a setting
    * moves, the old trees stay up and the new ones grow one per frame. A
@@ -70,8 +92,9 @@ export class TreeRootDraw {
     if (!mesh) return
     let vertices: GPUBuffer | undefined
     try {
-      vertices = this.upload(mesh.vertices)
-      this.buffers = { vertices, indices: this.upload(mesh.indices), count: mesh.indices.length }
+      vertices = this.upload(mesh.vertices, GPUBufferUsage.STORAGE | GPUBufferUsage.VERTEX)
+      const indices = this.upload(mesh.indices, GPUBufferUsage.STORAGE | GPUBufferUsage.INDEX)
+      this.buffers = { vertices, indices, count: mesh.indices.length }
     } catch (error) {
       // The old pair is gone. Let the same scene try again on its next frame.
       vertices?.destroy()
@@ -87,12 +110,19 @@ export class TreeRootDraw {
   get active() {
     return !!this.buffers
   }
-  draw(pass: GPURenderPassEncoder, pipeline: () => GPURenderPipeline) {
+  /** The camera and mirror apply coverage. A probe uses the plain surface. */
+  draw(pass: GPURenderPassEncoder, p: Pipelines, variant: Variant) {
+    if (this.buffers) drawMesh(pass, variant(p.prop(surface)), this.buffers)
+  }
+  drawCoat(pass: GPURenderPassEncoder, p: Pipelines, plant: CoatPlant, variant: Variant) {
+    if (this.buffers) drawMesh(pass, variant(p.coat(plant, 'Root')), this.buffers)
+  }
+  drawShadow(pass: GPURenderPassEncoder, p: Pipelines, bind: (layout: GPUBindGroupLayout) => GPUBindGroup) {
     if (!this.buffers) return
-    pass.setPipeline(pipeline())
-    pass.setVertexBuffer(0, this.buffers.vertices)
-    pass.setIndexBuffer(this.buffers.indices, 'uint32')
-    pass.drawIndexed(this.buffers.count)
+    const pipeline = p[passes.shadow]
+    this.sun ??= bind(pipeline.getBindGroupLayout(0))
+    pass.setBindGroup(0, this.sun)
+    drawMesh(pass, pipeline, this.buffers)
   }
   private release() {
     this.buffers?.vertices.destroy()
@@ -101,6 +131,7 @@ export class TreeRootDraw {
   }
   destroy() {
     this.release()
+    this.sun = undefined
     this.growth = undefined
     this.stale = false
     this.key = ''
