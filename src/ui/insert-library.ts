@@ -1,11 +1,14 @@
 import { html, nothing } from 'lit'
 import { live } from 'lit/directives/live.js'
+import { createRef, ref } from 'lit/directives/ref.js'
 import { deviceKeys, insertPatch, type DeviceKey, type TrackId } from '../sim/insert-design'
 import type { Settings } from '../sim/settings'
 import type { AppPreset, AppPresetLibrary } from './app-presets'
+import { readJSON, saveJSON } from './json-files'
 
 export class InsertLibrary {
   private library?: AppPresetLibrary
+  private readonly picker = createRef<HTMLInputElement>()
   private release: (() => void) | undefined
   private rows: AppPreset[] = []
   private selected = ''
@@ -58,6 +61,38 @@ export class InsertLibrary {
         this.refresh()
       }
     }
+  }
+
+  private exportBank() {
+    if (!this.library) return
+    this.confirm = ''
+    try {
+      saveJSON(this.library.exportDeviceBank(), this.id + ' bank')
+      this.message = 'Bank download started'
+    } catch {
+      this.message = 'Could not export this bank'
+    }
+    this.refresh()
+  }
+
+  private async importBank(input: HTMLInputElement) {
+    const file = input.files?.[0]
+    input.value = ''
+    if (!file || !this.library) return
+    const generation = this.generation
+    this.confirm = ''
+    try {
+      const text = await readJSON(file)
+      if (generation !== this.generation) return
+      const { added, skipped } = this.library.importDeviceBank(text)
+      this.message = `Imported ${added}` + (skipped ? ` · Kept ${skipped} existing` : '')
+    } catch (error) {
+      if (generation !== this.generation) return
+      this.message = error instanceof DOMException ? 'Could not read the file or save in this browser.'
+        : error instanceof SyntaxError ? 'Choose a valid JSON file.'
+        : error instanceof Error ? error.message : `Could not import this ${this.id} bank.`
+    }
+    this.refresh()
   }
 
   render(track: TrackId, settings: Settings, recall: (patch: Partial<Settings>) => void) {
@@ -115,6 +150,12 @@ export class InsertLibrary {
           ?disabled=${!this.library || (action !== 'Save' && !this.selected) || (action !== 'Delete' && !this.name.trim())}>
           ${this.confirm === action ? 'Confirm ' : ''}${action}
         </button>`)}
+      <button type="button" ?disabled=${!this.library || !this.rows.length} @click=${() => this.exportBank()}
+        data-tip="Download all your saved presets in a JSON bank.">Export bank</button>
+      <button type="button" ?disabled=${!this.library} @click=${() => this.picker.value?.click()}
+        data-tip="Add presets from a JSON bank. Existing names keep their settings.">Import bank</button>
+      <input type="file" accept=".json,application/json" hidden ${ref(this.picker)}
+        @change=${(e: Event) => void this.importBank(e.currentTarget as HTMLInputElement)}>
       <small role="status">${this.message}</small>
     </div>`
   }

@@ -74,6 +74,7 @@ function program(app: AppId, bank: RecipeBank, source: Recipe): AppPreset {
 interface Saved { name: string; data: Snapshot }
 type StoragePort = Pick<Storage, 'getItem' | 'setItem'>
 const prefix = 'waterfallsim.app-presets.v1.'
+const deviceBankFormat = 'waterfallsim.insert-bank.v1'
 const clean = (name: string) => name.trim().toLowerCase()
 
 function readLoupe({ zoom, size, mode, pinned, square, pixels, crosshair }: LoupeSettings) {
@@ -165,6 +166,38 @@ export class AppPresetLibrary {
       return saved
     }
     return rows.map(row => this.check(row))
+  }
+
+  exportDeviceBank() {
+    if (!this.device) throw Error('Choose an insert first.')
+    const presets = this.read().map(({ name, data }) => {
+      if (!('patch' in data)) throw Error('Wrong preset type.')
+      return { name, patch: data.patch }
+    })
+    if (!presets.length) throw Error('Save a preset first.')
+    return JSON.stringify({ format: deviceBankFormat, device: this.device.id, presets })
+  }
+
+  /** Validate every patch, even on name collisions. Re-read local names after
+   * the file load and publish the merged list in one storage operation. */
+  importDeviceBank(text: string) {
+    const bank = JSON.parse(text)
+    if (!this.device || bank?.format !== deviceBankFormat || bank.device !== this.device.id ||
+      !Array.isArray(bank.presets) || !bank.presets.length) throw Error('Wrong or empty insert bank.')
+    const rows = this.read()
+    const local = new Set(rows.map(row => clean(row.name)))
+    const seen = new Set<string>()
+    const added: Saved[] = []
+    for (const item of bank.presets) {
+      if (typeof item?.name !== 'string') throw Error('Missing preset name.')
+      const row = this.check({ name: item.name.trim(), data: { patch: item.patch } })
+      const key = clean(row.name)
+      if (seen.has(key)) throw Error('Duplicate name in bank.')
+      seen.add(key)
+      if (!local.has(key)) added.push(row)
+    }
+    if (added.length) this.write([...added, ...rows])
+    return { added: added.length, skipped: seen.size - added.length }
   }
 
   saved(): AppPreset[] {

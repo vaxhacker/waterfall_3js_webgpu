@@ -300,6 +300,55 @@ test('personal EQs travel between inserts without touching the mixer bank or fad
   assert.equal(data.get(mixer.storageKey), original)
 })
 
+test('EQ banks merge once, respect existing names and reject a bad patch anywhere', () => {
+  let raw = null, writes = 0, full = false
+  const storage = () => ({
+    getItem: () => raw,
+    setItem: (_, value) => {
+      if (full) throw Error('Quota')
+      raw = value
+      writes++
+    },
+  })
+  const eq = new m.AppPresetLibrary('mixer', storage, { id: 'EQ', keys: m.eqFields })
+  assert.throws(() => eq.exportDeviceBank())
+  const settings = { ...m.defaults, audioEqEngine: 4, audioEqSideCGain: 7.04, audioEqOversample: 1 }
+  eq.save('Mist', eq.capture(settings))
+  eq.save('Fog', { patch: { audioEqAGain: 8 } })
+  const file = eq.exportDeviceBank()
+  const bank = JSON.parse(file)
+  assert.deepEqual(Object.keys(bank.presets[1].patch).sort(), [...m.eqFields].sort())
+  raw = null
+  eq.save('FOG', { patch: { audioEqAGain: -9 } })
+  writes = 0
+  assert.deepEqual(eq.importDeviceBank(file), { added: 1, skipped: 1 })
+  const [mist, fog] = eq.saved()
+  assert.equal(mist.name, 'Mist')
+  assert.deepEqual(mist.recall(m.defaults), eq.capture(settings).patch)
+  assert.equal(fog.recall(m.defaults).audioEqAGain, -9)
+  assert.deepEqual(eq.importDeviceBank(file), { added: 0, skipped: 2 })
+  assert.equal(writes, 1)
+
+  const original = raw
+  const first = { name: 'Snow', patch: { audioEqAGain: 2 } }
+  for (const bad of [
+    { format: 'unknown' }, { device: 'Tape' }, { presets: [] }, { presets: [first, null] },
+    { presets: [first, { ...first, name: ' snow ' }] },
+    { presets: [first, { name: 'FOG', patch: { audioEqAGain: 25 } }] },
+    { presets: [first, { name: 'Dry', patch: { audioMixFallsDry: -12 } }] },
+  ]) assert.throws(() => eq.importDeviceBank(JSON.stringify({ ...bank, ...bad })))
+  assert.throws(() => eq.importDeviceBank('{'))
+  assert.throws(() => new m.AppPresetLibrary('mixer', storage).importDeviceBank(file))
+  full = true
+  assert.throws(() => eq.importDeviceBank(JSON.stringify({ ...bank, presets: [first] })), /Quota/)
+  assert.equal(raw, original)
+  assert.equal(writes, 1)
+  full = false
+  raw = '[null]'
+  assert.throws(() => eq.importDeviceBank(file))
+  assert.equal(raw, '[null]')
+})
+
 test('preset storage rejects unrelated fields, corrupt data and failed writes', () => {
   let raw = null
   const store = new m.AppPresetLibrary('speed', () => ({
