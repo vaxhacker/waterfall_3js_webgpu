@@ -191,7 +191,42 @@ export async function checkSpaceInserts(mixer) {
   await bank.dispose()
 }
 
+// Exercise the meter without the mixer or an AudioContext. A strip can
+// supply any stereo reading and removing its view must stop sampling.
+export async function checkImageMeter(page) {
+  const meter = await page.evaluateHandle(() => {
+    const el = document.createElement('stereo-image-meter')
+    el.style.cssText = 'position:fixed;inset:8px auto auto 8px;width:230px;z-index:999'
+    el.samples = 0
+    el.read = () => {
+      el.samples++
+      return { peakL: .5, peakR: .5, midRms: 0, sideRms: .5, correlation: -1 }
+    }
+    document.body.append(el)
+    return el
+  })
+  try {
+    await page.waitForFunction(el => el.samples >= 2, meter, { timeout: 5000 })
+    const levels = await meter.evaluate(el => Array.from(el.shadowRoot.querySelectorAll('meter'),
+      rail => [rail.getAttribute('aria-label'), rail.getAttribute('aria-valuetext')]))
+    assert.deepEqual(levels, [
+      ['Left peak', '-6.0 dBFS'], ['Right peak', '-6.0 dBFS'], ['Mid RMS', '−∞ dBFS'], ['Side RMS', '-6.0 dBFS'],
+    ])
+    assert.equal(await meter.evaluate(el => el.shadowRoot.querySelector('footer span').textContent), '-1.00')
+    const stopped = await meter.evaluate(el => {
+      el.remove()
+      return el.samples
+    })
+    await page.waitForTimeout(120)
+    assert.equal(await meter.evaluate(el => el.samples), stopped)
+  } finally {
+    await meter.evaluate(el => el.remove())
+    await meter.dispose()
+  }
+}
+
 export async function checkRack(page) {
+  await checkImageMeter(page)
   await page.evaluate(() => {
     const { defaults } = window.model
     const bench = document.createElement('div')
@@ -426,7 +461,7 @@ export async function checkRack(page) {
     await strip('Master').locator('.owner').click()
     assert.ok(await mixer.evaluate((el) => el.reveal('audioFxMasterHolePre')))
     await picker.locator('app-preview blkhole-device').waitFor()
-    assert.deepEqual(await order(), ['Dry','Limiter'])
+    assert.deepEqual(await order(), ['Dry','Stereoizer','Limiter'])
     await picker.getByRole('combobox').press('Escape')
     await add('BLKH0LE')
     await mixer.locator('blkhole-device').getByRole('slider', { name: 'Predelay', exact: true }).press('End')
@@ -437,11 +472,11 @@ export async function checkRack(page) {
     await mixer.getByRole('button', { name: 'Remove BLKH0LE', exact: true }).click()
     await add('EQ')
     await add('Converter')
-    assert.deepEqual(await order(), ['Dry', 'EQ', 'Converter', 'Limiter'])
+    assert.deepEqual(await order(), ['Dry', 'EQ', 'Converter', 'Stereoizer', 'Limiter'])
     await checkRoom('Master')
-    assert.deepEqual(await order(), ['Dry', 'EQ', 'Converter', 'Reverb', 'Limiter'])
+    assert.deepEqual(await order(), ['Dry', 'EQ', 'Converter', 'Reverb', 'Stereoizer', 'Limiter'])
     await mixer.getByLabel('Position of Reverb insert').press('Home')
-    assert.deepEqual(await order(), ['Dry', 'Reverb', 'EQ', 'Converter', 'Limiter'])
+    assert.deepEqual(await order(), ['Dry', 'Reverb', 'EQ', 'Converter', 'Stereoizer', 'Limiter'])
     await mixer.getByRole('button', { name: 'Remove Reverb insert', exact: true }).click()
     await strip('TapeA').locator('.owner').click()
     await add('Tape')

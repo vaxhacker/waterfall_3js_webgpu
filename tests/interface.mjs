@@ -944,7 +944,7 @@ const settings = bench(async (page) => {
       const first = track === 'Master' ? window.model.mixerAddress('audioDrive').device
         : track === 'TapeA' ? 'Echo' : track === 'TapeB' ? 'ReturnReverb' : 'Source'
       const devices = [first, ...allEffects[track]]
-      if (track === 'Master') devices.push('Limiter')
+      if (track === 'Master') devices.push('Stereoizer', 'Limiter')
       for (const device of devices) {
         const row = consoleRoot.querySelector('rack-device[data-device="' + device + '"]')
         if (!row || mixer.track !== track) issues.push('Wrong device ' + track + ' ' + device)
@@ -1017,7 +1017,7 @@ const settings = bench(async (page) => {
       'audioMixFallsSolo',
       'audioMixBellsAirHz',
       'audioDrive', 'audioDriveOff', 'audioCutoffOff', 'audioEchoOff', 'audioOrbitOff',
-      'audioLimiterCeiling',
+      'audioImageWidth', 'audioLimiterCeiling',
       'audioReturnEchoFeedback',
       'audioTapeBHeadBypass',
       'audioReturnReverbBypass',

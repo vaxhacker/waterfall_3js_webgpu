@@ -8,6 +8,7 @@ import type { ReturnFrame } from './return-stage'
 import { hasTaps, tapKey, tapNumbers, tapTiming } from './multitap-design'
 import { createInsert } from './insert'
 import type { InsertStage } from './insert-path'
+import { isOutputStage, type OutputStage } from './master-output'
 import type { KeyReader } from './bus-glue'
 import type {ChannelId} from './insert-design'
 import { toneFields, toneInitial, toneKeys, type ToneField, channelBands } from './strip-eq'
@@ -18,7 +19,7 @@ export { peakReader } from './audio-nodes'
 export { mixerBuses, type Bus, type Strip } from './strip-catalog'
 
 export type MeterId = Bus | TapeReturn | 'Master'
-export type MeterStage = InsertStage | 'Limiter'
+export type MeterStage = InsertStage | OutputStage
 // Without a stage the existing readout stays on the final strip fader.
 export type MeterReader = (id: MeterId, stage?: MeterStage) => readonly [number, number]
 
@@ -438,7 +439,7 @@ export function createMixer(
   }
   const meterLevels: MeterReader = (id, stage) => {
     if (!stage) return readTap(taps[id])
-    if (id === 'Master' || stage === 'Limiter') return noSignal
+    if (id === 'Master' || isOutputStage(stage)) return noSignal
     return readTap(processors.get(id)?.tap(stage, meters.release))
   }
   return { inputs, update, monitor, pingEcho, meterLevels, readTap, releaseTap: meters.release, spectrum,

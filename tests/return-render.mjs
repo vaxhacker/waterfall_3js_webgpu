@@ -1,9 +1,102 @@
 import assert from 'node:assert/strict'
 import { build } from 'esbuild'
 
+// Probe the actual native graph before any output guard. A limiter can
+// change Mid even when the two signed corrections cancel perfectly.
+export async function checkStereoImage(page) {
+  const { outputFiles } = await build({
+    stdin: {
+      resolveDir: process.cwd(),
+      contents: `
+        import { stereoImage } from './src/audio/stereo-image'
+        import { atAudioTime } from './src/sim/audio-nodes'
+        window.image = source => stereoImage(source, (at, run) => atAudioTime(source.context, at, run))
+      `,
+    },
+    bundle: true, minify: true, write: false, target: 'es2022',
+  })
+  await page.addScriptTag({ content: outputFiles[0].text })
+  for (const rate of [44100, 48000, 96000]) {
+    const measured = await page.evaluate(async rate => {
+      async function render(left, right, width, create = 0, trim = 1) {
+        const ctx = new OfflineAudioContext(2, Math.ceil(rate / 20), rate)
+        const source = ctx.createBufferSource()
+        const signal = ctx.createBuffer(right === undefined ? 1 : 2, ctx.length, rate)
+        signal.getChannelData(0)[0] = left
+        if (right !== undefined) signal.getChannelData(1)[0] = right
+        source.buffer = signal
+        const image = window.image(source)
+        image.output.connect(ctx.destination)
+        image.update(width, create, trim)
+        source.start()
+        const buffer = await ctx.startRendering()
+        image.close()
+        return [buffer.getChannelData(0), buffer.getChannelData(1)]
+      }
+      let residual = 0, matrix = 0, side = 0
+      for (const [l, r] of [[.125, 0], [0, .125], [.125, .125], [.125, -.125], [.125, undefined]]) {
+        const mid = (l + (r ?? l)) / 2, difference = (l - (r ?? l)) / 2
+        for (const width of [0, .5, 1, 1.375, 1.5, 2]) {
+          const [a, b] = await render(l, r, width)
+          matrix = Math.max(matrix, Math.abs(a[0] - mid - width * difference), Math.abs(b[0] - mid + width * difference))
+          for (let i = 1; i < a.length; i++) matrix = Math.max(matrix, Math.abs(a[i]), Math.abs(b[i]))
+        }
+      }
+      const [a, b] = await render(.125, undefined, 2, 1, .5)
+      let first = -1
+      for (let i = 0; i < a.length; i++) {
+        residual = Math.max(residual, Math.abs((a[i] + b[i]) / 2 - (i ? 0 : .0625)))
+        side = Math.max(side, Math.abs((a[i] - b[i]) / 2))
+        if (first < 0 && Math.abs(a[i] - b[i]) > 1e-6) first = i
+      }
+      return { matrix, residual, side, first, far: a[Math.round(.0119 * rate)] }
+    }, rate)
+    assert.ok(measured.matrix < 1e-6 && measured.residual < 1e-6, JSON.stringify(measured))
+    assert.equal(measured.first, Math.round(.0073 * rate))
+    assert.ok(measured.side > .01 && measured.far < -.01, JSON.stringify(measured))
+  }
+
+  // Reverse a bypass while the first ramp is still in flight. The old
+  // scheduled close must never detach the reactivated Side path.
+  const ramp = await page.evaluate(async () => {
+    const rate = 48000
+    const ctx = new OfflineAudioContext(2, rate * .12, rate)
+    const source = ctx.createBufferSource()
+    source.buffer = ctx.createBuffer(2, ctx.length, rate)
+    source.buffer.getChannelData(0).fill(.125)
+    const image = window.image(source)
+    image.output.connect(ctx.destination)
+    image.update(2, 0, 1)
+    source.start()
+    const change = async (at, width) => {
+      await ctx.suspend(at)
+      image.update(width, 0, 1)
+      await ctx.resume()
+    }
+    const changes = [change(.02, 1), change(.024, 2), change(.06, 1)]
+    const [pcm] = await Promise.all([ctx.startRendering(), ...changes])
+    image.close()
+    image.close()
+    const left = pcm.getChannelData(0), right = pcm.getChannelData(1)
+    let jump = 0, index = 0, residual = 0
+    for (let i = 1; i < pcm.length; i++) {
+      if (Math.abs(left[i] - left[i - 1]) > jump) index = i
+      jump = Math.max(jump, Math.abs(left[i] - left[i - 1]))
+      residual = Math.max(residual, Math.abs(left[i] + right[i] - .125))
+    }
+    return { jump, index, around: Array.from(left.slice(index - 2, index + 2)),
+      residual, reversing: left[1100], wide: left[2400], dry: left[4800] }
+  })
+  assert.ok(ramp.jump < .001 && ramp.residual < 1e-6, JSON.stringify(ramp))
+  assert.ok(ramp.reversing > .125 && ramp.reversing < .1875, JSON.stringify(ramp))
+  assert.equal(ramp.wide, .1875)
+  assert.equal(ramp.dry, .125)
+}
+
 // Use the production-minified worklets, actual strip graph and a local
 // two-channel response with one known reflection per ear.
 export async function checkReturnRender(page) {
+  await checkStereoImage(page)
   const { outputFiles } = await build({
     stdin: {
       contents: `

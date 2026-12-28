@@ -2,33 +2,10 @@ import meterStyles from './styles/stereo-meter.css'
 import { html, LitElement, nothing } from 'lit'
 import type { MeterId, MeterReader, MeterStage } from '../sim/mixer'
 import { requiredElements } from './required-element'
-import { peakDb, VisibleMeter } from './visible-meter'
+import { peakDb, sampleTogether, VisibleMeter } from './visible-meter'
 
 const floor = -60
 const channels = [0, 1] as const
-// A strip scrolled into view or a newly selected rack should paint on
-// the same frame as the rest of the console. Separate periods preserve
-// the usual slower sampling at a partially covered edge.
-const clocks = new Map<number, { timer: number; bank: EventTarget; count: number }>()
-function sampleTogether(tick: () => void, delay: number) {
-  let clock = clocks.get(delay)
-  if (!clock) {
-    const bank = new EventTarget()
-    const timer = window.setInterval(() => bank.dispatchEvent(new Event('sample')), delay)
-    clock = { timer, bank, count: 0 }
-    clocks.set(delay, clock)
-  }
-  clock.count++
-  clock.bank.addEventListener('sample', tick)
-  return () => {
-    clock.bank.removeEventListener('sample', tick)
-    if (--clock.count === 0) {
-      window.clearInterval(clock.timer)
-      clocks.delete(delay)
-    }
-  }
-}
-
 const percent = (db: number) => (100 * (db - floor)) / (6 - floor)
 const scale = html`<div class="scale" aria-hidden="true">
   ${[-60, -48, -36, -24, -12, 0].map(db =>

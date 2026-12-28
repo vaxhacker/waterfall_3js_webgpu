@@ -10,7 +10,7 @@ import { returnEcho, returnHeads, returnReverb } from './return-design'
 import { tape } from './tape-design'
 import { glue } from './glue-design'
 import { converter } from './converter-design'
-import { limiter } from './limiter-design'
+import { outputOwners } from './master-output'
 import { fieldMics } from './field-mic-design'
 import { controls, type Parameter, type Settings } from './settings'
 
@@ -40,13 +40,13 @@ export interface Pattern {
 // new voice never becomes a destination merely by declaring its controls.
 const processing = [mixerControls, analog.controls, outputEQControls, reverbControls,
   returnEcho.controls, returnHeads.controls, returnReverb.controls, tape.controls,
-  glue.controls, converter.controls, limiter.controls, fieldMics.controls]
+  glue.controls, converter.controls, fieldMics.controls]
 const color = new Set<string>(['audioCutoff', 'audioDrive', 'audioSynthTone', 'audioSynthSweep',
   'audioSynthPeak', 'audioSynthWidth', 'audioVowel', 'audioBellWidth', 'audioOrbit', 'audioDrift'] satisfies Parameter[])
 
 export function target(key: unknown): key is Parameter {
   if (typeof key !== 'string' || !Object.hasOwn(controls, key) || !assignable(key as Parameter)) return false
-  return pictureTarget(key) || color.has(key) || isInsert(key) || processing.some(group => Object.hasOwn(group, key))
+  return pictureTarget(key) || color.has(key) || isInsert(key) || outputOwners.has(key) || processing.some(group => Object.hasOwn(group, key))
 }
 
 export function initialPattern(): Pattern {

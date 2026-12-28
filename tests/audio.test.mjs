@@ -819,7 +819,7 @@ async function testMixer(page, context) {
     // Each insert has its own vintage stage beside the main editor.
     // A source, a return's first device and the fixed Master devices stand alone.
     const inserts = { EQ: 'eq-studio', Tape: 'tape-studio', Glue: 'master-compressor' }
-    const fixed = { Source: 'sound-studio', Echo: 'echo-device', ReturnReverb: 'reverb-device', Dry: 'div', Limiter: 'limiter-device' }
+    const fixed = { Source: 'sound-studio', Echo: 'echo-device', ReturnReverb: 'reverb-device', Dry: 'div', Stereoizer: 'stereoizer-device', Limiter: 'limiter-device' }
     const face = await editor.evaluate(el => ({
       track: el.track,
       children: [...el.children].map(child => child.localName),
@@ -976,8 +976,15 @@ async function testMixer(page, context) {
     await power('Reverb').click()
     assert.equal(await read('audioReturnReverbBypass'),1)
     assert.equal(await read('audioTapeBHeadBypass'),1)
+    await visit('Master','Stereoizer')
+    assert.equal(await read('audioImageBypass'), 1)
+    await power('Stereoizer').click()
+    await exact('Width', 200)
+    assert.equal(await read('audioImageWidth'), 200)
+    await power('Stereoizer').click()
+    assert.equal(await read('audioImageBypass'), 1)
     await visit('Master','Limiter')
-    assert.deepEqual(await order(),['Dry','Tape','EQ','Glue','Converter','Limiter'])
+    assert.deepEqual(await order(),['Dry','Tape','EQ','Glue','Converter','Stereoizer','Limiter'])
     await apply('Master limiter','Peak guard')
     assert.equal(await read('audioLimiterCeiling'),-6)
     assert.equal(await read('audioLimiterBypass'),0)

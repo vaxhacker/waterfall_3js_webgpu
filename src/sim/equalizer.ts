@@ -92,7 +92,7 @@ function schema<B extends EQBus>(bus: B) {
     'Width',
     100,
     ['Mid/Side width', 0, 160, 1, '%'],
-    'Adjust Side in Mid/Side mode. Zero folds to mono. At 100% the stereo image is unchanged.',
+    'Adjust Side on the wet path in Mid/Side mode. Zero folds that path to mono. Dry sound retains its original width.',
   )
   for (const lane of [0, 1] as const) {
     for (const { id, name, type, hz } of bands) {

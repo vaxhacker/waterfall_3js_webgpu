@@ -1,0 +1,40 @@
+:host {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+  font: 11px/1.25 ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+  color: #d7fbf4;
+}
+header, footer, .scale {
+  display: flex;
+  justify-content: space-between;
+  color: var(--aqua, #96f3dc);
+}
+footer { margin-top: 5px; }
+.rail {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 4ch minmax(0, 1fr) 5ch;
+  gap: 6px;
+}
+.rail span:last-child { text-align: right; }
+.rail[data-high] { color: #ffb283; }
+meter { display: block; width: 100%; height: 10px; }
+meter::-webkit-meter-bar { background: #243642; border: none; }
+meter::-webkit-meter-optimum-value { background: var(--aqua, #96f3dc); }
+meter::-moz-meter-bar { background: var(--aqua, #96f3dc); }
+.axis {
+  position: relative;
+  height: 3px;
+  margin: 3px 4px 1px;
+  background: linear-gradient(to right, #e39f71, #64747b 49%, #d1e1e6 50%, #64747b 51%, #77e2c6);
+}
+.axis i {
+  position: absolute;
+  inset-block: -3px;
+  width: 3px;
+  transform: translateX(-50%);
+  background: white;
+}
+.scale { color: #b3c6cb; }
