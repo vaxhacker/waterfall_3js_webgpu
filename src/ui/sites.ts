@@ -161,7 +161,10 @@ const lands = new WeakMap<Terrain, Map<string, Found<unknown>>>()
 /** Looks for the places of a scene in short slices between the pictures, and
  * never while a hand holds something. */
 export class Survey<T> {
-  private run: { key: string, terrain: Terrain, steps: Steps<T> } | undefined
+  private run: {
+    key: string, terrain: Terrain, steps: Steps<T>
+    first?: Promise<void>, resume?: () => void
+  } | undefined
   private waiting = 0
   constructor(private readonly told: () => void, private readonly busy: () => boolean) {}
 
@@ -176,8 +179,17 @@ export class Survey<T> {
     }
     return known?.value
   }
+  /** A jump can use the first places, long before all the groups arrive.
+   * Release it too if the window closes or another scene replaces this search. */
+  untilFirst() {
+    const run = this.run
+    if (!run || lands.get(run.terrain)?.has(run.key)) return
+    run.first ??= new Promise<void>((resume) => { run.resume = resume })
+    return run.first
+  }
   stop() {
     stop(this.waiting)
+    this.run?.resume?.()
     this.run = undefined
   }
   private keep(value: T, done: boolean) {
@@ -192,6 +204,7 @@ export class Survey<T> {
       const { done = false, value } = this.run.steps.next()
       if (value === undefined) continue
       this.keep(value, done)
+      this.run.resume?.()
       if (done) this.run = undefined
       this.told()
     }

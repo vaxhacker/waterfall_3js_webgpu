@@ -22,12 +22,20 @@ const bundle = async () => bundled ??= (await build({
       import {choices, isChoice, isField, isSwitch} from './src/ui/catalog'
       import {legacyColorKey} from './src/sim/material-edits'
       import {defaults, presets} from './src/sim/settings'
-      class WindowFixture extends CascadeLab{firstUpdated(){}}
+      import {landscapes} from './src/gpu/cache'
+      class WindowFixture extends CascadeLab {
+        firstUpdated() {}
+        // The renderer normally supplies the ground for the placement buttons.
+        prepareLand() {
+          const {terrain} = landscapes.read(this.lab.settings)
+          Object.defineProperty(this.lab, 'land', {value: terrain, configurable: true})
+        }
+      }
       customElements.define('window-fixture',WindowFixture)
       Object.assign(window,{choices,isChoice,isSwitch,loadStudios,presets,settingPlace,every:Object.keys(defaults).filter(key=>isField(key)&&!legacyColorKey(key))})
     `,
   },
-  loader: { '.wgsl': 'text', '.webp': 'dataurl', '.bin': 'empty' },
+  loader: { '.wgsl': 'text', '.webp': 'dataurl', '.bin': 'binary' },
   bundle: true,
   write: false,
   target: 'es2022',
@@ -40,6 +48,7 @@ const visit = async (keys) => {
   const results = []
   for (const key of keys) {
     document.querySelector('setting-spotlight')?.remove()
+    if (key === 'xmasTrees' || key === 'deer') app.prepareLand()
     const { base } = explorer
     jump.field = key
     await jump.updateComplete
@@ -183,6 +192,10 @@ export const cases = [
   { key: 'foam', scene: { riverEnabled: true, riverLinked: true }, found: 'foam' },
   { key: 'foam', scene: { riverEnabled: false, riverLinked: false }, found: 'foam' },
   { key: 'foam', scene: { riverEnabled: true, riverLinked: false }, found: 'foam' },
+  // First visit to a map. No earlier jump has filled the survey cache.
+  { key: 'xmasTrees', found: 'xmasTrees' },
+  { key: 'xmasTrees', size: [390, 844], found: 'xmasTrees' },
+  { key: 'deer', found: 'deer' },
   { key: 'warp', scene: { space: 'Vortex' }, found: 'warp' },
   { key: 'sugar', scene: { liquid: 'Kool-Aid' }, found: 'sugar' },
   { key: 'tension', scene: { liquidMix: 100 }, found: 'liquidMix', name: 'Liquid Love', hint: /Reduce the B share/ },
