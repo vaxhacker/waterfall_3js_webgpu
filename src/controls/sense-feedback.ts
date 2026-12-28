@@ -1,3 +1,4 @@
+import { applySceneOutput, type FeedbackFrame } from './controllers/scene-output'
 import type { Lab } from '../lab'
 import { fallsHalf, lip, poolFlow } from '../sim/pool-flow'
 import { LIP } from '../sim/nappe'
@@ -98,7 +99,7 @@ export class SenseFeedback {
     const live = lab.glance
     const active = !sim.paused && !this.loading
     const state = active && (options.resistance || options.vibration) ? water(lab, live) : undefined
-    const output = triggerFeel(options, input, !!pilot, zoom, state?.left ?? 0, state?.right ?? 0)
+    const output: FeedbackFrame = triggerFeel(options, input, !!pilot, zoom, state?.left ?? 0, state?.right ?? 0)
     if (options.lights) {
       const lightning = active && !camera.reducedMotion && live.lightning && flash(live, sim.time).power > .15
       output.light = recording ? red : this.loading ? amber : now < this.readyUntil ? green : lightning ? white : this.color
@@ -113,6 +114,7 @@ export class SenseFeedback {
       output.strong = Math.max(output.impact, output.beat)
       output.weak = level * (state?.spray ?? 0) * (.6 + .25 * Math.sin(49 * sim.time) + .15 * Math.sin(97 * sim.time))
     }
+    if (active) applySceneOutput(output, live, recording || now < this.readyUntil)
     this.impact = 0
     return output
   }

@@ -21,6 +21,7 @@ export interface SenseOutput {
   strong?: number
   weak?: number
   haptic?: number
+  cue?: number
   impact?: number
   beat?: number
 }

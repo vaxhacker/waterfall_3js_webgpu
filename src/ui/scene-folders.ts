@@ -1,4 +1,5 @@
 import { html, nothing, type PropertyDeclarations } from 'lit'
+import { feedbackKeys } from '../sim/controller-feedback'
 import { iceBlocked } from '../sim/ice-cone'
 import { lensRecipes } from '../sim/illumination'
 import { reliefCredit } from '../sim/reliefs'
@@ -221,6 +222,10 @@ export class SceneFolder extends SettingsPanel {
       { title: 'Heat shimmer', body: (p) => p.sliders('shimmerAir', 'shimmerRate', 'shimmerSize', 'shimmerLine') },
       { title: 'Plant movement', body: (p) => p.sliders('sway', 'bearing', 'windScale', 'flutter', 'hempFlex', 'grassFlex', 'fernFlex') },
       { title: 'Leaf shower', body: (p) => p.sliders('leafFall', 'leafSize', 'leafSpeed', 'leafLift', 'leafCurl', 'twirl', 'swirl', 'leafSpread', 'leafDepth', 'leafClusters', 'leafGold', 'autumn') },
+      { title: 'Controller feedback', body: (p) => html`
+        <small>Move a slider to feel it during playback. Use SC for a sensor or A–D for an LFO.
+          Set each controller’s limits in KEYBINDINGZ.</small>
+        ${p.sliders(...feedbackKeys)}` },
       { title: 'Experimental math', body: (p) => html`${p.control('pattern')}${p.sliders('pi', 'folds', 'rate', 'frequency', 'amplitude', 'chaos')}<button class="replay" @click=${() => p.tune({ pi: Math.PI })}>Restore π</button>` },
     ],
     // Sound has no folders. Its two halves lead to Input and to Mixer.

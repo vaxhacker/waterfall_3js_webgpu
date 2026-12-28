@@ -184,6 +184,19 @@ test('every preset exposes exactly its assigned macros, including after scene ch
   assert.deepEqual(folder(s).fields.slice(0, 2), ['macro1', 'macro2'])
 })
 
+test('controller feedback lives in Motion and uses ordinary searchable sliders', () => {
+  const nodes = tree().nodes(defaults)
+  const home = 'Motion › Controller feedback'
+  const keys = m.settingLocations[home].split(' ')
+  assert.equal(keys.length, 7)
+  const results = m.searchSettings('haptics', defaults)
+  for (const key of keys) {
+    assert.ok(results.includes(key), key)
+    assert.equal(m.folderTrail(nodes, key).at(-1).id, home)
+    assert.ok(m.assignable(key))
+  }
+})
+
 test('the tree has the folders of the scene, in their order', () => {
   const nodes = tree().nodes(defaults)
   for (const place of places) {
@@ -526,11 +539,15 @@ test('comparing scenes looks for automation only where it differs', () => {
       return target[key]
     },
   })
-  const scene = { ...preset(0), routes: { slant: 1 } }
+  // A change to Flow must leave both the scene’s existing sensor routes
+  // and the controller’s SC assignment alone.
+  const initial = preset(0)
+  const scene = { ...initial, routes: { ...initial.routes, slant: 1, padRumble: 16 },
+    chainLanes: { ...initial.chainLanes, padRumble: 12 } }
   assert.deepEqual(m.sceneChanges(counted(scene), counted({ ...scene, flow: scene.flow + 1 })), ['flow'])
   assert.ok(looks <= 2 * wiring.length, `${looks} looks at the automation for one moved slider`)
   for (const [part, value] of [['routes', { slant: 1, flow: 1 }], ['routeAmounts', { flow: { 1: 0.5 } }], ['routeRanges', { flow: [1, 2] }], ['chainLanes', { flow: 2 }]])
-    assert.deepEqual(m.sceneChanges(scene, { ...scene, [part]: value }), ['flow'], part)
+    assert.deepEqual(m.sceneChanges(scene, { ...scene, [part]: { ...scene[part], ...value } }), ['flow'], part)
 })
 
 const disk = (text) => {

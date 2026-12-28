@@ -1,6 +1,7 @@
 import { identify, type Model } from './catalog'
 import type { SenseOutput, SenseOptions } from '../sense-types'
 import type { Tuning } from './profiles'
+import type { FeedbackFrame } from './scene-output'
 
 interface Motor {
   effects?: readonly string[]
@@ -71,9 +72,12 @@ export class PadOutput {
   }
 }
 
-// One sample of the world supplies all outputs. Tune each source before
-// summing and keep a speaker mix independent of vibration intensity.
-export function mixFeedback(frame: SenseOutput, sense: SenseOptions, tune: Tuning, gain = sense.vibration) {
+// Automatic events can drive both destinations. Explicit scene commands
+// and mixer sends stay on their own output. A player's limit applies last.
+export function mixFeedback(frame: FeedbackFrame, sense: SenseOptions, tune: Tuning,
+  destination: 'motors' | 'speaker' = 'motors'): SenseOutput {
+  const motors = destination === 'motors'
+  const gain = motors ? sense.vibration : tune.speaker
   if (frame.strong === undefined || !gain) {
     const { left, right, leftStop, rightStop, light } = frame
     return { left, right, ...(leftStop !== undefined && { leftStop }),
@@ -81,7 +85,9 @@ export function mixFeedback(frame: SenseOutput, sense: SenseOptions, tune: Tunin
   }
   const impact = (frame.impact ?? 0) * tune.impact * gain / 10000
   const beat = sense.beat && frame.beat ? tune.pulse * gain / 10000 : 0
-  const weak = (frame.weak ?? 0) * tune.spray * gain / 10000
-  const haptic = (frame.haptic ?? 0) * gain / 100
-  return { ...frame, impact, beat, weak, haptic, strong: Math.max(impact, beat, haptic) }
+  const spray = (frame.weak ?? 0) * tune.spray / 100
+  const weak = Math.max(spray, motors ? frame.fine ?? 0 : 0) * gain / 100
+  const haptic = motors ? Math.max(frame.haptic ?? 0, frame.rumble ?? 0) * gain / 100 : 0
+  const cue = motors ? 0 : (frame.cue ?? 0) * gain / 100
+  return { ...frame, impact, beat, weak, haptic, cue, strong: Math.max(impact, beat, haptic) }
 }
