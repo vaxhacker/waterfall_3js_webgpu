@@ -3,6 +3,8 @@ import { guard } from 'lit/directives/guard.js'
 import { dialNumber } from './setting-step'
 import { indexedSelect, selectField } from './select-field'
 import { beatTime, studioBeats } from './studio-options'
+import { mistbankOptions } from '../sim/mistbank-design'
+import { mistTiming } from './mistbank-timing'
 import { logarithmicDial } from '../sim/dials'
 import { findMarks, type ControlMarks } from './control-marks'
 import { ControlScene } from './control-scene'
@@ -392,10 +394,14 @@ export abstract class SettingsPanel extends LitElement {
   }
 
   private numeric(editor: ReturnType<typeof numberEditor>, label: string, action?: TemplateResult,
-    rotary = false, idleHint?: string, dress?: SliderDress, live?: number) {
+    rotary = false, idleHint?: string, dress?: SliderDress, live?: number): TemplateResult {
     const { key } = editor
     if (studioBeats(key)) return this.beatStrip(key, label, this.settings, idleHint)
-    if (editor.kind === 'indexed') return this.select(label, key, editor.options)
+    if (editor.kind === 'indexed') {
+      if (editor.options === mistbankOptions.audioMistClock || editor.options === mistbankOptions.audioMistFeel)
+        return this.indexed(key, label, idleHint)
+      return this.select(label, key, editor.options)
+    }
     if (editor.kind === 'switch') return this.toggle(label, key)
     const dials = this.dialValues
     const now = dials[key]
@@ -443,6 +449,8 @@ export abstract class SettingsPanel extends LitElement {
     if (editor.kind !== 'indexed') return this.control(key, label)
     const { options } = editor
     if (studioBeats(key)) return this.beatStrip(key, label, this.settings, idle)
+    if (options === mistbankOptions.audioMistClock || options === mistbankOptions.audioMistFeel)
+      return mistTiming(key, label, this.settings, this.writtenDials, this.sliderVisit, this.routing(key, label)) ?? html``
     const selected = Math.round(this.writtenDials[key])
     const rhythm = rhythmChoices(options)
     const pictures = rhythm ? undefined : studioDiagrams(options)

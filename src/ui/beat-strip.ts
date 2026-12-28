@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { html, LitElement, nothing, svg, type PropertyValues } from 'lit'
 import { defaults, type Parameter } from '../sim/settings'
 import type { BeatScale } from './beat-scale'
@@ -121,7 +122,7 @@ class BeatStrip extends LitElement {
             aria-label=${this.label} aria-valuetext=${reading} aria-description=${hint} data-tip=${hint}
             data-setting=${key ?? nothing} data-entry
             @input=${(e: Event) => choose((e.currentTarget as HTMLInputElement).valueAsNumber)}
-            @keydown=${(e: KeyboardEvent) => this.hand.key(e, saved(value))}
+            @keydown=${inputDispatcher.focused((e: KeyboardEvent) => this.hand.key(e, saved(value)))}
             @pointerdown=${(e: PointerEvent) => this.hand.press(e, saved(value))}
             @lostpointercapture=${this.hand.end}
             @wheel=${(e: WheelEvent) => this.hand.wheel(e)}
