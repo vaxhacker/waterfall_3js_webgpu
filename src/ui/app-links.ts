@@ -82,7 +82,8 @@ export function appButton(id: AppId, slot?: Shortcut) {
     @focus=${(e: FocusEvent) => previewLink(e, id)}
     @dragstart=${(e: DragEvent) => dragApp(e, id)}
     @click=${(e: MouseEvent) => slot?.selected ? slot.pick() : emit(e.currentTarget as Element, 'open-app', id)}>
-      ${appIcon(id, 16)}<span>${slot?.label ?? title}</span>
+      ${appIcon(id, 16)}${slot ? html`<span>${slot.label ?? title}</span>`
+        : html`<span class="name"><span>${title}</span></span>`}
   </button>`
 }
 

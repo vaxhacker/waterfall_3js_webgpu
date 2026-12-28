@@ -76,6 +76,8 @@ export async function checkLauncher(root, page, apps) {
   assert.equal(await trigger.getAttribute('aria-expanded'), 'true')
   // Check the full-width, four-column directory with the tree folded away.
   assert.equal(await folders.getAttribute('aria-pressed'), 'true')
+  await checkAppNames(host, page)
+  await checkZoom(host, page)
   await folders.click()
   await search.focus()
   assert.equal(await search.evaluate((el) => el.matches(':focus')), true)
@@ -307,6 +309,80 @@ async function inTheme(root, theme, check) {
       return el.updateComplete
     })
   }
+}
+
+/** A long app name must be readable without moving the meter or its neighbors. */
+async function checkAppNames(host, page) {
+  const previous = await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches)
+  const settings = await host.evaluateHandle(el => el.settings)
+  const row = host.locator('#app-carrier')
+  const search = host.getByRole('combobox')
+  const title = 'Divine Moment of Truth'
+  const geometry = () => row.evaluate(el => {
+    const box = node => {
+      const { x, y, width, height } = node.getBoundingClientRect()
+      return [x, y, width, height]
+    }
+    return [el, el.querySelector('.app-icon'), el.querySelector('.name'), el.querySelector('.menu-meter'),
+      el.parentElement.querySelector('.favorite')].map(box)
+  })
+  try {
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    await host.evaluate(el => {
+      el.settings = { ...el.settings, audioCarrier: 60, audioMixCarrierDry: 0, audioMixCarrierMute: 0 }
+    })
+    await row.scrollIntoViewIfNeeded()
+    await search.hover()
+    const before = await geometry()
+    assert.ok(before[2][0] + before[2][2] < before[3][0] && before[3][2] > 0)
+    assert.equal(await row.locator('.name').textContent(), title)
+    const name = row.locator('.name > span')
+    assert.ok(await name.evaluate(el => el.scrollWidth > el.clientWidth && getComputedStyle(el).textOverflow === 'ellipsis'))
+    const readEnd = () => name.evaluate(el => {
+      const motion = el.getAnimations()[0]
+      const timing = motion.effect.getTiming()
+      motion.pause()
+      motion.currentTime = timing.delay + timing.duration / 2
+      const track = el.getBoundingClientRect()
+      const clip = el.parentElement.getBoundingClientRect()
+      return track.left < clip.left && Math.abs(track.right - clip.right) < 1
+    })
+    await row.hover()
+    assert.ok(await readEnd(), 'the entire last word comes into view')
+    assert.deepEqual(await geometry(), before)
+    await search.hover()
+    assert.equal(await name.evaluate(el => el.getAnimations().length), 0)
+    await search.fill(title)
+    assert.equal(await search.getAttribute('aria-activedescendant'), 'app-carrier')
+    assert.ok(await readEnd(), 'combobox selection reveals the same name')
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await row.hover()
+    assert.equal(await name.evaluate(el => el.getAnimations().length), 0)
+    await search.clear()
+  } finally {
+    await host.evaluate((el, initial) => { el.settings = initial }, settings)
+    await settings.dispose()
+    await page.emulateMedia({ reducedMotion: previous ? 'reduce' : 'no-preference' })
+  }
+}
+
+/** Pinch zoom changes the space for Apps without crossing a media breakpoint. */
+async function checkZoom(host, page) {
+  const client = await page.context().newCDPSession(page)
+  const zoom = async pageScaleFactor => {
+    await client.send('Emulation.setPageScaleFactor', { pageScaleFactor })
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+  }
+  try {
+    await zoom(3)
+    assert.equal(await host.locator('app-folders').count(), 0)
+    const list = await host.locator('.directory').boundingBox()
+    assert.ok(list.width > 300 && list.height >= 44, JSON.stringify(list))
+  } finally {
+    await zoom(1)
+    await client.detach()
+  }
+  await host.locator('app-folders').waitFor()
 }
 
 /** The mark of the previewed app must not wash out the selected row. */

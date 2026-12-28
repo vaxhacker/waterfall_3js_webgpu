@@ -53,7 +53,7 @@ span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bank { font-size: 11px; gap: 4px; padding-inline: 5px; white-space: nowrap; }
 .bank[aria-expanded=true] { color: var(--desk-text, var(--family)); opacity: 1; }
 .preset, .pin, .manage { grid-column: 1 / -1; }
-.preset span, .app span, .personal .folder span { white-space: normal; overflow-wrap: anywhere; }
+.preset span, .personal .folder span { white-space: normal; overflow-wrap: anywhere; }
 .pin small { display: block; opacity: .72; }
 .personal { --family: var(--aqua); }
 .personal > .folder { grid-column: 1; }
