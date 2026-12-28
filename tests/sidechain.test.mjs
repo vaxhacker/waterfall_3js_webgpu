@@ -12,7 +12,7 @@ const { outputFiles } = await build({
       export { followerReading } from './src/sim/route-followers'
       export { sceneChanges, resetSetting } from './src/sim/scene-changes'
       export { readShare, shareURL } from './src/sim/share'
-      export { carryFeedback, advanceLive } from './src/sim/modulation'
+      export { assignable, carryFeedback, advanceLive } from './src/sim/modulation'
       export { scoreSource } from './src/sim/scene-signals'
       export { editFollower, editRoute, setConnection, sidechainConnection } from './src/sim/routing'
       export * from './src/sim/sidechain-presets'
@@ -47,7 +47,7 @@ const { outputFiles } = await build({
 })
 const {
   advanceEnvelope, initialFollower, followerReading, editFollower, sceneChanges, resetSetting,
-  readShare, shareURL, carryFeedback, advanceLive, scoreSource,
+  readShare, shareURL, assignable, carryFeedback, advanceLive, scoreSource,
   InputHistory, sidechainBankReady, editRoute, setConnection, sidechainConnection,
   CameraRig,
   logarithmicDial,
@@ -1541,4 +1541,42 @@ test('a source change clears only its calibrated percentages and Undo restores t
   assert.deepEqual(undo.routeRanges.spray[16], wind)
   assert.deepEqual(newConnection({ ...base, chainLanes: {} }, 'spray', 0).range, wind)
   assert.deepEqual(newConnection(base, 'spray', 0).range, endpoints)
+})
+
+test('every assignable destination can follow Wind simultaneously and stays finite', () => {
+  const keys = Object.keys(controls).filter(assignable)
+  const table = value => Object.fromEntries(keys.map(key => [key, value]))
+  const base = validateSettings({ ...defaults, sceneDepth: 100,
+    chainLanes: table(8), routes: table(16), chainFollowers: table(timing) })
+  for (const time of [0, .1, .2, .3]) {
+    const live = renderSettings(base, { signalTime: time, time }, time * 3)
+    for (const key of keys) {
+      const sample = followerReading(base, key)
+      assert.ok(Number.isFinite(live[key]), key)
+      assert.ok(sample && sample.level >= 0 && sample.level <= 1, key)
+    }
+  }
+})
+
+test('ten thousand seeded timing combinations match the closed form without overshoot', () => {
+  let seed = 785221
+  function random() {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+    return seed / 2 ** 32
+  }
+  const ms = () => Math.round(random() * 5000)
+  for (let i = 0; i < 10000; ++i) {
+    const response = { enabled: true, attack: ms(), hold: ms(), release: ms() }
+    const level = random(), input = random(), duration = random() * 7, time = random() * 100
+    const state = { level, time, lastRise: time }
+    const dt = input >= level ? duration : Math.max(0, duration - response.hold / 1000)
+    const tau = input >= level ? response.attack : response.release
+    const expected = !dt ? level : tau ? input + (level - input) * Math.exp(-dt * 1000 / tau) : input
+    const n = Math.ceil(random() * 120)
+    for (let j = 1; j <= n; j++) {
+      const v = advanceEnvelope(state, response, input, time + j * duration / n)
+      assert.ok(Math.min(input, level) - 1e-12 <= v && v <= Math.max(input, level) + 1e-12)
+    }
+    close(state.level, expected, 1e-9)
+  }
 })
