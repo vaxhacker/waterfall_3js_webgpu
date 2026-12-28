@@ -111,7 +111,7 @@ export const advice: Record<Exclude<keyof Settings, 'routes'>, string> = {
   vintageFX: 'Open Vintage on a rack device to add a circuit that follows its bypass and position.',
   vintageEQ: 'Open EQ+ beside Tone to shape this channel with a vintage equalizer before the rack.',
   macroLibrary: 'Save named macro positions for this scene. Picking a preset moves the faders while keeping their assignments.',
-  octopus: 'Connect one input to up to eight settings. Reverse an arm or give it a separate range.',
+  octopus: 'Mix up to three signals. Map the combined envelope to eight controls with independent ranges and curves.',
   macroMap: 'Rename a master slider, choose its targets and shape each range.',
   macroLook: 'Choose the wallpaper, controls and labels of the Macros panel for this scene.',
   ...coreAdvice,

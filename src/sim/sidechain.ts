@@ -20,9 +20,10 @@ export interface WaterInput {
   sampleWater(s: Settings, dt: number, sim: Simulation): void
 }
 
-type InputFrame = ChainSettings & Partial<Pick<Settings, 'chainLanes' | 'routes' | 'audioGlueMix' | 'audioGlueSource'>>
+type InputFrame = ChainSettings & Partial<Pick<Settings, 'chainLanes' | 'routes' | 'octopus' | 'audioGlueMix' | 'audioGlueSource'>>
 
 function splitRequested(s: InputFrame) {
+  if (s.octopus?.mix?.sources.some(({ lane }) => typeof lane === 'number' && lane > 0 && lane < firstSceneLane)) return true
   if (usesSplitDetector(s)) return true
   for (const target in s.chainLanes) {
     const key = target as Parameter

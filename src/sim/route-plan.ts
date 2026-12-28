@@ -3,6 +3,7 @@ import { grainSignalFields, grainSource } from './grain-score'
 import { isMacro, macroKeys, type MacroKey, type MacroTarget } from './macro-dials'
 import { macros, routedMacros } from './macros'
 import { slideHolds } from './rock-slide'
+import { mixTimed } from './signal-mix'
 import { scoreSource } from './scene-signals'
 import { modulationClocks as internal } from './setting-options'
 import type { Parameter, Settings } from './settings'
@@ -114,7 +115,7 @@ export function routesFor(base: Settings, keys: readonly Parameter[]) {
   }
   const clocks = routed ? masters() : noMasters, early = routed ? masters() : noMasters
   const driver = routed && arms ? masters() : noMasters, followers = routed ? masters() : noMasters
-  let timed = false, timedClock = false, upstream = 0, feedsInput = 0
+  let timed = mixTimed(base.octopus.mix), timedClock = false, upstream = 0, feedsInput = 0
   for (const key of keys) {
     const lane = listensTo(base, key)
     const follows = !!lane

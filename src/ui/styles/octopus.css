@@ -179,6 +179,7 @@ button.starter {
   min-height: 37px;
 }
 .links { margin-top: 8px; gap: 4px 10px; }
+article > .links { padding: 8px 12px 0; }
 .links button { border: 0; padding-inline: 0; background: transparent; }
 .links .disconnect { margin-left: auto; color: #ffb5a2; }
 .arm-signal button { min-height: 29px; }

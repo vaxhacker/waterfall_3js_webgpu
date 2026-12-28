@@ -27,6 +27,8 @@ import { displayValue } from './parameter-help'
 // The California two-spot octopus rendered by the Tidepool WebGPU scene.
 // Source frame ff2feaf5e, docs/reviews/tidepool/octopus.webp.
 import reef from './octopus.webp'
+import type { OctopusMix } from './octopus-mix'
+import './octopus-mix'
 import styles from './styles/octopus.css'
 
 const suggestions: readonly Parameter[] = ['flow', 'mist', 'wind', 'elevation', 'audioSpray', 'gravity']
@@ -59,10 +61,11 @@ function projection(base: Settings) {
 export class OctopusStudio extends SettingsPanel {
   static override styles = [...super.styles, styles]
   static override properties = {
-    live: { attribute: false }, scene: { attribute: false }, choosing: { state: true }, mapping: { state: true }, editingArm: { state: true },
+    manual: { state: true }, live: { attribute: false }, scene: { attribute: false }, choosing: { state: true }, mapping: { state: true }, editingArm: { state: true },
   }
   declare live?: Settings
   declare scene?: object
+  declare private manual: boolean | undefined
   declare private choosing?: boolean
   declare private mapping?: boolean
   declare private editingArm: Parameter | undefined
@@ -91,7 +94,7 @@ export class OctopusStudio extends SettingsPanel {
       this.editingArm = undefined
     // A live meter update doesn't change either endpoint.
     if (this.preview?.base !== this.settings)
-      this.preview = connected(this.settings, this.settings.octopus.source) ? projection(this.settings) : undefined
+      this.preview = !this.settings.octopus.mix && connected(this.settings, this.settings.octopus.source) ? projection(this.settings) : undefined
   }
 
   /** A last assignment removes the picker. A removal takes its own
@@ -145,6 +148,8 @@ export class OctopusStudio extends SettingsPanel {
   async reveal(field: Field) {
     const owner = this.sliderVisit
     await this.updateComplete
+    const mix = this.renderRoot.querySelector<OctopusMix>('octopus-mix')
+    if (mix && owner === this.sliderVisit && !overtaken(this)) return mix.reveal(field)
     const row = [...this.renderRoot.querySelectorAll<MacroAssignment>('macro-assignment')]
       .find(item => item.target.key === field)
     if (!row) return false
@@ -328,7 +333,6 @@ export class OctopusStudio extends SettingsPanel {
     const replaces = own && s.routeRanges[key]?.[16] && Math.abs(s.routeAmounts[key]?.[16] ?? 1) === 1
     const low = this.preview?.quiet[key] ?? t.low, high = this.preview?.peak[key] ?? t.high
     const open = this.editingArm === key
-    const editor = open ? this.routeEditor(key) : undefined
     return html`<div class="arm-signal">
       <span>${blocked ? 'Picture skipped' : formatted(key, low) + ' → ' + formatted(key, high)}</span>
       <button type="button" ?data-connected=${own} aria-label=${'Sidechain for ' + sliderLabel(key)}
@@ -337,7 +341,12 @@ export class OctopusStudio extends SettingsPanel {
           ? 'SC · ' + signalName(s.chainLanes[key] ?? 0, this.chain?.mode) : '+ SC'}</button>
       ${replaces ? html`<small>Full SC range overrides this arm. Lower its amount to blend.</small>` : nothing}
     </div>
-    ${editor ? html`<div class="arm-editor">
+    ${open ? this.armEditor(key) : nothing}`
+  }
+
+  private armEditor(key: Parameter) {
+    const editor = this.routeEditor(key), own = connected(this.settings, key)
+    return html`<div class="arm-editor">
       ${editor.fields()}
       <div class="links">
         <button type="button" @click=${() => emit(this, 'open-input', null)}>Open ${appTitles.input} ↗</button>
@@ -348,19 +357,43 @@ export class OctopusStudio extends SettingsPanel {
           this.tune(setConnection(this.settings, key, 16, false))
         }}>Disconnect</button>` : nothing}
       </div>
-    </div>` : nothing}`
+    </div>`
+  }
+
+  private mixer() {
+    const base = this.settings, owner = this.sliderVisit, device = this.chain?.identity
+    const current = () => owner === this.sliderVisit && base.octopus === this.settings.octopus &&
+      device === this.chain?.identity && controlAvailable(this)
+    return keyed(owner, html`<octopus-mix .base=${base} .live=${this.live ?? base}
+      .device=${device} .mode=${this.chain?.mode} .editing=${this.editingArm}
+      @connect-input=${() => emit(this, 'open-input', null)}
+      @open-sensors=${() => emit(this, 'open-input', { matrix: true })}
+      @manual-routing=${() => {
+        if (!current() || base.octopus.mix?.sources.length) return
+        this.manual = true
+        if (base.octopus.mix) this.tune({ octopus: { source: base.octopus.source, targets: base.octopus.targets } })
+      }}
+      @arm-driver=${(e: CustomEvent<Parameter | undefined>) => { if (current()) this.editingArm = e.detail }}
+      @assign=${(e: CustomEvent<{ before: Settings['octopus'], octopus: Settings['octopus'] }>) => {
+        if (!current() || e.detail.before !== base.octopus || !sidechainBankReady(this)) return
+        this.tune({ octopus: e.detail.octopus })
+      }}>${this.editingArm ? keyed(this.editingArm, this.armEditor(this.editingArm)) : nothing}</octopus-mix>`)
   }
 
   protected override render() {
     const s = this.settings, live = this.live ?? s, owner = this.sliderVisit
     const { source, targets } = s.octopus
     const master = source === 'octopusInput'
+    const manual = this.manual ?? (!master || !!targets.length || !!s.routes[source])
+    if (s.octopus.mix || !manual) return this.mixer()
     const reading = live[source] !== s[source] ? live[source] : undefined
     // An unchanged input keeps its DOM and focus across visits. The slider
     // retires its own key and pointer gestures. Replace the assignment forms
     // so a late change from a numeric editor cannot rewire another scene.
     return html`<article>
       ${this.tank(live)}
+      <div class="links"><button @click=${() => { this.editingArm = undefined; this.manual = false }}>
+        Mix sources</button><span>Blend envelopes before mapping them to controls.</span></div>
       <div class="console">
         <div class="controller">
           <section class="source" aria-label="Input">

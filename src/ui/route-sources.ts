@@ -20,13 +20,15 @@ function bankFor(id: number): Bank {
  * source. In a socket the last row explicitly names what will be attached. */
 class RouteSources extends LitElement {
   static override properties = {
-    lane: { type: Number }, mode: {}, destination: {}, bank: { state: true }, trigger: { state: true },
+    pickOnly: { type: Boolean }, lane: { type: Number }, mode: {}, destination: {}, bank: { state: true }, trigger: { state: true },
     inputOnly: { type: Boolean, attribute:'input-only' },
   }
   declare lane?: ChainLane | 0
   declare mode?: Request
   declare destination?: Parameter
   declare inputOnly: boolean
+  /** A mixer browses without implicitly connecting the first lane in each bank. */
+  declare pickOnly: boolean
   declare private bank: Bank
   declare private trigger: boolean
   static override styles = [...foundation, panel, styles]
@@ -39,7 +41,7 @@ class RouteSources extends LitElement {
   }
   private browse(bank: Bank) {
     this.bank = bank
-    if (this.destination || bank === bankFor(this.lane ?? 4)) return
+    if (this.pickOnly || this.destination || bank === bankFor(this.lane ?? 4)) return
     if (bank === 'Input') return this.choose(0)
     if (bank === 'Drums & grains') return this.choose(drumLanes[0].id)
     const row = sceneSensors.find(s => isPictureLane(s.level) === (bank === 'Synesthesia'))
@@ -70,7 +72,7 @@ class RouteSources extends LitElement {
           @click=${() => {
             this.trigger = trigger
             const row = sceneSensors[sensorIndex(this.lane ?? 0)]
-            if (!this.destination && row && isPictureLane(row.level) === picture) this.choose(trigger ? row.trigger : row.level)
+            if (!this.destination && !this.pickOnly && row && isPictureLane(row.level) === picture) this.choose(trigger ? row.trigger : row.level)
           }}><b>${trigger ? 'Trigger' : 'Level'}</b> <span>${trigger ? 'Pulse per event' : 'Follow strength'}</span></button>`)}
       </div>
     </div>` : nothing
@@ -82,7 +84,7 @@ class RouteSources extends LitElement {
           aria-pressed=${bank === this.bank} @click=${() => this.browse(bank)}>${bank}</button>`)}
       </div>
     </div>`}
-    ${this.destination ? response : nothing}
+    ${this.destination || this.pickOnly ? response : nothing}
     <div class="group" role="group" aria-label="Readings">
       <span class="caption">${this.destination ? 'Connect' : group}</span>
       <div class="choices">
@@ -92,7 +94,7 @@ class RouteSources extends LitElement {
           : ([0,1,2,3] as const).map(id => this.source(id, signalName(id, this.mode)))}
       </div>
     </div>
-    ${this.destination ? nothing : response}
+    ${this.destination || this.pickOnly ? nothing : response}
     ${this.bank === 'Input' ? html`<small>${this.mode === 'Water'
       ? 'Water mix follows the whole pickup. The other readings isolate one part of it.'
       : signalName(0, this.mode) + ' follows the whole sound. Bass, Midrange and Treble each follow one band.'}</small>`

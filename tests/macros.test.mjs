@@ -14,6 +14,8 @@ const { outputFiles } = await build({
       'settings',
       'macros',
       'octopus',
+      'signal-mix',
+      'scene-signals',
       'edit-links',
       'flashes',
       'arrival',

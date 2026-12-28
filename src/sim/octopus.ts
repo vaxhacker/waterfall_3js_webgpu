@@ -1,3 +1,4 @@
+import { mixReading, readMix } from './signal-mix'
 import { availableTarget, rangedTarget, readTarget, targetValue } from './macros'
 import type { Held } from './drivers'
 import type { MacroTarget } from './macro-dials'
@@ -23,9 +24,10 @@ export function readOctopus(value: unknown): Octopus {
   const { source, targets } = value
   if (typeof source !== 'string' || !octopusSource(source) || !Array.isArray(targets) || targets.length > octopusLimit)
     throw Error('Invalid Octopus input or arm count')
-  if (source === emptyOctopus.source && !targets.length) return emptyOctopus
+  const mix = 'mix' in value ? readMix(value.mix) : undefined
+  if (!mix && source === emptyOctopus.source && !targets.length) return emptyOctopus
   const used = new Set<string>()
-  return { source, targets: Array.from(targets, item => {
+  return { source, ...(mix && { mix }), targets: Array.from(targets, item => {
     const target = readTarget(item, used)
     if (!octopusTarget(target.key, source)) throw Error('Invalid Octopus destination')
     return target
@@ -41,7 +43,7 @@ const anchor = (t: MacroTarget, at: number, home: number): MacroTarget => ({
  * where it was. A hand adjustment makes that position the new pivot. */
 export function setSource(s: Settings, source: Parameter): Partial<Settings> {
   const { targets } = s.octopus
-  if (!octopusSource(source) || targets.some(t => t.key === source) || source === s.octopus.source) return {}
+  if (s.octopus.mix || !octopusSource(source) || targets.some(t => t.key === source) || source === s.octopus.source) return {}
   const at = position(s, source)
   return { octopus: { source, targets: targets.map(t => anchor(t, at, s[t.key])) } }
 }
@@ -49,16 +51,16 @@ export function setSource(s: Settings, source: Parameter): Partial<Settings> {
 export function addArm(s: Settings, key: Parameter): Partial<Settings> {
   const { source, targets } = s.octopus
   if (!octopusTarget(key, source) || targets.length >= octopusLimit || targets.some(t => t.key === key)) return {}
-  const target = rangedTarget(key, s[key], position(s, source))
-  return { octopus: { source, targets: [...targets, target] } }
+  const target = rangedTarget(key, s[key], s.octopus.mix ? 50 : position(s, source))
+  return { octopus: { ...s.octopus, targets: [...targets, target] } }
 }
 
 export function editArm(s: Settings, key: Parameter, next: MacroTarget | null): Partial<Settings> {
   const { source, targets } = s.octopus
   if (!targets.some(t => t.key === key) || (next && next.key !== key)) return {}
-  const octopus = readOctopus({ source, targets: targets.flatMap(t => t.key !== key ? [t] : next ? [next] : []) })
+  const octopus = readOctopus({ ...s.octopus, targets: targets.flatMap(t => t.key !== key ? [t] : next ? [next] : []) })
   const target = octopus.targets.find(t => t.key === key)
-  return target ? { octopus, [key]: targetValue(target, position(s, source), false) } : { octopus }
+  return target && !octopus.mix ? { octopus, [key]: targetValue(target, position(s, source), false) } : { octopus }
 }
 
 /** One edit, one history entry. An explicit child edit always wins, even
@@ -67,7 +69,7 @@ export function editOctopus(base: Settings, next: Settings, patch: Partial<Setti
   // A saved scene omits the default assignments. Editing it before restore
   // must not add an empty bank or change the other saved fields.
   const { source, targets } = base.octopus ?? emptyOctopus
-  if (!targets.length || patch.octopus) return next
+  if (!targets.length || patch.octopus || base.octopus.mix) return next
   // A macro or a selector can also move the input. Spare it before the
   // arms see that motion, leaving the live reading with the hand.
   if (held?.has(source) && patch[source] === undefined) next[source] = base[source]
@@ -108,8 +110,11 @@ function relativeTo(target: MacroTarget, at: number, home: number) {
 export function readsPicture(s: Settings, key: Parameter) {
   return !!((s.routes?.[key] ?? 0) & 16) && isPictureLane(s.chainLanes?.[key] ?? 0)
 }
+export function pictureMix(s: Settings) {
+  return !!s.octopus.mix?.sources.some(row => typeof row.lane === 'number' && isPictureLane(row.lane))
+}
 export function pictureBlocked(s: Settings, key: Parameter) {
-  return readsPicture(s, s.octopus.source) && !pictureTarget(key)
+  return !pictureTarget(key) && (s.octopus.mix ? pictureMix(s) : readsPicture(s, s.octopus.source))
 }
 
 /** Work only in the transient frame. Sample the source once, apply all
@@ -120,7 +125,19 @@ export function playOctopus(
   targets: readonly MacroTarget[] = base.octopus.targets,
   beforePicture?: number,
 ) {
-  const { source } = base.octopus
+  const { source, mix } = base.octopus
+  if (mix) {
+    const sample = mixReading(frame)
+    if (mix.bypass || !sample) return
+    // Mixed lanes map directly from zero to one. Keep manual pivots
+    // intact so bypass and removing the mixer reveal the authored scene.
+    for (const target of targets) {
+      const value = pictureTarget(target.key) ? sample.value : sample.safe
+      if (value !== undefined)
+        frame[target.key] = targetValue({ ...target, at: 0, home: target.low }, 100 * value, false)
+    }
+    return
+  }
   if (!targets.length || (frame[source] === base[source] && beforePicture === undefined)) return
   const from = position(base, source)
   const at = position(frame, source)

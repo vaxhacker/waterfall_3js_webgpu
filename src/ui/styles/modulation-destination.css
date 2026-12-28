@@ -1,0 +1,37 @@
+:host { container-type: inline-size; }
+.row {
+  display: grid;
+  grid-template-columns: minmax(114px,1.4fr) minmax(182px,1.45fr) minmax(88px,.75fr) minmax(75px,1fr) 32px;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 0;
+}
+.name { display: flex; gap: 5px; align-items: center; flex-wrap: wrap; overflow-wrap: anywhere; }
+.name button { border-color: #66737a; font-size: 11px; padding: 0 6px; height: 28px; color: var(--mint); overflow-wrap: anywhere; }
+.name button[aria-expanded=true] { color: #0c1718; }
+.ends { display: flex; gap: 4px; align-items: end; }
+label { display: grid; gap: 3px; }
+.ends label { flex: 1; }
+select { width: 100%; padding-inline: 5px; font-size: 13px; }
+.reverse { font-size: 17px; color: var(--mint); padding: 0; width: 31px; }
+.live { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+.live > div { background: #3c474c; height: 5px; min-width: 30px; flex: 1; }
+.live i { display: block; height: 100%; background: var(--mint); }
+output { overflow-wrap: anywhere; }
+small { color: #ffce93; grid-column: 1/-1; }
+.steps { grid-column: 2; }
+.steps label { display: flex; align-items: center; }
+.steps input { max-width: 65px; }
+@container (max-width: 572px) {
+  .row { grid-template-columns: minmax(0,1fr) minmax(48px,.5fr) 32px; gap: 5px; }
+  .live { grid-area: 1/2; }
+  .remove { grid-area: 1/3; }
+  .ends { grid-area: 2/1; }
+  .reverse { width: 24px; }
+  .row > label { grid-area: 2/2/3/4; }
+  .steps { grid-column: 1/-1; }
+}
+@container (max-width: 258px) {
+  .ends { grid-column: 1/-1; }
+  .row > label { grid-area: 3/1/4/4; }
+}
