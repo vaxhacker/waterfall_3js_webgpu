@@ -19,6 +19,7 @@ import { fieldKey, loadScans } from './gpu/field'
 import { Miniatures } from './gpu/landscape-worker'
 import type { LandscapeData } from './gpu/preparation'
 import { landscapes } from './gpu/cache'
+import { LoadingView } from './gpu/loading-view'
 import { placeRocks } from './gpu/placed-rocks'
 import type { PrepareTerrain } from './placement/world'
 import { seatRocks } from './sim/rock-seat'
@@ -347,6 +348,24 @@ export class Lab {
   fps = 0
   ready = false
   onStats = () => {}
+  onLoadingView = (_visible: boolean, _finished = false) => {}
+  private loadingView: LoadingView | undefined
+  private stopLoadingView(finished = false) {
+    this.loadingView?.close(finished)
+    this.loadingView = undefined
+  }
+  private showLoadingView(settings: Settings, opening: boolean) {
+    const { device, canvas, camera } = this
+    if (!canvas || !device || this.capture || this.scrub || this.crossfader || this.compact ||
+        this.pacer.software || this.photoOpen || this.recordSize || this.recovering) return
+    const view = new LoadingView()
+    const started = view.start({
+      canvas, device, settings, camera, edge: this.budget.limits.edge, opening,
+      paused: () => this.sim.paused,
+      visible: (shown, finished) => this.onLoadingView(shown, finished),
+    })
+    if (started) this.loadingView = view
+  }
   onLoading = (_step: number, _label: string) => {}
   /** The last picture stays while the next scene gets ready, long enough to
    * look like a missed click. Called again when it ends. */
@@ -850,6 +869,7 @@ export class Lab {
     const early = generation || this.pacer.software || this.handheld ? undefined : await takePipelines()
     if (!current()) return
     const initial = this.budget.render(this.settings)
+    this.showLoadingView(initial, true)
     const overlap = this.pacer.software || this.handheld ? undefined : Renderer.overlap(device, format, early, initial)
     const [maps, opening, createRenderer] = await Promise.all([
       loadRock(device, () => { if (current()) this.invalidate() }, textureSize).then((atlas) => {
@@ -877,6 +897,10 @@ export class Lab {
     progress(5, 'Building the landscape')
     await opening.ready
     if (!current()) return
+    if (early && this.loadingView && landscapes.terrain(initial)) {
+      await this.loadingView.lead(early.shared)
+      if (!current()) return
+    }
     // On iOS, finish the atlas upload before compiling one pipeline at a
     // time. Do not overlap ten Metal compilations and the terrain build.
     let create = overlap ?? createRenderer
@@ -1089,6 +1113,7 @@ export class Lab {
   /** Stop work that belongs to this device. Keep the CPU landscape cache,
    * camera, both sides of a mix, the audio graph and the broadcast alive. */
   private releaseGraphics() {
+    this.stopLoadingView()
     this.stopPreview?.()
     clearTimeout(this.previewExpiry)
     this.scrubTour()
@@ -1193,6 +1218,8 @@ export class Lab {
     this.audio.close()
   }
   prepareSwitch(settings: Settings, cut = false) {
+    const retarget = cut && !this.ready && !!this.loadingView
+    this.stopLoadingView()
     this.exposure?.abort(new Error('The scene changed during the exposure.'))
     this.resetProbe()
     const renderer = this.renderer
@@ -1202,7 +1229,19 @@ export class Lab {
     this.waitingForScene = undefined
     // What was being dragged comes as a whole too, and nothing on the way there.
     if (this.following) this.following = { edited: this.following.edited, shown: this.following.shown, cut: true }
-    if (!this.ready || !renderer) return
+    if (!this.ready || !renderer) {
+      // Next and the gallery already work while the first renderer warms.
+      // Share its scan download and keep only the most recent selection.
+      if (retarget) {
+        const next = this.budget.render(settings)
+        this.showLoadingView(next, true)
+        const view = this.loadingView
+        if (view) void loadScans().then(() => {
+          if (this.loadingView === view) landscapes.prefetch(next, true)
+        }, () => {}) // initialize reports download failures
+      }
+      return
+    }
     // Decode alongside the landscape. Sound never holds the first frame.
     if (cut) this.audio.prepareField(settings)
     const landscape = renderer.matches(settings) ? undefined : landscapes.request(settings)
@@ -1215,7 +1254,10 @@ export class Lab {
     const compiled = () => { compiling = false }
     void effects?.then(compiled, compiled)
     const other = this.otherDeck()
-    if (landscape || effects || other?.()) this.waitingForScene = () => !!landscape?.() || !!other?.() || compiling
+    if (landscape || effects || other?.()) {
+      this.waitingForScene = () => !!landscape?.() || !!other?.() || compiling
+      if (cut && this.stage.single) this.showLoadingView(settings, false)
+    }
   }
   /** Whether a mix still waits for the deck behind the near one. The worker
    * builds one land at a time, so ask only once the near one is there. */
@@ -1667,13 +1709,14 @@ export class Lab {
     this.waitShown = shown
     this.onWait(shown)
   }
-  private submitted(device: GPUDevice, now: number, sample?: FrameSample) {
+  private submitted(device: GPUDevice, now: number, sample?: FrameSample, loading?: LoadingView) {
     const submitted = this.pacer.submit(now)
     const beside = this.ahead?.job
     const ready = this.scrubReady
     void device.queue.onSubmittedWorkDone().then(() => {
       if (device !== this.device || this.disposed || this.failed) return
       const completed = performance.now()
+      if (loading && this.loadingView === loading) this.stopLoadingView(true)
       if (ready && ready === this.scrubReady) {
         this.scrubReady = undefined
         ready(true)
@@ -1781,7 +1824,7 @@ export class Lab {
       this.frames = 0
       this.tendSound()
       try {
-        this.playOn(now)
+        if (!this.loadingView?.visible) this.playOn(now)
       } catch (error) {
         // The picture stays as it is, and the next scene comes all the same.
         pictures.error('The scene before could not play on', error)
@@ -1989,7 +2032,7 @@ export class Lab {
           this.lastMotion = now
           this.onStats()
         }
-        this.submitted(device, now, sample)
+        this.submitted(device, now, sample, this.loadingView)
         if (growing) this.invalidate()
         if (this.capture) {
           const capture = this.capture

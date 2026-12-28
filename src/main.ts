@@ -218,8 +218,12 @@ export class CascadeLab extends LitElement implements HistoryShell {
         sound: lab.audio.state === 'running', works: lab.sim.works },
     }
   })
-  /** The last picture is standing still until the next scene is ready. */
+  /** A slow scene may still have a usable toolbar and a moving picture. */
   private waiting = false
+  private loadingView = false
+  private get blockingWait() {
+    return this.waiting && (!this.lab.ready || this.photo.busy || this.score.busy)
+  }
   private get index() {
     return this.lab.index
   }
@@ -2416,6 +2420,12 @@ export class CascadeLab extends LitElement implements HistoryShell {
       this.waiting = waiting
       this.requestUpdate()
     }
+    this.lab.onLoadingView = (visible, finished) => {
+      // A superseded opening has no full picture behind it yet.
+      if (!revealed && !finished) launch?.toggleAttribute('live', visible)
+      this.loadingView = visible
+      this.requestUpdate()
+    }
     this.lab.onLoading = (step, label) => {
       this.events.starting(label)
       if (launch) {
@@ -2575,7 +2585,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
   }
 
   private appMenu(live: Settings) {
-    return html`<instrument-menu .open=${this.apps} .timelineOpen=${this.timelineOpen} .colorOpen=${this.colorOpen}
+    return html`<instrument-menu ?rendering=${(this.loadingView || this.waiting) && !this.blockingWait}
+      .open=${this.apps} .timelineOpen=${this.timelineOpen} .colorOpen=${this.colorOpen}
       .mixerOpen=${this.mixerOpen} .inputOpen=${this.inputOpen} .widgetOpen=${!!this.renderRoot.querySelector<ScorePanel>('score-panel')?.monitor}
       .settings=${live} .audio=${this.lab.audio.state === 'running' && !this.lab.sim.paused ? this.lab.audio : undefined}
       .scope=${this.lab.ready ? this.lab.readColorScope : undefined} .preview=${this.previewInstrument}
@@ -3821,7 +3832,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
       playback: this.lispPlayback,
     }
     updateWindowStyle(this.style, live, this.renderRoot)
-    this.style.setProperty('--busy', this.waiting ? waitPointer(live) : '')
+    this.style.setProperty('--busy', this.blockingWait ? waitPointer(live) : '')
     return html`
       <control-tip .settings=${live}></control-tip>
       <score-panel

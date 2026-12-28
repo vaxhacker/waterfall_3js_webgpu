@@ -582,3 +582,70 @@ test('gallery cards prepare only the miniature and draw its incoming water witho
     output.destroy()
   }
 })
+
+test('the loading mesh follows the selected watercourse without altering the scene', () => {
+  const s = m.preset(0)
+  const copy = m.copySettings(s)
+  const first = m.loadingWater(s)
+  assert.ok(first.length > 9 * 8 && first.every(Number.isFinite))
+  assert.deepEqual(first, m.loadingWater(copy))
+  assert.notDeepEqual(first, m.loadingWater({ ...copy, lip: s.lip * 0.68 }))
+  assert.deepEqual(s, copy)
+})
+
+test('loading uses a separate pipeline once per device even across rapid switches', async () => {
+  const jobs = []
+  const device = {
+    createShaderModule: ({ code }) => ({ code }),
+    createRenderPipelineAsync: async spec => {
+      jobs.push(spec)
+      return { label: spec.label }
+    },
+  }
+  const first = m.loadingPipeline(device, 'bgra8unorm')
+  assert.equal(first, m.loadingPipeline(device, 'bgra8unorm'))
+  assert.equal((await first).label, 'Loading landscape')
+  assert.equal(jobs.length, 1)
+  const other = { ...device, createRenderPipelineAsync: () => Promise.reject(Error('preview unavailable')) }
+  assert.equal(await m.loadingPipeline(other, 'bgra8unorm'), undefined)
+  assert.equal(await m.loadingPipeline(device, 'bgra8unorm'), await first)
+})
+
+test('a pending loading view never creates land, claims a shader or changes cache order', () => {
+  const s = m.preset(0)
+  const cache = new m.LandscapeCache()
+  cache.shaders = () => assert.fail('the preview asked for a full shader')
+  const pending = cache.lookup(s)
+  assert.equal(pending(), undefined)
+  const land = cache.read(s)
+  assert.equal(pending(), land)
+  assert.equal(cache.lookup(m.copySettings(s))(), land)
+  cache.dispose()
+  assert.equal(pending(), undefined)
+})
+
+test('an older GPU completion cannot dismiss a newer scene preview', async () => {
+  const closed = []
+  const older = { close: () => assert.fail('the old view is no longer owned') }
+  const current = { close: finished => closed.push(finished) }
+  const fences = []
+  const device = { queue: { onSubmittedWorkDone: () => new Promise(resolve => fences.push(resolve)) } }
+  const lab = Object.assign(Object.create(m.Lab.prototype), {
+    device, ready: true, loadingView: older,
+    pacer: { submit: () => 0, complete() {} },
+    graphics: { completed() {} },
+  })
+  lab.submitted(device, 0, undefined, older)
+  lab.loadingView = current
+  lab.submitted(device, 1, undefined, current)
+  lab.submitted(device, 2, undefined, current)
+  fences[0]()
+  await Promise.resolve()
+  assert.equal(lab.loadingView, current)
+  assert.deepEqual(closed, [])
+  fences[1]()
+  fences[2]()
+  await Promise.resolve()
+  assert.equal(lab.loadingView, undefined)
+  assert.deepEqual(closed, [true])
+})
