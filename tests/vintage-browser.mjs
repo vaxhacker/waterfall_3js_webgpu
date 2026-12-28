@@ -11,6 +11,7 @@ const bundle = await build({
     resolveDir: process.cwd(),
     contents: [
       'audio-nodes',
+      'audio-design',
       'analog',
       'analog-design',
       'vintage-design',
@@ -47,40 +48,41 @@ try {
       right = 0,
       count = 0,
       wire = 0
-    for (const rate of [32000, 44100, 48000, 96000])
-      for (const [i, u] of vintageUnits.entries()) {
-        const v = { id: u.id, on: true, values: { ...starting(u), ...u.example } }
-        const n = 6144,
-          ctx = new OfflineAudioContext(2, n, rate),
-          source = ctx.createBufferSource()
-        const x = ctx.createBuffer(2, n, rate)
-        source.buffer = x
-        const l = x.getChannelData(0),
-          r = x.getChannelData(1)
-        l[0] = 0.25
-        for (let j = 128; j < n; j++) l[j] = 0.08 * Math.sin(j * 0.23) + 0.11 * Math.cos(j * 0.05)
-        const id = ['Master', 'Field', 'TapeA', 'TapeB'][i % 4]
-        const path =
-          id === 'Master' ? analogStage(audioNodes(ctx), id, source) : createInsert(id, source, ctx.destination)
-        if (id === 'Master') path.output.connect(ctx.destination)
-        path.update({ vintageEQ: { [id]: v }, effectChains: { [id]: [] } })
-        await path.ready
-        if (!path.processing) throw Error('Inactive ' + u.name + ' ' + id)
-        source.start()
-        const wanted = new Float32Array(n),
-          off = new Float32Array(n)
-        makeVintage(rate, vintagePlan(v, rate)).process(0, l, r, wanted, off)
-        const buf = await ctx.startRendering(),
-          a = buf.getChannelData(0),
-          b = buf.getChannelData(1)
-        for (let j = 0; j < n; j++) {
-          worst = Math.max(worst, Math.abs(wanted[j] - a[j]))
-          right = Math.max(right, Math.abs(b[j]))
+    for (const oversample of [2, 4])
+      for (const rate of [32000, 44100, 48000, 96000])
+        for (const [i, u] of vintageUnits.entries()) {
+          const v = { id: u.id, on: true, values: { ...starting(u), ...u.example, oversample } }
+          const n = 6144,
+            ctx = new OfflineAudioContext(2, n, rate),
+            source = ctx.createBufferSource()
+          const x = ctx.createBuffer(2, n, rate)
+          source.buffer = x
+          const l = x.getChannelData(0),
+            r = x.getChannelData(1)
+          l[0] = 0.25
+          for (let j = 128; j < n; j++) l[j] = 0.08 * Math.sin(j * 0.23) + 0.11 * Math.cos(j * 0.05)
+          const id = ['Master', 'Field', 'TapeA', 'TapeB'][i % 4]
+          const path =
+            id === 'Master' ? analogStage(audioNodes(ctx), id, source) : createInsert(id, source, ctx.destination)
+          if (id === 'Master') path.output.connect(ctx.destination)
+          path.update({ vintageEQ: { [id]: v }, effectChains: { [id]: [] } })
+          await path.ready
+          if (!path.processing) throw Error('Inactive ' + u.name + ' ' + id)
+          source.start()
+          const wanted = new Float32Array(n),
+            off = new Float32Array(n)
+          makeVintage(rate, vintagePlan(v, rate)).process(0, l, r, wanted, off)
+          const buf = await ctx.startRendering(),
+            a = buf.getChannelData(0),
+            b = buf.getChannelData(1)
+          for (let j = 0; j < n; j++) {
+            worst = Math.max(worst, Math.abs(wanted[j] - a[j]))
+            right = Math.max(right, Math.abs(b[j]))
+          }
+          if (worst > 0.00001) throw Error(u.name + ' ' + id + ' ' + worst)
+          path.close()
+          count++
         }
-        if (worst > 0.00001) throw Error(u.name + ' ' + id + ' ' + worst)
-        path.close()
-        count++
-      }
     // Verify the destination after a real insert. A neutral host EQ
     // makes an independently run stage an exact sample oracle.
     let inserts = 0
@@ -116,6 +118,46 @@ try {
         inserts++
       }
     }
+    // At the instant the Master fader moves, the input has stopped. A
+    // ringing low shelf must decay with the volume ramp, never start over
+    // with empty capacitors. Keep both paths in the real Master rack.
+    const tail = async (move, copy = false) => {
+      const rate = 48000,
+        hit = 4096
+      const ctx = new OfflineAudioContext(2, hit + 3072, rate)
+      const src = ctx.createBufferSource()
+      src.buffer = ctx.createBuffer(2, ctx.length, rate)
+      const data = src.buffer.getChannelData(0)
+      for (let i = 0; i < hit; i++) data[i] = 0.12 * Math.sin((i * 2 * Math.PI * 22) / rate)
+      const rack = createInsert('Master', src, ctx.destination)
+      const u = vintageUnits[0]
+      const eq = { id: u.id, on: true, values: { ...starting(u), color: 5, lift: 10, bass: 20 } }
+      const s = { vintageFX: { Master: { EQ: eq } }, audioEqBypass: 0, audioEqMix: 100 }
+      const update = (level) => rack.updateMaster(s, ['EQ'], false, undefined, level)
+      update(1)
+      await rack.ready
+      src.start()
+      const change = ctx.suspend(hit / rate).then(() => {
+        if (copy) s.vintageFX = structuredClone(s.vintageFX)
+        update(move ? 0.5 : 1)
+        return ctx.resume()
+      })
+      const [output] = await Promise.all([ctx.startRendering(), change])
+      rack.close()
+      return output.getChannelData(0).slice(hit)
+    }
+    const reference = await tail(false),
+      faded = await tail(true),
+      freshlyLoaded = await tail(true, true)
+    if (freshlyLoaded.some((sample, i) => sample !== faded[i]))
+      throw Error('Restoring identical knobs during a fade changed the tail')
+    let energy = 0,
+      after = 0
+    for (let i = 1024; i < faded.length; i++) {
+      energy += reference[i] ** 2
+      after += faded[i] ** 2
+    }
+    const decayRatio = Math.sqrt(after / energy)
     const ctx = new OfflineAudioContext(2, 48000, 48000),
       osc = ctx.createBufferSource()
     osc.buffer = ctx.createBuffer(2, ctx.length, 48000)
@@ -154,12 +196,14 @@ try {
       jump = Math.max(jump, Math.abs(pcm[i] - pcm[i - 1]))
     }
     t.close()
-    return { count, inserts, worst, right, wire, jump }
+    return { count, inserts, worst, right, wire, jump, energy, decayRatio }
   })
   console.log('Chrome comparisons', report)
-  assert.equal(report.count, 52)
+  assert.equal(report.count, 104)
   assert.equal(report.inserts, 15)
   assert.equal(report.right, 0)
+  assert.ok(report.energy > 0.001, 'the low shelf must still be ringing')
+  assert.ok(report.decayRatio > 0.49 && report.decayRatio < 0.75, 'the Master ramp must preserve stored sound')
   assert.ok(report.worst < 0.00001 && report.wire < 1e-6 && report.jump < 0.02)
   const button = (name) => page.getByRole('button', { name, exact: true })
   await page.evaluate(() => {
@@ -193,7 +237,7 @@ try {
       first = v.find(([, p]) => p > 0.045)[0]
     return v.at(-1)[0] > first + 0.95
   })
-  const trace = await page.evaluate(() => window.audition.peaks)
+  let trace = await page.evaluate(() => window.audition.peaks)
   const initial = trace.find(([, p]) => p > 0.045)[0]
   const peakAt = (start, end) =>
     Math.max(...trace.filter(([t]) => t - initial >= start && t - initial < end).map(([, p]) => p))
@@ -214,6 +258,14 @@ try {
     }
   })
   assert.deepEqual(await page.evaluate(() => [window.audition.graphs, window.audition.offline]), [1, 0])
+  // The next dry strike is at three seconds. Solo must leave that
+  // window quiet while preserving its delayed answer and the graph.
+  await page.waitForFunction((t) => window.audition.peaks.at(-1)[0] >= t + 3.55, initial)
+  trace = await page.evaluate(() => window.audition.peaks)
+  const gap = peakAt(2.99, 3.15),
+    reply = peakAt(3.35, 3.5)
+  console.log('Echoes only · dry window / first echo', gap, reply)
+  assert.ok(gap >= 0 && gap < 0.02 && reply > 0.08)
   await page.locator('#solo').uncheck()
   await page.locator('#delay').uncheck()
   await page.locator('#clip').selectOption('0')
@@ -319,6 +371,7 @@ try {
   assert.equal(await page.locator('#ruler').evaluate((el) => el.live.audioReturnEchoLoopTone), 1)
   await button('Stop feedback').click()
   await button('Stop').click()
+  await checkBlind(page)
   // Mount the actual editor with a scene that owns its saved and live state.
   const studio = await build({
     stdin: {
@@ -378,19 +431,236 @@ try {
   await select.selectOption('classic')
   await button('Try sound').click()
   await page.locator('dialog[open] summary').click()
+  // A non-linear stage must reach the audio without recomputing the
+  // nominal linear trace. A filter range switch must update both dials.
+  const dialog = page.locator('dialog[open]')
+  const changed = await dialog.evaluate(async (el) => {
+    const host = el.getRootNode().host
+    const draw = host.drawDial,
+      plot = host.plot
+    const edits = []
+    let plots = 0
+    host.drawDial = function (...args) {
+      edits.push(args[2].key)
+      return draw.apply(this, args)
+    }
+    host.plot = function (...args) {
+      plots++
+      return plot.apply(this, args)
+    }
+    try {
+      const drive = el.querySelector('[data-key=drive] input[type=range]')
+      for (let i = 1; i <= 8; i++) {
+        drive.value = String(i + 1)
+        drive.dispatchEvent(new Event('input'))
+        await new Promise(requestAnimationFrame)
+        await host.updateComplete
+      }
+      return { edits, plots, drive: drive.getAttribute('aria-valuetext') }
+    } finally {
+      delete host.drawDial
+      delete host.plot
+    }
+  })
+  assert.deepEqual(changed, { edits: Array(8).fill('drive'), plots: 0, drive: '9 dB' })
+  const center = dialog.locator('[data-key=cHz] input[type=number]')
+  const ten = dialog.locator('[data-key=ten] select')
+  await ten.selectOption('1')
+  const high = Number(await center.inputValue())
+  await ten.selectOption('0')
+  assert.equal(Number(await center.inputValue()), high / 10)
+  await ten.selectOption('1')
+  assert.equal(Number(await center.inputValue()), high)
+  await dialog.locator('[data-key=oversample] select').selectOption('4')
   await page.locator('dialog[open] [data-key=spread] input[type=number]').fill('43')
   await page.keyboard.press('Tab')
   await page.keyboard.press('Escape')
   assert.deepEqual(
     await mixer.evaluate((el) => {
       const v = el.base.vintageFX.Drone.Drive
-      return [v.id, v.on, v.values.spread, el.base.vintageEQ.Drone.id, window.resetMixer(el.base).vintageFX]
+      return [
+        v.id,
+        v.on,
+        v.values.spread,
+        v.values.drive,
+        v.values.oversample,
+        el.base.vintageEQ.Drone.id,
+        window.resetMixer(el.base).vintageFX,
+      ]
     }),
-    ['classic', true, 43, 'mid', null],
+    ['classic', true, 43, 9, 4, 'mid', null],
   )
   await page.screenshot({ path: '.cache/mixer-vintage.png', fullPage: true })
+  // Keep the many offline rack contexts out of the live drag measurement.
+  await page.goto(pathToFileURL('.cache/Vintage.html').href)
+  await page.addScriptTag({ content: bundle.outputFiles[0].text })
+  await checkAllHosts(page)
   assert.deepEqual(errors, [])
   console.log('Controls checked', names.length, 'models at two widths. Audio render and echo controls passed.')
 } finally {
   await browser.close()
+}
+
+async function checkBlind(page) {
+  // Check the actual audio buffers submitted for A, B and X. Do not
+  // expose the answer in the UI or make the test depend on a coin toss.
+  const before = page.viewportSize()
+  await page.evaluate(() => {
+    const launch = AudioBufferSourceNode.prototype.start
+    const refs = []
+    window.samples = []
+    AudioBufferSourceNode.prototype.start = function (...args) {
+      if (!refs.includes(this.buffer)) refs.push(this.buffer)
+      window.samples.push(refs.indexOf(this.buffer))
+      return launch.apply(this, args)
+    }
+    window.unhook = () => {
+      AudioBufferSourceNode.prototype.start = launch
+    }
+  })
+  const key = (name) => page.getByRole('button', { name, exact: true })
+  const current = () => page.evaluate(() => window.samples.at(-1))
+  const test = page.getByRole('dialog', { name: 'Does X sound like A or B?' })
+  try {
+    await key('Blind comparison').click()
+    await test.getByText(/Trial 1 of 8/).waitFor({ timeout: 15000 })
+    for (const width of [900, 360]) {
+      await page.setViewportSize({ width, height: 760 })
+      assert.ok(await test.evaluate((el) => el.clientWidth >= el.scrollWidth))
+      await test.screenshot({ path: `.cache/blind-${width}.png` })
+    }
+    assert.ok(await key('X is A').isDisabled())
+    await key('A · Clean').click()
+    assert.equal(await current(), 0)
+    await key('B · Circuit').click()
+    assert.equal(await current(), 1)
+    for (let i = 0; i < 8; i++) {
+      await key('Play X').click()
+      const x = await current()
+      assert.ok(x === 0 || x === 1)
+      await key('Play X').click()
+      assert.equal(await current(), x)
+      await key(x === 0 ? 'X is A' : 'X is B').click()
+      assert.ok(await key('X is B').isDisabled())
+    }
+    await test.getByText(/8 of 8 correct/).waitFor()
+    await key('Close test').click()
+    await test.waitFor({ state: 'detached' })
+    await key('Blind comparison').click()
+    await page.keyboard.press('Escape')
+    await test.waitFor({ state: 'detached' })
+    assert.deepEqual(await page.evaluate(() => [window.audition.graphs, window.audition.offline]), [1, 0])
+    console.log('Blind reference identity, replay, scoring and cancellation passed on the live graph')
+  } finally {
+    await page.evaluate(() => window.unhook())
+    await page.setViewportSize(before)
+  }
+}
+
+async function checkAllHosts(page) {
+  // Every host uses its own bypass address. Put the fitted and empty
+  // versions in one context so even the fallback room uses the same IR.
+  const hosts = await page.evaluate(async () => {
+    const {
+      availableEffects,
+      createInsert,
+      deviceKeys,
+      deviceControls,
+      vintageUnits,
+      starting,
+      makeVintage,
+      vintagePlan,
+      audioDefaults,
+      insertDefaults,
+    } = window.eq
+    const rate = 48000,
+      length = 8192
+    const u = vintageUnits[0]
+    const v = { id: u.id, on: true, values: { ...starting(u), ...u.example, color: 5, drive: 12, spread: 50 } }
+    const process = (input) => {
+      const l = new Float32Array(length),
+        r = new Float32Array(length)
+      makeVintage(rate, vintagePlan(v, rate)).process(0, input[0], input[1], l, r)
+      return [l, r]
+    }
+    const signal = [113, 277].map((hz) =>
+      Float32Array.from(
+        { length },
+        (_, i) => 0.34 * Math.sin((i * 2 * Math.PI * hz) / rate) + 0.12 * Math.cos(i * 0.271),
+      ),
+    )
+    const peak = (x) => x.reduce((p, sample) => Math.max(p, Math.abs(sample)), 0)
+    const error = (a, b) => Math.max(...a.map((wave, i) => peak(wave.map((x, n) => x - b[i][n]))))
+    let effects = 0,
+      pairs = 0,
+      maxError = 0,
+      minChange = Infinity
+    for (const track of ['Field', 'TapeA', 'Master'])
+      for (const name of availableEffects(track)) {
+        effects++
+        const k = deviceKeys(track)
+        const [power, wet] = deviceControls(name)
+        const head = track === 'TapeA' && name === 'Tape'
+        const bypass = head ? 'audioTapeAHeadBypass' : k[power]
+        const mix = wet && !head && k[wet]
+        const base = {
+          ...audioDefaults,
+          ...insertDefaults,
+          [bypass]: 0,
+          [k.audioPeakCeiling]: -18,
+          effectChains: { [track]: [name] },
+        }
+        if (mix) base[mix] = 55
+        const cases = [{}, { [bypass]: 1 }]
+        if (mix) cases.push({ [mix]: 0 })
+        const limiter = name === 'Peak'
+        const channels = 4 * cases.length + (limiter ? 2 : 0)
+        const ctx = new OfflineAudioContext(channels, length, rate)
+        const collect = ctx.createChannelMerger(channels)
+        collect.connect(ctx.destination)
+        const racks = []
+        function path(input, settings, fitted) {
+          const src = ctx.createBufferSource()
+          src.buffer = ctx.createBuffer(2, length, rate)
+          for (const [i, wave] of input.entries()) src.buffer.getChannelData(i).set(wave)
+          const split = ctx.createChannelSplitter(2)
+          for (let i = 0; i < 2; i++) split.connect(collect, i, 2 * racks.length + i)
+          const rack = createInsert(track, src, split)
+          const s = { ...base, ...settings, vintageFX: fitted ? { [track]: { [name]: v } } : null }
+          if (track === 'Master') rack.updateMaster(s, [name])
+          else rack.update(s)
+          racks.push(rack)
+          src.start()
+        }
+        for (const patch of cases) {
+          path(signal, patch, false)
+          path(signal, patch, true)
+        }
+        // Peak must see the board's output so its ceiling still holds.
+        if (limiter) path(process(signal), {}, false)
+        await Promise.all(racks.map((r) => r.ready))
+        const out = await ctx.startRendering()
+        const pair = (n) => [out.getChannelData(2 * n), out.getChannelData(2 * n + 1)]
+        for (let i = 0; i < cases.length; i++) {
+          const plain = pair(2 * i),
+            fitted = pair(2 * i + 1)
+          const expected = i ? plain : limiter ? pair(racks.length - 1) : process(plain)
+          const miss = error(fitted, expected)
+          if (!(miss < 2e-5)) throw Error(track + ' ' + name + ' case ' + i + ' error ' + miss)
+          maxError = Math.max(maxError, miss)
+          if (!i) {
+            const change = error(fitted, plain)
+            if (!(change > 1e-4)) throw Error('Silent board on ' + track + ' ' + name)
+            if (limiter && fitted.some((wave) => peak(wave) > 10 ** (-18 / 20) + 1e-5))
+              throw Error(track + ' Peak ceiling')
+            minChange = Math.min(minChange, change)
+          }
+          pairs++
+        }
+        for (const rack of racks) rack.close()
+      }
+    return { effects, pairs, maxError, minChange }
+  })
+  console.log('Rack comparisons', hosts)
+  assert.ok(hosts.effects >= 51 && hosts.pairs >= 146, 'cover all 17 devices on three strips')
 }

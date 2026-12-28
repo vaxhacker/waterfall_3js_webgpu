@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
+import { deflateSync, inflateSync } from 'node:zlib'
 import { build } from 'esbuild'
 
 const files = [
@@ -24,7 +26,13 @@ const files = [
   'multitap-processor',
 ]
 const { outputFiles } = await build({
-  stdin: { contents: files.map((f) => 'export * from "./src/sim/' + f + '"').join('\n'), resolveDir: process.cwd() },
+  stdin: {
+    contents: [
+      ...files.map((f) => 'export * from "./src/sim/' + f + '"'),
+      'export { matchedPair, blindRun } from "./tests/vintage-abx.mjs"',
+    ].join('\n'),
+    resolveDir: process.cwd(),
+  },
   bundle: true,
   format: 'esm',
   platform: 'node',
@@ -37,8 +45,83 @@ const rates = [32000, 44100, 48000, 96000]
 const models = m.vintageUnits
 const passive = models.filter((u) => u.family === 'Passive network')
 const unit = (u, extra = {}) => ({ id: u.id, on: true, values: { ...m.starting(u), ...u.example, ...extra } })
+test('matching scenes keep ringing circuits across copies, order changes and new dial objects', () => {
+  assert.ok(m.sameBoards(null, null))
+  assert.ok(m.sameVintageFX(null, null))
+  assert.ok(!m.sameVintageFX({ Master: { Tape: unit(models[0]) } }, null))
+  for (const model of models) {
+    const original = unit(model)
+    const copy = { ...original, values: Object.fromEntries(Object.entries(original.values).reverse()) }
+    assert.ok(m.sameVintage(original, copy))
+    assert.ok(!m.sameVintage(original, { ...copy, on: false }))
+    assert.ok(!m.sameVintage(original, { ...copy, id: 'another' }))
+    const fx = { TapeA: { EQ: original }, Master: { Glue: original, Tape: original } }
+    const loaded = { Master: { Tape: copy, Glue: copy }, TapeA: { EQ: copy } }
+    assert.ok(m.sameVintageFX(fx, loaded))
+    assert.ok(!m.sameVintageFX(fx, { Master: loaded.Master }))
+    assert.ok(!m.sameVintageFX({ ...fx, Master: { Tape: original } }, loaded))
+    for (const d of model.dials) {
+      const value = copy.values[d.key]
+      copy.values[d.key] = value === d.max ? d.min : d.max
+      assert.ok(!m.sameVintageFX(fx, loaded), model.name + ' / ' + d.key)
+      assert.ok(!m.sameBoards({ Field: copy }, { Field: original }))
+      copy.values[d.key] = value
+    }
+  }
+})
+
 const db = (x) => 20 * Math.log10(Math.max(x, 1e-12))
 const peak = (x) => x.reduce((a, b) => Math.max(a, Math.abs(b)), 0)
+test('blind comparisons keep the same recording and dials, match stereo RMS and leave headroom', () => {
+  for (const rate of rates) {
+    const left = Float32Array.from(
+      { length: 4097 },
+      (_, i) => 0.2 * Math.sin((2 * Math.PI * 96 * i) / rate) + 0.14 * Math.cos((2 * Math.PI * 2400 * i) / rate),
+    )
+    const stereo = [left, left.map((x) => x * 0.33)]
+    const before = structuredClone(stereo)
+    for (const model of models) {
+      const board = { ...unit(model, { drive: 12, spread: 0 }), on: false }
+      const snapshot = structuredClone(board)
+      const pair = m.matchedPair(rate, board, stereo)
+      assert.deepEqual(board, snapshot)
+      const energy = pair.map(([l, r]) => {
+        assert.ok(Math.max(peak(l), peak(r)) <= 0.280001)
+        assert.ok(peak(r) < peak(l))
+        return [l, r].reduce((sum, channel) => sum + channel.reduce((p, x) => p + x * x, 0), 0)
+      })
+      assert.ok(energy[0] > 0 && Math.abs(10 * Math.log10(energy[0] / energy[1])) < 0.00001)
+      assert.notDeepEqual(pair[0][0], pair[1][0])
+      assert.equal(Math.abs(pair[0][0].at(-1)), 0)
+    }
+    assert.deepEqual(stereo, before)
+  }
+  const silence = new Float32Array(512)
+  assert.throws(() => m.matchedPair(48000, unit(models[0]), [silence, silence]), /Too little signal/)
+})
+
+test('blind listening keeps one X for all replays, counts one answer and hides the score to the end', () => {
+  const draws = [0.1, 0.23, 0.75, 0.5, 0.4, 0.8, 0.9, 0.11]
+  let cursor = 0
+  const run = m.blindRun(() => draws[cursor++])
+  for (const [i, draw] of draws.entries()) {
+    run.answer(1)
+    assert.equal(run.progress, i)
+    assert.equal(run.score, undefined)
+    const expected = Number(draw >= 0.5)
+    assert.equal(run.play(2), expected)
+    assert.equal(run.play(1), 1)
+    assert.equal(run.play(0), 0)
+    assert.equal(run.play(2), expected)
+    run.answer(i < 5 ? expected : 1 - expected)
+  }
+  assert.equal(run.score, 5)
+  assert.equal(cursor, 8)
+  assert.equal(run.play(2), undefined)
+  run.answer(0)
+  assert.equal(run.score, 5)
+})
+
 const near = (x, y, tol = 1e-6) => assert.ok(Math.abs(x - y) < tol, x + ' differs from ' + y)
 const frequencies = Array.from({ length: 81 }, (_, i) => 20 * (15000 / 20) ** (i / 80))
 function render(v, rate, x, block = 127) {
@@ -74,6 +157,125 @@ function fourier(pcm, f, rate) {
   }
   return { re, im, db: db(Math.hypot(re, im)) }
 }
+
+function smallSignal(board, rate) {
+  // Probe the live Circuit branch solver with a −100 dBFS impulse before
+  // downsampling. Undo the 6 Hz output coupling pole to read the raw load.
+  const hz = board.values.oversample * rate
+  const run = m.circuitChannel(hz, m.vintagePlan(board, rate).circuit[0])
+  const k = Math.expm1((2 * Math.PI * 6) / hz)
+  let offset = 0
+  return Float64Array.from({ length: hz / 4 }, (_, i) => {
+    const y = 1e5 * run(i ? 0 : 1e-5)
+    offset += k * y
+    return y + offset
+  })
+}
+
+test('loaded EQ+ circuits match ngspice AC voltages before gain recovery, including phase', async () => {
+  // Only read the stored voltages here. The test never calls the display
+  // solver. See the netlist beside the data to regenerate it.
+  const table = await readFile(new URL('./fixtures/vintage-passive.dat', import.meta.url), 'utf8')
+  const rows = table
+    .trim()
+    .split(/\r?\n/)
+    .map((line) => line.split(/\s+/).map(Number))
+  assert.deepEqual(
+    passive.map((u) => u.id),
+    ['program', 'mid', 'line', 'bridge'],
+  )
+  assert.equal(rows.length, 814)
+  for (const factor of [1, 2, 4]) {
+    const color = factor === 1 ? 0 : 5
+    // Bound the treble discrepancy separately from the solver error.
+    // The first ceiling covers 20 Hz–10 kHz and the second goes to 20 kHz.
+    const ceilings = {
+      1: [
+        [1.01, 2.17],
+        [0.014, 0.014],
+        [1.97, 17.71],
+        [0.73, 1.82],
+      ],
+      2: [
+        [0.24, 0.57],
+        [0.004, 0.004],
+        [0.46, 2.68],
+        [0.17, 0.49],
+      ],
+      4: [
+        [0.059, 0.15],
+        [0.001, 0.001],
+        [0.12, 0.62],
+        [0.042, 0.13],
+      ],
+    }[factor]
+    let worst = 0,
+      phase = 0,
+      checks = 0
+    for (const [i, model] of passive.entries()) {
+      let lower = 0,
+        full = 0,
+        highAt = 0,
+        continuous = 0
+      for (const load of [600, 1200])
+        for (const rate of rates) {
+          const v = unit(model, {
+            color,
+            oversample: Math.max(2, factor),
+            trim: 0,
+            recover: 0,
+            load,
+            drive: 0,
+            core: 0,
+            bias: 0,
+            wear: 0,
+            spread: 0,
+          })
+          const impulse = new Float32Array(rate / 4)
+          impulse[0] = 1
+          const hz = rate * factor
+          const h = color ? smallSignal(v, rate) : render(v, rate, impulse)
+          let count = 0
+          for (const [f, fs, ohms, ...values] of rows) {
+            if (load !== ohms) continue
+            const re = values[2 * i],
+              im = values[2 * i + 1]
+            if (fs === 1e12 && rate === 48000 && load === 1200) {
+              // Separately measure frequency warping. Compare the same Hz to
+              // the continuous-time drawing, with no bilinear remapping.
+              const error = Math.abs(fourier(h, f, hz).db - db(Math.hypot(re, im)))
+              if (f <= 10000) lower = Math.max(lower, error)
+              if (error > full) highAt = f
+              full = Math.max(full, error)
+              continuous++
+              continue
+            }
+            if (fs !== hz) continue
+            assert.equal(values.length, 8)
+            near(Math.log10(f / 20), count / 12, 1e-8)
+            // Bilinear frequency mapping from s = j 2π f to the unit circle.
+            const measured = fourier(h, (hz / Math.PI) * Math.atan((Math.PI * f) / hz), hz)
+            assert.ok(4 * v.values.source * (re * re + im * im) <= load)
+            worst = Math.max(worst, Math.abs(measured.db - db(Math.hypot(re, im))))
+            phase = Math.max(
+              phase,
+              (Math.abs(Math.atan2(measured.im * re - measured.re * im, measured.im * im + measured.re * re)) * 180) /
+                Math.PI,
+            )
+            count++
+            checks++
+          }
+          assert.equal(count, 37)
+        }
+      assert.equal(continuous, 37)
+      console.log({ sameHz: model.id, factor, lower, full, highAt })
+      assert.ok(lower < ceilings[i][0] && full < ceilings[i][1], model.name + ' warping')
+    }
+    console.log({ ngspice: checks, factor, worst, phase })
+    assert.equal(checks, 1184)
+    assert.ok(worst < 0.001 && phase < 0.01)
+  }
+})
 
 test('measured impulse magnitude and phase versus independent complex arithmetic, both ears and irregular buffers', () => {
   let worst = 0,
@@ -247,6 +449,106 @@ test('every dial, stop and example survives files, legacy links, both scene slot
     m.Crossfader.restore(slot.serialize()).slot('A').settings,
   ])
     assert.deepEqual([other.vintageEQ, other.vintageFX], [s.vintageEQ, s.vintageFX])
+})
+
+// Exercise the public URL boundary. Keep ordinary links in their original
+// form and prove the compact fallback does not rely on dial positions.
+test('a dense vintage rack fits a shared scene and survives reordered link columns', async () => {
+  const rig = new m.CameraRig(),
+    simulation = new m.Simulation()
+  const base = m.preset(0)
+  const vintageEQ = {},
+    vintageFX = {},
+    effectChains = {}
+  const ids = [...m.channelIds, 'Master']
+  for (const [i, track] of ids.entries()) {
+    vintageEQ[track] = unit(models[i % models.length], { spread: i })
+    const names = m.availableEffects(track).slice(0, 12)
+    effectChains[track] = names
+    vintageFX[track] = Object.fromEntries(
+      names.map((name, j) => {
+        const u = models[(i + j) % models.length]
+        return [name, { ...unit(u, { bias: i * 3, trim: -3.14159 + j / 10 }), on: (i + j) % 3 !== 0 }]
+      }),
+    )
+  }
+  const save = (patch) => m.shareURL(m.sceneJSON({ ...base, ...patch }, rig, simulation, 0), 'https://example.org/')
+  const unpack = (url) => JSON.parse(inflateSync(Buffer.from(new URL(url).hash.split('.')[1], 'base64url')))
+  const encode = (raw) => '#scene=1.' + deflateSync(JSON.stringify(raw)).toString('base64url')
+  const one = { vintageEQ: { Master: unit(models[0]) } }
+  assert.deepEqual(unpack(await save(one))[1].vintageEQ, one.vintageEQ)
+  const edit = { vintageEQ, vintageFX, effectChains }
+  const bytes = (data) => Buffer.byteLength(JSON.stringify(data))
+  const full = bytes(m.presetPatch(0, { ...base, ...edit }))
+  assert.ok(full > 65536)
+  const url = await save(edit)
+  const raw = unpack(url),
+    patch = raw[1]
+  assert.ok(bytes(raw) <= 65536)
+  assert.equal(Object.keys(patch.$boardDials).length, models.length)
+  console.log(
+    'Vintage boards in shared scene',
+    ids.length * 13,
+    'patch bytes',
+    full,
+    'packed scene bytes',
+    bytes(raw),
+  )
+  const check = async (hash) => {
+    const restored = m.restoreScene(await m.readShare(hash), rig, simulation).settings
+    for (const key of Object.keys(edit)) assert.deepEqual(restored[key], edit[key])
+  }
+  await check(new URL(url).hash)
+  for (const names of Object.values(patch.$boardDials)) names.reverse()
+  for (const row of [...Object.values(patch.vintageEQ), ...Object.values(patch.vintageFX).flatMap(Object.values)])
+    row.splice(2, row.length - 2, ...row.slice(2).reverse())
+  await check(encode(raw))
+  const model = patch.vintageEQ.Master[0]
+  for (const change of [
+    (x) => delete x.$boardDials[model],
+    (x) => x.$boardDials[model].fill('bias'),
+    (x) => {
+      x.vintageFX.Master.Tape[0] = 'unknown'
+    },
+    (x) => {
+      x.vintageEQ.Master[1] = 1
+    },
+    (x) => x.vintageEQ.Master.pop(),
+    (x) => {
+      x.vintageEQ.Master[2] = 1e9
+    },
+    (x) => {
+      x.vintageFX.Master.extra = x.vintageEQ.Master
+    },
+  ]) {
+    const broken = structuredClone(raw)
+    change(broken[1])
+    await assert.rejects(m.readShare(encode(broken)))
+  }
+})
+
+test('Master fader messages preserve the current circuit and the next queued model', () => {
+  for (const rate of rates) {
+    const plan = (i) => m.vintagePlan(unit(models[i], { color: 5, drive: 9 }), rate)
+    const control = m.makeVintage(rate, plan(0))
+    const moving = m.makeVintage(rate, plan(0))
+    const input = Float32Array.from({ length: 128 }, (_, i) => 0.2 * Math.sin((i * Math.PI) / 64))
+    const reference = new Float32Array(128),
+      output = new Float32Array(128),
+      right = new Float32Array(128)
+    for (let i = 0; i < 44; i++) {
+      if (i === 3 || i === 5) {
+        const frame = { plan: plan(i), loudness: 1 }
+        control.update(frame)
+        moving.update(frame)
+      }
+      // The volume wrapper handles the gain. Nothing else in the EQ changes.
+      moving.update({ loudness: 0.3 + i / 64 })
+      control.process(0, input, input, reference, right)
+      moving.process(0, input, input, output, right)
+      assert.deepEqual(output, reference, rate + ' Hz, block ' + i)
+    }
+  }
 })
 
 test('fast changes and bypass-independent stereo state across rates', () => {
@@ -434,7 +736,37 @@ test('console laws distinguish stepped ranges, width, band switches, cut asymmet
   }
 })
 
-import { probe, calibrate } from './vintage-measure.mjs'
+import { probe, calibrate, foldProbe } from './vintage-measure.mjs'
+
+test('Circuit keeps folded harmonics bounded at bright frequencies, including maximum Drive', () => {
+  // Include the worst observed cases of a longer 2,236-render sweep.
+  // Also bound gain so muting the highs cannot pass a distortion test.
+  for (const [rate, bin] of [
+    [32000, 21],
+    [32000, 11],
+    [44100, 29],
+    [48000, 27],
+    [96000, 13],
+  ]) {
+    for (const model of models) {
+      for (const [drive, normal, high] of [
+        [9, -45, -68],
+        [24, -30, -53],
+      ]) {
+        for (const [oversample, limit] of [
+          [2, normal],
+          [4, high],
+        ]) {
+          const v = unit(model, { ...m.starting(model), drive, oversample })
+          const { hz, gain, foldedDbc } = foldProbe(m, v, rate, bin)
+          const context = [model.name, rate, hz, drive, oversample, gain, foldedDbc].join(' ')
+          assert.ok(Number.isFinite(foldedDbc) && foldedDbc < limit, context)
+          assert.ok(gain > (drive === 9 ? -3 : -21) && gain < 1, context)
+        }
+      }
+    }
+  }
+})
 
 test('all thirteen electronics paths have distinct gain, harmonics, supply memory and intermodulation', () => {
   const signatures = new Set()
@@ -526,7 +858,7 @@ test('rack boards follow authored device addresses and reject invalid track, pro
   ])
     assert.throws(() => m.readVintageFX(value))
   const old = unit(models[1], { color: 3 })
-  for (const key of ['spread', 'wear', 'bias', 'core']) delete old.values[key]
+  for (const key of ['spread', 'wear', 'bias', 'core', 'oversample']) delete old.values[key]
   assert.deepEqual(m.readVintage({ Master: old }).Master, unit(models[1], { color: 3 }))
 })
 test('tape heads change the first transient, drift over time, and decay even with all feedback paths open', () => {

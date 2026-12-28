@@ -14,6 +14,12 @@ To hear the difference, open Mixer, select a channel and open **EQ+** next to **
 
 Drag a graph dot horizontally to choose frequency, vertically to change its associated amount. End cuts move horizontally. A dot rides the combined curve, so its height can differ from knob gain. Shift slows a drag, Alt holds frequency, Ctrl holds amount. Switch caps advance one stop or go back with Shift. Dropdowns and number boxes give direct entry. The plot reports the linear response including recovery and trim, excluding the color stage, and previews settings even in bypass. It is not a live spectrum. A/B memory and per-model scratch settings last in the current editor. Scenes save the selected unit, its settings and its bypass per track. The individual controls have no modulation addresses yet.
 
+### Listen without the level cue
+
+Build the listening copy with `node tests/vintage-listen.mjs` and open `.cache/Vintage.html`. Pick a recording, select an EQ+ example, set Drive and choose **Blind comparison**. This plays the selected EQ+ with the same knobs forced on for both conditions, even if the live button was bypassed. A is Clean and B is Circuit. The delay stays out. A local worker renders each six-second excerpt once. Choose A, B or X as often as needed, then decide which reference X matches. Each replay starts on the same sample. X is fixed for a trial and is drawn independently on the next. The score appears after eight choices. Close or Escape stops the comparison.
+
+Both references receive the same input. A fixed gain per stereo pair matches the combined RMS after processing. The target is at most 0.06 RMS, reduced for both references if necessary to keep each peak at or below 0.28. This preserves stereo balance and gain changes within the clip. It differs from the live Match RMS control. Equal RMS can still leave perceptual loudness differences. The comparison includes the change in sampling, band response, phase, component behavior and amplification. Use it to check whether you hear a difference, then decide which version fits the scene. The automated check verifies reference identity, levels and scoring. It supplies no listener judgments.
+
 ## Audit of the eight existing Tone choices
 
 Playback in `src/sim/analog.ts` uses the six sections from `analog-design.ts`. The measured values below are the preview response in dB at 48 kHz, all gain controls at zero and Mid frequency at 1 kHz.
@@ -50,6 +56,23 @@ Raw loss uses neutral controls and default terminations. The test for interactio
 
 For passivity, treat input as open-circuit RMS source voltage. Available source power is `Vin²/(4 Rs)`, delivered load power is `Vout²/Rload`. Check `4 Rs |H|² / Rload ≤ 1` with recovery off, Clean and unity trim. At four rates, 96 seeded or extreme states per network per rate and 81 frequencies per state, all 124,416 checks passed. The largest sampled ratios were 0.5699, 0.1781, 1.0000 and 0.6506 in table order. A separate impulse-energy bound checked all 1,536 states. These are finite checks, backed by the positive R, L and C construction. Makeup inverts the **neutral** divider for the chosen terminations, preserving the effect of moving the controls. Changing a reactive bypass can then sound like a boost.
 
+### Independent check against physical drawings
+
+[Four ngspice networks](../../tests/fixtures/vintage-passive.cir) describe the example settings as individual resistors, capacitors, inductors, ground nodes and load terminals. They are a separate hand transcription of the Waterfall circuits. The [stored voltages](../../tests/fixtures/vintage-passive.dat) come from ngspice 42 in batch mode. The netlist header gives the two commands to regenerate them. Running the unit suite needs no installation of ngspice.
+
+The AC sweep uses 37 frequencies from 20 Hz to 20 kHz, loads of 600 and 1,200 Ω, four output rates and three solvers or rate settings. The prewarped component values are evaluated at their design rate. An AC frequency `f` maps to `F atan(π f/F)/π` in the sampled impulse at internal rate `F`. Compare real and imaginary voltage, with recovery and trim off. Clean uses the audio kernel. Circuit uses a −100 dBFS probe on the internal branch solver before downsampling, at zero drive in dB and with bias, wear, spread and magnetics zeroed. The test undoes the 6 Hz output coupling pole. Across 3,552 comparisons the largest errors were below 0.000034 dB and 0.00014°. This tests both solvers against the same intended circuit. It cannot verify a physical piece of gear.
+
+**How close is the response at the same Hz?** Repeat the sweep at 48 kHz into 1,200 Ω without frequency remapping. Compare to the continuous-time drawing with its component values evaluated in the limit of a very high design rate. Below are the largest absolute differences in dB among the sampled frequencies through 10 kHz and through 20 kHz respectively. The 10 kHz figure covers the lower part of the same grid.
+
+| Example | Clean | Circuit 2× | Circuit 4× |
+| --- | ---: | ---: | ---: |
+| Spillway | 1.004 / 2.167 | 0.236 / 0.567 | 0.058 / 0.142 |
+| Throat | 0.013 / 0.013 | 0.0034 / 0.0035 | 0.00086 / 0.00090 |
+| Line 600 | 1.960 / 17.698 | 0.451 / 2.668 | 0.111 / 0.613 |
+| Four Coils | 0.729 / 1.816 | 0.168 / 0.482 | 0.042 / 0.121 |
+
+The largest discrepancy is deep in the stopband of Line 600's 4 kHz low-pass. At 20 kHz Clean rolls off about 17.7 dB further than the continuous-time drawing. Oversampling moves the sharp bend closer to the higher internal Nyquist frequency. These are linear, small-signal results isolated from input and output resampling. Real playback in Circuit also has the nonlinear behavior below.
+
 ## Circuit mode and rack placement
 
 ![Spillway with the loaded network, line controls and circuit amplifier](VINTAGE-SPILLWAY.png)
@@ -58,7 +81,7 @@ New EQ+ units start in **Circuit**. Open **Electronics** under the amplifier to 
 
 Inside a movable effect open **Vintage**. The initial choice is Velvet with neutral bands. Switch it in for a small change or choose a different model. **Try sound** loads the model's full example. EQ+ and each rack effect have separate choices. The effect stage follows the device's mix output, except Peak where it precedes the ceiling. It switches out on host bypass, zero wet mix or removal. It colors the whole device output at nonzero mix. Removing a device retains its tuning for reinsertion. Remove inside the vintage editor clears just its board. Empty slots cost no audio processors. A first placement uses the existing rack crossfade. Edits crossfade filter states over 16 ms. A circuit change can reset the new stage's magnetic and supply memory.
 
-The models use four amplifier families with separate parameters for each unit. They run at twice the context rate with half-band interpolation and decimation. These are normalized signal models. Manufacturing variation is deterministic. The bias, age, coil and headroom scales are design choices.
+The models use four amplifier families with separate parameters for each unit. They use half-band interpolation and decimation. **Oversample** in Electronics runs the complete Circuit signal path at 2× by default or at 4×. Higher resolution can help a bright, driven strip and takes about twice as much processing. Switching rates also changes the nominal treble response and phase. These are normalized signal models. Manufacturing variation is deterministic. The bias, age, coil and headroom scales are design choices.
 
 | Path | Behavior in Circuit |
 | --- | --- |
@@ -70,6 +93,25 @@ The models use four amplifier families with separate parameters for each unit. T
 The four passive designs recompute branch currents at each internal sample in Circuit. The Norton equivalent of each inductor uses its prior current to estimate incremental inductance. Copper loss rises with wear, while the amplifier's current draw changes the terminating conductance. Capacitor voltage and inductor current histories remain separate. The other nine keep the digital band laws. A band’s incremental voltage is bounded by available swing outside its pole recursion. Components shift with age and channel spread. The graph shows nominal linear magnitude at the internal rate. It excludes these nonlinear and tolerance effects.
 
 Input or output iron integrates a low-frequency field, uses a bounded play operator for magnetic memory, then blends in frequency-dependent loss. The active stage has limited slew, a level-dependent supply with asymmetric recovery and a DC blocker. The [DAFx study of a Class A stage](https://www.dafx.de/paper-archive/2010/DAFx10/CohenHelie_DAFx10_P45.pdf), [transformer modeling study](https://www.dafx.de/paper-archive/2011/Papers/05_e.pdf) and [power supply modeling notes](https://www.ampbooks.com/mobile/dsp/power-supply/) motivate separating these mechanisms. This implementation makes approximations at the signal level. It has no full plate-voltage solve, fitted magnetic material law, thermal history or measured transformer parameters. The raw power bounds apply to Clean only.
+
+### Drive, bandwidth and folded harmonics
+
+A full-scale sample represents one model volt at unity. The driver tracks peak input with a faster charging path and slower drain. A second smoothing pole reduces ripple. Above half the headroom, the model needs time to charge the input capacitance. For excess voltage `v` and per-sample slew limit `s` the time constant is `τ = 1.5 v / s` internal samples. Apply a one-pole low-pass with coefficient `2 / (1 + √(1 + 4τ²))` before the nonlinear cell. This matches the low-frequency curvature of the equivalent RC section. It limits fast excursions into the grid or transistor stage. There is also a hard maximum output slope. These constants are design choices. Loud material can darken and recover over time.
+
+To repeat the sweep run `node tests/vintage-measure.mjs --folds 48000`, then repeat at 32000, 44100 and 96000. Use the starting bands and a sine of 0.25 peak. Frequencies are odd bins 5 through 29 of a 64-sample period, stopping at 21 kHz. After at least 125 ms to settle, average 64 periods. Sum the power in all bins except DC, the fundamental and in-band integer harmonics. Report that power relative to the fundamental in dBc. More negative indicates less folded energy. Gain of the fundamental is reported separately. Coherent averaging misses nonperiodic noise and folds that coincide with true harmonics.
+
+| Drive | Path | Measurements | Median | Worst |
+| --- | --- | ---: | ---: | ---: |
+| +9 dB | Prior 2× | 559 | −99.54 | −46.41 |
+| +9 dB | Current 2× | 559 | −99.54 | −46.41 |
+| +9 dB | Current 4× | 559 | −116.32 | −69.59 |
+| +24 dB | Prior 2× | 559 | −27.76 | −4.81 |
+| +24 dB | Current 2× | 559 | −60.48 | −30.92 |
+| +24 dB | Current 4× | 559 | −80.22 | −54.48 |
+
+The earlier revision `3c8a80a63` used an instantaneous input and hard output slew cap. In the 2× comparison the fundamental changed by at most 0.03 dB at +9 dB Drive. It fell by up to 3.80 dB at +24 dB. Some individual bins get worse, even though the worst cases improve. The unit test checks 260 combinations of rates, frequencies, drives, models and internal rates, including the worst cases and bounds on the fundamental. Actual results depend on band settings and input.
+
+For a rough cost check, one stereo second at 48 kHz with example settings and +9 dB Drive took 34–45 ms at 2× and 68–89 ms at 4× on the test machine. The prior 2× designs took 35–42 ms. These are per-board medians for Spillway, Line 600, Four Coils, Albion and Cutting Room, seven warm Node runs each in blocks of 128 frames. They exclude the rest of the scene, browser scheduling and model changes.
 
 ### Level sweeps and reference fitting
 
@@ -135,7 +177,7 @@ For the measured check, strike one hard-panned tap with ping-pong on. Compare 0 
 From the repository root with dependencies installed, run these in sequence under the normal workstation policy.
 
 ```sh
-node --test --test-concurrency=1 tests/vintage-eq.test.mjs tests/multitap.test.mjs
+node --test --test-concurrency=1 tests/vintage-eq.test.mjs tests/multitap.test.mjs tests/setting-groups.test.mjs
 node tests/vintage-browser.mjs
 node tests/vintage-listen.mjs
 ```
@@ -143,7 +185,11 @@ node tests/vintage-listen.mjs
 The last command rebuilds `.cache/Vintage.html`. Open it locally, press **Hear echoes** and use **Echoes only** to isolate the return. **Play** also loops three project recordings. One live AudioContext keeps running across EQ and delay edits. Only switching the source or restriking creates a new source. Dry EQ, original Tone and EQ+ are mutually exclusive comparisons here. Match RMS tracks a short mono downmix before the delay with a bounded slow gain adjustment. A final soft ceiling limits peaks. This is an audition aid, with no perceptual matching guarantee. The muted browser test measures final output after the ceiling, including the silence between the direct sound and the first echo. It also exercises 100 level edits and 48 EQ edits and counts graph construction and offline renders.
 
 - At 32, 44.1, 48 and 96 kHz the 13 examples in Clean mode yielded 4,212 phase and magnitude comparisons between rendered impulses and the display. Worst errors were under 0.000031 dB and 0.00017°. Both 127- and 512-sample blocks were exercised. The passive oracle uses complex impedance. The active oracle evaluates the designed coefficients, so this test cannot independently validate an active design target.
-- The control sweep covered 741 switch positions and endpoints. Additional checks cover invalid files, older scenes, link and mix recall, bypass, stereo isolation, rapid edits and gain-dependent harmonics. At 250 Hz with 9 dB drive the combined second through fifth harmonics rose with input on all four colors. Clean stayed below −115 dBc. These numbers characterize the generated harmonics. Hardware matching remains untested.
-- Chrome rendered 52 model/rate combinations through the actual worklet and strip paths. Sample comparisons with the standalone kernel were exact on this machine. Fifteen more insert renders cover active, host bypass, zero mix, removed and stage bypass on Field, Return A and Master. The browser check also exercises the mixer and two editor sizes. The delay check compared 432 predicted arrivals with rendered impulses, including pan, swing and the feedback bound.
+- The control sweep covered 767 switch positions and endpoints. Additional checks cover invalid files, older scenes, link and mix recall, bypass, stereo isolation, rapid edits and gain-dependent harmonics. At 250 Hz with 9 dB drive the combined second through fifth harmonics rose with input on all four colors. Clean stayed below −115 dBc. These numbers characterize the generated harmonics. Hardware matching remains untested.
+- Chrome tests 104 model, rate and oversampling combinations through the actual worklet and strip paths. Sample comparisons with the standalone kernel were exact on this machine. Fifteen more insert renders cover active, host bypass, zero mix, removed and stage bypass on Field, Return A and Master. The browser check also exercises the mixer and two editor sizes. The delay check compared 432 predicted arrivals with rendered impulses, including pan, swing and the feedback bound.
+- A second rack check fits a board to every device on Field, Return A and Master. It compares the rendered output with a second instance of the kernel processing the bare device output. Peak is the exception. The board feeds Peak so the ceiling applies to the result. All 146 active, bypass and applicable zero-mix comparisons matched on this machine. This checks routing and persistence. Both paths share the same circuit model.
+- A 22 Hz burst exercises Master gain changes during decay. Halving Master used to reset the circuit and erase the tail. The live worklet now receives a level update, preserving the capacitor state and any queued model change. Tail RMS measured 0.564 times the steady reference during the 22 ms gain ramp.
+- The performance check drags Lift with sound running. It records dispatch through layout, graph count and offline renders. Editing Drive, Bias, Age or stereo drift updates the audio without retracing a nominal curve that excludes those controls. A ×10 switch also updates its linked frequency readout.
 - In a separate 1.18 compatibility check, all 13,202 existing setting keys and 13,026 numeric control keys retained their indices. Four edited links made by the release serializer (scene indices 0, 81, 250 and 518) decoded to identical legacy values. The added defaults are empty EQ+ and effect slots and Output only.
+- An oversized shared scene gets a second encoding attempt with one list of dial names per model. Every row contains its model, power and every knob value, including defaults. The stress case with 429 boards produced a 117,789-byte patch and a 47,387-byte packed scene. The test reverses each header and its corresponding values, checks the recovered mix and rejects malformed headers, rows and assignments. Links within the original byte budget, files and A/B use the existing representation. The 65,536-byte scene and 32,768-character hash limits still apply. Save JSON for larger projects.
 - For a fidelity claim obtain authorized reference renders or real hardware captures at known source/load and level. Measure stepped controls alone and in pairs, group delay, harmonic products versus level, two-tone intermodulation, alias energy, bypass nulls and CPU under simultaneous channel edits. Fit on one subset, hold out other combinations, then run randomized level-matched comparisons. The current numbers describe Waterfall’s internal consistency and electrical constraints only.

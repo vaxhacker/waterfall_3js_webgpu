@@ -8,10 +8,31 @@ const media = await Promise.all(
     (await readFile('public/audio/field/' + name + '.mp3')).toString('base64'),
   ),
 )
+const blindWorker = await build({
+  stdin: {
+    resolveDir: process.cwd(),
+    contents: `
+      import { matchedPair } from './tests/vintage-abx.mjs'
+      self.onmessage = ({ data: {rate, board, channels} }) => {
+        try {
+          const pair = matchedPair(rate, board, channels)
+          self.postMessage(pair, pair.flat().map(pcm => pcm.buffer))
+        } catch (error) {
+          self.postMessage({ error: error.message })
+        }
+      }
+    `,
+  },
+  bundle: true,
+  minify: true,
+  write: false,
+  target: 'es2022',
+})
 const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
+    import { compareBlind } from './tests/vintage-abx.mjs'
     import './src/ui/strip-tone'
     import './src/ui/tap-ruler'
     import './src/ui/tap-play'
@@ -43,7 +64,12 @@ const { outputFiles } = await build({
     for(const [i,p] of tapPresets.entries()) el('recipe').add(new Option(p.name,i))
     Object.assign(roll,{selected:3,lane:'Level'})
     const decoded=[]
-    let graph,selected=-1
+    let graph,selected=-1,pulseStart
+    function meter(){
+      const reading=graph.echo.read()
+      const now=context.currentTime
+      return pulseStart==null || now<pulseStart ? reading : {...reading,pingAge:(now-pulseStart)%3}
+    }
     const tick=(p,x,time=.008)=>p.setTargetAtTime(x,context.currentTime,time)
     function patch(){
       const {stage,dry,wet,send,echo,master}=graph
@@ -54,7 +80,7 @@ const { outputFiles } = await build({
       tick(dry.gain,on && el('solo').checked?0:1)
       tick(wet.gain,on?+el('amount').value/50:0)
       tick(master.gain,playing ? .63 : 0)
-      el("pads").read=roll.read=on && playing?echo.read:undefined
+      el("pads").read=roll.read=on && playing?meter:undefined
     }
     function setup(){
       const ctx=context
@@ -93,7 +119,7 @@ const { outputFiles } = await build({
           mode==='new' && rack?.Field?.on && !stage.processing?'EQ+ unavailable · check audio worklets':
           'Output trim '+(20*Math.log10(Math.max(1e-6,trim.gain.value))).toFixed(1)+' dB · '+(20*Math.log10(Math.max(1e-6,d))).toFixed(1)+' dBFS'
       },50)
-      return {input,dry,wet,stage,echo,send,master}
+      return {input,dry,wet,stage,echo,send,master,guard}
     }
     async function recording(clip){
       const rate=context.sampleRate,n=rate*6
@@ -137,6 +163,7 @@ const { outputFiles } = await build({
       gain.gain.setValueAtTime(0,now)
       gain.gain.linearRampToValueAtTime(1,now+.012)
       voice?.()
+      pulseStart=clip===3?now+.02:undefined
       src.start(now+.02)
       voice=()=>{tick(gain.gain,0);src.stop(context.currentTime+.055)}
     }
@@ -150,6 +177,16 @@ const { outputFiles } = await build({
       playing=!playing
       if(!playing){serial++;selected=-1;voice?.();voice=null;el('stats').textContent='Stopped';el('return').value=0}
       request()
+    }
+    el('blind').onclick=()=>{
+      if(playing)el('play').click()
+      context??=new AudioContext({latencyHint:'interactive'})
+      const resume=context.resume()
+      graph??=setup()
+      const clip=+el('clip').value
+      const source=Promise.all([decoded[clip]??=recording(clip),resume]).then(([buffer])=>buffer)
+      const title=unit().name+' · '+el('clip').selectedOptions[0].textContent
+      compareBlind(graph.guard,source,rack?.Field??example(unit()),title,${JSON.stringify(blindWorker.outputFiles[0].text)})
     }
     el('hear').onclick=()=>{
       el('clip').value=3
@@ -204,12 +241,29 @@ button,select{font:inherit;padding:7px 10px;background:#283a40;color:white;borde
 #play,#hear,button[aria-pressed=true]{background:#ffce80;color:#1b2427}#play{font-weight:bold}
 div{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:10px 0}
 output{color:var(--aqua);font:13px monospace} p{margin:8px 0 14px}
+dialog{width:min(420px,calc(100vw - 70px));padding:20px;color:inherit;background:#182a30;border:1px solid #75979d;border-radius:12px}
+dialog::backdrop{background:#040e13cc}dialog h2{font:italic bold 24px Georgia;margin-top:6px}
+dialog strong{color:var(--sun)}fieldset{padding:0;border:0;margin:0;min-width:0}
+dialog button{min-height:42px;flex:1}dialog button:disabled{cursor:default;opacity:.5}
+dialog button:focus-visible,button:focus-visible{outline:2px solid var(--aqua);outline-offset:2px}
+[data-listen]{min-width:70px}[data-answer]{background:#294746}
+dialog output{display:block;min-height:3em;margin-top:12px}
 </style>
 <small>WATERFALLSIM　 /　 MIXER STUDIES</small><h1>The listening room</h1>
 <section><div><button id="play">Play</button><select id="clip" aria-label="Recording"><option value="0">River falls</option><option value="1">Glass cistern</option><option value="2">Midnight spillway</option><option value="3">Test strikes</option></select>
-<label><input id="match" type="checkbox" checked>Match RMS</label></div>
+<label><input id="match" type="checkbox" checked>Match RMS</label><button id="blind">Blind comparison</button></div>
 <div><button id="dry" data-mode>Dry EQ</button><button data-mode id="old">Tone</button><button data-mode id="new">EQ+</button><select id="pick" aria-label="Load example"></select></div>
 <output id="stats">Ready · live stereo loop</output></section>
+<template id="trial"><dialog aria-labelledby="test-name">
+<small>LISTENING TEST　 /　 A B X</small>
+<h2 id="test-name">Does X sound like A or B?</h2><strong></strong>
+<p>Same recording and EQ settings, matched by stereo RMS. A is Clean. B is Circuit. The delay is off. Each play starts at the beginning.</p>
+<fieldset><div><button disabled data-listen>A · Clean</button><button disabled data-listen>B · Circuit</button><button disabled data-listen>Play X</button></div>
+<output aria-live="polite">Matching levels…</output>
+<div><button disabled data-answer>X is A</button><button disabled data-answer>X is B</button></div></fieldset>
+<small>Replay as often as you like. Each round picks X independently. Only the final score is shown.</small>
+<div><button data-stop>Stop sample</button><button data-close>Close test</button></div>
+</dialog></template>
 <h2>Compare strip equalizers</h2>
 <p>Play a loop and choose an example. Open EQ+ to change the circuit. Edit a Tone knob to hear the original strip alone. Press Escape to return here.</p>
 <strip-tone id="tone"></strip-tone>

@@ -1,10 +1,11 @@
-import { network, solveLadder, type Matrix } from './vintage-network'
+import { network, solveLadder, type Arm, type Matrix } from './vintage-network'
 import { boards, type Electronics } from './vintage-circuit'
 import { vintageUnits, type Vintage } from './vintage-design'
 
 export type Section = [number, number, number, number, number]
 export interface Plan {
   circuit?: [Electronics, Electronics]
+  oversample?: 2 | 4
   matrix?: Matrix
   sections: Section[]
   makeup: number
@@ -14,13 +15,14 @@ export interface Plan {
   trim: number
 }
 
+const factor = (v: Vintage) => (v.values.oversample === 4 ? 4 : 2)
 const amp = (dB: number) => 10 ** (dB / 20)
 export function vintagePlan(v: Vintage, rate: number) {
   const { id, values: p } = v
   if (p.color !== 5) return linearPlan(v, rate)
   const board = boards[id]!
   const passive = vintageUnits.find((u) => u.id === id)?.family === 'Passive network'
-  const over = 2 * rate
+  const over = factor(v) * rate
   function ear(sign: number): Electronics {
     const spread = (sign * p.spread!) / 100,
       wear = p.wear! / 100
@@ -47,6 +49,7 @@ export function vintagePlan(v: Vintage, rate: number) {
   const left = ear(1)
   const plan: Plan = {
     color: 5,
+    oversample: factor(v),
     drive: left.drive,
     pre: left.pre,
     trim: amp(p.trim!),
@@ -57,12 +60,12 @@ export function vintagePlan(v: Vintage, rate: number) {
   return plan
 }
 
-function linearPlan({ id, values: p }: Vintage, rate: number, plot = false): Plan {
+function linearPlan({ id, values: p }: Vintage, rate: number): Plan {
   const sections: Section[] = []
   const plan: Plan = { sections, makeup: 1, color: p.color!, pre: !!p.pre, drive: amp(p.drive!), trim: amp(p.trim!) }
   if (vintageUnits.find((u) => u.id === id)?.family === 'Passive network') {
     const circuit = network(id, p, rate)
-    if (!plot) plan.matrix = solveLadder(circuit, rate)
+    plan.matrix = solveLadder(circuit, rate)
     plan.makeup = circuit.makeup
     return plan
   }
@@ -187,11 +190,27 @@ function linearPlan({ id, values: p }: Vintage, rate: number, plot = false): Pla
 // Independent steady-state solution for the display. Evaluate each arm at
 // s = j 2 fs tan(pi f/fs) and accumulate voltage and current from the load.
 export function vintageResponse(v: Vintage, rate: number, frequencies: number[]) {
-  if (v.values.color === 5) rate *= 2
-  const plan = linearPlan(v, rate, true)
-  const ladder =
-    vintageUnits.find((u) => u.id === v.id)?.family === 'Passive network' &&
-    network(v.id, v.values, rate).steps.reverse()
+  if (v.values.color === 5) rate *= factor(v)
+  const passive = vintageUnits.find((u) => u.id === v.id)?.family === 'Passive network'
+  const circuit = passive ? network(v.id, v.values, rate) : undefined
+  const ladder = circuit?.steps.reverse()
+  const plan = circuit ? { trim: amp(v.values.trim!), makeup: circuit.makeup, sections: [] } : linearPlan(v, rate)
+  // Reuse each complex pair for the whole curve. Rebuilding the diagram on a
+  // drag used to allocate two arrays per ladder section per frequency.
+  const shunt = { re: 0, im: 0 },
+    series = { re: 0, im: 0 }
+  function admittance(arms: Arm[], s: number, out: typeof shunt) {
+    let g = 0,
+      h = 0
+    for (const { r, l, c } of arms) {
+      const x = (l ? s * l : 0) - (c ? 1 / (s * c) : 0)
+      const z = r * r + x * x
+      g += r / z
+      h -= x / z
+    }
+    out.re = g
+    out.im = h
+  }
   return frequencies.map((f) => {
     const w = Math.PI * 2 * Math.min(0.49, f / rate)
     let re = plan.trim * plan.makeup,
@@ -209,36 +228,29 @@ export function vintageResponse(v: Vintage, rate: number, frequencies: number[])
         ir = 0,
         ii = 0
       for (const { feed, ground } of ladder) {
-        function admittance(arms: typeof feed) {
-          let g = 0,
-            h = 0
-          for (const { r, l, c } of arms) {
-            const x = (l ? s * l : 0) - (c ? 1 / (s * c) : 0)
-            g += r / (r * r + x * x)
-            h -= x / (r * r + x * x)
-          }
-          return [g, h] as const
-        }
-        const [a, b] = admittance(ground),
-          [c, d] = admittance(feed)
+        admittance(ground, s, shunt)
+        admittance(feed, s, series)
+        const { re: a, im: b } = shunt,
+          { re: c, im: d } = series
         ir += vr * a - vi * b
         ii += vr * b + vi * a
         vr += (ir * c + ii * d) / (c * c + d * d)
         vi += (ii * c - ir * d) / (c * c + d * d)
       }
       divide(vr, vi)
-    }
-    const co = Math.cos(w),
-      si = -Math.sin(w),
-      c2 = Math.cos(2 * w),
-      s2 = -Math.sin(2 * w)
-    for (const [b0, b1, b2, a1, a2] of plan.sections) {
-      const a = b0 + b1 * co + b2 * c2,
-        b = b1 * si + b2 * s2
-      const x = re * a - im * b
-      im = re * b + im * a
-      re = x
-      divide(1 + a1 * co + a2 * c2, a1 * si + a2 * s2)
+    } else {
+      const co = Math.cos(w),
+        si = -Math.sin(w),
+        c2 = Math.cos(2 * w),
+        s2 = -Math.sin(2 * w)
+      for (const [b0, b1, b2, a1, a2] of plan.sections) {
+        const a = b0 + b1 * co + b2 * c2,
+          b = b1 * si + b2 * s2
+        const x = re * a - im * b
+        im = re * b + im * a
+        re = x
+        divide(1 + a1 * co + a2 * c2, a1 * si + a2 * s2)
+      }
     }
     return { re, im, db: 20 * Math.log10(Math.max(1e-9, Math.hypot(re, im))) }
   })

@@ -1,4 +1,5 @@
 import { html, LitElement, nothing, svg, type PropertyValues } from 'lit'
+import { guard } from 'lit/directives/guard.js'
 import type { VintageFX } from '../sim/vintage-effects'
 import type { RackEffect } from '../sim/effect-chains'
 import { trackName, type TrackId } from '../sim/insert-design'
@@ -11,6 +12,9 @@ import styles from './styles/vintage-panel.css'
 
 const format = (d: Dial, x: number) =>
   d.titles?.[d.stops!.indexOf(x)] ?? (d.unit === 'Hz' && x === 0 ? 'Off' : x + (d.unit ? ' ' + d.unit : ''))
+// The plot shows the nominal filter and output trim. Electronics change
+// the audio, but do not change this trace. Circuit still changes its rate.
+const colorOnly = new Set(['pre', 'drive', 'bias', 'core', 'wear', 'spread'])
 const freqLabel = (x: number) => (x < 1000 ? String(x) : x / 1000 + 'k')
 const unitFor = (v?: Vintage) => vintageUnits.find((u) => u.id === v?.id) ?? vintageUnits[0]!
 const initial = (u: Unit): Vintage => ({ id: u.id, on: false, values: starting(u) })
@@ -93,10 +97,20 @@ export class VintagePanel extends LitElement {
   private get dialog() {
     return this.renderRoot.querySelector('dialog')!
   }
+  private get fitted() {
+    return this.effect ? this.fx?.[this.track]?.[this.effect] : this.rack?.[this.track]
+  }
   private get current() {
-    if (this.effect)
-      return this.fx?.[this.track]?.[this.effect] ?? initial(vintageUnits.find((u) => u.id === 'soft')!)
-    return this.rack?.[this.track] ?? initial(vintageUnits[0]!)
+    return this.fitted ?? initial(this.effect ? vintageUnits.find((u) => u.id === 'soft')! : vintageUnits[0]!)
+  }
+  protected override shouldUpdate(changed: PropertyValues<this>) {
+    // Keep the latest complete bank for the next edit without repainting
+    // every neighboring device when one board moves.
+    if (changed.size === 1 && this.hasUpdated) {
+      if (this.effect && changed.has('fx')) return this.fitted !== changed.get('fx')?.[this.track]?.[this.effect]
+      if (!this.effect && changed.has('rack')) return this.fitted !== changed.get('rack')?.[this.track]
+    }
+    return true
   }
   protected override willUpdate(changed: PropertyValues<this>) {
     if (changed.has('effect') || changed.has('track') || changed.has('scene')) {
@@ -127,8 +141,7 @@ export class VintagePanel extends LitElement {
     const prev = this.current
     this.slots.set(prev.id, prev)
     const next = this.slots.get(id) ?? initial(vintageUnits.find((u) => u.id === id)!)
-    const chosen = this.effect ? this.fx?.[this.track]?.[this.effect] : this.rack?.[this.track]
-    this.write({ ...next, on: chosen?.on ?? true })
+    this.write({ ...next, on: this.fitted?.on ?? true })
   }
   private startHandle(e: PointerEvent, h: Handle, v: Vintage) {
     if (e.button || !e.isPrimary) return
@@ -217,13 +230,18 @@ export class VintagePanel extends LitElement {
       </svg></div>`
   }
   private dial(v: Vintage, group: string, d: Dial) {
-    const x = v.values[d.key]!,
-      name = group + ' · ' + d.label
     const factor = d.key === 'cHz' && v.values.ten ? 10 : v.values[d.key + 'Range'] ? 2 : 1
+    const x = v.values[d.key]!
+    // Ignore neighboring knobs, but redraw an exact input when its range changes.
+    return guard([v.id, group, d, x, factor], () => this.drawDial(v.id, group, d, x, factor))
+  }
+  private drawDial(id: string, group: string, d: Dial, x: number, factor: number) {
+    const name = group + ' · ' + d.label
     const readout = Number((x * factor).toFixed(4))
     const set = (n: number) => {
       const latest = this.current
-      if (latest.id === v.id) this.write({ ...latest, values: { ...latest.values, [d.key]: n } })
+      if (latest.id === id && latest.values[d.key] !== n)
+        this.write({ ...latest, values: { ...latest.values, [d.key]: n } })
     }
     const stop = d.stops?.indexOf(x),
       max = d.log ? 2000 : d.max,
@@ -274,7 +292,7 @@ export class VintagePanel extends LitElement {
         <button class="power" aria-pressed=${v.on} @click=${() => this.write({ ...v, on: !v.on })}>${v.on ? 'EQ in' : 'Switch in'}</button>
         <button aria-label="Close vintage equalizer" @click=${() => this.dialog.close()}>✕</button>
       </header>
-      ${this.plot(v)}
+      ${guard([u, this.rate, v.on, ...u.dials.map((d) => (colorOnly.has(d.key) ? undefined : v.values[d.key]))], () => this.plot(v))}
       <section>${u.groups.slice(0, -1).map(
         ([group, ...dials]) => html`<fieldset><legend>${group}</legend>
         ${dials.map((d) => this.dial(v, group, d))}</fieldset>`,
@@ -290,7 +308,7 @@ export class VintagePanel extends LitElement {
               ? nothing
               : this.dial(v, 'Electronics', d),
           )}</fieldset></section>
-        <small>Drive sets the input level. Age shifts components and supply recovery. L/R drift sets the stereo tolerance. The plot shows the nominal linear response.</small>
+        <small>Drive sets the input level. Age shifts components and supply recovery. L/R drift sets the stereo tolerance. Try 4× on bright, overdriven sounds. It takes about twice the CPU. The plot shows the nominal linear response.</small>
       </details>`
           : nothing
       }
@@ -314,20 +332,20 @@ export class VintagePanel extends LitElement {
     </article>`
   }
   protected override render() {
-    const v = this.current
+    const v = this.fitted
     return html`<button class="open" aria-haspopup="dialog" title="Vintage equalizers" aria-label=${this.effect ? 'Vintage stage · ' + this.effect : 'Open vintage equalizers'}
-      data-active=${String(v.on)} @click=${async () => {
+      data-active=${String(!!v?.on)} @click=${async () => {
         this.opened = true
         await this.updateComplete
         this.dialog.showModal()
-      }}>${this.effect ? (v.on ? 'Vintage · ' + unitFor(v).name : 'Vintage') : 'EQ+'}</button>
+      }}>${this.effect ? (v?.on ? 'Vintage · ' + unitFor(v).name : 'Vintage') : 'EQ+'}</button>
       <dialog aria-label="Vintage equalizers" @close=${() => {
         this.opened = false
         this.drag.end()
         this.adjust = undefined
       }}
         @keydown=${(e: KeyboardEvent) => e.stopPropagation()}>
-        ${this.opened ? this.panel(v) : nothing}
+        ${this.opened ? this.panel(this.current) : nothing}
       </dialog>`
   }
 }

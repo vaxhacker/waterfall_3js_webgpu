@@ -38,6 +38,48 @@ export function probe(engine, unit, hz, input, rate = 48000) {
   return { hz, input, gain: fundamental - input, h2: bin(2) - fundamental, h3: bin(3) - fundamental }
 }
 
+// Separate folded components from ordinary harmonic distortion. Drive an
+// exact 64-sample period and average 64 aligned periods after settling.
+// Non-harmonic bins omit DC and every in-band multiple of the source.
+// This misses aliases that land on those multiples and noncoherent noise.
+export function foldProbe(engine, unit, rate, bin) {
+  if (!Number.isInteger(bin) || bin < 2 || bin >= 32) throw Error('Choose an integer bin between 2 and 31')
+  const tone = Float32Array.from({ length: 64 }, (_, i) => 0.25 * Math.sin((2 * Math.PI * bin * i) / 64))
+  const start = 64 * Math.ceil(rate / 512)
+  const x = Float32Array.from({ length: start + 4096 }, (_, i) => tone[i % 64])
+  const left = new Float32Array(x.length)
+  engine.makeVintage(rate, engine.vintagePlan(unit, rate)).process(0, x, undefined, left, new Float32Array(x.length))
+  const period = new Float64Array(64)
+  for (let i = start; i < left.length; i++) period[i % 64] += left[i] / 64
+  function power(k) {
+    let a = 0,
+      b = 0
+    for (let i = 0; i < 64; i++) {
+      const w = (2 * Math.PI * k * i) / 64
+      a += period[i] * Math.cos(w)
+      b += period[i] * Math.sin(w)
+    }
+    return ((a * a + b * b) * (k === 32 ? 1 : 2)) / (64 * 64)
+  }
+  let folded = 0
+  for (let k = 1; k <= 32; k++) if (k % bin) folded += power(k)
+  const main = power(bin)
+  return { hz: (rate * bin) / 64, gain: 10 * Math.log10(32 * main), foldedDbc: 10 * Math.log10(folded / main) }
+}
+
+function sweepFolds(engine, rate) {
+  if (![32000, 44100, 48000, 96000].includes(rate)) throw Error('Choose 32000, 44100, 48000 or 96000 Hz')
+  const rows = []
+  for (const model of engine.vintageUnits)
+    for (const oversample of [2, 4])
+      for (const drive of [9, 24]) {
+        const board = { id: model.id, on: true, values: { ...engine.starting(model), oversample, drive } }
+        for (let bin = 5; bin <= 29 && (rate * bin) / 64 <= 21000; bin += 2)
+          rows.push({ id: model.id, rate, oversample, drive, ...foldProbe(engine, board, rate, bin) })
+      }
+  return rows
+}
+
 export function calibrate(engine, unit, reference, rate = 48000) {
   if (!Array.isArray(reference) || reference.length < 3 || reference.some((r) => !Number.isFinite(r.gain)))
     throw Error('Need at least three measured gains')
@@ -72,14 +114,18 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
   })
   const m = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
   const [, , id = 'program', file] = process.argv
-  const model = m.vintageUnits.find((u) => u.id === id)
-  if (!model) throw Error('Unknown model')
-  const ref = file ? JSON.parse(await readFile(file, 'utf8')) : undefined
-  const unit = m.readVintage({
-    Master: { id, on: true, values: { ...m.starting(model), ...model.example, ...ref?.values } },
-  }).Master
-  const data = ref
-    ? calibrate(m, unit, ref.readings, ref.rate)
-    : [-36, -18, -6].flatMap((level) => [64, 252, 1000, 4000, 7200].map((f) => probe(m, unit, f, level)))
-  console.log(JSON.stringify(data, null, 2))
+  if (id === '--folds') {
+    console.log(JSON.stringify(sweepFolds(m, Number(file ?? 48000))))
+  } else {
+    const model = m.vintageUnits.find((u) => u.id === id)
+    if (!model) throw Error('Unknown model')
+    const ref = file ? JSON.parse(await readFile(file, 'utf8')) : undefined
+    const unit = m.readVintage({
+      Master: { id, on: true, values: { ...m.starting(model), ...model.example, ...ref?.values } },
+    }).Master
+    const data = ref
+      ? calibrate(m, unit, ref.readings, ref.rate)
+      : [-36, -18, -6].flatMap((level) => [64, 252, 1000, 4000, 7200].map((f) => probe(m, unit, f, level)))
+    console.log(JSON.stringify(data, null, 2))
+  }
 }

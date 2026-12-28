@@ -181,7 +181,30 @@ export function circuitChannel(rate: number, s: Electronics) {
     }
     return x
   }
+  // Available input current limits how quickly the driver can charge its
+  // capacitance. Estimate the voltage excursion, with slower recovery when
+  // a loud note ends. The second pole keeps rectifier ripple out of the
+  // control. Below half the headroom the extra loading is zero.
+  const charge = pole(1100),
+    drain = pole(22),
+    margin = 0.5 * knee,
+    chargingTime = 1.5 / slew
+  let envelope = 0,
+    excursion = 0,
+    capacitor = 0
+  const singleIdle = Math.tanh(0.28 + bias),
+    pairIdle2 = Math.tanh(0.41 + 0.4 * bias) ** 2
   function amp(x: number) {
+    const level = Math.abs(x)
+    envelope += (level > envelope ? charge : drain) * (level - envelope)
+    excursion += charge * (envelope - excursion)
+    if (excursion > margin) {
+      // RC time in internal samples. Solve (1-g)/g² = tau² for the
+      // positive one-pole coefficient, preserving low-frequency droop.
+      const tau = (excursion - margin) * chargingTime
+      x = capacitor + (2 * (x - capacitor)) / (1 + Math.sqrt(1 + 4 * tau * tau))
+    }
+    capacitor = x
     const rail = knee / (1 + supply * b.current)
     const u = x / rail,
       z = bias - block
@@ -193,14 +216,17 @@ export function circuitChannel(rate: number, s: Electronics) {
       current = Math.tanh(plate)
       block += biasRate * (Math.min(0.5, 0.18 * Math.max(0, grid - 1.4)) - block)
     } else if (b.cell === 'classA') {
-      const idle = Math.tanh(0.28 + z)
-      current = (Math.tanh(u + 0.28 + z) - idle) / (1 - idle * idle)
+      // tanh addition identities. Apply the fixed operating point after
+      // the one nonlinear evaluation, including for the opposed devices.
+      const t = Math.tanh(u)
+      current = t / (1 + t * singleIdle)
     } else if (b.cell === 'pair') {
-      const idle = 0.41 + 0.4 * z
-      current = (Math.tanh(u + idle) - Math.tanh(idle - u)) / (2 * (1 - Math.tanh(idle) ** 2))
+      const t = Math.tanh(u)
+      current = t / (1 - t * t * pairIdle2)
     } else {
       const asym = u > 0 ? 1 + z * 0.3 : 1 - z * 0.3
-      current = u / Math.sqrt(Math.sqrt(1 + (u / asym) ** 4))
+      const squared = (u / asym) ** 2
+      current = u / Math.sqrt(Math.sqrt(1 + squared * squared))
     }
     // Finite feedback linearizes the knee. A bounded current sink and
     // slow reservoir recovery retain the effect of a previous loud note.

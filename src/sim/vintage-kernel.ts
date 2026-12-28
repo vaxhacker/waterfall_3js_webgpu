@@ -10,7 +10,7 @@ interface Frame {
 }
 
 // Compile coefficients on the control thread. Circuit runs the entire
-// path at 2x. The other colors oversample only the amplifier at 4x.
+// path at 2x or 4x. Other colors oversample only the amplifier at 4x.
 // Crossfade plans instead of interpolating feedback poles.
 export function vintageKernel(
   rate: number,
@@ -26,14 +26,22 @@ export function vintageKernel(
   const meter = new Float32Array(2)
   function channel(p: Plan, ear: 0 | 1) {
     if (p.circuit) {
-      const run = electronics(rate * 2, p.circuit[ear]),
-        oversample = half(narrow)
+      const run = electronics(rate * (p.oversample ?? 2), p.circuit[ear])
+      const oversample = half(narrow),
+        extra = p.oversample === 4 ? { filter: half(wide), buffer: new Float64Array(512) } : undefined
       const block = new Float64Array(128),
         up = new Float64Array(256)
       return (input: Float32Array | undefined, start: number, n: number) => {
         for (let i = 0; i < n; i++) block[i] = input?.[start + i] ?? 0
         oversample.up(block, 0, n, up)
-        for (let i = 0; i < 2 * n; i++) up[i] = run(up[i]!)
+        if (extra) {
+          const { filter, buffer } = extra
+          filter.up(up, 0, 2 * n, buffer)
+          for (let i = 0; i < 4 * n; i++) buffer[i] = run(buffer[i]!)
+          filter.down(buffer, 2 * n, up, 0)
+        } else {
+          for (let i = 0; i < 2 * n; i++) up[i] = run(up[i]!)
+        }
         oversample.down(up, n, block, 0)
         for (let i = 0; i < n; i++) block[i] = block[i]! * p.trim
         return block
@@ -105,8 +113,10 @@ export function vintageKernel(
   let age = 0
   return {
     meter,
-    update(f: Frame) {
-      pending = f.plan
+    update(f: Partial<Frame>) {
+      // The volume wrapper takes fader moves. Preserve both the ringing
+      // circuit and any queued switch until a new EQ plan arrives.
+      if (f.plan) pending = f.plan
     },
     process(
       _time: number,
@@ -152,4 +162,10 @@ export const vintageSource = () =>
     ${warmStage.toString()},new Float64Array(${JSON.stringify([...diodePair()])}),${halfBand.toString()},
     new Float64Array(${JSON.stringify([...narrow])}),new Float64Array(${JSON.stringify([...wide])}))`,
   )
-export const vintageInsert = stripWorklet<Frame>({ processor, source: vintageSource, readings: 2, heard: () => true })
+export const vintageInsert = stripWorklet<Frame>({
+  processor,
+  source: vintageSource,
+  readings: 2,
+  heard: () => true,
+  message: (before, next) => (before.plan === next.plan ? { loudness: next.loudness } : next),
+})
