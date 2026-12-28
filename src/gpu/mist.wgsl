@@ -65,7 +65,7 @@ struct MistField {
 }
 
 // The part of the picture the mist can reach, then its nearest depth, the
-// ratio of its farthest to its nearest depth and whether it is in sight.
+// far/near ratio, visibility and the linear depth span (zero for logarithmic slices).
 struct MistView {
   rect: vec4f,
   span: vec4f,
@@ -499,8 +499,28 @@ fn mistDistance(z: f32) -> f32 {
   return MIST_NEAR / (1. - z * MIST_CLIP);
 }
 
+// A bank can reach the camera while the thin curtain stays at the far
+// cliff. Logarithmic steps can then miss the whole curtain on Low.
+// Distribute the same slices evenly when Farbank is active.
+fn mistSpan(near: f32, far: f32, visible: bool) -> vec4f {
+  let depth = select(0., max(.01, far - near), g.mistfall.x > 0. || hasBankMist());
+  return vec4f(near, max(1.05, far / near), select(0., 1., visible), depth);
+}
+
 fn mistSlice(s: f32, span: vec4f) -> f32 {
+  if (span.w > 0.) {
+    return span.x + span.w * s;
+  }
   return span.x * pow(span.y, s);
+}
+
+// The depth tests for the scene, spray and leading wisps all need the
+// inverse of the spacing used when the volume was drawn.
+fn mistFraction(w: f32, span: vec4f) -> f32 {
+  if (span.w > 0.) {
+    return sat((w - span.x) / span.w);
+  }
+  return sat(log(max(1., w / span.x)) / log(span.y));
 }
 
 @compute @workgroup_size(1)
@@ -529,8 +549,7 @@ fn mistFit() {
   b = clamp(b + .01, vec2f(0.), vec2f(1.));
   near = max(.25, near);
   mistFrame.rect = vec4f(a, max(vec2f(0.), b - a));
-  mistFrame.span =
-    vec4f(near, max(1.05, far / near), select(0., 1., far > .3 && all(b - a > vec2f(.002))), 0.);
+  mistFrame.span = mistSpan(near, far, far > .3 && all(b - a > vec2f(.002)));
 }
 
 fn mistScatter(view: vec3f) -> vec2f {
@@ -991,9 +1010,7 @@ fn mistBehind(pixel: vec2f, dir: vec3f) -> f32 {
 // The light of the mist between the eye and a view distance, and how much of
 // what lies there still comes through.
 fn mistBefore(uv: vec2f, w: f32, rect: vec4f, span: vec4f) -> vec4f {
-  // Invert w = near × ratio^s. Equal steps in s multiply distance by a fixed
-  // factor, so nearby spray gets finer spacing.
-  return mistSample((uv - rect.xy) / rect.zw, sat(log(max(1., w / span.x)) / log(span.y)));
+  return mistSample((uv - rect.xy) / rect.zw, mistFraction(w, span));
 }
 
 // Spray inside the plume is veiled only by the mist in front of it.
@@ -1019,7 +1036,7 @@ fn mistOver(bare: ZonePixel, pos: vec4f, height: f32) -> ZonePixel {
 // Look for the slice that accounts for 45 percent of the visible opacity.
 fn mistFront(q: MistQuad, w: f32, transmission: f32) -> f32 {
   let at = (q.uv - q.rect.xy) / q.rect.zw;
-  let end = sat(log(max(1., w / q.span.x)) / log(q.span.y));
+  let end = mistFraction(w, q.span);
   let half = mix(1., transmission, .45);
   var a = 0.;
   var b = end;

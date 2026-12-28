@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { nativeGpu } from './native-gpu.mjs'
+import { shaderProof } from './shader-proof.mjs'
+import { withParts } from './wgsl-parts.mjs'
 import { globalsLength, m, readGlobal, setup } from './gpu-commands.mjs'
 
 const misty = { realPlume: 1, realVeil: 1 }
@@ -341,5 +343,38 @@ if (process.env.CASCADE_DAWN)
       output.destroy()
       maps.destroy()
       device.destroy()
+    }
+  })
+
+if (process.env.CASCADE_DAWN)
+  test('a near bank leaves samples on the distant curtain at Low quality', async () => {
+    const code = await withParts(`
+      struct Controls { mistfall: vec4f, bankMist: vec4f }
+      var<private> g: Controls;
+      @group(0) @binding(0) var<storage,read_write> depths: array<vec4f>;
+      @compute @workgroup_size(32)
+      fn proof(@builtin(global_invocation_id) id: vec3u) {
+        if (id.x > 24u) { return; }
+        g.mistfall.x = f32(id.y & 1u);
+        g.bankMist.y = f32(id.y >> 1u);
+        let span = mistSpan(.25, 18.25, true);
+        let s = f32(id.x) / 24.;
+        let w = mistSlice(s, span);
+        depths[25u * id.y + id.x] = vec4f(w, mistFraction(w, span), mistFraction(0., span), mistFraction(22., span));
+      }
+    `, 'common', 'mist')
+    const data = await shaderProof(process.env.CASCADE_DAWN, code, 25, 4)
+    for (let mode = 0; mode < 4; mode++) {
+      for (let i = 0; i <= 24; i++) {
+        const start = 4 * (25 * mode + i)
+        const [w, fraction, front, back] = data.slice(start, start + 4)
+        // Ordinary spray keeps its close-up spacing. At this depth range
+        // Farbank should never leave more than 75 cm between samples.
+        const expected = mode ? .25 + .75 * i : .25 * 73 ** (i / 24)
+        assert.ok(Math.abs(w - expected) < .001, JSON.stringify({ mode, i, w }))
+        assert.ok(Math.abs(fraction - i / 24) < .0001)
+        assert.equal(front, 0)
+        assert.equal(back, 1)
+      }
     }
   })
