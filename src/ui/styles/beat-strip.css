@@ -79,7 +79,9 @@ input {
 }
 input::-webkit-slider-thumb { appearance: none; width: calc(100% / var(--count)); height: 28px; }
 input::-moz-range-thumb { width: calc(100% / var(--count)); height: 28px; border: none; }
-button:focus-visible,.strip:has(:focus-visible) { outline: 2px solid var(--lamp); outline-offset: 1px; }
+button:focus-visible { color: #102e2b; background: var(--lamp); }
+.strip:has(:focus-visible) { background: #275a59; }
+.strip:has(:focus-visible) i[data-set] { background: #fff; }
 @container beat (width < 192px) {
   .screen { padding: 4px 5px; }
   .reading { display: grid; gap: 0; justify-content: center; justify-items: center; }
@@ -97,5 +99,5 @@ button:focus-visible,.strip:has(:focus-visible) { outline: 2px solid var(--lamp)
   .stops { display: none; }
   input { opacity: 1; appearance: auto; }
   .screen { color: CanvasText; }
-  button:focus-visible,.strip:has(:focus-visible) { outline-color: Highlight; }
+  button:focus-visible, .strip:has(:focus-visible) { outline: 2px solid Highlight; outline-offset: 1px; }
 }
