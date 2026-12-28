@@ -499,6 +499,8 @@ export async function checkDockedExplorer(page) {
   const at = await handle.boundingBox()
   await page.mouse.move(at.x + 30, at.y + 10)
   await page.mouse.down()
+  // A second touch losing capture must leave the mouse drag intact.
+  await handle.dispatchEvent('lostpointercapture', { pointerId: 93, pointerType: 'touch', isPrimary: true })
   await page.mouse.move(210, 245, { steps: 4 })
   await page.mouse.up()
   assert.ok((await panel.boundingBox()).x < 240)
