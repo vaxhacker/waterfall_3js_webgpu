@@ -200,6 +200,9 @@ export const reverbDefaults = {
 }
 export type ReverbSettings = typeof reverbDefaults
 export function reverbDelay(s: ReverbSettings & { audioTempo: number }) {
+  // A quarter note lasts 60 / BPM seconds, so a thirty-second is 7.5 / BPM. At 120
+  // BPM each step adds 62.5 ms. Adding one wander amplitude to the centre lets the
+  // negative swing reach the chosen delay exactly.
   return (s.audioPredelay + s.audioWander) / 1000 + (7.5 * s.audioDelayBeats) / s.audioTempo
 }
 export const reverbControls = {

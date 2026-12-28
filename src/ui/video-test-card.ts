@@ -37,6 +37,8 @@ class VideoTestCard extends LitElement {
       ${greens.map((color, i) => svg`<rect x=${20 * i} width="20" height="90" fill=${color}/>`)}
       <use href="#chart" opacity=".42" style="mix-blend-mode:luminosity"/>
       <rect width="160" height="90" fill="url(#cells)" opacity=".32"/>`
+    // The halftone radius scales with the cell. A full cell has π(.43)² ≈ 58% ink
+    // at any size, though a small dot can gain or lose coverage when rasterized.
     if (format === 'Halftone' || format === 'BBS ANSI') {
       return svg`<mask id="stencil">
           <rect width="160" height="90" fill="url(#ink)"/>
@@ -57,6 +59,9 @@ class VideoTestCard extends LitElement {
     }
     if (format === 'JPEG') return svg`<rect width="160" height="90" fill="url(#cells)" opacity=".6"/>`
     const count = format === 'DOS' ? 3 : format === 'VGA' ? 6 : 8
+    // N output values need N − 1 intervals to include black and white. The GIF
+    // illustration has 8 red × 8 green × 4 blue levels, or 256 possible colours.
+    // The discrete filter assigns equally wide input bands to those values.
     const levels = Array.from({ length: count }, (_, i) => i / (count - 1)).join(' ')
     return svg`<filter id="palette" color-interpolation-filters="sRGB">
         <feComponentTransfer>
