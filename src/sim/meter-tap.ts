@@ -1,4 +1,5 @@
 import { meterKernel, meterPlan, weighting, type MeterBlock, type MeterInput, type Weight } from '../audio/meter-kernel'
+import { MeterSession, type MeterOptions } from '../audio/meter-session'
 import { audioModule } from './audio-module'
 
 declare const sampleRate: number
@@ -61,6 +62,37 @@ export function observeMeter(tap: AudioNode, input: MeterInput, receive: (block:
   }).catch(failed)
   return close
 }
+
+export const maxTrail = 1.5
+
+/** One pass per visible scope tap. Keep just enough stereo points for the
+ * longest trail. History entries are immutable once the session posts them. */
+export function measureSpectra(tap: AudioNode) {
+  const session = new MeterSession()
+  const options: MeterOptions = {
+    peak: 'truePeak', average: 'rms', aes17: false, hold: 1.5, fallout: 24, latch: false,
+    gate: 10, psr: 'TP 3s', dialogue: 'Off',
+  }
+  const trail: Float32Array[] = []
+  let failed = false
+  const close = observeMeter(tap, { matrix: 'L/R', weight: 'Flat', integration: 300 }, block => {
+    session.push(block, options)
+    trail.push(block.scope)
+    if (trail.length > maxTrail * 20) trail.shift()
+  }, () => { failed = true })
+  return {
+    close,
+    options,
+    reading(hold = false) {
+      return {
+        failed, levels: session.current,
+        loud: hold ? session.loud.slice() : session.loud,
+        trail: hold ? trail.slice() : trail,
+      }
+    },
+  }
+}
+export type SpectraReading = ReturnType<ReturnType<typeof measureSpectra>['reading']>
 
 // Called only by an explicit listening gesture on the final speaker output.
 // Replace just its direct speaker connection. Capture, stream and all meter

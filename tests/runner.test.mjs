@@ -18,7 +18,7 @@ import { cpuPlan, distribute, gpuLanes, nativePlan, redwoodLanes, runJobs, testP
 // These have their own CLI and often require local recordings, a native
 // device or a reference checkout. Their helpers still need a caller.
 const studies = [
-  'meter-suite-device', // Muted Chrome, with optional review pictures.
+  'spectra-meters-device', // Muted Chrome, with optional review pictures.
   'audio-rack-stress', 'audio-slider-travel', 'vintage-controls',
   ...(existsSync('src/audio/mastering.ts') ? ['mastering-delivery', 'mastering-rates'] : []),
   'audio-layout', 'check-link-release', 'dive-coverage', 'fader-study', 'field-delivery', 'field-desk-live', 'frame-cpu', 'gallery-native', 'loupe-gpu',
