@@ -15,6 +15,9 @@ export async function runParts({ alone = {}, sideBySide = {}, vulkan = [] }, lau
   const queue = Object.entries(sideBySide)
   const lanes = Math.min(queue.length, browserLanes(undefined, cpuBudget))
   const failed = []
+  const report = process.env.CASCADE_BROWSER_TIMINGS === '1'
+  const origin = performance.now()
+  const timings = []
   const fail = (name, error) => {
     console.error(`Failed in “${name}”:`, error)
     failed.push(name)
@@ -30,12 +33,13 @@ export async function runParts({ alone = {}, sideBySide = {}, vulkan = [] }, lau
     args: ['--enable-gpu', '--use-angle=vulkan', '--use-vulkan=native', '--enable-features=Vulkan',
       '--disable-vulkan-surface', '--disable-software-rasterizer', '--disable-dev-shm-usage'],
   }
-  const run = async ([name, check], sessions = 1) => {
+  const run = async ([name, check], sessions = 1, isolated = true) => {
     const gpu = vulkan.includes(check)
     const start = performance.now()
     const env = { ...process.env }
     workerThreads(cpuBudget, sessions, env)
     let browser
+    let passed = false
     try {
       browser = await launch({ channel: 'chrome', headless: true, env, ...(gpu && hardware) })
       if (gpu) {
@@ -51,17 +55,26 @@ export async function runParts({ alone = {}, sideBySide = {}, vulkan = [] }, lau
         console.log(name, renderer)
       }
       await check(browser)
-      console.log(`Passed “${name}” in ${Math.round((performance.now() - start) / 1000)} s`)
+      passed = true
     } catch (error) {
       fail(name, error)
     } finally {
-      if (browser) await browser.close().catch(error => fail(name, error))
+      if (browser) await browser.close().catch(error => {
+        passed = false
+        fail(name, error)
+      })
+      const end = performance.now()
+      if (report) timings.push({ name, isolated, startMs: start - origin, endMs: end - origin, passed })
+      if (passed) console.log(`Passed “${name}” in ${Math.round((end - start) / 1000)} s`)
     }
   }
   for (const part of Object.entries(alone)) await run(part)
   await Promise.all(Array.from({ length: lanes }, async () => {
-    while (queue.length) await run(queue.shift(), lanes)
+    while (queue.length) await run(queue.shift(), lanes, false)
   }))
   process.off('unhandledRejection', leftBehind)
+  if (report) console.log('Browser timings', JSON.stringify({
+    requested: Number(process.env.CASCADE_BROWSER_WORKERS ?? 4), workers: lanes, cpuBudget, timings, failed,
+  }))
   if (failed.length) throw new Error(`Failed: ${failed.join(', ')}`)
 }

@@ -2,6 +2,7 @@ import { checkSidechain } from './sidechain-controls.mjs'
 import { designerWorker } from '../build/designer-worker.mjs'
 // Component tests run separately from shader compilation so every setting
 // branch can be exercised quickly, including devices with no WebGPU support.
+import { fileURLToPath } from 'node:url'
 import { strict as assert } from 'node:assert'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { build } from 'esbuild'
@@ -15,6 +16,12 @@ import { checkParameterHints } from './parameter-hints.mjs'
 import { litStyles } from '../build/styles.mjs'
 import { inGroups, runParts } from './side-by-side.mjs'
 import { explorerRows } from './explorer-rows.mjs'
+
+const preflight = process.argv.includes('--release-preflight')
+if (preflight) {
+  assert.equal(process.argv[1], fileURLToPath(import.meta.url), 'Diagnostics require a standalone invocation')
+  assert.deepEqual(process.argv.slice(2), ['--release-preflight'])
+}
 
 const { outputFiles } = await build({
   define: await designerWorker(),
@@ -2151,7 +2158,12 @@ const equations = bench(async (page) => {
 })
 
 const measuring = process.argv.some((flag) => ['--color-performance', '--ui-performance'].includes(flag))
-if (process.argv.includes('--sidechain')) {
+if (preflight) {
+  const { others } = await (await import('./sharing-window.mjs')).sharingChecks()
+  // Keep this path separate from the complete source and package checks.
+  await runParts({ alone: { 'Explorer folders': others['Explorer folders'], macros, forest } })
+  result = { preflight: true }
+} else if (process.argv.includes('--sidechain')) {
   await runParts({alone:{sensor:bench(async (page,browser) =>
     (await import('./sensor-device.mjs')).checkSensor(page,browser,outputFiles[0].text))}})
   result = { sidechain:true }
