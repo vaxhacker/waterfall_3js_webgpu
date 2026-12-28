@@ -252,3 +252,95 @@ test('a rear paw trails the heel in early recovery and opens before landing', ()
   assert.ok(m.toeAt(leg(.95), 1).x > leg(.95).foot.x)
   close(leg(0).roll, 0)
 })
+
+test('rest and ledge studies do not walk, and tucked hocks clear the floor', () => {
+  for (const action of ['Fold', 'Reach']) {
+    const start = m.catPose(0, action)
+    for (let i = 1; i < 60; ++i) {
+      const cat = m.catPose(i / 10, action)
+      close(cat.travel, 0)
+      for (const [j, l] of cat.legs.entries()) {
+        if (l.planted) close(distance(l.foot, start.legs[j].foot), 0)
+        assert.ok(l.joint.y > 0 && l.ankle.y > 0)
+      }
+      for (const p of cat.tail) assert.ok(p.y >= .9499)
+    }
+    if (action === 'Fold') {
+      assert.ok(start.legs.every(l => l.planted && l.ankle.y < 3.5))
+      assert.ok(start.head.y < start.rib.y)
+      assert.ok(start.legs[0].joint.x > start.hip.x)
+    } else {
+      assert.ok(start.legs[1].planted && !start.legs[3].planted)
+      assert.ok(start.legs.filter(l => l.front).every(l => l.foot.x > l.socket.x))
+    }
+  }
+})
+
+test('toe arc leads in the middle and spreads on contact, with narrower rear paws', () => {
+  const [rear, fore] = m.catPose(0, 'Stand').legs
+  const width = leg => distance(m.toeAt(leg, 0), m.toeAt(leg, 3))
+  for (const leg of [fore, rear]) {
+    assert.ok(m.toeAt(leg, 1).x > m.toeAt(leg, 0).x + .4)
+    assert.ok(m.toeAt(leg, 2).x > m.toeAt(leg, 3).x + .4)
+    assert.ok(width(leg) > width({ ...leg, load: 0, lift: 1 }))
+    const p = m.pawPoint({ ...leg, roll: Math.PI / 2 }, 1, 0)
+    close(p.y, leg.foot.y - 1)
+  }
+  assert.ok(width(fore) > width(rear))
+})
+
+test('macro camera targets cover the selected geometry', () => {
+  for (const name of ['Hind paw', 'Sole', 'Fur', 'Whiskers']) {
+    assert.ok(m.targets.includes(name))
+    const plate = new m.Plate(240, 150)
+    const study = { view: 'Coat', coat: m.coats[4], time: .2, wind: .3, length: .9, wet: 0,
+      light: .7, claws: 0, close: 0, gaze: 0, eyes: m.eyeColors.Hazel }
+    const cat = m.catPose(.2, 'Walk')
+    const view = { ...m.home, target: name, yaw: name === 'Whiskers' ? 68 : 0, pitch: name === 'Sole' ? -84 : 0 }
+    m.drawCat(plate, cat, study, view)
+    plate.isolate()
+    assert.ok(plate.pixels.filter((v, i) => i % 4 === 3 && v).length > 1000, name)
+    if (name === 'Whiskers') {
+      const segmentLog = time => {
+        const sample = new m.Plate(240, 150)
+        const strokes = []
+        const dot = sample.dot.bind(sample)
+        sample.dot = (x, y, z, c, coverage) => {
+          if (sample.headFrame && coverage > 0 && coverage < 1) strokes.push([x, y, coverage])
+          dot(x, y, z, c, coverage)
+        }
+        m.drawCat(sample, cat, { ...study, time, length: 0 }, view)
+        return strokes
+      }
+      const still = segmentLog(.2)
+      assert.ok(still.length > 40)
+      assert.deepEqual(still, segmentLog(.2))
+      assert.notDeepEqual(still, segmentLog(.85))
+    }
+  }
+})
+
+test('a subpixel whisker retains coverage on a transparent comparison plate', () => {
+  const plate = new m.Plate(12, 8, true)
+  plate.begin(m.point(0, 0), 0, 0, 1)
+  plate.dot(5, 3, 20, 0xffffff, .2)
+  plate.dot(6, 3, 20, 0x070809)
+  plate.dot(6, 3, 19, 0xffffff, .6)
+  plate.isolate()
+  const rgba = x => [...plate.pixels.slice(4 * (36 + x), 4 * (37 + x))]
+  assert.deepEqual(rgba(5), [255, 255, 255, 51])
+  assert.deepEqual(rgba(6), [7, 8, 9, 255])
+  assert.equal(plate.pixels[3], 0)
+})
+
+test('sole focus follows the plantar normal through swing and stance', () => {
+  for (const time of [0, .154, .47, .64]) {
+    const cat = m.catPose(time, 'Walk')
+    const plate = new m.Plate(120, 90)
+    m.drawCat(plate, cat, { view: 'Clay', coat: m.coats[4], time, wind: 0, length: 0,
+      wet: 0, light: .8, claws: 0, close: 0, gaze: 0, eyes: m.eyeColors.Hazel },
+      { ...m.home, yaw: 90, pitch: -84, target: 'Sole' })
+    const roll = cat.legs[1].roll
+    assert.ok(plate.facing(m.point(-Math.sin(roll), -Math.cos(roll))) > .99)
+  }
+})

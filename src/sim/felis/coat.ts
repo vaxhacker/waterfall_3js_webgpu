@@ -93,10 +93,32 @@ export function pigment(c: Coat, { x, y, z }: Point) {
         clamp((sin(x * 2.41 + .4 * mask + sin(y + z)) + cos(1.74 * y + mask + sin(1.36 * x)) - .71 + .39 * fleck) * 1.9))
       : tint(tint(0xdf8741, 0x884221, stripe), ink, clamp(.5 + 2 * (mask + sin(x * .3 + y * .56 + seed))))
   }
-  if (pattern === 'Point') color = tint(tint(base, 0xffedce, .78), ink,
-    clamp(Math.max((x - 21) * .23, (7 - y) * .21, (-15 - x) * .18, (y - 28) * .48)))
+  // A tipped mantle follows the spine, breaking into softer locks at
+  // the shoulder and framing the pale throat. Keep roots warm in shadow.
+  const lock = mottle(.43 * x + .26 * y + seed, .71 * y - .33 * z)
+  if (pattern === 'Solid' && c.tone === 'Silver') {
+    const chest = clamp(.27 * (x - 9) + .19 * (22 - y) - .12 * z + .19 * lock)
+    const mantle = clamp((y - 14.7) * .112 + .17 * lock + .051 * mask)
+    const tips = tail ? .65 + .17 * lock : face ? .23 + .18 * lock : .34 + .61 * mantle
+    color = tint(tint(0xb8aba0, 0x393337, tips), 0xf9e6cb, chest * (face ? .11 : .94) * clamp((y - 4) * .15))
+  }
+  if (pattern === 'Point') {
+    const haze = clamp((y - 19) * .068 - .017 * x + .18 * lock)
+    const silk = tint(tint(base, c.tone === 'Seal' ? 0xe4ded3 : 0xffedce, .83), base, haze * .35)
+    const points = max((x - 21) * .23, (7 - y) * .21, tail ? 1 : 0, face ? (y - 28) * .48 : 0)
+    color = tint(silk, ink, clamp(points + .08 * lock))
+  }
+  // Nested, body-space agouti variation below the larger bars and rosettes.
+  const down = mottle(.17 * x + seed, .23 * y + .13 * z)
+  color = shade(color, 1 + .094 * down + .083 * lock)
   if (pattern !== 'Mackerel') color = shade(color, 1 + .13 * fleck + .023 * mask)
   const white = shade(0xf3eadc, 1 + .068 * fleck)
+  // A high-white piebald keeps colour at the tail and above the ears.
+  if (marking === 'Piebald' && c.tone === 'Ivory' && pattern === 'Solid') {
+    const cap = clamp((y - 26.6 + .37 * mask + .43 * lock) * 1.64) * clamp((x - 17.8) * .91)
+    const charcoal = shade(0x3d3535, 1 + .12 * down + .23 * lock + .19 * fleck)
+    return tint(white, charcoal, tail ? 1 : cap)
+  }
   if (marking === 'Piebald' && !tail && mask + .9 * sin(.3 * x - .5 * z) > .12) return white
   if (marking !== 'Plain' && y < 3.8 + .9 * mask + .4 * sin(seed + z)) return white
   if ((marking === 'Bib' || marking === 'Piebald') && !tail && ((y > 12 && y < 14.5 + mask) ||

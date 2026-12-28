@@ -1,7 +1,9 @@
 import { clamp, shade, tint } from '../../sim/felis/coat'
-import { between, point, shift, sides, type Point } from '../../sim/felis/pose'
+import { guide } from '../../sim/felis/fibre'
+import { between, earTip, headPoint, point, shift, sides, type Point } from '../../sim/felis/pose'
 import type { Vertex } from './plate'
 import { Skin, unit, type SkinPoint } from './skin'
+import { drawWhisker } from './whisker'
 
 const { sin, cos, hypot, max, abs, exp, PI, sqrt, floor, imul } = Math
 const gauss = (v: number) => exp(-v * v)
@@ -173,9 +175,33 @@ function muzzleNormal(y: number, z: number) {
   return unit(.072, muzzle(y - .036, z) - muzzle(y + .036, z), muzzle(y, z - .036) - muzzle(y, z + .036))
 }
 
+// Lateral offset, height, arc length, initial elevation and change of
+// elevation in radians. The four pad rows step inward towards the lip.
+const padWhiskers = [
+  [1.32, -1.32, 5.36, .23, -.27], [1.64, -1.26, 6.68, .09, -.39], [1.97, -1.29, 6.14, -.06, .24],
+  [1.07, -1.59, 6.89, .08, -.47], [1.45, -1.52, 7.31, -.05, -.26], [1.85, -1.55, 6.41, .02, -.64],
+  [.91, -1.83, 5.37, -.22, -.57], [1.28, -1.78, 6.59, -.08, -.74], [1.68, -1.83, 6.88, -.27, -.13],
+  [.72, -2.03, 3.05, -.63, -.37], [1.09, -2.07, 5.04, -.44, -.77], [1.48, -2.12, 5.96, -.26, -.58],
+] as const
+const browWhiskers = [
+  [1.32, 1.57, 3.71, 1.53, -.23], [1.48, 1.65, 4.13, 1.32, -.64],
+  [1.63, 1.54, 3.67, 1.04, -.84], [1.81, 1.59, 2.56, .78, -.89],
+] as const
+
+function follicles(side: number) {
+  return [...padWhiskers, ...browWhiskers].map(([offset, height, length, tilt, bend], i) => {
+    const z = side * (offset + .043 * grain(i, 2 * side)), y = height + .03 * grain(i, 3 * side)
+    return { z, y, x: muzzle(y, z), brow: i >= padWhiskers.length,
+      length: length * (1 + .083 * grain(i, 5 * side)), tilt: tilt + .067 * grain(i, 7 * side),
+      bend: bend + .12 * grain(i, 11 * side) }
+  })
+}
+const rightFan = follicles(1), leftFan = follicles(-1)
+
 function faceColor(s: Skin, x: number, y: number, z: number) {
   const coat = s.study.coat
-  const side = abs(z), tabby = coat.pattern === 'Mackerel' || coat.pattern === 'Marble' || coat.pattern === 'Spotted'
+  const silver = coat.tone === 'Silver' && coat.pattern === 'Solid'
+  const side = abs(z), tabby = silver || coat.pattern === 'Mackerel' || coat.pattern === 'Marble' || coat.pattern === 'Spotted'
   const pale = coat.marking === 'Bib' || coat.marking === 'Piebald'
   const cream = 0xfff1d9
   const local = s.color(point(21 + x, 25 + y, z))
@@ -202,7 +228,28 @@ function faceColor(s: Skin, x: number, y: number, z: number) {
   const bib = pale ? .8 * clamp((-y - 2.03) * 1.37) : 0
   const light = clamp((tabby ? .62 : .19) * mask + max(milk * (pale ? .99 : tabby ? .87 : .45), bib))
   const front = clamp((x - .84) * .7)
-  c = tint(c, cream, light * front)
+  if (coat.pattern === 'Point') {
+    const hood = clamp((2.1 - orbit + .18 * jitter) * .92 + gauss(z / 1.29) * .72)
+    const ridge = gauss((side - 1.94 + jitter) / .86) * gauss((y - 1.72) / .67)
+    const brow = gauss((y - 2.3 + .23 * side) / .48) * clamp((side - 1.13) * .92)
+    c = tint(c, 0x16141a, clamp(hood * front + .57 * brow))
+    c = tint(c, 0xb6a694, .33 * ridge)
+    c = tint(c, cream, .09 * light * front)
+  } else c = tint(c, cream, light * front)
+  // Pigment at each root belongs to the pad and its overlying fur.
+  if (x > 3 && y < -.95 && y > -2.43 && side < 2.43 && s.study.view === 'Coat') {
+    let spot = 0
+    for (const root of z > 0 ? rightFan : leftFan) {
+      if (abs(y - root.y) > .29) continue
+      const d = z - root.z
+      spot = max(spot, gauss(d / .147) * gauss((y - root.y - .1 * d * Math.sign(z)) / .093))
+    }
+    c = tint(c, coat.ink, spot * (tabby ? .76 : .43))
+  }
+  if (silver) {
+    const mantle = clamp((z + 1.3) * .21 + (1.98 - x) * .106)
+    c = tint(c, coat.ink, mantle * .69)
+  }
   const mouth = gauss((y + 2.29 + .14 * side) / .13) * gauss(z / 1.25)
   const tear = gauss((side - .98 + jitter) / .21) * gauss((y + .55) / .46)
   const accent = clamp(.51 * liner + .52 * tear + .66 * mouth)
@@ -233,7 +280,7 @@ function face(s: Skin, head: Point) {
       const brow = clamp((y - .26) * 1.6)
       const bridge = gauss(z / .88) * clamp(y + 1.43)
       const jaw = clamp(-y - 1.6)
-      const hair = .155 + .29 * ruff + .096 * brow - .055 * bridge
+      const hair = .155 + (.29 + .23 * clamp(s.study.length - 1)) * ruff + .096 * brow - .055 * bridge
       const comb = point(-.48, -.4 + 1.31 * brow + 1.35 * bridge - .56 * jaw + .19 * sin(z * 3),
         z * (.78 - .49 * jaw - .38 * brow))
       s.patch(last[i]!, row[i]!, row[k]!, last[k]!, comb, hair)
@@ -245,7 +292,7 @@ function face(s: Skin, head: Point) {
 function ear(s: Skin, h: Point, side: number) {
   // Fold the pinna along both margins, leaving a concave pink interior.
   const rows = 32, cols = 48
-  const flick = .24 * sin(2.36 * s.study.time + side)
+  const tip = earTip(s.plate.headFrame!, side)
   const local = (v: number, a: number) => {
     // Embed the root under the temples, then open the cup outwards. The
     // rotation leaves the moving ear tip on the same skull landmark.
@@ -254,9 +301,9 @@ function ear(s: Skin, h: Point, side: number) {
     const cup = max(0, cos(a))
     const fold = .49 * cup * gauss((v - .31 - .09 * sin(a * 3)) / .081)
     const depth = 1.34 * cos(a) - 1.27 * cup ** 4 + fold
-    const x = -.62 - .39 * v + v * flick + taper * (.9 * depth - .81 * sin(a))
-    const z = 2.79 + 1.74 * v + taper * (.435 * depth + 1.67 * sin(a))
-    return shift(h, x, 1.49 + 4.95 * v - .39 * root + .18 * taper * sin(a), side * z)
+    const x = -.62 + (.62 + tip.x) * v + taper * (.9 * depth - .81 * sin(a))
+    const z = 2.79 + (abs(tip.z) - 2.79) * v + taper * (.435 * depth + 1.67 * sin(a))
+    return shift(h, x, 1.49 + (tip.y - 1.49) * v - .39 * root + .18 * taper * sin(a), side * z)
   }
   let last: SkinPoint[] = []
   for (let j = 0; j <= rows; ++j) {
@@ -269,8 +316,12 @@ function ear(s: Skin, h: Point, side: number) {
       const valley = gauss((v - .338 - .092 * sin(a * 3)) / .085)
       const skin = .04 + .8 * v + .28 * abs(sin(a)) - .24 * valley + .071 * noise(sin(a) * 10, v * 18)
       const rose = tint(0x672625, 0xffccad, clamp(skin))
-      const edge = tint(s.study.coat.base, 0xffedd5, .47 * gauss((cos(a) - .44) * 7))
-      const color = tint(edge, rose, front)
+      const earCoat = s.study.coat.tone === 'Ivory' && s.study.coat.marking === 'Piebald'
+        ? s.color(point(20, 27.8 + v, side * 3.5)) : s.study.coat.base
+      const edge = tint(earCoat, 0xffedd5, .47 * gauss((cos(a) - .44) * 7))
+      const pointed = s.study.coat.pattern === 'Point'
+      const silver = s.study.coat.tone === 'Silver' && s.study.coat.pattern === 'Solid'
+      const color = pointed || silver ? tint(s.study.coat.ink, rose, .23 * front) : tint(edge, rose, front)
       const vertex = s.plate.project(p)
       vertex.c = s.light(color, n, vertex)
       row.push({ p, n, color: vertex.c, v: vertex })
@@ -300,35 +351,59 @@ function ear(s: Skin, h: Point, side: number) {
   }
 }
 
-function feelers(s: Skin, head: Point, side: number) {
+function whiskers(s: Skin, head: Point, side: number) {
   const { study, plate } = s
-  for (let i = 0; i < 16; ++i) {
-    const brow = i >= 12, row = i % 4, col = Math.floor(i / 4)
-    const z = brow ? 1.29 + .31 * row : 1.09 + col * .364 + .098 * sin(i * 2.3)
-    const y = brow ? 1.68 + .12 * row : -1.38 - row * .211 - .08 * col + .047 * sin(i * 4)
-    const root = shift(head, muzzle(y, z) + .021, y, side * z)
-    if (!brow) s.oval(root, .027, .049, .086, tint(study.coat.ink, 0xe3c197, .55), 0, 8)
-    const length = (brow ? 2.83 : 6.32) - .24 * row + 1.15 * grain(i, 5 * side)
-    const opacity = (brow ? .31 : .46) * (.45 + .55 * study.light) * (.62 + .38 * clamp(plate.scale / 26))
-    const flick = sin(study.time * 2.4 + .14 * i) * .12
-    let last = plate.project(root)
-    for (let j = 1; j <= 14; ++j) {
-      const u = j / 14, t = u * length
-      const p = shift(root, t * (brow ? .34 : .43 - col * .2 + flick - .52 * u - study.wind * u * .22),
-        t * (brow ? .89 - u * .24 : .137 - row * .111 - u * (.227 + .101 * cos(i)) + .073 * grain(i, side)),
-        side * t * (brow ? .27 + row * .18 : .91))
-      const v = plate.project(p)
-      plate.line(last, v, i % 5 ? 0xfff4dc : 0x806d5a, opacity * (1 - .84 * u), max(1, plate.scale * .017 * (1 - u)))
-      last = v
+  const cat = plate.headFrame, fan = side > 0 ? rightFan : leftFan
+  const sniff = clamp(cat?.lower ?? 0)
+  const attentive = cat?.action === 'Stalk' || cat?.action === 'Reach'
+  const resting = cat?.action === 'Fold'
+  const reach = (attentive ? .27 : resting ? -.06 : .04) + .21 * sniff + .08 * side * study.gaze
+  const twitch = .046 * sin(2.9 * study.time + .31 * side) + .023 * sin(6.1 * study.time + side)
+  for (const [i, { x, y, z, length, tilt, bend, brow }] of fan.entries()) {
+    const wind = guide(study.time, x, z, length, study.wet, study.wind)
+    const advance = brow ? .03 * study.close : reach + twitch * (y > -1.7 ? 1 : .56)
+    const rise = tilt + (brow ? 0 : resting ? -.14 : .055 * sniff)
+    const forward = (brow ? .43 : 1.13 - .5 * abs(z)) + .088 * grain(i, 13 * side)
+    const sweep = (brow ? .51 : .75) + .19 * grain(i, 17 * side)
+    const steps = Math.min(48, max(12, Math.ceil(sqrt(length * plate.scale) * 1.58)))
+    const step = length / steps
+    let p = shift(head, x - .022, y, z)
+    let clearance = cat ? (headPoint(cat, p).y - .04) / cat.skull : Infinity
+    const points = [p]
+    // Integrate a rotating unit tangent. Protraction changes the angle
+    // at the pad, while wind and water bend the more flexible outer shaft.
+    for (let j = 0; j < steps; ++j) {
+      const u = (j + .5) / steps
+      const a = forward + advance - sweep * u - .38 * wind * u * u
+      const b = rise + bend * u * (.76 + .24 * u) - .19 * study.wet * u * u
+      let dx = sin(a), dy = cos(a) * sin(b), dz = side * cos(a) * cos(b)
+      // A lowered muzzle can brush the ground. Redirect the descending
+      // tangent along the floor, preserving length in the tilted head frame.
+      if (cat && clearance < length + 1) {
+        const { nodCos, nodSin } = cat
+        const down = dx * nodSin - dy * nodCos
+        const limit = clamp(clearance)
+        if (down > limit) {
+          const scale = sqrt((1 - limit * limit) / max(1e-8, 1 - down * down))
+          const along = (dx * nodCos + dy * nodSin) * scale
+          dx = along * nodCos + limit * nodSin
+          dy = along * nodSin - limit * nodCos
+          dz *= scale
+        }
+        clearance -= Math.min(limit, down) * step
+      }
+      p = shift(p, dx * step, dy * step, dz * step)
+      points.push(p)
     }
+    drawWhisker(s, points, side, i, brow)
   }
 }
 
 // The leathery nose sits flush against the bridge. The wings curl over
 // each nostril and the central groove continues into the upper lip.
 function nose(s: Skin, head: Point) {
-  const dark = s.study.coat.tone === 'Smoke' || s.study.coat.pattern === 'Point'
-  const rose = dark ? 0x504042 : 0xe98773
+  const dark = s.study.coat.tone === 'Smoke' || s.study.coat.tone === 'Silver' || s.study.coat.pattern === 'Point'
+  const rose = s.study.coat.pattern === 'Point' ? 0x221f23 : dark ? 0x443639 : 0xe98773
   const rows = s.plate.scale > 20 ? 30 : 14, cols = rows * 2
   let last: SkinPoint[] = []
   for (let j = 0; j <= rows; ++j) {
@@ -347,7 +422,7 @@ function nose(s: Skin, head: Point) {
       const p = shift(head, x, h, z), v = s.plate.project(p)
       const n = unit(cos(a), (t - .54) * 1.84, sin(a) * .73)
       const sheen = gauss((t - .72) / .113) * gauss((z - .14) / .46)
-      const base = tint(rose, 0xffdfca, .21 * sheen)
+      const base = tint(rose, 0xffdfca, (dark ? .086 : .21) * sheen)
       const color = tint(base, 0x210f11, clamp(hollow * 1.78 + .58 * groove))
       v.c = shade(s.light(color, n, v), 1 + .088 * grain(i, j))
       row.push({ p, n, v, color: v.c })
@@ -363,7 +438,7 @@ export function portrait(s: Skin, h: Point) {
   for (const side of sides) {
     ear(s, h, side)
     eye(s, h, side)
-    if (s.study.view === 'Coat' || s.wire) feelers(s, h, side)
+    if (s.study.view === 'Coat' || s.wire) whiskers(s, h, side)
     let last = onFace(-2.26, 0)
     for (let i = 1; i <= 15; ++i) {
       const t = i / 15, next = onFace(-2.26 - .215 * sin(t * PI * .73), side * t * 1.35)

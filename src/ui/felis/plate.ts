@@ -18,7 +18,7 @@ export class Plate {
   private sy = 0
   private cp = 1
   private sp = 0
-  constructor(width: number, height: number) {
+  constructor(width: number, height: number, private readonly transparent = false) {
     this.width = width
     this.height = height
     this.depth = new Float32Array(width * height)
@@ -38,7 +38,7 @@ export class Plate {
         this.pixels[k++] = bg >> 16
         this.pixels[k++] = (bg >> 8) & 255
         this.pixels[k++] = bg & 255
-        this.pixels[k++] = 255
+        this.pixels[k++] = this.transparent ? 0 : 255
       }
     }
   }
@@ -59,7 +59,15 @@ export class Plate {
     const i = y * this.width + x
     if (z < this.depth[i]! - .03) return
     if (coverage > .32) this.depth[i] = z
-    const k = i * 4, p = this.pixels, s = 1 - coverage
+    const k = i * 4, p = this.pixels
+    // Keep subpixel hair coverage when the photo viewer composites the
+    // subject over a new background. Depth alone cuts off translucent tips.
+    if (this.transparent) {
+      const alpha = coverage + (1 - coverage) * p[k + 3]! / 255
+      p[k + 3] = alpha * 255
+      coverage /= alpha
+    }
+    const s = 1 - coverage
     p[k] = (c >> 16) * coverage + p[k]! * s
     p[k + 1] = ((c >> 8) & 255) * coverage + p[k + 1]! * s
     p[k + 2] = (c & 255) * coverage + p[k + 2]! * s
@@ -105,11 +113,12 @@ export class Plate {
       const k = i * 4
       p[k] = (a.c >> 16) * u + (b.c >> 16) * v + (c.c >> 16) * w
       p[k + 1] = ((a.c >> 8) & 255) * u + ((b.c >> 8) & 255) * v + ((c.c >> 8) & 255) * w
+      if (this.transparent) p[k + 3] = 255
       p[k + 2] = (a.c & 255) * u + (b.c & 255) * v + (c.c & 255) * w
     }
   }
   shadow(center: Point, length: number, breadth: number, amount: number) {
-    if (this.sp < .025) return
+    if (this.transparent || this.sp < .025) return
     const o = this.project(center)
     const w = length * this.scale, h = breadth * this.sp * this.scale
     for (let y = max(0, ceil(o.y - h)); y <= min(this.height - 1, o.y + h); ++y)
@@ -143,8 +152,12 @@ export class Plate {
       }
     }
   }
+  // Geometry measurements use the original depth criterion even on a
+  // transparent plate. Accumulated low-opacity strands can change alpha.
+  hasSurface(i: number) { return this.depth[i]! >= -90000 }
   // Separate the subject from the matte and ground shadows for registration.
   isolate() {
+    if (this.transparent) return
     for (let i = 0; i < this.depth.length; i++) {
       if (this.depth[i]! < -90000) this.pixels[4 * i + 3] = 0
     }

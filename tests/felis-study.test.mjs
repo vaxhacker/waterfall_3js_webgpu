@@ -113,3 +113,24 @@ test('an oblique fit recovers a measured tail while respecting support contacts'
   assert.ok(m.length(m.registered(fitted).tailTip, marks.tailTip) < 2)
   assert.ok(fitted.rms < m.search(row, true).rms)
 })
+
+test('a labeled rest or ledge reach survives the solver as a separate posture', () => {
+  for (const posture of ['Fold', 'Reach']) {
+    const source = { ...pose, action: posture, phase: 0 }
+    const marks = m.registered(source)
+    const row = {
+      id: 'rest',
+      group: 'Crouch',
+      posture,
+      flip: 1,
+      marks,
+      inferred: [],
+      direction: [24, 52, 9],
+      viewHint: [24, 36, 4],
+    }
+    const fit = m.search(row)
+    assert.equal(fit.action, posture)
+    assert.ok(m.length(m.registered(fit).farEar, marks.farEar) < 5)
+    assert.equal(m.pose(fit).travel, 0)
+  }
+})

@@ -9,8 +9,8 @@ Open Geometry.html from the local review folder. The first frame is the low oran
 | Nine studio profiles | 9 | 1,369 | 289 hand-marked positions plus 120 sampled edge points per profile |
 | Muybridge plate 716, top row | 6 | 204 | One partial stride, 34 marks per exposure |
 | Flexed skull mount | 1 | 30 | Bony endpoints and skull angle, no motion inference |
-| AP-10K domestic cat records | 349 | 3,562 | Original landmarks on 320 images plus 277 additional visual marks on 19 subjects |
-| Total | 365 | 5,165 | 331 distinct source files |
+| AP-10K domestic cat records | 349 | 3,701 | Original landmarks on 320 images plus 416 additional visual marks on 19 subjects |
+| Total | 365 | 5,304 | 331 distinct source files |
 
 The six exposures share one scan. Each AP-10K instance has its own identifier, such as 40625-2. On a multi-cat photograph the descriptive label belongs to the main animal and can differ from the marked individual. A person reviewing a sheet classified four images as possible steps, one uncertain. A still alone does not establish the phase, speed or supporting side. The much earlier brightness study of 2,366 images is a separate experiment.
 
@@ -32,21 +32,46 @@ Curves through visible guides supply the projected tail. The inverse camera tran
 
 The search gives extra weight to reliable features and penalizes extreme adjustments. The reported RMS uses a separate consistent weighting rule. Estimated points have weight 0.34, nose and foot endpoints have a 1.65 multiplier, and tail midpoint and tip have a 0.16 multiplier. Edge samples and custom pins are excluded. The fixed-neck control uses the standard build with neutral neck drop, pitch trim and tail carriage. These are in-sample residuals. Added controls and annotations can reduce them without improving generalization. The photo set is small, and a single perspective cannot determine joint depth.
 
-This run evaluated 237,514 candidates on 35 fitted records, counting the individual stills and excluding the shared sequence search. Below, “previous” refers to 9f0cce64b. The final column is the median distance from each of 120 independently sampled photograph edges to the closest opaque model edge in that view.
+## Detail review 05
+
+Open Details.html in the local folder. Use the buttons above each row to compare matching crops. Drag to pan the photograph and both renders together. The 2880 × 1904 comparison renders use the same 1024 × 768 source coordinates as the photographs. The Geometry viewer doubles the plate dimensions at 2× zoom. For individual hairs, open Fur or Whiskers in the live model.
+
+For these two rows the error calculation keeps the original marks and their weights. The current solve includes the extra annotations. A new landmark at each far ear and three far foreleg marks on 30 bring the total to five new anatomical marks. The two new sets of hand-marked edge samples are independent of the landmark solve. The edge columns use the median nearest silhouette gap at the larger plate size. The regular contours table uses the standard 1240 × 820 render.
+
+| Photograph | Fixed landmarks | Weighted RMS in px | RMS excluding inferred joints in px | Edge samples | Median edge gap in px |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 30 · Silver | 32 | 33.71 → 29.32 | 25.57 → 18.49 | 68 | 8.96 → 6.05 |
+| 31 · Cream with dark points | 20 | 72.21 → 62.51 | 57.21 → 37.12 | 66 | 26.29 → 20.56 |
+
+- **30** uses Reach. The front feet overlap, with the far foot hovering over the ledge. The dark mantle, crown marks and chest feathering distinguish this cat from the pale kitten in 29. The near elbow is still high, the chest is too dark and the rear knees are uncertain under the coat.
+- **31** uses Fold. The ankle chains rotate down toward the ground, the neck turns across the body and the ears separate asymmetrically. The large inferred knee mismatch remains in the score. Compare the shoulder and the gap between the hocks and brisket. The dark tail exits the image. Its off-screen path is estimated.
+- **20** now uses Fold with a tail wrapping toward the observer. The original weighted RMS changed from 28.97 to 25.20 px. Fold increased the error on 24 and 32, which retain their prior actions. The reclining kitten in 32 still needs its own pose.
+
+In the local package, detail/30.csv and detail/31.csv retain the raw projected positions. A blank previous far-ear value means the old version had no landmark there. The revised measurements in runs.csv include the added anatomical points. An edge sample can match a nearby whisker or a different body part. These are in-sample comparisons.
+
+### Paws, coat and whiskers
+
+Paws.html pairs 50 separate source photographs with representative views from the new model. Six Wikimedia images and five other close-ups show claws, pads and fur margins. The other 39 crops use different AP-10K photographs selected from a contact-sheet review. Inspect the original at full size before judging each projection. The same rendered angle appears against several photographs. These are visual comparisons only. Source records and individual observations are in paws/sources.json. Research images stay outside the app and the repository.
+
+The contact study informed the central toe lead, outer digit setback, spread under load, fur fringes, scalloped heel and paired pad edges. A residual ridge at the knuckles and the grip around an object still need work. The live study has no force-based grasp. The two whisker passes cover root positions and curved motion, then taper and light response as the viewing angle changes. Their lengths and stiffness are estimates. Wind and moisture act through procedural guides. The hair model does not resolve individual hair collisions.
+
+### Profile comparison
+
+The current run evaluated 201,472 candidates on 35 fitted records, excluding the shared sequence search. Previous refers to 53fff563c. Each profile has 120 outline samples.
 
 | Profile | Previous RMS in px | Revised RMS in px | Revised RMS as % of nose to tail root | Median outline gap in px, previous → revised |
 | --- | ---: | ---: | ---: | ---: |
-| Low reach | 17.05 | 9.51 | 3.07 | 3.94 → 2.34 |
-| High tail | 26.41 | 9.84 | 2.84 | 7.29 → 3.00 |
-| Long step | 20.45 | 13.02 | 3.01 | 5.44 → 3.02 |
-| Level gaze | 18.76 | 8.79 | 2.35 | 7.39 → 3.55 |
-| Outstretched paw | 47.74 | 19.57 | 2.46 | 19.35 → 6.57 |
-| Vertical tail | 36.56 | 13.10 | 2.73 | 10.42 → 4.14 |
-| Raised muzzle | 46.35 | 19.18 | 2.62 | 14.17 → 7.70 |
-| Coming forward | 35.27 | 14.73 | 4.00 | 15.82 → 6.09 |
-| Folded wrist | 29.60 | 13.70 | 2.38 | 13.09 → 6.09 |
+| Low reach | 9.51 | 9.50 | 3.07 | 2.34 → 2.23 |
+| High tail | 9.84 | 9.84 | 2.84 | 3.00 → 3.50 |
+| Long step | 13.02 | 13.02 | 3.01 | 3.02 → 3.09 |
+| Level gaze | 8.79 | 8.80 | 2.35 | 3.55 → 3.80 |
+| Outstretched paw | 19.57 | 19.59 | 2.46 | 6.57 → 6.56 |
+| Vertical tail | 13.10 | 13.10 | 2.73 | 4.14 → 3.81 |
+| Raised muzzle | 19.18 | 19.22 | 2.63 | 7.70 → 7.99 |
+| Coming forward | 14.73 | 14.74 | 4.00 | 6.09 → 6.24 |
+| Folded wrist | 13.70 | 13.71 | 2.38 | 6.09 → 5.72 |
 
-The nine profiles went from 6.01% to 2.73% median normalized error. The normalized nose error went from 1.40% to 0.73%. Pooled median outline distance went from 9.21 to 4.06 source pixels. Resolution differs across the photos. The revised AP-10K fits have 9.90% median error. 9 of 19 reach or exceed 10%. Their point sets changed, so the new scores are not directly comparable with the old ones. The other 330 records remain available for measurement without an automatic fit.
+The nine profiles have median normalized landmark error of 2.73%. Pooled median outline distance went from 4.06 to 4.17 source pixels. Resolution differs across the photos. The 19 additional AP-10K fits have 9.39% median error. 8 of 19 reach or exceed 10%. The other 330 records remain available for measurement without an automatic fit.
 
 ## Movement review
 
@@ -54,25 +79,25 @@ Each of the six exposures shares the same posture controls, build, camera, magni
 
 | Height relative to near hind toe | Previous RMS in px | Revised RMS in px |
 | --- | ---: | ---: |
-| nose | 4.56 | 3.59 |
-| withers | 9.42 | 3.46 |
-| foreToe | 2.53 | 1.68 |
-| elbow | 23.38 | 17.88 |
-| farHindToe | 2.69 | 1.84 |
-| farHock | 8.98 | 5.53 |
+| nose | 3.59 | 3.58 |
+| withers | 3.46 | 3.46 |
+| foreToe | 1.68 | 1.68 |
+| elbow | 17.88 | 17.90 |
+| farHindToe | 1.84 | 1.84 |
+| farHock | 5.53 | 5.55 |
 
 Review Changes.html in the local package for all 35 comparisons. Inspect the head pitch, far hind paw and folded wrist at full size. The shared walk is only a fraction of a stride. Flexion of the elbow, exact toe contact, the long-haired silhouettes, kittens, foreshortened views and deep crouches remain difficult. A sweep of 16 additional lift variants selected a 0.48 cm pulse over the first 28% of rear-paw recovery. It reduced the height residual at the far hind toe from 2.98 to 1.84 pixels on the same six exposures. The audit samples 181 phases per fitted subject, checks rigid lengths, ankle orientation, held contacts and toe clearance and compares the restored link parameters with each fitted projection. The earlier motion-variants.csv compares the preceding 16 timing variants and is retained as a historical record.
 
 ## Reproducing the measurements
 
-The local study/input.json contains one array entry per subject. Each entry has an ID, display title, note, group, relative image path, source rectangle, original pixel marks, inferred keys and facing sign. The optional direction array gives the lower and upper face angles and the elevation limit. The optional support array names candidate contacts. The optional viewHint contains estimated body azimuth, face azimuth and camera elevation in degrees. It enables articulated refinement. The fields coat, light and groom select the appearance. Set fitAllowed to false for reference-only records. Keep the study directory next to the generated page.
+Optional posture annotations choose Fold or Reach. The foregroundTail flag gives the estimated tail depth a positive direction and tailExit permits an off-frame guide. The local study/input.json contains one array entry per subject. Each entry has an ID, display title, note, group, relative image path, source rectangle, original pixel marks, inferred keys and facing sign. The optional direction array gives the lower and upper face angles and the elevation limit. The optional support array names candidate contacts. The optional viewHint contains estimated body azimuth, face azimuth and camera elevation in degrees. It enables articulated refinement. The fields coat, light and groom select the appearance. Set fitAllowed to false for reference-only records. Keep the study directory next to the generated page.
 
     node tests/felis-study/run.mjs .cache/felis/study/input.json .cache/felis
     node tests/felis-study/audit.mjs .cache/felis/measurements.json
     node tests/felis-plates.mjs .cache/felis
     node --test --test-concurrency=1 tests/felis.test.mjs tests/felis-study.test.mjs tests/felis-panel.test.mjs
 
-The table generator emits 129,795 unique pairs, 1,008 joint angles, 1,080 contour errors and 204 sequence correspondences. The 16-variant comparison is archived separately. Unit coverage includes exact projected coordinates, reflection, angular degeneracy, the fixed sequence clock, ruler counts, ground contacts and neck rotation. No photograph is required to run the tests or build the simulator.
+The table generator emits 138,206 unique pairs, 1,008 joint angles, 1,214 contour errors and 204 sequence correspondences. The 16-variant comparison is archived separately. Unit coverage includes exact projected coordinates, reflection, angular degeneracy, the fixed sequence clock, ruler counts, ground contacts and neck rotation. No photograph is required to run the tests or build the simulator.
 
 ## Reference record
 

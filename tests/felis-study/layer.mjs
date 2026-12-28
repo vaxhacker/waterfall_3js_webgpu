@@ -5,8 +5,8 @@ import { coats } from '../../src/sim/felis/coat'
 import { eyeColors } from '../../src/ui/felis/portrait'
 import { pose } from './fit.mjs'
 
-export function layer(row, fit, view) {
-  const plate = new Plate(1240, 820),
+export function layer(row, fit, view, detail = 1) {
+  const plate = new Plate(1240 * detail, 820 * detail, true),
     cat = pose(fit)
   const camera = { ...home, yaw: fit.yaw, pitch: fit.tilt, zoom: 0.8 }
   const coat = coats[row.coat ?? 4]
@@ -16,7 +16,7 @@ export function layer(row, fit, view) {
     {
       view,
       coat,
-      eyes: eyeColors.Hazel,
+      eyes: coat.pattern === 'Point' ? eyeColors.Ice : eyeColors.Hazel,
       time: cat.time,
       length: row.groom ?? 0.88,
       light: row.light ?? 0.85,
@@ -48,9 +48,9 @@ export function layer(row, fit, view) {
 // One-way nearest outline. A whisker can be closer than the cheek and an
 // occlusion can hide the correct limb, so this never drives a joint target.
 export function nearestBoundary({ plate, origin, size }, marks, fit) {
-  const { width, height, pixels } = plate
+  const { width, height } = plate
   const outline = []
-  const solid = i => pixels[4 * i + 3] > 0
+  const solid = i => plate.hasSurface(i)
   for (let y = 1; y < height - 1; y++)
     for (let x = 1, i = y * width + 1; x < width - 1; x++, i++) {
       if (!solid(i) || (solid(i - 1) && solid(i + 1) && solid(i - width) && solid(i + width))) continue

@@ -29,6 +29,23 @@ export function unit(x: number, y: number, z: number) {
 function cross(a: Point, b: Point) {
   return unit(a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x)
 }
+function triangleArea(a: Point, b: Point, d: Point) {
+  const x = b.x - a.x, y = b.y - a.y, z = b.z - a.z
+  const u = d.x - a.x, v = d.y - a.y, w = d.z - a.z
+  return .5 * hypot(y * w - z * v, z * u - x * w, x * v - y * u)
+}
+// At high magnification a guard hair spans several samples. Keep its
+// centre line sharp and blend in the softer edges behind it.
+function shaftEdges(plate: Plate, a: Point, b: Point, color: number, opacity: number, width: number) {
+  const x = b.y - a.y, y = a.x - b.x
+  const spacing = 1 / max(.5, Math.sqrt(x * x + y * y))
+  for (let i = 1; i < (width + 1) * .5; ++i) {
+    const coverage = opacity * clamp((width + 1) * .5 - i) * .83
+    const dx = x * spacing * i, dy = y * spacing * i
+    plate.line(shift(a, dx, dy, -.06 * i), shift(b, dx, dy, -.06 * i), color, coverage)
+    plate.line(shift(a, -dx, -dy, -.06 * i), shift(b, -dx, -dy, -.06 * i), color, coverage)
+  }
+}
 export class Skin {
   private seed = 0
   // Finish opaque surfaces before partially covered fibres can claim depth.
@@ -105,68 +122,82 @@ export class Skin {
     plate.triangle(a.v, b.v, d.v)
     plate.triangle(c.v, b.v, d.v)
     if (!fur || this.study.view !== 'Coat' || this.study.length <= 0) return
-    const scale = plate.scale, edge = 5 * scale
-    if (a.v.x < -edge || a.v.x > plate.width + edge || a.v.y < -edge || a.v.y > plate.height + edge ||
-        plate.facing(a.n) < -.52) return
-    const area = hypot(a.p.x - b.p.x, a.p.y - b.p.y, a.p.z - b.p.z) *
-      hypot(a.p.x - d.p.x, a.p.y - d.p.y, a.p.z - d.p.z)
-    if (patchId !== undefined) {
+    if (plate.facing(a.n) < -.52 && plate.facing(c.n) < -.52) return
+    if (patchId !== undefined && !plate.headFrame) {
       // Sweep over the shoulder, then fan down into the longer chest and belly hair.
       const flank = clamp((fur - .29) * 1.9)
       const ruff = clamp((a.p.x - 7) * .12) * flank
       const skirt = clamp(-a.n.y * 1.4) * clamp((fur - .29) * 3)
       const curl = .21 * sin(.52 * a.p.x - .65 * a.p.y + .3 * abs(a.p.z))
-      direction = shift(direction, .35 * ruff, curl * flank - .39 * ruff - .4 * skirt,
+      const thigh = clamp((-a.p.x - 6) * .14) * clamp((21 - a.p.y) * .16) * flank
+      direction = shift(direction, .35 * ruff + .4 * thigh, curl * flank - .39 * ruff - .4 * skirt - .38 * thigh,
         a.n.z * (.45 * ruff + .22 * flank))
-      fur *= 1 + .19 * ruff + .35 * skirt
+      fur *= 1 + .19 * ruff + .35 * skirt + .18 * thigh
     }
-    this.passes.push(() => this.fibres(a, b, c, d, direction, fur, area, seed))
+    // Bound the whole patch plus the longest guard, including the head transform.
+    const edge = 1 + 3.6 * fur * this.study.length * plate.scale * (plate.headFrame?.skull ?? 1)
+    if (max(a.v.x, b.v.x, c.v.x, d.v.x) < -edge || min(a.v.x, b.v.x, c.v.x, d.v.x) > plate.width + edge ||
+      max(a.v.y, b.v.y, c.v.y, d.v.y) < -edge || min(a.v.y, b.v.y, c.v.y, d.v.y) > plate.height + edge) return
+    this.passes.push(() => this.fibres(a, b, c, d, direction, fur, seed))
   }
-  private fibres(a: SkinPoint, b: SkinPoint, c: SkinPoint, d: SkinPoint, groom: Point, size: number, area: number, seed: number) {
+  private fibres(a: SkinPoint, b: SkinPoint, c: SkinPoint, d: SkinPoint, groom: Point, size: number, seed: number) {
     const plate = this.plate, { time, length, wet, wind } = this.study
-    const cap = plate.width < 540 ? 105 : 340
-    const count = min(cap, Math.ceil(area * min(cap, plate.scale ** 1.35 * .44)))
-    // The random sequence is local to each patch, independent of visibility.
+    const first = triangleArea(a.p, b.p, d.p), area = first + triangleArea(c.p, b.p, d.p)
+    if (area < 1e-8) return
+    const split = first / area, scale = plate.scale * (plate.headFrame?.skull ?? 1)
+    const detail = clamp((scale - 9) / 42)
+    // A short muzzle hair covers fewer samples than a long flank hair. Add
+    // roots as the camera approaches until their combined length fills the crop.
+    const density = scale * (1 + detail * (1.42 / max(.14, size * length) - 1))
+    const cap = plate.width < 540 ? 150 : 720
+    const count = min(cap, max(1, area * density))
+    // Adjacent loft patches have consecutive IDs. Decorrelate their first roots.
+    seed = Math.imul(seed ^ (seed >>> 16), 0x7feb352d)
     const rand = () => {
       seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
       return seed / 4294967296
     }
     const light = guide(time, a.p.x, a.p.z, size * length, wet, wind)
     const heavy = guide(time, a.p.x, a.p.z, size * length * 2.3, wet, wind)
-    // Three nearby follicles share a lean and a shade. Mirror offsets at the
-    // patch boundary so the roots remain evenly distributed right to the edge.
-    const spread = min(.55, .21 * size / max(.01, Math.sqrt(area)))
-    const gather = (.29 + .59 * wet) * min(1, length)
-    const fall = length * .17 + .3 * wet
+    const spread = min(.48, .19 * size / Math.sqrt(area))
+    const gather = (.24 + .61 * wet) * min(1, length)
     const body = !plate.headFrame && size > .24
     const tabby = body && this.study.coat.pattern === 'Mackerel'
     const pale = tabby ? shade(tint(this.study.coat.base, 0xfff3da, .47), .62 + .55 * this.study.light) : 0
-    let centerU = 0, centerV = 0, lean = 0, tone = 0
+    let centerU = rand(), centerV = rand(), lean = 0, tone = 0, tuft = 0
+    let anchor = a.p
     for (let i = 0; i < count; ++i) {
-      if (i % 3 === 0) {
-        centerU = rand()
-        centerV = rand()
-        lean = (rand() - .5) * .34
-        tone = (rand() - .5) * (body ? .46 : .27)
+      // A progressive low-discrepancy sequence fills gaps without reseeding
+      // existing tufts when zoom adds more roots. Keep one central guide.
+      const central = i % 3 === 0
+      if (central) {
+        centerU = (centerU + .754877666) % 1
+        centerV = (centerV + .569840291) % 1
+        lean = (rand() - .5) * (.22 + .1 * length)
+        tone = (rand() - .5) * (body ? .37 : .31)
+        tuft = rand()
       }
-      const u = 1 - abs(1 - abs(centerU + spread * (2 * rand() - 1)))
-      const v = 1 - abs(1 - abs(centerV + spread * (2 * rand() - 1)))
-      const kind = rand(), guard = kind > .93
-      const gust = guard ? heavy : light
-      const len = (guard ? 2.6 : kind > .81 ? 1.78 : 1.23) * size * length * (.65 + .47 * rand())
-      const near = u + v <= 1
-      const l = near ? a : c, wb = near ? u : 1 - v, wd = near ? v : 1 - u, wl = 1 - wb - wd
+      const u = central ? centerU : 1 - abs(1 - abs(centerU + spread * (2 * rand() - 1)))
+      const v = central ? centerV : 1 - abs(1 - abs(centerV + spread * (2 * rand() - 1)))
+      const kind = rand(), guard = kind > .93, awn = !guard && kind > .81
+      const len = (guard ? 2.6 : awn ? 1.78 : 1.23) * size * length * (.64 + .26 * tuft + .22 * rand())
+      // Sample both triangles by area, meeting continuously along b–d.
+      // A tapered ring can collapse one triangle almost to a point.
+      const near = u < split, l = near ? a : c
+      const along = Math.sqrt(near ? u / split : (1 - u) / (1 - split))
+      const wb = along * (1 - v), wd = along * v, wl = 1 - along
       const root = point(l.p.x * wl + b.p.x * wb + d.p.x * wd, l.p.y * wl + b.p.y * wb + d.p.y * wd,
         l.p.z * wl + b.p.z * wb + d.p.z * wd)
-      const r = plate.project(root)
-      r.z += .32
-      const scatter = lean + (rand() - .5) * (.29 - .24 * wet)
+      if (central) anchor = root
+      const r = { x: l.v.x * wl + b.v.x * wb + d.v.x * wd, y: l.v.y * wl + b.v.y * wb + d.v.y * wd,
+        z: l.v.z * wl + b.v.z * wb + d.v.z * wd + .22 }
+      const scatter = lean + (rand() - .5) * (.21 - .18 * wet)
       const gloss = rand()
-      const lift = (.19 + .17 * rand() + .26 * lean) * (1 - .7 * wet)
+      const lift = (.16 + .11 * tuft + .09 * rand() + .065 * length) * (1 - .72 * wet)
       // Draw all random values before clipping. Panning past a follicle
       // must not change the positions or brightness of its neighbours.
-      const margin = len * plate.scale * 1.67
-      if (root.y < .56 || r.x < -margin || r.y < -margin ||
+      const margin = 1 + len * scale * 1.22
+      if (root.y < .065 || r.x < -margin || r.y < -margin ||
           r.x > plate.width + margin || r.y > plate.height + margin) continue
       const n = unit(l.n.x * wl + b.n.x * wb + d.n.x * wd, l.n.y * wl + b.n.y * wb + d.n.y * wd,
         l.n.z * wl + b.n.z * wb + d.n.z * wd)
@@ -174,32 +205,69 @@ export class Skin {
       const t = unit(groom.x - dot * n.x, groom.y - dot * n.y, groom.z - dot * n.z)
       // The normal and tangent are orthonormal, so their cross is already unit length.
       const side = point(n.y * t.z - n.z * t.y, n.z * t.x - n.x * t.z, n.x * t.y - n.y * t.x)
-      const du = (centerU - u) * gather, dv = (centerV - v) * gather
-      const end = shift(root,
-        len * (.91 * t.x + lift * n.x + scatter * side.x - .42 * gust) + du * (b.p.x - a.p.x) + dv * (d.p.x - a.p.x),
-        len * (.91 * t.y + lift * n.y + scatter * side.y - fall + .18 * gust) + du * (b.p.y - a.p.y) + dv * (d.p.y - a.p.y),
-        len * (.91 * t.z + lift * n.z + scatter * side.z + .3 * gust) + du * (b.p.z - a.p.z) + dv * (d.p.z - a.p.z))
-      if (end.y < .07) continue
-      const base = tint(tint(a.color, b.color, u), tint(d.color, c.color, u), v)
-      // Pale hairs break up the dark bars in small tufts. Let the effect
-      // fade where the underlying coat is already bright.
-      const ticking = tabby ? clamp((tone - .06) * 4) * clamp(((pale >> 16) - (base >> 16)) / 86) : 0
-      const hair = ticking ? tint(base, pale, ticking * .66) : base
-      const color = shade(hair, (.75 + .48 * gloss + tone) * (1 - wet * .22))
+      // Pull a wet bundle together across the lay. Sliding along the lay
+      // would shorten some shafts and stretch others as the bundle closes.
+      const offset = side.x * (anchor.x - root.x) + side.y * (anchor.y - root.y) + side.z * (anchor.z - root.z)
+      const fan = scatter + min(.32, max(-.32, offset * gather / len))
+      const compliance = clamp(len * .84)
+      const gust = (light + (heavy - light) * (guard ? 1 : awn ? .55 : .22 * tuft)) * compliance
+      const fall = (.13 + .21 * wet) * compliance + .12 * max(0, len - 1)
+      let dx = .91 * t.x + lift * n.x + fan * side.x - .42 * gust
+      let dy = .91 * t.y + lift * n.y + fan * side.y - fall + .18 * gust
+      let dz = .91 * t.z + lift * n.z + fan * side.z + .3 * gust
+      // A tip can be pressed flat but cannot blow back through its root.
+      const push = max(0, .15 * lift - dx * n.x - dy * n.y - dz * n.z)
+      dx += push * n.x
+      dy += push * n.y
+      dz += push * n.z
+      const reach = len * .97 / max(.01, Math.sqrt(dx * dx + dy * dy + dz * dz))
+      const end = shift(root, reach * dx, max(.05 - root.y, reach * dy), reach * dz)
+      const base = tint(l.color, tint(b.color, d.color, v), along)
+      const ticking = tabby ? clamp((tone - .066) * 4) * clamp(((pale >> 16) - (base >> 16)) / 86) : 0
+      const hair = ticking ? tint(base, pale, ticking * .4) : base
+      const value = .98 + (.42 + .11 * detail) * (gloss - .5) + tone
+      let color = shade(hair, value * (1 - wet * .22))
       const tip = plate.project(end)
-      const bow = .42 * lean
-      const bend = plate.project(shift(root, len * (.47 * t.x + lift * n.x + bow * side.x),
-        len * (.47 * t.y + lift * n.y + bow * side.y), len * (.47 * t.z + lift * n.z + bow * side.z)))
-      const steps = plate.scale * len > 21 && plate.width >= 540 ? 4 : 2
+      // Broad cylindrical reflection on the outer hairs. The key and the
+      // camera are in world space even when a cheek turns with the skull.
+      if (guard || awn) {
+        const axis = plate.headFrame ? headDirection(plate.headFrame, dx, dy, dz) : point(dx, dy, dz)
+        const key = axis.x * .51 + axis.y * .81 + axis.z * .29
+        const half = (key * reach + (tip.z - r.z) / scale) / len
+        const shine = clamp(1 - abs(half) * (1.66 + 1.1 * wet))
+        color = tint(color, 0xfff1dd, shine * shine * (.06 + .13 * wet) * this.study.light)
+      }
+      const pixels = scale * len
+      const opacity = ((guard ? .77 : awn ? .63 : .54) + .15 * detail) * min(1, count - i)
+      // On the indexed plate, a two-pixel hair is a single coverage sample
+      // along its length. Repeated endpoints would leave bright pinpricks.
+      if (pixels < 2.5) {
+        plate.line(r, tip, color, opacity * .68 * clamp(pixels))
+        continue
+      }
+      const bow = .49 * lean
+      const bend = plate.project(shift(root, len * (.47 * t.x + .81 * lift * n.x + bow * side.x),
+        max(.05 - root.y, len * (.47 * t.y + .81 * lift * n.y + bow * side.y)),
+        len * (.47 * t.z + .81 * lift * n.z + bow * side.z)))
+      const steps = pixels > 53 ? 6 : pixels > 17 ? 4 : 2
+      // Only the down has fine crimp. Fade it in as individual bends resolve.
+      const crimp = guard || awn ? 0 : clamp((pixels - 17) / 27) * (gloss - .5) * (1 - wet)
+      const wave = crimp ? plate.project(shift(root, side.x * len, side.y * len, side.z * len)) : r
+      const width = min(5, scale * (guard ? .0055 : awn ? .0035 : .0015))
       let last = r
       for (let k = 1; k <= steps; ++k) {
         const f = k / steps, g = 1 - f
-        const next = { x: g * g * r.x + 2 * f * g * bend.x + f * f * tip.x,
-          y: g * g * r.y + 2 * f * g * bend.y + f * f * tip.y,
-          z: g * g * r.z + 2 * f * g * bend.z + f * f * tip.z, c: color }
-        // A paler band below the dark tip of the longer guard hairs.
-        const band = guard ? .78 + 1.74 * g * f : .91 + .21 * f
-        plate.line(last, next, shade(color, band), (guard ? .69 : .56) * (1 - .59 * f))
+        const ripple = .26 * crimp * f * g * (1 - 2 * f)
+        const next = { x: g * g * r.x + 2 * f * g * bend.x + f * f * tip.x + ripple * (wave.x - r.x),
+          y: g * g * r.y + 2 * f * g * bend.y + f * f * tip.y + ripple * (wave.y - r.y),
+          z: g * g * r.z + 2 * f * g * bend.z + f * f * tip.z + ripple * (wave.z - r.z) }
+        // Awn swells just below the tip. Guard hairs carry a brighter
+        // subterminal band, subdued when it occupies less than a few pixels.
+        const band = guard ? 1 + clamp(pixels / 12) * (1.62 * f * g - .22) : .86 + .23 * f
+        const taper = awn ? .75 + 1.23 * f * g - .47 * f : 1 - .66 * f * f
+        const segment = shade(color, band)
+        plate.line(last, next, segment, opacity * taper)
+        if (width * taper > 1) shaftEdges(plate, last, next, segment, opacity, width * taper)
         last = next
       }
     }

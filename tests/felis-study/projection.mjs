@@ -1,6 +1,6 @@
 // Orthographic fitting for the local reference viewer. All points are in
 // decoded image pixels. No per-joint stretching or nonuniform scale.
-import { between, catPose, cycle, headPoint, shift } from '../../src/sim/felis/pose'
+import { between, catPose, cycle, earTip, headPoint, shift } from '../../src/sim/felis/pose'
 import { toeAt } from '../../src/ui/felis/specimen'
 import { eyeCenter } from '../../src/ui/felis/portrait'
 
@@ -19,17 +19,22 @@ export const rad = Math.PI / 180
 export function landmarks(cat, mount = false) {
   const { head, rib, hip, tail } = cat
   const h = (x, y, z) => headPoint(cat, shift(head, x, y, z))
+  const pinna = side => {
+    const p = earTip(cat, side)
+    return h(p.x, p.y, p.z)
+  }
   const points = {
     nose: h(5.28, -1.37),
     eye: headPoint(cat, eyeCenter(head, 1)),
     farEye: headPoint(cat, eyeCenter(head, -1)),
-    ear: h(-1.01 + 0.24 * Math.sin(2.36 * cat.time + 1), 6.44, 4.53),
+    ear: pinna(1),
+    farEar: pinna(-1),
     poll: h(-2.55, 3.25),
     chin: h(3.16, -3.54),
     nape: between(h(-3.42, 2.45), shift(rib, 4.12, 5.71), 0.51),
     neck: shift(rib, 4.8, 1.25),
     withers: shift(rib, 1.64, 6.27),
-    back: shift(between(rib, hip, 0.4), 0, 5.5),
+    back: shift(between(rib, hip, 0.4), 0, cat.action === 'Fold' ? 8.1 : 5.5),
     loin: shift(hip, 5, 5.08),
     rump: shift(hip, -0.39, 5.12),
     tailRoot: tail[0],

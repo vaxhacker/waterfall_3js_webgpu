@@ -58,15 +58,19 @@ const cases = [
   ['profile', 'Portrait', 28, 1], ['socks', 'Body', 28, 9, 'Coat', .7, 113],
   ['wire', 'Body', 0, 8, 'Wire'], ['clay', 'Body', 12, 5, 'Clay'], ['pixel', 'Body', 19, 4],
   ['shut', 'Right eye', 72, 1], ['shadow', 'Portrait', 90, 1], ['sole', 'Forepaw', 0, -75],
+  ['whiskers', 'Whiskers', 68, -2, 'Coat', 0, 284], ['fur', 'Fur', 0, 0],
+  ['toes', 'Forepaw', 79, 5, 'Coat', 0, 25, 'Stand'], ['pads', 'Sole', 90, -82, 'Coat', 0, 65, 'Stand'],
+  ['rear', 'Hind paw', 17, 4, 'Coat', 0, 24, 'Stand'], ['reach', 'Body', 42, 4, 'Coat', 0, 120, 'Reach'],
+  ['fold', 'Body', -9, 24, 'Coat', 0, 284, 'Fold'],
   ['lift', 'Body', 8, 8, 'Coat', .54], ['back', 'Body', 166, 12], ['dark', 'Portrait', 73, 0, 'Coat', .7, 96],
 ]
-for (const [name, target, yaw, pitch, view = 'Coat', time = .2, coat = 4] of cases) {
+for (const [name, target, yaw, pitch, view = 'Coat', time = .2, coat = 4, action = 'Walk'] of cases) {
   const pixel = name === 'pixel', welcome = name === 'welcome'
   const plate = new Plate(pixel ? 320 : welcome ? 960 : 720, pixel ? 192 : welcome ? 600 : 460)
-  drawCat(plate, catPose(time, 'Walk', welcome ? 14 : name === 'turned' ? 23 : 0, welcome ? .16 + .76 * scentAt(time, cycle) : 0), {
-    view, coat: coats[coat], time, wind: welcome ? .12 : .15, length: welcome ? .88 : 1, wet: 0,
+  drawCat(plate, catPose(time, action, action === 'Fold' ? 60 : welcome ? 14 : name === 'turned' ? 23 : 0, welcome ? .16 + .76 * scentAt(time, cycle) : 0), {
+    view, coat: coats[coat], time, wind: welcome ? .12 : .15, length: name === 'reach' ? 1.72 : welcome ? .88 : 1, wet: 0,
     light: welcome ? .78 : name === 'shadow' ? .07 : .78,
-    claws: welcome ? 0 : 1, close: name === 'shut' ? 1 : 0, gaze: 0, eyes: welcome ? 0xc2ae52 : 0x99b861,
+    claws: name === 'foot' || name === 'sole' ? 1 : 0, close: name === 'shut' ? 1 : 0, gaze: 0, eyes: coat === 284 ? 0x8bcbdd : welcome ? 0xc2ae52 : 0x99b861,
   }, { ...home, target, yaw, pitch, pixel })
   await writeFile(join(output, name + '.png'), image(plate))
 }

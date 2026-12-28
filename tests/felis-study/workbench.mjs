@@ -408,8 +408,10 @@ function refresh() {
   }
   draw()
 }
+// Re-sample the surface and grow denser strands for close inspection.
 function renderLayer() {
-  const result = layer(row, fit, $('layer').value)
+  const detail = zoom >= 2 ? 2 : 1
+  const result = layer(row, fit, $('layer').value, detail)
   const { plate, origin, size } = result
   if (row.marks.edge001 && $('layer').value === 'Coat') {
     Object.assign(model, nearestBoundary(result, row.marks, fit))
@@ -418,7 +420,7 @@ function renderLayer() {
   image.width = plate.width
   image.height = plate.height
   image.getContext('2d').putImageData(new ImageData(plate.pixels, plate.width, plate.height), 0, 0)
-  rendered = { image, origin, size, shadows: result.shadows }
+  rendered = { detail, image, origin, size, shadows: result.shadows }
 }
 
 const screen = ([x, y]) => [width / 2 + (x - pan[0]) * scale, height / 2 + (y - pan[1]) * scale]
@@ -513,6 +515,7 @@ function draw() {
     other.fillRect(...base, bw * scale, bh * scale)
   }
   if ((mix || pair || checked('gaps')) && fit) {
+    if (rendered && rendered.detail !== (zoom >= 2 ? 2 : 1)) rendered = undefined
     if (!rendered && !requested) {
       requested = true
       requestAnimationFrame(() => {

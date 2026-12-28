@@ -16,8 +16,8 @@ const initial = (): Study => ({
 })
 const pose = (target: Target): Camera => ({
   ...home, target,
-  yaw: target === 'Portrait' ? 82 : target === 'Right eye' ? 73 : target === 'Forepaw' ? 37 : home.yaw,
-  pitch: target === 'Forepaw' ? -37 : target === 'Portrait' || target === 'Right eye' ? 1 : home.pitch,
+  yaw: target === 'Sole' ? 90 : target === 'Fur' ? 0 : target === 'Whiskers' ? 68 : target === 'Portrait' ? 82 : target === 'Right eye' ? 73 : target === 'Forepaw' ? 37 : home.yaw,
+  pitch: target === 'Sole' ? -84 : target === 'Fur' ? 0 : target === 'Forepaw' ? 6 : target === 'Portrait' || target === 'Right eye' ? 1 : home.pitch,
 })
 const range = (n: number, low: number, high: number) => Math.max(low, Math.min(high, n))
 
@@ -96,12 +96,16 @@ export class FelisStudio extends LitElement {
     this.camera = { ...pose('Body'), yaw: read('yaw', -180, 180), pitch: read('tilt', -89, 89) }
     this.study.view = views.find(v => v === params.get('view')) ?? 'Coat'
     this.study.coat = coats[Math.floor(read('coat', 0, coats.length - 1))]!
+    this.study.eyes = this.study.coat.pattern === 'Point' ? eyeColors.Ice : eyeColors.Hazel
     this.seek(read('phase', 0, 1) * this.period)
+    const target = targets.find(t => t === params.get('target'))
+    if (target && target !== 'Body') this.framePart(target)
+    if (params.has('claws')) this.study.claws = read('claws', 0, 1)
   }
   private redraw() { this.requestUpdate() }
   private framePart(target: Target) {
     this.camera = { ...pose(target), pixel: this.camera.pixel }
-    if (target === 'Portrait' || target === 'Right eye') this.camera.yaw -= this.look
+    if (target === 'Portrait' || target === 'Right eye' || target === 'Whiskers') this.camera.yaw -= this.look
     this.redraw()
   }
   private get period() { return this.action === 'Stalk' ? 1.22 : cycle }
@@ -173,7 +177,7 @@ export class FelisStudio extends LitElement {
         </div>
         <div class="bar">
           <button class="play" aria-pressed=${this.playing} @click=${() => { this.playing = !this.playing; this.redraw() }}>${this.playing ? 'Pause' : 'Play'}</button>
-          ${this.select('Study', actions, this.action, v => { this.action = v; this.seek(0) })}
+          ${this.select('Study', actions, this.action, v => { this.action = v; if (v === 'Fold' || v === 'Reach') { this.sniff = false; this.lower = 0 } this.seek(0) })}
           ${this.select('Speed', speeds, speeds.find(v => parseFloat(v) === this.speed) ?? '1×', v => { this.speed = parseFloat(v) })}
         </div>
         <div class="scrub">

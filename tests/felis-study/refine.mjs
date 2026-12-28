@@ -32,6 +32,7 @@ function step(columns, residual, damping) {
 
 function tune(rows, seed, rounds) {
   const isTrack = rows.length > 1
+  const still = !['Walk', 'Stalk'].includes(seed.action)
   const row = rows[0]
   const [yaw, gaze, tilt] = row.viewHint
   const [lo, hi, elevation] = row.direction ?? [-3, 12, 7]
@@ -59,15 +60,15 @@ function tune(rows, seed, rounds) {
     ['nod', 18, -32, 48],
     ['lower', 0.4, -0.75, 1],
   ]
-  if (seed.action !== 'Stand') params.push(isTrack ? ['start', 0.08, -0.05, 0.14] : ['phase', 0.08, -1, 2])
+  if (!still) params.push(isTrack ? ['start', 0.08, -0.05, 0.14] : ['phase', 0.08, -1, 2])
   if (isTrack) params.push(['advance', 0.02, 0.03, 0.09])
   for (const [key, range] of Object.entries(limits)) {
-    if (seed.action === 'Stand' && ['lag', 'stride', 'lift', 'blade'].includes(key)) continue
+    if (still && ['lag', 'stride', 'lift', 'blade'].includes(key)) continue
     params.push([key, range, -range, range])
   }
   for (let i = 0; i < 4; i++)
     for (const [key, range] of Object.entries(limbLimits)) {
-      if (key === 'timing' && (isTrack || seed.action === 'Stand')) continue
+      if (key === 'timing' && (isTrack || still)) continue
       params.push([key, range, -range, range, i])
     }
   const initialScale =
@@ -89,6 +90,9 @@ function tune(rows, seed, rounds) {
       else if (key in limits) build[key] = value
       else o[key] = value
       if (leg !== undefined || key in limits) residual.push(v[i] * (leg !== undefined ? 2.25 : 1.35))
+    }
+    if (o.action === 'Fold') {
+      residual.push((o.yaw - yaw) * 0.31, (build.head ?? 0) * 38, (o.tilt - tilt) * 0.52)
     }
     const a = o.yaw + o.turn
     residual.push(
@@ -180,7 +184,7 @@ function tune(rows, seed, rounds) {
 function tailShape(rows, fits) {
   const r = rows[0],
     f = fits[0]
-  if (!r.marks.tailTip && !r.hiddenTail) return
+  if (!r.marks.tailTip && !r.hiddenTail && !r.tailExit) return
   const guides = [[0, 0, 0]]
   if (r.hiddenTail) {
     guides.push([0.5, 2, -2], [1, 5, -4])
@@ -235,7 +239,9 @@ function tailShape(rows, fits) {
     sy = Math.sin(f.yaw * rad)
   const cp = Math.cos(f.tilt * rad),
     sp = Math.sin(f.tilt * rad)
-  const span = clamp(arc, 18, 35.4) / 22
+  // A curled tail crossing the near hock needs a forward depth prior.
+  // Its projected arc is foreshortened by the turn across the body.
+  const span = clamp(arc, r.foregroundTail ? 33 : 18, 35.4) / 22
   const tail = []
   let last = path[0]
   for (let i = 1; i <= 22; i++) {
@@ -246,7 +252,7 @@ function tailShape(rows, fits) {
     const p = [0, 1].map(k => a[k] + ((b[k] - a[k]) * (t - a[2])) / Math.max(1e-8, b[2] - a[2]))
     const x = (p[0] - last[0]) * Math.min(1, 35.4 / arc)
     const y = (p[1] - last[1]) * Math.min(1, 35.4 / arc)
-    const depth = -Math.sqrt(Math.max(0, span ** 2 - x * x - y * y))
+    const depth = (r.foregroundTail ? 1 : -1) * Math.sqrt(Math.max(0, span ** 2 - x * x - y * y))
     tail.push(
       x * cy - y * sp * sy + depth * sy * cp,
       y * cp + depth * sp,
@@ -262,17 +268,19 @@ export function refine(rows, initial) {
   const r = rows[0],
     first = initial[0],
     [yaw, gaze, tilt] = r.viewHint
-  const candidates = r.stance ? [] : [first]
+  const candidates = r.stance || r.posture ? [] : [first]
   if (rows.length === 1) {
-    const actions = r.stance
-      ? ['Stand']
-      : r.group === 'Profiles' || r.group === 'Sequence'
-        ? [first.action]
-        : r.group === 'Crouch'
-          ? ['Stalk']
-          : ['Walk', 'Stand']
+    const actions = r.posture
+      ? [r.posture]
+      : r.stance
+        ? ['Stand']
+        : r.group === 'Profiles' || r.group === 'Sequence'
+          ? [first.action]
+          : r.group === 'Crouch'
+            ? ['Stalk']
+            : ['Walk', 'Stand']
     for (const action of actions) {
-      for (const phase of action === 'Stand'
+      for (const phase of action === 'Stand' || r.posture
         ? [0]
         : [
             first.phase,
@@ -280,7 +288,15 @@ export function refine(rows, initial) {
             (first.phase + 0.79) % 1,
             ...(r.contacts ? [0.52, 0.59] : []),
           ]) {
-        const spec = { ...first, action, phase, turn: gaze - yaw, yaw, tilt }
+        const spec = {
+          ...first,
+          action,
+          phase,
+          turn: gaze - yaw,
+          yaw,
+          tilt,
+          ...(r.posture ? { lower: 0, nod: 6 } : {}),
+        }
         const seed = registration(
           anchors(r).filter(([key]) => !/^tail(Mid|Tip|Bend)/.test(key)),
           landmarks(pose(spec), spec.mount),

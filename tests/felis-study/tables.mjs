@@ -31,7 +31,7 @@ export function tables(rows) {
       keys = Object.keys(m),
       fit = r.track ?? r.fit
     const model = fit ? registered(fit) : {}
-    if (r.group === 'Profiles' && m.edge001 && fit) {
+    if (m.edge001 && fit) {
       r.boundary = nearestBoundary(layer(r, fit, 'Coat'), m, fit)
       for (const [name, p] of Object.entries(r.boundary)) {
         contours.push([r.id, name, ...m[name], ...p.map(num), num(length(p, m[name]))].join(','))
