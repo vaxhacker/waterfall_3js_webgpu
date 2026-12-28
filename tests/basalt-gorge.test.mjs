@@ -299,7 +299,10 @@ test('Crossing Multnomah Creek follows the upper water to the bridge and ends in
 test('any landscape can choose a Basalt gorge recipe and save its own crossing', () => {
   const base = m.preset(0)
   const { fields, recipes } = m.gorgeBank
-  assert.deepEqual(fields, m.settingLocations['World › Basalt gorge'].split(' '))
+  // The panel leads with the selector. The location collector visits sliders before selects.
+  const [selector, ...sliders] = fields
+  assert.equal(selector, 'bridgeModel')
+  assert.deepEqual(m.settingLocations['World › Basalt gorge'].split(' '), [...sliders, selector])
   for (const key of fields) if (key !== 'bridgeModel') assert.equal(m.assignable(key), false, key)
   for (const { patch } of recipes) {
     const next = { ...base, ...m.gorgeBank.base, ...patch }
