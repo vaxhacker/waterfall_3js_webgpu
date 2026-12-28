@@ -102,7 +102,7 @@ import { chainDefaults, chainControls } from './sidechain-design'
 import type { DrumLane } from './break-score'
 import type { GrainLane } from './grain-score'
 import type { SceneLane } from './scene-signals'
-import { insertDefaults, insertControls, isSpaceInsert, type SpaceInsertKey } from './insert-design'
+import { insertDefaults, insertControls, isSpaceInsert, masteringKeys, type SpaceInsertKey } from './insert-design'
 import { audioDefaults, audioControls } from './audio-design'
 import { effectDefaults, effectControls } from './zone-effects'
 import { gradeDefaults, gradeControls, type GradeSettings } from './zones'
@@ -164,20 +164,29 @@ const { audioNightGlass: glassControl, audioNightBank: bankControl, audioBreakKi
 // Preserve the released 1.16 strip immediately after Monolith. Later
 // processors extend every strip, including this one, at the end of the file.
 function splitAudio<T extends object>(table: T) {
-  type Mastering = Extract<keyof T, `audio${string}Eq${'Engine' | 'Oversample'}`>
   type Space = Extract<keyof T, SpaceInsertKey>
-  type Pipe = Exclude<Extract<keyof T, `audio${'' | 'Mix' | 'Tone' | 'Fx'}LeakyPipe${string}`>, Space | Mastering>
-  const original = {}, pipe = {}, space = {}, mastering = {}
+  type Pipe = Exclude<Extract<keyof T, `audio${'' | 'Mix' | 'Tone' | 'Fx'}LeakyPipe${string}`>, Space>
+  const original = {}, pipe = {}, space = {}
   for (const [key, value] of Object.entries(table)) {
-    const group = /Eq(Engine|Oversample)$/.test(key) ? mastering : isSpaceInsert(key) ? space : /^audio(?:Mix|Tone|Fx)?LeakyPipe/.test(key) ? pipe : original
+    if (masteringKeys.has(key)) continue
+    const group = isSpaceInsert(key) ? space : /^audio(?:Mix|Tone|Fx)?LeakyPipe/.test(key) ? pipe : original
     Reflect.set(group, key, value)
   }
-  return [original as Omit<T, Pipe | Space | Mastering>, pipe as Pick<T, Pipe>, space as Pick<T, Space>, mastering as Pick<T, Mastering>] as const
+  const mastering = Object.fromEntries(Array.from(masteringKeys, key => [key, Reflect.get(table, key)]))
+  return [original as Omit<T, Pipe | Space>, pipe as Pick<T, Pipe>, space as Pick<T, Space>, mastering as object] as const
 }
 const [originalAudio, pipeDefaults, spaceDefaults, masteringDefaults] = splitAudio({ ...audio, ...insertDefaults })
 const [originalAudioControls, pipeControls, spaceControls, masteringControls] = splitAudio({ ...dials, ...insertControls })
 const { resortReplace, ...poolDefaults } = resortDefaults
 const { resortReplace: replaceControl, ...poolControls } = resort.controls
+// A separate block lets future inserts grow without moving older fields
+// or interleaving new settings with any strip's original EQ.
+const afterOctopus = settingGroups.findIndex(group => group === octopusSettings) + 1
+const storedGroups = [
+  ...settingGroups.slice(0, afterOctopus),
+  { controls: masteringControls, defaults: masteringDefaults },
+  ...settingGroups.slice(afterOctopus),
+]
 // Extensions of older instruments follow the last group in their release.
 // Keep their saved positions when a later version adds another group.
 function orderedGroups<P extends 'controls' | 'defaults', T extends object, U extends object>(
@@ -186,7 +195,7 @@ function orderedGroups<P extends 'controls' | 'defaults', T extends object, U ex
   pipe: P extends 'controls' ? typeof pipeControls : typeof pipeDefaults,
   studio: U,
 ) {
-  const groups = settingGroups.map(group => {
+  const groups = storedGroups.map(group => {
     if (group === placementSettings) return { ...group[part], ...extra }
     if (group === slabGroup) return { ...group[part], ...pipe }
     if (group === debrisSettings) return { ...group[part], ...studio }
@@ -532,7 +541,6 @@ export const controls = {
     ...core.packets.controls,
     audioBeatDevil: beatControl,
   } as const),
-  ...masteringControls,
 } as const
 export type Parameter = keyof typeof controls
 export type RouteRange = { min: number; max: number; scale: number; curve: number }
@@ -688,7 +696,6 @@ export const defaults: Settings = {
     px24: null,
     audioBeatDevil,
   }),
-  ...masteringDefaults,
 }
 
 /** Every setting, in order. Listing the thousands of names again takes about

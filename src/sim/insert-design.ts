@@ -124,6 +124,11 @@ const create = (id: TrackId) => {
 const mappings = new Map<TrackId, KeyMap>()
 for (const id of [...channelIds, 'Master'] as const) mappings.set(id,create(id))
 export const deviceKeys = (id: TrackId): KeyMap => mappings.get(id)!
+// These EQ extensions form one append-only block in both persisted
+// tables, including the original Master addresses and the two returns.
+export const masteringKeys: ReadonlySet<string> = new Set(
+  [...mappings.values()].flatMap(keys => [keys.audioEqEngine, keys.audioEqOversample]),
+)
 export const insertKeys = Object.keys(insertDefaults) as InsertKey[]
 export const isInsert = (key: string): key is InsertKey => Object.hasOwn(insertDefaults,key)
 
