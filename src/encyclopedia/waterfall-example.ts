@@ -14,7 +14,8 @@ export function exampleFor(entry: Entry) {
     return {
       label: `${entry.title} (height only)`,
       note: `Only the height comes from this article. ${typeof drop === 'number' ? 'Use the single drop of' : 'Use the low end of'} ${sayFigure(drop, 'm')}. Width, flow, pool and spray are examples. Assume an ideal level lip.`,
-      survey: { ...cases.channel.survey, height: low(drop) },
+      // Keep a conversion from feet free of floating-point noise in the editable field.
+      survey: { ...cases.channel.survey, height: Number(low(drop).toPrecision(12)) },
     }
   }
   switch (entry.id) {

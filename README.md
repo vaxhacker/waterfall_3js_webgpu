@@ -41,7 +41,7 @@ Try `(embed "Mixer")` to put a working mixer in the answer. Type `(open "Mixer")
 | Try next | Where to start |
 | --- | --- |
 | Collect your controls | In [Explorer](docs/PARAMETERS.md), choose **My folders → New folder**. Use **Add settings** to put Flow rate and Mist density side by side. |
-| Trace a drop | Open **Apps → Educational → [Waterfall Calculator](docs/WATERFALL-CALCULATOR.md)**. Choose **Free overfall** and move **Distance below the lip** to see how fast the water falls. |
+| Trace a drop | Open **Apps → Educational → Encascada**, then choose [Calculator](docs/WATERFALL-CALCULATOR.md) next to **Options**. Choose **Free overfall** and move **Distance below the lip** to see how fast the water falls. |
 | Move mist and wind together | In **Apps → Rhythm → [Octopus](docs/GUIDE.md#move-several-controls-with-octopus)**, add **Mist density** and **Crosswind**. Select ring **2**, press **Reverse** and turn **Octopus input**. |
 | Make room for the beat | With a rhythm playing, open **Apps → Sound → BEAT DEVIL**. Choose **Sun** to dip another strip with each hit, **Mars** for a double dip or **Salt** to turn it off. |
 | Record a flight | In [PATHFINDER](docs/PATHFINDER.md), press **R**, fly past the falls, press **R** again and choose **Play**. |

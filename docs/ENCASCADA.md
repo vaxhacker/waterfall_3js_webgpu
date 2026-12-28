@@ -17,6 +17,7 @@ Search by name, river, location or a word from the article. Try **Mosi-oa-Tunya*
 | **Atlas** | Pick a fall on a map of the world. Drag the map, scroll to zoom or choose a continent. |
 | **To scale** | Line the falls up by height, width or flow. Pale rock at the top of a column marks what sources disagree about. |
 | **Timeline** | Follow falls and lava from the 1540s on, or their rock and ice from the 2.5-billion-year-old stone of Jog Falls onward. |
+| **Calculator** | Work out a waterfall’s path, speed, sheet thickness and power. |
 | **Back** and **Forward** | Retrace your steps, with your search and your place on the page kept. **Alt+←** and **Alt+→** do the same. |
 
 Links in the text lead to another article, a scene, an app or a control. **Options** sets the size of the text and holds the pictures still. Closing the window keeps your place until you reload the page.
@@ -27,7 +28,9 @@ Under **Rivers and cascades**, start with **Gauging a river on a bend**. Trace a
 
 ## Calculate a waterfall
 
-Open **Waterfall calculator** below the title of **Drawdown at the brink**, **A thinner sheet and a wider veil** or **Niagara Falls**. The [worksheet](WATERFALL-CALCULATOR.md) starts with a different example in each. A place marked **height only** supplies the drop. Its other values are illustrative. The same calculator opens on its own under **Apps → Educational**.
+Choose **Calculator** beside **Options** in the book’s toolbar. Change a value in the [worksheet](WATERFALL-CALCULATOR.md), then choose **Back** to return to your place. **Forward** brings back the worksheet with your edits.
+
+You can also unfold **Waterfall calculator** below the title of **Drawdown at the brink**, **A thinner sheet and a wider veil** or **Niagara Falls**. Each article starts a separate example. A place marked **height only** supplies the drop. Its other values are illustrative.
 
 ## Work a diagram
 

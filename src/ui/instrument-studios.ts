@@ -1,6 +1,5 @@
 // Every instrument window's own editor. Together they are about a quarter of
 // the app, so instrument-view loads this file by itself, behind the opening.
-import './waterfall-calculator'
 import './altar'
 import './droplets'
 import './sensor-studio'

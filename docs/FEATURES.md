@@ -22,7 +22,7 @@ Checked features are implemented. The notes identify the model used and the rema
 - [x] [Event Viewer](EVENTS.md). Errors, warnings, stalls, scenes, tours and console messages in one list that survives a reload.
 
 - [x] [Encascada](ENCASCADA.md), an encyclopedia of waterfalls and lava. Browse Contents by topic or region, search by local name or sort by title. Look up 98 real falls by map, size or date, and read 11 articles on rivers and cascades, 29 articles on how waterfalls form and work and 19 on magma and lava. Ten diagrams respond to grips, sliders and the keyboard, and state their assumptions. Article pictures are live scenes. Every article lists its sources.
-- [x] [Waterfall Calculator](WATERFALL-CALCULATOR.md). Estimate flight, thickness, speed and power from flow, brink depth, launch speed or throw. Compare a sheet and an isolated drop, inspect the assumptions and try a different flow.
+  - [x] [Calculator](WATERFALL-CALCULATOR.md) in the Encascada toolbar. Estimate flight, thickness, speed and power from flow, brink depth, launch speed or throw. Compare a sheet and an isolated drop, inspect the assumptions and try a different flow.
 
 - [x] [Waterline in GR1PH4ND](reviews/WATERLINE-23.md). Dive, rise, look back through the moving surface or repeat a crossing. The shot shares the pool stage with the flood and tides. The glass dries and the listener follows the position of the lens.
 

@@ -17,13 +17,6 @@ export const systemApps = [
     needs: [],
   }),
   defineApp({
-    id: 'calculator',
-    group: 'Educational',
-    element: 'waterfall-calculator',
-    keys: [],
-    needs: [],
-  }),
-  defineApp({
     id: 'history',
     group: 'Interface',
     element: 'history-browser',

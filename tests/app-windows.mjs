@@ -11,7 +11,6 @@ export const apps = {
   events: 'event-viewer',
   onair: 'on-air',
   encascada: 'encascada-book',
-  calculator: 'waterfall-calculator',
   orbita:'clock-studio',
   textures:'texture-studio',
   designer:'waterfall-designer',
