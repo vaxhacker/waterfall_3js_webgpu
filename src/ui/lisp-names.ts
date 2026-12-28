@@ -1,8 +1,8 @@
-import { channelIds, deviceKeys } from '../sim/insert-design'
 import { sourceText, type Value } from '../sim/lisp'
 import { controls, preset, type Parameter } from '../sim/settings'
 import { choices, isChoice, isSwitch, isText } from './catalog'
 import type { Field } from './fields'
+import { numberEditor } from './number-editors'
 import { literalValue } from './parameter-help'
 import { known } from './setting-finder'
 
@@ -18,26 +18,17 @@ const fields = () => named ??= new Map(Object.keys(preset(0)).filter(usable).map
 export const allFields = (): readonly Field[] => [...fields().values()]
 export const fieldNamed = (name: string) => fields().get(plain(name))
 export const isNumber = (key: Field): key is Parameter => Object.hasOwn(controls, key)
-/** These sliders choose between two things, such as Seconds and Beats. They stay
- * 0 or 1, because neither one is off. */
-const eitherOr: ReadonlySet<Field> = new Set<Parameter>([
-  'audioApolloGenesis', 'audioApolloScan', 'audioBrinEnter', 'audioNightBank', 'audioPadEnter',
-  'audioPanFordSync', 'audioPanFordTail', 'audioReturnEchoMode', 'audioScriptureTiming',
-  'vrMillForm', 'vrTowerForm', 'vrShipForm', 'vrStudyForm',
-  ...([...channelIds, 'Master'] as const).flatMap((id) => {
-    const keys = deviceKeys(id)
-    return [keys.audioVentRoute, keys.audioWarmBands, keys.audioConverterClock, keys.audioConverterPosition]
-  }),
-  'resortReplace', // Fit to banks or replace the landscape. Both leave the pool on.
-])
 /** Whether a slider knows only 0 and 1. No count or amount is that small. */
 export const hasTwoStops = (key: Field) => {
   if (!isNumber(key)) return false
   const [, low, high, step] = controls[key]
   return low === 0 && high === 1 && step === 1
 }
-/** Everything that is on or off. The app keeps some as such a slider. */
-export const isToggle = (key: Field) => isSwitch(key) || (hasTwoStops(key) && !eitherOr.has(key))
+/** Share the panel's distinction between a switch and two named choices.
+ * Keep the existing t/nil calls for Ping-pong and Infinity loop even
+ * though both controls are now presented as menus. */
+export const isToggle = (key: Field) => isSwitch(key) || key === 'audioReturnEchoPingPong' ||
+  key === 'audioInfinityLoop' || (isNumber(key) && numberEditor(key).kind === 'switch')
 /** On its way between 0 and 1 a slider changes over in the middle. */
 export const isOn = (value: unknown) => value === true || (typeof value === 'number' && value >= .5)
 const rounded = (value: unknown) => typeof value === 'number' ? Number(value.toPrecision(6)) : value

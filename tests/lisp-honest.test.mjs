@@ -179,8 +179,15 @@ const onOff = /\b(mute|solo|bypass|enabled|adaptive|freeze|infinite|hold|loop|pi
 test('a new slider with two stops has to say whether it is a switch', () => {
   const two = m.allFields().filter(m.hasTwoStops)
   assert.deepEqual(two.filter((key) => m.isToggle(key) !== onOff.test(m.controls[key][0])), [],
-    'Is it on or off, or does it choose between two things? The second kind goes into eitherOr in lisp-names.ts')
+    'Is it on or off, or does it choose between two things? Give two named choices an indexed editor in number-editors.ts')
+  for (const key of ['audioReturnEchoPingPong', 'audioInfinityLoop']) {
+    assert.equal(m.accepts(key), 't or nil')
+    const name = m.lispName(key)
+    assert.equal(last(`(${name} t)`), `${name} on`)
+    assert.equal(last(`(${name} nil)`), `${name} off`)
+  }
   for (const key of two.filter((each) => !m.isToggle(each))) {
+    assert.equal(m.accepts(key), '0 to 1', key)
     const name = m.lispName(key)
     for (const value of [0, 1]) {
       assert.equal(last(`(${name} ${value})`), `${name} ${value}`)
