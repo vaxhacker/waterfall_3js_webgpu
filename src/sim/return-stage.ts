@@ -76,6 +76,7 @@ export function returnStage(id: TapeReturn, input: AudioNode, target: AudioNode,
   }
   return {
     get ready() { return wet?.ready },
+    get ping() { return wet?.taps?.ping },
     readTaps: () => wet?.taps?.read(),
     update(s: ReturnFrame, open: boolean, area?: AreaResponse) {
       if (fading?.fade()) {
@@ -94,6 +95,9 @@ export function returnStage(id: TapeReturn, input: AudioNode, target: AudioNode,
         if (wet && wet.kind !== kind) {
           // Reuse the outgoing branch if modulation reverses the switch
           // during its fade. Never keep more than one copy of either mode.
+          // On a quick stereo → multitap → stereo change, the first delay may
+          // still hold repeats. play() cancels its retirement. A fresh delay would
+          // have to fill for a whole echo interval.
           const old = wet
           wet = fading
           fading = old

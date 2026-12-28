@@ -209,3 +209,74 @@ test('The camera stays over connected water on a full moving orbit without jumpi
     output.destroy()
   }
 })
+
+test('Manual descent crosses the actual waterline without enabling the shot or its audio filter', async () => {
+  for (const name of ['Hidden Sanctuary', 'Carmine Returns']) {
+    const index = m.presets.findIndex(p => p.name === name)
+    const { rig, sim, s, renderer, maps, output } = setup(m.preset(index))
+    try {
+      rig.reducedMotion = true
+      const original = structuredClone(s)
+      const step = (motion, camera = rig) => {
+        if (motion) m.navigate(camera, .05, s, new Map([[motion, 1]]), true)
+        camera.update(16/9, s.fov, 0, s, sim.terrain, sim, undefined, .05)
+        return camera.camera.position.clone()
+      }
+      const start = step()
+      let eye = start
+      for (let i = 0; i < 100 && rig.dive.depth < .8; i++) {
+        const previous = eye
+        eye = step('sink')
+        near(eye.x, start.x)
+        near(eye.z, start.z)
+        near(previous.y - eye.y, .15)
+      }
+      assert.ok(rig.dive.depth >= .8, name)
+      near(rig.dive.surface, sim.poolLevel(s, eye.x, eye.z))
+      assert.equal(rig.dive.immersion, 1)
+      assert.equal(m.diveAudio(s, rig.dive), undefined)
+      assert.deepEqual(s, original)
+      near(step().distanceTo(eye), 0)
+      near(step(undefined, rig.fork()).distanceTo(eye), 0)
+      const link = await m.shareURL(m.sceneJSON(s, rig, sim, index), 'https://example.test/')
+      const copy = new m.CameraRig()
+      copy.reducedMotion = rig.reducedMotion
+      const restored = m.restoreScene(await m.readShare(new URL(link).hash), copy, new m.Simulation())
+      assert.equal(restored.settings.diveEnabled, false)
+      near(step(undefined, copy).distanceTo(eye), 0)
+      for (let i = 0; i < 80; i++) eye = step('sink')
+      assert.ok(eye.y >= Math.max(-s.depth, sim.terrain.bedHeight(eye.x, eye.z)) + .109)
+      near(step('rise').y - eye.y, .15)
+      for (let i = 0; i < 80 && rig.dive.immersion; i++) step('rise')
+      assert.equal(rig.dive.immersion, 0)
+      assert.ok(rig.camera.position.y > 0)
+      rig.frame(s)
+      near(step().distanceTo(start), 0)
+      assert.equal(rig.dive.active, false)
+    } finally {
+      renderer.destroy()
+      maps.destroy()
+      output.destroy()
+    }
+  }
+})
+
+test('Q respects dry floors, collected water and the edge of the basin', () => {
+  const s = { ...dive, hardFloor: true, diveEnabled: false }
+  const { rig, sim, render } = pose(s)
+  const descend = () => {
+    rig.advance(2, s, new Set(['q']))
+    return render()
+  }
+  descend()
+  near(rig.dive.depth, -.11)
+  assert.equal(rig.dive.immersion, 0)
+  const field = sim.floor.cells
+  for (let i = 1; i < field.length; i += 4) field[i] = .55
+  descend()
+  near(rig.dive.depth, .44)
+  assert.equal(rig.dive.immersion, 1)
+  rig.radius = s.basin + 1
+  assert.ok(descend().y >= .12)
+  assert.equal(rig.dive.active, false)
+})

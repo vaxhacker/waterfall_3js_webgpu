@@ -11,6 +11,7 @@ import { dyeEddyDefaults } from './dye'
 import { fieldMics } from './field-mic-design'
 import { floorDials } from './hard-floor'
 import { insertDefaults, insertOwners, isSpaceInsert, type Processor } from './insert-design'
+import { studioAdditions } from './studio-additions'
 import { mixerDefaults } from './mixer'
 import { sceneryDefaults } from './scenery'
 import { beatDevil } from './beat-devil-design'
@@ -57,6 +58,7 @@ export const laterDefaults = {
   ...strip('Wf2080'),
   ...strip('Wf33'),
   ...effects,
+  ...Object.fromEntries(studioAdditions),
   ...leakyPipe.defaults,
   ...strip('LeakyPipe'),
   ...scriptureRhythm.defaults,
@@ -79,4 +81,7 @@ export const laterDefaults = {
   ...videoDefaults,
   px24: null,
   ...beatDevil.defaults,
+  audioReturnEchoLoopTone: 0,
+  vintageEQ: null,
+  vintageFX: null,
 }

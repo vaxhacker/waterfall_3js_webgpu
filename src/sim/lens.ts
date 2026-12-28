@@ -63,9 +63,15 @@ export function angleOfView(s: Parameters<typeof focalLength>[0] & Partial<Pick<
   if (!s.lensMm && !s.macroRatio && activeProfile(s) === 'Original') return s.fov
   const mm = focalLength(s)
   const mag = s.macroRatio ? reproduction({ macroRatio: s.macroRatio }, mm) : 0
+  // The sensor's half-height and the extended image distance form a right
+  // triangle. atan gives the half-angle in radians, so 2 × 180/π returns the full
+  // vertical angle in degrees.
   return (360 / Math.PI) * Math.atan(s.sensor / (2 * mm * (1 + mag)))
 }
 export function lensExposure(s: Settings) {
+  // exposureTime is the denominator of the shutter fraction. Going from 1/125 to
+  // 1/250 costs one stop. Dividing the f-number by √2 restores it because pupil
+  // area scales as diameter squared.
   const stops = Math.log2(125 / s.exposureTime) + 2 * Math.log2(2.8 / s.fStop)
   const loss = s.macroRatio ? extensionLoss(s, focalLength(s)) * (1 - s.macroComp / 100) : 0
   const polarizer = activeFilter(s) === 'Circular polarizer' ? 1.5 * s.filterStrength / 100 : 0

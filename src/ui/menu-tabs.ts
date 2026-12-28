@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { tabIndexFor } from './tab-keys'
 import { html, LitElement } from 'lit'
 import { emit } from './events'
@@ -38,7 +39,7 @@ export class MenuTabs extends LitElement {
         <select aria-label=${label} aria-description="Choose which settings are listed below."
           @change=${(e: Event) => this.choose((e.currentTarget as HTMLSelectElement).value)}>
           ${tabs.map(({ id }) => html`<option .selected=${id === selected}>${id}</option>`)}</select><i></i></label>`
-    return html`<nav role="tablist" aria-label=${label} @keydown=${this.keys}>${tabs.map(({ id, letter }) => {
+    return html`<nav role="tablist" aria-label=${label} @keydown=${inputDispatcher.focused(this.keys)}>${tabs.map(({ id, letter }) => {
       const at = id.indexOf(letter)
       return html`<button type="button" role="tab" aria-label=${id} aria-selected=${id === selected} tabindex=${id === selected ? 0 : -1}
         aria-description=${`List the settings under ${id}.`} @click=${() => this.choose(id)}>${id.slice(0, at)}<u>${letter}</u>${id.slice(at + 1)}</button>`

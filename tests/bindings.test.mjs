@@ -274,6 +274,7 @@ test('a stored layout validates every route before replacing the defaults', t =>
   assert.equal(d.saved, false)
   d.poll([pad(5, 0, 0)])
   d.deadZone = .31
+  d.apps.assign('timeline', 'key:h', 'next')
   d.enabled = false
   d.bind('key:m', [route('pause')])
   d.bind('raw:a5+', [route('-spray', {shape:'Late', amount:45, attack:40, release:140}), route('forward')])
@@ -284,6 +285,7 @@ test('a stored layout validates every route before replacing the defaults', t =>
   assert.deepEqual(restored.routes, d.routes)
   assert.equal(restored.shortcut('mixer'), 'L')
   assert.equal(restored.shortcut('math'), 'Shift+M')
+  assert.equal(restored.apps.lookup('timeline', 'key:h'), 'next')
   assert.equal(restored.deadZone, .31)
   assert.equal(restored.enabled, false)
   stored = undefined
@@ -606,6 +608,17 @@ test('Explorer bindings use the device save and reset path without stealing canv
     globalThis.localStorage = { getItem: () => stored, setItem: (_, s) => { stored = s } }
     const d = new Devices(() => assert.fail())
     assert.equal(d.explorer.lookup('Ctrl+Shift+N'), 'create')
+    assert.equal(d.explorer.lookup('Shift+Enter'), 'jump')
+    d.explorer.restore({ rename: 'Shift+Enter', window: 'F7' })
+    assert.equal(d.explorer.lookup('Shift+Enter'), 'rename')
+    assert.equal(d.explorer.lookup('F7'), 'window')
+    assert.equal(d.explorer.layout.jump, '')
+    d.explorer.reset()
+    assert.equal(d.explorer.assign('jump', 'Ctrl+F7'), '')
+    assert.match(d.explorer.assign('cancel', 'A'), /typing/)
+    d.explorer.restore({ accept: 'Shift+1', cancel: 'Q' })
+    assert.equal(d.explorer.lookup('Enter'), 'accept')
+    assert.equal(d.explorer.lookup('Escape'), 'cancel')
     assert.match(d.explorer.assign('rename', 'Ctrl+C'), /Already used/)
     assert.equal(d.explorer.assign('rename', 'F4'), '')
     assert.equal(d.explorer.assign('remove', ''), '')
@@ -613,10 +626,13 @@ test('Explorer bindings use the device save and reset path without stealing canv
     const fresh = new Devices(() => assert.fail())
     fresh.restore()
     assert.equal(fresh.explorer.lookup('F4'), 'rename')
+    assert.equal(fresh.explorer.lookup('Ctrl+F7'), 'jump')
+    assert.equal(fresh.explorer.lookup('Shift+Enter'), undefined)
     assert.equal(fresh.explorer.lookup('F2'), undefined)
     assert.equal(fresh.explorer.lookup('Delete'), undefined)
     fresh.reset()
     assert.equal(fresh.explorer.lookup('F2'), 'rename')
+    assert.equal(fresh.explorer.lookup('Shift+Enter'), 'jump')
     assert.equal(fresh.explorer.lookup('Delete'), 'remove')
   } finally { globalThis.localStorage = previous }
 })

@@ -1,10 +1,14 @@
-import { ShaderSource } from './shader-source'
+import { omitFeature, ShaderSource } from './shader-source'
 import { xmasShaders } from './christmas/passes'
 import { redwoodShaders } from './redwoods/passes'
 import airjetShader from './airjet.wgsl'
 import { altarShader } from './altar-shader'
 import aquarium from './aquarium.wgsl'
 import bambooEdgesShader from './bamboo-edges.wgsl'
+import gorgeShader from './basalt-gorge.wgsl'
+import bridgeShader from './benson-bridge.wgsl'
+import gorgeTreeShader from './gorge-trees.wgsl'
+import { courseFiles } from './gorge-water'
 import bambooShader from './bamboo.wgsl'
 import bankLightShader from './bank-lightmap.wgsl'
 import boilFalls from './boil-falls.wgsl'
@@ -129,13 +133,13 @@ import zonesShader from './zones.wgsl'
 
 /** What stands under the sheet of water. The sheet, its spray and the mist
  * all need the same description of the rocks that intercept it. */
-export type Rock = 'clear' | 'struck' | 'parted'
+export type Rock = 'clear' | 'struck' | 'parted' | 'courses'
 
 const rockFiles = {
   clear: [],
   struck: [rockSprayShader],
   parted: [rockSprayShader, 'const ROCK_STANDS=true;\n'],
-} satisfies Record<Rock, string[]>
+} satisfies Record<Exclude<Rock, 'courses'>, string[]>
 
 // A file later in a family can override individual declarations. For example,
 // slide-stone.wgsl supplies bankWater while keeping the rest of the bank.
@@ -160,6 +164,7 @@ const shared = [
 const landscape = [
   bankLightShader,
   pyramidShader,
+  bridgeShader,
   bambooShader,
   maskShader,
   airjetShader,
@@ -183,6 +188,8 @@ const landscape = [
   shoreShader,
   rockProfileShader,
   lakeCliffShader,
+  gorgeShader,
+  gorgeTreeShader,
   snowLight,
   scene,
   treeRootShader,
@@ -190,6 +197,7 @@ const landscape = [
   birdShader,
 ]
 
+const ordinary = omitFeature(falls, 'courses')
 const cascade = [
   airjetShader,
   channel,
@@ -211,7 +219,7 @@ const cascade = [
   duck,
   debris,
   diveBubbles,
-  falls,
+  ordinary,
   cataract,
   whiteWater,
   elements,
@@ -236,9 +244,18 @@ export function shaderLibrary(device: GPUDevice) {
     return () => (source ??= shader(label, ...files))
   }
 
-  function overRocks(label: string, ...files: string[]) {
+  let gorge: string[] | undefined
+  const baseCourses = cascade.map(file => (file === ordinary ? falls : file))
+  const inCourses = () => (gorge ??= courseFiles(baseCourses))
+  let falling: ShaderSource | undefined
+
+  function overRocks(label: string, file: string) {
     const sources: Partial<Record<Rock, ShaderSource>> = {}
-    return (rock: Rock) => (sources[rock] ??= shader(label, ...cascade, ...rockFiles[rock], ...files))
+    return (rock: Rock) =>
+      (sources[rock] ??=
+        rock === 'courses'
+          ? shader(label, ...courseFiles([...baseCourses, file]))
+          : shader(label, ...cascade, ...rockFiles[rock], file))
   }
 
   return {
@@ -277,6 +294,7 @@ export function shaderLibrary(device: GPUDevice) {
       videoRack,
     ),
 
+    courses: () => (falling ??= shader('Falls in a gorge', ...inCourses())),
     mist: overRocks('Mist', mistShader),
     boiling: overRocks('Boiling falls', boilFalls),
     steam: lazy('Boiling fog', ...cascade, mistShader, boilFog),
@@ -284,6 +302,7 @@ export function shaderLibrary(device: GPUDevice) {
     struck: lazy('Rock spray', ...cascade, ...rockFiles.struck),
     parted: lazy('Falls on a placed rock', ...cascade, ...rockFiles.parted),
     placed: lazy('Placed rocks', ...landscape, placedStoneShader),
+    bridgeRail: lazy('Rail of the footbridge', ...landscape),
     bamboo: lazy('Bamboo edges', ...landscape, bambooEdgesShader),
     wetRock: lazy('Water over the placed rock', ...landscape, rockSprayShader, rockWaterShader, mistShader),
     slideRock: lazy('Rock under the falls', ...landscape, slideStoneShader),

@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { html, type PropertyValues } from 'lit'
 import { orbitDials } from '../sim/post-programs'
 import { draftFrame } from '../sim/frames'
@@ -159,7 +160,7 @@ export class OrbitDisplay extends PadControl {
       </div>
       <div class="glass" role="group" tabindex="0" aria-label=${shape ? 'Julia seed' : 'Orbit centre'}
         aria-description=${hint} data-tip=${hint} ?data-shape=${shape}
-        @pointerdown=${this.start} @pointermove=${this.move} @keydown=${this.key}
+        @pointerdown=${this.start} @pointermove=${this.move} @keydown=${inputDispatcher.focused(this.key)}
         @pointerup=${this.stop} @pointercancel=${this.stop} @lostpointercapture=${this.stop}>
         <canvas role="img" aria-label="Isolated orbit field and refraction grid"></canvas>
       </div>

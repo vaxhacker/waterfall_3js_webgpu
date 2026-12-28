@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { html, LitElement, nothing, type PropertyDeclarations, type PropertyValues } from 'lit'
 import { keyed } from 'lit/directives/keyed.js'
 import { assignable, channels, type Channel } from '../sim/modulation'
@@ -282,7 +283,7 @@ export class ParameterRoutes extends LitElement {
         }, { capture: true, signal })
         if (axis) {
           button.setPointerCapture(e.pointerId)
-          window.addEventListener('keydown', this.escapeDrag, { capture: true, signal })
+          inputDispatcher.register('drag', this.escapeDrag, signal)
         }
         this.hold = window.setTimeout(() => {
           this.held = true
@@ -298,12 +299,12 @@ export class ParameterRoutes extends LitElement {
         this.held = true
         void this.openAmount(bit)
       }}
-      @keydown=${(e: KeyboardEvent) => {
+      @keydown=${inputDispatcher.focused((e: KeyboardEvent) => {
         if (e.key !== 'ArrowDown') return
         e.preventDefault()
         e.stopPropagation()
         if (!idle) void this.openAmount(bit)
-      }}
+      })}
       @click=${(e: MouseEvent) => {
         if (idle || (this.held && e.detail)) return
         if (!channel || active) void this.openAmount(bit)
@@ -327,13 +328,13 @@ export class ParameterRoutes extends LitElement {
     const depth = channel ? this.sources?.[`depth${channel}`] : undefined
     return keyed(editor, html`<div class="amount route-panel" popover=${this.docked ? nothing : 'manual'} role="group"
       aria-label=${name + ' mapping · ' + label}
-      @keydown=${(e: KeyboardEvent) => {
+      @keydown=${inputDispatcher.focused((e: KeyboardEvent) => {
         e.stopPropagation()
         if (e.key === 'Escape' || (e.key === 'Enter' && e.composedPath()[0] instanceof HTMLInputElement)) {
           e.preventDefault()
           if (active()) this.closeAmount()
         }
-      }}>
+      })}>
       <div class="row route-title">
         <b style=${'--signal:' + (channel ? lfoColors[channel] : '#fa91bc')}>${name}</b>
         <strong>${label}</strong>
@@ -368,6 +369,24 @@ export class ParameterRoutes extends LitElement {
       </div>`}
     </div>`)
   }
+  protected mapButton(label: string) {
+    const mapped = [...channels, 'Sidechain'].filter((_, i) => this.mask & (1 << i)).join(', ')
+    return html`<button
+      class=${mapped ? 'map active' : 'map'}
+      aria-label=${'Map LFO · ' + label}
+      aria-expanded=${!!this.mapping}
+      aria-description=${
+        (mapped ? 'Mapped to ' + mapped + '. ' : '') +
+        'Choose A–D for an oscillator. Drag a connected letter for amount or click to edit. SC shows the source, amount and range here.'
+      }
+      @click=${() => {
+        this.mapping = !this.mapping
+        this.editing = 0
+      }}
+    >
+      ${icon('math', 17)}
+    </button>`
+  }
   protected routeRow(label: string, inline = false) {
     return html`<div part="sockets" class="channels ${inline ? 'letters' : this.compact ? 'routing' : ''}" aria-label=${'Modulation · ' + label} role="group">
       ${!inline && this.compact ? 'LFO' : nothing}
@@ -377,7 +396,12 @@ export class ParameterRoutes extends LitElement {
   }
   protected override render() {
     const label = this.label ?? controls[this.param][0]
-    return html`<div class="routes">${assignable(this.param) ? this.routeRow(label, true) : nothing}<slot></slot></div>
+    const mappable = assignable(this.param)
+    return html`<div class="routes">
+        ${!mappable ? nothing : this.compact ? this.mapButton(label) : this.routeRow(label, true)}
+        <slot></slot>
+      </div>
+      ${mappable && this.compact && this.mapping ? this.routeRow(label, true) : nothing}
       ${this.editing ? this.amountEditor(label) : nothing}`
   }
 }

@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { html, LitElement, nothing } from 'lit'
 import { createRef, ref } from 'lit/directives/ref.js'
 import { logger } from '../sim/event-log'
@@ -164,11 +165,11 @@ export class OpenPanel extends LitElement {
           <span>Paste a gist address, a WaterfallSim link or the text of a scene or tour</span>
           <textarea rows="3" spellcheck="false" autocapitalize="off" .value=${text}
             @input=${(event: Event) => this.reset((event.target as HTMLTextAreaElement).value)}
-            @keydown=${(event: KeyboardEvent) => {
+            @keydown=${inputDispatcher.focused((event: KeyboardEvent) => {
               if (event.key !== 'Enter' || event.shiftKey || event.isComposing || kind === 'json') return
               event.preventDefault()
               this.lookInside()
-            }}></textarea>
+            })}></textarea>
         </label>
         ${kind && !found && !busy ? html`<p class="kind">${kinds[kind]}</p>` : nothing}
         <div class="buttons">

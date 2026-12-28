@@ -1,3 +1,4 @@
+import { appTitles } from '../app-titles'
 import { html, nothing, type PropertyValues } from 'lit'
 import type { CascadeTransit } from '../sim/cascade'
 import type { Parameter, Settings } from '../sim/settings'
@@ -49,8 +50,8 @@ export class HydroStudio extends InstrumentPanel {
   protected override render() {
     const s = this.settings, still = stillPool(s), turning = whirling(s) && !still
     const chosen = still ? undefined : whirlChoices.find(({ patch }) => matchesRecipe(s, patch))?.name
-    return html`<article aria-label="Hydrodynamics">
-      <h2>Hydrodynamics</h2>
+    return html`<article aria-label=${appTitles.hydro}>
+      <h2>${appTitles.hydro}</h2>
       <flow-chart .settings=${s} .live=${this.live} .running=${this.running} .readTransit=${this.readTransit} ?whirling=${turning} ?streaming=${!still}>
         ${turning ? nothing : html`<span slot="start">${still || html`<button @click=${this.start}>Start a whirlpool</button>`}</span>`}
       </flow-chart>

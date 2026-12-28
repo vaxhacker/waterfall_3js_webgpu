@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { html, LitElement, nothing, svg } from 'lit'
 import { mushrooms } from '../sim/life'
 import { advice } from './advice'
@@ -32,7 +33,7 @@ export class ShroomRow extends LitElement {
     buttons[to]?.focus({ preventScroll: true })
   }
   protected override render() {
-    return html`<div role="radiogroup" aria-label="Kind of mushroom" @keydown=${this.keys}>${choices.map((name) => html`<button type="button"
+    return html`<div role="radiogroup" aria-label="Kind of mushroom" @keydown=${inputDispatcher.focused(this.keys)}>${choices.map((name) => html`<button type="button"
       role="radio" aria-checked=${name === this.kind} tabindex=${name === this.kind ? 0 : -1} ?data-entry=${name === this.kind} aria-label=${name}
       aria-description=${name === this.kind ? advice.mushroom : nothing} @click=${() => emit(this, 'choose', name)}>
       <svg viewBox="-52 -118 104 120" preserveAspectRatio="xMidYMax" aria-hidden="true">${shroomDrawings(name).map(({ cap, stem, detail, x, size, kind }) =>

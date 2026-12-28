@@ -23,7 +23,7 @@ One checkbox covers the whole review above. Replace “Pending” with a linked 
 
 ## Review queue
 
-**0 of 519** scenes signed off in this pass. Every link loads the named scene. A lightning bolt indicates lightning. Other scenes can contain flashes or rapid movement.
+**0 of 520** scenes signed off in this pass. Every link loads the named scene. A lightning bolt indicates lightning. Other scenes can contain flashes or rapid movement.
 
 ### Natural wonders
 
@@ -180,7 +180,7 @@ One checkbox covers the whole review above. Replace “Pending” with a linked 
 
 - [ ] 85 · [Niagara · Horseshoe Falls](https://thewaterfall.co/#p=ocj9xr) · 2 tours — Pending
 - [ ] 86 · [Victoria Falls](https://thewaterfall.co/#p=1eppvb6) · 2 tours — Pending
-- [ ] 87 · [Multnomah Falls](https://thewaterfall.co/#p=1qbu8ls) · 2 tours — Pending
+- [ ] 87 · [Multnomah Falls](https://thewaterfall.co/#p=1qbu8ls) · 3 tours — Pending
 - [ ] 88 · [Latourell Falls](https://thewaterfall.co/#p=xgq1w1) · 2 tours — Pending
 - [ ] 127 · [Iguazú Falls](https://thewaterfall.co/#p=1udr0ch) · 1 tour — Pending
 - [ ] 128 · [Angel Falls](https://thewaterfall.co/#p=149levc) · 1 tour — Pending
@@ -816,3 +816,7 @@ One checkbox covers the whole review above. Replace “Pending” with a linked 
 
 - [ ] 518 · [Before the Footprints](https://thewaterfall.co/#p=ijw68j) · 1 tour — Pending
 - [ ] 519 · [Each Grain Casts a Shadow](https://thewaterfall.co/#p=1gzc7ss) · 1 tour — Pending
+
+### Crossing Multnomah Creek
+
+- [ ] 520 · [Closed Until the Thaw](https://thewaterfall.co/#p=k5nvt2) · 1 tour — Pending

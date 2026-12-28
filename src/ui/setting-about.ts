@@ -1,13 +1,13 @@
 import { html, nothing, type PropertyDeclarations } from 'lit'
 import { isMacro } from '../sim/macro-dials'
 import { macroLabel } from '../sim/macros'
-import { defaults, type Parameter, type Settings } from '../sim/settings'
+import { defaults, type Settings } from '../sim/settings'
 import { advice } from './advice'
-import { isChoice, isSwitch, isText, settingLabel } from './catalog'
-import { emit, SettingsPanel, type Field, type FlowSlider } from './fields'
+import { settingLabel } from './catalog'
+import { emit, SettingsPanel, type Field } from './fields'
 import { icon } from './icons'
 import { displayValue } from './parameter-help'
-import { lfoColors } from './parameter-routes'
+import { lfoColors, type ParameterRoutes } from './parameter-routes'
 import { appPath, inspectorPath } from './paths'
 import { besideSetting, movedBy, moversOf, shortLabel, type Mover } from './setting-facts'
 import { jumpTo, settingPlace } from './setting-place'
@@ -48,22 +48,16 @@ export class SettingAbout extends SettingsPanel {
   constructor() {
     super()
     this.tags = []
+    this.compactSliders = false
   }
   private get label() {
     const { field, base } = this
     return isMacro(field) ? macroLabel(base, field) : settingLabel(field)
   }
-  // There is room here for the source buttons, so they need no opening. The
-  // heading above shows the name and the marks.
-  private editor() {
-    const { field, settings, label } = this
-    if (isText(field) || isChoice(field) || isSwitch(field)) return this.control(field)
-    const key = field as Parameter
-    return html`<flow-slider .param=${key} .label=${label} .value=${this.base[key]} .sources=${settings}
-      .live=${settings[key] !== this.base[key] ? settings[key] : undefined}
-      .mask=${settings.routes[key] ?? 0} .amounts=${settings.routeAmounts?.[key]}
-      .ranges=${settings.routeRanges?.[key]}></flow-slider>`
-  }
+  // The heading owns the pin. Keep the source buttons open for the mover list.
+  protected override pin() { return nothing }
+  protected override get writtenDials() { return this.base }
+
   private readonly reset = () => {
     this.renderRoot.querySelector<HTMLElement>('h3')?.focus({ preventScroll: true })
     emit(this, 'reset-setting', this.field)
@@ -72,7 +66,7 @@ export class SettingAbout extends SettingsPanel {
     if (mover.kind === 'px24') emit(this, 'open-instrument', 'px24')
     else if (mover.kind === 'octopus') jumpTo(this, this.field, 'octopus')
     else if (mover.kind === 'macro') jumpTo(this, mover.key)
-    else void this.renderRoot.querySelector<FlowSlider>('flow-slider')?.openAmount(mover.bit)
+    else void this.renderRoot.querySelector<ParameterRoutes>('flow-slider, parameter-routes')?.openAmount(mover.bit)
   }
   private mover(mover: Mover) {
     const { kind, name, detail } = mover
@@ -92,10 +86,10 @@ export class SettingAbout extends SettingsPanel {
     const { field, base, origin, tags, change, label } = this
     const movers = moversOf(base, field)
     return html`<small class="place" dir="auto">${appPath(inspectorPath(field, base.riverLinked, base.riverEnabled))}</small>
-      <header><h3 tabindex="-1">${label}</h3>${isChoice(field) || isSwitch(field) ? nothing : this.pin(field, label)}</header>
+      <header><h3 tabindex="-1">${label}</h3>${super.pin(field, label)}</header>
       ${settingPlace(field, base).window === 'explorer' ? nothing : html`<setting-jump .field=${field} .scene=${base} .label=${label}></setting-jump>`}
       <p>${advice[field]}</p>
-      ${this.editor()}
+      ${this.control(field, label)}
       <dl><dt>This scene</dt><dd>${displayValue(field, origin[field])}</dd>
         <dt>Default</dt><dd>${displayValue(field, defaults[field])}</dd></dl>
       ${change ? html`<button type="button" class="back" @click=${this.reset}>${icon('reset', 14)}

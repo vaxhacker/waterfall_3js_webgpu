@@ -6,7 +6,7 @@ import { readPattern } from '../sim/surge-pattern'
 import { readWords } from '../sim/scripture-words'
 import { brand } from '../brand'
 import { controls, defaults } from '../sim/settings'
-import { isChoice, isField, isSwitch, settingLabel } from './catalog'
+import { isChoice, isField, isSwitch, isText, settingEditor, settingLabel } from './catalog'
 import type { Field } from './fields'
 import { settingLocations } from './setting-locations'
 
@@ -154,7 +154,17 @@ function treeCount(text: unknown) {
   return `${n || 'no'} ${n === 1 ? 'tree' : 'trees'}`
 }
 
+/** The control can show a name or a pattern for a stored number. */
 export function displayValue(key: Field, value: unknown) {
+  const editor = settingEditor(key)
+  if (editor.kind === 'indexed') return editor.options[Math.round(Number(value)) - controls[editor.key][1]] ?? String(value)
+  if (editor.kind === 'steps') return Math.round(Number(value)).toString(2).replaceAll('0', '').length + ' of 16 steps'
+  if (editor.kind === 'switch') return Number(value) >= 0.5 ? 'on' : 'off'
+  return literalValue(key, value)
+}
+
+/** Keep the number and its unit where the reader needs to type it, as in Lisp. */
+export function literalValue(key: Field, value: unknown) {
   if (typeof value === 'boolean') return value ? 'on' : 'off'
   if (key === 'diveShafts' && value === -1) return 'Follow caustics'
   if (key === 'diveParticles' && value === -1) return 'Follow bubbles'
@@ -165,7 +175,7 @@ export function displayValue(key: Field, value: unknown) {
   if (key === 'deer') return deerCount(value)
   if (key === 'mushroomPatches') return value ? 'Custom' : 'Automatic'
   if (key === 'xmasTrees') return treeCount(value)
-  if (isChoice(key) || isSwitch(key)) return String(value)
+  if (isChoice(key) || isSwitch(key) || isText(key)) return String(value)
   const unit = controls[key][4]
   return String(value) + (unit && !['%', '×', '°', ':1'].includes(unit) ? ' ' : '') + unit
 }

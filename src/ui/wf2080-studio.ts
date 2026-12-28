@@ -1,3 +1,4 @@
+import { appTitles } from '../app-titles'
 import { observeSize } from './observe-size'
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit'
 import type { WfReading } from '../sim/wf2080'
@@ -74,10 +75,7 @@ export class Wf2080Studio extends InstrumentPanel {
     super()
     // Phone mode changes the rack's height. Observe only its available width
     // so the layout switch cannot trigger a second resize in the same frame.
-    observeSize(this, ([entry]) => {
-      // Below this the VALUE wheel leaves the rack and the layer keys cover the screen.
-      if (entry?.contentRect.width) this.phone = entry.contentRect.width < 618
-    }, '.rack-width')
+    observeSize(this, ([entry]) => this.fitRack(entry?.contentRect.width), '.rack-width')
     this.chosen = this.mapped = 'audioWf2080Bright'
     this.page = 'Tone'
     this.layer = 0
@@ -86,6 +84,17 @@ export class Wf2080Studio extends InstrumentPanel {
     this.waking = false
     this.addEventListener('tune', event => this.switchOn((event as CustomEvent<Partial<Settings>>).detail, 'audioWf2080', 'audioMixWf2080Mute'))
     new VisibleMeter(this, 120, () => !!(this.running && this.settings.audioWf2080), () => { this.heard = this.report() })
+  }
+  private fitRack(width?: number) {
+    // Below this the VALUE wheel leaves the rack and the layer keys cover the screen.
+    if (width) this.phone = width < 618
+  }
+  /** The sound buttons move between racks on a phone. Choose the rack before
+   * a jump takes the keyboard, even on the first visit before the size report. */
+  openSetting(key: string) {
+    if (key !== 'audioWf2080Sound') return
+    const rack = this.renderRoot.querySelector('.rack-width')
+    if (rack) this.fitRack(Number.parseFloat(getComputedStyle(rack).width))
   }
   override disconnectedCallback() {
     clearTimeout(this.wakeTimer)
@@ -192,7 +201,7 @@ export class Wf2080Studio extends InstrumentPanel {
     const part = (dots: number, of: number) => `${(100 * dots / of).toFixed(2)}%`
     const sounds = html`<div class="sounds" role="group" aria-label="Sound" data-setting="audioWf2080Sound">${wfSounds.map(({ name, hint }, i) => html`<button type="button" class="sound"
           aria-pressed=${i === playing} data-tip=${hint} aria-description=${`${hint} Press again to turn it off.`} @click=${(e: MouseEvent) => this.press(i, e.detail)}>${name}</button>`)}</div>`
-    return html`<article aria-label="WF-2080" ?data-phone=${phone} @focusin=${this.take} @pointerdown=${this.take} @tune=${this.take}>
+    return html`<article aria-label=${appTitles.wf2080} ?data-phone=${phone} @focusin=${this.take} @pointerdown=${this.take} @tune=${this.take}>
       ${ear('left', html`<maker-mark class="sticker stripes"></maker-mark>`)}
       <section class="unit main">
         <header>

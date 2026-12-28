@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { html, LitElement, type PropertyValues } from 'lit'
 import type { CascadeTransit } from '../sim/cascade'
 import { type DebrisMark, releaseRate } from '../sim/debris'
@@ -98,7 +99,7 @@ export class DebrisMap extends LitElement {
       aria-label=${`Outlet ${id}, ${s[kx].toFixed(2)} m across, ${s[kz].toFixed(2)} m along`}
       aria-description="Drag or use arrow keys to position. Shift and arrows move ten centimetres."
       aria-pressed=${active} @pointerdown=${pull} @pointermove=${drag.move} @pointerup=${drag.end}
-      @lostpointercapture=${drag.cancel} @pointercancel=${drag.cancel} @keydown=${key}
+      @lostpointercapture=${drag.cancel} @pointercancel=${drag.cancel} @keydown=${inputDispatcher.focused(key)}
       @click=${(e: MouseEvent) => { if (!active && (!e.detail || !this.moved)) place(0, 0) }}>${id}</button>`
   }
   private act(action: 'release' | 'clear') {

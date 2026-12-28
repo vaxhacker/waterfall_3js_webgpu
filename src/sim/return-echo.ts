@@ -87,6 +87,10 @@ export function createReturnEcho(
     adjust(high.frequency, Math.min(ctx.sampleRate * 0.47, s.audioReturnEchoHighCut))
     adjust(channels[1].seed.gain, 1 - 0.75 * bounce)
     for (const { same, other } of channels) {
+      // Add the two feedback rows and the sum scales by f. Subtract them and the
+      // difference scales by f(1−2b), with f = feedback and b = bounce. For a
+      // small left pulse at 75% bounce, (L−R)/(L+R) went 1, −.5, .25, −.125 over
+      // four echoes. At 50% both ears match after the first.
       adjust(same.gain, feedback * (1 - bounce))
       adjust(other.gain, feedback * bounce)
     }

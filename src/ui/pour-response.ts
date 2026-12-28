@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { html, LitElement, nothing, svg, type PropertyValues } from 'lit'
 import { guard } from 'lit/directives/guard.js'
 import { live } from 'lit/directives/live.js'
@@ -153,7 +154,7 @@ export class PourResponse extends LitElement {
         <input type="range" min="0" max="100" step="0.1" aria-label="B setting on viscosity curve"
           .value=${live(String(value))} aria-valuetext=${value.toFixed(1) + '% before bias'}
           aria-description=${chartHint} @pointerdown=${(event: PointerEvent) => this.held.press(event, 'liquidMix', value)}
-          @keydown=${(event: KeyboardEvent) => this.held.key(event, 'liquidMix', value)}
+          @keydown=${inputDispatcher.focused((event: KeyboardEvent) => this.held.key(event, 'liquidMix', value))}
           @input=${(event: Event) => {
             const liquidMix = (event.currentTarget as HTMLInputElement).valueAsNumber
             this.held.move('liquidMix', liquidMix)

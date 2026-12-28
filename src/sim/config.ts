@@ -43,6 +43,8 @@ import { skipPatterns, readSkipSchedule } from './skipping'
 import type { LinkScenes } from './link-releases'
 import { earlierScenes } from './earlier-scenes'
 import formerSettings from './removed-scenes.json'
+import {readVintageFX} from './vintage-effects'
+import { readVintage } from './vintage-design'
 import { readPattern } from './px24'
 import { fittedLandscape, laterDefaults } from './later-settings'
 import { groupOptions, groupReaders } from './setting-groups'
@@ -443,6 +445,8 @@ function validateFields(o: Record<string, unknown>, keys: readonly string[]): Pa
       readWords(value)
       result[key] = value
     } else if (key === 'effectChains') result[key] = readEffectChains(value)
+    else if (key === 'vintageFX') result[key] = readVintageFX(value)
+    else if (key === 'vintageEQ') result[key] = readVintage(value)
     else if (key === 'px24') result[key] = readPattern(value)
     else if (key === 'explorerFolders') result[key] = readFolders(value)
     else if (key === 'octopus') result[key] = readOctopus(value)
@@ -478,7 +482,7 @@ function validateFields(o: Record<string, unknown>, keys: readonly string[]): Pa
         for (const [bit, amount] of Object.entries(record(bits))) {
           if (!['1', '2', '4', '8', '16'].includes(bit)) throw Error('Invalid route input')
           if (key === 'routeAmounts') number(amount, -1, 1)
-          else checkRange(name as Parameter, record(amount))
+          else checkRange(name as Parameter, Number(bit), record(amount))
         }
       }
       result[key] = structuredClone(amounts)
@@ -625,6 +629,7 @@ export function sceneJSON(
       auto: camera.auto,
       clock: camera.clock,
       arrival: camera.arrival,
+      descent: camera.descent || undefined,
       dive: settings.diveEnabled ? camera.dive.snapshot() : undefined,
     },
     physics: {
@@ -734,6 +739,7 @@ export function restoreScene(text: string, camera: CameraRig, sim: Simulation) {
     pitch: number(c.pitch, -0.55, 1.54),
     radius: number(c.radius, 0.45, 37),
     target: vec(c.target),
+    descent: number(c.descent ?? 0, 0),
     auto: flag(c.auto),
     clock: number(c.clock, 0),
     arrival: number(c.arrival ?? 20, 0),

@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { type Gesture, PressDrag } from './press-drag'
 
 /** A drag on a drawing that never has the keyboard itself. Escape still puts
@@ -7,7 +8,7 @@ export class DrawingDrag extends PressDrag {
     super.start(event, gesture)
     const over = new AbortController(), { signal } = over
     const up = ({ pointerId }: PointerEvent) => { if (pointerId === event.pointerId) over.abort() }
-    window.addEventListener('keydown', (key) => { if (this.escape(key)) over.abort() }, { capture: true, signal })
+    inputDispatcher.register('drag', key => { if (this.escape(key)) over.abort() }, signal)
     window.addEventListener('pointerup', up, { signal })
     window.addEventListener('pointercancel', up, { signal })
   }

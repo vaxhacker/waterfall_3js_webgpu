@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { html, nothing, type LitElement, type ReactiveController } from 'lit'
 import type { Request } from '../sim/input-source'
 import { assignable } from '../sim/destinations'
@@ -41,7 +42,10 @@ export class ClickMapping implements ReactiveController {
       this.pending = { ...(e as CustomEvent<Source>).detail, owner:this.owner(), origin }
       this.listening = new AbortController()
       const options = { capture:true, signal:this.listening.signal }
-      window.addEventListener('keydown',this.escape,options)
+      inputDispatcher.register('mapping', event => {
+        if (event.key === 'Escape') this.escape(event)
+        else if (event.composedPath().includes(host)) this.capture(event)
+      }, options.signal)
       // Choosing a different reading ends the old gesture. Keep focus on
       // the new choice and wait for its own Map click before capturing.
       host.addEventListener('select-signal', event => {
@@ -49,7 +53,7 @@ export class ClickMapping implements ReactiveController {
         this.clear()
         this.host.requestUpdate()
       },options)
-      for (const type of ['pointerdown','pointerup','pointercancel','touchstart','touchend','input','pointerover','pointerout','click','wheel','keydown'])
+      for (const type of ['pointerdown','pointerup','pointercancel','touchstart','touchend','input','pointerover','pointerout','click','wheel'])
         host.addEventListener(type,this.capture,options)
       this.host.requestUpdate()
     })
@@ -199,9 +203,9 @@ export class ClickMapping implements ReactiveController {
     const key = this.inspected?.key
     if (!key || this.inspected?.owner !== this.owner() || !((this.base().routes[key] ?? 0) & 16)) return nothing
     const base = this.base()
-    return html`<div class="sc-mapping sc-inspect" @keydown=${(e: KeyboardEvent) => {
+    return html`<div class="sc-mapping sc-inspect" @keydown=${inputDispatcher.focused((e: KeyboardEvent) => {
       if (e.key === 'Escape') { e.stopPropagation(); this.close() }
-    }}>
+    })}>
       <b>${targetLabel(base,key)}</b><button @click=${this.close}>Done</button>
       <sidechain-fields active .param=${key} .base=${base} .label=${targetLabel(base,key)}
         .value=${sidechainConnection(base,key)}

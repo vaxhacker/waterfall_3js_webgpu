@@ -1,3 +1,4 @@
+import { appTitles } from '../app-titles'
 import { html, nothing, type PropertyValues } from 'lit'
 import type { VideoFeed } from '../gpu/video-monitor'
 import type { Parameter, Settings } from '../sim/settings'
@@ -58,9 +59,9 @@ export class FathomzStudio extends InstrumentPanel {
 
   protected override render() {
     const s = this.settings, matching = looks.find(({ id }) => matchesRecipe(s, seaLooks[id] ?? {}))?.id
-    return html`<article aria-label="FATHOMZ">
+    return html`<article aria-label=${appTitles.fathomz}>
       <header>
-        <h2>FATHOMZ</h2>
+        <h2>${appTitles.fathomz}</h2>
         <program-bar label="Look" placeholder="Choose a look" .options=${looks} .value=${matching ?? this.last.name}
           .note=${matching || !this.last.name ? undefined : 'edited'} @choose=${(event: CustomEvent<string>) => this.apply(event.detail)}></program-bar>
       </header>

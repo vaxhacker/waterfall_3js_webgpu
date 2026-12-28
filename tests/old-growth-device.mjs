@@ -47,6 +47,9 @@ export async function checkOldGrowth(page) {
     const firstTree = panel.locator('tree-scale img.tree')
     assert.ok(await firstTree.evaluate(el => el.complete && el.naturalWidth > 0))
     assert.deepEqual(await asked(), [], 'opening changes nothing')
+    const arrangement = panel.getByRole('textbox', { name: 'Arrangement', exact: true, includeHidden: true })
+    const resting = () => arrangement.evaluate(el => el.getRootNode().host.inert)
+    assert.equal(await resting(), true, 'the arrangement is inert until redwoods grow')
     assert.equal(await panel.getByRole('slider', { disabled: false }).count(), 14)
     await button('Grow redwoods').click()
     assert.deepEqual(await asked(), [{ redwoods: 9 }])
@@ -54,7 +57,9 @@ export async function checkOldGrowth(page) {
     assert.match(await status.innerText(), /Growing redwoods/)
     await panel.locator('.picture redwood-glass').evaluate(el => el.view.planting(false))
     assert.match(await status.innerText(), /Rendering tree/)
-    assert.equal(await panel.getByRole('slider', { disabled: false }).count(), 15)
+    assert.equal(await panel.getByRole('slider', { disabled: false }).count(), 14)
+    assert.equal(await resting(), false)
+    assert.equal(await arrangement.getAttribute('data-setting'), 'redwoodSeed')
     const height = slider('Height')
     assert.ok(await height.evaluate(el => el.matches(':focus')), 'the height has the focus once the button is gone')
 
@@ -171,18 +176,19 @@ export async function checkOldGrowth(page) {
     const limbs = () => panel.evaluate(el => {
       const scale = el.shadowRoot.querySelector('tree-scale'), root = scale.shadowRoot, left = (n) => n.getBoundingClientRect().left
       const end = left(root.querySelector('.axis')) + root.querySelector('redwood-glass').look().size().room * scale.clientHeight / 118
-      return [left(root.querySelector('.rule')) - end, Math.min(...[...el.shadowRoot.querySelectorAll('h3, .groups flow-slider')].map(left)) - end]
+      return [left(root.querySelector('.rule')) - end, Math.min(...[...el.shadowRoot.querySelectorAll('h3, .groups flow-slider, .groups .number-entry')].map(left)) - end]
     })
     for (const width of [920, 768, 520, 390, 320]) {
       await page.setViewportSize({ width, height: 815 })
       await wait()
       const [line, words] = await limbs()
       assert.ok(Math.abs(line) < 1 && words > 4, `limbs end ${line} px before the scale and ${words} px before the words at ${width} px`)
-      const wide = await panel.evaluate(el => [el, ...el.shadowRoot.querySelectorAll('section, section > div, .height, .level, .groups flow-slider, face-picker, program-bar')]
+      const wide = await panel.evaluate(el => [el, ...el.shadowRoot.querySelectorAll('section, section > div, .height, .level, .groups flow-slider, .groups .number-entry, face-picker, program-bar')]
         .filter(n => n.scrollWidth > n.clientWidth + 1).map(n => n.param ?? n.className ?? n.localName))
       assert.deepEqual(wide, [], `${width} px`)
-      const lines = await panel.evaluate(el => [...el.shadowRoot.querySelectorAll('.groups flow-slider')]
-        .filter(n => n.shadowRoot.querySelector('label').getBoundingClientRect().height > 22).map(n => n.param))
+      const lines = await panel.evaluate(el => [...el.shadowRoot.querySelectorAll('.groups flow-slider, .groups .number-entry')]
+        .filter(n => (n.shadowRoot?.querySelector('label') ?? n.querySelector('.field-name')).getBoundingClientRect().height > 22)
+        .map(n => n.param ?? n.dataset.setting))
       assert.deepEqual(lines, [], `every name keeps to one line at ${width} px`)
     }
     console.log('OLD GROWTH · 18 settings, treetop, looks and five widths')

@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { watchStack } from './window-stack'
 import { titleStripes } from './title-stripes'
 import { icon } from './icons'
@@ -139,6 +140,10 @@ export class WindowMotion implements ReactiveController {
     }
     this.fit()
   }
+  restorePosition(x: number, y: number) {
+    const panel = this.panel
+    if (panel) this.float(x * (innerWidth - panel.offsetWidth), y * (innerHeight - panel.offsetHeight))
+  }
   private float(x: number, y: number) {
     const host = this.panel
     if (!host) return
@@ -221,7 +226,7 @@ export class WindowMotion implements ReactiveController {
       aria-description=${hint} data-tip=${hint} @pointerdown=${this.begin} @pointermove=${this.move}
       @lostpointercapture=${() => {
         this.grab = undefined
-      }} @keydown=${this.keys}>
+      }} @keydown=${inputDispatcher.focused(this.keys)}>
       <span class="grip" aria-hidden="true"></span>${content}
     </span>`
   }

@@ -1,3 +1,5 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
+import { appTitles } from '../app-titles'
 import { appBanks } from './app-banks'
 import { channelIndicator } from './channel-indicator'
 import { channelStatus } from './channel-status'
@@ -185,7 +187,7 @@ export class BellsStudio extends InstrumentPanel {
           @touchstart=${this.touch}
           @pointerdown=${(event: PointerEvent) => this.down(event, key)} @pointermove=${this.move}
           @pointerup=${this.release} @pointercancel=${this.release} @lostpointercapture=${this.release}
-          @keydown=${(e: KeyboardEvent) => this.keys(e, key)} @blur=${this.cancel}
+          @keydown=${inputDispatcher.focused((e: KeyboardEvent) => this.keys(e, key))} @blur=${this.cancel}
           @input=${(event: Event) => this.set(key, (event.currentTarget as HTMLInputElement).valueAsNumber)}
           @dblclick=${() => this.set(key, defaults[key])}/>
       </div>
@@ -206,7 +208,7 @@ export class BellsStudio extends InstrumentPanel {
     return html`<div class="case">
       ${paints}
       <header>
-        <h2>${hallmark}Belfry</h2>
+        <h2>${hallmark}${appTitles.bells}</h2>
         ${channelIndicator(s, 'Bells', block)}
         <preset-picker .scene=${this.scene} instant compact subject="Bells mix" .bank=${appBanks.bells} .settings=${this.authored}
           hint="Changes Glass bells, Forge hammer and Bell spread. Keeps the forge, clock and mixer settings."></preset-picker>

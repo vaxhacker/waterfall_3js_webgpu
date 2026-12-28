@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { html, LitElement, type PropertyValues } from 'lit'
 import { surgeKinds, type SurgeKind } from '../sim/surge-kinds'
 import { advice } from './advice'
@@ -45,7 +46,7 @@ export class KindList extends LitElement {
     list.scrollLeft = Math.max(right, Math.min(left, list.scrollLeft))
   }
   protected override render() {
-    return html`<div role="radiogroup" data-setting="surgeKind" aria-label="Kind of surge" aria-description=${advice.surgeKind} @keydown=${this.key}>
+    return html`<div role="radiogroup" data-setting="surgeKind" aria-label="Kind of surge" aria-description=${advice.surgeKind} @keydown=${inputDispatcher.focused(this.key)}>
       ${surgeKinds.map(kind => html`<kind-picture .kind=${kind} .chosen=${kind === this.value} @click=${() => this.choose(kind)}></kind-picture>`)}
     </div>`
   }

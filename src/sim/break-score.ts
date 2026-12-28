@@ -281,8 +281,14 @@ export function playBreak(
 export function drumSignal(s: Drums, tick: number, id: number) {
   if (!Number.isFinite(tick) || tick < 0 || !Number.isInteger(id) || id < first || id > 32) return 0
   const voice = (id - first) as DrumVoice
+  // One sixteenth lasts 60,000/(4 BPM) ms. A 100 ms fall spans .4 ticks at 60 BPM
+  // and .8 at 120. Both give ¼ of an isolated peak after 50 ms because the
+  // remaining fraction is squared.
   const release = (s.audioBreakFall * s.audioTempo) / 15000
   let peak = 0
+  // A delayed repeat can still be sounding after its parent step has aged past
+  // release. Swing adds at most .5 of a step and the last repeat at most .31, so
+  // one extra step covers both.
   for (let step = Math.floor(tick); step >= 0 && step > tick - release - 1; step--) {
     // Form the onset in score order. Subtracting swing separately can
     // put a hit just below zero at the very instant it should peak.

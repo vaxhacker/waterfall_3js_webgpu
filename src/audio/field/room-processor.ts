@@ -2,6 +2,31 @@ import { channelWeights } from './pickup'
 
 /** One sample clock for both stereo and labelled quad. No tempo or transport. */
 export const fieldRoomProcessor = 'wf-field-room-1'
+// Input 0 carries stereo and input 1 carries discrete quad. Each mic mixes its two
+// rows from channelWeights, filters each ear in colour(), then splits into a
+// direct signal and a send to one shared WaterRoom.
+//
+// The headphone pair delays a filtered L−R by round(.00018 × rate) frames, 8 at
+// 44.1 kHz and 9 at 48 kHz. Transferring it as (L−x, R+x) keeps the sum feeding
+// mono reflections unchanged, even when the channels sound quite different.
+//
+// Mic coefficients 0–11 are the pickup matrices. Index 12 is send gain, 13–14 are body
+// and air gain changes relative to unity, 15–16 are filter coefficients and 17 is
+// direct gain. Removal ramps the matrix to zero before clearing filter memory.
+//
+// WaterRoom keeps target t and smoothed p in the same layout. Slots 0–3 hold
+// feedback gains, 4–5 set damping and diffusion, 6 is predelay in samples, 7–8 mix
+// dry and wet. Each remaining triple stores a delay in samples and two ear gains.
+// A unity tap panned hard left has gain .45 there. At delay 100.25 the two samples
+// are .45 × .75 = .3375 and .45 × .25 = .1125.
+//
+// For a line of L samples, the feedback gain g satisfies g^(T × rate/L) = .001 for
+// T = decay clamped to .12–6.2 s. That's a 60 dB drop from circulation alone.
+// Filtering and mixing also affect the tail.
+//
+// For mean m across four lines, the diffuse return is m + (1−2d)(v−m) before the
+// line gains. Both endpoints preserve energy. Halfway, only the mean remains. A
+// return of (1,−1,0,0) vanishes at d=.5 and comes back inverted at d=1.
 export const fieldRoomSource = () => String.raw`
 const channelWeights = ${channelWeights.toString()}
 const limit = (x, a, b) => Math.max(a, Math.min(b, x))

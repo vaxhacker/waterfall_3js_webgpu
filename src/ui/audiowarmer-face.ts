@@ -56,13 +56,20 @@ export function warmthFace(name: WarmModel, heat: number) {
   const [paint, glow, kind, note] = plates[name]
   const id = warmModels.indexOf(name), voice = warmStage(192000, diodePair())
   const hot = heat - 12, amplitude = 10 ** ((hot - squeeze(hot)) / 20)
+  // At 192 kHz, 800 samples make one 240 Hz cycle. All twelve cycles use the same
+  // voice so its filters and bias carry over to the last trace.
   const period = 800, wave = new Float64Array(period)
   const probe = Float64Array.from({ length: period }, (_, i) => amplitude * Math.sin(2 * Math.PI * i / period))
   for (let cycle = 0; cycle < 12; cycle++) voice.render(id, probe, wave, period)
+  // At Heat 12, Triode gave a mean near +0.013 and Original near −0.014. Removing
+  // that offset before scaling lets the trace show the asymmetry of the wave about
+  // its own center.
   let peak = .0001, mean = 0
   for (const v of wave) mean += v / period
   for (const v of wave) peak = Math.max(peak, Math.abs(v - mean))
   const trace = (input: boolean) => Array.from({ length: 401 }, (_, i) => {
+    // Four samples per plot step put exactly two periods in 400 intervals. Point
+    // 401 repeats the first.
     const pos = i * 4 % period
     const y = input ? Math.sin(2 * Math.PI * pos / period) : (wave[pos]! - mean) / peak
     return `${50 + i * 2},${(336 - 83 * y).toFixed(2)}`

@@ -123,6 +123,9 @@ export function liveGrains(nodes: ReturnType<typeof audioNodes>, falls: AudioNod
       if (!amount || closed || ctx.state === 'closed') return
       // The score retains future beats across a quick pause, including
       // beats queued before the processor existed.
+      // At .5 s and 48 kHz a pause during startup discards a queued start on frame
+      // 23,999 and keeps one on 24,000. Without a pause the kernel can still admit
+      // a recently late note.
       const frame = Math.round(ctx.currentTime * ctx.sampleRate)
       const notes = pausedWhileLoading ? waiting.filter(note => note.frame >= frame) : waiting
       node = new AudioWorkletNode(ctx, processor, {
@@ -165,6 +168,9 @@ export function liveGrains(nodes: ReturnType<typeof audioNodes>, falls: AudioNod
       cancelRelease = atAudioTime(ctx, release, retire)
     } else if (s.audioGrainLive && cancelRelease) keep()
     amount = s.audioGrainLive
+    // The field and live gains are cos(θ) and sin(θ), θ = amount × π/200. Their
+    // squares sum to 1. For uncorrelated inputs of equal power the mix keeps that
+    // power. At 50% identical waves add 3.01 dB and opposite waves cancel.
     set(wet.gain, Math.sin(amount * Math.PI / 200), 0.016)
     if (node) {
       if (paused) node.parameters.get('paused')!.cancelScheduledValues(now).setValueAtTime(0, now)
@@ -211,6 +217,9 @@ export function liveGrains(nodes: ReturnType<typeof audioNodes>, falls: AudioNod
       if (node) {
         const now = ctx.currentTime
         const pause = node.parameters.get('paused')!
+        // State 1 lets the tails render with capture stopped. At τ = 6 ms the
+        // extra 75 ms gives 12.5 time constants, leaving exp(−12.5) ≈ .0000037 of
+        // the gain when state 2 puts the processor to sleep.
         pause.setValueAtTime(1, now)
         pause.setValueAtTime(2, now + lead + 0.075)
       }

@@ -1,3 +1,4 @@
+import { appTitles } from '../app-titles'
 import { html, type PropertyDeclarations, type PropertyValues } from 'lit'
 import { panFordPresets } from '../sim/pan-ford-design'
 import type { PanFordReading } from '../sim/pan-ford'
@@ -34,7 +35,7 @@ const recipes = panFordPresets.map(({ patch, ...preset }) => ({
 const presetKeys = recipes.map(({ name, description }) => ({ id: name, label: name, hint: description }))
 const paint = latheKnob()
 
-const wordmark = html`<svg role="img" aria-label="PAN•FORD" viewBox="0 0 273 26"><g fill="none" stroke="currentColor" stroke-width="5.4" stroke-linejoin="round"><path d="M3 26V3h20q7 0 7 6.5T23 16H4M36 25 48 3h6l12 22M42 18h19M76 26V3h4l21 20h4V0M136 26V3h26m-26 11h22"/><rect x="171" y="3" width="26" height="20" rx="6"/><path d="M209 26V3h18q7 0 7 6t-7 6h-18m14 0 12 10M244 3h17q9 0 9 10t-9 10h-17Z"/></g><circle cx="120" cy="13" r="4.9" fill="#ffa164"/></svg>`
+const wordmark = html`<svg role="img" aria-label=${appTitles.panford} viewBox="0 0 273 26"><g fill="none" stroke="currentColor" stroke-width="5.4" stroke-linejoin="round"><path d="M3 26V3h20q7 0 7 6.5T23 16H4M36 25 48 3h6l12 22M42 18h19M76 26V3h4l21 20h4V0M136 26V3h26m-26 11h22"/><rect x="171" y="3" width="26" height="20" rx="6"/><path d="M209 26V3h18q7 0 7 6t-7 6h-18m14 0 12 10M244 3h17q9 0 9 10t-9 10h-17Z"/></g><circle cx="120" cy="13" r="4.9" fill="#ffa164"/></svg>`
 const pulse = html`<svg aria-hidden="true" viewBox="0 0 55 25" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M2 13h11l4-5 4 13 5-19 6 21 5-15 4 5h12"/></svg>`
 
 /** Every control on one page: the falls with the loop drawn over them, five
@@ -164,7 +165,7 @@ export class PanFordStudio extends InstrumentPanel {
     const s = this.settings, { status } = this, note = reading('audioPanFordRoot', s).replace(/\d+$/, '')
     const canPlay = !status && !!this.outputs.destination
     const streamOnly = canPlay && this.outputs.destination === 'stream'
-    return html`<article aria-label="PAN•FORD bass and drone generator">
+    return html`<article aria-label="${appTitles.panford} bass and drone generator">
       <header>
         <div class="name"><h2>${wordmark}</h2><p>Bass &amp; drone<span> generator</span></p></div>
         <maker-plate></maker-plate>

@@ -27,6 +27,8 @@ const clamp = (value: number) => Math.max(-1, Math.min(1, value))
 
 /** How far round the path is, from 0 to 1, at a time counted in sixteenths. */
 export const wf33PhaseAt = (sixteenths: number, s: Wf33Settings) => {
+  // At 120 BPM, two bars span 32 sixteenths or four seconds. Step −1 wraps to
+  // phase 31/32 and the path advances .25 cycles per second.
   const round = 16 * wf33BarsOf(s)
   return (((sixteenths % round) + round) % round) / round
 }
@@ -88,6 +90,9 @@ export function createWf33({ ctx, gain, set }: VoiceNodes, destination: AudioNod
     const at = clock?.at(now)
     const part = partOf(current)
     // At a whole number the step itself is still to come: a pause ends there.
+    // ceil(at) − 1 selects the last strictly earlier integer. At 16 it gives 15,
+    // but just after 16 it gives 16. Replaying step 16 at both boundaries would
+    // double its attack.
     given = at === undefined ? -1 : Math.ceil(at) - 1
     if (at !== undefined) yield { ...beat(now, at, sixteenth(), wf33UnderWay(part, given)), entry: 0.35 }
     for (const { step, time, seconds, swung } of clock?.points ?? []) {
@@ -101,6 +106,8 @@ export function createWf33({ ctx, gain, set }: VoiceNodes, destination: AudioNod
     supply()
     const frame = wf33Frame(current)
     // Root usually glides, and the notes go with it. A leap is a new key.
+    // .1 octave is 120 cents. A one-semitone edit can glide in either direction.
+    // Two semitones already call for a fresh entry.
     const leap = playing && Math.abs(Math.log2(frame.root / playing.root)) > 0.1
     const anew = enter || !playing || playing.sound !== frame.sound || leap
     playing = frame

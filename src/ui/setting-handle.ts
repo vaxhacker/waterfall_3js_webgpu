@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { css, html, nothing, type CSSResultArray, type PropertyDeclarations, type PropertyValues, type TemplateResult } from 'lit'
 import { controls, type Parameter } from '../sim/settings'
 import { emit } from './events'
@@ -94,6 +95,6 @@ export abstract class SettingHandle extends ScenePart {
       aria-orientation=${vertical ? 'vertical' : nothing} aria-expanded=${expanded ?? nothing}
       aria-valuemin=${min} aria-valuemax=${max} aria-valuenow=${this.value} aria-valuetext=${text} aria-describedby="how"
       @pointerdown=${this.start} @pointermove=${this.drag.move} @pointerup=${this.release} @pointercancel=${this.drag.cancel}
-      @click=${this.clickKey} @keydown=${this.keys} @dblclick=${reset}>${artwork}</button>`
+      @click=${this.clickKey} @keydown=${inputDispatcher.focused(this.keys)} @dblclick=${reset}>${artwork}</button>`
   }
 }

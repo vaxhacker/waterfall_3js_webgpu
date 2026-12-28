@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../../controls/input-dispatcher'
 import { html } from 'lit'
 import { splitLinks } from './links'
 
@@ -9,12 +10,12 @@ export function hotWords(words: unknown, target: string, follow: (target: string
     tabindex="0"
     data-tip=${hint}
     @click=${() => follow(target)}
-    @keydown=${(e: KeyboardEvent) => {
+    @keydown=${inputDispatcher.focused((e: KeyboardEvent) => {
       if (e.key !== 'Enter') return
       e.preventDefault()
       e.stopPropagation()
       follow(target)
-    }}
+    })}
   >${words}</a>`
 }
 export const linkedText = (text: string, follow: (target: string) => void, hint?: (target: string) => string) =>

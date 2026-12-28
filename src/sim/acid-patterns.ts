@@ -57,6 +57,8 @@ function generate(family: Family, s: Variation, upper: readonly Hit[]): Sequence
     for (let i = 0; i < 4; i++) if (i < shift || i > shift + 1) loose.push(beat * 4 + i)
   }
   function choose(pool: number[], count: number, lane: number) {
+    // Each step gets a fixed rank for this seed and lane. Increasing the count
+    // takes one more from that order, so a new rest never fills an old one.
     const ranked = [...pool].sort((a, b) => draw(seed, a, lane) - draw(seed, b, lane))
     return new Set(ranked.slice(0, Math.round(count)))
   }
@@ -112,5 +114,7 @@ export function acidReader() {
 
 // Preserve a little separation at the longest setting. A slide keeps its
 // entire first step and applies the gate only to the destination.
+// Beyond length 1 the remaining space shrinks linearly towards .04 step. A .60
+// gate becomes .78 at 1.5 and .96 at 2, leaving 5 ms at 120 BPM.
 export const acidGate = (steps: number, length: number) =>
   length <= 1 ? steps * length : steps + (0.96 - steps) * (length - 1)

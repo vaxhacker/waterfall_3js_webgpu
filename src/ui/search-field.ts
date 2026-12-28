@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { html, LitElement, nothing } from 'lit'
 import { emit } from './events'
 import { foundation } from './foundation'
@@ -42,7 +43,7 @@ export class SearchField extends LitElement {
       <input type="search" aria-label=${this.label} placeholder=${this.label} aria-description=${this.hint ?? nothing}
         autocomplete="off" spellcheck="false" .value=${this.value}
         @input=${(e: Event) => this.change((e.currentTarget as HTMLInputElement).value)}
-        @keydown=${(e: KeyboardEvent) => {
+        @keydown=${inputDispatcher.focused((e: KeyboardEvent) => {
           // The IME owns Enter and Escape, including in an empty picker.
           if (e.isComposing || e.keyCode === 229) {
             if (e.key === 'Enter' || e.key === 'Escape') e.stopPropagation()
@@ -51,7 +52,7 @@ export class SearchField extends LitElement {
           if (e.key !== 'Escape' || e.defaultPrevented || !this.value) return
           e.preventDefault()
           this.clear()
-        }}>
+        })}>
       ${this.value ? action('close', 'Clear search', () => this.clear(), 15) : nothing}`
   }
 }

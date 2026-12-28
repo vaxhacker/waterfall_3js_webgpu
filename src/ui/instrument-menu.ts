@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { popularity } from '../analytics'
 import { LitElement, html, nothing, type PropertyValues } from 'lit'
 import { ifDefined } from 'lit/directives/if-defined.js'
@@ -732,16 +733,16 @@ export class InstrumentMenu extends LitElement {
           e.preventDefault()
           void this.show(e)
         }}
-        @keydown=${(e: KeyboardEvent) => {
+        @keydown=${inputDispatcher.focused((e: KeyboardEvent) => {
           if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
             e.preventDefault()
             void this.show()
           }
-        }}>
+        })}>
         <waterfall-orb finish=${finish} aria-hidden="true" ?flow=${this.expanded}></waterfall-orb>
       </button>
       <div class="glass" id="launcher" popover="auto" role="dialog" aria-label="Apps" tabindex="-1"
-          @toggle=${this.toggle} @keydown=${this.key}>
+          @toggle=${this.toggle} @keydown=${inputDispatcher.focused(this.key)}>
         ${this.expanded ? this.directory() : nothing}
       </div>`
   }

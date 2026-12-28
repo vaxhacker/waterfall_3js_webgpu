@@ -1,4 +1,7 @@
 import { emptyFolders, folderText, readFolders, type ControlFolder, type Folders, type Shortcut } from '../sim/control-folders'
+import { isMacro } from '../sim/macro-dials'
+import { macroLabel } from '../sim/macros'
+import type { Settings } from '../sim/settings'
 import { settingLabel } from './catalog'
 import type { ExplorerNode } from './explorer-nodes'
 import type { Field } from './fields'
@@ -17,13 +20,13 @@ export function folderPath(scope: Scope, list: Folders, id: string) {
   return ['~' + scope, ...path].join(' › ')
 }
 
-export function folderTree(scope: Scope, list: Folders, draft?: ControlFolder): ExplorerNode {
+export function folderTree(scope: Scope, list: Folders, scene: Settings, draft?: ControlFolder): ExplorerNode {
   const items = draft ? [...list, draft] : list
   function visit(parent: string, path: string): ExplorerNode[] {
     return items.filter(row => row.parent === parent).map(row => {
       const id = path + ' › ' + row.id
       const links = row.links.flatMap(({ key, alias }): ExplorerNode[] =>
-        known(key) ? [{ id: id + '#' + key, label: alias || settingLabel(key), field: key, filled: true }] : [])
+        known(key) ? [{ id: id + '#' + key, label: alias || (isMacro(key) ? macroLabel(scene, key) : settingLabel(key)), field: key }] : [])
       return { id, label: row.name, count: links.length, children: [...visit(row.id, id), ...links] }
     })
   }
@@ -85,6 +88,8 @@ export function paste(scope: Scope, target: Folders, parent: string, clip: Clip,
   const move = clip.cut && clip.from === scope
   if (move && JSON.stringify(clip.source) !== JSON.stringify(target)) throw Error('The source changed. Cut again.')
   if (move && clip.folders.some(f => f.id === parent)) throw Error('A folder cannot contain itself.')
+  if (move && before && ((parent === clip.parent && clip.links.some(l => l.key === before)) ||
+    clip.folders.some(f => f.id === before && f.parent === parent))) return target
   const list = [...(move ? without(target, clip) : target)]
   if (clip.links.length) {
     const i = list.findIndex(f => f.id === parent)

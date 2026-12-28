@@ -53,6 +53,9 @@ export class EchoMap extends LitElement {
     const names = a.submerged ? [...surfaces.slice(0, 4), 'Surface', 'Bed'] : surfaces
     const { frame, source, listener, hits, factor } = echoProjection(a, this.view)
     const selected = a.taps[this.chosen]
+    // The bars compare the six path delays against the longest audible one. The
+    // labels include the shared pre-delay. Adding 15 ms moves a 5 ms label to 20
+    // ms while leaving every bar the same length.
     const vmax = Math.max(0.001, ...a.taps.map((t) => (t.gain ? t.delay : 0)))
     const step = factor > 7 ? 2 : factor > 2 ? 5 : 10
     const heading = this.view === 'Plan' ? 'Top view of reflection paths' : 'Side view of reflection paths'

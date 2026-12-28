@@ -390,11 +390,16 @@ export function conductorFresnel(cosine: number, eta: number, k: number) {
   const c = Math.min(1, Math.abs(cosine))
   const sin2 = 1 - c * c
   const u = eta * eta - k * k - sin2
+  // For complex index m = η + iκ, let u + iv = m² − sin²θ. Squaring a + ib gives
+  // a² − b² = u and a² + b² = hypot(u,v) = ab. Add these to get the real part a =
+  // √((ab + u)/2) used in both polarizations.
   const ab = Math.hypot(u, 2 * eta * k)
   const x = 2 * c * Math.sqrt(Math.max(0, (ab + u) / 2))
   const y = ab + c * c
   const z = c * c * ab + sin2 * sin2
   const rs = (y - x) / (y + x)
+  // Average the two reflected powers. Looking straight down, both reduce to
+  // ((η−1)² + κ²)/((η+1)² + κ²). With η = 1.485 and κ = 3.061 this gives .61788.
   return 0.5 * rs * (1 + (z - x * sin2) / (z + x * sin2))
 }
 
@@ -402,9 +407,17 @@ export function conductorFresnel(cosine: number, eta: number, k: number) {
 export function bowAngle(ior: number, order: 1 | 2) {
   const p = order + 1
   if (ior <= 1 || ior >= p) return undefined
+  // Rays bunch up where the exit angle barely changes with incidence. At n = 1.333
+  // the primary peaks at i ≈ 59.41°. Moving i a degree either way shrinks the
+  // 42.08° radius by just .022°.
+  // Differentiate sin i = n sin r. At a turning point of p·r − i, p·dr/di = 1 so p
+  // cos i = n cos r. Squaring eliminates r and leaves (p²−1) sin²i = p²−n².
   const sinI = Math.sqrt((p * p - ior * ior) / (p * p - 1))
   const i = Math.asin(sinI)
   const r = Math.asin(sinI / ior)
+  // The primary radius is a maximum and the secondary a minimum. With the three
+  // shifts below around 1.333, red to blue runs 42.56° → 41.21° on the first bow
+  // and 50.02° → 52.45° on the second.
   const radius = order === 1 ? 4 * r - 2 * i : Math.PI + 2 * i - 6 * r
   return radius > 0 && radius < Math.PI ? radius : undefined
 }
@@ -440,6 +453,8 @@ function cone(s: Settings, order: 1 | 2) {
 
 /** Approximate angular fringe scale in degrees. The broadening follows
  * the small-angle Airy scaling with diameter at a representative wavelength. */
+// Eight times the diameter squeezes the spacing by 8^(2/3) = 4. Drops of .25 and 2
+// mm give about 1.016° and .254° respectively.
 export const fringeSpacing = (s: Settings) => 0.64 * (0.5 / s.bowDiameter) ** (2 / 3)
 
 type SkySource = { azimuth: number; altitude: number }

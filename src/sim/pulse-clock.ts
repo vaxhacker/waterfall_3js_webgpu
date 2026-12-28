@@ -39,6 +39,9 @@ export class PulseClock {
       if (this.index % 2 === 0 && this.next < clock) {
         // A late callback must not move the downbeat. Skip whole elapsed
         // pairs in one jump, then check the remaining attacks individually.
+        // At 120 BPM and 40% swing, a callback at 2.410 s on a grid starting at
+        // zero can still use step 18's last 15 ms. Step 19's straight onset at
+        // 2.375 s is past, but its swung onset at 2.425 s is still ahead.
         const skipped = 2 * Math.floor((clock - this.next) / (2 * tick))
         this.next += skipped * tick
         this.index += skipped
@@ -60,6 +63,9 @@ export class PulseClock {
   }
 
   remember(step: number, time: number, seconds: number, swing = 0) {
+    // At 120 BPM a sixteenth lasts 125 ms. With 20% swing the pair lasts 150 + 100
+    // ms, still 250 ms. At 140 ms beatAt reports tick 1.12 on the straight grid
+    // while stepAt still reports step 0.
     const swung = time + (step % 2 ? seconds * swing / 100 : 0)
     const point = { step, time, seconds, swing, swung }
     this.beats.push(point)

@@ -12,6 +12,9 @@ fn gradeRGB(hue: f32, chroma: f32, peak: f32, luma: f32) -> vec3f {
   let ramp = abs(6. * fract(hue + vec3f(0., 2. / 3., 1. / 3.)) - 3.);
   let c = peak * mix(vec3f(1.), clamp(ramp - 1., vec3f(0.), vec3f(1.)), sat(chroma));
   let rgb = select(pow((c + .055) / 1.055, vec3f(2.4)), c / 12.92, c <= vec3f(.04045));
+  // Scaling all channels by Y_old/Y_new restores linear luminance. Moving pure
+  // green to blue needs B = .7152/.0722 ≈ 9.906 to carry the same light. Clamping
+  // here would darken that change of hue.
   return rgb * (luma / max(.0000001, gradeLuma(rgb)));
 }
 
@@ -19,6 +22,9 @@ fn gradeRGB(hue: f32, chroma: f32, peak: f32, luma: f32) -> vec3f {
 // CPU bandWeight uses the same curve for the editable display.
 fn gradeWeight(hue: f32, band: vec4f) -> f32 {
   let distance = abs(fract(hue - band.x + .5) - .5);
+  // At zero feather, even the small difference between turns in f32 and degrees in
+  // the editor can span the entire ramp. For a 2° band at 359.5°, a software GPU
+  // gave 1 at 358.5° where the editor gave 0.
   let w = smoothstep(0., band.z, 1. - distance * band.y);
   return w / (w + (1. - w) * band.w);
 }
@@ -32,6 +38,8 @@ fn gradeMask(height: f32, wet: f32, speed: f32) -> f32 {
   let h = gradeGate(clamp(height, -8., 24.), g.gradeRange[0]);
   let w = gradeGate(sat(wet), g.gradeRange[1]);
   let v = gradeGate(clamp(speed, 0., 30.), g.gradeRange[2]);
+  // Three half-open gates pass 1/2 × 1/2 × 1/2 = 1/8. Inverting the combined mask
+  // passes 7/8, including pixels rejected by any one gate.
   return select(h * w * v, 1. - h * w * v, g.gradeNeutral.w > 0.);
 }
 
@@ -97,6 +105,9 @@ fn gradeThreshold(pixel: vec2f) -> f32 {
       // 4x4 Bayer rank, most significant bit at the shortest period.
       let v = p.x ^ p.y;
       let rank = ((v & 1u) << 3u) | ((p.y & 1u) << 2u) | (v & 2u) | ((p.y & 2u) >> 1u);
+      // The 16 thresholds sit halfway between successive sixteenths. With two inks
+      // and full dither, a flat value of 5/16 selects the upper ink in exactly 5
+      // cells per tile. Averaging the 4 × 4 tile restores that fraction.
       return (f32(rank) + .5) * .0625;
     }
   }
@@ -296,12 +307,18 @@ fn sharedGrade(
       c = mix(c, gradeRGB(g.gradeNeutral.x, 1., hsv.z, luma), tint);
     }
   }
+  // EQ strength scales stops before exponentiation. With full coverage a +2 EV
+  // band at half EQ gives 2^1 = 2 times the light. Half master mix then gives (1 +
+  // 2)/2 = 1.5 times the original.
   if (ev != 0.) {
     c *= exp2(clamp(ev, -6., 6.));
   }
   let paletteMix = drive.z * mix(g.gradeMap.w, 1., chroma);
   if (paletteMix > 0.) {
     let luma = max(0., gradeLuma(c));
+    // The ratio Y/(Y + .18) fits unbounded light into the palette. Middle gray
+    // lands at 1/2, one stop below at 1/3 and one above at 2/3. For opposite stops
+    // the two coordinates sum to one.
     var axis = luma / (luma + .18);
     switch u32(g.gradeMode.z) {
       case 1u: {

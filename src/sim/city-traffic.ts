@@ -19,6 +19,8 @@ export interface Car {
 export function car(s: City, index: number, start: number): Car {
   const pick = (channel: number) => draw(2815, index, channel)
   const lane = pick(0) < 0.5 ? 1 : -1
+  // The dial is in km/h. Dividing by 3.6 gives m/s before the car travels along
+  // the road. A 72 km/h setting centres the speed range on 20 m/s.
   const speed = s.audioCitySpeed * (0.84 + pick(1) * 0.32) / 3.6
   const distance = s.audioCityDistance + (lane === 1 ? 0 : 3.7) + pick(2) * 1.7
   return {
@@ -38,9 +40,14 @@ export function car(s: City, index: number, start: number): Car {
 export function crossing(c: Car, t: number) {
   const x = (t - 0.5) * c.duration * c.speed
   const range = Math.hypot(c.distance, x)
+  // The rate of change of √(distance²+x²) is speed·x/range. This signed radial
+  // speed sets the Doppler shift. Reversing the lane mirrors the pan but leaves
+  // the approach and retreat in the same order.
   const pan = x / range
   const fade = Math.sin(Math.PI * t)
   const weight = c.level * fade * c.distance / range
+  // With no engine pull, an 80 Hz motor at 20 m/s gives 83.44 Hz when x =
+  // −distance, 80 Hz at the closest point and 76.83 Hz when x = distance.
   const frequency = c.motor * (1 + (t - 0.5) * c.pull) * 343 / (343 + pan * c.speed)
   const splash = 1 + 0.5 * Math.exp(-(((t - c.puddle) * c.duration / 0.21) ** 2))
   return { pan: pan * c.lane, weight, frequency, splash }
@@ -69,6 +76,9 @@ export function streetClock(now: number) {
         pass = Math.max(pass, earliest)
         while (pass < until) {
           vehicle(car(s, cars, pass))
+          // At the dial maximum of 30 cars/min the shortest draw gives .48·60/30 =
+          // .96 s. Keep that same gap if a change to Traffic brings the next car
+          // forward.
           earliest = pass + 0.96
           pass += (0.48 + 1.04 * draw(2815, cars++, 8)) * 60 / s.audioCityTraffic
         }

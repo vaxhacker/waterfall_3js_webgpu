@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../../controls/input-dispatcher'
 import { html } from 'lit'
 import { live } from 'lit/directives/live.js'
 import { contents, places, topics, type Order, type Scope } from '../../encyclopedia/contents'
@@ -94,7 +95,7 @@ export class CatalogPage extends BookPage {
     return html`<div class="filters" role="search" aria-label="Encyclopedia">
       <search-field label="Search articles" .value=${query}
         hint="Searches titles, local names and article text"
-        @search-change=${(e: CustomEvent<string>) => this.narrow({ query: e.detail })} @keydown=${this.key}></search-field>
+        @search-change=${(e: CustomEvent<string>) => this.narrow({ query: e.detail })} @keydown=${inputDispatcher.focused(this.key)}></search-field>
       <select aria-label="Topic or place" .value=${live(scope)} @change=${(e: Event) => this.narrow({ scope: (e.currentTarget as HTMLSelectElement).value as Scope })}>
         <option value="" ?selected=${!scope}>Topics &amp; places</option>
         <optgroup label="Topics">

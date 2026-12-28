@@ -84,6 +84,10 @@ export class SpatialDisplay {
       return
     }
     const { image, group, pipeline } = this.target(width, height, output.format)
+    // At 67% of 3840 × 2160 the source is 2573 × 1447. Using .67 on both axes
+    // would miss the far edge by .2 pixels in opposite directions. Compare the
+    // actual ratios at the precision of the Float32 upload to avoid writing them
+    // every frame.
     const ratioX = width / output.width,
       ratioY = height / output.height,
       gain = limits.sharpness / 100,

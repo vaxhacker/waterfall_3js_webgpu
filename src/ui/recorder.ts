@@ -158,6 +158,9 @@ export class ClipRecorder extends LitElement {
         failed = true
         this.stop()
       }
+      // The final dataavailable event can arrive after stop() returns. Assemble here so
+      // the last chunk survives both a normal stop and a partial recording after an
+      // error.
       recorder.onstop = () => {
         this.releaseStream(capture)
         if (!this.isConnected) return
@@ -187,6 +190,8 @@ export class ClipRecorder extends LitElement {
       recorder.start(1000)
       this.recorder = recorder
       this.recording = true
+      // Keep the canvas dimensions fixed for the encoder. releaseStream clears this
+      // override and restores the user's pause state even if the preview was discarded.
       lab.recordSize = { width: canvas.width, height: canvas.height }
       lab.sim.paused = false
       lab.invalidate()

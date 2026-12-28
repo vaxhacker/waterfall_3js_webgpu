@@ -34,8 +34,10 @@ Chrome offline renders at 32, 44.1 and 48 kHz covered all nine shapes, stereo is
 
 ## Vintage strip models
 
-The Tone selector on the channel strip keeps the four original curves and adds four passive LC emulations. Program couples bass lift with a higher cut. Broadcast switches between four center taps and rounds gains to 2 dB. Cinema uses eight dialog frequencies and rolls off the extremes. Air Coil combines a wide 14.2 kHz bell with a lower shelf that moves in the other direction.
+The Tone selector keeps four original curves, including Passive’s coupled shelves, and adds four curves with individual LC bells. Program couples bass lift with a higher cut. Broadcast switches between four center taps and rounds gains to 2 dB. Cinema uses eight dialog frequencies and rolls off the extremes. Air Coil combines a wide 14.2 kHz bell with a lower shelf that moves in the other direction.
 
 The bells use a loaded series RLC branch and reciprocal makeup for boost. The shelves are approximations. The models are original designs, with no claim to reproduce a measured unit or its distortion. The preview uses the same transfer functions as playback. The knobs retain the requested value between models. The chart shows the effective switched settings.
+
+Open **EQ+** beside Tone to use [the vintage equalizers](VINTAGE-EQ.md). Four of them solve interacting passive networks with adjustable source and load. Tone and EQ+ have independent bypasses.
 
 Design references include [PSP NobleQ](https://www.pspaudioware.com/products/psp-nobleq) for offset shelves and [Waves on the RS56](https://www.waves.com/behind-the-rs56-passive-equalizer) for stepped frequencies and gain.

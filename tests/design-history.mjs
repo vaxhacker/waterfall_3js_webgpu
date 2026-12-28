@@ -41,7 +41,7 @@ export async function checkDesignHistory(app, page) {
     el.canvas = el.shadowRoot.querySelector('canvas')
     el.lab.ready = true
     el.choosePreset(1)
-    window.addEventListener('keydown', el.key)
+    el.connectInputs()
   })
   try {
     await app.evaluate(el => el.openInstrument('textures'))
@@ -67,6 +67,6 @@ export async function checkDesignHistory(app, page) {
     assert.notEqual(custom, split)
     await dragAndUndo(rock, 'lipPlan')
   } finally {
-    await app.evaluate(el => { window.removeEventListener('keydown', el.key); el.lab.ready = false })
+    await app.evaluate(el => { el.disconnectInputs(); el.lab.ready = false })
   }
 }

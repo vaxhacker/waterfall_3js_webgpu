@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { html, LitElement, nothing, type PropertyValues } from 'lit'
 import { patternLimit, type PatternPush, readPattern, writePattern } from '../sim/surge-pattern'
 import { type LipLine, placeOnLip } from '../sim/surge-view'
@@ -128,7 +129,7 @@ export class PushBoard extends LitElement {
       <button class="field" type="button" aria-label="Place a push" aria-description="Pushes placed here come round again and again, up to eight." @click=${this.add}></button>
       ${pushes.map(({ across: place, moment }, i) => html`<button class="push" type="button" style="left:${(this.line(place / 100).x - left).toFixed(1)}px;width:${span.toFixed(1)}px"
         aria-label=${`Push ${i + 1}, ${place ? `${Math.abs(place)}% ${place < 0 ? 'left' : 'right'}` : 'middle'}, ${(moment * round / 100).toFixed(1)} seconds`}
-        aria-description="The arrow keys move it. Delete takes it away." @keydown=${(event: KeyboardEvent) => this.key(event, i)}
+        aria-description="The arrow keys move it. Delete takes it away." @keydown=${inputDispatcher.focused((event: KeyboardEvent) => this.key(event, i))}
         @click=${(event: MouseEvent) => { if (!event.detail) this.take(i) }}></button>`)}
       ${words ? html`<p role=${full ? 'status' : nothing}>${words}</p>` : nothing}
     </div>`

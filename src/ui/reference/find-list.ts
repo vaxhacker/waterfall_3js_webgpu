@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../../controls/input-dispatcher'
 import { html, LitElement, type PropertyValues } from 'lit'
 import { emit } from '../events'
 import focus from '../styles/focus.css'
@@ -90,7 +91,7 @@ export class FindList extends LitElement {
     return html`<ul
       role="listbox" tabindex="0" aria-label=${this.label}
       aria-activedescendant=${this.at < 0 ? '' : `item-${this.at}`}
-      @keydown=${this.key}
+      @keydown=${inputDispatcher.focused(this.key)}
     >${items.map(({ id, title, note }, i) => html`<li
         id=${`item-${i}`} role="option" aria-selected=${id === chosen} data-tip=${note ?? title}
         @click=${() => { this.pick(i); emit(this, 'press', id) }} @dblclick=${() => this.open(id)}

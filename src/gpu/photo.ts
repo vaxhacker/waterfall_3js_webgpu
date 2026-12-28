@@ -66,6 +66,9 @@ export async function renderPhoto(
       usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
     })
     resources.push(image)
+    // Each packed RGBA8 pixel occupies 4 bytes. Accumulating linear RGB and total
+    // weight in four f32s takes 16 bytes per pixel, which sets the pass budget in
+    // photoPlan. Only the packed result crosses back to the CPU.
     const sum = allocate('Photo radiance', bytes * 4, GPUBufferUsage.STORAGE)
     const packed = allocate('Photo pixels', bytes, GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC)
     const readback = allocate('Photo transfer', bytes, GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ)
@@ -79,6 +82,9 @@ export async function renderPhoto(
         { binding: 3, resource: { buffer: uniform } },
       ],
     })
+    // Exposure is two u32s followed by one f32. With eight Soft edges samples the
+    // first weight is sin²(π/16) ≈ .038. Writing it through the integer view would
+    // truncate it to zero. Both views share the same bytes.
     const values = new Uint32Array([0, samples, 0, 0])
     const weights = new Float32Array(values.buffer)
     open = false

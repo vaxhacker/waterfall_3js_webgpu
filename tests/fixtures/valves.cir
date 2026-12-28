@@ -1,0 +1,48 @@
+Mixer voltage amplifier, reference for tests/tape.test.mjs
+* Run ngspice -n -b in a scratch directory. 0 selects 12AX7, 1 selects 12AU7.
+.param AU=0 amount=0.6 trim=1
+.param MU={AU?21.5:100} X={AU?1.3:1.4} KG={AU?1180:1060} KP={AU?84:600} KP2=300
+.param PLATE={AU?22k:100k} CATHODE={AU?1.2k:1.5k} SERIES={AU?3.3k:18k}
+.param BYPASS={AU?22u:4.7u} CGP={AU?2.2p:2.4p} CPK={AU?1p:0.9p}
+* Six electrical nodes and an unloaded field monitor for the plate law.
+* The drive source feeds a resistive generator into a coupling capacitor.
+Vplus bplus 0 275
+Rfeed bplus rail {max(1u, SERIES*amount)}
+Cfeed rail 0 {BYPASS}
+Rdriver feed coupler 10k
+Cin coupler grid 22n
+Rgrid grid 0 1meg
+Rload rail plate {PLATE}
+Rbias cathode 0 {CATHODE*trim}
+Cbias cathode 0 10u
+Cgc grid cathode 2.3p
+Cpc plate cathode {CPK}
+Cbridge grid plate {CGP}
+Cout plate output 33n
+Rexit output 0 470k
+* Smooth positive grid conduction, written in an overflow-safe form.
+Bgrid grid cathode I=(max(0,V(grid,cathode)) + 0.045*ln(1+exp(-abs(V(grid,cathode))/0.045)))/2000
+* Koren plate equation with the electric field in its own monitor node.
+Bfield electric 0 V=max(0,V(plate,cathode))/KP * ln(1+exp(KP*(1/MU+V(grid,cathode)/sqrt(KP2+V(plate,cathode)^2))))
+Banode plate cathode I=2/KG * max(0,V(electric))^X
+Vtest input 0 DC 0 AC 1 SIN(0 1 1000)
+Vburst envelope 0 PWL(0 .075 5m .075 5.05m 7.5 40m 7.5 40.05m .075 160m .075)
+Bsignal feed 0 V=V(input)*V(envelope)
+.options method=trap maxord=2 reltol=0.000001 abstol=1e-12 vntol=1e-8
+.control
+set wr_singlescale
+set wr_vecnames
+set numdgt=15
+foreach tube 0 1
+  alterparam AU=$tube
+  reset
+  ac lin 1999 20 20000
+  wrdata response-$tube db(V(output))
+  tran 10.41666666666667u 160m 0 1.302083333333333u
+  linearize V(feed) V(plate) V(output)
+  wrdata recovery-$tube V(feed) V(plate) V(output)
+  destroy all
+end
+quit
+.endc
+.end

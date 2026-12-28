@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { html, LitElement, type PropertyValues } from 'lit'
 import { analog, analogKeys, analogModel, analogModels, type AnalogField, type AnalogModel } from '../sim/analog-design'
 import type { TrackId } from '../sim/insert-design'
@@ -6,6 +7,8 @@ import { emit } from './events'
 import { foundation } from './foundation'
 import { DialGesture } from './dial-gesture'
 import { SceneGesture } from './scene-gesture'
+import type { VintageRack } from '../sim/vintage-design'
+import './vintage-panel'
 import './precise-value'
 import './face-picker'
 import styles from './styles/strip-tone.css'
@@ -15,9 +18,10 @@ import styles from './styles/strip-tone.css'
 export class StripTone extends LitElement {
   static override styles = [...foundation, styles]
   static override properties = {
-    scene: {attribute:false}, saved: {attribute:false}, track: {}, model: {type:Number}, bypass: {type:Boolean}, sampleRate: {type:Number},
+    vintage: {attribute:false}, scene: {attribute:false}, saved: {attribute:false}, track: {}, model: {type:Number}, bypass: {type:Boolean}, sampleRate: {type:Number},
     low: {type:Number}, mid: {type:Number}, hz: {type:Number}, high: {type:Number},
   }
+  declare vintage: VintageRack
   declare scene?: object | undefined
   declare saved?: Record<AnalogField, number>
   declare track: TrackId
@@ -55,6 +59,9 @@ export class StripTone extends LitElement {
     const set = (v: number) => emit(this, 'tune', { [key]: v })
     const input = (event: Event) => {
       const v = (event.currentTarget as HTMLInputElement).valueAsNumber
+      // This inverts tonePosition on a 0…1000 slider. Near 120 Hz one step is only
+      // about 0.51 Hz. Rounding to whole hertz leaves 956 distinct frequencies
+      // across the 1001 positions.
       const next = log ? Math.round(min * (max/min)**(v/1000)) : Number(v.toFixed(1))
       hand.move(next)
       set(next)
@@ -65,13 +72,13 @@ export class StripTone extends LitElement {
       <input type="range" data-setting=${key} aria-label=${label} aria-description=${hint}
         aria-valuetext=${display+' '+unit+(reading ? ' · Live '+reading+' '+unit : '')} min=${log?0:min} max=${log?1000:max} step=${step}
         .value=${String(log?Math.round(position*1000):hand.value ?? live)} @input=${input}
-        @keydown=${(event: KeyboardEvent) => {
+        @keydown=${inputDispatcher.focused((event: KeyboardEvent) => {
           if (!hand.key(event, value)) return
           if (event.currentTarget && hand.value !== undefined && value !== live) {
             const range = event.currentTarget as HTMLInputElement
             range.valueAsNumber = log ? Math.round(tonePosition(name, value) * 1000) : value
           }
-        }}
+        })}
         @pointerdown=${(event:PointerEvent)=>hand.press(event,value,log?(v:number)=>tonePosition(name,v)*1000:value)}
         @pointermove=${(event:PointerEvent)=>hand.turn(event)}
         @lostpointercapture=${hand.end} @dblclick=${()=>set(analog.defaults[key])}/>
@@ -91,11 +98,13 @@ export class StripTone extends LitElement {
     // Keep the plate on the sounding circuit while the controls edit the saved one.
     return html`<div class="plate" data-model=${analogModel(this.model)} ?data-bypassed=${this.bypass}>
       <div class="selector">
+        <div class="switches">
         <button type="button" data-setting=${Bypass} aria-pressed=${!bypass}
           aria-label=${analog.controls[Bypass][0].replace('bypass','on')}
           aria-description=${bypass?'Enable strip tone.':'Bypass strip tone and keep the insert rack.'}
           @focus=${()=>emit(this,'focus-mix',Bypass)}
           @click=${()=>emit(this,'tune',{[Bypass]:bypass?0:1})}>Tone</button>
+        <vintage-panel .scene=${this.scene} .rack=${this.vintage} .track=${this.track} .rate=${this.sampleRate}></vintage-panel></div>
         <face-picker .label=${analog.controls[Model][0]} .setting=${Model} .hint=${analog.advice[Model]}
           .value=${model} .options=${analogChoices} .preview=${this.preview}
           @focusin=${()=>emit(this,'focus-mix',Model)} @choose=${this.choose}></face-picker>

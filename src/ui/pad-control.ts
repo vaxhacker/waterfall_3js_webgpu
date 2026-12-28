@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { css, type CSSResultArray, type PropertyValues } from 'lit'
 import { assignable } from '../sim/destinations'
 import type { Parameter, Settings } from '../sim/settings'
@@ -46,7 +47,7 @@ export abstract class PadControl extends ScenePart {
 
   constructor() {
     super()
-    this.addEventListener('keyup', event => this.presses.delete(event.key))
+    this.addEventListener('keyup', inputDispatcher.focused(event => this.presses.delete(event.key)))
     this.addEventListener('focusout', () => this.presses.clear())
   }
 

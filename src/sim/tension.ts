@@ -27,9 +27,14 @@ export const capillaryLength = (s: Pick<Settings, 'tension' | 'density' | 'gravi
 export function capillarySurface(s: Settings) {
   const length = capillaryLength(s)
   const tilt = (90 - s.contactAngle) * Math.PI / 180
+  // With σ in N/m, ω² = gk + σk³/ρ. At k = 1/length the terms match, giving (ω/k)²
+  // = 2g × length. This is the minimum of g/k + σk/ρ, so dω/dk = ω/k here. Water
+  // at g = 9.81 gives λ = 2π/k ≈ 17.05 mm and speed 0.231 m/s.
   const speed = Math.sqrt(2 * s.gravity * length)
   // The quarter-angle tangent decays exponentially with arc length.
   // Both the glass and the pool use it to recover the entire wall profile.
+  // Since 2 tan a/(1+tan² a) = sin(2a), the rise is 2 × length × sin(tilt/2).
+  // Water at 60° rises 1.40 mm. At 120° it dips by the same amount.
   const bend = Math.tan(tilt / 4)
   return { length, speed, rise: 4 * length * bend / (1 + bend * bend), bend }
 }
@@ -50,5 +55,8 @@ export function capillaryUniforms(s: Settings, rings: Float32Array, time: number
       }
     }
   }
+  // The last entry is the amplitude decay rate 2νk² in s⁻¹. With ν = 10⁻⁶ m²/s and
+  // length 2.713 mm the viscous term alone halves the amplitude in 2.55 s, longer
+  // than the 1.2 s impact window.
   return [length, bend, speed, hits, strength, (time / 1.2) % 1, 1 / length, 2 * diffusivity / length ** 2]
 }

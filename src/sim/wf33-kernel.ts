@@ -68,6 +68,8 @@ export function wf33Kernel(
   const seconds = chunk / rate
   const voices = 28
   // The factory sound spreads the two sides four cents either side of the note.
+  // Multiplying one ear and dividing the other by the same factor puts them 8
+  // cents apart while keeping their geometric mean at the original pitch.
   const spread = 2 ** (4 / 1200)
   /** 66 dB below full. */
   const gone = 0.0005
@@ -186,6 +188,9 @@ export function wf33Kernel(
 
   /** Add one element of one note to the sum. */
   function play(v: number, corner: number, hz: number) {
+    // i addresses the live envelope for one corner of this note. at selects the
+    // corresponding row of the note's original patch. Released notes can outlive a
+    // patch change, so their row comes from sound[v].
     const i = 4 * v + corner
     const at = fields * (4 * sound[v]! + corner)
     const table = elements[at]!
@@ -198,6 +203,8 @@ export function wf33Kernel(
 
     // Envelope: a straight rise, a fall towards the held level, and the end.
     const now = age[v]!
+    // Decay closes about 95% of the gap to sustain in the dial time (exp(-3)). Release
+    // aims for near silence in its dial time (exp(-6.9), about -60 dB).
     if (left[v]! <= 0) level[i] = level[i]! * Math.exp((-6.9 * seconds) / release)
     else if (now < attack) level[i] = Math.min(1, level[i]! + seconds / attack)
     else level[i] = sustain + (level[i]! - sustain) * Math.exp((-3 * seconds) / decay)
@@ -230,6 +237,9 @@ export function wf33Kernel(
       // The Voices wave has different formants in adjacent copies.
       // Glide to the leaner one over the last 4% before the upper limit.
       // Both use the same phases, so a linear blend keeps common partials.
+      // At 48 kHz the limit is 20640 Hz. A 50-harmonic table starts blending
+      // toward 35 at .96 × 20640/50 ≈ 396.29 Hz. At 412.8 Hz the blend is entirely
+      // the leaner table, which becomes the selected copy just above that pitch.
       const mix = 1 - (1 - (harmonics[richest]! * note) / highest) / 0.04
       const lean = mix > 0 ? copies[richest + 1] : undefined
       for (let ear = 0; ear < 2; ear++) {
@@ -279,6 +289,8 @@ export function wf33Kernel(
         let a = sine[index]!
         bend += change
         // The bend counts in radians. 64 whole turns keep the place positive.
+        // The sine table is indexed in turns. Multiply the modulation by 1/(2π) to
+        // convert radians to turns before dropping the integer part.
         let angle = turn + 64 + 0.15915494 * bend * (a + (sine[index + 1]! - a) * (position - index))
         angle -= angle | 0
         position = angle * sines

@@ -35,7 +35,15 @@ export class CompanyCredits extends LitElement {
   static override styles = credits
 
   protected override render() {
-    return html`<company-seal></company-seal>
+    return html`<a
+        class="player"
+        href="https://vaxhacker.github.io/pressure-drop/"
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label="Listen to Pressure Drop in a new tab"
+      >
+        <company-seal></company-seal>
+      </a>
       <blockquote>${brand.slogan}</blockquote>
       ${window.waterfallAnalytics ? html`<analytics-choice></analytics-choice>` : null}
       <p>Fictional staff directory</p>

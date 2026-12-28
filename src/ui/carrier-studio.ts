@@ -1,3 +1,6 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
+import { accentTitle } from './accent-title'
+import { appTitles } from '../app-titles'
 import { appBanks } from './app-banks'
 import { GestureAxis } from './gesture-axis'
 import { playingScore } from './playing-score'
@@ -11,6 +14,8 @@ import { marks, noteName, position, ribbonBeat, ribbonKey, ribbonPitch } from '.
 import { emblem, inlay } from './carrier-optics'
 import './carrier-scope'
 import styles from './styles/carrier.css'
+
+const panelTitle = accentTitle(appTitles.carrier, /(\S+ \S+)$/, part => html`<em>${part}</em>`)
 
 const scale = marks.map(({ left, label }) => html`<span class=${label ? 'octave' : ''} style=${`left:${left}`}>${label}</span>`)
 const ribbonTip = 'Touch a pitch and slide left or right. Drag up or down to bend the beat offset. Left and right arrows move one semitone, or 0.1 Hz with Shift. Up and down adjust the beat by 0.1 Hz. Escape cancels a drag. The gold marker shows Tone II. The two rows of dots show their upper partials.'
@@ -126,7 +131,7 @@ export class CarrierStudio extends InstrumentPanel {
           aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown Home End"
           @pointerdown=${this.pointer} @pointermove=${this.pointer}
           @pointerup=${this.finish} @pointercancel=${this.finish} @lostpointercapture=${this.finish}
-          @keydown=${this.key} @blur=${this.finish}>
+          @keydown=${inputDispatcher.focused(this.key)} @blur=${this.finish}>
           <div class="ruler" aria-hidden="true">${scale}</div>
           <div class="span" style=${`left:${100 * position(low)}%;right:${100 * (1 - position(high))}%`}></div>
           <div class="partials first" aria-hidden="true">${overtones(hz, s.audioCarrierBlend)}</div>
@@ -140,11 +145,11 @@ export class CarrierStudio extends InstrumentPanel {
   }
 
   protected override render() {
-    return html`<section class="case" aria-label="Divine Moment of Truth">
+    return html`<section class="case" aria-label=${appTitles.carrier}>
       <header>
         <div class="signature">${emblem}<div>
           <span>${brand.wordmark}</span>
-          <h3>Divine Moment <em>of Truth</em></h3>
+          <h3>${panelTitle}</h3>
         </div></div>
         <preset-picker .scene=${this.scene} instant compact subject="Carrier" .bank=${appBanks.carrier} .settings=${this.own}></preset-picker>
       </header>

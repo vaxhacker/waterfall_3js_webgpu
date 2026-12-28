@@ -22,8 +22,9 @@ export function selectField(field: SelectField, options: unknown, choose: (value
     >${options}</select>`
 }
 
-/** The option's position is the stored parameter, even when its label changes. */
-export function indexedSelect(field: SelectField, labels: readonly string[], selected: number, choose: (index: number) => void) {
-  const options = labels.map((label, i) => html`<option value=${i} .selected=${i === selected}>${label}</option>`)
+/** A scene stores the position starting at the parameter's minimum.
+ * Some catalogs, such as Bird phrase, start at one. */
+export function indexedSelect(field: SelectField, labels: readonly string[], selected: number, choose: (index: number) => void, first = 0) {
+  const options = labels.map((label, i) => html`<option value=${first + i} .selected=${first + i === selected}>${label}</option>`)
   return selectField(field, options, value => choose(Number(value)))
 }

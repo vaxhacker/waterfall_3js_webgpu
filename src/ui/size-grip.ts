@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { LitElement } from 'lit'
 import { emit } from './events'
 import styles from './styles/size-grip.css'
@@ -30,7 +31,7 @@ export class SizeGrip extends LitElement {
     this.addEventListener('pointermove', this.drag)
     this.addEventListener('lostpointercapture', this.drop)
     this.addEventListener('dblclick', this.reset)
-    this.addEventListener('keydown', this.keys)
+    this.addEventListener('keydown', inputDispatcher.focused(this.keys))
   }
   override connectedCallback() {
     super.connectedCallback()

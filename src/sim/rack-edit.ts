@@ -24,6 +24,7 @@ export function rackOrder(s: Settings, id: TrackId): readonly RackEffect[] {
   const keys = deviceKeys(id)
   const routed = (key: Parameter) => automated(s, key)
   return effectOrder(s, id).filter((effect) => {
+    if (s.vintageFX?.[id]?.[effect]) return true
     switch (effect) {
       case 'Tape':
         return s[tapePower(id)] < 0.5 || routed(tapePower(id))

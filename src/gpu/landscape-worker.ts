@@ -14,6 +14,8 @@ interface Result extends Omit<LandscapeData, 'terrain'> {
   face: Terrain['face']
   footing: Terrain['footing']
   solid: Terrain['solid']
+  channelSolid: Terrain['channelSolid']
+  channelRocks: Terrain['channelRocks']
   /** What `buildings` take up, where that is known already. */
   built: { cells: ReturnType<typeof builtSpace> } | undefined
   plants: Terrain['plants']
@@ -87,6 +89,8 @@ export class LandscapeWorker {
           terrain.face = data.face
           terrain.footing = data.footing
           terrain.solid = data.solid
+          terrain.channelSolid = data.channelSolid
+          terrain.channelRocks = data.channelRocks
           const { built, vertices, buildings } = data
           terrain.buildings = built ? new Buildings(buildings, built) : compact ? buildingsAgain(land, miniature, terrain, buildings) : buildingsOf(terrain, vertices, buildings)
           terrain.plants = data.plants

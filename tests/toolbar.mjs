@@ -7,8 +7,9 @@ import { mkdir } from 'node:fs/promises'
 
 // Render the production toolbar with a real player, without initializing
 // WebGPU on each change of viewport. Check both a scene and a long tour.
+const renames = process.argv.includes('--app-titles') ? await import('./app-titles-device.mjs') : undefined
 const result = await build({
-  plugins: [litStyles, noShaderPictures],
+  plugins: [litStyles, noShaderPictures, ...(renames ? [renames.renameTitles] : [])],
   stdin: {
     resolveDir: process.cwd(),
     contents: `
@@ -197,11 +198,19 @@ const header = bench(async (fixture, page) => {
     const seal = credits.getByRole('img',{name:'The Waterfall Co.',exact:true})
     assert.ok(await seal.isVisible())
     assert.equal(await fixture.locator('company-seal').count(),1)
+    const player = credits.getByRole('link', { name: 'Listen to Pressure Drop in a new tab' })
+    assert.equal(await player.locator('company-seal').count(), 1)
+    assert.equal(await player.evaluate(a => a.href), 'https://vaxhacker.github.io/pressure-drop/')
+    assert.equal(await player.getAttribute('target'), '_blank')
+    assert.ok(await player.evaluate(a => a.relList.contains('noopener') && a.relList.contains('noreferrer')))
     assert.equal(await credits.locator('blockquote').innerText(),
       'The brightest and best in waterfall simulation technologies, today and tomorrow.')
     assert.ok(await credits.evaluate(el=>el.scrollWidth<=el.clientWidth))
     await page.screenshot({path:'.cache/brand-credits-'+width+'.png'})
-    await credits.getByRole('button',{name:'← Controls'}).click()
+    const back = credits.getByRole('button', { name: '← Controls' })
+    await back.press('Tab')
+    assert.ok(await player.evaluate(a => a.matches(':focus-visible')))
+    await back.click()
     assert.ok(await link.evaluate(el=>el.matches(':focus')))
     assert.equal(await fixture.locator('company-seal').count(),0)
   }
@@ -221,6 +230,9 @@ const header = bench(async (fixture, page) => {
   console.log(widths.length * 4, 'toolbar layouts passed, shortest title', shortest)
 }, { bare: true })
 
+const owners = bench(async (fixture, page) => {
+  await (await import('./bindings-device.mjs')).checkBindingOwners(fixture, page)
+})
 const bindings = bench(async (fixture, page) => {
   await (await import('./bindings-device.mjs')).checkBindings(fixture, page)
 })
@@ -290,6 +302,7 @@ const pullouts = bench(async (fixture, page) => {
 
 const toolFit = bench(async (fixture, page) => {
   await (await import('./tool-fit.mjs')).checkToolFit(fixture, page)
+  await (await import('./river-device.mjs')).checkRiverWindow(fixture, page)
 })
 const hushFit = bench(async (fixture, page) => {
   await (await import('./hush-fit.mjs')).checkHushFit(fixture, page)
@@ -301,7 +314,13 @@ const tinselFit = bench(async (fixture, page) => {
 const { checkClickMapping, checkInputWindow, checkMixerMapping } = await import('./input-window.mjs')
 const clickMapping = bench(checkClickMapping, { hasTouch:true })
 const mixerMapping = bench(checkMixerMapping)
-if (process.argv.includes('--window-titles')) {
+if (process.argv.includes('--bindings')) {
+  await runParts({ alone: { owners, bindings } })
+} else if (process.argv.includes('--input-dispatch')) {
+  await runParts({ alone: { owners, bindings, clickMapping, mixerMapping, handoffs, designHistory, sourceHistory, header } })
+} else if (renames) {
+  await runParts({ alone: { appTitles: bench(renames.checkRenamedApps) } })
+} else if (process.argv.includes('--window-titles')) {
   await runParts({ alone: { windowTitles } })
 } else if (process.argv.includes('--presets')) {
   const monitor = bench(async (fixture, page) => (await import('./performance-panel.mjs')).checkPerformancePanel(fixture, page))
@@ -323,7 +342,7 @@ if (process.argv.includes('--window-titles')) {
     // Listen to each live audio graph in isolation.
     alone: { ...sharing.sound, ...playback },
     sideBySide: {
-      ...(!toolsOnly && { ...appWindows, bindings, desktop, clickMapping, mixerMapping, handoffs, designHistory, sourceHistory, octopusRestore, octopusDecks, appMenu, appFolders, presetManager, customFolders, appsButton, titleRoom, showNow, hushFit, tinselFit }),
+      ...(!toolsOnly && { ...appWindows, bindings, owners, desktop, clickMapping, mixerMapping, handoffs, designHistory, sourceHistory, octopusRestore, octopusDecks, appMenu, appFolders, presetManager, customFolders, appsButton, titleRoom, showNow, hushFit, tinselFit }),
       launch, ...sharing.others, header, windowTitles, pullouts, toolFit, previews,
     },
   })

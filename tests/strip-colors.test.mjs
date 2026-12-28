@@ -5,7 +5,7 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
-    contents: ['color-design', 'color-kernel', 'insert-design', 'rack-edit', 'effect-chains',
+    contents: ['color-catalog', 'color-kernel', 'insert-design', 'rack-edit', 'effect-chains',
       'settings', 'config', 'audio-timing', 'converter-kernel', 'camera', 'dynamics', 'share', 'strip-worklet']
       .map(name => `export * from './src/sim/${name}'`).join('\n'),
   },

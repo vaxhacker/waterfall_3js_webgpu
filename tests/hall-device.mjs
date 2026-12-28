@@ -64,9 +64,16 @@ export async function checkHall(page) {
     assert.equal(await host.getByRole('switch').count(), 1)
     assert.equal(await power.getAttribute('aria-checked'), 'false')
     assert.match(await status.innerText(), /Power off/i)
-    assert.equal(await host.locator('flow-slider').count(), 42)
     assert.equal(await host.locator('preset-picker button').count(), 0)
-    const controls = await host.locator('flow-slider').evaluateAll((nodes) => nodes.map((n) => n.param))
+    const sliders = await host.locator('flow-slider').evaluateAll(nodes => nodes.map(n => n.param))
+    const landscape = role('Gallery landscape', 'combobox')
+    const wall = role('Spillway wall')
+    assert.deepEqual(await landscape.locator('option').allTextContents(), ['Share banks', 'Fit to banks', 'Replace land'])
+    assert.equal(await wall.getAttribute('data-setting'), 'hallBack')
+    const fit = await host.locator('flow-select').evaluate(el => el.field)
+    assert.equal(fit, 'hallCut')
+    const controls = [...sliders, fit, 'hallBack']
+    assert.equal(controls.length, 42)
     assert.equal(new Set(controls).size, 42)
     const owned = [...controls.filter((key) => !['tubeRate', 'tubeFlicker'].includes(key)), 'hallBypass'].sort()
 
@@ -143,13 +150,21 @@ export async function checkHall(page) {
     await preset.selectOption('Night attendant')
     await jump.selectOption({ label: 'Architecture' })
     assert.equal(await get('hallCut'), 2)
-    const landscape = slider('Gallery landscape')
     await landscape.press('Home')
     assert.equal(await get('hallCut'), 0)
-    await landscape.press('ArrowRight')
+    await landscape.press('ArrowDown')
     assert.equal(await get('hallCut'), 1)
     await landscape.press('End')
     assert.equal(await get('hallCut'), 2)
+    const back = await get('hallBack')
+    const edits = await count()
+    await wall.press('Space')
+    assert.equal(await get('hallBack'), 1 - back)
+    await undo.click()
+    assert.equal(await get('hallBack'), back)
+    assert.equal(await get('hallCut'), 2)
+    assert.equal(await count(), edits + 2)
+    assert.equal(await undo.isDisabled(), true)
     await slider('Gallery ceiling').press('ArrowUp')
     assert.equal(await preset.inputValue(), '')
     await undo.click()
@@ -356,7 +371,7 @@ async function checkLayout(host) {
     const nodes = [
       el,
       ...root.querySelectorAll(
-        '.housing,header,.program,.power,h2,.master,.detail,.bar,.scroll,.group,.parameter,.knob,flow-slider,preset-picker',
+        '.housing,header,.program,.power,h2,.master,.detail,.bar,.scroll,.group,.parameter,.knob,flow-slider,flow-select,.toggle-row,preset-picker',
       ),
       ...screen.querySelectorAll('.walk,.screen,.target'),
     ]

@@ -2,7 +2,7 @@
 
 Two filters that move by themselves. Open **Mixer**, select a source, a return or Master, then choose **Add effect → FUMAR0LE**. It starts as a warm low pass that opens and closes over two bars.
 
-The ridge on the picture is what the filters do to the sound, from 20 Hz on the left to 20 kHz on the right. The glow inside it is the sound that comes out. Steam rises where the two vents stand at this moment.
+The ridge on the picture is what the filters do to the sound, from 20 Hz on the left to 20 kHz on the right. The glow inside it is the sound that comes out. Steam rises where the two vents stand at this moment. Sound near either open vent lights up the falling water. Turn on reduced motion to keep the valley still. You can still drag the handles or use arrow keys. Hold Shift for finer steps.
 
 ## Try it
 

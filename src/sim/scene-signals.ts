@@ -3,7 +3,7 @@ import { grainLanes, grainSignal } from './grain-score'
 import { defineDials } from './dials'
 import type { Parameter, Settings } from './settings'
 
-import { detectorLanes, sceneSensors, sensorIndex } from './scene-detectors'
+import { detectorLanes, firstSceneLane, sceneSensors, sensorIndex } from './scene-detectors'
 import { effectOrder } from './effect-chains'
 import {channelIds, deviceKeys, type Binding} from './insert-design'
 export * from './scene-detectors'
@@ -16,6 +16,10 @@ const parts = [
 ]
 const scores = new Map<number, (typeof parts)[number]>(parts.map((part) => [part.id, part]))
 export const scoreSource = (id: number) => scores.get(id)
+
+export function depthFor(s: Settings, lane: number) {
+  return scoreSource(lane) ? 100 : lane >= firstSceneLane ? s.sceneDepth : s.chainDepth
+}
 
 export function sensorLabel(id: number) {
   const part = scoreSource(id)

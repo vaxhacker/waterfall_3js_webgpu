@@ -18,6 +18,9 @@ export function delayTimes(s: Mix) {
 }
 
 export function tailFeedback(seconds: number, loop = 0.183) {
+  // A line of length L seconds makes T/L trips in T seconds. Setting g^(T/L) =
+  // .001 budgets 60 dB of loss in T, before damping. At 48 kHz for a 4 s tail, the
+  // 4657- and 10129-frame lines get gains of .846 and .695.
   return seconds > 0 ? 10 ** ((-3 * loop) / Math.min(60, seconds)) : 0
 }
 
@@ -53,6 +56,9 @@ function createLongTail(nodes: Rack, source: AudioNode, sink: AudioNode) {
       node.channelCount = 1
       node.channelCountMode = 'explicit'
     }
+    // Input uses columns 0 and 1, output uses 2 and 3. Every input column has zero
+    // dot product with both output columns. Four identical paths would cancel
+    // completely here. Different delays let their returns arrive apart.
     const row = tailMatrix[i]!
     for (const ear of [0, 1]) {
       const input = gain(row[ear]!)
@@ -90,6 +96,10 @@ async function resize(ctx: BaseAudioContext, source: AudioBuffer, size: number, 
   const target = Math.floor(source.length * scale)
   const length = Math.min(target, Math.max(source.length, 12 * source.sampleRate))
   const out = ctx.createBuffer(source.numberOfChannels, length, source.sampleRate)
+  // Twice as many samples need 1/√2 amplitude to keep the same sum of squares if
+  // the waveform is smooth. For one isolated impulse, doubling the length inserts
+  // two half-height neighbours. The energy ratio is then (.5² + 1 + .5²)/2 = .75.
+  // Alternating ±1 makes every inserted midpoint zero, leaving about half.
   const trim = 1 / Math.sqrt(scale)
   let until = performance.now() + 4
   for (let c = 0; c < out.numberOfChannels; c++) {

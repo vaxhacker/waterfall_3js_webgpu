@@ -13,6 +13,9 @@ export const createRainmaker: VoiceBuilder = ({ ctx, lead, gain, set }, destinat
   bus.connect(destination)
   const playing = new Set<AudioBufferSourceNode>()
   let stream: GainNode | undefined
+  // At 48 kHz the bed advances in blocks of 384 samples. Covering 220 ms takes 28
+  // complete blocks, or 224 ms. The six extra snapshots keep 48 ms behind the
+  // scheduled run of blocks.
   const history = Math.ceil(scheduleAhead * rate / frames) + 6
   const snapshots = Array.from({ length: history }, () => ({
     time: -1, phase: 0, level: 0, moving: 0, points: [] as Bead[], lights: new Uint8Array(pinColumns * 9),
@@ -53,6 +56,9 @@ export const createRainmaker: VoiceBuilder = ({ ctx, lead, gain, set }, destinat
       if (!live || !s.audioRainmaker) return
       if (restart) reset()
       next = Math.max(next, Math.round(now * rate))
+      // Round the uncovered span up to whole blocks, then carry the surplus into
+      // the next callback via next. At 44.1 kHz a block is 353 frames, so
+      // advancing in nominal 8 ms steps would lose .2 frame per block.
       const length = Math.ceil((horizon * rate - next) / frames) * frames
       if (length <= 0) return
       let buffer: AudioBuffer | undefined
@@ -84,6 +90,8 @@ export const createRainmaker: VoiceBuilder = ({ ctx, lead, gain, set }, destinat
         source.onended = () => playing.delete(source)
         source.start(next / rate)
       }
+      // Even a block without impacts spends its frames. Its snapshots and the next
+      // audible buffer must agree on the time.
       next += length
     },
     read() {

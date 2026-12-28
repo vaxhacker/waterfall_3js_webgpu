@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { LitElement, html, nothing, svg } from 'lit'
 import type { Value } from '../sim/lisp'
 import { controls } from '../sim/settings'
@@ -89,7 +90,7 @@ export class LispPanel extends LitElement {
             ${children.map((item, index) => html`<button role="tab" id=${path + '-' + index}
               aria-selected=${selected === index} tabindex=${selected === index ? 0 : -1}
               aria-controls=${path}
-              @keydown=${(e: KeyboardEvent) => this.navigate(e, panel, index, children.length)}
+              @keydown=${inputDispatcher.focused((e: KeyboardEvent) => this.navigate(e, panel, index, children.length))}
               @click=${() => { tabs.set(panel, index); this.requestUpdate() }}>${item.title}</button>`)}
           </div>
           <div role="tabpanel" id=${path} aria-labelledby=${path + '-' + selected}>

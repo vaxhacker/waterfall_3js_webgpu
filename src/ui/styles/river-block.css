@@ -33,9 +33,9 @@ precise-value { margin: 3px 0 0 18px; }
 small { position: absolute; top: 100%; font: italic 12px/14px Georgia, serif; color: #8d301e; }
 [data-setting="riverLength"] { left: 3.4%; top: 6.6%; }
 [data-setting="meander"] { right: 3.7%; top: 10.2%; }
-[data-setting="riverWidth"] { left: 2.5%; top: 18.2%; }
+[data-setting="riverWidth"] { left: 2.5%; top: max(18.2%, 6.6% + 44px); }
 [data-setting="riverGrade"] { left: 4%; top: 79.8%; }
-[data-setting="riverDepth"] { left: 43.8%; top: 89%; }
+[data-setting="riverDepth"] { left: 43.8%; top: min(89%, 100% - 44px); }
 .bend { position: absolute; inset: 0; cursor: grab; touch-action: pan-y; }
 figure-grip::part(name), figure-grip::part(mark) { display: none; }
 figure-grip::part(handle) { border-radius: 2px; }
@@ -74,9 +74,9 @@ figure-grip[dragging]::part(handle) { cursor: grabbing; }
   precise-value { margin: 2px 0 0 9px; }
   [data-setting="riverLength"] { top: 3.2%; left: 2.5%; }
   [data-setting="meander"] { top: 5.8%; right: 2%; }
-  [data-setting="riverWidth"] { left: 1.8%; top: 16.6%; }
+  [data-setting="riverWidth"] { left: 1.8%; top: max(16.6%, 3.2% + 44px); }
   [data-setting="riverGrade"] { left: 2.2%; top: 81%; }
-  [data-setting="riverDepth"] { left: 40%; top: 88.1%; }
+  [data-setting="riverDepth"] { left: 40%; top: min(88.1%, 100% - 44px); }
 }
 @media (forced-colors: active) {
   figure-grip::part(handle)::after { background: CanvasText; border-color: Canvas; }

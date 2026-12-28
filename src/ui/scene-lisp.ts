@@ -5,11 +5,12 @@ import { documentation, examples, topics } from './lisp-help'
 import { appNotes } from './app-notes'
 import { called, compileTour, components, librarySource, makePanel, nameOf, nativeApp, scenesCalled, studioSyntax, transport, type Clock, type Playback } from './lisp-studio'
 import type { Tour } from '../sim/tours'
-import { readTourPatch } from '../sim/config'
+import { readAppPatch } from '../sim/config'
 import type { EditHistory } from '../sim/edit-history'
 import { sources, type LoggedEvent } from '../sim/event-log'
 import { isEmpty, isList, isName, Lisp, Name, Presented, read, show, steps, TakenName, UnknownName, words, type Spend, type Value } from '../sim/lisp'
-import { applyPatch } from '../sim/recipe'
+import { copyValues } from '../sim/frames'
+import { applyPatch, patchView } from '../sim/recipe'
 import { sceneCatalog, sceneFilter, type Scene } from '../sim/scene-search'
 import { controls, preset, presets, type Parameter, type Settings } from '../sim/settings'
 import { appDirectory, findApps, canEmbed, type AppId } from './app-directory'
@@ -390,7 +391,8 @@ export class SceneLisp {
     if (key === 'hdr' && next === true && this.app.noHdr) throw Error(`${this.app.noHdr} Nothing changed.`)
     let read: Partial<Settings>
     try {
-      read = readTourPatch({ $mix: 1, [key]: next })
+      // Check only the field at the prompt. A saved tour also fills in older defaults.
+      read = readAppPatch({ [key]: next }, new Set([key]))
     } catch { throw wrong() }
     const to = read[key]
     if (to === undefined) throw wrong()
@@ -403,10 +405,17 @@ export class SceneLisp {
       this.glides.set(key, { to, seconds })
       return
     }
-    const made = applyPatch(this.work, { [key]: to })
+    const made = patchView(this.work, { [key]: to })
     for (const other of this.glides.keys()) if (made[other] !== this.work[other]) this.glides.delete(other)
-    this.work = made
+    this.write(made)
     this.asked.add(key)
+  }
+
+  /** Make one private copy on the first edit of each scene. A failed line
+   * can discard it without changing the caller's scene or a preset. */
+  private write(patch: Partial<Settings>) {
+    if (this.work === this.base) this.work = copyValues(this.base)
+    Object.assign(this.work, patch)
   }
 
   private thing(kind: string, args: readonly Value[], spend: Spend): Value {
@@ -420,7 +429,7 @@ export class SceneLisp {
         this.set(key, value, seconds, alias)
       },
       alter: (patch) => {
-        this.work = { ...this.work, ...patch }
+        this.write(patch)
         for (const key of Object.keys(patch) as (keyof Settings)[]) this.altered.add(key)
         this.changes++
       },

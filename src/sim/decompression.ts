@@ -1,3 +1,4 @@
+import { hasGorge } from './basalt-gorge'
 import { defineDials } from './dials'
 import { shareOf } from './liquid-mix'
 import { slides, type SlideWorld } from './rock-slide'
@@ -59,7 +60,7 @@ export function airLoad(s: Atmosphere) {
 }
 export function sheetWind(s: Atmosphere & Pick<Settings, 'wind'> & SlideWorld) {
   // Wind doesn't carry water that runs down rock.
-  return slides(s) ? 0 : s.wind * airLoad(s)
+  return slides(s) || hasGorge(s) ? 0 : s.wind * airLoad(s)
 }
 export function dragTravel(beta: number, seconds: number) {
   return beta > 0 ? -Math.expm1(-beta * seconds) / beta : seconds

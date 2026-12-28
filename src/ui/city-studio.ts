@@ -1,3 +1,4 @@
+import { appTitles } from '../app-titles'
 import { appBanks } from './app-banks'
 import { html } from 'lit'
 import type { CityFrame } from '../sim/city'
@@ -102,10 +103,10 @@ export class CityStudio extends InstrumentPanel {
     const status = this.status
     const layers = s.audioCityEngines || s.audioCitySpray
     const sirensOnly = !s.audioCitySkyline && !s.audioCityChords && (!s.audioCityTraffic || !layers)
-    return html`<article aria-label="2815">
+    return html`<article aria-label=${appTitles.city}>
       <header>
         <div class="panel">
-          <h3 aria-label="2815">
+          <h3 aria-label=${appTitles.city}>
             <svg viewBox="0 0 254 72" aria-hidden="true" fill="none" stroke-linejoin="round" stroke-linecap="round">
               <path id="digits" d="M16 18Q18 8 27 8H61Q68 8 66 17L64 26Q63 32 54 35L16 45Q10 47 8 56L7 63H58
                 M94 8H124Q133 8 131 16L128 28Q126 35 119 35H86Q78 35 80 27L82 16Q84 8 94 8Z
@@ -115,7 +116,7 @@ export class CityStudio extends InstrumentPanel {
             </svg>
           </h3>
           <div class="subtitle">Midnight traffic</div>
-          <preset-picker .scene=${this.scene} compact instant subject="2815" .settings=${s} .bank=${appBanks.city}></preset-picker>
+          <preset-picker .scene=${this.scene} compact instant subject=${appTitles.city} .settings=${s} .bank=${appBanks.city}></preset-picker>
           <div class="status" ?data-live=${!status}>${status || (sirensOnly ? 'Distant sirens only' : 'Playing on 2815')}</div>
         </div>
         <div class="street" role="img" aria-label="Traffic on wet asphalt" aria-description=${gesture} data-tip=${gesture}

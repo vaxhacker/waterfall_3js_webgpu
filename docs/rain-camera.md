@@ -19,11 +19,13 @@ The meadow opens the tour. The remaining times mark the start of each dissolve. 
 | 2:52.5 | A Signal in the Sleet | Snow drift | Drive the flakes sideways. The water grains get shorter and scatter across the stereo field. |
 | 3:22.5 | Blue Until Morning | Northern lights | Raise the sky and the opening figure dissolves into a chord. |
 
-## Play the keys on another scene
+## Play a line from the tour
 
-In **Mixer → Synth**, choose a preset to load its sound and notes together. To keep the current timbre, change just **Synth pattern**. Open **Shared root and tempo** at the bottom of the same panel. Set **Audio tempo** to 64 BPM and choose the **Root pitch** from the table. These settings affect the whole ensemble. **Synth register** transposes just the bass and upper keys.
+In **Mixer → Synth**, pick a preset to hear its bass line in Tiny Acid. The small **Pattern** menu inside the display changes the notes while retaining your dial settings. For the full arrangements with keyboard parts, play the tour.
 
-| Synth preset | Root pitch | Synth register | Figure |
+Under **Shared root and tempo**, set **Audio tempo** to 64 BPM and choose the **Root pitch** from the table. These affect the whole ensemble. The **Pitch** dial transposes Tiny Acid alone.
+
+| Synth preset | Root pitch | Pitch in semitones | Figure in the tour |
 | --- | --- | --- | --- |
 | Milkweed | 73 Hz | 0 | A rolled major third followed by a falling line. |
 | Pocket sun | 110 Hz | −12 | Short replies above a sliding octave. |

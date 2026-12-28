@@ -53,11 +53,11 @@ Put it under `choices` in its group. For older settings outside a group, check t
 
 Change the value for the app's ID in [titles.json](../../src/ui/config/titles.json). For the keyboard and gamepad editor, edit the value of `bindings`. Keep that key intact. Folders, favorites, controller commands, preset banks, automation and generated Lisp commands use the ID. The catalog, launcher, window and help text read the title. A few apps have separate shortcut, window or alphabetical labels in [app-titles.ts](../../src/app-titles.ts). Check those too.
 
-- Use `appTitles.bindings` for a direct reference from a command, achievement or error. Use `appDirectory[id].title` when the caller already has the catalog. Keep imports in the title file free of UI, audio and simulation code.
+- Use `appTitles.bindings` for a direct reference from a heading, accessible name, command, achievement or error. Use `appDirectory[id].title` when the caller already has the catalog. Keep imports in the title file free of UI, audio and simulation code.
 - Explorer records which app owns a control by ID. A change of name alone needs no path regeneration. Regenerate the paths when controls move between apps.
 - Use `(open "bindings")` and `(embed "bindings")` for durable Lisp references. A handwritten program can still use the current title. After a rename, edit any hand-written references to a retired title to use the ID.
 - Search for the previous spelling with `git grep -inIF -- 'previous spelling' -- src tests docs public`. Inspect each match, including search keywords, prose, tests, file names and artwork. An ordinary word can refer to a different feature. Check screenshots visually. If release text changes, edit `src/releases.json` and run `npm run catalog`.
-- Run `node --test tests/app-definitions.test.mjs tests/app-orders.test.mjs tests/setting-place.test.mjs tests/lisp-studio.test.mjs`. These cover normalized name and ID collisions, help text, saved links, generated Explorer locations and Lisp. Open the app on a phone and desktop to check the caption, wordmark and keyboard controls.
+- Run `node --test tests/app-definitions.test.mjs tests/app-orders.test.mjs tests/setting-place.test.mjs tests/lisp-studio.test.mjs`. These cover normalized name and ID collisions, help text, saved links, generated Explorer locations and Lisp. Run `node tests/toolbar.mjs --app-titles` to load temporary titles in Chrome and verify launcher labels, favorites and a sample of panel headings. Open the app on a phone and desktop to check the caption, wordmark and keyboard controls. Drawn letters in an SVG or a picture still need an artwork edit. Leave independent audio channel names and serialized IDs alone unless that channel is also changing.
 
 ## An app
 
@@ -76,6 +76,17 @@ Things to know:
 - H and a presented tour hide a window without disconnecting it. Stop work and close readers when the window is out of sight, not only in `disconnectedCallback`.
 - Draw meters through [`VisibleMeter`](../../src/ui/visible-meter.ts). It stops while the window is folded, covered or hidden.
 - Import `emit` from [events.ts](../../src/ui/events.ts), not from `fields`, which brings the whole settings catalog.
+
+### Keyboard and gamepad input
+
+The [input dispatcher](../../src/controls/input-dispatcher.ts) owns the page listeners and chooses one gamepad adapter per frame. The [focus and conflict rules](../CONTROLLERS.md#which-control-receives-a-press) apply to every window, including embedded versions of apps.
+
+- Use `@keydown=${inputDispatcher.focused(this.key)}` on the element that owns the interaction. This keeps Lit's receiver, the original event and the composed path through shadow roots. Handle only keys the control uses. Calling `preventDefault()` or `stopPropagation()` claims a press. Leave the event untouched for the parent or simulator to handle it.
+- For a temporary operation outside the focused tree, use `inputDispatcher.register('drag', this.escape, signal)`. Abort on completion, cancellation and disconnect, or call the returned removal function. Use `observe` for bookkeeping and `release` for cleanup that must survive a focus change.
+- Add scene targets to the [bindings router](../../src/controls/bindings.ts). The dispatcher sends the keyboard and pad to the same Devices instance that KEYBINDINGZZZZZ edits. During a flight, the editor can read the pilot adapter through its monitor. Keep hardware reads out of views.
+- To expose existing commands in App shortcuts, add the launcher's stable app ID and action labels to [appCommands](../../src/controls/app-bindings.ts). Call `inputDispatcher.registerApp(element, id, handlers, enabled)` when the real app connects and call the returned function on disconnect. Use the same callbacks as the existing buttons. The dispatcher follows the innermost focused app through shadow roots. If the app stops every key at its boundary, call `inputDispatcher.appKey(event)` after native and local shortcuts and before stopping propagation, as in [Tour Editor](../../src/ui/tours.ts). Only assigned sources change owners.
+- For a mode that needs the whole controller, pass an [InputOwner](../../src/controls/devices.ts) to `devices.acquire`. A busy adapter declines acquisition. Keep the returned release function and call it on exit. Supply a live validity check, adapter, key handler, suspend callback and frame update. Learn and Test borrow the device while the mode is suspended. See [PATHFINDER](../../src/ui/pathfinder.ts).
+- Check precedence in `tests/input-dispatcher.test.mjs` and exercise the real editors with `node tests/toolbar.mjs --input-dispatch`.
 
 ### Reusing controls
 

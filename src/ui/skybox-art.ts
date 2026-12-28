@@ -1,8 +1,9 @@
+import { appTitles } from '../app-titles'
 import { html } from 'lit'
 
 // Draw the elongated, forward-raked lettering as a plate so it remains
 // legible in desktop themes with very different system fonts.
-export const wordmark = html`<svg class="wordmark" viewBox="0 0 282 66" role="img" aria-label="SKYYB0X1000">
+export const wordmark = html`<svg class="wordmark" viewBox="0 0 282 66" role="img" aria-label=${appTitles.skybox}>
   <defs>
     <linearGradient id="chrome" x1="0" y1="0" x2="0" y2="1">
       <stop stop-color="#fff"/><stop offset=".49" stop-color="#f7fbff"/>

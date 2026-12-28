@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { html, LitElement } from 'lit'
 import { controls, defaults, type Settings } from '../sim/settings'
 import { ControlScene } from './control-scene'
@@ -78,7 +79,7 @@ class VideoJoystick extends PadControl {
     return html`<div class="gate" role="group" tabindex="0" aria-label="Distortion joystick"
         aria-description=${`${values} ${joystickHint}`} data-tip=${joystickHint}
         aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown Home"
-        @keydown=${this.keys} @pointerdown=${this.start} @pointermove=${this.move}
+        @keydown=${inputDispatcher.focused(this.keys)} @pointerdown=${this.start} @pointermove=${this.move}
         @pointerup=${this.stop} @lostpointercapture=${this.stop} @pointercancel=${this.stop}>
         <span class="socket" aria-hidden="true"></span>
         <span class="shaft" aria-hidden="true" style=${`width:${length}%;transform:translateY(-50%) rotate(${tilt}rad)`}></span>
@@ -118,7 +119,7 @@ class VideoTBar extends LitElement {
           aria-label="T-bar mix" aria-orientation="vertical" aria-valuetext=${`${value}% glitched`}
           data-tip=${tbarHint} aria-description=${tbarHint}
           @pointerdown=${(e: PointerEvent) => this.hand.press(e, mix)}
-          @keydown=${(e: KeyboardEvent) => this.hand.key(e, mix)}
+          @keydown=${inputDispatcher.focused((e: KeyboardEvent) => this.hand.key(e, mix))}
           @input=${(e: Event) => this.change((e.currentTarget as HTMLInputElement).valueAsNumber)}
           @dblclick=${() => this.change(defaults.glitch)} />
       </div>

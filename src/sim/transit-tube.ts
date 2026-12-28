@@ -6,11 +6,17 @@ export const maxWaveSteps = 128
 
 /** Monotonized central limiter. An extremum reverts to first-order upwind. */
 export function limitedSlope(left: number, right: number) {
+  // A linear run has equal differences and keeps its slope. When neighbours rise
+  // by 1 and then 10, the centred estimate 5.5 is cut to 2. The half-slope
+  // correction can then reach at most 1, the smaller rise.
   return left * right <= 0 ? 0 :
     Math.sign(left) * Math.min(2 * Math.abs(left), 2 * Math.abs(right), 0.5 * Math.abs(left + right))
 }
 
 export function advanceRunoff(tail: Float32Array, input: number, c: number) {
+  // Walking backwards keeps every upstream sample at its old time. A pulse away
+  // from the ends spreads like n independent steps of size 1 with probability c.
+  // Eight half-steps put its centre four cells on, with variance 2 cells².
   for (let j = tail.length - 1; j >= 0; j--) {
     const upstream = j ? tail[j - 1]! : input
     tail[j] = tail[j]! + c * (upstream - tail[j]!)
@@ -89,6 +95,9 @@ export class TransitTube {
       const seedDuration = s.fallDirection < firstStep
         ? (s.fallDirection / firstStep) * flight / (firstStep * (stations - 1))
         : duration
+      // A steady delayed inflow Q adds Qh each pass. Releasing fraction α of the
+      // available water must give Qh back, so α(V + Qh) = Qh. The stored remainder
+      // V is about .959 m³ for Q = 10 m³/s, h = 1/120 s and τ = .1 s.
       cells[0] = q[0]! * s.fallDelay * h * (1 - alpha) / alpha
       for (let j = 1; j < stations; j++) cells[j] = q[j]! * s.fallDelay * seedDuration
       this.seedVolume = this.volume
@@ -116,6 +125,9 @@ export class TransitTube {
       }
       landed += fast + incoming
     }
+    // Each outflow feeds the next cell, so internal transfers cancel in the sum.
+    // The substeps are equal in length. Their mean outlet rate times dt gives the
+    // landed volume up to roundoff.
     const arrival = landed / substeps
     q[stations - 1] = arrival
     return arrival

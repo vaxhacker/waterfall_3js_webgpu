@@ -1,3 +1,4 @@
+import { appTitles } from '../app-titles'
 import { observeSize } from './observe-size'
 import { html, type PropertyValues } from 'lit'
 import type { BoulderShape } from '../sim/boulder-shapes'
@@ -212,7 +213,7 @@ export class BoulderStudio extends SettingsPanel {
     // Until the renderer catches up, never paint the previous rock's runoff.
     const fallback = this.readTerrain && !this.preview ? stillWater : undefined
     const water = problem || !live.rockSpray ? stillWater : this.view?.water ?? fallback
-    return html`<section class=${`boulder${layout.phone ? ' phone' : ''}${layout.side ? ' side' : ''}`} aria-label="Boulder"
+    return html`<section class=${`boulder${layout.phone ? ' phone' : ''}${layout.side ? ' side' : ''}`} aria-label=${appTitles.boulder}
       style="height:${layout.h}px;--right:${layout.right}px;--lower:${layout.lower}px">
       <boulder-falls .layout=${layout} .rocks=${problem ? '' : s.rocks} .cliffs=${this.cliffLook} .closed=${!!problem}
         .water=${water} .flowing=${!problem && riverFlow(live) > 0}
@@ -225,7 +226,7 @@ export class BoulderStudio extends SettingsPanel {
     </section>
     <footer>
       <button type="button" @click=${() => emit(this, 'open-instrument', 'cliffz')}
-        aria-label="Open CLIFFZ to shape the banks">CLIFFZ ↗ <small>Shape the banks</small></button>
+        aria-label="Open ${appTitles.cliffz} to shape the banks">${appTitles.cliffz} ↗ <small>Shape the banks</small></button>
       <button class="cinematic" type="button" title="Open Cinematic in Performance"
         @click=${() => emit(this, 'open-cinematic', undefined)}>Cinematic ↗</button>
       <maker-mark></maker-mark>

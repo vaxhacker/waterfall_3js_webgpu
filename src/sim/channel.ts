@@ -5,7 +5,7 @@ import { riverSupply } from './inflow'
 import { hasLakeCliff } from './lake-cliff'
 import { machineExcavated } from './machines'
 import { jetSection } from './nappe'
-import { acrossAt, center, crestReach, riverSection as section, shaped, shift, upstreamDistance } from './river-line'
+import { acrossAt, center, crestReach, riverShoulder, riverSection as section, shaped, shift, upstreamDistance } from './river-line'
 import { sceneBase } from './scene-base'
 import { slides } from './rock-slide'
 import type { Settings } from './settings'
@@ -79,6 +79,26 @@ export function riverPoint(s: Settings, d: number, across = 0) {
   const { x, y, half } = section(s, d)
   const worldX = x + 2 * half * across + shift(s, d, across)
   return new Vector3(worldX, level(s, d, y, relief(s, d, 2 * across)), channelZ(s, worldX, d))
+}
+
+/** Heading of the channel, fading to the straight brink over the last metre. */
+export function riverYaw(s: Settings, distance: number) {
+  if (distance <= 0) return 0
+  const front = riverPoint(s, Math.max(0, distance - .08))
+  const rear = riverPoint(s, Math.min(s.riverLength, distance + .08))
+  return Math.atan2(rear.x - front.x, front.z - rear.z) * Math.min(1, distance)
+}
+
+/** Map a rock from the three-metre reference half-width to the current
+ * bank, as in riverBank(). */
+export function bankPoint(s: Settings, x: number, z: number, top: number) {
+  const d = Math.max(0, z0 - z), edge = Math.abs(x - x0) - 3
+  const u = Math.max(-.5, Math.min(.5, (x - x0) / 6))
+  const moved = laneX(s, d, u) + Math.sign(x - x0) * Math.max(0, edge)
+  const worldX = lerp(moved, x, smooth((edge - 5) / 10))
+  const depth = bedDraft(s, d, relief(s, d, (x - x0) / 3))
+  const worldZ = lerp(channelZ(s, worldX, d), sill(worldX, d), smooth((edge - 1.2) / 3.8))
+  return { x: worldX, y: riverShoulder(s, worldX, z, { top, edge, depth }), z: worldZ + Math.max(0, z - z0) }
 }
 
 /** Mean core at the outlet. Constrain the excavation to the available rock.

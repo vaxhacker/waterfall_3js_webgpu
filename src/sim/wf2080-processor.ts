@@ -64,6 +64,9 @@ export function wfKernel(rate: number, sourceRate: number, initial: WfFrame, wav
   }
 
   function reader(wave: LoopZone[], pitch: number) {
+    // wf2080-waves.ts builds one zone per octave starting near 32.7 Hz. Round in log
+    // space to pick the closest zone. The fractional step in sound() covers the
+    // remaining pitch difference.
     const zone = wave[Math.max(0, Math.min(wave.length - 1, Math.round(Math.log2(pitch / 32.703))))]!
     const length = zone.data.length - 4
     return { data: zone.data, pitch: zone.pitch, length, at: random() * length }
@@ -198,8 +201,15 @@ export function wfKernel(rate: number, sourceRate: number, initial: WfFrame, wav
 
     // Two state-variable sections. Coefficients move in a straight line
     // across the chunk, so a sweep has no steps in it.
+    // All offsets here are in octaves and 2^5.9 is about 60 Hz. Combine key tracking,
+    // sweep and envelope before converting to Hz. The upper bound keeps the tangent
+    // away from its pole at half the device rate.
     const open = 5.9 + cutoffs[n]! + sweeps[n]! - shared[bloom]! * (1 - v.open * (2 - v.open)) + v.key
     const g = Math.tan(Math.PI * 2 ** Math.max(4.8, Math.min(top, open)) / rate)
+    // With fixed coefficients, each lowpass has response 1/(1−x² + i·d·x), where x
+    // = tan(πf/rate)/g and d is its damping. At cutoff x = 1, so the pair gives
+    // (−i/1.25)(−i/damping). At resonance 127 a 2 kHz tone right at cutoff came
+    // through inverted at 7.27 times its input before trim.
     const a1 = 1 / (1 + g * (g + 1.25)), a2 = g * a1, a3 = g * a2
     const b1 = 1 / (1 + g * (g + damping)), b2 = g * b1, b3 = g * b2
     if (v.a1 < 0) {
@@ -212,6 +222,9 @@ export function wfKernel(rate: number, sourceRate: number, initial: WfFrame, wav
     // A tall resonance would otherwise raise the level of the whole tone.
     const trim = Math.min(1, 0.55 + 0.4 * damping) / 32768
     const { main, side } = v
+    // Each output frame consumes pitch/main.pitch times the usual source step. At
+    // native pitch a 32 kHz loop advances ⅔ of a sample per 48 kHz frame, exactly
+    // 32000 samples per second.
     const move = pitch / main.pitch * sourceRate / rate
     const data = main.data
     let at = main.at
@@ -223,6 +236,9 @@ export function wfKernel(rate: number, sourceRate: number, initial: WfFrame, wav
     for (let i = 0; i < chunk; i++) {
       const j = at | 0, f = at - j
       const p = data[j]!, q = data[j + 1]!, r = data[j + 2]!, s = data[j + 3]!
+      // This cubic goes from q to r with slopes (r−p)/2 and (s−q)/2. At f=.5 its
+      // weights are (−1,9,9,−1)/16. A straight ramp stays straight, but (0,1,1,0)
+      // reaches 1.125. The guard samples supply both slopes across the loop seam.
       const c = (r - p) * 0.5, d = p - 2.5 * q + 2 * r - 0.5 * s, e = (s - p) * 0.5 + 1.5 * (q - r)
       let input = (((e * f + d) * f + c) * f + q) * trim
       at += move
@@ -238,6 +254,9 @@ export function wfKernel(rate: number, sourceRate: number, initial: WfFrame, wav
       c1 += da1; c2 += da2; c3 += da3
       e1 += db1; e2 += db2; e3 += db3
       const m = input - w, n1 = c1 * u + c2 * m, n2 = w + c2 * u + c3 * m
+      // The trapezoidal integrator puts n1 midway between the old and new states.
+      // Solving n1 = (old + new)/2 gives the update below. n2 feeds the second
+      // lowpass, whose output is n4.
       u = 2 * n1 - u
       w = 2 * n2 - w
       const o = n2 - y, n3 = e1 * x + e2 * o, n4 = y + e2 * x + e3 * o

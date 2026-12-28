@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { tabIndexFor } from './tab-keys'
 import { html, LitElement, type PropertyValues } from 'lit'
 import { emit } from './events'
@@ -49,7 +50,7 @@ export class DividerNotebook extends LitElement {
   protected override render() {
     return html`<div class="book">
       <div class="page" id="page" role="tabpanel" aria-label=${this.dividers.find(({ id }) => id === this.selected)?.name ?? this.label}><slot></slot></div>
-      <div class="tabs" role="tablist" aria-label=${this.label} @keydown=${this.keys}>${this.dividers.map(({ id, name, note, spoken, hue }) => html`
+      <div class="tabs" role="tablist" aria-label=${this.label} @keydown=${inputDispatcher.focused(this.keys)}>${this.dividers.map(({ id, name, note, spoken, hue }) => html`
         <button type="button" role="tab" data-id=${id} aria-controls="page" aria-selected=${id === this.selected} tabindex=${id === this.selected ? 0 : -1}
           aria-label=${`${name}, ${spoken}`} style=${hue === undefined ? '' : `--tab:hsl(${hue} 58% 80%)`} @click=${() => emit(this, 'change-divider', id)}>
           <span>${name}</span><small>${note}</small></button>`)}</div></div>`

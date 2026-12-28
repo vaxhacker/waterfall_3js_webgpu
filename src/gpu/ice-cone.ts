@@ -1,3 +1,5 @@
+import { gorgeLand } from '../sim/basalt-gorge'
+import { gorgeIcicles } from '../sim/gorge-ice'
 import { hasIceCone, iceNow } from '../sim/ice-cone'
 import { columnIcicles, columnShell, dripPace, drips, dripThaw, frozenGround, holeIcicles, openShare, pathRows, pathTable, pillarCount, seepIcicles, waterPath, type FrozenGround, type Icicle, type RockEdge, type WaterPath } from '../sim/ice-shape'
 import { cliffEdges, slideEdges } from '../sim/ice-ledges'
@@ -143,7 +145,8 @@ export class IceConeDraw {
     const ground = frozenGround(ice, path, age)
     this.ground = ground
     this.spread = ground.height > .001 || ground.cover > .001
-    const { around, pillars, brow } = columnShell(ice, path, age)
+    // In a gorge the ice stands on the rock beside both falls, not around them.
+    const gorge = gorgeLand(ice), { around, pillars, brow } = columnShell(gorge ? { ...ice, iceColumn: 0 } : ice, path, age)
     this.column = brow > 0
     const frame = new Float32Array(frameFloats)
     frame.set([
@@ -175,17 +178,17 @@ export class IceConeDraw {
     if (melt !== this.melt) this.revision++
     this.melt = melt
     const grown = [place, quality, Math.round(full * 2000), ice.iceColumn, ice.iceCone, ice.iceConeWidth, ice.iceSeeps, ice.iceRidge, ice.icicles,
-      ice.iceGlaze, ice.frost, !s.iceDrip].join()
+      ice.iceGlaze, ice.frost, !s.iceDrip, gorge && ice.terrainSeed].join()
     if (grown === this.grown) {
       if (this.drip(s, time)) this.device.queue.writeBuffer(this.instances!, 4 * floats * (this.count - this.drops.length), packIcicles(this.drops))
       return
     }
     this.grown = grown
     this.revision++
-    const icicles = columnIcicles(ice, path, full, size.detail)
+    const icicles = gorge ? gorgeIcicles(ice, full, size.detail) : columnIcicles(ice, path, full, size.detail)
     if (ice.iceSeeps > 0 && lakeLand(ice)) this.edges ??= cliffEdges(landSettings(ice))
     const wall = this.edges ?? (face && ((x: number, d: number) => faceHeight(face, x, d)))
-    if (wall) icicles.push(...seepIcicles(ice, wall, path, level, full, size.detail))
+    if (wall && !gorge) icicles.push(...seepIcicles(ice, wall, path, level, full, size.detail))
     if (slide && ice.iceSeeps > 0) this.ledges ??= slideEdges(slideFront(ice))
     if (this.ledges) icicles.push(...seepIcicles(ice, this.ledges, path, level, full, size.detail))
     icicles.push(...holeIcicles(ice, frozenGround(ice, path, full), full))

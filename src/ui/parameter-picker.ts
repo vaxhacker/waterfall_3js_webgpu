@@ -1,8 +1,9 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { html, LitElement, nothing } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
-import type { Parameter } from '../sim/settings'
+import type { Parameter, Settings } from '../sim/settings'
 import { ownerIcon } from './app-activity'
-import { searchSettings, settingLabel, sliderLabel } from './catalog'
+import { searchSettings, settingLabel } from './catalog'
 import { controlAvailable, keepsFocus } from './concealed'
 import { emit } from './events'
 import type { Field } from './fields'
@@ -14,30 +15,32 @@ import styles from './styles/parameter-picker.css'
 
 const pageSize = 8
 
-/** A reusable numeric setting search. Keep the query here, so an animation
+/** Search any allowed subset of settings. Keep the query here, so an animation
  * frame in the parent cannot rerun the search or replace the typing field.
  * @fires choose-parameter the selected key, never the displayed label */
-export class ParameterPicker extends LitElement {
+export class ParameterPicker<Key extends Field = Parameter> extends LitElement {
   static override styles = [...foundation, styles]
   static override properties = {
-    hint: {}, from: { attribute: false },
+    hint: {}, from: { attribute: false }, scene: { attribute: false }, editKey: { attribute: false },
     label: {}, compact: { type: Boolean }, allow: { attribute: false }, suggestions: { attribute: false },
     query: { state: true }, page: { state: true },
   }
   declare label: string
   declare hint?: string
   /** Moving an existing mapping between macros must be explicit. */
-  declare from?: (key: Parameter) => string | undefined
+  declare from?: (key: Key) => string | undefined
   declare compact?: boolean
-  declare allow: (key: string) => key is Parameter
-  declare suggestions?: readonly Parameter[]
+  declare allow: (key: string) => key is Key
+  declare suggestions?: readonly Key[]
+  declare scene?: Settings
+  declare editKey?: (event: KeyboardEvent) => string | undefined
   declare private query?: string
   declare private page?: number
   private results: readonly Field[] = []
 
   private search(text: string) {
     const query = text.trim()
-    if (query !== this.query?.trim()) this.results = query ? searchSettings(query) : []
+    if (query !== this.query?.trim()) this.results = query ? searchSettings(query, this.scene) : []
     this.query = text
     this.page = 0
   }
@@ -60,7 +63,7 @@ export class ParameterPicker extends LitElement {
     if (current() && this.renderRoot.contains(field) && controlAvailable(field)) field.focus(options)
   }
 
-  private choose(key: Parameter) {
+  private choose(key: Key) {
     if (!this.allow(key) || !controlAvailable(this)) return
     this.search('')
     this.focus({ preventScroll: true })
@@ -83,16 +86,17 @@ export class ParameterPicker extends LitElement {
     const compact = !query && this.compact
     return html`<search-field .label=${this.label} .hint=${this.hint} .value=${this.query ?? ''}
       @search-change=${(e: CustomEvent<string>) => this.search(e.detail)}
-      @keydown=${(e: KeyboardEvent) => {
+      @keydown=${inputDispatcher.focused((e: KeyboardEvent) => {
         // Enter on the neighbouring Clear button must still click it.
         const [input] = e.composedPath()
-        if (e.key === 'Enter' && !e.defaultPrevented && !e.isComposing && input instanceof HTMLInputElement &&
+        const accept = this.editKey ? this.editKey(e) === 'accept' : e.key === 'Enter'
+        if (accept && !e.defaultPrevented && !e.isComposing && input instanceof HTMLInputElement &&
             query && input.value.trim() === query && single) {
           e.preventDefault()
           e.stopPropagation()
           if (!blocked) this.choose(single)
         }
-      }}></search-field>
+      })}></search-field>
       ${query && !choices.length ? html`<small role="status">No available matches</small>` : nothing}
       ${blocked ? html`<small role="status">That setting is unavailable. Select a different result.</small>` : nothing}
       ${pageControls(page, pages, next => { this.page = next })}
@@ -101,9 +105,9 @@ export class ParameterPicker extends LitElement {
           const path = pathFor(key)
           const from = this.from?.(key)
           const detail = from ? 'Move from ' + from + ' · ' + path : path
-          return html`<button type="button" class="result" aria-label=${sliderLabel(key)} aria-description=${detail} data-tip=${detail}
+          return html`<button type="button" class="result" aria-label=${settingLabel(key)} aria-description=${detail} data-tip=${detail}
             @click=${() => this.choose(key)}>
-            <span>${ownerIcon(key, path)}${sliderLabel(key)}</span>
+            <span>${ownerIcon(key, path)}${settingLabel(key)}</span>
             ${compact ? nothing : html`<small>${detail}</small>`}
           </button>`
         })}

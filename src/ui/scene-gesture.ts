@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import type { ReactiveController, ReactiveControllerHost } from 'lit'
 
 type Host = ReactiveControllerHost & { scene?: object | undefined }
@@ -144,12 +145,12 @@ export class SceneGesture implements ReactiveController {
       }
       target.addEventListener('input', ignore, { signal, capture: true })
       target.addEventListener('change', ignore, { signal, capture: true })
-      target.addEventListener('keydown', e => {
+      target.addEventListener('keydown', inputDispatcher.focused(e => {
         if (released) return clear()
         if (e.key !== 'Escape' && !/^(Arrow|Page|Home$|End$)/.test(e.key)) return
         e.stopImmediatePropagation()
         e.preventDefault()
-      }, { signal, capture: true })
+      }), { signal, capture: true })
       target.addEventListener('pointerdown', e => {
         if (!e.button && !e.ctrlKey) clear()
       }, { signal, capture: true })

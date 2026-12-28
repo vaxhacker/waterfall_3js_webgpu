@@ -15,6 +15,7 @@ function sameConnection(a: Patch, b: Patch, key: Parameter) {
     && a.chainLanes?.[key] === b.chainLanes?.[key]
     && a.routeAmounts?.[key]?.[16] === b.routeAmounts?.[key]?.[16]
     && x?.min === y?.min && x?.max === y?.max && x?.curve === y?.curve && x?.scale === y?.scale
+    && x?.sourceMin === y?.sourceMin && x?.sourceMax === y?.sourceMax
 }
 
 function restoreRoutes(entry: Entry, base: Settings, patch: Patch, redo: boolean) {

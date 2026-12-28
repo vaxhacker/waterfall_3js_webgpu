@@ -152,6 +152,9 @@ export class ColorScopeDisplay extends LitElement {
     const n = bins.length
     const path: string[] = []
     for (const [i, count] of bins.entries()) {
+      // Squaring the height ratio gives the count ratio. A bar half as high holds
+      // a quarter as many samples. Counts of 1, 4 and 16 draw at 23, 46 and 92
+      // when 16 is the largest bin.
       const h = 92 * Math.sqrt(count / maximum)
       path.push('M' + (i + 0.5) + ' 100v-' + h.toFixed(2))
     }

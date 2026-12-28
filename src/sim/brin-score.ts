@@ -61,6 +61,9 @@ export function scheduleBrin(
   const phrase = phrases[part]
   const spacing = s[`audioBrin${part}Cycle`] / phrase.melody.length
   if (cursor.next < now - 0.03) {
+    // The first acceptable deadline is now − 30 ms. At 125 ms spacing from zero, a
+    // callback at 1.055 s skips the 1.000 s attack and keeps the one at 1.125 s on
+    // the original grid.
     const skipped = Math.ceil((now - 0.03 - cursor.next) / spacing)
     cursor.index += skipped
     cursor.next += spacing * skipped
@@ -72,6 +75,10 @@ export function scheduleBrin(
     const hold = tail * phrase.hold
     const strength = 0.81 + 0.19 * draw(Math.round(s.audioBrinSeed), index % phrase.melody.length, phrase.melody.length)
     // Keep dense, long-release settings at a similar energy to a sparse phrase.
+    // The denominator estimates the effective length of one note in seconds.
+    // Roughly length/spacing notes overlap. If their powers add, the amplitude
+    // correction is √(spacing/length). Once gain is below unity, quadrupling the
+    // attack rate halves each peak.
     const gain = Math.min(1, Math.sqrt(spacing / (attack * 0.5 + hold + (tail - hold) * 0.21)))
     emit({
       part, index, time: cursor.next, spacing, pitch: brinPitch(s, part, index),

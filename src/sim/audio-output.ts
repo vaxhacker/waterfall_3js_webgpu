@@ -43,6 +43,9 @@ export async function startOutput(ctx: AudioContext, signal: AbortSignal) {
     }, options)
   })
   try {
+    // Resolving stopped releases this caller. The suspend inside openOutput can
+    // still finish later. The active check there sees the aborted signal and
+    // prevents that old attempt from resuming a now-muted context.
     await Promise.race([openOutput(ctx, () => !signal.aborted && !over.signal.aborted), stopped])
   } finally {
     over.abort()

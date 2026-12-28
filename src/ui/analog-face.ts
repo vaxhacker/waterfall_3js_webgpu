@@ -5,10 +5,10 @@ import { toneCurve } from '../sim/equalizer'
 // Painted here so the picker has no assets to load and no second audio graph.
 // Each face and plot uses the four settings that would be heard on selection.
 const plates = {
-  Program: ['#27587a','#182736','#efdbac','Passive LC · Program','58 Hz  ·  10.5 kHz'],
-  Broadcast: ['#756b56','#302d27','#f2cb70','Passive LC · 2 dB','Four mid taps'],
-  Cinema: ['#51665d','#172f29','#f6e1bb','Passive LC · Film','Eight mid taps'],
-  'Air Coil': ['#5a6382','#252438','#b2f6ef','Passive LC · Air','72 Hz  ·  14.2 kHz'],
+  Program: ['#27587a','#182736','#efdbac','LC curve · Program','58 Hz  ·  10.5 kHz'],
+  Broadcast: ['#756b56','#302d27','#f2cb70','LC curve · 2 dB','Four mid taps'],
+  Cinema: ['#51665d','#172f29','#f6e1bb','LC curve · Film','Eight mid taps'],
+  'Air Coil': ['#5a6382','#252438','#b2f6ef','LC curve · Air','72 Hz  ·  14.2 kHz'],
   Clean:    ['#455454', '#202928', '#cfddd5', 'Three bands', '135 Hz  ·  6.5 kHz'],
   Passive:  ['#427b94', '#204664', '#fae9c9', 'Coupled shelves', '92 Hz  ·  270 Hz'],
   'Class A': ['#605654', '#342f31', '#ff8266', 'Wide shelves', '110 Hz  ·  12 kHz'],
@@ -18,6 +18,8 @@ const knobs = ['Low', 'Mid', 'Hz', 'High'] as const
 export type ToneKnob = (typeof knobs)[number]
 
 export function tonePosition(name: ToneKnob, value: number) {
+  // The frequency dial gives equal travel to equal ratios. Halfway is √(120 ×
+  // 8000) ≈ 980 Hz, while the gain dials center on 0 dB.
   return name === 'Hz' ? Math.log(value / 120) / Math.log(8000 / 120) : (value + 9) / 18
 }
 
@@ -30,7 +32,7 @@ export const analogChoices = analogModels.map((id) => {
   const [light, dark, cap] = plates[id]
   return {
     id, label: id, group: id === 'Clean' || id === 'Passive' || id === 'Class A' || id === 'Discrete'
-      ? 'Original curves' : 'Vintage emulations · Passive LC',
+      ? 'Original curves' : 'Vintage curves · LC bells',
     diagram: html`<svg aria-hidden="true" viewBox="0 0 150 62" width="78" height="34">
       <rect width="150" height="62" rx="4" fill=${dark} />
       <path d="M1 2H149V29H1Z" fill=${light} />
@@ -68,6 +70,9 @@ export function analogFace(model: AnalogModel, low: number, mid: number, hz: num
   const span = Math.log(max/20)
   const frequencies = Array.from({length:201}, (_,i) => 20*Math.exp(span*i/200))
   const curve = toneCurve(analogBands(model,low,mid,hz,high),frequencies,rate)
+  // Each plot takes the next 3 dB division that fits its own peak. In Clean, a +3
+  // dB and a +9 dB bell at 1 kHz can both reach the top of the plot. The vertical
+  // scale changes with the curve.
   const range = Math.max(3, Math.ceil(Math.max(...curve.map(Math.abs))/3)*3)
   const path = curve.map((db,i) => `${70+i*3.94},${(355-78*db/range).toFixed(2)}`).join(' ')
   const values = {Low:low, Mid:mid, Hz:hz, High:high}

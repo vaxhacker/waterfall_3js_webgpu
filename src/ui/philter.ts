@@ -1,3 +1,4 @@
+import { appTitles } from '../app-titles'
 import { videoPreview } from './video-preview'
 import { html, nothing, type PropertyValues } from 'lit'
 import type { VideoFeed } from '../gpu/video-monitor'
@@ -56,16 +57,16 @@ export class PhilterStudio extends InstrumentPanel {
     const stage = !!this.watchVideo
     const status = !selected ? 'No format' : s.philterBypass ? filter + ' bypassed' :
       !live.filterMix ? 'Raise filter strength' : filter + ' · ' + Math.round(live.filterMix * 100) + '%'
-    return html`<article aria-label="PHiLTER" ?data-active=${displayActive(live)}>
+    return html`<article aria-label=${appTitles.philter} ?data-active=${displayActive(live)}>
       <header>
         <h2><svg viewBox="0 0 42 36" width="42" height="36" aria-hidden="true">
           <path d="M0 18 12 0h14L14 18l12 18H12Z" fill="#ff5464"/>
           <path d="M11 18 23 0h8L19 18l12 18h-8Z" fill="#fac451"/>
           <path d="M22 18 34 0h8L30 18l12 18h-8Z" fill="#40ebc9"/>
-        </svg>PHiLTER</h2>
+        </svg>${appTitles.philter}</h2>
         <span class="legend">Display processor</span>
         <div class="power">
-          <device-power field="philterBypass" label="Filter" accessible="PHiLTER power"
+          <device-power field="philterBypass" label="Filter" accessible="${appTitles.philter} power"
             .enabled=${on} .hint=${power} @power-change=${(e: CustomEvent<boolean>) =>
               this.tune(displayPower(s, e.detail))}></device-power>
           ${this.pin('philterBypass', 'Bypass PHiLTER')}

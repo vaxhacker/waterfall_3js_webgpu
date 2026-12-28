@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { LitElement, type PropertyDeclarations, type PropertyValues } from 'lit'
 import { emit } from './events'
 import focus from './styles/focus.css'
@@ -43,7 +44,7 @@ export class ColumnSplitter extends LitElement {
     this.addEventListener('pointermove', this.drag)
     this.addEventListener('lostpointercapture', this.drop)
     this.addEventListener('dblclick', () => emit(this, 'resize-reset', null))
-    this.addEventListener('keydown', this.keys)
+    this.addEventListener('keydown', inputDispatcher.focused(this.keys))
   }
   override connectedCallback() {
     super.connectedCallback()

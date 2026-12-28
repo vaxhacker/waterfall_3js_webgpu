@@ -28,6 +28,9 @@ class SpacePad extends InsertPad {
   private axis(key: SpaceKey) {
     const [title, low, high, , unit] = spaceControls[key], field = this.keys[key]
     const value = this.shown[field], log = unit === 'Hz'
+    // At halfway, low × (high/low)^0.5 = √(low × high). For the 400–16000 Hz tape
+    // filter that gives 2530 Hz after rounding. A keyboard nudge still moves 10 Hz
+    // anywhere on that axis.
     const position = log ? Math.log(value / low) / Math.log(high / low) : (value - low) / (high - low)
     const move = (v: number) => Math.round(clamp(log ? low * (high / low) ** v : low + (high - low) * v, low, high))
     const nudge = (d: number) => clamp(this.settings[field] + d * (log ? 10 : 1), low, high)

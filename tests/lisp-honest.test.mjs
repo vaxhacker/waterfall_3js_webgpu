@@ -8,7 +8,7 @@ const { outputFiles } = await build({
   stdin: {
     contents: `
       export { SceneLisp, fieldNamed, lispName } from './src/ui/scene-lisp'
-      export { allFields, hasTwoStops, isToggle } from './src/ui/lisp-names'
+      export { allFields, hasTwoStops, isToggle, accepts, valueWords, settingCall } from './src/ui/lisp-names'
       export { idleIn } from './src/ui/why-idle'
       export { isSwitch, settingLabel } from './src/ui/catalog'
       export { controls, defaults, preset, presets } from './src/sim/settings'
@@ -160,6 +160,18 @@ test('every switch takes t, nil, 1 and 0', () => {
   assert.deepEqual(run("(describe 'audio-tape-a-mute)").lines.map(({ text, fill }) => [text, fill]), [['audio-tape-amute off', '(audio-tape-amute nil)'], ['Takes t or nil', undefined]])
   // The words of an LFO are the same switches.
   assert.equal(run("(lfo 'a :sync 1)", { ...still, syncA: false }).patch.syncA, true)
+})
+
+test('a named dropdown or step pattern still reads as a usable number at the prompt', () => {
+  const lisp = new m.SceneLisp()
+  for (const [key, value] of [['vrMillForm', 0], ['audioSongType', 6], ['audioBreakKit', 2], ['audioFxMasterFlightPattern', 3]]) {
+    const [, low, high] = m.controls[key]
+    const name = m.lispName(key)
+    assert.equal(m.valueWords(key, value), String(value))
+    assert.equal(m.accepts(key), `${low} to ${high}`)
+    assert.equal(m.settingCall(key, value), `(${name} ${value})`)
+    assert.equal(lisp.hint(`(${name} `, { ...still, [key]: value }), `${value} now, takes ${low} to ${high}`)
+  }
 })
 
 /** What a slider with two stops says when it is on, or off. */

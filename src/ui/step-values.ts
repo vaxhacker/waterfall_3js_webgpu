@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { html, LitElement } from 'lit'
 import { emit } from './events'
 import focus from './styles/focus.css'
@@ -51,7 +52,7 @@ export class StepValues extends LitElement {
         aria-label=${`${this.label} step ${i + 1}`} ?data-tail=${i >= this.length}
         ?data-edit=${this.selected === i} ?data-head=${this.current === i}
         title=${`${i + 1} · ${v}%`} @focus=${() => emit(this, 'step-select', i)}
-        @keydown=${(e: KeyboardEvent) => this.keys(e, i, v)}><i style=${`--level:${v / 100}`}></i>
+        @keydown=${inputDispatcher.focused((e: KeyboardEvent) => this.keys(e, i, v))}><i style=${`--level:${v / 100}`}></i>
         <span class="scale"><span class="dial-face" style=${`--angle:${(v - 50) * 2.8}deg`}></span></span></div>`)}
     </div>`
   }

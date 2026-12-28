@@ -5,6 +5,7 @@ import { fitCrop, pictureAspect, wholeScene } from '../sim/scene-crop'
 import type { Parameter, Settings } from '../sim/settings'
 import { particleAmount, shaftPower, underwaterDials } from '../sim/underwater'
 import { waterLooks } from '../sim/underwater-looks'
+import { emit } from './events'
 import { InstrumentPanel } from './instrument-panel'
 import './maker-mark'
 import { matchesRecipe } from './preset-picker'
@@ -25,8 +26,15 @@ export class UnderwaterStudio extends InstrumentPanel {
 
   private readonly crop = (shape: number) => this.rig ? fitCrop(pictureAspect(this.rig.camera), shape) : wholeScene
 
+  private manualDive = false
+
   /** Only the readout moves when a wave passes. */
   private markDepth() {
+    const manual = !!this.rig?.descent
+    if (this.manualDive !== manual) {
+      this.manualDive = manual
+      this.requestUpdate()
+    }
     const display = this.renderRoot.querySelector('output')
     const dive = this.rig?.dive
     if (display && dive) display.textContent = !dive.active ? 'Camera' :
@@ -52,6 +60,7 @@ export class UnderwaterStudio extends InstrumentPanel {
   }
   private camera() {
     const s = this.settings
+    if (!s.diveEnabled && (this.manualDive || this.rig?.descent)) return emit(this, 'surface-camera', null)
     this.tune(s.diveEnabled ? { diveEnabled: false } :
       { diveEnabled: true, diveHeight: s.diveHeight < 0 ? s.diveHeight : -.85 })
   }
@@ -63,9 +72,10 @@ export class UnderwaterStudio extends InstrumentPanel {
           <scene-glass .watchVideo=${this.watchVideo} .cut=${this.crop} rate="12"
             label="View through the scene camera" @scene-frame=${this.markDepth}></scene-glass>
           <figcaption><h2>Underwater</h2><output aria-live="off" aria-label="Camera depth">Camera</output></figcaption>
-          <button type="button" class="dive" @click=${this.camera}>${s.diveEnabled ? 'Exit dive' : 'Dive in'}</button>
+          <button type="button" class="dive" @click=${this.camera}>${s.diveEnabled || this.manualDive ? 'Exit dive' : 'Dive in'}</button>
         </figure>
-        ${this.level('diveHeight')}
+        ${!s.diveEnabled ? html`<p>In the main view, hold Q to dive and E to rise.</p>` : ''}
+        ${this.level('diveHeight', s.diveEnabled ? undefined : 'Auto dive height')}
       </div>
       <div class="left">
         <div class="looks" role="group" aria-label="Water presets">

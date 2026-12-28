@@ -1,6 +1,7 @@
+import { appTitles } from '../app-titles'
 import { appBanks } from './app-banks'
 import { html } from 'lit'
-import { brin, brinParts, brinScales, type BrinPart } from '../sim/brin-design'
+import { brin, brinParts, type BrinPart } from '../sim/brin-design'
 import { phrases } from '../sim/brin-score'
 import { pitchName } from '../sim/note'
 import type { BrinFrame } from '../sim/brin'
@@ -11,7 +12,6 @@ import { VisibleMeter } from './visible-meter'
 import { cover, mark, nearest } from './brin-print'
 import styles from './styles/brin.css'
 
-const scales = brinScales.map((scale) => scale.name)
 const noteHint =
   'Drag a ridge vertically for Mix or horizontally for Cycle. Shift makes finer changes. Lights follow the sounding notes.'
 const timing =
@@ -216,18 +216,18 @@ export class BrinStudio extends InstrumentPanel {
 
   protected override render() {
     const s = this.settings
-    return html`<article aria-label="Brïn Éo">
+    return html`<article aria-label=${appTitles.brin}>
       <header>
         <div class="liner">
           <div class="title">
-            <h3>Brïn Éo</h3>
+            <h3>${appTitles.brin}</h3>
             <span data-tip="Root pitch comes from Орбита. The three phrases run in seconds at any tempo.">
               <b>${pitchName(s.audioRoot)}</b>${s.audioRoot.toFixed(0)} Hz
             </span>
           </div>
-          <preset-picker .scene=${this.scene} instant compact subject="Brïn Éo" .bank=${appBanks.brin} .settings=${this.own}></preset-picker>
-          ${this.indexed('audioBrinScale', 'Scale', scales)}
-          ${this.indexed('audioBrinEnter', 'Enter', ['Now', 'Next bar'])}
+          <preset-picker .scene=${this.scene} instant compact subject=${appTitles.brin} .bank=${appBanks.brin} .settings=${this.own}></preset-picker>
+          ${this.indexed('audioBrinScale', 'Scale')}
+          ${this.indexed('audioBrinEnter', 'Enter')}
           <div class="status" role="status">${this.status || (this.waiting ? 'Waiting for bar' : 'Playing on Brïn Éo')}</div>
         </div>
         <div class="cover" role="img" aria-label="Glass, Felt and Bows" aria-description=${noteHint}

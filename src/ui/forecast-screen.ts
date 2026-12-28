@@ -1,3 +1,4 @@
+import { appTitles } from '../app-titles'
 import { weatherFrame } from '../sim/environment'
 import { html, LitElement, nothing, svg } from 'lit'
 import { guard } from 'lit/directives/guard.js'
@@ -139,7 +140,7 @@ class ForecastScreen extends LitElement {
             <path d="M2 57H15Q17 47 24 54 31 44 38 53 45 48 48 55 54 51 57 57H74" fill="#defbff"/>
           </g>
         </svg>
-        <div class="title"><h1>Local Forecast</h1><div title=${place}>${place}</div></div>
+        <div class="title"><h1>${appTitles.forecast}</h1><div title=${place}>${place}</div></div>
         <div class="clock" data-tip="Elapsed simulation time.">
           <time></time><span>${this.running ? 'Scene' : 'Paused'}</span>
         </div>

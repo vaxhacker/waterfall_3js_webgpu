@@ -1,16 +1,18 @@
 import { sceneBase } from './scene-base'
+import { hasGorge } from './basalt-gorge'
 import { hasLakeCliff } from './lake-cliff'
 import { machinePresent } from './machines'
 import type { Settings } from './settings'
 
 /** What the shaders of some lands have and those of most go without. */
-export type LandPart = 'lake' | 'objects'
+export type LandPart = 'lake' | 'objects' | 'gorge'
 const objects: ReadonlySet<Settings['region']> = new Set(['Power station', 'Pyramids', 'Bamboo grove'])
 /** The parts of the shaders that this land is drawn with and most land is not.
  * They take long to compile. Whatever decides here belongs to fieldKey, so a
  * mesh has one answer. */
 export const landParts = (s: Settings): readonly LandPart[] => sceneBase(s) !== 'landscape' ? [] : [
   ...(hasLakeCliff(s) ? ['lake'] as const : []),
+  ...(hasGorge(s) ? ['gorge'] as const : []),
   ...(s.altar || objects.has(s.region) ? ['objects'] as const : []),
 ]
 /** Whether something is built or carved on the ground. It has stone of its own,

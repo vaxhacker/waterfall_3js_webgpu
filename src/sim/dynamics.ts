@@ -41,7 +41,7 @@ import { burstVelocity, burstCohesion } from './splash'
 import { rainStrikes, riverFlow, riverVelocity, weatherFrame } from './environment'
 import { liquidFraction, snowing } from './weather-input'
 import { type Ray, Vector3 } from 'three'
-import { POOL, type Terrain } from './terrain'
+import { outsidePool, POOL, type Terrain } from './terrain'
 export { POOL } from './terrain'
 import { draftFrame } from './frames'
 import type { Settings } from './settings'
@@ -57,6 +57,9 @@ export { MAX_IMPACTS, STEP, solverSteps, waveSpeed } from './wave-step'
 export const MAX_BODIES = 4096
 
 export function fresnel(ior: number) {
+  // At normal incidence the reflected field has magnitude |n − 1| / (n + 1) for
+  // air against index n. Squaring gives reflected power, about 2.04% for n =
+  // 1.333. Swapping sides replaces n by 1/n and gives the same fraction.
   return ((ior - 1) / (ior + 1)) ** 2
 }
 
@@ -154,6 +157,9 @@ export interface Impact {
 }
 
 function wrapEnd(p: Vector3, v: Vector3, span: number) {
+  // centre − span/2 = −POOL/2, so enlarging the basin keeps the upstream seam
+  // fixed. Crossing it reflects both x and its time derivative. A second crossing
+  // restores the original handedness.
   const center = (span - POOL) / 2
   const half = span / 2
   if (Math.abs(p.z - center) > half) {
@@ -165,10 +171,6 @@ function wrapEnd(p: Vector3, v: Vector3, span: number) {
 export function wrapKlein(p: Vector3, v: Vector3, span = POOL) {
   wrapEnd(p, v, span)
   if (Math.abs(p.x) > span / 2) p.x -= Math.sign(p.x) * span
-}
-
-function outsidePool(p: Vector3, span: number) {
-  return Math.max(Math.abs(p.x), Math.abs(p.z - (span - POOL) * 0.5)) > span / 2
 }
 
 function debrisMass(form: DebrisForm, radius: number, s?: Settings) {
@@ -188,6 +190,8 @@ export function collide(bodies: Body[], bounce: number, dt = 0, s?: Settings) {
   for (const b of bodies) {
     if (b.kind === 'drop') continue
     solids++
+    // Each swept radius fits in half a cell. After a hit the endpoints can differ
+    // by at most one cell width per axis, so 3³ bins cover every possible pair.
     width = Math.max(width, 2 * (b.radius + dt * b.v.length()))
   }
   if (solids < 2) return
@@ -230,12 +234,18 @@ export function collide(bodies: Body[], bounce: number, dt = 0, s?: Settings) {
             else axis.divideScalar(d)
             const ma = a.debris ? debrisMass(a.debris, a.radius, s) : solidDensity[a.kind] * a.radius ** 3
             const mb = b.debris ? debrisMass(b.debris, b.radius, s) : solidDensity[b.kind] * b.radius ** 3
+            // Splitting the correction inversely by mass keeps the centre of mass
+            // fixed. Double one sphere's radius at the same density and its
+            // partner takes 8/9 of the separation.
             const weight = mb / (ma + mb)
             a.p.addScaledVector(axis, overlap * weight)
             b.p.addScaledVector(axis, -overlap * (1 - weight))
             const closing = relative.dot(axis)
             if (closing >= 0) continue
             const rebound = s && (a.debris || b.debris) ? bounce * s.debrisBounce : bounce
+            // The two weights sum to one. This change in relative speed turns
+            // closing into −rebound × closing, leaving tangential motion alone.
+            // For an elastic hit the normal speed simply reverses.
             const impulse = -(1 + rebound) * closing
             if (remaining) {
               a.p.addScaledVector(axis, remaining * impulse * weight)
@@ -512,10 +522,10 @@ export class Simulation {
 
   // A shallow ray can meet more than one crest. Search from the eye and
   // refine the first crossing, keeping the upper channel a separate target.
-  pickPool(ray: Ray, s: Settings) {
+  pickPool(ray: Ray, s: Settings, waterline = s.diveEnabled) {
     const { origin, direction } = ray
-    const below = s.diveEnabled && origin.y < this.poolLevel(s, origin.x, origin.z)
-    if (!s.diveEnabled && direction.y >= 0) return null
+    const below = waterline && origin.y < this.poolLevel(s, origin.x, origin.z)
+    if (!waterline && direction.y >= 0) return null
     const top = s.hardFloor ? FLOOR_RIM : displacementLimit(s, this.time, this.rings) + 0.0001
     const funnel = s.whirlSpeed ? whirlField(s).depth : 0
     const lo = -top - funnel
@@ -554,9 +564,9 @@ export class Simulation {
     return null
   }
 
-  pickWater(ray: Ray, s: Settings) {
+  pickWater(ray: Ray, s: Settings, waterline = s.diveEnabled) {
     const river = pickRiver(ray, s)
-    const pool = this.pickPool(ray, s)
+    const pool = this.pickPool(ray, s, waterline)
     if (!river || !pool) return river ?? pool
     return ray.origin.distanceToSquared(river) < ray.origin.distanceToSquared(pool) ? river : pool
   }
@@ -765,6 +775,9 @@ export class Simulation {
     const t=distance/s.force
     const v=path.normalize().multiplyScalar(s.force)
     const release=point.clone().addScaledVector(v,-t)
+    // Each tick subtracts g Δt before moving. Over n ticks the lost height is g
+    // Δt²(1 + … + n) = g t(t + Δt)/2. Divide by t to get the launch correction.
+    // Using only gt/2 would land 8.175 mm low after 0.2 s at 9.81 m/s² and 120 Hz.
     v.y+=.5*s.gravity*(t+STEP)
     this.skips=0
     this.emit('stone',release,v,s.skipRadius)
@@ -1016,6 +1029,9 @@ export class Simulation {
         const sphere = kind !== 'stone' && kind !== 'Crate' && kind !== 'Door' && kind !== 'Oil drum'
         const duck = kind === 'Rubber duck'
         const cap = duck || (floor && !before && sphere)
+        // For a sphere of radius R, integrating horizontal discs to height h gives
+        // πh²(R − h/3). Divide by 4πR³/3 and set u = h/(2R) to get u²(3 − 2u). At
+        // a quarter of the diameter only 5/32 of the volume is under water.
         const fraction = cap ? submerged ** 2 * (3 - 2 * submerged) : submerged
         if (duck) {
           let slope = 0

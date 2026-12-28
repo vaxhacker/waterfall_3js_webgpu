@@ -28,7 +28,7 @@ export function wholeControl(found: HTMLElement, field: Field): HTMLElement {
     const box = up.getBoundingClientRect()
     if (box.height > 180 || box.width > Math.max(260, width * 1.6)) break
     if ([...up.querySelectorAll(others)].some((el) => el !== item && !item.contains(el))) break
-    // A display: contents wrapper has no box for the ring.
+    // A display: contents wrapper groups the controls without drawing a box.
     if (box.width && box.height) whole = up
   }
   return whole
@@ -56,10 +56,11 @@ export async function revealSetting(panel: LitElement, field: Field, option?: st
   const native = (el: Element): el is Native => el instanceof HTMLButtonElement || el instanceof HTMLSelectElement || el instanceof HTMLInputElement
   const visit = async (host: LitElement): Promise<FlowSlider | FlowSelect | Native | undefined> => {
     await host.updateComplete
-    // A console that shows one page at a time turns to the right one first.
-    const console = host as LitElement & { openSetting?(field: Field): void }
+    // Turn to the right page, or wait for the first places on a new map.
+    const console = host as LitElement & { openSetting?(field: Field): void | Promise<void> }
     if (console.openSetting) {
-      console.openSetting(field)
+      const ready = console.openSetting(field)
+      if (ready) await ready
       await host.updateComplete
     }
     if (!host.isConnected || !host.shadowRoot) return
@@ -126,10 +127,14 @@ export async function revealSetting(panel: LitElement, field: Field, option?: st
     slider.shadowRoot?.querySelector<HTMLElement>('button:enabled') ??
     // A drawn slider takes the keyboard itself.
     (slider.tabIndex >= 0 ? slider : undefined)
-  // Its tooltip would cover the control. It comes back on the next move.
-  if (target) focusWindow(target)
+  // A number entry carries its explanation on the row around the inert input.
+  const row = native(slider) || slider.hasAttribute('data-entry') ? wholeControl(slider, field) : undefined
+  const reason = row?.dataset.idleHint
+  const idle = 'idleHint' in slider ? slider.idleHint : reason ?? echoIdle(field, (panel as LitElement & { settings?: Settings }).settings)
+  // An inactive slider may still have a working Map LFO button. It is not
+  // the requested control. Leave the keyboard where it was.
+  if (target && !idle) focusWindow(target)
   // A slider spread over a painted face says which part of it is the control.
-  spotlight(native(slider) || slider.hasAttribute('data-entry') ? wholeControl(slider, field) : slider.parentElement?.querySelector(':scope > [data-ring]') ?? slider)
-  const idle = 'idleHint' in slider ? slider.idleHint : echoIdle(field, (panel as LitElement & { settings?: Settings }).settings)
+  spotlight(row ?? slider.parentElement?.querySelector(':scope > [data-ring]') ?? slider)
   return idle ? `${settingLabel(field)} is idle here · ${idle.replace(/\.$/, '')}.` : true
 }

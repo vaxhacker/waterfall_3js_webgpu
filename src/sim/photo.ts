@@ -91,6 +91,10 @@ export function photoPlan(
     : photoBudgets[options.budget]
   const side = limits?.maxTextureDimension2D ?? 8192
   if (!(budget >= 1 && side >= 1)) throw Error('The GPU cannot allocate the photo buffer')
+  // A stride of two visits the four possible pairs of even and odd pixel coordinates in
+  // four passes. Each pass spans the full image with roughly 1/stride² of its pixels.
+  // With a four-pixel budget, 5 × 3 suggests stride 2 by area. Rounding both axes
+  // up costs 3 × 2 pixels, so the loop raises the stride to 3.
   let stride = Math.max(
     1,
     Math.ceil(Math.sqrt((width * height) / budget)),
@@ -117,10 +121,16 @@ export function shutterWeight(p: PhotoPlan, sample: number) {
   switch (p.curve) {
     case 'Soft edges':
       return Math.sin((Math.PI * (sample + 0.5)) / p.samples) ** 2
+    // The flash adds n to one of n unit weights, so that endpoint gets (n+1)/(2n)
+    // of the light. With one white frame followed by seven black ones, Front sync
+    // gives 9/16, Even 1/8 and Rear sync 1/16. Those pack to sRGB bytes 198, 99
+    // and 71.
     case 'Front sync':
       return 1 + (sample === 0 ? p.samples : 0)
     case 'Rear sync':
       return 1 + (sample === p.samples - 1 ? p.samples : 0)
+    // At 16 samples the four pulses are 2, 6, 10 and 14. The remaining twelve add
+    // .3 to their total weight of 4, leaving a faint trail between exposures.
     case 'Strobe':
       return sample % (p.samples / 4) === p.samples / 8 ? 1 : 0.025
     default:
@@ -152,6 +162,9 @@ export function photoSample(p: PhotoPlan, layer: number, sample: number): FilmOf
   )
     throw RangeError('Invalid photo sample')
   const n = p.samples
+  // A step of s visits n/gcd(s,n) rows. An odd s covers every row because n is a
+  // power of two. With eight samples, step 5 visits 2,7,4,1,6,3,0,5. Step 4 would
+  // just alternate between 2 and 6.
   const step = n >= 128 ? 79 : n >= 64 ? 39 : n >= 32 ? 13 : n >= 8 ? 5 : n === 4 ? 3 : 1
   const sx = (sample + 0.5) / n
   const sy = (((sample * step + Math.floor(n / 4)) % n) + 0.5) / n
@@ -159,6 +172,8 @@ export function photoSample(p: PhotoPlan, layer: number, sample: number): FilmOf
     ...(p.pathTracing && { pathSample: sample }),
     x: (layer % p.stride) + sx - 0.5 * p.stride,
     y: Math.floor(layer / p.stride) + sy - 0.5 * p.stride,
+    // The first advance is half a step so samples land at interval centres. An
+    // eight-sample 1/4 s exposure visits 1/64, 3/64, …, 15/64 s in every layer.
     // Repeat exactly the same temporal strata for every spatial layer.
     ...(p.duration && { motion: { first: sample === 0, elapsed: (p.duration * (sample ? 1 : 0.5)) / n } }),
   }

@@ -6,6 +6,9 @@
 import { mosaicHeight, mosaicWidth } from '../sim/picture-signals'
 import shader from './picture-reader.wgsl'
 
+// At 64 RGBA8 pixels a row is exactly 256 bytes, WebGPU's buffer copy alignment.
+// PictureSignals.receive assumes tightly packed rows. Any width needing padding must
+// also account for it at readback.
 const rowBytes = 4 * mosaicWidth
 const bytes = rowBytes * mosaicHeight
 

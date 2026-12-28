@@ -1,10 +1,10 @@
 # PLACER
 
-WaterfallSim uses two placement interactions. In HUSH a hoofprint offers a checked destination, and small drags let the player adjust the animal on its footing. In SPHERES the whole pool is a target. Approaching a landmark helps with alignment, but the player can stop between landmarks. Both interactions should let someone judge a move by looking at the map.
+Each app defines placement inside its own window. HUSH offers checked hoofprints and small adjustments on the ground. SPHERES places a whole group from a landmark, exact coordinates or an optional map. The main screen shows the result.
 
 ## First minute
 
-1. Open **SPHERES → Place → Map**. Drag from the pool across a bank with **Follow** selected. The group rises with the ground. Try **Fixed**, lower the group and watch the hatch cover more of the bank. Tap open space to move there. Switch to **Bend** to work along the river. **Pool** brings the group back.
+1. Open **SPHERES → Place**. Choose **Pool**, then **Adjust**. Move the group with sliders or type a position. Press **Places** and choose **Bend** to move upstream. To drag instead, open **Map**. With **Follow** selected the group rises over obstacles. Try **Fixed** and lower the group to see more of the bank covered by stripes.
 2. Open **SHROOMZ → Place**. Choose a patch and drag the cap. Try **Zoom** when two caps overlap. The patch menu selects even a completely obscured root. Mint caps have custom settings. Pink caps inherit their locations from the scene. Choose **Whole** to see both banks again.
 3. Open **HUSH** or **TINSEL**. Add a deer or a tree and hold it over the water. The striped area shows blocked ground. Move toward a print or a star to snap. A diagonal bar marks a rejected position. Release over the bar to restore the original arrangement.
 
@@ -23,6 +23,8 @@ All four editors use scene edits. Escape cancels a drag. Arrow keys nudge the se
 | Responsibility | Shared code | Supplied by the app |
 | --- | --- | --- |
 | Geometry | `src/placement/world.ts` samples terrain, ground slope and water depth, and checks a volume against terrain, structures, rocks and cylindrical occupants | Which surfaces count and the object's size |
+| Channel | `src/placement/channel.ts` projects the moving banks, rotates a footprint with the river and returns a world position and minimum clearance | Half-extents, heading response, occupants, distance upstream and fraction across |
+| Terrain changes | The `prepareTerrain` app input checks proposed settings against the landscape cache before a scene edit | A function that returns false when the request is stale |
 | Occupancy | `src/placement/scene.ts` describes tree trunks and crowns separately and samples deer walks | Which occupants to avoid and how much space to reserve |
 | Interaction | `src/placement/session.ts` captures and releases snap targets in screen units, resolves proposals and falls back to free placement | Candidate sites, capture radius and an exact resolver |
 | Surface | `src/ui/placement/map.ts` handles projection, resize, pointer capture, touch, keyboard, cancellation and patch delivery | A Board with stable IDs, selection, artwork, settings and a mask key |
@@ -62,7 +64,11 @@ For the complete implementation see [the sphere adapter](../src/ui/placement/sph
 
 ### SPHERES
 
-The bright chrome handle moves the **whole arrangement**. The outline uses the same conservative bounds as automatic placement. It includes radius, satellites, drift, elastic stretch and motion. Frozen groups can use tighter measured bounds. The circles show the moving forms. The dashed ellipse is a visual guide to the orbit. A box can reserve more space than an individual moving bead needs.
+The landmark buttons, Adjust and Map share the same clearance checks. **Bend** and **Source** can enable a river. The app waits for the proposed terrain, checks the position, then submits both changes in one edit. A later choice, a scene change or closing the app supersedes a pending move.
+
+The landscape rasterizer keeps separate obstacle masks for ground and river users. The straight river mesh is a template. Ground users still avoid it. Over the river the engine tests fixed structures independently and projects bank stones into the shaped channel with finite heights. It samples the bed and raised banks across the rotated footprint, including upstream of the pool grid. A fixed wall remains solid even where it shares a cell with the template.
+
+On the optional map the bright chrome handle moves the **whole arrangement**. The outline uses the same conservative bounds as automatic placement. It includes radius, satellites, drift, elastic stretch and motion. Frozen groups can use tighter measured bounds. The circles show the moving forms. The dashed ellipse is a visual guide to the orbit. A box can reserve more space than an individual moving bead needs.
 
 **Follow** carries the starting gap above terrain or high water. **Fixed** keeps the centre at a world height. **Water** shows height relative to the pool's high-water reference. The horizontal pool has one reference level, so Fixed and Water give the same horizontal drag at a given height. On a sloping river Fixed changes clearance to keep world height while Water keeps the same clearance. Fixed and Water allow deliberate contact with water. An unknown solid roof blocks the whole column. Known boulders can be cleared by lifting the group.
 
@@ -96,4 +102,4 @@ The browser test runs in the HUSH group of the interface suite and can also run 
 
 ## Further applications
 
-FRONDZ could adopt a bank profile for a trunk plus a leaning crown. A lamp could use a continuous map with a height and aim inspector. A boulder could keep its throwing animation while using the shared occupancy checks. Planned extensions include direct placement over the 3D view, path and area brushes, and more object providers. Those integrations are separate from the four editors above.
+FRONDZ could adopt a bank profile for a trunk plus a leaning crown. A lamp could use a continuous map with a height and aim inspector. A boulder could keep its throwing animation while using the shared occupancy checks. Future apps can also use the geometry checks directly with their own buttons, numeric fields or path editors.

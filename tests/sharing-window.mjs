@@ -585,6 +585,9 @@ const steps = (names) => {
   const stop = (index, settings, more) => ({ scene: names[index], hold: 6, mode: 'Cut', out: 0, in: 0, ...more, ...(settings ? { settings } : {}) })
   const gistOf = content => ({ files: { 'a.json': { truncated: false, content } } })
   return {
+    async 'Explorer folders'(t) {
+      await (await import('./explorer-shell.mjs')).checkExplorerShell(t)
+    },
     async 'a direct link'({ open, follow, back, edit, flow, page, shared, link }) {
       await edit({ flow: 3.21 })
       await open(shared(4, { flow: 5 }))

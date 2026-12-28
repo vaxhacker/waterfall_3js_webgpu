@@ -7,8 +7,13 @@ import { grainWindow } from '../sim/grain-score'
 export function drawCloud(canvas: HTMLCanvasElement, s: AudioDesign) {
   const pen = canvas.getContext('2d')
   if (!pen) return
+  // BPM/15 is the number of sixteenths per second. At 120 BPM, a roll of four
+  // every two steps gives 16 grains/s at full burst.
   const density = s.audioDensity * (1 - s.audioGrainBurst / 100)
     + s.audioGrainBurst / 100 * s.audioTempo * s.audioGrainRoll / (15 * s.audioGrainStride)
+  // The drawing uses 2 × count + 1 outlines. Raising the density from 4 to 16
+  // grains/s gives 29 then 39 outlines. The square root compresses the visual
+  // change as the sound gets denser.
   const count = Math.round(9 + 2.4 * Math.sqrt(density))
   const spread = s.audioSpread / 100
   const width = 488 - spread * 118

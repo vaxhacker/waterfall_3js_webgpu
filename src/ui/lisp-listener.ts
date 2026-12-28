@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import type { Action } from './lisp-panel'
 import type { StudioHost } from './lisp-studio'
 import { html, LitElement, nothing, type PropertyValues } from 'lit'
@@ -265,7 +266,7 @@ class LispListener extends LitElement {
     html`<lisp-answer .lines=${lines} .feed=${this.feed} .fresh=${last}></lisp-answer>`
 
   protected override render() {
-    return html`<div class="screen" @click=${this.aim} @keydown=${this.typeOn}>
+    return html`<div class="screen" @click=${this.aim} @keydown=${inputDispatcher.focused(this.typeOn)}>
       <ascii-picture .art=${waterfall} ?still=${this.preview}></ascii-picture>
       <p>WaterfallLISP ${releases[0]?.version}. ${settingsCount} settings.<br>Type (help) for help, (bye) to quit.</p>
       ${this.preview || dismissed || this.answers.length || this.text ? nothing : html`

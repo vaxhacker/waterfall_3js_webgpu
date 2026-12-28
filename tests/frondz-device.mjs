@@ -92,7 +92,9 @@ export async function checkFrondz(page) {
     await slider('Side').press('ArrowLeft')
     await slider('Distance').press('ArrowRight')
     await slider('Spread').press('End')
-    await slider('Arrangement').press('ArrowRight')
+    const seed = panel.getByRole('textbox', { name: 'Arrangement', exact: true })
+    await seed.fill('1')
+    await seed.press('Enter')
     assert.deepEqual(await asked(), [{ palmPlace: 'On the cliff' }, { palmSide: -.05 }, { palmDistance: .05 }, { palmSpread: 2 }, { palmSeed: 1 }])
     assert.equal(await panel.getByRole('button', { name: 'Map LFO · Side' }).count(), 0, 'nothing automatic moves a tree')
 
@@ -156,7 +158,7 @@ export async function checkFrondz(page) {
     for (const width of [920, 768, 520, 390, 320]) {
       await page.setViewportSize({ width, height: 815 })
       await wait()
-      const wide = await panel.evaluate(el => [el, ...el.shadowRoot.querySelectorAll('header, section, .groups, .level, flow-slider, face-picker, program-bar')]
+      const wide = await panel.evaluate(el => [el, ...el.shadowRoot.querySelectorAll('header, section, .groups, .level, flow-slider, .number-entry, face-picker, program-bar')]
         .filter(n => n.scrollWidth > n.clientWidth + 1).map(n => n.param ?? n.localName))
       assert.deepEqual(wide, [], `${width} px`)
     }

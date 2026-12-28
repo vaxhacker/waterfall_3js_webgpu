@@ -22,6 +22,9 @@ export async function tabAudio(devices: MediaDevices) {
     const [audio] = selection.getAudioTracks()
     if (!audio || audio.readyState === 'ended')
       throw new TabError('No tab audio was shared. Choose a playing tab and enable Share tab audio.')
+    // The new stream refers to the original track. Stopping that track through the
+    // selection would silence the detector too. Assign keep only after
+    // construction succeeds so a failed handoff releases every track.
     const stream = new MediaStream([audio])
     keep = audio
     return stream

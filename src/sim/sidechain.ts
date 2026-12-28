@@ -181,6 +181,9 @@ export class Sidechain extends EventTarget implements WaterInput {
     const amplitude = Math.min(1, Math.max(0, strength) * s[kind] * pickupAt(s, x, z))
     if (kind === 'senseStone' && body && this.onStoneTrigger && this.sceneWater && amplitude > (this.stoneHit?.amplitude ?? 0))
       this.stoneHit = { body, amplitude }
+    // Contacts in one physics tick contribute squares. For n contacts of .5 each
+    // the level is min(1, .58 × .5 × √n). The separate peak wins for one or two.
+    // At three the combined level reaches .5023 and overtakes it.
     this.power += amplitude * amplitude
     this.peak = Math.max(this.peak, amplitude)
   }

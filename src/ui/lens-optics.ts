@@ -34,6 +34,8 @@ export class LensOptics extends LitElement {
     if (!changed.has('stop')) return
     cancelAnimationFrame(this.animation)
     // The largest supported pupil is f/0.7. Its diameter varies as 1/N.
+    // For a 50 mm lens the pupil goes from 25 mm at f/2 to 12.5 mm at f/4. With
+    // blade shape fixed, halving the diameter leaves a quarter of the area.
     const to = 0.7 / this.stop
     const from = this.opening
     if (!from || matchMedia('(prefers-reduced-motion: reduce)').matches || !this.isConnected) {
@@ -43,6 +45,8 @@ export class LensOptics extends LitElement {
     const start = performance.now()
     const tick = (now: number) => {
       const t = Math.min(1, Math.max(0, (now - start) / 145))
+      // Halfway through the 145 ms move only (1 − 1/2)³ = 1/8 of the distance
+      // remains. The speed reaches zero at the new stop.
       this.opening = to + (from - to) * (1 - t) ** 3
       this.requestUpdate()
       if (t < 1 && this.isConnected) this.animation = requestAnimationFrame(tick)

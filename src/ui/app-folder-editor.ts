@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { LitElement, html, nothing } from 'lit'
 import { appCatalog, appDirectory, type AppId } from './app-directory'
 import { nameLimit, type Collection, type AppLink } from './app-collections'
@@ -40,10 +41,10 @@ export class AppFolderEditor extends LitElement {
     const query = this.query?.trim().toLowerCase() ?? ''
     const done = (data: Collection | null) => emit(this, 'save-folder', data)
     const cancel = () => emit(this, 'cancel-folder', null)
-    return html`<section @keydown=${(e: KeyboardEvent) => {
+    return html`<section @keydown=${inputDispatcher.focused((e: KeyboardEvent) => {
       e.stopPropagation()
       if (e.key === 'Escape') { e.preventDefault(); cancel() }
-    }}>
+    })}>
       <strong>${this.editing ? 'Edit folder' : 'New folder'}</strong>
       <input aria-label="Folder name" maxlength=${nameLimit} placeholder="Folder name" .value=${this.draft.name}
         @input=${(e: InputEvent) => { this.draft = { ...this.draft, name: (e.target as HTMLInputElement).value } }}>

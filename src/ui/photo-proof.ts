@@ -1,3 +1,4 @@
+import { inputDispatcher } from '../controls/input-dispatcher'
 import { html, LitElement, type PropertyValues } from 'lit'
 import { cropAt, type PhotoCrop, type PhotoProof, type Picture } from '../sim/photo-proof'
 import { foundation } from './foundation'
@@ -69,6 +70,9 @@ export class PhotoViewer extends LitElement {
     context.putImageData(new ImageData(pixels, width, height), 0, 0)
   }
   private requestFrame() {
+    // A pan can arrive before detail() resolves. Even requests that share a single
+    // queued draw must advance the generation, so the old crop cannot flash over a
+    // more recent position.
     this.generation++
     if (!this.zoom) this.read?.abort()
     if (this.queued || this.running || !this.isConnected) return
@@ -96,6 +100,9 @@ export class PhotoViewer extends LitElement {
         this.message = ''
       } else {
         // 100% is one display pixel per output pixel, including Retina.
+        // Density is print samples per CSS pixel. At a device ratio of 1.25 a 400
+        // px window shows 500 samples at 1× and 125 at 4×. Dividing by the same
+        // density below gives 400 CSS pixels in either case.
         const density = Math.max(0.5, window.devicePixelRatio) / this.zoom
         const area = cropAt(
           plan,
@@ -103,6 +110,9 @@ export class PhotoViewer extends LitElement {
           this.x,
           this.y,
         )
+        // Use the center of the crop that actually fit. After hitting the left
+        // edge, dragging back should move the print immediately without first
+        // undoing any distance dragged beyond it.
         this.x = area.left + area.width / 2
         this.y = area.top + area.height / 2
         this.read = new AbortController()
@@ -197,7 +207,7 @@ export class PhotoViewer extends LitElement {
         ?data-zoomed=${!!this.zoom}
         @pointerdown=${this.down} @pointermove=${this.move}
         @lostpointercapture=${this.up} @pointercancel=${this.up} @pointerup=${this.up}
-        @keydown=${this.key}></canvas>
+        @keydown=${inputDispatcher.focused(this.key)}></canvas>
     </div>
     <div class="toolbar" role="group" aria-label="Photo zoom">
       ${[0, 1, 2, 4].map((z) => html`<button aria-pressed=${this.zoom === z} @click=${() => this.scale(z)}>${z ? z * 100 + '%' : 'Fit'}</button>`)}
