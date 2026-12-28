@@ -58,11 +58,21 @@ test('named writes catch a displaced field even if two bad blocks would cancel o
   assert.equal(writer.finish(), data)
 })
 
-test('a frame uploads exactly the storage reserved for Globals', () => {
+test('the live camera reaches the named Globals fields in the submitted frame', () => {
   const { device, maps, output, renderer, rig, sim, s } = setup()
   try {
+    sim.tick(s)
     renderer.render(output, rig, sim, s, 0)
-    assert.ok(device.log.uniforms.some((data) => data.length === globalsLength))
+    const main = device.log.uniforms.find(data => data.length === globalsLength && readGlobal(data, 'detail')[2] === 0)
+    assert.ok(main)
+    // An offset check alone cannot catch two equally sized matrices wired backwards.
+    for (const [field, values] of Object.entries({
+      vp: rig.vp.elements,
+      inv: rig.inverse.elements,
+      light: renderer.lighting.light.elements,
+      eye: [...rig.camera.position.toArray(), rig.pictureTime],
+      sun: [...renderer.lighting.sun.toArray(), m.lensExposure(s)],
+    })) assert.deepEqual(readGlobal(main, field), values.map(Math.fround), field)
   } finally {
     renderer.destroy()
     maps.destroy()
