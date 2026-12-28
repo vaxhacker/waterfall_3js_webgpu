@@ -33,3 +33,16 @@ export function defineDials<const T extends Catalog>(entries: T) {
   }
   return { controls, defaults, advice }
 }
+
+/** Append a device's optional controls without mutating its configured bank. */
+export function extendDials<Key extends string, const T extends Catalog>(
+  base: { defaults: Record<Key, number>; controls: Record<Key, Range>; advice: Record<Key, string> },
+  additions: T,
+) {
+  const extra = defineDials(additions)
+  return {
+    defaults: { ...base.defaults, ...extra.defaults },
+    controls: { ...base.controls, ...extra.controls },
+    advice: { ...base.advice, ...extra.advice },
+  }
+}

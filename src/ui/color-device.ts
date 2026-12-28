@@ -1,5 +1,5 @@
 import { html, nothing } from 'lit'
-import { color, colorFields, colorPower, type ColorEffect, type ColorKey } from '../sim/color-design'
+import { color, colorFields, colorPower, type ColorEffect, type ColorKey } from '../sim/color-catalog'
 import { flightPresets, flightModes, echoTimes } from '../sim/flight-design'
 import { MeteredInsert } from './insert-status'
 import { valveModels, valveBank } from './valve-bank'
