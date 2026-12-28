@@ -9,6 +9,10 @@ import { isSpace, spaceFields } from '../sim/space-design'
 import { ventFields } from '../sim/fumarole-design'
 import { warmFields } from '../sim/audiowarmer-catalog'
 import { colorFields } from '../sim/color-catalog'
+import { riptideFields } from '../sim/riptide-design'
+import { mistbankFields } from '../sim/mistbank-design'
+import './riptide-device'
+import './mistbank-device'
 import './color-device'
 import { gateFields } from '../sim/gate-design'
 import type { MeterReader } from '../sim/mixer'
@@ -36,7 +40,7 @@ import './audiowarmer-device'
 import './gate-device'
 
 const fields = {
-  ...colorFields, ...spaceFields,
+  ...colorFields, ...spaceFields, RIPTIDE: riptideFields, MISTBANK: mistbankFields,
   EQ: eqFields, Tape: deckFields, Glue: glueFields, Reverb: reverbFields, BLKH0LE: holeFields, FUMAR0LE: ventFields, AUDIOWARMER: warmFields, Gate: gateFields,
 }
 
@@ -164,7 +168,7 @@ export class EffectRack {
     // separate live readouts. Other effects bind their controls directly.
     const source = device === 'Converter' ? base : s
     // These say on their face why nothing comes through.
-    const tells = isSpace(device) || device === 'BLKH0LE' || device === 'FUMAR0LE' || device === 'AUDIOWARMER' || device === 'Gate'
+    const tells = device === 'RIPTIDE' || device === 'MISTBANK' || isSpace(device) || device === 'BLKH0LE' || device === 'FUMAR0LE' || device === 'AUDIOWARMER' || device === 'Gate'
     const path = device === 'Tape' || device === 'Reverb' || tells
     return guard([
       track, device, enabled, rate, paused, pins, folded, this.visit,
@@ -172,7 +176,7 @@ export class EffectRack {
       source.depthA, source.depthB, source.depthC, source.depthD, source.chainDepth, source.sceneDepth,
       ...(device === 'EQ' ? linkDependencies(base, equalizerAddress('audio', track).members) : []),
       device === 'Glue' && s.senseFalls,
-      (device === 'Reverb' || device === 'SPACEDUB' || device === 'TURBULENCE' || device === 'FUMAR0LE') && s.audioTempo,
+      (device === 'Reverb' || device === 'SPACEDUB' || device === 'TURBULENCE' || device === 'FUMAR0LE' || device === 'MISTBANK') && s.audioTempo,
       path && !!s.audioLevel,
       path && (isReturn(track) ? returnStatus(s, track) : insertBlock(s, track)),
       ...dials.map(key => s[key]), ...dials.map(key => base[key]),
@@ -203,6 +207,12 @@ export class EffectRack {
       case 'AUDIOWARMER':
         return html`<audiowarmer-device .editVisit=${this.visit} .track=${track} .settings=${s} .base=${base}
           .running=${running} .pins=${pins}></audiowarmer-device>`
+      case 'RIPTIDE':
+        return html`<riptide-device .editVisit=${this.visit} .track=${track} .settings=${s} .base=${base}
+          .running=${running} .pins=${pins}></riptide-device>`
+      case 'MISTBANK':
+        return html`<mistbank-device .editVisit=${this.visit} .track=${track} .settings=${s} .base=${base}
+          .running=${running} .pins=${pins}></mistbank-device>`
       case 'Gate':
         return html`<gate-device .editVisit=${this.visit} .track=${track} .settings=${s} .base=${base}
           .running=${running} .pins=${pins}></gate-device>`

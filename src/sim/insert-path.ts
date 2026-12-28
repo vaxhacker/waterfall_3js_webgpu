@@ -17,6 +17,7 @@ import { fumaroleInsert } from './fumarole'
 import { audiowarmer, warmFields, type WarmKey } from './audiowarmer-catalog'
 import { audiowarmerInsert } from './audiowarmer'
 import { gate, gateFields, type GateKey } from './gate-design'
+import { studioInsert } from './studio-insert'
 import { colorInsert } from './color-insert'
 import { isColor } from './color-design'
 import { gateInsert } from './gate'
@@ -203,20 +204,20 @@ export function insertPath(
     } else if (name === 'AUDIOWARMER') {
       warmth = audiowarmerInsert(next)
       connect(end, warmth.input)
-    } else if (isColor(name)) {
+    } else if (isColor(name) || name === 'RIPTIDE' || name === 'MISTBANK') {
       const previous = keep?.find(stage => stage.name === name)
       if (previous?.delay) {
         const delay = previous.delay.attach(next)
         colors.push({ ...previous, delay })
         connect(end, delay.input)
-      } else if (name === 'Dotted' || name === 'Trails' || name === 'Spectrum' || name === 'TURBULENCE') {
+      } else if (name === 'Dotted' || name === 'Trails' || name === 'Spectrum' || name === 'TURBULENCE' || name === 'MISTBANK') {
         const outlet = gain(1)
-        const stage = colorInsert(name, id, outlet)
+        const stage = name === 'MISTBANK' ? studioInsert.MISTBANK(id, outlet) : colorInsert(name, id, outlet)
         const delay = delayRoute(stage, outlet, next)
         colors.push({ ...stage, name, delay })
         connect(end, delay.input)
       } else {
-        const stage = colorInsert(name, id, next)
+        const stage = name === 'RIPTIDE' ? studioInsert.RIPTIDE(id, next) : colorInsert(name, id, next)
         colors.push({ ...stage, name })
         connect(end, stage.unit.input)
       }

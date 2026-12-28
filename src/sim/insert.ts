@@ -289,6 +289,7 @@ export function createInsert(
     get resonator() { return active?.resonator },
     get dub() { return active?.dub },
     get vent() { return active?.vent },
+    studioEffect(name: 'RIPTIDE' | 'MISTBANK') { return active?.colors.find(stage => stage.name === name)?.unit },
     get flight() { return active?.colors.find(stage => stage.name === 'TURBULENCE')?.unit },
     get warmth() { return active?.warmth },
     get gate() { return active?.gate },

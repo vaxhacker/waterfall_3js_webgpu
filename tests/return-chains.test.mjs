@@ -9,6 +9,9 @@ import './audiowarmer.test.mjs'
 import './gate.test.mjs'
 import './strip-colors.test.mjs'
 import './turbulence.test.mjs'
+import './riptide.test.mjs'
+import './mistbank.test.mjs'
+import './studio-inserts.test.mjs'
 
 const { outputFiles } = await build({
   stdin: {
