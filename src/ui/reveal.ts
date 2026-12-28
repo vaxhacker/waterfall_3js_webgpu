@@ -129,10 +129,11 @@ export async function revealSetting(panel: LitElement, field: Field, option?: st
   // A number entry carries its explanation on the row around the inert input.
   const row = native(slider) ? wholeControl(slider, field) : undefined
   const reason = row?.dataset.idleHint
-  // Its tooltip would cover the control. It comes back on the next move.
-  if (target && !reason) focusWindow(target)
+  const idle = 'idleHint' in slider ? slider.idleHint : reason ?? echoIdle(field, (panel as LitElement & { settings?: Settings }).settings)
+  // An inactive slider may still have a working Map LFO button. It is not
+  // the requested control. Leave the keyboard where it was.
+  if (target && !idle) focusWindow(target)
   // A slider spread over a painted face says which part of it is the control.
   spotlight(row ?? slider.parentElement?.querySelector(':scope > [data-ring]') ?? slider)
-  const idle = 'idleHint' in slider ? slider.idleHint : reason ?? echoIdle(field, (panel as LitElement & { settings?: Settings }).settings)
   return idle ? `${settingLabel(field)} is idle here · ${idle.replace(/\.$/, '')}.` : true
 }
