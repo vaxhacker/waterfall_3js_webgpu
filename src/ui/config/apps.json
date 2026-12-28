@@ -527,6 +527,17 @@
     "use": "Set the water supply, move the gate and follow the surge downstream.",
     "lore": "The night shift at Sluice No. 4 kept a pencil mark for every flood."
   },
+  "heydude": {
+    "words": "horses horse pony equine herd ranch hey dude animals gait walk eye muzzle face angles anatomy arcs curves postcard desert",
+    "glyph": "M5 4H9L8 10Q7 17 12 17T16 10L15 4H19L20 11Q21 21 12 21T4 11ZM6 8H6.6M5.8 12H6.4M7 16H7.6M17.4 8H18M17.6 12H18.2M16.4 16H17",
+    "tags": [
+      "horses",
+      "ranch",
+      "postcards"
+    ],
+    "use": "Watch a horse take a step, trace the curve of a cheek and save a postcard from the guest ranch.",
+    "lore": "The summer staff signed out fifteen horses. The guest book has sixteen hoofprints."
+  },
   "history": {
     "words": "history undo redo steps versions branches back commands changes log timeline revert",
     "glyph": "M3 4v5h5M3.6 8.6a9 9 0 1 1-.5 4.6M12 7v5l4 2",

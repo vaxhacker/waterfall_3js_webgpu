@@ -1,0 +1,11 @@
+:host { display: flex; align-items: center; gap: 9px; min-width: 0; }
+button {
+  display: flex; align-items: center; justify-content: center; gap: 5px;
+  cursor: pointer; border: 0; border-radius: 5px; padding: 6px;
+  color: var(--player-ink, #192530); background: var(--player-key, #fcbd47);
+  font: inherit; font-weight: 750; min-height: 34px; min-width: 6em;
+}
+button:hover { filter: brightness(1.09); }
+:focus-visible { box-shadow: 0 0 0 3px currentColor; }
+input { flex: 1; min-width: 32px; width: 50%; accent-color: var(--player-key, #fcbd47); cursor: pointer; }
+span { font: bold 1em monospace; white-space: nowrap; }

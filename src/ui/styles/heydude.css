@@ -1,0 +1,218 @@
+:host {
+  display: block;
+  min-width: 0;
+  container: ranch / inline-size;
+}
+* { box-sizing: border-box; }
+article {
+  --ink: #182f36;
+  --sand: #fff1ca;
+  --chili: #a63321;
+  --pool: #096d6a;
+  --sun: #ffbc46;
+  background: #f6d899;
+  color: var(--ink);
+  color-scheme: light;
+  font: 600 14px/1.2 system-ui, sans-serif;
+  overflow: hidden;
+  border: 3px solid var(--ink);
+  border-radius: 10px;
+}
+header, footer, .caption, .quick, h3, button, [role="group"] {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+header, footer, h3 {
+  justify-content: space-between;
+}
+header {
+  position: relative;
+  background: linear-gradient(105deg, #076a6c, #138882 58%, #075659);
+  padding: 2px 3.4% 6px;
+  isolation: isolate;
+  border-bottom: 3px solid var(--ink);
+}
+header::before {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 8px;
+  background:
+    conic-gradient(from 45deg at 50% 50%, var(--sand) 25%, transparent 0 50%, var(--sand) 0 75%, transparent 0) 0 0 / 16px 8px,
+    repeating-linear-gradient(90deg, #bb4028 0 8px, #16383b 8px 16px, #ffb138 16px 24px, #157271 24px 32px);
+  z-index: -1;
+}
+header::after {
+  content: '✦    ✧    ✦';
+  color: #ffd369;
+  font: bold 26px Georgia, serif;
+  letter-spacing: 5px;
+  position: absolute;
+  left: 52%;
+  transform: rotate(-9deg);
+  z-index: -1;
+}
+#sign { width: min(390px, 48%); height: auto; transform: rotate(-1.5deg); }
+.maker { display: grid; justify-items: center; gap: 3px; color: #fff0c5; }
+maker-mark {
+  --maker-size: clamp(12px, 2.55cqi, 24px);
+  --maker-weight: 900;
+  --maker-font: Georgia, 'Times New Roman', serif;
+  --maker-shadow: 1px 2px 0 #173b3c;
+  --maker-spacing: 0;
+}
+.maker b {
+  text-transform: uppercase;
+  font-size: clamp(9px, 1.45cqi, 14px);
+  letter-spacing: .3em;
+  color: #ffd066;
+}
+main {
+  display: grid;
+  grid-template-columns: minmax(0, 2.3fr) minmax(0, 1fr);
+  gap: 14px;
+  padding: 15px;
+  background: repeating-linear-gradient(108deg, #78330b05 0 1px, transparent 1px 5px);
+}
+section, aside {
+  min-width: 0;
+  padding: 7px;
+  border: 2px solid var(--ink);
+  border-radius: 7px;
+  background: var(--sand);
+  box-shadow: 0 3px 0 #47292ca6;
+}
+section { align-self: start; }
+.print {
+  position: relative;
+  border: 2px solid var(--ink);
+  background: #75454a;
+  overflow: hidden;
+  border-radius: 3px;
+}
+[role="status"] {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: var(--ink);
+  color: var(--sand);
+}
+button {
+  min-height: 36px;
+  border: 2px solid var(--ink);
+  border-radius: 6px;
+  background: var(--sand);
+  color: var(--ink);
+  padding: 5px 11px;
+  font: inherit;
+  font-weight: 750;
+  cursor: pointer;
+  box-shadow: 0 2px 0 var(--ink);
+  justify-content: center;
+  gap: 6px;
+}
+button:active { box-shadow: none; transform: translateY(2px); }
+button[aria-pressed="true"] { background: var(--pool); color: white; }
+button:hover { filter: brightness(1.09); }
+button:focus-visible { outline: 3px solid #ff6027; outline-offset: 1px; box-shadow: 0 0 0 3px #ff6027; }
+svg {
+  width: 19px;
+  height: 19px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex: none;
+}
+.caption { padding: 9px 1px 11px; }
+.caption :where(button:not(.arc)) { padding: 4px 7px; background: var(--sun); }
+.caption div { flex: 1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 11px; }
+.caption strong { color: var(--chili); font: 900 clamp(22px, 3.2cqi, 30px)/1.05 Georgia, serif; }
+.caption :where(span) { font-size: 14px; }
+frame-player, .quick, arc-inspector {
+  padding: 8px 9px 10px;
+  background: var(--ink);
+  color: var(--sand);
+  border-radius: 4px;
+}
+.quick button {
+  color: var(--ink);
+  background: var(--sun);
+  border: 0;
+  min-height: 34px;
+  padding: 6px 12px;
+  min-width: 92px;
+}
+.quick { justify-content: center; }
+aside {
+  color: var(--sand);
+  display: flex;
+  flex-direction: column;
+  background: var(--ink);
+  padding: 6px 9px 10px;
+}
+h3 { font: 900 23px/1.2 Georgia, serif; margin: 1px 1px 10px; }
+h3 span { color: #ffc34c; font: bold 14px monospace; }
+footer {
+  position: relative;
+  isolation: isolate;
+  padding: 11px 16px 13px;
+  border-top: 3px solid var(--ink);
+  background: #097674;
+}
+footer :where(button) { min-height: 39px; }
+footer button[aria-pressed="true"] { color: var(--ink); background: var(--sun); }
+.post { color: white; background: #b63520; padding-inline: 20px; }
+@container ranch (width < 740px) {
+  main { grid-template-columns: minmax(0, 1fr); padding: 10px; gap: 11px; }
+  h3 { font-size: 19px; margin: 0 0 7px; }
+  header { min-height: 68px; }
+  header::after { font-size: 18px; letter-spacing: 0; }
+  #sign { width: 52%; }
+}
+@container ranch (width < 530px) {
+  header::after { display: none; }
+  .caption { gap: 6px; }
+  .caption span { font-size: 12px; }
+  .caption div { flex-direction: column; }
+  .caption strong { font-size: 20px; }
+  .arc { font-size: 12px; padding-inline: 6px; gap: 3px; }
+  .quick { font-size: 12px; gap: 5px; }
+  .quick button { min-width: 0; padding: 5px; gap: 2px; }
+  [role="group"] { gap: 5px; flex: 1; }
+  footer { gap: 8px; padding: 8px 8px 10px; }
+  footer :where(button) { font-size: 11px; padding: 4px; gap: 2px; flex-direction: column; flex: 1; }
+  .post { flex: none; padding-inline: 10px; }
+}
+@container ranch (width < 345px) {
+  .arc svg, .quick svg { display: none; }
+  main { padding: 6px; }
+  .caption button:not(.arc) { padding: 3px; }
+  .maker b { letter-spacing: .1em; }
+  maker-mark { --maker-size: 10px; }
+}
+contact-sheet {
+  flex: 1;
+  --columns: 3;
+  --picture-shape: 1.5;
+  --cell-paper: #ecc68e;
+  --cell-first: #91cbb8;
+  --cell-last: #efa47b;
+  --cell-picked: var(--sun);
+  --cell-ink: var(--ink);
+}
+frame-player { --player-ink: var(--ink); --player-key: var(--sun); }
+arc-inspector { --guide-paper: var(--sand); --guide-ink: var(--ink); --guide-highlight: #ffd06c; }
+@container ranch (width < 740px) {
+  contact-sheet { --columns: 5; --choice-gap: 7px; --cell-aspect: 1.5; }
+}
+@container ranch (width < 530px) {
+  contact-sheet { --choice-size: 10px; font-size: 10px; }
+  frame-player, arc-inspector { font-size: 12px; }
+}
+@container ranch (width < 345px) {
+  contact-sheet { --choice-gap: 5px; }
+}

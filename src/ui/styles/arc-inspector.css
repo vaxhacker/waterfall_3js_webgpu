@@ -1,0 +1,15 @@
+:host { display: block; container-type: inline-size; }
+div { display: grid; grid-template-columns: auto 1fr; gap: 5px 10px; align-items: center; }
+select {
+  grid-row: span 2; max-width: 100%; min-height: 36px; border: 0; border-radius: 6px;
+  background: var(--guide-paper, white); color: var(--guide-ink, #142634);
+  padding: 5px 9px; font: inherit; font-weight: 750; cursor: pointer;
+}
+select:focus-visible { box-shadow: 0 0 0 3px var(--guide-highlight, currentColor); }
+b, output { color: var(--guide-highlight, currentColor); }
+small { grid-column: 1 / -1; text-align: right; font-weight: 400; }
+@container (width < 490px) {
+  div { grid-template-columns: 1fr; text-align: center; }
+  select { grid-row: auto; }
+  small { text-align: center; }
+}

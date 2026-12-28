@@ -1,0 +1,127 @@
+[
+  [
+    {"name":"Back arc","labels":["Croup","Back","Withers"],"points":[[294.55,98.18],[469.09,129.09],[625.45,101.82]]},
+    {"name":"Reach","labels":["Withers","Eye","Lip"],"points":[[625.45,101.82],[896.55,372.32],[869.94,483.47]]},
+    {"name":"Muzzle","labels":["Eye","Nostril","Lip"],"points":[[896.55,372.32],[875.64,465.23],[869.94,483.47]]}
+  ],
+  [
+    {"name":"Foreleg","labels":["Knee","Fetlock","Foot"],"points":[[600.27,430.51],[638.55,512.61],[661.72,568.07]]},
+    {"name":"Far foreleg","labels":["Knee","Fetlock","Foot"],"points":[[517.91,422.51],[495.7,512.61],[493.65,568.07]]},
+    {"name":"Hind leg","labels":["Hock","Fetlock","Foot"],"points":[[229.68,398.78],[237.71,512.61],[248.27,568.07]]},
+    {"name":"Body axis","labels":["Hip","Withers","Eye"],"points":[[286.55,181.51],[578.15,128.57],[849.95,115.54]]},
+    {"name":"Head angle","labels":["Withers","Eye","Nose"],"points":[[578.15,128.57],[849.95,115.54],[873.29,218.58]]}
+  ],
+  [
+    {"name":"Load line","labels":["Hip","Hock","Hind hoof"],"points":[[241.73,147],[237.71,417.28],[297.25,607]]},
+    {"name":"Back arc","labels":["Croup","Back","Withers"],"points":[[271.31,72],[449.92,106],[607.79,76]]},
+    {"name":"Head angle","labels":["Far ear","Eye","Nostril"],"points":[[830.86,372.14],[725.19,480.45],[696.15,590.58]]},
+    {"name":"Neck curve","labels":["Base","Bend","Poll"],"points":[[675.25,108.89],[727.46,168.33],[783.81,333.53]]},
+    {"name":"Brow","labels":["Start","Bend","End"],"points":[[666.33,456.94],[665.42,486.93],[674.89,517.27]]},
+    {"name":"Nasal bridge","labels":["Start","Bend","End"],"points":[[668.17,497.03],[680.88,537.5],[685.4,567.67]]},
+    {"name":"Muzzle","labels":["Start","Bend","End"],"points":[[683.86,547.61],[683.1,577.6],[696.04,608.07]]},
+    {"name":"Cheek","labels":["Start","Bend","End"],"points":[[786.77,461.14],[777.52,490.84],[763.64,520.37]]},
+    {"name":"Jaw line","labels":["Start","Bend","End"],"points":[[771.49,500.64],[759.35,540.24],[753.83,570.06]]},
+    {"name":"Lower lip","labels":["Start","Bend","End"],"points":[[757.06,550.16],[753.31,580.05],[739.38,609.58]]}
+  ],
+  [
+    {"name":"Chest & stance","labels":["Withers","Elbow","Front hoof"],"points":[[372.36,207.89],[396.6,379.18],[404.24,592.56]]},
+    {"name":"Foreleg","labels":["Elbow","Knee","Front hoof"],"points":[[396.6,379.18],[403.68,458.27],[404.24,592.56]]},
+    {"name":"Hind leg","labels":["Hip","Hock","Hind hoof"],"points":[[679.29,262.61],[747.01,450.11],[721.41,592.56]]},
+    {"name":"Head angle","labels":["Ear tip","Eye","Nose"],"points":[[299.51,36.12],[273.92,103.56],[236.09,175.85]]},
+    {"name":"Neck curve","labels":["Base","Bend","Poll"],"points":[[427.31,203.3],[407.65,174.72],[356.4,104.72]]},
+    {"name":"Brow","labels":["Start","Bend","End"],"points":[[259.58,75.3],[238.68,97.29],[233.68,118.2]]},
+    {"name":"Nasal bridge","labels":["Start","Bend","End"],"points":[[238.68,97.29],[230.93,128.48],[214.44,153.55]]},
+    {"name":"Muzzle","labels":["Start","Bend","End"],"points":[[226.08,137.29],[209.64,162.4],[208.05,185.71]]},
+    {"name":"Cheek","labels":["Start","Bend","End"],"points":[[322.38,119.27],[289.32,132.74],[272.54,145.41]]},
+    {"name":"Jaw line","labels":["Start","Bend","End"],"points":[[289.32,132.74],[266.29,153.24],[249.18,177.88]]},
+    {"name":"Lower lip","labels":["Start","Bend","End"],"points":[[259.98,161.03],[243.73,186.28],[224.87,197.48]]}
+  ],
+  [
+    {"name":"Foreleg","labels":["Knee","Fetlock","Foot"],"points":[[568,402.38],[572.16,491.38],[581.29,548.28]]},
+    {"name":"Far foreleg","labels":["Knee","Fetlock","Foot"],"points":[[639.97,376.99],[644.94,442.2],[648.78,507.4]]},
+    {"name":"Hind leg","labels":["Hock","Fetlock","Foot"],"points":[[193.19,369.83],[170.26,491.38],[168.1,548.28]]},
+    {"name":"Body axis","labels":["Hip","Withers","Eye"],"points":[[293.97,151.72],[593.1,97.41],[862.41,151.85]]},
+    {"name":"Head angle","labels":["Withers","Eye","Nose"],"points":[[593.1,97.41],[862.41,151.85],[880.49,258.71]]}
+  ],
+  [
+    {"name":"Foreleg","labels":["Knee","Fetlock","Foot"],"points":[[628.89,422.42],[675.21,494.45],[699.88,549.98]]},
+    {"name":"Far foreleg","labels":["Knee","Fetlock","Foot"],"points":[[531.03,423.43],[519.87,508.06],[522.14,561.29]]},
+    {"name":"Hind leg","labels":["Hock","Fetlock","Foot"],"points":[[262.41,400.65],[286.16,508.06],[302.98,561.29]]},
+    {"name":"Body axis","labels":["Hip","Withers","Eye"],"points":[[295.16,190.32],[575,139.52],[829.65,133.39]]},
+    {"name":"Head angle","labels":["Withers","Eye","Nose"],"points":[[575,139.52],[829.65,133.39],[854.7,231.63]]}
+  ],
+  [
+    {"name":"Eye triangle","labels":["Left eye","Nose","Right eye"],"points":[[468.48,127.28],[512.65,261.26],[544.2,127.05]]},
+    {"name":"Ear spread","labels":["Left tip","Nose","Right tip"],"points":[[458.71,23.93],[512.65,261.26],[544.06,23.67]]},
+    {"name":"Forefeet","labels":["Left sole","Nose","Right sole"],"points":[[439.73,639.79],[512.65,261.26],[552.95,642.99]]},
+    {"name":"Left brow","labels":["Start","Bend","End"],"points":[[457.16,97],[457,127],[463.36,157]]},
+    {"name":"Left bridge","labels":["Start","Bend","End"],"points":[[458.68,137],[470.9,177],[484.95,217]]},
+    {"name":"Left nostril","labels":["Start","Bend","End"],"points":[[479.7,197],[483.59,227],[494.35,257]]},
+    {"name":"Right brow","labels":["Start","Bend","End"],"points":[[548.37,97],[553.08,127],[547.93,157]]},
+    {"name":"Right bridge","labels":["Start","Bend","End"],"points":[[551.04,137],[544.49,177],[536.35,217]]},
+    {"name":"Right nostril","labels":["Start","Bend","End"],"points":[[538.32,197],[539.6,227],[530.6,257]]}
+  ],
+  [
+    {"name":"Head angle","labels":["Ear tip","Eye","Nose"],"points":[[544.66,101.94],[505.36,349.04],[544.4,579.77]]},
+    {"name":"Ear spread","labels":["Left tip","Nose","Right tip"],"points":[[544.66,101.94],[586.32,644.38],[619.99,148.72]]},
+    {"name":"Face length","labels":["Eye","Nostril","Lip"],"points":[[505.36,349.04],[544.4,579.77],[586.32,644.38]]}
+  ],
+  [
+    {"name":"Head angle","labels":["Ear tip","Eye","Nose"],"points":[[423.63,127.9],[278.62,291.98],[172,464.89]]},
+    {"name":"Profile","labels":["Eye","Nostril","Lip"],"points":[[278.62,291.98],[172,464.89],[142.91,501.26]]}
+  ],
+  [
+    {"name":"Head angle","labels":["Ear tip","Eye","Nose"],"points":[[493.09,3.44],[468.82,252.2],[662.47,519.21]]},
+    {"name":"Ear triangle","labels":["Near tip","Eye","Far tip"],"points":[[493.09,3.44],[468.82,252.2],[561.65,47.74]]},
+    {"name":"Jaw angle","labels":["Eye","Nostril","Lip"],"points":[[468.82,252.2],[662.47,519.21],[708.94,585.96]]},
+    {"name":"Neck curve","labels":["Base","Bend","Poll"],"points":[[106.85,398.91],[171.21,322.5],[234.78,224.4]]},
+    {"name":"Brow","labels":["Start","Bend","End"],"points":[[511.56,166.36],[571.54,219.33],[614.19,292.96]]},
+    {"name":"Nasal bridge","labels":["Start","Bend","End"],"points":[[595.16,253.41],[649.23,344.55],[698.96,409.73]]},
+    {"name":"Muzzle","labels":["Start","Bend","End"],"points":[[674.46,376.71],[719.81,447.12],[736.38,520.71]]},
+    {"name":"Cheek","labels":["Start","Bend","End"],"points":[[306.65,410.56],[380.86,446.57],[460.05,476.66]]},
+    {"name":"Jaw line","labels":["Start","Bend","End"],"points":[[419.61,462.63],[519.41,499.25],[595.18,533.42]]},
+    {"name":"Lower lip","labels":["Start","Bend","End"],"points":[[561.58,511.23],[614.35,572.8],[667.79,602.45]]}
+  ],
+  [
+    {"name":"Upper lid","labels":["Corner","Crest","Corner"],"points":[[316.59,352.93],[487.23,320.35],[571.11,476.44]]},
+    {"name":"Lower lid","labels":["Corner","Trough","Corner"],"points":[[316.59,352.93],[386.19,515.43],[571.11,476.44]]},
+    {"name":"Aperture","labels":["Upper","Pupil","Lower"],"points":[[487.23,320.35],[427.32,409.09],[386.19,515.43]]}
+  ],
+  [
+    {"name":"Nostril rim","labels":["Left","Peak","Right"],"points":[[176.03,351.35],[269.42,232.54],[381.93,350.81]]},
+    {"name":"Lower arc","labels":["Left","Base","Right"],"points":[[176.03,351.35],[307.68,445.9],[381.93,350.81]]},
+    {"name":"Lip seam","labels":["Corner","Crease","Upper lip"],"points":[[687.47,203.68],[568.82,404.92],[372.91,647.33]]}
+  ],
+  [
+    {"name":"Hoof wall","labels":["Left toe","Coronet","Right toe"],"points":[[174.71,503.4],[324.2,347.59],[355.05,503.4]]},
+    {"name":"Contact span","labels":["Left sole","Coronet","Right sole"],"points":[[277.93,503.08],[324.2,347.59],[722.07,510.48]]},
+    {"name":"Outer shoulder","labels":["Start","Bend","End"],"points":[[215.01,396],[200.36,416],[185.03,436]]},
+    {"name":"Outer wall","labels":["Start","Bend","End"],"points":[[200.36,416],[179.62,446],[169.41,476]]},
+    {"name":"Outer toe","labels":["Start","Bend","End"],"points":[[174.46,456],[169.41,476],[168.79,496]]},
+    {"name":"Inner shoulder","labels":["Start","Bend","End"],"points":[[379.37,396],[379.73,416],[378.55,436]]},
+    {"name":"Inner wall","labels":["Start","Bend","End"],"points":[[379.73,416],[377.4,446],[373.68,476]]},
+    {"name":"Inner toe","labels":["Start","Bend","End"],"points":[[376.2,456],[373.68,476],[366.17,496]]}
+  ],
+  [
+    {"name":"Top line","labels":["Croup","Withers","Eye"],"points":[[353.65,161.76],[537.83,186.65],[812.24,173.8]]},
+    {"name":"Head angle","labels":["Ear tip","Eye","Nose"],"points":[[794.27,70.15],[812.24,173.8],[879.22,280.58]]},
+    {"name":"Neck curve","labels":["Base","Bend","Poll"],"points":[[574.39,161.14],[623.9,148.5],[699.68,111.53]]},
+    {"name":"Brow","labels":["Start","Bend","End"],"points":[[811.73,145.84],[828.32,171.39],[847.27,194.74]]},
+    {"name":"Nasal bridge","labels":["Start","Bend","End"],"points":[[834.2,179.57],[859.98,210.23],[882.65,243.78]]},
+    {"name":"Muzzle","labels":["Start","Bend","End"],"points":[[871.61,226.73],[888.08,252.39],[897.49,284.64]]},
+    {"name":"Cheek","labels":["Start","Bend","End"],"points":[[729.51,222.51],[754.37,240.34],[780.47,257.03]]},
+    {"name":"Jaw line","labels":["Start","Bend","End"],"points":[[762.86,246.1],[797.79,268.23],[833.9,289.25]]},
+    {"name":"Lower lip","labels":["Start","Bend","End"],"points":[[816.95,277.7],[839.49,297.71],[866.6,313.44]]}
+  ],
+  [
+    {"name":"Eye triangle","labels":["Left eye","Nose","Right eye"],"points":[[438.97,309.12],[504.67,574.6],[569.21,309.12]]},
+    {"name":"Ear spread","labels":["Left tip","Nose","Right tip"],"points":[[437.02,108.57],[504.67,574.6],[563.63,108.57]]},
+    {"name":"Muzzle width","labels":["Left nostril","Lip","Right nostril"],"points":[[469.88,525.53],[504.67,574.6],[543.03,525.53]]},
+    {"name":"Left brow","labels":["Start","Bend","End"],"points":[[429.25,250],[419.16,310],[432.62,370]]},
+    {"name":"Left bridge","labels":["Start","Bend","End"],"points":[[421.98,330],[442.01,410],[462.44,490]]},
+    {"name":"Left nostril","labels":["Start","Bend","End"],"points":[[455.54,450],[458.86,510],[476,570]]},
+    {"name":"Right brow","labels":["Start","Bend","End"],"points":[[573.65,250],[585.29,310],[571.51,370]]},
+    {"name":"Right bridge","labels":["Start","Bend","End"],"points":[[581.97,330],[560.69,410],[546.67,490]]},
+    {"name":"Right nostril","labels":["Start","Bend","End"],"points":[[547.79,450],[552.53,510],[533.5,570]]}
+  ]
+]

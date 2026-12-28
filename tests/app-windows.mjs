@@ -1,4 +1,5 @@
 import { launcher, checkLauncher } from './app-launcher.mjs'
+import { checkRanch } from './heydude-window.mjs'
 import { strict as assert } from 'node:assert'
 
 export const apps = {
@@ -52,6 +53,7 @@ export const apps = {
   pelt: 'pelt-studio',
   toxic: 'toxic-studio',
   hush: 'hush-studio',
+  heydude: 'heydude-studio',
   oldgrowth: 'old-growth-studio',
   tinsel: 'tinsel-studio',
   forecast: 'local-forecast',
@@ -233,6 +235,12 @@ export async function checkAppMenu(fixture, page) {
   )
   await fixture.locator('#steel').getByRole('button', {name:/^Close /}).first().click()
   await fixture.locator('#steel').waitFor({state:'detached'})
+  await mobile.choose('heydude')
+  const ranch = fixture.locator('studio-window#heydude')
+  await checkRanch(ranch.locator('heydude-studio'))
+  await ranch.getByRole('button', { name: /^Close / }).first().click()
+  await ranch.waitFor({ state: 'detached' })
+  assert.deepEqual(await state(), initial)
 }
 
 // Exercise the real event path through the window and back to the simulator.
