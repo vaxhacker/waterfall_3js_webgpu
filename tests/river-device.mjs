@@ -342,3 +342,47 @@ export async function checkRiver(page) {
     await page.setViewportSize(viewport)
   }
 }
+
+/** Include the real title bar, frame, and scrollbar gutter. A picture of the
+ * instrument alone can look fine with several rows below the window. */
+export async function checkRiverWindow(fixture, page) {
+  const start = page.viewportSize()
+  const shell = fixture.locator('studio-window#river'), app = shell.locator('upstream-river')
+  await fixture.evaluate(el => el.openInstrument('river'))
+  try {
+    await app.locator('river-block[painted]').waitFor()
+    const tab = app.locator('summary')
+    for (const [width, height] of [[1440, 900], [1366, 768], [1280, 720], [1024, 768], [390, 844], [320, 640]]) {
+      await page.setViewportSize({ width, height })
+      for (const open of [false, true]) {
+        if (open) await tab.click()
+        const at = `${width} × ${height} ${open ? 'Index' : 'drawing'}`
+        const check = await app.evaluate(async el => {
+          await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))
+          const root = el.shadowRoot
+          const frame = el.getRootNode().host.closest('studio-window').shadowRoot.getElementById('content')
+          const panel = root.querySelector('.index[open] .leaf') ?? root.querySelector('river-block')
+          const fits = node => node.scrollHeight <= node.clientHeight && node.scrollWidth <= node.clientWidth
+          const controls = [...panel.querySelectorAll('parameter-routes, .pin')]
+          const box = panel.getBoundingClientRect()
+          const inside = controls.every(control => {
+            const b = control.getBoundingClientRect()
+            return b.width && b.height && b.top >= box.top && b.bottom <= box.bottom && b.left >= box.left && b.right <= box.right
+          })
+          return {
+            window: fits(frame) && frame.clientWidth === frame.offsetWidth,
+            panel: box.height > 0 && fits(panel) && inside,
+            routes: panel.querySelectorAll('parameter-routes').length,
+            pins: panel.querySelectorAll('.pin').length,
+          }
+        })
+        assert.deepEqual(check, { window: true, panel: true, routes: open ? 14 : 0, pins: open ? 16 : 0 }, at)
+      }
+      await page.keyboard.press('Escape')
+      assert.ok(await tab.evaluate(el => el.matches(':focus') && !el.parentElement.open))
+    }
+  } finally {
+    await shell.getByRole('button', { name: /^Close / }).first().click()
+    await page.setViewportSize(start)
+  }
+}

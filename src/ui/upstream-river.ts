@@ -93,13 +93,19 @@ export class UpstreamRiver extends SettingsPanel {
           @change=${() => this.tune({ riverLinked: !linked })}><span>Link<span class="long"> to waterfall</span><span class="short"> flow</span></span></label>
     </div>`
   }
-  /** One line of the index: a setting, and the signals and pin it carries. */
-  private entry(key: Parameter, label: string) {
-    return html`<li><span>${label}</span>${this.routing(key, label)}</li>`
+  /** Explorer jumps back to the drawing when the Index covers a control. */
+  openSetting(field: Field) {
+    if (field === 'waterwaySource' || shape.some(([key]) => key === field))
+      this.renderRoot.querySelector('.index[open]')?.removeAttribute('open')
+  }
+  private entry(key: Parameter, label: string, control = html`<span>${label}</span>`) {
+    return html`<li>${control}${this.routing(key, label)}</li>`
   }
   private index() {
     const linked = this.settings.riverLinked
-    return html`<details class="index" @toggle=${this.leaf} @keydown=${(e: KeyboardEvent) => {
+    const feedHint = linked ? undefined : 'This feeds a linked river. Link it first.'
+    const waterHint = linked ? 'The river shares the waterfall’s water. Unlink it first.' : undefined
+    return html`<details class="index" @keydown=${(e: KeyboardEvent) => {
       const leaf = e.currentTarget as HTMLDetailsElement
       if (e.key !== 'Escape' || !leaf.open || e.defaultPrevented) return
       e.stopPropagation()
@@ -107,39 +113,36 @@ export class UpstreamRiver extends SettingsPanel {
       leaf.querySelector('summary')?.focus()
     }}>
       <summary aria-label="Index of signals and pins" data-tip="LFOs, sidechain, pins and the river's own water">Index</summary>
-      <div class="leaf">
-        <h2>Index</h2>
-        <section><h3>Feed</h3>
-          ${feed.map(([key, label]) => this.ruler(key, label, linked ? undefined : 'This feeds a linked river. Link it first.'))}
-          <h3>The river’s own water</h3>
-          ${water.map(([key, label]) => this.ruler(key, label, linked ? 'The river shares the waterfall’s water. Unlink it first.' : undefined))}
-          <ul>${this.switch('riverEnabled', 'River channel')}${this.switch('riverLinked', 'Link to waterfall')}</ul></section>
-        <section><h3>Signals and pins</h3><ul>${[...shape, ...feed, ...water].map(([key, label]) => this.entry(key, label))}</ul></section>
+      <div class="leaf" role="region" aria-label="River controls">
+        <ul class="current" aria-label="Feed and independent current">
+          ${feed.map(([key, label]) => this.entry(key, label, this.ruler(key, label, feedHint)))}
+          ${water.map(([key, label]) => this.entry(key, label, this.ruler(key, label, waterHint)))}
+        </ul>
+        <ul aria-label="Signals and pins">
+          ${shape.map(([key, label]) => this.entry(key, label))}
+          ${this.switch('riverEnabled', 'River channel')}${this.switch('riverLinked', 'Link to waterfall')}
+        </ul>
       </div>
     </details>`
-  }
-  private leaf = (e: Event) => {
-    const leaf = e.currentTarget as HTMLDetailsElement
-    leaf.closest('.plate')?.toggleAttribute('indexed', leaf.open)
   }
   private switch(key: 'riverEnabled' | 'riverLinked', label: string) {
     return this.pins ? html`<li><span>${label}</span>${this.pin(key, label)}</li>` : nothing
   }
   /** `idle` says why a setting has no effect just now. It stays in the index with its value. */
   private ruler(key: Parameter, label: string, idle?: string) {
-    return html`<flow-slider class="ruler" data-wake=${idle ? 'riverLinked' : nothing} .idleHint=${idle} direct compact .param=${key} .label=${label} .value=${this.settings[key]} .sources=${this.settings}></flow-slider>`
+    return html`<flow-slider class="ruler" data-wake=${idle ? 'riverLinked' : nothing} .idleHint=${idle} direct compact .caption=${key === 'riverSpeed' ? 'Feed' : undefined} .param=${key} .label=${label} .value=${this.settings[key]} .sources=${this.settings}></flow-slider>`
   }
   protected override render() {
     const s = this.live ?? this.settings, on = this.settings.riverEnabled
     return html`<article ?data-dry=${!on}>
       ${this.header()}
-      ${this.modes(on, s)}
       <figure class="plate" aria-label="The river channel, cut away along its near bank. Drag the water sideways to bend it, drag the red handles or edit the underlined measurements.">
         ${this.preview ? html`<river-cutaway painted .settings=${this.settings} .live=${s}>${previewRiver()}</river-cutaway>`
           : html`<river-block .scene=${this.editVisit} ?dry=${!on} .settings=${this.settings} .live=${s}></river-block>`}
         ${this.index()}
       </figure>
       ${this.formula(s, on)}
+      ${this.modes(on, s)}
       <div class="rulers">${shape.slice(5).map(([key, label]) => this.ruler(key, label))}</div>
       <footer class=${this.settings.riverLinked ? 'shared' : 'own'}>${this.settings.riverLinked
         ? html`<span>Feed ${this.exact('riverSpeed', 'Feed', s)}</span><em>Shared</em>${abroad.map(([key, label]) => this.away(key, label, text(s, key)))}`

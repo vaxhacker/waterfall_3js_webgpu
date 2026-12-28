@@ -414,14 +414,17 @@ small {
   left: clamp(8px, 1vw, 18px);
   top: var(--works-top);
 }
-/* The picture follows the width, and the sliders under it stay in view. */
-:host(#river) { --window-width: min(46vw, 700px, max(100dvh - 264px, 540px)); }
+/* The drawing shares the available height with the controls. */
+:host(#river) { --window-width: clamp(320px, 46vw, min(700px, max(100dvh - 264px, 540px))); }
+:host(#river) section:has(#content:not([hidden])) { height: min(852px, var(--window-height)); }
+:host(#river) #content:not([hidden]) { container: river / size; flex: 1; padding: 0; }
 @media (width < 780px) and (orientation: portrait), (width < 568px) {
   :host(#headworks), :host(#river) {
     --window-width: 100vw;
     --works-top: clamp(26dvh, 100dvh - 535px, 34dvh);
     left: 8px;
   }
+  :host(#river) { --works-top: clamp(8px, 100dvh - 726px, 34dvh); }
 }
 /* Commands change the scene, so the falls stay in view beside the prompt. */
 :host(#lisp) {
