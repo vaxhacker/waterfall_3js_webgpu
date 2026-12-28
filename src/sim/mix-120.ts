@@ -1,6 +1,6 @@
 import type { Settings } from './settings'
 
-// Values omitted by 1.20 edits of the factory mixes, with retired targets
+// Values omitted by edits to the factory mixes through 1.22, with retired targets
 // removed. Compare against the release with tests/check-link-release.mjs.
 export const previousMixes: Record<string, Partial<Settings>> = {
   "First Snow": {"audioMixFallsAirHz":6200,"audioToneFieldHigh":0,"audioEqHighCut":20000},

@@ -1246,17 +1246,19 @@ test('a dated mix keeps its original sends while an undated scene gets the new b
   const old = { $mix: 1, audioEcho: 90, audioOrbit: 73, bloom: 41 }
   const hash = wire('scene', [name, old, camera, 7, 6, 12, true])
   const current = JSON.parse(await readShare(hash)).settings
-  const dated = JSON.parse(await readShare(hash + '&from=1.20.0')).settings
-  assert.equal(current.audioMixGrainsTapeA, preset(presetIndex(name)).audioMixGrainsTapeA)
-  assert.ok(current.audioMixGrainsTapeA > -60)
-  assert.equal(dated.audioMixGrainsTapeA, -60)
-  for (const s of [current, dated]) {
-    assert.equal(s.bloom, 41)
-    assert.ok(!('audioEcho' in s || 'audioOrbit' in s))
+  for (const version of ['1.20.0', '1.21.0', '1.22.0']) {
+    const dated = JSON.parse(await readShare(hash + '&from=' + version)).settings
+    assert.equal(current.audioMixGrainsTapeA, preset(presetIndex(name)).audioMixGrainsTapeA)
+    assert.ok(current.audioMixGrainsTapeA > -60)
+    assert.equal(dated.audioMixGrainsTapeA, -60)
+    for (const s of [current, dated]) {
+      assert.equal(s.bloom, 41)
+      assert.ok(!('audioEcho' in s || 'audioOrbit' in s))
+    }
+    const patch = { ...old, audioMixGrainsTapeA: -7.25, audioReturnEchoBypass: 0 }
+    const stop = { scene: name, hold: 8, mode: 'Cut', in: 1, out: 1, patch }
+    const tour = await readTour(wire('tour', { name: 'Old mix', loop: false, cues: [stop] }) + '&from=' + version)
+    assert.equal(tour.cues[0].settings.audioMixGrainsTapeA, -7.25)
+    assert.equal(tour.cues[0].settings.audioReturnEchoBypass, 0)
   }
-  const patch = { ...old, audioMixGrainsTapeA: -7.25, audioReturnEchoBypass: 0 }
-  const stop = { scene: name, hold: 8, mode: 'Cut', in: 1, out: 1, patch }
-  const tour = await readTour(wire('tour', { name: 'Old mix', loop: false, cues: [stop] }) + '&from=1.20.0')
-  assert.equal(tour.cues[0].settings.audioMixGrainsTapeA, -7.25)
-  assert.equal(tour.cues[0].settings.audioReturnEchoBypass, 0)
 })
