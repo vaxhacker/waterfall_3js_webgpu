@@ -78,6 +78,9 @@ export function retimePattern(base: Settings, next: Settings, time: number) {
 // A silent scene still has a timeline, so visual lanes work without sound.
 export function position(p: Pattern, tempo: number, time: number, audioTick?: number) {
   const tick = p.sync ? (audioTick ?? time * tempo / 15) * p.division / 4 : straight(p, tempo, time)
+  // Catch-up can extrapolate back before the first audible pulse. Hold
+  // the downbeat there instead of indexing a lane with a negative step.
+  if (!Number.isFinite(tick) || tick <= 0) return 0
   const pair = Math.floor(tick / 2) * 2
   const part = tick - pair, split = 1 + p.swing / 100
   const phase = pair + (part < split ? part / split : 1 + (part - split) / (2 - split))

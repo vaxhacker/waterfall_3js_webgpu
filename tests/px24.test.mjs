@@ -7,7 +7,13 @@ const { outputFiles } = await build({
     export * from './src/sim/px24'
     export * from './src/sim/px24-presets'
     export { defaults, controls, preset } from './src/sim/settings'
-    export { advanceLive, modulate, renderSettings, retune } from './src/sim/modulation'
+    export { advanceLive, modulate, renderSettings, retune, sameControls } from './src/sim/modulation'
+    export { ControlFrame } from './src/controls/control-frame'
+    export { Drivers } from './src/sim/drivers'
+    export { addArm } from './src/sim/octopus'
+    export { pairedMorph } from './src/sim/slides'
+    export { PulseClock } from './src/sim/pulse-clock'
+    export { Simulation } from './src/sim/dynamics'
     export { presetPatch, restorePatch, validateSettings } from './src/sim/config'
     export { structureChanges, resetScene } from './src/sim/scene-changes'
     export { findApps } from './src/ui/app-directory'
@@ -150,6 +156,111 @@ test('Sync follows the audio playhead and works with a silent scene', () => {
   assert.equal(m.modulate(s, .5).mist, 75)
   s.px24.division = 2
   assert.equal(m.modulate(s, 0, detector).mist, 44)
+})
+
+function syncedSpeed() {
+  const s = scene()
+  s.px24.sync = true
+  Object.assign(s.px24.lanes[0], { key: 'timeScale', low: .5, high: 1.5, values: Array(24).fill(0) })
+  s.px24.lanes[0].values[1] = 100
+  s.px24.lanes[1].muted = true
+  return s
+}
+
+test('Sync across the first pulse keeps the simulation running', () => {
+  const s = m.validateSettings({ ...syncedSpeed(), routes: { mist: 16 }, chainLanes: { mist: 22 } })
+  for (const fps of [30, 60, 90, 120, 144, 240]) {
+    const sim = new m.Simulation(), clock = new m.PulseClock()
+    sim.advance(.1, m.defaults)
+    clock.resume(.1, .108)
+    clock.schedule(.1, .328, .125, 0, () => {})
+    for (let i = 1; i <= 4; i++) {
+      const now = .1 + i / fps
+      const detector = { value: 0, readTick: () => clock.at(now), readPulse: () => age => clock.at(now - age) }
+      m.advanceLive(sim, 1 / fps, s, m.renderSettings(s, sim, detector), detector)
+    }
+    assert.equal(sim.advance(.1, m.defaults), 12, fps + ' fps')
+  }
+  assert.equal(m.position(s.px24, 120, .1, -.064), 0)
+})
+
+test('Sync walks the audio history even without score routes', () => {
+  const clock = new m.PulseClock()
+  clock.schedule(0, .37, .125, 0, () => {})
+  const s = { ...syncedSpeed(), routes: {} }
+  const values = []
+  const sim = { time: 0, signalTime: .1, advance(dt, frame) {
+    this.signalTime += dt
+    values.push(frame.timeScale)
+    return 1
+  } }
+  let captures = 0
+  const detector = {
+    value: 0, readTick: () => assert.fail('pulse history is already available'),
+    readPulse() { captures++; return age => clock.at(.15 - age) },
+  }
+  const first = m.renderSettings(s, sim, detector)
+  assert.equal(captures, 1)
+  m.advanceLive(sim, .05, s, first, detector)
+  assert.equal(captures, 2)
+  assert.deepEqual(values, [.5, .5, .5, 1.5, 1.5, 1.5])
+})
+
+test('a PX-24 lane respects the held dial on its own deck during a blend', () => {
+  const a = scene(), b = scene()
+  const [left, right] = m.pairedMorph(a, b).at(.4, false, .36)
+  const held = new Map([['mist', { valueIn: () => 77 }]])
+  const input = { value: 0, held: frame => m.sameControls(frame, a) ? held : undefined }
+  assert.equal(m.modulate(left, 0, input).mist, 77)
+  assert.equal(m.modulate(right, 0, input).mist, 14)
+})
+
+function linkedScene() {
+  const s = { ...scene(), routes: {}, mist: 60, octopusInput: 50, audioBreakKick: 50 }
+  Object.assign(s, m.addArm(s, 'mist'))
+  Object.assign(s, m.addArm(s, 'audioBreakKick'))
+  return s
+}
+
+test('a Hold binding drives the Octopus before direct child offsets and releases cleanly', () => {
+  const s = { ...linkedScene(), px24: null }
+  const hold = new m.ControlFrame()
+  hold.update(new Map([['octopusInput', .25]]))
+  const live = m.renderSettings(hold.sample(s), { signalTime: 1, time: 1 })
+  assert.deepEqual([live.octopusInput, live.mist], [75, 92])
+  assert.notEqual(live.audioBreakKick, s.audioBreakKick)
+  hold.update(new Map([['mist', .05], ['octopusInput', .25]]))
+  assert.equal(hold.sample(s).mist, 92 + .05 * m.controls.mist[2])
+  hold.update(new Map())
+  assert.equal(hold.sample(s), s)
+  assert.deepEqual([s.octopusInput, s.mist], [50, 60])
+})
+
+test('a PX-24 lane drives permitted Octopus arms while direct lanes and hands win', () => {
+  const s = linkedScene()
+  Object.assign(s.px24.lanes[0], { key: 'octopusInput', values: Array(24).fill(75) })
+  s.px24.lanes[1].muted = true
+  s.px24 = m.readPattern(s.px24)
+  const live = m.modulate(s, 0)
+  assert.deepEqual([live.octopusInput, live.mist, live.audioBreakKick], [75, 92, 50])
+  const drivers = new m.Drivers()
+  drivers.take('hand', { key: 'octopusInput', hold: { value: 75, moved: false } }, s, live)
+  const frozen = m.modulate(s, 0, { value: 0, held: () => drivers.above('move') })
+  assert.deepEqual([frozen.mist, frozen.audioBreakKick], [92, 50])
+  const held = { value: 0, held: () => new Map([['octopusInput', { valueIn: () => 50 }]]) }
+  assert.equal(m.modulate(s, 0, held).mist, 60)
+  // The child still hears its own signal. The picture and PX-24 on the
+  // input cannot move a score arm, even with the input clipped at 100.
+  s.routes = { octopusInput: 16, mist: 16 }
+  s.chainLanes = { octopusInput: 33 }
+  s.routeAmounts = { mist: { 16: .1 } }
+  const layered = m.modulate(s, 0, 1)
+  assert.deepEqual([layered.mist, layered.audioBreakKick], [112, 50])
+  s.px24.lanes[0].muted = true
+  assert.ok(m.modulate(s, 0, 1).mist > layered.mist)
+  s.px24.lanes[0].muted = false
+  s.px24.lanes[1].muted = false
+  assert.equal(m.modulate(s, 0, 1).mist, 14)
 })
 
 test('a lane takes over a video effect until muted, leaving other mappings intact', () => {
