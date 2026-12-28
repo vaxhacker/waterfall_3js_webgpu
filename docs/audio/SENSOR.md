@@ -10,7 +10,7 @@ To mix up to three readings and drive eight controls together, see [Playing Octo
 2. Press **Map Wind level**. Open Explorer and click the **Spray** slider. That click connects it without changing its base setting. Use **Cancel** or Escape to stop before you pick a dial.
 3. In the panel beside Spray, drag the signed amount. A positive amount raises Spray as the wind picks up. A negative amount lowers it. Click the percentage to type an exact amount. Enter saves it and Escape cancels the edit.
 
-Mapping the dial earns **Point to Point** in the Playtest checklist.
+Mapping the dial earns **Point to Point** in **Achievements → Playtesting**.
 
 ![Wind level raises Spray from 75% to 83% at a positive amount of 40%](../studio/sc-wind.png)
 

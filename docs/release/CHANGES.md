@@ -70,7 +70,7 @@
 - Give a custom tour an opening title. Turn on Lead-in beside its name in Tour Editor. Choose a look in Style, then rename the tour to change the words.
 - Open KEYBINDINGZ while you fly in PATHFINDER. You can see the pilot controls move as you use the sticks and triggers. The flight leaves the scene controls alone.
 - Cancel an A/B preview and your running fades keep moving. If a tour ends while you hold a slider, it stays under your hand.
-- Star a goal in Achievements to keep it on a sticky note while you play. Click its title to reopen the card. Hide the note without losing the list, or undo Unstar All. Your unlocks stay with you.
+- Star a goal in Achievements to keep it on a sticky note while you play. Click its title to reopen the card. Hide the note without losing the list. Your unlocks stay with you.
 - Resize WF2080, Scripture or Didgeridoo to keep more of the water in view. Their labels and controls fit narrow windows more closely.
 - With a rhythm playing, open Apps and choose BEAT DEVIL in the Sound group. Choose Sun to dip another strip on each hit, Mars for two dips or Salt to turn it off.
 - The TOASTER button is back on the A/B fader. In Tour Editor, choose TOASTER on the outgoing cue, try Moves → Page peel and drag the playhead through the exit. Undo restores the previous transition.
@@ -122,7 +122,7 @@
 - In Chant, drag across the waterfall to change the vowel, or up and down to transpose. A moving control no longer shifts the starting point of your next edit.
 - The gallery now has 534 scenes. Bookmarks for the 50 retired scenes open their replacements. Edited copies keep their settings. Favorites and ratings stay with the original scene. All 92 tours keep their 667 cues.
 - In ALT4R, choose Monolith for a plain black slab. In WRLDS.WRL, open Materials to pick a shape and finish for each model.
-- Open Apps → ACHIEV~1.EXE → Playtest for 35 new challenges. Filter by To do, try one with a friend and keep a local report. PELT is now called MOSS.
+- Achievements gained 35 challenges for trying out the simulator. PELT is now called MOSS.
 - Switch on Hard floor and raise Hydraulic erosion to see fast water pick up sediment and slow water deposit it. Turn up Floating debris to follow wooden crates through the current.
 - Dive beneath the falls to see sun shafts bend at the moving surface. Above water, rain rings drift with the pool, wet rocks dry in the wind and the mist bow moves with gusts.
 - In Performance → Graphics, set Water ray tracing to Auto. Reflections can drop in resolution as the GPU gets busy and recover when it has time to spare. On supported devices, the Performance monitor shows how long each water and lighting pass takes.
