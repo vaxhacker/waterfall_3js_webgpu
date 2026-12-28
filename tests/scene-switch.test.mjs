@@ -649,3 +649,29 @@ test('an older GPU completion cannot dismiss a newer scene preview', async () =>
   assert.equal(lab.loadingView, undefined)
   assert.deepEqual(closed, [true])
 })
+
+test('choosing a different material before the first full frame waits for its own pipelines', async () => {
+  const scene = m.preset(0)
+  const calls = []
+  let finish
+  const compiling = new Promise(resolve => { finish = resolve })
+  const renderer = {
+    matches: () => true,
+    prefetch: (s, mode) => {
+      calls.push([s, mode])
+      return compiling
+    },
+  }
+  const lab = Object.assign(Object.create(m.Lab.prototype), {
+    ready: false, stage: { renderer, single: true },
+    budget: { render: s => s }, audio: { prepareField() {} }, resetProbe() {},
+    loadingView: { close: () => calls.push('retired') },
+    showLoadingView: (s, opening) => calls.push([s, opening]),
+  })
+  lab.prepareSwitch(scene, true)
+  assert.deepEqual(calls, ['retired', [scene, 'cut'], [scene, true]])
+  assert.equal(lab.waitingForScene(), true)
+  finish()
+  await compiling
+  assert.equal(lab.waitingForScene(), false)
+})

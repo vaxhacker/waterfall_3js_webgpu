@@ -222,7 +222,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
   private waiting = false
   private loadingView = false
   private get blockingWait() {
-    return this.waiting && (!this.lab.ready || this.photo.busy || this.score.busy)
+    return this.waiting && ((!this.lab.ready && !this.loadingView) || this.photo.busy || this.score.busy)
   }
   private get index() {
     return this.lab.index

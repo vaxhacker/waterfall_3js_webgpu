@@ -868,7 +868,8 @@ export class Lab {
     // A phone or tablet keeps one step after another, to stay within its memory.
     const early = generation || this.pacer.software || this.handheld ? undefined : await takePipelines()
     if (!current()) return
-    const initial = this.budget.render(this.settings)
+    const openingSelection = this.settings
+    const initial = this.budget.render(openingSelection)
     this.showLoadingView(initial, true)
     const overlap = this.pacer.software || this.handheld ? undefined : Renderer.overlap(device, format, early, initial)
     const [maps, opening, createRenderer] = await Promise.all([
@@ -919,7 +920,12 @@ export class Lab {
     // The plain passes are there. A land with its own would compile them in its first frame.
     await landscapes.shaders(this.settings)
     if (!current()) return
-    this.waitingForScene = this.otherDeck()
+    // The user can select a different water material while create() is
+    // compiling the original one. Give that selection the normal async cut
+    // path before the first draw, without restarting the visible preview.
+    this.waitingForScene = openingSelection !== this.settings && !this.compact && !this.pacer.software
+      ? this.sceneWait(renderer, this.settings, true)
+      : this.otherDeck()
     progress(6, 'Rendering the first frame')
     this.invalidate()
     this.before = this.report = performance.now()
@@ -1229,7 +1235,7 @@ export class Lab {
     this.waitingForScene = undefined
     // What was being dragged comes as a whole too, and nothing on the way there.
     if (this.following) this.following = { edited: this.following.edited, shown: this.following.shown, cut: true }
-    if (!this.ready || !renderer) {
+    if (!renderer || (!this.ready && !retarget)) {
       // Next and the gallery already work while the first renderer warms.
       // Share its scan download and keep only the most recent selection.
       if (retarget) {
@@ -1244,6 +1250,10 @@ export class Lab {
     }
     // Decode alongside the landscape. Sound never holds the first frame.
     if (cut) this.audio.prepareField(settings)
+    this.waitingForScene = this.sceneWait(renderer, settings, cut)
+    if (this.waitingForScene && cut && this.stage.single) this.showLoadingView(settings, retarget)
+  }
+  private sceneWait(renderer: Renderer, settings: Settings, cut: boolean) {
     const landscape = renderer.matches(settings) ? undefined : landscapes.request(settings)
     // Drawing a new effect compiles it on the thread that presents the page,
     // and everything stops. Compile it in the background and keep the last
@@ -1254,10 +1264,7 @@ export class Lab {
     const compiled = () => { compiling = false }
     void effects?.then(compiled, compiled)
     const other = this.otherDeck()
-    if (landscape || effects || other?.()) {
-      this.waitingForScene = () => !!landscape?.() || !!other?.() || compiling
-      if (cut && this.stage.single) this.showLoadingView(settings, false)
-    }
+    if (landscape || effects || other?.()) return () => !!landscape?.() || !!other?.() || compiling
   }
   /** Whether a mix still waits for the deck behind the near one. The worker
    * builds one land at a time, so ask only once the near one is there. */
