@@ -9,6 +9,7 @@ const { outputFiles } = await build({
       export { sidechainBankReady } from './src/ui/events'
       export { InputHistory } from './src/ui/input-history'
       export { editRoute, setConnection, sidechainConnection } from './src/sim/routing'
+      export { routeUnits, routeDestination } from './src/sim/route-units'
       export * from './src/sim/sidechain-presets'
       export { InputCheck } from './src/sim/input-detector'
       export * from './src/sim/music-motion'
@@ -40,7 +41,7 @@ const { outputFiles } = await build({
   format: 'esm',
 })
 const {
-  InputHistory, sidechainBankReady, editRoute, setConnection, sidechainConnection,
+  InputHistory, sidechainBankReady, editRoute, setConnection, sidechainConnection, routeDestination, routeUnits,
   CameraRig,
   logarithmicDial,
   predict, newConnection, projectRoute, signalName,
@@ -1198,6 +1199,56 @@ test('SC history coalesces a gesture, tolerates a copied range and restores only
   const undo = { ...live, ...history.restore(live, false) }
   assert.deepEqual(undo, { ...base, routes: { flow: 3 } })
   assert.deepEqual({ ...undo, ...history.restore(undo, true) }, live)
+})
+
+test('route units distinguish full-scale levels, gain and normalized sources before connecting', () => {
+  const key = 'audioEqAGain'
+  const range = { min: -12, max: -3, scale: 1, curve: 1 }
+  const base = { ...defaults, routes: { flow: 1 }, chainLanes: {}, routeAmounts: {}, routeRanges: {} }
+  const before = structuredClone({ routes: base.routes, ranges: base.routeRanges })
+  assert.deepEqual(routeDestination(key), { unit: 'dB', min: -24, max: 24, step: .01 })
+  assert.deepEqual(routeUnits(key, 1), { source: 'bipolar', unit: 'dB' })
+  assert.deepEqual(routeUnits('audioLimiterCeiling', 16), { source: 'envelope', unit: 'dBFS' })
+  for (const bit of [1, 2, 4, 8, 16]) {
+    const units = routeUnits(key, bit)
+    const edit = { key, bit, amount: 1, range }
+    const patch = editRoute(base, { ...edit, units })
+    // Old scene files identify the same mapping by key and bit alone.
+    assert.deepEqual(patch, editRoute(base, edit))
+    assert.deepEqual(patch.routeRanges[key][bit], range)
+    assert.notEqual(patch.routeRanges[key][bit], range)
+    const changed = { ...base, ...patch }
+    const off = { ...changed, ...setConnection(changed, key, bit, false) }
+    assert.deepEqual(setConnection(off, key, bit, true, units).routes, patch.routes)
+    for (const wrong of [
+      { ...units, unit: 'dBFS' }, { ...units, unit: 'LUFS' }, { ...units, unit: 'dBTP' },
+      { ...units, unit: 'Hz' }, { ...units, source: 'dB' }, { ...units, source: 'dBFS' },
+      routeUnits(key, bit === 16 ? 1 : 16), null, {},
+    ]) {
+      assert.throws(() => editRoute(base, { ...edit, units: wrong }), /Incompatible route units/)
+      assert.throws(() => setConnection(off, key, bit, true, wrong), /Incompatible route units/)
+    }
+    const stale = { ...off, routeRanges: { [key]: { [bit]: { ...range, max: 25 } } } }
+    assert.throws(() => setConnection(stale, key, bit, true, units), /Invalid mapping range/)
+    assert.throws(() => editRoute(stale, { key, bit, amount: .5 }), /Invalid mapping range/)
+    assert.deepEqual(editRoute(stale, { ...edit, units }), patch)
+  }
+  assert.deepEqual({ routes: base.routes, ranges: base.routeRanges }, before)
+})
+
+test('every strip uses the same level or gain reference as its master device', () => {
+  for (const [suffix, unit] of [
+    ['GlueThreshold', 'dBFS'], ['GateThreshold', 'dBFS'], ['WarmCeiling', 'dBFS'], ['PeakCeiling', 'dBFS'],
+    ['RipThreshold', 'dBFS'], ['RipCeiling', 'dBFS'], ['Tow1Threshold', 'dBFS'], ['GlueMakeup', 'dB'],
+    ['GlueKnee', 'dB'], ['GateFloor', 'dB'], ['WarmOutput', 'dB'], ['EqAGain', 'dB'],
+  ]) {
+    const keys = Object.keys(controls).filter(key => key.startsWith('audio') && key.endsWith(suffix))
+    assert.ok(keys.length, suffix)
+    for (const key of keys) assert.equal(routeDestination(key).unit, unit, key)
+  }
+  assert.equal(routeDestination('chainGate').unit, 'dBFS')
+  assert.equal(routeDestination('chainThreshold').unit, 'dBFS')
+  assert.equal(routeDestination('chainHysteresis').unit, 'dB')
 })
 
 test('every LFO and SC switch preserves its siblings across all 32 starting masks', () => {

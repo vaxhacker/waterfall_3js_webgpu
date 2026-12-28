@@ -25,7 +25,7 @@
   "audioTrailWidth": {"default": 120, "label": "Width", "min": 0, "max": 200, "step": 1, "unit": "%", "help": "Set the width of the repeats."},
   "audioTrailMix": {"default": 32, "label": "Mix", "min": 0, "max": 100, "step": 1, "unit": "%", "help": "Blend stereo repeats into the input."},
   "audioTrailBypass": {"default": 0, "label": "Bypass", "min": 0, "max": 1, "step": 1, "unit": "", "help": "Pass the original sound and retain settings."},
-  "audioPeakCeiling": {"default": -6, "label": "Ceiling", "min": -36, "max": 0, "step": 1, "unit": "dB", "help": "Maximum sample level for this insert."},
+  "audioPeakCeiling": {"default": -6, "label": "Ceiling", "min": -36, "max": 0, "step": 1, "unit": "dBFS", "help": "Maximum sample level for this insert."},
   "audioPeakRelease": {"default": 110, "label": "Release", "min": 10, "max": 900, "step": 1, "unit": "ms", "help": "Recover after a peak."},
   "audioPeakBypass": {"default": 0, "label": "Bypass", "min": 0, "max": 1, "step": 1, "unit": "", "help": "Pass the original sound and retain settings."},
   "audioDottedFeedback": {"default": 38, "label": "Feedback", "min": 0, "max": 85, "step": 1, "unit": "%", "help": "Feed the filtered repeat back to the input."},

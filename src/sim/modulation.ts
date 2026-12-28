@@ -1,3 +1,4 @@
+import { checkRouteUnits, type RouteUnits } from './route-units'
 import { applyPattern, position, retimePattern, valueAt } from './px24'
 import { carryMix, mixTimed, sampleMix } from './signal-mix'
 import { playOctopus } from './octopus'
@@ -96,6 +97,7 @@ export function waveform(shape: Settings['shapeA'], id: Channel, phase: number, 
 }
 
 export type MappingEdit = {
+  units?: RouteUnits
   key: Parameter
   bit: number
   amount: number
@@ -139,7 +141,8 @@ export const fittingScale = (depth: number) => Math.min(100, 100 / (Math.abs(dep
 
 export type Wiring = Pick<Settings, 'routes' | 'routeAmounts' | 'routeRanges' | 'chainLanes'>
 /** Edit a mapping without sharing a nested object with the original preset. */
-export function editMapping(base: Wiring, { key, bit, amount, range, lane }: MappingEdit) {
+export function editMapping(base: Wiring, { key, bit, amount, range, lane, units }: MappingEdit) {
+  checkRouteUnits(key, bit, units)
   if (bit === 16 && isPictureLane(lane ?? base.chainLanes[key] ?? 0) && !pictureTarget(key))
     throw Error('Choose a visual control, water sound or effect for a color source.')
   const routes = { ...base.routes, [key]: (base.routes[key] ?? 0) | bit }

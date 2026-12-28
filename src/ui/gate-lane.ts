@@ -9,7 +9,7 @@ import style from './styles/gate-lane.css'
 
 const [, lowest, highest] = gate.controls.audioGateThreshold
 const count = 320, column = 3, boardWidth = 58, edge = 12
-/** Height of a level in dB, from the top. */
+/** Height of a level in dBFS, from the top. */
 const heightOf = (db: number, h: number) => edge + (highest - db) / (highest - lowest) * (h - 2 * edge)
 
 export class GateLane extends InsertPad {
@@ -139,7 +139,7 @@ export class GateLane extends InsertPad {
   protected override render() {
     const db = this.settings[this.field]
     return html`<canvas tabindex="0" role="slider" aria-orientation="vertical" aria-label=${this.label}
-        aria-valuemin=${lowest} aria-valuemax=${highest} aria-valuenow=${db} aria-valuetext=${`${db} dB`}
+        aria-valuemin=${lowest} aria-valuemax=${highest} aria-valuenow=${db} aria-valuetext=${`${db} dBFS`}
         aria-description=${this.help} data-tip=${this.help}
         @pointerdown=${this.start} @pointermove=${this.move} @pointerup=${this.stop}
         @pointercancel=${this.stop} @lostpointercapture=${this.stop} @keydown=${inputDispatcher.focused(this.key)}></canvas>

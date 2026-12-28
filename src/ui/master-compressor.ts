@@ -63,7 +63,7 @@ class GlueGauge extends LitElement {
       : meter.state === 'loading' ? 'Starting'
       : meter.state === 'unavailable' ? 'AudioWorklet unavailable · dry'
       : meter.state === 'waiting' ? 'Waiting for input · dry'
-      : `Key ${input} dB · Match +${meter.match.toFixed(1)} dB`
+      : `Key ${input} dBFS · Match +${meter.match.toFixed(1)} dB`
     return html`<svg viewBox="0 0 236 92" role="meter" aria-label=${trackName(this.track)+' gain reduction'}
       aria-valuemin="0" aria-valuemax="36" aria-valuenow=${db} aria-valuetext=${db + ' dB'}
       data-tip="Gain reduction before makeup and dry blend. Small changes move the needle farther.">
