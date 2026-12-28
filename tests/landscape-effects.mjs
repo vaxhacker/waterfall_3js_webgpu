@@ -5,18 +5,20 @@ export async function checkLandscapeEffects(page) {
     const { defaults, updateWindowStyle } = window.model
     const face = document.createElement('sound-mixer')
     face.style.cssText = 'width:860px;height:800px'
-    face.preview = true
     face.scene = {}
     face.pins = []
     const original = { ...defaults, audioRoar: 60, audioLevel: 27, audioTempo: 90, effectChains: { Master: ['Glue'] } }
     updateWindowStyle(face.style, original)
     face.settings = face.base = original
     const edits = []
-    face.addEventListener('tune', event => {
+    // The enclosing editor applies the change after Mixer captures the previous values.
+    const shell = document.createElement('div')
+    shell.addEventListener('tune', event => {
       edits.push(event.detail)
       face.settings = face.base = { ...face.settings, ...event.detail }
     })
-    document.body.append(face)
+    shell.append(face)
+    document.body.append(shell)
     try {
       await face.updateComplete
       const picker = face.shadowRoot.querySelector('header preset-picker')
@@ -33,7 +35,7 @@ export async function checkLandscapeEffects(page) {
         const s = face.base
         const label = select.value
         const [track] = Object.keys(s.effectChains).filter(key => key !== 'Master')
-        const undo = [...face.shadowRoot.querySelectorAll('header button')].find(b => b.innerText.trim() === 'Undo change')
+        const undo = [...face.shadowRoot.querySelectorAll('header button')].find(b => b.textContent.trim() === 'Undo change')
         if (!undo) throw Error('Missing Mixer undo for ' + option.value)
         undo.click()
         await face.updateComplete
@@ -45,7 +47,7 @@ export async function checkLandscapeEffects(page) {
         })
       }
       return { edits: edits.length, checks }
-    } finally { face.remove() }
+    } finally { shell.remove() }
   })
   assert.equal(report.edits, 16, 'one edit and one undo per program')
   assert.equal(new Set(report.checks.map(c => c.track)).size, 8)
