@@ -1,4 +1,5 @@
 import { assignable } from '../sim/modulation'
+import { routeUnits } from '../sim/route-units'
 import { editRoute } from '../sim/routing'
 import { isMacro, macroKeys } from '../sim/macro-dials'
 import { macros } from '../sim/macros'
@@ -66,10 +67,15 @@ function automate(host: AgentHost, args: Record<string, unknown>) {
   const strength = id ? next[`depth${id}`] : lane && lane > 3 ? next.sceneDepth : next.chainDepth
   const down = from > to !== strength < 0
   const bit = id ? bitOf(id) : chainBit
+  const units = routeUnits(key, bit)
+  if (args.unit !== undefined) {
+    if (typeof args.unit !== 'string') throw Error('unit must be a string.')
+    units.unit = args.unit
+  }
   host.change({
     ...wave,
     ...editRoute({ ...next, ...without(settings, id && !shared.length ? [key, ...dialsOf(id)] : [key]) }, {
-      key, bit, amount: down ? -1 : 1,
+      key, bit, units, amount: down ? -1 : 1,
       // The source may be turned down. Stretch it, so that it reaches both ends.
       range: { min: Math.min(from, to), max: Math.max(from, to), scale: Math.min(100, 100 / (Math.abs(strength) || 100)), curve: 1 },
       ...(lane === undefined ? {} : { lane }),
@@ -93,6 +99,7 @@ export const automationTools: readonly AgentTool[] = [
     description: 'Move a numeric setting between two values with an LFO, scene sensor or audio input. Picture sources light, chroma, warmth, change and hue can control visuals, water sounds and effects only. Omitting source selects a free LFO. This replaces all automation on this setting. Undo restores it.',
     inputSchema: object({
       key: { type: 'string', description: 'A key from find_settings, for example “flow”.' },
+      unit: { type: 'string', description: 'Expected unit of both endpoints from find_settings. Use dB for gain and dBFS for digital levels. A mismatch rejects the edit.' },
       from: { type: 'number', description: 'The value at the low point of the wave, or when the source is quiet.' },
       to: { type: 'number', description: 'The value at the high point of the wave, or when the source is loudest. It can be below from.' },
       source: { type: 'string', enum: sources, description: 'A to D are LFOs. crest to pigment follow the scene. music to treble use audio input. water_* uses the selected Water input.' },

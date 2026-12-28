@@ -21,7 +21,7 @@ export const glue = defineDials({
     'Mix the compressed stereo bus with the original. Zero bypasses all glue processing, including makeup.'],
   audioGlueSource: [0, 'Glue detector', 0, detectorLanes.length - 1, 1, '',
     'Self listens to the stereo bus. Input bands and scene sensors use their own envelopes before depth. A missing source bypasses glue.'],
-  audioGlueThreshold: [-26, 'Glue threshold', -72, 0, 0.1, 'dB',
+  audioGlueThreshold: [-26, 'Glue threshold', -72, 0, 0.1, 'dBFS',
     'Turn down the threshold to compress quieter material. Watch gain reduction while adjusting.'],
   audioGlueRatio: [2, 'Glue ratio', 1, 20, 0.1, ':1',
     'Clean at 2 to 1 adds 1 dB for every 2 dB above the knee until the limit. Vari-Mu approaches the chosen ratio gradually.'],

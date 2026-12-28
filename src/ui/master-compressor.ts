@@ -53,7 +53,7 @@ class GlueGauge extends LitElement {
       : meter.state === 'loading' ? 'Starting'
       : meter.state === 'unavailable' ? 'AudioWorklet unavailable · dry'
       : meter.state === 'waiting' ? 'Waiting for input · dry'
-      : `Key ${input} dB · Match +${meter.match.toFixed(1)} dB`
+      : `Key ${input} dBFS · Match +${meter.match.toFixed(1)} dB`
     return html`<needle-gauge .scale=${scale} .value=${gr} .label=${trackName(this.track) + ' gain reduction'}
       .text=${db + ' dB'} caption="REDUCTION" detail="dB"
       data-tip="Gain reduction before makeup and dry blend. Small changes move the needle farther."></needle-gauge>

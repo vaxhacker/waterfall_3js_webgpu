@@ -1,3 +1,4 @@
+import { amplitudeDb, dbAmplitude } from '../audio/decibels'
 import { inputDispatcher } from '../controls/input-dispatcher'
 import { html, type PropertyValues } from 'lit'
 import { gate } from '../sim/gate-design'
@@ -13,7 +14,7 @@ const count = 320, column = 3, edge = 12
 const gainMarks = [0, -10, -20, -30, -40, -50, -60, -70, -80]
 const phosphor = '#a3ffcc'
 const amber = '#ffcc72'
-/** Height of a level in dB, from the top. */
+/** Height of a level in dBFS, from the top. */
 const heightOf = (db: number, h: number) => edge + (highest - db) / (highest - lowest) * (h - 2 * edge)
 
 export class GateLane extends InsertPad {
@@ -70,13 +71,13 @@ export class GateLane extends InsertPad {
       this.next = (this.next + 1) % count
       if (this.filled < count) this.filled++
     }
-    if (values) this.lift += (10 ** (values[1]! / 40) - this.lift) * .6
+    if (values) this.lift += (dbAmplitude(values[1]! / 2) - this.lift) * .6
     else this.lift = 1
     this.tell(values ? values[2]! > 0 : undefined)
 
     const s = this.shown, k = this.keys, threshold = s[this.field]
     // Keep the original lift response and undo its compression for the dB scale.
-    this.gauge.value = tenth(Math.max(lowest, 40 * Math.log10(this.lift)))
+    this.gauge.value = tenth(Math.max(lowest, 2 * amplitudeDb(this.lift)))
     this.gauge.marker = s[k.audioGateFloor]
     this.gauge.label = values ? 'Gate gain' : 'Gate gain preview'
     const edgeX = 34, lane = w - 10, span = lane - edgeX
@@ -118,7 +119,7 @@ export class GateLane extends InsertPad {
         const gain = ms < 0 ? base : ms < attack + hold
           ? 1 - (1 - base) * Math.exp(-3 * ms / attack)
           : base + (peak - base) * Math.exp(-3 * (ms - attack - hold) / release)
-        c.lineTo(edgeX + i, heightOf(20 * Math.log10(Math.max(.0001, gain)), h))
+        c.lineTo(edgeX + i, heightOf(amplitudeDb(Math.max(.0001, gain)), h))
       }
       this.trace(c)
       const wash = c.createLinearGradient(0, edge, 0, h - edge)
@@ -133,7 +134,7 @@ export class GateLane extends InsertPad {
       // The break in the envelope marks the start of release. It still
       // lines up when an extreme Hold leaves only a few pixels of decay.
       const x = edgeX + span * (.06 + .92 * (attack + hold) / duration)
-      const top = heightOf(20 * Math.log10(peak), h)
+      const top = heightOf(amplitudeDb(peak), h)
       c.fillStyle = '#96fac467'
       for (let i = top; i < h - edge; i += 5) c.fillRect(Math.round(x), i, 1, 2)
       c.fillStyle = '#09241e'
@@ -147,7 +148,7 @@ export class GateLane extends InsertPad {
     c.restore()
     this.cursor(c, edgeX, span, y, shut, threshold)
     this.readout(values
-      ? 'Detector ' + values[0]!.toFixed(1) + ' dB   /   Gain ' + values[1]!.toFixed(1) + ' dB'
+      ? 'Detector ' + values[0]!.toFixed(1) + ' dBFS   /   Gain ' + values[1]!.toFixed(1) + ' dB'
       : w >= 520 ? 'Gain preview   /   Attack ' + tenth(s[k.audioGateAttack]) + ' ms   ·   Hold ' + Math.round(s[k.audioGateHold]) +
         ' ms   ·   Release ' + Math.round(s[k.audioGateRelease]) + ' ms'
       : 'Gain preview   /   Attack · Hold · Release')
@@ -207,7 +208,7 @@ export class GateLane extends InsertPad {
     c.fillStyle = '#ffda93'
     c.textAlign = 'center'
     c.font = 'bold 12px ui-monospace, monospace'
-    c.fillText(threshold.toFixed(1) + ' dB', mid, y + .5)
+    c.fillText(threshold.toFixed(1) + ' dBFS', mid, y + .5, 62)
     for (const sign of [-1, 1]) {
       c.fillRect(mid + sign * 33, y - 4, 1, 8)
       c.fillRect(mid + sign * 36, y - 3, 1, 6)
@@ -233,7 +234,7 @@ export class GateLane extends InsertPad {
   protected override render() {
     const db = this.settings[this.field]
     return html`<canvas tabindex="0" role="slider" aria-orientation="vertical" aria-label=${this.label}
-        aria-valuemin=${lowest} aria-valuemax=${highest} aria-valuenow=${db} aria-valuetext=${`${db} dB`}
+        aria-valuemin=${lowest} aria-valuemax=${highest} aria-valuenow=${db} aria-valuetext=${`${db} dBFS`}
         aria-description=${this.help} data-tip=${this.help}
         @pointerdown=${this.start} @pointermove=${this.move} @pointerup=${this.stop}
         @pointercancel=${this.stop} @lostpointercapture=${this.stop} @keydown=${inputDispatcher.focused(this.key)}></canvas>

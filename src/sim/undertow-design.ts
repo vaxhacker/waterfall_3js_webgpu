@@ -5,7 +5,7 @@ export type TowBand = typeof towBands[number]
 const shapes = ['Clean', 'Velvet', 'Hard clip', 'Arc', 'Fold', 'Sine', 'Crush', 'Diode', 'Pinch', 'Steps', 'Fracture', 'Reed']
 const families = ['Original', 'Odd', 'Even']
 const band = defineDials({
-  Threshold: [-48, 'Threshold', -80, 0, .1, 'dB', 'Listen to the full input before splitting it. Feedback cannot open the gate.'],
+  Threshold: [-48, 'Threshold', -80, 0, .1, 'dBFS', 'Listen to the full input before splitting it. Feedback cannot open the gate.'],
   Attack: [3, 'Attack', .1, 200, .1, 'ms', 'Fade in as the input crosses the threshold.'],
   Release: [110, 'Release', 2, 1500, 1, 'ms', 'Let sound through this long after the detector falls.'],
   Depth: [0, 'Amount', 0, 100, .1, '%', 'Set how far the gate closes. Zero disables gating.'],

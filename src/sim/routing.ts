@@ -1,3 +1,4 @@
+import { checkRouteUnits, routeDestination, type RouteUnits } from './route-units'
 import { assignable } from './destinations'
 import { editMapping, type MappingEdit, type Wiring } from './modulation'
 import { firstSceneLane, isPictureLane, pictureTarget, scoreSource, sensorIndex } from './scene-signals'
@@ -24,7 +25,7 @@ export function checkLane(key: string, lane: number) {
 }
 
 export function checkRange(key: Parameter, bit: number, range: Record<string, unknown>) {
-  const [, low, high] = controls[key]
+  const { min: low, max: high } = routeDestination(key)
   const { min, max, scale, curve, sourceMin, sourceMax } = range
   const custom = Object.hasOwn(range, 'sourceMin') || Object.hasOwn(range, 'sourceMax')
   if (custom && (bit !== 16 || typeof sourceMin !== 'number' || typeof sourceMax !== 'number' ||
@@ -37,8 +38,14 @@ export function checkRange(key: Parameter, bit: number, range: Record<string, un
     throw Error('Invalid mapping range')
 }
 
-export function setConnection(base: Wiring, key: Parameter, bit: number, active: boolean) {
+export function setConnection(base: Wiring, key: Parameter, bit: number, active: boolean, units?: RouteUnits) {
   checkRoute(key, bit)
+  if (active) {
+    checkRouteUnits(key, bit, units)
+    if (bit === 16) checkLane(key, base.chainLanes[key] ?? 0)
+    const range = base.routeRanges[key]?.[bit]
+    if (range !== undefined) checkRange(key, bit, range)
+  }
   const routes = { ...base.routes }
   const mask = routes[key] ?? 0
   const result = active ? mask | bit : mask & ~bit
@@ -53,6 +60,7 @@ export function editRoute(base: Wiring, edit: MappingEdit) {
   checkRoute(key, bit)
   if (!Number.isFinite(amount) || Math.abs(amount) > 1) throw Error('Invalid route amount')
   if (bit === 16) checkLane(key, lane ?? base.chainLanes[key] ?? 0)
-  if (range !== undefined && range !== null) checkRange(key, bit, range)
+  const retained = range === undefined ? base.routeRanges[key]?.[bit] : range
+  if (retained !== undefined && retained !== null) checkRange(key, bit, retained)
   return editMapping(base, range ? { ...edit, range: { ...range } } : edit)
 }
