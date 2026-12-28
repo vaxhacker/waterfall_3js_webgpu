@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { build } from 'esbuild'
+import { transferEQ } from '../build/sdk-eq.mjs'
 import { launchChrome } from './launch-chrome.mjs'
 import { checkInstalledEQ } from './sdk-audio-browser.mjs'
 
@@ -105,7 +106,142 @@ async function notes(page, mobile) {
   assert.deepEqual(errors, [])
 }
 
-export async function checkBrowser(installedSource) {
+// A single impulse, at a different frame and ear on each track. No device.
+function clip(channel, frame, length) {
+  const buffer = Buffer.alloc(44 + 4 * length)
+  buffer.write('RIFF')
+  buffer.writeUInt32LE(buffer.length - 8, 4)
+  buffer.write('WAVEfmt ', 8)
+  buffer.writeUInt32LE(16, 16)
+  buffer.writeUInt16LE(1, 20)
+  buffer.writeUInt16LE(2, 22)
+  buffer.writeUInt32LE(48000, 24)
+  buffer.writeUInt32LE(192000, 28)
+  buffer.writeUInt16LE(4, 32)
+  buffer.writeUInt16LE(16, 34)
+  buffer.write('data', 36)
+  buffer.writeUInt32LE(buffer.length - 44, 40)
+  buffer.writeInt16LE(16000, 44 + 4 * frame + 2 * channel)
+  return { name: 'Impulse-' + channel + '.wav', mimeType: 'audio/wav', buffer }
+}
+
+async function mixer(page, mobile, work) {
+  const errors = []
+  page.on('pageerror', e => errors.push(e.message))
+  await page.goto(pathToFileURL(resolve('.cache/sdk/mixer.html')).href)
+  const left = page.locator('[data-track="0"]')
+  const right = page.locator('[data-track="1"]')
+  const curve = track => track.locator('.response').getAttribute('d')
+  const save = async button => {
+    const saving = page.waitForEvent('download')
+    await button.click()
+    return (await saving).path()
+  }
+  assert.ok(await page.locator('#play').isDisabled())
+  assert.ok(await page.locator('#export').isDisabled())
+  const initial = await curve(right)
+  assert.ok(initial.startsWith('M4.00,'))
+  await left.locator('select').selectOption({ label: 'Wide banks' })
+  const preset = await curve(left)
+  await left.getByLabel('Track 1 Trim').fill('-6')
+  const edited = await curve(left)
+  assert.notEqual(edited, preset)
+  await left.locator('.undo').click()
+  assert.equal(await curve(left), preset)
+  await left.locator('.redo').click()
+  assert.equal(await curve(left), edited)
+  assert.equal(await curve(right), initial)
+  assert.ok(await right.locator('.undo').isDisabled())
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+  if (process.env.SDK_PICTURES) {
+    const file = mobile ? 'mixer-phone.png' : 'mixer-desktop.png'
+    await page.screenshot({ path: resolve(process.env.SDK_PICTURES, file), fullPage: true })
+  }
+  const setup = await save(left.locator('.save'))
+  const parsed = JSON.parse(await readFile(setup, 'utf8'))
+  assert.equal(Object.keys(parsed.values).length, 89)
+  assert.equal(parsed.values.audioEqTrim, -6)
+  await right.locator('.setup').setInputFiles(setup)
+  await right.getByText('EQ loaded').waitFor()
+  assert.equal(await curve(right), edited)
+  await right.locator('.setup').setInputFiles({ name: 'bad.json', mimeType: 'application/json', buffer: Buffer.from('{}') })
+  await right.getByText(/Invalid EQ/).waitFor()
+  assert.equal(await curve(right), edited)
+  await right.locator('.undo').click()
+  assert.equal(await curve(right), initial)
+  for (const [channel, track] of [left, right].entries()) {
+    await track.locator('select').selectOption({ label: 'Flat' })
+    const file = clip(channel, channel ? 1024 : 256, channel ? 4096 : 2048)
+    await track.locator('.audio').setInputFiles(file)
+    await track.getByText(/Impulse-/).waitFor()
+  }
+  await left.locator('.level input').fill('50')
+  assert.ok(await page.locator('#play').isEnabled())
+  async function render() {
+    const result = await readFile(await save(page.locator('#export')))
+    assert.equal(result.toString('ascii', 0, 4), 'RIFF')
+    assert.equal(result.readUInt32LE(24), 48000)
+    assert.equal(result.length, 44 + 4096 * 4)
+    return [result.readInt16LE(44 + 256 * 4), result.readInt16LE(46 + 1024 * 4)]
+  }
+  assert.deepEqual(await render(), [8000, 6400])
+  const mute = right.locator('[data-setting="mute"]')
+  if (mobile) await mute.tap()
+  else await mute.click()
+  assert.deepEqual(await render(), [8000, 0])
+  await left.getByLabel('Track 1 Trim').fill('-6')
+  // WAV decoding, float processing and PCM rounding can differ by one 16-bit step.
+  const [trimmed, silent] = await render()
+  assert.ok(Math.abs(trimmed - 8000 * 10 ** (-6 / 20)) <= 1, 'Incorrect -6 dB trim')
+  assert.equal(silent, 0)
+  await left.locator('[data-setting="bypass"]').click()
+  assert.deepEqual(await render(), [8000, 0])
+
+  // Exercise the Play and Stop handlers using a controllable offline clock.
+  // The browser never opens a speaker route, even when the test fails.
+  await page.evaluate(() => {
+    window.AudioContext = class extends OfflineAudioContext {
+      constructor({ sampleRate }) {
+        super(2, 8192, sampleRate)
+        window.playback = this
+      }
+      async resume() {}
+      async close() {}
+    }
+  })
+  await page.locator('#play').click()
+  assert.ok(await page.locator('#stop').isEnabled())
+  await page.locator('#stop').click()
+  assert.ok(await page.locator('#play').isEnabled())
+  await mute.click()
+  await page.locator('#play').click()
+  const peaks = await page.evaluate(async () => {
+    const mix = await window.playback.startRendering()
+    return [0, 1].map(channel => mix.getChannelData(channel).findIndex(sample => Math.abs(sample) > 0.01))
+  })
+  assert.deepEqual(peaks, [2400 + 256, 2400 + 1024])
+  await page.getByText('Ready', { exact: true }).waitFor()
+  assert.ok(await page.locator('#play').isEnabled())
+
+  // Transfer a real studio strip through the installed app and back to Master.
+  const scene = 'tests/fixtures/mix-v1.json'
+  const setupPath = resolve(work, 'falls-' + mobile + '.json')
+  const resultPath = resolve(work, 'edited-' + mobile + '.json')
+  const masterPath = resolve(work, 'master-' + mobile + '.json')
+  await transferEQ(['export', scene, 'Falls', setupPath])
+  await left.locator('.setup').setInputFiles(setupPath)
+  await left.getByText('EQ loaded').waitFor()
+  await left.getByLabel('Track 1 Trim').fill('-7.5')
+  const saved = await save(left.locator('.save'))
+  await transferEQ(['apply', scene, 'Master', saved, resultPath])
+  await transferEQ(['export', resultPath, 'Master', masterPath])
+  const original = JSON.parse(await readFile(setupPath, 'utf8'))
+  const master = JSON.parse(await readFile(masterPath, 'utf8'))
+  assert.deepEqual(master.values, { ...original.values, audioEqTrim: -7.5 })
+  assert.deepEqual(errors, [])
+}
+
+export async function checkBrowser(installedSource, work) {
   const reference = await build({
     entryPoints: ['src/sim/equalizer.ts'], bundle: true, write: false, format: 'esm',
   })
@@ -123,6 +259,8 @@ export async function checkBrowser(installedSource) {
       console.log('Passed installed controls on', mobile ? 'phone' : 'desktop')
       await notes(page, mobile)
       console.log('Passed installed history on', mobile ? 'phone' : 'desktop')
+      await mixer(page, mobile, work)
+      console.log('Passed EQ exchange and WAV export on', mobile ? 'phone' : 'desktop')
       await page.close()
     }
     const page = await browser.newPage({ offline: true })

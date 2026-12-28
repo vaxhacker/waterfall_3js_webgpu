@@ -75,13 +75,14 @@ const curve = eqCurve('audio', values, [100, 1000, 5000])
 if (!curve.every(n => Math.abs(n + 4.5) < 1e-6)) throw Error('Unexpected EQ response')
 `
 
-async function consume(folder, example, modules) {
+async function consume(folder, example, modules, helpers = []) {
   const controls = modules.includes('controls')
   await mkdir(folder)
   await install(folder, controls)
   const file = example ? 'main.ts' : 'eq.ts'
   if (example) await copyFile(join('examples', example, 'main.ts'), join(folder, file))
   else await writeFile(join(folder, file), eqCheck)
+  for (const helper of helpers) await copyFile(join('examples', example, helper), join(folder, helper))
   await checkTypes(folder, file, controls)
   const { metafile, outputFiles } = await build({
     absWorkingDir: folder, entryPoints: [file], write: false, bundle: true,
@@ -91,7 +92,7 @@ async function consume(folder, example, modules) {
   const entries = modules.map(id => installed + '/' + id + '.js')
   for (const entry of entries) assert.ok(inputs.includes(entry), entry)
   for (const dep of inputs) {
-    if (dep === file || entries.includes(dep)) continue
+    if (dep === file || helpers.includes(dep) || entries.includes(dep)) continue
     assert.ok(controls && /^node_modules\/(?:lit|lit-html|lit-element|@lit\/reactive-element)\//.test(dep), dep)
   }
   if (example) {
@@ -112,9 +113,10 @@ try {
   await consume(join(work, 'audio'), null, ['audio/eq'])
   await consume(join(work, 'controls'), 'controls', ['controls', 'parameters', 'dom'])
   await consume(join(work, 'notes'), 'notes', ['history', 'dom'])
+  await consume(join(work, 'mixer'), 'mixer', ['audio/eq', 'controls', 'parameters', 'history', 'dom'], ['transport.ts'])
   if (process.argv.includes('--browser')) {
     const { checkBrowser } = await import('./sdk-browser.mjs')
-    await checkBrowser(await text(join(work, 'audio'), installed + '/audio/eq.js'))
+    await checkBrowser(await text(join(work, 'audio'), installed + '/audio/eq.js'), work)
   }
 } finally {
   await rm(work, { recursive: true, force: true })

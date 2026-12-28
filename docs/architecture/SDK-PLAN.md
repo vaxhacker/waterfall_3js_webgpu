@@ -12,16 +12,21 @@ The SDK builds independently of the site.
 | `npm run test:sdk:browser` | Fresh installs, desktop and touch checks in Chrome, and stereo comparisons using offline audio |
 
 The [package guide](../../packages/sdk/README.md) shows how to use the
-controls, parameters, document history and standard EQ. Each example
-imports exclusively from the installed package and declared peers.
+controls, DOM helpers, parameters, document history and standard EQ.
+The build copies the small host apps into separate projects and installs
+the SDK archive. Only UI templates need the additional Lit peer.
 
 - [Gradient Press](../../examples/controls/main.ts) edits CSS gradients with
   six original controls and a host-defined dial bank. Open `controls.html`.
 - [Daybook](../../examples/notes/main.ts) keeps three independent documents
   with local autosave, a revision slider and JSON backups. Open `notes.html`.
+- [Duet](../../examples/mixer/main.ts) combines all five imports. Open
+  `mixer.html`, put one local clip on each track, select an EQ preset and
+  change the trim. Each track has its own undo history, response graph,
+  mute and saved EQ. Export WAV uses the same connections as playback.
 
 Open the generated HTML files directly, including offline.
-The archive is for local testing. The full EQ editor, app host, video
+The archive is for local testing. The full EQ editor, window host, video
 pipeline and scene renderer remain planned work.
 
 ### Move a saved EQ between apps
@@ -237,6 +242,12 @@ Use the test pattern for repeatable comparisons against WaterfallSim.
 Check that a new source never inherits a previous source's feedback frames.
 
 ### Mini DAW
+
+Duet is the first working subset. It starts both clips together, exports
+48 kHz stereo 16-bit PCM through the end of the longer clip and clips
+peaks at full scale. Use the level controls to leave headroom. It holds
+decoded clips in memory and saves individual EQ setups. Use short clips.
+The broader milestone below adds a project format and arrangement controls.
 
 Use two local audio clips, one shared transport, a loop range and two track
 strips. Reuse the EQ, a second insert, meter, gain, pan, mute and solo.
