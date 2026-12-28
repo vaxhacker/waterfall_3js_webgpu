@@ -128,7 +128,9 @@ export class InstantReplay extends LitElement {
     const source = document.createElement('video')
     source.playsInline = source.muted = true
     let callback = 0
+    const feed = lab.recordPicture?.(canvas)
     const stop = () => {
+      feed?.close()
       audio?.stop()
       source.cancelVideoFrameCallback(callback)
       source.pause()
@@ -186,7 +188,7 @@ export class InstantReplay extends LitElement {
       const interrupted = () => {
         if (this.capture?.encoder === encoder && this.armed) this.fail()
       }
-      const stream = canvas.captureStream(replayFps)
+      const stream = (feed?.canvas ?? canvas).captureStream(replayFps)
       source.srcObject = stream
       stream.getVideoTracks()[0]?.addEventListener('ended', interrupted)
       callback = source.requestVideoFrameCallback(frame)

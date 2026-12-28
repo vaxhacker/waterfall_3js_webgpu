@@ -1,3 +1,4 @@
+import { readBank } from '../sim/router-bank'
 import { lipName } from '../sim/lip-plan'
 import { readDeer } from '../sim/placed-deer'
 import { readTrees } from '../sim/placed-trees'
@@ -158,6 +159,7 @@ export function displayValue(key: Field, value: unknown) {
   if (typeof value === 'boolean') return value ? 'on' : 'off'
   if (key === 'diveShafts' && value === -1) return 'Follow caustics'
   if (key === 'diveParticles' && value === -1) return 'Follow bubbles'
+  if (key === 'routerBank') return readBank(value).filter(Boolean).length + ' / 8 stored'
   if (key === 'lipPlan') return lipName(value)
   if (key === 'rocks') return rockCount(value)
   if (key === 'surgePattern') return pushCount(value)

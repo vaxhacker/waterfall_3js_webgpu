@@ -8,6 +8,7 @@ import { nativeGpu } from './native-gpu.mjs'
 export async function checkPicturePixels() {
   const { outputFiles } = await build({
     stdin: { resolveDir: process.cwd(), contents: `
+      export * from './src/gpu/video-bus'
       export * from './src/gpu/picture-passes'
       export * from './src/gpu/light-writer'
       export * from './src/sim/picture-devices'
@@ -25,6 +26,7 @@ export async function checkPicturePixels() {
   Object.assign(globalThis, { GPUTextureUsage: T, GPUBufferUsage: B })
   const writer = new m.LightWriter(device)
   const effects = new m.PicturePasses(device)
+  const bus = new m.VideoBus(device)
   const surface = format => device.createTexture({
     size: [64,32], format, usage: T.RENDER_ATTACHMENT | T.TEXTURE_BINDING | T.COPY_SRC | T.COPY_DST,
   })
@@ -76,9 +78,44 @@ export async function checkPicturePixels() {
     effects.blur(cmd,src,aux,{ ...s, lensDrag:12, lensMotion:1 },.2)
     const blurred = await read(cmd,src)
     assert.ok(blurred.some((v,i)=>i%4!==3 && v>0))
+    // Program and preview are red and green, the independent recorder is
+    // blue. Check the actual half-float pixels, including a return to FX.
+    const route = {program:1,preview:2,record:3,tape:4,fx:5,mix:.25}
+    bus.prepare(route,64,32,1,true,true,true,true)
+    const frame = device.createCommandEncoder()
+    for (const [n, value] of [[1,0,0],[0,1,0],[0,0,1]].entries()) {
+      clear(frame,value,1)
+      bus.tap(frame,n+1,src)
+    }
+    frame.copyTextureToTexture({texture:src},{texture:bus.filtered},[64,32])
+    assert.equal(bus.effectInput,bus.filtered)
+    frame.copyTextureToTexture({texture:src},{texture:bus.effectTarget},[64,32])
+    bus.finish(frame,aux,true)
+    assert.deepEqual([...(await read(frame,aux)).slice(0,4)],[0x3a00,0x3400,0,0x3c00])
+    const pixel = async texture => [...(await read(device.createCommandEncoder(),texture)).slice(0,3)]
+    assert.deepEqual(await pixel(bus.preview),[0,0x3c00,0])
+    assert.deepEqual(await pixel(bus.recorder),[0,0,0x3c00])
+    bus.prepare(route,64,32,2,true,true,true,true)
+    assert.notEqual(bus.effectInput,bus.effectTarget)
+    assert.deepEqual(await pixel(bus.effectInput),[0,0,0x3c00])
+    const paused = device.createCommandEncoder()
+    clear(paused,[1,0,0],1)
+    paused.copyTextureToTexture({texture:src},{texture:bus.effectTarget},[64,32])
+    bus.finish(paused,aux,true)
+    device.queue.submit([paused.finish()])
+    bus.prepare(route,64,32,2,true,true,true,true)
+    const again = device.createCommandEncoder()
+    clear(again,[0,1,0],1)
+    again.copyTextureToTexture({texture:src},{texture:bus.effectTarget},[64,32])
+    bus.finish(again,aux,true)
+    device.queue.submit([again.finish()])
+    assert.deepEqual(await pixel(bus.effectInput),[0x3c00,0,0], 'a repaint cannot advance the feedback memory')
+    bus.prepare(route,64,32,0,true,true,true,true)
+    assert.equal(bus.effectInput,bus.filtered,'rewind clears the return')
     const issue = await device.popErrorScope()
     assert.equal(issue?.message,undefined)
   } finally {
+    bus.destroy()
     effects.destroy()
     writer.destroy()
     src.destroy()

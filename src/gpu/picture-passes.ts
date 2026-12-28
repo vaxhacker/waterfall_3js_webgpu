@@ -104,7 +104,11 @@ export class PicturePasses {
     this.draw(cmd, 'echo', src, out.createView(), texture.createView({ dimension: '2d-array' }))
     if (write >= 0) {
       const slice = texture.createView({ dimension: '2d', baseArrayLayer: write, arrayLayerCount: 1 })
-      this.draw(cmd, 'record', Math.round(s.routerSource) && this.send ? this.send : src, slice, out.createView())
+      const record = (feed: GPUTexture) => this.draw(cmd, 'record', feed, slice, out.createView())
+      // Downstream sends are committed only after FX, never sampled by the
+      // echo that produced them. The earliest read is the next frame.
+      if (Math.round(s.routerSource) >= 3) return record
+      record(Math.round(s.routerSource) && this.send ? this.send : src)
     }
   }
 

@@ -82,13 +82,36 @@ Use **A–D** under any of the 16 dials to assign the studio’s shared LFOs. **
 
 ## Video Router
 
-Open **Apps → Video → Video Router**. Start a clean scene, press **On** under Dub and move its fader. The picture repeats after half a beat. Move the Bash fader up. Try each of the three amber keys while the water is running.
+Open **Apps → Video → Video Router**. The VR-85 takes six pictures from the same scene. For a first cut, select **Mirror pool** in VIDEODUB, put **Camera** on the red PGM row, then cue **Dub** on the green PVW row. The left CRT shows the queued picture and the right one follows the main screen.
 
-- **Camera** sends the image to the tape before film and distortion. The live picture still goes through Bash. A clean echo can appear over a broken broadcast.
-- **Bash** records the digital damage before VideoRack.
-- **Rack** records the picture after the analog circuits and RIFT. This is the default.
+- Press a red **PGM** key to change the picture immediately. The green **PVW** keys leave the main picture alone while the T-bar is at rest.
+- Press **CUT** beside Sync to exchange the two rows. **AUTO** dissolves over two studio beats. Press it again to stop partway.
+- Pull the **T-bar** to mix by hand. At the opposite stop the rows exchange and the next pull goes the other way. Leave it partway for a double exposure.
 
-Changing the input affects the next recording. Images already on the tape play out. The green and red keys connect or cut each stage. The meters show the five control levels. From left to right the faders adjust damage, rack mix, delay mix, display format strength and final video feedback. On an empty strip, pressing **On** starts an effect. **Bypass** takes all five stages out of the picture. **Program** brings the same settings back. A cut can clear frame memory. Open **Remote** to assign an LFO or sidechain to the tape input, master bypass, Dub cut or FX cut. The controls belong to the scene.
+![VR-85 with Camera in Preview and the Mirror pool sample on Program](architecture/video-router/after-700.png)
+
+The five lower faders adjust Bash damage, analog rack mix, delay mix, filter strength and final feedback. Each **On** key starts an effect on an empty strip. The **Cut** below it disconnects just that stage. **Bypass** takes all five stages out. **Program** brings the setup back. A cut can clear frame memory.
+
+### Routing matrix
+
+Open **Routing matrix**. Each row takes one source. The upper two rows repeat the Program and Preview buttons. The others patch the tape, the final video effects and the recorder independently. For example, choose **REC → Cam** to record the camera while cutting effects on the main screen. Select **REC → PGM** to record the performance again. The recorder row also feeds Instant replay.
+
+| Source | Picture |
+| --- | --- |
+| Cam | A reference print from the camera before film and damage |
+| Bash | Graded picture after Glitch & Bash |
+| Rack | Analog circuits and RIFT |
+| Dub | Mixed live and delayed pictures |
+| Filter | PHiLTER output |
+| FX | Video effects return |
+
+The default tape input is Rack. Switching it changes the next recording and leaves the old pictures on the tape. Amber keys mark returns from downstream. Tape records those sources after the mix and reads them on a later frame. **FX → FX** starts with Filter and returns the previous processed frame. Cut the loop by selecting **FX → Filter**. The frame memories reset on rewind or resize.
+
+### Eight memories
+
+Set the rows, faders, tape transport and effect controls. Press **Store** then **1**. Make another setup and press **Store** then **2**. A lit number recalls its setup. Storing on a lit number replaces it. Press **Store** again to cancel before choosing a slot. Each scene saves its eight setups, leaving its modulation assignments and recorded images out of the snapshots.
+
+Open **Remote** to map **Video memory** to an LFO or Sens0R. In **PX24**, choose the same control, set the lane range to 1–2 and glide to zero, then alternate low and high steps. The two setups take turns on the beat. Zero and empty slots play the underlying settings. Turn off the lane to go back to manual switching.
 
 ## VIDEODUB
 

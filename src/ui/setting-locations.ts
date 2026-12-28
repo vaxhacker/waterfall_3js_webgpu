@@ -71,7 +71,7 @@ export const settingLocations:Record<string,string>={
   [appLocation("interface")]: "glassTint accentHue glassSaturation glassOpacity glassShine glassBorder glassBlur roundness tipDelay tipSize tipOpacity tipWidth theme lettering desktopShade desktopRelief desktopOpen desktopStripe",
   [appLocation("underwater")]: "diveHeight diveShafts diveShaftWidth divePenetration causticSharpness causticPace diveVisibility diveAbsorption diveScatter diveFalloff diveSediment diveHue diveTint diveAmbient diveParticles diveParticleSize diveDrift diveBubbles diveTurbulence",
   [appLocation("lightwriter")]: "penLight penHue penWidth penTail penRate penPhase penLift penSparks penX1 penY1 penZ1 penX2 penY2 penZ2 penX3 penY3 penZ3 penX4 penY4 penZ4 penX5 penY5 penZ5 penX6 penY6 penZ6",
-  [appLocation("router")]: "routerSource routerBypass routerMute routerFxMute",
+  [appLocation("router")]: "routerSource routerBypass routerMute routerFxMute routerProgram routerPreview routerLever routerEffects routerRecord routerRecall routerBank",
   [appLocation("videodub")]: "dubMix dubSync dubBeats dubMs dubA dubB dubC dubRed dubGreen dubBlue dubFeedback dubFolds dubSpin dubFreeze dubReverse",
   [appLocation("videofx")]: "vtStrobe vtMosaic vtPaint vtFeedback vtZoom vtTurn vtTint vtSetup vtVideo vtChroma vtHue",
   [appLocation("videorack")]: "rackVoice rackRiftOff rackSyncOff rackAirOff rackColorOff rackFoldOff rackPatternOff rackLoopOff rackFreeze rackBypass rackWire rackMix rackSeed rackLift rackLines rackBend rackRoll rackSnow rackGhost rackBleed rackPhase rackFold rackEdge rackCarrier rackPitch rackReturn rackSpin",

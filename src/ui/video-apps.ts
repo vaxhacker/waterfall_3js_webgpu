@@ -1,4 +1,5 @@
-import { keysOf, dub, router } from '../sim/picture-devices'
+import { keysOf, dub } from '../sim/picture-devices'
+import { routeKeys } from '../sim/video-router'
 import { bashKeys } from '../sim/bash-programs'
 import { demoKeys, juliaKeys } from '../sim/post-programs'
 import { saverKeys, hasSaver } from '../sim/saver-programs'
@@ -48,9 +49,9 @@ export const videoApps = [
     id: 'router',
     group: 'Video',
     element: 'video-router',
-    keys: keysOf(router),
+    keys: [...routeKeys, 'routerBank'],
     needs: ['live', 'scene', 'watchVideo'],
-    active: s => s.routerBypass ? 'Bypass' : s.dubMix && !s.routerMute ? 'Tape' : '',
+    active: s => s.routerBypass ? 'Bypass' : s.routerRecall ? 'Memory' : s.routerProgram !== 5 || s.routerLever ? 'Live' : s.dubMix && !s.routerMute ? 'Tape' : '',
   }),
   defineApp({
     id: 'videodub',

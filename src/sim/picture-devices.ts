@@ -1,3 +1,4 @@
+import { readBank } from './router-bank'
 import { defineDials } from './dials'
 import { settingGroup } from './setting-group'
 import type { Settings } from './settings'
@@ -80,10 +81,18 @@ export const shake = defineDials({
   rigRoll: [25, 'Roll shake', 0, 200, 1, '%', 'Scale shake around the lens axis.'],
 })
 export const router = defineDials({
-  routerSource: [0, 'Tape source', 0, 2, 1, '', 'Choose Rack, Bash or the camera before the print and damage passes.'],
+  routerSource: [0, 'Tape source', 0, 5, 1, '', 'Choose Rack, Bash, Camera, Dub, Filter or FX. Returns read earlier frames.'],
   routerBypass: [0, 'Bus bypass', 0, 1, 1, '', 'Bypass Bash, Rack, Dub, Filter and Video effects together.'],
   routerMute: [0, 'Dub bypass', 0, 1, 1, '', 'Disconnect the tape return without changing the delay mix.'],
   routerFxMute: [0, 'Effects bypass', 0, 1, 1, '', 'Disconnect the final mixer effects, keeping their settings.'],
+})
+export const switcher = defineDials({
+  routerProgram: [5, 'Program source', 0, 5, 1, '', 'Send Camera, Bash, Rack, Dub, Filter or FX to the main screen.'],
+  routerPreview: [0, 'Preview source', 0, 5, 1, '', 'Cue a source on the left CRT without changing Program.'],
+  routerLever: [0, 'Dissolve', 0, 100, 1, '%', 'Mix the queued picture into the current program.'],
+  routerEffects: [4, 'FX source', 0, 5, 1, '', 'Feed any stage to the final effects. FX itself returns the last frame.'],
+  routerRecord: [6, 'Recorder source', 0, 6, 1, '', 'Tap one of the six stages for video recording and replay. Six follows Program.'],
+  routerRecall: [0, 'Video memory', 0, 8, 1, '', 'Call up a stored setup with PX24, LFO or Sens0R. Zero and empty positions use the panel.'],
 })
 export const pictureGroups = [
   settingGroup({ lock: 'Effects', dials: dub, words: 'videodub video delay RGB echo reverse kaleidoscope' }),
@@ -92,6 +101,8 @@ export const pictureGroups = [
   settingGroup({ lock: 'Camera', dials: motion, words: 'lens vector motion blur zoom rotation' }),
   settingGroup({ lock: 'Effects', dials: router, words: 'video router switcher bus tape' }),
   settingGroup({ lock: 'Camera', dials: shake, words: 'grip camera shake handheld vibration' }),
+  settingGroup({ lock: 'Effects', dials: switcher, words: 'router video memory dissolve preview program switcher',
+    texts: { routerBank: ['', 'Eight saved switcher setups, including routing, channel settings and tape controls.', readBank] } }),
 ] as const
 
 export const keysOf = <T extends { defaults: object }>(dials: T) =>

@@ -137,3 +137,80 @@ if (process.env.CASCADE_DAWN) test('WebGPU routes actual delayed colors and dept
   const { checkPicturePixels } = await import('./picture-pixels.mjs')
   await checkPicturePixels()
 })
+
+test('the two buses swap and the matrix independently feeds FX, tape and record', () => {
+  const a = { ...m.defaults, routerProgram:5, routerPreview:2, routerLever:38, routerEffects:3, routerRecord:0, routerSource:4 }
+  assert.deepEqual(m.videoRoute(a),{program:5, preview:2, mix:.38, fx:3, record:0, tape:4})
+  const b = { ...a, ...m.takePreview(a) }
+  assert.deepEqual(m.videoRoute(b),{program:2, preview:5, mix:0, fx:3, record:0, tape:4})
+  assert.deepEqual(m.videoRoute({ ...b,routerBypass:1 }),{program:5,preview:5,mix:0,fx:4,record:0,tape:4})
+  for (let i=0;i<6;i++) assert.equal(m.tapeStage({routerSource:m.tapeCodes[i]}),i)
+})
+
+test('eight routing memories survive scenes, skip empty keys, reject unrelated values and follow PX24', () => {
+  const s = { ...m.defaults, audioTempo:120, routerPreview:3, dubMix:63, filter:'CRT', filterMix:.6 }
+  assert.equal(m.onPanel({ ...s,routerRecall:8 }).routerProgram,5)
+  for (let n=1;n<=8;n++) {
+    s.routerBank = m.storeSetup({...s,routerProgram:n%6,routerRecord:n%7,dubMix:10*n,routerEffects:(n+1)%6},n)
+  }
+  const stored = m.validateSettings(s)
+  const saved = m.sceneJSON(stored,new m.CameraRig(),new m.Simulation(),0)
+  const roundTrip = m.restoreScene(saved,new m.CameraRig(),new m.Simulation()).settings
+  assert.equal(roundTrip.routerBank,s.routerBank)
+  const patch = m.presetPatch(0, {...m.preset(0),routerBank:s.routerBank})
+  assert.equal(m.validateSettings(m.restorePatch(0,patch,()=>Error('invalid'))).routerBank,s.routerBank)
+  for(let n=1;n<=8;n++) {
+    const live = m.onPanel({ ...roundTrip, routerRecall:n, flow:17 })
+    assert.equal(live.routerProgram,n%6)
+    assert.equal(live.routerRecord,n%7)
+    assert.equal(live.routerEffects,(n+1)%6)
+    assert.equal(live.dubMix,10*n)
+    assert.equal(live.flow,17)
+  }
+  for (const bad of ['[]','x',...['{"flow":1}','{"routerBank":""}','{"routerProgram":6}'].map(value=>
+    '['+value+',null,null,null,null,null,null,null]')]) assert.throws(()=>m.validateSettings({...s,routerBank:bad}))
+  assert.ok(m.sequencerTarget('routerRecall'))
+  assert.ok(m.assignable('routerRecall'))
+  const px24=m.videoPattern()
+  px24.on=true
+  Object.assign(px24.lanes[0],{key:'routerRecall',length:2,low:1,high:8,glide:0})
+  px24.lanes[0].values.splice(0,2,0,100)
+  const driven=m.validateSettings({...s,px24})
+  assert.equal(m.routedPicture(m.modulate(driven,0)).dubMix,10)
+  assert.equal(m.routedPicture(m.modulate(driven,.125)).dubMix,80)
+  assert.equal(driven.dubMix,63)
+  assert.equal(driven.routerRecall,0)
+  const detector = { ...s,routes:{ routerRecall:16 } }
+  assert.equal(m.routedPicture(m.modulate(detector,0,0)).dubMix,63)
+  assert.equal(m.routedPicture(m.modulate(detector,0,.5)).dubMix,40)
+  assert.equal(m.routedPicture(m.modulate(detector,0,1)).dubMix,80)
+  const lfo = { ...s,routes:{ routerRecall:1 },shapeA:'Square',depthA:100,phaseA:0,
+    routeRanges:{routerRecall:{1:{min:1,max:8,scale:1,curve:1}}} }
+  assert.equal(m.routedPicture(m.modulate(lfo,0)).dubMix,80)
+  assert.equal(m.routedPicture(m.modulate({...lfo,phaseA:180},0)).dubMix,10)
+})
+
+test('live mixer routes survive swaps, delayed FX feedback and teardown', () => {
+  const { renderer,rig,sim,device,s,output,maps }=setup({...m.defaults,dubMix:70,vtFeedback:35})
+  try {
+    renderer.previewMonitor=renderer.recordingMonitor=true
+    for (let i=0;i<6;i++) {
+      sim.signalTime += .1
+      device.log.draws.length=0
+      renderer.render(output,rig,sim,{...s,routerPreview:i,routerProgram:5-i,
+        routerSource:i,routerEffects:i,routerRecord:(i+1)%6,routerLever:50},0)
+      const passes=device.log.draws.map(([,name])=>name)
+      assert.equal(passes.filter(n=>n==='dissolve').length,1)
+      assert.equal(passes.filter(n=>n==='record').length,1)
+      assert.ok(renderer.previewTexture)
+      assert.ok(renderer.recordingTexture)
+      assert.notEqual(renderer.previewTexture,renderer.recordingTexture)
+      if (i>=3) assert.ok(passes.indexOf('record')>passes.indexOf('dissolve'))
+    }
+    renderer.previewMonitor=renderer.recordingMonitor=false
+    renderer.render(output,rig,sim,m.defaults,0)
+    assert.equal(renderer.previewTexture,undefined)
+    assert.equal(renderer.recordingTexture,undefined)
+  } finally { renderer.destroy(); output.destroy(); maps.destroy() }
+  assert.equal(device.log.live,0)
+})

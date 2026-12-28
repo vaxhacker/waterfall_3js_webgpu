@@ -1,3 +1,5 @@
+import { memoryKeys } from './video-router'
+import { readBank } from './router-bank'
 import { rackSwitches } from './video-rack'
 /**
  * Scene files: settings, camera and the running simulation as JSON, and back.
@@ -438,6 +440,9 @@ function validateFields(o: Record<string, unknown>, keys: readonly string[]): Pa
     const read = groupReaders.get(key)
     if (read) {
       read(value)
+      if (key === 'routerBank') {
+        for (const patch of readBank(value)) if (patch) readAppPatch(patch, memoryKeys)
+      }
       result[key] = value
     } else if (key === 'scriptureWords') {
       readWords(value)

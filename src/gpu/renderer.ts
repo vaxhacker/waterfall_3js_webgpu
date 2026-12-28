@@ -1,4 +1,5 @@
-import { routedPicture } from '../sim/video-router'
+import { VideoBus } from './video-bus'
+import { routedPicture, videoRoute } from '../sim/video-router'
 import { LightWriter } from './light-writer'
 import { PicturePasses } from './picture-passes'
 import { sceneFrame } from '../sim/scene-frame'
@@ -615,6 +616,12 @@ export class Renderer {
   private relief?: Relief
   private lightWriter?: LightWriter
   private picturePasses?: PicturePasses
+  private bus?: VideoBus
+  previewMonitor = false
+  recordingMonitor = false
+  private activeBus: VideoBus | undefined
+  get previewTexture() { return this.activeBus?.preview }
+  get recordingTexture() { return this.activeBus?.recorder }
   private videoEffects: VideoEffects | undefined
 
   // Queue shared shader work while the worker builds the opening scene.
@@ -1372,6 +1379,8 @@ export class Renderer {
     this.reset = true
     this.iceCone?.restart()
     this.picturePasses?.release()
+    this.bus?.release()
+    this.activeBus = undefined
     this.videoEffects?.forget()
     this.returnLoop.destroy()
     this.packets.destroy()
@@ -1597,6 +1606,8 @@ export class Renderer {
     this.patterns?.destroy()
     this.relief?.destroy()
     this.picturePasses?.destroy()
+    this.bus?.destroy()
+    this.activeBus = undefined
     this.lightWriter?.destroy()
     this.videoEffects?.destroy()
     this.darkroom?.grid.destroy()
@@ -1625,6 +1636,8 @@ export class Renderer {
     this.returnLoop.destroy()
     this.packets.destroy()
     this.picturePasses?.release()
+    this.bus?.release()
+    this.activeBus = undefined
     this.relief?.release()
     this.videoEffects?.rest()
     this.releaseFixedShadow()
@@ -1993,6 +2006,14 @@ export class Renderer {
     }
     const recording = !film && !inspecting && !layer?.source
     const echo = recording && !maskPreview && !!s.dubMix
+    const route = videoRoute(s)
+    const switching = recording && !maskPreview && (this.previewMonitor || route.program !== 5 ||
+      route.mix > 0 || route.fx !== 4 || (this.recordingMonitor && route.record < 6) || (echo && route.tape >= 3))
+    if (switching) this.bus ??= new VideoBus(device)
+    const bus = switching ? this.bus : undefined
+    this.activeBus = bus
+    if (bus) bus.prepare(route, w, h, sim.signalTime, this.previewMonitor, this.recordingMonitor, echo, videoEffectsActive(s))
+    else if (recording) this.bus?.release()
     const packetReady = recording && this.packets.prepare(device, w, h, sim.time, digital && !!(s.bashHold || s.bashMosh))
     const returnReady = recording && this.returnLoop.prepare(device, w, h, sim.time, analog && !s.rackLoopOff && !!s.rackReturn, s.rackFreeze)
     const sunSide = shadowSide(s, this.miniature)
@@ -2926,7 +2947,7 @@ export class Renderer {
         +(misty && rays >= 2 && s.shadows), +!fog, +focused, this.rayScale,
         surface ? s.rockScan / 100 : 0, columns, rt.mirror.height,
         photoreal && s.model === 'Physical' ? cinema?.light ?? 0 : 0)
-      real.push(...videoUniforms(s, packetReady, returnReady, sim, camera.pictureTime, echo))
+      real.push(...videoUniforms(s, packetReady, returnReady, sim, camera.pictureTime, echo || switching))
       real.push(...underwaterUniforms(s, diveSamples), ...submerged)
       uniformLength = values.length + phases.length + real.length
       u.set(phases, values.length)
@@ -3854,7 +3875,7 @@ export class Renderer {
     if (blur || echo) this.picturePasses ??= new PicturePasses(device)
     if (recording && !maskPreview) this.picturePasses?.release(blur, echo)
     if (blur) this.picturePasses!.blur(cmd, rt.color, rt.opaque, s, sim.signalTime)
-    const filtered = !maskPreview && (displayActive(s) || digital || analog || echo)
+    const filtered = !maskPreview && (displayActive(s) || digital || analog || echo || switching)
     const postPass = (target: GPUTexture, pipeline: GPURenderPipeline, inputs: GPUBindGroup, vertices = 3, instances = 1) => {
       const pass = cmd.beginRenderPass({
         ...(timer && !display && target === output ? timer.end() : {}),
@@ -3882,7 +3903,9 @@ export class Renderer {
     const effects = !maskPreview && videoEffectsActive(s) ? (this.videoEffects ?? new VideoEffects(device)) : undefined
     if (effects) this.videoEffects = effects
     else this.videoEffects?.rest()
-    const finished = effects?.input(output) ?? output
+    const fxInput = effects?.input(output)
+    const finished = bus?.filtered ?? fxInput ?? output
+    let writeReturn: ((feed: GPUTexture) => void) | undefined
     const target = filtered ? rt.opaque : finished
     const finalPass = drawingLooks.some((mode) => mode === s.look)
       ? p.drawingOutput(target.format)
@@ -3890,6 +3913,7 @@ export class Renderer {
         ? p.extended
         : p.output
     const pickup = echo ? Math.round(s.routerSource) : 0
+    bus?.tap(cmd, 0, rt.color)
     if (pickup === 2) this.picturePasses!.pickup(cmd, rt.color, true)
     postPass(target, finalPass, bindings.finish)
     if (filtered) {
@@ -3899,6 +3923,7 @@ export class Renderer {
         postPass(rt.color, p.dataBus, packetReady ? bindings.processor(false, this.packets.texture) : bindings.display)
         if (recording) this.packets.capture(cmd, rt.color, sim.time)
       }
+      bus?.tap(cmd, 1, digital ? rt.color : rt.opaque)
       if (pickup === 1) this.picturePasses!.pickup(cmd, digital ? rt.color : rt.opaque, false)
       if (analog) {
         const out = digital ? rt.opaque : rt.color
@@ -3912,13 +3937,21 @@ export class Renderer {
           2 * (scanSegments + 1), Math.round(s.rackLines))
         fromColor = !fromColor
       }
+      bus?.tap(cmd, 2, fromColor ? rt.color : rt.opaque)
       if (echo) {
-        this.picturePasses!.echo(cmd, fromColor ? rt.color : rt.opaque, fromColor ? rt.opaque : rt.color, s, sim.signalTime)
+        writeReturn = this.picturePasses!.echo(cmd, fromColor ? rt.color : rt.opaque, fromColor ? rt.opaque : rt.color, s, sim.signalTime)
         fromColor = !fromColor
       }
+      bus?.tap(cmd, 3, fromColor ? rt.color : rt.opaque)
       postPass(finished, finished.format === FLOAT ? p.displayHDR : p.display, fromColor ? bindings.finish : bindings.display)
     }
-    effects?.draw(cmd, output, s, film ? undefined : sim.signalTime, sim.paused, { film, ends: timer && !display ? timer.end() : {} })
+    if (bus && fxInput) bus.send(cmd, fxInput)
+    effects?.draw(cmd, bus?.effectTarget ?? output, s, film ? undefined : sim.signalTime, sim.paused,
+      { film, ends: timer && !display && !bus ? timer.end() : {} })
+    if (bus) {
+      bus.finish(cmd, output, !!effects, timer && !display ? timer.end() : {})
+      writeReturn?.(bus.tape)
+    }
     display?.encode(cmd, timer)
     timer?.encode(cmd)
     device.queue.submit([cmd.finish()])

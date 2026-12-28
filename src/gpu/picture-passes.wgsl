@@ -125,3 +125,11 @@ fn camera(p: Pixel) -> @location(0) vec4f {
   let mapped = c * (2.51 * c + .03) / (c * (2.43 * c + .59) + .14);
   return vec4f(pow(mapped, vec3f(1. / 2.2)), 1.);
 }
+
+@fragment
+fn dissolve(p: Pixel) -> @location(0) vec4f {
+  let pixel = vec2i(p.pos.xy);
+  let a = textureLoad(feed, pixel, 0).rgb;
+  let b = textureLoad(other, pixel, 0).rgb;
+  return vec4f(mix(a, b, s.shape.x), 1.);
+}

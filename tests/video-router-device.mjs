@@ -29,16 +29,53 @@ export async function checkPictureDevices(page, capture) {
     const el = await mount(tag)
     const read = key => el.evaluate((face,k)=>face.settings[k],key)
     try {
-      assert.equal(await el.evaluate(face=>face.monitors),1)
+      assert.equal(await el.evaluate(face=>face.monitors),tag==='video-router'?2:1)
       const width = n => el.evaluate((face,size)=>{ face.style.width = size+'px' },n)
       if (tag === 'video-router') {
         assert.equal(await el.locator('.strip input[type=range]').count(),5)
         const press = name => el.getByRole('button',{ name:new RegExp('^'+name+'$','i') }).click()
         const remote = el.locator('.remote flow-slider')
         assert.deepEqual(await remote.evaluateAll(rows => rows.map(row => row.param)),
-          ['routerSource', 'routerBypass', 'routerMute', 'routerFxMute'])
-        await press('Camera')
+          ['routerSource','routerBypass','routerMute','routerFxMute','routerProgram','routerPreview',
+            'routerLever','routerEffects','routerRecord','routerRecall'])
+        await press('Preview Rack')
+        assert.equal(await read('routerProgram'),5)
+        assert.equal(await read('routerPreview'),2)
+        await el.locator('.commands .take').click()
+        assert.equal(await read('routerProgram'),2)
+        assert.equal(await read('routerPreview'),5)
+        await press('Auto')
+        await page.waitForFunction(()=>document.getElementById('new-picture-device').settings.routerProgram===5)
+        assert.equal(await read('routerLever'),0)
+        const lever=el.getByRole('slider',{name:'T-bar'})
+        await lever.press('Home')
+        assert.equal(await read('routerProgram'),2)
+        await lever.press('End')
+        assert.equal(await read('routerProgram'),5)
+        assert.equal(await read('routerLever'),0)
+        const matrix=el.locator('.matrix summary')
+        await matrix.click()
+        await press('Tape from FX')
+        await press('Rec from Camera')
+        await press('FX from Dub')
+        assert.equal(await read('routerSource'),5)
+        assert.equal(await read('routerRecord'),0)
+        assert.equal(await read('routerEffects'),3)
+        await press('Store')
+        await press('1')
+        await press('Tape from Camera')
+        await press('FX from Filter')
+        await press('Rec from Program')
         assert.equal(await read('routerSource'),2)
+        await press('Store')
+        await press('2')
+        await press('1')
+        assert.equal(await read('routerRecord'),0)
+        assert.equal(await read('routerSource'),5)
+        await press('2')
+        assert.equal(await read('routerEffects'),4)
+        await matrix.click()
+        await press('Preview Camera')
         const channels = el.locator('.strip')
         for (let i=0;i<5;i++) await channels.nth(i).getByRole('button',{name:/^on$/i}).click()
         const fader = channels.nth(2).getByRole('slider')
@@ -56,6 +93,8 @@ export async function checkPictureDevices(page, capture) {
         assert.equal(await read('routerFxMute'),1)
         await press('Rev')
         assert.equal(await read('dubReverse'),1)
+        await press('Store')
+        await press('3')
         assert.equal(await el.locator('.wordmark').getAttribute('aria-label'),'WATERFALL CO')
       } else {
         assert.equal(await el.locator('flow-slider').count(),tag==='video-dub' ? 15 : 26)
@@ -73,11 +112,15 @@ export async function checkPictureDevices(page, capture) {
       for (const w of [700,554,390,320,280]) {
         await width(w)
         if (capture && (w===700 || w===320)) await capture(el,tag,w)
-        if (tag === 'video-router') await el.locator('summary').click()
-        const inside = await el.evaluate(face=>[face,...face.shadowRoot.querySelectorAll('article,header,footer,section,.desk,.patch')]
+        if (tag === 'video-router') await el.evaluate(face=>{
+          for(const drawer of face.shadowRoot.querySelectorAll('details'))drawer.open=true
+        })
+        const inside = await el.evaluate(face=>[face,...face.shadowRoot.querySelectorAll('article,header,footer,section,.desk,.memory,.source-row,.switcher,.crosspoints,.slots,.remote')]
           .filter(n=>n.scrollWidth>n.clientWidth+2).map(n=>[n.localName,n.className,n.clientWidth,n.scrollWidth]))
         assert.deepEqual(inside,[],tag+' at '+w)
-        if (tag === 'video-router') await el.locator('summary').click()
+        if (tag === 'video-router') await el.evaluate(face=>{
+          for(const drawer of face.shadowRoot.querySelectorAll('details'))drawer.open=false
+        })
       }
     } finally {
       assert.equal(await el.evaluate(face=>{ face.remove(); return face.monitors }),0)

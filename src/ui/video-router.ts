@@ -1,8 +1,8 @@
 import { html, nothing } from 'lit'
 import type { VideoFeed } from '../gpu/video-monitor'
-import { keysOf, router } from '../sim/picture-devices'
+import { memoryNumbers, readBank } from '../sim/router-bank'
 import { controls, type Settings } from '../sim/settings'
-import { inCircuit, patchStrip, pickupNames, strips, type Strip } from '../sim/video-router'
+import { inCircuit, onPanel, patchStrip, recallSetup, routeKeys, sources, storeSetup, strips, takePreview, tapeCodes, tapeStage, type Strip } from '../sim/video-router'
 import { DialGesture } from './dial-gesture'
 import { InstrumentPanel } from './instrument-panel'
 import { videoPreview } from './video-preview'
@@ -14,6 +14,12 @@ const faders = {
 } as const
 const label = { Bash: 'Damage', Rack: 'Analog', Dub: 'Delay', Filter: 'Format', FX: 'Feedback' }
 
+const destinations = [
+  ['PGM', 'routerProgram'], ['PVW', 'routerPreview'], ['Tape', 'routerSource'],
+  ['FX', 'routerEffects'], ['Rec', 'routerRecord'],
+] as const
+type Destination = typeof destinations[number][1]
+
 class VideoRouter extends InstrumentPanel {
   static override styles = [...super.styles, styles]
   static override properties = { live: { attribute: false }, watchVideo: { attribute: false } }
@@ -23,7 +29,8 @@ class VideoRouter extends InstrumentPanel {
 
   constructor() {
     super()
-    videoPreview(this)
+    videoPreview(this, '[data-preview-bus]')
+    videoPreview(this, '[data-program-bus]')
   }
 
   private key(name: string, lit: boolean, action: () => void, hint: string, field?: string, tone = 'amber') {
@@ -32,7 +39,7 @@ class VideoRouter extends InstrumentPanel {
   }
 
   private channel(strip: Strip, index: number) {
-    const base = this.settings, s = this.live ?? base
+    const base = onPanel(this.settings), s = onPanel(this.live ?? base)
     const key = faders[strip], hand = this.hands[index]!
     const [name, min, max, step] = controls[key]
     const on = inCircuit(s, strip), program = on && s.routerBypass < .5
@@ -60,34 +67,174 @@ class VideoRouter extends InstrumentPanel {
     </section>`
   }
 
+  private writing = false
+  private status = ''
+  private animation = 0
+  private sceneAtStart: object | undefined
+  private reversed = false
+  private readonly lever = new DialGesture(this, this.gestures, () => 'routerLever')
+
+  private stopAuto() {
+    if (this.animation) cancelAnimationFrame(this.animation)
+    this.animation = 0
+    this.requestUpdate()
+  }
+  override disconnectedCallback() {
+    this.stopAuto()
+    this.writing = false
+    super.disconnectedCallback()
+  }
+  protected override willUpdate(changes: Map<PropertyKey, unknown>) {
+    if (changes.has('scene') && this.hasUpdated) {
+      this.stopAuto()
+      this.writing = this.reversed = false
+      this.status = ''
+    }
+  }
+
+  // Recall under external control is a temporary scene frame. Taking manual
+  // control copies the stored setup once, so the next move starts where it lit.
+  protected override tune(patch: Partial<Settings>) {
+    const saved = recallSetup(this.settings)
+    super.tune(saved && patch.routerRecall === undefined ? { ...saved, routerRecall: 0, ...patch } : patch)
+  }
+  private cut(s: Settings, travelled = false) {
+    this.stopAuto()
+    if (travelled) this.reversed = !this.reversed
+    this.tune(takePreview(s))
+  }
+  private auto(s: Settings) {
+    if (this.animation) return this.stopAuto()
+    const start = performance.now(), initial = s.routerLever
+    const duration = 120000 / s.tempo
+    this.sceneAtStart = this.scene
+    const step = (now: number) => {
+      if (!this.isConnected || this.sceneAtStart !== this.scene) return this.stopAuto()
+      const value = Math.round(initial + 100 * (now - start) / duration)
+      if (value >= 100) return this.cut(s, true)
+      this.tune({ routerLever: Math.max(initial, value) })
+      this.animation = requestAnimationFrame(step)
+    }
+    this.animation = requestAnimationFrame(step)
+    this.requestUpdate()
+  }
+
+  private routeTo(key: Destination, index: number) {
+    this.stopAuto()
+    this.tune({ [key]: key === 'routerSource' ? tapeCodes[index] : index,
+      ...(key === 'routerProgram' && { routerLever: 0 }) })
+  }
+  private busRow(s: Settings, program: boolean) {
+    const key = program ? 'routerProgram' : 'routerPreview'
+    const name = program ? 'Program' : 'Preview'
+    return html`<div class="source-row" aria-label=${name} role="group">
+      <b>${program ? 'PGM' : 'PVW'}</b>
+      ${sources.map((source, i) => html`<button type="button" class=${program ? 'red' : 'mint'}
+        aria-label=${name+' '+source} aria-pressed=${Math.round(s[key])===i}
+        aria-description=${program ? 'Put '+source+' on air immediately.' : 'Cue '+source+' on the preview CRT.'}
+        @click=${() => this.routeTo(key, i)}><i></i>${i === 0 ? 'Cam' : source}</button>`)}
+    </div>`
+  }
+
+  private transition(s: Settings) {
+    const mix = this.lever.value ?? s.routerLever
+    return html`<div class="switcher">
+      <div class="buses">
+        ${this.busRow(s,true)}${this.busRow(s,false)}
+        <div class="commands">
+          ${this.key('Hold',s.dubFreeze>=.5,()=>this.tune({dubFreeze:+(s.dubFreeze<.5)}),'Freeze the delay recording')}
+          ${this.key('Rev',s.dubReverse>=.5,()=>this.tune({dubReverse:+(s.dubReverse<.5)}),'Read the delay backward')}
+          ${this.key('Sync',s.dubSync>=.5,()=>this.tune({dubSync:+(s.dubSync<.5)}),'Follow studio tempo',undefined,'mint')}
+          ${this.key('Cut',false,()=>this.cut(s),'Swap Program and Preview now',undefined,'take')}
+          ${this.key('Auto',!!this.animation,()=>this.auto(s),'Dissolve in two beats. Press again to stop mid-fade.')}
+        </div>
+      </div>
+      <div class="lever">
+        <label for="bar">T-bar</label>
+        <input type="range" id="bar" min="0" max="100" step="1" aria-label="T-bar" aria-orientation="vertical"
+          aria-description="Push to the opposite stop to exchange Program and Preview."
+          aria-valuetext=${Math.round(mix)+'% preview'} .value=${String(this.reversed ? 100 - mix : mix)}
+          @pointerdown=${(e:PointerEvent) => { this.stopAuto(); this.lever.press(e,mix) }}
+          @keydown=${(e:KeyboardEvent) => { this.stopAuto(); this.lever.key(e,mix) }}
+          @input=${(e:Event) => {
+            this.stopAuto()
+            const raw = (e.currentTarget as HTMLInputElement).valueAsNumber
+            const value = this.reversed ? 100 - raw : raw
+            this.lever.move(value === 100 ? 0 : value)
+            if (value === 100) this.cut(s,true)
+            else this.tune({routerLever:value})
+          }}/>
+        <output>${Math.round(mix)}%</output>
+      </div>
+    </div>`
+  }
+
+  private matrix(s: Settings) {
+    const feedback = tapeStage(s) >= 3 || Math.round(s.routerEffects) === 5
+    return html`<details class="matrix">
+      <summary aria-description="Select a source in each row. Amber returns use stored frames.">
+        Routing matrix <span>${feedback ? '● Return · 1F min' : 'Tape ← '+sources[tapeStage(s)]}</span>
+      </summary>
+      <div class="crosspoints">
+        <b>In</b>${[...sources, 'PGM'].map(name=>html`<b>${name === 'Camera' ? 'Cam' : name}</b>`)}
+        ${destinations.map(([name,key])=>html`<b>${name}</b>
+          ${[...sources,'Program'].map((source,i)=>{
+            if (i===6 && key!=='routerRecord') return html`<span>–</span>`
+            const loop = key==='routerSource' && i>=3 || key==='routerEffects' && i===5
+            const selected = key==='routerSource' ? tapeStage(s) : Math.round(s[key])
+            return html`<button type="button" aria-label=${name+' from '+source} aria-pressed=${i===selected}
+              class=${loop ? 'amber' : key==='routerProgram' ? 'red' : 'mint'}
+              aria-description=${'Send '+source+' to '+name+(loop ? ' through frame memory.' : '.')}
+              @click=${()=>this.routeTo(key,i)}><i></i></button>`
+          })}`)}
+      </div>
+      <p>Rows select inputs. Amber returns use at least one frame of memory. REC can follow PGM.</p>
+    </details>`
+  }
+
+  private memory(s: Settings, n: number) {
+    this.stopAuto()
+    if (this.writing) {
+      this.tune({ routerBank: storeSetup(s,n) })
+      this.status = 'Stored '+n
+      this.writing = false
+    } else {
+      const patch = recallSetup(s,n)
+      if (patch) this.tune({ ...patch, routerRecall:0 })
+      this.status = patch ? 'Recalled '+n : 'Empty '+n+' · Store first'
+    }
+    this.requestUpdate()
+  }
+
   protected override render() {
-    const s = this.live ?? this.settings
-    const take = Math.round(s.routerSource), dry = s.routerBypass >= .5
-    const active = (channel:Strip) => !dry && inCircuit(s,channel)
+    const s = onPanel(this.live ?? this.settings)
+    const bank = readBank(s.routerBank)
+    const dry = s.routerBypass >= .5
+    const program = sources[Math.round(s.routerProgram)]
     return html`<article aria-label="Video Router">
       <header><span class="model">VR-85</span><h2>Video Router</h2><span class="vents"></span></header>
       <div class="top">
-        <div class="crt"><canvas aria-label="Live program output"></canvas>
-          <strong>${dry ? 'BYPASS' : 'PGM'}</strong></div>
-        <div class="patch">
-          <h3>Delay input</h3>
-          <div class="buttons">${([2,1,0] as const).map(i=>this.key(pickupNames[i],take===i,
-            () => this.tune({routerSource:i}), ['Record after VideoRack','Record after Glitch & Bash','Record the camera before film and damage'][i]!, 'routerSource'))}</div>
-          <h3>Tape transport</h3>
-          <div class="buttons">
-            ${this.key('Hold',s.dubFreeze>=.5,()=>this.tune({dubFreeze:+(s.dubFreeze<.5)}),'Freeze the delay recording')}
-            ${this.key('Rev',s.dubReverse>=.5,()=>this.tune({dubReverse:+(s.dubReverse<.5)}),'Read the delay backward')}
-            ${this.key('Sync',s.dubSync>=.5,()=>this.tune({dubSync:+(s.dubSync<.5)}),'Follow studio tempo',undefined, 'mint')}
-          </div>
+        <div class="screen"><div class="crt"><canvas data-preview-bus aria-label="Preview output"></canvas><strong>PVW</strong></div>
+          <div class="tag">Preview <b>${sources[Math.round(s.routerPreview)]}</b></div></div>
+        <div class="screen air"><div class="crt"><canvas data-program-bus aria-label="Live program output"></canvas><strong>PGM</strong></div>
+          <div class="tag">Program <b>${dry ? 'Bypass' : s.routerLever ? program+' + '+Math.round(s.routerLever)+'%' : program}</b></div></div>
+      </div>
+      ${this.transition(s)}
+      ${this.matrix(s)}
+      <div class="desk">${strips.map((strip,i)=>this.channel(strip,i))}</div>
+      <div class="memory">
+        <div><b>Memory</b><span aria-live="polite">${this.writing ? 'Select slot to store' : s.routerRecall ? 'Remote '+Math.round(s.routerRecall) : this.status}</span></div>
+        <div class="slots">
+          ${this.key('Store',this.writing,()=>{this.writing=!this.writing; this.requestUpdate()},'Press Store then a number to replace that memory','routerBank','red')}
+          ${memoryNumbers.map(n=>this.key(String(n),!!bank[n-1],()=>this.memory(s,n),
+            this.writing ? 'Store current setup in memory '+n : 'Recall memory '+n,undefined,
+            Math.round(s.routerRecall)===n ? 'mint' : 'amber'))}
         </div>
       </div>
-      <div class="signal" aria-label="Signal path">
-        ${strips.map(strip=>html`<span ?data-live=${active(strip)}>${strip === 'Dub' ? pickupNames[take]+' ↘ Dub' : strip}</span>`)}
-      </div>
-      <div class="desk">${strips.map((strip,i)=>this.channel(strip,i))}</div>
-      <details>
-        <summary aria-description="Assign an LFO or sidechain to the tape input and the three bypass switches.">Remote • LFO / SC</summary>
-        <div class="remote">${keysOf(router).map(key => this.liveLevel(key, { live: this.live, inPlace: true }))}</div>
+      <details class="modulation">
+        <summary aria-description="Assign an LFO or sidechain to the switcher. Use Video memory for automatic recalls.">Remote • PX24 / LFO / SC</summary>
+        <div class="remote">${routeKeys.map(key=>this.liveLevel(key,{live:this.live,inPlace:true}))}</div>
+        <p>Video memory selects slots 1–8. Choose it in PX24 to sequence recalls. Zero returns to the panel.</p>
       </details>
       <footer>${waterfallMark}<div class="master">
         ${this.key('Bypass',dry,()=>this.tune({routerBypass:+!dry}),'Bypass all five video stages together','routerBypass','red')}
