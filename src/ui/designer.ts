@@ -43,6 +43,7 @@ const symbols: Record<DesignerBank, string> = {
   Pulse: 'M1 12H5L8 3L12 21L16 7L18 12H23',
   Nozzle: 'M3 3H21L16 9V12H8V9ZM8 15L5 21M12 15V21M16 15L19 21',
   Spray: 'M10 21Q9 5 1 16M11 21Q10 0 5 6M12 21V3M13 21Q14 0 19 6M14 21Q15 5 23 16',
+  Course: 'M5 3V7Q5 11 10 11H15Q19 11 19 15V21M9 3V6Q9 7 11 7H15Q23 7 23 15V21',
   Rock: 'M2 4H7Q9 4 9 7V10H13Q15 10 15 13V16H19Q21 16 21 19V21',
 }
 const groups = {
@@ -76,6 +77,7 @@ const descriptions: Record<DesignerBank, string> = {
   Pulse: 'Shape each surge with attack, sustain and decay.',
   Nozzle: 'Smooth the jet or break the feed into timed bursts.',
   Spray: 'Place and steer the spray cone.',
+  Course: 'Set Rock slope above zero in Rock, then adjust the drop, turns and stone at the lip.',
   Rock: 'Let the water run down rock in steps instead of falling free.',
 }
 

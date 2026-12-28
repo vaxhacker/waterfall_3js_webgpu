@@ -52,6 +52,11 @@ const grips: Record<DesignerBank, readonly Grip[]> = {
     ['jetAim', 'Aim', 'jetLift'],
     ['jetCone', 'Fan'],
   ],
+  Course: [
+    ['slideDrop', 'Drop'],
+    ['slideBend', 'Bend'],
+    ['slideSplit', 'Stone'],
+  ],
   Rock: [
     ['slideRun', 'Slope'],
     ['slideSteps', 'Steps'],

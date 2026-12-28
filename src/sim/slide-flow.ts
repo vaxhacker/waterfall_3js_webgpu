@@ -1,5 +1,5 @@
 import { packRock, rockLedges, rockNoise, rockOut, rockRows, rockVectors, type RockProfile } from './rock-profile'
-import { slideFront, slideShape, slides } from './rock-slide'
+import { slideFront, slideShape, slides, slideTop } from './rock-slide'
 import type { Settings } from './settings'
 
 // Water running down the front of rock-profile.ts, in lanes from the lip to the
@@ -92,7 +92,13 @@ function measureBed(p: RockProfile): Bed {
     const dy = y[here * columns + c]! - y[next * columns + c]!, dz = z[next * columns + c]! - z[here * columns + c]!
     level[r] = smooth(.55, .9, dz / Math.max(1e-4, Math.hypot(dy, dz)))
   }
-  const lip = Math.max(1, level.findIndex((v, r) => r > 1 && v < .5))
+  // A shallow face can stay almost level all the way to the pool.
+  // Time it from the end of the first rounded edge, even on smooth stone.
+  let lip = Math.max(1, level.findIndex((v, r) => r > 1 && v < .5))
+  if (p.top < slideTop) {
+    lip = 1
+    while (lip < count - 2 && rows.place(lip).out < 1) lip++
+  }
   return { p, rows: count, lip, columns, left, step, y, z, middle, half, level, fan, dry }
 }
 

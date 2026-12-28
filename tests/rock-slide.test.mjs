@@ -10,6 +10,8 @@ const { outputFiles } = await build({
       export * from './src/sim/rock-profile'
       export * from './src/sim/rock-slide'
       export * from './src/sim/slide-flow'
+      export {waterMark, curtainMark} from './src/sim/shot'
+      export {cliffForm} from './src/sim/lake-cliff'
       export {slideMesh} from './src/gpu/rock-slide'
       export {tallTime} from './src/sim/nappe'
       export {landingShape,primaryOnly} from './src/sim/whitewater'
@@ -40,6 +42,8 @@ const m = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0]
 const { defaults, slideLanes, rockVectors, lanesAt } = m
 const falls = Object.fromEntries(['Sable steps', 'Bridalveil fan', 'Chapel slide', 'Mosquito steps']
   .map((name) => [name, { ...defaults, ...m.waterfallPrograms[name] }]))
+const courses = Object.fromEntries(['Granite slide', 'Split gorge']
+  .map(name => [name, { ...defaults, ...m.waterfallPrograms[name] }]))
 // A thickness below zero marks a lane with a gap beside it.
 const lane = (flow, row, i) => flow.data.subarray(lanesAt + 8 * (row * slideLanes + i), lanesAt + 8 * (row * slideLanes + i) + 8)
 
@@ -158,7 +162,7 @@ test('the land knows of the slide: stones at its foot lie in the pool, and other
 })
 
 test('water stays on the stone or in front of it, never turns back, and its lanes never cross', () => {
-  for (const [name, s] of Object.entries(falls)) for (const feed of [1, 10.5, 24]) {
+  for (const [name, s] of Object.entries({ ...falls, ...courses })) for (const feed of [1, 10.5, 24]) {
     const flow = new m.SlideFlow(m.slideFront(s))
     flow.solve(feed)
     assert.ok(flow.rows > 60 && flow.rows <= m.maxRows, name)
@@ -336,4 +340,47 @@ test('only the water in the mix splashes white where it lands', () => {
   const mixed = m.slideDrops({ ...s, liquidMix: 50 }, 2)
   assert.ok(mixed > 2000 && mixed < 4500, `${mixed}`)
   assert.equal(m.slideDrops({ ...s, spray: 0 }, 2) + m.slideDrops({ ...s, freeze: 100 }, 2), 0)
+})
+
+test('old scenes keep their course, and the cliff and shot targets follow a lowered lip', () => {
+  for (const [key, value] of Object.entries(m.courseDials.defaults)) assert.equal(m.laterDefaults[key], value)
+  assert.equal(m.customCourse(falls['Sable steps']), false)
+  const s = { ...courses['Granite slide'], region: 'Lake cliff' }
+  const p = m.slideFront(s), path = m.slidePath(s)
+  assert.equal(p.top, 2.52)
+  assert.equal(p.run, 8)
+  assert.ok(Math.abs(m.cliffForm(s).top(p.x, -3.26) - p.top - .01) < 1e-6)
+  assert.ok(path(0, 0).y > 2.3)
+  assert.ok(path(0, 1).y < .1)
+  for (const across of [-.65, 0, .6]) {
+    const hit = m.waterMark(s, 'Impact', across)
+    const mid = m.curtainMark(s, across, hit, 3.17)
+    for (const [mark, t] of [[m.waterMark(s, 'Lip', across), 0], [mid, .5], [hit, 1]]) {
+      const point = path(across / 2, t)
+      assert.deepEqual(mark.toArray(), [point.x, point.y + .045, point.z])
+    }
+  }
+})
+
+test('a split brink leads around the middle shelf to a single deep last step', () => {
+  const s = { ...courses['Split gorge'], slideFinish: 1 }
+  const p = m.slideFront(s), straight = m.slideFront({ ...s, slideBend: 0 })
+  assert.equal(p.boss.across, 0)
+  assert.ok(Math.abs(p.steps[1].middle - straight.steps[1].middle - s.slideBend) < 1e-6)
+  assert.equal(p.steps[2].middle, straight.steps[2].middle)
+  assert.ok(Math.abs(p.steps[2].y - p.top * .75) < 1e-6)
+  const flow = m.slideCourse(s).flow
+  const gap = r => Math.min(...Array.from({ length: slideLanes }, (_, i) => Math.abs(lane(flow, r, i)[0] - p.x)))
+  const rows = Array.from({ length: flow.rows }, (_, i) => i)
+  assert.ok(rows.some(r => lane(flow, r, 0)[1] > p.steps[1].y && gap(r) > .18), 'open at the lip')
+  assert.ok(gap(flow.rows - 1) < .1, 'closed at the pool')
+})
+
+test('the lowest, most divided slide fits the lane table and keeps a positive travel time', () => {
+  for (const slideSteps of [1, 3, 7]) {
+    const s = { ...courses['Split gorge'], slideDrop: 1.5, slideSteps, slideRun: 8, slideFinish: 1, slideBend: 1.5 }
+    const flow = m.slideCourse(s).flow
+    assert.ok(flow.seconds > 0 && flow.rows <= m.maxRows)
+    assert.ok(flow.data.every(Number.isFinite))
+  }
 })
