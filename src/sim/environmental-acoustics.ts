@@ -225,9 +225,9 @@ function reflections(s: Settings, room: Room, ground?: Ground, camera?: AreaList
       dz = point(2) - lz
     const last = Math.hypot(dx, dy, dz)
     const path = Math.hypot(point(0) - x, point(1) - y, point(2) - z) + last
-    // Project the final leg onto camera right. Turning in place through 180°
-    // reverses the pan of each reflection without changing its path length or
-    // gain.
+    // The dot product measures the final leg along the listener’s right axis.
+    // Reversing that axis negates the pan coordinate. Path length and gain
+    // stay the same because neither depends on orientation.
     const facing = dx * (right?.[0] ?? 1) + dy * (right?.[1] ?? 0) + dz * (right?.[2] ?? 0)
     const pan = limit(facing / Math.max(0.25, last), -1, 1)
     // The direct sound sets time zero. Only the extra distance travelled by the

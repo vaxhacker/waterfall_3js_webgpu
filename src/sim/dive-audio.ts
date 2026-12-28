@@ -70,9 +70,9 @@ export function createDiveFilter(source: AudioNode, output: AudioNode) {
       cancel = afterFade(ctx, 0.34, close)
     }
     const mix = listener?.mix ?? 0
-    // Including the permanent dry wire gives (1 - mix) * source + .84 * mix * low. The
-    // two gains need the same time constant so the subtraction tracks the return
-    // through a surface crossing.
+    // Including the permanent dry wire gives (1 − mix) × source + .84 × mix × low.
+    // Matching time constants keep the subtraction in step with the filtered
+    // return while mix changes.
     sends.set(sends.subtract.gain, -mix, .022)
     sends.set(sends.water.gain, .84 * mix, .022)
   }
