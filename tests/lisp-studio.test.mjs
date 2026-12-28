@@ -77,7 +77,7 @@ test('a later built-in ID keeps its native commands and the saved layout can be 
   const source = layout('octopus')
   lisp.restore(ids.map(layout))
   for (const id of ids) {
-    assert.equal(say("(source '" + id + ')').lines[0].fill, layout(id))
+    assert.equal(say(`(source '${id})`).lines[0].fill, layout(id))
     assert.deepEqual([...say(`(open "${id}")`).windows], [[id, true]])
   }
   assert.equal(say('(apps "octopus")').lines.find(line => line.text === 'octopus').fill, "(source 'octopus)")

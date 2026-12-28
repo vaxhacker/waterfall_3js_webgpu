@@ -179,7 +179,7 @@ test('Sync across the first pulse keeps the simulation running', () => {
       const detector = { value: 0, readTick: () => clock.at(now), readPulse: () => age => clock.at(now - age) }
       m.advanceLive(sim, 1 / fps, s, m.renderSettings(s, sim, detector), detector)
     }
-    assert.equal(sim.advance(.1, m.defaults), 12, fps + ' fps')
+    assert.equal(sim.advance(.1, m.defaults), 12, `${fps} fps`)
   }
   assert.equal(m.position(s.px24, 120, .1, -.064), 0)
 })

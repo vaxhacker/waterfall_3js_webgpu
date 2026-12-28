@@ -56,7 +56,7 @@ export function studioSyntax(name: string, args: readonly Value[], library: Map<
 // Saved layouts can keep a display title, but generated commands and
 // embedded panels always use the exact ID to reach a native app.
 export function customLayout(library: ReadonlyMap<string, Value>, id: string) {
-  return Object.hasOwn(appDirectory, id) ? undefined : library.get('defapp ' + id)
+  return Object.hasOwn(appDirectory, id) ? undefined : library.get(`defapp ${id}`)
 }
 
 export function librarySource(key: string, value: Value) {

@@ -13,7 +13,13 @@ const { outputFiles } = await build({
     export { route } from './src/controls/bindings'
   ` },
   banner: { js: `
-    export const window = new EventTarget(), document = new EventTarget()
+    // Node's EventTarget needs an options object to remove capture listeners.
+    class TestWindow extends EventTarget {
+      removeEventListener(type, listener, options) {
+        super.removeEventListener(type, listener, options === true ? { capture: true } : options)
+      }
+    }
+    export const window = new TestWindow(), document = new EventTarget()
     document.getSelection = () => ({ isCollapsed: true })
     export class HTMLElement extends EventTarget { matches() { return false } }
     export class HTMLButtonElement extends HTMLElement {}

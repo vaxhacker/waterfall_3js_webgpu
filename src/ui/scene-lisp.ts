@@ -538,8 +538,8 @@ export class SceneLisp {
         const custom = name === 'describe-app' && Object.hasOwn(appDirectory, query.toLowerCase())
           ? [] : this.definitions('defapp ', query)
         this.list([...custom.map(title => () => Object.hasOwn(appDirectory, title)
-          ? { text: title, note: 'Rename this saved layout in its source', fill: "(source '" + title + ')' }
-          : { text: title, fill: '(embed ' + show(title) + ')' }), ...lines], 'apps')
+          ? { text: title, note: 'Rename this saved layout in its source', fill: `(source '${title})` }
+          : { text: title, fill: `(embed ${show(title)})` }), ...lines], 'apps')
         return [...custom, ...ids.map(titleOf)]
       }
       case 'embed': {

@@ -5,7 +5,7 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   entryPoints: ['src/path-store.ts'], bundle: true, platform: 'node', format: 'esm', write: false,
 })
-const paths = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
+const paths = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
 const eye = { t: 0, x: 0, y: 6, z: 10, yaw: 0, pitch: 0, roll: 0, fov: 55 }
 const track = x => [eye, { ...eye, x, t: 2 }]
 
@@ -75,8 +75,8 @@ test('a read failure is stable for one visit and retried when the camera comes b
 })
 
 for (const committed of [false, true]) {
-  test('overlapping recordings roll back to the last commit when the first write ' + (committed ? 'succeeds' : 'fails'), async t => {
-    const name = 'replacement-' + committed
+  test(`overlapping recordings roll back to the last commit when the first write ${committed ? 'succeeds' : 'fails'}`, async t => {
+    const name = `replacement-${committed}`
     const state = storage(t, name)
     await paths.scenePath(name)
     const first = paths.scenePath(name, track(2))
