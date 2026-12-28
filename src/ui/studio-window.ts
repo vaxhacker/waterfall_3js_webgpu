@@ -7,6 +7,7 @@ import { foundation } from './foundation'
 import { icon } from './icons'
 import { overtaken } from './jump-line'
 import styles from './styles/studio-window.css'
+import instruments from './styles/instrument-windows.css'
 
 import { SteadyBar } from './steady-bar'
 import { WindowMotion } from './window-motion'
@@ -15,7 +16,7 @@ import { WindowSize } from './window-size'
 /** A nonmodal tool window. Pointer capture lets a drag cross the canvas
  * without handing the gesture to the camera or a water tool. */
 export class StudioWindow extends LitElement {
-  static override styles = [...foundation, WindowMotion.styles, styles]
+  static override styles = [...foundation, WindowMotion.styles, styles, instruments]
   static override properties = {
     heading: {},
     subtitle: {},

@@ -35,7 +35,7 @@ article {
   --value-pad: 0;
   --input-width: 58px;
   position: relative;
-  height: clamp(572px, 100dvh - var(--sleeve-top, 0px) - 62px, 756px);
+  height: clamp(572px, 100dvh - var(--case-top, 0px) - 62px, 756px);
   overflow: hidden;
   color: var(--ink);
   color-scheme: light;
@@ -222,7 +222,7 @@ article > .presets { position: absolute; left: calc(var(--spine) + 21px); bottom
 .strip .pin { width: 24px; margin: 0; border-radius: 0; color: var(--ink); }
 .strip .pin[aria-pressed='true'] { color: #c80040; background: none; }
 
-article[data-phone] { height: clamp(560px, 100dvh - var(--sleeve-top, 0px) - 62px, 700px); }
+article[data-phone] { height: clamp(560px, 100dvh - var(--case-top, 0px) - 62px, 700px); }
 [data-phone] .modes button { font-size: 12px; }
 [data-phone] .quantity output { font-size: 27px; }
 [data-phone] .quick { left: calc(var(--spine) + 11px); right: 11px; top: calc(var(--side) + 5px); bottom: 84px; grid-template-rows: 48px minmax(0, 1fr) 46px; }

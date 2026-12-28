@@ -1,0 +1,83 @@
+/* The picture gets the height left over by the controls. Fit the default
+   size to the screen but let WindowSize set its own width and height.
+   Center on the preferred height, even when the user resizes the frame. */
+:host(#frondz)  { --window-width: 930px; --window-preferred-height: 1000px; }
+:host(#shroomz) { --window-width: 860px; --window-preferred-height: 820px; }
+:host(#fathomz) { --window-width: 860px; --window-preferred-height: 800px; }
+:host(#mudd)    { --window-width: 880px; --window-preferred-height: 820px; }
+:host(#toxic)   { --window-width: 980px; --window-preferred-height: 824px; }
+:host(#oldgrowth) {
+  --window-width: 924px;
+  --window-preferred-height: 1060px;
+  /* Keep the toolbar and Explorer free to the right. */
+  left: max(8px, 100vw - max(310px, var(--desk-reserve, 0px)) - 950px);
+}
+:host(:is(#frondz, #shroomz, #fathomz, #mudd, #toxic, #oldgrowth)) {
+  --window-height: min(var(--window-preferred-height), 100dvh - 16px);
+  top: clamp(8px, (100dvh - var(--window-preferred-height)) / 2, 60px);
+}
+
+/* The surgery stands to the right, like MOSS, with the bar in view where there is room. */
+:host(#openwide) {
+  --window-width: 1060px;
+  --window-height: min(900px, 100dvh - 16px);
+  top: 8px;
+  left: max(8px, 100vw - var(--desk-reserve, 0px) - 1268px);
+}
+@media (width > 810px) and (height >= 860px), (810px < width < 1276px) and (height >= 710px) {
+  :host(#openwide) {
+    --window-height: min(900px, 100dvh - 84px);
+    top: 76px;
+    left: max(8px, 100vw - var(--desk-reserve, 0px) - 1080px);
+  }
+}
+:host(#pelt) {
+  --window-width: 1016px;
+  --window-height: min(964px, 100dvh - 16px);
+  top: 8px;
+  left: max(8px, 100vw - var(--desk-reserve, 0px) - 1224px);
+}
+/* A low screen gives MOSS its whole height and keeps the Apps button free
+   beside it. With more room, or less width, the whole bar stays in view. */
+@media (width > 810px) and (height >= 860px), (810px < width < 1232px) and (height >= 710px) {
+  :host(#pelt) {
+    --window-height: min(964px, 100dvh - 84px);
+    top: 76px;
+    left: max(8px, 100vw - var(--desk-reserve, 0px) - 1036px);
+  }
+}
+
+/* Only open windows stretch. The hidden content must leave just a title
+   bar. The slot and #content are both owned by StudioWindow. */
+:host(:is(#frondz, #shroomz, #fathomz, #mudd, #toxic, #oldgrowth, #openwide, #pelt)) {
+  & section:has(#content:not([hidden])) { height: var(--window-height); }
+  & #content:not([hidden]) { flex: 1; padding: 0; overflow-x: hidden; }
+  & ::slotted(instrument-view) { display: grid; min-height: 100%; }
+}
+
+/* Keep the falls visible beside these cases, or above them on a phone.
+   Each face also reads --case-top to fit its drawing inside the window. */
+:host(:is(#flood, #icicle, #spheres)) {
+  --window-width: min(50vw, 640px);
+  --case-top: clamp(8px, 100dvh - 818px, 72px);
+  --window-height: calc(100dvh - var(--case-top) - 10px);
+  left: clamp(8px, 1vw, 18px);
+  top: var(--case-top);
+}
+@media (width < 780px) and (orientation: portrait), (width < 568px) {
+  :host(:is(#flood, #icicle, #spheres)) {
+    --window-width: 100vw;
+    --case-top: clamp(16dvh, 100dvh - 625px, 26dvh);
+    left: 8px;
+  }
+}
+
+/* The faceplate reaches every edge. */
+:host(#puremoods) { --window-width: 520px; }
+:host(#beatdevil) { --window-width: 456px; }
+:host(#wf33) { --window-width: 820px; }
+:host(#leakypipe) { --window-width: 620px; }
+:host(.instrument:is(#flood, #icicle, #spheres, #puremoods, #beatdevil, #wf2080, #wf33, #leakypipe)) #content {
+  padding: 0;
+  border-top: 0;
+}
