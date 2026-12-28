@@ -1,4 +1,4 @@
-import { inputDispatcher } from '../controls/input-dispatcher'
+import { focusedKey } from '../controls/focused-key'
 import { html, LitElement, nothing, type PropertyValues } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
 import { emit } from './events'
@@ -75,7 +75,7 @@ export class TagManager extends LitElement {
       return html`<li>
         <input aria-label=${`Rename ${name}`} maxlength=${this.limit} autocomplete="off" .value=${name}
           @change=${(e: Event) => this.rename(name, e.currentTarget as HTMLInputElement)}
-          @keydown=${inputDispatcher.focused((e: KeyboardEvent) => {
+          @keydown=${focusedKey((e: KeyboardEvent) => {
             const input = e.currentTarget as HTMLInputElement
             if (e.key === 'Enter') {
               e.preventDefault()
