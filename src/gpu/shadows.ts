@@ -208,7 +208,6 @@ export class ShadowPass {
   private fixed?: { texture: GPUTexture; spans: number[] }
   private sunGroup?: GPUBindGroup
   private fanSun?: { view: GPUTextureView; group: GPUBindGroup }
-  private treeSun?: GPUBindGroup
   private plainSun?: GPUBindGroup
 
   constructor(
@@ -301,7 +300,7 @@ export class ShadowPass {
   }
 
   private drawCasters(pass: GPURenderPassEncoder, frame: ShadowFrame) {
-    const { device, p, uniforms } = this.context
+    const { p } = this.context
     const {
       s,
       treeRoots,
@@ -317,11 +316,7 @@ export class ShadowPass {
       grain,
       christmas,
     } = frame
-    if (treeRoots) {
-      this.treeSun ??= bindGroup(device, p.treeShadow.getBindGroupLayout(0), [{ buffer: uniforms[0] }])
-      pass.setBindGroup(0, this.treeSun)
-      treeRoots.draw(pass, () => p.treeShadow)
-    }
+    treeRoots?.drawShadow(pass, this.context)
     if (poppies) {
       pass.setPipeline(p.poppyShadow)
       pass.setBindGroup(0, this.plantSun)

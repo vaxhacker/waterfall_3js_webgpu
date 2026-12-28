@@ -16,7 +16,7 @@ import type { RenderAssets } from './render-assets'
 import type { QualityLevel } from './render-quality'
 import type { RockSlide } from './rock-slide'
 import { linearProjection } from './scan-visibility'
-import { type TreeRootDraw, treeRootProp } from './tree-root-draw'
+import type { TreeRootDraw } from './tree-root-draw'
 
 /** The light, probe and camera passes share exactly the geometry that
  * is ready for this frame. A warming optional mesh stays out of all three. */
@@ -83,7 +83,7 @@ export function prepareTerrain(assets: RenderAssets, ground: GroundMeshes, frame
       pass.setBindGroup(1, assets.bankPass())
       slide.drawStone(pass, variant(p.bank(frame.drySlide ? 'slideStone' : 'floodSlideStone', frame.parts)))
     }
-    treeRoots?.draw(pass, () => variant(p.prop(treeRootProp)))
+    treeRoots?.draw(pass, p, variant)
     iceCone?.draw(
       pass,
       () => variant(p.icicles),
@@ -147,7 +147,7 @@ export function prepareTerrain(assets: RenderAssets, ground: GroundMeshes, frame
       const scan = variant(p.coat(plant, 'Scan'))
       field.draw(pass, scan, false, projected, index ? mirrorScans : 'all')
       stones?.draw(pass, scan, close)
-      treeRoots?.draw(pass, () => variant(p.coat(plant, 'Root')))
+      treeRoots?.drawCoat(pass, p, plant, variant)
       slide?.drawStone(pass, variant(p.coat(plant, 'Slide')), layers)
     }
     if (stands) moss.drawStrands(pass, () => variant(p.mossStrands), index)
