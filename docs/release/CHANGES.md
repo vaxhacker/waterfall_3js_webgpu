@@ -2,6 +2,17 @@
 
 [Play](https://thewaterfall.co/) · [Studio map](../STUDIO-MAP.md) · [Release checklist](STUDIO-CHECKLIST.md)
 
+## 1.21.0 · Hear the wind, spray and rain in the mix
+
+- Press M for Mixer. In Sound preset → Landscape effects, choose Falls · Wind coast and switch the Falls channel on. Wind opens the rhythm in TURBULENCE and spray lifts its filter. For a different rhythm, turn on Drums and choose Drums · Tin rain.
+- In Mixer, choose Add effect on a strip. Put RIPTIDE before MISTBANK to send a distorted attack into a spreading echo. Swap them to hear the tail break up. For four separate distortion bands, add UNDERTOW and try Shore break.
+- Open Glue compressor and change Circuit to hear the same settings through six new compressors. Try Opto on a sustained sound or FET on a short hit. Clean keeps the original response.
+- Shape three bands separately in AUDIOWARMER. Give Reverb a steel plate, springs or a gated tail, and try sending SPACEDUB repeats through tape and springs.
+- Compare levels and loudness in the seven new SPECTRASCOPE panels. Instant Replay keeps the final audible samples when you stop.
+- Connect a first LFO or sidechain from a compact editor or instrument strip. Use the connected view on a channel to see which controls are already moving. Illustrated menus and dial labels help you compare choices from the keyboard.
+- Look to the left in Hidden Sanctuary. The upper bank leaves room for the side cascade. Along the banks, bamboo and loose stones give the water and ruined columns more room.
+- Renaming a preset keeps its theme and preview framing. Edited scenes keep their own opening, and existing links keep the same control assignments.
+
 ## 1.20.0 · Cross Benson Bridge at Multnomah Falls
 
 - Open Multnomah Falls and follow the upper drop past the bridge to the lower pool. For the same crossing in winter, try Closed Until the Thaw, the 520th scene. The eight shots in Crossing Multnomah Creek take you through both seasons.
