@@ -6,7 +6,7 @@ import { deerHead } from './deer-head'
 import { headForm } from './deer-head-forms'
 import { hooves } from './deer-hoof'
 import { markingsOf } from './deer-markings'
-import { rigOf, type Animal, type Point3 } from './deer-rig'
+import { jointIndex, rigOf, type Animal, type Point3 } from './deer-rig'
 
 /** Metres between points on the trunk, and across and along the legs, and the
  * hairs on them, from an animal that fills the frame to one across the pool. */
@@ -28,7 +28,23 @@ function body(animal: Animal, level: number): Mesh {
     const { white, dark, down, longer } = markings(p, n)
     return { thin: dark, spare: white, own: down, fur: fur * longer }
   }
+  // Use cross-sections normal to the neck, independent of the nearest
+  // muscle. Start at the withers and finish on the rigid skull just before
+  // the two meshes overlap. The long slope into the poll needs a gradual
+  // hand-off, especially when the head is down.
+  const length = -past(...at.neck1)
+  const clamp = (t: number) => Math.max(0, Math.min(1, t))
   drawSkin(form, {
+    bind(x, y, z, share, total) {
+      const t = 1 + past(x, y, z) / length
+      if (t <= .1) return
+      const neck = clamp((t - .1) / .41), top = clamp((t - .23) / .54)
+      const head = clamp((t - .22) / .75) ** 3
+      for (let i = 0; i < share.length; i++) share[i]! *= 1 - neck
+      share[jointIndex.neck2]! += total * neck * (1 - head) * (1 - top)
+      share[jointIndex.neck3]! += total * neck * (1 - head) * top
+      share[jointIndex.head]! += total * neck * head
+    },
     min: [0, knee - .08, tail], max: [.34 * wide, at.head[1] + .3 * skull, at.head[2] + .7 * skull], cell: [trunk, trunk, trunk],
     keep: (x, y, z) => Math.min(y - knee + overlap, .04 * skull - past(x, y, z)),
   }, mesh, mark)

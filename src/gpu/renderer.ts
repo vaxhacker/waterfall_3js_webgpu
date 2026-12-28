@@ -2272,7 +2272,7 @@ export class Renderer {
     }
     this.deer?.gather(s, this.ground, this.area, wait)
     const deer = shows('deer', !!this.deer?.any, `${s.shadows}`) ? this.deer : undefined
-    deer?.move(s, sim.time)
+    deer?.move(s, sim.time, undefined, (x, z) => sim.poolLevel(s, x, z))
     // Another kind has other bark and leaves. The trees that stand stay until those can be drawn.
     const grown = redwoodsGrow(s), giant = s.redwoodKind === 'Giant sequoia', fineBark = q > 0 && !this.miniature
     // Keep the grove and its shadows on one compilation queue. A click on

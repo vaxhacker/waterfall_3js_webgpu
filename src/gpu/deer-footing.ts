@@ -43,6 +43,9 @@ export function squareOf({ animal, size, seed }: Pick<Deer, 'animal' | 'size' | 
   return feetOf(rig).map(([side, , fore], i): readonly [side: number, fore: number] => [size * side, size * (fore + loose * sin(40 * seed + 2.4 * i))])
 }
 
+/** Slight relaxation of the legs when standing still, in model metres. */
+export const standingRise = (withers: number) => -.013 * 1.04 * withers
+
 /** How the trunk settles over four hooves at these heights: tipped with the
  * slope, though less than it, and lower where the legs would not reach. One
  * that lies follows the ground. */

@@ -111,14 +111,14 @@ export class DeerHerd {
   }
   /** Pose every deer for this moment and hand their looks to the shader. False
    * when all of them are just as they were. */
-  move(now: Settings, time: number, poses?: readonly DeerPose[]) {
+  move(now: Settings, time: number, poses?: readonly DeerPose[], surface?: (x: number, z: number) => number) {
     // Whoever is about to leave does not put on the coat of the next.
     const s = this.coming && this.last || now, grown = this.size ? s.deerSize / this.size : 1
     this.last = s
     this.antlers = ageOf(s)
     for (const [i, placed] of this.deer.entries()) {
       const deer = grown === 1 ? placed : { ...placed, size: grown * placed.size, placed: placed.size }
-      const pose = poses?.[i] ?? deerMotion(deer, s, time, this.deer), { animal, seed, size } = deer, rig = rigOf(animal)
+      const pose = poses?.[i] ?? deerMotion(deer, s, time, this.deer, surface), { animal, seed, size } = deer, rig = rigOf(animal)
       solvePose(rig, pose, this.data, i * poseFloats, size)
       const { at: { head: atlas }, ring: { middle, axis }, skull } = rig
       this.data.set([

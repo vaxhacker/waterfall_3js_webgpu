@@ -3,7 +3,7 @@ import { poolStage } from '../sim/ripples'
 import type { Settings } from '../sim/settings'
 import { strideOf, walk } from './deer-gait'
 import { aimOf, clamp, during, eased, feintOf, flung, mindOf, shareOf, smooth, sounds, turning, type Look, type Mind } from './deer-mind'
-import { neckTo, type DeerPose } from './deer-pose'
+import { drinkAt, drinkingNose, neckTo, type DeerPose } from './deer-pose'
 import { rigOf } from './deer-rig'
 import type { Deer } from './deer-sites'
 import { midStep, progress, shuffle, type Progress } from './deer-steps'
@@ -17,7 +17,7 @@ interface Bearing { neck?: number; nose: number; rise: number; pitch: number }
 const stances: Record<DeerStance, Bearing> = {
   Standing: { neck: -.3, nose: -.42, rise: 0, pitch: 0 },
   Grazing: { nose: -1.2, rise: -.045, pitch: -.07 },
-  Drinking: { nose: -.92, rise: -.075, pitch: -.12 },
+  Drinking: { nose: drinkingNose, rise: 0, pitch: 0 },
   'Lying down': { neck: .02, nose: -.34, rise: -.46, pitch: .03 },
   Walking: { neck: -.18, nose: -.45, rise: 0, pitch: 0 },
 }
@@ -149,7 +149,7 @@ function blinkAt({ mind, does }: Self, time: number) {
 /** What a deer does at a moment. It depends on its arguments alone, so that
  * pause, reverse, photos and tours agree. At Movement 0 it holds still.
  * `herd` are all deer that stand together: one of them keeps watch. */
-export function deerMotion(deer: Deer, s: Settings, now: number, herd: readonly Deer[] = [deer]): DeerPose {
+export function deerMotion(deer: Deer, s: Settings, now: number, herd: readonly Deer[] = [deer], surface?: (x: number, z: number) => number): DeerPose {
   const { seed, stance, size, animal } = deer, busy = s.deerMovement, moves = busy > 0, time = moves ? now : 0, live = min(1, 3 * busy)
   const base = stances[stance], rig = rigOf(animal), tall = rig.at.bladeL[1] / .865, lies = stance === 'Lying down', eats = base.neck === undefined, drinks = stance === 'Drinking'
   const mind = mindOf(deer), { haste } = mind, walking = moves ? progress(deer, time) : midStep(deer)
@@ -161,15 +161,31 @@ export function deerMotion(deer: Deer, s: Settings, now: number, herd: readonly 
 
   // While the mouth is down it goes from one tuft to the next, to the side, ahead and in under the breast.
   const low = lies ? doze : eats ? base : stances.Grazing, high = eats ? stances.Standing : base, down = lies ? 0 : 1 - breast.lift
-  const [side, far, nip] = mind.patch.at(time) as [number, number, number], roams = live * (drinks ? .25 : 1), feeds = live * clamp(1 - 6 * abs(neck.lift)), bite = drinks || lies ? 0 : feeds * jaws.bites
-  const rise = tall * (lies ? base.rise : low.rise * down), pitch = body.pitch + (lies ? base.pitch : low.pitch * down) + .025 * roams * far * down, noseLow = low.nose + .2 * roams * nip
-  const reaches = stretch + .06 * roams * far, tuft = .5 * roams * side
-  /** How far down the neck goes until the mouth is at the grass, or on the face of the water. */
+  const [side, far, nip] = mind.patch.at(time) as [number, number, number], roams = drinks ? 0 : live, feeds = live * clamp(1 - 6 * abs(neck.lift)), bite = drinks || lies ? 0 : feeds * jaws.bites
+  // It leans into a walk before it starts, and back before it stands.
+  const push = walking.soon - walking.speed, start = moves ? startled(self, time) : 0
+  const rests = lies ? 0 : during(mind.rests, time, (act, since) => self.does(act.need) * act.side * flung(since, .8) * (1 - eased(time - act.to, .5))) * (1 - clamp(1.4 * breast.alert)) * walking.stays
+  const bodyRise = body.rise + .004 * breath - .022 * start - .012 * abs(rests)
+  const sway = aside - .028 * tall * rests
+  // Find the mouth over still water, then follow the local surface there.
+  const drink = () => {
+    const reach = (water: number) => drinkAt(rig, (water - body.y) / size, body.pitch, body.roll, bodyRise)
+    const level = poolStage(s, now), still = reach(level)
+    const fore = size * (still.reach + along), left = size * (still.side + sway)
+    const x = body.x + fore * sin(heading) + left * cos(heading), z = body.z + fore * cos(heading) - left * sin(heading)
+    const water = max(surface?.(x, z) ?? level, deer.ground(x, z) + .012 * size)
+    return water === level ? still : reach(water)
+  }
+  const sip = drinks ? drink() : undefined
+  const rise = lies ? tall * base.rise : (sip?.rise ?? tall * low.rise) * down
+  const pitch = body.pitch + (lies ? base.pitch : (sip?.pitch ?? low.pitch + .025 * roams * far) * down)
+  const noseLow = low.nose + .2 * roams * nip
+  const reaches = sip?.stretch ?? stretch + .06 * roams * far, tuft = .5 * roams * side
   const toGrass = () => {
     const way = heading + .5 * tuft, ahead = .78 * size * tall, grass = deer.ground(body.x + ahead * sin(way), body.z + ahead * cos(way)), water = poolStage(s, now) - .004
     return neckTo(rig, (max(grass + .02 * size, water) - body.y) / size, { rise: tall * low.rise + body.rise, pitch: body.pitch + low.pitch + .025 * roams * far, nose: noseLow, stretch: reaches })
   }
-  const neckLow = low.neck ?? (skull.lift !== 1 || breast.lift !== 1 ? toGrass() : 0)
+  const neckLow = sip?.neck ?? low.neck ?? (skull.lift !== 1 || breast.lift !== 1 ? toGrass() : 0)
   // It lets the neck sink as it calms down, and stands tall when it does not.
   const neckHigh = high.neck! - .06 * seed - (lies ? .06 : .05 + .2 * mind.bearing.at(time)[0]!) * live * (1 - neck.alert) * (1 - .7 * walking.speed) + (lies ? .16 : .32) * neck.alert
   const neckUp = ({ lift }: Head) => neckHigh + (neckLow - neckHigh) * (1 - lift)
@@ -177,9 +193,6 @@ export function deerMotion(deer: Deer, s: Settings, now: number, herd: readonly 
   /** Up to a right angle the neck does a good half of a turn, and more of what is beyond. */
   const share = (yaw: number) => yaw * (.56 + (flank.neck / flank.head - .56) * smooth(1, 2.4, abs(yaw)))
 
-  // It leans into a walk before it starts, and back before it stands.
-  const push = walking.soon - walking.speed, start = moves ? startled(self, time) : 0
-  const rests = lies ? 0 : during(mind.rests, time, (act, since) => self.does(act.need) * act.side * flung(since, .8) * (1 - eased(time - act.to, .5))) * (1 - clamp(1.4 * breast.alert)) * walking.stays
   const shakes = live * calm * during(mind.shakes, time, (act, since) => self.does(act.need * 1.5) * sin(PI * clamp(since / (act.to - act.from))) ** .7 * sin(35 / haste * since))
   const chewing = live * calm * (1 - skull.licks) * (1 - walking.speed) * ((eats ? .9 : .8 * jaws.cud) * (1 - feeds) + .4 * feeds * (1 - jaws.bites))
   const chews = jaws.grinds * (drinks ? .35 * feeds : chewing)
@@ -191,14 +204,14 @@ export function deerMotion(deer: Deer, s: Settings, now: number, herd: readonly 
   return {
     x: body.x, y: body.y, z: body.z, heading, roll: body.roll - .055 * curve.bend * walking.speed ** 2,
     pitch: pitch - .014 * push + .02 * start, bend: body.bend + curve.bend + (lies ? .1 : .16) * yawOf(breast),
-    rise: body.rise + rise + .004 * breath - .022 * start - .012 * abs(rests),
-    hips: hips - .13 * rests, shoulders: shoulders + .04 * rests, sway: [aside - .028 * tall * rests, along + tall * (.022 * push + .035 * roams * far * down - .012 * start)],
+    rise: bodyRise + rise, steady: drinks ? clamp(down) : 0,
+    hips: hips - .13 * rests, shoulders: shoulders + .04 * rests, sway: [sway, along + tall * (.022 * push - .012 * start) + (sip?.forward ?? .035 * tall * roams * far) * down],
     feet: footwork(self, body.feet, rests, stampOf(self, time)),
     neck: [neckUp(skull) + nod - .1 * push + .035 * bite * jaws.tugs + (eats ? 0 : .05 * live * calm * jaws.swallows), share(yawOf(neck)) + .5 * curve.soon, 1 + (reaches - 1) * (lies ? 0 : clamp(1 - neck.lift)) + reach],
     // The upper half of the neck comes after the lower.
     crook: .5 * (neckUp(breast) - neckUp(skull)),
     head: [
-      noseLow + (high.nose - noseLow) * neck.lift + skull.nose * clamp(skull.lift) + .24 * skull.alert - .35 * nod + .06 * push + .07 * bite * jaws.tugs - .04 * chews - .09 * licking,
+      noseLow + (high.nose - noseLow) * neck.lift + skull.nose * clamp(skull.lift) + .24 * skull.alert - .35 * nod + .06 * push + .07 * bite * jaws.tugs - (drinks ? 0 : .04 * chews) - .09 * licking,
       yawOf(skull) + curve.soon + .12 * shakes, skull.tilt * clamp(skull.lift) + .3 * shakes + .12 * skull.licks * sign(skull.yaw),
     ],
     jaw: .13 * bite * jaws.opens + .075 * chews, grind: drinks ? 0 : .021 * chewing * jaws.across,

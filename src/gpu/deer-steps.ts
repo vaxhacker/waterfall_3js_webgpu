@@ -1,5 +1,5 @@
 import type { DeerStance } from '../sim/placed-deer'
-import { holdAt, settleOver, squareOf } from './deer-footing'
+import { holdAt, settleOver, squareOf, standingRise } from './deer-footing'
 import { slopeUnder, strideOf, swinging, walk, type Path, type Stand } from './deer-gait'
 import { clamp, dice, smooth, Stretches, type Mind, type Shuffle } from './deer-mind'
 import type { DeerPose, Foot } from './deer-pose'
@@ -80,7 +80,7 @@ export function shuffle(deer: Deer, { steps, haste }: Mind, time: number, live: 
     foot.z = z + grown * (foot.z - z)
     foot.y = ground(foot.x, foot.z) + grown * up
   }
-  return { x, y, z, heading: deer.heading + body.turned, feet, pitch, roll, rise: withers * 1.04 * -.013, bend: 0, sway, hips, shoulders, nod: 0 }
+  return { x, y, z, heading: deer.heading + body.turned, feet, pitch, roll, rise: standingRise(withers), bend: 0, sway, hips, shoulders, nod: 0 }
 }
 /** A part of a way that a deer goes without a stop. */
 interface Run { path: Path; from: number; to: number; at: number; until: number; pace: number; starts: number; stops: number }
