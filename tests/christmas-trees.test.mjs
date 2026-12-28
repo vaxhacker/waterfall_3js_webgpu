@@ -4,6 +4,7 @@ import { test } from 'node:test'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { build } from 'esbuild'
 import { m } from './gpu-commands.mjs'
+import { readShader } from './wgsl-parts.mjs'
 
 const { outputFiles } = await build({
   stdin: {
@@ -301,11 +302,11 @@ test('the trees of a scene that waits for its turn are there before its first pi
 })
 
 test('every wave comes back to where it began when its clock starts again', () => {
-  const dir = 'src/gpu/christmas', read = (file) => readFileSync(`${dir}/${file}`, 'utf8')
-  const waves = ['shape.wgsl', 'baubles.wgsl', 'lights.wgsl'].flatMap((file) => [...read(file).matchAll(/(?<![\w.])(\d*\.?\d+)\*(?:t|beat)\b/g)].map(([, speed]) => speed))
+  const read = (file) => readShader('christmas/' + file)
+  const waves = ['shape', 'baubles', 'lights'].flatMap((file) => [...read(file).matchAll(/(?<![\w.])(\d*\.?\d+)\*(?:t|beat)\b/g)].map(([, speed]) => speed))
   assert.ok(waves.length >= 12, `${waves.length} waves`)
   for (const speed of waves) assert.ok(Math.abs(1000 * speed - Math.round(1000 * speed)) < 1e-9, speed)
-  assert.match(read('lights.wgsl'), /beat\*round\([^;]*\)\/1000\./)
+  assert.match(read('lights'), /beat\*round\([^;]*\)\/1000\./)
 })
 
 test('trees that stand while the scene is edited stand where they would after it is opened again', () => {

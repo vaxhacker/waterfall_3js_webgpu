@@ -398,12 +398,12 @@ test('search returns the best article first even when its place is far down the 
 
 test('the guides give the numbers of articles that the book has', async () => {
   const of = (...ids) => entries.filter(({ subject }) => ids.includes(subject)).length
-  const [all, real, work, lava] = [entries.length, falls.length, of('water', 'rock'), of('lava')]
+  const [all, real, river, work, lava] = [entries.length, falls.length, of('rivers'), of('water', 'rock'), of('lava')]
   const inScenes = falls.filter(({ scenes: list }) => list?.length && scenesOfRealFalls().includes(list[0])).length
   for (const [file, ...words] of [
     ['README.md', `${all} articles cover ${real} real falls`],
-    ['docs/FEATURES.md', `${real} real falls`, `${work} articles on how waterfalls form and work and ${lava} on magma and lava`],
-    ['docs/ENCASCADA.md', `${all} articles. ${real} are about waterfalls`, `${work} tell how falls work`, `${lava} are about magma and lava`],
+    ['docs/FEATURES.md', `${real} real falls`, `${river} articles on rivers and cascades`, `${work} articles on how waterfalls form and work and ${lava} on magma and lava`],
+    ['docs/ENCASCADA.md', `${all} articles. ${real} are about waterfalls`, `${river} follow rivers and cascades`, `${work} tell how falls work`, `${lava} are about magma and lava`],
     ['docs/GUIDE.md', `${real - inScenes} more waterfalls`],
   ]) {
     const text = await readFile(file, 'utf8')
@@ -431,4 +431,23 @@ test('the timeline opens up where dates crowd and nowhere else', () => {
     before = placeOf(at)
   }
   for (const list of [written, earth]) assert.equal(new Set(list.map(({ entry, at }) => `${entry}-${at}`)).size, list.length, 'a card twice')
+})
+
+test('the river reading path follows measured flow through the brink and into the pool', () => {
+  const river = contents('', 'rivers').flatMap(group => group.articles)
+  for (const query of ['hydraulic jump', 'drawdown', 'meniscus', 'longitudinal dispersion', 'Taylor–Culick', 'foam rafts']) {
+    assert.ok(river.includes(find(entries, query)[0]), query)
+  }
+  for (const entry of river) {
+    assert.ok(entry.technical?.length)
+    assert.ok(links(entry).every(link => !link.target.includes(':')), entry.id)
+  }
+  const sums = (id) => entryOf(id).technical.flatMap(section => section.text).join(' ')
+  const q = 4 / 3.9
+  const speed = q / (0.715 * Math.cbrt(q ** 2 / 9.81))
+  assert.ok(sums('brink').includes(`${(speed * Math.sqrt(2 * 6.4 / 9.81)).toFixed(2)} m`))
+  const second = 0.1 * (Math.sqrt(1 + 8 * 4 ** 2 / (9.81 * 0.2)) - 1)
+  assert.ok(sums('hydraulic-jump').includes(`${second.toFixed(3)} m`))
+  assert.ok(sums('thinning-sheet').includes(`${(1000 * 0.096 / 2.25).toFixed(1)} mm`))
+  assert.ok(sums('ribbons').includes(`${Math.sqrt(2 * 0.073 / (1000 * 0.001)).toFixed(2)} m/s`))
 })

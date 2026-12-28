@@ -15,6 +15,7 @@ export const bank04 = {
     normal: 58,
     reflection: 124,
     impactMist: 17,
+    fallGap: -39,
     fallPleat: 0.13,
     zoneSkySaturation: -13,
     audioSteel: 34,

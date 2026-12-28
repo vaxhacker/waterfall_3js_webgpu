@@ -4,23 +4,8 @@
  * runs only while something there is in use.
  */
 import { mosaicHeight, mosaicWidth } from '../sim/picture-signals'
+import shader from './picture-reader.wgsl'
 
-// Sixteen soft samples in each cell, so that thin lines and grain average out.
-const shader = `
-@group(0) @binding(0) var picture:texture_2d<f32>;
-@group(0) @binding(1) var linear:sampler;
-@vertex fn vertex(@builtin(vertex_index) i:u32)->@builtin(position) vec4f {
-  return vec4f(f32((i << 1u) & 2u)*2.-1.,1.-f32(i & 2u)*2.,0.,1.);
-}
-@fragment fn fragment(@builtin(position) at:vec4f)->@location(0) vec4f {
-  let cell=floor(at.xy);
-  var sum=vec3f(0.);
-  for(var y=0;y<4;y++){for(var x=0;x<4;x++){
-    let uv=(cell+(vec2f(f32(x),f32(y))+.5)*.25)/vec2f(${mosaicWidth}.,${mosaicHeight}.);
-    sum+=clamp(textureSampleLevel(picture,linear,uv,0.).rgb,vec3f(0.),vec3f(1.));
-  }}
-  return vec4f(sum/16.,1.);
-}`
 const rowBytes = 4 * mosaicWidth
 const bytes = rowBytes * mosaicHeight
 
@@ -38,7 +23,12 @@ export class PictureReader {
       label: 'Picture mosaic',
       layout: 'auto',
       vertex: { module, entryPoint: 'vertex' },
-      fragment: { module, entryPoint: 'fragment', targets: [{ format: 'rgba8unorm' }] },
+      fragment: {
+        module,
+        entryPoint: 'fragment',
+        constants: { mosaicWidth, mosaicHeight },
+        targets: [{ format: 'rgba8unorm' }],
+      },
     })
     this.sampler = device.createSampler({ magFilter: 'linear', minFilter: 'linear' })
     this.mosaic = device.createTexture({
@@ -65,13 +55,22 @@ export class PictureReader {
       colorAttachments: [{ view: this.mosaic.createView(), loadOp: 'clear', storeOp: 'store' }],
     })
     pass.setPipeline(pipeline)
-    pass.setBindGroup(0, device.createBindGroup({
-      layout: pipeline.getBindGroupLayout(0),
-      entries: [{ binding: 0, resource: picture.createView() }, { binding: 1, resource: this.sampler }],
-    }))
+    pass.setBindGroup(
+      0,
+      device.createBindGroup({
+        layout: pipeline.getBindGroupLayout(0),
+        entries: [
+          { binding: 0, resource: picture.createView() },
+          { binding: 1, resource: this.sampler },
+        ],
+      }),
+    )
     pass.draw(3)
     pass.end()
-    cmd.copyTextureToBuffer({ texture: this.mosaic }, { buffer: result, bytesPerRow: rowBytes }, [mosaicWidth, mosaicHeight])
+    cmd.copyTextureToBuffer({ texture: this.mosaic }, { buffer: result, bytesPerRow: rowBytes }, [
+      mosaicWidth,
+      mosaicHeight,
+    ])
     device.queue.submit([cmd.finish()])
     void result.mapAsync(GPUMapMode.READ).then(
       () => {
@@ -83,7 +82,9 @@ export class PictureReader {
         }
       },
       // The device went away or the reader closed. A new one starts afresh.
-      () => { this.busy = false },
+      () => {
+        this.busy = false
+      },
     )
     return true
   }

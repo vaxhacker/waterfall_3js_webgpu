@@ -124,6 +124,8 @@ export class WaveGrid {
     const dt = STEP / sub
     const count = steps * sub
     if (count > MAX_STEPS) throw new RangeError('Too many physics steps per frame')
+    // The Waves panel reports C. The stencil needs C² because both the velocity
+    // kick and the height update contribute one factor of dt.
     const courant = (waveSpeed(s) * dt * this.n) / s.basin
     const damping = 0.64 + Math.log10(1 + s.viscosity) * 1.8
     if (sim.impacts.length) this.rain.record(sim.impacts)
@@ -137,6 +139,9 @@ export class WaveGrid {
     const thaw = 1 - s.freeze / 100
     const vortex = whirlField(s)
     const motion = thaw * Math.min(1.5, Math.abs(s.fallDirection))
+    // Step in waves.wgsl reads groups of four floats. Each dispatch gets its own
+    // time, arrival, pool height and impacts. The factor 12500 also appears in the
+    // shader's conversion back to surface tension.
     this.values.set([
       this.n,
       dt,
@@ -212,8 +217,14 @@ export class WaveGrid {
     let flow = 0
     for (let i = 0; i < count; i++) {
       const time = sim.time - (count - 1 - i) * dt
+      // Dynamic offsets passed to WebGPU count bytes. Offsets into this Float32Array
+      // count floats. Each dispatch needs its own record because the queue sees the
+      // entire upload before it executes the first dispatch.
       const offset = (i * STRIDE) / 4
       if (i) this.values.copyWithin(offset, 0, STEP_FLOATS)
+      // A contact changes velocity once. Repeating the same hit on every substep would
+      // make a splash stronger on finer grids. Continuous forcing below is integrated
+      // over dt.
       if (i % sub === 0) {
         const tick = i / sub
         this.values[offset + 8] = this.schedule.span(tick)

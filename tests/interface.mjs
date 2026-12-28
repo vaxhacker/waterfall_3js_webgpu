@@ -357,8 +357,9 @@ const panel = bench(async (page, browser) => {
     .evaluateAll((items) =>
       Object.fromEntries(items.map((item) => [item.field, item.shadowRoot.querySelector('setting-jump').shadowRoot.textContent.trim()])),
     )
-  assert.match(paths.audioTempo, /Apps › Орбита/)
-  assert.match(paths.tempo, /Apps › LFO Studio/)
+  const [orbita, lfo] = await page.evaluate(() => ['orbita', 'lfo'].map(id => window.model.instruments[id].title))
+  assert.ok(paths.audioTempo.includes('Apps › ' + orbita))
+  assert.ok(paths.tempo.includes('Apps › ' + lfo))
   await find.fill('mOoN styLe')
   await explorer.getByLabel('Moon style', { exact: true }).selectOption({ index: 1 })
   await button('Pin Moon style').click()
@@ -648,6 +649,7 @@ const settings = bench(async (page) => {
     let folder = '', root
     const issues = []
     const locations = {}
+    const appPaths = {}
     const hints = window.model.createHintReview()
     const captured = new WeakMap()
     const inspectedEQ = new WeakSet()
@@ -672,8 +674,12 @@ const settings = bench(async (page) => {
           return record(key, 'Input › ' + node.view)
         }
         if (node.localName === 'sound-mixer') return record(key, window.model.mixerPath(key))
-        if (node.localName === 'instrument-view')
-          return record(key, 'Apps › ' + window.model.instruments[node.app].title)
+        if (node.localName === 'instrument-view') {
+          // Capture IDs and use the titles only to preserve the Explorer's reading order.
+          const path = 'Apps › ' + node.app
+          appPaths[path] = { id: node.app, label: 'Apps › ' + window.model.instruments[node.app].title }
+          return record(key, path)
+        }
         if (node.localName === 'zone-sends' && node.effect === 'reveal')
           return record(key, 'A/B › Second scene')
         if (
@@ -1038,7 +1044,7 @@ const settings = bench(async (page) => {
         stacks.openSetting('surgeRound')
         await stacks.updateComplete
         await collect(view.shadowRoot)
-        if (!locations.surgeRound?.includes('Apps › Stacks')) issues.push('Stacks jump to Round')
+        if (!locations.surgeRound?.includes('Apps › ' + app)) issues.push('Stacks jump to Round')
       }
       if (app === 'bash') {
         const deck = view.shadowRoot.querySelector('bash-studio')
@@ -1396,7 +1402,7 @@ const settings = bench(async (page) => {
     }
     return {
       issues,
-      locations,
+      locations, appPaths,
       hints: hints.report(),
       missing: window.schema.filter((key) => !seen.has(key)),
       missingRoutes: window.mappable.filter((key) => !mapped.has(key)),
@@ -2151,23 +2157,29 @@ if (process.argv.includes('--sidechain')) {
     ...jumpCases, settings, equations, settingJumps, tension,
   },
 })
-const { locations } = result
+const { locations, appPaths } = result
 delete result.locations
+delete result.appPaths
 if (process.argv.includes('--write-paths')) {
   const groups = {}
   const others = []
+  const label = path => appPaths[path]?.label ?? path
+  const alternate = path => appPaths[path] ? `{ app: ${JSON.stringify(appPaths[path].id)} }` : JSON.stringify(path)
   for (const [key, [path, ...more]] of Object.entries(locations)) {
     groups[path] ??= []
     groups[path].push(key)
-    if (more.length) others.push(`  ${JSON.stringify(key)}: ${JSON.stringify(more)},`)
+    if (more.length) others.push(`  ${JSON.stringify(key)}: [${more.map(alternate).join(',')}],`)
   }
   const data = Object.entries(groups)
-    .sort(([a], [b]) => a.localeCompare(b))
-    .map(([path, keys]) => `  ${JSON.stringify(path)}: ${JSON.stringify(keys.join(' '))},`)
+    .sort(([a], [b]) => label(a).localeCompare(label(b)))
+    .map(([path, keys]) => {
+      const name = appPaths[path] ? `[appLocation(${JSON.stringify(appPaths[path].id)})]` : JSON.stringify(path)
+      return `  ${name}: ${JSON.stringify(keys.join(' '))},`
+    })
     .join('\n')
   await writeFile(
     'src/ui/setting-locations.ts',
-    `// Generated from Lit controls by npm run play -- --test --interface --write-paths.\nexport const settingLocations:Record<string,string>={\n${data}\n}\nexport const otherLocations:Record<string,string[]>={\n${others.sort().join('\n')}\n}\n`,
+    `// Generated from Lit controls by npm run play -- --test --interface --write-paths.\nimport { additionalLocations, appLocation } from './setting-paths'\n\nexport const settingLocations:Record<string,string>={\n${data}\n}\nexport const { otherLocations, fallbackApps } = additionalLocations({\n${others.sort().join('\n')}\n})\n`,
   )
 }
 console.log('Lit controls passed', result)

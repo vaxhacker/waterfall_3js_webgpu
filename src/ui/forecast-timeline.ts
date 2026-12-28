@@ -1,5 +1,5 @@
 import { html, svg } from 'lit'
-import { forecastAt, forecastDials } from '../sim/forecast-cycle'
+import { forecastAt, forecastDials, stormOffset } from '../sim/forecast-cycle'
 import type { Settings } from '../sim/settings'
 import { SettingsPanel } from './fields'
 import { requiredElements } from './required-element'
@@ -14,14 +14,6 @@ const duration = (seconds: number) => {
   return s >= 3600
     ? `${Math.floor(s / 3600)}:${pad(Math.floor(s / 60) % 60)}:${pad(s % 60)}`
     : `${Math.floor(s / 60)}:${pad(s % 60)}`
-}
-
-// Both a scrub and a newly chosen cycle put the playhead at a specific
-// position without moving scene time. Save the shift on the dial's grid.
-export function stormOffset(time: number, period: number, position: number) {
-  const now = ((time % period) / period) * 100
-  const offset = (Math.min(position, 99.9) - now + 100) % 100
-  return Math.round(offset * 10) / 10
 }
 
 // A single input seeks the schedule. Its thumb shows scene time within

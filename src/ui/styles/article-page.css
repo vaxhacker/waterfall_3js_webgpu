@@ -85,3 +85,15 @@ a:hover { text-decoration-thickness: 2px; }
   aside { display: contents; }
   slot[name="media"] { display: block; order: -1; }
 }
+.calculator { margin: 0 0 16px; border: 1px solid var(--book-line); border-radius: 5px; }
+.calculator summary {
+  padding: 10px 12px;
+  cursor: pointer;
+  background: var(--book-tint);
+  color: var(--book-accent);
+  font: 600 calc(14px * var(--reading))/1.4 var(--book-sans);
+  overflow-wrap: anywhere;
+}
+.calculator summary:focus { text-decoration: underline; }
+.calculator span { font-weight: 400; }
+.calculator[open] span { display: none; }

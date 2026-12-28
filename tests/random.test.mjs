@@ -103,6 +103,26 @@ test('the scene randomizer leaves new mushroom varieties and sculpting controls 
   }
 })
 
+test('Wild remixes keep their draw order across the settings migration', () => {
+  const fields = [
+    'mushroom', 'waterfallShape', 'shapeA', 'theme', 'skipPattern', 'filter',
+    'liquid', 'shelter', 'bed', 'sky', 'region', 'weather',
+  ]
+  for (const [seed, expected] of [
+    [0, [
+      'Fly agaric', 'Multnomah', 'Sine', 'Atari ST', 'Pinwheel', 'DOS',
+      'Sand', 'Rock shelter', 'Copper', 'Sunlight', 'Ancient ruins', 'Clear',
+    ]],
+    [3, [
+      'Mixed grove', 'Serpentine', 'Square', 'Atari ST', 'Fan', 'VHS',
+      'Liquid metal', 'Open bank', 'Rose granite', 'Sunset', 'Basalt needles', 'Clear',
+    ]],
+  ]) {
+    const { settings } = randomScene(defaults, { ...shuffleDefaults, wild: true, remix: true, currentIndex: 0, seed })
+    assert.deepEqual(fields.map(key => settings[key]), expected, String(seed))
+  }
+})
+
 test('text and numeric seeds replay without reading ambient randomness or mutating the source', () => {
   const source = structuredClone(preset(0))
   source.effectChains = {Master: ['Glue','EQ'], Falls: []}

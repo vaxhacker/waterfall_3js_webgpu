@@ -1,0 +1,110 @@
+{
+  "riverWidth": {"default": 4.2, "label": "Channel width", "min": 1, "max": 8, "step": 0.1, "unit": "m", "help": "Widen the upstream channel. More cross-section feeds more water over the edge."},
+  "riverDepth": {"default": 0.75, "label": "Channel depth", "min": 0.1, "max": 2, "step": 0.01, "unit": "m", "help": "Increase the water column and the volume delivered to the lip."},
+
+  "riverVelocity": {"default": 1.2, "label": "River speed", "min": 0, "max": 8, "step": 0.01, "unit": "m/s", "help": "Move the river surface at this speed without changing waterfall discharge."},
+  "riverTurbulence": {"default": 0.48, "label": "River turbulence", "min": 0, "max": 2.5, "step": 0.01, "unit": "×", "help": "Control the movement of small eddies upstream."},
+  "riverChop": {"default": 0.46, "label": "River chop", "min": 0, "max": 3, "step": 0.01, "unit": "×", "help": "Set how high the ripples rise above the river."},
+  "riverFoam": {"default": 42, "label": "River foam", "min": 0, "max": 200, "step": 1, "unit": "%", "help": "Adjust white water in the channel without affecting the falls."},
+
+  "riverGrade": {"default": 0.037, "label": "River slope", "min": 0, "max": 0.14, "step": 0.001, "unit": "m/m", "help": "Change the rise per metre of channel. The lip stays fixed while the riverbed, banks and water move together."},
+  "riverRiffles": {"default": 0.32, "label": "Riffle height", "min": 0, "max": 1, "step": 0.01, "unit": "", "help": "Raise shallow rocky steps. Rapids crest above them and shed foam on the downstream side."},
+  "riverShear": {"default": 0.34, "label": "Bank drag", "min": 0, "max": 1, "step": 0.01, "unit": "", "help": "Slow flow next to the banks and draw out streaks of foam downstream."},
+  "riverSilt": {"default": 0.14, "label": "Suspended silt", "min": 0, "max": 1, "step": 0.01, "unit": "", "help": "Tint the water with sediment and hide the bottom in the deepest channels."},
+
+  "riverSpeed": {"default": 1, "label": "Feed velocity", "min": 0, "max": 2.5, "step": 0.01, "unit": "×", "help": "Multiply the feed velocity and resulting flow. Zero stops the supply."},
+  "meander": {"default": 0.8, "label": "Meander", "min": -3, "max": 3, "step": 0.01, "unit": "m", "help": "Curve the channel to either side of its center line."},
+  "rapids": {"default": 0.25, "label": "Rapids", "min": 0, "max": 1, "step": 0.01, "unit": "", "help": "Increase upstream surface chop and white water."},
+  "riverLength": {"default": 12, "label": "Channel length", "min": 4, "max": 20, "step": 0.1, "unit": "m", "help": "Extend the visible channel behind the lip. Use River view to see it."},
+
+  "turbulence": {"default": 1, "label": "Jet turbulence", "min": 0, "max": 2.5, "step": 0.01, "unit": "×", "help": "Scatter the paths of individual water threads."},
+  "plunge": {"default": 1, "label": "Impact impulse", "min": 0, "max": 3, "step": 0.01, "unit": "×", "help": "Increase the impulse where falling liquid meets the wave grid."},
+  "chop": {"default": 1, "label": "Surface chop", "min": 0, "max": 3, "step": 0.01, "unit": "×", "help": "Strengthen small disturbances in the pool normals."},
+  "foamLife": {"default": 1, "label": "Foam lifetime", "min": 0.1, "max": 5, "step": 0.01, "unit": "s", "help": "Time for simulated foam to fade to about 37 percent."},
+  "filmNm": {"default": 450, "label": "Oil film", "min": 60, "max": 1600, "step": 1, "unit": "nm", "help": "Change the thickness of the oil layer to shift interference colors."},
+  "oilShine": {"default": 1, "label": "Iridescence", "min": 0, "max": 3, "step": 0.01, "unit": "×", "help": "Intensify rainbow reflections on oil."},
+  "necking": {"default": 1, "label": "Thread stretch", "min": 0, "max": 4, "step": 0.01, "unit": "×", "help": "Narrow streams of oil or glue as they stretch under gravity."},
+  "resinBubbles": {"default": 0.8, "label": "Trapped bubbles", "min": 0, "max": 3, "step": 0.01, "unit": "×", "help": "Brighten small air inclusions in the falling glue."},
+
+  "dropMin": {"default": 5, "label": "Fine radius", "min": 0.1, "max": 10, "step": 0.1, "unit": "mm", "help": "Smallest spray radius before scaling for the source and surface tension."},
+  "dropMax": {"default": 22, "label": "Coarse radius", "min": 10, "max": 65, "step": 0.1, "unit": "mm", "help": "Largest spray radius before source scaling. Raise it to allow heavier beads."},
+  "dropBias": {"default": 2, "label": "Size exponent", "min": 0.2, "max": 8, "step": 0.05, "unit": "", "help": "One spreads sizes evenly. Higher exponents favor mist, lower ones favor large drops."},
+
+  "temperature": {"default": 18, "label": "Bath temperature", "min": -200, "max": 220, "step": 0.5, "unit": "°C", "help": "Heat the pool above its boiling point to activate vents."},
+  "boilingPoint": {"default": 100, "label": "Boiling point", "min": -190, "max": 200, "step": 0.5, "unit": "°C", "help": "Set the temperature where bubbling begins."},
+  "ventCount": {"default": 28, "label": "Active vents", "min": 1, "max": 48, "step": 1, "unit": "", "help": "Set how many locations can emit bubbles."},
+  "ventSpread": {"default": 1, "label": "Vent spread", "min": 0.25, "max": 2, "step": 0.01, "unit": "×", "help": "Spread vents across a wider area."},
+  "ventZ": {"default": 4, "label": "Vent center", "min": -1, "max": 14, "step": 0.1, "unit": "m", "help": "Move the field of vents toward the viewing bank."},
+  "bubble": {"default": 0.15, "label": "Bubble radius", "min": 0.02, "max": 0.45, "step": 0.005, "unit": "m", "help": "Set a vent bubble’s radius before heat and tension adjustments. Big bubbles flatten under gravity and burst into the moving pool."},
+  "boilRate": {"default": 1, "label": "Bubble frequency", "min": 0.1, "max": 4, "step": 0.01, "unit": "×", "help": "Change how often bubbles rise at each vent."},
+  "boilKick": {"default": 1, "label": "Ejection speed", "min": 0, "max": 3, "step": 0.01, "unit": "×", "help": "Launch liquid faster when bubbles burst."},
+  "vapor": {"default": 0.84, "label": "Vapor density", "min": 0, "max": 2, "step": 0.01, "unit": "×", "help": "Thicken the vapor over hot vents."},
+  "clay": {"default": 0.68, "label": "Clay solids", "min": 0, "max": 1, "step": 0.01, "unit": "", "help": "Change the amount of suspended solids in mud."},
+  "mineral": {"default": 0.76, "label": "Mineral deposits", "min": 0, "max": 1, "step": 0.01, "unit": "", "help": "Increase light mineral deposits around the mud flats."},
+
+  "magmaHeat": {"default": 1, "label": "Lava heat", "min": 0.1, "max": 3, "step": 0.01, "unit": "×", "help": "Increase the glow of exposed lava."},
+  "crust": {"default": 0.66, "label": "Cooling crust", "min": 0, "max": 1, "step": 0.01, "unit": "", "help": "Cool more of the magma into dark plates."},
+  "sugar": {"default": 0.4, "label": "Sugar concentration", "min": 0, "max": 1, "step": 0.01, "unit": "", "help": "Deepen the red absorption in Kool-Aid."},
+
+  "basin": {"default": 33, "label": "Pool span", "min": 24, "max": 60, "step": 1, "unit": "m", "help": "Extend the simulated pool toward the viewer."},
+  "opening": {"default": 1.55, "label": "Bank opening", "min": 0.8, "max": 3, "step": 0.05, "unit": "×", "help": "Spread the foreground banks apart."},
+  "depth": {"default": 2.9, "label": "Basin depth", "min": 0.8, "max": 7, "step": 0.1, "unit": "m", "help": "Lower the bed beneath the water."},
+  "bankStart": {"default": 1.8, "label": "Start of widening", "min": 0, "max": 8, "step": 0.1, "unit": "m", "help": "Move the point where the foreground channel begins widening."},
+  "shoreFoam": {"default": 0.68, "label": "Shore foam", "min": 0, "max": 3, "step": 0.01, "unit": "×", "help": "Add froth where the depth approaches zero."},
+  "clearWater": {"default": 1.2, "label": "Clarity", "min": 0.25, "max": 4, "step": 0.05, "unit": "×", "help": "Let more light reach the bed through deep water."},
+  "wake": {"default": 1, "label": "Wake strength", "min": 0, "max": 3, "step": 0.01, "unit": "×", "help": "Strengthen ripples behind a skipping stone."},
+  "skipMist": {"default": 1, "label": "Stone spray", "min": 0, "max": 3, "step": 0.01, "unit": "×", "help": "Launch more fine spray on each skip."},
+  "splashSize": {"default": 0.74, "label": "Splash droplet size", "min": 0.1, "max": 2, "step": 0.01, "unit": "×", "help": "Scale the droplets thrown by a splash or skip."},
+  "crown": {"default": 1, "label": "Splash crown", "min": 0, "max": 2, "step": 0.01, "unit": "×", "help": "Raise the thin rim of liquid at an impact."},
+  "swell": {"default": 0.63, "label": "Surface swell", "min": 0, "max": 3, "step": 0.01, "unit": "×", "help": "Scale broad waves that move across the pool."},
+  "glass": {"default": 1, "label": "Surface gloss", "min": 0, "max": 2, "step": 0.01, "unit": "×", "help": "Intensify sharp reflections and polished highlights."},
+  "caustics": {"default": 1, "label": "Caustic light", "min": 0, "max": 3, "step": 0.01, "unit": "×", "help": "Brighten moving patterns of focused light below the surface."},
+  "current": {"default": 0.24, "label": "Current", "min": -2, "max": 2, "step": 0.01, "unit": "m/s", "help": "Carry floating objects and disturbances downstream. Negative values reverse the current."},
+
+  "fluidity": {"default": 1, "label": "Fluidity", "min": 0.1, "max": 2, "step": 0.01, "unit": "×", "help": "Speed the fall and reduce viscous slowing."},
+  "lip": {"default": 1.05, "label": "Lip width", "min": 0.2, "max": 1.7, "step": 0.01, "unit": "×", "help": "Widen the liquid at the edge of the shelf."},
+  "reach": {"default": 1, "label": "Lip projection", "min": 0.3, "max": 2, "step": 0.01, "unit": "×", "help": "Project the stream farther out over the pool."},
+  "breakup": {"default": 1.09, "label": "Breakup", "min": 0, "max": 2, "step": 0.01, "unit": "×", "help": "Separate the curtain into rougher strands."},
+  "attack": {"default": 0.6, "label": "Attack", "min": 0.05, "max": 4, "step": 0.05, "unit": "s", "help": "Set the ramp from minimum to full discharge."},
+  "hold": {"default": 1.45, "label": "Sustain", "min": 0, "max": 5, "step": 0.05, "unit": "s", "help": "Keep the pulse at full strength for this long."},
+  "decay": {"default": 1.15, "label": "Decay", "min": 0.05, "max": 5, "step": 0.05, "unit": "s", "help": "Set how long the pulse takes to recede."},
+  "pulse": {"default": 16, "label": "Envelope depth", "min": 0, "max": 100, "step": 1, "unit": "%", "help": "Increase the contrast between peak and minimum flow."},
+  "beads": {"default": 1, "label": "Drop size", "min": 0.25, "max": 3, "step": 0.05, "unit": "×", "help": "Scale the visible size of drops after sampling their radii."},
+  "stretch": {"default": 1.1, "label": "Drop stretch", "min": 0, "max": 3, "step": 0.05, "unit": "×", "help": "Draw moving drops longer along their motion."},
+  "variance": {"default": 74, "label": "Shape variation", "min": 0, "max": 100, "step": 1, "unit": "%", "help": "Vary the shape and orientation of individual drops."},
+
+  "radius": {"default": 0.21, "label": "Object radius", "min": 0.09, "max": 0.58, "step": 0.01, "unit": "m", "help": "Choose the radius of the next ball."},
+  "dropHeight": {"default": 1.6, "label": "Release height", "min": 0.4, "max": 7, "step": 0.1, "unit": "m", "help": "Set the release height for a dropped object. The stick launches from its current position."},
+  "bounce": {"default": 0.76, "label": "Restitution", "min": 0, "max": 1, "step": 0.01, "unit": "", "help": "Increase how much speed survives collisions."},
+
+  "waveK": {"default": 2.55, "label": "Wave number k", "min": 0.3, "max": 14, "step": 0.05, "unit": "rad/m", "help": "Larger wave numbers shorten the main waves."},
+  "phase": {"default": 0, "label": "Phase offset", "min": -3.14, "max": 3.14, "step": 0.01, "unit": "rad", "help": "Move the peaks along the surface without changing speed."},
+  "harmonic": {"default": 0.2, "label": "Harmonics", "min": 0, "max": 2, "step": 0.01, "unit": "×", "help": "Add smaller ripples at multiples of the main frequency."},
+  "chaos": {"default": 0, "label": "Spatial modulation", "min": 0, "max": 3, "step": 0.05, "unit": "×", "help": "Bend wave phases away from regular patterns."},
+  "damping": {"default": 1, "label": "Wave damping", "min": 0.1, "max": 3, "step": 0.05, "unit": "×", "help": "Remove wave energy more quickly."},
+
+  "flow": {"default": 10.5, "label": "Flow rate", "min": 0, "max": 24, "step": 0.1, "unit": "m³/s", "help": "Set the base volume passing over the lip each second."},
+
+  "viscosity": {"label": "Viscosity", "min": 0.1, "max": 20000, "step": 0.1, "unit": "mPa·s", "help": "Thicker liquid resists motion and damps ripples faster."},
+  "tension": {"label": "Surface tension", "min": 1, "max": 500, "step": 1, "unit": "mN/m", "help": "Set the surface tension of liquid A. Higher values hold larger drops, narrow the spray and spread fine ripples farther apart. Water starts at 72 mN/m."},
+
+  "ripple": {"default": 82, "label": "Ripple strength", "min": 0, "max": 200, "step": 1, "unit": "%", "help": "Strengthen small surface undulations."},
+  "travel": {"default": 1, "label": "Wave travel", "min": 0.25, "max": 2, "step": 0.05, "unit": "×", "help": "Move wave fronts across the pool faster."},
+  "vibrance": {"default": 96, "label": "Vibrance", "min": 0, "max": 200, "step": 1, "unit": "%", "help": "Make muted colors more vivid."},
+  "foam": {"default": 85, "label": "Foam", "min": 0, "max": 200, "step": 1, "unit": "%", "help": "Increase the amount of bright aerated liquid."},
+  "spray": {"default": 85, "label": "Spray", "min": 0, "max": 200, "step": 1, "unit": "%", "help": "Increase airborne droplets and splash intensity."},
+
+  "ior": {"label": "Refraction index", "min": 1, "max": 2.5, "step": 0.001, "unit": "", "help": "Change how much rays bend and reflect when entering the liquid."},
+  "density": {"label": "Density", "min": 100, "max": 15000, "step": 1, "unit": "kg/m³", "help": "Change how strongly objects float and how much mass passes over the edge."},
+  "absorption": {"label": "Absorption", "min": 0, "max": 4, "step": 0.01, "unit": "/m", "help": "Darken submerged surfaces more rapidly with depth."},
+
+  "gravity": {"default": 9.81, "label": "Gravity", "min": 0.5, "max": 25, "step": 0.01, "unit": "m/s²", "help": "Accelerate the falls, tossed objects, sparks and bubbles together."},
+  "wind": {"default": 0.3, "label": "Crosswind", "min": -4, "max": 4, "step": 0.1, "unit": "m/s", "help": "Blow the falls, smoke and particles sideways."},
+  "wetness": {"default": 85, "label": "Wetness", "min": 0, "max": 100, "step": 1, "unit": "%", "help": "Darken damp stone and sharpen its reflections."},
+
+  "force": {"default": 12, "label": "Throw speed", "min": 2, "max": 24, "step": 0.1, "unit": "m/s", "help": "Set the speed of thrown objects and splashes."},
+  "spin": {"default": 25, "label": "Stone spin", "min": 0, "max": 60, "step": 1, "unit": "rev/s", "help": "Spin new stones faster to stabilize shallow skips and strengthen the turn from English."},
+  "buoyancy": {"default": 1, "label": "Buoyancy", "min": 0.1, "max": 3, "step": 0.05, "unit": "×", "help": "Change the upward force on submerged objects."},
+
+  "discharge": {"default": 1, "label": "Pour rate", "min": 0.1, "max": 3, "step": 0.1, "unit": "×", "help": "Change how many drops the Pour tool releases each second."}
+}

@@ -4,7 +4,7 @@ import { icon, type Icon } from './icons'
 
 const size = 14
 const places: Readonly<Record<string, Icon>> = {
-  [branches.scene]: 'scene', [branches.changed]: 'reset', [branches.favorites]: 'pin', [branches.tags]: 'tag',
+  [branches.recent]: 'clock', [branches.scene]: 'scene', [branches.changed]: 'reset', [branches.favorites]: 'pin', [branches.tags]: 'tag',
   Fluid: 'droplet', World: 'layers', Motion: 'math', Render: 'eye', Macros: 'sliders', Apps: 'gallery', 'A/B': 'swap',
 }
 const windows = { Color: 'color', Mixer: 'mixer', Input: 'input' } as const
@@ -21,6 +21,7 @@ export function folderIcon(folder: Folder) {
 }
 export function nodeIcon({ id, field, folder, whole }: ExplorerNode) {
   if (field) return ''
+  if (id.startsWith('~mine') || id.startsWith('~shared')) return icon(id === '~shared' ? 'scene' : 'folder', size)
   if (whole) return icon('sliders', size)
   if (folder) return folderIcon(folder)
   return icon(places[id] ?? 'tag', size)

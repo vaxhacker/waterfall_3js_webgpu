@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { build } from 'esbuild'
-import { readFile } from 'node:fs/promises'
+import { readShader } from './wgsl-parts.mjs'
 
 const { outputFiles } = await build({
   stdin: {
@@ -100,7 +100,7 @@ test('cooling stops fresh embers while existing ash clears on the simulation clo
 })
 
 test('a moved speed hands the shader what to add to its own layer, and a scene at rest nothing', async () => {
-  const shader = await readFile('src/gpu/motes.wgsl', 'utf8')
+  const shader = readShader('motes')
   const at = Object.fromEntries(Array.from(shader.matchAll(/const MOTE_(\w+)=(\d+)u;/g), ([, name, i]) => [name, Number(i)]))
   const sim = new Simulation(), s = { ...defaults, wind: 1 }
   for (let i = 0; i < 40; i++) sim.advance(0.1, s)

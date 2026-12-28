@@ -1,0 +1,12 @@
+{
+  "overrides": [
+    {
+      "files": "*.wgsl",
+      "options": {
+        "plugins": ["prettier-plugin-wgsl"],
+        "printWidth": 110,
+        "tabWidth": 2
+      }
+    }
+  ]
+}

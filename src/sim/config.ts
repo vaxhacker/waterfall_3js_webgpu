@@ -19,6 +19,7 @@ import { palace } from './palace'
 import { activeFields } from './legacy'
 import { readLibrary } from './macro-library'
 import { readMacroLook } from './macro-look'
+import { readFolders } from './control-folders'
 import { readOctopus } from './octopus'
 import { readMacros } from './macros'
 import { readAirMotion } from './air-motion'
@@ -29,14 +30,13 @@ import { readDrums } from './drum-fires'
 import type { CrossfaderState } from './crossfader'
 import { inkWeaves } from './paint-cycle'
 import { paletteAxes } from './zones'
-import { hempForms, horizonStyles, plantLayouts } from './scenery'
+import { hempForms } from './scenery'
 import { mistStations } from './cascade'
 import { mushrooms } from './life'
 import { generateScene, type Shuffle } from './random'
 export type { Shuffle } from './random'
 import { readDye } from './dye-flow'
 import { dyeFeeds } from './dye'
-import { waterfallShapes } from './designer'
 import { once } from './once'
 import { nozzles } from './pour'
 import { skipPatterns, readSkipSchedule } from './skipping'
@@ -58,59 +58,62 @@ import type { CameraRig } from './camera'
 import { debrisForms, debrisLimit, type DebrisForm } from './debris-design'
 import { MAX_BODIES, STEP, solidDensity, type Body, type Simulation } from './dynamics'
 import { draftFrame } from './frames'
-import { shapes, channels, themes, planetTypes, moonTypes, boltTypes, stocks, dropObjects, filters, distortions, motionDefaults, beds, controls, defaults, detail, liquids, shelters, horizons, looks, demos, plumageLevels, lettering, models, paths, presets, preset, presetView, regions, settingNames, sizes, skies, spaces, weatherTypes, type Parameter, type Settings } from './settings'
+import { sceneChoices } from './core-settings'
+import { channels, motionDefaults, controls, defaults, liquids, presets, preset, presetView, settingNames, type Parameter, type Settings } from './settings'
 
+// Wild draws once per eligible choice in this order. Keep it independent of
+// the startup settings so a seed still gives the same scene when JSON keys move.
 const choices = {
   lensProfile: lensProfiles,
   opticalFilter: opticalFilters,
   paletteAxis: paletteAxes,
   paletteWeave: inkWeaves,
   mushroom: mushrooms,
-  waterfallShape: waterfallShapes,
+  waterfallShape: sceneChoices.waterfallShape,
   dyeFeed: dyeFeeds,
   nozzle: nozzles,
-  shapeA: shapes,
-  shapeB: shapes,
-  shapeC: shapes,
-  shapeD: shapes,
-  theme: themes,
-  planetType: planetTypes,
-  moonType: moonTypes,
-  boltType: boltTypes,
-  stock: stocks,
+  shapeA: sceneChoices.shapeA,
+  shapeB: sceneChoices.shapeB,
+  shapeC: sceneChoices.shapeC,
+  shapeD: sceneChoices.shapeD,
+  theme: sceneChoices.theme,
+  planetType: sceneChoices.planetType,
+  moonType: sceneChoices.moonType,
+  boltType: sceneChoices.boltType,
+  stock: sceneChoices.stock,
   skipPattern: skipPatterns,
   skipShape: stoneShapes,
   skipColor: stoneColors,
-  pattern: distortions,
-  filter: filters,
-  ball: dropObjects,
-  bed: beds,
-  liquid: Object.keys(liquids),
+  pattern: sceneChoices.pattern,
+  filter: sceneChoices.filter,
+  ball: sceneChoices.ball,
+  bed: sceneChoices.bed,
+  liquid: sceneChoices.liquid,
   liquidB: Object.keys(liquids),
   liquidC: Object.keys(liquids),
   liquidD: Object.keys(liquids),
-  shelter: shelters,
-  backdrop: horizons,
-  horizonStyle: horizonStyles,
-  plantLayout: plantLayouts,
+  shelter: sceneChoices.shelter,
+  backdrop: sceneChoices.backdrop,
+  horizonStyle: sceneChoices.horizonStyle,
+  plantLayout: sceneChoices.plantLayout,
   hempForm: hempForms,
   ...groupOptions,
   altarForm: altarForms,
   altarStone: altarStones,
   altarMark: altarMarks,
-  look: looks,
-  demo: demos,
-  birdDetail: plumageLevels,
-  lettering,
-  model: models,
-  path: paths,
-  quality: detail,
-  region: regions,
-  size: sizes,
-  sky: skies,
-  space: spaces,
-  weather: weatherTypes,
-}
+  look: sceneChoices.look,
+  demo: sceneChoices.demo,
+  birdDetail: sceneChoices.birdDetail,
+  lettering: sceneChoices.lettering,
+  model: sceneChoices.model,
+  path: sceneChoices.path,
+  quality: sceneChoices.quality,
+  region: sceneChoices.region,
+  size: sceneChoices.size,
+  sky: sceneChoices.sky,
+  space: sceneChoices.space,
+  weather: sceneChoices.weather,
+} satisfies typeof sceneChoices & Record<string, readonly string[]>
 type Choice = keyof typeof choices
 
 /** The same scenes under a new name. They keep their stars. */
@@ -445,6 +448,7 @@ function validateFields(o: Record<string, unknown>, keys: readonly string[]): Pa
     else if (key === 'vintageFX') result[key] = readVintageFX(value)
     else if (key === 'vintageEQ') result[key] = readVintage(value)
     else if (key === 'px24') result[key] = readPattern(value)
+    else if (key === 'explorerFolders') result[key] = readFolders(value)
     else if (key === 'octopus') result[key] = readOctopus(value)
     else if (key === 'macroMap') result[key] = readMacros(value)
     else if(key==='macroLibrary')result[key]=readLibrary(value)

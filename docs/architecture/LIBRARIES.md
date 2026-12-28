@@ -34,6 +34,8 @@ Still by name: hues and very wide ranges in [slides.ts](../../src/sim/slides.ts)
 
 ### 2. One definition per instrument
 
+[App titles](../../src/app-titles.ts) map stable IDs to the names shown in the simulator. [Renaming an app](EXTENDING.md#renaming-an-app-in-code) explains how to update a title while keeping saved links, controller commands and setting jumps.
+
 Every instrument in [apps.ts](../../src/ui/apps.ts) has a [`defineApp`](../../src/ui/app-definition.ts) entry. The launcher, setting lookup, search, notes and activity light read the same definition. The editor declares its inputs in `needs`. Sound instruments share their transport, and [InstrumentView](../../src/ui/instrument-view.ts) handles dedicated services and lazy loading. See [adding an app](EXTENDING.md#an-app) for the registration and browser checks.
 
 ### 3. One table for the shader numbers

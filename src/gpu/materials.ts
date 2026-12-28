@@ -9,9 +9,13 @@ import outcrop from '../materials/geology/aerial_rocks_01.webp'
 import starter from '../materials/start.webp'
 import fan from '../materials/hemp/fan.webp'
 import minerals from './minerals.json'
+import mipCode from './material-mip.wgsl'
 
 const surfaces: Record<Geology, string> = {
-  Original: '', 'Red cliff': redCliff, 'Fractured slabs': slabs, 'Mossy outcrop': outcrop,
+  Original: '',
+  'Red cliff': redCliff,
+  'Fractured slabs': slabs,
+  'Mossy outcrop': outcrop,
 }
 
 export function atlas(device: GPUDevice, side: MaterialSide = 2048) {
@@ -30,15 +34,16 @@ export function atlas(device: GPUDevice, side: MaterialSide = 2048) {
 
 // Public-domain JPEGs remain separate from the landscape preview. Only a
 // matching structure needs an image, even in the self-contained edition.
-export const reliefFiles = reliefOrder.map((name) => `museum/${reliefSources[name][0]}`)
+export const reliefFiles = reliefOrder.map(name => `museum/${reliefSources[name][0]}`)
 export { fan as hempMap }
-const hempWidth = 1024, hempHeight = 256
+const hempWidth = 1024,
+  hempHeight = 256
 const hempIndex = layers.length + reliefFiles.length
 
 // Two photographic patches, OpenGL normal, ARM, displacement. The latter
 // three describe the host rock. Both banded stones reuse the same URLs.
-type Patch = { x: number, y: number, side: number }
-type MineralLayer = { file: string, patch?: Patch }
+type Patch = { x: number; y: number; side: number }
+type MineralLayer = { file: string; patch?: Patch }
 export const mineralFiles = minerals.map(({ rock, patches }): MineralLayer[] => [
   ...patches.map(patch => ({ file: `minerals/${patch.name}.jpg`, patch })),
   ...['nor_gl', 'arm', 'disp'].map(map => ({ file: `minerals/${rock}_${map}_1k.jpg` })),
@@ -69,14 +74,18 @@ async function decode(src: string, side = 0, patch?: Patch) {
   // Browsers decode a file off the page thread. createImageBitmap(<img>)
   // decodes a second time on that thread, which stops the page.
   const file = await (await fetch(src, { priority: 'low', signal: AbortSignal.timeout(15_000) })).blob()
-  const bitmapOf = (options: ImageBitmapOptions) => patch
-    ? createImageBitmap(file, patch.x, patch.y, patch.side, patch.side, options)
-    : createImageBitmap(file, options)
+  const bitmapOf = (options: ImageBitmapOptions) =>
+    patch
+      ? createImageBitmap(file, patch.x, patch.y, patch.side, patch.side, options)
+      : createImageBitmap(file, options)
   const image = await bitmapOf({ premultiplyAlpha: 'none' })
   if (!side || (image.width === side && image.height === side)) return image
   try {
     const bitmap = await bitmapOf({
-      premultiplyAlpha: 'none', resizeHeight: side, resizeWidth: side, resizeQuality: 'high',
+      premultiplyAlpha: 'none',
+      resizeHeight: side,
+      resizeWidth: side,
+      resizeQuality: 'high',
     })
     if (bitmap.width === side && bitmap.height === side) return bitmap
     // Some browsers accept resize options without applying them. Copying a
@@ -92,28 +101,6 @@ async function decode(src: string, side = 0, patch?: Patch) {
     image.close()
   }
 }
-
-// Downsample on the GPU. Each invocation covers four adjacent texels.
-// Weight transparent leaf edges by coverage to keep a dark matte out.
-const mipCode = `
- @group(0) @binding(0) var source:texture_2d_array<f32>;
- @group(0) @binding(1) var dest:texture_storage_2d_array<rgba8unorm,write>;
- @compute @workgroup_size(8,8)
- fn mip(@builtin(global_invocation_id) id:vec3u){
-   if(any(id.xy>=textureDimensions(dest))){return;}
-   let p=vec2i(id.xy)*2;
-   let layer=i32(id.z);
-   // The last panorama level is 2 by 1. Replicate the single row to
-   // preserve coverage instead of sampling beyond the texture.
-   let end=min(p+1,vec2i(textureDimensions(source,0))-1);
-   let a=textureLoad(source,p,layer,0);
-   let b=textureLoad(source,vec2i(end.x,p.y),layer,0);
-   let c=textureLoad(source,vec2i(p.x,end.y),layer,0);
-   let d=textureLoad(source,end,layer,0);
-   let w=a.a+b.a+c.a+d.a;
-   let rgb=(a.rgb*a.a+b.rgb*b.a+c.rgb*c.a+d.rgb*d.a)/max(.0001,w);
-   textureStore(dest,vec2i(id.xy),layer,vec4f(rgb,w*.25));
- }`
 
 export class MaterialStream {
   private readonly starterLevel: number
@@ -221,14 +208,18 @@ export class MaterialStream {
   // Mean linear reflectance of each diffuse scan, rounded to two places.
   // Preserve the scene's exposure when the selected mineral changes.
   get surfaceMean() {
-    return this.choice?.surface === 'Mossy outcrop' ? .18 : .07
+    return this.choice?.surface === 'Mossy outcrop' ? 0.18 : 0.07
   }
   surfaceView: GPUTextureView | undefined
   private rockSurface: GPUTexture | undefined
   private choice: Cinematic | undefined
   private loadingSurface = false
   surface(choice?: Cinematic) {
-    if (this.stopped || (choice?.surface === this.choice?.surface && choice?.resolution === this.choice?.resolution)) return
+    if (
+      this.stopped ||
+      (choice?.surface === this.choice?.surface && choice?.resolution === this.choice?.resolution)
+    )
+      return
     this.choice = choice
     this.rockSurface?.destroy()
     this.rockSurface = this.surfaceView = undefined
@@ -257,18 +248,26 @@ export class MaterialStream {
         device.pushErrorScope('out-of-memory')
         try {
           texture = device.createTexture({
-            label: choice.surface, size: [side, side], format: 'rgba8unorm',
+            label: choice.surface,
+            size: [side, side],
+            format: 'rgba8unorm',
             mipLevelCount: Math.log2(side) + 1,
-            usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.STORAGE_BINDING |
-              GPUTextureUsage.COPY_DST | GPUTextureUsage.RENDER_ATTACHMENT,
+            usage:
+              GPUTextureUsage.TEXTURE_BINDING |
+              GPUTextureUsage.STORAGE_BINDING |
+              GPUTextureUsage.COPY_DST |
+              GPUTextureUsage.RENDER_ATTACHMENT,
           })
         } finally {
           error = await device.popErrorScope()
         }
         if (error) throw Error(error.message)
         for (let y = 0; y < side && !this.stopped && choice === this.choice; y += 512) {
-          device.queue.copyExternalImageToTexture({ source: image, origin: [0, y] },
-            { texture, origin: [0, y] }, [side, 512])
+          device.queue.copyExternalImageToTexture(
+            { source: image, origin: [0, y] },
+            { texture, origin: [0, y] },
+            [side, 512],
+          )
           await device.queue.onSubmittedWorkDone()
         }
         if (this.stopped || choice !== this.choice) continue
@@ -276,7 +275,7 @@ export class MaterialStream {
         this.surfaceView = texture.createView()
         this.rockSurface = texture
         texture = undefined
-        this.surfaceStatus = choice.surface + ' ready. ' + (side / 1024) + 'K loaded.'
+        this.surfaceStatus = choice.surface + ' ready. ' + side / 1024 + 'K loaded.'
       } catch (error) {
         if (this.stopped || choice !== this.choice) continue
         this.surfaceStatus = 'Texture unavailable. Using original rock.'
@@ -315,7 +314,9 @@ export class MaterialStream {
         const rows = image.height / 16
         for (let y = 0; y < image.height; y += rows) {
           this.device.queue.copyExternalImageToTexture(
-            { source: image, origin: [0, y] }, { texture, origin: [0, y] }, [image.width, rows],
+            { source: image, origin: [0, y] },
+            { texture, origin: [0, y] },
+            [image.width, rows],
           )
           await this.device.queue.onSubmittedWorkDone()
           if (this.stopped) return
@@ -349,8 +350,11 @@ export class MaterialStream {
         size: [side, side, reliefFiles.length],
         format: 'rgba8unorm',
         mipLevelCount: Math.log2(side) + 1,
-        usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.STORAGE_BINDING |
-          GPUTextureUsage.COPY_DST | GPUTextureUsage.RENDER_ATTACHMENT,
+        usage:
+          GPUTextureUsage.TEXTURE_BINDING |
+          GPUTextureUsage.STORAGE_BINDING |
+          GPUTextureUsage.COPY_DST |
+          GPUTextureUsage.RENDER_ATTACHMENT,
       })
       this.reliefView = this.reliefMaps.createView()
     }
@@ -366,8 +370,11 @@ export class MaterialStream {
       size: [hempWidth, hempHeight, 2],
       format: 'rgba8unorm',
       mipLevelCount: 11,
-      usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.STORAGE_BINDING |
-        GPUTextureUsage.COPY_DST | GPUTextureUsage.RENDER_ATTACHMENT,
+      usage:
+        GPUTextureUsage.TEXTURE_BINDING |
+        GPUTextureUsage.STORAGE_BINDING |
+        GPUTextureUsage.COPY_DST |
+        GPUTextureUsage.RENDER_ATTACHMENT,
     })
     return this.hempMaps
   }
@@ -375,12 +382,15 @@ export class MaterialStream {
     const source = await decode(fan)
     try {
       if (this.stopped) return
-      if (source.width !== hempWidth || source.height !== hempHeight * 2) throw Error('Unexpected hemp sheet size')
+      if (source.width !== hempWidth || source.height !== hempHeight * 2)
+        throw Error('Unexpected hemp sheet size')
       const texture = this.hempTarget()
       const { width, height } = texture
       for (let z = 0; z < 2; z++) {
         this.device.queue.copyExternalImageToTexture(
-          { source, origin: [0, height * z] }, { texture, origin: [0, 0, z] }, [width, height],
+          { source, origin: [0, height * z] },
+          { texture, origin: [0, 0, z] },
+          [width, height],
         )
       }
       this.mipmaps(0, 2, 0, texture)
@@ -389,7 +399,7 @@ export class MaterialStream {
       source.close()
     }
   }
-  private readonly minerals = new Map<number, { texture: GPUTexture, view: GPUTextureView }>()
+  private readonly minerals = new Map<number, { texture: GPUTexture; view: GPUTextureView }>()
   mineralView(bed: Settings['bed']) {
     return this.minerals.get(mineralIndex(bed))?.view
   }
@@ -408,8 +418,11 @@ export class MaterialStream {
         size: [side, side, count],
         format: 'rgba8unorm',
         mipLevelCount: Math.log2(side) + 1,
-        usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.STORAGE_BINDING |
-          GPUTextureUsage.COPY_DST | GPUTextureUsage.RENDER_ATTACHMENT,
+        usage:
+          GPUTextureUsage.TEXTURE_BINDING |
+          GPUTextureUsage.STORAGE_BINDING |
+          GPUTextureUsage.COPY_DST |
+          GPUTextureUsage.RENDER_ATTACHMENT,
       })
     } finally {
       failure = await this.device.popErrorScope()
@@ -443,9 +456,10 @@ export class MaterialStream {
         const source = await decode(url, texture.width, patch)
         try {
           if (this.stopped) return
-          this.device.queue.copyExternalImageToTexture(
-            { source }, { texture, origin: [0, 0, z] }, [texture.width, texture.height],
-          )
+          this.device.queue.copyExternalImageToTexture({ source }, { texture, origin: [0, 0, z] }, [
+            texture.width,
+            texture.height,
+          ])
         } finally {
           source.close()
         }
@@ -458,8 +472,7 @@ export class MaterialStream {
     // Share the pending queue, decode budget, retry and still-export barrier.
     if (s.foliage && s.hemp > 0 && s.hempForm !== 'Classic fans') this.want(hempIndex)
     const requested = reliefMask(s)
-    for (let mask = requested, i = 0; mask; mask >>= 1, i++)
-      if (mask & 1) this.want(layers.length + i)
+    for (let mask = requested, i = 0; mask; mask >>= 1, i++) if (mask & 1) this.want(layers.length + i)
     const planet = (s.orreryEnabled ? s.orreryPlanetRadius : s.planet) ? s.planetType : '',
       moon = (s.orreryEnabled ? s.orreryMoonRadius : s.moon) ? s.moonType : ''
     if (this.lastSky !== s.backdrop) {
@@ -482,9 +495,12 @@ export class MaterialStream {
   // Avoid a material change halfway through a multi-exposure still.
   async settle(signal: AbortSignal) {
     this.pump()
-    while (!this.stopped && (this.loadingSurface || this.loadingGalaxy || this.running || this.pending.size)) {
+    while (
+      !this.stopped &&
+      (this.loadingSurface || this.loadingGalaxy || this.running || this.pending.size)
+    ) {
       signal.throwIfAborted()
-      await new Promise((resolve) => setTimeout(resolve, 25))
+      await new Promise(resolve => setTimeout(resolve, 25))
     }
     signal.throwIfAborted()
   }
@@ -535,14 +551,18 @@ export class MaterialStream {
       // together or slow GPUs wait for an entire scene draw between layers.
       // Optional layers still have individual lifetimes and redraws.
       const smallBase = this.texture.width === 512 && index < terrainLayers
-      if (!smallBase || this.baseCount + 1 === terrainLayers)
-        await this.device.queue.onSubmittedWorkDone()
+      if (!smallBase || this.baseCount + 1 === terrainLayers) await this.device.queue.onSubmittedWorkDone()
       if (this.stopped) return
     } catch (error) {
       if (!this.stopped) {
-        const fallback = index >= firstMineral ? 'Keeping procedural stone' :
-          index === hempIndex ? 'Keeping procedural hemp' :
-          index >= layers.length ? 'Keeping plain masonry' : 'Keeping preview texture'
+        const fallback =
+          index >= firstMineral
+            ? 'Keeping procedural stone'
+            : index === hempIndex
+              ? 'Keeping procedural hemp'
+              : index >= layers.length
+                ? 'Keeping plain masonry'
+                : 'Keeping preview texture'
         console.warn(fallback, index, error)
         if (!this.failed.has(index)) {
           this.failed.add(index)
