@@ -154,7 +154,8 @@ try {
         const values = { ...starting(model), ...model.example, color: 5 }
         panel.rack = { Master: { id: model.id, values, on: true } }
         await panel.updateComplete
-        root.querySelector('details').open = true
+        if (!root.querySelector('dialog[open] .electronics [data-key="oversample"] dial-picker'))
+          throw Error(model.id + ' missing electronics controls')
         for (const dial of model.dials) {
           const { key } = dial
           const label = model.id + ' ' + key
