@@ -99,8 +99,11 @@ async function runEntry(entry) {
   const processes = native ? gpuLanes() : budget
   workerThreads(budget, processes)
   const rest = process.argv.slice(3)
+  const shard = process.env.CASCADE_TEST_SHARD
+  // A test may start its own runner. It must get its entire fixture.
+  delete process.env.CASCADE_TEST_SHARD
   const plan = native ? nativePlan(rest)
-    : entry === '--cpu' ? await cpuPlan(rest, processes) : await testPlan(entry, processes)
+    : entry === '--cpu' ? await cpuPlan(rest, processes, shard) : await testPlan(entry, processes)
   const owners = new Map()
   const reports = (plan.groups ?? [plan]).map(({ together, alone }) => {
     const group = newReport()

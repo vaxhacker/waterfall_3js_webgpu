@@ -121,6 +121,10 @@ gallery fallback. Signal desk starts with the camera off.
    PR runners use two CPU workers per suite and up to four test files
    per process to release cached bundles sooner. To reproduce a run,
    use `CASCADE_TEST_WORKERS=2 CASCADE_TEST_BATCH_SIZE=4 node tests/parallel.mjs --cpu tests/studio-suites.mjs`.
+   For World, use `CASCADE_TEST_BATCH_SIZE=1` and `tests/world-suites.mjs`.
+   CI divides that schedule across four machines and starts each file
+   in a fresh process. Set `CASCADE_TEST_SHARD=1/4`
+   through `4/4` to reproduce one part, or leave it unset for all tests.
 
 For a diagnostic such as `../sim/settings`, use the suggested name
 `@waterfallsim/studio/scene/settings`. To share a new Studio module, give
