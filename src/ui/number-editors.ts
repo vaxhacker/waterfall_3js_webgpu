@@ -11,6 +11,7 @@ import { bands, eqKey, eqModes, filterChoices } from '@waterfallsim/sdk/audio/eq
 import { fieldRecordings } from '@waterfallsim/studio/scene/field-design'
 import { capsules, micKey, rooms as micSpaces, stands, tracks } from '@waterfallsim/studio/scene/field-mic-design'
 import { sweepWaves, ventRoutes, ventShapes } from '@waterfallsim/studio/scene/fumarole-design'
+import { limiterOptions } from '@waterfallsim/studio/scene/limiter-design'
 import { lookaheads } from '@waterfallsim/studio/scene/glue-design'
 import { grainFigures } from '@waterfallsim/studio/scene/grain-score'
 import { loops, loopSpeeds } from '@waterfallsim/studio/scene/infinity-design'
