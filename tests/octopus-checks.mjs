@@ -655,6 +655,24 @@ export function octopusChecks(m) {
     shapeA: 'Square', phaseA: 0, depthA: 100, envelopeA: false, lfoClock: m.initialClock,
   })
 
+  test('a kick edit redraws a paused picture when its sidechain reaches mist through a sound control', () => {
+    const base = { ...scores(), audioRoar: 25, mist: 50 }
+    const source = applyPatch(base, setSource(base, 'audioRoar'))
+    const s = {
+      ...connect(source, 'mist'), routes: { audioRoar: 16 }, chainLanes: { audioRoar: 30 },
+      routeAmounts: { audioRoar: { 16: .5 } },
+    }
+    const patch = { audioBreakKick: 0 }
+    const loud = modulate(s, 0)
+    const quiet = modulate(applyPatch(s, patch), 0)
+    assert.ok(loud.audioRoar > quiet.audioRoar)
+    assert.ok(loud.mist > quiet.mist)
+    assert.equal(m.isolatedAudioEdit(s, patch), false)
+    assert.equal(m.isolatedAudioEdit({ ...s, routes: {} }, patch), true)
+    const sound = connect(source, 'audioSpray')
+    assert.equal(m.isolatedAudioEdit({ ...s, octopus: sound.octopus }, patch), true)
+  })
+
   test('a kick closed by an arm leaves the grain figure alone, through a route or a master', () => {
     const start = connect(scores(), 'audioBreakKick')
     const closed = applyPatch(start, editArm(start, 'audioBreakKick', { ...start.octopus.targets[0], high: 0 }))
