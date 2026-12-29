@@ -1,5 +1,27 @@
 [
   {
+    "version": "1.23.0",
+    "title": "Shape the mix on the Pacific coast",
+    "changes": [
+      "Open Tours → Where the Falls Meet the Pacific. Follow four imagined waterfalls from the bluffs at Torrey Pines to the shallows at La Jolla Shores. Try changing the swell as the water meets the beach.",
+      "In Noise Machine, choose white, pink or brown noise. Try Ocean waves or Crosscurrents for breaking surf. Two independent LFOs can move the level, tone and stereo position.",
+      "Open SPECTRASCOPE → Levels to compare stereo peaks and 300 ms RMS readings in dBFS. Loudness shows LUFS and estimated true peak in dBTP. Changing the source starts a fresh measurement.",
+      "Move the Equalizer cursor through a narrow notch. It reads the response at the frequency shown, down to the −120 dB display limit. New curves and older strip edits share the full Q range from 0.05 to 20.",
+      "Watch filter changes scroll through Equalizer history. Add EQ+ to a rack, compare thirteen circuits and move the board before or after another processor.",
+      "Use the Master Stereoizer to narrow the mix to mono or widen it to 200%. Reset strips and returns keeps Master effects, levels and bypass settings intact.",
+      "Set the Master limiter while listening, then choose WAV or MP3 when exporting. The export controls keep their own settings.",
+      "In Field recorder, move the microphones and solo one to hear its contribution. Keep a placement, compare it with another and restore it without changing the take.",
+      "Set the distance and seed for Mushikago separately from Aviary. Older scenes start with the distance and seed the birds and crickets shared when you saved them.",
+      "Mix three envelopes in Octopus and send the result to as many as eight controls. Each arm can also follow its own sidechain.",
+      "Open Hidden Sanctuary to hear how flow, wind and impacts drive the mix. Inspect the connections in Sens0R or disconnect them to hear the steady waterfall.",
+      "Use Farbank to steer mist over the river. Visit Multnomah Falls in LENS to follow both drops, then watch where logs and returning droplets meet the water.",
+      "Look for forked antlers in HUSH and compare coats in FELIS. Open Hey Dude! to visit the horses at the Waterfall Co. Guest Ranch.",
+      "Save controller layouts for more than one pad. On supported controllers, try speaker cues and adjust feedback in the Haptics channel.",
+      "Find Entrances in Apps. In Explorer, follow a setting to its editor and use the keyboard focus outline to see which control will move.",
+      "WaterfallScript replaces WaterfallLISP. Try a TypeScript expression in its console, or build an app from one of the six Studio SDK examples."
+    ]
+  },
+  {
     "version": "1.22.0",
     "title": "Visit 27 North Carolina waterfalls",
     "changes": [
