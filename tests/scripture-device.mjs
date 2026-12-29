@@ -120,6 +120,23 @@ export async function checkScripture(page) {
         el.style.width = w+'px'
         window.model.updateWindowStyle(el.style,{...el.settings,...window.model.palette(w%2?'Atari ST':'Lagoon')})
       },width)
+      if (width === 650) {
+        // Jump to two columns and back in one task. The previous measure
+        // still belongs to the wider single column during the first paint.
+        const overflow = await host.evaluate(async el => {
+          await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+          const bars = el.shadowRoot.querySelector('scripture-studio').shadowRoot.querySelector('scripture-bars')
+          const sheet = bars.shadowRoot.querySelector('.sheet')
+          const wide = sheet.clientWidth
+          el.style.width = '670px'
+          const narrow = sheet.clientWidth
+          const excess = sheet.scrollWidth - narrow
+          el.style.width = '650px'
+          return { wide, narrow, excess }
+        })
+        assert.ok(overflow.wide > overflow.narrow && overflow.narrow > 0)
+        assert.ok(overflow.excess <= 1, 'Words overflow the sheet during a column change')
+      }
       const dimensions = await panel.evaluate(el => {
         const nodes = [el,...el.shadowRoot.querySelectorAll('.folio,.record,.choice,.choices,.device-choice,.knobs,.steps,.lists,.note-times,beat-strip,flow-slider,.index,.times,.scale'),
           ...el.shadowRoot.querySelector('scripture-bars').shadowRoot.querySelectorAll('.bars,.sheet,.edit')]

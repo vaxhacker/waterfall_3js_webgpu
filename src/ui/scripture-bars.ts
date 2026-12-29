@@ -212,7 +212,10 @@ export class ScriptureBars extends LitElement {
           const first = !seen.has(i)
           seen.add(i)
           const text = bare(words[i]!)
-          const at = `${place}left:${left.toFixed(1)}px;max-width:${room.toFixed(1)}px`
+          // The folio switches columns before ResizeObserver measures the
+          // new sheet. Keep word positions inside it during that frame too.
+          const width = Math.max(1, this.width)
+          const at = `${place}left:${100 * left / width}%;max-width:${100 * room / width}%`
           const look = `word${i === landed ? ' landing' : ''}${kind === 'rest' ? ' rest' : ''}${quiet ? ' quiet' : ''}${i === word ? ' chosen' : ''}`
           return first ? html`${rule}<button class=${look} data-word=${i} style=${at} ?disabled=${idle}
               tabindex=${i === Math.max(0, word) ? 0 : -1} data-setting=${i === Math.max(0, word) ? 'scriptureWords' : nothing}
