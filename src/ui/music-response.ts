@@ -11,11 +11,12 @@ import { matchesRecipe } from '@waterfallsim/studio/ui/preset-picker'
 import tools from './styles/input-tools.css'
 import panel from './styles/route-panel.css'
 import pickers from './styles/route-picker.css'
+import selectStyle from './styles/device-select.css'
 import styles from './styles/music-response.css'
 
 export class MusicResponse extends SettingsPanel {
   static override properties = { sensor: { type: Boolean }, base: { attribute: false }, state: { attribute: false }, mode: {} }
-  static override styles = [...super.styles, tools, styles, panel, pickers]
+  static override styles = [...super.styles, tools, styles, panel, pickers, selectStyle]
   declare sensor: boolean
   declare base: Settings
   declare state: ResponseState
@@ -81,8 +82,8 @@ export class MusicResponse extends SettingsPanel {
       ${selected ? this.plan(selected) : nothing}
     </details>`
     const shown = groups.filter(name => name !== 'Water and scene')
-    return html`<div class="line"><strong>Response</strong><small>Detector · ${current?.name ?? (matchesRecipe(base, detectorDefaults) ? 'Default' : 'Custom')}</small></div>
-      <label class="route-picker">Response preset
+    return html`<div class="presets">
+      <label class="select">Response preset
         <select aria-label="Response preset" aria-description="Review suggested changes before adding or replacing routes."
           @change=${(e: Event) => this.show((e.currentTarget as HTMLSelectElement).value)}>
           <option value="" .selected=${!selected}>Choose a response…</option>
@@ -90,14 +91,16 @@ export class MusicResponse extends SettingsPanel {
             .map(r => html`<option value=${r.name} .selected=${selected === r}>${r.name}</option>`)}</optgroup>`)}
         </select>
       </label>
-      ${selected ? this.plan(selected) : nothing}
+      <small>Detector · ${current?.name ?? (matchesRecipe(base, detectorDefaults) ? 'Default' : 'Custom')}</small>
       <details>
         <summary>Music tour</summary>
         <section>
           <small>Loads seven scenes. Macro 1 adjusts intensity. The current input stays connected.</small>
           <button @click=${() => emit(this, 'play-tour', musicTour)}>Play ${musicTour.name}</button>
         </section>
-      </details>`
+      </details>
+    </div>
+    ${selected ? this.plan(selected) : nothing}`
   }
 }
 customElements.define('music-response', MusicResponse)

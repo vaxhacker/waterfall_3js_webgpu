@@ -495,6 +495,8 @@ test('Everyday words find the Apps that do the job', () => {
     brightness: 'color', contrast: 'color darkroom', 'black and white': 'darkroom', vintage: 'darkroom philter', 'depth of field': 'lens',
     painting: 'textures', trippy: 'julia demo', animation: 'grip timeline', faster: 'speed',
     automation: 'lfo sensor', detector: 'sensor', 'input response': 'sensor',
+    spotify: 'input', youtube: 'input', 'tab audio': 'input', 'test mic': 'input',
+    'share tab audio': 'input', 'connect mic': 'input', 'list inputs': 'input',
     equalizer: 'mixer input', 'input chain': 'input', metering: 'input',
     lag: 'widget', 'dark mode': 'interface', preferences: 'interface',
   })) {

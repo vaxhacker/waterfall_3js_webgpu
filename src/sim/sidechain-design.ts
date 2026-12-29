@@ -131,7 +131,7 @@ export const chainAdvice: Record<keyof typeof chainDefaults, string> = {
   ...inputEQAdvice,
   ...compressor.advice,
   chainCompress:
-    'Even out mic, tab or file levels before detection. Mix and water bypass compression. Playback volume stays unchanged.',
+    'Even out mic or tab levels before detection. Mix and water bypass compression. Playback volume stays unchanged.',
   senseDrops: 'React to drops entering the river or pool, including spray from Pour and Splash.',
   senseStone: 'React to each stone skip and the final plunge. Raise this to catch lighter skips.',
   senseSplash: 'React to the first burst from Splash. Use Drop sensitivity for the returning spray.',

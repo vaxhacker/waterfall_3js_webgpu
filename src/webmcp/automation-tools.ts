@@ -85,7 +85,7 @@ function automate(host: AgentHost, args: Record<string, unknown>) {
   const notes = [
     ...(slideIdles(key, host.settings) ? [slideLeads] : slideHolds(key, host.settings) ? [slideRests] : []),
     ...(strength ? [] : [`${id ? `depth${id}` : lane && lane > 3 ? 'sceneDepth' : 'chainDepth'} is 0, so nothing moves until you raise it.`]),
-    ...(lane !== undefined && lane <= 3 && !host.input ? ['No music is connected. The person has to choose a microphone, tab or file in the Input app. You can open it with set_app.'] : []),
+    ...(lane !== undefined && lane <= 3 && !host.input ? ['No music is connected. The person has to choose a microphone, tab or Mixer output in the Input app. You can open it with set_app.'] : []),
     ...(id && next[`envelope${id}`] ? [`This LFO has an envelope, so the wave can stay short of from and to. Set envelope${id} to false for the full way.`] : []),
     ...(shared.length && Object.keys(wave).length ? [`This LFO also moves ${shared.join(', ')}, which now has the same speed and shape.`] : []),
   ]

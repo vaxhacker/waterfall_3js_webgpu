@@ -627,14 +627,14 @@
     "lore": "Two loops on a cassette with a handwritten infinity sign."
   },
   "input": {
-    "words": "input sidechain side chain microphone mic tab file audio in source input chain equalizer EQ compressor metering",
+    "words": "input sidechain side chain microphone mic test connect loopback list inputs share tab audio youtube spotify web player external audio in source input chain equalizer EQ compressor metering",
     "glyph": "M2 12h4l2-6 4 12 2-6h6m-3-3 3 3-3 3M22 3v18",
     "tags": [
       "audio",
       "sidechain",
       "mic"
     ],
-    "use": "Connect and meter a tab, file, mic or the Mixer. Shape the signal with EQ and compression.",
+    "use": "Test a mic or connect a mic, tab or the Mixer. Shape the signal with EQ and compression.",
     "lore": "One socket in the wall is labeled “the outside.”"
   },
   "interface": {

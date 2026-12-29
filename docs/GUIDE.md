@@ -530,12 +530,12 @@ Open **Input** with **O**. This bank works with the sound generator silent.
 
 #### Play music from another tab
 
-1. Play music or a video in a second tab. On any scene, choose **Apps → Input** or press **O**.
+1. Start playback in Spotify Web Player, YouTube or another browser tab. On any scene, choose **Apps → Input** or press **O**.
 2. Select **Tab audio → Share tab audio**, choose the playing tab in the browser picker, enable **Share tab audio** and select **Share**. The browser asks to share a picture too. WaterfallSim immediately stops the video track and connects only the audio to its local detector. The selected tab keeps playing through its usual output.
 3. In **Input → Input chain**, compare the incoming and processed levels. Open **Apps → Sens0R → Input response**. Choose **Whole track**, **Bass hits**, **Cymbals** or **Long swells** and press **Apply response**. **Sidechain depth** adjusts the overall strength. **Matrix** shows individual mappings.
-4. Choose **Disconnect input** or stop sharing in the browser. Saved scenes and links remember the detector and routes. Connecting a source always takes a fresh action.
+4. Choose **Disconnect** or stop sharing in the browser. Saved scenes and links remember the detector and routes. Connecting a source always takes a fresh action.
 
-Use a secure page in a desktop browser that offers tab audio. If there is no audio checkbox or you need a desktop app, use **Mic or loopback → List inputs**, select a loopback device supplied by the operating system or interface, then choose **Connect mic**. A loopback sends a copy of an output into an input. The browser can ask for microphone permission for that device. The tab button captures one shared tab and never requests the full desktop mix.
+Use a secure page in a desktop browser that offers tab audio. Protected content may be silent. For permitted desktop app audio, use **Mic or loopback → List inputs**, select a loopback device supplied by the operating system or interface, then choose **Connect mic**. A loopback sends a copy of an output into an input. The browser can ask for microphone permission for that device. The tab button captures one shared tab and never requests the full desktop mix.
 
 #### Tune the music response
 
@@ -567,10 +567,10 @@ The [Sound into Light tour](https://thewaterfall.co/#t=4rvi) moves through six c
 
 #### Other sources
 
-1. Choose **Connect mic** and allow microphone access for the site. If previously blocked, open the browser’s site permissions for this page, allow Microphone, reload and reconnect. Playback mutes when you connect the mic. **Disconnect input** releases it.
+1. To [test a microphone](audio/INPUT.md#test-a-microphone), mute playback, choose **Mic or loopback → Test mic**, allow access and speak. Watch the meters and press **Use this mic** when ready. **Connect mic** skips the test. If previously blocked, open the browser’s site permissions for this page, allow Microphone, reload and reconnect. Playback mutes when you connect the mic. **Disconnect** releases it.
 2. For a quiet demo, open **Apps → [Sens0R](audio/SENSOR.md)**. Choose **Impact → Trigger**, then map it to Spray. To follow the whole pickup, open **Water pickup** and use **Connect Water**. **Contacts** sets pickup sensitivity and location. **Water pickup** blends in the continuous fall and pool.
 3. Open **SC** on a slider such as Flow rate or Spray. Click an input source in the local editor and adjust the amount and range. Pick a response preset in **Sens0R → Input response**. Adjust the input gate and attack and release. Raise the threshold ADSR mix to trigger shaped pulses, or set it to zero for a continuous envelope follower.
-4. **Audio file** reads a local track. **Mix** follows the generated mix. The mic, tab and local file pass through input EQ, the optional external compressor, detector filters and envelope. Mix and Water bypass the external compressor. Opening a scene link never grants microphone access.
+4. **Mixer output** follows the generated mix. Mic and tab audio pass through the input EQ and optional compressor before Sens0R measures them. Mixer output skips compression. Water bypasses both devices. Opening a scene link never grants microphone access.
 
 ### Make a dripping tap
 

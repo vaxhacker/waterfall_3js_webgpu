@@ -2,12 +2,12 @@
 
 ## Start with two sounds
 
-1. Open **Apps → Input**. Choose **Tab audio**, pick a playing tab and enable audio sharing. **Audio file** reads a local track silently. **Mix** follows the generated sound.
-2. In **Sens0R → Input response**, choose **Kick test** and press **Apply response**. Watch the Bass, Midrange and Treble meters. Adjust **Depth** to scale the movement. If only one band moves, check Low cut, High cut and the Input EQ.
+1. Open **Apps → Input**. Choose **Tab audio**, pick a playing tab and enable audio sharing. **Mixer output** follows the generated sound.
+2. In **Sens0R → Input response**, choose **Kick test** and press **Apply response**. Watch the Bass, Midrange and Treble meters. Adjust **Sidechain depth** to scale the movement. If only one band moves, check Low cut, High cut and the Input EQ.
 3. In **Signals → Route presets**, choose **Water keys** and press **Apply response**. Turn on sound, then try **Splash**. Impacts now play bass notes, the crest opens the synth filter and airborne spray changes reverb. The track keeps driving the picture.
 4. In **Mixer**, open **Bus glue**. Start with **Light touch**. Adjust the threshold for 1–2 dB of reduction on peaks. Give Match level a few seconds to settle, then toggle Bypass at the same listening volume.
 
-The selected input, ten scene readings and five picture readings run independently. Scene sensors work in silence. Connecting a microphone mutes generated playback. Choosing Mic, Tab or a file never routes its audio to the speakers or the recording bus.
+The selected input, ten scene readings and five picture readings run independently. Scene sensors work in silence. Connecting a microphone mutes generated playback. Choosing a mic or sharing a tab never routes its audio to the speakers or the recording bus.
 
 ## Edit a connection
 
@@ -15,7 +15,7 @@ Select a reading in **Sens0R**, press **Map** and click an assignable dial or sl
 
 | Selected input | Whole source | First lane | Second lane | Third lane |
 | --- | --- | --- | --- | --- |
-| Tab, file, microphone or Mix | Full detector | Bass below 190 Hz | Midrange, 190–2,400 Hz | Treble above 2,400 Hz |
+| Tab, microphone or Mix | Full detector | Bass below 190 Hz | Midrange, 190–2,400 Hz | Treble above 2,400 Hz |
 | Waterfall | River, lip, sheet, plunge, pool, submerged energy and enabled contacts | Crest at the lip | Impact at the plunge and contact points | Spray from strands and returning droplets |
 | Water impacts | Enabled contacts | Silent | Contacts | Silent |
 
@@ -90,7 +90,7 @@ Mix reads the stereo bus before glue. Speakers, capture and the master meter use
 ## Persistence and timing
 
 * The existing pink route bit is 16. A missing entry in `chainLanes` follows the whole connected input. IDs 1–3 select its bands or water readings. IDs 4–10 hold the first seven scene levels and 11–17 their triggers. Later readings use the preserved [detector IDs](../../src/sim/scene-detectors.ts). Amounts and ranges stay in their per-route maps. Old files and links default to the whole input and bypassed glue.
-* Only active routes, a visible input meter or a selected key require split analysis. The input shares two stereo analyser histories. Sixth-order Butterworth sections act on each ear separately. Power and peaks accumulate in roughly 6 ms slices over the selected 6–96 ms window. A relative guard suppresses filter leakage before automatic sensitivity can turn it into a false hit.
+* Only active routes, a visible Sens0R response meter or a selected key require split analysis. The input shares two stereo analyser histories. Sixth-order Butterworth sections act on each ear separately. Power and peaks accumulate in roughly 6 ms slices over the selected 6–96 ms window. A relative guard suppresses filter leakage before automatic sensitivity can turn it into a false hit.
 * `lab.chain.accent` is an unsigned rolling counter of fresh audible onsets in the selected audio input. Compare it with a previous sample. A 140 ms refractory period bounds the rate. Water, scene triggers and disconnects do not increment it.
 * Scene sensors advance on simulation ticks. Pause holds them. Replay and scene handoff reset the pickup and return histories. Both visible worlds read the same detector during a transition. Only the active world feeds it. Device handles, track data, live meters, delay histories and trigger cursors stay out of shared links.
 

@@ -14,7 +14,7 @@ The [follow-up design in #467](https://github.com/vaxhacker/waterfall_3js_webgpu
 | --- | --- |
 | **Input ↗** next to the logo | A link to a different app, where you test and connect a source. |
 | **Input** with a thin gold outline | Yes, this was a button and it was selected. It told the next row which choices to show. The shared input itself was off. |
-| The filled **Combined** button | This was also selected. It meant the level of the entire connected source, such as all frequencies of one audio file. It had nothing to measure in that screenshot. |
+| The filled **Combined** button | This was also selected. It meant the level of the entire connected source, such as all frequencies of a shared tab. It had nothing to measure in that screenshot. |
 | **Bass / Crest**, **Midrange / Impact**, **Treble / Spray** | Each button had two possible names. One applied to audio, the other to Water. Each follows only one measurement at a time. |
 | **Combined · Waiting for input** above Map | A summary of the next choice. It repeated the button name without saying why anyone would use it. |
 | **1 waiting** and the last **Combined** row | A saved mapping to Tiny Acid’s Synth level was waiting for input. The other rows could still work independently. |
@@ -24,9 +24,7 @@ The two Wind rows were already working. The same gust lowered Spray and raised M
 
 ## See when Input is selected
 
-Here a file is connected. **✓ Input** selects the group and **✓ File level** selects the whole file. **Map File level** starts the click gesture. Select **Bass** instead and the button becomes **Map Bass**. With no connected input, the first row omits Input and the matrix still shows any saved connections.
-
-![Sens0R with Input and File level selected while a file is connected](../studio/sc-input-selected.png)
+With a microphone connected, **✓ Input** selects the group and **✓ Mic level** selects the whole signal. **Map Mic level** starts the click gesture. Select **Bass** instead and the button becomes **Map Bass**.
 
 After disconnection, **Full input** identifies a saved connection. The row keeps its amount and range while it waits for a source. Input has disappeared from the list of available readings.
 
@@ -63,7 +61,7 @@ An empty **SC** opens at the dial. You can close the panel without making a conn
 | Priority | What could go wrong | What changed | How to check it |
 | --- | --- | --- | --- |
 | High | Clicking SC lost the dial and opened a different app. | SC opens details at the control. Existing and empty sockets have different contents. | Open both kinds of SC. Close each without editing. The original app and value stay put. |
-| High | An unavailable source looked ready to map. | The Input choice appears with a live source. Its first measurement names the source, such as **File level** or **Water mix**. Disconnected rows keep their settings. | Connect a file, map it, disconnect it and inspect the row. Reconnect to use it again. |
+| High | An unavailable source looked ready to map. | The Input choice appears with a live source. Its first measurement names the source, such as **Mic level** or **Water mix**. Disconnected rows keep their settings. | Connect a mic, map it, disconnect it and inspect the row. Reconnect to use it again. |
 | High | The click used to assign a dial could move its base value or overwrite another sidechain. | One completed click or tap assigns the control. Existing assignments ask for **Replace**. Escape and **Cancel** leave the route alone. | Tap Texture scale with LFO A on. Remove SC and compare its base and LFO mask. Try an occupied dial and cancel. |
 | High | Mixer bank B can show controls while Sens0R is reading scene A. | SC and Map check which scene owns the control. Map stays ready after a click on the other bank. | While A is on screen, try the Falls fader in B. Neither bank should change. Switch the mixer to A and try the same fader. |
 | High | A shared input switch looked local to one mapping. | Only **Water pickup** and **Contacts** show the Water switch. A replacement names the current input and warns about affected connections. | Open Signals and Matrix with a microphone connected. Visit Water pickup and read the warning before switching. |

@@ -18,7 +18,7 @@ import tools from './styles/input-tools.css'
 import styles from './styles/sidechain.css'
 
 const tabs = [
-  { id: 'Source', help: 'Connect or silently test a local audio source.' },
+  { id: 'Source', help: 'Test a microphone or connect a live source.' },
   { id: 'Input chain', help: 'Equalize the input, then compress external audio peaks.' },
 ] as const
 type View = (typeof tabs)[number]['id']
@@ -65,6 +65,7 @@ export class SideChain extends RouteEditor {
   private syncSource(chain?: Sidechain) {
     if (chain?.mode && chain.mode !== 'Water') this.selection.mode = chain.mode
     if (chain?.mode === 'Mic') this.selection.device = chain.device ?? ''
+    else if (!chain?.mode) this.selection.device = ''
   }
   protected override connection = () => {
     this.syncSource(this.chain)
@@ -121,40 +122,39 @@ export class SideChain extends RouteEditor {
     if (found) return found
     const gate = eq?.gate(field)
     if (gate && await revealSetting(panel, gate.focus)) return gate.hint
-    if (!overtaken(this))
-      this.renderRoot.querySelector('studio-tabs')?.shadowRoot?.querySelector<HTMLButtonElement>('[aria-selected=true]')?.focus()
+    if (!overtaken(this)) this.focusTab()
     return false
+  }
+  private focusTab() {
+    this.renderRoot.querySelector('studio-tabs')?.shadowRoot?.querySelector<HTMLButtonElement>('[aria-selected=true]')?.focus()
   }
   private cancel() {
     this.chain?.cancel()
     void this.updateComplete.then(() => {
       if (this.returnFocus?.isConnected) this.returnFocus.focus()
-      else if (this.chain?.mode) this.renderRoot.querySelector<HTMLButtonElement>('#test')?.focus()
-      else this.picker?.focusSource()
+      else if (this.picker) this.picker.focusSource()
+      else this.focusTab()
       this.returnFocus = undefined
     })
   }
   private header(c: Sidechain) {
     const test = c.testing
     const title = c.mode === 'Water' ? 'Water' : c.label
-    const testing = test === 'Example' ? 'Example signal' : 'Testing · ' + c.testLabel
+    const testing = 'Testing · ' + c.testLabel
     const status = c.pending ? c.pending === 'Tab' ? 'Choose a playing tab and Share tab audio.' : c.pending === 'Mic'
       ? 'Waiting for microphone permission.' : 'Opening input…'
-      : test && c.mode ? testing : ''
+      : test && c.mode ? 'Still connected · ' + title : ''
     return html`<div class="toolbar">
       <div class="identity">
-        <b role="status">${title || (test ? testing : 'No input connected')}</b>
-        <small>${c.mode === 'File' ? 'Looping silently on this device' : c.mode === 'Tab' ? 'Playing in original tab · analysis here'
+        <b role="status">${test ? testing : title || 'No input connected'}</b>
+        <small>${test ? 'Mic test · meters only' : c.mode === 'Tab' ? 'Playing in original tab · analysis here'
           : c.mode === 'Mic' ? 'Mic active · playback muted' : c.mode === 'Mix' ? 'Before Master Glue'
-          : c.mode === 'Water' ? 'Simulation energy' : test ? 'Test only · no live connection' : 'File · Tab · Mic · Mixer output'}</small>
+          : c.mode === 'Water' ? 'Simulation energy' : 'Mic · Tab audio · Mixer output'}</small>
       </div>
-      ${c.suspended ? html`<button @click=${() => c.resume()}>Resume input</button>` : nothing}
+      ${c.monitorSuspended ? html`<button @click=${() => c.resume()}>Resume input</button>` : nothing}
       ${c.pending || test ? html`<button id="stop" @click=${this.cancel}>${test ? 'Stop test' : 'Cancel request'}</button>`
-        : c.mode && c.mode !== 'Water' ? html`<button id="test" @click=${(e: Event) => {
-          this.returnFocus = e.currentTarget as HTMLElement
-          c.testActive()
-        }}>Test input</button>` : nothing}
-      ${c.mode ? html`<button aria-label="Disconnect input" aria-description="Release the live source. Keep settings and routes. Resume playback separately in Mixer."
+        : nothing}
+      ${c.mode && !test && !c.pending ? html`<button id="disconnect" aria-label="Disconnect input" aria-description="Release the live source. Keep settings and routes. Resume playback separately in Mixer."
         @click=${() => { c.disconnect(); this.navigate('Source'); void this.updateComplete.then(() => this.picker?.focusSource()) }}>Disconnect</button>` : nothing}
     </div>
     <div role="status" class="status">${status || c.error}${c.error && c.mode ? ' Current source retained.' : ''}</div>
@@ -169,12 +169,12 @@ export class SideChain extends RouteEditor {
           if (target instanceof HTMLButtonElement) this.returnFocus = target
         }}></input-source>
       ${c.test ? html`<div class="line">
-        ${c.candidate ? html`<button class="primary" @click=${() => {
-          c.useCandidate()
-          void this.updateComplete.then(() => this.renderRoot.querySelector<HTMLButtonElement>('#test')?.focus())
-        }}>Use this source</button>` : nothing}
+        <button class="primary" @click=${() => {
+          c.useMic()
+          void this.updateComplete.then(() => this.renderRoot.querySelector<HTMLButtonElement>('#disconnect')?.focus())
+        }}>Use this mic</button>
       </div>
-      <small>Silent test. Press Escape to stop. ${c.candidate && c.mode ? 'Use this source replaces the live input.' : ''}</small>` : nothing}
+      <small>Speak into the mic and check the meters. Escape stops the test. ${c.mode ? 'Use this mic replaces the live input.' : ''}</small>` : nothing}
     </section>
     <small>External audio stays out of speakers and recordings. Disconnect keeps saved settings.</small>`
   }
@@ -189,7 +189,7 @@ export class SideChain extends RouteEditor {
     return html`<div class="live">
       ${this.header(c)}
       <input-meter .passive=${this.previewOnly} .folded=${this.parentElement?.hasAttribute('folded')}
-        .chain=${c} .settings=${this.settings} .session=${c.identity}></input-meter>
+        .chain=${c} .settings=${this.settings} .session=${c.test ?? c.identity}></input-meter>
     </div>
     <studio-tabs scrollable label="Input sections" .tabs=${tabs} .selected=${this.view}
       @change-view=${(e: CustomEvent<View>) => this.navigate(e.detail)}>

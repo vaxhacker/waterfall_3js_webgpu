@@ -81,10 +81,14 @@ On a phone, press **Choose reading** to see the keys above the live meter.
 
 ## Make music move the scene
 
-Connect a source in [Input](INPUT.md). In **Sens0R → Input response**, the detector measures how strong the signal is after filtering and trim. The envelope turns that reading into a smooth movement or a pulse. A kick drum can raise Spray quickly and let it settle between beats.
+Connect a source in [Input](INPUT.md). If you’re testing a microphone, press **Use this mic** to send it to Sens0R. During the test only the Input meters follow that mic.
+
+In **Sens0R → Input response**, **Detector** shows the strength of the connected signal in dB after the input chain, filtering and trim. **Envelope** shows how much of that signal gets through over time. **Motion** shows the result after depth scales it. A kick drum can raise Spray quickly and let it settle between beats.
 
 - Watch **Bass**, **Midrange** and **Treble** to find the part you want to follow. Water uses **Crest**, **Impact** and **Spray** instead.
-- Set **Input trim** and **Noise floor** first. The marker shows the floor or trigger threshold. Attack, hold and release control the timing. **Threshold ADSR** adds a triggered envelope.
+- In **Sensitivity**, set **Input trim** and **Noise floor**. The marker shows the floor or trigger threshold. If you see **Below floor** while speaking, lower the floor or raise the trim.
+- In **Envelope**, adjust attack, hold and release. Turn on **Threshold ADSR** for triggered motion.
+- In **Frequency and dynamics**, narrow the frequency range or use **Auto sensitivity** to adapt to changes in loudness.
 - **Sidechain depth** scales all the input mappings. Glue reads the positive envelope before depth. Scene and picture readings keep their own sensitivity and timing.
 - Try **Bass hits** under **Response preset** and review the proposed connections before pressing **Apply response**. For a single connection, use **Matrix → Input → Bass** and press **Map Bass**.
 
@@ -96,7 +100,7 @@ For underwater filtering, map **Dive level** to **Immersion signal**. With that 
 
 Use **Signals** to map Crest, Impact or Spray individually, even with a microphone connected. To send the whole pickup through the shared input instead, open **Water pickup** or **Contacts** and press **Connect Water**. If another source is active, the button names the source it will replace. Switching releases that source and redirects its input mappings. Reconnecting a device or tab can require permission again.
 
-**Water mix** follows the whole pickup. **Water · Crest**, **Water · Impact** and **Water · Spray** isolate parts of it. With a file connected, those four choices become **File level**, **Bass**, **Midrange** and **Treble**. Disconnecting Input leaves its mapped rows visible. **Full input** on a disconnected row means it will follow the next source you connect.
+**Water mix** follows the whole pickup. **Water · Crest**, **Water · Impact** and **Water · Spray** isolate parts of it. With a mic connected, those four choices become **Mic level**, **Bass**, **Midrange** and **Treble**. Disconnecting Input leaves its mapped rows visible. **Full input** on a disconnected row means it will follow the next source you connect.
 
 ## Trace a strike from the scene
 

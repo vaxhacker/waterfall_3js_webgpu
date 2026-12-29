@@ -42,7 +42,7 @@ export class InputMeter extends LitElement {
   }
   private read() {
     const c = this.chain
-    c.test?.sample(this.settings, performance.now() / 1000)
+    c.test?.update(this.settings)
     const raw = c.incoming
     const after = c.processed
     this.incoming = db(raw?.rms)
@@ -66,9 +66,9 @@ export class InputMeter extends LitElement {
     const mode = c.testing ?? c.mode
     if (mode === 'Water') return html`<small>Water is connected. The audio chain is bypassed.</small>`
     const reduction = (c.test ?? c).reduction
-    const status = !mode ? 'Ready for audio' : c.suspended ? 'Input suspended'
+    const status = !mode ? 'Ready for audio' : c.monitorSuspended ? 'Input suspended'
       : this.peak >= 0 ? 'Input peak at full scale' : this.outputPeak >= 0 ? 'Chain peak at full scale'
-      : this.incoming <= -100 ? 'No incoming signal' : c.test ? 'Silent test' : 'Receiving audio'
+      : this.incoming <= -100 ? 'No incoming signal' : c.test ? 'Mic test' : 'Receiving audio'
     return html`<div class="screen" aria-live="off">
       <div class="row heading">
         <span>dBFS</span><span>${status}</span><span>RMS</span>

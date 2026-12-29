@@ -77,7 +77,7 @@ export async function checkMusicResponse(page) {
   assert.equal((await read()).shutter, before.shutter)
   await choose('Julia glass')
   assert.equal((await read()).glitter, before.glitter)
-  assert.equal(await side.locator('chain-meters meter').count(), 3)
+  assert.equal(await side.locator('chain-meters level-gauge').count(), 3)
   await tab('Matrix')
   for (let i=0;i<3;i++) await undo()
   assert.deepEqual(await read(), before)

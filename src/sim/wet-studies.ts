@@ -49,7 +49,7 @@ export const wetStudies = [
   ),
   study(
     'Kiln glaze',
-    'Splash to seed orange channels. Growth lengthens percussion and steps the bass. Connect a bass band in Audio input to push the feed.',
+    'Splash to seed orange channels. Growth lengthens percussion and steps the bass. Map a bass band in Sens0R Matrix to push the feed.',
     'Lava channels',
     {
       patternMix: 88, patternSeed: 163, patternFeed: 0.035, patternKill: 0.06, patternScale: 1.9,

@@ -190,7 +190,7 @@ export const chainPresets: readonly ChainPreset[] = [
   {
     name: 'Talk-over',
     description:
-      'Choose Audio file and add the audio routes to lower drone and field levels during recorded speech.',
+      'Share a playing tab and add the audio routes to lower drone and field levels during speech.',
     patch: {
       chainLow: 170,
       chainHigh: 2900,

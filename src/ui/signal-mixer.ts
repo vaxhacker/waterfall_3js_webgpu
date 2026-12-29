@@ -3,7 +3,7 @@ import { keyed } from 'lit/directives/keyed.js'
 import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import { channels } from '@waterfallsim/studio/scene/setting-options'
 import { contributing, mixModes, mixSource, sourceLimit, type MixLane, type MixReading, type MixSource, type SignalMix } from '@waterfallsim/studio/scene/signal-mix'
-import type { Request } from '@waterfallsim/studio/scene/input-source'
+import type { Source } from '@waterfallsim/studio/scene/input-source'
 import { controlAvailable, keepsFocus } from '@waterfallsim/studio/ui/concealed'
 import { signalName } from '@waterfallsim/studio/ui/input-routing'
 import { levelText, type MixSourceRow } from '@waterfallsim/studio/ui/mix-source'
@@ -30,7 +30,7 @@ export class SignalMixer extends LitElement {
   }
   declare mix: SignalMix
   declare reading?: MixReading
-  declare mode?: Request
+  declare mode?: Source
   declare device?: object
   declare private choosing: number | undefined
   declare private frozen: MixReading | undefined

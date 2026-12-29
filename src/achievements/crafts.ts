@@ -199,7 +199,7 @@ export function signalProgress(now: Settings, start: Settings, live: Readings) {
     ...score,
     waterInput: Number(added && live.source === 'Water'),
     mixInput: Number(added && live.source === 'Mix'),
-    externalInput: Number(added && (live.source === 'File' || live.source === 'Mic' || live.source === 'Tab')),
+    externalInput: Number(added && (live.source === 'Mic' || live.source === 'Tab')),
   }
 }
 

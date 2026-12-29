@@ -61,7 +61,7 @@ export async function checkMenuActivity(page) {
     assert.equal(await lit('input'), 0)
     await route(0)
     assert.equal(await lit('input'), 0)
-    await menu.evaluate(el => { el.inputSource = 'File' })
+    await menu.evaluate(el => { el.inputSource = 'Tab' })
     assert.equal(await lit('input'), 1)
     await menu.evaluate(el => { el.inputSource = 'Water' })
     assert.equal(await lit('input'), 0)

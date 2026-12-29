@@ -7,7 +7,27 @@ import { strict as assert } from 'node:assert'
 async function checkInputPreview(app, page, input, menu) {
   const size = page.viewportSize()
   await page.setViewportSize({ width: 1440, height: 840 })
-  await input.getByRole('button', { name: 'Try example signal' }).click()
+  const source = input.getByLabel('Choose source', { exact: true })
+  assert.equal(await source.inputValue(), 'Mic')
+  assert.equal(await input.locator('input[type=file]').count(), 0)
+  await source.selectOption('Tab')
+  assert.equal(await input.getByRole('button', { name: 'Test mic' }).count(), 0)
+  for (const [name, url] of [[/Spotify Web Player/, 'https://open.spotify.com/'], [/YouTube/, 'https://www.youtube.com/']]) {
+    const link = input.getByRole('link', { name })
+    assert.equal(await link.getAttribute('href'), url)
+    assert.equal(await link.getAttribute('rel'), 'noopener noreferrer')
+  }
+  await source.selectOption('Mic')
+  // Supply one silent audio track in this fixture. Never touch a physical device.
+  const capture = await page.evaluateHandle(() => {
+    const ctx = new AudioContext()
+    const stream = ctx.createMediaStreamDestination().stream
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true, value: { getUserMedia: async () => stream },
+    })
+    return { ctx, stream }
+  })
+  await input.getByRole('button', { name: 'Test mic' }).click()
   const stop = input.getByRole('button', { name: 'Stop test' })
   await stop.waitFor()
   const session = await app.evaluateHandle(el => el.lab.chain.test)
@@ -33,7 +53,13 @@ async function checkInputPreview(app, page, input, menu) {
     await menu.dialog.waitFor({ state: 'hidden' })
     await stop.click()
     assert.equal(await app.evaluate(el => el.lab.chain.testing), undefined)
+    assert.equal(await capture.evaluate(({ stream }) => stream.getAudioTracks()[0].readyState), 'ended')
   } finally {
+    await capture.evaluate(async ({ ctx }) => {
+      delete navigator.mediaDevices
+      await ctx.close()
+    })
+    await capture.dispose()
     await session.dispose()
     await page.setViewportSize(size)
   }

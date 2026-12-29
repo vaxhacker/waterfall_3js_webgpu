@@ -21,9 +21,8 @@ article {
   display:grid;
   gap:8px;
   padding:8px 15px 6px;
-  background:
-    repeating-linear-gradient(100deg,#fff0 0 2px,#fff1 3px,#0001 4px),
-    linear-gradient(120deg,#34444e,#212f38 58%,#35414c);
+  grid-template-columns:minmax(0,1fr);
+  background:linear-gradient(135deg,#273e49,#13252e 70%);
   border-radius:9px;
   box-shadow:inset 0 1px #ffffff3a,inset 0 -3px #060f0c60;
   border:1px solid #0c161d;
@@ -95,7 +94,10 @@ article h3.trigger-heading { color:#ffba68; border-top:1px solid #92bcc957; padd
   background:linear-gradient(90deg,#ff7c75,#ffb650,#e4e67d,#78efba,#7fdbfb,#a99bff,#e39cfb);
   mask:repeating-linear-gradient(90deg,#000 0 6px,transparent 6px 8px);
 }
-studio-tabs { --tab-basis:auto; --tab-wrap:wrap; }
+studio-tabs { --tab-height:34px; }
+.response { gap:10px; }
+.response music-response { padding:0 2px; }
+.connection strong { color:#a1f7df; }
 .connection strong {
   font-size:12px;
   display:block;
@@ -185,7 +187,7 @@ studio-tabs { --tab-basis:auto; --tab-wrap:wrap; }
   .history small { font-size:11px; }
 }
 @container (width < 520px) {
-  .connection:has(strong) { order:3; flex-basis:100%; justify-content:start; }
+  .connection:has(strong) { flex:1 1 110px; }
   .plate { justify-content:space-between; }
 }
 @container (width < 440px) {

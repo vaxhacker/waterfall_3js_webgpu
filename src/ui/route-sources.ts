@@ -3,7 +3,7 @@ import { grainLanes } from '@waterfallsim/studio/scene/grain-score'
 import { drumLanes } from '@waterfallsim/studio/scene/break-score'
 import { isPictureLane, isTrigger, pictureTarget, sceneSensors, scoreSource, sensorIndex } from '@waterfallsim/studio/scene/scene-signals'
 import type { ChainLane, Parameter } from '@waterfallsim/studio/scene/settings'
-import type { Request } from '@waterfallsim/studio/scene/input-source'
+import type { Source } from '@waterfallsim/studio/scene/input-source'
 import { signalName } from '@waterfallsim/studio/ui/input-routing'
 import { foundation } from '@waterfallsim/studio/ui/foundation'
 import panel from './styles/route-panel.css'
@@ -24,7 +24,7 @@ class RouteSources extends LitElement {
     inputOnly: { type: Boolean, attribute:'input-only' },
   }
   declare lane?: ChainLane | 0
-  declare mode?: Request
+  declare mode?: Source
   declare destination?: Parameter
   declare inputOnly: boolean
   /** A mixer browses without implicitly connecting the first lane in each bank. */

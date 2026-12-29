@@ -12,7 +12,7 @@ export class MiniDevice extends LitElement {
     return html`<article aria-label=${this.label}>
       <header>
         <b aria-hidden="true">${String(this.position).padStart(2, '0')}</b>
-        <slot name="power"></slot>
+        <slot name="power"><strong>${this.label}</strong></slot>
         <slot name="presets"></slot>
       </header>
       <slot></slot>

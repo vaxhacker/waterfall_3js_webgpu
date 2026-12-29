@@ -350,7 +350,7 @@ export async function smokeTest(url) {
       await masterPower.click()
       await page.screenshot({ path: '.cache/sim-audio.png' })
       await button('Close Channel mixer').click()
-      console.log('Seeded studio, splash, fake mic, silent WAV input and drone playback passed')
+      console.log('Seeded studio, splash, mic testing, Mixer input and drone playback passed')
       await (await import('./app-launcher.mjs')).launcher(page.locator('cascade-lab')).choose('dryft')
       const dryft = page.locator('dryft-studio')
       await dryft.getByRole('button', { name: 'Presets', exact: true }).click()

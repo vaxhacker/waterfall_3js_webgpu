@@ -23,3 +23,18 @@ summary { cursor:pointer; padding:6px 0; color:var(--aqua); }
 .suggestions { display:flex; flex-wrap:wrap; gap:5px; margin:6px 0; }
 .suggestions button.route-key:not(.toggle,.pin) { flex:auto; text-transform:none; }
 .suggestions button[aria-pressed=true].route-key:not(.toggle,.pin) { color:#151b1f; background:#80edd7; }
+
+.presets {
+  display: flex;
+  align-items: center;
+  gap: 4px 14px;
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.presets .select { display: flex; align-items: center; gap: 10px; flex: 1 1 340px; white-space: nowrap; }
+.presets .select select { min-width: 0; flex: 1; }
+.presets small { color: var(--ui-muted); }
+.presets details[open] { flex-basis: 100%; }
+@container (width < 430px) {
+  .presets .select { display: grid; gap: 4px; }
+}

@@ -318,7 +318,7 @@ export class SensorStudio extends RouteEditor {
   protected override render() {
     return html`<article>
       ${this.connectionBar()}
-      <studio-tabs label="${appTitles.sensor} controls" .tabs=${tabs} .selected=${this.view}
+      <studio-tabs balanced label="${appTitles.sensor} controls" .tabs=${tabs} .selected=${this.view}
         @change-view=${(e: CustomEvent<View>) => this.selectView(e.detail)}>
         ${this.view === 'Matrix' ? keyed(this.editor, this.matrix())
           : this.view === 'Input response' ? keyed(this.editor, this.inputResponse()) : html`

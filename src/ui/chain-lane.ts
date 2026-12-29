@@ -7,6 +7,7 @@ import { firstSceneLane, isTrigger, isPictureLane, pictureSensors, sceneSensors,
 import type { ChainLane, Parameter } from '@waterfallsim/studio/scene/settings'
 import type { Sidechain } from '@waterfallsim/studio/scene/sidechain'
 import { VisibleMeter } from '@waterfallsim/studio/ui/visible-meter'
+import '@waterfallsim/studio/ui/level-gauge'
 import { signalPercent } from '@waterfallsim/studio/ui/signal-meter'
 import pickers from './styles/route-picker.css'
 import { foundation } from '@waterfallsim/studio/ui/foundation'
@@ -133,9 +134,9 @@ export class LaneMeters extends LitElement {
       :host {
         display: grid;
         min-width: 0;
-        font-size: var(--ui-detail);
+        font: inherit;
         font-variant-numeric: tabular-nums;
-        gap: 3px;
+        gap: 5px;
       }
       .lane {
         display: grid;
@@ -143,10 +144,7 @@ export class LaneMeters extends LitElement {
         align-items: center;
         gap: 5px;
       }
-      meter { width: 100%; height: 13px; }
-      meter::-webkit-meter-bar { background: #ffffff20; border: 0; }
-      meter::-webkit-meter-optimum-value { background: var(--lane); }
-      meter::-moz-meter-bar { background: var(--lane); }
+      level-gauge { height: 10px; --gauge-color: var(--lane); }
       .lane:nth-child(1) { --lane: #fa91bc; }
       .lane:nth-child(2) { --lane: var(--aqua); }
       .lane:nth-child(3) { --lane: #ffcd74; }
@@ -167,9 +165,8 @@ export class LaneMeters extends LitElement {
         : `${phase} · ${db(source?.input ?? 0)}`
       const tip = help + ' ' + reading
       return html`<div class="lane" data-tip=${tip}>
-        <label for=${name}>${name}</label>
-        <meter id=${name} min="0" max="1" .value=${value}
-          aria-description=${tip} aria-valuetext="${percent} · ${reading}"></meter>
+        <div>${name}</div>
+        <level-gauge id=${name} .label=${name} .value=${value} .text=${percent + ' · ' + reading}></level-gauge>
         <span>${percent}</span>
       </div>`
     })

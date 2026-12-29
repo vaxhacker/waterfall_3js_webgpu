@@ -98,8 +98,8 @@ export async function checkDetector(page) {
   )
 }
 
-// A 100 ms mono loop with a peak of 0.5 and RMS of sqrt(1/8). This goes
-// through the same File, decodeAudioData and looping source as a user WAV.
+// The headless --studio runner passes this loop to Chrome's fake mic.
+// Only a MediaStream reaches the simulator.
 export function toneFile() {
   const rate = 48000
   const pcm = Buffer.alloc(rate / 5)
@@ -121,14 +121,7 @@ export function toneFile() {
   return Buffer.concat([header, pcm])
 }
 
-export async function checkFile(page, side) {
-  // An earlier preview can leave the native picker in test mode. Exercise
-  // the same explicit Choose file gesture a player uses for a live source.
-  const chooseFile = async file => {
-    const [picker] = await Promise.all([page.waitForEvent('filechooser'),
-      side.getByRole('button', { name:'Choose file', exact:true }).click()])
-    await picker.setFiles(file)
-  }
+export async function checkMicLevels(page, side) {
   const tune = (patch) =>
     side.evaluate((panel, detail) => panel.dispatchEvent(new CustomEvent('tune', { detail })), patch)
   await tune(
@@ -145,8 +138,8 @@ export async function checkFile(page, side) {
       chainCompTrim: -18,
     })),
   )
-  await chooseFile({ name: 'tone.wav', mimeType: 'audio/wav', buffer: toneFile() })
-  await page.waitForFunction(() => window.source.mode === 'File' && window.source.stage === 'Sustain')
+  await side.getByRole('button', { name: 'Connect mic', exact: true }).click()
+  await page.waitForFunction(() => window.source.mode === 'Mic' && window.source.stage === 'Sustain')
   const rms = () => page.waitForFunction(() => Math.abs(window.source.input - Math.sqrt(1 / 8)) < 0.005)
   const output = expected => page.waitForFunction(value => {
     const meter = window.panel.shadowRoot.querySelector('input-meter').shadowRoot.querySelectorAll('level-gauge')[1]
@@ -175,8 +168,11 @@ export async function checkFile(page, side) {
   await tune({ chainPeak: 0 })
   await rms()
   await side.getByRole('button', { name: 'Disconnect input' }).click()
-  await chooseFile({ name: 'invalid.wav', mimeType: 'audio/wav', buffer: Buffer.from('not a WAV') })
-  await page.waitForFunction(() => !window.source.mode && window.source.message.includes('Could not open'))
+  await page.evaluate(() => { window.denyMic = true })
+  await side.getByRole('button', { name: 'Test mic', exact: true }).click()
+  await page.waitForFunction(() => !window.source.pending && window.source.error.includes('blocked'))
+  assert.equal(await page.evaluate(() => !!(window.source.mode || window.source.test)), false)
+  await page.evaluate(() => { window.denyMic = false })
 }
 
 // The standalone panels have no app shell. Expose one destination outside
@@ -207,8 +203,7 @@ export async function changeSource(panel, lane, ...banks) {
   await sources.locator(`button[data-lane="${lane}"]`).click()
 }
 
-// Run the first-use journey against real Lit controls, file chooser and a
-// decoding AudioContext. The file, tab and microphone are synthetic.
+// Exercise the real Lit controls and AudioContext with simulated capture devices.
 export async function checkInputWorkflow(page, side) {
   const sensor = page.locator('sensor-studio')
   const targets = sensor.locator('input-targets[matrix]')
@@ -231,10 +226,18 @@ export async function checkInputWorkflow(page, side) {
   }, active, { timeout: 4000 })
   const changed = (a,b) => Object.keys(a).filter(key => JSON.stringify(a[key]) !== JSON.stringify(b[key])).sort()
   const original = await scene()
-  const test = async (name, filename) => {
-    const [chooser] = await Promise.all([page.waitForEvent('filechooser'), button(name).press('Enter')])
-    await chooser.setFiles({name:filename, mimeType:'audio/wav', buffer:toneFile()})
-    await page.waitForFunction(() => window.source.test?.level > 0.01)
+  const testMic = async () => {
+    await button('Test mic').press('Enter')
+    await page.waitForFunction(() => window.source.testing === 'Mic' && window.source.processed?.rms > 0.01)
+  }
+  const useMic = async () => {
+    const requests = await page.evaluate(() => window.report.mic.length)
+    await button('Use this mic').click()
+    await page.waitForFunction(() => window.source.mode === 'Mic' && window.source.level > 0.01)
+    assert.equal(await page.evaluate(() => window.report.mic.length), requests, 'Use keeps the tested stream')
+    assert.equal(await page.evaluate(() => window.lastAudio.readyState), 'live')
+    assert.equal(await button('Stop test').count(), 0)
+    assert.equal(await button('Test mic').count(), 0)
   }
   const add = async lane => {
     const before = await scene()
@@ -259,7 +262,7 @@ export async function checkInputWorkflow(page, side) {
     })
     assert.deepEqual(issues,[], 'Horizontal overflow at ' + width + ' px, ' + name + ' — ' + JSON.stringify(issues))
   }
-  await test('Test input','check.wav')
+  await testMic()
   await layout(278,640,'278')
   await layout(390,844,'390')
   await layout(640,420,'short')
@@ -267,14 +270,6 @@ export async function checkInputWorkflow(page, side) {
   assert.deepEqual(await scene(),original)
   assert.deepEqual(await page.evaluate(() => [window.source.mode??null, window.source.value,
     window.source.accent, window.source.keyLevel(1)??null]),[null,0,0,null])
-  await button('Use this source').click()
-  await page.waitForFunction(() => window.source.mode==='File' && window.source.level>0.01)
-  await open('Input response')
-  await midrange(true)
-  await close()
-  assert.deepEqual(await scene(),original)
-  await button('Test input').press('Space')
-  await page.waitForFunction(() => window.source.test?.level > 0.01)
   const raw = side.getByRole('meter',{name:'Incoming level in dBFS'})
   await page.waitForFunction(() => window.panel.shadowRoot.querySelector('input-meter')
     .shadowRoot.querySelector('level-gauge').value > -12)
@@ -292,7 +287,13 @@ export async function checkInputWorkflow(page, side) {
     await clock.dispose()
   }
   await button('Stop test').press('Escape')
-  assert.ok(await button('Test input').evaluate(el=>el.matches(':focus')))
+  assert.ok(await button('Test mic').evaluate(el=>el.matches(':focus')))
+  assert.equal(await page.evaluate(() => window.lastAudio.readyState), 'ended')
+  await testMic()
+  await useMic()
+  await open('Input response')
+  await midrange(true)
+  await close()
   assert.deepEqual(await scene(),original)
   assert.deepEqual(await side.getByRole('tab').allTextContents(), ['Source','Input chain'])
   assert.equal(await side.locator('input-targets, music-response, input-response, chain-meters').count(), 0)
@@ -304,15 +305,15 @@ export async function checkInputWorkflow(page, side) {
   const choices = sensor.locator('.matrix-case > route-sources')
   const input = choices.getByRole('button',{name:'Input',exact:true})
   await input.click()
-  await sensor.getByRole('button',{name:'Map File level',exact:true}).waitFor()
+  await sensor.getByRole('button',{name:'Map Mic level',exact:true}).waitFor()
   assert.equal(await input.getAttribute('aria-pressed'),'true')
-  assert.equal(await choices.getByRole('button',{name:'File level',exact:true}).getAttribute('aria-pressed'),'true')
+  assert.equal(await choices.getByRole('button',{name:'Mic level',exact:true}).getAttribute('aria-pressed'),'true')
   await page.mouse.move(1,1)
   await sensor.locator('article').screenshot({path:'.cache/sc-input-selected.png'})
   await choices.getByRole('button',{name:'Bass',exact:true}).click()
   await sensor.getByRole('button',{name:'Map Bass',exact:true}).waitFor()
   assert.deepEqual(await scene(),original)
-  await choices.getByRole('button',{name:'File level',exact:true}).click()
+  await choices.getByRole('button',{name:'Mic level',exact:true}).click()
   await map.scrollIntoViewIfNeeded()
   assert.equal(await map.evaluate(el => {
     const r = el.getBoundingClientRect()
@@ -332,7 +333,7 @@ export async function checkInputWorkflow(page, side) {
   assert.equal(movement[2], movement[3])
   assert.equal(await route('Edit Spray connection').getAttribute('aria-expanded'), 'true')
   await targets.getByRole('meter', { name: 'Envelope level' }).waitFor()
-  assert.match(await targets.locator('.source').innerText(), /File level[\s\S]*Env/)
+  assert.match(await targets.locator('.source').innerText(), /Mic level[\s\S]*Env/)
   await sensor.getByRole('button',{ name:/Type Sidechain amount/ }).click()
   await select('Amount %').fill('-31')
   await select('Amount %').press('Enter')
@@ -398,10 +399,15 @@ export async function checkInputWorkflow(page, side) {
   assert.equal(await side.locator('details.band-settings').evaluate(el=>el.open), true)
   assert.deepEqual(await scene(), remapped)
   await tab('Source')
-  await test('Test before replacing','alternate.wav')
-  assert.equal(await page.evaluate(()=>window.source.label),'check.wav')
+  const mic = side.getByRole('combobox', { name: 'Mic or loopback input', exact: true })
+  await mic.selectOption('loop')
+  await testMic()
+  assert.deepEqual(await page.evaluate(() => [window.source.device, window.report.mic.at(-1).audio.deviceId.exact]),
+    ['desk', 'loop'], 'Testing a loopback keeps the desk mic live')
+  assert.equal(await page.evaluate(() => window.audioTracks.filter(t => t.readyState === 'live').length), 2)
+  await shot('input-loopback-test')
   await desk.getByRole('button',{name:'Fold Input'}).click()
-  await page.waitForFunction(()=>!window.source.test && !window.source.lanes)
+  await page.waitForFunction(()=>!window.source.test && !window.source.lanes && window.lastAudio.readyState === 'ended')
   assert.deepEqual(await scene(),remapped)
   await desk.getByRole('button',{name:'Expand Input'}).click()
   await page.waitForFunction(()=>!window.source.lanes)
@@ -416,12 +422,15 @@ export async function checkInputWorkflow(page, side) {
   await midrange(true)
   await close()
   await page.waitForFunction(()=>window.contexts.some(c=>c.state==='running'))
-  // Selecting an undecodable replacement retains the original player and
-  // the same file position. No partial edit or clock change.
-  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), button('Replace file').press('Enter')])
-  await chooser.setFiles({name:'bad.wav',mimeType:'audio/wav',buffer:Buffer.from('bad')})
-  await page.waitForFunction(()=>!!window.source.error)
-  assert.equal(await page.evaluate(()=>window.source.label),'check.wav')
+  // A refused replacement keeps the previous capture and its settings.
+  await mic.selectOption('loop')
+  await page.evaluate(() => { window.denyMic = true })
+  await side.getByRole('button', { name: /Connect mic$/ }).click()
+  await page.waitForFunction(() => !window.source.pending && window.source.error.includes('blocked'))
+  await page.evaluate(() => { window.denyMic = false })
+  assert.equal(await page.evaluate(() => window.source.device), 'desk')
+  await shot('input-permission-denied')
+  assert.equal(await page.evaluate(() => window.contexts.filter(c => c.state !== 'closed').length), 1)
   assert.deepEqual(await scene(),remapped)
   await button('Disconnect input').press('Enter')
   await open('Matrix')
@@ -442,9 +451,10 @@ export async function checkInputWorkflow(page, side) {
   const dormant = await scene()
   assert.equal(await targets.locator('button[data-lane="0"]').count(),0)
   await close()
-  await test('Test input','reconnect.wav')
-  await button('Use this source').click()
-  await page.waitForFunction(() => window.source.mode==='File' && window.source.level>0.01)
+  assert.equal(await mic.inputValue(), '')
+  await testMic()
+  assert.equal(await page.evaluate(() => window.report.mic.at(-1).audio.deviceId), undefined)
+  await useMic()
   await open('Matrix')
   await chooseInput(0)
   await add(0)
@@ -494,5 +504,5 @@ export async function checkInputWorkflow(page, side) {
     window.changes=[]
   },original)
   assert.deepEqual(await scene(),original)
-  console.log('Input workflow passed. File preview, single-target motion, exact edits, ranges, dormant routes, A/B history and later manual edits.')
+  console.log('Input workflow passed. Mic test, single-target motion, exact edits, ranges, dormant routes, A/B history and later manual edits.')
 }

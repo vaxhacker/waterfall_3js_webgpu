@@ -61,7 +61,7 @@ export async function checkStudioDiscovery(page) {
   await input.getByRole('tab', { name: 'Source' }).click()
   const source = input.getByLabel('Choose source',{exact:true})
   await source.waitFor()
-  assert.equal(await source.inputValue(), 'File')
+  assert.equal(await source.inputValue(), 'Mic')
   const paused = input.locator('[data-input-paused][role=status]')
   assert.equal(await paused.count(), 0)
   assert.equal(await source.locator('option[value=Water]').count(), 0)

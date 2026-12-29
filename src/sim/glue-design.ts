@@ -36,7 +36,7 @@ export const glue = defineDials({
   audioGlueAuto: [100, 'Auto release', 0, 100, 1, '%',
     'Recover quickly after a short strike and slowly after a sustained passage. Zero uses a fixed release.'],
   audioGlueHPF: [75, 'Detector low cut', 0, 600, 1, 'Hz',
-    'Reduce bass influence on Self without filtering the music. External signals use Audio input & sidechain filters.'],
+    'Reduce bass influence on Self without filtering the music. External signals use the filters in Sens0R Input response.'],
   audioGlueMakeup: [0, 'Glue makeup', -12, 12, 0.1, 'dB',
     'Trim the compressed path. Keep this at zero when comparing with Match level.'],
   audioGlueMatch: [0, 'Match level', 0, 100, 1, '%',

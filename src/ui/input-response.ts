@@ -2,9 +2,10 @@ import { html, LitElement } from 'lit'
 import { amplitudeDb } from '@waterfallsim/sdk/audio/decibels'
 import { foundation } from '@waterfallsim/studio/ui/foundation'
 import { VisibleMeter } from '@waterfallsim/studio/ui/visible-meter'
-import { signalMeter, signalPercent } from '@waterfallsim/studio/ui/signal-meter'
+import { signalPercent } from '@waterfallsim/studio/ui/signal-meter'
 import '@waterfallsim/studio/ui/level-gauge'
 import '@waterfallsim/studio/ui/chain-lane'
+import '@waterfallsim/studio/ui/mini-device'
 import { detectorDefaults, type Sidechain } from '@waterfallsim/studio/scene/sidechain'
 import type { Parameter, Settings } from '@waterfallsim/studio/scene/settings'
 import { emit, SettingsPanel } from '@waterfallsim/studio/ui/fields'
@@ -23,8 +24,9 @@ export class InputResponse extends SettingsPanel {
   declare base: Settings
   declare state: { mix: number }
 
+  protected override get writtenDials() { return this.base }
   private fields(...keys: Parameter[]) {
-    return html`<div class="pair">${this.sliders(...keys)}</div>`
+    return html`<div class="controls">${keys.map(k => this.slider(k, undefined, undefined, true))}</div>`
   }
   protected override render() {
     const s = this.settings
@@ -41,28 +43,20 @@ export class InputResponse extends SettingsPanel {
     const nyquist = (this.chain?.sampleRate ?? 48000) / 2
     const low = Math.min(s.chainLow, s.chainHigh, nyquist)
     const high = Math.min(Math.max(s.chainLow, s.chainHigh), nyquist)
-    return html`<section>
-      <div class="line"><strong>Input sensitivity</strong>
-        <button ?disabled=${matchesRecipe(this.base, detectorDefaults)}
-          @click=${() => emit(this, 'input-edit', { name: 'Reset detector', patch: detectorDefaults })}
-          aria-description="Reset sensitivity, depth, cuts and envelope. Keep EQ, compressor, source and targets.">Reset detector</button>
-      </div>
-      <small>The detector measures the signal after the input chain. Trim adjusts its sensitivity. Noise floor ignores quiet sounds. Depth scales movement in the Matrix. Glue reads the envelope before depth.</small>
+    return html`<mini-device section position="1" label="Sensitivity">
+      <button slot="presets" ?disabled=${matchesRecipe(this.base, detectorDefaults)}
+        @click=${() => emit(this, 'input-edit', { name: 'Reset detector', patch: detectorDefaults })}
+        aria-description="Reset sensitivity, depth, cuts and envelope. Keep EQ, compressor, source and targets.">Reset detector</button>
       ${this.fields('chainGain', 'chainGate', 'chainDepth', 'chainCurve')}
-    </section>
-    <section>
-      <div class="line"><strong>Envelope</strong>
-        <button aria-label="Threshold ADSR" aria-description="Switch between following loudness and blending in the threshold envelope." aria-pressed=${this.base.chainAdsr > 0}
+      <small>Raise the floor to ignore room noise. Depth controls how far the scene moves.</small>
+    </mini-device>
+    <mini-device class="timing" section position="2" label="Envelope">
+      <button slot="presets" aria-label="Threshold ADSR" aria-description="Switch between following loudness and blending in the threshold envelope." aria-pressed=${this.base.chainAdsr > 0}
           @click=${() => {
             if (this.base.chainAdsr) this.state.mix = this.base.chainAdsr
             this.tune({ chainAdsr: this.base.chainAdsr ? 0 : this.state.mix })
           }}>Threshold ADSR · ${this.base.chainAdsr ? 'On' : 'Off'}</button>
-      </div>
-      <small>${s.chainAdsr ? 'Opens at ' + Math.max(s.chainGate, s.chainThreshold) + ' dB. ' +
-        (s.chainAdsr < 100 ? 'Loudness can move before the trigger.' : 'Only the gate controls movement. Level curve is idle.')
-        : 'Follow loudness. Attack, hold and release stay active. Raise ADSR mix to add a triggered envelope.'}</small>
-      ${this.fields('chainAttack', 'chainHold', 'chainRelease', 'chainAdsr')}
-      <div class="pair">
+      <div class="shape" ?data-triggered=${!!s.chainAdsr}>
         <svg class="envelope" viewBox="0 0 240 65" role="img"
           aria-label=${`Attack ${s.chainAttack} ms, decay ${s.chainDecay} ms, sustain ${s.chainSustain}%, release ${s.chainRelease} ms`}>
           <path stroke="#ffffff30" d="M8 47H232" />
@@ -70,16 +64,18 @@ export class InputResponse extends SettingsPanel {
           <text x=${(8 + attack) / 2} y="60">A</text><text x=${(attack + decay) / 2} y="60">D</text>
           <text x=${(decay + release) / 2} y="60">S</text><text x=${(release + 232) / 2} y="60">R</text>
         </svg>
-        <small>The higher of the floor and trigger opens the gate. Hysteresis lets the signal dip before closing.</small>
+        <small>${s.chainAdsr ? 'Opens at ' + Math.max(s.chainGate, s.chainThreshold) + ' dB. ' +
+          (s.chainAdsr < 100 ? 'Blends with loudness.' : 'Trigger only.')
+          : 'Follows loudness. Turn on ADSR for triggered motion.'}</small>
       </div>
+      ${this.fields('chainAttack', 'chainHold', 'chainRelease', 'chainAdsr')}
       ${this.fields('chainThreshold', 'chainHysteresis', 'chainDecay', 'chainSustain')}
-    </section>
-    <section>
-      <strong>Frequency and dynamics</strong>
-      <small>${this.chain?.mode === 'Water' ? 'Water bypasses both frequency cuts.' : `Effective band ${low}–${high} Hz after Input EQ and compression.`}
-        The full input uses 43 ms in manual mode. Music window affects the bands and the full input in automatic mode.</small>
-      ${this.fields('chainLow', 'chainHigh', 'chainAdapt', 'chainMemory', 'chainWindow', 'chainPeak', 'chainTransient')}
-    </section>`
+    </mini-device>
+    <mini-device class="filters" section position="3" label="Frequency and dynamics">
+      <span slot="presets">${this.chain?.mode === 'Water' ? 'Cuts bypassed' : `${low}–${high} Hz`}</span>
+      ${this.fields('chainLow', 'chainHigh', 'chainPeak', 'chainTransient')}
+      ${this.fields('chainAdapt', 'chainMemory', 'chainWindow')}
+    </mini-device>`
   }
 }
 customElements.define('input-response', InputResponse)
@@ -109,20 +105,31 @@ class ResponseMeter extends LitElement {
   }
   protected override render() {
     const c = this.chain, s = this.settings
-    if (!c?.mode) return html`<small>Connect audio in Input or choose Water in Water pickup. Use Matrix to map the response to a control.</small>`
+    if (!c?.mode) return html`<div class="monitor empty">
+      <b>Waiting for a signal</b>
+      <small>Connect a mic or tab in Input, or choose Water pickup. Map the response in Matrix.</small>
+    </div>`
     const floor = s.chainAdsr ? Math.max(s.chainGate, s.chainThreshold) : s.chainGate
     const level = c.input > 1e-6 ? amplitudeDb(c.input) : -120
     const text = level <= -120 ? '−∞ dB' : `${Math.round(level)} dB`
     const reason = this.paused ? 'Paused' : c.suspended ? 'Suspended' : level < s.chainGate ? 'Below floor'
       : level < floor && !c.level ? 'Below trigger' : !s.chainDepth ? 'Depth zero' : s.chainAdsr ? c.stage : 'Follow'
     return html`<div class="monitor">
-      <div class="reading">Detector
-        <level-gauge min="-90" max="0" .value=${level} .text=${text} .marker=${floor} label="Detector input in dB"></level-gauge>
-        <b>${text}</b>
+      <div class="signal">
+        <div class="status"><b>${reason}</b><span>${s.chainAdsr ? 'Trigger' : 'Floor'} ${floor} dB</span></div>
+        <div class="reading">Detector
+          <level-gauge min="-90" max="0" .value=${level} .text=${text} .marker=${floor} label="Detector input in dB"></level-gauge>
+          <b>${text}</b>
+        </div>
+        <div class="reading">Envelope
+          <level-gauge .value=${c.level} .text=${signalPercent(c.level)} label="Sidechain level"></level-gauge>
+          <b>${signalPercent(c.level)}</b>
+        </div>
       </div>
-      <div class="reading">Envelope ${signalMeter('Sidechain level', c.level)}<b>${signalPercent(c.level)}</b></div>
-      <small>${reason} · ${s.chainAdsr ? 'Trigger' : 'Floor'} ${floor} dB · Motion ${(c.level * s.chainDepth).toFixed(1)}%</small>
-      <chain-meters .chain=${{ mode: c.mode, lanes: c.lanes, pickup: c.pickup }} .adsr=${!!s.chainAdsr}></chain-meters>
+      <div class="bands">
+        <div class="status"><b>${c.mode === 'Water' ? 'Water' : 'Bands'}</b><span>Motion ${(c.level * s.chainDepth).toFixed(1)}%</span></div>
+        <chain-meters .chain=${{ mode: c.mode, lanes: c.lanes, pickup: c.pickup }} .adsr=${!!s.chainAdsr}></chain-meters>
+      </div>
     </div>`
   }
 }

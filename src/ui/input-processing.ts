@@ -29,7 +29,7 @@ export class InputProcessing extends SettingsPanel {
       <eq-studio bus="chain" linked compact .authored=${this.base} .settings=${this.settings} .pins=${this.pins}></eq-studio>
       <mini-device position="2" label="Input compressor">
         <device-power slot="power" label="Compressor" accessible="Compress external input" field="chainCompress"
-          hint="Compress mic, tab or file audio. Keep the settings when switched off."
+          hint="Compress mic or tab audio. Keep the settings when switched off."
           .enabled=${this.base.chainCompress}
           @power-change=${(event: CustomEvent<boolean>) => this.tune({ chainCompress: event.detail })}></device-power>
         <div slot="presets">

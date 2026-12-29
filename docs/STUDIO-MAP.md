@@ -139,7 +139,7 @@ On wide mixers A, B and Master stay in view as you move between sources. On a na
 | Eyedropper | Inspect the picked surface. The preview outlines which material the controls will affect. |
 | Macros | Move multiple scene controls together within the ranges of this scene’s assignments. Choose **Look** for the panel’s wallpaper, controls and labels. |
 | Apps → [Sens0R](audio/SENSOR.md) | Follow ten independent scene levels or triggers, or put the combined Water signal on the shared input. |
-| Input | Test a source, compare its incoming and processed levels, and adjust EQ and compression. |
+| Input | Test a microphone, compare its incoming and processed levels, and adjust EQ and compression. |
 | Mixer | Edit generative instruments, their effects, sends and output. Input permission stays in Input. |
 
 ### Sound sources

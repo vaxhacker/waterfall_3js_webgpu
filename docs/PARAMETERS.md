@@ -40,9 +40,9 @@ Search groups controls for a missing mixer effect under one **not in use** link 
 
 ## Why “Audio input & sidechain”
 
-“Audio visualizer” describes a result you can get from the six music scenes. The same panel also responds to a microphone, a file, the generated mix or water moving in silence. A sidechain uses that signal to move connected sliders. Mixer controls what you hear.
+“Audio visualizer” describes a result you can get from the six music scenes. Sens0R can respond to a microphone, a shared browser tab, the generated mix or water moving in silence. A sidechain uses that signal to move connected sliders. Mixer controls what you hear.
 
-Search for `audio visualizer`, `mic` or `tab audio` and follow the link beside **Input trim** to open Input. Choose **Source** to select a signal. Opening it never starts capture. The tab picker explains **Share tab audio**, and the mic control warns that playback will stop. The hints distinguish input EQ from output EQ, explain which sources bypass compression and say what a preset keeps. A channel silenced by a solo elsewhere now says **Silent** and explains how to hear it again.
+Search for `audio visualizer`, `mic` or `tab audio` to find **Input trim** in Sens0R. Choose **Apps → Input → Source** to select a signal. Opening it never starts capture. The tab picker explains **Share tab audio**, and the mic control warns that playback will stop. The hints distinguish input EQ from output EQ, explain which sources bypass compression and say what a preset keeps. A channel silenced by a solo elsewhere now says **Silent** and explains how to hear it again.
 
 Keep recognizable studio terms where the hint can teach the action. For **Gate hysteresis**, the hint reads “Let the input dip this far below the trigger before closing the gate. Raise it to avoid repeated triggers.” Test **Gate closing margin**, **Trigger blend** for **ADSR mix**, and **Water sensors** for **Water pickup** before any broader rename. Preserve the existing terms in search if those names change.
 
