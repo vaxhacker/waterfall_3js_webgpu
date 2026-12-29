@@ -16,9 +16,12 @@ const { metafile } = await build({
 
 const hosts = new Set(Object.values(entryPoints))
 const inputs = Object.keys(metafile.inputs)
+// The only virtual module is the sheet shared by the Lit controls.
+const sharedInteraction = 'lit-styles:shared-interaction'
+assert.ok(inputs.includes(sharedInteraction), 'Missing shared interaction styles')
 for (const path of inputs) {
-  if (hosts.has(path) || path === 'lit-styles:shared-pointers') continue
-  assert.match(path, /^node_modules\/(?:@waterfallsim\/(?:studio|sdk)|lit|lit-html|lit-element|@lit\/reactive-element|three)\//)
+  if (hosts.has(path) || path === sharedInteraction) continue
+  assert.match(path, /^node_modules\/(?:@waterfallsim\/(?:studio|sdk)|@babel\/parser|@breezystack\/lamejs|lit|lit-html|lit-element|@lit\/reactive-element|three)\//)
 }
 for (const [id, file] of Object.entries(entryPoints)) {
   assert.equal(metafile.outputs[outdir + '/' + id + '.js']?.entryPoint, file)
@@ -45,7 +48,7 @@ for (const name of ['waterfall', 'video']) {
     ...development(outdir, litStyles), entryPoints: { [name]: entry }, metafile: true, write,
   })
   for (const path of Object.keys(demo.inputs)) {
-    if (path === entry || path === 'lit-styles:shared-pointers') continue
+    if (path === entry || path === sharedInteraction) continue
     assert.ok(path.startsWith('node_modules/'), path)
     if (name === 'video') assert.doesNotMatch(path, /\/(?:lab|settings)\.ts$|\/src\/ui\//)
   }
