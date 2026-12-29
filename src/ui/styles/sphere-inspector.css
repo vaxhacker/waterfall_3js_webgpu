@@ -28,10 +28,13 @@ button {
 header button { min-width: 40px; font-size: 24px; }
 .views button, .values div { flex: 1; text-align: center; }
 button:disabled { cursor: default; opacity: .5; }
-button:focus-visible { outline: 3px solid var(--pink); outline-offset: -3px; }
 button[aria-pressed=true] { color: var(--lemon); background: var(--ink); }
 .views button + button { border-left: 0; }
 button:enabled:hover { background: var(--lavender); color: var(--ink); }
+button:enabled:focus-visible { color: white; background: #8d0738; text-decoration: underline; }
+@media (forced-colors: active) {
+  button:focus-visible { outline: 2px solid Highlight; outline-offset: -3px; }
+}
 .values, .scope { color: white; background: var(--ink); font-size: 13px; }
 .values { margin-top: -1px; }
 .values output { display: block; font: bold 16px var(--desk-font); font-variant-numeric: tabular-nums; }

@@ -5,7 +5,7 @@ import { coreAdvice } from '@waterfallsim/studio/scene/core-settings'
 import { altarDials } from '@waterfallsim/studio/scene/altar'
 import { ingredientDials, lava } from '@waterfallsim/studio/scene/lava'
 import { beadShape } from '@waterfallsim/studio/scene/drop-profile'
-import { suspension } from '@waterfallsim/studio/scene/suspended'
+import { originalSuspension } from '@waterfallsim/studio/scene/suspended'
 import { lensAdvice } from '@waterfallsim/studio/scene/lens'
 import { mixtureAdvice } from '@waterfallsim/studio/scene/liquid-mix'
 import { nozzle } from '@waterfallsim/studio/scene/nozzle'
@@ -180,7 +180,7 @@ export const advice: Record<Exclude<keyof Settings, 'routes'>, string> = {
   ...dyeAdvice,
   ...waterLight.advice,
   ...stability.advice,
-  ...suspension.advice,
+  ...originalSuspension.advice,
   ...veil.advice,
   ...sandAdvice,
   ...splashAdvice,

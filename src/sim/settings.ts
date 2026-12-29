@@ -11,7 +11,6 @@ import { once } from '@waterfallsim/studio/scene/once'
 import { scored, scoreWiring, sensorScores } from '@waterfallsim/studio/scene/collections/sensor-patches'
 import { performances } from '@waterfallsim/studio/scene/collections'
 import { originalSuspension } from '@waterfallsim/studio/scene/suspended'
-import { sphereShapes } from '@waterfallsim/studio/scene/liquid-forms'
 import scenes from './config/scenes.json'
 import { core, initial, initialLiquid, initialOscillators, sceneChoices } from '@waterfallsim/studio/scene/core-settings'
 import { sanctuaryOpening } from '@waterfallsim/studio/scene/studio-materials'
@@ -618,7 +617,6 @@ export const controls = {
     ...core.packets.controls,
     audioBeatDevil: beatControl,
   } as const),
-  ...sphereShapes.controls,
 } as const
 export type Parameter = keyof typeof controls
 export type RouteRange = {
@@ -781,7 +779,6 @@ export const defaults: Settings = {
     px24: null,
     audioBeatDevil,
   }),
-  ...sphereShapes.defaults,
 }
 
 /** Every setting, in order. Listing the thousands of names again takes about

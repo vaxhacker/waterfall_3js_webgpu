@@ -1,8 +1,9 @@
 import { defineDials } from '@waterfallsim/sdk/parameters/dials'
+import { settingGroup } from '@waterfallsim/studio/scene/setting-group'
 import { Vector3 } from 'three'
 import type { Settings } from '@waterfallsim/studio/scene/settings'
 
-export const sphereShapes = defineDials({
+const shapeDials = defineDials({
   orbMorph: [100, 'Morph amount', 0, 100, 1, '%',
     'Open a ring or grow spikes from a smooth sphere. While looping this sets the furthest point reached.'],
   orbSpikes: [0, 'Spike length', 0, 100, 1, '%',
@@ -11,6 +12,13 @@ export const sphereShapes = defineDials({
     'Choose the number of points around each row. Ribbon tilt and rotation aim the rows.'],
   orbMorphHz: [0, 'Morph speed', 0, 1, .01, 'Hz',
     'Cycle from a sphere to the chosen form and back. Zero holds the chosen shape.'],
+})
+
+// Leave shape selection to Spheres so old shuffle seeds keep their draw order.
+export const sphereShapes = settingGroup({
+  lock: 'Liquid',
+  dials: shapeDials,
+  words: 'spheres torus Möbius spikes',
 })
 
 export const formDials = {
