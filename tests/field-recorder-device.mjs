@@ -455,6 +455,11 @@ export async function checkFieldRecorder(page) {
     await host.screenshot({ path: '.cache/field-open.png' })
     await host.evaluate(el => { el.style.width = '360px' })
     await host.screenshot({ path: '.cache/field-360.png' })
+    const clip = await wave.boundingBox(), level = await knob.boundingBox()
+    assert.ok(clip.y + clip.height <= level.y, 'The recording and loop handles precede the gain on phones')
+    await wave.locator('.release').press('Tab')
+    assert.ok(await host.locator('.gain').evaluate(el => el.matches(':focus-within')),
+      'Tab moves from the last fade handle into the gain controls')
     // Keep all four grips reachable even when the exact draw points
     // coincide at the middle of a 1% loop.
     await patch({ audioFieldIn: 99, audioFieldOut: 100, audioFieldAttack: 50, audioFieldRelease: 50 })

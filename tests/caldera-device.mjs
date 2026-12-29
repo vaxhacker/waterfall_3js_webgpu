@@ -179,10 +179,12 @@ export async function checkCaldera(page) {
     assert.ok(dark[0] > dark[1] && dark[1] > dark[2], 'moving the front downstream must expose hotter lava')
     assert.equal(await display.locator('.live').evaluate(line => line.style.top), '100%')
     assert.equal(await front.inputValue(), '46')
+    assert.deepEqual(await display.locator('.front-key b').allTextContents(), ['Saved 46%', 'Live 100%'])
+    assert.match(await front.getAttribute('aria-valuetext'), /46% from lip to pool, live 100%/)
     assert.equal(await knob.inputValue(), '46')
     assert.equal(await changes(), before)
     await patch({})
-    assert.equal(await display.locator('.live').count(), 0)
+    assert.equal(await display.locator('.live, .front-key').count(), 0)
 
     await checkSizes(page, app, display)
     await checkWindow(page, app, display, power, changes)

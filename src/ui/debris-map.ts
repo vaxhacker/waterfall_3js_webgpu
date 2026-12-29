@@ -179,6 +179,7 @@ export class DebrisMap extends LitElement {
       ${outside ? html`<span>${outside} off map</span>` : ''}
     </div>` : ''}
     ${dry ? html`<p>The falls evaporate. Choose a pool outlet.</p>` : ''}
+    <p>Feed ${!s.debrisRate ? 'off' : rate && !frozen ? 'running · continues after clearing' : 'paused'}</p>
     <footer>
       <button type="button" ?disabled=${frozen || full || dry || !this.readDebris} @click=${() => this.act('release')}>Release one</button>
       <button type="button" ?disabled=${!pieces.length} @click=${() => this.act('clear')}>Clear all debris</button>

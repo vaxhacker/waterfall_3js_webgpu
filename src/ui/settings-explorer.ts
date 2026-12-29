@@ -896,7 +896,10 @@ export class SettingsExplorer extends SettingsPanel {
     const settings = () => html`<section class="settings" role="region" tabindex="0" aria-label=${crumbs.at(-1)?.label ?? 'Settings'}
       @focusin=${this.follow} @keyup=${inputDispatcher.focused(this.follow)} @input=${this.follow} @click=${this.follow}><div class="view">${cache(this.content())}
         <setting-frame .field=${this.detailed} .used=${this.used} .view=${this.list ?? this.trail.at(-1)?.id}></setting-frame></div></section>`
-    if (shape === 'one') return html`${trail}${treeless ? settings() : this.navigation()}${this.details()}`
+    if (shape === 'one') {
+      const collapsed = !treeless && !this.searching && this.current === branches.scene && !this.open.has(branches.scene)
+      return html`${collapsed ? html`<div class="note">Expand This scene to explore its settings.</div>` : trail}${treeless ? settings() : this.navigation()}${this.details()}`
+    }
     const { tree, mostTree, about, mostAbout } = this.sizes
     const three = shape === 'three'
     return html`${this.navigation()}

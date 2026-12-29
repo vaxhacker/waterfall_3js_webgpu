@@ -86,7 +86,7 @@ Choose the source track in MIDI Effects. After transpose and velocity scaling, i
 ## Map a PX-24M lane
 
 Open Steps and choose a track. Press Map A, then touch a compatible instrument dial.
-Use the jack to search by name instead. Mapping keeps the dial value and its existing
+Click the destination name to search instead. Mapping keeps the dial value and its existing
 routes. Escape or a track change cancels an unfinished assignment.
 
 Use A–D or SC beside the destination to edit its shared modulation. Check Layer to

@@ -18,6 +18,11 @@ The SDK builds independently of the site release process.
 
 The [package guide](../../packages/sdk/README.md) shows how to use the
 controls, DOM helpers, parameters, document history, input and standard EQ.
+The [WaterfallScript connection](../../packages/sdk/README.md#waterfallscript)
+lets a client discover and call operations on a running simulator. The
+[Studio host](../../packages/studio/README.md#waterfallscript-on-a-live-host)
+provides the interpreter and shares its command handlers with the in-app
+terminal and WebMCP.
 The build copies the small host apps into separate projects and installs
 the SDK archive. The examples install the optional parser peers for scripting
 and use the Lit peer for UI templates.

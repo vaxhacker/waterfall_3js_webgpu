@@ -262,15 +262,20 @@ export async function checkInstrumentMaster(fixture) {
         panel.settings = { ...panel.settings, ...patch }
       }
       press()
-      const state = { tag, level: panel.settings.audioLevel, voice: patch[key], mute: patch[mute], dry: patch[dry] }
+      const state = { tag, level: panel.settings.audioLevel, voice: panel.settings[key],
+        mute: panel.settings[mute], dry: panel.settings[dry] }
       press()
-      results.push({ ...state, off: panel.settings[key], after: panel.settings.audioLevel })
+      results.push({ ...state, off: panel.settings[key], after: panel.settings.audioLevel,
+        mixerEdits: Object.keys(patch).filter(k => /^audio(Mix|Tape[AB]Solo|Level)/.test(k)) })
     }
     return results
   })
   for (const state of results) {
     const detail = JSON.stringify(results)
-    assert.ok(state.voice > 0 && state.mute === 0 && state.dry === 0, detail)
+    assert.ok(state.voice > 0, detail)
+    assert.equal(state.mute, 1, detail)
+    assert.equal(state.dry, -60, detail)
+    assert.deepEqual(state.mixerEdits, [], detail)
     assert.equal(state.level, 0, detail)
     assert.equal(state.off, 0, detail)
     assert.equal(state.after, 0, detail)
@@ -287,7 +292,7 @@ export async function checkStreamInstruments(fixture) {
       ['wind-drone', 'Didgeridoo', 'audioDidgeridoo', '.accent'],
       ['sankyoku-studio', 'Sankyoku', 'audioSankyoku', '[data-string="0"]'],
       ['scripture-studio', 'Scripture', 'audioScripture', '.play'],
-      ['pan-ford-studio', 'PanFord', 'audioPanFord', '.trigger'],
+      ['pan-ford-studio', 'PanFord', 'audioPanFord'],
       ['rhythm-studio', 'Rings', 'audioEuclid'],
     ]) {
       const panel = document.createElement(tag)
@@ -304,6 +309,11 @@ export async function checkStreamInstruments(fixture) {
       const play = async patch => {
         Object.assign(air, patch).dispatchEvent(new Event('change'))
         await panel.updateComplete
+        if (bus === 'PanFord') {
+          // A broadcast must never bring back the old preview or fire a note.
+          if (panel.shadowRoot.querySelector('.trigger, .strike') || notes) throw Error('PAN•FORD preview returned')
+          return
+        }
         if (!button) return panel.shadowRoot.querySelector('.status').textContent
         const before = notes
         panel.shadowRoot.querySelector(button).click()
@@ -331,6 +341,7 @@ export async function checkStreamInstruments(fixture) {
         air.streamLevel = 0
         document.body.append(panel)
         const reopened = await play({})
+        if (bus === 'PanFord') continue
         reports.push({ bus, preview, live, label, videoOnly, linked, silent, localOff, remote, blocked,
           paused, resumed, reopened })
       } finally {
@@ -438,6 +449,9 @@ export async function checkSpeakerTape(fixture, page) {
   const wheel = panel.getByRole('slider', { name: 'Tape position' })
   const app = fixture.locator('studio-window#scrubz')
   const deck = app.getByRole('slider', { name: 'Tape position' })
+  const capture = async name => {
+    if (process.env.PICTURES) await app.screenshot({ path: process.env.PICTURES + '/scrubz-' + name + '.png' })
+  }
   const touch = await page.context().newCDPSession(page)
   const finger = (type, ...touchPoints) => touch.send('Input.dispatchTouchEvent', { type, touchPoints })
   try {
@@ -476,14 +490,152 @@ export async function checkSpeakerTape(fixture, page) {
     assert.equal(await wheel.getAttribute('aria-valuetext'), await deck.getAttribute('aria-valuetext'))
     await panel.getByRole('button', { name: 'Return to live sound' }).click()
     await app.locator('.roller[aria-valuetext=LIVE]').waitFor()
+    // A click on Live must leave the keyboard on the roller. Back on
+    // the other wheel recalls the same point while the writer advances.
+    assert.ok(await wheel.evaluate(el => el.matches(':focus')))
     await wheel.press('Escape')
+    await wheel.waitFor({ state: 'hidden' })
+    await app.getByRole('button', { name: 'Back to previous tape position' }).click()
+    await page.waitForFunction(el => el.position.behind >= .89 && el.position.speed === 1,
+      await app.locator('tape-jog').elementHandle())
+    // The centre still accepts the horizontal gesture. The rim is
+    // angular. Changing its scale must not brake the passing tape.
+    const replay = await deck.getAttribute('aria-valuenow')
+    await deck.dblclick()
+    const vinyl = app.getByRole('button', { name: 'Vinyl', exact: true })
+    const reel = app.getByRole('button', { name: 'Reel', exact: true })
+    assert.equal(await vinyl.getAttribute('aria-pressed'), 'true')
+    assert.equal(await deck.getAttribute('aria-valuenow'), replay)
+    await capture('replay')
+    await reel.click()
+    assert.equal(await deck.getAttribute('aria-valuenow'), replay)
+    await app.getByRole('button', { name: 'Return to live sound' }).click()
+    await app.getByRole('button', { name: 'Back to previous tape position' }).waitFor()
+    await capture('live')
+    await page.keyboard.press('ArrowLeft')
+    await page.waitForFunction(el => Math.abs(el.position.behind - 1) < .001,
+      await app.locator('tape-jog').elementHandle())
+    await deck.press('End')
+    await app.locator('.roller[aria-valuetext=LIVE]').waitFor()
+    const area = await deck.boundingBox()
+    const at = fraction => ({ x: area.x + area.width * fraction, y: area.y + area.height / 2 })
+    await finger('touchStart', at(.7))
+    for (const offset of [.6, .5, .4, .3]) await finger('touchMove', at(offset))
+    await finger('touchEnd')
+    await page.waitForFunction(el => el.position.behind > .2, await app.locator('tape-jog').elementHandle())
+    await deck.press('End')
     await page.setViewportSize({ width: 320, height: 640 })
     for (const item of [deck, app.getByRole('button', { name: 'Glide' })]) {
       const box = await item.boundingBox()
       assert.ok(box.x >= 0 && box.x + box.width <= 320, JSON.stringify(box))
     }
+    await reel.tap()
+    await app.getByRole('button', { name: 'Reel', pressed: true }).waitFor()
+    await capture('reel-320')
+    await vinyl.tap()
+    await app.getByRole('button', { name: 'Vinyl', pressed: true }).waitFor()
+    await capture('vinyl-320')
+    const rim = await deck.boundingBox()
+    assert.ok(Math.abs(rim.width - rim.height) < 1)
+    const radial = angle => ({
+      x: rim.x + rim.width * (.5 + .4 * Math.cos(angle)),
+      y: rim.y + rim.height * (.5 + .4 * Math.sin(angle)),
+    })
+    // Cross the angle seam in reverse. A discontinuity here would
+    // spend a whole forward turn at Live and swallow the rewind.
+    await finger('touchStart', radial(3.7))
+    for (const a of [3.5, 3.3, 3.1, 2.9, 2.7, 2.5]) await finger('touchMove', radial(a))
+    await finger('touchEnd')
+    await page.waitForFunction(el => el.position.behind > .12 && el.position.speed === 1,
+      await app.locator('tape-jog').elementHandle())
+    await deck.press('End')
+    await app.locator('.roller[aria-valuetext=LIVE]').waitFor()
     await app.getByRole('button', { name: 'Glide' }).tap()
+    await app.getByRole('button', { name: 'Glide', pressed: true }).waitFor()
     assert.equal(await app.getByRole('slider', { name: 'Inertia' }).inputValue(), '78')
+
+    // Measure the commands from real pointer drags, before the motor adds
+    // momentum or the read head runs into an end of the tape.
+    const sensitivity = app.getByRole('slider', { name: 'Sensitivity' })
+    const travel = await fixture.evaluateHandle(el => {
+      const jog = el.lab.audio.jog, move = jog.move
+      let total = 0
+      jog.move = function (command) {
+        if (command.type === 'turn') total += command.seconds
+        return move.call(this, command)
+      }
+      return { take() { const seconds = total; total = 0; return seconds }, stop() { delete jog.move } }
+    })
+    const drag = async (control, expected, rim = false) => {
+      await control.scrollIntoViewIfNeeded()
+      const { x, y, width, height } = await control.boundingBox()
+      const cx = x + width / 2, cy = y + height / 2
+      await page.mouse.move(cx + (rim ? .4 * width : 0), cy)
+      await page.mouse.down()
+      await page.mouse.move(rim ? cx : cx - 24, rim ? cy - .4 * height : cy, { steps: 6 })
+      await page.mouse.up()
+      const seconds = await travel.evaluate(log => log.take())
+      assert.ok(Math.abs(seconds - expected) < Math.abs(expected) * .03, `expected ${expected} s, got ${seconds}`)
+      await control.press('End')
+    }
+    try {
+      assert.equal(await sensitivity.getAttribute('aria-valuetext'), '1×')
+      await sensitivity.press('Home')
+      assert.equal(await sensitivity.getAttribute('aria-valuetext'), '0.25×')
+      assert.equal(await app.evaluate(() => JSON.parse(localStorage.getItem('cascade.scrubz.v1')).sensitivity), 0)
+      await capture('fine-320')
+      await drag(deck, -.25)
+      await drag(deck, -1.8 / 16, true)
+      await reel.tap()
+      await drag(deck, -6 / 16, true)
+      await sensitivity.press('End')
+      await app.getByRole('button', { name: 'Direct' }).tap()
+      assert.equal(await sensitivity.getAttribute('aria-valuetext'), '4×')
+      assert.equal(await app.locator('.calibration').textContent(), '24 s / rev')
+      await drag(deck, -6, true)
+      await drag(deck, -4)
+      await deck.press('ArrowLeft')
+      await page.waitForFunction(el => Math.abs(el.position.behind - 1) < .001,
+        await app.locator('tape-jog').elementHandle())
+      await deck.press('End')
+      await page.setViewportSize({ width: 820, height: 556 })
+      // Resize dismisses Volume. Let Chrome deliver it before we open the panel.
+      await page.evaluate(() => new Promise(requestAnimationFrame))
+      await speaker.press('ArrowDown')
+      await panel.locator('.roller[aria-disabled=false]').waitFor()
+      await drag(wheel, -4)
+      await wheel.press('Escape')
+      await sensitivity.dblclick()
+      assert.equal(await sensitivity.getAttribute('aria-valuetext'), '1×')
+    } finally {
+      await travel.evaluate(log => log.stop())
+      await travel.dispose()
+    }
+
+    // Two commands in the same task reach the worklet before its next
+    // position report. Wait for fresh audio frames, not the cached LIVE badge.
+    const fresh = await fixture.evaluate(el => {
+      const jog = el.lab.audio.jog
+      jog.move({ type: 'step', seconds: -1 })
+      el.stepScene(1)
+      jog.move({ type: 'back' })
+      return new Promise((resolve, reject) => {
+        const timer = setTimeout(() => {
+          stop()
+          reject(new Error('No tape position reports after Next'))
+        }, 5000)
+        let reports = 0
+        const stop = jog.watch(position => {
+          if (++reports < 10) return
+          clearTimeout(timer)
+          stop()
+          resolve(position)
+        })
+      })
+    })
+    assert.equal(fresh.behind, 0, 'a scene pick supersedes even an unreported rewind')
+    assert.equal(fresh.returnDelay, undefined, 'Back cannot reach the previous scene')
+    assert.ok(fresh.available < 1, 'only the new scene can be recorded')
   } finally {
     await touch.detach()
     await fixture.evaluate(el => el.lab.audio.close())

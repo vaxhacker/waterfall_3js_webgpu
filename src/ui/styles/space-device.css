@@ -132,3 +132,22 @@ space-pad { height:clamp(120px,19cqi,168px); }
 }
 @container (width < 324px) { .reel .coil {grid-template-columns:minmax(0,1fr)} }
 @container (width < 229px) { .chassis .bank[data-layout=reel] {--columns:1} }
+
+.pitch { min-width:0; text-align:center; }
+.pitch output { font:600 11px/1.25 ui-monospace,monospace; color:var(--ring); }
+.bank[data-layout=comb] { align-items:start; }
+/* At 248px the instant preset picker normally shares its row with the
+   label. Use its stacked layout for long model names on a narrow rack. */
+@container (width < 385px) {
+  .chassis[data-effect=SPACEDUB] device-strip { width:min(100%,247px); justify-self:center; }
+}
+@container (225px <= width < 620px) {
+  .bank[data-layout=space] > flow-slider:last-child:nth-child(7) {
+    grid-column:1/-1; width:min(100%,158px); justify-self:center;
+  }
+}
+@container (225px <= width < 354px) {
+  .bank[data-layout=comb] > flow-slider:last-child {
+    grid-column:1/-1; width:min(100%,158px); justify-self:center;
+  }
+}

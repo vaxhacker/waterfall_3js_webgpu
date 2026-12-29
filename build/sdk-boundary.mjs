@@ -19,6 +19,7 @@ const entries = {
   'audio/envelope': ['src/audio/envelope.ts'],
   'audio/decibels': ['src/audio/decibels.ts'],
   dom: ['src/ui/required-element.ts'],
+  script: ['packages/sdk/script.ts'],
   parameters: ['packages/sdk/parameters.ts', ...sdk('parameters/dials')],
   'parameters/dials': ['src/sim/dials.ts'],
   history: ['packages/sdk/history.ts', ...sdk('history/tree')],

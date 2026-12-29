@@ -33,6 +33,37 @@ export async function timeLiveTile(button, tile) {
   console.log('Live tile from click (ms)', timing)
 }
 
+// Event Viewer must also work with the graphics monitor closed and audio off.
+export async function checkDebugTrace(app, page) {
+  await app.evaluate(async el => {
+    el.lab.sim.paused = true
+    el.lab.ready = true
+    el.canvas = el.shadowRoot.querySelector('canvas')
+    el.edits.look()
+    el.change({ detail: { audioApollo: 77, effectChains: { Apollo: ['BLKH0LE', 'EQ'] } } })
+    el.edits.look()
+    el.load(4)
+    el.edits.look()
+    await el.showStudio('events')
+  })
+  const viewer = app.locator('studio-window#events event-viewer')
+  await viewer.evaluate(el => {
+    el.log.add({ level: 'Error', source: 'Console', message: 'private console text', detail: 'private payload' })
+    el.query = 'nothing matches this'
+  })
+  const [file] = await Promise.all([
+    page.waitForEvent('download'), viewer.getByRole('button', { name: 'Export debug' }).click(),
+  ])
+  const body = await readFile(await file.path(), 'utf8')
+  assert.doesNotMatch(body, /private console text|private payload|nothing matches this/)
+  const { debug } = JSON.parse(body)
+  assert.equal(debug.scene.index, 4)
+  assert.equal(debug.audio.state, 'off')
+  assert.ok(debug.events.some(e => e.source === 'Console' && e.level === 'Error'))
+  assert.ok(debug.history.steps.some(step => step.effects?.Apollo?.join() === 'BLKH0LE,EQ'))
+  assert.equal(debug.history.steps.at(-1).scene, 4)
+}
+
 export async function checkFrameTrace(page, panel, score) {
   assert.equal(score.version, 1)
   assert.equal(score.score, null)
@@ -63,6 +94,11 @@ export async function checkFrameTrace(page, panel, score) {
   await download.saveAs('.cache/frame-trace.json')
   const result = JSON.parse(await readFile('.cache/frame-trace.json', 'utf8'))
   assert.equal(result.version, 1)
+  assert.equal(result.debug.scene.index, 0)
+  assert.ok(result.debug.scene.sources)
+  assert.ok(typeof result.debug.audio.enabled === 'boolean')
+  assert.ok(result.debug.events.length <= 100)
+  assert.ok(result.debug.events.every(row => !('detail' in row || 'message' in row)))
   assert.equal(result.adapter, score.adapter)
   assert.equal(result.gpuTimestamps, score.gpuTimestamps)
   assert.equal(result.summary.callbacks, result.samples.length)

@@ -34,6 +34,24 @@ the same `instanceof Fields` test. Install the matching Core archive once.
 See the [example command guide](../../docs/architecture/SDK-PLAN.md#one-automation-path-for-the-examples)
 for the standalone console, remote requests and script examples.
 
+## WaterfallScript on a live host
+
+The installed simulator implements `WaterfallScriptHost` from `@waterfallsim/sdk/script`. Use `connectWaterfallScript(element)` to read the catalog, invoke commands or start independent script sessions. No terminal needs to be open. The same catalog powers the in-app prompt and WebMCP.
+
+For a custom Studio host, import `createWaterfallScript` from `@waterfallsim/studio/script`. Supply the existing `AgentHost` from `@waterfallsim/studio/automation/host` and a `ScriptContext`. Its `view()` reads the current tour clock, available tours, active motion and HDR limitations. `playback` uses the host’s tour controls. Supply an abort signal for the host lifetime.
+
+```ts
+import { createWaterfallScript, type ScriptContext } from '@waterfallsim/studio/script'
+import type { AgentHost } from '@waterfallsim/studio/automation/host'
+
+export function attach(host: AgentHost, context: ScriptContext) {
+  const api = createWaterfallScript(host, context)
+  return api.session().run('get_status().scene')
+}
+```
+
+The host handles edits through its existing change, glide, scene, transport and history methods. The interpreter is loaded when a script session is requested. The command catalog and direct calls work independently.
+
 ## Draw a waterfall
 
 ```ts

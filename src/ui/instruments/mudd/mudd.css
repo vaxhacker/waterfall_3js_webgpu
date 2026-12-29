@@ -152,3 +152,6 @@ maker-mark {
   flow-slider { font-size: 14px; }
   .level + .level { margin-top: 6px; }
 }
+@container mudd (width < 400px) {
+  .hint { bottom: 132px; }
+}

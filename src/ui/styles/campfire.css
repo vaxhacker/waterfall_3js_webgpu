@@ -252,13 +252,10 @@ dd { margin: 1px 0 0; color: var(--brass); font: 600 14px/1.25 ui-monospace, mon
   grid-template-columns: repeat(6, minmax(0,1fr));
   gap: 6px;
 }
-details { display: contents; }
-details::details-content, .bank {
-  grid-column: 1 / -1;
-  order: 1;
-}
-details:not([open])::details-content { display: none; }
-summary {
+.bank[hidden] { display: none; }
+.bank-key {
+  color: var(--cream);
+  padding: 0 3px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -272,11 +269,10 @@ summary {
   border: 1px solid #e4d8ab3d;
   cursor: pointer;
 }
-summary:hover { border-color: var(--seam); }
-.banks summary svg { color: var(--brass); }
-details[open] summary { color: var(--brass); background: var(--night); }
-details[open] summary svg { transform: rotate(180deg); }
+.bank-key:hover { border-color: var(--seam); }
+.bank-key[aria-pressed=true] { color: var(--night); background: var(--brass); }
 .bank {
+  grid-column: 1 / -1;
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(232px, 100%), 1fr));
   gap: 12px 24px;
@@ -317,7 +313,6 @@ details[open] summary svg { transform: rotate(180deg); }
   .axes flow-slider::part(label) { font-size: 12px; }
   .print { aspect-ratio: auto; min-height: clamp(132px, 25cqi, 166px); }
   .banks { grid-template-columns: repeat(6, minmax(0,1fr)); }
-  summary { gap: 3px; }
 }
 @container (width < 500px) {
   article { padding-top: 9px; }
@@ -336,7 +331,6 @@ details[open] summary svg { transform: rotate(180deg); }
   }
   h1 svg { max-width: 226px; }
   .banks { gap: 4px; }
-  summary { gap: 3px; }
   .bank { padding-inline: 6px; }
 }
 @container (width < 488px) {
@@ -396,7 +390,7 @@ details[open] summary svg { transform: rotate(180deg); }
     .print { aspect-ratio: 2.34; }
     .axes { padding-top: 0; }
     dl { padding-block: 3px; }
-    summary { min-height: 32px; }
+    .bank-key { min-height: 32px; }
   }
 }
 @media (height < 600px) {

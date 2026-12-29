@@ -113,6 +113,9 @@ export class ForecastTimeline extends SettingsPanel {
             </linearGradient>
           </defs>
           <path d=${path} fill="url(#intensity)" fill-opacity=".76" stroke="#e4fbff" stroke-width="1.5" vector-effect="non-scaling-stroke"/>
+          ${[0, rise, high, end].map((x, i) => svg`<rect class="interval" x=${x} y="0"
+            width=${Math.max(2, [rise, high, end, 1000][i]! - x)} height="48" fill="white"
+            opacity=${`var(--interval-${i + 1}, 0)`}/>`)}
           ${[rise, high, end].map(x => svg`<line x1=${x} x2=${x} y1="0" y2="48" stroke="#fff9" stroke-dasharray="2 3" vector-effect="non-scaling-stroke"/>`)}
         </svg>
         <input type="range" aria-label="Storm position" min="0" max="100" step="0.1" data-setting="stormPhase"

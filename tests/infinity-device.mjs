@@ -46,7 +46,12 @@ export async function checkInfinity(page) {
     await field.fill('64')
     await field.press('Enter')
     assert.equal(await read('audioInfinity'),64)
+    const marker = host.getByRole('slider', { name: 'Infinity start' })
+    await marker.press('ArrowRight')
+    assert.equal(await read('audioInfinityStart'), 1)
     await pad('Normal speed').click()
+    assert.equal(await read('audioInfinityLoop'), 1)
+    assert.equal(await read('audioInfinityStart'), 1)
     await host.evaluate(el=>el.running=false)
     assert.ok(await cursor.isHidden())
     await pad('Slipstream').click()
@@ -54,6 +59,9 @@ export async function checkInfinity(page) {
     assert.equal(await read('audioBeat'),32)
     assert.equal(await read('audioTempo'),82)
     await pad('Double speed').click()
+    assert.equal(await read('audioInfinityLoop'), 0)
+    assert.equal(await read('audioInfinityStart'), 1)
+    await marker.press('Home')
     await host.evaluate(el=>{el.running=true; el.tick=8.4})
     const layout = []
     for(const width of [900,640,490,375,306,265,225]) {

@@ -20,8 +20,7 @@ function subtract(box: Bounds, over: Bounds, out: Bounds[]) {
 export function windowRegions(box: Bounds, above: readonly Bounds[], radius: number) {
   let visible = [box]
   for (const over of above) {
-    if (over.left >= box.right || over.right <= box.left ||
-        over.top >= box.bottom || over.bottom <= box.top) continue
+    if (!overlaps(box, over)) continue
     const r = Math.min(radius, (over.right - over.left) / 2, (over.bottom - over.top) / 2)
     // Leave the little squares at rounded corners conservatively visible.
     const masks = r > 0
@@ -54,4 +53,94 @@ export function viewportRegions(regions: readonly Bounds[], width: number, heigh
       const margin = `${-top}px ${right - width}px ${bottom - height}px ${-left}px`
       return { top, left, bottom, right, margin }
     })
+}
+
+function overlaps(a: Bounds, b: Bounds) {
+  return a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top
+}
+
+function encloses(a: Bounds, b: Bounds) {
+  return a.left <= b.left && a.right >= b.right && a.top <= b.top && a.bottom >= b.bottom
+}
+
+/** The shared blur needs only the outer shapes. Contained windows still
+ * count as layers for the title tint. Keep the last of coincident frames. */
+export function glassBounds<T extends Bounds>(boxes: readonly T[], width: number, height: number) {
+  const viewport = { left: 0, top: 0, right: width, bottom: height }
+  const bounds: T[] = []
+  let layered = false
+  for (const box of boxes) {
+    if (!overlaps(box, viewport)) continue
+    let contained = false
+    for (let i = bounds.length - 1; i >= 0; i--) {
+      const other = bounds[i]
+      if (!other || !overlaps(box, other)) continue
+      layered = true
+      if (encloses(box, other)) bounds.splice(i, 1)
+      else if (encloses(other, box)) {
+        contained = true
+        break
+      }
+    }
+    if (!contained) bounds.push(box)
+  }
+  return { bounds, layered }
+}
+
+interface Desktop {
+  width: number
+  height: number
+  opacity: number
+  blur: number
+  radius: number
+}
+
+// A partial backdrop needs an apron for the filter. Only trim an edge
+// when a single pane spans the entire perpendicular axis.
+function backdropInset(box: Bounds, above: readonly Bounds[], pad: number) {
+  let { top, right, bottom, left } = box
+  for (const pane of above) {
+    if (pane.left <= box.left && pane.right >= box.right) {
+      if (pane.top <= box.top) top = Math.max(top, pane.bottom - pad)
+      if (pane.bottom >= box.bottom) bottom = Math.min(bottom, pane.top + pad)
+    }
+    if (pane.top <= box.top && pane.bottom >= box.bottom) {
+      if (pane.left <= box.left) left = Math.max(left, pane.right - pad)
+      if (pane.right >= box.right) right = Math.min(right, pane.left + pad)
+    }
+  }
+  const area = (right - left) * (bottom - top)
+  if (area <= 0 || area > .75 * (box.right - box.left) * (box.bottom - box.top)) return ''
+  return [top - box.top, box.right - right, box.bottom - bottom, left - box.left]
+    .map(d => `${Math.floor(d)}px`).join(' ')
+}
+
+export interface WindowCoverage {
+  readonly covered: boolean
+  readonly areas?: readonly Region[]
+  readonly inset?: string
+}
+const covered: WindowCoverage = { covered: true }
+
+/** Boxes are in paint order. A clear window needs neither a clip nor a
+ * backdrop override. Avoid making a copy of the stack for every window. */
+export function windowCoverage(boxes: readonly Bounds[], index: number, desktop: Desktop): WindowCoverage | undefined {
+  const box = boxes[index]
+  if (!box) return
+  let above: Bounds[] | undefined
+  for (let i = index + 1; i < boxes.length; i++) {
+    const pane = boxes[i]
+    if (!pane || !overlaps(box, pane)) continue
+    if (encloses(pane, box)) return covered
+    above ??= []
+    above.push(pane)
+  }
+  if (!above) return
+  const { width, height, opacity, blur, radius } = desktop
+  const visible = windowRegions(box, above, radius)
+  if (visible[0] === box) return
+  const areas = viewportRegions(visible, width, height)
+  if (!areas.length) return covered
+  const inset = opacity >= 1 ? '' : backdropInset(box, above, Math.ceil(3 * blur) + radius + 2)
+  return { covered: false, inset, areas }
 }

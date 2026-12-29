@@ -93,6 +93,7 @@ shot-scope, dive-scope {
 }
 .transport > :nth-child(-n+3) { grid-column: 1/-1; }
 .transport output { font: bold 12px/1.25 ui-monospace, monospace; color: var(--gold); }
+.transport output:last-child { grid-column: 1 / -1; min-height: 36px; align-content: center; }
 section { grid-template-columns: repeat(3, minmax(0,1fr)); }
 section > div, .stack { gap: 8px; }
 section > div + div {

@@ -124,7 +124,9 @@ output { min-width: 29px; color: #fff0ca; font-variant-numeric: tabular-nums; }
   .angle span { display: none; }
 }
 @container study (width < 330px) {
-  button span { display: none; }
+  figure { bottom: 48px; }
+  .tools { height: 48px; }
+  button { flex-direction: column; min-height: 44px; gap: 2px; }
 }
 @media (forced-colors: active) {
   figure:focus-visible, button:focus-visible { outline: 2px solid Highlight; }

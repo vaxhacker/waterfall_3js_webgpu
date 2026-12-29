@@ -188,7 +188,7 @@ export class SleevePainter {
     gl.uniform1i(u('letters'), 0)
     gl.uniform2f(u('size'), at.width, at.height)
     // A small sleeve has room for the orbs or for the pattern, not both.
-    for (const [name, value] of [['density', density], ['spine', at.spine], ['side', at.side], ['cell', at.cell], ['quiet', at.phone ? .62 : 1]] as const) gl.uniform1f(u(name), value)
+    for (const [name, value] of [['density', density], ['spine', at.spine], ['gridLeft', at.gridLeft], ['side', at.side], ['cell', at.cell], ['quiet', at.phone ? .62 : 1]] as const) gl.uniform1f(u(name), value)
     gl.drawArrays(gl.TRIANGLES, 0, 3)
     gl.bindFramebuffer(gl.FRAMEBUFFER, null)
     gl.generateMipmap(gl.TEXTURE_2D)

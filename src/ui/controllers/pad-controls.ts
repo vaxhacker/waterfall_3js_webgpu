@@ -47,7 +47,7 @@ export class PadControls extends LitElement {
     .row { display:flex; align-items:center; flex-wrap:wrap; gap:10px; font-size:12px; }
     .row label { display:flex; align-items:center; gap:6px; }
     small { line-height:1.45; }
-    @container (width < 400px) { .dials { padding-inline:2px; } .detail { padding:7px; } }
+    @container (width < 400px) { .dials { padding-inline:2px; --pad-label-height:2lh; } .detail { padding:7px; } }
   `]
   private dial(key: Key) {
     const { zone, sense, tune } = this.program

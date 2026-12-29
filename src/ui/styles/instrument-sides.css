@@ -31,7 +31,7 @@ button {
   cursor: pointer;
 }
 button:hover { border-color: var(--lit-route); color: var(--lit-route); }
-button:focus-visible { color: var(--lit-route); background: #354d59; }
+button:focus-visible { background: var(--lit-route); color: #10191f; }
 header button { margin-left: auto; }
 header svg { fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.6; }
 [hidden] { display: none; }

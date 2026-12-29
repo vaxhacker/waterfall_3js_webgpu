@@ -270,6 +270,15 @@ export async function checkLfoStudio(page) {
       assert.deepEqual(result.overflow, [], JSON.stringify(result))
       assert.equal(await rack.locator('.scope:visible').count(), 4)
       if (width === 390) {
+        const readVoice = id => Promise.all(['shape', 'rate', 'depth'].map(key => state(key + id)))
+        const expectedVoices = { A: await readVoice('A'), C: await readVoice('C') }
+        for (const id of ['A', 'C', 'A']) {
+          await button('Edit LFO ' + id).click()
+          const lane = voice(id)
+          assert.ok(await lane.getByRole('combobox', { name: 'LFO ' + id + ' · Waveform' }).isVisible())
+          assert.ok(await slider('Depth', lane).isVisible())
+          assert.deepEqual(await readVoice(id), expectedVoices[id])
+        }
         await button('Edit LFO D').click()
         assert.ok(await slider('Depth', voice('D')).isVisible())
         await shell.screenshot({ path: '.cache/lfo-phone.png' })

@@ -4,6 +4,7 @@ import { noteOutputs } from '@waterfallsim/studio/scene/note-output'
 import { atDrive, levelDrop } from '@waterfallsim/studio/scene/output-levels'
 import { analogStage } from '@waterfallsim/studio/scene/analog'
 import { sceneFailure } from '@waterfallsim/sdk/audio/module'
+import { debugSound } from '@waterfallsim/studio/scene/sound-debug'
 import type { MixTiming } from '@waterfallsim/studio/scene/audio-timing'
 import { BarEntry } from '@waterfallsim/studio/scene/bar-entry'
 import { refillClock, scheduleAhead } from '@waterfallsim/studio/scene/audio-playback'
@@ -649,6 +650,11 @@ export function createStudio(
   }
   return {
     get ready() { return Promise.all([ready, wildlife?.ready, kits.ready, waterPlayer.ready, tape.ready, grains.ready, tone.ready, mixer.ready, master.ready, instruments.ready, tail.ready, headroom.ready]).then(() => undefined) },
+    debugState: () => ({
+      running: stopRefill !== undefined,
+      loadedVoices: instruments.loadedVoices,
+      ...debugSound(design),
+    }),
     get timing(){return mixer.timing},
     get masterSeconds() { return master.seconds },
     get area() { return room },

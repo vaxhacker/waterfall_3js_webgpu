@@ -1,6 +1,7 @@
 import { html, nothing } from 'lit'
 import { color, colorFields, colorPower, type ColorEffect, type ColorKey } from '@waterfallsim/studio/scene/color-catalog'
-import { flightPresets } from '@waterfallsim/studio/scene/flight-design'
+import type { Field } from '@waterfallsim/studio/ui/fields'
+import { flightPresets, flightStation } from '@waterfallsim/studio/scene/flight-design'
 import { MeteredInsert } from '@waterfallsim/studio/ui/insert-status'
 import { valveBank } from '@waterfallsim/studio/ui/valve-bank'
 import { keyed } from 'lit/directives/keyed.js'
@@ -13,9 +14,17 @@ import sky from './turbulence.webp'
 import style from './styles/color-device.css'
 
 class ColorDevice extends MeteredInsert<ColorKey> {
-  static override properties = { ...super.properties, effect: {} }
+  static override properties = { ...super.properties, effect: {}, inspectStudio: { state: true } }
   static override styles = [...super.styles, style, chassis]
   declare effect: ColorEffect
+  declare private inspectStudio?: boolean
+
+  openSetting(field: Field) {
+    if (this.effect !== 'TURBULENCE') return
+    // Explorer can reveal an idle Studio control without changing the circuit.
+    this.inspectStudio = (Object.keys(flightStation) as (keyof typeof flightStation)[])
+      .some(key => key !== 'audioFlightBank' && !key.startsWith('audioFlightStep') && this.keys[key] === field)
+  }
   protected readonly design = color
   protected get powerKey() { return colorPower[this.effect] }
 
@@ -28,6 +37,7 @@ class ColorDevice extends MeteredInsert<ColorKey> {
   private flight() {
     const keys = this.keys, s = this.settings
     const studio = s[keys.audioFlightBank] >= .5
+    const showStudio = this.writtenDials[keys.audioFlightBank] >= .5 || this.inspectStudio
     const time = (key: 'audioFlightLeft' | 'audioFlightRight') => {
       return this.beatStrip(keys[key], color.controls[key][0], s,
         studio ? undefined : 'Switch to Studio to use independent echo times.')
@@ -54,7 +64,12 @@ class ColorDevice extends MeteredInsert<ColorKey> {
           s[keys.audioFlightTrails] >= .5 ? 'Original · Stereo repeats' : 'Original · Dotted eighth'}</span>
         ${this.knobs('audioFlightTrailTime', 'audioFlightTrailWidth')}
       </div>
-      <div class="engine" ?data-idle=${!studio}>
+      ${this.writtenDials[keys.audioFlightBank] < .5 ? html`<button class="inspect" type="button"
+        aria-expanded=${!!this.inspectStudio} aria-controls="studio-settings"
+        @click=${() => { this.inspectStudio = !this.inspectStudio }}>
+        ${this.inspectStudio ? 'Close Studio settings' : 'Inspect Studio settings'} · ${studio ? 'Live' : 'Idle'}
+      </button>` : nothing}
+      <div class="engine" id="studio-settings" ?hidden=${!showStudio} ?data-idle=${!studio}>
         <div class="label">${studio ? 'Studio' : 'Studio idle'} · Parallel color</div>
         <div class="knobs">${this.knobs('audioFlightLow', 'audioFlightHigh', 'audioFlightFold',
           'audioFlightExcite', 'audioFlightCrush', 'audioFlightBass', 'audioFlightPress')}</div>
@@ -71,16 +86,33 @@ class ColorDevice extends MeteredInsert<ColorKey> {
       </div>`
   }
 
+  private highlight(e: Event) {
+    const bank = e.currentTarget as HTMLElement
+    const index = Array.from(bank.children).indexOf(e.target as Element)
+    this.renderRoot.querySelectorAll('.spectrum i').forEach((bar, i) => {
+      bar.toggleAttribute('data-focus', i === index)
+    })
+  }
+  private clearBand() {
+    this.renderRoot.querySelector('.spectrum [data-focus]')?.removeAttribute('data-focus')
+  }
+
   protected override render() {
     const id = this.effect, ports = this.keys
     const power = this.powerKey
     return html`<section class="panel" data-effect=${id}>
       ${this.strip(effectNames[id], id === 'TURBULENCE' ? flightPresets : undefined)}
       ${id === 'TURBULENCE' ? this.flight() : nothing}
-      ${id === 'Spectrum' ? html`<div class="spectrum" aria-label="Delay times from bass to treble">
-        ${colorFields.Spectrum.slice(0, 8).map(k => html`<i style=${'height:'+(3+97*this.settings[ports[k]]/1200)+'%'}></i>`)}
-      </div>` : nothing}
-      ${id === 'TURBULENCE' ? nothing : html`<div class="knobs">${colorFields[id].map(k => k === power
+      ${id === 'Spectrum' ? html`
+        <div class="spectrum" aria-label="Delay times from bass to treble">
+          ${colorFields.Spectrum.slice(0, 8).map(k => html`<i style=${'height:'+(3+97*this.settings[ports[k]]/1200)+'%'}></i>`)}
+        </div>
+        <div class="knobs bands" @focusin=${this.highlight} @pointerover=${this.highlight}
+          @focusout=${this.clearBand} @pointerleave=${this.clearBand}>
+          ${colorFields.Spectrum.slice(0,8).map(k => this.knob(k))}
+        </div>
+        <div class="knobs output">${this.knobs('audioPrismFeedback', 'audioPrismSpread', 'audioPrismMix')}</div>
+      ` : id === 'TURBULENCE' ? nothing : html`<div class="knobs">${colorFields[id].map(k => k === power
         ? nothing : this.knob(k))}</div>`}
       ${id === 'Peak' ? html`<small>Stereo sample peaks · The final output guard stays on.</small>` : nothing}
     </section>`

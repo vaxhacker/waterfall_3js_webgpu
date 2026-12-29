@@ -79,6 +79,7 @@ export class FireStudio extends InstrumentPanel {
       </header>
       <div class="body">
         <div class="layers" role="group" aria-label="Fire layers">
+          <span class="gesture">↕ Drag the glass to mix</span>
           ${levels.map(key => this.layer(key))}
         </div>
         <div class="side pace">
@@ -101,7 +102,6 @@ export class FireStudio extends InstrumentPanel {
       </div>
       <footer>
         <div class="guide">
-          <span class="gesture">↕ Drag the glass to mix</span>
           ${channelIndicator(s, 'Fire', status)}
         </div>
         <div class="peaks" role="group" aria-label="${appTitles.fire} dry peaks" aria-description=${meterTip} data-tip=${meterTip}>

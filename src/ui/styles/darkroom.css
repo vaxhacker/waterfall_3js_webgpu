@@ -342,7 +342,7 @@ zone-sends { padding-bottom: 8px; }
 @container (width < 442px) {
   article {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: "head" "gate" "stock" "camera" "print" "texture" "foot";
+    grid-template-areas: "head" "gate" "camera" "stock" "print" "texture" "foot";
   }
   .row { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 0; }
   .stock, .camera { align-content: start; gap: 8px; }
