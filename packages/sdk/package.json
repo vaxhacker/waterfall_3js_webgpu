@@ -91,6 +91,10 @@
       "types": "./types/dom.d.ts",
       "import": "./dom.js"
     },
+    "./geometry": {
+      "types": "./types/geometry.d.ts",
+      "import": "./geometry.js"
+    },
     "./history": {
       "types": "./types/history.d.ts",
       "import": "./history.js"
@@ -122,6 +126,10 @@
     "./parameters/dials": {
       "types": "./types/parameters/dials.d.ts",
       "import": "./parameters/dials.js"
+    },
+    "./sweep": {
+      "types": "./types/sweep.d.ts",
+      "import": "./sweep.js"
     }
   },
   "peerDependencies": {

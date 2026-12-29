@@ -25,6 +25,8 @@ the individual part share one implementation. For example, importing
 | `audio/nodes` | `audio/decibels`, `audio/envelope`, `audio/spectrum`, `audio/stereo-stats` |
 | `audio/mastering` | `audio/fourier`, `audio/mastering-worklet`, `audio/module` |
 | `dom` | Single module |
+| `sweep` | A/B playback, loop ranges and timing |
+| `geometry` | 3D vectors, angles and path length |
 
 ## Controls
 
@@ -187,3 +189,45 @@ Use `@waterfallsim/sdk/audio/nodes` for the Web Audio helpers used by
 the studio mixer and EQ. `audioNodes(context)` creates a set of factories
 bound to a host context. `hold` and `fadeOut` schedule parameter changes.
 The host owns its context, connections and transport.
+
+## A/B playback in a headless program
+
+The clock and its range validation are available independently of the Studio desktop.
+The Studio entry `@waterfallsim/studio/scene/sweep` re-exports the same class for existing hosts.
+
+```ts
+import { SweepClock, fullSweep, mirrorSweep, validSweep } from '@waterfallsim/sdk/sweep'
+
+const sweep = { ...fullSweep, from: 200, to: 800, delay: 0.25 }
+if (!validSweep(sweep)) throw Error('Invalid selection')
+const transport = new SweepClock(sweep, 4, 0.2)
+const half = transport.advance(2) // 0.5
+transport.retime(6)
+const reverse = mirrorSweep(sweep)
+```
+
+Range stops are integer thousandths. Positions run from 0 to 1. Pass time, delay and
+the elapsed amount passed to `advance` are seconds. Supply a positive pass time.
+A caller owns scheduling, pausing and applying the returned position. Use
+`sweepPatterns` to populate the five playback choices. Trimming, mirroring and
+retiming work without an audio device, renderer or animation clock.
+
+For hand movement use `glideStep(position, velocity, target, dt, glideMs)` from
+`@waterfallsim/sdk/sweep`. Pass the returned position and velocity to the next frame.
+`dt` is elapsed time in seconds. From rest the default 110 ms reaches 95% of the
+target step. Zero glide snaps to the target. Stop requesting frames at `settled`.
+
+## Measuring a 3D path
+
+```ts
+import { angle3, measureCurve } from '@waterfallsim/sdk/geometry'
+
+const corner = angle3([1,0,0], [0,0,0], [0,1,0]) // 90 degrees
+const quarter = measureCurve(t => [Math.cos(t * Math.PI / 2), Math.sin(t * Math.PI / 2), 0])
+```
+
+The middle point is the vertex. An arm shorter than 1e−12 gives a null angle.
+`measureCurve` samples a callback over [0,1] with 512 segments by default. Supply
+an even resolution from 2 through 65,536. It reports `chord`, `length`, `segments`
+and `change` from halving the resolution. This last quantity is a convergence check.
+Also exported are the XYZ tuple and distance, norm, dot, cross, scale and subtract.

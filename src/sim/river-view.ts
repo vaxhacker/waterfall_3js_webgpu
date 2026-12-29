@@ -1,3 +1,4 @@
+import { dot } from '@waterfallsim/sdk/geometry'
 import { riverPoint } from '@waterfallsim/studio/scene/channel'
 import { controls, type Settings } from '@waterfallsim/studio/scene/settings'
 
@@ -27,7 +28,6 @@ function frameRiver(s: Settings, film: Film, left: number, right: number, yaw: n
   // Enough of the falls to see where the river goes.
   const lip = points[0]![1]
   points.push([points[0]![0], lip * .35, points[0]![2] + 1], [points[1]![0], lip * .35, points[1]![2] + 1])
-  const dot = (a: readonly [number, number, number], b: readonly [number, number, number]) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
   const seen = points.map(point => [dot(point, side), dot(point, up), dot(point, back)] as const)
   const deep = seen.reduce((sum, point) => sum + point[2], 0) / seen.length
   /** Where the river falls in the picture, seen toward a target from one distance. */

@@ -72,6 +72,9 @@
       "@waterfallsim/sdk/dom": [
         "./src/ui/required-element.ts"
       ],
+      "@waterfallsim/sdk/geometry": [
+        "./packages/sdk/geometry.ts"
+      ],
       "@waterfallsim/sdk/history": [
         "./packages/sdk/history.ts"
       ],
@@ -95,6 +98,9 @@
       ],
       "@waterfallsim/sdk/parameters/dials": [
         "./src/sim/dials.ts"
+      ],
+      "@waterfallsim/sdk/sweep": [
+        "./packages/sdk/sweep.ts"
       ]
     },
     "resolveJsonModule": true,
