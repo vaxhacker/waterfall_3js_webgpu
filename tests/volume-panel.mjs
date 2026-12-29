@@ -438,6 +438,9 @@ export async function checkSpeakerTape(fixture, page) {
   const wheel = panel.getByRole('slider', { name: 'Tape position' })
   const app = fixture.locator('studio-window#scrubz')
   const deck = app.getByRole('slider', { name: 'Tape position' })
+  const capture = async name => {
+    if (process.env.PICTURES) await app.screenshot({ path: process.env.PICTURES + '/scrubz-' + name + '.png' })
+  }
   const touch = await page.context().newCDPSession(page)
   const finger = (type, ...touchPoints) => touch.send('Input.dispatchTouchEvent', { type, touchPoints })
   try {
@@ -476,13 +479,68 @@ export async function checkSpeakerTape(fixture, page) {
     assert.equal(await wheel.getAttribute('aria-valuetext'), await deck.getAttribute('aria-valuetext'))
     await panel.getByRole('button', { name: 'Return to live sound' }).click()
     await app.locator('.roller[aria-valuetext=LIVE]').waitFor()
+    // A click on Live must leave the keyboard on the roller. Back on
+    // the other wheel recalls the same point while the writer advances.
+    assert.ok(await wheel.evaluate(el => el.matches(':focus')))
     await wheel.press('Escape')
+    await wheel.waitFor({ state: 'hidden' })
+    await app.getByRole('button', { name: 'Back to previous tape position' }).click()
+    await page.waitForFunction(el => el.position.behind >= .89 && el.position.speed === 1,
+      await app.locator('tape-jog').elementHandle())
+    // The centre still accepts the horizontal gesture. The rim is
+    // angular. Changing its scale must not brake the passing tape.
+    const replay = await deck.getAttribute('aria-valuenow')
+    await deck.dblclick()
+    const vinyl = app.getByRole('button', { name: 'Vinyl', exact: true })
+    const reel = app.getByRole('button', { name: 'Reel', exact: true })
+    assert.equal(await vinyl.getAttribute('aria-pressed'), 'true')
+    assert.equal(await deck.getAttribute('aria-valuenow'), replay)
+    await capture('replay')
+    await reel.click()
+    assert.equal(await deck.getAttribute('aria-valuenow'), replay)
+    await app.getByRole('button', { name: 'Return to live sound' }).click()
+    await app.getByRole('button', { name: 'Back to previous tape position' }).waitFor()
+    await capture('live')
+    await page.keyboard.press('ArrowLeft')
+    await page.waitForFunction(el => Math.abs(el.position.behind - 1) < .001,
+      await app.locator('tape-jog').elementHandle())
+    await deck.press('End')
+    await app.locator('.roller[aria-valuetext=LIVE]').waitFor()
+    const area = await deck.boundingBox()
+    const at = fraction => ({ x: area.x + area.width * fraction, y: area.y + area.height / 2 })
+    await finger('touchStart', at(.7))
+    for (const offset of [.6, .5, .4, .3]) await finger('touchMove', at(offset))
+    await finger('touchEnd')
+    await page.waitForFunction(el => el.position.behind > .2, await app.locator('tape-jog').elementHandle())
+    await deck.press('End')
     await page.setViewportSize({ width: 320, height: 640 })
     for (const item of [deck, app.getByRole('button', { name: 'Glide' })]) {
       const box = await item.boundingBox()
       assert.ok(box.x >= 0 && box.x + box.width <= 320, JSON.stringify(box))
     }
+    await reel.tap()
+    await app.getByRole('button', { name: 'Reel', pressed: true }).waitFor()
+    await capture('reel-320')
+    await vinyl.tap()
+    await app.getByRole('button', { name: 'Vinyl', pressed: true }).waitFor()
+    await capture('vinyl-320')
+    const rim = await deck.boundingBox()
+    assert.ok(Math.abs(rim.width - rim.height) < 1)
+    const radial = angle => ({
+      x: rim.x + rim.width * (.5 + .4 * Math.cos(angle)),
+      y: rim.y + rim.height * (.5 + .4 * Math.sin(angle)),
+    })
+    // Cross the angle seam in reverse. A discontinuity here would
+    // spend a whole forward turn at Live and swallow the rewind.
+    await finger('touchStart', radial(3.7))
+    for (const a of [3.5, 3.3, 3.1, 2.9, 2.7, 2.5]) await finger('touchMove', radial(a))
+    await finger('touchEnd')
+    await page.waitForFunction(el => el.position.behind > .12 && el.position.speed === 1,
+      await app.locator('tape-jog').elementHandle())
+    await deck.press('End')
+    await app.locator('.roller[aria-valuetext=LIVE]').waitFor()
     await app.getByRole('button', { name: 'Glide' }).tap()
+    await app.getByRole('button', { name: 'Glide', pressed: true }).waitFor()
     assert.equal(await app.getByRole('slider', { name: 'Inertia' }).inputValue(), '78')
 
     // Two commands in the same task reach the worklet before its next
