@@ -290,3 +290,68 @@ test('invalid wheel messages cannot poison the amplifier, brake or coast', () =>
     assert.equal(l[127], .25)
   }
 })
+
+test('Live keeps the exact old frame available even while the writer wraps, then expires it', () => {
+  const tape = jogKernel(rate, 2)
+  let frame = 0
+  const render = n => {
+    const source = Float32Array.from({ length: n }, () => (frame++ % 239 - 119) / 256)
+    const out = new Float32Array(n)
+    tape.process(source, undefined, out, new Float32Array(n))
+    return out
+  }
+  tape.command({ type: 'start' })
+  render(rate * 2 - 200)
+  tape.command({ type: 'step', seconds: -.75 })
+  render(150)
+  const marked = frame - rate * .75
+  tape.command({ type: 'live' })
+  render(rate / 4)
+  assert.equal(tape.position().returnDelay, 1)
+  tape.command({ type: 'back' })
+  const returned = render(512)
+  assert.equal(tape.position().behind, 1)
+  for (let i = 128; i < returned.length; i++)
+    assert.equal(returned[i], ((marked + i) % 239 - 119) / 256)
+  tape.command({ type: 'live' })
+  render(rate + 1)
+  assert.equal(tape.position().returnDelay, undefined)
+  tape.command({ type: 'back' })
+  assert.equal(tape.position().behind, 0)
+  tape.command({ type: 'step', seconds: -.5 })
+  render(256)
+  tape.command({ type: 'live' })
+  tape.command({ type: 'sleep' })
+  tape.command({ type: 'start' })
+  tape.command({ type: 'back' })
+  render(256)
+  assert.equal(tape.position().behind, 0)
+})
+
+test('a new reverse drag starts at Live during the previous tape fade', () => {
+  for (const frames of [0, 1, 40, 96, 400]) {
+    const d = desk()
+    d.render(rate * 2)
+    d.command({ type: 'step', seconds: -1.5 })
+    d.render(128)
+    d.command({ type: 'live' })
+    d.render(frames)
+    d.command({ type: 'brake', strength: .65 })
+    d.command({ type: 'turn', seconds: -.15 })
+    d.render(160)
+    assert.ok(d.position().behind > .03 && d.position().behind < .2, JSON.stringify(d.position()))
+    assert.ok(d.position().speed < 0)
+  }
+})
+
+test('a time step on a continuous tone changes address without a pitch sweep', () => {
+  const d = desk()
+  d.render(rate * 3)
+  for (const seconds of [-1, -.1, .1, .4, -.2, .8]) {
+    d.command({ type: 'step', seconds })
+    const signal = d.render(320)
+    for (let i = 1; i < signal.length; i++)
+      assert.ok(Math.abs(signal[i] - signal[i - 1]) < .0041)
+    assert.equal(d.position().speed, 1)
+  }
+})

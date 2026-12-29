@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { jogSounds } from './jog-sounds.mjs'
 import { block, random } from './probes.mjs'
 
 const left = i => (i % 251 - 125) / 512
@@ -116,5 +117,5 @@ export function jogChecks({ jogKernel }, seed, full) {
   const motion = rates.map(rate => gestures(jogKernel, rate, seed, full ? 1024 : 128))
   const history = rates.map(rate => rewind(jogKernel, rate,
     full && [44100, 48000, 96000].includes(rate) ? 120 : 1))
-  return { seed, motion, history }
+  return { seed, motion, history, monitor: jogSounds(jogKernel, seed, full) }
 }

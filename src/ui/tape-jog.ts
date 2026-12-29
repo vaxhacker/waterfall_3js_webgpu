@@ -4,7 +4,7 @@ import { html, LitElement, type PropertyValues } from 'lit'
 import type { SpeakerJog } from '@waterfallsim/studio/scene/speaker-jog'
 import type { TapePosition } from '@waterfallsim/studio/scene/jog-kernel'
 import { tapeFeel } from '@waterfallsim/studio/ui/tape-feel'
-import { emit } from '@waterfallsim/studio/ui/events'
+import { emit, focusWindow } from '@waterfallsim/studio/ui/events'
 import styles from './styles/tape-jog.css'
 
 const empty: TapePosition = { available: 0, behind: 0, speed: 1 }
@@ -101,6 +101,12 @@ export class TapeJog extends LitElement {
   private live() {
     this.watched?.move({ type: 'live' })
   }
+  private counter() {
+    this.watched?.move({ type: this.position.returnDelay !== undefined ? 'back' : 'live' })
+    // Keep the arrow keys on the tape after the pointer leaves the button.
+    const roller = this.renderRoot.querySelector<HTMLElement>('.roller')
+    if (roller) focusWindow(roller)
+  }
   private key(e: KeyboardEvent) {
     const step = e.shiftKey ? .1 : 1
     switch (e.key) {
@@ -114,7 +120,9 @@ export class TapeJog extends LitElement {
     e.stopPropagation()
   }
   protected override render() {
-    const { available, behind } = this.position
+    const { available, behind, returnDelay } = this.position
+    const canReturn = returnDelay !== undefined
+    const action = canReturn ? 'Back to previous tape position' : 'Return to live sound'
     const state = this.muted ? 'SOUND OFF' : this.paused ? 'PAUSED' :
       this.jog?.state === 'unavailable' ? 'NO TAPE' : !available ? 'WAIT' : behind < .05 ? 'LIVE' : 'PLAY'
     const delay = Math.round(behind * 10) / 10
@@ -124,8 +132,8 @@ export class TapeJog extends LitElement {
         ? html`<span class="speed">${available ? `${this.position.speed.toFixed(2)}×` : '–'}</span>`
         : html`<button class="adjust" title=${`Open ${appTitles.scrubz}`} aria-label=${`Open ${appTitles.scrubz} tape settings`}
             @click=${() => emit(this, 'open-scrubz', undefined)}>${appTitles.scrubz}</button>`}
-      <button class="counter" title="Return to live sound" ?disabled=${!available} aria-label="Return to live sound" @click=${this.live}>
-        <i class=${state === 'LIVE' ? 'on' : ''}></i>${state === 'PLAY' ? text : state}
+      <button class="counter" title=${canReturn ? `Back to ${returnDelay.toFixed(1)} seconds behind live` : action} ?disabled=${!available} aria-label=${action} @click=${this.counter}>
+        <i class=${state === 'LIVE' ? 'on' : ''}></i>${state === 'PLAY' ? text : canReturn ? '↶ Back' : state}
       </button></div>
       <div class="well">
         <div class="roller" role="slider" aria-label="Tape position" title=${advice} aria-description=${advice}

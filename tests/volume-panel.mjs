@@ -476,7 +476,30 @@ export async function checkSpeakerTape(fixture, page) {
     assert.equal(await wheel.getAttribute('aria-valuetext'), await deck.getAttribute('aria-valuetext'))
     await panel.getByRole('button', { name: 'Return to live sound' }).click()
     await app.locator('.roller[aria-valuetext=LIVE]').waitFor()
+    // A click on Live must leave the keyboard on the roller. Back on
+    // the other wheel recalls the same point while the writer advances.
+    assert.ok(await wheel.evaluate(el => el.matches(':focus')))
     await wheel.press('Escape')
+    await wheel.waitFor({ state: 'hidden' })
+    await app.getByRole('button', { name: 'Back to previous tape position' }).click()
+    await page.waitForFunction(el => el.position.behind >= .89 && el.position.speed === 1,
+      await app.locator('tape-jog').elementHandle())
+    await app.screenshot({ path: '.cache/scrubz-replay.png' })
+    await app.getByRole('button', { name: 'Return to live sound' }).click()
+    await app.getByRole('button', { name: 'Back to previous tape position' }).waitFor()
+    await app.screenshot({ path: '.cache/scrubz-live.png' })
+    await page.keyboard.press('ArrowLeft')
+    await page.waitForFunction(el => Math.abs(el.position.behind - 1) < .001,
+      await app.locator('tape-jog').elementHandle())
+    await deck.press('End')
+    await app.locator('.roller[aria-valuetext=LIVE]').waitFor()
+    const area = await deck.boundingBox()
+    const at = fraction => ({ x: area.x + area.width * fraction, y: area.y + area.height / 2 })
+    await finger('touchStart', at(.7))
+    for (const offset of [.6, .5, .4, .3]) await finger('touchMove', at(offset))
+    await finger('touchEnd')
+    await page.waitForFunction(el => el.position.behind > .2, await app.locator('tape-jog').elementHandle())
+    await deck.press('End')
     await page.setViewportSize({ width: 320, height: 640 })
     for (const item of [deck, app.getByRole('button', { name: 'Glide' })]) {
       const box = await item.boundingBox()
