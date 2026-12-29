@@ -18,6 +18,61 @@ The shared Swing control ranges from 0 to 50 percent. Sixteenths alternate long 
 
 The sequencer stores one pattern of 1–24 sixteenths, shared length and tempo, per-step note, velocity and gate, track transpose and velocity scaling. Songs are saved explicitly. MIDI input supplies controller bindings. External MIDI output, live note recording and multi-pattern arrangements are outside this build.
 
+## Play the Legowelt banks
+
+Choose **Apps → Sampler → Link folder** and select a folder of unpacked
+WAVs from [Legowelt's sample packs](https://www.legowelt.org/samples/).
+The JV-2080 sounds credit Legowelt and Elektrovolt. The public SDK ships
+mappings for 80 sounds across 19 packs. You supply the audio. The browser
+checks candidate sizes and SHA-256 locally. Renaming a WAV is fine.
+Editing or re-encoding its contents changes the match. Use HTTPS, localhost
+or the standalone file. Link more folders to add sounds during this session.
+
+| Bank            | ID              | Slots | Examples                                           |
+| --------------- | --------------- | ----: | -------------------------------------------------- |
+| Dust Circuit    | `dust-circuit`  |    16 | Rounded kick, papery snare, shaker, bell and sweep |
+| Neon Punch      | `neon-punch`    |    16 | Electro drums, tambourine, clave and laser         |
+| Bass            | `bass`          |    12 | Sub, PWM, acid and plucked bass                    |
+| Leads & Keys    | `leads-keys`    |    12 | Harp, electric piano, organ, brass and sync lead   |
+| Bells & plucks  | `bells-plucks`  |    12 | FM chime, gong, koto and metal tine                |
+| Pads & textures | `pads-textures` |    12 | Strings, choir, drone, glass and rain              |
+
+Each count shows how many sounds are ready. **Load bank** needs a complete
+bank. It replaces the 16 pads, clears unused slots, keeps the MIDI channel
+and starts at note 36. Undo recalls the previous pads and mapping together.
+If you linked only part of a bank, select any linked sound and press **To pad**.
+For a chromatic instrument, choose **Keys** for that pad. Root and cents are
+editable pitch estimates. In pads mode, notes 40 and 41 are the closed and
+open hats in both kits. Each cuts the previous hat short.
+
+**Preview** plays just the edited pad at its root outside the transport.
+Sequence a note in PX-24M to hear the Grains strip, effects and master.
+Muting Grains silences the sampler in the mix and WAV export. Song files and
+remote commands never receive local filenames, file handles or PCM.
+
+An embedded desk can pass a user-selected `FileList` to
+`await desk.project.sampler.library.link(files)`. Another host can supply its
+own mappings with `new MidiSampler(new SampleLibrary(banks))`. Read the
+catalog without mounting the UI through `@waterfallmusic/sdk/legowelt`.
+The library decodes matched sounds serially with a 64 MiB limit. Clearing
+the library releases its cache. Loaded pads and their bounded undo history
+keep their own copies.
+
+Import `@waterfallmusic/sdk/sample-shelf` to register `<sample-shelf>` in a
+Lit host. Bind `.library` and a one-based `.pad` number. The `.onBank(id)`
+and `.onSound(pad, id, slot)` callbacks let the host own mapping and undo.
+
+Run these WaterfallScript submissions separately after linking the packs.
+
+```js
+sample_banks();
+bank_sounds({ bank: "dust-circuit" });
+load_bank({ bank: "dust-circuit" });
+load_sound({ bank: "bass", slot: 1, pad: 16 });
+pad_source({ pad: 16 });
+step(10, 1, { note: 36, velocity: 104, gate: 80 });
+```
+
 ## Shape a track with MIDI Effects
 
 Choose the source track in MIDI Effects. After transpose and velocity scaling, its rack can filter a note range, bend the velocity response, adjust note length or shift timing in milliseconds. Bypass leaves the settings in place. The rack runs before tracks join a MIDI channel, so a shared destination can receive different articulations. MIDI Monitor, both note receivers, gate inputs and WAV export read that same event stream.
@@ -97,6 +152,8 @@ Use the Studio loader for Lit styles. `npm run sdk:hosted` produces `.cache/sdk/
 | `@waterfallmusic/sdk/ui`                                           | Workstation windows, orb and channel controls                                                                              |
 | `@waterfallmusic/sdk/editors`, `/monitor`, `/midi-mixer`, `/panel` | Reusable Lit panels                                                                                                        |
 | `@waterfallmusic/sdk/midi-effects`, `/midi-effects-panel`          | Per-track note transforms and their editor                                                                                 |
+| `@waterfallmusic/sdk/library`, `/legowelt`                         | SampleLibrary, SampleBank, SamplePreset and legoweltBanks                                                                  |
+| `@waterfallmusic/sdk/sample-shelf`                                 | SampleShelf, the embeddable bank and slot picker                                                                           |
 | `@waterfallmusic/sdk/sampler`                                      | MidiSampler, buffer decoding and pad editor                                                                                |
 | `@waterfallmusic/sdk/documents`                                    | MusicDocuments, MusicSong schema and Song Files                                                                            |
 | `@waterfallmusic/sdk/script`                                       | MusicScript, musicFunctions and WaterfallScript console                                                                    |
@@ -145,6 +202,7 @@ if (edit.error) throw Error(edit.error);
 | Score          | `get_track`, `set_track`, `set_step`, `set_pattern`, `set_lane`, `set_effects`      |
 | MIDI and audio | `get_channels`, `set_channel`, `get_inputs`, `set_input`, `modulate`                |
 | KEYBINDINGZ    | `find_dials`, `set_dial`, `find_commands`, `bindings`, `edit_bindings`              |
+| Library        | `sample_banks`, `bank_sounds`, `load_bank`, `load_sound`, `pad_source`              |
 | Pads           | `sampler_bank`, `route_sampler`, `edit_pad`, `sampler_history`                      |
 | Clips          | `clips`, `mix_clip`, `clip_eq`, `eq_presets`, `apply_eq`, `tune_eq`, `clip_history` |
 | Desk           | `list_apps`, `set_app`, `script_reference`, `run_script`                            |

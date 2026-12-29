@@ -288,6 +288,7 @@ export class MusicProject extends EventTarget {
     this.receiver.removeEventListener('change', this.changed)
     this.chain.removeEventListener('status', this.changed)
     this.chain.disconnect()
+    this.sampler.library.clear()
     this.clips.stop()
     this.audio.close()
   }
