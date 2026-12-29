@@ -62,6 +62,16 @@ export class SkipControls extends ToolControls {
     const active = patterns.find(({ patch }) => matchesRecipe(s, patch))
     return html`<tool-face instrument="Skip" heading="Skip stones" .inline=${this.inline}>
       ${this.trace('skip')}
+      <div class="launch" slot=${this.inline ? nothing : 'primary'}>
+        <button
+          type="button"
+          class="throw"
+          data-tip="Throw once from the middle of the pool at manual speed."
+          @click=${() => emit(this, 'test-skip', null)}
+        >
+          ${icon('Skip', 19)}Throw one
+        </button>
+      </div>
       ${this.inline ? nothing : this.toolDials('skipRadius', 'spin', 'skipEnglish')}
       <skip-stone-picker slot=${this.inline ? nothing : 'primary'} .shape=${s.skipShape} .color=${s.skipColor}>
         <span slot="shape">${this.pin('skipShape', 'Rock shape')}</span>
@@ -87,20 +97,9 @@ export class SkipControls extends ToolControls {
         <small
           >${s.spin ? 'Spin steadies the stone. English turns it left or right at each skip.' : 'Add spin to make English curve the throw.'}</small
         >
-        <div class="launch">
-          <button
-            type="button"
-            class="throw"
-            data-tip="Throw once from the middle of the pool at manual speed."
-            @click=${() => emit(this, 'test-skip', null)}
-          >
-            ${icon('Skip', 19)}Throw one
-          </button>
-          <small>Or drag across the water to aim.</small>
-        </div>
-        ${this.fold('Release & spray',
-          html`<small>Throw speed also affects balls and splashes. Gravity applies across the scene.</small>`,
-          this.sliders('force', 'skipHeight', 'wake', 'skipMist', 'gravity'))}
+        <strong>Release &amp; spray</strong>
+        <small>Throw speed also affects balls and splashes. Gravity applies across the scene.</small>
+        ${this.sliders('force', 'skipHeight', 'wake', 'skipMist', 'gravity')}
       </div>
       <div class="group">
         ${this.toggle('Auto-skip stones', 'autoSkip', { icon: 'Skip', text: true })}
@@ -117,7 +116,8 @@ export class SkipControls extends ToolControls {
         </preset-picker>
         ${active ? html`<small>${active.description}</small>` : nothing}
         ${this.select('Throw pattern', 'skipPattern', skipPatterns)}
-        ${this.fold('Timing', this.sliders('skipInterval', 'skipJitter', 'skipBurst', 'skipGap'))}
+        <strong>Timing</strong>
+        ${this.sliders('skipInterval', 'skipJitter', 'skipBurst', 'skipGap')}
       </div>
       <div class="group">
         ${this.fold('Automatic throws', this.sliders('skipSpeed', 'skipVariation', 'skipWidth', 'skipReach', 'skipAim', 'skipSpread'))}

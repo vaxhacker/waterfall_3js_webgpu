@@ -113,7 +113,7 @@ export class StudioWindow extends LitElement {
         <h2>
           ${this.motion.handle(heading, html`<slot name="wordmark">
             ${isInstrument(this.id) ? appIcon(this.id, 16) : null}
-            ${this.id === 'suno' ? html`<suno-mark></suno-mark>` : heading}</slot><small>${this.subtitle}</small>`)}
+            ${this.id === 'suno' ? html`<suno-mark></suno-mark>` : html`<span class="app-name">${heading}</span>`}</slot><small>${this.subtitle}</small>`)}
         </h2>
         ${this.routeView.button(heading)}
         ${this.motion.foldControl(heading, 'content')}

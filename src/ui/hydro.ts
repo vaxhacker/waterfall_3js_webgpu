@@ -50,6 +50,10 @@ export class HydroStudio extends InstrumentPanel {
   protected override render() {
     const s = this.settings, still = stillPool(s), turning = whirling(s) && !still
     const chosen = still ? undefined : whirlChoices.find(({ patch }) => matchesRecipe(s, patch))?.name
+    // Start preserves the existing shape. A custom inlet need not match Eddy
+    // just because its speed is the same, and a mapping can spin a saved Off.
+    const speed = (this.live ?? s).whirlSpeed
+    const mode = speed !== s.whirlSpeed ? 'Live' : chosen ?? 'Custom'
     return html`<article aria-label=${appTitles.hydro}>
       <h2>${appTitles.hydro}</h2>
       <flow-chart .settings=${s} .live=${this.live} .running=${this.running} .readTransit=${this.readTransit} ?whirling=${turning} ?streaming=${!still}>
@@ -58,7 +62,9 @@ export class HydroStudio extends InstrumentPanel {
       <div class="land">
         <section aria-label="Stream"><h3>Stream</h3>${this.group('Stream')}
           ${riverShares(s) ? html`<p>The river above the falls shares it.</p>` : nothing}</section>
-        <section aria-label="Whirlpool"><h3>Whirlpool</h3>
+        <section aria-label="Whirlpool"><h3>Whirlpool
+          ${turning ? html`<output aria-live="off">${mode} · ${speed.toFixed(2)} m/s</output>` : nothing}
+        </h3>
           <div class="kinds" role="group" aria-label="Kind of whirlpool">${whirlChoices.map(({ name, patch }) => html`<button type="button"
             aria-pressed=${name === chosen} ?disabled=${!!still} @click=${() => this.tune({ ...patch })}>${name}</button>`)}</div>
           <funnel-section .settings=${s} .live=${this.live} ?still=${!turning}></funnel-section>

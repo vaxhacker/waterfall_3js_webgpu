@@ -1,7 +1,11 @@
+import { Matrix4 } from 'three'
 import { CameraRig } from '@waterfallsim/studio/scene/camera'
 import type { Settings } from '@waterfallsim/studio/scene/settings'
 import { clamp, MotionPad, tenth } from '@waterfallsim/studio/ui/motion-pad'
 
+// A rig can exist before its first projected frame. Its initial position at
+// the origin is not a camera reading, so use the sampled start until then.
+const unprojected = new Matrix4()
 const deg = 180 / Math.PI
 const tau = 2 * Math.PI
 const degrees = (d: number) => ((d + 180) % 360 + 360) % 360 - 180
@@ -45,6 +49,7 @@ class ShotScope extends MotionPad {
   private readonly program = new CameraRig()
   private readonly route: Pose[] = []
   private previous?: Pose
+  private projected = false
   private radius = 1
   protected watch() { return !!this.rig }
 
@@ -88,15 +93,19 @@ class ShotScope extends MotionPad {
   protected draw(c: CanvasRenderingContext2D, w: number, h: number, dirty: boolean) {
     const s = this.live ?? this.settings
     if (dirty || !this.route.length) this.sample(s)
-    const eye = this.rig ? pose(this.rig) : this.route[0]
+    const projected = this.rig && !this.rig.vp.equals(unprojected) ? this.rig : undefined
+    const eye = projected ? pose(projected) : this.route[0]
     if (!eye) return
     const old = this.previous
-    if (!dirty && old && eye.x === old.x && eye.y === old.y && eye.z === old.z) return
+    if (!dirty && this.projected === !!projected && old && eye.x === old.x && eye.y === old.y && eye.z === old.z) return
+    this.projected = !!projected
     this.previous = eye
     const extent = Math.max(eye.distance, this.radius)
     const small = w < 355
     const az = eye.yaw * deg, el = eye.pitch * deg
-    this.readout(`${small ? 'AZ' : 'AZIMUTH'} ${az.toFixed(1)}° · ${small ? 'EL' : 'ELEV'} ${el.toFixed(1)}° · ${eye.distance.toFixed(2)} m`)
+    const source = projected ? 'LIVE' : 'START'
+    const bearing = `${small ? 'AZ' : 'AZIMUTH'} ${az.toFixed(1)}° · ${small ? 'EL' : 'ELEV'} ${el.toFixed(1)}°`
+    this.readout(`${source}  ${bearing} · ${eye.distance.toFixed(2)} m`)
     const mid = h / 2 - 1, x = .272 * w
     const r = Math.min(.203 * w, (h - 87) / 2)
     const plan = r / extent

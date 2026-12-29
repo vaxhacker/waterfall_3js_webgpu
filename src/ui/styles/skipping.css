@@ -71,9 +71,7 @@ tool-face {
   font-weight: 600;
 }
 .launch {
-  display: flex;
-  gap: 12px;
-  align-items: center;
+  display: grid;
 }
 .throw {
   flex: none;

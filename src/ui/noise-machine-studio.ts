@@ -2,7 +2,7 @@ import { html, type PropertyDeclarations, type PropertyValues } from 'lit'
 import { appTitles } from '@waterfallsim/studio/app/app-titles'
 import { copyParkedLevels, sourcePower } from '@waterfallsim/studio/scene/arrival'
 import type { MeterReader } from '@waterfallsim/studio/scene/mixer'
-import { noiseTargets, steadyNoiseColors } from '@waterfallsim/studio/scene/noise-machine-design'
+import { noiseColors, noiseTargets } from '@waterfallsim/studio/scene/noise-machine-design'
 import { noiseStrip } from '@waterfallsim/studio/scene/strip-catalog'
 import { appBanks } from '@waterfallsim/studio/ui/app-banks'
 import { channelIndicator } from '@waterfallsim/studio/ui/channel-indicator'
@@ -13,7 +13,9 @@ import '@waterfallsim/studio/ui/stereo-meter'
 import styles from './styles/noise-machine-studio.css'
 
 // The marks show the spectral slope of each color.
-const marks = steadyNoiseColors.map((_, color) => {
+const marks = noiseColors.map((name, color) => {
+  // Rolling surf is a modulated sound. Show two swells instead of a steady slope.
+  if (name === 'Ocean') return 'M2 18Q8 4 14 14T26 18Q32 4 38 14T50 18'
   return Array.from({ length: 13 }, (_, i) => {
     const height = (19 + 2 * Math.sin(i * 2)) * Math.exp(-color * i * .075)
     return `M${2 + 4 * i} 24v-${height}`
@@ -85,8 +87,8 @@ export class NoiseMachineStudio extends InstrumentPanel {
       </header>
       <section class="generator" aria-label="Noise generator">
         <div class="caption">Noise color ${this.routing('audioNoiseMachineColor')}</div>
-        <div class="colors" role="group" aria-label="Noise color" data-tip="Change the noise color without changing level, tone or modulation. For waves, use the preset menu.">
-          ${steadyNoiseColors.map((name, i) => html`<button type="button" data-setting="audioNoiseMachineColor"
+        <div class="colors" role="group" aria-label="Noise color" data-tip="Change the noise color without changing level, tone or modulation.">
+          ${noiseColors.map((name, i) => html`<button type="button" data-setting="audioNoiseMachineColor"
             aria-label=${name} aria-description=${'Use ' + name.toLowerCase() + ' noise without changing the level, tone or modulation.'}
             aria-pressed=${Math.round(this.own.audioNoiseMachineColor) === i} ?data-live=${i === color}
             @click=${() => this.editOwn({ audioNoiseMachineColor: i })}>
@@ -97,7 +99,7 @@ export class NoiseMachineStudio extends InstrumentPanel {
           ${this.dial('audioNoiseMachine', 'Noise level')}
           ${this.dial('audioNoiseMachineTone', 'Tone')}
         </div>
-        ${this.slider('audioNoiseMachinePeriod', 'Wave period', undefined, false, color === 3 ? undefined : 'Choose Ocean waves or Crosscurrents from the preset menu to set the time between waves.')}
+        ${this.slider('audioNoiseMachinePeriod', 'Wave period', undefined, false, color === 3 ? undefined : 'Choose Ocean to set the time between waves.')}
       </section>
       ${this.modulator('A')}
       ${this.modulator('B')}

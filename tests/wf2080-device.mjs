@@ -227,6 +227,7 @@ async function checkLayout(host, rack, inMixer) {
         phone: el.shadowRoot.querySelector('article').hasAttribute('data-phone'),
         width: el.clientWidth,
         overflow: el.scrollWidth > el.clientWidth || [...el.shadowRoot.querySelectorAll('.bank')].some(bank => bank.scrollWidth > bank.clientWidth + 1),
+        layerWidth: Math.min(...box('.layers .pad').map(key => key.width)),
         out: controls.some(item => item.right > face.right || item.left < face.left),
         over: controls.some(item => item.left < screen.right && item.right > screen.left && item.top < screen.bottom && item.bottom > screen.top),
         left: ears.filter(ear => ear.right <= face.left).length,
@@ -241,6 +242,7 @@ async function checkLayout(host, rack, inMixer) {
     const label = `${inMixer ? 'Mixer' : 'App'} ${width}px, panel ${panelWidth}px`
     assert.equal(layout.overflow, false, label)
     assert.equal(phone, panelWidth < 618, label)
+    if (!inMixer) assert.ok(layout.layerWidth >= 44, label + ' layer key width ' + layout.layerWidth)
     assert.deepEqual({ out, over, clipped }, { out: false, over: false, clipped: false }, label)
     assert.deepEqual([left, right, marks, screws], inMixer ? [2, 2, 2, 8] : [0, 0, 0, 0], label)
   }

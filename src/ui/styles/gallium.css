@@ -217,3 +217,20 @@ output {
   header, article, .droplets { border: 1px solid CanvasText; }
   h2 svg g { stroke: CanvasText; }
 }
+
+/* The five pairs use the same row heights, even when just one side
+   needs an extra line for an edited value or a route. */
+@container (width >= 326px) {
+  main { row-gap: 0; }
+  main section {
+    grid-row: span 6;
+    grid-template-rows: subgrid;
+    align-self: stretch;
+  }
+}
+@container (width >= 636px) {
+  gallium-drop { grid-row: 1 / 7; }
+}
+@container (326px <= width < 636px) {
+  gallium-drop { margin-bottom: var(--gap); }
+}

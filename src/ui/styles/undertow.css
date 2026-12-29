@@ -287,3 +287,4 @@ header parameter-routes, .front parameter-routes, .front .pin, .front flow-slide
 /* Each explicit bank shows its destinations. Used opens the connected
    subset, with the other tabs still available for making new connections. */
 .patch { --unused-routes: flex; }
+.selectors > span { text-align:center; font-weight:700; }

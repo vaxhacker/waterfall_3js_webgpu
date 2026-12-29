@@ -59,7 +59,10 @@ p {
 }
 @container (width < 340px) {
   .tag { padding-inline: 4px; font-size: 11px; line-height: 14px; }
-  .tag b { display: none; }
+  /* Keep the active measurement when a handle moves or receives keyboard focus. */
+  .tag:has(+ drag-handle:focus-within) { z-index: 1; }
+  .tag:has(+ drag-handle:focus-within) b { display: block; }
+  .tag:not(:has(+ drag-handle:focus-within)) b { display: none; }
   p { font-size: 12px; }
 }
 p.missing { left: 50%; top: 66%; max-width: 88%; }

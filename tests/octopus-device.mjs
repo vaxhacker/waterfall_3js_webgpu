@@ -356,8 +356,12 @@ async function checkMixer(panel, button, routing) {
   assert.ok(await low.evaluate(el => el.matches(':focus')))
   await button('Solo A Kick').click()
   assert.equal((await routing()).mix.solo, 0)
+  const result = panel.getByRole('region', { name: 'Result', exact: true })
+  assert.equal(await result.getByRole('button', { name: 'Bypass', exact: true }).count(), 1)
+  const sources = (await routing()).mix.sources
   await button('Bypass').click()
   assert.ok((await routing()).mix.bypass)
+  assert.deepEqual((await routing()).mix.sources, sources)
   await button('Bypassed').click()
   await button('Shape B Rain level').click()
   const attack = panel.getByLabel('B Attack (ms)', { exact: true })

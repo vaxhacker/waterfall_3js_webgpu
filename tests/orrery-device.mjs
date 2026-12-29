@@ -355,6 +355,8 @@ async function checkHand(page) {
   await page.mouse.move(hub.x, hub.y - r)
   await page.mouse.down()
   await page.mouse.move(hub.x + r, hub.y, { steps: 8 })
+  assert.equal(await o.host.locator('.reading.azimuth[data-on]').count(), 1)
+  assert.equal(await o.host.locator('.reading.altitude[data-on]').count(), 0)
   await page.mouse.up()
   assert.ok(Math.abs(wrap(await o.read('sun') - from - 90)) < 1, `The ring turned the Sun from ${from} to ${await o.read('sun')}`)
   await o.host.evaluate(el => { el.used = 'altitude' })

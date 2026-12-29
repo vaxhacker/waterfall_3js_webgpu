@@ -71,25 +71,56 @@
   .row flow-slider:nth-child(odd) { border: 0; }
   .row flow-slider:nth-child(4) { border-inline-start: 1px solid #dce6ea16; }
 }
-.ips {
-  display:grid;
-  gap:4px;
-  grid-template-columns: auto minmax(120px,1fr);
-  align-items:center;
-  font-size:var(--ui-detail);
+.transport, .motion, .motion > div, .stops {
+  display: grid;
+  min-width: 0;
+  gap: 8px;
+  align-items: center;
 }
-.ips select {
-  color: var(--desk-field-ink, #ddedf6);
-  background: var(--desk-field-bg, #17232a);
+.transport {
+  grid-template-columns: minmax(124px, 1fr) minmax(0, 3fr);
+  justify-self: center;
+  width: min(100%, 590px);
+}
+.stops {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
+}
+.stops span { grid-column: 1 / -1; font: 600 12px system-ui; }
+.stops button {
+  font: bold 12px ui-monospace, monospace;
+  min-height: 44px;
+  min-width: 0;
+  padding: 0;
+  color: inherit;
+  background: #17232a;
   border: var(--ui-stroke);
-  border-radius: var(--ui-radius);
-  width:100%;
-  min-width:0;
-  font:inherit;
-  padding:4px;
-  min-height:29px;
+  border-radius: 4px;
+  cursor: pointer;
 }
-.ips flow-slider { grid-column:1 / -1; }
+.stops button[aria-pressed=true] { background: var(--aqua); color: #132224; box-shadow: inset 0 -4px #0005; }
+.stops button:is(:focus-visible, :hover) { text-decoration: underline; border-color: currentColor; }
+.motion { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+.motion > div { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+@container (width < 580px) {
+  .motion { grid-template-columns: minmax(0, 1fr); }
+}
+@container (width < 460px) {
+  .transport { grid-template-columns: minmax(0, 1fr); }
+  .transport flow-slider { width: min(100%, 144px); justify-self: center; }
+  .stops span { text-align: center; }
+}
+@container (width < 338px) {
+  .motion > div { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .motion > div:first-child > :last-child { grid-column: 1 / -1; width: 50%; justify-self: center; }
+}
+@container (width < 260px) {
+  .stops { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .stops button { grid-column: span 2; }
+  .stops button:nth-last-child(-n+2) { grid-column: span 3; }
+  .motion > div { grid-template-columns: minmax(0, 1fr); }
+  .motion > div:first-child > :last-child { width: 100%; }
+}
 @container (width < 678px) {
   .deck { --cols: 3; padding-inline:10px; }
 }

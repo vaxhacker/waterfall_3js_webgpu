@@ -78,7 +78,9 @@ export class OpenWideStudio extends InstrumentPanel {
         .note=${resting || matching || !this.last.name ? undefined : 'edited'} @choose=${(event: CustomEvent<string>) => this.apply(event.detail)}></program-bar>
       <div class="patient">
         <patient-view .watchVideo=${this.watchVideo} .settings=${s} .live=${now} ?resting=${resting} ?vacant=${this.preview}></patient-view>
-        ${resting ? html`<button class="carve" @click=${this.carve}>Carve a face</button>` : nothing}
+        ${resting ? html`<button type="button" class="carve" aria-label="Carve a face"
+          aria-description="Unlock the jaw, teeth and eyes." @click=${this.carve}>
+          Carve a face<small>Unlock jaw, teeth and eyes</small></button>` : nothing}
       </div>
       <div class="cabinet mouth">
         <section aria-label="Head"><h3>Head</h3>${this.levels('Head')}</section>

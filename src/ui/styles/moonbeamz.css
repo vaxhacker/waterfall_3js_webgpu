@@ -209,3 +209,11 @@ preset-strip { flex: 1; font: 600 max(11px, 14 * var(--u))/1.2 var(--sans); --st
 :host(:not([wide])) .figures { flex: none; width: calc(100% - 74px); }
 :host(:not([wide])) .orbital { flex: 1 1 40%; font-size: 11px; }
 :host(:not([wide])) .water { flex: 1 1 45%; }
+
+/* Reserve the full multiplier even with the Detail shelf open. */
+@container (width < 390px) {
+  :host(:not([wide])) .meter canvas { width: 32px; height: 22px; top: 14px; }
+  :host(:not([wide])) .mode { left: 41px; top: 3px; font-size: 11px; }
+  :host(:not([wide])) .big { left: 40px; top: 17px; font-size: 18px; --value-size: 18px; }
+  :host(:not([wide])) .maker company-seal { width: 16px; }
+}

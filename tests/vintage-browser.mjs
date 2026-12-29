@@ -551,7 +551,9 @@ try {
     await panel.getByRole('combobox', { name: 'EQ+ model' }).click()
     assert.equal(await panel.locator('[role=option] svg polyline').count(), names.length)
     await panel.locator('[role=option][data-id="' + name + '"]').click()
-    await panel.locator('.actions summary').click()
+    assert.ok(await panel.getByRole('button', { name: 'Store A' }).isVisible())
+    assert.equal(await panel.locator('[data-key=pre] button').count(), 2)
+    assert.equal(await panel.locator('[data-key=color] button').count(), 6)
     await panel.getByRole('button', { name: 'Try sound' }).click()
   }
   await pick('Drone')

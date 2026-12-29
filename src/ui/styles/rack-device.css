@@ -118,3 +118,9 @@ header[data-movable], .grip { cursor: grab; }
   .tools { gap: 2px; flex-wrap: wrap; }
 }
 .role { color:inherit; opacity:.78; font:600 10px/1 system-ui; letter-spacing:.05em; text-transform:uppercase }
+/* Only inserts need a second row for reordering and removal. */
+@container studio-chain (width < 540px) {
+  header[data-fixed] { grid-template-columns: auto auto minmax(0,1fr) auto; }
+  header[data-fixed] .tools { grid-column: auto; }
+  header[data-fixed] .tools .used-routes span { display: none; }
+}

@@ -320,9 +320,12 @@ stereo-meter {
 }
 @container (width < 366px) {
   article { grid-template-columns:repeat(2,minmax(0,1fr)); }
-  .audioNoise { grid-area:4/2; }
-  .audioMetalRatio { grid-area:4/1; }
-  footer { grid-area:2/1/3/3; gap:6px; padding:0; }
+  .audioNoise { grid-area:2/1; }
+  .audioMetalRatio { grid-column:1/-1; width:50%; justify-self:center; }
+  footer { grid-area:2/2; gap:6px; padding:0; min-width:0; }
+  [role=status] { min-width:0; }
+  .meter { flex-wrap:wrap; }
+  stereo-meter { min-width:66px; }
   header > span { max-width:115px; }
   h2 svg { width:clamp(88px,37cqi,112px); }
   .scale strong { font-size:10px; letter-spacing:.05em; }

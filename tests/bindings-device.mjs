@@ -240,6 +240,13 @@ export async function checkBindings(app, page) {
   const fits = () => ui.locator('article, .rack, .editor, input-mirror, .pad, .keyboard, .matrix, .outputs, .output, .display')
     .evaluateAll(nodes => nodes.every(node => node.scrollWidth <= node.clientWidth + 1))
   await ui.getByText('Standard gamepad · test').waitFor()
+  const desktop = page.viewportSize()
+  await page.setViewportSize({ width: 320, height: 700 })
+  const knobs = await ui.locator('pad-controls .dials pad-dial input').evaluateAll(inputs =>
+    inputs.filter(input => input.clientWidth).map(input => input.getBoundingClientRect().top))
+  assert.equal(knobs.length, 5)
+  assert.ok(Math.max(...knobs) - Math.min(...knobs) <= 1, 'The wrapped labels share a dial baseline')
+  await page.setViewportSize(desktop)
   const hits = ui.locator('.pad-hit')
   assert.equal(await hits.count(), 25)
   assert.deepEqual(await hits.evaluateAll(caps => caps.filter(cap => {

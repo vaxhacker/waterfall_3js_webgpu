@@ -1,4 +1,5 @@
 import { html, svg } from 'lit'
+import { signs } from '@waterfallsim/studio/scene/beat-devil-design'
 import { MoodDial } from '@waterfallsim/studio/ui/mood-dial'
 import styles from './styles/beat-devil-dial.css'
 
@@ -21,7 +22,7 @@ const marks = [
 class BeatDevilDial extends MoodDial {
   static override styles = [...super.styles, ...styles]
   protected override face(live: number) {
-    return html`<svg class="wheel" viewBox="-180 -180 360 360" aria-hidden="true">
+    return html`<svg class="wheel" viewBox="-196 -196 392 392" aria-hidden="true">
       <defs>
         <linearGradient id="brass" x1="0" x2=".28" y2="1">
           <stop stop-color="#f7d99b"/><stop offset=".32" stop-color="#b67943"/>
@@ -43,6 +44,7 @@ class BeatDevilDial extends MoodDial {
           <path class="spoke" d="M49 133l5 16"/>
           <circle class="socket" cx="0" cy="149" r="20"/>
           <path class="glyph" transform="translate(0 149) rotate(${-a})" d=${d}/>
+          <text transform="translate(0 183) rotate(${a > 90 && a < 270 ? 180 : 0})">${signs[i]![0]}</text>
           <circle class="bulb" cy="121" r="3.4"/>
         </g>`
       })}

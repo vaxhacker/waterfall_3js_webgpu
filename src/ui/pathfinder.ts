@@ -351,7 +351,8 @@ class PathfinderStudio extends LitElement {
             }} @lostpointercapture=${() => this.pad.touch.delete(action)}>${i ? '−' : '+'}</button>`)}</div>
           <b>LOOK</b>${this.joystick(true, sticks, replay)}
         </div>` : nothing}
-        <small>${this.pad.device.hasPad ? 'L Move · R Look · LT/RT Lift · Back REC · Y Fold' :
+        ${f && !this.pad.device.hasPad ? html`<small class="touch-hint">Left stick moves · Right stick looks · + and − change altitude</small>` : nothing}
+        <small class="keys">${this.pad.device.hasPad ? 'L Move · R Look · LT/RT Lift · Back REC · Y Fold' :
           'WASD Move · Arrows Look · Q/E Lift · R REC · H Fold'}</small>`}
     </article>`
   }

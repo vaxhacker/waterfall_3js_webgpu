@@ -133,11 +133,24 @@ class VentLens extends InsertPad {
     const steam = this.warmth.map((warmth, vent) => open[vent] ? warmth : 0)
     drawVents(c, w, h, { ...view, vents, open, steam } satisfies VentView, this.steam, performance.now(), ventPlace)
 
-    for (const vent of [0, 1] as const) {
-      const { hz: hzKey, peak: peakKey } = this.keysOf(vent)
-      const handle = this.handles[vent]!, s = this.shown
-      handle.style.transform = `translate(${plotX(ventPlace(s[hzKey]), w)}px, ${plotY(peakDb(s[peakKey]), h)}px)`
+    const handles = this.handles
+    const centers = ([0, 1] as const).map(vent => {
+      const { hz, peak } = this.keysOf(vent)
+      return { x: plotX(ventPlace(this.shown[hz]), w), y: plotY(peakDb(this.shown[peak]), h) }
+    })
+    const [a, b] = centers
+    // The active handle follows the hand. Slide its neighbour just clear
+    // of the touch area, flipping the offset at the edge of the plot.
+    // The curve and drag deltas still use the exact parameter values.
+    if (a && b && Math.abs(a.x - b.x) < 48 && Math.abs(a.y - b.y) < 48) {
+      const [fixed, other] = this.picked === 0 ? [a, b] : [b, a]
+      const right = b.x >= a.x ? this.picked === 0 : this.picked === 1
+      const room = fixed.x + 48 <= w - 20
+      other.x = fixed.x + (fixed.x < 68 || (room && right) ? 48 : -48)
     }
+    centers.forEach(({x, y}, i) => {
+      handles[i]!.style.transform = `translate(${x}px, ${y}px)`
+    })
     this.readout(middle.map((now, i) => open[i] ? `${i + 1}  ${hertz(now)}` : '').filter(Boolean).join('     '))
   }
   private get handles() { return this.renderRoot.querySelectorAll<HTMLButtonElement>('button') }

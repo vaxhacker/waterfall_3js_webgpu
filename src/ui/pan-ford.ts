@@ -60,7 +60,6 @@ export class PanFordStudio extends InstrumentPanel {
     const take = (event: Event) => { this.picked = (event as CustomEvent<Parameter>).detail }
     this.addEventListener('pick-setting', take)
     this.addEventListener('use-setting', take)
-    this.addEventListener('switch-voice', this.power)
     this.addEventListener('tune', this.hearChange)
   }
   protected override willUpdate(changed: PropertyValues<this>) {
@@ -173,9 +172,13 @@ export class PanFordStudio extends InstrumentPanel {
     const streamOnly = canPlay && this.outputs.destination === 'stream'
     return html`<article aria-label="${appTitles.panford} bass and drone generator">
       <header>
-        <div class="name"><h2>${wordmark}</h2><p>Bass &amp; drone<span> generator</span></p></div>
+        <div class="name"><h2>${wordmark}</h2><p role="status">${status || 'Bass & drone'}</p></div>
         <maker-plate></maker-plate>
         <key-rack class="presets" label="Preset" .keys=${presetKeys} .chosen=${recipes.find(({ matches }) => matches(s))?.name ?? ''} @pick=${this.load}></key-rack>
+        <button type="button" class="power" aria-label=${status ? 'Turn on' : 'Turn off'} @click=${this.power}>
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 3v8m5.5-5a8 8 0 1 1-11 0"/></svg>
+          ${status ? 'Turn on' : 'Turn off'}
+        </button>
         <button type="button" class="trigger" ?disabled=${!canPlay}
           aria-label=${streamOnly ? `Play ${note} on the stream only` : `Play ${note}`}
           data-tip=${status || this.outputs.notice || 'Play one note now. The loop carries on.'}
@@ -184,7 +187,7 @@ export class PanFordStudio extends InstrumentPanel {
         <div class="led"><span aria-hidden="true">L<br>R</span><stereo-meter compact bus="PanFord" label="PAN•FORD" .reader=${this.running ? this.meterLevels : undefined}></stereo-meter></div>
       </header>
       <div class="rim"><phrase-glass .scene=${this.sliderVisit} .settings=${s} .base=${this.stored} .running=${!!this.running} .readVoice=${this.readVoice}
-        .watchVideo=${this.watchVideo} .camera=${this.camera} .status=${status} .picked=${this.picked}></phrase-glass></div>
+        .watchVideo=${this.watchVideo} .camera=${this.camera} .picked=${this.picked}></phrase-glass></div>
       <div class="groups">${groups.map(({ name, cells }) => html`<section class=${name.toLowerCase()} aria-label=${name}><h3>${name}</h3>
         <div class="cells">${cells.map(cell => this.cell(cell))}</div></section>`)}</div>
       <div class="line">${this.line()}</div>

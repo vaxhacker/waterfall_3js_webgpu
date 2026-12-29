@@ -566,9 +566,10 @@ export class OrreryStudio extends SettingsPanel {
     const { mark, set } = this.sight(), high = of === 'altitude', value = Number(set[of].toFixed(3))
     const motion = this.motion(of), orbit = orbitOf(this.settings, this.body), held = orbit === 'held', carried = orbit === 'running' || !!motion?.carried
     const [label, note] = readings[of], direct = this.param(of), plain = !this.orbit || !['sun', 'moon', 'planet'].includes(this.body)
+    const paired = !plain && (this.used === 'azimuth' || this.used === 'altitude')
     const key = plain && direct && !(this.orbit && direct) ? direct : undefined
     const text = (Math.abs(value) < .005 ? '0' : signed(value, carried || Number(value.toFixed(1)) === value ? 1 : 2).replace(/^([+−]\d+\.\d)0$/, '$1')) + '°'
-    return html`<div class=${`reading ${of}`} ?data-on=${this.used === of} style=${`--mover:${motion?.carried ? 'var(--signal)' : lamp(motion)}`}><h4>${label}</h4>
+    return html`<div class=${`reading ${of}`} ?data-on=${this.used === of || paired} style=${`--mover:${motion?.carried ? 'var(--signal)' : lamp(motion)}`}><h4>${label}</h4>
       ${motion && !carried ? html`<output class="now" aria-live="off">→ ${signed(mark[of], 0)}°</output>` : nothing}
       <drag-value .scene=${this.scene} .binding=${`${this.body}:${of}:${this.orbit}`} data-reading=${of} ?data-long=${text.length > 7} ?data-carried=${carried} data-setting=${plain && direct ? direct : nothing} .label=${`${mark.name} ${of}`} .value=${value} .text=${text} unit="°" .entry=${(value > 0 ? '+' : '') + value}
         .scale=${high ? arch : circle} .active=${this.used === of} .help=${`${note}. Drag it, use the arrow keys, or click to type.${plain ? '' : ' In orbit the body moves along its path, so azimuth and altitude change together.'}`}
@@ -663,7 +664,8 @@ export class OrreryStudio extends SettingsPanel {
       : view === 'clock' ? page === 'events' ? ['Sky events', 'Two-body model', 'No calendar dates']
         : [!this.orbit || !this.settings.orreryRate ? 'Sky paused' : !this.running ? 'Sky waits for the water' : this.settings.orreryRate > 0 ? 'Sky forward' : 'Sky reverse', this.orbit ? 'One turn per day' : 'Set Motion to In orbit', this.running ? 'Waterfall running' : 'Waterfall paused']
       : page === 'guides' ? view === 'orbit' ? ['0° faces the falls', 'Orbits not to scale'] : ['0° is the horizon']
-      : view === 'orbit' ? ['Plan view', this.orbit ? 'Drag a body in its orbit' : 'Drag a body to turn it'] : [this.orbit ? 'Inspecting orbit' : 'Place in the sky', 'Brackets show frame']
+      : view === 'orbit' ? [names[this.body], this.orbit && ['sun', 'moon', 'planet'].includes(this.body) ? 'Drag to set both angles' : 'Drag to set azimuth']
+        : [this.orbit ? 'Inspecting orbit' : 'Place in the sky', this.orbit ? 'Brackets show frame' : 'Drag to set both angles']
     const about = view !== 'clock' && (page === 'home' || page === 'guides')
     return html`<div class=${about ? 'foot about' : 'foot'} ?data-clock=${view === 'clock' && page !== 'mechanics'}><b>${title}</b>${note ? html`<p>${note}</p>` : nothing}${more ? html`<p>${more}</p>` : nothing}</div>
       ${about ? html`<drawer-button class="guide" data-no-tips deeper .glyph=${view === 'orbit' ? 'orbit' : 'horizon'} .label=${view === 'orbit' ? 'Orbit guide' : 'Sky grid'} .open=${page === 'guides'}

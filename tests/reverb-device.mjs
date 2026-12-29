@@ -73,6 +73,18 @@ export async function checkReverbDevice(page) {
     assert.equal(await preset.inputValue(), '')
     assert.equal(await writes(), 0)
 
+    const slot = host.locator('.motion .pair > :last-child')
+    const idle = await slot.boundingBox()
+    assert.match(await slot.innerText(), /Raise Mod depth/)
+    const savedRate = await read('audioWanderRate')
+    await dial('Mod depth').press('ArrowRight')
+    await dial('Modulation rate').waitFor()
+    const active = await slot.boundingBox()
+    assert.ok(Math.abs(active.x - idle.x) <= 1 && Math.abs(active.width - idle.width) <= 1)
+    await dial('Mod depth').press('Home')
+    assert.equal(await dial('Modulation rate').count(), 0)
+    assert.equal(await read('audioWanderRate'), savedRate)
+
     // Every preset is a single scoped write. A scene program keeps both
     // the impulse and modulation rate from the last impulse program.
     const programs = await preset.locator('optgroup option').allTextContents()

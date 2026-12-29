@@ -41,7 +41,7 @@ export class PhraseGlass extends ScenePart {
   static override properties = {
     settings: { attribute: false }, base: { attribute: false }, running: { type: Boolean },
     readVoice: { attribute: false }, watchVideo: { attribute: false }, camera: { attribute: false },
-    status: {}, picked: {},
+    picked: {},
   }
   /** Live values draw the picture. A drag starts from the stored ones. */
   declare settings: Settings
@@ -50,8 +50,6 @@ export class PhraseGlass extends ScenePart {
   declare readVoice?: () => PanFordReading | undefined
   declare watchVideo?: VideoFeed | undefined
   declare camera?: PictureCamera | undefined
-  /** Why the bass cannot be heard, or nothing while it plays. */
-  declare status: string
   declare picked?: Parameter | undefined
   private width = 0
   private height = 0
@@ -68,7 +66,6 @@ export class PhraseGlass extends ScenePart {
   constructor() {
     super()
     observeSize(this, () => this.fit())
-    this.status = ''
     this.running = false
     new VisibleMeter(this, 40, () => this.running, () => {
       const now = performance.now()
@@ -403,10 +400,6 @@ export class PhraseGlass extends ScenePart {
         <div class="next"><dt>Next note</dt><dd id="next"></dd></div>
         <div class="left"><dt>Echo left</dt><dd id="left"></dd></div>
       </dl>
-      ${this.status ? html`<div class="off"><button type="button" class="power" @click=${() => emit(this, 'switch-voice', undefined)}>
-          <svg aria-hidden="true" viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 3v8m5.5-5a8 8 0 1 1-11 0"/></svg>Turn on</button>
-        <p role="status">${this.status}</p></div>`
-        : html`<button type="button" class="on" data-tip="Turn PAN•FORD off." @click=${() => emit(this, 'switch-voice', undefined)}>Turn off</button>`}
       <p class="legend" aria-hidden="true">${(['deep', 'reed', 'tail'] as const).map(name => html`<span style=${`--line:${traceColors[name]}`}>${lines[name]}</span>`)}</p>
       ${target('anchor', 'First note and depth', 'audioPanFordEntry', 'Drag sideways to move the first note and up or down for its depth.',
         `${reading('audioPanFordEntry', s)}, depth ${reading('audioPanFordDepth', s)}`)}

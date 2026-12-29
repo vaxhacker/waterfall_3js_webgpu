@@ -202,17 +202,16 @@ export class GateLane extends InsertPad {
     c.strokeStyle = amber
     c.lineWidth = 1
     c.beginPath()
-    c.roundRect(mid - 40.5, Math.round(y) - 10.5, 81, 21, 3)
+    // The two lines can be closer together than one line of type. Use a
+    // single grip so neither threshold obscures the other at the end stops.
+    const width = Math.min(span, 212)
+    c.roundRect(mid - width / 2, Math.round(y) - 10.5, width, 21, 3)
     c.fill()
     c.stroke()
     c.fillStyle = '#ffda93'
     c.textAlign = 'center'
-    c.font = 'bold 12px ui-monospace, monospace'
-    c.fillText(threshold.toFixed(1) + ' dBFS', mid, y + .5, 62)
-    for (const sign of [-1, 1]) {
-      c.fillRect(mid + sign * 33, y - 4, 1, 8)
-      c.fillRect(mid + sign * 36, y - 3, 1, 6)
-    }
+    c.font = 'bold 11px ui-monospace, monospace'
+    c.fillText(`Open ${threshold.toFixed(1)} · Close ${(threshold - 4).toFixed(1)} dBFS`, mid, y + .5, width - 8)
   }
 
   protected override drag(_x: number, y: number, _w: number, h: number) {
@@ -234,7 +233,7 @@ export class GateLane extends InsertPad {
   protected override render() {
     const db = this.settings[this.field]
     return html`<canvas tabindex="0" role="slider" aria-orientation="vertical" aria-label=${this.label}
-        aria-valuemin=${lowest} aria-valuemax=${highest} aria-valuenow=${db} aria-valuetext=${`${db} dBFS`}
+        aria-valuemin=${lowest} aria-valuemax=${highest} aria-valuenow=${db} aria-valuetext=${`Open ${db} dBFS, close ${+(db - 4).toFixed(1)} dBFS`}
         aria-description=${this.help} data-tip=${this.help}
         @pointerdown=${this.start} @pointermove=${this.move} @pointerup=${this.stop}
         @pointercancel=${this.stop} @lostpointercapture=${this.stop} @keydown=${inputDispatcher.focused(this.key)}></canvas>

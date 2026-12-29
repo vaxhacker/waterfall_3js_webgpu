@@ -111,6 +111,21 @@ async function checkFace(page, face, read) {
   await second.press('Shift+ArrowUp')
   assert.equal(await read('PeakB'), peak - 4)
 
+  await face.evaluate(el => {
+    el.settings = el.base = { ...el.base, audioFxMasterVentHzA: 500, audioFxMasterVentHzB: 500,
+      audioFxMasterVentPeakA: 40, audioFxMasterVentPeakB: 40 }
+  })
+  await page.waitForFunction(() => {
+    const view = document.querySelector('#vent-test fumarole-device').shadowRoot.querySelector('vent-lens')
+    const [a, b] = [...view.shadowRoot.querySelectorAll('button')].map(button => button.getBoundingClientRect())
+    return Math.abs(b.x - a.x - 48) < 1
+  })
+  await first.click()
+  await first.press('ArrowUp')
+  assert.deepEqual([await read('PeakA'), await read('PeakB')], [45, 40])
+  await second.click()
+  await second.press('ArrowDown')
+  assert.deepEqual([await read('PeakA'), await read('PeakB')], [45, 35])
   await face.getByRole('radio', { name: 'Side by side' }).click()
   assert.equal(await read('Route'), 1)
   await choose('Sweep shape', 'Steps')

@@ -122,13 +122,27 @@ eq-plot { flex: 1; }
   overflow-wrap: anywhere;
   border: var(--ui-stroke);
 }
-.level { --knob: 32px; }
+/* Keep the three controls that follow the numbered point in the selector bank. */
+.band-dials {
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  align-items: start;
+  gap: 6px 0;
+}
+.band-dials:has(> :nth-child(4)) { grid-template-columns: repeat(3,minmax(0,1fr)); }
+.band-dials strong { grid-column: 1 / -1; color: var(--eq-ink); }
+.band-dials flow-slider { min-width: 0; padding-block: 6px; }
+.band-dials flow-slider::part(sockets) { padding-inline: 4px; gap: 1px; }
+.reset-scope { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; grid-column: 1 / -1; }
+.reset-scope select { flex: 1 1 110px; }
+.reset-scope button { flex: 1 0 auto; }
+.curve-actions { flex-wrap: wrap; }
+
 section.expanded { --eq-height: clamp(260px, 37vh, 410px); }
 .readout { display: var(--rack-context, flex); padding: 5px 6px; min-height: 29px; }
 .readout small { font-size: inherit; color: inherit; }
 .readout .monitoring { color: #7d2411; font-weight: 700; }
-.dials { align-items: stretch; grid-template-columns: 2fr 7fr; gap: 0; }
-.band-dials, .global { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0; }
+.dials { align-items: stretch; grid-template-columns: minmax(0,1fr); gap: 0; }
+.global { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0; }
 .dials flow-slider { padding-block: 7px; }
 .dials flow-slider::part(sockets) { padding-inline: 4px; gap: 2px; }
 parameter-routes::part(sockets) { gap: 2px; }
@@ -155,8 +169,8 @@ parameter-routes::part(sockets) { gap: 2px; }
 }
 .dials .toggle-row .toggle:is(:hover, :focus-visible) { color: var(--aqua); filter: brightness(1.3); }
 .dials .toggle-row parameter-routes { width: min(100%, 144px); }
-.dials .toggle-row parameter-routes::part(sockets) { flex-wrap: wrap; }
-.dials .toggle-row parameter-routes::part(socket) { flex: 0 1 19px; }
+.dials .toggle-row parameter-routes::part(sockets) { flex-wrap: nowrap; gap: 2px; }
+.dials .toggle-row parameter-routes::part(socket) { flex: 0 1 19px; min-width: 0; }
 @container (width <= 950px) {
   header { gap: 8px; grid-template-columns: 19% 119px minmax(112px, 1fr) 124px auto auto; }
   .case { --knob: 41px; padding-inline: 11px; }
@@ -177,7 +191,7 @@ parameter-routes::part(sockets) { gap: 2px; }
   header:has(.history) .listen:has(label) { align-self: start; padding-bottom: 40px; }
   .case { --eq-height: 179px; }
   .dials { display: flex; flex-wrap: wrap; --column: 20%; }
-  .band-dials, .global { display: contents; }
+  .global { display: contents; }
   .dials flow-slider, .dials .toggle-row { flex: 1 1 var(--column); border-top: 1px solid #d0cebf29; }
 }
 @container (width <= 745px) {
@@ -190,7 +204,7 @@ parameter-routes::part(sockets) { gap: 2px; }
 @container (width <= 635px) {
   .selected { align-items: stretch; border: 0; padding: 0; }
   section, .selected { grid-template-columns: minmax(0, 1fr); }
-  .bar { grid-template-columns: minmax(86px,.7fr) minmax(130px,1.3fr) 99px 99px; }
+  .bar { grid-template-columns: minmax(86px,.7fr) minmax(130px,1.3fr) 108px; }
   .bar .active { grid-area: auto; }
   .tools label span { display: inline; }
 }
@@ -226,13 +240,6 @@ parameter-routes::part(sockets) { gap: 2px; }
 @container (width <= 310px) {
   .dials { --column: 50%; }
   .bar { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
-  .bar .level { grid-column: 1 / -1; }
-  .bar .shape {
-    grid-column: 1 / -1;
-    grid-template-columns: 42px minmax(0,1fr);
-    align-items: center;
-  }
-  .bar .shape parameter-routes { grid-column: 2; }
 }
 @container (width <= 285px) {
   header { gap: 6px; margin-inline: 2px; }
@@ -362,4 +369,16 @@ parameter-routes::part(sockets) { gap: 2px; }
   justify-content: space-between;
   gap: 4px 8px;
   font-variant-numeric: tabular-nums;
+}
+
+@container (width > 635px) or (width <= 490px) {
+  .bar .shape {
+    grid-column: 1 / -1;
+    grid-template-columns: 42px minmax(0,1fr);
+    align-items: center;
+  }
+  .bar .shape parameter-routes { grid-column: 2; }
+}
+@container (width < 266px) {
+  .band-dials:has(> :nth-child(4)) { grid-template-columns: repeat(2,minmax(0,1fr)); }
 }

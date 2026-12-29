@@ -149,8 +149,9 @@ section {
 }
 .key span:last-child { color: #ffbe7b; }
 @container (width < 716px) {
-  .deck { grid-template-columns: minmax(0,1fr); }
-  aside { grid-template-columns: minmax(0,1fr) 39%; gap: 16px; }
+  /* Keep the recording picker and loop handles directly under the reels. */
+  .deck { display: contents; }
+  aside { grid-row: 3; grid-template-columns: minmax(0,1fr) 39%; gap: 16px; }
   section { grid-template-columns: minmax(0,1fr); }
   .source { border: 0; padding: 0; }
 }

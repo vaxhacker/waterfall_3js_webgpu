@@ -222,7 +222,7 @@ export class SideChain extends RouteEditor {
         .chain=${c} .settings=${this.settings} .session=${c.identity} .paused=${this.paused}
         .bands=${this.view === 'Source'} .compression=${this.view === 'Compressor'}></input-meter>
     </div>
-    <studio-tabs scrollable label="Input sections" .tabs=${tabs} .selected=${this.view}
+    <studio-tabs scrollable balanced label="Input sections" .tabs=${tabs} .selected=${this.view}
       @change-view=${(e: CustomEvent<View>) => this.navigate(e.detail)}>
       <div class="stack">${keyed(this.editor, this.content(c))}</div>
     </studio-tabs>

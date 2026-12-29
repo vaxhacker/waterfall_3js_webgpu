@@ -24,6 +24,7 @@ export async function checkGate(page) {
   try {
     const line = face.getByRole('slider', { name: 'Threshold line' }), box = await line.boundingBox()
     assert.equal(await face.locator('flow-slider').count(), 6)
+    assert.equal(await line.getAttribute('aria-valuetext'), 'Open -42 dBFS, close -46 dBFS')
     assert.equal(await face.locator('maker-mark').count(), 1)
     await face.getByText(/Gain preview/).waitFor()
     const gain = face.getByRole('meter', { name: 'Gate gain preview' })
@@ -52,6 +53,7 @@ export async function checkGate(page) {
     }
     assert.equal(await line.evaluate(el => el.hasAttribute('data-manual-hold')), false)
     assert.equal(await read('Threshold'), -7)
+    assert.equal(await line.getAttribute('aria-valuetext'), 'Open -7 dBFS, close -11 dBFS')
     await line.press('Home')
     assert.equal(await read('Threshold'), -80)
     await face.getByRole('combobox', { name: 'Gate preset' }).selectOption({ label: 'Step back' })

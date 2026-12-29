@@ -37,6 +37,15 @@ export async function checkStudioInserts(page, capture) {
         return trigger
       }
       if (id === 'RIPTIDE') {
+        for (const field of ['Limiter', 'Makeup']) {
+          const key = face.getByRole('button', { name: field, exact: true })
+          const before = await get('Rip' + field)
+          await key.click()
+          assert.equal(await get('Rip' + field), 1 - before)
+          assert.equal(await key.getAttribute('aria-pressed'), String(!before))
+          await key.press('Space')
+          assert.equal(await get('Rip' + field), before)
+        }
         const routes = await menu('Route', 8, 9)
         assert.equal(await get('RipRoute'), 8)
         await routes.click()
@@ -120,6 +129,7 @@ export async function checkStudioInserts(page, capture) {
         await lock.click()
         await choose(pick, 'Dotted spill')
         assert.equal(await get('MistMix'), mix)
+        assert.equal(await lock.textContent(), `Lock mix · ${mix}%`)
         assert.match(await face.locator('.times').innerText(), /375 ms/)
         const clock = face.getByRole('slider', { name: 'Pre-delay clock' })
         const feel = face.getByRole('radiogroup', { name: 'Note timing' })

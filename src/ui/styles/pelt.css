@@ -222,6 +222,12 @@ maker-mark {
     article { --ring: 230px; }
   }
 }
+@container pelt (width < 420px) {
+  article { grid-template: "word" auto "looks" auto "stage" auto "panel" 1fr / minmax(0, 1fr); }
+  h2 { justify-self: center; margin-bottom: 6px; }
+  program-bar { justify-self: center; width: 100%; }
+  .rings { top: calc(127px + var(--ring) / 2); }
+}
 @container pelt (width < 490px) {
   section, [data-group=Moss]:is(section) { grid-template-columns: minmax(0, 1fr); gap: 8px; }
   .amount flow-slider::part(row) { flex-wrap: wrap; }

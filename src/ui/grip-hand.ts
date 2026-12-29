@@ -2,7 +2,7 @@ import { accentTitle } from '@waterfallsim/studio/ui/accent-title'
 import { appTitles } from '@waterfallsim/studio/app/app-titles'
 import { keysOf, shake } from '@waterfallsim/studio/scene/picture-devices'
 import { appBanks } from '@waterfallsim/studio/ui/app-banks'
-import { html } from 'lit'
+import { html, nothing } from 'lit'
 import type { CameraRig } from '@waterfallsim/studio/scene/camera'
 import { diveKeys } from '@waterfallsim/studio/scene/dive-design'
 import { framingKeys } from '@waterfallsim/studio/scene/framing'
@@ -103,6 +103,11 @@ export class GripHand extends SettingsPanel {
       </div>
     </section>`
   }
+  private replay(s: Settings) {
+    return html`<button class="take" type="button" ?disabled=${this.rig?.reducedMotion || !s.intro || this.rig?.auto}
+      aria-description="Restart the entrance without restarting the simulation or the camera path."
+      @click=${() => emit(this, 'replay', null)}>Replay entrance</button>`
+  }
   private panel(page: Page, s: Settings) {
     if (page === 'Shake') return html`<section>
       <div><h2>Mount</h2>${this.sliders('rigShake', 'rigBuzz', 'rigHz')}</div>
@@ -115,7 +120,8 @@ export class GripHand extends SettingsPanel {
     if (page === 'Dive') return this.diveControls(s)
     if (page === 'Framing') return html`<section class="frame" @tune=${this.editFrame}>
       <div><h2>${s.frameRadius ? 'Starting view' : 'Auto framing'}</h2>
-        ${this.sliders('frameRadius', 'frameYaw', 'framePitch')}</div>
+        ${this.sliders('frameRadius', 'frameYaw', 'framePitch')}
+        ${this.replay(s)}</div>
       <div><h2>Target</h2>${this.sliders('frameX', 'frameY', 'frameZ')}</div>
       <div><h2>Composition</h2>${this.slider('roll')}${this.control('bars')}${this.control('inverted')}</div>
     </section>`
@@ -175,9 +181,7 @@ export class GripHand extends SettingsPanel {
             <div ?data-idle=${!moving}>${this.slider('drift')}</div>
             ${this.slider('smoothing')}
             <output>${this.status(s)}</output>
-            <button class="take" type="button" ?disabled=${reduced || !s.intro || this.rig?.auto}
-              aria-description="Restart the entrance without restarting the simulation or the camera path."
-              @click=${() => emit(this, 'replay', null)}>Replay entrance</button>
+            ${page === 'Framing' ? nothing : this.replay(s)}
           </div>`}
         </div>
         <studio-tabs .tabs=${tabs} .selected=${page} label="Camera controls"

@@ -82,6 +82,9 @@ export async function checkBeam(page, browser, bundle) {
       if (lamp === 'Rim') await marker.press('Space')
       else await marker.click()
       assert.equal(await marker.getAttribute('aria-pressed'), 'true')
+      const powered = await view.evaluate((el, key) => el.base[key] > 0, lamp.toLowerCase() + 'Power')
+      assert.equal(await marker.evaluate(el => el.hasAttribute('data-lit')), powered)
+      assert.equal(await button(lamp + ' light').locator('i').evaluate(el => el.hasAttribute('data-lit')), powered)
       assert.equal(await button(lamp + ' light').getAttribute('aria-pressed'), 'true')
       assert.deepEqual(await edits(), [])
     }
@@ -144,6 +147,7 @@ export async function checkBeam(page, browser, bundle) {
     assert.equal((await edits()).length, 1)
     assert.equal(await button('Rim light').getAttribute('aria-pressed'), 'true')
     assert.ok(!/Off| 0×/.test(await stage.locator('.rim').textContent()))
+    assert.equal(await button('Rim light').locator('i[data-lit]').count(), 1)
     await scan('glacier')
     await stage.getByRole('button', { name: 'Select Key' }).click()
     await stage.getByRole('button', { name: 'Select Rim' }).press('Enter')

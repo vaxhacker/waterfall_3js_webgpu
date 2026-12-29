@@ -139,8 +139,12 @@ async function verifyFlow(host, pad, canvas) {
 }
 
 async function verifyGrip(host, pad, canvas) {
+  await pad.locator('span').filter({ hasText: /^LIVE / }).waitFor({ state: 'attached' })
   const first = await pad.locator('span').textContent()
   const origin = await host.evaluate(el => el.rig.camera.position.toArray())
+  await tab(host,'Framing').click()
+  assert.equal(await host.locator('.frame .take').count(), 1)
+  assert.equal(await button(host,'Replay entrance').count(), 1)
   await tab(host,'Framing').press('ArrowRight')
   assert.equal(await tab(host,'Sway').getAttribute('aria-selected'),'true')
   assert.equal(await host.evaluate(el => el.edits.length),0)

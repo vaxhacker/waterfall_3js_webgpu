@@ -59,6 +59,9 @@ export class FathomzStudio extends InstrumentPanel {
 
   protected override render() {
     const s = this.settings, matching = looks.find(({ id }) => matchesRecipe(s, seaLooks[id] ?? {}))?.id
+    const start = seaReleased(s) ? undefined : release(s)
+    const species = Object.keys(seaAnimals) as SeaAnimal[]
+    const count = start && species.reduce((total, key) => total + (start[key] ?? 0), 0)
     return html`<article aria-label=${appTitles.fathomz}>
       <header>
         <h2>${appTitles.fathomz}</h2>
@@ -67,9 +70,10 @@ export class FathomzStudio extends InstrumentPanel {
       </header>
       <div class="picture">
         <tank-glass .watchVideo=${this.watchVideo} label="The sea creatures in a tank"></tank-glass>
-        ${seaReleased(s) ? nothing : html`<button class="release" @click=${this.release}>Release animals</button>`}
+        ${start ? html`<button type="button" class="release" aria-label="Release animals"
+          aria-description=${`Release ${count} animals into the water.`} @click=${this.release}>Release animals · ${count}</button>` : nothing}
       </div>
-      <div class="stamps">${(Object.keys(seaAnimals) as SeaAnimal[]).map((key) => html`<div class="stamp">
+      <div class="stamps">${species.map((key) => html`<div class="stamp">
         <sea-stamp .animal=${key} .count=${Math.round((this.live ?? s)[key])}></sea-stamp>${this.level(key, seaAnimals[key])}</div>`)}</div>
       <div class="groups">${this.group('Water')}${this.group('Swimming')}${this.group('Colors')}</div>
       <maker-mark></maker-mark>

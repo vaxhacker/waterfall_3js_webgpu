@@ -1,5 +1,4 @@
 import { appTitles } from '@waterfallsim/studio/app/app-titles'
-import { emit } from '@waterfallsim/studio/ui/events'
 import { videoPreview } from '@waterfallsim/studio/ui/video-preview'
 import { appBanks } from '@waterfallsim/studio/ui/app-banks'
 import { html, nothing, type PropertyValues } from 'lit'
@@ -21,7 +20,8 @@ const mark = html`<svg viewBox="0 0 36 32" width="33" height="30" aria-hidden="t
 
 export class TextureStudio extends InstrumentPanel {
   static override styles = [...super.styles, styles]
-  static override properties = { watchVideo: { attribute: false }, live: { attribute: false } }
+  static override properties = { sample: { state: true }, watchVideo: { attribute: false }, live: { attribute: false } }
+  declare private sample: boolean
   declare watchVideo?: VideoFeed
   declare live?: Settings
   private displayed: Parameter[] = []
@@ -29,9 +29,11 @@ export class TextureStudio extends InstrumentPanel {
 
   constructor() {
     super()
+    this.sample = false
     videoPreview(this)
   }
   protected override willUpdate(changed: PropertyValues<this>) {
+    if (changed.has('scene')) this.sample = false
     if (changed.has('scene') || this.drag && this.drag.look !== this.settings?.look) delete this.drag
   }
   override disconnectedCallback() {
@@ -103,7 +105,7 @@ export class TextureStudio extends InstrumentPanel {
     const live = this.live ?? s
     const { finish, mode } = this.drag?.look === s.look ? this.drag.layout : textureDials(s)
     this.displayed = [...finish, ...mode]
-    const stage = !!this.watchVideo
+    const stage = !!this.watchVideo && !this.sample
     return html`<article>
       <div class="displays">
         <header>
@@ -119,8 +121,8 @@ export class TextureStudio extends InstrumentPanel {
           </div>
           <preset-picker .scene=${this.scene} instant compact subject="Texture" .settings=${s} .bank=${appBanks.textures}></preset-picker>
           ${materialStrip(live)}
-          <button class="cinematic" type="button" title="Open Cinematic in Performance"
-            @click=${() => emit(this, 'open-cinematic', undefined)}>Cinematic ↗</button>
+          ${this.watchVideo ? html`<button class="compare" type="button" aria-pressed=${this.sample}
+            @click=${() => { this.sample = !this.sample }}>Ochre reference</button>` : nothing}
         </header>
         <figure class="surface">
           <figcaption>Surface <span>↔ Scale ${live.textureScale.toFixed(2)}× &nbsp; ↕ Relief ${live.relief.toFixed(2)}×</span></figcaption>
@@ -130,7 +132,7 @@ export class TextureStudio extends InstrumentPanel {
         </figure>
         <figure class="result" data-tip=${stage
           ? 'The rendered scene including lighting, shading and camera effects.'
-          : 'No scene feed. This reference applies your material finish to an ochre surface.'}>
+          : 'This reference applies your material finish to an ochre surface.'}>
           <figcaption>${stage ? 'Scene output' : 'Material sample'}
             <span>${stage ? this.running ? 'Live' : 'Paused' : 'Ochre'}</span>
           </figcaption>

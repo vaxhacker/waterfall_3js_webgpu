@@ -66,7 +66,7 @@ try {
   }
   const size = async (w, h) => page.setViewportSize({ width: w, height: h })
   const apply = async (query) => {
-    await click('Coat')
+    await click('Edit coat')
     await click('Browse all 288 coats')
     await page.getByRole('searchbox').fill(query)
     await page.locator('button.pick').first().click()
@@ -156,7 +156,7 @@ try {
     await click('Lap ' + i)
     assert.ok((await page.locator('dl').last().innerText()).includes('0.00 mm'))
   }
-  await click('Coat')
+  await click('Edit coat')
   await phone()
   await click('Reset')
   await frames([

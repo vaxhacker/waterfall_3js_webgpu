@@ -167,11 +167,11 @@ async function checkEQControls(app) {
       filter.dispatchEvent(new CustomEvent('choose', { detail: '1' }))
       select('EQ mode', '2')
       await eq.updateComplete
-      select('Edit curve', '1')
+      find('Edit Right').click()
       await eq.updateComplete
       eq.settings = { ...eq.settings, audioEqMode: 0 }
       await eq.updateComplete
-      return { written, playing, edits, lane: find('Edit curve').value, solo: !!find('Solo curve') }
+      return { written, playing, edits, lane: find('Edit curve').querySelector('[aria-pressed=true]').dataset.lane, solo: !!find('Solo curve') }
     } finally {
       eq.remove()
     }
@@ -333,9 +333,7 @@ async function checkRackOwnership(app) {
       await frame()
       const face = name => view.shadowRoot.querySelector(name).shadowRoot
       const eq = face('eq-studio')
-      const choose = eq.querySelector('[aria-label="Curve action"]')
-      choose.value = 'copy'
-      choose.dispatchEvent(new Event('change'))
+      eq.querySelector('.curve-actions .copy').click()
       const copy = edits.at(-1)
       await frame(copy)
       eq.querySelector('[aria-label="Undo EQ edit"]').click()

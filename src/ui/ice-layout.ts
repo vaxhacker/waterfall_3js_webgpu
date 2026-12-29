@@ -30,17 +30,18 @@ export type Falls = ReturnType<typeof falls>
  * of it read the same numbers, so a painted grip is under its slider. A low
  * window takes height from the sign first and then from the door. */
 export function chest(width: number, height: number) {
-  const phone = width < 632, tall = phone ? clamp((height - 580) / 96) : clamp((height - 560) / 196), m = phone ? 8 : 14
+  const columns = width < 378 ? 3 : 4, extra = columns === 3 ? 56 : 0
+  const phone = width < 632, tall = phone ? clamp((height - extra - 580) / 96) : clamp((height - 560) / 196), m = phone ? 8 : 14
   const sign = Math.round(phone ? mix(96, 146, tall) : mix(118, 204, tall))
-  const top = sign + (phone ? 35 : 49), bottom = height - (phone ? 300 : Math.round(mix(282, 306, tall))), frame = phone ? 11 : 15
+  const top = sign + (phone ? 35 : 49), bottom = height - (phone ? 300 + extra : Math.round(mix(282, 306, tall))), frame = phone ? 11 : 15
   const door = { x: m, y: top, width: width - m * 2 - (phone ? 14 : 24), height: bottom - top }
   const glass = { x: door.x + frame, y: door.y + frame, width: door.width - frame * 2, height: door.height - frame * 2 }
   const panel = { y: bottom + (phone ? 6 : 9), height: height - bottom - (phone ? 12 : 17) }, y = panel.y
   const knob = (i: number): Part => {
-    const column = i % 4, row = i >> 2, r = phone ? 12 : Math.round(mix(11.6, 15, tall))
-    const x = phone ? m + 4 + (width - m * 2 - 8) * (column + .5) / 4 : m + 312 + (width - m * 2 - 316) * (column + .5) / 4
+    const column = i % columns, row = Math.floor(i / columns), r = phone ? 12 : Math.round(mix(11.6, 15, tall))
+    const x = phone ? m + 4 + (width - m * 2 - 8) * (column + .5) / columns : m + 312 + (width - m * 2 - 316) * (column + .5) / 4
     if (phone) {
-      // Three rows leave no height for a value below its knob.
+      // Tight rows leave no height for a value below its knob.
       const at = y + 118 + row * 56
       return { kind: 'knob', x: x - 20, y: at, r, name: { x, y: at - r - 11 }, value: { x: x + 21, y: at + 2 } }
     }
@@ -87,9 +88,14 @@ export function ticketsOf(at: Falls, s: Settings) {
   const { phone, stem, belly, width, height } = at, tip = tipOf(at, s), half = phone ? 73 : 86, inside = (y: number) => Math.max(17, Math.min(height - 17, y))
   const beside = tip > belly.y + 36 ? stem.x + 31 + half : stem.x - 97
   const radius = Math.min(belly.x, width - half)
+  const left = Math.max(half, Math.min(stem.x - 15, radius - 146))
+  const rightY = inside(belly.y - (phone ? 33 : 40))
+  const leftY = tip + 52 > height ? tip - 36 : tip + 34
+  // When the tickets cannot sit side by side, print the length below the radius.
+  const stacked = radius - left < 146
   return {
-    icicles: phone ? { x: Math.min(stem.x - 15, radius - 142), y: tip + 52 > height ? tip - 36 : tip + 34 } : { x: beside, y: inside(tip) },
-    iceRidge: { x: radius, y: inside(belly.y - (phone ? 33 : 40)) },
+    icicles: phone ? { x: left, y: inside(stacked ? Math.max(leftY, rightY + 34) : leftY) } : { x: beside, y: inside(tip) },
+    iceRidge: { x: radius, y: rightY },
   }
 }
 /** The box around a setting's name, control and value, for a jump to ring. */

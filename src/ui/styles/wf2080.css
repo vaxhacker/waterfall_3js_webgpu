@@ -441,7 +441,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
 [data-phone] .value { position: relative; padding: 0; --round: 68px; }
 [data-phone] .value .ink { padding-top: 4px; white-space: nowrap; }
 [data-phone] .value .knob { margin: 7px 0 0; }
-[data-phone] .layers { place-self: stretch; width: auto; grid-template-columns: repeat(4, 1fr); align-content: start; padding: 4px 6px 0; }
+/* Keep the same two pairs as the rack when the Value wheel shares the row. */
+[data-phone] .layers { width: min(100%, 106px); align-content: start; padding-top: 4px; }
 [data-phone] .pad { height: 44px; }
 [data-phone] .controls {
   height: auto;
@@ -467,7 +468,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
     grid-template-areas: 'head head' 'sounds sounds' 'glass glass' 'pages pages' 'volume value' 'layers layers';
   }
   [data-phone] header maker-mark { display: none; }
-  [data-phone] .layers { margin-top: 8px; }
+  [data-phone] .layers { margin-top: 8px; width: 100%; grid-template-columns: repeat(4, 1fr); }
   [data-phone] .controls { grid-template-rows: auto auto auto; }
   .strip { flex-wrap: wrap; justify-content: center; }
 }

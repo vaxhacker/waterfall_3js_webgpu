@@ -114,7 +114,6 @@ export async function checkNoiseMachine(page) {
     assert.equal(await read('audioNoiseMachine'), 0)
     await power.click()
     assert.equal(await read('audioNoiseMachine'), level)
-    assert.equal(await host.getByRole('button', { name: 'Ocean', exact: true }).count(), 0)
     for (const [i, name] of ['White', 'Pink', 'Brown'].entries()) {
       await host.getByRole('button', { name, exact: true }).click()
       assert.equal(await read('audioNoiseMachineColor'), i)
@@ -132,6 +131,13 @@ export async function checkNoiseMachine(page) {
     assert.equal(await read('audioNoiseMachineBRate'), .01)
     assert.equal(await read('audioNoiseMachineARate'), .12)
     assert.equal(await read('audioNoiseMachineBDepth'), 100)
+    // Selecting a color is a single edit. Loading a preset also recalls its LFO settings.
+    const voice = () => host.evaluate(el =>
+      Object.fromEntries(Object.entries(el.settings).filter(([key]) => key.startsWith('audioNoiseMachine'))))
+    const own = await voice()
+    await host.getByRole('button', { name: 'Ocean', exact: true }).click()
+    assert.deepEqual(await host.evaluate(el => el.writes.at(-1)), { audioNoiseMachineColor: 3 })
+    assert.deepEqual(await voice(), { ...own, audioNoiseMachineColor: 3 })
     await picker.selectOption('Ocean waves')
     assert.equal(await read('audioNoiseMachineColor'), 3)
     assert.equal(await read('audioNoiseMachineBDepth'), 0)

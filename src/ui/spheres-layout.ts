@@ -46,7 +46,7 @@ export interface Sleeve {
 export function sleeve(width: number, height: number): Sleeve {
   const phone = width < 570, spine = phone ? 54 : 66
   // Reserve the controls before sizing the printed square.
-  const side = Math.round(Math.max(124, Math.min(width - spine - (phone ? 28 : 56), height - (phone ? 324 : 276))))
+  const side = Math.round(Math.max(124, Math.min(width - spine - (phone ? 11 : 56), height - (phone ? 324 : 276))))
   return { width, height, phone, spine, side, cell: side / 8 }
 }
 

@@ -65,8 +65,11 @@ export async function checkWf33(page) {
     assert.deepEqual(await tuned(), [{ audioWf33X: -80, audioWf33Y: -80 }], 'pad taps still set the blend')
     await grip.dblclick()
     await tuned()
+    const anchor = await synth.locator('vector-field').boundingBox()
     await key('Eight').click()
     assert.deepEqual(await tuned(), [{ audioWf33Path: 2 }])
+    assert.deepEqual(await synth.locator('vector-field').boundingBox(), anchor)
+    assert.equal(await synth.locator('.paths [aria-pressed=true]').count(), 1)
 
     // The stick follows the hand and stops at the edge.
     assert.equal(await synth.locator('h1').innerText(), 'WF-33')

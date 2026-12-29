@@ -161,3 +161,28 @@ small b {color:var(--drive)}
 }
 
 .chassis parameter-routes {max-width:100%}
+
+.rip .latch {display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;gap:8px;min-width:0}
+.rip .latch > button {
+  min-height:44px;width:100%;font:inherit;cursor:pointer;
+  border:var(--ui-stroke);color:inherit;background:#161819;border-radius:5px;
+}
+.rip .latch > button[aria-pressed=true] {color:#141718;background:var(--drive);box-shadow:inset 0 -4px #0005}
+.rip .latch > button:is(:hover,:focus-visible) {text-decoration:underline}
+.rip .readout {overflow-wrap:anywhere}
+@container (width < 540px) {
+  .rip .menus {grid-template-columns:minmax(0,1fr)}
+  .rip .algorithm {display:grid;grid-template-columns:minmax(0,1fr)}
+  .rip .algorithm svg {width:100%;justify-self:center}
+  .rip .five {grid-template-columns:repeat(6,minmax(0,1fr))}
+  .rip .five > flow-slider {grid-column:span 2}
+  .rip .five > .latch {grid-column:span 3}
+}
+@container (width < 360px) {
+  .rip .five {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .rip .five > flow-slider, .rip .five > .latch {grid-column:auto}
+  .rip .five > :nth-child(3) {grid-column:1/-1;width:min(100%,158px);justify-self:center}
+}
+@container (width < 235px) {
+  .rip .five {grid-template-columns:minmax(0,1fr)}
+}

@@ -126,6 +126,13 @@ export async function checkOpium(page) {
     for (const width of [920, 768, 520, 390, 320]) {
       await page.setViewportSize({ width, height: 815 })
       await wait()
+      const ages = strip.locator('.names span:visible')
+      assert.deepEqual(await ages.allTextContents(), ['Bud', 'Flower', 'Petals fall', 'Green pod', 'Dry pod'])
+      assert.ok(await ages.evaluateAll(labels => {
+        const boxes = labels.map(label => label.getBoundingClientRect())
+        return boxes.every((a, i) => boxes.slice(i + 1).every(b =>
+          a.bottom <= b.top || b.bottom <= a.top || a.right <= b.left || b.right <= a.left))
+      }), `bloom labels overlap at ${width} px`)
       const wide = await panel.evaluate(el => [el, ...el.shadowRoot.querySelectorAll('header, section, .groups, .level, flow-slider, face-picker, poppy-life')]
         .filter(n => n.scrollWidth > n.clientWidth + 1).map(n => n.param ?? n.localName))
       assert.deepEqual(wide, [], `${width} px`)

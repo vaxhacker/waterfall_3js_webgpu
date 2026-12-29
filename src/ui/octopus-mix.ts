@@ -120,9 +120,6 @@ export class OctopusMix extends LitElement {
         <div class="tools">
           ${allowExample ? html`<button class="add-example" @click=${this.example}>Kick + Rain example</button>` : nothing}
           ${!count ? html`<button @click=${() => this.dispatchEvent(new Event('manual-routing'))}>Manual routing</button>` : nothing}
-          <button ?disabled=${!count} aria-pressed=${inputs.bypass}
-            @click=${() => this.save({ octopus: { ...this.base.octopus, mix: { ...inputs, bypass: !inputs.bypass } } })}>
-            ${inputs.bypass ? 'Bypassed' : 'Bypass'}</button>
         </div>
       </header>
       ${!this.mode && inputs.sources.some(({ lane }) => typeof lane === 'number' && lane < 4) ?
@@ -141,8 +138,7 @@ export class OctopusMix extends LitElement {
           'Choose a source first. Each control can move in its own direction.'}</p>` : nothing}
       </section>
       <footer><small>${count ? 'M mutes · S solos · Click a source to replace it' : 'Up to three sources and eight controls'}</small>
-        <div class="tools"><button @click=${() => this.dispatchEvent(new Event('connect-input'))}>Input ↗</button>
-          <button @click=${() => this.dispatchEvent(new Event('open-sensors'))}>Sens0R ↗</button></div></footer>
+      </footer>
     </div>`
   }
 }

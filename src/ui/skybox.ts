@@ -103,10 +103,6 @@ export class SkyboxStudio extends InstrumentPanel {
         <preset-picker .scene=${this.scene} instant compact subject="Sky" .settings=${this.settings} .hint=${skyHint}
           .bank=${extraBanks.skybox[0]}></preset-picker>
         ${this.control('backdrop')}
-        <preset-picker .scene=${this.scene} instant compact subject="Haze" .settings=${this.settings} .bank=${appBanks.skybox}
-          hint="Set the amount, color, height and cloud cover of the horizon haze."></preset-picker>
-        <preset-picker .scene=${this.scene} instant compact subject="Digital sky" .settings=${this.settings} .bank=${extraBanks.skybox[1]}
-          hint="Choose a digital backdrop and set its glyphs and motion."></preset-picker>
         <button class="undo" type="button" data-tip=${undoHint} aria-description=${undoHint}
           aria-label="Undo sky edit" ?disabled=${!this.undo.available} @click=${this.undo.restore}>
           ${icon('reset', 17)} Undo
@@ -114,6 +110,12 @@ export class SkyboxStudio extends InstrumentPanel {
       </header>
       <sky-screen .scene=${this.scene} .settings=${this.settings} .live=${s} .watchSky=${this.watchSky} .running=${this.running}>
       </sky-screen>
+      <div class="atmosphere">
+        <preset-picker .scene=${this.scene} instant compact subject="Haze" .settings=${this.settings} .bank=${appBanks.skybox}
+          hint="Set the amount, color, height and cloud cover of the horizon haze."></preset-picker>
+        <preset-picker .scene=${this.scene} instant compact subject="Digital sky" .settings=${this.settings} .bank=${extraBanks.skybox[1]}
+          hint="Choose a digital backdrop and set its glyphs and motion."></preset-picker>
+      </div>
       <div class="rack">
         <div class="row">${primary.map(group => this.section(group, true))}</div>
         <div class="details">${detail.map(group => this.section(group, false))}</div>

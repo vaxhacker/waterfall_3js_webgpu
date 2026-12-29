@@ -220,3 +220,15 @@ achievement-toasts {
     left: clamp(12px, (100vw - var(--window-width) - 372px) / 2, 12vw);
   }
 }
+.help > button.credits-link {
+  min-height: 40px;
+  padding: 6px 10px;
+  border: var(--ui-stroke);
+  border-radius: var(--ui-radius);
+  margin-bottom: 12px;
+  color: var(--silver-ink);
+  text-decoration: none;
+}
+@media (pointer: coarse) {
+  .help .credits-link { min-height: 44px; }
+}
