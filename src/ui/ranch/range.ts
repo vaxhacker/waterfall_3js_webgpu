@@ -93,6 +93,40 @@ export function range(time: Light, river: boolean) {
   }
   path('M0 364Q88 387 188 376L324 434L558 409L748 452L908 399L1119 392L1200 324V560H0Z',
     night ? '#292950' : day ? '#8f5952' : '#74394b')
+  // A hanging canyon. The first curtain breaks on a shelf, then the
+  // water fans out into a second fall above the bunkhouse.
+  const rim = night ? '#8d81aa' : '#ffd07c'
+  const white = night ? '#bddef3' : '#fffade'
+  const pool = night ? '#33588d' : '#168897'
+  const spray = night ? '#77b9d5' : '#8de5da'
+  path('M907 411L959 367L970 273L1023 248L1038 223L1040 110L1070 102L1079 82L1131 77L1166 92L1200 90V426Z', face)
+  path('M945 395L999 348L995 292L1051 254L1060 195L1064 121L1096 96L1142 81L1200 97V405Z', shade)
+  path('M1040 111L1062 99L1058 165L1052 138L1047 174Z M984 268L1043 243L1027 267L1006 266L988 302Z M1181 112L1200 105V127L1194 123L1184 199Z', rim)
+  path('M1100 94L1174 93L1160 122L1172 229L1154 238L1178 285L1169 335L1194 363L1200 376V404H981Z', ink)
+  const cascade = (x: number, y: number, w: number, h: number) => {
+    ctx.save()
+    ctx.translate(x, y)
+    ctx.scale(w / 100, h / 150)
+    ctx.fillStyle = gradient(ctx, 0, 150, white, pool)
+    ctx.fill(new Path2D('M0 0Q31 -5 100 0C84 42 91 102 101 150H-38Q-8 108 -10 52Q-10 12 0 0Z'))
+    path('M0 0Q35 -5 100 0L93 16L92 5L84 11L86 2L56 5Q37 12 36 62Q33 18 45 4L20 5Q9 14 8 58Q6 23 14 4Q-4 11 -6 60L-10 104Q-16 17 0 0Z', white)
+    path('M30 6Q21 35 19 93L15 69Q8 125 -9 150H55L39 128L31 85L23 123Z M76 4Q60 71 84 150H68L59 106L55 117Q49 14 76 4Z', spray)
+    path('M3 20Q4 101 -28 148H-11Q2 113 3 20Z M32 43Q22 103 13 134L23 127Z M51 18Q41 51 51 113Z M83 30Q71 73 93 142L89 116Z', white)
+    path('M-57 149L-11 141L91 144L121 154L88 159L17 156L-28 159Z', pool)
+    for (let i = 0; i < 39; i++) {
+      const u = random()
+      dot(-40 + u * 143, 145 - random() * 13, 4 + random() * 11, (i % 3 ? white : spray) + 'ad')
+      dot(-45 + random() * 152, 110 + 31 * random(), random() * 2.4, white)
+    }
+    path('M-55 149Q14 141 115 149L45 151L60 154L-31 153Z', white)
+    ctx.restore()
+  }
+  cascade(1089, 92, 85, 154)
+  path('M1000 263L1032 245L1179 245L1165 278L1097 279Z', face)
+  path('M1009 258L1043 244H1177L1139 260L1098 266Z', spray)
+  cascade(1027, 255, 111, 140)
+  path('M883 405Q1018 390 1200 398V423H964L895 416L1012 412Z', pool)
+  path('M916 405L1148 400L1091 406L1198 410L1055 412L1084 409Z', spray)
   path('M0 425L116 444L199 437L440 477L873 435L1087 471L1200 443V551H0Z', ink)
   ctx.fillStyle = gradient(ctx, 473, 815, night ? '#756283' : day ? '#f0ba70' : '#ef9960', night ? '#362d52' : day ? '#ce7446' : '#b75443')
   ctx.fillRect(0, 484, 1200, 316)
@@ -108,7 +142,8 @@ export function range(time: Light, river: boolean) {
   ctx.fillStyle = night ? '#ffdd7b' : ink
   for (const x of [955, 993]) ctx.fillRect(x, 443, 19, 18)
   ctx.save()
-  ctx.translate(1086, 343)
+  ctx.translate(1119, 378)
+  ctx.scale(.78, .78)
   ctx.strokeStyle = ink
   ctx.lineWidth = 5
   ctx.stroke(new Path2D('M-22 153L0 0L23 153M-16 122L12 76H-12L16 122Z'))
@@ -122,7 +157,7 @@ export function range(time: Light, river: boolean) {
   for (const y of [470, 497]) ctx.fillRect(0, y, 1200, 7)
   cactus(ctx, 69, 549, 1.43, ink)
   cactus(ctx, 139, 523, .53, ink)
-  cactus(ctx, 1160, 540, 1.1, ink)
+  cactus(ctx, 1180, 540, .76, ink)
   for (let i = 0; i < 470; i++) {
     ctx.fillStyle = i % 4 ? '#501e3838' : '#fff4b052'
     ctx.fillRect(random() * 1200, 516 + random() * 286, random() * 8, random() * 4)

@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { fieldHorses } from '../build/horse/field.mjs'
 import { test } from 'node:test'
 import { build } from 'esbuild'
 import { poses, stride, walk } from '../build/horse/poses.mjs'
@@ -10,11 +12,17 @@ const { outputFiles } = await build({
     resolveDir: process.cwd(),
     contents: `
       export * from './src/ui/ranch/herd'
+      export * from './src/ui/ranch/paddock'
+      export * from './src/sim/placed-horses'
+      export * from './src/gpu/horse-sites'
+      export * from './src/gpu/horse-herd'
+      export { validateSettings } from './src/sim/config'
       export * from './src/ui/study/measure'
       export { default as studies } from './src/ui/ranch/guides.json'
       export { findApps, familyOf } from './src/ui/app-directory'
     `,
   },
+  loader: { '.bin': 'binary', '.wgsl': 'text', '.webp': 'empty' },
   bundle: true, write: false, platform: 'node', format: 'esm', target: 'es2022',
 })
 const m = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
@@ -83,4 +91,85 @@ test('the rig produces a shaded frame, a blinking eye and a separate muzzle with
       assert.notDeepEqual(render(closed, 144, 96).rgba, rgba)
     }
   }
+})
+
+const bay = { coat: 'Bay', stance: 'Standing', x: 3, z: 2, heading: 90 }
+
+test('the scene saves centimetres, turn, coat, pose and stable slot, and rejects malformed herds', () => {
+  const horse = { ...bay, x: -3.217, heading: -90, stance: 'Grazing', coat: 'Palomino' }
+  const text = m.writeHorses([null, horse, null])
+  assert.deepEqual(m.readHorses(text)[1], { ...horse, x: -3.22, heading: 270 })
+  assert.equal(m.writeHorses(m.readHorses(text)), text)
+  assert.equal(m.writeHorses(m.readHorses('')), '')
+  for (const value of [null, '1', '1AAAAAA', text + 'A', '1!!!!!!!!!!!!', text.slice(0, -1) + '_']) {
+    assert.throws(() => m.readHorses(value))
+  }
+  assert.throws(() => m.writeHorses(Array(7).fill(bay)))
+})
+
+test('standing and grazing meshes match the authored rig, have valid indices and face the saved direction', async () => {
+  assert.deepEqual(fieldHorses(), readFileSync('src/materials/horses.bin'))
+  await m.loadHorses()
+  const land = { ground: () => 0 }
+  for (const stance of m.stances) {
+    const horse = { ...bay, stance, slot: 0, x: 0, y: 0, z: 0 }
+    const { vertices, indices } = m.horseMesh([horse], land)
+    assert.ok(vertices.length > 8000 && vertices.every(Number.isFinite))
+    assert.ok(indices.length > 3000 && indices.length % 3 === 0 && indices.every(i => i < vertices.length / 8))
+    const turned = m.horseMesh([{ ...horse, heading: 0 }], land).vertices
+    for (let at = 0; at < vertices.length; at += 8) {
+      assert.ok(Math.abs(vertices[at] - turned[at + 2]) < 1e-5)
+      assert.ok(Math.abs(vertices[at + 2] + turned[at]) < 1e-5)
+    }
+  }
+})
+
+test('a dry bank supports six horses with stable spacing and rejects hazards and steep slopes', () => {
+  const land = { ground: () => .1, water: 0, splash: { left: -1, right: 1, front: -1 }, clear: () => true }
+  const stand = (where, others = [], changes = {}) => m.standHorse({ ...land, ...changes }, where, 0, others, 0)
+  assert.ok(stand(bay))
+  assert.equal(stand(bay, [bay]), undefined)
+  assert.equal(stand({ ...bay, x: 0, z: -2 }), undefined)
+  assert.equal(stand(bay, [], { ground: () => -.1 }), undefined)
+  assert.equal(stand(bay, [], { clear: () => false }), undefined)
+  assert.equal(stand(bay, [], { ground: x => x / 2 }), undefined)
+  const six = m.writeHorses(Array.from({length: 6}, (_,i) => ({ ...bay, x: -5 + i * 2 })))
+  assert.equal(m.horsesOn(land, six).length, 6)
+})
+
+test('in-app marks, drag, turn, remove and the renderer agree on a saved scene', async () => {
+  const { m: sim, setup } = await import('./gpu-commands.mjs')
+  const s = sim.preset(sim.presets.findIndex(p => p.name === 'Golden Hour'))
+  const terrain = sim.landscapes.read(s).terrain
+  const pen = horses => m.paddockOf({ ...s, horses }, terrain)
+  const empty = pen('')
+  assert.ok(empty.offer.sites.length >= 2)
+  const added = empty.add(bay, empty.offer)
+  const first = pen(added.text)
+  assert.equal(first.offer, empty.offer)
+  assert.equal(first.count, 1)
+  const next = first.free(added.slot, first.offer)[0]
+  const held = first.hold(added.slot, first.offer)
+  const moved = pen(held.to(next).text)
+  assert.ok(Math.hypot(moved.all[0].x - next.x, moved.all[0].z - next.z) < .65)
+  assert.equal(moved.remove(added.slot), '')
+  const turned = held.face(held.heading + 5.625) ?? held.face(held.heading - 5.625)
+  assert.notEqual(pen(turned).heading(added.slot), held.heading)
+  const two = first.add({ ...bay, coat: 'Grey' }, first.offer)
+  assert.equal(pen(two.text).count, 2)
+  assert.equal(pen(two.text).remove(two.slot), added.text)
+  const scene = m.validateSettings({ ...s, horses: two.text, shadows: true })
+  assert.deepEqual(m.horsesOn(m.pasture(scene, terrain), scene.horses), pen(two.text).all)
+  const { renderer, device, output, rig, sim: world } = setup(scene)
+  const frame = horses => {
+    device.log.draws.length = 0
+    renderer.render(output, rig, world, { ...scene, horses }, 0)
+    return device.log.draws.filter(([vs]) => vs === 'horseVS' || vs === 'horseSun')
+  }
+  const draws = frame(two.text)
+  assert.ok(draws.some(([vs]) => vs === 'horseSun'))
+  assert.ok(draws.some(([,fs]) => fs === 'horseFS'))
+  assert.ok(draws.every(([, , count]) => count > 0 && count === draws[0][2]))
+  assert.deepEqual(frame(''), [])
+  renderer.destroy()
 })

@@ -1,6 +1,9 @@
 import { html, LitElement, nothing } from 'lit'
 import { appTitles } from '../app-titles'
 import { exportName } from '../brand'
+import type { Settings } from '../sim/settings'
+import type { Terrain } from '../sim/terrain'
+import './ranch/horse-yard'
 import { icon } from './icons'
 import './maker-mark'
 import './study/arc-inspector'
@@ -24,6 +27,7 @@ const stable = herd.map(([horse, title], i) => ({
     ${motion[i] ? icon('play') : nothing}`,
 }))
 const marks = {
+  shoe: 'M4 4H9L8 12Q8 17 12 17T16 12L15 4H20L21 12Q21 22 12 22T3 12Z',
   arc: 'M3 19Q3 5 20 4M3 19L20 4M3 19H21M13 19Q13 15 10 13',
   mail: 'M2 5H22V19H2ZM2 6L12 14L22 6',
   Day: 'M12 7a5 5 0 1 0 0 10a5 5 0 1 0 0-10M12 2V4M12 20V22M2 12H4M20 12H22M5 5L6.4 6.4M17.6 17.6L19 19M5 19L6.4 17.6M17.6 6.4L19 5',
@@ -35,9 +39,15 @@ const mark = (id: keyof typeof marks) => html`<svg viewBox="0 0 24 24" aria-hidd
 export class HeyDudeStudio extends LitElement {
   static override styles = styles
   static override properties = {
+    settings: { attribute: false }, readTerrain: { attribute: false }, readLand: { attribute: false },
+    placing: { state: true },
     preview: { type: Boolean }, index: { state: true }, time: { state: true },
     measuring: { state: true }, guide: { state: true }, cell: { state: true }, problem: { state: true },
   }
+  declare settings?: Settings
+  declare readTerrain?: () => Terrain | undefined
+  declare readLand?: () => Terrain | undefined
+  declare private placing: boolean
   declare preview?: boolean
   declare private index: number
   declare private time: Light
@@ -54,6 +64,7 @@ export class HeyDudeStudio extends LitElement {
 
   constructor() {
     super()
+    this.placing = false
     this.index = 1
     this.time = 'Sunset'
     this.measuring = false
@@ -134,9 +145,13 @@ export class HeyDudeStudio extends LitElement {
     return html`<article aria-label=${appTitles.heydude} ?inert=${this.preview}>
       <header>
         <canvas width="1148" height="244" id="sign" aria-label=${appTitles.heydude}></canvas>
+        <button class="map" @click=${() => { this.player?.pause(); this.cell = undefined; this.placing = !this.placing }}>
+          ${mark('shoe')}${this.placing ? 'Back to ranch' : 'Place horses'}
+        </button>
         <div class="maker"><maker-mark></maker-mark><b>Guest Ranch</b></div>
       </header>
-      <main>
+      ${this.placing ? html`<horse-yard .settings=${this.settings} .readTerrain=${this.readTerrain}
+        .readLand=${this.readLand}></horse-yard>` : html`<main>
         <section aria-label="Ranch view">
           <div class="print">
             <study-frame .draw=${ready ? (ctx: CanvasRenderingContext2D) => this.draw(ctx) : undefined}
@@ -164,7 +179,7 @@ export class HeyDudeStudio extends LitElement {
             @click=${() => { this.time = t; this.landscape = undefined }}>${mark(t)}${t}</button>`)}
         </div>
         <button class="post" ?disabled=${!ready} @click=${this.save}>${mark('mail')}Save postcard</button>
-      </footer>
+      </footer>`}
     </article>`
   }
 }

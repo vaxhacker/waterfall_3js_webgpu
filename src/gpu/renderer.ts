@@ -1835,6 +1835,7 @@ export class Renderer {
     const count = this.counts[s.foliage ? (s.hemp > 0 ? 2 : 1) : 0]
     const density = Math.fround(s.hemp / 100)
     const visibleScenery = {
+      horses: world.objects.horses,
       grove: world.objects.grove,
       poppies: world.objects.poppies,
       vines: environment.vines,

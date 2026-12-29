@@ -9,6 +9,17 @@ Open **Apps → Scene → Hey Dude!** or search for **horses**. In folder view, 
 - Try **Measure** on 04 and choose **Cheek**. On 11 switch between **Upper lid** and **Lower lid**. On 13 try **Outer toe**. The ruler zooms with the model. Each guide uses the full-resolution still, so opening it during playback returns to the measured pose.
 - Pick **Day**, **Sunset** or **Night**. **Save postcard** exports the current view, including any active guide, as a 1280 × 1000 PNG.
 
+## Place horses
+
+Choose **Place horses** in the header. All placement happens in this window. Tap a horseshoe on the map to place the first horse. **Add horse** chooses another free spot. The map favours dry ground visible from the opening camera and checks clearance for feet, trees, fire and deer paths.
+
+- Tap a horse to select it. Drag it to adjust its footing, tap a horseshoe to move it or drag the gold arrow to turn. The arrow keys nudge the selection. Hold Shift to jump between marks. Delete removes the selected horse.
+- Choose from five coat colours and two poses. A grazing horse needs room for its muzzle. Up to six horses are saved with the scene. A change of terrain can leave fewer usable places.
+- **View herd** shows the same meshes and headings together on level ground at the ranch. **Show map** returns to editing. **Back to ranch** returns to the numbered studies. Walking, drinking and blinking are study clips.
+
+![Two horses on the in-app map](map.jpg)
+![The herd on the ranch](herd.jpg)
+
 ## Reading the measurements
 
 A, B and C are points in the picture. The gold points mark the selected landmarks. The turquoise line is the circle segment from A through B to C. The angle is at B, AC is the straight chord and R is the radius. Each length is a percentage of the original frame width. One small tick is 1%. These are measurements of the projection. A change in camera angle can change the readings on the same horse.
@@ -17,12 +28,13 @@ A, B and C are points in the picture. The gold points mark the selected landmark
 
 ## Reprinting the horses
 
-The app composites the horses onto a drawn landscape. It uses two transparent WebP sheets so that opening an editor never has to build a mesh or run a second 3D renderer. The hosted edition requests motion on first use. The offline edition includes both sheets.
+The numbered studies use two transparent WebP sheets over a drawn landscape with a two-tier waterfall. The map and the simulator share the placement solver. The herd preview and the renderer use one compact pair of meshes from the standing and grazing studies. The hosted edition requests motion on first use. The offline edition includes both sheets.
 
 The optional authoring tools in `build/horse` run with Node and ImageMagick's `convert`. From the project root, run
 
 ```sh
 node build/horse/print.mjs
+node build/horse/field.mjs
 node --test tests/heydude.test.mjs
 ```
 

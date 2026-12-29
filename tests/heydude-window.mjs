@@ -19,4 +19,18 @@ export async function checkRanch(panel) {
   await panel.getByRole('button', { name: 'Drink', exact: true }).waitFor()
   await views.first().press('End')
   assert.equal(await views.last().getAttribute('aria-checked'), 'true')
+  // The map comes and goes inside the same instrument. Opening it makes
+  // no edit and leaves the numbered study exactly where it was.
+  const text = () => panel.evaluate(el => el.settings?.horses)
+  const before = await text()
+  await panel.getByRole('button', { name: 'Place horses' }).click()
+  await panel.locator('horse-yard').waitFor()
+  if (await panel.evaluate(el => !!el.readLand?.())) {
+    await panel.locator('horse-map canvas').first().waitFor()
+    await panel.getByRole('button', { name: 'Add horse' }).waitFor()
+  }
+  await panel.getByRole('button', { name: 'Back to ranch' }).click()
+  assert.equal(await panel.locator('horse-map').count(), 0)
+  assert.equal(await text(), before)
+  assert.equal(await views.last().getAttribute('aria-checked'), 'true')
 }

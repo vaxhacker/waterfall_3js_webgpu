@@ -150,6 +150,7 @@ function warmPlantsAndAnimals(s: Settings, view: SceneView, { shaped, edit, root
     if (s.poppies > 0) p.warm('poppyShadow')
     if (palmGrove(s)) p.warm('groveShadow')
     if (s.foliage && (hasBranches(s) || hasVines(s))) p.warm('vineShadow')
+    if (s.horses) p.warm('horseShadow')
     if (s.deer) for (const key of ['deerShadow', 'deerHeadShadow'] as const) p.warm(key)
   }
   if (s.poppies > 0) p.warm('poppies', shaped)
@@ -162,6 +163,7 @@ function warmPlantsAndAnimals(s: Settings, view: SceneView, { shaped, edit, root
     for (const plant of coatPlants(s))
       for (const support of coatSupports(s)) p.warm(`${plant}${support}`, shaped)
   }
+  if (s.horses) p.warm('horses', shaped)
   if (s.deer)
     for (const key of ['deer', 'deerHead', 'deerHair', 'deerFur', 'deerGround'] as const) p.warm(key, shaped)
   if (redwoodsGrow(s) && !p.lookingAhead) {

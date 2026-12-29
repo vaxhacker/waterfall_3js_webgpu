@@ -76,8 +76,9 @@ export const sceneApps = [
     group: 'World',
     element: 'heydude-studio',
     opaque: true,
-    keys: [],
-    needs: ['preview'],
+    keys: ['horses'],
+    needs: ['preview', 'readTerrain', 'readLand'],
+    active: (s) => (s.horses ? 'Horses' : ''),
   }),
   defineApp({
     id: 'tinsel',

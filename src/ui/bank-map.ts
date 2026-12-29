@@ -100,7 +100,7 @@ export abstract class BankMap<Thing extends Standing> extends LitElement {
   /** What stands on the land, all of them in one picture. */
   protected abstract picture(): TemplateResult
   /** What a finger presses, over the picture. */
-  protected abstract mark(heading: number): TemplateResult | ''
+  protected abstract mark(heading: number, thing: Thing): TemplateResult | ''
   protected abstract handle(heading: number): TemplateResult
   /** The mark of a free place. */
   protected abstract spot(site: Site): TemplateResult
@@ -358,7 +358,7 @@ export abstract class BankMap<Thing extends Standing> extends LitElement {
         style="left:${x.toFixed(1)}px;top:${y.toFixed(1)}px;--body:${body.toFixed(1)}px;--reach:${reach.toFixed(1)}px"
         aria-label=${`${name}, ${label}, ${whereabouts(thing, this.placing?.water)}`} aria-description="Arrow keys move it, with Shift to the next place. Delete removes it."
         @pointerdown=${this.grab} @pointermove=${this.drag.move} @pointerup=${this.drag.end} @pointercancel=${this.drag.cancel} @lostpointercapture=${this.drag.cancel}
-        @keydown=${inputDispatcher.focused(this.keys)} @click=${() => { this.ring.slot = slot }}>${this.mark(heading)}</button>
+        @keydown=${inputDispatcher.focused(this.keys)} @click=${() => { this.ring.slot = slot }}>${this.mark(heading, thing)}</button>
       ${chosen ? html`<drag-target class="turn" .gesture=${this.drag} @lostpointercapture=${this.drag.cancel}
           style=${at(turn)} label=${`Direction of the ${name.toLowerCase()}`} .value=${Math.round(heading)} .max=${360}
           text=${facing} hint="Drag to turn it." @pull-start=${() => { this.take(slot, true); this.grip = turn }} @pull=${({ detail }: CustomEvent<Pull>) => this.pull(detail, this.grip)}

@@ -43,16 +43,7 @@ header::before {
     repeating-linear-gradient(90deg, #bb4028 0 8px, #16383b 8px 16px, #ffb138 16px 24px, #157271 24px 32px);
   z-index: -1;
 }
-header::after {
-  content: '✦    ✧    ✦';
-  color: #ffd369;
-  font: bold 26px Georgia, serif;
-  letter-spacing: 5px;
-  position: absolute;
-  left: 52%;
-  transform: rotate(-9deg);
-  z-index: -1;
-}
+.map { background: var(--sun); min-height: 42px; white-space: nowrap; }
 #sign { width: min(390px, 48%); height: auto; transform: rotate(-1.5deg); }
 .maker { display: grid; justify-items: center; gap: 3px; color: #fff0c5; }
 maker-mark {
@@ -170,11 +161,12 @@ footer button[aria-pressed="true"] { color: var(--ink); background: var(--sun); 
   main { grid-template-columns: minmax(0, 1fr); padding: 10px; gap: 11px; }
   h3 { font-size: 19px; margin: 0 0 7px; }
   header { min-height: 68px; }
-  header::after { font-size: 18px; letter-spacing: 0; }
+  .map { font-size: 12px; padding-inline: 6px; }
+  header { flex-wrap: wrap; }
   #sign { width: 52%; }
 }
 @container ranch (width < 530px) {
-  header::after { display: none; }
+  .map { order: 1; width: 100%; min-height: 34px; margin: -6px 0 9px; }
   .caption { gap: 6px; }
   .caption span { font-size: 12px; }
   .caption div { flex-direction: column; }

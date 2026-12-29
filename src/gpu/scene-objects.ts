@@ -11,6 +11,7 @@ import type { Settings } from '../sim/settings'
 import type { Terrain } from '../sim/terrain'
 import { BranchDraw } from './branch-draw'
 import { ChristmasTrees } from './christmas/trees'
+import { HorseHerd } from './horse-herd'
 import { DeerHerd } from './deer-herd'
 import { IceConeDraw } from './ice-cone'
 import { IceFrontDraw } from './ice-front'
@@ -64,6 +65,7 @@ export class SceneObjects {
   poppies?: PoppyBed
   grove?: PalmGrove
   moss?: MossCoat
+  horses?: HorseHerd
   deer?: DeerHerd
   redwoods?: RedwoodGrove
   christmas?: ChristmasTrees
@@ -79,6 +81,7 @@ export class SceneObjects {
     return !!(
       this.treeRoots?.growing ||
       this.moss?.growing ||
+      this.horses?.building ||
       this.deer?.building ||
       this.redwoods?.growing ||
       (this.christmas?.any && this.christmas.growing)
@@ -203,6 +206,18 @@ export class SceneObjects {
     return { coated, strands, waits }
   }
 
+  private ranch(frame: GrowthFrame) {
+    const { s, shows } = frame
+    if (s.horses) {
+      this.horses ??= new HorseHerd(this.device)
+      this.horses.gather(s, frame.ground)
+    } else if (this.horses) {
+      this.horses.destroy()
+      delete this.horses
+    }
+    return shows('horses', !!this.horses?.any, String(s.shadows)) ? this.horses : undefined
+  }
+
   private herd(frame: GrowthFrame) {
     const { device, p } = this
     const { s, sim, wait, shows } = frame
@@ -275,6 +290,7 @@ export class SceneObjects {
       ...this.ice(frame),
       ...this.plant(frame),
       ...this.coat(cmd, frame),
+      horses: this.ranch(frame),
       deer: this.herd(frame),
       ...this.groveFor(frame),
       christmas: this.firs(frame),
@@ -303,6 +319,7 @@ export class SceneObjects {
     this.branches?.destroy()
     this.grove?.destroy()
     this.moss?.destroy()
+    this.horses?.destroy()
     this.deer?.destroy()
     this.redwoods?.destroy()
     this.christmas?.destroy()

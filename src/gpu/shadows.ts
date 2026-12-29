@@ -70,6 +70,7 @@ function casterKey(frame: ShadowFrame) {
     poppies,
     grove,
     iceCone,
+    horses,
     deer,
     redwoods,
     shaded,
@@ -124,6 +125,7 @@ function casterKey(frame: ShadowFrame) {
     poppies?.revision,
     s.palmShade > 0 ? grove?.revision : undefined,
     iceCone?.revision,
+    horses?.revision,
     deer?.revision,
     redwoods && [redwoods.revision, s.redwoodFlare, s.redwoodBark, shaded].join(),
     christmas?.revision,
@@ -308,6 +310,7 @@ export class ShadowPass {
       grove,
       vines,
       iceCone,
+      horses,
       deer,
       wait,
       redwoods,
@@ -340,6 +343,10 @@ export class ShadowPass {
         () => p.iceGroundShadow,
         () => p.iceShellShadow,
       )
+    }
+    if (horses) {
+      pass.setBindGroup(0, this.plantSun)
+      horses.draw(pass, p.horseShadow)
     }
     if (deer) {
       pass.setBindGroup(0, this.plantSun)

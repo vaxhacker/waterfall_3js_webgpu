@@ -18,6 +18,7 @@ import { lipDesignSettings } from './lip-plan'
 import { lipSettings } from './lip-rapids'
 import { mossSettings, placementSettings } from './moss'
 import { palmSettings } from './palms'
+import { horseSettings } from './placed-horses'
 import { deerSettings } from './placed-deer'
 import { patchSettings } from './placed-patches'
 import { rockSettings } from './placed-rocks'
@@ -71,6 +72,7 @@ export const settingGroups = [
   debrisSettings,
   octopusSettings,
   gorgeSettings,
+  horseSettings,
 ] as const
 
 type Groups = typeof settingGroups

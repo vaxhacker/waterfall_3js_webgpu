@@ -320,6 +320,13 @@ export function scenePasses(device: GPUDevice, format: GPUTextureFormat, plain: 
         blend: 'over',
         extra: strandFrame,
       }),
+    horses: () => descriptor(shaders.horses(), 'horseVS', 'horseFS', { buffers: [geo], depth: 'write' }),
+    horseShadow: () => ({
+      ...shadowDescriptor(false),
+      label: 'Horse sun shadow',
+      layout: layout(sunFrame),
+      vertex: { module: shaders.horses().module('horseSun'), entryPoint: 'horseSun', buffers: [geo] },
+    }),
     deer: () =>
       descriptor(shaders.deer(), 'deerVS', 'deerFS', {
         buffers: [deerLayout],
