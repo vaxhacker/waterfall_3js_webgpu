@@ -82,40 +82,34 @@ Use **A–D** under any of the 16 dials to assign the studio’s shared LFOs. **
 
 ## Video Router
 
-Open **Apps → Video → Video Router**. The six buttons show the same scene at different stages. **Preview** on the left is the picture you’ve picked. **On air** on the right is what the main screen shows.
+Open **Video Router** in the Video section of Apps. **Picture** shows the main screen. **Original** shows the camera before film and video effects. **With effects** brings the current look back. Switching between them keeps your settings.
 
-1. Tap **Camera**. With the manual fade at 0%, you can try any picture without changing what’s on air.
-2. Tap **Cut now** to swap the two pictures immediately. For a gradual change, tap **Fade**. A full fade takes two beats at the music tempo. You can pause it and resume from the same mix.
-3. For a double exposure, drag **Manual fade** partway. Changing Preview now changes the live mix. Drag to the far end to swap pictures. Follow the arrow back for the next fade.
+![Video Router with Delay on and the recording following the screen](architecture/video-router/after-700.png)
 
-![VR-85 with Camera in Preview and the Mirror pool sample on air](architecture/video-router/after-700.png)
+The five switches control Glitch & Bash, VideoRack, VIDEODUB, PHiLTER and Video Effects. Each slider adjusts the effect beside it. Turning on an effect while watching **Original** also switches the screen to **With effects**. On a fresh scene the two pictures can look alike until you add an effect.
 
-### When two pictures look alike
+**Recording source** starts at **Same as screen**. Choose **Original** to keep a clean recording while you play with effects on screen. The choice also applies to Instant replay. Recording still starts in the recorder.
 
-Stages with their effects switched off pass the earlier picture through. Open **Effects & delay** and tap **Off** beside an effect to turn it on. The sliders change the live scene. To try a pronounced difference, put **Camera** on air, select **Mirror pool** in VIDEODUB, then preview **Delay**. Tap **Fade** when you like what you see.
+### Mix
 
-| Button | What you see |
-| --- | --- |
-| Camera | The camera before film and video effects |
-| Glitch | Graded picture after Glitch & Bash |
-| Analog | Video rack and RIFT |
-| Delay | Live picture mixed with VIDEODUB tape |
-| Filter | PHiLTER output |
-| Final FX | Video Effects output |
+![Mix with separate screen and preview sources](architecture/video-router/matrix.png)
 
-**Bypass** skips all five effects together. **Restore** brings the settings back. Switching effects off can clear their frame memories.
+**Screen** shows the live result. **Preview** shows the picture you can bring in. At 0% preview, changing the preview source leaves the main screen alone. **Cut** swaps the pictures instantly. **Fade** makes the change over two beats at the studio tempo. You can pause and resume a fade.
 
-### Routing & recording
+Leave the fader partway across for a double exposure. Both sources are live in the blend. At the far end they trade roles, so moving the fader back brings the first picture back.
 
-Choose **Camera** in **Recorder** to record the camera while switching effects on the main screen. Choose **On air** to record the performance again. This also selects the input for Instant replay. The six buttons below these menus switch the live picture immediately.
+The source menus also let you take the picture after Glitch, Analog, Delay or Filter. A stage with its effects off passes the earlier picture through.
 
-**Delay tape** starts on **Analog**. A change affects the next recording and leaves earlier pictures on the tape. Delay, Filter and Final FX return their picture on a later frame. **Final FX** normally takes **Filter** as input. Set it to **Final FX** to feed back the previous processed frame. Select **Filter** again to end the loop. Rewinding or resizing resets the frame memories.
+- **Delay input** starts at **After analog**. Changes affect new recordings on the delay tape. Delay, Filter and With effects feed back an earlier frame.
+- **Hold** freezes the tape, **Reverse** plays it backward and **Sync** follows the studio tempo.
+- **Effects input** starts at **After filter**. Choose **With effects** to feed back the previous processed frame. Choose **After filter** again to end the loop.
+- **Bypass** skips all five effects together. Their settings stay in place. Switching effects off, rewinding or resizing can clear frame memories.
 
-### Saved setups
+### Setups and Remote
 
-Press **Store**, then a number to save a setup. A lit number recalls its setup. Storing on a lit number replaces it. Press **Store** again or close this section to cancel. Saving keeps a fade or remote recall running. Each scene holds eight setups, including effect settings and tape controls. Modulation assignments and recorded images stay out of the snapshots.
+**Setups** holds eight snapshots per scene. Select **Store** and a slot to save the current picture, effect settings, routing and tape controls. Occupied slots say **Replace** while storing. **Cancel** or switching tabs leaves the slots alone. Saving keeps any fade or remote recall running. Select a saved slot to recall it. Modulation assignments and recorded images stay out of the snapshots.
 
-Open **Remote control** to map **Video memory** to an LFO or Sens0R. In **PX24**, choose the same control, set the lane range to 1–2 and glide to zero, then alternate low and high steps. The two setups take turns on the beat. Zero and empty slots play the underlying settings. Turn off the lane to go back to manual switching.
+In **Remote**, map **Video memory** to an LFO or Sens0R. In **PX24**, choose the same control, set the lane range to 1–2 and glide to zero, then alternate low and high steps. The two setups take turns on the beat. Zero and empty slots play the underlying settings. Turn off the lane to go back to manual switching.
 
 ## VIDEODUB
 

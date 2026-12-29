@@ -1,9 +1,10 @@
 import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import { html, nothing } from 'lit'
 import type { VideoFeed } from '@waterfallsim/studio/graphics/video-monitor'
+import { router, switcher } from '@waterfallsim/studio/scene/picture-devices'
 import { memoryNumbers, readBank } from '@waterfallsim/studio/scene/router-bank'
 import { controls, type Settings } from '@waterfallsim/studio/scene/settings'
-import { inCircuit, memoryKeys, onPanel, patchStrip, recallSetup, routeKeys, sources, storeSetup, strips, takePreview, tapeCodes, tapeStage, type Strip } from '@waterfallsim/studio/scene/video-router'
+import { inCircuit, memoryKeys, onPanel, patchStrip, recallSetup, routeKeys, storeSetup, strips, takePreview, tapeCodes, tapeStage, type Strip } from '@waterfallsim/studio/scene/video-router'
 import { DialGesture } from '@waterfallsim/studio/ui/dial-gesture'
 import { InstrumentPanel } from '@waterfallsim/studio/ui/instrument-panel'
 import { videoPreview } from '@waterfallsim/studio/ui/video-preview'
@@ -13,21 +14,14 @@ import styles from './styles/video-router.css'
 const faders = {
   Bash: 'glitch', Rack: 'rackMix', Dub: 'dubMix', Filter: 'filterMix', FX: 'vtFeedback',
 } as const
-const stageNames = { Camera: 'Camera', Bash: 'Glitch', Rack: 'Analog', Dub: 'Delay', Filter: 'Filter', FX: 'Final FX' }
-const levels = { Bash: 'Damage', Rack: 'Rack mix', Dub: 'Tape mix', Filter: 'Strength', FX: 'Feedback' }
-const pictures = sources.map(source => stageNames[source])
-const hints = [
-  'Camera shows the scene before film and video effects.',
-  'Glitch shows the graded picture after Glitch & Bash.',
-  'Analog includes the video rack and RIFT.',
-  'Delay includes the recorded images from VIDEODUB.',
-  'Filter shows the picture after PHiLTER.',
-  'Final FX shows the output of Video Effects.',
-]
-const inputs = [
-  ['Delay tape', 'routerSource'], ['Final FX', 'routerEffects'], ['Recorder', 'routerRecord'],
-] as const
-type Destination = typeof inputs[number][1] | 'routerProgram' | 'routerPreview'
+const help = { ...router.advice, ...switcher.advice }
+const pages = ['Picture', 'Mix', 'Setups', 'Remote'] as const
+type Page = typeof pages[number]
+type Destination = 'routerProgram' | 'routerPreview' | 'routerSource' | 'routerEffects' | 'routerRecord'
+const effectNames = { Bash: 'Glitch', Rack: 'Analog', Dub: 'Delay', Filter: 'Filter', FX: 'Feedback' }
+const pictures = ['Original', 'After glitch', 'After analog', 'After delay', 'After filter', 'With effects', 'Same as screen']
+const stages = [0, 1, 2, 3, 4, 5]
+const recording = [6, 0, 5, 1, 2, 3, 4]
 
 // Live frames can arrive at the scene rate. A change to the waterfall or
 // audio meters alone needs no DOM work on this desk.
@@ -49,32 +43,67 @@ class VideoRouter extends InstrumentPanel {
     videoPreview(this, '[data-program-bus]')
   }
 
+  private page: Page = 'Picture'
+
+  private show(page: Page) {
+    if (this.page === page) return
+    this.page = page
+    this.writing = false
+    this.requestUpdate()
+  }
+
+  openSetting(field: string) {
+    this.show(field === 'routerBank' ? 'Setups' : field === 'routerRecord' ? 'Picture' : 'Remote')
+  }
+
+  private tabs() {
+    return html`<nav aria-label="Video Router">
+      ${pages.map(page => html`<button type="button" aria-pressed=${this.page===page}
+        @click=${() => this.show(page)}>${page}</button>`)}
+    </nav>`
+  }
+
   private key(name: string, lit: boolean, action: () => void, hint: string, field?: string, tone = 'amber') {
     return html`<button type="button" class="key ${tone}" data-setting=${field ?? nothing} aria-pressed=${lit}
-      aria-label=${name} aria-description=${hint} title=${hint} @click=${action}><span class="cap"><i></i>${name}</span></button>`
+      aria-label=${name} aria-description=${hint} title=${hint} @click=${action}>
+      <span class="cap"><i></i>${name}</span>
+    </button>`
+  }
+
+  // The two picture keys are direct cuts. Keep the recorder independent and
+  // leave the previous picture available for a fade back.
+  private screen(s: Settings, index: number): Partial<Settings> {
+    this.stopAuto()
+    this.reversed = false
+    return {
+      routerProgram: index, routerLever: 0, routerBypass: 0,
+      ...(Math.round(s.routerProgram) !== index && { routerPreview: Math.round(s.routerProgram) }),
+    }
   }
 
   private channel(strip: Strip, index: number, base: Settings, s: Settings) {
     const key = faders[strip], hand = this.hands[index]!
     const [name, min, max, step] = controls[key]
-    const on = inCircuit(s, strip), connected = on && s.routerBypass < .5
+    const on = inCircuit(s, strip)
     const value = hand.value ?? base[key]
     const percent = (level: number) => Math.round(level * (max === 1 ? 100 : 1))
-    const level = percent(s[key])
     const field = strip === 'Dub' ? 'routerMute' : strip === 'FX' ? 'routerFxMute' : undefined
-    return html`<section class="strip" aria-label=${stageNames[strip]} ?data-on=${connected}>
-      <h3>${stageNames[strip]}<small>${levels[strip]}</small></h3>
+    // A new effect on the original picture should be visible immediately.
+    // Never interrupt a live blend or switch the independent recorder.
+    const audition = () => !s.routerLever && !this.animation && (s.routerProgram === 0 || s.routerBypass >= .5)
+      ? this.screen(s,5) : {}
+    return html`<section class="strip" aria-label=${effectNames[strip]} ?data-on=${on && s.routerBypass < .5}>
+      ${this.key(effectNames[strip], on, () => this.tune({ ...(!on && audition()), ...patchStrip(base,strip,!on) }),
+        name, field, 'mint')}
       <input type="range" aria-label=${name} min=${min} max=${max} step=${step}
           .value=${String(value)} aria-valuetext=${percent(value)+'%'} title=${name}
           @pointerdown=${(e:PointerEvent) => hand.press(e,value)} @keydown=${inputDispatcher.focused((e: KeyboardEvent) => hand.key(e, value))}
           @input=${(e:Event) => {
             const next = (e.currentTarget as HTMLInputElement).valueAsNumber
             hand.move(next)
-            this.tune({ ...(next > 0 && !inCircuit(base,strip) ? patchStrip(base,strip,true) : {}), [key]: next })
+            this.tune({ ...(next > 0 && audition()), ...(next > 0 && !inCircuit(base,strip) ? patchStrip(base,strip,true) : {}), [key]: next })
           }}/>
-      <output>${level}%</output>
-      ${this.key(on ? 'On' : 'Off', on, () => this.tune(patchStrip(base,strip,!on)),
-        'Turn '+stageNames[strip]+(on ? ' off' : ' on'), field, 'mint')}
+      <output>${percent(s[key])}%</output>
     </section>`
   }
 
@@ -98,6 +127,7 @@ class VideoRouter extends InstrumentPanel {
     if (changes.has('scene') && this.hasUpdated) {
       this.stopAuto()
       this.writing = this.reversed = false
+      this.page = 'Picture'
       this.status = ''
     }
   }
@@ -150,56 +180,65 @@ class VideoRouter extends InstrumentPanel {
     if (this.animation && ('routerLever' in detail || 'routerProgram' in detail ||
         'routerPreview' in detail || 'routerRecall' in detail)) this.stopAuto()
   }
-  private busRow(s: Settings, program: boolean) {
-    const key = program ? 'routerProgram' : 'routerPreview'
-    const name = program ? 'Put on air' : 'Preview'
-    return html`<div class="source-row" aria-label=${name} role="group">
-      ${pictures.map((source, i) => html`<button type="button" class="key ${program ? 'red' : 'mint'}"
-        ?disabled=${program && s.routerBypass >= .5}
-        aria-label=${name+' '+source} aria-pressed=${Math.round(s[key])===i}
-        aria-description=${program ? 'Switch immediately to '+source : hints[i]}
-        @click=${() => this.routeTo(key, i)}><span class="cap"><i></i>${source}</span></button>`)}
+  private source(s: Settings, key: Destination, name: string) {
+    const selected = key === 'routerSource' ? tapeStage(s) : Math.round(s[key])
+    const list = key === 'routerRecord' ? recording : stages
+    return html`<label class="source">
+      <span>${name}</span>
+      <select aria-label=${name} data-setting=${key} aria-description=${help[key]}
+        @change=${(event: Event) => this.routeTo(key, Number((event.currentTarget as HTMLSelectElement).value))}>
+        ${list.map(i => html`<option value=${i} .selected=${selected===i}>${pictures[i]}</option>`)}
+      </select>
+    </label>`
+  }
+
+  private picture(base: Settings, s: Settings) {
+    const program = Math.round(s.routerProgram)
+    const dry = s.routerBypass >= .5
+    const mixing = s.routerLever > 0 && !dry
+    const output = dry ? 'Bypass' : mixing ? `Mix · ${Math.round(s.routerLever)}%` : pictures[program]
+    return html`<div class="picture">
+      <section class="display">
+        ${dry || mixing || (program !== 0 && program !== 5) ? html`<div class="tag">Screen <b>${output}</b></div>` : nothing}
+        <div class="crt"><canvas data-program-bus aria-label="Main screen"></canvas></div>
+        <div class="compare" role="group" aria-label="Picture">
+          ${[0,5].map(i=>this.key(pictures[i]!, !dry && !mixing && program===i,
+            () => this.tune(this.screen(s,i)), i ? 'Picture with the current effects' : 'Camera before film and video effects',undefined,'mint'))}
+        </div>
+        ${this.source(s,'routerRecord','Recording source')}
+      </section>
+      <section class="desk" aria-label="Effects">
+        <h3>Effects</h3>
+        ${strips.map((strip,i)=>this.channel(strip,i,base,s))}
+      </section>
     </div>`
   }
 
-  private transition(s: Settings, program: string, preview: string) {
+  private monitor(s: Settings, preview: boolean, amount: number) {
+    const name = preview ? 'Preview' : 'Screen'
+    return html`<section class="display ${preview ? 'preview' : ''}">
+      <div class="tag">${name}<b>${amount}%</b></div>
+      <div class="crt">${preview
+        ? html`<canvas data-preview-bus aria-label="Preview picture"></canvas>`
+        : html`<canvas data-program-bus aria-label="Main screen"></canvas>`}</div>
+      ${this.source(s,preview ? 'routerPreview' : 'routerProgram',name+' source')}
+    </section>`
+  }
+
+  private mix(s: Settings) {
     const mix = this.lever.value ?? s.routerLever
-    const paused = !this.animation && mix > 0
-    const same = program === preview
     const dry = s.routerBypass >= .5
-    const stage = strips[Math.round(s.routerPreview) - 1]
-    const cue = dry ? 'Bypass is on. Tap Restore to use the switcher.'
-      : same ? 'This picture is already on air. Pick another preview.'
-      : mix || this.animation ? `${program} ${100-Math.round(mix)}%  +  ${preview} ${Math.round(mix)}%`
-      : stage && !inCircuit(s,stage) ? preview+' is off. Turn it on in Effects & delay.'
-      : hints[Math.round(s.routerPreview)]
-    return html`<div class="switcher">
-      <h3>Choose a preview</h3>
-      <p>${mix && !dry ? 'Preview changes are live while mixing.' : 'Cut or fade to put the preview on air.'}</p>
-      ${this.busRow(s,false)}
-      <div class="cue" ?data-bypass=${dry}>${cue}</div>
-      <div class="commands">
-        <button type="button" class="key take" ?disabled=${dry || same}
-          @click=${() => this.cut(s)}>
-          <span class="cap">
-            <svg aria-hidden="true" viewBox="0 0 26 20"><path fill="none" stroke="currentColor" stroke-width="2.5" d="M1 17h12V3h12"/></svg>
-            Cut now<small>Swap instantly</small>
-          </span>
-        </button>
-        <button type="button" class="key fade" aria-pressed=${!!this.animation} ?disabled=${dry || same}
-          @click=${() => this.auto(s)}>
-          <span class="cap">
-            <svg aria-hidden="true" viewBox="0 0 26 20"><path fill="none" stroke="currentColor" stroke-width="2.5" d="M1 17h4L21 3h4M1 3h4l16 14h4"/></svg>
-            ${this.animation ? 'Pause fade' : paused ? 'Resume fade' : 'Fade'}
-            <small>${mix ? Math.round(100-mix)+'% left' : '2 beats'} · ${Math.round(s.audioTempo)} BPM</small>
-          </span>
-        </button>
+    const amount = dry ? 0 : Math.round(mix)
+    const same = Math.round(s.routerProgram) === Math.round(s.routerPreview)
+    return html`<div class="mix">
+      <div class="monitors" ?data-reversed=${this.reversed}>
+        ${this.monitor(s,false,100-amount)}${this.monitor(s,true,amount)}
       </div>
-      <div class="lever">
-        <label for="bar">Manual fade</label>
-        <input type="range" id="bar" min="0" max="100" step="1" ?disabled=${dry || same}
-          aria-description="Drag toward the arrow to bring the preview on air. The direction reverses at the end."
-          aria-valuetext=${Math.round(mix)+'% '+preview} .value=${String(this.reversed ? 100 - mix : mix)}
+      <div class="transition">
+        <button type="button" class="key take" ?disabled=${dry || same}
+          @click=${() => this.cut(s)}><span class="cap">Cut</span></button>
+        <input type="range" id="bar" aria-label="Crossfade" min="0" max="100" step="1" ?disabled=${dry || same}
+          aria-valuetext=${amount+'% '+pictures[Math.round(s.routerPreview)]} .value=${String(this.reversed ? 100 - amount : amount)}
           @pointerdown=${(e:PointerEvent) => { this.stopAuto(); this.lever.press(e,mix) }}
           @keydown=${inputDispatcher.focused((e: KeyboardEvent) => { if (this.lever.key(e, mix)) this.stopAuto() })}
           @input=${(e:Event) => {
@@ -210,34 +249,23 @@ class VideoRouter extends InstrumentPanel {
             if (value === 100) this.cut(s,true)
             else this.tune({routerLever:value})
           }}/>
-        <output>${this.reversed ? '← ' : ''}${Math.round(mix)}%${this.reversed ? '' : ' →'}</output>
+        <button type="button" class="key fade" aria-pressed=${!!this.animation} ?disabled=${dry || same}
+          title="Two beats at the studio tempo" @click=${() => this.auto(s)}>
+          <span class="cap">${this.animation ? 'Pause' : mix ? 'Resume' : 'Fade'}</span>
+        </button>
+      </div>
+      <div class="routes">
+        ${this.source(s,'routerRecord','Recording source')}
+        ${this.source(s,'routerSource','Delay input')}
+        ${this.source(s,'routerEffects','Effects input')}
+      </div>
+      <div class="transport">
+        ${this.key('Hold',s.dubFreeze>=.5,()=>this.tune({dubFreeze:+(s.dubFreeze<.5)}),'Freeze the delay recording')}
+        ${this.key('Reverse',s.dubReverse>=.5,()=>this.tune({dubReverse:+(s.dubReverse<.5)}),'Read the delay backward')}
+        ${this.key('Sync',s.dubSync>=.5,()=>this.tune({dubSync:+(s.dubSync<.5)}),'Follow the studio tempo',undefined,'mint')}
+        ${this.key('Bypass',dry,()=>{this.stopAuto();this.tune({routerBypass:+!dry})},'Bypass all video effects','routerBypass','red')}
       </div>
     </div>`
-  }
-
-  private inputSelectors(s: Settings) {
-    const tape = tapeStage(s), fx = Math.round(s.routerEffects), rec = Math.round(s.routerRecord)
-    const recording = rec === 6 ? 'On air' : pictures[rec]
-    return html`<details class="matrix">
-      <summary>Routing &amp; recording <span>Recorder · ${recording}</span></summary>
-      <div class="routes">
-        ${inputs.map(([name,key]) => {
-          const selected = key === 'routerSource' ? tape : Math.round(s[key])
-          const choices = key === 'routerRecord' ? [...pictures, 'On air'] : pictures
-          return html`<label>${name}
-            <select aria-label=${name+' input'} @change=${(event: Event) =>
-              this.routeTo(key, (event.currentTarget as HTMLSelectElement).selectedIndex)}>
-              ${choices.map((source,i) => html`<option .selected=${selected===i}>${source}</option>`)}
-            </select>
-          </label>`
-        })}
-      </div>
-      <p>Choose On air to record what you see, or pick one stage to record it through every cut.</p>
-      ${tape >= 3 || fx === 5 ? html`<p class="loop">${tape >= 3 ? 'The tape reads this input on a later frame.' : ''}
-        ${fx === 5 ? 'Final FX feeds back its previous frame.' : ''}</p>` : nothing}
-      <h3>Switch on air immediately</h3>
-      ${this.busRow(s,true)}
-    </details>`
   }
 
   private memory(s: Settings, n: number) {
@@ -252,70 +280,43 @@ class VideoRouter extends InstrumentPanel {
         this.stopAuto()
         this.tune({ ...patch, routerRecall:0 })
       }
-      this.status = patch ? 'Recalled '+n : 'Empty '+n+' · Store first'
+      if (patch) this.status = 'Recalled '+n
     }
     this.requestUpdate()
+  }
+
+  private setups(s: Settings) {
+    const bank = readBank(s.routerBank)
+    return html`<section class="memory">
+      <div class="store">
+        ${this.key(this.writing ? 'Cancel' : 'Store',this.writing,()=>{this.writing=!this.writing;this.requestUpdate()},
+          this.writing ? 'Cancel save' : 'Save current setup','routerBank','red')}
+        <span role="status">${this.writing ? '' : s.routerRecall ? 'Remote '+Math.round(s.routerRecall) : this.status || bank.filter(Boolean).length+' / 8'}</span>
+      </div>
+      <div class="slots">
+        ${memoryNumbers.map(n=>{
+          const slot = bank[n-1]
+          const label = this.writing ? slot ? 'Replace' : 'Save' : !slot ? 'Empty'
+            : slot.routerBypass ? 'Bypass' : slot.routerLever ? 'Mix' : pictures[Math.round(slot.routerProgram ?? 5)]
+          return html`<button type="button" class="key ${Math.round(s.routerRecall)===n ? 'mint' : 'amber'}"
+            aria-label=${'Slot '+n} aria-description=${label} ?disabled=${!slot && !this.writing}
+            @click=${()=>this.memory(s,n)}>
+            <span class="cap">${n}<small>${label}</small></span>
+          </button>`
+        })}
+      </div>
+    </section>`
   }
 
   protected override render() {
     const base = onPanel(this.settings)
     const s = this.live && this.live !== this.settings ? onPanel(this.live) : base
-    const bank = readBank(s.routerBank)
-    const dry = s.routerBypass >= .5
-    const program = pictures[Math.round(s.routerProgram)] ?? stageNames.FX
-    const preview = pictures[Math.round(s.routerPreview)] ?? stageNames.Camera
-    const count = strips.filter(strip => inCircuit(s, strip)).length
     return html`<article aria-label="Video Router">
-      <header><span class="model">VR-85</span><h2>Video Router</h2><span class="vents"></span>
-        <div class="master">
-          ${this.key(dry ? 'Restore' : 'Bypass', dry, () => {
-            this.stopAuto()
-            this.tune({routerBypass:+!dry})
-          },dry ? 'Return to the switcher' : 'Show the picture without video effects','routerBypass','red')}
-        </div>
-      </header>
-      <div class="panel">
-        <div class="top">
-          <div class="screen"><div class="tag">Preview <b>${preview}</b></div>
-            <div class="crt"><canvas data-preview-bus aria-label="Preview output"></canvas></div></div>
-          <div class="screen air"><div class="tag">On air <b>${dry ? 'Bypass' : s.routerLever ? 'Mix' : program}</b></div>
-            <div class="crt"><canvas data-program-bus aria-label="Live program output"></canvas></div></div>
-        </div>
-        ${this.transition(s,program,preview)}
-      </div>
-      <details class="effects">
-        <summary>Effects &amp; delay <span>${dry ? 'Bypassed' : count ? count+' active' : 'All off'}</span></summary>
-        <p>These are stages of one scene. If two pictures look alike, turn on an effect between them. Changes here can affect the live picture.</p>
-        <div class="desk">${strips.map((strip,i)=>this.channel(strip,i,base,s))}</div>
-        <h3>Delay tape</h3>
-        <div class="transport">
-          ${this.key('Hold',s.dubFreeze>=.5,()=>this.tune({dubFreeze:+(s.dubFreeze<.5)}),'Freeze the delay recording')}
-          ${this.key('Reverse',s.dubReverse>=.5,()=>this.tune({dubReverse:+(s.dubReverse<.5)}),'Read the delay backward')}
-          ${this.key('Sync',s.dubSync>=.5,()=>this.tune({dubSync:+(s.dubSync<.5)}),'Sync delay taps to the music tempo',undefined,'mint')}
-        </div>
-      </details>
-      ${this.inputSelectors(s)}
-      <details class="memory" @toggle=${(event: Event) => {
-        if (!(event.currentTarget as HTMLDetailsElement).open && this.writing) {
-          this.writing = false
-          this.requestUpdate()
-        }
-      }}>
-        <summary>Saved setups <span aria-live="polite">${this.writing ? 'Choose a slot' : s.routerRecall ? 'Remote '+Math.round(s.routerRecall) : this.status || bank.filter(Boolean).length+' of 8'}</span></summary>
-        <p>Press Store, then a number to save or replace a setup. Tap a lit number to recall it.</p>
-        <div class="slots">
-          ${this.key('Store',this.writing,()=>{this.writing=!this.writing; this.requestUpdate()},'Press Store then a number to replace that memory','routerBank','red')}
-          ${memoryNumbers.map(n=>this.key(String(n),!!bank[n-1],()=>this.memory(s,n),
-            this.writing ? 'Store current setup in memory '+n : 'Recall memory '+n,undefined,
-            Math.round(s.routerRecall)===n ? 'mint' : 'amber'))}
-        </div>
-      </details>
-      <details class="modulation">
-        <summary aria-description="Assign an LFO or sidechain to the switcher. Use Video memory for automatic recalls.">Remote control <span>PX24 / LFO / SC</span></summary>
-        <div class="remote" @tune=${this.remoteChange}>${routeKeys.map(key=>this.liveLevel(key,{live:this.live,inPlace:true}))}</div>
-        <p>Video memory selects slots 1–8. Choose it in PX24 to sequence recalls. Zero returns to the panel.</p>
-      </details>
-      <footer>${waterfallMark}</footer>
+      ${this.tabs()}
+      ${this.page === 'Picture' ? this.picture(base,s) : this.page === 'Mix' ? this.mix(s)
+        : this.page === 'Setups' ? this.setups(s)
+        : html`<div class="remote" @tune=${this.remoteChange}>${routeKeys.map(key=>this.liveLevel(key,{live:this.live,inPlace:true}))}</div>`}
+      <footer><span>VR-85</span>${waterfallMark}</footer>
     </article>`
   }
 }
