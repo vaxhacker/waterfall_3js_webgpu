@@ -116,8 +116,8 @@ test('every generic editor follows its parameter, including numeric choices and 
   for (const key of ['flow', 'lip', 'spray', 'foam', 'pines']) assert.equal(settingEditor(key).kind, 'slider', key)
   assert.equal(settingEditor('audioSpiritHold').kind, 'switch')
   assert.equal(settingEditor('terrainSeed').kind, 'number')
-  assert.equal(settingEditor('audioNightBank').kind, 'indexed')
-  assert.equal(displayValue('audioNightBank', 1), 'Marsh radio')
+  assert.equal(settingEditor('audioBreakKit').kind, 'indexed')
+  assert.equal(displayValue('audioBreakKit', 1), 'Legowelt · Punch')
   assert.equal(displayValue('audioSongType', 6), 'Keel-billed Toucan')
   for (const track of m.channelIds) {
     assert.equal(settingEditor(m.deviceKeys(track).audioFlightPattern).kind, 'steps')

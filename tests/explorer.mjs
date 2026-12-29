@@ -1409,7 +1409,7 @@ async function panelControls(page) {
     localStorage.setItem('cascade.recentSettings.v1', JSON.stringify({keys:['flow']}))
     const scene = { ...model.preset(0), routes:{}, explorerFolders: [
       { id:'water', name:'Water study', parent:'', note:'', links:[{key:'flow'},{key:'lip', alias:'Crest width'},{key:'riverEnabled'},{key:'look'},{key:'rocks'},
-        {key:'terrainSeed'}, {key:'audioNightBank'}, {key:'audioSpiritHold'}, {key:'audioSongType'}] },
+        {key:'terrainSeed'}, {key:'audioBreakKit'}, {key:'audioSpiritHold'}, {key:'audioSongType'}] },
       { id:'light', name:'Light', parent:'', note:'', links:[{key:'bloom'},{key:'exposure'}] }
     ] }
     const el = explore(scene,scene,'Hidden Sanctuary',900)
@@ -1468,7 +1468,7 @@ async function panelControls(page) {
       }
       return result
     })
-    const keys = ['flow', 'lip', 'audioNightBank', 'audioSpiritHold', 'audioSongType']
+    const keys = ['flow', 'lip', 'audioBreakKit', 'audioSpiritHold', 'audioSongType']
     assert.deepEqual(mapped, Object.fromEntries(keys.map(key => [key, [1, 2, 4, 8, 16]])))
   }
   await shared(list)
@@ -1478,9 +1478,9 @@ async function panelControls(page) {
   await seed.fill('173')
   await seed.press('F9')
   assert.equal(await x.evaluate(el => el.base.terrainSeed), 173)
-  const bank = list.getByRole('combobox', {name:/Night glass bank/i})
-  await bank.selectOption({label:'Marsh radio'})
-  assert.equal(await x.evaluate(el => el.base.audioNightBank), 1)
+  const bank = list.getByRole('combobox', {name:/Drum sound/i})
+  await bank.selectOption({label:'Legowelt · Punch'})
+  assert.equal(await x.evaluate(el => el.base.audioBreakKit), 1)
   const phrase = list.getByRole('combobox', {name:'Bird phrase'})
   await phrase.selectOption({label:'Keel-billed Toucan'})
   assert.equal(await x.evaluate(el => el.base.audioSongType), 6)
@@ -1540,7 +1540,7 @@ async function panelControls(page) {
   await toggleSidechain(sc, 'lip')
   assert.deepEqual(await x.evaluate(el => el.base.routes), {audioSongType:1,lip:2})
   await map.click()
-  assert.equal(await panel.getByRole('combobox', {name:/Night glass bank/i}).inputValue(), '1')
+  assert.equal(await panel.getByRole('combobox', {name:/Drum sound/i}).inputValue(), '1')
   assert.equal(await panel.getByRole('combobox', {name:'Bird phrase'}).inputValue(), '6')
   assert.equal(await panel.getByRole('textbox', {name:'Terrain seed'}).inputValue(), '173')
   await readout(panel).click()
