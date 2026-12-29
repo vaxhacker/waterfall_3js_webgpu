@@ -78,7 +78,6 @@ button {
   border-radius:50%; cursor:grab; box-shadow:none;
 }
 :host([deck]) .roller:active { cursor:grabbing; }
-:host([deck]) .roller:focus-visible { outline:2px solid #ffb25c; outline-offset:1px; filter:none; }
 :host([deck]) .roller::before { content:none; }
 :host([deck]) .speed { background:#18140e; padding:7px 0; color:#ffad53; border:1px solid #50493b; border-radius:3px; }
 :host([deck]) .calibration { color:#d4cbb7; text-align:center; font-size:11px; letter-spacing:.08em; margin-top:8px; }
