@@ -39,11 +39,10 @@ export class CommandAppearance extends LitElement {
   private change(scheme: string, opacity: number) {
     emit<Appearance>(this, 'appearance-change', { scheme, opacity })
   }
-  private readonly done = () => emit(this, 'appearance-done', null)
   private readonly keys = (event: KeyboardEvent) => {
     if (event.key === 'Escape') {
       event.preventDefault()
-      this.done()
+      emit(this, 'appearance-done', null)
     }
     // Keep the simulator shortcuts out of the range and swatch controls.
     event.stopPropagation()
@@ -66,7 +65,6 @@ export class CommandAppearance extends LitElement {
         <span class="reduced">Opaque by system preference</span>
         <button type="button" aria-label="Reset appearance"
           @click=${() => this.change(this.schemes[0]?.name ?? this.scheme, 100)}>Reset</button>
-        <button type="button" @click=${this.done}>Done</button>
       </div>
     </div>`
   }

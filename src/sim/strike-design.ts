@@ -35,7 +35,7 @@ export const strikes = defineDials({
     `${edge} Set the volume with Forge hammer. Map the Forge trigger in Sens0R to follow a working forge.`,
   ],
   audioPanFordStrike: [
-    0, 'PAN•FORD kick, splash or LFO plays a note', 0, 100, 0.1, '%',
+    0, 'PAN•FORD note trigger', 0, 100, 0.1, '%',
     `${edge} Plays one note at Pitch, even with Notes per loop at zero. The loop carries on.`,
   ],
 })

@@ -182,6 +182,11 @@ maker-mark {
   .glow { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 14px; margin-top: 0; }
   .pulse { grid-column: 1 / 3; }
 }
+@container toxic (width < 420px) {
+  header { flex-direction: column; align-items: center; height: auto; }
+  program-bar { --bar: 44px; flex: none; width: 100%; max-width: none; }
+  .basin { margin-top: 0; }
+}
 @container toxic (width < 560px) {
   .names { grid-template-columns: minmax(0, 1fr); }
   .glow section:not(.pulse) { display: contents; }

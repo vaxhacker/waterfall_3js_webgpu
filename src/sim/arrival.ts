@@ -1,3 +1,4 @@
+import { switchedVoice, voiceEnabled, voicePower, type SwitchedVoice } from '@waterfallsim/studio/scene/voice-power'
 /**
  * How loud a sound comes in. A window that switches an instrument on, or gives
  * it one of its ready-made sounds, asks here, so it sits right with what
@@ -68,7 +69,7 @@ export function arrival(s: Settings, key: Source, sound = '') {
 
 // A visit can outlive its window and move to either A/B side. An equal
 // number on the other deck might be an authored level, never an automatic one.
-type Switch = { level: number; muted: boolean }
+type Switch = { level: number }
 type Parked = ReadonlyMap<Strip, Partial<Settings>>
 type Memory = {
   automatic: ReadonlyMap<Source, number>
@@ -117,8 +118,7 @@ export function restoreArrivals(step: object, owner: object = preview) {
   visits.set(owner, history)
 }
 
-// An instrument switch can mute a modulated level. Keep that fact tied to
-// the same visit as the parked strip, even across Undo and a closed window.
+// Remember the source level across Undo and a closed window, independently of Mixer mute.
 export function setSavedSwitch(owner: object, key: Parameter, state: Switch | undefined) {
   if (!state && !visits.get(owner)?.memory.switches.has(key)) return
   const history = historyFor(owner)
@@ -136,7 +136,26 @@ function mappedFalls(base: Settings, strip: Strip) {
 }
 
 export function sourceOn(base: Settings, strip: Strip) {
+  const key = strip.sources[0]
+  if (switchedVoice(key)) return voiceEnabled(base, key)
   return strip.sources.some(key => base[key] > 0) || (!base.fallsOff && mappedFalls(base, strip))
+}
+
+/** The device and its strip must remember the same level, whichever
+ * switch the listener uses to resume. No channel settings belong here. */
+export function instrumentPower(base: Settings, key: SwitchedVoice, enabled: boolean, owner: object = preview, sound: string | number = ''): Partial<Settings> {
+  const patch = voicePower(base, key, enabled)
+  if (!enabled) {
+    if (voiceEnabled(base, key)) setSavedSwitch(owner, key, { level: base[key] })
+    patch[key] = 0
+  } else {
+    const level = !base[key] && savedSwitch(owner, key)?.level
+    if (level) patch[key] = level
+    else if (typeof sound === 'string') return arrive(base, key, sound, patch, undefined, owner)
+    else if (silent(base, key)) patch[key] = sound
+  }
+  powerEdits.add(patch)
+  return patch
 }
 
 /** Mixer, standalone channels and inline strips share explicit power
@@ -147,6 +166,8 @@ export function sourcePower(base: Settings, strip: Strip, enabled: boolean, owne
   const bank = history.managed ? history.memory.parked : history.previews?.get(base)
   const { sources } = strip
   const saved = bank?.get(strip)
+  const first = sources[0]
+  if (switchedVoice(first)) return instrumentPower(base, first, enabled, owner)
   const resume = strip.id === 'Falls' && base.fallsOff
   // Removing the last route while parked can leave no level to restart.
   if (enabled && (!saved || (resume && !sources.some(key => saved[key]) && !mappedFalls(base, strip))))

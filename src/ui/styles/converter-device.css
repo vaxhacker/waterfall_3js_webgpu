@@ -1,4 +1,11 @@
-small.scope { min-height: 3.1em; }
+small.scope { grid-column: 1 / -1; font: 12px/1.4 system-ui; color: #c6ffdc; }
+.primary .device-choice :is(label,.sketched) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  text-align: center;
+}
+.primary .device-choice :is(select,face-picker) { width: 100%; }
 .chassis {
   --metal: #303b5b;
   --lilac: #c3b0ff;
@@ -82,7 +89,6 @@ small.scope { min-height: 3.1em; }
   .primary { --knob: clamp(56px, 20cqi, 80px); }
 }
 @container (width < 305px) {
-  small.scope { min-height: 4lh; }
   device-strip { width: min(100%, 247px); justify-self: center; }
   .device-choice parameter-routes { justify-self: stretch; }
   .primary { --value-size: 12px; }
@@ -121,7 +127,8 @@ small.scope { min-height: 3.1em; }
 }
 .clock-rail, .clock-face {display:grid;min-width:0;gap:8px}
 .switches {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
-.lattice .device-choice label {display:grid;text-align:center;gap:3px}
+.lattice .device-choice :is(label,.sketched) {display:grid;grid-template-columns:minmax(0,1fr);text-align:center;gap:3px}
+.lattice .device-choice face-picker {width:100%}
 .lattice .device-choice select {width:100%;min-height:25px}
 .bands {font:11px/1.4 ui-monospace,monospace;color:#c6ffdc;gap:4px;padding:6px 10px}
 .bands > div {display:flex;justify-content:space-between;gap:4px;flex-wrap:wrap}
@@ -151,4 +158,6 @@ small.scope { min-height: 3.1em; }
   .trims .knob {border:0}
 }
 
+/* Pitch is the single continuous control beneath the two selectors. */
+@container (width < 545px) { .sampler > flow-slider { grid-column: 1 / -1; } }
 .sampler { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 165px), 1fr)); gap: 8px 14px; align-items: center; min-width: 0; }

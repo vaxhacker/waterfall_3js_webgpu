@@ -2,7 +2,7 @@
 
 Open **Mixer** with **L**. Choose the channel by name. Select **Add effect → Equalizer** if its rack has no EQ. An existing EQ keeps its position and settings. In the compact Mixer, expand the rack first. The same strip and insert follow the instrument in Apps.
 
-**Try it on Master.** Enable audio. In the Equalizer preset menu, choose **Wide banks**. Set **Edit curve** to **Side** and check **Solo Side**. Listen for the stereo reflections as the orange curve rolls off the bass. Press **Escape** to hear the whole mix. Toggle **EQ** to compare the result with the original.
+**Try it on Master.** Enable audio. In the Equalizer preset menu, choose **Wide banks**. Press **Side** in the **Edit** row and check **Solo Side**. Listen for the stereo reflections as the orange curve rolls off the bass. Press **Escape** to hear the whole mix. Toggle **EQ** to compare the result with the original.
 
 ![The Master EQ on Wide banks. Side is solid orange, Mid is dashed and the fourth point is selected over the signal traces.](EQ.png)
 
@@ -20,7 +20,7 @@ The solid line shows what the EQ does to each frequency. Hover over the graph to
 
 **Waterfall** shows the past four seconds. New sound enters at the top and moves down. Brighter streaks mean more energy at that frequency. **Spectrum** shows the strongest FFT peak from either channel in each frequency interval. The display runs from −96 to 0 dBFS. A sine wave at half amplitude, centred on an FFT bin, reads −6.02 dBFS before a flat EQ and −6.02 dBFS after it. **Waveform** shows roughly 43 ms of both channels at double size. Choose **Spectrum + wave** to see both at once or **Off** to see just the EQ response. **Hold** freezes the meter while audio continues.
 
-**Stereo** links both channels. **Mid/Side** separates the average and half-difference of left and right. At 100% Mix, **M/S width** at 0% gives mono and 100% preserves the original width with flat filters. **Left/Right** reuses the same two curves. **Edit curve** chooses which channel’s response you adjust. Its line is solid. The dashed curve shows the other channel. Use **Copy or swap** to transfer settings between curves while retaining their separate automation.
+**Stereo** links both channels. **Mid/Side** separates the average and half-difference of left and right. At 100% Mix, **M/S width** at 0% gives mono and 100% preserves the original width with flat filters. **Left/Right** reuses the same two curves. Press a channel name in the **Edit** row to adjust its response. Its line is solid. The dashed curve shows the other channel. Choose **Copy Mid to Side** to replace Side with a copy of Mid, or **Swap curves** to exchange them. The copy button names its source and destination. Both actions preserve each channel’s automation.
 
 **Gain scale** adjusts bells and shelves together. Negative values reverse boosts and cuts. Turn **Adaptive Q** to 1 to narrow stronger bells. Use **Trim** to leave headroom for boosts.
 

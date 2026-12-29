@@ -1,5 +1,7 @@
 # Event Viewer
 
+For a scene or audio problem, leave the tab open and choose **Export debug**. It downloads the same local JSON as **Performance → Monitor → Download trace**. It includes up to 50 steps leading to the current edit, device order, source levels, active audio decks, recent transitions, speaker delay status and up to 100 event summaries. The report skips text from the console, error details, custom labels, files and recorded audio. Use **Copy this event** separately to include a specific error after reviewing it.
+
 **Apps → Event Viewer** lists what the app did in this tab, what went wrong and when. The newest event is on top. It is dressed as the Event Viewer of Windows NT 4.0. The title bar follows your theme, and **Windows NT 4.0** is one of them.
 
 | To | Do this |

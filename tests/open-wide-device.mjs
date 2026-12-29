@@ -45,6 +45,7 @@ export async function checkOpenWide(page) {
   }
   try {
     await button('Carve a face').waitFor()
+    assert.match(await button('Carve a face').locator('small').textContent(), /jaw, teeth and eyes/i)
     assert.deepEqual(await asked(), {}, 'opening changes nothing')
     assert.equal(await panel.getByRole('slider', { disabled: false }).count(), 2, 'without a face only its size and the turn of the head move')
     assert.equal(await panel.locator('.grip').count(), 0)

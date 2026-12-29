@@ -74,11 +74,12 @@ export class ParameterPicker<Key extends Field = Parameter> extends LitElement {
     const query = this.query?.trim() ?? ''
     const candidates: readonly Field[] = query ? this.results : this.suggestions ?? []
     const eligible = candidates.filter(this.allow)
-    // An occupied exact match can leave one longer key (audioMacaw →
-    // audioMacawChance). Require an explicit choice of that alternative.
+    // An exact registry key stays unambiguous as new settings arrive.
+    // If that key is occupied, explain why even when several longer keys
+    // match. Neither audioMacawChance nor audioMacawStrike can replace it.
     const typed = query.toLowerCase()
-    const single = eligible.length === 1 ? eligible[0] : undefined
-    const blocked = !!typed && !!single &&
+    const single = eligible.length === 1 ? eligible[0] : eligible.find(key => key.toLowerCase() === typed)
+    const blocked = !!typed && eligible.length > 0 &&
       candidates.some(key => (key.toLowerCase() === typed || settingLabel(key).toLowerCase() === typed) && !this.allow(key))
     const pages = Math.ceil(eligible.length / pageSize)
     const page = Math.min(this.page ?? 0, Math.max(0, pages - 1))

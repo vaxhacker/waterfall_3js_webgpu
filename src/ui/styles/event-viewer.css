@@ -65,6 +65,7 @@ button:enabled:active {
 }
 select {
   height: 26px;
+  min-width: 108px;
   max-width: 130px;
   padding-inline: 6px 2px;
   border-radius: 0;
@@ -205,6 +206,9 @@ pre {
   overflow-wrap: anywhere;
 }
 footer {
+  display: flex;
+  gap: 6px;
+  padding-right: 18px;
   position: relative;
   flex: none;
 }
@@ -217,25 +221,21 @@ size-grip {
   bottom: 1px;
 }
 footer span {
+  flex: 1;
   display: block;
   padding: 3px 6px;
   box-shadow: var(--groove);
   font-variant-numeric: tabular-nums;
 }
-/* On a phone the search takes a row of its own. */
+/* Keep the source filter next to the counters and actions next to search. */
 @container (width < 560px) {
-  :host > header,
-  header:first-of-type {
-    flex-wrap: wrap;
+  header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
   }
-  search-field {
-    flex: 1 0 100%;
-    order: 1;
-  }
-  select {
-    flex: 1;
-    min-width: 0;
-  }
+  .levels { grid-area: 1 / 1; }
+  select { grid-area: 1 / 2 / 2 / 4; width: 100%; max-width: none; }
+  search-field { min-width: 0; }
   .levels button {
     min-width: 42px;
   }

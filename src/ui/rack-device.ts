@@ -141,7 +141,7 @@ export class RackDevice extends LitElement {
 
   protected override render() {
     const point = `${this.heading} output${this.track === 'Master' ? '' : ' before fader'}`
-    return html`<header ?data-movable=${(this.length ?? 0) > 1} @pointerdown=${this.begin} @pointermove=${this.over}
+    return html`<header ?data-fixed=${this.offset === undefined} ?data-movable=${(this.length ?? 0) > 1} @pointerdown=${this.begin} @pointermove=${this.over}
       @pointerup=${this.end} @pointercancel=${this.end} @lostpointercapture=${this.end} @dblclick=${(
         event: MouseEvent,
       ) => {

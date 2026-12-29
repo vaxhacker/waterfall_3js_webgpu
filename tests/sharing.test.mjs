@@ -140,6 +140,32 @@ test('Smart placement saves editable positions even when the channel changes bef
 // No current serializer or generated settings table supplies the input.
 const wire = (kind, data) => '#' + kind + '=1.' + deflateSync(JSON.stringify(data)).toString('base64url')
 
+test('Bass Fissure keeps its pulse and preserves the original mix in edited links and tour stops', async () => {
+  const name = 'Bass Fissure', index = presetIndex(name)
+  const fresh = preset(index)
+  const before = {
+    audioGrains: 39, audioGrainSize: 56, audioDensity: 23, audioReverse: 79, audioResonance: 71,
+    audioEmbers: 54, audioFireRate: 1.45, audioSynthTone: 1320, audioSynthSweep: 91,
+    audioSynthFM: 26, audioSynthPeak: 7.8, audioRing2Level: 75, audioRing3Level: 57,
+  }
+  assert.deepEqual([fresh.audioTempo, fresh.audioRoot, fresh.audioSynthTune], [144, 98, -12])
+  assert.ok(fresh.audioGrains <= 12 && fresh.audioGrainSize >= 200 && fresh.audioDensity <= 10)
+  const fields = s => Object.fromEntries(Object.keys(before).map(k => [k, s[k]]))
+  const invalid = () => Error('Invalid Bass Fissure edit')
+  const patch = { $mix: 1, audioEmbers: 0, bloom: 11 }
+  const { camera } = JSON.parse(sceneJSON(fresh, new CameraRig(), new Simulation(), index))
+  const saved = JSON.parse(await readShare(wire('scene', [name, patch, camera, 0, 0, 0, false])))
+  for (const restored of [saved.settings, restorePatch(index, patch, invalid, name),
+    { ...fresh, ...readTourPatch(patch, name) }]) {
+    assert.deepEqual(fields(restored), { ...before, audioEmbers: 0 })
+    assert.equal(restored.bloom, 11)
+  }
+  const edited = { ...fresh, audioGrains: 7 }
+  const written = presetPatch(index, edited)
+  assert.deepEqual(fields(restorePatch(index, written, invalid, name)), fields(edited))
+  assert.deepEqual(fields({ ...fresh, ...readTourPatch(written, name) }), fields(edited))
+})
+
 test('Retired Bitcrusher filter slots remain readable in old links and tours', async () => {
   const { preset: name, camera } = JSON.parse(await readShare('#p=lgc8c5'))
   const old = {}

@@ -69,6 +69,8 @@ export class StepValues extends LitElement {
       bars.setPointerCapture(e.pointerId)
       this.drag = { id: e.pointerId, last: index, values: [...this.values] }
       emit(this, 'step-select', index)
+      // On touch screens a tap selects a step for exact entry. Drag to paint.
+      if (e.pointerType === 'touch' && !this.hasAttribute('dials')) return
       // A single dial turns relative to where it was grabbed. Once the
       // pointer crosses a step, draw the entire stroke in absolute levels.
       if (this.hasAttribute('dials')) {

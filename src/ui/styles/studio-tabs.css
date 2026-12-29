@@ -114,3 +114,8 @@ slot[name="artwork"] {
 @container (width < 535px) {
   ::slotted([slot="artwork"]) { display: none; }
 }
+/* Five long labels share three tracks. Keep the two on the second row
+   directly under the first two and leave the last track clear. */
+@container (max-width: 455px) {
+  :host([balanced]) button { min-width: 0; min-height: 40px; white-space: normal; overflow-wrap: anywhere; }
+}

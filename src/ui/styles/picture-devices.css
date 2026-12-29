@@ -42,6 +42,7 @@ p { margin: 9px 0 0; color: #c2e1e4; font-size: 12px; }
   .displays,.banks { grid-template-columns: minmax(0,1fr); gap: 7px; }
   .scope canvas { max-height: 165px; }
 }
+.writer > .keys button { flex: none; }
 footer, .keys { display: flex; align-items: center; gap: 9px; }
 footer { padding: 13px 4px 8px; justify-content: space-between; flex-wrap: wrap; }
 .wordmark { width: min(215px, 42%); color: #ecebe2; aspect-ratio: 484/30; filter: drop-shadow(0 1px #000); }

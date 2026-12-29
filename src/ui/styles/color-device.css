@@ -128,3 +128,43 @@
 @container (width < 326px) {
   .trail-bank .latch, .trail-bank > span { grid-column:1/-1; }
 }
+
+.engine[hidden] { display:none }
+.inspect {
+  background:#142922;color:#ffdf9b;font:inherit;border:1px solid #c2944a;
+  border-radius:4px;min-height:40px;cursor:pointer;
+}
+.inspect:is(:hover,:focus-visible) { text-decoration:underline }
+.panel .knobs > flow-slider {
+  min-width:0; width:min(100%,158px); justify-self:center;
+}
+.panel:is([data-effect=Dotted],[data-effect=Peak]) .knobs {
+  justify-self:center; width:min(100%,328px);
+}
+.panel[data-effect=Trails] .knobs { grid-template-columns:repeat(4,minmax(0,1fr)); }
+.panel[data-effect=Spectrum] .bands { grid-template-columns:repeat(8,minmax(0,1fr)); gap:4px; }
+.spectrum i[data-focus] { background:#ffe6ad; box-shadow:0 0 0 2px white; }
+.output {border-top:1px solid #ffd19373; padding-top:10px;}
+@container (width < 870px) {
+  .panel[data-effect=Spectrum] .bands {grid-template-columns:repeat(4,minmax(0,1fr));}
+}
+@container (width < 455px) {
+  .panel[data-effect=Trails] .knobs, .panel[data-effect=Spectrum] .bands {grid-template-columns:repeat(2,minmax(0,1fr));}
+}
+@container (width < 342px) {
+  .panel[data-effect=Drive] .knobs > :last-child, .output > :last-child {
+    grid-column:1/-1; border-top:1px solid #ffd19373; padding-top:8px;
+  }
+  .panel[data-effect=Drive] .knobs::before {
+    content:"Dry"; grid-area:2/1; justify-self:start; align-self:center; pointer-events:none;
+  }
+  .panel[data-effect=Drive] .knobs::after {
+    content:"Wet"; grid-area:2/2; justify-self:end; align-self:center; pointer-events:none;
+  }
+  .panel[data-effect=Drive] .knobs > :last-child {grid-row:2;}
+}
+@container (width < 250px) {
+  .panel[data-effect=Drive] .knobs::before, .panel[data-effect=Drive] .knobs::after {content:none}
+  .panel[data-effect=Drive] .knobs > :last-child {grid-row:auto}
+  .panel[data-effect=Trails] .knobs, .panel[data-effect=Spectrum] .bands {grid-template-columns:minmax(0,1fr)}
+}

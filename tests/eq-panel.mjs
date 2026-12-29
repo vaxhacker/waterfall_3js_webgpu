@@ -7,6 +7,7 @@ import { mkdir } from 'node:fs/promises'
 // dialog. A stereo test loop drives the native analysers. No speaker sink.
 export async function checkEqPanel(page) {
   await mkdir('.cache', { recursive: true })
+  await checkEQContext(page)
   await silentMonitoring(page)
   await page.setViewportSize({ width: 1370, height: 960 })
   await page.evaluate(async () => {
@@ -193,7 +194,7 @@ export async function checkEqPanel(page) {
   await checkMasteringEditor(page, eq, { pick, press, preset, read, solo, watch })
   await bank.selectOption({label:'Wide banks'})
   assert.notEqual(await read('audioEqMode'),0)
-  await pick('Edit curve','1')
+  await press('Edit Side')
   await pick('EQ band','3')
   assert.equal(await read('audioEqWidth'), 118)
   await slider('M/S width').press('ArrowRight')
@@ -265,11 +266,11 @@ export async function checkEqPanel(page) {
   await page.evaluate(() => window.dispatchEvent(new Event('blur')))
   assert.equal(await solo(), null)
   await pick('EQ mode','2')
-  await pick('Edit curve','1')
-  await pick('Curve action','swap')
+  await press('Edit Right')
+  await press('Swap curves')
   assert.equal(await read('audioEqDHz'), 3101)
   assert.equal(await read('audioEqSideDHz'), 2350)
-  await pick('Curve action','copy')
+  await press('Copy Right to Left')
   assert.equal(await read('audioEqDHz'), 2350)
   await press('Undo EQ edit')
   await press('Undo EQ edit')
@@ -283,7 +284,7 @@ export async function checkEqPanel(page) {
   await press('Expand EQ graph')
   await press('Compact EQ graph')
   await preset('Wide banks')
-  await pick('Edit curve','1')
+  await press('Edit Side')
   // Solo, undo, precise values and modulation all follow the selected point.
   assert.equal(await eq.locator('eq-faders').count(),0)
   const controls = eq.locator('eq-plot button')
@@ -343,7 +344,7 @@ export async function checkEqPanel(page) {
   for (const width of [1088, 920, 841, 840, 785, 690, 466, 411, 390, 320, 311, 310, 278, 238]) {
     const overflow = await eq.evaluate((el, w) => {
       el.style.width = w + 'px'
-      const nodes = [el, ...el.shadowRoot.querySelectorAll('.row, .bar, header, .strip, .tools, .plot, section, .dials')]
+      const nodes = [el, ...el.shadowRoot.querySelectorAll('.row, .bar, header, .strip, .tools, .plot, section, .dials, .band-dials, .reset-scope')]
       const picker = el.shadowRoot.querySelector('.shape face-picker').shadowRoot.querySelector('button')
       const shape = picker.getBoundingClientRect()
       const tools = [...el.shadowRoot.querySelector('.tools').children].map(node => node.getBoundingClientRect())
@@ -357,7 +358,7 @@ export async function checkEqPanel(page) {
       }
       // Leave a visible break between the last socket of one dial and the
       // first of the next. Each group stays inside its own column.
-      for (const dial of el.shadowRoot.querySelectorAll('.dials flow-slider')) {
+      for (const dial of el.shadowRoot.querySelectorAll('.dials flow-slider, .band-dials flow-slider')) {
         const bounds = dial.getBoundingClientRect()
         for (const socket of dial.shadowRoot.querySelectorAll('[data-bit]')) {
           const box = socket.getBoundingClientRect()
@@ -374,6 +375,8 @@ export async function checkEqPanel(page) {
         if (!box.width || box.left < bounds.left - 1 || box.right > bounds.right + 1) return ['Adaptive Q', button.ariaLabel]
       }
       if (sockets.length !== 5) return ['Adaptive Q sockets', sockets.length]
+      if (new Set([...sockets].map(button => button.getBoundingClientRect().top)).size !== 1)
+        return ['Adaptive Q routes wrapped']
       return nodes
         .filter((node) => node.scrollWidth > node.clientWidth + 1)
         .map((node) => [node.className || node.localName, node.clientWidth, node.scrollWidth])
@@ -443,6 +446,83 @@ export async function checkEqPanel(page) {
   console.log(
     'EQ plots, width, keyboard, solo, undo, panel visibility, detector disconnect and narrow layouts passed',
   )
+}
+
+// A single mounted editor can follow several visits and a modulated mode.
+// Record monitoring calls separately from writes to the stored curve.
+async function checkEQContext(page) {
+  const report = await page.evaluate(async () => {
+    const panel = document.createElement('eq-studio')
+    const auditions = [], writes = [], mismatches = []
+    const eqScope = {
+      sampleRate: 48000, monitor: solo => auditions.push(solo?.lane ?? null),
+      open: () => ({ read: () => false, close() {} }),
+    }
+    panel.addEventListener('get-rack-audio', e => e.detail(() => ({ eqScope })))
+    panel.addEventListener('tune', e => writes.push(e.detail))
+    panel.scene = {}
+    panel.selected = 3
+    const saved = { ...window.model.defaults, audioEqEngine: 1, audioEqDGain: 4, audioEqAGain: 9 }
+    panel.authored = panel.settings = saved
+    document.body.append(panel)
+    try {
+      const find = label => panel.shadowRoot.querySelector('[aria-label="' + label + '"]')
+      const scope = () => find('Reset scope')
+      const chooseAll = () => {
+        scope().value = 'All gains'
+        scope().dispatchEvent(new Event('change', { bubbles: true }))
+      }
+      for (const [stored, live, label] of [[1, 2, 'Edit Side'], [2, 1, 'Edit Right']]) {
+        panel.authored = { ...saved, audioEqMode: stored }
+        panel.settings = { ...saved, audioEqMode: live }
+        await panel.updateComplete
+        const edit = find(label)
+        edit.dispatchEvent(new MouseEvent('contextmenu', { button: 2, bubbles: true }))
+        await panel.updateComplete
+        mismatches.push([panel.lane, /right-click/i.test(edit.ariaDescription)])
+        chooseAll()
+        edit.click()
+        await panel.updateComplete
+        const solo = find('Solo curve')
+        mismatches.at(-1).push(scope().value, solo.parentElement.textContent.trim())
+        solo.click()
+        await panel.updateComplete
+        solo.click()
+        await panel.updateComplete
+        panel.shadowRoot.querySelector('[data-lane="0"]').click()
+        await panel.updateComplete
+      }
+      chooseAll()
+      panel.settings = { ...panel.settings, audioEqDGain: 8, audioEqDType: 3 }
+      await panel.updateComplete
+      const afterAutomation = scope().value
+      const filter = panel.shadowRoot.querySelector('.shape face-picker').value
+      const readout = panel.shadowRoot.querySelector('.readout .info').textContent
+      panel.scene = {}
+      await panel.updateComplete
+      const afterVisit = scope().value, beforeSubmit = writes.length
+      const reset = panel.shadowRoot.querySelector('.reset-scope button[type=submit]')
+      reset.click()
+      chooseAll()
+      reset.click()
+      return { mismatches, auditions, afterAutomation, filter, readout, afterVisit, beforeSubmit, writes, afterReset: scope().value }
+    } finally {
+      panel.remove()
+    }
+  })
+  assert.deepEqual(report.mismatches, [[0, false, 'Band 4', 'Solo Right'], [0, false, 'Band 4', 'Solo Side']])
+  assert.deepEqual(report.auditions, [1, null, 1, null], 'only the explicitly named live Solo can audition')
+  assert.equal(report.afterAutomation, 'All gains')
+  assert.equal(report.filter, '0', 'the stored bell remains editable')
+  assert.match(report.readout, /Mid · 4 Notch/)
+  assert.doesNotMatch(report.readout, /8\.00 dB/, 'a live notch has no gain')
+  assert.equal(report.afterVisit, 'Band 4')
+  assert.equal(report.beforeSubmit, 0)
+  assert.equal(report.writes.length, 2)
+  assert.equal(report.writes[0].audioEqDGain, 0)
+  assert.equal('audioEqAGain' in report.writes[0], false, 'a pending multi-band reset must stay with its original scene')
+  assert.deepEqual(Object.keys(report.writes[1]), [...'ABCDEFGH'].map(id => 'audioEq' + id + 'Gain'))
+  assert.equal(report.afterReset, 'Band 4')
 }
 
 async function silentMonitoring(page) {
@@ -529,7 +609,10 @@ async function checkMasteringEditor(page, eq, { pick, press, preset, read, solo,
   assert.equal(await comparison.count(), 0)
   await press('Undo EQ edit')
   assert.equal(await read('audioEqEngine'), 4)
-  await pick('Reset EQ controls', { index: 1 })
+  await pick('Reset scope', { label: 'All frequencies' })
+  assert.equal(await read('audioEqDHz'), 20, 'choosing reset scope is passive')
+  await pick('Reset scope', { index: 0 })
+  await press('Reset')
   await pick('EQ engine', '1')
   assert.match(await eq.locator('.timing').innerText(), /1\.33 ms/)
   await pick('EQ oversampling', '0')
@@ -568,7 +651,7 @@ async function checkMasteringEditor(page, eq, { pick, press, preset, read, solo,
   await exact.press('Enter')
   await gain.press('ArrowUp')
   assert.equal(await read('audioEqDGain'), .05)
-  await pick('Reset EQ controls', { index: 1 })
+  await press('Reset')
   await press('Edit value · Frequency')
   const frequency = eq.getByRole('textbox', { name: 'Exact value · Frequency', exact: true })
   await frequency.fill('6k8')
@@ -580,7 +663,7 @@ async function checkMasteringEditor(page, eq, { pick, press, preset, read, solo,
   await point.press('ArrowRight')
   assert.equal(await read('audioEqDHz'), 6800)
   await press('Lock graph frequency')
-  await pick('Reset EQ controls', { index: 1 })
+  await press('Reset')
   assert.equal(await read('audioEqDHz'), 2350)
   assert.equal(await read('audioEqDGain'), 0)
 
@@ -646,7 +729,7 @@ async function checkMasteringEditor(page, eq, { pick, press, preset, read, solo,
   await eq.getByRole('button', { name: 'Edit Side', exact: true }).click({ button: 'right' })
   assert.deepEqual(await solo(), { lane: 1 })
   await eq.getByLabel('Mute band 4').check()
-  await pick('Edit curve', '0')
+  await press('Edit Mid')
   const link = eq.getByLabel('Link band edits')
   await link.check()
   await point.press('Shift+ArrowRight')
@@ -664,7 +747,7 @@ async function checkMasteringEditor(page, eq, { pick, press, preset, read, solo,
   assert.equal(await read('audioEqDGain'), -.04)
   assert.equal(await read('audioEqSideDGain'), 0)
 
-  await pick('Reset EQ controls', { index: 6 })
+  await press('Disable all bands')
   for (const id of 'ABCDEFGH') assert.equal(await read('audioEq' + id + 'On'), 0)
   assert.equal(await read('audioEqDGain'), -.04)
   await press('Undo EQ edit')

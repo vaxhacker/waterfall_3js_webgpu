@@ -17,8 +17,7 @@ const { outputFiles } = await build({
     import { defaults, palette } from './src/sim/settings'
     import { sceneToken } from './src/ui/loaded-scenes'
     import { updateWindowStyle } from './src/ui/window-theme'
-    import { mixerAddress } from './src/ui/mixer-address'
-    window.fixture = { loadStudios, instrumentOwner, sceneToken, instruments, defaults, palette, updateWindowStyle, mixerAddress }
+    window.fixture = { loadStudios, instrumentOwner, sceneToken, instruments, defaults, palette, updateWindowStyle }
   ` },
   plugins: [litStyles], define: await designerWorker(),
   loader: { '.webp': 'dataurl', '.wgsl': 'text', '.bin': 'empty' },
@@ -36,7 +35,7 @@ try {
   await page.addScriptTag({ content: outputFiles[0].text })
   await page.evaluate(() => window.fixture.loadStudios())
   const rows = await page.evaluate(async () => {
-    const { instruments, instrumentOwner, defaults, updateWindowStyle, palette, mixerAddress } = window.fixture
+    const { instruments, instrumentOwner, defaults, updateWindowStyle, palette } = window.fixture
     const rows = []
     const paint = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
     for (const [app, spec] of Object.entries(instruments)) {
@@ -49,7 +48,7 @@ try {
         playing: false, audible: false, owner: instrumentOwner(app, {}),
       })
       ui.addEventListener('tune', e => writes.push(e.detail))
-      ui.addEventListener('open-mixer', e => jumps.push(mixerAddress(e.detail)?.track))
+      ui.addEventListener('open-mixer', e => jumps.push(e.detail))
       ui.style.cssText = 'display:block;height:680px;overflow:auto'
       updateWindowStyle(ui.style, { ...defaults, ...palette('Lagoon') })
       document.body.append(ui)
@@ -61,7 +60,7 @@ try {
         const jump = root.querySelector('.channel-jump')
         const channel = root.querySelector('.channel-heading')
         const chain = root.querySelector('.app-chain')
-        face = (jump ? jump.nextElementSibling : root.firstElementChild)?.localName
+        face = (root.querySelector('.console-face')?.firstElementChild ?? jump?.nextElementSibling ?? root.firstElementChild)?.localName
         if (!face || !customElements.get(face)) throw Error(`${app} has no registered face`)
         const row = {
           app, width, face, bus: spec.bus, voice: spec.voice, console: !!spec.console, chain: !!chain,
@@ -86,7 +85,7 @@ try {
             row.open = !root.querySelector('mix-strip').hidden
             const box = channel.getBoundingClientRect(), panel = ui.getBoundingClientRect()
             row.inView = box.top >= panel.top - 1 && box.bottom <= panel.bottom + 1
-          } else row.target = jumps.pop()
+          }
         }
         rows.push(row)
       }
@@ -110,11 +109,10 @@ try {
   for (const row of rows) {
     const context = JSON.stringify(row)
     assert.equal(row.chain, !!row.bus && !row.console, context)
-    assert.equal(row.shortcut, !!row.bus && row.width < 600, context)
+    assert.equal(row.shortcut, row.chain && row.width < 600, context)
     assert.ok(row.overflow <= 1, context)
     if (!row.shortcut) continue
-    if (row.console) assert.equal(row.target, row.bus, context)
-    else assert.ok(row.open && row.focused && row.inView, context)
+    assert.ok(row.open && row.focused && row.inView, context)
   }
   console.log(rows.length, 'Sound app layouts passed')
   if (process.argv.includes('--report')) console.table(rows)

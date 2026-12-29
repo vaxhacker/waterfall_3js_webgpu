@@ -26,7 +26,7 @@ export class ChoiceKeys extends LitElement {
   }
   protected override render() {
     return html`<div role="group" aria-label=${this.name}>${this.keys.map(({ id, tint }) =>
-      html`<button type="button" aria-pressed=${this.chosen === id} @click=${() => emit(this, 'choice', id)}>
+      html`<button type="button" ?data-entry=${this.chosen === id} aria-pressed=${this.chosen === id} @click=${() => emit(this, 'choice', id)}>
         ${tint ? html`<i style=${`--tint:${tint}`}></i>` : nothing}${id}</button>`)}</div>`
   }
 }

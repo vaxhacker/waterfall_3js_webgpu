@@ -5,6 +5,7 @@ import { combVoices, dubModels, echoHeads, echoTime,
   spaceAdvice, spaceControls, spaceLabels, spaceMix, spacePower, spacePresets, type SpaceEffect, type SpaceKey } from '@waterfallsim/studio/scene/space-design'
 import type { Field } from '@waterfallsim/studio/ui/fields'
 import { MeteredInsert } from '@waterfallsim/studio/ui/insert-status'
+import { pitchName } from '@waterfallsim/studio/scene/note'
 import { headPositions, noteHz } from '@waterfallsim/studio/ui/space-display'
 import { chordMenu, deckMenu, dubMenu, headMenu } from '@waterfallsim/studio/ui/space-menu'
 import '@waterfallsim/studio/ui/space-pad'
@@ -37,10 +38,7 @@ class SpaceDevice extends MeteredInsert<SpaceKey> {
   }
   private get caption() {
     const s = this.settings, k = this.keys
-    if (this.effect === 'Comb') {
-      const note = s[k.audioCombPitch]
-      return combVoices[Math.round(s[k.audioCombVoice])] + ' · ' + (noteHz(note) * this.tuning() / 440).toFixed(1) + ' Hz'
-    }
+    if (this.effect === 'Comb') return combVoices[Math.round(s[k.audioCombVoice])]
     const model = Math.round(s[k.audioDubModel])
     if (model !== 2) return dubModels[model]
     const circuit = Math.round(s[k.audioEchoMachine])
@@ -105,7 +103,10 @@ class SpaceDevice extends MeteredInsert<SpaceKey> {
       <space-pad .scene=${this.editVisit} .track=${this.track} .effect=${id} .settings=${this.base ?? s} .live=${s}
         .sample=${this.sample} .active=${this.active}></space-pad>
       <div class="bank" data-layout=${comb ? 'comb' : tape ? 'tape' : 'space'}>
-        ${comb ? this.knobs('audioCombPitch', 'audioCombRing', 'audioCombDamp', 'audioCombSpread') : nothing}
+        ${comb ? html`<div class="pitch">
+          ${this.knob('audioCombPitch')}
+          <output>${pitchName(noteHz(s[k.audioCombPitch]))} · ${(noteHz(s[k.audioCombPitch]) * this.tuning() / 440).toFixed(1)} Hz</output>
+        </div>${this.knobs('audioCombRing', 'audioCombDamp', 'audioCombSpread')}` : nothing}
         ${tape || both ? html`
           ${this.knobs('audioEchoTime', 'audioEchoFeedback', 'audioEchoDrive')}
           ${this.knob('audioEchoAge', chorus ? 'Depth' : 'Age')}

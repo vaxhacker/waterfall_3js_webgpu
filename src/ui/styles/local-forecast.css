@@ -145,3 +145,9 @@ h2 small {
   h2 { text-shadow: none; }
   section { border: 1px solid CanvasText; }
 }
+/* Follow the four duration controls in forecastDials order. Highlighting
+   a time interval never seeks the storm or edits a setting. */
+.station:has(.durations > :nth-child(1):is(:hover, :focus-within)) { --interval-1: .3; }
+.station:has(.durations > :nth-child(2):is(:hover, :focus-within)) { --interval-2: .3; }
+.station:has(.durations > :nth-child(3):is(:hover, :focus-within)) { --interval-3: .3; }
+.station:has(.durations > :nth-child(4):is(:hover, :focus-within)) { --interval-4: .3; }

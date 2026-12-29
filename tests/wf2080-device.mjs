@@ -78,7 +78,7 @@ export async function checkWf2080(page) {
     await button('Drone').dispatchEvent('click', { detail: 2 })
     assert.deepEqual(await tuned(), [], 'a delayed second click still belongs to the first press')
     await button('Drone').click()
-    assert.deepEqual(await tuned(), [{ audioWf2080: 0, audioMixWf2080Solo: 0 }])
+    assert.deepEqual(await tuned(), [{ audioWf2080: 0 }])
     const put = volume => page.locator('#wf-test').evaluate(async (el, audioWf2080) => {
       el.settings = { ...el.settings, audioWf2080 }
       await el.updateComplete
@@ -93,35 +93,36 @@ export async function checkWf2080(page) {
     await page.waitForTimeout(650)
     await button('Drone').click()
     await button('Both').click()
-    assert.deepEqual(await tuned(), [{ audioWf2080: 0, audioMixWf2080Solo: 0 }, { audioWf2080Sound: 2, audioWf2080: 40 }])
+    assert.deepEqual(await tuned(), [{ audioWf2080: 0 }, { audioWf2080Sound: 2, audioWf2080: 40 }])
     // That volume is used once. A drag to zero afterwards ends it.
     await put(0)
     await button('Drone').click()
     assert.deepEqual(await tuned(), [drone])
-    // It joins a strip on Solo and leaves with its own Solo off, or every
-    // other strip would be silent once that one is released.
+    // Voice switches leave a different strip's solo intact.
     await page.locator('#wf-test').evaluate(el => { el.settings = { ...el.settings, audioWf2080: 0, audioMixDroneSolo: 1 } })
     await button('Drone').click()
-    assert.equal((await tuned())[0].audioMixWf2080Solo, 1)
+    assert.equal((await tuned())[0].audioMixWf2080Solo, undefined)
     await page.waitForTimeout(650)
     await button('Drone').click()
     const left = await page.locator('#wf-test').evaluate(el => [el.settings.audioWf2080, el.settings.audioMixWf2080Solo])
-    assert.deepEqual([await tuned(), left], [[{ audioWf2080: 0, audioMixWf2080Solo: 0 }], [0, 0]])
+    assert.deepEqual([await tuned(), left], [[{ audioWf2080: 0 }], [0, 0]])
     await page.locator('#wf-test').evaluate(el => { el.settings = { ...el.settings, audioMixDroneSolo: 0 } })
     await button('Drone').click()
     assert.equal((await tuned())[0].audioWf2080, drone.audioWf2080)
     // A press maps the sound on the strip, but the wheel never holds it.
     await rack.getByRole('slider', { name: 'Value · WF-2080 brightness', exact: true }).waitFor()
-    await rack.locator('.strip').getByRole('button', { name: 'LFO B · WF-2080 sound' }).waitFor()
+    await rack.getByRole('button', { name: 'Routing', exact: true }).click()
+    await rack.getByRole('button', { name: 'LFO B · WF-2080 sound' }).waitFor()
+    await rack.getByRole('button', { name: 'Back to instrument' }).click()
 
-    // With the app's sound off a press asks for it, and opens a closed strip.
+    // With the app's sound off a press asks for playback while preserving the strip mute.
     const woken = () => page.locator('#wf-test').evaluate(el => el.woken.splice(0))
     assert.deepEqual(await woken(), [])
     await page.locator('#wf-test').evaluate(el => Object.assign(el, { audible: false, settings: { ...el.settings, audioMixWf2080Mute: 1 } }))
     assert.equal(await rack.locator('.sound[aria-pressed=true]').count(), 0)
     await button('Both').dblclick()
     const both = await tuned()
-    assert.deepEqual([both.length, both[0].audioWf2080Sound, both[0].audioMixWf2080Mute, await woken()], [1, 2, 0, ['Wf2080']], 'a double click starts it once')
+    assert.deepEqual([both.length, both[0].audioWf2080Sound, both[0].audioMixWf2080Mute, await woken()], [1, 2, undefined, ['Wf2080']], 'a double click starts it once')
     assert.ok(both[0].audioWf2080 > 0)
     assert.equal(await button('Both').getAttribute('aria-pressed'), 'true', 'lit while the sound starts')
     await page.locator('#wf-test').evaluate(el => { el.audible = true })
@@ -178,7 +179,9 @@ export async function checkWf2080(page) {
     await page.keyboard.press('Enter')
     assert.deepEqual(await tuned(), [{ audioWf2080Layer3: 41 }])
     assert.equal(await rack.getByRole('button', { name: /^(Lower|Raise) / }).count(), 0)
-    await rack.locator('.strip').getByRole('button', { name: 'LFO B · WF-2080 layer 3' }).waitFor()
+    await rack.getByRole('button', { name: 'Routing', exact: true }).click()
+    await rack.getByRole('button', { name: 'LFO B · WF-2080 layer 3' }).waitFor()
+    await rack.getByRole('button', { name: 'Back to instrument' }).click()
     await checkLayout(page.locator('#wf-test'), rack, false)
     assert.equal(await rack.locator('input[type="file"]').count(), 0, 'the instrument uses its built-in sounds')
   } finally {
@@ -227,6 +230,7 @@ async function checkLayout(host, rack, inMixer) {
         phone: el.shadowRoot.querySelector('article').hasAttribute('data-phone'),
         width: el.clientWidth,
         overflow: el.scrollWidth > el.clientWidth || [...el.shadowRoot.querySelectorAll('.bank')].some(bank => bank.scrollWidth > bank.clientWidth + 1),
+        layerWidth: Math.min(...box('.layers .pad').map(key => key.width)),
         out: controls.some(item => item.right > face.right || item.left < face.left),
         over: controls.some(item => item.left < screen.right && item.right > screen.left && item.top < screen.bottom && item.bottom > screen.top),
         left: ears.filter(ear => ear.right <= face.left).length,
@@ -241,6 +245,7 @@ async function checkLayout(host, rack, inMixer) {
     const label = `${inMixer ? 'Mixer' : 'App'} ${width}px, panel ${panelWidth}px`
     assert.equal(layout.overflow, false, label)
     assert.equal(phone, panelWidth < 618, label)
+    if (!inMixer) assert.ok(layout.layerWidth >= 44, label + ' layer key width ' + layout.layerWidth)
     assert.deepEqual({ out, over, clipped }, { out: false, over: false, clipped: false }, label)
     assert.deepEqual([left, right, marks, screws], inMixer ? [2, 2, 2, 8] : [0, 0, 0, 0], label)
   }

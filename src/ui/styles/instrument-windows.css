@@ -34,6 +34,11 @@ header:has(.chain-actions) small { flex: 0 4 auto; }
 .chain-actions button:is(:hover, :focus-visible) {
   background: color-mix(in srgb, var(--aqua) 16%, transparent);
 }
+.chain-actions .chain[aria-expanded="true"] {
+  background: var(--aqua);
+  color: var(--desk-inverse, #06241f);
+}
+.chain-actions .chain[aria-expanded="true"] svg { color: inherit; }
 @media (pointer: coarse) {
   .chain-actions button { min-width: 40px; min-height: 40px; }
 }

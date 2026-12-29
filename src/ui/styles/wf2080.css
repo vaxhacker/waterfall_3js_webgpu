@@ -50,8 +50,8 @@ article {
 .controls {
   height: 373px;
   padding: 12px 10px 8px;
-  grid-template: 78px 1fr 30px / 1.15fr 3fr 3fr 2fr 1fr;
-  grid-template-areas: 'sounds sounds sounds sounds sounds' 'tone swell motion space chord' 'strip strip strip strip strip';
+  grid-template: 78px 1fr / 1.15fr 3fr 3fr 2fr 1fr;
+  grid-template-areas: 'sounds sounds sounds sounds sounds' 'tone swell motion space chord';
   row-gap: 12px;
 }
 
@@ -407,14 +407,6 @@ button { font: inherit; color: inherit; cursor: pointer; }
 [data-mapped]::after { content: ''; position: absolute; right: 4px; top: 20px; width: 6px; height: 6px; border-radius: 50%; background: #5fe9d2; box-shadow: 0 0 6px #44e8cd; }
 .layer[data-mapped]::after { display: none; }
 
-.strip { grid-area: strip; display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
-.strip strong { min-width: 0; overflow: hidden; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
-.strip strong::first-letter { text-transform: uppercase; }
-.strip parameter-routes { flex: none; }
-.strip parameter-routes::part(socket) { flex: none; width: 27px; height: 22px; margin-left: 3px; font-size: 11.5px; color: var(--ink); background: #15181a; border: 1px solid #50575a; border-radius: 3px; }
-.strip parameter-routes::part(connected) { color: #0b1514; background: var(--signal); }
-.strip .pin { margin: 0; color: var(--ink); }
-.strip .pin[aria-pressed='true'] { color: var(--amber); }
 
 @media (forced-colors: active) {
   :is(.fader, .layer):has(flow-slider:focus-within) { outline: 2px solid #fff8; outline-offset: -1px; }
@@ -441,19 +433,19 @@ button { font: inherit; color: inherit; cursor: pointer; }
 [data-phone] .value { position: relative; padding: 0; --round: 68px; }
 [data-phone] .value .ink { padding-top: 4px; white-space: nowrap; }
 [data-phone] .value .knob { margin: 7px 0 0; }
-[data-phone] .layers { place-self: stretch; width: auto; grid-template-columns: repeat(4, 1fr); align-content: start; padding: 4px 6px 0; }
+/* Keep the same two pairs as the rack when the Value wheel shares the row. */
+[data-phone] .layers { width: min(100%, 106px); align-content: start; padding-top: 4px; }
 [data-phone] .pad { height: 44px; }
 [data-phone] .controls {
   height: auto;
   padding: 12px 8px 8px;
-  grid-template: auto auto 34px / 1.15fr 1fr 1fr 1fr 1fr;
-  grid-template-areas: 'tone swell swell swell chord' 'motion motion motion space space' 'strip strip strip strip strip';
+  grid-template: auto auto / 1.15fr 1fr 1fr 1fr 1fr;
+  grid-template-areas: 'tone swell swell swell chord' 'motion motion motion space space';
   row-gap: 12px;
 }
 [data-phone] .sounds { gap: 9px; padding: 0 4px 9px; }
 [data-phone] .sound { font-size: 20px; }
 [data-phone] .fader { height: 182px; --travel: 96px; }
-[data-phone] .strip parameter-routes::part(socket) { width: 32px; height: 28px; }
 
 /* In a narrow standalone window, keep the module name and sound label in view. */
 @container wf-header (width < 350px) {
@@ -467,9 +459,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
     grid-template-areas: 'head head' 'sounds sounds' 'glass glass' 'pages pages' 'volume value' 'layers layers';
   }
   [data-phone] header maker-mark { display: none; }
-  [data-phone] .layers { margin-top: 8px; }
+  [data-phone] .layers { margin-top: 8px; width: 100%; grid-template-columns: repeat(4, 1fr); }
   [data-phone] .controls { grid-template-rows: auto auto auto; }
-  .strip { flex-wrap: wrap; justify-content: center; }
 }
 @container studio-chain (width < 340px) {
   [data-phone] h1 span { display: none; }
@@ -479,7 +470,6 @@ button { font: inherit; color: inherit; cursor: pointer; }
   .bank legend { gap: 2px; padding-inline: 1px; font-size: 11px; }
   .fader flow-slider::part(label) { font-size: 10px; letter-spacing: -.2px; white-space: normal; }
   .fader { --value-size: 12px; --value-pad: 1px 0; --input-width: 100%; }
-  [data-phone] .strip parameter-routes::part(socket) { width: 27px; }
 }
 
 @media (forced-colors: active) {

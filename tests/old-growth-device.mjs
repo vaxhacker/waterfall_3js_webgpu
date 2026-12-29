@@ -96,6 +96,8 @@ export async function checkOldGrowth(page) {
     await panel.getByRole('textbox', { name: 'Exact value · Height' }).fill('62')
     await page.keyboard.press('Enter')
     assert.deepEqual(await asked(), [{ redwoodHeight: 62 }])
+    assert.equal(await scale.getAttribute('aria-label'), 'A redwood of 62 meters beside a person and the falls')
+    assert.match(await panel.locator('.height p').textContent(), /203 ft/)
 
     // The drawing follows the tree, and rests while nothing about it changes.
     const drawing = () => scale.evaluate(async el => {

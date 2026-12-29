@@ -56,7 +56,7 @@ To build your own gesture, start on a fresh scene.
 | Scene (20) | Crest, Impact, Spray, Rain, Wind, Lightning, Fire, Pattern, Branching, Pigment. Each has a level and a trigger. | Follow continuous strength with Level. Use Trigger for a pulse on a new event. |
 | Synesthesia (10) | Light, Chroma, Warmth, Change, Hue. Each has a level and a trigger. | Sample a region of the rendered picture. Drive visual controls, water textures and eligible effects. |
 | Drums & grains (5) | Kick, Snare, Hi-hat, Grain burst, Grain pitch | Follow the written rhythm or grain pattern even when the mixer strip is muted. |
-| Input (4) | Full signal, Bass, Midrange, Treble. In Water mode these same slots read Water mix, Crest, Impact, Spray. | Use **Open Input** for a mic, tab or Mixer output. Choose **Sens0R → Water pickup** for Water. The four slots follow the single active input. |
+| Input (4) | Full signal, Bass, Midrange, Treble. In Water mode these same slots read Water mix, Crest, Impact, Spray. | Use **Apps → Input** for a mic, tab or Mixer output. Choose **Sens0R → Water pickup** for Water. The four slots follow the single active input. |
 
 Scene, picture and pattern routes can coexist with Input. Water pickup defaults to contacts. Raise the waterfall pickup to get Crest and Spray there, or choose Scene readings directly. Tab and Mic feed the analyzer. Mix taps the combined decks before Master inserts. Starting Mic mutes playback. Starting playback disconnects Mic.
 

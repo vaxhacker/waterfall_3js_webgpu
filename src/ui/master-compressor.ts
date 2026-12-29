@@ -1,8 +1,7 @@
 import { amplitudeDb } from '@waterfallsim/sdk/audio/decibels'
-import { appTitles } from '@waterfallsim/studio/app/app-titles'
 import { html, LitElement, nothing } from 'lit'
 import { gluePresets } from '@waterfallsim/studio/scene/glue-design'
-import { detectorLanes, firstSceneLane, isPictureLane, sensorLabel } from '@waterfallsim/studio/scene/scene-signals'
+import { detectorLanes, firstSceneLane, sensorLabel } from '@waterfallsim/studio/scene/scene-signals'
 import type { Sidechain } from '@waterfallsim/studio/scene/sidechain'
 import type { Settings } from '@waterfallsim/studio/scene/settings'
 import { glueAttack, glueModels, glueNotes, glueRelease, glueVoice, glueVoices, hardwareNotes } from '@waterfallsim/studio/scene/glue-models'
@@ -157,7 +156,10 @@ export class MasterCompressor extends SettingsPanel {
             Attack ${showTime(glueAttack(model, attack))} · Release ${showTime(glueRelease(model, release))}
           </small>
         </div>
-        ${this.dial(k.audioGlueColor, 'Color')}
+        <div class="color-stage" ?data-idle=${live === 'Clean'}>
+          ${this.dial(k.audioGlueColor, 'Color')}
+          ${live === 'Clean' ? html`<small>Stored · Clean skips Color</small>` : nothing}
+        </div>
       </div>
       ${this.comparing ? html`<glue-bench .dials=${this.snapshot} @dismiss=${this.toggleComparison}
         @use-circuit=${(event: CustomEvent<number>) => {
@@ -188,9 +190,6 @@ export class MasterCompressor extends SettingsPanel {
     const active=s[k.audioGlueMix]>0 && s[k.audioGlueBypass]<0.5
     const source=detectorLanes[Math.round(s[k.audioGlueSource])]??-1
     const savedSource=detectorLanes[Math.round(this.writtenDials[k.audioGlueSource])]??-1
-    const field = isPictureLane(source) ? { picture: source }
-      : source >= firstSceneLane ? 'sceneGain' : source >= 0 && this.chain?.mode === 'Water' ? 'senseFalls' : null
-    const app = field ? appTitles.sensor : appTitles.input
     return html`
       <device-strip label="Glue" .field=${k.audioGlueBypass} .mix=${k.audioGlueMix} .subject=${trackName(this.track)+' Glue'}
         hint="Compress this strip. Off keeps the settings and passes the original through. Turning on at zero mix restores 100%."
@@ -216,10 +215,7 @@ export class MasterCompressor extends SettingsPanel {
           </div>
           <div class="meter">
             <glue-gauge .track=${this.track} .running=${this.running !== false} .enabled=${active}></glue-gauge>
-            <div class="legend">${this.describe(source)}
-              <button class="open-input" aria-description="Open ${app} without changing the Glue key."
-                @click=${() => emit(this, 'open-input', field)}>Open ${app} ↗</button>
-            </div>
+            <div class="legend">${this.describe(source)}</div>
           </div>
           <div class="bank time">
             ${this.dial(k.audioGlueAttack,'Attack')}

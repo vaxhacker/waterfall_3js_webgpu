@@ -160,3 +160,16 @@ select { min-width: 0; max-width: 42% }
   .sticks button { width: 12cqi; height: 12cqi }
   .sticks b { display: none }
 }
+/* Keep the transport clear of the screen as the printed panel shrinks. */
+@container (width < 410px) {
+  .panel { margin-bottom: 58px; }
+  .transport { inset: 100% 0 auto; padding: 6px; gap: 6px; }
+  .transport button { height: 44px; font-size: 13px; }
+  .transport button::after { inset: 0; }
+  .legend, small { font-size: 12px; }
+}
+.touch-hint { display: none; }
+@media (pointer: coarse) {
+  .touch-hint { display: block; }
+  .touch-hint + .keys { display: none; }
+}

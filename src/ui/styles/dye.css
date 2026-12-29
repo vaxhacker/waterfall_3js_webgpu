@@ -150,7 +150,7 @@ button:disabled { opacity: .62; cursor: default; }
 .well code { font: bold 12px/1 ui-monospace, monospace; }
 .well b { color: #142e3c; font-size: 14px; }
 .well .probe { width: 36px; min-height: 36px; }
-studio-tabs { min-height: 204px; }
+studio-tabs { min-height: 204px; --tab-basis: 45%; }
 i { height: 14px; border-radius: 14px 2px; box-shadow: inset 0 0 0 1px #1624323b; }
 .mix {
   grid-template-columns: minmax(0, 2fr) minmax(198px, 1fr);

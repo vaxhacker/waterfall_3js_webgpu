@@ -66,6 +66,21 @@ test('traffic, distant calls and drifting chords run in seconds and do not advan
   assert.ok(new Set(chords.map(([, , notes]) => notes.join())).size >= 6)
 })
 
+test('a speed edit applies to the next car and leaves the passing car on its original path', () => {
+  const clock = m.streetClock(0)
+  const mix = { ...state, audioCityTraffic: 30, audioCitySpeed: 20 }
+  const vehicles = []
+  const advance = (now, until) => clock.schedule(mix, now, until, car => vehicles.push(car), () => {}, () => {})
+  advance(0, .5)
+  assert.equal(vehicles.length, 1)
+  const original = { ...vehicles[0] }
+  mix.audioCitySpeed = 88
+  advance(.5, 4)
+  assert.ok(vehicles[1].speed > original.speed)
+  assert.deepEqual(vehicles[0], original)
+  for (const t of [.5, .75, 1]) assert.deepEqual(m.crossing(vehicles[0], t), m.crossing(original, t))
+})
+
 test('car paths match both stereo directions and bend in pitch at the curb', () => {
   for (const settings of [state, ...m.cityPresets.map(item => item.patch)]) {
     const car = m.car(settings, 0, 1)

@@ -232,7 +232,7 @@ summary{cursor:pointer;font-size:13px;color:var(--cap);font-weight:600}
 }
 .family { text-transform: uppercase; color: var(--ink); font-weight: bold; letter-spacing: .12em; text-shadow: var(--engrave); }
 :host([inline]) .power {
-  margin-left: auto; min-height: 38px; width: 95px; font-weight: bold;
+  margin-left: auto; min-height: 38px; width: 95px; min-width: max-content; white-space: nowrap; font-weight: bold;
   text-align: left; color: #fff9e8; background: linear-gradient(#484845,#151619);
   box-shadow: inset 0 1px 1px #fffa,0 2px 2px #0008; border: 1px solid #101310;
 }
@@ -409,7 +409,28 @@ summary{cursor:pointer;font-size:13px;color:var(--cap);font-weight:600}
   .nameplate { font-size: 14px; }
   .nameplate svg { width: 25px; }
   :host([inline]) .power { width: 75px; font-size: 12px; }
+  :host([inline]) .power::before { margin-right: 4px; }
 }
 @media (pointer: coarse), (max-width: 620px) {
   :host([inline]) .read { height: 32px; }
 }
+
+:host([inline]) .control.stops { flex:1 1 160px; max-width:350px; }
+/* Boards with Position have two switch groups and a matched Drive / Output pair.
+   Respond to this fieldset's space as other bands wrap around it. */
+:host([inline]) fieldset:has(> .stops[data-key=pre]) { container: amplifier / inline-size; }
+:host([inline]) .stops[data-key=pre] { flex-basis:74px; max-width:125px; }
+:host([inline]) .stops[data-key=pre] > div { grid-template-columns:minmax(0,1fr); }
+@container amplifier (width < 400px) {
+  :host([inline]) .stops[data-key=color] { flex-basis:60%; }
+  :host([inline]) .stops[data-key=pre] { flex-basis:30%; }
+}
+@container (width < 340px) {
+  :host([inline]) .actions div { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+:host([inline]) .stops > div { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:4px; margin-top:5px; }
+:host([inline]) .stops button { min-width:0; min-height:36px; white-space:normal; overflow-wrap:anywhere; }
+:host([inline]) .stops button[aria-pressed=true] { background:var(--cap); color:#141519; box-shadow:inset 0 -4px #0005; }
+:host([inline]) .actions { display:grid; gap:6px; }
+:host([inline]) .actions div { grid-row:1; }
+:host([inline]) .actions :is(p,small) { margin:0; }

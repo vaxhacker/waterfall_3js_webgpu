@@ -8,13 +8,11 @@ interface KnobCell { kind: 'knob'; key: Parameter; big?: boolean; hint?: string 
 interface KeysCell { kind: 'keys'; key: Parameter; options: readonly string[]; hint?: string }
 /** Many states, one step at a time. */
 interface StepCell { kind: 'step'; key: Parameter; options: readonly string[] }
-/** Something outside the bass that can play a note. */
-interface StrikeCell { kind: 'strike'; key: 'audioPanFordStrike' }
 /** Ends every echo that still rings. */
 interface StopCell { kind: 'stop' }
 /** Mute and Solo share one place. */
 interface LampsCell { kind: 'lamps'; lamps: readonly { key: Parameter; hint: string }[] }
-export type Cell = KnobCell | KeysCell | StepCell | StrikeCell | StopCell | LampsCell
+export type Cell = KnobCell | KeysCell | StepCell | StopCell | LampsCell
 
 const big = (key: Parameter): Cell => ({ kind: 'knob', key, big: true })
 const knob = (key: Parameter, hint?: string): Cell => ({ kind: 'knob', key, ...(hint ? { hint } : {}) })
@@ -25,8 +23,8 @@ export const groups: readonly { name: string; cells: readonly Cell[] }[] = [
   { name: 'Notes', cells: [
     big('audioPanFordRoot'),
     knob('audioPanFordBars'), knob('audioPanFordNotes'),
-    { kind: 'step', key: 'audioPanFordInterval', options: figures.map(({ name }) => name) }, knob('audioTempo', 'Play the loop slower or faster. Everything in the scene that keeps time follows.'),
-    knob('audioPanFordEntry'), { kind: 'strike', key: 'audioPanFordStrike' },
+    { kind: 'step', key: 'audioPanFordInterval', options: figures.map(({ name }) => name) },
+    knob('audioPanFordEntry'),
     knob('audioPanFordRest'), knob('audioPanFordLate'),
   ] },
   { name: 'Tone', cells: [big('audioPanFordDepth'), big('audioPanFordHarmonics'), big('audioPanFordLength'), knob('audioPanFordTouch')] },
@@ -50,7 +48,7 @@ export const groups: readonly { name: string; cells: readonly Cell[] }[] = [
 ]
 
 const short: Partial<Record<Parameter, string>> = {
-  audioTempo: 'Tempo', audioMixPanFordDry: 'Fader', audioMixPanFordTapeA: 'Send A', audioMixPanFordTapeB: 'Send B',
+  audioMixPanFordDry: 'Fader', audioMixPanFordTapeA: 'Send A', audioMixPanFordTapeB: 'Send B',
   audioMixPanFordMute: 'Mute', audioMixPanFordSolo: 'Solo',
 }
 /** The name of a setting without the words its group already says. */

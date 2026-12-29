@@ -2159,6 +2159,14 @@ async function onPhones(browser, code, errors) {
     const x = page.locator('settings-explorer')
     const { item, row, count } = treeOf(x)
     const tap = (id) => row(id).tap()
+    // Give the closed root a cue without losing the path after expansion.
+    const cue = x.getByText('Expand This scene to explore its settings.')
+    await cue.waitFor()
+    await row('~scene').locator('.twist').tap()
+    await cue.waitFor({ state: 'detached' })
+    await x.locator('crumb-trail[label="Folder path"]').waitFor({ state: 'attached' })
+    await row('~scene').locator('.twist').tap()
+    await cue.waitFor()
     // The tree comes first. An open leaf holds its control.
     await tap('World')
     await tap('World › Growth & vines')
