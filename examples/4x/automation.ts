@@ -282,7 +282,7 @@ export function automation(d: Desk, advance: (g: Galaxy, steps: number) => void)
             classes: profile.classes,
             pay: profile.pay,
             members: p.classes,
-            employed: p.occupied,
+            employedByClass: p.occupied,
             access: p.access,
             dependents: p.dependents,
             stores: s.stores,
