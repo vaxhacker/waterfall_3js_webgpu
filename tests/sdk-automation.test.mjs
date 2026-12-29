@@ -1,17 +1,32 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { resolve } from 'node:path'
 import { build } from 'esbuild'
 
 const { outputFiles } = await build({
   stdin: {
-    contents: "export * from '@waterfallsim/sdk/automation';export * from '@waterfallsim/sdk/webmcp'",
-    resolveDir: process.cwd(),
+    contents: `
+      export * from '@waterfallsim/sdk/automation'
+      export * from '@waterfallsim/sdk/webmcp'
+      export * as core from '@waterfallsim/sdk/script/runtime'
+      export * as studio from '@waterfallsim/studio/scene/waterfall-script'
+    `,
+    resolveDir: resolve('src'),
   },
   bundle: true, write: false, format: 'esm', platform: 'node', target: 'es2022',
 })
-const { command, appAutomation, registerTools } = await import(
+const { command, appAutomation, registerTools, core, studio } = await import(
   'data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64')
 )
+
+test('Core and Studio share the WaterfallScript runtime and value classes', () => {
+  assert.equal(core.WaterfallScript,studio.WaterfallScript)
+  assert.equal(core.Fields,studio.Fields)
+  const script=new studio.WaterfallScript()
+  const value=script.run('({level: 25})')
+  assert.ok(value instanceof core.Fields)
+  assert.equal(core.display(value),'{"level": 25}')
+})
 
 function desk(staged = false) {
   const room = { level: 30 }

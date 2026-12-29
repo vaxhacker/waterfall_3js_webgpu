@@ -20,6 +20,20 @@ const { metafile } = await build({
 
 const hosts = new Set(Object.values(entryPoints))
 const inputs = Object.keys(metafile.inputs)
+// Check the simulator itself and all standalone hosts. A second copy of the
+// language breaks Fields and ScriptFunction identity across the packages.
+function requireAutomation(name, graph) {
+  for (const shared of ['automation', 'webmcp', 'script/runtime']) {
+    const entry = 'node_modules/@waterfallsim/sdk/' + shared + '.js'
+    assert.ok(Object.hasOwn(graph.inputs, entry), name + ' must use the installed ' + shared + ' module')
+    assert.equal(
+      Object.keys(graph.inputs).filter(path => path.endsWith(entry)).length,
+      1,
+      name + ' must use a single ' + shared + ' module',
+    )
+  }
+}
+requireAutomation('WaterfallSim', metafile)
 // The only virtual module is the sheet shared by the Lit controls.
 const sharedInteraction = 'lit-styles:shared-interaction'
 assert.ok(inputs.includes(sharedInteraction), 'Missing shared interaction styles')
@@ -122,14 +136,8 @@ for (const name of [
       'Missing installed package ' + id,
     )
   }
-  if (name !== 'tools') {
-    for (const shared of ['automation', 'webmcp', 'script/runtime']) {
-      assert.ok(
-        Object.keys(demo.inputs).includes('node_modules/@waterfallsim/sdk/' + shared + '.js'),
-        name + ' must use the installed ' + shared + ' module',
-      )
-    }
-  }
+  // The optional iframe launcher has no commands of its own.
+  if (name !== 'tools') requireAutomation(name, demo)
   if (desktop) {
     if (music) {
       for (const file of [

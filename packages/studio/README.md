@@ -20,6 +20,20 @@ in compilerOptions.types. Import `litStyles` from `@waterfallsim/studio/styles`
 as an esbuild plugin. Load WGSL as text, .bin and .webp as files, and
 .inline.webp as data URLs.
 
+## Offer WaterfallScript and WebMCP
+
+The simulator imports `offerTools` from `@waterfallsim/studio/automation/register`
+for a scene host. Its dispatcher owns scene permissions and loading. For an
+independent app, use `appAutomation`, `command`, `offerPage` and `scriptPanel`
+from [Core](../sdk/README.md#waterfallscript-and-webmcp). Studio exposes the
+same functions, including `registerTools`, through `@waterfallsim/studio/automation/app`.
+
+The public `@waterfallsim/studio/scene/waterfall-script` entry re-exports
+`@waterfallsim/sdk/script/runtime`. A value created by either entry passes
+the same `instanceof Fields` test. Install the matching Core archive once.
+See the [example command guide](../../docs/architecture/SDK-PLAN.md#one-automation-path-for-the-examples)
+for the standalone console, remote requests and script examples.
+
 ## Draw a waterfall
 
 ```ts
