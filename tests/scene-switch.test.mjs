@@ -658,7 +658,7 @@ test('a pending loading view never creates land, claims a shader or changes cach
 test('an older GPU completion cannot dismiss a newer scene preview', async () => {
   const closed = []
   const older = { close: () => assert.fail('the old view is no longer owned') }
-  const current = { close: finished => closed.push(finished) }
+  const current = { close: finished => { closed.push(finished) } }
   const fences = []
   const device = { queue: { onSubmittedWorkDone: () => new Promise(resolve => fences.push(resolve)) } }
   const lab = Object.assign(Object.create(m.Lab.prototype), {
@@ -696,7 +696,7 @@ test('choosing a different material before the first full frame waits for its ow
   const lab = Object.assign(Object.create(m.Lab.prototype), {
     ready: false, stage: { renderer, single: true },
     budget: { render: s => s }, audio: { prepareField() {} }, resetProbe() {},
-    loadingView: { close: () => calls.push('retired') },
+    loadingView: { close: () => { calls.push('retired') } },
     showLoadingView: (s, opening) => calls.push([s, opening]),
   })
   lab.prepareSwitch(scene, true)
@@ -705,4 +705,71 @@ test('choosing a different material before the first full frame waits for its ow
   finish()
   await compiling
   assert.equal(lab.waitingForScene(), false)
+})
+
+test('a cut with Full only still waits for the newest material during startup', async () => {
+  const calls = [], finish = []
+  const renderer = {
+    matches: () => true,
+    prefetch: (scene, mode) => {
+      calls.push([scene, mode])
+      return new Promise(resolve => finish.push(resolve))
+    },
+  }
+  const lab = Object.assign(Object.create(m.Lab.prototype), {
+    ready: false, stage: { renderer, single: true }, pacer: { software: false },
+    budget: { render: s => s }, audio: { prepareField() {} }, resetProbe() {},
+    // Full only never installs a loading view.
+    showLoadingView() {},
+  })
+  const first = m.preset(0), next = m.preset(1)
+  lab.prepareSwitch(first, true)
+  lab.prepareSwitch(next, true)
+  assert.deepEqual(calls, [[first, 'cut'], [next, 'cut']])
+  finish[0]()
+  await Promise.resolve()
+  assert.equal(lab.waitingForScene(), true)
+  finish[1]()
+  await Promise.resolve()
+  assert.equal(lab.waitingForScene(), false)
+})
+
+test('Program blackout blocks a cold cut and cancels a visible or fading loading view', t => {
+  const stage = { renderer: {}, single: true, blackout: 0, liveBlackout: 0 }
+  const programFade = { black: false, toggle() { this.black = !this.black } }
+  const lab = Object.assign(Object.create(m.Lab.prototype), {
+    ready: true, stage, programFade, pacer: { software: false }, canvas: {}, device: {},
+    budget: { limits: { edge: 0 } }, audio: { prepareField() {} }, resetProbe() {},
+    sceneWait: () => () => true,
+  })
+  const started = t.mock.method(m.LoadingView.prototype, 'start', () => false)
+  const cut = () => lab.prepareSwitch(m.preset(0), true)
+  cut()
+  assert.equal(started.mock.callCount(), 1)
+  const closed = []
+  lab.loadingView = { close: done => { closed.push(done) } }
+  lab.toggleProgramFade(0)
+  assert.deepEqual(closed, [false])
+  cut()
+  stage.liveBlackout = 1
+  cut()
+  lab.toggleProgramFade(1000)
+  stage.liveBlackout = .5
+  cut()
+  stage.liveBlackout = 0
+  stage.blackout = .5
+  cut()
+  assert.equal(started.mock.callCount(), 1)
+  stage.blackout = 0
+  cut()
+  assert.equal(started.mock.callCount(), 2)
+
+  let cancelled = 0
+  const fade = { cancel() { cancelled++ } }
+  lab.loadingView = { close: done => done && fade }
+  lab.stopLoadingView(true)
+  assert.equal(cancelled, 0)
+  lab.toggleProgramFade(2000)
+  assert.equal(cancelled, 1)
+  assert.equal(lab.loadingFade, undefined)
 })

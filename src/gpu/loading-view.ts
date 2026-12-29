@@ -58,7 +58,7 @@ interface Options {
  * Auto fit sample stream. Closing the view invalidates pending GPU callbacks. */
 export class LoadingView {
   private frame = 0
-  private stop?: (finished: boolean) => void
+  private stop?: (finished: boolean) => Animation | undefined
   private closed = false
   private openingPair?: Promise<void>
   private release?: () => void
@@ -130,6 +130,7 @@ export class LoadingView {
             // full renderer behind it. Never fade through another selection.
             const fade = view.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 210, fill: 'forwards' })
             void fade.finished.then(remove, remove)
+            return fade
           }
           ctx.configure({ device, format, alphaMode: 'opaque' })
           const draw = makeView(device, p, ctx, view, data, s, camera.fork(), dispose)
@@ -180,8 +181,9 @@ export class LoadingView {
     this.closed = true
     this.release?.()
     cancelAnimationFrame(this.frame)
-    this.stop?.(finished)
+    const fade = this.stop?.(finished)
     this.visible = false
+    return fade
   }
 }
 

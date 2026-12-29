@@ -1352,8 +1352,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     void this.updateComplete.then(() => this.fader?.updateComplete).then(() => this.fader?.focusSlider())
   }
   private readonly fadeProgram = () => {
-    this.lab.programFade.toggle(performance.now())
-    this.lab.invalidate()
+    this.lab.toggleProgramFade(performance.now())
     this.requestUpdate()
   }
   private readBeat = () => {

@@ -368,14 +368,28 @@ export class Lab {
   onStats = () => {}
   onLoadingView = (_visible: boolean, _finished = false) => {}
   private loadingView: LoadingView | undefined
+  private loadingFade: Animation | undefined
   private stopLoadingView(finished = false) {
-    this.loadingView?.close(finished)
+    // A completed preview may still cover Program during its short reveal.
+    // Cancel that reveal on another cut, a blackout or device loss.
+    this.loadingFade?.cancel()
+    const fade = this.loadingView?.close(finished)
     this.loadingView = undefined
+    this.loadingFade = fade
+    if (fade) fade.onfinish = () => {
+      if (this.loadingFade === fade) this.loadingFade = undefined
+    }
+  }
+  toggleProgramFade(now: number) {
+    this.programFade.toggle(now)
+    if (this.programFade.black) this.stopLoadingView()
+    this.invalidate()
   }
   private showLoadingView(settings: Settings, opening: boolean) {
     const { device, canvas, camera } = this
     if (!canvas || !device || this.capture || this.scrub || this.crossfader || this.compact ||
-        this.pacer.software || this.photoOpen || this.recordSize || this.recovering) return
+        this.pacer.software || this.photoOpen || this.recordSize || this.recovering ||
+        this.programFade.black || this.stage.liveBlackout || this.stage.blackout) return
     const view = new LoadingView()
     const started = view.start({
       canvas, device, settings, camera, edge: this.budget.limits.edge, opening,
@@ -1289,7 +1303,9 @@ export class Lab {
     this.sceneLoad = selection && this.ready ? {
       ...selection, scene: presets[this.index]?.name ?? 'Custom', terrain: 'requested',
     } : undefined
-    const retarget = cut && !this.ready && !!this.loadingView
+    // Full only has no preview, but the first attached renderer still needs
+    // to prepare a replacement selection before drawing its first frame.
+    const retarget = cut && !this.ready && (!!this.loadingView || (!!this.renderer && !this.compact && !this.pacer.software))
     this.stopLoadingView()
     this.exposure?.abort(new Error('The scene changed during the exposure.'))
     this.resetProbe()
@@ -1986,6 +2002,8 @@ export class Lab {
       }
       this.stage.awaited = false
       this.beforeRender(Math.max(0, (now - this.before) / 1000))
+      // A tour can start fading the stage inside beforeRender.
+      if (this.stage.blackout && (this.loadingView || this.loadingFade)) this.stopLoadingView()
       this.stage.warmHidden()
       if (this.stage.awaited || this.stage.waitingForPartner || this.guessing || (this.stage.preparing && this.renderer?.compilingAny)) this.compiled = true
       if (this.sim !== previous || this.index !== previousIndex) this.resetProbe()
