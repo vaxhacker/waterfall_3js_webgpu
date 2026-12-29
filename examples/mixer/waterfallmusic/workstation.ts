@@ -347,6 +347,7 @@ export function createWorkstation(
   const close = () => {
     if (scope.signal.aborted) return
     revoke?.()
+    automation.close()
     disconnect()
     controls.devices.midi.disconnect()
     controls.devices.clear()

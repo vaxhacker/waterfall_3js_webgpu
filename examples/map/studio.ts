@@ -171,6 +171,7 @@ select{font-size:15px}
   dispose() {
     this.publish = false
     this.remove()
+    this.automation.close()
     this.session.dispose()
   }
   private readonly invalidate = () => this.requestUpdate()

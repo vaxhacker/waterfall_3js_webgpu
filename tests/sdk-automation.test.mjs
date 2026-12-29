@@ -120,6 +120,30 @@ test('local scripts have variables and reset, remote scripts start fresh, page a
   assert.throws(()=>app.run('before'))
 })
 
+test('the running-app connection shares the desk and isolates callers, errors and lifetime', async () => {
+  const app = desk()
+  const api = app.waterfallScript
+  const first = api.session()
+  const other = api.session()
+  const tool = api.commands.find(item=>item.name==='mix')
+  assert.equal(tool.readOnly,false)
+  tool.inputSchema.properties.level.maximum=999
+  await assert.rejects(api.call('mix',{level:101}))
+  await Promise.all([first.run('let n=42'),first.run('mix({level:n})')])
+  assert.deepEqual(await api.call('read'),{level:42})
+  assert.deepEqual((await first.run('read()')).value,{level:42})
+  await assert.rejects(other.run('n'))
+  await assert.rejects(first.run('unknown()'))
+  assert.equal((await first.run('n')).value,42)
+  assert.throws(()=>app.run('n'))
+  assert.equal((await other.run('read().level')).value,42)
+  app.close()
+  await assert.rejects(first.run('mix({level:12})'),/closed/)
+  await assert.rejects(api.call('mix',{level:1}),/closed/)
+  assert.throws(()=>api.session(),/closed/)
+  assert.equal(app.room.level,42)
+})
+
 test('one direct edit defers until success and failures roll back variables and pending writes',()=>{
   const app=desk()
   app.run('let marker = 1')

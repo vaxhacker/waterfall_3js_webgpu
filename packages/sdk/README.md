@@ -84,6 +84,17 @@ revoke()
   submission. Only a successful write commits the copy. MapSimulator uses
   this for a single undo step. A custom `interpreter(local)` can implement
   a domain language and use `scriptCommands` to share the command bridge.
+- `waterfallScript` connects trusted clients to this running app. Its
+  `commands` expose unprefixed names, schemas and read-only flags. Calling
+  `waterfallScript.call("level")` returns the same data as
+  `call("monitor_level")` and rejects invalid requests. Create a separate
+  interpreter with `waterfallScript.session()`. Its `run(source)` returns a
+  promise for transcript `lines` and a detached `value` when available.
+  Each submission completes in order. Clients share the live app state
+  while keeping variables separate from each other and the UI.
+- `close()` ends the host, aborts its registrations, clears the local
+  prompt and prevents further calls from existing sessions. Call it when
+  permanently disposing an embedded app. A page owner does this on exit.
 - `offerPage` exposes `window.waterfallAutomation` and offers tools only in
   the top window. Call its returned disposer on teardown. An embedded desk
   can opt in with `desk.offer(abortController.signal)` and its own prefix.

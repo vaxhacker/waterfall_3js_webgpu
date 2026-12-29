@@ -71,7 +71,7 @@ export class MusicScript {
   reset() {
     this.language.reset()
   }
-  run(source: string): string {
+  run(source: string, report?: (value: Value) => void): string {
     const { project, transport } = this
     // Stage writes against a detached score. A later failing operation or
     // work-limit exception must discard all edits and any playback command.
@@ -290,6 +290,7 @@ export class MusicScript {
         if (repeat !== undefined) transport.loop = repeat
       })
       action?.()
+      report?.(value)
       return result
     })
   }

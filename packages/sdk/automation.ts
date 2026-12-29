@@ -14,7 +14,10 @@ export interface AppAutomationOptions {
   session?: () => { commands: readonly AppCommand[]; commit(): void }
   /** A domain can already have a richer WaterfallScript vocabulary.
    * Make a separate interpreter for remote calls to isolate local bindings. */
-  interpreter?: (local: boolean) => { run(source: string): string; reset(): void }
+  interpreter?: (local: boolean) => {
+    run(source: string, report?: (value: Value) => void): string
+    reset(): void
+  }
 }
 
 export function command(
@@ -201,13 +204,14 @@ function scriptHost(options: AppAutomationOptions) {
   const language = new WaterfallScript()
   return {
     reset: () => language.reset(),
-    run(source: string) {
+    run(source: string, report?: (value: Value) => void) {
       const transaction = options.session?.()
       const host = scriptCommands(transaction?.commands ?? options.commands, !!transaction)
       return language.run(source, host, value => {
         const result = display(value)
         if (host.pending) transaction?.commit()
         host.commit()
+        report?.(value)
         return result
       })
     },
@@ -223,6 +227,10 @@ export function appAutomation(options: AppAutomationOptions) {
   if (!/^[a-z][a-z0-9_]{0,31}$/.test(prefix)) throw Error('Invalid tool prefix')
   const create = options.interpreter ?? (() => scriptHost(options))
   const local = create(true)
+  const lifetime = new AbortController()
+  function connected() {
+    if (lifetime.signal.aborted) throw Error('This app has closed.')
+  }
   const tools = new Map<string, AppCommand>()
   const insert = (tool: AppCommand) => {
     const name = prefix + '_' + tool.name
@@ -253,7 +261,9 @@ export function appAutomation(options: AppAutomationOptions) {
   )
   const call = async (name: string, input?: unknown, signal?: AbortSignal): Promise<unknown> => {
     try {
-      if (signal?.aborted) throw Error('The request was cancelled.')
+      connected()
+      signal = signal ? AbortSignal.any([lifetime.signal, signal]) : lifetime.signal
+      if (signal.aborted) throw Error('The request was cancelled.')
       const cmd = tools.get(name)
       if (!cmd) throw Error('Unknown tool. Use list() for available tools.')
       const args = argumentsFor(cmd, input)
@@ -264,14 +274,64 @@ export function appAutomation(options: AppAutomationOptions) {
       return { error: error instanceof Error ? error.message : 'Tool failed.' }
     }
   }
+  // Use the simulator's connection shape for trusted clients. Only WebMCP
+  // needs the page-wide prefix. A session owns its variables, never its desk.
+  const waterfallScript = {
+    get commands() {
+      return list().map(({ name, title, description, inputSchema, annotations }) => ({
+        name: name.slice(prefix.length + 1),
+        title,
+        description,
+        inputSchema,
+        readOnly: !!annotations.readOnlyHint,
+      }))
+    },
+    async call(name: string, input?: Record<string, unknown>) {
+      const reply = await call(prefix + '_' + name, input)
+      if (reply && typeof reply === 'object' && 'error' in reply) throw Error(String(reply.error))
+      return reply
+    },
+    session() {
+      connected()
+      const language = create(false)
+      return {
+        // App interpreters are synchronous. Each submission finishes before
+        // the next one starts, even when callers queue several promises.
+        async run(source: string) {
+          connected()
+          if (typeof source !== 'string') throw Error('Expected WaterfallScript source text.')
+          let value: unknown
+          const text = language.run(source, result => {
+            try {
+              // Formatting already bounded the result. Functions and panels
+              // can appear in the transcript but never in the data channel.
+              value = fromScript(result, () => {})
+            } catch {
+              value = undefined
+            }
+          })
+          return { lines: [text], ...(value !== undefined && { value }) }
+        },
+      }
+    },
+  }
+  const run = (source: string) => {
+    connected()
+    return local.run(source)
+  }
   return {
     list,
     call,
+    waterfallScript,
     async offer(signal: AbortSignal) {
-      await registerTools(list(), call, signal)
+      await registerTools(list(), call, AbortSignal.any([signal, lifetime.signal]))
     },
-    run: (source: string) => local.run(source),
+    run,
     reset: () => local.reset(),
+    close() {
+      lifetime.abort()
+      local.reset()
+    },
   }
 }
 
@@ -295,7 +355,10 @@ export function offerPage(automation: AppAutomation) {
   window.addEventListener(
     'pagehide',
     event => {
-      if (!event.persisted) scope.abort()
+      if (!event.persisted) {
+        scope.abort()
+        automation.close()
+      }
     },
     { signal: scope.signal },
   )
