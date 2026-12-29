@@ -2,12 +2,13 @@
   "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
   "overrides": [
     {
-      "includes": ["src/gpu/**/*.ts", "src/gpu/**/*.json"],
+      "includes": ["src/gpu/**/*.ts", "src/gpu/**/*.json", "examples/**/*.ts", "examples/**/*.mjs", "examples/**/*.css"],
       "formatter": {
         "indentStyle": "space",
         "indentWidth": 2,
         "lineWidth": 110
       },
+      "css": { "formatter": { "enabled": true } },
       "javascript": {
         "formatter": {
           "quoteStyle": "single",

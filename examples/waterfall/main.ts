@@ -26,7 +26,9 @@ async function preview(index: number) {
   const url = await shippedPicture(index)
   if (!live && scene.selectedIndex === index && url) poster.src = url
 }
-poster.onload = () => { poster.hidden = live }
+poster.onload = () => {
+  poster.hidden = live
+}
 for (const { name } of presets) scene.add(new Option(name))
 void preview(0)
 
@@ -58,7 +60,9 @@ find('#step').onclick = () => {
 lab.onPicture = () => {
   if (!live) return
   message.value = 'PNG saved'
-  window.setTimeout(() => { if (message.value === 'PNG saved') message.value = '' }, 4000)
+  window.setTimeout(() => {
+    if (message.value === 'PNG saved') message.value = ''
+  }, 4000)
 }
 save.onclick = async () => {
   save.disabled = true
@@ -74,7 +78,9 @@ save.onclick = async () => {
   }
 }
 
-lab.onLoading = (_, label) => { message.value = label }
+lab.onLoading = (_, label) => {
+  message.value = label
+}
 lab.onError = error => {
   live = false
   document.body.classList.remove('live')

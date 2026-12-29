@@ -2,12 +2,24 @@ import { requiredElements } from '@waterfallsim/sdk/dom'
 import { html, render } from 'lit'
 import { defineDials, dialOptions } from '@waterfallsim/sdk/parameters'
 import {
-  durationInput, indexedSelect, rangeField, rangeInput, selectField, toggleButton
+  durationInput,
+  indexedSelect,
+  rangeField,
+  rangeInput,
+  selectField,
+  toggleButton,
 } from '@waterfallsim/sdk/controls'
 
 const palette = {
-  Poppy: '#ff482e', Apricot: '#ffbf77', Lemon: '#ffea83', Mint: '#84efd0',
-  Lake: '#128da7', Cobalt: '#2843ef', Lilac: '#c9a9ff', Plum: '#692167', Ink: '#1b1930'
+  Poppy: '#ff482e',
+  Apricot: '#ffbf77',
+  Lemon: '#ffea83',
+  Mint: '#84efd0',
+  Lake: '#128da7',
+  Cobalt: '#2843ef',
+  Lilac: '#c9a9ff',
+  Plum: '#692167',
+  Ink: '#1b1930',
 }
 const pairs = [
   ['Sunrise', palette.Poppy, palette.Lemon],
@@ -58,10 +70,20 @@ function colorField(id: 'start' | 'end') {
         <input type="color" .value=${value} aria-label="Custom ${label.toLowerCase()}"
           @input=${(event: Event) => update((event.currentTarget as HTMLInputElement).value)}>
       </label>
-      ${id === 'start'
-        ? indexedSelect({ id, label }, choices.map(colorName), choices.indexOf(value), index => update(choices[index] ?? value))
-        : selectField({ id, label }, choices.map(color =>
-            html`<option value=${color} .selected=${color === value}>${colorName(color)}</option>`), update)}
+      ${
+        id === 'start'
+          ? indexedSelect({ id, label }, choices.map(colorName), choices.indexOf(value), index =>
+              update(choices[index] ?? value),
+            )
+          : selectField(
+              { id, label },
+              choices.map(
+                color =>
+                  html`<option value=${color} .selected=${color === value}>${colorName(color)}</option>`,
+              ),
+              update,
+            )
+      }
     </div>
   `
 }
@@ -70,16 +92,19 @@ function draw(message = '') {
   const { start, end, angle, midpoint, moving, seconds } = design
   const gradient = `linear-gradient(${angle}deg, ${start}, ${midpoint}%, ${end})`
 
-  render(html`
+  render(
+    html`
     <header>
       <h1>Gradient Press</h1>
       <button id="reset" @click=${() => edit(defaults)}>Reset</button>
     </header>
     <div class="pairs" role="group" aria-label="Color pairs">
-      ${pairs.map(([name, a, b]) => html`
+      ${pairs.map(
+        ([name, a, b]) => html`
         <button aria-pressed=${start === a && end === b} @click=${() => edit({ start: a, end: b })}>
           <span style="background: linear-gradient(125deg, ${a}, ${b})"></span>${name}
-        </button>`)}
+        </button>`,
+      )}
     </div>
     <div class="studio">
       <div id="preview" role="img" aria-label="${colorName(start)} to ${colorName(end)} at ${angle} degrees"
@@ -104,8 +129,9 @@ function draw(message = '') {
         </div>
         <div class="motion">
           ${toggleButton({ text: 'Animate preview', pressed: moving }, () => edit({ moving: !moving }))}
-          <label>${durationInput({ label: 'Loop duration in seconds', seconds, min: 1, max: 60 },
-            seconds => edit({ seconds }))} s</label>
+          <label>${durationInput({ label: 'Loop duration in seconds', seconds, min: 1, max: 60 }, seconds =>
+            edit({ seconds }),
+          )} s</label>
         </div>
       </section>
     </div>
@@ -114,7 +140,9 @@ function draw(message = '') {
       <button id="copy" @click=${copyCSS}>Copy CSS</button>
     </footer>
     <small role="status">${message}</small>
-  `, host)
+  `,
+    host,
+  )
 }
 
 draw()

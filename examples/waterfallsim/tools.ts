@@ -13,7 +13,13 @@ function tool(id: string, title: string, icon: DesktopApp['icon'], width: number
     frame.contentDocument?.addEventListener('pointerdown', raise, true)
     frame.contentDocument?.addEventListener('focusin', raise)
   }
-  return { id, title, icon, width, view: () => html`<iframe title=${title} src=${page} @load=${connect}></iframe>` }
+  return {
+    id,
+    title,
+    icon,
+    width,
+    view: () => html`<iframe title=${title} src=${page} @load=${connect}></iframe>`,
+  }
 }
 
 desktop.install(

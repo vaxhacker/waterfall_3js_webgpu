@@ -71,8 +71,10 @@ function show(pads: readonly (PadSnapshot | null)[], message = '') {
     // The SDK combines matching channels across controllers. Never treat
     // two pads or an unknown raw axis layout as one resting stick.
     const first = pads.find(pad => pad?.connected)
-    const id = reading.names.length === 1 && first?.mapping === 'standard' && first.axes.length >= 2
-      ? first.index + ':' + first.id : ''
+    const id =
+      reading.names.length === 1 && first?.mapping === 'standard' && first.axes.length >= 2
+        ? first.index + ':' + first.id
+        : ''
     if (device !== id) resetDrift(id)
     measure(radius)
   }
@@ -86,8 +88,11 @@ function resetDrift(id = '') {
   apply.hidden = true
   drift.disabled = live && !device
   drift.textContent = live ? 'Measure drift' : 'Try 12% drift'
-  hint.textContent = !live ? 'The dashed circle marks the area the app ignores.'
-    : device ? 'Release the left stick before measuring.' : 'Connect one standard gamepad to measure drift.'
+  hint.textContent = !live
+    ? 'The dashed circle marks the area the app ignores.'
+    : device
+      ? 'Release the left stick before measuring.'
+      : 'Connect one standard gamepad to measure drift.'
 }
 resetDrift()
 
@@ -119,7 +124,7 @@ drift.onclick = () => {
     stop()
     if (running) return show([], 'Drift test stopped.')
     sampler.sample([pad(0, 0, false)])
-    virtual = pad(.12, 0, false)
+    virtual = pad(0.12, 0, false)
     drift.textContent = 'Stop test'
     hint.textContent = 'Move the slider below 12% to let the drift through.'
     showVirtual()
@@ -171,15 +176,25 @@ connect.onclick = () => {
 }
 
 function pad(x: number, y: number, pressed: boolean): PadSnapshot {
-  return { id: 'Test pad', connected: true, index: 0, mapping: 'standard',
-    buttons: [{ pressed, value: Number(pressed) }], axes: [x, y] }
+  return {
+    id: 'Test pad',
+    connected: true,
+    index: 0,
+    mapping: 'standard',
+    buttons: [{ pressed, value: Number(pressed) }],
+    axes: [x, y],
+  }
 }
 
 // Mouse and touch follow the same connection path as the keyboard and demo.
 function showVirtual() {
-  if (virtual) show([virtual], pointer === undefined
-    ? 'Simulated drift · The stick rests 12% to the right.'
-    : 'Virtual stick · Release to return to center.')
+  if (virtual)
+    show(
+      [virtual],
+      pointer === undefined
+        ? 'Simulated drift · The stick rests 12% to the right.'
+        : 'Virtual stick · Release to return to center.',
+    )
 }
 
 function drag(event: PointerEvent) {
@@ -219,7 +234,7 @@ find('#step').onclick = () => {
   // connected. The demo must always start with a fresh connection.
   if (step === 0) stop()
   const reading = demo[step]
-  if (reading) show(reading.pads, (step + 1) + ' / 4 · ' + reading.hint)
+  if (reading) show(reading.pads, step + 1 + ' / 4 · ' + reading.hint)
   step = (step + 1) % demo.length
 }
 
@@ -228,7 +243,12 @@ function keyboard(event: KeyboardEvent) {
   const source = event.type === 'keyup' ? 'key:' + event.key.toLowerCase() : keySource(event)
   if (live || !source || !(source.startsWith('key:arrow') || source === 'key: ')) return
   if (event.type === 'keydown') {
-    if (event.repeat || event.target === zone || (source === 'key: ' && event.target instanceof HTMLButtonElement)) return
+    if (
+      event.repeat ||
+      event.target === zone ||
+      (source === 'key: ' && event.target instanceof HTMLButtonElement)
+    )
+      return
     if (!keys.size) {
       stop()
       sampler.sample([pad(0, 0, false)])
@@ -237,7 +257,10 @@ function keyboard(event: KeyboardEvent) {
   } else if (!keys.delete(source)) return
   event.preventDefault()
   const down = (direction: string) => Number(keys.has('key:arrow' + direction))
-  show([pad(down('right') - down('left'), down('down') - down('up'), keys.has('key: '))], 'Keyboard · Arrow keys and Space')
+  show(
+    [pad(down('right') - down('left'), down('down') - down('up'), keys.has('key: '))],
+    'Keyboard · Arrow keys and Space',
+  )
 }
 window.addEventListener('keydown', focusedKey(keyboard))
 window.addEventListener('keyup', focusedKey(keyboard))

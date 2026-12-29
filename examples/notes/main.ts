@@ -3,7 +3,7 @@ import { DocumentHistory } from '@waterfallsim/sdk/history'
 
 const key = 'waterfallsim.sdk.examples.notes.v1'
 const ids = ['field', 'ideas', 'list'] as const
-type Note = typeof ids[number]
+type Note = (typeof ids)[number]
 
 const find = requiredElements(document)
 const editor = find<HTMLTextAreaElement>('#editor')
@@ -21,7 +21,7 @@ let active: Note = 'field'
 let notes = {
   field: new DocumentHistory<string>(''),
   ideas: new DocumentHistory<string>(''),
-  list: new DocumentHistory<string>('')
+  list: new DocumentHistory<string>(''),
 }
 let autosave = true
 let saved: string | null = null
@@ -83,9 +83,11 @@ function refresh() {
   find('#earlier').hidden = !note.canRedo
   find('#excerpt').textContent = note.canRedo ? latest || 'Empty note' : ''
   restore.disabled = note.value === latest
-  find('#warning').textContent = !note.canRedo ? '' : restore.disabled
-    ? 'This text matches the latest revision.'
-    : 'Editing keeps this draft and every later revision.'
+  find('#warning').textContent = !note.canRedo
+    ? ''
+    : restore.disabled
+      ? 'This text matches the latest revision.'
+      : 'Editing keeps this draft and every later revision.'
   find<HTMLButtonElement>('#text').disabled = !note.value
   showList()
 }
@@ -101,7 +103,9 @@ function changed() {
       const next = encode()
       localStorage.setItem(key, next)
       saved = next
-    } catch { disableAutosave() }
+    } catch {
+      disableAutosave()
+    }
   }
 }
 
@@ -210,7 +214,8 @@ function download(name: string, contents: string, type: string) {
   setTimeout(() => URL.revokeObjectURL(link.href), 1000)
 }
 save.onclick = () => download('daybook.json', encode(), 'application/json')
-find('#text').onclick = () => download(`${button(active).ariaLabel}.txt`, notes[active].value, 'text/plain;charset=utf-8')
+find('#text').onclick = () =>
+  download(`${button(active).ariaLabel}.txt`, notes[active].value, 'text/plain;charset=utf-8')
 find<HTMLButtonElement>('#load').onclick = () => file.click()
 file.onchange = async () => {
   const selected = file.files?.[0]
