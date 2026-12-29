@@ -48,12 +48,13 @@ export const searchScenes = (query: string) => query.trim() ? sceneCatalog().fil
 export const editable = (key: string): key is keyof Settings =>
   Object.hasOwn(defaults, key) && typeof defaults[key as keyof Settings] !== 'object' && defaults[key as keyof Settings] !== undefined
 /** Settings that hold more than one value, and the tool that writes them. The
- * person places deer and trees on the map of their app. */
+ * person places horses, deer and trees on the map of their app. */
 const writers: Record<keyof typeof textSettings, string> = {
   routerBank: 'the Video Router app. Use Store and a memory key.',
   audioTekherLoop: "Open BAD MATH and use Freeze to capture the last steps.",
   mushroomPatches: 'the app shroomz, by the person. set_app opens it.',
   lipPlan: 'Open Waterfall Designer with set_app and let the person choose a layout or Smart placement on the Rapids tab.',
+  horses: 'the map in heydude, by the person. set_app opens it.',
   rocks: 'place_boulders', deer: 'the app hush, by the person. set_app opens it.', xmasTrees: 'the app tinsel, by the person. set_app opens it.', surgePattern: 'repeat_surges', scriptureWords: 'edit_verse',
 }
 /** Settings that are a choice, so they can’t be blended. */

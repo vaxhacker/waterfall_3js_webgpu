@@ -1,0 +1,30 @@
+section h3 span { color: var(--pool); margin-right: auto; }
+section h3 button { flex: none; font: 750 13px system-ui, sans-serif; background: var(--sun); padding-inline: 9px; }
+study-frame { border-radius: 4px; }
+@container ranch (width < 400px) {
+  section h3 { gap: 4px; font-size: 16px; }
+  section h3 button { font-size: 11px; padding-inline: 5px; }
+}
+horse-map { border: 2px solid var(--ink); border-radius: 5px; }
+.actions { display: flex; gap: 8px; margin-block: 8px 10px; }
+button { flex: 1; padding-inline: 4px; }
+button:disabled { opacity: .55; cursor: default; }
+.add { flex: 1.5; background: var(--sun); }
+output { display: block; min-height: 2.5em; font-size: 13px; }
+contact-sheet {
+  --columns: 2;
+  --cell-aspect: 1.38;
+  --choice-size: 11px;
+  flex: none;
+}
+h4 { margin: 12px 0 6px; }
+aside p { font-weight: 500; }
+@container ranch (width < 740px) {
+  contact-sheet { --columns: 3; --cell-aspect: 1.6; }
+  button { font-size: 12px; }
+  section { padding: 5px; }
+}
+@container ranch (width < 360px) {
+  .actions { gap: 3px; }
+  button { font-size: 11px; }
+}

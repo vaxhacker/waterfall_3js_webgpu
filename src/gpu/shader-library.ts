@@ -23,6 +23,7 @@ import debris from './debris.wgsl'
 import deerAntlerShader from './deer-antlers.wgsl'
 import deerCoatShader from './deer-coat.wgsl'
 import deerHeadShader from './deer-head.wgsl'
+import horseShader from './horse.wgsl'
 import deerShader from './deer.wgsl'
 import desktop from './desktop.wgsl'
 import digital from './digital.wgsl'
@@ -356,6 +357,7 @@ export function shaderLibrary(device: GPUDevice) {
       lichenShader,
       strandShader,
     ),
+    horses: lazy('Horses', airjetShader, scene, deerHeadShader, horseShader),
     deer: lazy('Deer', airjetShader, scene, deerHeadShader, deerShader, deerCoatShader, deerAntlerShader),
     redwoods: lazy('Redwoods', airjetShader, scene, ...redwoodShaders),
     forestFog: lazy('Forest fog', ...cascade, mistShader, ...redwoodShaders, redwoodAirShader),

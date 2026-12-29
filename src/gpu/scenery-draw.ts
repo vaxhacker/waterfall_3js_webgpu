@@ -3,6 +3,7 @@ import type { Settings } from '../sim/settings'
 import type { BranchDraw } from './branch-draw'
 import type { ChristmasTrees } from './christmas/trees'
 import { ordinary, type Variant } from './coverage'
+import type { HorseHerd } from './horse-herd'
 import type { DeerHerd } from './deer-herd'
 import type { IceFrontDraw } from './ice-front'
 import type { PalmGrove } from './palm-grove'
@@ -16,6 +17,7 @@ export interface Scenery {
   grove: PalmGrove | undefined
   poppies: PoppyBed | undefined
   vines: BranchDraw | undefined
+  horses: HorseHerd | undefined
   deer: DeerHerd | undefined
   redwoods: RedwoodGrove | undefined
   christmas: ChristmasTrees | undefined
@@ -43,7 +45,7 @@ function deerLevel(height: number) {
 }
 
 export function prepareScenery(p: ScenePipelines, scenery: Scenery, frame: View) {
-  const { grove, poppies, vines, deer, redwoods, christmas } = scenery
+  const { grove, poppies, vines, horses, deer, redwoods, christmas } = scenery
   const { s, eye, quality, grain, miniature, wait, iceFront, panorama } = frame
 
   function ice(pass: GPURenderPassEncoder, variant: Variant, mirror: boolean) {
@@ -79,6 +81,7 @@ export function prepareScenery(p: ScenePipelines, scenery: Scenery, frame: View)
       pass.setPipeline(p.vines)
       vines.draw(pass, 'all')
     }
+    if (horses) horses.draw(pass, p.horses)
     if (deer) deer.draw(pass, { body: p.deer, head: p.deerHead }, wait, () => 3)
     redwoods?.draw(pass, 'around', key => p.redwood(key))
     christmas?.all('around', 0)
@@ -117,6 +120,7 @@ export function prepareScenery(p: ScenePipelines, scenery: Scenery, frame: View)
       pass.setPipeline(variant(p.vines))
       vines.draw(pass, view)
     }
+    if (horses) horses.draw(pass, variant(p.horses))
     if (deer) {
       const limit = miniature || !quality || mirror ? 1 : 0
       const skin = {

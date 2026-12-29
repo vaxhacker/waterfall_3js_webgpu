@@ -401,6 +401,13 @@ small {
   :host(#boulder) { --window-width: min(100vw - 12px, 668px); --window-height: calc(100dvh - 12px); left: 6px; top: 6px; }
   :host(#boulder:not([floating])) { top: 6px; bottom: auto; }
 }
+:host(#heydude) {
+  --window-width: 944px;
+  --ranch-top: clamp(8px, 100dvh - 806px, 78px);
+  --window-height: calc(100dvh - var(--ranch-top) - 8px);
+  top: var(--ranch-top);
+  left: max(8px, 50vw - 472px);
+}
 /* The deer in the scene stay in view on the left. On a phone the window
    leaves the top bar and the falls above it. */
 :host(#hush) {

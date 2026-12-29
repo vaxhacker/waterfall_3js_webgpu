@@ -90,6 +90,15 @@ export const sceneApps = [
     opaque: true,
     keys: [],
     needs: ['preview'],
+  },
+  {
+    id: 'heydude',
+    group: 'World',
+    element: 'heydude-studio',
+    opaque: true,
+    keys: ['horses'],
+    needs: ['preview', 'readTerrain', 'readLand'],
+    active: (s) => (s.horses ? 'Horses' : ''),
   }),
   defineApp({
     id: 'tinsel',

@@ -44,6 +44,8 @@ Instruments own their sounds. Starting, stopping, auditioning or loading one mus
 
 Reuse the existing Lit controls, mapping gesture, destination search and keyboard behavior. Label the action and the setting it changes. Remove duplicate modes. Before adding a control, trace its owner, the path a change takes, what is saved and what happens to other open apps.
 
+Waterfall Simulator and its dedicated apps handle time of day, saving and export. Keep Day/Night switches, Save As buttons and duplicate export controls out of other apps, including their previews. Store edits such as horse placements in the scene so the normal save includes them.
+
 ## Protect the picture and the user's work
 
 The main screen is not a placement area
