@@ -1,11 +1,20 @@
 import { html, LitElement, nothing } from 'lit'
-import { toggleButton, rangeInput } from '@waterfallsim/sdk/controls'
+import { selectField, toggleButton, rangeInput } from '@waterfallsim/sdk/controls'
 import { DocumentHistory } from '@waterfallsim/sdk/history'
 import { type DotMatrix, defineDotMatrix, type MatrixButton } from '@waterfallsim/sdk/dot-matrix'
 import { matrixControls } from '@waterfallsim/sdk/dot-matrix/controls'
 import { DotFrame } from '@waterfallsim/sdk/dot-matrix/frame'
-import { defineKeys } from '@calculatorsimulator/sdk/keys'
-import { compile, format, calculate, operations, type Operation } from '@calculatorsimulator/sdk/math'
+import { defineKeys, type CalculatorKeys, type CalculatorKey } from '@calculatorsimulator/sdk/keys'
+import { compile, format, operations, type Operation } from '@calculatorsimulator/sdk/math'
+import {
+  analyze,
+  table,
+  scatterPlot,
+  windows,
+  windowBounds,
+  type WindowName,
+} from '@calculatorsimulator/sdk/graph'
+import { CalculationTape, registers } from '@calculatorsimulator/sdk/home'
 import type { Value } from '@waterfallsim/sdk/script/runtime'
 import { runScript, samples, reference } from '@calculatorsimulator/sdk/script'
 import {
@@ -15,8 +24,7 @@ import {
   initial,
   presets,
   series,
-  fit,
-  standard,
+  validateDisplay,
   zoom,
   validateBounds,
   variable,
@@ -45,7 +53,7 @@ interface Sheet {
   graph: Graph
   points: [number, number][]
 }
-type Panel =
+export type Panel =
   | 'graph'
   | 'home'
   | 'window'
@@ -105,9 +113,13 @@ export class CalculatorSimulator extends LitElement {
   private entry = ''
   private target: 'formula' | 'entry' = 'entry'
   private replace = false
-  private ans = 0
-  private tape: { expression: string; result: number }[] = []
-  private memory = new Map<string, number>()
+  private readonly tape = new CalculationTape()
+  private get ans() {
+    return this.tape.ans
+  }
+  private get graphState() {
+    return { graph: this.g, phase: this.phase, ans: this.ans, cursor: this.cursor }
+  }
   private error = ''
   private output = ''
   private example: string = 'Wave bank'
@@ -197,12 +209,27 @@ export class CalculatorSimulator extends LitElement {
       group,
     )
   }
-  private undo(redo = false) {
-    if (redo) this.history.redo()
-    else this.history.undo()
+  get canUndo() {
+    return this.history.canUndo
+  }
+  get canRedo() {
+    return this.history.canRedo
+  }
+  undo() {
+    if (!this.canUndo) return
+    this.history.undo()
     this.refresh()
   }
-  private open(panel: Panel) {
+  redo() {
+    if (!this.canRedo) return
+    this.history.redo()
+    this.refresh()
+  }
+  get view() {
+    return this.panel
+  }
+  show(panel: Panel) {
+    if (!Object.hasOwn(titles, panel)) throw RangeError('Unknown panel.')
     this.history.commit()
     this.error = this.output = ''
     this.panel = panel
@@ -229,6 +256,11 @@ export class CalculatorSimulator extends LitElement {
       }
     })
   }
+  loadPreset(name: string) {
+    const g = presets.get(name)
+    if (!g) throw RangeError('Unknown graph preset.')
+    this.load(g)
+  }
   private load(g: Graph) {
     this.modeGraphs.set(this.g.mode, this.g)
     this.homeBounds = g.bounds
@@ -241,7 +273,7 @@ export class CalculatorSimulator extends LitElement {
     this.step = g.mode === 'Polar' || g.mode === 'Parametric' ? 0.2 : 1
     this.tableStart = 0
     this.edit(g, undefined, [])
-    this.open('graph')
+    this.show('graph')
   }
 
   /** Public, instance-local bridge. No document keyboard hooks or desktop dependencies. */
@@ -276,13 +308,13 @@ export class CalculatorSimulator extends LitElement {
     this.picture = ''
     this.phase = w.phase
     this.cursor = w.cursor
-    this.ans = w.ans
+    this.tape.ans = w.ans
     this.script = w.script
     this.homeBounds = w.graph.bounds
     this.active = 0
     this.target = 'entry'
     this.edit(w.graph, undefined, w.points, w.display)
-    this.open('graph')
+    this.show('graph')
   }
   private save() {
     const file = new Blob([JSON.stringify(this.snapshot, null, 2)], { type: 'application/json' })
@@ -295,10 +327,17 @@ export class CalculatorSimulator extends LitElement {
     link.click()
     setTimeout(() => URL.revokeObjectURL(link.href), 1000)
   }
+  /** Export the graph independently of the currently selected panel. */
+  async toPNG() {
+    if (!this.isConnected) throw Error('Mount the calculator before exporting.')
+    await this.updateComplete
+    const panel = this.renderRoot.querySelector<DotMatrix>('.main')!
+    this.paintGraph(panel)
+    return panel.toPNG()
+  }
   private async capture() {
     try {
-      const panel = this.renderRoot.querySelector<DotMatrix>('.main')!
-      this.download(await panel.toPNG(), 'CalculatorSimulator.png')
+      this.download(await this.toPNG(), 'CalculatorSimulator.png')
     } catch (e) {
       this.error = errorText(e)
       this.requestUpdate()
@@ -326,20 +365,46 @@ export class CalculatorSimulator extends LitElement {
     }
     this.requestUpdate()
   }
-  private setWindow(bounds: Bounds, group?: string) {
-    this.edit({ ...this.g, bounds: validateBounds(bounds) }, group)
+  setWindow(bounds: Bounds, group?: string) {
+    this.edit({ ...this.g, bounds: validateBounds([...bounds]) }, group)
   }
   private bounds(bounds: Bounds) {
     this.attempt(() => {
       this.setWindow(bounds)
-      this.open('graph')
+      this.show('graph')
     })
   }
-  private trace(u: number) {
+  trace(u: number, row = this.active + 1) {
+    if (!Number.isFinite(u) || !Number.isInteger(row) || row < 1 || row > this.rows.length)
+      throw RangeError('Invalid trace position.')
+    this.active = row - 1
     this.tracing = true
     this.cursor = this.g.mode === 'Sequence' ? Math.round(u) : u
     this.output = ''
     this.requestUpdate()
+    return this.row.point(this.cursor, this.phase)
+  }
+  get isPlaying() {
+    return this.playing
+  }
+  setPlaying(play: boolean) {
+    if (play && this.off) throw Error('Power on the calculator first.')
+    if (play && this.panel !== 'graph') this.show('graph')
+    this.playing = play
+    this.scheduleFrame()
+    this.requestUpdate()
+  }
+  seek(radians: number) {
+    if (!Number.isFinite(radians)) throw RangeError('Expected a finite angle.')
+    this.phase = radians >= 0 && radians <= tau ? radians : ((radians % tau) + tau) % tau
+    this.requestUpdate()
+  }
+  /** Send a physical key, including second-function and alpha modifiers. */
+  async press(key: CalculatorKey) {
+    if (!this.isConnected) throw Error('Mount the calculator before pressing keys.')
+    await this.updateComplete
+    this.renderRoot.querySelector<CalculatorKeys>('calculator-keys')!.press(key)
+    await this.updateComplete
   }
   private pointer(e: PointerEvent, start = false) {
     const target = e.currentTarget as DotMatrix
@@ -407,7 +472,7 @@ export class CalculatorSimulator extends LitElement {
     if (this.off) return
     if (e.key === 'Escape') {
       if (this.panel === 'graph') this.expanded = false
-      this.open('graph')
+      this.show('graph')
       return
     }
     if (
@@ -419,7 +484,8 @@ export class CalculatorSimulator extends LitElement {
     if (e.ctrlKey || e.metaKey) {
       if (e.key.toLowerCase() === 'z') {
         e.preventDefault()
-        this.undo(e.shiftKey)
+        if (e.shiftKey) this.redo()
+        else this.undo()
       }
       return
     }
@@ -468,7 +534,7 @@ export class CalculatorSimulator extends LitElement {
     if (formula) this.change({ [axis]: next }, this.active, 'input-' + this.active + axis)
     else {
       this.entry = next
-      if (this.panel !== 'home') this.open('home')
+      if (this.panel !== 'home') this.show('home')
     }
     this.error = ''
     this.requestUpdate()
@@ -478,28 +544,41 @@ export class CalculatorSimulator extends LitElement {
       field?.setSelectionRange(a + insert.length, a + insert.length)
     })
   }
+  get calculations() {
+    return this.tape.history
+  }
+  store(name: string, amount = this.ans) {
+    this.tape.store(name, amount)
+    this.requestUpdate()
+  }
+  recall(name: string) {
+    return this.tape.recall(name)
+  }
+  /** Calculate without recording, or submit to update Ans and the tape. */
+  evaluate(expression: string) {
+    return this.tape.evaluate(expression, { degrees: this.g.degrees, cursor: this.cursor, phase: this.phase })
+  }
+  submit(expression: string) {
+    const result = this.tape.submit(expression, {
+      degrees: this.g.degrees,
+      cursor: this.cursor,
+      phase: this.phase,
+    })
+    this.entry = format(result, 12)
+    this.replace = true
+    this.refresh()
+    void this.updateComplete.then(() => this.renderRoot.querySelector<HTMLInputElement>('#entry')?.select())
+    return result
+  }
   private compute() {
     this.attempt(() => {
-      if (this.replace || !this.entry) this.entry = this.tape.at(-1)?.expression ?? ''
-      const expression = this.entry
-      const input = expression.replace(
-        /\b[BCDFGHIJKLMOPQRSUVWYZ]\b/g,
-        s => '(' + (this.memory.get(s) ?? 0) + ')',
-      )
-      const result = compile(input, this.g.degrees)(this.cursor, this.phase, this.ans)
-      if (!Number.isFinite(result)) throw Error('Undefined result. Check the domain.')
-      this.ans = result
-      this.tape = [...this.tape.slice(-39), { expression, result }]
-      this.entry = format(result, 12)
-      this.replace = true
-      this.refresh()
-      void this.updateComplete.then(() => this.renderRoot.querySelector<HTMLInputElement>('#entry')?.select())
+      this.submit(this.replace || !this.entry ? this.tape.lastExpression : this.entry)
     })
   }
   private key(k: string) {
     if (k === 'on' || k === 'off') {
       if (k === 'on' && !this.off) {
-        this.open('home')
+        this.show('home')
         return
       }
       this.off = k === 'off'
@@ -533,17 +612,17 @@ export class CalculatorSimulator extends LitElement {
     }
     if (Object.hasOwn(pages, k)) {
       if (k === 'graph' || k === 'quit') this.target = 'entry'
-      this.open(pages[k]!)
+      this.show(pages[k]!)
       return
     }
     if (k === 'Y=') {
-      this.open('graph')
+      this.show('graph')
       this.focusRow(this.active, false, true)
       return
     }
     if (k === 'trace') {
       this.tracing = true
-      this.open('graph')
+      this.show('graph')
       this.target = 'entry'
       return
     }
@@ -553,8 +632,7 @@ export class CalculatorSimulator extends LitElement {
         const at = Math.max(0, editor.selectionStart + (k === 'left' ? -1 : 1))
         editor.setSelectionRange(at, at)
       } else if (this.panel === 'table') {
-        this.tableStart += (k === 'left' || k === 'up' ? -1 : 1) * this.step
-        this.requestUpdate()
+        this.tableWindow(this.tableStart + (k === 'left' || k === 'up' ? -1 : 1) * this.step, this.step)
       } else if (this.panel === 'graph') this.move(k)
       return
     }
@@ -568,13 +646,13 @@ export class CalculatorSimulator extends LitElement {
         return
       }
       this.target = 'entry'
-      this.open('graph')
+      this.show('graph')
       return
     }
     if (k === 'entry') {
-      this.entry = this.tape.at(-1)?.expression ?? ''
+      this.entry = this.tape.lastExpression
       this.replace = false
-      this.open('home')
+      this.show('home')
       return
     }
     if (k === 'ins') {
@@ -645,18 +723,34 @@ export class CalculatorSimulator extends LitElement {
     selected: T,
     change: (item: T) => void,
   ) {
-    return html`<label>${label}<select aria-label=${label} @change=${(e: Event) => change(value(e) as T)}>
-      ${items.map(v => html`<option ?selected=${selected === v}>${v}</option>`)}
-    </select></label>`
+    const choices = items.map(v => html`<option .selected=${selected === v}>${v}</option>`)
+    return html`<label>${label}${selectField({ label }, choices, (_, i) => change(items[i]!))}</label>`
+  }
+  setDisplay(part: Partial<Display>) {
+    const next = validateDisplay({ ...this.display, ...structuredClone(part) })
+    if (part.background) this.picture = ''
+    this.edit(this.g, 'display-' + Object.keys(part)[0], this.history.value.points, next)
+  }
+  async setBackground(image?: Blob) {
+    if (!image) {
+      this.picture = ''
+      this.requestUpdate()
+      return
+    }
+    if (image.size > 8_000_000 || !['image/png', 'image/jpeg', 'image/webp'].includes(image.type))
+      throw Error('Choose a PNG, JPEG or WebP under 8 MB.')
+    const data = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader()
+      reader.onload = () => resolve(String(reader.result))
+      reader.onerror = () => reject(reader.error)
+      reader.readAsDataURL(image)
+    })
+    this.setDisplay({ background: 'Plain' })
+    this.picture = data
   }
   private showDisplay() {
     const d = this.display
-    const patch = (part: Partial<Display>) => {
-      this.edit(this.g, 'display-' + Object.keys(part)[0], this.history.value.points, {
-        ...this.display,
-        ...part,
-      })
-    }
+    const patch = (part: Partial<Display>) => this.setDisplay(part)
     return html`<div class="line">
       ${['Graph', 'Waveform', 'Spectrum', 'XY', 'Video'].map(v =>
         toggleButton({ text: v, pressed: v === this.preview }, () => {
@@ -666,16 +760,12 @@ export class CalculatorSimulator extends LitElement {
         }),
       )}
       <button @click=${() => {
-        this.picture = ''
         patch(defaults)
       }}>Reset</button>
-      <button class="primary" @click=${() => this.open('graph')}>Done</button></div>
+      <button class="primary" @click=${() => this.show('graph')}>Done</button></div>
       <div class="preview">${this.matrixView(true)}</div>
       <div class="fields">
-        ${matrixControls(d, change => {
-          if (change.background) this.picture = ''
-          patch(change)
-        })}
+        ${matrixControls(d, patch)}
         ${this.options('Side buttons', ['Left', 'Right', 'Off'] as const, d.rails, rails => patch({ rails }))}
       </div>
       <div class="line">${(['grid', 'axes', 'labels'] as const).map(
@@ -690,25 +780,11 @@ export class CalculatorSimulator extends LitElement {
       ) => {
         const file = (e.target as HTMLInputElement).files?.[0]
         if (!file) return
-        if (file.size > 8_000_000 || !['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
-          this.error = 'Choose a PNG, JPEG or WebP under 8 MB.'
+        void this.setBackground(file).catch(error => {
+          this.error = errorText(error)
           this.requestUpdate()
-          return
-        }
-        const reader = new FileReader()
-        reader.onload = () => {
-          this.picture = String(reader.result)
-          patch({ background: 'Plain' })
-        }
-        reader.readAsDataURL(file)
-      }}></label> ${
-        this.picture
-          ? html`<button @click=${() => {
-              this.picture = ''
-              this.requestUpdate()
-            }}>Remove</button>`
-          : nothing
-      }
+        })
+      }}></label> ${this.picture ? html`<button @click=${() => this.setBackground()}>Remove</button>` : nothing}
       <p>Drag on the graph to trace. Turn trace off or hold Shift to pan. Use A in a formula to animate.</p>`
   }
   private showWindow() {
@@ -722,7 +798,7 @@ export class CalculatorSimulator extends LitElement {
         const interval = param ? (nums.slice(4, 7) as Graph['interval']) : this.g.interval
         validateInterval(this.g.mode, interval)
         this.edit({ ...this.g, bounds, interval })
-        this.open('graph')
+        this.show('graph')
       })
     }}><div class="fields">${[...this.g.bounds, ...(param ? this.g.interval : [])].map(
       (n, i) => html`<label>
@@ -733,17 +809,11 @@ export class CalculatorSimulator extends LitElement {
   }
   private showZoom() {
     const [l, r, b, t] = this.g.bounds
-    const h = ((r - l) * this.size.h) / Math.max(1, this.size.w) / 2
-    const limit = this.g.degrees ? 352.5 : (47 * Math.PI) / 24
-    const options: [string, () => Bounds][] = [
-      ['Zoom in', () => zoom(this.g.bounds, 0.5)],
-      ['Zoom out', () => zoom(this.g.bounds, 2)],
-      ['ZStandard', () => standard],
-      ['ZTrig', () => [-limit, limit, -4, 4]],
-      ['ZSquare', () => [l, r, (b + t) / 2 - h, (b + t) / 2 + h]],
-      ['ZoomFit', () => fit(this.g, this.rows, this.phase)],
-      ['Previous', () => this.remembered ?? this.g.bounds],
-    ]
+    const options: [WindowName | 'Previous', () => Bounds][] = windows.map(name => [
+      name,
+      () => windowBounds(this.graphState, name, this.size.w / this.size.h),
+    ])
+    options.push(['Previous', () => this.remembered ?? this.g.bounds])
     return html`<div class="line">${options.map(
       ([name, get]) => html`<button ?disabled=${name === 'Previous' && !this.remembered}
       @click=${() =>
@@ -755,51 +825,56 @@ export class CalculatorSimulator extends LitElement {
     )}</div>
       <p>X [${format(l)}, ${format(r)}]  Y [${format(b)}, ${format(t)}]</p>`
   }
+  private tableWindow(start: number, step: number) {
+    this.attempt(() => {
+      if (!step || ![start, step, start + 11 * step].every(Number.isFinite))
+        throw RangeError('Use a finite table range and a nonzero step.')
+      this.tableStart = start
+      this.step = step
+    })
+  }
   private showTable() {
     const param = this.g.mode === 'Parametric'
-    const rows = this.rows.map((r, i) => ({ ...r, i })).filter(r => r.curve.enabled && r.curve.text)
+    const { columns, samples } = table(this.graphState, { start: this.tableStart, step: this.step })
     return html`<div class="line">${(['tableStart', 'step'] as const).map(
       (k, i) => html`<label>${i ? 'ΔTbl' : 'TblStart'}
       <input type="number" step="any" .value=${String(this[k])} @change=${(e: Event) => {
         const n = (e.currentTarget as HTMLInputElement).valueAsNumber
-        if (Number.isFinite(n) && (!i || n !== 0)) {
-          this[k] = n
-          this.requestUpdate()
-        }
+        this.tableWindow(i ? this.tableStart : n, i ? n : this.step)
       }}></label>`,
     )}
       ${glyph('left', 'Previous values', () => {
-        this.tableStart -= 12 * this.step
-        this.requestUpdate()
+        this.tableWindow(this.tableStart - 12 * this.step, this.step)
       })}
       ${glyph('right', 'Next values', () => {
-        this.tableStart += 12 * this.step
-        this.requestUpdate()
+        this.tableWindow(this.tableStart + 12 * this.step, this.step)
       })}
       </div>
-      <table><thead><tr><th>${variable(this.g.mode)}</th>${rows.map(({ i }) => html`${param ? html`<th>X${i + 1}</th>` : nothing}<th>${nameOf(this.g.mode, i)}</th>`)}</tr></thead>
-      <tbody>${Array.from({ length: 12 }, (_, i) => {
-        const n = this.tableStart + i * this.step
+      <table><thead><tr><th>${variable(this.g.mode)}</th>${columns.map(({ row, label }) => html`${param ? html`<th>X${row}</th>` : nothing}<th>${label}</th>`)}</tr></thead>
+      <tbody>${samples.map(({ input: n, values }) => {
         return html`<tr><td><button @click=${() => {
           this.trace(n)
-          this.open('graph')
+          this.show('graph')
         }}>${format(n)}</button></td>
-        ${rows.map(r => {
-          const p = r.point(n, this.phase)
-          return html`${param ? html`<td>${format(p.x)}</td>` : nothing}<td>${format(p.value)}</td>`
+        ${values.map(p => {
+          return html`${param ? html`<td>${format(p?.x ?? NaN)}</td>` : nothing}<td>${format(p?.value ?? NaN)}</td>`
         })}</tr>`
       })}</tbody></table>`
   }
   private showCalc() {
     const op = this.operation
-    const choose = (
-      index: number,
-      change: (i: number) => void,
-    ) => html`<select aria-label="Equation" @change=${(e: Event) => {
-      change(Number(value(e)))
-      this.requestUpdate()
-    }}>
-      ${this.g.curves.map((c, i) => html`<option value=${i} ?selected=${i === index}>${nameOf(this.g.mode, i)} = ${c.text}</option>`)}</select>`
+    const choose = (index: number, change: (i: number) => void) =>
+      selectField(
+        { label: 'Equation' },
+        this.g.curves.map(
+          (c, i) =>
+            html`<option value=${i} .selected=${i === index}>${nameOf(this.g.mode, i)} = ${c.text}</option>`,
+        ),
+        (_, i) => {
+          change(i)
+          this.requestUpdate()
+        },
+      )
     return html`<div class="line">
       ${this.options('Operation', this.g.mode === 'Function' ? operations : ['Value'], op, v => {
         this.operation = v
@@ -815,21 +890,16 @@ export class CalculatorSimulator extends LitElement {
       })}</div>
       <button class="primary" @click=${() =>
         this.attempt(() => {
-          if (!this.selected.enabled || !this.selected.text || this.row.error)
-            throw Error('Select a valid visible curve.')
-          if (op === 'Intersect' && (this.second === this.active || !this.rows[this.second]?.curve.enabled))
-            throw Error('Select two different curves.')
-          const f = (i: number) => (x: number) => this.rows[i]!.point(x, this.phase).value
-          const { x, value: v } = calculate(
-            op,
-            f(this.active),
-            this.low,
-            this.high,
-            this.guess,
-            f(this.second),
-          )
+          const { x, value: v } = analyze(this.graphState, {
+            operation: op,
+            row: this.active + 1,
+            other: this.second + 1,
+            low: this.low,
+            high: this.high,
+            guess: this.guess,
+          })
           this.trace(x)
-          this.open('graph')
+          this.show('graph')
           this.output =
             op +
             '   ' +
@@ -869,17 +939,11 @@ export class CalculatorSimulator extends LitElement {
         stat
           ? html`<button @click=${() =>
               this.attempt(() => {
-                const { summary, points } = statistics(this.list1, this.list2)
-                const limits = (values: number[]) => [Math.min(...values) - 1, Math.max(...values) + 1]
-                const bounds = validateBounds([
-                  ...limits(points.map(p => p[0])),
-                  ...limits(points.map(p => p[1])),
-                ] as Bounds)
-                const eq = 'slope' in summary ? String(summary.slope) + 'X + ' + summary.intercept : ''
-                this.homeBounds = bounds
-                this.edit({ ...initial, bounds, curves: [curve(eq, 0)] }, undefined, points)
+                const { graph, points } = scatterPlot(this.list1, this.list2)
+                this.homeBounds = graph.bounds
+                this.edit(graph, undefined, points)
                 this.active = 0
-                this.open('graph')
+                this.show('graph')
               })}>Plot data</button>`
           : nothing
       }</div><output>${this.output}</output>`
@@ -960,12 +1024,12 @@ export class CalculatorSimulator extends LitElement {
         ].map(
           s => html`<button
         @click=${() => {
-          this.open(this.target === 'entry' ? 'home' : 'graph')
+          this.show(this.target === 'entry' ? 'home' : 'graph')
           this.paste(s)
         }}>${s}</button>`,
         )}</div>
         <p>2nd + trace opens graph calculations. Log uses base 10. Enter powers with ^.</p>
-        <div class="line"><button @click=${() => this.open('calc')}>Graph calculations</button><button @click=${() => this.open('matrix')}>Matrix</button></div>`
+        <div class="line"><button @click=${() => this.show('calc')}>Graph calculations</button><button @click=${() => this.show('matrix')}>Matrix</button></div>`
       case 'draw':
         return html`<form class="line" @submit=${(e: SubmitEvent) => {
           e.preventDefault()
@@ -978,14 +1042,13 @@ export class CalculatorSimulator extends LitElement {
         <button @click=${() => this.edit(this.g, undefined, [])}>Clear ${this.history.value.points.length} points</button>`
       case 'vars':
         return html`<p>Ans = ${format(this.ans)} · Use these variables in Home.</p>
-        ${[...'BCDFGHIJKLMOPQRSUVWYZ'].map(
-          k => html`<div class="line">${k} = ${format(this.memory.get(k) ?? 0)}
+        ${[...registers].map(
+          k => html`<div class="line">${k} = ${format(this.recall(k))}
           <button @click=${() => {
-            this.memory.set(k, this.ans)
-            this.requestUpdate()
+            this.store(k)
           }}>Store Ans</button>
           <button @click=${() => {
-            this.open('home')
+            this.show('home')
             this.paste(k)
           }}>Recall</button></div>`,
         )}`
@@ -1000,11 +1063,11 @@ export class CalculatorSimulator extends LitElement {
             this.replace = false
           }}>
         <button class="primary">Enter</button></form><p>Ans = ${format(this.ans, 12)}</p>
-        <div class="tape">${[...this.tape].reverse().map(
+        <div class="tape">${this.calculations.reverse().map(
           r => html`<button @click=${() => {
             this.entry = r.expression
             this.replace = false
-            this.open('home')
+            this.show('home')
           }}>
           ${r.expression}<b>${format(r.result, 12)}</b></button>`,
         )}</div>`
@@ -1017,7 +1080,7 @@ export class CalculatorSimulator extends LitElement {
         })}<button class="primary" @click=${() =>
           this.attempt(() => {
             const result = this.run(this.script)
-            this.open('graph')
+            this.show('graph')
             this.output = result
           })}>Run script</button></div>
       <textarea rows="8" maxlength="8192" aria-label="WaterfallScript editor" .value=${this.script} spellcheck="false"
@@ -1030,7 +1093,7 @@ export class CalculatorSimulator extends LitElement {
   private overlay() {
     if (this.panel === 'graph') return nothing
     return html`<section role="region" aria-label=${titles[this.panel]} class="overlay">
-      <div class="cap"><h2>${titles[this.panel]}</h2>${glyph('close', 'Back to graph', () => this.open('graph'))}</div>
+      <div class="cap"><h2>${titles[this.panel]}</h2>${glyph('close', 'Back to graph', () => this.show('graph'))}</div>
       ${this.error ? html`<div class="message" role="alert">${this.error}</div>` : nothing}
       <div class="panel">${this.contents()}</div>
     </section>`
@@ -1096,7 +1159,7 @@ export class CalculatorSimulator extends LitElement {
       ${this.picture ? html`<img slot="background" alt="" style="opacity:.65" src=${this.picture}>` : nothing}
     </wf-dot-matrix>`
   }
-  protected override updated() {
+  private paintGraph(main: DotMatrix) {
     const d = this.display
     const w = Math.min(768, Math.max(64, Math.round(this.size.w / d.pitch)))
     const h = Math.min(576, Math.max(44, Math.round(this.size.h / d.pitch)))
@@ -1110,12 +1173,15 @@ export class CalculatorSimulator extends LitElement {
       cursor: this.tracing ? this.cursor : undefined,
       points: this.history.value.points,
     }
-    const main = this.renderRoot.querySelector<DotMatrix>('.main')!
-    if ((this.panel === 'graph' || this.panel === 'display') && !this.off) {
-      draw(this.surface, options)
-      if (main.frame !== this.surface) main.frame = this.surface
-      else if (!main.isUpdatePending) main.present()
-    }
+    draw(this.surface, options)
+    if (main.frame !== this.surface) main.frame = this.surface
+    else if (!main.isUpdatePending) main.present()
+    return options
+  }
+  protected override updated() {
+    if (this.off || (this.panel !== 'graph' && this.panel !== 'display')) return
+    const d = this.display
+    const options = this.paintGraph(this.renderRoot.querySelector<DotMatrix>('.main')!)
     const sample = this.renderRoot.querySelector<DotMatrix>('.sample')
     if (sample) {
       const width = Math.max(32, Math.round(sample.clientWidth / d.pitch))
@@ -1168,7 +1234,7 @@ export class CalculatorSimulator extends LitElement {
   private equations() {
     return html`<div class="equations" ?inert=${this.off}><div class="cap">
       <span class="label">Equations</span>
-      <div class="tools"><button @click=${() => this.open('calc')}>${icon('calc')} Calculate</button>
+      <div class="tools"><button @click=${() => this.show('calc')}>${icon('calc')} Calculate</button>
       <button ?disabled=${this.rows.length >= maxRows(this.g.mode)} @click=${() => {
         const i = this.rows.length
         this.edit({ ...this.g, curves: [...this.g.curves, curve('', i)] })
@@ -1196,7 +1262,7 @@ export class CalculatorSimulator extends LitElement {
           ${input('text', label)}
           ${glyph('dots', label + ' style', () => {
             this.active = i
-            this.open('style')
+            this.show('style')
           })}
           ${glyph('close', 'Remove ' + label, () => {
             const curves = this.g.curves.filter((_, j) => j !== i)
@@ -1217,11 +1283,11 @@ export class CalculatorSimulator extends LitElement {
           <path d="M5 19h4l4-10 7 18 5-14 2 6h4" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
         </svg>CalculatorSimulator</h1>
         <nav aria-label="Calculator tools">
-          ${glyph('undo', 'Undo', () => this.undo(), !this.history.canUndo)}
-          ${glyph('redo', 'Redo', () => this.undo(true), !this.history.canRedo)}
+          ${glyph('undo', 'Undo', () => this.undo(), !this.canUndo)}
+          ${glyph('redo', 'Redo', () => this.redo(), !this.canRedo)}
           <div class="divider"></div>
-          <button aria-label="WaterfallScript" title="WaterfallScript" @click=${() => this.open('script')}>${icon('script')}<span>WaterfallScript</span></button>
-          <button aria-label="Display" title="Display" @click=${() => this.open('display')}>${icon('display')}<span>Display</span></button>
+          <button aria-label="WaterfallScript" title="WaterfallScript" @click=${() => this.show('script')}>${icon('script')}<span>WaterfallScript</span></button>
+          <button aria-label="Display" title="Display" @click=${() => this.show('display')}>${icon('display')}<span>Display</span></button>
           <div class="grille" aria-hidden="true">${Array.from({ length: 9 }, () => html`<i></i>`)}</div>
         </nav>
       </header>
@@ -1230,14 +1296,18 @@ export class CalculatorSimulator extends LitElement {
           <div class="glass" ?inert=${this.off}>
             <div class="lcd-top">
               <div class="preset">${icon('wave')}<b>${selected}</b>${icon('down')}
-                <select aria-label="Graph preset" @change=${(e: Event) => this.load(presets.get(value(e))!)}>
-                  <option disabled ?selected=${selected === 'Custom'}>Custom</option>
-                  ${[...presets.keys()].map(v => html`<option ?selected=${v === selected}>${v}</option>`)}
-                </select>
+                ${selectField(
+                  { label: 'Graph preset' },
+                  html`
+                  <option disabled .selected=${selected === 'Custom'}>Custom</option>
+                  ${[...presets.keys()].map(v => html`<option .selected=${v === selected}>${v}</option>`)}
+                `,
+                  name => this.loadPreset(name),
+                )}
               </div>
-              <div class="tools"><button class="mode" @click=${() => this.open('mode')}>${g.mode}</button><span class="sep"></span>
+              <div class="tools"><button class="mode" @click=${() => this.show('mode')}>${g.mode}</button><span class="sep"></span>
                 <button aria-label="Angle unit" @click=${() => this.edit({ ...g, degrees: !g.degrees })}>${g.degrees ? 'DEG' : 'RAD'}</button>
-                <span class="sep"></span><button @click=${() => this.open('table')}>TABLE</button>
+                <span class="sep"></span><button @click=${() => this.show('table')}>TABLE</button>
                 ${
                   this.display.rails === 'Off' || this.expanded
                     ? glyph(this.expanded ? 'exit' : 'full', this.expanded ? 'Exit' : 'Full view', () => {
@@ -1276,9 +1346,7 @@ export class CalculatorSimulator extends LitElement {
               </div>
               <div class="run">
                 ${glyph(this.playing ? 'pause' : 'play', this.playing ? 'Pause' : 'Play', () => {
-                  this.playing = !this.playing
-                  this.scheduleFrame()
-                  this.requestUpdate()
+                  this.setPlaying(!this.playing)
                 })}
                 ${rangeInput({
                   label: 'Animation angle',
@@ -1288,10 +1356,7 @@ export class CalculatorSimulator extends LitElement {
                   unit: 'rad',
                   tip: 'Parameter A',
                   value: this.phase,
-                  change: n => {
-                    this.phase = n
-                    this.requestUpdate()
-                  },
+                  change: n => this.seek(n),
                 })}
                 <span>A ${this.phase.toFixed(2)}</span>
               </div>
@@ -1311,4 +1376,10 @@ export function defineCalculator() {
   defineKeys()
   if (!customElements.get('calculator-simulator'))
     customElements.define('calculator-simulator', CalculatorSimulator)
+}
+
+declare global {
+  interface HTMLElementTagNameMap {
+    'calculator-simulator': CalculatorSimulator
+  }
 }

@@ -35,8 +35,15 @@ const {
   matrix,
   zoom,
   validateBounds,
+  createWorkspace,
+  table,
+  analyze,
+  renderGraph,
+  scatterPlot,
+  windowBounds,
+  CalculationTape,
 } = await load(
-  ['math', 'model', 'plot', 'script', 'tools']
+  ['math', 'model', 'plot', 'script', 'tools', 'graph', 'home']
     .map(m => `export * from '@calculatorsimulator/sdk/${m}'`)
     .join('\n'),
 )
@@ -266,4 +273,57 @@ test('scripted display updates are validated and isolated with graph edits', () 
   assert.throws(() => runScript(state, 'clear();screen("Ice","square","Pixels")'))
   assert.throws(() => runScript(state, 'screen("Ice","square","Stars");dots(0,1,0,0)'))
   assert.equal(state.display.skin, 'Aurora')
+})
+
+test('public graph operations share the calculator row numbering and keep separate documents', () => {
+  const sheet = createWorkspace('Quadratics')
+  const second = createWorkspace('Quadratics')
+  sheet.graph.curves[1].enabled = false
+  sheet.graph.curves[2].text = '1/X'
+  assert.equal(second.graph.curves[1].enabled, true)
+  assert.deepEqual(windowBounds(sheet, 'ZSquare', 2), [-6, 6, -1.5, 4.5])
+  assert.deepEqual(windowBounds(sheet, 'Zoom in'), [-3, 3, -1.75, 4.75])
+  const { columns, samples } = table(sheet, { start: 0, step: 2, count: 3 })
+  assert.deepEqual(
+    columns.map(c => c.row),
+    [1, 3],
+  )
+  assert.equal(samples[0].values[1], null)
+  assert.equal(samples[1].values[0].value, 0)
+  close(analyze(sheet, { row: 1, operation: 'Zero', guess: 1 }).x, 2)
+  assert.throws(() => analyze(sheet, { row: 1, operation: 'Intersect', other: 2 }))
+  close(analyze(second, { row: 1, operation: 'Intersect', other: 2, guess: 2 }).x, Math.sqrt(14 / 3))
+  assert.throws(() => analyze(createWorkspace('Rose'), { row: 1, operation: 'Minimum' }))
+  assert.throws(() => table(sheet, { step: 0 }))
+  assert.throws(() => table(sheet, { count: 1025 }))
+  assert.throws(() => createWorkspace('Missing'))
+  assert.throws(() => validateBounds([0, 1]))
+  const frame = new DotFrame(128, 64)
+  const palette = renderGraph(frame, sheet, 1)
+  assert.equal(palette[5], 0xa6ff66)
+  assert.ok(frame.pixels.includes(5))
+  assert.throws(() => renderGraph(frame, sheet, 0))
+  const scatter = scatterPlot('1 2 3', '3 5 7')
+  assert.equal(scatter.summary.intercept, 1)
+  close(series(scatter.graph)[0].point(4, 0).value, 9)
+})
+test('tape evaluation has separate recording, register and copy semantics', () => {
+  const a = new CalculationTape()
+  const b = new CalculationTape()
+  assert.equal(a.submit('6*7'), 42)
+  a.store('B')
+  assert.equal(a.evaluate('B+Ans'), 84)
+  assert.equal(a.evaluate('sin(90)', { degrees: true }), 1)
+  assert.equal(a.submit('B+X+A', { phase: 1, cursor: 2 }), 45)
+  assert.throws(() => a.submit('1/0'))
+  assert.throws(() => a.store('B', Infinity))
+  assert.throws(() => a.recall('X'))
+  const copy = a.history
+  copy[0].result = 0
+  assert.equal(a.history[0].result, 42)
+  assert.equal(a.ans, 45)
+  assert.equal(b.evaluate('B+Ans'), 0)
+  for (let i = 0; i < 50; i++) a.submit(String(i))
+  assert.equal(a.history.length, 40)
+  assert.equal(a.lastExpression, '49')
 })

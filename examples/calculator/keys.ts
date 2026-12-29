@@ -1,7 +1,7 @@
 import { css, html, LitElement } from 'lit'
 import { icon } from '@calculatorsimulator/sdk/icons'
 
-const graphKeys = ['Y=', 'window', 'zoom', 'trace', 'graph']
+const graphKeys = ['Y=', 'window', 'zoom', 'trace', 'graph'] as const
 const shifted: Record<string, string> = {
   'Y=': 'stat plot',
   window: 'tblset',
@@ -47,7 +47,7 @@ const shifted: Record<string, string> = {
   '(−)': 'ans',
   enter: 'entry',
 }
-const editing = ['2nd', 'mode', 'del', 'alpha', 'X', 'stat']
+const editing = ['2nd', 'mode', 'del', 'alpha', 'X', 'stat'] as const
 const body = [
   'math',
   'prgm',
@@ -84,7 +84,10 @@ const body = [
   '.',
   '(−)',
   'enter',
-]
+] as const
+const directions = ['left', 'up', 'right', 'down'] as const
+export const calculatorKeys = [...graphKeys, ...editing, ...body, ...directions] as const
+export type CalculatorKey = (typeof calculatorKeys)[number]
 const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'
 export class CalculatorKeys extends LitElement {
   static override properties = { second: { type: Boolean }, alpha: { type: Boolean }, variable: {}, view: {} }
@@ -99,7 +102,13 @@ export class CalculatorKeys extends LitElement {
     this.variable = 'X'
     this.view = 'graph'
   }
-  private press(key: string) {
+  private resolveKey(id: CalculatorKey) {
+    const letter = letters[body.findIndex(key => key === id)]
+    return this.alpha && letter ? letter : this.second && shifted[id] ? shifted[id]! : id
+  }
+  press(id: CalculatorKey) {
+    if (!calculatorKeys.includes(id)) throw RangeError('Unknown calculator key.')
+    const key = this.resolveKey(id)
     if (key === '2nd') {
       this.second = !this.second
       this.alpha = false
@@ -114,16 +123,15 @@ export class CalculatorKeys extends LitElement {
     this.alpha = false
     this.dispatchEvent(new CustomEvent('calculator-key', { detail: key, bubbles: true, composed: true }))
   }
-  private key(id: string) {
-    const letter = letters[body.indexOf(id)]
+  private key(id: CalculatorKey) {
     const alt = shifted[id]
-    const value = this.alpha && letter ? letter : this.second && alt ? alt : id
+    const value = this.resolveKey(id)
     const number = /^[0-9.]$/.test(id) || id === '(−)'
     const op = ['+', '−', '×', '÷', '^'].includes(id)
     const type =
       id === 'enter' || id === '2nd'
         ? 'orange'
-        : graphKeys.includes(id)
+        : graphKeys.some(k => k === id)
           ? 'dark'
           : number
             ? 'ivory'
@@ -134,8 +142,8 @@ export class CalculatorKeys extends LitElement {
     const text = value === 'X' ? this.variable : value
     return html`<button class=${type + (active ? ' active' : '') + (number || op ? ' big' : '')}
       data-key=${id} title=${alt ? id + ' · 2nd ' + alt : id} aria-label=${text}
-      @pointerdown=${(e: PointerEvent) => e.preventDefault()} @click=${() => this.press(value)}>
-        ${graphKeys.includes(id) ? html`<span>${this.second ? id : alt}</span>` : ''}
+      @pointerdown=${(e: PointerEvent) => e.preventDefault()} @click=${() => this.press(id)}>
+        ${graphKeys.some(k => k === id) ? html`<span>${this.second ? id : alt}</span>` : ''}
         ${id === this.view ? html`<i></i>` : ''}${text}
     </button>`
   }
@@ -143,7 +151,7 @@ export class CalculatorKeys extends LitElement {
     return html`<div class="graph">${graphKeys.map(key => this.key(key))}</div>
       <div class="edit">${editing.map(key => this.key(key))}
         <div class="pad">
-        ${(['left', 'up', 'right', 'down'] as const).map(
+        ${directions.map(
           id => html`<button class=${id}
           aria-label=${'Move ' + id} @pointerdown=${(e: PointerEvent) => e.preventDefault()}
           @click=${() => this.press(id)}>${icon(id)}</button>`,
@@ -201,4 +209,10 @@ export class CalculatorKeys extends LitElement {
 }
 export function defineKeys() {
   if (!customElements.get('calculator-keys')) customElements.define('calculator-keys', CalculatorKeys)
+}
+
+declare global {
+  interface HTMLElementTagNameMap {
+    'calculator-keys': CalculatorKeys
+  }
 }

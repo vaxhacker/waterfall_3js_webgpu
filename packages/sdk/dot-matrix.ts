@@ -3,6 +3,7 @@ import { backdrop, type backgrounds, type DotShape, DotFrame } from '@waterfalls
 
 export {
   dotShapes,
+  type MatrixAppearance,
   type DotShape,
   backgrounds,
   skins,

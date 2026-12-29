@@ -114,7 +114,7 @@ revoke()
 
 ## Dot-matrix display
 
-Use `@waterfallsim/sdk/dot-matrix/frame` in a worker or Node for an indexed frame and drawing routines. It imports no other modules. The Lit element `wf-dot-matrix` comes from `@waterfallsim/sdk/dot-matrix`. Register it explicitly once. The same entry is available as the self-contained `DotMatrix.js` browser module from `npm run calculator`.
+Use `@waterfallsim/sdk/dot-matrix/frame` in a worker or Node for an indexed frame and drawing routines. It imports no other modules. The same entry exports the `MatrixAppearance` type for storing display settings without a Lit dependency. The Lit element `wf-dot-matrix` comes from `@waterfallsim/sdk/dot-matrix`. Register it explicitly once. The same entry is available as the self-contained `DotMatrix.js` browser module from `npm run calculator`.
 
 ```ts
 import { DotFrame, defineDotMatrix, schemes } from '@waterfallsim/sdk/dot-matrix'

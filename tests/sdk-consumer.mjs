@@ -9,6 +9,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join, relative, resolve, sep } from 'node:path'
 import { build } from 'esbuild'
 import { packSDK } from '../build/sdk.mjs'
+import { buildCalculator } from '../build/calculator.mjs'
 
 const { archive, manifest, files } = await packSDK()
 const root = process.cwd()
@@ -110,6 +111,7 @@ try {
   await consume(join(work, 'notes'), 'notes', ['history', 'dom'])
   await consume(join(work, 'input'), 'input', ['input', 'dom'])
   await consume(join(work, 'mixer'), 'mixer', ['audio/eq', 'audio/nodes', 'controls', 'parameters', 'history', 'dom'])
+  await buildCalculator({ archive, manifest })
   if (process.argv.includes('--browser')) {
     const { checkBrowser } = await import('./sdk-browser.mjs')
     const { outputFiles } = await build({
@@ -117,6 +119,7 @@ try {
       bundle: true, format: 'esm', target: 'es2022', write: false,
     })
     await checkBrowser(outputFiles[0].text, work)
+    await import('./calculator-browser.mjs')
   }
 } finally {
   await rm(work, { recursive: true, force: true })

@@ -10,7 +10,9 @@ const browser = await launchChrome({
   args: ['--mute-audio', '--disable-gpu', '--disable-webgl', '--disable-background-networking'],
 })
 try {
-  const url = pathToFileURL(resolve(process.argv[2] ?? '.cache/sdk/CalculatorSimulator.html')).href
+  const url = pathToFileURL(
+    resolve(process.argv[2]?.endsWith('.html') ? process.argv[2] : '.cache/sdk/CalculatorSimulator.html'),
+  ).href
   // The portable display must work on a blank page, with no calculator or SDK globals.
   const standalone = await browser.newPage({ offline: true })
   const module = await readFile(new URL('DotMatrix.js', url))
@@ -32,6 +34,55 @@ try {
   }, 'data:text/javascript;base64,' + module.toString('base64'))
   assert.deepEqual(screen, { dots: true, png: 'image/png', isolated: true })
   await standalone.close()
+
+  const embed = await browser.newPage({ offline: true })
+  const appModule = await readFile(new URL('CalculatorSimulator.js', url))
+  const result = await embed.evaluate(async src => {
+    const { defineCalculator } = await import(src)
+    if (customElements.get('calculator-simulator')) throw Error('Unexpected implicit registration')
+    defineCalculator()
+    const app = document.createElement('calculator-simulator')
+    document.body.append(app)
+    await app.updateComplete
+    app.loadPreset('Quadratics')
+    app.setDisplay({ skin: 'Paper', rails: 'Left' })
+    app.setWindow([-4, 4, -2, 6])
+    app.undo()
+    if (!app.canRedo || app.snapshot.graph.bounds[0] !== -6) throw Error('Undo failed')
+    app.redo()
+    app.submit('3+4')
+    app.store('B')
+    app.seek(0.7)
+    const trace = app.trace(2, 1)
+    app.setPlaying(true)
+    app.setPlaying(false)
+    await app.press('2nd')
+    await app.press('graph')
+    const png = await app.toPNG()
+    const report = {
+      view: app.view,
+      answer: app.evaluate('B+Ans'),
+      count: app.calculations.length,
+      trace: trace.y,
+      window: app.snapshot.graph.bounds[0],
+      skin: app.snapshot.display.skin,
+      image: png.size > 256,
+      isolated: !window.waterfallAutomation,
+    }
+    app.remove()
+    return report
+  }, 'data:text/javascript;base64,' + appModule.toString('base64'))
+  assert.deepEqual(result, {
+    view: 'table',
+    answer: 14,
+    count: 1,
+    trace: 0,
+    window: -4,
+    skin: 'Paper',
+    image: true,
+    isolated: true,
+  })
+  await embed.close()
   for (const [width, height] of [
     [1366, 850],
     [390, 844],
@@ -139,6 +190,25 @@ try {
         )
       }),
     )
+    const tools = await page.evaluate(async () => {
+      const a = window.waterfallAutomation
+      const model = await a.call('calculator_table', { start: 0, count: 2 })
+      const root = await a.call('calculator_analyze', { operation: 'Value', row: 1, guess: 0 })
+      const m = await a.call('calculator_matrix', { rows: '2 1;5 3' })
+      const stat = await a.call('calculator_statistics', { first: '1,2,3' })
+      const bad = await a.call('calculator_display', { shape: 'nope' })
+      const screen = await a.call('calculator_display', { rails: 'Left' })
+      await a.call('calculator_display', { rails: 'Right' })
+      return [
+        model.samples.length,
+        root.value,
+        Math.abs(m.det - 1) < 1e-10,
+        stat.mean,
+        !!bad.error,
+        screen.rails,
+      ]
+    })
+    assert.deepEqual(tools, [2, 0, true, 2, true, 'Left'])
     await hit('Zoom in')
     assert.equal((await state()).graph.bounds[1], 4)
     await hit('Reset view')

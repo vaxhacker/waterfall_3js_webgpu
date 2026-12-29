@@ -225,6 +225,16 @@ export type DotShape = (typeof dotShapes)[number]
 export const skins = ['Aurora', 'Amber', 'Ice', 'Game LCD', 'Paper', 'Violet', 'Red LED', 'Midnight'] as const
 export const backgrounds = ['Plain', 'Stars', 'Contours', 'Horizon', 'Circuit', 'Waves', 'Checker'] as const
 
+export interface MatrixAppearance {
+  shape: DotShape
+  pitch: number
+  size: number
+  glow: number
+  lines: number
+  skin: (typeof skins)[number]
+  background: (typeof backgrounds)[number]
+}
+
 /** Ink ramps from the unlit surface to the brightest foreground. */
 export const schemes = {
   Aurora: [0x192725, 0x354b45, 0x60766f, 0xa5bcb3, 0xf8ffed],

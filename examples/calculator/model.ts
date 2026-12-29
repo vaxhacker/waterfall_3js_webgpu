@@ -1,6 +1,5 @@
 import { compile, type Expression } from '@calculatorsimulator/sdk/math'
-import type { MatrixAppearance } from '@waterfallsim/sdk/dot-matrix/controls'
-import { skins, backgrounds, dotShapes } from '@waterfallsim/sdk/dot-matrix/frame'
+import { skins, backgrounds, dotShapes, type MatrixAppearance } from '@waterfallsim/sdk/dot-matrix/frame'
 
 export const modes = ['Function', 'Parametric', 'Polar', 'Sequence'] as const
 export type Mode = (typeof modes)[number]
@@ -103,7 +102,12 @@ export const presets = new Map<string, Graph>([
 export const initial = presets.get('Harmonics')!
 export function validateBounds(bounds: Bounds) {
   const [a, b, c, d] = bounds
-  if (!bounds.every(n => Number.isFinite(n) && Math.abs(n) <= 1e10) || b - a < 1e-5 || d - c < 1e-5)
+  if (
+    bounds.length !== 4 ||
+    !bounds.every(n => Number.isFinite(n) && Math.abs(n) <= 1e10) ||
+    b - a < 1e-5 ||
+    d - c < 1e-5
+  )
     throw Error('Check the window limits. Each span must be at least 0.00001.')
   return bounds
 }

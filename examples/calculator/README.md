@@ -20,25 +20,84 @@ Calculate offers value in every mode and the remaining six graph operations for 
 
 The design draws on Texas Instruments’ TI-83 Graphing Calculator Guidebook, especially Getting Started and chapters 1 through 8, and the TI-84 Plus CE color graph controls. It uses its own renderer and WaterfallScript programs. It does not load ROMs, emulate device transfers or run TI-BASIC. Full complex arithmetic, financial and inferential statistics menus and TI file formats are outside this implementation.
 
-## Embed the calculator
+## Choose what to install
 
-Install the Core and CalculatorSimulator tarballs from `.cache/sdk` with Lit, @babel/parser and @babel/types in an ES2022 TypeScript bundler project. For display-only projects see the [Core guide](../../packages/sdk/README.md).
+The public API uses explicit ES module imports. The archives are private development builds. Run `npm run calculator` in the repository to build them in `.cache/sdk`. Install both tarballs in a TypeScript bundler project targeting ES2022 with package exports enabled. There are no workspace aliases to configure.
+
+| Need                                                                             | Import                                                                          | Additional peers                    |
+| -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- | ----------------------------------- |
+| Indexed drawing, waveform, stereo scope, meters, text, RGBA and display settings | `@waterfallsim/sdk/dot-matrix/frame`                                            | None                                |
+| Lit display and side keys                                                        | `@waterfallsim/sdk/dot-matrix`                                                  | Lit                                 |
+| Reusable appearance controls                                                     | `@waterfallsim/sdk/dot-matrix/controls`                                         | Lit                                 |
+| Calculations, graphs, tape and data                                              | `@calculatorsimulator/sdk/graph`, `/home`, `/math`, `/model`, `/plot`, `/tools` | None                                |
+| WaterfallScript interpreter and examples                                         | `@calculatorsimulator/sdk/script`                                               | @babel/parser and @babel/types      |
+| Keypad, icons and styles                                                         | `@calculatorsimulator/sdk/keys`, `/icons`, `/style`                             | Lit                                 |
+| Full calculator and optional automation catalog                                  | `@calculatorsimulator/sdk/app`, `/automation`                                   | Lit, @babel/parser and @babel/types |
+
+Only Core is needed for the [display](../../packages/sdk/README.md). Use Lit 3.3.3 or compatible, @babel/parser 7.28.6 or compatible and @babel/types 7.29.20 or compatible when those peers are needed.
+
+## Work without a browser
 
 ```ts
+import { DotFrame } from "@waterfallsim/sdk/dot-matrix/frame";
 import {
-	defineCalculator,
-	CalculatorSimulator,
-} from "@calculatorsimulator/sdk/app";
+	createWorkspace,
+	analyze,
+	table,
+	renderGraph,
+} from "@calculatorsimulator/sdk/graph";
+import { CalculationTape } from "@calculatorsimulator/sdk/home";
+
+const sheet = createWorkspace("Quadratics");
+const root = analyze(sheet, { row: 1, operation: "Zero", guess: 1 });
+const values = table(sheet, { start: -2, step: 0.5, count: 9 });
+sheet.cursor = root.x;
+const frame = new DotFrame(240, 100);
+const palette = renderGraph(frame, sheet, 1);
+const tape = new CalculationTape();
+tape.submit("2(3+4)");
+tape.store("B");
+const answer = tape.evaluate("B + Ans");
+```
+
+Here the root is 2 and the answer is 28. Pass `frame` and `palette` to a dot matrix in a media app or copy its indexed bytes. The frame has no internal clock. To draw many frames, compile the graph once with `series` from `/model`, then reuse those rows with `draw` from `/plot`. Its low-level active index starts at zero. Recompile after changing an equation, angle mode, sampling interval or Ans.
+
+- `/graph` accepts one-based curve numbers. `table` returns column names and row numbers with up to 1024 samples. Each sample has an input and a point or null for each visible column. `analyze` takes an operation, row and optional other row, low, high and guess. `windowBounds` returns a new window. `scatterPlot` returns a fitted graph, points and summary.
+- `/model` exposes presets, defaults, per-mode limits, curve creation, sampling, graph domain, zoom, fitting and validation. Use `createWorkspace` for an independent copy of a preset and `readWorkspace` for saved data. Treat the exported preset catalog as read-only.
+- `/math` exports `compile`, `calculate`, `operations` and `format`. `/tools` exports `statistics` and `matrix`. `CalculationTape` owns Ans, the last 40 recorded calculations and named registers. `evaluate` reads without recording. `submit` records a successful result. Both accept optional degrees, cursor and phase settings.
+- `/script` exports `runScript`, `samples` and `reference`. Use `runScript(sheet, source, sheet.ans)` to stage an edit. Apply the returned state only on success.
+
+## Embed the calculator
+
+```ts
+import { defineCalculator } from "@calculatorsimulator/sdk/app";
 
 defineCalculator();
-const panel = new CalculatorSimulator();
+const panel = document.createElement("calculator-simulator");
 container.append(panel);
 panel.run('clear(); plot(1, "cos(X+A)"); bounds(-7,7,-2,2)');
+panel.setDisplay({ skin: "Midnight", rails: "Left", shape: "hex" });
+panel.seek(0.5);
+const point = panel.trace(1.5, 1);
+const png = await panel.toPNG();
 const documentData = panel.snapshot;
 panel.restore(documentData);
 ```
 
-The instance owns its shadow DOM, graph history and clock. It observes its container, handles keys locally and stops animation on disconnect. Listen for `calculator-change` on a document edit. Use `snapshot` to read the current workspace including display and cursor. The standalone launcher is separate from the embeddable package.
+For a plain browser module, serve `CalculatorSimulator.js` beside the page and use `import { defineCalculator } from './CalculatorSimulator.js'` in the example. It bundles its peers. The standalone HTML works directly from disk. Registration is explicit. Only the HTML launcher takes initial focus and offers page tools.
+
+Each element owns its shadow DOM, undo history and clock. It observes its container, handles keys locally and stops animation on disconnect. Listen for `calculator-change` on a document edit. The snapshot is a copy. The editor, active panel, playback and local image are transient.
+
+| Host action          | Instance API                                                                                                      |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Inspect or load work | `snapshot`, `restore(data)`, `loadPreset(name)`, `run(source)`                                                    |
+| Control the plot     | `setWindow([left, right, bottom, top])`, `trace(input, row)`, `seek(radians)`, `setPlaying(boolean)`, `isPlaying` |
+| Style or capture     | `setDisplay(patch)`, `await setBackground(blob)`, `await setBackground()` to clear, `await toPNG()`               |
+| Edit history         | `canUndo`, `undo()`, `canRedo`, `redo()` for graph and display edits                                              |
+| Calculate            | `evaluate(expression)`, `submit(expression)`, `calculations`, `store(name, optionalValue)`, `recall(name)`        |
+| Navigate             | `view`, `show(panel)`, `await press(key)` for a physical key, including 2nd and alpha                             |
+
+To host just the keypad, call `defineKeys()` from `/keys`, create `calculator-keys` and listen for `calculator-key`. The event detail is the resolved action. The module exports the list of physical keys as `calculatorKeys`. Use `icon(name)` from `/icons` and `styles` from `/style` in Lit templates and shadow roots.
 
 ## WaterfallScript
 
@@ -67,4 +126,4 @@ Rows start at 1. For parametric pairs pass Y then X to `plot(row, y, x)`. Choose
 
 Use `help()` to list script functions or `help("plot")` for a signature. Ink numbers run from 1 to 10. Strokes are Line, Thick, Dot, Above, Below, Path and Animate.
 
-The standalone launcher registers `calculator_graph`, `calculator_value`, `calculator_calculate`, `calculator_plot`, `calculator_window` and `calculator_run_script` through the Core automation host. Embedding the element alone registers no page tools. An embedder may use `calculatorAutomation(panel, prefix)` from `@calculatorsimulator/sdk/automation` and control the lifetime with an AbortSignal.
+The standalone launcher uses the Core automation host. Read with `calculator_graph`, `calculator_value`, `calculator_calculate`, `calculator_table`, `calculator_analyze`, `calculator_statistics` and `calculator_matrix`. Edit with `calculator_plot`, `calculator_window`, `calculator_display` and `calculator_run_script`. Automation table requests are capped at 128 rows. Embedding the element alone registers no page tools. An embedder may use `calculatorAutomation(panel, prefix)` from `@calculatorsimulator/sdk/automation` and control the lifetime with an AbortSignal.

@@ -1,6 +1,9 @@
 import { appAutomation, command } from '@waterfallsim/sdk/automation'
 import type { CalculatorSimulator } from '@calculatorsimulator/sdk/app'
-import { compile } from '@calculatorsimulator/sdk/math'
+import { compile, operations, type Operation } from '@calculatorsimulator/sdk/math'
+import { analyze, table } from '@calculatorsimulator/sdk/graph'
+import { statistics, matrix } from '@calculatorsimulator/sdk/tools'
+import { backgrounds, dotShapes, skins } from '@waterfallsim/sdk/dot-matrix/frame'
 import { series } from '@calculatorsimulator/sdk/model'
 
 /** An embedder decides whether to offer any tools or keep the instance private. */
@@ -8,6 +11,9 @@ export function calculatorAutomation(app: CalculatorSimulator, prefix = 'calcula
   const expression = { type: 'string', minLength: 1, maxLength: 320 }
   const row = { type: 'integer', minimum: 1, maximum: 10 }
   const number = { type: 'number' }
+  const text = { type: 'string', minLength: 1, maxLength: 8192 }
+  const choice = (items: readonly string[]) => ({ type: 'string', enum: items })
+  const flag = { type: 'boolean' }
   return appAutomation({
     prefix,
     interpreter: () => ({
@@ -56,6 +62,66 @@ export function calculatorAutomation(app: CalculatorSimulator, prefix = 'calcula
           return answer
         },
         { readOnly: true },
+      ),
+      command(
+        'table',
+        'Sample table',
+        'Sample enabled curves in order. Null denotes an undefined point.',
+        { start: number, step: number, count: { type: 'integer', minimum: 1, maximum: 128 } },
+        [],
+        args => table(app.snapshot, args),
+        { readOnly: true },
+      ),
+      command(
+        'analyze',
+        'Analyze graph',
+        'Evaluate a visible curve or solve a function. Use another row for Intersect.',
+        { operation: choice(operations), row, other: row, low: number, high: number, guess: number },
+        ['operation', 'row'],
+        args =>
+          analyze(app.snapshot, { ...args, row: Number(args.row), operation: args.operation as Operation }),
+        { readOnly: true },
+      ),
+      command(
+        'statistics',
+        'Summarize data',
+        'Summarize a numeric list, optionally fitting a second list with linear regression.',
+        { first: text, second: text },
+        ['first'],
+        args => statistics(String(args.first), String(args.second ?? '')).summary,
+        { readOnly: true },
+      ),
+      command(
+        'matrix',
+        'Analyze matrix',
+        'Find the determinant and inverse. Separate rows with semicolons or newlines.',
+        { rows: text },
+        ['rows'],
+        args => matrix(String(args.rows)),
+        { readOnly: true },
+      ),
+      command(
+        'display',
+        'Edit display',
+        'Change pixel geometry, palette, backdrop, grid or side keys.',
+        {
+          skin: choice(skins),
+          shape: choice(dotShapes),
+          background: choice(backgrounds),
+          rails: choice(['Left', 'Right', 'Off']),
+          pitch: { ...number, minimum: 2, maximum: 9 },
+          size: { ...number, minimum: 0.3, maximum: 1 },
+          glow: { ...number, minimum: 0, maximum: 1 },
+          lines: { ...number, minimum: 0, maximum: 0.8 },
+          grid: flag,
+          axes: flag,
+          labels: flag,
+        },
+        [],
+        args => {
+          if (Object.keys(args).length) app.setDisplay(args)
+          return app.snapshot.display
+        },
       ),
       command(
         'plot',

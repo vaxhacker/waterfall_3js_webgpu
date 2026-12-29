@@ -1,16 +1,9 @@
 import { html, type HTMLTemplateResult } from 'lit'
 import { rangeInput } from '@waterfallsim/sdk/controls/range'
-import { backgrounds, dotShapes, skins, type DotShape } from '@waterfallsim/sdk/dot-matrix'
+import { selectField } from '@waterfallsim/sdk/controls/select'
+import { backgrounds, dotShapes, skins, type MatrixAppearance } from '@waterfallsim/sdk/dot-matrix/frame'
 
-export interface MatrixAppearance {
-  shape: DotShape
-  pitch: number
-  size: number
-  glow: number
-  lines: number
-  skin: (typeof skins)[number]
-  background: (typeof backgrounds)[number]
-}
+export type { MatrixAppearance } from '@waterfallsim/sdk/dot-matrix/frame'
 
 /** Reusable appearance fields. The host controls layout, palette extensions,
  * frame resolution and persistence. Each edit emits only the changed field. */
@@ -19,10 +12,8 @@ export function matrixControls(
   patch: (change: Partial<MatrixAppearance>) => void,
 ): HTMLTemplateResult {
   function select<T extends string>(label: string, items: readonly T[], selected: T, change: (v: T) => void) {
-    return html`<label>${label}<select aria-label=${label}
-      @change=${(e: Event) => change((e.currentTarget as HTMLSelectElement).value as T)}>
-        ${items.map(v => html`<option ?selected=${selected === v}>${v}</option>`)}
-    </select></label>`
+    const choices = items.map(v => html`<option .selected=${selected === v}>${v}</option>`)
+    return html`<label>${label}${selectField({ label }, choices, (_, i) => change(items[i]!))}</label>`
   }
   const slider = (
     key: 'size' | 'pitch' | 'glow' | 'lines',
