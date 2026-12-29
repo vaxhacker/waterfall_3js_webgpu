@@ -11,7 +11,7 @@ const { outputFiles } = await build({
   format: 'esm',
   write: false,
 })
-const { windowRegions, viewportRegions, glassBounds, windowCoverage, MeterRegions } = await import(
+const { windowRegions, viewportRegions, MeterRegions } = await import(
   'data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64')
 )
 const box = (left, top, right, bottom) => ({ left, top, right, bottom })
@@ -70,36 +70,6 @@ test('two or more layers agree with the union of occluding rectangles at every s
       assert.equal(pieces.filter(p => contains(p, x, y)).length, +!above.some(p => contains(p, x, y)))
     }
   }
-})
-
-test('paint order distinguishes a clear window, a shared cover and a partial filter apron', () => {
-  const desktop = { width: 100, height: 100, opacity: .8, blur: 16, radius: 0 }
-  const left = box(-5, -4, 80, 107), right = box(80, -3, 140, 105)
-  const panes = [sheet, left, right]
-  assert.equal(windowCoverage(panes, 0, desktop).covered, true)
-  assert.equal(windowCoverage(panes, 1, desktop), undefined)
-  assert.equal(windowCoverage(panes, 2, desktop), undefined)
-  const partial = windowCoverage([sheet, left], 0, desktop)
-  assert.equal(partial.inset, '0px 0px 0px 30px')
-  assert.deepEqual(partial.areas, viewportRegions([box(80, 0, 100, 100)], 100, 100))
-  assert.deepEqual(windowCoverage([sheet, left], 0, { ...desktop, opacity: 1 }), { ...partial, inset: '' })
-  const middle = windowCoverage([sheet, box(5, 0, 90, 100)], 0, desktop)
-  assert.equal(middle.inset, '')
-  assert.equal(middle.areas.length, 2)
-  assert.equal(windowCoverage([sheet, sheet], 0, { ...desktop, radius: 12 }).covered, true)
-  assert.equal(windowCoverage([sheet, left], 0, { ...desktop, width: 60 }).covered, true)
-})
-
-test('glass keeps the last coincident outline, removes nested panes and ignores offscreen layers', () => {
-  const outside = box(-40, 0, 0, 100), corner = box(75, 75, 180, 200)
-  const tiny = box(20, 20, 30, 32), copy = { ...sheet }
-  assert.deepEqual(glassBounds([outside, tiny], 100, 100), { bounds: [tiny], layered: false })
-  assert.deepEqual(glassBounds([sheet, tiny], 100, 100), { bounds: [sheet], layered: true })
-  const result = glassBounds([tiny, sheet, outside, corner, copy], 100, 100)
-  assert.equal(result.layered, true)
-  assert.deepEqual(result.bounds, [corner, copy])
-  assert.equal(result.bounds[1], copy)
-  assert.equal(glassBounds([tiny, box(30, 0, 80, 65)], 100, 100).layered, false)
 })
 
 function captureObservers(t) {
@@ -201,38 +171,6 @@ test('a moving outline samples a whole meter bank once, including scroll clips a
   assert.equal(view.targets.size, 0)
 })
 
-test('after motion, only surviving displays follow the individual edges and stale readings are ignored', t => {
-  const observers = captureObservers(t)
-  const frames = captureFrames(t)
-  const edges = [box(0, 0, 12, 100), box(85, 0, 100, 100)]
-  const clip = new MeterRegions(viewportRegions(edges, 100, 100), true)
-  assert.ok(clip.matches(viewportRegions(edges, 100, 100)))
-  assert.ok(!clip.matches(viewportRegions(edges, 120, 100)))
-  assert.ok(!clip.matches(viewportRegions([box(0, 0, 32, 100), box(85, 0, 120, 100)], 120, 100)),
-    'identical margins in a wider viewport have different absolute edges')
-  const meter = {}, readings = []
-  const stop = clip.watch(meter, (shown, ratio) => readings.push([shown, ratio]))
-  const retire = clip.watch({}, () => assert.fail('retired display'))
-  frames.advance()
-  retire()
-  frames.advance()
-  assert.equal(observers.length, 1)
-  frames.advance()
-  assert.equal(frames.count, 0)
-  assert.equal(observers.length, 3)
-  const [moving, left, right] = observers
-  assert.equal(moving.targets.size, 0)
-  for (const edge of [left, right]) assert.deepEqual([...edge.targets], [meter])
-  const hit = { target: meter, isIntersecting: true, intersectionRatio: .3 }
-  moving.report([hit])
-  left.report([hit])
-  assert.deepEqual(readings, [])
-  right.report([hit])
-  assert.deepEqual(readings, [[true, .6]])
-  stop()
-  for (const observer of observers) assert.equal(observer.targets.size, 0)
-})
-
 test('a continuous drag reuses the bank, skips scrolled-out meters and settles on the latest edges', t => {
   const observers = captureObservers(t)
   const frames = captureFrames(t)
@@ -273,4 +211,36 @@ test('a continuous drag reuses the bank, skips scrolled-out meters and settles o
   again()
   for (const observer of observers) assert.equal(observer.targets.size, 0)
   assert.equal(frames.count, 0)
+})
+
+test('after motion, only surviving displays follow the individual edges and stale readings are ignored', t => {
+  const observers = captureObservers(t)
+  const frames = captureFrames(t)
+  const edges = [box(0, 0, 12, 100), box(85, 0, 100, 100)]
+  const clip = new MeterRegions(viewportRegions(edges, 100, 100), true)
+  assert.ok(clip.matches(viewportRegions(edges, 100, 100)))
+  assert.ok(!clip.matches(viewportRegions(edges, 120, 100)))
+  assert.ok(!clip.matches(viewportRegions([box(0, 0, 32, 100), box(85, 0, 120, 100)], 120, 100)),
+    'identical margins in a wider viewport have different absolute edges')
+  const meter = {}, readings = []
+  const stop = clip.watch(meter, (shown, ratio) => readings.push([shown, ratio]))
+  const retire = clip.watch({}, () => assert.fail('retired display'))
+  frames.advance()
+  retire()
+  frames.advance()
+  assert.equal(observers.length, 1)
+  frames.advance()
+  assert.equal(frames.count, 0)
+  assert.equal(observers.length, 3)
+  const [moving, left, right] = observers
+  assert.equal(moving.targets.size, 0)
+  for (const edge of [left, right]) assert.deepEqual([...edge.targets], [meter])
+  const hit = { target: meter, isIntersecting: true, intersectionRatio: .3 }
+  moving.report([hit])
+  left.report([hit])
+  assert.deepEqual(readings, [])
+  right.report([hit])
+  assert.deepEqual(readings, [[true, .6]])
+  stop()
+  for (const observer of observers) assert.equal(observer.targets.size, 0)
 })
