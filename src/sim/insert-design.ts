@@ -14,9 +14,10 @@ import { undertow, undertowFields, type UndertowKey } from './undertow-design'
 import { gate, gateFields, type GateKey } from './gate-design'
 import { glue, type GlueDesign } from './glue-design'
 import { reverbDefaults, reverbControls, reverbAdvice } from './reverb-design'
+import { returnHeads } from './return-design'
 import { tape, tapeLane, tapeReturns, type TapeDesign, type TapeHead, type TapeReturn } from './tape-design'
 import { mixerBuses, type Bus } from './strip-catalog'
-import type { ToneField } from './strip-eq'
+import { toneInitial, type ToneField } from './strip-eq'
 
 export type ChannelId = Bus | TapeReturn
 export type TrackId = ChannelId | 'Master'
@@ -35,7 +36,7 @@ const roomControls = { ...reverbControls, ...blend.controls }
 const roomAdvice = { ...reverbAdvice, ...blend.advice }
 export type ReverbKey = keyof typeof insertReverbDefaults
 /** Effects with settings of their own on every track, Master and both returns. */
-type LocalKey = UndertowKey | keyof typeof riptide.defaults | keyof typeof mistbank.defaults | ColorKey | ReverbKey | HoleKey | SpaceKey | VentKey | WarmKey | GateKey
+export type LocalKey = UndertowKey | keyof typeof riptide.defaults | keyof typeof mistbank.defaults | ColorKey | ReverbKey | HoleKey | SpaceKey | VentKey | WarmKey | GateKey
 export type DeviceKey = MasterKey | LocalKey
 
 // An old three-filter strip is the first shelf, third bell and sixth shelf
@@ -74,8 +75,17 @@ export function trackName(id: TrackId) {
 }
 
 type LegacyKey = `audio${`Mix${Bus}` | TapeReturn}${ToneField}`
-export type Binding = InsertKey | LegacyKey | MasterKey
-export type KeyMap = Readonly<Record<DeviceKey, Binding>>
+type ReturnHead = `audio${TapeReturn}${keyof TapeHead | 'HeadBypass'}`
+export type Binding = InsertKey | LegacyKey | MasterKey | ReturnHead
+type Ports = Record<Exclude<DeviceKey, 'audioTapeMix'>, Binding> & { audioTapeMix?: Binding }
+export type KeyMap = Readonly<Ports>
+// Existing scene addresses stay in their original settings groups. Keep
+// them out of insertDefaults, which also defines the saved field order.
+type Original = MasterKey | LegacyKey | ReturnHead
+const originals = {} as Record<Original, number>
+export function bindingDefault(key: Binding) {
+  return isInsert(key) ? insertDefaults[key] : originals[key]
+}
 export const eqFields = Object.keys(outputEQDefaults) as OutputKey[]
 export const deckFields = Object.keys(tape.defaults).filter(k=>tapeLane(k)==='Tape') as DeckKey[]
 export const glueFields = Object.keys(glue.defaults) as (keyof GlueDesign)[]
@@ -83,19 +93,31 @@ export const reverbFields = Object.keys(insertReverbDefaults) as ReverbKey[]
 export const channelIds: readonly ChannelId[] = [...mixerBuses.map(s=>s.id),...tapeReturns]
 
 const create = (id: TrackId) => {
-  const keys = {} as Record<DeviceKey, Binding>
+  const keys = {} as Ports
   const label = trackName(id)
   function bind(key: DeviceKey, device: Processor, value: number, range: Range, help: string) {
-    if ((id === 'Master' && (device === 'Converter' || device === 'EQ' || device === 'Glue' || device === 'Tape')) || (isReturn(id) && device === 'Tape')) {
-      keys[key] = key as MasterKey
-      return
+    function original(address: Original, initial: number) {
+      keys[key] = address
+      originals[address] = initial
+      insertOwners.set(address, { id, device, key })
+    }
+    if (isReturn(id) && device === 'Tape') {
+      // Wet-only. There is no Mix address and the old Bypass belongs to EQ.
+      if (key === 'audioTapeMix') return
+      if (key === 'audioTapeBypass') {
+        const address = `audio${id}HeadBypass` as const
+        return original(address, returnHeads.defaults[address])
+      }
+      const address = `audio${id}${key.slice('audioTape'.length)}` as `audio${TapeReturn}${keyof TapeHead}`
+      return original(address, tape.defaults[address])
+    }
+    if (id === 'Master' && (device === 'Converter' || device === 'EQ' || device === 'Glue' || device === 'Tape')) {
+      return original(key as MasterKey, value)
     }
     if (id !== 'Master' && Object.hasOwn(historic,key)) {
       const stem = isReturn(id) ? id : `Mix${id}` as const
-      const legacy: LegacyKey = `audio${stem}${historic[key as keyof typeof historic]}`
-      keys[key] = legacy
-      insertOwners.set(legacy,{id,device,key})
-      return
+      const field = historic[key as keyof typeof historic]
+      return original(`audio${stem}${field}`, toneInitial[field])
     }
     const local = (`audioFx${id}${key.slice(5)}`) as InsertKey
     const [name, min, max, step, unit] = range
@@ -133,7 +155,13 @@ const create = (id: TrackId) => {
 }
 const mappings = new Map<TrackId, KeyMap>()
 for (const id of [...channelIds, 'Master'] as const) mappings.set(id,create(id))
-export const deviceKeys = (id: TrackId): KeyMap => mappings.get(id)!
+export function deviceKeys(id: Bus | 'Master'): Required<KeyMap>
+export function deviceKeys(id: TrackId): KeyMap
+export function deviceKeys(id: TrackId): KeyMap {
+  const keys = mappings.get(id)
+  if (!keys) throw Error(`Unknown mixer track ${id}`)
+  return keys
+}
 export const insertKeys = Object.keys(insertDefaults) as InsertKey[]
 export const isInsert = (key: string): key is InsertKey => Object.hasOwn(insertDefaults,key)
 
@@ -142,7 +170,8 @@ export function localPatch(id: TrackId, patch: Partial<Record<DeviceKey, number>
   const changes: Partial<Record<Binding, number>> = {}
   for (const k of Object.keys(patch) as DeviceKey[]) {
     const v = patch[k]
-    if (v !== undefined) changes[keys[k]] = v
+    const address = keys[k]
+    if (v !== undefined && address !== undefined) changes[address] = v
   }
   return changes
 }

@@ -6,14 +6,9 @@ import { afterFade, glideLead, peakReader } from './audio-nodes'
 import { atAudioTime, immediate, mixTiming, type MixTiming } from './audio-timing'
 import type { MonitoredVoice, VoiceId } from './voice'
 import type { EQScope, EQSolo } from './equalizer'
-import { channelIds, deviceKeys, insertKeys, insertReverbDefaults, isInsert, type ChannelId, type TrackId } from './insert-design'
+import { channelIds, insertKeys, isInsert, type ChannelId, type TrackId } from './insert-design'
 import { createInsert, followEQ, sameOrder } from './insert'
-import { blkhole } from './blkhole-design'
-import { dub, comb } from './space-design'
-import { fumarole } from './fumarole-design'
-import { audiowarmer } from './audiowarmer-design'
-import { colorPower, colorMix, isColor } from './color-design'
-import { gate, gateWorks } from './gate-design'
+import { processorRoute } from './processor-routing'
 import { keepBeat } from './score-beat'
 import { effectOrder, masterEffects, type RackEffect } from './effect-chains'
 import type { TapeId } from './tape-design'
@@ -35,7 +30,6 @@ import { isBlend } from './transition'
 import type { SoundScene } from './soundscape'
 import { createStudio, soundLibrary } from './sound-studio'
 import { deckLoudness } from './deck-level'
-import { eqProbe } from './insert-path'
 import { sameBoards, sameVintageFX } from './vintage-effects'
 
 // The renderer owns the two simulations. Read their clocks, listener
@@ -100,6 +94,9 @@ function samePatch(a: Settings, b: Settings) {
   )
 }
 
+const masterProcesses = processorRoute('Master')
+const deckEffect = (name: RackEffect) => name === 'Tape' || name === 'EQ'
+
 // Keep the original deck gain and guard after Tape/EQ whenever possible.
 // Moving a bypassed common device around the rack must not change what
 // drives Tape. Once a live common device precedes a deck effect, move the
@@ -107,49 +104,22 @@ function samePatch(a: Settings, b: Settings) {
 function crossesFader(order: readonly RackEffect[], s: SoundScene, worklets: boolean) {
   let common = false
   for (const name of order) {
-    if (name === 'Glue') common ||= worklets && s.audioGlueBypass < 0.5 && s.audioGlueMix > 0
-    else if (name === 'Converter') common ||= worklets && s.audioConverterBypass < 0.5 && s.audioConverterMix > 0
-    else if (name === 'BLKH0LE') common ||= worklets && (s.audioFxMasterHoleBypass ?? 0) < .5 &&
-      (s.audioFxMasterHoleMix ?? blkhole.defaults.audioHoleMix) > 0
-    else if (name === 'Comb') common ||= worklets && (s.audioFxMasterCombBypass ?? 0) < .5 &&
-      (s.audioFxMasterCombMix ?? comb.defaults.audioCombMix) > 0
-    else if (name === 'SPACEDUB') common ||= worklets && (s.audioFxMasterDubBypass ?? 0) < .5 &&
-      (s.audioFxMasterDubMix ?? dub.defaults.audioDubMix) > 0
-    else if (name === 'FUMAR0LE') common ||= worklets && (s.audioFxMasterVentBypass ?? 0) < .5 &&
-      (s.audioFxMasterVentMix ?? fumarole.defaults.audioVentMix) > 0
-    else if (name === 'AUDIOWARMER') common ||= worklets && (s.audioFxMasterWarmBypass ?? 0) < .5 &&
-      (s.audioFxMasterWarmMix ?? audiowarmer.defaults.audioWarmMix) > 0
-    else if (name === 'RIPTIDE') common ||= worklets && (s.audioFxMasterRipBypass ?? 0) < .5 && (s.audioFxMasterRipMix ?? 100) > 0
-    else if (name === 'MISTBANK') common ||= worklets && (s.audioFxMasterMistBypass ?? 0) < .5 && (s.audioFxMasterMistMix ?? 100) > 0
-    else if (name === 'UNDERTOW') common ||= worklets && (s.audioFxMasterTowBypass ?? 0) < .5 && (s.audioFxMasterTowMix ?? 100) > 0
-    else if (isColor(name)) {
-      const k = deviceKeys('Master'), mix = colorMix[name]
-      const frame = s as Settings
-      common ||= worklets && (frame[k[colorPower[name]]] ?? 0) < .5 && (!mix || (frame[k[mix]] ?? 100) > 0)
-    }
-    else if (name === 'Gate') {
-      // At a 0 dB floor the gate itself is a wire. An enabled board after
-      // it still colors the signal. Keep Gate → Tape in that order across
-      // the deck fader, including when PAN•FORD is silent.
-      const bypass = s.audioFxMasterGateBypass ?? 0
-      common ||= worklets && (gateWorks(bypass, s.audioFxMasterGateFloor ?? gate.defaults.audioGateFloor) ||
-        (bypass < .5 && !!s.vintageFX?.Master?.Gate?.on))
-    }
-    else if (name === 'Reverb') common ||= (s.audioFxMasterReverbBypass ?? 0) < 0.5 &&
-      (s.audioFxMasterReverbMix ?? insertReverbDefaults.audioReverbMix) > 0
-    else if (common) return true
+    if (deckEffect(name)) {
+      if (common) return true
+    } else common ||= masterProcesses(s, name, worklets)
   }
   return false
 }
-// PAN•FORD joins behind its deck's Tape and EQ. When either is shaping the
-// sound, move them to the shared bus so they shape PAN•FORD as well.
-const masterEQ = eqProbe(deviceKeys('Master'))
-const shapesDeck = (s: SoundScene) => masterEQ(s) ||
-  (s.vintageFX?.Master?.EQ?.on && (s.audioEqBypass??0)<.5 && (s.audioEqMix??100)>0) || (s.audioTapeBypass < 0.5 && s.audioTapeMix > 0)
+
+// PAN•FORD joins behind its deck's Tape and EQ. An audition of an otherwise
+// flat EQ needs the same shared route as a permanent change to its curve.
+function shapesDeck(order: readonly RackEffect[], s: SoundScene, worklets: boolean, solo?: EQSolo) {
+  return order.some(name => deckEffect(name) && masterProcesses(s, name, worklets, solo))
+}
+
 function masterRoute(order: readonly RackEffect[], crossed = false) {
-  const local = (name: RackEffect) => name === 'Tape' || name === 'EQ'
-  const deck = crossed ? [] : order.filter(local)
-  const shared = crossed ? order : order.filter(name => !local(name))
+  const deck = crossed ? [] : order.filter(deckEffect)
+  const shared = crossed ? order : order.filter(name => !deckEffect(name))
   return { order, crossed, deck, shared }
 }
 
@@ -639,8 +609,9 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     // that a cut replaces no longer counts.
     const going = p?.kind === 'cut' ? undefined : p
     const bass = [design, going?.from, going?.to].some(s => s && s.audioPanFord > 0) ||
-      (p?.kind !== 'cut' && !!this.voices[this.active]?.bass)
-    const crossed = crossesFader(order, design, !!this.ctx.audioWorklet) || (bass && shapesDeck(design))
+      (p?.kind !== 'cut' && !!(this.voices[this.active]?.bass || (going?.opened && this.voices[this.other]?.bass)))
+    const worklets = !!this.ctx.audioWorklet
+    const crossed = crossesFader(order, design, worklets) || (bass && shapesDeck(order, design, worklets, this.eqSolo))
     let toShared = false
     if (crossed !== this.route.crossed || !sameOrder(order, this.route.order)) {
       const previous = this.route

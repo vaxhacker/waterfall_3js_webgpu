@@ -29,18 +29,10 @@ export function mixerAddress(key:string):MixerAddress | undefined {
   if(strip)return {track:strip}
   if(key==='audioLevel')return {track:'Master'}
   if(key.startsWith('audioReturnEcho'))return{track:'TapeA',device:'Echo'}
-  if(key==='audioTapeAHeadBypass'||key==='audioTapeBHeadBypass')
-    return{track:key==='audioTapeAHeadBypass'?'TapeA':'TapeB',device:'Tape'}
-  if(key.startsWith('audioConverter'))return{track:'Master',device:'Converter'}
   if(key.startsWith('audioLimiter'))return{track:'Master',device:'Limiter'}
-  if(key.startsWith('audioGlue'))return{track:'Master',device:'Glue'}
-  if(key.startsWith('audioEq'))return{track:'Master',device:'EQ'}
+  // The head and EQ are registered inserts. Only strip controls remain.
   const tape = tapeLane(key)
-  if(tape){
-    if(tape==='Tape')return {track:'Master',device:'Tape'}
-    if(/(Mute|Level|Solo|Room|Pan)$/.test(key))return{track:tape}
-    return {track:tape,device:'Tape'}
-  }
+  if(tape && tape !== 'Tape')return {track:tape}
   if(key==='audioReturnReverbBypass'||Object.hasOwn(reverbDefaults,key)||Object.hasOwn(areaReverb.defaults,key))
     return{track:'TapeB',device:'ReturnReverb'}
   const app=instrumentFor(key as Field)

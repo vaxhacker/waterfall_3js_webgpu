@@ -88,6 +88,40 @@ export function musicMacroChecks(m) {
     assert.ok(!passes(['BLKH0LE'], { audioFxTapeBHoleMix: 30, audioFxTapeBHoleBypass: 1 }))
   })
 
+  for (const id of ['TapeA', 'TapeB']) {
+    test(`Music follows every parallel processor and EQ+ board on ${id}`, () => {
+      const s = { ...scene('Jade Monsoon'), audioMixGrainsDry: -60,
+        audioMixGrainsTapeA: -60, audioMixGrainsTapeB: -60, [`audioMixGrains${id}`]: -6,
+        [`audio${id}Solo`]: 1, [`audio${id}Level`]: -12, [`audio${id}HeadBypass`]: 1,
+        audioReturnEchoBypass: 1, audioReturnReverbBypass: 1, effectChains: { [id]: [] } }
+      const passes = patch => keys({ ...s, ...patch }).has('audioGrainSize')
+      const port = m.deviceKeys(id), effects = m.availableEffects(id)
+      const unit = m.vintageUnits[0]
+      const board = { id: unit.id, on: true, values: { ...m.starting(unit), ...unit.example } }
+      const attached = name => ({ vintageFX: { [id]: { [name]: board } } })
+      assert.equal(passes({}), false)
+      assert.equal(effects.length, 20)
+      for (const name of effects) {
+        const patch = m.editRack(s, id, { add: name })
+        if (name === 'EQ') patch[port.audioEqAGain] = 2
+        assert.equal(passes(patch), true, name)
+        const [power, wet] = m.deviceControls(name)
+        const bypass = name === 'Tape' ? `audio${id}HeadBypass` : port[power]
+        const fitted = { ...patch, ...attached(name) }
+        assert.equal(passes({ ...fitted, [bypass]: 1 }), false, `${name} bypass`)
+        if (wet && name !== 'Tape') assert.equal(passes({ ...fitted, [port[wet]]: 0 }), false, `${name} dry`)
+      }
+      assert.equal(passes({ vintageEQ: { [id]: board }, [`audioTone${id}Bypass`]: 1 }), true, 'fixed EQ+')
+      assert.equal(passes({ vintageEQ: { [id]: { ...board, on: false } } }), false)
+      for (const name of ['EQ', 'Gate']) {
+        const flat = { ...m.editRack(s, id, { add: name }), [port.audioGateFloor]: 0 }
+        assert.equal(passes(flat), false, `${name} unity`)
+        assert.equal(passes({ ...flat, ...attached(name) }), true, `${name} with EQ+`)
+        assert.equal(passes(attached(name)), false, `${name} absent`)
+      }
+    })
+  }
+
   test('An active but empty multitap pattern keeps a wet-only Return A silent', () => {
     const wet = { ...scene('Jade Monsoon'), audioMixGrainsDry: -60,
       audioMixGrainsTapeA: -6, audioMixGrainsTapeB: -60, audioTapeALevel: -9,

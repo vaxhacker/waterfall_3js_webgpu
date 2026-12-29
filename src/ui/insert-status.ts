@@ -1,10 +1,10 @@
-import type { DeviceKey } from '../sim/insert-design'
+import type { LocalKey } from '../sim/insert-design'
 import type { StripReading } from '../sim/strip-worklet'
 import { InsertDevice } from './insert-device'
 
 /** A meter asks the existing worklet for levels. Only a change in the
  * worklet's state needs to update the rest of the Lit panel. */
-export abstract class MeteredInsert<Key extends DeviceKey> extends InsertDevice<Key> {
+export abstract class MeteredInsert<Key extends LocalKey> extends InsertDevice<Key> {
   static override properties = { ...super.properties, state: { state: true } }
   declare private state: StripReading['state'] | undefined
   protected abstract get unit(): { read(): StripReading } | undefined

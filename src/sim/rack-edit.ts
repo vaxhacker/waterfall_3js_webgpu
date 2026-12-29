@@ -5,15 +5,11 @@ import { fumarole } from './fumarole-design'
 import { audiowarmer } from './audiowarmer-design'
 import { color, colorMix, colorPower, isColor } from './color-design'
 import { gate } from './gate-design'
-import { deviceKeys, eqFields, insertReverbDefaults, isReturn, type TrackId } from './insert-design'
+import { deviceKeys, eqFields, insertReverbDefaults, type TrackId } from './insert-design'
 import { automated } from './macros'
 import { defaults, type Parameter, type Settings } from './settings'
 
 export type InsertEdit = { add: RackEffect } | { remove: RackEffect } | { move: RackEffect; to: number }
-
-function tapePower(id: TrackId) {
-  return isReturn(id) ? (`audio${id}HeadBypass` as const) : deviceKeys(id).audioTapeBypass
-}
 
 /** Legacy scenes have a fixed set of processors, most at unity or bypassed.
  * Expose existing processing without editing the scene just by looking at it.
@@ -27,7 +23,7 @@ export function rackOrder(s: Settings, id: TrackId): readonly RackEffect[] {
     if (s.vintageFX?.[id]?.[effect]) return true
     switch (effect) {
       case 'Tape':
-        return s[tapePower(id)] < 0.5 || routed(tapePower(id))
+        return s[keys.audioTapeBypass] < 0.5 || routed(keys.audioTapeBypass)
       case 'Converter':
         return s[keys.audioConverterBypass] < 0.5 || routed(keys.audioConverterBypass)
       case 'Glue':
@@ -106,8 +102,8 @@ export function editRack(s: Settings, id: TrackId, edit: InsertEdit): Partial<Se
         if (!s[keys.audioReverbMix]) patch[keys.audioReverbMix] = insertReverbDefaults.audioReverbMix
         break
       case 'Tape':
-        patch[tapePower(id)] = 0
-        if (!isReturn(id) && !s[keys.audioTapeMix]) patch[keys.audioTapeMix] = 100
+        patch[keys.audioTapeBypass] = 0
+        if (keys.audioTapeMix && !s[keys.audioTapeMix]) patch[keys.audioTapeMix] = 100
         break
       case 'Converter':
         patch[keys.audioConverterBypass] = 0

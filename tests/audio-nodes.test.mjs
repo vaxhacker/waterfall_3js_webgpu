@@ -702,6 +702,62 @@ test('a volume that moves before the cut of a tour leaves the old scene in its b
   assert.ok(mixer.readStep() < 8, 'the cut was kept for the next scene')
 })
 
+test('PAN•FORD hears a flat Master EQ audition only while the selected band can play', t => {
+  const { mixer, run } = desk(t)
+  const flat = { ...m.defaults, ...silent, audioPanFord: 80, audioTapeBypass: 1, effectChains: { Master: ['EQ'] } }
+  const air = { lane: 0, band: 5 }
+  function check(expected, patch = {}) {
+    run(.12, { ...flat, ...patch })
+    assert.equal(mixer.fade.master.hasEQ, expected)
+    assert.equal(mixer.fade.master.processing, expected)
+    assert.deepEqual(mixer.route.shared, expected ? ['EQ'] : [])
+  }
+  check(false)
+  mixer.eqScope.monitor(air)
+  check(true)
+  check(true, { audioEqTrim: -.1 })
+  check(true)
+  check(false, { audioEqBypass: 1 })
+  check(false, { audioEqMix: 0 })
+  check(false, { effectChains: { Master: ['Tape'] }, audioEqTrim: -12 })
+  assert.deepEqual(mixer.route.deck, ['Tape'])
+  mixer.eqScope.monitor({ lane: 1, band: 5 })
+  check(false) // No second curve in linked stereo.
+  check(true, { audioEqMode: 1 })
+  mixer.eqScope.monitor()
+  check(false)
+  check(false, { audioEqMode: 1 })
+  check(false, { audioEqAGain: 2, audioEqAOn: 0 })
+  check(true, { audioEqMode: 1, audioEqSideAGain: 2 })
+  mixer.close()
+})
+
+test('Master EQ solo follows the last PAN•FORD echo on either side of an A/B fade', t => {
+  for (const side of ['A', 'B']) {
+    const { mixer, run } = desk(t)
+    const off = { ...m.defaults, ...silent, audioPanFord: 0, audioPanFordSpace: 80,
+      audioPanFordTailDecay: 6, effectChains: { Master: ['EQ'] } }
+    const mix = new m.Crossfader({ index: 0, settings: off }, 1)
+    mix.slot('B').settings = { ...off, audioTempo: 137 }
+    const slot = mix.slot(side), quiet = slot.settings
+    slot.settings = { ...quiet, audioPanFord: 80 }
+    mix.seek(.3)
+    mixer.eqScope.monitor({ lane: 0, band: 5 })
+    run(.16, off, mix)
+    assert.ok(mixer.fade.master.processing, side)
+    slot.settings = quiet
+    mix.seek(.7)
+    run(.16, off, mix)
+    assert.ok(mixer.instrument(slot).bass, `${side} echo remains`)
+    assert.ok(mixer.fade.master.processing, `${side} echo reaches solo`)
+    mixer.clearTail()
+    run(.16, off, mix)
+    assert.ok(!mixer.fade.master.hasEQ)
+    assert.deepEqual(mixer.route.deck, ['EQ'])
+    mixer.close()
+  }
+})
+
 test('PAN•FORD plays its first note at once in an A/B mix too', t => {
   const off = { ...m.defaults, ...silent, audioPanFordBars: 24, audioPanFordNotes: 1 }, on = { ...off, audioPanFord: 80 }
   for (const position of [undefined, .3, .7]) {

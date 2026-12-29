@@ -49,7 +49,11 @@ const { outputFiles } = await build({
       '../ui/paths',
     ]
       .map((name) => 'export * from "./src/sim/' + name + '"')
-      .concat('export { default as formerSettings } from "./src/sim/removed-scenes.json"')
+      .concat('export { availableEffects } from "./src/sim/effect-chains"',
+        'export { deviceKeys } from "./src/sim/insert-design"',
+        'export { deviceControls } from "./src/sim/vintage-effects"',
+        'export { starting, vintageUnits } from "./src/sim/vintage-design"',
+        'export { default as formerSettings } from "./src/sim/removed-scenes.json"')
       .join('\n'),
   },
   platform: 'node',

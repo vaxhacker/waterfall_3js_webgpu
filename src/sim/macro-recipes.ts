@@ -3,9 +3,7 @@ import { analogKeys } from './analog-design'
 import { drumVelocityKeys } from './break-score'
 import { earlierScenes } from './earlier-scenes'
 import { effectOrder } from './effect-chains'
-import { eqPlan, outputEQDefaults } from './equalizer'
-import { gateWorks } from './gate-design'
-import { deviceKeys, eqFields } from './insert-design'
+import { processorRoute } from './processor-routing'
 import { hasTaps } from './multitap-design'
 import { laneKey, lanes } from './rhythm'
 import { firstSceneLane, sensorIndex } from './scene-detectors'
@@ -269,40 +267,19 @@ const partStrips = {
   crickets: 'Crickets', fire: 'Fire', canopy: 'Birds', balance: 'Falls', surge: 'Falls',
 } as const satisfies Partial<Record<Player, Bus>>
 
+const returnProcessors = { TapeA: processorRoute('TapeA'), TapeB: processorRoute('TapeB') }
+
 // A bypassed return generator passes a parallel feed only when tone or
 // an insert is actually processing it. A blank multitap pattern stays wet
 // and silent, even with processors after it.
 function returnPasses(s: Settings, id: TapeReturn) {
   if (id === 'TapeA' && s.audioReturnEchoBypass < .5) return s.audioReturnEchoMode < .5 || hasTaps(s)
   if (id === 'TapeB' && s.audioReturnReverbBypass < .5) return true
+  // The fixed EQ+ stays in circuit independently of the tone switch.
+  if (s.vintageEQ?.[id]?.on) return true
   const tone = analogKeys(id)
-  if (s[tone.Bypass] < .5 && (s[tone.Model] || s[tone.Low] || s[tone.Mid] || s[tone.High])) return true
-  const port = deviceKeys(id)
-  return effectOrder(s, id).some(effect => {
-    switch (effect) {
-      case 'Tape': return s[`audio${id}HeadBypass`] < .5
-      case 'Glue': return s[port.audioGlueBypass] < .5 && s[port.audioGlueMix] > 0
-      case 'BLKH0LE': return s[port.audioHoleBypass] < .5 && s[port.audioHoleMix] > 0
-      case 'Comb': return s[port.audioCombBypass] < .5 && s[port.audioCombMix] > 0
-      case 'SPACEDUB': return s[port.audioDubBypass] < .5 && s[port.audioDubMix] > 0
-      case 'FUMAR0LE': return s[port.audioVentBypass] < .5 && s[port.audioVentMix] > 0
-      case 'AUDIOWARMER': return s[port.audioWarmBypass] < .5 && s[port.audioWarmMix] > 0
-      case 'RIPTIDE': return s[port.audioRipBypass] < .5 && s[port.audioRipMix] > 0
-      case 'MISTBANK': return s[port.audioMistBypass] < .5 && s[port.audioMistMix] > 0
-      case 'UNDERTOW': return s[port.audioTowBypass] < .5 && s[port.audioTowMix] > 0
-      case 'Gate': return gateWorks(s[port.audioGateBypass], s[port.audioGateFloor])
-      case 'Reverb': return s[port.audioReverbBypass] < .5 && s[port.audioReverbMix] > 0
-      case 'EQ': {
-        // Match eq-graph's flat-path test, including stereo and side bands.
-        const eq = { ...outputEQDefaults }
-        for (const field of eqFields) eq[field] = s[port[field]]
-        const { wet, dry, common, lanes, mode } = eqPlan('audio', eq)
-        return Math.abs(dry + wet - 1) > 1e-8 || !!(wet && (common.length ||
-          lanes.some(lane => lane.filters.length || (mode && lane.level !== 1))))
-      }
-      default: return false
-    }
-  })
+  if (s[tone.Bypass] < .5 && (Math.round(s[tone.Model]) || s[tone.Low] || s[tone.Mid] || s[tone.High])) return true
+  return effectOrder(s, id).some(name => returnProcessors[id](s, name))
 }
 
 // A route can remain assigned while its amount or detector depth is zero.

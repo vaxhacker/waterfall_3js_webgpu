@@ -1,6 +1,6 @@
 import { PanelOutput } from './panel-output'
 import { html, nothing, type TemplateResult } from 'lit'
-import { deviceKeys, isReturn, localPatch, type DeviceKey, type TrackId } from '../sim/insert-design'
+import { deviceKeys, isReturn, localPatch, type DeviceKey, type LocalKey, type TrackId } from '../sim/insert-design'
 import { insertBlock } from './channel-status'
 import type { Settings } from '../sim/settings'
 import { emit } from './events'
@@ -33,7 +33,7 @@ function programsFor(track: TrackId, presets: Programs) {
 
 /** A track-local OutputDevice. Keep the actual Lit controls in the device's
  * shadow tree so Explorer, mappings, pins and preview styling see them. */
-export abstract class InsertDevice<Key extends DeviceKey> extends OutputDevice {
+export abstract class InsertDevice<Key extends LocalKey> extends OutputDevice {
   static override properties = { ...super.properties, track: {} }
   declare track: TrackId
   protected readonly outputs = new PanelOutput(this)

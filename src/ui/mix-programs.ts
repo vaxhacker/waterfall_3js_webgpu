@@ -1,8 +1,8 @@
 import { divineNotes, divinePresets, environmentPresets, sessionNotes, sessionPresets, studioPresets, type AudioDesign } from '../sim/audio-design'
-import { analog, resetAnalog } from '../sim/analog-design'
-import { insertDefaults, channelIds } from '../sim/insert-design'
-import { mixerDefaults, mixerKeys, mixerPresets } from '../sim/mixer'
-import { resetTape, tapeKeys } from '../sim/tape-design'
+import { analog } from '../sim/analog-design'
+import { resetChannels, stripDefaults } from '../sim/strip-reset'
+import { mixerKeys, mixerPresets } from '../sim/mixer'
+import { tapeKeys } from '../sim/tape-design'
 import { converterKeys } from '../sim/converter-design'
 import { limiter } from '../sim/limiter-design'
 import { resetReturn } from '../sim/return-design'
@@ -33,7 +33,6 @@ const arrangements=(group:string, bank:Record<string,AudioDesign>, details?:Reco
     patch:Object.fromEntries(Object.entries(values).filter(([key])=>!keep.has(key))),
     description:(details?.[name]??'')+' Changes sounds, space and tempo ('+values.audioTempo+' BPM). Keeps strips, Master and picture.'
   }))
-const resetChannels = {...mixerDefaults,...insertDefaults,...Object.assign({}, ...channelIds.map(resetAnalog)),...resetTape('TapeA'),...resetTape('TapeB'),...returns}
 export const soundPrograms:Recipe[] = [
   ...arrangements('Studio',studioPresets),
   ...arrangements('Sessions',sessionPresets,sessionNotes),
@@ -45,7 +44,7 @@ export const soundPrograms:Recipe[] = [
   ...Object.entries(mixerPresets).map(([name,patch])=>({name,patch,partial:true,group:'Channel balances only',
     description:'Changes source strip levels, pan and reverb sends only. Keeps the sound generators, Master and picture.'})),
   {name:'Reset strips and returns',partial:true,group:'Utilities',
-    patch:resetChannels,
-    resolve:s=>({...resetChannels, vintageFX:s.vintageFX?.Master ? {Master:s.vintageFX.Master} : null, vintageEQ:s.vintageEQ?.Master ? {Master:s.vintageEQ.Master} : null}),
-    description:'Reset all channel faders, mutes, solos, sends and channel processors. Keep generators and Master.'}
+    patch:stripDefaults,
+    resolve:s=>resetChannels(s),
+    description:'Restore channel faders, mutes, solos, sends, racks, Echo and the Return B room to their defaults. Keep generators and Master.'}
 ]

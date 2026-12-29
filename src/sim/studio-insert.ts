@@ -1,4 +1,4 @@
-import { deviceKeys, type DeviceKey, type TrackId } from './insert-design'
+import { deviceKeys, type LocalKey, type TrackId } from './insert-design'
 import type { InsertFrame } from './insert-path'
 import { mistbank, mistbankFields } from './mistbank-design'
 import { mistbankReadings, mistbankSource } from './mistbank-processor'
@@ -11,7 +11,7 @@ import { undertowReadings, undertowSource } from './undertow-processor'
 
 // Share only the module installer. Each strip gets its own parameter frame,
 // processor and meters. Keep unrelated scene changes off the audio thread.
-function wire<K extends DeviceKey>(
+function wire<K extends LocalKey>(
   processor: string, source: (name: string) => string, readings: number,
   defaults: Record<K, number>, fields: readonly K[], bypass: K, mix: K, tail = false,
 ) {
