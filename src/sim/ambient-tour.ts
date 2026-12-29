@@ -1,6 +1,7 @@
 import { once } from '@waterfallsim/studio/scene/once'
 import { environmentPresets } from '@waterfallsim/studio/scene/audio-design'
 import { preset, presets, type Settings } from '@waterfallsim/studio/scene/settings'
+import { tidyRoutes } from '@waterfallsim/studio/scene/shoot'
 import type { Cue, Tour } from '@waterfallsim/studio/scene/tours'
 
 // Twelve bars per movement at 64 BPM, including the passage into the next
@@ -15,7 +16,8 @@ function movement(
   const index = presets.findIndex((p) => p.name === scene)
   if (index < 0) throw Error(`Missing Environments scene ${scene}`)
   const patch = environmentPresets[mix]
-  const resolved = once((): Settings => ({
+  // This mix replaces the scene's patching, including any sidechain sources.
+  const resolved = once((): Settings => tidyRoutes({
     ...preset(index),
     ...patch,
     intro: 0,

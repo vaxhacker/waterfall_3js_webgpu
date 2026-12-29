@@ -595,6 +595,10 @@ test('Environments loops through eight complete mixes, keeping listener volume t
   assert.equal(new Set(patches.map((mix) => JSON.stringify(mix))).size, tour.cues.length)
   for (const [i, c] of tour.cues.entries()) {
     assert.equal(c.hold + c.in + c.out, 45)
+    // A stop can replace a preset's wiring. Reconnecting it later must not
+    // silently restore a source from the original scene.
+    for (const key of Object.keys(c.settings.chainLanes))
+      assert.ok(c.settings.routes[key] & 16, c.scene + ' disconnected sidechain ' + key)
     for (const [k, value] of Object.entries(patches[i])) assert.equal(c.settings[k], value, c.scene + ' ' + k)
     const next = tour.cues[(i + 1) % tour.cues.length]
     const scan = new Set()

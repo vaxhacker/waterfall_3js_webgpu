@@ -2,6 +2,8 @@
 // Kept independent of the preset and of the reader's migration table.
 export const sanctuary115 = {
   audioResponse: 100, audioRoar: 78, audioSpray: 48, audioDrops: 19,
+  // The colony followed the birds before it had its own seed and distance.
+  audioCricketSeed: 445, audioCricketDistance: 22,
   routes: {}, routeAmounts: {}, chainLanes: {},
   fallGather: 0,
   fallGap: -35, fallPleat: .1, fallIrregularity: 0, fallNotch: 0, fallFray: 0, fallTrickle: 0,

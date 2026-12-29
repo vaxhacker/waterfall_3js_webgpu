@@ -253,8 +253,9 @@ export async function checkDesigner(page) {
       const keys = new Set()
       const original = el.settings
       for (const tab of el.shadowRoot.querySelectorAll('[role=tab]')) {
-        // The Rock controls only take focus with a slope under the falls.
-        if (tab.id === 'bank-Rock') el.settings = { ...original, slideRun: 3, slideSteps: 3, riverEnabled: false }
+        // Both banks need a slope, whichever tab appears first.
+        if (tab.id === 'bank-Course' || tab.id === 'bank-Rock')
+          el.settings = { ...original, slideRun: 3, slideSteps: 3, riverEnabled: false }
         tab.click()
         await el.updateComplete
         for (const dial of el.shadowRoot.querySelectorAll('designer-dial')) {

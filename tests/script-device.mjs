@@ -384,7 +384,7 @@ export async function checkScriptScene(page) {
 /** Its window at the smallest size and wider again: the text wraps to the
  * width, and the prompt stays in view while the size changes. */
 export const checkScriptWindow = (page) => checkWindowSize(page, { app: 'waterfallscript', heading: 'WaterfallScript', element: 'script-listener' }, async (pane, drag) => {
-  const input = pane.getByLabel('WaterfallScript', { exact: true })
+  const input = pane.getByRole('textbox', { name: 'WaterfallScript', exact: true })
   await input.fill('help()')
   await input.press('Enter')
   const look = () => pane.locator('script-listener').evaluate((el) => {

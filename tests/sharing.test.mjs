@@ -981,7 +981,7 @@ test('Sanctuary edits retain the original crest, light and mix while bookmarks f
     assert.deepEqual(old[key], value, key)
     assert.deepEqual(saved[key], value, key)
   }
-  assert.deepEqual(saved, { ...now, ...sanctuary115, audioCricketSeed: 445 })
+  assert.deepEqual(saved, { ...now, ...sanctuary115 })
   assert.ok(now.fallGather > saved.fallGather)
   assert.equal(now.spray, 75)
   assert.ok(now.fallGap > saved.fallGap)

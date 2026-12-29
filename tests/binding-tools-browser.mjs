@@ -7,7 +7,7 @@ export async function checkBindingTools(page, use, ask, picture = async () => {}
   const shell = app.locator('studio-window#bindings')
   const ui = shell.locator('bindings-studio')
   const repl = app.locator('studio-window#waterfallscript')
-  const prompt = repl.getByLabel('WaterfallScript', { exact:true })
+  const prompt = repl.getByRole('textbox', { name: 'WaterfallScript', exact: true })
   const say = async code => {
     await prompt.fill(code)
     await prompt.press('Enter')

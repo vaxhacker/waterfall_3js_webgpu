@@ -44,8 +44,8 @@ test('the checker has one mesh per view without displacing packed solids or drop
   assert.equal(device.log.live, 0)
 })
 
-test('a splash crown lasts a second in both views, even in the last ring slot', () => {
-  const { s, device, maps, output, rig, sim, renderer } = setup({ reflection: 100, crown: 1 })
+test('both views retire a splash crown at its shader lifetime, even in the last ring slot', () => {
+  const { s, device, maps, output, rig, sim, renderer } = setup({ reflection: 100, crown: 1, gravity: 9.81 })
   function crowns(time, crown = 1) {
     sim.time = time
     device.log.draws.length = 0
@@ -58,9 +58,13 @@ test('a splash crown lasts a second in both views, even in the last ring slot', 
     assert.equal(crowns(2), 0)
     sim.rings.set([3, 4, 2, 0.5], sim.rings.length - 4)
     assert.equal(crowns(2), 2)
-    assert.equal(crowns(2.5, 0), 0)
-    assert.equal(crowns(2.99), 2)
-    assert.equal(crowns(3), 0)
+    assert.equal(crowns(2.1, 0), 0)
+    // At Earth gravity crownVS gives the half-size hit 0.46 × √0.5 seconds.
+    assert.equal(crowns(2.325), 2)
+    assert.equal(crowns(2.326), 0)
+    sim.rings.set([3, 4, 2, 1], sim.rings.length - 4)
+    assert.equal(crowns(2.459), 2)
+    assert.equal(crowns(2.461), 0)
   } finally {
     renderer.destroy()
     output.destroy()
