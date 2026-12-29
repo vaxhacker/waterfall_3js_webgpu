@@ -2,15 +2,23 @@ import { html, type LitElement, type TemplateResult } from 'lit'
 import { styleMap } from 'lit/directives/style-map.js'
 import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import { icon, type Icon } from '@waterfallsim/studio/ui/icons'
-import { launcherFinish } from '@waterfallsim/studio/ui/waterfall-orb'
+import { launcherFinish, type OrbArtwork } from '@waterfallsim/studio/ui/waterfall-orb'
+export type { OrbArtwork } from '@waterfallsim/studio/ui/waterfall-orb'
 import '@waterfallsim/studio/ui/size-grip'
 import '@waterfallsim/studio/ui/desktop-window'
 import type { DesktopWindow } from '@waterfallsim/studio/ui/desktop-window'
 export { default as appsButtonStyles } from './styles/apps-button.css'
 
+export interface AppsAppearance {
+  readonly theme?: string | undefined
+  readonly artwork?: OrbArtwork | undefined
+}
+
 /** Put the #launcher popover in the same shadow root as this button. */
-export function appsButton(expanded: boolean, show: (event?: MouseEvent) => void, theme = '', prepare?: () => void) {
-  const finish = launcherFinish(theme)
+export function appsButton(expanded: boolean, show: (event?: MouseEvent) => void,
+  appearance: string | AppsAppearance = '', prepare?: () => void) {
+  const { theme, artwork } = typeof appearance === 'string' ? { theme: appearance, artwork: undefined } : appearance
+  const finish = launcherFinish(theme ?? '')
   return html`<button class="trigger" data-finish=${finish} type="button" aria-haspopup="dialog" aria-expanded=${expanded}
     aria-controls="launcher" aria-label="Apps" title="Apps · Open an app or bring its window forward" popovertarget="launcher"
     @pointerenter=${prepare} @focus=${prepare}
@@ -21,7 +29,7 @@ export function appsButton(expanded: boolean, show: (event?: MouseEvent) => void
         show()
       }
     })}>
-    <waterfall-orb finish=${finish} aria-hidden="true" ?flow=${expanded}></waterfall-orb>
+    <waterfall-orb finish=${finish} .artwork=${artwork} aria-hidden="true" ?flow=${expanded}></waterfall-orb>
   </button>`
 }
 
@@ -42,11 +50,19 @@ export interface DesktopHost extends HTMLElement {
 }
 
 export class Desktop {
+  private mark: OrbArtwork | undefined
   private entries: DesktopApp[] = []
   private readonly opened = new Set<string>()
   private front: string | undefined
 
   constructor(private readonly host: LitElement, private readonly returnFocus: () => void) {}
+
+  get artwork() { return this.mark }
+  set artwork(value: OrbArtwork | undefined) {
+    if (value === this.mark) return
+    this.mark = value
+    this.host.requestUpdate()
+  }
 
   get apps(): readonly DesktopApp[] { return this.entries }
   get active() { return this.front }

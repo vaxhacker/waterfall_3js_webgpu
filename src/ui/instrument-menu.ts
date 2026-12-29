@@ -16,7 +16,7 @@ import '@waterfallsim/studio/ui/app-folders'
 import '@waterfallsim/studio/ui/app-preview'
 import { warmPreview } from '@waterfallsim/studio/ui/preview-picture'
 import { inSpareMoments } from '@waterfallsim/studio/ui/spare-moments'
-import { appsButton, appsButtonStyles, type DesktopApp } from '@waterfallsim/studio/ui/desktop'
+import { appsButton, appsButtonStyles, type DesktopApp, type OrbArtwork } from '@waterfallsim/studio/ui/desktop'
 import { appDirectory, appOrders, families, familyOf, findApps, rankApps, savedApps, type AppId, type AppOrder, type Family } from '@waterfallsim/studio/ui/app-directory'
 import { toggleTag } from '@waterfallsim/studio/scene/library-search'
 import { appNotes } from '@waterfallsim/studio/ui/app-notes'
@@ -101,6 +101,7 @@ export class InstrumentMenu extends LitElement {
   static override properties = {
     open: { attribute: false },
     extensions: { attribute: false },
+    artwork: { attribute: false },
     settings: { attribute: false },
     audio: { attribute: false },
     scope: { attribute: false },
@@ -129,6 +130,7 @@ export class InstrumentMenu extends LitElement {
   }
   static override styles = [...foundation, meterStyles, nameStyles, appsButtonStyles, styles]
   declare extensions?: readonly DesktopApp[]
+  declare artwork?: OrbArtwork
   declare settings?: Settings
   declare audio?: MenuAudio
   declare scope?: ScopeReader
@@ -880,7 +882,8 @@ export class InstrumentMenu extends LitElement {
     `
   }
   protected override render() {
-    return html`${appsButton(this.expanded, event => void this.show(event), this.settings?.theme, this.prepare)}
+    const appearance = { theme: this.settings?.theme, artwork: this.artwork }
+    return html`${appsButton(this.expanded, event => void this.show(event), appearance, this.prepare)}
       <div class="glass" id="launcher" popover="auto" role="dialog" aria-label="Apps" tabindex="-1"
           @toggle=${this.toggle} @keydown=${inputDispatcher.focused(this.key)}>
         ${this.directory()}

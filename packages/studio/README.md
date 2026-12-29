@@ -90,6 +90,24 @@ folding, sizing and route controls. `ui/studio-window` extends that frame
 with the instrument icon and registered app layout. A desktop host can
 use the shared window behavior without loading the instrument directory.
 
+### Choose the Apps artwork
+
+Set the image URLs for this desktop only. Prefer packaged images or data
+URLs for offline hosts. A missing tile uses the glass image. A failed image
+loads the built-in design. Assign `undefined` to restore it explicitly.
+
+```ts
+import type { OrbArtwork } from '@waterfallsim/studio/ui/desktop'
+
+const artwork: OrbArtwork = { glass: './mark.svg', tile: './tile.svg' }
+desktop.artwork = artwork
+```
+
+WaterfallSim forwards the desktop artwork to its Apps button. A standalone
+Lit host passes `{ theme, artwork: desktop.artwork }` to `appsButton` as
+the third argument. Existing calls with a theme string still work. Both
+forms keep the button, its accessible name, focus and keyboard handling.
+
 ## Reproduce the development project
 
 In the WaterfallSim checkout run `npm run test:sdk:studio -- --keep`.
