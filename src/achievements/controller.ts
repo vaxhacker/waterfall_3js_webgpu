@@ -19,7 +19,7 @@ export function controllerFrame(progress: Pick<AchievementProgress, 'reach'>, de
     if (!padSource(id)) continue
     const level = devices.level(id)
     let held: Set<string> | undefined
-    for (const link of devices.routes[id] ?? []) {
+    for (const link of devices.links(id) ?? []) {
       const strength = devices.signal(link)
       if (!strength) continue
       const { target } = link

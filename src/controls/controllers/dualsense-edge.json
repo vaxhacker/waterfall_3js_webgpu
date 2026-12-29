@@ -1,0 +1,20 @@
+{
+  "title": "DualSense Edge",
+  "match": "DualSense Edge|054c.*0df2",
+  "family": "sony",
+  "accent": "#b4ccfa",
+  "buttons": [
+    "×",
+    "○",
+    "□",
+    "△",
+    "L1",
+    "R1",
+    "L2",
+    "R2"
+  ],
+  "hid": {
+    "vendorId": 1356,
+    "productId": 3570
+  }
+}

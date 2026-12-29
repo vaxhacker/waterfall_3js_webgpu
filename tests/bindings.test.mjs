@@ -5,6 +5,11 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: { resolveDir: process.cwd(), contents: `
     export * from './src/controls/devices'
+    export { identify, models, legends } from './src/controls/controllers/catalog'
+    export { controllerPresets } from './src/controls/controllers/presets'
+    export { PadBook } from './src/controls/controllers/profiles'
+    export { HapticMix } from './src/sim/haptic-mix'
+    export { eqPoints } from './src/sim/equalizer'
     export { triggerReport } from './src/controls/dualsense'
     export { sceneJSON, restoreScene } from './src/sim/config'
     export { Simulation } from './src/sim/dynamics'
@@ -19,7 +24,8 @@ const { outputFiles } = await build({
   platform: 'node', bundle: true, format: 'esm', write: false, target: 'es2022',
   loader: { '.bin': 'empty', '.wgsl': 'empty', '.webp': 'empty' },
 })
-const { Devices, Router, controllerFrame, navigate, CameraRig, defaults, controls, routes, validTarget, keySource,
+const { identify, models, legends, controllerPresets, PadBook, HapticMix, eqPoints,
+  Devices, Router, controllerFrame, navigate, CameraRig, defaults, controls, routes, validTarget, keySource,
   triggerReport, sceneJSON, restoreScene, Simulation,
   ControlFrame, makeTarget, shifted, materializeFrame, route, response } =
   await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
@@ -978,4 +984,130 @@ test('Explorer bindings use the device save and reset path without stealing canv
     assert.equal(fresh.explorer.lookup('Shift+Enter'), 'jump')
     assert.equal(fresh.explorer.lookup('Delete'), 'remove')
   } finally { globalThis.localStorage = previous }
+})
+
+test('controller descriptors use specific legends and fall back without claiming output support', () => {
+  for (const model of models) assert.equal(identify(model.title), model)
+  assert.equal(identify('Wireless Controller (Vendor: 054c Product: 0df2)').title, 'DualSense Edge')
+  assert.equal(legends(identify('DualSense'), 'RT for spray, LT to reverse'), 'R2 for spray, L2 to reverse')
+  assert.equal(identify('Flight stick').title, 'Gamepad')
+  assert.equal(identify('Xbox Elite').hid, undefined)
+})
+
+test('every controller preset has valid editable routes and survives a save', () => {
+  const programs = controllerPresets()
+  const book = new PadBook()
+  for (const program of programs) {
+    assert(!book.saved.has(program.title), program.title)
+    book.saved.set(program.title, program)
+    if (program.group !== 'Camera') for (const key of ['pad:b6', 'pad:b7'])
+      assert(program.routes[key].length, program.title)
+  }
+  assert(programs.length >= 70)
+  const restored = PadBook.read(JSON.parse(JSON.stringify(book)))
+  for (const p of programs) {
+    const saved = restored.saved.get(p.title)
+    assert.deepEqual(saved.routes, p.routes, p.title)
+    assert.deepEqual(saved.sense, p.sense)
+    assert.deepEqual(saved.tune, p.tune)
+  }
+})
+
+test('independent presets and simultaneous trigger assignments survive edits, disconnects and reload', t => {
+  const { open, files, key } = profileStorage(t)
+  const d = open(), motion = new Map()
+  const programs = controllerPresets()
+  const dam = programs.find(p => p.title === 'Dam break')
+  const fast = programs.find(p => p.title === 'Low pass')
+  const trigger = (port, value) => ({ ...pad(port,0,0), buttons: Array.from({length:8}, (_,i) => ({value: i === 7 ? value : 0})) })
+  d.setProgram(0, dam)
+  d.setProgram(1, fast)
+  d.poll([trigger(0,0),trigger(1,0)])
+  d.poll([trigger(0,1),trigger(1,1)])
+  d.advance(.2, defaults, motion)
+  assert.equal(motion.get('boost'), 1)
+  assert.equal(d.offsets.get('flow'), .8)
+  d.setProgram(0, fast)
+  assert.notEqual(d.links('pad:b7|0')[0], d.links('pad:b7|1')[0])
+  d.poll([trigger(0,1),trigger(1,1)])
+  assert.equal(d.level('pad:b7|0'), 0)
+  assert.equal(d.level('pad:b7|1'), 1)
+  d.editProgram(1, program => { program.tune.move = 170 })
+  d.bind('pad:b7', [route('rise')], undefined, 0)
+  d.poll([null,trigger(1,1)])
+  d.advance(.1, defaults, motion)
+  assert.equal(motion.get('boost'), 1)
+  const restored = open()
+  assert.equal(restored.program(1).tune.move, 170)
+  assert.equal(restored.program(0).tune.move, fast.tune.move)
+  assert.deepEqual(restored.links('pad:b7|0'), [route('rise')])
+  assert.deepEqual(restored.links('pad:b7|1'), fast.routes['pad:b7'])
+  assert(!files.get(key).includes('Pad 0'))
+  restored.removeProgram(0)
+  assert.equal(restored.inputId('pad:b7',0), 'pad:b7')
+  assert.equal(restored.inputId('pad:b7',1), 'pad:b7|1')
+})
+
+test('Learn can listen to one unconfigured raw controller while another is playing', t => {
+  const d = profileStorage(t).open(), learned = []
+  d.learn = id => learned.push(id)
+  d.learnPort = 1
+  d.poll([pad(0,0,0),pad(1,0,0,'')])
+  d.poll([pad(0,1,1),pad(1,0,0,'')])
+  assert.deepEqual(learned,[])
+  d.poll([pad(0,1,1),pad(1,0,.7,'')])
+  assert.deepEqual(learned,['raw:b0'])
+})
+
+test('motor capabilities and independent vibration gains select only the available outputs', t => {
+  const d = profileStorage(t).open(), calls = []
+  const pads = ['dual-rumble','trigger-rumble','pulse','none'].map((type,index) => {
+    const p = pad(index,0,0)
+    if (type === 'pulse') p.hapticActuators = [{pulse: power => calls.push([type,power]) && Promise.resolve()}]
+    else if (type !== 'none') p.vibrationActuator = { effects:[type], async playEffect(mode,o) {
+      calls.push([mode,o.strongMagnitude,o.rightTrigger])
+    }, async reset() { calls.push(['stop',index]) } }
+    return p
+  })
+  d.poll(pads)
+  for (const port of [0,1,2]) d.editProgram(port, p => { p.sense.vibration = 20 + port * 20 })
+  const frame = { left:0, right:0, strong:0, weak:0, haptic:.5 }
+  d.ports.play(frame,100,d.book,d.sense,false)
+  assert.deepEqual(calls,[['dual-rumble',.1,undefined],['trigger-rumble',.2,.2*.55],['pulse',.3]])
+  calls.length = 0
+  d.ports.hidPort = 0
+  d.ports.play(frame,200,d.book,d.sense,true)
+  assert.deepEqual(calls.map(row => row[0]),['trigger-rumble','pulse'])
+  d.poll([pads[0],null,pads[2],pads[3]])
+  assert.deepEqual(calls.at(-1),['stop',1])
+})
+
+test('Haptics starts with editable 48 dB/oct cuts and a limiter, then remembers even an empty chain', t => {
+  profileStorage(t)
+  const mix = new HapticMix(), stale = new HapticMix()
+  assert(!mix.hasSends)
+  assert.deepEqual(mix.chain,['EQ','Limiter'])
+  assert.equal(mix.settings.audioLimiterBypass,0)
+  const cuts = eqPoints('audio',mix.settings,0).filter(p => p.active)
+  assert.deepEqual(cuts.map(p => [p.type,p.hz,p.passes]),[['highpass',45,4],['lowpass',180,4]])
+  const master = defaults.audioEqAHz
+  mix.setSend('Falls',-4)
+  mix.setLevel(-6)
+  mix.setMuted(true)
+  mix.setChain([])
+  mix.tune({audioEqAHz:90,audioEqBType:9999,audioLevel:1})
+  stale.setLevel(3)
+  assert.equal(stale.persistent,false)
+  const copy = new HapticMix()
+  assert.deepEqual(copy.chain,[])
+  assert.equal(copy.level,-6)
+  assert.equal(copy.send('Falls'),-4)
+  assert(copy.muted)
+  assert.equal(copy.settings.audioEqAHz,90)
+  assert(!('audioLevel' in copy.settings))
+  assert.equal(defaults.audioEqAHz,master)
+  copy.restore()
+  assert.deepEqual(copy.chain,['EQ','Limiter'])
+  assert.equal(copy.send('Falls'),-4)
+  assert.equal(copy.settings.audioEqAHz,45)
 })

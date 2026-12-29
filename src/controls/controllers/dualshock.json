@@ -1,0 +1,16 @@
+{
+  "title": "DualShock 4",
+  "match": "dual.?shock 4|054c.*(05c4|09cc)|PlayStation 4",
+  "family": "sony",
+  "accent": "#b69cf6",
+  "buttons": [
+    "×",
+    "○",
+    "□",
+    "△",
+    "L1",
+    "R1",
+    "L2",
+    "R2"
+  ]
+}

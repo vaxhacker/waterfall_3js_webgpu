@@ -10,6 +10,36 @@ If a gamepad is missing, check **Enable gamepads** and try the simulator directl
 
 After connecting or returning to the tab, center each held stick before steering. Rolling it into a different direction keeps the whole stick disarmed until it returns to the dead zone. Other controls stay available.
 
+## Controllers and presets
+
+Select a controller picture on the left to edit its bindings, stick response and feedback. **Gamepad** is the shared layout until you make a change on an individual controller. **+** prepares an offline slot. **−** removes its overrides and returns a connected pad to the shared layout. A slot follows the browser’s controller number. Check the numbers if you reconnect two pads in a different order.
+
+Choose **Dam break** and hold RT (R2 on a DualSense) to surge the flow, spray and mist. Release to return to the scene. Try **Cinematic flight** for slow camera moves, or **Dub scientist** to cut highs with LT and lift Return A with RT. Send a strip to Return A to hear the echo. Turn on Master Tape to add saturation with RT. Every preset is a starting layout. Use **Save as…** to keep an edited copy and load it on another pad. Several players can use different settings at the same time. App shortcuts and PATHFINDER’s pilot bindings stay shared.
+
+**Haptics & sound** shows what the browser exposes on that connection. Vibration scales the motors. Spray, Impacts and Beat adjust individual effects. Beat also needs its switch enabled. Controllers without a browser actuator still work as inputs. Extended DualSense controls use one WebHID connection at a time.
+
+To keep the main mix on your headphones and play short cues elsewhere, choose a connected pad, open **Haptics & sound** and choose **Enable sound cues**. Pick the controller speaker in the browser’s output chooser. The controller must appear as an audio output. **Sound** controls the cues independently of vibration. Choose **Stop cues** to release the output. Device permissions and audio connections are never part of a preset.
+
+## Controller feedback in Explorer
+
+Open **Explorer → Motion → Controller feedback**. With the scene running, raise **Rumble** for the strong motor or **Fine vibration** for the lighter one. A pad with one motor plays the stronger signal. Return both sliders to zero to stop their contribution. Sound can stay off.
+
+Try **SC** on Rumble. Choose **Impact trigger** in Sens0R, give it a positive amount and drop a stone. Use **A**, **B**, **C** or **D** on the same slider for a repeating pulse. A sensor and several oscillators can move the same value. The connections keep working when the windows close.
+
+**Left trigger resistance** and **Right trigger resistance** scale the adaptive trigger response. Set a base of zero and use a positive SC amount to feel resistance only when the signal rises. **Light bar hue** at zero follows the picture. Set it to 120° for green or 240° for blue, then adjust **Light bar brightness**. Recording and loading retain their status colors. These controls need an extended controller connection.
+
+**Speaker cue** plays a short knock when the level rises from zero. Map a trigger to it for separate hits. Enable sound cues on the selected pad first. The speaker and the motors have independent limits.
+
+Save the scene to keep all seven settings and their mappings. Each connected pad uses its own KEYBINDINGZ limits. Loading a scene cannot grant access to hardware, change a speaker or turn on a disabled output. The Haptics mixer send and Rumble share the strong motor. The stronger signal wins.
+
+## Haptics in the mixer
+
+Turn on audio, start a source and raise its **H** dial beside **A** and **B**. Each send starts off. It follows the source inserts, pan, mute, solo and deck crossfade. Turn Dry down to feel the source without hearing its direct signal. The Haptics strip shows the vibration intensity. Its level and mute affect the mixer sends. Spray, impacts and beat cues have separate controls in KEYBINDINGZ.
+
+Select the sticker-covered **Haptics** strip to edit the chain. It starts with the same Equalizer and Limiter as the audio rack. Bands 1 and 2 cut below 45 Hz and above 180 Hz at 48 dB per octave. Change the bands, bypass, reorder or remove either device. Removing both routes sends straight to the fader. **Reset chain** restores the initial devices and settings while keeping the sends and fader. The browser remembers this setup separately from scenes.
+
+The filtered signal drives vibration intensity on each capable controller. The USB haptics option translates it to actuator pulses. The Haptics channel never feeds playback, speaker cues or recordings.
+
 ## Pitch and orbit
 
 Hold **D-pad up** or **D-pad down** to tilt the main camera in place. Release to keep the angle. **B / Circle** resets the shot. The right stick still orbits the falls. To put pitch on a stick, assign **Pitch up** and **Pitch down** to its two vertical directions in **Gamepad**. A custom D-pad layout keeps its assignments.
@@ -59,7 +89,7 @@ Set **Gyro effect** to Filter, Distortion or Reverb. Tilt right to raise the val
 
 Choose **Record**, perform an effect or move a Hold control, then choose **Stop**. **Play** repeats it once. A live gesture takes priority on the same dial. A take lasts up to 60 seconds and stays in memory until replaced, cleared, reset or reloaded. It excludes master volume. Use [PATHFINDER](PATHFINDER.md#pilot-controls) to record the camera.
 
-With sound on, **Choose speaker** routes the existing mix to an available [audio output](https://developer.chrome.com/blog/audiocontext-setsinkid). The controller must appear as an audio device. If the browser cannot switch outputs, try your operating system’s sound settings. **System default** restores normal playback. Speaker routing is separate from WebHID and never requests microphone access.
+With sound on, **Choose speaker** in the DualSense panel routes the entire existing mix to an available [audio output](https://developer.chrome.com/blog/audiocontext-setsinkid). The controller must appear as an audio device. If the browser cannot switch outputs, try your operating system’s sound settings. **System default** restores normal playback. Speaker routing is separate from WebHID and never requests microphone access.
 
 ## Try the mirror
 
@@ -148,7 +178,7 @@ With one output, the graph plots the response from zero to full input. The dot f
 
 A standard stick keeps its angle through the radial **Dead zone**. Increase the dead zone if a stick drifts. A control held while connecting or regaining focus must return to neutral before it takes effect. Clear **Enable gamepads** to use the keyboard alone.
 
-The picture follows the browser’s standard gamepad layout. Pads without a standard mapping have a separate bank of numbered buttons and axes. Use **+ Learn** for these. Connected standard pads share one layout. Unplugging cuts the held inputs from that pad immediately, even when their release times are long. Other controllers and the keyboard can keep moving.
+The picture follows the browser’s standard gamepad layout. Pads without a standard mapping have a separate bank of numbered buttons and axes. Use **+ Learn** for these. Connected standard pads initially share the Gamepad layout. Select an individual pad to override it. Unplugging cuts the held inputs from that pad immediately, even when their release times are long. Other controllers and the keyboard can keep moving.
 
 ## Keyboard
 
@@ -195,6 +225,8 @@ The window [owns selection and Test](../src/ui/bindings-studio.ts). The drawing,
 | [`signal-plot`](../src/ui/signal-plot.ts) | A response function from 0–1 to 0–1, label and optional live input and output | Read-only |
 
 The [meter](../src/ui/signal-meter.ts) and [slider search and value readout](../src/ui/route-fields.ts) show the selected input and each of its outputs.
+
+Controller descriptors live in `src/controls/controllers/*.json`. Register new descriptors before the generic fallback in `catalog.ts`. Match strings choose legends and artwork. Motor support comes from the live actuator. Presets in `presets.ts` use ordinary routes, response settings and feedback values. The Lit elements in `src/ui/controllers/` emit edits without holding hardware handles.
 
 ## Adding an adapter
 

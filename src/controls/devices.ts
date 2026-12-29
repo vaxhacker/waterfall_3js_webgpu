@@ -1,7 +1,9 @@
 import { ExplorerKeys } from './explorer-keys'
 import { AppBindings, type FocusedApp } from './app-bindings'
 import { Router, route, type Route, type Target } from './bindings'
-import { keySource, padChannels, sourceLabel } from './input-names'
+import { ControllerPorts } from './controllers/ports'
+import { PadBook, copyProgram, tuneLevels, type Program } from './controllers/profiles'
+import { keySource, padChannels, padSource, plainInput, sourceLabel } from './input-names'
 import { DualSenseTriggers } from './dualsense'
 import { sensePreferences } from './sense-types'
 import { SenseEffects } from './sense-effects'
@@ -89,6 +91,8 @@ export class Devices extends Router {
   readonly apps = new AppBindings()
   private focused: FocusedApp | undefined
   private readonly triggered = new Set<string>()
+  readonly ports = new ControllerPorts()
+  book = new PadBook()
   readonly triggers = new DualSenseTriggers()
   sense = sensePreferences()
   readonly effects = new SenseEffects()
@@ -100,6 +104,7 @@ export class Devices extends Router {
   get saved() { return this.saveState === 'saved' }
   revision = 0
   learn: ((source: string) => void) | undefined
+  learnPort: number | undefined
   private readonly down = new Map<string, string>()
   private readonly seen = new Map<number, {
     name: string; channels: string[]; blocked: Set<string>; held: Map<string,number>; axes?: number[]
@@ -135,15 +140,93 @@ export class Devices extends Router {
     entry.owner.suspend()
     this.clear()
   }
+  program(port?: number): Program {
+    return (port === undefined ? undefined : this.book.slots.get(port)) ??
+      { ...this.book.base, zone:this.deadZone, routes:this.routes, sense:this.sense }
+  }
+  get hidProgram() { return this.program(this.ports.hidPort) }
+  inputId(id: string, port?: number) {
+    return port !== undefined && this.book.slots.has(port) && padSource(id) ? `${id}|${port}` : id
+  }
+  override links(source: string) {
+    const end = source.lastIndexOf('|')
+    if (end < 0 || !padSource(source)) return super.links(source)
+    return this.book.slots.get(Number(source.slice(end + 1)))?.routes[source.slice(0, end)]
+  }
+  padSnapshot(port: number) {
+    const levels = new Map(this.padReadings(port))
+    const snapshot = this.snapshot()
+    for (const [id, value] of snapshot) {
+      const key = plainInput(id)
+      if (padSource(key) && this.inputId(key, port) === id && (this.book.slots.has(port) || this.testing))
+        levels.set(key, Math.max(levels.get(key) ?? 0, value))
+    }
+    return levels
+  }
+  padReadings(port: number) { return this.seen.get(port)?.held }
+  // A layout change must not stop a second player's held controls, or
+  // turn a button still down on this pad into a newly assigned command.
+  private releaseSlot(port: number) {
+    const connection = this.seen.get(port)
+    if (connection) for (const id of connection.held.keys()) connection.blocked.add(controlFor(id))
+    const suffix = `|${port}`
+    for (const source of this.activeInputs()) {
+      if (!source.endsWith(suffix) || !padSource(source)) continue
+      this.triggered.delete(source)
+      this.disconnect(source)
+      this.padSources.delete(source)
+    }
+    this.ports.connected.get(port)?.stop()
+  }
+  setProgram(port: number | undefined, value: Program) {
+    const next = copyProgram(value)
+    if (port === undefined) {
+      for (const id of Object.keys(this.routes)) if (padSource(id)) delete this.routes[id]
+      Object.assign(this.routes, next.routes)
+      this.book.base = { title:next.title, tip:next.tip, tune:next.tune, edited:next.edited }
+      this.deadZone = next.zone
+      this.sense = next.sense
+    } else {
+      this.releaseSlot(port)
+      this.book.slots.set(port, next)
+    }
+    const strength = this.hidProgram.sense.resistance
+    if (this.triggers.strength !== strength) this.triggers.setStrength(strength)
+    this.save(port !== undefined)
+  }
+  editProgram(port: number | undefined, adjust: (value: Program) => void) {
+    const current = this.program(port)
+    const program = { ...current, tune:{ ...current.tune }, sense:{ ...current.sense }, edited:true }
+    adjust(program)
+    if (port !== undefined && !this.book.slots.has(port)) return this.setProgram(port, program)
+    if (port === undefined) {
+      this.book.base.edited = true
+      this.book.base.tune = program.tune
+      this.deadZone = program.zone
+      this.sense = program.sense
+    } else this.book.slots.set(port, program)
+    if (this.hidProgram.sense.resistance !== this.triggers.strength) this.triggers.setStrength(this.hidProgram.sense.resistance)
+    this.save(true)
+  }
+  removeProgram(port: number) {
+    this.releaseSlot(port)
+    this.book.slots.delete(port)
+    this.ports.closeSound(port)
+    if (this.ports.hidPort === port) {
+      void this.triggers.disconnect()
+      this.ports.hidPort = undefined
+    }
+    this.save(true)
+  }
   zoomLimit(radius: number) {
     // Only add a stop at the end of zoom travel if the trigger still zooms.
     const zoom = (button: string, target: Target) => !this.monitor &&
-      this.routes[button]?.some(link => link.target === target && link.amount)
+      this.hidProgram.routes[button]?.some(link => link.target === target && link.amount)
     return radius >= 33 && zoom('pad:b6', 'farther') ? -1 :
       radius <= .6 && zoom('pad:b7', 'closer') ? 1 : 0
   }
   feedback(radius: number, blocked: boolean) {
-    const zoom = this.sense.triggers === 'Default' ? this.zoomLimit(radius) : 0
+    const zoom = this.hidProgram.sense.triggers === 'Default' ? this.zoomLimit(radius) : 0
     this.triggers.update(blocked || this.testing || !!this.learn, zoom)
     return zoom
   }
@@ -180,7 +263,8 @@ export class Devices extends Router {
     if (raw === null) return
     this.baseline = stored
     try {
-      const { routes, deadZone, enabled, explorer, apps, pitchLayout, sense } = JSON.parse(raw)
+      const { routes, deadZone, enabled, explorer, apps, pitchLayout, sense, controllers } = JSON.parse(raw)
+      const book = PadBook.read(controllers)
       const valid = readRoutes(routes, legacy)
       if (!valid) throw Error('Invalid bindings')
       // Before pitch was available, the factory D-pad used only left/right.
@@ -193,8 +277,9 @@ export class Devices extends Router {
       delete this.shortcuts
       this.explorer.restore(explorer)
       this.apps.restore(apps)
+      this.book = book
       this.sense = sensePreferences(sense)
-      this.triggers.setStrength(this.sense.resistance)
+      this.triggers.setStrength(this.hidProgram.sense.resistance)
       this.routes = valid
       this.revision++
       if (typeof deadZone === 'number' && deadZone >= .05 && deadZone <= .5) this.deadZone = deadZone
@@ -202,14 +287,15 @@ export class Devices extends Router {
       this.saveState = 'saved'
     } catch { this.saveState = 'unreadable' }
   }
-  save() {
+  save(keepInputs = false) {
     if (!this.enabled) {
+      this.ports.sync([])
       this.effects.stop()
       void this.triggers.disconnect()
     }
     this.revision++
     delete this.shortcuts
-    this.clear()
+    if (!keepInputs) this.clear()
     // Keep edits playable without replacing a profile we could not read.
     if (this.saveState === 'unreadable') return
     const { routes, deadZone, enabled } = this
@@ -221,17 +307,25 @@ export class Devices extends Router {
         this.saveState = 'changed'
         return
       }
-      const raw = JSON.stringify({ routes, deadZone, enabled, explorer: this.explorer.layout, apps: this.apps.layout, pitchLayout: true, sense: this.sense })
+      const raw = JSON.stringify({ routes, deadZone, enabled, explorer: this.explorer.layout, apps: this.apps.layout, pitchLayout: true, sense: this.sense, controllers:this.book })
       localStorage.setItem(storageKey, raw)
       this.baseline = { raw, legacy: false }
       this.saveState = 'saved'
     } catch { this.saveState = 'unavailable' }
   }
-  bind(id: string, links: readonly Route[], movedFrom?: string) {
-    if (movedFrom && id !== movedFrom) delete this.routes[movedFrom]
-    if (links.length) this.routes[id] = links.map(link => ({ ...link }))
-    else delete this.routes[id]
-    this.save()
+  bind(id: string, links: readonly Route[], movedFrom?: string, port?: number) {
+    if (port !== undefined) {
+      if (!padSource(id) || (movedFrom && !padSource(movedFrom))) return
+      this.releaseSlot(port)
+      if (!this.book.slots.has(port)) this.book.slots.set(port, copyProgram(this.program()))
+    }
+    const slot = port === undefined ? undefined : this.book.slots.get(port)
+    const routes = slot?.routes ?? this.routes
+    if (padSource(id)) (slot ?? this.book.base).edited = true
+    if (movedFrom && id !== movedFrom) delete routes[movedFrom]
+    if (links.length) routes[id] = links.map(link => ({ ...link }))
+    else delete routes[id]
+    this.save(port !== undefined)
   }
   state(): BindingState {
     const { routes, deadZone, enabled, revision, saved, testing, monitor } = this
@@ -247,6 +341,10 @@ export class Devices extends Router {
     this.save()
   }
   reset() {
+    this.ports.sync([])
+    const next = new PadBook()
+    for (const [name, p] of this.book.saved) next.saved.set(name, p)
+    this.book = next
     void this.triggers.disconnect()
     this.sense = sensePreferences()
     this.triggers.setStrength(this.sense.resistance)
@@ -259,6 +357,7 @@ export class Devices extends Router {
   }
   override clear() {
     super.clear()
+    this.ports.pause()
     this.down.clear()
     this.seen.clear()
     this.padSources.clear()
@@ -308,9 +407,16 @@ export class Devices extends Router {
     return
   }
 
+  syncOutputs(pads: readonly (Gamepad | null)[]) {
+    const hidPort = this.ports.hidPort
+    this.ports.sync(pads)
+    if (hidPort !== undefined && this.ports.hidPort === undefined) void this.triggers.disconnect()
+  }
+
   /** Standard pads share a layout. Unmapped devices get a separate bank
    * of numbered channels. Never fire a button held on connect or refocus. */
   poll(pads: readonly (Gamepad | null)[], focused?: FocusedApp, assignments?: ReadonlyMap<string, string>) {
+    this.syncOutputs(pads)
     if (this.testing || this.learn) focused = undefined
     if (this.focused !== focused) {
       // A held button cannot change meaning mid-press. Leave unrelated
@@ -333,14 +439,16 @@ export class Devices extends Router {
     for (const [i, connection] of this.seen) {
       if (pads.some(pad => pad?.connected && pad.index === i && pad.id === connection.name)) continue
       this.seen.delete(i)
-      for (const id of connection.held.keys()) unplugged.add(id)
+      for (const id of connection.held.keys()) unplugged.add(this.inputId(id, i))
     }
     const next = new Map<string, number>()
     const names = []
     for (const pad of pads) {
       if (!pad?.connected) continue
       names.push(pad.id)
-      const values = padLevels(pad, this.deadZone)
+      const setup = this.book.slots.get(pad.index)
+      const zone = setup?.zone ?? this.deadZone
+      const values = padLevels(pad, zone)
       let connection = this.seen.get(pad.index)
       if (!connection) {
         connection = {
@@ -350,13 +458,13 @@ export class Devices extends Router {
         this.seen.set(pad.index, connection)
       }
       if (!pad.mapping && !this.learn) {
-        const axes = connection.axes ?? sonyAxes(pad, this.deadZone)
+        const axes = connection.axes ?? sonyAxes(pad, zone)
         if (axes) {
           const justMapped = !connection.axes
           connection.axes = axes
           for (const [i, axis] of axes.entries()) {
             const negative = `raw:a${axis}-`, positive = `raw:a${axis}+`
-            if (this.routes[negative] || this.routes[positive] ||
+            if (this.links(this.inputId(negative, pad.index)) || this.links(this.inputId(positive, pad.index)) ||
                 assignments?.has(negative) || assignments?.has(positive)) continue
             const value = pad.axes[axis]
             if (value === undefined) continue
@@ -369,16 +477,17 @@ export class Devices extends Router {
               if (Math.abs(value) === 1) values.set(`pad:b${value < 0 ? first : first + 1}`, 1)
             } else if (i >= 4) {
               if (value > -.95) values.set(`pad:b${i + 2}`, (value + 1) / 2)
-            } else axisLevel(values, `pad:a${i}`, value, pad.axes[axes[i ^ 1] ?? i] ?? 0, this.deadZone)
+            } else axisLevel(values, `pad:a${i}`, value, pad.axes[axes[i ^ 1] ?? i] ?? 0, zone)
           }
         }
       }
+      tuneLevels(values, setup?.tune ?? this.book.base.tune)
       const { blocked } = connection
       // Keep these physical inputs visible, but block their normal routes
       // until release, even if the HID stream drops in the middle of a pull.
-      if (this.triggers.connected && !this.testing && !this.learn && this.sense.triggers !== 'Default' &&
-          /DualSense|^Wireless Controller$|054c.*(?:0ce6|0df2)/i.test(pad.id) && this.triggers.input) {
-        const first = this.sense.triggers === 'Tools' || this.sense.triggers === 'Speed' ? 6 : 7
+      if (this.triggers.connected && !this.testing && !this.learn && this.hidProgram.sense.triggers !== 'Default' &&
+          this.ports.owns(pad.index) && this.triggers.input) {
+        const first = this.hidProgram.sense.triggers === 'Tools' || this.hidProgram.sense.triggers === 'Speed' ? 6 : 7
         for (let button = first; button <= 7; button++) {
           blocked.add(`pad:b${button}`)
           blocked.add(`raw:b${button}`)
@@ -393,7 +502,9 @@ export class Devices extends Router {
       }
       for (const [id, level] of values) {
         this.physical.set(id, Math.max(this.physical.get(id) ?? 0, level))
-        if (!blocked.size || !blocked.has(controlFor(id))) next.set(id, Math.max(next.get(id) ?? 0, level))
+        if (this.learn && this.learnPort !== undefined && pad.index !== this.learnPort) continue
+        const source = this.inputId(id, pad.index)
+        if (!blocked.has(controlFor(id))) next.set(source, Math.max(next.get(source) ?? 0, level))
       }
     }
     this.status = names.join(' · ') || 'Press a button to connect a gamepad'
@@ -412,7 +523,7 @@ export class Devices extends Router {
     }
     for (const [id, level] of next) {
       if (!this.padSources.has(id)) break // A command cleared the controls, e.g. a dialog opened.
-      const action = focused && this.apps.lookup(focused.scope, id)
+      const action = focused && this.apps.lookup(focused.scope, plainInput(id))
       if (!action || !focused) this.sample(id, level)
       else if (level < .3) this.triggered.delete(id)
       else if (level >= .55 && !this.triggered.has(id)) {

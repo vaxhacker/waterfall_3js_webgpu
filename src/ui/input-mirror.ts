@@ -17,9 +17,10 @@ function levelsChanged(next: Levels, previous?: Levels) {
  * the native buttons that own pointer capture and keyboard focus. */
 export class InputMirror extends LitElement {
   static override properties = {
-    layout: {}, selected: {}, levels: { attribute: false, hasChanged: levelsChanged }, held: { state: true },
+    layout: {}, selected: {}, buttons:{ attribute:false }, levels: { attribute: false, hasChanged: levelsChanged }, held: { state: true },
   }
   static override styles = styles
+  declare buttons?: readonly string[]
   declare layout: 'keyboard' | 'gamepad'
   declare selected: string
   declare levels: Levels
@@ -59,7 +60,7 @@ export class InputMirror extends LitElement {
 
   protected override render() {
     const draw = this.layout === 'keyboard' ? keyboard : gamepad
-    return html`${draw({ selected: this.selected, level: this.level, down: this.down, up: this.up, pick: this.pick })}`
+    return html`${draw({ buttons:this.buttons, selected: this.selected, level: this.level, down: this.down, up: this.up, pick: this.pick })}`
   }
 }
 customElements.define('input-mirror', InputMirror)

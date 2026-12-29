@@ -571,6 +571,7 @@ export class Equalizer extends SettingsPanel {
       }}>${mark}</button>`
   }
   private get name() {
+    if (this.localDials) return 'Haptics EQ'
     return this.bus==='chain'?'Input EQ':trackName(this.track)+' EQ'
   }
   private get laneName() {

@@ -4,6 +4,7 @@ import { keyRows, sourceLabel } from '../controls/input-names'
 import { shell } from './gamepad-shell'
 
 export interface Mirror {
+  buttons?: readonly string[] | undefined
   selected: string
   level: (id: string) => number
   down: (id: string) => void
@@ -74,13 +75,13 @@ export function gamepad(m: Mirror) {
       <g transform=${translate(0, trigger.amount * 10)}>
         <rect x="-74" y="9" width="148" height="83" rx="20" fill="url(#slate)" stroke=${trigger.ring || '#0c1014'} stroke-width="6"/>
         <path d="M-67 30Q-67 15 -49 15H49Q67 15 67 30" fill="none" stroke="#beb8a4" stroke-width="3"/>
-        <text y=${40-trigger.amount*5} fill=${trigger.ring || '#f7eac7'}>${right ? 'RT' : 'LT'}</text>
+        <text y=${40-trigger.amount*5} fill=${trigger.ring || '#f7eac7'}>${m.buttons?.[right ? 7 : 6] ?? (right ? 'RT' : 'LT')}</text>
         ${[-1,1].map(sign => svg`<rect x=${sign * 49 - 10} y="25" width="20" height="19" fill="url(#ridges)"/>`)}
       </g>
       <g transform=${translate(0, bumper.amount * 7)}>
         <rect x="-103" y="51" width="206" height="64" rx="20" fill="url(#rubber)" stroke=${bumper.ring || '#0d0f13'} stroke-width="6"/>
         <path d="M-96 72Q-96 57 -76 57H-28M28 57H76Q96 57 96 72" fill="none" stroke="#858178" stroke-width="3"/>
-        <text y=${77-bumper.amount*4} font-size="24" fill=${bumper.ring || '#f7eac7'}>${right ? 'RB' : 'LB'}</text>
+        <text y=${77-bumper.amount*4} font-size="24" fill=${bumper.ring || '#f7eac7'}>${m.buttons?.[right ? 5 : 4] ?? (right ? 'RB' : 'LB')}</text>
         <path d="M-81 70h43M38 70h43" stroke=${bumper.ring || '#5d5a5c'} stroke-width="5"/>
       </g>
     </g>`
@@ -98,7 +99,7 @@ export function gamepad(m: Mirror) {
           <g class="press" transform=${translate(0, 10 * amount - 6)}>
             ${cap(letter, `url(#${color})`)}
             <path d="M-18 -14Q-7 -27 10 -22" stroke="#fff" stroke-width="4" opacity=".5" fill="none" stroke-linecap="round"/>
-            <text y="12" font-size="35" font-weight="900" fill=${amount ? '#fff' : '#291e27'}>${letter}</text>
+            <text y="12" font-size="35" font-weight="900" fill=${amount ? '#fff' : '#291e27'}>${m.buttons?.[i] ?? letter}</text>
             ${letter === 'X' ? svg`<path d="M-18 16l4 -2m-1 6l13 -5M14 -15l6 -4" stroke="#e8e5bf" stroke-width="3"/>` : nothing}
           </g>
         </g>`

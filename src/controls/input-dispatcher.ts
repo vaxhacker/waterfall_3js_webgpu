@@ -157,15 +157,17 @@ export class InputDispatcher {
     return true
   }
 
-  learn(devices: Devices, visible: () => boolean, capture: (source: string) => void, cancel: () => void, signal: AbortSignal) {
+  learn(devices: Devices, visible: () => boolean, capture: (source: string) => void, cancel: () => void, signal: AbortSignal, port?: number) {
     this.cancelLearn?.()
     this.cancelLearn = cancel
     devices.clear()
+    devices.learnPort = port
     devices.learn = capture
     let shift = false
     signal.addEventListener('abort', () => {
       if (this.cancelLearn === cancel) this.cancelLearn = undefined
       if (devices.learn === capture) {
+        devices.learnPort = undefined
         devices.learn = undefined
         devices.clear()
       }
@@ -347,7 +349,10 @@ export class InputDispatcher {
     const pads = devices.enabled ? owner.gamepads() : undefined
     if (!mode && !devices.busy && !host.busy() && !devices.hasPad && !pads?.some(Boolean)) return
     if (!mode && host.blocked()) return host.clear()
-    if (exclusive) return mode.update(dt, pads ?? [], devices.enabled, devices.deadZone)
+    if (exclusive) {
+      devices.syncOutputs(pads ?? [])
+      return mode.update(dt, pads ?? [], devices.enabled, devices.deadZone)
+    }
     mode?.suspend()
     if (pads) {
       const app = !devices.testing && !devices.learn && devices.apps.hasPad() && this.focusedApp()

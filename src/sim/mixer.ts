@@ -306,9 +306,9 @@ export function createMixer(
     entry.channelCount = 2
     inputs[id] = entry
     const balance = pan(0)
-    // Both sends branch off after pan and before Dry. At Dry −60 dB and B 0 dB the
+    // All sends branch off after pan and before Dry. At Dry −60 dB and B 0 dB the
     // strip meter sees silence while B still gets the full panned signal. Mute
-    // closes all three.
+    // closes every path.
     const insert = createInsert(id, entry, balance, readKey, undefined, tape?.library)
     const dry = gain(1)
     balance.connect(dry).connect(drySum)
@@ -333,6 +333,7 @@ export function createMixer(
       id,
       insert,
       dry: dry.gain,
+      sendOpen: false,
       dryOpen: false,
       pan: balance.pan,
       dryKey: mixKey(id, 'Dry'),
@@ -434,6 +435,7 @@ export function createMixer(
       strip.insert.update(s, timing.sources, open, false, area)
       if (strip.a(s, open)) sentA = true
       if (strip.b(s, open)) sentB = true
+      strip.sendOpen = open
       strip.dryOpen = open && !returnsOnly
       adjust(strip.dry, strip.dryOpen ? busGain(s[strip.dryKey]) : 0)
       adjust(strip.pan, s[strip.panKey] / 100)

@@ -28,6 +28,7 @@ async function soundSource() {
       contents: `
         export { SoundMixer } from './src/sim/sound-morph'
         export { createStudio } from './src/sim/sound-studio'
+        export { HapticMix } from './src/sim/haptic-mix'
         export { SlideTrack } from './src/sim/slides'
         export { rooms as reverbRooms } from './src/sim/reverb-design'
         export { eventLog } from './src/sim/event-log'
@@ -60,6 +61,83 @@ async function soundPage(t) {
   await page.goto('https://cascade.test/')
   return { page, source }
 }
+
+test('Haptics processes only the send, follows the fade and lets either device be removed', async t => {
+  const { page, source } = await soundPage(t) ?? {}
+  if (!page) return
+  const rows = await page.evaluate(async code => {
+    const { HapticMix } = await import(URL.createObjectURL(new Blob([code], {type:'text/javascript'})))
+    const mix = new HapticMix()
+    const chain = mix.chain
+    const rows = []
+    for (const [hz, devices, db = 0, level = 1] of [
+      [90,chain], [12,chain], [1400,chain], [1400,['Limiter']], [90,['EQ']], [90,[]], [90,[],-12], [90,[],0,0],
+    ]) {
+      const ctx = new OfflineAudioContext(2,24000,48000)
+      const source = ctx.createOscillator(), weight = ctx.createConstantSource()
+      source.frequency.value = hz
+      weight.offset.value = level
+      source.start()
+      weight.start()
+      mix.setChain(devices)
+      mix.setSend('Falls',0)
+      mix.setLevel(db)
+      mix.update(ctx, (_, connect) => connect(source,weight,.5))
+      const graph = mix.graph
+      await Promise.all([graph.eq?.ready,graph.limiter?.ready])
+      const rendered = await ctx.startRendering()
+      const data = new Float32Array(graph.meter.fftSize)
+      graph.meter.getFloatTimeDomainData(data)
+      const leaked = [0,1].some(channel => rendered.getChannelData(channel).some(sample => sample !== 0))
+      rows.push({peak:Math.max(...data.map(Math.abs)), leaked, limiter:graph.limiter?.meter?.state})
+      mix.stop()
+    }
+    return rows
+  },source)
+  assert(rows.every(row => !row.leaked))
+  const [bass,sub,high,noEQ,noLimiter,raw,attenuated,closed] = rows
+  assert.equal(bass.limiter,'active')
+  assert(bass.peak > .25 && bass.peak < .37)
+  assert(sub.peak < .01 && high.peak < .01)
+  assert(noEQ.peak > .25 && noLimiter.peak > .45)
+  assert(raw.peak > .49 && attenuated.peak < .14)
+  assert.equal(closed.peak,0)
+})
+
+test('Haptics takes the real deck after pan and before Dry, respecting source mute and solo', async t => {
+  const { page, source } = await soundPage(t) ?? {}
+  if (!page) return
+  const result = await page.evaluate(async code => {
+    const { HapticMix, SoundMixer, defaults } =
+      await import(URL.createObjectURL(new Blob([code], {type:'text/javascript'})))
+    const ctx = new OfflineAudioContext(2,24000,48000)
+    const mixer = new SoundMixer(ctx), mix = new HapticMix()
+    mix.setChain([])
+    mix.setSend('Falls',-6)
+    const scene = { ...defaults, audioLevel:75, audioRoar:0, audioDrops:0, audioSpray:0,
+      audioMixFallsDry:-60, audioMixFallsMute:0, audioMixFallsSolo:0 }
+    const inputs = []
+    for (const options of [{audioMixFallsMute:1}, {audioMixDrumsSolo:1}, {}]) {
+      mixer.update(0,9,{...scene,...options},0)
+      mix.update(ctx,mixer.hapticSources)
+      inputs.push(mix.graph.feeds.size)
+    }
+    const deck = mixer.lead
+    const tone = ctx.createOscillator()
+    tone.frequency.value = 90
+    tone.connect(deck.inputs.Falls)
+    tone.start()
+    await mixer.ready
+    const postPan = mix.graph.feeds.has(deck.hapticStrip('Falls').balance)
+    await ctx.startRendering()
+    const data = new Float32Array(mix.graph.meter.fftSize)
+    mix.graph.meter.getFloatTimeDomainData(data)
+    mix.stop()
+    return { inputs, postPan, peak:Math.max(...data.map(Math.abs)) }
+  },source)
+  assert.deepEqual(result.inputs,[0,0,1])
+  assert(result.postPan && result.peak > .4, JSON.stringify(result))
+})
 
 test('a direct strip reaches Master unchanged with no extra filter or repeats', async (t) => {
   const { page, source } = await soundPage(t) ?? {}

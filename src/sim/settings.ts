@@ -108,6 +108,7 @@ import type { GrainLane } from './grain-score'
 import type { SceneLane } from './scene-signals'
 import { studioAdditions, studioBanks, withStudioEffects } from './studio-additions'
 import { insertDefaults, insertControls, isAddedInsert, type AddedInsertKey, isSpaceInsert, masteringKeys, type SpaceInsertKey } from './insert-design'
+import { mistfallSettings } from './mistfall'
 import { stereoizer } from './stereoizer-design'
 import { audioDefaults, audioControls } from './audio-design'
 import { effectDefaults, effectControls } from './zone-effects'
@@ -198,13 +199,18 @@ const storedVintage = {
 }
 // Pin these EQ controls to the final picture group of 1.22. New groups append after them.
 const afterPicture = settingGroups.indexOf(pictureGroups[6]) + 1
+// The original Stereoizer bank followed Mistfall. New groups append after
+// both so existing links and indexed settings keep their positions.
+const afterMistfall = settingGroups.indexOf(mistfallSettings) + 1
 const storedGroups = [
   ...settingGroups.slice(0, afterOctopus),
   { controls: studioControls, defaults: studioDefaults },
   storedVintage,
   ...settingGroups.slice(afterOctopus, afterPicture),
   { controls: masteringControls, defaults: masteringDefaults },
-  ...settingGroups.slice(afterPicture),
+  ...settingGroups.slice(afterPicture, afterMistfall),
+  stereoizer,
+  ...settingGroups.slice(afterMistfall),
 ]
 const audioGroups = withStudioEffects(storedGroups, studioDefaults, {
   controls: studioFXControls, defaults: studioFXDefaults,
@@ -226,7 +232,7 @@ function orderedGroups<P extends 'controls' | 'defaults', T extends object, U ex
       return { ...group.defaults, octopus: emptyOctopus, explorerFolders: emptyFolders }
     return group[part]
   })
-  return Object.assign({}, ...groups) as (P extends 'controls' ? typeof groupControls : typeof groupDefaults & { octopus: Octopus; explorerFolders: Folders }) & T & typeof pipe & U & (typeof storedVintage)[P]
+  return Object.assign({}, ...groups) as (P extends 'controls' ? typeof groupControls : typeof groupDefaults & { octopus: Octopus; explorerFolders: Folders }) & T & typeof pipe & U & (typeof storedVintage)[P] & (typeof stereoizer)[P]
 }
 // The Sun columns dial belongs with the light controls in the UI. Its saved
 // position follows all 1.16 settings, including every Leaky Pipe insert.
@@ -563,7 +569,6 @@ export const controls = {
     ...core.packets.controls,
     audioBeatDevil: beatControl,
   } as const),
-  ...stereoizer.controls,
   ...addedControls,
   chanceA, chanceB, chanceC, chanceD,
   ...newDials,
@@ -731,7 +736,6 @@ export const defaults: Settings = {
     px24: null,
     audioBeatDevil,
   }),
-  ...stereoizer.defaults,
   ...addedDefaults,
   ...initial('chanceA', 'chanceB', 'chanceC', 'chanceD'),
   ...newAudio,

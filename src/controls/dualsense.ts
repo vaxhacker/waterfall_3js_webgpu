@@ -1,11 +1,11 @@
+import { senseFilters as filters } from './controllers/catalog'
 import { crc32 } from '../crc32'
 import { SenseReader } from './dualsense-input'
-import { DualSenseHaptics } from './dualsense-haptics'
+import { ControllerAudio } from './dualsense-haptics'
 import type { SenseOutput } from './sense-types'
 
 // Buttons and sticks still use the Gamepad API. Only the extended reports
 // require a second, explicitly granted WebHID connection.
-const filters = [0x0ce6, 0x0df2].map(productId => ({ vendorId: 0x054c, productId }))
 interface Collection {
   outputReports: readonly { reportId: number }[]
   children: readonly Collection[]
@@ -79,7 +79,7 @@ export function triggerReport(bluetooth: boolean, seq: number, left: number, rig
 const off = payload({ left: 0, right: 0 })
 
 export class DualSenseTriggers {
-  readonly haptics = new DualSenseHaptics()
+  readonly haptics = new ControllerAudio()
   get usb() { return this.connected && !this.bluetooth }
   toggleHaptics() {
     if (this.haptics.active || this.haptics.busy) this.haptics.close()
