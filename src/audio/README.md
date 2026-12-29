@@ -34,9 +34,18 @@ A transition may overlap two decks. The master path depends on effect order. PAN
 
 The selected take feeds the mic array. Quad has four independent inputs and a stereo result. Scene IR models reflections. A mic peak is measured before Room, the channel heading after tone, and the dry meter at the direct fader. A dry signal can be silent while a return is playing. External Mic, Tab and File feed analysis separately.
 
+## Adding an insert or changing an EQ
+
+1. Bind each control in `sim/insert-design.ts`. Use `deviceKeys(track)` for the address and `bindingDefault(address)` for its initial value. The saved settings registry owns the range and step at that address. For example, the primary Body Q on a source or return accepts 0.20–12 while the second curve accepts 0.15–16. Preserve exact in-range values on copy. Apply drag steps only to the axis being moved.
+2. Register the effect in `sim/effect-chains.ts` and its bypass and mix in `sim/processor-routing.ts`. A return tape head is always wet. Its power switch is separate from the legacy EQ bypass. Use `hostEnabled` for the host switches and `processorRoute` for the predicted signal path. A held solo can make a flat EQ audible. A board can process a unity host. Playback owns processor readiness, fades and tails.
+3. Use `sim/strip-reset.ts` for both reset commands. Reset includes parked tunings, the local rack order and boards. Removing an order restores the original wiring. An explicit empty array means the user removed every insert. Keep unrelated strips, Master, generators and linked destinations intact.
+4. Decide what persists across bypass and scene changes. Clear disabled detector filters, preserve deliberate delay tails and retry failed boards at the next scene boundary. Check the audible result of reopening a path after a loud signal and after silence.
+
+Run `node --test --test-concurrency=1 tests/eq-controls.mjs tests/return-chains.test.mjs tests/audio-nodes.test.mjs tests/macros.test.mjs tests/glue.test.mjs tests/vintage-eq.test.mjs` for the offline regressions. The return suite includes the generated ownership checks, Gate and MISTBANK. Use `node tests/pan-ford-render.mjs` to measure the bass route in an offline browser render.
+
 ## Shared behavior, individual faces
 
-The 29 source strips use one catalog. Thirteen currently use `InstrumentVoice`. The remaining sources include environmental sounds, loops and sequencers. Keep strip order and persisted setting keys stable. Read level names from `strip-catalog.ts` because a displayed name can differ from its ID. For example, Strata owns Drone with level `audioPad`.
+The source strips use one catalog. Some use `InstrumentVoice`. Other sources include environmental sounds, loops and sequencers. Keep strip order and persisted setting keys stable. Read level names from `strip-catalog.ts` because a displayed name can differ from its ID. For example, Strata owns Drone with level `audioPad`.
 
 The standard standalone window presents the instrument, channel and effects. Below 600 px the shortcut focuses the existing channel. WF-33, WF-2080 and PAN•FORD own their consoles and jump to the matching Mixer strip. The embedded view supplies only the face. Mixer owns the channel and rack there. PUREMOODS changes the scene and SPECTRASCOPE observes it. Neither owns a strip.
 

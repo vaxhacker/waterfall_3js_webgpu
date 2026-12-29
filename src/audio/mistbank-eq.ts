@@ -7,15 +7,35 @@ export function mistbankEQ(rate: number) {
   let tg = 0, tk = 0, td = 1, tm = 0, tb = 0
   let first = true, remaining = 0
   const fade = Math.round(.014 * rate)
+  let lastCenter = 0, lastOctaves = 0, damping = 0
+  function bellDamping(center: number, frequency: number, octaves: number) {
+    if (center === lastCenter && octaves === lastOctaves) return damping
+    // At half the boost or cut in dB, the two prewarped frequencies
+    // multiply to tan(center)². Solve for a *digital* lower edge x with
+    // upper edge ratio*x below Nyquist. The edges can be asymmetric
+    // around the peak, especially near the existing .47 * rate limit.
+    const ratio = 2 ** octaves
+    let lo = center / ratio, hi = Math.min(center, .5 * Math.PI / ratio)
+    for (let i = 0; i < 24; i++) {
+      const x = (lo + hi) * .5
+      if (Math.tan(x) * Math.tan(ratio * x) < frequency * frequency) lo = x
+      else hi = x
+    }
+    const width = frequency / Math.tan((lo + hi) * .5)
+    damping = width - 1 / width
+    lastCenter = center
+    lastOctaves = octaves
+    return damping
+  }
   function tune(type: number, db: number, hz: number, octaves: number) {
     const a = 10 ** (db / 40)
     const shape = Math.round(type)
-    const frequency = Math.tan(Math.PI * Math.min(.47, hz / rate))
-    const width = 2 ** (.5 * octaves)
+    const center = Math.PI * Math.min(.47, hz / rate)
+    const frequency = Math.tan(center)
     const shelf = Math.SQRT2 + .56 * (octaves - .5)
     if (shape === 1) {
       tg = frequency
-      tk = (width - 1 / width) / a
+      tk = bellDamping(center, frequency, octaves) / a
       td = 1
       tm = tk * (a * a - 1)
       tb = 0
