@@ -151,7 +151,9 @@ section {
 .key span:last-child { color: #ffbe7b; }
 @container (width < 716px) {
   /* Keep the recording picker and loop handles directly under the reels. */
-  .deck { grid-template-columns: minmax(0,1fr); }
+  /* One column already follows DOM order. Grid reading order here can
+     skip the slotted Field level controls after the final fade handle. */
+  .deck { grid-template-columns: minmax(0,1fr); reading-flow: normal; }
   aside { grid-area: 3 / 1; grid-template-columns: minmax(0,1fr) 39%; gap: 16px; }
   section { grid-template-columns: minmax(0,1fr); }
   .source { border: 0; padding: 0; }

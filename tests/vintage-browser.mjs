@@ -592,10 +592,10 @@ try {
   assert.deepEqual(await mixer.evaluate((el) => Object.keys(window.resetMixer(el.base).vintageFX)), ['Master'])
   await button('Vintage stage · Drive').click()
   await select.selectOption('classic')
-  await button('Try sound').click()
+  const dialog = page.locator('dialog[open]')
+  await dialog.getByRole('button', { name: 'Try sound', exact: true }).click()
   // A non-linear stage must reach the audio without recomputing the
   // nominal linear trace. A filter range switch must update both dials.
-  const dialog = page.locator('dialog[open]')
   const changed = await dialog.evaluate(async (el) => {
     const host = el.getRootNode().host
     const draw = host.drawDial,
