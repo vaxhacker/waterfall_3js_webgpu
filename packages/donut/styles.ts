@@ -131,7 +131,21 @@ export const styles = css`
   studio-tabs .instrument { padding: 10px 5px 17px }
   @media(max-width: 1220px) { nav .quick svg { display: none } }
   @media(max-width: 1020px) { nav > b { display: none } }
-  @media(max-width: 860px) { .app-strip { scrollbar-width: none } }
+  /* Leave room for the launcher and eye. The strip settles on whole buttons. */
+  @media(max-width: 940px) {
+    nav { width: 100% }
+    .app-strip { flex: 1; gap: 0; scrollbar-width: none; scroll-snap-type: x mandatory; --visible: 9 }
+    nav .app-strip .quick { flex: 0 0 calc(100% / var(--visible)); padding-inline: 2px;
+      min-width: 0; font-size: 12px; scroll-snap-align: start }
+  }
+  @media(max-width: 900px) { .app-strip { --visible: 8 } }
+  @media(max-width: 810px) { .app-strip { --visible: 7 } }
+  @media(max-width: 720px) { .app-strip { --visible: 6 } }
+  @media(max-width: 640px) { .app-strip { --visible: 5 } }
+  @media(max-width: 560px) { .app-strip { --visible: 4 } }
+  @media(max-width: 480px) { .app-strip { --visible: 3 } }
+  @media(max-width: 395px) { .app-strip { --visible: 2 } }
+  @media(max-width: 315px) { .app-strip { --visible: 1 } }
   @media(max-width: 820px) { nav { max-width: calc(100vw - 16px) } }
   @media(max-width: 820px), (max-height: 560px) {
     nav { top: 8px; left: 8px; padding: 5px; gap: 0 }

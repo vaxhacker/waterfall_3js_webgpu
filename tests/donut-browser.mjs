@@ -48,6 +48,14 @@ export async function checkDonut(folder) {
       assert.equal(apps.length,38)
       assert.equal(await host.evaluate(h => h.desktop.apps.length),9)
       await snap('opening')
+      if (phone) {
+        const visible = await page.locator('.app-strip').evaluate(strip => {
+          const b = strip.getBoundingClientRect()
+          return [...strip.children].filter(el => el.getBoundingClientRect().left < b.right-1)
+            .map(el => el.getBoundingClientRect().right <= b.right+1)
+        })
+        assert.deepEqual(visible,[true,true])
+      }
       await press(front.getByRole('tab',{name:'Waves',exact:true}))
       await front.locator('[data-tool=waves]').waitFor()
       await press(front.getByRole('tab',{name:'Numbers',exact:true}))
@@ -152,6 +160,7 @@ export async function checkDonut(folder) {
       assert.deepEqual(await value(),initial)
       await close()
       await launch('Compass')
+      if (phone) await page.locator('.app-strip [data-active]').waitFor()
       await press(front.getByRole('tab',{name:'Protractor'}))
       await front.locator('[data-tool=protractor]').waitFor()
       await press(front.getByRole('tab',{name:'Compass'}))

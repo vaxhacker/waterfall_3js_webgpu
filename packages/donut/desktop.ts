@@ -33,6 +33,7 @@ export class DonutDesktop extends LitElement {
   private hiddenApps = false
   private search = ''
   private note = ''
+  private visibleApp: string | undefined
   private get find() { return requiredElements(this.renderRoot) }
 
   constructor() {
@@ -117,6 +118,10 @@ export class DonutDesktop extends LitElement {
   }
 
   protected override updated() {
+    if (this.visibleApp !== this.desktop.active) {
+      this.visibleApp = this.desktop.active
+      this.renderRoot.querySelector('.quick[data-active]')?.scrollIntoView({block:'nearest',inline:'nearest'})
+    }
     const s = this.model.value
     this.toggleAttribute('light', !s.dark)
     if (!this.surface) {
