@@ -1,3 +1,4 @@
+.chassis { --dial-travel: 150; }
 .face {
   grid-template-columns: minmax(137px, 17%) minmax(0, 1fr) minmax(303px, 43%);
 }
