@@ -29,7 +29,15 @@ export class SwimmerMesh {
   private readonly front = new V()
   private readonly across = new V()
   private slices = 10
-  private shell(start: V, end: V, span: V, paint: number, profile: Ring[], n = this.slices) {
+  private shell(
+    start: V,
+    end: V,
+    span: V,
+    paint: number,
+    profile: Ring[],
+    n = this.slices,
+    torso?: DiverPose,
+  ) {
     const v = this.along.subVectors(end, start)
     const length = Math.max(0.00001, v.length())
     v.divideScalar(length)
@@ -37,6 +45,11 @@ export class SwimmerMesh {
     if (f.lengthSq() < 0.00001) f.crossVectors(v, Math.abs(v.y) > 0.9 ? new V(1, 0, 0) : new V(0, 1, 0))
     f.normalize()
     const s = this.across.crossVectors(f, v)
+    // Bend around the waist and twist the suit from the hips to the shoulder
+    // girdle. Sweep a single surface so there is no seam at the ribs.
+    const bow = torso?.waist.clone().sub(start.clone().lerp(end, 0.5))
+    const origin = start.clone()
+    const cross = span.clone()
     const r = this.rings,
       cs = circle(n)
     const need = (this.count + 6 * n * (profile.length - 1)) * 8
@@ -54,6 +67,16 @@ export class SwimmerMesh {
     }
     for (let k = 0; k < profile.length; k++) {
       const [u, d, w, shift = 0, color = paint] = profile[k]!
+      origin.lerpVectors(start, end, u)
+      if (torso && bow) {
+        origin.addScaledVector(bow, 4 * u * (1 - u))
+        v.subVectors(end, start)
+          .addScaledVector(bow, 4 - 8 * u)
+          .normalize()
+        cross.lerpVectors(torso.hips, span, Math.min(1, Math.max(0, u)))
+        f.crossVectors(v, cross).normalize()
+        s.crossVectors(f, v)
+      }
       const a = profile[Math.max(0, k - 1)]!,
         b = profile[Math.min(profile.length - 1, k + 1)]!
       const ds = (b[0] - a[0]) * length
@@ -69,9 +92,9 @@ export class SwimmerMesh {
         const ny = -(nf * (cos * (b[1] - a[1]) + (b[3] ?? 0) - (a[3] ?? 0)) + ns * sin * (b[2] - a[2])) / ds
         const inv = 1 / Math.sqrt(nf * nf + ns * ns + ny * ny)
         let j = first + i * 6
-        r[j++] = start.x + v.x * u * length + f.x * x + s.x * z
-        r[j++] = start.y + v.y * u * length + f.y * x + s.y * z
-        r[j++] = start.z + v.z * u * length + f.z * x + s.z * z
+        r[j++] = origin.x + f.x * x + s.x * z
+        r[j++] = origin.y + f.y * x + s.y * z
+        r[j++] = origin.z + f.z * x + s.z * z
         r[j++] = (f.x * nf + s.x * ns + v.x * ny) * inv
         r[j++] = (f.y * nf + s.y * ns + v.y * ny) * inv
         r[j] = (f.z * nf + s.z * ns + v.z * ny) * inv
@@ -114,7 +137,6 @@ export class SwimmerMesh {
     const skin = skins[suit]!,
       cloth = palette[suit]!
     const { pelvis, chest, neck, head, axis, face, shoulders } = p
-    const U = chest.clone().sub(pelvis).normalize()
     const lateral = face.clone().cross(axis).normalize()
     const point = (x: number, y: number, z: number) =>
       head.clone().addScaledVector(face, x).addScaledVector(axis, y).addScaledVector(lateral, z)
@@ -143,6 +165,7 @@ export class SwimmerMesh {
         [1.142, 0.069, 0.071, 0, ink],
       ],
       detail ? 28 : 12,
+      p,
     )
     this.shell(chest, neck.clone().lerp(head, 0.62), lateral, skin, [
       [0.19, 0.066, 0.073],
@@ -208,7 +231,7 @@ export class SwimmerMesh {
     }
 
     for (const sign of [-1, 1]) {
-      const { hip, knee, ankle, heel, toe, shoulder, elbow, wrist, hand } = sign === 1 ? p.near : p.far
+      const { hip, knee, ankle, heel, toe, shoulder, elbow, wrist, hand, thumb } = sign === 1 ? p.near : p.far
       this.oval(point(0.088, -0.006, 0.038 * sign), axis, lateral, 0.019, 0.027, 0.037, ink, detail ? 16 : 8)
       this.oval(point(0.101, -0.006, 0.038 * sign), axis, lateral, 0.011, 0.018, 0.029, 0x247d8d)
       if (detail) {
@@ -278,8 +301,8 @@ export class SwimmerMesh {
         [1.06, 0.029, 0.024],
       ])
       const digit = hand.clone().sub(wrist).normalize()
-      const plane = Math.abs(digit.z) > 0.91 ? U : side
-      const breadth = digit.clone().cross(plane).normalize()
+      const breadth = wrist.clone().lerp(hand, 0.36).sub(thumb).normalize()
+      const plane = breadth.clone().cross(digit).normalize()
       this.shell(wrist, hand, plane, skin, [
         [-0.06, 0.025, 0.021],
         [0.22, 0.038, 0.022],
@@ -312,15 +335,7 @@ export class SwimmerMesh {
             6,
           )
         }
-        this.oval(
-          wrist.clone().lerp(hand, 0.36).addScaledVector(breadth, -0.04),
-          digit,
-          plane,
-          0.014,
-          0.042,
-          0.014,
-          skin,
-        )
+        this.oval(thumb, digit, plane, 0.014, 0.042, 0.014, skin)
         const foot = toe.clone().sub(heel).normalize()
         for (let j = 0; j < 5; j++) {
           this.oval(

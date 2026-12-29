@@ -12,6 +12,7 @@ const { outputFiles } = await build({
     export * from './src/sim/diving-party'
     export * from './src/sim/swimmer-mesh'
     export * from './src/ui/diver-view'
+    export { measure } from './src/ui/plunge-picture'
   `,
   },
   bundle: true,
@@ -32,6 +33,7 @@ const {
   SwimmerMesh,
   DiverView,
   viewAt,
+  measure,
   bones,
   launch,
   path,
@@ -114,7 +116,7 @@ test('Ballistic centre, limb lengths, planted feet, entry, arm strokes and stand
       else if (touch) wakes++
       if (time > launch && time < timing.impact) {
         const dt = time - launch
-        assert.ok(Math.abs(p.pelvis.y - (c.height + 0.913 + 1.54 * dt - (g * dt * dt) / 2)) < 1e-7)
+        assert.ok(Math.abs(p.pelvis.y - (c.height + 1.027 + 1.54 * dt - (g * dt * dt) / 2)) < 1e-7)
       }
       for (const key of ['near', 'far']) {
         const leg = p[key]
@@ -135,7 +137,7 @@ test('Ballistic centre, limb lengths, planted feet, entry, arm strokes and stand
           if (previous[id]) assert.ok(v.distanceTo(previous[id]) < 0.16, id + ' discontinuity ' + time)
           previous[id] = v
         }
-        if (time > 1.96 && time < 2.31) assert.ok(Math.abs(leg.ankle.y - c.height - 0.074) < 1e-6)
+        if (time > 1.96 && time < 2.3) assert.ok(Math.abs(leg.ankle.y - c.height - 0.074) < 1e-6)
         if (time > timing.end - 0.3) assert.ok(Math.abs(leg.ankle.y - c.shore - 0.074) < 1e-6)
       }
     }
@@ -270,6 +272,188 @@ test('The entry, glide and strokes stay clear of the ground round bends', () => 
           const z = origin.z + along * origin.dz + mark.z * origin.dx
           assert.ok(land.at(x, z) < mark.y, 'underwater contact at ' + t)
         }
+      }
+    }
+  }
+})
+
+function jointDegrees(a, vertex, b) {
+  return (a.clone().sub(vertex).angleTo(b.clone().sub(vertex)) * 180) / Math.PI
+}
+
+test('The pike folds at the waist and hips, opens and enters with both hands ahead of the head', () => {
+  for (const gravity of [5.5, 9.81, 14]) {
+    const d = diveTiming(specimen, gravity)
+    const at = fraction => diverPose(specimen, launch + fraction * (d.entry - launch), d)
+    const crouch = diverPose(specimen, 2.23, d).near
+    assert.ok(jointDegrees(crouch.hip, crouch.knee, crouch.ankle) < 85)
+    const takeoff = at(0).near
+    assert.ok(jointDegrees(takeoff.hip, takeoff.knee, takeoff.ankle) > 155)
+    const folded = at(0.25)
+    assert.ok(jointDegrees(folded.pelvis, folded.waist, folded.chest) < 155)
+    assert.ok(jointDegrees(folded.chest, folded.near.hip, folded.near.knee) < 35)
+    const wide = at(0.16)
+    assert.ok(wide.near.hand.distanceTo(wide.far.hand) > 1.35)
+    const contact = at(1)
+    assert.ok(contact.head.y > 0.4)
+    assert.ok(contact.near.hand.distanceTo(contact.far.hand) < 0.12)
+    assert.ok(d.impact > d.entry)
+    for (const side of ['near', 'far']) {
+      const arm = contact[side]
+      assert.ok(Math.abs(arm.hand.y) < 0.04)
+      assert.ok(jointDegrees(contact.chest, arm.hip, arm.knee) > 150)
+      assert.ok(arm.ankle.y > contact.pelvis.y)
+    }
+  }
+})
+
+test('Each stroke has a single recovery per hand, a six-beat kick, torso twist and a breath', () => {
+  const course = { ...specimen, distance: 16 }
+  const periods = new Set()
+  for (let suit = 0; suit < 4; suit++) {
+    const d = diveTiming(course, 9.81, 0, suit)
+    periods.add(d.period)
+    const frames = Array.from({ length: 241 }, (_, i) =>
+      diverPose(course, d.surface + d.period * (1 + i / 240), d),
+    )
+    const range = values => Math.max(...values) - Math.min(...values)
+    for (const side of ['near', 'far']) {
+      const limbs = frames.map(p => p[side])
+      const knee = limbs.map(q => jointDegrees(q.hip, q.knee, q.ankle))
+      const elbow = limbs.map(q => jointDegrees(q.shoulder, q.elbow, q.wrist))
+      const hand = limbs.map(q => q.hand.y)
+      const toe = limbs.map(q => q.toe.y)
+      assert.ok(range(knee) > 22 && range(elbow) > 40)
+      assert.ok(Math.max(...hand) > 0.23 && Math.min(...hand) < -0.5)
+      assert.equal(hand.filter((y, i) => y > 0 && hand[i - 1] <= 0).length, 1)
+      assert.equal(hand.filter((y, i) => y <= 0 && hand[i - 1] > 0).length, 1)
+      assert.equal(toe.filter((y, i) => y > 0 && toe[i - 1] <= 0).length, 3)
+    }
+    assert.ok(frames.some(p => Math.abs(p.shoulders.y - p.hips.y) > 0.28))
+    assert.ok(frames.some(p => p.face.z > 0.9 && p.head.y + 0.1 * p.face.y - 0.035 * p.axis.y > 0))
+    assert.ok(frames.some(p => p.head.y + 0.1 * p.face.y - 0.035 * p.axis.y < -0.16))
+    for (const p of frames) {
+      assert.ok(Math.abs(p.waist.distanceTo(p.pelvis) - 0.261) < 1e-6)
+      assert.ok(Math.abs(p.waist.distanceTo(p.chest) - 0.261) < 1e-6)
+    }
+  }
+  assert.equal(periods.size, 4)
+})
+
+test('Hands wake the pool when crossing its surface, never while reaching a raised bank', () => {
+  const step = 1 / 120
+  for (const suit of [0, 1, 2, 3]) {
+    const course = { ...specimen, distance: 16, shore: 0.83 }
+    const timing = diveTiming(course, 9.81, -0.39, suit)
+    let count = 0
+    for (let i = Math.floor(timing.surface / step); i * step < timing.haul; i++) {
+      const time = i * step
+      const event = disturbance({ course, suit, time, timing }, step)
+      if (!event) continue
+      const arm = count++ % 2 ? 'near' : 'far'
+      const above = diverPose(course, time - step, timing)[arm].hand
+      const below = diverPose(course, time, timing)[arm].hand
+      assert.ok(above.y > timing.level && below.y <= timing.level)
+      const at = above.lerp(below, (above.y - timing.level) / (above.y - below.y))
+      const contact = siteAt(course, at.x, at.z)
+      assert.ok(Math.hypot(contact.x - event.x, contact.z - event.z) < 1e-6)
+    }
+    assert.ok(count >= timing.pulls - 1 && count <= timing.pulls)
+  }
+})
+
+test('The last pull and the step onto shore do not flip an arm or a leg', () => {
+  for (const suit of [0, 1, 2, 3]) {
+    for (const distance of [7.4, 8.6, 13.9, 16.4, 16.7]) {
+      const c = { ...specimen, distance, shore: distance === 16.7 ? 0.065 : 0.83 }
+      const d = diveTiming(c, 9.81, -0.39, suit)
+      let prev
+      for (let j = -110; j < 260; j++) {
+        const p = diverPose(c, d.haul + j / 120, d)
+        for (const k of ['near', 'far']) {
+          if (prev) {
+            assert.ok(prev[k].hand.distanceTo(p[k].hand) < 0.14)
+            assert.ok(prev[k].toe.distanceTo(p[k].toe) < 0.065)
+          }
+          if (j >= 95 && j < 216) {
+            const { hand, wrist, knee } = p[k]
+            assert.ok(hand.distanceTo(knee) > 0.11 && wrist.distanceTo(knee) > 0.11)
+          }
+        }
+        prev = p
+      }
+    }
+  }
+})
+
+test('The ruler and protractor follow the current scale and the arc passes through the middle mark', () => {
+  const p = [
+    [0, 0],
+    [50, 0],
+    [50, 50],
+  ]
+  assert.equal(measure('Ruler', p, 100), '50.0 cm')
+  assert.equal(measure('Ruler', p, 200), '25.0 cm')
+  assert.equal(measure('Angle', p, 100), '90.0°')
+  assert.equal(
+    measure(
+      'Angle',
+      [
+        [1, 2],
+        [1, 2],
+        [4, 0],
+      ],
+      100,
+    ),
+    'Marks overlap',
+  )
+  assert.equal(
+    measure(
+      'Arc',
+      [
+        [0, 0],
+        [1, 1],
+        [2, 2],
+      ],
+      100,
+    ),
+    'No circle',
+  )
+  const upper = [
+    [0, 50],
+    [50, 0],
+    [100, 50],
+  ]
+  assert.equal(measure('Arc', upper, 100), 'Arc 157.1 cm')
+  assert.equal(measure('Arc', upper.reverse(), 100), 'Arc 157.1 cm')
+  assert.equal(
+    measure(
+      'Arc',
+      [
+        [0, 50],
+        [50, 100],
+        [50, 0],
+      ],
+      100,
+    ),
+    'Arc 235.6 cm',
+  )
+})
+
+test('The palm rotates continuously through the broadside recovery', () => {
+  const c = { ...specimen, distance: 16 }
+  for (const suit of [0, 1, 2, 3]) {
+    const d = diveTiming(c, 9.81, 0, suit)
+    const previous = {}
+    for (let i = 1; i < d.end * 120; i++) {
+      const p = diverPose(c, i / 120, d)
+      for (const side of ['near', 'far']) {
+        const { wrist, hand, thumb } = p[side]
+        const across = wrist.clone().lerp(hand, 0.36).sub(thumb)
+        assert.ok(Math.abs(across.length() - 0.04) < 1e-6)
+        assert.ok(Math.abs(across.dot(hand.clone().sub(wrist))) < 1e-6)
+        if (previous[side]) assert.ok(previous[side].angleTo(across) < Math.PI / 9)
+        previous[side] = across
       }
     }
   }

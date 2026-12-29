@@ -1,5 +1,5 @@
 import { diveCourses, siteAt, type Course } from './dive-course'
-import { diveTiming, path, stroke, type DiveTiming } from './diver'
+import { diveTiming, diverPose, type DiveTiming } from './diver'
 import type { Terrain } from './terrain'
 import type { Settings } from './settings'
 import { poolStage } from './ripples'
@@ -26,7 +26,7 @@ export function swimmers(
     const course = routes[i],
       suit = Number(s.divers[i]) - 1
     if (!course || suit < 0 || level >= course.shore || level < -0.4) continue
-    const timing = diveTiming(course, s.gravity, level)
+    const timing = diveTiming(course, s.gravity, level, suit)
     const elapsed = age - wait
     wait += 1.23
     if (elapsed < 0) continue
@@ -39,11 +39,20 @@ export function disturbance(who: Swimmer, dt: number) {
   const { course, time: t, timing } = who
   // Hands break the surface just before the hips. Drive one broad entry and
   // then alternate narrower strokes at the same clock as the recovery arm.
-  const entry = timing.impact - 1.14 / (timing.flight * timing.g - 1.54)
+  const { entry } = timing
   if (t >= entry && t < entry + dt)
     return { ...siteAt(course, 4.07 + timing.speed * (entry - timing.impact) + 0.21), entry: true }
-  const lap = (t - timing.surface) / (stroke / 2)
-  if (lap < 0 || t > timing.haul - 0.3 || ((lap % 1) * stroke) / 2 >= dt) return
-  const at = path(course, t, timing)
-  return { ...siteAt(course, at.x + 0.91, Math.floor(lap) % 2 ? -0.22 : 0.22), entry: false }
+  // Look for the crossing only near the end of the recovery. Each hand
+  // follows a different arc and the last reach can stop above the surface.
+  const halfStroke = timing.period / 2
+  const index = Math.round((t - timing.surface) / halfStroke)
+  const scheduled = timing.surface + index * halfStroke
+  if (index < 1 || index > timing.pulls || Math.abs(t - scheduled) > 0.1 + dt) return
+  const side = index % 2 ? 'far' : 'near'
+  const { hand } = diverPose(course, t, timing)[side]
+  if (hand.y > timing.level) return
+  const previous = diverPose(course, t - dt, timing)[side].hand
+  if (previous.y <= timing.level) return
+  const contact = previous.lerp(hand, (previous.y - timing.level) / (previous.y - hand.y))
+  return { ...siteAt(course, contact.x, contact.z), entry: false }
 }

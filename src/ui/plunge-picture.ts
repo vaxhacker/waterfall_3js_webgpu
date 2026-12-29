@@ -146,6 +146,7 @@ function guides(g: Paint, p: DiverPose, v: View) {
       a.knee,
       a.hip,
       p.pelvis,
+      p.waist,
       p.chest,
       p.head,
       p.chest,
@@ -162,21 +163,126 @@ function guides(g: Paint, p: DiverPose, v: View) {
       dot(g, x!, y!, 2.4, col)
     }
   }
-  const pixels = v.scale * 0.5
-  line(
-    g,
-    [
-      [24, 320],
-      [24, 329],
-      [24 + pixels, 329],
-      [24 + pixels, 320],
-    ],
-    paper,
-    2,
-  )
-  g.font = 'bold 15px monospace'
+  // These angles live in the picture plane. They change with orbit, just
+  // as they do when measuring a camera frame with a protractor.
+  type Point = DiverPose['head']
+  function angle(a: Point, b: Point, c: Point) {
+    const [x, y] = v.mark(b)
+    const direction = (point: Point) => {
+      const [u, w] = v.mark(point)
+      return Math.hypot(u - x, w - y) < 1 ? NaN : Math.atan2(w - y, u - x)
+    }
+    const start = direction(a),
+      delta = direction(c) - start
+    if (!Number.isFinite(delta)) return '—'
+    const turn = Math.atan2(Math.sin(delta), Math.cos(delta))
+    const radius = Math.max(6, Math.min(38, v.scale * 0.114))
+    g.beginPath()
+    g.arc(x, y, radius, start, start + turn, turn < 0)
+    g.lineWidth = 5
+    g.strokeStyle = dark
+    g.stroke()
+    g.lineWidth = 2.5
+    g.strokeStyle = paper
+    g.stroke()
+    return Math.round((Math.abs(turn) * 180) / Math.PI) + '°'
+  }
+  const { shoulder, elbow, wrist, hip, knee, ankle } = p.near
+  const labels = [
+    ['Elbow', angle(shoulder, elbow, wrist)],
+    ['Hip', angle(p.chest, hip, knee)],
+    ['Knee', angle(hip, knee, ankle)],
+  ] as const
+  g.save()
+  g.fillStyle = '#092d30e8'
+  g.fillRect(14, 14, 158, 127)
+  g.fillStyle = yellow
+  g.font = 'bold 17px monospace'
+  g.fillText('NEAR · VIEW', 26, 40)
+  g.font = 'bold 21px monospace'
+  for (const [i, [name, value]] of labels.entries()) {
+    g.textAlign = 'left'
+    g.fillStyle = paper
+    g.fillText(name, 26, 69 + i * 29)
+    g.textAlign = 'right'
+    g.fillStyle = yellow
+    g.fillText(value, 161, 69 + i * 29)
+  }
+  const cm = v.scale > 500 ? 10 : v.scale < 65 ? 100 : 50
+  const pixels = (cm * v.scale) / 100
+  g.fillStyle = '#092d30e8'
+  g.fillRect(14, 302, Math.max(112, pixels + 28), 57)
   g.fillStyle = paper
-  g.fillText('50 cm', 24, 352)
+  g.fillRect(28, 323, pixels, 2)
+  for (let i = 0; i <= 10; i++) g.fillRect(27 + (i * pixels) / 10, 325, 2, i % 5 === 0 ? -14 : -7)
+  g.textAlign = 'left'
+  g.font = 'bold 19px monospace'
+  g.fillText(cm + ' cm', 27, 349)
+  g.restore()
+}
+
+// Lengths here are orthographic projections in the current camera plane.
+// The middle mark is the angle vertex, or a point on the desired circle arc.
+export type Mark = [number, number]
+export type Tool = 'Ruler' | 'Angle' | 'Arc'
+
+export function measure(tool: Tool, points: Mark[], scale: number, g?: Paint) {
+  const [a, b, c] = points
+  const pen = '#83ffe4'
+  if (g && points.length) {
+    line(g, points, dark, 5)
+    line(g, points, pen, 2)
+    for (const [x, y] of points) {
+      dot(g, x, y, 6, dark)
+      dot(g, x, y, 3.5, pen)
+    }
+  }
+  if (!a) return 'Tap start on figure'
+  if (!b) return tool === 'Angle' ? 'Tap vertex' : tool === 'Arc' ? 'Tap point on arc' : 'Tap end'
+  const cm = (pixels: number) => ((pixels * 100) / scale).toFixed(1)
+  const dx = b[0] - a[0],
+    dy = b[1] - a[1]
+  const length = Math.hypot(dx, dy)
+  if (tool === 'Ruler') return cm(length) + ' cm'
+  if (!c) return 'Tap end'
+  const x = c[0] - a[0],
+    y = c[1] - a[1]
+  const area = dx * y - dy * x
+  let centre: Mark, radius: number, start: number, sweep: number, result: string
+  if (tool === 'Angle') {
+    const second = Math.hypot(x - dx, y - dy)
+    if (Math.min(length, second) < 1) return 'Marks overlap'
+    centre = b
+    radius = Math.min(length / 2, second / 2, 42)
+    start = Math.atan2(-dy, -dx)
+    sweep = Math.atan2(-area, dx * (dx - x) + dy * (dy - y))
+    result = ((Math.abs(sweep) * 180) / Math.PI).toFixed(1) + '°'
+  } else {
+    if (Math.abs(area) < 1) return 'No circle'
+    const u = length * length,
+      v = x * x + y * y
+    const cx = (u * y - v * dy) / (2 * area),
+      cy = (v * dx - u * x) / (2 * area)
+    centre = [a[0] + cx, a[1] + cy]
+    radius = Math.hypot(cx, cy)
+    start = Math.atan2(-cy, -cx)
+    const end = Math.atan2(y - cy, x - cx)
+    const circle = 2 * Math.PI
+    const direction = Math.sign(area)
+    sweep = direction * ((direction * (end - start) + circle) % circle)
+    result = 'Arc ' + cm(radius * Math.abs(sweep)) + ' cm'
+  }
+  if (g) {
+    g.beginPath()
+    g.arc(...centre, radius, start, start + sweep, sweep < 0)
+    g.strokeStyle = dark
+    g.lineWidth = 6
+    g.stroke()
+    g.strokeStyle = pen
+    g.lineWidth = 3
+    g.stroke()
+  }
+  return result
 }
 
 export const cameras = ['Follow', 'Course', 'Face', 'Feet', 'Hands']
@@ -205,7 +311,7 @@ export class DivePicture {
     gravity: number,
   ) {
     const g = target.getContext('2d')!
-    const timing = diveTiming(c, gravity),
+    const timing = diveTiming(c, gravity, 0, suit),
       p = diverPose(c, t, timing)
     const wide = mode === 1
     const focus = [p.pelvis, p.pelvis, p.head, p.near.ankle, p.near.wrist][mode]!
@@ -295,16 +401,18 @@ export class DivePicture {
       0,
     )
     g.drawImage(this.figure, 0, 0)
-    const splash = t - timing.impact + 0.105
-    if (mode < 2 && splash >= 0 && splash < 1.05) {
+    const splash = t - timing.entry,
+      lifetime = 1.05
+    if (mode < 2 && splash >= 0 && splash < lifetime) {
       for (let i = 0; i < 110; i++) {
         const dy = splash * (1.4 + random(i) * 3.55 - 4.9 * splash)
         if (dy < 0) continue
         const [x, y] = v.project(4.06 + splash * (random(i + 123) - 0.45) * 3, dy, 0)
-        dot(g, x, y, (1.25 + random(i) * 3.5) * (1 - splash), paper)
+        dot(g, x, y, (1.25 + random(i) * 3.5) * (1 - splash / lifetime), paper)
       }
     }
     if (rig) guides(g, p, v)
+    return scale
   }
 }
 

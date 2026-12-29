@@ -3,9 +3,12 @@ import { colours, diveCourses, siteAt, routes, specimen, type Course } from '../
 import { diveTiming, launch, movement, phases } from '../sim/diver'
 import type { Terrain } from '../sim/terrain'
 import { InstrumentPanel } from './instrument-panel'
-import { cameras, chartWidth, courseMap, DivePicture } from './plunge-picture'
+import { cameras, chartWidth, courseMap, DivePicture, measure, type Mark, type Tool } from './plunge-picture'
 import { VisibleMeter } from './visible-meter'
 import styles from './styles/plunge.css'
+
+// Lit records private reactive state as well as public properties.
+const reframe = new Set<PropertyKey>(['mode', 'angle', 'suit', 'chosen', 'settings'])
 
 const crest = svg`<svg viewBox="0 0 75 60" aria-hidden="true"><circle cx="39" cy="27" r="24" fill="#ffca47"/>
   <path fill="#103a39" d="M18 32 31 11 42 23 49 16 62 35 37 33Z"/>
@@ -37,6 +40,9 @@ export class PlungeStudio extends InstrumentPanel {
   private picture?: DivePicture
   private land: Terrain | undefined
   private paths: (Course | null)[] = []
+  private tool: Tool = 'Ruler'
+  private measurePoints: Mark[] = []
+  private markedTime = -1
   private time = 2.96
   private last = 0
   private shownPhase = -1
@@ -68,7 +74,7 @@ export class PlungeStudio extends InstrumentPanel {
     return this.paths[this.chosen] ?? specimen
   }
   private get timing() {
-    return diveTiming(this.course, this.settings?.gravity)
+    return diveTiming(this.course, this.settings?.gravity, 0, this.suit)
   }
   private get party() {
     return this.settings?.divers || ''
@@ -78,6 +84,7 @@ export class PlungeStudio extends InstrumentPanel {
     super.willUpdate(changes)
     const land = this.preview ? undefined : this.readTerrain?.()
     const changed = this.land !== land
+    if (changed) this.measurePoints = []
     this.land = land
     this.paths = land && !this.settings.hardFloor ? diveCourses(land) : []
     if (!this.paths[this.chosen] || changed) {
@@ -89,6 +96,7 @@ export class PlungeStudio extends InstrumentPanel {
   }
   protected override updated(changes: PropertyValues<this>) {
     super.updated(changes)
+    if (!this.rig || [...changes.keys()].some(key => reframe.has(key))) this.measurePoints = []
     this.paint()
     const map = this.renderRoot.querySelector<HTMLCanvasElement>('.map')
     if (this.land && map) courseMap(map, this.land, this.paths, this.chosen, this.party)
@@ -99,7 +107,7 @@ export class PlungeStudio extends InstrumentPanel {
       canvas = root.querySelector<HTMLCanvasElement>('.frame')
     if (!canvas) return
     this.picture ??= new DivePicture()
-    this.picture.paint(
+    const scale = this.picture.paint(
       canvas,
       this.course,
       this.time,
@@ -109,11 +117,20 @@ export class PlungeStudio extends InstrumentPanel {
       this.rig,
       this.settings?.gravity ?? 9.81,
     )
+    if (this.time !== this.markedTime) this.measurePoints = []
+    const reading = root.querySelector('.reading')
+    if (reading && this.rig)
+      reading.textContent = measure(this.tool, this.measurePoints, scale, canvas.getContext('2d')!)
     const dial = root.querySelector<HTMLInputElement>('.scrub')!
     dial.value = String(this.time)
+    const frame = root.querySelector('.ticks span')
+    if (frame) frame.textContent = 'Frame ' + Math.round(this.time * 120) + ' · 120 fps'
     const phase = movement(this.time, this.timing)
-    dial.setAttribute('aria-valuetext', phases[phase] + ' ' + this.time.toFixed(2) + ' seconds')
-    root.querySelector('output')!.textContent = this.time.toFixed(2) + ' s'
+    dial.setAttribute(
+      'aria-valuetext',
+      phases[phase] + ' ' + this.time.toFixed(this.rig ? 3 : 2) + ' seconds',
+    )
+    root.querySelector('output')!.textContent = this.time.toFixed(this.rig ? 3 : 2) + ' s'
     if (phase !== this.shownPhase) {
       this.shownPhase = phase
       root.querySelectorAll('.steps button').forEach((b, i) => {
@@ -122,10 +139,26 @@ export class PlungeStudio extends InstrumentPanel {
     }
   }
 
+  private mark(e: MouseEvent) {
+    if (!this.rig || this.preview) return
+    const canvas = e.currentTarget as HTMLCanvasElement
+    const rect = canvas.getBoundingClientRect()
+    this.playing = false
+    if (this.measurePoints.length === (this.tool === 'Ruler' ? 2 : 3)) this.measurePoints = []
+    this.markedTime = this.time
+    this.measurePoints.push([
+      ((e.clientX - rect.left) * canvas.width) / rect.width,
+      ((e.clientY - rect.top) * canvas.height) / rect.height,
+    ])
+    this.paint()
+  }
+  private clearMarks() {
+    this.measurePoints = []
+    this.paint()
+  }
   private chooseRoute(i: number) {
     this.chosen = i
     if (Number(this.party[i])) this.suit = Number(this.party[i]) - 1
-    this.mode = 1
     this.time = 2.96
     this.playing = false
   }
@@ -166,6 +199,11 @@ export class PlungeStudio extends InstrumentPanel {
     this.paint()
   }
 
+  private stepFrame(direction: number) {
+    const next = (Math.round(this.time * 120) + direction) / 120
+    this.seek(Math.max(0, Math.min(next, this.timing.end)))
+  }
+
   override render() {
     const t = this.timing,
       c = this.course
@@ -184,7 +222,7 @@ export class PlungeStudio extends InstrumentPanel {
       <header>${crest}<h2>PLUNGE</h2><div>THE WATERFALL CO.<br><b>High diving club</b></div></header>
       <div class="body">
         <section aria-label="Motion study">
-          <canvas class="frame" width="840" height="372" aria-label="Swimmer motion study"></canvas>
+          <canvas class="frame" @click=${this.mark} width="840" height="372" aria-label="Swimmer motion study"></canvas>
           <div class="steps">${phases.map((p, i) => html`<button @click=${() => this.seek(times[i]!)}>${p}</button>`)}</div>
           <div class="transport">
             <button class="play" @click=${() => {
@@ -205,6 +243,25 @@ export class PlungeStudio extends InstrumentPanel {
               ?disabled=${this.mode === 1} @input=${(e: Event) => (this.angle = +(e.target as HTMLInputElement).value)}></label>
             <button aria-pressed=${String(this.rig)} @click=${() => (this.rig = !this.rig)}>Rig</button>
           </div>
+          ${
+            this.rig
+              ? html`<div class="ticks">
+            <button aria-label="Previous frame" @click=${() => this.stepFrame(-1)}>−1</button>
+            <span></span>
+            <button aria-label="Next frame" @click=${() => this.stepFrame(1)}>+1</button>
+          </div>
+          <div class="ticks gauge">
+            <select aria-label="Measure" .value=${this.tool} @change=${(e: Event) => {
+              this.tool = (e.target as HTMLSelectElement).value as Tool
+              this.clearMarks()
+            }}>
+              <option>Ruler</option><option>Angle</option><option>Arc</option>
+            </select>
+            <b class="reading" aria-live="polite"></b>
+            <button aria-label="Clear marks" @click=${this.clearMarks}>Clear</button>
+          </div>`
+              : nothing
+          }
         </section>
         <aside data-field="divers">
           <h3>Placement <small>${count} placed</small></h3>
@@ -233,6 +290,7 @@ export class PlungeStudio extends InstrumentPanel {
             (n, i) => html`<button aria-pressed=${String(i === this.suit)}
             @click=${() => (this.suit = i)}><i></i>${n}</button>`,
           )}</div>
+          <p class="cadence">${t.style} · ${t.period.toFixed(2)} s/cycle</p>
           <div class="actions">
             <button class="place" ?disabled=${this.chosen < 0 || Number(this.party[this.chosen]) === this.suit + 1} @click=${() => this.place()}>
               ${placed ? 'Change swimmer' : 'Place swimmer'}</button>
