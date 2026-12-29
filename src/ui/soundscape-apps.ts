@@ -7,6 +7,7 @@ import { mushikagoKeys } from '@waterfallsim/studio/scene/mushikago'
 import { scripture } from '@waterfallsim/studio/scene/scripture-design'
 import { leakyPipeApp } from '@waterfallsim/studio/ui/leaky-pipe-app'
 import { defineApp } from '@waterfallsim/studio/ui/app-definition'
+import { noiseMachine } from '@waterfallsim/studio/scene/noise-machine-design'
 
 export const soundscapeApps = [
   leakyPipeApp,
@@ -16,6 +17,14 @@ export const soundscapeApps = [
     element: 'falls-studio',
     bus: 'Falls',
     keys: ['audioRoar', 'audioSpray', 'audioDrops', 'audioSwell', 'audioCycle'],
+    needs: [],
+  }),
+  defineApp({
+    id: 'noisemachine',
+    group: 'Sound',
+    element: 'noise-machine-studio',
+    bus: 'NoiseMachine',
+    keys: Object.keys(noiseMachine.controls),
     needs: [],
   }),
   defineApp({

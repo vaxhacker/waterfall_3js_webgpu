@@ -769,6 +769,17 @@
     "use": "Bring the pool to a boil, move its vents and shape the bubbles.",
     "lore": "A kitchen timer from the canteen, set to nine hours. The porridge was never collected."
   },
+  "noisemachine": {
+    "words": "noise machine white pink brown ocean waves surf beach wind filter lfo modulation",
+    "glyph": "M2 10v4m3-8v12M8 3v18m3-14v10m3-8v6m3-10v14m3-11v8m3-6v4",
+    "tags": [
+      "audio",
+      "noise",
+      "waves"
+    ],
+    "use": "Choose a noise color or ocean waves. Use two free-running LFOs to move the level, tone or stereo position.",
+    "lore": "The sea is a long way from here. Close your eyes."
+  },
   "octopus": {
     "words": "meta device macro controller parameter router link fan out automation one to many eight arms hydra",
     "glyph": "M6 12V8a6 6 0 0 1 12 0v4m-9-3h.5m5 0h.5M6 12c-1 3-4 2-4 0m6 1c-2 7-6 6-6 5m8-4c0 4-1 7-4 7M11 14l-1 8m3-8 1 8M14 14c0 4 1 7 4 7m-2-8c2 7 6 6 6 5m-4-6c1 3 4 2 4 0",

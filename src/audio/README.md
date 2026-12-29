@@ -167,6 +167,8 @@ The selected take feeds the mic array. Quad has four independent inputs and a st
 
 The source strips share the catalog in `sim/strip-catalog.ts`. Thirteen currently use `InstrumentVoice`. The remaining sources include environmental sounds, loops and sequencers. Keep strip order and persisted setting keys stable. Read level names from `strip-catalog.ts` because a displayed name can differ from its ID. For example, Strata owns Drone with level `audioPad`.
 
+Noise Machine runs on the deck’s audio clock. Each LFO has its own rate in Hz and keeps its phase while depth is zero. The ocean envelopes follow Wave period independently of both oscillators and the Falls tide.
+
 The standard standalone window presents the instrument, channel and effects. Below 600 px the shortcut focuses the existing channel. WF-33, WF-2080 and PAN•FORD own their consoles and jump to the matching Mixer strip. The embedded view supplies only the face. Mixer owns the channel and rack there. PUREMOODS changes the scene and SPECTRASCOPE observes it. Neither owns a strip.
 
 Preserve the distinction between an authored value and a live automated reading. A mute keeps source levels. The Source switch remembers those levels. A performance control may deliberately wake a voice. Navigation must do none of those things. Use a stable scene token through both hosts for held gestures. A settings object changes on ordinary edits, and even a preset name plus take can repeat across loads.

@@ -147,7 +147,7 @@ function verify(item, previous) {
   }
   const { typical, bassShare } = item
   assert.ok(typical.TapeB > -40, `${title} reverb`)
-  assert.ok(Math.max(typical.Falls ?? -140, typical.Field ?? -140, typical.Grains ?? -140) > -40, `${title} water`)
+  assert.ok(Math.max(typical.Falls ?? -140, typical.Field ?? -140, typical.Grains ?? -140, typical.NoiseMachine ?? -140) > -40, `${title} water`)
   if (bassShare !== undefined)
     assert.ok(bassShare > 0.04 && bassShare < 0.5, `${title} A1 bass balance`)
   assert.ok(master.rms > -30 && master.rms < -20 && floor > -50, `${title} level or dropout`)

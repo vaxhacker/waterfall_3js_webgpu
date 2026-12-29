@@ -87,6 +87,7 @@ export const apps = {
   wf2080: 'wf2080-studio',
   wf33: 'wf33-studio',
   leakypipe: 'leakypipe-studio',
+  noisemachine: 'noise-machine-studio',
   puremoods: 'puremoods-studio',
   beatdevil: 'beat-devil-studio',
   sankyoku: 'sankyoku-studio',

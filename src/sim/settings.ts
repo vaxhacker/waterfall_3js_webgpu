@@ -108,6 +108,7 @@ import type { GrainLane } from '@waterfallsim/studio/scene/grain-score'
 import type { SceneLane } from '@waterfallsim/studio/scene/scene-signals'
 import { studioAdditions, studioBanks, withStudioEffects } from '@waterfallsim/studio/scene/studio-additions'
 import { insertDefaults, insertControls, isAddedInsert, type AddedInsertKey, isSpaceInsert, masteringKeys, type SpaceInsertKey } from '@waterfallsim/studio/scene/insert-design'
+import { horseSettings } from '@waterfallsim/studio/scene/placed-horses'
 import { mistfallSettings } from '@waterfallsim/studio/scene/mistfall'
 import { stereoizer } from '@waterfallsim/studio/scene/stereoizer-design'
 import { limiterExtension } from '@waterfallsim/studio/scene/limiter-design'
@@ -180,23 +181,28 @@ const colony = {
 // Preserve the released 1.16 strip immediately after Monolith. Later
 // processors extend every strip, including this one, at the end of the file.
 function splitAudio<T extends object>(table: T) {
-  type Added = Extract<keyof T, AddedInsertKey>
-  type Space = Extract<keyof T, SpaceInsertKey>
+  type Machine = Extract<keyof T, `audio${'' | 'Mix' | 'Tone' | 'Fx'}NoiseMachine${string}`>
+  type Added = Exclude<Extract<keyof T, AddedInsertKey>, Machine>
+  type Space = Exclude<Extract<keyof T, SpaceInsertKey>, Machine>
   type Pipe = Exclude<Extract<keyof T, `audio${'' | 'Mix' | 'Tone' | 'Fx'}LeakyPipe${string}`>, Space | Added>
   type New = Extract<keyof T, 'audioTekherLength' | 'audioTekherMemory' | `audio${string}IR${string}`>
-  const original = {}, pipe = {}, space = {}, added = {}, recent = {}, hardware = {}
+  const original = {}, machine = {}, pipe = {}, space = {}, added = {}, recent = {}, hardware = {}
   for (const [key, value] of Object.entries(table)) {
+    if (/^audio(?:Mix|Tone|Fx)?NoiseMachine/.test(key)) {
+      Reflect.set(machine, key, value)
+      continue
+    }
     if (studioAdditions.has(key) || masteringKeys.has(key) || Object.hasOwn(limiterExtension.defaults, key) || Object.hasOwn(stereoizer.controls, key)) continue
     const group = hardwareField(key) ? hardware : key === 'audioTekherLength' || key === 'audioTekherMemory' || /^audio(?:Fx.+)?IR/.test(key)
       ? recent : isAddedInsert(key) ? added
       : isSpaceInsert(key) ? space : /^audio(?:Mix|Tone|Fx)?LeakyPipe/.test(key) ? pipe : original
     Reflect.set(group, key, value)
   }
-  const mastering = Object.fromEntries(Array.from(masteringKeys, key => [key, Reflect.get(table, key)]))
-  return [original as Omit<T, Pipe | Space | Added | New | keyof typeof stereoizer.controls | keyof typeof limiterExtension.controls>, pipe as Pick<T, Pipe>, space as Pick<T, Space>, added as Pick<T, Added>, recent as Pick<T, New>, ...studioBanks(table), mastering as object, hardware] as const
+  const mastering = Object.fromEntries(Array.from(masteringKeys).filter(key => !Object.hasOwn(machine, key)).map(key => [key, Reflect.get(table, key)]))
+  return [original as Omit<T, Pipe | Space | Added | Machine | New | keyof typeof stereoizer.controls | keyof typeof limiterExtension.controls>, pipe as Pick<T, Pipe>, space as Pick<T, Space>, added as Pick<T, Added>, recent as Pick<T, New>, ...studioBanks(table), mastering as object, hardware, machine as Pick<T, Machine>] as const
 }
-const [originalAudio, pipeDefaults, spaceDefaults, addedDefaults, newAudio, studioDefaults, studioFXDefaults, masteringDefaults, hardwareDefaults] = splitAudio({ ...audio, ...insertDefaults })
-const [originalAudioControls, pipeControls, spaceControls, addedControls, newDials, studioControls, studioFXControls, masteringControls, hardwareControls] = splitAudio({ ...dials, ...insertControls })
+const [originalAudio, pipeDefaults, spaceDefaults, addedDefaults, newAudio, studioDefaults, studioFXDefaults, masteringDefaults, hardwareDefaults, machineDefaults] = splitAudio({ ...audio, ...insertDefaults })
+const [originalAudioControls, pipeControls, spaceControls, addedControls, newDials, studioControls, studioFXControls, masteringControls, hardwareControls, machineControls] = splitAudio({ ...dials, ...insertControls })
 const { resortReplace, ...poolDefaults } = resortDefaults
 const { resortReplace: replaceControl, ...poolControls } = resort.controls
 // Keep the audio extensions after the Octopus and folder metadata.
@@ -224,6 +230,8 @@ const studio123 = {
     audioChoirDrift, audioChoirDetune,
   },
 }
+const afterHorses = settingGroups.indexOf(horseSettings) + 1
+const machineBank = { controls: machineControls, defaults: machineDefaults }
 const storedGroups = [
   ...settingGroups.slice(0, afterOctopus),
   { controls: studioControls, defaults: studioDefaults },
@@ -235,7 +243,9 @@ const storedGroups = [
   studio123,
   limiterExtension,
   colony,
-  ...settingGroups.slice(afterMistfall),
+  ...settingGroups.slice(afterMistfall, afterHorses),
+  machineBank,
+  ...settingGroups.slice(afterHorses),
 ]
 const audioGroups = withStudioEffects(storedGroups, studioDefaults, {
   controls: studioFXControls, defaults: studioFXDefaults,
@@ -257,7 +267,7 @@ function orderedGroups<P extends 'controls' | 'defaults', T extends object, U ex
       return { ...group.defaults, octopus: emptyOctopus, explorerFolders: emptyFolders }
     return group[part]
   })
-  return Object.assign({}, ...groups) as (P extends 'controls' ? typeof groupControls : typeof groupDefaults & { octopus: Octopus; explorerFolders: Folders }) & T & typeof pipe & U & (typeof storedVintage)[P] & (typeof stereoizer)[P] & (typeof limiterExtension)[P] & (typeof colony)[P] & (typeof studio123)[P]
+  return Object.assign({}, ...groups) as (P extends 'controls' ? typeof groupControls : typeof groupDefaults & { octopus: Octopus; explorerFolders: Folders }) & T & typeof pipe & U & (typeof storedVintage)[P] & (typeof stereoizer)[P] & (typeof limiterExtension)[P] & (typeof colony)[P] & (typeof studio123)[P] & (typeof machineBank)[P]
 }
 // The Sun columns dial belongs with the light controls in the UI. Its saved
 // position follows all 1.16 settings, including every Leaky Pipe insert.
