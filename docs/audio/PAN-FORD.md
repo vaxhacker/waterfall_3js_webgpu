@@ -58,7 +58,7 @@ The strip's send to Return B starts closed, since PAN•FORD brings its own echo
 
 The notes and their echo skip Master Tone and the deck’s soft peak guard. That keeps the sine wave clear when the water gets loud. Master Tape and EQ do apply. While PAN•FORD or its last echo sounds they work after Master volume, on the whole mix, so Tape at a high Saturation changes the level of the water by a few decibels until then. The strip's own effects in the Mixer apply too, and so does Swing.
 
-Above Master 55 the notes and their echo come down where they would not fit in the output beside the rest of the scene. Nothing else is turned down. The bass is always 5 milliseconds late for this.
+Through Master 55 the bass plays at its normal gain. Above 55, PAN•FORD can lower its notes and echo when the rest of the scene needs room. A 5 ms delay lets it anticipate loud peaks. The other instruments keep their levels.
 
 A browser without audio worklets plays the instrument without its echo.
 
@@ -69,7 +69,7 @@ Chrome rendered these through the full mixer with every other source at zero.
 - A single dry note follows the approved clip within 0.5 dB in level and harmonics once one gain is taken out. The tail of a note follows it within a few decibels for five seconds. The clip's room is random, so no two of its renders agree closer than that.
 - One minute of the first preset at Volume 80% has no step or click, and an offset of 0.000003.
 - Switched on in the middle of a phrase, the first note is there within 40 milliseconds.
-- The notes have 0.45 dB more headroom at all volumes. At Volume 80% in the default scene, the mix stays below the output guard at Master 55. At Master 100 the bass makes room for the water. Even under loud water it keeps at least 35% of its gain. Loud attacks can still reach the fixed output guard. It begins to soften peaks at 0.578125 of full scale. With every PAN•FORD level at full as well, that guard still clips.
+- At Master 100, PAN•FORD keeps at least 25% of its gain, even under loud water. The maximum reduction is about 12 dB. The fixed playback guard begins to soften peaks at 0.578125 of full scale. The loud-water test at 24, 44.1 and 48 kHz checks that fewer than 1% of samples reach that region. This measures playback protection. A floating-point export taps the mix before the guard.
 
 Run `node --test tests/pan-ford.test.mjs` for phrases, presets and the two networks. Run `node tests/pan-ford-render.mjs` for the renders. [pan-ford-device.mjs](../../tests/pan-ford-device.mjs) checks the window.
 
