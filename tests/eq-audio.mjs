@@ -58,7 +58,10 @@ export async function checkEqAudio({ mixer, visit, power, click, slider, select,
   await select('EQ band', '2')
   await exact('Frequency', 220)
   await output.click()
-  await eq.getByText(/After EQ/).waitFor()
+  const trace = eq.getByRole('combobox', { name: 'EQ trace position', exact: true })
+  assert.equal(await trace.inputValue(), 'post')
+  const status = eq.getByRole('status').filter({ hasText: /^After EQ · [\d.]+ kHz$/ })
+  await status.waitFor()
 
   const meter = await mixer.evaluateHandle((desk) => {
     let output
@@ -68,6 +71,8 @@ export async function checkEqAudio({ mixer, visit, power, click, slider, select,
     output.connect(analyser)
     return analyser
   })
+  const rate = await meter.evaluate(analyser => analyser.context.sampleRate)
+  assert.equal(await status.innerText(), `After EQ · ${rate / 1000} kHz`)
   const levels = {}
   async function read(name) {
     const db = await meter.evaluate(async (analyser) => {

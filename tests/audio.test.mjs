@@ -937,7 +937,12 @@ async function testMixer(page, context, preflight = false) {
   })
 
   await journey('Channel racks expose the full signal chain and selection stays silent', async () => {
-    assert.equal(await mixer.locator('.console:has(> .channels)').getByRole('meter').count(), (mixerBuses.length + 3) * 2)
+    const consoleStrips = mixer.locator('.console:has(> .channels)')
+    const stereo = consoleStrips.locator('mix-strip')
+    assert.equal(await stereo.count(), mixerBuses.length + 3)
+    assert.equal(await stereo.getByRole('meter').count(), (mixerBuses.length + 3) * 2)
+    const haptics = consoleStrips.getByRole('group', { name: 'Haptics channel', exact: true })
+    assert.equal(await haptics.getByRole('meter', { name: 'Haptic output intensity', exact: true }).count(), 1)
     assert.equal(await power('Master audio').getAttribute('aria-checked'), 'false')
     await visit('Falls', 'Source')
     await screenshot('desktop')
@@ -1063,7 +1068,8 @@ async function testMixer(page, context, preflight = false) {
     assert.equal(await read('audioMixFallsDry'), -0.1)
     await slider('Falls · Pan').press('Home')
     assert.equal(await read('audioMixFallsPan'), -100)
-    await slider('Falls · Return B send').press('Home')
+    await falls.getByRole('slider', { name: 'Falls · Return B send', exact: true }).press('Home')
+    assert.equal(await racks.getByRole('slider', { name: 'Falls · Return B send', exact: true }).inputValue(), '-60')
     assert.equal(await read('audioMixFallsTapeB'), -60)
     await click('Solo Falls')
     assert.equal(await strip('Field').locator('.status').innerText(), 'Other solo')
@@ -1422,7 +1428,8 @@ async function testMixer(page, context, preflight = false) {
     assert.equal((await read('routes'))[key], 14)
     await route.click()
     assert.equal((await read('routeAmounts'))[key][1], -1)
-    await slider('Chant · Return A send').focus()
+    const chantSend = { name: 'Chant · Return A send', exact: true }
+    await strip('Chant').getByRole('slider', chantSend).focus()
     await click('LFO B · Chant · Return A send')
     assert.equal((await read('routes')).audioMixChantTapeA, 2)
     await apply('Chant EQ', 'Wide banks')
@@ -1446,7 +1453,8 @@ async function testMixer(page, context, preflight = false) {
     assert.equal(await slider('Gain').inputValue(), '-3')
     assert.equal(await button('LFO A · Gain').getAttribute('aria-pressed'), 'true')
     assert.equal(await slider('Master volume').inputValue(), '32')
-    assert.equal(await slider('Chant · Return A send').inputValue(), '-22.4')
+    assert.equal(await strip('Chant').getByRole('slider', chantSend).inputValue(), '-22.4')
+    assert.equal(await racks.getByRole('slider', chantSend).inputValue(), '-22.4')
     assert.equal(await strip('Chant').getByRole('button',{name:'Mute Chant'}).getAttribute('aria-pressed'), 'true')
   })
 
