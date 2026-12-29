@@ -140,8 +140,15 @@ export async function checkStudioInserts(page, capture) {
         await choose(pick, 'Candle vault')
         assert.equal(await get('MistMix'), 36)
         assert.equal(await get('MistValve'), 1)
+        // The synced clock uses a beat strip and the three feels have their own pulse pictures.
+        assert.equal(await face.locator('beat-strip svg').count(), 1)
+        assert.equal(await feel.getByRole('radio').locator('svg').count(), 3)
+        await clock.press('End')
+        await feel.getByRole('radio', { name: 'Triplet' }).click()
+        assert.equal(await get('MistClock'), 1)
+        assert.equal(await get('MistFeel'), 1)
+        assert.equal(await clock.getAttribute('aria-valuetext'), '1 bar · 1333 ms')
         for (const [label, key, option, index] of [
-          ['Pre-delay clock', 'Clock', '1 bar', 1], ['Note timing', 'Feel', 'Triplet', 1],
           ['Balance mode', 'Mode', 'Mid / side', 1], ['Early EQ', 'EarlyShape', 'Low shelf', 0],
           ['Late EQ', 'LateShape', 'High shelf', 2],
         ]) {
