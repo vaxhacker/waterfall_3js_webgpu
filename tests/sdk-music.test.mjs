@@ -149,51 +149,88 @@ test('replacing a sequence publishes once, owns its cells and leaves physical ho
 
 async function sampleModules() {
   const lib = await build({
-    stdin:{contents:"export * from '@waterfallmusic/sdk/legowelt';export * from '@waterfallmusic/sdk/library'",resolveDir:entry},
-    bundle:true,write:false,platform:'node',format:'esm',metafile:true,
+    stdin: {
+      contents: "export * from '@waterfallmusic/sdk/legowelt';export * from '@waterfallmusic/sdk/library'",
+      resolveDir: entry,
+    },
+    bundle: true,
+    write: false,
+    platform: 'node',
+    format: 'esm',
+    metafile: true,
   })
-  assert.equal(Object.keys(lib.metafile.inputs).length,3,'Reading a bank should not pull in Studio, the UI or a player')
-  return import('data:text/javascript;base64,'+Buffer.from(lib.outputFiles[0].contents).toString('base64'))
+  assert.equal(
+    Object.keys(lib.metafile.inputs).length,
+    3,
+    'Reading a bank should not pull in Studio, the UI or a player',
+  )
+  return import('data:text/javascript;base64,' + Buffer.from(lib.outputFiles[0].contents).toString('base64'))
 }
 
-test('the six Legowelt banks identify 80 individual sounds from 19 packs without audio or local paths',async()=>{
-  const {legoweltBanks,SampleLibrary}=await sampleModules()
-  const library=new SampleLibrary(legoweltBanks)
-  assert.deepEqual(library.describe().map(b=>b.total),[16,16,12,12,12,12])
-  assert.ok(library.describe().every(b=>b.linked===0))
-  const all=library.banks.flatMap(b=>b.sounds)
-  assert.equal(new Set(all.map(s=>s.pack)).size,19)
-  assert.equal(new Set(all.map(s=>s.sha256)).size,80)
-  assert.equal(all.filter(s=>s.credit==='Legowelt and Elektrovolt' && s.pack==='jv2080').length,2)
-  assert.doesNotMatch(JSON.stringify(library.banks),/\.wav|file:|data:|[/\\]/i)
-  for(const bank of library.banks.slice(0,2)){
-    assert.deepEqual(bank.sounds.filter(s=>s.choke).map(s=>s.role),['Closed hat','Open hat'])
-    assert.deepEqual(library.sounds(bank.id).map(s=>s.slot),channelNumbers)
+test('the six Legowelt banks identify 80 individual sounds from 19 packs without audio or local paths', async () => {
+  const { legoweltBanks, SampleLibrary } = await sampleModules()
+  const library = new SampleLibrary(legoweltBanks)
+  assert.deepEqual(
+    library.describe().map(b => b.total),
+    [16, 16, 12, 12, 12, 12],
+  )
+  assert.ok(library.describe().every(b => b.linked === 0))
+  const all = library.banks.flatMap(b => b.sounds)
+  assert.equal(new Set(all.map(s => s.pack)).size, 19)
+  assert.equal(new Set(all.map(s => s.sha256)).size, 80)
+  assert.equal(all.filter(s => s.credit === 'Legowelt and Elektrovolt' && s.pack === 'jv2080').length, 2)
+  assert.doesNotMatch(JSON.stringify(library.banks), /\.wav|file:|data:|[/\\]/i)
+  for (const bank of library.banks.slice(0, 2)) {
+    assert.deepEqual(
+      bank.sounds.filter(s => s.choke).map(s => s.role),
+      ['Closed hat', 'Open hat'],
+    )
+    assert.deepEqual(
+      library.sounds(bank.id).map(s => s.slot),
+      channelNumbers,
+    )
   }
-  assert.ok(library.sounds('bass').every(s=>s.root===36))
-  assert.ok(library.sounds('leads-keys').some(s=>s.root===72))
-  assert.throws(()=>library.sample('bass',1),/Link/)
-  assert.throws(()=>library.sample('bass',13),RangeError)
-  assert.throws(()=>library.sounds('other'),RangeError)
-  assert.throws(()=>library.banks[0].sounds[0].root=40,TypeError)
+  assert.ok(library.sounds('bass').every(s => s.root === 36))
+  assert.ok(library.sounds('leads-keys').some(s => s.root === 72))
+  assert.throws(() => library.sample('bass', 1), /Link/)
+  assert.throws(() => library.sample('bass', 13), RangeError)
+  assert.throws(() => library.sounds('other'), RangeError)
+  assert.throws(() => (library.banks[0].sounds[0].root = 40), TypeError)
 })
 
-test('a local library rejects unusable mappings before requesting a decoder',async()=>{
-  const {legoweltBanks,SampleLibrary}=await sampleModules()
-  const first=legoweltBanks[0]
-  for(const wrong of [{id:'pas/th'}, {name:''}, {sounds:[]}, {sounds:[...first.sounds,...first.sounds]}])
-    assert.throws(()=>new SampleLibrary([{...first,...wrong}]),RangeError)
-  assert.throws(()=>new SampleLibrary([first,first]),RangeError)
-  for(const wrong of [{role:''},{bytes:1e9},{root:128},{root:1.2},{cents:2500},{sha256:'bad'}])
-    assert.throws(()=>new SampleLibrary([{...first,sounds:[{...first.sounds[0],...wrong}]}]),RangeError)
-  const library=new SampleLibrary([first])
-  const other={size:1,arrayBuffer(){throw Error('Must not read unrelated files')}}
-  const different=new Blob([new Uint8Array(first.sounds[0].bytes)])
-  assert.deepEqual(await library.link([other,different]),{added:0,linked:0})
-  const signal=AbortSignal.abort()
-  await assert.rejects(library.link([different],signal),{name:'AbortError'})
-  const earlier=library.link([different])
+test('a local library rejects unusable mappings before requesting a decoder', async () => {
+  const { legoweltBanks, SampleLibrary } = await sampleModules()
+  const first = legoweltBanks[0]
+  for (const wrong of [
+    { id: 'pas/th' },
+    { name: '' },
+    { sounds: [] },
+    { sounds: [...first.sounds, ...first.sounds] },
+  ])
+    assert.throws(() => new SampleLibrary([{ ...first, ...wrong }]), RangeError)
+  assert.throws(() => new SampleLibrary([first, first]), RangeError)
+  for (const wrong of [
+    { role: '' },
+    { bytes: 1e9 },
+    { root: 128 },
+    { root: 1.2 },
+    { cents: 2500 },
+    { sha256: 'bad' },
+  ])
+    assert.throws(() => new SampleLibrary([{ ...first, sounds: [{ ...first.sounds[0], ...wrong }] }]), RangeError)
+  const library = new SampleLibrary([first])
+  const other = {
+    size: 1,
+    arrayBuffer() {
+      throw Error('Must not read unrelated files')
+    },
+  }
+  const different = new Blob([new Uint8Array(first.sounds[0].bytes)])
+  assert.deepEqual(await library.link([other, different]), { added: 0, linked: 0 })
+  const signal = AbortSignal.abort()
+  await assert.rejects(library.link([different], signal), { name: 'AbortError' })
+  const earlier = library.link([different])
   library.clear()
-  await assert.rejects(earlier,{name:'AbortError'})
-  assert.equal(library.describe()[0].linked,0)
+  await assert.rejects(earlier, { name: 'AbortError' })
+  assert.equal(library.describe()[0].linked, 0)
 })

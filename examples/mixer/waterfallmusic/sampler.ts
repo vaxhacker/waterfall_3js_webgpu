@@ -660,18 +660,18 @@ export class SamplerPanel extends SequencePanel {
       button,select { background:linear-gradient(#fffff9,#cccad0); box-shadow:inset 0 1px white,0 2px 1px #33303f77; cursor:pointer }
       button:disabled { color:#605c69; box-shadow:none; background:#cccbd0; cursor:default }
       button:enabled:hover { border-color:#101020; filter:brightness(1.08) }
+      button:enabled:hover:not(.pad):not([aria-pressed=true]) { color:#242134; background:#fff4dd }
       button:active:enabled,button[aria-pressed=true] { background:#34303c; color:#fff4dd; box-shadow:inset 0 2px 3px #0009 }
       button:focus-visible,select:focus-visible,input:focus-visible { outline:3px solid #085cca; outline-offset:2px }
       input { width:11ch; font:13px var(--mono); padding-inline:3px; text-align:center; background:#fffdf8 }
       .ports input { width:6ch }
       label { font-weight:bold }
-      .credit {font:11px/1.4 var(--mono)}
-      .credit {color:#ffc796; margin-bottom:5px}
+      .credit {font:11px/1.4 var(--mono); color:#ffc796; margin-bottom:5px}
       [role=status]:not(:empty) {margin-bottom:6px}
       .deck { display:grid; grid-template-columns:minmax(260px,2fr) minmax(350px,3fr); gap:12px }
       section { min-width:0 }
       .bank { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); padding:6px; gap:5px; background:#494652; border:1px solid #211d27; border-radius:6px; box-shadow:inset 0 2px 5px #000b }
-      .pad { display:grid; grid-template-columns:minmax(0,1fr) auto; text-align:left; gap:2px 0; align-content:space-between; padding:7px 5px; min-height:66px; font:11px var(--mono); color:#ede8dd; background:linear-gradient(#54505c,#3b3944); border:1px solid #211d27; border-radius:5px; box-shadow:inset 0 1px #ffffff58,0 2px 1px #14131b }
+      button.pad { display:grid; grid-template-columns:minmax(0,1fr) auto; text-align:left; gap:2px 0; align-content:space-between; padding:7px 5px; min-height:66px; font:11px var(--mono); color:#ede8dd; background:linear-gradient(#54505c,#3b3944); border:1px solid #211d27; border-radius:5px; box-shadow:inset 0 1px #ffffff58,0 2px 1px #14131b }
       .pad b { font-size:16px }
       .pad small { font-size:11px; text-align:right }
       .pad span { grid-column:1/-1; min-width:0; overflow-wrap:anywhere; font:600 11px/1.13 Arial,sans-serif }

@@ -168,48 +168,152 @@ async function checkInstrument(page) {
 // Synthetic sources exercise the installed library API without a pack, path or
 // network. Distinguish same-size decoys, duplicate files and missing siblings.
 async function linkedBanks(page) {
-  const report=await page.evaluate(async bytes=>{
-    const {project:{sampler},sequence}=window.waterfallMusic
-    const data=Uint8Array.from(bytes)
-    const other=data.slice()
-    other[365]^=17
-    const hash=async b=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b)),n=>n.toString(16).padStart(2,'0')).join('')
-    const first={role:'Kick',pack:'Impulse',credit:'Test',bytes:data.length,sha256:await hash(data),root:36,cents:0}
-    const second={...first,sha256:await hash(other),role:'Hit',root:69,cents:-20}
-    const library=new sampler.library.constructor([{id:'duo',name:'Duo',sounds:[first,second]}])
-    const bank=new sampler.constructor(library)
-    const input=new File([data],'local-private.wav')
-    const leftover=new Blob([other])
-    let events=0
-    bank.addEventListener('change',()=>events++)
-    const loaded=await library.link([input,new Blob([data]),new Blob([new Uint8Array(data.length)])])
-    bank.route({channel:11,baseNote:30,keyPad:4})
-    const original=JSON.stringify(bank.describe())
-    let failed=false
-    try { bank.loadBank('duo') } catch(e) { failed=e instanceof RangeError }
-    if(!failed||JSON.stringify(bank.describe())!==original||events!==1)throw Error('Partial bank displaced prior pads')
-    bank.loadSound(4,'duo',1)
-    const one=JSON.stringify(bank.describe())
-    const linked=await library.link([leftover])
-    library.sample('duo',1).buffer.getChannelData(0).fill(0)
+  const report = await page.evaluate(async bytes => {
+    const {
+      project: { sampler },
+      sequence,
+    } = window.waterfallMusic
+    const data = Uint8Array.from(bytes)
+    const other = data.slice()
+    other[365] ^= 17
+    const hash = async b =>
+      Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', b)), n =>
+        n.toString(16).padStart(2, '0'),
+      ).join('')
+    const first = {
+      role: 'Kick',
+      pack: 'Impulse',
+      credit: 'Test',
+      bytes: data.length,
+      sha256: await hash(data),
+      root: 36,
+      cents: 0,
+    }
+    const second = { ...first, sha256: await hash(other), role: 'Hit', root: 69, cents: -20 }
+    const library = new sampler.library.constructor([{ id: 'duo', name: 'Duo', sounds: [first, second] }])
+    const bank = new sampler.constructor(library)
+    const input = new File([data], 'local-private.wav')
+    const leftover = new Blob([other])
+    let events = 0
+    bank.addEventListener('change', () => events++)
+    const loaded = await library.link([input, new Blob([data]), new Blob([new Uint8Array(data.length)])])
+    bank.route({ channel: 11, baseNote: 30, keyPad: 4 })
+    const original = JSON.stringify(bank.describe())
+    let failed = false
+    try {
+      bank.loadBank('duo')
+    } catch (e) {
+      failed = e instanceof RangeError
+    }
+    if (!failed || JSON.stringify(bank.describe()) !== original || events !== 1)
+      throw Error('Partial bank displaced prior pads')
+    bank.loadSound(4, 'duo', 1)
+    const one = JSON.stringify(bank.describe())
+    const linked = await library.link([leftover])
+    library.sample('duo', 1).buffer.getChannelData(0).fill(0)
     bank.loadBank('duo')
-    if(events!==3||bank.routing.channel!==11||bank.routing.baseNote!==36||bank.routing.keyPad!==0)throw Error('Bank routing or history')
-    if(bank.preview(1).getChannelData(0)[160]<=0)throw Error('A host altered shared audio')
-    if(bank.pad(2).root!==69||bank.pad(2).cents!==-20)throw Error('Tuning not applied')
+    if (events !== 3 || bank.routing.channel !== 11 || bank.routing.baseNote !== 36 || bank.routing.keyPad !== 0)
+      throw Error('Bank routing or history')
+    if (bank.preview(1).getChannelData(0)[160] <= 0) throw Error('A host altered shared audio')
+    if (bank.pad(2).root !== 69 || bank.pad(2).cents !== -20) throw Error('Tuning not applied')
     bank.undo()
-    if(JSON.stringify(bank.describe())!==one)throw Error('Undo should restore one sound and previous mapping')
+    if (JSON.stringify(bank.describe()) !== one) throw Error('Undo should restore one sound and previous mapping')
     bank.redo()
-    bank.edit(2,{level:35})
-    if(bank.origin(2).role!=='Hit')throw Error('Editing erased provenance')
+    bank.edit(2, { level: 35 })
+    if (bank.origin(2).role !== 'Hit') throw Error('Editing erased provenance')
     library.clear()
-    if(!bank.preview(1))throw Error('Unlink must not silence already loaded PCM')
-    if(JSON.stringify([library.describe(),bank.origin(1),bank.describe()]).includes('local-private'))throw Error('Filename leaked')
-    return {loaded,linked,after:library.describe()[0].linked,steps:sequence.describe()}
-  },Array.from(impulseWav()))
-  assert.deepEqual(report.loaded,{added:1,linked:1})
-  assert.deepEqual(report.linked,{added:1,linked:2})
-  assert.equal(report.after,0)
-  assert.deepEqual(report.steps,await page.evaluate(()=>window.waterfallMusic.sequence.describe()))
+    if (!bank.preview(1)) throw Error('Unlink must not silence already loaded PCM')
+    if (JSON.stringify([library.describe(), bank.origin(1), bank.describe()]).includes('local-private'))
+      throw Error('Filename leaked')
+    return { loaded, linked, after: library.describe()[0].linked, steps: sequence.describe() }
+  }, Array.from(impulseWav()))
+  assert.deepEqual(report.loaded, { added: 1, linked: 1 })
+  assert.deepEqual(report.linked, { added: 1, linked: 2 })
+  assert.equal(report.after, 0)
+  assert.deepEqual(report.steps, await page.evaluate(() => window.waterfallMusic.sequence.describe()))
+}
+
+// Optional local acceptance run. CI exercises the same public APIs with the
+// impulse fixture above and never downloads, records or redistributes audio.
+async function verifySamplePacks(page, folder) {
+  await page.evaluate(() => window.waterfallMusic.desktop.open('sampler'))
+  const host = page.locator('midi-sampler')
+  const [picker] = await Promise.all([
+    page.waitForEvent('filechooser'),
+    host.getByRole('button', { name: 'Link folder' }).click(),
+  ])
+  await picker.setFiles(folder, { timeout: 120000 })
+  await host
+    .locator('sample-shelf')
+    .getByRole('status')
+    .filter({ hasText: /ready|matches|Could not/ })
+    .waitFor({ timeout: 90000 })
+  const banks = await page.evaluate(() => window.waterfallMusic.project.sampler.library.describe())
+  assert.equal(
+    banks.reduce((n, b) => n + b.linked, 0),
+    80,
+    'Use all 19 packs with the original WAVs',
+  )
+  await host.getByRole('button', { name: 'Load bank', exact: true }).click()
+  assert.equal(await host.getByRole('button', { name: 'Preview', exact: true }).count(), 1)
+  const counts = await page.evaluate(async () => {
+    const { project, script, automation, sequence, encode } = window.waterfallMusic
+    const s = project.sampler
+    const check = (ok, m) => {
+      if (!ok) throw Error(m)
+    }
+    const run = (name, args = {}) => automation.waterfallScript.call(name, args)
+    const banks = await run('sample_banks')
+    const peak = data => data.reduce((n, x) => Math.max(n, Math.abs(x)), 0)
+    let count = 0,
+      minimum = 2
+    sequence.clock(120, 16)
+    for (const row of banks) {
+      const { id: bank, total } = row
+      script.run('load_bank({bank:"' + bank + '"})')
+      check(s.origin(1)?.bank === bank, 'Wrong bank loaded')
+      check(s.describe().pads.filter(Boolean).length === total, 'Count')
+      script.run('bank_sounds({bank:"' + bank + '"})')
+      const items = await run('bank_sounds', { bank })
+      for (const item of items) {
+        const pad = item.slot
+        check(s.origin(pad).role === item.role, 'Missing role')
+        sequence.setStep(10, 1, { note: 35 + pad, velocity: 127, gate: 100 })
+        const buffer = s.render(sequence)
+        const volume = Math.max(peak(buffer.getChannelData(0)), peak(buffer.getChannelData(1)))
+        check(volume > 0.0001, 'Silent ' + bank + ' ' + pad)
+        minimum = Math.min(volume, minimum)
+        check(s.preview(pad).duration > 0, 'No preview')
+        ++count
+      }
+    }
+    await run('load_bank', { bank: 'dust-circuit' })
+    const before = JSON.stringify(s.describe())
+    script.run('load_sound({bank:"bass",slot:1,pad:16})')
+    check((await run('pad_source', { pad: 16 })).preset.bank === 'bass', 'Wrong swap')
+    s.undo()
+    check(before === JSON.stringify(s.describe()), 'Undo mismatch')
+    sequence.setStep(10, 1, { note: 41, velocity: 127 })
+    check(peak(s.render(sequence).getChannelData(0).subarray(6000)) > 0.0001, 'Open hat must ring past step two')
+    sequence.setStep(10, 2, { note: 40, velocity: 127 })
+    const closed = s.render(sequence).getChannelData(0)
+    sequence.setStep(10, 1, { velocity: 0 })
+    const justHat = s.render(sequence).getChannelData(0)
+    check(
+      closed.slice(6000).every((x, i) => x === justHat[i + 6000]),
+      'Hats not choking',
+    )
+    sequence.setStep(10, 1, { note: 36, velocity: 127 })
+    const { blob } = await encode()
+    const mix = peak(new Int16Array(await blob.arrayBuffer(), 44))
+    check(mix > 0, 'No bank in export')
+    project.tune({ audioMixGrainsMute: 1 })
+    const out = await encode()
+    check(peak(new Int16Array(await out.blob.arrayBuffer(), 44)) === 0, 'Grains not muted')
+    return { count, minimum, mix }
+  })
+  assert.equal(counts.count, 80)
+  console.log('Passed local sample bank render, preview, choke, Grains and WAV checks', counts)
 }
 
 export async function samplerChecks(page) {
@@ -353,5 +457,9 @@ export async function samplerChecks(page) {
   assert.ok(mix.live > 0, 'Expected a sampler impulse in WAV export')
   assert.equal(mix.muted, 0, 'Sampler bypassed the Grains mute')
   await page.reload()
+  if(process.env.WATERFALLMUSIC_LEGOWELT) {
+    await verifySamplePacks(page,process.env.WATERFALLMUSIC_LEGOWELT)
+    await page.reload()
+  }
   console.log('Passed public sampler, import, trim, pad mapping, MIDI gates, resampling, PCM and undo checks')
 }

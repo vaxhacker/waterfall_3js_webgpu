@@ -73,6 +73,12 @@ pad_source({ pad: 16 });
 step(10, 1, { note: 36, velocity: 104, gate: 80 });
 ```
 
+To test the real banks locally, set `WATERFALLMUSIC_LEGOWELT` to the absolute
+path of the unpacked packs when running `npm run test:sdk:studio -- --browser`.
+This optional test needs all 80 WAVs. It opens the folder picker, renders
+each slot, checks the hats and prints a WAV with Grains active and muted.
+The normal test suite uses generated impulses.
+
 ## Shape a track with MIDI Effects
 
 Choose the source track in MIDI Effects. After transpose and velocity scaling, its rack can filter a note range, bend the velocity response, adjust note length or shift timing in milliseconds. Bypass leaves the settings in place. The rack runs before tracks join a MIDI channel, so a shared destination can receive different articulations. MIDI Monitor, both note receivers, gate inputs and WAV export read that same event stream.
