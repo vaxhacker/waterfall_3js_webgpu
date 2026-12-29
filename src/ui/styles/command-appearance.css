@@ -38,7 +38,7 @@ label { flex: 1; min-width: 17ch; }
 input { width: 0; flex: 1; min-height: 28px; accent-color: var(--accent); cursor: pointer; }
 output { min-width: 4ch; text-align: end; }
 button:hover { text-decoration: underline; }
-button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+button:focus-visible, input:focus-visible { background: color-mix(in srgb, var(--accent) 28%, transparent); }
 .reduced { display: none; }
 @media (prefers-reduced-transparency: reduce), (forced-colors: active) {
   label { display: none; }

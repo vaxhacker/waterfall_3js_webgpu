@@ -88,7 +88,7 @@
   clip-path: inset(var(--empty, 100%) 0 0);
 }
 .meter::after { background: repeating-linear-gradient(to top, transparent 0 3px, #0b1111bb 3px 4px); }
-.gates button:focus-visible { border-color: #fff1c7; }
+.gates button:focus-visible { background: #fff1c7; color: #151919; }
 @media (forced-colors: active) {
   .decal, .meter { forced-color-adjust: none; }
 }

@@ -1,5 +1,5 @@
 import type { Settings } from '@waterfallsim/studio/scene/settings'
-import { photographic } from '@waterfallsim/studio/graphics/opening'
+import { photographic } from '@waterfallsim/studio/graphics/render-quality'
 import { allocateTogether, ResourceGroup } from '@waterfallsim/studio/graphics/resources'
 import type { ShaderSource } from '@waterfallsim/studio/graphics/shader-source'
 

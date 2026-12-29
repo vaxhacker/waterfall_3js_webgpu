@@ -107,7 +107,7 @@ button {
 button:active { box-shadow: none; transform: translateY(2px); }
 button[aria-pressed="true"] { background: var(--pool); color: white; }
 button:hover { filter: brightness(1.09); }
-button:focus-visible { outline: 3px solid #ff6027; outline-offset: 1px; box-shadow: 0 0 0 3px #ff6027; }
+button:focus-visible { background: #ff6027; color: #1c0d04; }
 svg {
   width: 19px;
   height: 19px;

@@ -38,8 +38,16 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [studio-suites, simulation.test, types, offline]
+        suite: [simulation.test, types, offline]
         include:
+          - { suite: studio-suites, shard: '1/8' }
+          - { suite: studio-suites, shard: '2/8' }
+          - { suite: studio-suites, shard: '3/8' }
+          - { suite: studio-suites, shard: '4/8' }
+          - { suite: studio-suites, shard: '5/8' }
+          - { suite: studio-suites, shard: '6/8' }
+          - { suite: studio-suites, shard: '7/8' }
+          - { suite: studio-suites, shard: '8/8' }
           - { suite: world-suites, shard: '1/4' }
           - { suite: world-suites, shard: '2/4' }
           - { suite: world-suites, shard: '3/4' }

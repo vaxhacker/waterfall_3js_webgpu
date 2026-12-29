@@ -8,16 +8,21 @@ import { editMasters } from '@waterfallsim/studio/scene/macros'
 import { copyValues, draftFrame } from '@waterfallsim/studio/scene/frames'
 import { controls, defaults, palette, withLiquid, type Settings, type Parameter } from '@waterfallsim/studio/scene/settings'
 
+function audioOnly(key: string) {
+  return key === 'audioTekherLoop' || Object.hasOwn(audioDefaults, key) || isInsert(key)
+}
+
 /** A paused shot can keep its pixels during a strip or instrument edit.
- * With a route present a drum or grain pattern could be driving the image.
+ * A drum or grain pattern can drive the image through a visual destination.
+ * The factory routes to the Falls mixer only change sound.
  * Only sound controls with an explicit owner can skip the draw. */
 export function isolatedAudioEdit(s: Settings, patch: Partial<Settings>) {
-  if (s.octopus?.mix || s.px24?.on || Object.keys(s.routes).length) return false
+  if (s.octopus?.mix || s.px24?.on || !Object.keys(s.routes).every(audioOnly)) return false
   // A source can change a visual setting. A different strip does not need
   // to redraw a paused scene just because a connection exists elsewhere.
   if (s.octopus?.targets.length && Object.hasOwn(patch, s.octopus.source)) return false
   const keys = Object.keys(patch)
-  return keys.length > 0 && keys.every((key) => Object.hasOwn(audioDefaults, key) || isInsert(key))
+  return keys.length > 0 && keys.every(audioOnly)
 }
 
 /** The scene after one edit, as a view over the scene before it. Its own

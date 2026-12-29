@@ -166,7 +166,9 @@ export const stocks = [
   'LomoChrome Purple',
   'LomoChrome Turquoise',
 ] as const
-export const shapes = ['Sine', 'Triangle', 'Saw', 'Square', 'Hold', 'Smooth random',
+// Keep seeded Wild remixes on their original waveforms as the editor grows.
+export const remixShapes = ['Sine', 'Triangle', 'Saw', 'Square', 'Hold', 'Smooth random'] as const
+export const shapes = [...remixShapes,
   'Brownian', 'Lorenz', 'Logistic map', 'Perlin noise', 'Probability gate', 'Clock pulse'] as const
 export const channels = ['A', 'B', 'C', 'D'] as const
 export type Channel = (typeof channels)[number]

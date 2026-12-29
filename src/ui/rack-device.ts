@@ -31,6 +31,7 @@ export class RackDevice extends LitElement {
   private drag?: {
     pointer: number; from: number; to: number; origin: number; y: number
     pane: Element | undefined; target?: RackDevice | undefined; frame?: number
+    stopKeys: () => void
   }
 
   private shift(to: number) {
@@ -45,7 +46,7 @@ export class RackDevice extends LitElement {
     })
   }
   private begin(e: PointerEvent) {
-    if (!e.isPrimary || e.button !== 0 || this.offset === undefined || (this.length ?? 0) < 2) return
+    if (this.drag || !e.isPrimary || e.button !== 0 || this.offset === undefined || (this.length ?? 0) < 2) return
     const target = e.target as Element
     if (target.closest('button') || (e.pointerType === 'touch' && !target.closest('.grip'))) return
     let pane: Element | undefined = this.parentElement ?? undefined
@@ -53,9 +54,9 @@ export class RackDevice extends LitElement {
       const root = pane.getRootNode()
       pane = pane.assignedSlot ?? pane.parentElement ?? (root instanceof ShadowRoot ? root.host : undefined)
     }
-    this.drag = { pointer: e.pointerId, from: this.offset, to: this.offset, origin: e.clientY, y: e.clientY, pane }
     ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
-    window.addEventListener('keydown', this.escape, true)
+    const stopKeys = inputDispatcher.register('drag', this.escape)
+    this.drag = { pointer: e.pointerId, from: this.offset, to: this.offset, origin: e.clientY, y: e.clientY, pane, stopKeys }
     window.addEventListener('blur', this.cancel)
   }
   private over(e: PointerEvent) {
@@ -105,14 +106,14 @@ export class RackDevice extends LitElement {
   }
   private readonly cancel = () => {
     if (!this.drag) return
-    const { target, frame, pointer } = this.drag
+    const { target, frame, pointer, stopKeys } = this.drag
     delete this.drag
     if (frame) cancelAnimationFrame(frame)
     target?.removeAttribute('data-placement')
     this.removeAttribute('data-dragging')
     const header = this.renderRoot.querySelector('header')
     if (header?.hasPointerCapture(pointer)) header.releasePointerCapture(pointer)
-    window.removeEventListener('keydown', this.escape, true)
+    stopKeys()
     window.removeEventListener('blur', this.cancel)
   }
   private end(e: PointerEvent) {

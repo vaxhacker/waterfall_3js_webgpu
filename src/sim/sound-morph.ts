@@ -667,8 +667,11 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     // either saved scene. Compare exactly the frames render() will use.
     const from = first?.settings ?? p?.from
     const to = second?.settings ?? (p?.kind === 'cut' ? design : p?.to)
+    // During a blend either port can still be feeding its last PAN•FORD
+    // echo to the shared Master after its source level reaches zero.
     const bass = [design, going && from, going && to].some(s => s && s.audioPanFord > 0) ||
-      (p?.kind !== 'cut' && !!this.voices[this.active]?.bass)
+      (p?.kind !== 'cut' && !!this.voices[this.active]?.bass) ||
+      (!!going && !!this.voices[this.other]?.bass)
     // New delayed Masters start on the sum. A live deck can keep its
     // own filters when a second deck will use exactly the same delay.
     const rate = this.ctx.sampleRate

@@ -45,6 +45,8 @@ for (const [part, limit] of Object.entries(parts))
       assert.ok(!files.includes('src/controls/input-dispatcher.ts'), 'Standalone controls loaded the app dispatcher')
     assert.ok(!files.includes('src/sim/settings.ts'), 'settings.ts came along')
     if (part === 'src/first-pipelines.ts') {
+      for (const heavy of ['src/gpu/opening.ts', 'src/sim/machines.ts'])
+        assert.ok(!files.includes(heavy), 'Opening pipelines imported ' + heavy)
       const imports = Object.values(metafile.outputs).flatMap(output => output.imports)
       assert.ok(!imports.some(item => item.path === 'three'), 'Opening pipelines imported Three.js')
     }

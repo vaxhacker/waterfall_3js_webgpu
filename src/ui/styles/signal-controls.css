@@ -34,7 +34,7 @@ button[aria-pressed="true"], button[aria-expanded="true"] {
   border-color: transparent;
 }
 button:disabled { opacity: .5; cursor: default; }
-:focus-visible { box-shadow: 0 0 0 2px #0d171c, 0 0 0 4px var(--mint); }
+:focus-visible { color: #0d171c; background: var(--mint); }
 input[type=number] {
   appearance: textfield;
   text-align: right;

@@ -132,7 +132,7 @@ for (const track of [...channelIds, 'Master'] as const) names[analogKeys(track).
 // Use the same validated exact-value editor that sliders offer on demand.
 const entry = new Set<Port>([
   'terrainSeed', 'citySeed', 'tubeSeed', 'pondSeed', 'patternSeed', 'orbSeed', 'moteSeed', 'toastSeed',
-  'pineSeed', 'palmSeed', 'redwoodSeed', 'glitchSeed', 'rackSeed', 'audioNatureSeed', 'audioTekherSeed',
+  'pineSeed', 'palmSeed', 'redwoodSeed', 'glitchSeed', 'rackSeed', 'audioNatureSeed', 'audioCricketSeed', 'audioTekherSeed',
   'audioSankyokuSeed', 'audioBrinSeed', 'audioSynthSeed', 'audioBreakSeed',
 ])
 

@@ -136,9 +136,7 @@ select {
 button { min-width: 80px; color: var(--brass); }
 button:disabled { color: #a9bcae; border-color: #527061; }
 select:hover, button:enabled:hover, select:focus-visible, button:enabled:focus-visible {
-  color: #fff7dc;
-  background: #173a30;
-  border-color: var(--brass);
+  color: #fff7dc; background: #173a30;
 }
 button[aria-pressed='true'], button[aria-pressed='true']:enabled:hover {
   background: var(--left);
@@ -233,7 +231,7 @@ footer {
   color: var(--brass);
 }
 .dial:focus-within :is(span, b) { color: var(--left); }
-.dial:focus-within .wheel { box-shadow: 0 0 0 2px #fff8c2, 0 0 12px var(--left); }
+.dial:focus-within .wheel { filter: brightness(1.4) drop-shadow(0 0 6px var(--left)); }
 dl {
   flex: 1;
   display: grid;

@@ -6,6 +6,6 @@ button {
   font: inherit; font-weight: 750; min-height: 34px; min-width: 6em;
 }
 button:hover { filter: brightness(1.09); }
-:focus-visible { box-shadow: 0 0 0 3px currentColor; }
+:focus-visible { filter: brightness(1.4); text-decoration: underline; }
 input { flex: 1; min-width: 32px; width: 50%; accent-color: var(--player-key, #fcbd47); cursor: pointer; }
 span { font: bold 1em monospace; white-space: nowrap; }

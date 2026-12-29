@@ -656,9 +656,11 @@ test('smaller worker batches preserve every file, name filter and isolated timin
 test('CPU shards cover the full schedule once including filtered jobs and isolated tests', async () => {
   const entries = ['tests/world-suites.mjs', 'tests/studio-suites.mjs']
   const signature = jobs => jobs.map(job => JSON.stringify(job)).sort()
-  for (const entry of entries) {
-    const full = await cpuPlan([entry], 2)
-    const shards = await Promise.all([1, 2, 3, 4].map(i => cpuPlan([entry], 2, i + '/4')))
+  // Use the exact batch limits and runner counts in the SDK workflow.
+  for (const [entry, count, batch] of [[entries[0], 4, 1], [entries[1], 8, 4]]) {
+    const full = await cpuPlan([entry], 2, undefined, batch)
+    const plans = Array.from({ length: count }, (_, i) => cpuPlan([entry], 2, (i + 1) + '/' + count, batch))
+    const shards = await Promise.all(plans)
     assert.deepEqual(signature(shards.flatMap(plan => plan.together)), signature(full.together))
     assert.deepEqual(shards.flatMap(plan => plan.alone), full.alone)
     assert.ok(shards.every(part => part.together.length > 0))

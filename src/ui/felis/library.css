@@ -17,5 +17,5 @@ strong,span { display:block; padding:1px 3px }
 p,span { font-size:13px; color:var(--sub) }
 p { margin:12px 0 0 }
 output { font:13px ui-monospace,monospace; color:var(--mint) }
-:focus-visible { outline:2px solid #edbb80; outline-offset:2px }
+:focus-visible { color: #25170e; background: #edbb80; }
 @media(max-width:655px){dialog{padding:12px}.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}button,input{font-size:13px;padding-inline:7px}span{font-size:12px}}

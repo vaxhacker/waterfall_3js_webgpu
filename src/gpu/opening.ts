@@ -7,6 +7,8 @@ import { type FallsLook, fallsLook } from '@waterfallsim/studio/scene/real-falls
 import type { Settings } from '@waterfallsim/studio/scene/settings'
 import { stainActive } from '@waterfallsim/studio/scene/water-stain'
 import type { OpeningDetails } from '@waterfallsim/studio/graphics/pipelines'
+import { photographic } from '@waterfallsim/studio/graphics/render-quality'
+export { photographic }
 
 /** Only the first visit to the plain URL predicts the scene. Recheck the
  * actual settings for every view, including a preview, automation or a cut.
@@ -77,8 +79,4 @@ export function sheetLook(s: Settings): FallsLook {
 export function openingSheet(s?: Settings) {
   if (!s) return ''
   return stainActive(s) || boils(s) ? null : sheetLook(s)
-}
-
-export function photographic(s: Settings) {
-  return s.look === 'Photorealistic' || s.look === 'Ultra photorealistic'
 }

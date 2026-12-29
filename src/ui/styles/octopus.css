@@ -108,7 +108,7 @@ h2 {
 }
 .port:where([data-connected]) span { background: #0b252c; }
 .port:disabled { opacity: .72; }
-.port:enabled:is(:hover, :focus-visible) { box-shadow: 0 0 0 2px white; }
+.port:enabled:is(:hover, :focus-visible) { filter: brightness(1.5); }
 .console, .controller { display: grid; gap: 10px; align-content: start; }
 .console {
   grid-template-columns: minmax(0, .94fr) minmax(0, 1.06fr);
@@ -184,9 +184,7 @@ article > .links { padding: 8px 12px 0; }
 .links .disconnect { margin-left: auto; color: #ffb5a2; }
 .arm-signal button { min-height: 29px; }
 button:not(.port):enabled:is(:hover, :focus-visible) {
-  color: #fff;
-  border-color: var(--aqua);
-  background: #255059;
+  color: #fff; background: #255059;
 }
 flow-slider, parameter-picker, sidechain-fields, .restore, .signal { margin-top: 10px; }
 .signal, .arm-signal { color: var(--ui-muted); }

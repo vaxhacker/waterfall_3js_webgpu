@@ -100,12 +100,25 @@ export function musicMacroChecks(m) {
       const board = { id: unit.id, on: true, values: { ...m.starting(unit), ...unit.example } }
       const attached = name => ({ vintageFX: { [id]: { [name]: board } } })
       assert.equal(passes({}), false)
-      assert.equal(effects.length, 20)
+      assert.deepEqual(effects, [
+        'Tape', 'EQ', 'Glue', 'Converter', 'EQ+', 'Reverb', 'BLKH0LE', 'FUMAR0LE', 'AUDIOWARMER',
+        'Gate', 'TURBULENCE', 'Spectrum', 'Trails', 'Peak', 'Dotted', 'Drive', 'ROT0R', 'Wavefolder',
+        'SPACEDUB', 'Comb', 'RIPTIDE', 'MISTBANK', 'UNDERTOW',
+      ])
       for (const name of effects) {
         const patch = m.editRack(s, id, { add: name })
         if (name === 'EQ') patch[port.audioEqAGain] = 2
         assert.equal(passes(patch), true, name)
         const [power, wet] = m.deviceControls(name)
+        if (name === 'EQ+') {
+          assert.equal(power, undefined)
+          assert.equal(wet, undefined)
+          const off = { ...patch, vintageFX: { [id]: { [name]: { ...board, on: false } } } }
+          assert.equal(passes(off), false, 'standalone EQ+ bypass')
+          assert.equal(passes({ ...off, ...attached(name) }), true, 'standalone EQ+ active')
+          continue
+        }
+        assert.ok(power, name)
         const bypass = name === 'Tape' ? `audio${id}HeadBypass` : port[power]
         const fitted = { ...patch, ...attached(name) }
         assert.equal(passes({ ...fitted, [bypass]: 1 }), false, `${name} bypass`)

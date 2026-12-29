@@ -5,7 +5,7 @@ select {
   background: var(--guide-paper, white); color: var(--guide-ink, #142634);
   padding: 5px 9px; font: inherit; font-weight: 750; cursor: pointer;
 }
-select:focus-visible { box-shadow: 0 0 0 3px var(--guide-highlight, currentColor); }
+select:focus-visible { text-decoration: underline; text-underline-offset: 3px; filter: brightness(1.35); }
 b, output { color: var(--guide-highlight, currentColor); }
 small { grid-column: 1 / -1; text-align: right; font-weight: 400; }
 @container (width < 490px) {

@@ -192,7 +192,7 @@ export class VolumePanel extends LitElement {
         <div class="limits" aria-hidden="true"><span>${lowestA}</span><span>${highestA}</span></div>
         <label><input type="number" aria-label="Concert A in Hz" inputmode="decimal" required
           min=${lowestA} max=${highestA} step="0.1" .value=${String(hz)}
-          @change=${this.commitPitch} @blur=${this.commitPitch} @keydown=${this.pitchKey}> Hz</label>
+          @change=${this.commitPitch} @blur=${this.commitPitch} @keydown=${inputDispatcher.focused(this.pitchKey)}> Hz</label>
       </div>
       <span class="state pitch-label">Concert A</span>
       ${show ? html`<div class="stream">

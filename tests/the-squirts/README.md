@@ -2,7 +2,7 @@
 
 What changes if the console comes before the sampler? Which filters leave headroom when you sweep both together? TheSquirts runs production DSP on deterministic stereo probes, records the response after each device and lets you replay a single trial. It stays outside the shipped simulator.
 
-For a quick check, run `node --test tests/hardware.test.mjs`. The test compares each bank twice, first with its individual presets and then with all controls held fixed except the machine or room program. Different results establish that the selector changes the sound. They tell us nothing about how closely it matches a physical unit. See the [hardware notes](../../docs/audio/HARDWARE.md) for the behaviors and sources behind each model.
+For a quick check, run `node --test tests/hardware.test.mjs`. The test compares each bank twice, first with its individual presets and then with all controls held fixed except the machine or room program. Different results establish that the selector changes the sound. They tell us nothing about how closely it matches a physical unit. See the notes on [tape](../../docs/audio/TAPE.md), [compression](../../docs/audio/GLUE.md), [conversion](../../docs/audio/CONVERTER.md) and [rooms](../../docs/audio/VINTAGE-ROOMS.md) for details.
 
 ## Run the release check
 

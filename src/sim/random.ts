@@ -95,6 +95,7 @@ import {
   controls,
   defaults,
   lfoDials,
+  remixShapes,
   palette,
   preset,
   presets,
@@ -110,7 +111,7 @@ const settings = keys(defaults)
 const nested = settings.filter(key => typeof defaults[key] === 'object')
 const dials = keys(controls).filter((key) => !isMacro(key))
 const display = ['size', 'quality', 'model', 'hdr', 'aa', 'ao', 'trace', 'shadows'] as const
-const audio = ['audioTekherLoop' as const, ...keys(audioDefaults), ...keys(insertDefaults), ...keys(scriptureWordsDefaults)]
+const audio = ['audioTekherLoop' as const, 'fallsOff' as const, ...keys(audioDefaults), ...keys(insertDefaults), ...keys(scriptureWordsDefaults)]
 const input = keys(chainDefaults)
 const tips = ['tipDelay', 'tipWidth', 'tipOpacity', 'tipSize'] as const
 const lfo = channels.flatMap((id) =>
@@ -1165,8 +1166,10 @@ export function generateScene(current: Settings, options: Shuffle, choices: Choi
     for (const key of keys(choices))
       if (!isGradeKey(key) && !Object.hasOwn(glassDefaults, key) && !Object.hasOwn(altarDefaults, key) &&
         !unshuffled.has(key))
-        // The cliff and its controls are opt-in.
-        Object.assign(s, { [key]: pick(key === 'mushroom' ? groveKinds : choices[key]!.filter((value) => value !== 'Lake cliff' && value !== 'Basalt gorge')) })
+        // Keep the same number and order of choices for earlier seeds.
+        Object.assign(s, { [key]: pick(key === 'mushroom' ? groveKinds
+          : /^shape[A-D]$/.test(key) ? remixShapes
+          : choices[key]!.filter((value) => value !== 'Lake cliff' && value !== 'Basalt gorge')) })
     for (const key of settings)
       if (
         typeof defaults[key] === 'boolean' && key !== 'resortEnabled' && key !== 'followFocus'

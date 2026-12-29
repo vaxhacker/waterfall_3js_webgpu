@@ -4838,6 +4838,15 @@ test('WaterfallScript and native windows share the editor and scene, with one ed
   assert.equal(bound(host.render('mixer'), '?preview'), false)
 })
 
+function mixerElements(t) {
+  elements(t)
+  // These detached test inputs have no stylesheet and use the default travel.
+  if (!globalThis.getComputedStyle) {
+    globalThis.getComputedStyle = () => ({ touchAction: 'auto', getPropertyValue: () => '' })
+    t.after(() => delete globalThis.getComputedStyle)
+  }
+}
+
 function pressMixer() {
   const currentTarget = Object.assign(new EventTarget(), {
     isConnected: true, ownerDocument: { hidden: false }, getRootNode: () => null,
@@ -4863,7 +4872,7 @@ test('a rotary press from a detached or covered Mixer cannot take a new hold', t
 })
 
 test('a fader of the Mixer stays under the hand while an LFO moves it', t => {
-  elements(t)
+  mixerElements(t)
   const strip = { id: 'Falls' }
   for (const kind of [{ master: true, mode: 'Dry' }, { strip, mode: 'Dry' }, { strip, mode: 'Dry', horizontal: true }, { strip, mode: 'Pan' }]) {
     const fader = Object.assign(new AudioFader(), kind, { value: -20 }), tuned = [], name = JSON.stringify(kind)
@@ -4886,7 +4895,7 @@ test('a fader of the Mixer stays under the hand while an LFO moves it', t => {
 })
 
 test('a tone knob of the Mixer stays under the hand while an LFO moves it', t => {
-  elements(t)
+  mixerElements(t)
   const tone = Object.assign(new StripTone(), { track: 'Falls', low: 0, mid: 0, hz: 1000, high: 0 }), tuned = []
   tone.addEventListener('tune', ({ detail }) => tuned.push(detail))
   const knobs = { Low: 'low', Mid: 'mid', Hz: 'hz', High: 'high' }

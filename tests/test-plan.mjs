@@ -153,10 +153,10 @@ export function distribute(files, processes) {
 
 /** Share one worker budget across npm test. Each process still belongs to
  * one group. Only the timed checks have to wait for every other worker. */
-export async function cpuPlan(entries, processes, shard) {
+export async function cpuPlan(entries, processes, shard, batchSize) {
   if (!entries.length || entries.some(entry => !/^tests\/[-\w./]+\.mjs$/.test(entry)) || new Set(entries).size !== entries.length)
     throw Error('Specify each CPU test entry once')
-  const plans = await Promise.all(entries.map(entry => testPlan(entry, processes)))
+  const plans = await Promise.all(entries.map(entry => testPlan(entry, processes, batchSize)))
   const owners = new Set()
   for (const { together, alone } of plans) {
     // A name filter can split one file across several jobs within its group.

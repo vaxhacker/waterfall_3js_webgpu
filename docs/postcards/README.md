@@ -192,11 +192,11 @@ Find the Moon, then move out far enough to see the rest of the clockwork.
 
 Two portals. One is carved in rock. The other remembers the dial-up password.
 
-| **K0LORS** | **WaterfallLISP** |
+| **K0LORS** | **WaterfallScript** |
 | --- | --- |
-| [![K0LORS with a rainbow curve and separate color controls](color.webp)](color.webp) | [![WaterfallLISP with a blue command window and an ASCII waterfall](lisp.webp)](lisp.webp) |
+| [![K0LORS with a rainbow curve and separate color controls](color.webp)](color.webp) | [![The WaterfallScript terminal](../reviews/waterfallscript/hero.jpg)](../reviews/waterfallscript/hero.jpg) |
 
-Move a color control, then build a [WaterfallLISP panel](../LISP.md) to call up a change of your own.
+Move a color control, then open [WaterfallScript](../WATERFALLSCRIPT.md) and type `flow()` to add a live slider to the terminal.
 
 ### How we took the pictures
 

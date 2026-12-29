@@ -232,6 +232,7 @@ export function identify(
     62: 'Buttered toast',
     116: 'Roof worker',
     118: 'Deer',
+    124: 'Horse',
     119: 'Christmas decoration',
   }
   const label = prop[id] ?? (id >= 52 ? balls[id - 52] : undefined)
@@ -239,6 +240,7 @@ export function identify(
   if (id === 61 || id === 62)
     return { label, detail: `${s.toastFlap.toFixed(2)} Hz · ${Math.round(s.toastHeat * 100)}% brown` }
   if (id === 116) return { label, detail: 'Power station' }
+  if (id === 124) return { label, detail: 'Hey Dude!' }
   if (id === 119) return { label, detail: s.xmasTheme }
   if (id === 118) return { label, detail: `${s.deerKind} · ${s.deer} on the bank` }
   if (id === 43)

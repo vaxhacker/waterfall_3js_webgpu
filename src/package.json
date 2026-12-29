@@ -734,6 +734,7 @@
     "./scene/lofi-keys": "./sim/lofi-keys.ts",
     "./scene/long-clock": "./sim/long-clock.ts",
     "./scene/lost-property-tour": "./sim/lost-property-tour.ts",
+    "./scene/machine-presence": "./sim/machine-presence.ts",
     "./scene/machine-tour": "./sim/machine-tour.ts",
     "./scene/machines": "./sim/machines.ts",
     "./scene/macro-backing": "./sim/macro-backing.ts",

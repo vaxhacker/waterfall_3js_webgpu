@@ -30,9 +30,9 @@ button[data-illustrated] svg:first-child {
 }
 button[data-illustrated] svg:last-child { width: 7px; }
 button[data-illustrated]:is(:hover, :focus-visible, [aria-expanded=true]) {
-  border-color: var(--dial-mark);
+  color: var(--dial-mark);
 }
-button:focus-visible { outline: 2px solid var(--dial-mark); outline-offset: 1px; }
+button:focus-visible { filter: brightness(1.3); }
 #picker[data-illustrated] {
   inline-size: min(214px, 100dvw - 12px);
   background: linear-gradient(115deg, #263439, #10191c);

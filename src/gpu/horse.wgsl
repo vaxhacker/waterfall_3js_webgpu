@@ -30,5 +30,5 @@ fn horseFS(v: HorseVertex) -> ZonePixel {
   deerSunny(v.p);
   let light = deerLight(v.p, n, view, v.coat, .58, open, .15, vec3f(0.));
   let color = light + .42 * deerShine(n, view, .58, .035, open);
-  return gradeSample(vec4f(atmospheric(v.p, color), 118.), Z_PROPS, v.p.y, 0., 0., v.pos.xy);
+  return gradeSample(vec4f(atmospheric(v.p, color), 124.), Z_PROPS, v.p.y, 0., 0., v.pos.xy);
 }

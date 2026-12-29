@@ -1,5 +1,7 @@
 import { defineDials } from '@waterfallsim/sdk/parameters/dials'
+import { machinePresent } from '@waterfallsim/studio/scene/machine-presence'
 import type { Settings } from '@waterfallsim/studio/scene/settings'
+export { machineExcavated, machinePresent } from '@waterfallsim/studio/scene/machine-presence'
 
 export const machines = defineDials({
   machineWidth: [
@@ -316,27 +318,6 @@ export const machineTerrain = [
   'machineBreach',
   'machineCranes',
 ] as const satisfies readonly (keyof typeof machines.defaults)[]
-
-export function machinePresent(s: Settings) {
-  return (
-    s.machineHoist > 0 ||
-    s.machinePylons > 0 ||
-    s.machineHull > 0 ||
-    Math.max(
-      s.machineRibs,
-      s.machineArms,
-      s.machineBays,
-      s.machineCrew,
-      s.machineLab,
-      s.machineCables,
-      s.machineWeld,
-      s.machineCranes,
-    ) >= 0.5
-  )
-}
-export function machineExcavated(s: Settings) {
-  return s.machineCut > 0 && machinePresent(s)
-}
 
 // Distance from the water axis. The longest reach must also be possible
 // at maximum lift, with enough room for two opposing grippers to close.

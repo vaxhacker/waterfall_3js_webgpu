@@ -892,9 +892,9 @@ const settings = bench(async (page) => {
     }
     hints.inspect(explorer.shadowRoot)
     await read('~scene')
-    for (const place of ['Fluid', 'World', 'Motion', 'Input', 'Mixer', 'Render']) {
-      // The controls between the folders come first.
-      const titles = window.model.folderPieces.get(place).filter((piece) => piece.place === place && piece.folder)
+    // Input and Mixer have dedicated passes below. Visit every registered scene folder.
+    for (const [place, pieces] of window.model.folderPieces) {
+      const titles = pieces.filter((piece) => piece.place === place && piece.folder)
       for (const id of [place, ...titles.map(({ folder }) => `${place} › ${folder}`)]) {
         // Discover the cooling controls in panel order before trying a
         // pressure that hides them and leaves the boiling controls visible.

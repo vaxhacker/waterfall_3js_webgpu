@@ -93,7 +93,7 @@
   mask: radial-gradient(closest-side,transparent 87%,black 88%),conic-gradient(from -137deg,black 0 274deg,transparent 274deg);
   mask-composite: intersect;
 }
-.reference .rotor:has(:focus-visible) { outline: 2px solid var(--aqua); outline-offset: 3px; }
+.reference .rotor:has(:focus-visible) { filter: brightness(1.4); }
 .reference .rotor::after {
   content: '';
   position: absolute;
@@ -121,5 +121,5 @@
   border: 1px solid transparent;
   border-radius: 3px;
 }
-.reference input[type=number]:is(:hover,:focus) { border-color: currentColor; }
+.reference input[type=number]:is(:hover,:focus) { background-color: color-mix(in srgb, var(--aqua) 20%, transparent); }
 .reference input::-webkit-inner-spin-button { appearance: none; }

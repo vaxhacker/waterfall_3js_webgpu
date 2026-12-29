@@ -39,5 +39,5 @@ i {
 .directions button span { grid-template-columns: auto; gap: 4px; }
 .directions button i { height: 4px; }
 .directions button:hover { border-color: currentColor; }
-.directions button:focus-visible { outline: 2px solid currentColor; }
+.directions button:focus-visible { filter: brightness(1.6); }
 .directions button:active { background: #375d56; }

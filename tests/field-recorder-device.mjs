@@ -205,7 +205,7 @@ async function checkQuickSetups(page, host, desk) {
   await press('Original')
   await press('Restore')
   assert.deepEqual(await host.evaluate(el => el.settings), before)
-  assert.equal(await button('Select mic 2, Studio valve').getAttribute('aria-pressed'), 'true')
+  assert.equal(await button('Remove mic 2, Studio valve').getAttribute('aria-pressed'), 'true')
   await patch({ audioField: 4 })
   await press('Bank echo')
   await press('Keep')

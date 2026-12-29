@@ -7,7 +7,7 @@
  * lower pool and z toward the viewer. Water and rock read the same lines, so
  * the water lies on the stone. What stands on this land is in gorge-places.ts.
  */
-import { machineExcavated } from '@waterfallsim/studio/scene/machines'
+import { machineExcavated } from '@waterfallsim/studio/scene/machine-presence'
 import { rockNoise } from '@waterfallsim/studio/scene/rock-profile'
 import type { Settings } from '@waterfallsim/studio/scene/settings'
 
