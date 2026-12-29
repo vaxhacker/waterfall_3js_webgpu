@@ -100,7 +100,7 @@ export class WaterfallScriptListener extends LitElement {
   private get app(): AppView {
     const { noHdr, history, moving } = this
     const instances = new Map([...this.feed.panels].map(([id, p]) => [id, p.view.panel.title]))
-    return { instances, bindings: this.hostApp?.bindings?.read, clock: this.hostApp?.clock(), tours: this.hostApp?.tours, noHdr, history, moving, openApps: this.readOpenApps?.() ?? new Set(), events: eventLog.events }
+    return { instances, automation: this.hostApp?.automation, bindings: this.hostApp?.bindings?.read, clock: this.hostApp?.clock(), tours: this.hostApp?.tours, noHdr, history, moving, openApps: this.readOpenApps?.() ?? new Set(), events: eventLog.events }
   }
   private get prompt() {
     return this.renderRoot.querySelector<CommandPrompt>('command-prompt')
@@ -193,6 +193,11 @@ export class WaterfallScriptListener extends LitElement {
     if (!action && (answer.errorOffset !== undefined || answer.lines.some(line => line.wrong)))
       void this.prompt?.put(input, answer.errorOffset ?? input.length)
     this.carryOut(answer)
+    if (answer.pending) {
+      await answer.pending
+      if (!this.isConnected || active !== this.terminals.selected) return
+      this.revision++
+    }
     await this.updateComplete
     await this.renderRoot.querySelector<LitElement>('command-log')?.updateComplete
     if (!this.isConnected || active !== this.terminals.selected) return
@@ -253,6 +258,7 @@ export class WaterfallScriptListener extends LitElement {
   protected override render() {
     const { terminals } = this
     const active = terminals.selected
+    const connected = !!this.hostApp?.automation
     const text = this.preview ? '' : active.draft
     const screen = html`<div class="screen" @click=${this.aim} @keydown=${inputDispatcher.focused(this.typeOn)}>
       <ascii-picture .art=${waterfall} ?still=${this.preview}></ascii-picture>
@@ -264,18 +270,19 @@ export class WaterfallScriptListener extends LitElement {
       </div>
       ${this.preview || this.state.dismissed || active.entries.length || active.typed.length || text ? nothing : html`
         <div class="starter">
-          <button type="button" @click=${() => this.fill(examples.column!)}>Try a flow slider and Surge button</button>
+          <button type="button" @click=${() => this.fill(connected ? 'help("simulator")' : examples.column!)}
+            >${connected ? 'Explore simulator commands' : 'Try a flow slider and Surge button'}</button>
           <button type="button" aria-label="Dismiss example" @click=${() => {
             this.state.dismissed = true
             this.revision++
             this.prompt?.focus()
           }}>×</button>
-          <span>Press Enter to build the panel.</span>
+          <span>${connected ? 'Choose Run to see examples.' : 'Press Enter to build the panel.'}</span>
         </div>`}
       <command-log .entries=${this.preview ? [] : active.entries} .prompt=${prompt} .draw=${this.draw}
         @script-action=${({ detail }: CustomEvent<Action>) => this.enter(detail.code, detail)}
         @pick-line=${(e: CustomEvent<string>) => this.fill(e.detail)}></command-log>
-      <command-prompt .prompt=${prompt} label="WaterfallScript" .value=${text}
+      <command-prompt .prompt=${prompt} label="WaterfallScript" .value=${text} .showRun=${connected}
         .complete=${this.complete} .closers=${closers} .pair=${pairAt}
         .hint=${!text || text.length > inputLimit ? '' : active.language.hint(text, this.settings)}
         .earlier=${this.preview ? [] : active.typed} ?readonly=${this.preview}

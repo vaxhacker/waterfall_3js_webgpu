@@ -1,4 +1,5 @@
 import type { BindingHost } from '@waterfallsim/studio/controls/profiles'
+import type { simulatorCommands } from '@waterfallsim/studio/automation/tools'
 import { Part, ScriptFunction } from '@waterfallsim/studio/scene/waterfall-script'
 import { previousTitles } from '@waterfallsim/studio/scene/config'
 import { sceneCatalog } from '@waterfallsim/studio/scene/scene-search'
@@ -92,6 +93,8 @@ export function scenesCalled(wanted: string) {
 }
 
 export interface StudioHost {
+  /** Present when the terminal is connected to a running simulator. */
+  automation?: ReturnType<typeof simulatorCommands>
   session: import('@waterfallsim/studio/ui/script-terminals').ScriptSession
   bindings: BindingHost
   render: (id: EmbeddedApp) => unknown

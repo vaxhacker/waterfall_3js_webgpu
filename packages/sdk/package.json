@@ -122,6 +122,10 @@
     "./parameters/dials": {
       "types": "./types/parameters/dials.d.ts",
       "import": "./parameters/dials.js"
+    },
+    "./script": {
+      "types": "./types/script.d.ts",
+      "import": "./script.js"
     }
   },
   "peerDependencies": {
