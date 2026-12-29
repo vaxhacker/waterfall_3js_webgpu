@@ -56,7 +56,9 @@ function measure(name, rate) {
     fumarole: { beatStep: 3, beatTime: 0, beatSeconds: .125, audioVentFollow: 1, audioVentLength: 5 },
     limiter: { audioLimiterBypass: 0 },
   }[name] }
-  function render(patch, source = input, morph = false) {
+  const studio = ['Level', 'Attack', 'Link', 'Enhance', 'Masking', 'Transient', 'Order', 'Safe', 'Recovery']
+    .map(field => 'audioLimiter' + field)
+  function render(patch, source = input, morph = false, meter) {
     const s = { ...base, ...patch }
     const dsp = name === 'limiter' ? make(rate) : make(rate, s)
     if (morph) dsp.update({ ...s, audioTowInput: -18, audioTowPre: 25, audioTowTrim: -24 })
@@ -65,6 +67,7 @@ function measure(name, rate) {
       const block = a => a.subarray(i, i + 128)
       dsp.process(name === 'limiter' ? s : i / rate, block(source[0]), block(source[1]), block(out[0]), block(out[1]))
     }
+    if (meter) Object.assign(meter, dsp.meter)
     samples += 2 * out[0].length
     renders++
     const { peak } = levels(out)
@@ -95,6 +98,14 @@ function measure(name, rate) {
       patch.audioRipTrim = key === 'audioRipMakeup' ? -18 : 6
       patch.audioRipCeiling = key === 'audioRipMakeup' ? 0 : -18
     }
+    // Classic has no Studio stage. Exercise it on asymmetric transients,
+    // with enough enhancement for the masking and safety controls to act.
+    if (studio.includes(key)) {
+      Object.assign(patch, { audioLimiterAlgorithm: 3, audioLimiterHold: 1, audioLimiterEnhance: 125 })
+      if (key === 'audioLimiterMasking') patch.audioLimiterSafe = 0
+    }
+    const meterOnly = key === 'audioLimiterInput' || key === 'audioLimiterRecon'
+    if (key === 'audioLimiterRecon') patch.audioLimiterOversample = 2
     // All switch positions and all menu stops, plus both ends and the
     // factory value on continuous controls.
     const points = step === 1 && !unit && max <= 16
@@ -102,12 +113,28 @@ function measure(name, rate) {
       : [...new Set([min, defaults[key], max])].sort((a, b) => a - b)
     let previous
     const measurements = points.map(value => {
-      const out = render({ ...patch, [key]: value }, input, key === 'audioTowGlide')
+      const meter = meterOnly ? {} : undefined
+      const out = render({ ...patch, [key]: value }, input, key === 'audioTowGlide', meter)
       const result = levels(out, previous)
       previous = out
+      if (meterOnly) {
+        assert.equal(result.delta, 0, key + ' changed audio')
+        assert.ok(meter.input > 0 && Number.isFinite(meter.input), key)
+        assert.equal(meter.factor, key === 'audioLimiterRecon' ? 4 : 1)
+        return { value, ...result, input: meter.input, reconstruction: meter.meterFactor }
+      }
       return { value, ...result }
     })
     const first = measurements[0], last = measurements.at(-1)
+    if (key === 'audioLimiterInput') {
+      const change = 20 * Math.log10(first.input / last.input)
+      assert.ok(Math.abs(change - base.audioLimiterGain) < 1e-5, key)
+    }
+    if (key === 'audioLimiterRecon') {
+      assert.deepEqual(measurements.map(row => row.reconstruction), [4, 1, 2, 4, 8])
+      assert.equal(first.input, measurements[3].input) // Follow and explicit 4×
+      assert.ok(last.input > measurements[1].input, 'reconstruction must resolve intersample peaks')
+    }
     if (key === 'audioTowTrim' || key === 'audioRipTrim' || band?.[2] === 'Level') assert.equal(first.peak, 0, key)
     if (band?.[2] === 'Pan') {
       assert.equal(first.ears[1], 0, key)
@@ -120,7 +147,7 @@ function measure(name, rate) {
     if (['audioLimiterRelease', 'audioRipLimiter'].includes(key) ||
       ['Threshold', 'Attack', 'Depth'].includes(band?.[2])) assert.ok(last.rms < first.rms, key)
     assert.ok(advice[key], key)
-    results.push({ key, label, unit, intent: advice[key], patch, measurements })
+    results.push({ key, label, unit, intent: advice[key], patch, meterOnly, measurements })
   }
   // A responsive control can still be wrong. Check the opposite case:
   // when its parent stage is off the control must have NO effect.
@@ -180,6 +207,9 @@ function measure(name, rate) {
     }
   }
   if (name === 'limiter') {
+    for (const key of studio) nullPair({ audioLimiterAlgorithm: 0, audioLimiterEnhance: 125 }, key)
+    for (const key of ['audioLimiterSafe', 'audioLimiterMasking'])
+      nullPair({ audioLimiterAlgorithm: 3, audioLimiterEnhance: 0 }, key)
     for (const k of ['Gain', 'Ceiling', 'Release']) nullPair({ audioLimiterBypass: 1 }, `audioLimiter${k}`)
   }
   if (name === 'undertow' || name === 'riptide') {
@@ -204,7 +234,9 @@ function measure(name, rate) {
   }
   if (name === 'riptide') combine(['audioRipRoute', 'audioRipAMode', 'audioRipBMode', 'audioRipCMode'])
   if (name === 'fumarole') combine(['audioVentRoute', 'audioVentShapeA', 'audioVentShapeB', 'audioVentLength'])
-  const silent = results.filter(r => !r.measurements.some(v => v.delta > 1e-7)).map(r => r.key)
+  const silent = results.filter(r => r.meterOnly
+    ? !r.measurements.some(v => Math.abs(v.input - r.measurements[0].input) > 1e-7)
+    : !r.measurements.some(v => v.delta > 1e-7)).map(r => r.key)
   const summary = { name, rate, dials: results.length, renders, samples, nulls, combinations, silent }
   console.log(JSON.stringify(summary))
   return { ...summary, base, results }
