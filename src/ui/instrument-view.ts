@@ -1,4 +1,3 @@
-import { appTitles } from '@waterfallsim/studio/app/app-titles'
 import { html, unsafeStatic } from 'lit/static-html.js'
 import type { DebrisMark } from '@waterfallsim/studio/scene/debris'
 import type { PropertyDeclarations } from 'lit'
@@ -211,11 +210,11 @@ export class InstrumentView extends AudioPanel {
       : html`<p role="status">Opening ${this.spec.title}…</p>`
     const track=this.spec.bus
     if (!this.standalone || !track) return this.instrument()
+    if (this.spec.console) return html`<div class="console-face">${this.instrument()}</div>`
     const jump = html`<button type="button" class="channel-jump" @click=${() => this.showChannel()}>
       <span>${trackName(track)}</span>
-      <strong>${this.spec.console ? `Open ${appTitles.mixer} ↗` : 'Channel & FX ↓'}</strong>
+      <strong>Channel &amp; FX ↓</strong>
     </button>`
-    if (this.spec.console) return html`<div class="console-face">${jump}${this.instrument()}</div>`
     // Only a framed editor has a title button. Keep unframed tools accessible
     // and keep the instrument mounted when its separate rack is hidden.
     const visible = this.chainOpen || this.parentElement?.localName !== 'studio-window'

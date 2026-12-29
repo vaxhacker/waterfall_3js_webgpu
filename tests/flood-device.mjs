@@ -107,11 +107,13 @@ export async function checkFlood(page) {
 
     // On a phone nothing leaves the face. On a tablet held upright and a phone
     // held sideways the window is half the screen, which is as narrow.
-    for (const [width, height, wide] of [[390, 844, 374], [820, 1180, 408], [844, 390, 420], [960, 540, 478], [1080, 860, 520]]) {
+    for (const [width, height, wide] of [[320, 700, 304], [390, 844, 374], [820, 1180, 408], [844, 390, 420], [960, 540, 478], [1080, 860, 520]]) {
       await page.setViewportSize({ width, height })
       await view.evaluate((el, wide) => { el.style.width = `${wide}px` }, wide)
-      for (const floodBase of [0, 1.4]) {
-        await patch({ floodBase })
+      for (const [floodBase, floodPulse] of [[0, 0], [0, 38], [1.4, 0], [1.4, 100]]) {
+        await patch({ floodBase, floodPulse })
+        const a = await grip('floodBase').boundingBox(), b = await grip('floodPulse').boundingBox()
+        assert.ok(a.y >= b.y + b.height, `stacked grips at ${wide}px`)
         assert.deepEqual(await view.locator('flood-studio').evaluate(el => {
           const root = el.shadowRoot, face = root.querySelector('article').getBoundingClientRect()
           const lines = [...root.querySelector('flood-picture').shadowRoot.querySelectorAll('level-line')].flatMap(line => [...line.shadowRoot.querySelectorAll('.grip, p')])

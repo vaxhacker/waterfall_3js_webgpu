@@ -43,7 +43,14 @@ export async function checkFlight(page) {
     await page.setViewportSize({ width: 1000, height: 860 })
     assert.equal(await input.count(), 16)
     assert.equal(await read('Bank'), 0)
+    const studio = face.locator('.engine')
+    assert.ok(await studio.isHidden())
+    await face.locator('.inspect').click()
+    assert.ok(await studio.isVisible())
+    assert.equal(await read('Bank'), 0, 'inspecting the idle controls must keep Original')
+    await face.locator('.inspect').click()
     await pick.selectOption({ label: 'Low flight' })
+    assert.ok(await studio.isVisible())
     assert.equal(await read('Bank'), 1)
     assert.equal(await read('Valve'), 1)
     assert.equal(await read('Echo'), 50)
@@ -123,6 +130,7 @@ export async function checkFlight(page) {
     await pick.selectOption({ label: 'Clear air' })
     assert.equal(await read('Bank'), 0)
     assert.equal(await read('Valve'), 0)
+    await checkSmallEffects(face)
     const data = await page.evaluate(async () => {
       const { createInsert, localPatch, flightPresets } = window.checkFlight
       const { defaults } = window.model
@@ -167,4 +175,37 @@ export async function checkFlight(page) {
     if (originalSize) await page.setViewportSize(originalSize)
     await page.evaluate(() => { delete window.checkFlight })
   }
+}
+
+// The short inserts share this Lit face. Exercise it again at phone width.
+async function checkSmallEffects(face) {
+  const show = (id, width) => face.evaluate(async (el, [effect, size]) => {
+    el.parentNode.style.width = size + 'px'
+    el.effect = effect
+    el.settings = el.base = { ...el.settings, effectChains: { Falls: [effect] } }
+    await el.updateComplete
+  }, [id, width])
+  await show('Peak', 304)
+  const peak = () => face.evaluate(el =>
+    [el.settings.audioFxFallsPeakCeiling, el.settings.audioFxFallsPeakRelease])
+  const before = await peak()
+  assert.ok(before.every(Number.isFinite))
+  const power = face.getByRole('switch')
+  for (let i = 0; i < 2; i++) {
+    await power.click()
+    assert.deepEqual(await peak(), before)
+    assert.ok(await face.getByText(/final output guard stays on/).isVisible())
+  }
+  await show('Trails', 374)
+  const rows = await face.locator('.knobs flow-slider').evaluateAll(sliders =>
+    sliders.map(el => el.getBoundingClientRect().top))
+  assert.equal(rows[0], rows[1])
+  assert.equal(rows[2], rows[3])
+  assert.ok(rows[2] > rows[1])
+  await show('Spectrum', 374)
+  const bands = face.locator('.bands flow-slider')
+  assert.equal(await bands.count(), 8)
+  assert.equal(await face.locator('.output flow-slider').count(), 3)
+  await bands.nth(6).getByRole('slider').first().focus()
+  assert.ok(await face.locator('.spectrum i:nth-child(7)[data-focus]').isVisible())
 }

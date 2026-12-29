@@ -65,7 +65,9 @@ export class TensionStudio extends InstrumentPanel {
   }
   private disturb(e: MouseEvent) {
     if (!e.detail || (e.target as Element).closest('.release')) return this.glass?.release()
-    const area = (e.currentTarget as HTMLElement).getBoundingClientRect()
+    // Position ripples in the whole tray, including the strip above the touch target.
+    const area = this.glass?.getBoundingClientRect()
+    if (!area) return
     this.glass?.release((e.clientX - area.left) / area.width, (e.clientY - area.top) / area.height)
   }
   private take(event: PointerEvent) {
@@ -126,7 +128,6 @@ export class TensionStudio extends InstrumentPanel {
       <div class="panel">
         <header>
           <h2 aria-label=${appTitles.tension}>${panelTitle}</h2>
-          <button class="mix" data-tip="Edit the inlets in Liquid Love" @click=${() => emit(this, 'open-instrument', 'liquid')}>Liquid Love ↗</button>
         </header>
         <section class="adjust">
           ${this.liveLevel('tension', { ...level, name: mixed ? 'Surface tension · A' : 'Surface tension', idle })}

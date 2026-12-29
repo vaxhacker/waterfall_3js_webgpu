@@ -75,10 +75,17 @@ export async function eqPlusGeometry() {
         panel.fx = { Master: { 'EQ+': { id: u.id, on: true, values: starting(u) } } }
         await panel.updateComplete
         const root = panel.shadowRoot
-        for (const details of root.querySelectorAll('details')) details.open = true
         const rect = el => el.getBoundingClientRect()
         const menus = [...root.querySelectorAll('dial-picker')]
-        if (menus.length !== u.dials.filter(d => d.stops).length || root.querySelector('.control select'))
+        const switches = u.dials.filter(d => d.key === 'color' || d.key === 'pre')
+        for (const d of switches) {
+          const buttons = root.querySelectorAll(`.control.stops[data-key="${d.key}"] button`)
+          if (buttons.length !== d.stops.length || [...buttons].some((button, i) =>
+            button.textContent !== d.titles[i] || button.getAttribute('aria-pressed') !== String(d.stops[i] === d.start)
+            || !rect(button).width || button.scrollWidth > button.clientWidth + 1))
+            throw Error([u.id, width, d.label, 'missing, mislabelled or clipped stop'].join(' '))
+        }
+        if (menus.length + switches.length !== u.dials.filter(d => d.stops).length || root.querySelector('.control select, details'))
           throw Error(`${u.id} missing a pictured control`)
         await Promise.all(menus.map(menu => menu.updateComplete))
         for (const menu of menus) {
@@ -89,7 +96,9 @@ export async function eqPlusGeometry() {
         }
         const boxes = [...root.querySelectorAll('.control i')].map(rect)
         const reads = [...root.querySelectorAll('.control dial-picker, .control .read')].map(rect)
-        const controls = root.querySelectorAll('.control')
+        const controls = root.querySelectorAll('.control:not(.stops)')
+        if (controls.length !== boxes.length || boxes.length !== reads.length)
+          throw Error(`${u.id} missing a knob or readout`)
         for (const [i, readout] of reads.entries()) {
           const marks = controls[i].querySelector('.ends')
           if (!marks) continue
@@ -112,7 +121,7 @@ export async function eqPlusGeometry() {
         }
         const overflow = panel.scrollWidth - panel.clientWidth
         maxOverflow = Math.max(maxOverflow, overflow)
-        if (boxes.length < 9 || overflow > 1 || minGap < 6 || minReadout < 4 || minSwitch < 7)
+        if (boxes.length + switches.length < 9 || overflow > 1 || minGap < 6 || minReadout < 4 || minSwitch < 7)
           throw Error(JSON.stringify({ model: u.id, width, overflow, minGap, minReadout, minSwitch, knobs }))
       }
       measures.push({ width, knobs, minGap, minCenter, minReadout, minSwitch, maxOverflow })

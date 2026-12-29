@@ -201,6 +201,9 @@ studio-tabs { --tab-basis:auto; }
   .brand { font-size:20px; }
   .brand svg { display:none; }
 }
+@container (width < 360px) {
+  studio-tabs { --tab-basis: 30%; gap: 6px; }
+}
 @container (width < 336px) {
   .pulse { grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
   .pulse > :first-child { grid-column:1/-1; }

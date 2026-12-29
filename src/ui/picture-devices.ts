@@ -54,7 +54,7 @@ class VideoDub extends PicturePanel {
       <div class="displays">
         ${this.monitor()}
         <div class="heads">
-          <output>${s.dubMix ? s.dubFreeze >= 0.5 ? 'HOLD' : 'REC' : 'DRY'} · ${s.dubReverse >= 0.5 ? 'REV' : 'FWD'} · ${s.dubSync >= 0.5 ? Math.round(s.tempo) + ' BPM' : 'FREE'}</output>
+          <output>${s.dubMix ? s.dubFreeze >= 0.5 ? 'HOLD' : 'REC' : 'DRY'} · ${s.dubReverse >= 0.5 ? 'REV' : 'FWD'} · ${s.dubSync >= 0.5 ? Math.round(s.tempo) + ' BPM · Tap spacing' : 'Free spacing · ms'}</output>
           ${[s.dubA,s.dubB,s.dubC].map((gain,i) => html`<div class="tap">
             <span>0${i+1}</span><i style=${'--level:' + gain + '%'}></i>
             <span>${Math.min(4, gap*(i+1)).toFixed(2)} s</span></div>`)}
@@ -99,7 +99,8 @@ class LightWriter extends PicturePanel {
     }).join(' ')
     return html`<div class="plot"><svg viewBox="0 0 240 120" preserveAspectRatio="none" aria-label="Ribbon path, front elevation"
       @pointermove=${this.move} @pointerup=${this.end} @pointercancel=${this.end} @lostpointercapture=${this.end}>
-      <path d=${'M'+p[0]!.join(' ')+curve} fill="none" stroke=${'hsl('+s.penHue+' 100% 72%)'} stroke-width="2"/>
+      <path d=${'M'+p[0]!.join(' ')+curve} fill="none" stroke=${'hsl('+s.penHue+' 100% 72%)'} stroke-width="2"
+        stroke-dasharray=${(this.live ?? s).penLight ? 'none' : '5 3'}/>
       ${points.map((n,i) => svg`<g transform=${'translate('+p[i]!.join(' ')+')'} @pointerdown=${(e:PointerEvent) => this.start(e,n)}>
         <circle r="8"/><text y="3" text-anchor="middle">${n}</text></g>`)}
     </svg></div>`
@@ -109,12 +110,15 @@ class LightWriter extends PicturePanel {
     return html`<article class="writer" aria-label="LIGHTWRITER">
       ${this.face('lightwriter', '06  /  SPATIAL LIGHT PLOTTER')}
       <div class="displays">${this.monitor()}${this.pad()}</div>
-      <p>Drag the numbered points across the banks. Use Z for depth. Raise Pen light to draw.</p>
+      <div class="keys">
+        ${this.switch('penLight','Pen',2)}
+        <p>Drag the numbered points across the banks. Use Z for depth. Switch Pen on to draw.</p>
+      </div>
       <div class="banks">
         ${this.section('01 / Stroke', keys.slice(0,4))}${this.section('02 / Motion', keys.slice(4,8))}
         ${points.map(n => this.section('Point 0' + n, [`penX${n}`,`penY${n}`,`penZ${n}`]))}
       </div>
-      <footer>${waterfallMark}<div class="keys">${this.switch('penLight','Pen',2)}${this.switch('penSparks','Sparks',32)}${this.switch('penRate','Rev')}</div></footer>
+      <footer>${waterfallMark}<div class="keys">${this.switch('penSparks','Sparks',32)}${this.switch('penRate','Rev')}</div></footer>
     </article>`
   }
 }

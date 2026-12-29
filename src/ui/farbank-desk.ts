@@ -196,11 +196,13 @@ export class FarbankDesk extends LitElement {
           <button aria-pressed=${tab === this.page} @click=${() => { this.page = tab }}>${tab}</button>`)}</nav>
         <section class="page">
           ${this.page === 'Path' ? html`
-            <div class="mode" data-setting="mistfallDirected" role="group" aria-label="Directed mistfall">
-              <button aria-pressed=${!directed} @click=${() => this.edit({ mistfallDirected: 0 })}>Natural</button>
-              <button aria-pressed=${directed} @click=${() => this.direct({})}>Directed</button>
-            </div>
-            ${this.level?.('mistfallDirected', 'Directed mistfall')}` : nothing}
+            <div class="direction">
+              <div class="mode" data-setting="mistfallDirected" role="group" aria-label="Directed mistfall">
+                <button aria-pressed=${!directed} @click=${() => this.edit({ mistfallDirected: 0 })}>Natural</button>
+                <button aria-pressed=${directed} @click=${() => this.direct({})}>Directed</button>
+              </div>
+              ${this.level?.('mistfallDirected', 'Directed mistfall')}
+            </div>` : nothing}
           ${this.page === 'Path' || this.page === 'Drift' ? this.chart() : nothing}
           ${banks ? html`
             ${this.shores(live)}

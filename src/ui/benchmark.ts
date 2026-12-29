@@ -414,7 +414,7 @@ export class ScorePanel extends LitElement {
       lowFps,
     } = stats.snapshot(performance.now(), sim.paused)
     return html`<div class="metrics">
-        <span title="Submissions in the last second">${sim.paused && !samples.length ? '—' : fps} FPS</span>
+        <span title="Submissions in the last second">${samples.length ? `${fps} FPS` : sim.paused ? '— FPS' : 'Waiting for frames'}</span>
         <span title="Mean interval between submissions">Mean ${milliseconds(frameMs?.mean)}</span>
         <span>1% low · ${lowFps?.toFixed(1) ?? '—'}</span>
       </div>

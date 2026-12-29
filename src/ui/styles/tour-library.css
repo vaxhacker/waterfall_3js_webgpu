@@ -64,3 +64,18 @@ h2 {
 @media (height < 460px) {
   :host { inset-block-start: 6px; }
 }
+/* The filmstrip can preview another tour on hover. The pinned line always
+   names the one that Play will start. */
+.running-order { display: none; }
+@media (height <= 620px), (width <= 810px) {
+  .running-order {
+    display: flex;
+    align-items: baseline;
+    min-width: 0;
+    gap: 6px;
+    white-space: nowrap;
+    font-size: var(--ui-detail);
+  }
+  .running-order b { overflow: hidden; text-overflow: ellipsis; }
+  header button { flex: none; }
+}

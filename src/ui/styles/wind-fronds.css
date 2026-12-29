@@ -1,6 +1,7 @@
 :host {
   display: block;
   min-width: 0;
+  container-type: inline-size;
   /* A frond bends far to the right of its foot in a storm, and the crown of
      a palm beside it reaches in from the left. */
   --room: 0 15% 0 16%;
@@ -34,6 +35,10 @@ svg {
 }
 /* Each name stands under the frond that bends like that. */
 .names span { grid-area: 1 / var(--at); white-space: nowrap; }
+@container (width < 360px) {
+  .names { grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 0 4%; }
+  .names span { grid-area: auto; white-space: normal; text-align: center; }
+}
 [data-now] { color: #fff; font-weight: 650; }
 @media (forced-colors: active) {
   svg { fill: CanvasText; }

@@ -159,7 +159,7 @@ export async function checkBrin(page) {
     assert.equal(await value('audioPadEnter'), 0)
     assert.equal(await value('audioBrin'), 0)
     assert.equal(await device.locator('.status').innerText(), 'Audio off or paused')
-    for (const width of [900, 812, 650, 390, 280, 245]) {
+    for (const width of [900, 812, 650, 390, 320, 280, 245]) {
       const fit = await host.evaluate(async (el, width) => {
         const { palette, updateWindowStyle } = window.model
         const theme = width === 812 ? 'Windows 95' : 'Polar'
@@ -169,6 +169,13 @@ export async function checkBrin(page) {
         return el.scrollWidth <= el.clientWidth + 1
       }, width)
       assert.ok(fit, 'Brïn Éo width ' + width)
+      const clear = await device.locator('.trace-name').evaluateAll(names =>
+        names.length === 3 && names.every(name => {
+          const label = name.getBoundingClientRect()
+          const first = name.parentElement.querySelector('.beat').getBoundingClientRect()
+          return label.right <= first.left && label.left >= name.closest('.cover').getBoundingClientRect().left
+        }))
+      assert.ok(clear, 'Trace names stay clear of the first beat at ' + width)
     }
     await host.evaluate(el => { el.style.width = '900px' })
     const ridge = part => device.locator('#crest-' + part).getAttribute('d')

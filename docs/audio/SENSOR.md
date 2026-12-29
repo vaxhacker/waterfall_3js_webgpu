@@ -45,7 +45,7 @@ With two scenes in the Mixer, Sens0R follows the scene on screen. If you try to 
 | **[Synesthesia](SYNESTHESIA.md)** | Pick an area of the picture and measure its light, color or movement. The same Map button and rows appear here. |
 | **Water pickup** | Adjust the blend of flowing water, impacts and reflections. |
 | **Contacts** | Set which impacts matter and where the pickup listens. |
-| **Open Input ↗** | Open the [Input app](INPUT.md) to test and connect a file, microphone, tab or mixer. Opening it leaves the connections alone. |
+| **Apps → Input** | Test and connect a file, microphone, tab or mixer in the [Input app](INPUT.md). Opening it leaves the connections alone. |
 
 **Level** follows the strength of a reading over time. **Trigger** sends a pulse when the sensor detects an event. Selecting either one changes what the next Map button will use. Already connected dials keep their sources.
 

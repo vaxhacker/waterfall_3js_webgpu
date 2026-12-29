@@ -92,6 +92,9 @@ export async function checkResort(page) {
     for (const name of names) {
       const count = await writes()
       await preset.selectOption(name)
+      assert.equal(await power.getAttribute('aria-checked'), 'true')
+      assert.match(await panel.locator('header small').innerText(), /turns the pool on/)
+      assert.deepEqual(await position(), before, 'each preset keeps the camera in place')
       await preset.selectOption(name)
       assert.equal(await preset.inputValue(), name)
       assert.equal(await writes(), count + 1)

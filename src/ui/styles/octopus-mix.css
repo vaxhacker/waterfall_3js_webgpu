@@ -14,8 +14,6 @@ svg { width: 40px; stroke: var(--mint); color: var(--mint); stroke-width: 1.8; f
 modulation-destination { margin: 0 12px; border-top: var(--edge); }
 parameter-picker { margin: 8px 12px 12px; }
 p { margin: 0; padding: 0 12px 12px; color: var(--sub); }
-footer { justify-content: space-between; }
-footer button { height: 28px; color: var(--mint); background: transparent; }
 .add-example { color: var(--mint); }
 @container (max-width: 500px) {
   .rack { padding: 8px; }
