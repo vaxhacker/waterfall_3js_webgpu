@@ -166,7 +166,7 @@ fn pineFS(v: Pine) -> ZonePixel {
     let color = mix(vec3f(.062, .112, .022), vec3f(.013, .083, .071), v.colorSeed.x);
     base = color * light * mix(vec3f(.57, .66, .71), vec3f(1.86, 1.58, 1.23), t);
     let snow = .48 * noise(v.uv * 3.9 + 37. * own) + .13 * fleck + .24 * n.y + .22 * own - .32 * t;
-    dust = smoothstep(.91, 1.14, snow + .71 * g.fir.w) * min(1., 4. * g.fir.w);
+    dust = smoothstep(.91, 1.14, snow + g.fir.w * (1.08 - .37 * g.fir.w)) * min(1., 4. * g.fir.w);
     base = mix(base, vec3f(.83, .89, .97) * (.23 + .5 * light), dust);
   }
   let soft = select(0., (1. - dust) * .26, own >= 0.);
