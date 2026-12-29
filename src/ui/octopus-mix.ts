@@ -1,4 +1,3 @@
-import { appLinks } from '@waterfallsim/studio/ui/events'
 import { html, LitElement, nothing } from 'lit'
 import { guard } from 'lit/directives/guard.js'
 import { repeat } from 'lit/directives/repeat.js'
@@ -23,7 +22,6 @@ const suggestions: readonly Parameter[] = ['mist', 'spray', 'audioTekherFM', 'au
 /** The scene adapter. Only this layer knows about Octopus assignments,
  * the old input dial, connection priority or the eight-arm limit. */
 export class OctopusMix extends LitElement {
-  private readonly allowAppLinks = appLinks(this)
   static override styles = [shared, styles]
   static override properties = {
     base: { attribute: false }, live: { attribute: false }, device: { attribute: false },
@@ -47,6 +45,13 @@ export class OctopusMix extends LitElement {
     const range = (key: Parameter, low: number, high: number): MacroTarget =>
       ({ key, low, high, home: this.base[key], at: 50, curve: 1, scale: 'Linear' })
     this.save({ octopus: { ...octopus, mix, targets: [range('mist', 60, 20), range('spray', 40, 100)] } })
+  }
+  focusDriver() {
+    const rows = this.renderRoot.querySelectorAll<ModulationDestination>('modulation-destination')
+    Array.from(rows).find(row => row.expanded)?.focusDriver()
+  }
+  focusRouting() {
+    this.renderRoot.querySelector<HTMLButtonElement>('.manual-routing')?.focus()
   }
   async reveal(key: string) {
     await this.updateComplete
@@ -121,10 +126,7 @@ export class OctopusMix extends LitElement {
         <div class="title"><strong>Octopus</strong><small>Modulation mixer</small></div>
         <div class="tools">
           ${allowExample ? html`<button class="add-example" @click=${this.example}>Kick + Rain example</button>` : nothing}
-          ${!count ? html`<button @click=${() => this.dispatchEvent(new Event('manual-routing'))}>Manual routing</button>` : nothing}
-          <button ?disabled=${!count} aria-pressed=${inputs.bypass}
-            @click=${() => this.save({ octopus: { ...this.base.octopus, mix: { ...inputs, bypass: !inputs.bypass } } })}>
-            ${inputs.bypass ? 'Bypassed' : 'Bypass'}</button>
+          ${!count ? html`<button class="manual-routing" @click=${() => this.dispatchEvent(new Event('manual-routing'))}>Manual routing</button>` : nothing}
         </div>
       </header>
       ${!this.mode && inputs.sources.some(({ lane }) => typeof lane === 'number' && lane < 4) ?
@@ -143,8 +145,7 @@ export class OctopusMix extends LitElement {
           'Choose a source first. Each control can move in its own direction.'}</p>` : nothing}
       </section>
       <footer><small>${count ? 'M mutes · S solos · Click a source to replace it' : 'Up to three sources and eight controls'}</small>
-        ${this.allowAppLinks() ? html`<div class="tools"><button @click=${() => this.dispatchEvent(new Event('connect-input'))}>Input ↗</button>
-          <button @click=${() => this.dispatchEvent(new Event('open-sensors'))}>Sens0R ↗</button></div>` : nothing}</footer>
+      </footer>
     </div>`
   }
 }

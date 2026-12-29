@@ -191,7 +191,18 @@ export class FallsAudio {
   }
   /** Schedule external players against this mixer's clock. The mixer owns the context. */
   get context() { return this.studio?.ctx }
+  /** Set the audible interval on the output clock after resume, before the first frame. */
+  playbackWindow(start: number, end?: number) {
+    if (!this.enabled || !this.studio) throw Error('Resume audio before scheduling playback')
+    this.studio.levels.playbackWindow(start, end)
+  }
   input(bus: Bus) { return this.enabled ? this.studio?.input(bus) : undefined }
+  debugState() {
+    return {
+      state: this.state, enabled: this.enabled, timing: this.timing,
+      secondsBehind: this.jog?.secondsBehind, ...this.studio?.debugState(),
+    }
+  }
   get sampleRate() {
     return this.studio?.ctx.sampleRate ?? 48000
   }
@@ -326,6 +337,7 @@ export class FallsAudio {
     this.stopWatching ??= watchPlayback(this.studio)
     if (this.studio.ctx.state === 'running') {
       this.studio.updateScene(design, sceneTime, area, mix, waiting, origin)
+      if (!waiting && !this.studio.changingScene) this.studio.levels.jog.recordScene()
       this.haptics.update(this.studio.ctx, this.studio.hapticSources)
     }
   }

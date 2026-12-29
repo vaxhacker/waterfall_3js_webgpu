@@ -163,7 +163,7 @@ class UndertowDevice extends MeteredInsert<UndertowKey> {
     const label = 'Band ' + id
     const pretty = (hz: number) => hz >= 1000 ? +(hz / 1000).toFixed(2) + 'k' : Math.round(hz)
     return html`<section class="band" aria-label=${label} ?data-off=${hi <= lo}>
-      <h3>${label}<small>${hi <= lo ? 'Off' : pretty(lo) + ' – ' + pretty(hi) + ' Hz'}</small></h3>
+      <h3>${label} · ${this.page}<small>${hi <= lo ? 'Off' : pretty(lo) + ' – ' + pretty(hi) + ' Hz'}</small></h3>
       <div class="keys">
         ${this.latch(`${k}Solo`, { caption: 'Solo' })}
         ${this.latch(`${k}Mute`, { caption: 'Mute' })}
@@ -172,8 +172,8 @@ class UndertowDevice extends MeteredInsert<UndertowKey> {
       <div class="bank-page" ?hidden=${this.page !== 'Drive'}>
         <div class="drive">
           ${this.knob(`${k}Gain`, 'Gain')}
-          <div class="selectors">${this.pictureMenu(`${k}Type`, curves, label + ' type')}
-            ${this.pictureMenu(`${k}Family`, families, label + ' family')}</div>
+          <div class="selectors"><span>Curve</span>${this.pictureMenu(`${k}Type`, curves, label + ' type')}
+            <span>Family</span>${this.pictureMenu(`${k}Family`, families, label + ' family')}</div>
         </div>
         <div class="trio">${this.knob(`${k}Mix`, 'Wet')}${this.knob(`${k}Pan`, 'Pan')}${this.knob(`${k}Level`, 'Level')}</div>
       </div>

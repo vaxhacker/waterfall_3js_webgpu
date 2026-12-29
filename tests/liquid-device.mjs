@@ -291,6 +291,8 @@ export async function checkLiquids(page, browser, code) {
     await host.evaluate(el => { el.settings = { ...el.base, mixBias: -2, liquidMix: 86 } })
     await frame()
     assert.equal(await slider('Final B share').getAttribute('aria-valuetext'), '54.0%')
+    // The preview follows the live bias. The handle retains the saved share.
+    assert.deepEqual(await face.locator('.balance b').allTextContents(), ['A · 39.4 mL', 'B · 60.6 mL'])
     const track = await slider('Final B share').boundingBox()
     const y = track.y + .5 * track.height
     await page.mouse.move(track.x + .3 * track.width, y)
@@ -394,7 +396,19 @@ export async function checkLiquids(page, browser, code) {
     await illustrated(picker, 'maple', 8)
     await verifyDevice('walker', 8)
     await picker.selectOption('Maple ribbon')
-    for (const width of [900, 650, 390, 270]) await sheet('maple', width)
+    for (const width of [900, 650, 390, 270]) {
+      await sheet('maple', width)
+      const centers = await face.locator('.drawing .bank:first-child flow-slider').evaluateAll(sliders =>
+        sliders.map(slider => {
+          const center = part => {
+            const box = slider.shadowRoot.querySelector('[part=' + part + ']').getBoundingClientRect()
+            return box.left + box.width / 2
+          }
+          return center('sockets') - center('knob')
+        }))
+      assert.equal(centers.length, 5)
+      assert.ok(centers.every(offset => Math.abs(offset) <= 1), 'socket centers at ' + width)
+    }
     await sheet('maple', 900)
     await feedback({ temperature: 54, syrupWidth: 7.3, syrupPull: .1, syrupTransmission: 18, syrupCoils: 3.4 })
     const trackRopes = await ropes.boundingBox()
@@ -405,6 +419,7 @@ export async function checkLiquids(page, browser, code) {
     await page.mouse.up()
     assert.ok(Math.abs((await get('syrupWidth')) - 6.5) <= .1)
     assert.equal(await slider('Ropes').inputValue(), String(await get('syrupWidth')))
+    assert.equal(await scope.locator('.reed span').textContent(), (await get('syrupWidth')).toFixed(1))
     assert.equal(await picker.inputValue(), '')
     await picker.selectOption('Maple ribbon')
     await exact('Maple light', 20)

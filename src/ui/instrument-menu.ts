@@ -766,7 +766,7 @@ export class InstrumentMenu extends LitElement {
       <div class="find">
       <label data-no-tips>
         ${icon('search', 18)}
-        <input type="search" role="combobox" aria-label="Find an app" placeholder="Search apps"
+        <input type="search" role="combobox" aria-label="Find an app" placeholder="Search"
           autocomplete="off" spellcheck="false" .value=${this.query}
           aria-autocomplete="list" aria-expanded="true" aria-controls="choices"
           aria-description="Search by name or keyword. Arrow keys preview, Enter opens and Alt+S stars an app." aria-keyshortcuts="Alt+S"

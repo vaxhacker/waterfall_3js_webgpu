@@ -239,7 +239,11 @@ export async function checkGallium(page) {
         const rails = Array.from(el.shadowRoot.querySelectorAll('.rail flow-slider'))
         const bounds = el.getBoundingClientRect()
         const labels = rails.every(rail => rail.shadowRoot.querySelector('label').offsetHeight < 25)
-        return [el.scrollWidth, el.offsetHeight, labels && dials.every(dial => {
+        const rows = side => [...el.shadowRoot.querySelectorAll('.' + side + ' .rail')].map(node => node.getBoundingClientRect())
+        const contact = rows('contact')
+        const aligned = w < 326 || rows('surface').every(({ top, height }, i) =>
+          Math.abs(top - contact[i].top) < 1 && Math.abs(height - contact[i].height) < 1)
+        return [el.scrollWidth, el.offsetHeight, aligned && labels && dials.every(dial => {
           const rect = dial.getBoundingClientRect()
           const elements = [...dial.shadowRoot.querySelectorAll('label, .letters button, precise-value'), dial.querySelector('.pin')]
           return elements.every(node => {

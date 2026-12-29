@@ -89,7 +89,7 @@ export class DesktopWindow extends LitElement {
         <h2>
           ${this.motion.handle(heading, html`<slot name="wordmark">
             ${this.headingIcon()}
-            ${this.id === 'suno' ? html`<suno-mark></suno-mark>` : heading}</slot><small>${this.subtitle}</small>`)}
+            ${this.id === 'suno' ? html`<suno-mark></suno-mark>` : html`<span class="app-name">${heading}</span>`}</slot><small>${this.subtitle}</small>`)}
         </h2>
         ${this.headingActions()}
         ${this.routeView.button(heading)}

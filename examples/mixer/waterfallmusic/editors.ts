@@ -121,7 +121,7 @@ export class MidiSteps extends MusicPanel {
     bindTransportDisplay(this, () => this.mark())
   }
   private readTime = () => this.transport.position
-  private readTick = () => (this.readTime() * this.sequence.tempo) / 15
+  private readTick = () => (this.sequence.patternTime(this.readTime()) * this.sequence.tempo) / 15
   private mark = () => {
     const bar =
       this.renderRoot.querySelector<import('@waterfallsim/studio/ui/step-values').StepValues>('step-values')

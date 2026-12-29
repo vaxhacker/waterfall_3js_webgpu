@@ -242,7 +242,7 @@ const sensorBank = {
     audioHammerStrike: hammerControl, audioMacawStrike: macawControl,
     audioDiveInput: diveControl, audioWaterInput: waterControl,
   },
-  defaults: { audioHammerStrike, audioMacawStrike, audioDiveInput, audioWaterInput },
+  defaults: { audioHammerStrike, audioMacawStrike, audioDiveInput, audioWaterInput, stoppedVoices: null },
 }
 const storedGroups = [
   ...settingGroups.slice(0, afterOctopus),
@@ -276,13 +276,11 @@ function orderedGroups<P extends 'controls' | 'defaults', T extends object, U ex
     if (group === placementSettings) return { ...group[part], ...extra }
     if (group === slabGroup) return { ...group[part], ...pipe }
     if (group === debrisSettings) return { ...group[part], ...studio }
-    // Folder metadata follows the last 1.18 setting. Future groups still append after it.
-    if (part === 'defaults' && group === coastSettings) return { ...group.defaults, stoppedVoices: null }
     if (part === 'defaults' && group === octopusSettings)
       return { ...group.defaults, octopus: emptyOctopus, explorerFolders: emptyFolders }
     return group[part]
   })
-  return Object.assign({}, ...groups) as (P extends 'controls' ? typeof groupControls : typeof groupDefaults & { octopus: Octopus; explorerFolders: Folders; stoppedVoices: null }) & T & typeof pipe & U & (typeof storedVintage)[P] & (typeof stereoizer)[P] & (typeof limiterExtension)[P] & (typeof colony)[P] & (typeof studio123)[P] & (typeof machineBank)[P] & (typeof sensorBank)[P]
+  return Object.assign({}, ...groups) as (P extends 'controls' ? typeof groupControls : typeof groupDefaults & { octopus: Octopus; explorerFolders: Folders }) & T & typeof pipe & U & (typeof storedVintage)[P] & (typeof stereoizer)[P] & (typeof limiterExtension)[P] & (typeof colony)[P] & (typeof studio123)[P] & (typeof machineBank)[P] & (typeof sensorBank)[P]
 }
 // The Sun columns dial belongs with the light controls in the UI. Its saved
 // position follows all 1.16 settings, including every Leaky Pipe insert.

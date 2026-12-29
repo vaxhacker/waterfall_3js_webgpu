@@ -494,6 +494,16 @@ button.pin {
   .plate parameter-routes { flex: 0 1 133px; }
 }
 @container (width < 560px) {
+  /* Pair each mechanism with its own readout before the optional glass. */
+  article { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  /* Follow the same instrument order when tabbing through this grid. */
+  article { reading-flow: grid-rows; }
+  .bench, .rings { display: contents; }
+  lens-optics { margin: 0 8px; }
+  .finder, .barrel[data-ring="focus"], .barrel[data-ring="macroFocus"] { order: 1; }
+  .lens-rack { order: 2; }
+  .banks, .motion-optics { order: 3; }
+  .barrel { margin: 0 8px; }
   header { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); padding-inline: 16px; }
   header::before { left: 4px; }
   header::after { right: 4px; }

@@ -121,6 +121,10 @@ class SunoSky extends LitElement {
         <rect width="360" height="350" fill="url(#vignette)"/>
         <path d="M10 20V10H20M340 10H350V20M350 330V340H340M10 330V340H20" fill="none" stroke="#fff4cd" opacity=".6"/>
       </svg>
+      <div class="halos">
+        <span>${name} halo <b>${halo.toFixed(2)}×</b></span>
+        <span>Ice halo <b>${s.halo.toFixed(2)}×</b></span>
+      </div>
       <figcaption aria-live="off">
         <span>${name} ${degree(altitude)}</span>
         <span>${status}</span>

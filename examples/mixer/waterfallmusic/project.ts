@@ -51,7 +51,7 @@ export class Px24M extends StepSequence {
   }
   private readonly transportGrid = { ...initialPattern(), sync: true }
   sixteenth(seconds: number) {
-    const t = seconds % this.seconds
+    const t = this.patternTime(seconds)
     return (
       Math.floor(position(this.transportGrid, this.tempo, t, (t * this.tempo) / 15, this.readSwing())) %
       this.length
@@ -79,11 +79,14 @@ export class Px24M extends StepSequence {
     this.changed()
   }
   playhead(track: number, time: number) {
-    const seconds = time % this.seconds
+    const seconds = this.patternTime(time)
+    // Reset on the PX panel moves free-running automation only. The MIDI
+    // row always marks the note that was scheduled on the song clock.
+    const pattern = this.patterns[track - 1]!
     return (
       Math.floor(
         position(
-          this.patterns[track - 1]!,
+          pattern.sync ? pattern : { ...pattern, sync: true },
           this.tempo,
           seconds,
           (seconds * this.tempo) / 15,
@@ -103,10 +106,12 @@ export class Px24M extends StepSequence {
     return this.patterns.some((p, i) => p.on && this.enabled(i + 1))
   }
   automate(out: Settings, seconds: number, input: ChainSignal = 0, base: Settings = out) {
+    // Only the transport tick wraps. Free-running PX lanes and LFOs
+    // still use the elapsed time of the longer recording.
+    const tick = (this.patternTime(seconds) * this.tempo) / 15
     // If two tracks address the same dial the higher track wins.
     this.patterns.forEach((p, i) => {
-      if (p.on && this.enabled(i + 1))
-        sequenceFrame(p, base, out, seconds, input, (seconds * this.tempo) / 15, this.tempo)
+      if (p.on && this.enabled(i + 1)) sequenceFrame(p, base, out, seconds, input, tick, this.tempo)
     })
   }
   override describe() {
@@ -235,7 +240,7 @@ export class MusicProject extends EventTarget {
         const { pan } = this.sequence.channel(ch)
         if (messages) {
           const { notes, volume, expression } = decodePart(ch, messages)
-          const phase = seconds % this.sequence.seconds
+          const phase = this.sequence.patternTime(seconds)
           let velocity = 0
           for (const hit of notes)
             if (hit.start <= phase && phase < hit.start + hit.duration)
@@ -288,6 +293,7 @@ export class MusicProject extends EventTarget {
     this.receiver.removeEventListener('change', this.changed)
     this.chain.removeEventListener('status', this.changed)
     this.chain.disconnect()
+    this.sampler.stopAudition()
     this.sampler.library.clear()
     this.clips.stop()
     this.audio.close()

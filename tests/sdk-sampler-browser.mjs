@@ -325,6 +325,23 @@ export async function samplerChecks(page) {
   const open = () => page.evaluate(() => window.waterfallMusic.desktop.open('sampler'))
   const close = () => page.evaluate(() => window.waterfallMusic.desktop.close('sampler'))
   const viewport = page.viewportSize()
+  // A consumer can audition a pad without mounting its panel. Global Stop
+  // must release that output even while a second pad is still opening.
+  const auditions=await page.evaluate(async()=>{
+    const {project:{sampler:bank},transport}=window.waterfallMusic
+    const events=[]
+    const onChange=()=>events.push(bank.auditioning)
+    bank.addEventListener('audition',onChange)
+    bank.loadBuffer(1,new AudioBuffer({numberOfChannels:1,sampleRate:48000,length:96000}))
+    await bank.audition(1)
+    const replacing=bank.audition(1)
+    transport.stop()
+    await replacing
+    bank.removeEventListener('audition',onChange)
+    bank.undo()
+    return events
+  })
+  assert.deepEqual(auditions,[true,false,true,false])
   const original = await state()
   assert.equal(original.channel, 10)
   assert.equal(original.pads.length, 16)

@@ -74,7 +74,7 @@ export class MidiMonitor extends ClockPanel {
   protected paint() {
     const t = this.transport
     const s = t.project.sequence
-    const phase = t.position % s.seconds
+    const phase = s.patternTime(t.position)
     this.renderRoot
       .querySelector('#head')
       ?.setAttribute('transform', 'translate(' + (48 + (720 * phase) / s.seconds) + ' 0)')

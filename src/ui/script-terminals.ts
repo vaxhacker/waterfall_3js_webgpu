@@ -39,6 +39,13 @@ export class ScriptTerminal {
     else if (!action && this.typed.at(-1) !== input) this.typed = [...this.typed, input].slice(-kept)
     const entry = action?.label ? { action: action.label, lines: answer.lines } : { input, lines: answer.lines }
     this.entries = answer.clear || answer.reset ? [] : [...this.entries, entry].slice(-kept)
+    if (answer.pending) void answer.pending.then(reply => {
+      // The user may have cleared this terminal, switched tabs or typed
+      // another line while a probe, a sound request or an article was loading.
+      if (!this.entries.includes(entry)) return
+      const lines = [...entry.lines.slice(0, -1), reply.wrong ? { ...reply, fill: input } : reply]
+      this.entries = this.entries.map(item => item === entry ? { ...item, lines } : item)
+    })
   }
 
   retirePanels() {

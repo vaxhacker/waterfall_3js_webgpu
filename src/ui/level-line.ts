@@ -53,7 +53,7 @@ export class LevelLine extends LitElement {
       ${this.idle ? nothing : html`<div class="grip" aria-hidden="true" @pointerdown=${this.start} @pointermove=${this.move}
         @lostpointercapture=${() => { this.grab = undefined }}>
         <svg viewBox="0 0 20 20"><path d="M10 2v16M6 6l4-4 4 4M6 14l4 4 4-4"/></svg></div>
-      <p>${this.label} <precise-value .param=${this.param} .label=${this.label} .value=${this.settings[this.param]} .text=${this.text}></precise-value>${this.bare ? nothing : ` · ${this.note}`}</p>`}`
+      <p>${this.label} <precise-value .param=${this.param} .label=${this.label} .value=${this.settings[this.param]} .text=${this.text}></precise-value>${this.bare ? nothing : html`<span> · ${this.note}</span>`}</p>`}`
   }
 }
 customElements.define('level-line', LevelLine)

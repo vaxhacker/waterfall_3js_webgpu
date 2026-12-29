@@ -50,17 +50,32 @@ const curve = eqCurve('audio', values, [100, 1000, 5000])
 if (!curve.every(n => Math.abs(n + 4.5) < 1e-6)) throw Error('Unexpected EQ response')
 `
 
+const scriptCheck = `
+import { connectWaterfallScript, type WaterfallScriptHost } from '@waterfallsim/sdk/script'
+const host: WaterfallScriptHost = {
+  waterfallScript: {
+    commands: [],
+    async call(name) { return name },
+    session: () => ({ run: async source => ({ lines: [source] }) }),
+  },
+}
+const api = connectWaterfallScript(host)
+if (await api.call('get_status') !== 'get_status') throw Error('Missing operation')
+if ((await api.session().run('flow()')).lines[0] !== 'flow()') throw Error('Missing session')
+`
+
 async function consume(folder, example, modules) {
   const controls = modules.includes('controls')
+  const script = modules.includes('script')
   await mkdir(folder)
   const archives = [{ archive, manifest }]
   if (example === 'mixer') archives.push(await packExample('mixer'))
   const peers = controls ? ['lit'] : []
   if (example) peers.push('@babel/parser', '@babel/types')
   await install(folder, archives, peers)
-  const file = example ? 'main.ts' : 'eq.ts'
+  const file = example ? 'main.ts' : script ? 'script.ts' : 'eq.ts'
   if (example) await copyFile(join('examples', example, 'main.ts'), join(folder, file))
-  else await writeFile(join(folder, file), eqCheck)
+  else await writeFile(join(folder, file), script ? scriptCheck : eqCheck)
   await checkTypes(folder, file, controls)
   const { metafile, outputFiles } = await build({
     absWorkingDir: folder, entryPoints: [file], write: false, bundle: true,
@@ -99,13 +114,14 @@ async function consume(folder, example, modules) {
     await writeFile(join(output, example + '.html'), html.replace(script, () => `<script type="module">${code}</script>`))
   } else {
     execFileSync(process.execPath, ['--input-type=module'], { cwd: folder, input: outputFiles[0].text })
-    assert.ok((await text(folder, entries[0])).includes('createEqualizer'))
+    assert.ok((await text(folder, entries[0])).includes(script ? 'connectWaterfallScript' : 'createEqualizer'))
   }
   console.log(`Passed clean install, strict types and isolated bundle for ${modules.join(', ')}`)
 }
 
 const work = await mkdtemp(join(tmpdir(), 'waterfallsim-consumer-'))
 try {
+  await consume(join(work, 'script'), null, ['script'])
   await consume(join(work, 'audio'), null, ['audio/eq', 'audio/nodes'])
   await consume(join(work, 'controls'), 'controls', ['controls', 'parameters', 'dom'])
   await consume(join(work, 'notes'), 'notes', ['history', 'dom'])

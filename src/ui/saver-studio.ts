@@ -217,6 +217,7 @@ export class SaverStudio extends InstrumentPanel {
           ${saverFamilies.map(family => html`<option>${family}</option>`)}
         </select>
       </div>
+      <p>Choosing a program replaces all layers and turns power on.</p>
       <div class="list" role="listbox" tabindex="0" aria-label="Screensaver program"
         aria-description=${listHelp} aria-activedescendant=${index >= 0 ? `p${index}` : nothing}
         @keydown=${inputDispatcher.focused(this.key)}>
@@ -226,7 +227,6 @@ export class SaverStudio extends InstrumentPanel {
             @click=${() => this.activate(item)}>${saverIcon(item.layer)}${item.name}</div>
         `)}
       </div>
-      <p>Choosing a program replaces all layers and turns power on.</p>
     </section>`
   }
 

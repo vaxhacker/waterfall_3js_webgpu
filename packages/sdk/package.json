@@ -135,6 +135,10 @@
       "types": "./types/webmcp.d.ts",
       "import": "./webmcp.js"
     },
+    "./script": {
+      "types": "./types/script.d.ts",
+      "import": "./script.js"
+    },
     "./dot-matrix": {
       "types": "./types/dot-matrix.d.ts",
       "import": "./dot-matrix.js"

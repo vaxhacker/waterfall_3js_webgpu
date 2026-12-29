@@ -161,10 +161,10 @@ button[aria-pressed='true'], button[aria-pressed='true']:enabled:hover {
   object-position: 64% 53%;
   transform-origin: 68% 85%;
   transform: scale(1.45);
-  opacity: .44;
+  opacity: .22;
 }
 :host([signal]) .gorge { opacity: .17; }
-:host([signal]) .screen[data-curtains] .gorge { opacity: .52; }
+:host([signal]) .screen[data-curtains] .gorge { opacity: .28; }
 :host([signal]) .state { text-transform: none; }
 .legend {
   height: 30px;

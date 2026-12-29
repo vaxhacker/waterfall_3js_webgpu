@@ -1,7 +1,7 @@
 import type { Bounds, Region } from '@waterfallsim/studio/ui/window-regions'
 
 type Read = (ratio: number) => void
-type Target = { listeners: Set<Read>; ratio?: number }
+type Target = { listeners: Set<Read>; ratio: number | undefined; outside: boolean }
 type Change = (visible: boolean, fraction: number) => void
 
 // The browser has already clipped this rectangle to the viewport and
@@ -20,20 +20,38 @@ function exposed(entry: IntersectionObserverEntry, areas: readonly Bounds[]) {
   return Math.min(1, pixels / (width * height))
 }
 
-// Each exposed region can watch the whole console. In particular, moving
-// a window across a bank of strips should only create one observer per
-// new rectangle, even when an instrument owns several meter controllers.
+// Each stationary edge can watch the whole console. While the outline
+// moves, one viewport observer follows the bank across all its edges.
 function region(rootMargin: string, areas?: readonly Bounds[]) {
   const targets = new Map<Element, Target>()
   const observer = new IntersectionObserver(entries => {
     for (const entry of entries) {
       const target = targets.get(entry.target)
       if (!target) continue
-      target.ratio = !entry.isIntersecting ? 0 : areas ? exposed(entry, areas) : entry.intersectionRatio
+      target.outside = !entry.isIntersecting
+      target.ratio = target.outside ? 0 : areas ? exposed(entry, areas) : entry.intersectionRatio
       for (const read of target.listeners) read(target.ratio)
     }
   }, { rootMargin, threshold: rootMargin === '0px' ? [0, .00001] : [0, .00001, .18, .48] })
-  return { observer, targets }
+  function move(next: readonly Bounds[]) {
+    areas = next
+    // Discard queued samples from the old outline. A pending entry may
+    // be the first sign that a scrolled-out strip has returned.
+    for (const { target } of observer.takeRecords()) {
+      const meter = targets.get(target)
+      if (meter) meter.outside = false
+    }
+    for (const [host, meter] of targets) {
+      // A viewport observer won't report a change in the overlying pane.
+      // Request fresh scroll-clipped geometry only for on-screen targets.
+      // Keep the observer and the bank of listeners for the entire drag.
+      if (meter.outside) continue
+      meter.ratio = undefined
+      observer.unobserve(host)
+      observer.observe(host)
+    }
+  }
+  return { observer, targets, move }
 }
 
 const regions = new Map<string, ReturnType<typeof region>>()
@@ -42,7 +60,7 @@ function listen(view: ReturnType<typeof region>, host: HTMLElement, read: Read, 
   const { observer, targets } = view
   let target = targets.get(host)
   if (!target) {
-    target = { listeners: new Set() }
+    target = { listeners: new Set(), ratio: undefined, outside: false }
     targets.set(host, target)
     observer.observe(host)
   }
@@ -93,12 +111,27 @@ export class MeterRegions {
   private quiet = 0
   private moving: boolean
 
-  constructor(private readonly areas?: readonly Region[], changing = false) {
-    this.moving = changing && !!areas && areas.length > 1
+  constructor(private areas?: readonly Region[], changing = false) {
+    this.moving = changing && !!areas?.length
   }
 
   matches(areas: readonly Region[]) {
-    return this.areas?.length === areas.length && this.areas.every((area, i) => area.margin === areas[i]?.margin)
+    // A viewport resize can preserve every margin but move the actual
+    // right and bottom edges used for the moving intersection.
+    return this.areas?.length === areas.length && this.areas.every((area, i) => {
+      const next = areas[i]
+      return next && area.margin === next.margin && area.right === next.right && area.bottom === next.bottom
+    })
+  }
+
+  /** While moving, keep the same subscriptions even when the number of
+   * exposed edges changes. Resting edge observers have fixed margins. */
+  move(areas: readonly Region[]) {
+    if (!this.moving) return false
+    this.areas = areas
+    this.quiet = 0
+    this.view?.move(areas)
+    return true
   }
 
   watch(host: HTMLElement, change: Change) {
@@ -109,7 +142,7 @@ export class MeterRegions {
     let release = listen(this.view, host, ratio => change(ratio > 0, ratio))
     const follow = () => {
       release()
-      release = watchEdges(host, areas, change)
+      release = watchEdges(host, this.areas ?? areas, change)
     }
     this.pending.add(follow)
     this.frame ??= requestAnimationFrame(this.settle)

@@ -28,7 +28,7 @@ On a phone the console sits below the dial:
 
 **Orbit guide**, or **Sky grid** in the Observatory, lights up the guide lines of the view.
 
-Everything opens in the console and nothing opens over the falls. **Mechanics** moves the chosen body. **Light & sky** holds its surface, its light and the ways to Beamz and SKYYB0X1000. The Sun's disc and halo are in SunO))). In orbit, Mechanics also has your latitude, north, meridian and axial tilt. Go back by the same button, by the picture or with Escape.
+Everything opens in the console and nothing opens over the falls. **Mechanics** moves the chosen body. Choose **Moon surface** for craters, **Surface & air** for a planet’s rings or **Star light** for a companion sun’s corona. For the main Sun, **Mechanics** sets the disc radius. In orbit, Mechanics also has your latitude, north, meridian and axial tilt. Go back by the same button, by the picture or with Escape.
 
 Drag any number, turn its small dial, use the arrow keys, or click to type it. Hold Shift for fine movement, and press Escape during a drag to cancel it. A body in the hand and its number stay under the hand, even while an oscillator or the orbit moves the body. While a value is in use, its sources stand at the foot of the console, as beside any slider: A to D, the sidechain and the pin. Hold a source, or press ↓ on it, to open its amount and range. Azimuth in orbit is mapped by the body's angle on its path. Altitude in orbit has no single setting to map. A mapped value appears beside the authored one. On the dial an arrow key moves a body by 0.1° and Shift by 1°. On the clock an arrow winds ten minutes, Shift an hour and forty, Page Up and Page Down a day, and Home returns to day zero.
 

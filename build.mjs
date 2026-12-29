@@ -1,5 +1,5 @@
 import { studioAudio } from './build/studio-audio.mjs'
-import { isAsset, assetsIn } from './build/assets.mjs'
+import { isAsset, assetsIn, startupScripts } from './build/assets.mjs'
 import { checkConfig } from './build/check-config.mjs'
 import { designerWorker } from './build/designer-worker.mjs'
 import { development, pageWithStyles, publicImports } from './build/host.mjs'
@@ -105,14 +105,13 @@ if (verified) {
   await writeFile(destination + '/' + workerName, workerCode)
   await recordStyles(site.metafile, cover, process.argv.includes('--css-report'))
   const outputs = Object.keys(site.metafile.outputs).map((file) => file.slice(destination.length + 1))
-  const script = outputs.find((file) => file.startsWith('app-') && file.endsWith('.js'))
+  const { script, pipelines } = startupScripts(site.metafile.outputs, destination)
   // Match the source, since field-stage.webp also produces an assets/field- URL.
   const asset = (source) => outputs.find((file) =>
     file.startsWith('assets/') && Object.hasOwn(site.metafile.outputs[`${destination}/${file}`].inputs, source))
   const starter = asset('src/materials/start.webp')
   const geometry = asset('src/materials/field.bin')
-  const pipelines = outputs.find((file) => file.startsWith('first-pipelines-'))
-  if (!script || !pipelines || !starter || !geometry) throw Error('Missing startup assets')
+  if (!starter || !geometry) throw Error('Missing startup assets')
   // Give the shader modules first use of the connection. Keep app-only
   // dependencies in parallel and leave dynamic imports for their callers.
   const imports = (file) => site.metafile.outputs[`${destination}/${file}`].imports

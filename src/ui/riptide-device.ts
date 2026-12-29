@@ -79,6 +79,11 @@ class RiptideDevice extends MeteredInsert<RiptideKey> {
     </section>`
   }
 
+  private outputSwitch(key: 'audioRipLimiter' | 'audioRipMakeup') {
+    const state = this.writtenDials[this.keys[key]] >= .5 ? 1 : 0
+    return this.latch(key, { caption: riptide.controls[key][0] + ' · ' + riptideOptions[key][state] })
+  }
+
   protected override render() {
     const k = this.keys, s = this.settings
     const route = Math.round(s[k.audioRipRoute])
@@ -122,8 +127,8 @@ class RiptideDevice extends MeteredInsert<RiptideKey> {
         this.indexed(k.audioRipValve, 'Valve'), ...this.knobs('audioRipGrid', 'audioRipCathode', 'audioRipSag'))}
       <div class="dials five">
         ${this.knobs('audioRipMix', 'audioRipTrim')}
-        ${this.indexed(k.audioRipLimiter, 'Limiter')}${this.knob('audioRipCeiling')}
-        ${this.indexed(k.audioRipMakeup, 'Makeup')}
+        ${this.knob('audioRipCeiling')}
+        ${this.outputSwitch('audioRipLimiter')}${this.outputSwitch('audioRipMakeup')}
       </div>
     </section>`
   }

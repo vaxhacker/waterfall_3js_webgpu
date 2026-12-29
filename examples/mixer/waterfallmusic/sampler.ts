@@ -179,6 +179,7 @@ export class MidiSampler extends EventTarget {
   }
 
   private changed() {
+    this.stopAudition()
     this.dispatchEvent(new Event('change'))
   }
   undo() {
@@ -295,6 +296,43 @@ export class MidiSampler extends EventTarget {
     )
   }
 
+  private auditionContext?: AudioContext
+  get auditioning() {
+    return !!this.auditionContext
+  }
+  stopAudition() {
+    const context = this.auditionContext
+    if (!context) return
+    delete this.auditionContext
+    if (context.state !== 'closed') void context.close()
+    this.dispatchEvent(new Event('audition'))
+  }
+  /** Play only on explicit request. A late completion from a replaced voice
+   * must never close its successor or publish a stale permission error. */
+  async audition(pad: number) {
+    const audio = this.preview(pad)
+    this.stopAudition()
+    if (!audio) return
+    const context = new AudioContext()
+    this.auditionContext = context
+    try {
+      const voice = context.createBufferSource()
+      voice.buffer = audio
+      voice.connect(context.destination)
+      voice.onended = () => {
+        if (this.auditionContext === context) this.stopAudition()
+      }
+      voice.start()
+      const ready = context.resume()
+      this.dispatchEvent(new Event('audition'))
+      await ready
+    } catch (error) {
+      if (this.auditionContext !== context) return
+      this.stopAudition()
+      throw error
+    }
+  }
+
   private renderPart(
     { notes, volume, expression, pan }: ReturnType<typeof decodePart>,
     seconds: number,
@@ -371,33 +409,12 @@ export class SamplerPanel extends SequencePanel {
   private dragging?: { id: number; edge: keyof Trim; frames: number; trim: Trim }
   private dialing = false
 
-  private preview?: AudioContext
-
-  private stopPreview = () => {
-    const context = this.preview
-    if (!context) return
-    delete this.preview
-    void context.close()
-    this.requestUpdate()
-  }
+  private showAudition = () => this.requestUpdate()
   private auditionPad = async () => {
-    if (this.preview) return this.stopPreview()
-    const audio = this.sampler.preview(this.selected)
-    if (!audio) return
+    if (this.sampler.auditioning) return this.sampler.stopAudition()
     try {
-      const context = new AudioContext()
-      this.preview = context
-      this.requestUpdate()
-      const voice = context.createBufferSource()
-      voice.buffer = audio
-      voice.connect(context.destination)
-      voice.onended = () => {
-        if (this.preview === context) this.stopPreview()
-      }
-      voice.start()
-      await context.resume()
+      await this.sampler.audition(this.selected)
     } catch {
-      this.stopPreview()
       this.message = 'Could not play the preview. Check audio permissions.'
       this.requestUpdate()
     }
@@ -409,7 +426,6 @@ export class SamplerPanel extends SequencePanel {
   }
   private loadSound = (pad: number, bank: string, slot: number) => this.sampler.loadSound(pad, bank, slot)
   private refreshBank = () => {
-    this.stopPreview()
     this.request++
     this.message = ''
     this.cancelTrim()
@@ -418,23 +434,31 @@ export class SamplerPanel extends SequencePanel {
   override connectedCallback() {
     super.connectedCallback()
     this.sampler?.addEventListener('change', this.refreshBank)
+    this.sampler?.addEventListener('audition', this.showAudition)
   }
   protected override willUpdate(changed: PropertyValues<this>) {
     super.willUpdate(changed)
     if (changed.has('sampler')) {
-      changed.get('sampler')?.removeEventListener('change', this.refreshBank)
+      const old = changed.get('sampler')
+      old?.removeEventListener('change', this.refreshBank)
+      old?.removeEventListener('audition', this.showAudition)
+      old?.stopAudition()
+      this.sampler.addEventListener('audition', this.showAudition)
       this.sampler.addEventListener('change', this.refreshBank)
       this.refreshBank()
     }
   }
   override disconnectedCallback() {
     this.sampler?.removeEventListener('change', this.refreshBank)
+    this.sampler?.removeEventListener('audition', this.showAudition)
+    this.sampler?.stopAudition()
     this.endDial()
     this.refreshBank()
     super.disconnectedCallback()
   }
   private select(pad: number) {
     if (this.selected === pad) return
+    this.sampler.stopAudition()
     this.selected = pad
     this.refreshBank()
   }
@@ -637,7 +661,7 @@ export class SamplerPanel extends SequencePanel {
             <input type="file" accept="audio/*" hidden @change=${this.load}>
             <button class="load" @click=${() => this.renderRoot.querySelector<HTMLInputElement>('.tools input')?.click()}>
               ${loaded ? 'Replace audio' : 'Load audio'}</button>
-            <button ?disabled=${!loaded} aria-pressed=${!!this.preview} @click=${this.auditionPad}>${this.preview ? 'Stop preview' : 'Preview'}</button>
+            <button ?disabled=${!loaded} aria-pressed=${this.sampler.auditioning} @click=${this.auditionPad}>${this.sampler.auditioning ? 'Stop preview' : 'Preview'}</button>
             <button ?disabled=${!loaded} @click=${() => bank.clear(pad)}>Clear</button>
           </div>
           ${this.editor()}

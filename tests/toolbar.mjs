@@ -20,6 +20,8 @@ const result = await build({
    import {CascadeLab} from './src/main'
    import {TourPlayer,tours} from './src/sim/tours'
    import {copySettings,defaults,palette} from './src/sim/settings'
+   import {availableEffects} from './src/sim/effect-chains'
+   window.toolbarEffects=availableEffects
    window.copyToolbarSettings=copySettings
    class HeaderFixture extends CascadeLab {
      firstUpdated(){}
@@ -259,6 +261,14 @@ const designHistory = bench(async (fixture, page) => {
   await (await import('./design-history.mjs')).checkDesignHistory(fixture, page)
 })
 
+const debugTrace = bench(async (fixture, page) => {
+  await (await import('./performance-trace.mjs')).checkDebugTrace(fixture, page)
+})
+
+const longChain = bench(async (fixture, page) => {
+  await (await import('./source-history.mjs')).checkLongChain(fixture, page)
+})
+
 const sourceHistory = bench(async (fixture, page) => {
   await (await import('./source-history.mjs')).checkSourceHistory(fixture, page)
 })
@@ -359,7 +369,7 @@ if (process.argv.includes('--release-preflight')) {
     // Listen to each live audio graph in isolation.
     alone: { ...sharing.sound, ...playback },
     sideBySide: {
-      ...(!toolsOnly && { ...appWindows, bindings, owners, desktop, clickMapping, px24Mapping, mixerMapping, handoffs, designHistory, sourceHistory, octopusRestore, octopusDecks, appMenu, appFolders, presetManager, customFolders, appsButton, titleRoom, showNow, hushFit, tinselFit }),
+      ...(!toolsOnly && { ...appWindows, bindings, owners, desktop, clickMapping, px24Mapping, mixerMapping, handoffs, designHistory, sourceHistory, longChain, debugTrace, octopusRestore, octopusDecks, appMenu, appFolders, presetManager, customFolders, appsButton, titleRoom, showNow, hushFit, tinselFit }),
       launch, ...sharing.others, header, windowTitles, pullouts, toolFit, previews,
     },
   })

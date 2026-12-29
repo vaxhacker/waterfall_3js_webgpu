@@ -14,6 +14,12 @@ const springLedge = { frameX: 0.81, frameY: 6.12, frameYaw: 14, framePitch: 15, 
  * one here, so those made before the change open as they were sent. The camera
  * in them stands where it stood, and the new focus and plants do not fit it. */
 export const earlierScenes: Readonly<Record<string, Partial<Settings>>> = {
+  // Preserve edits and tour stops made with the original granular mix.
+  'Bass Fissure': {
+    audioGrains: 39, audioGrainSize: 56, audioDensity: 23, audioReverse: 79, audioResonance: 71,
+    audioEmbers: 54, audioFireRate: 1.45, audioSynthTone: 1320, audioSynthSweep: 91,
+    audioSynthFM: 26, audioSynthPeak: 7.8, audioRing2Level: 75, audioRing3Level: 57,
+  },
   'Sliding Rock': blueRidge,
   'Linville Falls': blueRidge,
   'Rainbow Falls': blueRidge,

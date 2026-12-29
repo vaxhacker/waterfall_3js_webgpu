@@ -130,7 +130,7 @@ device-power {
   .featured strong { font-size: 10px; }
 }
 @container altar (width < 325px) {
-  .featured strong { display: none; }
+  .featured strong { overflow-wrap: anywhere; }
 }
 .desk {
   display: grid;
@@ -374,5 +374,13 @@ altar-study { min-height: 334px; }
 @container altar (width < 520px) {
   .featured { grid-template-columns: repeat(3,minmax(0,1fr)); }
   .featured button { flex-direction: row; }
-  .featured span { width: 40%; height: 36px; }
+  .featured span { width: 36%; height: 42px; }
+}
+/* Both commands end at the same edge of their column. The first restores
+   three dimensions. The second resets the six controls on the active page. */
+.stone:has(.dimensions) { display: flex; flex-direction: column; }
+.stone .dimensions { margin-top: auto; padding-top: 12px; }
+.desk .back { margin: 5px 0; width: 100%; min-height: 36px; }
+@media (pointer: coarse) {
+  .desk .back { min-height: 44px; }
 }

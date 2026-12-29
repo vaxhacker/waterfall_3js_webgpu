@@ -55,6 +55,7 @@ class WavefolderDevice extends InsertDevice<ColorKey> {
           <div class="route" aria-hidden="true"><i></i> IN <b></b> ∿ <b></b> OUT <i></i></div>
         </div>
         ${this.plot()}
+        <small class="key">━ Rest · ┄ Peak contour</small>
       </div>
       <div class="modules">
         ${this.knobs('audioFoldOvertone', 'audioFoldMultiply', 'audioFoldContour', 'audioFoldTrim', 'audioFoldMix')}

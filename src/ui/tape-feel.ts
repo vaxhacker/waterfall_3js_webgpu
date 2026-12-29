@@ -1,6 +1,11 @@
 /** One preference for both wheels on this device. It never travels in a scene. */
-export type TapeFeel = Readonly<{ torque: number; inertia: number; brake: number }>
-export const studioFeel: TapeFeel = { torque: 50, inertia: 24, brake: 65 }
+export type TapeFeel = Readonly<{ torque: number; inertia: number; brake: number; sensitivity: number }>
+export const studioFeel: TapeFeel = { torque: 50, inertia: 24, brake: 65, sensitivity: 50 }
+
+// Equal travel on either side of centre halves or doubles scrub distance.
+export function tapeSensitivity(feel: TapeFeel) {
+  return 2 ** ((feel.sensitivity - 50) / 25)
+}
 
 const key = 'cascade.scrubz.v1'
 let current: TapeFeel | undefined
@@ -12,7 +17,7 @@ export function readFeel(raw: unknown): TapeFeel {
     return typeof value === 'number' && Number.isFinite(value)
       ? Math.max(0, Math.min(100, Math.round(value))) : studioFeel[name]
   }
-  return { torque: dial('torque'), inertia: dial('inertia'), brake: dial('brake') }
+  return { torque: dial('torque'), inertia: dial('inertia'), brake: dial('brake'), sensitivity: dial('sensitivity') }
 }
 
 export function tapeFeel() {
