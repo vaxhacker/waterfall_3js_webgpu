@@ -30,7 +30,8 @@ button {
   font: inherit;
   cursor: pointer;
 }
-button:hover, button:focus-visible { border-color: var(--lit-route); color: var(--lit-route); }
+button:hover { border-color: var(--lit-route); color: var(--lit-route); }
+button:focus-visible { color: var(--lit-route); background: #354d59; }
 header button { margin-left: auto; }
 header svg { fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.6; }
 [hidden] { display: none; }
