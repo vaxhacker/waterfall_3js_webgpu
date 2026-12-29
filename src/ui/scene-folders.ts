@@ -52,7 +52,7 @@ import '@waterfallsim/studio/ui/preset-picker'
 import '@waterfallsim/studio/ui/rock-formation-controls'
 import { iceFrontBank } from '@waterfallsim/studio/ui/ice-front'
 import { gorgeBank } from '@waterfallsim/studio/ui/basalt-gorge'
-import { lakeCliffBank } from '@waterfallsim/studio/ui/lake-cliff'
+import { coastBank, lakeCliffBank } from '@waterfallsim/studio/ui/lake-cliff'
 import '@waterfallsim/studio/ui/pressure'
 import '@waterfallsim/studio/ui/river'
 import '@waterfallsim/studio/ui/skipping'
@@ -149,6 +149,7 @@ export class SceneFolder extends SettingsPanel {
         'region', 'hallBypass', 'hallBays', 'hallCut', 'resortEnabled', 'resortReplace',
         'riverEnabled', 'waterwaySource', 'waterwayEntry',
       ] as const).map(key => p.control(key)) },
+      { title: 'Beach & ocean', body: (p) => p.bank(coastBank) },
       { title: 'Moonfall', body: (p) => p.bank(veilBank) },
       { title: 'Checkerball & floor', body: (p) => p.bank(checkerControls(p.settings)) },
       { title: 'Distant terrain', body: (p) => html`${p.control('horizonStyle')}${p.sliders('horizonHeight', 'horizonDepth', 'horizonDistance', 'horizonRoughness', 'horizonTurn')}` },

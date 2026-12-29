@@ -26,7 +26,13 @@ const { outputFiles } = await build({
       export { slideFront } from './src/sim/rock-slide'
       export { SlideDrag } from './src/sim/slide-drag'
       export { regions } from './src/sim/setting-options'
-      export { lakeCliffBank } from './src/ui/lake-cliff'
+      export { lakeCliffBank, coastBank } from './src/ui/lake-cliff'
+      export { lakeFloor } from './src/gpu/lake-cliff'
+      export { assignable } from './src/sim/modulation'
+      export { applyPatch } from './src/sim/recipe'
+      export { displacementLimit, poolSurface, swellTurns, SwellClock } from './src/sim/ripples'
+      export { tours } from './src/sim/tours'
+      export { macros } from './src/sim/macros'
       export { settingLocations } from './src/ui/setting-locations'
       export { preset, presets } from './src/sim/settings'
       export { randomScene, restoreScene, sceneJSON, validateSettings } from './src/sim/config'
@@ -50,6 +56,83 @@ const crests = [['a horseshoe', horseshoe], ['a horseshoe without a river', { ..
 
 test('newer formations come after it, so older links keep their number', () => {
   assert.deepEqual(m.regions.slice(14), ['Lake cliff', 'Basalt gorge'])
+})
+
+test('the beach belongs to the bed, ocean swell to live water, and both stay off elsewhere', () => {
+  const bank = m.coastBank, plain = m.preset(0)
+  assert.deepEqual(m.settingLocations['World › Beach & ocean'].split(' '), bank.fields)
+  assert.equal(m.assignable('beachWidth'), false)
+  assert.equal(m.assignable('oceanSwell'), true)
+  for (const key of bank.fields) {
+    assert.equal(m.settingEntry(key, plain).focus, 'region')
+    assert.equal(m.settingEntry(key, { ...lake, cityBasin: 1 }).focus, 'cityBasin')
+    assert.equal(m.settingEntry(key, { ...lake, resortEnabled: true, resortReplace: 1 }).focus, 'resortEnabled')
+    assert.equal(m.settingEntry(key, lake).focus, key)
+  }
+  assert.equal(m.settingEntry('oceanSwell', { ...lake, hardFloor: true }).focus, 'hardFloor')
+  assert.equal(m.settingEntry('oceanSwell', { ...lake, ripple: 0 }).focus, 'ripple')
+  assert.equal(plain.oceanSwell, 0)
+  assert.equal(plain.beachWidth, 0)
+  const sand = { ...lake, beachWidth: 6 }, sea = { ...sand, oceanSwell: .3 }
+  assert.notEqual(m.bedKey(sand), m.bedKey(lake))
+  assert.equal(m.fieldKey(sea), m.fieldKey(sand))
+  assert.equal(m.fieldKey({ ...plain, beachWidth: 6, oceanSwell: .3 }), m.fieldKey(plain))
+  for (const recipe of bank.recipes) {
+    const s = m.applyPatch(plain, { ...bank.base, ...recipe.patch })
+    assert.equal(s.region, 'Lake cliff')
+    assert.deepEqual(m.validateSettings(s), s)
+  }
+  for (const patch of [{ region: plain.region }, { citySluice: 1 }, { hardFloor: true }, { resortEnabled: true, resortReplace: 1 }]) {
+    const sample = s => m.poolSurface({ ...s, ...patch }, 0, new Float32Array(), .2)(0, 0)
+    assert.equal(sample(sand), sample(sea))
+  }
+})
+
+test('wet sand slopes into the sea on both sides and leaves the plunge channel clear', () => {
+  for (const basin of [24, 40, 60]) {
+    const s = { ...lake, cliffShore: 0, cliffBelly: 0, beachWidth: 6, basin }
+    const { terrain } = m.prepare(s, true)
+    for (const x of [-6, 6]) {
+      assert.ok(terrain.at(x, 0) > .1, 'dry sand')
+      assert.ok(terrain.at(x, 9) < -.45, 'open water')
+      assert.ok(m.lakeFloor(s, 3, x, 0) > m.lakeFloor({ ...s, beachWidth: 2 }, 3, x, 0))
+    }
+    for (let z = -1; z < 9; z += .25) assert.ok(terrain.at(-.72, z) < -.4, 'clear at ' + z)
+  }
+})
+
+test('incoming crests reach the shore, stay bounded and keep phase when wave travel changes', () => {
+  const s = { ...lake, oceanSwell: .3, ripple: 100, swell: 0, freeze: 0 }
+  const rings = new Float32Array(), clock = new m.SwellClock()
+  const sea = t => m.poolSurface(s, t, rings, 0, clock.turns(s, t))
+  const limit = m.displacementLimit(s, 0, rings)
+  assert.ok(Math.abs(sea(0)(0, 0) - .3) < 1e-6)
+  for (let i = 0; i < 400; i++)
+    assert.ok(Math.abs(sea(i / 16)(i * .05 - 10, i * .1)) <= limit + 1e-6)
+  assert.ok(sea(.1)(0, -.25) > sea(.1)(0, .25))
+  const t = 86400 * 7, first = sea(t)(1, 2)
+  clock.follow(s, t)
+  s.travel *= 1.5
+  assert.ok(Math.abs(sea(t)(1, 2) - first) < 1e-6)
+  assert.equal(m.poolSurface({ ...s, ripple: 0 }, 0, rings, .4)(1, 2), .4)
+})
+
+test('Pacific tour scenes use ordinary settings and retain edited and zeroed coasts through sharing', async () => {
+  const tour = m.tours.find(t => t.name === 'Where the Falls Meet the Pacific')
+  assert.deepEqual(tour.cues.map(c => c.scene), ['Torrey Pines Falls', 'Del Mar at Low Tide', 'Moonlight Beach Break', 'La Jolla Shores'])
+  for (const { scene } of tour.cues) {
+    const index = m.presets.findIndex(p => p.name === scene), s = m.preset(index)
+    assert.ok(s.flow > 0 && s.beachWidth > 0 && s.oceanSwell > 0 && s.region === 'Lake cliff', scene)
+    assert.ok(m.macros(s).some(slot => slot.targets.some(t => t.key === 'oceanSwell')))
+    for (const [beachWidth, oceanSwell] of [[0, 0], [3.1, .37]]) {
+      const edited = { ...s, beachWidth, oceanSwell }, rig = new m.CameraRig()
+      rig.frame(edited)
+      const file = m.sceneJSON(edited, rig, new m.Simulation(), index)
+      const opened = await m.readShare(new URL(await m.shareURL(file, 'https://example.org/')).hash)
+      const { settings } = m.restoreScene(opened, new m.CameraRig(), new m.Simulation())
+      assert.deepEqual([settings.beachWidth, settings.oceanSwell], [beachWidth, oceanSwell])
+    }
+  }
 })
 
 test('its settings touch no other landscape', () => {
@@ -492,7 +575,7 @@ test('where FOUNDRY or a machine takes the cliff away, the bank and its plants a
   }
 })
 
-if (process.env.CASCADE_DAWN)
+if (process.env.CASCADE_DAWN) {
   test('a bank shelters the downwind side in metres and leaves the horizon open', async () => {
     const code = await withParts(`
       struct G { pool:vec4f, detail:vec4f }
@@ -509,6 +592,39 @@ if (process.env.CASCADE_DAWN)
         result[id.x]=vec4f(lakeShelter(middle+n/80u),lakeShelter(middle+n/16u),
                            lakeShelter(middle+n/4u),lakeShelter(n/2u));
       }`, 'lake-water', 'pool', 'common')
+    const samples = await probe(code)
+    for (const i of [0, 4]) {
+      assert.ok(Math.abs(samples[i] - 1) < 1e-6)
+      assert.ok(samples[i + 1] > .3 && samples[i + 1] < .6)
+      assert.equal(samples[i + 2], 0)
+      assert.equal(samples[i + 3], 0)
+    }
+  })
+
+  test('ocean height and normals agree with the moving surface used for water contact', async () => {
+    const s = { ...lake, oceanSwell: .35, ripple: 100, swell: 0, freeze: 0 }
+    const t = 19.8, turns = m.swellTurns(s, t)
+    const code = await withParts(`
+      struct G { swellTurns:vec4f }
+      var<private> g:G;
+      @group(0) @binding(0) var<storage,read_write> result:array<vec4f>;
+      @compute @workgroup_size(1) fn probe(@builtin(global_invocation_id) id:vec3u){
+        g.swellTurns = vec4f(${turns.join(',')});
+        let p = vec2f(2.1,-1.25) + f32(id.x)*vec2f(-3.4,5.6);
+        result[id.x] = vec4f(${s.oceanSwell} * oceanWave(p), 0.);
+      }`, 'common')
+    const samples = await probe(code), height = m.poolSurface(s, t, new Float32Array(), 0)
+    const h = .0001
+    for (const i of [0, 1]) {
+      const x = 2.1 - i * 3.4, z = -1.25 + i * 5.6
+      const dx = (height(x + h, z) - height(x - h, z)) / (2 * h)
+      const dz = (height(x, z + h) - height(x, z - h)) / (2 * h)
+      for (const [j, want] of [height(x, z), dx, dz].entries())
+        assert.ok(Math.abs(samples[4 * i + j] - want) < 1e-5)
+    }
+  })
+
+  async function probe(code) {
     const { gpu, globals: { GPUBufferUsage: B, GPUMapMode: M } } = nativeGpu()
     const device = await (await gpu.requestAdapter()).requestDevice()
     try {
@@ -527,15 +643,11 @@ if (process.env.CASCADE_DAWN)
       cmd.copyBufferToBuffer(buffer, 0, read, 0, 32)
       device.queue.submit([cmd.finish()])
       await read.mapAsync(M.READ)
-      const samples = new Float32Array(read.getMappedRange())
-      for (const i of [0, 4]) {
-        assert.ok(Math.abs(samples[i] - 1) < 1e-6)
-        assert.ok(samples[i + 1] > .3 && samples[i + 1] < .6)
-        assert.equal(samples[i + 2], 0)
-        assert.equal(samples[i + 3], 0)
-      }
+      const samples = new Float32Array(read.getMappedRange()).slice()
       read.unmap()
+      return samples
     } finally {
       device.destroy()
     }
-  })
+  }
+}

@@ -1823,7 +1823,15 @@ fn bankLook(v: Varyings, kind: i32) -> ZonePixel {
     color = canyonStrata(p, color);
   }
   let cliff = atLake() && !plant && kind == 0;
-  if (atLake() && cliff && bankBed() == 0.) {
+  // Shade 2 identifies the beach mesh. Keep the photographic Rippled sand
+  // material when selected, otherwise leave the user's stone on the cliff.
+  if (atLake() && cliff && abs(v.kind.y - 2.) < .0001 && bankBed() != 26.) {
+    let sand = beachSand(p, normalize(v.normal), fine, footprint, water.film);
+    color = sand.base;
+    n = sand.normal;
+    rough = clamp(sand.rough + g.finish.w, .06, 1.);
+    metallic = .01;
+  } else if (atLake() && cliff && bankBed() == 0.) {
     let stone = lakeCliffStone(p, v.kind, normalize(v.normal), n, color, fine, blotch, wet, footprint);
     color = stone.base;
     n = stone.normal;

@@ -829,6 +829,7 @@
     "./scene/orrery-programs": "./sim/orrery-programs.ts",
     "./scene/output-levels": "./sim/output-levels.ts",
     "./scene/pace-clocks": "./sim/pace-clocks.ts",
+    "./scene/pacific-coast": "./sim/pacific-coast.ts",
     "./scene/paint-cycle": "./sim/paint-cycle.ts",
     "./scene/paint-strip": "./sim/paint-strip.ts",
     "./scene/paint-studies": "./sim/paint-studies.ts",

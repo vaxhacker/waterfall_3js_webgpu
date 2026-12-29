@@ -1,3 +1,4 @@
+import { pacificScenes } from '@waterfallsim/studio/scene/pacific-coast'
 import { gorgeSeasons } from '@waterfallsim/studio/scene/places'
 import { multnomahCues } from '@waterfallsim/studio/scene/multnomah-views'
 import { northCarolina } from '@waterfallsim/studio/scene/north-carolina'
@@ -169,6 +170,7 @@ export const laterReels: Reel[] = [
   { name: 'Crossing Multnomah Creek', cues: multnomahCues,
     scenes: gorgeSeasons.map(scene => ({ ...scene, exit: { mode: 'Fade', hold: 10, in: .65, out: .65 } })) },
   northCarolina,
+  { name: 'Where the Falls Meet the Pacific', scenes: pacificScenes },
 ]
 
 export const reels: Reel[] = [...reelsThrough119, ...laterReels]

@@ -70,6 +70,20 @@ test('sparse startup views read the same settings as all editable scenes', () =>
 const names = (query) => sceneCatalog().filter(sceneFilter(query)).map(({ name }) => name)
 const shows = (query) => searchTours(tours, query).map(({ name }) => name)
 
+test('the Pacific beaches can be found by place and by the surf on a custom coast', () => {
+  for (const [place, title] of [['Torrey Pines', 'Torrey Pines Falls'], ['Del Mar', 'Del Mar at Low Tide'],
+    ['Encinitas', 'Moonlight Beach Break'], ['La Jolla Shores', 'La Jolla Shores']]) {
+    assert.ok(names(place).includes(title), place)
+    assert.ok(names('#ocean #beach').includes(title), title)
+  }
+  assert.ok(shows('Pacific').includes('Where the Falls Meet the Pacific'))
+  const s = { ...preset(0), region: 'Lake cliff', beachWidth: 5, oceanSwell: .25 }
+  for (const tag of ['coast', 'breakers']) {
+    assert.ok(settingTags(s).includes(tag))
+    assert.ok(!settingTags({ ...s, cityBasin: 1 }).includes(tag))
+  }
+})
+
 test('the same spelling variants find Synesthesia in both libraries', () => {
   const series = tours.find(t => t.name === 'Synesthesia').cues.map(c => c.scene)
   for (const query of ['synesthesia', 'synethesia', 'synaesthesia']) {

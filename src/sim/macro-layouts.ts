@@ -2669,5 +2669,21 @@ export const layouts: Readonly<Record<string, Layout>> = {
   'Window Falls': cast(
     ['wirefall', 'stone', 'froth', 'see', 'moss', 'shade', 'lowsun', 'glow'],
     'duet', { wirefall: 'ebb', froth: 'bubbles', shade: 'hall' },
+  // Where the Falls Meet the Pacific
+  'Torrey Pines Falls': cast(
+    ['surf', 'flow', 'fan', 'shore', 'shade', 'sunhour', 'grade', 'glow'],
+    'breath', { surf: 'surge', flow: 'bubbles', shade: 'hall' },
+  ),
+  'Del Mar at Low Tide': cast(
+    ['surf', 'threads', 'white', 'ripples', 'shade', 'sun', 'lowsun', 'glow'],
+    'duet', { surf: 'surge', white: 'bubbles', ripples: 'balance' },
+  ),
+  'Moonlight Beach Break': cast(
+    ['surf', 'flow', 'threads', 'white', 'shore', 'shade', 'sunhour', 'glow'],
+    'surge', { surf: 'surge', white: 'bubbles', shade: 'hall' },
+  ),
+  'La Jolla Shores': cast(
+    ['surf', 'shore', 'fan', 'mist', 'pool', 'sunhour', 'grade', 'glow'],
+    'orbit', { surf: 'balance', shore: 'bubbles', pool: 'ebb', mist: 'distance' },
   ),
 }

@@ -355,7 +355,7 @@ const synonyms: Partial<Record<Field, string>> = {
   ...Object.fromEntries(calderaKeys.filter(k => k.startsWith('magma') || k === 'crust').map(k => [k, 'caldera magma hot lava cooling thermal crust basalt molten rock'])),
   ...Object.fromEntries(icicleKeys.map(key => [key, 'icicle ice waterfall frozen freeze winter'])),
   ...Object.fromEntries(sphereKeys.map(key => [key, 'spheres suspended orbs balls lens chrome'])),
-  ...Object.fromEntries(ripplezKeys.map(key => [key, 'ripplez fluid ripples waves swell hydrodynamics advanced physics pool shoreline surface'])),
+  ...Object.fromEntries(ripplezKeys.map(key => [key, 'ripplez fluid ripples waves swell hydrodynamics advanced physics pool shoreline surface' + (key === 'oceanSwell' ? ' ' + groupWords.oceanSwell : '')])),
   ...Object.fromEntries(worldKeys.map(key => [key, 'wrlds wrl vrml sgi irix virtual world model'])),
   ...Object.fromEntries(headworksKeys.map(key => [key, 'headworks hydraulics engineering reservoir dam sluice weir flood control river storage outlet volume overflow'])),
   ...Object.fromEntries(floodKeys.map(key => [key, 'flood memory high water waterline wet rock drying'])),

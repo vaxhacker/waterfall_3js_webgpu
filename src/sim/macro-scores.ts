@@ -705,4 +705,9 @@ export const scores: Readonly<Record<string, Score>> = {
   'High Shoals Falls': ['Down to Jacob Fork', 3, 1, -4, 5, 2, 7, -6, 8],
   'Stone Mountain Falls': ['Inside the wet line', 2, 4, -3, 1, 7, 6, -5, 8],
   'Window Falls': ['Light in the recess', 5, 2, -1, 4, 6, 3, -7, 8],
+  // Where the Falls Meet the Pacific
+  'Torrey Pines Falls': ['Gold on the bluff', 1, 2, -4, 3, 5, 6, -7, 8],
+  'Del Mar at Low Tide': ['Room to walk', -1, 4, -3, 2, 5, 6, -7, 8],
+  'Moonlight Beach Break': ['The next set', 1, 4, -5, 2, 3, 6, -7, 8],
+  'La Jolla Shores': ['Through the shallows', 2, 1, -4, 3, 5, 7, -6, 8],
 }

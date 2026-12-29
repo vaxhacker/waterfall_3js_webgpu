@@ -74,6 +74,7 @@ export const gestures = {
   mist: ['Mist bank', ['mist', 38, 0.88], ['mistDrift', 0.91, 1.31], ['jetVeil', 0.68, 1.08]],
   pool: ['Still pool', ['swell', -0.58, 1.08], ['ripple', -64, 0.92], ['normal', -58, 1.18], ['reflection', 32, 1.31]],
   shore: ['Clear shallows', ['shoreFoam', -0.62, 0.92], ['clearWater', 1.1, 1.08], ['caustics', 0.57, 0.96], ['glass', 0.5, 1.31]],
+  surf: ['Incoming surf', ['oceanSwell', 0.18], ['travel', 0.24, 1.06], ['foamCurl', 0.42, 1.13]],
   ripples: ['Ring out', ['rippleSize', 0.67, 0.96], ['rippleDecay', 0.76, 0.92], ['rippleBands', 0.5, 1.18], ['rippleSharp', 0.62, 1.31]],
   whirl: ['Undertow', ['whirlSpeed', 2.6, 0.92], ['whirlDraw', 1.03, 0.96], ['whirlRadius', -0.53, 1.18], ['whirlFoam', 0.62, 1.46]],
   rapids: ['Rapids', ['rapids', 0.48, 0.92], ['riverRiffles', 0.49, 1.08], ['riverFoam', 48, 1.18], ['riverChop', 0.76]],

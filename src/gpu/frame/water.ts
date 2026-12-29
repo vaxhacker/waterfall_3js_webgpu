@@ -5,7 +5,7 @@ import { shapeUniforms } from '@waterfallsim/studio/scene/drop-profile'
 import { riverVelocity } from '@waterfallsim/studio/scene/environment'
 import { floodActive, floodLevel, shoreBand } from '@waterfallsim/studio/scene/flood-memory'
 import type { GeometryScale } from '@waterfallsim/studio/scene/geometry-detail'
-import { lakeCliffUniforms } from '@waterfallsim/studio/scene/lake-cliff'
+import { lakeCliffUniforms, oceanAmplitude } from '@waterfallsim/studio/scene/lake-cliff'
 import { inBlocks } from '@waterfallsim/studio/scene/long-clock'
 import { neonUniforms } from '@waterfallsim/studio/scene/neon'
 import { orreryUniforms } from '@waterfallsim/studio/scene/orrery'
@@ -64,7 +64,7 @@ export function writeWater(u: FrameWriter, scene: FrameScene, options: Water) {
   u.block('palace', palaceUniforms(s))
   u.block('resort', resortUniforms(s))
   u.row('flood', floodLevel(s, camera.pictureTime), s.floodStain / 100, s.floodMoss / 100, +floodActive(s))
-  u.row('shore', ...shoreBand(authoredSettings(s)), s.floodLife / 100, 0)
+  u.row('shore', ...shoreBand(authoredSettings(s)), s.floodLife / 100, oceanAmplitude(s))
   u.block('highWater', sim.floodMemory.bands)
 }
 

@@ -5,7 +5,7 @@ import { forgePit } from '@waterfallsim/studio/scene/forge'
 import { foundryTerrain } from '@waterfallsim/studio/scene/foundry'
 import { PIT } from '@waterfallsim/studio/scene/hearth'
 import { frontLand } from '@waterfallsim/studio/scene/ice-front'
-import { hasLakeCliff, lakeCliffTerrain } from '@waterfallsim/studio/scene/lake-cliff'
+import { hasLakeCliff, lakeCliffTerrain, lakeLand } from '@waterfallsim/studio/scene/lake-cliff'
 import { hallTerrain } from '@waterfallsim/studio/scene/liminal'
 import { machineTerrain } from '@waterfallsim/studio/scene/machines'
 import { maskTerrain } from '@waterfallsim/studio/scene/mask'
@@ -97,6 +97,7 @@ export const fieldKey = (s: Settings) => {
     ...(hasLakeCliff(s)
       ? [...cliffKey(s), s.foliage ? s.cliffTrees : 0, ...lakeCliffTerrain.map(key => s[key]), slideShape(s)]
       : []),
+    ...(s.beachWidth && lakeLand(s) ? ['beach', s.beachWidth] : []),
     ...(frontLand(s) ? ['ice front'] : []),
   ].join('/')
 }

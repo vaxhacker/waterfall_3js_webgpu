@@ -1,3 +1,4 @@
+import { sceneBase } from '@waterfallsim/studio/scene/scene-base'
 /**
  * The sandstone shore of the Lake cliff formation: its settings, its shape and
  * the numbers its shader reads.
@@ -46,6 +47,25 @@ export const cliffSettings = settingGroup({
 export const hasLakeCliff = (s: Pick<Settings, 'region'>) => s.region === 'Lake cliff'
 /** False where a city or a machine has taken the land away. */
 export const lakeLand = (s: Settings) => hasLakeCliff(s) && !(s.cityBasin > 0 || s.citySluice > 0 || machineExcavated(s))
+
+// Append these as their own group. Saved links already address the groups
+// that follow the original cliff controls by position.
+export const coast = defineDials({
+  beachWidth: [0, 'Beach width', 0, 10, 0.1, 'm',
+    'Raise a strip of sand on each side of the waterfall. The middle stays open for the plunge. Zero restores the submerged shelf.'],
+  oceanSwell: [0, 'Ocean swell', 0, 0.4, 0.01, 'm',
+    'Send long crests in from the horizon. Ripple strength scales their height, Wave travel sets their pace and Shore foam colors the breakers.'],
+})
+export const coastSettings = settingGroup({
+  lock: 'Landscape',
+  dials: coast,
+  ground: ['beachWidth'],
+  words: 'lake cliff beach ocean sea coast tide surf waves wet sand breakers',
+})
+
+/** A hard floor has its own water thickness, including dry cells. */
+export const coastalWater = (s: Settings) => !s.hardFloor && lakeLand(s) && sceneBase(s) === 'landscape'
+export const oceanAmplitude = (s: Settings) => s.oceanSwell && coastalWater(s) ? s.oceanSwell : 0
 
 const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x))
 const mix = (a: number, b: number, t: number) => a + (b - a) * t
@@ -310,6 +330,14 @@ export function cliffForm(s: Settings) {
       d += open * down * (3 * slope * swell + 0.8 * (noise(along * 0.42, 12) - 0.5) + 0.3 * (noise(along * 1.6, 13, 0.3 * y) - 0.5))
       // The nose of a headland stands out farthest, beside the falls.
       d += open * down ** 1.4 * 2 * slope * Math.max(0, -shore) * Math.exp(-(((along + 4.6) / 3.2) ** 2))
+    }
+    if (s.beachWidth > 0 && open > 0) {
+      // Wind and runoff cut flutes down the bluff. Keep the falling
+      // stream's contact profile intact inside the notch.
+      const cut = along + 0.28 * noise(along * 0.8, 51, 0.65 * y)
+      const rill = Math.abs(noise(cut * 0.64, 52, y * 0.084) - 0.5)
+      const ridge = 0.7 * noise(cut * 1.29, 53, 0.12 * y) - 0.95 * Math.exp(-12 * rill)
+      d += open * smooth(0, 3, s.beachWidth) * (ridge + 0.68 * smooth(5.8, 0.8, y))
     }
     if (slide) {
       const away = smooth(beside, beside + 6.5, Math.abs(along))
