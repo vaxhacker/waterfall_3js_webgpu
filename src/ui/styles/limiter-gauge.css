@@ -43,44 +43,6 @@
   background: radial-gradient(circle, white, #8aff95 31%, #05e15b 70%);
   box-shadow: 0 0 0 1px #000, 0 0 6px #21ea62;
 }
-.peaks { display: grid; gap: 5px; width: 100%; }
-.row {
-  display: grid;
-  grid-template-columns: 31px minmax(0, 1fr) 42px;
-  gap: 12px;
-  align-items: center;
-  white-space: nowrap;
-}
-.row span { font-size: 13px; line-height: 1.08; }
-.scale span, .scale b { font: bold 10px/1 Arial, sans-serif; }
-.row span:last-child {
-  font: 12px/1.1 ui-monospace, monospace;
-  letter-spacing: 0;
-  color: #d1e5fe;
-  text-align: right;
-}
-.scale div { position: relative; height: 16px; }
-.scale b {
-  position: absolute;
-  transform: translateX(-50%);
-}
-.scale b::after {
-  content: "";
-  display: block;
-  width: 1px;
-  height: 4px;
-  margin: 2px auto 0;
-  background: #d3cfc7;
-}
-.bar {
-  height: 13px;
-  --gauge-fill: linear-gradient(90deg, #c4e80e 0 54.55%, #ff8b28 54.55% 68%, #ff203e 68%);
-  --gauge-bed: #222520;
-  --gauge-marker: #ffdc77;
-}
 @container (width < 240px) {
-  .scale b:nth-child(even) { display: none; }
-  .row { gap: 10px; }
-  .row span:last-child { font-size: 11px; }
   .status { font-size: 10px; }
 }

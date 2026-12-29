@@ -11,6 +11,7 @@ import { colorNames } from './color-design'
 import { videoDefaults } from './video-rack'
 import { analog } from './analog-design'
 import { dyeEddyDefaults } from './dye'
+import { limiterExtension } from './limiter-design'
 import { fieldMics } from './field-mic-design'
 import { floorDials } from './hard-floor'
 import { insertDefaults, insertOwners, isSpaceInsert, masteringKeys, type Processor } from './insert-design'
@@ -91,4 +92,5 @@ export const laterDefaults = {
   vintageFX: null,
   audioEqEngine: 0, audioEqOversample: 0,
   fallsOff: null,
+  ...limiterExtension.defaults,
 }

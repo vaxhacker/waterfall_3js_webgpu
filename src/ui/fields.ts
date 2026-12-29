@@ -16,6 +16,7 @@ import { isMacro, macroKeys } from '../sim/macro-dials'
 import { macroLabel, macros } from '../sim/macros'
 import { desktopFor } from '../sim/desktops'
 import { isChoice, isSwitch, settingEditor, settingLabel, sliderLabel, type TextSetting } from './catalog'
+import './face-picker'
 import { numberEditor } from './number-editors'
 import './precise-value'
 import './gate-steps'
@@ -71,7 +72,7 @@ export class FlowSlider extends ParameterRoutes {
   static override properties: PropertyDeclarations = {
     dialOptions: { attribute: false },
     rotary: {type:Boolean, reflect:true}, direct: {type:Boolean}, idleHint: {}, dress: { attribute: false }, caption: {},
-    text: {}, live: {type:Number}, count: {type:Number}, hint: {},
+    stepLabels: { attribute: false }, text: {}, live: {type:Number}, count: {type:Number}, hint: {},
   }
   private readonly gestures = new SceneGesture(this)
   declare rotary: boolean
@@ -82,6 +83,7 @@ export class FlowSlider extends ParameterRoutes {
   declare idleHint?: string
   /** The value in words, where its number says little. */
   declare text?: string
+  declare stepLabels?: readonly string[]
   /** What automation makes of the value right now. The figure shows it, except
    * while the slider is held: then it shows what is being set. */
   declare live?: number | undefined
@@ -161,8 +163,8 @@ export class FlowSlider extends ParameterRoutes {
     const fraction = (v: number) => logSteps ? Math.log(v / min) / Math.log(max / min) : (v - min) / (max - min)
     const pct = fraction(value)
     const digits = String(fine).split('.')[1]?.length ?? 0
-    const words = (amount: number) => division ? clockRatio(amount) : amount < 0 && (this.param === 'diveShafts' || this.param === 'diveParticles')
-      ? 'Linked' : dialNumber(this.param, amount, digits) + (unit === '%' || unit === '×' ? '' : ' ') + unit
+    const words = (amount: number) => division ? clockRatio(amount) : this.stepLabels?.[Math.round(amount - low)] ?? (amount < 0 && (this.param === 'diveShafts' || this.param === 'diveParticles')
+      ? 'Linked' : dialNumber(this.param, amount, digits) + (unit === '%' || unit === '×' ? '' : ' ') + unit)
     const display = this.text ?? words(value)
     const live = this.live === undefined || this.hand.value !== undefined ? undefined : words(this.live)
     const tune = (amount: number) => {
@@ -443,11 +445,12 @@ export abstract class SettingsPanel extends LitElement {
   private numeric(editor: ReturnType<typeof numberEditor>, label: string, action?: TemplateResult,
     rotary: boolean | DialOptions = false, idleHint?: string, dress?: SliderDress, live?: number): TemplateResult {
     const { key } = editor
+    const stepLabels = typeof rotary === 'object' ? rotary.labels : undefined
     // The oscillator face turns in octaves. Its pinned row still offers
     // all 128 quarter-beat positions on the shared rhythm strip.
     if (!(rotary && controls[key] === lfoDials.division) && studioBeats(key))
       return this.beatStrip(key, label, this.settings, idleHint)
-    if (editor.kind === 'indexed') {
+    if (editor.kind === 'indexed' && stepLabels?.length !== editor.options.length) {
       if (editor.options === mistbankOptions.audioMistClock || editor.options === mistbankOptions.audioMistFeel)
         return this.indexed(key, label, idleHint)
       return this.select(label, key, editor.options)
@@ -478,6 +481,11 @@ export abstract class SettingsPanel extends LitElement {
       .rotary=${!!rotary}
       .dialOptions=${typeof rotary === 'object' ? rotary : undefined}
       .idleHint=${idleHint}
+      .stepLabels=${stepLabels}
+      ?data-stepped=${stepLabels && stepLabels.length > 1}
+      style=${stepLabels && stepLabels.length > 1 ? `--dial-step:${270 / (stepLabels.length - 1)}deg` : nothing}
+      .idleHint=${idleHint}
+      .direct=${this.directEdits}
       .compact=${!!rotary || compact}
       .mask=${this.settings.routes[key] ?? 0}
       .amounts=${this.settings.routeAmounts?.[key]}
@@ -497,7 +505,7 @@ export abstract class SettingsPanel extends LitElement {
   }
   /** A stepped numeric setting, with the same mapping and pin controls as
    * its continuous counterpart. Selection applies the setting immediately. */
-  protected indexed(key: Parameter, label: string, idle?: string) {
+  protected indexed(key: Parameter, label: string, idle?: string, diagrams?: readonly TemplateResult[]) {
     const editor = numberEditor(key)
     if (editor.kind !== 'indexed') return this.control(key, label)
     const { options } = editor
@@ -505,6 +513,22 @@ export abstract class SettingsPanel extends LitElement {
     if (options === mistbankOptions.audioMistClock || options === mistbankOptions.audioMistFeel)
       return mistTiming(key, label, this.settings, this.writtenDials, this.sliderVisit, this.routing(key, label)) ?? html``
     const selected = Math.round(this.writtenDials[key])
+    if (diagrams && diagrams.length === editor.options.length) {
+      const choose = (event: CustomEvent<string>) => {
+        event.stopPropagation()
+        const index = editor.options.indexOf(event.detail)
+        if (index >= 0 && index !== selected) this.tune({ [key]: index })
+      }
+      return html`<div class="device-choice">
+        <div class="sketched" data-tip=${idle ?? advice[key]}>${label}
+          <face-picker .label=${label} .setting=${key} .value=${editor.options[selected]}
+            .hint=${idle ?? advice[key]} @choose=${choose}
+            .options=${guard([diagrams, editor.options], () => editor.options.map((name, i) =>
+              ({ id: name, label: name, diagram: diagrams[i] })))}></face-picker>
+        </div>
+        ${this.routing(key, label)}
+      </div>`
+    }
     const rhythm = rhythmChoices(options)
     const pictures = rhythm ? undefined : studioDiagrams(options)
     if (rhythm || pictures) {

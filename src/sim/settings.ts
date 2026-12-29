@@ -110,6 +110,7 @@ import { studioAdditions, studioBanks, withStudioEffects } from './studio-additi
 import { insertDefaults, insertControls, isAddedInsert, type AddedInsertKey, isSpaceInsert, masteringKeys, type SpaceInsertKey } from './insert-design'
 import { mistfallSettings } from './mistfall'
 import { stereoizer } from './stereoizer-design'
+import { limiterExtension } from './limiter-design'
 import { audioDefaults, audioControls } from './audio-design'
 import { effectDefaults, effectControls } from './zone-effects'
 import { gradeDefaults, gradeControls, type GradeSettings } from './zones'
@@ -177,14 +178,14 @@ function splitAudio<T extends object>(table: T) {
   type New = Extract<keyof T, 'audioTekherLength' | 'audioTekherMemory' | `audio${string}IR${string}`>
   const original = {}, pipe = {}, space = {}, added = {}, recent = {}, hardware = {}
   for (const [key, value] of Object.entries(table)) {
-    if (studioAdditions.has(key) || masteringKeys.has(key) || Object.hasOwn(stereoizer.controls, key)) continue
+    if (studioAdditions.has(key) || masteringKeys.has(key) || Object.hasOwn(limiterExtension.defaults, key) || Object.hasOwn(stereoizer.controls, key)) continue
     const group = hardwareField(key) ? hardware : key === 'audioTekherLength' || key === 'audioTekherMemory' || /^audio(?:Fx.+)?IR/.test(key)
       ? recent : isAddedInsert(key) ? added
       : isSpaceInsert(key) ? space : /^audio(?:Mix|Tone|Fx)?LeakyPipe/.test(key) ? pipe : original
     Reflect.set(group, key, value)
   }
   const mastering = Object.fromEntries(Array.from(masteringKeys, key => [key, Reflect.get(table, key)]))
-  return [original as Omit<T, Pipe | Space | Added | New | keyof typeof stereoizer.controls>, pipe as Pick<T, Pipe>, space as Pick<T, Space>, added as Pick<T, Added>, recent as Pick<T, New>, ...studioBanks(table), mastering as object, hardware] as const
+  return [original as Omit<T, Pipe | Space | Added | New | keyof typeof stereoizer.controls | keyof typeof limiterExtension.controls>, pipe as Pick<T, Pipe>, space as Pick<T, Space>, added as Pick<T, Added>, recent as Pick<T, New>, ...studioBanks(table), mastering as object, hardware] as const
 }
 const [originalAudio, pipeDefaults, spaceDefaults, addedDefaults, newAudio, studioDefaults, studioFXDefaults, masteringDefaults, hardwareDefaults] = splitAudio({ ...audio, ...insertDefaults })
 const [originalAudioControls, pipeControls, spaceControls, addedControls, newDials, studioControls, studioFXControls, masteringControls, hardwareControls] = splitAudio({ ...dials, ...insertControls })
@@ -210,6 +211,7 @@ const storedGroups = [
   { controls: masteringControls, defaults: masteringDefaults },
   ...settingGroups.slice(afterPicture, afterMistfall),
   stereoizer,
+  limiterExtension,
   ...settingGroups.slice(afterMistfall),
 ]
 const audioGroups = withStudioEffects(storedGroups, studioDefaults, {
@@ -232,7 +234,7 @@ function orderedGroups<P extends 'controls' | 'defaults', T extends object, U ex
       return { ...group.defaults, octopus: emptyOctopus, explorerFolders: emptyFolders }
     return group[part]
   })
-  return Object.assign({}, ...groups) as (P extends 'controls' ? typeof groupControls : typeof groupDefaults & { octopus: Octopus; explorerFolders: Folders }) & T & typeof pipe & U & (typeof storedVintage)[P] & (typeof stereoizer)[P]
+  return Object.assign({}, ...groups) as (P extends 'controls' ? typeof groupControls : typeof groupDefaults & { octopus: Octopus; explorerFolders: Folders }) & T & typeof pipe & U & (typeof storedVintage)[P] & (typeof stereoizer)[P] & (typeof limiterExtension)[P]
 }
 // The Sun columns dial belongs with the light controls in the UI. Its saved
 // position follows all 1.16 settings, including every Leaky Pipe insert.

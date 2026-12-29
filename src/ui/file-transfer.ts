@@ -2,7 +2,7 @@ import { html, LitElement, nothing, type PropertyValues } from 'lit'
 import type { Picture } from '../sim/photo-proof'
 import { beginCopy } from './clipboard'
 import { foundation } from './foundation'
-import type { MediaFile } from './media-export'
+import type { MediaFile } from './media-file'
 import actions from './styles/file-transfer.css'
 
 const mime = (media: MediaFile) => media.file.type.split(';')[0]!

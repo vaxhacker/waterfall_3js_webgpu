@@ -32,6 +32,7 @@
   },
   "dependencies": {
     "@babel/parser": "7.28.6",
+    "@breezystack/lamejs": "1.2.7",
     "lit": "3.3.3",
     "three": "0.187.0"
   },

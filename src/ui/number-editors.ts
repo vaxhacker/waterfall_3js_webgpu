@@ -49,6 +49,7 @@ const names: Partial<Record<Port, readonly string[]>> = {
   audioEqEngine: numbered(eqEngines),
   audioEqOversample: numbered(eqOversampling),
   ...placementOptions,
+  ...limiterOptions,
   rackVoice: rackVoices.map(([name]) => name),
   rackWire: rackWires.map(([name]) => name),
   audioSongType: [...songNames, ...birdRecordings.map(({ name }) => name)],

@@ -29,6 +29,7 @@ export function provideValueKeys(host: HTMLElement, bindings: () => ValueKey | u
 
 /** Editor-local constraints. A coarser rotary step still allows exact entry. */
 export interface DialOptions {
+  labels?: readonly string[]
   range?: readonly [min: number, max: number, step: number]
   kilohertz?: boolean
   exactOnDoubleClick?: boolean

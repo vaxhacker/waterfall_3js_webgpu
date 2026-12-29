@@ -45,6 +45,8 @@ import { Vector3 } from 'three'
 import './ui/photo'
 import type { PhotoStudio } from './ui/photo'
 import './ui/recorder'
+import './ui/audio-export-dialog'
+import type { AudioExportDialog } from './ui/audio-export-dialog'
 import './ui/on-air-badge'
 import './ui/on-air-light'
 import { Broadcast } from './ui/broadcast'
@@ -251,6 +253,20 @@ export class CascadeLab extends LitElement implements HistoryShell {
     if (!lab.ready || lab.switching || (broadcast.active ? !broadcast.onAir : !tour)) return
     this.checkpoint.save(this.session, broadcast.onAir, tour?.current)
   }
+  private get audioExport() {
+    return this.renderRoot.querySelector<AudioExportDialog>('audio-export-dialog')!
+  }
+  private exportAudio = () => {
+    this.popup = null
+    this.clearKeys()
+    this.audioExport.show()
+    this.requestUpdate()
+  }
+  private startExportAudio = async () => {
+    const audio = this.lab.audio
+    if (audio.state !== 'running' && audio.state !== 'starting') await this.sound()
+    this.requestUpdate()
+  }
   private get recorder() {
     return this.renderRoot.querySelector<ClipRecorder>('clip-recorder')!
   }
@@ -281,7 +297,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     return this.renderRoot.querySelector<SceneSharing>('scene-sharing')!
   }
   private get dialogOpen() {
-    return this.imagePreview.opened || this.sharing.showing || !!this.studio.shadowRoot?.querySelector('dialog[open]')
+    return this.audioExport?.opened || this.imagePreview.opened || this.sharing.showing || !!this.studio.shadowRoot?.querySelector('dialog[open]')
   }
   private readonly sharingHost: SharingHost = {
     scene: () => this.lab.json(),
@@ -3891,6 +3907,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
         this.achievements.pictured(this.lab.live)
         this.achievements.progress.reach('photoWidth', e.detail)
       }}></photo-studio>
+      <audio-export-dialog .source=${lab.audio.exportSource} .wake=${this.startExportAudio}></audio-export-dialog>
       <clip-recorder @clip-ready=${(e: CustomEvent<number>) => {
         this.achievements.did('clip')
         this.achievements.progress.reach('clipSeconds', e.detail)
@@ -4092,6 +4109,13 @@ export class CascadeLab extends LitElement implements HistoryShell {
                         this.menu(null)
                         this.score.open()
                       }}
+                    ></flow-action>
+                    <flow-action
+                      symbol="audioExport"
+                      variant="glass"
+                      label="Export audio"
+                      hint="Record the stereo master as raw WAV, PCM WAV or MP3"
+                      @click=${this.exportAudio}
                     ></flow-action>
                     <flow-action
                       symbol="video"

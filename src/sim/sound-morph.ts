@@ -20,6 +20,7 @@ import type { TapeId } from './tape-design'
 import type { EchoTest } from './echo'
 import type { HammerBlow } from './forge-bell'
 import { audioDefaults } from './audio-design'
+import { pcmSource } from './pcm-source'
 import { stereoImage } from '../audio/stereo-image'
 import { outputOwners } from './master-output'
 import { createOutputGuard, masterLimiter } from './limiter'
@@ -194,7 +195,12 @@ function fader(ctx: BaseAudioContext, library: SpaceLibrary, key?: KeyReader) {
   // Both decks feed one image. Keep the detector ahead of it and the
   // linked limiter and fixed guard after it, including on a capture.
   const image = stereoImage(processed, (at, run) => atAudioTime(ctx, at, run))
-  const limiter = masterLimiter(image.output, limit)
+  // The dedicated export point is stable through bypass, scene changes
+  // and worklet fallback. The monitor and broadcast retain their guard.
+  const masterOut = ctx.createGain()
+  const limiter = masterLimiter(image.output, masterOut)
+  const recording = pcmSource(masterOut)
+  masterOut.connect(limit)
   limit.connect(output)
   const dive = createDiveFilter(limit, output)
   const levels = new OutputLevels(ctx, output, () => {
@@ -237,14 +243,16 @@ function fader(ctx: BaseAudioContext, library: SpaceLibrary, key?: KeyReader) {
   function close() {
     dive.close()
     position.stop()
+    recording.close()
     limiter.close()
     image.close()
     master.close()
+    masterOut.disconnect()
     monitor.disconnect()
     levels.close()
     output.disconnect()
   }
-  return { move, lead, levels, monitor, master, image, limiter, limit, ports, weights, dive, close }
+  return { move, lead, levels, monitor, master, image, limiter, recording, limit, ports, weights, dive, close }
 }
 
 // Each cue keeps its own voices, note clock, mixer, effects and room tail.
@@ -333,6 +341,8 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
   readImage() {
     if (!this.quiet) return this.meters.get(this.fade.image.output).image()
   }
+  /** Original float master before monitor protection and listener gain. */
+  get exportSource() { return this.fade.recording.port }
   get limiter() {
     return this.quiet ? undefined : this.fade.limiter.meter
   }

@@ -210,6 +210,9 @@ export class FallsAudio {
   get converter() {
     return this.state === 'running' ? this.studio?.converter : undefined
   }
+  get exportSource() {
+    return this.state === 'running' ? this.studio?.exportSource : undefined
+  }
   get limiter() {
     return this.state === 'running' ? this.studio?.limiter : undefined
   }

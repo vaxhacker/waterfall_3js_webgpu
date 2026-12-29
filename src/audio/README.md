@@ -102,6 +102,8 @@ Start with the symptom. Paths below are relative to `src/`. For a live directory
 
 | Task | Read first | Verify |
 | --- | --- | --- |
+| Limit stereo peaks or reuse the detector | [Master limiter](../../docs/audio/MASTER-LIMITER.md), `peak-limiter.ts`, `limiter-program.ts`, `studio-catch.ts`, `true-peak.ts` and `sim/limiter-processor.ts` | `node --test tests/peak-limiter.test.mjs tests/limiter-program.test.mjs` and `node tests/limiter-device.mjs` |
+| Export float WAV, integer PCM or MP3 from a stereo take | `float-wave.ts`, `pcm-master.ts`, `sim/audio-export.ts` and `ui/audio-export.ts` | `node --test tests/pcm-master.test.mjs tests/audio-export.test.mjs` and `node tests/limiter-device.mjs` |
 | A preset cut silences a track or leaves the wrong meter | `sim/sound-morph.ts` (deck selection), `sim/mixer.ts` (tap), `ui/audio-panel.ts` (redraw), `ui/visible-meter.ts` (polling) | `npm run test:routing` |
 | Sound drops under load | `sim/audio-playback.ts`, `sim/audio-lifecycle.ts`, scheduling in `sim/sound-studio.ts` | `npm run test:delivery -- --compare --strict` |
 | A long reverb tail is silent or late | [Split the room](../sim/reverb-tail.ts) between the browser convolver and the [room processor](reverb-processor.ts). | `node --test tests/reverb-tail.test.mjs tests/audio-boundary.test.mjs` |

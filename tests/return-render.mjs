@@ -261,15 +261,19 @@ export async function checkReturnRender(page) {
     const to = {
       ...from, audioMixDroneDry: -60, audioMixDroneTapeB: -60, audioMixDroneTapeA: 0,
       audioTapeAHeadBypass: 1, audioReturnEchoBeats: 1, audioTempo: 160,
+      audioLimiterOversample: 2, audioLimiterAlgorithm: 1, audioLimiterKnee: 3, audioLimiterHold: 20,
     }
-    const output = engine.output, key = engine.keyTap
+    const output = engine.output, key = engine.keyTap, tap = engine.exportSource
     engine.update(1, 1, from, 0)
     await engine.ready
     const changes = [0.29, 0.57, 0.74].map((time, i) => ctx.suspend(time).then(async () => {
       if (!i) engine.jump(from, to)
       if (i === 2) engine.silence()
-      else engine.update(1, 1, to, time)
+      else engine.update(1, 1, i === 1 ? {
+        ...to, audioLimiterAlgorithm: 3, audioLimiterLevel: -5, audioLimiterEnhance: 65,
+      } : to, time)
       await engine.ready
+      if (!tap || engine.exportSource !== tap) throw Error('Unstable audio export tap')
       if (engine.output !== output || engine.keyTap !== key) throw Error('Unstable capture or Mix detector')
       return ctx.resume()
     }))

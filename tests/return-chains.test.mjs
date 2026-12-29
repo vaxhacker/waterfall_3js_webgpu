@@ -159,6 +159,10 @@ test('new return and Master settings have one scope, exact scene links and both 
     audioReturnEchoMode: 1, audioReturnEchoGrid: 0, audioReturnEchoTap16Timing: 8.73, audioReturnEchoTap16Level: 21.6,
     audioImageBypass: 0, audioImageWidth: 200, audioImageCreate: 32, audioImageTrim: -6.1,
     audioLimiterBypass: 0, audioLimiterGain: 4.12, audioLimiterCeiling: -9.53, audioTapeBHeadBypass: 1,
+    audioLimiterOversample: 3, audioLimiterAlgorithm: 3, audioLimiterHold: 6.7, audioLimiterKnee: 2.3,
+    audioLimiterLevel: -8, audioLimiterAttack: .25, audioLimiterLink: 50, audioLimiterEnhance: 105, audioLimiterMasking: 88,
+    audioLimiterTransient: 1, audioLimiterSafe: 0, audioLimiterOrder: 0, audioLimiterTrim: -4,
+    audioLimiterAuto: 1, audioLimiterInput: 1, audioLimiterRecon: 4, audioLimiterRecovery: .4,
   }
   for (const key of keys) {
     assert.ok(m.assignable(key) && m.audioAdvice[key])
@@ -200,6 +204,7 @@ test('a 1.3 send or automation target retains tape alone, a new send recalls Ech
   assert.equal(old.audioReturnReverbBypass, 1)
   assert.equal(old.audioLimiterBypass, 1)
   for (const [key, value] of Object.entries(m.stereoizer.defaults)) assert.equal(old[key], value, key)
+  for (const [key, value] of Object.entries(m.limiterExtension.defaults)) assert.equal(old[key], value, key)
   assert.equal(old.audioTapeAHeadBypass, 0)
   for (const key of ['audioMixDrumsTapeA', 'audioTapeABypass', 'audioTapeBMute', 'audioTapeAPan', 'audioLevel'])
     assert.equal(old[key], legacy[key])
