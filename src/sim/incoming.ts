@@ -19,8 +19,9 @@ function bare(word: string) {
   return word.slice(start, end)
 }
 
+const gistHost = /gist\.github/i
 function readAddress(word: string): Incoming | undefined {
-  const gist = /gist\.github/i.test(word) ? parseGist(word) : undefined
+  const gist = gistHost.test(word) ? parseGist(word) : undefined
   if (gist) return { kind: 'gist', gist }
   // Which site a link was made on does not matter. Everything it holds is
   // after the #, and that is all this reads.
@@ -66,13 +67,17 @@ export function recognise(text: string): Incoming {
       return { kind: 'json' }
     } catch { /* Read the link below. */ }
   }
-  const words = plain.split(/\s+/)
-  for (const word of words) {
+  // Pasted prose can contain tens of thousands of words. Only a gist
+  // host or a nonempty fragment needs a search through individual words.
+  if (!gistHost.test(plain) && !/#\S/.test(plain)) {
+    const id = plain.trim()
+    return /^[0-9a-f]{32}$/i.test(id) ? { kind: 'gist', gist: { id: id.toLowerCase() } } : { kind: 'unknown' }
+  }
+  for (const word of plain.split(/\s+/)) {
     const found = readAddress(bare(word))
     if (found) return found
   }
-  const [id = '', ...rest] = words.filter(Boolean)
-  return !rest.length && /^[0-9a-f]{32}$/i.test(id) ? { kind: 'gist', gist: { id: id.toLowerCase() } } : { kind: 'unknown' }
+  return { kind: 'unknown' }
 }
 
 async function readLink(hash: string): Promise<SharedDocument> {
