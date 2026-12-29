@@ -7,6 +7,7 @@ export * from '@waterfallmusic/sdk/ui'
 export * from '@waterfallmusic/sdk/monitor'
 export * from '@waterfallmusic/sdk/editors'
 export * from '@waterfallmusic/sdk/midi-mixer'
+export * from '@waterfallmusic/sdk/midi-output'
 
 export * from '@waterfallmusic/sdk/script'
 export * from '@waterfallmusic/sdk/library'

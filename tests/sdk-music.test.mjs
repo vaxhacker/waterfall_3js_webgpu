@@ -249,3 +249,207 @@ test('a local library rejects unusable mappings before requesting a decoder', as
   await assert.rejects(earlier, { name: 'AbortError' })
   assert.equal(library.describe()[0].linked, 0)
 })
+
+const sender = await build({
+  stdin:{contents:"export * from '@waterfallmusic/sdk/midi-output'",resolveDir:entry},
+  bundle:true,write:false,platform:'node',format:'esm',
+})
+const {MidiQueue,MidiOutput}=await import('data:text/javascript;base64,'+Buffer.from(sender.outputFiles[0].contents).toString('base64'))
+
+// Model the timestamped port independently of the scheduler. clear() drops
+// only unsent messages, making duplicate attacks and stuck notes observable.
+function midiPort() {
+  let time=0
+  const sent=[]
+  const queued=[]
+  return {
+    id:'test-only', name:'Lab output', state:'connected', sent, queued, opens:0,
+    async open(){this.opens++}, async close(){this.opens--},
+    send(bytes,at=time){
+      const item={bytes:[...bytes],at}
+      if(at<=time)sent.push(item)
+      else queued.push(item)
+    },
+    advance(ms){
+      time=ms
+      while(queued.length && queued[0].at<=ms)sent.push(queued.shift())
+    },
+    clear(){queued.length=0},
+  }
+}
+
+test('MIDI output follows every post-FX note, sends setup once and truncates a partial last lap',()=>{
+  for (const [tempo,length] of [[300,1],[117,7],[133,24]]) {
+    const score=new StepSequence(), port=midiPort()
+    score.clock(tempo,length)
+    score.setChannel(16,{program:71,pan:33})
+    for(const track of [1,2]){
+      score.setTrack(track,{channel:16,transpose:track})
+      for(let step=1;step<=length;step++)score.setStep(track,step,{note:52,velocity:90,gate:100})
+    }
+    score.setEffects(2,{offsetMs:3,gateScale:50})
+    score.setStep(4,1,{velocity:99})
+    const origin=.055,end=origin+score.seconds*3.5
+    const queue=new MidiQueue(port,score,{origin,start:origin,end},new Set([16]))
+    for(let ms=0;ms<end*1000;ms+=17) {
+      port.advance(ms)
+      queue.schedule(ms/1000,ms)
+    }
+    port.advance(end*1000+1)
+    queue.stop(end*1000+1)
+    const events=score.messages().filter(e=>(e.bytes[0]&15)===15)
+    assert.deepEqual(port.sent.slice(0,4).map(e=>e.bytes),events.slice(0,4).map(e=>e.bytes))
+    const expected=[]
+    for(let lap=0;lap<4;lap++){
+      const base=origin+lap*score.seconds
+      const live=new Set()
+      for(const e of events.slice(4)){
+        if(e.bytes[0]>>4===9){
+          if(base+e.seconds>=end-1e-9)continue
+          live.add(e.voice)
+        }else if(!live.has(e.voice))continue
+        expected.push({bytes:e.bytes,at:Math.min(base+e.seconds,end)*1000})
+      }
+    }
+    const actual=port.sent.slice(4)
+    const canonical=rows=>rows.map(e=>[Math.round(e.at*1e4),...e.bytes].join('/')).sort()
+    assert.deepEqual(canonical(actual),canonical(expected))
+    assert.ok(port.sent.every((e,i)=>!i||e.at>=port.sent[i-1].at))
+    assert.equal(port.queued.length,0)
+  }
+})
+
+test('MIDI seek chases held unisons, then fader, mute, late refill and stop respect live ownership',()=>{
+  const score=new StepSequence(), port=midiPort()
+  score.clock(60,2)
+  for(const track of [1,2]){
+    score.setTrack(track,{channel:3})
+    score.setStep(track,1,{note:43,velocity:90,gate:100})
+  }
+  const queue=new MidiQueue(port,score,{origin:-.05,start:.05,end:Infinity},new Set([3]))
+  const run=ms=>{port.advance(ms);queue.schedule(ms/1000,ms)}
+  const notes=()=>port.sent.filter(e=>[8,9].includes(e.bytes[0]>>4)).map(e=>e.bytes)
+  run(0)
+  assert.deepEqual(port.sent,[])
+  run(60)
+  const on=[146,43,90],off=[130,43,0]
+  assert.deepEqual(notes(),[on,on])
+  score.setChannel(3,{volume:29})
+  run(90)
+  assert.deepEqual(port.sent.at(-1).bytes,[178,7,29])
+  assert.deepEqual(notes(),[on,on])
+  score.hold([{field:'volume',channel:3,value:75}])
+  run(92)
+  assert.deepEqual(port.sent.at(-1).bytes,[178,7,75])
+  score.hold([])
+  run(95)
+  assert.deepEqual(port.sent.at(-1).bytes,[178,7,29])
+  assert.deepEqual(notes(),[on,on])
+  score.setTrack(1,{mute:true})
+  run(105)
+  assert.deepEqual(notes(),[on,on,off])
+  run(500)
+  assert.deepEqual(notes(),[on,on,off,off,on])
+  queue.stop(510)
+  port.advance(2000)
+  assert.deepEqual(notes(),[on,on,off,off,on,off])
+  assert.equal(port.queued.length,0)
+})
+
+test('MIDI output requires a port and armed channels, forgets a hot unplug and contains send errors',async()=>{
+  const score=new StepSequence(), port=midiPort(), output=new MidiOutput(score)
+  const clock={origin:0,start:0,end:Infinity}
+  const access=Object.assign(new EventTarget(),{outputs:new Map([[port.id,port]])})
+  await output.connect(async()=>access)
+  assert.equal(port.opens,0)
+  assert.throws(()=>output.arm(1,true))
+  await assert.rejects(output.select('unknown'),RangeError)
+  await output.select(port.id)
+  assert.equal(port.opens,1)
+  output.schedule(clock,0,0)
+  assert.equal(port.sent.length,0)
+  assert.throws(()=>output.arm(17,true),RangeError)
+  output.arm(1,true)
+  assert.deepEqual(output.describe(),{connected:true,armed:[1]})
+  output.schedule(clock,0,0)
+  assert.equal(port.sent.length,4)
+  port.state='disconnected'
+  access.dispatchEvent(new Event('statechange'))
+  assert.equal(port.opens,0)
+  assert.deepEqual(output.describe(),{connected:false,armed:[]})
+  port.state='connected'
+  access.dispatchEvent(new Event('statechange'))
+  assert.deepEqual(output.describe(),{connected:false,armed:[]})
+  await output.select(port.id)
+  output.arm(2,true)
+  port.send=()=>{throw Error('unplug')}
+  output.schedule(clock,0,0)
+  assert.match(output.error,/failed/)
+  assert.equal(port.opens,0)
+  let finish
+  const late=output.connect(()=>new Promise(resolve=>{finish=resolve}))
+  output.disconnect()
+  finish(access)
+  await late
+  assert.deepEqual(output.ports(),[])
+  await output.connect(async()=>{throw Error('denied')})
+  assert.match(output.error,/permission/)
+  assert.equal(output.pending,false)
+  output.disconnect()
+})
+
+test('a port without queue cancellation never receives a future attack after Stop',async()=>{
+  const s=new StepSequence()
+  s.setStep(1,1,{velocity:85,gate:100})
+  const log=[]
+  const port={send(bytes,at){assert.equal(at,undefined);log.push([...bytes])}}
+  const q=new MidiQueue(port,s,{origin:.025,start:.025,end:1},new Set([1]))
+  q.schedule(0)
+  assert.deepEqual(log,[])
+  q.stop()
+  await new Promise(resolve=>setTimeout(resolve,40))
+  assert.deepEqual(log,[])
+  q.schedule(.04)
+  assert.deepEqual(log.at(-1),[144,60,85])
+  q.stop()
+  assert.deepEqual(log.at(-1),[128,60,0])
+})
+
+test('opening a MIDI port can be cancelled before it finishes',async()=>{
+  const output=new MidiOutput(new StepSequence()),port=midiPort()
+  const access=Object.assign(new EventTarget(),{outputs:new Map([[port.id,port]])})
+  await output.connect(async()=>access)
+  let finish
+  port.open=()=>new Promise(resolve=>{port.opens++;finish=resolve})
+  const selecting=output.select(port.id)
+  output.disconnect()
+  finish()
+  await selecting
+  assert.equal(port.opens,0)
+  assert.equal(output.pending,false)
+  assert.deepEqual(output.describe(),{connected:false,armed:[]})
+})
+
+test('a release and the next downbeat share a window across 924 tempo, length, seek and origin combinations',()=>{
+  for(const tempo of [30,90,113,117,120,137,144,200,240,299,300]) for(const length of [1,2,3,7,16,23,24]){
+    const s=new StepSequence()
+    s.clock(tempo,length)
+    for(let i=1;i<=length;i++)s.setStep(1,i,{velocity:80,gate:100})
+    for(const skip of [0,1,3,13]) for(const start of [0,.055,7.002]){
+      const span=s.seconds
+      const clock={origin:start-span*skip,start,end:start+span*5}
+      const notes=[]
+      const queue=new MidiQueue({
+        send([status],ms){if([8,9].includes(status>>4))notes.push([status>>4,ms])},
+        clear(){},
+      },s,clock,new Set([1]))
+      for(let ms=0;ms<5*span*1000;ms+=20)queue.schedule(start+ms/1000,ms)
+      const where=JSON.stringify({tempo,length,skip,start})
+      assert.equal(notes.length,length*10,where)
+      for(const [i,[cmd,ms]] of notes.entries()){
+        assert.equal(cmd,i%2?8:9,where)
+        assert.ok(Math.abs(ms-Math.ceil(i/2)*15000/tempo)<1e-6,where)
+      }
+    }
+  }
+})

@@ -6,7 +6,7 @@ import { hostChecks } from './sdk-music-host-browser.mjs'
 import { midiEffectsChecks } from './sdk-midi-effects-browser.mjs'
 import { documentChecks } from './sdk-music-documents.mjs'
 import { samplerChecks } from './sdk-sampler-browser.mjs'
-import { musicSessionChecks, musicTimingChecks } from './sdk-music-browser.mjs'
+import { musicSessionChecks, musicTimingChecks, musicMidiOutputChecks } from './sdk-music-browser.mjs'
 import { mapChecks } from './sdk-map-browser.mjs'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
@@ -1052,6 +1052,8 @@ export async function checkStudioBrowser(folder) {
         await musicSessionChecks(page)
         await open('waterfallmusic')
         await musicTimingChecks(page)
+        await open('waterfallmusic')
+        await musicMidiOutputChecks(page)
         await open('waterfallmusic')
         await samplerChecks(page)
         await open('waterfallmusic')
