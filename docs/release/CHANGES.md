@@ -5,6 +5,7 @@
 ## 1.22.0 · Visit 27 North Carolina waterfalls
 
 - Open Tours → North Carolina Waterfalls. Follow the smooth slab at Sliding Rock, the split above Linville Falls and the last drop at Window Falls. Each stop shows the same water from three angles. Pick a stop in Scenes to edit it.
+- On desktop, watch the incoming waterfall move while the full scene loads. The ring around the menu shows when work is still in progress. In Device limits, set While loading to Auto, Light or Full only.
 - In Waterfall Designer, choose Granite slide and open Course. Lower the lip for a shallow run, bend the channel or divide the flow around a rock.
 - Open Apps → Video → Video Router. Cue a second view on Preview and move the T-bar halfway to blend it with Program. Press Cut to swap the two views or Auto for a two-beat dissolve.
 - Hold up or down on the D-pad to tilt the camera in place. With a compatible DualSense, open KEYBINDINGZ → DualSense to set up motion aiming and adjust the trigger resistance.
