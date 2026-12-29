@@ -190,6 +190,108 @@ const dripping = {
   orbDripKick: 0.3,
 }
 
+test('drip sites stay separate and follow the surface as a pointed shape opens and closes', () => {
+  for (const patch of [
+    { orbRibbons: 0, orbSpikes: 100 },
+    { orbRibbons: 0, orbSpikes: 100, orbBandTilt: 0 },
+    { orbSpikes: 100 },
+    { orbHalfTurns: 1, orbBandDepth: .24 },
+    { orbSpikes: 90, orbHalfTurns: 3, orbBandDepth: .34 },
+    { orbSpikes: 95, orbHalfTurns: 3, orbBandDepth: .14, orbBandTilt: 0 },
+  ]) {
+    const s = { ...dripping, orbBandTilt: 53, orbBandDepth: 1, orbHalfTurns: 0, orbBandTurn: .08,
+      orbBandRoll: .06, orbMorphHz: .25, orbSpikeCount: 11, orbDripSpread: .75, ...patch }
+    const field = new m.SuspendedField(), sites = Array.from({ length: 5 }, () => new Vector3())
+    const point = new Vector3()
+    for (let tick = 0; tick <= 480; tick++) {
+      field.update(s, tick / 120)
+      const [x, y, z, r, h] = field.data.subarray(m.headerLength)
+      for (const [i, previous] of sites.entries()) {
+        field.seat(s, 1 + i, point)
+        if (tick) assert.ok(previous.distanceTo(point) < .025, 'wet point jumped to another tip')
+        for (let j = 0; j < i; j++) assert.ok(sites[j].distanceTo(point) > .05, 'two sites coincided')
+        const clearance = dy => field.profile.distance((point.x - x) / r, (point.y - y - dy) / h, (point.z - z) / r)
+        close(clearance(0), 0, 1e-5)
+        assert.ok(clearance(.01) > 0, 'neck points inside the form')
+        previous.copy(point)
+      }
+    }
+  }
+})
+
+test('dense rain clears the tips and rolled edges even with more outlets than points per row', () => {
+  const field = new m.SuspendedField(), p = new Vector3()
+  for (const orbBandTilt of [-90, 0, 32, 53, 90, 180])
+    for (const orbSpikeCount of [5, 11, 20])
+      for (const orbBandDepth of [.1, 1]) {
+        const s = { ...dripping, orbBandTilt, orbSpikeCount, orbBandDepth, orbSpikes: 100,
+          orbHalfTurns: 3, orbDripSites: 8, orbDripSpread: .95, orbBandRoll: .06 }
+        for (let i = 0; i < 32; i++) {
+          field.update(s, i / 8)
+          const [x, y, z, r, h] = field.data.subarray(m.headerLength)
+          for (let event = 1; event <= 8; event++) {
+            field.seat(s, event, p)
+            const clearance = dy => field.profile.distance((p.x - x) / r, (p.y - y) / h - dy, (p.z - z) / r)
+            close(clearance(0), 0, 1e-5)
+            assert.ok(clearance(.01) >= 0)
+          }
+        }
+      }
+})
+
+test('a spinning ring throws the drop along the tangent even with a stationary centre', () => {
+  for (const turn of [-.21, .21]) {
+    const s = { ...dripping, orbDripVar: 0, orbDripSpread: 0, orbBandTurn: turn, orbBandTilt: 55, orbContact: 0 }
+    const contact = new m.Simulation().spheres
+    const field = new m.SuspendedField(), now = new Vector3(), previous = new Vector3()
+    const dt = 1 / 120, time = 1 / s.orbDrip
+    field.update(s, time - dt)
+    field.seat(s, 1, previous)
+    field.update(s, time)
+    field.seat(s, 1, now)
+    const drops = []
+    contact.dripPhase = 1 - s.orbDrip * dt
+    contact.advance(s, time, 0, 0, dt, false, (_, velocity) => drops.push(velocity))
+    assert.ok(drops.length && Math.abs(drops[0].x) > .4)
+    for (const velocity of drops) {
+      close(velocity.x, (now.x - previous.x) / dt)
+      close(velocity.z, (now.z - previous.z) / dt)
+    }
+  }
+})
+
+test('the core of a fast pour narrows with the flow per site', () => {
+  const water = { ...dripping, viscosity: 1, orbDripVar: 0, orbDrip: 18, orbDripSites: 1 }
+  const release = patch => m.hangingDrop({ ...water, ...patch }, 1, 1, 1)
+  const pour = release({})
+  close(pour.end, 0)
+  assert.ok(pour.top >= .5 * water.orbDripRadius)
+  assert.equal(pour.beads[1] + pour.beads[3], 0)
+  // Splitting the feed eight ways gives each site the same recovery time
+  // as a single outlet at one eighth of the flow.
+  const split = release({ orbDripSites: 8 })
+  close(split.top, release({ orbDrip: water.orbDrip / 8 }).top)
+  assert.ok(split.top > 0 && split.top < pour.top)
+  close(release({ orbDrip: 1 }).top, 0)
+})
+
+test('satellites take their volume from the pendant bead and fade away on short or viscous threads', () => {
+  const drop = (viscosity, orbDripLength) => m.hangingDrop(
+    { ...dripping, orbDripVar: 0, viscosity, orbDripLength }, 1, 1, 1,
+  )
+  const satellite = d => d.beads[1] ** 3 + d.beads[3] ** 3
+  const water = drop(1, 4)
+  assert.ok(water.beads[1] && water.beads[3])
+  assert.equal(satellite(drop(8500, 4)), 0)
+  assert.equal(satellite(drop(1, .8)), 0)
+  assert.ok(satellite(drop(1, 1.1)) < satellite(drop(1, 1.5)))
+  for (const viscosity of [1, 75, 200, 8500])
+    for (const length of [.5, 1.2, 2.7, 4]) {
+      const d = drop(viscosity, length)
+      close(d.radius ** 3 + satellite(d), dripping.orbDripRadius ** 3, 1e-12)
+    }
+})
+
 test('A drop falls on from where it hung, and the small drops of its neck follow it', () => {
   for (const orbRibbons of [0, 1])
     for (const patch of [{}, { orbContact: 0 }, { orbDrip: 16, orbDripSites: 8 }, { orbDripVar: 0 }]) {

@@ -388,6 +388,72 @@ export class RibbonProfile {
     return out
   }
 
+  /** A fed site stays on its own meridian while the shape breathes. Finding
+   * the global minimum every frame would swap tips as they retract. */
+  dripPoint(s: Settings, seat: number, seats: number, jitter: number, out: Vector3) {
+    const tilt = Math.abs(this.st)
+    // On a level hoop the entire rim can drain. On a steep one the streams
+    // gather along the downhill arc. Give each site its own part of it.
+    const half = s.orbDripSpread * (Math.PI - 1.9 * Math.min(1, 2 * tilt))
+    const middle = this.st < 0 ? -Math.PI / 2 : Math.PI / 2
+    const spacing = 2 * half / seats
+    const slot = seat - (seats - 1) / 2
+    if (s.orbSpikes) {
+      // Use the chosen pattern even at the smooth end of a loop. The nearest
+      // row to gravity is either the equator or the lower flanking row.
+      const side = -Math.sign(this.ct)
+      const pitch = tau / this.points
+      const row = Math.abs(this.ct) < .5 ? 0 : side
+      const offset = row ? .5 : 0
+      const target = (middle + slot * spacing) / pitch
+      if (spacing >= pitch || seats === 1) {
+        const u = pitch * (Math.round(target - offset) + offset)
+        return this.wetPoint(u, this.rowAngle(u, row), out)
+      }
+      // On an inclined form the staggered row can share the flow. Keep
+      // to the lower half and respect narrow spread settings.
+      if (spacing >= pitch / 2 && tilt > .5 && Math.abs(this.ct) > .3) {
+        const k = Math.round(2 * middle / pitch - (seats - 1) / 2) + seat
+        const u = k * pitch / 2
+        return this.wetPoint(u, this.rowAngle(u, k % 2 ? side : 0), out)
+      }
+    }
+    const u = middle + spacing * (slot + .7 * jitter)
+    // Between the rows the cone heights and their slopes are zero. Give
+    // crowded sites their own paths there. On a flattening band blend
+    // towards gravity to stay on the lower face as the edge rolls.
+    const guide = s.orbSpikes ? this.thickness / this.width : 0
+    const spread = .38 * s.orbDripSpread * Math.max(0, 1 - this.major / this.width)
+    const slope = -(this.st * Math.sin(u) + spread) * (1 - guide) - Math.cos(Math.PI / 6) * guide
+    const down = this.ct * (1 - guide) + .5 * Math.sign(this.ct) * guide
+    const a = this.arc < Math.PI ? 0 : this.phase + this.twist * u
+    const x = this.width * (slope * Math.cos(a) + down * Math.sin(a))
+    const y = this.thickness * (-slope * Math.sin(a) + down * Math.cos(a))
+    return this.wetPoint(u, Math.atan2(-y, -x), out)
+  }
+
+  /** A thin twisted edge can curl under its own tip. If the neck enters
+   * liquid, trace down to the exposed skin at the same horizontal point. */
+  private wetPoint(u: number, v: number, point: Vector3) {
+    this.position(u, v, point)
+    if (!this.spikes || this.thickness === this.width) return point
+    const { x, y, z } = point
+    let lo = .01
+    if (this.distance(x, y - lo, z) >= 0) return point
+    let hi = lo * 2
+    while (hi < 2 && this.distance(x, y - hi, z) < 0) {
+      lo = hi
+      hi *= 2
+    }
+    for (let i = 0; i < 20; i++) {
+      const mid = (lo + hi) / 2
+      if (this.distance(x, y - mid, z) < 0) lo = mid
+      else hi = mid
+    }
+    point.y -= hi
+    return point
+  }
+
   /** Evaluate an implicit ellipse in the local meridian. The tangential
    * gradient is essential on a twisted strip. Omitting it makes particles
    * bounce as if the band were an untwisted torus. Returns signed clearance

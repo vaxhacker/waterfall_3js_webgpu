@@ -52,7 +52,9 @@ Changing the motion or count keeps your chosen position and can raise the group 
 
 Try **Dew** for an occasional bead, **Drops** for distinct drops, **Threads** for long necks, **Rain** for a shower or **Pour** for a steady stream. Adjust **Drip rate** and **Drip radius** below the choices. **Off** stops new drips. Drops already in the air keep falling.
 
-The sleeve shows where each drop hangs, including along the wet edge of a ribbon. For a closer look, choose **Glass torus**, then **Threads**, and slow the scene down.
+Choose **Crown** in **Shape**, then **Rain** in **Drips**. Watch the lower points feed separate streams. In **Dials → Ribbons and Möbius bands**, raise **Ribbon rotation** to throw drops sideways. Turn on **Loop** to see the same sites follow the shape as it opens and closes.
+
+For a close look at a single release, try **Glass torus** and **Threads**, then slow the scene down. In **Dials → Dripping**, turn **Drip spread** down to zero for one stream per form. Increase **Drip stretch** to draw out the neck. Water can leave tiny beads behind when it breaks. Thick liquids draw a thread that pulls back together.
 
 ## Dials
 

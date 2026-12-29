@@ -108,7 +108,8 @@ float attached(vec3 p,Drop b,int row){
   float widening=foot*exp(-max(0.,down)/flare)*(1.-t*t);
   float steep=widening/flare+2.*foot*t/max(reach,foot);
   float neck=(across-max(least,mix(lineData.z,lineData.w,t)+widening))/sqrt(1.+steep*steep);
-  neck=max(neck,max(-down,down-reach));
+  if(down<0.) neck=length(vec2(across,down))-max(least,lineData.z+foot);
+  else if(down>reach) neck=length(vec2(max(0.,neck),down-reach));
   vec4 beads=texelFetch(drops,ivec2(4,row),0);
   for(int i=0;i<2;i++){
     vec2 bead=i==0?beads.xy:beads.zw;

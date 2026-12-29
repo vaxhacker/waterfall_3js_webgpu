@@ -194,8 +194,12 @@ export class SphereContacts {
         if (moment <= last || moment > this.dripPhase) continue
         const p = new Vector3(), drop = this.end.hanging(s, event, moment, p)
         const j = base(this.end.host)
-        const velocity = new Vector3(a[j]! - old[j]!, a[j + 1]! - old[j + 1]!, a[j + 2]! - old[j + 2]!)
-          .multiplyScalar(1 / dt).clampLength(0, 8)
+        // Follow the wet point through spin, pulse and morph. A change of
+        // host at an overlap is a handoff, not a kick across the gap.
+        const velocity = this.start.seat(s, event, new Vector3())
+        if (this.start.host === this.end.host) velocity.subVectors(p, velocity)
+        else velocity.set(a[j]! - old[j]!, a[j + 1]! - old[j + 1]!, a[j + 2]! - old[j + 2]!)
+        velocity.multiplyScalar(1 / dt).clampLength(0, 8)
         // The neck was drawn out between the still surface and the falling
         // drop, so what is left of it falls more slowly.
         const [high, small, low, smallest] = drop.beads

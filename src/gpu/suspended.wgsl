@@ -420,6 +420,23 @@ fn ribbonLocal(v: vec3f) -> vec3f {
   return vec3f(v.x * a.z - v.z * a.w, v.y * a.x + d * a.y, d * a.x - v.y * a.y);
 }
 
+// Local gradient and signed distance shared by reflections and wet joins.
+// The radial bound stays outside this function to skip empty ray steps.
+fn ribbonSurface(q: vec3f, r: f32, offset: vec2f) -> vec4f {
+  let widths = groupLens.profile.xy;
+  let u = atan2(q.z, q.x);
+  let angle = groupLens.profile.z + groupLens.counts.w * u;
+  let c = cos(angle);
+  let s = sin(angle);
+  let uv = vec2f(dot(offset, vec2f(c, s)), dot(offset, vec2f(-s, c)));
+  let grad = uv / (widths * widths);
+  let norm = sqrt(max(0., dot(uv, grad)));
+  let spike = orbSpike(u, offset);
+  let slope = orbGradient(vec3f(q.x, 0., q.z) / r, r, offset, uv, c, s, spike);
+  let gap = (norm - 1. - spike.x) * norm / max(.00001, length(slope));
+  return vec4f(slope, gap);
+}
+
 // Same elliptical cross section and twist as ribbonVertex and RibbonProfile.
 // The outer ellipsoid only bounds the search. A ray through the hole misses.
 fn ribbonReturn(p: vec3f, dir: vec3f, index: u32, start: f32, stop: f32) -> ReturnHit {
@@ -429,7 +446,6 @@ fn ribbonReturn(p: vec3f, dir: vec3f, index: u32, start: f32, stop: f32) -> Retu
   let v = ribbonLocal(dir / axes);
   let scale = inverseSqrt(dot(v, v));
   let widths = groupLens.profile.xy;
-  let twist = groupLens.counts.w;
   var t = start;
   for (var step = 0u; step < select(18u, 36u, groupLens.shape.x > 0.); step++) {
     if (t >= stop) {
@@ -443,16 +459,9 @@ fn ribbonReturn(p: vec3f, dir: vec3f, index: u32, start: f32, stop: f32) -> Retu
       t += tube * scale;
       continue;
     }
-    let u = atan2(q.z, q.x);
-    let angle = groupLens.profile.z + twist * u;
-    let c = cos(angle);
-    let s = sin(angle);
-    let uv = vec2f(dot(offset, vec2f(c, s)), dot(offset, vec2f(-s, c)));
-    let grad = uv / (widths * widths);
-    let norm = sqrt(max(0., dot(uv, grad)));
-    let spike = orbSpike(u, offset);
-    let slope = orbGradient(vec3f(q.x, 0., q.z) / r, r, offset, uv, c, s, spike);
-    let gap = max(tube, (norm - 1. - spike.x) * norm / max(.00001, length(slope)));
+    let surface = ribbonSurface(q, r, offset);
+    let slope = surface.xyz;
+    let gap = max(tube, surface.w);
     if (gap < min(.0016, .12 * widths.y)) {
       if (dot(slope, slope) < 1e-12) {
         break;

@@ -18,8 +18,7 @@ const step = (a: number, b: number, x: number) => {
 }
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t
 
-/** Places that drip at the same time. Every form has one, and without a spread
- * only one, at its lowest point. */
+/** Simultaneous outlets. With no spread, each form feeds one stream. */
 export function dripPlaces(s: Settings) {
   return Math.min(maxDripPlaces, Math.max(1, s.orbDripSpread > 0 ? Math.round(s.orbDripSites) : 1, Math.round(s.orbCount)))
 }
@@ -80,7 +79,7 @@ export function hangingDrop(s: Settings, event: number, phase: number, parent: n
   const thick = dripThickness(s), g = s.gravity * (1 - 0.8 * thick)
   const pace = Math.sqrt(usual / s.gravity)
   // A place that lets go every few moments never quite closes its neck.
-  const string = 1 - step(5, 17, places / rate / pace)
+  const string = 1 - step(1.5, 6, places / rate / pace)
   const stretch = s.orbDripLength * (1 + 1.6 * string + 1.2 * thick)
   let length = full * stretch * (1 + 0.8 * vary * (2 * beadNoise(seed + 2, event) - 1))
   let falling = (Math.sqrt(s.orbDripKick ** 2 + 2 * g * length) - s.orbDripKick) / g
@@ -91,12 +90,17 @@ export function hangingDrop(s: Settings, event: number, phase: number, parent: n
   const seconds = Math.max(0, falling - left), gone = falling > 0 ? seconds / falling : 1 - left / life
   const beads: HangingDrop['beads'] = [0.5, 0, 0.75, 0]
   let kept = 1
-  if (thick < 0.5) {
+  // Short threads retract into the main drop. Give satellites a gradual
+  // onset, and deduct their final volume from the parent exactly once.
+  const satellite = 1 - step(.12, .5, thick)
+  if (satellite) {
     const swell = step(0.5, 1, gone)
     for (const [j, least, chance] of [[0, 1, 0.12], [1, 2.4, 0.4]] as const) {
       const odds = beadNoise(seed + 3 + j, event), size = beadNoise(seed + 11 + j, event)
-      if (length < least * full || (vary > 0 && odds < chance)) continue
-      const r = full * (j ? 0.12 + 0.12 * size : 0.2 + 0.15 * size)
+      if (vary > 0 && odds < chance) continue
+      const fraction = satellite * step(least, least + .6, length / full)
+      const r = full * fraction * (j ? 0.12 + 0.12 * size : 0.2 + 0.15 * size)
+      if (r < .001) continue
       kept -= (r / full) ** 3
       beads[2 * j] = (j ? 0.7 : 0.38) + 0.14 * vary * (2 * odds - 1)
       beads[2 * j + 1] = r * swell
@@ -108,7 +112,12 @@ export function hangingDrop(s: Settings, event: number, phase: number, parent: n
   const radius = full * Math.max(0.01, Math.cbrt(kept * lerp(0.2 * taken, 1, share)))
   const stump = (0.12 + 0.42 * string) * usual * stretch + 0.5 * usual
   const bounce = back * (0.7 + 0.3 * Math.cos(dripPace(s, usual) * 0.8 * since))
-  const neck = 0.72 * radius, rope = usual * (0.2 * string + 0.22 * thick), parting = step(0, 0.4, gone)
+  // A fast supply feeds a continuous core while individual bulbs separate.
+  const neck = .72 * radius, rope = usual * (.52 * string + .22 * thick), parting = step(0, .4, gone)
+  // Inertial pinch-off scales as time remaining to the 2/3 power, viscous
+  // pinch-off linearly. Blend the two limits (Li & Sprittles, JFM 2016).
+  const leftFraction = 1 - gone
+  const pinch = lerp(Math.cbrt(leftFraction ** 2), leftFraction, thick)
   const cone = 0.22 * usual * (stretch + 1) + 0.25 * usual
   const reach = radius * (1.15 * step(0, 1, share) - 0.1) + stump * bounce + s.orbDripKick * seconds + 0.5 * g * seconds * seconds
   return {
@@ -120,7 +129,7 @@ export function hangingDrop(s: Settings, event: number, phase: number, parent: n
     foot: usual * 0.42 * Math.max(back, parting) * step(0.2, 1, reach / usual),
     flare: lerp(0.4 * usual, cone, Math.max(back, parting)),
     top: lerp(lerp(rope, neck, step(0, 0.3, share)), rope, Math.sqrt(gone)),
-    end: neck * Math.cbrt((1 - gone) ** 2) / Math.sqrt(1 + (0.6 * (length * gone * gone)) / Math.max(1e-4, full)),
+    end: neck * pinch / Math.sqrt(1 + (0.6 * (length * gone * gone)) / Math.max(1e-4, full)),
     beads,
   }
 }

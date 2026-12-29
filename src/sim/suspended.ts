@@ -943,29 +943,32 @@ export class SuspendedField {
     }
   }
 
-  /** The lowest wet place of a form, `out` of it by a share of its spread and
-   * towards an angle. Where another form covers that place, its own lowest one. */
+  /** Instantaneous low point for runoff, or a spot on a round lens. */
   attach(i: number, out: number, angle: number, point: Vector3) {
-    const a = this.data, k = headerLength + i * sphereStride
     if (i < this.ribbons) this.profile.underside(out * Math.cos(angle), point)
     else {
       const radial = 0.5 * out
       point.set(radial * Math.cos(angle), -Math.sqrt(1 - radial * radial), radial * Math.sin(angle))
     }
+    return this.placed(i, point)
+  }
+
+  private placed(i: number, point: Vector3) {
+    const a = this.data, k = headerLength + i * sphereStride
     this.host = i
     return point.set(a[k]! + point.x * a[k + 3]!, a[k + 1]! + point.y * a[k + 4]!, a[k + 2]! + point.z * a[k + 3]!)
   }
 
   /** The place that drop number `event` leaves from. Places stay where they
    * are on a form, so that one drop after another comes from the same one. */
-  private seat(s: Settings, event: number, point: Vector3) {
+  seat(s: Settings, event: number, point: Vector3) {
     const forms = Math.round(s.orbCount), places = dripPlaces(s)
     const place = (event - 1) % places, i = place % forms, seat = Math.floor(place / forms)
     const seats = Math.floor((places - 1 - i) / forms) + 1
     const near = beadNoise(s.orbSeed + 3, place), turn = beadNoise(s.orbSeed + 4, place) - 0.5
     if (i < this.ribbons) {
-      const along = seats > 1 ? (2 * (seat + 0.5 + 0.7 * turn)) / seats - 1 : turn
-      return this.attach(i, along * s.orbDripSpread, 0, point)
+      this.profile.dripPoint(s, seat, seats, turn, point)
+      return this.placed(i, point)
     }
     // One place at the bottom, the others round it.
     const out = s.orbDripSpread * (seat ? 0.75 + 0.25 * near : 0.3 * near)
