@@ -334,6 +334,9 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
       changes: [...this.changes],
     }
   }
+  get changingScene() {
+    return this.releaseAt > 0 || (!!this.passage && this.passage.kind !== 'ab')
+  }
   private get other() {
     return this.active === 0 ? 1 : 0
   }

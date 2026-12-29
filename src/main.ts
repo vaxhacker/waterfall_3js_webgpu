@@ -1103,7 +1103,7 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost,
     this.limitVolume()
     if (!restored && (!lab.ready || lab.sim.paused || (player.tour.fadeIn && !player.cued))) this.jumpToCue(0)
     else {
-      if (!restored) lab.liveSpeakers()
+      if (!restored) lab.resetSpeakerTape()
       player.enter(joinTours(lab.settings, this.planned(player.current), this.calm.matches))
       // After an update, the scene on screen is still to be built. It goes first.
       if (lab.ready) this.waitingForMorph = this.waitFor(this.planned(player.current), player.exit)
@@ -1259,7 +1259,7 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost,
     const { position, tour } = player
     const back = direction === -1 && this.ahead > 0
     if (!this.lab.sim.paused && (back || (direction === 1 && player.next))) {
-      this.lab.liveSpeakers()
+      this.lab.resetSpeakerTape()
       if (back) this.skip(-1)
       else if (player.departing || this.track.active) {
         // A cold destination already owns the worker before its first
@@ -1535,6 +1535,7 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost,
     mix.readBeat = this.readBeat
     lab.holdVolume()
     let frame = mix.frame()
+    if (replace === 'active' || lab.index !== frame.index) lab.resetSpeakerTape()
     if (lab.ready && lab.switching && !lab.stage.scrubbing) {
       // The picture waits for a saved mix. It waits for this change of it now.
       ;({ index: lab.index, settings: lab.settings } = frame)
@@ -1636,7 +1637,7 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost,
   }
   private startMorph(index: number, settings: Settings, options?: SlideOptions) {
     this.resetTrack()
-    this.lab.liveSpeakers()
+    this.lab.resetSpeakerTape()
     this.glides.leaveScene()
     this.manualOptions = options
     this.heading = { to: settings, from: this.lab.settings }
@@ -2055,6 +2056,7 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost,
       this.tour ? [...this.drivers.above('tour')?.keys() ?? []] : undefined,
     )
     if (!frame) return
+    if (frame.swap) this.lab.resetSpeakerTape()
     this.lab.index = frame.index
     this.lab.audio.transition(this.lab.settings, frame)
     this.lab.settings = frame.settings

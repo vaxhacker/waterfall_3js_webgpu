@@ -327,6 +327,7 @@ export class FallsAudio {
     this.stopWatching ??= watchPlayback(this.studio)
     if (this.studio.ctx.state === 'running') {
       this.studio.updateScene(design, sceneTime, area, mix, waiting)
+      if (!waiting && !this.studio.changingScene) this.studio.levels.jog.recordScene()
       this.haptics.update(this.studio.ctx, this.studio.hapticSources)
     }
   }

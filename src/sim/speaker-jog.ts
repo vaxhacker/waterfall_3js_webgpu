@@ -18,7 +18,13 @@ function register(make: typeof jogKernel, name: string) {
         else if (data === 'watch' || data === 'hide') {
           this.watching = data === 'watch'
           this.report = 0
-        } else this.tape.command(data)
+        } else {
+          this.tape.command(data)
+          if (data.type === 'scene') {
+            this.report = 0
+            this.port.postMessage('scene')
+          }
+        }
       }
     }
     process(inputs: Float32Array[][], outputs: Float32Array[][]) {
@@ -49,6 +55,8 @@ export class SpeakerJog {
   private running = false
   private level = 0
   private latest: TapePosition | undefined
+  private waitingForScene = false
+  private resets = 0
   // Neither wheel needs to stay open to keep the speaker badge accurate.
   get secondsBehind() { return this.latest?.behind ?? 0 }
   get delayed() { return this.secondsBehind >= .05 }
@@ -67,10 +75,15 @@ export class SpeakerJog {
       })
       source.connect(node)
       this.node = node
-      node.port.onmessage = ({ data }: MessageEvent<TapePosition>) => this.report(data)
+      node.port.onmessage = ({ data }: MessageEvent<TapePosition | 'scene'>) => {
+        // The two wheels can still have position messages in flight when
+        // Next is pressed twice. Ignore them until the latest reset lands.
+        if (data === 'scene') this.resets--
+        else if (!this.resets) this.report(data)
+      }
       node.onprocessorerror = () => this.fail()
       this.move({ type: 'level', value: this.level })
-      if (this.running) this.move({ type: 'start' })
+      if (this.running && !this.waitingForScene) this.move({ type: 'start' })
       if (this.listeners.size) node.port.postMessage('watch')
       node.connect(ctx.destination)
       source.disconnect(ctx.destination)
@@ -86,10 +99,23 @@ export class SpeakerJog {
     this.report({ available: 0, behind: 0, speed: 1 })
   }
   move(action: JogMove) {
+    if (action.type === 'scene') {
+      this.waitingForScene = true
+      if (this.node) this.resets++
+      this.node?.port.postMessage(action)
+      this.report({ available: 0, behind: 0, speed: 1 })
+      return
+    }
     if (action.type === 'live' || action.type === 'sleep') {
       this.latest = undefined
     }
     this.node?.port.postMessage(action)
+  }
+  /** The incoming deck is now the only scene reaching the speakers. */
+  recordScene() {
+    if (!this.waitingForScene) return
+    this.waitingForScene = false
+    if (this.running) this.move({ type: 'start' })
   }
   private report(position: TapePosition) {
     this.latest = this.running && !this.closed ? position : undefined
@@ -114,7 +140,7 @@ export class SpeakerJog {
     }
     if (running === this.running) return
     this.running = running
-    this.move({ type: running ? 'start' : 'sleep' })
+    if (!running || !this.waitingForScene) this.move({ type: running ? 'start' : 'sleep' })
   }
   close() {
     this.closed = true

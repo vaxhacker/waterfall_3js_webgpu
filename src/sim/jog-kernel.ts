@@ -4,7 +4,7 @@ export type JogMove =
   | { type: 'release'; inertia: number }
   | { type: 'brake'; strength: number }
   | { type: 'level'; value: number }
-  | { type: 'live' | 'back' | 'sleep' | 'start' }
+  | { type: 'live' | 'back' | 'sleep' | 'start' | 'scene' }
 
 export interface TapePosition {
   behind: number
@@ -52,7 +52,11 @@ export function jogKernel(rate: number, seconds = 120) {
       case 'start':
         awake = true
         return
+      case 'scene':
       case 'sleep':
+        // Drop the address range in constant time. Neither the outgoing fade
+        // nor a queued seek can put old samples on the new scene's tape.
+        if (move.type === 'scene') writer = previous = targetDelay = contact = 0
         // Mute and suspend stop reading the tape immediately. The live
         // feed already owns the speaker fade and may be completely silent.
         awake = false

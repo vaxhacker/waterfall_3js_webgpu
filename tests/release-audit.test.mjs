@@ -3605,7 +3605,7 @@ test('scene history and validated imports hand off decks, ordinary Undo and reje
   shell.edits.undo()
   shell.applyShared(file)
   assert.deepEqual(cuts, [[76, 0], [0, 76], [76, 0], [0, 76], [76, 0]])
-  assert.deepEqual(tape, Array(5).fill('live'))
+  assert.deepEqual(tape, Array(5).fill('scene'))
 })
 
 test('a saved A/B mix returns to live speakers without collapsing the two decks', () => {
@@ -3619,22 +3619,24 @@ test('a saved A/B mix returns to live speakers without collapsing the two decks'
   Object.defineProperty(lab.audio, 'jog', { value: { delayed: true, move: command => tape.push(command.type) } })
   lab.audio.jump = () => assert.fail('A/B mix already owns both decks')
   shell.applyShared(file)
-  assert.deepEqual(tape, ['live'])
+  assert.deepEqual(tape, ['scene'])
   assert.equal(lab.crossfader.slot('B').index, 5)
   assert.equal(lab.crossfader.active, lab.crossfader.slot('B'))
 })
 
-test('manual tour moves leave replay, automatic cue changes and invalid seeks keep it', () => {
+test('manual and automatic tour changes reset the tape but invalid seeks keep it', () => {
   const { shell, lab, run } = watching(briefly('Four', 0, 4, true))
   const tape = []
   Object.defineProperty(lab.audio, 'jog', { value: { delayed: true, move: command => tape.push(command.type) } })
   run(2.5)
+  assert.ok(tape.length > 0 && tape.every(action => action === 'scene'))
+  tape.length = 0
   shell.jumpToCue(-1)
   assert.deepEqual(tape, [])
   shell.jumpToCue(0)
-  assert.deepEqual(tape, ['live'])
+  assert.deepEqual(tape, ['scene'])
   shell.stepCue(1)
-  assert.deepEqual(tape, ['live', 'live'])
+  assert.deepEqual(tape, ['scene', 'scene'])
 })
 
 test('manual scene picks return delayed speakers to live while an instrument edit keeps replay', () => {
@@ -3646,13 +3648,13 @@ test('manual scene picks return delayed speakers to live while an instrument edi
     shell.change({ detail: { audioApollo: 76 } })
     assert.deepEqual(moves, [])
     pick(shell)
-    assert.deepEqual(moves, [{ type: 'live' }])
+    assert.deepEqual(moves, [{ type: 'scene' }])
     // A second selection can immediately follow a backward step. The
     // audio thread has not yet reported that the head is behind.
     jog.delayed = false
     jog.move({ type: 'step', seconds: -1 })
     shell.load(2)
-    assert.deepEqual(moves.slice(1), [{ type: 'step', seconds: -1 }, { type: 'live' }])
+    assert.deepEqual(moves.slice(1), [{ type: 'step', seconds: -1 }, { type: 'scene' }])
   }
 })
 

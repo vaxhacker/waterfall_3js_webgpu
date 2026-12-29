@@ -5,7 +5,7 @@
     "changes": [
       "Turn Sensitivity in SCRUBZ to set how far a drag moves the tape. The rim, hub and Volume wheel share a range of 0.25× to 4×. Double-click to reset to 1×.",
       "Switch between Reel and Vinyl in SCRUBZ. Tap the counter to go live, then choose Back to return to the sound you left while it is still on tape.",
-      "Random, Next, Previous and manual scene changes return the speakers to live sound. The outgoing instruments fade away. Automatic tour changes keep your place on the tape.",
+      "Every scene change, including a tour cue, returns the speakers to Live and clears the tape and Back. Recording starts fresh after the outgoing instruments fade away.",
       "Bass Fissure uses softer grains and percussion. Saved edits keep their earlier sound.",
       "Press Chain again to hide it. Long chains show their headings first and fill in the controls over several frames. Mixer keeps its controls when you return from Strips only.",
       "In PX-24, press Map A or Map B and touch a dial. Use Glide for each lane and Layer to keep its LFO and sidechain movement.",

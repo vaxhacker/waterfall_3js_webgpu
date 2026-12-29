@@ -614,10 +614,11 @@ export async function checkSpeakerTape(fixture, page) {
 
     // Two commands in the same task reach the worklet before its next
     // position report. Wait for fresh audio frames, not the cached LIVE badge.
-    const behind = await fixture.evaluate(el => {
+    const fresh = await fixture.evaluate(el => {
       const jog = el.lab.audio.jog
       jog.move({ type: 'step', seconds: -1 })
       el.stepScene(1)
+      jog.move({ type: 'back' })
       return new Promise((resolve, reject) => {
         const timer = setTimeout(() => {
           stop()
@@ -628,11 +629,13 @@ export async function checkSpeakerTape(fixture, page) {
           if (++reports < 10) return
           clearTimeout(timer)
           stop()
-          resolve(position.behind)
+          resolve(position)
         })
       })
     })
-    assert.equal(behind, 0, 'a scene pick supersedes even an unreported rewind')
+    assert.equal(fresh.behind, 0, 'a scene pick supersedes even an unreported rewind')
+    assert.equal(fresh.returnDelay, undefined, 'Back cannot reach the previous scene')
+    assert.ok(fresh.available < 1, 'only the new scene can be recorded')
   } finally {
     await touch.detach()
     await fixture.evaluate(el => el.lab.audio.close())

@@ -330,17 +330,15 @@ export class Lab {
       if (slot.before) slot.before.settings = apply(slot.before.settings)
     }
   }
-  // Manual navigation leaves replay. Automatic tour ticks and ordinary
-  // edits keep the speaker tape where the listener put it.
-  liveSpeakers() {
-    // The wheel can move and close before its next position report. Queue
-    // this behind the gesture even if the last reported position was live.
-    this.audio.jog?.move({ type: 'live' })
+  // Ordinary edits stay on the tape. A new scene always starts fresh,
+  // even if the previous wheel gesture has not been reported yet.
+  resetSpeakerTape() {
+    this.audio.jog?.move({ type: 'scene' })
   }
   /** Hand the old instruments and inserts to the outgoing deck. The
    * mixer starts the fade when the new scene is ready to be heard. */
   cutTo(target: Settings) {
-    this.liveSpeakers()
+    this.resetSpeakerTape()
     this.audio.jump(this.settings, target)
     this.settings = target
   }
@@ -360,7 +358,7 @@ export class Lab {
     // The file has the blend. A mix is drawn on the land of its near deck.
     if (mix) {
       // The crossfader owns both decks and restores their relative gain.
-      this.liveSpeakers()
+      this.resetSpeakerTape()
       mix.display(settings)
       this.settings = mix.frame().settings
     } else this.cutTo(settings)
