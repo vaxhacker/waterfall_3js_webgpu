@@ -1954,10 +1954,10 @@ export class Renderer {
     const crown =
       s.crown > 0 &&
       sim.rings.some(
-        (size, j) =>
+        (size, j, rings) =>
           j % 4 === 3 &&
           size > 0 &&
-          (sim.time - (sim.rings[j - 1] ?? 0)) * Math.sqrt(s.gravity / 9.81) <
+          (sim.time - (rings[j - 1] ?? 0)) * Math.sqrt(s.gravity / 9.81) <
             Math.max(0.05, 0.46 * Math.sqrt(size * s.crown)),
       )
     // A submerged eye sees the rim through the refracting pool. Above
