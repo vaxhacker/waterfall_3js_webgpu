@@ -367,7 +367,8 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost 
     if (e.detail.remix) this.inputScene.edited = edited
     const { index, settings } = randomScene(this.lab.settings, e.detail)
     this.lab.index = index
-    this.lab.settings = settings
+    if (!e.detail.remix) this.cutTo(settings)
+    else this.lab.settings = settings
     this.lab.clear()
     this.requestUpdate()
   }
@@ -1620,6 +1621,7 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost 
   }
   private startMorph(index: number, settings: Settings, options?: SlideOptions) {
     this.resetTrack()
+    this.liveSpeakers()
     this.glides.leaveScene()
     this.manualOptions = options
     this.heading = { to: settings, from: this.lab.settings }
@@ -3362,6 +3364,20 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost 
     )
       this.lab.camera.frame(this.editable, base.diveEnabled)
   }
+  // A delayed speaker plays the old tape even after the mixer has retired
+  // the outgoing deck. Only manual navigation leaves replay, never a tour tick.
+  private liveSpeakers() {
+    const { jog } = this.lab.audio
+    if (jog?.delayed) jog.move({ type: 'live' })
+  }
+  /** A manual change of scene hands the old instruments and their inserts
+   * to the outgoing deck. The mixer starts the fade when the new scene is ready. */
+  private cutTo(target: Settings) {
+    this.liveSpeakers()
+    const { lab } = this
+    lab.audio.jump(lab.settings, target)
+    lab.settings = target
+  }
   private load(index: number, kind: 'open' | 'browse' = 'open') {
     const start = performance.now(), source = this.popup === 'presets' ? 'picker' : kind
     this.resetTrack()
@@ -3369,7 +3385,7 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost 
     this.opened = {}
     this.newScene()
     this.lab.index = (index + presets.length) % presets.length
-    this.lab.settings = this.keepVolume(preset(this.index, this.lab.settings))
+    this.cutTo(this.keepVolume(preset(this.index, this.lab.settings)))
     this.lab.clear(undefined, { start, source })
     this.achievements.switched(this.index)
     if (kind === 'browse') popularity('scene_browse', this.index)

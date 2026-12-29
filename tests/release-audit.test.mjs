@@ -3582,6 +3582,42 @@ test('with its output lost, sound can still be muted, and an instrument leaves i
   assert.deepEqual(warnings, [])
 })
 
+test('manual scene picks return delayed speakers to live while an instrument edit keeps replay', () => {
+  for (const pick of [shell => shell.randomScene(), shell => shell.stepScene(1), shell => shell.load(3)]) {
+    const { shell, lab } = watching()
+    const moves = []
+    const jog = { delayed: true, move: action => moves.push(action) }
+    Object.defineProperty(lab.audio, 'jog', { value: jog })
+    shell.change({ detail: { audioApollo: 76 } })
+    assert.deepEqual(moves, [])
+    pick(shell)
+    assert.deepEqual(moves, [{ type: 'live' }])
+    jog.delayed = false
+    shell.load(2)
+    assert.equal(moves.length, 1)
+  }
+})
+
+test('manual scene cuts hand the previous instrument chain to the mixer before replacing the picture', () => {
+  for (const move of [shell => shell.stepScene(1), shell => shell.stepScene(-1), shell => shell.load(4),
+    shell => shell.shuffle({ detail: { wild: false, strength: 50, tilt: 0, shape: 50, includeDisplay: false } })]) {
+    const { shell, lab } = controller()
+    lab.settings = { ...lab.settings, audioApollo: 76, effectChains: { Apollo: ['BLKH0LE', 'EQ'] } }
+    const old = lab.settings
+    let next
+    lab.audio.jump = (from, to) => {
+      assert.equal(from, old)
+      assert.equal(lab.settings, old)
+      assert.equal(next, undefined)
+      next = to
+    }
+    move(shell)
+    assert.equal(lab.settings, next)
+    assert.notEqual(lab.settings, old)
+    shell.change({ detail: { audioLevel: 17 } })
+  }
+})
+
 test('a scene that takes over at once ends the echo of the last one, and an edit keeps it', () => {
   const { shell, lab } = controller()
   const cleared = []
