@@ -55,6 +55,7 @@ export const apps = {
   pelt: 'pelt-studio',
   toxic: 'toxic-studio',
   hush: 'hush-studio',
+  felis: 'felis-studio',
   oldgrowth: 'old-growth-studio',
   tinsel: 'tinsel-studio',
   forecast: 'local-forecast',

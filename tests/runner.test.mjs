@@ -20,6 +20,8 @@ import { cpuPlan, distribute, gpuLanes, nativePlan, redwoodLanes, runJobs, testP
 const studies = [
   'spectra-meters-device', // Muted Chrome, with optional review pictures.
   'the-squirts/run', 'the-squirts/map', 'the-squirts/masks', 'the-squirts/release',
+  'felis-drink', 'felis-plates', 'felis-studio', 'felis-study/profiles', 'felis-study/run', 'felis-study/audit',
+  'felis-study/workbench', 'felis-study/tables', // Bundled entry points in the reference workbench.
   'audio-rack-stress', 'audio-slider-travel', 'vintage-controls',
   'bells-master', 'dial-response', 'insert-response',
   ...(existsSync('src/audio/mastering.ts') ? ['mastering-delivery', 'mastering-rates'] : []),

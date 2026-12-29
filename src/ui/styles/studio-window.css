@@ -756,3 +756,10 @@ header .presets { flex: none; gap: 5px; padding-inline: 7px; font-size: 12px; mi
   top: max(8px, min(6vh, 100dvh - 760px));
 }
 :host(:is(#router,#videodub,#lightwriter)) #content { padding: 0; }
+:host(#felis) {
+  --window-width: min(100vw - 16px, 1020px);
+  --window-height: min(100dvh - 16px, 800px);
+  top: max(8px, 50dvh - 400px);
+  left: max(8px, 50vw - 510px);
+}
+:host(#felis) #content { padding: 0; overflow-x: hidden; }
