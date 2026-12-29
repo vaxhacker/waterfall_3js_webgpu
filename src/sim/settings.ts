@@ -103,7 +103,7 @@ import { chainDefaults, chainControls } from './sidechain-design'
 import type { DrumLane } from './break-score'
 import type { GrainLane } from './grain-score'
 import type { SceneLane } from './scene-signals'
-import { studioAdditions } from './studio-additions'
+import { studioAdditions, studioBanks, withStudioEffects } from './studio-additions'
 import { insertDefaults, insertControls, isSpaceInsert, type SpaceInsertKey } from './insert-design'
 import { stereoizer } from './stereoizer-design'
 import { audioDefaults, audioControls } from './audio-design'
@@ -176,11 +176,10 @@ function splitAudio<T extends object>(table: T) {
     const group = isSpaceInsert(key) ? space : /^audio(?:Mix|Tone|Fx)?LeakyPipe/.test(key) ? pipe : original
     Reflect.set(group, key, value)
   }
-  const additions = Object.fromEntries(Array.from(studioAdditions.keys(), key => [key, Reflect.get(table, key)]))
-  return [original as Omit<T, Pipe | Space | keyof typeof stereoizer.controls>, pipe as Pick<T, Pipe>, space as Pick<T, Space>, additions as object] as const
+  return [original as Omit<T, Pipe | Space | keyof typeof stereoizer.controls>, pipe as Pick<T, Pipe>, space as Pick<T, Space>, ...studioBanks(table)] as const
 }
-const [originalAudio, pipeDefaults, spaceDefaults, studioDefaults] = splitAudio({ ...audio, ...insertDefaults })
-const [originalAudioControls, pipeControls, spaceControls, studioControls] = splitAudio({ ...dials, ...insertControls })
+const [originalAudio, pipeDefaults, spaceDefaults, studioDefaults, studioFXDefaults] = splitAudio({ ...audio, ...insertDefaults })
+const [originalAudioControls, pipeControls, spaceControls, studioControls, studioFXControls] = splitAudio({ ...dials, ...insertControls })
 const { resortReplace, ...poolDefaults } = resortDefaults
 const { resortReplace: replaceControl, ...poolControls } = resort.controls
 // Keep the audio extensions after the Octopus and folder metadata.
@@ -196,6 +195,9 @@ const storedGroups = [
   storedVintage,
   ...settingGroups.slice(afterOctopus),
 ]
+const audioGroups = withStudioEffects(storedGroups, studioDefaults, {
+  controls: studioFXControls, defaults: studioFXDefaults,
+})
 // Extensions of older instruments follow the last group in their release.
 // Keep their saved positions when a later version adds another group.
 function orderedGroups<P extends 'controls' | 'defaults', T extends object, U extends object>(
@@ -204,7 +206,7 @@ function orderedGroups<P extends 'controls' | 'defaults', T extends object, U ex
   pipe: P extends 'controls' ? typeof pipeControls : typeof pipeDefaults,
   studio: U,
 ) {
-  const groups = storedGroups.map(group => {
+  const groups = audioGroups.map(group => {
     if (group === placementSettings) return { ...group[part], ...extra }
     if (group === slabGroup) return { ...group[part], ...pipe }
     if (group === debrisSettings) return { ...group[part], ...studio }
@@ -213,7 +215,8 @@ function orderedGroups<P extends 'controls' | 'defaults', T extends object, U ex
       return { ...group.defaults, octopus: emptyOctopus, explorerFolders: emptyFolders }
     return group[part]
   })
-  return Object.assign({}, ...groups) as (P extends 'controls' ? typeof groupControls : typeof groupDefaults & { octopus: Octopus; explorerFolders: Folders }) & T & typeof pipe & U & (typeof storedVintage)[P]
+  // Both Stereoizer tables follow the last released group, in the same order.
+  return Object.assign({}, ...groups, stereoizer[part]) as (P extends 'controls' ? typeof groupControls : typeof groupDefaults & { octopus: Octopus; explorerFolders: Folders }) & T & typeof pipe & U & (typeof storedVintage)[P] & (typeof stereoizer)[P]
 }
 // The Sun columns dial belongs with the light controls in the UI. Its saved
 // position follows all 1.16 settings, including every Leaky Pipe insert.
@@ -550,7 +553,6 @@ export const controls = {
     ...core.packets.controls,
     audioBeatDevil: beatControl,
   } as const),
-  ...stereoizer.controls,
 } as const
 export type Parameter = keyof typeof controls
 export type RouteRange = {
@@ -710,7 +712,6 @@ export const defaults: Settings = {
     px24: null,
     audioBeatDevil,
   }),
-  ...stereoizer.defaults,
 }
 
 /** Every setting, in order. Listing the thousands of names again takes about
@@ -723,6 +724,8 @@ export interface Preset {
   name: string
   description: string
   options: Partial<Settings>
+  /** Opening time in seconds for this card's live preview only. */
+  previewAt?: number
   tags?: readonly string[]
 }
 
@@ -823,11 +826,13 @@ sources.push(
   ...reels.flatMap(({ scenes }) => scenes),
 )
 export const presets = sources.map((source) => {
-  const { name, description, tags } = source
+  const { name, description, tags, previewAt } = source
   const options = once(() => performances[name] ? { ...source.options, ...performances[name] } : source.options)
   return {
     name,
     description,
+    group: category(name),
+    previewAt,
     get options() {
       return options()
     },
@@ -851,8 +856,7 @@ function sceneTheme(group: string, s: Partial<Settings>): Settings['theme'] {
 }
 function populatePreset(target: Settings, index: number, current: Settings) {
   const item = presets[index]
-  const group = category(item?.name ?? '')
-  const theme = item?.options.theme ?? sceneTheme(group, item?.options ?? {})
+  const theme = item?.options.theme ?? sceneTheme(item?.group ?? 'Other', item?.options ?? {})
   return Object.assign(target, palette(theme), item?.options, {
     routes: { ...item?.options.routes },
     size: current.size,

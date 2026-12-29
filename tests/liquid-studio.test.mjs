@@ -7,7 +7,6 @@ const { outputFiles } = await build({
     contents: `
       export { liquidKeys, walkerKeys, blends, syrups, filmKeys } from './src/ui/liquid-programs'
       export { pourModel, pourProfile, shareSetting, mapleGrade } from './src/ui/pour-model'
-      export { fallProfile, probeAt, resistanceCurve } from './src/ui/pour-analysis'
       export { DropOptics } from './src/ui/drop-optics'
       export { instrumentFor } from './src/ui/instrument-catalog'
       export { instrumentEntry } from './src/ui/instrument-entry'
@@ -20,7 +19,7 @@ const { outputFiles } = await build({
       export { liquids, withLiquid } from './src/sim/liquids'
       export { fraction, contactFactor, blendFractions, mixtureDefaults, liquidState } from './src/sim/liquid-mix'
       export { syrupDrag, syrupDraw, syrupShare } from './src/sim/syrup'
-      export { fallTime, jetSection, LIP } from './src/sim/nappe'
+      export { fallTime, jetSection } from './src/sim/nappe'
       export { applyPatch, sceneRecipe } from './src/sim/recipe'
       export { validateSettings, presetPatch, restorePatch } from './src/sim/config'
       export { modulate, liveSettings, assignable } from './src/sim/modulation'
@@ -38,7 +37,7 @@ const {
   instrumentFor, instrumentEntry, findApps, searchSettings, pathFor,
   filmKeys, oilRecipes, pourProfile, spectrum, opticalIndex, opticalPath,
   defaults, preset, draftFrame, liquids, withLiquid, fraction, contactFactor, blendFractions, mixtureDefaults, liquidState, syrupDrag, syrupDraw,
-  syrupShare, fallTime, jetSection, LIP, fallProfile, probeAt, resistanceCurve, applyPatch, sceneRecipe, validateSettings, presetPatch, restorePatch,
+  syrupShare, fallTime, jetSection, applyPatch, sceneRecipe, validateSettings, presetPatch, restorePatch,
   modulate, liveSettings, assignable, DropOptics,
 } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
 
@@ -276,48 +275,28 @@ test('Contact saturates for four distinct liquids and follows unique volume shar
   }
 })
 
-test('viscosity response follows simulator properties across the entire B control with C and D held fixed', () => {
+test('the beaker tracks blended viscosity across the B range with C and D held fixed', () => {
   for (const patch of [blends['Prism tide'], blends['Ember glass'], blends['Maple cream'], blends['Amber current']]) {
-    const scene = Object.freeze({ ...defaults, ...patch, viscosity: 28, mixBias: -2, mixDrag: 1.8 })
-    const curve = resistanceCurve(scene)
-    let affected = false
-    const trial = draftFrame(scene)
-    for (const { share, viscosity, reference } of curve) {
-      trial.liquidMix = share
-      trial.mixBias = scene.mixBias
-      trial.mixDrag = scene.mixDrag
-      close(viscosity, liquidState(trial).viscosity)
-      trial.mixBias = trial.mixDrag = 0
-      close(reference, liquidState(trial).viscosity)
-      affected ||= Math.abs(viscosity - reference) > 1e-5
+    const trial = sample({ ...patch, viscosity: 28, mixBias: -2, mixDrag: 1.8 })
+    for (let liquidMix = 0; liquidMix <= 100; liquidMix++) {
+      trial.liquidMix = liquidMix
+      const model = pourModel(trial, false, 0)
+      close(model.s.viscosity, liquidState(trial).viscosity)
+      close(model.volume, 100 + patch.mixDoseC + patch.mixDoseD)
     }
-    assert.ok(affected)
-    assert.equal(curve[0].share, 0)
-    assert.equal(curve.at(-1).share, 100)
-    assert.equal(scene.liquidMix, patch.liquidMix)
   }
 })
 
-test('the drop probe samples the simulated falling sheet and uses the core depth for both dimensionless numbers', () => {
+test('the falling sheet conserves liquid flow and uses the core depth for both dimensionless numbers', () => {
   for (const patch of [blends['Prism tide'], blends['Ember glass'], { flow: 0 }, { freeze: 100 },
     { ...blends['Maple cream'], jetLaunch: 100, riverEnabled: true, riverLinked: true, gravity: 1.8 }]) {
     const model = pourModel(sample(patch), false, 0)
     const { s } = model
     for (const u of [0, .15, .5, Math.SQRT1_2, .75, 1]) {
-      const { speed, depth, drop, time, reach, unitFlow, reynolds, weber } = probeAt(model, u * u * LIP)
-      const expected = jetSection(s, u)
-      close(time, u * model.flight)
-      close(drop, u * u * LIP)
-      close(reach, u * expected.distance)
-      close(speed, expected.speed)
+      const { speed, depth, unitFlow, reynolds, weber } = jetSection(s, u, model.flow)
       close(speed * depth, unitFlow)
       close(reynolds, s.density * speed * depth / (s.viscosity * .001), 1e-5)
       close(weber, s.density * speed * speed * depth / (s.tension * .001), 1e-5)
     }
-    const chart = fallProfile(model)
-    assert.doesNotMatch(JSON.stringify(chart), /NaN|Infinity/)
-    close(chart.end * chart.span, model.section.distance)
-    close(probeAt(model, -1).time, 0)
-    close(probeAt(model, 10).time, model.flight)
   }
 })

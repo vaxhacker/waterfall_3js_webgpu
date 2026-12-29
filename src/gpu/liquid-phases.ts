@@ -11,8 +11,10 @@ const bypass = new Float32Array(12)
 export function phaseUniforms(s: Settings) {
   if (!s.mixDoseC && !s.mixDoseD) return bypass
   return [
-    ...liquidTint(s, s.liquidC), ids.indexOf(s.liquidC),
-    ...liquidTint(s, s.liquidD), ids.indexOf(s.liquidD),
+    ...liquidTint(s, s.liquidC),
+    ids.indexOf(s.liquidC),
+    ...liquidTint(s, s.liquidD),
+    ids.indexOf(s.liquidD),
     ...blendFractions(s),
   ]
 }

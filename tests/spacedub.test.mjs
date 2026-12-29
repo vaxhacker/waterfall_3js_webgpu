@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import './echo-reel.test.mjs'
 import { build } from 'esbuild'
 import { runInNewContext } from 'node:vm'
 
@@ -7,7 +8,7 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: "export * from './src/ui/space-display'\n" +
-      ['space-design', 'space-insert', 'space-echo', 'comb-filter', 'insert-design', 'effect-chains', 'rack-edit', 'settings',
+      ['space-design', 'space-insert', 'spacedub', 'space-echo', 'comb-filter', 'insert-design', 'effect-chains', 'rack-edit', 'settings',
         'config', 'share', 'modulation', 'camera', 'dynamics', 'crossfader'].map(name => `export * from './src/sim/${name}'`).join('\n'),
   },
   bundle: true, minify: true, format: 'esm', platform: 'node', target: 'es2022', write: false,
@@ -36,6 +37,8 @@ test('SPACEDUB is opt-in on every strip and survives old files, links, reorderin
   Object.assign(s, m.editRack(s, 'TapeB', { add: 'SPACEDUB' }))
   assert.equal(m.editRack(s, 'TapeB', { add: 'SPACEDUB' }), undefined)
   Object.assign(s, m.editRack(s, 'TapeB', { move: 'SPACEDUB', to: 0 }))
+  Object.assign(s, m.localPatch('TapeB', m.spacePresets.SPACEDUB['Reel · Crossing']))
+  Object.assign(s, m.editMapping(s, { key: 'audioFxTapeBEchoTubePre', bit: 16, amount: .34, lane: 3 }))
   const camera = new m.CameraRig(), sim = new m.Simulation()
   const saved = m.sceneJSON(s, camera, sim, 0)
   const url = await m.shareURL(saved, 'https://example.org/')
@@ -45,6 +48,13 @@ test('SPACEDUB is opt-in on every strip and survives old files, links, reorderin
     assert.deepEqual(m.effectOrder(copy, 'TapeB'), ['SPACEDUB', 'Comb'])
     assert.equal(copy.audioFxTapeBCombRing, -97)
     assert.equal(copy.audioFxMasterCombRing, 92)
+    assert.equal(copy.audioFxTapeBEchoStock, 1)
+    assert.equal(copy.audioFxTapeBEchoTubePre, 13)
+    assert.equal(copy.audioFxTapeBEchoRecordValve, 1)
+    assert.equal(copy.audioFxTapeBEchoPlayValve, 2)
+    assert.equal(copy.audioFxTapeBEchoCoils, 1)
+    assert.equal(copy.audioFxMasterEchoStock, 0)
+    assert.equal(copy.chainLanes.audioFxTapeBEchoTubePre, 3)
   }
   assert.throws(() => m.validateSettings({ ...s, audioFxMasterCombRing: 100 }))
 })
@@ -78,6 +88,20 @@ test('All eleven echo modes read the expected heads and the spring has an indepe
   assert.equal(slow.findIndex(x => x !== 0), 44100 * 4.5)
   const sync = render({ audioEchoClock: 4, audioEchoMode: 0 }, .4, 48000)
   assert.equal(sync.findIndex(x => x !== 0), 18000)
+})
+
+test('both axes of the spring-only pad reach the return with the tape parked', () => {
+  // The same input must duck either tank. Moving the old horizontal
+  // control, record Drive, should still leave the isolated spring alone.
+  for (const audioEchoCoils of [0, 1]) {
+    const setup = { audioEchoMode: 11, audioEchoSpring: 80, audioEchoDrive: 0, audioEchoCoils }
+    const wet = render(setup, .4)
+    const ducked = render({ ...setup, audioEchoDuck: 100 }, .4)
+    assert.ok(wet.some(x => Math.abs(x) > 1e-5))
+    assert.ok(wet.some((x, i) => Math.abs(x) - Math.abs(ducked[i]) > 1e-6))
+    assert.deepEqual(render({ ...setup, audioEchoDrive: 100 }, .4), wet)
+    assert.ok(render({ ...setup, audioEchoSpring: 0 }, .4).every(x => !x))
+  }
 })
 
 test('A fractional tape head plays the entire first hit after startup or reset', () => {
@@ -348,5 +372,70 @@ test('Emulation changes leave a continuous dry signal under the wet crossfade', 
       assert.deepEqual(l, input)
       assert.deepEqual(r, input)
     }
+  }
+})
+
+test('the first reflection in Deep Space has the same weight one sample after a reset', () => {
+  for (const [rate, size] of [[44100, 61], [48000, 64], [96000, 26]]) {
+    // At 44.1 kHz the delay is 4270.00014 samples. Reading zero for
+    // *both* neighbours at frame 4270 loses almost the whole attack.
+    const dsp = m.cloudKernel(rate, { ...initial, audioDubModel: 0, audioDubDecay: 0, audioDubRegen: 0,
+      audioDubSize: size, audioDubSwing: 0, audioDubDrift: 0 })
+    const arrival = Math.floor(rate * .0713 * (.26 + .018 * size))
+    function strike(start) {
+      const x = new Float32Array(arrival + 128)
+      const l = new Float32Array(x.length)
+      x[start] = .4
+      dsp.process(0, x, new Float32Array(x.length), l, new Float32Array(x.length))
+      return l.subarray(start, start + arrival + 120)
+    }
+    const cold = strike(0)
+    assert.ok(Math.abs(cold[arrival]) > .01)
+    dsp.reset()
+    // reset() only resets the valid length. This also covers a ring
+    // whose contents came from an earlier visit to the same room.
+    assert.deepEqual(strike(1), cold)
+  }
+})
+
+test('an invalid sample before a feedback loop leaves the next block and the other ear usable', () => {
+  for (const audioDubModel of [0, 1, 2]) {
+    const frame = { audioDubModel, audioEchoTime: 25, audioEchoFeedback: 77 }
+    const a = worklet(m.dubSource, frame), b = worklet(m.dubSource, frame)
+    const x = Float32Array.from({ length: 128 }, (_, i) => .1 * Math.sin(.12 * i))
+    const bad = x.slice(), repaired = x.slice()
+    bad[64] = NaN
+    repaired[64] = 0
+    const read = (unit, input) => {
+      const out = [new Float32Array(128), new Float32Array(128)]
+      assert.ok(unit.process([[input, x]], [out]))
+      return out
+    }
+    let peak = 0
+    for (let i = 0; i < 150; i++) {
+      const got = read(a, i ? x : bad)
+      assert.deepEqual(got, read(b, i ? x : repaired))
+      peak = Math.max(peak, ...got[1].map(Math.abs))
+    }
+    assert.ok(Number.isNaN(bad[64]), 'leave the upstream buffer alone')
+    assert.ok(peak > .001)
+  }
+})
+
+test('sliding the highest chord into a two-sample Comb period keeps both banks alive', () => {
+  // At 8 kHz the last upper partial is above Nyquist. Keep the fingers
+  // on the high stop until the smoothing error is smaller than a unit
+  // in the last place of the ring length. Starting there skips the bug.
+  const rate = 8000, s = { ...initial, audioCombVoice: 3, audioCombPitch: 24, audioCombMix: 100 }
+  const dsp = m.combKernel(rate, s, m.combChords)
+  const x = Float32Array.from({ length: 128 }, (_, i) => .1 * Math.sin(2 * Math.PI * i / 16))
+  const l = new Float32Array(128), r = new Float32Array(128)
+  for (const audioCombPitch of [24, 96, 57, 96]) {
+    dsp.update({ ...s, audioCombPitch })
+    for (let block = 0; block < 64; block++) {
+      dsp.process(0, x, x, l, r)
+      assert.ok(l.every(Number.isFinite) && r.every(Number.isFinite))
+    }
+    assert.ok(l.some(v => Math.abs(v) > .001) && r.some(v => Math.abs(v) > .001))
   }
 })

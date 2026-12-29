@@ -15,7 +15,11 @@ function profile(segments: number, grass: boolean) {
     const t = (i + 1) / segments
     const edge = Math.round(24 * t) << 18
     // Grass keeps its width past the middle, then runs out to a long point.
-    const breadth = grass ? 1 - 0.94 * Math.max(0, (t - 0.35) / 0.65) ** 1.6 : tip ? 0 : Math.sin(Math.PI * t) ** 0.74 * (segments > 4 && i % 2 ? 0.78 : 1)
+    const breadth = grass
+      ? 1 - 0.94 * Math.max(0, (t - 0.35) / 0.65) ** 1.6
+      : tip
+        ? 0
+        : Math.sin(Math.PI * t) ** 0.74 * (segments > 4 && i % 2 ? 0.78 : 1)
     // This smooth envelope contains the teeth of the scanned leaflet.
     // Keep its coordinates in sync with fanLocal in the vertex shader.
     const envelope = tip ? 0 : Math.min(1, 0.092 * (1 - t) + 1.07 * Math.sin(Math.PI * t))
@@ -59,7 +63,8 @@ export function bankBlades(tri: Triangle<Finish>, preview: boolean) {
     // and pitch (5 bits) into the existing low word. Smooth normals can
     // then track the same parabolic bend, even on four-section previews.
     const tone = detailed
-      ? ((Math.round(angle * (32 / Math.PI)) & 63) << 10) + Math.max(1, Math.min(31, Math.round(16 + 15 * rise / length)))
+      ? ((Math.round(angle * (32 / Math.PI)) & 63) << 10) +
+        Math.max(1, Math.min(31, Math.round(16 + (15 * rise) / length)))
       : Math.round(shade * 32768)
     const span = detailed ? 0.092 : stalk ? 0.84 : narrow ? 0.8 : 0.12
     const outline = profile(segments, narrow)
@@ -74,7 +79,8 @@ export function bankBlades(tri: Triangle<Finish>, preview: boolean) {
       const nextRight = point(t, breadth)
       if (narrow) {
         // Grass keeps its direction here. The shader widens it on screen.
-        const from = point(j / segments, 0), to = point(t, 0)
+        const from = point(j / segments, 0),
+          to = point(t, 0)
         const size = 1 / Math.hypot(to[0] - from[0], to[1] - from[1], to[2] - from[2])
         for (const k of [0, 1, 2] as const) n[k] = (to[k] - from[k]) * size
       }

@@ -242,5 +242,20 @@ export function triode(rate: number) {
     const out = pad * solve(scale * Math.min(8, Math.max(-8, x)), frequency)
     return amount === 1 ? out : reference + amount * (out - reference)
   }
-  return { set, tick, meter, get active() { return !!kind } }
+  function clear() {
+    switchTo()
+    amount = kind ? 1 : 0
+  }
+  // Inspect only on request, outside the sample loop. A stereo socket
+  // reports its louder grid peak (mA), mean B+ (V) and drop from bias (V).
+  function probe(other: typeof meter, row: Float32Array, offset = 0) {
+    if (!kind) return row.fill(0, offset, offset + 4)
+    const rail = .5 * (meter.supply + other.supply)
+    row[offset] = kind
+    row[offset + 1] = 1000 * Math.max(meter.grid, other.grid)
+    row[offset + 2] = rail
+    row[offset + 3] = idleSupply - rail
+    return row
+  }
+  return { set, tick, clear, meter, probe, get active() { return !!kind } }
 }

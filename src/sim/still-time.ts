@@ -1,4 +1,4 @@
 import type { Settings } from './settings'
 
 /** The moment of a scene that its library picture shows. */
-export const stillTime = (s: Settings) => (s.lightning ? 0.032 : 3.17)
+export const stillTime = (s: Settings, opening = 3.17) => (s.lightning ? 0.032 : opening)

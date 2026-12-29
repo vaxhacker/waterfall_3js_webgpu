@@ -31,14 +31,24 @@
 :host([inline]) flow-slider::part(sockets) {
   grid-column: 1 / -1;
 }
-/* Keep enough track to scrub even at the deepest level of a phone tree. */
-@container (max-width: 190px) {
+/* Below a narrow menu or switch, keep the whole socket row in reach. */
+@container (max-width: 240px) {
+  :host([inline]) flow-select:has(parameter-routes) { grid-template-columns: minmax(0, 1fr); row-gap: 4px; }
+  :host([inline]) .toggle-row { flex-wrap: wrap; }
+  :host([inline]) parameter-routes { max-width: 100%; }
+}
+/* The value and Map button need about 108px. Keep at least 100px of track beside them or put it below. */
+@container (max-width: 220px) {
   :host([inline]) flow-slider {
     grid-template-columns: minmax(0, 1fr);
-    row-gap: 0;
+    row-gap: 4px;
   }
   :host([inline]) flow-slider::part(row) { grid-area: 1 / 1; justify-self: end; }
   :host([inline]) flow-slider::part(track) { grid-area: 2 / 1; }
+}
+@container (max-width: 190px) {
+  :host([inline]) flow-slider::part(sockets) { font-size: 0; gap: 2px; }
+  :host([inline]) flow-slider::part(socket) { min-width: 0; width: auto; }
 }
 :host([inline]) .number-entry { justify-content: end; }
 :host([inline]) .toggle-row { justify-content: end; }

@@ -12,7 +12,9 @@ export async function checkSpaceAudio(page) {
       audioFxMasterCombMix: 100, audioFxMasterCombSpread: 0, audioFxMasterCombPitch: 69,
     }
     const results = []
-    for (const name of ['SPACEDUB', 'Comb']) {
+    for (const [name, reel] of [['SPACEDUB', false], ['Comb', false], ['SPACEDUB', true]]) {
+      const design = !reel ? settings : { ...settings, audioFxMasterEchoRecordValve: 1, audioFxMasterEchoTubePre: 13,
+        audioFxMasterEchoPlayValve: 2, audioFxMasterEchoTubePost: 7, audioFxMasterEchoSaturation: 45, audioFxMasterEchoStock: 1 }
       let reference
       for (const mode of ['active', 'quiet', 'bypass', 'unavailable']) {
         const ctx = new OfflineAudioContext(2, length, rate)
@@ -23,7 +25,7 @@ export async function checkSpaceAudio(page) {
         source.buffer.getChannelData(0)[0] = .8 * volume
         const chain = createInsert('Master', source, ctx.destination)
         const key = name === 'Comb' ? 'audioFxMasterCombBypass' : 'audioFxMasterDubBypass'
-        chain.updateMaster({ ...settings, [key]: +(mode === 'bypass') }, [name], false, undefined, volume)
+        chain.updateMaster({ ...design, [key]: +(mode === 'bypass') }, [name], false, undefined, volume)
         await chain.ready
         source.start()
         const data = (await ctx.startRendering()).getChannelData(0)
@@ -36,7 +38,7 @@ export async function checkSpaceAudio(page) {
           const expected = mode === 'bypass' || mode === 'unavailable' ? (i ? 0 : .8) : reference[i]
           error = Math.max(error, Math.abs(data[i] / volume - expected))
         }
-        results.push({ name, mode, state, first, error })
+        results.push({ name, mode, state, first, error, reel, value: reference[4800] })
       }
     }
     return results
@@ -49,5 +51,7 @@ export async function checkSpaceAudio(page) {
     assert.equal(first, expected === 'active' ? (name === 'Comb' ? 109 : 4800) : 0, detail)
     assert.ok(error < .0001, detail)
   }
+  const [old, updated] = reports.filter(r => r.name === 'SPACEDUB' && r.mode === 'active')
+  assert.ok(Math.abs(updated.value - old.value) > .001)
   return reports
 }

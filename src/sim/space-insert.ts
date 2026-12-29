@@ -1,15 +1,15 @@
 import { combChords, echoTime, echoTransport, type SpaceFrame } from './space-design'
 import { combKernel } from './comb-filter'
 import { cloudKernel } from './spacedub'
-import { echoKernel } from './space-echo'
+import { echoKernel, echoParts } from './space-echo'
 import { stripWorklet, volumeStripProcessor } from './strip-worklet'
 
 /** Crossfade only wet returns. Keep one dry path and suspend the other
  * engine outside the transition. Reset its history without clearing a tape
  * several seconds long in the middle of an audio quantum. */
 export function dubKernel(rate: number, initial: SpaceFrame, cloud: typeof cloudKernel, echo: typeof echoKernel,
-  clock: typeof echoTime, transport: ReturnType<typeof echoTransport>) {
-  const room = cloud(rate, initial), tape = echo(rate, initial, clock, transport)
+  clock: typeof echoTime, transport: ReturnType<typeof echoTransport>, parts?: typeof echoParts) {
+  const room = cloud(rate, initial), tape = echo(rate, initial, clock, transport, parts)
   const altL = new Float32Array(128), altR = new Float32Array(128), meter = new Float32Array(1)
   let target = +(Math.round(initial.audioDubModel) === 2), blend = target
   // The dry/wet error retains exp(−1/(0.012 × rate)) per sample. After 12 ms it
@@ -55,11 +55,12 @@ export function dubKernel(rate: number, initial: SpaceFrame, cloud: typeof cloud
     // other one still supplies most of the wet signal.
     meter[0] = target ? tape.meter[0]! : room.meter[0]!
   }
-  return { process, update, meter }
+  return { process, update, meter, get valves() { return target ? tape.valves : undefined } }
 }
 const dubName = 'cascade-spacedub', combName = 'cascade-comb'
 export const dubSource = () => volumeStripProcessor(dubName, `(r,s)=>(${dubKernel.toString()})(r,s,
-  ${cloudKernel.toString()},${echoKernel.toString()},${echoTime.toString()},(${echoTransport.toString()})())`)
+  ${cloudKernel.toString()},${echoKernel.toString()},${echoTime.toString()},(${echoTransport.toString()})(),
+  [${echoParts.map(fn => fn.toString()).join(',')}])`)
 export const combSource = () => volumeStripProcessor(combName, `(r,s)=>(${combKernel.toString()})(r,s,${JSON.stringify(combChords)})`)
 export const dubInsert = stripWorklet<SpaceFrame>({
   processor: dubName, source: dubSource, readings: 1,

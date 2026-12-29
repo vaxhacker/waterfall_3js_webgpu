@@ -342,9 +342,16 @@ test('All seven post effects can follow the same mask independently without chan
     assert.deepEqual(draw({gradeWet:75,maskBloom:25}),baseline)
     assert.equal(first,renderer.masks)
     draw({gradeWet:75,maskBloom:0,sendBloomStone:75})
-    assert.ok(first.dry.disposed&&first.wet.disposed&&first.matte.disposed)
+    const zones = renderer.masks
+    assert.equal(zones.dry, first.dry)
+    assert.equal(zones.wet, first.wet)
+    assert.ok(!zones.dry.disposed && !zones.wet.disposed)
+    assert.equal(zones.matte, undefined)
+    assert.ok(first.matte.disposed)
     assert.equal(log.live,before+2)
     draw({gradeWet:75,maskBloom:0})
+    assert.equal(renderer.masks, undefined)
+    assert.ok(first.dry.disposed && first.wet.disposed)
     assert.equal(log.live,before)
   } finally {
     renderer.destroy()

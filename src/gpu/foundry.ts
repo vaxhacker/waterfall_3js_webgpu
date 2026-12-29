@@ -125,7 +125,8 @@ function skyline({ box, rod, light, preview }: Yard, s: Settings) {
     const side = slot % 2 ? 1 : -1
     // Set the taller blocks behind the works to leave room for the yard.
     const scale = industrial ? 2.16 : 1
-    const x = axis + ((order + 0.5) * side + rand() * 0.23 - 0.115 + 0.48 * (row % 2)) * 5.27 * s.citySpread * scale
+    const x =
+      axis + ((order + 0.5) * side + rand() * 0.23 - 0.115 + 0.48 * (row % 2)) * 5.27 * s.citySpread * scale
     const z = (-12.8 - row * 6.3 + rand() * 1.19) * scale - s.citySetback
     const w = (1.46 + rand() * 0.82) * s.citySpread * scale,
       d = (1.55 + 0.85 * rand()) * scale

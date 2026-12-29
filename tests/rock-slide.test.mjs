@@ -123,6 +123,30 @@ test('a drag builds the rock a few times a second and ends on the last one, and 
   }
 })
 
+test('only the released rock skips the wait, even across edits before a draw', () => {
+  const base = falls['Sable steps']
+  for (const key of [...m.slideKeys, 'lip']) {
+    const drag = new m.SlideDrag()
+    drag.next(base, 1)
+    const changed = { ...base, [key]: base[key] + (key === 'slideSteps' ? 1 : .05) }
+    drag.edit(changed)
+    const drawn = drag.next(changed, 1.01)
+    assert.equal(drawn[key], base[key], key)
+    drag.release(changed, key)
+    const lighter = { ...changed, exposure: changed.exposure + 1 }
+    drag.edit(lighter)
+    assert.equal(drag.next(lighter, 1.02), lighter, key)
+
+    drag.edit(base)
+    drag.release(base, key)
+    const newer = { ...base, slideRun: base.slideRun + .1 }
+    drag.edit(newer)
+    drag.release(base, key)
+    assert.equal(m.slideShape(drag.next(newer, 1.03)), m.slideShape(lighter), key)
+    assert.equal(drag.next(newer, 1.34), newer, key)
+  }
+})
+
 test('the land knows of the slide: stones at its foot lie in the pool, and other land stays as it is', () => {
   const free = m.preset(m.presets.findIndex((p) => p.name === 'Emerald Falls')), slid = { ...free, slideRun: 3.4 }
   assert.notEqual(m.fieldKey(free), m.fieldKey(slid))
@@ -285,6 +309,19 @@ test('water parts at the stone in the front, and little of it stays a thread whe
     return run.foot.half
   }
   assert.ok(wide(11) > 1.5 * wide(1), `${wide(11)} and ${wide(1)}`)
+})
+
+test('the collision bed reads the slide vertex buffer without repacking its positions', () => {
+  const s = falls['Sable steps']
+  const { vertices, indices } = m.slideMesh(m.slideFront(s))
+  const packed = new Float32Array(vertices.length / 8 * 3)
+  for (let i = 0, k = 0; i < vertices.length; i += 8, k += 3)
+    packed.set(vertices.subarray(i, i + 3), k)
+  const bed = () => new m.Terrain(new Float32Array(), 0, s.basin, s.depth, true)
+  const before = bed(), after = bed()
+  before.addIndexed(packed, indices, 0, 0, indices.length)
+  after.addIndexed(vertices, indices, 0, 0, indices.length, 8)
+  for (const key of ['heights', 'face', 'footing']) assert.deepEqual(after[key], before[key], key)
 })
 
 test('the pool, the drawing of the falls and the mesh agree about where the water arrives', () => {

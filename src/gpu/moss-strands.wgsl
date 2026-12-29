@@ -58,7 +58,7 @@ struct Survey {
   start: u32, // first of its corners in the list, and what they count from
   base: u32,
   beside: u32, // 1 for banks that the water of a slide may run over
-  spare1: u32,
+  firstTriangle: u32, // a large mesh can span several survey batches
   spare2: u32,
   place: array<vec4f, 3>, // rows of the matrix that stands a rock in the scene
 }
@@ -137,10 +137,11 @@ struct Piece {
   loss: vec3f,
 }
 
-fn stonePiece(triangle: u32) -> Piece {
-  if (triangle >= survey.triangles) {
+fn stonePiece(local: u32) -> Piece {
+  if (local >= survey.triangles) {
     return Piece();
   }
+  let triangle = survey.firstTriangle + local;
   let first = stoneCorner(triangle, 0u);
   let a = stonePoint(first);
   if (length(a.xz) > 13.) {
@@ -263,21 +264,113 @@ fn mossMeasure(@builtin(global_invocation_id) id: vec3u) {
   }
 }
 
+// An exclusive scan in lane order. All lanes get their start in held.
+// Lane zero also gets the end, for the next group or the draw counts.
+fn scanBlock(lane: u32, size: u32, first: vec4u, count: vec4u) -> vec4u {
+  held[lane] = count;
+  workgroupBarrier();
+  var end = first;
+  if (lane == 0u) {
+    for (var k = 0u; k < size; k++) {
+      let here = held[k];
+      held[k] = end;
+      end += here;
+    }
+  }
+  workgroupBarrier();
+  return end;
+}
+
+// Prefix sums over the occupied runs. Both the survey and view selection
+// use the same scratch space. A short mesh need only scan its own runs.
+fn scanRuns(lane: u32, length: u32, first: vec4u) -> vec4u {
+  let each = (length + 255u) / 256u;
+  let start = lane * each;
+  let stop = min(start + each, length);
+  var count = vec4u(0u);
+  for (var k = start; k < stop; k++) {
+    count += crowd.runs[k];
+  }
+  let end = scanBlock(lane, 256u, first, count);
+  var next = held[lane];
+  for (var k = start; k < stop; k++) {
+    let here = crowd.runs[k];
+    crowd.runs[k] = next;
+    next += here;
+  }
+  return end;
+}
+
+// Atomic allocation scrambles soft-edge blending between two surveys of
+// the same surface. Keep the sampled points in mesh, triangle and point
+// order. Until mossPick, marks has two words per triangle in this batch.
+const surveyGroup = 64u;
+const surveyBatch = runs * surveyGroup;
+
 @compute @workgroup_size(64)
-fn mossSurvey(@builtin(global_invocation_id) id: vec3u) {
+fn mossSelect(
+  @builtin(global_invocation_id) id: vec3u,
+  @builtin(local_invocation_index) lane: u32,
+  @builtin(workgroup_id) group: vec3u,
+) {
   let piece = stonePiece(id.x);
+  // One byte per kind, one bit per point. Record the selection once.
+  var mask = 0u;
+  var count = vec4u(0u);
   for (var what = 0u; what < 3u; what++) {
     let share = .98 * f32(siteRoom[what]) / f32(max(1u, atomicLoad(&tally[4u + what])));
     for (var i = 0u; i < piece.count[what]; i++) {
-      let point = piecePoint(piece, what, i);
-      let p = point.xyz;
+      let p = piecePoint(piece, what, i).xyz;
       if (!placeOpen(p) || hash(placeSeed(p) * 211. + 3.) > share) {
         continue;
       }
-      let slot = atomicAdd(&tally[what], 1u);
-      if (slot < siteRoom[what]) {
-        sites[siteStart(what) + slot] = Site(p, piece.face | (u32(255. * point.w + .5) << wornAt));
-      }
+      mask |= 1u << (8u * what + i);
+      count[what]++;
+    }
+  }
+  marks[id.x] = mask;
+  let total = scanBlock(lane, surveyGroup, vec4u(0u), count);
+  if (lane == 0u) {
+    crowd.runs[group.x] = total;
+  }
+  // Up to 63 earlier triangles with eight points each fit in nine bits.
+  let local = held[lane];
+  marks[surveyBatch + id.x] = local.x | (local.y << 9u) | (local.z << 18u);
+}
+
+@compute @workgroup_size(256)
+fn mossOffsets(@builtin(local_invocation_index) lane: u32) {
+  var first = vec4u(0u);
+  if (lane == 0u) {
+    for (var k = 0u; k < 3u; k++) {
+      first[k] = atomicLoad(&tally[k]);
+    }
+  }
+  let groups = (survey.triangles + surveyGroup - 1u) / surveyGroup;
+  let end = scanRuns(lane, groups, first);
+  if (lane == 0u) {
+    for (var k = 0u; k < 3u; k++) {
+      atomicStore(&tally[k], end[k]);
+    }
+  }
+}
+
+@compute @workgroup_size(64)
+fn mossSurvey(@builtin(global_invocation_id) id: vec3u, @builtin(workgroup_id) group: vec3u) {
+  let mask = marks[id.x];
+  if (mask == 0u) {
+    return;
+  }
+  let piece = stonePiece(id.x);
+  let local = marks[surveyBatch + id.x];
+  for (var what = 0u; what < 3u; what++) {
+    var bits = (mask >> (8u * what)) & 255u;
+    var slot = crowd.runs[group.x][what] + ((local >> (9u * what)) & 511u);
+    while (bits != 0u && slot < siteRoom[what]) {
+      let point = piecePoint(piece, what, firstTrailingBit(bits));
+      sites[siteStart(what) + slot] = Site(point.xyz, piece.face | (u32(255. * point.w + .5) << wornAt));
+      bits &= bits - 1u;
+      slot++;
     }
   }
 }
@@ -506,30 +599,11 @@ fn mossCount(@builtin(global_invocation_id) id: vec3u) {
 
 @compute @workgroup_size(256)
 fn mossSum(@builtin(local_invocation_index) i: u32) {
-  let each = runs / 256u;
-  var found = vec4u(0u);
-  for (var k = 0u; k < each; k++) {
-    found += crowd.runs[i * each + k];
-  }
-  held[i] = found;
-  workgroupBarrier();
+  let total = scanRuns(i, runs, vec4u(0u));
   if (i == 0u) {
-    var before = vec4u(0u);
-    for (var k = 0u; k < 256u; k++) {
-      let here = held[k];
-      held[k] = before;
-      before += here;
-    }
     for (var list = 0u; list < 4u; list++) {
-      order[4u * list + 1u] = min(before[list], itemRoom[list]);
+      order[4u * list + 1u] = min(total[list], itemRoom[list]);
     }
-  }
-  workgroupBarrier();
-  var before = held[i];
-  for (var k = 0u; k < each; k++) {
-    let run = crowd.runs[i * each + k];
-    crowd.runs[i * each + k] = before;
-    before += run;
   }
 }
 

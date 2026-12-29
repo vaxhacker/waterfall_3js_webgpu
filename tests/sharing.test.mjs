@@ -905,6 +905,7 @@ test('Sanctuary edits retain the original crest and light while bookmarks follow
     assert.equal(saved[key], value, key)
   }
   assert.deepEqual(saved, { ...now, ...sanctuary115 })
+  assert.ok(now.fallGather > saved.fallGather)
   assert.equal(now.spray, 75)
   assert.ok(now.fallGap > saved.fallGap)
   assert.notEqual(now.sun, saved.sun)

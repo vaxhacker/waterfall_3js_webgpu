@@ -94,9 +94,12 @@ export function tapKernel(rate: number, initial: Voices) {
       const end = Math.min(start + stride, outL.length)
       let cursor = source
       for (let i = start; i < end; i++) {
-        const sample = left?.[i] ?? 0
-        inputL[cursor] = sample
-        inputR[cursor] = right?.[i] ?? sample
+        // A bad sample would visit every tap and stay in the damping
+        // filters after the send goes quiet. Repair only that ear, before
+        // the shared history. Leave plenty of room for the return sum.
+        const a = left?.[i] ?? 0, b = right?.[i] ?? a
+        inputL[cursor] = Number.isFinite(a) ? Math.max(-1e12, Math.min(1e12, a)) : 0
+        inputR[cursor] = Number.isFinite(b) ? Math.max(-1e12, Math.min(1e12, b)) : 0
         if (++cursor === history) cursor = 0
         outL[i] = outR[i] = 0
       }

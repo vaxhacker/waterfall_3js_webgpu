@@ -6,6 +6,7 @@ import { advice } from './advice'
 import { settingLabel } from './catalog'
 import { emit, SettingsPanel, type Field } from './fields'
 import { icon } from './icons'
+import { studioValue } from './studio-options'
 import { displayValue } from './parameter-help'
 import { lfoColors, type ParameterRoutes } from './parameter-routes'
 import { appPath, inspectorPath } from './paths'
@@ -85,13 +86,16 @@ export class SettingAbout extends SettingsPanel {
   protected override render() {
     const { field, base, origin, tags, change, label } = this
     const movers = moversOf(base, field)
+    const reading = this.settings[field]
+    const live = reading !== base[field] && typeof reading === 'number' ? studioValue(field, Math.round(reading)) : undefined
     return html`<small class="place" dir="auto">${appPath(inspectorPath(field, base.riverLinked, base.riverEnabled))}</small>
       <header><h3 tabindex="-1">${label}</h3>${super.pin(field, label)}</header>
       ${settingPlace(field, base).window === 'explorer' ? nothing : html`<setting-jump .field=${field} .scene=${base} .label=${label}></setting-jump>`}
       <p>${advice[field]}</p>
       ${this.control(field, label)}
-      <dl><dt>This scene</dt><dd>${displayValue(field, origin[field])}</dd>
-        <dt>Default</dt><dd>${displayValue(field, defaults[field])}</dd></dl>
+      <dl>${live ? html`<dt>Live</dt><dd>${live}</dd>` : nothing}
+        <dt>This scene</dt><dd>${studioValue(field, origin[field]) ?? displayValue(field, origin[field])}</dd>
+        <dt>Default</dt><dd>${studioValue(field, defaults[field]) ?? displayValue(field, defaults[field])}</dd></dl>
       ${change ? html`<button type="button" class="back" @click=${this.reset}>${icon('reset', 14)}
         ${change.was === change.now ? 'Restore its automation' : `Back to ${change.was}`}</button>` : nothing}
       ${movers.length ? html`<h4>Moved by</h4><ul>${movers.map((mover) => this.mover(mover))}</ul>` : nothing}

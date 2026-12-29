@@ -26,8 +26,8 @@ export { createStudio, grainPitch, grainShape, joinLoop } from './sound-studio'
 export type RackAudio = Pick<FallsAudio,
   'readTick' | 'readStep' | 'readVoice' | 'playVoice' | 'beginVoice' |
   'holdGrain' | 'grainMeter' | 'readField' | 'meterLevels' | 'clearTail' |
-  'insert' | 'tapeMeter' | 'tapMeter' | 'ping' | 'hole' | 'glue' | 'eqScope' |
-  'sampleRate' | 'readImage' | 'limiter' | 'converter' | 'vent' | 'flight' | 'warmth' | 'gate' | 'resonator' | 'dub'> & {
+  'insert' | 'tapeMeter' | 'tapMeter' | 'roomValves' | 'ping' | 'hole' | 'glue' | 'eqScope' |
+  'sampleRate' | 'readImage' | 'limiter' | 'converter' | 'vent' | 'studioEffect' | 'flight' | 'warmth' | 'gate' | 'resonator' | 'dub'> & {
     /** A scoped deck can see a different scene and listener from the main view. */
     readonly area?: AreaResponse | undefined
   }
@@ -79,12 +79,14 @@ export class FallsAudio {
       resonator: id => id === 'Master' ? this.resonator(id) : deck()?.insert(id)?.resonator,
       hole: id => id === 'Master' ? this.hole(id) : deck()?.insert(id)?.hole,
       vent: id => id === 'Master' ? this.vent(id) : deck()?.insert(id)?.vent,
+      studioEffect: (id, name) => id === 'Master' ? this.studioEffect(id, name) : deck()?.insert(id)?.studioEffect(name),
       flight: id => id === 'Master' ? this.flight(id) : deck()?.insert(id)?.flight,
       warmth: id => id === 'Master' ? this.warmth(id) : deck()?.insert(id)?.warmth,
       gate: id => id === 'Master' ? this.gate(id) : deck()?.insert(id)?.gate,
       ping: test => test.track === 'Master' ? this.ping(test) : !!deck()?.ping(test),
       tapeMeter: id => id === 'Tape' ? this.tapeMeter(id) : deck()?.tapeMeter(id),
       tapMeter: () => deck()?.tapMeter(),
+      roomValves: id => id === 'Master' ? this.roomValves(id) : deck()?.roomValves(id),
       readTick: () => deck()?.readTick(),
       readStep: () => deck()?.readStep() ?? -1,
       readVoice: id => deck()?.readVoice(id),
@@ -113,6 +115,7 @@ export class FallsAudio {
   readonly clearTail = (end?: 'from' | 'to') => this.studio?.clearTail(end)
   readonly readField = () => this.state === 'running' ? this.studio?.readField() : undefined
   readonly tapeMeter = (id: TapeId) => this.state === 'running' ? this.studio?.tapeMeter(id) : undefined
+  readonly roomValves = (id?: TrackId) => this.state === 'running' ? this.studio?.roomValves(id) : undefined
   readonly tapMeter = () => this.state === 'running' ? this.studio?.tapMeter() : undefined
   deckLevels(mix: Crossfader, side: Side, contribution: boolean, ...args: Parameters<MeterReader>) {
     return this.state === 'running' && this.studio ? this.studio.deckLevels(mix, side, contribution, ...args) : noSignal
@@ -141,6 +144,10 @@ export class FallsAudio {
   vent(id: TrackId) {
     if (this.state !== 'running') return
     return id === 'Master' ? this.studio?.vent : this.studio?.insert(id)?.vent
+  }
+  studioEffect(id: TrackId, name: 'RIPTIDE' | 'MISTBANK' | 'UNDERTOW') {
+    if (this.state !== 'running') return
+    return id === 'Master' ? this.studio?.studioEffect(name) : this.studio?.insert(id)?.studioEffect(name)
   }
   flight(id: TrackId) {
     if (this.state !== 'running') return

@@ -299,7 +299,7 @@ test('the light keeps every off-camera caster and follows both plant density con
   }
   const render = (shrubs, foreground) => {
     device.log.draws.length = 0
-    renderer.shadowKey = ''
+    renderer.shadows.invalidate()
     renderer.render(output, rig, sim, { ...s, shrubs, foreground }, 0)
     const actual = device.log.draws.filter(([vs]) => vs === 'scanSun').map((row) => row.slice(2))
     const expected = []

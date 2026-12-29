@@ -70,28 +70,28 @@ test('Low reuses the 1024px fixed bed while keeping animated casters and release
   }
   try {
     const first = draw(0)
-    assert.equal(renderer.fixedShadow, undefined)
+    assert.equal(renderer.shadows.fixed, undefined)
     assert.deepEqual(draw(0.01), { banks: 0, scans: 0 })
     assert.deepEqual(draw(0.16), first, 'splitting static and moving casters still covers the full light map')
-    const bed = renderer.fixedShadow.texture
+    const bed = renderer.shadows.fixed.texture
     assert.equal(bed.width, 1024)
     const moving = draw(0.32)
     assert.ok(moving.banks > 0 && moving.banks < first.banks / 2)
     assert.ok(moving.scans > 0 && moving.scans < first.scans / 2)
-    assert.equal(renderer.fixedShadow.texture, bed)
+    assert.equal(renderer.shadows.fixed.texture, bed)
     assert.deepEqual(draw(0.48, { quality: 'High' }), first)
     assert.ok(bed.disposed)
-    assert.equal(renderer.fixedShadow, undefined)
+    assert.equal(renderer.shadows.fixed, undefined)
     draw(0.61, { quality: 'High' })
-    const large = renderer.fixedShadow.texture
+    const large = renderer.shadows.fixed.texture
     assert.equal(large.width, 3072)
     assert.deepEqual(draw(0.76), first)
     assert.ok(large.disposed)
     draw(0.91)
-    const low = renderer.fixedShadow.texture
+    const low = renderer.shadows.fixed.texture
     assert.deepEqual(draw(0.96, { shadows: false }), { banks: 0, scans: 0 })
     assert.ok(low.disposed)
-    assert.equal(renderer.fixedShadow, undefined)
+    assert.equal(renderer.shadows.fixed, undefined)
   } finally {
     release(state)
   }
@@ -109,7 +109,7 @@ test('only Low secondary views use compact stone, preserving primary, sun, plant
     upload(buffer, offset, data, ...args)
   }
   const render = (quality, camera = rig) => {
-    renderer.shadowKey = ''
+    renderer.shadows.invalidate()
     device.log.draws.length = 0
     renderer.render(output, camera, sim, { ...s, quality }, 0)
     const rows = (vs) => device.log.draws.filter(([name]) => name === vs).map((r) => r.slice(2))

@@ -109,7 +109,7 @@ async function checkFace(page, face, read) {
   assert.equal(await read('Route'), 1)
   await face.getByRole('radio', { name: 'Steps' }).click()
   assert.equal(await read('Wave'), 3)
-  await face.getByRole('combobox', { name: 'One turn' }).selectOption('1/8')
+  await face.getByRole('button', { name: 'One turn · 1/8', exact: true }).click()
   assert.equal(await read('Length'), 6)
   await face.getByRole('switch', { name: 'FUMAR0LE' }).click()
   assert.equal(await read('Bypass'), 1)

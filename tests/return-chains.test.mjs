@@ -9,6 +9,10 @@ import './audiowarmer.test.mjs'
 import './gate.test.mjs'
 import './strip-colors.test.mjs'
 import './turbulence.test.mjs'
+import './riptide.test.mjs'
+import './mistbank.test.mjs'
+import './undertow.test.mjs'
+import './studio-inserts.test.mjs'
 
 const { outputFiles } = await build({
   stdin: {
@@ -91,10 +95,11 @@ test('local rooms keep their settings, LFO and detector across links, saves and 
   const s = {
     ...m.preset(0), effectChains: { Birds: ['Reverb'], TapeA: ['Reverb'], TapeB: ['Reverb'], Master: ['Reverb', 'Glue'] },
     ...m.localPatch('Birds', { ...m.areaPresets['Below the pool'], audioReverbMix: 76.5 }),
-    ...m.localPatch('TapeA', m.reverbPresets['Lake echo']),
+    ...m.localPatch('TapeA', { ...m.reverbPresets['Steel mist'], audioTankBlend: 66, audioTankSag: 42 }),
     ...m.localPatch('TapeB', { ...m.reverbPresets['Zero gravity'], audioReverbBypass: 1 }),
-    ...m.localPatch('Master', m.reverbPresets['Reverse hit']),
+    ...m.localPatch('Master', m.reverbPresets['Spring runoff']),
     audioArea: 0, audioRoom: 1, audioTail: 5.8, audioTapeBLevel: -60,
+    audioTankModel: 4, audioTankDecay: 2.8, audioTankDark: 18, audioTankMotion: 73, audioTankValve: 1,
   }
   assert.ok(m.needsArea(s))
   assert.equal(m.needsArea({ ...s, effectChains: {} }), false)
@@ -103,7 +108,8 @@ test('local rooms keep their settings, LFO and detector across links, saves and 
   const expected = m.areaResponse({ ...s, ...m.areaPresets['Below the pool'] })
   assert.deepEqual(room.taps, expected.taps)
   assert.notDeepEqual(room.taps, world.taps)
-  for (const [key, bit] of [['audioFxBirdsReverbMix', 16], ['audioFxMasterPredelay', 1]]) {
+  for (const [key, bit] of [['audioFxBirdsReverbMix', 16], ['audioFxMasterPredelay', 1],
+    ['audioFxTapeATankBlend', 16], ['audioTankDark', 16], ['audioFxMasterTankGrid', 1]]) {
     Object.assign(s, m.editMapping(s, { key, bit, amount: -0.24, lane: 3 }))
   }
   const camera = new m.CameraRig(), sim = new m.Simulation()
@@ -116,9 +122,12 @@ test('local rooms keep their settings, LFO and detector across links, saves and 
     assert.deepEqual(other.effectChains, s.effectChains)
     assert.deepEqual(other.routes, s.routes)
     assert.deepEqual(other.chainLanes, s.chainLanes)
-    for (const key of [...m.insertKeys, 'audioArea', 'audioTail', 'audioTapeBLevel']) assert.equal(other[key], s[key], key)
+    for (const key of [...m.insertKeys, ...Object.keys(m.reverbDefaults), 'audioTapeBLevel']) assert.equal(other[key], s[key], key)
     const live = m.modulate(other, 0, { value: 0, lane: () => 0.75 })
     assert.ok(live.audioFxBirdsReverbMix < s.audioFxBirdsReverbMix)
+    assert.ok(live.audioFxTapeATankBlend < s.audioFxTapeATankBlend)
+    assert.ok(live.audioTankDark < s.audioTankDark)
+    assert.equal(live.audioTankBlend, s.audioTankBlend)
     assert.equal(live.audioFxTapeAReverbMix, s.audioFxTapeAReverbMix)
   }
 })
@@ -303,7 +312,7 @@ test('linked limiter sees both ears’ peaks 1.5 ms ahead and never passes its c
         dsp.process({ ...setup, audioLimiterCeiling: ceiling }, part(l), part(r), part(dl), part(dr))
         reduction = Math.max(reduction, dsp.meter.reduction)
       }
-      const outL = l.map((x, i) => x + dl[i]), outR = r.map((x, i) => x + dr[i])
+      const outL = dl, outR = dr
       const heard = [3, 28].map(i => i + ahead)
       for (const out of [outL, outR]) {
         assert.ok(out.every((x, i) => heard.includes(i) || Math.abs(x) < 1e-6), 'only the two peaks, 1.5 ms late')
@@ -328,7 +337,7 @@ test('the limiter turns a held bass note down without buzz, at any release', () 
       const part = a => a.subarray(i, i + 128)
       dsp.process(s, part(x), part(x), part(l), part(r))
     }
-    const out = l.map((d, i) => d + x[i]).subarray(rate)
+    const out = l.subarray(rate)
     let sine = 0, cosine = 0, power = 0
     for (const [i, y] of out.entries()) {
       sine += y * Math.sin(2 * Math.PI * hz * i / rate) * 2 / rate
@@ -351,17 +360,50 @@ test('release sets recovery, live bypass ramps back to exact unity, silence adds
     const dl = new Float32Array(l.length), dr = new Float32Array(l.length)
     l[0] = 0.9
     dsp.process(s, l, r, dl, dr)
-    const after = dl[rate / 10] + l[rate / 10]
+    const after = dl[rate / 10]
     const previous = dl.at(-1)
     s.audioLimiterBypass = 1
     l[0] = l[1]
     dsp.process(s, l, r, dl, dr)
     near(dl[0], previous, 0.00015)
-    assert.equal(dl.at(-1), 0)
+    assert.equal(dl.at(-1), l.at(-1))
     assert.ok(dr.every(v => !v))
     return after
   }
   assert.ok(render(10) > render(1500) * 2)
+})
+
+test('a low limiter ceiling survives a hot EQ, a broken sample and the next quiet cue', () => {
+  const limit = amp(-36)
+  const settings = { ...m.limiter.defaults, audioLimiterBypass: 0, audioLimiterGain: 18,
+    audioLimiterCeiling: -36, audioLimiterRelease: 10 }
+  for (const rate of [8000, 32000, 44100, 48000, 96000, 192000]) {
+    const ahead = Math.round(m.limiterAhead * rate)
+    const dsp = m.limiterKernel(rate)
+    // Place the first attack at the very end of a render quantum.
+    // The dry wire used to cancel the whole delayed note at these
+    // levels. A zero buffer would also satisfy a peak-only test.
+    for (const drive of [1e6, 1e12, 3e38]) {
+      const l = new Float32Array(Math.ceil(0.35 * rate)), r = new Float32Array(l.length)
+      const left = new Float32Array(l.length), right = new Float32Array(l.length)
+      l[127] = drive
+      r[127] = -drive / 4
+      l[159] = NaN
+      r[202] = Infinity
+      const cue = Math.floor(0.30 * rate)
+      r[cue] = 0.001
+      for (let i = 0; i < l.length; i += 128) {
+        const part = x => x.subarray(i, i + 128)
+        dsp.process(settings, part(l), part(r), part(left), part(right))
+      }
+      assert.ok(left.every(x => Math.abs(x) <= limit + 1e-7))
+      assert.ok(right.every(x => Math.abs(x) <= limit + 1e-7))
+      near(left[127 + ahead], limit)
+      near(right[127 + ahead], -limit / 4)
+      near(right[cue + ahead], 0.001 * amp(18))
+      assert.ok(Object.values(dsp.meter).every(Number.isFinite))
+    }
+  }
 })
 
 test('limiter worklet failure keeps the fixed guard connected and bypass stays idle', async () => {
@@ -382,6 +424,46 @@ test('limiter worklet failure keeps the fixed guard connected and bypass stays i
   stage.close()
   assert.equal(stage.meter, undefined)
   assert.equal(wire, undefined)
+})
+
+test('a broken limiter hands the strip back to the one protected path, even during setup', async t => {
+  // Model disconnect(destination) strictly. Calling it without that wire
+  // throws in Chrome and can strand the port before we get to close it.
+  const original = globalThis.AudioWorkletNode
+  t.after(() => {
+    if (original === undefined) delete globalThis.AudioWorkletNode
+    else globalThis.AudioWorkletNode = original
+  })
+  for (const incomplete of [true, false]) {
+    let processor, closed = 0
+    const guard = {}, wires = new Set()
+    const input = {
+      context: { currentTime: 4, audioWorklet: { async addModule() {} } },
+      connect(target) { wires.add(target); return target },
+      disconnect(target) { assert.ok(wires.delete(target)) },
+    }
+    globalThis.AudioWorkletNode = class {
+      constructor() { processor = this }
+      parameters = { get: () => incomplete ? undefined : { setValueAtTime() {} } }
+      port = { postMessage(type) { assert.equal(type, 'close') }, close() { closed++ } }
+      connect(target) { assert.equal(target, guard); return target }
+      disconnect() {}
+    }
+    const stage = m.masterLimiter(input, guard)
+    const setup = { ...m.defaults, audioLimiterBypass: 0 }
+    stage.update(setup)
+    await stage.ready
+    if (!incomplete) {
+      assert.deepEqual([...wires], [processor])
+      processor.onprocessorerror()
+    }
+    assert.equal(stage.meter.state, 'unavailable')
+    stage.update(setup)
+    assert.deepEqual([...wires], [guard])
+    stage.close()
+    assert.equal(closed, 1)
+    assert.equal(wires.size, 0)
+  }
 })
 
 test('every strip tone survives links, files and A/B independently of the full EQ', async () => {
@@ -438,4 +520,99 @@ test('vintage passive banks retain node order and model loaded coils and switche
   assert.equal(points('Cinema')[3].gain, 3.4)
   assert.ok(points('Program')[1].gain < 0)
   assert.equal(points('Air Coil')[4].hz, 14200)
+})
+
+test('landscape effects listen to the world on one source without starting instruments or replacing a chain', () => {
+  const programs = m.soundPrograms.filter(item => item.group === 'Landscape effects')
+  assert.equal(programs.length, 8)
+  const base = {
+    ...m.preset(0), routes: {}, routeAmounts: {}, routeRanges: {}, chainLanes: {}, macroMap: [],
+    effectChains: { Master: ['Glue', 'Tape'] }, audioLevel: 24, audioTempo: 117,
+  }
+  const seen = new Set()
+  for (const program of programs) {
+    const owners = new Set(Object.keys(program.patch).map(k => m.insertOwners.get(k)?.id))
+    assert.equal(owners.size, 1, program.name)
+    const [id] = owners
+    assert.ok(id && !seen.has(id))
+    seen.add(id)
+    const before = { ...base, effectChains: { ...base.effectChains, [id]: ['EQ', 'Gate'] } }
+    const s = { ...before, ...program.resolve(before) }
+    assert.ok(program.matches(s), program.name)
+    assert.deepEqual(s.effectChains.Master, base.effectChains.Master)
+    assert.deepEqual(s.effectChains[id].slice(0, 2), ['EQ', 'Gate'])
+    assert.ok(s.effectChains[id].length >= 3)
+    assert.equal(new Set(s.effectChains[id]).size, s.effectChains[id].length)
+    for (const key of Object.keys(program.patch)) {
+      assert.ok(s.effectChains[id].includes(m.insertOwners.get(key).device))
+      assert.equal(s[key], program.patch[key])
+    }
+    assert.equal(s.audioLevel, 24)
+    assert.equal(s.audioTempo, 117)
+    assert.equal(s.audioSynth, base.audioSynth)
+    assert.equal(s.audioBeat, base.audioBeat)
+    const quiet = m.modulate(s, 0, { value: 0, lane: () => 0 })
+    const full = m.modulate(s, 0, { value: 0, lane: () => 1 })
+    assert.equal(Object.keys(s.routes).length, 2)
+    for (const [key, mask] of Object.entries(s.routes)) {
+      // Same destination and amount, different source travel. Keep
+      // the learned connection, but release the stock program name.
+      const range = { ...s.routeRanges[key][16], sourceMin: 65, sourceMax: 95 }
+      const custom = { ...s, routeRanges: { ...s.routeRanges, [key]: { 16: range } } }
+      assert.ok(!program.matches(custom), key)
+      assert.equal(({ ...custom, ...program.resolve(custom) }).routeRanges[key][16], range)
+      const { min, max } = s.routeRanges[key][16]
+      const direction = s.routeAmounts[key][16]
+      assert.equal(mask, 16)
+      assert.equal(m.insertOwners.get(key).id, id)
+      near(quiet[key], direction > 0 ? min : max)
+      near(full[key], direction > 0 ? max : min)
+      near(quiet[key], s[key])
+    }
+    assert.equal(program.resolve(s).effectChains, undefined)
+    assert.deepEqual(program.resolve(s), {})
+    assert.equal(program.matches(m.validateSettings(s)), true)
+  }
+  assert.deepEqual(base.routes, {})
+  assert.deepEqual(base.effectChains, { Master: ['Glue', 'Tape'] })
+})
+
+test('landscape programs keep active, parked, linked and manually assigned controls', () => {
+  const wind = m.soundPrograms.find(p => p.name === 'Falls · Wind coast')
+  const gain = 'audioFxFallsFlightMix', cutoff = 'audioFxFallsFlightCutoff'
+  const s = { ...m.preset(0), [gain]: 28, [cutoff]: 5411,
+    routes: { [gain]: 17 }, chainLanes: { [gain]: 7, [cutoff]: 14 },
+    routeAmounts: { [gain]: { 16: -.2 } }, routeRanges: { [cutoff]: { 16: { min: 410, max: 6700, scale: .3, curve: 2 } } },
+  }
+  const next = { ...s, ...wind.resolve(s) }
+  assert.equal(next[gain], 28)
+  assert.equal(next[cutoff], 5411)
+  assert.equal(next.routes, s.routes)
+  assert.equal(next.chainLanes, s.chainLanes)
+  assert.equal(next.routeAmounts, s.routeAmounts)
+  assert.equal(next.routeRanges, s.routeRanges)
+  assert.ok(!wind.matches(next))
+  const source = 'audioFxFallsFlightDrive', end = 'audioFxFallsFlightDepth'
+  const linked = { ...s, octopus: { ...s.octopus, source, targets: [{ key: end }] },
+    macroMap: [{ targets: [{ key: 'audioFxFallsFlightGrid' }] }] }
+  const apply = wind.resolve(linked)
+  for (const key of [source, end, 'audioFxFallsFlightGrid']) assert.ok(!Object.hasOwn(apply, key))
+})
+
+test('eight landscape effects travel together in a named scene, a link and an A/B slot', async () => {
+  const programs = m.soundPrograms.filter(p => p.group === 'Landscape effects')
+  let s = { ...m.preset(0), routes: {}, routeAmounts: {}, routeRanges: {}, chainLanes: {}, effectChains: {} }
+  for (const program of programs) s = { ...s, ...program.resolve(s) }
+  const rig = new m.CameraRig(), sim = new m.Simulation()
+  const saved = m.sceneJSON(s, rig, sim, 0)
+  const address = await m.shareURL(saved, 'https://example.org/')
+  const slots = new m.Crossfader({ index: 0, settings: s })
+  for (const copy of [m.restoreScene(saved, rig, sim).settings,
+    m.restoreScene(await m.readShare(new URL(address).hash), rig, sim).settings,
+    m.Crossfader.restore(slots.serialize()).slot('A').settings]) {
+    assert.deepEqual(copy.effectChains, s.effectChains)
+    assert.equal(Object.keys(copy.chainLanes).length, 16)
+    assert.deepEqual(copy.routeRanges, s.routeRanges)
+    for (const item of programs) assert.ok(item.matches(copy), item.name)
+  }
 })

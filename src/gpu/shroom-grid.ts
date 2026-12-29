@@ -16,15 +16,18 @@ export const shroomGrids = {
 export type ShroomGrid = keyof typeof shroomGrids
 
 export function shroomIndices(grid: ShroomGrid) {
-  const [sides, rows] = shroomGrids[grid], [around] = shroomGrids.inspect
+  const [sides, rows] = shroomGrids[grid],
+    [around] = shroomGrids.inspect
   const x = around / sides
   const indices = new Uint32Array(sides * (rows.length - 1) * 6)
-  let i = 0, start = 0
+  let i = 0,
+    start = 0
   for (const row of rows) {
     if (!row) continue
     const end = row * (around + 1)
     for (let side = 0; side < sides; side++) {
-      const a = start + side * x, b = end + side * x
+      const a = start + side * x,
+        b = end + side * x
       indices[i++] = a
       indices[i++] = b
       indices[i++] = b + x

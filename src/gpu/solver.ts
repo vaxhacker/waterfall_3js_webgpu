@@ -1,31 +1,33 @@
 import { landedShare } from '../sim/boil-away'
-import { transportWeight } from '../sim/transit-tube'
+import { freeMetal } from '../sim/calm-metal'
+import { envelope, MAX_WAVE_STEPS as MAX_STEPS } from '../sim/cascade'
+import { sheetWind } from '../sim/decompression'
+import { designerUniforms, dividerUniforms } from '../sim/designer'
+import type { Simulation } from '../sim/dynamics'
+import { riverFlow } from '../sim/environment'
+import { shareOf } from '../sim/liquid-mix'
+import { inBlocks } from '../sim/long-clock'
+import { airTime, fallTime } from '../sim/nappe'
 import { poolTide } from '../sim/orrery'
 import { poolStage } from '../sim/ripples'
-import { sheetWind } from '../sim/decompression'
-import { syrupDrag } from '../sim/syrup'
-import { freeMetal } from '../sim/calm-metal'
-import { inBlocks } from '../sim/long-clock'
-import { shareOf } from '../sim/liquid-mix'
-import { ImpactSchedule } from './impact-schedule'
-import { RainContacts } from './rain-contacts'
-import { envelope, MAX_WAVE_STEPS as MAX_STEPS } from '../sim/cascade'
-import { designerUniforms, dividerUniforms } from '../sim/designer'
-import { riverFlow } from '../sim/environment'
-import { STEP, solverSteps, waveSpeed } from '../sim/wave-step'
-import { airTime, fallTime } from '../sim/nappe'
-import type { Simulation } from '../sim/dynamics'
 import { spaces } from '../sim/setting-options'
 import type { Settings } from '../sim/settings'
+import { sideSprings } from '../sim/side-springs'
+import { slideBlow } from '../sim/slide-flow'
+import { syrupDrag } from '../sim/syrup'
+import { transportWeight } from '../sim/transit-tube'
+import { STEP, solverSteps, waveSpeed } from '../sim/wave-step'
+import { whirlField } from '../sim/whirlpool'
+import { landingShape } from '../sim/whitewater'
 import fallClock from './fall-clock.wgsl'
 import foamState from './foam-state.wgsl'
-import { whirlField } from '../sim/whirlpool'
-import waveShader from './waves.wgsl'
-import silver from './silver.wgsl'
+import { ImpactSchedule } from './impact-schedule'
 import landingShader from './landing.wgsl'
-import { sideSprings } from '../sim/side-springs'
-import { landingShape } from '../sim/whitewater'
-import { slideBlow } from '../sim/slide-flow'
+import { RainContacts } from './rain-contacts'
+import { ResourceGroup } from './resources'
+import silver from './silver.wgsl'
+import waveShader from './waves.wgsl'
+
 const code = fallClock + landingShader + foamState + silver + waveShader
 
 const STRIDE = 256
@@ -67,6 +69,7 @@ function wavePipeline(device: GPUDevice) {
 
 export class WaveGrid {
   readonly rain = new RainContacts()
+  private readonly storage = new ResourceGroup()
   private readonly buffers: GPUBuffer[]
   private readonly hits: GPUBuffer
   private readonly schedule = new ImpactSchedule(MAX_STEPS)
@@ -82,30 +85,37 @@ export class WaveGrid {
     readonly n: number,
     bed: GPUBuffer,
   ) {
-    const usage = GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST
-    this.buffers = [0, 1].map(() =>
-      device.createBuffer({ size: n * n * 16, usage: usage | GPUBufferUsage.COPY_SRC }),
-    )
-    this.hits = device.createBuffer({ size: this.schedule.data.byteLength, usage })
-    this.params = device.createBuffer({
-      size: metalOffset + sharedBytes,
-      usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-    })
-    const { layout, pipeline } = wavePipeline(device)
-    this.pipeline = pipeline
-    this.groups = this.buffers.map((buffer, i) =>
-      device.createBindGroup({
-        layout,
-        entries: [
-          { binding: 0, resource: { buffer: this.params, size: STEP_FLOATS * 4 } },
-          { binding: 1, resource: { buffer } },
-          { binding: 2, resource: { buffer: this.buffers[1 - i]! } },
-          { binding: 3, resource: { buffer: this.hits } },
-          { binding: 4, resource: { buffer: bed } },
-          { binding: 5, resource: { buffer: this.params, offset: metalOffset, size: sharedBytes } },
-        ],
-      }),
-    )
+    try {
+      const usage = GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST
+      this.buffers = [0, 1].map(() =>
+        this.storage.add(device.createBuffer({ size: n * n * 16, usage: usage | GPUBufferUsage.COPY_SRC })),
+      )
+      this.hits = this.storage.add(device.createBuffer({ size: this.schedule.data.byteLength, usage }))
+      this.params = this.storage.add(
+        device.createBuffer({
+          size: metalOffset + sharedBytes,
+          usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+        }),
+      )
+      const { layout, pipeline } = wavePipeline(device)
+      this.pipeline = pipeline
+      this.groups = this.buffers.map((buffer, i) =>
+        device.createBindGroup({
+          layout,
+          entries: [
+            { binding: 0, resource: { buffer: this.params, size: STEP_FLOATS * 4 } },
+            { binding: 1, resource: { buffer } },
+            { binding: 2, resource: { buffer: this.buffers[1 - i]! } },
+            { binding: 3, resource: { buffer: this.hits } },
+            { binding: 4, resource: { buffer: bed } },
+            { binding: 5, resource: { buffer: this.params, offset: metalOffset, size: sharedBytes } },
+          ],
+        }),
+      )
+    } catch (error) {
+      this.storage.destroy()
+      throw error
+    }
   }
   get current() {
     return this.buffers[this.active]!
@@ -118,7 +128,15 @@ export class WaveGrid {
     this.active = 0
     cmd.copyBufferToBuffer(from.current, 0, this.current, 0, this.n * this.n * 16)
   }
-  advance(cmd: GPUCommandEncoder, sim: Simulation, s: Settings, steps: number, land?: Float32Array, strikes?: Float32Array, { behind, held } = freeMetal) {
+  advance(
+    cmd: GPUCommandEncoder,
+    sim: Simulation,
+    s: Settings,
+    steps: number,
+    land?: Float32Array,
+    strikes?: Float32Array,
+    { behind, held } = freeMetal,
+  ) {
     if (!steps) return
     const sub = solverSteps(s, this.n)
     const dt = STEP / sub
@@ -233,12 +251,15 @@ export class WaveGrid {
         flow = (sim.transit.discharge(steps - 1 - tick) ?? fallback) / 10.5
       } else this.values[offset + 8] = 0
       this.values[offset + 4] = time
-      this.values[offset + 7] = sim.works?.active && !s.hardFloor
-        ? poolTide(s, time) + sim.works.stage(steps - 1 - Math.floor(i / sub), (i % sub + 1) / sub)
-        : poolStage(s, time)
+      this.values[offset + 7] =
+        sim.works?.active && !s.hardFloor
+          ? poolTide(s, time) + sim.works.stage(steps - 1 - Math.floor(i / sub), ((i % sub) + 1) / sub)
+          : poolStage(s, time)
       // Partial freezing and slow motion weaken the impulse. Keep the
       // projected width and throw on the falling sheet's arrival profile.
-      const arrival = flow * envelope(sim.transit.seconds - (sim.time - time) * s.fallDirection - flight * sim.transit.stretch, s)
+      const arrival =
+        flow *
+        envelope(sim.transit.seconds - (sim.time - time) * s.fallDirection - flight * sim.transit.stretch, s)
       this.values[offset + 5] = arrival * landed * motion
       this.values[offset + 10] = Math.sqrt(arrival)
       pass.setBindGroup(0, this.groups[this.active]!, [i * STRIDE])
@@ -252,8 +273,13 @@ export class WaveGrid {
     const topology = spaces.indexOf(s.space)
     const struck = !!strikes?.some((share, i) => i % 4 === 2 && share > 0)
     const [drying, rain] = rockFilmRates(s)
-    if (this.topology[0] !== topology || struck || this.topology[1] ||
-        this.topology[2] !== drying || this.topology[3] !== rain) {
+    if (
+      this.topology[0] !== topology ||
+      struck ||
+      this.topology[1] ||
+      this.topology[2] !== drying ||
+      this.topology[3] !== rain
+    ) {
       this.topology[2] = drying
       this.topology[3] = rain
       this.topology[0] = topology
@@ -270,14 +296,15 @@ export class WaveGrid {
   }
   destroy() {
     this.rain.destroy()
-    for (const b of [...this.buffers, this.params, this.hits]) b.destroy()
+    this.storage.destroy()
   }
 }
 
 // Per-second rates. Round once before comparing to the GPU upload cache.
 export function rockFilmRates(s: Settings) {
   const rain = ['Rain', 'Sideways rain', 'Drizzle', 'Hail'].includes(s.weather) ? s.rain / 100 : 0
-  const solar = Math.max(0, Math.sin(s.elevation * Math.PI / 180)) * s.sunlight
-  const drying = (.075 + .26 * solar + .012 * Math.abs(s.wind)) * (1 - .75 * rain) * (1 - .95 * s.freeze / 100)
-  return [Math.fround(drying), Math.fround(rain * .46)] as const
+  const solar = Math.max(0, Math.sin((s.elevation * Math.PI) / 180)) * s.sunlight
+  const drying =
+    (0.075 + 0.26 * solar + 0.012 * Math.abs(s.wind)) * (1 - 0.75 * rain) * (1 - (0.95 * s.freeze) / 100)
+  return [Math.fround(drying), Math.fround(rain * 0.46)] as const
 }

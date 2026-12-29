@@ -4,6 +4,7 @@
  * both arrive together. Until it runs, and where worklets are missing, the dry
  * sound passes. BLKH0LE has its own wiring, because its tail outlives a move.
  */
+import { workletInput } from './worklet-input'
 import { audioModule, sceneFailure } from './audio-module'
 import { audioNodes, peakReader } from './audio-nodes'
 import { afterFade } from './audio-timing'
@@ -13,11 +14,36 @@ export interface StripKernel<Frame> {
   process(time: number, left: Float32Array | undefined, right: Float32Array | undefined, outL: Float32Array, outR: Float32Array): void
   update(frame: Frame): void
   readonly meter: Float32Array
+  readonly valves?: Float32Array | undefined
 }
 
 export interface StripReading {
   state: 'idle' | 'loading' | 'active' | 'unavailable'
   values: Float32Array
+  valves?: Float32Array | undefined
+}
+
+/** At most one request in flight even when several displays share a strip.
+ * Plain strips retain their fixed-length arrays, including both scope rings. */
+export function meterReader(port: MessagePort, reading: Pick<StripReading, 'values' | 'valves'>) {
+  let asked = false
+  port.onmessage = ({ data }: MessageEvent<Float32Array | { values: Float32Array; valves: Float32Array }>) => {
+    if (ArrayBuffer.isView(data)) {
+      reading.values.set(data)
+      reading.valves = undefined
+    } else {
+      reading.values.set(data.values)
+      reading.valves = data.valves
+    }
+    asked = false
+  }
+  return () => {
+    if (!asked) {
+      asked = true
+      port.postMessage('read')
+    }
+    return reading.valves
+  }
 }
 
 // AudioWorkletGlobalScope has its own globals outside the DOM library.
@@ -26,29 +52,37 @@ declare const currentTime: number
 declare class AudioWorkletProcessor { readonly port: MessagePort }
 declare function registerProcessor(name: string, processor: new (options: { processorOptions: object }) => AudioWorkletProcessor): void
 
-function register(name: string, make: (rate: number, first: object) => StripKernel<object>) {
+function register(name: string, channel: typeof workletInput, make: (rate: number, first: object) => StripKernel<object>) {
   class Strip extends AudioWorkletProcessor {
     private readonly dsp: StripKernel<object>
+    private readonly left = channel()
+    private readonly right = channel()
     private open = true
     constructor({ processorOptions }: { processorOptions: object }) {
       super()
       this.dsp = make(sampleRate, processorOptions)
       this.port.onmessage = ({ data }: MessageEvent<'close' | 'read' | object>) => {
         if (data === 'close') this.open = false
-        else if (data === 'read') this.port.postMessage(this.dsp.meter)
-        else this.dsp.update(data as object)
+        else if (data === 'read') {
+          const valves = this.dsp.valves
+          this.port.postMessage(valves ? { values: this.dsp.meter, valves } : this.dsp.meter)
+        } else this.dsp.update(data as object)
       }
     }
     process([input]: Float32Array[][], [output]: [[Float32Array, Float32Array]]) {
       if (!this.open) return false
-      this.dsp.process(currentTime, input?.[0], input?.[1], output[0], output[1])
+      // Keep the distinction between a mono feed and a disconnected
+      // strip. Kernels use it to drain their tails or sleep. Remove a
+      // bad sample before it can reach either the dry tap or a loop.
+      const l = input?.[0], r = input?.[1]
+      this.dsp.process(currentTime, l && this.left(l), r && this.right(r), output[0], output[1])
       return true
     }
   }
   registerProcessor(name, Strip)
 }
 /** The text of a worklet. `make` is the source of a function of rate and first frame. */
-export const stripProcessor = (name: string, make: string) => `(${register.toString()})('${name}', ${make})`
+export const stripProcessor = (name: string, make: string) => `(${register.toString()})('${name}', ${workletInput.toString()}, ${make})`
 
 type VolumeFrame = { loudness?: number }
 
@@ -63,6 +97,7 @@ function followMaster(rate: number, first: VolumeFrame, kernel: StripKernel<Volu
   let l = new Float32Array(128), r = new Float32Array(128)
   return {
     meter: kernel.meter,
+    get valves() { return kernel.valves },
     update(frame) {
       target = volume(frame)
       kernel.update(frame)
@@ -140,10 +175,11 @@ export function stripWorklet<Frame extends object>(effect: StripEffect<Frame>) {
     const sent = {} as Frame
     let node: AudioWorkletNode | undefined
     let ready: Promise<void> | undefined
-    let on = false, open = true, asked = false, leaving = false
+    let on = false, open = true, leaving = false
+    let measure: ReturnType<typeof meterReader> | undefined
     let generation = 0
     let cancelRelease: (() => void) | undefined
-    let scope: { reader: ReturnType<typeof peakReader>; until: number } | undefined
+    let scope: { reader: ReturnType<typeof peakReader>; before?: ReturnType<typeof peakReader>; until: number } | undefined
 
     function adjust(param: AudioParam, value: number) {
       if (ctx.currentTime === 0) nodes.initialize(param, value)
@@ -156,6 +192,7 @@ export function stripWorklet<Frame extends object>(effect: StripEffect<Frame>) {
     }
     function unwatch() {
       scope?.reader.disconnect()
+      scope?.before?.disconnect()
       scope = undefined
     }
     function release() {
@@ -172,7 +209,8 @@ export function stripWorklet<Frame extends object>(effect: StripEffect<Frame>) {
         node.port.close()
         node = undefined
       }
-      asked = false
+      measure = undefined
+      reading.valves = undefined
       ready = undefined
       reading.values.fill(0)
       reading.state = 'idle'
@@ -192,10 +230,7 @@ export function stripWorklet<Frame extends object>(effect: StripEffect<Frame>) {
           channelCount: 2, channelCountMode: 'explicit', outputChannelCount: [2], processorOptions: sent,
         })
         node.onprocessorerror = failed
-        node.port.onmessage = ({ data }: MessageEvent<Float32Array>) => {
-          reading.values.set(data)
-          asked = false
-        }
+        measure = meterReader(node.port, reading)
         input.connect(node).connect(wet)
         reading.state = 'active'
         sync()
@@ -252,17 +287,19 @@ export function stripWorklet<Frame extends object>(effect: StripEffect<Frame>) {
       get processing() { return !!node && on },
       /** The latest readings. Each call asks the audio thread for the next. */
       read(): StripReading {
-        if (node && on && !asked) {
-          asked = true
-          node.port.postMessage('read')
-        }
+        if (on) measure?.()
+        else reading.valves = undefined
         return reading
       },
       /** What comes out, as levels along the frequencies. Listens only while it is asked. */
-      spectrum(bins: Float32Array) {
+      spectrum(bins: Float32Array, before?: Float32Array) {
         if (!node || !on) return false
         scope ??= { reader: peakReader(ctx, output), until: 0 }
         scope.until = ctx.currentTime + .5
+        if (before) {
+          scope.before ??= peakReader(ctx, input)
+          scope.before.spectrum(before)
+        }
         return scope.reader.spectrum(bins)
       },
       close() {
