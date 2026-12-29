@@ -24,6 +24,8 @@ the individual part share one implementation. For example, importing
 | `audio/eq` | `audio/eq/bands`, `audio/eq/graph`, `audio/eq/presets`, `audio/eq/plot`, `audio/eq/mastering-path` |
 | `audio/nodes` | `audio/decibels`, `audio/envelope`, `audio/spectrum`, `audio/stereo-stats` |
 | `audio/mastering` | `audio/fourier`, `audio/mastering-worklet`, `audio/module` |
+| `presets` | Named snapshots, JSON storage and change notifications |
+| `search` | Studio catalog search, diacritic folding and exact hashtag matches |
 | `dom` | Single module |
 | `sweep` | A/B playback, loop ranges and timing |
 | `geometry` | 3D vectors, angles and path length |
@@ -231,3 +233,31 @@ The middle point is the vertex. An arm shorter than 1e−12 gives a null angle.
 an even resolution from 2 through 65,536. It reports `chord`, `length`, `segments`
 and `change` from halving the resolution. This last quantity is a convergence check.
 Also exported are the XYZ tuple and distance, norm, dot, cross, scale and subtract.
+
+## Manage named presets
+
+```ts
+import { storedPresets, watchPresets } from '@waterfallsim/sdk/presets'
+
+const key = 'example.zoom.v1'
+const bank = storedPresets({
+  key, factory: () => [{ name: 'Default' }],
+  decode(data) {
+    if (typeof data !== 'number' || !Number.isFinite(data)) throw Error('Invalid zoom')
+    return data
+  },
+})
+const stop = watchPresets(key, () => console.log(bank.list()))
+bank.save('Near', 2)
+bank.save('Near', 3, 'Near') // explicit replacement
+bank.rename('Near', 'Closer')
+bank.remove('Closer')
+stop()
+```
+
+Provide a storage getter to use another key-value store. Each edit reads the current file
+and checks it before writing. Reads and writes can throw. Keep the built-in choices
+usable when browser storage is blocked. Supply a PresetPort to PresetLibrary for a
+custom format. Waterfall's AppPresetLibrary uses that adapter to keep the original
+file formats, validation and folder links. See Studio's ui/preset-editor for the shared
+Save, Rename, Update and Delete controls.

@@ -127,6 +127,14 @@
       "types": "./types/parameters/dials.d.ts",
       "import": "./parameters/dials.js"
     },
+    "./presets": {
+      "types": "./types/presets.d.ts",
+      "import": "./presets.js"
+    },
+    "./search": {
+      "types": "./types/search.d.ts",
+      "import": "./search.js"
+    },
     "./sweep": {
       "types": "./types/sweep.d.ts",
       "import": "./sweep.js"

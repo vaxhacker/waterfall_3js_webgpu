@@ -1973,6 +1973,7 @@
     "./ui/precise-value": "./ui/precise-value.ts",
     "./ui/preference-fields": "./ui/preference-fields.ts",
     "./ui/present": "./ui/present.ts",
+    "./ui/preset-editor": "./ui/preset-editor.ts",
     "./ui/preset-notes": "./ui/preset-notes.ts",
     "./ui/preset-picker": "./ui/preset-picker.ts",
     "./ui/preset-strip": "./ui/preset-strip.ts",

@@ -99,3 +99,19 @@ examples and static files. Run `npm run build` there to rebuild. Serve
 duet.html for the mixer desktop, waterfall.html for the viewer or
 video.html for the video controls. The generated simulator also offers
 Duet, Daybook, Signal desk and Pad Check from Apps.
+
+## Share the preset editor with another host
+
+Use `presetEditor` and `presetActions` from `@waterfallsim/studio/ui/preset-editor`.
+The host renders both templates, tracks the pending `PresetEdit` and supplies a library
+with `save`, `rename` and `remove`. `capture` reads the current setup only on an explicit
+Save or confirmed Update. `done` and `error` receive messages for a local status region.
+
+For a JSON bank, `storedPresets` from `@waterfallsim/sdk/presets` accepts a storage key,
+a decoder and optional factory names. Waterfall's `AppPresetLibrary` instead adapts each
+app's file format with `PresetLibrary`. The same form works with both. The Donut example
+uses the public controls in `@waterfallsim/donut/preset-browser`.
+
+`numberInput` from `ui/number-field` provides the numeric editor used by `numberField`
+when the caller supplies its own layout. Give it a name or an enclosing label.
+`downloadText` from `ui/json-files` accepts an explicit filename for JSON or CSV exports.

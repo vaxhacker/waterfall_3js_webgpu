@@ -99,6 +99,12 @@
       "@waterfallsim/sdk/parameters/dials": [
         "./src/sim/dials.ts"
       ],
+      "@waterfallsim/sdk/presets": [
+        "./packages/sdk/presets.ts"
+      ],
+      "@waterfallsim/sdk/search": [
+        "./packages/sdk/search.ts"
+      ],
       "@waterfallsim/sdk/sweep": [
         "./packages/sdk/sweep.ts"
       ]
