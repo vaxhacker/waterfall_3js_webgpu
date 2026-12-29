@@ -2,13 +2,13 @@
 
 Open **Mixer** with **L**. Choose the channel by name. Select **Add effect → Equalizer** if its rack has no EQ. An existing EQ keeps its position and settings. In the compact Mixer, expand the rack first. The same strip and insert follow the instrument in Apps.
 
-**Try it on Master.** Enable audio. In the Equalizer preset menu, choose **Wide banks**. Set **Edit** to **Side** and check **Solo Side**. Listen for the stereo reflections as the orange curve rolls off the bass. Press **Escape** to hear the whole mix. Toggle **EQ** to compare the result with the original.
+**Try it on Master.** Enable audio. In the Equalizer preset menu, choose **Wide banks**. Set **Edit curve** to **Side** and check **Solo Side**. Listen for the stereo reflections as the orange curve rolls off the bass. Press **Escape** to hear the whole mix. Toggle **EQ** to compare the result with the original.
 
 ![The Master EQ on Wide banks. Side is solid orange, Mid is dashed and the fourth point is selected over the signal traces.](EQ.png)
 
 ### Tune a band
 
-- Select a numbered point in the graph or choose a frequency from **Band**. The filter type, controls and modulation assignments follow your selection.
+- Select a numbered point in the graph or choose a frequency from **Band**. Open **Filter** to compare the nine shapes. The controls and modulation assignments follow your selection.
 - Drag sideways to adjust frequency. Drag up or down for gain. Notches, band-pass filters and cuts use the vertical axis for **Q**. Higher Q narrows the band or adds resonance at a cut.
 - Hold **Shift** to drag precisely. **Alt** with vertical motion changes the Q of a bell. With a point focused, use the arrow keys to adjust it or **Home** to reset its vertical control. Click **Gain** or **Q** to type a value.
 - Check **Mute** to bypass just that band. **Solo** isolates the frequencies around it, including those removed by a notch. Select another point to move the audition. Press **Escape** to end it. A solo on the output affects recordings.
@@ -16,9 +16,11 @@ Open **Mixer** with **L**. Choose the channel by name. Select **Add effect → E
 
 ### Read the display
 
-**Pre EQ** and **Post EQ** switch the traces between input and output. During a transition the display follows the leading cue before final limiting. **Waveform** shows roughly 43 ms of both channels at double size. **Spectrum** shows the stronger channel in each frequency interval from −90 to 0 dB. **Hold** freezes the traces while audio continues. Hover over the graph to read frequency, pitch and the response curve’s gain.
+The solid line shows what the EQ does to each frequency. Hover over the graph to read frequency, pitch and the response curve’s gain. Choose **Before EQ** to see the incoming signal behind the line or **After EQ** to see the result. This choice only changes the meter. During a transition the display follows the leading cue before final limiting.
 
-**Stereo** links both channels. **Mid/Side** separates the average and half-difference of left and right. At 100% Mix, **M/S width** at 0% gives mono and 100% preserves the original width with flat filters. **Left/Right** reuses the same two curves. **Edit** chooses the solid curve. The dashed curve shows the other channel. Use **Copy or swap** to transfer settings between curves while retaining their separate automation.
+**Waterfall** shows the past four seconds. New sound enters at the top and moves down. Brighter streaks mean more energy at that frequency. **Spectrum** shows the stronger channel in each frequency interval from −90 to 0 dB. **Waveform** shows roughly 43 ms of both channels at double size. Choose **Spectrum + wave** to see both at once or **Off** to see just the EQ response. **Hold** freezes the meter while audio continues.
+
+**Stereo** links both channels. **Mid/Side** separates the average and half-difference of left and right. At 100% Mix, **M/S width** at 0% gives mono and 100% preserves the original width with flat filters. **Left/Right** reuses the same two curves. **Edit curve** chooses which channel’s response you adjust. Its line is solid. The dashed curve shows the other channel. Use **Copy or swap** to transfer settings between curves while retaining their separate automation.
 
 **Gain scale** adjusts bells and shelves together. Negative values reverse boosts and cuts. Turn **Adaptive Q** to 1 to narrow stronger bells. Use **Trim** to leave headroom for boosts.
 

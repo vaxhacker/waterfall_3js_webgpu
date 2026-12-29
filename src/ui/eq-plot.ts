@@ -66,6 +66,7 @@ class EqPlot extends LitElement {
     pre: { type: Boolean },
     fft: { type: Boolean },
     wave: { type: Boolean },
+    waterfall: { type: Boolean },
     frozen: { type: Boolean },
     studio: { type: Boolean, reflect: true },
     mastering: { type: Boolean },
@@ -92,6 +93,7 @@ class EqPlot extends LitElement {
   declare scope?: EQScope
   declare fft?: boolean
   declare wave?: boolean
+  declare waterfall?: boolean
   declare pre?: boolean
   declare frozen?: boolean
   declare studio?: boolean
@@ -196,7 +198,12 @@ class EqPlot extends LitElement {
     if (ok) {
       this.traces ??= new SignalTraces(this.renderRoot.querySelector('canvas')!)
       shareSpectrum(this.scope, fft ? this.bins : undefined)
-      this.traces.paint(fft ? this.bins : undefined, wave ? this.left : undefined, wave? this.right : undefined)
+      this.traces.paint(
+        fft ? this.bins : undefined,
+        wave ? this.left : undefined,
+        wave ? this.right : undefined,
+        this.waterfall,
+      )
     } else this.clear()
     this.timer = window.setTimeout(this.draw, this.reduced.matches ? 180 : this.studio ? 32 : 80)
   }
