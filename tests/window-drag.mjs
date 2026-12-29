@@ -20,7 +20,7 @@ export async function checkWindowDrag(page, app) {
     const meter = root.querySelector('#meter')
     const tool = root.lastElementChild
     const bank = root.firstElementChild
-    const state = { host, tool, meter, shown: undefined, reads: 0, bankReads: 0 }
+    const state = { host, tool, bank, meter, shown: undefined, reads: 0, bankReads: 0 }
     const measure = bank.getBoundingClientRect.bind(bank)
     bank.getBoundingClientRect = () => { state.bankReads++; return measure() }
     state.stop = el.constructor.watchMeter(meter, shown => { state.shown = shown })
@@ -29,6 +29,7 @@ export async function checkWindowDrag(page, app) {
       Object.defineProperty(tool, key, { get() { state.reads++; return get.call(this) } })
     }
     tool.addEventListener('pointerdown', e => { state.pointerId = e.pointerId })
+    bank.addEventListener('pointerdown', e => { state.bankPointer = e.pointerId })
     return state
   })
   const visible = value => page.waitForFunction(([state, value]) => state.shown === value, [desk, value])
@@ -45,6 +46,7 @@ export async function checkWindowDrag(page, app) {
     const burst = await desk.evaluate((state, start) => {
       const { tool, pointerId } = state
       const handle = tool.shadowRoot.querySelector('.handle')
+      const { left, top } = tool.style
       state.reads = 0
       state.bankReads = 0
       for (let dx = 20; dx <= 240; dx += 10) {
@@ -52,10 +54,15 @@ export async function checkWindowDrag(page, app) {
           pointerId, isPrimary: true, buttons: 1, clientX: start.x + dx, clientY: start.y,
         }))
       }
-      return { reads: state.reads, left: tool.getBoundingClientRect().left }
+      return {
+        reads: state.reads, left: tool.getBoundingClientRect().left,
+        stable: tool.style.left === left && tool.style.top === top,
+        transformed: getComputedStyle(tool).transform !== 'none',
+      }
     }, start)
     assert.ok(burst.reads <= 2, JSON.stringify(burst))
     assert.equal(burst.left, 330)
+    assert.ok(burst.stable && burst.transformed, 'moves within the drag leave layout coordinates alone')
     await visible(false)
     assert.equal(await desk.evaluate(state => state.bankReads), 0, 'a stationary bank keeps its bounds')
     // Inherited position changes can move the entire window without resizing it.
@@ -78,6 +85,35 @@ export async function checkWindowDrag(page, app) {
     await page.mouse.move(page.viewportSize().width - 1, start.y)
     await page.mouse.up()
     assert.equal(await desk.evaluate(({ tool }) => tool.getBoundingClientRect().right), page.viewportSize().width - 8)
+    assert.equal(await desk.evaluate(({ tool }) => getComputedStyle(tool).transform), 'none')
+
+    // Installed apps share the same gesture. Their fixed menus must again
+    // use the viewport after release, cancellation or removal during capture.
+    for (const end of ['pointercancel', 'lostpointercapture', 'detach']) {
+      const origin = await desk.evaluate(({ bank }) => {
+        const r = bank.getBoundingClientRect()
+        return { x: r.x, y: r.y }
+      })
+      await page.mouse.move(origin.x + 30, origin.y + 20)
+      await page.mouse.down()
+      await page.mouse.move(origin.x + 51, origin.y + 33)
+      const result = await desk.evaluate(({ bank, bankPointer }, end) => {
+        const handle = bank.shadowRoot.querySelector('.handle')
+        const send = (type, pointerId) => handle.dispatchEvent(new PointerEvent(type, { pointerId, isPrimary: true }))
+        send('lostpointercapture', bankPointer + 99)
+        const moving = getComputedStyle(bank).transform !== 'none'
+        if (end === 'detach') {
+          const parent = bank.parentNode
+          bank.remove()
+          parent.prepend(bank)
+        } else send(end, bankPointer)
+        send('pointermove', bankPointer)
+        const { left, top } = bank.getBoundingClientRect()
+        return { moving, left, top, transform: getComputedStyle(bank).transform }
+      }, end)
+      await page.mouse.up()
+      assert.deepEqual(result, { moving: true, left: origin.x + 21, top: origin.y + 13, transform: 'none' }, end)
+    }
     console.log('Window drag, scroll and resize', burst)
   } finally {
     await desk.evaluate(({ host, stop }) => { stop(); host.remove() })
