@@ -197,11 +197,11 @@ export class SideChain extends RouteEditor {
         <button class="link" @click=${() => this.reveal('chainDepth')}>Adjust shared depth ↗</button></div>` : nothing}
       ${this.preview ? nothing : html`<input-targets matrix input-only .version=${this.version}
         .base=${this.base} .settings=${this.settings} .chain=${c} .paused=${this.paused} .playing=${this.playing}></input-targets>`}
-      ${water ? nothing : glue.map(g => html`<button class="link" @click=${() => emit(this, 'open-mixer', g.key)}>${g.name} · ${c.mode ? 'Input key' : 'Waiting for input'} ↗</button>`)}
+      ${water ? nothing : glue.map(g => html`<small>${g.name} · ${c.mode ? 'Input key' : 'Waiting for input'}</small>`)}
     </section>
     <section class="foot">
       <small>External audio stays out of speakers and recordings. Disconnect keeps saved routes.</small>
-      <button class="link" aria-description="Open the generated audio mixer. External audio stays silent." @click=${() => emit(this, 'open-mixer', null)}>Mixer · ${this.playing ? 'Playback on' : 'Playback off'} ↗</button>
+      <small>Mixer · ${this.playing ? 'Playback on' : 'Playback off'}</small>
     </section>`
   }
   private content(c: Sidechain) {

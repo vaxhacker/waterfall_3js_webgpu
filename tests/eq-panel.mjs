@@ -7,6 +7,7 @@ import { mkdir } from 'node:fs/promises'
 // dialog. A stereo test loop drives the native analysers. No speaker sink.
 export async function checkEqPanel(page) {
   await mkdir('.cache', { recursive: true })
+  await checkEQContext(page)
   await silentMonitoring(page)
   await page.setViewportSize({ width: 1370, height: 960 })
   await page.evaluate(async () => {
@@ -445,6 +446,83 @@ export async function checkEqPanel(page) {
   console.log(
     'EQ plots, width, keyboard, solo, undo, panel visibility, detector disconnect and narrow layouts passed',
   )
+}
+
+// A single mounted editor can follow several visits and a modulated mode.
+// Record monitoring calls separately from writes to the stored curve.
+async function checkEQContext(page) {
+  const report = await page.evaluate(async () => {
+    const panel = document.createElement('eq-studio')
+    const auditions = [], writes = [], mismatches = []
+    const eqScope = {
+      sampleRate: 48000, monitor: solo => auditions.push(solo?.lane ?? null),
+      open: () => ({ read: () => false, close() {} }),
+    }
+    panel.addEventListener('get-rack-audio', e => e.detail(() => ({ eqScope })))
+    panel.addEventListener('tune', e => writes.push(e.detail))
+    panel.scene = {}
+    panel.selected = 3
+    const saved = { ...window.model.defaults, audioEqEngine: 1, audioEqDGain: 4, audioEqAGain: 9 }
+    panel.authored = panel.settings = saved
+    document.body.append(panel)
+    try {
+      const find = label => panel.shadowRoot.querySelector('[aria-label="' + label + '"]')
+      const scope = () => find('Reset scope')
+      const chooseAll = () => {
+        scope().value = 'All gains'
+        scope().dispatchEvent(new Event('change', { bubbles: true }))
+      }
+      for (const [stored, live, label] of [[1, 2, 'Edit Side'], [2, 1, 'Edit Right']]) {
+        panel.authored = { ...saved, audioEqMode: stored }
+        panel.settings = { ...saved, audioEqMode: live }
+        await panel.updateComplete
+        const edit = find(label)
+        edit.dispatchEvent(new MouseEvent('contextmenu', { button: 2, bubbles: true }))
+        await panel.updateComplete
+        mismatches.push([panel.lane, /right-click/i.test(edit.ariaDescription)])
+        chooseAll()
+        edit.click()
+        await panel.updateComplete
+        const solo = find('Solo curve')
+        mismatches.at(-1).push(scope().value, solo.parentElement.textContent.trim())
+        solo.click()
+        await panel.updateComplete
+        solo.click()
+        await panel.updateComplete
+        panel.shadowRoot.querySelector('[data-lane="0"]').click()
+        await panel.updateComplete
+      }
+      chooseAll()
+      panel.settings = { ...panel.settings, audioEqDGain: 8, audioEqDType: 3 }
+      await panel.updateComplete
+      const afterAutomation = scope().value
+      const filter = panel.shadowRoot.querySelector('.shape face-picker').value
+      const readout = panel.shadowRoot.querySelector('.readout .info').textContent
+      panel.scene = {}
+      await panel.updateComplete
+      const afterVisit = scope().value, beforeSubmit = writes.length
+      const reset = panel.shadowRoot.querySelector('.reset-scope button[type=submit]')
+      reset.click()
+      chooseAll()
+      reset.click()
+      return { mismatches, auditions, afterAutomation, filter, readout, afterVisit, beforeSubmit, writes, afterReset: scope().value }
+    } finally {
+      panel.remove()
+    }
+  })
+  assert.deepEqual(report.mismatches, [[0, false, 'Band 4', 'Solo Right'], [0, false, 'Band 4', 'Solo Side']])
+  assert.deepEqual(report.auditions, [1, null, 1, null], 'only the explicitly named live Solo can audition')
+  assert.equal(report.afterAutomation, 'All gains')
+  assert.equal(report.filter, '0', 'the stored bell remains editable')
+  assert.match(report.readout, /Mid · 4 Notch/)
+  assert.doesNotMatch(report.readout, /8\.00 dB/, 'a live notch has no gain')
+  assert.equal(report.afterVisit, 'Band 4')
+  assert.equal(report.beforeSubmit, 0)
+  assert.equal(report.writes.length, 2)
+  assert.equal(report.writes[0].audioEqDGain, 0)
+  assert.equal('audioEqAGain' in report.writes[0], false, 'a pending multi-band reset must stay with its original scene')
+  assert.deepEqual(Object.keys(report.writes[1]), [...'ABCDEFGH'].map(id => 'audioEq' + id + 'Gain'))
+  assert.equal(report.afterReset, 'Band 4')
 }
 
 async function silentMonitoring(page) {

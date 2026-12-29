@@ -127,6 +127,19 @@ export class PanFordStudio extends InstrumentPanel {
     this.picked = key
   }
 
+  // The mapping rail sticks above the bottom edge. Native Tab scrolling sees
+  // the viewport, so a focused value can still sit behind that rail.
+  private async showFocusedCell(event: FocusEvent) {
+    const input = event.composedPath()[0]
+    const cell = event.target instanceof Element && event.target.closest<HTMLElement>('.cell')
+    if (!cell || !(input instanceof HTMLElement) || !input.matches(':focus-visible')) return
+    await this.updateComplete
+    if (!input.matches(':focus-visible')) return
+    const rail = this.renderRoot.querySelector('.line')
+    if (rail && cell.getBoundingClientRect().bottom > rail.getBoundingClientRect().top)
+      cell.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }
+
   private cell(cell: Cell) {
     const { settings: s, stored, picked } = this
     if (cell.kind === 'lamps') return html`<div class="cell lamps" data-cell=${cell.lamps.map(({ key }) => key).join(' ')}>
@@ -188,7 +201,7 @@ export class PanFordStudio extends InstrumentPanel {
       </header>
       <div class="rim"><phrase-glass .scene=${this.sliderVisit} .settings=${s} .base=${this.stored} .running=${!!this.running} .readVoice=${this.readVoice}
         .watchVideo=${this.watchVideo} .camera=${this.camera} .picked=${this.picked}></phrase-glass></div>
-      <div class="groups">${groups.map(({ name, cells }) => html`<section class=${name.toLowerCase()} aria-label=${name}><h3>${name}</h3>
+      <div class="groups" @focusin=${this.showFocusedCell}>${groups.map(({ name, cells }) => html`<section class=${name.toLowerCase()} aria-label=${name}><h3>${name}</h3>
         <div class="cells">${cells.map(cell => this.cell(cell))}</div></section>`)}</div>
       <div class="line">${this.line()}</div>
     </article>`

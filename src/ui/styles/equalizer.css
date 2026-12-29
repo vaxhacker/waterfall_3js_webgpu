@@ -232,6 +232,15 @@ parameter-routes::part(sockets) { gap: 2px; }
   .tools label span { display: none; }
   .strip label select { padding-inline: 4px; }
 }
+/* Keep Hold and Expand in a pair beneath the trace selectors. A mastering
+   panel has a fifth control, and the longer combined trace needs its full row. */
+@container (width <= 380px) {
+  .tools:has(> button:nth-child(4)):not(:has(option[value=both]:checked)) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .tools:has(> button:nth-child(4)) label select:not(:has(option[value=both]:checked)) { width: 100%; }
+}
 @container (width <= 336px) {
   .mode label, .listen span { display: none; }
   .mode select { grid-column: 1 / -1; font-size: 12px; }

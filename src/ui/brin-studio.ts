@@ -64,9 +64,10 @@ export class BrinStudio extends InstrumentPanel {
     if (!e.isPrimary) return
     const target = e.currentTarget as HTMLElement
     if (!this.drag) {
-      const rect = target.getBoundingClientRect()
+      // Beat positions and drag distances share the plot width, excluding its legend.
+      const rect = target.querySelector<HTMLElement>('.print')!.getBoundingClientRect()
       if (!rect.width || !rect.height) return
-      const x = (e.clientX - rect.left) / rect.width
+      const x = Math.max(0, (e.clientX - rect.left) / rect.width)
       const y = (e.clientY - rect.top) / rect.height
       const part = nearest(this.settings, x, y)
       this.indicate(target, part)

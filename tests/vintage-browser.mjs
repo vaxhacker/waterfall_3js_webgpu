@@ -554,6 +554,11 @@ try {
     assert.ok(await panel.getByRole('button', { name: 'Store A' }).isVisible())
     assert.equal(await panel.locator('[data-key=pre] button').count(), 2)
     assert.equal(await panel.locator('[data-key=color] button').count(), 6)
+    const amplifier = panel.locator('fieldset:has([data-key=pre])')
+    const tops = await amplifier.locator('[data-key=drive], [data-key=trim]')
+      .evaluateAll(controls => controls.map(node => node.getBoundingClientRect().top))
+    assert.equal(tops.length, 2)
+    assert.ok(Math.abs(tops[0] - tops[1]) < 1, name + ' keeps Drive beside Output')
     await panel.getByRole('button', { name: 'Try sound' }).click()
   }
   await pick('Drone')

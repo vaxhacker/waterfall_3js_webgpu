@@ -99,8 +99,12 @@ async function checkFace(page, face, read) {
   assert.equal(await first.evaluate(el => el.hasAttribute('data-manual-hold')), false)
   assert.ok(await read('HzA') > before[0] * 1.5 && await read('PeakA') > before[1] + 8)
   assert.equal(await read('HzB'), before[2], 'the other vent stays')
-  const moved = await first.boundingBox()
-  assert.ok(Math.abs(moved.x - box.x - 90) < 3 && Math.abs(moved.y - box.y + 30) < 3, 'the handle stays under the hand')
+  // VentLens paints at 30 Hz. Wait for that paint after the synchronous edit.
+  const follows = async (button, x, y) => page.waitForFunction(([node, x, y]) => {
+    const box = node.getBoundingClientRect()
+    return Math.abs(box.x - x) < 3 && Math.abs(box.y - y) < 3
+  }, [await button.elementHandle(), x, y], { timeout: 2000 })
+  await follows(first, box.x + 90, box.y - 30)
   // and by keyboard
   await second.focus()
   await second.press('ArrowRight')
@@ -120,7 +124,18 @@ async function checkFace(page, face, read) {
     const [a, b] = [...view.shadowRoot.querySelectorAll('button')].map(button => button.getBoundingClientRect())
     return Math.abs(b.x - a.x - 48) < 1
   })
-  await first.click()
+  // The second vent has focus, so the first starts displaced to the left.
+  const offset = await first.boundingBox()
+  await page.mouse.move(offset.x + offset.width / 2, offset.y + offset.height / 2)
+  await page.mouse.down()
+  try {
+    await page.mouse.move(offset.x + offset.width / 2 - 14, offset.y + offset.height / 2, { steps: 3 })
+    await follows(first, offset.x - 14, offset.y)
+    assert.ok(await read('HzA') < 500)
+    assert.equal(await read('HzB'), 500)
+  } finally {
+    await page.mouse.up()
+  }
   await first.press('ArrowUp')
   assert.deepEqual([await read('PeakA'), await read('PeakB')], [45, 40])
   await second.click()

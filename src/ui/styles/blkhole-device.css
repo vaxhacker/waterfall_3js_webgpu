@@ -133,6 +133,7 @@
   .read { gap:3px; }
   .chassis .bank { --columns: 2; }
   .bank flow-slider:nth-child(odd) { border: 0; }
+  .bank flow-slider:last-child:nth-child(odd) { grid-column: 1 / -1; width: min(100%,158px); justify-self: center; }
   .wait { left: 8px; font-size: 11px; }
 }
 @container (width < 271px) {

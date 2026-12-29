@@ -327,6 +327,13 @@ export async function checkPanFord(page) {
       await page.setViewportSize({ width, height: 844 })
       await page.waitForTimeout(60)
       await contained(`${width} wide`)
+      if (width <= 390) {
+        const exact = button('Edit value · First note')
+        await knob('Notes', 'First note').press('Tab')
+        assert.ok(await exact.evaluate(el => el.matches(':focus')))
+        const value = await exact.boundingBox(), rail = await host.locator('.line').boundingBox()
+        assert.ok(value.y >= 0 && value.y + value.height <= rail.y, 'First note stays above the mapping rail')
+      }
     }
     const idle = await host.evaluate(el => el.reads)
     await host.evaluate(el => { el.running = false })

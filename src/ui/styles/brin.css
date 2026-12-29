@@ -100,6 +100,11 @@ h3 {
   height: 100%;
 }
 .print {
+  /* Leave the first beat and moving playhead clear of the voice names. */
+  --legend: 46px;
+  left: var(--legend);
+  width: auto;
+  overflow: visible;
   background:
     radial-gradient(ellipse at 63% 36%, #ffe4b5 0%, #f9a28685 23%, transparent 51%),
     linear-gradient(167deg, #172048, #725785 18%, #de8b8c 35%, #f8ad87 52%);
@@ -131,7 +136,7 @@ h3 {
 .print .voice-Bows, .print .voice-Felt, .print .voice-Glass { color: var(--ink); }
 .trace-name {
   position: absolute;
-  left: 5px;
+  left: calc(4px - var(--legend));
   transform: translateY(-50%);
   color: var(--ink);
   padding: 1px 4px;

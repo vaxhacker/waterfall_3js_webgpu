@@ -192,7 +192,8 @@ key-rack::part(lit)::before { content: ''; position: absolute; inset: 3px 8px au
 /* Narrower than its best size, the groups take a row each. */
 @container (width < 1180px) {
   article { grid-template-rows: auto 288px auto auto; }
-  header { flex-wrap: wrap; padding-block: 12px; row-gap: 12px; }
+  header { flex-wrap: wrap; padding-block: 12px; row-gap: 12px; reading-flow: flex-visual; }
+  .cell { scroll-margin-bottom: 110px; }
   .presets { order: 1; flex: 1 1 100%; }
   .groups { grid-template: none; grid-template-areas: none; }
   section.notes, section.tone, section.movement, section.echo, section.output { grid-area: auto; border-left: 0; }
@@ -231,7 +232,6 @@ key-rack::part(lit)::before { content: ''; position: absolute; inset: 3px 8px au
   .power, .trigger { width: 76px; }
   .notes .cell.big { flex-direction: row; gap: 12px; }
   .notes .big setting-face { width: 60px; height: 60px; }
-  .cell { scroll-margin-bottom: 110px; }
 }
 @container (width < 350px) {
   .cell.choice:has(choice-wheel), .cell.pulse { grid-column: span 6; }

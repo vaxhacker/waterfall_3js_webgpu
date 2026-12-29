@@ -320,10 +320,11 @@ export class VintagePanel extends LitElement {
     // Distinguish the color stage from the two-position placement switch.
     // Use the board's own stop values, including nonconsecutive valve codes.
     if (this.inline && d.stops && d.titles && (d.key === 'color' || d.key === 'pre')) {
+      const { titles } = d
       return html`<div class="control stops" data-key=${d.key} role="group" aria-label=${name}>
         <span>${d.label}</span>
         <div>${d.stops.map((n, i) => html`<button type="button" aria-pressed=${n === x}
-          @click=${() => set(n)}>${d.titles![i]}</button>`)}</div>
+          @click=${() => set(n)}>${titles[i]}</button>`)}</div>
       </div>`
     }
     const wide = d.unit === 'dB/oct' || d.titles?.some((t) => t.length > 6)

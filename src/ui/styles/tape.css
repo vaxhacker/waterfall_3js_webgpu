@@ -99,7 +99,7 @@
   cursor: pointer;
 }
 .stops button[aria-pressed=true] { background: var(--aqua); color: #132224; box-shadow: inset 0 -4px #0005; }
-.stops button:is(:focus-visible, :hover) { text-decoration: underline; border-color: currentColor; }
+.stops button:is(:focus-visible, :hover) { text-decoration: underline; text-underline-offset: 3px; }
 .motion { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
 .motion > div { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
 @container (width < 580px) {

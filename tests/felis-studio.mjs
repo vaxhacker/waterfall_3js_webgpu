@@ -77,6 +77,14 @@ try {
       await shot(name)
     }
   }
+  const checkPanelRow = async () => {
+    const row = await page.locator('felis-studio aside nav button').evaluateAll(buttons => buttons.map(button => {
+      const { top, height } = button.getBoundingClientRect()
+      return [top, height]
+    }))
+    assert.equal(row.length, 4)
+    assert.ok(row.every(([top, height]) => top === row[0][0] && height === row[0][1]), JSON.stringify(row))
+  }
   const phone = async () => {
     await size(390, 844)
     await shot('phone', false)
@@ -86,6 +94,7 @@ try {
     await click('Close')
     await size(320, 650)
     await shot('small', false)
+    await checkPanelRow()
     await size(1210, 928)
   }
   if (process.argv[3]) {
@@ -97,6 +106,7 @@ try {
   }
   await load(resolve(folder, 'FELIS.html'))
   await shot('bank', false)
+  await checkPanelRow()
   await size(390, 844)
   await shot('bank-phone', false)
   await size(1210, 928)

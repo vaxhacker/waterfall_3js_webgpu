@@ -139,6 +139,11 @@ async function verifyFlow(host, pad, canvas) {
 }
 
 async function verifyGrip(host, pad, canvas) {
+  // Before projection the sample includes entrance motion. Keep it distinct
+  // from both the editable base pose and the first real camera frame.
+  await pad.evaluate(el => { el.rig = new window.model.CameraRig() })
+  await pad.locator('span').filter({ hasText: /^PREVIEW / }).waitFor({ state: 'attached' })
+  await pad.evaluate(el => { el.rig = document.querySelector('#motion-test').rig })
   await pad.locator('span').filter({ hasText: /^LIVE / }).waitFor({ state: 'attached' })
   const first = await pad.locator('span').textContent()
   const origin = await host.evaluate(el => el.rig.camera.position.toArray())

@@ -787,6 +787,10 @@ header .presets { flex: none; gap: 5px; padding-inline: 7px; font-size: 12px; mi
 @container app-title (width < 520px) {
   button.used-routes span { display: none; }
 }
+@container app-title (width < 310px) {
+  /* A wordmark and the routes control can leave only a sliver of the subtitle. */
+  :host(:is(#whitewater, #color)) header small { display: none; }
+}
 /* Let the scene name give way first. A long app name cannot paint across
    Used routes or Fold, even when a theme changes the heading font. */
 header .handle { overflow: hidden; }

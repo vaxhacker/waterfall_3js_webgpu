@@ -372,11 +372,12 @@ export async function checkMoonbeamz(page) {
     await apply({ routes: {} })
     await drain()
 
-    // Values from other apps are links, never editors.
+    // The shelf shows external values in place. Only local controls accept edits.
     for (const id of ['light', 'mist', 'bow', 'glint']) {
       await grip(id).last().click()
       await (id === 'light' ? app.locator('[data-key=source]') : app.locator('.jump')).click()
       assert.equal(await strip(), 'linked')
+      assert.ok(await app.locator('.data > span[data-tip]').count() >= 2)
       for (const row of await app.locator('.data button').all()) {
         if (await strip() !== 'linked') await (id === 'light' ? app.locator('[data-key=source]') : app.locator('.jump')).click()
         await row.click()
@@ -386,10 +387,10 @@ export async function checkMoonbeamz(page) {
       if (await strip() !== 'rest') await key('Back').click()
     }
     await key('Moon from Orrery').click()
-    for (const button of await app.locator('.choices key-rack button').all()) await button.click()
-    const jumps = await drain()
-    assert.ok(jumps.length >= 14, String(jumps.length))
-    assert.ok(jumps.every(([type, field]) => type.startsWith('open-') && !owned.includes(field)))
+    assert.equal(await app.locator('.figures > span').count(), 5)
+    assert.equal(await app.locator('.water > span').count(), 2)
+    assert.equal(await app.locator('.figures button, .water button').count(), 0)
+    assert.deepEqual(await drain(), [])
     assert.ok(await mark())
     await key('Moon from Orrery').click()
     assert.equal(await strip(), 'rest')
@@ -481,7 +482,7 @@ export async function checkMoonbeamz(page) {
     }
     await view.evaluate(el => el.remove())
     assert.equal(await view.count(), 0)
-    console.log('Moonbeamz sky states, grips, keys, mapping, links, presets, live values and layout passed')
+    console.log('Moonbeamz sky states, grips, keys, mapping, readings, presets, live values and layout passed')
   } finally {
     await page.evaluate(() => document.querySelector('#moonbeamz-test')?.remove())
     await page.setViewportSize(size)

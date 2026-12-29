@@ -24,13 +24,15 @@ export class SkipControls extends ToolControls {
 
   /** In a window wide enough for a column to each group, all of them are open. */
   private wide = false
+  private stacked = false
   /** The groups that the visitor opened or closed, which stay that way. */
   private readonly chosen = new Map<string, boolean>()
   private readonly size = new ResizeObserver(() => {
     // A folded or hidden window has no width and changes nothing.
-    const width = this.clientWidth, wide = width >= 860
-    if (!width || this.inline || wide === this.wide) return
+    const width = this.clientWidth, wide = width >= 860, stacked = width < 594
+    if (!width || this.inline || (wide === this.wide && stacked === this.stacked)) return
     this.wide = wide
+    this.stacked = stacked
     this.requestUpdate()
   })
 
@@ -44,7 +46,8 @@ export class SkipControls extends ToolControls {
   }
 
   private fold(heading: string, ...content: unknown[]) {
-    const open = () => this.chosen.get(heading) ?? this.wide
+    const front = heading === 'Release & spray' || heading === 'Timing'
+    const open = () => this.chosen.get(heading) ?? (this.wide || (this.stacked && front))
     return html`<settings-details heading=${heading} ?open=${open()}
       @toggle=${({ currentTarget }: Event) => {
         const now = (currentTarget as SettingsDetails).open
@@ -62,7 +65,7 @@ export class SkipControls extends ToolControls {
     const active = patterns.find(({ patch }) => matchesRecipe(s, patch))
     return html`<tool-face instrument="Skip" heading="Skip stones" .inline=${this.inline}>
       ${this.trace('skip')}
-      <div class="launch" slot=${this.inline ? nothing : 'primary'}>
+      <div class="launch" slot=${this.stacked && !this.inline ? 'primary' : nothing}>
         <button
           type="button"
           class="throw"
@@ -71,6 +74,7 @@ export class SkipControls extends ToolControls {
         >
           ${icon('Skip', 19)}Throw one
         </button>
+        <small>Height ${s.skipHeight.toFixed(2)} m<br>Interval ${s.skipInterval.toFixed(2)} s</small>
       </div>
       ${this.inline ? nothing : this.toolDials('skipRadius', 'spin', 'skipEnglish')}
       <skip-stone-picker slot=${this.inline ? nothing : 'primary'} .shape=${s.skipShape} .color=${s.skipColor}>
@@ -97,9 +101,9 @@ export class SkipControls extends ToolControls {
         <small
           >${s.spin ? 'Spin steadies the stone. English turns it left or right at each skip.' : 'Add spin to make English curve the throw.'}</small
         >
-        <strong>Release &amp; spray</strong>
-        <small>Throw speed also affects balls and splashes. Gravity applies across the scene.</small>
-        ${this.sliders('force', 'skipHeight', 'wake', 'skipMist', 'gravity')}
+        ${this.fold('Release & spray',
+          html`<small>Throw speed also affects balls and splashes. Gravity applies across the scene.</small>`,
+          this.sliders('force', 'skipHeight', 'wake', 'skipMist', 'gravity'))}
       </div>
       <div class="group">
         ${this.toggle('Auto-skip stones', 'autoSkip', { icon: 'Skip', text: true })}
@@ -116,8 +120,7 @@ export class SkipControls extends ToolControls {
         </preset-picker>
         ${active ? html`<small>${active.description}</small>` : nothing}
         ${this.select('Throw pattern', 'skipPattern', skipPatterns)}
-        <strong>Timing</strong>
-        ${this.sliders('skipInterval', 'skipJitter', 'skipBurst', 'skipGap')}
+        ${this.fold('Timing', this.sliders('skipInterval', 'skipJitter', 'skipBurst', 'skipGap'))}
       </div>
       <div class="group">
         ${this.fold('Automatic throws', this.sliders('skipSpeed', 'skipVariation', 'skipWidth', 'skipReach', 'skipAim', 'skipSpread'))}

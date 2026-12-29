@@ -42,6 +42,7 @@ class VentLens extends InsertPad {
     heat: new Float32Array(count), apart: false,
   }
   private picked: Vent = 0
+  private readonly separation: [number, number] = [0, 0]
 
   private source: Float32Array | undefined
 
@@ -134,23 +135,24 @@ class VentLens extends InsertPad {
     drawVents(c, w, h, { ...view, vents, open, steam } satisfies VentView, this.steam, performance.now(), ventPlace)
 
     const handles = this.handles
-    const centers = ([0, 1] as const).map(vent => {
+    const center = (vent: Vent) => {
       const { hz, peak } = this.keysOf(vent)
       return { x: plotX(ventPlace(this.shown[hz]), w), y: plotY(peakDb(this.shown[peak]), h) }
-    })
-    const [a, b] = centers
-    // The active handle follows the hand. Slide its neighbour just clear
-    // of the touch area, flipping the offset at the edge of the plot.
-    // The curve and drag deltas still use the exact parameter values.
-    if (a && b && Math.abs(a.x - b.x) < 48 && Math.abs(a.y - b.y) < 48) {
-      const [fixed, other] = this.picked === 0 ? [a, b] : [b, a]
-      const right = b.x >= a.x ? this.picked === 0 : this.picked === 1
-      const room = fixed.x + 48 <= w - 20
-      other.x = fixed.x + (fixed.x < 68 || (room && right) ? 48 : -48)
     }
-    centers.forEach(({x, y}, i) => {
-      handles[i]!.style.transform = `translate(${x}px, ${y}px)`
-    })
+    // Keep any initial separation under the finger for the whole drag.
+    // Only the buttons move. The curve and deltas use the true settings.
+    const other = this.picked === 0 ? 1 : 0
+    const fixed = center(this.picked), free = center(other)
+    if (this.dragging) fixed.x = clamp(fixed.x + this.separation[this.picked], 20, w - 20)
+    else this.separation[this.picked] = 0
+    let shift = 0
+    if (Math.abs(fixed.x - free.x) < 48 && Math.abs(fixed.y - free.y) < 48) {
+      const right = free.x > fixed.x || (free.x === fixed.x && other === 1)
+      shift = fixed.x - free.x + (fixed.x < 68 || (fixed.x <= w - 68 && right) ? 48 : -48)
+    }
+    this.separation[other] = shift
+    handles.item(this.picked).style.transform = `translate(${fixed.x}px, ${fixed.y}px)`
+    handles.item(other).style.transform = `translate(${free.x + shift}px, ${free.y}px)`
     this.readout(middle.map((now, i) => open[i] ? `${i + 1}  ${hertz(now)}` : '').filter(Boolean).join('     '))
   }
   private get handles() { return this.renderRoot.querySelectorAll<HTMLButtonElement>('button') }
@@ -160,6 +162,11 @@ class VentLens extends InsertPad {
     this.picked = vent
     this.start(event)
     this.handles[vent]?.focus({ preventScroll: true })
+  }
+  protected override stop(event?: PointerEvent | KeyboardEvent) {
+    const shifted = this.dragging && this.separation[this.picked]
+    super.stop(event)
+    if (shifted && !this.dragging) this.requestUpdate()
   }
   /** A press beside the handles takes the nearer one, and does not move it yet. */
   private readonly press = (event: PointerEvent) => {

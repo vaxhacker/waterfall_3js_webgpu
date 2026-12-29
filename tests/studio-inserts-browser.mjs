@@ -188,6 +188,14 @@ export async function checkStudioInserts(page, capture) {
             .map(x => [w, x.className || x.localName, x.clientWidth, x.scrollWidth])
         }, width)
         assert.deepEqual(overflow, [], id + ' ' + JSON.stringify(overflow))
+        if (id === 'RIPTIDE') {
+          // The adjacent pin shares the switch's shadow root. Styling it
+          // as a full-width switch can collapse all five routing sockets.
+          const sizes = await face.locator('.five .latch parameter-routes button[data-bit]')
+            .evaluateAll(keys => keys.map(key => key.getBoundingClientRect().width))
+          assert.equal(sizes.length, 10)
+          assert.ok(sizes.every(size => size >= 12), JSON.stringify({ width, sizes }))
+        }
         if (capture && [960, 390].includes(width)) await capture(face, id, width)
       }
       await face.getByRole('switch', { name: id }).click()

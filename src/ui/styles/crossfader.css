@@ -18,10 +18,13 @@ header {
   align-items: center;
   gap: 6px;
 }
-footer .cancel {
-  margin-left: auto;
-  background: transparent;
+/* Keep both ways to finish together when the transport wraps. */
+footer .finish {
+  display: flex;
+  gap: inherit;
+  margin-inline-start: auto;
 }
+footer .cancel { background: transparent; }
 footer .keep {
   color: var(--ui-on-accent);
   font-weight: 650;

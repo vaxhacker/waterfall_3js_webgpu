@@ -183,6 +183,9 @@ small b {color:var(--drive)}
   .rip .five > flow-slider, .rip .five > .latch {grid-column:auto}
   .rip .five > :nth-child(3) {grid-column:1/-1;width:min(100%,158px);justify-self:center}
 }
+@container (width < 340px) {
+  .rip > .section > .four > .device-choice {grid-column:1/-1}
+}
 @container (width < 235px) {
   .rip .five {grid-template-columns:minmax(0,1fr)}
 }

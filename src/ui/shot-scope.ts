@@ -45,7 +45,7 @@ class ShotScope extends MotionPad {
   static override properties = { rig: { attribute: false } }
   declare rig?: CameraRig
   protected label = 'Camera azimuth and elevation'
-  protected help = 'Drag horizontally to turn the starting view, vertically for elevation. Arrows move 1°, Shift moves 0.1°. Dots plot the programmed move. The orange camera shows the actual position.'
+  protected help = 'Drag horizontally to turn the starting view, vertically for elevation. Arrows move 1°, Shift moves 0.1°. Dots plot the programmed move. The orange camera previews the opening shot with its entry and sway until the live camera takes over.'
   private readonly program = new CameraRig()
   private readonly route: Pose[] = []
   private previous?: Pose
@@ -103,7 +103,7 @@ class ShotScope extends MotionPad {
     const extent = Math.max(eye.distance, this.radius)
     const small = w < 355
     const az = eye.yaw * deg, el = eye.pitch * deg
-    const source = projected ? 'LIVE' : 'START'
+    const source = projected ? 'LIVE' : 'PREVIEW'
     const bearing = `${small ? 'AZ' : 'AZIMUTH'} ${az.toFixed(1)}° · ${small ? 'EL' : 'ELEV'} ${el.toFixed(1)}°`
     this.readout(`${source}  ${bearing} · ${eye.distance.toFixed(2)} m`)
     const mid = h / 2 - 1, x = .272 * w

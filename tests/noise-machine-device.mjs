@@ -138,6 +138,20 @@ export async function checkNoiseMachine(page) {
     await host.getByRole('button', { name: 'Ocean', exact: true }).click()
     assert.deepEqual(await host.evaluate(el => el.writes.at(-1)), { audioNoiseMachineColor: 3 })
     assert.deepEqual(await voice(), { ...own, audioNoiseMachineColor: 3 })
+    const period = host.getByRole('slider', { name: 'Wave period', exact: true })
+    await period.focus()
+    const before = await host.evaluate(el => {
+      el.base = el.settings
+      el.settings = { ...el.base, audioNoiseMachineColor: 1 }
+      return el.writes.length
+    })
+    assert.ok(await period.evaluate(el => !el.disabled && el.matches(':focus')), 'A live color change keeps the period editable')
+    assert.equal(await host.evaluate(el => window.model.revealSetting(el, 'audioNoiseMachineColor')), true)
+    assert.ok(await host.getByRole('button', { name: 'Ocean', exact: true }).evaluate(el => el.matches(':focus')),
+      'Explorer focuses the authored color even with a live override')
+    assert.equal(await host.locator('.colors button[data-live]').getAttribute('aria-label'), 'Pink')
+    await host.evaluate(el => { el.settings = el.base; el.base = undefined })
+    assert.equal(await host.evaluate(el => el.writes.length), before)
     await picker.selectOption('Ocean waves')
     assert.equal(await read('audioNoiseMachineColor'), 3)
     assert.equal(await read('audioNoiseMachineBDepth'), 0)

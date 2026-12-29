@@ -40,14 +40,18 @@ export interface Sleeve {
   phone: boolean
   /** The dark fold on the left. The printed square starts at its edge. */
   spine: number
+  gridLeft: number
   side: number
   cell: number
 }
 export function sleeve(width: number, height: number): Sleeve {
   const phone = width < 570, spine = phone ? 54 : 66
-  // Reserve the controls before sizing the printed square.
-  const side = Math.round(Math.max(124, Math.min(width - spine - (phone ? 11 : 56), height - (phone ? 324 : 276))))
-  return { width, height, phone, spine, side, cell: side / 8 }
+  // The placement keys need 11 px on either side. Keep the printed
+  // square centered over them even when the height limits its size.
+  const gutter = phone ? 11 : 28
+  const side = Math.round(Math.max(124, Math.min(width - spine - 2 * gutter, height - (phone ? 324 : 276))))
+  const gridLeft = phone ? Math.round((width + spine - side) / 2) : spine
+  return { width, height, phone, spine, gridLeft, side, cell: side / 8 }
 }
 
 interface Point { x: number; y: number }

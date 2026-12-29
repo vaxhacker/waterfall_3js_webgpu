@@ -606,7 +606,8 @@ async function checkPages(page) {
   const o = await mount(page, { patch: crowded })
   const before = await o.settings(), anchor = await o.dial.boundingBox()
   const at = () => o.host.locator('.face').getAttribute('data-page')
-  const pages = [['.title button', 'select'], ['.preset button', 'presets'], ['.fine button', 'mechanics'], ['.light button', 'routes'], ['.guide button', 'guides']]
+  await o.pick('moon')
+  const pages = [['.title button', 'select'], ['.preset button', 'presets'], ['.fine button', 'mechanics'], ['.light button', 'light'], ['.guide button', 'guides']]
   for (const [button, name] of pages) {
     for (const back of ['same', 'escape', 'picture']) {
       await o.click(button)
@@ -621,7 +622,6 @@ async function checkPages(page) {
   // Escape goes up one level at a time, and is left alone at the top.
   await o.pick('planet')
   await o.click('.light button')
-  await o.click('.routes button[data-id="own"]')
   assert.equal(await at(), 'index')
   await o.host.locator('.index').getByRole('button', { name: 'Rings', exact: true }).or(o.host.locator('.index').getByRole('button', { name: 'Next page' })).first().click()
   if (await at() === 'index') await o.host.locator('.index').getByRole('button', { name: 'Rings', exact: true }).click()
@@ -629,7 +629,7 @@ async function checkPages(page) {
   await o.bank.locator('drag-value button').click()
   assert.equal(await o.host.locator('parameter-routes').count(), 1)
   await page.keyboard.press('Escape')
-  for (const level of ['light', 'index', 'routes', 'home']) {
+  for (const level of ['light', 'index', 'home']) {
     await o.host.locator('.face').evaluate(el => el.getRootNode().host.updateComplete)
     if (await at() !== level) await page.keyboard.press('Escape')
     assert.equal(await at(), level)
@@ -1146,13 +1146,12 @@ async function checkRouting(page) {
   await o.bank.getByRole('button', { name: 'Last rays', exact: true }).click()
   assert.deepEqual(await Promise.all(['sun', 'elevation', 'sunRadius'].map(o.read)), [21, 7, 1])
   await o.signals()
-  await o.click('.light button')
-  await o.click('.routes button[data-id="suno"]')
-  assert.deepEqual(await o.signals(), [['open-instrument', 'suno']])
+  assert.equal(await o.host.locator('.light').count(), 0, 'the Sun has no local surface bank')
   await o.pick('moon')
-  await o.click('.light button')
-  await o.click('.routes button[data-id="moonbeamz"]')
-  assert.deepEqual(await o.signals(), [['open-instrument', 'moonbeamz']])
+  await o.button('Moon surface').click()
+  assert.equal(await o.host.locator('.face').getAttribute('data-page'), 'light')
+  assert.equal(await o.bank.count(), 1)
+  assert.deepEqual(await o.signals(), [], 'opening a surface keeps the user in Orrery')
   for (const key of ['moonLight', 'moonShafts']) {
     assert.equal(await o.host.evaluate((el, field) => el.reveal(field), key), false, key)
   }
@@ -1233,6 +1232,7 @@ async function checkLayouts(page) {
       const steps = view === 'clock' ? ['', '.events button', '.fine button', '.speed drag-value button'] : ['', '.title button', '.fine button', '.light button', '.guide button', '.preset button', '.azimuth drag-value button']
       for (const step of steps) {
         await home()
+        if (step === '.light button') await o.pick('moon')
         if (step) await o.click(step)
         const found = await o.host.evaluate(el => {
           const root = el.shadowRoot, face = root.querySelector('.face').getBoundingClientRect(), dial = root.querySelector('orrery-dial').getBoundingClientRect()
@@ -1252,8 +1252,19 @@ async function checkLayouts(page) {
             }
           }
           walk(root)
+          if (el.compact) {
+            const button = selector => root.querySelector(selector)?.shadowRoot.querySelector('button')?.getBoundingClientRect()
+            for (const [upper, lower] of [['.motion', '.nav'], ['.preset', '.light'], ['.fine', '.guide']]) {
+              const a = button(upper), b = button(lower)
+              if (a?.height && b?.height && a.bottom > b.top + .5) out.push(`${upper} overlaps ${lower}`)
+            }
+          }
           return { out: out.slice(0, 6), place: [dial.x - face.x, dial.y - face.y, dial.width].map(Math.round), compact: el.compact, wide: el.scrollWidth > el.clientWidth + 1 }
         })
+        if (step === '.light button') {
+          await home()
+          await o.pick('sun')
+        }
         anchor ??= found.place
         assert.deepEqual([found.out, found.place, found.compact, found.wide], [[], anchor, small, false], `${view} ${step} at ${width}`)
       }

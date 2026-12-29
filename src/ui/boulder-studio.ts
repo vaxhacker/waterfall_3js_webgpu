@@ -1,6 +1,6 @@
 import { appTitles } from '@waterfallsim/studio/app/app-titles'
 import { observeSize } from '@waterfallsim/studio/ui/observe-size'
-import { html, type PropertyValues } from 'lit'
+import { html, nothing, type PropertyValues } from 'lit'
 import type { BoulderShape } from '@waterfallsim/studio/scene/boulder-shapes'
 import type { CascadeTransit } from '@waterfallsim/studio/scene/cascade'
 import { riverFlow } from '@waterfallsim/studio/scene/discharge'

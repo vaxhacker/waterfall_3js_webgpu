@@ -426,6 +426,10 @@ export async function checkColorConsole(page) {
   }
   for (const width of [1440, 756, 550, 390, 320]) {
     await page.setViewportSize({ width, height: width > 800 ? 900 : 730 })
+    if (width === 320 || width === 390) {
+      const subtitle = await win.evaluate(el => el.shadowRoot.querySelector('header small').getBoundingClientRect().width)
+      assert.equal(subtitle > 0, width === 390, 'leave space for the wordmark on the smallest phone')
+    }
     for (const tab of ['Color EQ', 'Palette', 'Tone', 'Materials', 'Tints']) {
       await section(tab)
       await win.evaluate(

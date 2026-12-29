@@ -78,6 +78,10 @@ export class NoiseMachineStudio extends InstrumentPanel {
   protected override render() {
     const s = this.settings
     const color = Math.round(s.audioNoiseMachineColor)
+    const saved = Math.round(this.own.audioNoiseMachineColor)
+    // A moving color can leave Ocean during a keyboard edit. Keep the period
+    // available for the next wave while the automation keeps playing.
+    const waves = saved === 3 || color === 3 || this.modulated('audioNoiseMachineColor')
     const status = channelStatus(s, this.running, 'NoiseMachine', s.audioNoiseMachine ? '' : 'Generator off', 'Noise Machine', this.outputs)
     return html`<div class="case">
       <header>
@@ -87,10 +91,10 @@ export class NoiseMachineStudio extends InstrumentPanel {
       </header>
       <section class="generator" aria-label="Noise generator">
         <div class="caption">Noise color ${this.routing('audioNoiseMachineColor')}</div>
-        <div class="colors" role="group" aria-label="Noise color" data-tip="Change the noise color without changing level, tone or modulation.">
-          ${noiseColors.map((name, i) => html`<button type="button" data-setting="audioNoiseMachineColor"
+        <div class="colors" data-setting="audioNoiseMachineColor" role="group" aria-label="Noise color" data-tip="Change the noise color without changing level, tone or modulation.">
+          ${noiseColors.map((name, i) => html`<button type="button"
             aria-label=${name} aria-description=${'Use ' + name.toLowerCase() + ' noise without changing the level, tone or modulation.'}
-            aria-pressed=${Math.round(this.own.audioNoiseMachineColor) === i} ?data-live=${i === color}
+            aria-pressed=${saved === i} ?data-live=${i === color}
             @click=${() => this.editOwn({ audioNoiseMachineColor: i })}>
             <svg viewBox="0 0 52 28" aria-hidden="true"><path d=${marks[i]}/></svg>${name}
           </button>`)}
@@ -99,7 +103,7 @@ export class NoiseMachineStudio extends InstrumentPanel {
           ${this.dial('audioNoiseMachine', 'Noise level')}
           ${this.dial('audioNoiseMachineTone', 'Tone')}
         </div>
-        ${this.slider('audioNoiseMachinePeriod', 'Wave period', undefined, false, color === 3 ? undefined : 'Choose Ocean to set the time between waves.')}
+        ${this.slider('audioNoiseMachinePeriod', 'Wave period', undefined, false, waves ? undefined : 'Choose Ocean to set the time between waves.')}
       </section>
       ${this.modulator('A')}
       ${this.modulator('B')}

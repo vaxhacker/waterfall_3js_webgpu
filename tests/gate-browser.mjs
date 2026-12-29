@@ -30,6 +30,21 @@ export async function checkGate(page) {
     const gain = face.getByRole('meter', { name: 'Gate gain preview' })
     assert.equal(await gain.getAttribute('aria-valuetext'), '0 dB')
     assert.match(await face.locator('.limits').innerText(), /Open -42.0 · Close -46.0/)
+    // The solid threshold must stay visible beneath the readout even
+    // when its text would consume the full width of a phone plot.
+    const hidden = await face.locator('gate-lane').evaluate(lane => {
+      const canvas = document.createElement('canvas')
+      const ctx = canvas.getContext('2d')
+      const errors = []
+      for (const span of [161, 231]) for (const [db, open] of [[0, 12], [-42, 82], [-80, 146]]) {
+        ctx.clearRect(0, 0, canvas.width, canvas.height)
+        lane.cursor(ctx, 0, span, open, Math.min(146, open + 7), db)
+        const row = new Uint32Array(ctx.getImageData(0, open, span, 1).data.buffer)
+        if (!row[0] || !row.every(pixel => pixel === row[0])) errors.push([span, db])
+      }
+      return errors
+    })
+    assert.deepEqual(hidden, [], 'threshold hidden behind the gate readout')
     // A press alone changes nothing. A drag up raises the line.
     const x = box.x + box.width / 2, y = box.y + box.height / 2
     await page.mouse.move(x, y)

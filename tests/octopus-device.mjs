@@ -8,6 +8,8 @@ export async function checkOctopus(studio, page) {
     const settings = { ...editor.settings, wind: 0.3, octopusInput: 50, octopus: { source: 'octopusInput', targets: [] } }
     Object.assign(panel, { settings, scene: {}, id: 'octopus-test' })
     panel.style.cssText = 'position:fixed;left:0;top:0;width:min(880px,100%);z-index:99999;max-height:100dvh;overflow:auto'
+    // The studio shell uses --tint for the first two HSL components.
+    panel.style.setProperty('--tint', '186 37%')
     panel.addEventListener('tune', e => {
       e.stopPropagation()
       panel.settings = { ...panel.settings, ...e.detail }
@@ -19,6 +21,10 @@ export async function checkOctopus(studio, page) {
   const button = name => panel.getByRole('button', { name, exact: true })
   try {
     await checkMixer(panel, button, routing)
+    await button('Manual routing').press('Enter')
+    assert.ok(await button('Change input').evaluate(el => el.matches(':focus')))
+    await button('Mix sources').press('Enter')
+    assert.ok(await button('Manual routing').evaluate(el => el.matches(':focus')))
     await button('Manual routing').click()
     await panel.locator('.tank img').evaluate(el => el.decode())
     assert.equal(await panel.locator('.port').count(), 8)
@@ -358,11 +364,22 @@ async function checkMixer(panel, button, routing) {
   assert.equal((await routing()).mix.solo, 0)
   const result = panel.getByRole('region', { name: 'Result', exact: true })
   assert.equal(await result.getByRole('button', { name: 'Bypass', exact: true }).count(), 1)
+  const activeColor = el => getComputedStyle(el).backgroundColor === getComputedStyle(el.closest('.rail').querySelector('b')).color
+  assert.ok(await result.locator('.modes button[aria-pressed=true]').evaluate(activeColor), 'Mix has a visible active fill')
   const sources = (await routing()).mix.sources
   await button('Bypass').click()
   assert.ok((await routing()).mix.bypass)
   assert.deepEqual((await routing()).mix.sources, sources)
+  assert.ok(await button('Bypassed').evaluate(activeColor), 'Bypass has a visible active fill')
   await button('Bypassed').click()
+  await panel.evaluate(el => {
+    el.settings = { ...el.settings, routes: { mist: 16 }, chainLanes: { mist: 8 } }
+  })
+  const driver = button('Sidechain for Mist density')
+  await driver.press('Enter')
+  await panel.locator('.arm-editor .disconnect').press('Enter')
+  assert.ok(await driver.evaluate(el => el.matches(':focus')), 'Disconnect returns to the edited destination')
+  assert.deepEqual(await panel.evaluate(el => el.settings.routes), {})
   await button('Shape B Rain level').click()
   const attack = panel.getByLabel('B Attack (ms)', { exact: true })
   await attack.fill('78')

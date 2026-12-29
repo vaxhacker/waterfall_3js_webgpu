@@ -46,6 +46,13 @@ export class OctopusMix extends LitElement {
       ({ key, low, high, home: this.base[key], at: 50, curve: 1, scale: 'Linear' })
     this.save({ octopus: { ...octopus, mix, targets: [range('mist', 60, 20), range('spray', 40, 100)] } })
   }
+  focusDriver() {
+    const rows = this.renderRoot.querySelectorAll<ModulationDestination>('modulation-destination')
+    Array.from(rows).find(row => row.expanded)?.focusDriver()
+  }
+  focusRouting() {
+    this.renderRoot.querySelector<HTMLButtonElement>('.manual-routing')?.focus()
+  }
   async reveal(key: string) {
     await this.updateComplete
     const row = [...this.renderRoot.querySelectorAll<ModulationDestination>('modulation-destination')]
@@ -119,7 +126,7 @@ export class OctopusMix extends LitElement {
         <div class="title"><strong>Octopus</strong><small>Modulation mixer</small></div>
         <div class="tools">
           ${allowExample ? html`<button class="add-example" @click=${this.example}>Kick + Rain example</button>` : nothing}
-          ${!count ? html`<button @click=${() => this.dispatchEvent(new Event('manual-routing'))}>Manual routing</button>` : nothing}
+          ${!count ? html`<button class="manual-routing" @click=${() => this.dispatchEvent(new Event('manual-routing'))}>Manual routing</button>` : nothing}
         </div>
       </header>
       ${!this.mode && inputs.sources.some(({ lane }) => typeof lane === 'number' && lane < 4) ?

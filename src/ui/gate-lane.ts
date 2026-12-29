@@ -197,21 +197,27 @@ export class GateLane extends InsertPad {
     c.fillStyle = amber
     for (let i = x; i < x + span - 3; i += 7) c.fillRect(i, Math.round(shut), 3, 1)
     c.fillRect(x, y - 1, span, 2)
-    const mid = Math.round(x + span / 2)
+    // On small scopes the grip can span the entire plot. Keep it off
+    // both thresholds, with a short leader back to the open line.
+    const mid = Math.round(x + span / 2), stacked = span < 206
+    const width = Math.min(span, stacked ? 122 : 212), height = stacked ? 34 : 21
+    const top = y >= edge + height + 6 ? Math.round(y) - height - 6 : Math.round(shut) + 6
+    c.fillRect(mid, y, 1, (top < y ? top + height : top) - y)
     c.fillStyle = '#161f19'
     c.strokeStyle = amber
     c.lineWidth = 1
     c.beginPath()
-    // The two lines can be closer together than one line of type. Use a
-    // single grip so neither threshold obscures the other at the end stops.
-    const width = Math.min(span, 212)
-    c.roundRect(mid - width / 2, Math.round(y) - 10.5, width, 21, 3)
+    c.roundRect(mid - width / 2, top, width, height, 3)
     c.fill()
     c.stroke()
     c.fillStyle = '#ffda93'
     c.textAlign = 'center'
     c.font = 'bold 11px ui-monospace, monospace'
-    c.fillText(`Open ${threshold.toFixed(1)} · Close ${(threshold - 4).toFixed(1)} dBFS`, mid, y + .5, width - 8)
+    const open = `Open ${threshold.toFixed(1)}`, close = `Close ${(threshold - 4).toFixed(1)} dBFS`
+    if (stacked) {
+      c.fillText(open + ' dBFS', mid, top + 10, width - 8)
+      c.fillText(close, mid, top + 24, width - 8)
+    } else c.fillText(`${open} · ${close}`, mid, top + height / 2, width - 8)
   }
 
   protected override drag(_x: number, y: number, _w: number, h: number) {

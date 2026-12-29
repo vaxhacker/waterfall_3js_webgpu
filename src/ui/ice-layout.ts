@@ -30,7 +30,9 @@ export type Falls = ReturnType<typeof falls>
  * of it read the same numbers, so a painted grip is under its slider. A low
  * window takes height from the sign first and then from the door. */
 export function chest(width: number, height: number) {
-  const columns = width < 378 ? 3 : 4, extra = columns === 3 ? 56 : 0
+  // The narrow case reserves one more row. A short embedded preview
+  // still needs four columns to leave the entire glass usable.
+  const columns = width < 378 && height >= 616 ? 3 : 4, extra = columns === 3 ? 56 : 0
   const phone = width < 632, tall = phone ? clamp((height - extra - 580) / 96) : clamp((height - 560) / 196), m = phone ? 8 : 14
   const sign = Math.round(phone ? mix(96, 146, tall) : mix(118, 204, tall))
   const top = sign + (phone ? 35 : 49), bottom = height - (phone ? 300 + extra : Math.round(mix(282, 306, tall))), frame = phone ? 11 : 15
@@ -89,12 +91,13 @@ export function ticketsOf(at: Falls, s: Settings) {
   const beside = tip > belly.y + 36 ? stem.x + 31 + half : stem.x - 97
   const radius = Math.min(belly.x, width - half)
   const left = Math.max(half, Math.min(stem.x - 15, radius - 146))
-  const rightY = inside(belly.y - (phone ? 33 : 40))
-  const leftY = tip + 52 > height ? tip - 36 : tip + 34
-  // When the tickets cannot sit side by side, print the length below the radius.
-  const stacked = radius - left < 146
+  const leftY = inside(tip + 52 > height ? tip - 36 : tip + 34)
+  const above = inside(belly.y - (phone ? 33 : 40))
+  // Keep the length ticket tied to the tip. If the tickets would meet,
+  // move the radius ticket to the other side of its grip instead.
+  const rightY = phone && radius - left < 146 && leftY < above + 34 ? inside(belly.y + 33) : above
   return {
-    icicles: phone ? { x: left, y: inside(stacked ? Math.max(leftY, rightY + 34) : leftY) } : { x: beside, y: inside(tip) },
+    icicles: phone ? { x: left, y: leftY } : { x: beside, y: inside(tip) },
     iceRidge: { x: radius, y: rightY },
   }
 }

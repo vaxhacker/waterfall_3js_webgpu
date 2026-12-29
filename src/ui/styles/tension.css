@@ -138,6 +138,8 @@ small { color: #caf6f7; font: 500 16px/1 var(--desk-font); letter-spacing: 0; }
 }
 header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 h2 {
+  flex: none;
+  width: fit-content;
   display: flex;
   align-items: baseline;
   gap: 0;

@@ -1,11 +1,11 @@
 :host {
-  display: grid;
+  display: block;
   container-type: inline-size;
-  gap: 10px;
   min-width: 0;
 }
 .deck {
   display: grid;
+  reading-flow: grid-rows;
   gap: 10px;
   grid-template-columns: minmax(0,1fr) max(252px, 33%);
 }
@@ -23,8 +23,9 @@ aside, section {
     linear-gradient(119deg, #40433f, #272a28 47%, #1a1c1b 89%);
   box-shadow: inset 0 1px 1px #fff3, 0 2px 1px #fffff0b8;
 }
-aside { align-content: space-evenly; }
+aside { grid-area: 1 / 2; align-content: space-evenly; }
 section {
+  grid-area: 2 / 1 / 3 / -1;
   grid-template-columns: minmax(0, 1fr) max(32%, 246px);
   color: #e3dbc7;
   font: 12px/1.2 ui-monospace, monospace;
@@ -150,8 +151,8 @@ section {
 .key span:last-child { color: #ffbe7b; }
 @container (width < 716px) {
   /* Keep the recording picker and loop handles directly under the reels. */
-  .deck { display: contents; }
-  aside { grid-row: 3; grid-template-columns: minmax(0,1fr) 39%; gap: 16px; }
+  .deck { grid-template-columns: minmax(0,1fr); }
+  aside { grid-area: 3 / 1; grid-template-columns: minmax(0,1fr) 39%; gap: 16px; }
   section { grid-template-columns: minmax(0,1fr); }
   .source { border: 0; padding: 0; }
 }

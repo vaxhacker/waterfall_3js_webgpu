@@ -83,8 +83,6 @@ parameter-routes > :is(.pin, .beside) { position: absolute; right: 0; top: 0; di
 .pin[aria-pressed='true'] svg { fill: currentColor; }
 .bodies { top: calc(204 * var(--u)); --choice-height: 72; --choice-mark: -8; --choice-picture: 50; --choice-space: 20; }
 [data-page='select'] .foot { top: calc(655 * var(--u)); }
-[data-page='routes'] .foot b { font: 400 calc(26 * var(--u)) / 1.2 var(--face-serif); }
-.routes { top: calc(200 * var(--u)); --choice-height: 72; }
 .index { top: calc(200 * var(--u)); --choice-height: 35; }
 setting-bank { top: calc(197 * var(--u)); height: calc(263 * var(--u)); --choice-height: 32; }
 [data-page='light'] setting-bank { height: calc(295 * var(--u)); }
@@ -104,13 +102,26 @@ fact-list { top: calc(266 * var(--u)); --fact-height: 49; }
 
 /* Phone: the same dial above one ledge. */
 :host([compact]) {
-  .face { width: calc(390 * var(--u)); height: calc(800 * var(--u)); --rail-x: 22; --rail-w: 346; }
+  .face {
+    width: calc(390 * var(--u));
+    height: calc(800 * var(--u));
+    --rail-x: 22;
+    --rail-w: 346;
+    /* Keep the 40px touch target as the drawing scales. Inset the rim
+       symmetrically so the hub stays over the same point in the falls. */
+    --row: max(40px, 44 * var(--u));
+    --inset: max(0px, 2 * var(--row) - 90 * var(--u));
+  }
   scene-glass, .veil { height: calc(488 * var(--u)); }
-  orrery-dial { left: calc(-3 * var(--u)); top: calc(90 * var(--u)); width: calc(396 * var(--u)); }
+  orrery-dial {
+    left: calc(-3 * var(--u) + var(--inset));
+    top: calc(90 * var(--u) + var(--inset));
+    width: calc(396 * var(--u) - 2 * var(--inset));
+  }
   .wordmark { left: calc(15 * var(--u)); top: calc(14 * var(--u)); width: calc(120 * var(--u)); }
   .wordmark small, .motion-name, .preset-name, .kind { display: none; }
-  .motion { left: calc(206 * var(--u)); top: calc(6 * var(--u)); }
-  .nav { left: calc(18 * var(--u)); top: calc(48 * var(--u)); width: calc(354 * var(--u)); --choice-height: 44; }
+  .motion { left: calc(206 * var(--u)); top: 0; height: var(--row); }
+  .nav { left: calc(18 * var(--u)); top: var(--row); width: calc(354 * var(--u)); --choice-height: 44; }
   .title { top: calc(484 * var(--u)); width: calc(168 * var(--u)); }
   .shown { left: calc(207 * var(--u)); top: calc(480 * var(--u)); width: auto; }
   .place { left: calc(207 * var(--u)); top: calc(521 * var(--u)); width: calc(165 * var(--u)); }
@@ -122,10 +133,12 @@ fact-list { top: calc(266 * var(--u)); --fact-height: 49; }
   .altitude { left: calc(204 * var(--u)); top: calc(554 * var(--u)); }
   .reading drag-value { --value-size: 35; height: calc(48 * var(--u)); margin-top: calc(3 * var(--u)); }
   .reading svg { top: calc(26 * var(--u)); }
-  .preset { left: calc(22 * var(--u)); top: calc(676 * var(--u)); }
-  .fine { left: calc(206 * var(--u)); top: calc(676 * var(--u)); width: calc(158 * var(--u)); }
+  .preset, .fine { top: min(676 * var(--u), 724 * var(--u) - var(--row)); }
+  .preset { left: calc(22 * var(--u)); }
+  .fine { left: calc(206 * var(--u)); width: calc(158 * var(--u)); }
   .light { left: calc(22 * var(--u)); top: calc(724 * var(--u)); width: calc(168 * var(--u)); }
   .guide { left: calc(206 * var(--u)); top: calc(724 * var(--u)); width: calc(158 * var(--u)); }
+  .right:not(:has(.light)) .guide { left: calc(22 * var(--u)); width: calc(342 * var(--u)); }
   .foot { left: calc(196 * var(--u)); top: calc(733 * var(--u)); width: calc(174 * var(--u)); max-height: calc(64 * var(--u)); text-align: right; }
   .foot b { min-height: 0; font-size: calc(13 * var(--u)); }
   .foot p { margin-top: calc(3 * var(--u)); font-size: calc(13 * var(--u)); }
@@ -139,11 +152,11 @@ fact-list { top: calc(266 * var(--u)); --fact-height: 49; }
   .strip { left: calc(18 * var(--u)); top: calc(500 * var(--u)); width: calc(354 * var(--u)); text-align: center; }
   .presets { --choice-columns: 4; margin-top: calc(16 * var(--u)); --choice-height: 86; --choice-art: 48; font-size: calc(13 * var(--u)); }
   .bodies { top: calc(554 * var(--u)); --choice-list-columns: 2; --choice-height: 60; --choice-mark: -6; --choice-picture: 48; --choice-space: 13; }
-      .routes { top: calc(556 * var(--u)); --choice-height: 43; }
   .index { top: calc(556 * var(--u)); --choice-list-columns: 2; --choice-height: 34; }
   setting-bank, [data-page='light'] setting-bank { top: calc(495 * var(--u)); height: calc(221 * var(--u)); --choice-list-columns: 2; }
 }
-:host([compact]) .face:is([data-page='select'], [data-page='mechanics'], [data-page='light'], [data-page='routes'], [data-page='index'], [data-view='clock']) .preset { display: none; }
+:host(:not([compact])) .right:not(:has(.light)) .guide { top: calc(531 * var(--u)); }
+:host([compact]) .face:is([data-page='select'], [data-page='mechanics'], [data-page='light'], [data-page='index'], [data-view='clock']) .preset { display: none; }
 :host([compact]) .face[data-page='presets'] .preset { top: calc(692 * var(--u)); }
 :host([compact]) .face[data-page='select'] .foot { left: calc(22 * var(--u)); top: calc(736 * var(--u)); width: calc(346 * var(--u)); text-align: center; }
 :host([compact]) .face:is([data-page='mechanics'], [data-page='presets']) .foot { top: calc(738 * var(--u)); }

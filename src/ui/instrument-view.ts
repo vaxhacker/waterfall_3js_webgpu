@@ -1,4 +1,3 @@
-import { appTitles } from '@waterfallsim/studio/app/app-titles'
 import { html, unsafeStatic } from 'lit/static-html.js'
 import type { DebrisMark } from '@waterfallsim/studio/scene/debris'
 import type { PropertyDeclarations } from 'lit'
@@ -15,8 +14,7 @@ import type { VideoFeed } from '@waterfallsim/studio/graphics/video-monitor'
 import type { SkyFeed } from '@waterfallsim/studio/graphics/sky-monitor'
 import type { PoolFeed } from '@waterfallsim/studio/graphics/pool-monitor'
 import { EffectRack } from '@waterfallsim/studio/ui/effect-rack'
-import { emit } from '@waterfallsim/studio/ui/events'
-import { mixKey, type Bus } from '@waterfallsim/studio/scene/mixer'
+import type { Bus } from '@waterfallsim/studio/scene/mixer'
 import { AudioPanel } from '@waterfallsim/studio/ui/audio-panel'
 import { trackName } from '@waterfallsim/studio/scene/insert-design'
 import rackStyles from './styles/app-rack.css'
@@ -186,10 +184,6 @@ export class InstrumentView extends AudioPanel {
     return this.spec.bus
   }
   private async showChannel(track: Bus) {
-    if (this.spec.console) {
-      emit(this, 'open-mixer', mixKey(track, 'Dry'))
-      return
-    }
     this.effects.openStrip(track)
     await this.updateComplete
     const heading = this.renderRoot.querySelector<HTMLButtonElement>('.channel-name button')
@@ -204,11 +198,11 @@ export class InstrumentView extends AudioPanel {
       : html`<p role="status">Opening ${this.spec.title}…</p>`
     const track=this.spec.bus
     if (!this.standalone || !track) return this.instrument()
+    if (this.spec.console) return html`<div class="console-face">${this.instrument()}</div>`
     const jump = html`<button type="button" class="channel-jump" @click=${() => this.showChannel(track)}>
       <span>${trackName(track)}</span>
-      <strong>${this.spec.console ? `Open ${appTitles.mixer} ↗` : 'Channel & FX ↓'}</strong>
+      <strong>Channel &amp; FX ↓</strong>
     </button>`
-    if (this.spec.console) return html`<div class="console-face">${jump}${this.instrument()}</div>`
     return html`<section class="app-chain" aria-label=${trackName(track)+' signal chain'}>
       ${jump}
       ${this.instrument()}

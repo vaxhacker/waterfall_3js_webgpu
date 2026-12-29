@@ -361,6 +361,10 @@ export async function crossfaderTest(page, showExplorer) {
         .map((node) => node.outerHTML.slice(0, 140)),
     )
     assert.deepEqual(bad, [], `fader overflow at ${width}`)
+    const finish = await fader.locator('footer .cancel, footer .keep')
+      .evaluateAll(buttons => buttons.map(button => button.getBoundingClientRect().top))
+    assert.equal(finish.length, 2)
+    assert.equal(finish[0], finish[1], `both ways to finish share a row at ${width}`)
     const timing = await pass.boundingBox()
     assert.ok(timing && timing.width >= 65, 'Avoid a tiny timing slider at ' + width)
     const box = await fader.boundingBox()

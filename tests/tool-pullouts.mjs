@@ -239,6 +239,15 @@ export async function checkToolPullouts(app, page) {
       if (width <= 390) assert.ok(b.height <= 0.51 * height)
       const overflow = await body.evaluate((el) => el.scrollWidth - el.clientWidth)
       assert.ok(overflow <= 1, name + ' overflow ' + overflow + ' at ' + width)
+      if (width === 320 && name === 'Orbit') {
+        await page.setViewportSize({ width, height: 700 })
+        const values = await panel.locator('.tool-dials flow-slider[rotary] precise-value')
+          .evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().bottom))
+        const orbit = await panel.boundingBox()
+        assert.equal(values.length, 3)
+        assert.ok(Math.max(...values) <= orbit.y + orbit.height, 'all three starting values fit under the diagram')
+        await page.setViewportSize({ width, height })
+      }
       if (width === 320 && name === 'Pour') await page.screenshot({ path: '.cache/tool-phone.png' })
       await close(name,id)
       assert.equal(await panel.count(), 0)
