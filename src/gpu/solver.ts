@@ -1,6 +1,11 @@
 import { landedShare } from '@waterfallsim/studio/scene/boil-away'
 import { freeMetal } from '@waterfallsim/studio/scene/calm-metal'
-import { envelope, MAX_WAVE_STEPS as MAX_STEPS, poolFeed, poolTravel } from '@waterfallsim/studio/scene/cascade'
+import {
+  envelope,
+  MAX_WAVE_STEPS as MAX_STEPS,
+  poolFeed,
+  poolTravel,
+} from '@waterfallsim/studio/scene/cascade'
 import { sheetWind } from '@waterfallsim/studio/scene/decompression'
 import { designerUniforms, dividerUniforms } from '@waterfallsim/studio/scene/designer'
 import type { Simulation } from '@waterfallsim/studio/scene/dynamics'

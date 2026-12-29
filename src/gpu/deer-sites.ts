@@ -8,7 +8,13 @@ import type { Liquid } from '@waterfallsim/studio/scene/liquids'
 import { slides } from '@waterfallsim/studio/scene/rock-slide'
 import { authoredSettings, type Settings } from '@waterfallsim/studio/scene/settings'
 import type { Terrain } from '@waterfallsim/studio/scene/terrain'
-import { holdAt, settleOver, squareOf, standingRise, type Hold } from '@waterfallsim/studio/graphics/deer-footing'
+import {
+  holdAt,
+  settleOver,
+  squareOf,
+  standingRise,
+  type Hold,
+} from '@waterfallsim/studio/graphics/deer-footing'
 import { walk, type Path } from '@waterfallsim/studio/graphics/deer-gait'
 import { drinkAt } from '@waterfallsim/studio/graphics/deer-pose'
 import { rigOf, type Animal } from '@waterfallsim/studio/graphics/deer-rig'

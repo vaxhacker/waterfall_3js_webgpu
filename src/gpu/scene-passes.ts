@@ -13,8 +13,19 @@ import { redwoodPasses } from '@waterfallsim/studio/graphics/redwoods/passes'
 import { type PassOptions, renderDescriptors } from '@waterfallsim/studio/graphics/render-descriptors'
 import { sceneLayouts } from '@waterfallsim/studio/graphics/scene-layouts'
 import { type Rock, shaderLibrary } from '@waterfallsim/studio/graphics/shader-library'
-import { type Part as ShaderPart, type ShaderSource, withPart } from '@waterfallsim/studio/graphics/shader-source'
-import { DEPTH, FLOAT, geo, groveLayout, instanceLayout, poppyLayout } from '@waterfallsim/studio/graphics/vertex-layouts'
+import {
+  type Part as ShaderPart,
+  type ShaderSource,
+  withPart,
+} from '@waterfallsim/studio/graphics/shader-source'
+import {
+  DEPTH,
+  FLOAT,
+  geo,
+  groveLayout,
+  instanceLayout,
+  poppyLayout,
+} from '@waterfallsim/studio/graphics/vertex-layouts'
 import { leeLayout, vineLayout } from '@waterfallsim/studio/graphics/vine-layouts'
 
 /** Names of the passes for each look where no rock stands in the falls. */

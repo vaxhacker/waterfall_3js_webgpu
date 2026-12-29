@@ -23,7 +23,12 @@ import {
 } from '@waterfallsim/studio/graphics/scene-passes'
 import type { Rock } from '@waterfallsim/studio/graphics/shader-library'
 
-export { type BankPass, fallsPass, type LandPass, type OpeningDetails } from '@waterfallsim/studio/graphics/scene-passes'
+export {
+  type BankPass,
+  fallsPass,
+  type LandPass,
+  type OpeningDetails,
+} from '@waterfallsim/studio/graphics/scene-passes'
 export type { Rock } from '@waterfallsim/studio/graphics/shader-library'
 
 type Effect =

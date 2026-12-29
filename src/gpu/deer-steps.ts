@@ -1,7 +1,21 @@
 import type { DeerStance } from '@waterfallsim/studio/scene/placed-deer'
 import { holdAt, settleOver, squareOf, standingRise } from '@waterfallsim/studio/graphics/deer-footing'
-import { slopeUnder, strideOf, swinging, walk, type Path, type Stand } from '@waterfallsim/studio/graphics/deer-gait'
-import { clamp, dice, smooth, Stretches, type Mind, type Shuffle } from '@waterfallsim/studio/graphics/deer-mind'
+import {
+  slopeUnder,
+  strideOf,
+  swinging,
+  walk,
+  type Path,
+  type Stand,
+} from '@waterfallsim/studio/graphics/deer-gait'
+import {
+  clamp,
+  dice,
+  smooth,
+  Stretches,
+  type Mind,
+  type Shuffle,
+} from '@waterfallsim/studio/graphics/deer-mind'
 import type { DeerPose, Foot } from '@waterfallsim/studio/graphics/deer-pose'
 import { rigOf } from '@waterfallsim/studio/graphics/deer-rig'
 import type { Deer } from '@waterfallsim/studio/graphics/deer-sites'

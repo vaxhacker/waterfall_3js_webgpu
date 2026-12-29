@@ -61,7 +61,13 @@ import { SceneLighting } from '@waterfallsim/studio/graphics/frame/lighting'
 import { writeMaterials } from '@waterfallsim/studio/graphics/frame/materials'
 import { waterTiming } from '@waterfallsim/studio/graphics/frame/timing'
 import { writeLens, writeTransport, writeView } from '@waterfallsim/studio/graphics/frame/view'
-import { writeBanks, writeFalls, writeMistfall, writeSips, writeWater } from '@waterfallsim/studio/graphics/frame/water'
+import {
+  writeBanks,
+  writeFalls,
+  writeMistfall,
+  writeSips,
+  writeWater,
+} from '@waterfallsim/studio/graphics/frame/water'
 import { writeWorld } from '@waterfallsim/studio/graphics/frame/world'
 import { FrameWriter } from '@waterfallsim/studio/graphics/frame/writer'
 import { prepareHeat } from '@waterfallsim/studio/graphics/heat-draw'
@@ -73,11 +79,23 @@ import { Looks, type ShowLook } from '@waterfallsim/studio/graphics/looks'
 import { farbankActive, MistVolume, mistActive, plumeActive } from '@waterfallsim/studio/graphics/mist'
 import { coatPlants } from '@waterfallsim/studio/graphics/moss-coat'
 import type { MossMonitor } from '@waterfallsim/studio/graphics/moss-monitor'
-import { openingDetails, openingSheet, photographic, plainOpening, sheetLook } from '@waterfallsim/studio/graphics/opening'
+import {
+  openingDetails,
+  openingSheet,
+  photographic,
+  plainOpening,
+  sheetLook,
+} from '@waterfallsim/studio/graphics/opening'
 import { encodeOverlays } from '@waterfallsim/studio/graphics/overlay-draw'
 import type { PalmMonitor } from '@waterfallsim/studio/graphics/palm-monitor'
 import { prepareParticles } from '@waterfallsim/studio/graphics/particle-draw'
-import { fallsPass, pipelinePlan, type Rock, type ScenePipelines, startPlan } from '@waterfallsim/studio/graphics/pipelines'
+import {
+  fallsPass,
+  pipelinePlan,
+  type Rock,
+  type ScenePipelines,
+  startPlan,
+} from '@waterfallsim/studio/graphics/pipelines'
 import { PixelProbe } from '@waterfallsim/studio/graphics/pixel-probe'
 import { PlacedStones, placeRocks } from '@waterfallsim/studio/graphics/placed-rocks'
 import { emptyPond, PondLayout } from '@waterfallsim/studio/graphics/pond'
@@ -96,7 +114,13 @@ import { wooded } from '@waterfallsim/studio/graphics/redwoods/sites'
 import { curtainProbeSize, reflectionPlan } from '@waterfallsim/studio/graphics/reflection-plan'
 import { gridFormat, RenderAssets } from '@waterfallsim/studio/graphics/render-assets'
 import { gridSizes, type QualityLevel, qualityLevel } from '@waterfallsim/studio/graphics/render-quality'
-import { RenderTargets, shadowMap, shadowSide, solidDepth, type Targets } from '@waterfallsim/studio/graphics/render-targets'
+import {
+  RenderTargets,
+  shadowMap,
+  shadowSide,
+  solidDepth,
+  type Targets,
+} from '@waterfallsim/studio/graphics/render-targets'
 import { allocateTogether, ResourceGroup } from '@waterfallsim/studio/graphics/resources'
 import { RockSlide } from '@waterfallsim/studio/graphics/rock-slide'
 import { RockSpray } from '@waterfallsim/studio/graphics/rock-spray'
@@ -109,7 +133,12 @@ import {
   type SharedResources,
   textureViews,
 } from '@waterfallsim/studio/graphics/scene-bindings'
-import { coverageShape, type HintOptions, landPasses, warmScene } from '@waterfallsim/studio/graphics/scene-hints'
+import {
+  coverageShape,
+  type HintOptions,
+  landPasses,
+  warmScene,
+} from '@waterfallsim/studio/graphics/scene-hints'
 import { SceneMaps } from '@waterfallsim/studio/graphics/scene-maps'
 import { SceneObjects } from '@waterfallsim/studio/graphics/scene-objects'
 import { SceneWindows, type SubmittedFrame } from '@waterfallsim/studio/graphics/scene-windows'

@@ -1,5 +1,11 @@
 import type { Station, Tube } from '@waterfallsim/studio/graphics/deer-form'
-import { rigOf, type Animal, type Barrel, type Joint, type Point3 } from '@waterfallsim/studio/graphics/deer-rig'
+import {
+  rigOf,
+  type Animal,
+  type Barrel,
+  type Joint,
+  type Point3,
+} from '@waterfallsim/studio/graphics/deer-rig'
 
 const mix = (a: Point3, b: Point3, t: number): Point3 => [
   a[0] + t * (b[0] - a[0]),
