@@ -8,7 +8,7 @@ import { chainDefaults } from '../sim/sidechain-design'
 import { skipDefaults } from '../sim/skipping'
 import { splashDefaults } from '../sim/splash'
 import { gradeKeys } from '../sim/zones'
-import { changeLinks } from './app-collections'
+import { changeLinks, target, type AppLink } from './app-collections'
 import { appBanks, banksFor } from './app-banks'
 import { appCatalog, appDirectory, type AppId } from './app-directory'
 import { storageKey as shroomStorageKey, nameLimit as shroomLimit } from './shroomz-play'
@@ -261,6 +261,11 @@ export function libraryFor(bank: object) {
  * Reopening reads saved programs again, including changes from another tab. */
 export class MenuPresets {
   private readonly lists = new Map<AppId, readonly AppPreset[]>()
+
+  /** Factory pins can be resolved without reading or validating saved programs. */
+  pin(link: AppLink) {
+    return target(link, link.saved ? this.get(link.app) : libraries.get(link.app)?.factory)
+  }
 
   get(id: AppId) {
     const library = libraries.get(id)

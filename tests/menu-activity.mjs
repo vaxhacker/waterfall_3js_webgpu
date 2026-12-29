@@ -74,6 +74,54 @@ export async function checkMenuActivity(page) {
     // Keep matching entries in place. Filtered and closed entries should
     // come back with current window and effect indicators.
     const search = menu.getByRole('combobox')
+    // Moving onto the star still highlights its row, without waiting on a preview.
+    const first = menu.locator('.entry').first()
+    const background = () => first.getByRole('option').evaluate(row => getComputedStyle(row).backgroundColor)
+    await search.hover()
+    const plain = await background()
+    await first.getByRole('button').hover()
+    assert.notEqual(await background(), plain)
+    assert.deepEqual(await first.evaluate(entry =>
+      [entry, entry.querySelector('[role=option]'), entry.querySelector('.favorite')]
+        .map(node => getComputedStyle(node).transitionDuration)), ['0s', '0s', '0s'])
+    await search.hover()
+    assert.equal(await background(), plain)
+    const navigation = await search.evaluate(async input => {
+      const root = input.getRootNode()
+      const el = root.host
+      const open = el.open
+      const checked = []
+      el.preview = id => id
+      el.open = new class extends Set {
+        has(id) {
+          checked.push(id)
+          return super.has(id)
+        }
+      }(open)
+      await el.updateComplete
+      checked.length = 0
+      try {
+        for (let step = 0; step < 2; step++) {
+          input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }))
+          await el.updateComplete
+        }
+        // Two deliberate steps before paint should show only the final preview.
+        await new Promise(requestAnimationFrame)
+        await el.updateComplete
+        const rows = [...root.querySelectorAll('[data-app]')]
+        return {
+          current: input.getAttribute('aria-activedescendant') === rows[1].id,
+          preview: root.querySelector('app-preview')?.app === rows[1].dataset.app,
+          selected: rows.flatMap((row, i) => row.ariaSelected === 'true' ? [i] : []),
+          tabbable: rows.flatMap((row, i) => row.nextElementSibling.tabIndex === 0 ? [i] : []),
+          onlyMoved: checked.every(id => rows.slice(0, 2).some(row => row.dataset.app === id)),
+        }
+      } finally {
+        el.preview = undefined
+        el.open = open
+      }
+    })
+    assert.deepEqual(navigation, { current: true, preview: true, selected: [1], tabbable: [1], onlyMoved: true })
     await menu.evaluate(el => {
       el.resortRow = el.shadowRoot.querySelector('[data-app="resort"]')
       el.agateRow = el.shadowRoot.querySelector('[data-app="agate"]')

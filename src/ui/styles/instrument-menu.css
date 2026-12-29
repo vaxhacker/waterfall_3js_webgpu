@@ -26,6 +26,8 @@
   .trigger:focus-visible { outline: 2px solid Highlight; }
 }
 #launcher {
+  /* Hover feedback follows the pointer, including in the folder and shortcut controls. */
+  --button-fade: 0s;
   position: fixed;
   inset: auto;
   margin: 0;
@@ -166,17 +168,22 @@ h3 {
   font-weight: 720;
 }
 .column > :first-child h3 { margin-block-start: var(--first, 0); }
-.entry, h3 { transition: opacity 95ms; }
 [data-dim] { opacity: .24; }
 .entry[data-dim]:is(:hover, :focus-within) { opacity: 1; }
 .entry {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 29px;
+  display: flex;
+  --favorite-width: 29px;
   align-items: stretch;
   break-inside: avoid;
 }
+/* Only a folder needs a second row for its preset button. */
+[data-folder] .entry {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--favorite-width);
+}
 .entry .favorite {
-  width: 100%;
+  flex: none;
+  width: var(--favorite-width);
   padding: 0;
   border-radius: var(--ui-radius);
 }
@@ -184,12 +191,12 @@ h3 {
   color: var(--desk-face, #afc9d1);
 }
 @media (hover: hover) {
-  .entry:not(:hover, :focus-within, :has([aria-selected='true'])) .favorite[aria-pressed='false'] {
+  .entry:not(:hover, :focus-within) [aria-selected='false'] + .favorite[aria-pressed='false'] {
     opacity: 0;
   }
 }
 @media (hover: none) {
-  .entry { grid-template-columns: minmax(0, 1fr) 44px; min-height: 44px; }
+  .entry { --favorite-width: 44px; min-height: 44px; }
 }
 .entry .favorite[aria-pressed='true'], .saved[aria-pressed='true'] {
   color: var(--desk-pick-text, #ffdf88);
@@ -197,6 +204,8 @@ h3 {
 }
 [role='option'] {
   display: flex;
+  flex: 1;
+  min-width: 0;
   align-items: center;
   position: relative;
   gap: 7px;
@@ -225,9 +234,9 @@ h3 {
   color: var(--desk-text, #75f4cf);
 }
 [role='option']:not([data-on]) .menu-meter { visibility: hidden; }
-[role='option']:hover,
+:where(.entry):hover > [role='option'],
 /* A selected row keeps its own colors while its app is in the preview. */
-.directory:not(:has([role='option']:hover)) [data-peek]:not([aria-selected='true']) { background: color-mix(in srgb, currentColor 10%, transparent); }
+.directory:not(:has(.entry:hover)) [data-peek]:not([aria-selected='true']) { background: color-mix(in srgb, currentColor 10%, transparent); }
 [role='option'][aria-selected='true'] {
   --peak: currentColor;
   background: var(--desk-text, color-mix(in srgb, var(--aqua) 17%, transparent));
@@ -243,9 +252,6 @@ i {
   border: 1px solid;
   border-top-width: 2px;
   box-shadow: 2px -2px currentColor;
-}
-@media (prefers-reduced-motion: no-preference) {
-  [role='option'] { transition: background-color 95ms; }
 }
 .ascii { display: none; }
 @container style(--desk-chrome: dos) {
@@ -287,18 +293,18 @@ i {
            style(--desk-chrome: luna) or style(--desk-chrome: aero) or
            style(--desk-chrome: metro) or style(--desk-chrome: fluent) {
   .directory [role='option'][aria-selected='true'],
-  .directory:not(:has([aria-selected='true'])) [role='option']:hover,
+  .directory:not(:has([aria-selected='true'])) :where(.entry):hover > [role='option'],
   /* The last part outweighs the pale ground such a row has in the other styles. */
-  .directory:not(:has([aria-selected='true'], [role='option']:hover)) [data-peek]:not([aria-selected='true']) {
+  .directory:not(:has([aria-selected='true'], .entry:hover)) [data-peek]:not([aria-selected='true']) {
     --peak: currentColor;
     background: var(--desk-list);
     color: var(--desk-list-ink);
     transition: none;
   }
-  .directory [role='option']:hover .app-icon,
-  .directory:not(:has([role='option']:hover)) [data-peek] .app-icon { color: inherit; }
-  .directory:not(:has([aria-selected='true'])) [role='option']:hover .about,
-  .directory:not(:has([aria-selected='true'], [role='option']:hover)) [data-peek] .about { color: inherit; }
+  .directory :where(.entry):hover > [role='option'] .app-icon,
+  .directory:not(:has(.entry:hover)) [data-peek] .app-icon { color: inherit; }
+  .directory:not(:has([aria-selected='true'])) :where(.entry):hover > [role='option'] .about,
+  .directory:not(:has([aria-selected='true'], .entry:hover)) [data-peek] .about { color: inherit; }
 }
 @container style(--desk-chrome: win3) or style(--desk-chrome: classic) {
   .directory h3 {

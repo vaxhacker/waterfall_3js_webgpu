@@ -1,6 +1,6 @@
 import { inputDispatcher } from '../controls/input-dispatcher'
 import { popularity } from '../analytics'
-import { LitElement, html, nothing, type PropertyValues } from 'lit'
+import { LitElement, html, noChange, nothing, type PropertyValues } from 'lit'
 import { cache } from 'lit/directives/cache.js'
 import { guard } from 'lit/directives/guard.js'
 import { ifDefined } from 'lit/directives/if-defined.js'
@@ -199,7 +199,7 @@ export class InstrumentMenu extends LitElement {
     this.next = undefined
   }
 
-  private peek(id?: AppId, detail?: Peek) {
+  private peek(id?: AppId, detail?: Peek, timing: 'settle' | 'next' | 'opening' = 'settle') {
     this.stopWaiting()
     if ((!id && !detail?.folder) || !this.preview || !this.expanded || !this.canPreview.matches) {
       this.shown = undefined
@@ -209,9 +209,9 @@ export class InstrumentMenu extends LitElement {
     if (this.shown === id && !detail && !this.detail) return
     if (id) warmPreview(id)
     this.next = id
-    // The mouse is heard once in a frame. When frames are slow it can be
-    // somewhere else by now, and the next frame says so first.
-    this.previewDelay = window.setTimeout(() => {
+    // A single key step or a unique search result is deliberate. Keep the
+    // settling delay for pointer crossings, held keys and unfinished searches.
+    const draw = () => {
       this.previewFrame = requestAnimationFrame(() => {
         this.next = undefined
         if (this.expanded && (detail || (id && this.offers(id)))) {
@@ -219,7 +219,12 @@ export class InstrumentMenu extends LitElement {
           this.shown = id
         }
       })
-    }, 135)
+    }
+    // Give the directory a paint before constructing the initial faceplate.
+    // A new choice or dismissal can cancel either frame.
+    if (timing === 'opening') this.previewFrame = requestAnimationFrame(draw)
+    else if (timing === 'next') draw()
+    else this.previewDelay = window.setTimeout(draw, 60)
   }
 
   /** On the way to the stars and the tags at the right, the pointer crosses
@@ -274,8 +279,24 @@ export class InstrumentMenu extends LitElement {
     this.ratings = appRatings.all()
     this.releaseRatings = appRatings.watch(this.ratingsChanged)
   }
+  private movingRows: Set<AppId | undefined> | undefined
   protected override willUpdate(changes: PropertyValues) {
     this.remember()
+    // A cursor or preview change affects only the old and new highlights.
+    // Recheck all visible rows on any other update, including a fresh opening.
+    this.movingRows = undefined
+    if (this.expanded && changes.size && [...changes.keys()].every(key =>
+      key === 'current' || key === 'shown' || key === 'detail' || (key === 'banks' && !this.folder))) {
+      this.movingRows = new Set()
+      if (changes.has('current')) {
+        this.movingRows.add(this.results.ids[changes.get('current') as number])
+        this.movingRows.add(this.results.ids[this.current])
+      }
+      if (changes.has('shown')) {
+        this.movingRows.add(changes.get('shown') as AppId | undefined)
+        this.movingRows.add(this.shown)
+      }
+    }
     if (!changes.has('folders') && !changes.has('expanded')) return
     // A plain app search needs no local preset files.
     if (!this.expanded || !this.folders) {
@@ -370,7 +391,8 @@ export class InstrumentMenu extends LitElement {
     const y = height - (button.bottom - top) > 300 ? Math.max(top + 8, button.bottom + 8) : top + 8
     const w = Math.min(this.preview && this.canPreview.matches ? 1560 : 760, width - 16)
     if (!this.canPreview.matches) this.peek()
-    else if (!this.shown && !this.detail?.folder) this.peek(this.results.ids[Math.max(0, this.current)])
+    else if (!this.shown && !this.detail?.folder && !this.next)
+      this.peek(this.results.ids[Math.max(0, this.current)], undefined, 'opening')
     style.width = `${w}px`
     style.left = `${Math.max(left + 8, Math.min(left + width - w - 8, button.right - w))}px`
     style.top = `${y}px`
@@ -521,6 +543,7 @@ export class InstrumentMenu extends LitElement {
   }
   private find() {
     const favorites = this.folder ? new Set(this.folder.ids) : this.starred ? this.stars : undefined
+    if (!this.query && !favorites && !this.rated && this.order === 'Groups') return unfiltered
     return this.rated ? rankApps(findApps(this.query, favorites, 'A–Z'), (id) => this.wholeStars(id))
       : findApps(this.query, favorites, this.order, this.recent)
   }
@@ -541,7 +564,7 @@ export class InstrumentMenu extends LitElement {
     if (value.trim()) this.current = first
     const id = this.results.ids[first]
     if (this.folder) this.peek(undefined, { folder: this.folder })
-    else this.peek(id)
+    else this.peek(id, undefined, ids.length === 1 ? 'next' : 'settle')
     if (this.expanded) void this.updateComplete.then(() => {
       this.scrollToStart()
       if (id && (this.family || keyword)) this.bringUp(id)
@@ -591,13 +614,13 @@ export class InstrumentMenu extends LitElement {
     const plain = !e.altKey && !e.ctrlKey && !e.metaKey
     if (plain && (e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !this.query && this.view !== 'list') {
       e.preventDefault()
-      this.select(this.beside(e.key === 'ArrowRight' ? 1 : -1))
+      this.select(this.beside(e.key === 'ArrowRight' ? 1 : -1), e.repeat)
       return
     }
     const up = e.key === 'ArrowUp'
     if (!up && e.key !== 'ArrowDown') return
     e.preventDefault()
-    this.select(this.step(up ? -1 : 1))
+    this.select(this.step(up ? -1 : 1), e.repeat)
   }
   /** The next lit app up or down the list, or -1 if there is none. */
   private step(direction: 1 | -1) {
@@ -610,16 +633,16 @@ export class InstrumentMenu extends LitElement {
     }
     return -1
   }
-  private select(position: number) {
+  private select(position: number, repeat: boolean) {
     const id = this.results.ids[position]
     if (!id) return
     this.current = position
-    this.peek(id)
+    this.peek(id, undefined, repeat ? 'settle' : 'next')
     this.renderRoot.querySelector(`#app-${id}`)?.scrollIntoView({ block: 'nearest' })
   }
   /** The app at the same height in the next column, however many columns fit. */
   private beside(direction: 1 | -1) {
-    const place = (id: AppId | undefined) => this.renderRoot.querySelector(`#app-${id}`)?.getBoundingClientRect()
+    const place = (id: AppId | undefined) => this.shadowRoot?.getElementById(`app-${id}`)?.getBoundingClientRect()
     const from = place(this.results.ids[this.current])
     if (!from) return this.step(1)
     let next = this.current
@@ -681,7 +704,7 @@ export class InstrumentMenu extends LitElement {
     </div>`
   }
   private folderGroups() {
-    const found = findApps(this.query, this.starred ? this.stars : undefined)
+    const found = this.query || this.starred ? findApps(this.query, this.starred ? this.stars : undefined) : unfiltered
     return found.groups.flat().map(({ label, ids }) => ({
       name: label === 'Tools' ? 'Hand tools' : label,
       ids: ids.filter(id => this.lit(id) && (!this.rated || this.wholeStars(id))),
@@ -691,7 +714,7 @@ export class InstrumentMenu extends LitElement {
   private controls() {
     const { ids } = this.results
     const id = ids[this.current]
-    const count = ids.filter((id) => this.lit(id)).length
+    const count = this.family ? ids.filter((id) => this.lit(id)).length : ids.length
     return html`
       <div class="find">
       <label data-no-tips>
@@ -712,6 +735,11 @@ export class InstrumentMenu extends LitElement {
       ${favoritesOnly(this.starred, this.stars.size, (event) => this.filterFavorites(event))}
       <view-switch .view=${this.view} @view-change=${this.changeView}></view-switch>
       </div>
+    `
+  }
+
+  private shortcuts() {
+    return html`
       <div class="start">
         <button class="folders-key" aria-pressed=${this.folders} @click=${this.toggleFolders}>${icon('folder', 17)} Folders</button>
         <app-shortcuts data-no-tips @peek-app=${this.peekApp} @open-app=${(event: CustomEvent<AppId>) => this.choose(event.detail, true)}></app-shortcuts>
@@ -726,6 +754,7 @@ export class InstrumentMenu extends LitElement {
     const flat = !this.rated && this.order !== 'Groups'
     const visible = new Set(ids)
     const row = (id?: AppId) => {
+      if (this.movingRows && (!id || !this.movingRows.has(id))) return noChange
       // Compare the values on this row, even if the live settings object changed.
       const state = id && this.rowState(id, solo)
       return guard(state ? Object.values(state) : [], () => cache(state ? this.row(state.id, state) : nothing))
@@ -741,6 +770,8 @@ export class InstrumentMenu extends LitElement {
     }
     const columns = this.warming ? unfiltered.groups.slice(0, this.warming) : this.rated ? groups : unfiltered.groups
     const column = (items: typeof columns[number], index: number) => {
+      // Earlier columns have already been prepared during this idle pass.
+      if (this.warming && index < this.warming - 1) return noChange
       // A–Z and Recent redistribute results evenly across the columns.
       const list = flat ? groups[index]?.[0]?.ids : undefined
       if (flat ? !list : !items.some(item => item.ids.some(id => visible.has(id)))) return cache(nothing)
@@ -765,11 +796,12 @@ export class InstrumentMenu extends LitElement {
     const folder = this.detail?.folder
     const preset = this.detail?.preset
     const rated = this.expanded ? [...this.ratings.keys()].filter((id) => id in appDirectory).length : 0
-    // Keep the directory between opens. Recreate shortcuts, folder drafts
+    // Keep search controls and directory between opens. Recreate shortcuts, folder drafts
     // and live previews so they pick up saved changes and release resources.
     const main = !this.folder && !this.rated
     return html`
-      ${this.expanded ? this.controls() : nothing}
+      ${cache(this.expanded ? this.controls() : nothing)}
+      ${this.expanded ? this.shortcuts() : nothing}
       <div class="browser" data-view=${this.view} ?data-folders=${this.folders} ?data-folder=${!!this.folder}>
       ${this.expanded && this.folders ? html`<app-folders
         .groups=${guard([this.query, this.family, this.starred, this.starred && this.stars, this.rated, this.rated && this.ratings],
