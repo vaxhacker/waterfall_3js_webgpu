@@ -114,11 +114,9 @@ export async function checkNoiseMachine(page) {
     assert.equal(await read('audioNoiseMachine'), 0)
     await power.click()
     assert.equal(await read('audioNoiseMachine'), level)
-    const colors = host.getByRole('group', { name: 'Noise color' })
-    const names = ['White', 'Pink', 'Brown']
-    assert.equal(await colors.getByRole('button').count(), names.length)
-    for (const [i, name] of names.entries()) {
-      await colors.getByRole('button', { name, exact: true }).click()
+    assert.equal(await host.getByRole('button', { name: 'Ocean', exact: true }).count(), 0)
+    for (const [i, name] of ['White', 'Pink', 'Brown'].entries()) {
+      await host.getByRole('button', { name, exact: true }).click()
       assert.equal(await read('audioNoiseMachineColor'), i)
     }
     const a = host.getByRole('region', { name: 'LFO A' })
