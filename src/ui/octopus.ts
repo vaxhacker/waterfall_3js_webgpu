@@ -145,6 +145,12 @@ export class OctopusStudio extends SettingsPanel {
 
   /** A jump from the inspector opens the assigned arm without touching
    * the source, even when the source belongs to a different app. */
+  // A fresh scene opens on the signal mixer. A jump to its manual dial
+  // can switch views without assigning an arm or replacing a live mix.
+  openSetting(field: Field) {
+    if (field === 'octopusInput' && !this.settings.octopus.mix && !overtaken(this)) this.manual = true
+  }
+
   async reveal(field: Field) {
     const owner = this.sliderVisit
     await this.updateComplete

@@ -107,6 +107,7 @@ export class TekherStudio extends InstrumentPanel {
   protected override render() {
     const s = this.settings
     if (!s) return nothing
+    const freezeHelp = 'Keep the last audible steps, or the opening pattern during preview. Length and Memory take effect again on release.'
     return html`<div class="unit">
       <div class="top">
         <div class="signature">${emblem}
@@ -144,7 +145,7 @@ export class TekherStudio extends InstrumentPanel {
         <tekher-monitor .settings=${s} .reader=${this.readVoice} .position=${this.position}
           .running=${this.running && !!(s.audioTekher || s.routes.audioTekher)}>
           <button data-setting="audioTekherLoop" aria-label="Freeze pattern" aria-pressed=${!!s.audioTekherLoop}
-            data-tip="Keep the last audible steps, or the opening pattern during preview. Length and Memory take effect again on release."
+            data-tip=${freezeHelp} aria-description=${freezeHelp}
             @click=${() => this.tune({ audioTekherLoop: s.audioTekherLoop ? '' : freezeTekher(s, this.readVoice?.()?.memory) })}>
             <svg aria-hidden="true" viewBox="0 0 20 16"><path d="M2 8V6q0-3 3-3h10m-3-3 3 3-3 3m6 2v2q0 3-3 3H5m3-3-3 3 3 3"/></svg>
             ${s.audioTekherLoop ? 'Release' : 'Freeze'}

@@ -87,6 +87,7 @@ export class NoiseMachineStudio extends InstrumentPanel {
         <div class="caption">Noise color ${this.routing('audioNoiseMachineColor')}</div>
         <div class="colors" role="group" aria-label="Noise color" data-tip="Change the noise color without changing level, tone or modulation. For waves, use the preset menu.">
           ${steadyNoiseColors.map((name, i) => html`<button type="button" data-setting="audioNoiseMachineColor"
+            aria-label=${name} aria-description=${'Use ' + name.toLowerCase() + ' noise without changing the level, tone or modulation.'}
             aria-pressed=${Math.round(this.own.audioNoiseMachineColor) === i} ?data-live=${i === color}
             @click=${() => this.editOwn({ audioNoiseMachineColor: i })}>
             <svg viewBox="0 0 52 28" aria-hidden="true"><path d=${marks[i]}/></svg>${name}

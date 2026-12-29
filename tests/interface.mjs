@@ -845,6 +845,7 @@ const settings = bench(async (page) => {
           select.value !== String(explorer.settings[field.field])
         )
           issues.push(field.field)
+        else if (window.schema.includes(field.field)) seen.add(field.field)
         labels.add(field.label)
       }
     }
@@ -978,6 +979,17 @@ const settings = bench(async (page) => {
           }
           if (closed) toggle.click()
           await deck.updateComplete
+        }
+        // The return and each insert keep evolving convolution controls
+        // folded until a mode or a search opens them. Inspect without editing.
+        const room = row?.querySelector('reverb-device')
+        if (room) {
+          const hold = device === 'ReturnReverb' ? 'audioIRHold' : window.model.deviceKeys(track).audioIRHold
+          room.inspect(hold)
+          await room.updateComplete
+          await collect(room.shadowRoot)
+          room.inspect()
+          await room.updateComplete
         }
         if (device === 'SPACEDUB' && row) {
           const space = row.querySelector('space-device')
@@ -1158,6 +1170,13 @@ const settings = bench(async (page) => {
         await collect(view.shadowRoot)
         show(saved)
       }
+      if (app === 'octopus') {
+        const studio = view.shadowRoot.querySelector('octopus-studio')
+        const before = studio.settings.octopus
+        if (!await window.model.revealSetting(studio, 'octopusInput') || studio.settings.octopus !== before)
+          issues.push('Octopus jump to the manual input')
+        await collect(view.shadowRoot)
+      }
       if (app === 'lfo') {
         const rack = view.shadowRoot.querySelector('lfo-rack')
         view.settings = {
@@ -1177,6 +1196,9 @@ const settings = bench(async (page) => {
           await collect(view.shadowRoot)
           if (button.getAttribute('aria-pressed') !== 'true' || !rack.shadowRoot.querySelector('.env svg'))
             issues.push('LFO ' + rack.channel)
+          const chance = 'chance' + rack.channel
+          if (!await rack.reveal(chance)) issues.push('LFO jump to ' + chance)
+          await collect(rack.shadowRoot)
         }
       }
       if (app === 'chroma' || app === 'grip') {

@@ -348,7 +348,7 @@ export class ReverbDevice extends SettingsPanel {
       const field = this.key(key), label = controls[key][0]
       return html`<div class="ir-switch">
         <button class="toggle" data-setting=${field} aria-pressed=${s[key] >= .5}
-          aria-label=${label} data-tip=${reverbAdvice[key]}
+          aria-label=${label} data-tip=${reverbAdvice[key]} aria-description=${reverbAdvice[key]}
           @click=${() => this.tune({ [field]: this.base[field] >= .5 ? 0 : 1 })}>
           ${label} <b>${s[key] >= .5 ? 'On' : 'Off'}</b>
         </button>${this.routing(field, label)}
