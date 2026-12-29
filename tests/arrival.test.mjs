@@ -5,19 +5,86 @@ import { build } from 'esbuild'
 
 const bundle = (contents, metafile = false) => build({
   stdin: { resolveDir: process.cwd(), contents }, format: 'esm', platform: 'node', bundle: true, write: false, metafile,
+  banner: { js: `
+    const window = new EventTarget(), addEventListener = window.addEventListener.bind(window)
+    class HTMLInputElement {}
+    export class PointerEvent {}
+    export class KeyboardEvent {
+      constructor(currentTarget) { this.currentTarget = currentTarget; this.key = 'Escape' }
+      preventDefault() {}
+      stopPropagation() {}
+    }
+  ` },
 })
 const { outputFiles } = await bundle(`
   export * from './src/sim/arrival'
+  export { LayerFaders } from './src/ui/layer-faders'
+  export { SceneGesture } from './src/ui/scene-gesture'
+  export { mixerUndo, canUndoMix } from './src/ui/mixer-undo'
   export { mixerBuses } from './src/sim/mixer'
   export { applyPatch } from './src/sim/recipe'
   export { defaults, preset, presets } from './src/sim/settings'
   export { bank, readySounds } from './build/ready-sounds.mjs'
 `)
-const { applyPatch, arrival, arrive, bank, carryArrivals, copyParkedLevels, followParkedLevels, setSavedSwitch, savedSwitch, sourcePower, defaults, forgetArrivals, levelUndo, levelsTaken, mixerBuses, playing, preset, presets,
+const { PointerEvent, KeyboardEvent, LayerFaders, SceneGesture, mixerUndo, canUndoMix, sourceOn,
+  applyPatch, arrival, arrive, bank, carryArrivals, copyParkedLevels, followParkedLevels, setSavedSwitch, savedSwitch, sourcePower, defaults, forgetArrivals, levelUndo, levelsTaken, mixerBuses, playing, preset, presets,
   rememberArrivals, restoreArrivals, readySounds } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
 const measured = JSON.parse(await readFile('src/sim/arrival-levels.json', 'utf8'))
 const loudness = (key, name, level) => measured[key][name] + 20 * Math.log10(level / 100)
 const stripOf = (key) => mixerBuses.find(({ sources }) => sources.includes(key)).id
+
+function stoppedFalls() {
+  const owner = {}, strip = mixerBuses.find(strip => strip.id === 'Falls')
+  const start = { ...preset(0), audioRoar: 57, audioSpray: 18, audioDrops: 21 }
+  const panel = Object.assign(new EventTarget(), { settings: start, scene: owner, addController() {}, requestUpdate() {} })
+  const apply = patch => {
+    levelsTaken(patch, owner)
+    panel.settings = applyPatch(panel.settings, patch)
+    followParkedLevels(owner, panel.settings)
+  }
+  panel.addEventListener('tune', e => apply(e.detail))
+  apply(sourcePower(start, strip, false, owner))
+  const check = () => {
+    assert.equal(sourceOn(panel.settings, strip), false)
+    apply(sourcePower(panel.settings, strip, true, owner))
+    assert.deepEqual(strip.sources.map(k => panel.settings[k]), [57, 18, 21])
+  }
+  return { panel, strip, apply, check }
+}
+
+test('Falls stays off after cancelling a layer drag and keeps the parked balance', () => {
+  for (const end of ['Escape', 'pointercancel', 'return to zero', 'another layer']) {
+    const { panel, strip, apply, check } = stoppedFalls()
+    const faders = new LayerFaders(panel, new SceneGesture(panel))
+    const input = new EventTarget(), key = 'audioRoar'
+    const pointer = type => Object.assign(new PointerEvent(), { type, currentTarget: input, pointerId: 7 })
+    faders.press(pointer('pointerdown'), key, 0)
+    input.valueAsNumber = 19
+    faders.change({ currentTarget: input }, key, 0)
+    assert.equal(sourceOn(panel.settings, strip), true)
+    if (end === 'return to zero') {
+      input.valueAsNumber = 0
+      faders.change({ currentTarget: input }, key, 19)
+    }
+    if (end === 'another layer') apply({ audioSpray: 35 })
+    faders.release(end === 'Escape' ? new KeyboardEvent(input) : pointer('pointercancel'), key)
+    if (end === 'another layer') {
+      assert.equal(panel.settings.audioSpray, 35)
+      assert.equal(panel.settings.fallsOff, null)
+    } else check()
+  }
+})
+
+test('undoing an audible mixer preset restores Falls power as well as the faders', () => {
+  const { panel, apply, check } = stoppedFalls()
+  const before = panel.settings, sound = { audioRoar: 42, audioSpray: 13, audioDrops: 9 }
+  const levels = levelUndo(panel.scene, sound)
+  apply(sound)
+  const edit = mixerUndo(before, sound, panel.settings, levels)
+  assert.ok(canUndoMix(edit, panel.settings))
+  apply(edit.levels(edit.links.include(edit.before)))
+  check()
+})
 
 test('multi-source power follows one visit through unrelated edits and never leaks an identical frame', () => {
   const a = {}, b = {}, resumed = {}
