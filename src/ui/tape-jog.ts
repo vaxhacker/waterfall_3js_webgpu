@@ -1,4 +1,5 @@
 import { appTitles } from '@waterfallsim/studio/app/app-titles'
+import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import { html, LitElement, type PropertyValues } from 'lit'
 import type { SpeakerJog } from '@waterfallsim/studio/scene/speaker-jog'
 import type { TapePosition } from '@waterfallsim/studio/scene/jog-kernel'
@@ -133,7 +134,7 @@ export class TapeJog extends LitElement {
           aria-disabled=${!available} tabindex=${available ? 0 : -1}
           style=${`--roll:${this.track}px`}
           @pointerdown=${this.down} @pointermove=${this.drag} @pointerup=${this.up}
-          @lostpointercapture=${this.cancel} @pointercancel=${this.cancel} @keydown=${this.key}></div>
+          @lostpointercapture=${this.cancel} @pointercancel=${this.cancel} @keydown=${inputDispatcher.focused(this.key)}></div>
       </div>`
   }
 }
