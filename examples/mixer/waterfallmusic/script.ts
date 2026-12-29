@@ -108,7 +108,6 @@ export class MusicScript {
         }
         switch (name) {
           case 'help': {
-            arity(0, 1)
             if (!args.length)
               return [
                 ...Object.keys(musicFunctions),
@@ -116,6 +115,7 @@ export class MusicScript {
               ]
             const key = text(x)
             if (!Object.hasOwn(musicFunctions, key)) return extensions.call('help', args, spend, false)
+            arity(1)
             return musicFunctions[key as keyof typeof musicFunctions]
           }
           case 'find': {

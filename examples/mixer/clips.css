@@ -204,6 +204,9 @@ button:disabled {
   outline: 3px solid #ffe8a1;
   outline-offset: 2px;
 }
+#script {
+  min-width: 2.75rem;
+}
 #play,
 button[aria-pressed="true"] {
   color: #101317;

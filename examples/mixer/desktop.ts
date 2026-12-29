@@ -151,6 +151,9 @@ export class DuetDesktop extends LitElement {
         id: this.hasAttribute('data-music') ? 'clips' : 'mixer',
         title: this.hasAttribute('data-music') ? 'Clips' : 'Mixer',
         icon: 'sound',
+        description: this.hasAttribute('data-music')
+          ? 'Load and mix two clips'
+          : 'Load clips and export a stereo WAV',
         width: 760,
         view: () => html`<slot name="mixer"></slot>`,
         closed: () => {
@@ -160,6 +163,7 @@ export class DuetDesktop extends LitElement {
       {
         id: 'eq',
         title: 'Equalizer',
+        description: 'Shape the sound of each track',
         icon: 'sliders',
         width: 406,
         view: () => html`<slot name="eq"></slot>`,
@@ -167,6 +171,7 @@ export class DuetDesktop extends LitElement {
       {
         id: 'history',
         title: 'History',
+        description: 'Revisit level, pan and EQ edits',
         icon: 'clock',
         width: 382,
         view: () => html`<slot name="history"></slot>`,
@@ -222,15 +227,6 @@ export class DuetDesktop extends LitElement {
 
   protected override render() {
     const brand = this.hasAttribute('data-music') ? 'WaterfallMusic' : 'Duet'
-    const hints = [
-      'Load clips and export a stereo WAV',
-      'Shape the sound of each track',
-      'Revisit level, pan and EQ edits',
-      'Map keys, pads, motion and feedback',
-      'Set volume, expression, pan and program for 16 channels',
-      'Edit step notes, gates and MIDI effects',
-      'Route a MIDI channel into the vector synthesizer',
-    ]
     return html`${this.background?.()}<nav class="glass" aria-label="Desktop">
       ${
         this.menu?.() ??
@@ -264,8 +260,8 @@ export class DuetDesktop extends LitElement {
         this.requestUpdate()
       }}>
       ${this.desktop.apps.map(
-        (app, i) => html`<button @click=${() => this.launch(app.id)}>
-        ${icon(app.icon, 23)}<span><strong>${app.title}</strong><small>${hints[i] ?? app.description}</small></span>
+        app => html`<button @click=${() => this.launch(app.id)}>
+        ${icon(app.icon, 23)}<span><strong>${app.title}</strong><small>${app.description}</small></span>
       </button>`,
       )}
     </div>`

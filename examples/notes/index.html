@@ -18,6 +18,7 @@
     svg { width: 1em; fill: #ffca67 }
     button, input, textarea { font: inherit; color: inherit; min-width: 0 }
     button, #search { padding: .55rem .85rem; border: 1px solid #b7c4b7; border-radius: .5rem; background: transparent; min-height: 2.7rem }
+    #script { min-width: 2.75rem; min-height: 2.75rem }
     button { cursor: pointer; font-size: .95rem; font-weight: 600 }
     button:hover:enabled { background: #19362f12 }
     button:disabled { opacity: .45; cursor: default }
@@ -89,8 +90,9 @@
       #search { width: 36%; margin: 0 }
       #storage { width: auto; order: 0 }
     }
-    @media (max-width: 22rem) {
+    @media (max-width: 23rem) {
       .tools { gap: .25rem }
+      .tools button { padding-inline: .4rem }
       h1 { font-size: 1.2rem }
       h1 svg { display: none }
     }

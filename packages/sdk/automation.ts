@@ -153,14 +153,26 @@ export function scriptCommands(commands: readonly AppCommand[], staged = false) 
       spend(500)
       if (name === 'help') {
         if (!values.length) return Array.from(functions.keys())
-        const item = values.length === 1 && typeof values[0] === 'string' && functions.get(values[0])
+        const item = typeof values[0] === 'string' && functions.get(values[0])
         if (!item) throw Error('Use help() for a list of commands.')
-        const props = Object.entries(item.inputSchema.properties)
+        // Large banks (EQ, video effects) need per-field discovery. Walk only
+        // published schema keys and keep each reply within the display budget.
+        let schema: Schema = item.inputSchema
+        let required = false
+        for (const key of values.slice(1)) {
+          if (typeof key !== 'string' || !schema.properties || !Object.hasOwn(schema.properties, key))
+            throw Error('Use a field listed by help("' + item.name + '").')
+          required = !!schema.required?.includes(key)
+          schema = schema.properties[key]
+        }
+        const fields = Object.keys(schema.properties ?? {})
+        const heading = values.length === 1 ? item.description : required ? 'Required.' : 'Optional.'
+        const body = fields.length > 12 ? '' : JSON.stringify(schema)
         const details =
-          props.length > 12
-            ? props.map(([key]) => key).join(', ')
-            : JSON.stringify(item.inputSchema.properties)
-        const message = item.description + ' ' + details
+          body && body.length <= 3200
+            ? body
+            : 'Fields: ' + fields.join(', ') + '. Add a field name to help() for details.'
+        const message = heading + ' ' + details
         spend(message.length)
         return message
       }
@@ -230,7 +242,7 @@ export function appAutomation(options: AppAutomationOptions) {
     command(
       'run_script',
       'Run WaterfallScript',
-      'Run a bounded WaterfallScript submission. Each request starts with fresh variables. Use help() to list commands and help("name") for arguments. No JavaScript, file or device access.',
+      'Run a bounded WaterfallScript submission. Each request starts with fresh variables. Use help() to list commands and help("name") for arguments. Add a field name for its limits. No JavaScript, file or device access.',
       { source: { type: 'string', minLength: 1, maxLength: 8192 } },
       ['source'],
       args => ({ result: create(false).run(String(args.source)) }),
@@ -305,7 +317,7 @@ export function scriptPanel(automation: AppAutomation, example: string) {
     textarea { resize: vertical; border: 1px solid #548687; }
     nav {display:flex; flex-wrap: wrap; gap: 8px}
     button {border: 0; color: inherit; background: #26444a; padding: 8px 12px;
-      border-radius: 8px; font: inherit; cursor: pointer; min-height: 40px;}
+      border-radius: 8px; font: inherit; cursor: pointer; min-height: 44px;}
     button:first-child { background: #9fead6; color: #152824; font-weight: 650; }
     pre[data-error] { color: #ffbe9f; }
     :focus-visible { outline: 2px solid #fecc76; outline-offset: 2px; }

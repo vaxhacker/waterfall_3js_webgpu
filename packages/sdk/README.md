@@ -70,8 +70,10 @@ revoke()
 - `run(source)` returns a display string or throws a diagnostic. Variables
   belong to this desk until `reset()`. Remote script calls use a fresh
   interpreter on every request. Calls take zero arguments or one named
-  record. Try `help()` and `help("adjust")`. A submission has an 8,192
-  character source limit, bounded result size and a work budget.
+  record. Try `help()` and `help("adjust")`. Use `help("adjust", "db")` to
+  inspect a single field, including its bounds and whether it is required.
+  Submissions have an 8,192 character source limit, bounded results and
+  a work budget.
 - By default, do reads first and submit one direct edit as the final
   statement. It runs only after evaluation and formatting succeed. An edit
   returns `true` in this mode. Read back the state in the next submission.

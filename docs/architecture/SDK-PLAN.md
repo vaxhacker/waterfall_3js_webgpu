@@ -45,6 +45,9 @@ release or stable compatibility guarantee is implied.
 
 Open WaterfallScript from Apps on a desktop or press **ƒx** on a small page.
 Use `help()` for the script vocabulary and `help("name")` for its arguments.
+Inspect a single control with `help("adjust", "vtMosaic")` in Signal desk.
+Use `help("tune_eq", "values", "audioEqTrim")` to inspect the nested EQ trim
+in Duet or WaterfallMusic.
 The standalone page exposes `window.waterfallAutomation` even on browsers
 without a tool registry. Use `list()` for the current schema. Try scripts
 locally with `run(source)` or in isolation with the namespaced `run_script` tool.

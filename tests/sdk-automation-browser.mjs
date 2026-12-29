@@ -42,7 +42,21 @@ async function withRegistry(browser, folder, checks) {
       return result.result
     }
     const script=async source=>(await run('run_script',{source})).result
-    assert.match(await script('help()'),/\w/)
+    // A tool listing alone cannot tell us whether the script adapter has
+    // drifted. Exercise every advertised signature through the real host.
+    const verbs = JSON.parse(await script('help()'))
+    assert.ok(verbs.length > 0)
+    assert.equal(new Set(verbs).size, verbs.length)
+    for (const verb of verbs) {
+      assert.match(verb,/^[a-z][a-z0-9_]*$/)
+      assert.ok((await script('help("' + verb + '")')).length > 8, name + ' · ' + verb)
+    }
+    for (const title of titles) {
+      const id = title.slice(prefix.length+1)
+      if (!['run_script','transport','set_app','list_apps'].includes(id))
+        assert.ok(verbs.includes(id), 'Missing WaterfallScript command for ' + title)
+      assert.ok((await request(id,{unexpected:true})).error, 'Undeclared argument accepted by ' + title)
+    }
     assert.ok((await request('run_script',{source:'document.body'})).error)
     return {run,request,script}
   }
@@ -61,6 +75,8 @@ async function withRegistry(browser, folder, checks) {
 
 async function submit(page,source) {
   const launcher=page.getByRole('button',{name:'WaterfallScript',exact:true})
+  const target=await launcher.boundingBox()
+  assert.ok(target && target.width>=44 && target.height>=44, 'Script button touch target ' + JSON.stringify(target))
   await launcher.click()
   const dialog=page.getByRole('dialog',{name:'WaterfallScript'})
   const input=dialog.getByRole('textbox')
@@ -138,6 +154,7 @@ export async function coreAutomationChecks(browser,folder){
 export async function studioAutomationChecks(browser,folder) {
   await withRegistry(browser,folder,async(page,enter)=>{
     const video=await enter('video','video',8)
+    assert.match(await video.script('help("adjust","vtMosaic")'),/maximum/)
     await video.run('apply_look',{name:'Clean'})
     await submit(page,'adjust({vtFeedback:35,vtMosaic:71})')
     assert.equal(await page.getByLabel('Mosaic',{exact:true}).inputValue(),'71')
@@ -157,7 +174,9 @@ export async function studioAutomationChecks(browser,folder) {
     const duet=await enter('duet','duet',10)
     await clips(page,duet)
     await page.getByRole('button',{name:'Apps',exact:true}).click()
-    await page.getByRole('dialog',{name:'Apps'}).getByText('WaterfallScript').click()
+    const scriptItem=page.getByRole('dialog',{name:'Apps'}).getByRole('button',{name:/WaterfallScript/})
+    assert.match(await scriptItem.innerText(), /Control clips and EQ/)
+    await scriptItem.click()
     await page.locator('#desktop-script').getByRole('button',{name:'Run',exact:true}).click()
     assert.match(await page.locator('#desktop-script').getByRole('status').innerText(),/tracks/)
 
@@ -203,6 +222,7 @@ export async function studioAutomationChecks(browser,folder) {
     await run('set_dial',{id:'@studio.audioWf33X',value:39})
     assert.equal(await local('get("audioWf33X")'),'39')
     assert.ok((await request('set_dial',{id:'@track1.level',value:101})).error)
+    assert.match(await script('help("tune_eq","values","audioEqTrim")'),/minimum/)
     await script('mix_clip({track:1,level:45})')
     assert.equal((await run('clips')).tracks[0].level,45)
     await script('route_sampler({channel:14,keyPad:0,baseNote:45})')

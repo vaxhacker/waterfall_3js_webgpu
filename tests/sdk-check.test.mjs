@@ -56,7 +56,14 @@ test('examples and Studio use the shared tool registrar and never evaluate brows
       assert.match(violation.error, /SDK WebMCP registrar/)
     }
   }
-  for (const source of ['eval(source)', 'new Function(source)', 'Function(source)()']) {
+  for (const source of [
+    'const {toolManager: manager} = window',
+    "const {['modelContext']: api} = navigator",
+    'function load({registerTool: add}) { add(tool) }',
+    '({unregisterTool} = registry)',
+  ]) assert.match(compare(parse(source, editor))[0].error, /SDK WebMCP registrar/)
+  for (const source of ['eval(source)', 'new Function(source)', 'Function(source)()',
+    'const run = (0, eval)', 'window.eval(source)', "const run = globalThis['Function']"]) {
     const [violation] = compare(parse(source, 'examples/controls/main.ts'))
     assert.match(violation.error, /SDK WaterfallScript interpreter/)
   }
@@ -70,6 +77,8 @@ test('an example cannot reach through another component to use its internal layo
     const [violation] = compare(parse('const el = ' + expression + '?.querySelector("button")', file))
     assert.match(violation.error, /public component method/, expression)
   }
+  for (const source of ['const {shadowRoot: view} = child', '({renderRoot: view} = widget)'])
+    assert.match(compare(parse(source, file))[0].error, /public component method/)
   assert.deepEqual(compare(parse("class Panel { draw() { return this.renderRoot.querySelector('canvas') } }", file)), [])
 })
 

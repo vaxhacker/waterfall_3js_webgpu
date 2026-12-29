@@ -45,25 +45,29 @@ export function importsOf(api, file, text) {
     }
     // Computed imports and CommonJS calls can be absent from source.imports.
     const example = file.startsWith('examples/')
-    function visit(node) {
-      // Checking package names alone cannot catch a host that searches a
-      // component's shadow tree. Let each example inspect only its own view.
-      if (example && (node.kind === K.PropertyAccessExpression || node.kind === K.ElementAccessExpression)) {
-        const key = node.name?.text ?? node.argumentExpression?.text
-        if ((key === 'renderRoot' || key === 'shadowRoot') && node.expression.kind !== K.ThisKeyword)
-          imports.push({ file, line: line(node), id: node.getText(), error: 'Use a public component method or a view reference' })
-      }
-      // One shared registrar owns browser compatibility and removal on abort.
-      // Catch computed string keys too, including a method saved for later.
+    // Destructuring and saving a method for later count as access, even
+    // if the call is in a different file or the binding has a new name.
+    function access(node, owner, name) {
+      const key = name?.kind === K.ComputedPropertyName ? name.expression.text : name?.text
+      const reject = error => imports.push({ file, line: line(node), id: node.getText(), error })
+      if (example && (key === 'renderRoot' || key === 'shadowRoot') && owner?.kind !== K.ThisKeyword)
+        reject('Use a public component method or a view reference')
       if (file !== 'packages/sdk/webmcp.ts' &&
-        (node.kind === K.PropertyAccessExpression || node.kind === K.ElementAccessExpression)) {
-        const key = node.name?.text ?? node.argumentExpression?.text
-        if (['registerTool', 'unregisterTool', 'modelContext', 'toolManager'].includes(key))
-          imports.push({ file, line: line(node), id: node.getText(), error: 'Use the SDK WebMCP registrar' })
-      }
-      if (example && (node.kind === K.CallExpression || node.kind === K.NewExpression) &&
-          node.expression.kind === K.Identifier && ['eval','Function'].includes(node.expression.text))
-        imports.push({ file, line: line(node), id: node.expression.text, error: 'Use the SDK WaterfallScript interpreter' })
+          ['registerTool', 'unregisterTool', 'modelContext', 'toolManager'].includes(key))
+        reject('Use the SDK WebMCP registrar')
+      if (example && ['eval', 'Function'].includes(key) && name.kind !== K.Identifier)
+        reject('Use the SDK WaterfallScript interpreter')
+    }
+    function visit(node) {
+      if (node.kind === K.PropertyAccessExpression || node.kind === K.ElementAccessExpression)
+        access(node, node.expression, node.name ?? node.argumentExpression)
+      if (node.kind === K.BindingElement && node.parent.kind === K.ObjectBindingPattern)
+        access(node, node.parent.parent.initializer, node.propertyName ?? node.name)
+      if (node.kind === K.BinaryExpression && node.operatorToken.kind === K.EqualsToken &&
+          node.left.kind === K.ObjectLiteralExpression)
+        for (const property of node.left.properties) access(property, node.right, property.name)
+      if (example && node.kind === K.Identifier && ['eval','Function'].includes(node.text))
+        imports.push({ file, line: line(node), id: node.text, error: 'Use the SDK WaterfallScript interpreter' })
       if (node.kind === K.CallExpression) {
         const fn = node.expression
         if (fn.kind === K.ImportKeyword && ![K.StringLiteral, K.NoSubstitutionTemplateLiteral].includes(node.arguments[0]?.kind)) {

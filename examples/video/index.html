@@ -49,6 +49,7 @@
     button:disabled { opacity: .5 }
     button:enabled:hover { border-color: var(--mint) }
     button[aria-pressed="true"] { color: var(--mint); border-color: var(--mint); background: #1c3932 }
+    #script { min-width: 2.75rem }
     #start:enabled { color: #101216; background: var(--mint); border-color: transparent }
     #stop:enabled { color: #ffb5a6 }
     :focus-visible { outline: 3px solid white; outline-offset: 2px }
@@ -87,6 +88,10 @@
       .monitor { position: sticky; top: 0; padding: .6rem 0; border-bottom: 1px solid var(--line) }
       canvas { max-height: 30vh; object-fit: contain }
       :root { scroll-padding-top: calc(min(56vw, 30vh) + 14rem) }
+    }
+    @media (max-width: 22rem) {
+      h1 { font-size: 1.1rem }
+      header { gap: .3rem }
     }
     @media (max-height: 35rem) {
       .monitor { position: static }
