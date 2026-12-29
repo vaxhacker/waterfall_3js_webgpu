@@ -23,7 +23,9 @@
 		"./midi-effects": "./waterfallmusic/midi-effects.ts",
 		"./midi-effects-panel": "./waterfallmusic/midi-effects-panel.ts",
 		"./gates": "./waterfallmusic/gates.ts",
-		"./host": "./waterfallmusic/host.ts"
+		"./host": "./waterfallmusic/host.ts",
+		"./clip-automation": "./waterfallmusic/clip-automation.ts",
+		"./automation": "./waterfallmusic/automation.ts"
 	},
 	"peerDependencies": {
 		"@waterfallsim/sdk": "*",
@@ -56,7 +58,9 @@
 		"waterfallmusic/midi-effects-panel.ts",
 		"waterfallmusic/gates.ts",
 		"clips.css",
-		"waterfallmusic/host.ts"
+		"waterfallmusic/host.ts",
+		"waterfallmusic/clip-automation.ts",
+		"waterfallmusic/automation.ts"
 	],
 	"peerDependenciesMeta": {
 		"@waterfallsim/studio": {

@@ -1,3 +1,5 @@
+import { musicCommands, musicAutomation } from '@waterfallmusic/sdk/automation'
+import { offerPage, type AppCommand } from '@waterfallsim/sdk/automation'
 import { launcherOnly } from '@waterfallsim/studio/ui/events'
 import { omitSimulationSources } from '@waterfallsim/studio/ui/input-routing'
 import { midiEffectsApp } from '@waterfallmusic/sdk/midi-effects-panel'
@@ -87,7 +89,8 @@ export function createWorkstation(
   const transport = new MusicTransport(project)
   const desktop = shell.desktop
   const documents = new MusicDocuments(project, transport)
-  const script = new MusicScript(project, transport)
+  const commands: AppCommand[] = []
+  const script = new MusicScript(project, transport, commands)
   const encode = () => exportSong(project, transport.duration)
   const mixer: MusicMixer = {
     ...clips,
@@ -253,6 +256,8 @@ export function createWorkstation(
   }
   const controls = createMusicControllers(mixer, launch, sequence, project, desktop.apps)
   desktop.install(controllerApp(controls.devices, useDefault => choosePlayback(audio.context, useDefault)))
+  commands.push(...musicCommands(project, transport, controls, mixer, desktop, launch))
+  const automation = musicAutomation(script)
   const refresh = () => shell.requestUpdate()
   const scope = new AbortController()
   // Navigation belongs to the launcher. An open editor may show a status
@@ -338,8 +343,10 @@ export function createWorkstation(
         })
       : () => {}
   let disconnect = connect()
+  const revoke = attachControllers ? offerPage(automation) : undefined
   const close = () => {
     if (scope.signal.aborted) return
+    revoke?.()
     disconnect()
     controls.devices.midi.disconnect()
     controls.devices.clear()
@@ -370,6 +377,7 @@ export function createWorkstation(
     wallpaper,
     project,
     script,
+    automation,
     documents,
     sequence,
     receiver,

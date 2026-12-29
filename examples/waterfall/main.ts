@@ -1,3 +1,4 @@
+import { appAutomation, command, offerPage, scriptDialog } from '@waterfallsim/sdk/automation'
 import { requiredElements } from '@waterfallsim/sdk/dom'
 import { Lab } from '@waterfallsim/studio/runtime'
 import { preset, presets } from '@waterfallsim/studio/scene/settings'
@@ -49,11 +50,13 @@ function choose(index: number) {
 previous.onclick = () => choose(scene.selectedIndex - 1)
 next.onclick = () => choose(scene.selectedIndex + 1)
 scene.onchange = () => choose(scene.selectedIndex)
-pause.onclick = () => {
-  lab.sim.paused = !lab.sim.paused
+pause.onclick = () => setPaused(!lab.sim.paused)
+function setPaused(value: boolean) {
+  lab.sim.paused = value
   playback()
 }
-find('#step').onclick = () => {
+find('#step').onclick = advance
+function advance() {
   lab.step()
   playback()
 }
@@ -104,3 +107,87 @@ lab.onWait = waiting => {
 }
 window.addEventListener('pagehide', () => lab.dispose(), { once: true })
 void lab.start(find<HTMLCanvasElement>('canvas'))
+
+const sceneState = () => ({
+  scene: scene.selectedIndex + 1,
+  name: presets[scene.selectedIndex]?.name,
+  live,
+  paused: live ? lab.sim.paused : null,
+  ready: !scene.disabled,
+})
+function requireViewer(rendering = false) {
+  if (scene.disabled) throw Error('Scene is still loading.')
+  if (rendering && !live) throw Error('Live rendering is unavailable in gallery mode.')
+}
+export const automation = appAutomation({
+  prefix: 'waterfall',
+  commands: [
+    command(
+      'scene',
+      'Inspect viewer',
+      'Inspect the selected scene, loading status and live playback state.',
+      {},
+      [],
+      sceneState,
+      { readOnly: true },
+    ),
+    command(
+      'catalog',
+      'Browse scenes',
+      'Find up to 20 matching preset names and one-based scene numbers. Use offset for more.',
+      { search: { type: 'string', maxLength: 80 }, offset: { type: 'integer', minimum: 0 } },
+      [],
+      ({ search = '', offset = 0 }) => {
+        const query = String(search).toLowerCase()
+        const all = presets
+          .map(({ name }, i) => ({ scene: i + 1, name }))
+          .filter(item => item.name.toLowerCase().includes(query))
+        return { count: all.length, items: all.slice(Number(offset), Number(offset) + 20) }
+      },
+      { readOnly: true },
+    ),
+    command(
+      'choose',
+      'Choose scene',
+      'Load a numbered scene from the catalog, with a still preview in gallery mode.',
+      { scene: { type: 'integer', minimum: 1, maximum: presets.length } },
+      ['scene'],
+      args => {
+        requireViewer()
+        choose(Number(args.scene) - 1)
+        return sceneState()
+      },
+    ),
+    command(
+      'navigate',
+      'Browse adjacent scene',
+      'Go to the next or previous preset, wrapping at either end.',
+      { direction: { type: 'string', enum: ['previous', 'next'] } },
+      ['direction'],
+      ({ direction }) => {
+        requireViewer()
+        choose(scene.selectedIndex + (direction === 'next' ? 1 : -1))
+        return sceneState()
+      },
+    ),
+    command(
+      'pause',
+      'Set playback',
+      'Pause or resume a live waterfall.',
+      { paused: { type: 'boolean' } },
+      ['paused'],
+      ({ paused }) => {
+        requireViewer(true)
+        setPaused(Boolean(paused))
+        return sceneState()
+      },
+    ),
+    command('step', 'Step forward', 'Advance the live simulation once.', {}, [], () => {
+      requireViewer(true)
+      advance()
+      return sceneState()
+    }),
+  ],
+})
+offerPage(automation)
+find<HTMLButtonElement>('#script').onclick = scriptDialog(automation, 'scene()')

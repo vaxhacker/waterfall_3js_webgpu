@@ -323,6 +323,23 @@ export function mountClips(host: HTMLElement, deck = createClipDeck(), saveWave?
       sync,
       lane,
       timeline,
+      set(patch: Partial<Strip>) {
+        if (closed) throw Error('Clip desk is closed')
+        if (patch.solo && !audio) throw Error('Load a clip before using Solo.')
+        const values = { ...history.value, ...patch }
+        if (
+          !Number.isFinite(values.level) ||
+          values.level < 0 ||
+          values.level > 100 ||
+          !Number.isFinite(values.pan) ||
+          Math.abs(values.pan) > 100 ||
+          typeof values.muted !== 'boolean' ||
+          typeof values.solo !== 'boolean'
+        )
+          throw Error('Invalid mix settings.')
+        if (patch.eq) values.eq = writeEQSetup(patch.eq).values
+        edit(values)
+      },
       get state() {
         return history.value
       },
@@ -495,6 +512,12 @@ export function mountClips(host: HTMLElement, deck = createClipDeck(), saveWave?
     <header>
       <div><h1>${desktop?.hasAttribute('data-music') ? 'Clips' : 'Duet'}</h1><span>${desktop?.hasAttribute('data-music') ? 'Clip preview · two tracks' : 'Two-track mixer'}</span></div>
       <div class="row">
+        ${
+          desktop
+            ? null
+            : html`<button id="script" aria-label="WaterfallScript" title="WaterfallScript"
+          @click=${() => host.dispatchEvent(new Event('open-script'))}>ƒx</button>`
+        }
         <button id="play" aria-label=${playing ? 'Pause' : 'Play'} ?disabled=${busy || !ready} ?data-playing=${playing} @click=${playing ? pause : start}>
           ${playing ? 'Pause' : 'Play'}
         </button>

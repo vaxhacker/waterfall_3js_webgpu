@@ -19,7 +19,8 @@ The SDK builds independently of the site release process.
 The [package guide](../../packages/sdk/README.md) shows how to use the
 controls, DOM helpers, parameters, document history, input and standard EQ.
 The build copies the small host apps into separate projects and installs
-the SDK archive. Only UI templates need the additional Lit peer.
+the SDK archive. The examples install the optional parser peers for scripting
+and use the Lit peer for UI templates.
 
 - [Gradient Press](../../examples/controls/main.ts) edits CSS gradients with
   custom colors, presets, a swap action and a host-defined dial bank. Open `controls.html`.
@@ -39,6 +40,45 @@ the SDK archive. Only UI templates need the additional Lit peer.
 Open the generated HTML files directly, including offline.
 These development archives are for local installation. No registry
 release or stable compatibility guarantee is implied.
+
+## One automation path for the examples
+
+Open WaterfallScript from Apps on a desktop or press **ƒx** on a small page.
+Use `help()` for the script vocabulary and `help("name")` for its arguments.
+The standalone page exposes `window.waterfallAutomation` even on browsers
+without a tool registry. Use `list()` for the current schema. Try scripts
+locally with `run(source)` or in isolation with the namespaced `run_script` tool.
+
+```mermaid
+flowchart LR
+  Editor["Script editor"] --> Interpreter["Core WaterfallScript"]
+  Agent["Browser agent"] --> Registry["Core WebMCP registrar"]
+  Registry --> Dispatcher["Validated command catalog"]
+  Dispatcher -->|run_script| Interpreter
+  Interpreter --> Host["Host commands and staged edits"]
+  Dispatcher --> Host
+  UI["UI controls"] --> State["Public project or control API"]
+  Host --> State
+  State --> View["Rendered state and history"]
+```
+
+| Example | WebMCP prefix | WaterfallScript to try |
+| --- | --- | --- |
+| Gradient Press | `gradient_` | `edit({angle:210, midpoint:60})` |
+| Daybook | `daybook_` | `history()` |
+| Pad Check | `pad_` | `simulate({x:0.12, y:0})` |
+| Duet, either host | `duet_` | `mix_clip({track:1, pan:-15})` |
+| Signal desk | `video_` | `apply_look({name:"Prism"})` |
+| Waterfall viewer | `waterfall_` | `catalog({offset:0})` |
+| WaterfallMusic | `music_` | `track(16, {channel:14}); channel(14)` |
+| MapSimulator | `map_` | `get_status()` |
+
+Daybook shares revision positions and accepts undoable appends. It keeps note
+contents local. Camera, MIDI, file and export permissions stay with the player.
+A page can be embedded without registering a second catalog in the parent.
+See the [Core command API](../../packages/sdk/README.md#waterfallscript-and-webmcp)
+for the schema, transaction and teardown contracts. The simulator uses its own
+scene vocabulary and the same SDK registrar and interpreter.
 
 ## WaterfallSim as an SDK consumer
 

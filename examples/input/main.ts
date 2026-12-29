@@ -1,3 +1,4 @@
+import { appAutomation, command, offerPage, scriptDialog } from '@waterfallsim/sdk/automation'
 import { GamepadSampler, focusedKey, keySource, sourceLabel, type PadSnapshot } from '@waterfallsim/sdk/input'
 import { requiredElements } from '@waterfallsim/sdk/dom'
 
@@ -16,6 +17,7 @@ let frame = 0
 let step = 0
 let pointer: number | undefined
 let virtual: PadSnapshot | undefined
+let scripted = false
 let device = ''
 let measurement: { start: number; peak: number } | undefined
 
@@ -141,6 +143,7 @@ function stop() {
   if (pointer !== undefined && stick.hasPointerCapture(pointer)) stick.releasePointerCapture(pointer)
   pointer = undefined
   virtual = undefined
+  scripted = false
   resetDrift()
   cancelAnimationFrame(frame)
   sampler.reset()
@@ -191,9 +194,11 @@ function showVirtual() {
   if (virtual)
     show(
       [virtual],
-      pointer === undefined
-        ? 'Simulated drift · The stick rests 12% to the right.'
-        : 'Virtual stick · Release to return to center.',
+      scripted
+        ? 'Virtual stick · WaterfallScript'
+        : pointer === undefined
+          ? 'Simulated drift · The stick rests 12% to the right.'
+          : 'Virtual stick · Release to return to center.',
     )
 }
 
@@ -275,3 +280,59 @@ document.addEventListener('visibilitychange', () => {
 })
 physical(unfiltered.physical)
 active(sampler.levels)
+
+const calibration = () => ({
+  deadZone: zone.valueAsNumber,
+  live,
+  measuring: !!measurement,
+  suggestion: apply.hidden ? null : Number(apply.value),
+})
+const axis = { type: 'number', minimum: -1, maximum: 1 }
+export const automation = appAutomation({
+  prefix: 'pad',
+  commands: [
+    command(
+      'calibration',
+      'Read calibration',
+      'Get dead zone percent, measurement state and suggested minimum without device names or physical input.',
+      {},
+      [],
+      calibration,
+      { readOnly: true },
+    ),
+    command(
+      'dead_zone',
+      'Set dead zone',
+      'Ignore stick movement at or below this percentage.',
+      { percent: { type: 'integer', minimum: 0, maximum: 60 } },
+      ['percent'],
+      ({ percent }) => {
+        zone.value = String(percent)
+        calibrate()
+        return calibration()
+      },
+    ),
+    command(
+      'simulate',
+      'Simulate a stick',
+      'Send a virtual left stick and primary button through both samplers. Positive y points down. Stops live polling.',
+      { x: axis, y: axis, pressed: { type: 'boolean' } },
+      ['x', 'y'],
+      ({ x, y, pressed }) => {
+        stop()
+        sampler.sample([pad(0, 0, false)])
+        scripted = true
+        virtual = pad(Number(x), Number(y), pressed === true)
+        showVirtual()
+        return { active: Object.fromEntries(sampler.levels) }
+      },
+    ),
+    command('stop', 'Stop input', 'Stop polling or simulation and release held controls.', {}, [], () => {
+      stop()
+      show([], 'Stopped.')
+      return calibration()
+    }),
+  ],
+})
+offerPage(automation)
+find<HTMLButtonElement>('#script').onclick = scriptDialog(automation, 'calibration()')

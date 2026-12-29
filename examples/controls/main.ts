@@ -1,3 +1,4 @@
+import { appAutomation, command, offerPage, scriptDialog } from '@waterfallsim/sdk/automation'
 import { requiredElements } from '@waterfallsim/sdk/dom'
 import { html, render } from 'lit'
 import { defineDials, dialOptions } from '@waterfallsim/sdk/parameters'
@@ -88,14 +89,18 @@ function colorField(id: 'start' | 'end') {
   `
 }
 
+function background({ start, end, angle, midpoint } = design) {
+  return `linear-gradient(${angle}deg, ${start}, ${midpoint}%, ${end})`
+}
 function draw(message = '') {
   const { start, end, angle, midpoint, moving, seconds } = design
-  const gradient = `linear-gradient(${angle}deg, ${start}, ${midpoint}%, ${end})`
+  const gradient = background()
 
   render(
     html`
     <header>
       <h1>Gradient Press</h1>
+      <button type="button" id="script" @click=${() => openScript()} aria-label="WaterfallScript" title="WaterfallScript">ƒx</button>
       <button id="reset" @click=${() => edit(defaults)}>Reset</button>
     </header>
     <div class="pairs" role="group" aria-label="Color pairs">
@@ -146,3 +151,72 @@ function draw(message = '') {
 }
 
 draw()
+
+const readDesign = () => ({ ...design, css: 'background: ' + background() + ';' })
+const hex = { type: 'string', minLength: 7, maxLength: 7, description: 'Hex color in #rrggbb format.' }
+export const automation = appAutomation({
+  prefix: 'gradient',
+  commands: [
+    command(
+      'design',
+      'Inspect gradient',
+      'Read both colors, angle, midpoint, motion and the generated static CSS.',
+      {},
+      [],
+      readDesign,
+      { readOnly: true },
+    ),
+    command(
+      'palette',
+      'List colors',
+      'Get all named swatches and pairs.',
+      {},
+      [],
+      () => ({ palette, pairs }),
+      { readOnly: true },
+    ),
+    command(
+      'pair',
+      'Choose a color pair',
+      'Apply a named pair while keeping angle and animation settings.',
+      { name: { type: 'string', enum: pairs.map(p => p[0]) } },
+      ['name'],
+      ({ name }) => {
+        const [, start, end] = pairs.find(p => p[0] === name)!
+        edit({ start, end })
+        return readDesign()
+      },
+    ),
+    command(
+      'edit',
+      'Edit gradient',
+      'Change one or more gradient settings. Angle is clockwise in degrees and midpoint is a percent.',
+      {
+        start: hex,
+        end: hex,
+        angle: { type: 'integer', minimum: 0, maximum: 360 },
+        midpoint: { type: 'integer', minimum: 1, maximum: 99 },
+        seconds: { type: 'number', minimum: 1, maximum: 60 },
+        moving: { type: 'boolean' },
+      },
+      [],
+      args => {
+        for (const key of ['start', 'end'])
+          if (key in args && !/^#[0-9a-f]{6}$/i.test(String(args[key])))
+            throw Error('Use #rrggbb for colors.')
+        edit(args)
+        return readDesign()
+      },
+    ),
+    command('swap', 'Reverse colors', 'Exchange the start and end colors.', {}, [], () => {
+      edit({ start: design.end, end: design.start })
+      return readDesign()
+    }),
+    command('reset', 'Reset design', 'Restore the default gradient and timing.', {}, [], () => {
+      edit(defaults)
+      return readDesign()
+    }),
+  ],
+})
+offerPage(automation)
+const openScript = scriptDialog(automation, 'design()')

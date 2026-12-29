@@ -1,3 +1,4 @@
+import { scriptCommands, type AppCommand } from '@waterfallsim/sdk/automation'
 import { setConnection } from '@waterfallsim/studio/scene/routing'
 import { wf33Sounds } from '@waterfallsim/studio/scene/wf33-design'
 import { lowestA, highestA } from '@waterfallsim/studio/scene/concert-pitch'
@@ -65,7 +66,11 @@ export class MusicScript {
   constructor(
     readonly project: MusicProject,
     readonly transport: MusicTransport,
+    readonly commands: readonly AppCommand[] = [],
   ) {}
+  reset() {
+    this.language.reset()
+  }
   run(source: string): string {
     const { project, transport } = this
     // Stage writes against a detached score. A later failing operation or
@@ -90,9 +95,11 @@ export class MusicScript {
       if (write) changed = true
       return copy ?? project.sequence
     }
+    const extensions = scriptCommands(this.commands)
     const host: Host = {
-      knows: name => Object.hasOwn(musicFunctions, name),
-      call(name, args, spend) {
+      knows: name => Object.hasOwn(musicFunctions, name) || extensions.knows(name),
+      call(name, args, spend, direct) {
+        if (!Object.hasOwn(musicFunctions, name)) return extensions.call(name, args, spend, direct)
         const [x, y, z] = args
         spend(50)
         function arity(min: number, max = min) {
@@ -102,9 +109,13 @@ export class MusicScript {
         switch (name) {
           case 'help': {
             arity(0, 1)
-            if (!args.length) return Object.keys(musicFunctions)
+            if (!args.length)
+              return [
+                ...Object.keys(musicFunctions),
+                ...(extensions.call('help', [], spend, false) as string[]),
+              ]
             const key = text(x)
-            if (!Object.hasOwn(musicFunctions, key)) throw Error('Unknown operation')
+            if (!Object.hasOwn(musicFunctions, key)) return extensions.call('help', args, spend, false)
             return musicFunctions[key as keyof typeof musicFunctions]
           }
           case 'find': {
@@ -247,7 +258,20 @@ export class MusicScript {
     }
     return this.language.run(source, host, value => {
       const result = typeof value === 'string' ? value : display(value)
+      // The score owns its transaction. Edits to a sampler, binding profile
+      // or clip have separate histories and must never partially commit it.
+      if (
+        extensions.pending &&
+        (changed ||
+          action ||
+          inputs.size ||
+          Object.keys(edits).length ||
+          tuning !== undefined ||
+          repeat !== undefined)
+      )
+        throw Error('Submit a desk command separately from a score edit.')
       musicPatch(edits)
+      extensions.commit()
       project.batch(() => {
         if (changed && copy) project.sequence.replaceFrom(copy)
         for (const [bus, channel] of inputs) project.receive(bus, channel)

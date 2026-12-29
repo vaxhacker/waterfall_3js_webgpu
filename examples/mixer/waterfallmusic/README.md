@@ -98,6 +98,8 @@ Use the Studio loader for Lit styles. `npm run sdk:hosted` produces `.cache/sdk/
 | `@waterfallmusic/sdk/sampler`                                      | MidiSampler, buffer decoding and pad editor                                                                                |
 | `@waterfallmusic/sdk/documents`                                    | MusicDocuments, MusicSong schema and Song Files                                                                            |
 | `@waterfallmusic/sdk/script`                                       | MusicScript, musicFunctions and WaterfallScript console                                                                    |
+| `@waterfallmusic/sdk/automation`                                   | `musicCommands` and `musicAutomation` for an existing host                                                                 |
+| `@waterfallmusic/sdk/clip-automation`                              | `clipCommands` and `clipAutomation` for the two-track editor                                                               |
 
 ### Use WaterfallScript
 
@@ -114,6 +116,50 @@ step(1, 1);
 ```
 
 External callers can use `desk.script.run(source)` or construct `new MusicScript(project, transport)`. The interpreter sees named operations and ordinary data. It has no DOM, file, network or device handles. Discover mixer settings with `find` and check each operation with `help("channel")`.
+
+### Use WebMCP or the same API in an embedded host
+
+The standalone launcher offers `music_*` tools. Every mounted desk exposes
+`automation.list()`, `call(name, args, signal)`, `run(source)` and `reset()`.
+Page mode owns the registration and tears it down at close. An embedded desk
+does not take over the page. The host can register it with `automation.offer(signal)`.
+Each remote WaterfallScript submission starts with fresh variables. The local
+WaterfallScript window and `desk.automation.run` share a session.
+
+```js
+const api = window.waterfallMusic.automation;
+const options = await api.call("music_find_dials", { search: "audioWf33X" });
+const status = await api.call("music_get_status");
+const track = await api.call("music_get_track", { track: 16 });
+const edit = await api.call("music_run_script", {
+	source: "track(16,{channel:14}); channel(14,{pan:64}); track(16)",
+});
+if (edit.error) throw Error(edit.error);
+```
+
+| Area           | Tools following `music_`                                                            |
+| -------------- | ----------------------------------------------------------------------------------- |
+| Clock          | `get_status`, `set_clock`, `transport`, `cue`, `repeat`, `set_tuning`               |
+| Score          | `get_track`, `set_track`, `set_step`, `set_pattern`, `set_lane`, `set_effects`      |
+| MIDI and audio | `get_channels`, `set_channel`, `get_inputs`, `set_input`, `modulate`                |
+| KEYBINDINGZ    | `find_dials`, `set_dial`, `find_commands`, `bindings`, `edit_bindings`              |
+| Pads           | `sampler_bank`, `route_sampler`, `edit_pad`, `sampler_history`                      |
+| Clips          | `clips`, `mix_clip`, `clip_eq`, `eq_presets`, `apply_eq`, `tune_eq`, `clip_history` |
+| Desk           | `list_apps`, `set_app`, `script_reference`, `run_script`                            |
+
+The two searches and `bindings` page through 24 results at a time. Read the
+binding revision before sending a batch. Use unsigned command IDs and signed
+dial IDs in routes. The same action works for `key:j`, `pad:b7` and
+`midi:1:4:cc74`. The last example means logical device 1, channel 4, CC74.
+Devices stay disconnected until the player connects them.
+
+WaterfallScript also accepts the synchronous desk commands, e.g.
+`route_sampler({channel:10,baseNote:36})`. Run one such edit on its own.
+Use `track`, `step`, `effects`, `channel` and related score operations for
+multi-edit transactions. Clip, binding and sampler changes have separate
+histories and cannot join a score transaction. Window and asynchronous
+transport commands are WebMCP-only. Scripts can schedule playback with
+`play()`, `pause()`, `seek(seconds)` or `stop()`.
 
 ### Discover a running desk
 

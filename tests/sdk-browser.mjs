@@ -1,3 +1,5 @@
+import {coreAutomationChecks,studioAutomationChecks} from './sdk-automation-browser.mjs'
+import { mapAutomationChecks } from './sdk-map-automation.mjs'
 import { sensorHostChecks } from './sdk-sensor-host.mjs'
 import { toolbarChecks } from './sdk-music-toolbar.mjs'
 import { hostChecks } from './sdk-music-host-browser.mjs'
@@ -407,6 +409,7 @@ export async function checkBrowser(installedSource, work) {
       console.log('Passed controller demo and keyboard release on', mobile ? 'phone' : 'desktop')
       await page.close()
     }
+    await coreAutomationChecks(browser, resolve('.cache/sdk'))
     const page = await browser.newPage({ offline: true })
     console.log('Offline audio comparison', await checkInstalledEQ(page, installedSource, reference.outputFiles[0].text))
   } finally {
@@ -419,7 +422,7 @@ async function duet(page, mobile) {
   const level = page.getByLabel('Track 1 Level', { exact: true })
   await button('Apps').press('ArrowDown')
   const launcher = page.getByRole('dialog', { name: 'Apps' })
-  assert.equal(await launcher.getByRole('button').count(), 3)
+  assert.equal(await launcher.getByRole('button').count(), 4)
   await launcher.getByText('Equalizer').click()
   const trim = page.getByLabel('Track 1 Trim', { exact: true })
   await trim.fill('-4')
@@ -751,6 +754,8 @@ async function midiBindings(page) {
   await choose('+ Learn').click()
   await send('Live Faders',[0xb3,74,5])
   const destination=ui.getByLabel('Destination',{exact:true})
+  // The catalog is paged. Find the clip fader the same way a player would.
+  await ui.getByLabel('Filter destinations').fill('track1.level')
   await destination.selectOption('+@track1.level')
   await choose('Absolute').click()
   await choose('Add output').click()
@@ -887,6 +892,7 @@ export async function checkStudioBrowser(folder) {
   })
   try {
     await checkHostedMusic(browser,folder)
+    await studioAutomationChecks(browser, resolve(folder,'local'))
     const page = await browser.newPage({ offline: true })
     const errors = []
     page.on('pageerror', error => errors.push(error.message))
@@ -991,6 +997,10 @@ export async function checkStudioBrowser(folder) {
         await midiBindings(page)
       }
       console.log('Passed installed KEYBINDINGZ and WaterfallMusic on', mobile ? 'phone' : 'desktop')
+      if (!mobile) {
+        await open('map')
+        await mapAutomationChecks(page)
+      }
       await open('map')
       await mapChecks(page, mobile)
       console.log('Passed installed MapSimulator on', mobile ? 'phone' : 'desktop')

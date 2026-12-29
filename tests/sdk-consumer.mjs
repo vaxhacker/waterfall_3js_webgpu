@@ -36,6 +36,7 @@ async function checkTypes(folder, file, controls) {
     if (/[\\/]typescript(?:-[\w-]+)?[\\/]lib[\\/]lib\..*\.d\.ts$/.test(line)) continue
     const path = relative(folder, resolve(folder, line))
     assert.ok(!path.startsWith('..' + sep), 'Declaration outside consumer: ' + line)
+    if (file === 'main.ts' && path.split(sep).join('/').startsWith('node_modules/@babel/')) continue
     if (!controls) assert.ok(path === file || path.split(sep).join('/').startsWith(installed + '/'), path)
   }
 }
@@ -53,7 +54,9 @@ async function consume(folder, example, modules) {
   await mkdir(folder)
   const archives = [{ archive, manifest }]
   if (example === 'mixer') archives.push(await packExample('mixer'))
-  await install(folder, archives, controls ? ['lit'] : [])
+  const peers = controls ? ['lit'] : []
+  if (example) peers.push('@babel/parser', '@babel/types')
+  await install(folder, archives, peers)
   const file = example ? 'main.ts' : 'eq.ts'
   if (example) await copyFile(join('examples', example, 'main.ts'), join(folder, file))
   else await writeFile(join(folder, file), eqCheck)
@@ -75,9 +78,11 @@ async function consume(folder, example, modules) {
     input: ['input/focus', 'input/names', 'input/gamepads'],
   }
   const entries = modules.flatMap(id => [id, ...(parts[id] ?? [])]).map(id => installed + '/' + id + '.js')
-  if (example === 'mixer') entries.push('node_modules/@waterfallmusic/sdk/clips.ts', 'node_modules/@waterfallmusic/sdk/transport.ts')
+  if (example) entries.push(...['automation', 'webmcp', 'waterfall-script'].map(id => installed + '/' + id + '.js'))
+  if (example === 'mixer') entries.push('node_modules/@waterfallmusic/sdk/waterfallmusic/clip-automation.ts', 'node_modules/@waterfallmusic/sdk/clips.ts', 'node_modules/@waterfallmusic/sdk/transport.ts')
   for (const entry of entries) assert.ok(inputs.includes(entry), entry)
   for (const dep of inputs) {
+    if (example && dep.startsWith('node_modules/@babel/parser/')) continue
     if (dep === file || entries.includes(dep)) continue
     assert.ok(controls && /^node_modules\/(?:lit|lit-html|lit-element|@lit\/reactive-element)\//.test(dep), dep)
   }

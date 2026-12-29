@@ -265,7 +265,7 @@ export class DuetDesktop extends LitElement {
       }}>
       ${this.desktop.apps.map(
         (app, i) => html`<button @click=${() => this.launch(app.id)}>
-        ${icon(app.icon, 23)}<span><strong>${app.title}</strong><small>${hints[i]}</small></span>
+        ${icon(app.icon, 23)}<span><strong>${app.title}</strong><small>${hints[i] ?? app.description}</small></span>
       </button>`,
       )}
     </div>`
