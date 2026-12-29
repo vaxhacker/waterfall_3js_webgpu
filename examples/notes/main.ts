@@ -12,6 +12,8 @@ const file = find<HTMLInputElement>('#file')
 const timeline = find<HTMLInputElement>('#timeline')
 const undo = find<HTMLButtonElement>('#undo')
 const redo = find<HTMLButtonElement>('#redo')
+const restore = find<HTMLButtonElement>('#restore')
+const save = find<HTMLButtonElement>('#save')
 const message = find('#status')
 const button = (id: Note) => find<HTMLButtonElement>(`[data-note="${id}"]`)
 
@@ -76,6 +78,14 @@ function refresh() {
   timeline.setAttribute('aria-valuetext', `${at + 1} of ${values.length}`)
   timeline.disabled = values.length === 1
   find('#position').textContent = `${at + 1} / ${values.length}`
+  const latest = values[values.length - 1]!
+  find('#earlier').hidden = !note.canRedo
+  find('#excerpt').textContent = latest.trim().slice(0, 180) || 'Empty note'
+  restore.disabled = note.value === latest
+  find('#warning').textContent = !note.canRedo ? '' : restore.disabled
+    ? 'This text already matches the latest revision. Editing here replaces later revisions.'
+    : 'Editing here replaces later revisions. Keep this draft as the latest to preserve them.'
+  find<HTMLButtonElement>('#text').disabled = !note.value
   showList()
 }
 
@@ -139,11 +149,30 @@ function move(forward: boolean) {
 }
 undo.onclick = () => move(false)
 redo.onclick = () => move(true)
+
+function goToLatest(keep: boolean) {
+  const note = notes[active]
+  const draft = note.value
+  // Reach the newest revision before appending the draft so all intervening edits survive.
+  while (note.canRedo) note.redo()
+  if (keep) note.edit(draft)
+  showNote()
+  if (keep) message.textContent = 'Kept this draft as the latest revision.'
+}
+restore.onclick = () => goToLatest(true)
+find('#latest').onclick = () => goToLatest(false)
+
 editor.onkeydown = event => {
   if (event.isComposing) return
   if (/^(Arrow|Home|End|Page)/.test(event.key)) notes[active].commit()
   const letter = event.key.toLowerCase()
-  if (!(event.ctrlKey || event.metaKey) || event.altKey || (letter !== 'z' && letter !== 'y')) return
+  if (!(event.ctrlKey || event.metaKey) || event.altKey) return
+  if (letter === 's' && !event.shiftKey) {
+    event.preventDefault()
+    save.click()
+    return
+  }
+  if (letter !== 'z' && letter !== 'y') return
   event.preventDefault()
   move(letter === 'y' || event.shiftKey)
 }
@@ -153,13 +182,15 @@ editor.onbeforeinput = event => {
   move(event.inputType === 'historyRedo')
 }
 
-find<HTMLButtonElement>('#save').onclick = () => {
+function download(name: string, contents: string, type: string) {
   const link = document.createElement('a')
-  link.download = 'daybook.json'
-  link.href = URL.createObjectURL(new Blob([encode()], { type: 'application/json' }))
+  link.download = name
+  link.href = URL.createObjectURL(new Blob([contents], { type }))
   link.click()
   setTimeout(() => URL.revokeObjectURL(link.href), 1000)
 }
+save.onclick = () => download('daybook.json', encode(), 'application/json')
+find('#text').onclick = () => download(`${button(active).ariaLabel}.txt`, notes[active].value, 'text/plain;charset=utf-8')
 find<HTMLButtonElement>('#load').onclick = () => file.click()
 file.onchange = async () => {
   const selected = file.files?.[0]

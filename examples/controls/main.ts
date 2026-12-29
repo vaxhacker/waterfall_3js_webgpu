@@ -9,13 +9,20 @@ const palette = {
   Poppy: '#ff482e', Apricot: '#ffbf77', Lemon: '#ffea83', Mint: '#84efd0',
   Lake: '#128da7', Cobalt: '#2843ef', Lilac: '#c9a9ff', Plum: '#692167', Ink: '#1b1930'
 }
-const names = Object.keys(palette)
+const pairs = [
+  ['Sunrise', palette.Poppy, palette.Lemon],
+  ['Lagoon', palette.Cobalt, palette.Mint],
+  ['Orchid', palette.Plum, palette.Lilac],
+  ['Dusk', palette.Ink, palette.Apricot],
+] as const
 const colors = Object.values(palette)
+const names = Object.keys(palette)
+const colorName = (value: string) => names[colors.indexOf(value)] ?? value
 const dials = defineDials({
   angle: [135, 'Angle', 0, 360, 1, 'degrees', 'Turn clockwise from the top'],
   midpoint: [46, 'Midpoint', 1, 99, 1, '%', 'Position of the equal blend between colors'],
 })
-const defaults = { start: 0, end: 2, ...dials.defaults, moving: false, seconds: 8 }
+const defaults = { start: palette.Poppy, end: palette.Lemon, ...dials.defaults, moving: false, seconds: 8 }
 let design = defaults
 const host = requiredElements(document)('main')
 
@@ -38,19 +45,44 @@ async function copyCSS() {
   }
 }
 
+function colorField(id: 'start' | 'end') {
+  const label = id === 'start' ? 'Start color' : 'End color'
+  const value = design[id]
+  const choices = colors.includes(value) ? colors : [...colors, value]
+  const update = (next: string) => edit({ [id]: next })
+  return html`
+    <div>
+      <label for=${id}>${label}</label>
+      <label class="swatch" style="background: ${value}">
+        <b>${value}</b>
+        <input type="color" .value=${value} aria-label="Custom ${label.toLowerCase()}"
+          @input=${(event: Event) => update((event.currentTarget as HTMLInputElement).value)}>
+      </label>
+      ${id === 'start'
+        ? indexedSelect({ id, label }, choices.map(colorName), choices.indexOf(value), index => update(choices[index] ?? value))
+        : selectField({ id, label }, choices.map(color =>
+            html`<option value=${color} .selected=${color === value}>${colorName(color)}</option>`), update)}
+    </div>
+  `
+}
+
 function draw(message = '') {
   const { start, end, angle, midpoint, moving, seconds } = design
-  const from = colors[start]
-  const to = colors[end]
-  const gradient = `linear-gradient(${angle}deg, ${from}, ${midpoint}%, ${to})`
+  const gradient = `linear-gradient(${angle}deg, ${start}, ${midpoint}%, ${end})`
 
   render(html`
     <header>
       <h1>Gradient Press</h1>
       <button id="reset" @click=${() => edit(defaults)}>Reset</button>
     </header>
+    <div class="pairs" role="group" aria-label="Color pairs">
+      ${pairs.map(([name, a, b]) => html`
+        <button aria-pressed=${start === a && end === b} @click=${() => edit({ start: a, end: b })}>
+          <span style="background: linear-gradient(125deg, ${a}, ${b})"></span>${name}
+        </button>`)}
+    </div>
     <div class="studio">
-      <div id="preview" role="img" aria-label="${names[start]} to ${names[end]} at ${angle} degrees"
+      <div id="preview" role="img" aria-label="${colorName(start)} to ${colorName(end)} at ${angle} degrees"
         class=${moving ? 'moving' : ''} style="background-image: ${gradient}; animation-duration: ${seconds}s">
         <svg viewBox="0 0 60 60" aria-hidden="true" style="transform: rotate(${angle}deg)">
           <circle cx="30" cy="30" r="27" fill="none" stroke-dasharray="1 6.07" stroke-width="4"/>
@@ -59,16 +91,9 @@ function draw(message = '') {
       </div>
       <section aria-label="Gradient settings">
         <div class="colors">
-          <label>Start color
-            <span class="swatch" style="background: ${from}"><b>${from}</b></span>
-            ${indexedSelect({ id: 'start', label: 'Start color' }, names, start, start => edit({ start }))}
-          </label>
-          <label>End color
-            <span class="swatch" style="background: ${to}"><b>${to}</b></span>
-            ${selectField({ id: 'end', label: 'End color' }, names.map((name, i) =>
-              html`<option value=${colors[i]} .selected=${i === end}>${name}</option>`),
-              (_, end) => edit({ end }))}
-          </label>
+          ${colorField('start')}
+          <button id="swap" aria-label="Swap colors" title="Swap colors" @click=${() => edit({ start: end, end: start })}>⇄</button>
+          ${colorField('end')}
         </div>
         <div class="sliders">
           <label>Angle
@@ -85,7 +110,7 @@ function draw(message = '') {
       </section>
     </div>
     <footer>
-      <code id="css">background: ${gradient};</code>
+      <div><span class="caption">Static CSS</span><code id="css">background: ${gradient};</code></div>
       <button id="copy" @click=${copyCSS}>Copy CSS</button>
     </footer>
     <small role="status">${message}</small>

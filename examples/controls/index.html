@@ -22,7 +22,10 @@
     button, select, input[type="range"] { cursor: pointer }
     button:hover, select:hover { border-color: currentColor }
     :focus-visible { outline: 3px solid #2843ef; outline-offset: 3px }
-    #reset { background: transparent }
+    #reset, #swap { background: transparent }
+    .pairs { display: flex; gap: .5rem; margin-top: 1.1rem }
+    .pairs button { display: flex; align-items: center; gap: .55rem; border-radius: 2rem; font-size: .88rem }
+    .pairs span { width: 1.6rem; height: 1.6rem; border-radius: 50%; box-shadow: inset 0 0 0 1px #0001 }
     .studio {
       display: grid; grid-template-columns: 1.35fr 1fr; background: white;
       border: 1px solid #deddd5; margin: 1.5rem 0; border-radius: 1.25rem; overflow: hidden;
@@ -36,9 +39,12 @@
       75% { background-position: 0 100% }
     }
     section { padding: clamp(1.25rem, 3.5vw, 2.5rem); display: grid; gap: 1.5rem }
-    .colors { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem }
-    .colors label { display: grid; gap: .5rem }
-    .swatch { display: grid; place-items: center; height: 4rem; border-radius: .5rem }
+    .colors { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: .65rem; align-items: center }
+    .colors > div { display: grid; gap: .5rem; grid-template-columns: 100% }
+    #swap { padding: 0; width: 2.75rem; font-size: 1.5rem; border-radius: 50%; margin-bottom: 1.25rem }
+    .swatch { position: relative; display: grid; place-items: center; height: 4rem; border-radius: .5rem; box-shadow: inset 0 0 0 1px #191c2122 }
+    .swatch input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer }
+    .swatch:focus-within, .swatch:hover { outline: 2px solid; outline-offset: 2px }
     .swatch b { font: .875rem monospace; text-transform: uppercase; padding: .2rem .4rem; background: #ffffffe0; border-radius: .25rem }
     .sliders label { display: grid; grid-template-columns: 1fr auto; align-items: center }
     .sliders input { width: 100%; grid-area: 2 / 1 / 3 / 3; accent-color: #191c21 }
@@ -51,10 +57,18 @@
     #copy, button[aria-pressed="true"] { background: #191c21; color: white; border-color: transparent }
     #copy:hover, button[aria-pressed="true"]:hover { background: #343b46 }
     #copy { flex: none; padding-inline: 1.4rem }
+    footer { padding: 1rem 1.2rem; background: #ebe9df; border-radius: 1rem }
+    .caption { display: block; font-size: .75rem; letter-spacing: .09em; text-transform: uppercase; color: #54514a }
     code { font: 1rem/1.6 monospace; user-select: all; overflow-wrap: anywhere }
     small { display: block; min-height: 1.5rem; margin-top: .5rem; text-align: right }
     @media (max-width: 48rem) {
       .studio { grid-template-columns: 100%; margin: 1rem 0 }
+      .pairs { display: grid; grid-template-columns: repeat(4, 1fr); gap: .3rem }
+      .pairs button { flex-direction: column; padding: .4rem 0; border-radius: .7rem; font-size: .8rem; gap: .15rem }
+      .colors { gap: .4rem; font-size: .9rem }
+      .colors select { padding-inline: .3rem }
+      .motion button { padding-inline: .5rem }
+      .motion input { width: 4.5rem }
       #preview { height: clamp(10rem, 30svh, 18rem); padding: 1rem }
       svg { width: 3rem }
       section { gap: 1rem }

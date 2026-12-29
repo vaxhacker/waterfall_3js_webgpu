@@ -19,14 +19,37 @@
     }
     h2 { font-size: 1.15rem; letter-spacing: -.025em; color: var(--accent) }
     header span, p, figcaption, .scale { font-size: .88rem; color: var(--muted) }
-    #status { margin: .15rem 0 1.2rem }
+    .readout { margin: .75rem 0; flex-wrap: wrap; gap: .35rem }
+    #status { display: flex; align-items: center; gap: .6rem }
+    #status::before { content: ''; background: var(--mint); width: .5rem; height: .5rem; border-radius: 50%; flex: none }
+    #status[data-warning] { color: var(--orange) }
+    #status[data-warning]::before { background: var(--orange) }
+    .clock { font: .86rem ui-monospace, monospace; color: var(--muted); white-space: nowrap }
+    #position { color: var(--mint) }
+    .lanes {
+      position: relative; border: 1px solid var(--line); border-radius: .55rem; margin: .5rem 0 1rem;
+      background: repeating-linear-gradient(to right, transparent 0 calc(10% - 1px), #29313c calc(10% - 1px) 10%), #13181e;
+    }
+    .lanes:focus-within { outline: 3px solid #ffe8a1; outline-offset: 2px }
+    .lanes::after {
+      content: ''; position: absolute; inset: 0 auto 0 0; width: var(--played);
+      border-right: 2px solid white; background: #ffffff0d; pointer-events: none;
+    }
+    .lane { height: 2.1rem; color: var(--mint) }
+    .lane + .lane { color: var(--orange); border-top: 1px solid var(--line) }
+    .lane svg { height: 100%; background: color-mix(in srgb, currentColor 8%, transparent) }
+    .lane path { stroke: currentColor; vector-effect: none; stroke-width: .8 }
+    #seek { position: absolute; inset: 0; height: 100%; opacity: 0; cursor: crosshair }
+    .hint { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .4rem; margin-top: 1rem }
+    .hint span { font: .8rem/1.6 ui-monospace, monospace }
     .desk { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem }
     section {
       --accent: var(--mint); background: #1c2129; border: 1px solid var(--line); border-top: 3px solid var(--accent);
       border-radius: 1rem; padding: 1rem clamp(.85rem, 2vw, 1.45rem) 0; min-width: 0;
     }
     section + section { --accent: var(--orange) }
-    button, select, input { min-width: 0; min-height: 2.55rem; font: inherit; margin: 0; cursor: pointer }
+    section[data-drop] { outline: 2px dashed var(--accent); outline-offset: 3px }
+    button, select, input { min-width: 0; min-height: 2.75rem; font: inherit; margin: 0; cursor: pointer }
     button, select {
       border: 1px solid #4b5563; background: #28303b; border-radius: .55rem;
       padding: .45rem .8rem; color: inherit; font-size: .92rem; font-weight: 600;
@@ -35,9 +58,14 @@
     button:disabled { opacity: .45; cursor: default }
     :focus-visible { outline: 3px solid #ffe8a1; outline-offset: 2px }
     #play, button[aria-pressed="true"] { color: #101317; background: var(--accent, var(--mint)); border-color: transparent }
+    #play { min-width: 6rem }
     #play::before { content: '▶'; font-size: .85em; margin-right: .55em }
+    #play[data-playing]::before { content: 'Ⅱ' }
     #stop::before { content: '■'; margin-right: .55em }
-    .pick { color: var(--accent) }
+    .track-heading { gap: .4rem; flex-wrap: wrap }
+    .track-heading h2 { margin-right: auto }
+    .pick { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 35%, var(--line)) }
+    .clear { font-size: 1.4rem; padding: 0; min-width: 2.75rem }
     .clip { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; margin: .35rem 0 .65rem }
     label {
       display: grid; grid-template-columns: 4.7rem minmax(0, 1fr) 5.1rem;
@@ -45,7 +73,8 @@
     }
     input { width: 100%; accent-color: var(--accent) }
     output { text-align: right; color: var(--accent); font: .92rem ui-monospace, monospace }
-    .level label { grid-template-columns: 3rem minmax(0, 1fr) 3rem }
+    .level label, .pan label { grid-template-columns: 3rem minmax(0, 1fr) 3.75rem }
+    .pan { margin-top: .3rem }
     .row button[aria-pressed] { min-width: 5rem }
     figure { position: relative; background: #0e1217; border-radius: .6rem; margin: .85rem 0; padding: .3rem 0 .5rem }
     svg { display: block; width: 100%; height: clamp(7rem, 16vh, 10rem) }
@@ -61,16 +90,20 @@
     select { flex: 1 }
     footer { border-top: 1px solid var(--line); padding-top: .9rem; margin-top: .7rem; gap: .4rem; flex-wrap: wrap }
     footer button { padding-inline: .55rem; flex: 1 0 auto }
-    .message { min-height: 2.2rem; padding-block: .45rem }
+    .message { min-height: 1rem; padding-block: .5rem; color: var(--accent) }
     @media (max-width: 49rem) {
       .desk { grid-template-columns: 100% }
       main { max-width: 31rem }
       header .row { width: 100%; gap: .4rem; flex-wrap: wrap }
       header button { flex: 1 0 auto; padding-inline: .4rem }
-      #status { margin-top: .6rem }
+      .readout { margin: .85rem 0 }
+      .hint { justify-content: center; text-align: center }
     }
     @media (max-width: 25rem) {
       footer button { flex-basis: 42% }
+      .level label, .pan label { grid-template-columns: 2.7rem minmax(0, 1fr) 3.65rem; gap: .25rem }
+      .track-heading { gap: .25rem }
+      .pick { padding-inline: .55rem }
     }
   </style>
 </head>

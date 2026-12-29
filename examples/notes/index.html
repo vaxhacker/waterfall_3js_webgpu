@@ -7,6 +7,7 @@
   <style>
     * { box-sizing: border-box }
     body { margin: 0; background: #16463f; color: #183b34; font: 1rem/1.45 system-ui, sans-serif }
+    body::before { content: ''; position: fixed; inset: 0; z-index: -1; background: radial-gradient(#afdecf17 .8px, transparent 1px) 0 0 / 12px 12px }
     main { width: min(92%, 64rem); margin: clamp(1rem, 6vh, 4rem) auto }
     header, h1, .tools, .bar, footer { display: flex; align-items: center; gap: .5rem }
     header, .bar, footer { justify-content: space-between; flex-wrap: wrap }
@@ -23,8 +24,10 @@
     #save { background: #ffca67; border-color: transparent; color: #14362f }
     #save:hover { background: #ffdf99 }
     :focus-visible { outline: 3px solid #d26438; outline-offset: 2px }
-    article { display: grid; grid-template-columns: 15.5rem minmax(0, 1fr); border-radius: .9rem; background: #fffdf6; overflow: hidden }
-    nav { background: #ebeee2; padding: 1.45rem 1rem }
+    article { display: grid; grid-template-columns: 15.5rem minmax(0, 1fr); border-radius: .9rem; background: #fffdf6; overflow: hidden;
+      box-shadow: 0 2px #b8bdaa, 0 5px #e7e9db, 0 7px #aab3a1, 0 10px #e7e9db, 0 1.4rem 2.6rem #0c2d2840 }
+    nav { background: #ebeee2; padding: 1.45rem 1rem; border-inline-end: 1px solid #d2decf }
+    .caption { margin: .4rem 0 .9rem; color: #53665c; font-size: .73rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase }
     #search { width: 100%; margin-bottom: 1rem; background: #fffdf6 }
     nav button { display: block; text-align: left; width: 100%; border-color: transparent; margin-bottom: .4rem }
     nav button[aria-current="true"]:enabled { background: #16463f; color: white }
@@ -42,18 +45,31 @@
     textarea:focus-visible { outline: 1px solid #58937e; outline-offset: 4px }
     .timeline, footer { font-size: .86rem; color: #4b635b }
     .timeline { display: flex; align-items: center; gap: .75rem; margin: .3rem 0; font-variant-numeric: tabular-nums }
-    #timeline { flex: 1; margin: 0; accent-color: #16463f; height: 2.4rem }
-    #status { color: #fff4d9; margin: .8rem 0; min-height: 1.5em }
+    #timeline { flex: 1; margin: 0; accent-color: #16463f; height: 2.75rem; cursor: pointer }
+    #timeline:disabled { cursor: default }
+    #earlier { padding: .9rem 1rem; margin-bottom: .65rem; background: #fff0ca; border-left: .24rem solid #e8a638; border-radius: .45rem; font-size: .9rem }
+    #earlier p { margin: .1rem 0 .65rem }
+    #excerpt { display: block; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; font: 1.1rem/1.7 Georgia, serif }
+    #earlier .tools { flex-wrap: wrap }
+    #earlier button { font-size: .9rem; border-color: #9e9f80 }
+    #restore { background: #16463f; color: #fffdf6; border-color: transparent }
+    #restore:hover { background: #275d51 }
+    #text { border: none; padding: 0; text-decoration: underline; text-underline-offset: .25rem; font-size: inherit }
+    #status { color: #fff4d9; margin: 1.4rem 0; min-height: 1.5em }
     @media (max-width: 46rem) {
       article { grid-template-columns: 100% }
       header { margin-bottom: .8rem }
-      nav { display: flex; gap: .4rem; flex-wrap: wrap; padding: .8rem }
+      nav { display: flex; gap: .4rem; flex-wrap: wrap; padding: .8rem; border-inline-end: 0 }
       #search { margin-bottom: .2rem }
       nav button { flex: 1; padding: .5rem .25rem; text-align: center; margin: 0 }
-      nav span, nav button::before { display: none }
+      nav span, nav button::before, .caption { display: none }
       section { padding: 1rem }
+      textarea { height: clamp(12rem, 30svh, 22rem) }
+      #earlier { padding: .8rem }
+      #earlier button { font-size: .84rem; padding-inline: .5rem }
       h2 { font-size: 1.5rem }
       button { padding-inline: .6rem }
+      #storage { width: 100%; order: 1 }
     }
   </style>
 </head>
@@ -66,12 +82,13 @@
       <div class="tools">
         <button type="button" id="load">Open file</button>
         <input type="file" id="file" accept=".json,application/json" hidden>
-        <button type="button" id="save">Save file</button>
+        <button type="button" id="save" title="Save all notes and revisions · Ctrl or ⌘ S">Save file</button>
       </div>
     </header>
     <article>
       <nav aria-label="Notes">
         <input type="search" id="search" aria-label="Find notes" placeholder="Find notes">
+        <p class="caption">My notebook</p>
         <button type="button" data-note="field" aria-label="Journal">Journal<span></span></button>
         <button type="button" data-note="ideas" aria-label="Ideas">Ideas<span></span></button>
         <button type="button" data-note="list" aria-label="Lists">Lists<span></span></button>
@@ -85,12 +102,23 @@
             <button type="button" id="redo" title="Ctrl or ⌘ Shift Z">Redo</button>
           </div>
         </div>
-        <textarea id="editor" aria-labelledby="title" placeholder="Start writing…" spellcheck="true"></textarea>
+        <textarea id="editor" aria-labelledby="title" aria-describedby="warning" placeholder="Start writing…" spellcheck="true"></textarea>
         <label class="timeline">Revision
-          <input id="timeline" type="range" min="0" step="1">
+          <input id="timeline" type="range" min="0" step="1" aria-label="Revision">
           <output for="timeline" id="position"></output>
         </label>
-        <footer><span id="count"></span><span id="storage">Autosave on this device</span></footer>
+        <div id="earlier" hidden>
+          <strong>Latest revision</strong><span id="excerpt"></span>
+          <p id="warning"></p>
+          <div class="tools">
+            <button type="button" id="restore">Keep as latest</button>
+            <button type="button" id="latest">Go to latest</button>
+          </div>
+        </div>
+        <footer>
+          <span id="count"></span><span id="storage">Autosave on this device</span>
+          <button type="button" id="text" title="Download this revision as plain text">Export .txt</button>
+        </footer>
       </section>
     </article>
     <p id="status" role="status"></p>
