@@ -473,7 +473,7 @@ export abstract class SettingsPanel extends LitElement {
       ${action}${this.routing(key, label, !rotary && compact)}
     </div>`
     return html`<flow-slider
-      .direct=${!!this.localDials || this.directEdits}
+      .direct=${!!this.localDials}
       .scene=${this.sliderVisit}
       .param=${key}
       .label=${label}

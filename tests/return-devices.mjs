@@ -170,7 +170,7 @@ export async function checkReturnDevices(page) {
     await dial('Ceiling').press('ArrowLeft')
     assert.equal(await read('audioLimiterCeiling'), -12.1)
     assert.equal(await role('combobox', 'Master limiter preset').inputValue(), '')
-    const markers = await panel.locator('.peaks level-gauge [part="marker"]').evaluateAll(nodes =>
+    const markers = await panel.locator('limiter-gauge peak-bank level-gauge [part="marker"]').evaluateAll(nodes =>
       nodes.map(node => parseFloat(node.style.getPropertyValue('--at'))))
     assert.equal(markers.length, 3)
     for (const position of markers) assert.ok(Math.abs(position - 100 * (48 - 12.1) / 66) < .01)

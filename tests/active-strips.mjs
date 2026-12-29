@@ -111,7 +111,7 @@ export async function checkActiveStrips(page) {
       await same()
       await button.click()
     }
-    await strip(playing.id).getByRole('slider').press('Home')
+    await strip(playing.id).getByRole('slider', { name: / · Dry gain$/ }).press('Home')
     assert.equal(await field(`audioMix${playing.id}Dry`), -60)
     await same()
     await power.click()

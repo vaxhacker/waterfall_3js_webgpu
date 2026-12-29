@@ -658,7 +658,7 @@ small {
 }
 /* On a phone the same three leave the top bar in view, and so does MOSS. */
 @media (width <= 810px) and (height > 550px) {
-  :host(#moonbeamz), :host(#orrery), :host(#dryft), :host(#pelt) {
+  :host(#moonbeamz), :host(#orrery), :host(#dryft), :host(#pelt.instrument) {
     --face-top: 66px;
     --window-height: calc(100dvh - var(--face-top) - 8px);
     top: var(--face-top);

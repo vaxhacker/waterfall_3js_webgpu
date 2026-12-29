@@ -108,8 +108,19 @@ test('North Carolina lights every drop and keeps the pace of its course', () => 
   }
 })
 
+const pacific = ['Torrey Pines Falls', 'Del Mar at Low Tide', 'Moonlight Beach Break', 'La Jolla Shores']
+test('the four Pacific coast views use their authored light, air and drop', () => {
+  for (const name of pacific) {
+    const index = m.presets.findIndex(p => p.name === name)
+    assert.ok(index >= 0, name)
+    const s = m.preset(index)
+    assert.deepEqual([s.realLight, s.realAir, s.realHeight, s.realPace], [.82, .35, 28, 1], name)
+    assert.equal(airTime(s), askedTime(s), name)
+  }
+})
+
 // Scenes made for this water. Every other one keeps the look it had before.
-const made = new Set(['Hidden Sanctuary', 'Skógafoss', ...['bank13', 'bank14'].flatMap((bank) => Object.keys(m.collections[bank] ?? {})), ...surging, ...later, ...gorge.keys(), ...carolina])
+const made = new Set(['Hidden Sanctuary', 'Skógafoss', ...['bank13', 'bank14'].flatMap((bank) => Object.keys(m.collections[bank] ?? {})), ...surging, ...later, ...gorge.keys(), ...carolina, ...pacific])
 
 test('real falls stay off in every scene that was not made for them', () => {
   m.presets.forEach((p, i) => {
