@@ -16,7 +16,7 @@ export const views = {
   'Mid / Side': 'Mid is half the sum of both channels. Side is half the difference. Mono produces no side signal.',
   'Stereo field': 'Phase scope. Mono is vertical and opposing channels are horizontal. Diagonals show hard left and right. The scale follows peak amplitude.',
   'Level history': 'Left and right sample peaks over time. The filled contour shows stereo RMS. Gaps indicate missing samples.',
-  Levels: 'The solid bars show the average level in each ear. The thin marks catch the highest peaks.',
+  Levels: 'The solid bars show 300 ms RMS in dBFS for each ear. The thin marks hold estimated true peaks in dBTP.',
   Loudness: 'Compare the last 400 milliseconds with a slower three-second trace. The dashed line shows the average for this pass.',
 }
 export type SpectraView = keyof typeof views

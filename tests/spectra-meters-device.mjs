@@ -141,6 +141,20 @@ try {
     assert.equal(await hold.getAttribute('aria-pressed'),'true')
     const count = await host.locator('.dials input').count()
     assert.ok(count === 2 || count === 3)
+    const legend = await host.locator('.legend').innerText()
+    const units = await host.locator('dd').evaluateAll(rows => rows.map(el => el.textContent.slice(el.querySelector('b').textContent.length).trim()))
+    if (name === 'Levels') {
+      assert.deepEqual(units, ['dBTP', 'dBTP', 'dBFS', 'dBFS'])
+      assert.equal(await host.locator('.legend strong').textContent(), 'Peak dBTP · RMS dBFS')
+      assert.deepEqual(legend.match(/dB(?:TP|FS)/g), ['dBTP', 'dBFS'])
+      assert.match(await host.locator('#plot-help').textContent(), /300 ms RMS in dBFS.*true peaks in dBTP/)
+    } else if (name === 'Loudness') {
+      assert.deepEqual(units, ['LUFS', 'LUFS', 'LUFS', 'dBTP'])
+      assert.match(legend, /LUFS/)
+    } else if (name === 'Level history') {
+      assert.deepEqual(units.slice(0, 2), ['dBFS', 'dBFS'])
+      assert.deepEqual(legend.match(/dB(?:TP|FS)/g), ['dBFS'])
+    }
     await checkSize(900)
     if (['Levels','Loudness','Stereo field','Waveform','Waterfall'].includes(name)) await shot(name.replace(' ','-'))
     await checkSize(245)

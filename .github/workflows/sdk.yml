@@ -76,6 +76,9 @@ jobs:
       - name: Check strip inserts, live captures and EQ+ order in offline Chrome
         if: matrix.suite == 'simulation.test'
         run: node tests/insert-response.mjs
+      - name: Check meter units, readings and chart labels at desktop and phone widths
+        if: matrix.suite == 'simulation.test'
+        run: node tests/spectra-meters-device.mjs
       - name: Check the entire checkout, including the standalone examples
         if: matrix.suite == 'types'
         run: |

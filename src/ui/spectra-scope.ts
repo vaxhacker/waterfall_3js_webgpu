@@ -46,7 +46,7 @@ const levelMetrics = [
   ['Right peak', 'dBTP', 'True peak on the right, including peaks between samples.'],
   ['Left RMS', 'dBFS', 'Average level on the left over 300 milliseconds.'],
   ['Right RMS', 'dBFS', 'Average level on the right over 300 milliseconds.'],
-]
+] as const
 const loudMetrics = [
   ['Now', 'LUFS', 'Loudness over the last 400 milliseconds.'],
   ['3 seconds', 'LUFS', 'Loudness over the last three seconds.'],
@@ -334,7 +334,7 @@ export class SpectraScope extends LitElement {
     const mid = this.view === 'Mid / Side'
     const metrics = this.view === 'Levels' ? levelMetrics : this.view === 'Loudness' ? loudMetrics : signalMetrics
     const { range, light } = this.display.values
-    const axis = this.view === 'Levels' ? 'Peak · RMS' : this.view === 'Loudness' ? 'LUFS' :
+    const axis = this.view === 'Levels' ? `Peak ${levelMetrics[0][1]} · RMS ${levelMetrics[2][1]}` : this.view === 'Loudness' ? 'LUFS' :
       this.view === 'Stereo field' ? 'Phase' :
       this.view === 'Level history' ? 'Peak · RMS' :
       mid || this.view === 'Waveform' ? 'Time · ms' : 'Frequency · Hz'
@@ -363,7 +363,7 @@ export class SpectraScope extends LitElement {
             : heat ? html`<span>−${range}</span><i style=${'background:linear-gradient(90deg,' + paletteKey(this.palette) + ')'}></i>0 dBFS`
             : this.view === 'Ridges' || this.view === 'Curtains' ? '−' + range + ' … 0 dBFS'
             : html`<span class="left">${mid ? 'Mid' : 'L'}</span><span class="right">${mid ? 'Side' : 'R'}</span>${
-              ['Waveform','Mid / Side','Stereo field'].includes(this.view) ? 'Amplitude' : 'dBFS'}`}
+              this.view === 'Levels' ? nothing : ['Waveform','Mid / Side','Stereo field'].includes(this.view) ? 'Amplitude' : 'dBFS'}`}
         </div>
         <span hidden id="plot-help">${description}</span>
         <canvas class="trace" role=${this.cartesian ? 'slider' : 'img'} tabindex=${this.cartesian ? 0 : nothing}

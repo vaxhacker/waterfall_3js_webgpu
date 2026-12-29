@@ -5,7 +5,7 @@
     "changes": [
       "Open Tours → Where the Falls Meet the Pacific. Follow four imagined waterfalls from the bluffs at Torrey Pines to the shallows at La Jolla Shores. Try changing the swell as the water meets the beach.",
       "In Noise Machine, choose white, pink or brown noise. Try Ocean waves or Crosscurrents for breaking surf. Two independent LFOs can move the level, tone and stereo position.",
-      "Open SPECTRASCOPE → Levels to compare stereo peaks and 300 ms RMS readings in dBFS. Loudness shows LUFS and estimated true peak in dBTP. Changing the source starts a fresh measurement.",
+      "Open SPECTRASCOPE → Levels to compare estimated true peaks in dBTP with 300 ms RMS in dBFS for each channel. Loudness shows LUFS and the highest true peak for the pass. Changing the source starts a fresh measurement.",
       "Move the Equalizer cursor through a narrow notch. It reads the response at the frequency shown, down to the −120 dB display limit. New curves and older strip edits share the full Q range from 0.05 to 20.",
       "Watch filter changes scroll through Equalizer history. Add EQ+ to a rack, compare thirteen circuits and move the board before or after another processor.",
       "Use the Master Stereoizer to narrow the mix to mono or widen it to 200%. Reset strips and returns keeps Master effects, levels and bypass settings intact.",
