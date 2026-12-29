@@ -1,6 +1,7 @@
 import { defineDials } from '@waterfallsim/sdk/parameters/dials'
 
-export const noiseColors = ['White', 'Pink', 'Brown', 'Ocean'] as const
+export const steadyNoiseColors = ['White', 'Pink', 'Brown'] as const
+export const noiseColors = [...steadyNoiseColors, 'Ocean'] as const
 export const noiseShapes = ['Sine', 'Triangle'] as const
 export const noiseTargets = ['Level', 'Tone', 'Pan'] as const
 
