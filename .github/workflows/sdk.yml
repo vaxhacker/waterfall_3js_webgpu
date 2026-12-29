@@ -57,7 +57,7 @@ jobs:
         if: matrix.suite != 'offline' && matrix.suite != 'types'
         env:
           CASCADE_TEST_WORKERS: '2'
-          CASCADE_TEST_BATCH_SIZE: '4'
+          CASCADE_TEST_BATCH_SIZE: ${{ matrix.suite == 'world-suites' && '1' || '4' }}
           CASCADE_TEST_SHARD: ${{ matrix.shard }}
         run: node tests/parallel.mjs --cpu tests/${{ matrix.suite }}.mjs
       - name: Check the entire checkout, including the standalone examples
