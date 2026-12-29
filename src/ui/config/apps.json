@@ -1000,6 +1000,17 @@
     "use": "Space spoken passages through the mix, or read them on its beat.",
     "lore": "Someone slipped a punched card between the pages of Amos."
   },
+  "scrubz": {
+    "words": "scrub tape jog wheel rewind listen back time history replay stereo speaker torque inertia brake coast speed motor transport reel",
+    "glyph": "M2 4h20v16H2zM8 7a3 3 0 1 0 0 6 3 3 0 1 0 0-6M16 7a3 3 0 1 0 0 6 3 3 0 1 0 0-6M6 17h12M8 10h.1M16 10h.1",
+    "tags": [
+      "audio",
+      "tape",
+      "rewind"
+    ],
+    "use": "Set how the wheel pulls, coasts and brakes. Drag left to hear the last two minutes in your speakers.",
+    "lore": "The night shift kept asking for one more listen. Stores issued them two minutes of tape."
+  },
   "sensor": {
     "words": "sensor synesthesia synaesthesia synethesia color hue chroma warmth brightness environmental scene signals modulation sidechain water pickup contacts impacts followers triggers thresholds crest spray rain lightning wind fire patterns branching pigment automation automate reactive",
     "glyph": "M2 12h4l2-7 4 15 3-13 2 5h5M4 6a10 10 0 0 1 16 0M4 18a10 10 0 0 0 16 0",

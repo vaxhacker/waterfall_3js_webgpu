@@ -69,6 +69,7 @@
 }
 
 /* The faceplate reaches every edge. */
+:host(#scrubz) { --window-width: 448px; }
 :host(#puremoods) { --window-width: 520px; }
 :host(#beatdevil) { --window-width: 456px; }
 :host(#wf33) { --window-width: 820px; }
