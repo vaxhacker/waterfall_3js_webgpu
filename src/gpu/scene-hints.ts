@@ -30,7 +30,12 @@ import type { Looks } from '@waterfallsim/studio/graphics/looks'
 import { mistActive } from '@waterfallsim/studio/graphics/mist'
 import { coatPlants, coatSupports, strandsGrow } from '@waterfallsim/studio/graphics/moss-coat'
 import { openingDetails, photographic, sheetLook } from '@waterfallsim/studio/graphics/opening'
-import { fallsPass, type LandPass, type Rock, type ScenePipelines } from '@waterfallsim/studio/graphics/pipelines'
+import {
+  fallsPass,
+  type LandPass,
+  type Rock,
+  type ScenePipelines,
+} from '@waterfallsim/studio/graphics/pipelines'
 import { warmPost } from '@waterfallsim/studio/graphics/post-processing'
 import { birdPlumage, type PropPass, type SceneProp, sceneProps } from '@waterfallsim/studio/graphics/props'
 import { rainOnWater } from '@waterfallsim/studio/graphics/rain-contacts'

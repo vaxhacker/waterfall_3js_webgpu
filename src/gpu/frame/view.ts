@@ -4,7 +4,15 @@ import { glassUniforms, lensExposure } from '@waterfallsim/studio/scene/lens'
 import { slabUniforms } from '@waterfallsim/studio/scene/monolith'
 import { moonlightUniforms } from '@waterfallsim/studio/scene/moonlight'
 import { jetReach } from '@waterfallsim/studio/scene/nappe'
-import { beds, liquids, models, regions, skies, spaces, textureIds } from '@waterfallsim/studio/scene/settings'
+import {
+  beds,
+  liquids,
+  models,
+  regions,
+  skies,
+  spaces,
+  textureIds,
+} from '@waterfallsim/studio/scene/settings'
 import { underwaterUniforms } from '@waterfallsim/studio/scene/underwater'
 import { liquidTint } from '@waterfallsim/studio/scene/water-stain'
 import { lavaFireUniforms } from '@waterfallsim/studio/graphics/lava-fire'
