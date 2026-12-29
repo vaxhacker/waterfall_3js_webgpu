@@ -3,7 +3,7 @@ import { guard } from 'lit/directives/guard.js'
 import { keyed } from 'lit/directives/keyed.js'
 import { outputPath } from './channel-status'
 import { analogKeys } from '../sim/analog-design'
-import { copyParkedLevels, sourcePower } from '../sim/arrival'
+import { copyParkedLevels, sourceOn, sourcePower } from '../sim/arrival'
 import { busAudible, mixKey, mixerBuses, type Bus, type MeterReader, type Strip } from '../sim/mixer'
 import { isReturn, trackName, type TrackId } from '../sim/insert-design'
 import { auxKey, type TapeReturn } from '../sim/tape-design'
@@ -121,7 +121,7 @@ export class MixStrip extends SettingsPanel {
     if (this.localRoutes && changed.has('base')) return true
     if (this.horizontal) {
       if (strip && changed.has('base')) {
-        if (!old || strip.sources.some(key => old[key] > 0) !== strip.sources.some(key => base[key] > 0)) return true
+        if (!old || sourceOn(old, strip) !== sourceOn(base, strip)) return true
       }
       if (before.vintageEQ !== after.vintageEQ || (changed.has('base') && old?.vintageEQ !== base.vintageEQ)) return true
       if (Object.values(analogKeys(id)).some(altered)) return true
@@ -143,7 +143,7 @@ export class MixStrip extends SettingsPanel {
       return returnStatus(s,id) || 'Wet only'
     }
     if(s[mixKey(id,'Mute')]>=.5)return 'Muted'
-    if(!this.strip?.sources.some(k=>s[k]>0))return 'Source off'
+    if(!this.strip || !sourceOn(s,this.strip))return 'Source off'
     if(!busAudible(s,id))return 'Other solo'
     if(id==='Birds'&&!s.audioBirdsong&&!s.audioCalls&&!s.birds)return 'No macaws'
     const { blocked, via } = outputPath(s, id)
@@ -166,7 +166,7 @@ export class MixStrip extends SettingsPanel {
     const s = this.settings
     const tone = this.horizontal ? analogKeys(id) : undefined
     const base = this.base ?? this.settings
-    const on=strip?.sources.some(k=>base[k]>0)
+    const on=strip && sourceOn(base, strip)
     const status = this.reason()
     const target = this.localRoutes && strip && (this.mapping ?? mixKey(strip.id, 'Dry'))
     return html`${this.horizontal ? nothing : html`<button type="button" class="owner" aria-label=${'Select '+name+' channel'}

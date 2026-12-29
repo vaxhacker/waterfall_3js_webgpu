@@ -90,4 +90,5 @@ export const laterDefaults = {
   vintageEQ: null,
   vintageFX: null,
   audioEqEngine: 0, audioEqOversample: 0,
+  fallsOff: null,
 }

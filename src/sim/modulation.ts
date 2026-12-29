@@ -416,6 +416,14 @@ function sample(
     keepHeld()
   }
   if (slideHolds('lip', base)) out.lip = base.lip
+  return respectSourcePower(base, out)
+}
+
+// Resolve this after every controller, including PX-24, on the sampled
+// frame only. Keep routes, the recording, shared tide and mixer independent.
+function respectSourcePower(base: Settings, out: Settings) {
+  if (base.fallsOff && !base.audioRoar && !base.audioSpray && !base.audioDrops)
+    out.audioRoar = out.audioSpray = out.audioDrops = 0
   return out
 }
 
@@ -487,7 +495,7 @@ function unrouted(base: Settings, input: ChainSignal, copy: (scene: Settings) =>
     if (child) out[target.key] = child.valueIn(base)
   }
   if (slideHolds('lip', base)) out.lip = base.lip
-  return out
+  return respectSourcePower(base, out)
 }
 
 export function modulate(base: Settings, t: number, input: ChainSignal = 0, pace = running) {

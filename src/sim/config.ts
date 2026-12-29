@@ -473,7 +473,10 @@ function validateFields(o: Record<string, unknown>, keys: readonly string[]): Pa
     } else if (key === 'effectChains') result[key] = readEffectChains(value)
     else if (key === 'vintageFX') result[key] = readVintageFX(value)
     else if (key === 'vintageEQ') result[key] = readVintage(value)
-    else if (key === 'px24') result[key] = readPattern(value)
+    else if (key === 'fallsOff') {
+      if (value !== null && value !== true) throw Error('Invalid Falls power')
+      result[key] = value
+    } else if (key === 'px24') result[key] = readPattern(value)
     else if (key === 'explorerFolders') result[key] = readFolders(value)
     else if (key === 'octopus') result[key] = readOctopus(value)
     else if (key === 'macroMap') result[key] = readMacros(value)

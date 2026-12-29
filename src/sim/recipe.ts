@@ -39,7 +39,10 @@ export function patchView(s: Settings, patch: Partial<Settings>, held?: Readonly
       : {},
     patch,
   )
-  return editOctopus(s, editMasters(s, next, patch), patch, held)
+  const edited = editOctopus(s, editMasters(s, next, patch), patch, held)
+  // Raising a fader or recalling an audible sound starts the generators again.
+  if (edited.fallsOff && (edited.audioRoar || edited.audioSpray || edited.audioDrops)) edited.fallsOff = null
+  return edited
 }
 
 /** Shared by the live editor and the preset-reproduction check. Changes

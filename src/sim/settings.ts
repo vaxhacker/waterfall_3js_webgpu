@@ -582,6 +582,8 @@ export type Settings = Record<Parameter, number> & Omit<typeof groupDefaults, Pa
   Record<`shape${Channel}`, (typeof shapes)[number]> &
   Record<`${'sync' | 'loop' | 'envelope'}${Channel}`, boolean> & {
     px24: Pattern | null
+    // An explicit stop of routed Falls. Older zero-based automation can still play.
+    fallsOff: true | null
     effectChains: EffectChains
     octopus: Octopus
     macroMap: readonly SceneMacro[]
@@ -735,6 +737,7 @@ export const defaults: Settings = {
   ...newAudio,
   audioTekherLoop: '',
   ...hardwareDefaults,
+  fallsOff: null,
 }
 
 /** Every setting, in order. Listing the thousands of names again takes about
