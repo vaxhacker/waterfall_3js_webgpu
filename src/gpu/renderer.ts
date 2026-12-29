@@ -502,7 +502,7 @@ export class Renderer {
         if (boiling(s).heat) this.warmSplash(s, ['glass'])
         if (s.checkerBall) this.warmSplash(s, ['bodies'])
       }
-    }, !!blends)
+    }, compile === 'cut' ? 'cut' : !!blends)
   }
 
   /** What a splash is drawn with. It can come in any scene, whenever someone touches the pool. */

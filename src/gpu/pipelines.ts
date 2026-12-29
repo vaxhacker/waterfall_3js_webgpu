@@ -147,7 +147,7 @@ export function pipelinePlan(
     warmCoverage: (pipeline: GPURenderPipeline, shaped: boolean) => variants.warm(pipeline, shaped),
     warm: (key: keyof typeof effects, shaped?: boolean) => warm(key, effects[key], shaped),
     settled: () => variants.settled(),
-    gather: (hints: () => void, paced?: boolean) => variants.gather(hints, paced),
+    gather: (hints: () => void, mode?: boolean | 'cut') => variants.gather(hints, mode),
     get compiling() {
       return variants.busy
     },
