@@ -10,6 +10,8 @@ const dryMixKeys = [
 export const wasDryMix = (key: string) => dryMixKeys.includes(key)
 const retired = new Set([
   ...dryMixKeys,
+  'audioNightGlass',
+  'audioNightBank',
   'orrery',
   'orreryClock',
   'orreryLift',

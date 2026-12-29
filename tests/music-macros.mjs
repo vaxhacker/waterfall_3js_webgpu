@@ -38,10 +38,10 @@ export function musicMacroChecks(m) {
     assert.ok(!room({ audioTapeASolo: 1 }))
   })
 
-  test('A recorded field loop follows the shared water tide, while APOLLO has its own signal path', () => {
+  test('Only audible Falls offers tide macros, independent of Field and APOLLO', () => {
     const base = { ...scene('Ice Cathedral'), audioRoar: 0, audioSpray: 0, audioDrops: 0,
       audioField: 30, audioMixFallsMute: 1 }
-    assert.ok(keys(base).has('audioCycle'))
+    assert.ok(!keys(base).has('audioCycle'))
     assert.ok(!keys({ ...base, audioMixFieldMute: 1 }).has('audioCycle'))
     assert.ok(!keys({ ...base, audioField: 0, audioApollo: 40 }).has('audioCycle'))
     assert.ok(!keys({ ...base, audioSwell: 0 }).has('audioCycle'))

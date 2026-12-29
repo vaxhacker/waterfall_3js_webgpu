@@ -7,7 +7,7 @@ export const aviaryKeys = [
 ] as const satisfies readonly (keyof AudioDesign)[]
 
 // Recall only the shape and timing of the three layers. Levels, scene
-// macaws and the two controls shared with Crickets stay with the scene.
+// macaws, perch seed and songbird distance stay with the scene.
 type Shape = Pick<AudioDesign, Exclude<typeof aviaryKeys[number],
   'audioCalls' | 'audioBirdsong' | 'audioMacaw' | 'audioNatureDistance' | 'audioNatureSeed'>>
 

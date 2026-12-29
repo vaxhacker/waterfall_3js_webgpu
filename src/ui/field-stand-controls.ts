@@ -90,7 +90,6 @@ class FieldStandControls extends ScenePart {
       <div class="buttons">
         ${(['Position', 'Channel'] as const).map(text =>
           toggleButton({ text, pressed: this.page === text }, () => emit(this, 'stand-page', text)))}
-        <button type="button" ?disabled=${!id} aria-label=${`Remove mic ${n}`} @click=${() => emit(this, 'remove-mic', n)}>Remove</button>
       </div>
       ${this.page === 'Position' ? html`<div class="buttons rails" role="group" aria-label="Placement rail">
           ${tracks.map((text, i) => toggleButton({

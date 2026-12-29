@@ -166,9 +166,17 @@ const { chanceA, chanceB, chanceC, chanceD, ...lfoControls } = Object.fromEntrie
 ) as Record<LfoKey, (typeof lfoDials)[keyof typeof lfoDials]>
 import { skipDefaults, skipControls, type skipPatterns } from './skipping'
 import type { StoneColor, StoneShape } from './stone'
-// Keep the original field recorder and pool controls at their saved indices.
-const { audioNightGlass, audioNightBank, audioBreakKit, audioSynthWave, audioBeatDevil, audioReturnEchoLoopTone, ...audio } = audioDefaults
-const { audioNightGlass: glassControl, audioNightBank: bankControl, audioBreakKit: kitControl, audioSynthWave: waveControl, audioBeatDevil: beatControl, audioReturnEchoLoopTone: loopToneControl, ...dials } = audioControls
+// Keep the positions of every surviving dial. Saves name their fields, so
+// the retired layer controls cannot set either new Choir value.
+const { audioChoirDrift, audioChoirDetune, audioBreakKit, audioSynthWave, audioBeatDevil,
+  audioReturnEchoLoopTone, audioCricketDistance, audioCricketSeed, ...audio } = audioDefaults
+const { audioChoirDrift: choirDriftControl, audioChoirDetune: choirDetuneControl, audioBreakKit: kitControl,
+  audioSynthWave: waveControl, audioBeatDevil: beatControl, audioCricketDistance: distanceControl,
+  audioReturnEchoLoopTone: loopToneControl, audioCricketSeed: seedControl, ...dials } = audioControls
+const colony = {
+  controls: { audioCricketDistance: distanceControl, audioCricketSeed: seedControl },
+  defaults: { audioCricketDistance, audioCricketSeed },
+}
 // Preserve the released 1.16 strip immediately after Monolith. Later
 // processors extend every strip, including this one, at the end of the file.
 function splitAudio<T extends object>(table: T) {
@@ -212,6 +220,7 @@ const storedGroups = [
   ...settingGroups.slice(afterPicture, afterMistfall),
   stereoizer,
   limiterExtension,
+  colony,
   ...settingGroups.slice(afterMistfall),
 ]
 const audioGroups = withStudioEffects(storedGroups, studioDefaults, {
@@ -234,7 +243,7 @@ function orderedGroups<P extends 'controls' | 'defaults', T extends object, U ex
       return { ...group.defaults, octopus: emptyOctopus, explorerFolders: emptyFolders }
     return group[part]
   })
-  return Object.assign({}, ...groups) as (P extends 'controls' ? typeof groupControls : typeof groupDefaults & { octopus: Octopus; explorerFolders: Folders }) & T & typeof pipe & U & (typeof storedVintage)[P] & (typeof stereoizer)[P] & (typeof limiterExtension)[P]
+  return Object.assign({}, ...groups) as (P extends 'controls' ? typeof groupControls : typeof groupDefaults & { octopus: Octopus; explorerFolders: Folders }) & T & typeof pipe & U & (typeof storedVintage)[P] & (typeof stereoizer)[P] & (typeof limiterExtension)[P] & (typeof colony)[P]
 }
 // The Sun columns dial belongs with the light controls in the UI. Its saved
 // position follows all 1.16 settings, including every Leaky Pipe insert.
@@ -561,9 +570,9 @@ export const controls = {
   ...core.space.controls,
   ...core.fov.controls,
   ...core.pour.controls,
-  ...orderedGroups('controls', { resortReplace: replaceControl, audioNightGlass: glassControl }, pipeControls, {
+  ...orderedGroups('controls', { resortReplace: replaceControl, audioChoirDrift: choirDriftControl }, pipeControls, {
     sunColumns: columnsControl,
-    audioNightBank: bankControl,
+    audioChoirDetune: choirDetuneControl,
     audioBreakKit: kitControl,
     audioSynthWave: waveControl,
     ...spaceControls,
@@ -728,9 +737,9 @@ export const defaults: Settings = {
   ...surgeChoices,
   ...surgeShape.defaults,
   ...repeatDefaults,
-  ...orderedGroups('defaults', { resortReplace, audioNightGlass }, pipeDefaults, {
+  ...orderedGroups('defaults', { resortReplace, audioChoirDrift }, pipeDefaults, {
     sunColumns,
-    audioNightBank,
+    audioChoirDetune,
     audioBreakKit,
     audioSynthWave,
     ...spaceDefaults,

@@ -345,26 +345,18 @@ Cinetony’s Canopy rain with Jupiter-8, Electribe ER-1 and Quasimidi Sirius.
 audio/field/breakwater.mp3 • Below the pier
 Tom Kaszuba’s Shore wash with JD-800, Matrix 1000, PSS-795 and Korg Mono/Poly.
 
-audio/night-glass.mp3 • Night glass instrument layers
-Tom Kaszuba’s Shore wash and Cinetony’s Canopy rain with Legowelt’s
-Kawai K4, Korg Mono/Poly, Drumnibus, Yamaha PSS-795, Electribe ER-1,
-Alpha Juno, Yamaha SY35, Juno 106, Jupiter-8, Matrix 1000 and JD-800 sounds.
-The Roland JV-2080 pack is by Legowelt and Elektrovolt.
-
 WF-33 • Brine
 The oscillators use measured harmonic strengths from Legowelt’s Yamaha SY35
 Gardenbird1 and DuckPond3, and Legowelt and Elektrovolt’s Roland JV-2080
 NoordzeeGong 3 and DiepzeePuls 2. The source WAVs are not included.
 https://www.legowelt.org/samples/
 
-Marsh radio • additional instrument and drum samples by Legowelt
+Rivet and field mixes • additional instrument and drum samples by Legowelt
 https://www.legowelt.org/samples/
 The Roland JV-2080 pack is by Legowelt and Elektrovolt.
 
-audio/marsh-radio.mp3 • Marsh radio instrument layers and Rivet drums
-Tom Kaszuba’s Shore wash and Cinetony’s Canopy rain with Drumnibus,
-Electribe ER-1, Yamaha DX200, PSS-795 and SY35, Korg Mono/Poly, Jupiter-8,
-Kawai K4, JV-2080, Quasimidi Sirius, JD-800, Minimoog and Prophet-600.
+audio/rivet-kits.wav • Punch and Mutant drum kits
+Drum samples by Legowelt with Tom Kaszuba’s Shore wash and Cinetony’s Canopy rain.
 audio/field/bog.mp3 • Electric marsh
 RabMusicLab’s Mühlgraben with Korg Mono/Poly, JD-800 and Prophet-600.
 audio/field/ghost-shore.mp3 • Ghost shore

@@ -6,7 +6,7 @@ import type { Settings } from './settings'
 // an instrument, or put its level in the hands of the sidechain.
 type Gate = (s: Settings) => boolean | number
 type Part = readonly [active: Gate, ...strokes: Stroke[]]
-const water: Gate = s => s.audioRoar || s.audioSpray || s.audioField
+const water: Gate = s => s.audioRoar || s.audioSpray || s.audioDrops
 const reverb: Gate = s => s.audioTapeBLevel > -60 && s.audioReturnReverbBypass < 0.5
 const grains: Gate = s => s.audioGrains
 const synth: Gate = s => s.audioSynth || ((s.routes.audioSynth ?? 0) & 16)
@@ -49,7 +49,7 @@ export const players = {
   pluck: [grains, ['audioGrainRise', -32, 0.91], ['audioResonance', 37, 1.12], ['audioGrainQ', 13, 1.28]],
   shower: [s => s.audioGrains && s.audioGrainBurst < 100,
     ['audioDensity', 9, 0.94], ['audioGrainRise', -29, 1.15], ['audioPlayhead', 21, 1.29]],
-  choir: [s => s.audioChoir, ['audioVowel', 34, 0.97], ['audioDrift', -11, 1.32]],
+  choir: [s => s.audioChoir, ['audioVowel', 34, 0.97], ['audioChoirDrift', -11, 1.32]],
   drone: [s => s.audioPad, ['audioDetune', 8, 1.09], ['audioDrift', -14, 1.32]],
   chant: [s => s.audioChant, ['audioChantWidth', 26, 1.2], ['audioChantVibrato', 9, 1.34]],
   vowels: [s => s.audioChant, ['audioChantMouth', 36, 0.9], ['audioChantMotion', 28, 1.23],

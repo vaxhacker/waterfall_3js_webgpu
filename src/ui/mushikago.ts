@@ -25,7 +25,7 @@ const tassel = html`<svg viewBox="0 0 36 56" aria-hidden="true">
   <path fill="#ba5b26" d="M11 23H25V24H11Z"/>
 </svg>`
 
-const stereoTip = 'Each dot marks a cricket before mixer pan. Spread moves them toward the edges. Aviary sets Distance and Seed for songbirds and crickets together.'
+const stereoTip = 'Each dot marks a cricket before mixer pan. Spread moves them toward the edges. Seed moves the crickets and varies their chirps.'
 const time = (seconds: number) => seconds < 1 ? `${Math.round(seconds * 1000)} ms` : `${seconds.toFixed(2)} s`
 type Pull = 'audioCricketCount' | 'audioCricketPulses'
 
@@ -84,7 +84,7 @@ export class MushikagoStudio extends InstrumentPanel {
       return html`<i style=${`left:${x}%; top:${y}%; height:${Math.min(19, 62 / stack.length)}%`}></i>`
     }))
     return html`<div class="preview" data-tip=${stereoTip}>
-      <h3>Stereo field <span>Aviary · Distance ${Math.round(s.audioNatureDistance)}% · Seed ${Math.round(s.audioNatureSeed)}</span></h3>
+      <h3>Stereo field <span>Distance ${Math.round(s.audioCricketDistance)}% · Seed ${Math.round(s.audioCricketSeed)}</span></h3>
       <div class="stage" role="img" aria-description=${stereoTip}
         aria-label=${`${marks.length} cricket positions before mixer pan, spread ${s.audioCricketWidth}%`}>
         L<div class="lineup">${marks}</div>R
@@ -136,17 +136,19 @@ export class MushikagoStudio extends InstrumentPanel {
       </div>
       <div class="banks">
         <section aria-label="Cricket colony">
-          ${guard([s.audioCricketCount, s.audioCricketWidth, s.audioNatureSeed, s.audioNatureDistance], () => this.stereo())}
+          ${guard([s.audioCricketCount, s.audioCricketWidth, s.audioCricketSeed, s.audioCricketDistance], () => this.stereo())}
           <div class="knobs">
             ${this.dial('audioCrickets', 'Level')}
             ${this.dial('audioCricketCount', 'Voices')}
             ${this.dial('audioCricketWidth', 'Spread')}
             ${this.dial('audioCricketSwing', 'Variation')}
+            ${this.dial('audioCricketDistance', 'Distance')}
+            ${this.dial('audioCricketSeed', 'Seed')}
           </div>
         </section>
         <section aria-label="Cricket chirp">
           ${guard([s.audioCricketHz, s.audioCricketSpan, s.audioCricketPulses, s.audioCricketRate,
-            s.audioCricketSwing, s.audioNatureSeed], () => this.chirp())}
+            s.audioCricketSwing, s.audioCricketSeed], () => this.chirp())}
           <div class="knobs">
             ${this.dial('audioCricketHz', 'Wing tone')}
             ${this.dial('audioCricketRate', 'Chirp rate')}

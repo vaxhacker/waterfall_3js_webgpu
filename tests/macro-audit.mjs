@@ -118,7 +118,7 @@ function voiceControls(s) {
   const tape = s.audioSynth && s.audioMixSynthTapeA > -60
   const hammer = s.oreForge && s.tideWheel && s.tideDrive && s.audioHammer
   const parts = [
-    [s.audioRoar || s.audioSpray || s.audioField, 'Swell Cycle'],
+    [s.audioRoar || s.audioSpray || s.audioDrops, 'Swell Cycle'],
     [s.audioTapeBLevel > -60 && s.audioReturnReverbBypass < 0.5, 'Width Damping Diffusion Early'],
     [s.audioDrops, 'Drops'],
     [s.audioSpray && s.audioRoar, 'Roar Spray'],
@@ -129,9 +129,8 @@ function voiceControls(s) {
     [s.audioCrickets, 'CricketRate CricketSpan CricketWidth'],
     [s.audioGrains, 'GrainSize Spread Pitch Reverse Playhead Resonance GrainQ GrainRise'],
     [s.audioGrains && s.audioGrainBurst < 100, 'Density'],
-    [s.audioChoir, 'Vowel'],
-    [s.audioPad, 'Detune'],
-    [s.audioChoir || s.audioPad, 'Drift'],
+    [s.audioChoir, 'Vowel ChoirDrift'],
+    [s.audioPad, 'Detune Drift'],
     [s.audioChant, 'ChantWidth ChantVibrato ChantMouth ChantMotion ChantBreath'],
     [hammer, 'Hammer'],
     [hammer || s.audioBells, 'BellWidth'],

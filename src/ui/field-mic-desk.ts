@@ -156,7 +156,7 @@ class FieldMicDesk extends InstrumentPanel {
   private choose(n: Stand) {
     this.selected = n
     this.routeKey = micKey(n, 'Model')
-    this.cabinet = !pick(this.settings, n)
+    this.cabinet = !pick(this.own, n)
   }
 
   private fit(n: Stand, model: number) {
@@ -245,10 +245,15 @@ class FieldMicDesk extends InstrumentPanel {
   private strip(n: Stand) {
     const s = this.settings, id = pick(s, n)
     const muted = s[micKey(n, 'Mute')] >= .5, solo = Math.round(s.audioFieldRigListen) === n
-    const name = capsules[id]?.name ?? ''
-    return html`<div class="strip" ?data-selected=${this.selected === n} ?data-muted=${!!id && muted && !solo} ?data-solo=${!!id && solo}>
-      <button type="button" class="pick" aria-label=${id ? `Select mic ${n}, ${name}${solo ? ', solo' : muted ? ', muted' : ''}` : `Add mic ${n}`}
-        aria-pressed=${this.selected === n} @click=${() => this.choose(n)}>
+    // As in the inspector, edits target the saved stand even during modulation.
+    const saved = pick(this.own, n)
+    const selected = this.selected === n
+    const remove = selected && !!saved
+    const action = remove ? 'Remove' : 'Select'
+    const label = saved ? `${action} mic ${n}, ${capsules[saved]?.name}${solo ? ', solo' : muted ? ', muted' : ''}` : `Add mic ${n}`
+    return html`<div class="strip" ?data-selected=${selected} ?data-muted=${!!id && muted && !solo} ?data-solo=${!!id && solo}>
+      <button type="button" class="pick" aria-label=${label} data-tip=${label}
+        aria-pressed=${selected} @click=${() => remove ? this.fit(n, 0) : this.choose(n)}>
         <strong>0${n}</strong>${id ? html`<svg viewBox="0 0 44 84" aria-hidden="true">${micDrawing(id)}</svg>` : html`<span>+</span>`}
       </button>
       <div class="meter" aria-hidden="true"><i data-meter=${n}></i></div>
@@ -286,7 +291,6 @@ class FieldMicDesk extends InstrumentPanel {
           .page=${this.page} .cabinet=${this.cabinet} .routeKey=${this.routeKey}
           @toggle-cabinet=${(e: CustomEvent<boolean>) => { this.cabinet = e.detail }}
           @stand-page=${(e: CustomEvent<'Position' | 'Channel'>) => { this.page = e.detail }}
-          @remove-mic=${(e: CustomEvent<Stand>) => this.fit(e.detail, 0)}
           @tune=${this.apply}></field-stand-controls>
       </div>
       <section class="strips" aria-label="Microphone stands">${stands.map(n => this.strip(n))}</section>

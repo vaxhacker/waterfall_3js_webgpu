@@ -19,7 +19,7 @@ import { waterfallPresets } from '../sim/environmental-design'
 import { fireRecipes } from '../sim/fire'
 import { floodRecipes } from '../sim/flood-memory'
 import { forecastAt, forecastPatterns, stormOffset } from '../sim/forecast-cycle'
-import { grainStudies } from '../sim/grain-studies'
+import { grainKeys, grainStudies } from '../sim/grain-studies'
 import { hallPrograms, tubePrograms } from '../sim/hall-programs'
 import { hydraulicPrograms } from '../sim/headworks-design'
 import { compressorRecipes } from '../sim/input-compressor'
@@ -42,7 +42,7 @@ import { printLooks } from '../sim/print-curve'
 import { rainmakerPresets } from '../sim/rainmaker-design'
 import { regionalWeather } from '../sim/regional-weather'
 import { resortPrograms } from '../sim/resort-programs'
-import { beatPresets } from '../sim/rhythm'
+import { agateKeys, beatPresets } from '../sim/rhythm'
 import { sankyokuPresets } from '../sim/sankyoku-design'
 import { saverPrograms } from '../sim/saver-programs'
 import { scripturePresets } from '../sim/scripture-design'
@@ -141,6 +141,12 @@ function materialPrograms(kind: MaterialKind, programs: typeof galliumPrograms |
   }))
 }
 
+// A session can supply a sound for one app. Keep the rest of the arrangement
+// out of the patch used for both recall and matching the current preset.
+function instrumentPatch(keys: readonly string[], arrangement: Partial<Settings>): Partial<Settings> {
+  return Object.fromEntries(Object.entries(arrangement).filter(([key]) => keys.includes(key)))
+}
+
 /** App-owned setting recipes only. Whole scenes and actions like saving a
  * custom program never belong in the list of things a click can recall. */
 export const appBanks = {
@@ -203,7 +209,7 @@ export const appBanks = {
     level: s => s.audioCalls || (Math.round(s.birds) && s.flight && s.audioMacaw && s.audioMacawChance)
       ? undefined : 'audioBirdsong',
   },
-  drone: { recipes: droneTones, level: s => s.audioChoir ? undefined : 'audioPad' },
+  drone: { recipes: droneTones, level: 'audioPad' },
   grip: { recipes: moves, base: shotBase },
   input: { recipes: compressorRecipes, base: { chainCompress: true } },
   gallium: { recipes: materialPrograms('gallium', galliumPrograms) },
@@ -235,7 +241,9 @@ export const appBanks = {
   bash: { recipes: bashPrograms },
   sensor: { recipes: waterfallPresets },
   drums: { recipes: drumLooks, base: drumDials.defaults, level: 'audioBeat', preserve: ['audioBreakKit'] },
-  agate: { recipes: beatPresets },
+  agate: { recipes: Object.entries(beatPresets).map(([name, patch]) => ({
+    name, patch: instrumentPatch(agateKeys, patch),
+  })) },
   tekher: { recipes: tekherPresets, level: 'audioTekher' },
   synth: {
     recipes: Object.entries(synthPresets).map(([name, patch]) => ({
@@ -255,7 +263,9 @@ export const appBanks = {
   crickets: { recipes: mushikagoPresets, level: 'audioCrickets' },
   scripture: { recipes: scripturePresets, level: 'audioScripture' },
   mixer: { recipes: soundPrograms },
-  grains: { recipes: grainStudies },
+  grains: { recipes: grainStudies.map(({ name, description, patch }) => ({
+    name, description, patch: instrumentPatch(grainKeys, patch),
+  })) },
   metal: { recipes: metalTones, level: 'audioNoise' },
   spirit: { recipes: spiritPresets, level: 'audioSpirit' },
 } satisfies Partial<Record<AppId, Bank>>

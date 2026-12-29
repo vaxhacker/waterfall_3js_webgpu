@@ -24,9 +24,6 @@ controls.addEventListener('stand-page', (e) => {
   controls.page = e.detail
 })
 controls.addEventListener('toggle-cabinet', () => model.focus())
-controls.addEventListener('remove-mic', () => {
-  $('hint').textContent = 'This one-mic example keeps the stand. Choose a different capsule in the list.'
-})
 map.scene = {}
 map.selected = 1
 map.impulse = false

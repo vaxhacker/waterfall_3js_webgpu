@@ -34,9 +34,9 @@ const logo = html`<svg viewBox="0 0 60 43" fill="none" stroke="currentColor" str
   <path d="M3 32L20 10L32 25L39 17L56 38H4M14 32L20 24L26 32H40L35 26M8 42H52"/>
   <circle cx="31" cy="8" r="6"/><circle cx="39" cy="8" r="6"/>
 </svg>`
-const gesture = 'Drag suns apart to detune, up for slower swells. Tap the sky or slide one ruler. Left and right arrows change Detune, up and down change Drift. Shift steps by ten. Escape cancels a drag. Solid suns follow modulation. Dashed rings mark your settings. Both controls also shape Choir.'
+const gesture = 'Drag suns apart to detune, up for slower swells. Tap the sky or slide one ruler. Left and right arrows change Detune, up and down change Drift. Shift steps by ten. Escape cancels a drag. Solid suns follow modulation. Dashed rings mark your settings.'
 const meterTip = 'Measured Drone peaks after inserts, pan and Dry gain. The glow in the sky follows these peaks. Sends and Master processing are excluded.'
-const programTip = 'Changes Detune and Drift for Drone and Choir. Keeps levels you set, root pitch, routes and sends.'
+const programTip = 'Changes Detune and Drift for Strata. Keeps levels you set, root pitch, routes and sends.'
 const swellTip = 'Twenty seconds of the six Drone volume envelopes, each starting at the same phase. The times give the fastest and slowest full cycles.'
 
 // These are targets from sound-studio, not analyser data or a running clock.
@@ -224,8 +224,8 @@ export class DroneStudio extends InstrumentPanel {
     const position = (v: Pair) => `--spread:${spread(v) * 50}%;--height:${elevation(v) * 100}%`
     const help = `Detune ${base.audioDetune} cents. Drift period ${base.audioDrift} seconds. ${gesture}`
     return html`<section class="display">
-      <div class="gesture"><b>Drone + Choir</b><span>↔ Drag apart to detune</span><span>↑ Lift for slower swells</span></div>
-      <div class="sky" tabindex="0" role="group" aria-label="Drone and Choir twin suns"
+      <div class="gesture"><b>Strata</b><span>↔ Drag apart to detune</span><span>↑ Lift for slower swells</span></div>
+      <div class="sky" tabindex="0" role="group" aria-label="Strata twin suns"
         data-tip=${gesture} aria-description=${help} aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown Home End"
         @pointerdown=${this.start} @pointermove=${this.move} @pointerup=${this.end}
         @pointercancel=${this.end} @lostpointercapture=${this.end} @keydown=${inputDispatcher.focused(this.key)} @blur=${this.cancel}>
@@ -238,8 +238,8 @@ export class DroneStudio extends InstrumentPanel {
           <div class="orbit origin" ?hidden=${same(base, s)} style=${position(base)}>
             <i class="sun low"></i><i class="sun high"></i>
           </div>
-          <div class="times" data-tip="Slide up or down to change only Drift for Drone and Choir."><span>${maxDrift} s</span><span>${minDrift} s</span></div>
-          <div class="scale" data-tip="Slide toward the centre for unison. This ruler changes only Detune for Drone and Choir."><span>${maxSpread} ct</span><span>Unison</span><span>${maxSpread} ct</span></div>
+          <div class="times" data-tip="Slide up or down to change only Drift for Strata."><span>${maxDrift} s</span><span>${minDrift} s</span></div>
+          <div class="scale" data-tip="Slide toward the centre for unison. This ruler changes only Detune for Strata."><span>${maxSpread} ct</span><span>Unison</span><span>${maxSpread} ct</span></div>
         </div>
       </div>
       ${tuning(s.audioRoot, s.audioDetune)}
@@ -266,13 +266,13 @@ export class DroneStudio extends InstrumentPanel {
         ${this.indexed('audioPadEnter', 'Enter')}
       </section>
       ${this.sky()}
-      <section class="shared" aria-label="Shared with Choir">
-        <preset-picker .scene=${this.scene} instant compact subject="Drone + Choir" .bank=${appBanks.drone} .settings=${this.written} hint=${programTip}></preset-picker>
+      <section class="shared" aria-label="Strata tuning">
+        <preset-picker .scene=${this.scene} instant compact subject="Strata" .bank=${appBanks.drone} .settings=${this.written} hint=${programTip}></preset-picker>
         <div class="controls">
           ${this.dial('audioDetune', 'Detune')}
           ${this.dial('audioDrift', 'Drift period')}
         </div>
-        <p>Drift shapes Choir phrasing. Detune affects new Choir notes.</p>
+        <p>Drift sets the swell period. Detune spreads the six pitches.</p>
         ${guard([s.audioDrift], () => envelopes(s.audioDrift))}
       </section>
     </section>`

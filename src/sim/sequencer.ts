@@ -1,4 +1,3 @@
-import type { NightGlass } from './night-glass'
 import { moodPitch } from './mood-design'
 import { twinBass } from './twin-bass'
 import { bassWaveIndex, twinWave, bassWaves, setBassWave } from './bass-waves'
@@ -582,7 +581,7 @@ export class SceneClock {
   }
 }
 
-export function createSequencer(nodes: ReturnType<typeof audioNodes>, sink: AudioNode, edge?: EdgeReader, glass?: NightGlass) {
+export function createSequencer(nodes: ReturnType<typeof audioNodes>, sink: AudioNode, edge?: EdgeReader) {
   const { ctx, gain, filter, pan, set } = nodes
   const master = gain(0),
     keys = gain(0)
@@ -630,7 +629,6 @@ export function createSequencer(nodes: ReturnType<typeof audioNodes>, sink: Audi
     for (const [i, step] of voices.entries()) {
       const hz = Math.min(ctx.sampleRate * 0.26, moodPitch(s, s.audioRoot * 2 ** ((step + s.audioSynthTune) / 12)))
       const stereo = high ? (Math.sin(hit[0] * 3.64 + i * 2.49 + 0.72) * s.audioSynthWidth) / 100 : 0
-      if (Math.round(s.audioSynthPattern) === 5) glass?.play('harp', amp, time, hz / 261.5, 1.35, stereo, duration)
       const { wave, base, place, depth } = pitchPath(!!s.audioSynthFM, end).path
       place.disconnect()
       place.pan.value = stereo

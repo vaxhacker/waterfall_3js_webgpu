@@ -144,14 +144,12 @@ if (verified) {
   const marker = '<script defer src="app.js"></script>'
   const audio = Object.fromEntries(
     await Promise.all(
-      ['water', 'church', 'hall', 'reactor', 'forest'].map(async (name) => {
+      ['water', 'church', 'hall', 'reactor', 'forest', 'rivet-kits'].map(async (name) => {
         const file = 'audio/' + name + '.wav'
         return [file, 'data:audio/wav;base64,' + (await readFile('public/' + file)).toString('base64')]
       }),
     ),
   )
-  for (const file of ['audio/night-glass.mp3', 'audio/marsh-radio.mp3'])
-    audio[file] = 'data:audio/mpeg;base64,' + (await readFile('public/' + file)).toString('base64')
   // Store each recording separately. The hosted page has no recording
   // preloads, and offline playback unwraps only a requested recording.
   async function recordings(folder, catalog) {

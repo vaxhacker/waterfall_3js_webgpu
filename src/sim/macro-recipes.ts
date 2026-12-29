@@ -342,8 +342,7 @@ function partIsHeard(s: Settings) {
     if (part === 'hall') return mixerBuses.some(({id, sources}) =>
       sources.some(key => s[key] > 0 && (key !== 'audioBeat' || drums) && (key !== 'audioEuclid' || rings)) &&
       busAudible(s, id, solo) && send(id, 'TapeB'))
-    if (part === 'surge') return Boolean(((s.audioRoar || s.audioSpray || s.audioDrops) && audible('Falls')) ||
-      (s.audioField && audible('Field')))
+    if (part === 'surge') return Boolean((s.audioRoar || s.audioSpray || s.audioDrops) && audible('Falls'))
     if (part === 'focus' && !s.audioResonance) return false
     if ((part === 'breaks' || part === 'snare') && !drums) return false
     if (part === 'rings' && !rings) return false

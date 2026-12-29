@@ -81,7 +81,7 @@ On a phone, press **Choose reading** to see the keys above the live meter.
 
 ## When to connect Water
 
-**Water pickup** has two built-in sound controls. **Mix volume** lets weak flow or distance turn down the mix. **Water tone** changes the brightness of the falls and recording. Both work with Input disconnected. The amount on each of these controls sets how strongly it responds.
+**Water pickup** has two built-in sound controls. **Mix volume** lets weak flow or distance turn down the mix. **Water tone** changes the brightness of Falls. Both work with Input disconnected. The amount on each of these controls sets how strongly it responds.
 
 Use **Signals** to map Crest, Impact or Spray individually, even with a microphone connected. To send the whole pickup through the shared input instead, open **Water pickup** or **Contacts** and press **Connect Water**. If another source is active, the button names the source it will replace. Switching releases that source and redirects its input mappings. Reconnecting a device or tab can require permission again.
 

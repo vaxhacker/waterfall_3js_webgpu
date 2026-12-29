@@ -53,7 +53,6 @@ const names: Partial<Record<Port, readonly string[]>> = {
   rackVoice: rackVoices.map(([name]) => name),
   rackWire: rackWires.map(([name]) => name),
   audioSongType: [...songNames, ...birdRecordings.map(({ name }) => name)],
-  audioNightBank: ['Original', 'Marsh radio'],
   audioFieldRigListen: ['Mix', ...stands.map(n => 'Mic ' + n)],
   audioFieldRigSpace: micSpaces,
   audioFieldTake: fieldRecordings.map(({ name }) => name),

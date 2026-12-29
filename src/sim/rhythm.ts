@@ -110,6 +110,7 @@ export const rhythmControls = {
   audioPanMotion: ['Pan motion', 0, 100, 1, '%'],
   audioRhythmDecay: ['Percussion decay', 0.25, 2, 0.05, '×'],
 } as const
+export const agateKeys = Object.keys(rhythmControls).filter(key => !Object.hasOwn(drumDials.controls, key))
 export const rhythmAdvice: Record<keyof Rhythm, string> = {
   ...advice,
   ...drumDials.advice,
@@ -149,8 +150,7 @@ export function euclideanHit(
   return (local * pulses) % steps < pulses
 }
 
-// Beat programs have always recalled tempo, swing and the original kit.
-// Keep that scope intact when a player has drawn a velocity contour in Drums.
+// Sessions and tours use the full arrangement. Agate takes only its rings.
 const beatDefaults = Object.fromEntries(
   Object.entries(rhythmDefaults).filter(([key]) => !drumVelocityKeys.includes(key as DrumVelocity)),
 ) as Omit<Rhythm, DrumVelocity>

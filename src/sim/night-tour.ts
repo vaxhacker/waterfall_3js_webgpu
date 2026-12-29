@@ -10,7 +10,7 @@ function stop(scene: string, take: Take, model: number, rail: number, across: nu
   return {
     scene, mode: 'Soft morph', hold: 21.6, out: 1.2, in: 1.2, feather: 92, warp: 10, swirl: 0,
     patch: {
-      intro: 0, tempo: 100, audioTempo: 100, audioNightGlass: 82,
+      intro: 0, tempo: 100, audioTempo: 100,
       audioField: 52, audioFieldTake: tape[take], audioFieldIn: 0, audioFieldOut: 100,
       audioFieldAttack: 0, audioFieldRelease: 0, audioFieldRigEnable: 1,
       audioFieldRigMix: 72, audioFieldRigSpace: sceneIR, audioFieldRigWet: 31,
@@ -35,7 +35,7 @@ export const nightTour = {
     }),
     stop('The Bell in the Leaf', 'cistern', 4, 2, 61, {
       audioField: 47, audioFieldRigWet: 18, audioSynthPattern: 5, audioGrains: 21, audioPitch: -5,
-      audioPlayhead: 49, audioPad: 14, audioRoot: 196, audioNightGlass: 100,
+      audioPlayhead: 49, audioPad: 14, audioRoot: 196,
     }),
     // The hammer is still clocked by the visible machine, never the sequencer.
     stop('The Drowned Forge', 'spillway', 1, 1, 36, {

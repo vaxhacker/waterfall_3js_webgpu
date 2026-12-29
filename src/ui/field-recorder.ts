@@ -18,7 +18,6 @@ const recordings = fieldRecordings.map(({ file, name, channels }, index): FaceCh
   id: String(index), label: name, sample: recordingTrace(file),
   group: channels === 4 ? 'Quad' : 'Stereo',
 }))
-const water = 'Tidal swell and Wave period on the Falls strip also shape the level and brightness of this loop.'
 
 /** Playback of the scene's water recording. No input devices or transport. */
 export class FieldRecorder extends InstrumentPanel {
@@ -40,7 +39,7 @@ export class FieldRecorder extends InstrumentPanel {
 
   openSetting(key: string) {
     this.desk = /^audioField(Mic|Rig)/.test(key)
-    if (key === 'audioNightBank' || key === 'audioNightGlass') {
+    if (/^audioField(In|Out|Attack|Release)$/.test(key)) {
       void this.updateComplete.then(() => {
         const details = this.renderRoot.querySelector('details')
         if (details) details.open = true
@@ -107,20 +106,14 @@ export class FieldRecorder extends InstrumentPanel {
         .running=${this.running} .readField=${this.readField} .pins=${this.pins}></field-mic-desk>
       <footer>
         <details>
-          <summary data-tip="Set loop points and fades or blend Night glass into the instruments. Double-click a dial to restore its default.">
-            Loop &amp; fades · Night glass
-            <span class="swell" data-tip=${water}>${s.audioSwell ? `Swell ${s.audioSwell}% · ${s.audioCycle.toFixed(1)} s` : 'Swell off'}</span>
+          <summary data-tip="Set the start, end and fades for this recording. Double-click a dial to restore its default.">
+            Loop &amp; fades
           </summary>
-          <div class="glass-bank">
-            ${this.indexed('audioNightBank', 'Night glass bank')}
-            <span>Legowelt · ${s.audioNightBank >= .5 ? 'Frog plucks, mutant drums and robot grains' : 'Metal bells, harp and ice grains'}</span>
-          </div>
           <div class="trim" @tune=${this.limit}>
             ${this.dial('audioFieldIn', 'Loop in')}
             ${this.dial('audioFieldOut', 'Loop out')}
             ${this.dial('audioFieldAttack', 'Fade in')}
             ${this.dial('audioFieldRelease', 'Fade out')}
-            ${this.dial('audioNightGlass', 'Night glass')}
           </div>
         </details>
       </footer>

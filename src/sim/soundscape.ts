@@ -1,4 +1,3 @@
-import type { NightGlass } from './night-glass'
 import { chordOf, chordPitch, type Mood, moodOf, writtenRoot } from './mood-design'
 import { noteOutputs, playableAt } from './note-output'
 import type { AudioDesign } from './audio-design'
@@ -90,7 +89,6 @@ export function createSoundscape(
   nodes: ReturnType<typeof audioNodes>,
   inputs: { Birds: AudioNode; Choir: AudioNode; Drums: AudioNode },
   wind: AudioNode,
-  glass?: NightGlass,
 ) {
   const { ctx, set, filter, gain, oscillator, pan } = nodes
   const choir = gain(0)
@@ -216,7 +214,6 @@ export function createSoundscape(
     o.detune.linearRampToValueAtTime(cents - 5, time + length)
     const envelope = gain(0)
     envelope.gain.setValueCurveAtTime(arc, time, length)
-    glass?.play('vowel', envelope, time, chordPitch(s, s.audioRoot * interval) / 131.66, 1.2, 0, length)
     o.connect(envelope).connect(position).connect(throat)
     o.start(time)
     o.stop(time + length)
@@ -282,7 +279,7 @@ export function createSoundscape(
       mood = moodOf(s)
       for (const { ratio, interval } of singing) set(ratio.gain, tuned(s, interval), 0.12)
     }
-    set(motion.frequency, 1.4 / s.audioDrift)
+    set(motion.frequency, 1.4 / s.audioChoirDrift)
     if (vowel !== s.audioVowel) {
       vowel = s.audioVowel
       formants(vowel).forEach((frequency, i) => {
@@ -296,8 +293,8 @@ export function createSoundscape(
   function schedule(s: AudioDesign, now: number, horizon: number) {
     if (s.audioChoir && nextVoice < horizon) {
       const start = Math.max(now, nextVoice)
-      const length = Math.max(4, Math.min(18, s.audioDrift * 0.32))
-      sing(s, start, length, s.audioDetune)
+      const length = Math.max(4, Math.min(18, s.audioChoirDrift * 0.32))
+      sing(s, start, length, s.audioChoirDetune)
       nextVoice = start + length * (0.28 + 0.08 * Math.random())
     }
     if (s.audioCalls && nextCall < horizon) {

@@ -37,11 +37,10 @@ for (const track of [...channelIds, 'Master'] as const) {
 }
 for (const { bus, keys } of Object.values<InstrumentSpec>(instruments)) {
   if (!bus) continue
-  // Rivet owns the older Beat, Pulse and Break names. Strata owns Pad
-  // and PadEnter, while Choir also displays its Drift and Detune.
-  const prefix = bus === 'Drone' ? 'audioPad' : `audio${bus}`
+  // These instruments also own keys which predate their bus names.
+  const ownsAll = bus === 'Drums' || bus === 'Drone' || bus === 'Choir' || bus === 'Falls' || bus === 'Birds' || bus === 'Crickets'
   for (const key of keys)
-    if (bus === 'Drums' || key.startsWith(prefix)) local.set(key, bus)
+    if (ownsAll || key.startsWith(`audio${bus}`)) local.set(key, bus)
 }
 const trackFor = (key: string) => local.get(key) ?? insertOwners.get(key)?.id ?? mixerOwners.get(key)
 

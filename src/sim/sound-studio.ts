@@ -1,5 +1,5 @@
 import { isOutputStage } from './master-output'
-import { glassTape, nightGlass } from './night-glass'
+import { rivetTape, rivetKits } from './rivet-kits'
 import { landedShare } from './boil-away'
 import { noteOutputs } from './note-output'
 import { atDrive, levelDrop } from './output-levels'
@@ -131,7 +131,7 @@ export function soundLibrary(ctx: BaseAudioContext) {
     return result
   }
   const rooms = new Map<number, Promise<AudioBuffer>>()
-  return { read, birds, onRefill: refillClock(ctx), glass: glassTape(ctx, read), gorge, noise, start, get recording() { return recording() }, fields, rooms, backwards, voices: voiceBuilders(),
+  return { read, birds, onRefill: refillClock(ctx), rivet: rivetTape(ctx, read), gorge, noise, start, get recording() { return recording() }, fields, rooms, backwards, voices: voiceBuilders(),
     close() { birds.clear(); fields.close(); pending.abort() } }
 }
 
@@ -247,7 +247,7 @@ export function createStudio(
     if (stopRefill !== undefined) master.updateMaster(design, order, hold ? { hold } : stagger)
   }
 
-  // Both water strips share one tide, including its phase and brightness.
+  // The tide belongs to Falls. The recorder has its own envelope and mic rack.
   const wave = oscillator(0.12)
   const swell = gain(0)
   const brightness = gain(0)
@@ -262,13 +262,12 @@ export function createStudio(
     return { inlet, foam }
   }
   const falls = waterStrip(inputs.Falls)
-  const recording = waterStrip(inputs.Field)
   const water = falls.inlet
   const noise = library.noise
-  const glass = nightGlass(nodes, library.glass)
-  const percussion = createPercussion(nodes, noise, inputs.Rings, glass)
+  const kits = rivetKits(nodes, library.rivet)
+  const percussion = createPercussion(nodes, noise, inputs.Rings)
   const infinity = createInfinity(nodes, inputs.Infinity, timeline)
-  const sequencer = createSequencer(nodes, inputs.Synth, edge, glass)
+  const sequencer = createSequencer(nodes, inputs.Synth, edge)
   let chant: ReturnType<typeof createChant> | undefined
   let lastChant = 0
   let carrierPair: ReturnType<typeof createCarrier> | undefined
@@ -289,7 +288,7 @@ export function createStudio(
   const cascade = whitewater(nodes, deep, wind, water)
   const field = gain(0)
   const { substitute } = cascade
-  substitute.connect(field).connect(recording.inlet)
+  substitute.connect(field).connect(inputs.Field)
   const waterPlayer = createFieldPlayer(nodes, library.fields, field, substitute)
   let sample = noise
   const ready = library.recording.then((clip) => {
@@ -354,7 +353,7 @@ export function createStudio(
 
   const drums = gain(0)
   const bells = gain(0)
-  const grains = createGrains(nodes, falls.foam, inputs.Grains, () => (design.audioGrainLive < 100 ? glass.grain() : undefined) ?? sample, library)
+  const grains = createGrains(nodes, falls.foam, inputs.Grains, () => sample, library)
   drums.connect(inputs.Drums)
   bells.connect(inputs.Bells)
   const strikeOutput = noteOutputs(nodes)
@@ -381,7 +380,6 @@ export function createStudio(
     strike(water, ctx.currentTime + 0.004 + delay, start, end, duration, level))
   const hammer = forgeBell((first, last, seconds, level, position) =>
     strike(inputs.Bells, ctx.currentTime + 0.004, first, last, seconds, level, position),
-    (level, position) => glass.play('hammer', inputs.Bells, ctx.currentTime + .004, 1, level * .86, position),
   )
   function hit(time: number, snare: boolean, level: number) {
     const src = ctx.createBufferSource()
@@ -419,20 +417,16 @@ export function createStudio(
       playBreak(s, step, (voice, fraction, level) => {
         const due = time + fraction * tick
         if (due < clock) return
-        const dry = level * glass.drum(voice, drums, due, s.audioBreakRate, s.audioBreakDecay, level, step % 4 ? .35 : -.35)
-        if (!dry) return
-        if (voice === 0) strike(drums, due, 157 * s.audioBreakRate, 44 * s.audioBreakRate, .25 * s.audioBreakDecay, .83 * dry)
-        else hit(due, voice === 1, (voice === 1 ? .85 : .416) * dry)
+        if (!level || kits.play(voice, drums, due, s.audioBreakRate, s.audioBreakDecay, level, step % 4 ? .35 : -.35)) return
+        if (voice === 0) strike(drums, due, 157 * s.audioBreakRate, 44 * s.audioBreakRate, .25 * s.audioBreakDecay, .83 * level)
+        else hit(due, voice === 1, (voice === 1 ? .85 : .416) * level)
       })
     })
   }
   function pulse(step: number, time: number, tick: number, swing: number) {
     const s = pulseDesign(step, swing)
     const j = step % 16
-    if (!j) {
-      padEntry.downbeat(time)
-      if (s.audioPad) glass.play('fog', pad, time, chordPitch(s, s.audioRoot) / 65.65, 1.7, step % 32 ? .38 : -.38)
-    }
+    if (!j) padEntry.downbeat(time)
     instruments.pulse(s, step, time, tick)
     if (s.audioEuclid) parts.run('Rings', () => percussion.pulse(s, step, time))
     if (s.audioSynth) parts.run('Synth', () => sequencer.pulse(s, step, time, tick))
@@ -443,7 +437,6 @@ export function createStudio(
       const ratio = [2, 3, 4.5, 5, 4, 6, 3][Math.floor(step / 13) % 7]!
       const f = chordPitch(s, s.audioRoot * ratio)
       const x = ((Math.random() * 2 - 1) * s.audioBellWidth) / 100
-      glass.play('bell', bells, time, f / 261.03, .64, x)
       strike(bells, time, f, f, 2.6, 0.37, x)
       strike(bells, time, f * 2.71, f * 2.71, 0.54, 0.1, x)
     })
@@ -547,8 +540,7 @@ export function createStudio(
     const mix = sharedLevel?.()
     const s = atDrive(harmony(scene, currentBar), mix)
     design = s
-    glass.select(s.audioNightBank, s.audioBeat ? s.audioBreakKit : 0)
-    glass.update(s.audioNightGlass)
+    kits.update(s.audioBeat ? s.audioBreakKit : 0)
     if (stopRefill === undefined && ctx.currentTime >= silentFrom) nodes.begin()
     room = area
     mixer.update(s.audioBeatDevil ? beatMix(s, timeline.at(ctx.currentTime), beats) : s, timing, area)
@@ -576,7 +568,7 @@ export function createStudio(
     }
     parts.run('Chant', () => chant?.update(s))
     if (s.audioChoir || s.audioCalls || s.audioPulse || s.audioMacaw)
-      soundscape ??= parts.build('Choir and birds', () => createSoundscape(nodes, inputs, wind, glass))
+      soundscape ??= parts.build('Choir and birds', () => createSoundscape(nodes, inputs, wind))
     parts.run('Choir and birds', () => soundscape?.update(s, sceneTime))
     if (s.audioCrickets || s.audioBirdsong) wildlife ??= parts.build('Wildlife', () => wildlifeVoices(nodes, inputs, library.birds))
     parts.run('Wildlife', () => wildlife?.update(s))
@@ -605,17 +597,15 @@ export function createStudio(
     set(swell.gain, s.audioSwell * 0.005)
     const color = waterTone(s)
     const cutoff = 7200 * (1 - color) + color * (2100 + 7000 * intensity)
-    for (const strip of [falls, recording]) {
-      set(strip.inlet.gain, 1 - s.audioSwell * 0.005)
-      set(strip.foam.frequency, cutoff)
-    }
+    set(falls.inlet.gain, 1 - s.audioSwell * 0.005)
+    set(falls.foam.frequency, cutoff)
     set(brightness.gain, cutoff * s.audioSwell * 0.006)
     // Falls that boil away in mid-air land softly or not at all. Music keeps its level.
     const landing = Math.sqrt(landedShare(s))
     parts.run('Falls', () => cascade.update(s, intensity, landing))
     parts.run('Drops', () => plunk(s, stopRefill === undefined))
     parts.run('Field', () => waterPlayer.update(s, area))
-    set(field.gain, s.audioField * 0.01 * landing)
+    set(field.gain, s.audioField * 0.01)
     parts.run('Grains', () => grains.update(s))
     parts.run('Drone', () => {
       padBank.update(s, s.audioPad)
@@ -661,7 +651,7 @@ export function createStudio(
     return mixer.readTap(stage === 'Source' ? sum : master.tap(stage, mixer.releaseTap))
   }
   return {
-    get ready() { return Promise.all([ready, wildlife?.ready, glass.ready, waterPlayer.ready, tape.ready, grains.ready, tone.ready, mixer.ready, master.ready, instruments.ready, tail.ready, headroom.ready]).then(() => undefined) },
+    get ready() { return Promise.all([ready, wildlife?.ready, kits.ready, waterPlayer.ready, tape.ready, grains.ready, tone.ready, mixer.ready, master.ready, instruments.ready, tail.ready, headroom.ready]).then(() => undefined) },
     get timing(){return mixer.timing},
     get masterSeconds() { return master.seconds },
     get area() { return room },

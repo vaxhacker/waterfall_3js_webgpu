@@ -612,7 +612,7 @@ test('The Sun columns dial follows all 1.16 settings without renumbering the lig
     assert.match(keys[count - 1], /LeakyPipe/)
     assert.equal(keys[count], 'rockScan')
     assert.ok(keys.indexOf('sunColumns') > count)
-    assert.equal(keys[keys.indexOf('sunColumns') + 1], 'audioNightBank')
+    assert.equal(keys[keys.indexOf('sunColumns') + 1], 'audioChoirDetune')
     for (const key of keys.slice(count)) assert.deepEqual(laterDefaults[key], defaults[key], key)
   }
 })

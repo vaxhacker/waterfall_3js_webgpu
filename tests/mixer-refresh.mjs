@@ -423,14 +423,14 @@ async function checkRackOwnership(app) {
 }
 
 // The five new strips used to route through Field, Drone and Drums.
-// Level changes must reach exactly one face. Choir shares Strata's tuning.
+// Level changes and local tuning edits must reach only their own instrument.
 async function checkIndependentSources(app) {
   const changes = await app.evaluate(async el => {
     const hosts = document.createElement('div')
     hosts.style.display = 'none'
     const strips = ['Field', 'Drone', 'Drums', 'Apollo', 'Scripture', 'Brin', 'City', 'Infinity', 'Choir']
     const level = track => track === 'Drone' ? 'audioPad' : track === 'Drums' ? 'audioBeat' : `audio${track}`
-    const data = { ...el.lab.settings, audioDrift: 28, audioDetune: 6 }
+    const data = { ...el.lab.settings, audioDrift: 28, audioDetune: 6, audioChoirDrift: 28, audioChoirDetune: 6, audioSwell: 0 }
     for (const track of strips) data[level(track)] = 12
     const studios = strips.map(track => {
       const studio = document.createElement('sound-studio')
@@ -462,19 +462,22 @@ async function checkIndependentSources(app) {
         if (!editor.isConnected || editor.settings[key] !== 52) throw Error(`Stale source on ${track}`)
         changed.push([...edits])
       }
-      const tuning = { ...studios[0].settings, audioDrift: 49, audioDetune: 19 }
-      for (const studio of studios) studio.settings = tuning
-      await new Promise(requestAnimationFrame)
-      const choir = editors.at(-1).shadowRoot.querySelector('.shared').textContent
-      return { changed, choir }
+      for (const patch of [{ audioDrift: 49, audioDetune: 19 }, { audioChoirDrift: 55, audioChoirDetune: 14 }, { audioSwell: 100 }]) {
+        edits.length = 0
+        const settings = { ...studios[0].settings, ...patch }
+        for (const studio of studios) studio.settings = settings
+        await new Promise(requestAnimationFrame)
+        changed.push([...edits])
+      }
+      return changed
     } finally {
       hosts.remove()
     }
   })
-  assert.deepEqual(changes.changed, [
+  assert.deepEqual(changes, [
     ['Field'], ['Drone'], ['Drums'], ['Apollo'], ['Scripture'], ['Brin'], ['City'], ['Infinity'], ['Choir'],
+    ['Drone'], ['Choir'], [],
   ])
-  assert.match(changes.choir, /Drift 49 s · Detune 19 ct/)
 }
 
 // Open the second meter later, as when scrolling the strip bank. The

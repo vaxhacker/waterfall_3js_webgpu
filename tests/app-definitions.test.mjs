@@ -69,6 +69,21 @@ const m = await import(
   'data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64')
 )
 
+test('each sound instrument owns its controls independently of every other strip', () => {
+  const owners = new Map()
+  for (const { bus, keys } of m.definedApps) {
+    if (!bus) continue
+    for (const key of keys) {
+      assert.ok(!owners.has(key), `${key} belongs to both ${owners.get(key)} and ${bus}`)
+      owners.set(key, bus)
+    }
+  }
+  for (const [key, bus] of Object.entries({
+    audioSwell: 'Falls', audioFieldIn: 'Field', audioDrift: 'Drone', audioChoirDrift: 'Choir',
+    audioNatureSeed: 'Birds', audioCricketSeed: 'Crickets', audioBreakKit: 'Drums',
+  })) assert.equal(owners.get(key), bus, key)
+})
+
 test('a new app is in the catalog, the menu, search and the notes', () => {
   assert.ok(m.isInstrument('trial') && m.instrumentIds.includes('trial'))
   assert.equal(m.appDirectory.trial.title, 'TRIAL')

@@ -79,7 +79,6 @@ async function renderWater(page, host) {
     }
     console.log('Field level 0 / 50 / 100% RMS', off.rms, half.rms, full.rms)
     await (await import('./field-loop-render.mjs')).checkFieldLoops(page, host, source)
-    await (await import('./night-glass.mjs')).checkNightGlass(page, source)
     return { playing: half.meters, muted: muted.meters }
   } finally { await page.unroute(water, file) }
 }
@@ -140,7 +139,7 @@ async function checkOpening(page) {
   const opened = await page.evaluate(async () => {
     const { defaults } = window.model
     const cases = []
-    for (const [rig, take, key] of [[0, 0], [1, 0], [0, 5], [1, 0, 'audioFieldIn'], [1, 0, 'audioNightBank'], [0, 0, 'audioFieldMic3Aim']]) {
+    for (const [rig, take, key] of [[0, 0], [1, 0], [0, 5], [1, 0, 'audioFieldIn'], [1, 0, 'audioFieldRelease'], [0, 0, 'audioFieldMic3Aim']]) {
       const el = document.createElement('field-recorder')
       el.pins = []
       el.settings = { ...defaults, audioFieldRigEnable: rig, audioFieldTake: take }
@@ -152,7 +151,7 @@ async function checkOpening(page) {
       try {
         await el.updateComplete
         const tab = () => el.shadowRoot.querySelector('nav [aria-pressed=true]').textContent
-        if (key === 'audioNightBank' && !el.shadowRoot.querySelector('details').open) throw Error('Hidden bank selector')
+        if (key === 'audioFieldRelease' && !el.shadowRoot.querySelector('details').open) throw Error('Hidden loop controls')
         const first = tab()
         el.shadowRoot.querySelector('nav [aria-pressed=false]').click()
         el.settings = { ...el.settings, audioFieldRigEnable: 1 - rig }
@@ -369,10 +368,8 @@ export async function checkFieldRecorder(page) {
     }
     const open = host.locator('details > summary')
     await open.click()
-    await host.getByRole('combobox', { name: 'Night glass bank' }).selectOption('1')
-    assert.equal(await host.evaluate(el => el.settings.audioNightBank), 1)
-    await host.getByRole('slider', {name:'Night glass',exact:true}).press('ArrowUp')
-    assert.equal(await host.evaluate(el => el.settings.audioNightGlass), 1)
+    assert.equal(await host.locator('details flow-slider').count(), 4)
+    assert.equal(await host.locator('details select').count(), 0)
     await host.getByRole('slider', {name:'Loop in',exact:true}).press('ArrowRight')
     await host.getByRole('slider', {name:'Fade out',exact:true}).press('ArrowUp')
     assert.deepEqual(await params(), [11,90,25,16])
@@ -544,8 +541,10 @@ export async function checkFieldRecorder(page) {
     await takes.selectOption({ label: 'Flowing water' })
     assert.equal(await pickup.getByRole('img').count(), 2)
     const mic = desk.locator('.strip').first()
-    await desk.getByRole('button', { name: 'Remove mic 1' }).click()
-    assert.equal(await desk.getByRole('button', { name: 'Remove mic 1' }).isDisabled(), true)
+    assert.equal(await desk.locator('field-stand-controls').getByRole('button', { name: /Remove/ }).count(), 0)
+    await mic.getByRole('button', { name: /^Remove mic 1,/ }).click()
+    assert.deepEqual(await host.evaluate(({ settings: s }) => [s.audioFieldMic1Model, s.audioFieldRigEnable]), [0, 0])
+    assert.equal(await mic.getByRole('button', { name: 'Add mic 1' }).count(), 1)
     assert.equal(await desk.locator('.strips input').count(), 0)
     assert.equal(await desk.getByLabel('Recording space', { exact: true }).locator('option').count(), 5)
     assert.equal(await desk.getByLabel('Mic arrangement', { exact: true }).locator('option:enabled').count(), 7)
@@ -557,7 +556,7 @@ export async function checkFieldRecorder(page) {
     assert.equal(await host.evaluate(el => el.settings.audioFieldMic1Model), 13)
     await desk.getByRole('button', { name: /Choose mic 1 · Parabolic dish/ }).click()
     await desk.locator('.locker').getByRole('button', { name: /Long shotgun/ }).click()
-    assert.equal(await desk.getByRole('button', { name: 'Remove mic 1' }).isEnabled(), true)
+    assert.equal(await mic.getByRole('button', { name: /^Remove mic 1, Long shotgun/ }).count(), 1)
     await desk.getByRole('button', { name: 'Channel', exact: true }).click()
     await desk.getByRole('button', { name: 'Mute mic 1' }).click()
     assert.equal(await host.evaluate(el => el.settings.audioFieldMic1Mute), 1)
@@ -602,6 +601,18 @@ export async function checkFieldRecorder(page) {
     assert.equal(await setup.inputValue(), '')
     assert.equal(await desk.getByRole('button', { name: 'Position' }).getAttribute('aria-pressed'), 'true')
     await takes.selectOption({ label: 'Garden at dawn' })
+    await setup.selectOption({ label: 'Warsaw garden' })
+    const countBeforeSelect = await host.evaluate(el => el.writes.length)
+    const second = desk.locator('.strip').nth(1)
+    await second.getByRole('button', { name: /^Select mic 2,/ }).click()
+    assert.equal(await host.evaluate(el => el.writes.length), countBeforeSelect)
+    await desk.getByRole('button', { name: 'Channel', exact: true }).click()
+    await desk.getByRole('button', { name: 'Solo mic 2' }).click()
+    await second.getByRole('button', { name: /^Remove mic 2,/ }).press('Enter')
+    assert.deepEqual(await host.evaluate(el => el.writes.at(-1)), { audioFieldMic2Model: 0, audioFieldRigListen: 0 })
+    assert.equal(await host.evaluate(el => el.settings.audioFieldRigEnable), 1)
+    await second.getByRole('button', { name: 'Add mic 2' }).click()
+    await desk.locator('.locker').waitFor()
     await setup.selectOption({ label: 'Warsaw garden' })
     assert.equal(await setup.inputValue(), 'Warsaw garden')
     await desk.locator('.take').getByText('Stereo', { exact: true }).waitFor()

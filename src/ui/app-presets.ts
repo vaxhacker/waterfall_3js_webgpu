@@ -50,8 +50,7 @@ const captureKeys: Partial<Record<AppId, readonly string[]>> = {
   color: [...gradeKeys, ...Object.keys(colorDefaults)],
 }
 
-/** Never infer ownership from a factory patch. Some factory programs also
- * start another instrument or set a shared tempo. */
+/** The app's controls define what it can save, including custom edits. */
 function ownedKeys(app: AppId) {
   const spec = appDirectory[app]
   const keys = captureKeys[app] ?? ('keys' in spec ? spec.keys : [])

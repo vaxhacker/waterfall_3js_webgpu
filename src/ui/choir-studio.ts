@@ -18,7 +18,7 @@ const vowels = ['oo', 'ah', 'ee']
 const vowelName = (value: number) => vowels[value / 50] ?? (value < 50 ? 'oo to ah' : 'ah to ee')
 const gesture = 'Drag across the singers to blend oo, ah and ee. Arrows move one step. Escape cancels a drag. Double-click to reset.'
 const meterHelp = 'Choir peaks after inserts, pan and Dry gain. The light in the glass follows the left and right channels. Sends are separate.'
-const toneHelp = 'Three filter centers follow the live vowel. Drift on Drone sweeps the filters around these frequencies and sets how long each singer sustains a note.'
+const toneHelp = 'Three filter centers follow the live vowel. Choir drift sweeps the filters around these frequencies and sets how long each singer sustains a note.'
 const [vowelLabel, min, max, step, unit] = controls.audioVowel
 const levelLabel = controls.audioChoir[0]
 const emblem = html`<svg viewBox="0 0 44 44" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6">
@@ -208,9 +208,9 @@ export class ChoirStudio extends InstrumentPanel {
         ${guard([s.audioVowel], () => resonances(s.audioVowel))}
       </aside>
       <footer>
-        <div class="shared" data-tip="Master tunes the whole mix. Drift and Detune on Drone shape the pace and pitch spread of new voices.">
-          <span>Master root <b>${Math.round(this.tunedHz(s.audioRoot))} Hz</b></span>
-          <span>Drone <b>Drift ${Math.round(s.audioDrift)} s · Detune ${Math.round(s.audioDetune)} ct</b></span>
+        <div class="voices">
+          ${this.dial('audioChoirDrift', 'Choir drift')}
+          ${this.dial('audioChoirDetune', 'Choir detune')}
         </div>
         <div class="meter" data-tip=${meterHelp}>Dry peaks
           <stereo-meter graduated bus="Choir" label="Choir dry" .reader=${meter}></stereo-meter>

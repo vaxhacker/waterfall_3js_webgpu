@@ -56,7 +56,7 @@ export class BreakEditor extends InstrumentPanel {
         ${this.indexed('audioBreakPattern', 'Pattern')}
         <div class="sounds">
           ${this.indexed('audioBreakKit', 'Drum sound')}
-          <span>${['Follows Night glass in Field recorder', 'Punchtron kick · sampled snare · tight hats', 'Laser kick · alien snare · scratched hats'][Math.round(s.audioBreakKit)]}</span>
+          <span>${['Synthesized kick, snare and hats', 'Punchtron kick · sampled snare · tight hats', 'Laser kick · alien snare · scratched hats'][Math.round(s.audioBreakKit)]}</span>
         </div>
       </header>
       <break-roll .settings=${s} .clock=${this.running ? this.beatClock : undefined}
