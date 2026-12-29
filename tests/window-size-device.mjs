@@ -42,17 +42,47 @@ export async function checkWindowSize(page, { app: id, heading, element }, holds
     const usual = await size()
     // The view can detach before the browser delivers capture loss.
     // Reusing that same grip must not resume the interrupted resize.
+    await grip.evaluate(el => el.addEventListener('pointerdown', e => { el.testPointer = e.pointerId }))
     const corner = await grip.boundingBox()
     await page.mouse.move(corner.x + 8, corner.y + 8)
     await page.mouse.down()
     await grip.evaluate(el => {
       const { parentNode, nextSibling } = el
+      el.dispatchEvent(new PointerEvent('pointermove', { pointerId: el.testPointer, clientX: 120, clientY: 120 }))
       el.remove()
       parentNode.insertBefore(el, nextSibling)
     })
     await page.mouse.move(corner.x + 5, corner.y + 5)
     await page.mouse.up()
     assert.deepEqual(await size(), usual, 'a reattached grip waits for a new press')
+    // Many samples in one turn need a single layout. Release before the
+    // next paint must save the final size, without a late second resize.
+    await page.mouse.move(corner.x + 8, corner.y + 8)
+    await page.mouse.down()
+    const burst = await grip.evaluate(async el => {
+      const { left, top } = el.getBoundingClientRect()
+      const events = []
+      const log = event => events.push(event.type)
+      el.addEventListener('size-window', log)
+      el.addEventListener('size-window-end', log)
+      const send = (type, i) => el.dispatchEvent(new PointerEvent(type, {
+        pointerId: el.testPointer, clientX: left + 8 - i, clientY: top + 8 - i,
+      }))
+      for (let i = 1; i <= 24; i++) send('pointermove', i)
+      send('pointerup', 24)
+      const onRelease = events.slice()
+      await new Promise(requestAnimationFrame)
+      el.removeEventListener('size-window', log)
+      el.removeEventListener('size-window-end', log)
+      return { onRelease, events }
+    })
+    await page.mouse.up()
+    assert.deepEqual(burst.onRelease, ['size-window', 'size-window-end'])
+    assert.deepEqual(burst.events, burst.onRelease)
+    const final = usual.map(side => side - 24)
+    assert.deepEqual(await size(), final)
+    assert.deepEqual(await page.evaluate(([key, id]) => JSON.parse(localStorage.getItem(key))[id], [key, id]), final)
+    await grip.press('Home')
     await drag(-40, -60, true)
     assert.deepEqual(await size(), [usual[0] - 40, usual[1] - 60], 'the mouse still owns the resize')
     await drag(120, 50)
