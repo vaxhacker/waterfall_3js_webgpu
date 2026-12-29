@@ -8,7 +8,7 @@ const { outputFiles } = await build({
     contents: [
       'blkhole-design', 'blkhole-processor', 'insert-design', 'effect-chains', 'rack-edit', 'settings', 'config',
       'modulation', 'crossfader', 'camera', 'dynamics', 'share',
-    ].map(name => `export * from './src/sim/${name}'`).join('\n'),
+    ].map(name => `export * from './src/sim/${name}'`).join('\n') + "\nexport { amplitudeDb, powerDb } from './src/audio/decibels'",
   },
   bundle: true, minify: true, format: 'esm', platform: 'node', target: 'es2022', write: false,
 })
@@ -196,6 +196,34 @@ function peakTime(pcm) {
   return (bins.indexOf(Math.max(...bins)) + .5) / 50
 }
 
+// The reference uses a vector norm over both channels. A mono fold would
+// cancel opposite polarities, and a total energy reading would favor the longer window.
+function referenceDb({ l, r, sampleRate }, startMs, endMs) {
+  const start = sampleRate * startMs / 1000, end = sampleRate * endMs / 1000
+  const norm = Math.hypot(...l.subarray(start, end), ...r.subarray(start, end))
+  return m.amplitudeDb(norm / Math.sqrt(2 * (end - start)))
+}
+
+test('BLKH0LE compares stereo mean power across unequal impulse windows in dBFS', () => {
+  for (const sampleRate of [44100, 48000, 96000]) {
+    const l = new Float32Array(sampleRate / 5).fill(1)
+    const r = l.slice()
+    const pcm = { l, r, sampleRate }
+    for (const [start, end, left, right, db] of [
+      [0, 20, 1 / 32, -1 / 32, -30.10299956639812],
+      [80, 140, 1 / 4, -1 / 4, -12.041199826559248],
+      [140, 180, 0, .5, -9.030899869919436],
+    ]) {
+      l.fill(left, sampleRate * start / 1000, sampleRate * end / 1000)
+      r.fill(right, sampleRate * start / 1000, sampleRate * end / 1000)
+      const measured = windowStats(pcm, start / 1000, end / 1000)
+      for (const actual of [measured.db, m.powerDb(measured.rms ** 2), referenceDb(pcm, start, end)]) {
+        assert.ok(Math.abs(actual - db) < 1e-9, `${sampleRate} Hz, ${start}–${end} ms, got ${actual} dBFS, expected ${db}`)
+      }
+    }
+  }
+})
+
 test('BLKH0LE grows into a dense stereo wash without a dry spike at any supported music rate', () => {
   for (const sampleRate of [44100, 48000, 96000]) {
     const pcm = impulse({}, sampleRate)
@@ -203,7 +231,11 @@ test('BLKH0LE grows into a dense stereo wash without a dry spike at any supporte
     const early = windowStats(pcm, 0, .02)
     const body = windowStats(pcm, .08, .14)
     const tail = windowStats(pcm, .3, 2)
-    assert.ok(body.db - early.db > 15)
+    const rise = body.db - early.db
+    const reference = referenceDb(pcm, 80, 140) - referenceDb(pcm, 0, 20)
+    const levels = `${sampleRate} Hz, early ${early.db} dBFS, body ${body.db} dBFS, rise ${rise} dB, reference ${reference} dB`
+    assert.ok(Number.isFinite(rise) && Math.abs(rise - reference) < 1e-9, levels)
+    assert.ok(rise > 15, levels)
     assert.ok(peakTime(pcm) > .07 && peakTime(pcm) < .2)
     assert.ok(windowStats(pcm, .04, .06).density > .87)
     assert.ok(Math.abs(tail.correlation) < .2)
