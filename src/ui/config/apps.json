@@ -1210,14 +1210,14 @@
     "lore": "It came with a tape of a wedding, a county fair and one very long waterfall."
   },
   "router": {
-    "words": "video router switcher bus patch tape routing mixer lever send return program preview matrix T-bar cut dissolve memory",
+    "words": "video router switcher bus patch tape routing mixer lever send return program preview matrix T-bar cut fade dissolve memory on air record",
     "glyph": "M4 3v18M12 3v18M20 3v18M1 7h6v4H1zM9 13h6v4H9zM17 5h6v4h-6z",
     "tags": [
       "video",
       "mixer",
       "routing"
     ],
-    "use": "Cue a shot, cut or dissolve to air, patch six stages and recall eight setups.",
+    "use": "Preview your scene at six stages, then cut or fade to put one on air.",
     "lore": "The amber lamps came from the station that televised the first drop."
   },
   "videorack": {

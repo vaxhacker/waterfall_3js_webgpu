@@ -81,17 +81,17 @@ export const shake = defineDials({
   rigRoll: [25, 'Roll shake', 0, 200, 1, '%', 'Scale shake around the lens axis.'],
 })
 export const router = defineDials({
-  routerSource: [0, 'Tape source', 0, 5, 1, '', 'Choose Rack, Bash, Camera, Dub, Filter or FX. Returns read earlier frames.'],
-  routerBypass: [0, 'Bus bypass', 0, 1, 1, '', 'Bypass Bash, Rack, Dub, Filter and Video effects together.'],
+  routerSource: [0, 'Tape source', 0, 5, 1, '', 'Choose Analog, Glitch, Camera, Delay, Filter or Final FX. Returns read earlier frames.'],
+  routerBypass: [0, 'Bus bypass', 0, 1, 1, '', 'Bypass Glitch, Analog, Delay, Filter and Final FX together.'],
   routerMute: [0, 'Dub bypass', 0, 1, 1, '', 'Disconnect the tape return without changing the delay mix.'],
   routerFxMute: [0, 'Effects bypass', 0, 1, 1, '', 'Disconnect the final mixer effects, keeping their settings.'],
 })
 export const switcher = defineDials({
-  routerProgram: [5, 'Program source', 0, 5, 1, '', 'Send Camera, Bash, Rack, Dub, Filter or FX to the main screen.'],
-  routerPreview: [0, 'Preview source', 0, 5, 1, '', 'Cue a source on the left CRT without changing Program.'],
+  routerProgram: [5, 'Program source', 0, 5, 1, '', 'Put Camera, Glitch, Analog, Delay, Filter or Final FX on air.'],
+  routerPreview: [0, 'Preview source', 0, 5, 1, '', 'Choose the left picture. During a fade, changing Preview changes the live mix.'],
   routerLever: [0, 'Dissolve', 0, 100, 1, '%', 'Mix the queued picture into the current program.'],
   routerEffects: [4, 'FX source', 0, 5, 1, '', 'Feed any stage to the final effects. FX itself returns the last frame.'],
-  routerRecord: [6, 'Recorder source', 0, 6, 1, '', 'Tap one of the six stages for video recording and replay. Six follows Program.'],
+  routerRecord: [6, 'Recorder source', 0, 6, 1, '', 'Tap one of the six stages for video recording and replay. Six follows On air.'],
   routerRecall: [0, 'Video memory', 0, 8, 1, '', 'Call up a stored setup with PX24, LFO or Sens0R. Zero and empty positions use the panel.'],
 })
 export const pictureGroups = [

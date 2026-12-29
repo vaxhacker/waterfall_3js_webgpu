@@ -135,7 +135,7 @@ export class VideoBus {
     return this.plates.get(5)!
   }
   get preview() {
-    return this.source(this.route.preview)
+    return this.route.preview === 5 ? this.output : this.plates.get(this.route.preview)
   }
   get recorder() {
     return this.route.record < 6 ? this.source(this.route.record) : undefined
@@ -165,7 +165,7 @@ export class VideoBus {
     }
     const a = this.source(this.route.program)
     this.device.queue.writeBuffer(this.mix, 0, new Float32Array([this.route.mix]))
-    this.draw(cmd, target, a, this.route.mix ? this.preview : a, ends)
+    this.draw(cmd, target, a, this.route.mix ? this.source(this.route.preview) : a, ends)
   }
   release() {
     for (const image of this.plates.values()) image.destroy()

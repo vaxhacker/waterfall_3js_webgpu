@@ -54,7 +54,7 @@ class VideoDub extends PicturePanel {
       <div class="displays">
         ${this.monitor()}
         <div class="heads">
-          <output>${s.dubMix ? s.dubFreeze >= 0.5 ? 'HOLD' : 'REC' : 'DRY'} · ${s.dubReverse >= 0.5 ? 'REV' : 'FWD'} · ${s.dubSync >= 0.5 ? Math.round(s.tempo) + ' BPM' : 'FREE'}</output>
+          <output>${s.dubMix ? s.dubFreeze >= 0.5 ? 'HOLD' : 'REC' : 'DRY'} · ${s.dubReverse >= 0.5 ? 'REV' : 'FWD'} · ${s.dubSync >= 0.5 ? Math.round(s.audioTempo) + ' BPM' : 'FREE'}</output>
           ${[s.dubA,s.dubB,s.dubC].map((gain,i) => html`<div class="tap">
             <span>0${i+1}</span><i style=${'--level:' + gain + '%'}></i>
             <span>${Math.min(4, gap*(i+1)).toFixed(2)} s</span></div>`)}

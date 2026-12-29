@@ -3775,6 +3775,40 @@ test('manual ticks survive skipped frames, respect the draw budget and never lea
   assert.equal(steps.at(-1), 0)
 })
 
+test('both router viewfinders use a compact surface and refresh immediately after reopening', t => {
+  let now = 0
+  t.mock.method(performance, 'now', () => now)
+  for (const preview of [true,false]) {
+    const monitor = new VideoMonitor({ dataset: preview ? {} : { programBus: '' } }, 'wide', preview)
+    const frames = []
+    monitor.display.draw = (_device, _image, w, h) => frames.push([w,h])
+    for (const time of [0,16,42,50]) {
+      now = time
+      monitor.paint({}, {}, false)
+    }
+    assert.deepEqual(frames, [[384,216],[384,216]])
+    monitor.close()
+    assert.ok(monitor.paint({}, {}, false))
+  }
+})
+
+test('a suspended router viewfinder can recover on return or device replacement', () => {
+  const monitor = new VideoMonitor({}, 'wide', true)
+  const first = {}, replacement = {}
+  let attempts = 0
+  monitor.display.draw = () => {
+    if (++attempts < 3) throw Error('Canvas unavailable')
+  }
+  monitor.paint(first, {}, true)
+  monitor.paint(first, {}, true)
+  assert.equal(attempts,1)
+  monitor.close(true)
+  monitor.paint(first, {}, true)
+  assert.equal(attempts,2)
+  assert.ok(monitor.paint(replacement, {}, true))
+  monitor.close()
+})
+
 test('a tour viewfinder preserves portrait, square and wide frames without a second letterbox', () => {
   const output = []
   const monitor = new VideoMonitor({}, 'source')

@@ -18,6 +18,7 @@ export class PicturePasses {
   private readonly delay: GPUBuffer
   private readonly previous = new VideoMemory()
   private send: GPUTexture | undefined
+  private preview: GPUTexture | undefined
   private tape: { clock: VideoTape; texture: GPUTexture; w: number; h: number } | undefined
 
   constructor(private readonly device: GPUDevice) {
@@ -88,20 +89,23 @@ export class PicturePasses {
     cmd.copyTextureToTexture({ texture: scratch }, { texture: src }, [width, height])
   }
 
-  pickup(cmd: GPUCommandEncoder, src: GPUTexture, raw: boolean) {
+  // Monitoring a different stage must never replace the delay's input.
+  pickup(cmd: GPUCommandEncoder, src: GPUTexture, raw: boolean, target: 'send' | 'preview' = 'send') {
     const scale = Math.min(1, Math.sqrt(57600 / (src.width * src.height)))
     const w = Math.max(1, Math.floor(src.width * scale)),
       h = Math.max(1, Math.floor(src.height * scale))
-    if (this.send?.width !== w || this.send.height !== h) {
-      this.send?.destroy()
-      this.send = this.device.createTexture({
-        label: 'Router send',
+    let image = this[target]
+    if (image?.width !== w || image.height !== h) {
+      image?.destroy()
+      image = this[target] = this.device.createTexture({
+        label: 'Router ' + target,
         format,
         size: [w, h],
         usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
       })
     }
-    this.draw(cmd, raw ? 'camera' : 'pickup', src, this.send.createView())
+    this.draw(cmd, raw ? 'camera' : 'pickup', src, image.createView())
+    return image
   }
 
   echo(cmd: GPUCommandEncoder, src: GPUTexture, out: GPUTexture, s: Settings, time: number) {
@@ -146,8 +150,12 @@ export class PicturePasses {
     }
   }
 
-  release(keepMotion = false, keepTape = false) {
+  release(keepMotion = false, keepTape = false, keepPreview = false) {
     if (!keepMotion) this.previous.destroy()
+    if (!keepPreview) {
+      this.preview?.destroy()
+      this.preview = undefined
+    }
     if (!keepTape) {
       this.tape?.texture.destroy()
       this.tape = undefined

@@ -28,9 +28,8 @@ function filters(s: Settings) {
   return { digital, analog, filtered, drawing, effects: videoEffectsActive(s) }
 }
 
-function usesBus(route: VideoRoute, echo: boolean, preview: boolean, recorder: boolean) {
+function usesBus(route: VideoRoute, echo: boolean, recorder: boolean) {
   return (
-    preview ||
     route.program !== 5 ||
     route.mix > 0 ||
     route.fx !== 4 ||
@@ -42,7 +41,7 @@ function usesBus(route: VideoRoute, echo: boolean, preview: boolean, recorder: b
 export function warmPost(p: ScenePipelines, s: Settings, morph: boolean) {
   const { digital, analog, filtered, drawing, effects } = filters(s)
   // An active router grades the picture into a floating-point plate.
-  const switching = usesBus(videoRoute(s), !!s.dubMix, false, false)
+  const switching = usesBus(videoRoute(s), !!s.dubMix, false)
   const passedOn = morph || effects || switching
   if (digital) p.warm('dataBus')
   if (analog) p.warm('rack')
@@ -69,7 +68,7 @@ export function postPlan(
   const recording = !film && !inspecting && !source
   const echo = recording && !!s.dubMix
   const route = videoRoute(s)
-  const switching = recording && usesBus(route, echo, previewMonitor, recordingMonitor)
+  const switching = recording && usesBus(route, echo, recordingMonitor)
   return {
     ...filters(s),
     echo,
@@ -120,14 +119,16 @@ export class PostProcessing {
   private picturePasses?: PicturePasses
   private bus?: VideoBus
   private activeBus: VideoBus | undefined
+  private cue: GPUTexture | undefined
   get previewTexture() {
-    return this.activeBus?.preview
+    return this.activeBus?.preview ?? this.cue
   }
   get recordingTexture() {
     return this.activeBus?.recorder
   }
 
   private releasePicture() {
+    this.cue = undefined
     this.picturePasses?.release()
     this.bus?.release()
     this.activeBus = undefined
@@ -158,6 +159,7 @@ export class PostProcessing {
   }
 
   destroy() {
+    this.cue = undefined
     this.picturePasses?.destroy()
     this.bus?.destroy()
     this.activeBus = undefined
@@ -181,13 +183,14 @@ export class PostProcessing {
     const { film, source, recording, digital, analog } = plan
     if (plan.switching) this.bus ??= new VideoBus(device)
     this.activeBus = plan.switching ? this.bus : undefined
+    this.cue = undefined
     if (this.activeBus)
       this.activeBus.prepare(
         plan.route,
         width,
         height,
         signalTime,
-        plan.previewMonitor,
+        false, // A monitor alone never needs a full-size tap.
         plan.recordingMonitor,
         plan.echo,
         plan.effects,
@@ -280,16 +283,15 @@ export class PostProcessing {
       const output = next(p.dataBus, packetReady ? this.packets.texture : undefined)
       if (plan.recording) this.packets.capture(cmd, output, sim.time)
     }
-    const bus = this.activeBus
     const picture = () => (fromColor ? rt.color : rt.opaque)
-    bus?.tap(cmd, 1, picture())
+    this.tap(cmd, plan, 1, picture())
     if (plan.echo && Math.round(s.routerSource) === 1) this.picturePasses!.pickup(cmd, picture(), false)
     if (plan.analog) {
       const output = next(p.rack, returnReady ? this.returnLoop.texture : undefined)
       if (plan.recording) this.returnLoop.capture(cmd, output, sim.time)
     }
     if (riftActive(s)) next(p.rescan, undefined, 2 * (scanSegments + 1), Math.round(s.rackLines))
-    bus?.tap(cmd, 2, picture())
+    this.tap(cmd, plan, 2, picture())
     let writeReturn: ((feed: GPUTexture) => void) | undefined
     if (plan.echo) {
       writeReturn = this.picturePasses!.echo(
@@ -301,9 +303,19 @@ export class PostProcessing {
       )
       fromColor = !fromColor
     }
-    bus?.tap(cmd, 3, picture())
+    this.tap(cmd, plan, 3, picture())
     draw(finished, finished.format === FLOAT ? p.displayHDR : p.display, source())
     return writeReturn
+  }
+
+  // Read each stage before the next pass reuses its surface. Reuse a full
+  // plate when a transition, recording or feedback already needs one.
+  private tap(cmd: GPUCommandEncoder, plan: Plan, stage: number, picture: GPUTexture) {
+    this.activeBus?.tap(cmd, stage, picture)
+    if (plan.recording && plan.previewMonitor && plan.route.preview === stage && !this.activeBus?.preview) {
+      this.picturePasses ??= new PicturePasses(this.context.device)
+      this.cue = this.picturePasses.pickup(cmd, picture, stage === 0, 'preview')
+    }
   }
 
   encode(cmd: GPUCommandEncoder, output: GPUTexture, s: Settings, frame: PostFrame) {
@@ -320,7 +332,7 @@ export class PostProcessing {
     const { echo } = plan
     const blur = plan.recording && !!(s.lensMotion || s.lensDrag || s.lensTwirl || s.lensRush)
     if (blur || echo) this.picturePasses ??= new PicturePasses(device)
-    if (plan.recording) this.picturePasses?.release(blur, echo)
+    if (plan.recording) this.picturePasses?.release(blur, echo, plan.previewMonitor && plan.route.preview < 4)
     if (blur) this.picturePasses!.blur(cmd, rt.color, rt.opaque, s, sim.signalTime)
 
     const draw: Draw = (target, pipeline, inputs, vertices = 3, instances = 1) => {
@@ -370,7 +382,10 @@ export class PostProcessing {
       : target.format === FLOAT
         ? p.extended
         : p.output
-    bus?.tap(cmd, 0, rt.color)
+    // With no inserts, Bash through Filter share the graded picture.
+    // FX and the final picture use the monitor's normal output fallback.
+    if (plan.recording && plan.previewMonitor && !bus && plan.route.preview < 5) this.cue = fxInput
+    this.tap(cmd, plan, 0, rt.color)
     if (echo && Math.round(s.routerSource) === 2) this.picturePasses!.pickup(cmd, rt.color, true)
     draw(target, grade, bindings.finish)
     const writeReturn = filtered ? this.filter(cmd, s, frame, draw, finished) : undefined
