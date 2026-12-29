@@ -50,8 +50,8 @@ class VideoRouter extends InstrumentPanel {
   }
 
   private key(name: string, lit: boolean, action: () => void, hint: string, field?: string, tone = 'amber') {
-    return html`<button type="button" class=${tone} data-setting=${field ?? nothing} aria-pressed=${lit}
-      aria-label=${name} aria-description=${hint} title=${hint} @click=${action}><i></i>${name}</button>`
+    return html`<button type="button" class="key ${tone}" data-setting=${field ?? nothing} aria-pressed=${lit}
+      aria-label=${name} aria-description=${hint} title=${hint} @click=${action}><span class="cap"><i></i>${name}</span></button>`
   }
 
   private channel(strip: Strip, index: number, base: Settings, s: Settings) {
@@ -154,11 +154,11 @@ class VideoRouter extends InstrumentPanel {
     const key = program ? 'routerProgram' : 'routerPreview'
     const name = program ? 'Put on air' : 'Preview'
     return html`<div class="source-row" aria-label=${name} role="group">
-      ${pictures.map((source, i) => html`<button type="button" class=${program ? 'red' : 'mint'}
+      ${pictures.map((source, i) => html`<button type="button" class="key ${program ? 'red' : 'mint'}"
         ?disabled=${program && s.routerBypass >= .5}
         aria-label=${name+' '+source} aria-pressed=${Math.round(s[key])===i}
         aria-description=${program ? 'Switch immediately to '+source : hints[i]}
-        @click=${() => this.routeTo(key, i)}><i></i>${source}</button>`)}
+        @click=${() => this.routeTo(key, i)}><span class="cap"><i></i>${source}</span></button>`)}
     </div>`
   }
 
@@ -179,12 +179,20 @@ class VideoRouter extends InstrumentPanel {
       ${this.busRow(s,false)}
       <div class="cue" ?data-bypass=${dry}>${cue}</div>
       <div class="commands">
-        <button type="button" class="take" ?disabled=${dry || same}
-          @click=${() => this.cut(s)}>Cut now<small>Swap instantly</small></button>
-        <button type="button" class="fade" aria-pressed=${!!this.animation} ?disabled=${dry || same}
+        <button type="button" class="key take" ?disabled=${dry || same}
+          @click=${() => this.cut(s)}>
+          <span class="cap">
+            <svg aria-hidden="true" viewBox="0 0 26 20"><path fill="none" stroke="currentColor" stroke-width="2.5" d="M1 17h12V3h12"/></svg>
+            Cut now<small>Swap instantly</small>
+          </span>
+        </button>
+        <button type="button" class="key fade" aria-pressed=${!!this.animation} ?disabled=${dry || same}
           @click=${() => this.auto(s)}>
-          ${this.animation ? 'Pause fade' : paused ? 'Resume fade' : 'Fade'}
-          <small>${mix ? Math.round(100-mix)+'% left' : '2 beats'} · ${Math.round(s.audioTempo)} BPM</small>
+          <span class="cap">
+            <svg aria-hidden="true" viewBox="0 0 26 20"><path fill="none" stroke="currentColor" stroke-width="2.5" d="M1 17h4L21 3h4M1 3h4l16 14h4"/></svg>
+            ${this.animation ? 'Pause fade' : paused ? 'Resume fade' : 'Fade'}
+            <small>${mix ? Math.round(100-mix)+'% left' : '2 beats'} · ${Math.round(s.audioTempo)} BPM</small>
+          </span>
         </button>
       </div>
       <div class="lever">

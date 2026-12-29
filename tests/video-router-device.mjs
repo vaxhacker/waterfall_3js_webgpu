@@ -221,7 +221,7 @@ export async function checkPictureDevices(page, capture) {
           assert.ok(await read('penY1') > 3)
         }
       }
-      const widths = tag === 'video-router' ? [704,700,561,560,506,430,390,374,359,320,304,280] : [700,554,390,320,280]
+      const widths = tag === 'video-router' ? [704,700,561,560,506,430,411,410,390,374,359,320,304,280] : [700,554,390,320,280]
       for (const w of widths) {
         await width(w)
         if (capture && (w===700 || w===320)) await capture(el,tag,w)
@@ -248,6 +248,14 @@ export async function checkPictureDevices(page, capture) {
             .evaluateAll(keys => keys.filter(k => k.offsetHeight < 44 || k.offsetWidth < 44 || k.scrollWidth > k.clientWidth + 1)
               .map(k => [k.ariaLabel,k.offsetWidth,k.offsetHeight,k.scrollWidth]))
           assert.deepEqual(small,[], 'Router key size at '+w)
+          const glass = await el.locator('.crt canvas').evaluateAll(nodes => nodes.map(n => {
+            const {width,height} = n.getBoundingClientRect()
+            return [width,height]
+          }))
+          assert.equal(glass.length,2)
+          // Grid tracks can divide a fractional CSS pixel between the two screens.
+          assert.ok(glass[0].every((size,i)=>Math.abs(size-glass[1][i])<1), `Matching monitor sizes at ${w}`)
+          assert.ok(glass.every(([width,height])=> width>=100 && Math.abs(width-height*16/9)<1), `Usable 16:9 pictures at ${w}`)
         }
         if (tag === 'video-router') await el.evaluate(face=>{
           for(const drawer of face.shadowRoot.querySelectorAll('details'))drawer.open=false
