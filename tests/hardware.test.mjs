@@ -20,7 +20,17 @@ const m = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[
 
 test('hardware selections are integral and unique on strips and both returns, and travel with scenes', async () => {
   const keys = Object.keys(m.controls).filter(m.hardwareField)
-  assert.equal(keys.length, 33 * 15)
+  const tracks = [...m.channelIds, 'Master']
+  assert.ok(tracks.includes('NoiseMachine'))
+  const fields = [
+    'ConverterMachine', 'ConverterPitch', 'ConverterReplay', 'WarmMachine', 'WarmBleed', 'WarmNoise', 'WarmHP',
+    'GlueMachine', 'GlueColor', 'EchoMachine', 'EchoPitch', 'EchoFlutter', 'TapeMachine', 'TapeDigital', 'VentMachine',
+  ].map(name => 'audio' + name).sort()
+  assert.equal(keys.length, tracks.length * fields.length)
+  for (const id of tracks) {
+    const local = keys.filter(key => m.insertOwners.get(key)?.id === id)
+    assert.deepEqual(local.map(key => m.insertOwners.get(key).key).sort(), fields, id)
+  }
   const locations = readFileSync('src/ui/setting-locations.ts', 'utf8')
   const s = m.preset(0)
   for (const key of keys) {
