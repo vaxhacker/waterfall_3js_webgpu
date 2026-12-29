@@ -16,7 +16,8 @@ const result = await build({
     contents: `
    import {CascadeLab} from './src/main'
    import {TourPlayer,tours} from './src/sim/tours'
-   import {defaults,palette} from './src/sim/settings'
+   import {copySettings,defaults,palette} from './src/sim/settings'
+   window.copyToolbarSettings=copySettings
    class HeaderFixture extends CascadeLab {
      firstUpdated(){}
      render(){if(this.full)return super.render();return this.popup==='help'?this.shortcuts():this.top(defaults)}
@@ -107,6 +108,7 @@ async function showWindows(fixture, page) {
 // The fixture has no GPU. Set the two compositor flags directly so we
 // can check the CSS for a single open window as well as an overlap.
 const windowTitles = bench(async (fixture, page) => {
+  await watchWindowActions(fixture)
   await page.setViewportSize({ width: 390, height: 844 })
   await fixture.evaluate(async el => {
     await el.showStudio('mixer')
@@ -114,7 +116,7 @@ const windowTitles = bench(async (fixture, page) => {
   })
   const mixer = fixture.locator('studio-window#mixer')
   const bar = mixer.locator('section.glass > header').first()
-  assert.equal(await bar.locator('button').count(), 2, 'only fold and close belong beside the title')
+  await checkWindowActions(mixer)
   const color = () => bar.evaluate(el => getComputedStyle(el).backgroundColor)
   const glass = fixture.locator('studio-glass')
   assert.ok(await bar.isVisible())
@@ -275,7 +277,7 @@ const previews = bench(async (fixture, page) => {
     : { samples: [[1280, 720, ids], [820, 560, ids]] })
 })
 
-const { apps, checkAppMenu, checkAppWindows } = await import('./app-windows.mjs')
+const { apps, checkAppMenu, checkAppWindows, watchWindowActions, checkWindowActions } = await import('./app-windows.mjs')
 const appMenu = bench(checkAppMenu)
 const appFolders = bench(async fixture => (await import('./app-launcher.mjs')).checkAppFolders(fixture))
 const presetManager = bench(async (fixture, page) => (await import('./app-launcher.mjs')).checkPresetManager(fixture, page))
@@ -328,6 +330,8 @@ if (process.argv.includes('--release-preflight')) {
   await runParts({ alone: { owners, bindings, clickMapping, mixerMapping, handoffs, designHistory, sourceHistory, header } })
 } else if (renames) {
   await runParts({ alone: { appTitles: bench(renames.checkRenamedApps) } })
+} else if (process.argv.includes('--app-windows')) {
+  await runParts({ sideBySide: { handoffs, appMenu, appFolders, presetManager, customFolders, windowTitles, ...appWindows } })
 } else if (process.argv.includes('--window-titles')) {
   await runParts({ alone: { windowTitles } })
 } else if (process.argv.includes('--presets')) {
