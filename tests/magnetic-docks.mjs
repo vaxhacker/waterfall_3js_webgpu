@@ -107,6 +107,15 @@ export async function checkDocks(root, page) {
   const client = await page.context().newCDPSession(page)
   const touch = (type, ...touchPoints) => client.send('Input.dispatchTouchEvent', { type, touchPoints })
   try {
+    await touch('touchStart', await middle(menu.trigger))
+    await touch('touchMove', { x: 18, y: 821 })
+    await touch('touchEnd')
+    assert.equal(await menu.host.getAttribute('data-orb'), 'bottom-left')
+    await touch('touchStart', await middle(menu.trigger))
+    await touch('touchMove', await middle(root.locator('.utilities studio-launch')))
+    await touch('touchEnd')
+    assert.equal(await menu.host.getAttribute('data-orb'), null, 'the visible Utilities icon wins over the nearby corner')
+    assert.ok(!await drawer.isVisible())
     await touch('touchStart', await middle(shortcuts.first()))
     await touch('touchMove', await middle(shortcuts.nth(1)))
     await touch('touchEnd')
@@ -161,6 +170,22 @@ export async function checkDocks(root, page) {
   await menu.dialog.locator('.pin-dock').click()
   await apps.waitFor()
   assert.equal((await titles())[1], 'Skip', 'Resetting bars preserves Start here')
+
+  await page.setViewportSize({ width: 844, height: 390 })
+  await settle()
+  await drag(grip(apps), { x: 840, y: 186 })
+  await drag(grip(tools), { x: 10, y: 190 })
+  assert.equal(await tools.getAttribute('data-edge'), 'left')
+  const math = root.locator('.readouts .math-button')
+  await math.click()
+  const rail = await tools.boundingBox()
+  for (const part of [math, root.locator('live-math')]) {
+    await part.waitFor()
+    assert.ok((await part.boundingBox()).x >= rail.x + rail.width, 'Live math clears the left toolbar')
+  }
+  await math.click()
+  await grip(tools).press('Home')
+  await grip(apps).press('Home')
 
   const issues = []
   for (const [width, height] of [[320, 568], [390, 844], [844, 390], [811, 556], [1420, 810], [1920, 1080]]) {
@@ -231,6 +256,8 @@ async function checkArrangement(root, page, drag, settle) {
       if (root.elementFromPoint(orb.x + orb.width / 2, orb.y + orb.height / 2) !== menu) collisions.push('obscured')
       for (const part of root.querySelectorAll('.utilities,.brand,.mobile-help,.preset,.readouts,.dock,.corner,.stats,.app-dock,.dock-grip')) {
         const r = part.getBoundingClientRect()
+        if (r.width && (r.left < -.1 || r.top < -.1 || r.right > innerWidth + .1 || r.bottom > innerHeight + .1))
+          collisions.push('off screen ' + part.className)
         if (r.width && r.left < orb.right && orb.left < r.right && r.top < orb.bottom && orb.top < r.bottom)
           collisions.push(part.className)
       }

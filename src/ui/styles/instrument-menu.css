@@ -754,6 +754,7 @@ h3 .stars {
   .pin-dock span, .arrange-key span { display: none; }
   .pin-dock, .arrange-key { padding-inline: 6px; }
 }
+:host([data-orb]) { display: flex; }
 :host([data-orb]) .trigger { margin: 0; }
 .trigger { touch-action: none; -webkit-touch-callout: none; }
 :host([data-lifting]) .trigger { cursor: grabbing; }

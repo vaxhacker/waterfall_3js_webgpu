@@ -52,7 +52,8 @@
 }
 @media (max-width: 810px), (max-height: 550px) {
   .readouts:not([data-moved]) > .dock-grip { top: calc(100% - 4px); bottom: auto; }
-  .preset:not([data-moved]) > .dock-grip { bottom: calc(100% - 5px); top: auto; }
+  .preset:not([data-moved]) > .dock-grip { height: 17px; bottom: calc(100% - 5px); top: auto; }
+  .utilities:not([data-moved]) > .dock-grip { width: min(48px, 100%); left: 0; right: 0; margin-inline: auto; }
 }
 .utilities > :is(button, studio-launch, instrument-menu, .copy-image, .save-image),
 .studio-actions > button, .readouts > *, .corner > button { touch-action: none; }
@@ -83,5 +84,5 @@ scene-probe:is([sampling], [compact]) ~ .app-dock { visibility: hidden; }
 
 /* Leave space beside a left-hand rail for the compact Readouts row. */
 @media (max-height: 550px) and (min-width: 600px) {
-  .info:has(~ :is(.dock, .app-dock)[data-edge=left]) .readouts:not([data-moved]) { margin-left: 116px; }
+  .info:has(~ :is(.dock, .app-dock)[data-edge=left]) { left: calc(var(--edge) + 116px); }
 }

@@ -58,7 +58,7 @@ export class ControlLayout {
       hover: (event: PointerEvent, overIcon: boolean) => {
         const { clientX: x, clientY: y } = event
         const inBar = x >= home.left && x <= home.right && y >= home.top && y <= home.bottom
-        const rim = Math.min(x, innerWidth - x) < 34 && Math.min(y, innerHeight - y) < 34
+        const rim = Math.min(x, innerWidth - x) < 20 && Math.min(y, innerHeight - y) < 20
         next = (inBar || overIcon) && !rim ? undefined :
           corners[(x < innerWidth / 2 ? 0 : 1) + (y < innerHeight / 2 ? 0 : 2)]
         targets.dataset.target = next ?? 'utilities'
