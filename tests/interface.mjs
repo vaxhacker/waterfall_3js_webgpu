@@ -15,8 +15,10 @@ import { checkMacroLooks } from './macro-looks.mjs'
 import { checkParameterHints } from './parameter-hints.mjs'
 import { litStyles } from '../build/styles.mjs'
 import { inGroups, runParts } from './side-by-side.mjs'
+import { runUI, uiShard } from './ui-shard.mjs'
 import { explorerRows } from './explorer-rows.mjs'
 
+const shard = uiShard(import.meta.url)
 const preflight = process.argv.includes('--release-preflight')
 if (preflight) {
   assert.equal(process.argv[1], fileURLToPath(import.meta.url), 'Diagnostics require a standalone invocation')
@@ -2206,7 +2208,7 @@ if (preflight) {
   }
   await runParts({ alone: { tension, navigation } })
   result = { tension: true }
-} else await runParts({
+} else await runUI(shard, runParts, {
   // The three longest graphics groups benefit from WebGL on the card.
   vulkan: process.env.CASCADE_INTERFACE_GPU === '1' ? [river, plants, boulder] : [],
   // These listen to sound as it plays or measure time.
@@ -2217,29 +2219,31 @@ if (preflight) {
     ...jumpCases, settings, equations, settingJumps, tension,
   },
 })
-const { locations, appPaths } = result
-delete result.locations
-delete result.appPaths
-if (process.argv.includes('--write-paths')) {
-  const groups = {}
-  const others = []
-  const label = path => appPaths[path]?.label ?? path
-  const alternate = path => appPaths[path] ? `{ app: ${JSON.stringify(appPaths[path].id)} }` : JSON.stringify(path)
-  for (const [key, [path, ...more]] of Object.entries(locations)) {
-    groups[path] ??= []
-    groups[path].push(key)
-    if (more.length) others.push(`  ${JSON.stringify(key)}: [${more.map(alternate).join(',')}],`)
+if (!shard) {
+  const { locations, appPaths } = result
+  delete result.locations
+  delete result.appPaths
+  if (process.argv.includes('--write-paths')) {
+    const groups = {}
+    const others = []
+    const label = path => appPaths[path]?.label ?? path
+    const alternate = path => appPaths[path] ? `{ app: ${JSON.stringify(appPaths[path].id)} }` : JSON.stringify(path)
+    for (const [key, [path, ...more]] of Object.entries(locations)) {
+      groups[path] ??= []
+      groups[path].push(key)
+      if (more.length) others.push(`  ${JSON.stringify(key)}: [${more.map(alternate).join(',')}],`)
+    }
+    const data = Object.entries(groups)
+      .sort(([a], [b]) => label(a).localeCompare(label(b)))
+      .map(([path, keys]) => {
+        const name = appPaths[path] ? `[appLocation(${JSON.stringify(appPaths[path].id)})]` : JSON.stringify(path)
+        return `  ${name}: ${JSON.stringify(keys.join(' '))},`
+      })
+      .join('\n')
+    await writeFile(
+      'src/ui/setting-locations.ts',
+      `// Generated from Lit controls by npm run play -- --test --interface --write-paths.\nimport { additionalLocations, appLocation } from './setting-paths'\n\nexport const settingLocations:Record<string,string>={\n${data}\n}\nexport const { otherLocations, fallbackApps } = additionalLocations({\n${others.sort().join('\n')}\n})\n`,
+    )
   }
-  const data = Object.entries(groups)
-    .sort(([a], [b]) => label(a).localeCompare(label(b)))
-    .map(([path, keys]) => {
-      const name = appPaths[path] ? `[appLocation(${JSON.stringify(appPaths[path].id)})]` : JSON.stringify(path)
-      return `  ${name}: ${JSON.stringify(keys.join(' '))},`
-    })
-    .join('\n')
-  await writeFile(
-    'src/ui/setting-locations.ts',
-    `// Generated from Lit controls by npm run play -- --test --interface --write-paths.\nimport { additionalLocations, appLocation } from './setting-paths'\n\nexport const settingLocations:Record<string,string>={\n${data}\n}\nexport const { otherLocations, fallbackApps } = additionalLocations({\n${others.sort().join('\n')}\n})\n`,
-  )
+  console.log('Lit controls passed', result)
 }
-console.log('Lit controls passed', result)

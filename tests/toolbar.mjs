@@ -4,10 +4,12 @@ import { build } from 'esbuild'
 import { litStyles } from '../build/styles.mjs'
 import { noShaderPictures } from './shader-pictures.mjs'
 import { inGroups, runParts } from './side-by-side.mjs'
+import { runUI, uiShard } from './ui-shard.mjs'
 import { mkdir } from 'node:fs/promises'
 
 // Render the production toolbar with a real player, without initializing
 // WebGPU on each change of viewport. Check both a scene and a long tour.
+const shard = uiShard(import.meta.url)
 const renames = process.argv.includes('--app-titles') ? await import('./app-titles-device.mjs') : undefined
 const result = await build({
   plugins: [litStyles, noShaderPictures, ...(renames ? [renames.renameTitles] : [])],
@@ -351,7 +353,7 @@ if (process.argv.includes('--release-preflight')) {
   playback['instrument readouts follow separate stream volume'] = bench(checkStreamMeters)
   // Run just the Web Audio regressions with node tests/toolbar.mjs --volume.
   const sharing = process.argv.includes('--volume') ? undefined : await (await import('./sharing-window.mjs')).sharingChecks()
-  await runParts(!sharing ? { alone: playback } : {
+  await runUI(shard, runParts, !sharing ? { alone: playback } : {
     // Listen to each live audio graph in isolation.
     alone: { ...sharing.sound, ...playback },
     sideBySide: {
