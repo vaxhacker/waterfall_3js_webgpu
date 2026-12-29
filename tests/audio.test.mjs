@@ -493,7 +493,10 @@ test('the shortened reactor hall keeps the level and stretch of the whole record
 test('listening to one channel lasts through a blend of two scenes with the same sound', () => {
   const heard = []
   const desk = Object.create(model.SoundMixer.prototype)
-  Object.assign(desk, { active: 0, voices: [{ monitor: (id) => heard.push(id) }, undefined] })
+  Object.assign(desk, {
+    active: 0, voices: [{ monitor: (id) => heard.push(id) }, undefined],
+    ctx: { currentTime: 3 }, changes: [],
+  })
   const same = { ...sceneDefaults }
   const mix = (b, audioProgress = 0.4) => ({
     side: 'A', reverse: false, position: 0.4, audioProgress,
@@ -511,6 +514,7 @@ test('listening to one channel lasts through a blend of two scenes with the same
   assert.deepEqual(heard.slice(2), ['Birds'], 'a picture layer that keeps the base sound preserves the monitor')
   desk.scrub(mix(other))
   assert.deepEqual(heard.slice(2), ['Birds', undefined], 'another sound ends it')
+  assert.deepEqual(desk.changes, [{ time: 3, action: 'ab', active: 0, progress: .4 }])
 })
 
 test('a blend glides its crossfader and only a cut restarts it', () => {
