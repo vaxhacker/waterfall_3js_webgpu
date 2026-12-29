@@ -211,6 +211,15 @@ const afterPicture = settingGroups.indexOf(pictureGroups[6]) + 1
 // The original Stereoizer bank followed Mistfall. New groups append after
 // both so existing links and indexed settings keep their positions.
 const afterMistfall = settingGroups.indexOf(mistfallSettings) + 1
+// Pin the new inserts and their metadata before future setting groups.
+// Appending a group must leave every existing file and control index unchanged.
+const studio123 = {
+  controls: { ...addedControls, chanceA, chanceB, chanceC, chanceD, ...newDials, ...hardwareControls },
+  defaults: {
+    ...addedDefaults, ...initial('chanceA', 'chanceB', 'chanceC', 'chanceD'),
+    ...newAudio, audioTekherLoop: '', ...hardwareDefaults, fallsOff: null,
+  },
+}
 const storedGroups = [
   ...settingGroups.slice(0, afterOctopus),
   { controls: studioControls, defaults: studioDefaults },
@@ -219,6 +228,7 @@ const storedGroups = [
   { controls: masteringControls, defaults: masteringDefaults },
   ...settingGroups.slice(afterPicture, afterMistfall),
   stereoizer,
+  studio123,
   limiterExtension,
   colony,
   ...settingGroups.slice(afterMistfall),
@@ -243,7 +253,7 @@ function orderedGroups<P extends 'controls' | 'defaults', T extends object, U ex
       return { ...group.defaults, octopus: emptyOctopus, explorerFolders: emptyFolders }
     return group[part]
   })
-  return Object.assign({}, ...groups) as (P extends 'controls' ? typeof groupControls : typeof groupDefaults & { octopus: Octopus; explorerFolders: Folders }) & T & typeof pipe & U & (typeof storedVintage)[P] & (typeof stereoizer)[P] & (typeof limiterExtension)[P] & (typeof colony)[P]
+  return Object.assign({}, ...groups) as (P extends 'controls' ? typeof groupControls : typeof groupDefaults & { octopus: Octopus; explorerFolders: Folders }) & T & typeof pipe & U & (typeof storedVintage)[P] & (typeof stereoizer)[P] & (typeof limiterExtension)[P] & (typeof colony)[P] & (typeof studio123)[P]
 }
 // The Sun columns dial belongs with the light controls in the UI. Its saved
 // position follows all 1.16 settings, including every Leaky Pipe insert.
@@ -580,10 +590,6 @@ export const controls = {
     ...core.packets.controls,
     audioBeatDevil: beatControl,
   } as const),
-  ...addedControls,
-  chanceA, chanceB, chanceC, chanceD,
-  ...newDials,
-  ...hardwareControls,
 } as const
 export type Parameter = keyof typeof controls
 export type RouteRange = {
@@ -747,12 +753,6 @@ export const defaults: Settings = {
     px24: null,
     audioBeatDevil,
   }),
-  ...addedDefaults,
-  ...initial('chanceA', 'chanceB', 'chanceC', 'chanceD'),
-  ...newAudio,
-  audioTekherLoop: '',
-  ...hardwareDefaults,
-  fallsOff: null,
 }
 
 /** Every setting, in order. Listing the thousands of names again takes about
