@@ -1,6 +1,5 @@
 import { html, LitElement, nothing } from 'lit'
 import { appTitles } from '../app-titles'
-import { exportName } from '../brand'
 import type { Settings } from '../sim/settings'
 import type { Terrain } from '../sim/terrain'
 import './ranch/horse-yard'
@@ -11,11 +10,10 @@ import './study/contact-sheet'
 import './study/frame-player'
 import './study/study-frame'
 import type { FramePlayer } from './study/frame-player'
-import type { StudyFrame } from './study/study-frame'
 import { herd, motion, number } from './ranch/herd'
 import studies from './ranch/guides.json'
-import { light, type Light, paint, range } from './ranch/range'
-import { postcard, sign } from './ranch/sign'
+import { paint, range } from './ranch/range'
+import { sign } from './ranch/sign'
 import stills from './samples/ranch-herd.webp'
 import clips from './samples/ranch-motion.webp'
 import styles from './styles/heydude.css'
@@ -29,10 +27,6 @@ const stable = herd.map(([horse, title], i) => ({
 const marks = {
   shoe: 'M4 4H9L8 12Q8 17 12 17T16 12L15 4H20L21 12Q21 22 12 22T3 12Z',
   arc: 'M3 19Q3 5 20 4M3 19L20 4M3 19H21M13 19Q13 15 10 13',
-  mail: 'M2 5H22V19H2ZM2 6L12 14L22 6',
-  Day: 'M12 7a5 5 0 1 0 0 10a5 5 0 1 0 0-10M12 2V4M12 20V22M2 12H4M20 12H22M5 5L6.4 6.4M17.6 17.6L19 19M5 19L6.4 17.6M17.6 6.4L19 5',
-  Sunset: 'M2 16H22M6 20H18M5 16a7 7 0 0 1 14 0M12 3V6M3 7L5 9M21 7L19 9',
-  Night: 'M20 16A9 9 0 0 1 8 4A9 9 0 1 0 20 16ZM17 3V9M14 6H20',
 }
 const mark = (id: keyof typeof marks) => html`<svg viewBox="0 0 24 24" aria-hidden="true"><path d=${marks[id]}/></svg>`
 
@@ -41,7 +35,7 @@ export class HeyDudeStudio extends LitElement {
   static override properties = {
     settings: { attribute: false }, readTerrain: { attribute: false }, readLand: { attribute: false },
     placing: { state: true },
-    preview: { type: Boolean }, index: { state: true }, time: { state: true },
+    preview: { type: Boolean }, index: { state: true },
     measuring: { state: true }, guide: { state: true }, cell: { state: true }, problem: { state: true },
   }
   declare settings?: Settings
@@ -50,7 +44,6 @@ export class HeyDudeStudio extends LitElement {
   declare private placing: boolean
   declare preview?: boolean
   declare private index: number
-  declare private time: Light
   declare private measuring: boolean
   declare private guide: number
   declare private cell: number | undefined
@@ -66,7 +59,6 @@ export class HeyDudeStudio extends LitElement {
     super()
     this.placing = false
     this.index = 1
-    this.time = 'Sunset'
     this.measuring = false
     this.guide = 0
     this.problem = ''
@@ -105,27 +97,8 @@ export class HeyDudeStudio extends LitElement {
   }
 
   private draw(ctx: CanvasRenderingContext2D) {
-    this.landscape ??= range(this.time, this.index === 0)
-    paint(ctx, this.landscape, this.sheet, this.cell ?? this.index, this.cell !== undefined, this.index, this.time)
-  }
-
-  private save() {
-    this.player?.pause()
-    const scene = this.renderRoot.querySelector<StudyFrame>('study-frame')!.canvas
-    const [name, pose] = herd[this.index]!
-    const print = postcard(scene, `${name} · ${this.measuring ? this.study.name : pose}`)
-    const file = exportName('png', `ranch-${number(this.index)}-${name}`)
-    print.toBlob(blob => {
-      if (!blob) {
-        this.problem = 'Could not create a postcard.'
-        return
-      }
-      const link = document.createElement('a')
-      link.href = URL.createObjectURL(blob)
-      link.download = file
-      link.click()
-      setTimeout(() => URL.revokeObjectURL(link.href), 30000)
-    })
+    this.landscape ??= range(this.index === 0)
+    paint(ctx, this.landscape, this.sheet, this.cell ?? this.index, this.cell !== undefined, this.index)
   }
 
   private tools() {
@@ -156,7 +129,7 @@ export class HeyDudeStudio extends LitElement {
           <div class="print">
             <study-frame .draw=${ready ? (ctx: CanvasRenderingContext2D) => this.draw(ctx) : undefined}
               .guide=${this.measuring ? this.study : undefined}
-              .label=${`${name}, ${pose}, ${this.time}${this.measuring ? ', ' + this.study.name : ''}`}></study-frame>
+              .label=${`${name}, ${pose}${this.measuring ? ', ' + this.study.name : ''}`}></study-frame>
             ${this.problem || !ready ? html`<div role="status">${this.problem || 'Opening the gate…'}</div>` : nothing}
           </div>
           <div class="caption">
@@ -172,14 +145,7 @@ export class HeyDudeStudio extends LitElement {
           <contact-sheet label="Horse views" .options=${stable} .value=${String(this.index)}
             @choose=${(e: CustomEvent<string>) => this.choose(Number(e.detail))}></contact-sheet>
         </aside>
-      </main>
-      <footer>
-        <div role="group" aria-label="Time of day">
-          ${light.map(t => html`<button aria-pressed=${this.time === t}
-            @click=${() => { this.time = t; this.landscape = undefined }}>${mark(t)}${t}</button>`)}
-        </div>
-        <button class="post" ?disabled=${!ready} @click=${this.save}>${mark('mail')}Save postcard</button>
-      </footer>`}
+      </main>`}
     </article>`
   }
 }

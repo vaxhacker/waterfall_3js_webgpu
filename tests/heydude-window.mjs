@@ -3,6 +3,14 @@ import assert from 'node:assert/strict'
 /** The select and the drawing must both follow the new view, even after a
  * manual selection dirties the native select in the previous view. */
 export async function checkRanch(panel) {
+  const checkOwnership = async () => {
+    assert.equal(await panel.locator('header maker-mark').count(), 1)
+    assert.equal(await panel.getByRole('group', { name: 'Time of day' }).count(), 0)
+    const globalActions = /^(?:day|sunset|night|save(?: as| postcard)?|export|download)$/i
+    assert.equal(await panel.getByRole('button', { name: globalActions }).count(), 0)
+    assert.equal(await panel.locator('a[download]').count(), 0)
+  }
+  await checkOwnership()
   const views = panel.getByRole('radio')
   assert.equal(await views.count(), 15)
   await views.nth(2).click()
@@ -29,6 +37,7 @@ export async function checkRanch(panel) {
     await panel.locator('horse-map canvas').first().waitFor()
     await panel.getByRole('button', { name: 'Add horse' }).waitFor()
   }
+  await checkOwnership()
   await panel.getByRole('button', { name: 'Back to ranch' }).click()
   assert.equal(await panel.locator('horse-map').count(), 0)
   assert.equal(await text(), before)

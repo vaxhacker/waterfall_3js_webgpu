@@ -1,4 +1,3 @@
-import { maker } from '../maker-mark'
 import { appTitles } from '../../app-titles'
 
 // Hand-cut block letters. The notch in each slab is a small spur.
@@ -12,7 +11,7 @@ const letters = [h, e, y, d, u, d, e, bang]
 const positions = [14, 86, 149, 237, 309, 383, 455, 521]
 const angles = [-6, 1, 4, -4, 2, -2, 3, 10]
 
-/** A 574 × 122 painted plank, also used at the foot of a print. */
+/** A 574 × 122 painted plank. */
 export function sign(ctx: CanvasRenderingContext2D) {
   ctx.save()
   ctx.lineJoin = 'round'
@@ -52,26 +51,4 @@ export function sign(ctx: CanvasRenderingContext2D) {
   ctx.fillStyle = paint
   for (const path of paths) ctx.fill(path, 'evenodd')
   ctx.restore()
-}
-
-export function postcard(scene: HTMLCanvasElement, title: string) {
-  const print = document.createElement('canvas')
-  print.width = 1280
-  print.height = 1000
-  const ctx = print.getContext('2d')!
-  ctx.fillStyle = '#fff1cf'
-  ctx.fillRect(0, 0, 1280, 1000)
-  ctx.fillStyle = '#173e44'
-  ctx.fillRect(34, 34, 1212, 812)
-  ctx.drawImage(scene, 40, 40, 1200, 800)
-  ctx.translate(42, 851)
-  sign(ctx)
-  ctx.fillStyle = '#173e44'
-  ctx.textAlign = 'right'
-  ctx.font = 'bold 43px Georgia, serif'
-  ctx.fillText(title, 1198, 61, 600)
-  ctx.fillStyle = '#a33722'
-  ctx.font = 'bold 25px sans-serif'
-  ctx.fillText(`${maker.toUpperCase()}   ★   GUEST RANCH`, 1198, 106, 600)
-  return print
 }

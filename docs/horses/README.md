@@ -7,7 +7,6 @@ Open **Apps → Scene → Hey Dude!** or search for **horses**. In folder view, 
 - Pick a numbered view in **The stable**. The arrows step through the same sequence. Several horses appear more than once. Bandit is walking in 02 and looking over his hip in 14.
 - Play **Drink** in 01, **Walk** in 02 or **Blink** in 11. Drag the slider to hold a frame. Play again from the last frame to restart.
 - Try **Measure** on 04 and choose **Cheek**. On 11 switch between **Upper lid** and **Lower lid**. On 13 try **Outer toe**. The ruler zooms with the model. Each guide uses the full-resolution still, so opening it during playback returns to the measured pose.
-- Pick **Day**, **Sunset** or **Night**. **Save postcard** exports the current view, including any active guide, as a 1280 × 1000 PNG.
 
 ## Place horses
 

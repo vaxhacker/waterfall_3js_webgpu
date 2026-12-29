@@ -18,12 +18,12 @@ article {
   border: 3px solid var(--ink);
   border-radius: 10px;
 }
-header, footer, .caption, .quick, h3, button, [role="group"] {
+header, .caption, .quick, h3, button, [role="group"] {
   display: flex;
   align-items: center;
   gap: 9px;
 }
-header, footer, h3 {
+header, h3 {
   justify-content: space-between;
 }
 header {
@@ -147,16 +147,6 @@ aside {
 }
 h3 { font: 900 23px/1.2 Georgia, serif; margin: 1px 1px 10px; }
 h3 span { color: #ffc34c; font: bold 14px monospace; }
-footer {
-  position: relative;
-  isolation: isolate;
-  padding: 11px 16px 13px;
-  border-top: 3px solid var(--ink);
-  background: #097674;
-}
-footer :where(button) { min-height: 39px; }
-footer button[aria-pressed="true"] { color: var(--ink); background: var(--sun); }
-.post { color: white; background: #b63520; padding-inline: 20px; }
 @container ranch (width < 740px) {
   main { grid-template-columns: minmax(0, 1fr); padding: 10px; gap: 11px; }
   h3 { font-size: 19px; margin: 0 0 7px; }
@@ -175,9 +165,6 @@ footer button[aria-pressed="true"] { color: var(--ink); background: var(--sun); 
   .quick { font-size: 12px; gap: 5px; }
   .quick button { min-width: 0; padding: 5px; gap: 2px; }
   [role="group"] { gap: 5px; flex: 1; }
-  footer { gap: 8px; padding: 8px 8px 10px; }
-  footer :where(button) { font-size: 11px; padding: 4px; gap: 2px; flex-direction: column; flex: 1; }
-  .post { flex: none; padding-inline: 10px; }
 }
 @container ranch (width < 345px) {
   .arc svg, .quick svg { display: none; }

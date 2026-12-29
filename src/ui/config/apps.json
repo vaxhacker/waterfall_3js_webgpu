@@ -528,14 +528,14 @@
     "lore": "The night shift at Sluice No. 4 kept a pencil mark for every flood."
   },
   "heydude": {
-    "words": "horses horse pony equine herd place placement map ranch hey dude animals gait walk eye muzzle face angles anatomy arcs curves postcard desert",
+    "words": "horses horse pony equine herd place placement map ranch hey dude animals gait walk eye muzzle face angles anatomy arcs curves desert",
     "glyph": "M5 4H9L8 10Q7 17 12 17T16 10L15 4H19L20 11Q21 21 12 21T4 11ZM6 8H6.6M5.8 12H6.4M7 16H7.6M17.4 8H18M17.6 12H18.2M16.4 16H17",
     "tags": [
       "horses",
       "ranch",
-      "postcards"
+      "wildlife"
     ],
-    "use": "Place horses on the ranch map, trace a cheek and save a postcard.",
+    "use": "Place horses on the map, watch a stride and measure the curves of a horse’s face.",
     "lore": "The summer staff signed out fifteen horses. The guest book has sixteen hoofprints."
   },
   "history": {

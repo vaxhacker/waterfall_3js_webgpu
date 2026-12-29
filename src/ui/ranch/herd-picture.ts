@@ -5,7 +5,7 @@ import { range } from './range'
 // See the actual field meshes together, even in a window without a GPU.
 // Keep their spacing and orientation, level the ranch floor and frame the herd.
 export function herdPicture(ctx: CanvasRenderingContext2D, herd: readonly Horse[]) {
-  ctx.drawImage(range('Sunset', false), 0, 0)
+  ctx.drawImage(range(false), 0, 0)
   if (!herd.length) return
   const { vertices, indices } = horseMesh(herd.map(h => ({ ...h, y: 0 })), { ground: () => 0 })
   const width = 1200, height = 800
