@@ -90,8 +90,8 @@ export const sceneApps = [
     opaque: true,
     keys: [],
     needs: ['preview'],
-  },
-  {
+  }),
+  defineApp({
     id: 'heydude',
     group: 'World',
     element: 'heydude-studio',
