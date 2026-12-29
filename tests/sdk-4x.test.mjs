@@ -7,6 +7,7 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     contents: `
+      export * as finance from '@4xsimulator/sdk/finance'
       export { MapProject } from '@mapsimulator/sdk/model'
       export { neighbours } from '@4xsimulator/sdk/model'
       export { generate, addFaction, addPlanet } from '@4xsimulator/sdk/genesis'
@@ -17,7 +18,7 @@ const { outputFiles } = await build({
       export { treaty } from '@4xsimulator/sdk/council'
       export { leadership } from '@4xsimulator/sdk/leaders'
       export { age } from '@4xsimulator/sdk/technology'
-      export { advance } from '@4xsimulator/sdk/campaign'
+      export { advance, compareTaxes } from '@4xsimulator/sdk/campaign'
       export { automation } from '@4xsimulator/sdk/automation'
       export { Experiment } from '@4xsimulator/sdk/experiments'
       export { Timeline } from '@4xsimulator/sdk/timeline'
@@ -38,6 +39,8 @@ const { outputFiles } = await build({
 const {
   Experiment,
   automation,
+  finance,
+  compareTaxes,
   MapProject,
   neighbours,
   generate,
@@ -520,6 +523,9 @@ test('WaterfallScript can forecast expenses and commit several orders as one rev
     advance,
   )
   try {
+    assert.ok(Number(script.run('quote_ore({side:"Buy",lots:1}).credits')) < 0)
+    assert.throws(() => script.run('treasury_bond({action:"Issue"}); set_budget({tax:11})'))
+    assert.equal(h.steps.size, 0)
     const args = '{faction:0,system:0,planet:0,troops:10000}'
     assert.ok(Number(script.run('forecast(' + args + ').end.credits')) < 0)
     assert.equal(h.steps.size, 0)
@@ -533,6 +539,11 @@ test('WaterfallScript can forecast expenses and commit several orders as one rev
     assert.deepEqual(h.value, h.root)
     h.redo()
     assert.deepEqual(Timeline.read(h.save()).value, h.value)
+    assert.equal(script.run('set_budget({tax:20}); treasury_bond({action:"Issue"}); get_economy().bonds'), '100')
+    assert.equal(script.run('get_ledger().total'), '2')
+    assert.equal(h.steps.size, 2)
+    assert.equal(h.value.factions[0].finance.budget.tax,20)
+    assert.deepEqual(Timeline.read(h.save()).value,h.value)
   } finally {
     script.close()
   }
@@ -550,4 +561,212 @@ test('a five-year forecast leaves the starting galaxy intact and matches 60 live
   advance(live, 60)
   assert.deepEqual(trial.future, live)
   assert.deepEqual(trial.events.slice(-100).reverse(), live.log)
+})
+
+test('forecasts include leadership changes, taxes, transit and funded research once', () => {
+  const g = sandbox()
+  const f = g.factions[0], base = monthlyIncome(g)
+  const governor = f.leaders.find(l => l.active && l.role === 'Governor')
+  governor.skill = 4
+  governor.experience = 99
+  finance.setBudget(g, { tax: 30, services: 2, grants: 4, fare: 3 })
+  finance.bond(g, 'Issue')
+  const saved = structuredClone(g)
+  const n = monthlyIncome(g)
+  assert.deepEqual(g, saved)
+  assert.equal(n.governance, 3)
+  assert.equal(n.growth, base.growth - 1)
+  assert.equal(n.science, base.science + 2)
+  assert.equal(n.interest, 2)
+  assert.equal(n.tickets, 3*n.passengers)
+  assert.equal(n.credits, n.sales+n.trade+n.taxes+n.tickets-n.running-n.upkeepCredits-n.grants-n.services-n.interest)
+  advance(g, 1)
+  assert.equal(f.credits, n.closing)
+  const b = finance.books(f)
+  assert.deepEqual(finance.statements(b)[0], finance.statement(saved,0,n,1,finance.market(saved).ask))
+  finance.bond(g, 'Repay')
+  assert.equal(monthlyIncome(g).interest, 0)
+  assert.equal(f.credits, saved.factions[0].credits - 100 + n.credits)
+  reload(g)
+})
+
+test('all reserve movements reconcile across construction, markets, bonds and scenario edits', () => {
+  const g = sandbox()
+  const f = g.factions[0], home=g.fleets[0].at
+  let cash=f.credits, ore=f.ore
+  finance.bond(g,'Issue')
+  colonize(g,home,1)
+  upgrade(g,home,1)
+  buildFleet(g,home,'Firefly',2)
+  finance.deal(g,'Sell',2)
+  finance.deal(g,'Buy',1)
+  advance(g,2)
+  finance.bond(g,'Repay')
+  finance.setReserves(g,0,-250,-50)
+  const rows=finance.journal(finance.books(f)).reverse()
+  assert.deepEqual(rows.map(r=>r.category),['Bond issue','Settlement','Infrastructure','Shipyard','Ore sale',
+    'Ore purchase','Operations','Operations','Bond repayment','Scenario'])
+  for(const row of rows) {
+    cash+=row.credits
+    ore+=row.ore
+    assert.equal(row.balance,cash)
+  }
+  assert.equal(cash,f.credits)
+  assert.equal(ore,f.ore)
+  assert.equal(monthlyIncome(g).growth,0)
+  reload(g)
+})
+
+test('ore quotes walk the shared order book, split identically and reset next month', () => {
+  const g=sandbox(), split=structuredClone(g)
+  const f=g.factions[0], initial=f.credits, m=finance.market(g)
+  const order=finance.quote(g,'Buy',6)
+  assert.deepEqual(g,split)
+  finance.deal(g,'Buy',6)
+  for(let i=0;i<6;i++) finance.deal(split,'Buy',1)
+  assert.equal(f.credits,initial+order.credits)
+  assert.equal(f.credits,split.factions[0].credits)
+  g.player=1
+  assert.equal(finance.market(g).ask,m.ask+6)
+  g.player=0
+  finance.deal(g,'Sell',6)
+  assert.equal(f.credits,initial-12)
+  assert.equal(f.ore,10000)
+  assert.throws(()=>finance.deal(g,'Sell',1),/limit/)
+  advance(g,1)
+  assert.equal(finance.market(g).orders,0)
+  assert.equal(finance.books(f).volume,0)
+  reload(g)
+})
+
+test('invalid orders and policies never alter a draft', () => {
+  const g=sandbox()
+  const f=g.factions[0]
+  f.credits=f.ore=0
+  const initial=structuredClone(g)
+  for(const act of [
+    ()=>finance.deal(g,'Buy',1),()=>finance.deal(g,'Sell',1),
+    ()=>finance.deal(g,'Buy',0),()=>finance.deal(g,'Sell',1.5),()=>finance.deal(g,'Send',1),
+    ()=>finance.setBudget(g,{tax:20,services:3}),()=>finance.setBudget(g,{unknown:2}),
+    ()=>finance.bond(g,'Repay'),()=>finance.bond(g,'Unknown'),
+  ]) {
+    assert.throws(act)
+    assert.deepEqual(g,initial)
+  }
+  for(let i=0;i<10;i++) finance.bond(g,'Issue')
+  assert.throws(()=>finance.bond(g,'Issue'),/ten/)
+  assert.equal(f.credits,1000)
+  reload(g)
+})
+
+test('transit pools one port per system and reroutes around hostile fleets', () => {
+  const g=sandbox()
+  const a=g.fleets[0].at
+  const [b,c,d]=g.systems.flatMap((s,i)=>s.planets.every(p=>p.owner===-1)?[i]:[])
+  colonize(g,a,1)
+  colonize(g,b,0)
+  g.links=[[a,b],[a,c],[c,d],[d,b]]
+  const destination=()=>finance.network(g,0).find(p=>p.system===b)
+  assert.equal(finance.network(g,0).length,2)
+  assert.equal(destination().hub,a)
+  assert.equal(destination().distance,1)
+  g.links.shift()
+  assert.equal(destination().distance,3)
+  treaty(g,1,'War')
+  g.fleets[1].at=c
+  assert.equal(destination().status,'Isolated')
+  assert.equal(destination().tickets,0)
+  g.fleets[1].at=a
+  assert.equal(destination().status,'Blockaded')
+  assert.equal(monthlyIncome(g).tickets,0)
+  treaty(g,1,'Peace')
+  assert.ok(monthlyIncome(g).tickets>0)
+  reload(g)
+})
+
+test('balance limits still reconcile and a dissolved empire pays no interest or upkeep', () => {
+  const g=sandbox(), f=g.factions[0]
+  finance.bond(g,'Issue')
+  finance.setReserves(g,0,1e9,1e9)
+  const high=monthlyIncome(g)
+  assert.ok(high.overflow>0)
+  assert.equal(high.credits,0)
+  assert.equal(high.ore,0)
+  advance(g,1)
+  finance.setReserves(g,0,-1e9,-1e9)
+  g.systems[0].planets[0].troops[0]=1000000
+  const low=monthlyIncome(g)
+  assert.equal(low.credits,0)
+  assert.equal(low.ore,0)
+  assert.ok(low.overflow<0)
+  advance(g,1)
+  dissolveEmpire(g,0)
+  assert.equal(monthlyIncome(g,0).interest,0)
+  const last=structuredClone(f.finance)
+  advance(g,3)
+  assert.deepEqual(f.finance,last)
+  reload(g)
+})
+
+test('finance history rolls over with deterministic saves and branching timelines', () => {
+  const g=sandbox()
+  const old=structuredClone(g)
+  for(const f of old.factions) delete f.finance
+  assert.deepEqual(readGalaxy(JSON.stringify(old)),g)
+  const timeline=new Timeline(g)
+  const a=structuredClone(g)
+  finance.bond(a,'Issue')
+  finance.setBudget(a,{tax:0})
+  advance(a,110)
+  timeline.edit(a,'Bonds')
+  const b=a.factions[0].finance
+  assert.deepEqual(finance.statements(b).map(r=>r.turn),Array.from({length:24},(_,i)=>110-i))
+  assert.equal(finance.journal(b).length,96)
+  timeline.undo()
+  const c=structuredClone(timeline.value)
+  finance.deal(c,'Buy',2)
+  advance(c,2)
+  timeline.edit(c,'Mining')
+  const restored=Timeline.read(timeline.save())
+  assert.deepEqual(restored.value,c)
+  restored.go(1)
+  assert.deepEqual(restored.value,a)
+  const fresh=reload(a)
+  advance(a,5)
+  for(let i=0;i<5;i++) advance(fresh,1)
+  assert.deepEqual(fresh,a)
+})
+
+test('corrupt finance settings, balances, journal and monthly totals are rejected', () => {
+  const g=sandbox()
+  advance(g,1)
+  for(const damage of [
+    b=>{b.budget.tax=11},b=>{b.budget.fare=0},b=>{b.orders=1},b=>{b.volume=13},
+    b=>{b.next=-1},b=>{b.entries.pop()},b=>{b.entries[0].turn=9},b=>{b.debt=111},
+    b=>{b.months[1].credits++},b=>{b.months[1].taxes=-10},b=>{b.entries[0].category='Bogus'},
+  ]) {
+    const copy=structuredClone(g)
+    damage(copy.factions[0].finance)
+    assert.throws(()=>readGalaxy(JSON.stringify(copy)))
+  }
+})
+
+test('a twelve month tax comparison follows real AI decisions without affecting a live galaxy', () => {
+  const g=generate(205)
+  advance(g,7)
+  const snapshot=structuredClone(g)
+  const result=compareTaxes(g,30)
+  assert.deepEqual(g,snapshot)
+  for(const outcome of [result.baseline,result.alternative]){
+    const copy=structuredClone(g)
+    finance.setBudget(copy,{tax:outcome.tax})
+    advance(copy,12)
+    assert.equal(outcome.credits,copy.factions[0].credits)
+    assert.equal(outcome.ore,copy.factions[0].ore)
+    assert.equal(outcome.population,monthlyIncome(copy).population)
+    assert.equal(outcome.receipts,finance.statements(copy.factions[0].finance).slice(0,12).reduce((sum,m)=>sum+m.taxes,0))
+  }
+  assert.notEqual(result.baseline.receipts,result.alternative.receipts)
+  assert.throws(()=>compareTaxes(g,12))
+  assert.deepEqual(g,snapshot)
 })

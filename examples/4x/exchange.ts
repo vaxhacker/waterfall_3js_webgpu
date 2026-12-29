@@ -1,3 +1,12 @@
+import {
+  choices,
+  categories,
+  journal,
+  limits,
+  newFinance,
+  type Budget,
+  type Finance,
+} from '@4xsimulator/sdk/finance'
 import { MapProject, type Atlas } from '@mapsimulator/sdk/model'
 import { populate } from '@4xsimulator/sdk/genesis'
 import {
@@ -59,6 +68,79 @@ function roster(leaders: Leader[]) {
   }
 }
 
+function checkFinance(b: Finance, turn: number) {
+  record(b, 'budget debt volume orders months entries next')
+  record(b.budget, 'tax services grants fare')
+  for (const key of Object.keys(choices) as (keyof Budget)[])
+    check(choices[key].includes(b.budget[key]), 'budget')
+  check(integer(b.debt, 0, 1000) && b.debt % 100 === 0, 'bonds')
+  check(
+    integer(b.volume, 0, limits.lots) &&
+      integer(b.orders, -b.volume, b.volume) &&
+      (b.volume - b.orders) % 2 === 0,
+    'ore orders',
+  )
+  list(b.months, limits.months, limits.months, 'monthly accounts')
+  for (const [i, m] of b.months.entries()) {
+    if (m === null) continue
+    record(
+      m,
+      'turn sales taxes trade tickets running fleet troops interest services grants overflow credits ore science population passengers price closing debt',
+    )
+    check(
+      integer(m.turn, 0, turn) &&
+        i === m.turn % limits.months &&
+        Object.entries(m).every(
+          ([key, n]) =>
+            key === 'turn' ||
+            integer(
+              n,
+              ['credits', 'ore', 'overflow', 'closing'].includes(key) ? -limits.balance : 0,
+              limits.balance,
+            ),
+        ),
+      'monthly amounts',
+    )
+    check(
+      m.credits ===
+        m.sales +
+          m.taxes +
+          m.trade +
+          m.tickets -
+          m.running -
+          m.troops -
+          m.fleet -
+          m.interest -
+          m.services -
+          m.grants -
+          m.overflow &&
+        integer(m.closing - m.credits, -limits.balance, limits.balance) &&
+        m.debt <= 1000 &&
+        m.debt % 100 === 0 &&
+        m.interest === m.debt / 50 &&
+        integer(m.price, 7, 61),
+      'monthly reconciliation',
+    )
+  }
+  list(b.entries, limits.entries, limits.entries, 'journal')
+  check(integer(b.next, 0, limits.entries - 1), 'journal cursor')
+  let latest = turn
+  for (const row of journal(b)) {
+    record(row, 'turn category memo credits ore balance')
+    name(row.memo)
+    check(
+      integer(row.turn, 0, latest) &&
+        categories.includes(row.category) &&
+        integer(row.balance, -limits.balance, limits.balance) &&
+        integer(row.credits, -2 * limits.balance, 2 * limits.balance) &&
+        integer(row.ore, -2 * limits.balance, 2 * limits.balance) &&
+        integer(row.balance - row.credits, -limits.balance, limits.balance),
+      'journal entry',
+    )
+    latest = row.turn
+  }
+}
+
 /** Validate a complete private draft before the host replaces its live history entry. */
 export function readGalaxy(json: string): Galaxy {
   const g: Galaxy = JSON.parse(json)
@@ -82,10 +164,12 @@ export function readGalaxy(json: string): Galaxy {
   list(g.treaties, count, count, 'treaties')
   for (const row of g.treaties) list(row, count, count, 'treaty row')
   for (const [i, f] of g.factions.entries()) {
+    if (f && !Object.hasOwn(f, 'finance')) f.finance = newFinance()
     record(
       f,
-      'name species government color emblem policy credits ore science tech project ai extinct design leaders',
+      'name species government color emblem policy credits ore science tech project ai extinct design leaders finance',
     )
+    checkFinance(f.finance!, g.turn)
     for (const value of [f.name, f.species, f.government, f.emblem]) name(value)
     check(typeof f.color === 'string' && /^#[0-9a-f]{6}$/i.test(f.color), 'faction colour')
     check(policies.includes(f.policy) && typeof f.ai === 'boolean', 'faction policy')

@@ -1,3 +1,4 @@
+import { type Finance } from '@4xsimulator/sdk/finance'
 export const climates = ['Ocean', 'Desert', 'Garden', 'Ice', 'Volcanic', 'Gas giant', 'Barren'] as const
 export const economies = ['Industry', 'Research', 'Trade'] as const
 export const policies = ['Pioneer', 'Scholar', 'Warlord', 'Merchant'] as const
@@ -36,6 +37,7 @@ export interface Leader {
   active: boolean
 }
 export interface Faction {
+  finance?: Finance
   extinct: boolean
   leaders: Leader[]
   design: { hull: number; weapons: number; drive: number }

@@ -1,3 +1,4 @@
+import { post } from '@4xsimulator/sdk/finance'
 import { leadership } from '@4xsimulator/sdk/leaders'
 import { note, type Faction, type Fleet, type Galaxy, type Planet } from '@4xsimulator/sdk/model'
 
@@ -107,9 +108,7 @@ export function buildFleet(g: Galaxy, system: number, name: string, groups = 1) 
   const reason = buildIssue(g, system, groups)
   if (reason) throw Error(reason)
   spawnFleet(g, system, name, groups * buildCost.power)
-  const f = g.factions[g.player]!
-  f.credits -= buildCost.credits * groups
-  f.ore -= buildCost.ore * groups
+  post(g, g.player, 'Shipyard', name.trim(), -buildCost.credits * groups, -buildCost.ore * groups)
 }
 
 export function defence(p: Planet) {

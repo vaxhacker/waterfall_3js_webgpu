@@ -1,3 +1,4 @@
+import { books, setBudget, statements } from '@4xsimulator/sdk/finance'
 import { leadersTurn } from '@4xsimulator/sdk/leaders'
 import { research, type Galaxy } from '@4xsimulator/sdk/model'
 import { economyTurn } from '@4xsimulator/sdk/economy'
@@ -38,5 +39,36 @@ export function advance(g: Galaxy, steps: number) {
     economyTurn(g)
     aiTurn(g)
     fleetTurn(g)
+  }
+}
+
+/** Replay the same starting positions, orders and AI settings under two rates.
+ * The results include decisions made after settlement, such as fleet purchases. */
+export function compareTaxes(g: Galaxy, alternative: number) {
+  const id = g.player
+  const run = (tax: number) => {
+    const draft = structuredClone(g)
+    setBudget(draft, { tax })
+    advance(draft, 12)
+    const f = draft.factions[id]!
+    const year = statements(books(f)).filter(m => m.turn > g.turn)
+    let population = 0
+    for (const system of draft.systems)
+      for (const p of system.planets) if (p.owner === id) population += p.population
+    return {
+      tax,
+      credits: f.credits,
+      ore: f.ore,
+      population,
+      receipts: year.reduce((total, m) => total + m.taxes, 0),
+      research: year.reduce((total, m) => total + m.science, 0),
+      operations: year.reduce((total, m) => total + m.credits, 0),
+    }
+  }
+  return {
+    turn: g.turn,
+    empire: g.factions[id]!.name,
+    baseline: run(books(g.factions[id]!).budget.tax),
+    alternative: run(alternative),
   }
 }

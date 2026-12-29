@@ -1,3 +1,14 @@
+import {
+  bond,
+  books,
+  deal,
+  journal,
+  market,
+  quote,
+  setBudget,
+  setReserves,
+  statements,
+} from '@4xsimulator/sdk/finance'
 import { appAutomation, command } from '@waterfallsim/sdk/automation'
 import {
   climates,
@@ -84,6 +95,8 @@ function snapshot(g: Galaxy, faction: number) {
     credits: f.credits,
     ore: f.ore,
     science: f.science,
+    budget: { ...books(f).budget },
+    bonds: books(f).debt,
     population: monthly.population,
     troops,
     fleets: g.fleets.filter(fleet => fleet.owner === faction).length,
@@ -216,11 +229,72 @@ export function automation(d: Desk, advance: (g: Galaxy, steps: number) => void)
         'Read an empire, leadership roster, designs, research and treaties. Defaults to the selected faction.',
         { faction },
         [],
-        (g, { faction = g.player }) => ({
-          faction,
-          ...at(g.factions, faction, 'faction'),
-          treaties: g.treaties[faction],
-        }),
+        (g, { faction = g.player }) => {
+          const { finance: _finance, ...side } = at(g.factions, faction, 'faction')
+          return { faction, ...side, treaties: g.treaties[faction] }
+        },
+      ),
+      tool(
+        read,
+        'get_ledger',
+        'Read account history',
+        'List the latest transactions or monthly statements, ten at a time.',
+        { faction, offset, report: choice(['Entries', 'Statements'] as const) },
+        [],
+        (g, a) => {
+          const b = books(at(g.factions, a.faction ?? g.player, 'faction'))
+          return a.report === 'Statements' ? page(statements(b), a.offset) : page(journal(b), a.offset)
+        },
+      ),
+      tool(
+        read,
+        'quote_ore',
+        'Quote ore',
+        'Check the price of a purchase or sale without placing an order.',
+        { side: choice(['Buy', 'Sell'] as const), lots: integer(12, 'Lots of ten ore.', 1) },
+        ['side', 'lots'],
+        (g, a) => {
+          const { supply, demand, bid, ask } = market(g)
+          return { supply, demand, bid, ask, ...quote(g, a.side, a.lots) }
+        },
+      ),
+      tool(
+        write,
+        'trade_ore',
+        'Trade ore',
+        'Execute an order for the selected empire.',
+        { side: choice(['Buy', 'Sell'] as const), lots: integer(12, 'Lots of ten ore.', 1) },
+        ['side', 'lots'],
+        (g, a) => deal(g, a.side, a.lots),
+      ),
+      tool(
+        write,
+        'set_budget',
+        'Set budget',
+        'Change one or more fiscal settings of the selected empire.',
+        {
+          tax: integer(30, 'Income tax rate of 0, 10, 20 or 30 percent.'),
+          services: integer(4, 'Spend 0, 2 or 4 credits per colony.'),
+          grants: integer(4, 'Spend 0, 2 or 4 credits per colony.'),
+          fare: integer(4, 'Ticket price in credits.', 1),
+        },
+        [],
+        (g, a) => {
+          setBudget(g, a)
+          return snapshot(g, g.player)
+        },
+      ),
+      tool(
+        write,
+        'treasury_bond',
+        'Treasury bond',
+        'Issue or repay one 100-credit bond at 2 credits per month.',
+        { action: choice(['Issue', 'Repay'] as const) },
+        ['action'],
+        (g, a) => {
+          bond(g, a.action)
+          return snapshot(g, g.player)
+        },
       ),
       tool(
         read,
@@ -441,7 +515,10 @@ export function automation(d: Desk, advance: (g: Galaxy, steps: number) => void)
         { faction, credits: reserve, ore: reserve, science: integer(1e9, 'Research points in reserve.') },
         ['faction'],
         (g, { faction, ...values }) => {
-          patch(at(g.factions, faction, 'faction'), values)
+          const f = at(g.factions, faction, 'faction')
+          const next = patch({ ...f }, values)
+          setReserves(g, faction, next.credits, next.ore)
+          f.science = next.science
           return snapshot(g, faction)
         },
       ),

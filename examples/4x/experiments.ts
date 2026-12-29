@@ -1,22 +1,45 @@
+import { books } from '@4xsimulator/sdk/finance'
 import { html, svg, nothing } from 'lit'
 import type { DesktopApp } from '@waterfallsim/studio/ui/desktop'
 import { indexedSelect } from '@waterfallsim/sdk/controls'
 import { date, type Desk, type Galaxy } from '@4xsimulator/sdk/model'
 import { advance, standings } from '@4xsimulator/sdk/campaign'
 
-const metrics = ['Population', 'Colonies', 'Fleet power', 'Discoveries', 'Credits', 'Ore']
+const metrics = [
+  'Population',
+  'Colonies',
+  'Fleet power',
+  'Discoveries',
+  'Credits',
+  'Ore',
+  'Operating net',
+  'Income tax',
+  'Transit riders',
+  'Bond principal',
+  'Public spending',
+]
 function sample(g: Galaxy) {
   const people = g.factions.map(() => 0)
   for (const s of g.systems)
     for (const p of s.planets) if (p.owner >= 0) people[p.owner] = people[p.owner]! + p.population
-  return standings(g).map(({ id, worlds, power, tech, faction }) => [
-    people[id]!,
-    worlds,
-    power,
-    tech,
-    faction.credits,
-    faction.ore,
-  ])
+  return standings(g).map(({ id, worlds, power, tech, faction }) => {
+    const b = books(faction)
+    const m = b.months[g.turn % b.months.length]
+    const current = m?.turn === g.turn ? m : undefined
+    return [
+      people[id]!,
+      worlds,
+      power,
+      tech,
+      faction.credits,
+      faction.ore,
+      current?.credits ?? 0,
+      current?.taxes ?? 0,
+      current?.passengers ?? 0,
+      b.debt,
+      current ? current.grants + current.services : 0,
+    ]
+  })
 }
 
 /** A detached run of the same clock. Viewing or abandoning a forecast never changes history. */

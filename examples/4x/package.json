@@ -25,7 +25,9 @@
 		"./leaders": "./leaders.ts",
 		"./forces": "./forces.ts",
 		"./experiments": "./experiments.ts",
-		"./timeline": "./timeline.ts"
+		"./timeline": "./timeline.ts",
+		"./finance": "./finance.ts",
+		"./finance-ui": "./finance-ui.ts"
 	},
 	"peerDependencies": {
 		"@waterfallsim/sdk": "*",
@@ -56,6 +58,8 @@
 		"leaders.ts",
 		"forces.ts",
 		"experiments.ts",
-		"timeline.ts"
+		"timeline.ts",
+		"finance.ts",
+		"finance-ui.ts"
 	]
 }

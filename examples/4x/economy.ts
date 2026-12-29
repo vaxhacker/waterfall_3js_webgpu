@@ -1,4 +1,5 @@
-import { leadership } from '@4xsimulator/sdk/leaders'
+import { books, closeMonth, market, post, settle, statement, tax } from '@4xsimulator/sdk/finance'
+import { leadership, leadersTurn } from '@4xsimulator/sdk/leaders'
 import { economies, note, research, type Faction, type Galaxy, type Planet } from '@4xsimulator/sdk/model'
 
 export function settlementCost(f: Faction) {
@@ -45,7 +46,8 @@ export function troopTrade(p: Planet) {
 export function growth(p: Planet, f: Faction) {
   const space = Math.max(0, housing(p, f) - p.population)
   const fertile = p.climate === 'Garden' || p.climate === 'Ocean'
-  const rate = (fertile ? 3 : 1) + Math.floor(f.tech.Habitats / 2)
+  const { tax, services } = books(f).budget
+  const rate = Math.max(0, (fertile ? 3 : 1) + Math.floor(f.tech.Habitats / 2) + 1 - tax / 10 + services / 2)
   const shortage = f.credits < 0 || f.ore < 0
   const pressure = Math.min(3, Math.ceil(Math.max(0, stationed(p) - p.population) / 8))
   const change = (shortage ? 0 : Math.min(space, rate)) - pressure
@@ -59,6 +61,7 @@ export function production(p: Planet, f: Faction, focus = p.focus) {
   const governance = Math.ceil(leadership(f, 'Governor') / 2)
   const researchBonus = Math.ceil(leadership(f, 'Scientist') / 2)
   const output =
+    books(f).budget.grants / 2 +
     labs +
     Math.floor(labor / 3) +
     researchBonus +
@@ -85,6 +88,7 @@ export function production(p: Planet, f: Faction, focus = p.focus) {
 
 function accounts(g: Galaxy) {
   const funds = g.factions.map(() => ({
+    taxes: 0,
     credits: 0,
     ore: 0,
     science: 0,
@@ -118,6 +122,7 @@ function accounts(g: Galaxy) {
       const income = production(p, f)
       const total = funds[p.owner]!
       total.colonies++
+      total.taxes += tax(p, f)
       total.population += p.population
       total.growth += growth(p, f)
       total.ore += income.ore
@@ -146,20 +151,24 @@ function accounts(g: Galaxy) {
     fund.credits += fund.trade - fund.upkeepCredits
     fund.ore -= fund.upkeepOre
   })
-  return funds
+  return funds.map((fund, i) => ({ ...fund, ...settle(g, i, fund) }))
+}
+
+// Annual retirements and promotions occur just before settlement. Project
+// only the fields that leadersTurn edits to avoid copying charts and journals.
+export function forecast(g: Galaxy) {
+  const next = {
+    ...g,
+    turn: g.turn + 1,
+    log: [],
+    factions: g.factions.map(f => ({ ...f, leaders: f.leaders.map(l => ({ ...l })) })),
+  }
+  leadersTurn(next)
+  return { factions: next.factions, accounts: accounts(next) }
 }
 
 export function monthlyIncome(g: Galaxy, factionIndex = g.player) {
-  return accounts(g)[factionIndex]!
-}
-
-function balance(value: number) {
-  return Math.max(-1e9, Math.min(1e9, value))
-}
-
-function charge(f: Faction, cost: { credits: number; ore: number }) {
-  f.credits = balance(f.credits - cost.credits)
-  f.ore = balance(f.ore - cost.ore)
+  return forecast(g).accounts[factionIndex]!
 }
 
 function nextProject(f: Faction) {
@@ -169,16 +178,19 @@ function nextProject(f: Faction) {
 /** Forecasts use opening populations, so growth and new discoveries affect next month's income. */
 export function economyTurn(g: Galaxy) {
   const funds = accounts(g)
+  const price = market(g).ask
   for (const star of g.systems)
     for (const p of star.planets) {
       if (p.owner >= 0 && !g.factions[p.owner]!.extinct) p.population += growth(p, g.factions[p.owner]!)
     }
   g.factions.forEach((f, i) => {
-    if (f.extinct) return
+    if (f.extinct) {
+      if (f.finance) f.finance.orders = f.finance.volume = 0
+      return
+    }
     const income = funds[i]!
     const inDebt = f.credits < 0 || f.ore < 0
-    f.credits = balance(f.credits + income.credits)
-    f.ore = balance(f.ore + income.ore)
+    closeMonth(g, i, statement(g, i, income, g.turn, price))
     if (inDebt !== (f.credits < 0 || f.ore < 0))
       note(g, f.name + (inDebt ? ' cleared its debt.' : ' exhausted its reserves.'))
     f.science = Math.min(1e9, f.science + income.science)
@@ -210,7 +222,8 @@ export function colonize(g: Galaxy, system: number, planet: number) {
   if (issue) throw Error(issue)
   const f = g.factions[g.player]!
   const p = g.systems[system]!.planets[planet]!
-  charge(f, settlementCost(f))
+  const cost = settlementCost(f)
+  post(g, g.player, 'Settlement', p.name, -cost.credits, -cost.ore)
   const surveys = g.systems[system]!.surveyed
   if (!surveys.includes(g.player)) surveys.push(g.player)
   p.owner = g.player
@@ -229,7 +242,8 @@ export function upgrade(g: Galaxy, system: number, planet: number) {
   const issue = upgradeIssue(g, system, planet)
   if (issue) throw Error(issue)
   const p = g.systems[system]!.planets[planet]!
-  charge(g.factions[p.owner]!, upgradeCost(p))
+  const cost = upgradeCost(p)
+  post(g, p.owner, 'Infrastructure', p.name, -cost.credits, -cost.ore)
   p.level++
   note(g, `${p.name} infrastructure reached level ${p.level}.`)
 }

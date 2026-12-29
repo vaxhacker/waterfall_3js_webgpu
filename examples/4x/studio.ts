@@ -1,3 +1,5 @@
+import { financeApps, financeStyles, signed } from '@4xsimulator/sdk/finance-ui'
+import { monthlyIncome } from '@4xsimulator/sdk/economy'
 import { html, css, LitElement, nothing } from 'lit'
 import { offerPage, scriptPanel } from '@waterfallsim/sdk/automation'
 import { EventLog, logger } from '@waterfallsim/studio/scene/event-log'
@@ -156,7 +158,7 @@ function home(g: Galaxy) {
 }
 
 export class FourXDesktop extends LitElement implements Desk {
-  static override styles = [...foundation, styles]
+  static override styles = [...foundation, styles, financeStyles]
   readonly desktop = new Desktop(this, () =>
     this.renderRoot.querySelector<HTMLElement>('instrument-menu')?.focus(),
   )
@@ -218,6 +220,7 @@ export class FourXDesktop extends LitElement implements Desk {
       ...designApps(this),
       ...fleetApps(this),
       ...economyApps(this),
+      ...financeApps(this),
       ...councilApps(this),
       ...leadersApps(this),
       ...technologyApps(this),
@@ -533,6 +536,7 @@ export class FourXDesktop extends LitElement implements Desk {
       description: 'Run, pause or step through time and watch empires interact.',
       view: () => {
         const g = this.game
+        const n = monthlyIncome(g)
         return html`<section class="instrument" data-panel="time">
      <div class="row"><h2 class="mono">${date(g.turn)}</h2><strong>${this.rate ? this.rate + ' months / second' : 'Paused'}</strong></div>
      <div class="row">
@@ -557,6 +561,9 @@ export class FourXDesktop extends LitElement implements Desk {
       <p>Stars count systems held exclusively. Tech sums the three research fields. Fleet shows total hull power.</p>
      </div>
      <div class="card">
+      <strong>${g.factions[g.player]!.name} · Monthly forecast</strong>
+      <div class="row mono"><span>${signed(n.credits)} cr</span><span>${signed(n.ore)} ore</span><span>${signed(n.science)} science</span></div>
+      <small>Includes ${n.taxes} tax and ${n.tickets - n.running} transit profit, before new orders.</small>
       <strong>Try a deployment</strong>
       <p>Pick a world and station soldiers in Garrisons. Advance time and watch the treasury. Rewind in History and try a smaller force.</p>
       <p>Every empire can act independently. Edit their designs, resolve a crisis or leave the simulation running. Event Viewer records what happens.</p>
@@ -671,7 +678,7 @@ export class FourXDesktop extends LitElement implements Desk {
    <instrument-menu .available=${available} .extensions=${this.desktop.apps} .artwork=${this.desktop.artwork}
      @open-extension=${(e: CustomEvent<string>) => this.open(e.detail)}></instrument-menu>
    <span class="brand"><b>4X</b>Simulator</span>
-   <div class="pins">${['factions', 'galaxy', 'worlds', 'leaders', 'garrisons', 'economy', 'events'].map(id => this.pin(id))}</div>
+   <div class="pins">${['factions', 'galaxy', 'worlds', 'leaders', 'garrisons', 'economy', 'treasury', 'events'].map(id => this.pin(id))}</div>
    <div class="history">
     ${this.pin('history')}
     <button title="Undo" aria-label="Undo" ?disabled=${!this.history.canUndo} @click=${() => this.travel('undo')}>${icon('undo', 17)}</button>

@@ -38,6 +38,32 @@ Open `.cache/sdk/4x.html`. The SDK consumer also includes 4XSimulator in the App
 
 Drag to look around and pinch or scroll to zoom. Shift-click selects without opening a window. Focus the map to fly with WASD, rise with E, descend with Q, aim with the arrows, zoom with + and −, reset with Home or inspect with Enter. Ctrl or Cmd + Z undoes an edit. Add Shift to redo. Native text fields keep their own editing shortcuts.
 
+## Follow an empire's money
+
+Start with **Budget**. Compare a 30% tax rate with the starting 10%. **Compare 12 months** plays two private copies from the current month. A high tax can raise receipts and slow growth. Construction or conflict can turn a tax gain into a lower ending balance. Neither run changes the timeline. Select a rate in the Income tax row to adopt it.
+
+- **Treasury** shows the next settlement and the last 24 monthly statements. Pick cash, operating net, opening population or monthly science to change the graph. The dashed segment is a forecast. Choose an earlier month to see its receipts and expenses.
+- **Budget** sets tax, public services and lab grants per colony. Each 10 percentage points above 10% costs one growth. Each 2 credits spent on services adds one growth, subject to housing. Each 2 credits spent on research adds one science before debt penalties. A treasury bond brings in 100 credits and costs 2 each month until repaid.
+- **Transit** compares four fares using passenger demand and seats. Multiple colonies in one system share a port. The most populous port becomes the hub. Trade districts and gardens attract riders. Higher drives and infrastructure raise capacity. Hostile ships or colonies block routes and lines suspend service if the fare cannot cover the trip.
+- **Ore Exchange** quotes blocks of ten ore. Mines influence supply. Population, infrastructure and fleets influence demand. Each lot moves the price for all empires until the next monthly reset. The bid and ask include dealer costs. Each empire can buy or sell up to 12 lots combined per month.
+- **General Ledger** shows the latest 96 entries per empire, including scenario reserve adjustments, market trades, construction, borrowing and operating settlements. The category and period filters change the totals. Running balances always include every transaction.
+- **Census** ranks empires and the selected empire's colonies by population, growth, credits, ore or science. Colony credits include tax and local trade before empire-wide expenses.
+
+The forecast uses opening populations and the coming month's officer changes. The monthly close happens before new AI orders, so a ship purchase can leave less money in the treasury than the close. Operating net excludes purchases and borrowing. Negative cash or ore stops growth, reduces science and causes fleet attrition. Outstanding bonds alone do not trigger those penalties.
+
+This WaterfallScript experiment issues a bond, changes the budget and advances a year. Submit it as one edit and undo to compare another policy.
+
+```js
+treasury_bond({ action: "Issue" });
+set_budget({ tax: 20, services: 2, grants: 2, fare: 3 });
+advance({ steps: 12 });
+get_ledger({ report: "Statements" }).results[0];
+```
+
+Use `quote_ore({side:"Sell",lots:2})` to preview an order, `trade_ore({side:"Sell",lots:2})` to execute it and `get_ledger()` to inspect the transactions. `get_economy()` includes operating details, fiscal settings and outstanding principal. These controls and reports apply to the selected empire. The ledger also has its own account selector.
+
+Full simulation saves carry the books, settings and all timeline branches. A save from the observer build without finance records receives default settings and empty books. Keep the finance-enabled build for reopening saves created here.
+
 ## Try a script
 
 Use `help()` in WaterfallScript for the full catalog. Indices start at zero. This reads the closing balance of a projected deployment without committing anything.

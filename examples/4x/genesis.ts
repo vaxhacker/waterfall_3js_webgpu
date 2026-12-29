@@ -1,3 +1,4 @@
+import { newFinance } from '@4xsimulator/sdk/finance'
 import { MapProject, type Cell } from '@mapsimulator/sdk/model'
 import { initialLeaders } from '@4xsimulator/sdk/leaders'
 import { economies, note, type Faction, type Galaxy, type Planet, type System } from '@4xsimulator/sdk/model'
@@ -112,6 +113,7 @@ export function addFaction(g: Galaxy, system: number, planet: number): void {
     throw Error('Choose an unclaimed planet for the new capital.')
   const [name, species, government, color, emblem, policy] = founder
   const faction: Faction = {
+    finance: newFinance(),
     name,
     species,
     government,

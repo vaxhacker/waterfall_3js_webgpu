@@ -123,6 +123,26 @@ export async function fourXChecks(page, mobile) {
     await page.evaluate((id) => window.fourXSimulator.desktop.close(id), id)
   }
   assert.deepEqual((await desk(page)).game, trial.game)
+  // The report and the hypothetical year do not create a history step.
+  const balance = (await desk(page)).game
+  await open(page, 'Budget')
+  const budget = page.locator('#desktop-budget')
+  await button(budget, 'Compare 12 months').click()
+  await budget.getByText('Ending cash', { exact: true }).waitFor()
+  assert.deepEqual((await desk(page)).game, balance)
+  await button(budget, '20%').click()
+  assert.equal((await desk(page)).game.factions[0].finance.budget.tax, 20)
+  await button(budget, 'Issue 100').click()
+  assert.equal((await desk(page)).game.factions[0].credits, balance.factions[0].credits + 100)
+  await button(budget, 'Close Budget').click()
+  await open(page, 'General Ledger')
+  const ledger = page.locator('#desktop-ledger')
+  await ledger.getByLabel('Category', { exact: true }).selectOption('4')
+  await ledger.getByText('Bond issue', { exact: true }).waitFor()
+  await button(ledger, 'Close General Ledger').click()
+  await button(page, 'Undo').click()
+  await button(page, 'Undo').click()
+  assert.deepEqual((await desk(page)).game, balance)
   console.log(
     '4XSimulator',
     mobile ? 'phone' : 'desktop',

@@ -1,3 +1,4 @@
+import { books, setReserves, tax } from '@4xsimulator/sdk/finance'
 import { html, nothing } from 'lit'
 import { indexedSelect, toggleButton } from '@waterfallsim/sdk/controls'
 import type { DesktopApp } from '@waterfallsim/studio/ui/desktop'
@@ -65,7 +66,7 @@ function development(d: Desk, p: Planet) {
         <span class="mono">${y.credits}</span><span class="mono">${y.ore}</span><span class="mono">${y.science}</span>
       </button>`
     })}
-    <p>Choose a focus. Output includes ${troopTrade(p)} credits from local trade.</p>
+    <p>Choose a focus. Output includes ${troopTrade(p)} credits from local trade. Income tax adds ${tax(p, f)} credits at ${books(f).budget.tax}%.</p>
   </div>
   <div class="card">
     <h3>Infrastructure · ${p.level} / 10</h3>
@@ -115,7 +116,7 @@ function colonies(d: Desk) {
         <span class="mono">${f.credits} credits <strong>${signed(income.credits)}</strong></span>
         <span class="mono">${f.ore} ore <strong>${signed(income.ore)}</strong></span>
       </div>
-      <small>Monthly balances include trade and upkeep.</small>
+      <small>Monthly balances include tax, transit, trade and expenses.</small>
     </div>
     ${selectors(d)}
     <div>
@@ -207,7 +208,7 @@ function resource(label: string, reserve: number, net: number, expense: number) 
       <i style="height:6px;background:#ffad92;width:${(expense / scale) * 100}%"></i>
     </div>
     <small style="color:#83f3df">Output ${gross}</small>
-    <small style="color:#ffad92">Upkeep ${expense}</small>
+    <small style="color:#ffad92">Expenses ${expense}</small>
     <span class="mono" style="color:${net < 0 ? '#ffad92' : '#83f3df'}">${signed(net)} / mo</span>
   </div>`
 }
@@ -248,7 +249,9 @@ function ledger(d: Desk): DesktopApp {
             'Set the balance immediately. Enter a whole number.',
             n =>
               d.edit(draft => {
-                draft.factions[i]![key] = n
+                const side = draft.factions[i]!
+                if (key === 'science') side.science = n
+                else setReserves(draft, i, key === 'credits' ? n : side.credits, key === 'ore' ? n : side.ore)
                 note(draft, f.name + ' · ' + label + ' set to ' + n + '.')
               }),
             true,
@@ -267,7 +270,7 @@ function ledger(d: Desk): DesktopApp {
             d.refresh()
           },
         )}</label>
-        <div class="grid">${resource('Credits', f.credits, y.credits, y.upkeepCredits)}${resource('Ore', f.ore, y.ore, y.upkeepOre)}</div>
+        <div class="grid">${resource('Credits', f.credits, y.credits, y.upkeepCredits + y.services + y.grants + y.running + y.interest)}${resource('Ore', f.ore, y.ore, y.upkeepOre)}</div>
         ${
           f.extinct
             ? html`<p>This empire is dissolved. It earns no income and pays no upkeep.</p>`
@@ -276,23 +279,31 @@ function ledger(d: Desk): DesktopApp {
             debt
               ? 'Debt stops population growth, halves science output and wears down fleets.'
               : y.credits < 0 || y.ore < 0
-                ? 'Monthly upkeep exceeds production. Reserves cover the shortfall until they run out.'
-                : 'Production covers monthly upkeep.'
+                ? 'Monthly costs exceed income. Reserves cover the shortfall until they run out.'
+                : 'Income covers monthly costs.'
           } Estimates exclude construction and new orders.</p>`
         }
         <div class="card">
           <div style="display:grid;grid-template-columns:minmax(0,1.5fr) repeat(2,minmax(0,1fr));gap:6px;font-size:13px">
             <h3>Monthly</h3><small style="text-align:right">Credits</small><small style="text-align:right">Ore</small>
-            ${row('Colonies', y.credits + y.upkeepCredits - y.trade - y.localTrade - y.governance, y.ore + y.upkeepOre)}
+            ${row('Colonies', y.sales - y.localTrade - y.governance, y.ore + y.upkeepOre)}
             ${row('Governor', y.governance, 0)}
             ${row('Local trade', y.localTrade, 0)}
             ${row('Trade pacts', y.trade, 0)}
+            ${row('Income tax', y.taxes, 0)}
+            ${row('Transit fares', y.tickets, 0)}
+            ${row('Line costs', -y.running, 0)}
+            ${row('Public services', -y.services, 0)}
+            ${row('Lab grants', -y.grants, 0)}
+            ${row('Bond interest', -y.interest, 0)}
+            ${y.overflow ? row('Balance limit', -y.overflow, 0) : nothing}
             ${row('Garrisons', -y.troopCredits, -y.troopOre)}
             ${row('Fleets', -y.fleetCredits, -y.fleetOre)}
+            ${row('Net change', y.credits, y.ore)}
           </div>
           <p>${y.colonies} colonies · Population ${y.population} (${signed(y.growth)} / mo)</p>
           <small>Garrisons buy supplies locally. When troops outnumber residents, growth falls by up to 3 per month.</small>
-          <p>Science ${f.science} (${signed(y.science)} / mo) · Scientists ${signed(y.researchBonus)} · Debt ${signed(-y.scienceLost)}</p>
+          <p>Science ${f.science} (${signed(y.science)} / mo) · Grants ${signed(y.grants / 2)} · Scientists ${signed(y.researchBonus)} · Debt ${signed(-y.scienceLost)}</p>
         </div>
         <div class="card">
           <h3>Set reserves</h3>
@@ -303,8 +314,7 @@ function ledger(d: Desk): DesktopApp {
               ? html`<button class="primary" @click=${() =>
                   d.edit(draft => {
                     const target = draft.factions[i]!
-                    target.credits = Math.max(0, target.credits)
-                    target.ore = Math.max(0, target.ore)
+                    setReserves(draft, i, Math.max(0, target.credits), Math.max(0, target.ore))
                     note(draft, f.name + ' received aid to clear its debt.')
                   })}>Clear debt</button>`
               : nothing
