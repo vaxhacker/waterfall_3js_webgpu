@@ -123,7 +123,7 @@ for (const name of [
     )
   }
   if (name !== 'tools') {
-    for (const shared of ['automation', 'webmcp', 'waterfall-script']) {
+    for (const shared of ['automation', 'webmcp', 'script/runtime']) {
       assert.ok(
         Object.keys(demo.inputs).includes('node_modules/@waterfallsim/sdk/' + shared + '.js'),
         name + ' must use the installed ' + shared + ' module',

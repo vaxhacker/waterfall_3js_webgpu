@@ -1,5 +1,5 @@
 import { registerTools, type ToolDescription } from '@waterfallsim/sdk/webmcp'
-import { display, Fields, WaterfallScript, type Value, type Spend } from '@waterfallsim/sdk/waterfall-script'
+import { display, Fields, WaterfallScript, type Value, type Spend } from '@waterfallsim/sdk/script/runtime'
 
 export type Arguments = Record<string, unknown>
 export interface AppCommand extends ToolDescription {

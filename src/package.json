@@ -1136,7 +1136,7 @@
     "./scene/water-response": "./sim/water-response.ts",
     "./scene/water-stain": "./sim/water-stain.ts",
     "./scene/water-tour": "./sim/water-tour.ts",
-    "./scene/waterfall-script": "./sim/waterfall-script.ts",
+    "./scene/waterfall-script": "./sim/script-api.ts",
     "./scene/waterfront": "./sim/waterfront.ts",
     "./scene/waterway": "./sim/waterway.ts",
     "./scene/waterway-tour": "./sim/waterway-tour.ts",

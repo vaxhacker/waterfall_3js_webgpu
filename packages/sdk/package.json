@@ -127,9 +127,9 @@
       "types": "./types/automation.d.ts",
       "import": "./automation.js"
     },
-    "./waterfall-script": {
-      "types": "./types/waterfall-script.d.ts",
-      "import": "./waterfall-script.js"
+    "./script/runtime": {
+      "types": "./types/script/runtime.d.ts",
+      "import": "./script/runtime.js"
     },
     "./webmcp": {
       "types": "./types/webmcp.d.ts",

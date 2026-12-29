@@ -8,7 +8,7 @@ This package is private. Install the archive built by `npm run sdk:pack` in the
 WaterfallSim checkout. The command prints its path. Install from your app
 with `npm install /path/to/waterfallsim-sdk-0.1.0-dev.0.tgz`. Add `lit@^3.3.3`
 if you use the controls. Add `@babel/parser@^7.28.6` and `@babel/types@^7.29.20`
-for `automation` and `waterfall-script`. The browser registry, EQ, parameters
+for `automation` and `script/runtime`. The browser registry, EQ, parameters
 and history work without a parser. Bundle the app with an ES2022-compatible bundler.
 
 ## Import individual parts
@@ -27,7 +27,7 @@ the individual part share one implementation. For example, importing
 | `audio/nodes` | `audio/decibels`, `audio/envelope`, `audio/spectrum`, `audio/stereo-stats` |
 | `audio/mastering` | `audio/fourier`, `audio/mastering-worklet`, `audio/module` |
 | `dom` | Single module |
-| `automation` | `waterfall-script`, `webmcp` |
+| `automation` | `script/runtime`, `webmcp` |
 
 ## WaterfallScript and WebMCP
 

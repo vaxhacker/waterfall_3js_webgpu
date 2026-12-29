@@ -99,8 +99,8 @@
       "@waterfallsim/sdk/automation": [
         "./packages/sdk/automation.ts"
       ],
-      "@waterfallsim/sdk/waterfall-script": [
-        "./packages/sdk/waterfall-script.ts"
+      "@waterfallsim/sdk/script/runtime": [
+        "./src/sim/waterfall-script.ts"
       ],
       "@waterfallsim/sdk/webmcp": [
         "./packages/sdk/webmcp.ts"

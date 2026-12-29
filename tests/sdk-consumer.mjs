@@ -78,7 +78,7 @@ async function consume(folder, example, modules) {
     input: ['input/focus', 'input/names', 'input/gamepads'],
   }
   const entries = modules.flatMap(id => [id, ...(parts[id] ?? [])]).map(id => installed + '/' + id + '.js')
-  if (example) entries.push(...['automation', 'webmcp', 'waterfall-script'].map(id => installed + '/' + id + '.js'))
+  if (example) entries.push(...['automation', 'webmcp', 'script/runtime'].map(id => installed + '/' + id + '.js'))
   if (example === 'mixer') entries.push('node_modules/@waterfallmusic/sdk/waterfallmusic/clip-automation.ts', 'node_modules/@waterfallmusic/sdk/clips.ts', 'node_modules/@waterfallmusic/sdk/transport.ts')
   for (const entry of entries) assert.ok(inputs.includes(entry), entry)
   for (const dep of inputs) {
