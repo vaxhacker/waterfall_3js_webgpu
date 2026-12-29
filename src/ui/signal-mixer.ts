@@ -131,6 +131,8 @@ export class SignalMixer extends LitElement {
     </section>
     <section class="sheet result" aria-label="Result">
       <div class="rail"><b>02</b><strong>Result</strong>
+        <button type="button" ?disabled=${!sources.length} aria-pressed=${bypass}
+          @click=${() => this.edit({ bypass: !bypass })}>${bypass ? 'Bypassed' : 'Bypass'}</button>
         <div class="modes" role="group" aria-label="How to combine sources">
           ${mixModes.map(name => html`<button title=${hints[name]} aria-pressed=${mode === name} ?disabled=${!sources.length}
             @click=${() => this.edit({ mode: name })}>${name}</button>`)}

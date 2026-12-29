@@ -769,3 +769,9 @@ h3 .stars {
   max-width: max(min(1140px, 100vw - 16px), 78vw);
   max-height: max(min(500px, 100dvh - 16px), 78dvh);
 }
+@container (max-width: 430px) {
+  .find { gap: 5px; }
+  .find > label { flex-basis: 112px; padding-inline: 6px; gap: 4px; }
+  .find input[type='search'] { min-width: 0; }
+  .find > label svg { display: none; }
+}

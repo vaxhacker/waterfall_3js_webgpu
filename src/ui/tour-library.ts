@@ -1,7 +1,7 @@
 import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import type { Preview } from '@waterfallsim/studio/ui/browser'
 import { LitElement, html, type PropertyValues } from 'lit'
-import { sameTour, withFollow, type Follow, type Tour } from '@waterfallsim/studio/scene/tours'
+import { sameTour, tourDuration, withFollow, type Follow, type Tour } from '@waterfallsim/studio/scene/tours'
 import { foundation } from '@waterfallsim/studio/ui/foundation'
 import { emit } from '@waterfallsim/studio/ui/events'
 import { action } from '@waterfallsim/studio/ui/shared'
@@ -69,6 +69,9 @@ export class TourLibrary extends LitElement {
         <header>
           ${icon('slideshow', 21)}
           <h2>Tours</h2>
+          <span class="running-order" title=${this.selected.name}>
+            <b>${this.selected.name || 'Untitled tour'}</b> ${tourDuration(this.selected)}
+          </span>
           ${action('close', 'Close tours', this.close)}
         </header>
         <tour-picker .renderer=${this.renderer} .source=${this.source}

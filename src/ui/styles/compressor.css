@@ -91,13 +91,9 @@
   width: min(100%, 211px);
 }
 
-.open-input {
-  font: inherit;
-  color: var(--aqua);
-  min-height: 26px;
-  padding-inline: 4px;
-  text-decoration: underline;
-}
+.color-stage { min-width:0; text-align:center; }
+.color-stage[data-idle] { --ring:#b5c6c8; }
+.color-stage small { display:block; font:12px/1.3 system-ui; color:#b5d8df; }
 
 /* The circuit row spans both the gain computer and the separate output
    bank on a wide rack. Keep the picker and its route controls together

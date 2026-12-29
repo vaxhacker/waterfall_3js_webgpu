@@ -295,9 +295,8 @@ section {
   .caption { font-size: 11px; padding-inline: 0; }
   .rhythm > div:first-child { display: grid; gap: 0; min-height: 3lh; align-content: center; }
   .pattern { gap: 2px; height: 22px; }
-  [data-note] tspan { display: none; }
-  [data-note] text { font-size: 28px; }
-  [data-note].high text { font-size: 22px; }
+  [data-note] text { font-size: 25px; }
+  [data-note].high text { font-size: 20px; }
 }
 @media (forced-colors: active) {
   [data-note] path { stroke: ButtonText; fill: ButtonFace; }

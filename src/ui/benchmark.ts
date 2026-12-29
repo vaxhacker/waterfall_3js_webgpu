@@ -24,8 +24,10 @@ import type { DeviceLimitsPanel } from '@waterfallsim/studio/ui/device-limits'
 import '@waterfallsim/studio/ui/audio-status'
 import type { RayMode } from '@waterfallsim/studio/scene/water-rays'
 import type { DeviceLimits } from '@waterfallsim/studio/scene/device-budget'
-import { logger } from '@waterfallsim/studio/scene/event-log'
-import { preset, presets } from '@waterfallsim/studio/scene/settings'
+import { eventLog, logger, sources } from '@waterfallsim/studio/scene/event-log'
+import type { EditHistory } from '@waterfallsim/studio/scene/edit-history'
+import { debugChains, debugSound } from '@waterfallsim/studio/scene/sound-debug'
+import { defaults, preset, presets } from '@waterfallsim/studio/scene/settings'
 import { action } from '@waterfallsim/studio/ui/shared'
 import { emit } from '@waterfallsim/studio/ui/events'
 import { versionLabel } from '@waterfallsim/studio/ui/release'
@@ -46,12 +48,32 @@ function downloadJSON(name: string, result: unknown) {
   setTimeout(() => URL.revokeObjectURL(a.href), 10000)
 }
 
+// Describe the current branch without serializing saved values, custom labels,
+// imported files, links, scripts or console text. Only run on explicit export.
+function debugHistory(history?: EditHistory) {
+  if (!history) return
+  const steps = []
+  for (let id = history.line.at; id && steps.length < 50;) {
+    const step = history.step(id)
+    if (!step) break
+    const { at, kind, origin, visit, after, parent } = step
+    const fields = Object.keys(after).filter(key => Object.hasOwn(defaults, key))
+    steps.push({
+      id, parent, at, kind, scene: visit.index, input: origin.input, fields: fields.slice(0, 64),
+      fieldCount: fields.length, effects: debugChains(after.effectChains),
+    })
+    id = parent
+  }
+  return { began: history.began, root: history.root.index, at: history.line.at, tip: history.line.tip, steps: steps.reverse() }
+}
+
 const milliseconds = (n?: number) => (n === undefined ? '—' : `${n.toFixed(1)} ms`)
 
 export class ScorePanel extends LitElement {
   private readonly stripes = titleStripes(this)
   static override properties = {
     lab: { attribute: false },
+    history: { attribute: false },
     running: { state: true },
     monitor: { state: true },
     view: { state: true },
@@ -61,6 +83,7 @@ export class ScorePanel extends LitElement {
     status: { state: true },
   }
   declare lab: Lab
+  declare history?: EditHistory
   declare running: boolean
   declare monitor: boolean
   declare view: View
@@ -338,8 +361,14 @@ export class ScorePanel extends LitElement {
       })),
     })
   }
-  private trace() {
-    const samples = this.lab.stats.recent()
+  trace() {
+    const { lab } = this
+    const samples = lab.stats.recent()
+    const events = eventLog.events.slice(-100).map(({ at, since, count, source, level, message, detail }) => ({
+      at, since, count, level, source: sources.find(name => name === source),
+      audioFailure: message === 'The sound failed. The picture goes on' || undefined,
+      error: /^(?:TypeError|ReferenceError|RangeError|InvalidStateError|NotSupportedError|Error):/.exec(detail)?.[0].slice(0, -1),
+    }))
     downloadJSON('Waterfall-Trace-v1', {
       ...this.metadata(),
       display: this.lab.hdrActive ? 'HDR' : 'SDR',
@@ -349,6 +378,12 @@ export class ScorePanel extends LitElement {
       timing: 'Main canvas only. Completion is queue notification latency. GPU is sampled main graphics passes.',
       summary: summarize(samples),
       samples,
+      debug: {
+        capturedAt: Date.now(),
+        scene: { index: lab.index, name: presets[lab.index]?.name, ...debugSound(lab.settings) },
+        audio: { ...lab.audio.debugState(), updateFailed: lab.audioUpdateFailed },
+        history: debugHistory(this.history), events,
+      },
     })
   }
   static override styles = [...foundation, dialogStyles, controls, benchmarkStyles]
@@ -379,7 +414,7 @@ export class ScorePanel extends LitElement {
       lowFps,
     } = stats.snapshot(performance.now(), sim.paused)
     return html`<div class="metrics">
-        <span title="Submissions in the last second">${sim.paused && !samples.length ? '—' : fps} FPS</span>
+        <span title="Submissions in the last second">${samples.length ? `${fps} FPS` : sim.paused ? '— FPS' : 'Waiting for frames'}</span>
         <span title="Mean interval between submissions">Mean ${milliseconds(frameMs?.mean)}</span>
         <span>1% low · ${lowFps?.toFixed(1) ?? '—'}</span>
       </div>

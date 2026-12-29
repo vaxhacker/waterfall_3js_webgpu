@@ -46,10 +46,12 @@ export class VideoEffectsStudio extends InstrumentPanel {
     return html`<article aria-label=${appTitles.videofx}>
       <header>
         <h2>${appTitles.videofx}</h2>
-        <button type="button" class="fade" ?disabled=${!!this.preview} aria-pressed=${!!this.black}
-          aria-description="Fade the picture out or back in over one second. Audio keeps playing."
-          @click=${() => emit(this, 'program-fade', null)}>${this.black ? 'Fade back up' : 'Fade to Black'}</button>
-        <small>Picture only · 1 s</small>
+        <div class="transition">
+          <button type="button" class="fade" ?disabled=${!!this.preview} aria-pressed=${!!this.black}
+            aria-description="Fade the picture out or back in over one second. Audio keeps playing."
+            @click=${() => emit(this, 'program-fade', null)}>${this.black ? 'Fade back up' : 'Fade to Black'}</button>
+          <small>Picture only · 1 s</small>
+        </div>
         <preset-picker instant compact subject=${appTitles.videofx} .bank=${appBanks.videofx} .settings=${s} .hint=${lookHint}></preset-picker>
       </header>
       <div class="screen" ?hidden=${!this.watchVideo}>

@@ -148,7 +148,7 @@ test('the two buses swap and the matrix independently feeds FX, tape and record'
 })
 
 test('eight routing memories survive scenes, skip empty keys, reject unrelated values and follow PX24', () => {
-  const s = { ...m.defaults, audioTempo:120, routerPreview:3, dubMix:63, filter:'CRT', filterMix:.6 }
+  const s = { ...m.defaults, audioTempo:120, audioSwing:0, routerPreview:3, dubMix:63, filter:'CRT', filterMix:.6 }
   assert.equal(m.onPanel({ ...s,routerRecall:8 }).routerProgram,5)
   for (let n=1;n<=8;n++) {
     s.routerBank = m.storeSetup({...s,routerProgram:n%6,routerRecord:n%7,dubMix:10*n,routerEffects:(n+1)%6},n)
@@ -178,6 +178,11 @@ test('eight routing memories survive scenes, skip empty keys, reject unrelated v
   const driven=m.validateSettings({...s,px24})
   assert.equal(m.routedPicture(m.modulate(driven,0)).dubMix,10)
   assert.equal(m.routedPicture(m.modulate(driven,.125)).dubMix,80)
+  // At 50% swing the second sixteenth starts at 187.5 ms, still within a 250 ms pair.
+  const swung=m.validateSettings({...driven,audioSwing:50})
+  assert.equal(m.routedPicture(m.modulate(swung,.125)).dubMix,10)
+  assert.equal(m.routedPicture(m.modulate(swung,.1875)).dubMix,80)
+  assert.equal(m.routedPicture(m.modulate(swung,.25)).dubMix,10)
   assert.equal(driven.dubMix,63)
   assert.equal(driven.routerRecall,0)
   const detector = { ...s,routes:{ routerRecall:16 } }

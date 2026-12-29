@@ -40,7 +40,8 @@ tool-trace { height: clamp(103px, 17dvh, 148px); }
   display: grid;
   grid-template-columns: repeat(3,minmax(0,1fr));
   gap: 4px;
-  align-items: start;
+  /* Stretch dial tracks to share the tallest label in this bank. */
+  align-items: stretch;
   padding: 8px 3px 6px;
   border: 1px solid #070d18aa;
   background: linear-gradient(135deg, #fff1, #060b1a44 70%, #0002);
@@ -68,4 +69,7 @@ tool-trace { height: clamp(103px, 17dvh, 148px); }
 
 @media (max-width: 660px) and (min-height: 521px) {
   tool-trace { height: clamp(98px, 15dvh, 122px); }
+}
+.tool-dials flow-slider[rotary] {
+  grid-template-rows: minmax(auto, 1fr) var(--size) auto auto;
 }

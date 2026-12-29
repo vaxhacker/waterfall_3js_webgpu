@@ -162,8 +162,14 @@ try {
   await page.keyboard.press('-')
   assert.ok((await read()).zoom < zoom.zoom)
   await button.press('ArrowDown')
+  const framing = async () => {
+    const { zoom, size, crosshair } = await read()
+    return { zoom, size, crosshair }
+  }
+  const originalGlass = await framing()
   await panel.getByRole('button',{name:'Freeze'}).click()
   await panel.getByRole('button',{name:'Split'}).click()
+  assert.deepEqual(await framing(), originalGlass)
   for (const name of ['Pixels','Square','Crosshair']) await panel.getByRole('switch',{name}).click()
   const size = panel.getByRole('slider',{name:'Size'})
   await size.press('ArrowRight')

@@ -84,14 +84,18 @@ canvas, .stage input {
 }
 .rail {
   display: grid;
-  grid-template-columns: minmax(0,1fr) auto minmax(0,1fr);
+  grid-template-columns: auto auto auto;
   min-height: 42px;
   justify-content: space-between;
   font-size: 12px;
   gap: 6px;
   padding: 6px 4px;
 }
-.tilt { font-weight: 600; gap: 5px; }
+.tilt { font-weight: 600; gap: 5px; flex-wrap: wrap; }
+.tilt button { min-height: 36px; padding: 4px 9px; }
+@media (pointer: coarse) {
+  .tilt button { min-height: 44px; }
+}
 .tilt precise-value { min-width: 6ch; text-align: right; }
 .activity { font: 12px ui-monospace, monospace; color: var(--aqua); }
 .status { justify-self: end; gap: 7px; color: var(--ui-muted); }
@@ -145,12 +149,11 @@ p { text-align: center; color: var(--ui-muted); margin: 10px 0 0; font-size: var
   p { margin-top: 6px; }
 }
 @container (width < 685px) {
-  .rail { display: flex; }
+  .rail { display: flex; flex-wrap: wrap; }
   .name svg { width: 32px; }
   strong { font-size: 29px; }
 }
 @container (width < 560px) {
-  .rail { flex-wrap: wrap; }
   .tilt { width: 100%; justify-content: center; }
   preset-picker { width: min(60%, 300px); }
 }
@@ -174,7 +177,7 @@ p { text-align: center; color: var(--ui-muted); margin: 10px 0 0; font-size: var
 @container (width < 320px) {
   .case { --knob: 44px; }
   .rail { flex-direction: column; min-height: 88px; }
-  .tilt { gap: 2px; flex-wrap: wrap; }
+  .tilt { gap: 2px; }
 }
 @media (forced-colors: active) {
   .stage input { appearance: auto; opacity: 1; }

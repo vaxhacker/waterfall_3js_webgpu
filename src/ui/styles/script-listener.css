@@ -83,7 +83,8 @@ movable-tabs[edge=bottom] command-appearance { order: 1; }
 .face[data-glass] .screen {
   text-shadow: 0 1px 2px #000, 0 0 4px #000a;
 }
-ascii-picture { max-width: 460px; margin: 0 auto; }
+.screen { container-type: size; }
+ascii-picture { max-width: min(460px, max(120px, 165cqh - 300px)); margin: 0 auto; }
 .about {
   display: flex;
   align-items: center;

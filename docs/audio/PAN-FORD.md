@@ -2,7 +2,7 @@
 
 PAN•FORD plays soft, low notes that are close to pure sines, with uneven gaps between them, over a very faint hum and a dark room.
 
-Open **PAN•FORD** in Apps and press **Turn on**. The first note sounds at once. If sound is off or the scene is paused, the switch starts both. The bass plays over the sounds that are already there. Press **Solo** to hear only the bass and **Turn off** to stop it.
+Open **PAN•FORD** in Apps and press **Turn on**. If sound is off or the scene is paused, the switch starts playback. The bass keeps its Mixer fader, mute, sends and solo settings. If the first note is silent, check the strip and any soloed channels or returns. Press **Turn off** to stop the instrument. Its modulation connections stay in place for next time.
 
 | Preset | What it plays |
 | --- | --- |
@@ -20,16 +20,15 @@ Every note is two tones five cents apart. Each is a sine with a little of its se
 
 ## The page
 
-Every control is on one page. The big knobs are the ones to try first. A control that does nothing at the moment is dimmed in its place.
+The front panel holds the sound controls. Start with the big knobs. A control that does nothing at the moment is dimmed in its place.
 
 | Group | Control | What you hear |
 | --- | --- | --- |
-| Notes | **Pitch** | Every note moves, up to an octave either way from the shared Root pitch. A sounding note bends, and in a gap you hear a new one. The hum stays where it is |
-| | **Length of loop**, **Notes per loop**, **Tempo** | How often notes come. Loops are one to 32 bars. At zero notes the bass only plays when you ask it to |
+| Notes | **Pitch** | Every note moves, up to an octave either way from the shared Root pitch. A sounding note bends. During a gap the new pitch waits for the next note. The hum stays where it is |
+| | **Length of loop**, **Notes per loop** | Орбита sets the tempo. Loops are one to 32 bars. At zero the loop plays no notes. Background hum has its own level |
 | | **Pattern** | Which notes follow each other |
 | | **First note**, **Silence at end** | Where the loop is empty. **Turn on** always plays the first note at once |
 | | **Behind the beat** | How late each note comes |
-| | **Kick, splash or LFO plays a note** | Press it, then connect an LFO or the sidechain in the bottom line |
 | Tone | **Depth**, **Overtones** | The deep part of a note and the brighter tones above it. More overtones help small speakers. At zero a note is a pure sine |
 | | **Note length**, **Attack** | How long a note rings and how firmly it starts |
 | Movement | **Pulse**, **Pulse speed** | A throb in each note |
@@ -44,9 +43,9 @@ Every control is on one page. The big knobs are the ones to try first. A control
 | | **Mute**, **Solo** | Silence the bass, or hear only the bass |
 | | **Send A**, **Send B** | How much goes into the Mixer's shared echo and shared reverb |
 
-The five presets are the keys at the top. The orange key plays one note and is named after its pitch.
+The five presets are the keys at the top.
 
-Drag a knob, step it with the arrow keys, or click its value to type. Double-click to reset it. The line at the bottom belongs to the control you touched last: connect LFO A to D or the sidechain (SC), hold one of them to set its amount and range, or pin it to Favorites.
+Drag a knob, step it with the arrow keys, or click its value to type. Double-click to reset it. Press **Routing** to see the LFO, sidechain and pin controls for each setting. The last control you touched appears first. **Back to instrument** returns to the knobs without restarting the loop.
 
 The glass shows the running waterfall with one loop drawn over it: the bass in white, its overtones in green and the echo in blue. The bright point is the live position and grows with the level of the bass. Drag the amber handle sideways to move the first note and up or down for **Depth**. Drag the mint one for **Fade time**. With reduced motion the display moves twice a second.
 

@@ -111,6 +111,9 @@ import type { Reading } from '@waterfallsim/studio/graphics/probe'
 import { landscapes } from '@waterfallsim/studio/graphics/cache'
 import { readShare, readTour } from '@waterfallsim/studio/scene/share'
 import { offerTools } from '@waterfallsim/studio/automation/register'
+import { simulatorCommands } from '@waterfallsim/studio/automation/tools'
+import { createWaterfallScript } from '@waterfallsim/studio/script'
+import type { WaterfallScriptAPI, WaterfallScriptHost } from '@waterfallsim/sdk/script'
 import type { AgentHost, View } from '@waterfallsim/studio/automation/host'
 import { plainText } from '@waterfallsim/studio/scene/plain-text'
 import { readCredit } from '@waterfallsim/studio/scene/shared-document'
@@ -206,7 +209,7 @@ const rock = (Object.keys(controls) as Parameter[]).filter((key) => !assignable(
 /** Whether this chooses something that stays in its scene with all it brings. */
 const chooses = (patch: Partial<Settings>) => selectors.some((key) => patch[key] !== undefined && !goesAlong(key))
 
-export class CascadeLab extends LitElement implements HistoryShell, DesktopHost {
+export class CascadeLab extends LitElement implements HistoryShell, DesktopHost, WaterfallScriptHost {
   static override styles = shellStyles
   private readonly arrangement = new ControlLayout(() => this.requestUpdate(), () => this.resetToolbars())
   private readonly liftPin = (item: HTMLElement) => this.barApps.lift(item)
@@ -397,7 +400,8 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost 
     if (e.detail.remix) this.inputScene.edited = edited
     const { index, settings } = randomScene(this.lab.settings, e.detail)
     this.lab.index = index
-    this.lab.settings = settings
+    if (!e.detail.remix) this.lab.cutTo(settings)
+    else this.lab.settings = settings
     this.lab.clear()
     this.requestUpdate()
   }
@@ -575,7 +579,8 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost 
       else shell.hearthAction(new CustomEvent('hearth-action', { detail: action }))
     },
   }))(this)
-  private agentTools: AbortController | undefined
+  private readonly agentTools = new AbortController()
+  private readonly scriptCommands = simulatorCommands(this.agentHost, this.agentTools.signal)
   private get view(): View {
     const { target } = this.lab.camera, { yaw, pitch, radius } = this.lab.camera.whereabouts(this.lab.live)
     const degrees = (angle: number) => Number((angle * 180 / Math.PI).toFixed(2))
@@ -828,6 +833,7 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost 
   timelineOpen = false
   private ruler: { tour: Tour; timing: ReturnType<typeof tourTiming> } | undefined
   private readonly scriptSession: StudioHost['session'] = {}
+  private readonly scriptTours = () => [...tours.map(t => withKeptFollow(t)), ...savedTours()]
   private readonly scriptClock: StudioHost['clock'] = () => {
     const player = this.tour, tour = player?.tour
     if (tour && this.ruler?.tour !== tour) this.ruler = { tour, timing: tourTiming(tour) }
@@ -850,6 +856,15 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost 
       if (paused && !this.tour.held) this.holdTour()
     } else if (this.tour && this.tour.held !== (action === 'pause')) this.holdTour()
   }
+  readonly waterfallScript: WaterfallScriptAPI = createWaterfallScript(this.agentHost, {
+    signal: this.agentTools.signal,
+    playback: this.scriptPlayback,
+    view: () => ({
+      clock: this.scriptClock(), tours: this.scriptTours,
+      moving: this.edits.undoesEdit ? undefined : this.edited.moving,
+      noHdr: this.lab.hdrAvailable ? undefined : this.lab.hdrMessage,
+    }),
+  })
   private readonly probeSession = new ProbeSession(this.lab, () => this.requestUpdate())
   private previousTool?: Lab['tool']
   private probeReturn: HTMLElement | undefined
@@ -1118,6 +1133,7 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost 
     this.limitVolume()
     if (!restored && (!lab.ready || lab.sim.paused || (player.tour.fadeIn && !player.cued))) this.jumpToCue(0)
     else {
+      if (!restored) lab.resetSpeakerTape()
       player.enter(joinTours(lab.settings, this.planned(player.current), this.calm.matches))
       // After an update, the scene on screen is still to be built. It goes first.
       if (lab.ready) this.waitingForMorph = this.waitFor(this.planned(player.current), player.exit)
@@ -1252,8 +1268,7 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost 
       this.noteEdit(authored, target)
       this.loadedScenes.set(this.inputScene, authored)
     }
-    this.lab.audio.jump(this.lab.settings, target)
-    this.lab.settings = target
+    this.lab.cutTo(target)
     this.lab.clear()
     if (offset !== undefined) {
       const cue = player.current
@@ -1274,6 +1289,7 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost 
     const { position, tour } = player
     const back = direction === -1 && this.ahead > 0
     if (!this.lab.sim.paused && (back || (direction === 1 && player.next))) {
+      this.lab.resetSpeakerTape()
       if (back) this.skip(-1)
       else if (player.departing || this.track.active) {
         // A cold destination already owns the worker before its first
@@ -1465,7 +1481,7 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost 
         this.inputScene = original
         this.limitVolume()
         lab.index = mix.slot('A').index
-        lab.settings = mix.slot('A').settings
+        lab.cutTo(mix.slot('A').settings)
         lab.clear()
         this.edits.paused = false
         this.edits.mixCancelled()
@@ -1549,6 +1565,7 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost 
     mix.readBeat = this.readBeat
     lab.holdVolume()
     let frame = mix.frame()
+    if (replace === 'active' || lab.index !== frame.index) lab.resetSpeakerTape()
     if (lab.ready && lab.switching && !lab.stage.scrubbing) {
       // The picture waits for a saved mix. It waits for this change of it now.
       ;({ index: lab.index, settings: lab.settings } = frame)
@@ -1650,6 +1667,7 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost 
   }
   private startMorph(index: number, settings: Settings, options?: SlideOptions) {
     this.resetTrack()
+    this.lab.resetSpeakerTape()
     this.glides.leaveScene()
     this.manualOptions = options
     this.heading = { to: settings, from: this.lab.settings }
@@ -1833,7 +1851,8 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost 
     } else {
       if (!sameVisit) this.opened = {}
       lab.index = index
-      lab.settings = settings
+      if (sameVisit) lab.settings = settings
+      else lab.cutTo(settings)
       this.loadedScenes.set(this.inputScene, loaded)
       lab.holdVolume()
       lab.clear()
@@ -2067,6 +2086,7 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost 
       this.tour ? [...this.drivers.above('tour')?.keys() ?? []] : undefined,
     )
     if (!frame) return
+    if (frame.swap) this.lab.resetSpeakerTape()
     this.lab.index = frame.index
     this.lab.audio.transition(this.lab.settings, frame)
     this.lab.settings = frame.settings
@@ -2538,7 +2558,6 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost 
     }
     this.updateLayout()
     window.addEventListener('hashchange', this.readLink)
-    this.agentTools = new AbortController()
     void offerTools(this.agentHost, this.agentTools.signal)
     const startup = async () => {
       if (!resumed) await this.readLink()
@@ -2566,7 +2585,7 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost 
     super.disconnectedCallback()
     this.sense.reset(this.lab, this.devices)
     void this.devices.triggers.disconnect()
-    this.agentTools?.abort()
+    this.agentTools.abort()
     this.broadcast.stop()
     this.broadcast.removeEventListener('change', this.keepScene)
     window.removeEventListener('pagehide', this.checkpoint.clear)
@@ -3402,7 +3421,7 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost 
     this.opened = {}
     this.newScene()
     this.lab.index = (index + presets.length) % presets.length
-    this.lab.settings = this.keepVolume(preset(this.index, this.lab.settings))
+    this.lab.cutTo(this.keepVolume(preset(this.index, this.lab.settings)))
     this.lab.clear(undefined, { start, source })
     this.achievements.switched(this.index)
     if (kind === 'browse') popularity('scene_browse', this.index)
@@ -3824,6 +3843,7 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost 
       @history-go=${(e: CustomEvent<number>) => this.edits.go(e.detail)}
       @history-morph=${(e: CustomEvent<number>) => this.edits.morph(e.detail)}
       @history-reopen=${({ detail: { history, step, blend } }: CustomEvent<Reopening>) => this.edits.reopen(history, step, blend)}
+      @export-debug=${() => this.score.trace()}
       @history-clear=${() => this.edits.clear()}
       @history-move=${(e: CustomEvent<number>) => (e.detail < 0 ? this.edits.undo() : this.edits.redo())}
       @loupe-change=${this.changeLoupe}
@@ -3937,9 +3957,10 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost 
     }
     const host: StudioHost = {
       session: this.scriptSession,
+      automation: this.scriptCommands,
       bindings: this.bindingHost,
       render: editor,
-      tours: () => [...tours.map(t => withKeptFollow(t)), ...savedTours()],
+      tours: this.scriptTours,
       clock: this.scriptClock,
       playback: this.scriptPlayback,
     }
@@ -3948,6 +3969,7 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost 
     return html`
       <control-tip .settings=${live}></control-tip>
       <score-panel
+        .history=${this.edits.history}
         .concealed=${this.hiddenUI || this.presenting || !!this.popup}
         .replaying=${this.replay?.armed ?? false}
         .lab=${lab}

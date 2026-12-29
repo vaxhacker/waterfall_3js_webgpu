@@ -81,11 +81,15 @@ function captureObservers(t) {
   const observers = []
   globalThis.IntersectionObserver = class {
     targets = new Set()
-    constructor(report) {
+    samples = 0
+    pending = []
+    constructor(report, options) {
+      this.margin = options.rootMargin
       this.report = report
       observers.push(this)
     }
-    observe(target) { this.targets.add(target) }
+    takeRecords() { return this.pending.splice(0) }
+    observe(target) { this.samples++; this.targets.add(target) }
     unobserve(target) { this.targets.delete(target) }
   }
   return observers
@@ -167,6 +171,48 @@ test('a moving outline samples a whole meter bank once, including scroll clips a
   assert.equal(view.targets.size, 0)
 })
 
+test('a continuous drag reuses the bank, skips scrolled-out meters and settles on the latest edges', t => {
+  const observers = captureObservers(t)
+  const frames = captureFrames(t)
+  const outline = (...boxes) => viewportRegions(boxes, 100, 100)
+  const clip = new MeterRegions(outline(box(0, 0, 25, 100)), true)
+  const a = {}, b = {}, readings = []
+  const hit = (target, isIntersecting) => ({
+    target, isIntersecting, boundingClientRect: { width: 100, height: 100 }, intersectionRect: sheet,
+  })
+  const watch = (meter, key) => clip.watch(meter, (_, ratio) => readings.push([key, ratio]))
+  const stopA = watch(a, 'a'), stopB = watch(b, 'b')
+  const [view] = observers
+  view.report([hit(a, true), hit(b, false)])
+  assert.deepEqual(readings, [['a', .25], ['b', 0]])
+  for (let i = 1; i <= 6; i++) {
+    frames.advance()
+    assert.ok(clip.move(outline(box(0, 0, i, 100))))
+    view.report([hit(a, true)])
+    assert.deepEqual(readings.at(-1), ['a', i / 100])
+  }
+  assert.equal(observers.length, 1)
+  assert.equal(view.samples, 8, 'the offscreen meter is still observed but needs no new samples')
+  assert.ok(view.targets.has(b))
+  view.pending.push(hit(b, true))
+  const last = outline(box(0, 0, 10, 100), box(80, 0, 100, 100))
+  assert.ok(clip.move(last))
+  assert.equal(view.samples, 10, 'refresh a pending reentry as well')
+  const again = watch(a, 'c')
+  assert.equal(readings.length, 8, 'a new listener never sees the old outline')
+  view.report([hit(a, true), hit(b, true)])
+  assert.deepEqual(readings.slice(-3), [['a', .3], ['c', .3], ['b', .3]])
+  for (let i = 0; i < 3; i++) frames.advance()
+  assert.deepEqual(observers.slice(1).map(o => o.margin), last.map(a => a.margin))
+  assert.equal(view.targets.size, 0)
+  assert.equal(clip.move(outline(sheet)), false)
+  stopA()
+  stopB()
+  again()
+  for (const observer of observers) assert.equal(observer.targets.size, 0)
+  assert.equal(frames.count, 0)
+})
+
 test('after motion, only surviving displays follow the individual edges and stale readings are ignored', t => {
   const observers = captureObservers(t)
   const frames = captureFrames(t)
@@ -174,6 +220,8 @@ test('after motion, only surviving displays follow the individual edges and stal
   const clip = new MeterRegions(viewportRegions(edges, 100, 100), true)
   assert.ok(clip.matches(viewportRegions(edges, 100, 100)))
   assert.ok(!clip.matches(viewportRegions(edges, 120, 100)))
+  assert.ok(!clip.matches(viewportRegions([box(0, 0, 32, 100), box(85, 0, 120, 100)], 120, 100)),
+    'identical margins in a wider viewport have different absolute edges')
   const meter = {}, readings = []
   const stop = clip.watch(meter, (shown, ratio) => readings.push([shown, ratio]))
   const retire = clip.watch({}, () => assert.fail('retired display'))

@@ -156,10 +156,16 @@ export async function checkWrlds(page) {
     assert.equal(await base('vrTempleFinish'), 0)
     assert.equal(await base('vrTempleForm'), 2)
 
-    for (const width of [390, 360]) {
+    for (const width of [390, 360, 320]) {
       await page.setViewportSize({ width, height: 844 })
       await view.evaluate((el, width) => { el.style.width = `${width - 16}px` }, width)
-      await role('combobox', 'WRLDS settings').waitFor()
+      const menu = role('combobox', 'WRLDS settings')
+      await menu.waitFor()
+      const pageName = await menu.inputValue()
+      await app.getByRole('button', { name: /^Next page ·/ }).click()
+      assert.notEqual(await menu.inputValue(), pageName)
+      await app.getByRole('button', { name: /^Previous page ·/ }).click()
+      assert.equal(await menu.inputValue(), pageName)
       await role('button', 'Study').click()
       await role('button', 'Study form · Doorway').click()
       assert.equal(await base('vrStudyForm'), 1)

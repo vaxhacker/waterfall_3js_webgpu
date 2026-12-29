@@ -70,11 +70,38 @@ export async function checkToolPullouts(app, page) {
         [await scope.elementHandle(), image],
       )
     }
+    if (id === 'orbit') {
+      await panel.getByRole('button', { name: 'Recenter camera' }).click()
+      // This fixture has no frame loop. Run just the camera after recentering.
+      // The rendered eye includes clearance and automatic moves. Its distance
+      // can legitimately differ from the editable starting radius.
+      const { eye, radius } = await app.evaluate(el => {
+        const { camera, settings, sim } = el.lab
+        camera.update(16 / 9, settings.fov, 0, settings, sim.terrain, sim)
+        return { eye: camera.targetDistance.toFixed(2), radius: camera.radius }
+      })
+      await panel.locator('shot-scope #feedback').filter({ hasText: 'LIVE' }).filter({ hasText: eye + ' m' }).waitFor()
+      const distance = panel.locator('flow-slider[rotary]').nth(2)
+      assert.equal(await distance.evaluate(el => el.value), radius)
+    }
     if (id === 'pour' || id === 'splash') {
       await panel.locator('preset-picker select').selectOption({ label: 'Lotus' })
       assert.equal(await panel.locator('preset-picker button').count(), 0)
-      if (id === 'pour') assert.deepEqual(await state(['nozzle']), ['Fountain'])
-      else assert.deepEqual(await state(['burstJets']), [12])
+      if (id === 'pour') {
+        assert.deepEqual(await state(['nozzle']), ['Fountain'])
+        await page.mouse.move(0, 0)
+        for (const label of ['Pour rate', 'Nozzle height', 'Exit speed']) {
+          await panel.getByRole('slider', { name: label, exact: true }).focus()
+          assert.ok((await panel.locator('.dimensions span:visible').innerText()).startsWith(label))
+        }
+        const boxes = await panel.locator('.tool-dials [part=sockets]').evaluateAll(nodes =>
+          nodes.map(node => {
+            const { left, right } = node.getBoundingClientRect()
+            return { left, right }
+          }))
+        assert.equal(boxes.length, 3)
+        assert.ok(boxes[1].left - boxes[0].right >= 6 && boxes[2].left - boxes[1].right >= 6)
+      } else assert.deepEqual(await state(['burstJets']), [12])
     }
     if (id === 'object') {
       const pick = panel.getByLabel('Drop object', { exact: true })
@@ -87,6 +114,14 @@ export async function checkToolPullouts(app, page) {
     if (id === 'speed') {
       await panel.getByRole('button', { name: '0.25×' }).click()
       assert.deepEqual(await state(['timeScale']), [0.25])
+      const active = panel.locator('.steps [aria-pressed=true]')
+      assert.equal(await active.textContent(), '0.25×')
+      const scale = panel.getByRole('slider', { name: 'Time scale', exact: true })
+      await scale.press('ArrowRight')
+      assert.deepEqual(await state(['timeScale']), [0.26])
+      assert.equal(await active.count(), 0)
+      await scale.press('ArrowLeft')
+      assert.equal(await active.textContent(), '0.25×')
       assert.equal(await panel.count(), 1)
     }
     await win.screenshot({ path: '.cache/tool-' + id + '.png' })
@@ -207,6 +242,15 @@ export async function checkToolPullouts(app, page) {
       if (width <= 390) assert.ok(b.height <= 0.51 * height)
       const overflow = await body.evaluate((el) => el.scrollWidth - el.clientWidth)
       assert.ok(overflow <= 1, name + ' overflow ' + overflow + ' at ' + width)
+      if (width === 320 && name === 'Orbit') {
+        await page.setViewportSize({ width, height: 700 })
+        const values = await panel.locator('.tool-dials flow-slider[rotary] precise-value')
+          .evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().bottom))
+        const orbit = await panel.boundingBox()
+        assert.equal(values.length, 3)
+        assert.ok(Math.max(...values) <= orbit.y + orbit.height, 'all three starting values fit under the diagram')
+        await page.setViewportSize({ width, height })
+      }
       if (width === 320 && name === 'Pour') await page.screenshot({ path: '.cache/tool-phone.png' })
       await close(name,id)
       assert.equal(await panel.count(), 0)

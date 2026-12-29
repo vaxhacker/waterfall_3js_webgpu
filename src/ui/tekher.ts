@@ -124,6 +124,7 @@ export class TekherStudio extends InstrumentPanel {
           <h3><b>01</b> Clocks <small>Drag squares · 4 per beat</small></h3>
           ${this.clock('A')}
           ${this.clock('B')}
+          <span class="destination">B → ${accentTargets[s.audioTekherRoute]}</span>
           <div class="routing">
             ${this.slider('audioTekherShift', 'B offset')}
             ${this.slider('audioTekherFills', 'Fills')}

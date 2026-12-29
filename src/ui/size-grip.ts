@@ -25,6 +25,9 @@ export class SizeGrip extends LitElement {
   /** Mouse and touch can both be primary. Only the first press owns the grip. */
   private held: (CornerMove & { pointer: number }) | undefined
 
+  private frame: number | undefined
+  private target: CornerMove | undefined
+
   constructor() {
     super()
     this.addEventListener('pointerdown', this.grab)
@@ -46,6 +49,9 @@ export class SizeGrip extends LitElement {
   override disconnectedCallback() {
     // A cached window may detach before capture loss reaches the grip.
     this.held = undefined
+    this.target = undefined
+    if (this.frame !== undefined) cancelAnimationFrame(this.frame)
+    this.frame = undefined
     super.disconnectedCallback()
   }
   private readonly grab = (e: PointerEvent) => {
@@ -54,19 +60,35 @@ export class SizeGrip extends LitElement {
     this.setPointerCapture(e.pointerId)
     this.held = { pointer: e.pointerId, x: e.clientX - left, y: e.clientY - top }
   }
-  // Measured from where the grip is now. At the smallest or largest size it
-  // stays behind, and picks up again where the pointer comes back to it.
+  // Both the grip and its owner need layout. Keep the last absolute
+  // target between paints so a burst never measures a half-resized panel.
   private readonly drag = (e: PointerEvent) => {
     if (this.held?.pointer !== e.pointerId) return
-    const { left, top } = this.getBoundingClientRect()
-    emit<CornerMove>(this, 'size-window', { x: e.clientX - this.held.x - left, y: e.clientY - this.held.y - top })
+    this.target = { x: e.clientX - this.held.x, y: e.clientY - this.held.y }
+    this.frame ??= requestAnimationFrame(this.resize)
+  }
+  private readonly resize = () => {
+    this.frame = undefined
+    const target = this.target
+    this.target = undefined
+    if (!target) return
+    // At a limit the grip stays behind until the pointer comes back.
+    const { left, top, width, height } = this.getBoundingClientRect()
+    if (width && height) emit<CornerMove>(this, 'size-window', { x: target.x - left, y: target.y - top })
+  }
+  private flush() {
+    if (this.frame === undefined) return
+    cancelAnimationFrame(this.frame)
+    this.resize()
   }
   private readonly drop = (event: PointerEvent) => {
     if (this.held?.pointer !== event.pointerId) return
     this.held = undefined
+    this.flush()
     emit(this, 'size-window-end', null)
   }
   private readonly reset = () => {
+    this.flush()
     emit(this, 'size-window', null)
     emit(this, 'size-window-end', null)
   }
@@ -80,6 +102,7 @@ export class SizeGrip extends LitElement {
     if (move === undefined) return
     e.preventDefault()
     e.stopPropagation()
+    this.flush()
     emit(this, 'size-window', move)
     emit(this, 'size-window-end', null)
   }

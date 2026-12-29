@@ -59,6 +59,27 @@ export async function checkLeakyPipe(page) {
     assert.equal(await pace(), 84, 'Escape restores the old rate')
     await key('Close valve').press('ArrowUp')
     assert.equal(await pace(), 85)
+    // Touch has 9 px of slack. An 8 px wobble taps, 11 px edits the rate.
+    const touch = await page.context().newCDPSession(page)
+    try {
+      const nudge = async dx => {
+        const send = (type, offset) => touch.send('Input.dispatchTouchEvent', { type,
+          touchPoints: offset === undefined ? [] : [{ x: x + offset, y }] })
+        await send('touchStart', 0)
+        await send('touchMove', dx)
+        await send('touchEnd')
+      }
+      await nudge(8)
+      assert.equal(await level(), 0)
+      assert.equal(await pace(), 85)
+      await key('Open valve').click()
+      await nudge(11)
+      assert.equal(await level(), volume)
+      assert.ok(await pace() > 85)
+      await view.evaluate(el => { el.settings = { ...el.settings, audioLeakyPipeRate: 85 } })
+    } finally {
+      await touch.detach()
+    }
     const sockets = panel.locator('flow-slider .letters').first()
     assert.ok(await sockets.isHidden())
     await key('Mod').click()

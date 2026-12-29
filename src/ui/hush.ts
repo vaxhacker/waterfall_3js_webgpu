@@ -172,6 +172,11 @@ export class HushStudio extends InstrumentPanel {
       <div class="air" aria-hidden="true"></div>${word}
       <deer-portrait .watchVideo=${this.watchVideo} .kind=${s.deerKind} .role=${role} .number=${Math.max(0, slot)}></deer-portrait>
       <look-pill label="Ready-made look" .looks=${hushLooks} .settings=${s} @recipe-applied=${this.dressed}></look-pill>
+      ${placementCounter({
+        setting: 'deer', label: 'Add a deer', help: advice.deer, count, limit: deerLimit,
+        message: refused, aside: offer?.aside, disabled: !herding || !offer || (!offer.done && !offer.sites.length) || herding.full,
+        add: () => this.add(), clear: () => this.write(''),
+      })}
       <section class="watching" aria-label="Movement">${watching.map(key => this.level(key, key === 'deerAlert' ? advice[key] : undefined))}</section>
       <section class="antlers" aria-label="Antlers">${antlers.map(key => this.level(key))}</section>
       <deer-map .settings=${s} .terrain=${this.terrain} .land=${this.land} .offer=${offer} .watchVideo=${this.watchVideo} @place-add=${(e: CustomEvent<Site>) => this.add(e.detail)}></deer-map>
@@ -183,11 +188,6 @@ export class HushStudio extends InstrumentPanel {
         <picture-choice class="poses" label="Pose" .value=${stance} .options=${deerStances.map(id => ({ id, label: id, picture: deerPose(role, id) }))}
           @choose=${(e: CustomEvent<DeerStance>) => this.become({ stance: e.detail })}></picture-choice>
       </section>
-      ${placementCounter({
-        setting: 'deer', label: 'Add a deer', help: advice.deer, count, limit: deerLimit,
-        message: refused, aside: offer?.aside, disabled: !herding || !offer || (!offer.done && !offer.sites.length) || herding.full,
-        add: () => this.add(), clear: () => this.write(''),
-      })}
       <section class="all" aria-label="All deer">
         <h3>All deer ${this.pin('deerKind', 'Kind of deer')}</h3>
         <picture-choice class="heads" label="Kind of deer" setting="deerKind" .hint=${advice.deerKind} .value=${s.deerKind} .options=${deerKinds.map(id => ({ id, label: kindNames[id], picture: deerHead(id, 'male') }))}

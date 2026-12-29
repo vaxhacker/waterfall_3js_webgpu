@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
+import { setTimeout as delay } from 'node:timers/promises'
 import { pathToFileURL } from 'node:url'
 import { build } from 'esbuild'
 import { transferEQ } from '../build/sdk-eq.mjs'
@@ -148,10 +149,17 @@ async function mixer(page, mobile, work) {
   const left = page.locator('[data-track="0"]')
   const right = page.locator('[data-track="1"]')
   const curve = track => track.locator('.response').getAttribute('d')
+  const downloads = []
   const save = async button => {
-    const saving = page.waitForEvent('download')
-    await button.click()
-    return (await saving).path()
+    // Chrome can drop the eleventh download in a one-second burst.
+    // Pace the clicks and still check every exported file.
+    if (downloads.length === 10) {
+      const wait = downloads.shift() + 1050 - performance.now()
+      if (wait > 0) await delay(wait)
+    }
+    const [file] = await Promise.all([page.waitForEvent('download'), button.click()])
+    downloads.push(performance.now())
+    return file.path()
   }
   assert.ok(await page.locator('#play').isDisabled())
   assert.ok(await page.locator('#export').isDisabled())
@@ -496,6 +504,15 @@ export async function checkStudioBrowser(folder) {
     })
     assert.match(await page.locator('cascade-lab').evaluate(host => host.error), /WebGPU is unavailable/)
     const lab = page.locator('cascade-lab')
+    const status = await lab.evaluate(async host => {
+      const api = host.waterfallScript
+      const state = await api.call('get_status')
+      const answer = await api.session().run('get_status().scene')
+      return { scene: state.scene, script: answer.value, hasSurge: api.commands.some(c => c.name === 'send_surge') }
+    })
+    assert.ok(status.hasSurge)
+    assert.equal(status.scene, status.script)
+    await assert.rejects(lab.evaluate(host => host.waterfallScript.session().run('send_surge()')), /graphics failure|not running/)
     assert.deepEqual(await lab.evaluate(host => host.desktop.apps.map(app => app.id)), ['duet', 'webcam', 'gamepad', 'notes'])
     await assert.rejects(lab.evaluate(host => host.desktop.install(host.desktop.apps[0])), /duplicate desktop app/)
     await assert.rejects(lab.evaluate(host => host.desktop.open('unregistered')), /Unknown desktop app/)

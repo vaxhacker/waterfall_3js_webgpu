@@ -211,6 +211,8 @@ export const farbankStyle = css`
     letter-spacing: .095em;
   }
   .tabs button + button { border-left: 1px solid var(--trim); }
+  .direction { display: flex; gap: 5px; flex-wrap: wrap; align-items: center; }
+  .direction .mode { flex: 1 1 155px; }
   .mode { grid-template-columns: 1fr 1fr; gap: 0; }
   .mode button + button { border-left: none; }
   .book button[aria-pressed='true'] {

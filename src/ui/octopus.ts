@@ -321,8 +321,6 @@ export class OctopusStudio extends SettingsPanel {
           <div class="quick">${shortcuts.map(id => html`<button type="button"
             @click=${(e: Event) => quick(e, newConnection(base, key, id))}>${signalName(id)}</button>`)}</div>`}
       <div class="links">
-        <button type="button" @click=${() => emit(this, 'open-input', null)}>Open ${appTitles.input} ↗</button>
-        <button type="button" @click=${() => emit(this, 'open-input', active ? { target: key } : { matrix: true })}>${appTitles.sensor} ↗</button>
         ${active ? html`<button type="button" class="disconnect" @click=${(e: Event) => {
           if (!current(e)) return
           this.renderRoot.querySelector<HTMLButtonElement>('.mapping')?.focus({ preventScroll: true })
@@ -355,15 +353,30 @@ export class OctopusStudio extends SettingsPanel {
     return html`<div class="arm-editor">
       ${editor.fields()}
       <div class="links">
-        <button type="button" @click=${() => emit(this, 'open-input', null)}>Open ${appTitles.input} ↗</button>
         ${own ? html`<button type="button" class="disconnect" @click=${(e: Event) => {
           if (!editor.current(e)) return
-          this.renderRoot.querySelector<HTMLButtonElement>('.arm-signal button[aria-expanded=true]')?.focus({ preventScroll: true })
+          const mix = this.renderRoot.querySelector<OctopusMix>('octopus-mix')
+          if (mix) mix.focusDriver()
+          else this.renderRoot.querySelector<HTMLButtonElement>('.arm-signal button[aria-expanded=true]')?.focus()
           this.editingArm = undefined
           this.tune(setConnection(this.settings, key, 16, false))
         }}>Disconnect</button>` : nothing}
       </div>
     </div>`
+  }
+
+  // Each routing view replaces the button that opened it. Restore the keyboard
+  // to the corresponding control only while the same scene still owns focus.
+  private async switchRouting(manual: boolean) {
+    const owner = this.sliderVisit, current = keepsFocus(this)
+    this.editingArm = undefined
+    this.manual = manual
+    await this.updateComplete
+    const mix = this.renderRoot.querySelector<OctopusMix>('octopus-mix')
+    if (mix) await mix.updateComplete
+    if (!current() || owner !== this.sliderVisit || !controlAvailable(this)) return
+    if (manual) this.renderRoot.querySelector<HTMLButtonElement>('.change')?.focus()
+    else mix?.focusRouting()
   }
 
   private mixer() {
@@ -372,12 +385,10 @@ export class OctopusStudio extends SettingsPanel {
       device === this.chain?.identity && controlAvailable(this)
     return keyed(owner, html`<octopus-mix .base=${base} .live=${this.live ?? base}
       .device=${device} .mode=${this.chain?.mode} .editing=${this.editingArm}
-      @connect-input=${() => emit(this, 'open-input', null)}
-      @open-sensors=${() => emit(this, 'open-input', { matrix: true })}
       @manual-routing=${() => {
         if (!current() || base.octopus.mix?.sources.length) return
-        this.manual = true
         if (base.octopus.mix) this.tune({ octopus: { source: base.octopus.source, targets: base.octopus.targets } })
+        void this.switchRouting(true)
       }}
       @arm-driver=${(e: CustomEvent<Parameter | undefined>) => { if (current()) this.editingArm = e.detail }}
       @assign=${(e: CustomEvent<{ before: Settings['octopus'], octopus: Settings['octopus'] }>) => {
@@ -398,7 +409,7 @@ export class OctopusStudio extends SettingsPanel {
     // so a late change from a numeric editor cannot rewire another scene.
     return html`<article>
       ${this.tank(live)}
-      <div class="links"><button @click=${() => { this.editingArm = undefined; this.manual = false }}>
+      <div class="links"><button @click=${() => this.switchRouting(false)}>
         Mix sources</button><span>Blend envelopes before mapping them to controls.</span></div>
       <div class="console">
         <div class="controller">

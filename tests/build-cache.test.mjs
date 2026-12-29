@@ -6,6 +6,25 @@ import { dirname, join } from 'node:path'
 import { test } from 'node:test'
 import { build } from 'esbuild'
 import { litStyles, stylesForEditions } from '../build/styles.mjs'
+import { startupScripts } from '../build/assets.mjs'
+
+test('startup uses the main and first-pipelines modules even when lazy chunks share their prefixes', () => {
+  const outputs = {
+    'dist/app-preset-manager-AAA.js': { entryPoint: 'src/ui/app-preset-manager.ts' },
+    'dist/app-presets-BBB.js': { entryPoint: 'src/ui/app-presets.ts' },
+    'dist/first-pipelines-extra-CCC.js': { entryPoint: 'src/extra.ts' },
+    'dist/app-DDD.js': { entryPoint: 'src/main.ts' },
+    'dist/first-pipelines-EEE.js': { entryPoint: 'src/first-pipelines.ts' },
+  }
+  const expected = { script: 'app-DDD.js', pipelines: 'first-pipelines-EEE.js' }
+  assert.deepEqual(startupScripts(outputs, 'dist'), expected)
+  assert.deepEqual(startupScripts(Object.fromEntries(Object.entries(outputs).reverse()), 'dist'), expected)
+  outputs['dist/other.js'] = { entryPoint: 'src/main.ts' }
+  assert.throws(() => startupScripts(outputs, 'dist'), /main\.ts, found 2/)
+  delete outputs['dist/other.js']
+  delete outputs['dist/app-DDD.js']
+  assert.throws(() => startupScripts(outputs, 'dist'), /main\.ts, found 0/)
+})
 
 async function scratch(t) {
   await mkdir('.cache', { recursive: true })

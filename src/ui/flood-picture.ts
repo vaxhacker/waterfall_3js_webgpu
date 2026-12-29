@@ -33,6 +33,16 @@ export class FloodPicture extends LitElement {
   private cut: SceneCrop = wholeScene
   private shore: Shore | undefined
   private looked = -Infinity
+  private readonly resize = new ResizeObserver(() => this.requestUpdate())
+
+  override connectedCallback() {
+    super.connectedCallback()
+    this.resize.observe(this)
+  }
+  override disconnectedCallback() {
+    this.resize.disconnect()
+    super.disconnectedCallback()
+  }
 
   constructor() {
     super()
@@ -66,16 +76,19 @@ export class FloodPicture extends LitElement {
     const tall = this.clientHeight || 420, edge = 24 / tall
     const at = (level: number) => Math.min(1 - edge, Math.max(edge, zero - rise * level))
     // Two grips on one spot step aside and leave their lines in place.
-    const apart = Math.max(0, 42 - (at(s.floodBase) - at(crest)) * tall) / 2
+    const upper = at(crest) * tall, lower = at(s.floodBase) * tall
+    const gap = Math.max(0, 44 - (lower - upper))
+    // At either edge move the pair together so neither target leaves the glass.
+    const lift = Math.min(upper - 22, Math.max(gap / 2, lower + gap - tall + 22))
     const works = worksRunning(this.live) && !this.live.hardFloor
     const idle = works ? 'HEADWORKS sets the waterline.' : this.live.hardFloor ? 'Hard floor uses its own water volume.' : undefined
     const line = (level: number, shift: number) => `top:${(100 * at(level)).toFixed(2)}%;--apart:${shift.toFixed(1)}px`
     return html`<scene-glass .watchVideo=${this.watchVideo} .cut=${this.crop} label="The scene at its waterline, live" @scene-frame=${this.follow}></scene-glass>
       <i class="grade" aria-hidden="true"></i>
       <level-line data-key="floodPulse" param="floodPulse" label="Flood pulse" note="water rises to here" .text=${`${s.floodPulse}%`} ?idle=${!!idle} .idle=${idle} ?bare=${!seen}
-        .settings=${s} .scale=${100 / Math.max(.05, highest - s.floodBase) / (rise * tall)} style=${line(crest, -apart)}></level-line>
+        .settings=${s} .scale=${100 / Math.max(.05, highest - s.floodBase) / (rise * tall)} style=${line(crest, -lift)}></level-line>
       <level-line data-key="floodBase" param="floodBase" label="Pool rise" note="water drops to here" .text=${`${s.floodBase.toFixed(2)} m`} ?idle=${!!idle} .idle=${idle} ?bare=${!seen}
-        .settings=${s} .scale=${1 / (rise * tall)} style=${line(s.floodBase, apart)}></level-line>
+        .settings=${s} .scale=${1 / (rise * tall)} style=${line(s.floodBase, gap - lift)}></level-line>
       <p class="state">${works ? 'HEADWORKS sets the water' : state}</p>`
   }
 }

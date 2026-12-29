@@ -4,7 +4,7 @@ import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import type { HapticMix } from '@waterfallsim/studio/scene/haptic-mix'
 import { emit } from '@waterfallsim/studio/ui/events'
 import { foundation } from '@waterfallsim/studio/ui/foundation'
-import { buzz, gamepad, sparks } from '@waterfallsim/studio/ui/haptic-stickers'
+import { buzz, gamepad } from '@waterfallsim/studio/ui/haptic-stickers'
 import { tapeLabel } from '@waterfallsim/studio/ui/track-lettering'
 import { VisibleMeter } from '@waterfallsim/studio/ui/visible-meter'
 import fader from './styles/audio-fader.css'
@@ -114,7 +114,6 @@ export class HapticStrip extends LitElement {
             @keydown=${inputDispatcher.focused(this.exactKey)} @blur=${this.commit}>dB
         </div>
       </div>
-      ${sparks}
       <div ${ref(this.meter)} class="meter" role="meter" aria-label="Haptic output intensity"
         aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div>
       <div class="gates">

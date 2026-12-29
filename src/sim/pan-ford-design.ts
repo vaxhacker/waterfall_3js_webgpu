@@ -29,7 +29,7 @@ export const panFord = defineDials({
   ],
   audioPanFordRoot: [
     2, 'PAN•FORD pitch', -12, 12, 1, 'st',
-    'Move every note up or down. A sounding note bends with it, and in a gap you hear a new one.',
+    'Move every note up or down. A sounding note bends. During a gap the new pitch waits for the next note.',
   ],
   audioPanFordInterval: [
     6, 'PAN•FORD pattern', 0, figures.length - 1, 1, '',

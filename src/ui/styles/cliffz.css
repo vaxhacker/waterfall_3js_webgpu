@@ -24,7 +24,9 @@
   container-type: inline-size;
 }
 .panel { min-width: 0; }
-.section { position: relative; height: clamp(195px, 41cqw, 306px); overflow: clip; user-select: none; }
+/* At minimum ridge height, width and tilt are separated by 76 of the
+   drawing's 320 units. Leave a gap between their 44 px hit areas. */
+.section { position: relative; height: clamp(214px, 41cqw, 306px); overflow: clip; user-select: none; }
 canvas { display: block; width: 100%; height: 100%; }
 h2 {
   position: absolute; top: 3.5%; left: 3.5%; margin: 0;
@@ -70,6 +72,13 @@ h2 {
 section { display: grid; align-content: start; min-width: 0; padding: 0 21px; gap: 9px; }
 section + section { border-left: 1px solid #2543453b; --aqua: #146366; }
 h3 { font: bold 20px/1.1 Georgia, "DejaVu Serif", serif; margin: 0 0 4px; color: var(--ink); }
+.adjuster { min-width: 0; }
+.adjuster[data-sketch] {
+  background: #ffe1a3;
+  box-shadow: 0 0 0 3px #ffe1a3, -5px 0 0 3px var(--aqua);
+  border-radius: 2px;
+}
+.adjuster[data-sketch] flow-slider::part(label) { font-weight: 700; }
 flow-slider { font-size: 13px; }
 flow-slider::part(track) { --track: linear-gradient(90deg, var(--aqua) var(--fill), #16333a35 var(--fill)); }
 p { margin: 4px 0 0; color: #4a584d; font-size: 12px; }
@@ -77,6 +86,8 @@ p { margin: 4px 0 0; color: #4a584d; font-size: 12px; }
   .controls { grid-template-columns: minmax(0,1fr); padding: 16px 0; gap: 18px; }
   section { gap: 10px; padding: 0 15px; }
   section + section { border: 0; border-top: 1px solid #2543453b; padding-top: 16px; }
+  .handle[data-drag=rockHeight] span { left: 0; transform: none; }
+  .handle[data-drag=rockTilt] span { right: 100%; top: auto; }
   .caption { padding: 6px 13px 11px; font-size: 12px; }
   flow-slider { font-size: 14px; }
 }

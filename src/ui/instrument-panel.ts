@@ -1,7 +1,9 @@
+import '@waterfallsim/studio/ui/instrument-sides'
+import { voiceEnabled, type SwitchedVoice } from '@waterfallsim/studio/scene/voice-power'
 import { watchTuning } from '@waterfallsim/studio/ui/concert-tuning'
 import { standardA } from '@waterfallsim/studio/scene/concert-pitch'
-import { html, type PropertyDeclarations } from 'lit'
-import { arrive, setSavedSwitch, savedSwitch, type Source } from '@waterfallsim/studio/scene/arrival'
+import { html, type PropertyDeclarations, type TemplateResult } from 'lit'
+import { instrumentPower, setSavedSwitch } from '@waterfallsim/studio/scene/arrival'
 import { routedDial as mapped } from '@waterfallsim/studio/scene/macro-dials'
 import { controls, type Parameter, type Settings } from '@waterfallsim/studio/scene/settings'
 import type { VoiceReading } from '@waterfallsim/studio/scene/voice'
@@ -36,39 +38,34 @@ export abstract class InstrumentPanel extends SettingsPanel {
   // A preview without a loaded scene has only its own local memory.
   private get switchOwner(): object { return this.scene ?? this }
 
+  /** A setting jump must reveal its control even when the other face was visible. */
+  protected showRouting(open: boolean) {
+    const sides = this.renderRoot.querySelector<HTMLElement & { open: boolean }>('instrument-sides')
+    if (sides) sides.open = open
+  }
+
+  protected faces(title: string, face: TemplateResult, rows: readonly (readonly [Parameter, string])[], selected?: Parameter) {
+    const count = rows.filter(([key]) => this.settings.routes[key]).length
+    return html`<instrument-sides .titleText=${title} .count=${count} .hasPins=${!!this.pins}
+      .rows=${() => rows.map(([key, name]) => html`<div class="entry" data-param=${key} data-setting=${key}
+        ?data-selected=${selected === key} ?data-mapped=${!!this.settings.routes[key]}>
+        <span>${name}</span>${this.routing(key, name)}
+      </div>`)}>${face}</instrument-sides>`
+  }
+
   protected modulated(key: Parameter) { return mapped(this.own, key) }
 
   protected followVolume(key: Parameter, volume: number) {
     if (volume) setSavedSwitch(this.switchOwner, key, undefined)
   }
-  /** What an instrument's own switch sets to turn it off. A volume that an LFO
-   * moves does not stay at zero, so then the strip is muted as well. */
-  protected switchOff(key: Parameter, mute: Parameter): Partial<Settings> {
-    const { own } = this
-    const muted = mapped(own, key)
-    setSavedSwitch(this.switchOwner, key, { level: own[key], muted })
-    return muted ? { [key]: 0, [mute]: 1 } : { [key]: 0 }
+  protected voiceOn(key: SwitchedVoice) {
+    return voiceEnabled(this.own, key)
   }
-  /** What brings a volume of zero back: the one its switch turned off, or one
-   * for this sound that fits what plays if a drag did. An instrument that has
-   * not been measured gives its usual volume instead of a sound. A zero that an
-   * LFO lifts is a volume too, and stays. */
-  protected bringBack(key: Source, mute: Parameter, sound: string | number): Partial<Settings> {
-    const { own, settings: s } = this
-    const fitting = (wake: boolean): Partial<Settings> =>
-      typeof sound === 'string' ? arrive(own, key, sound, {}, wake, this.scene) : wake ? { [key]: sound } : {}
-    if (own[key]) return fitting(false)
-    if (mapped(own, key) && !s[mute] && s[key]) return {}
-    const kept = savedSwitch(this.switchOwner, key)?.level
-    if (mapped(own, key) && s[mute] && kept === 0) return { [mute]: 0 }
-    if (!kept) return fitting(true)
-    return typeof sound === 'string' ? arrive({ ...own, [key]: kept }, key, sound, { [key]: kept }, false, this.scene) : { [key]: kept }
+  protected switchOff(key: SwitchedVoice): Partial<Settings> {
+    return instrumentPower(this.own, key, false, this.switchOwner)
   }
-  /** Raising the volume here turns it on again, whichever control does it.
-   * The scene tells after Redo or reload. The switch remembers if the LFO is gone. */
-  protected switchOn(patch: Partial<Settings>, key: Parameter, mute: Parameter) {
-    const { own } = this
-    if (patch[key] && patch[mute] === undefined && !own[key] && own[mute] && (savedSwitch(this.switchOwner, key)?.muted || mapped(own, key))) this.tune({ [mute]: 0 })
+  protected bringBack(key: SwitchedVoice, sound: string | number): Partial<Settings> {
+    return instrumentPower(this.own, key, true, this.switchOwner, sound)
   }
   /** One slider, with the value it has right now beside the one it was given,
    * or `inPlace` of it where a row has no room for both. `idle` says why the

@@ -241,7 +241,7 @@ flow-slider::part(knob)::after {
   .shared flow-slider:nth-child(5) { grid-column: 2 / span 2; }
 }
 @container orbita (width < 410px) {
-  .unit span { display: none; }
+  .unit { flex-direction: column; min-height: 26px; gap: 3px; justify-content: start; }
   .console { --orbit-size: 56px; grid-template-columns: minmax(0,1fr) 85px; }
   .plate { grid-template-columns: 1fr; gap: 3px; }
   .insignia { width: 65px; }

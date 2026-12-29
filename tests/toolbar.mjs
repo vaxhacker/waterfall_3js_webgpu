@@ -1,4 +1,5 @@
 import { fileURLToPath } from 'node:url'
+import { checkPX24Mapping } from './px24-mapping.mjs'
 import { strict as assert } from 'node:assert'
 import { build } from 'esbuild'
 import { litStyles } from '../build/styles.mjs'
@@ -19,6 +20,8 @@ const result = await build({
    import {CascadeLab} from './src/main'
    import {TourPlayer,tours} from './src/sim/tours'
    import {copySettings,defaults,palette} from './src/sim/settings'
+   import {availableEffects} from './src/sim/effect-chains'
+   window.toolbarEffects=availableEffects
    window.copyToolbarSettings=copySettings
    class HeaderFixture extends CascadeLab {
      firstUpdated(){}
@@ -258,6 +261,14 @@ const designHistory = bench(async (fixture, page) => {
   await (await import('./design-history.mjs')).checkDesignHistory(fixture, page)
 })
 
+const debugTrace = bench(async (fixture, page) => {
+  await (await import('./performance-trace.mjs')).checkDebugTrace(fixture, page)
+})
+
+const longChain = bench(async (fixture, page) => {
+  await (await import('./source-history.mjs')).checkLongChain(fixture, page)
+})
+
 const sourceHistory = bench(async (fixture, page) => {
   await (await import('./source-history.mjs')).checkSourceHistory(fixture, page)
 })
@@ -319,6 +330,7 @@ const tinselFit = bench(async (fixture, page) => {
 
 const { checkClickMapping, checkInputWindow, checkMixerMapping } = await import('./input-window.mjs')
 const clickMapping = bench(checkClickMapping, { hasTouch:true })
+const px24Mapping = bench(checkPX24Mapping, { hasTouch:true })
 const mixerMapping = bench(checkMixerMapping)
 const docks = bench(async (root, page) => (await import('./magnetic-docks.mjs')).checkDocks(root, page), { hasTouch: true })
 const toolbarApps = bench(async (root, page) => (await import('./magnetic-docks.mjs')).checkToolbarApps(root, page), { hasTouch: true })
@@ -345,7 +357,7 @@ if (process.argv.includes('--docks')) {
   const touch = async browser => (await import('./app-launcher.mjs')).checkTouchLauncher(browser, result.outputFiles[0].text)
   await runParts({ alone: { windowTitles, presetManager, appFolders, customFolders, monitor, touch } })
 } else if (process.argv.includes('--sidechain')) {
-  await runParts({alone:{clickMapping, mixerMapping, mapping:bench(checkInputWindow), routeCurve:bench((fixture,page)=>checkInputWindow(fixture,page,true))}})
+  await runParts({alone:{clickMapping, px24Mapping, mixerMapping, mapping:bench(checkInputWindow), routeCurve:bench((fixture,page)=>checkInputWindow(fixture,page,true))}})
 } else {
   const { checkInstrumentMaster, checkStreamInstruments, checkStreamMeters, checkVolumePlayback, checkSpeakerTape } = await import('./volume-panel.mjs')
   const playback = Object.fromEntries(['Match', 'A/B'].map(mode => [
@@ -361,7 +373,7 @@ if (process.argv.includes('--docks')) {
     // Listen to each live audio graph in isolation.
     alone: { ...sharing.sound, ...playback },
     sideBySide: {
-      ...(!toolsOnly && { ...appWindows, bindings, owners, desktop, clickMapping, mixerMapping, handoffs, designHistory, sourceHistory, octopusRestore, octopusDecks, appMenu, appFolders, presetManager, customFolders, appsButton, titleRoom, showNow, hushFit, tinselFit }),
+      ...(!toolsOnly && { ...appWindows, bindings, owners, desktop, clickMapping, px24Mapping, mixerMapping, handoffs, designHistory, sourceHistory, longChain, debugTrace, octopusRestore, octopusDecks, appMenu, appFolders, presetManager, customFolders, appsButton, titleRoom, showNow, hushFit, tinselFit }),
       launch, ...sharing.others, header, docks, toolbarApps, windowTitles, pullouts, toolFit, previews,
     },
   })

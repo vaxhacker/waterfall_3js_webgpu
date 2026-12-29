@@ -37,7 +37,7 @@ export class UnderwaterStudio extends InstrumentPanel {
     }
     const display = this.renderRoot.querySelector('output')
     const dive = this.rig?.dive
-    if (display && dive) display.textContent = !dive.active ? 'Camera' :
+    if (display && dive) display.textContent = !dive.active ? 'Dive off' :
       `${Math.abs(dive.depth).toFixed(2)} m ${dive.depth > 0 ? 'below' : 'above'}`
   }
 
@@ -58,11 +58,14 @@ export class UnderwaterStudio extends InstrumentPanel {
       @click=${() => this.tune({ [key]: linked ? percent(this.live ?? this.settings) : -1 })}>
       Follow ${label}${linked ? ' · ' + percent(this.live ?? this.settings) + '%' : ''}</button>`
   }
+  private get entryHeight() {
+    return this.settings.diveHeight < 0 ? this.settings.diveHeight : -.85
+  }
   private camera() {
     const s = this.settings
     if (!s.diveEnabled && (this.manualDive || this.rig?.descent)) return emit(this, 'surface-camera', null)
     this.tune(s.diveEnabled ? { diveEnabled: false } :
-      { diveEnabled: true, diveHeight: s.diveHeight < 0 ? s.diveHeight : -.85 })
+      { diveEnabled: true, diveHeight: this.entryHeight })
   }
   protected override render() {
     const s = this.settings
@@ -71,10 +74,10 @@ export class UnderwaterStudio extends InstrumentPanel {
         <figure>
           <scene-glass .watchVideo=${this.watchVideo} .cut=${this.crop} rate="12"
             label="View through the scene camera" @scene-frame=${this.markDepth}></scene-glass>
-          <figcaption><h2>Underwater</h2><output aria-live="off" aria-label="Camera depth">Camera</output></figcaption>
+          <figcaption><h2>Underwater</h2><output aria-live="off" aria-label="Camera depth">Waiting for depth</output></figcaption>
           <button type="button" class="dive" @click=${this.camera}>${s.diveEnabled || this.manualDive ? 'Exit dive' : 'Dive in'}</button>
         </figure>
-        ${!s.diveEnabled ? html`<p>In the main view, hold Q to dive and E to rise.</p>` : ''}
+        ${!s.diveEnabled && !this.manualDive ? html`<p>Dive to ${Math.abs(this.entryHeight).toFixed(2)} m below the surface.</p>` : ''}
         ${this.level('diveHeight', s.diveEnabled ? undefined : 'Auto dive height')}
       </div>
       <div class="left">
