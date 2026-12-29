@@ -321,7 +321,8 @@ export class Renderer {
     plan?: ReturnType<typeof startPlan>,
     initial?: Settings,
   ) {
-    const { library, shared } = plan ?? startPlan(device, format, undefined, plainOpening(initial))
+    const { library, shared } =
+      plan ?? startPlan(device, format, undefined, plainOpening(initial), initial && openingSheet(initial))
     return async (maps: GPUTexture, settings: Settings) => {
       const renderer = new Renderer(device, format, maps, settings, new RenderAssets(device, library))
       try {
@@ -512,7 +513,7 @@ export class Renderer {
         if (boiling(s).heat) this.warmSplash(s, ['glass'])
         if (s.checkerBall) this.warmSplash(s, ['bodies'])
       }
-    }, !!blends)
+    }, compile === 'cut' ? 'cut' : !!blends)
     // The worker may find a ledge only after the other shaders have finished.
     // Start those alternatives now, outside the wait for a clear waterfall.
     if (compile === 'cut' && !this.miniature && !this.p.oneByOne) this.anticipateContact(s)

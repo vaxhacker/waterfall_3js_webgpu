@@ -54,7 +54,7 @@ export function pipelineCache(
         const spec = make()
         const pipeline = await variants.compile(spec)
         return install(key, variants.remember(pipeline, spec))
-      })
+      }, key)
     } catch {
       // A cut may have succeeded while the driver was considering the hint.
       const known = available.get(key)
@@ -71,7 +71,8 @@ export function pipelineCache(
     if (known) return shaped === undefined ? undefined : variants.warm(known, shaped)
     variants.named?.add(key)
     let pending = compiling.get(key)
-    if (!pending) {
+    if (pending) variants.promote(key)
+    else {
       pending = variants.begin(key, () => prepare(key, make))
       if (!pending) return
       compiling.set(key, pending)
