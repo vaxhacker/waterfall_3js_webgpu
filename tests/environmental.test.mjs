@@ -32,6 +32,7 @@ const { outputFiles } = await build({
   target: 'es2022',
   write: false,
 })
+const m = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString('base64')}`)
 const {
   defaults,
   controls,
@@ -44,7 +45,7 @@ const {
   STEP,
   riverPoint,
   areaResponse,
-  echoProjection, echoKeys, echoClick, echoPlayer,
+  echoProjection, echoKeys,
   sensors,
   waterfallInput,
   waterfallPresets,
@@ -62,7 +63,7 @@ const {
   waterfallMotion,
   waterfallSound,
   addChainRoutes,
-} = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString('base64')}`)
+} = m
 
 const settings = { ...defaults, senseFalls: 100, fallDelay: 1, fallSmoothing: 0, pulse: 0 }
 const close = (actual, expected, tolerance = 1e-10) =>
@@ -138,65 +139,9 @@ test('echo map is the same bounded set of paths and delays that feed the audio h
     }
   }
 })
-test('ping audio follows position, delay and gain, stays bounded and keeps the first sound dry',()=>{
-  const peak=a=>a.reduce((p,v)=>Math.max(p,Math.abs(v)),0)
-  const area=areaResponse({...defaults,...areaPresets['Stone chamber'],region:'Cavern',audioPredelay:96})
-  for(const rate of [32000,44100,48000,96000]){
-    for(const mode of [0,1,2,3,4,5,'early','mix']){
-      const [l,r]=echoClick({area,mode},rate)
-      if (mode === 'mix') assert.deepEqual(echoClick({ mode, track: 'TapeA' }, rate), [l, r])
-      assert.ok(l.length===r.length&&peak(l)>0&&Math.max(peak(l),peak(r))<.16)
-      assert.deepEqual(l.slice(0,.03*rate), r.slice(0,.03*rate))
-      if(typeof mode!=='number')continue
-      const t=area.taps[mode]
-      const start=Math.round((area.predelay+t.delay)*rate)
-      assert.equal(peak(l.slice(.045*rate,start)),0)
-      assert.ok(peak(l.slice(start))+peak(r.slice(start))>0)
-      close(peak(l.slice(start)) / Math.max(1e-15,peak(r.slice(start))),1/Math.tan((t.pan+1)*Math.PI/4),1e-4)
-    }
-  }
-  const dry=areaResponse({...defaults,...Object.fromEntries(echoKeys.map(k=>[k,0]))})
-  assert.ok(Number.isFinite(dry.decay) && dry.taps.every(t=>t.gain===0))
-  assert.equal(echoClick({area:dry,mode:'early'},48000)[0].length,Math.ceil(.042*48000))
-})
-
-test('a pending return strike cannot leak onto the dry bus or replace a newer ping', () => {
-  const targets = [], starts = []
-  const ctx = {
-    sampleRate: 48000,
-    currentTime: 1,
-    createBuffer: (_, length) => ({ getChannelData: () => new Float32Array(length) }),
-    createBufferSource: () => ({
-      connect: (target) => targets.push(target),
-      start: (time) => starts.push(time),
-      stop() {},
-    }),
-  }
-  const nodes = { ctx, track: (source) => source }
-  const request = { mode: 'mix', track: 'TapeA', previewTaps: true }
-  const plain = echoPlayer(nodes, 'master', 'room', () => 'strip')
-  assert.equal(plain.play(request), false)
-  let pending
-  const player = echoPlayer(nodes, 'master', 'room', () => 'strip', (strike) => {
-    pending = strike
-    return true
-  })
-  assert.equal(player.play({ ...request, track: 'TapeB' }), false)
-  assert.equal(player.play(request), true)
-  player.stop()
-  assert.equal(pending('late bank'), false)
-  assert.deepEqual(targets, [])
-  assert.equal(player.play(request), true)
-  assert.equal(player.play({ mode: 'mix' }), true)
-  assert.equal(pending('older bank'), false)
-  assert.deepEqual(targets, ['master', 'room'])
-  assert.equal(player.play(request), false)
-  ctx.currentTime += 0.2
-  assert.equal(player.play(request), true)
-  assert.equal(pending('wet bank'), true)
-  assert.equal(pending('duplicate'), false)
-  assert.deepEqual(targets, ['master', 'room', 'wet bank'])
-  assert.deepEqual(starts, [1, 1.2])
+test('the reflection map exports measurements without a player or test signal', () => {
+  assert.equal(typeof echoProjection, 'function')
+  assert.ok(!('echoClick' in m) && !('echoPlayer' in m))
 })
 
 test('zero waterfall blend exactly preserves contacts, signed depth and threshold response', async () => {
