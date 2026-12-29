@@ -1,8 +1,8 @@
 # WaterfallSim SDK
 
-Local development preview for ES module projects. The seven main entries and their
+Local development preview for ES module projects. The main entries and their
 smaller parts ship as JavaScript with declarations. Only the controls use Lit. The EQ uses
-the public audio nodes entry internally. Larger systems, including the
+the public audio nodes and mastering modules internally. Larger systems, including the
 scene runtime and render passes, live in the optional Studio package.
 This package is private. Install the archive built by `npm run sdk:pack` in the
 WaterfallSim checkout. The command prints its path. Install from your app
@@ -21,8 +21,10 @@ the individual part share one implementation. For example, importing
 | `input` | `input/gamepads`, `input/focus`, `input/names` |
 | `history` | `history/tree` |
 | `parameters` | `parameters/dials` |
-| `audio/eq` | `audio/eq/bands`, `audio/eq/graph`, `audio/eq/presets`, `audio/eq/plot` |
-| `dom`, `audio/nodes` | These are already single modules |
+| `audio/eq` | `audio/eq/bands`, `audio/eq/graph`, `audio/eq/presets`, `audio/eq/plot`, `audio/eq/mastering-path` |
+| `audio/nodes` | `audio/decibels`, `audio/envelope`, `audio/spectrum`, `audio/stereo-stats` |
+| `audio/mastering` | `audio/fourier`, `audio/mastering-worklet`, `audio/module` |
+| `dom` | Single module |
 
 ## Controls
 
@@ -156,7 +158,10 @@ Supply nodes on the same context. Keep one instance per track. Use
 `eq.update(next)` for later edits. The host controls playback and the
 destination. The setup contains both curves, disabled bands, blend and
 bypass. It excludes rack routing, monitoring and solo. Pass a complete
-schema 1 setup of kind `waterfall.eq` to `readEQSetup`. Invalid values
+schema 1 setup of kind `waterfall.eq` to `readEQSetup`. New setups save all
+91 settings, including the mastering engine and oversampling. The reader
+also accepts a complete original 89-field setup and selects Classic with
+oversampling off. Both new choices require integer values. Invalid values
 throw before any update. This format is distinct from a saved scene.
 
 ## Plot an EQ response

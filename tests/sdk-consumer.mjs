@@ -62,7 +62,11 @@ async function consume(folder, example, modules, helpers = []) {
   })
   const inputs = Object.keys(metafile.inputs)
   const parts = {
-    'audio/eq': ['audio/eq/bands', 'audio/eq/graph', 'audio/eq/plot', 'audio/eq/presets'],
+    'audio/eq': [
+      'audio/eq/bands', 'audio/eq/graph', 'audio/eq/plot', 'audio/eq/presets', 'audio/eq/mastering-path',
+      'audio/mastering', 'audio/mastering-worklet', 'audio/module', 'audio/fourier',
+    ],
+    'audio/nodes': ['audio/decibels', 'audio/envelope', 'audio/spectrum', 'audio/stereo-stats'],
     controls: ['controls/range', 'controls/select', 'controls/toggle', 'controls/duration'],
     parameters: ['parameters/dials'],
     history: ['history/tree'],

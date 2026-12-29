@@ -52,16 +52,20 @@ function field(record: object, key: string): unknown {
   return Object.getOwnPropertyDescriptor(record, key)?.value
 }
 
-function checkedValues(input: unknown): OutputEQSettings {
-  if (!record(input) || Reflect.ownKeys(input).length !== keys.length)
+function checkedValues(input: unknown, allowClassic = false): OutputEQSettings {
+  if (!record(input)) throw new TypeError('Expected a complete set of output EQ values')
+  // Original schema 1 files predate TIDEGLASS. Accept only the exact old
+  // field set, never a partially written pair or a new setup missing a band.
+  const classic = allowClassic && !Object.hasOwn(input, 'audioEqEngine') && !Object.hasOwn(input, 'audioEqOversample')
+  if (Reflect.ownKeys(input).length !== keys.length - (classic ? 2 : 0))
     throw new TypeError('Expected a complete set of output EQ values')
 
   const values = {} as OutputEQSettings
   for (const key of keys) {
-    const value = field(input, key)
+    const value = classic && (key === 'audioEqEngine' || key === 'audioEqOversample') ? 0 : field(input, key)
     const [, min, max] = outputEQControls[key]
     // Slider steps guide gestures. Only choices and switches require whole codes.
-    const discrete = /(?:Mode|Bypass|Adaptive|Type|On)$/.test(key)
+    const discrete = /(?:Mode|Bypass|Adaptive|Engine|Oversample|Type|On)$/.test(key)
     if (typeof value !== 'number' || !Number.isFinite(value) || value < min || value > max ||
         (discrete && !Number.isInteger(value)))
       throw new TypeError(`Invalid EQ value for ${key}`)
@@ -76,7 +80,7 @@ export function readEQSetup(input: unknown): OutputEQSettings {
     throw new TypeError('Expected a waterfall.eq setup with schema 1')
   if (Object.hasOwn(input, 'implementationVersion') && typeof field(input, 'implementationVersion') !== 'string')
     throw new TypeError('Invalid EQ implementation version')
-  return checkedValues(field(input, 'values'))
+  return checkedValues(field(input, 'values'), true)
 }
 
 /** Take a detached snapshot of both authored curves, including disabled bands. */
