@@ -196,7 +196,7 @@ export function watchGlass(root: ShadowRoot, listener: Frost) {
 // Meter elements often live several shadow roots below their actual panel.
 export function containingWindow(el: Element): Element | null {
   for (;;) {
-    const panel = el.closest('studio-window')
+    const panel = el.closest('studio-window') ?? el.closest('desktop-window')
     if (panel) return panel
     const root = el.getRootNode()
     if (!(root instanceof ShadowRoot)) return null

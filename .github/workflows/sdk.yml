@@ -28,7 +28,7 @@ jobs:
         run: npm run check:sdk
       - name: Test five Core installs, desktop and touch controls, and offline audio
         run: npm run test:sdk -- --browser
-      - name: Rebuild, type-check and boot the installed simulator, viewer and video desk
+      - name: Boot the installed simulator, exercise Duet and test camera cleanup with software WebGPU
         run: npm run test:sdk:studio -- --check --browser
 
   simulator:
