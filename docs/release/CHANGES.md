@@ -2,6 +2,19 @@
 
 [Play](https://thewaterfall.co/) · [Studio map](../STUDIO-MAP.md) · [Release checklist](STUDIO-CHECKLIST.md)
 
+## 1.25.0 · Scrub the tape, switch scenes and keep your mix
+
+- Turn Sensitivity in SCRUBZ to set how far a drag moves the tape. The rim, hub and Volume wheel share a range of 0.25× to 4×. Double-click to reset to 1×.
+- Switch between Reel and Vinyl in SCRUBZ. Tap the counter to go live, then choose Back to return to the sound you left while it is still on tape.
+- Random, Next, Previous and manual scene changes return the speakers to live sound. The outgoing instruments fade away. Automatic tour changes keep your place on the tape.
+- Bass Fissure uses softer grains and percussion. Saved edits keep their earlier sound.
+- Press Chain again to hide it. Long chains show their headings first and fill in the controls over several frames. Mixer keeps its controls when you return from Strips only.
+- In PX-24, press Map A or Map B and touch a dial. Use Glide for each lane and Layer to keep its LFO and sidechain movement.
+- Turning on PAN•FORD, WF-33, WF-2080 or Leaky Pipe respects Mixer levels, mutes, solos and sends. Changing PAN•FORD pitch during a rest keeps the rest silent.
+- Look for controls beside the parts of the instrument they change. Moving or resizing a window also takes less work on a busy desktop.
+- In WaterfallScript, choose Explore simulator commands to move the camera or tap the pool. Scripts, the public SDK and WebMCP share the same 58 Studio operations.
+- Apps → Event Viewer → Export debug saves recent edits, audio decks, speaker delay and event summaries to a local file. The export leaves out recordings and console text.
+
 ## 1.24.0 · Rewind the sound in your speakers
 
 - Hold the speaker button or focus it and press ↓. Drag the wheel left to replay up to two minutes of sound. Tap the time to return live. Recording and broadcasting continue at live speed.
