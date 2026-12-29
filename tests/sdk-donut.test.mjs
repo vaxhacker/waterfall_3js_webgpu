@@ -289,3 +289,35 @@ test('ruler, compass, arcs, angle and differential geometry agree with analytic 
     assert.ok(Number.isFinite(inspectPoint(s).area),id)
   }
 })
+
+test('recalling a scene preserves a dormant pin and restores the end of a two-point measurement', () => {
+  const s = { ...opening(), measure:'between', loopT:.37, pin:{u:43,v:39} }
+  const p = PRESETS.find(p => p.id === 'd-spike')
+  const next = recall(s,p)
+  assert.notEqual(next.shapeId,s.shapeId)
+  assert.equal(next.loopT,1)
+  assert.deepEqual(next.pin,SHAPES[next.shapeId].start)
+  const again = recall({...next, pin:s.pin, loopT:.42},p)
+  assert.deepEqual(again.pin,s.pin)
+  assert.equal(again.loopT,.42)
+})
+
+test('all ordered preset pairs retain the reading and visible surfaces when swapped at halfway', () => {
+  const s = opening()
+  const slots = PRESETS.map(p => presetSlot(s,p.id))
+  const mix = startMix(s)
+  for (const a of slots) for (const b of slots) {
+    const at = { ...mix,a,b,position:.5 }
+    const swapped = swapMix(at)
+    const field = mixScene(s,at)
+    const label = a.preset + ' → ' + b.preset
+    const value = readPoint(field)
+    assert.ok(Number.isFinite(value.x) && Number.isFinite(value.y),label)
+    assert.deepEqual(readPoint(mixScene(s,swapped)),value,label)
+    const layer = mixLayers(at), reverse = mixLayers(swapped)
+    assert.equal(layer.a,reverse.a,label)
+    assert.equal(layer.b,reverse.b,label)
+    assert.equal(layer.opacity,reverse.opacity,label)
+    new DonutDocument(field)
+  }
+})

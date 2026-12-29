@@ -20,7 +20,20 @@ async function load(resolveDir, contents) {
 const prose = await readFile(resolve(original, 'src/learn/learn.test.ts'), 'utf8')
 const sentences = prose.match(/^const SENTENCES:[\s\S]*?^};/m)
 assert.ok(sentences, 'Use math-donuts revision 76149d957')
+// Extract the original pure preset functions. No React or state-store
+// dependency is needed to compare the effect on an existing measurement.
+const store = await readFile(resolve(original,'src/store.ts'),'utf8')
+const originalFunctions = [
+  /^export function secondStart\([\s\S]*?^}/m, /^export function loopsFor\([\s\S]*?^}/m,
+  /^const restT = .*$/m, /^export function presetPatch\([\s\S]*?^}/m,
+].map(pattern => {
+  const match = store.match(pattern)
+  assert.ok(match, 'Use math-donuts revision 76149d957')
+  return match[0]
+})
 const old = await load(original, [
+  "import { presetById, presetTerms, SHAPES } from './src/core/index'",
+  ...originalFunctions,
   "export * from './src/core/index'",
   "export { SPREADS } from './src/core/spreads'",
   "export { CODE_IDS } from './src/core/codes'",
@@ -42,7 +55,7 @@ assert.deepEqual(sdk.SPREADS, old.SPREADS)
 assert.deepEqual(sdk.CODE_IDS, old.CODE_IDS)
 assert.deepEqual(ids(sdk.OPS), ids(old.OPS))
 assert.deepEqual(ids(sdk.PRESETS), ids(old.PRESETS))
-let points = 0, transforms = 0, steps = 0
+let points = 0, transforms = 0, steps = 0, recalls = 0
 
 for (const preset of old.PRESETS) {
   const input = old.presetTerms(preset)
@@ -61,6 +74,14 @@ for (const preset of old.PRESETS) {
     const shape = old.SHAPES[id]
     const at = (c, t) => c.min + (c.max - c.min) * t
     const pin = { u: at(shape.u, .29), v: at(shape.v, .57) }
+    for (const measure of ['off','between','loop']) {
+      const start = { ...sdk.opening(), ...sdk.position(id), pin, measure, loopT:.37, loop:'circle', picks:0 }
+      const actual = sdk.recall(start, sdk.presetById(preset.id))
+      const expected = { ...start, ...old.presetPatch(preset.id,start) }
+      for (const key of ['shapeId','probe','probe2','pin','paint','relief','reliefSize','spread','contours','paintAll','loop','loopT'])
+        assert.deepEqual(actual[key],expected[key],[preset.id,id,measure,key].join(' '))
+      recalls++
+    }
     for (const { id: spread } of old.SPREADS) {
       old.setSpreadNow(spread, pin)
       const field = { ...scene, ...sdk.position(id), spread, pin }
@@ -83,5 +104,5 @@ for (const guide of sdk.GUIDES) {
   assert.deepEqual(text, old.SENTENCES[guide.id], guide.id)
   steps += text.length
 }
-console.log('Matched math-donuts on', points, 'point readings,', transforms, 'list changes and', steps, 'guide steps.')
+console.log('Matched math-donuts on', points, 'point readings,', transforms, 'list changes,', recalls, 'preset recalls and', steps, 'guide steps.')
 

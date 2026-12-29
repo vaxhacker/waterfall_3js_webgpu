@@ -58,7 +58,7 @@ export function settings(s: Scene, edit: Edit): Setting[] {
   choice('pull', 'figure', 'Show', s.figure, ['paper','steps'], figure => ({ figure }))
   choice('scope', 'trips', 'Trips', s.trips, ['1','2','4'], trips => ({ trips }))
   choice('shape', 'shapeId', 'Surface', s.shapeId, SHAPE_IDS,
-    id => position(id, SHAPES[id].start, s.loop), id => SHAPES[id].name)
+    id => ({ ...position(id, SHAPES[id].start, s.loop), loopT: s.measure === 'between' ? 1 : 0 }), id => SHAPES[id].name)
   choice('spread', 'spread', 'Spread', s.spread, SPREADS.map(p => p.id),
     spread => ({ spread, ...(spread !== 'stripes' && s.paint === 'multiplicity' ? { paint: 'direction' } : {}) }))
   choice('paint', 'paint', 'Paint', s.paint, paints.filter(v => v !== 'multiplicity' || s.spread === 'stripes'), paint => ({ paint }))

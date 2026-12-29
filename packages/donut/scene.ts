@@ -102,11 +102,15 @@ export function recall(s: Scene, preset: Preset): Scene {
   const terms = presetTerms(preset)
   const { scene, relief } = preset
   if (!scene) return { ...s, mix: null, terms, ...(relief ? { relief: relief.kind, reliefSize: relief.size } : {}) }
-  const probe = scene.probe ?? (scene.shape === s.shapeId ? s.probe : SHAPES[scene.shape].start)
-  return { ...s, ...(scene.shape === s.shapeId ? {} : position(scene.shape, probe, s.loop)),
-    terms, mix: null, probe: { ...probe }, pin: { ...probe }, paint: scene.paint ?? 'direction',
+  const changed = scene.shape !== s.shapeId
+  const start = SHAPES[scene.shape].start
+  const probe = scene.probe ?? (changed ? start : s.probe)
+  const spread = scene.spread ?? 'stripes'
+  const pin = spread === 'stripes' ? (changed ? start : s.pin) : probe
+  return { ...s, ...(changed ? { ...position(scene.shape, probe, s.loop), loopT: s.measure === 'between' ? 1 : 0 } : {}),
+    terms, mix: null, probe: { ...probe }, pin: { ...pin }, paint: scene.paint ?? 'direction',
     relief: scene.relief ?? 'none', reliefSize: scene.reliefSize ?? s.reliefSize,
-    spread: scene.spread ?? 'stripes', contours: !!scene.contours, paintAll: !!scene.paintAll }
+    spread, contours: !!scene.contours, paintAll: !!scene.paintAll }
 }
 
 export function addNumber(terms: Term[], value: number): Term[] {

@@ -86,6 +86,7 @@ To test the packed installation, append the consumer directory printed by
 The check compares both implementations at the pin and on a 5 × 5 coordinate grid, including
 endpoints. It crosses 108 lists with 11 shapes and six spreads, including combinations outside
 the suggested menus. All 185,328 readings must agree on both components. It also compares all
-eight operations and six codes on each list, and the generated text of every step against the
+eight operations and six codes on each list, 3,564 preset recalls across every surface and
+measurement mode, and the generated text of every step against the
 157 expected sentences in the original guide tests. This checks the numerical results and the
 guides. The browser check covers the new window controls and gestures separately.

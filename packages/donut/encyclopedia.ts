@@ -118,7 +118,7 @@ export const handbook: Article[] = [
   app('The Maths', 'Substitute the current coordinates into the wave sum.',
     'Each row expands into cosine and sine components with the size, starting phase and shape factor already substituted. Add the x column and the y column separately. The worked examples in this encyclopedia follow your actual document.'),
   app('Presets', 'Browse starter lists, scenes, and brain teasers.',
-    'A list replaces the waves. A list marked with relief also changes the height rule. A full scene sets the surface and the displayed picture, with the pin at its selected position. Hover or focus a result to preview. Use A or B beside a result to give it a side in A/B mix. Random scene chooses a complete picture. Undo reverses recall.'),
+    'A list replaces the waves. A list marked with relief also changes the height rule. A full scene sets the surface and the displayed picture. A spread centred on a pin takes the white dot as its centre. Stripes keeps the pin on the same shape and resets it to the start on another shape. Between two positions rests on B after a change of shape. Hover or focus a result to preview. Use A or B beside a result to give it a side in A/B mix. Random scene chooses a complete picture. Undo reverses recall.'),
   app('Guides', 'Experiment one step at a time.',
     'Choose a guide and move with Back and Next. A highlighted action performs the next step. Drag the white dot to a gold target or choose Next to demonstrate it. Each step reconstructs its own example. Use this scene applies it to the document. Restore earlier scene takes you back to your starting point. Reading a guide alone changes nothing.'),
   app('Files', 'Take your scene with you.',
