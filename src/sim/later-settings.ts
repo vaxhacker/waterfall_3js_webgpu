@@ -97,5 +97,6 @@ export const laterDefaults = {
   vintageFX: null,
   audioEqEngine: 0, audioEqOversample: 0,
   fallsOff: null,
+  stoppedVoices: null,
   ...limiterExtension.defaults,
 }

@@ -242,7 +242,7 @@ const sensorBank = {
     audioHammerStrike: hammerControl, audioMacawStrike: macawControl,
     audioDiveInput: diveControl, audioWaterInput: waterControl,
   },
-  defaults: { audioHammerStrike, audioMacawStrike, audioDiveInput, audioWaterInput },
+  defaults: { audioHammerStrike, audioMacawStrike, audioDiveInput, audioWaterInput, stoppedVoices: null },
 }
 const storedGroups = [
   ...settingGroups.slice(0, afterOctopus),
@@ -276,7 +276,6 @@ function orderedGroups<P extends 'controls' | 'defaults', T extends object, U ex
     if (group === placementSettings) return { ...group[part], ...extra }
     if (group === slabGroup) return { ...group[part], ...pipe }
     if (group === debrisSettings) return { ...group[part], ...studio }
-    // Folder metadata follows the last 1.18 setting. Future groups still append after it.
     if (part === 'defaults' && group === octopusSettings)
       return { ...group.defaults, octopus: emptyOctopus, explorerFolders: emptyFolders }
     return group[part]
@@ -633,6 +632,7 @@ export type Settings = Record<Parameter, number> & Omit<typeof groupDefaults, Pa
     px24: Pattern | null
     // An explicit stop of routed Falls. Older zero-based automation can still play.
     fallsOff: true | null
+    stoppedVoices: readonly import('@waterfallsim/studio/scene/voice-power').SwitchedVoice[] | null
     effectChains: EffectChains
     octopus: Octopus
     macroMap: readonly SceneMacro[]

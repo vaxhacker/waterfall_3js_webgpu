@@ -22,12 +22,14 @@ const { outputFiles } = await bundle(`
   export { SceneGesture } from './src/ui/scene-gesture'
   export { mixerUndo, canUndoMix } from './src/ui/mixer-undo'
   export { mixerBuses } from './src/sim/mixer'
+  export { modulate } from './src/sim/modulation'
+  export { validateSettings } from './src/sim/config'
   export { applyPatch } from './src/sim/recipe'
   export { defaults, preset, presets } from './src/sim/settings'
   export { bank, readySounds } from './build/ready-sounds.mjs'
 `)
 const { PointerEvent, KeyboardEvent, LayerFaders, SceneGesture, mixerUndo, canUndoMix, sourceOn,
-  applyPatch, arrival, arrive, bank, carryArrivals, copyParkedLevels, followParkedLevels, setSavedSwitch, savedSwitch, sourcePower, defaults, forgetArrivals, levelUndo, levelsTaken, mixerBuses, playing, preset, presets,
+  validateSettings, modulate, applyPatch, arrival, arrive, bank, carryArrivals, copyParkedLevels, followParkedLevels, setSavedSwitch, savedSwitch, instrumentPower, sourcePower, defaults, forgetArrivals, levelUndo, levelsTaken, mixerBuses, playing, preset, presets,
   rememberArrivals, restoreArrivals, readySounds } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
 const measured = JSON.parse(await readFile('src/sim/arrival-levels.json', 'utf8'))
 const loudness = (key, name, level) => measured[key][name] + 20 * Math.log10(level / 100)
@@ -139,7 +141,7 @@ test('closed strips keep their own levels until a later edit brings each one bac
 
 test('a device switch follows Undo until another editor turns up the saved source', () => {
   const owner = {}, resumed = {}, step = {}, key = 'audioWf33'
-  const state = { level: 61, muted: true }
+  const state = { level: 61 }
   const off = { ...defaults, [key]: 0 }
   setSavedSwitch(owner, key, state)
   followParkedLevels(owner, off)
@@ -149,9 +151,9 @@ test('a device switch follows Undo until another editor turns up the saved sourc
   rememberArrivals(step, resumed)
   followParkedLevels(resumed, { ...off, [key]: 48 })
   followParkedLevels(resumed, off)
-  assert.equal(savedSwitch(resumed, key), undefined, 'a fade to zero does not revive the old level or mute')
+  assert.equal(savedSwitch(resumed, key), undefined, 'a fade to zero does not revive the old level')
   restoreArrivals(step, resumed)
-  assert.deepEqual(savedSwitch(resumed, key), state, 'Undo restores the original switch and mute')
+  assert.deepEqual(savedSwitch(resumed, key), state, 'Undo restores the original source level')
 })
 
 test('every source and every ready-made sound has been measured', () => {
@@ -404,4 +406,47 @@ for (const [key, current, later] of [
   assert.equal(pick(resumed, first, later)[key], next, 'Undo can resume A with a new token')
   levelsTaken({ [key]: next }, resumed)
   assert.equal(pick(resumed, { ...first, [key]: next }, current)[key], next, 'a deliberate edit sticks')
+})
+
+test('stopping a modulated instrument leaves the mixer and its routes intact, including after reload', () => {
+  for (const id of ['PanFord', 'LeakyPipe', 'Wf33', 'Wf2080']) {
+    const strip = mixerBuses.find(b => b.id === id), key = strip.sources[0], owner = {}
+    const s = { ...defaults, [key]: 0, routes: { [key]: 16 }, routeAmounts: { [key]: { 16: 1 } },
+      audioMixFallsSolo: 1, audioTapeASolo: 1, ['audioMix' + id + 'Dry']: -60, ['audioMix' + id + 'Mute']: 1 }
+    assert.ok(sourceOn(s, strip))
+    assert.ok(modulate(s, 1, 1)[key] > 0, key)
+    const off = sourcePower(s, strip, false, owner)
+    assert.deepEqual(off, { [key]: 0, stoppedVoices: [key] })
+    const quiet = validateSettings(JSON.parse(JSON.stringify(applyPatch(s, off))))
+    assert.equal(modulate(quiet, 1, 1)[key], 0)
+    assert.equal(sourceOn(quiet, strip), false)
+    for (const token of [owner, {}]) {
+      const on = sourcePower(quiet, strip, true, token)
+      assert.deepEqual(on, { stoppedVoices: null })
+      const next = applyPatch(quiet, on)
+      assert.equal(next[key], 0)
+      assert.ok(modulate(next, 1, 1)[key] > 0)
+      assert.deepEqual(next.routes, s.routes)
+      assert.deepEqual(next.routeAmounts, s.routeAmounts)
+    }
+    assert.equal(applyPatch(quiet, { [key]: 33 }).stoppedVoices, null)
+  }
+  for (const stoppedVoices of [[], ['audioLevel'], ['audioWf33', 'audioWf33'], 'audioWf33'])
+    assert.throws(() => validateSettings({ ...defaults, stoppedVoices }), /instrument power/)
+})
+
+test('instrument and Mixer source switches resume each other at the remembered level', () => {
+  for (const id of ['PanFord', 'LeakyPipe', 'Wf33', 'Wf2080']) {
+    const strip = mixerBuses.find(bus => bus.id === id)
+    const key = strip.sources[0]
+    const owner = {}
+    const s = { ...defaults, [key]: 39, ['audioMix' + id + 'Mute']: 1, audioTapeBSolo: 1 }
+    const off = instrumentPower(s, key, false, owner)
+    assert.deepEqual(off, { [key]: 0 })
+    const quiet = applyPatch(s, off)
+    assert.deepEqual(sourcePower(quiet, strip, true, owner), { [key]: 39 })
+    const next = { ...s, [key]: 28 }
+    const stopped = sourcePower(next, strip, false, owner)
+    assert.deepEqual(instrumentPower(applyPatch(next, stopped), key, true, owner), { [key]: 28 })
+  }
 })

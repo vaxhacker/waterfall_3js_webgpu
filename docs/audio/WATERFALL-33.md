@@ -31,7 +31,7 @@ The display shows the current X and Y position. The four bars show the blend in 
 
 Drag a fader, tap its scale or use the arrow keys. Click the number to type a value. Double-click the fader to reset it. At their middle marks, **Bright**, **Attack** and **Release** leave the sound as written. **Chorus** and **Width** set how wide it is.
 
-Open **Modulation & pins** below the faders to connect an LFO or the sidechain, or pin a control to Favorites.
+Press **Routing** above the instrument to connect an LFO or the sidechain, or pin a control to Favorites.
 
 Notes follow the root pitch and tempo in Орбита. The strip sends to Return B (Reverb) from the start, and the reverb itself belongs to the scene.
 

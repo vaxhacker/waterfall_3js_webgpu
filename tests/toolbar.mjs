@@ -1,4 +1,5 @@
 import { fileURLToPath } from 'node:url'
+import { checkPX24Mapping } from './px24-mapping.mjs'
 import { strict as assert } from 'node:assert'
 import { build } from 'esbuild'
 import { litStyles } from '../build/styles.mjs'
@@ -319,6 +320,7 @@ const tinselFit = bench(async (fixture, page) => {
 
 const { checkClickMapping, checkInputWindow, checkMixerMapping } = await import('./input-window.mjs')
 const clickMapping = bench(checkClickMapping, { hasTouch:true })
+const px24Mapping = bench(checkPX24Mapping, { hasTouch:true })
 const mixerMapping = bench(checkMixerMapping)
 if (process.argv.includes('--release-preflight')) {
   assert.equal(process.argv[1], fileURLToPath(import.meta.url), 'Diagnostics require a standalone invocation')
@@ -341,7 +343,7 @@ if (process.argv.includes('--release-preflight')) {
   const touch = async browser => (await import('./app-launcher.mjs')).checkTouchLauncher(browser, result.outputFiles[0].text)
   await runParts({ alone: { windowTitles, presetManager, appFolders, customFolders, monitor, touch } })
 } else if (process.argv.includes('--sidechain')) {
-  await runParts({alone:{clickMapping, mixerMapping, mapping:bench(checkInputWindow), routeCurve:bench((fixture,page)=>checkInputWindow(fixture,page,true))}})
+  await runParts({alone:{clickMapping, px24Mapping, mixerMapping, mapping:bench(checkInputWindow), routeCurve:bench((fixture,page)=>checkInputWindow(fixture,page,true))}})
 } else {
   const { checkInstrumentMaster, checkStreamInstruments, checkStreamMeters, checkVolumePlayback, checkSpeakerTape } = await import('./volume-panel.mjs')
   const playback = Object.fromEntries(['Match', 'A/B'].map(mode => [
@@ -357,7 +359,7 @@ if (process.argv.includes('--release-preflight')) {
     // Listen to each live audio graph in isolation.
     alone: { ...sharing.sound, ...playback },
     sideBySide: {
-      ...(!toolsOnly && { ...appWindows, bindings, owners, desktop, clickMapping, mixerMapping, handoffs, designHistory, sourceHistory, octopusRestore, octopusDecks, appMenu, appFolders, presetManager, customFolders, appsButton, titleRoom, showNow, hushFit, tinselFit }),
+      ...(!toolsOnly && { ...appWindows, bindings, owners, desktop, clickMapping, px24Mapping, mixerMapping, handoffs, designHistory, sourceHistory, octopusRestore, octopusDecks, appMenu, appFolders, presetManager, customFolders, appsButton, titleRoom, showNow, hushFit, tinselFit }),
       launch, ...sharing.others, header, windowTitles, pullouts, toolFit, previews,
     },
   })

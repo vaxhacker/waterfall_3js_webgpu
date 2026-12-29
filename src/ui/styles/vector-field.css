@@ -94,7 +94,7 @@ path {
 .way, .own, .stick { grid-area: 2 / 2 / 3 / 3; }
 
 /* Ridges around the thumb rest. */
-.cap::before {
+.grip::before {
   content: "";
   position: absolute;
   inset: 6% 8% 12%;
@@ -146,14 +146,21 @@ path {
 .cap {
   inset: 0;
   pointer-events: auto;
+}
+.grip {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: 50%;
+  transform: rotate(var(--bearing)) scaleY(var(--face));
   background:
     radial-gradient(circle at 48% 39%, #343638 0 22%, #1a1d20 27%, #626466 30%, #2a2d30 33%, transparent 34%),
     radial-gradient(circle at 48% 39%, transparent 48%, #111316 52%, #53565a 54%, #121416 59%),
     repeating-conic-gradient(#ffffff28 0deg 2deg, #0002 2deg 5deg),
     linear-gradient(135deg,#9da2a4, #383a3e 56%, #151719);
-  box-shadow: inset 1px 2px 2px #fffa, inset -2px -3px 4px #0009, 0 1cqi #101114, 0 1.5cqi #323437, 0 2cqi #090b0e;
+  box-shadow: inset 1px 2px 2px #fffa, inset -2px -3px 4px #0009, 0 calc(var(--rim) * .5) #14161a, 0 calc(var(--rim) * .8) #45494c, 0 var(--rim) #090b0e;
 }
-.cap::after {
+.grip::after {
   content: "";
   position: absolute;
   inset: 32% 44% 55%;
@@ -169,5 +176,5 @@ path {
 @media (forced-colors: active) {
   .well::before { border: 1px solid CanvasText; }
   .way path { stroke: CanvasText; }
-  .cap { background: Highlight; forced-color-adjust: none; }
+  .grip { background: Highlight; forced-color-adjust: none; }
 }

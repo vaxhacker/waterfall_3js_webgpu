@@ -52,6 +52,7 @@ test('every scene setting belongs to one shuffle lock or one protected group', (
     ...Object.keys(scriptureWordsDefaults),
     'audioTekherLoop',
     'fallsOff',
+    'stoppedVoices',
     'effectChains',
     'vintageEQ',
     'vintageFX',

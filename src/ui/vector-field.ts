@@ -101,7 +101,12 @@ export class VectorField extends PadControl {
     const down = ([, up]: FieldPlace) => (41 - 25 * up).toFixed(2)
     const track = way.map((place, i) => `${i ? 'L' : 'M'}${across(place)} ${down(place)}`).join('')
     const x = 25 * now[0], y = -15 - 25 * now[1]
-    const shaft = `height:${Math.hypot(x, y)}%;transform:rotate(${Math.atan2(x, -y)}rad)`
+    // Project a circular grip perpendicular to the rod. Its minor axis
+    // shortens with the tilt and its rim extends back toward the pivot.
+    const reach = Math.hypot(x, y), bearing = Math.atan2(x, -y)
+    const tilt = Math.min(1, reach / 55)
+    const shaft = `height:${reach}%;transform:rotate(${bearing}rad)`
+    const grip = `--bearing:${bearing}rad;--face:${Math.sqrt(1 - tilt ** 2)};--rim:${tilt * 5}cqi`
     return html`<div class="well" style=${lights} role="group" tabindex="0" aria-label="Vector control" data-tip=${this.hint || nothing}
         aria-description=${`Left–right ${base[axes[0]]}, down–up ${base[axes[1]]}. Use arrow keys to move the stick. Shift moves ten steps.`}
         @pointerdown=${this.start} @pointermove=${this.move} @pointerup=${this.stop} @pointercancel=${this.stop} @keydown=${inputDispatcher.focused(this.key)}>
@@ -113,14 +118,14 @@ export class VectorField extends PadControl {
       ${track ? html`<svg class="way" viewBox="0 0 100 100">${svg`<path d=${`${track}Z`}/>`}</svg>
         <i class="own" style=${`left:${across(own)}%;top:${down(own)}%`}></i>` : nothing}
       <i class="shaft" style=${shaft}></i>
-      <div class="stick" style=${`left:${across(now)}%;top:${down(now)}%`}>
+      <div class="stick" style=${`left:${across(now)}%;top:${down(now)}%;${grip}`}>
         <i class="shade"></i><i class="cap" @pointerdown=${this.start}
           @dblclick=${(event: MouseEvent) => {
             event.stopPropagation()
             const [horizontal, vertical] = this.axes
             if (this.base[horizontal] || this.base[vertical])
               this.tune({ [horizontal]: 0, [vertical]: 0 })
-          }}></i></div>
+          }}><i class="grip"></i></i></div>
     </div>`
   }
 }
