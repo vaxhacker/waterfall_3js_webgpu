@@ -189,8 +189,14 @@ export async function checkOctopus(studio, page) {
     await last.getByRole('button', { name: /^Remove / }).click()
     assert.equal((await routing()).targets.length, 7)
     assert.ok(await port.evaluate(el => {
-      const p = el.getBoundingClientRect(), frame = el.getRootNode().host.getBoundingClientRect()
-      return el.matches(':focus') && p.top >= frame.top && p.bottom <= frame.bottom + 1
+      const root = el.getRootNode()
+      const p = el.getBoundingClientRect(), frame = root.host.getBoundingClientRect()
+      // Scroll offsets round to a pixel. A fractional button edge can
+      // land just outside the frame, even when every pixel is visible.
+      const center = root.elementFromPoint(p.left + p.width / 2, p.top + p.height / 2)
+      return el.matches(':focus:enabled') && el.ariaLabel === 'Add a destination' && el.contains(center)
+        && p.top >= frame.top - .5 && p.bottom <= frame.bottom + .5
+        && p.left >= frame.left - .5 && p.right <= frame.right + .5
     }), 'the newly free port is visible on the narrow layout')
     // A user can move to another control before the host returns the edit.
     await panel.evaluate(el => {
