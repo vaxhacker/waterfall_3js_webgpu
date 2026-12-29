@@ -13,7 +13,7 @@ import './river-block'
 import { previewPicture } from './preview-picture'
 import cutaway from './samples/river.inline.webp'
 import './river-seal'
-import { waterStyle } from './water-style'
+import { channelStyle } from './water-style'
 import stylePicker from './styles/water-style.css'
 import styles from './styles/upstream-river.css'
 
@@ -88,7 +88,7 @@ export class UpstreamRiver extends SettingsPanel {
         <label data-tip=${advice.riverEnabled}><input type="radio" name="supply" data-setting="riverEnabled" aria-label="River channel" .checked=${on}
           aria-description=${advice.riverEnabled} @change=${() => this.tune({ riverEnabled: true })}><span>River channel</span></label>
       </div>
-      ${waterStyle('waterwaySource', this.settings, patch => this.tune(patch), s)}
+      ${channelStyle(this.settings, patch => this.tune(patch), s)}
       <label data-tip=${linked ? 'River and falls carry the same water.' : 'The river moves on its own and leaves the falls alone.'}>
         <input type="checkbox" data-setting="riverLinked" aria-label="Link to waterfall" aria-description=${advice.riverLinked} .checked=${linked}
           @change=${() => this.tune({ riverLinked: !linked })}><span>Link<span class="long"> to waterfall</span><span class="short"> flow</span></span></label>

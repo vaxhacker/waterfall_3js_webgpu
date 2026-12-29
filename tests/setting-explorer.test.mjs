@@ -34,6 +34,8 @@ const { outputFiles } = await build({
       export { editRack } from './src/sim/rack-edit'
       export { resetScene, resetSetting, sceneChanges, structureChanges } from './src/sim/scene-changes'
       export { folderPieces } from './src/ui/scene-folders'
+      export { moteKeys } from './src/sim/mote-layers'
+      export { settingPlace } from './src/ui/setting-place'
       export { namesMix } from './src/ui/mix-controls'
       export { mixerAddress } from './src/ui/mixer-address'
       export { settingLocations } from './src/ui/setting-locations'
@@ -162,6 +164,20 @@ test('every setting has one place in the tree, and those of the scene keep their
   }
   assert.equal(seen.size + settings.filter((key) => places.includes(m.placeOf(key).split(' › ')[0])).length, settings.length)
   for (const top of nodes) assert.equal(top.count, settings.filter((key) => m.placeOf(key).split(' › ')[0] === top.id).length, top.id)
+})
+
+test('Explorer folders contain settings, never standalone app launchers', () => {
+  const nodes = tree().nodes(defaults)
+  for (const folder of flat(nodes)) {
+    if (!folder.pieces.length || folder.id === 'A/B') continue
+    assert.ok(places.includes(folder.id.split(' › ')[0]), folder.id)
+    assert.ok(flat([folder]).some(child => child.named.length), `${folder.id} has no settings`)
+  }
+  for (const key of [...m.moteKeys, 'orbCount', 'dropTaper', 'demo', 'julia', 'chainGain', 'audioLevel']) {
+    const home = m.folderTrail(nodes, key).at(-1)
+    assert.ok(home.fields.includes(key), `${key} needs an individual row`)
+    if (m.moteKeys.includes(key)) assert.equal(m.settingPlace(key).app, 'dryft')
+  }
 })
 
 test('every preset exposes exactly its assigned macros, including after scene changes', () => {
@@ -464,7 +480,7 @@ test('one column offers the tools of a folder that are no setting', () => {
   const whole = every(new m.ExplorerTree().nodes(explore({ ...defaults }, { whole: true }))).filter((node) => node.whole)
   const wide = every(new m.ExplorerTree().nodes(explore({ ...defaults }))).filter((node) => node.whole)
   assert.equal(wide.length, 0)
-  assert.equal(whole.length, new Set([...folderPieces].flatMap(([top, pieces]) => pieces.map(({ folder }) => `${top}/${top === 'Input' || top === 'Mixer' ? '' : folder}`))).size)
+  assert.equal(whole.length, [...folderPieces.values()].flat().length)
 })
 
 test('a search leaves the folders that hold matches, with their numbers', () => {

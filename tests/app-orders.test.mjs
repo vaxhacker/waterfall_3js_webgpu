@@ -212,6 +212,37 @@ test('saved materials follow the visible dial between primary and secondary inle
   }
 })
 
+test('Designer can reopen and rename pre-Entrances presets without changing the entrance', () => {
+  const key = 'waterfallsim.app-presets.v1.designer'
+  const data = new Map()
+  const storage = () => ({ getItem: key => data.get(key) ?? null, setItem: (key, value) => data.set(key, value) })
+  const library = new m.AppPresetLibrary('designer', storage)
+  const current = library.capture({ ...m.defaults, slideRun: 4, slideSteps: 5 })
+  assert.ok(!('waterwayEntry' in current.patch))
+  const legacy = { patch: { ...current.patch, waterwayEntry: 'Roman arch' } }
+  const original = JSON.stringify([{ name: 'Steps', data: legacy }])
+  data.set(key, original)
+  const [saved] = library.saved()
+  assert.equal(saved?.name, 'Steps')
+  assert.deepEqual(saved.patch, current.patch)
+  assert.deepEqual(saved.recall({ ...m.defaults, waterwayEntry: 'Open air' }), current.patch)
+  assert.equal(data.get(key), original)
+
+  library.save('New', library.capture(m.defaults))
+  library.rename('Steps', 'Old')
+  const reopened = new m.AppPresetLibrary('designer', storage)
+  assert.deepEqual(reopened.saved().map(item => item.name), ['New', 'Old'])
+  assert.deepEqual(JSON.parse(data.get(key))[1].data, legacy)
+  assert.throws(() => library.save('Wrong app', legacy))
+  for (const patch of [{ ...legacy.patch, waterwayEntry: 'Invalid' }, { ...legacy.patch, waterwaySource: 'Aqueduct' }]) {
+    const invalid = JSON.stringify([{ name: 'Bad', data: { patch } }])
+    data.set(key, invalid)
+    assert.deepEqual(library.saved(), [])
+    assert.throws(() => library.save('Another', current))
+    assert.equal(data.get(key), invalid)
+  }
+})
+
 test('PX-24 applies patterns without moving the transport, overwriting mutes or rewriting old layouts', () => {
   const legacy = 'waterfallsim.app-presets.v1.px24'
   const positions = JSON.stringify([{ name: 'Old', data: { position: { x: .3, y: .4 } } }])

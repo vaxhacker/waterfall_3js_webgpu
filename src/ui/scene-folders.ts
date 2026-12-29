@@ -12,7 +12,7 @@ import { airBank } from './airjet'
 import { checkerControls } from './checker'
 import { effluentBank } from './effluent'
 import { pineBank } from './evergreen'
-import { emit, SettingsPanel } from './fields'
+import { SettingsPanel } from './fields'
 import { floodBank, type FloodMonitor } from './flood'
 import { foundryBank } from './foundry'
 import { growthBank } from './growth'
@@ -55,19 +55,16 @@ import { gorgeBank } from './basalt-gorge'
 import { lakeCliffBank } from './lake-cliff'
 import './pressure'
 import './river'
-import './landscape-controls'
 import './skipping'
 import './splash'
 import './wet-patterns'
 import controlStack from './styles/control-stack.css'
 
-export type ScenePlace = 'Fluid' | 'World' | 'Motion' | 'Sound' | 'Render' | 'Mix'
+export type ScenePlace = 'Fluid' | 'World' | 'Motion' | 'Render' | 'Mix'
 
-/** One titled folder, or controls that sit between the folders of a place.
- * A name tells untitled pieces apart when only one of them is wanted. */
+/** One titled folder, or controls that sit between the folders of a place. */
 export interface FolderPiece {
   readonly title?: string
-  readonly name?: string
   readonly body: (view: SceneFolder) => unknown
 }
 
@@ -103,14 +100,6 @@ export class SceneFolder extends SettingsPanel {
   private bank(spec: ParameterBankSpec, content: unknown = nothing) {
     return html`<parameter-bank .bank=${spec} .settings=${this.settings} .pins=${this.pins}>${content}</parameter-bank>`
   }
-  private audioInput() {
-    return html`<button
-      class="replay"
-      aria-description="Use sound or water to move sliders. Choose a tab, microphone, audio file, mix or water source."
-      @click=${() => emit(this, 'open-input', null)}
-    >Open audio input &amp; sidechain</button>`
-  }
-
   static readonly folders: Readonly<Record<ScenePlace, readonly FolderPiece[]>> = {
     Fluid: [
       { body: (p) => p.control('liquid') },
@@ -128,9 +117,6 @@ export class SceneFolder extends SettingsPanel {
       { title: 'Hydrodynamics', body: (p) => p.sliders('turbulence', 'plunge', 'chop', 'eddies', 'gravity', 'damping') },
       { title: 'Effluent', body: (p) => p.bank(effluentBank) },
       { title: 'Sand grains', body: (p) => html`${p.settings.liquid !== 'Sand' ? html`<button class="replay" @click=${() => p.tune(withLiquid('Sand'))}>Switch to sand</button>` : nothing}${p.sliders('sandGrain', 'sandWet', 'sandGlint', 'sandRidges', 'sandRelease')}` },
-      { title: 'Suspended spheres', body: (p) => html`
-        <button class="replay" @click=${() => emit(p, 'open-instrument', 'spheres')}
-          aria-description="Choose a place for the group, set it in motion and adjust the drops.">Open Spheres ↗</button>` },
       { title: 'Oil & glue', body: (p) => p.sliders('necking', 'resinBubbles') },
       { title: 'Pool & shoreline', body: (p) => html`
         ${p.sliders('seasonStrength', 'seasonLength', 'debrisRate')}
@@ -152,23 +138,19 @@ export class SceneFolder extends SettingsPanel {
       { title: 'Pressure & flight', body: (p) => html`<flight-pressure .settings=${p.settings} .pins=${p.pins}></flight-pressure>` },
       { title: 'Falling water', body: (p) => p.bank(nappeBank) },
       { title: 'Real falls', body: (p) => p.bank(realFallsBank) },
-      { title: 'Water light & rainbows', body: (p) => p.bank(lightBank, html`<small slot="bow-angle">${bowReading(p.settings)}</small><control-path slot="bow-angle" field="bowMoon" link></control-path>`) },
+      { title: 'Water light & rainbows', body: (p) => p.bank(lightBank, html`<small slot="bow-angle">${bowReading(p.settings)}</small>`) },
       { title: 'Whitewater', body: (p) => p.bank(sprayBank) },
-      { title: 'Spray & droplets', body: (p) => html`
-        ${p.sliders('splashSize', 'crown', 'foam', 'spray', 'discharge')}
-        <button class="replay" @click=${() => emit(p, 'open-instrument', 'droplets')}
-          title="Edit size distribution, shape and motion in a separate window">Open Droplets ↗</button>` },
+      { title: 'Spray & droplets', body: (p) => p.sliders('splashSize', 'crown', 'foam', 'discharge') },
       { title: 'Stones & balls', body: (p) => html`${p.control('ball')}${p.sliders('radius', 'dropHeight', 'bounce', 'force', 'spin', 'wake', 'skipMist', 'buoyancy')}` },
       { title: 'Advanced physics', body: (p) => p.sliders('travel', 'waveK', 'phase', 'harmonic') },
     ],
     World: [
-      { body: (p) => html`${p.control('region')}
-        <landscape-controls .settings=${p.base ?? p.settings} .live=${p.settings}></landscape-controls>` },
+      { body: (p) => ([
+        'region', 'hallBypass', 'hallBays', 'hallCut', 'resortEnabled', 'resortReplace',
+        'riverEnabled', 'waterwaySource', 'waterwayEntry',
+      ] as const).map(key => p.control(key)) },
       { title: 'Moonfall', body: (p) => p.bank(veilBank) },
       { title: 'Checkerball & floor', body: (p) => p.bank(checkerControls(p.settings)) },
-      { title: 'Particles & fog', body: (p) => html`
-        <button class="replay" @click=${() => emit(p, 'open-instrument', 'dryft')}
-          aria-description="Place fog and mist and mix ash, embers, pollen, fireflies and glitter.">Open DRYFT ↗</button>` },
       { title: 'Distant terrain', body: (p) => html`${p.control('horizonStyle')}${p.sliders('horizonHeight', 'horizonDepth', 'horizonDistance', 'horizonRoughness', 'horizonTurn')}` },
       { title: 'Ice front', body: (p) => p.bank(iceFrontBank) },
       { body: (p) => html`${p.control('bed')}${p.control('space')}` },
@@ -228,22 +210,10 @@ export class SceneFolder extends SettingsPanel {
         ${p.sliders(...feedbackKeys)}` },
       { title: 'Experimental math', body: (p) => html`${p.control('pattern')}${p.sliders('pi', 'folds', 'rate', 'frequency', 'amplitude', 'chaos')}<button class="replay" @click=${() => p.tune({ pi: Math.PI })}>Restore π</button>` },
     ],
-    // Sound has no folders. Its two halves lead to Input and to Mixer.
-    Sound: [
-      { name: 'input', body: (p) => html`
-        <strong>Use sound or scene activity to move controls</strong>
-        ${p.audioInput()}
-        <small>Choose a file, microphone, tab, Mix or Water. Test it silently and assign targets.</small>` },
-      { name: 'mixer', body: (p) => html`
-        <button class="replay" aria-description="Open generated audio channels, effects and playback settings." @click=${() => emit(p, 'open-mixer', null)}>Open Mixer ↗</button>
-        <small>Generate and balance the sounds you hear.</small>` },
-    ],
     Render: [
       { title: 'Monochrome & ink', body: (p) => p.bank(printBank) },
       { title: 'Neon contours', body: (p) => p.bank(neonBank) },
       { title: 'Light & time', body: (p) => html`<optical-controls .settings=${p.settings} .pins=${p.pins}></optical-controls>` },
-      { body: (p) => html`<button class="replay" @click=${() => emit(p, 'open-instrument', 'demo')}
-        aria-description="Choose and shape a demoscene screen effect.">Open SCENE.EXE ↗</button>` },
       { title: 'Lens flare', body: (p) => html`
         <preset-picker .recipes=${lensRecipes} .settings=${p.settings} subject="lens flare"></preset-picker>
         <small>Frame the sun or a lamp in the shot. Rocks and branches can hide the source.</small>
@@ -252,8 +222,6 @@ export class SceneFolder extends SettingsPanel {
       { body: (p) => html`${p.control('hdr')}${p.settings.hdr ? p.sliders('highlights') : nothing}${p.control('size')}
         ${['8K', '16K'].includes(p.settings.size) ? html`<small>Large render targets use significant GPU memory. The device limit applies.</small>` : nothing}
         ${p.control('quality')}` },
-      { body: (p) => html`<button class="replay" @click=${() => emit(p, 'open-instrument', 'julia')}
-        aria-description="Explore Julia and Mandelbrot orbits or adjust fractal surface detail.">Open JUL1A FRACTER ↗</button>` },
       { title: 'Motion detail', body: (p) => p.bank(stabilityBank) },
       { title: 'Light & texture', body: (p) => html`${p.slider('bloom')}${materialSends('bloom', p)}` },
       { body: (p) => html`${p.control('model')}${p.control('trace')}${p.control('aa')}${p.control('ao')}` },
@@ -264,7 +232,7 @@ export class SceneFolder extends SettingsPanel {
 
   protected override render() {
     return SceneFolder.folders[this.place]
-      .filter((piece) => (piece.title ?? piece.name ?? '') === this.folder)
+      .filter((piece) => (piece.title ?? '') === this.folder)
       .map((piece) => piece.body(this))
   }
 }
@@ -272,12 +240,9 @@ customElements.define('scene-folder', SceneFolder)
 
 export type PlacedPiece = Readonly<{ place: ScenePlace; folder: string }>
 /** What there is to open, by place and in the order they show. Untitled pieces
- * of a place share one empty folder name. Sound lends its two halves to the
- * windows they lead to, and A/B has the controls of the open mix. */
+ * of a place share one empty folder name. A/B has the controls of the open mix. */
 export const folderPieces: ReadonlyMap<string, readonly PlacedPiece[]> = new Map<string, readonly PlacedPiece[]>([
   ...(['Fluid', 'World', 'Motion', 'Render'] as const).map((place): [string, PlacedPiece[]] =>
     [place, [...new Set(SceneFolder.folders[place].map(({ title }) => title ?? ''))].map((folder) => ({ place, folder }))]),
-  ['Input', [{ place: 'Sound', folder: 'input' }]],
-  ['Mixer', [{ place: 'Sound', folder: 'mixer' }]],
   ['A/B', [{ place: 'Mix', folder: '' }]],
 ])

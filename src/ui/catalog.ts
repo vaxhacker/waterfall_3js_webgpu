@@ -211,18 +211,6 @@ const normalize = (text: string) =>
     .replace(/[^\p{L}\p{N}]+/gu, ' ')
     .trim()
 
-// Keep the old shortcut searchable alongside the names people see in Sound.
-// A source is an action, so finding one should also offer a way to connect it.
-const otherInputs = new Set(['audio file', 'local audio file', 'mix input', 'loopback', 'other inputs', 'list inputs'])
-export const findsOtherInput = (query: string) => otherInputs.has(normalize(query))
-const sourceNames = new Set([
-  'audio', 'sound', 'sidechain', 'side chain', 'audio input', 'audio input sidechain',
-  'audio visualizer', 'audio visualiser', 'visualizer', 'visualiser', 'open audio visualizer',
-  'open audio input sidechain', 'music', 'microphone', 'mic', 'connect mic', 'tab audio',
-  'share tab audio', 'music visualizer', 'music visualiser', 'music response', ...otherInputs,
-])
-export const findsAudioInput = (query: string) => sourceNames.has(normalize(query))
-
 /** Settings kept as one short text, and the window that writes each of them. */
 export const textSettings = { routerBank: ['Routing memories', 'Video Router'], audioTekherLoop: ['Freeze pattern', 'BAD MATH'], mushroomPatches: ['Mushroom patches', 'SHROOMZ'], lipPlan: ['Lip layout', 'Waterfall Designer'], rocks: ['Boulders', 'Boulder'], deer: ['Deer', 'HUSH'], xmasTrees: ['Christmas trees', 'TINSEL'], scriptureWords: ['SCRIPTURE words', 'SCRIPTURE'], surgePattern: ['Repeating pushes', 'Stacks'] } as const
 export type TextSetting = keyof typeof textSettings
@@ -468,7 +456,11 @@ const startingControls: Partial<Record<Field, string[]>> = {
   audioLevel: ['mixer', 'channel mixer', 'master volume'],
   audioEqEngine: ['tideglass', 'mastering eq', 'linear phase', 'minimum phase', 'linear phase eq', 'minimum phase eq'],
   audioEqOversample: ['tideglass oversampling', 'eq oversampling'],
-  chainGain: ['mic', 'microphone', 'microphone input'],
+  chainGain: [
+    'mic', 'microphone', 'microphone input', 'connect mic', 'audio input', 'audio input sidechain', 'open audio input sidechain',
+    'audio visualizer', 'audio visualiser', 'open audio visualizer', 'visualizer', 'visualiser', 'music visualizer', 'music visualiser',
+    'tab audio', 'share tab audio', 'audio file', 'local audio file', 'mix input', 'loopback', 'other inputs', 'list inputs',
+  ],
   audioFieldRigEnable: ['mics', 'field mics', 'microphones', 'parabolic dish', 'dynamic mic', 'ribbon mic', 'shotgun mic', 'hydrophone', 'glass rain', '4d', 'quad recording', 'microphonezz', 'm1crophonezz'],
   audioFieldRigSpace: ['field reverb', 'field recorder reverb', 'scene ir', 'impulse response'],
   audioNightBank: ['legowelt', 'marsh radio', 'robot grains', 'electric eel'],

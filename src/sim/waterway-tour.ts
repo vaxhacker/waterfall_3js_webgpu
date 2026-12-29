@@ -9,7 +9,7 @@ const stop = shoot({
   sunlight: 0.84, haze: 0.15, flow: 6.4, sideJets: 0, lip: 0.93, ripple: 28, mist: 29,
   waterfallShape: 'Veil', spray: 39, wind: 0.1, basin: 36, depth: 2.1, foliage: false,
   bloom: 22, audioRoom: 3, audioRoar: 72, audioSpray: 36, audioResponse: 24,
-}, ['Waterway', 'Upstream', 'Architecture'])
+}, ['Entrances', 'Upstream River', 'Architecture'])
 const hotel = resortPrograms['Coral cabanas']
 const rooms = {
   hallBays: 7, hallHeight: 9.3, hallPassages: 4, hallRails: 3, hallCeiling: 0.85, hallArch: 1.28,
@@ -19,7 +19,7 @@ const rooms = {
 export const scenes = [
   stop('Check In at the Weir', 'I · Coral cabanas',
     'Follow the blue mosaic from the pool to the canal above the umbrellas.', 'Falls',
-    { ...hotel, waterwaySource: 'Match', waterwayEntry: 'Match', frameYaw: -18, framePitch: 9,
+    { ...hotel, waterwaySource: 'Tiled canal', waterwayEntry: 'Infinity edge', frameYaw: -18, framePitch: 9,
       frameRadius: 15.5, frameY: 2.7, sun: 52, audioField: 18 },
     dissolve(16, 2), ['Riveria', 'infinity edge']),
   stop('Room With an Aqueduct', 'II · A Roman entrance',

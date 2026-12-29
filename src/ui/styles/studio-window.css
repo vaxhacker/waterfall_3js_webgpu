@@ -111,6 +111,9 @@ small {
   padding: 4px;
 }
 
+:host(#entrances) { --window-width: 494px; }
+:host(#entrances) #content { padding: 0; }
+
 :host(#mixer) {
   --window-width: min(1120px, 100vw - var(--desk-reserve, 0px) - 16px);
   top: clamp(8px, 100dvh - 1130px, 80px);

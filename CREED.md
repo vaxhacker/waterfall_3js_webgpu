@@ -16,7 +16,17 @@ A factory scene can store visible, editable Sens0R connections as ordinary scene
 
 Keep the task in the current app. Explain a dependency in plain text when needed. Users choose another app through the main launcher or global search.
 
+## Explorer is the configuration tree
+
+Explorer works like Regedit. World is a folder. Every setting belongs in the tree as an individual value. Use the standard control for its type. Selecting another scene must update the value in place. Opening a folder, searching or following a setting must leave the scene unchanged.
+
+Explorer already provides a link beside each setting that has an app. That link opens the owning app at the selected control. Keep it as the single way from that row into the app. Leave the details pane free of “Open in” buttons. Never add a standalone app button, a launcher folder, a second link, a custom dashboard or an embedded app editor to Explorer. When settings move into an app, keep the individual rows and remove any empty shortcut folder.
+
+Check the rendered tree on desktop and phone. Edit a value, switch scenes, then follow its own link. The Explorer tests must catch duplicate launchers and controls that stop following the selection.
+
 ## Each app is its own instrument
+
+Give each app one domain. Waterfall Designer shapes falling water. Upstream River controls the river that feeds it. A tunnel or arch at the lip belongs with the other entrance structures.
 
 Give each app a distinct purpose, controls, presets and sound. A knob in one instrument must never silently change another. Keep Falls’ swell in Falls, Field Recorder’s loop in Field Recorder and Choir’s tuning in Choir. Never put a bank that layers sounds across the orchestra inside a single instrument.
 

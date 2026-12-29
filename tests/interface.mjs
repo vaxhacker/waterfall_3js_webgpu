@@ -577,6 +577,7 @@ const halls = bench(async (page) => {
   await (await import('./hall-device.mjs')).checkHall(page)
   await (await import('./resort-device.mjs')).checkResort(page)
   await (await import('./waterway-device.mjs')).checkWaterway(page)
+  await (await import('./entrances-device.mjs')).checkEntrances(page)
   await (await import('./headworks-device.mjs')).checkHeadworks(page)
   await (await import('./flood-device.mjs')).checkFlood(page)
   await (await import('./stacks-device.mjs')).checkStacks(page)

@@ -32,7 +32,7 @@ const falls = designerKeys.filter((key): key is DesignerDial => key !== 'waterfa
 
 /** These say enough only beside the dial. */
 const farFromDial: Readonly<Record<string, string>> = {
-  'Depth 0%': 'Pulse 0%', Even: 'Even edges', 'Free fall': 'The water falls free of the rock', '1 step': 'There is only one step', '1 ribbon': 'There is only one ribbon',
+  'Depth 0%': 'Pulse 0%', Even: 'Even edges', '1 ribbon': 'There is only one ribbon',
 }
 
 /** What each window says beside a control that rests. The words stay there. */

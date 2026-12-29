@@ -6,6 +6,7 @@ import { lipBlocked } from '../sim/lip-rapids'
 import { shareOf } from '../sim/liquid-mix'
 import { nozzle, type Nozzle } from '../sim/nozzle'
 import { slideBlocked, slideIdles } from '../sim/rock-slide'
+import { sceneBase } from '../sim/scene-base'
 import { defaults, type Parameter, type Settings } from '../sim/settings'
 
 // This is also the search index, in faceplate order. A program can only
@@ -46,7 +47,21 @@ export function lipStream(s: Settings) {
   return { speed, still, foam }
 }
 
-/** Why a dial changes nothing right now, in as few words as fit beside it. */
+/** A room or pool can replace the land, including the rock under the falls. */
+export function rockBlock(s: Settings) {
+  const base = sceneBase(s)
+  if (base === 'gallery') return 'Liminal replaces the land. Choose Fit to banks to use rock steps.'
+  if (base === 'pool') return 'Riveria replaces the land. Choose Fit to banks to use rock steps.'
+  return slideBlocked(s)
+}
+
+export function rockIdle(key: DesignerDial, s: Settings, blocked = rockBlock(s)) {
+  if (blocked) return blocked
+  if (key !== 'slideRun' && !s.slideRun) return 'Raise Slope above 0 m to add rock steps.'
+  return key === 'slideLedge' && s.slideSteps < 2 ? 'Set Steps to 2 or more to adjust Ledge depth.' : ''
+}
+
+/** Why a dial changes nothing right now. */
 export function designerIdle(key: DesignerDial, s: Settings, bands: number, gap: number) {
   if (key === 'lipFoam') {
     const blocked = lipBlocked(s)
@@ -56,12 +71,7 @@ export function designerIdle(key: DesignerDial, s: Settings, bands: number, gap:
     return still || (foam ? '' : s.riverEnabled && !s.riverLinked ? 'River foam 0%' : 'Foam 0%')
   }
   if (key === 'lipRocks') return lipBlocked(s)
-  if (key.startsWith('slide')) {
-    if (slideBlocked(s)) return 'Not in this world'
-    if (key !== 'slideRun' && !s.slideRun) return 'Free fall'
-    if (key === 'slideBend' && s.slideSteps < 3) return 'Needs 3 steps'
-    return (key === 'slideLedge' || key === 'slideFinish') && s.slideSteps < 2 ? '1 step' : ''
-  }
+  if (key.startsWith('slide')) return rockIdle(key, s)
   if (slideIdles(key, s)) return 'On rock'
   if (key === 'laminarReach' || key === 'laminarRipple') return !s.laminar ? 'Laminar 0%' : ''
   if (key === 'sputterHz' || key === 'sputterDuty' || key === 'sputterDrift')

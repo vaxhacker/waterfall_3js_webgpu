@@ -197,7 +197,7 @@ export class SettingTree<P extends string> {
   private current: readonly SettingFolder<P>[] = []
 
   /** `pieces` lists what the scene folders draw for each place. A place
-   * can also borrow a piece, such as the button that opens Input. */
+   * can also borrow a piece, such as the controls of the A/B mix. */
   constructor(pieces: FolderTitles<P>) {
     this.folders = (laidOut.get(pieces) as readonly SettingFolder<P>[] | undefined) ?? layOut(pieces)
   }

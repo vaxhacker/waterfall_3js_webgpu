@@ -1,4 +1,3 @@
-import { entryBays } from './hall-programs'
 import { galleryOn, sceneBase } from './scene-base'
 import { settingGroup } from './setting-group'
 import type { Settings } from './settings'
@@ -55,31 +54,4 @@ export function route(s: Settings): Route {
 export function match(r: Route) {
   const [source, entry] = r.fit ? pairs.Gorge : pairs[r.destination]
   return { source: r.source === 'Match' ? source : r.source, entry: r.entry === 'Match' ? entry : r.entry, destination: r.destination }
-}
-// Only an explicit recall of an old, complete combination selects a
-// destination. Live controls change a single part of the existing site.
-export function routePatch(s: Settings, changes: Partial<Route>): Partial<Settings> {
-  const patch: Partial<Settings> = {}
-  if (changes.source) {
-    patch.riverEnabled = changes.source !== 'Hidden'
-    if (changes.source !== 'Hidden') patch.waterwaySource = changes.source
-  }
-  if (changes.entry) patch.waterwayEntry = changes.entry
-  const to = changes.destination
-  if (!to) return patch
-  patch.hallBypass = to !== 'Liminal Spaces'
-  patch.resortEnabled = to === 'Riveria' || to === 'Industrial basin'
-  if (to === 'Liminal Spaces') {
-    patch.hallBays = s.hallBays || entryBays
-    patch.hallCut = changes.fit === 'room' ? 1 : changes.fit === 'banks' ? 0 : 2
-  } else if (patch.resortEnabled) {
-    patch.resortReplace = changes.fit === 'banks' ? 0 : 1
-    const industrial = s.resortRail > 0 && !s.resortShades
-    if ((to === 'Industrial basin') !== industrial) Object.assign(patch, industrial
-      ? { resortRail: 0, resortShades: 5, resortConcrete: 0, resortRust: 3 }
-      : { resortRail: 1.1, resortShades: 0, resortConcrete: 96, resortRust: 46 })
-  } else if (to !== 'Gorge') {
-    patch.region = to === 'Lake' ? 'Lake cliff' : to === 'Cavern' ? 'Cavern' : 'Ancient ruins'
-  }
-  return patch
 }

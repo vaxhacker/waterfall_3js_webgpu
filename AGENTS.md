@@ -2,7 +2,7 @@
 
 ## Project structure
 
-WaterfallSim uses TypeScript, Lit, Three.js and WebGPU. Read [CREDITS.md](CREDITS.md) and the [architecture guide](docs/architecture/README.md) before changing the simulator.
+WaterfallSim uses TypeScript, Lit, Three.js and WebGPU. Read [CREED.md](CREED.md), [CREDITS.md](CREDITS.md) and the [architecture guide](docs/architecture/README.md) before changing the simulator.
 
 - `src/main.ts` connects the app shell to `src/lab.ts`. Look in `src/ui/` for Lit components and their styles.
 - `src/sim/` owns simulation state, settings, scene collections and tours. `src/gpu/` contains the renderer and WGSL shaders.

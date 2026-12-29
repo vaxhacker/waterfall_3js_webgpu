@@ -74,6 +74,7 @@ export class DesignerDial extends ScenePart {
     }
   }
   private set(value: number) {
+    if (this.inert) return
     if (this.start) value = this.start.axis.move(value, this.value)
     this.hands.move(this.param, value)
     if (value !== this.value) emit(this, 'tune', { [this.param]: value })
@@ -117,7 +118,7 @@ export class DesignerDial extends ScenePart {
       <div class="dial" style=${`--needle:${angle(base) - 136}deg;--lo:${Math.min(amount, zero)}deg;--hi:${Math.max(amount, zero)}deg`}>
         <small aria-hidden="true">${min}</small><small aria-hidden="true">${max}</small>
         <span class="arc"></span><span class="knurl"><i></i></span>
-        <input id="value" type="range" data-setting=${key} aria-label=${label}
+        <input id="value" type="range" ?disabled=${this.inert} data-setting=${key} aria-label=${label}
           aria-valuetext=${display} aria-description=${tip} data-tip=${tip}
           min=${min} max=${max} step=${step} .value=${String(base)}
           @input=${(e: Event) => this.set((e.currentTarget as HTMLInputElement).valueAsNumber)}

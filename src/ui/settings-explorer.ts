@@ -9,7 +9,7 @@ import { unassignedMacro } from '../sim/macros'
 import { resetScene, resetSetting, structureChanges } from '../sim/scene-changes'
 import type { Settings } from '../sim/settings'
 import type { Passing } from '../sim/slides'
-import { findsAudioInput, settingLabel } from './catalog'
+import { settingLabel } from './catalog'
 import { ControlMarks } from './control-marks'
 import type { Crumb } from './crumb-trail'
 import { controlField } from './events'
@@ -777,9 +777,7 @@ export class SettingsExplorer extends SettingsPanel {
     const say = (text: unknown) => html`<small role="status">${text}</small>`
     const mix = this.foundMix()
     if (this.query.trim())
-      return html`${mix ?? nothing}${findsAudioInput(this.query) ? html`<scene-folder place="Sound" folder="input"
-          .settings=${this.settings} .base=${this.base} .pins=${this.pins} .paused=${this.paused}></scene-folder>` : nothing}
-        ${say(list.length ? counted(list.length) : mix ? 'No scene settings found.' : 'No settings found. Try “flow” or “light”.')}`
+      return html`${mix ?? nothing}${say(list.length ? counted(list.length) : mix ? 'No scene settings found.' : 'No settings found. Try “flow” or “light”.')}`
     const at = this.trail.at(-1)?.id
     if (this.picked.size || at === branches.tags)
       return html`${this.shelf()}${this.picked.size ? say(`${counted(list.length)} with the chosen tags`) : nothing}`

@@ -17,7 +17,7 @@ const { outputFiles } = await build({
       export {DesignerRaster} from './src/ui/designer-raster'
       export {bindWorks} from './src/sim/headworks'
       export {projection,home,orbit,zoomAt,fit} from './src/ui/designer-view'
-      export {defaults,controls} from './src/sim/settings'
+      export {defaults,controls,preset,presets} from './src/sim/settings'
       export {cascadeDefaults,envelope} from './src/sim/cascade'
       export {designerDefaults,waterfallShapes} from './src/sim/designer'
       export {LIP,fallTime,jetSection} from './src/sim/nappe'
@@ -27,7 +27,7 @@ const { outputFiles } = await build({
       export {smartLipPlan} from './src/sim/lip-placement'
       export {lipCut} from './src/sim/lip-cut'
       export {riverPoint} from './src/sim/channel'
-      export {rockSlide, courseDials} from './src/sim/rock-slide'
+      export {rockSlide, courseDials, slideFront, slides} from './src/sim/rock-slide'
       export {slideCourse,slidePath} from './src/sim/slide-flow'
       export {measurements} from './src/ui/designer-survey'
     `,
@@ -42,6 +42,27 @@ const { outputFiles } = await build({
 const m = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
 const { defaults, designSurface, LIP, waterfallPrograms, nozzlePrograms, home } = m
 const close = (a, b) => assert.ok(Math.abs(a - b) < 1e-8, [a, b].join(' vs '))
+
+test('Rock explains what prevents steps and follows the same supply and slope as the falls', () => {
+  const carmine = m.preset(m.presets.findIndex(scene => scene.name === 'Carmine Returns'))
+  const saved = { ...carmine, slideRun: 3, slideSteps: 5 }
+  assert.equal(m.slides(saved), false)
+  for (const key of m.designerBanks.Rock) {
+    assert.match(m.designerIdle(key, saved, 1, 0), /Upstream river is on.*Direct feed/)
+  }
+  const direct = { ...saved, riverEnabled: false }
+  assert.equal(m.slides(direct), true)
+  assert.equal(m.slideFront(direct).steps.length, 5)
+  for (const key of m.designerBanks.Rock) assert.equal(m.rockIdle(key, direct), '')
+  const free = { ...direct, slideRun: 0 }
+  assert.equal(m.rockIdle('slideRun', free), '')
+  assert.match(m.rockIdle('slideSteps', free), /Raise Slope/)
+  assert.match(m.rockIdle('slideLedge', { ...direct, slideSteps: 1 }), /Steps to 2/)
+  assert.match(m.rockBlock({ ...saved, hardFloor: true }), /Hard floor/)
+  assert.match(m.rockBlock({ ...direct, waterfallShape: 'Victoria' }), /Victoria/)
+  assert.match(m.rockBlock({ ...direct, resortEnabled: true, resortReplace: 1 }), /Riveria/)
+  assert.match(m.rockBlock({ ...direct, hallBypass: false, hallBays: 2, hallCut: 2 }), /Liminal/)
+})
 
 test('each designer field appears once, with complete, reproducible presets of exactly its own scope', () => {
   const keys = Object.keys({ ...m.designerDefaults, ...m.cascadeDefaults, ...m.nozzle.defaults, ...m.rockSlide.defaults, ...m.courseDials.defaults, ...m.lipSettings.defaults, ...m.lipDesignSettings.defaults }).concat(

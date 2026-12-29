@@ -30,7 +30,7 @@ export const waterApps = [
     id: 'designer',
     group: 'Water',
     element: 'waterfall-designer',
-    keys: [...designerKeys, 'waterwayEntry'],
+    keys: designerKeys,
     needs: ['scene', 'live', 'running', 'readTime', 'readTransit'],
     active: (s) => (s.flow ? 'Water flow' : ''),
   }),
