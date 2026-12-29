@@ -18,6 +18,7 @@ const { outputFiles } = await build({
       export { legacyControlKey } from './src/sim/legacy-controls'
       export { isField } from './src/ui/catalog'
       export { defaults } from './src/sim/settings'
+      export { chainKeys, inputDeviceKeys } from './src/sim/sidechain-design'
     `,
     resolveDir: process.cwd(),
   },
@@ -80,10 +81,13 @@ test('a title change updates generated paths without rerunning the browser surve
 })
 
 test('window names and river hints use the public app titles', () => {
-  for (const [app, key] of [['color', 'eq1Brightness'], ['mixer', 'audioLevel'], ['input', 'chainGain']])
+  for (const [app, key] of [['color', 'eq1Brightness'], ['mixer', 'audioLevel'], ['input', 'chainEqDGain'], ['input', 'chainCompress']])
     assert.deepEqual(m.settingPlace(key), { app, window: app, name: m.appTitles[app] })
+  assert.deepEqual(new Set(m.settingLocations['Input › Input chain'].split(' ')), new Set(m.inputDeviceKeys))
+  for (const key of m.chainKeys)
+    assert.deepEqual(m.settingPlace(key), { app: 'sensor', window: 'apps', name: m.appTitles.sensor })
   assert.equal(m.appPath('Mixer › Master'), `${m.appTitles.mixer} › Master`)
-  assert.equal(m.appPath('Input › Routes'), `${m.appTitles.input} › Routes`)
+  assert.equal(m.appPath('Input › Input chain'), `${m.appTitles.input} › Input chain`)
   assert.equal(m.appPath('Color › Tone'), `Apps › ${m.appTitles.color} › Tone`)
   assert.equal(m.inspectorPath('riverVelocity', true), `Apps › ${m.appTitles.river} › Turn off Link to waterfall`)
   assert.equal(m.inspectorPath('riverSpeed', false), `Apps › ${m.appTitles.river} › Turn on Link to waterfall`)

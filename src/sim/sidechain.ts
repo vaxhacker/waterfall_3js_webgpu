@@ -308,7 +308,13 @@ export class Sidechain extends EventTarget implements WaterInput {
     const input = this.checking ?? this.active
     return input?.mode === 'Water' ? this.energy : input?.read()
   }
+  private get monitoredGraph() { return this.test ? this.test.graph : this.graph }
+  get processed() {
+    return this.monitoredGraph?.processed
+  }
   releaseMeter() {
+    this.graph?.releaseMeter()
+    this.test?.graph?.releaseMeter()
     this.active?.releaseMeter()
     this.checking?.releaseMeter()
   }
@@ -332,7 +338,7 @@ export class Sidechain extends EventTarget implements WaterInput {
     return this.follower.input
   }
   get eqScope() {
-    return this.graph?.eqScope
+    return this.monitoredGraph?.eqScope
   }
   get reduction() {
     return this.graph?.reduction ?? 0
@@ -401,7 +407,7 @@ export class Sidechain extends EventTarget implements WaterInput {
     }
   }
   private preview(input: InputSource) {
-    this.active?.releaseMeter()
+    this.releaseMeter()
     this.test = new InputCheck(input.source, this.base?.() ?? chainDefaults, input.mode !== 'Mix')
     this.checking = input
     this.refresh()

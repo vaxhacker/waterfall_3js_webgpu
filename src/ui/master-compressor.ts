@@ -181,7 +181,7 @@ export class MasterCompressor extends SettingsPanel {
     if(mode==='Mic')return 'Microphone capture mutes playback. Use a tab or file to hear compression.'
     if(mode==='Mix')return 'The detector hears the full mix before Master compression.'
     if(mode==='Water'&&!this.settings.senseFalls&&(key===1||key===3))return 'Waterfall pickup is at zero. Enable flow in Sens0R for Crest and Spray.'
-    return mode+' input drives reduction. Input sets sensitivity, attack and release.'
+    return mode+' input drives reduction. Sens0R sets input sensitivity, attack and release.'
   }
   protected override render(){
     const s=this.settings, k=deviceKeys(this.track)

@@ -1,0 +1,23 @@
+.envelope {
+  width: 100%;
+  background: #0003;
+  border-radius: var(--ui-radius);
+}
+.envelope text {
+  font-size: 10px;
+  text-anchor: middle;
+  fill: currentColor;
+}
+.monitor {
+  display: grid;
+  gap: 6px;
+  padding: 10px;
+  border-radius: 5px;
+  background: #0a1b21;
+  color: #e8f5fc;
+  font: 12px/1.4 system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.reading { display: grid; grid-template-columns: 5.5em minmax(0,1fr) 4em; align-items: center; gap: 5px; }
+.reading b { text-align: end; }
+.reading meter { width: 100%; accent-color: #fa91bc; }

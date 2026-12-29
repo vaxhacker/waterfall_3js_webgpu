@@ -5,7 +5,7 @@ import { explorerRows } from './explorer-rows.mjs'
 const focused = (target) => target.evaluate((el) => el.matches(':focus'))
 
 export async function checkStudioDiscovery(page) {
-  const { el: panel, search: find, row, open, button } = explorerRows(page)
+  const { el: panel, search: find, open, button } = explorerRows(page)
   for (const [query, place, role, name] of [
     ['branches', 'World', 'slider', 'Branching density'],
     ['wet patterns', 'World', 'slider', 'Wet patterns'],
@@ -52,12 +52,12 @@ export async function checkStudioDiscovery(page) {
       await input.reveal(e.detail)
     }, { once: true })
   })
-  await find.fill('audio file')
-  await button('Input › Detector · Input trim').press('Enter')
+  await find.fill('Compressor threshold')
+  await button('Input › Input chain · Compressor threshold').press('Enter')
   const input = page.locator('side-chain')
-  const trim = input.getByRole('slider', { name: 'Input trim', exact: true })
-  await trim.waitFor()
-  assert.ok(await focused(trim))
+  const threshold = input.getByRole('slider', { name: 'Threshold', exact: true })
+  await threshold.waitFor()
+  assert.ok(await focused(threshold))
   await input.getByRole('tab', { name: 'Source' }).click()
   const source = input.getByLabel('Choose source',{exact:true})
   await source.waitFor()

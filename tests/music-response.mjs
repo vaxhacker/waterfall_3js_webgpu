@@ -3,9 +3,10 @@ import { changeSource } from './sidechain-browser.mjs'
 
 export async function checkMusicResponse(page) {
   const bank = page.locator('music-response')
-  const side = page.locator('side-chain')
+  await page.evaluate(() => document.body.append(window.sensor))
+  const side = page.locator('sensor-studio')
   const tab = name => side.getByRole('tab',{name,exact:true}).click()
-  await tab('Response')
+  await tab('Input response')
   const choose = async name => {
     const before = await read()
     await bank.getByLabel('Response preset',{exact:true}).selectOption({label:name})
@@ -76,12 +77,11 @@ export async function checkMusicResponse(page) {
   assert.equal((await read()).shutter, before.shutter)
   await choose('Julia glass')
   assert.equal((await read()).glitter, before.glitter)
-  await tab('Detector')
+  assert.equal(await side.locator('chain-meters meter').count(), 3)
+  await tab('Matrix')
   for (let i=0;i<3;i++) await undo()
-  await tab('Source')
   assert.deepEqual(await read(), before)
-  assert.equal(await page.locator('chain-meters meter').count(), 3)
-  const matrix = side.locator('input-targets[input-only]')
+  const matrix = side.locator('input-targets[matrix]')
   const edit = matrix.getByRole('button', { name: 'Edit Spray connection' })
   await edit.click()
   await changeSource(matrix, 3)
@@ -89,19 +89,20 @@ export async function checkMusicResponse(page) {
   assert.deepEqual((await read()).amounts, before.amounts)
   await changeSource(matrix, 0)
   assert.deepEqual(await read(), before)
-  assert.ok(await page.locator('side-chain').evaluate((el) => el.scrollWidth <= el.clientWidth + 1))
+  assert.ok(await side.evaluate((el) => el.scrollWidth <= el.clientWidth + 1))
   await matrix.getByLabel('Sidechain amount · Spray', { exact: true }).press('Escape')
   assert.equal(await matrix.locator('sidechain-fields').count(), 0)
   assert.ok(await edit.evaluate(el => el.matches(':focus')))
-  await tab('Response')
+  await tab('Input response')
   await bank.evaluate((el) => el.addEventListener('play-tour', ({ detail }) => {
     window.played = [detail.name, detail.cues.length, detail.openMacros]
   }, { once: true }))
+  await bank.getByText('Music tour', { exact: true }).click()
   await bank.getByRole('button',{name:'Play Music in Three Colours'}).click()
   assert.deepEqual(await page.evaluate(() => window.played), ['Music in Three Colours', 7, true])
   assert.deepEqual(await read(), before)
-  await page.locator('studio-window').screenshot({ path: '.cache/music-looks.png' })
-  await tab('Source')
+  await side.screenshot({ path: '.cache/music-looks.png' })
+  await side.evaluate(el => el.remove())
 }
 
 // Use the full browser graph. These fixtures run in parallel on the audio

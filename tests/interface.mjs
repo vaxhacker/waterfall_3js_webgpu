@@ -931,7 +931,6 @@ const settings = bench(async (page) => {
     await input.updateComplete
     await collect(input.shadowRoot)
     for (const field of [
-      'chainDepth',
       'chainCompAttack',
       'chainEqDGain',
     ]) {
@@ -1160,7 +1159,7 @@ const settings = bench(async (page) => {
       }
       if (app === 'sensor') {
         const sensor = view.shadowRoot.querySelector('sensor-studio')
-        for (const field of ['senseFalls', 'senseDrops', 'pictureHue',
+        for (const field of ['senseFalls', 'senseDrops', 'pictureHue', 'chainDepth',
           'audioResponse', 'audioWaterTone', 'audioWaterMuteLevel', 'audioWaterMuteTone']) {
           if (!await sensor.reveal(field)) issues.push('Sens0R jump to ' + field)
           await collect(sensor.shadowRoot)

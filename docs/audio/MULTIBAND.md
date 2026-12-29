@@ -3,8 +3,8 @@
 ## Start with two sounds
 
 1. Open **Apps → Input**. Choose **Tab audio**, pick a playing tab and enable audio sharing. **Audio file** reads a local track silently. **Mix** follows the generated sound.
-2. Choose **Kick test**. Watch the Bass, Midrange and Treble meters. Adjust **Depth** to scale the movement. If only one band moves, check Low cut, High cut and the Input EQ.
-3. Open **Apps → Sens0R** and open **Signals → Route presets**, choose **Water keys** and press **Apply response**. Turn on sound, then try **Splash**. Impacts now play bass notes, the crest opens the synth filter and airborne spray changes reverb. The track keeps driving the picture.
+2. In **Sens0R → Input response**, choose **Kick test** and press **Apply response**. Watch the Bass, Midrange and Treble meters. Adjust **Depth** to scale the movement. If only one band moves, check Low cut, High cut and the Input EQ.
+3. In **Signals → Route presets**, choose **Water keys** and press **Apply response**. Turn on sound, then try **Splash**. Impacts now play bass notes, the crest opens the synth filter and airborne spray changes reverb. The track keeps driving the picture.
 4. In **Mixer**, open **Bus glue**. Start with **Light touch**. Adjust the threshold for 1–2 dB of reduction on peaks. Give Match level a few seconds to settle, then toggle Bypass at the same listening volume.
 
 The selected input, ten scene readings and five picture readings run independently. Scene sensors work in silence. Connecting a microphone mutes generated playback. Choosing Mic, Tab or a file never routes its audio to the speakers or the recording bus.
@@ -34,7 +34,7 @@ The three input lanes share the detector controls. Each keeps its own level, noi
 
 The looks use ordinary picture controls. Choosing a different look replaces the audition. **Undo** restores the previous detector and routes. A manually edited picture dial keeps its change. Editing a connection starts a new routing state. Shortcuts leave existing sidechain connections in place. Check those first if one of the suggested destinations is already busy.
 
-**Play Music in Three Colours** loads seven editable cues from the existing gallery. The tour keeps the listener’s volume and current input. Each cue has its own **Music intensity** on Macro 1. Zero stops the music response, and 100 gives the full range. Set individual cue intensities in the tour editor to keep them across loops. A saved tour contains the settings and connections. The listener chooses the music locally.
+Under **Sens0R → Input response → Music tour**, **Play Music in Three Colours** loads seven editable cues from the existing gallery. The tour keeps the listener’s volume and current input. Each cue has its own **Music intensity** on Macro 1. Zero stops the music response, and 100 gives the full range. Set individual cue intensities in the tour editor to keep them across loops. A saved tour contains the settings and connections. The listener chooses the music locally.
 
 ## Scene levels and triggers
 

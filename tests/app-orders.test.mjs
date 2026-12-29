@@ -216,6 +216,24 @@ test('app-owned controls survive a save even when another app owns the search re
   }
 })
 
+test('Input snapshots recall only EQ and compression, including pre-split files', () => {
+  const settings = { ...m.defaults, chainGain: 15, chainDepth: -7, chainCompress: true, chainEqCGain: 6 }
+  const device = m.libraries.get('input').capture(settings).patch
+  assert.ok(Object.keys(device).every(k => /^chain(Eq|Comp)/.test(k)))
+  assert.equal(device.chainCompress, true)
+  assert.equal(device.chainEqCGain, 6)
+  const response = m.libraries.get('sensor').capture(settings).patch
+  assert.equal(response.chainGain, 15)
+  assert.equal(response.chainDepth, -7)
+  assert.ok(!Object.keys(response).some(k => /^chain(Eq|Comp)/.test(k)))
+  const patch = { ...device, chainGain: 15, sceneDepth: 12, senseRain: 1 }
+  let file = JSON.stringify([{ name: 'Legacy', data: { patch } }])
+  const library = new m.AppPresetLibrary('input', () => ({ getItem: () => file, setItem: (_, data) => { file = data } }))
+  assert.deepEqual(library.saved()[0].recall(m.defaults), device)
+  library.save('Current', library.capture(m.defaults))
+  assert.deepEqual(JSON.parse(file).find(row => row.name === 'Legacy').data.patch, patch)
+})
+
 test('saved materials follow the visible dial between primary and secondary inlets', () => {
   for (const [app, liquid, key, doseKey, value] of [
     ['gallium', 'Liquid metal', 'tension', 'metalTension', 485],

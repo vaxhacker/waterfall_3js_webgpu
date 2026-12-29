@@ -95,7 +95,7 @@ article h3.trigger-heading { color:#ffba68; border-top:1px solid #92bcc957; padd
   background:linear-gradient(90deg,#ff7c75,#ffb650,#e4e67d,#78efba,#7fdbfb,#a99bff,#e39cfb);
   mask:repeating-linear-gradient(90deg,#000 0 6px,transparent 6px 8px);
 }
-studio-tabs { --tab-basis:auto; }
+studio-tabs { --tab-basis:auto; --tab-wrap:wrap; }
 .connection strong {
   font-size:12px;
   display:block;

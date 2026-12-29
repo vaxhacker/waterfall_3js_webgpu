@@ -1,3 +1,4 @@
+import { rawTap } from '@waterfallsim/studio/scene/input-source'
 import { inputCompressor } from '@waterfallsim/studio/scene/input-compressor'
 import { GateEnvelope } from '@waterfallsim/studio/scene/sidechain-envelope'
 import { createEqualizer } from '@waterfallsim/sdk/audio/eq'
@@ -86,11 +87,22 @@ export function analysisGraph(source: AudioNode, settings: ChainSettings, extern
   let history: MusicWindow | undefined
   const insert = external ? inputCompressor(eq.output, high) : undefined
   if (!external) eq.output.connect(high)
+  // Read the actual end of the chain, before the follower's own cuts and
+  // sensitivity. The compressor changes its output node when bypassed.
+  let meter: ReturnType<typeof rawTap> | undefined
+  function releaseMeter() {
+    meter?.close()
+    meter = undefined
+  }
   let lowCut = 0
   let highCut = 0
   function update(s: ChainSettings, initial = false) {
     eq.update(s)
-    insert?.update(s)
+    if (insert) {
+      const previous = insert.output
+      insert.update(s)
+      if (insert.output !== previous) releaseMeter()
+    }
     const lo = Math.min(s.chainLow, s.chainHigh, ctx.sampleRate / 2)
     const hi = Math.min(Math.max(s.chainLow, s.chainHigh), ctx.sampleRate / 2)
     if (initial) {
@@ -111,6 +123,11 @@ export function analysisGraph(source: AudioNode, settings: ChainSettings, extern
   const live = () => ctx.state === 'running' || 'startRendering' in ctx
   return {
     source,
+    get processed() {
+      meter ??= rawTap(insert?.output ?? eq.output)
+      return meter.read()
+    },
+    releaseMeter,
     get eqScope() {
       return live() ? eq.scope : undefined
     },
@@ -147,6 +164,7 @@ export function analysisGraph(source: AudioNode, settings: ChainSettings, extern
       return live() ? (insert?.reduction ?? 0) : 0
     },
     disconnect() {
+      releaseMeter()
       // The retired mixer has already detached all outputs on close.
       if (ctx.state !== 'closed') source.disconnect(eq.input)
       insert?.disconnect()

@@ -25,7 +25,7 @@ export type Request = Source | 'Example'
 
 /** The raw tap is attached only while the input meter is visible. Keep
  * anti-phase signals and duplicate mono into both channels before metering. */
-function rawTap(source: AudioNode) {
+export function rawTap(source: AudioNode) {
   const ctx = source.context
   const tap = ctx.createGain()
   tap.channelCountMode = 'explicit'

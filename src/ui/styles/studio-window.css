@@ -685,8 +685,12 @@ small {
   top: clamp(8px, 100dvh - 742px, 86px);
   left: clamp(8px, 100vw - 710px, 8vw);
 }
-:host(#input) section:has(#content:not([hidden])) {
-  height: min(730px, 100dvh - 16px);
+:host(#input) section {
+  max-height: min(730px, 100dvh - 16px);
+}
+@media (width < 600px) {
+  :host(#input) { top: clamp(8px, 100dvh - 852px, 86px); }
+  :host(#input) section { max-height: min(840px, 100dvh - 16px); }
 }
 :host(#input) #content:not([hidden]) {
   display: flex;

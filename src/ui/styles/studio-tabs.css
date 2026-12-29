@@ -11,7 +11,9 @@
 nav {
   flex: none;
   display: flex;
-  gap: clamp(5px, 1.8cqi, 17px);
+  flex-wrap: var(--tab-wrap, nowrap);
+  row-gap: 0;
+  column-gap: clamp(5px, 1.8cqi, 17px);
   border-bottom: var(--ui-stroke, 1px solid #ffffff21);
 }
 button {

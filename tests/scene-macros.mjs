@@ -384,16 +384,17 @@ export async function exerciseMacros(page) {
   await links.evaluate(view => view.remove())
   await find.fill('Input trim')
   await explorer.evaluate(el => {
-    el.addEventListener('open-input', () => {
-      const input = document.createElement('side-chain')
+    el.addEventListener('open-apps', () => {
+      const input = document.createElement('sensor-studio')
       input.settings = el.settings
       const c = new window.model.Sidechain(() => undefined, () => input.settings)
       input.addEventListener('get-chain', e => e.detail(c))
       document.body.append(input)
+      void input.openTarget()
     },{once:true})
   })
-  await listed('Input › Detector · Input trim').click()
-  const input = page.locator('side-chain')
+  await listed('Apps › Sens0R · Input trim').click()
+  const input = page.locator('sensor-studio')
   const connection = input.getByRole('button', { name: 'Edit Macro 1 · Flood tide connection', exact: true })
   await connection.click()
   const fields = input.locator('sidechain-fields')

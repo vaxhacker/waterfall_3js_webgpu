@@ -91,11 +91,13 @@ export class MusicResponse extends SettingsPanel {
         </select>
       </label>
       ${selected ? this.plan(selected) : nothing}
-      <section>
-        <strong>Music tour</strong>
-        <small>Loads seven scenes. Macro 1 adjusts intensity. The current input stays connected.</small>
-        <button @click=${() => emit(this, 'play-tour', musicTour)}>Play ${musicTour.name}</button>
-      </section>`
+      <details>
+        <summary>Music tour</summary>
+        <section>
+          <small>Loads seven scenes. Macro 1 adjusts intensity. The current input stays connected.</small>
+          <button @click=${() => emit(this, 'play-tour', musicTour)}>Play ${musicTour.name}</button>
+        </section>
+      </details>`
   }
 }
 customElements.define('music-response', MusicResponse)

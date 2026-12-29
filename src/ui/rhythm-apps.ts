@@ -45,7 +45,8 @@ export const rhythmApps = [
     element: 'sensor-studio',
     keys: sensorKeys,
     needs: [],
-    active: (s) => (sceneMask(s) ? 'Scene routing' : ''),
+    active: (s) => sceneMask(s) ? 'Scene routing'
+      : Object.values(s.routes).some(mask => (mask ?? 0) & 16) ? 'Sidechain routing' : '',
   }),
   defineApp({
     id: 'drums',

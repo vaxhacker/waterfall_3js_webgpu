@@ -11,7 +11,7 @@ import { pagination, named, object, oneOf, page, query, reads, text } from '@wat
 const tracks: readonly TrackId[] = ['Master', ...channelIds]
 const trackNames = tracks.map(trackName)
 const readTrack = (args: Args) => tracks[trackNames.indexOf(oneOf(args, 'track', trackNames))]!
-/** Remembers the last look, so the next one replaces it as in the Input window. */
+/** Remembers the last look, so the next one replaces it as in Sens0R. */
 const state = new ResponseState()
 
 const searchResponses = (words: string) => responses.filter(({ name, description, group }) =>

@@ -1,10 +1,9 @@
-import { appTitles } from '@waterfallsim/studio/app/app-titles'
 import { html, nothing } from 'lit'
 import type { Sidechain } from '@waterfallsim/studio/scene/sidechain'
 import type { Source } from '@waterfallsim/studio/scene/input-source'
 import type { Settings } from '@waterfallsim/studio/scene/settings'
-import { consumers, signalName, targetLabel } from '@waterfallsim/studio/ui/input-routing'
-import { emit, SettingsPanel } from '@waterfallsim/studio/ui/fields'
+import { consumers } from '@waterfallsim/studio/ui/input-routing'
+import { SettingsPanel } from '@waterfallsim/studio/ui/fields'
 import tools from './styles/input-tools.css'
 import styles from './styles/input-source.css'
 
@@ -66,9 +65,7 @@ export class InputSourcePicker extends SettingsPanel {
     const c = this.chain
     const mode = this.selection.mode
     const [, action, text] = choices[mode]
-    const { targets, glue } = consumers(this.base)
-    const impact = [...targets.map(key => targetLabel(this.base, key) + ' · ' + signalName(this.base.chainLanes[key] ?? 0, mode)),
-      ...glue.map(g => g.name + ' · ' + signalName(g.lane, mode))]
+    const affected = consumers(this.base).names.length
     const silent = mode === 'Mix' && !this.playing
     const blocked = !!c.pending || !!c.test || silent
     const replacing = c.mode && (mode !== c.mode || mode === 'Tab' || mode === 'File' || mode === 'Mic')
@@ -98,11 +95,8 @@ export class InputSourcePicker extends SettingsPanel {
         aria-description=${text}>${label}</button>
     </div>
     ${mode === 'Mic' ? this.devices() : nothing}
-    <small>${text}
-      ${silent || micConflict ? html`${micConflict ? 'Mute playback before an isolated mic test.' : ''}
-        <button class="link" @click=${() => emit(this, 'open-mixer', null)}>Open ${appTitles.mixer} ↗</button>` : nothing}
-    </small>
-    ${impact.length && !existing ? html`<small>Connecting can immediately drive ${impact.join(', ')}.</small>` : nothing}
+    <small>${text} ${micConflict ? 'Mute playback before testing a microphone.' : ''}</small>
+    ${affected && !existing ? html`<small>Connecting will activate ${affected} saved ${affected === 1 ? 'connection' : 'connections'}.</small>` : nothing}
     ${!existing && (!c.mode || replacing) ? html`<div class="line">
       <button id="candidate" ?disabled=${blocked || micConflict} @click=${() => this.choose(true)}
         aria-description="Check this selection silently. No changes to the current connection or saved controls.">

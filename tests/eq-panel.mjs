@@ -422,7 +422,7 @@ export async function checkEqPanel(page) {
   await page.waitForFunction(()=>window.eqCheck.input.shadowRoot.querySelector('eq-plot').bins.some(v=>v>0.001))
   await input.getByLabel('EQ traces').selectOption('both')
   await input.getByRole('checkbox',{name:/^Solo band /}).check()
-  await input.getByText(/Detector solo/).waitFor()
+  await input.getByText(/Input solo/).waitFor()
   await page.waitForFunction(() => {
     const plot = window.eqCheck.input.shadowRoot.querySelector('eq-plot')
     return plot.left.some((v) => Math.abs(v) > 0.02)

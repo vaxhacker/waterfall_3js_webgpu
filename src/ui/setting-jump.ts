@@ -63,9 +63,11 @@ export class SettingJump extends LitElement {
     const own = pathFor(field, this.scene)
     const path = this.path === pathFor(field) ? own : this.path ?? own
     const place = appPath(path)
-    const go = pathWindow(path) ? this.go : () => emit(this, 'open-section', field)
+    const panel = pathWindow(path)
+    const destination = panel === 'apps' ? settingPlace(field, this.scene).name : place.split(' › ')[0]
+    const go = panel ? this.go : () => emit(this, 'open-section', field)
     return html`<button type="button" class="path" dir="auto" aria-label="${place} · ${preview ? 'not in use' : label}"
-      aria-description=${preview ? 'Preview this effect in the mixer without adding it.' : `Open ${label} in ${place.split(' › ')[0]} and focus the control.`}
+      aria-description=${preview ? 'Preview this effect in the mixer without adding it.' : `Open ${label} in ${destination} and focus the control.`}
       @click=${go}>${ownerIcon(field, path)}${place}${preview ? ' · not in use' : ''}&nbsp;↗</button>`
   }
   protected override render() {

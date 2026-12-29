@@ -1,4 +1,4 @@
-/* Source selection is local to this panel. The amber action is reserved for Map. */
+/* Source selection is local to this panel. */
 :host {
   padding:10px;
   border:1px solid #0b1518;

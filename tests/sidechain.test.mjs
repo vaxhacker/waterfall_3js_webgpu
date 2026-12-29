@@ -542,6 +542,28 @@ test('only external inputs can insert dynamics, with a real bypass and two silen
     for (let i = 0; i < 4; i++) chain.tick({ ...base, chainCompThreshold: -16 }, 0.1)
     assert.deepEqual(node.threshold.changes.at(-1), [-16, 1, 0.012])
     assert.equal(node.threshold.changes.length, 2)
+
+    // The two visible gauges borrow the raw node and the last device,
+    // independently of the detector filters. Repaints reuse both taps.
+    const outgoing = node => ctx.edges.filter(([from]) => from === node).length
+    const raw = outgoing(ctx.source)
+    for (let i = 0; i < 3; i++) {
+      close(chain.incoming.peak, 0.5)
+      close(chain.processed.peak, 0.5)
+      assert.equal(outgoing(ctx.source), raw + 1)
+      assert.equal(outgoing(trim), 2)
+    }
+    chain.tick({ ...base, chainCompress: false }, 0.02)
+    assert.equal(outgoing(trim), 0)
+    const end = ctx.edges.find(([, to]) => to === ctx.filters[0])[0]
+    const dry = outgoing(end)
+    close(chain.processed.peak, 0.5)
+    assert.equal(outgoing(end), dry + 1)
+    chain.releaseMeter()
+    assert.equal(ctx.edges.length, wetCount - 2)
+    assert.equal(outgoing(ctx.source), raw)
+    chain.tick(base, 0.02)
+    close(chain.processed.peak, 0.5)
     chain.disconnect()
     assert.equal(chain.reduction, 0)
     assert.equal(ctx.closed, true)

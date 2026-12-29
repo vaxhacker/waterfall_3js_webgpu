@@ -90,6 +90,7 @@ export const impactPresets = {
 }
 export type ChainSettings = typeof chainDefaults
 export type ChainDesign = typeof detectorDefaults
+export const inputDeviceKeys = [...Object.keys(inputEQDefaults), ...Object.keys(compressorDefaults)]
 export const chainKeys = Object.keys(detectorDefaults) as (keyof ChainDesign)[]
 export const chainControls = {
   ...waterfallInput.controls,

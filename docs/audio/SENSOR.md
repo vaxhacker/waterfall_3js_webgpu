@@ -42,10 +42,10 @@ With two scenes in the Mixer, Sens0R follows the scene on screen. If you try to 
 | --- | --- |
 | **Signals** | Watch the scene readings and choose one to map. |
 | **Matrix** | See all the sidechains in this scene. Choose another reading or edit a saved row. |
+| **Input response** | Follow a connected source, tune sensitivity and timing, and review music presets. |
 | **[Synesthesia](SYNESTHESIA.md)** | Pick an area of the picture and measure its light, color or movement. The same Map button and rows appear here. |
 | **Water pickup** | Adjust the blend of flowing water, impacts and reflections. |
 | **Contacts** | Set which impacts matter and where the pickup listens. |
-| **Open Input ↗** | Open the [Input app](INPUT.md) to test and connect a file, microphone, tab or mixer. Opening it leaves the connections alone. |
 
 **Level** follows the strength of a reading over time. **Trigger** sends a pulse when the sensor detects an event. Selecting either one changes what the next Map button will use. Already connected dials keep their sources.
 
@@ -78,6 +78,15 @@ For a ready-made set of mappings, expand **Route presets** on **Signals**. Click
 On a phone, press **Choose reading** to see the keys above the live meter.
 
 [![The reading keys and meter on a compact screen](../studio/sc-keys-phone.png)](../studio/sc-keys.png)
+
+## Make music move the scene
+
+Connect a source in [Input](INPUT.md). In **Sens0R → Input response**, the detector measures how strong the signal is after filtering and trim. The envelope turns that reading into a smooth movement or a pulse. A kick drum can raise Spray quickly and let it settle between beats.
+
+- Watch **Bass**, **Midrange** and **Treble** to find the part you want to follow. Water uses **Crest**, **Impact** and **Spray** instead.
+- Set **Input trim** and **Noise floor** first. The marker shows the floor or trigger threshold. Attack, hold and release control the timing. **Threshold ADSR** adds a triggered envelope.
+- **Sidechain depth** scales all the input mappings. Glue reads the positive envelope before depth. Scene and picture readings keep their own sensitivity and timing.
+- Try **Bass hits** under **Response preset** and review the proposed connections before pressing **Apply response**. For a single connection, use **Matrix → Input → Bass** and press **Map Bass**.
 
 ## When to connect Water
 

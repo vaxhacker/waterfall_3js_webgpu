@@ -149,6 +149,7 @@ export function inputCompressor(source: AudioNode, sink: AudioNode) {
   }
   return {
     update,
+    get output() { return enabled && trim ? trim : source },
     get reduction() {
       return enabled && dynamics ? Math.max(0, -dynamics.reduction) : 0
     },

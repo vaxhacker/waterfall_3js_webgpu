@@ -6,21 +6,12 @@ import type { Settings } from '@waterfallsim/studio/scene/settings'
 import { emit, SettingsPanel, type Field } from '@waterfallsim/studio/ui/fields'
 import { settingLabel } from '@waterfallsim/studio/ui/catalog'
 import { InputHistory } from '@waterfallsim/studio/ui/input-history'
-import { ProcessState } from '@waterfallsim/studio/ui/input-processing'
-import { ResponseState } from '@waterfallsim/studio/ui/music-choices'
-import '@waterfallsim/studio/ui/music-response'
-import type { InputTargets } from '@waterfallsim/studio/ui/input-targets'
-import '@waterfallsim/studio/ui/input-targets'
 
 type Edit = { name: string; patch: Partial<Settings> }
 
-function editorState() {
-  return { history: new InputHistory(), processing: new ProcessState(), response: new ResponseState() }
-}
-
 // A studio window can be recreated when reopened. Histories follow the
 // editable scene and stay separate for Input and Sens0R.
-const editors = new WeakMap<object, Map<string, ReturnType<typeof editorState>>>()
+const editors = new WeakMap<object, Map<string, InputHistory>>()
 
 export abstract class RouteEditor extends SettingsPanel {
   static override properties: PropertyDeclarations = {
@@ -33,25 +24,24 @@ export abstract class RouteEditor extends SettingsPanel {
   declare protected detail: boolean
   declare protected version: number
   protected chain?: Sidechain
-  protected editor = editorState()
+  protected editor = new InputHistory()
   private applying = false
   private editing?: object
   /** What the last undo or redo here left on screen. */
   private restored?: Settings
-  protected get targets() { return this.renderRoot.querySelector<InputTargets>('input-targets') }
   protected get editName(): string { return appTitles.sensor }
   protected get previewOnly() { return false }
   constructor() {
     super()
     this.version = 0
     this.addEventListener('keydown', inputDispatcher.focused(this.keys))
-    this.addEventListener('pointerdown', () => this.editor.history.begin(), true)
+    this.addEventListener('pointerdown', () => this.editor.begin(), true)
     this.addEventListener('input-edit', event => {
       if (this.stale) return
       const { name, patch } = (event as CustomEvent<Edit>).detail
-      this.editor.history.remember(name, this.historyBase, patch)
+      this.editor.remember(name, this.historyBase, patch)
       this.write(patch)
-      this.editor.history.accept(this.historyBase)
+      this.editor.accept(this.historyBase)
     })
     this.addEventListener('tune', event => {
       if (this.applying || !this.chain) return
@@ -59,7 +49,7 @@ export abstract class RouteEditor extends SettingsPanel {
       const patch = (event as CustomEvent<Partial<Settings>>).detail
       const keys = Object.keys(patch)
       const label = keys.length === 1 ? settingLabel(keys[0] as Field) : this.editName
-      this.editor.history.remember(label, this.historyBase, patch)
+      this.editor.remember(label, this.historyBase, patch)
       this.requestUpdate()
     })
   }
@@ -69,7 +59,7 @@ export abstract class RouteEditor extends SettingsPanel {
   private get historyBase() { return this.owner?.settings ?? this.chain?.base?.() ?? this.base }
   private get visit(): object { return this.owner?.token ?? this.owner ?? this }
   private get stale(): boolean { return this.editing !== undefined && this.editing !== this.visit }
-  private release = () => this.editor.history.end()
+  private release = () => this.editor.end()
   protected connection = () => this.refresh()
   protected refresh = () => { this.version++ }
   override connectedCallback() {
@@ -99,11 +89,11 @@ export abstract class RouteEditor extends SettingsPanel {
       this.editing = owner
       delete this.restored
       const tools = editors.get(owner) ?? new Map()
-      this.editor = tools.get(this.localName) ?? editorState()
+      this.editor = tools.get(this.localName) ?? new InputHistory()
       tools.set(this.localName, this.editor)
       editors.set(owner, tools)
     }
-    this.editor.history.accept(this.historyBase)
+    this.editor.accept(this.historyBase)
   }
   protected escape() { return false }
   private write(patch: Partial<Settings>) {
@@ -116,7 +106,7 @@ export abstract class RouteEditor extends SettingsPanel {
   private restore(redo: boolean) {
     if (this.stale) return true
     const base = this.historyBase
-    const patch = this.editor.history.restore(base, redo)
+    const patch = this.editor.restore(base, redo)
     this.requestUpdate()
     if (!patch) return false
     const changes = (Object.keys(patch) as (keyof Settings)[]).some((key) => patch[key] !== base[key])
@@ -131,17 +121,14 @@ export abstract class RouteEditor extends SettingsPanel {
     if (target instanceof HTMLInputElement && target.type !== 'range') return
     if (target instanceof HTMLSelectElement && target.matches(':open')) return
     if (e.key === 'Escape') {
-      if (!this.escape()) {
-        if (!this.targets?.editing) return
-        void this.targets.back()
-      }
+      if (!this.escape()) return
     } else if ((e.ctrlKey || e.metaKey) && /^(z|y)$/i.test(e.key)) {
       const redo = e.shiftKey || e.key.toLowerCase() === 'y'
       // With nothing to restore here the key is for the whole app. Right after
       // the last restore it is not, as that would turn the change round again.
       if (!this.restore(redo) && this.historyBase !== this.restored) {
         // The app says what it undoes.
-        this.editor.history.notice = ''
+        this.editor.notice = ''
         return
       }
     } else if (e.key.startsWith('Arrow') || e.key === 'Home' || e.key === 'End') {
@@ -152,7 +139,7 @@ export abstract class RouteEditor extends SettingsPanel {
     e.preventDefault()
   }
   protected history(name: string) {
-    const h = this.editor.history
+    const h = this.editor
     return html`<div class="history">
       <button aria-description="Undo the last ${name} edit on this side. Keep the connection and later changes." aria-label=${'Undo' + (h.undo ? ' ' + h.undo : '')} ?disabled=${!h.undo} @click=${() => this.restore(false)}>Undo</button>
       <button aria-description="Restore an undone ${name} edit on this side." aria-label=${'Redo' + (h.redo ? ' ' + h.redo : '')} ?disabled=${!h.redo} @click=${() => this.restore(true)}>Redo</button>
