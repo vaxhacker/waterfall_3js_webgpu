@@ -223,7 +223,10 @@ export class CalculatorSimulator extends LitElement {
         panel === 'home' ? '#entry' : panel === 'graph' ? '.stage' : '.overlay .cap button',
       )
       node?.focus({ preventScroll: true })
-      if (panel === 'home') node?.scrollIntoView({ block: 'nearest' })
+      if (panel === 'home') {
+        if (this.replace && node instanceof HTMLInputElement) node.select()
+        node?.scrollIntoView({ block: 'nearest' })
+      }
     })
   }
   private load(g: Graph) {
@@ -433,7 +436,6 @@ export class CalculatorSimulator extends LitElement {
     this.active = i
     this.horizontal = horizontal
     this.target = 'formula'
-    this.replace = false
     this.requestUpdate()
     void this.updateComplete.then(() => {
       const input = this.renderRoot.querySelector<HTMLInputElement>('#' + (horizontal ? 'x' : 'y') + i)
