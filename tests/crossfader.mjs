@@ -92,6 +92,8 @@ export async function crossfaderTest(page, showExplorer) {
   const editor = await dock.boundingBox()
   const strip = await fader.boundingBox()
   assert.ok(editor && strip && editor.y + editor.height <= strip.y, 'Explorer must leave the fader available')
+  const launchers = await page.locator('.readouts').boundingBox()
+  assert.ok(editor.y + editor.height <= launchers.y, 'Explorer must leave the readout buttons clickable')
   await page.screenshot({ path: '.cache/crossfader-explorer.png' })
   const rail = await slider.boundingBox()
   await page.mouse.move(rail.x + 10, rail.y + rail.height / 2)
@@ -365,6 +367,10 @@ export async function crossfaderTest(page, showExplorer) {
     for (const selector of ['.corner', '.readouts', 'studio-window#explorer']) {
       const neighbor = await page.locator(selector).boundingBox()
       if (!neighbor) continue
+      if (selector === 'studio-window#explorer' && width >= 811 && height >= 551) {
+        const tools = await page.locator('.readouts').boundingBox()
+        assert.ok(neighbor.y + neighbor.height <= tools.y, 'Explorer covers launchers at ' + width)
+      }
       assert.ok(
         neighbor.y + neighbor.height <= box.y ||
           neighbor.x >= box.x + box.width ||
