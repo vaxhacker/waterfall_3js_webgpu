@@ -38,13 +38,15 @@ Start with a scene, change one thing and save the link. For the studio, try the 
 
 ## Look under the hood
 
+- [Guiding principles](PRINCIPLES.md) explain how to make a waterfall you can play, from the first gesture to the audio and graphics engines.
 - [Audio code map](../src/audio/README.md) lists the files and focused tests for each sound task.
 - [Architecture](architecture/README.md) follows a frame, a scene change, a saved file and an audio signal through the code, with diagrams.
 - [Add a feature](architecture/EXTENDING.md) lists every place to edit for a setting, an app, an instrument or an object in the scene.
 - [What to improve](architecture/LIBRARIES.md) says what slows new features down, and which parts could become libraries.
 - [Feature checklist](FEATURES.md) covers what's implemented and where the physics uses approximations.
 - [Performance](PERFORMANCE.md) and [scene handoffs](reviews/SCENE-PERFORMANCE.md) describe the measurements and their limits.
-- [Design principles](UX-PRINCIPLES.md) and [finding controls](PARAMETERS.md) explain where settings belong.
+- [UI design guide](UI-DESIGN.md) shows how to lay out an instrument, with measured examples and a [visual review of every Apps entry](reviews/ui-atlas/README.md).
+- [UX principles](UX-PRINCIPLES.md) and [finding controls](PARAMETERS.md) explain where settings belong.
 - [Art direction](reviews/ART-DIRECTION.md), [opening shots](reviews/JURY.md) and [scene comparisons](reviews/SCENES.md) document visual changes. [See asset credits](../public/THIRD-PARTY-NOTICES.txt).
 
 ## Follow the release

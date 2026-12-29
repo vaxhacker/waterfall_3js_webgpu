@@ -1,5 +1,7 @@
 # WaterfallSim
 
+Read the [guiding principles](docs/PRINCIPLES.md) for the experience we want. The rules below define what each app can change.
+
 ## The scene and the music are independent
 
 **Graphics and simulation can affect music only through Sens0R.** Sens0R measures a level or a trigger. A visible, editable connection sends it to a specific destination. Without that connection, changing the picture must leave the music unchanged.
