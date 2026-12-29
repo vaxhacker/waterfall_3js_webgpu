@@ -312,7 +312,9 @@ on-air-badge[active]:not([hidden]) ~ title-overlay {
   title-overlay:has(~ scene-crossfader) {
     padding-bottom: max(190px, var(--mix-space));
   }
-  @media (max-width: 1439px) {
+  /* The 760px transport needs a clear lane on each side. Allow for the
+     Live math label, five launchers including audio export, and the inset. */
+  @media (max-width: 1579px) {
     .info:has(~ scene-crossfader) {
       bottom: var(--mix-space);
     }

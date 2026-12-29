@@ -330,7 +330,11 @@ export async function crossfaderTest(page, showExplorer) {
   console.log('Endpoint search, keep, cancel and A/B JSON and URL restore passed')
 
   for (const [width, height] of [
+    [1580, 900],
+    [1579, 900],
+    [1491, 900],
     [1440, 900],
+    [1439, 900],
     [1160, 800],
     [900, 660],
     [811, 555],
@@ -365,7 +369,7 @@ export async function crossfaderTest(page, showExplorer) {
         neighbor.y + neighbor.height <= box.y ||
           neighbor.x >= box.x + box.width ||
           neighbor.x + neighbor.width <= box.x,
-        `${selector} overlaps fader at ${width}`,
+        `${selector} overlaps fader at ${width}: ${JSON.stringify({ neighbor, box })}`,
       )
     }
     const chooser = await page.locator('.chooser').boundingBox()

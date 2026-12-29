@@ -628,7 +628,7 @@ export async function smokeTest(url) {
       }
       await showExplorer()
       await button('Close Explorer').click()
-      for (const width of [320, 375, 390, 475, 476, 570, 571, 811, 900, 1024, 1251, 1440]) {
+      for (const width of [320, 375, 390, 475, 476, 570, 571, 811, 900, 1024, 1251, 1440, 1490, 1491, 1579, 1580]) {
         await page.setViewportSize({ width, height: 800 })
         const chooser = await page.locator('.chooser').boundingBox()
         const utilities = await page.locator('.utilities').boundingBox()
