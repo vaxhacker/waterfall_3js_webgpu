@@ -8,7 +8,7 @@ export async function checkWindowDrag(page, app) {
     host.style.cssText = 'position:fixed;inset:0;z-index:100;--opacity:1;--blur:0px;--radius:10px'
     const root = host.attachShadow({ mode: 'open' })
     root.innerHTML = `
-      <studio-window heading="Bank" style="left:24px;top:40px;width:880px">
+      <studio-window heading="Bank" style="left:var(--bank-left,24px);top:40px;width:880px">
         <div style="overflow:auto;height:420px"><div style="width:1600px;height:100%">
           <div id="meter" style="position:relative;left:350px;top:120px;width:50px;height:50px"></div>
         </div></div>
@@ -19,7 +19,10 @@ export async function checkWindowDrag(page, app) {
     document.body.append(host)
     const meter = root.querySelector('#meter')
     const tool = root.lastElementChild
-    const state = { host, tool, meter, shown: undefined, reads: 0 }
+    const bank = root.firstElementChild
+    const state = { host, tool, meter, shown: undefined, reads: 0, bankReads: 0 }
+    const measure = bank.getBoundingClientRect.bind(bank)
+    bank.getBoundingClientRect = () => { state.bankReads++; return measure() }
     state.stop = el.constructor.watchMeter(meter, shown => { state.shown = shown })
     for (const key of ['offsetWidth', 'offsetHeight']) {
       const { get } = Object.getOwnPropertyDescriptor(HTMLElement.prototype, key)
@@ -43,6 +46,7 @@ export async function checkWindowDrag(page, app) {
       const { tool, pointerId } = state
       const handle = tool.shadowRoot.querySelector('.handle')
       state.reads = 0
+      state.bankReads = 0
       for (let dx = 20; dx <= 240; dx += 10) {
         handle.dispatchEvent(new PointerEvent('pointermove', {
           pointerId, isPrimary: true, buttons: 1, clientX: start.x + dx, clientY: start.y,
@@ -52,6 +56,13 @@ export async function checkWindowDrag(page, app) {
     }, start)
     assert.ok(burst.reads <= 2, JSON.stringify(burst))
     assert.equal(burst.left, 330)
+    await visible(false)
+    assert.equal(await desk.evaluate(state => state.bankReads), 0, 'a stationary bank keeps its bounds')
+    // Inherited position changes can move the entire window without resizing it.
+    await desk.evaluate(({ host }) => host.style.setProperty('--bank-left', '280px'))
+    await visible(true)
+    assert.ok(await desk.evaluate(state => state.bankReads > 0), 'desktop style changes invalidate the bank')
+    await desk.evaluate(({ host }) => host.style.removeProperty('--bank-left'))
     await visible(false)
     // Let the moving outline settle. Scrolling alone now reveals the meter.
     await desk.evaluate(async ({ meter }) => {

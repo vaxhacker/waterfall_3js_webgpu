@@ -11,7 +11,7 @@ const { outputFiles } = await build({
   format: 'esm',
   write: false,
 })
-const { windowRegions, viewportRegions, MeterRegions } = await import(
+const { windowRegions, viewportRegions, glassBounds, windowCoverage, MeterRegions } = await import(
   'data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64')
 )
 const box = (left, top, right, bottom) => ({ left, top, right, bottom })
@@ -72,6 +72,36 @@ test('two or more layers agree with the union of occluding rectangles at every s
   }
 })
 
+test('paint order distinguishes a clear window, a shared cover and a partial filter apron', () => {
+  const desktop = { width: 100, height: 100, opacity: .8, blur: 16, radius: 0 }
+  const left = box(-5, -4, 80, 107), right = box(80, -3, 140, 105)
+  const panes = [sheet, left, right]
+  assert.equal(windowCoverage(panes, 0, desktop).covered, true)
+  assert.equal(windowCoverage(panes, 1, desktop), undefined)
+  assert.equal(windowCoverage(panes, 2, desktop), undefined)
+  const partial = windowCoverage([sheet, left], 0, desktop)
+  assert.equal(partial.inset, '0px 0px 0px 30px')
+  assert.deepEqual(partial.areas, viewportRegions([box(80, 0, 100, 100)], 100, 100))
+  assert.deepEqual(windowCoverage([sheet, left], 0, { ...desktop, opacity: 1 }), { ...partial, inset: '' })
+  const middle = windowCoverage([sheet, box(5, 0, 90, 100)], 0, desktop)
+  assert.equal(middle.inset, '')
+  assert.equal(middle.areas.length, 2)
+  assert.equal(windowCoverage([sheet, sheet], 0, { ...desktop, radius: 12 }).covered, true)
+  assert.equal(windowCoverage([sheet, left], 0, { ...desktop, width: 60 }).covered, true)
+})
+
+test('glass keeps the last coincident outline, removes nested panes and ignores offscreen layers', () => {
+  const outside = box(-40, 0, 0, 100), corner = box(75, 75, 180, 200)
+  const tiny = box(20, 20, 30, 32), copy = { ...sheet }
+  assert.deepEqual(glassBounds([outside, tiny], 100, 100), { bounds: [tiny], layered: false })
+  assert.deepEqual(glassBounds([sheet, tiny], 100, 100), { bounds: [sheet], layered: true })
+  const result = glassBounds([tiny, sheet, outside, corner, copy], 100, 100)
+  assert.equal(result.layered, true)
+  assert.deepEqual(result.bounds, [corner, copy])
+  assert.equal(result.bounds[1], copy)
+  assert.equal(glassBounds([tiny, box(30, 0, 80, 65)], 100, 100).layered, false)
+})
+
 function captureObservers(t) {
   const previous = globalThis.IntersectionObserver
   t.after(() => {
@@ -81,11 +111,15 @@ function captureObservers(t) {
   const observers = []
   globalThis.IntersectionObserver = class {
     targets = new Set()
-    constructor(report) {
+    samples = 0
+    pending = []
+    constructor(report, options) {
+      this.margin = options.rootMargin
       this.report = report
       observers.push(this)
     }
-    observe(target) { this.targets.add(target) }
+    takeRecords() { return this.pending.splice(0) }
+    observe(target) { this.samples++; this.targets.add(target) }
     unobserve(target) { this.targets.delete(target) }
   }
   return observers
@@ -174,6 +208,8 @@ test('after motion, only surviving displays follow the individual edges and stal
   const clip = new MeterRegions(viewportRegions(edges, 100, 100), true)
   assert.ok(clip.matches(viewportRegions(edges, 100, 100)))
   assert.ok(!clip.matches(viewportRegions(edges, 120, 100)))
+  assert.ok(!clip.matches(viewportRegions([box(0, 0, 32, 100), box(85, 0, 120, 100)], 120, 100)),
+    'identical margins in a wider viewport have different absolute edges')
   const meter = {}, readings = []
   const stop = clip.watch(meter, (shown, ratio) => readings.push([shown, ratio]))
   const retire = clip.watch({}, () => assert.fail('retired display'))
@@ -195,4 +231,46 @@ test('after motion, only surviving displays follow the individual edges and stal
   assert.deepEqual(readings, [[true, .6]])
   stop()
   for (const observer of observers) assert.equal(observer.targets.size, 0)
+})
+
+test('a continuous drag reuses the bank, skips scrolled-out meters and settles on the latest edges', t => {
+  const observers = captureObservers(t)
+  const frames = captureFrames(t)
+  const outline = (...boxes) => viewportRegions(boxes, 100, 100)
+  const clip = new MeterRegions(outline(box(0, 0, 25, 100)), true)
+  const a = {}, b = {}, readings = []
+  const hit = (target, isIntersecting) => ({
+    target, isIntersecting, boundingClientRect: { width: 100, height: 100 }, intersectionRect: sheet,
+  })
+  const watch = (meter, key) => clip.watch(meter, (_, ratio) => readings.push([key, ratio]))
+  const stopA = watch(a, 'a'), stopB = watch(b, 'b')
+  const [view] = observers
+  view.report([hit(a, true), hit(b, false)])
+  assert.deepEqual(readings, [['a', .25], ['b', 0]])
+  for (let i = 1; i <= 6; i++) {
+    frames.advance()
+    assert.ok(clip.move(outline(box(0, 0, i, 100))))
+    view.report([hit(a, true)])
+    assert.deepEqual(readings.at(-1), ['a', i / 100])
+  }
+  assert.equal(observers.length, 1)
+  assert.equal(view.samples, 8, 'the offscreen meter is still observed but needs no new samples')
+  assert.ok(view.targets.has(b))
+  view.pending.push(hit(b, true))
+  const last = outline(box(0, 0, 10, 100), box(80, 0, 100, 100))
+  assert.ok(clip.move(last))
+  assert.equal(view.samples, 10, 'refresh a pending reentry as well')
+  const again = watch(a, 'c')
+  assert.equal(readings.length, 8, 'a new listener never sees the old outline')
+  view.report([hit(a, true), hit(b, true)])
+  assert.deepEqual(readings.slice(-3), [['a', .3], ['c', .3], ['b', .3]])
+  for (let i = 0; i < 3; i++) frames.advance()
+  assert.deepEqual(observers.slice(1).map(o => o.margin), last.map(a => a.margin))
+  assert.equal(view.targets.size, 0)
+  assert.equal(clip.move(outline(sheet)), false)
+  stopA()
+  stopB()
+  again()
+  for (const observer of observers) assert.equal(observer.targets.size, 0)
+  assert.equal(frames.count, 0)
 })
