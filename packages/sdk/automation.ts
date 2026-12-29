@@ -163,7 +163,7 @@ export function scriptCommands(commands: readonly AppCommand[], staged = false) 
           if (typeof key !== 'string' || !schema.properties || !Object.hasOwn(schema.properties, key))
             throw Error('Use a field listed by help("' + item.name + '").')
           required = !!schema.required?.includes(key)
-          schema = schema.properties[key]
+          schema = schema.properties[key]!
         }
         const fields = Object.keys(schema.properties ?? {})
         const heading = values.length === 1 ? item.description : required ? 'Required.' : 'Optional.'
