@@ -10,6 +10,7 @@ import { ingredientDials, lava } from './lava'
 import { infinity } from './infinity-design'
 import { analog } from './analog-design'
 import { readEffectChains } from './effect-chains'
+import { insertOwners } from './insert-design'
 import { brand } from '../brand'
 import { HardFloor } from './hard-floor'
 import { readOrbImpacts } from './sphere-contacts'
@@ -214,10 +215,16 @@ export function presetIndex(title: unknown) {
   return presets.findIndex((p) => p.name === name)
 }
 
-function number(x: unknown, min = -1e6, max = 1e6) {
-  if (typeof x !== 'number' || !Number.isFinite(x) || x < min || x > max)
-    throw Error('Scene contains an invalid number')
-  return x
+function number(x: unknown, min = -1e6, max = 1e6, field?: string) {
+  if (typeof x === 'number' && Number.isFinite(x) && x >= min && x <= max) return x
+  if (!field) throw Error('Scene contains an invalid number')
+  // Older graph edits and curve swaps could put the studio's 0.15–16
+  // range into a strip's narrower primary Body Q. Recover only those
+  // destinations, without rounding exact values or changing automation.
+  if (typeof x === 'number' && x >= 0.15 && x <= 16 &&
+      field.endsWith('MidQ') && insertOwners.get(field)?.key === 'audioEqCQ')
+    return Math.max(min, Math.min(max, x))
+  throw Error(`Scene contains an invalid number for ${field} (expected ${min} to ${max})`)
 }
 function flag(x: unknown) {
   if (typeof x !== 'boolean') throw Error('Expected a boolean')
@@ -434,7 +441,7 @@ function validateFields(o: Record<string, unknown>, keys: readonly string[]): Pa
     if (dial) {
       if (dial.circuit && !Number.isInteger(o[key])) throw Error('Invalid glue circuit')
       if (dial.detector && !Number.isInteger(o[key])) throw Error('Invalid glue detector')
-      result[key] = number(o[key], dial.min, dial.max)
+      result[key] = number(o[key], dial.min, dial.max, key)
       continue
     }
     const value = o[key]

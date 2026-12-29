@@ -11,6 +11,7 @@ import {
   eqKey,
   eqModes,
   eqPoints,
+  eqResponse,
   filterChoices,
   hasGain,
   hasQ,
@@ -71,12 +72,14 @@ function preview(bus: EQBus, book:ReturnType<typeof equalizerAddress>, settings:
   // linked. Preview that curve without changing the audible mode.
   const dormant = lane && !split
   const data = dormant ? { ...s, [eqKey(bus, 'Mode')]: 2 } : s
-  const response = (channel: EQLane) => eqCurve(bus, data, frequencies, rate, channel, monitor)
+  const responseAt = eqResponse(bus, data, rate, lane, monitor)
   return {
     points,
+    dials: book.dials[lane],
     frequencies,
-    curve: response(lane),
-    other: (split || dormant) && !monitor ? response(lane ? 0 : 1) : undefined,
+    responseAt,
+    curve: frequencies.map(responseAt),
+    other: (split || dormant) && !monitor ? eqCurve(bus, data, frequencies, rate, lane ? 0 : 1) : undefined,
     matches(next: Settings, hz: number, index: EQLane, solo?: EQSolo) {
       return (
         rate === hz && lane === index && solo === monitor && matches(next)
@@ -386,12 +389,13 @@ export class Equalizer extends SettingsPanel {
   private exchange(swap: boolean) {
     const patch: Patch = {}
     const base = this.base
+    const { at, bounded } = this.book
     for (const { id } of bands) {
       for (const field of bandFields) {
-        const a = this.book.at(`${bandID(this.lane, id)}${field}`)
-        const b = this.book.at(`${bandID(this.lane ? 0 : 1, id)}${field}`)
-        patch[b] = base[a]
-        if (swap) patch[a] = base[b]
+        const a = at(`${bandID(this.lane, id)}${field}`)
+        const b = at(`${bandID(this.lane ? 0 : 1, id)}${field}`)
+        patch[b] = bounded(b, base[a])
+        if (swap) patch[a] = bounded(a, base[b])
       }
     }
     this.stop()
@@ -400,12 +404,12 @@ export class Equalizer extends SettingsPanel {
   private edit({ detail }: CustomEvent<PointEdit>) {
     const { hz, gain, q, index } = detail
     const id = bandID(this.lane, bands[index]!.id)
-    const patch: Patch = { [this.book.at(`${id}On`)]: 1 }
-    const frequency = this.book.at(`${id}Hz`)
-    const level = this.book.at(`${id}Gain`)
-    if (hz !== Math.round(this.base[frequency])) patch[frequency] = hz
-    if (q !== undefined) patch[this.book.at(`${id}Q`)] = q
-    else if (gain !== Math.round(this.base[level] * 10) / 10) patch[level] = gain
+    const { at, bounded } = this.book
+    const patch: Patch = { [at(`${id}On`)]: 1 }
+    const frequency = at(`${id}Hz`)
+    const vertical = at(`${id}${q === undefined ? 'Gain' : 'Q'}`)
+    if (hz !== this.base[frequency]) patch[frequency] = bounded(frequency, hz)
+    if ((q ?? gain) !== this.base[vertical]) patch[vertical] = bounded(vertical, q ?? gain)
     this.tune(patch)
   }
   private change(field: EQField, value: number) {
@@ -556,6 +560,7 @@ export class Equalizer extends SettingsPanel {
     return html`<div class="plot">
       <eq-plot studio ?secondary=${this.lane === 1} .points=${points} .selected=${this.selected}
         .scene=${this.sliderVisit} .lane=${this.lane} .editPoints=${this.editPoints}
+        .dials=${plot.dials} .responseAt=${plot.responseAt}
         .frequencies=${frequencies} .curve=${curve} .other=${other} .sampleRate=${this.view?.sampleRate ?? this.sampleRate ?? 48000}
         .scope=${this.view} .wave=${this.wave} .fft=${this.fft} .pre=${this.pre} .frozen=${this.frozen}
         .bypass=${this.bypass} .label=${this.name}

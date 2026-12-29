@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import './eq-controls.mjs'
 
 export function equalizerTests(model) {
   const { eqCurve, eqPresets, eqRecipes, inputEQControls, outputEQControls } = model

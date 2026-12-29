@@ -2,6 +2,8 @@ import { inputDispatcher } from '../controls/input-dispatcher'
 import { html, LitElement, nothing, type PropertyValues } from 'lit'
 import { hasGain, hasQ, toneCurve, type EQScope, type TonePoint } from '../sim/equalizer'
 import type { MeterId, SpectrumReader } from '../sim/mixer'
+import { channelBands, toneFields } from '../sim/strip-eq'
+import { snap } from './press-drag'
 import { emit } from './events'
 import { SceneGesture } from './scene-gesture'
 import { shareSpectrum, SignalTraces } from './signal-traces'
@@ -24,6 +26,16 @@ const notes = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A�
 const ticks = scale.map((hz) => 'M' + fixed(x(hz)) + ' 3V97').join('')
 export type PointEdit = { index: number; hz: number; gain: number; q?: number }
 type Drag = { id: number; index: number; u: number; v: number; point: TonePoint; absolute: boolean }
+type Dial = readonly [string, number, number, number, ...unknown[]]
+type PointDials = { hz: Dial; gain: Dial; q: Dial }
+const stripDials = channelBands.map(({ name }) => ({
+  hz: toneFields[`${name}Hz`], gain: toneFields[name], q: toneFields.MidQ,
+}))
+
+// Leave the untouched axis alone, including exact values between steps.
+function moved(from: number, to: number, [, min, max, step]: Dial) {
+  return from === to ? from : snap(to, min, max, step)
+}
 
 /** One editing surface for channels, output and input. The live display
  * updates an independent HiDPI canvas without rerendering the sliders or the curve. */
@@ -33,6 +45,8 @@ class EqPlot extends LitElement {
     lane: { attribute: false },
     editPoints: { attribute: false },
     points: { attribute: false },
+    dials: { attribute: false },
+    responseAt: { attribute: false },
     curve: { attribute: false },
     frequencies: { attribute: false },
     other: { attribute: false },
@@ -54,6 +68,8 @@ class EqPlot extends LitElement {
   declare lane?: number
   declare editPoints?: () => readonly TonePoint[]
   declare points: readonly TonePoint[]
+  declare dials?: readonly PointDials[]
+  declare responseAt?: (hz: number) => number
   declare curve?: readonly number[]
   declare frequencies?: readonly number[]
   declare other?: readonly number[]
@@ -72,6 +88,7 @@ class EqPlot extends LitElement {
   private readonly gestures = new SceneGesture(this)
   private readonly nudging = new Set<string>()
   private pointer: Drag | undefined
+  private cursor: number | undefined
   private timer: number | undefined
   private visible = false
   private unwatch: (() => void) | undefined
@@ -94,6 +111,7 @@ class EqPlot extends LitElement {
     this.unwatch = undefined
     document.removeEventListener('visibilitychange', this.follow)
     this.pointer = undefined
+    this.cursor = undefined
     this.nudging.clear()
     this.visible = false
     this.follow()
@@ -102,7 +120,7 @@ class EqPlot extends LitElement {
     super.disconnectedCallback()
   }
   protected override willUpdate(changes: PropertyValues<this>) {
-    if (changes.has('lane') || changes.has('scene') || changes.has('bus')) {
+    if (changes.has('lane') || changes.has('scene') || changes.has('bus') || changes.has('dials')) {
       this.gestures.retire()
       this.nudging.clear()
       this.pointer = undefined
@@ -110,6 +128,7 @@ class EqPlot extends LitElement {
   }
   protected override updated(changes: PropertyValues<this>) {
     if (changes.has('scope') || changes.has('bus') || changes.has('pre') || changes.has('scene')) this.stop()
+    if (changes.has('responseAt') && this.cursor !== undefined) this.inspect(this.cursor)
     this.follow()
   }
   private clear() {
@@ -154,44 +173,37 @@ class EqPlot extends LitElement {
     } else this.clear()
     this.timer = window.setTimeout(this.draw, this.reduced.matches ? 180 : this.studio ? 32 : 80)
   }
-  private updatePoint(index: number, hz: number, gain: number, q?: number) {
+  private updatePoint(index: number, point: TonePoint, hz: number, gain: number, q?: number) {
+    const dial = (this.dials ?? stripDials)[index]
+    if (!dial) return
     const detail: PointEdit = {
       index,
-      hz: limit(Math.round(hz), 20, 20000),
-      gain: limit(Math.round(gain * 10) / 10, -18, 18),
+      hz: moved(point.hz, hz, dial.hz),
+      gain: moved(point.gain, gain, dial.gain),
     }
-    if (q !== undefined)
-      detail.q = limit(Math.round(q * 20) / 20, this.studio ? 0.15 : 0.2, this.studio ? 16 : 12)
+    if (q !== undefined) detail.q = moved(point.q, q, dial.q)
     emit(this, 'edit-point', detail)
   }
   // Read the actual curve at the cursor, independently of the gain of
   // the nearest handle. A shelf, width or a dry blend can change this value.
   private inspect(u: number) {
-    if (!this.curve || !this.frequencies) return
+    if (!this.responseAt) return
     const node = this.renderRoot.querySelector<HTMLElement>('.probe')
     if (!node?.firstElementChild) return
-    const hz = 20 * 1000 ** ((limit(u, 4, 96) - 4) / 92)
-    // Each doubling adds an octave. 12 log₂(hz/440) counts semitones from A4, MIDI
-    // note 69. The pitch label rounds in semitones while the curve lookup compares
-    // distances in Hz.
+    this.cursor = u
+    const hz = Math.round(20 * 1000 ** ((limit(u, 4, 96) - 4) / 92))
+    // Each doubling adds an octave. 12 log₂(hz/440) counts semitones from A4, MIDI note 69.
     const midi = Math.round(69 + 12 * Math.log2(hz / 440))
     const pitch = notes[midi % 12]! + (Math.floor(midi / 12) - 1)
-    let start = 0,
-      end = this.frequencies.length - 1
-    while (start < end) {
-      const mid = (start + end) >> 1
-      if (this.frequencies[mid]! < hz) start = mid + 1
-      else end = mid
-    }
-    const n = start && hz - this.frequencies[start - 1]! < this.frequencies[start]! - hz ? start - 1 : start
-    const db = this.curve[n]!
-    const gain = db < -90 ? '−∞' : (db >= 0.05 ? '+' : '') + db.toFixed(1)
-    node.firstElementChild.textContent = `${Math.round(hz)} Hz · ${pitch} · ${gain} dB`
+    const db = this.responseAt(hz)
+    const gain = db <= -120 ? '−∞' : (db >= 0.05 ? '+' : '') + db.toFixed(1)
+    node.firstElementChild.textContent = `${hz} Hz · ${pitch} · ${gain} dB`
     node.style.setProperty('--where', `${limit(u, 4, 96)}%`)
     node.classList.toggle('near', u > 50)
     node.hidden = false
   }
   private uninspect() {
+    this.cursor = undefined
     const node = this.renderRoot.querySelector<HTMLElement>('.probe')
     if (node) node.hidden = true
   }
@@ -232,7 +244,7 @@ class EqPlot extends LitElement {
     const dx = (u - drag.u) * fine
     const dy = ((drag.v - v) * fine) / 2.4
     if (event.altKey && hasQ(point.type)) {
-      this.updatePoint(index, point.hz, point.gain, point.q * 2 ** (dy / 4.5))
+      this.updatePoint(index, point, point.hz, point.gain, point.q * 2 ** (dy / 4.5))
       return
     }
     // The 4% margins leave 92% for the three decades. Subtracting two log
@@ -240,8 +252,8 @@ class EqPlot extends LitElement {
     // frequency by 1000^(dx/92).
     const hz = absolute ? 20 * 1000 ** ((u - 4) / 92) : point.hz * 1000 ** (dx / 92)
     const height = absolute ? (50 - v) / 2.4 : position(point) + dy
-    if (hasGain(point.type)) this.updatePoint(index, hz, height)
-    else this.updatePoint(index, hz, point.gain, 2 ** (height / 4.5))
+    if (hasGain(point.type)) this.updatePoint(index, point, hz, height)
+    else this.updatePoint(index, point, hz, point.gain, dy || absolute ? 2 ** (height / 4.5) : point.q)
   }
   private end(event: PointerEvent) {
     if (this.pointer?.id !== event.pointerId) return
@@ -249,7 +261,6 @@ class EqPlot extends LitElement {
     this.uninspect()
   }
   private nudge(event: KeyboardEvent, index: number) {
-    const step = event.shiftKey ? 0.1 : 1
     const dx = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0
     const dy = event.key === 'ArrowUp' ? 1 : event.key === 'ArrowDown' ? -1 : 0
     if (!dx && !dy && event.key !== 'Home') return
@@ -257,12 +268,17 @@ class EqPlot extends LitElement {
     event.preventDefault()
     if (this.pointer || (event.repeat && !this.nudging.has(event.key))) return
     this.nudging.add(event.key)
-    const point = (this.editPoints?.() ?? this.points)[index]!
-    const hz = event.shiftKey ? point.hz + dx : point.hz * 2 ** (dx / 12)
+    const point = (this.editPoints?.() ?? this.points)[index]
+    const dial = (this.dials ?? stripDials)[index]
+    if (!point || !dial) return
+    const hz = event.shiftKey ? point.hz + dx * dial.hz[3] : point.hz * 2 ** (dx / 12)
     if (hasQ(point.type) && (event.altKey || !hasGain(point.type))) {
-      const q = event.key === 'Home' ? 1 : point.q + dy * (event.shiftKey ? 0.05 : 0.25)
-      this.updatePoint(index, hz, point.gain, q)
-    } else this.updatePoint(index, hz, event.key === 'Home' ? 0 : point.gain + dy * step)
+      const q = event.key === 'Home' ? 1 : point.q + dy * dial.q[3] * (event.shiftKey ? 1 : 5)
+      this.updatePoint(index, point, hz, point.gain, q)
+    } else {
+      const gain = event.key === 'Home' ? 0 : point.gain + dy * dial.gain[3] * (event.shiftKey ? 1 : 10)
+      this.updatePoint(index, point, hz, gain)
+    }
   }
   protected override render() {
     const hz = this.frequencies ?? plotFrequencies
