@@ -190,8 +190,8 @@ test('a direct strip reaches Master unchanged with no extra filter or repeats', 
     const { createStudio, defaults } = await import(URL.createObjectURL(new Blob([source], { type: 'text/javascript' })))
     const rows = []
     for (const rate of [32000, 44100, 48000, 96000]) {
-      // Compare the same click at an empty source and at Master. Both go
-      // through the real output guard and gain ramp. Leave time for tails.
+      // Compare the strip input against its direct feed to the dry sum.
+      // Both paths go through the real output guard and gain ramp.
       const ctx = new OfflineAudioContext(4, Math.round(1.6 * rate), rate)
       const capture = ctx.createChannelMerger(4)
       capture.connect(ctx.destination)
@@ -200,13 +200,18 @@ test('a direct strip reaches Master unchanged with no extra filter or repeats', 
         audioMixBellsTapeA: -60, audioMixBellsTapeB: -60, effectChains: { Bells: [], Master: [] },
         audioDrive: 98, audioCutoff: 250, audioEcho: 90, audioOrbit: 75,
       }
-      const decks = ['Bells', 'Master'].map((track, i) => {
+      const decks = ['input', 'dry'].map((track, i) => {
         const pair = ctx.createChannelSplitter(2)
         pair.connect(capture, 0, 2 * i)
         pair.connect(capture, 1, 2 * i + 1)
         const deck = createStudio(ctx, pair)
         deck.update(0, 9, settings, 0)
-        if (!deck.ping({ mode: 'mix', track })) throw Error('Missing click on ' + track)
+        if ('ping' in deck) throw Error('Unexpected effect generator on deck')
+        const impulse = ctx.createBufferSource()
+        impulse.buffer = ctx.createBuffer(2, 128, rate)
+        for (const ear of [0, 1]) impulse.buffer.getChannelData(ear)[64] = .125
+        impulse.connect(track === 'input' ? deck.inputs.Bells : deck.scopeTap('Bells'))
+        impulse.start(.02)
         return deck
       })
       await Promise.all(decks.map(deck => deck.ready))

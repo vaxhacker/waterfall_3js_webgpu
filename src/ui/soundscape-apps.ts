@@ -40,7 +40,7 @@ export const soundscapeApps = [
     group: 'Sound',
     element: 'aviary-studio',
     bus: 'Birds',
-    keys: aviaryKeys,
+    keys: [...aviaryKeys, 'audioMacawStrike'],
     needs: [],
   }),
   defineApp({

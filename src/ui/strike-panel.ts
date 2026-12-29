@@ -1,9 +1,9 @@
 import { html, nothing } from 'lit'
 import { strikeHigh, strikes } from '@waterfallsim/studio/scene/strike-design'
 import { InstrumentPanel } from '@waterfallsim/studio/ui/instrument-panel'
+import type { StrikeKey as Gate } from '@waterfallsim/studio/scene/strike-input'
 import styles from './styles/strike-panel.css'
 
-type Gate = 'audioDidgeridooStrike' | 'audioSankyokuStrike' | 'audioSteelStrike' | 'audioPanFordStrike'
 type Pitch = 'audioSteelNote' | 'audioSankyokuString'
 
 export abstract class StrikePanel extends InstrumentPanel {

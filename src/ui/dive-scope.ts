@@ -1,6 +1,5 @@
 import type { CameraRig } from '@waterfallsim/studio/scene/camera'
 import { diveCurve, diveRise } from '@waterfallsim/studio/scene/dive'
-import { diveAudio } from '@waterfallsim/studio/scene/dive-audio'
 import type { Settings } from '@waterfallsim/studio/scene/settings'
 import { clamp, MotionPad, tenth } from '@waterfallsim/studio/ui/motion-pad'
 
@@ -70,8 +69,8 @@ class DiveScope extends MotionPad {
     const submerged = d && d.depth > 0
     const medium = submerged ? small ? 'WATER' : 'SUBMERGED' : 'AIR'
     const status = d?.limited ? 'BED LIMIT' : finishing ? 'FINISHING' : medium
-    const mix = d ? Math.round(100 * (diveAudio(s, d)?.mix ?? 0)) : 0
-    const measure = submerged ? `MUFFLE ${mix}%` : `LENS ${Math.round((d?.wet ?? 0) * 100)}%`
+    const mix = Math.round((d?.immersion ?? 0) * 100)
+    const measure = submerged ? `DEPTH ${mix}%` : `LENS ${Math.round((d?.wet ?? 0) * 100)}%`
     this.readout(d ? `${metres(-d.depth)} · ${status} · ${measure}` : `${s.diveEnabled ? 'PLAN' : 'OFF'} · ${metres(low)}`)
 
     const top = 34, bottom = h - 46, left = small ? 36 : 48, right = w - 24

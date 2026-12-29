@@ -104,7 +104,6 @@ const {
   joinLoop,
   lanes,
   laneSettings,
-  macawPosition,
   mixerBuses,
   mixerDefaults,
   mixerKeys,
@@ -416,17 +415,6 @@ test('EQ buses tune independently with a flat bypass and correctly centred param
     assert.ok(Math.abs(narrow[3] - 9) < 1e-6)
     assert.ok(narrow[4] < eqCurve(bus, bell, frequencies)[4])
   }
-})
-
-test('the macaw voice follows the same crossing and stereo direction as the flock', () => {
-  const scene = { birds: 4, spacing: 1, flight: 1, flockWidth: 1 }
-  const start = macawPosition(scene, 0, 0)
-  const end = macawPosition(scene, 0, 1)
-  assert.ok(start.pan < 0 && end.pan > 0)
-  assert.ok(Math.abs(start.x + 1.8) < 1e-8)
-  assert.ok(Math.abs(end.x - start.x - 4) < 1e-8)
-  assert.ok(macawPosition(scene, 1, 1).x < end.x)
-  assert.equal(audioDefaults.audioMacaw, 0)
 })
 
 test('stereo reverb combines tempo and free delay within the delay lines and keeps feedback stable', () => {
@@ -1135,9 +1123,7 @@ async function testMixer(page, context, preflight = false) {
     assert.deepEqual(await Promise.all(fire.map(read)), [0, 0, 0])
     await visit('Birds', 'Source')
     assert.equal(await read('birds'), 0)
-    await click('Add three calling macaws to scene')
-    assert.equal(await read('birds'), 3)
-    assert.ok((await read('audioMacaw')) > 0)
+    assert.equal(await read('audioMacawStrike'), 0)
     await visit('Rings', 'Source')
     await apply('Beat', 'Star map')
     assert.equal(await read('audioRing2Rotation'), 9)
@@ -1929,10 +1915,13 @@ if (process.env.CASCADE_AUDIO_BROWSER) {
               ...audioPresets.Falls,
               [key]: 80,
               audioDrift: 12,
-              birds: 2,
+              audioLevel: 50,
+              audioMacawStrike: 0,
+              routes: { audioMacawStrike: 16 },
               audioMacawChance: 100,
             }
             layer.update(settings)
+            if (key === 'audioMacaw') layer.update({ ...settings, audioMacawStrike: 100 })
             layer.schedule(settings, 0.2, 0.34)
             if (key === 'audioPulse') layer.pulse(settings, 0, 0.2)
             const buffer = await render.startRendering()

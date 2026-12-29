@@ -42,6 +42,8 @@ const { outputFiles } = await build({
    import {mixerPath,mixerAddress} from './src/ui/mixer-address'
    import {availableEffects} from './src/sim/effect-chains'
    import {createInsert} from './src/sim/insert'
+   import {deviceControls} from './src/sim/processor-routing'
+   import {vintageUnits,starting} from './src/sim/vintage-design'
    import {channelIds,deviceKeys} from './src/sim/insert-design'
    import {instrumentIds,instruments} from './src/ui/instrument-catalog'
    import './src/ui/color-console'
@@ -101,7 +103,7 @@ const { outputFiles } = await build({
    import {PictureCache,ScenePictures} from './src/ui/scene-pictures'
    import {Simulation} from './src/sim/dynamics'
    import {moteLayers} from './src/sim/mote-layers'
-   window.model={entries:encyclopediaEntries,moteLayers,Simulation,createInsert,legacyControlKey,channelIds,revealSetting,ringJump,preset,audioNodes,createStudio,createChant,createSequencer,synthPresets,controls,colorTargets,mixerPath,mixerAddress,availableEffects,deviceKeys,instrumentIds,instruments,createVoiceRack,createSteelPan,createDidgeridoo,createSpirit,createTekher,createRainmaker,areaResponse,createMixer,mixerBuses,tapeRack,createEqualizer,Sidechain,palette,createHintReview,controlHint,applyPatch,updateWindowStyle,colorLocation,effects,effectKeys,bands,zones,stops,gradeKeys,equations,topics,editMapping,liveSettings,modulate,presets,defaults,category,PictureCache,ScenePictures}
+   window.model={entries:encyclopediaEntries,moteLayers,Simulation,createInsert,deviceControls,vintageUnits,starting,legacyControlKey,channelIds,revealSetting,ringJump,preset,audioNodes,createStudio,createChant,createSequencer,synthPresets,controls,colorTargets,mixerPath,mixerAddress,availableEffects,deviceKeys,instrumentIds,instruments,createVoiceRack,createSteelPan,createDidgeridoo,createSpirit,createTekher,createRainmaker,areaResponse,createMixer,mixerBuses,tapeRack,createEqualizer,Sidechain,palette,createHintReview,controlHint,applyPatch,updateWindowStyle,colorLocation,effects,effectKeys,bands,zones,stops,gradeKeys,equations,topics,editMapping,liveSettings,modulate,presets,defaults,category,PictureCache,ScenePictures}
    import {CameraRig} from './src/sim/camera'
    import {diveAudio,blendDive} from './src/sim/dive-audio'
    import {DyeFlow} from './src/sim/dye-flow'
@@ -457,6 +459,7 @@ const instruments = bench(async (page) => {
   await (await import('./landscape-effects.mjs')).checkLandscapeEffects(page)
   await (await import('./studio-options.mjs')).checkStudioOptions(page)
   await (await import('./valve-panels.mjs')).checkValvePanels(page)
+  await (await import('./passive-inserts.mjs')).checkPassiveInserts(page)
   await (await import('./multitap-render.mjs')).checkMultitapRender(page)
   await (await import('./multitap-device.mjs')).checkMultitapDevice(page, outputFiles[0].text)
   await (await import('./carrier-device.mjs')).checkCarrier(page)

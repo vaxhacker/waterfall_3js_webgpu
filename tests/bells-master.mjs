@@ -29,8 +29,11 @@ async function render({ key, path, master, patch }) {
       ...patch,
     }, 65)
     async function tick(i) {
-      const strike = key === 'audioHammer' && i === 1 ? { at: 1, pan: 0, size: 1 } : undefined
-      mixer.update(13.6, 10, settings, i / 10, undefined, undefined, strike)
+      const scene = key === 'audioHammer' ? {
+        ...settings, routes: { audioHammerStrike: 16 }, chainLanes: { audioHammerStrike: 49 },
+        audioHammerStrike: i === 1 ? 100 : 0,
+      } : settings
+      mixer.updateScene(scene, i / 10)
       mixer.schedule(i / 10)
       await mixer.ready
     }

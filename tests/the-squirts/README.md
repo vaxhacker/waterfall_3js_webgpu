@@ -6,9 +6,9 @@ For a quick check, run `node --test tests/hardware.test.mjs`. The test compares 
 
 ## Run the release check
 
-Every production build measures the 42 factory patches before writing `dist/version.json`. Recording a release with `WATERFALL_RECORD_PACKAGE=1 npm run build` also runs the hardware switching tests, the full deep plan, pair validation, the offline map and blind listening exports before issuing a package receipt. A failure exits nonzero. Development servers and browser test builds skip this step.
+Every production build checks the 42 factory patches, a short speaker tape and silent effects before writing `dist/version.json`. Recording a release with `WATERFALL_RECORD_PACKAGE=1 npm run build` also runs the hardware switching tests, the full deep plan, pair validation, the offline map and blind listening exports before issuing a package receipt. A failure exits nonzero. Development servers and browser test builds skip this step.
 
-Run the same lab independently with the commands below. The first command takes a few minutes. The second measures just the individual patches.
+Run the same lab independently with the commands below. The first command takes a few minutes. The second runs the build checks at 48 kHz.
 
 ```sh
 npm run audio:release
@@ -18,6 +18,14 @@ npm run audio:release -- --fingerprint
 Keep the printed directory with the build log. The default path is `.cache/TheSquirts/<version>/<build or standalone>/<attempt>`. Point `WATERFALL_SQUIRT_ARCHIVE` at durable storage outside the checkout for disposable build hosts. Each attempt gets a fresh directory. The recorded build captures the release stamp and Git revision in `run.json`. Only `passed.json` indicates a complete run. Inspect `failed.json` and the saved measurements after a failure. An interrupted run can have neither marker. Keep the raw JSONL for further analysis. The WAVs and reports stay out of `dist`.
 
 The full run writes `ordinary-peaks.json` for stages above 0 dBFS outside the deliberate overload probe. Each entry includes the trial to replay, stage, sample peak and number of frames over full scale. These readings are taken before output protection. The Spectra browser check also replays both A80s, both Z-Planes and a deliberately hot tape chain through the fixed guard, with the master limiter bypassed and enabled. It measures the protected sample and true peaks separately.
+
+### Wheel, effects and scene inputs
+
+`jog.json` records the seed, frame counts, reverse motion and peak for each sample rate. The full pass runs 1,024 gestures per rate from 8 to 192 kHz. It compares each output sample with a second head running the same commands on swapped channels and split blocks. Separate history probes reconstruct the original samples after wrap, repeated steps, mute and return to live. At 44.1, 48 and 96 kHz they fill the real two-minute tape.
+
+`passive.json` records idle peaks while controls move on each of the 42 models. The full pass uses sweeps and jumps at four rates. It also loads the shipped BLKH0LE worklet, tries the retired note automation on every preset with no input, and requires a response to an external impulse. The browser suite separately checks every mixer insert with a silent interval followed by a pulse, plus Echo with closed sends.
+
+The full check runs the device and scene tests before the long rack run. These cover disconnected triggers, reconnects, live mixer settings reads and the original speaker controls. The browser checks for touch, volume, broadcasting and the mixer remain separate.
 
 ### Inspect a change
 

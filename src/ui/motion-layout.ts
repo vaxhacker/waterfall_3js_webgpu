@@ -7,7 +7,7 @@ import type { Settings } from '@waterfallsim/studio/scene/settings'
 export const chromaKeys = (Object.keys(dyeDefaults) as (keyof typeof dyeDefaults)[]).filter(key => key !== 'dyeMask')
 export const gripKeys = [
   'path', 'drift', 'panArc', 'tiltArc', 'push', 'crane', 'smoothing', 'zoomRise',
-  ...diveKeys,
+  ...diveKeys.filter(key => key !== 'diveMuffle' && key !== 'diveCutoff'),
   ...framingKeys, 'roll', 'bars', 'inverted', 'intro', 'settle', 'breath', 'breathPeriod',
   'rollArc', 'bankGuard', 'bankSpace', 'bankLookahead', ...keysOf(shake),
 ] as const satisfies readonly (keyof Settings)[]

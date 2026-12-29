@@ -9,7 +9,7 @@ import { controls, defaults, type Settings } from '@waterfallsim/studio/scene/se
 import { advice } from '@waterfallsim/studio/ui/advice'
 import { forge, glass, hallmark, paints, rose } from '@waterfallsim/studio/ui/belfry'
 import { GestureAxis } from '@waterfallsim/studio/ui/gesture-axis'
-import { InstrumentPanel } from '@waterfallsim/studio/ui/instrument-panel'
+import { StrikePanel } from '@waterfallsim/studio/ui/strike-panel'
 import '@waterfallsim/studio/ui/stereo-meter'
 import styles from './styles/bells-studio.css'
 
@@ -21,7 +21,7 @@ const plates = {
 type Key = keyof typeof plates
 const dryTip = 'Bells left and right peaks after inserts, pan and Dry gain. Excludes sends and Master processing.'
 const clockTip = 'Glass rings every 13 sixteenth notes, with occasional extra strikes. These diamonds follow the clock, including rests.'
-const hammerTip = 'The hammer needs Water forge, Tide wheel and nonzero Wheel speed in this scene. Its level changes the next blow.'
+const hammerTip = 'Set the volume for the next mapped strike. Choose a trigger in Sens0R or connect an LFO.'
 const spreadTip = 'Move away from the centre to widen both sounds on the next strike. Left and right glints follow the measured dry peaks.'
 const steps = Array.from({ length: 13 }, () => html`<i></i>`)
 
@@ -34,16 +34,13 @@ type Drag = {
   offset: number
 }
 
-function forgeNeeds(s: Settings) {
-  if (!s.oreForge) return 'Needs Water forge'
-  if (!s.tideWheel) return 'Needs Tide wheel'
-  if (!s.tideDrive) return 'Wheel speed at zero'
-  return ''
+function hammerNeeds(s: Settings) {
+  return s.routes?.audioHammerStrike ? '' : 'Map Strike'
 }
 
 /** Three native ranges share their artwork, exact values and routes.
  * Only the hands and the clock read the deck. No note playback or timers. */
-export class BellsStudio extends InstrumentPanel {
+export class BellsStudio extends StrikePanel {
   static override properties = { base: { attribute: false }, meterLevels: { attribute: false } }
   static override styles = [...super.styles, styles]
   declare base?: Settings
@@ -57,7 +54,7 @@ export class BellsStudio extends InstrumentPanel {
   private get authored() { return this.base ?? this.settings }
   private get block() {
     const s = this.settings
-    const source = s.audioBells ? '' : s.audioHammer ? forgeNeeds(s) : 'Raise Glass bells'
+    const source = s.audioBells ? '' : s.audioHammer ? hammerNeeds(s) : 'Raise Glass bells'
     return channelStatus(s, this.running, 'Bells', source, 'Bells strip', this.outputs)
   }
 
@@ -204,7 +201,7 @@ export class BellsStudio extends InstrumentPanel {
   protected override render() {
     const s = this.settings
     const block = this.block
-    const needs = forgeNeeds(s)
+    const needs = hammerNeeds(s)
     return html`<div class="case">
       ${paints}
       <header>
@@ -216,8 +213,9 @@ export class BellsStudio extends InstrumentPanel {
       <div class="bank">
         ${this.plate('audioBells', 'Every 13 steps + extras')}
         ${this.plate('audioBellWidth', 'Drag apart · next hit')}
-        ${this.plate('audioHammer', needs || 'On each forge blow', !!needs)}
+        ${this.plate('audioHammer', needs || 'Strike mapped', !!needs)}
       </div>
+      ${this.strike('audioHammerStrike')}
       <footer>
         <div class="clock" data-tip=${clockTip}>
           <span>Glass cycle</span><span class="beats" aria-hidden="true">${steps}</span>

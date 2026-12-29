@@ -260,7 +260,9 @@ summary{cursor:pointer;font-size:13px;color:var(--cap);font-weight:600}
 :host([inline]) .scope svg polyline { stroke: #ffd683; filter: drop-shadow(0 1px 3px #06080a); }
 :host([inline]) .scope svg .zero { stroke: #719796; }
 :host([inline]) .scope text { fill: #d6fff1; }
-:host([inline]) section { gap: 10px 6px; margin-bottom: 10px; }
+/* A narrow rack can sit inside a desktop viewport. Use the panel's
+   wrapping controls here and keep the twelve-column grid in the dialog. */
+:host([inline]) section { display: flex; gap: 10px 6px; margin-bottom: 10px; }
 :host([inline]) fieldset {
   flex: var(--dials,5) 1 calc(var(--dials,5) * 81px + 11px);
   gap: 10px 3px;

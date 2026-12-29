@@ -187,7 +187,7 @@ export class VintagePanel extends LitElement {
     this.slots.set(prev.id, prev)
     const next = this.slots.get(id) ?? initial(vintageUnits.find((u) => u.id === id)!)
     this.write({ ...next, on: this.fitted?.on ?? true })
-    this.dialog.scrollTop = 0
+    if (!this.inline) this.dialog.scrollTop = 0
   }
   private startHandle(e: PointerEvent, h: Handle, v: Vintage) {
     if (e.button || !e.isPrimary) return
