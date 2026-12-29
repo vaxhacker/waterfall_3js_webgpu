@@ -62,6 +62,7 @@
     "./math/zeros": "./math/zeros.ts",
     "./mixer": "./mixer.ts",
     "./morph": "./morph.ts",
+    "./navigation": "./navigation.ts",
     "./paths": "./paths.ts",
     "./plots": "./plots.ts",
     "./preview": "./preview.ts",
@@ -83,7 +84,8 @@
     "./surface/paint": "./surface/paint.ts",
     "./surface/relief": "./surface/relief.ts",
     "./surface/wall": "./surface/wall.ts",
-    "./survey": "./survey.ts"
+    "./survey": "./survey.ts",
+    "./workspace": "./workspace.ts"
   },
   "peerDependenciesMeta": {
     "@waterfallsim/studio": {

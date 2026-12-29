@@ -1019,15 +1019,18 @@ export class ShapeEngine {
     );
   }
 
-  /** Set an absolute view from the camera app without arming the wallpaper. */
+  private panX = 0
+  private panY = 0
   refresh() { if (this.ok) this.invalidate() }
 
-  setView(azimuth: number, elevation: number, zoom: number) {
+  setView(azimuth: number, elevation: number, zoom: number, panX = 0, panY = 0) {
     if (!this.ok) return
     this.camAnim = null
     this.camera.position.copy(this.viewDir(azimuth, elevation).multiplyScalar(20))
     this.camera.zoom = zoom
-    this.camera.updateProjectionMatrix()
+    this.panX = panX
+    this.panY = panY
+    this.updateFrustum()
     this.controls.update()
     this.invalidate()
   }
@@ -1085,7 +1088,7 @@ export class ShapeEngine {
     cam.top = this.halfH; cam.bottom = -this.halfH;
     // Draw the shape centred in the part of the axes left of the colour bar.
     const shift = Math.round(COLOURBAR_W / 2);
-    if (this.vw > COLOURBAR_W * 2) cam.setViewOffset(this.vw, this.vh, shift, 0, this.vw, this.vh);
+    if (this.vw > COLOURBAR_W * 2) cam.setViewOffset(this.vw, this.vh, shift - this.vw * this.panX / 100, -this.vh * this.panY / 100, this.vw, this.vh);
     else cam.clearViewOffset();
     cam.updateProjectionMatrix();
   }

@@ -3,14 +3,14 @@ import { test } from 'node:test'
 import { build } from 'esbuild'
 
 const { outputFiles } = await build({
-  stdin: { contents: ['scene', 'math', 'morph', 'survey', 'guides', 'lessons', 'math/pull', 'math/analyse', 'calculator', 'calculus', 'research', 'encyclopedia', 'sources'].map(id =>
+  stdin: { contents: ['scene', 'math', 'navigation', 'morph', 'survey', 'guides', 'lessons', 'math/pull', 'math/analyse', 'calculator', 'calculus', 'research', 'encyclopedia', 'sources'].map(id =>
     "export * from '@waterfallsim/donut/" + id + "'").join('\n'), resolveDir: process.cwd() + '/packages/donut' },
   bundle: true, write: false, format: 'esm', platform: 'neutral', target: 'es2022',
 })
 const {
   DonutDocument, opening, recall, sample, position, readPoint, addNumber, encodeScene, decodeScene,
   SHAPE_IDS, SHAPES, PRESETS, GUIDES, lesson, pullOnLine, OPS, spreadNow,
-  startMix, mixScene, swapMix, blendRows, mixLayers, presetSlot, ruler, inspectPoint, arcReading,
+  startMix, mixScene, swapMix, blendRows, mixLayers, presetSlot, ruler, inspectPoint, arcReading, moveView, zoomView, homeView, CameraNavigation,
   pullIndex, compareSpectrum, calculate, integrate, differentiate, calculus, gridTrial, gridSurvey, catalog, searchArticles, worked, presetTerms, studies, tableCsv, references, controlArticles,
 } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 
@@ -121,7 +121,7 @@ test('derivatives and integrals agree with independent formulas and flag a cusp'
 
 test('every article catalog is searchable, including the live worked substitution on every surface', () => {
   const all = catalog()
-  for (const [section, n] of [['Shapes',11],['Presets',108],['Codes',6],['Guides',33],['Apps',39]])
+  for (const [section, n] of [['Shapes',11],['Presets',108],['Codes',6],['Guides',33],['Apps',40]])
     assert.equal(searchArticles(all, '', section).length,n,section)
   assert.ok(searchArticles(all, 'geometric sum','Research').length)
   for (const id of SHAPE_IDS) {
@@ -320,4 +320,71 @@ test('all ordered preset pairs retain the reading and visible surfaces when swap
     assert.equal(layer.opacity,reverse.opacity,label)
     new DonutDocument(field)
   }
+})
+
+test('camera rotates from its current view, pans, zooms around a cursor and preserves the A/B pair', () => {
+  const s = opening()
+  assert.deepEqual({...s,...homeView()},s)
+  assert.deepEqual(moveView(s,.5,1),{azimuth:142.5,elevation:89})
+  assert.deepEqual(moveView(s,-.1,.2,true),{panX:-10,panY:20})
+  const zoom = zoomView(s,2,.25,-.1)
+  assert.deepEqual(zoom,{zoom:2,panX:-25,panY:10})
+  const doc = new DonutDocument(mixScene(s,{...startMix(s),position:.38}))
+  const original = doc.value
+  doc.edit(zoom,'drag')
+  doc.edit(moveView(s,.125,0),'drag')
+  doc.commit()
+  const saved = decodeScene(doc.save())
+  assert.equal(saved.mix.position,.38)
+  assert.equal(saved.mix.a.deck.zoom,2)
+  assert.equal(saved.mix.b.deck.azimuth,saved.azimuth)
+  assert.equal(saved.panX,-25)
+  assert.equal(mixScene(saved,saved.mix).panY,10)
+  doc.undo()
+  assert.equal(doc.value,original)
+  const old = JSON.parse(doc.save())
+  delete old.scene.panX
+  delete old.scene.panY
+  assert.equal(decodeScene(JSON.stringify(old)).panX,0)
+})
+
+test('one camera drag or pinch is one edit and a cancelled gesture restores the previous view', () => {
+  const doc = new DonutDocument()
+  const nav = new CameraNavigation(doc,() => {})
+  const start = doc.value
+  const view = () => {
+    const captured = new Set()
+    return { isConnected:true, focus() {}, getBoundingClientRect:() => ({left:0,top:0,width:300,height:200}),
+      setPointerCapture:id => captured.add(id), hasPointerCapture:id => captured.has(id),
+      releasePointerCapture:id => captured.delete(id) }
+  }
+  const main = view(), camera = view()
+  const pointer = (pointerId,clientX,clientY,currentTarget=main) =>
+    ({pointerId,clientX,clientY,currentTarget,button:0,preventDefault() {}})
+  nav.down(pointer(1,100,100))
+  assert.equal(doc.value,start)
+  nav.move(pointer(1,120,130))
+  nav.move(pointer(1,155,145))
+  nav.up(pointer(1,155,145))
+  assert.notEqual(doc.value.azimuth,start.azimuth)
+  doc.undo()
+  assert.equal(doc.value,start)
+  nav.down(pointer(1,100,100))
+  nav.down(pointer(2,200,100))
+  nav.move(pointer(1,50,100))
+  nav.move(pointer(2,250,100))
+  assert.equal(doc.value.zoom,2)
+  assert.ok(Math.abs(doc.value.panX)<1e-9)
+  nav.up({type:'pointercancel',pointerId:2})
+  assert.equal(doc.value,start)
+  nav.down(pointer(1,160,100,camera))
+  camera.isConnected = false
+  nav.down(pointer(2,160,100))
+  nav.move(pointer(2,175,100))
+  assert.notEqual(doc.value.azimuth,start.azimuth)
+  doc.edit({zoom:3})
+  nav.move(pointer(2,210,100))
+  assert.equal(doc.value.zoom,3)
+  assert.throws(() => nav.zoom(-1),RangeError)
+  nav.dispose()
 })

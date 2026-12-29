@@ -84,7 +84,7 @@ export function settings(s: Scene, edit: Edit): Setting[] {
   for (const key of Object.keys(dials.defaults) as (keyof typeof dials.defaults)[]) {
     const d = dialOptions(dials, key, s[key], () => {})
     const owners = { arcStart: 'arc', arcSweep: 'arc', pullK: 'pull', positions: 'pull', columns: 'chart', loopT: 'measure', loopSize: 'measure',
-      azimuth: 'camera', elevation: 'camera', zoom: 'camera', tangent: 'calculus', lower: 'calculus', upper: 'calculus' }
+      azimuth: 'camera', elevation: 'camera', zoom: 'camera', panX:'camera', panY:'camera', tangent: 'calculus', lower: 'calculus', upper: 'calculus' }
     number(owners[key], key, d.label, d.value, d.min, d.max, d.step, d.unit,
       v => ({ [key]: d.step === 1 ? Math.round(v) : v }), d.tip)
   }

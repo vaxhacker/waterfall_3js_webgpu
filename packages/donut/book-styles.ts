@@ -1,14 +1,14 @@
 import { css } from 'lit'
 
 export const bookStyles = css`
-  #desktop-encyclopedia .instrument { padding: 0 }
+  .instrument[data-tool=encyclopedia] { padding: 0 }
   .book {
     --book-paper:#fffefa; --book-page:#faf9f4; --book-ink:#152f34; --book-muted:#526768;
     --book-accent:#00675f; --book-rule:#d9e1da; --book-line:#adbfba; --book-tint:#e2f1ea;
     --book-serif:Georgia,"Times New Roman",serif; --book-sans:system-ui,sans-serif;
     --aqua:#00675f; --ui-muted:#526768; --tab:13px; --bar-height:34px; --key:30px;
     display:flex; flex-direction:column; background:var(--book-paper); color:var(--book-ink);
-    height:min(670px,100dvh - 164px); min-height:200px; color-scheme:light;
+    height:min(670px,100dvh - 214px); min-height:200px; color-scheme:light;
     font:14px/1.4 var(--book-sans); letter-spacing:normal; text-align:left; text-shadow:none;
   }
   .bookbar { display:flex; justify-content:space-between; align-items:center; padding:0 12px;
@@ -55,5 +55,5 @@ export const bookStyles = css`
     .book-cover span { font-size:14px }
     .book-cover small { font-size:11px }
   }
-  @media(max-width:820px),(max-height:560px) { .book { height:calc(59dvh - 58px) } }
+  @media(max-width:820px),(max-height:560px) { .book { height:calc(59dvh - 106px) } }
 `

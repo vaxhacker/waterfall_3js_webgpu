@@ -8,7 +8,14 @@ npm run sdk:donut -- --browser
 ```
 
 Open `.cache/sdk/donut.html`. The single file works offline. Use a browser with WebGL 2 for the surface.
-The launcher opens with the Waterfall orb or Apps. Type a name and press Enter. Use the eye to hide
+Drag the big donut to turn it. Scroll or pinch to zoom. Press **Pan** and drag to move the picture,
+or use the middle mouse button or two fingers. **Home** or a double-click resets the view.
+The camera icon opens Surface at the Camera tab. Type an exact angle, zoom or offset there.
+With the picture focused, arrows and WASD turn it, Shift plus arrows pans, and + or − zooms.
+Escape cancels a drag.
+
+Open **Apps** and search by app or tool name. Press Enter to open the matching tab.
+Use the eye to hide
 and restore the windows. Escape closes the active window. Drag a title bar to move a window.
 Use Ctrl or Command with Z for undo and add Shift for redo.
 
@@ -23,7 +30,7 @@ Use Ctrl or Command with Z for undo and add Shift for redo.
 
 ## Mix two presets
 
-Press `/` to open A/B mix. Choose Saw and Square, or use A and B next to results in Presets.
+Press `/` to open A/B mix. Choose Saw wave and Square wave, or use A and B next to results in Presets.
 Drag the fader or use the arrows. Shift changes the step to 10%. Double-click for halfway.
 Wave morph interpolates complex amounts at matching frequencies. Cascade staggers the rows.
 Soft morph and incompatible scenes dissolve between the two pictures. In a dissolve,
@@ -41,26 +48,28 @@ use Arc to change the starting bearing and sweep. Inspector shows the local surf
 directions, area scale and contribution of each wave. Lengths use the base surface,
 before relief. Try Encyclopedia → Research → Compass experiment to check the geometry.
 
-## Where the original tools went
+## Find a tool
 
-| Task | Apps |
+Each of the nine apps has one window and remembers its selected tab during the session.
+The launcher searches all 38 tools. For example, searching for Compass goes straight to
+Measure → Compass. Switching tabs leaves the document and running experiments alone.
+
+| App | Tools |
 | --- | --- |
-| Drop a number, change wave size and phase, inspect factors | Numbers, Waves, Number Chart |
-| Change all waves or run Shift and Smear | Operations, Codes |
-| Choose the geometry and the pin, paint it, lift the mesh and frame it | Shape, Spread, Paint, Relief, Camera |
-| Morph or dissolve between presets | A/B mix |
-| Measure distances, arcs, angles and surface derivatives | Ruler, Arc, Compass, Protractor, Inspector |
-| Pick a point or walk a loop | Position, Measure |
-| Inspect sums, traces and turns | Complex Plane, Corkscrew, Scope, X-Y, Path Corkscrew, Path Length, Direction & Count |
-| Recover coefficients and put removed waves back | Read Back, Pull a Number |
-| Work through the equations and investigate samples | The Maths, Calculus, Calculator, Encyclopedia, Research |
-| Try the original 108 presets and 33 guides with 157 steps | Presets, Guides |
-| Edit settings, restore changes and save a document | Explorer, History, Files, Appearance |
+| Wave Lab | Numbers, Waves, Number Chart, Operations, Codes |
+| Surface | Shape, Camera, Paint, Relief, Spread |
+| Presets | Presets, A/B mix |
+| Measure | Ruler, Arc, Compass, Protractor, Path (Measure) |
+| Inspector | Inspector, Position, Plane (Complex Plane), Working (The Maths) |
+| Graphs | Scope, X-Y, Corkscrew, Path coil (Path Corkscrew), Length (Path Length), Turns (Direction & Count) |
+| Maths | Calculator, Calculus, Read Back, Pull a Number, Research |
+| Library | Encyclopedia, Guides |
+| Workspace | Explorer, Files, History, Appearance |
 
-The background is a view of the shared document. Drop numbers on the preview in Numbers, steer
-inside Camera, and pick points in Position, Spread or Measure. Each instrument has a local explanation.
-Encyclopedia includes all app descriptions, every registered setting, the mathematical catalog,
-a surface atlas, diagrams, a comparison of wave lists, a calculator and a research notebook.
+Pick points inside Position, Spread, Inspector or Path. Drop number chips on the Numbers preview.
+The large picture is the camera view. Moving it keeps the waves and probes intact.
+Each instrument has a local explanation. The encyclopedia covers every tool and registered setting,
+plus a surface atlas, diagrams, comparisons, a calculator and a research notebook.
 
 ## Build and verify
 

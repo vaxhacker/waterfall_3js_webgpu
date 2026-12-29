@@ -13,7 +13,28 @@ export const styles = css`
   nav button:not(.trigger) { min-height: 36px; padding: 0 10px; font-size: 13px }
   nav [data-active], button[data-open] b { color: var(--aqua) }
   .menu, nav [data-active] { background: #9dfff013 }
-  #stage { position: absolute; inset: 72px 0 44px min(36vw,410px); pointer-events: none; overflow: hidden }
+  #stage { position: absolute; inset: 72px 0 44px min(36vw,410px); touch-action: none; cursor: grab; overflow: hidden; user-select: none }
+  #stage > * { pointer-events: none }
+  #stage[data-pan] { cursor: move }
+  .camera-bar button:first-child { gap: 4px }
+  #stage:active, .finder.camera:active { cursor: grabbing }
+  #stage:focus-visible { outline: 2px solid var(--aqua); outline-offset: -3px }
+  .finder.camera { cursor: grab }
+  .camera-bar { position: absolute; display: flex; align-items: center; padding: 3px; gap: 1px; z-index: 1;
+    bottom: 43px; left: calc(50% + min(18vw,205px)); transform: translateX(-50%); white-space: nowrap }
+  .camera-bar.full { left: 50% }
+  .camera-bar button { font-size: 13px; min-height: 34px; min-width: 36px; padding: 0 9px; border-radius: 11px }
+  .camera-bar button[aria-pressed=true] { background: var(--aqua); color: #0a2431 }
+  .camera-bar button[aria-label^=Zoom] { font-size: 19px }
+  @media(max-width: 820px), (max-height:560px) {
+    .camera-bar { left: 50%; bottom: calc(59dvh + 2px) }
+    .camera-bar.full { bottom: 44px }
+    .camera-bar button { font-size: 12px; padding: 0 7px; min-width: 34px }
+  }
+  @media(max-width:360px) { .camera-bar button:first-child svg { display: none } }
+  @media(max-height:450px) and (min-width:560px) {
+    .camera-bar:not(.full) { left: auto; right: 4px; transform: none; bottom: 4px }
+  }
   #stage.full, footer.full { left: 0 }
   #stage canvas, #labels, #second, #second-labels { position: absolute; inset: 0; width: 100%; height: 100% }
   #second { opacity: 0; background: var(--st-bg) }
@@ -38,6 +59,8 @@ export const styles = css`
     width: min(640px,100vw - 32px); max-height: calc(100dvh - 96px); overflow: auto }
   .menu-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(250px,100%),1fr)); gap: 4px; margin-top: 8px }
   .entry { display: grid; text-align: left; justify-content: start; padding: 10px; gap: 3px; width: 100% }
+  .parent-app { color: var(--aqua); font-size: 11px; font-weight: 500; margin-left: auto }
+  #launcher .entry { justify-content: stretch }
   .entry b { display: flex; gap: 8px; align-items: center }
   .entry svg, output, strong { color: var(--aqua) }
   .instrument { display: grid; gap: 10px; min-width: 0; grid-template-columns: minmax(0,1fr); padding: 12px 15px 20px;
@@ -98,7 +121,18 @@ export const styles = css`
     .dial { grid-template-columns: 86px 1fr 61px 8px; gap: 2px }
     .chart button { font-size: 11px }
   }
-  @media(max-width: 1210px) { nav .quick { display: none } }
+  nav { max-width: calc(100vw - 32px) }
+  nav > * { flex-shrink: 0 }
+  .app-strip { min-width: 0; display: flex; gap: 1px; overflow-x: auto; flex-shrink: 1; scrollbar-width: thin }
+  .app-strip button { white-space: nowrap; flex: none }
+  .menu { color: var(--aqua); font-weight: bold }
+  studio-tabs { --tab-basis: auto; --tab-height: 36px; --ui-detail: 12px;
+    padding: 2px 9px 0; gap: 0; max-height: calc(var(--window-height, 100dvh - 112px) - 50px) }
+  studio-tabs .instrument { padding: 10px 5px 17px }
+  @media(max-width: 1220px) { nav .quick svg { display: none } }
+  @media(max-width: 1020px) { nav > b { display: none } }
+  @media(max-width: 860px) { .app-strip { scrollbar-width: none } }
+  @media(max-width: 820px) { nav { max-width: calc(100vw - 16px) } }
   @media(max-width: 820px), (max-height: 560px) {
     nav { top: 8px; left: 8px; padding: 5px; gap: 0 }
     nav b { padding-inline: 6px; font-size: 15px }

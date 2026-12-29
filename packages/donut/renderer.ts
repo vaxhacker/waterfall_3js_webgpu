@@ -5,7 +5,7 @@ import { markSet } from '@waterfallsim/donut/math/marks'
 import { readPoint, sample, type Scene } from '@waterfallsim/donut/scene'
 import { ShapeEngine, type EngineState, type TipRow3 } from '@waterfallsim/donut/surface/engine'
 
-/** View-only surface. No pointer, keyboard or wheel listeners on the wallpaper. */
+/** Renderer only. Camera gestures belong to the host’s viewfinder. */
 export class DonutRenderer {
   readonly engine: ShapeEngine
   private previous?: Scene
@@ -26,8 +26,8 @@ export class DonutRenderer {
       }
       e.setState({ ...s, ...this.field, centre: s.spread === 'stripes' ? null : s.pin, quad: s.paintAll,
         contours: s.contours ? contourQuantity(s.relief, s.paint) : null })
-      if (!p || p.shapeId !== s.shapeId || p.azimuth !== s.azimuth || p.elevation !== s.elevation || p.zoom !== s.zoom)
-        e.setView(s.azimuth, s.elevation, s.zoom)
+      if (!p || p.shapeId !== s.shapeId || p.azimuth !== s.azimuth || p.elevation !== s.elevation || p.zoom !== s.zoom || p.panX !== s.panX || p.panY !== s.panY)
+        e.setView(s.azimuth, s.elevation, s.zoom, s.panX, s.panY)
       const m = s.measure === 'off' ? null : measureWalk(shape, s.terms, s.measure, s.probe, s.probe2, s.loop, s.loopSize)
       const tip = (u: number, v: number): TipRow3[] => [
         [shape.u.plain, fmtCoord(u, shape.u.unit), 'a'], [shape.v.plain, fmtCoord(v, shape.v.unit), 'b'],

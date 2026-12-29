@@ -71,7 +71,7 @@ export function instruments(host: LitElement, focusLauncher: () => void) {
   const tools = new DonutApps(model, update)
   const desktop = new Desktop(host, focusLauncher)
   desktop.install(...tools.apps.filter(a => ['waves', 'probe', 'calculus'].includes(a.id)))
-  return { model, desktop, dispose() { tools.stop(); unsubscribe() } }
+  return { model, desktop, dispose() { tools.cameraControl.dispose(); tools.stop(); unsubscribe() } }
 }
 ```
 
@@ -82,15 +82,42 @@ accepts a host and a label layer. Call `draw(scene)` after edits and `dispose()`
 `DonutPreview` is a self-contained mini renderer with an optional point callback. Every WebGL
 surface requires WebGL 2. The document and numerical functions work without it.
 
+## Group tools in a desktop
+
+`DonutApps.apps` provides the 38 tools for custom hosts. The supplied desktop groups them in nine
+windows with Studio tabs. To build a smaller desktop use the same registry and provide a subset.
+
+```ts
+import { DonutWorkspace } from '@waterfallsim/donut/workspace'
+
+// Use these lines in place of the desktop.install line in the example above.
+const survey = new DonutWorkspace(tools.apps.filter(t => ['ruler','arc','compass'].includes(t.id)),
+  update, [{ id:'survey', title:'Measure', tools:['ruler','arc','compass'] }])
+desktop.install(...survey.apps)
+void desktop.open(survey.select('arc'))
+```
+
+Use `workspace.search(text)` for app or tool results. `workspace.select(id)` sets the tab and
+returns its window ID. The complete host exposes `await host.launch('compass')`. Toolbar, search,
+preset jumps and Explorer all use the same route. Each tool belongs to exactly one app.
+
+`CameraNavigation` handles pointer capture, touch, wheel and keyboard with one document history.
+`moveView` uses pointer displacement divided by the width and height of the view. `zoomView`
+accepts a positive factor and an optional point relative to the centre, in the same units.
+Pass its result to `doc.edit`. Pan X and Y use percentages. Older saves default to centred.
+The desktop and the Camera instrument share one controller. A camera edit pauses a running
+comparison and keeps both endpoints available. Use `dispose()` when the host disconnects.
+
 ## Public entry points
 
 | Import below `@waterfallsim/donut/` | Capability |
 | --- | --- |
 | `math`, `math/*` | Pairs, shapes, formulas, presets, spreads, chart, codes, exact fractions, transforms, path analysis and extraction. Import each named submodule explicitly. |
 | `morph`, `mixer` | Preset slots, wave interpolation, two-surface blends and a Studio A/B controller |
-| `survey`, `instruments` | Chords, surface paths, compass arcs, metric coefficients and the five measuring apps |
+| `survey`, `instruments` | Chords, surface paths, compass arcs, metric coefficients and the measuring tools |
 | `scene` | Opening state, immutable edits, recall, validation, JSON, subscriptions and grouped Core history |
 | `guides`, `lessons`, `guide-view` | Source lessons, reproducible step state and interactive lesson templates |
+| `workspace`, `navigation` | App groups, tool search, Studio tabs, camera motion, touch and keyboard controls |
 | `settings`, `apps`, `desktop`, `styles` | Per-value controls and readings, individual desktop app definitions and complete shell |
 | `renderer`, `legend`, `preview`, `surface/*` | Surface rendering, point picking, mesh samples, coloring, relief and annotations |
 | `plots`, `paths`, `extraction` | Vector sums, projection, scalar graphs and coefficient measurements |

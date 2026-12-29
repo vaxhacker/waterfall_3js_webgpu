@@ -13,6 +13,8 @@ export const dials = defineDials({
   azimuth: [-37.5, 'Orbit', -180, 180, 0.5, '°', 'Turn around the vertical axis'],
   elevation: [30, 'Tilt', -89, 89, 0.5, '°', 'Look down from above or up from below'],
   zoom: [1, 'Zoom', 0.4, 4, 0.01, '×', 'Magnify the surface'],
+  panX: [0, 'Pan X', -100, 100, 0.1, '%', 'Horizontal offset in view widths'],
+  panY: [0, 'Pan Y', -100, 100, 0.1, '%', 'Vertical offset in view heights, positive down'],
   loopSize: [0.2, 'Loop radius', 0.1, 0.6, 0.01, '', 'Radius of the small circle'],
   loopT: [0, 'Along path', 0, 1, 0.001, '', 'Trace the measured path from start to finish'],
   tangent: [0.25, 'Tangent', 0, 1, 0.001, '', 'Fraction along the selected line'],
@@ -195,7 +197,7 @@ export function encodeScene(scene: Scene) {
 export function decodeScene(json: string): Scene {
   const data = JSON.parse(json)
   valid(data?.format === 'waterfallsim.donut' && data.version === 1)
-  const scene = validate({ mix: null, showArc: false, arcStart: 0, arcSweep: 90, ...data.scene })
+  const scene = validate({ panX:0, panY:0, mix: null, showArc: false, arcStart: 0, arcSweep: 90, ...data.scene })
   const fields = Object.keys(opening())
   valid(Object.keys(scene).every(key => fields.includes(key)))
   // File-local identities never collide with rows added after reopening.
@@ -221,6 +223,17 @@ export class DonutDocument {
   private notify() { for (const listener of this.listeners) listener() }
   edit(patch: Partial<Scene>, gesture?: string) {
     if (Object.entries(patch).every(([key, value]) => this.value[key as keyof Scene] === value)) return
+    // Turning the view while comparing two scenes keeps the pair. Share
+    // the new camera axes between the two layers. Cancel still restores the original deck.
+    const mix = this.value.mix
+    if (mix && !('mix' in patch) && Object.keys(patch).every(k =>
+      ['azimuth','elevation','zoom','panX','panY'].includes(k))) {
+      const {azimuth,elevation,zoom} = {...this.value,...patch}
+      const view = {azimuth,elevation,zoom}
+      const a = {...mix.a,deck:{...mix.a.deck,...view}}
+      const b = {...mix.b,deck:{...mix.b.deck,...view}}
+      patch = { ...patch, mix:{...mix,a,b} }
+    }
     // An edit to a mixed surface takes the current reading as a new scene.
     const detach = this.value.mix && !('mix' in patch) && deckKeys.some(key => key in patch)
     this.history.edit(validate({ ...this.value, ...(detach ? { mix: null } : {}), ...patch }), gesture)

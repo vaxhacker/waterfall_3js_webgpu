@@ -1,3 +1,4 @@
+import { CameraNavigation } from '@waterfallsim/donut/navigation'
 import { PresetMixer } from '@waterfallsim/donut/mixer'
 import { SurveyTools } from '@waterfallsim/donut/instruments'
 import { preview as miniature } from '@waterfallsim/donut/preview'
@@ -50,6 +51,7 @@ function picker(label: string, values: readonly string[], index: number, change:
 export class DonutApps {
   readonly apps: DonutApp[]
   readonly mixer: PresetMixer
+  readonly cameraControl: CameraNavigation
   private search = ''
   private filter = ''
   private readonly views: Record<string, Camera> = { line: LOOKS.corner, loop: LOOKS.corner }
@@ -82,6 +84,7 @@ export class DonutApps {
 
   constructor(readonly doc: DonutDocument, private readonly update: () => void,
     private readonly reveal?: (field: Setting) => void, show?: (id: string) => void, keep?: () => void) {
+    this.cameraControl = new CameraNavigation(doc, () => this.stop())
     this.mixer = new PresetMixer(doc, update, () => this.stopRun())
     const tools = new SurveyTools(update,this.edit.bind(this))
     const radius = () => fieldView(this.fields.find(f => f.key==='loopSize')!)
@@ -89,7 +92,7 @@ export class DonutApps {
     const app = (id: string, title: string, icon: DesktopApp['icon'], hint: string, view: () => TemplateResult,
       width = 370): DonutApp => ({
       id, title, icon, hint, width,
-      view: () => html`<div class="instrument" @focusin=${() => { this.focus = id }}
+      view: () => html`<div class="instrument" data-tool=${id} @focusin=${() => { this.focus = id }}
         @pointerdown=${() => { this.focus = id }} @lostpointercapture=${finish} @keyup=${finish} @change=${finish}>
         ${view()}${this.errorHome === id && this.error ? html`<p role="alert">${this.error}</p>` : nothing}${help(title)}</div>`,
     })
@@ -119,7 +122,7 @@ export class DonutApps {
       app('spread', 'Spread', 'pin', 'Arrange waves around a pin', () => this.spread()),
       app('paint', 'Paint', 'similar', 'Colour, scales and level lines', () => this.paint()),
       app('relief', 'Relief', 'scene', 'Raise the surface by a value', () => this.relief()),
-      app('camera', 'Camera', 'camera', 'Orbit and zoom in a viewfinder', () => this.camera()),
+      app('camera', 'Camera', 'camera', 'Orbit, pan, zoom and reset the view', () => this.camera()),
       app('probe', 'Position', 'probe', 'Move the dot and choose a line', () => this.probe()),
       app('measure', 'Measure', 'meter', 'Walk a path and count turns', () => this.measure(), 404),
       app('arrows', 'Complex Plane', 'right', 'Drag the tip or follow each arrow', () => this.plane()),
@@ -355,7 +358,7 @@ export class DonutApps {
         <b>Divide by ${c.divisor}</b><small>${c.turns.map(t => t === null ? '—' : t + '°').join(' · ')}</small></button>`)}`
   }
 
-  private viewfinder(key: 'camera' | 'probe' | 'pin' | 'probe2') {
+  private viewfinder(key: 'probe' | 'pin' | 'probe2') {
     const s = this.s
     const sh = SHAPES[s.shapeId]
     const drag = (event: PointerEvent) => {
@@ -368,20 +371,14 @@ export class DonutApps {
       const box = canvas.getBoundingClientRect()
       const x = clamp((event.clientX - box.left) / box.width, 0, 1)
       const y = clamp((event.clientY - box.top) / box.height, 0, 1)
-      if (key === 'camera') {
-        this.edit({ azimuth: Math.round(x * 360 - 180), elevation: Math.round(89 - y * 178) }, key)
-      } else {
-        const at: UV = { u: sh.u.min + x * (sh.u.max - sh.u.min), v: sh.v.max - y * (sh.v.max - sh.v.min) }
-        this.edit({ [key]: at }, key)
-      }
+      const at: UV = { u: sh.u.min + x * (sh.u.max - sh.u.min), v: sh.v.max - y * (sh.v.max - sh.v.min) }
+      this.edit({ [key]: at }, key)
     }
-    const camera = key === 'camera'
-    return html`${camera ? nothing : miniature(s,'Drag a point on the surface', at => this.edit({ [key]: at },key))}
+    return html`${miniature(s,'Drag a point on the surface', at => this.edit({ [key]: at },key))}
       <canvas class="finder" data-view=${key} width="480" height="240" role="img"
-      aria-label=${camera ? 'Drag to orbit the surface' : 'Drag across the unrolled surface'}
-      @pointerdown=${drag} @pointermove=${drag} @lostpointercapture=${() => this.doc.commit()}></canvas>
-      <small>${camera ? 'Drag to orbit. Use the controls below for precision.' :
-        'Drag across ' + sh.u.plain + ' and up ' + sh.v.plain + '.'}</small>`
+        aria-label="Drag across the unrolled surface" @pointerdown=${drag} @pointermove=${drag}
+        @lostpointercapture=${() => this.doc.commit()}></canvas>
+      <small>Drag across ${sh.u.plain} and up ${sh.v.plain}.</small>`
   }
   private shape() {
     const sh = SHAPES[this.s.shapeId]
@@ -407,8 +404,14 @@ export class DonutApps {
       ${this.controls('relief')}<small>Choose a quantity and raise its height above zero to see the surface lift.</small>`
   }
   private camera() {
-    return html`${this.viewfinder('camera')}${this.controls('camera')}
-      <button @click=${() => this.edit({ azimuth: -37.5, elevation: 30, zoom: 1 })}>Reset view</button>`
+    const c = this.cameraControl
+    return html`<canvas class="finder camera" data-view="camera" width="480" height="240" tabindex="0"
+      aria-label="Drag to orbit the surface" @pointerdown=${c.down} @pointermove=${c.move}
+      @pointerup=${c.up} @pointercancel=${c.up} @lostpointercapture=${c.up}
+      @wheel=${c.wheel} @dblclick=${c.reset} @contextmenu=${(e:Event) => e.preventDefault()}
+      @keydown=${c.key} @keyup=${c.commit}></canvas>
+      <small>Drag here or on the big view. Scroll or pinch to zoom. Use two fingers or the middle button to pan.</small>
+      ${this.controls('camera')}<button @click=${c.reset}>Reset view</button>`
   }
   private probe() {
     const s = this.s
