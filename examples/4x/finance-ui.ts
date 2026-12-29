@@ -1,3 +1,4 @@
+import { commodities, type Commodity } from '@4xsimulator/sdk/society'
 import { compareTaxes } from '@4xsimulator/sdk/campaign'
 import { css, html, nothing, svg } from 'lit'
 import { indexedSelect, toggleButton } from '@waterfallsim/sdk/controls'
@@ -9,17 +10,16 @@ import {
   bondIssue,
   books,
   choices,
-  deal,
+  dealGoods,
   limits,
   market,
-  quote,
+  quoteGoods,
   setBudget,
   statement,
   statements,
   journal,
   network,
   receipts,
-  wages,
   tax,
   type Budget,
   type Statement,
@@ -28,8 +28,8 @@ import {
 export const financeStyles = css`
 .finance{font-variant-numeric:tabular-nums}
 @media(min-width:1010px){
- #desktop-treasury:not([floating]){left:16px}
- #desktop-budget:not([floating]){left:calc(100vw - var(--window-width) - 16px)}
+ #desktop-systems:not([floating]), #desktop-treasury:not([floating]){left:16px}
+ #desktop-jobs:not([floating]), #desktop-budget:not([floating]){left:calc(100vw - var(--window-width) - 16px)}
 }
 .finance .ticker{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .finance .ticker > *{min-width:0}
@@ -63,18 +63,18 @@ const ink = (n: number) => (n < 0 ? 'loss' : n > 0 ? 'gain' : '')
 const cash = (n: number) => html`<b class="amount ${ink(n)}">${signed(n)}</b>`
 type Pair = [string, number | string]
 
-function figures(...items: Pair[]) {
+export function figures(...items: Pair[]) {
   return html`<div class="figures">${items.map(
     ([label, value]) => html`<div>
     <small>${label}</small><b>${typeof value === 'number' ? fmt(value) : value}</b></div>`,
   )}</div>`
 }
 
-function track(value: number, total: number) {
+export function track(value: number, total: number) {
   return html`<span class="track" aria-hidden="true"><i style="width:${(100 * Math.abs(value)) / Math.max(1, total)}%"></i></span>`
 }
 
-function flow(rows: [string, number][]) {
+export function flow(rows: [string, number][]) {
   const max = Math.max(1, ...rows.map(([, n]) => Math.abs(n)))
   return html`<div class="flow">${rows.map(
     ([name, n]) => html`<span>${name}</span>
@@ -82,7 +82,7 @@ function flow(rows: [string, number][]) {
   )}</div>`
 }
 
-function buttons(
+export function buttons(
   d: Desk,
   label: string,
   labels: readonly string[],
@@ -99,7 +99,12 @@ function buttons(
   )}</div>`
 }
 
-function trend(months: Statement[], next: Statement, key: keyof Statement, label: string) {
+function trend<K extends keyof Statement>(
+  months: Pick<Statement, K | 'turn'>[],
+  next: Pick<Statement, K | 'turn'>,
+  key: K,
+  label: string,
+) {
   const points = [...months].reverse().concat(next)
   if (points.length === 1) return html`<small>History begins after the first month.</small>`
   const values = points.map(m => m[key])
@@ -255,14 +260,14 @@ function budgetApp(d: Desk): DesktopApp {
         <div class="card">
           <div class="ticker"><h3>Income tax</h3>${cash(n.taxes)}</div>
           ${rates(d, 'tax', 'Income tax')}
-          <p>${fmt(g.systems.reduce((s, v) => s + v.planets.reduce((a, p) => a + (p.owner === g.player ? wages(p) : 0), 0), 0))} taxable wages. Each 10 points above 10% costs one growth per world. Zero tax adds one.</p>
+          <p>${fmt(n.payroll)} taxable wages. ${['Hive', 'Machine'].includes(b.society.rules.system) ? 'Drones receive supplies directly. Tax changes have no effect.' : 'Each 10 points above 10% costs one growth per world. Zero tax adds one.'}</p>
         </div>
         <div class="card">
           <div class="ticker"><h3>Public services</h3>${cash(-n.services)}</div>
           ${rates(d, 'services', 'Public services')}
           <div class="ticker"><h3>Lab grants</h3>${cash(-n.grants)}</div>
           ${rates(d, 'grants', 'Lab grants')}
-          <p>Per colony, each 2 credits buys one growth up to available housing or one science. A negative cash or ore balance stops growth and halves science output.</p>
+          <p>Each 2 credits per colony adds one biological growth or one science. Machine assembly needs staffed foundries. A negative cash or ore balance stops growth and halves science output.</p>
           <div class="ticker"><small>${n.colonies} worlds · Monthly bill</small><b>${fmt(target)} cr</b></div>
           ${n.closing < 0 || f.ore + n.ore < 0 ? html`<b class="loss">Projected shortage. Spending continues on credit.</b>` : nothing}
         </div>
@@ -312,38 +317,51 @@ function budgetApp(d: Desk): DesktopApp {
 
 function exchangeApp(d: Desk): DesktopApp {
   let lots = 1
+  let good: Commodity = 'Ore'
   return {
     id: 'market',
-    title: 'Ore Exchange',
+    title: 'Commodity Exchange',
     icon: 'swap',
     width: 442,
-    description: 'Trade ore with outside merchants and follow the galactic price.',
+    description: 'Trade six goods with outside merchants and track prices for two years.',
     view: () => {
       const g = d.game,
         f = g.factions[g.player]!,
         b = books(f),
-        m = market(g)
-      const preview = statement(g, g.player, monthlyIncome(g), g.turn + 1, m.ask)
-      const buy = quote(g, 'Buy', lots),
-        sell = quote(g, 'Sell', lots)
+        plans = forecast(g).plans,
+        m = market(g, good, plans)
+      const k = good
+      const series =
+        k === 'Ore'
+          ? statements(b)
+          : b.society.prices
+              .flatMap(row => (row ? [{ turn: row.turn, price: row.asks[k] }] : []))
+              .sort((a, b) => b.turn - a.turn)
+      const preview = { turn: g.turn + 1, price: m.ask }
+      const buy = quoteGoods(g, k, 'Buy', lots, plans),
+        sell = quoteGoods(g, k, 'Sell', lots, plans)
+      const label = k.toLowerCase()
       return html`<section class="instrument finance" data-panel="market" style="--plate:#3b2823;--mark:#ffbf87">
-        <div class="ticker"><h3>Galactic spot market</h3><small>Credits per 10 ore</small></div>
+        <div class="ticker"><h3>Galactic spot market</h3><small>Credits per 10 ${label}</small></div>
+        ${buttons(d, 'Commodity', commodities, commodities.indexOf(good), i => {
+          good = commodities[i]!
+        })}
         ${figures(['Bid · sell', m.bid], ['Ask · buy', m.ask], ['Net lots bought', signed(m.orders)])}
         <div class="card">
-          ${trend(statements(b), preview, 'price', 'Ask price')}
+          ${trend(series, preview, 'price', 'Ask price')}
           <div class="ticker"><small>Supply index ${fmt(m.supply)}</small><small>Demand index ${fmt(m.demand)}</small></div>
           <div style="display:flex;gap:2px;height:6px" aria-hidden="true"><i style="background:#82e6cb;flex:${m.supply}"></i><i style="background:var(--mark);flex:${m.demand}"></i></div>
-          <p>Rich mines and industrial worlds raise supply. Population, development and fleets raise demand. Orders move the price until the next month.</p>
+          <p>${k === 'Ore' ? 'Mines supply ore for construction, foundries and fleets.' : 'Jobs, natural resources and household needs determine the market.'} Orders move this price until the next month.</p>
         </div>
         <div class="card">
-          <div class="ticker"><h3>${f.name}</h3><small>${limits.lots - b.volume} lots remaining</small></div>
-          ${figures(['Credits', f.credits], ['Ore', f.ore])}
+          <div class="ticker"><h3>${f.name}</h3><small>${limits.lots - buy.volume} lots remaining</small></div>
+          ${figures(['Credits', f.credits], [k, buy.stock])}
           <label>Order size
           ${indexedSelect(
             { label: 'Order size' },
             Array.from(
               { length: limits.lots },
-              (_, i) => i + 1 + (i ? ' lots' : ' lot') + ' · ' + (i + 1) * 10 + ' ore',
+              (_, i) => i + 1 + (i ? ' lots' : ' lot') + ' · ' + (i + 1) * 10 + ' ' + label,
             ),
             lots,
             i => {
@@ -356,13 +374,13 @@ function exchangeApp(d: Desk): DesktopApp {
             const q = side === 'Buy' ? buy : sell
             return html`<div class="stack">
               <button class=${side === 'Buy' ? 'primary' : ''} ?disabled=${!!q.issue}
-                @click=${() => d.edit(v => deal(v, side, lots), side + ' · ' + signed(q.credits) + ' credits')}>${side} ${10 * lots} ore</button>
+                @click=${() => d.edit(v => dealGoods(v, k, side, lots), side + ' · ' + signed(q.credits) + ' credits')}>${side} ${10 * lots} ${label}</button>
               <div class="ticker"><small>Credits</small>${cash(q.credits)}</div>
-              ${q.issue ? html`<small class="loss">${q.issue}</small>` : html`<small>Leaves ${fmt(f.credits + q.credits)} credits and ${fmt(f.ore + q.ore)} ore</small>`}
+              ${q.issue ? html`<small class="loss">${q.issue}</small>` : html`<small>Leaves ${fmt(f.credits + q.credits)} credits and ${fmt(q.stock + q.units)} ${label}</small>`}
             </div>`
           })}</div>
         </div>
-        <p>Each successive lot changes your quote by up to one credit. The displayed total includes the spread. Each empire can trade 12 lots per month.</p>
+        <p>Each successive lot changes your quote by up to one credit. The displayed total includes the spread. Each empire can trade 12 lots per commodity each month.</p>
       </section>`
     },
   }
@@ -440,7 +458,7 @@ function ledgerApp(d: Desk): DesktopApp {
       const groups = [
         'Operations',
         'Settlement|Shipyard|Infrastructure',
-        'Ore purchase|Ore sale',
+        'Ore purchase|Ore sale|Goods purchase|Goods sale',
         'Bond issue|Bond repayment',
         'Scenario',
       ]
@@ -489,7 +507,7 @@ function ledgerApp(d: Desk): DesktopApp {
             ${rows.map(
               r => html`<div class="entry">
               <div><small>${date(r.turn)}</small><b>${r.category}</b>${r.category === 'Operations' ? nothing : html`<small>${r.memo}</small>`}</div>
-              <div class="amount">${cash(r.credits)}<small>${signed(r.ore)} ore</small></div>
+              <div class="amount">${cash(r.credits)}<small>${r.category.startsWith('Goods') ? (r.credits > 0 ? 'Sold' : 'Bought') : signed(r.ore) + ' ore'}</small></div>
               <b class="amount">${fmt(r.balance)}</b>
             </div>`,
             )}
@@ -516,41 +534,48 @@ function censusApp(d: Desk): DesktopApp {
       const g = d.game,
         f = g.factions[g.player]!
       const fields = ['Population', 'Growth', 'Credits', 'Ore', 'Science']
-      const { accounts: all, factions } = forecast(g)
+      const { accounts: all, factions, plans } = forecast(g)
       const empires = g.factions.map((side, i) => {
         const y = all[i]!
         return {
           name: side.name,
           detail: side.extinct
             ? 'Dissolved'
-            : y.colonies + ' worlds · ' + fmt(side.credits) + ' cr in reserve',
+            : books(side).society.rules.system +
+              ' · ' +
+              y.colonies +
+              ' worlds · ' +
+              y.employed +
+              ' working · ' +
+              y.supplied +
+              '% supplied',
           color: side.color,
           values: [y.population, y.growth, y.credits, y.ore, y.science],
         }
       })
-      const colonies = g.systems.flatMap(s =>
-        s.planets
-          .filter(p => p.owner === g.player)
-          .map(p => {
-            const y = production(p, factions[g.player]!)
-            return {
-              name: p.name,
-              detail:
-                s.name +
-                ' · ' +
-                p.focus +
-                ' · ' +
-                p.population +
-                '/' +
-                housing(p, f) +
-                ' housed · ' +
-                tax(p, f) +
-                ' cr tax',
-              color: f.color,
-              values: [p.population, growth(p, f), y.credits + tax(p, f), y.ore, y.science],
-            }
-          }),
-      )
+      const plan = plans[g.player]!
+      const colonies = plan.colonies.map(c => {
+        const { p, work } = c
+        const y = production(p, factions[g.player]!, p.focus, plan, work)
+        return {
+          name: p.name,
+          detail:
+            g.systems[c.system]!.name +
+            ' · ' +
+            p.focus +
+            ' · ' +
+            p.population +
+            '/' +
+            housing(p, f) +
+            ' housed · ' +
+            work.employed +
+            ' employed · ' +
+            work.idle +
+            ' idle',
+          color: f.color,
+          values: [p.population, growth(p, f, c), y.credits + tax(p, f, work.payroll), y.ore, y.science],
+        }
+      })
       const rows = scope ? colonies : empires
       rows.sort((a, b) => b.values[sort]! - a.values[sort]!)
       const start = first < rows.length ? first : 0

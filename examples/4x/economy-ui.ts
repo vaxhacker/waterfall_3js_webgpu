@@ -1,3 +1,4 @@
+import { deposits, society, supplyPlans } from '@4xsimulator/sdk/society'
 import { books, setReserves, tax } from '@4xsimulator/sdk/finance'
 import { html, nothing } from 'lit'
 import { indexedSelect, toggleButton } from '@waterfallsim/sdk/controls'
@@ -44,19 +45,22 @@ function development(d: Desk, p: Planet) {
   const issue = upgradeIssue(g, system, planet)
   const cost = upgradeCost(p)
   const capacity = housing(p, f)
+  const plan = supplyPlans(g)[p.owner]!
+  const colony = plan.colonies.find(c => c.p === p)
   const columns =
     'display:grid;grid-template-columns:1.45fr 1fr .7fr 1fr;align-items:center;text-align:right;gap:3px;padding:5px 8px'
   return html`<div class="card">
     <div class="row">
       <strong>Population ${p.population} / ${capacity}</strong>
-      <small>${signed(growth(p, f))} per month</small>
+      <small>${signed(growth(p, f, colony))} per month</small>
     </div>
     <progress aria-label="Housing occupied" value=${p.population} max=${capacity}
       style="width:100%;accent-color:var(--mark)"></progress>
+    ${colony ? html`<small>${colony.work.employed} working · ${colony.work.idle} idle · ${signed(colony.migration)} migration · ${plan.report.supplied}% supplied</small>` : nothing}
     <h3>Monthly production</h3>
     <small style=${columns}><span style="text-align:left">Focus</span><span>Credits</span><span>Ore</span><span>Science</span></small>
     ${economies.map(focus => {
-      const y = production(p, f, focus)
+      const y = production(p, f, focus, plan)
       return html`<button style=${columns} aria-pressed=${focus === p.focus}
         aria-label=${`${focus} · ${y.credits} credits, ${y.ore} ore, ${y.science} science`}
         @click=${() => {
@@ -122,6 +126,9 @@ function colonies(d: Desk) {
     <div>
       <h2>${p.name}</h2>
       <p>${p.climate} · Size ${p.size} · Ore richness ${p.richness} / 5</p>
+      <small>${Object.entries(deposits(p))
+        .map(([key, n]) => key + ' ' + n)
+        .join(' · ')}</small>
     </div>
     ${p.owner >= 0 ? development(d, p) : frontier(d, p)}
   </section>`
@@ -270,7 +277,8 @@ function ledger(d: Desk): DesktopApp {
             d.refresh()
           },
         )}</label>
-        <div class="grid">${resource('Credits', f.credits, y.credits, y.upkeepCredits + y.services + y.grants + y.running + y.interest)}${resource('Ore', f.ore, y.ore, y.upkeepOre)}</div>
+        <small>${society(f).rules.system} · ${y.employed} employed · ${y.unemployed} idle · ${y.supplied}% supplied</small>
+        <div class="grid">${resource('Credits', f.credits, y.credits, y.upkeepCredits + y.services + y.grants + y.running + y.interest)}${resource('Ore', f.ore, y.ore, y.upkeepOre + 2 * y.refined)}</div>
         ${
           f.extinct
             ? html`<p>This empire is dissolved. It earns no income and pays no upkeep.</p>`
@@ -286,7 +294,7 @@ function ledger(d: Desk): DesktopApp {
         <div class="card">
           <div style="display:grid;grid-template-columns:minmax(0,1.5fr) repeat(2,minmax(0,1fr));gap:6px;font-size:13px">
             <h3>Monthly</h3><small style="text-align:right">Credits</small><small style="text-align:right">Ore</small>
-            ${row('Colonies', y.sales - y.localTrade - y.governance, y.ore + y.upkeepOre)}
+            ${row('Colonies', y.sales - y.localTrade - y.governance, y.ore + y.upkeepOre + 2 * y.refined)}
             ${row('Governor', y.governance, 0)}
             ${row('Local trade', y.localTrade, 0)}
             ${row('Trade pacts', y.trade, 0)}
@@ -297,6 +305,7 @@ function ledger(d: Desk): DesktopApp {
             ${row('Lab grants', -y.grants, 0)}
             ${row('Bond interest', -y.interest, 0)}
             ${y.overflow ? row('Balance limit', -y.overflow, 0) : nothing}
+            ${row('Smelting', 0, -2 * y.refined)}
             ${row('Garrisons', -y.troopCredits, -y.troopOre)}
             ${row('Fleets', -y.fleetCredits, -y.fleetOre)}
             ${row('Net change', y.credits, y.ore)}

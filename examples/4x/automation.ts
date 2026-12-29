@@ -1,7 +1,24 @@
 import {
+  commodities,
+  configure,
+  deposits,
+  distributions,
+  jobs,
+  priorities,
+  profiles,
+  resources,
+  setPriority,
+  setResource,
+  society,
+  supplyPlans,
+  systems,
+} from '@4xsimulator/sdk/society'
+import {
   bond,
   books,
   deal,
+  dealGoods,
+  quoteGoods,
   journal,
   market,
   quote,
@@ -97,6 +114,8 @@ function snapshot(g: Galaxy, faction: number) {
     science: f.science,
     budget: { ...books(f).budget },
     bonds: books(f).debt,
+    system: society(f).rules.system,
+    stores: { ...society(f).stores },
     population: monthly.population,
     troops,
     fleets: g.fleets.filter(fleet => fleet.owner === faction).length,
@@ -245,6 +264,128 @@ export function automation(d: Desk, advance: (g: Galaxy, steps: number) => void)
           const b = books(at(g.factions, a.faction ?? g.player, 'faction'))
           return a.report === 'Statements' ? page(statements(b), a.offset) : page(journal(b), a.offset)
         },
+      ),
+      tool(
+        read,
+        'get_supply',
+        'Report economic systems and goods',
+        'Read class membership, pay, employment, supplies, production and projected stocks.',
+        { faction },
+        [],
+        (g, { faction = g.player }) => {
+          const f = at(g.factions, faction, 'faction')
+          const s = society(f),
+            p = supplyPlans(g)[faction]!
+          const profile = profiles[s.rules.system]
+          return structuredClone({
+            rules: s.rules,
+            classes: profile.classes,
+            pay: profile.pay,
+            members: p.classes,
+            employed: p.occupied,
+            access: p.access,
+            dependents: p.dependents,
+            stores: s.stores,
+            needs: p.needs,
+            closing: p.closing,
+            ...p.report,
+          })
+        },
+      ),
+      tool(
+        read,
+        'get_jobs',
+        'Inspect jobs and natural resources',
+        'Read resource grades and staffing for one planet.',
+        world,
+        ['system', 'planet'],
+        (g, a) => {
+          const p = at(at(g.systems, a.system, 'system').planets, a.planet, 'planet')
+          const d = {
+            name: p.name,
+            resources: { ...deposits(p), Ore: p.richness },
+            population: p.population,
+            priority: p.priority ?? 'Balanced',
+          }
+          if (p.owner < 0) return d
+          const c = supplyPlans(g)[p.owner]!.colonies.find(c => c.p === p)
+          if (!c) return d
+          const w = c.work
+          return {
+            ...d,
+            jobs: jobs.map((job, i) => ({ job, filled: w.filled[i], capacity: w.caps[i] })),
+            payroll: w.payroll,
+            migration: c.migration,
+            output: w.made,
+            needs: w.needs,
+          }
+        },
+      ),
+      tool(
+        write,
+        'set_economy',
+        'Configure economic system',
+        'Choose a preset to reset rules. Omit system to tune existing rules.',
+        {
+          faction,
+          system: choice(systems),
+          distribution: choice(distributions),
+          participation: integer(100, 'Labour participation percent.', 40),
+          training: integer(10, 'Monthly class transfers per world.'),
+          migration: integer(5, 'Monthly relocation limit.'),
+          productivity: integer(200, 'Job productivity percent.', 50),
+          consumption: integer(200, 'Consumption percent.', 50),
+        },
+        [],
+        (g, { faction = g.player, ...rules }) => {
+          const f = activeFaction(g, faction)
+          configure({ ...g, player: faction }, rules)
+          return { ...society(f).rules }
+        },
+      ),
+      tool(
+        write,
+        'set_job',
+        'Prioritize jobs',
+        'Fill a job first in its class or balance assignments.',
+        { ...world, priority: choice(priorities) },
+        ['system', 'planet', 'priority'],
+        (g, a) => setPriority(g, a.system, a.planet, a.priority),
+      ),
+      tool(
+        write,
+        'set_resource',
+        'Set natural resource grade',
+        'Override a world’s natural deposits.',
+        { ...world, resource: choice(resources), grade: integer(5, '0 is absent, 5 is rich.') },
+        ['system', 'planet', 'resource', 'grade'],
+        (g, a) => setResource(g, a.system, a.planet, a.resource, a.grade),
+      ),
+      tool(
+        read,
+        'quote_goods',
+        'Quote commodity',
+        'Get a price and check whether this order can settle.',
+        {
+          good: choice(commodities),
+          side: choice(['Buy', 'Sell'] as const),
+          lots: integer(12, 'Lots of ten units.', 1),
+        },
+        ['good', 'side', 'lots'],
+        (g, a) => quoteGoods(g, a.good, a.side, a.lots),
+      ),
+      tool(
+        write,
+        'trade_goods',
+        'Trade commodities',
+        'Execute a trade for the selected empire.',
+        {
+          good: choice(commodities),
+          side: choice(['Buy', 'Sell'] as const),
+          lots: integer(12, 'Lots of ten units.', 1),
+        },
+        ['good', 'side', 'lots'],
+        (g, a) => dealGoods(g, a.good, a.side, a.lots),
       ),
       tool(
         read,

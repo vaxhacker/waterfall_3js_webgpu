@@ -1,3 +1,14 @@
+import {
+  basket,
+  commitSupply,
+  goods,
+  housingSpace,
+  society,
+  supplyPlans,
+  workforce,
+  type Colony,
+  type Plan,
+} from '@4xsimulator/sdk/society'
 import { books, closeMonth, market, post, settle, statement, tax } from '@4xsimulator/sdk/finance'
 import { leadership, leadersTurn } from '@4xsimulator/sdk/leaders'
 import { economies, note, research, type Faction, type Galaxy, type Planet } from '@4xsimulator/sdk/model'
@@ -19,7 +30,7 @@ export function researchCost(level: number) {
 }
 
 export function housing(p: Planet, f: Faction) {
-  return 30 + p.size * 30 + p.level * 20 + f.tech.Habitats * 25
+  return housingSpace(p, f)
 }
 
 export function troopCost(n: number) {
@@ -43,24 +54,37 @@ export function troopTrade(p: Planet) {
   return Math.ceil(Math.min(stationed(p), p.population) / 8)
 }
 
-export function growth(p: Planet, f: Faction) {
+export function growth(p: Planet, f: Faction, colony?: Colony) {
   const space = Math.max(0, housing(p, f) - p.population)
   const fertile = p.climate === 'Garden' || p.climate === 'Ocean'
   const { tax, services } = books(f).budget
-  const rate = Math.max(0, (fertile ? 3 : 1) + Math.floor(f.tech.Habitats / 2) + 1 - tax / 10 + services / 2)
+  const system = society(f).rules.system
+  const levy = system === 'Hive' ? 0 : 1 - tax / 10
+  const natural =
+    system === 'Machine'
+      ? 0
+      : Math.max(0, (fertile ? 3 : 1) + Math.floor(f.tech.Habitats / 2) + levy + services / 2)
+  const rate = natural + (colony?.change ?? (system === 'Machine' ? 1 : 0))
   const shortage = f.credits < 0 || f.ore < 0
   const pressure = Math.min(3, Math.ceil(Math.max(0, stationed(p) - p.population) / 8))
-  const change = (shortage ? 0 : Math.min(space, rate)) - pressure
+  const change = Math.min(space, shortage ? Math.min(0, rate) : rate) - pressure + (colony?.migration ?? 0)
   return Math.max(-p.population, change)
 }
 
-export function production(p: Planet, f: Faction, focus = p.focus) {
+export function production(
+  p: Planet,
+  f: Faction,
+  focus = p.focus,
+  plan?: Plan,
+  work = workforce(p, f, focus),
+) {
   const labor = 1 + p.level + Math.floor(p.population / 40)
   const mining = p.richness + (p.climate === 'Volcanic' ? 2 : 0)
   const labs = p.climate === 'Gas giant' || p.climate === 'Ice' ? 2 : 1
   const governance = Math.ceil(leadership(f, 'Governor') / 2)
   const researchBonus = Math.ceil(leadership(f, 'Scientist') / 2)
   const output =
+    Math.floor((work.science * (plan?.scienceRate ?? 100)) / 100) +
     books(f).budget.grants / 2 +
     labs +
     Math.floor(labor / 3) +
@@ -71,13 +95,18 @@ export function production(p: Planet, f: Faction, focus = p.focus) {
   const localTrade = troopTrade(p)
   return {
     credits:
+      Math.floor((work.commerce * (plan?.outputRate ?? 100)) / 100) +
       2 +
       labor +
       governance +
       localTrade +
       (f.policy === 'Merchant' ? 2 : 0) +
       (focus === 'Trade' ? 4 + 2 * labor : 0),
-    ore: mining + Math.floor(labor / 2) + (focus === 'Industry' ? mining + labor : 0),
+    ore:
+      Math.floor((work.ore * (plan?.outputRate ?? 100)) / 100) +
+      mining +
+      Math.floor(labor / 2) +
+      (focus === 'Industry' ? mining + labor : 0),
     science,
     localTrade,
     governance,
@@ -86,9 +115,15 @@ export function production(p: Planet, f: Faction, focus = p.focus) {
   }
 }
 
-function accounts(g: Galaxy) {
+function accounts(g: Galaxy, plans: Plan[]) {
   const funds = g.factions.map(() => ({
     taxes: 0,
+    employed: 0,
+    unemployed: 0,
+    supplied: 100,
+    refined: 0,
+    migrants: 0,
+    payroll: 0,
     credits: 0,
     ore: 0,
     science: 0,
@@ -116,15 +151,24 @@ function accounts(g: Galaxy) {
         funds[i]!.troopCredits += cost.credits
         funds[i]!.troopOre += cost.ore
       })
-      if (p.owner < 0) continue
-      const f = g.factions[p.owner]!
-      if (f.extinct) continue
-      const income = production(p, f)
-      const total = funds[p.owner]!
+    }
+  for (const [id, plan] of plans.entries()) {
+    const f = g.factions[id]!
+    const total = funds[id]!
+    total.employed = plan.report.employed
+    total.unemployed = plan.report.idle
+    total.supplied = plan.report.supplied
+    total.refined = plan.refined
+    total.migrants = plan.report.migrants
+    total.payroll = plan.payroll
+    total.ore -= 2 * plan.refined
+    for (const colony of plan.colonies) {
+      const { p, work } = colony
+      const income = production(p, f, p.focus, plan, work)
       total.colonies++
-      total.taxes += tax(p, f)
+      total.taxes += tax(p, f, work.payroll)
       total.population += p.population
-      total.growth += growth(p, f)
+      total.growth += growth(p, f, colony)
       total.ore += income.ore
       total.credits += income.credits
       total.science += income.science
@@ -133,6 +177,7 @@ function accounts(g: Galaxy) {
       total.researchBonus += income.researchBonus
       total.scienceLost += income.scienceLost
     }
+  }
   for (const fleet of g.fleets) {
     const f = g.factions[fleet.owner]!
     if (f.extinct) continue
@@ -164,7 +209,8 @@ export function forecast(g: Galaxy) {
     factions: g.factions.map(f => ({ ...f, leaders: f.leaders.map(l => ({ ...l })) })),
   }
   leadersTurn(next)
-  return { factions: next.factions, accounts: accounts(next) }
+  const plans = supplyPlans(next)
+  return { factions: next.factions, accounts: accounts(next, plans), plans }
 }
 
 export function monthlyIncome(g: Galaxy, factionIndex = g.player) {
@@ -177,20 +223,30 @@ function nextProject(f: Faction) {
 
 /** Forecasts use opening populations, so growth and new discoveries affect next month's income. */
 export function economyTurn(g: Galaxy) {
-  const funds = accounts(g)
+  const plans = supplyPlans(g)
+  const funds = accounts(g, plans)
   const price = market(g).ask
-  for (const star of g.systems)
-    for (const p of star.planets) {
-      if (p.owner >= 0 && !g.factions[p.owner]!.extinct) p.population += growth(p, g.factions[p.owner]!)
+  const asks = basket()
+  for (const k of goods) asks[k] = market(g, k, plans).ask
+  for (const [id, plan] of plans.entries())
+    for (const colony of plan.colonies) {
+      const p = colony.p
+      p.population += growth(p, g.factions[id]!, colony)
+      p.cohorts = colony.work.cohorts
     }
   g.factions.forEach((f, i) => {
     if (f.extinct) {
-      if (f.finance) f.finance.orders = f.finance.volume = 0
+      if (f.finance) {
+        f.finance.orders = f.finance.volume = 0
+        f.finance.society.orders = basket()
+        f.finance.society.volume = basket()
+      }
       return
     }
     const income = funds[i]!
     const inDebt = f.credits < 0 || f.ore < 0
     closeMonth(g, i, statement(g, i, income, g.turn, price))
+    commitSupply(g, i, plans[i]!, asks)
     if (inDebt !== (f.credits < 0 || f.ore < 0))
       note(g, f.name + (inDebt ? ' cleared its debt.' : ' exhausted its reserves.'))
     f.science = Math.min(1e9, f.science + income.science)

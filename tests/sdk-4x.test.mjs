@@ -7,6 +7,7 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     contents: `
+      export * as labor from '@4xsimulator/sdk/society'
       export * as finance from '@4xsimulator/sdk/finance'
       export { MapProject } from '@mapsimulator/sdk/model'
       export { neighbours } from '@4xsimulator/sdk/model'
@@ -40,6 +41,7 @@ const {
   Experiment,
   automation,
   finance,
+  labor,
   compareTaxes,
   MapProject,
   neighbours,
@@ -523,6 +525,11 @@ test('WaterfallScript can forecast expenses and commit several orders as one rev
     advance,
   )
   try {
+    const home = h.value.fleets[0].at
+    assert.equal(JSON.parse(script.run('get_supply().rules.system')), 'Mixed')
+    assert.ok(Number(script.run('quote_goods({good:"Energy",side:"Buy",lots:1}).credits')) < 0)
+    assert.throws(() => script.run('set_economy({system:"Estates"}); set_economy({training:99})'))
+    assert.equal(JSON.parse(script.run('get_supply().rules.system')), 'Mixed')
     assert.ok(Number(script.run('quote_ore({side:"Buy",lots:1}).credits')) < 0)
     assert.throws(() => script.run('treasury_bond({action:"Issue"}); set_budget({tax:11})'))
     assert.equal(h.steps.size, 0)
@@ -543,6 +550,19 @@ test('WaterfallScript can forecast expenses and commit several orders as one rev
     assert.equal(script.run('get_ledger().total'), '2')
     assert.equal(h.steps.size, 2)
     assert.equal(h.value.factions[0].finance.budget.tax,20)
+    const world='system:'+home+',planet:0'
+    assert.equal(script.run(
+      'set_economy({system:"Machine", training:3}); set_economy({faction:1, system:"Hive"}); '+
+      'set_resource({'+world+',resource:"Power",grade:5}); set_job({'+world+',priority:"Generators"}); '+
+      'trade_goods({good:"Water",side:"Sell",lots:1}); get_jobs({'+world+'}).resources.Power'
+    ),'5')
+    assert.equal(h.steps.size, 3)
+    assert.equal(script.run('get_supply().rules.training'),'3')
+    assert.equal(h.value.factions[1].finance.society.rules.system,'Hive')
+    assert.equal(h.value.systems[home].planets[0].priority,'Generators')
+    h.undo()
+    assert.equal(h.value.factions[0].finance.society.rules.system,'Mixed')
+    h.redo()
     assert.deepEqual(Timeline.read(h.save()).value,h.value)
   } finally {
     script.close()
@@ -769,4 +789,205 @@ test('a twelve month tax comparison follows real AI decisions without affecting 
   assert.notEqual(result.baseline.receipts,result.alternative.receipts)
   assert.throws(()=>compareTaxes(g,12))
   assert.deepEqual(g,snapshot)
+})
+test('all commodities settle independently, with consistent split orders, prices, and no round-trip profit', () => {
+  for (const key of labor.commodities) {
+    const g = sandbox(), f = g.factions[0], original = f.credits
+    const split = structuredClone(g)
+    const opening = finance.market(g,key).ask
+    const quotes = labor.commodities.map(k=>finance.market(g,k).orders)
+    const preview = finance.quoteGoods(g,key,'Buy',6)
+    assert.deepEqual(g,split)
+    finance.dealGoods(g,key,'Buy',6)
+    for(let n=0;n<6;n++) finance.dealGoods(split,key,'Buy',1)
+    assert.equal(f.credits,original+preview.credits)
+    assert.equal(f.credits,split.factions[0].credits)
+    assert.equal(finance.market(g,key).ask,opening+6)
+    quotes[labor.commodities.indexOf(key)]=6
+    assert.deepEqual(labor.commodities.map(k=>finance.market(g,k).orders),quotes)
+    g.player=1
+    assert.equal(finance.market(g,key).orders,6)
+    g.player=0
+    finance.dealGoods(g,key,'Sell',6)
+    assert.equal(f.credits,original-12)
+    assert.throws(()=>finance.dealGoods(g,key,'Buy',1),/limit/)
+    reload(g)
+    advance(g,1)
+    assert.equal(finance.quoteGoods(g,key,'Buy',1).volume,0)
+    assert.equal(finance.market(g,key).orders,0)
+  }
+  const g=sandbox(), copy=structuredClone(g)
+  assert.throws(()=>finance.dealGoods(g,'Fake','Buy',1))
+  assert.throws(()=>finance.dealGoods(g,'Food','Sell',12))
+  assert.deepEqual(g,copy)
+})
+
+test('all six systems conserve workforce and goods under colony growth, orbital deposits and shortages', () => {
+  for(const system of labor.systems) {
+    const g=sandbox(), f=g.factions[0], home=g.fleets[0].at
+    colonize(g,home,1)
+    labor.configure(g,{system})
+    const data=labor.society(f)
+    const p=g.systems[home].planets[0]
+    p.population=150
+    for(let t=0;t<26;t++) {
+      const copy=structuredClone(g)
+      const plan=labor.supplyPlans(g)[0]
+      const n=monthlyIncome(g)
+      for(const c of plan.colonies) {
+        const w=c.work
+        assert.ok(w.trained<=data.rules.training)
+        assert.equal(w.classes.reduce((a,b)=>a+b),w.n)
+        assert.equal(w.n,w.employed+w.idle)
+        assert.equal(w.n+w.dependents,c.p.population)
+        assert.equal(w.filled.reduce((a,b)=>a+b),w.employed)
+        assert.ok(w.filled.every((v,i)=>v>=0 && v<=w.caps[i]))
+        assert.ok(w.occupied.every((v,i)=>v<=w.classes[i]))
+      }
+      assert.equal(plan.colonies.reduce((n,c)=>n+c.migration,0),0)
+      for(const k of labor.goods) {
+        assert.equal(plan.report.used[k]+plan.report.unmet[k],plan.needs[k])
+        assert.equal(plan.closing[k],data.stores[k]+plan.report.made[k]-plan.report.used[k])
+        assert.ok(plan.closing[k]>=0)
+      }
+      const asks=Object.fromEntries(labor.goods.map(k=>[k,finance.market(g,k).ask]))
+      assert.deepEqual(g,copy)
+      const ore=f.ore
+      advance(g,1)
+      assert.equal(f.credits,n.closing)
+      assert.equal(f.ore,ore+n.ore)
+      assert.equal(monthlyIncome(g).population,n.population+n.growth)
+      assert.deepEqual(data.stores,plan.closing)
+      assert.deepEqual(data.last,plan.report)
+      assert.deepEqual(data.prices[g.turn%24],{turn:g.turn,asks})
+    }
+    reload(g)
+  }
+})
+
+test('mobile populations relocate to open jobs while hereditary estates restrict class transfers and movement', () => {
+  const g=sandbox(), home=g.fleets[0].at
+  colonize(g,home,1)
+  const [a,b]=g.systems[home].planets
+  a.population=240
+  b.population=14
+  b.level=8
+  labor.configure(g,{system:'Estates'})
+  const plan=labor.supplyPlans(g)[0]
+  assert.ok(plan.report.idle>0)
+  assert.equal(plan.report.migrants,0)
+  assert.equal(plan.report.trained,0)
+  assert.deepEqual(plan.colonies.map(c=>c.migration),[0,0])
+  advance(g,1)
+  labor.configure(g,{migration:4,training:3})
+  const after=labor.supplyPlans(g)[0]
+  assert.equal(after.report.migrants,4)
+  assert.ok(after.report.trained>0)
+  assert.deepEqual(after.colonies.map(c=>c.migration),[-4,4])
+  const before=monthlyIncome(g)
+  advance(g,1)
+  assert.equal(monthlyIncome(g).population,before.population+before.growth)
+  assert.ok(g.log.some(line=>line.includes('for work')))
+})
+
+test('mineral grades and job priorities reshape yields, stockouts, and distribution by class', () => {
+  const g=sandbox(), f=g.factions[0], home=g.fleets[0].at
+  const p=g.systems[home].planets[0]
+  p.population=75
+  labor.setResource(g,home,0,'Soil',0)
+  const absent=labor.workforce(p,f)
+  assert.equal(absent.caps[0],0)
+  assert.equal(absent.made.Food,0)
+  labor.setResource(g,home,0,'Soil',5)
+  const normal=labor.workforce(p,f)
+  labor.setPriority(g,home,0,'Farming')
+  const food=labor.workforce(p,f)
+  assert.ok(food.filled[0]>normal.filled[0])
+  assert.ok(food.made.Food>normal.made.Food)
+  assert.ok(food.filled[3]<normal.filled[3])
+  labor.setResource(g,home,0,'Soil',0)
+  f.finance.society.stores.Food=4
+  labor.configure(g,{distribution:'Rank'})
+  const rank=labor.supplyPlans(g)[0]
+  assert.ok(rank.access[2]>rank.access[0])
+  const poor=monthlyIncome(g)
+  labor.configure(g,{distribution:'Workers first'})
+  const priority=labor.supplyPlans(g)[0]
+  assert.ok(priority.access[0]>priority.access[2])
+  finance.dealGoods(g,'Food','Buy',1)
+  const healthy=monthlyIncome(g)
+  assert.equal(healthy.supplied,100)
+  assert.ok(healthy.growth>poor.growth)
+  reload(g)
+})
+
+test('hive drones need meals and no wages, machines need power and alloys and assemble in foundries', () => {
+  const g=sandbox(),f=g.factions[0],home=g.fleets[0].at
+  const p=g.systems[home].planets[0]
+  p.population=55
+  labor.configure(g,{system:'Hive'})
+  const hive=labor.supplyPlans(g)[0]
+  assert.ok(hive.needs.Food>0 && hive.needs.Water>0)
+  assert.equal(hive.payroll,0)
+  assert.equal(monthlyIncome(g).taxes,0)
+  labor.configure(g,{system:'Machine'})
+  const robot=labor.supplyPlans(g)[0]
+  assert.equal(robot.needs.Food+robot.needs.Water,0)
+  assert.ok(robot.needs.Energy>hive.needs.Energy && robot.needs.Alloys>hive.needs.Alloys)
+  assert.equal(robot.dependents,0)
+  assert.ok(monthlyIncome(g).growth>0)
+  f.finance.society.stores.Energy=0
+  labor.setResource(g,home,0,'Power',0)
+  const blackout=labor.supplyPlans(g)[0]
+  assert.equal(blackout.refined,0)
+  assert.ok(monthlyIncome(g).growth<=0)
+  finance.dealGoods(g,'Energy','Buy',4)
+  assert.ok(monthlyIncome(g).growth>0)
+  const initial=f.ore
+  const y=monthlyIncome(g)
+  const ref=labor.supplyPlans(g)[0]
+  assert.ok(ref.refined>0)
+  assert.equal(ref.needs.Energy,ref.refined+ref.colonies[0].work.needs.Energy)
+  advance(g,1)
+  assert.equal(f.ore,initial+y.ore)
+  assert.equal(f.finance.society.stores.Alloys,ref.closing.Alloys)
+  reload(g)
+})
+
+test('older saves gain neutral rules, custom societies and mineral edits replay exactly on each branch',()=>{
+  const g=sandbox(),home=g.fleets[0].at
+  const old=structuredClone(g)
+  for(const f of old.factions) delete f.finance.society
+  assert.deepEqual(readGalaxy(JSON.stringify(old)),g)
+  const h=new Timeline(g),a=structuredClone(g)
+  labor.configure(a,{system:'Machine',participation:92,productivity:130,training:1})
+  labor.setResource(a,home,0,'Power',5)
+  labor.setPriority(a,home,0,'Generators')
+  finance.dealGoods(a,'Alloys','Buy',1)
+  advance(a,3)
+  h.edit(a,'Automate')
+  h.undo()
+  const b=structuredClone(h.value)
+  labor.configure(b,{system:'Planned'})
+  h.edit(b,'Cooperate')
+  const restored=Timeline.read(h.save())
+  assert.deepEqual(restored.value,b)
+  restored.go(1)
+  assert.deepEqual(restored.value,a)
+  for(const damage of [
+    f=>{f.rules.system='Bad'},f=>{f.rules.participation=150},f=>{f.stores.Food=-1},
+    f=>{f.volume.Energy=3},f=>{f.prices[1].asks.Water=100},f=>{f.last.idle=-1}
+  ]) {
+    const copy=structuredClone(a)
+    damage(copy.factions[0].finance.society)
+    assert.throws(()=>readGalaxy(JSON.stringify(copy)))
+  }
+  const invalid=structuredClone(a)
+  invalid.systems[home].planets[0].cohorts.upper=5000
+  assert.throws(()=>readGalaxy(JSON.stringify(invalid)))
+  const original=structuredClone(g)
+  assert.throws(()=>labor.configure(g,{training:-1}))
+  assert.throws(()=>labor.configure(g,{system:'Invalid'}))
+  assert.throws(()=>labor.configure(g,{training:2,unknown:4}))
+  assert.deepEqual(original,g)
 })
