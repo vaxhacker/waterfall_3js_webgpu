@@ -330,6 +330,19 @@ export class Lab {
       if (slot.before) slot.before.settings = apply(slot.before.settings)
     }
   }
+  // Manual navigation leaves replay. Automatic tour ticks and ordinary
+  // edits keep the speaker tape where the listener put it.
+  liveSpeakers() {
+    const { jog } = this.audio
+    if (jog?.delayed) jog.move({ type: 'live' })
+  }
+  /** Hand the old instruments and inserts to the outgoing deck. The
+   * mixer starts the fade when the new scene is ready to be heard. */
+  cutTo(target: Settings) {
+    this.liveSpeakers()
+    this.audio.jump(this.settings, target)
+    this.settings = target
+  }
   /** Pass a ceiling for a scene from someone else, usually ownLevel. */
   applyScene(text: string, beforeReplace?: () => void, ceiling?: number) {
     const saved: unknown = JSON.parse(text)?.crossfader
@@ -344,8 +357,12 @@ export class Lab {
     this.crossfader = mix
     this.index = index
     // The file has the blend. A mix is drawn on the land of its near deck.
-    mix?.display(settings)
-    this.settings = mix?.frame().settings ?? settings
+    if (mix) {
+      // The crossfader owns both decks and restores their relative gain.
+      this.liveSpeakers()
+      mix.display(settings)
+      this.settings = mix.frame().settings
+    } else this.cutTo(settings)
     this.audio.ceiling = ceiling
     this.holdVolume()
     this.audio.clearTail()

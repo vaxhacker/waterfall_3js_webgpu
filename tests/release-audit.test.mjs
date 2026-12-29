@@ -3582,6 +3582,61 @@ test('with its output lost, sound can still be muted, and an instrument leaves i
   assert.deepEqual(warnings, [])
 })
 
+test('scene history and validated imports hand off decks, ordinary Undo and rejected imports do not', () => {
+  const { shell, lab } = watching()
+  const cuts = [], tape = []
+  lab.audio.jump = (before, after) => cuts.push([before.audioApollo, after.audioApollo])
+  Object.defineProperty(lab.audio, 'jog', { value: { delayed: true, move: command => tape.push(command.type) } })
+  const file = lab.json()
+  shell.edits.look()
+  shell.change({ detail: { audioApollo: 76, effectChains: { Apollo: ['BLKH0LE', 'EQ'] } } })
+  shell.edits.look()
+  shell.edits.undo()
+  shell.edits.redo()
+  assert.equal(lab.settings.audioApollo, 76)
+  assert.throws(() => shell.applyShared('{"settings":null}'))
+  assert.deepEqual([cuts, tape], [[], []])
+  shell.load(4)
+  shell.edits.look()
+  shell.edits.undo()
+  assert.equal(lab.settings.audioApollo, 76)
+  assert.deepEqual(lab.settings.effectChains.Apollo, ['BLKH0LE', 'EQ'])
+  shell.edits.redo()
+  shell.edits.undo()
+  shell.applyShared(file)
+  assert.deepEqual(cuts, [[76, 0], [0, 76], [76, 0], [0, 76], [76, 0]])
+  assert.deepEqual(tape, Array(5).fill('live'))
+})
+
+test('a saved A/B mix returns to live speakers without collapsing the two decks', () => {
+  const { shell, lab } = watching()
+  Object.defineProperty(shell, 'fader', { value: undefined })
+  lab.stage.scrub = () => {}
+  shell.openMix(5)
+  lab.crossfader.seek(0.8)
+  shell.syncMix()
+  const file = lab.json(), tape = []
+  Object.defineProperty(lab.audio, 'jog', { value: { delayed: true, move: command => tape.push(command.type) } })
+  lab.audio.jump = () => assert.fail('A/B mix already owns both decks')
+  shell.applyShared(file)
+  assert.deepEqual(tape, ['live'])
+  assert.equal(lab.crossfader.slot('B').index, 5)
+  assert.equal(lab.crossfader.active, lab.crossfader.slot('B'))
+})
+
+test('manual tour moves leave replay, automatic cue changes and invalid seeks keep it', () => {
+  const { shell, lab, run } = watching(briefly('Four', 0, 4, true))
+  const tape = []
+  Object.defineProperty(lab.audio, 'jog', { value: { delayed: true, move: command => tape.push(command.type) } })
+  run(2.5)
+  shell.jumpToCue(-1)
+  assert.deepEqual(tape, [])
+  shell.jumpToCue(0)
+  assert.deepEqual(tape, ['live'])
+  shell.stepCue(1)
+  assert.deepEqual(tape, ['live', 'live'])
+})
+
 test('manual scene picks return delayed speakers to live while an instrument edit keeps replay', () => {
   for (const pick of [shell => shell.randomScene(), shell => shell.stepScene(1), shell => shell.load(3)]) {
     const { shell, lab } = watching()

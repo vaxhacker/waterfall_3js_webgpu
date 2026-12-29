@@ -367,7 +367,7 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost 
     if (e.detail.remix) this.inputScene.edited = edited
     const { index, settings } = randomScene(this.lab.settings, e.detail)
     this.lab.index = index
-    if (!e.detail.remix) this.cutTo(settings)
+    if (!e.detail.remix) this.lab.cutTo(settings)
     else this.lab.settings = settings
     this.lab.clear()
     this.requestUpdate()
@@ -1089,6 +1089,7 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost 
     this.limitVolume()
     if (!restored && (!lab.ready || lab.sim.paused || (player.tour.fadeIn && !player.cued))) this.jumpToCue(0)
     else {
+      if (!restored) lab.liveSpeakers()
       player.enter(joinTours(lab.settings, this.planned(player.current), this.calm.matches))
       // After an update, the scene on screen is still to be built. It goes first.
       if (lab.ready) this.waitingForMorph = this.waitFor(this.planned(player.current), player.exit)
@@ -1223,8 +1224,7 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost 
       this.noteEdit(authored, target)
       this.loadedScenes.set(this.inputScene, authored)
     }
-    this.lab.audio.jump(this.lab.settings, target)
-    this.lab.settings = target
+    this.lab.cutTo(target)
     this.lab.clear()
     if (offset !== undefined) {
       const cue = player.current
@@ -1245,6 +1245,7 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost 
     const { position, tour } = player
     const back = direction === -1 && this.ahead > 0
     if (!this.lab.sim.paused && (back || (direction === 1 && player.next))) {
+      this.lab.liveSpeakers()
       if (back) this.skip(-1)
       else if (player.departing || this.track.active) {
         // A cold destination already owns the worker before its first
@@ -1436,7 +1437,7 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost 
         this.inputScene = original
         this.limitVolume()
         lab.index = mix.slot('A').index
-        lab.settings = mix.slot('A').settings
+        lab.cutTo(mix.slot('A').settings)
         lab.clear()
         this.edits.paused = false
         this.edits.mixCancelled()
@@ -1621,7 +1622,7 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost 
   }
   private startMorph(index: number, settings: Settings, options?: SlideOptions) {
     this.resetTrack()
-    this.liveSpeakers()
+    this.lab.liveSpeakers()
     this.glides.leaveScene()
     this.manualOptions = options
     this.heading = { to: settings, from: this.lab.settings }
@@ -1805,7 +1806,8 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost 
     } else {
       if (!sameVisit) this.opened = {}
       lab.index = index
-      lab.settings = settings
+      if (sameVisit) lab.settings = settings
+      else lab.cutTo(settings)
       this.loadedScenes.set(this.inputScene, loaded)
       lab.holdVolume()
       lab.clear()
@@ -3364,20 +3366,6 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost 
     )
       this.lab.camera.frame(this.editable, base.diveEnabled)
   }
-  // A delayed speaker plays the old tape even after the mixer has retired
-  // the outgoing deck. Only manual navigation leaves replay, never a tour tick.
-  private liveSpeakers() {
-    const { jog } = this.lab.audio
-    if (jog?.delayed) jog.move({ type: 'live' })
-  }
-  /** A manual change of scene hands the old instruments and their inserts
-   * to the outgoing deck. The mixer starts the fade when the new scene is ready. */
-  private cutTo(target: Settings) {
-    this.liveSpeakers()
-    const { lab } = this
-    lab.audio.jump(lab.settings, target)
-    lab.settings = target
-  }
   private load(index: number, kind: 'open' | 'browse' = 'open') {
     const start = performance.now(), source = this.popup === 'presets' ? 'picker' : kind
     this.resetTrack()
@@ -3385,7 +3373,7 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost 
     this.opened = {}
     this.newScene()
     this.lab.index = (index + presets.length) % presets.length
-    this.cutTo(this.keepVolume(preset(this.index, this.lab.settings)))
+    this.lab.cutTo(this.keepVolume(preset(this.index, this.lab.settings)))
     this.lab.clear(undefined, { start, source })
     this.achievements.switched(this.index)
     if (kind === 'browse') popularity('scene_browse', this.index)
