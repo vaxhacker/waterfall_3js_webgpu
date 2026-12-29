@@ -99,6 +99,86 @@ test('The pointer, pour height and splash agree on the hole and the surface of a
   assert.equal(field.pick(ray(0.7), { ...ring, orbContact: 0 }, 0, 0), null)
 })
 
+test('A closed lens dimples, opens into a torus and takes the selected half twist without folding through the axis', () => {
+  const profile = new m.RibbonProfile(), p = new Vector3(), n = new Vector3()
+  const field = new m.Simulation().spheres
+  for (const orbMorph of [0, 20, 40, 55, 60, 75, 80, 93, 100]) {
+    const s = { ...ring, orbMorph }
+    profile.update(s, 0)
+    const top = field.top(s, 0, 0, 0, 2)
+    if (orbMorph <= 55) close(top, 3 + Math.sqrt(1 - 2 * profile.major), .0001)
+    else assert.equal(top, -Infinity)
+    assert.equal(profile.twist, orbMorph > 80 ? .5 : 0)
+    if (orbMorph <= 80) close(profile.width, profile.thickness)
+    for (let j = -32; j <= 32; j++) {
+      profile.position(0, j * Math.PI / 32, p)
+      assert.ok(p.x >= 0 && p.length() <= 1.00001)
+      close(profile.distance(p.x, p.y, p.z, n), 0)
+      close(n.length(), 1)
+    }
+    profile.underside(0, p)
+    close(profile.distance(p.x, p.y, p.z), 0)
+  }
+})
+
+test('Spikes have real tips and valleys, close across the twist and share their surface with pours', () => {
+  const field = new m.Simulation().spheres, profile = new m.RibbonProfile()
+  const p = new Vector3(), q = new Vector3(), n = new Vector3()
+  for (const orbSpikeCount of [5, 12, 20]) {
+    const s = { ...ring, orbSpikes: 100, orbSpikeCount, orbRibbons: 0 }
+    const ray = u => new Ray(new Vector3(4 * Math.cos(u), 3, 2 + 4 * Math.sin(u)), new Vector3(-Math.cos(u), 0, -Math.sin(u)))
+    const tip = field.pick(ray(0), s, 0, 0)
+    close(tip.x, 2, .0001)
+    assert.ok(field.splash(tip, s, 0, 0, 1))
+    const valley = field.pick(ray(Math.PI / orbSpikeCount), s, 0, 0)
+    assert.ok(valley)
+    close(Math.hypot(valley.x, valley.z - 2), 1, .001)
+    close(field.top(s, 0, 0, 0, 2), 4, .001)
+    for (const orbMorph of [0, 50, 80, 97, 100]) {
+      profile.update({ ...s, orbRibbons: 1, orbMorph, orbBandTilt: 31, orbBandYaw: 48 }, 0)
+      for (let j = 0; j < 150; j++) {
+        const u = j * .043, v = j * .1
+        profile.position(u, v, p)
+        profile.position(u + 2 * Math.PI, v + profile.twist * 2 * Math.PI, q)
+        close(p.distanceTo(q), 0)
+        assert.ok(p.length() <= 1.000001)
+        close(profile.distance(p.x, p.y, p.z, n), 0)
+        close(n.length(), 1)
+        profile.position(u + 1e-6, v, p).sub(profile.position(u - 1e-6, v, q))
+        if (p.length() > 1e-8 && j) close(n.dot(p.normalize()), 0, .0001)
+      }
+      profile.underside(.14, p)
+      close(profile.distance(p.x, p.y, p.z), 0)
+    }
+  }
+})
+
+test('The shape loop uses scene time, keeps satellites round and can be scrubbed to either endpoint', () => {
+  const s = { ...ring, orbCount: 3, orbRibbons: 2, orbSpikes: 90, orbMorphHz: .25, orbRate: 0, orbSatellites: 4, orbMerge: 0 }
+  const field = new m.SuspendedField()
+  field.update(s, 0)
+  const first = field.data.slice()
+  assert.equal(field.ribbons, 2)
+  close(field.profile.spikes, .9)
+  close(field.profile.reach, 1.27)
+  for (const t of [1, 2, 3, 4]) {
+    field.update(s, t)
+    assert.ok(field.data.every(Number.isFinite))
+    for (let i = 2; i < 7; i++) {
+      const k = m.headerLength + i * m.sphereStride
+      close(field.data[k + 3], first[k + 3], .00001)
+    }
+    if (t === 2) {
+      close(field.profile.major, 0)
+      close(field.profile.spikes, 0)
+      close(field.profile.volumeFraction, 1)
+    } else if (t === 4) assert.deepEqual(field.data, first)
+    else close(field.profile.spikes, .45)
+  }
+  field.update(s, 0)
+  assert.deepEqual(field.data, first)
+})
+
 const dripping = {
   ...ring,
   orbDrip: 4,
@@ -109,6 +189,108 @@ const dripping = {
   orbDripSpread: 0.6,
   orbDripKick: 0.3,
 }
+
+test('drip sites stay separate and follow the surface as a pointed shape opens and closes', () => {
+  for (const patch of [
+    { orbRibbons: 0, orbSpikes: 100 },
+    { orbRibbons: 0, orbSpikes: 100, orbBandTilt: 0 },
+    { orbSpikes: 100 },
+    { orbHalfTurns: 1, orbBandDepth: .24 },
+    { orbSpikes: 90, orbHalfTurns: 3, orbBandDepth: .34 },
+    { orbSpikes: 95, orbHalfTurns: 3, orbBandDepth: .14, orbBandTilt: 0 },
+  ]) {
+    const s = { ...dripping, orbBandTilt: 53, orbBandDepth: 1, orbHalfTurns: 0, orbBandTurn: .08,
+      orbBandRoll: .06, orbMorphHz: .25, orbSpikeCount: 11, orbDripSpread: .75, ...patch }
+    const field = new m.SuspendedField(), sites = Array.from({ length: 5 }, () => new Vector3())
+    const point = new Vector3()
+    for (let tick = 0; tick <= 480; tick++) {
+      field.update(s, tick / 120)
+      const [x, y, z, r, h] = field.data.subarray(m.headerLength)
+      for (const [i, previous] of sites.entries()) {
+        field.seat(s, 1 + i, point)
+        if (tick) assert.ok(previous.distanceTo(point) < .025, 'wet point jumped to another tip')
+        for (let j = 0; j < i; j++) assert.ok(sites[j].distanceTo(point) > .05, 'two sites coincided')
+        const clearance = dy => field.profile.distance((point.x - x) / r, (point.y - y - dy) / h, (point.z - z) / r)
+        close(clearance(0), 0, 1e-5)
+        assert.ok(clearance(.01) > 0, 'neck points inside the form')
+        previous.copy(point)
+      }
+    }
+  }
+})
+
+test('dense rain clears the tips and rolled edges even with more outlets than points per row', () => {
+  const field = new m.SuspendedField(), p = new Vector3()
+  for (const orbBandTilt of [-90, 0, 32, 53, 90, 180])
+    for (const orbSpikeCount of [5, 11, 20])
+      for (const orbBandDepth of [.1, 1]) {
+        const s = { ...dripping, orbBandTilt, orbSpikeCount, orbBandDepth, orbSpikes: 100,
+          orbHalfTurns: 3, orbDripSites: 8, orbDripSpread: .95, orbBandRoll: .06 }
+        for (let i = 0; i < 32; i++) {
+          field.update(s, i / 8)
+          const [x, y, z, r, h] = field.data.subarray(m.headerLength)
+          for (let event = 1; event <= 8; event++) {
+            field.seat(s, event, p)
+            const clearance = dy => field.profile.distance((p.x - x) / r, (p.y - y) / h - dy, (p.z - z) / r)
+            close(clearance(0), 0, 1e-5)
+            assert.ok(clearance(.01) >= 0)
+          }
+        }
+      }
+})
+
+test('a spinning ring throws the drop along the tangent even with a stationary centre', () => {
+  for (const turn of [-.21, .21]) {
+    const s = { ...dripping, orbDripVar: 0, orbDripSpread: 0, orbBandTurn: turn, orbBandTilt: 55, orbContact: 0 }
+    const contact = new m.Simulation().spheres
+    const field = new m.SuspendedField(), now = new Vector3(), previous = new Vector3()
+    const dt = 1 / 120, time = 1 / s.orbDrip
+    field.update(s, time - dt)
+    field.seat(s, 1, previous)
+    field.update(s, time)
+    field.seat(s, 1, now)
+    const drops = []
+    contact.dripPhase = 1 - s.orbDrip * dt
+    contact.advance(s, time, 0, 0, dt, false, (_, velocity) => drops.push(velocity))
+    assert.ok(drops.length && Math.abs(drops[0].x) > .4)
+    for (const velocity of drops) {
+      close(velocity.x, (now.x - previous.x) / dt)
+      close(velocity.z, (now.z - previous.z) / dt)
+    }
+  }
+})
+
+test('the core of a fast pour narrows with the flow per site', () => {
+  const water = { ...dripping, viscosity: 1, orbDripVar: 0, orbDrip: 18, orbDripSites: 1 }
+  const release = patch => m.hangingDrop({ ...water, ...patch }, 1, 1, 1)
+  const pour = release({})
+  close(pour.end, 0)
+  assert.ok(pour.top >= .5 * water.orbDripRadius)
+  assert.equal(pour.beads[1] + pour.beads[3], 0)
+  // Splitting the feed eight ways gives each site the same recovery time
+  // as a single outlet at one eighth of the flow.
+  const split = release({ orbDripSites: 8 })
+  close(split.top, release({ orbDrip: water.orbDrip / 8 }).top)
+  assert.ok(split.top > 0 && split.top < pour.top)
+  close(release({ orbDrip: 1 }).top, 0)
+})
+
+test('satellites take their volume from the pendant bead and fade away on short or viscous threads', () => {
+  const drop = (viscosity, orbDripLength) => m.hangingDrop(
+    { ...dripping, orbDripVar: 0, viscosity, orbDripLength }, 1, 1, 1,
+  )
+  const satellite = d => d.beads[1] ** 3 + d.beads[3] ** 3
+  const water = drop(1, 4)
+  assert.ok(water.beads[1] && water.beads[3])
+  assert.equal(satellite(drop(8500, 4)), 0)
+  assert.equal(satellite(drop(1, .8)), 0)
+  assert.ok(satellite(drop(1, 1.1)) < satellite(drop(1, 1.5)))
+  for (const viscosity of [1, 75, 200, 8500])
+    for (const length of [.5, 1.2, 2.7, 4]) {
+      const d = drop(viscosity, length)
+      close(d.radius ** 3 + satellite(d), dripping.orbDripRadius ** 3, 1e-12)
+    }
+})
 
 test('A drop falls on from where it hung, and the small drops of its neck follow it', () => {
   for (const orbRibbons of [0, 1])
@@ -418,4 +600,41 @@ test('Sheet reflection activation follows the liquid mix and excludes still, fro
     m.localSheet({ ...other, liquid: 'Water', liquidB: 'Sand', liquidMix: 100 }, false, true),
     false,
   )
+})
+
+test('The whole spike loop fits the sleeve, even when the peak comes before the ring opens', () => {
+  const profile = new m.RibbonProfile()
+  for (const orbMorph of [0, 35, 70, 100]) {
+    for (const orbRibbons of [0, 1]) {
+      for (const orbSpikes of [0, 55, 100]) {
+        const s = { ...ring, orbMorph, orbRibbons, orbSpikes, orbHalfTurns: -3, orbMorphHz: .5 }
+        const limit = m.spikeReach(s)
+        let peak = 0
+        for (let i = 0; i <= 100; i++) {
+          profile.update(s, i / 100)
+          assert.ok(profile.reach <= limit + 1e-8)
+          peak = Math.max(peak, profile.reach)
+        }
+        close(peak, limit, .001)
+      }
+    }
+  }
+})
+
+test('A Spheres morph plays in the scene after a file or link round trip without the editor', async () => {
+  const camera = new m.CameraRig(), sim = new m.Simulation()
+  const s = { ...m.preset(0), orbCount: 1, orbRibbons: 1, orbSpikes: 92, orbSpikeCount: 13, orbMorphHz: .25, orbMorph: 85 }
+  const saved = m.sceneJSON(s, camera, sim, 0)
+  const link = await m.shareURL(saved, 'https://example.org/')
+  const field = new m.SuspendedField()
+  for (const copy of [saved, await m.readShare(new URL(link).hash)]) {
+    const restored = m.restoreScene(copy, camera, sim).settings
+    field.update(restored, 0)
+    close(field.profile.spikes, .85 * .92)
+    assert.equal(field.profile.points, 13)
+    assert.ok(field.profile.major > field.profile.width)
+    field.update(restored, 2)
+    close(field.profile.spikes, 0)
+    close(field.profile.major, 0)
+  }
 })

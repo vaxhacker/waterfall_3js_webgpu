@@ -10,7 +10,7 @@ import {emptyChains, type EffectChains} from '@waterfallsim/studio/scene/effect-
 import { once } from '@waterfallsim/studio/scene/once'
 import { scored, scoreWiring, sensorScores } from '@waterfallsim/studio/scene/collections/sensor-patches'
 import { performances } from '@waterfallsim/studio/scene/collections'
-import { suspension } from '@waterfallsim/studio/scene/suspended'
+import { originalSuspension } from '@waterfallsim/studio/scene/suspended'
 import scenes from './config/scenes.json'
 import { core, initial, initialLiquid, initialOscillators, sceneChoices } from '@waterfallsim/studio/scene/core-settings'
 import { sanctuaryOpening } from '@waterfallsim/studio/scene/studio-materials'
@@ -354,7 +354,7 @@ export const motionDefaults = {
   ...dyeDefaults,
   ...waterLight.defaults,
   ...stability.defaults,
-  ...suspension.defaults,
+  ...originalSuspension.defaults,
   ...veil.defaults,
   ...sandDefaults,
   ...cascadeDefaults,
@@ -510,7 +510,7 @@ export const controls = {
   ...dye.controls,
   ...waterLight.controls,
   ...stability.controls,
-  ...suspension.controls,
+  ...originalSuspension.controls,
   ...veil.controls,
   ...sandControls,
   ...cascadeControls,

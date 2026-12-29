@@ -27,6 +27,8 @@ export class RecordSleeve extends LitElement {
   readSpheres: SphereFeed | undefined
   /** Told where the orbs are, the middle one first, for the stops among them. */
   place?: (spots: readonly Spot[]) => void
+  /** Sample the field just painted on the same visible clock. */
+  inspect: ((field: SuspendedField, time: number) => void) | undefined
   /** True while a stop is in hand. The frame waits for it to be let go. */
   busy: (() => boolean) | undefined
   /** The middle orb on the picture now. */
@@ -131,6 +133,7 @@ export class RecordSleeve extends LitElement {
     }
     this.spot = spots[0]
     this.place?.(spots)
+    this.inspect?.(field, time)
   }
   protected override render() {
     return html``

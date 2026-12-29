@@ -1,7 +1,7 @@
 import { Vector3 } from 'three'
 import type { Body } from '@waterfallsim/studio/scene/dynamics'
 import { dripMoment, dripPace, dripPlaces, dripThickness, hangingDrop, maxDripPlaces } from '@waterfallsim/studio/scene/drips'
-import { RibbonProfile, beadNoise, formDials, maxFlyingBeads } from '@waterfallsim/studio/scene/liquid-forms'
+import { RibbonProfile, beadNoise, formDials, maxFlyingBeads, sphereShapes } from '@waterfallsim/studio/scene/liquid-forms'
 import { riverAt, riverPoint, riverYaw } from '@waterfallsim/studio/scene/channel'
 import type { OrbResponse } from '@waterfallsim/studio/scene/sphere-contacts'
 import { defineDials } from '@waterfallsim/sdk/parameters/dials'
@@ -14,7 +14,9 @@ export const primaries = 32
 export const satellites = 64
 export const sphereLimit = primaries + satellites
 
-export const suspension = defineDials({
+// Scene links address controls by position. Keep this block in its
+// original slot and append the new shape controls at the end of settings.
+export const originalSuspension = defineDials({
   ...formDials,
   orbCount: [
     0,
@@ -517,6 +519,12 @@ export const suspension = defineDials({
   ],
 })
 
+export const suspension = {
+  defaults: { ...originalSuspension.defaults, ...sphereShapes.defaults },
+  controls: { ...originalSuspension.controls, ...sphereShapes.controls },
+  advice: { ...originalSuspension.advice, ...sphereShapes.advice },
+}
+
 export const sphereRecipes = {
   Clear: {
     orbCount: 1,
@@ -567,6 +575,17 @@ export const sphereRecipes = {
     orbCount: 1, orbRibbons: 1, orbRadius: 1.68, orbY: 3, orbZ: 2,
     orbHalfTurns: 0, orbBandDepth: 1, orbBandWidth: .25, orbBandTilt: 42,
     orbTint: .08, orbRipple: .012, orbDispersion: .026, orbDrip: 2, orbDripSites: 2,
+  },
+  'Alien bloom': {
+    orbCount: 1, orbRadius: 1.14, orbY: 3.12, orbZ: 2, orbSpikes: 100, orbSpikeCount: 11,
+    orbMorphHz: .22, orbBandTurn: .064, orbBandTilt: 28, orbMirror: .89, orbRough: .085,
+    orbHue: 172, orbTint: .68, orbGlow: .18, orbFilm: .64, orbRipple: .008,
+  },
+  'Thorn halo': {
+    orbCount: 1, orbRibbons: 1, orbRadius: 1.58, orbY: 3.12, orbZ: 2, orbHalfTurns: 0,
+    orbBandDepth: 1, orbBandWidth: .31, orbBandTilt: 63, orbBandTurn: .039,
+    orbSpikes: 94, orbSpikeCount: 15, orbMorphHz: .105, orbMirror: .82, orbRough: .065,
+    orbHue: 288, orbTint: .59, orbFilm: .46, orbGlow: .16, orbRipple: .008,
   },
   Chrome: {
     orbCount: 5,
@@ -717,7 +736,7 @@ export function sphereAnchor(s: Settings, travel = 0) {
 // Each instance holds a center and equatorial radius, polar radius,
 // tint and phase, a link to a touching neighbor, and a surface impulse.
 export const sphereStride = 16
-export const headerLength = 40
+export const headerLength = 44
 // Each hanging drop also has a row for its neck, after all the instances.
 export const neckStride = 12
 export const neckStart = headerLength + (sphereLimit + maxDripPlaces + maxFlyingBeads) * sphereStride
@@ -755,7 +774,11 @@ export class SuspendedField {
     const primary = Math.max(0, Math.min(primaries, Math.round(s.orbCount)))
     this.time = time
     this.shades.fill(0)
-    this.ribbons = Math.max(0,Math.min(primary, Math.round(s.orbRibbons)))
+    // Mesh instances come first. A zero ribbon count leaves a round
+    // base for spikes, and satellites always keep their analytic lenses.
+    const selected = Math.min(primary, Math.round(s.orbRibbons))
+    this.ribbons = s.orbMorph ? selected : 0
+    if (s.orbMorph && s.orbSpikes && !selected) this.ribbons = primary
     if (!primary) {
       this.count = 0
       return
@@ -782,6 +805,13 @@ export class SuspendedField {
     const scale=Math.sqrt(Math.max(1,this.ribbons/3))
     this.segments=Math.max(48,Math.ceil([72,104,192,256][quality]!/scale))
     this.sides=2*Math.max(7,Math.ceil([8,12,18,24][quality]!/scale))
+    if (band.spikes) {
+      // Put vertices exactly on each tip and each half-pitch between
+      // tips, including on the coarsest mesh in a crowded group.
+      const pitch = 2 * band.points
+      this.segments = pitch * Math.max(3, Math.ceil(this.segments / pitch))
+      this.sides = 12 * Math.max(3, Math.ceil(this.sides / 8))
+    }
     a.set([
       ior,
       mirror,
@@ -808,6 +838,7 @@ export class SuspendedField {
       this.segments, this.sides, s.orbShimmer, s.orbShimmerSize,
       s.orbShimmerHz, 0, 0, 0,
       0,0,0,0,
+      band.spikes, band.points, band.arc, band.reach,
     ])
     this.casts.fill(-1)
     for (let i = 0; i < n; i++) {
@@ -837,9 +868,11 @@ export class SuspendedField {
         const turn = phase + clock * (0.42 + random(seed, i, 2) * 0.39)
         const elevation = 2 * random(seed, i, 3) - 1
         const radial = Math.sqrt(1 - elevation * elevation)
+        // A spike changes the bounding box, not the satellite's radius or orbit.
         const parent = Math.cbrt(a[p + 3]! ** 2 * a[p + 4]!)
-        r = parent * s.orbBead * (0.36 + 0.64 * random(seed, i, 4))
-        const separation = parent * (1 + s.orbGap) + r
+        const radius = p < headerLength + this.ribbons * sphereStride ? parent / band.reach : parent
+        r = radius * s.orbBead * (0.36 + 0.64 * random(seed, i, 4))
+        const separation = radius * (1 + s.orbGap) + r
         x = a[p]! + Math.cos(turn) * separation * radial
         y = a[p + 1]! + elevation * separation
         z = a[p + 2]! + Math.sin(turn) * separation * radial
@@ -862,8 +895,9 @@ export class SuspendedField {
           (0.42 * s.orbElastic * Math.sin(phase + spring + 0.47 * clock)) /
             Math.sqrt(0.74 + 0.26 * s.orbTension),
         )
-      const equator = r / Math.sqrt(shape),
-        pole = r * shape
+      const bound = i < this.ribbons ? r * band.reach : r
+      const equator = bound / Math.sqrt(shape),
+        pole = bound * shape
       a[k] = x
       const base = s.orbAnchor
         ? (riverAt(s, x, z)?.height ?? (s.orbAnchor <= 1 ? 6.48 : 0)) * Math.min(1, s.orbAnchor)
@@ -909,29 +943,32 @@ export class SuspendedField {
     }
   }
 
-  /** The lowest wet place of a form, `out` of it by a share of its spread and
-   * towards an angle. Where another form covers that place, its own lowest one. */
+  /** Instantaneous low point for runoff, or a spot on a round lens. */
   attach(i: number, out: number, angle: number, point: Vector3) {
-    const a = this.data, k = headerLength + i * sphereStride
     if (i < this.ribbons) this.profile.underside(out * Math.cos(angle), point)
     else {
       const radial = 0.5 * out
       point.set(radial * Math.cos(angle), -Math.sqrt(1 - radial * radial), radial * Math.sin(angle))
     }
+    return this.placed(i, point)
+  }
+
+  private placed(i: number, point: Vector3) {
+    const a = this.data, k = headerLength + i * sphereStride
     this.host = i
     return point.set(a[k]! + point.x * a[k + 3]!, a[k + 1]! + point.y * a[k + 4]!, a[k + 2]! + point.z * a[k + 3]!)
   }
 
   /** The place that drop number `event` leaves from. Places stay where they
    * are on a form, so that one drop after another comes from the same one. */
-  private seat(s: Settings, event: number, point: Vector3) {
+  seat(s: Settings, event: number, point: Vector3) {
     const forms = Math.round(s.orbCount), places = dripPlaces(s)
     const place = (event - 1) % places, i = place % forms, seat = Math.floor(place / forms)
     const seats = Math.floor((places - 1 - i) / forms) + 1
     const near = beadNoise(s.orbSeed + 3, place), turn = beadNoise(s.orbSeed + 4, place) - 0.5
     if (i < this.ribbons) {
-      const along = seats > 1 ? (2 * (seat + 0.5 + 0.7 * turn)) / seats - 1 : turn
-      return this.attach(i, along * s.orbDripSpread, 0, point)
+      this.profile.dripPoint(s, seat, seats, turn, point)
+      return this.placed(i, point)
     }
     // One place at the bottom, the others round it.
     const out = s.orbDripSpread * (seat ? 0.75 + 0.25 * near : 0.3 * near)

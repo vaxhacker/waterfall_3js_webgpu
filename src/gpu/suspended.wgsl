@@ -19,6 +19,7 @@ struct Suspension {
   mesh: vec4f,
   glints: vec4f, // speed of the shimmer, hanging drops, first row that is a drop
   probe: vec4f,
+  shape: vec4f, // spike length, points per row, exposed arc, outside scale
   drops: array<Globule, 224>,
   necks: array<Neck, 32>,
 }
@@ -77,6 +78,35 @@ fn ribbonRotate(point: vec3f) -> vec3f {
   return vec3f(point.x * a.z + d * a.w, point.y * a.x - point.z * a.y, d * a.z - point.x * a.w);
 }
 
+// Spike height and its derivatives in the two sweep angles, shared by
+// the primary mesh and the reflected ray. The inward side stays smooth.
+fn orbSpike(u: f32, offset: vec2f) -> vec3f {
+  if (offset.x <= 0. || groupLens.shape.x <= 0.) {
+    return vec3f(0.);
+  }
+  let v = atan2(offset.y, offset.x);
+  let pitch = .5 * groupLens.shape.y;
+  let a = vec2f(pitch * u + select(0., .5 * PI, abs(v) > PI / 6.), 3. * v);
+  let h = sin(a);
+  let r = length(h);
+  let left = max(0., 1. - r);
+  let slope = -2. * groupLens.shape.x * left / max(.00001, r);
+  return vec3f(groupLens.shape.x * left * left, slope * h * cos(a) * vec2f(pitch, 3.));
+}
+
+// Implicit ellipse normal including the twist and the sides of a spike.
+fn orbGradient(radial: vec3f, radius: f32, offset: vec2f, xy: vec2f, c: f32, s: f32, spike: vec3f) -> vec3f {
+  let widths = groupLens.profile.xy;
+  let gxy = xy / (widths * widths);
+  let norm = sqrt(max(0., dot(gxy, xy)));
+  let slope = spike.z * norm / max(1e-12, dot(offset, offset));
+  let across = gxy.x * c - gxy.y * s + slope * offset.y;
+  let up = gxy.x * s + gxy.y * c - slope * offset.x;
+  let tangent = groupLens.counts.w * (gxy.x * xy.y - gxy.y * xy.x) - spike.y * norm;
+  return
+    radial * across + vec3f(0., up, 0.) + vec3f(-radial.z, 0., radial.x) * (tangent / max(.00001, radius));
+}
+
 fn ribbonVertex(id: u32, index: u32, d: Globule) -> OrbWindow {
   let loc = id % 6u;
   let steps = u32(groupLens.mesh.x);
@@ -88,20 +118,39 @@ fn ribbonVertex(id: u32, index: u32, d: Globule) -> OrbWindow {
   let u = f32(col % steps) * (2. * PI) / f32(steps);
   let v = f32((row + shift) % sides) * (2. * PI) / f32(sides);
   let widths = groupLens.profile.xy;
-  let xy = widths * vec2f(cos(v), sin(v));
-  let gxy = xy / (widths * widths);
+  var xy = widths * vec2f(cos(v), sin(v));
   let alpha = groupLens.profile.z + twist * u;
   let c = cos(alpha);
   let s = sin(alpha);
   let radial = vec3f(cos(u), 0., sin(u));
-  let axis = vec3f(0., 1., 0.);
-  let radius = groupLens.profile.w + xy.x * c - xy.y * s;
-  let gradient =
-    radial * (gxy.x * c - gxy.y * s)
-      + axis * (gxy.x * s + gxy.y * c)
-      + vec3f(-radial.z, 0., radial.x) * (twist * (gxy.x * xy.y - gxy.y * xy.x) / radius);
+  var offset = vec2f(xy.x * c - xy.y * s, xy.x * s + xy.y * c);
+  var spike = vec3f(0.);
+  if (groupLens.shape.x > 0. || groupLens.profile.w < widths.x) {
+    // Use physical angles for the pointed surface. A full turn is
+    // periodic even on an odd half twist. Close spindle caps on the axis.
+    let arc = groupLens.shape.z;
+    let sampleRow = select(row % sides, row, groupLens.profile.w < widths.x);
+    let angle = clamp((2. * f32(sampleRow) / f32(sides) - 1.) * PI, -arc, arc);
+    let ray2 = vec2f(cos(angle), sin(angle));
+    spike = orbSpike(u, ray2);
+    let local = vec2f(dot(ray2, vec2f(c, s)), dot(ray2, vec2f(-s, c)));
+    let size = (1. + spike.x) / length(local / widths);
+    xy = local * size;
+    offset = ray2 * size;
+    if (abs(angle) >= arc && groupLens.profile.w < widths.x) {
+      offset.x = -groupLens.profile.w;
+    }
+    // At the cusp use the slope on this triangle's side of the point.
+    if (spike.x > 0. && spike.x > .9999 * groupLens.shape.x) {
+      let du = select(.0001, -.0001, loc == 1u || loc == 4u || loc == 5u);
+      let dv = select(.0001, -.0001, loc == 2u || loc == 3u || loc == 5u);
+      spike = orbSpike(u + du, vec2f(cos(angle + dv), sin(angle + dv)));
+    }
+  }
+  let radius = groupLens.profile.w + offset.x;
+  let gradient = orbGradient(radial, radius, offset, xy, c, s, spike);
   let normal = normalize(ribbonRotate(gradient) / orbScale(d));
-  let p = d.ball.xyz + orbScale(d) * ribbonRotate(radial * radius + axis * (xy.x * s + xy.y * c));
+  let p = d.ball.xyz + orbScale(d) * ribbonRotate(radial * radius + vec3f(0., offset.y, 0.));
   return OrbWindow(g.vp * vec4f(scenePoint(p), 1.), vec2f(0.), index, p, normal);
 }
 
@@ -299,7 +348,7 @@ struct OrbExit {
 fn orbRay(p: vec3f, dir: vec3f, n: vec3f, eta: f32, a: Globule, ribbon: bool) -> OrbExit {
   let inner = refract(dir, n, 1. / eta);
   if (ribbon) {
-    let thickness = 2. * groupLens.profile.y * a.form.w / max(.12, abs(dot(inner, n)));
+    let thickness = 2. * groupLens.profile.y * groupLens.shape.w * a.form.w / max(.12, abs(dot(inner, n)));
     return OrbExit(p + inner * thickness, normalize(mix(dir, inner, .52)), thickness, 1.);
   }
   let b = partner(a);
@@ -371,6 +420,23 @@ fn ribbonLocal(v: vec3f) -> vec3f {
   return vec3f(v.x * a.z - v.z * a.w, v.y * a.x + d * a.y, d * a.x - v.y * a.y);
 }
 
+// Local gradient and signed distance shared by reflections and wet joins.
+// The radial bound stays outside this function to skip empty ray steps.
+fn ribbonSurface(q: vec3f, r: f32, offset: vec2f) -> vec4f {
+  let widths = groupLens.profile.xy;
+  let u = atan2(q.z, q.x);
+  let angle = groupLens.profile.z + groupLens.counts.w * u;
+  let c = cos(angle);
+  let s = sin(angle);
+  let uv = vec2f(dot(offset, vec2f(c, s)), dot(offset, vec2f(-s, c)));
+  let grad = uv / (widths * widths);
+  let norm = sqrt(max(0., dot(uv, grad)));
+  let spike = orbSpike(u, offset);
+  let slope = orbGradient(vec3f(q.x, 0., q.z) / r, r, offset, uv, c, s, spike);
+  let gap = (norm - 1. - spike.x) * norm / max(.00001, length(slope));
+  return vec4f(slope, gap);
+}
+
 // Same elliptical cross section and twist as ribbonVertex and RibbonProfile.
 // The outer ellipsoid only bounds the search. A ray through the hole misses.
 fn ribbonReturn(p: vec3f, dir: vec3f, index: u32, start: f32, stop: f32) -> ReturnHit {
@@ -380,32 +446,22 @@ fn ribbonReturn(p: vec3f, dir: vec3f, index: u32, start: f32, stop: f32) -> Retu
   let v = ribbonLocal(dir / axes);
   let scale = inverseSqrt(dot(v, v));
   let widths = groupLens.profile.xy;
-  let twist = groupLens.counts.w;
   var t = start;
-  for (var step = 0u; step < 18u; step++) {
+  for (var step = 0u; step < select(18u, 36u, groupLens.shape.x > 0.); step++) {
     if (t >= stop) {
       break;
     }
     let q = o + t * v;
     let r = max(.00001, length(q.xz));
     let offset = vec2f(r - groupLens.profile.w, q.y);
-    let tube = length(offset) - widths.x;
+    let tube = length(offset) - widths.x * (1. + groupLens.shape.x);
     if (tube > .02) {
       t += tube * scale;
       continue;
     }
-    let u = atan2(q.z, q.x);
-    let angle = groupLens.profile.z + twist * u;
-    let c = cos(angle);
-    let s = sin(angle);
-    let uv = vec2f(dot(offset, vec2f(c, s)), dot(offset, vec2f(-s, c)));
-    let grad = uv / (widths * widths);
-    let norm = sqrt(max(0., dot(uv, grad)));
-    let tangent = twist * (grad.x * uv.y - grad.y * uv.x) / r;
-    let radial = grad.x * c - grad.y * s;
-    let slope =
-      vec3f((q.x * radial - q.z * tangent) / r, grad.x * s + grad.y * c, (q.z * radial + q.x * tangent) / r);
-    let gap = max(tube, (norm - 1.) * norm / max(.00001, length(slope)));
+    let surface = ribbonSurface(q, r, offset);
+    let slope = surface.xyz;
+    let gap = max(tube, surface.w);
     if (gap < min(.0016, .12 * widths.y)) {
       if (dot(slope, slope) < 1e-12) {
         break;
@@ -416,7 +472,7 @@ fn ribbonReturn(p: vec3f, dir: vec3f, index: u32, start: f32, stop: f32) -> Retu
       }
       break;
     }
-    t += gap * scale;
+    t += max(tube, gap / (1. + 2. * groupLens.shape.x)) * scale;
   }
   return ReturnHit(1e6, index, vec3f(0.), 0.);
 }
