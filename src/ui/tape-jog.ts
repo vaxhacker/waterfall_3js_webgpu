@@ -3,7 +3,7 @@ import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import { html, LitElement, type PropertyValues } from 'lit'
 import type { SpeakerJog } from '@waterfallsim/studio/scene/speaker-jog'
 import type { TapePosition } from '@waterfallsim/studio/scene/jog-kernel'
-import { tapeFeel } from '@waterfallsim/studio/ui/tape-feel'
+import { tapeFeel, tapeSensitivity } from '@waterfallsim/studio/ui/tape-feel'
 import { emit, focusWindow } from '@waterfallsim/studio/ui/events'
 import styles from './styles/tape-jog.css'
 
@@ -107,7 +107,7 @@ export class TapeJog extends LitElement {
     const dx = e.clientX - hand.x
     const orbit = hand.orbit
     if (!hand.moved && (orbit ? Math.hypot(dx, e.clientY - hand.y) : Math.abs(dx)) < 3) return
-    let seconds = dx / 24
+    let seconds: number
     if (orbit) {
       const x = e.clientX - orbit.cx, y = e.clientY - orbit.cy
       const angle = Math.atan2(y, x), delta = angle - orbit.angle
@@ -116,7 +116,7 @@ export class TapeJog extends LitElement {
       // arc crosses ±π without accidentally scrubbing a whole turn.
       if (Math.hypot(x, y) < orbit.radius * .25) return
       seconds = Math.atan2(Math.sin(delta), Math.cos(delta)) * orbit.seconds / (2 * Math.PI)
-    }
+    } else seconds = dx / 24 * tapeSensitivity(tapeFeel())
     if (!seconds) return
     this.engage()
     hand.x = e.clientX
@@ -169,7 +169,7 @@ export class TapeJog extends LitElement {
       <button class="counter" title=${canReturn ? `Back to ${returnDelay.toFixed(1)} seconds behind live` : action} ?disabled=${!available} aria-label=${action} @click=${this.counter}>
         <i class=${state === 'LIVE' ? 'on' : ''}></i>${state === 'PLAY' ? text : canReturn ? '↶ Back' : state}
       </button>
-      ${this.rotationSeconds ? html`<span class="calibration">${this.rotationSeconds === 6 ? '6 s / rev' : '33 ⅓ RPM'}</span>` : null}
+      ${this.rotationSeconds ? html`<span class="calibration">${this.rotationSeconds === 1.8 ? '33 ⅓ RPM' : `${Number(this.rotationSeconds.toFixed(2))} s / rev`}</span>` : null}
       </div>
       <div class="well">
         <div class="roller" role="slider" aria-label="Tape position" title=${hint} aria-description=${hint}

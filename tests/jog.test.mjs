@@ -154,13 +154,18 @@ test('inertia changes only the coast after the hand leaves the wheel', () => {
   assert.ok(long.speed < short.speed)
 })
 
-test('SCRUBZ remembers only three bounded controls, even with a damaged preference', async () => {
+test('SCRUBZ preserves old preferences and bounds the four controls even with damaged storage', async () => {
   const { outputFiles } = await build({ entryPoints: ['src/ui/tape-feel.ts'], bundle: true, format: 'esm', write: false, target: 'es2022' })
-  const { readFeel, studioFeel } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
+  const { readFeel, studioFeel, tapeSensitivity } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
   assert.equal(readFeel(null), studioFeel)
   assert.deepEqual(readFeel({ torque: NaN, inertia: '90' }), studioFeel)
   assert.deepEqual(readFeel({ torque: 104, inertia: 42.8, brake: -5, samples: [0, 1] }),
-    { torque: 100, inertia: 43, brake: 0 })
+    { torque: 100, inertia: 43, brake: 0, sensitivity: 50 })
+  assert.equal(tapeSensitivity(readFeel({ torque: 94, inertia: 0, brake: 98 })), 1)
+  for (const [sensitivity, expected] of [[-3, .25], [25, .5], [50, 1], [75, 2], [103, 4],
+    [NaN, 1], [Infinity, 1], ['fast', 1]]) {
+    assert.equal(tapeSensitivity(readFeel({ sensitivity })), expected)
+  }
 })
 
 async function monitor() {

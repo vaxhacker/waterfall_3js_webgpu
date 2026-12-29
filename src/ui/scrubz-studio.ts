@@ -3,21 +3,26 @@ import { html, LitElement } from 'lit'
 import type { TapePosition } from '@waterfallsim/studio/scene/jog-kernel'
 import type { SpeakerJog } from '@waterfallsim/studio/scene/speaker-jog'
 import { RotaryDrag } from '@waterfallsim/studio/ui/rotary'
-import { setTapeFeel, studioFeel, tapeFeel, type TapeFeel } from '@waterfallsim/studio/ui/tape-feel'
+import { setTapeFeel, studioFeel, tapeFeel, tapeSensitivity, type TapeFeel } from '@waterfallsim/studio/ui/tape-feel'
 import { watchMeter } from '@waterfallsim/studio/ui/window-stack'
 import '@waterfallsim/studio/ui/tape-jog'
 import { reelFace, recordFace } from '@waterfallsim/studio/ui/jog-platter'
 import style from './styles/scrubz.css'
 
-const wheels = [
+const motor = [
   ['torque', 'Torque', 'Pickup', 'How quickly tape reaches the speed of your hand.'],
   ['inertia', 'Inertia', 'Coast', 'How far a flick carries the tape after you let go.'],
   ['brake', 'Brake', 'Stop', 'How quickly tape stops when you hold the wheel still.'],
 ] as const
 
+const wheels = [
+  ['sensitivity', 'Sensitivity', 'Travel', 'How far a turn or drag moves the tape in SCRUBZ and Volume. Double-click to reset to 1×.'],
+  ...motor,
+] as const
+
 const feels = [
   ['Direct', { torque: 94, inertia: 0, brake: 98 }, 'Quick turns with almost no coast'],
-  ['Studio', studioFeel, 'Restore the original tape settings'],
+  ['Studio', studioFeel, 'Restore the original torque, inertia and brake'],
   ['Glide', { torque: 18, inertia: 78, brake: 32 }, 'Slow starts and a long coast'],
 ] as const
 
@@ -72,7 +77,8 @@ export class ScrubzStudio extends LitElement {
     const now = performance.now()
     const elapsed = this.last ? Math.min(100, now - this.last) : 0
     this.last = now
-    // Match the angle-to-time conversion on the rim, in both directions.
+    // Sensitivity changes the distance requested by hand. Normal playback
+    // still turns at the nominal speed of the selected wheel.
     const circle = this.vinyl ? 1800 : 6000
     this.angle = (this.angle + elapsed * 360 / circle * Math.max(-10, Math.min(10, speed))) % 360
     this.renderRoot.querySelector('.rotor')?.setAttribute('transform', `rotate(${this.angle})`)
@@ -87,12 +93,13 @@ export class ScrubzStudio extends LitElement {
   }
   private dial([name, label, sub, tip]: typeof wheels[number]) {
     const value = this.feel[name]
+    const reading = name === 'sensitivity' ? `${Number(tapeSensitivity(this.feel).toFixed(2))}×` : `${value}%`
     return html`<label title=${tip}>
       <span class="name">${label}</span>
       <span class="dial" style=${`--turn:${value * 2.7 - 135}deg`}>
         <span class="knob"></span>
         <input type="range" min="0" max="100" step="1" aria-label=${label} aria-description=${tip}
-          .value=${String(value)} aria-valuetext=${`${value}%`} ?disabled=${this.preview}
+          .value=${String(value)} aria-valuetext=${reading} ?disabled=${this.preview}
           @input=${(e: Event) => this.set({ ...this.feel, [name]: (e.target as HTMLInputElement).valueAsNumber })}
           @pointerdown=${(e: PointerEvent) => this.drag.start(e, value)}
           @pointermove=${(e: PointerEvent) => this.drag.move(e)}
@@ -101,7 +108,7 @@ export class ScrubzStudio extends LitElement {
           @wheel=${(e: WheelEvent) => this.drag.wheel(e)}
           @dblclick=${() => this.set({ ...this.feel, [name]: studioFeel[name] })}>
       </span>
-      <span class="reading">${sub} <b>${value}%</b></span>
+      <span class="reading">${sub} <b>${reading}</b></span>
     </label>`
   }
 
@@ -116,7 +123,7 @@ export class ScrubzStudio extends LitElement {
         </div>
       </header>
       <div class="mechanism">
-        <tape-jog deck .rotationSeconds=${this.vinyl ? 1.8 : 6} @swap-wheel=${() => this.face(!this.vinyl)}
+        <tape-jog deck .rotationSeconds=${(this.vinyl ? 1.8 : 6) * tapeSensitivity(this.feel)} @swap-wheel=${() => this.face(!this.vinyl)}
           .onPosition=${this.spin} .jog=${this.jog}
           .shown=${this.visible && !document.hidden && !this.preview} .muted=${this.muted} .paused=${this.paused}>
           ${this.vinyl ? recordFace : reelFace}
@@ -125,8 +132,8 @@ export class ScrubzStudio extends LitElement {
       <div class="dials">${wheels.map(w => this.dial(w))}</div>
       <div class="keys" role="group" aria-label="Tape feel">
         ${feels.map(([label, feel, tip]) => html`<button type="button" title=${tip} ?disabled=${this.preview}
-          aria-pressed=${wheels.every(([key]) => this.feel[key] === feel[key])}
-          @click=${() => this.set(feel)}>${label}</button>`)}
+          aria-pressed=${motor.every(([key]) => this.feel[key] === feel[key])}
+          @click=${() => this.set({ ...feel, sensitivity: this.feel.sensitivity })}>${label}</button>`)}
       </div>
       <p>${waiting}</p>
     </section>`

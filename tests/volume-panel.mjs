@@ -543,6 +543,62 @@ export async function checkSpeakerTape(fixture, page) {
     await app.getByRole('button', { name: 'Glide', pressed: true }).waitFor()
     assert.equal(await app.getByRole('slider', { name: 'Inertia' }).inputValue(), '78')
 
+    // Measure the commands from real pointer drags, before the motor adds
+    // momentum or the read head runs into an end of the tape.
+    const sensitivity = app.getByRole('slider', { name: 'Sensitivity' })
+    const travel = await fixture.evaluateHandle(el => {
+      const jog = el.lab.audio.jog, move = jog.move
+      let total = 0
+      jog.move = function (command) {
+        if (command.type === 'turn') total += command.seconds
+        return move.call(this, command)
+      }
+      return { take() { const seconds = total; total = 0; return seconds }, stop() { delete jog.move } }
+    })
+    const drag = async (control, expected, rim = false) => {
+      await control.scrollIntoViewIfNeeded()
+      const { x, y, width, height } = await control.boundingBox()
+      const cx = x + width / 2, cy = y + height / 2
+      await page.mouse.move(cx + (rim ? .4 * width : 0), cy)
+      await page.mouse.down()
+      await page.mouse.move(rim ? cx : cx - 24, rim ? cy - .4 * height : cy, { steps: 6 })
+      await page.mouse.up()
+      const seconds = await travel.evaluate(log => log.take())
+      assert.ok(Math.abs(seconds - expected) < Math.abs(expected) * .03, `expected ${expected} s, got ${seconds}`)
+      await control.press('End')
+    }
+    try {
+      assert.equal(await sensitivity.getAttribute('aria-valuetext'), '1×')
+      await sensitivity.press('Home')
+      assert.equal(await sensitivity.getAttribute('aria-valuetext'), '0.25×')
+      assert.equal(await app.evaluate(() => JSON.parse(localStorage.getItem('cascade.scrubz.v1')).sensitivity), 0)
+      await capture('fine-320')
+      await drag(deck, -.25)
+      await drag(deck, -1.8 / 16, true)
+      await reel.tap()
+      await drag(deck, -6 / 16, true)
+      await sensitivity.press('End')
+      await app.getByRole('button', { name: 'Direct' }).tap()
+      assert.equal(await sensitivity.getAttribute('aria-valuetext'), '4×')
+      assert.equal(await app.locator('.calibration').textContent(), '24 s / rev')
+      await drag(deck, -6, true)
+      await drag(deck, -4)
+      await deck.press('ArrowLeft')
+      await page.waitForFunction(el => Math.abs(el.position.behind - 1) < .001,
+        await app.locator('tape-jog').elementHandle())
+      await deck.press('End')
+      await page.setViewportSize({ width: 820, height: 556 })
+      await speaker.press('ArrowDown')
+      await panel.locator('.roller[aria-disabled=false]').waitFor()
+      await drag(wheel, -4)
+      await wheel.press('Escape')
+      await sensitivity.dblclick()
+      assert.equal(await sensitivity.getAttribute('aria-valuetext'), '1×')
+    } finally {
+      await travel.evaluate(log => log.stop())
+      await travel.dispose()
+    }
+
     // Two commands in the same task reach the worklet before its next
     // position report. Wait for fresh audio frames, not the cached LIVE badge.
     const behind = await fixture.evaluate(el => {
