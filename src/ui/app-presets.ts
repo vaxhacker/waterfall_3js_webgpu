@@ -85,6 +85,8 @@ function readLoupe({ zoom, size, mode, pinned, square, pixels, crosshair }: Loup
 
 function snapshot(app: AppId, { name, data }: Saved): AppPreset {
   const patch = 'patch' in data ? data.patch : {}
+  // Keep the original field on disk. Only Entrances can apply it now.
+  if (app === 'designer') delete patch.waterwayEntry
   return {
     app, name, ...data, patch, saved: name,
     recall(settings) {
@@ -109,7 +111,8 @@ export class AppPresetLibrary {
     this.keys = ownedKeys(app)
     // Older material saves used the secondary inlet's setting directly.
     this.readable = app === 'gallium' ? new Set([...this.keys, 'metalTension'])
-      : app === 'caldera' ? new Set([...this.keys, 'magmaViscosity']) : this.keys
+      : app === 'caldera' ? new Set([...this.keys, 'magmaViscosity'])
+      : app === 'designer' ? new Set([...this.keys, 'waterwayEntry']) : this.keys
     this.kind = app === 'loupe' ? 'loupe' : 'settings'
     // PX-24 used to share the old layout-only format. Leave those records alone.
     this.storageKey = app === 'shroomz' ? shroomStorageKey : app === 'px24' ? 'waterfallsim.app-presets.v2.px24' : prefix + app
@@ -204,6 +207,7 @@ export class AppPresetLibrary {
   }
 
   save(name: string, data: Snapshot, replace?: string) {
+    if (this.app === 'designer' && 'patch' in data && 'waterwayEntry' in data.patch) throw Error('Invalid app preset')
     const rows = this.read()
     this.put(rows, name, data, replace)
   }
