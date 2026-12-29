@@ -766,11 +766,17 @@ export async function checkFieldRecorder(page) {
       }, { el: await micWaves.elementHandle(), live })
     }
     await checkWaves(false)
+    const checkLevel = async level => {
+      const expected = 20 * Math.log10(level)
+      await pickup.locator(`[aria-valuetext="${Math.round(expected)} dBFS"]`).waitFor()
+      const actual = Number(await meter.getAttribute('aria-valuenow'))
+      assert.ok(Math.abs(actual - expected) < 1e-5, `${level} peak read ${actual} dBFS`)
+    }
     await host.evaluate(el => el.reading.source.levels.set([.5, .125]))
-    await pickup.locator('[aria-valuetext="-6 dB"]').waitFor()
+    await checkLevel(.5)
     await checkWaves(true)
     await desk.getByRole('button', { name: /^Select mic 2,/ }).click()
-    await pickup.locator('[aria-valuetext="-18 dB"]').waitFor()
+    await checkLevel(.125)
     await checkWaves(true)
     await desk.getByRole('button', { name: 'Channel', exact: true }).click()
     await desk.getByRole('button', { name: 'Mute mic 2' }).click()
@@ -778,7 +784,7 @@ export async function checkFieldRecorder(page) {
     await checkWaves(false)
     assert.equal(await meter.getAttribute('aria-valuenow'), '-60')
     await desk.getByRole('button', { name: 'Solo mic 2' }).click()
-    await pickup.locator('[aria-valuetext="-18 dB"]').waitFor()
+    await checkLevel(.125)
     await checkWaves(true)
     await desk.getByRole('button', { name: /^Select mic 1,/ }).click()
     await pickup.locator('[aria-valuetext="Solo 2"]').waitFor()
@@ -786,7 +792,7 @@ export async function checkFieldRecorder(page) {
     await desk.getByRole('button', { name: /^Select mic 2,/ }).click()
     await desk.getByRole('button', { name: 'Mute mic 2' }).click()
     await desk.getByRole('button', { name: /^Select mic 1,/ }).click()
-    await pickup.locator('[aria-valuetext="-6 dB"]').waitFor()
+    await checkLevel(.5)
     await checkWaves(true)
     await desk.getByRole('button', { name: 'Position', exact: true }).click()
     for (const width of [320, 390, 900]) {

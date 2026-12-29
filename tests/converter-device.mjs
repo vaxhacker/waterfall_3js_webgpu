@@ -45,7 +45,7 @@ export async function checkConverter(page) {
   const picker = role('combobox', 'Master bitcrusher preset')
   const choose = async (label, option) => {
     await role('combobox', label).click()
-    const item = role('option', option)
+    const item = role('listbox', label).getByRole('option', { name: option, exact: true })
     assert.equal(await item.locator('svg').count(), 1)
     await item.click()
   }
