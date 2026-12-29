@@ -54,7 +54,6 @@ export interface Answer {
 export interface AppView {
   /** SDK sessions return only data and do not have a window to mount a panel in. */
   readonly headless?: boolean
-  readonly beforeEdit?: () => void
   readonly automation?: StudioHost['automation']
   readonly bindings?: BindingHost['read'] | undefined
   readonly clock?: Clock | undefined
@@ -172,7 +171,7 @@ class Submission implements Host {
     spend(80)
     let result: Result
     if (tool) {
-      result = this.simulator.call(tool, args, spend)
+      result = this.simulator.call(tool, args, spend, direct)
     } else if (id === 'print') {
       const parts = args.map(item => {
         const s = typeof item === 'string' ? item : display(item)
@@ -218,7 +217,7 @@ class Submission implements Host {
       windows.size || travel || this.playback || this.bindings?.profile || this.bindings?.view
     if (this.simulator.pending && (editing || this.focusPanel !== undefined || this.clear || leaving || result !== undefined))
       throw Error('Run a simulator action separately from other edits and results.')
-    if (editing) this.app.beforeEdit?.()
+    if (editing) this.app.automation?.beforeEdit()
     if (this.playback && (visit !== undefined || travel || this.asked.size || this.altered.size || glides.size))
       throw Error('Use playback commands on a separate line from scene edits.')
     if (travel && (this.asked.size || this.altered.size || glides.size || visit !== undefined)) throw Error('Going through the history needs a line without other changes to the scene.')

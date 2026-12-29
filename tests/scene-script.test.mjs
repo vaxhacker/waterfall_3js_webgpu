@@ -333,9 +333,12 @@ test('the guide uses the simulator API and preserves the reusable counter exampl
   assert.ok(examples.length >= 2)
   const repl = new m.SceneScript()
   const sent = []
-  const automation = (name, input) => {
-    if (name === 'get_status') return { paused: false }
-    sent.push([name, input])
+  const automation = {
+    beforeEdit() {},
+    call(name, input) {
+      if (name === 'get_status') return { paused: false }
+      sent.push([name, input])
+    },
   }
   const run = (source, callback) => repl.run(source, m.defaults, { automation }, callback)
   for (const [, source] of examples) {

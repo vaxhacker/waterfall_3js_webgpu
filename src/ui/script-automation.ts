@@ -1,5 +1,6 @@
 import type { AgentTool, Args } from '@waterfallsim/studio/automation/host'
 import { agentTools } from '@waterfallsim/studio/automation/tools'
+import { maxDocument, tooLarge } from '@waterfallsim/studio/scene/shared-document'
 import { Fields, type Spend, type Value } from '@waterfallsim/studio/scene/waterfall-script'
 import type { Line } from '@waterfallsim/studio/ui/script-shown'
 import type { StudioHost } from '@waterfallsim/studio/ui/script-studio'
@@ -61,25 +62,41 @@ function report(result: unknown): Line {
  * have all passed. A failed submission must never send a surge or move a camera. */
 export class SimulatorCall {
   private request?: { name: string; input: Args }
+  private scene?: string
   reply: unknown
-  constructor(private readonly send: StudioHost['automation']) {}
+  constructor(private readonly automation: StudioHost['automation']) {}
 
   get pending() { return !!this.request }
-  call(tool: AgentTool, args: Value[], spend: Spend): Value {
-    if (!this.send) throw Error('This operation needs a running WaterfallSim scene.')
+  call(tool: AgentTool, args: Value[], spend: Spend, direct: boolean): Value {
+    if (!this.automation) throw Error('This operation needs a running WaterfallSim scene.')
     if (args.length > 1 || (args.length && !(args[0] instanceof Fields)))
       throw Error('Pass one options object to ' + tool.name + '().')
     spend(5000)
-    const input = args.length ? copy(args[0], false, spend) as Args : {}
-    if (readsNow(tool)) return copy(this.send(tool.name, input), true, spend) as Value
+    // A full scene is often larger than the entire script session. Pass the
+    // immutable host string straight back only for an unmodified round trip.
+    // All other inputs, including extra fields, use the ordinary copy budget.
+    const options = args[0]
+    const roundTrip = tool.name === 'open_scene' && this.scene !== undefined &&
+      options instanceof Fields && options.entries.size === 1 && options.entries.get('json') === this.scene
+    const input = roundTrip ? { json: this.scene } : args.length ? copy(options, false, spend) as Args : {}
+    if (tool.name === 'read_scene') {
+      // A standalone request returns the file to the SDK without storing it
+      // in _. Nested reads still obey the interpreter's output and session limits.
+      if (!direct) {
+        const { json } = this.automation.call(tool.name, input) as { json: string }
+        if (json.length > maxDocument) throw tooLarge()
+        this.scene = json
+        return new Fields(new Map([['json', json]]))
+      }
+    } else if (readsNow(tool)) return copy(this.automation.call(tool.name, input), true, spend) as Value
     this.request = { name: tool.name, input }
     return undefined
   }
 
   commit(lines: Line[]): Promise<Line> | undefined {
-    if (!this.request || !this.send) return
+    if (!this.request || !this.automation) return
     const { name, input } = this.request
-    const reply = this.send(name, input)
+    const reply = this.automation.call(name, input)
     this.reply = reply
     if (reply instanceof Promise) {
       lines.push({ text: name + '…' })
@@ -87,6 +104,9 @@ export class SimulatorCall {
         wrong: true, text: clipped(error instanceof Error ? error.message : String(error)),
       }))
     }
-    lines.push(report(reply))
+    if (name === 'read_scene') {
+      const { json } = reply as { json: string }
+      lines.push({ text: `Scene JSON · ${json.length} characters` })
+    } else lines.push(report(reply))
   }
 }

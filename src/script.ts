@@ -14,7 +14,7 @@ export interface ScriptContext {
 
 export function createWaterfallScript(host: AgentHost, context: ScriptContext): WaterfallScriptAPI {
   const { signal } = context
-  const send = simulatorCommands(host, signal)
+  const automation = simulatorCommands(host, signal)
   const connected = () => {
     if (signal?.aborted) throw Error('This WaterfallSim session has ended.')
   }
@@ -22,12 +22,8 @@ export function createWaterfallScript(host: AgentHost, context: ScriptContext): 
     connected()
     if (typeof source !== 'string') throw Error('Expected WaterfallScript source text.')
     const answer = language.run(source, host.settings, {
-      ...context.view(), headless: true, automation: send, bindings: () => host.bindings.read(),
+      ...context.view(), headless: true, automation, bindings: () => host.bindings.read(),
       history: host.history, events: host.events, openApps: host.apps,
-      beforeEdit() {
-        if (host.blocked) throw Error(host.blocked)
-        if (host.waitingForMix) throw Error('The other side of the mix is loading.')
-      },
     })
     const { bindings, showBinding, playback, visit, glides, patch, windows, travel } = answer
     const lines = [...answer.lines]
@@ -41,11 +37,14 @@ export function createWaterfallScript(host: AgentHost, context: ScriptContext): 
     if (glides.size) host.glide(glides, changed ? patch : undefined)
     else if (changed) host.change(patch)
     if (travel?.event === 'history-go') host.goToStep(travel.detail)
-    else if (travel) await host.act(travel.detail < 0 ? 'undo' : 'redo')
+    else if (travel) {
+      await automation.call('do_action', { action: travel.detail < 0 ? 'undo' : 'redo' })
+      connected()
+    }
     for (const [id, open] of windows) host.setApp(id, open)
     if (showBinding) {
-      const error = await host.bindings.show(showBinding)
-      if (error) throw Error(error)
+      const { source, test } = showBinding
+      await automation.call('show_binding', { source, ...(test === null ? { endTest: true } : { level: test }) })
     }
     return {
       lines: lines.map(({ text, note }) => note ? text + ' · ' + note : text),
@@ -60,7 +59,9 @@ export function createWaterfallScript(host: AgentHost, context: ScriptContext): 
     },
     async call(name, input = {}) {
       connected()
-      return structuredClone(await send(name, structuredClone(input)))
+      const result = automation.call(name, structuredClone(input))
+      // Snapshot synchronous reads before another client can move the scene.
+      return structuredClone(result instanceof Promise ? await result : result)
     },
     session() {
       connected()

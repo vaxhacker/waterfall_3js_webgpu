@@ -30,6 +30,8 @@ const liveScene = get_status()
 if (!liveScene.paused) send_surge({ across: -30, size: 1.5 })
 ```
 
+For full scene files, `read_scene()` reports the document size in the terminal and returns the JSON to the SDK. The file can exceed the session’s memory limit, so this call leaves `_` alone. Use `open_scene(read_scene())` to reload the current scene, or keep a copy outside the interpreter with the SDK.
+
 Use one simulator action at the end of a submission. Submit ordinary edits, playback or history moves separately. WaterfallScript checks the script before sending the action. Actions, picture probes and encyclopedia requests report in the transcript. A delayed reply returns to the original entry even if you have switched tabs. If a request fails after dispatch, the simulator reports the failure there.
 
 For a live slider, use `flow()`. To reach 17 m³/s over four seconds, use `flow(17, 4)`. A separate `undo()` goes back one scene edit. A splash or a camera movement may have no corresponding history entry.

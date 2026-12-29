@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { build } from 'esbuild'
 import { litStyles } from '../build/styles.mjs'
+import { deferred } from './deferred.mjs'
 
 const { outputFiles } = await build({
   plugins: [litStyles],
@@ -1335,6 +1336,112 @@ test('a failed script cannot dispatch an action, smuggle a callback or bypass a 
   await assert.rejects(session.run('flow(15)'), /ended/)
   await assert.rejects(api.call('get_status'), /ended/)
   assert.deepEqual(calls, [])
+})
+
+test('normal prompt edits respect the same host, mix and lifetime checks as commands and SDK edits', async () => {
+  const { api, calls, host, controller, enter } = connectedScene()
+  const session = api.session()
+  host.blocked = 'Picture in use'
+  for (const source of ['flow(12)', 'rain(70, 3)', 'scene("Victoria Falls")', 'open("events")']) {
+    const answer = enter(source)
+    assert.match(answer.lines[0].text, /Picture in use/, source)
+    assert.deepEqual(answer.patch, {})
+    await assert.rejects(session.run(source), /Picture in use/)
+  }
+  host.blocked = undefined
+  host.waitingForMix = true
+  assert.match(enter('const pendingChange = 1; flow(15)').lines[0].text, /other side/)
+  assert.match(enter('pendingChange').lines[0].text, /Unknown name/)
+  assert.equal(enter('get_status().loading').lines[0].text, 'true')
+  await assert.rejects(session.run('flow(15)'), /other side/)
+  host.waitingForMix = false
+  assert.equal(enter('flow(15)').patch.flow, 15)
+  controller.abort()
+  assert.match(enter('flow(16)').lines[0].text, /cancelled|ended/)
+  assert.deepEqual(calls, [])
+})
+
+test('non-record SDK inputs cannot silently dispatch actions with default arguments', async () => {
+  const { api, calls } = connectedScene()
+  for (const input of [null, [], new Map([['size', 9]]), new Date(), new Set(['size'])]) {
+    await assert.rejects(api.call('send_surge', input), /object/)
+  }
+  assert.deepEqual(calls, [])
+})
+
+test('SDK scene JSON can round-trip realistic files without expanding the language budget', async () => {
+  const json = JSON.stringify({ version: 1, settings: { data: 'x'.repeat(200_000) } })
+  const { api, enter, calls } = connectedScene({ json: () => json })
+  const session = api.session()
+  const doc = await session.run('read_scene()')
+  assert.equal(doc.value.json, json)
+  assert.equal(doc.lines.length, 1)
+  assert.ok(doc.lines[0].length < 512)
+  assert.equal((await session.run('read_scene().json.length')).value, json.length)
+  await assert.rejects(session.run('const saved = read_scene()'), /Session too large/)
+  await assert.rejects(session.run('print(read_scene().json)'), /Work limit|too large/i)
+  await assert.rejects(session.run('read_scene({ extra: 2 })'), /extra/)
+  await assert.rejects(session.run('open_scene({ json: read_scene().json, extra: 1 })'))
+  await assert.rejects(session.run('open_scene(read_scene()); missing()'))
+  assert.deepEqual(calls, [])
+  assert.equal(enter(examples.open_scene).errorOffset, undefined)
+  await session.run('open_scene(read_scene())')
+  assert.deepEqual(calls, [['openScene', json], ['openScene', json]])
+})
+
+test('SDK scene reads capture the view when called, even if another client moves it immediately', async () => {
+  const { api } = connectedScene()
+  const earlier = api.call('get_status')
+  const move = api.call('move_camera', { azimuth: 45 })
+  assert.equal((await earlier).camera.azimuth, 10)
+  assert.equal((await move).azimuth, 45)
+})
+
+test('disconnect during a slow command releases the session queue without running its next edit', { timeout: 5000 }, async () => {
+  const started = deferred()
+  const pending = deferred()
+  const { api, controller, calls, host } = connectedScene({
+    async act() {
+      started.resolve()
+      await pending.promise
+      throw Error('The old host returned late.')
+    },
+  })
+  const session = api.session()
+  const first = session.run('do_action({ action: "splash" })')
+  const second = session.run('flow(17)')
+  await started.promise
+  const direct = api.call('do_action', { action: 'skip' })
+  controller.abort()
+  const results = await Promise.allSettled([first, second, direct])
+  for (const result of results) {
+    assert.equal(result.status, 'rejected')
+    assert.match(result.reason.message, /cancelled|ended/)
+  }
+  pending.resolve()
+  assert.equal(host.settings.flow, defaults.flow)
+  assert.deepEqual(calls, [])
+})
+
+test('SDK controller selection also cancels on disconnect and preserves test levels', { timeout: 5000 }, async () => {
+  const { api, host, controller } = connectedScene()
+  const started = deferred(), pending = deferred()
+  const views = []
+  host.bindings.show = async view => {
+    views.push(view)
+    if (view.test === null) {
+      started.resolve()
+      await pending.promise
+    }
+  }
+  const session = api.session()
+  await session.run('showBinding("pad:b7", 0)')
+  const closing = session.run('showBinding("pad:b7", null)')
+  await started.promise
+  controller.abort()
+  await assert.rejects(closing, /cancelled|ended/)
+  pending.resolve()
+  assert.deepEqual(views, [{ source: 'pad:b7', test: 0 }, { source: 'pad:b7', test: null }])
 })
 
 test('async replies stay with the entry that requested them, even after a switch or clear', async () => {

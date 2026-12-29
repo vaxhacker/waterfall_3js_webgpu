@@ -52,7 +52,7 @@ const samples: Record<string, string> = {
   show_binding: 'show_binding({ source: "pad:b11" })',
   edit_bindings: 'edit_bindings({ edits: [{ action: "gamepads", deadZone: 16 }] })',
   read_article: 'read_article({ id: "niagara" })',
-  open_scene: 'open_scene({ json: read_scene().json })',
+  open_scene: 'open_scene(read_scene())',
 }
 const simulator: Entry[] = [...operations.values()].map(({ name, title }) => [name, samples[name] ?? name + '()', title])
 // The transcript follows the prompt. Keep the most useful calls near it,
