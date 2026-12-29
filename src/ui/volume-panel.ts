@@ -1,3 +1,5 @@
+import type { SpeakerJog } from '@waterfallsim/studio/scene/speaker-jog'
+import '@waterfallsim/studio/ui/tape-jog'
 import { amplitudeDb } from '@waterfallsim/sdk/audio/decibels'
 import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import { highestA, lowestA, standardA } from '@waterfallsim/studio/scene/concert-pitch'
@@ -17,7 +19,12 @@ const clamp = (value: number, min: number, max: number) => Math.min(max, Math.ma
  * that opens the panel can slide straight on to set the level. */
 export class VolumePanel extends LitElement {
   static override styles = [...foundation, rotary, styles]
-  static override properties = { broadcast: { attribute: false }, value: { type: Number }, muted: { type: Boolean } }
+  static override properties = {
+    jog: { attribute: false }, paused: { type: Boolean }, broadcast: { attribute: false },
+    value: { type: Number }, muted: { type: Boolean },
+  }
+  declare jog?: SpeakerJog
+  declare paused: boolean
   private readonly pitch = new RotaryDrag()
   private readonly tuning = watchTuning(this)
   declare value: number
@@ -158,18 +165,19 @@ export class VolumePanel extends LitElement {
     const reset = () => saveTuning(standardA)
     const air = this.broadcast
     const show = air && (air.active || air.previewing)
-    const level = show ? air.streamLevel : undefined
-    const split = level !== undefined
+    const split = show && air.streamLevel !== undefined
+    const level = air?.streamLevel ?? this.value
+    const send = air?.active || split
     const muted = air ? !air.speakersOn : this.muted
     const peak = air?.audioLevel
     const db = peak && peak > 0 ? Math.round(amplitudeDb(peak)) : -Infinity
     const readout = peak === undefined ? 'Unavailable' : db === -Infinity ? 'Silent' : db + ' dBFS'
-    return html`<div class="panel" ?data-air=${show} ?data-split=${split} popover="manual" role="dialog" aria-label="Volume">
+    return html`<div class="panel" ?data-air=${show} ?data-split=${send} popover="manual" role="dialog" aria-label="Volume">
       <audio-fader master mode="Dry" .destination=${split ? 'speakers' : undefined} .value=${this.value}></audio-fader>
       <span class="state" role="status">${split ? muted ? 'Speakers muted' : 'Speakers' : muted ? 'Muted' : 'Volume'}</span>
-      ${split ? html`
+      ${send ? html`
         <audio-fader class="send" master mode="Dry" destination="stream" .value=${level} @tune=${this.streamVolume}></audio-fader>
-        <span class="state send">${air?.sound && level > 0 ? 'Stream' : 'Stream muted'}</span>
+        <span class="state send">${air?.sound && level > 0 && (split || !muted) ? 'Stream' : 'Stream muted'}</span>
       ` : nothing}
       <div class="reference" data-tip="Tune all pitched instruments together on this device. Saved scenes keep their original pitches.">
         <button type="button" aria-label="Reset concert A to 440 Hz" data-tip="Reset concert A to 440 Hz" @click=${reset}>440</button>
@@ -195,6 +203,7 @@ export class VolumePanel extends LitElement {
           @change=${this.commitPitch} @blur=${this.commitPitch} @keydown=${inputDispatcher.focused(this.pitchKey)}> Hz</label>
       </div>
       <span class="state pitch-label">Concert A</span>
+      <tape-jog @open-scrubz=${this.close} .jog=${this.jog} .muted=${muted} .paused=${this.paused} .shown=${this.opened}></tape-jog>
       ${show ? html`<div class="stream">
         <label><input type="checkbox" .checked=${!split}
           @change=${(e: Event) => air.setStreamLevel((e.target as HTMLInputElement).checked ? undefined : muted ? 0 : this.value)}>Link stream volume</label>

@@ -308,18 +308,7 @@ export async function renderSong(project: MusicProject, seconds = project.sequen
   receiver.tuneA(project.receiver.tuning)
   receiver.setScene(project.performance)
   const update = () => {
-    mix.update(
-      0,
-      0,
-      song.frame(ctx.currentTime, true, true),
-      ctx.currentTime,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      0,
-    )
+    mix.updateScene(song.frame(ctx.currentTime, true, true), ctx.currentTime, undefined, undefined, false, 0)
     gates?.schedule()
     mix.schedule(ctx.currentTime)
   }

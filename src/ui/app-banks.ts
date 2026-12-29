@@ -208,11 +208,11 @@ export const appBanks = {
   apollo: { recipes: [...apolloPresets, apolloGenesis], level: 'audioApollo' },
   birds: {
     recipes: aviaryPresets,
-    level: s => s.audioCalls || (Math.round(s.birds) && s.flight && s.audioMacaw && s.audioMacawChance)
+    level: s => s.audioCalls || (s.routes?.audioMacawStrike && s.audioMacaw && s.audioMacawChance)
       ? undefined : 'audioBirdsong',
   },
   drone: { recipes: droneTones, level: 'audioPad' },
-  grip: { recipes: moves, base: shotBase },
+  grip: { recipes: moves, base: shotBase, preserve: ['diveMuffle', 'diveCutoff'] },
   input: { recipes: compressorRecipes, base: { chainCompress: true } },
   gallium: { recipes: materialPrograms('gallium', galliumPrograms) },
   caldera: { recipes: materialPrograms('caldera', calderaPrograms) },

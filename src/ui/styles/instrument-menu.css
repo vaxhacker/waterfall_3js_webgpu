@@ -715,6 +715,8 @@ h3 .stars {
     .start { margin-block-start: 5px; padding-block-end: 5px; }
     .browser:not([data-folders])[data-view=grid] [role=option] { min-height: 19px; }
     .browser:not([data-folders])[data-view=grid] .app-icon { height: 19px; }
+    /* Six headings share the last column. Keep each row's hit area intact. */
+    .browser:not([data-folders])[data-view=grid] .groups { --apart: 1px; }
     .browser:not([data-folders])[data-view=grid] .groups h3 { line-height: 20px; }
   }
 }

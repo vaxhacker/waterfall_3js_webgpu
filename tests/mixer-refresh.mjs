@@ -31,7 +31,7 @@ export async function checkMixerRefresh(app) {
       const hole = face('blkhole-device')
       const voice = face('synth-studio')
       const status = () => voice.shadowRoot.querySelector('.status').textContent.trim()
-      const message = () => hole.shadowRoot.querySelector('.notes span').textContent.trim()
+      const message = () => hole.shadowRoot.querySelector('.input-state').textContent.trim()
       const watch = (node, key) => node.addController({ hostUpdated() { edits.push(key) } })
       watch(view, 'host')
       for (const row of view.shadowRoot.querySelectorAll('rack-device')) watch(row.firstElementChild, row.dataset.device)
@@ -389,7 +389,7 @@ async function checkRackOwnership(app) {
       await frame({ ...zero, ...set(0) })
       const empty = power()
       const reasons = () => [
-        face('blkhole-device').querySelector('.notes span').textContent,
+        face('blkhole-device').querySelector('.input-state').textContent,
         face('reverb-device').querySelector('.feedback .signal').textContent,
         face('tape-studio').querySelector('tape-meters').status,
       ]

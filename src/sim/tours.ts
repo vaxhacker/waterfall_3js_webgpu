@@ -1,3 +1,4 @@
+import { scored, sensorScores } from '@waterfallsim/studio/scene/collections/sensor-patches'
 import { inOneBreath } from '@waterfallsim/studio/scene/in-one-breath'
 import { readShot, shots, type ShotMove } from '@waterfallsim/studio/scene/shot'
 import { readShape, transitionDuration } from '@waterfallsim/studio/scene/transition'
@@ -190,7 +191,7 @@ export function cueView(c: Cue) {
   return patch ? Object.assign(presetView(sceneIndex(c.scene)), patch) : c.settings
 }
 
-type ProgramCue = Cue & Pick<ReelCue, 'patch'>
+type ProgramCue = Cue & Pick<ReelCue, 'patch' | 'sensors'>
 function reelTours(group: readonly Reel[]) {
   return group.filter(reel => !reel.tourRedirect).map(({ name, scenes, cues }) => ({
     name,
@@ -840,8 +841,16 @@ export const tours: Tour[] = programs.map((tour) => ({
     // Taking a cue apart would read its settings.
     source.keepVolume = true
     if (!('patch' in source)) return source
-    const { patch, ...c } = source
-    return patch ? withOverrides(c, patch, true) : c
+    const { patch, sensors, ...c } = source
+    if (!patch) return c
+    // Only a factory stop can supply a default connection. A tour edit
+    // always owns its routing tables, including an explicit disconnect.
+    const score = sensors ?? sensorScores[c.scene]
+    if (!score) return withOverrides(c, patch, true)
+    const base = presets[sceneIndex(c.scene)]!.options
+    return withOverrides(c, scored({
+      routes: base.routes ?? {}, chainLanes: base.chainLanes ?? {}, routeAmounts: base.routeAmounts ?? {}, ...patch,
+    }, score), true)
   }),
 }))
 

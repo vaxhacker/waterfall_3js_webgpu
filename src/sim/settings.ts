@@ -9,6 +9,7 @@ import { rackControls, videoDefaults } from '@waterfallsim/studio/scene/video-ra
 import { altarDefaults, altarDials, type AltarForm, type AltarMark, type AltarStone } from '@waterfallsim/studio/scene/altar'
 import {emptyChains, type EffectChains} from '@waterfallsim/studio/scene/effect-chains'
 import { once } from '@waterfallsim/studio/scene/once'
+import { scored, scoreWiring, sensorScores } from '@waterfallsim/studio/scene/collections/sensor-patches'
 import { performances } from '@waterfallsim/studio/scene/collections'
 import { suspension } from '@waterfallsim/studio/scene/suspended'
 import scenes from './config/scenes.json'
@@ -109,6 +110,7 @@ import type { GrainLane } from '@waterfallsim/studio/scene/grain-score'
 import type { SceneLane } from '@waterfallsim/studio/scene/scene-signals'
 import { studioAdditions, studioBanks, withStudioEffects } from '@waterfallsim/studio/scene/studio-additions'
 import { insertDefaults, insertControls, isAddedInsert, type AddedInsertKey, isSpaceInsert, masteringKeys, type SpaceInsertKey } from '@waterfallsim/studio/scene/insert-design'
+import { coastSettings } from '@waterfallsim/studio/scene/lake-cliff'
 import { horseSettings } from '@waterfallsim/studio/scene/placed-horses'
 import { mistfallSettings } from '@waterfallsim/studio/scene/mistfall'
 import { stereoizer } from '@waterfallsim/studio/scene/stereoizer-design'
@@ -171,10 +173,11 @@ import type { StoneColor, StoneShape } from '@waterfallsim/studio/scene/stone'
 // Keep the positions of surviving dials. The two new Choir controls
 // join the 1.23 bank after the released keys, outside the old Night Glass slots.
 const { audioChoirDrift, audioChoirDetune, audioBreakKit, audioSynthWave, audioBeatDevil,
-  audioReturnEchoLoopTone, audioCricketDistance, audioCricketSeed, ...audio } = audioDefaults
+  audioReturnEchoLoopTone, audioCricketDistance, audioCricketSeed, audioHammerStrike, audioMacawStrike, audioDiveInput, audioWaterInput, ...audio } = audioDefaults
 const { audioChoirDrift: choirDriftControl, audioChoirDetune: choirDetuneControl, audioBreakKit: kitControl,
   audioSynthWave: waveControl, audioBeatDevil: beatControl, audioCricketDistance: distanceControl,
-  audioReturnEchoLoopTone: loopToneControl, audioCricketSeed: seedControl, ...dials } = audioControls
+  audioReturnEchoLoopTone: loopToneControl, audioCricketSeed: seedControl, audioHammerStrike: hammerControl,
+  audioMacawStrike: macawControl, audioDiveInput: diveControl, audioWaterInput: waterControl, ...dials } = audioControls
 const colony = {
   controls: { audioCricketDistance: distanceControl, audioCricketSeed: seedControl },
   defaults: { audioCricketDistance, audioCricketSeed },
@@ -233,6 +236,15 @@ const studio123 = {
 }
 const afterHorses = settingGroups.indexOf(horseSettings) + 1
 const machineBank = { controls: machineControls, defaults: machineDefaults }
+// The coast was the last released group. Future groups must follow these inputs.
+const afterCoast = settingGroups.indexOf(coastSettings) + 1
+const sensorBank = {
+  controls: {
+    audioHammerStrike: hammerControl, audioMacawStrike: macawControl,
+    audioDiveInput: diveControl, audioWaterInput: waterControl,
+  },
+  defaults: { audioHammerStrike, audioMacawStrike, audioDiveInput, audioWaterInput },
+}
 const storedGroups = [
   ...settingGroups.slice(0, afterOctopus),
   { controls: studioControls, defaults: studioDefaults },
@@ -246,7 +258,9 @@ const storedGroups = [
   colony,
   ...settingGroups.slice(afterMistfall, afterHorses),
   machineBank,
-  ...settingGroups.slice(afterHorses),
+  ...settingGroups.slice(afterHorses, afterCoast),
+  sensorBank,
+  ...settingGroups.slice(afterCoast),
 ]
 const audioGroups = withStudioEffects(storedGroups, studioDefaults, {
   controls: studioFXControls, defaults: studioFXDefaults,
@@ -269,7 +283,7 @@ function orderedGroups<P extends 'controls' | 'defaults', T extends object, U ex
       return { ...group.defaults, octopus: emptyOctopus, explorerFolders: emptyFolders }
     return group[part]
   })
-  return Object.assign({}, ...groups) as (P extends 'controls' ? typeof groupControls : typeof groupDefaults & { octopus: Octopus; explorerFolders: Folders; stoppedVoices: null }) & T & typeof pipe & U & (typeof storedVintage)[P] & (typeof stereoizer)[P] & (typeof limiterExtension)[P] & (typeof colony)[P] & (typeof studio123)[P] & (typeof machineBank)[P]
+  return Object.assign({}, ...groups) as (P extends 'controls' ? typeof groupControls : typeof groupDefaults & { octopus: Octopus; explorerFolders: Folders; stoppedVoices: null }) & T & typeof pipe & U & (typeof storedVintage)[P] & (typeof stereoizer)[P] & (typeof limiterExtension)[P] & (typeof colony)[P] & (typeof studio123)[P] & (typeof machineBank)[P] & (typeof sensorBank)[P]
 }
 // The Sun columns dial belongs with the light controls in the UI. Its saved
 // position follows all 1.16 settings, including every Leaky Pipe insert.
@@ -881,9 +895,25 @@ sources.push(
   ...impossiblePlaces,
   ...reels.flatMap(({ scenes }) => scenes),
 )
-export const presets = sources.map((source) => {
+const originalOptions = sources.map(source => once(() => {
+  const performance = performances[source.name]
+  return performance ? { ...source.options, ...performance } : source.options
+}))
+
+// Before the four new inputs, an omitted routing table in an edited link
+// meant the original performance, even if a factory card now has a route.
+export function earlierWiring(index: number) {
+  const card = sources[index]
+  return card && sensorScores[card.name] ? scoreWiring(originalOptions[index]!()) : {}
+}
+
+export const presets = sources.map((source, index) => {
   const { name, description, tags, previewAt } = source
-  const options = once(() => performances[name] ? { ...source.options, ...performances[name] } : source.options)
+  const options = once(() => {
+    const base = originalOptions[index]!()
+    const score = sensorScores[name]
+    return score ? scored(base, score) : base
+  })
   return {
     name,
     description,

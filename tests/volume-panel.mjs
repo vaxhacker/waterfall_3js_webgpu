@@ -16,6 +16,14 @@ export async function checkVolumePanel(page, button, level, capture) {
   const frame = await panel.boundingBox()
   const view = page.viewportSize()
   assert.ok(frame.x >= 0 && frame.y >= 0 && frame.x + frame.width <= view.width && frame.y + frame.height <= view.height)
+  const stream = panel.getByRole('slider', { name: 'Stream volume' })
+  assert.equal(await stream.count(), 0, 'only a broadcast gets an output fader')
+  const tape = panel.locator('tape-jog')
+  const roller = await tape.locator('.roller').boundingBox()
+  const fader = await panel.locator('audio-fader').first().boundingBox()
+  assert.ok(roller.width > 3 * roller.height && roller.height < fader.height / 2, 'small horizontal roller')
+  assert.ok(roller.y > fader.y + fader.height, 'the faders come first')
+  assert.ok((await tape.boundingBox()).height < fader.height, 'tape is secondary to volume')
   // Upwards could leave the window from a button in the top bar.
   await page.mouse.move(x, y + 10)
   await page.mouse.move(x, y + 30, { steps: 3 })
@@ -55,13 +63,16 @@ export async function checkVolumePanel(page, button, level, capture) {
   assert.equal(await level(), 0)
   await slider.press('End')
   assert.equal(await level(), 100)
+  assert.equal(await stream.count(), 0)
+  assert.ok(await tape.getByRole('button', { name: 'Open SCRUBZ tape settings' }).isVisible())
+  assert.equal(await tape.getByRole('slider').count(), 1, 'only the time scrubber belongs in this drawer')
   await slider.press('Escape')
   assert.equal(await panel.isVisible(), false)
   assert.equal(await button.getAttribute('aria-expanded'), 'false')
   assert.equal(await button.evaluate(el => { const a = el.getRootNode().activeElement; return a === el || (a?.localName ?? 'nothing') + '.' + a?.className }), true)
   await button.press('ArrowDown')
   await panel.waitFor()
-  await page.mouse.click(view.width / 2, view.height / 2)
+  await page.mouse.click(3, view.height - 3)
   assert.equal(await panel.isVisible(), false, 'pressing elsewhere closes it')
   console.log('Volume hold, slide, fader, keyboard and dismissal passed')
 }
@@ -416,4 +427,65 @@ export async function checkStreamMeters(fixture) {
   })
   for (const { tag, ...levels } of checks)
     assert.deepEqual(levels, { quiet: true, stream: false, back: true }, tag)
+}
+
+/** Rewind with a finger in Volume, then continue on the same tape in SCRUBZ. */
+export async function checkSpeakerTape(fixture, page) {
+  await page.route('https://cascade.test/audio/**', route =>
+    route.fulfill({ path: 'public' + new URL(route.request().url()).pathname }))
+  const speaker = fixture.locator('.utilities .volume')
+  const panel = fixture.locator('volume-panel')
+  const wheel = panel.getByRole('slider', { name: 'Tape position' })
+  const app = fixture.locator('studio-window#scrubz')
+  const deck = app.getByRole('slider', { name: 'Tape position' })
+  const touch = await page.context().newCDPSession(page)
+  const finger = (type, ...touchPoints) => touch.send('Input.dispatchTouchEvent', { type, touchPoints })
+  try {
+    await fixture.evaluate(async el => {
+      const { lab } = el
+      lab.sim.paused = false
+      await lab.audio.resume()
+      lab.audio.update(17, 1, false, lab.settings)
+      el.requestUpdate()
+      await el.updateComplete
+    })
+    await speaker.press('ArrowDown')
+    await page.waitForFunction(el => Number(el.getAttribute('aria-valuemin')) < -1, await wheel.elementHandle())
+    const { x, y, width, height } = await wheel.boundingBox()
+    const point = offset => ({ x: x + width * offset, y: y + height / 2 })
+    await finger('touchStart', point(.75))
+    for (const offset of [.69, .61, .5, .39, .31]) await finger('touchMove', point(offset))
+    await finger('touchEnd')
+    await page.waitForFunction(el => el.position.behind > .25 && el.position.speed === 1,
+      await panel.locator('tape-jog').elementHandle())
+    const delay = await wheel.getAttribute('aria-valuetext')
+    assert.equal(await speaker.getAttribute('data-tape'), '')
+    await panel.getByRole('button', { name: 'Open SCRUBZ tape settings' }).click()
+    await app.locator('.roller[aria-disabled=false]').waitFor()
+    assert.equal(await deck.getAttribute('aria-valuetext'), delay)
+    assert.equal(await wheel.isVisible(), false)
+    await deck.press('End')
+    await app.locator('.roller[aria-valuetext=LIVE]').waitFor()
+    await fixture.locator('.utilities .volume[data-tape]').waitFor({ state: 'detached' })
+    await deck.press('ArrowLeft')
+    await deck.press('Shift+ArrowRight')
+    await page.waitForFunction(el => Math.abs(el.position.behind - .9) < .001 && el.position.speed === 1,
+      await app.locator('tape-jog').elementHandle())
+    await speaker.press('ArrowDown')
+    await panel.locator('.roller[aria-disabled=false]').waitFor()
+    assert.equal(await wheel.getAttribute('aria-valuetext'), await deck.getAttribute('aria-valuetext'))
+    await panel.getByRole('button', { name: 'Return to live sound' }).click()
+    await app.locator('.roller[aria-valuetext=LIVE]').waitFor()
+    await wheel.press('Escape')
+    await page.setViewportSize({ width: 320, height: 640 })
+    for (const item of [deck, app.getByRole('button', { name: 'Glide' })]) {
+      const box = await item.boundingBox()
+      assert.ok(box.x >= 0 && box.x + box.width <= 320, JSON.stringify(box))
+    }
+    await app.getByRole('button', { name: 'Glide' }).tap()
+    assert.equal(await app.getByRole('slider', { name: 'Inertia' }).inputValue(), '78')
+  } finally {
+    await touch.detach()
+    await fixture.evaluate(el => el.lab.audio.close())
+  }
 }

@@ -510,6 +510,16 @@ Adding an arm keeps the scene where it is. If you adjust one destination by hand
 
 To trace a link, open the setting in Explorer and choose **Octopus** under **Moved by**. **Remove** disconnects just that arm and keeps the saved value. Save the scene to keep the links. For volume changes, choose an instrument level. Master volume stays under the listener's control.
 
+## Rewind the sound in your speakers
+
+Turn on sound. Hold the speaker button or focus it and press ↓. Slide up or down for volume. Drag the small wheel under the slider left to hear earlier sound or right to move forward. Let go to listen from there. Tap the time or the wheel to catch up. The waterfall keeps running.
+
+While streaming, **Stream** appears beside **Volume**. Moving it unlinks the faders. [Viewers and recordings stay live](TWITCH.md#speaker-and-stream-volume) while you scrub the sound in your speakers.
+
+The wheel remembers up to two minutes. Hold it still to brake. Select **SCRUBZ** there or in **Apps → Sound design** to adjust the wheel. Use ← and → to move one second, hold Shift for tenths of a second and press End to return live. A small amber cassette marks the speaker while you listen behind live.
+
+**SCRUBZ** has a second view of the same tape. Flick its wheel and switch between **Direct** for a quick stop, **Studio** for the original feel, and **Glide** for a long coast. **Torque** sets how quickly the tape reaches your hand speed. **Inertia** sets how far it coasts after release. **Brake** sets how quickly a steady finger stops it. Drag a knob up or right, hold Shift for fine changes, or double-click to restore that knob. The three settings stay in this browser when local storage is available. The audio stays in memory and disappears when the sound engine closes.
+
 ## Score a scene
 
 Press **M** for **Mixer** and enable **Audio** on Master. Start at low volume. Open **Apps → Орбита** for the clock. Beats, Euclidean patterns and the BAD MATH patch share that clock. Water and wildlife respond to the scene in their own time.
@@ -589,7 +599,9 @@ Start the waterfall, enable sound, then choose an instrument in **Apps**. The so
 
 The original Flowing water loop stays available. The other stereo and quad recordings download on first use. A failed download keeps your previous recording or plays the original on a cold start. Grains keeps its own source.
 
-To sustain a sound across a pause in the music, choose **Add effect → [BLKH0LE](audio/BLKH0LE.md)**. Play one of the note pads or let the source fill the reverb, then select **Hold**. Release Hold to let the reflections fade.
+In an instrument’s title bar, select **Chain** to reveal its channel strip, **Add effect** menu and devices in playback order. The sliders button opens the same channel in **Mixer**. On instruments that keep their effects in Mixer, **Chain ↗** takes you straight there. Opening a chain leaves the sound and effect order alone.
+
+To sustain a sound across a pause in the music, choose **Add effect → [BLKH0LE](audio/BLKH0LE.md)**. Let the source fill the reverb, then select **Hold**. Release Hold to let the reflections fade.
 
 To make water, drums or a drone breathe, choose **Add effect → [FUMAR0LE](audio/FUMAR0LE.md)**. Pick one of its five sounds, then drag the two numbered vents. For more body on any instrument, choose **Add effect → [AUDIOWARMER](audio/AUDIOWARMER.md)** and turn up **Heat**. To silence the noise between the notes, choose **Add effect → [Gate](audio/GATE.md)** and drag its line.
 
@@ -645,11 +657,11 @@ Click a channel name in Mixer to edit its source. The **Apps** menu can open the
 
 ### Listen to the banks
 
-<img src="../renders/Echo-map.webp" align="right" width="242" alt="Compact echo map with the 46.4 ms reflection from the left bank selected">
+<img src="../renders/Echo-map.webp" align="right" width="242" alt="Echo map with the left bank reflection selected and one second of pre-delay">
 
 1. Press **L → Return B → Reverb** and find **Area acoustics**. Enable sound. Start with **At the falls** and a quiet master level.
 2. **Plan** looks down on the source and your listening position. **Height** shows the path from bed to roof. Pick a surface to see the path length, arrival time and level.
-3. **Ping path** plays a click and that first reflection. Deselect the surface and try **Ping paths** for all the early returns. **Ping mix** includes the selected reverb and its tail.
+3. Raise the **Room** send on a playing instrument. Try a short sound to hear the reflections and the reverb tail. Selecting a surface changes only the map.
 4. Open **Place source** to move the sound. Change the listener blend or **Reflection levels** to hear which bank shapes the space. The map estimates six reflecting planes from the terrain and scene settings. Small rocks and trees do not cast individual sound shadows.
 
 To identify a sound in the picture, press **P** and pin a point on the falls, fire or a bird. **Hold to hear** listens to the associated channel. Releasing restores the previous mix. **Mixer** opens that strip. The selection covers the whole channel, including other objects sharing it.
@@ -1225,6 +1237,8 @@ Run `npm run test:browser -- --smoke-only --textures` to check software renderin
 
 The interface, toolbar and sharing suites open up to four Chrome sessions at once by default. Each session inherits the CPU set. Parallel checks divide the thread settings for Go, Rayon and software GPU rendering across those sessions. A solo check gets the full budget. Use `CASCADE_BROWSER_WORKERS=2` to reduce concurrent sessions on a small GPU. A value up to 16 is available for independent checks when memory permits. The worker count stays within both the Node and browser budgets.
 
+To divide interface or toolbar checks across separate machines, use the same checkout revision on each machine. Preview the groups with `node tests/interface.mjs --ui-shard=plan/3`. Run `node tests/interface.mjs --ui-shard=1/3` on the first machine, `2/3` on the second and `3/3` on the third. Repeat with `tests/toolbar.mjs`. Each command defaults to one browser. Leave the first machine free for isolated sound checks. Wait for every shard to exit successfully and match the names in its `Passed UI shard` line against the plan. A plan starts no browser and provides no test results. Run these commands directly, with no additional flags. The normal full suites keep their existing coverage and order.
+
 Run tests directly from the project root. The test commands start their workers immediately and honor the worker count and the CPU affinity inherited from the shell. Use a separate checkout for each concurrent build so its output and browser captures stay independent.
 
 Before long checks, run `npm run catalog -- --check` and `node --test --test-concurrency=1 tests/pictures.test.mjs` on the candidate. The second check reads the gallery, recomputes drawing signatures and checks the shipped file hashes. A renderer change can invalidate every signature even when the scene settings stayed the same. If pictures need refreshing, run `npm run pictures` in the candidate checkout, inspect the image changes and commit the result before starting full verification. The complete suite still checks the gallery.
@@ -1282,7 +1296,7 @@ Use a dedicated clean checkout with an empty `dist` and keep the same revision f
 WATERFALL_RECORD_PACKAGE=1 npm run build
 ```
 
-Each production build checks the 42 device fingerprints. Recording a release also runs [TheSquirts](../tests/the-squirts/README.md) before issuing a receipt. Keep its evidence directory with the build log. On disposable hosts set `WATERFALL_SQUIRT_ARCHIVE` to durable storage outside the checkout. The full offline run includes live switching checks, 12,758 rack trials, a pair map and blind listening files. Run `npm run audio:release` to check audio separately.
+Each production build checks 42 device fingerprints, idle effect output and speaker wheel playback. Recording a release also runs [TheSquirts](../tests/the-squirts/README.md) before issuing a receipt. Keep its evidence directory with the build log. On disposable hosts set `WATERFALL_SQUIRT_ARCHIVE` to durable storage outside the checkout. The full offline run checks 7,168 wheel gestures, two-minute tape wraps, effect silence, Sens0R routing and live switching. It includes 12,758 rack trials, a pair map and blind listening files. Run `npm run audio:release` to check audio separately.
 
 Keep the printed `WATERFALL_CHECK_INPUT=package-…` value with the build log. Set it on each test command together with the path to its receipt. The example below assumes the value is in the shell variable `pin`, including the `package-` prefix.
 

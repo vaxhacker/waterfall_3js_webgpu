@@ -258,17 +258,13 @@ export class MusicProject extends EventTarget {
     // The Mix tap belongs to a particular playback graph. During a seek
     // the replacement is attached after the first update of the new graph.
     if (this.chain.mode !== 'Mix' || this.audio.keyTap) this.chain.tick(this.settings, dt)
-    this.audio.update(
-      0,
-      0,
+    this.audio.updateScene(
       false,
       this.frame(seconds, false, true),
       seconds,
       undefined,
       undefined,
-      undefined,
-      undefined,
-      undefined,
+      false,
       origin,
     )
   }

@@ -57,6 +57,7 @@ export const laterDefaults = {
   ...stereoizer.defaults,
   explorerFolders: emptyFolders,
   octopus: emptyOctopus,
+  audioHammerStrike: 0, audioMacawStrike: 0, audioWaterInput: 0, audioDiveInput: 0,
   bankLightmap: 0,
   ...groupDefaults,
   ...wf2080.defaults,
