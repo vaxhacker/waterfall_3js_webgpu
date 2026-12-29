@@ -198,7 +198,7 @@ export async function checkMusicWindow(page) {
   const sensor = page.locator('sensor-studio')
   await sensor.getByRole('tab',{name:'Input response'}).click()
   await sensor.getByLabel('Response preset',{exact:true}).selectOption('Whole track')
-  await button('Apply response').click()
+  await button('Map controls').click()
   const check = () =>
     app.evaluate(({ lab }) => ({ signal: lab.chain.value, scene: lab.settings.flow, flow: lab.live.flow }))
   const idle = await check()

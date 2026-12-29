@@ -16,7 +16,7 @@ Turn on sound in **Hidden Sanctuary** and drop a cork in the pool. Listen for a 
 
 Edit the amount on any row or click **×** to remove it. The plunk uses a positive amount with **Map range** off. For manual **Spray balance** in the automatic Macros panel, remove the **Low roar** and **Fine spray** connections.
 
-To add the connections to another scene, choose **Signals → Route presets → Natural falls → Apply response**. This fills free destinations and keeps existing sidechains and mixer levels. The three readings work with Input disconnected.
+To add the connections to another scene, choose **Signals → Route presets → Natural falls → Map controls**. This fills free destinations and keeps existing sidechains and mixer levels. The three readings work with Input disconnected.
 
 [![Hidden Sanctuary’s three sound connections in the Sens0R Matrix](../studio/sensor-falls-after.png)](../studio/sensor-falls-after-phone.png)
 
@@ -73,7 +73,7 @@ Open **Envelope** on a connection to change how fast the response rises and fall
 
 The small **A**, **B**, **C** and **D** buttons on an instrument assign its four oscillators. The pin saves a shortcut to the dial. You can leave those buttons alone when mapping a sensor.
 
-For a ready-made set of mappings, expand **Route presets** on **Signals**. Click a preset name to review its changes, then choose **Apply response**.
+For a ready-made set of mappings, expand **Route presets** on **Signals**. Choose a preset to see which controls it moves, then press **Map controls**.
 
 On a phone, press **Choose reading** to see the keys above the live meter.
 
@@ -83,14 +83,14 @@ On a phone, press **Choose reading** to see the keys above the live meter.
 
 Connect a source in [Input](INPUT.md). If you’re testing a microphone, press **Use this mic** to send it to Sens0R. During the test only the Input meters follow that mic.
 
-In **Sens0R → Input response**, **Detector** shows the strength of the connected signal in dB after the input chain, filtering and trim. **Envelope** shows how much of that signal gets through over time. **Motion** shows the result after depth scales it. A kick drum can raise Spray quickly and let it settle between beats.
+In **Sens0R → Input response**, **Level** shows the strength of the connected signal in dB after the input chain, filtering and trim. **Envelope** shows how much of that signal gets through over time. **Motion** shows the result after depth scales it. A kick drum can raise Spray quickly and let it settle between beats.
 
 - Watch **Bass**, **Midrange** and **Treble** to find the part you want to follow. Water uses **Crest**, **Impact** and **Spray** instead.
 - In **Sensitivity**, set **Input trim** and **Noise floor**. The marker shows the floor or trigger threshold. If you see **Below floor** while speaking, lower the floor or raise the trim.
 - In **Envelope**, adjust attack, hold and release. Turn on **Threshold ADSR** for triggered motion.
 - In **Frequency and dynamics**, narrow the frequency range or use **Auto sensitivity** to adapt to changes in loudness.
 - **Sidechain depth** scales all the input mappings. Glue reads the positive envelope before depth. Scene and picture readings keep their own sensitivity and timing.
-- Try **Bass hits** under **Response preset** and review the proposed connections before pressing **Apply response**. For a single connection, use **Matrix → Input → Bass** and press **Map Bass**.
+- Choose **Bass hits** under **Response preset** to follow the beat. Press **Map controls** to connect it to the suggested controls. For a single connection, use **Matrix → Input → Bass** and press **Map Bass**.
 
 ## When to connect Water
 

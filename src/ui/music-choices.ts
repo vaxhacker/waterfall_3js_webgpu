@@ -37,17 +37,13 @@ export const groups = [...new Set(responses.map(r => r.group))]
 export class ResponseState {
   audition = new MusicAudition()
   selected: Response | undefined
-  scope: Scope = 'Detector only'
   choose(name: string) {
     this.selected = responses.find(r => r.name === name)
-    this.scope = this.selected?.scope ?? 'Detector only'
   }
 }
 
-/** Preset selection is only a proposal. Recalculate against the current
- * authored settings on Apply, preserving hand edits made in other windows. */
-export function resolve(s: Settings, response: Response, state: ResponseState) {
-  const scope = state.scope
+// Resolve each explicit action against the current authored settings.
+export function resolve(s: Settings, response: Response, state: ResponseState, scope: Scope) {
   const audition = state.audition.fork()
   const detector = response.detector
   const patch: Partial<Settings> = {}

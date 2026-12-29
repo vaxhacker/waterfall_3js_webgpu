@@ -220,7 +220,7 @@ Start [After Rain](https://thewaterfall.co/#t=1iw4ddd). The red edges of the two
 
 ## Play a song through the falls
 
-Open **Input → Source → Tab audio** and start playback in Spotify Web Player, YouTube or another tab. Return to Input, choose **Share tab audio**, select the playing tab and enable audio in the browser picker. Some browsers and protected tracks may be silent. In **Sens0R → Input response**, choose **Whole track** and press **Apply response**. Leave the simulator’s own sound off if you only want the picture to react.
+Open **Input → Source → Tab audio** and start playback in Spotify Web Player, YouTube or another tab. Return to Input, choose **Share tab audio**, select the playing tab and enable audio in the browser picker. Some browsers and protected tracks may be silent. In **Sens0R → Input response**, choose **Whole track** and press **Map controls**. Leave the simulator’s own sound off if you only want the picture to react.
 
 Use **Depth** for more or less motion. Auto sensitivity follows changes in volume without changing what you hear. [Music controls and examples](docs/GUIDE.md#play-music-from-another-tab) · [Open Hot Master](https://thewaterfall.co/#p=1xqr6i)
 

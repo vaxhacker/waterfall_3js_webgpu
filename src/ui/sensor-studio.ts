@@ -30,7 +30,7 @@ import styles from './styles/sensor-studio.css'
 const tabs = [
   { id: 'Signals', help: 'Choose a scene reading. Follow its strength or get a pulse per event.' },
   { id: 'Matrix', help: 'Choose what to map and edit all connections, including picture readings.' },
-  { id: 'Input response', help: 'Turn the selected input into levels and triggers. Adjust timing and preview music presets.' },
+  { id: 'Input response', help: 'Turn the selected input into levels and triggers. Tune sensitivity and timing. Map suggested controls separately.' },
   { id: 'Synesthesia', help: 'Use light, chroma, warmth, color changes or hue as sidechain sources.' },
   { id: 'Water pickup', help: 'Set water volume and tone response to a mapped signal. Adjust the six pickup levels.' },
   { id: 'Contacts', help: 'Scale individual impacts and place the pickup within the scene.' },

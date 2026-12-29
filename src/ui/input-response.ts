@@ -46,8 +46,8 @@ export class InputResponse extends SettingsPanel {
     const high = Math.min(Math.max(s.chainLow, s.chainHigh), nyquist)
     return html`<mini-device section position="1" label="Sensitivity">
       <button slot="presets" ?disabled=${matchesRecipe(this.base, detectorDefaults)}
-        @click=${() => emit(this, 'input-edit', { name: 'Reset detector', patch: detectorDefaults })}
-        aria-description="Reset sensitivity, depth, cuts and envelope. Keep EQ, compressor, source and targets.">Reset detector</button>
+        @click=${() => emit(this, 'input-edit', { name: 'Reset response', patch: detectorDefaults })}
+        aria-description="Reset sensitivity, depth, cuts and envelope. Keep EQ, compressor, source and targets.">Reset response</button>
       ${this.fields('chainGain', 'chainGate', 'chainDepth', 'chainCurve')}
       <small>Raise the floor to ignore room noise. Depth controls how far the scene moves.</small>
     </mini-device>
@@ -118,8 +118,8 @@ class ResponseMeter extends LitElement {
     return html`<div class="monitor">
       <div class="signal">
         <div class="status"><b>${reason}</b><span>${s.chainAdsr ? 'Trigger' : 'Floor'} ${floor} dB</span></div>
-        <div class="reading">Detector
-          <level-gauge min="-90" max="0" .value=${level} .text=${text} .marker=${floor} label="Detector input in dB"></level-gauge>
+        <div class="reading">Level
+          <level-gauge min="-90" max="0" .value=${level} .text=${text} .marker=${floor} label="Filtered level in dB"></level-gauge>
           <b>${text}</b>
         </div>
         <div class="reading">Envelope

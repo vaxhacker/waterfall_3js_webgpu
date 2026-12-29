@@ -2,10 +2,8 @@
 mini-device { --device-accent: #ffcd86; }
 [slot=presets] { display: flex; align-items: center; gap: 4px; }
 preset-picker { flex: 1; }
-.controls { padding-bottom: 4px; --dial-columns: 6; }
-@container (width < 548px) {
-  .controls { --dial-columns: 3; }
-}
+.controls { --dial-columns: 3; --knob: 44px; }
+details .controls { padding-bottom: 5px; }
 @container (width < 279px) {
   .controls { --dial-columns: 2; }
 }

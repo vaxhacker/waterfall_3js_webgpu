@@ -42,10 +42,15 @@ export class InputProcessing extends SettingsPanel {
           ${this.dial('chainCompThreshold', 'Threshold')}
           ${this.dial('chainCompRatio', 'Ratio')}
           ${this.dial('chainCompTrim', 'Makeup')}
-          ${this.dial('chainCompAttack', 'Attack')}
-          ${this.dial('chainCompRelease', 'Release')}
-          ${this.dial('chainCompKnee', 'Knee')}
         </div>
+        <details>
+          <summary>Advanced compressor</summary>
+          <div class="controls">
+            ${this.dial('chainCompAttack', 'Attack')}
+            ${this.dial('chainCompRelease', 'Release')}
+            ${this.dial('chainCompKnee', 'Knee')}
+          </div>
+        </details>
       </mini-device>`
   }
 }

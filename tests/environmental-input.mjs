@@ -153,11 +153,11 @@ export async function checkTabInput() {
     const closeSensor = () => sensor.evaluate(el => el.remove())
     const button = (name) => side.getByRole('button', { name, exact: true })
     const choose = mode => side.getByLabel('Choose source', {exact:true}).selectOption(mode)
-    const apply = async name => {
+    const apply = async (name, map = false) => {
       await page.evaluate(() => document.body.append(window.sensor))
       await sensor.getByRole('tab',{name:'Input response'}).click()
       await sensor.getByLabel('Response preset', {exact:true}).selectOption({label:name})
-      await sensorButton('Apply response').click()
+      if (map) await sensorButton('Map controls').click()
       await closeSensor()
     }
     const status = () =>
@@ -224,7 +224,7 @@ export async function checkTabInput() {
     await checkInputWorkflow(page,side)
     assert.equal((await status()).live, 0)
     const micRun = await report()
-    await apply('Quiet sound response')
+    await apply('Quiet sound response', true)
     const sensitivity = await side.evaluate(({ settings: s }) => [
       s.chainGain,
       s.routes.flow,

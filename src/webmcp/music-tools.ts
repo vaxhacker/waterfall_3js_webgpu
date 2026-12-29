@@ -56,9 +56,7 @@ export const musicTools: readonly AgentTool[] = [
       const parts = args.parts === undefined ? response.scope : oneOf(args, 'parts', scopes)
       if (parts !== 'Targets only' && !response.detector) throw Error(`${response.name} has no detector. Use Targets only.`)
       if (parts === 'Include picture' && !response.detector?.picture) throw Error(`${response.name} has no picture of its own. Use Detector and targets.`)
-      state.choose(response.name)
-      state.scope = parts
-      const { patch, audition, music, routes, kept } = resolve(host.settings, response, state)
+      const { patch, audition, music, routes, kept } = resolve(host.settings, response, state, parts)
       if (music) state.audition = audition
       host.change(patch)
       return {

@@ -403,18 +403,21 @@ mini-device {
 mini-device[data-side] { --eq-ink: var(--eq-aux); --eq-other: var(--eq-main); }
 mini-device .mini-power, mini-device .mini-presets { display: grid; }
 mini-device .plot { height: calc(var(--eq-height) + 18px); }
-.band-settings summary { padding: 8px 2px; cursor: pointer; color: var(--eq-ink); font-weight: 600; }
 .settings { display: grid; gap: 9px; padding-block: 6px; }
 .channels { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .channels .mode { flex: 1 1 160px; }
 .channels .strip { flex: 1 1 210px; }
-mini-device .bar { grid-template-columns: minmax(0,1fr) minmax(132px,1fr) 100px 100px; }
-mini-device .bar .active { grid-area: auto; }
+mini-device .controls { --dial-columns: 4; --knob: 44px; }
+mini-device .bar { grid-template-columns: minmax(0,1fr) 112px; }
+mini-device .bar .active { grid-area: 1 / 2; }
+mini-device .bar .shape { grid-column: 1 / -1; }
 mini-device .dials { background: none; box-shadow: none; border: none; }
 @container (width < 550px) {
   mini-device { --eq-height: 86px; }
   mini-device .bar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  mini-device .bar .active { grid-area: 1 / 2; }
-  mini-device .bar .shape { grid-column: auto; grid-template-columns: minmax(0,1fr); }
+  mini-device .bar .shape { grid-column: 1 / -1; grid-template-columns: minmax(0,1fr); }
   mini-device .bar .shape parameter-routes { grid-column: auto; }
+}
+@container (width < 420px) {
+  mini-device .controls { --dial-columns: 2; --knob: 38px; }
 }

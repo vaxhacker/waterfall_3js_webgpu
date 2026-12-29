@@ -105,7 +105,7 @@ async function checkInputs(page) {
     const presets = side.locator('music-response details')
     if (!(await presets.evaluate(el => el.open))) await presets.locator('summary').click()
     await button(presets,name).click()
-    await button(side,'Apply response').click()
+    await button(side,'Map controls').click()
   }
   assert.equal(await button(side, 'Connect Water').count(), 0)
   await tab('Water pickup')

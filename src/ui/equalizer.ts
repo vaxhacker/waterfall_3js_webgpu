@@ -41,6 +41,7 @@ import '@waterfallsim/studio/ui/preset-picker'
 import { readEQZoom } from '@waterfallsim/studio/ui/third-octave'
 import { bandColors, gainRange, plotFrequencies, zoomSteps, type PointEdit } from '@waterfallsim/studio/ui/eq-plot'
 import { matchesRecipe } from '@waterfallsim/studio/ui/preset-picker'
+import dialsStyle from './styles/device-dials.css'
 import eqStyle from './styles/equalizer.css'
 import faceStyle from './styles/eq-face.css'
 
@@ -140,6 +141,7 @@ export class Equalizer extends SettingsPanel {
     scene: { attribute: false },
     linked: { type: Boolean },
     compact: { type: Boolean },
+    advanced: { state: true },
     bus: {},
     track: {},
     selected: { state: true },
@@ -161,6 +163,7 @@ export class Equalizer extends SettingsPanel {
   declare scene?: object
   declare linked?: boolean
   declare compact?: boolean
+  declare private advanced: boolean
   declare bus: EQBus
   declare track:TrackId
   declare selected: number
@@ -175,7 +178,7 @@ export class Equalizer extends SettingsPanel {
   declare private frequencyLock: boolean
   declare private snapOvertones: boolean
   declare private expanded: boolean
-  static override styles = [...super.styles, faceStyle, eqStyle]
+  static override styles = [...super.styles, faceStyle, dialsStyle, eqStyle]
   private readonly memory = new InsertLibrary('EQ', eqFields, () => this.requestUpdate(), {
     read: readEQCurve,
     write: patch => writeEQCurve({ ...outputEQDefaults, ...patch }),
@@ -202,7 +205,7 @@ export class Equalizer extends SettingsPanel {
     this.selected = 0
     this.lane = 0
     this.display = 'waterfall'
-    this.pre = this.frozen = this.expanded = false
+    this.pre = this.frozen = this.expanded = this.advanced = false
     this.zoomDb = readEQZoom()
     this.frequencyLock = this.snapOvertones = false
     this.compactSliders = true
@@ -465,6 +468,7 @@ export class Equalizer extends SettingsPanel {
     event.preventDefault()
   }
   selectBand(field: string) {
+    if (this.compact && field !== this.book.at('Bypass')) this.advanced = true
     for (const lane of [0, 1] as const) {
       const index = bands.findIndex(({ id }) =>
         bandFields.some((suffix) => field === this.book.at(`${bandID(lane, id)}${suffix}`)),
@@ -852,6 +856,23 @@ export class Equalizer extends SettingsPanel {
         @hunt-band=${this.huntBand} @edit-point=${this.edit}></eq-plot>
     </div>`
   }
+  // The four controls edit existing values on the main curve. A notch or
+  // cut can occupy a gain band in a saved preset. Leave its shape intact.
+  private toneControls() {
+    const { at } = this.book
+    const gain = (id: 'A' | 'D' | 'F', label: string) => {
+      const shape = Math.round(this.base[at(`${id}Type`)])
+      const inactive = this.base[at(`${id}On`)] < .5 || !filterDetails(shape, false).gain
+      const hint = inactive ? `Use Advanced EQ to enable a bell or shelf for ${label}.` : undefined
+      return this.slider(at(`${id}Gain`), label, undefined, true, hint)
+    }
+    return html`<div class="controls" role="group" aria-label="Tone controls">
+      ${this.dial(at('LowCut'), 'Low cut')}
+      ${gain('A', 'Bass')}
+      ${gain('D', 'Mid')}
+      ${gain('F', 'Treble')}
+    </div>`
+  }
   protected override render() {
     const at=this.book.at
     const bus = this.bus
@@ -900,7 +921,7 @@ export class Equalizer extends SettingsPanel {
     const gainOptions: DialOptions = {
       range: gainRange(this.mastering), exactOnDoubleClick: this.mastering,
     }
-    const plot = this.compact || !this.meterOnly ? this.currentPlot() : undefined
+    const plot = (this.compact ? this.advanced : !this.meterOnly) ? this.currentPlot() : undefined
     const graph = plot ? this.response(plot) : nothing
     const bandControls = html`<div class="bar">
       <label class="field band">Band · Hz
@@ -956,19 +977,21 @@ export class Equalizer extends SettingsPanel {
       @select-point=${(event: CustomEvent<number>) => { this.selected = event.detail }}>
       <div class="mini-power" slot="power">${this.power()}</div>
       <div class="mini-presets" slot="presets">${this.presets()}</div>
-      ${graph}
-      <details class="band-settings" @toggle=${(e: Event) => {
-        if (!(e.currentTarget as HTMLDetailsElement).open) this.stop()
+      ${this.advanced ? nothing : this.toneControls()}
+      <details class="band-settings" .open=${this.advanced} @toggle=${(e: Event) => {
+        this.advanced = (e.currentTarget as HTMLDetailsElement).open
+        if (!this.advanced) { this.stop(); this.lane = 0 }
       }}>
-        <summary>Band ${index} · ${Math.round(s[at(`${id}Hz`)])} Hz · ${filterChoices[shape]![0]} · Edit EQ</summary>
-        <div class="settings">
+        <summary>Advanced EQ${this.mode && !this.advanced ? ' · Editing ' + this.laneName : ''}</summary>
+        ${this.advanced ? html`<div class="settings">
+          ${graph}
           <div class="channels">${this.modeSelector()}${this.curveTools()}</div>
           ${bandControls}
           ${dials}
           ${this.routing(at('Bypass'),'EQ bypass')}
-        </div>
+          ${this.monitor || dormant || clipped ? html`<small role="status">${status}</small>` : nothing}
+        </div>` : nothing}
       </details>
-      ${this.monitor || dormant || clipped ? html`<small role="status">${status}</small>` : nothing}
     </mini-device>`
     const comparison = plot?.comparison(this.selected)
     const effectiveQ = Math.min(1.41, Math.max(.35, s[at(`${id}Q`)]))

@@ -55,11 +55,10 @@ export async function checkMicControls(page) {
     await launcher(app).choose('sensor')
     await sensor.getByRole('tab', { name: 'Input response' }).click()
   }
-  const response = async (name,scope) => {
+  const response = async (name) => {
     await responseTab()
     await sensor.getByLabel('Response preset',{exact:true}).selectOption(name)
-    await sensor.getByLabel('Response scope',{exact:true}).selectOption(scope)
-    await button('Apply response').click()
+    await button('Map controls').click()
     await button('Close Sens0R').click()
   }
   await launcher(app).choose('mixer')
@@ -87,7 +86,7 @@ export async function checkMicControls(page) {
   await signal('Water')
   await button('Disconnect Water').click()
   await button('Close Sens0R').click()
-  await response('Voice','Detector and targets')
+  await response('Voice')
   assert.deepEqual(await source(), [null, true])
   assert.deepEqual(
     await app.evaluate(({ lab: { settings: s } }) => [
@@ -132,11 +131,10 @@ export async function checkMicControls(page) {
   assert.deepEqual(await source(), [null, false])
   assert.equal(await app.evaluate((el) => el.lab.chain.value), 0)
 
-  await response('Kick','Detector only')
-  await response('Kick','Targets only')
+  await response('Kick')
   await responseTab()
-  await button('Reset detector').click()
-  await button('Undo Reset detector').click()
+  await button('Reset response').click()
+  await button('Undo Reset response').click()
   await sensor.getByRole('tab', { name: 'Matrix', exact: true }).click()
   assert.deepEqual(
     await app.evaluate(({ lab: { settings: s } }) => [s.routeAmounts.flow[16], s.routeAmounts.mist[16]]),
@@ -148,7 +146,7 @@ export async function checkMicControls(page) {
   assert.deepEqual(await app.evaluate(({ lab: { settings: s } }) =>
     ['flow', 'mist', 'spray'].map(key => s.routes[key] & 16)), [0, 0, 0])
   await sensor.getByRole('tab', { name: 'Input response' }).click()
-  await button('Reset detector').click()
+  await button('Reset response').click()
   await button('Close Sens0R').click()
   await tab('Input chain')
   await side.getByLabel('Input EQ preset', { exact:true }).selectOption({ label:'Speech' })

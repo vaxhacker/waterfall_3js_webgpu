@@ -21,9 +21,9 @@ Tab audio depends on browser support and permission to share the content. Protec
 
 ## Input chain
 
-**01 EQ** comes first. Choose **Kick focus** to emphasize a beat or **Speech** for a voice. Drag a numbered point on the graph to change its frequency and gain. Expand **Edit EQ** for filter shapes, precise values and stereo curves. Solo isolates a band for analysis. Escape ends it.
+**01 EQ** comes first. Choose **Kick focus** to emphasize a beat or **Speech** for a voice. Use **Low cut** to remove rumble and **Bass**, **Mid** and **Treble** to shape the sound. Expand **Advanced EQ** for all eight bands, filter shapes and stereo curves. Both views edit the same EQ. Solo isolates a band for analysis. Escape ends it.
 
-**02 Compressor** controls peaks on a mic or shared tab. Try **Even voice**, then adjust Threshold and Ratio while watching Reduction. Match the level with Makeup. Switch either device off to compare without losing the settings. Presets apply as soon as you select them.
+**02 Compressor** controls peaks on a mic or shared tab. Try **Even voice**, then adjust Threshold and Ratio while watching Reduction. Match the level with Makeup. Open **Advanced compressor** for Attack, Release and Knee. Switch either device off to compare without losing the settings. Presets apply as soon as you select them.
 
 **After chain** measures the signal before Sens0R applies its own cuts, trim and timing. Mixer output skips compression. Water bypasses both devices. The Input preset library saves only EQ and compression. Recalling an older Input preset leaves the current sensor settings alone.
 
@@ -42,8 +42,8 @@ The first reading follows the whole source. With other inputs it becomes **Tab l
 
 ## Shape the response
 
-In **Sens0R → Input response**, the detector measures the connected signal after the input chain. Use **Sensitivity** to raise **Input trim** for quiet sounds or raise **Noise floor** to ignore background noise. Set how quickly movement starts and settles in **Envelope**. Use **Frequency and dynamics** to focus on a range of pitches or adapt to loudness changes.
+In **Sens0R → Input response**, **Level** shows how loud the signal is after the input chain, filtering and trim. Use **Sensitivity** to raise **Input trim** for quiet sounds or raise **Noise floor** to ignore background noise. Set how quickly movement starts and settles in **Envelope**. Use **Frequency and dynamics** to focus on a range of pitches or adapt to loudness changes.
 
-To try a response preset, review its scope and changes, then press **Apply response**. **Detector only** keeps existing mappings. **Include picture** applies the listed visual changes as well.
+Choose a **Response preset** to change how Sens0R follows the sound. The picture and existing mappings stay as they are. To move the suggested controls, press **Map controls**. Presets with a matching look also offer **Map and change picture**. You can undo each step separately.
 
 **Undo** and **Redo** follow the editable scene or A/B side in each window. Recalling a scene or link never reconnects a source.

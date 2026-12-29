@@ -753,6 +753,7 @@ const settings = bench(async (page) => {
           [at('SideFType')]: 0,
         }
         eq.authored = eq.settings
+        if (eq.compact) eq.selectBand(at('AHz'))
         await eq.updateComplete
         const picker = eq.shadowRoot.querySelector('select[aria-label="EQ band"]')
         for (const lane of [0, 1]) {

@@ -540,7 +540,7 @@ Open **Input** with **O**. This bank works with the sound generator silent.
 
 1. Start playback in Spotify Web Player, YouTube or another browser tab. On any scene, choose **Apps → Input** or press **O**.
 2. Select **Tab audio → Share tab audio**, choose the playing tab in the browser picker, enable **Share tab audio** and select **Share**. The browser asks to share a picture too. WaterfallSim immediately stops the video track and connects only the audio to its local detector. The selected tab keeps playing through its usual output.
-3. In **Input → Input chain**, compare the incoming and processed levels. Open **Apps → Sens0R → Input response**. Choose **Whole track**, **Bass hits**, **Cymbals** or **Long swells** and press **Apply response**. **Sidechain depth** adjusts the overall strength. **Matrix** shows individual mappings.
+3. In **Input → Input chain**, compare the incoming and processed levels. Open **Apps → Sens0R → Input response**. Choose **Whole track**, **Bass hits**, **Cymbals** or **Long swells** and press **Map controls**. **Sidechain depth** adjusts the overall strength. **Matrix** shows individual mappings.
 4. Choose **Disconnect** or stop sharing in the browser. Saved scenes and links remember the detector and routes. Connecting a source always takes a fresh action.
 
 Use a secure page in a desktop browser that offers tab audio. Protected content may be silent. For permitted desktop app audio, use **Mic or loopback → List inputs**, select a loopback device supplied by the operating system or interface, then choose **Connect mic**. A loopback sends a copy of an output into an input. The browser can ask for microphone permission for that device. The tab button captures one shared tab and never requests the full desktop mix.
@@ -556,11 +556,11 @@ Use a secure page in a desktop browser that offers tab audio. Protected content 
 
 **Auto sensitivity** tracks the recent loudness and the relative size of accents. Look under **Frequency and dynamics** in **Sens0R → Input response**. **Loudness memory** sets how long a loud section influences what follows. **Music window** smooths low notes at long values and catches short transients at short values. Music analysis advances in 6 ms steps. On long display stalls only the recent analyser history is available.
 
-When the meter moves but the picture appears still, check **Sens0R → Matrix** for connections. In **Input response**, choose **Detector only** to keep existing mappings or **Detector and targets** to add the suggested connections. Reducing **Input trim** helps if the meter sticks at the top. The [Signal Check scene](https://thewaterfall.co/#p=10nt399) is for testing very faint signals. Its high trim can hold the picture still on a loud song.
+When the meter moves but the picture appears still, check **Sens0R → Matrix** for connections. In **Input response**, choosing a preset changes how Sens0R follows sound. Press **Map controls** to connect it to the suggested controls. **Map and change picture** also applies the matching look. Reducing **Input trim** helps if the meter sticks at the top. The [Signal Check scene](https://thewaterfall.co/#p=10nt399) is for testing very faint signals. Its high trim can hold the picture still on a loud song.
 
 #### Pick a response
 
-The [Sound into Light tour](https://thewaterfall.co/#t=4rvi) moves through six combinations. To keep your current landscape, choose **Quiet sound response** in **Sens0R → Input response**, then press **Apply response**. Existing route amounts stay intact. For a single assignment, open **Sens0R → Matrix**, expand **Choose reading** if needed, select the source, press **Map** and click the control you want to move. For picture-driven levels and pulses, see [Synesthesia in Sens0R](audio/SYNESTHESIA.md).
+The [Sound into Light tour](https://thewaterfall.co/#t=4rvi) moves through six combinations. To keep your current landscape, choose **Quiet sound response** in **Sens0R → Input response**, then press **Map controls**. Existing route amounts stay intact. For a single assignment, open **Sens0R → Matrix**, expand **Choose reading** if needed, select the source, press **Map** and click the control you want to move. For picture-driven levels and pulses, see [Synesthesia in Sens0R](audio/SYNESTHESIA.md).
 
 | Scene | Detector | Try |
 | --- | --- | --- |

@@ -1,24 +1,3 @@
-.scope { display: grid; align-items: end; grid-template-columns: minmax(0,1fr) auto; gap: 8px; }
-.changes {
-  display: grid;
-  grid-template-columns: repeat(auto-fit,minmax(min(100%,240px),1fr));
-  gap: 4px 18px;
-  font-size: var(--ui-detail);
-  font-variant-numeric: tabular-nums;
-}
-.changes > div {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 4px;
-  border-top: var(--ui-stroke);
-  padding-block: 3px;
-}
-.changes b { color: var(--aqua); font-weight: 500; }
-@container (width < 330px) {
-  .scope { grid-template-columns: minmax(0,1fr); }
-}
-
 summary { cursor:pointer; padding:6px 0; color:var(--aqua); }
 .suggestions { display:flex; flex-wrap:wrap; gap:5px; margin:6px 0; }
 .suggestions button.route-key:not(.toggle,.pin) { flex:auto; text-transform:none; }
@@ -33,8 +12,9 @@ summary { cursor:pointer; padding:6px 0; color:var(--aqua); }
 }
 .presets .select { display: flex; align-items: center; gap: 10px; flex: 1 1 340px; white-space: nowrap; }
 .presets .select select { min-width: 0; flex: 1; }
-.presets small { color: var(--ui-muted); }
-.presets details[open] { flex-basis: 100%; }
+.mapping { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; }
+.mapping small { flex: 1 1 200px; color: var(--ui-muted); }
+.mapping button.route-key:not(.toggle,.pin) { text-transform: none; font-size: 12px; }
 @container (width < 430px) {
   .presets .select { display: grid; gap: 4px; }
 }
