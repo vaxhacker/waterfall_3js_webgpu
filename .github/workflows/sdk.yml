@@ -38,7 +38,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [studio-suites, world-suites, simulation.test, offline]
+        suite: [studio-suites, world-suites, simulation.test, types, offline]
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -49,8 +49,14 @@ jobs:
           package-manager-cache: false
       - run: npm ci --ignore-scripts
       - name: Run the CPU suite with the repository test scheduler
-        if: matrix.suite != 'offline'
+        if: matrix.suite != 'offline' && matrix.suite != 'types'
         run: node tests/parallel.mjs --cpu tests/${{ matrix.suite }}.mjs
+      - name: Check the entire checkout, including the standalone examples
+        if: matrix.suite == 'types'
+        run: |
+          npm run check:clean
+          npm run lint
+          node_modules/.bin/biome lint --diagnostic-level=error examples packages/sdk
       - name: Check the catalog and run the offline build in Chrome with software WebGPU
         if: matrix.suite == 'offline'
         run: |

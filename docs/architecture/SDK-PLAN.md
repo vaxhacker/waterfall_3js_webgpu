@@ -74,6 +74,21 @@ the archive paths. In the checkout each one has one matching TypeScript
 source alias. Studio uses package self-references. The external build
 has no aliases or symlinks to project sources.
 
+## Example gallery
+
+Compare the first SDK previews with the current examples at the same
+viewport size. Each capture includes the full page. The viewer shows its
+gallery fallback. Signal desk starts with the camera off.
+
+| App | Desktop (1152 × 768) | Phone (360 × 780) |
+| --- | --- | --- |
+| Duet | [Preview](sdk-examples/mixer-desktop-before.png) · [Current](sdk-examples/mixer-desktop-after.png) | [Preview](sdk-examples/mixer-phone-before.png) · [Current](sdk-examples/mixer-phone-after.png) |
+| Gradient Press | [Preview](sdk-examples/controls-desktop-before.png) · [Current](sdk-examples/controls-desktop-after.png) | [Preview](sdk-examples/controls-phone-before.png) · [Current](sdk-examples/controls-phone-after.png) |
+| Daybook | [Preview](sdk-examples/notes-desktop-before.png) · [Current](sdk-examples/notes-desktop-after.png) | [Preview](sdk-examples/notes-phone-before.png) · [Current](sdk-examples/notes-phone-after.png) |
+| Pad Check | [Preview](sdk-examples/input-desktop-before.png) · [Current](sdk-examples/input-desktop-after.png) | [Preview](sdk-examples/input-phone-before.png) · [Current](sdk-examples/input-phone-after.png) |
+| Waterfall viewer | [Preview](sdk-examples/waterfall-desktop-before.png) · [Current](sdk-examples/waterfall-desktop-after.png) | [Preview](sdk-examples/waterfall-phone-before.png) · [Current](sdk-examples/waterfall-phone-after.png) |
+| Signal desk | [Preview](sdk-examples/video-desktop-before.png) · [Current](sdk-examples/video-desktop-after.png) | [Preview](sdk-examples/video-phone-before.png) · [Current](sdk-examples/video-phone-after.png) |
+
 ## Enforcing public imports
 
 1. The [syntax check](../../build/sdk-check.mjs) runs in `npm run check`,
@@ -99,7 +114,8 @@ has no aliases or symlinks to project sources.
    export and rejects deep imports. The only project sources outside
    installed dependencies are the five host files and two graphics demos.
 5. The [PR workflow](../../.github/workflows/sdk.yml) runs the checks and
-   the simulator test groups. It builds and tests the installed examples,
+   the simulator test groups. It type-checks and lints the checkout,
+   builds and tests the installed examples,
    type-checks the separate simulator project and boots it without WebGPU.
    The offline edition gets a separate software WebGPU smoke test.
 

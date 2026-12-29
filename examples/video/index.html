@@ -55,7 +55,7 @@
     :focus-visible { outline: 3px solid white; outline-offset: 2px }
     nav { margin-top: 1rem }
     p { color: var(--muted); font-size: .92rem; margin: .75rem 0 0; overflow-wrap: anywhere }
-    .presets { gap: .4rem; margin-bottom: 1.15rem }
+    .presets { gap: .4rem; margin: 0 0 1.15rem; padding: 0; min-width: 0; border: none }
     .presets button { flex: 1; padding: .35rem }
     section h2 { border-top: 1px solid var(--line); padding-top: .85rem; margin-top: .85rem }
     label {
@@ -101,7 +101,7 @@
     </div>
     <div class="rack">
       <h2>Looks</h2>
-      <div class="presets" role="group" aria-label="Looks"></div>
+      <fieldset class="presets" aria-label="Looks"></fieldset>
       <section aria-label="Picture controls"></section>
     </div>
   </main>

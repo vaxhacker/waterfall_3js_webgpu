@@ -66,19 +66,19 @@
   </header>
   <main>
     <img hidden alt="">
-    <h2></h2>
+    <h2>Loading scene…</h2>
     <output>Preparing the waterfall…</output>
   </main>
   <nav aria-label="Scene controls">
     <div class="scenes">
-      <button id="previous" aria-label="Previous scene" disabled>←</button>
+      <button type="button" id="previous" aria-label="Previous scene" disabled>←</button>
       <select aria-label="Scene" disabled></select>
-      <button id="next" aria-label="Next scene" disabled>→</button>
+      <button type="button" id="next" aria-label="Next scene" disabled>→</button>
     </div>
     <div class="transport" hidden>
-      <button id="pause">Pause</button>
-      <button id="step" title="Pause and advance one frame">Step</button>
-      <button id="save">Save PNG</button>
+      <button type="button" id="pause">Pause</button>
+      <button type="button" id="step" title="Pause and advance one frame">Step</button>
+      <button type="button" id="save">Save PNG</button>
     </div>
   </nav>
   <script src="waterfall.js"></script>
