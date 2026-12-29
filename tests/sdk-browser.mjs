@@ -565,8 +565,18 @@ async function musicInstruments(page, mobile) {
   assert.deepEqual(stayed.final, stayed.ids)
   assert.equal(stayed.active, 'wf33')
   assert.equal(stayed.same, true)
-  await page.locator('wf33-studio summary').click()
-  await page.locator('wf33-studio .matrix parameter-routes').first().waitFor()
+  const synth = instrument.locator('wf33-studio')
+  await synth.getByRole('button',{name:'Routing',exact:true}).click()
+  const attack = synth.getByRole('button',{name:'LFO B · Attack',exact:true})
+  await attack.waitFor()
+  assert.equal(await synth.locator('parameter-routes').count(),12)
+  // The native route switch and the public script command see the same patch.
+  const readRoute = () => page.evaluate(()=>window.waterfallMusic.automation.run('route("audioWf33Attack","B")'))
+  const prior = await readRoute()
+  await attack.click()
+  assert.equal(await readRoute(),prior === 'true' ? 'false' : 'true')
+  await attack.click()
+  assert.equal(await readRoute(),prior)
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
   if(mobile)return
   const proof=await page.evaluate(()=>{
