@@ -1,4 +1,5 @@
 import { html, svg } from 'lit'
+import { beatDevilApp } from '@waterfallsim/studio/ui/beat-devil-app'
 import { MoodDial } from '@waterfallsim/studio/ui/mood-dial'
 import styles from './styles/beat-devil-dial.css'
 
@@ -53,9 +54,9 @@ class BeatDevilDial extends MoodDial {
         stroke=${i % 8 ? '#846143' : '#f4cc8b'} transform="rotate(${i * 5})"/>`)}
       <circle r="81" fill="url(#coal)" stroke="#95603d"/>
       <circle r="77" fill="none" stroke="#462a20"/>
-      <g fill="none" stroke="url(#brass)" stroke-width="2.4" stroke-linejoin="round">
-        <path d="M0-68 59 34H-59Z M0 68 59-34H-59Z"/>
-        <circle r="51" stroke-width="1.6"/>
+      <g fill="none" stroke="url(#brass)" stroke-linecap="round" stroke-linejoin="round">
+        <circle r="64" stroke-width="1.6"/>
+        <path d=${beatDevilApp.glyph} transform="scale(5) translate(-12 -12)" stroke-width=".8"/>
       </g>
       <g transform="rotate(${360 * this.value / marks.length})">
         <path d="M0 118L-9 89 0 73 9 89Z" fill="#ff592c" stroke="#ffdc98" stroke-width="2"/>

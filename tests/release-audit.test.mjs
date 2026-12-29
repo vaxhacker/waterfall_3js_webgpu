@@ -3037,7 +3037,7 @@ test('a fault in the sound leaves the picture running and is reported once until
   }
   const faults = () => eventLog.events.reduce((sum, { source, count }) => sum + (source === 'Sound' && count), 0)
   audio.enabled = true
-  audio.update = () => {
+  audio.updateScene = () => {
     calls++
     if (broken) throw Error('no sound today')
   }
@@ -4103,7 +4103,7 @@ test(`a pause and the volume reach ${scene} while its picture waits for the next
   const heard = []
   lab.audio.enabled = true
   // The cut of a tour is for the next scene, so the sound has to know which one this is.
-  lab.audio.update = (_flow, _distance, paused, settings, _time, _area, _mix, _impact, _listener, waiting) =>
+  lab.audio.updateScene = (paused, settings, _time, _area, _mix, waiting) =>
     heard.push([paused, settings.flow, settings.audioLevel, settings.audioTempo, !!waiting])
   lab.audio.holdFrame = () => heard.push('held')
   shell.change({ detail: { flow: 3.21, audioLevel: 40, audioTempo: 97, ...patch } })

@@ -37,21 +37,44 @@ for (const name of Object.keys(entries)) assert.ok(html.includes('"' + name + '.
 if (write) {
   await cp('public', outdir, { recursive: true })
   await cp('LICENSE', outdir + '/LICENSE.txt')
-  await writeFile(outdir + '/index.html', html)
+  await writeFile(outdir + '/index.html', html.replace('</body>', '<script defer src="tools.js"></script></body>'))
 }
 console.log('Built', [...hosts].join(', '), 'from', inputs.length, 'inputs')
 
-// Bundle the two smaller hosts separately. Neither may reach the main app.
-for (const name of ['waterfall', 'video']) {
-  const entry = 'examples/' + name + '/main.ts'
-  const { metafile: demo } = await build({
-    ...development(outdir, litStyles), entryPoints: { [name]: entry }, metafile: true, write,
+// Small hosts must stand alone. Bundle Duet into one file for file:// use.
+for (const name of ['waterfall', 'video', 'mixer', 'notes', 'input', 'tools', 'duet']) {
+  const desktop = name === 'duet'
+  const entry = desktop ? 'examples/mixer/desktop.ts' : name === 'tools' ? 'examples/tools.ts' : 'examples/' + name + '/main.ts'
+  const { metafile: demo, outputFiles } = await build({
+    ...development(outdir, litStyles), entryPoints: { [name]: entry }, metafile: true,
+    write: write && !desktop, minify: desktop,
   })
   for (const path of Object.keys(demo.inputs)) {
     if (path === entry || path === sharedInteraction) continue
+    if ((desktop || name === 'mixer') && /^examples\/mixer\/(?:main|transport)\.ts$/.test(path)) continue
     assert.ok(path.startsWith('node_modules/'), path)
     if (name === 'video') assert.doesNotMatch(path, /\/(?:lab|settings)\.ts$|\/src\/ui\//)
+    if (desktop) assert.doesNotMatch(path, /\/src\/(?:lab\.ts|gpu\/|sim\/settings\.ts|ui\/(?:app-directory|apps|studio-window)\.ts)/)
   }
-  if (write) await cp('examples/' + name + '/index.html', outdir + '/' + name + '.html')
+  if (desktop) {
+    assert.equal(outputFiles.length, 1)
+    assert.ok(Object.keys(demo.inputs).some(path => path.endsWith('/ui/desktop.ts')))
+    assert.ok(Object.keys(demo.inputs).some(path => path.endsWith('/ui/desktop-window.ts')))
+  }
+  if (write && name !== 'tools') {
+    const source = desktop ? 'mixer' : name
+    let page = await readFile('examples/' + source + '/index.html', 'utf8')
+    if (desktop) {
+      const wallpaper = await readFile('public/preview.webp', 'base64')
+      const style = (await readFile('examples/mixer/desktop.css', 'utf8')).replace('./preview.webp', 'data:image/webp;base64,' + wallpaper)
+      const js = outputFiles[0].text.replace(/<\/script/gi, '<\\/script')
+      page = page.replace('</style>', () => style + '</style>')
+        .replace('<main></main>', '<duet-desktop><main slot="mixer"></main><aside slot="eq"></aside><aside slot="history"></aside></duet-desktop>')
+        .replace('<script type="module" src="./main.js"></script>', () => `<script>${js}</script>`)
+    } else {
+      page = page.replace('<script type="module" src="./main.js"></script>', '<script src="' + name + '.js"></script>')
+    }
+    await writeFile(outdir + '/' + name + '.html', page)
+  }
   console.log('Built', name, 'with', Object.keys(demo.inputs).length, 'inputs')
 }

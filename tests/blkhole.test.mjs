@@ -127,8 +127,7 @@ test('BLKH0LE holds, releases and ducks without pumping energy into a held cloud
   const state = { ...defaults, audioHolePre: 0, audioHoleDecay: 2, audioHoleLight: 100,
     audioHoleDuck: 0, audioHoleSpin: 0, audioHoleSing: 0 }
   const { dsp, render } = renderer(state)
-  dsp.excite(0)
-  const note = render(.5)
+  const note = render(.5, .3, 330)
   assert.ok(note.peak > .01 && note.stereo > 0)
   const hold = { ...state, audioHoleHold: 1 }
   dsp.update(hold)
@@ -147,7 +146,7 @@ test('BLKH0LE holds, releases and ducks without pumping energy into a held cloud
   assert.ok(render(.5).rms < after.rms * .001)
 })
 
-test('BLKH0LE has a true mono fold and survives rapid live retuning and retriggering', () => {
+test('BLKH0LE has a true mono fold and survives rapid live retuning with incoming sound', () => {
   const { dsp, render } = renderer({ audioHoleWidth: 0, audioHolePre: 0 })
   assert.equal(render(.25, .5).stereo, 0)
   for (let i = 0; i < 180; i++) {
@@ -155,7 +154,6 @@ test('BLKH0LE has a true mono fold and survives rapid live retuning and retrigge
       audioHoleSing: 100, audioHoleWidth: 160, audioHolePre: i % 2 ? 16000 : 0,
       audioHoleSize: (i * 31) % 101, audioHoleGravity: i % 2 ? -100 : 100, audioHoleCut: i % 2 ? 20 : 650,
       audioHoleDepth: i % 3 ? 100 : 0, audioHoleRate: i % 3 ? 2 : .02 })
-    dsp.excite(i % 15)
     const block = render(.01, 2)
     assert.ok(block.peak < .96)
   }
@@ -277,18 +275,17 @@ test('BLKH0LE filters incoming bass separately from high frequency damping', () 
   assert.ok(high(15) < high(100) * .01)
 })
 
-test('BLKH0LE Infinite layers notes, Freeze overrides it and Size automation cannot drain the stored sound', () => {
+test('BLKH0LE Infinite layers input, Freeze overrides it and Size automation cannot drain the stored sound', () => {
   const settings = { ...defaults, audioHoleInfinite: 1, audioHolePre: 0, audioHoleDuck: 0,
     audioHoleSpin: 0, audioHoleDecay: 1, audioHoleMix: 100 }
   const freeze = { ...settings, audioHoleHold: 1 }
   const { dsp, render } = renderer(freeze)
-  dsp.excite(0)
   assert.equal(render(.6, .7).peak, 0)
   dsp.update(settings)
   render(.2)
   for (const note of [0, 7, 12, 12, 15]) {
-    dsp.excite(note)
-    const shot = render(.4)
+    render(.08, .22, 220 * 2 ** (note / 12))
+    const shot = render(.32)
     assert.ok(shot.peak > .02 && shot.peak < .95)
   }
   render(1)
@@ -298,10 +295,10 @@ test('BLKH0LE Infinite layers notes, Freeze overrides it and Size automation can
     render(.08)
   }
   const after = render(2)
-  assert.ok(Math.abs(20 * Math.log10(after.rms / before.rms)) < 1.5)
+  const drift = 20 * Math.log10(after.rms / before.rms)
+  assert.ok(Math.abs(drift) < 1.5, `Size changed stored level by ${drift} dB`)
   dsp.update(freeze)
   render(.5)
-  dsp.excite(7)
   const held = render(2, 1.8)
   assert.ok(Math.abs(20 * Math.log10(held.rms / after.rms)) < 1.5)
   dsp.update({ ...settings, audioHoleInfinite: 0 })
@@ -320,8 +317,7 @@ test('Vintage models change the actual impulse response and wait for the held ta
   }
   const a = renderer({}), b = renderer({})
   for (const r of [a, b]) {
-    r.dsp.excite(0)
-    r.render(.4)
+    r.render(.4, .3, 330)
   }
   a.dsp.update({ ...defaults, audioHoleHold: 1 })
   b.dsp.update({ ...defaults, audioHoleHold: 1, audioHoleModel: 3 })

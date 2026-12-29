@@ -16,7 +16,7 @@ import type { SkyFeed } from '@waterfallsim/studio/graphics/sky-monitor'
 import type { PoolFeed } from '@waterfallsim/studio/graphics/pool-monitor'
 import { EffectRack } from '@waterfallsim/studio/ui/effect-rack'
 import { emit } from '@waterfallsim/studio/ui/events'
-import { mixKey, type Bus } from '@waterfallsim/studio/scene/mixer'
+import { mixKey } from '@waterfallsim/studio/scene/mixer'
 import { AudioPanel } from '@waterfallsim/studio/ui/audio-panel'
 import { trackName } from '@waterfallsim/studio/scene/insert-design'
 import rackStyles from './styles/app-rack.css'
@@ -185,13 +185,16 @@ export class InstrumentView extends AudioPanel {
   protected override get audioView() {
     return this.spec.bus
   }
-  private async showChannel(track: Bus) {
-    if (this.spec.console) {
+  async showChannel(inMixer = false) {
+    const track = this.spec.bus
+    if (!this.standalone || !track) return
+    if (inMixer || this.spec.console) {
       emit(this, 'open-mixer', mixKey(track, 'Dry'))
       return
     }
     this.effects.openStrip(track)
     await this.updateComplete
+    if (!this.isConnected || this.spec.bus !== track || !this.standalone) return
     const heading = this.renderRoot.querySelector<HTMLButtonElement>('.channel-name button')
     heading?.focus({ preventScroll: true })
     heading?.scrollIntoView({ block: 'start', inline: 'nearest' })
@@ -204,7 +207,7 @@ export class InstrumentView extends AudioPanel {
       : html`<p role="status">Opening ${this.spec.title}…</p>`
     const track=this.spec.bus
     if (!this.standalone || !track) return this.instrument()
-    const jump = html`<button type="button" class="channel-jump" @click=${() => this.showChannel(track)}>
+    const jump = html`<button type="button" class="channel-jump" @click=${() => this.showChannel()}>
       <span>${trackName(track)}</span>
       <strong>${this.spec.console ? `Open ${appTitles.mixer} ↗` : 'Channel & FX ↓'}</strong>
     </button>`
@@ -226,6 +229,9 @@ export class InstrumentView extends AudioPanel {
     let preview = false
     for (const need of needs) {
       switch (need) {
+        case 'jog': inputs.jog = this.standalone ? this.audio?.jog : undefined; break
+        case 'muted': inputs.muted = !this.audible; break
+        case 'paused': inputs.paused = !this.playing; break
         case 'preview': preview = !this.standalone; break
         case 'live': inputs.live = this.settings; break
         case 'running': inputs.running = this.playing; break

@@ -1,18 +1,13 @@
 import { afterFade, audioNodes } from '@waterfallsim/sdk/audio/nodes'
-import type { DiveTrack } from '@waterfallsim/studio/scene/dive'
-import type { Settings } from '@waterfallsim/studio/scene/settings'
+import type { SoundScene } from '@waterfallsim/studio/scene/soundscape'
 
 export type DiveAudio = { mix: number, cutoff: number }
 
-/** Follow the *rendered* ear, including local swells, floor clearance and
- * the entry move. No audio context is created or resumed by diving. */
-export function diveAudio(s: Settings, ear: Pick<DiveTrack, 'active' | 'immersion' | 'depth'>): DiveAudio | undefined {
-  if (!s.diveEnabled || !ear.active || !ear.immersion || !s.diveMuffle) return
-  const depth = Math.min(1, Math.max(0, ear.depth / .75))
-  return {
-    mix: ear.immersion * s.diveMuffle * .01 * (.68 + .32 * depth),
-    cutoff: s.diveCutoff,
-  }
+/** At 50% Immersion signal and 80% muffle the wet mix is .5 × .8 = .4.
+ * The two percentage scales account for the factor 1/100². */
+export function diveAudio(s: SoundScene): DiveAudio | undefined {
+  if (!s.audioDiveInput || !s.diveMuffle || !s.diveCutoff) return
+  return { mix: s.audioDiveInput * s.diveMuffle * .0001, cutoff: s.diveCutoff }
 }
 
 // One pair of ears for a blended shot. A dry cue contributes no cutoff.

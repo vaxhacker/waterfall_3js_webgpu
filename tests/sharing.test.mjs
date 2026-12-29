@@ -658,6 +658,16 @@ test('The Sun columns dial follows all 1.16 settings without renumbering the lig
   }
 })
 
+test('the four scene inputs follow the 1.23 controls and saved settings', () => {
+  for (const [table, count] of [[controls, 25106], [defaults, 25290]]) {
+    const keys = Object.keys(table)
+    for (const input of ['audioHammerStrike', 'audioMacawStrike', 'audioDiveInput', 'audioWaterInput']) {
+      assert.ok(keys.indexOf(input) >= count, input)
+      assert.equal(laterDefaults[input], 0)
+    }
+  }
+})
+
 test('a connection survives every way of saving, also where its number is the default of its setting', async () => {
   const keys = Object.keys(controls).filter(assignable)
   // LFO A to D and the sidechain are the bits of one number. A lane is a
@@ -833,7 +843,7 @@ test('older edits of live scenes open without the depth and glow of 1.8', async 
       'tour link': tour.cues[0].settings,
       'saved tour': shelf.tours[0].cues[0].settings,
     }
-    const gaps = name === 'The Sunken Forum' ? { fallGap: -26 } : {}
+    const gaps = name === 'The Sunken Forum' ? { fallGap: -26, routes: {}, chainLanes: {}, routeAmounts: {} } : {}
     for (const [way, s] of Object.entries(old)) assert.deepEqual(s, { ...scene, ...fitted, ...flat, ...gaps, bloom: 0.41 }, `${name}, ${way}`)
     // Sent on or saved again untouched, each still holds the same.
     assert.deepEqual(sent(await shareURL(link, site))[1], patch, name)
@@ -923,7 +933,10 @@ test('old edits keep omitted scene values and new shares retain the current fram
     'Pinholes in the Cream': { frameX: 0.81, frameY: 6.12, frameYaw: 14, framePitch: 15, frameRadius: 2.1, focus: 2.1 },
     'Pepper in the Pink': { frameX: 0.81, frameY: 6.12, frameYaw: 14, framePitch: 15, frameRadius: 2.1, focus: 2.1 },
     'The Drowned Arcade': { sideJets: 1 },
-    'Parrot Patrol': { skyBlur: 0, skyYaw: 106, skyPower: 0.57, skyDrift: 0.37 },
+    'Parrot Patrol': {
+      skyBlur: 0, skyYaw: 106, skyPower: 0.57, skyDrift: 0.37,
+      routes: {}, routeAmounts: {}, chainLanes: {},
+    },
     'The Crimson Oath': { pulseLight: 0.43, fallBands: 4 },
     'Memory Card Sea': { longitude: -13.8, latitude: 31.2, planetPhase: 33 },
     'After the Test Card': {
@@ -1064,7 +1077,8 @@ test('narrower factory gaps keep the original ribbon spacing in edited links, A/
   ]) {
     assert.equal(preset(presetIndex(name)).fallGap, current, name)
     assert.equal(readTourPatch({ $mix: 1, fallGap: 7 }, name).fallGap, 7, name)
-    await checkEarlierScene(name, { fallGap: previous }, { fallGap: 7 }, saved[name])
+    const wiring = name === 'The Sunken Forum' ? { routes: {}, chainLanes: {}, routeAmounts: {} } : {}
+    await checkEarlierScene(name, { fallGap: previous, ...wiring }, { fallGap: 7 }, saved[name])
   }
   // These quest scenes start from the Forum and October Narrows respectively.
   assert.equal(preset(presetIndex('The Silent Bell')).fallGap, 35)

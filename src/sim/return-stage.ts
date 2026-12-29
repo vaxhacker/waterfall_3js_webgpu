@@ -75,7 +75,6 @@ export function returnStage(id: TapeReturn, input: AudioNode, target: AudioNode,
   }
   return {
     get ready() { return wet?.ready },
-    get ping() { return wet?.taps?.ping },
     readTaps: () => wet?.taps?.read(),
     readValves: () => wet?.room?.readValves(),
     update(s: ReturnFrame, open: boolean, area?: AreaResponse) {

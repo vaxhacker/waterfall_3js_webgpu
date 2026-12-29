@@ -89,7 +89,7 @@ export class ReverbDevice extends SettingsPanel {
   declare private inspecting: Field | undefined
   private readonly outputs = new PanelOutput(this)
   private chain?: Sidechain
-  // Only a rack can override the silent scene preview. Like ping, Master
+  // Only a rack can override the silent scene preview. Master
   // follows the shared output while returns and inserts follow their deck.
   private readonly rack = new RackConnection(this, RackConnection.nearest)
   private readonly readValves = () => this.rack.current?.roomValves?.(this.track)
@@ -385,8 +385,8 @@ export class ReverbDevice extends SettingsPanel {
       <div class="geometry">
         ${
           active
-            ? html`<environmental-meter .readArea=${this.readArea} .visit=${this.editVisit} .track=${this.track} .local=${this.track ? s : undefined}
-          .enabled=${this.enabled}></environmental-meter>`
+            ? html`<environmental-meter .readArea=${this.readArea} .visit=${this.editVisit}
+                .local=${this.track ? s : undefined}></environmental-meter>`
             : nothing
         }
         <div class="placement">

@@ -67,12 +67,8 @@ const { outputFiles } = await build({
     for(const [i,p] of tapPresets.entries()) el('recipe').add(new Option(p.name,i))
     Object.assign(roll,{selected:3,lane:'Level'})
     const decoded=[]
-    let graph,selected=-1,pulseStart
-    function meter(){
-      const reading=graph.echo.read()
-      const now=context.currentTime
-      return pulseStart==null || now<pulseStart ? reading : {...reading,pingAge:(now-pulseStart)%3}
-    }
+    let graph,selected=-1
+    const meter=()=>graph.echo.read()
     const tick=(p,x,time=.008)=>p.setTargetAtTime(x,context.currentTime,time)
     function patch(){
       const {stage,dry,wet,send,echo,master}=graph
@@ -158,7 +154,6 @@ const { outputFiles } = await build({
       gain.gain.setValueAtTime(0,now)
       gain.gain.linearRampToValueAtTime(1,now+.012)
       voice?.()
-      pulseStart=clip===3?now+.02:undefined
       src.start(now+.02)
       voice=()=>{tick(gain.gain,0);src.stop(context.currentTime+.055)}
     }

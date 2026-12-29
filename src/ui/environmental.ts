@@ -4,7 +4,6 @@ import '@waterfallsim/studio/ui/echo-map'
 import { areaPresets, echoKeys, waterfallPresets } from '@waterfallsim/studio/scene/environmental-design'
 import { sensors } from '@waterfallsim/studio/scene/environmental-water'
 import type { AreaResponse } from '@waterfallsim/studio/scene/environmental-acoustics'
-import type { TrackId } from '@waterfallsim/studio/scene/insert-design'
 import type { ReverbSettings } from '@waterfallsim/studio/scene/reverb-design'
 import type { Sidechain } from '@waterfallsim/studio/scene/sidechain'
 import { emit } from '@waterfallsim/studio/ui/events'
@@ -44,15 +43,13 @@ const names = {
 class EnvironmentalMeter extends LitElement {
   static override properties = {
     readArea: { attribute: false }, visit: { attribute: false },
-    enabled: { type: Boolean }, track: {}, local: { attribute: false },
+    local: { attribute: false },
   }
   static override styles = [...foundation, styles]
   // Refresh before the next meter tick even when both banks use identical controls.
   declare visit?: object
-  declare track?: TrackId
   declare local?: ReverbSettings & { audioTempo: number }
   declare readArea?: (local?: ReverbSettings & { audioTempo: number }) => AreaResponse | undefined
-  declare enabled: boolean
   private chain?: Sidechain
   constructor() {
     super()
@@ -88,7 +85,7 @@ class EnvironmentalMeter extends LitElement {
     }
     const area = this.readArea(this.local)
     if (!area) return nothing
-    return html`<echo-map .track=${this.track} .area=${area} .enabled=${this.enabled}></echo-map>`
+    return html`<echo-map .area=${area}></echo-map>`
   }
 }
 customElements.define('environmental-meter', EnvironmentalMeter)

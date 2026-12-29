@@ -67,7 +67,7 @@
   },
   "beatdevil": {
     "words": "beat devil rhythm duck ducking sidechain ghost wood pulse answer groove planet alchemy kick",
-    "glyph": "M12 2 20.7 17H3.3Z M12 22 20.7 7H3.3Z M4.5 12a7.5 7.5 0 1 0 15 0a7.5 7.5 0 1 0-15 0",
+    "glyph": "M12 2V17M8 5H16M6 10H18M12 17C10 15 8 13 6 13a4 4 0 0 0 0 8C10 21 14 13 18 13a4 4 0 0 1 0 8C16 21 14 19 12 17Z",
     "tags": [
       "audio",
       "rhythm",
@@ -999,6 +999,17 @@
     ],
     "use": "Space spoken passages through the mix, or read them on its beat.",
     "lore": "Someone slipped a punched card between the pages of Amos."
+  },
+  "scrubz": {
+    "words": "scrub tape jog wheel rewind listen back time history replay stereo speaker torque inertia brake coast speed motor transport reel",
+    "glyph": "M2 4h20v16H2zM8 7a3 3 0 1 0 0 6 3 3 0 1 0 0-6M16 7a3 3 0 1 0 0 6 3 3 0 1 0 0-6M6 17h12M8 10h.1M16 10h.1",
+    "tags": [
+      "audio",
+      "tape",
+      "rewind"
+    ],
+    "use": "Rewind up to two minutes of sound in your speakers. Set how the wheel coasts and brakes.",
+    "lore": "The night shift kept asking for one more listen. Stores issued them two minutes of tape."
   },
   "sensor": {
     "words": "sensor synesthesia synaesthesia synethesia color hue chroma warmth brightness environmental scene signals modulation sidechain water pickup contacts impacts followers triggers thresholds crest spray rain lightning wind fire patterns branching pigment automation automate reactive",

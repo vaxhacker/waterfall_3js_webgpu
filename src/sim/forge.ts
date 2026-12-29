@@ -1,4 +1,3 @@
-import type { HammerBlow } from '@waterfallsim/studio/scene/forge-bell'
 import { wheelHub, wheelYaw } from '@waterfallsim/studio/scene/waterfront'
 import type { Settings } from '@waterfallsim/studio/scene/settings'
 
@@ -156,15 +155,6 @@ export class ForgeDrive {
     const age =
       this.phase == null && omega ? (wrap(strokes(phase, omega), 1) * pitch) / Math.abs(omega) : this.age
     return { phase, age: Math.min(10, age) }
-  }
-
-  sound(s: Settings, seconds: number): HammerBlow | undefined {
-    if (!s.oreForge || !s.tideWheel || !s.tideDrive) return
-    const { age } = this.read(s, seconds)
-    if (age > 0.24) return
-    const yaw = wheelYaw(s)
-    const x = s.tideX + s.tideWheel * (helve.die * Math.cos(yaw) + helve.z * Math.sin(yaw))
-    return { at: seconds - age, pan: Math.tanh((x - s.frameX) / 4), size: s.tideWheel }
   }
 
   advance(s: Settings, seconds: number, dt: number) {

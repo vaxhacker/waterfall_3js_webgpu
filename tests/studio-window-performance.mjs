@@ -75,8 +75,7 @@ const bundle = await build({
           if (!lab.audio.enabled) return
           const { sim, live } = lab
           advanceLive(sim, dt, lab.settings, live, lab.chain)
-          lab.audio.update(riverFlow(live) * (1 - live.freeze / 100), lab.camera.radius, sim.paused,
-            live, sim.time, lab.chain.area, lab.crossfader, sim.forge.sound(live, sim.time))
+          lab.audio.updateScene(sim.paused, live, sim.time, lab.chain.area, lab.crossfader)
           // APOLLO's radio static alone can register on a meter. Require
           // the playback heads to reach decoded recordings as well.
           this.received ||= lab.audio.readVoice('Apollo')?.status === 'receiving'

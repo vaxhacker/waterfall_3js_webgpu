@@ -85,6 +85,7 @@ export interface ReelCue extends SlideOptions {
   scene: string
   shot?: ShotMove
   patch?: Partial<Settings>
+  sensors?: import('@waterfallsim/studio/scene/sidechain-presets').Suggestions
 }
 export interface Reel {
   name: string

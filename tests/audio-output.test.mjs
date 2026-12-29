@@ -11,7 +11,7 @@ const stubs = {
   'sound-morph': `export class SoundMixer {
     levels = { route() {} }
     constructor(ctx) { this.ctx = ctx; this.output = { context: ctx, connect() {}, disconnect() {} } }
-    schedule() {} settleBlend() {} retire() {} silence() {} update() {} cancelTransition() {} close() {}
+    schedule() {} settleBlend() {} retire() {} silence() {} updateScene() {} cancelTransition() {} close() {}
   }`,
 }
 const { outputFiles } = await build({
