@@ -15,7 +15,7 @@ These are interface references. The [audio engine](../../src/sim/reverb.ts) cont
 ## Try the two edits
 
 1. Raise Room on a playing drum strip. In Reverb, choose **’80s kit** and press **Apply**. Shorten **Room size**. Compare **Gated snare** with **Reverse gate** in Reverb space. Change **Tail extension** to hear a separate decay behind the cutoff. A lower **Cutoff** darkens repeats.
-2. Switch on **Use scene reflections**. **Area blend** sets the balance between the impulse and six scene paths. Select a path on the echo map, then use **Ping path** to hear the first reflection or **Ping mix** to hear the room and tail. Switch off to return to the impulse. The switch remembers the previous blend.
+2. Switch on **Use scene reflections**. **Area blend** sets the balance between the impulse and six scene paths. Select a path on the echo map to inspect its delay and level. Listen to the room and tail on the playing drum strip. Switch off to return to the impulse. The switch remembers the previous blend.
 
 The eleven impulse presets and four [vintage spaces](VINTAGE-ROOMS.md) set the entire reverb, including the scene defaults. The seven scene presets set the reverb and geometry controls while retaining the selected impulse, tank and modulation rate. All preserve strip sends, instrument levels, tempo, routes and master volume.
 

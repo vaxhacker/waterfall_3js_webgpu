@@ -9,6 +9,8 @@
 - Select Chain in an instrument’s title bar to reach its channel strip and Add effect menu. The sliders button opens that channel in Mixer. Chain ↗ goes straight to Mixer on instruments that keep their effects there.
 - When a new scene takes a moment to load, an hourglass appears and the edge of the Apps orb pulses. With reduced motion, the ring stays steady.
 - Open Sens0R → Signals in The Drowned Forge to see Forge trigger → Belfry hammer strike. Remove the connection and the hammer keeps moving while the last note rings out. Flock, Dive and Flow also have editable signals.
+- BLKH0LE, Reverb and Echo process the sound you send them. The note and test click buttons are gone. Muting the speaker wheel also stops replay immediately.
+- The Haptics strip lines up with Return B when scrollbars are visible. EQ+ controls fit narrow racks, and you can switch models in the rack without a dialog error.
 - Look for the new brimstone symbol on the BEAT DEVIL dial and its Apps button.
 - Saved mappings keep their units when a control adds a space before the unit label.
 - The Studio SDK example now opens Duet, Signal desk, Pad Check and Daybook in their own windows. These four examples stay out of the regular simulator’s Apps menu.

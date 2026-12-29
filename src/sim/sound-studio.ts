@@ -29,7 +29,6 @@ import { createSequencer } from '@waterfallsim/studio/scene/sequencer'
 import { beatMix, type BeatStep, rememberBeat } from '@waterfallsim/studio/scene/beat-devil'
 import { moodScore } from '@waterfallsim/studio/scene/mood-score'
 import { chordPitch, overlay } from '@waterfallsim/studio/scene/mood-design'
-import { echoPlayer } from '@waterfallsim/studio/scene/echo'
 import { createInsert, sameOrder } from '@waterfallsim/studio/scene/insert'
 import { masterEffects, type RackEffect } from '@waterfallsim/studio/scene/effect-chains'
 import type { TrackId } from '@waterfallsim/studio/scene/insert-design'
@@ -230,10 +229,6 @@ export function createStudio(
   })
   const parts = voiceGuard()
   const instruments = createVoiceRack(nodes, inputs, library.voices, timeline, edge)
-  const ping = echoPlayer(nodes, sum, tape.b.input, id =>
-    id === 'Master' ? sum : id === 'TapeA' ? tape.a.input : id === 'TapeB' ? tape.b.input : inputs[id],
-    mixer.pingEcho,
-  )
   // Keep each cue's peak guard and listener gain at the original handoff.
   // SoundMixer owns the common inserts after the two cues have mixed.
   const guard = saturate()
@@ -517,7 +512,6 @@ export function createStudio(
     instruments.silence()
     beats.length = 0
     room = undefined
-    parts.end('Echo', ping.stop)
     master.scope.monitor()
     if (!playing) return
     parts.end('Chant', () => chant?.reset())
@@ -715,6 +709,5 @@ export function createStudio(
     spectrum: mixer.spectrum,
     scopeTap: mixer.scopeTap,
     monitor: mixer.monitor,
-    ping: ping.play,
   }
 }

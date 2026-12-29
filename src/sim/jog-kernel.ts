@@ -31,13 +31,18 @@ export function jogKernel(rate: number, seconds = 120) {
   function command(move: JogMove) {
     switch (move.type) {
       case 'level':
-        level = move.value
+        if (Number.isFinite(move.value)) level = Math.max(0, Math.min(1, move.value))
         return
       case 'start':
         awake = true
         return
       case 'sleep':
+        // Mute and suspend stop reading the tape immediately. The live
+        // feed already owns the speaker fade and may be completely silent.
         awake = false
+        blend = 0
+        head = writer
+        speed = 1
         mode = 'live'
         break
       case 'live':
@@ -70,11 +75,12 @@ export function jogKernel(rate: number, seconds = 120) {
         // Distribute each pointer delta over audio frames, keeping slow
         // moves continuous even at a modest pointer event rate.
         contact = Math.ceil(.05 * rate)
-        pending += move.seconds * rate
+        pending = Math.max(-size, Math.min(size, pending + move.seconds * rate))
         mode = 'turn'
         return
       }
       case 'release':
+        if (!Number.isFinite(move.inertia) || move.inertia < 0 || move.inertia > 1) return
         if (mode === 'live' || mode === 'play' || mode === 'step') return
         // A flick carries the speed at lift-off. Keep a final unrendered
         // delta for very short gestures.
@@ -83,6 +89,7 @@ export function jogKernel(rate: number, seconds = 120) {
         mode = 'coast'
         return
       case 'brake':
+        if (!Number.isFinite(move.strength) || move.strength < 0 || move.strength > 1) return
         if (!awake || !writer) return
         if (mode === 'live' && !blend) head = writer
         mode = 'brake'

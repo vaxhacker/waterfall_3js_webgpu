@@ -14,8 +14,6 @@ function processor(attackStage: typeof createAttack, tailStage: typeof createTai
     const attack = 1 - Math.exp(-1 / (.002 * rate))
     let dc = 0, cutoff = 0
     const glide = 1 / (.038 * rate)
-    const noteFall = Math.exp(-1 / (.105 * rate))
-    const noteAttack = 1 - Math.exp(-1 / (.0018 * rate))
     const root = (n: number) => 440 * 2 ** ((n - 69) / 12)
     const samples = (s: HoleFrame) => Math.max(0, Math.min(size - 1, Math.round(rate * s.audioHolePre / 1000)))
     let settings = initial
@@ -23,7 +21,6 @@ function processor(attackStage: typeof createAttack, tailStage: typeof createTai
     let resonator = 0, period = rate / root(initial.audioHoleRoot), desired = period
     let closed = false, release = 0, speed = 0, duck = 0
     let width = 1, tone = 0, baseL = 0, baseR = 0, envelope = 0, angle = 0
-    let strike = 0, amp = 0, phase = 0, step = 0
     let balance = 1
     const meter = new Float32Array(4)
     const limit = (x: number) => {
@@ -61,13 +58,6 @@ function processor(attackStage: typeof createAttack, tailStage: typeof createTai
     let early = closed ? 0 : earlyGain, duckDepth = duck
     tone = initial.audioHoleSing / 100
     width = initial.audioHoleWidth / 100
-    function excite(semitones: number, level = 1) {
-      if (settings.audioHoleHold >= .5 || !Number.isFinite(semitones)) return
-      const pitch = Math.min(100, Math.max(24, settings.audioHoleRoot + semitones))
-      step = 2 * Math.PI * Math.min(rate / 8, root(pitch)) / rate
-      // A bounded single voice. Retrigger from its current phase and level.
-      strike = .36 * Math.min(1, Math.max(0, level))
-    }
     function read(line: Float32Array, offset: number) {
       let at = resonator - offset
       if (at < 0) at += line.length
@@ -113,16 +103,6 @@ function processor(attackStage: typeof createAttack, tailStage: typeof createTai
           if (blend >= 1) delay = to
         }
         if (++pos === size) pos = 0
-        if (strike || amp) {
-          amp += (strike - amp) * noteAttack
-          const bell = amp * (Math.sin(phase) + .4 * Math.sin(phase * 2) + .22 * Math.sin(phase * 3))
-          l += bell
-          r += .86 * bell
-          phase += step
-          if (phase > 2 * Math.PI) phase -= 2 * Math.PI
-          strike *= noteFall
-          if (amp < 1e-7 && strike < 1e-7) strike = amp = 0
-        }
         period += slew * (desired - period)
         tone += slew * (settings.audioHoleSing / 100 - tone)
         // The delay in samples sets the period of each recirculating tone. Dividing the
@@ -159,7 +139,7 @@ function processor(attackStage: typeof createAttack, tailStage: typeof createTai
       meter[2] = reduction
       meter[3] = angle
     }
-    return { process, excite, update, meter }
+    return { process, update, meter }
   }
 }
 
@@ -172,14 +152,7 @@ declare function registerProcessor(name: string, processor: new (options: Option
 function register(kernel: typeof holeKernel, name: string) {
   class Horizon extends AudioWorkletProcessor {
     private readonly dsp: ReturnType<typeof kernel>
-    static get parameterDescriptors() {
-      return [
-        { name: 'strike', defaultValue: 0, automationRate: 'k-rate' },
-        { name: 'level', defaultValue: 1, automationRate: 'k-rate', minValue: 0, maxValue: 1 },
-      ]
-    }
     private active = true
-    private lastStrike = 0
     constructor({ processorOptions }: Options) {
       super()
       this.dsp = kernel(sampleRate, processorOptions)
@@ -189,13 +162,8 @@ function register(kernel: typeof holeKernel, name: string) {
         else this.dsp.update(e.data)
       }
     }
-    process(input: Float32Array[][], output: [[Float32Array, Float32Array]], parameters: { strike: Float32Array; level: Float32Array }) {
+    process(input: Float32Array[][], output: [[Float32Array, Float32Array]]) {
       if (!this.active) return false
-      const code = parameters.strike[0]!
-      if (code && code !== this.lastStrike) {
-        this.lastStrike = code
-        this.dsp.excite(code % 32 - 1, parameters.level[0])
-      }
       this.dsp.process(input[0]?.[0], input[0]?.[1], output[0][0], output[0][1])
       return true
     }

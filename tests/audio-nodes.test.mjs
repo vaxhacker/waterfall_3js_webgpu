@@ -1213,7 +1213,6 @@ test('a source window owns notes, tail and grain holds on either side of the aud
     })
     deck.tapMeter = () => name
     deck.tapeMeter = id => name + id
-    deck.ping = () => name === 'A'
     deck.meterLevels = () => name === 'A' ? [.8, .7] : [.2, .3]
   }
   const meters = (rack, deck) => {
@@ -1241,8 +1240,7 @@ test('a source window owns notes, tail and grain holds on either side of the aud
   assert.equal(onB.hole('Grains'), 'B-hole')
   assert.equal(onB.tapMeter(), 'B')
   assert.equal(onA.tapeMeter('TapeB'), 'ATapeB')
-  assert.equal(onA.ping({ track: 'Grains' }), true)
-  assert.equal(onB.ping({ track: 'Grains' }), false)
+  assert.ok(!('ping' in onA) && !('ping' in onB))
   assert.deepEqual(onA.meterLevels('Grains'), [.8, .7])
   assert.deepEqual(onB.meterLevels('Grains'), [.2, .3])
   upA()

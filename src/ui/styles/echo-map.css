@@ -12,8 +12,7 @@ section {
 }
 header,
 .key,
-.views,
-.ping {
+.views {
   display: flex;
   gap: 4px;
   flex-wrap: wrap;
@@ -28,8 +27,7 @@ strong,
 .key span:nth-child(2) {
   color: var(--ui-fg, #edf8ff);
 }
-.views,
-.ping {
+.views {
   display: grid;
   grid-template-columns: 1fr 1fr;
 }

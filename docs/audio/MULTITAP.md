@@ -1,8 +1,6 @@
 # Draw echoes on Return A
 
-In **Mixer → Return A → Echo**, choose **Skipping stones**, turn on Echo and enable sound. Press **Ping return** to hear four splashes. At 120 BPM the first one arrives after 375 ms. You can do this with every channel send closed.
-
-Now try a bell or a snare. On its channel, raise **A Echo** to about −18 dB. The original sound follows the source’s Dry fader. The preset keeps the bypass switch, tempo, sends, return fader, other processors and Stereo settings intact.
+In **Mixer → Return A → Echo**, choose **Skipping stones**, turn on Echo and enable sound. On a playing bell or snare channel, raise **A Echo** to about −18 dB. At 120 BPM the first echo arrives after 375 ms. With every send closed, no new sound enters the delay. The original sound follows the source’s Dry fader. The preset keeps the bypass switch, tempo, sends, return fader, other processors and Stereo settings intact.
 
 **Echo mode** chooses Stereo or Multitap. Both banks travel with the scene. Old scenes open in Stereo with their existing timing, filtering and feedback. Switching modes keeps edits in both banks. A preset immediately recalls just its own bank and selects that mode.
 
@@ -10,9 +8,7 @@ Now try a bell or a snare. On its channel, raise **A Echo** to about −18 dB. T
 
 ![Return A playing Skipping stones with pad levels and the four-beat preview](MULTITAP-PADS.png)
 
-Use the action beside **Edit taps** to switch on Echo or open a send from an active source at −12 dB. The action explains what it will change. **Ping return** sends a short click into the real delay, even with all sends closed and no room measurement. It waits for the delay and the inserts to load. Only delayed hits come back. The temporary path sleeps after the tail if no channel feeds it. Ping leaves the mix unchanged. The Return A fader, mute, other return solo and Master still apply. **Solo A too** lets both soloed returns through. Check the status first if only the stream is audible. The moving lights below each pad read actual samples. Amber bars preview first hits, green bars preview subsequent repeats over four beats. The upper half is left and the lower half is right.
-
-After a Ping, a white line moves across the preview in time with the audio clock. Amber marks each tap’s first hit and green marks repeats. Above the center line is left, below is right. The dots under the pads show actual signal. Reduced motion hides the moving line.
+Use the action beside **Edit taps** to switch on Echo or open a send from an active source at −12 dB. The action explains what it will change. The Return A fader, mute, other return solo and Master still apply. **Solo A too** lets both soloed returns through. Check the status first if only the stream is audible. The moving lights below each pad read actual samples. Amber bars preview first hits, green bars preview subsequent repeats over four beats. The upper half is left and the lower half is right.
 
 Tap a number to add or mute a hit. **Grid** changes the spacing, **Tail** scales feedback and **Bounce** swaps the stereo sides each trip around the loop. A bank of one-shots offers **Repeat first hit**. Pan a tap to hear Bounce clearly. **Tape** gives even the first hit a worn edge and the next hits progressively less treble. Try **Lantern dub** for crossing triplets or **Worn cartridge** for a close slap and a longer answer.
 

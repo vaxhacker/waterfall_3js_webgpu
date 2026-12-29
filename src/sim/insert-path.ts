@@ -438,12 +438,10 @@ export function insertPath(
     alignment?.move(wait ?? 0, stageWait)
     if (hole && readHole) {
       const before = hole.ready
-      // Master comes after the deck fader. Its note pads must still obey
-      // low listening levels. Channel pads already pass through the fader.
       const level = s.audioLevel ?? 55
       const frame = readHole(s)
       frame.audioHoleRoot += pitchShift
-      hole.update(frame, open && level > 0, id === 'Master' ? Math.min(1, level / 55) : 1)
+      hole.update(frame, open && level > 0)
       if (direct && !before && hole.ready) void hole.ready.then(route)
     }
     if (resonator && readComb) {

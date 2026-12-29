@@ -1,6 +1,5 @@
 import { HapticMix } from '@waterfallsim/studio/scene/haptic-mix'
 import type { MonitoredVoice, VoiceId } from '@waterfallsim/studio/scene/voice'
-import type { EchoTest } from '@waterfallsim/studio/scene/echo'
 import type {ChannelId, TrackId} from '@waterfallsim/studio/scene/insert-design'
 import type { TapeId } from '@waterfallsim/studio/scene/tape-design'
 import { audioDefaults } from '@waterfallsim/studio/scene/audio-design'
@@ -25,7 +24,7 @@ export { createStudio, grainPitch, grainShape, joinLoop } from '@waterfallsim/st
 export type RackAudio = Pick<FallsAudio,
   'readTick' | 'readStep' | 'readVoice' | 'playVoice' | 'beginVoice' |
   'holdGrain' | 'grainMeter' | 'readField' | 'meterLevels' | 'clearTail' |
-  'insert' | 'tapeMeter' | 'tapMeter' | 'roomValves' | 'ping' | 'hole' | 'glue' | 'eqScope' |
+  'insert' | 'tapeMeter' | 'tapMeter' | 'roomValves' | 'hole' | 'glue' | 'eqScope' |
   'sampleRate' | 'readImage' | 'limiter' | 'converter' | 'vent' | 'studioEffect' | 'rotor' | 'flight' | 'warmth' | 'gate' | 'resonator' | 'dub'> & {
     /** A scoped deck can see a different scene and listener from the main view. */
     readonly area?: AreaResponse | undefined
@@ -87,7 +86,6 @@ export class FallsAudio {
       flight: id => id === 'Master' ? this.flight(id) : deck()?.insert(id)?.flight,
       warmth: id => id === 'Master' ? this.warmth(id) : deck()?.insert(id)?.warmth,
       gate: id => id === 'Master' ? this.gate(id) : deck()?.insert(id)?.gate,
-      ping: test => test.track === 'Master' ? this.ping(test) : !!deck()?.ping(test),
       tapeMeter: id => id === 'Tape' ? this.tapeMeter(id) : deck()?.tapeMeter(id),
       tapMeter: () => deck()?.tapMeter(),
       roomValves: id => id === 'Master' ? this.roomValves(id) : deck()?.roomValves(id),
@@ -130,7 +128,6 @@ export class FallsAudio {
   readonly spectrum: SpectrumReader = (id, bins) =>
     this.state === 'running' && !!this.studio?.spectrum(id, bins)
   readonly scopeTap = (id: MeterId) => this.state === 'running' ? this.studio?.scopeTap(id) : undefined
-  readonly ping = (test:EchoTest) => this.state === 'running' && !!this.studio?.ping(test)
   readonly monitor = (id: Bus) =>
     this.state === 'running' && this.studio ? this.studio.monitor(id) : undefined
   hole(id: TrackId) {

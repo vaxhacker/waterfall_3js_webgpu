@@ -2,9 +2,9 @@ import { SpeakerJog } from '@waterfallsim/studio/scene/speaker-jog'
 import { overlay } from '@waterfallsim/studio/scene/mood-design'
 import type { SoundScene } from '@waterfallsim/studio/scene/soundscape'
 
-/** Triggers and effect pads inside the studio hear the common mix.
+/** Instruments and effects inside the studio hear the common mix.
  * Reading the speaker slider there would gate a separate stream or
- * turn down the same pad twice. Never change the saved settings. */
+ * turn down the same signal twice. Never change the saved settings. */
 export function atDrive(scene: SoundScene, level: number | undefined) {
   return level === undefined || scene.audioLevel === level ? scene : overlay(scene, { audioLevel: level })
 }
@@ -64,7 +64,7 @@ export class OutputLevels {
     return this.split ? 100 : this.reference
   }
   drive(port: 0 | 1) { return this.individual?.[port] ?? this.master }
-  // Master effect pads start after the deck trims.
+  // Master effects follow the deck trims.
   get bus() { return this.individual ? this.local : this.master }
   /** The hand controls both linked destinations immediately. Raising the
    * fader beyond the old drive asks for more source level on the next

@@ -18,7 +18,6 @@ export function blkholeInsert(destination: AudioNode) {
   const failure = sceneFailure(ctx)
   let node: AudioWorkletNode | undefined
   let ready: Promise<void> | undefined
-  let serial = 0, level = 1
   let mix = 0, pending = false, generation = 0
   let retire: (() => void) | undefined
   // The live pedal never changes the stored Freeze bit or the undo history.
@@ -93,8 +92,7 @@ export function blkholeInsert(destination: AudioNode) {
     if (ctx.currentTime === 0) release()
     else retire = afterFade(ctx, 0.22, release)
   }
-  function update(frame: HoleFrame, enabled: boolean, strength: number) {
-    level = strength
+  function update(frame: HoleFrame, enabled: boolean) {
     if (!enabled || frame.audioHoleBypass >= .5 || !frame.audioHoleMix) return silence()
     retire?.()
     retire = undefined
@@ -108,20 +106,6 @@ export function blkholeInsert(destination: AudioNode) {
     if (meters.state === 'idle' || (meters.state === 'unavailable' && !failure.lasts)) ready = load(++generation)
     else if (node && changed) publish()
     sync()
-  }
-  function excite(semitones: number) {
-    if (!node || !mix || !level || pedal || current.audioHoleHold >= .5 || !Number.isFinite(semitones)) return false
-    const strike = node.parameters.get('strike')
-    if (!strike) return false
-    // Parameter events reach the very first offline render quantum too.
-    // Carry a serial number so repeated notes at the same pitch retrigger.
-    // The processor decodes semitones as code % 32 − 1. Adding one reserves 0 for
-    // idle even when the serial wraps. The maximum is 8191 × 32 + 25 = 262137, so
-    // Float32 represents all 204800 codes exactly.
-    serial = (serial + 1) % 8192
-    node.parameters.get('level')?.setValueAtTime(level, ctx.currentTime)
-    strike.setValueAtTime(32 * serial + 1 + Math.min(24, Math.max(0, Math.round(semitones))), ctx.currentTime)
-    return true
   }
   function read() {
     if (node && mix && !pending) {
@@ -139,7 +123,7 @@ export function blkholeInsert(destination: AudioNode) {
     const route = () => adjust(dry.gain, audible ? 1 - (node ? mix : 0) : 0)
     paths.add(route)
     return {
-      input, feed: send.gain, attach, update, silence, read, excite, hold,
+      input, feed: send.gain, attach, update, silence, read, hold,
       get ready() { return ready },
       get processing() { return !!node && mix > 0 },
       route(open: boolean) {

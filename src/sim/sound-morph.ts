@@ -12,7 +12,6 @@ import { createInsert, followEQ, sameOrder } from '@waterfallsim/studio/scene/in
 import { keepBeat } from '@waterfallsim/studio/scene/score-beat'
 import { effectOrder, masterEffects, type RackEffect } from '@waterfallsim/studio/scene/effect-chains'
 import type { TapeId } from '@waterfallsim/studio/scene/tape-design'
-import type { EchoTest } from '@waterfallsim/studio/scene/echo'
 import { audioDefaults } from '@waterfallsim/studio/scene/audio-design'
 import { pcmSource } from '@waterfallsim/studio/scene/pcm-source'
 import { stereoImage } from '@waterfallsim/studio/audio/stereo-image'
@@ -512,9 +511,6 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
   // leading cue in exactly the same way as their channel meters.
   scopeTap(id: MeterId) {
     if (!this.quiet) return id === 'Master' ? this.output : this.lead?.scopeTap(id)
-  }
-  ping(test:EchoTest) {
-    return !this.quiet && !!this.lead?.ping(test)
   }
   monitor(id: Bus) {
     const request = { id }
