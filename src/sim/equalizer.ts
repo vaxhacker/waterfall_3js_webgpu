@@ -1,5 +1,5 @@
 import { dbAmplitude, eqResponseDb } from '@waterfallsim/sdk/audio/decibels'
-import { masterCurve } from '@waterfallsim/sdk/audio/mastering'
+import { masterResponse } from '@waterfallsim/sdk/audio/mastering'
 export { createEqualizer, type EQScope } from '@waterfallsim/sdk/audio/eq/graph'
 export { eqRecipes, eqPresets } from '@waterfallsim/sdk/audio/eq/presets'
 
@@ -289,18 +289,29 @@ export function eqCurve<B extends EQBus>(
   lane: EQLane = 0,
   solo?: EQSolo,
 ) {
+  return frequencies.map(eqResponse(bus, s, rate, lane, solo))
+}
+
+// Prepare once per preview. Both the drawing and the cursor evaluate the
+// same coefficients, even where a narrow notch falls between grid points.
+export function eqResponse<B extends EQBus>(
+  bus: B,
+  s: Tuning<B>,
+  rate: number,
+  lane: EQLane,
+  solo?: EQSolo,
+) {
   const plan = eqPlan(bus, s, solo)
   const channel = plan.lanes[plan.mode ? lane : 0]
   if (plan.engine) {
     const wet = plan.wet * channel.level
-    if (!wet) return frequencies.map(() => eqResponseDb(plan.dry))
-    return masterCurve([...plan.common, ...channel.filters], rate, plan.engine, plan.oversample, frequencies, wet, plan.dry)
+    return masterResponse([...plan.common, ...channel.filters], rate, plan.engine, plan.oversample, wet, plan.dry)
   }
   const angle = (hz: number) => Math.min(0.49, hz / rate) * 2 * Math.PI
   const sections = [...plan.common, ...channel.filters].map(({ hz, gain, type, q }) =>
     coefficients(type, angle(hz), gain, q),
   )
-  return plotSections(sections, frequencies, angle, plan.wet * channel.level, plan.dry)
+  return responseAt(sections, angle, plan.wet * channel.level, plan.dry)
 }
 
 export function toneCurve(
@@ -311,17 +322,16 @@ export function toneCurve(
 ) {
   const angle = (hz: number) => Math.min(0.49, hz / rate) * 2 * Math.PI
   const sections = bypass ? [] : points.map(({ hz, gain, type, q }) => coefficients(type, angle(hz), gain, q))
-  return plotSections(sections, frequencies, angle, 1, 0)
+  return frequencies.map(responseAt(sections, angle, 1, 0))
 }
 
-function plotSections(
+function responseAt(
   sections: ReturnType<typeof coefficients>[],
-  frequencies: readonly number[],
   angle: (hz: number) => number,
   trim: number,
   dry: number,
 ) {
-  return frequencies.map((hz) => {
+  return (hz: number) => {
     const w = angle(hz)
     const c = Math.cos(w),
       t = Math.sin(w),
@@ -349,5 +359,5 @@ function plotSections(
     // put the wet signal 180° from dry, cancelling it down to the graph's -120 dB
     // floor.
     return eqResponseDb(Math.hypot(dry + re, im))
-  })
+  }
 }

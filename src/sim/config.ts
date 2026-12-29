@@ -218,10 +218,10 @@ export function presetIndex(title: unknown) {
   return presets.findIndex((p) => p.name === name)
 }
 
-function number(x: unknown, min = -1e6, max = 1e6) {
-  if (typeof x !== 'number' || !Number.isFinite(x) || x < min || x > max)
-    throw Error('Scene contains an invalid number')
-  return x
+function number(x: unknown, min = -1e6, max = 1e6, field?: string) {
+  if (typeof x === 'number' && Number.isFinite(x) && x >= min && x <= max) return x
+  if (!field) throw Error('Scene contains an invalid number')
+  throw Error(`Scene contains an invalid number for ${field} (expected ${min} to ${max})`)
 }
 function flag(x: unknown) {
   if (typeof x !== 'boolean') throw Error('Expected a boolean')
@@ -481,7 +481,7 @@ function validateFields(o: Record<string, unknown>, keys: readonly string[]): Pa
       if (dial.circuit && !Number.isInteger(o[key])) throw Error('Invalid glue circuit')
       if (dial.hardware && !Number.isInteger(o[key])) throw Error('Invalid hardware selection')
       if (dial.detector && !Number.isInteger(o[key])) throw Error('Invalid glue detector')
-      result[key] = number(o[key], dial.min, dial.max)
+      result[key] = number(o[key], dial.min, dial.max, key)
       continue
     }
     const value = o[key]

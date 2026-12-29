@@ -1,7 +1,8 @@
 import { availableEffects, type RackEffect } from '@waterfallsim/studio/scene/effect-chains'
 import { channelIds, type TrackId } from '@waterfallsim/studio/scene/insert-design'
 import { readVintage, sameVintage, type Vintage, type VintageRack } from '@waterfallsim/studio/scene/vintage-design'
-import { colorMix, colorPower, isColor } from '@waterfallsim/studio/scene/color-design'
+
+export { deviceControls } from '@waterfallsim/studio/scene/processor-routing'
 
 export type Boards = Partial<Record<RackEffect, Vintage>>
 export type VintageFX = Partial<Record<TrackId, Boards>> | null
@@ -57,28 +58,4 @@ export function readVintageFX(value: unknown): VintageFX {
     if (Object.keys(boards).length) result[track] = boards
   }
   return Object.keys(result).length ? result : null
-}
-
-export function deviceControls(name: RackEffect) {
-  // EQ+ owns its circuit's power switch. Only attached boards follow a host.
-  if (name === 'EQ+') return [undefined, undefined] as const
-  if (isColor(name)) return [colorPower[name], colorMix[name]] as const
-  const stems = {
-    EQ: 'Eq',
-    Glue: 'Glue',
-    Tape: 'Tape',
-    Converter: 'Converter',
-    Gate: 'Gate',
-    Reverb: 'Reverb',
-    SPACEDUB: 'Dub',
-    Comb: 'Comb',
-    AUDIOWARMER: 'Warm',
-    BLKH0LE: 'Hole',
-    FUMAR0LE: 'Vent',
-    RIPTIDE: 'Rip',
-    MISTBANK: 'Mist',
-    UNDERTOW: 'Tow',
-  } as const
-  const wet = name === 'Gate' ? undefined : (`audio${stems[name]}Mix` as const)
-  return [`audio${stems[name]}Bypass`, wet] as const
 }

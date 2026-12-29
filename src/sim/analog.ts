@@ -1,5 +1,5 @@
 import { sameVintage, type Vintage, type VintageRack } from '@waterfallsim/studio/scene/vintage-design'
-import { vintagePlan } from '@waterfallsim/studio/scene/vintage-filter'
+import { vintagePlan, type Plan } from '@waterfallsim/studio/scene/vintage-filter'
 import { vintageInsert } from '@waterfallsim/studio/scene/vintage-kernel'
 import { analogBands, analogKeys, analogModel, type AnalogState } from '@waterfallsim/studio/scene/analog-design'
 import type { audioNodes } from '@waterfallsim/sdk/audio/nodes'
@@ -15,6 +15,7 @@ export function analogStage(nodes: ReturnType<typeof audioNodes>, id: TrackId, s
   let sink: AudioNode = output
   let vintage: ReturnType<typeof vintageInsert> | undefined
   let last: Vintage | undefined
+  let frame: { plan: Plan; loudness: number } | undefined
   source.connect(sink)
   let bank: BiquadFilterNode[] | undefined
   let cancel: (() => void) | undefined
@@ -32,7 +33,8 @@ export function analogStage(nodes: ReturnType<typeof audioNodes>, id: TrackId, s
   }
   function update(s: Partial<AnalogState> & { vintageEQ?: VintageRack }) {
     const eq = s.vintageEQ?.[id]
-    if (!sameVintage(last, eq)) {
+    const changed = !sameVintage(last, eq)
+    if (changed || (eq?.on && !vintage?.ready)) {
       if (eq?.on) {
         if (!vintage) {
           vintage = vintageInsert(output)
@@ -41,7 +43,10 @@ export function analogStage(nodes: ReturnType<typeof audioNodes>, id: TrackId, s
           sink = vintage.input
           end.connect(sink)
         }
-        vintage.update({ plan: vintagePlan(eq,ctx.sampleRate), loudness: 1 }, true)
+        // A failed worklet clears ready. Reuse the coefficients while the
+        // strip's failure latch waits for the next scene to allow a retry.
+        if (changed || !frame) frame = { plan: vintagePlan(eq, ctx.sampleRate), loudness: 1 }
+        vintage.update(frame, true)
       } else vintage?.silence()
     }
     last = eq

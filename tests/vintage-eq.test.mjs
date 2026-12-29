@@ -1011,12 +1011,12 @@ test('rack boards follow authored device addresses and reject invalid track, pro
     for (const name of m.availableEffects(id)) {
       const [power, mix] = m.deviceControls(name)
       if (name === 'EQ+') assert.deepEqual([power, mix], [undefined, undefined])
-      else if (!(name === 'Tape' && ['TapeA', 'TapeB'].includes(id))) {
-        for (const control of mix ? [power, mix] : [power]) {
+      else {
+        const wetOnly = name === 'Tape' && ['TapeA', 'TapeB'].includes(id)
+        for (const control of mix && !wetOnly ? [power, mix] : [power]) {
           const address = k[control]
-          assert.ok(address in m.defaults, id + ' ' + control)
-          // Master still has its original unprefixed controls.
-          if (address !== control) assert.deepEqual(m.insertOwners.get(address), { id, device: name, key: control })
+          assert.ok(address in m.defaults, `${id} ${control}`)
+          assert.deepEqual(m.insertOwners.get(address), { id, device: name, key: control })
         }
       }
       const raw = { [id]: { [name]: unit(models[1]) } }
@@ -1145,9 +1145,10 @@ test('seven Clean boards can share the same maximum boost without losing a chann
   }
 })
 
-test('the next scene can retry an identical board without a fader or knob edit', async () => {
+test('the next scene can retry identical fixed and attached boards without a fader or knob edit', async () => {
   const original = globalThis.AudioWorkletNode
   const boards = new Set()
+  const plans = []
   class Wire {
     constructor(context) {
       this.context = context
@@ -1159,24 +1160,31 @@ test('the next scene can retry an identical board without a fader or knob edit',
   globalThis.AudioWorkletNode = class extends Wire {
     constructor(ctx, name, options) {
       super(ctx)
-      if (options.processorOptions.plan) boards.add(this)
+      if (options.processorOptions.plan) {
+        boards.add(this)
+        plans.push(options.processorOptions.plan)
+      }
       this.port = { postMessage() {}, close: () => boards.delete(this) }
     }
   }
   try {
-    for (const failure of ['module', 'processor']) {
+    for (const slot of ['fixed', 'EQ', 'Gate']) for (const failure of ['module', 'processor']) {
+      plans.length = 0
       let loads = 0
       const ctx = {
         currentTime: 0, sampleRate: 48000, state: 'running', createGain: () => new Wire(ctx),
         audioWorklet: { async addModule() { if (++loads === 1 && failure === 'module') throw Error('missing module') } },
       }
-      const rack = m.createInsert('Master', new Wire(ctx), new Wire(ctx))
-      // At floor zero the gate itself needs no worklet. The board on
-      // its output is the only one which can request a module here.
-      const s = { ...m.defaults, audioFxMasterGateFloor: 0, audioFxMasterGateBypass: 0,
-        vintageFX: { Master: { Gate: flatBoard('tracking', { a: 4 }) } } }
+      const id = slot === 'Gate' ? 'Master' : 'Field'
+      const rack = m.createInsert(id, new Wire(ctx), new Wire(ctx))
+      // A flat EQ or a Gate at floor zero needs no worklet of its own.
+      const s = { ...m.defaults, audioFxMasterGateFloor: 0, audioFxMasterGateBypass: 0, effectChains: { Field: ['EQ'] } }
+      const board = flatBoard('tracking', { a: 4 })
       async function frame() {
-        rack.updateMaster(s, ['Gate'], false, undefined, 1)
+        if (slot === 'fixed') s.vintageEQ = { Field: structuredClone(board) }
+        else s.vintageFX = { [id]: { [slot]: structuredClone(board) } }
+        if (id === 'Master') rack.updateMaster(s, ['Gate'], false, undefined, 1)
+        else rack.update(s, 0, true, false)
         await rack.ready
       }
       await frame()
@@ -1186,10 +1194,16 @@ test('the next scene can retry an identical board without a fader or knob edit',
       }
       for (let i = 0; i < 8; i++) await frame()
       assert.equal(boards.size, 0)
+      const initial = failure === 'module' ? 0 : 1
+      assert.equal(plans.length, initial, 'no processor restart in the failed scene')
       assert.equal(loads, 1, 'one attempt in the failed scene')
       m.nextScene(ctx)
       await frame()
-      assert.equal(boards.size, 1, failure)
+      assert.equal(boards.size, 1, `${slot} / ${failure}`)
+      assert.equal(rack.processing, true)
+      await frame()
+      assert.equal(plans.length, initial + 1, 'one restart on the next scene')
+      if (initial) assert.equal(plans[1], plans[0], 'the retry reuses the compiled plan')
       assert.equal(loads, failure === 'module' ? 2 : 1)
       rack.close()
       assert.equal(boards.size, 0)

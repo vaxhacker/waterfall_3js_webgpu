@@ -1,4 +1,4 @@
-import { deviceKeys, type DeviceKey, type TrackId } from '@waterfallsim/studio/scene/insert-design'
+import { deviceKeys, type LocalKey, type TrackId } from '@waterfallsim/studio/scene/insert-design'
 import type { InsertFrame } from '@waterfallsim/studio/scene/insert-path'
 import { mistbank, mistbankFields } from '@waterfallsim/studio/scene/mistbank-design'
 import { mistbankReadings, mistbankSource } from '@waterfallsim/studio/scene/mistbank-processor'
@@ -11,7 +11,7 @@ import { undertowReadings, undertowSource } from '@waterfallsim/studio/scene/und
 
 // Share only the module installer. Each strip gets its own parameter frame,
 // processor and meters. Keep unrelated scene changes off the audio thread.
-function wire<K extends DeviceKey>(
+function wire<K extends LocalKey>(
   processor: string, source: (name: string) => string, readings: number,
   defaults: Record<K, number>, fields: readonly K[], bypass: K, mix: K, tail = false,
 ) {

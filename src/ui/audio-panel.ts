@@ -6,9 +6,9 @@ import { SettingsPanel } from '@waterfallsim/studio/ui/fields'
 import { ControlScene } from '@waterfallsim/studio/ui/control-scene'
 import { copyParkedLevels } from '@waterfallsim/studio/scene/arrival'
 import { instruments, type InstrumentSpec } from '@waterfallsim/studio/ui/instrument-catalog'
-import { analogKeys } from '@waterfallsim/studio/scene/analog-design'
+import { analog } from '@waterfallsim/studio/scene/analog-design'
 import { mixerOwners } from '@waterfallsim/studio/scene/mixer'
-import { channelIds, deviceKeys, insertOwners, type TrackId } from '@waterfallsim/studio/scene/insert-design'
+import { insertOwners, type TrackId } from '@waterfallsim/studio/scene/insert-design'
 import { lockGroups } from '@waterfallsim/studio/scene/random'
 import { demoKeys } from '@waterfallsim/studio/scene/post-programs'
 import { defaults, type Settings } from '@waterfallsim/studio/scene/settings'
@@ -30,11 +30,7 @@ const inputs = (Object.keys(defaults) as (keyof Settings)[]).filter(key => !visu
 
 // Only narrow a sample for fields owned exclusively by one strip.
 // Solo switches, shared transport, pitch and scene sensors affect peers.
-const local = new Map<string, TrackId>()
-for (const key of Object.values(deviceKeys('Master'))) local.set(key, 'Master')
-for (const track of [...channelIds, 'Master'] as const) {
-  for (const key of Object.values(analogKeys(track))) local.set(key, track)
-}
+const local = new Map<string, TrackId>(analog.owners)
 for (const { bus, keys } of Object.values<InstrumentSpec>(instruments)) {
   if (!bus) continue
   // These instruments also own keys which predate their bus names.

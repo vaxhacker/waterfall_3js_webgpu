@@ -141,6 +141,27 @@ test('a deep tone below the cut is left out, a middle one is not', () => {
     assert.equal(opens(hz, cut), open, `${hz} Hz with a cut at ${cut}`)
 })
 
+test('Gate forgets bass in either ear while Ignore below is off and keeps its hold', () => {
+  const settings = { ...defaults, loudness: 1, audioGateThreshold: -24, audioGateLowCut: 200,
+    audioGateFloor: -80, audioGateHold: 60, audioGateRelease: 30 }
+  const bass = Float32Array.from({ length: 5760 }, (_, i) => .5 * Math.cos(2 * Math.PI * 50 * i / 48000))
+  bass[bass.length - 1] = 1 // A final click starts Hold just before the edit.
+  const quiet = tone(1000, 2, () => .001)
+  for (const ear of [0, 1]) {
+    const input = [new Float32Array(bass.length), new Float32Array(bass.length)]
+    input[ear] = bass
+    const gate = make(settings)
+    play(gate, ...input)
+    gate.update({ ...settings, audioGateLowCut: 0 })
+    const [held] = play(gate, quiet)
+    assert.ok(loudest(held, .005, .05) > .00099, 'hold survives bypass')
+    assert.equal(loudest(held, 1), 0)
+    gate.update(settings)
+    for (const output of play(gate, quiet.subarray(0, 128))) assert.equal(loudest(output), 0)
+    assert.equal(gate.meter[2], -1, 'the old note cannot reopen the gate')
+  }
+})
+
 test('behind a lower volume the line moves along, and the picture stays', () => {
   const hit = tone(200, 2, t => amount(-16) * Math.exp(-(t % .5) * 9)), dials = { audioGateThreshold: -34 }
   const full = make(dials), [a] = play(full, hit)

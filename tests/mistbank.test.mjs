@@ -4,7 +4,8 @@ import { build } from 'esbuild'
 
 const { outputFiles } = await build({
   stdin: {
-    contents: `export * from './src/sim/mistbank-design'
+    contents: `export * from './src/audio/mistbank-eq'
+      export * from './src/sim/mistbank-design'
       export * from './src/sim/mistbank-processor'`,
     resolveDir: process.cwd(),
   },
@@ -93,6 +94,40 @@ test('the early low cut is down 3 dB at its displayed corner and zero is a genui
     return Math.hypot(x, y)
   }
   assert.ok(Math.abs(amplitude(500) / amplitude(0) - Math.SQRT1_2) < .001)
+})
+
+test('MISTBANK bell bandwidth spans the displayed octaves at half the boost or cut in dB', () => {
+  for (const [rate, hz, octaves] of [
+    [32000, 8000, 2], [44100, 8000, 2], [48000, 8000, 2], [96000, 8000, 2],
+    [48000, 1000, .5], [48000, 12000, 2], [48000, 16000, 2], [44100, 22000, 4],
+  ]) for (const gain of [-12, 12]) {
+    const eq = m.mistbankEQ(rate)
+    eq.tune(1, gain, hz, octaves)
+    // Allow longer for the pole nearest Nyquist on a wide, deep cut.
+    const center = Math.min(hz, .47 * rate)
+    const samples = Float64Array.from({ length: hz > center ? 32768 : 4096 }, (_, i) => eq.tick(i ? 0 : 1, 0).l)
+    function db(f) {
+      const omega = 2 * Math.PI * f / rate
+      let x = 0, y = 0
+      for (let i = 0; i < samples.length; i++) {
+        x += samples[i] * Math.cos(i * omega)
+        y += samples[i] * Math.sin(i * omega)
+      }
+      return 20 * Math.log10(Math.hypot(x, y))
+    }
+    function edge(upper) {
+      let lo = upper ? center : 0, hi = upper ? rate / 2 : center
+      for (let i = 0; i < 25; i++) {
+        const mid = (lo + hi) * .5
+        if ((db(mid) / gain > .5) === upper) lo = mid
+        else hi = mid
+      }
+      return (lo + hi) * .5
+    }
+    assert.ok(Math.abs(db(center) - gain) < .001)
+    const low = edge(false), high = edge(true)
+    assert.ok(Math.abs(Math.log2(high / low) - octaves) < .001, `${rate} Hz, ${gain} dB at ${center} Hz, edges ${low}–${high}`)
+  }
 })
 
 test('early EQ feeds the tank upstream of balance and fader, late EQ cannot alter stored feedback', () => {

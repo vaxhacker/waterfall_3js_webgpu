@@ -46,7 +46,10 @@ export function gateKernel(rate: number, initial: GateFrame) {
     opening = ease(s.audioGateAttack / 3000)
     closing = ease(s.audioGateRelease / 3000)
     wait = Math.round(s.audioGateHold / 1000 * rate)
-    cut = s.audioGateLowCut > 0 ? -Math.expm1(-2 * Math.PI * s.audioGateLowCut / rate) : 0
+    // A bypassed detector hears the unfiltered signal. Clear both filter
+    // banks, leaving the current envelope, hold and gain to run their course.
+    cut = s.audioGateLowCut >= .001 ? -Math.expm1(-2 * Math.PI * s.audioGateLowCut / rate) : 0
+    if (!cut) low.fill(0)
   }
   take(initial)
 

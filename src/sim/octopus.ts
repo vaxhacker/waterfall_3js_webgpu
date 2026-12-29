@@ -114,6 +114,17 @@ function relativeTo(target: MacroTarget, at: number, home: number) {
   return targetValue(target, at, false) === home ? target : anchor(target, at, home)
 }
 
+/** A scoped reset can move the input without owning all of its destinations.
+ * Keep those dials in place and let subsequent gestures start from there. */
+export function anchorReset(s: Settings, patch: Partial<Settings>) {
+  if (!s.octopus?.targets.length) return
+  const { source, targets } = s.octopus
+  const value = patch[source]
+  if (value === undefined || value === s[source] || targets.every(t => patch[t.key] !== undefined)) return
+  const at = 100 * settingScale(source).to(value)
+  patch.octopus = { source, targets: targets.map(t => relativeTo(t, at, patch[t.key] ?? s[t.key])) }
+}
+
 // A picture sensor may move a visual or water effect. A linked control
 // cannot turn that sensor into a note or score source indirectly.
 export function readsPicture(s: Settings, key: Parameter) {

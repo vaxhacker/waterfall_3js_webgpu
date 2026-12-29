@@ -1,6 +1,6 @@
-import { eqKey, eqPresets, type EQBus, type EQField, type Tuning } from '@waterfallsim/sdk/audio/eq'
+import { bandID, bands, eqKey, eqPresets, type EQBus, type EQField, type EQLane, type Tuning } from '@waterfallsim/sdk/audio/eq'
 import { deviceKeys, type TrackId, type Binding } from '@waterfallsim/studio/scene/insert-design'
-import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { controls, type Settings } from '@waterfallsim/studio/scene/settings'
 import type { FallsAudio } from '@waterfallsim/studio/scene/sound'
 
 export function eqScope(audio: Pick<FallsAudio, 'eqScope' | 'insert'> | undefined, track: TrackId) {
@@ -12,35 +12,51 @@ type Column = keyof Tuning<EQBus>
 const inputBank = eqPresets('chain')
 const outputBank = eqPresets('audio')
 
+// A strip's Body Q predates the studio EQ and has a narrower range.
+// Transfers preserve typed values between slider steps, just like a file.
+function bounded(key: Address, value: number) {
+  const [, min, max] = controls[key]
+  return Math.max(min, Math.min(max, value))
+}
+
 /** The DSP and plot share a filter schema. Translate the addresses once
  * so pins, modulation, links and edits always refer to the real strip. */
 function addressBook(bus: EQBus, track: TrackId) {
   const keys = deviceKeys(track)
   const at = (field: EQField): Address =>
     bus === 'chain' ? eqKey('chain', field) : keys[eqKey('audio',field)]
+  const laneDials = (lane: EQLane) => bands.map(({ id }) => {
+    const band = bandID(lane, id)
+    return {
+      hz: controls[at(`${band}Hz`)],
+      gain: controls[at(`${band}Gain`)],
+      q: controls[at(`${band}Q`)],
+    }
+  })
+  const dials = [laneDials(0), laneDials(1)] as const
   const originals = bus === 'chain' ? inputBank : outputBank
   const schema = Object.keys(originals[0]!.patch) as Column[]
-  const addresses = schema.map(field=> at(field.slice(bus.length + 2) as EQField))
-  const members = new Set<string>(addresses)
+  const bindings = schema.map(field => ({ field, key: at(field.slice(bus.length + 2) as EQField) }))
+  const members = new Set<string>(bindings.map(({ key }) => key))
   const presets = originals.map(({name,description,patch})=>{
     const data: Partial<Settings> = {}
-    for (let i=0; i<schema.length; i++) data[addresses[i]!] = (patch as Tuning<EQBus>)[schema[i]!]
+    for (const { field, key } of bindings) data[key] = bounded(key, (patch as Tuning<EQBus>)[field])
     return {name,description,patch:data}
   })
   // Only dirty plots need a new curve. A simulation frame can be reused
   // while its numeric values change, so keep the previous values separately.
   function snapshot(settings: Settings) {
     const data = {} as Tuning<EQBus>
-    for (let i=0; i<schema.length; i++) data[schema[i]!] = settings[addresses[i]!]
+    for (const { field, key } of bindings) data[field] = settings[key]
     return {
       data,
       matches(next: Settings) {
-        for (let i = 0; i<schema.length; i++) if (next[addresses[i]!] !== data[schema[i]!]) return false
+        for (const { field, key } of bindings) if (next[key] !== data[field]) return false
         return true
       },
     }
   }
-  return {at, members, presets, snapshot}
+  return { at, members, presets, snapshot, dials, bounded }
 }
 
 const cache = new Map<TrackId | 'Input',ReturnType<typeof addressBook>>()

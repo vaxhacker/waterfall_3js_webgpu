@@ -9,6 +9,7 @@ import {
   bandID,
   bands,
   eqCurve,
+  eqResponse,
   eqKey,
   eqModes,
   eqPoints,
@@ -86,7 +87,8 @@ function preview(bus: EQBus, book:ReturnType<typeof equalizerAddress>, settings:
   const dormant = lane && !split
   const data = dormant ? { ...s, [eqKey(bus, 'Mode')]: 2 } : s
   const response = (channel: EQLane) => eqCurve(bus, data, frequencies, rate, channel, monitor)
-  const curve = response(lane)
+  const responseAt = eqResponse(bus, data, rate, lane, monitor)
+  const curve = frequencies.map(responseAt)
   const engine = bus === 'audio' ? Math.round(s.audioEqEngine) : 0
   // Compare the whole path at the selected band, including both dry and
   // wet. A requested +24 dB on one dial need not mean +24 dB at the output.
@@ -97,6 +99,8 @@ function preview(bus: EQBus, book:ReturnType<typeof equalizerAddress>, settings:
   return {
     points,
     frequencies,
+    dials: book.dials[lane],
+    responseAt,
     curve,
     comparison(index: number) {
       const point = points[index]!
@@ -474,8 +478,8 @@ export class Equalizer extends SettingsPanel {
       for (const field of bandFields) {
         const a = this.book.at(`${bandID(this.lane, id)}${field}`)
         const b = this.book.at(`${bandID(this.lane ? 0 : 1, id)}${field}`)
-        patch[b] = base[a]
-        if (swap) patch[a] = base[b]
+        patch[b] = this.book.bounded(b, base[a])
+        if (swap) patch[a] = this.book.bounded(a, base[b])
       }
     }
     this.stop()
@@ -492,7 +496,8 @@ export class Equalizer extends SettingsPanel {
       const other = bandID(this.lane ? 0 : 1, band)
       for (const field of bandFields) {
         const value = patch[at(`${id}${field}`)]
-        if (value !== undefined) patch[at(`${other}${field}`)] = value
+        const target = at(`${other}${field}`)
+        if (value !== undefined) patch[target] = this.book.bounded(target, value)
       }
     }
     if (wake) patch[at(`${id}On`)] = 1
@@ -504,11 +509,11 @@ export class Equalizer extends SettingsPanel {
     const patch: Patch = {}
     const frequency = this.book.at(`${id}Hz`)
     const level = this.book.at(`${id}Gain`)
-    if ((!this.mastering || !this.frequencyLock) && hz !== Math.round(this.base[frequency])) patch[frequency] = hz
+    if ((!this.mastering || !this.frequencyLock) && hz !== this.base[frequency]) patch[frequency] = this.book.bounded(frequency, hz)
     const width = this.book.at(`${id}Q`)
     if (q !== undefined) {
-      if (q !== this.base[width]) patch[width] = q
-    } else if (gain !== this.base[level]) patch[level] = gain
+      if (q !== this.base[width]) patch[width] = this.book.bounded(width, q)
+    } else if (gain !== this.base[level]) patch[level] = this.book.bounded(level, gain)
     if (!Object.keys(patch).length) return
     this.tune(this.bandPatch(index, patch, true))
   }
@@ -792,6 +797,7 @@ export class Equalizer extends SettingsPanel {
     return html`<div class="plot">
       <eq-plot studio ?secondary=${this.lane === 1} .points=${points} .selected=${this.selected}
         .scene=${this.sliderVisit} .lane=${this.lane} .editPoints=${this.editPoints}
+        .dials=${plot.dials} .responseAt=${plot.responseAt}
         .frequencies=${frequencies} .curve=${curve} .other=${other} .sampleRate=${this.rate}
         .scope=${this.view} .pre=${this.pre} .frozen=${this.frozen}
         .wave=${this.display === 'both' || this.display === 'wave'}

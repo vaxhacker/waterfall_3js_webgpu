@@ -258,16 +258,23 @@ export function masterCurve(
   sections: readonly MasterSection[], rate: number, engine: number, oversample: boolean,
   frequencies: readonly number[], wet: number, dry: number,
 ) {
+  return frequencies.map(masterResponse(sections, rate, engine, oversample, wet, dry))
+}
+
+export function masterResponse(
+  sections: readonly MasterSection[], rate: number, engine: number, oversample: boolean,
+  wet: number, dry: number,
+): (hz: number) => number {
   const db = (x: number, y: number) => eqResponseDb(Math.hypot(dry + wet * x, wet * y))
-  if (!wet || !sections.length) return frequencies.map(() => db(1, 0))
+  if (!wet || !sections.length) return () => db(1, 0)
   if (engine >= 2) {
     const item = kernel(sections, rate, engine, oversample)
     item.spectrum ??= analyze(item.taps, masterDelay(rate, engine, oversample))
     const bins = item.spectrum
-    return frequencies.map(hz => {
+    return hz => {
       const x = bins.length * Math.min(0.5, hz / rate)
       return db(interpolate(bins, x), 0)
-    })
+    }
   }
   const cascade = sections.map(point => masterCoefficients(corner(point, rate), oversample ? 2 * rate : rate))
   function response(w: number) {
@@ -285,7 +292,7 @@ export function masterCurve(
     }
     return { x, y }
   }
-  return frequencies.map(hz => {
+  return hz => {
     const w = 2 * Math.PI * Math.min(0.5, hz / rate)
     if (!oversample) {
       const { x, y } = response(w)
@@ -298,5 +305,5 @@ export function masterCurve(
     for (let i = 1; i < center; i += 2) k += h[center + i]! * Math.cos(w * i / 2)
     const base = response(w / 2), image = response(w / 2 + Math.PI)
     return db(k * base.x + (1 - k) * image.x, k * base.y + (1 - k) * image.y)
-  })
+  }
 }

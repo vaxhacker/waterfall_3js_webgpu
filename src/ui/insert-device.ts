@@ -1,6 +1,6 @@
 import { PanelOutput } from '@waterfallsim/studio/ui/panel-output'
 import { html, nothing, type TemplateResult } from 'lit'
-import { deviceKeys, isReturn, localPatch, type DeviceKey, type TrackId } from '@waterfallsim/studio/scene/insert-design'
+import { deviceKeys, isReturn, localPatch, type DeviceKey, type TrackId, type LocalKey } from '@waterfallsim/studio/scene/insert-design'
 import { insertBlock } from '@waterfallsim/studio/ui/channel-status'
 import type { Settings } from '@waterfallsim/studio/scene/settings'
 import { emit } from '@waterfallsim/studio/ui/events'
@@ -46,7 +46,7 @@ function programsFor(track: TrackId, presets: Programs) {
 
 /** A track-local OutputDevice. Keep the actual Lit controls in the device's
  * shadow tree so Explorer, mappings, pins and preview styling see them. */
-export abstract class InsertDevice<Key extends DeviceKey> extends OutputDevice {
+export abstract class InsertDevice<Key extends LocalKey> extends OutputDevice {
   static override properties = { ...super.properties, track: {} }
   declare track: TrackId
   protected readonly outputs = new PanelOutput(this)

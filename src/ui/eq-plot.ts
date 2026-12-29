@@ -1,3 +1,5 @@
+import { channelBands, toneFields } from '@waterfallsim/studio/scene/strip-eq'
+import { snap } from '@waterfallsim/studio/ui/press-drag'
 import { eqFloorDb } from '@waterfallsim/sdk/audio/decibels'
 import { plotFrequencies, plotX as x } from '@waterfallsim/sdk/audio/eq/plot'
 import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
@@ -47,6 +49,17 @@ type Drag = {
   anchor: number
 }
 
+type Dial = readonly [string, number, number, number, ...unknown[]]
+type PointDials = { hz: Dial; gain: Dial; q: Dial }
+const stripDials = channelBands.map(({ name }) => ({
+  hz: toneFields[`${name}Hz`], gain: toneFields[name], q: toneFields.MidQ,
+}))
+
+// Leave the untouched axis alone, including exact values between steps.
+function moved(from: number, to: number, [, min, max, step]: Dial) {
+  return from === to ? from : snap(to, min, max, step)
+}
+
 /** One editing surface for channels, output and input. The live display
  * updates an independent HiDPI canvas without rerendering the sliders or the curve. */
 class EqPlot extends LitElement {
@@ -55,6 +68,8 @@ class EqPlot extends LitElement {
     lane: { attribute: false },
     editPoints: { attribute: false },
     points: { attribute: false },
+    dials: { attribute: false },
+    responseAt: { attribute: false },
     curve: { attribute: false },
     frequencies: { attribute: false },
     other: { attribute: false },
@@ -83,6 +98,9 @@ class EqPlot extends LitElement {
   declare lane?: number
   declare editPoints?: () => readonly TonePoint[]
   declare points: readonly TonePoint[]
+  declare dials?: readonly PointDials[]
+  declare responseAt?: (hz: number) => number
+  private cursor?: { u: number; harmonic: number } | undefined
   declare curve?: readonly number[]
   declare frequencies?: readonly number[]
   declare other?: readonly number[]
@@ -137,6 +155,7 @@ class EqPlot extends LitElement {
     delete this.stopModifier
     this.pointer = undefined
     this.nudging.clear()
+    this.cursor = undefined
     this.visible = false
     this.follow()
     this.traces?.disconnect()
@@ -144,7 +163,7 @@ class EqPlot extends LitElement {
     super.disconnectedCallback()
   }
   protected override willUpdate(changes: PropertyValues<this>) {
-    if (changes.has('lane') || changes.has('scene') || changes.has('bus') || changes.has('mastering') ||
+    if (changes.has('dials') || changes.has('lane') || changes.has('scene') || changes.has('bus') || changes.has('mastering') ||
       ((this.pointer?.hunting || this.keyHunt) && (!this.canHunt || (changes.has('hunt') && !this.hunt)))) {
       this.gestures.retire()
       this.endKeyHunt()
@@ -160,6 +179,7 @@ class EqPlot extends LitElement {
   }
   protected override updated(changes: PropertyValues<this>) {
     if (changes.has('scope') || changes.has('bus') || changes.has('pre') || changes.has('scene')) this.stop()
+    if (changes.has('responseAt') && this.cursor) this.inspect(this.cursor.u, this.cursor.harmonic)
     this.follow()
   }
   private clear() {
@@ -238,8 +258,11 @@ class EqPlot extends LitElement {
     return (this.editPoints?.() ?? this.points)[index]!
   }
   private updatePoint(index: number, hz: number, gain: number, q?: number) {
-    const detail: PointEdit = { index, hz: limit(Math.round(hz), 20, 20000), gain: limit(gain, minGain, maxGain) }
-    if (q !== undefined) detail.q = q
+    const point = this.written(index)
+    const dial = (this.dials ?? stripDials)[index]
+    if (!dial) return
+    const detail: PointEdit = { index, hz: moved(point.hz, hz, dial.hz), gain: moved(point.gain, gain, dial.gain) }
+    if (q !== undefined) detail.q = moved(point.q, q, dial.q)
     emit(this, 'edit-point', detail)
   }
   // Validate against the written shape. A routed type may show a shelf
@@ -247,8 +270,7 @@ class EqPlot extends LitElement {
   private adjustQ(index: number, point: TonePoint, q: number, hz = point.hz) {
     if (!this.canEditQ(point)) return
     const narrow = limitedQ(point)
-    const grid = this.mastering || narrow ? 100 : 20
-    this.updatePoint(index, hz, point.gain, limit(Math.round(q * grid) / grid, narrow ? .35 : .05, narrow ? 1.41 : 20))
+    this.updatePoint(index, hz, point.gain, narrow ? limit(q, .35, 1.41) : q)
   }
   private wheel(event: WheelEvent) {
     if (!this.mastering || this.pointer || event.metaKey) return
@@ -271,24 +293,15 @@ class EqPlot extends LitElement {
   // Read the actual curve at the cursor, independently of the gain of
   // the nearest handle. A shelf, width or a dry blend can change this value.
   private inspect(u: number, harmonic = 0) {
-    if (!this.curve || !this.frequencies) return
+    if (!this.responseAt) return
     const node = this.renderRoot.querySelector<HTMLElement>('.probe')
     if (!node?.firstElementChild) return
-    const hz = 20 * 1000 ** ((limit(u, 4, 96) - 4) / 92)
-    // Each doubling adds an octave. 12 log₂(hz/440) counts semitones from A4, MIDI
-    // note 69. The pitch label rounds in semitones while the curve lookup compares
-    // distances in Hz.
+    this.cursor = { u, harmonic }
+    // Evaluate the displayed frequency, including a notch between samples.
+    const hz = Math.round(20 * 1000 ** ((limit(u, 4, 96) - 4) / 92))
     const midi = Math.round(69 + 12 * Math.log2(hz / 440))
     const pitch = notes[midi % 12]! + (Math.floor(midi / 12) - 1)
-    let start = 0,
-      end = this.frequencies.length - 1
-    while (start < end) {
-      const mid = (start + end) >> 1
-      if (this.frequencies[mid]! < hz) start = mid + 1
-      else end = mid
-    }
-    const n = start && hz - this.frequencies[start - 1]! < this.frequencies[start]! - hz ? start - 1 : start
-    const db = this.curve[n]!
+    const db = this.responseAt(hz)
     const prefix = db === eqFloorDb ? '≤' : Number.isFinite(db) && db >= .05 ? '+' : ''
     const gain = prefix + formatDb(db)
     const name = harmonic > 1 ? 'Overtone ' + (harmonic - 1) : harmonic ? 'Fundamental' : pitch
@@ -298,6 +311,7 @@ class EqPlot extends LitElement {
     node.hidden = false
   }
   private uninspect() {
+    this.cursor = undefined
     const node = this.renderRoot.querySelector<HTMLElement>('.probe')
     if (node) node.hidden = true
   }
@@ -430,7 +444,8 @@ class EqPlot extends LitElement {
       this.updatePoint(index, hz, point.gain)
     } else if ((event.altKey && this.canEditQ(point)) || !hasGain(point.type)) {
       const start = limitedQ(point) ? limit(point.q, .35, 1.41) : point.q
-      const q = event.key === 'Home' ? 1 : start + dy * (event.shiftKey ? (this.mastering ? .01 : .05) : .25)
+      const fine = (this.dials ?? stripDials)[index]!.q[3]
+      const q = event.key === 'Home' ? 1 : start + dy * (event.shiftKey ? fine : .25)
       this.adjustQ(index, point, q)
     } else {
       // An arrow moves from the saved value, even after switching engines.

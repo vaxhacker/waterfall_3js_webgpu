@@ -1,8 +1,8 @@
+import { resetChannels, stripDefaults } from '@waterfallsim/studio/scene/strip-reset'
 import { divineNotes, divinePresets, environmentPresets, sessionNotes, sessionPresets, studioPresets, type AudioDesign } from '@waterfallsim/studio/scene/audio-design'
-import { analog, resetAnalog } from '@waterfallsim/studio/scene/analog-design'
-import { channelIds, insertDefaults, insertKeys, insertOwners } from '@waterfallsim/studio/scene/insert-design'
-import { mixerDefaults, mixerKeys, mixerPresets } from '@waterfallsim/studio/scene/mixer'
-import { resetTape, tapeKeys } from '@waterfallsim/studio/scene/tape-design'
+import { analog } from '@waterfallsim/studio/scene/analog-design'
+import { mixerKeys, mixerPresets } from '@waterfallsim/studio/scene/mixer'
+import { tapeKeys } from '@waterfallsim/studio/scene/tape-design'
 import { converterKeys } from '@waterfallsim/studio/scene/converter-design'
 import { outputOwners } from '@waterfallsim/studio/scene/master-output'
 import { resetReturn } from '@waterfallsim/studio/scene/return-design'
@@ -34,16 +34,6 @@ const arrangements=(group:string, bank:Record<string,AudioDesign>, details?:Reco
     patch:Object.fromEntries(Object.entries(values).filter(([key])=>!keep.has(key))),
     description:(details?.[name]??'')+' Changes sounds, space and tempo ('+values.audioTempo+' BPM). Keeps strips, Master and picture.'
   }))
-// Master shares the insert catalog with strips and returns. Leave its installed
-// effects, bypass switches and parked settings alone on both recall paths.
-const resetChannels: Partial<Settings> = {
-  ...mixerDefaults, ...Object.assign({}, ...channelIds.map(resetAnalog)),
-  ...resetTape('TapeA'), ...resetTape('TapeB'), ...returns,
-}
-for (const key of insertKeys) {
-  if (insertOwners.get(key)?.id !== 'Master') resetChannels[key] = insertDefaults[key]
-}
-
 export const soundPrograms:Recipe[] = [
   ...arrangements('Studio',studioPresets),
   ...arrangements('Sessions',sessionPresets,sessionNotes),
@@ -55,7 +45,7 @@ export const soundPrograms:Recipe[] = [
   ...Object.entries(mixerPresets).map(([name,patch])=>({name,patch,partial:true,group:'Channel balances only',
     description:'Changes source strip levels, pan and reverb sends only. Keeps the sound generators, Master and picture.'})),
   {name:'Reset strips and returns',partial:true,group:'Utilities',
-    patch:resetChannels,
-    resolve:s=>({...resetChannels, vintageFX:s.vintageFX?.Master ? {Master:s.vintageFX.Master} : null, vintageEQ:s.vintageEQ?.Master ? {Master:s.vintageEQ.Master} : null}),
-    description:'Reset all channel faders, mutes, solos, sends and channel processors. Keep generators and Master.'}
+    patch:stripDefaults,
+    resolve:s=>resetChannels(s),
+    description:'Restore channel faders, mutes, solos, sends, racks, Echo and the Return B room to their defaults. Keep generators and Master.'}
 ]

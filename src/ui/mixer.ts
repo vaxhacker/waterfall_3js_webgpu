@@ -1,3 +1,4 @@
+import { resetChannels } from '@waterfallsim/studio/scene/strip-reset'
 import { opposite, type Crossfader, type Side } from '@waterfallsim/studio/scene/crossfader'
 import { appBanks } from '@waterfallsim/studio/ui/app-banks'
 import { sourceIcon } from '@waterfallsim/studio/ui/app-activity'
@@ -5,11 +6,9 @@ import { brand } from '@waterfallsim/studio/app/brand'
 import { html, nothing, type PropertyValues } from 'lit'
 import { keyed } from 'lit/directives/keyed.js'
 import { repeat } from 'lit/directives/repeat.js'
-import { anySolo, clearSwitches, mixKey, mixerBuses, noSignal, resetStrip, type Bus, type MeterReader } from '@waterfallsim/studio/scene/mixer'
-import { resetAnalog } from '@waterfallsim/studio/scene/analog-design'
-import { resetReturn } from '@waterfallsim/studio/scene/return-design'
-import { resetTape, tapeReturns } from '@waterfallsim/studio/scene/tape-design'
-import { insertDefaults, insertOwners, isReturn, trackName, type TrackId } from '@waterfallsim/studio/scene/insert-design'
+import { anySolo, clearSwitches, mixKey, mixerBuses, noSignal, type Bus, type MeterReader } from '@waterfallsim/studio/scene/mixer'
+import { tapeReturns } from '@waterfallsim/studio/scene/tape-design'
+import { isReturn, trackName, type TrackId } from '@waterfallsim/studio/scene/insert-design'
 import { controls, presets, type Parameter, type Settings } from '@waterfallsim/studio/scene/settings'
 import type { CameraRig } from '@waterfallsim/studio/scene/camera'
 import type { FallsAudio } from '@waterfallsim/studio/scene/sound'
@@ -377,17 +376,8 @@ export class SoundMixer extends AudioPanel {
     this.remember(patch)
     this.tune(patch)
   }
-  private restoreChannel(){
-    const id=this.track
-    if(id==='Master')return
-    const effects=Object.fromEntries(Object.entries(insertDefaults).filter(([k])=>insertOwners.get(k)?.id===id))
-    const effectChains = { ...(this.base??this.settings).effectChains }
-    delete effectChains[id]
-    const vintage = { ...(this.base??this.settings).vintageEQ }
-    delete vintage[id]
-    const boards={...(this.base??this.settings).vintageFX}
-    delete boards[id]
-    this.utility({effectChains,vintageFX:Object.keys(boards).length?boards:null,vintageEQ:Object.keys(vintage).length ? vintage : null,...effects,...resetAnalog(id),...(isReturn(id)?{...resetTape(id),...resetReturn(id)}:resetStrip(id))})
+  private restoreChannel() {
+    if (this.track !== 'Master') this.utility(resetChannels(this.base ?? this.settings, this.track))
   }
   private utilities(){
     const id=this.track

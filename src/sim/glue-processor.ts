@@ -37,7 +37,11 @@ function stereoGlue(rate: number, create: typeof glueCell, rise: typeof glueAtta
   ) {
     const self = s.audioGlueSource === 0
     const mix = !(s.audioGlueBypass >= .5) && (self || external >= 0) ? s.audioGlueMix / 100 : 0
-    const lowPass = -Math.expm1((-2 * Math.PI * s.audioGlueHPF) / rate)
+    // The 8 ms AudioParam glide approaches zero asymptotically. Below
+    // 1/1000 of a dial step, bypass and discard only the two filter states.
+    // Otherwise even a long quiet passage can retain the previous bass note.
+    const lowPass = s.audioGlueHPF >= .001 ? -Math.expm1((-2 * Math.PI * s.audioGlueHPF) / rate) : 0
+    if (!lowPass) lowL = lowR = 0
     const match = matched * (s.audioGlueMatch / 100)
     const makeup = Math.exp(db * (s.audioGlueMakeup + match))
     const model = voice(s.audioGlueModel ?? 0, s.audioGlueMachine)
@@ -64,10 +68,12 @@ function stereoGlue(rate: number, create: typeof glueCell, rise: typeof glueAtta
       // Only the key sees the low cut. It may be ahead of the program by
       // 1 or 10 ms. Never send its samples to the output or color stage.
       const keyL = detectorL[i]!, keyR = detectorR[i]!
-      lowL += lowPass * (keyL - lowL)
-      lowR += lowPass * (keyR - lowR)
+      if (lowPass) {
+        lowL += lowPass * (keyL - lowL)
+        lowR += lowPass * (keyR - lowR)
+      }
       const key = self
-        ? Math.max(Math.abs(lowPass ? keyL - lowL : keyL), Math.abs(lowPass ? keyR - lowR : keyR))
+        ? Math.max(Math.abs(keyL - lowL), Math.abs(keyR - lowR))
         : Math.max(0, external)
       range += (s.audioGlueRange - range) * smooth
       color += (tint - color) * smooth

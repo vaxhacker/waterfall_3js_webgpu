@@ -91,20 +91,25 @@ test('a move of Range glides to the new limit without a step', () => {
 
 // Run the exact minified source sent to audioWorklet.addModule. Supply a
 // message port, separate program and key buses, and k-rate parameters.
+function glueWorklet(rate) {
+  let Processor
+  const meters = []
+  runInNewContext(m.processorSource(), {
+    sampleRate: rate,
+    AudioWorkletProcessor: class {
+      port = { postMessage: (value) => meters.push({ ...value }) }
+    },
+    registerProcessor(name, implementation) {
+      assert.equal(name, m.processorName)
+      Processor = implementation
+    },
+  })
+  return { Processor, meters }
+}
+
 test('shipped Bus glue links both lookahead channels, follows external keys and retires cleanly', () => {
   for (const rate of [32000, 44100, 48000, 96000]) {
-    let Processor
-    const meters = []
-    runInNewContext(m.processorSource(), {
-      sampleRate: rate,
-      AudioWorkletProcessor: class {
-        port = { postMessage: (value) => meters.push({ ...value }) }
-      },
-      registerProcessor(name, implementation) {
-        assert.equal(name, m.processorName)
-        Processor = implementation
-      },
-    })
+    const { Processor, meters } = glueWorklet(rate)
     const descriptors = Processor.parameterDescriptors
     assert.deepEqual(Array.from(descriptors, (d) => d.name).sort(), [...m.glueKeys, 'detector'].sort())
     const params = {}
@@ -143,6 +148,46 @@ test('shipped Bus glue links both lookahead channels, follows external keys and 
     render([block()], 22.5, -16.5)
     processor.port.onmessage()
     assert.equal(processor.process([[left, right]], [output], params), false)
+  }
+})
+
+test('Glue forgets either bass channel through direct and gliding detector low cut bypass', () => {
+  const rate = 48000, size = 128
+  const { Processor, meters } = glueWorklet(rate)
+  const settings = { ...patch, audioGlueThreshold: -36, audioGlueRatio: 8, audioGlueAttack: 1, audioGlueRelease: 40 }
+  const params = Object.fromEntries(Processor.parameterDescriptors.map(({ name, defaultValue }) =>
+    [name, Float32Array.of(settings[name] ?? defaultValue)]))
+  for (const glide of [false, true]) for (const ear of [0, 1]) {
+    const processor = new Processor()
+    const input = [new Float32Array(size), new Float32Array(size)]
+    const output = [new Float32Array(size), new Float32Array(size)]
+    function play(seconds, from, to, burst = false) {
+      const blocks = Math.ceil(rate * seconds / size)
+      meters.length = 0
+      let peak = 0
+      for (let b = 0; b < blocks; b++) {
+        // Sample the 8 ms setTargetAtTime ramp at Float32 k-rate. Even
+        // the first block of the return glide has a positive frequency.
+        const decay = glide ? Math.exp(-b * size / rate / .008) : 0
+        params.audioGlueHPF[0] = from * decay + to * (1 - decay)
+        for (let i = 0; i < size; i++) {
+          const t = ((b - blocks) * size + i) / rate
+          if (burst) input[ear][i] = .5 * Math.cos(2 * Math.PI * (glide ? 30 : 50) * t)
+          else input[0][i] = input[1][i] = .001 * Math.sin(2 * Math.PI * 1000 * t)
+        }
+        processor.process([input], [output], params)
+        for (const channel of output) for (const sample of channel) peak = Math.max(peak, Math.abs(sample))
+      }
+      return peak
+    }
+    const cut = glide ? 20 : 200
+    assert.ok(play(.25, cut, cut, true) > .01)
+    play(.7, cut, 0)
+    const parked = params.audioGlueHPF[0]
+    assert.equal(parked > 0, glide)
+    assert.ok(meters.at(-1).reduction < .001, 'release finished before re-entry')
+    assert.ok(play(.12, parked, 200) < 1e-7, 'no correction on either ear from the first block')
+    assert.ok(meters.every(reading => reading.reduction < .001))
   }
 })
 

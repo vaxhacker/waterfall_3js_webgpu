@@ -1,3 +1,4 @@
+import { processorRoute } from '@waterfallsim/studio/scene/processor-routing'
 import { sameControls } from '@waterfallsim/studio/scene/control-owner'
 import { atDrive, OutputLevels } from '@waterfallsim/studio/scene/output-levels'
 import { blendDive, createDiveFilter, type DiveAudio } from '@waterfallsim/studio/scene/dive-audio'
@@ -6,14 +7,8 @@ import { afterFade, glideLead, peakReader } from '@waterfallsim/sdk/audio/nodes'
 import { atAudioTime, eqSeconds, immediate, mixTiming, rackSeconds, type MixTiming } from '@waterfallsim/studio/scene/audio-timing'
 import type { MonitoredVoice, VoiceId } from '@waterfallsim/studio/scene/voice'
 import type { EQScope, EQSolo } from '@waterfallsim/sdk/audio/eq/bands'
-import { channelIds, deviceKeys, insertKeys, insertReverbDefaults, isInsert, type ChannelId, type TrackId } from '@waterfallsim/studio/scene/insert-design'
+import { channelIds, deviceKeys, insertKeys, isInsert, type ChannelId, type TrackId } from '@waterfallsim/studio/scene/insert-design'
 import { createInsert, followEQ, sameOrder } from '@waterfallsim/studio/scene/insert'
-import { blkhole } from '@waterfallsim/studio/scene/blkhole-design'
-import { dub, comb } from '@waterfallsim/studio/scene/space-design'
-import { fumarole } from '@waterfallsim/studio/scene/fumarole-design'
-import { audiowarmer } from '@waterfallsim/studio/scene/audiowarmer-design'
-import { colorPower, colorMix, isColor } from '@waterfallsim/studio/scene/color-design'
-import { gate, gateWorks } from '@waterfallsim/studio/scene/gate-design'
 import { keepBeat } from '@waterfallsim/studio/scene/score-beat'
 import { effectOrder, masterEffects, type RackEffect } from '@waterfallsim/studio/scene/effect-chains'
 import type { TapeId } from '@waterfallsim/studio/scene/tape-design'
@@ -39,7 +34,6 @@ import { isBlend } from '@waterfallsim/studio/scene/transition'
 import type { SoundScene } from '@waterfallsim/studio/scene/soundscape'
 import { createStudio, soundLibrary } from '@waterfallsim/studio/scene/sound-studio'
 import { deckLoudness } from '@waterfallsim/studio/scene/deck-level'
-import { eqProbe } from '@waterfallsim/studio/scene/insert-path'
 import { sameBoards, sameDeckFX } from '@waterfallsim/studio/scene/vintage-effects'
 
 // The renderer owns the two simulations. Read their clocks, listener
@@ -104,6 +98,9 @@ function samePatch(a: Settings, b: Settings) {
   )
 }
 
+const masterProcesses = processorRoute('Master')
+const deckEffect = (name: RackEffect) => name === 'Tape' || name === 'EQ'
+
 // Keep the original deck gain and guard after Tape/EQ whenever possible.
 // Moving a bypassed common device around the rack must not change what
 // drives Tape. Once a live common device precedes a deck effect, move the
@@ -111,53 +108,26 @@ function samePatch(a: Settings, b: Settings) {
 function crossesFader(order: readonly RackEffect[], s: SoundScene, worklets: boolean) {
   let common = false
   for (const name of order) {
-    if (name === 'Glue') common ||= worklets && s.audioGlueBypass < 0.5 && s.audioGlueMix > 0
-    else if (name === 'EQ+') common ||= worklets && !s.vintageEQ?.Master && !!s.vintageFX?.Master?.['EQ+']?.on
-    else if (name === 'Converter') common ||= worklets && s.audioConverterBypass < 0.5 && s.audioConverterMix > 0
-    else if (name === 'BLKH0LE') common ||= worklets && (s.audioFxMasterHoleBypass ?? 0) < .5 &&
-      (s.audioFxMasterHoleMix ?? blkhole.defaults.audioHoleMix) > 0
-    else if (name === 'Comb') common ||= worklets && (s.audioFxMasterCombBypass ?? 0) < .5 &&
-      (s.audioFxMasterCombMix ?? comb.defaults.audioCombMix) > 0
-    else if (name === 'SPACEDUB') common ||= worklets && (s.audioFxMasterDubBypass ?? 0) < .5 &&
-      (s.audioFxMasterDubMix ?? dub.defaults.audioDubMix) > 0
-    else if (name === 'FUMAR0LE') common ||= worklets && (s.audioFxMasterVentBypass ?? 0) < .5 &&
-      (s.audioFxMasterVentMix ?? fumarole.defaults.audioVentMix) > 0
-    else if (name === 'AUDIOWARMER') common ||= worklets && (s.audioFxMasterWarmBypass ?? 0) < .5 &&
-      (s.audioFxMasterWarmMix ?? audiowarmer.defaults.audioWarmMix) > 0
-    else if (name === 'RIPTIDE') common ||= worklets && (s.audioFxMasterRipBypass ?? 0) < .5 && (s.audioFxMasterRipMix ?? 100) > 0
-    else if (name === 'MISTBANK') common ||= worklets && (s.audioFxMasterMistBypass ?? 0) < .5 && (s.audioFxMasterMistMix ?? 100) > 0
-    else if (name === 'UNDERTOW') common ||= worklets && (s.audioFxMasterTowBypass ?? 0) < .5 && (s.audioFxMasterTowMix ?? 100) > 0
-    else if (isColor(name)) {
-      const k = deviceKeys('Master'), mix = colorMix[name]
-      const frame = s as Settings
-      common ||= worklets && (frame[k[colorPower[name]]] ?? 0) < .5 && (!mix || (frame[k[mix]] ?? 100) > 0)
-    }
-    else if (name === 'Gate') {
-      // At a 0 dB floor the gate itself is a wire. An enabled board after
-      // it still colors the signal. Keep Gate → Tape in that order across
-      // the deck fader, including when PAN•FORD is silent.
-      const bypass = s.audioFxMasterGateBypass ?? 0
-      common ||= worklets && (gateWorks(bypass, s.audioFxMasterGateFloor ?? gate.defaults.audioGateFloor) ||
-        (bypass < .5 && !!s.vintageFX?.Master?.Gate?.on))
-    }
-    else if (name === 'Reverb') common ||= (s.audioFxMasterReverbBypass ?? 0) < 0.5 &&
-      (s.audioFxMasterReverbMix ?? insertReverbDefaults.audioReverbMix) > 0
-    else if (common) return true
+    if (deckEffect(name)) {
+      if (common) return true
+    } else common ||= masterProcesses(s, name, worklets)
   }
   return false
 }
-// PAN•FORD joins behind its deck's Tape and EQ. When either is shaping the
-// sound, move them to the shared bus so they shape PAN•FORD as well.
+
+// PAN•FORD joins behind its deck's Tape and EQ. An audition of an otherwise
+// flat EQ needs the same shared route as a permanent change to its curve.
+function shapesDeck(order: readonly RackEffect[], s: SoundScene, worklets: boolean, solo?: EQSolo) {
+  return order.some(name => deckEffect(name) && masterProcesses(s, name, worklets, solo))
+}
+
 const masterKeys = deviceKeys('Master')
-const masterEQ = eqProbe(masterKeys)
 const delayedMaster = (s: SoundScene | undefined, rate: number) =>
   !!s?.audioEqEngine && eqSeconds(s, masterKeys, rate) > 0
-const shapesDeck = (s: SoundScene) => masterEQ(s) ||
-  (s.vintageFX?.Master?.EQ?.on && (s.audioEqBypass??0)<.5 && (s.audioEqMix??100)>0) || (s.audioTapeBypass < 0.5 && s.audioTapeMix > 0)
+
 function masterRoute(order: readonly RackEffect[], crossed = false) {
-  const local = (name: RackEffect) => name === 'Tape' || name === 'EQ'
-  const deck = crossed ? [] : order.filter(local)
-  const shared = crossed ? order : order.filter(name => !local(name))
+  const deck = crossed ? [] : order.filter(deckEffect)
+  const shared = crossed ? order : order.filter(name => !deckEffect(name))
   return { order, crossed, deck, shared }
 }
 
@@ -711,7 +681,9 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     if (starting || !this.route.order.includes('EQ') || !order.includes('EQ')) this.sharedEQ = delayed
     else if (delayed && (this.route.crossed || splitClocks)) this.sharedEQ = true
     else if (p && !delayed) this.sharedEQ = false
-    const crossed = this.sharedEQ || crossesFader(order, design, !!this.ctx.audioWorklet) || (bass && shapesDeck(design))
+    const worklets = !!this.ctx.audioWorklet
+    const crossed = this.sharedEQ || crossesFader(order, design, worklets) ||
+      (bass && shapesDeck(order, design, worklets, this.eqSolo))
     let toShared = false
     if (crossed !== this.route.crossed || !sameOrder(order, this.route.order)) {
       const previous = this.route

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { build } from 'esbuild'
+import { stripOwnershipTests } from './strip-ownership.mjs'
 import './multitap.test.mjs'
 import './blkhole.test.mjs'
 import './spacedub.test.mjs'
@@ -20,15 +21,18 @@ const { outputFiles } = await build({
     contents: `${[
       'audio-design', 'stereoizer-design', 'route-value', 'limiter-design', 'limiter-processor', 'limiter', 'return-design', 'multitap-design', 'mixer',
       'insert-design', 'effect-chains', 'rack-edit', 'reverb-design', 'environmental-design', 'environmental-acoustics',
-      'analog-design', 'settings', 'tours', 'modulation', 'route-value', 'config', 'share', 'camera', 'dynamics', 'crossfader',
-    ].map((name) => `export * from './src/sim/${name}'`).join('\n')}\nexport * from './src/ui/mix-programs'
-      export { recallRecipe } from './src/ui/recipes'
-      export { applyPatch } from './src/sim/recipe'`,
+      'analog-design', 'settings', 'tours', 'modulation', 'config', 'share', 'camera', 'dynamics', 'crossfader',
+      'strip-reset', 'recipe', 'tape-design', 'vintage-design', 'octopus', 'processor-routing',
+    ].map((name) => `export * from './src/sim/${name}'`).join('\n')}
+    export { recallRecipe } from './src/ui/recipes'
+    export { mixerAddress } from './src/ui/mixer-address'
+    export * from './src/ui/mix-programs'`,
     resolveDir: process.cwd(),
   },
   bundle: true, minify: true, format: 'esm', platform: 'node', target: 'es2022', write: false,
 })
 const m = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
+stripOwnershipTests(m)
 const keys = [m.stereoizer, m.limiter, m.returnEcho, m.returnReverb, m.returnHeads].flatMap(bank => Object.keys(bank.defaults))
 const amp = db => 10 ** (db / 20)
 const near = (x, y, tolerance = 1e-6) => assert.ok(Math.abs(x - y) < tolerance, `${x} ≠ ${y}`)

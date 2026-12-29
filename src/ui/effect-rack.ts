@@ -153,14 +153,15 @@ export class EffectRack {
     }
     const pins = enabled === 'preview' ? undefined : this.host.pins
     const render = () => this.face(track, device, enabled === true, rate, paused, pins)
-    // Return tape uses its own wet-only head instead of the insert addresses.
-    if (!base || (device === 'Tape' && isReturn(track))) return render()
+    if (!base) return render()
     // A folded device retains its controls, while its header continues
     // to meter independently. Refresh the live dials on the reveal tick.
     const folded = enabled !== 'preview' && this.folded.has(track + device)
     const s = folded ? base : settings
     const keys = deviceKeys(track)
-    const dials = (device === 'Converter' ? converterKeys : fields[device]).map(key => keys[key])
+    // The return tape heads have a bypass switch but no mix dial.
+    const dials = (device === 'Converter' ? converterKeys : fields[device])
+      .map(key => keys[key]).filter(key => key !== undefined)
     // Converter binds its controls to the authored settings and shows
     // separate live readouts. Other effects bind their controls directly.
     const source = device === 'Converter' ? base : s

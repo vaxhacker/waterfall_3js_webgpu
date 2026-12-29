@@ -154,7 +154,7 @@ export class TapeStudio extends SettingsPanel {
     const standard=tapeSpeeds.some(speed=>speed===ips)
     return html`<device-strip .field=${bypass} label="Tape" .subject=${trackName(id)+' tape'}
         .hint=${wet?'Process this return with tape. Off keeps the head settings and all other devices.':'Process this strip with stereo tape. Turning off preserves the current mix and head settings.'}
-        .mix=${wet ? undefined : k.audioTapeMix} .settings=${this.writtenDials} .recipes=${this.presets}>
+        .mix=${k.audioTapeMix} .settings=${this.writtenDials} .recipes=${this.presets}>
         <div slot="modulation">${this.routing(bypass,'Tape bypass')}</div>
         <label class="ips">Speed
           <select aria-label="Standard tape speed" aria-description="Set a standard speed in inches per second. Use Speed below for continuous adjustment."
@@ -177,13 +177,13 @@ export class TapeStudio extends SettingsPanel {
         </div>
         ${reelBank(field => s[this.key(field)],
           (field, label) => this.indexed(this.key(field), label), field => this.head(field),
-          this.running && s[bypass] < .5 && (wet || s[k.audioTapeMix]) ? this.readValves : undefined)}
+          this.running && s[bypass] < .5 && (!k.audioTapeMix || s[k.audioTapeMix]) ? this.readValves : undefined)}
         <div class="row">
           ${this.head('Speed')}${this.head('Wow')}${this.head('Flutter')}${this.head('Warble')}
           ${this.head('Wear')}${this.head('Hiss')}
         </div>
         ${this.service()}
-        ${wet?nothing:html`<div class="blend">${this.slider(k.audioTapeMix,'Tape mix')}</div>`}
+        ${k.audioTapeMix?html`<div class="blend">${this.slider(k.audioTapeMix,'Tape mix')}</div>`:nothing}
       </section>`
   }
 }
