@@ -384,3 +384,14 @@ dd b {
   .ramp, .plot-key { forced-color-adjust: none; }
   option:checked { outline: 1px solid Highlight; }
 }
+
+/* A host can use a second, non-interactive instance as a live desktop. */
+:host([projection]) { pointer-events: none; }
+:host([projection]) :is(header, footer, .controls, .legend) { display: none; }
+:host([projection]) :is(article, .screen, .trace) {
+  height: 100%;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+}

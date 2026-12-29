@@ -40,6 +40,7 @@ export class BindingEditor extends LitElement {
   protected override willUpdate(changes: PropertyValues<this>) {
     if (!changes.has('routes') && !changes.has('index')) return
     this.search = ''
+    this.page = 0
     const options = this.targets ? this.hostOptions(this.targets) : suggestions
     const used = new Set<string>(this.routes.map(link => link.target))
     const next = options.find(t => !used.has(t))
@@ -49,10 +50,43 @@ export class BindingEditor extends LitElement {
     else if (this.targets) this.draft = route(options[0]!)
     else this.draft = route('pause')
   }
+  // A host can expose tens of thousands of insert parameters. Cache the
+  // immutable catalog separately from live input, and mount a page at a time.
+  private catalog?: ControllerTargets
+  private options: Target[] = []
+  private query = ''
+  private matching: Target[] = []
+  private page = 0
   private hostOptions(targets: ControllerTargets) {
+    if (this.catalog === targets) return this.options
+    this.catalog = targets
+    this.page = 0
+    this.query = ''
     const options: Target[] = [...hostKeys(targets.commands)]
     for (const id of hostKeys(targets.dials)) options.push(`+${id}`, `-${id}`)
+    this.matching = this.options = options
     return options
+  }
+  private destinations(targets: ControllerTargets, selected: Target) {
+    const options = this.hostOptions(targets)
+    const query = this.search.trim().toLowerCase()
+    if (query !== this.query) {
+      this.page = 0
+      this.query = query
+      this.matching = !query ? options : options.filter(id =>
+        id.toLowerCase().includes(query) || hostName(id, targets).toLowerCase().includes(query))
+    }
+    const size = 256
+    const count = this.matching.length
+    const start = size * this.page
+    const choices = this.matching.slice(start, start + size)
+    if (!choices.includes(selected)) choices.unshift(selected)
+    const turn = (by: number) => { this.page += by; this.requestUpdate() }
+    return { choices, pager: count <= size ? nothing : html`<div class="modes">
+      <button ?disabled=${!start} @click=${() => turn(-1)}>Previous</button>
+      <small>${start + 1}–${Math.min(start + size, count)} of ${count}</small>
+      <button ?disabled=${start + size >= count} @click=${() => turn(1)}>Next</button>
+    </div>` }
   }
   private revise(change: Partial<Route>) {
     this.draft = { ...this.draft, ...change }
@@ -71,6 +105,7 @@ export class BindingEditor extends LitElement {
     const key = slider(target)
     const dial = hostDial(target) ?? key
     const catalog = this.targets
+    const resultsPage = catalog && this.destinations(catalog, target)
     const command = isTrigger(target)
     const option = (value: Target) =>
       html`<option value=${value} .selected=${value === target}>${catalog ? hostName(value, catalog) : this.sceneFields!.outputName(value, base)}</option>`
@@ -90,13 +125,12 @@ export class BindingEditor extends LitElement {
         this.revise(isTrigger(next) === command && !!(hostDial(next) ?? slider(next)) === !!dial ? { target: next } : route(next))
       }}>
         ${catalog ? ['Commands', 'Dials'].map(group => html`
-          <optgroup label=${group}>${this.hostOptions(catalog).filter(id =>
-            hostCommand(id) === (group === 'Commands') &&
-            (id === target || hostName(id, catalog).toLowerCase().includes(this.search.toLowerCase().trim()))).map(option)}</optgroup>`) :
+          <optgroup label=${group}>${resultsPage!.choices.filter(id => hostCommand(id) === (group === 'Commands')).map(option)}</optgroup>`) :
           html`<optgroup label="Sliders">${[...sliders].map(k => html`${option(`+${k}`)}${option(`-${k}`)}`)}</optgroup>
         <optgroup label="Motion">${(Object.keys(movement) as Target[]).map(option)}</optgroup>
         <optgroup label="Commands">${(Object.keys(commands) as Target[]).map(option)}</optgroup>`}
       </select>
+      ${resultsPage?.pager}
       ${key ? html`<div class="destination">
         <control-path link .field=${key} .scene=${base}></control-path>
         ${base ? this.sceneFields!.routeReading(key, base, this.live ?? base) : nothing}

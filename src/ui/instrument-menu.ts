@@ -100,6 +100,7 @@ function save(key: string, value: string) {
 export class InstrumentMenu extends LitElement {
   static override properties = {
     open: { attribute: false },
+    available: { attribute: false },
     extensions: { attribute: false },
     artwork: { attribute: false },
     settings: { attribute: false },
@@ -129,6 +130,8 @@ export class InstrumentMenu extends LitElement {
     family: { state: true },
   }
   static override styles = [...foundation, meterStyles, nameStyles, appsButtonStyles, styles]
+  /** Omit to show the entire Simulator catalog. Extensions have their own list. */
+  declare available?: ReadonlySet<AppId>
   declare extensions?: readonly DesktopApp[]
   declare artwork?: OrbArtwork
   declare settings?: Settings
@@ -308,6 +311,10 @@ export class InstrumentMenu extends LitElement {
         this.movingRows.add(this.shown)
       }
     }
+    if (changes.has('available')) {
+      this.results = this.find()
+      this.current = 0
+    }
     if (!changes.has('folders') && !changes.has('expanded')) return
     // A plain app search needs no local preset files.
     if (!this.expanded || !this.folders) {
@@ -381,7 +388,7 @@ export class InstrumentMenu extends LitElement {
   private resizeTree(wide: boolean) {
     this.wide = wide
     this.drawer.toggleAttribute('data-wide', wide)
-    this.folders = this.showTree && this.wide && !!this.preview
+    this.folders = !this.available && this.showTree && this.wide && !!this.preview
     if (!this.folders && this.folder) {
       this.folder = undefined
       this.filter(this.query)
@@ -411,7 +418,7 @@ export class InstrumentMenu extends LitElement {
     const minHeight = width <= 562 ? 720 : width <= 810 ? 556 : 411
     this.canPreview = this.hover.matches && height >= minHeight
     this.drawer.toggleAttribute('data-short', height <= 500)
-    const w = Math.min(this.preview && this.canPreview ? 1560 : 920, width - 16)
+    const w = Math.min(this.available?.size === 0 ? 590 : this.preview && this.canPreview ? 1560 : 920, width - 16)
     if (!this.canPreview) this.peek()
     else if (!this.shown && !this.detail?.folder && !this.next)
       this.peek(this.results.ids[Math.max(0, this.current)], undefined, 'opening')
@@ -450,7 +457,7 @@ export class InstrumentMenu extends LitElement {
     this.warming = undefined
     this.starred = this.rated = false
     this.folder = undefined
-    this.folders = this.showTree && this.wide && !!this.preview
+    this.folders = !this.available && this.showTree && this.wide && !!this.preview
     const hints = achievements.filter(item => item.psst !== this.tip)
     this.tip = hints[Math.floor(Math.random() * hints.length)]!.psst
     this.family = undefined
@@ -564,7 +571,9 @@ export class InstrumentMenu extends LitElement {
     return !this.family || familyOf(id) === this.family
   }
   private find() {
-    const favorites = this.folder ? new Set(this.folder.ids) : this.starred ? this.stars : undefined
+    const selection = this.folder ? new Set(this.folder.ids) : this.starred ? this.stars : undefined
+    const favorites = this.available && selection
+      ? new Set([...selection].filter(id => this.available?.has(id))) : this.available ?? selection
     if (!this.query && !favorites && !this.rated && this.order === 'Groups') return unfiltered
     return this.rated ? rankApps(findApps(this.query, favorites, 'A–Z'), (id) => this.wholeStars(id))
       : findApps(this.query, favorites, this.order, this.recent)
@@ -615,6 +624,15 @@ export class InstrumentMenu extends LitElement {
       }
       else if (this.folders && !this.wide) this.toggleFolders()
       else this.dismiss()
+      return
+    }
+    if (this.available?.size === 0 && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+      const buttons = Array.from(this.drawer.querySelectorAll<HTMLButtonElement>('.extensions button'))
+      const index = buttons.indexOf(e.target as HTMLButtonElement)
+      const next = index + (e.key === 'ArrowUp' ? -1 : 1)
+      e.preventDefault()
+      if (next === -1 || next === buttons.length) this.focusSearch()
+      else buttons[next < 0 ? buttons.length - 1 : next]?.focus()
       return
     }
     // Native buttons keep their own Space and Enter behavior. Only the
@@ -742,6 +760,8 @@ export class InstrumentMenu extends LitElement {
     const { ids } = this.results
     const id = ids[this.current]
     const count = (this.family ? ids.filter((id) => this.lit(id)).length : ids.length) + this.extraApps.length
+    const categories = this.available ? familyKeys.filter(k => k.id === everything ||
+      [...this.available!].some(id => familyOf(id) === k.id)) : familyKeys
     return html`
       <div class="find">
       <label data-no-tips>
@@ -756,7 +776,7 @@ export class InstrumentMenu extends LitElement {
         <small aria-live="polite">${count} ${count === 1 ? 'app' : 'apps'}</small>
       </label>
       <div class="sift">
-        <choice-keys name="Category" .keys=${familyKeys} .chosen=${this.family ?? everything} @choice=${this.changeFamily}></choice-keys>
+        <choice-keys name="Category" .keys=${categories} .chosen=${this.family ?? everything} @choice=${this.changeFamily}></choice-keys>
         <choice-keys name="Order" .keys=${orderKeys} .chosen=${this.rated ? '' : this.order} @choice=${this.changeOrder}></choice-keys>
       </div>
       ${favoritesOnly(this.starred, this.stars.size, (event) => this.filterFavorites(event))}
@@ -821,14 +841,27 @@ export class InstrumentMenu extends LitElement {
 
   private get extraApps() {
     if (this.family || this.folder || this.starred || this.rated || !this.extensions?.length) return []
-    const text = this.query.trim().toLowerCase()
-    return this.extensions.filter(app => (app.title + ' ' + app.id).toLowerCase().includes(text))
+    const normalize = (s: string) => s.toLowerCase().replace(/[\s-]/g, '')
+    const text = normalize(this.query)
+    return this.extensions.filter(app => normalize(app.title + ' ' + app.id + ' ' + (app.description ?? '')).includes(text))
   }
   private launchExtension(app: DesktopApp) {
     this.dismiss()
     emit(this, 'open-extension', app.id)
   }
   private directory() {
+    // A host may supply its entire catalog. Keep the orb, search and
+    // navigation, without showing simulator-only filters or shortcuts.
+    if (this.available?.size === 0) return this.expanded ? html`
+      <div class="find"><label>${icon('search', 18)}
+        <input type="search" aria-label="Find an app" placeholder="Search apps" autocomplete="off"
+          .value=${this.query} @input=${(e: InputEvent) => this.filter((e.target as HTMLInputElement).value)}>
+      </label></div>
+      <div class="extensions standalone" role="group" aria-label="Desktop tools">
+        ${this.extraApps.map(app => html`<button @click=${() => this.launchExtension(app)}>
+          ${icon(app.icon, 22)}<span>${app.title}<small>${app.description}</small></span></button>`)}
+        ${this.extraApps.length ? nothing : html`<p role="status">No matching apps</p>`}
+      </div>` : nothing
     const folder = this.detail?.folder
     const preset = this.detail?.preset
     const rated = this.expanded ? [...this.ratings.keys()].filter((id) => id in appDirectory).length : 0
@@ -837,7 +870,7 @@ export class InstrumentMenu extends LitElement {
     const main = !this.folder && !this.rated
     return html`
       ${cache(this.expanded ? this.controls() : nothing)}
-      ${this.expanded ? this.shortcuts() : nothing}
+      ${this.expanded && !this.available ? this.shortcuts() : nothing}
       ${this.expanded && this.extraApps.length ? html`<div class="extensions" role="group" aria-label="Desktop tools">
         ${this.extraApps.map(app => html`<button @click=${() => this.launchExtension(app)}>${icon(app.icon, 16)}${app.title}</button>`)}
       </div>` : nothing}

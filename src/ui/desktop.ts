@@ -38,6 +38,7 @@ export function appsButton(expanded: boolean, show: (event?: MouseEvent) => void
 export interface DesktopApp {
   id: string
   title: string
+  description?: string
   icon: Icon
   width: number
   view(): TemplateResult

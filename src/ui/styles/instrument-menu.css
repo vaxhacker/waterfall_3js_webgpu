@@ -15,6 +15,22 @@
   padding: 7px 10px;
 }
 .extensions button:hover { color: var(--aqua); }
+.extensions.standalone {
+  display: grid;
+  flex: auto;
+  grid-template-columns: repeat(auto-fit, minmax(min(224px, 100%), 1fr));
+  margin: 10px 0 0;
+  overflow: auto;
+}
+.standalone button {
+  white-space: normal;
+  text-align: left;
+  justify-content: start;
+  min-height: 64px;
+  gap: 10px;
+}
+.standalone svg { color: var(--aqua); flex: none; }
+.standalone small { display: block; color: var(--ui-muted); margin-top: 3px; }
 #launcher {
   /* Hover feedback follows the pointer, including in the folder and shortcut controls. */
   --button-fade: 0s;

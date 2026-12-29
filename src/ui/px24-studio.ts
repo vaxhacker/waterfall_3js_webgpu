@@ -35,12 +35,15 @@ const starter = initialPattern()
 class PX24Studio extends LitElement {
   static override styles = styles
   static override properties = {
+    model: { type: String }, subtitle: { type: String },
     editVisit: { attribute: false },
     settings: { attribute: false }, readTime: { attribute: false }, running: { type: Boolean }, readTick: { attribute: false },
     view: { state: true }, kind: { state: true }, selected: { state: true }, query: { state: true }, step: { state: true },
   }
   // The same editor can stay open through a bank cut. A pointer held
   // over Rate and a partly turned wheel belong to the outgoing pattern.
+  declare model?: string
+  declare subtitle?: string
   declare editVisit?: object
   declare settings: Settings
   declare readTime?: () => number
@@ -264,7 +267,7 @@ class PX24Studio extends LitElement {
     const p = this.pattern
     return html`<article>
       <header>
-        <div class="model"><h2>${appTitles.px24}</h2><span>Parameter Sequencer</span></div>
+        <div class="model"><h2>${this.model ?? appTitles.px24}</h2><span>${this.subtitle ?? 'Parameter Sequencer'}</span></div>
         <div class="clock">
           <button class="run" aria-pressed=${p.on} @click=${() => this.patch({ on: !p.on, start: this.time, offset: 0 })}>
             ${p.on ? 'Stop' : 'Run'}</button>
@@ -279,8 +282,9 @@ class PX24Studio extends LitElement {
           @beat-input=${(e: CustomEvent<number>) => this.patch({ division: divisions[e.detail]! })}></beat-strip>
         ${dialField('Swing %', p.swing, 0, 75, 'Delay alternate steps without changing the pair length.', swing => this.patch({ swing }))}
         <choice-keys name="Step display" .keys=${views} .chosen=${this.view}
-          @choice=${(e: CustomEvent<string>) => { this.view = e.detail }}></choice-keys>
+          @choice=${(e: CustomEvent<string>) => { this.view = e.detail; emit(this, 'step-display', this.view) }}></choice-keys>
       </header>
+      <slot name="performance"></slot>
       ${this.presets()}
       <div class="matrix">
         <div class="ruler"><strong ?data-on=${p.on && this.running}>${p.on ? this.running ? 'Running' : 'Paused' : 'Stopped'}</strong>

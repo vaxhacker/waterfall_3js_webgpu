@@ -194,6 +194,9 @@ export class FallsAudio {
       master: timing.master,
     }
   }
+  /** Schedule external players against this mixer's clock. The mixer owns the context. */
+  get context() { return this.studio?.ctx }
+  input(bus: Bus) { return this.enabled ? this.studio?.input(bus) : undefined }
   get sampleRate() {
     return this.studio?.ctx.sampleRate ?? 48000
   }
@@ -318,13 +321,15 @@ export class FallsAudio {
     impact?: HammerBlow,
     listener?: DiveAudio,
     waiting?: boolean,
+    /** Absolute device time of step zero when opening an externally cued deck. */
+    origin?: number,
   ) {
     if (!this.studio || !this.enabled) return
     if (paused) return this.holdFrame()
     if (this.studio.ctx.state === 'closed') return
     this.stopWatching ??= watchPlayback(this.studio)
     if (this.studio.ctx.state === 'running') {
-      this.studio.update(flow, distance, design, sceneTime, area, mix, impact, listener, waiting)
+      this.studio.update(flow, distance, design, sceneTime, area, mix, impact, listener, waiting, origin)
       this.haptics.update(this.studio.ctx, this.studio.hapticSources)
     }
   }
