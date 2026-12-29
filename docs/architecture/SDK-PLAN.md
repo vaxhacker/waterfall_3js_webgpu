@@ -83,6 +83,32 @@ See the [Core command API](../../packages/sdk/README.md#waterfallscript-and-webm
 for the schema, transaction and teardown contracts. The simulator uses its own
 scene vocabulary and the same SDK registrar and interpreter.
 
+### Use one client across the running examples
+
+On any standalone example, `window.waterfallAutomation.waterfallScript`
+offers unprefixed commands, `call` and `session`. An embedded desk exposes the
+same connection under `desk.automation.waterfallScript`. Use `commands` to
+discover the host's operations. In a music desk, for example,
+
+```js
+const client = window.waterfallAutomation.waterfallScript
+const session = client.session()
+await session.run('const original = clock().tempo')
+await client.call('set_clock', {tempo: 128})
+const result = await session.run('clock().tempo - original')
+console.log(result.lines, result.value)
+await session.run('clock(original)')
+```
+
+The [phone command list](sdk-examples/controls-script.png) and
+[map console](sdk-examples/mapsimulator-script.png) use the same interpreter.
+A build check requires a single installed copy of each shared module in the
+simulator and every standalone app. The browser tests enumerate the registered
+tools and run `help` for every script command. They reject unknown fields
+and check that scripts update the view, clean up registrations, and leave
+camera and file selection under user control. The Core unit suite checks that
+remote calls cannot see or overwrite local script variables.
+
 ## WaterfallSim as an SDK consumer
 
 Run `npm run test:sdk:studio -- --keep` and change to the printed directory.

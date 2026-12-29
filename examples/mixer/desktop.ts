@@ -82,7 +82,8 @@ export class DuetDesktop extends LitElement {
     .music-script .examples,.music-script .prompt {display:flex;gap:6px}
     .music-script .examples {flex-wrap:wrap}
     .music-script button{background:#224248;padding:7px;border-radius:7px;font:13px monospace}
-    .music-script button:hover{color:var(--aqua)}
+    .music-script button:not(.run):hover{color:var(--aqua)}
+    .music-script .run:hover{background:#c7ffea;color:#0d2825}
     .music-script textarea {flex:auto;min-width:0;resize:vertical;font:15px/1.4 monospace;background:#07161a;color:#c0ffe4;border:1px solid #548687;border-radius:7px;padding:10px}
     .music-script .run {background:#9fead6;color:#152824;padding-inline:12px;font:bold 14px system-ui}
     .music-script article {padding:8px 0;border-top:1px solid #ffffff25}
