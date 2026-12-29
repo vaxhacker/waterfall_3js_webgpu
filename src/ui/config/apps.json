@@ -67,7 +67,7 @@
   },
   "beatdevil": {
     "words": "beat devil rhythm duck ducking sidechain ghost wood pulse answer groove planet alchemy kick",
-    "glyph": "M12 2 20.7 17H3.3Z M12 22 20.7 7H3.3Z M4.5 12a7.5 7.5 0 1 0 15 0a7.5 7.5 0 1 0-15 0",
+    "glyph": "M12 2V17M8 5H16M6 10H18M12 17C10 15 8 13 6 13a4 4 0 0 0 0 8C10 21 14 13 18 13a4 4 0 0 1 0 8C16 21 14 19 12 17Z",
     "tags": [
       "audio",
       "rhythm",
