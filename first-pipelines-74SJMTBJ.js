@@ -1,0 +1,1 @@
+import{W as a,X as e,Y as m,b as i,h as n}from"./chunk-ZSF7I5WE.js";import{z as t}from"./chunk-ZQR2NMZB.js";import"./chunk-ZR6PUDWK.js";import"./chunk-H3XY3ABH.js";var f=!location.hash&&!location.search;t(o=>{let r=navigator.gpu.getPreferredCanvasFormat();return i()!=="Full only"&&n(o,r),m(o,r,f?e:a)});
