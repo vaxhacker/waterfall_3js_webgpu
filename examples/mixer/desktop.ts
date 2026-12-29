@@ -1,5 +1,5 @@
 import { css, html, LitElement, type TemplateResult } from 'lit'
-import { appsButton, appsButtonStyles, Desktop } from '@waterfallsim/studio/ui/desktop'
+import { appsButton, appsButtonStyles, Desktop, type DesktopReady } from '@waterfallsim/studio/ui/desktop'
 import { foundation, mappingStyles } from '@waterfallsim/studio/ui/foundation'
 import { icon } from '@waterfallsim/studio/ui/icons'
 import { requiredElements } from '@waterfallsim/sdk/dom'
@@ -207,11 +207,11 @@ export class DuetDesktop extends LitElement {
     if (this.isConnected && this.initialApp && !this.desktop.active) void this.desktop.open(this.initialApp)
   }
 
-  launch(id: string) {
+  launch(id: string, ready?: DesktopReady) {
     if (this.hasUpdated) this.renderRoot.querySelector<HTMLElement>('#launcher')?.hidePopover()
     this.cleared = false
     this.requestUpdate()
-    void this.desktop.open(id)
+    return this.desktop.open(id, ready)
   }
 
   private toggleDesktop() {

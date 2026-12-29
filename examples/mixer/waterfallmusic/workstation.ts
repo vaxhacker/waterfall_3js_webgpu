@@ -5,6 +5,7 @@ import { samplerApp } from '@waterfallmusic/sdk/sampler'
 import { MusicDocuments, documentsApp } from '@waterfallmusic/sdk/documents'
 import { MusicScript, musicScriptApp } from '@waterfallmusic/sdk/script'
 import { html } from 'lit'
+import { createRef, ref } from 'lit/directives/ref.js'
 import { indexedSelect } from '@waterfallsim/sdk/controls'
 import '@waterfallsim/studio/ui/instrument-menu'
 import '@waterfallsim/studio/ui/instrument-view'
@@ -117,11 +118,13 @@ export function createWorkstation(
       throw Error('No notes on channel ' + receiver.channel + '. Check steps, mute and solo.')
     clips.tracks[0].print('WF-33 · CH ' + receiver.channel, receiver.render(project.clips.clipBuffer(1)))
   }
-  let visit = 0
-  const launch = (id: string) => {
-    visit++
-    shell.launch(id)
-  }
+  const launch = (id: string) => shell.launch(id)
+  // The host owns these references. The SDK controls their window lifetime.
+  // No editor needs to inspect a neighbour's DOM to target a public method.
+  const sensor = createRef<SensorStudio>()
+  const input = createRef<SideChain>()
+  const sound = createRef<SoundMixer>()
+  const editors = new Map(musicInstruments.map(id => [id, createRef<InstrumentView>()] as const))
   desktop.artwork = musicOrb
   shell.initialApp = 'steps'
   shell.shortcuts = ['steps', 'midi', 'mixer', 'wf33', 'agate', 'octopus', 'lfo', 'notes', 'bindings']
@@ -171,7 +174,7 @@ export function createWorkstation(
     // Host the matrix directly so its public commands need no access to
     // the private contents of an instrument window.
     if (id === 'sensor')
-      return html`<sensor-studio .owner=${scene} .settings=${project.live} .authored=${project.settings}
+      return html`<sensor-studio ${ref(sensor)} .owner=${scene} .settings=${project.live} .authored=${project.settings}
         .paused=${!transport.playing} .playing=${audio.state === 'running'}></sensor-studio>`
     if (id === 'spectra')
       return html`<div class="patch"><button aria-pressed=${backdrop === 'SPECTRASCOPE'} @click=${() => wallpaper.show(backdrop === 'SPECTRASCOPE' ? 'Waterfall' : 'SPECTRASCOPE')}>Show on desktop</button>
@@ -179,7 +182,7 @@ export function createWorkstation(
     const spec: InstrumentSpec = instruments[id]
     const s = project.settings
     return html`${spec.bus ? midiInput(project, spec.bus) : null}
-    <instrument-view standalone .owner=${scene} .editVisit=${scene} .app=${id} .base=${s} .settings=${project.live}
+    <instrument-view ${ref(editors.get(id)!)} standalone .owner=${scene} .editVisit=${scene} .app=${id} .base=${s} .settings=${project.live}
     .audio=${audio} .playing=${transport.playing} .audible=${audio.state === 'running'}
     .readTime=${project.readTime}></instrument-view>`
   }
@@ -217,7 +220,7 @@ export function createWorkstation(
       width: 1180,
       view: () => {
         const s = project.settings
-        return html`<sound-mixer .base=${s} .scene=${scene} .settings=${project.live} .audioState=${audio.state} .paused=${!transport.playing}
+        return html`<sound-mixer ${ref(sound)} .base=${s} .scene=${scene} .settings=${project.live} .audioState=${audio.state} .paused=${!transport.playing}
         .reader=${audio.enabled ? audio.meterLevels : undefined} .sampleRate=${audio.sampleRate}></sound-mixer>`
       },
     },
@@ -227,7 +230,7 @@ export function createWorkstation(
       icon: 'sliders',
       width: 840,
       view: () =>
-        html`<side-chain .owner=${scene} .paused=${!transport.playing} .playing=${audio.enabled} .settings=${project.settings}></side-chain>`,
+        html`<side-chain ${ref(input)} .owner=${scene} .paused=${!transport.playing} .playing=${audio.enabled} .settings=${project.settings}></side-chain>`,
     },
   )
   desktop.install({
@@ -287,53 +290,44 @@ export function createWorkstation(
     await transport.play()
     if (id) audio.beginVoice(id)
   })
-  // A later visit, close or teardown supersedes work waiting on Lit.
-  const opening = async (id: string) => {
-    if (scope.signal.aborted) return () => false
-    launch(id)
-    const request = visit
-    await shell.updateComplete
-    return () => request === visit && !scope.signal.aborted && desktop.active === id
-  }
   const openInput = async (destination: InputJump) => {
+    if (scope.signal.aborted) return
     if (
       (destination && typeof destination === 'object') ||
       (typeof destination === 'string' && instrumentFor(destination, project.settings) === 'sensor')
     ) {
-      const current = await opening('sensor')
-      if (!current()) return
-      const sensor = shell.renderRoot.querySelector<SensorStudio>('sensor-studio')
-      if (typeof destination === 'string') await sensor?.reveal(destination)
-      else if ('picture' in destination) await sensor?.openPicture(destination.picture)
-      else await sensor?.openTarget('target' in destination ? destination.target : undefined)
+      await shell.launch('sensor', async () => {
+        if (typeof destination === 'string') await sensor.value?.reveal(destination)
+        else if ('picture' in destination) await sensor.value?.openPicture(destination.picture)
+        else await sensor.value?.openTarget('target' in destination ? destination.target : undefined)
+      })
     } else {
-      const current = await opening('input')
-      if (current()) await shell.renderRoot.querySelector<SideChain>('side-chain')?.reveal(destination)
+      await shell.launch('input', async () => {
+        await input.value?.reveal(destination)
+      })
     }
   }
   const openInstrument = async (value: AppId | InstrumentJump) => {
-    if (typeof value === 'string') {
-      if (available.has(value)) await opening(value)
-      else if (value === 'px24') await opening('steps')
-      return
-    }
-    const { app, field } = value
-    if (app === 'px24') {
-      await opening('steps')
-      return
-    }
+    if (scope.signal.aborted) return
+    const app = typeof value === 'string' ? value : value.app
+    if (app === 'px24') return launch('steps')
     if (!available.has(app)) return
-    const current = await opening(app)
-    if (!current()) return
-    if (app === 'sensor') return shell.renderRoot.querySelector<SensorStudio>('sensor-studio')?.reveal(field)
-    const view = [...shell.renderRoot.querySelectorAll<InstrumentView>('instrument-view')].find(
-      view => view.app === app,
-    )
-    if (view) await revealInstrument(view, app, field, () => project.settings, current)
+    if (typeof value === 'string') return launch(app)
+    await shell.launch(value.app, async current => {
+      const { app, field } = value
+      if (app === 'sensor') {
+        await sensor.value?.reveal(field)
+        return
+      }
+      const view = editors.get(app)?.value
+      if (view) await revealInstrument(view, app, field, () => project.settings, current)
+    })
   }
   const openMixer = async (key: Field | null) => {
-    const current = await opening('mixer')
-    if (current() && key) await shell.renderRoot.querySelector<SoundMixer>('sound-mixer')?.reveal(key)
+    if (scope.signal.aborted) return
+    await shell.launch('mixer', async () => {
+      if (key) await sound.value?.reveal(key)
+    })
   }
   const connect = () =>
     attachControllers

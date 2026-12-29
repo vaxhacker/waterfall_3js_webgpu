@@ -50,7 +50,12 @@ export interface DesktopHost extends HTMLElement {
   readonly desktop: Desktop
 }
 
+/** Called after the requested window has mounted and unfolded. Recheck
+ * current() after awaiting a lazy editor before moving keyboard focus. */
+export type DesktopReady = (current: () => boolean) => void | Promise<void>
+
 export class Desktop {
+  private visit = 0
   private mark: OrbArtwork | undefined
   private entries: DesktopApp[] = []
   private readonly opened = new Set<string>()
@@ -85,6 +90,7 @@ export class Desktop {
 
   raise(id?: string) {
     if (this.front === id || (id !== undefined && !this.opened.has(id))) return
+    this.visit++
     this.front = id
     if (id) {
       this.opened.delete(id)
@@ -93,17 +99,27 @@ export class Desktop {
     this.host.requestUpdate()
   }
 
-  async open(id: string) {
+  async open(id: string, ready?: DesktopReady) {
     if (!this.entries.some(app => app.id === id)) throw Error('Unknown desktop app: ' + id)
     this.opened.add(id)
     this.raise(id)
+    // A newer request for the same window must supersede a slow reveal,
+    // even if the window was closed and reopened in a single Lit update.
+    const ticket = ++this.visit
+    const selected = () => ticket === this.visit && this.front === id
     await this.host.updateComplete
-    if (this.front === id) await this.panel(id)?.expand(() => this.front === id)
+    if (!selected()) return
+    const panel = this.panel(id)
+    if (!panel) return
+    await panel.expand(selected)
+    const current = () => selected() && panel.isConnected && !panel.hidden && !panel.folded
+    if (ready && current()) await ready(current)
   }
 
   close(id: string) {
     if (!this.opened.delete(id)) return
     if (this.front === id) {
+      this.visit++
       this.front = [...this.opened].at(-1)
       if (this.front) this.panel(this.front)?.focusHandle()
       else this.returnFocus()

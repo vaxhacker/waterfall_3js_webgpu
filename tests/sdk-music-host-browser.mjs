@@ -1,5 +1,30 @@
 import assert from 'node:assert/strict'
 
+// Start two launches in the same turn. A late view must never reclaim
+// focus, including after closing and reopening the same app.
+async function activationChecks(page) {
+  const events = await page.evaluate(async () => {
+    const desk = window.waterfallMusic.desktop
+    const calls = []
+    const stale = desk.open('steps', () => { calls.push('superseded') })
+    const first = desk.open('midi', current => { calls.push(['visible', current()]) })
+    await Promise.all([first, stale])
+    let earlier
+    await desk.open('midi', current => { earlier = current })
+    if (!earlier) throw Error('Missing activation callback')
+    await desk.open('midi', current => { calls.push(['same window', earlier(), current()]) })
+    let prior
+    await desk.open('midi', current => { prior = current })
+    desk.close('midi')
+    await desk.open('midi', current => { calls.push(['reopened', prior(), current()]) })
+    const canceled = desk.open('midi', () => { calls.push('closed') })
+    desk.close('midi')
+    await canceled
+    return calls
+  })
+  assert.deepEqual(events, [['visible', true], ['same window', false, true], ['reopened', false, true]])
+}
+
 async function moveEmbeddedWindow(page, desk) {
   const panel = desk.locator('#desktop-eq')
   const handle = desk.getByRole('group', { name: 'Move Equalizer', exact: true })
@@ -61,6 +86,7 @@ async function moveEmbeddedWindow(page, desk) {
 // Run against the packaged, offline page. The page itself is the first host,
 // so a second mount that replaces the keyboard dispatcher is observable here.
 export async function hostChecks(page) {
+  await activationChecks(page)
   const rig = await page.evaluateHandle(async () => {
     const original = window.waterfallMusic
     await original.desktop.open('steps')

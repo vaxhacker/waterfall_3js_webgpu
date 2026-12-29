@@ -49,6 +49,15 @@ test('example libraries share the same gate as their launchers, including type-o
   }
 })
 
+test('an example cannot reach through another component to use its internal layout', () => {
+  const file = 'examples/next/main.ts'
+  for (const expression of ['windowHost.renderRoot', 'child?.shadowRoot', 'desk["renderRoot"]', "widget?.['shadowRoot']"]) {
+    const [violation] = compare(parse('const el = ' + expression + '?.querySelector("button")', file))
+    assert.match(violation.error, /public component method/, expression)
+  }
+  assert.deepEqual(compare(parse("class Panel { draw() { return this.renderRoot.querySelector('canvas') } }", file)), [])
+})
+
 test('a new example may consume another public SDK without getting a private path exemption', () => {
   const entry = 'examples/fresh/main.ts'
   for (const source of [

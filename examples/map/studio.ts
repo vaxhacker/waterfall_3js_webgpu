@@ -1,5 +1,5 @@
 import { css, html, LitElement } from 'lit'
-import { Desktop } from '@waterfallsim/studio/ui/desktop'
+import { Desktop, type DesktopReady } from '@waterfallsim/studio/ui/desktop'
 import { foundation } from '@waterfallsim/studio/ui/foundation'
 import { icon } from '@waterfallsim/studio/ui/icons'
 import '@waterfallsim/studio/ui/instrument-menu'
@@ -182,10 +182,10 @@ select{font-size:15px}
     }
     if (!this.frame && this.isConnected) this.frame = requestAnimationFrame(this.projectFrame)
   }
-  async open(id: string) {
+  async open(id: string, ready?: DesktopReady) {
     this.showDesk = false
     this.requestUpdate()
-    await this.desktop.open(id)
+    await this.desktop.open(id, ready)
   }
   protected override render() {
     const s = this.session,

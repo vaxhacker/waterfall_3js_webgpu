@@ -44,7 +44,15 @@ export function importsOf(api, file, text) {
         id: ref.fileName, error: 'Path references bypass package exports' })
     }
     // Computed imports and CommonJS calls can be absent from source.imports.
+    const example = file.startsWith('examples/')
     function visit(node) {
+      // Checking package names alone cannot catch a host that searches a
+      // component's shadow tree. Let each example inspect only its own view.
+      if (example && (node.kind === K.PropertyAccessExpression || node.kind === K.ElementAccessExpression)) {
+        const key = node.name?.text ?? node.argumentExpression?.text
+        if ((key === 'renderRoot' || key === 'shadowRoot') && node.expression.kind !== K.ThisKeyword)
+          imports.push({ file, line: line(node), id: node.getText(), error: 'Use a public component method or a view reference' })
+      }
       if (node.kind === K.CallExpression) {
         const fn = node.expression
         if (fn.kind === K.ImportKeyword && ![K.StringLiteral, K.NoSubstitutionTemplateLiteral].includes(node.arguments[0]?.kind)) {
@@ -58,7 +66,7 @@ export function importsOf(api, file, text) {
       }
       node.forEachChild(visit)
     }
-    if (text.includes('require') || /\bimport\s*[(./]/.test(text)) visit(source)
+    if ((example && /(?:shadow|render)Root/.test(text)) || text.includes('require') || /\bimport\s*[(./]/.test(text)) visit(source)
     return imports.sort((a, b) => a.line - b.line)
   } finally {
     lease.dispose()

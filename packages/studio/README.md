@@ -170,3 +170,24 @@ its status in place. Connect navigation handlers directly to the
 launcher. A request from an instrument must leave the current window,
 the transport and the mix alone. The public host API remains available
 for a custom launcher or global controller binding.
+
+### Reveal a control in a newly opened app
+
+Use a typed Lit `createRef` for an editor in your own template. Its
+methods remain public even if the editor changes its internal markup.
+Pass a callback to `Desktop.open` when the action needs the mounted
+window. A more recent request takes precedence, even in the same window.
+
+```ts
+await desktop.open('levels', async current => {
+  const panel = levels.value
+  if (!panel) return
+  await panel.updateComplete
+  if (current()) panel.focus()
+})
+```
+
+The callback runs once the requested window has opened and unfolded.
+Check `current()` again after asynchronous work. It becomes false when a
+different window takes focus, another request supersedes this one, the
+window is closed, folded or hidden, or the host leaves the page.
