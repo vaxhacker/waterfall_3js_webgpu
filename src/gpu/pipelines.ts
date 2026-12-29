@@ -61,7 +61,7 @@ export function startPlan(
   const plan = pipelinePlan(device, format, plain, null)
   // A late start knows the actual sheet. Use the hint cache so overlapping
   // scene preparation joins that same job even while it is still running.
-  const hints = sheet === null ? effects : [fallsPass('Curtain', 'clear', sheet), ...effects]
+  const hints: typeof effects = sheet === null ? effects : [fallsPass('Curtain', 'clear', sheet), ...effects]
   const shared = plan.prepare(false, hints)
   // Device loss can retire this plan while the terrain still loads. A
   // renderer that takes it will receive the original error when it awaits it.
