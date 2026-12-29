@@ -1,4 +1,5 @@
 import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
+import { magneticPosition, neighbors } from '@waterfallsim/studio/ui/dock-layout'
 import { watchStack } from '@waterfallsim/studio/ui/window-stack'
 import { titleStripes } from '@waterfallsim/studio/ui/title-stripes'
 import { icon } from '@waterfallsim/studio/ui/icons'
@@ -13,6 +14,8 @@ interface Grab {
   readonly x: number
   readonly y: number
   limits?: { right: number; bottom: number }
+  neighbors?: ReturnType<typeof neighbors>
+  free?: boolean
 }
 
 /** Shared title-bar movement. CSS owns the initial position and the restored dock. */
@@ -83,6 +86,13 @@ export class WindowMotion implements ReactiveController {
     }
     if (grab) grab.limits = limits
     const { right, bottom } = limits
+    if (grab && !grab.free && !this.panelSelector) {
+      grab.neighbors ??= neighbors(host)
+      const point = magneticPosition(x, y, innerWidth - right - space, innerHeight - bottom - space,
+        innerWidth, innerHeight, grab.neighbors)
+      x = point.x
+      y = point.y
+    }
     const left = Math.max(space, Math.min(x, right)), top = Math.max(space, Math.min(y, bottom))
     const clear = this.belowApps(left, top)
     host.style.left = left + 'px'
@@ -99,7 +109,8 @@ export class WindowMotion implements ReactiveController {
     if (!button?.width) return
     if (left >= button.right || left + host.offsetWidth <= button.left) return
     if (top >= button.bottom || top + host.offsetHeight <= button.top) return
-    return Math.ceil(button.bottom) + 8
+    const below = Math.ceil(button.bottom) + 8
+    return below + host.offsetHeight <= innerHeight - 8 ? below : Math.max(8, Math.floor(button.top) - host.offsetHeight - 8)
   }
   /** A docked window that a small screen pushed up comes back down with the room. */
   private readonly follow = () => {
@@ -192,6 +203,7 @@ export class WindowMotion implements ReactiveController {
   }
   private readonly move = (event: PointerEvent) => {
     if (this.grab?.pointer !== event.pointerId) return
+    this.grab.free = event.altKey
     this.float(event.clientX - this.grab.x, event.clientY - this.grab.y, this.grab)
   }
   private readonly keys = (event: KeyboardEvent) => {
@@ -232,7 +244,7 @@ export class WindowMotion implements ReactiveController {
   }
   handle(label: string, content: unknown) {
     const hint =
-      'Drag or use arrow keys to move. Hold Shift for larger steps. Double-click the title to fold or expand. Home docks the window.'
+      'Drag or use arrow keys to move. Alt-drag skips snapping. Hold Shift for larger steps. Double-click the title to fold or expand. Home docks the window.'
     return html`<span class="handle" ${this.stripes} role="group" aria-label=${'Move ' + label} tabindex="0"
       aria-description=${hint} data-tip=${hint} @pointerdown=${this.begin} @pointermove=${this.move}
       @pointerup=${this.end} @pointercancel=${this.end} @lostpointercapture=${this.end}

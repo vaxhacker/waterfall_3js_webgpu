@@ -787,3 +787,24 @@ h3 .stars {
   .entry .name { flex: none; width: 100%; }
   .entry .reveal { border-block-start: 1px solid color-mix(in srgb, currentColor 10%, transparent); }
 }
+
+.pin-dock {
+  gap: 5px;
+  border: var(--ui-stroke);
+  padding-inline: 9px;
+  height: 36px;
+  font-size: var(--ui-label);
+}
+@container (max-width: 720px) {
+  .pin-dock span { display: none; }
+  .pin-dock { padding-inline: 6px; }
+}
+#launcher > .dock-grip {
+  top: -4px;
+  bottom: auto;
+  left: calc(50% - 24px);
+}
+#launcher[data-moved] {
+  max-width: max(min(1140px, 100vw - 16px), 78vw);
+  max-height: max(min(500px, 100dvh - 16px), 78dvh);
+}

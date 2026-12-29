@@ -145,6 +145,8 @@ import { resetCameraSettings } from '@waterfallsim/studio/scene/lens'
 import { cameraMoves } from '@waterfallsim/studio/scene/camera'
 import { controls, copySettings, defaults, type Parameter, preset, presets, settingNames, type Settings, type Tool } from '@waterfallsim/studio/scene/settings'
 import { helpOverlay, type HelpSection } from '@waterfallsim/studio/ui/help-overlay'
+import { IconOrder } from '@waterfallsim/studio/ui/icon-order'
+import { DockBar } from '@waterfallsim/studio/ui/dock-bar'
 import { hints, toolDock } from '@waterfallsim/studio/ui/tool-dock'
 import { sceneChooser, toolbarBrand } from '@waterfallsim/studio/ui/scene-chooser'
 import '@waterfallsim/studio/ui/identity'
@@ -165,6 +167,7 @@ import type { PoolTap } from '@waterfallsim/studio/ui/pool-basin'
 import { prepareBehindOpening } from '@waterfallsim/studio/ui/behind-opening'
 import { warmFonts } from '@waterfallsim/studio/ui/warm-fonts'
 import { handheldScreen } from '@waterfallsim/studio/graphics/first-device'
+import type { InstrumentMenu } from '@waterfallsim/studio/ui/instrument-menu'
 import '@waterfallsim/studio/ui/instrument-menu'
 import type { AppPreset, AppPresetLibrary, Snapshot } from '@waterfallsim/studio/ui/app-presets'
 import { framing } from '@waterfallsim/studio/ui/shot-scope'
@@ -202,6 +205,27 @@ const chooses = (patch: Partial<Settings>) => selectors.some((key) => patch[key]
 
 export class CascadeLab extends LitElement implements HistoryShell {
   static override styles = shellStyles
+  private readonly icons = {
+    tools: new IconOrder('tools', '.tool-pair'),
+    utilities: new IconOrder('utilities', ':is(.square, studio-launch, instrument-menu, .copy-image, .save-image)'),
+    actions: new IconOrder('actions', 'button'),
+    readouts: new IconOrder('readouts', ':is(.math-button, .square, flow-action)'),
+    corner: new IconOrder('corner', '.square'),
+  }
+  private readonly bars = {
+    apps: new DockBar('App dock'),
+    scene: new DockBar('Scenes'),
+    utilities: new DockBar('Utilities'),
+    tools: new DockBar('Interaction tools'),
+    readouts: new DockBar('Readouts'),
+    corner: new DockBar('View controls'),
+  }
+  private showAppDock = false
+  private toggleAppDock(show: boolean) {
+    this.showAppDock = show
+    try { localStorage.setItem('waterfallsim.app-dock', String(show)) } catch { /* Session only. */ }
+    this.requestUpdate()
+  }
   private readonly lab = new Lab()
   private readonly appHost = new AppHost(this.lab)
   private readonly controlScene = new ControlScene(this)
@@ -2298,6 +2322,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
   }
   constructor() {
     super()
+    try { this.showAppDock = localStorage.getItem('waterfallsim.app-dock') === 'true' } catch { /* Default layout. */ }
     try {
       // The choices of LEGEND, an app of version 1.5. Tours have their titles now.
       localStorage.removeItem('cascade.legend.v1')
@@ -2625,6 +2650,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
 
   private appMenu(live: Settings) {
     return html`<instrument-menu ?rendering=${(this.loadingView || this.waiting) && !this.blockingWait}
+      .docked=${this.showAppDock} @toggle-app-dock=${(e: CustomEvent<boolean>) => this.toggleAppDock(e.detail)}
       .open=${this.apps} .timelineOpen=${this.timelineOpen} .colorOpen=${this.colorOpen}
       .mixerOpen=${this.mixerOpen} .inputOpen=${this.inputOpen} .widgetOpen=${!!this.renderRoot.querySelector<ScorePanel>('score-panel')?.monitor}
       .settings=${live} .audio=${this.lab.audio.state === 'running' && !this.lab.sim.paused ? this.lab.audio : undefined}
@@ -2669,7 +2695,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
   }
   private readonly readOpenApps = (): ReadonlySet<AppId> => {
     const open = this.windows.listed
-    if (this.score.monitor) open.add('widget')
+    if (this.score?.monitor) open.add('widget')
     return open
   }
   /** Close an app from another one, which keeps the keyboard. */
@@ -3370,7 +3396,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.renderRoot.querySelector<SceneLoupe>('scene-loupe')?.followSky(e)
   }
   private loupeObstacles = () =>
-    this.renderRoot.querySelectorAll('.top, .info, .dock, .corner, studio-window:not([hidden])')
+    this.renderRoot.querySelectorAll('.top, .info, .dock, .corner, .app-dock, .top [data-moved], .readouts[data-moved], studio-window:not([hidden])')
   private changeLoupe = (e: CustomEvent<Partial<LoupeSettings>>) => {
     this.loupeSettings = { ...this.loupeSettings, ...e.detail }
     this.requestUpdate()
@@ -3600,6 +3626,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
       @pointermove=${this.magnifying ? this.aimThroughToolbar : nothing}>
       ${toolbarBrand(() => this.menu('help'))}
       ${sceneChooser({
+        grip: this.presenting ? nothing : this.bars.scene.grip(),
         devices: this.devices,
         tour, live, index: this.index, popup: this.popup, presenting: this.presenting,
         mixing: !!this.lab.crossfader, mixCollapsed: this.mixCollapsed, ready: this.lab.ready,
@@ -3613,8 +3640,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
       ${tour && this.presenting ? html`<div class="next-tour"><span role="status">${this.message}</span></div>` : nothing}
       ${this.lab.programFade.black && !this.apps.has('videofx') ?
         html`<button class="bring-back" @click=${this.fadeProgram}>Fade back up</button>` : nothing}
-      <div class="glass utilities">
-        <div class="studio-actions">${this.presenting ? nothing : this.historyButton('undo', 17)}${this.sceneButtons()}${action('share', 'Share or open', () => this.share())}<span class="line"></span></div>
+      <div class="glass utilities" ${this.presenting ? nothing : this.icons.utilities.bind}>
+        <div class="studio-actions" ${this.presenting ? nothing : this.icons.actions.bind}>${this.presenting ? nothing : this.historyButton('undo', 17)}${this.sceneButtons()}${action('share', 'Share or open', () => this.share())}<span class="line"></span></div>
         ${this.soundButton(soundLabel)}
         ${this.presenting ? nothing : html`<studio-launch kind="explorer" .binding=${this.devices.shortcut('explorer')} .expanded=${this.explorerOpen}
           @toggle-window=${this.toggleExplorer}></studio-launch>`}
@@ -3636,12 +3663,14 @@ export class CascadeLab extends LitElement implements HistoryShell {
               </button>`
             : nothing
         }
+        ${this.presenting ? nothing : this.bars.utilities.grip()}
       </div>
     </header>`
   }
   private dock(live: Settings) {
     const { tool, sim, settings, recovering } = this.lab
     return toolDock({
+      grip: this.bars.tools.grip(), icons: this.icons.tools,
       devices: this.devices, hint: t => this.toolHint(t),
       tool, sim, live, recovering, fire: !!settings.fire, message: this.message,
       magnifying: this.magnifying, probing: this.probing,
@@ -3676,6 +3705,12 @@ export class CascadeLab extends LitElement implements HistoryShell {
       page.querySelector<HTMLButtonElement>(`[data-help="${back}"]`)?.focus({ preventScroll: true })
     })
   }
+  private resetToolbars() {
+    for (const bar of Object.values(this.bars)) bar.reset()
+    for (const icons of Object.values(this.icons)) icons.reset()
+    this.renderRoot.querySelector<InstrumentMenu>('instrument-menu')?.resetPosition()
+    this.menu(null)
+  }
   private shortcuts() {
     const { routes } = this.devices
     const freeze = this.devices.shortcut('bullet')
@@ -3683,6 +3718,9 @@ export class CascadeLab extends LitElement implements HistoryShell {
       id.startsWith('key:') && JSON.stringify(routes[id]) !== JSON.stringify(factoryRoutes[id]))
     return helpOverlay({
       bullet: freeze, custom: html`
+        <p>Drag a dotted grip to move a bar or tap it to pick an edge. Drag icons onto each other to swap them.
+          In Apps, pin Start here with the Dock button.</p>
+        <button class="credits-link" @click=${this.resetToolbars}>Reset toolbar positions and icon order</button><br>
         <button class="credits-link" @click=${() => { this.menu(null); void this.openInstrument('bindings') }}>Edit keyboard and gamepad bindings</button>
         ${changed.length ? html`<p>Custom keys</p>
           ${changed.map(id => html`<div>${routes[id]?.map(link => targetName(link.target)).join(' · ') ?? 'Unbound'}<kbd>${sourceLabel(id)}</kbd></div>`)}
@@ -4080,7 +4118,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
         this.hiddenUI ? nothing : html`
                 <aside class="info">
                   ${this.math ? html`<live-math ?hidden=${aside} .targetDistance=${lab.camera.targetDistance} .audioTick=${lab.audio.readTick()} .signalTime=${sim.signalTime} .paused=${sim.paused} .base=${this.track.active ? undefined : this.editable} @tune=${this.change} .settings=${now.live} @map-lfo=${this.mapLFO} @route-amount=${this.routeAmount} .time=${sim.time} .swell=${sim.swell.apart(live, sim.time)} .paces=${sim.paces.apart(live, sim.time)} .flights=${sim.transit.flights(live, sim.time)} .particles=${sim.bodies.length} .skips=${sim.skips}></live-math>` : nothing}
-                  <div class="readouts">
+                  <div class="readouts" ${this.icons.readouts.bind}>
                     <button
                       class="glass math-button"
                       aria-label="Live math"
@@ -4132,6 +4170,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
                       .pressed=${this.replay?.armed ?? false}
                       @click=${this.showReplay}
                     ></flow-action>
+                    ${this.bars.readouts.grip()}
                   </div>
                   <div class=${lab.budget.active ? 'stats limited' : 'stats'}>
                     <i></i><span>${this.error ? 'Preview' : lab.ready ? 'WebGPU' : lab.recovering ? 'Restoring graphics…' : 'Starting'}</span>
@@ -4153,7 +4192,16 @@ export class CascadeLab extends LitElement implements HistoryShell {
                       ></scene-crossfader>`
                     : this.dock(live)
                 }
-                <div class="glass corner">
+                ${this.showAppDock && !this.presenting ? html`<div class="glass app-dock" role="toolbar" aria-label="App dock">
+                  ${this.bars.apps.grip()}
+                  <app-shortcuts dock .open=${this.readOpenApps()} @open-app=${this.openApp}
+                    @choose-shortcut=${(e: CustomEvent<number>) =>
+                      this.renderRoot.querySelector<InstrumentMenu>('instrument-menu')?.editShortcut(e.detail)}>
+                  </app-shortcuts>
+                  <button class="unpin" title="Hide app dock" aria-label="Hide app dock"
+                    @click=${() => this.toggleAppDock(false)}>${icon('close', 15)}</button>
+                </div>` : nothing}
+                <div class="glass corner" ${this.icons.corner.bind}>
                   <button
                     class="square"
                     title=${lab.hdrMessage}
@@ -4167,6 +4215,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
                   ${action('focus', this.devices.hint('home', 'Reset camera'), () => this.home())}
                   ${action('keys', 'Keyboard shortcuts (?)', () => this.menu('help'))}
                   ${action('hide', this.devices.hint('hide', 'Hide interface'), () => this.hide())}
+                  ${this.bars.corner.grip()}
                 </div>
                 ${this.popup === 'help' ? this.shortcuts() : nothing}
               `

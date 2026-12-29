@@ -26,6 +26,7 @@ export function toolbarBrand(openHelp: () => void) {
 }
 
 interface SceneChooser {
+  grip: TemplateResult | typeof nothing
   devices: Devices
   tour: TourPlayer | null
   index: number
@@ -113,6 +114,7 @@ export function sceneChooser(state: SceneChooser) {
           </button>
         </div>
       </div>
+      ${state.grip}
     </div>
   `
 }

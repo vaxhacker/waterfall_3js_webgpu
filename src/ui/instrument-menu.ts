@@ -6,6 +6,8 @@ import { guard } from 'lit/directives/guard.js'
 import { ifDefined } from 'lit/directives/if-defined.js'
 import type { AppPreviewRenderer } from '@waterfallsim/studio/ui/app-preview'
 import { achievements } from '@waterfallsim/studio/achievements/catalog'
+import { DockBar } from '@waterfallsim/studio/ui/dock-bar'
+import grips from './styles/dock-bar.css'
 import { dragApp, presetButton } from '@waterfallsim/studio/ui/app-links'
 import type { AppShortcuts } from '@waterfallsim/studio/ui/app-shortcuts'
 import type { AppFolders, Folder, Peek } from '@waterfallsim/studio/ui/app-folders'
@@ -97,6 +99,7 @@ function save(key: string, value: string) {
 
 export class InstrumentMenu extends LitElement {
   static override properties = {
+    docked: { type: Boolean },
     open: { attribute: false },
     settings: { attribute: false },
     audio: { attribute: false },
@@ -124,7 +127,9 @@ export class InstrumentMenu extends LitElement {
     order: { state: true },
     family: { state: true },
   }
-  static override styles = [...foundation, meterStyles, nameStyles, styles]
+  static override styles = [...foundation, meterStyles, nameStyles, grips, styles]
+  declare docked?: boolean
+  private readonly motion = new DockBar('Apps', () => this.place())
   declare settings?: Settings
   declare audio?: MenuAudio
   declare scope?: ScopeReader
@@ -410,6 +415,7 @@ export class InstrumentMenu extends LitElement {
     style.left = `${Math.max(left + 8, Math.min(left + width - w - 8, button.right - w))}px`
     style.top = `${y}px`
     style.setProperty('--room', `${Math.max(95, top + height - y - 9)}px`)
+    this.motion.fit()
   }
   private prepared = false
   private warming: number | undefined
@@ -431,6 +437,12 @@ export class InstrumentMenu extends LitElement {
       this.requestUpdate()
       return false
     })
+  }
+  resetPosition() { this.motion.reset() }
+
+  async editShortcut(index: number) {
+    if (!this.expanded) await this.show()
+    this.renderRoot.querySelector<AppShortcuts>('app-shortcuts')?.select(index)
   }
   private async show(event?: MouseEvent) {
     if (this.drawer.matches(':popover-open')) {
@@ -755,6 +767,11 @@ export class InstrumentMenu extends LitElement {
     return html`
       <div class="start">
         <button class="folders-key" aria-pressed=${this.folders} @click=${this.toggleFolders}>${icon('folder', 17)} Folders</button>
+        <button class="pin-dock" type="button" aria-label="Show app dock" aria-pressed=${!!this.docked}
+          title="Keep Start here on the desktop" @click=${() => {
+            emit(this, 'toggle-app-dock', !this.docked)
+            this.dismiss()
+          }}>${icon('pin', 17)}<span>Dock</span></button>
         <app-shortcuts data-no-tips @peek-app=${this.peekApp} @open-app=${(event: CustomEvent<AppId>) => this.choose(event.detail, true)}></app-shortcuts>
         <div class="tip"><b>Psst!</b> ${this.tip}</div>
       </div>
@@ -875,6 +892,7 @@ export class InstrumentMenu extends LitElement {
       <div class="glass" id="launcher" popover="auto" role="dialog" aria-label="Apps" tabindex="-1"
           @toggle=${this.toggle} @keydown=${inputDispatcher.focused(this.key)}>
         ${this.directory()}
+        ${this.motion.grip()}
       </div>`
   }
 }

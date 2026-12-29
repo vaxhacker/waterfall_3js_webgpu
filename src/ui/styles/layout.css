@@ -175,7 +175,7 @@ studio-window#mixer:has(> sound-mixer[short]) {
     width: 34px;
   }
   .utilities > button:first-of-type,
-  .utilities > button:last-child,
+  .utilities > button.square:not(.volume, .exit),
   .scene svg:first-child {
     display: none;
   }

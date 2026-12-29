@@ -1,0 +1,65 @@
+/* A small grab tab on the inward rim leaves the first and last icons,
+   the width of the scene name and the hit targets on phones intact. */
+button.dock-grip {
+  position: absolute;
+  z-index: 1;
+  width: 48px;
+  height: 20px;
+  bottom: calc(100% - 4px);
+  left: calc(50% - 24px);
+  touch-action: none;
+  cursor: grab;
+  color: var(--ui-muted);
+  background: transparent;
+}
+.dock-grip::before {
+  content: '';
+  width: 34px;
+  height: 10px;
+  border-radius: 8px;
+  background: radial-gradient(circle, currentColor 1px, transparent 1.2px) center / 5px 4px content-box;
+  padding: 0 4px;
+  border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
+  background-color: var(--desk-panel-color, #102126ec);
+  box-shadow: 0 1px 5px #0004;
+}
+.dock-grip:is(:hover, :focus-visible, :active) { color: var(--aqua); }
+.dock-grip:active { cursor: grabbing; }
+.dock-grip:is(:hover, :focus-visible, :active)::before {
+  border-color: currentColor;
+  box-shadow: 0 0 8px color-mix(in srgb, currentColor 42%, transparent);
+}
+:is(.utilities, .preset):not([data-moved]) > .dock-grip,
+[data-below] > .dock-grip {
+  top: calc(100% - 4px);
+  bottom: auto;
+}
+[data-vertical][data-edge]:not(.preset) > .dock-grip {
+  rotate: 90deg;
+  top: calc(50% - 10px);
+  left: calc(100% - 18px);
+}
+[data-vertical][data-edge='right']:not(.preset) > .dock-grip { left: -30px; }
+.dock-menu {
+  position: fixed;
+  margin: 0;
+  inset: auto;
+  padding: 10px;
+  border-radius: var(--desk-round, 14px);
+  background-color: var(--desk-panel-color, #102126);
+  color: var(--desk-face, #f2fbfc);
+  font: inherit;
+  font-size: var(--ui-label);
+}
+.dock-menu:popover-open { display: grid; gap: 5px; }
+.dock-menu > strong { padding-inline: 8px; }
+.dock-menu div { display: flex; gap: 3px; }
+.dock-menu div button { width: 38px; }
+.dock-menu > button { width: 100%; padding: 0 8px; }
+.dock-menu button { height: 36px; background: color-mix(in srgb, currentColor 8%, transparent); }
+.dock-menu button:is(:hover, :focus-visible) { background: var(--aqua); color: var(--ui-on-accent); }
+[data-moving] { cursor: grabbing; }
+[data-moving][data-edge] {
+  border-color: var(--aqua);
+  box-shadow: 0 0 0 2px var(--aqua), 0 0 20px #001e2577;
+}

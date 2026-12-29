@@ -1,0 +1,219 @@
+import { html, nothing } from 'lit'
+import { ref } from 'lit/directives/ref.js'
+import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
+import { arrowStep, PressDrag } from '@waterfallsim/studio/ui/press-drag'
+import { clearDock, magneticPosition, neighbors } from '@waterfallsim/studio/ui/dock-layout'
+import { icon } from '@waterfallsim/studio/ui/icons'
+
+type Edge = 'left' | 'right' | 'top' | 'bottom'
+interface Place { x: number; y: number; edge?: Edge | undefined }
+const edges: Edge[] = ['left', 'top', 'bottom', 'right']
+const clamp = (value: number, max: number) => Math.max(0, Math.min(max, value))
+const inset = 8
+const fraction = (offset: number, room: number) => room > 0 ? clamp((offset - inset) / room, 1) : .5
+
+function readPlace(key: string): Place | undefined {
+  try {
+    const place = JSON.parse(localStorage.getItem(key) ?? 'null')
+    if (place && Number.isFinite(place.x) && Number.isFinite(place.y) &&
+      (place.edge === undefined || edges.includes(place.edge))) return place
+  } catch { /* Keep the automatic layout. */ }
+}
+
+/** A grip lives in the bar it moves. Returning it Home hands the layout
+ * back to CSS, including the normal breakpoints and presentation mode. */
+export class DockBar {
+  private readonly key: string
+  private place: Place | undefined
+  private bar: HTMLElement | undefined
+  private readonly drag = new PressDrag()
+  private readonly size = new ResizeObserver(() => this.fit())
+  private moved = false
+  private release: (() => void) | undefined
+
+  constructor(private readonly name: string, private readonly restore?: () => void) {
+    this.key = 'waterfallsim.dock.' + name
+    this.place = readPlace(this.key)
+  }
+
+  private readonly bind = (grip?: Element) => {
+    this.release?.()
+    this.size.disconnect()
+    // The shell can enter presentation mode without replacing the header.
+    this.drag.drop()
+    if (this.bar) this.automatic(this.bar)
+    window.removeEventListener('resize', this.fit)
+    this.bar = undefined
+    // The grip is the root of a nested Lit template. Its parent exists
+    // only once the containing template has been committed.
+    if (grip) queueMicrotask(() => {
+      const bar = grip.parentElement
+      if (!grip.isConnected || !bar) return
+      this.bar = bar
+      this.size.observe(bar)
+      window.addEventListener('resize', this.fit)
+      this.fit()
+    })
+  }
+
+  reset() { this.save() }
+
+  private save(place?: Place) {
+    this.place = place
+    try {
+      if (place) localStorage.setItem(this.key, JSON.stringify(place))
+      else localStorage.removeItem(this.key)
+    } catch { /* Still movable for this visit. */ }
+    this.fit()
+  }
+
+  private automatic(bar: HTMLElement) {
+    for (const key of ['data-moved', 'data-vertical', 'data-edge', 'data-below']) bar.removeAttribute(key)
+    for (const key of ['left', 'top', '--hint-x', '--hint-y']) bar.style.removeProperty(key)
+  }
+
+  readonly fit = () => {
+    const bar = this.bar
+    if (!bar || this.drag.dragging) return
+    if (!this.place) {
+      if (!bar.hasAttribute('data-moved')) return
+      this.automatic(bar)
+      this.restore?.()
+      return
+    }
+    this.position(this.place)
+  }
+
+  private position(place: Place) {
+    const bar = this.bar!
+    const { edge } = place
+    bar.setAttribute('data-moved', '')
+    if (edge) bar.dataset.edge = edge
+    else bar.removeAttribute('data-edge')
+    bar.toggleAttribute('data-vertical', edge === 'left' || edge === 'right')
+    const width = bar.offsetWidth, height = bar.offsetHeight
+    const x = innerWidth - width, y = innerHeight - height
+    const at = (room: number, value: number) => room < 2 * inset ? room / 2 : inset + (room - 2 * inset) * clamp(value, 1)
+    const left = at(x, edge === 'left' ? 0 : edge === 'right' ? 1 : place.x)
+    const top = at(y, edge === 'top' ? 0 : edge === 'bottom' ? 1 : place.y)
+    const point = edge && !this.drag.dragging
+      ? clearDock(left, top, width, height, innerWidth, innerHeight, neighbors(bar, true)) : { x: left, y: top }
+    bar.style.left = Math.round(point.x) + 'px'
+    bar.style.top = Math.round(point.y) + 'px'
+    bar.toggleAttribute('data-below', point.y < y / 2)
+    // Tool messages can contain live controls, even beside a vertical dock.
+    if (bar.classList.contains('dock')) {
+      bar.style.setProperty('--hint-x', (innerWidth / 2 - point.x) + 'px')
+      bar.style.setProperty('--hint-y', (innerHeight - point.y - 90) + 'px')
+    }
+  }
+
+  private moveTo(x: number, y: number, edge?: Edge) {
+    const bar = this.bar!
+    bar.setAttribute('data-moved', '')
+    bar.toggleAttribute('data-vertical', edge === 'left' || edge === 'right')
+    return {
+      x: fraction(x, innerWidth - bar.offsetWidth - 2 * inset),
+      y: fraction(y, innerHeight - bar.offsetHeight - 2 * inset), edge,
+    }
+  }
+
+  private readonly start = (e: PointerEvent) => {
+    if (!e.isPrimary || e.button !== 0 || this.drag.active) return
+    const bar = this.bar!
+    const box = bar.getBoundingClientRect()
+    const dx = e.clientX - box.left, dy = e.clientY - box.top
+    const previous = this.place
+    let next = previous
+    let nearby: ReturnType<typeof neighbors> = []
+    this.moved = false
+    this.drag.start(e, {
+      begin: () => {
+        this.moved = true
+        bar.setAttribute('data-moving', '')
+        if (!this.restore) nearby = neighbors(bar)
+        this.release = inputDispatcher.register('drag', this.drag.escape)
+      },
+      move: (_, __, event) => {
+        const { clientX: x, clientY: y } = event
+        const distances = { left: x, right: innerWidth - x, top: y, bottom: innerHeight - y }
+        const nearest = edges.reduce((a, b) => distances[a] < distances[b] ? a : b)
+        // Remain attached while sliding along an edge, even if the grip
+        // itself stands more than 36 pixels from the edge.
+        const held = previous?.edge
+        const along = held && Math.abs(held === 'left' || held === 'right' ? x - e.clientX : y - e.clientY) <= 24
+        const edge = this.restore || event.altKey ? undefined : distances[nearest] <= 36 ? nearest : along ? held : undefined
+        // On turning through a right angle, keep the middle of the new
+        // strip under the pointer. Capture survives the change in geometry.
+        const turned = edge === 'left' || edge === 'right'
+        const wasVertical = previous?.edge === 'left' || previous?.edge === 'right'
+        bar.toggleAttribute('data-vertical', turned)
+        bar.setAttribute('data-moved', '')
+        const left = x - (wasVertical || turned ? bar.offsetWidth / 2 : dx)
+        const top = y - (wasVertical || turned ? bar.offsetHeight / 2 : dy)
+        const point = event.altKey || this.restore ? { x: left, y: top } :
+          magneticPosition(left, top, bar.offsetWidth, bar.offsetHeight, innerWidth, innerHeight, nearby)
+        next = this.moveTo(point.x, point.y, edge)
+        this.position(next)
+      },
+      undo: () => { next = previous },
+      end: () => {
+        this.release?.()
+        this.release = undefined
+        bar.removeAttribute('data-moving')
+        this.save(next)
+      },
+    })
+  }
+
+  private readonly keys = (e: KeyboardEvent) => {
+    if (this.drag.active || e.altKey || e.ctrlKey || e.metaKey) return
+    const step = arrowStep(e)
+    if (!step && e.key !== 'Home') return
+    e.preventDefault()
+    e.stopPropagation()
+    if (!step) return this.save()
+    const { left, top } = this.bar!.getBoundingClientRect()
+    const edge = this.place?.edge
+    const along = edge === 'left' || edge === 'right' ? !step[0] : !step[1]
+    this.save(this.moveTo(left + step[0] * 8, top - step[1] * 8, along ? edge : undefined))
+  }
+
+  private readonly menu = (e: MouseEvent) => {
+    if (e.detail && this.moved) return
+    const grip = e.currentTarget as HTMLElement
+    const menu = grip.nextElementSibling as HTMLElement
+    if (menu.matches(':popover-open')) return menu.hidePopover()
+    menu.showPopover()
+    const box = grip.getBoundingClientRect()
+    menu.style.left = clamp(box.left + box.width / 2 - menu.offsetWidth / 2, innerWidth - menu.offsetWidth) + 'px'
+    menu.style.top = clamp(box.bottom + menu.offsetHeight < innerHeight ? box.bottom : box.top - menu.offsetHeight,
+      innerHeight - menu.offsetHeight) + 'px'
+    if (!e.detail) menu.querySelector('button')?.focus()
+  }
+
+  private choose(e: MouseEvent, edge?: Edge) {
+    const menu = (e.currentTarget as HTMLElement).closest<HTMLElement>('[popover]')!
+    menu.hidePopover()
+    this.save(edge ? { x: .5, y: .5, edge } : undefined)
+    ;(menu.previousElementSibling as HTMLElement).focus({ preventScroll: true })
+  }
+
+  grip() {
+    const label = 'Move ' + this.name
+    const hint = 'Drag to move · Alt to skip snapping · Arrows to nudge · Home to reset'
+    return html`<button type="button" class="dock-grip" aria-label=${label} aria-haspopup="dialog"
+      title=${label + ' · ' + hint} aria-description=${hint} ${ref(this.bind)}
+      @pointerdown=${this.start} @pointermove=${this.drag.move} @pointerup=${this.drag.end}
+      @pointercancel=${this.drag.cancel} @lostpointercapture=${this.drag.cancel}
+      @click=${this.menu} @keydown=${inputDispatcher.focused(this.keys)}></button>
+      <div class="dock-menu glass" role="dialog" aria-label=${this.name + ' position'} popover="auto"
+        @keydown=${inputDispatcher.focused((e: KeyboardEvent) => e.stopPropagation())}>
+        <strong>${this.name}</strong>
+        ${this.restore ? nothing : html`<div>${edges.map(edge => html`<button type="button"
+          aria-label=${'Dock ' + edge} title=${'Dock ' + edge} @click=${(e: MouseEvent) => this.choose(e, edge)}>
+          ${icon(edge === 'top' ? 'up' : edge === 'bottom' ? 'down' : edge, 18)}</button>`)}</div>`}
+        <button type="button" @click=${(e: MouseEvent) => this.choose(e)}>Reset position</button>
+      </div>`
+  }
+}

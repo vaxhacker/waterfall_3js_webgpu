@@ -1,0 +1,82 @@
+.preset, .utilities, .readouts { position: relative; }
+.preset { grid-area: 1 / 2; }
+.utilities { grid-area: 1 / 3; }
+:is(.preset, .utilities, .readouts, .corner, .dock, .app-dock)[data-moved] {
+  position: fixed;
+  transform: none;
+  margin: 0;
+  right: auto;
+  bottom: auto;
+  max-width: calc(100vw - 16px);
+  width: max-content;
+  z-index: 3;
+}
+[data-moved].dock { max-width: 100vw; }
+[data-moved].utilities { padding-block: 10px; }
+[data-moved].readouts { padding: 4px; }
+[data-moved]:is(:hover, :focus-within) { z-index: 4; }
+[data-moved][data-moving] { z-index: 8; }
+[data-moved].dock .hint {
+  left: var(--hint-x);
+  width: max-content;
+  max-width: calc(100vw - 8px);
+  white-space: normal;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+[data-moved][data-below].dock .hint { top: calc(100% + 17px); bottom: auto; }
+[data-moved].dock:not([data-below]) .hint { bottom: calc(100% + 17px); }
+[data-vertical]:is(.corner, .readouts, .utilities, .dock, .app-dock) { flex-direction: column; }
+.utilities[data-vertical] .studio-actions,
+.dock[data-vertical] :is(.transport, .history) { flex-direction: column; margin: 0; }
+[data-vertical] .line { height: 1px; width: 32px; margin: 4px 0; }
+.utilities[data-vertical] instrument-menu { margin: 12px 3px; }
+.utilities[data-vertical] studio-launch { max-width: 124px; }
+[data-moved].readouts .math-button { width: 36px; height: 36px; padding: 0; }
+[data-moved].readouts .math-button :is(span, svg:last-child) { display: none; }
+/* A long vertical dock may fill the entire height. Keep pour and stick
+   actions on the screen, even when no message fits above or below it. */
+.dock[data-vertical][data-moved] .hint {
+  top: var(--hint-y);
+  bottom: auto;
+}
+.dock[data-vertical] .tool-pair { width: auto; }
+.dock[data-vertical] .tool { height: clamp(34px, calc((100dvh - 260px) / 6), 56px); }
+.dock[data-vertical] .speed { padding: 0; }
+.dock[data-vertical] .speed button { min-width: 44px; }
+.dock[data-vertical] .speed svg { display: none; }
+@media (max-height: 530px) {
+  .dock[data-vertical] .tool { font-size: 0; gap: 0; }
+  .dock[data-vertical] :is(.transport, .history) { flex-direction: row; }
+  .dock[data-vertical] .tool { height: clamp(22px, calc((100dvh - 152px) / 6), 36px); }
+}
+@media (max-width: 810px), (max-height: 550px) {
+  .readouts:not([data-moved]) > .dock-grip { top: calc(100% - 4px); bottom: auto; }
+  .preset:not([data-moved]) > .dock-grip { bottom: calc(100% - 5px); top: auto; }
+}
+.utilities > :is(button, studio-launch, instrument-menu, .copy-image, .save-image),
+.studio-actions > button, .readouts > *, .corner > button { touch-action: none; }
+.utilities .studio-actions { order: -10; }
+
+.app-dock {
+  position: fixed;
+  z-index: 3;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(var(--edge) + 108px);
+  padding: 5px;
+  border-radius: var(--desk-round, 17px);
+  display: flex;
+  align-items: center;
+  --app-size: clamp(30px, calc((100vw - 68px) / 8), 44px);
+}
+.app-dock[data-vertical] {
+  --app-axis: column;
+  --app-size: clamp(30px, calc((100dvh - 268px) / 8), 44px);
+}
+scene-crossfader ~ .app-dock:not([data-moved]) { bottom: var(--mix-space); }
+.app-dock .unpin { width: 30px; height: 30px; color: var(--ui-muted); }
+scene-probe:is([sampling], [compact]) ~ .app-dock { visibility: hidden; }
+@media (max-width: 1000px) {
+  studio-window#color:has(color-console[watching]) ~ .app-dock { visibility: hidden; }
+}

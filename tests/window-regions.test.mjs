@@ -5,13 +5,13 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
-    contents: "export * from './src/ui/window-regions'; export * from './src/ui/meter-regions'",
+    contents: "export * from './src/ui/dock-layout'; export * from './src/ui/window-regions'; export * from './src/ui/meter-regions'",
   },
   bundle: true,
   format: 'esm',
   write: false,
 })
-const { windowRegions, viewportRegions, MeterRegions } = await import(
+const { windowRegions, viewportRegions, MeterRegions, magneticPosition, clearDock } = await import(
   'data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64')
 )
 const box = (left, top, right, bottom) => ({ left, top, right, bottom })
@@ -195,4 +195,22 @@ test('after motion, only surviving displays follow the individual edges and stal
   assert.deepEqual(readings, [[true, .6]])
   stop()
   for (const observer of observers) assert.equal(observer.targets.size, 0)
+})
+
+test('a moving window snaps across a short gap only when the other edge is beside it', () => {
+  const snap = (x, y) => magneticPosition(x, y, 180, 80, 1000, 600, [box(200, 100, 480, 310)])
+  assert.deepEqual(snap(18, 56), { x: 12, y: 56 })
+  assert.deepEqual(snap(18, 410), { x: 8, y: 410 })
+  assert.deepEqual(snap(810, 503), { x: 812, y: 512 })
+  assert.deepEqual(snap(481, 120), { x: 488, y: 120 })
+  assert.deepEqual(snap(350, 321), { x: 350, y: 318 })
+  assert.deepEqual(snap(481, 410), { x: 481, y: 410 })
+  assert.deepEqual(snap(505, 150), { x: 505, y: 150 })
+})
+
+test('a second toolbar can share an edge, stack, or use its chosen spot if no room remains', () => {
+  const top = [box(130, 8, 350, 60)]
+  assert.deepEqual(clearDock(320, 8, 90, 35, 600, 400, top), { x: 368, y: 8 })
+  assert.deepEqual(clearDock(120, 8, 350, 35, 600, 400, top), { x: 120, y: 78 })
+  assert.deepEqual(clearDock(8, 8, 350, 350, 400, 400, top), { x: 8, y: 8 })
 })
