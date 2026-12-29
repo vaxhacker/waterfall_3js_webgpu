@@ -599,7 +599,7 @@ The original Flowing water loop stays available. The other stereo and quad recor
 
 In an instrument’s title bar, select **Chain** to reveal its channel strip, **Add effect** menu and devices in playback order. The sliders button opens the same channel in **Mixer**. On instruments that keep their effects in Mixer, **Chain ↗** takes you straight there. Opening a chain leaves the sound and effect order alone.
 
-To sustain a sound across a pause in the music, choose **Add effect → [BLKH0LE](audio/BLKH0LE.md)**. Play one of the note pads or let the source fill the reverb, then select **Hold**. Release Hold to let the reflections fade.
+To sustain a sound across a pause in the music, choose **Add effect → [BLKH0LE](audio/BLKH0LE.md)**. Let the source fill the reverb, then select **Hold**. Release Hold to let the reflections fade.
 
 To make water, drums or a drone breathe, choose **Add effect → [FUMAR0LE](audio/FUMAR0LE.md)**. Pick one of its five sounds, then drag the two numbered vents. For more body on any instrument, choose **Add effect → [AUDIOWARMER](audio/AUDIOWARMER.md)** and turn up **Heat**. To silence the noise between the notes, choose **Add effect → [Gate](audio/GATE.md)** and drag its line.
 
@@ -655,11 +655,11 @@ Click a channel name in Mixer to edit its source. The **Apps** menu can open the
 
 ### Listen to the banks
 
-<img src="../renders/Echo-map.webp" align="right" width="242" alt="Compact echo map with the 46.4 ms reflection from the left bank selected">
+<img src="../renders/Echo-map.webp" align="right" width="242" alt="Echo map with the left bank reflection selected and one second of pre-delay">
 
 1. Press **L → Return B → Reverb** and find **Area acoustics**. Enable sound. Start with **At the falls** and a quiet master level.
 2. **Plan** looks down on the source and your listening position. **Height** shows the path from bed to roof. Pick a surface to see the path length, arrival time and level.
-3. **Ping path** plays a click and that first reflection. Deselect the surface and try **Ping paths** for all the early returns. **Ping mix** includes the selected reverb and its tail.
+3. Raise the **Room** send on a playing instrument. Try a short sound to hear the reflections and the reverb tail. Selecting a surface changes only the map.
 4. Open **Place source** to move the sound. Change the listener blend or **Reflection levels** to hear which bank shapes the space. The map estimates six reflecting planes from the terrain and scene settings. Small rocks and trees do not cast individual sound shadows.
 
 To identify a sound in the picture, press **P** and pin a point on the falls, fire or a bird. **Hold to hear** listens to the associated channel. Releasing restores the previous mix. **Mixer** opens that strip. The selection covers the whole channel, including other objects sharing it.
@@ -1294,7 +1294,7 @@ Use a dedicated clean checkout with an empty `dist` and keep the same revision f
 WATERFALL_RECORD_PACKAGE=1 npm run build
 ```
 
-Each production build checks the 42 device fingerprints. Recording a release also runs [TheSquirts](../tests/the-squirts/README.md) before issuing a receipt. Keep its evidence directory with the build log. On disposable hosts set `WATERFALL_SQUIRT_ARCHIVE` to durable storage outside the checkout. The full offline run includes live switching checks, 12,758 rack trials, a pair map and blind listening files. Run `npm run audio:release` to check audio separately.
+Each production build checks 42 device fingerprints, idle effect output and speaker wheel playback. Recording a release also runs [TheSquirts](../tests/the-squirts/README.md) before issuing a receipt. Keep its evidence directory with the build log. On disposable hosts set `WATERFALL_SQUIRT_ARCHIVE` to durable storage outside the checkout. The full offline run checks 7,168 wheel gestures, two-minute tape wraps, effect silence, Sens0R routing and live switching. It includes 12,758 rack trials, a pair map and blind listening files. Run `npm run audio:release` to check audio separately.
 
 Keep the printed `WATERFALL_CHECK_INPUT=package-…` value with the build log. Set it on each test command together with the path to its receipt. The example below assumes the value is in the shell variable `pin`, including the `package-` prefix.
 

@@ -251,3 +251,42 @@ test('keyboard steps track live time exactly, including rapid repeats and fine s
     check(0)
   }
 })
+
+test('sleep cannot replay even one sample of the old tape into a silent speaker feed', () => {
+  const tape = jogKernel(rate, 2)
+  const l = new Float32Array(128), r = l.slice(), signal = l.slice().fill(.4)
+  tape.command({ type: 'start' })
+  for (let i = 0; i < 64; i++) tape.process(signal, signal, l, r)
+  tape.command({ type: 'step', seconds: -.25 })
+  for (let i = 0; i < 32; i++) tape.process(signal, signal, l, r)
+  assert.ok(tape.position().behind > .24 && l[127] > .3)
+  const { available } = tape.position()
+  tape.command({ type: 'level', value: 0 })
+  tape.command({ type: 'sleep' })
+  tape.process(undefined, undefined, l, r)
+  assert.ok(l.every(x => x === 0) && r.every(x => x === 0), 'mute leaked stored audio')
+  assert.deepEqual(tape.position(), { available, behind: 0, speed: 1 })
+})
+
+test('invalid wheel messages cannot poison the amplifier, brake or coast', () => {
+  for (const bad of [NaN, Infinity, -Infinity]) {
+    const tape = jogKernel(rate, 2)
+    const l = new Float32Array(128), r = l.slice(), signal = l.slice().fill(.25)
+    const run = () => {
+      tape.process(signal, signal, l, r)
+      assert.ok(l.every(Number.isFinite) && r.every(Number.isFinite))
+      assert.ok(Object.values(tape.position()).every(Number.isFinite))
+    }
+    tape.command({ type: 'start' })
+    for (let i = 0; i < 50; i++) run()
+    tape.command({ type: 'turn', seconds: -.1 })
+    for (const move of [{ type: 'level', value: bad }, { type: 'brake', strength: bad },
+      { type: 'release', inertia: bad }, { type: 'step', seconds: bad }, { type: 'turn', seconds: bad }]) {
+      tape.command(move)
+      run()
+    }
+    tape.command({ type: 'live' })
+    run()
+    assert.equal(l[127], .25)
+  }
+})
