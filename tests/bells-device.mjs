@@ -23,7 +23,10 @@ async function renderBells(page) {
           routes: connected ? { audioHammerStrike: 16 } : {}, chainLanes: { audioHammerStrike: lane } }
         const random = Math.random
         let seed = 911
-        Math.random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296)
+        Math.random = () => {
+          seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+          return seed / 4294967296
+        }
         let deck
         try {
           deck = createStudio(ctx, ctx.destination, undefined, id => id === lane ? event : undefined)
