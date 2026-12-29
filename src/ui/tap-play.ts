@@ -14,7 +14,7 @@ import {
 import type { FallsAudio } from '@waterfallsim/studio/scene/sound'
 import { emit } from '@waterfallsim/studio/ui/events'
 import { VisibleMeter } from '@waterfallsim/studio/ui/visible-meter'
-import { pingLine, showPing, tapWarning } from '@waterfallsim/studio/ui/tap-meter'
+import { tapWarning } from '@waterfallsim/studio/ui/tap-meter'
 import { choicePath } from '@waterfallsim/studio/ui/picture-choice'
 import styles from './styles/tap-play.css'
 
@@ -44,7 +44,6 @@ class TapPlay extends LitElement {
   declare read?: FallsAudio['tapMeter']
   declare stored: Partial<MultitapDesign> | undefined
   private beforeTape = 0
-  private line: Element | null = null
   private warning: Element | null = null
   private pads: HTMLElement[] = []
   private readonly muted = new Map<number, number>()
@@ -56,8 +55,6 @@ class TapPlay extends LitElement {
       () => !!this.read,
       () => {
         const levels = this.read?.()
-        const age = levels?.pingAge
-        showPing(this.line, age === undefined ? -1 : 20 + (age * this.live.audioTempo * 140) / 60, 580)
         const warning = tapWarning(levels)
         // A steady meter should neither repaint the pads nor repeat a live
         // announcement every 50 ms. The readout still uses the live samples.
@@ -70,7 +67,6 @@ class TapPlay extends LitElement {
     )
   }
   protected override firstUpdated() {
-    this.line = this.renderRoot.querySelector('.ping-line')
     this.warning = this.renderRoot.querySelector('.warning')
     this.pads = Array.from(this.renderRoot.querySelectorAll<HTMLElement>('.pad'))
   }
@@ -82,7 +78,6 @@ class TapPlay extends LitElement {
     }
     if (c.has('read') && !this.read) {
       for (const pad of this.pads) pad.style.removeProperty('--peak')
-      showPing(this.line, -1, 580)
       if (this.warning) this.warning.textContent = ''
     }
   }
@@ -128,7 +123,6 @@ class TapPlay extends LitElement {
             stroke=${i ? '#7aeada' : '#ffbd70'} stroke-width=${i ? 3 : 5} stroke-linecap="round"/>`
           }),
         )}
-        ${pingLine}
       </svg>
       <div class="pads">${tapNumbers.map((n) => {
         const key = tapKey(n, 'Level'),

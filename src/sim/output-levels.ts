@@ -1,9 +1,10 @@
+import { SpeakerJog } from '@waterfallsim/studio/scene/speaker-jog'
 import { overlay } from '@waterfallsim/studio/scene/mood-design'
 import type { SoundScene } from '@waterfallsim/studio/scene/soundscape'
 
-/** Triggers and effect pads inside the studio hear the common mix.
+/** Instruments and effects inside the studio hear the common mix.
  * Reading the speaker slider there would gate a separate stream or
- * turn down the same pad twice. Never change the saved settings. */
+ * turn down the same signal twice. Never change the saved settings. */
 export function atDrive(scene: SoundScene, level: number | undefined) {
   return level === undefined || scene.audioLevel === level ? scene : overlay(scene, { audioLevel: level })
 }
@@ -21,6 +22,8 @@ const compensate = (fraction: number) => Math.min(.01, .035 * fraction)
 // faders attenuate the same fixed-level mix after the limiter. Moving one
 // destination cannot change compression or gain at the other.
 export class OutputLevels {
+  readonly jog: SpeakerJog
+  private awake = false
   readonly speakers: GainNode
   readonly stream: GainNode
   readonly trims: [GainNode, GainNode]
@@ -47,13 +50,21 @@ export class OutputLevels {
     this.stream = ctx.createGain()
     source.connect(this.speakers).connect(ctx.destination)
     source.connect(this.stream)
+    this.jog = new SpeakerJog(this.speakers)
+  }
+  private updateJog() {
+    this.jog.listen(this.muted ? 0 : this.local / 100, this.awake && !this.muted)
+  }
+  pause() {
+    this.awake = false
+    this.updateJog()
   }
   get level() { return this.local }
   get master() {
     return this.split ? 100 : this.reference
   }
   drive(port: 0 | 1) { return this.individual?.[port] ?? this.master }
-  // Master effect pads start after the deck trims.
+  // Master effects follow the deck trims.
   get bus() { return this.individual ? this.local : this.master }
   /** The hand controls both linked destinations immediately. Raising the
    * fader beyond the old drive asks for more source level on the next
@@ -63,11 +74,16 @@ export class OutputLevels {
     this.individual = undefined
     if (!this.split) this.reference = Math.max(1, this.reference ?? this.local, level)
     this.local = level
+    this.updateJog()
     // Bring down the output before raising either studio trim.
     this.apply(false, first)
     if (first) this.trim(1, 1, false)
   }
   listen(level: number) {
+    if (!this.awake) {
+      this.awake = true
+      this.updateJog()
+    }
     // A single scene can attenuate its whole output, including any tail.
     if (this.individual) this.adjust(level)
     else if (level !== this.local) this.update(level, level, level)
@@ -79,6 +95,8 @@ export class OutputLevels {
     const entering = !this.individual && left !== right && before !== undefined && this.separate === undefined
     if (this.reference !== undefined) this.reference = Math.max(this.reference, left, right)
     this.local = level
+    this.awake = true
+    this.updateJog()
     if (entering) this.individual = [before, before]
     if (this.individual) {
       // Loading a loud B must not change the source gain of a quiet A.
@@ -145,12 +163,14 @@ export class OutputLevels {
     this.split ||= first
     this.separate = level
     this.muted = muted
+    this.updateJog()
     this.apply(starting, first || reset)
     if (reset) this.trim(1, 1, starting)
   }
   // Relink at the speaker level immediately, but don't restore unity gain
   // over a still-playing full-scale mix. Only return to scene gain at rest.
   retire() {
+    this.pause()
     this.hold()
     if (this.separate !== undefined || (!this.split && this.reference === undefined)) return
     this.reference = undefined
@@ -187,6 +207,7 @@ export class OutputLevels {
     if (cancel || this.opening <= now) this.opening = 0
   }
   close() {
+    this.jog.close()
     for (const trim of this.trims) trim.disconnect()
     this.speakers.disconnect()
     this.stream.disconnect()

@@ -1,10 +1,7 @@
 import { amplitudeDb } from '@waterfallsim/sdk/audio/decibels'
 import { html, LitElement, nothing, svg } from 'lit'
-import { echoProjection, type EchoTest, type EchoView } from '@waterfallsim/studio/scene/echo'
+import { echoProjection, type EchoView } from '@waterfallsim/studio/scene/echo'
 import { surfaces, type AreaResponse } from '@waterfallsim/studio/scene/environmental-acoustics'
-import { trackName, type TrackId } from '@waterfallsim/studio/scene/insert-design'
-import { RackConnection } from '@waterfallsim/studio/ui/rack-audio'
-import { emit } from '@waterfallsim/studio/ui/events'
 import { foundation } from '@waterfallsim/studio/ui/foundation'
 import styles from './styles/echo-map.css'
 
@@ -14,39 +11,17 @@ const level = (v: number) => (v > 0 ? amplitudeDb(v).toFixed(1) + ' dB' : 'Silen
 export class EchoMap extends LitElement {
   static override properties = {
     area: { attribute: false },
-    track: {},
-    enabled: { type: Boolean },
     view: { state: true },
     chosen: { state: true },
-    message: { state: true },
   }
   static override styles = [...foundation, styles]
-  declare track?: TrackId
   declare area: AreaResponse
-  declare enabled: boolean
   declare private view: EchoView
   declare private chosen: number
-  declare private message: string
   constructor() {
     super()
     this.view = 'Plan'
     this.chosen = -1
-    this.message = ''
-  }
-  private ping(mode: EchoTest['mode']) {
-    if (!this.enabled) {
-      emit(this, 'toggle-audio', null)
-      return
-    }
-    const audio = RackConnection.find(this)?.()
-    const played = audio?.ping({ area: this.area, mode, track: this.track })
-    this.message = played
-      ? mode === 'mix'
-        ? this.track ? trackName(this.track) + ' signal chain' : 'Room and tail'
-        : mode === 'early'
-          ? 'All first reflections'
-          : 'One first reflection'
-      : 'Resume playback to listen'
   }
   protected override render() {
     const a = this.area
@@ -104,7 +79,6 @@ export class EchoMap extends LitElement {
           aria-description=${t.gain ? 'Trace this return. ' + t.path.toFixed(2) + ' m, ' + level(t.gain) + ', ' + ms(t.delay + a.predelay) + ' including pre-delay.' : 'This surface returns no sound at the current settings.'}
           @click=${() => {
             this.chosen = i === this.chosen ? -1 : i
-            this.message = ''
           }}>
           <span>${names[i]}</span>
           <span class="bar">${t.gain ? html`<i style=${'width:' + (100 * t.delay) / vmax + '%'}></i>` : nothing}</span>
@@ -118,19 +92,6 @@ export class EchoMap extends LitElement {
           : `${a.distance.toFixed(1)} m direct · ${a.decay.toFixed(2)} s decay`
       }</p>
       <p>${Math.round(a.speed)} m/s · ${Math.round(a.cutoff)} Hz · ${ms(a.predelay)} pre-delay</p>
-      ${
-        this.enabled
-          ? html`<div class="ping">
-        <button aria-description=${this.track
-          ? `Send a wooden click through the ${trackName(this.track)} signal chain, including its current mute, level and inserts.`
-          : 'Send a single wooden click through the dry and reverb paths, including the selected impulse, area blend and late tail.'} @click=${() => this.ping('mix')}>Ping mix</button>
-        <button ?disabled=${selected && !selected.gain}
-          aria-description="Compare the direct click and the selected first reflections through the master. Uses the average pre-delay, with no late tail."
-          @click=${() => this.ping(selected ? this.chosen : 'early')}>${selected ? 'Ping path' : 'Ping paths'}</button>
-      </div>`
-          : html`<button aria-description="Enable scene audio before trying the room or an isolated path." @click=${() => emit(this, 'toggle-audio', null)}>Enable sound to ping</button>`
-      }
-      ${this.message && this.enabled ? html`<small role="status">${this.message}</small>` : nothing}
     </section>`
   }
 }

@@ -29,6 +29,7 @@ try {
   }
   await cp('public', join(folder, 'public'), { recursive: true })
   await copyFile('examples/waterfallsim/build.mjs', join(folder, 'build.mjs'))
+  await copyFile('examples/waterfallsim/tools.ts', join(folder, 'examples/tools.ts'))
   await writeFile(join(folder, 'tsconfig.json'), JSON.stringify({ compilerOptions, include: ['src', 'examples'] }, null, 2) + '\n')
   await install(folder, [core, studio], ['lit', 'three', 'esbuild', 'typescript', '@types/three', '@webgpu/types'], {
     version, scripts: { build: 'node build.mjs', check: 'tsc --noEmit' },
@@ -63,10 +64,12 @@ try {
     const file = relative(folder, await realpath(resolve(folder, line))).split(sep).join('/')
     if (!file.startsWith('node_modules/')) sourceFiles.add(file)
   }
-  assert.deepEqual(sourceFiles, new Set([...hostFiles, ...examples.map(id => 'examples/' + id + '/main.ts')]))
+  assert.deepEqual(sourceFiles, new Set([...hostFiles, ...examples.map(id => 'examples/' + id + '/main.ts'),
+    'examples/mixer/transport.ts', 'examples/mixer/desktop.ts', 'examples/tools.ts']))
   console.log('Verified isolated TypeScript inputs for the product and examples')
   const run = (...args) => execFileSync('npm', ['run', ...args], { cwd: folder, stdio: 'inherit' })
   run('build', ...(keep || browser ? [] : ['--', '--verify']))
+  if (keep) await copyFile(join(folder, 'local/duet.html'), '.cache/sdk/duet.html')
   if (process.argv.includes('--check')) run('check')
   if (browser) {
     const { checkStudioBrowser } = await import('../tests/sdk-browser.mjs')

@@ -8,6 +8,8 @@ import type { AppPreviewRenderer } from '@waterfallsim/studio/ui/app-preview'
 import { achievements } from '@waterfallsim/studio/achievements/catalog'
 import { DockBar } from '@waterfallsim/studio/ui/dock-bar'
 import grips from './styles/dock-bar.css'
+import { achievementProgress } from '@waterfallsim/studio/achievements/progress'
+import type { WaterfallOrb } from '@waterfallsim/studio/ui/waterfall-orb'
 import { dragApp, presetButton } from '@waterfallsim/studio/ui/app-links'
 import type { AppShortcuts } from '@waterfallsim/studio/ui/app-shortcuts'
 import type { AppFolders, Folder, Peek } from '@waterfallsim/studio/ui/app-folders'
@@ -16,7 +18,7 @@ import '@waterfallsim/studio/ui/app-folders'
 import '@waterfallsim/studio/ui/app-preview'
 import { warmPreview } from '@waterfallsim/studio/ui/preview-picture'
 import { inSpareMoments } from '@waterfallsim/studio/ui/spare-moments'
-import { launcherFinish } from '@waterfallsim/studio/ui/waterfall-orb'
+import { appsButton, appsButtonStyles, type DesktopApp } from '@waterfallsim/studio/ui/desktop'
 import { appDirectory, appOrders, families, familyOf, findApps, rankApps, savedApps, type AppId, type AppOrder, type Family } from '@waterfallsim/studio/ui/app-directory'
 import { toggleTag } from '@waterfallsim/studio/scene/library-search'
 import { appNotes } from '@waterfallsim/studio/ui/app-notes'
@@ -101,6 +103,7 @@ export class InstrumentMenu extends LitElement {
   static override properties = {
     docked: { type: Boolean },
     open: { attribute: false },
+    extensions: { attribute: false },
     settings: { attribute: false },
     audio: { attribute: false },
     scope: { attribute: false },
@@ -127,9 +130,10 @@ export class InstrumentMenu extends LitElement {
     order: { state: true },
     family: { state: true },
   }
-  static override styles = [...foundation, meterStyles, nameStyles, grips, styles]
+  static override styles = [...foundation, meterStyles, nameStyles, appsButtonStyles, grips, styles]
   declare docked?: boolean
   private readonly motion = new DockBar('Apps', () => this.place())
+  declare extensions?: readonly DesktopApp[]
   declare settings?: Settings
   declare audio?: MenuAudio
   declare scope?: ScopeReader
@@ -282,8 +286,10 @@ export class InstrumentMenu extends LitElement {
     this.order = loadOrder()
     this.family = undefined
   }
+  private readonly celebrate = () => this.renderRoot.querySelector<WaterfallOrb>('waterfall-orb')?.celebrate()
   override connectedCallback() {
     super.connectedCallback()
+    achievementProgress().addEventListener('unlock', this.celebrate)
     this.ratings = appRatings.all()
     this.releaseRatings = appRatings.watch(this.ratingsChanged)
   }
@@ -367,6 +373,7 @@ export class InstrumentMenu extends LitElement {
     window.visualViewport?.[method]('scroll', this.place)
   }
   override disconnectedCallback() {
+    achievementProgress().removeEventListener('unlock', this.celebrate)
     this.warming = undefined
     this.releaseRatings?.()
     this.listen(false)
@@ -622,6 +629,11 @@ export class InstrumentMenu extends LitElement {
     }
     // Native buttons keep their own Space and Enter behavior. Only the
     // combobox should interpret Enter as a request to launch an app.
+    if (e.key === 'Enter' && e.target instanceof HTMLInputElement && !ids.length && this.extraApps[0]) {
+      e.preventDefault()
+      this.launchExtension(this.extraApps[0])
+      return
+    }
     if (!(e.target instanceof HTMLInputElement) || !ids.length) return
     if (e.altKey && e.key.toLowerCase() === 's') {
       e.preventDefault()
@@ -739,7 +751,7 @@ export class InstrumentMenu extends LitElement {
   private controls() {
     const { ids } = this.results
     const id = ids[this.current]
-    const count = this.family ? ids.filter((id) => this.lit(id)).length : ids.length
+    const count = (this.family ? ids.filter((id) => this.lit(id)).length : ids.length) + this.extraApps.length
     return html`
       <div class="find">
       <label data-no-tips>
@@ -817,11 +829,20 @@ export class InstrumentMenu extends LitElement {
       <div class="groups" ?data-flat=${flat} ?data-rated=${this.rated}>
         ${this.folder && this.view === 'grid' ? ids.map(row) : columns.map(column)}
       </div>
-        ${ids.length || this.folder?.pins?.length ? nothing : html`<p role="status">${this.query ? 'No matching apps' : this.rated && !rated ? 'No rated apps yet' : this.starred && !this.stars.size ? 'No favorite apps yet' : 'No matching apps'}</p>`}
+        ${ids.length || this.extraApps.length || this.folder?.pins?.length ? nothing : html`<p role="status">${this.query ? 'No matching apps' : this.rated && !rated ? 'No rated apps yet' : this.starred && !this.stars.size ? 'No favorite apps yet' : 'No matching apps'}</p>`}
       </div>
     `
   }
 
+  private get extraApps() {
+    if (this.family || this.folder || this.starred || this.rated || !this.extensions?.length) return []
+    const text = this.query.trim().toLowerCase()
+    return this.extensions.filter(app => (app.title + ' ' + app.id).toLowerCase().includes(text))
+  }
+  private launchExtension(app: DesktopApp) {
+    this.dismiss()
+    emit(this, 'open-extension', app.id)
+  }
   private directory() {
     const folder = this.detail?.folder
     const preset = this.detail?.preset
@@ -832,6 +853,9 @@ export class InstrumentMenu extends LitElement {
     return html`
       ${cache(this.expanded ? this.controls() : nothing)}
       ${this.expanded ? this.shortcuts() : nothing}
+      ${this.expanded && this.extraApps.length ? html`<div class="extensions" role="group" aria-label="Desktop tools">
+        ${this.extraApps.map(app => html`<button @click=${() => this.launchExtension(app)}>${icon(app.icon, 16)}${app.title}</button>`)}
+      </div>` : nothing}
       <div class="browser" data-view=${this.view} ?data-folders=${this.folders} ?data-folder=${!!this.folder}>
       ${this.expanded && this.folders ? html`<app-folders
         .groups=${guard([this.query, this.family, this.starred, this.starred && this.stars, this.rated, this.rated && this.ratings],
@@ -873,22 +897,7 @@ export class InstrumentMenu extends LitElement {
     `
   }
   protected override render() {
-    const finish = launcherFinish(this.settings?.theme ?? '')
-    return html`<button class="trigger" data-finish=${finish} type="button" aria-haspopup="dialog" aria-expanded=${this.expanded}
-        aria-controls="launcher" aria-label="Apps" title="Apps · Open an app or bring its window forward" popovertarget="launcher"
-        @pointerenter=${this.prepare} @focus=${this.prepare}
-        @click=${(e: MouseEvent) => {
-          e.preventDefault()
-          void this.show(e)
-        }}
-        @keydown=${inputDispatcher.focused((e: KeyboardEvent) => {
-          if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-            e.preventDefault()
-            void this.show()
-          }
-        })}>
-        <waterfall-orb finish=${finish} aria-hidden="true" ?flow=${this.expanded}></waterfall-orb>
-      </button>
+    return html`${appsButton(this.expanded, event => void this.show(event), this.settings?.theme, this.prepare)}
       <div class="glass" id="launcher" popover="auto" role="dialog" aria-label="Apps" tabindex="-1"
           @toggle=${this.toggle} @keydown=${inputDispatcher.focused(this.key)}>
         ${this.directory()}

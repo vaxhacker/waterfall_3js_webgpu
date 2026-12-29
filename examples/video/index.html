@@ -13,7 +13,7 @@
         #42a978 42.9% 57.1%, #b95baf 57.1% 71.4%, #ed665f 71.4% 85.7%, #313d9c 85.7%);
     }
     body { margin: auto; padding: clamp(1rem, 3vw, 2.75rem); max-width: 83rem }
-    header, h1, .readout, nav, .presets { display: flex; align-items: center; gap: .55rem }
+    header, h1, .readout, .presets { display: flex; align-items: center; gap: .55rem }
     header, .readout { justify-content: space-between }
     header { border-bottom: 1px solid var(--line); padding-bottom: 1.1rem; margin-bottom: 1.35rem }
     h1 { margin: 0; font-size: clamp(1.55rem, 4vw, 2.25rem); line-height: 1.15; letter-spacing: -.055em }
@@ -23,7 +23,7 @@
     }
     .readout { color: var(--muted) }
     main { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(22rem, 1fr); gap: clamp(1.25rem, 3vw, 2.5rem); align-items: start }
-    .monitor { position: sticky; top: 1rem; z-index: 1; background: #101216 }
+    .monitor { position: sticky; top: 1rem; z-index: 1; background: #101216; min-width: 0 }
     .readout { margin-bottom: .6rem }
     #source::before {
       display: inline-block; content: ''; width: .65em; height: .65em; margin-right: .65em;
@@ -50,10 +50,12 @@
     button:enabled:hover { border-color: var(--mint) }
     button[aria-pressed="true"] { color: var(--mint); border-color: var(--mint); background: #1c3932 }
     #start:enabled { color: #101216; background: var(--mint); border-color: transparent }
-    #camera { flex: 1 }
     #stop:enabled { color: #ffb5a6 }
     :focus-visible { outline: 3px solid white; outline-offset: 2px }
-    nav { margin-top: 1rem }
+    nav { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); margin-top: 1rem; gap: .55rem }
+    nav button { grid-column: span 2 }
+    #freeze, #save { grid-column: span 3 }
+    #save:enabled { color: var(--mint) }
     p { color: var(--muted); font-size: .92rem; margin: .75rem 0 0; overflow-wrap: anywhere }
     .presets { gap: .4rem; margin: 0 0 1.15rem; padding: 0; min-width: 0; border: none }
     .presets button { flex: 1; padding: .35rem }
@@ -65,18 +67,30 @@
     label:hover { color: var(--mint) }
     input { width: 100%; min-width: 0; margin: 0; accent-color: var(--mint); height: 2.55rem }
     output { text-align: right; font: .85rem ui-monospace, monospace; color: #d4dbe7; white-space: nowrap }
-    @media (max-width: 49rem) {
-      main { grid-template-columns: minmax(0, 1fr) }
-      .monitor { position: static }
+    @media (max-width: 57rem), (max-height: 35rem) {
+      body { padding: .8rem }
+      main { grid-template-columns: minmax(0, 1.2fr) minmax(18rem, 1fr); gap: 1rem }
       .screen { border-radius: .35rem }
       nav { margin-top: .65rem; gap: .4rem }
-      button { padding: .45rem .55rem; font-size: .86rem }
+      button { padding: .4rem .3rem; font-size: .86rem }
       header { padding-bottom: .85rem; margin-bottom: 1rem }
       label { grid-template-columns: 6.9rem minmax(0, 1fr) 3.65rem; font-size: .86rem }
+      p { font-size: .85rem; margin-top: .5rem }
     }
-    @media (max-width: 49rem) and (min-height: 40rem) and (orientation: portrait) {
+    @media (max-width: 40rem) {
+      main { grid-template-columns: minmax(0, 1fr) }
+      .monitor { position: static }
+      header { flex-wrap: wrap }
+      h1 { font-size: 1.35rem }
+    }
+    @media (max-width: 40rem) and (min-height: 40rem) and (orientation: portrait) {
       .monitor { position: sticky; top: 0; padding: .6rem 0; border-bottom: 1px solid var(--line) }
-      :root { scroll-padding-top: calc(56vw + 11rem) }
+      canvas { max-height: 30vh; object-fit: contain }
+      :root { scroll-padding-top: calc(min(56vw, 30vh) + 14rem) }
+    }
+    @media (max-height: 35rem) {
+      .monitor { position: static }
+      canvas { max-height: 43vh; object-fit: contain }
     }
   </style>
 </head>
@@ -92,10 +106,12 @@
         <canvas width="960" height="540" aria-label="Processed video"></canvas>
         <div class="standby" aria-hidden="true"><span>Test pattern</span></div>
       </div>
-      <nav aria-label="Video source">
+      <nav aria-label="Video source and capture">
         <button type="button" id="start">Test pattern</button>
         <button type="button" id="camera" disabled>Use camera</button>
         <button type="button" id="stop" disabled>Stop</button>
+        <button type="button" id="freeze" disabled title="Hold the input for editing and turn off the camera">Freeze frame</button>
+        <button type="button" id="save" disabled title="Download the processed picture at full resolution">Save PNG</button>
       </nav>
       <p role="status">Start the test pattern to see your edits. Your camera stays off until you choose it.</p>
     </div>

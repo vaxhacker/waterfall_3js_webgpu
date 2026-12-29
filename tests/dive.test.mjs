@@ -34,7 +34,7 @@ test('Waterline is opt-in. The camera and underwater dials support direct and ma
   assert.equal(Object.hasOwn(legacy.camera,'dive'),false)
   for (const key of keys) {
     delete legacy.settings[key]
-    assert.equal(m.instrumentFor(key), underwater.has(key) ? 'underwater' : 'grip', key)
+    assert.equal(m.instrumentFor(key), underwater.has(key) ? 'underwater' : ['diveMuffle', 'diveCutoff'].includes(key) ? 'sensor' : 'grip', key)
     if (typeof dive[key] !== 'number') continue
     assert.ok(m.assignable(key) && m.availableTarget(key),key)
   }
@@ -234,7 +234,7 @@ test('Manual descent crosses the actual waterline without enabling the shot or i
       assert.ok(rig.dive.depth >= .8, name)
       near(rig.dive.surface, sim.poolLevel(s, eye.x, eye.z))
       assert.equal(rig.dive.immersion, 1)
-      assert.equal(m.diveAudio(s, rig.dive), undefined)
+      assert.equal(m.diveAudio(s), undefined)
       assert.deepEqual(s, original)
       near(step().distanceTo(eye), 0)
       near(step(undefined, rig.fork()).distanceTo(eye), 0)

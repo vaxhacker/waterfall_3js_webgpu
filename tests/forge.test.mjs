@@ -254,7 +254,6 @@ test('the phase clock survives modulation, reversal and a stationary wheel', () 
   drive.advance(still, 25.6 + dt, dt)
   near(held, drive.phase)
   near(drive.age, Math.min(10, age + dt))
-  assert.equal(drive.sound(still, 25.6 + 2 * dt), undefined)
   drive.advance({ ...s, tideDrive: -s.tideDrive }, 25.6 + 2 * dt, dt)
   near(drive.phase, previous.phase)
   drive.advance(defaults, 25.6 + 3 * dt, dt)
@@ -314,32 +313,35 @@ test('scene files and links preserve the impact age and the actual wheel angle',
   assert.ok(forgeUniforms(s, sim.forge, sim.time).every(Number.isFinite))
 })
 
-test('the Bells strip receives one anvil transient per contact, with scale and stereo width', () => {
-  const drive = new ForgeDrive()
+test('Belfry needs a mapped edge, independent of the forge, scale and camera', () => {
   const tones = []
-  const ring = forgeBell((...tone) => tones.push(tone))
-  const hit = drive.sound(s, 0.04)
-  near(hit.at, 0)
-  assert.ok(hit.pan > 0)
-  assert.equal(drive.sound({ ...s, tideWheel: 0 }, 0.04), undefined)
-  assert.equal(drive.sound({ ...s, oreForge: 0 }, 0.04), undefined)
-  assert.equal(drive.sound(s, 0.4), undefined)
-  ring(hit, 40, 100, s.audioRoot)
-  ring(drive.sound(s, 0.07), 40, 100, s.audioRoot)
+  const trigger = { age: 0, count: 1 }
+  const ring = forgeBell((...tone) => tones.push(tone), id => id === 49 ? trigger : undefined)
+  const scene = { ...s, routes: {}, chainLanes: {}, audioLevel: 50, audioHammer: 40, audioBellWidth: 100, sceneDepth: 100 }
+  ring(scene, true)
+  ring({ ...scene, audioHammerStrike: 100 }, false)
+  const patch = { ...scene, oreForge: 0, routes: { audioHammerStrike: 16 }, chainLanes: { audioHammerStrike: 49 } }
+  ring(patch, false)
+  assert.equal(tones.length, 0)
+  trigger.count++
+  ring(patch, false)
+  ring(patch, false)
   assert.equal(tones.length, 4)
   near(tones[1][1], 4 * s.audioRoot)
-  for (const [from, to, decay, level, pan] of tones) {
-    assert.ok(from > 0 && to > 0 && decay > 0 && level > 0 && level < 1)
-    near(pan, hit.pan)
-  }
-  const period = 60 / (s.tideDrive * helve.cams)
-  ring(drive.sound(s, period + 0.04), 0, 100, s.audioRoot)
+  near(tones[1][4], 1)
+  trigger.count++
+  ring({ ...patch, audioMixBellsMute: 1 }, false)
+  ring(patch, false)
   assert.equal(tones.length, 4)
-  ring(drive.sound({ ...s, tideWheel: 0.7 }, period * 2 + 0.04), 80, 0, s.audioRoot)
+  trigger.count++
+  ring({ ...patch, tideWheel: 0.7, frameX: 8, audioHammer: 80 }, false)
   assert.equal(tones.length, 8)
-  assert.ok(tones[5][1] > tones[1][1])
+  near(tones[5][1], tones[1][1])
   near(tones[5][3], 2 * tones[1][3])
-  near(tones[5][4], 0)
+  near(tones[5][4], -1)
+  trigger.count++
+  ring(scene, false)
+  assert.equal(tones.length, 8)
   assert.ok(mixerBuses.find(({ id }) => id === 'Bells').sources.includes('audioHammer'))
   assert.equal(busAudible({ ...s, audioMixBellsMute: 1 }, 'Bells'), false)
 })

@@ -3,7 +3,7 @@ import { isPictureLane, isTrigger } from '@waterfallsim/studio/scene/scene-detec
 import type { EdgeReader } from '@waterfallsim/studio/scene/scene-sensors'
 import type { Settings } from '@waterfallsim/studio/scene/settings'
 import type { SoundScene } from '@waterfallsim/studio/scene/soundscape'
-import { strikeHigh, strikeLow } from '@waterfallsim/studio/scene/strike-design'
+import { strikeHigh, strikeLow, type strikes } from '@waterfallsim/studio/scene/strike-design'
 import type { InstrumentVoice, VoiceId } from '@waterfallsim/studio/scene/voice'
 
 // A held level is never a timer. A long Input release can keep the bed
@@ -44,7 +44,7 @@ function risingEdge() {
 
 type Frame = SoundScene & Partial<Pick<Settings, 'routeRanges'>>
 
-type StrikeKey = `audio${'Didgeridoo' | 'Steel' | 'Sankyoku' | 'PanFord'}Strike`
+export type StrikeKey = Extract<keyof typeof strikes.controls, `${string}Strike`>
 
 /** Reads one strike setting. It answers with the strength of a fresh hit. */
 export function strikeReader(key: StrikeKey, edge?: EdgeReader) {
@@ -59,16 +59,16 @@ export function strikeReader(key: StrikeKey, edge?: EdgeReader) {
     if (!Number.isFinite(signal)) return
     const routes = s.routes?.[key] ?? 0
     const input = routes & 16 ? s.chainLanes?.[key] ?? 0 : 0
+    if (isPictureLane(input)) {
+      lane = input
+      return
+    }
     // A direct Sens0R trigger has a real event counter. Its unit peak
     // can precede the sampled envelope by a frame, or share a long tail.
     // For sums, inversions and custom ranges use the normal routed signal.
     const amount = s.routeAmounts?.[key]?.[16] ?? 1
     const trigger = routes === 16 && input && isTrigger(input) && amount > 0 && !s.routeRanges?.[key]?.[16]
       ? edge?.(input) : undefined
-    if (isPictureLane(input)) {
-      lane = input
-      return
-    }
     const reset = restart || routes !== mask || input !== lane || trigger !== sensor
     mask = routes
     lane = input

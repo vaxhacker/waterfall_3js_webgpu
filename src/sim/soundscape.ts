@@ -1,25 +1,14 @@
+import { strikeReader } from '@waterfallsim/studio/scene/strike-input'
+import type { EdgeReader } from '@waterfallsim/studio/scene/scene-sensors'
 import { chordOf, chordPitch, type Mood, moodOf, writtenRoot } from '@waterfallsim/studio/scene/mood-design'
 import { noteOutputs, playableAt } from '@waterfallsim/studio/scene/note-output'
 import type { AudioDesign } from '@waterfallsim/studio/scene/audio-design'
 import type { audioNodes } from '@waterfallsim/sdk/audio/nodes'
 import type { InsertState } from '@waterfallsim/studio/scene/insert-design'
-import type { SlideWorld } from '@waterfallsim/studio/scene/rock-slide'
 import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 export type SoundScene = AudioDesign & Partial<InsertState> &
-  Partial<Pick<Settings, 'birds' | 'spacing' | 'flight' | 'flockWidth' | 'macawSize'
-    | 'boilAway' | 'freeze' | 'fallDirection' | keyof SlideWorld | 'routes' | 'routeAmounts' | 'chainLanes' | 'sceneDepth' | 'effectChains' | 'audioTekherLoop' | 'scriptureWords'>>
-
-// Mirror the lateral flight and depth lanes in macaw.wgsl's birdVS.
-export function macawPosition(s: SoundScene, id: number, time: number) {
-  const spacing = s.spacing ?? 1
-  const span = 24 + (s.birds ?? 0) * spacing
-  const fract = (x: number) => x - Math.floor(x)
-  const x = fract((time * 4 * (s.flight ?? 1) + 9.2 - id * 1.27 * spacing) / span) * span - 11
-  const lane = fract(0.618034 * id + 0.18) - 0.5
-  const z = 3.74 + lane * 3.34 * Math.min(2.3, s.flockWidth ?? 1) + 0.94 * Math.sin(0.31 * x + 1.57 * id)
-  return { x, pan: Math.tanh(x / 4.8), level: 0.54 + z * 0.063 }
-}
+  Partial<Pick<Settings, 'diveMuffle' | 'diveCutoff' | 'routes' | 'routeAmounts' | 'chainLanes' | 'sceneDepth' | 'effectChains' | 'audioTekherLoop' | 'scriptureWords'>>
 
 // The two strongest vocal resonances move in opposite directions as the
 // mouth closes again. Interpolate in octaves, keeping the middle vowel open.
@@ -89,6 +78,7 @@ export function createSoundscape(
   nodes: ReturnType<typeof audioNodes>,
   inputs: { Birds: AudioNode; Choir: AudioNode; Drums: AudioNode },
   wind: AudioNode,
+  edge?: EdgeReader,
 ) {
   const { ctx, set, filter, gain, oscillator, pan } = nodes
   const choir = gain(0)
@@ -100,16 +90,14 @@ export function createSoundscape(
   birds.connect(inputs.Birds)
   percussion.connect(inputs.Drums)
 
-  // A raspy double syllable with a moving formant. A flock gets one
-  // foreground voice at a time, even if many birds cross on the same frame.
+  // A mapped strike can play one double syllable at a time.
   const perch = pan(0)
   perch.connect(flock)
   let nextMacaw = 0
-  let caller = 0
-  let lastFlight: number | undefined
-  function macaw(size: number) {
+  const trigger = strikeReader('audioMacawStrike', edge)
+  function macaw() {
     const t = ctx.currentTime + 0.008
-    const pitch = (625 + Math.random() * 125) / Math.sqrt(size)
+    const pitch = 625 + Math.random() * 125
     for (const answer of [false, true]) {
       const start = t + (answer ? 0.32 : 0)
       const length = answer ? 0.16 : 0.27
@@ -136,30 +124,15 @@ export function createSoundscape(
     }
     nextMacaw = t + 1.8 + Math.random() * 1.6
   }
-  function flyby(s: SoundScene, time: number) {
-    const count = Math.round(s.birds ?? 0)
-    if (!count || s.flight === 0 || !s.audioMacaw || !s.audioMacawChance) {
-      set(flock.gain, 0)
-      lastFlight = undefined
-      return
-    }
-    if (ctx.currentTime >= nextMacaw) {
-      for (let id = 0; id < count; id++) {
-        const { x } = macawPosition(s, id, time)
-        if (x < -5 || x > 5) continue
-        if (lastFlight !== undefined && lastFlight <= time && macawPosition(s, id, lastFlight).x >= -5)
-          continue
-        if (Math.random() * 100 < s.audioMacawChance) {
-          caller = id
-          macaw(s.macawSize ?? 1)
-          break
-        }
-      }
-    }
-    lastFlight = time
-    const position = macawPosition(s, caller, time)
-    set(perch.pan, position.pan)
-    set(flock.gain, caller < count ? s.audioMacaw * 0.0027 * position.level : 0)
+  function flyby(s: SoundScene, restart: boolean) {
+    // An eligible trigger gets one draw. Repeating the draw for n frames would
+    // raise the chance from p to 1 − (1 − p)ⁿ, or 93.75% for four tries at 50%.
+    const signal = trigger(s, restart)
+    set(flock.gain, s.audioMacaw * 0.0021)
+    if (signal === undefined || !s.routes?.audioMacawStrike || !s.audioMacaw || !s.audioLevel ||
+        ctx.currentTime < nextMacaw || Math.random() * 100 >= s.audioMacawChance) return
+    set(perch.pan, Math.random() * 1.4 - .7)
+    macaw()
   }
 
   // A common excitation feeds three formants. Some breath passes through
@@ -268,8 +241,8 @@ export function createSoundscape(
   let vowel = -1
   let mood: Mood | undefined
   let chord = 0
-  function update(s: SoundScene, sceneTime = 0) {
-    flyby(s, sceneTime)
+  function update(s: SoundScene, restart = false) {
+    flyby(s, restart)
     set(choir.gain, s.audioChoir * 0.0041, 0.12)
     set(birds.gain, s.audioCalls * 0.0015)
     set(percussion.gain, s.audioPulse * 0.0037)

@@ -5,6 +5,9 @@ const find = requiredElements(document)
 const status = find('#status')
 const connect = find('#connect')
 const zone = find<HTMLInputElement>('#zone')
+const drift = find<HTMLButtonElement>('#drift')
+const apply = find<HTMLButtonElement>('#apply')
+const hint = find('#hint')
 const unfiltered = new GamepadSampler()
 const sampler = new GamepadSampler()
 const keys = new Set<string>()
@@ -13,6 +16,8 @@ let frame = 0
 let step = 0
 let pointer: number | undefined
 let virtual: PadSnapshot | undefined
+let device = ''
+let measurement: { start: number; peak: number } | undefined
 
 function display(id: string) {
   const panel = find(id)
@@ -34,6 +39,7 @@ function display(id: string) {
     }
     light.classList.toggle('on', amount('b0') >= 0.5)
     if (names !== labels.textContent) labels.textContent = names
+    return Math.hypot(x, y)
   }
 }
 
@@ -48,7 +54,8 @@ function calibrate() {
   threshold.setAttribute('r', String(zone.valueAsNumber / 2))
   find('#percent').textContent = amount
   zone.setAttribute('aria-valuetext', amount)
-  if (virtual) show([virtual], 'Virtual stick · Release to return to center.')
+  showVirtual()
+  if (!apply.hidden) apply.disabled = apply.value === zone.value
 }
 zone.oninput = calibrate
 calibrate()
@@ -58,16 +65,78 @@ function show(pads: readonly (PadSnapshot | null)[], message = '') {
   // suppresses drift and waits for held controls to return to neutral.
   unfiltered.sample(pads)
   const reading = sampler.sample(pads, { deadZone: zone.valueAsNumber / 100 })
-  physical(unfiltered.physical)
+  const radius = physical(unfiltered.physical)
   active(reading.levels)
+  if (live) {
+    // The SDK combines matching channels across controllers. Never treat
+    // two pads or an unknown raw axis layout as one resting stick.
+    const first = pads.find(pad => pad?.connected)
+    const id = reading.names.length === 1 && first?.mapping === 'standard' && first.axes.length >= 2
+      ? first.index + ':' + first.id : ''
+    if (device !== id) resetDrift(id)
+    measure(radius)
+  }
   const name = message || reading.names.join(' · ') || 'Press a button on your gamepad to connect.'
   if (name !== status.textContent) status.textContent = name
 }
 
+function resetDrift(id = '') {
+  device = id
+  measurement = undefined
+  apply.hidden = true
+  drift.disabled = live && !device
+  drift.textContent = live ? 'Measure drift' : 'Try 12% drift'
+  hint.textContent = !live ? 'The dashed circle marks the area the app ignores.'
+    : device ? 'Release the left stick before measuring.' : 'Connect one standard gamepad to measure drift.'
+}
+resetDrift()
+
+function measure(radius: number) {
+  if (!measurement) return
+  measurement.peak = Math.max(measurement.peak, radius)
+  if (performance.now() - measurement.start < 2000) return
+  const peak = measurement.peak * 100
+  resetDrift(device)
+  if (peak > Number(zone.max)) {
+    hint.textContent = 'Stick moved beyond the range. Release it and try again.'
+    return
+  }
+  hint.textContent = 'Peak drift ' + peak.toFixed(1) + '% over 2 seconds.'
+  apply.value = String(Math.ceil(peak))
+  apply.textContent = 'Use ' + apply.value + '%'
+  apply.disabled = apply.value === zone.value
+  apply.hidden = false
+}
+
+drift.onclick = () => {
+  if (live) {
+    resetDrift(device)
+    measurement = { start: performance.now(), peak: 0 }
+    drift.disabled = true
+    hint.textContent = 'Measuring for 2 seconds. Leave the stick at rest.'
+  } else {
+    const running = !!virtual && pointer === undefined
+    stop()
+    if (running) return show([], 'Drift test stopped.')
+    sampler.sample([pad(0, 0, false)])
+    virtual = pad(.12, 0, false)
+    drift.textContent = 'Stop test'
+    hint.textContent = 'Move the slider below 12% to let the drift through.'
+    showVirtual()
+  }
+}
+apply.onclick = () => {
+  zone.value = apply.value
+  calibrate()
+  zone.focus()
+}
+
 function stop() {
   live = false
+  if (pointer !== undefined && stick.hasPointerCapture(pointer)) stick.releasePointerCapture(pointer)
   pointer = undefined
   virtual = undefined
+  resetDrift()
   cancelAnimationFrame(frame)
   sampler.reset()
   unfiltered.reset()
@@ -94,6 +163,7 @@ connect.onclick = () => {
   } else {
     stop()
     live = true
+    resetDrift()
     connect.setAttribute('aria-pressed', 'true')
     connect.textContent = 'Stop gamepad'
     poll()
@@ -106,6 +176,12 @@ function pad(x: number, y: number, pressed: boolean): PadSnapshot {
 }
 
 // Mouse and touch follow the same connection path as the keyboard and demo.
+function showVirtual() {
+  if (virtual) show([virtual], pointer === undefined
+    ? 'Simulated drift · The stick rests 12% to the right.'
+    : 'Virtual stick · Release to return to center.')
+}
+
 function drag(event: PointerEvent) {
   if (pointer !== event.pointerId) return
   const matrix = stick.getScreenCTM()
@@ -113,7 +189,7 @@ function drag(event: PointerEvent) {
   const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse())
   const scale = Math.max(50, Math.hypot(point.x, point.y))
   virtual = pad(point.x / scale, point.y / scale, false)
-  show([virtual], 'Virtual stick · Release to return to center.')
+  showVirtual()
 }
 stick.onpointerdown = event => {
   if (event.button !== 0 || pointer !== undefined) return
@@ -165,10 +241,14 @@ function keyboard(event: KeyboardEvent) {
 }
 window.addEventListener('keydown', focusedKey(keyboard))
 window.addEventListener('keyup', focusedKey(keyboard))
-window.addEventListener('blur', () => {
+function pause() {
   stop()
   show([], 'Input paused. Choose a source to resume.')
+}
+window.addEventListener('blur', pause)
+window.addEventListener('pagehide', pause)
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) pause()
 })
-window.addEventListener('pagehide', stop)
 physical(unfiltered.physical)
 active(sampler.levels)

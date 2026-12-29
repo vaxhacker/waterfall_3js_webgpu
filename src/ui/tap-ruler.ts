@@ -13,7 +13,7 @@ import { emit } from '@waterfallsim/studio/ui/events'
 import { GestureAxis } from '@waterfallsim/studio/ui/gesture-axis'
 import { ScenePart } from '@waterfallsim/studio/ui/scene-part'
 import { VisibleMeter } from '@waterfallsim/studio/ui/visible-meter'
-import { pingLine, showPing, tapWarning } from '@waterfallsim/studio/ui/tap-meter'
+import { tapWarning } from '@waterfallsim/studio/ui/tap-meter'
 import focus from './styles/focus.css'
 import styles from './styles/tap-ruler.css'
 
@@ -71,7 +71,6 @@ export class TapRuler extends ScenePart {
   private firstStrike: number | undefined
   private drag: Drag | undefined
   private bars: HTMLElement[] = []
-  private line: Element | null = null
   private warning: HTMLElement | null = null
 
   constructor() {
@@ -101,7 +100,6 @@ export class TapRuler extends ScenePart {
   }
   protected override updated(changes: PropertyValues<this>) {
     if (!this.bars.length) {
-      this.line = this.renderRoot.querySelector('.ping-line')
       this.bars = Array.from(this.renderRoot.querySelectorAll<HTMLElement>('.peak'))
       this.warning = this.renderRoot.querySelector('.warning')
     }
@@ -116,8 +114,6 @@ export class TapRuler extends ScenePart {
       const scale = `scaleY(${Number(clamp(1 + level / 60, 0, 1).toFixed(3))})`
       if (bar && bar.style.transform !== scale) bar.style.transform = scale
     }
-    const age = reading?.pingAge
-    showPing(this.line, age === undefined ? -1 : (age / gridSeconds(this.live) - 0.5) * 32, 512)
     const message = tapWarning(reading)
     if (this.warning && this.warning.textContent !== message) this.warning.textContent = message
   }
@@ -314,7 +310,6 @@ export class TapRuler extends ScenePart {
         <path class="tick" d="M0 17H512 M112 0V34 M240 0V34 M368 0V34 M496 0V34"/>
         ${stems.filter((_, i) => i !== this.selected - 1)}
         ${stems[this.selected - 1]}
-        ${pingLine}
       </svg>
     </div>`
   }

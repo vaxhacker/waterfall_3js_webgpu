@@ -59,6 +59,9 @@ test('hosts, implementations and examples cannot bypass public names', () => {
     ['src/sim/new.ts', "import '@waterfallsim/sdk/controls'"],
     ['examples/extra/helper.ts', "export * from '../../src/sim/settings'"],
     ['examples/extra/main.ts', "import '../notes/main'"],
+    ['examples/mixer/desktop.ts', "import '../../src/ui/studio-window'"],
+    ['examples/waterfallsim/tools.ts', "import type { CascadeLab } from '../../src/main'"],
+    ['examples/video/main.ts', "import '@waterfallsim/studio/src/gpu/video-effects'"],
     [editor, 'const load = () => import(path)'],
     [editor, "const load = () => import('./' + name)"],
     [editor, "const mod = require('./private')"],
@@ -83,6 +86,8 @@ test('public calls, static resources and example-owned code pass', () => {
     ...parse("import '@waterfallsim/sdk/audio/nodes'", 'src/sim/eq-graph.ts'),
     ...parse("import './transport.js'", 'examples/mixer/main.ts'),
     ...parse("import '@waterfallsim/sdk/audio/eq'", 'examples/mixer/transport.ts'),
+    ...parse("import { Desktop } from '@waterfallsim/studio/ui/desktop'", 'examples/mixer/desktop.ts'),
+    ...parse("import type { DesktopHost } from '@waterfallsim/studio/ui/desktop'", 'examples/waterfallsim/tools.ts'),
   ])
   assert.deepEqual(result, [])
 })
