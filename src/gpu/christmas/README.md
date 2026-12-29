@@ -1,6 +1,6 @@
 # The ornament shift
 
-*Every bulb passed inspection. The tree would like a second opinion on the extension cord.*
+_Every bulb passed inspection. The tree would like a second opinion on the extension cord._
 
 [![A curtain of ice-blue water hangs between snow-covered rocks](../../../docs/postcards/first-snow.webp)](https://thewaterfall.co/#p=1ckwrso)
 
@@ -12,8 +12,8 @@ Trace a decoration from the CPU placement code to its shader. Compare the silhou
 
 ## Check the branches against two skies
 
-| **Clear valley** | **First flakes** |
-| --- | --- |
+| **Clear valley**                                                                                                           | **First flakes**                                                                                                         |
+| -------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
 | [![A river winds through a sunlit valley](../../../docs/studio/valley-clear.webp)](../../../docs/studio/valley-clear.webp) | [![Snow falls over the same green valley](../../../docs/studio/valley-snow.webp)](../../../docs/studio/valley-snow.webp) |
 
 ---

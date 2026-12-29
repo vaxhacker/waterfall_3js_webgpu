@@ -1,6 +1,6 @@
 # Little windows on a big river
 
-*The miniature waterfall keeps asking for a miniature break room.*
+_The miniature waterfall keeps asking for a miniature break room._
 
 [![A green iris formed by waterfalls reflected around a single center](../../../docs/postcards/glass-harmonica.webp)](https://thewaterfall.co/#p=rrzey9)
 
@@ -12,8 +12,8 @@ Start with the display and sampling helpers, then pick a subject. Compare the sa
 
 ## Two live subjects
 
-| **Hydrodynamics** | **Waterfall Designer** |
-| --- | --- |
+| **Hydrodynamics**                                                                                                                                            | **Waterfall Designer**                                                                                                                             |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |
 | [![Topographic view of the current in the Hydrodynamics window](../../../docs/studio/hydrodynamics-chart.png)](../../../docs/studio/hydrodynamics-chart.png) | [![The moving grid and handles of Waterfall Designer](../../../docs/studio/waterfall-designer.webp)](../../../docs/studio/waterfall-designer.webp) |
 
 ---
