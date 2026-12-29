@@ -75,9 +75,10 @@ test('the Limiter rack meter preserves float peaks above the playback guard on b
         ...defaults, audioLevel: 0, audioLimiterBypass: 1, audioImageBypass: 1, effectChains: { Master: [] },
       }, 0)
       await mixer.ready
-      // Inject known stereo samples at the limiter input. Keep the listener
-      // muted and render a separate copy of the playback guard for comparison.
+      // Inject known stereo samples at the limiter input. Disconnect the
+      // listener path so only the guard's direct output reaches this render.
       mixer.fade.monitor.gain.value = 0
+      mixer.output.disconnect(ctx.destination)
       const signal = ctx.createBuffer(2, ctx.length, rate)
       for (const [ear, level] of [.75, -1.25].entries()) {
         const samples = signal.getChannelData(ear)
