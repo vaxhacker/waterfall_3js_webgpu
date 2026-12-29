@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { once } from 'node:events'
 import { pathToFileURL } from 'node:url'
-import { startupOutcome, startupRequests } from './startup-requests.mjs'
+import { observeStartupFrames, startupOutcome, startupRequests } from './startup-requests.mjs'
 import { gzipSync } from 'node:zlib'
 import { launchChrome } from './launch-chrome.mjs'
 
@@ -104,23 +104,6 @@ function measure() {
       )
     }
   }
-  let next = false
-  const obtain = GPUCanvasContext.prototype.getCurrentTexture
-  GPUCanvasContext.prototype.getCurrentTexture = function () {
-    next = true
-    return obtain.call(this)
-  }
-  const submit = GPUQueue.prototype.submit
-  GPUQueue.prototype.submit = function (...args) {
-    submit.apply(this, args)
-    if (!next || profile.frames.length >= 4) return
-    next = false
-    const frame = { submit: now(), clock: document.querySelector('cascade-lab').lab.sim.time }
-    profile.frames.push(frame)
-    this.onSubmittedWorkDone().then(() => {
-      frame.done = now()
-    })
-  }
   document.addEventListener('DOMContentLoaded', () => {
     const cover = document.querySelector('launch-status')
     const observer = new MutationObserver(() => {
@@ -177,6 +160,7 @@ export async function transferTest(root = 'dist', mbps = 24) {
     const networkIssues = startupRequests(page, url)
     page.on('pageerror', (e) => errors.push(e.message))
     await page.addInitScript(measure)
+    await page.addInitScript(observeStartupFrames)
     if (mbps) await throttle(page, mbps)
     console.log('Chrome', browser.version(), card ? 'Vulkan 1280×720' : 'SwiftShader 384×216', mbps || 'local', 'Mbit/s')
     for (const visit of ['cold', 'repeat']) {
@@ -253,6 +237,7 @@ export async function transferTest(root = 'dist', mbps = 24) {
     const retryIssues = startupRequests(retry, url)
     retry.on('pageerror', (e) => errors.push(e.message))
     await retry.addInitScript(measure)
+    await retry.addInitScript(observeStartupFrames)
     await throttle(retry, 6)
     requests.length = 0
     interrupt = true

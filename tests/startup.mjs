@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { launchChrome } from './launch-chrome.mjs'
 import { context } from 'esbuild'
+import { observeStartupFrames } from './startup-requests.mjs'
 
 export async function startupTest() {
   const server = await context({ stdin: { contents: '' }, write: false, logLevel: 'silent' })
@@ -42,25 +43,8 @@ export async function startupTest() {
         profile.uploads++
         return write.apply(this, args)
       }
-      const canvas = GPUCanvasContext.prototype
-      const acquire = canvas.getCurrentTexture
-      let presenting = false
-      canvas.getCurrentTexture = function () {
-        presenting = true
-        return acquire.call(this)
-      }
-      const submit = queue.submit
-      queue.submit = function (...args) {
-        const now = Math.round(performance.now())
-        submit.apply(this, args)
-        if (presenting && profile.frames.length < 5) {
-          presenting = false
-          const frame = { submit: now, clock: document.querySelector('cascade-lab').lab.sim.time }
-          profile.frames.push(frame)
-          this.onSubmittedWorkDone().then(() => (frame.done = Math.round(performance.now())))
-        }
-      }
     })
+    await page.addInitScript(observeStartupFrames, { limit: 5 })
     await page.goto(`http://127.0.0.1:${port}/`, { waitUntil: 'domcontentloaded', timeout: 90000 })
     const firstOnly = process.argv.includes('--first-frame')
     await page.waitForFunction(
