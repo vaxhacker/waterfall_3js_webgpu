@@ -100,6 +100,12 @@ async function notes(page, mobile) {
   await page.locator('#undo').click()
   await editor.fill('A new draft')
   assert.ok(await page.locator('#redo').isDisabled())
+  await page.locator('#undo').click()
+  assert.equal(await editor.inputValue(), text)
+  await page.locator('#undo').click()
+  assert.match(await editor.inputValue(), /herons/)
+  await timeline.fill('1')
+  assert.equal(await page.locator('#excerpt').innerText(), 'A new draft')
   await input.setInputFiles(path)
   await status.getByText('Opened notebook').waitFor()
   assert.equal(await editor.inputValue(), text)
@@ -278,7 +284,7 @@ async function input(page, mobile) {
   page.on('pageerror', e => errors.push(e.message))
   // No hardware access. A denied request is one of the supported host paths.
   await page.addInitScript(() => {
-    Object.defineProperty(navigator, 'getGamepads', { value() { throw Error('Unavailable') } })
+    Object.defineProperty(navigator, 'getGamepads', { writable: true, value() { throw Error('Unavailable') } })
   })
   await page.goto(pathToFileURL(resolve('.cache/sdk/input.html')).href)
   const physical = page.locator('#physical')
@@ -326,6 +332,21 @@ async function input(page, mobile) {
   await page.locator('#connect').click()
   assert.match(await page.locator('#status').innerText(), /unavailable/)
   assert.equal(await page.locator('#connect').getAttribute('aria-pressed'), 'false')
+  await page.locator('#drift').click()
+  await page.locator('#zone').fill('11')
+  assert.match(await reading(active), /Left stick/)
+  await page.locator('#zone').fill('12')
+  assert.equal(await reading(active), 'Idle')
+  if (!mobile) {
+    await page.evaluate(() => {
+      navigator.getGamepads = () => [{ id: 'Virtual', connected: true, index: 0, mapping: 'standard', axes: [.125, 0], buttons: [] }]
+    })
+    await page.locator('#connect').click()
+    await page.locator('#drift').click()
+    await page.locator('#apply').click()
+    assert.equal(await page.locator('#zone').inputValue(), '13')
+    assert.equal(await reading(active), 'Idle')
+  }
   assert.deepEqual(errors, [])
 }
 
@@ -360,6 +381,71 @@ export async function checkBrowser(installedSource, work) {
   }
 }
 
+async function duet(page, mobile) {
+  const button = name => page.getByRole('button', { name, exact: true })
+  const level = page.getByLabel('Track 1 Level', { exact: true })
+  await button('Apps').press('ArrowDown')
+  const launcher = page.getByRole('dialog', { name: 'Apps' })
+  assert.equal(await launcher.getByRole('button').count(), 3)
+  await launcher.getByText('Equalizer').click()
+  const trim = page.getByLabel('Track 1 Trim', { exact: true })
+  await trim.fill('-4')
+  await button('Track 2').click()
+  await page.getByLabel('Track 2 Trim', { exact: true }).fill('-7')
+  await button('Track 1').click()
+  assert.equal(await trim.inputValue(), '-4')
+  await button('Fold Equalizer').click()
+  assert.ok(await trim.isHidden())
+  await button('Equalizer').click()
+  assert.equal(await trim.inputValue(), '-4')
+  await button('Close Equalizer').click()
+  await level.fill('63')
+  await button('History').click()
+  const changes = page.locator('[slot=history] [data-track="0"]')
+  await changes.getByText('Initial settings').click()
+  assert.equal(await level.inputValue(), '40')
+  await changes.getByText(/Level · 63/).click()
+  assert.equal(await level.inputValue(), '63')
+  await button('Close History').click()
+  if (!mobile) {
+    const panel = page.locator('#desktop-mixer')
+    const before = await panel.boundingBox()
+    await page.getByLabel('Move Mixer', { exact: true }).press('ArrowRight')
+    assert.ok((await panel.boundingBox()).x > before.x)
+    await page.getByLabel('Resize the window').press('ArrowLeft')
+    assert.ok((await panel.boundingBox()).width < before.width)
+    await page.getByLabel('Resize the window').press('Home')
+    await page.getByLabel('Move Mixer', { exact: true }).press('Home')
+  }
+  await button('Show desktop').click()
+  assert.ok(await level.isHidden())
+  await button('Show desktop').click()
+  assert.ok(await level.isVisible())
+  await button('Edit Track 1 EQ').click()
+  assert.equal(await trim.inputValue(), '-4')
+  assert.equal(await page.locator('studio-window').count(), 2)
+  if (process.env.SDK_PICTURES) {
+    await page.screenshot({ path: resolve(process.env.SDK_PICTURES, mobile ? 'duet-phone.png' : 'duet-desktop.png') })
+  }
+  await button('Close Equalizer').click()
+  await page.locator('#audio-0').setInputFiles(clip(0, 256, 4096))
+  await page.getByText(/Impulse-/).waitFor()
+  await page.evaluate(() => {
+    window.AudioContext = class extends OfflineAudioContext {
+      constructor({ sampleRate }) { super(2, 8192, sampleRate) }
+      async resume() {}
+      async close() { window.stopped = true }
+    }
+  })
+  await button('Play').click()
+  await button('Close Mixer').click()
+  assert.equal(await page.evaluate(() => window.stopped), true)
+  await button('Mixer').click()
+  assert.ok(await button('Play').isEnabled())
+  assert.equal(await level.inputValue(), '63')
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+}
+
 // The installed project must boot without checkout files or a graphics device.
 // Exercise the public error paths deliberately. Pixel checks need a real adapter.
 export async function checkStudioBrowser(folder) {
@@ -384,6 +470,25 @@ export async function checkStudioBrowser(folder) {
       return host?.matches(':defined') && host.shadowRoot?.querySelector('canvas') && !!host.error
     })
     assert.match(await page.locator('cascade-lab').evaluate(host => host.error), /WebGPU is unavailable/)
+    const lab = page.locator('cascade-lab')
+    assert.deepEqual(await lab.evaluate(host => host.desktop.apps.map(app => app.id)), ['duet', 'webcam', 'gamepad', 'notes'])
+    await assert.rejects(lab.evaluate(host => host.desktop.install(host.desktop.apps[0])), /duplicate desktop app/)
+    await assert.rejects(lab.evaluate(host => host.desktop.open('unregistered')), /Unknown desktop app/)
+    for (const [id, selector] of [['duet', '#play'], ['webcam', '#start'], ['gamepad', '#connect'], ['notes', '#editor']]) {
+      await lab.evaluate((host, id) => host.desktop.open(id), id)
+      const frame = page.frameLocator('#desktop-' + id + ' iframe')
+      await frame.locator(selector).waitFor({ state: 'attached' })
+      await lab.evaluate((host, id) => host.desktop.close(id), id)
+      await page.locator('#desktop-' + id).waitFor({ state: 'detached' })
+    }
+    assert.equal(await page.evaluate(() => window.cameraRequests), 0)
+    for (const mobile of [false, true]) {
+      await page.setViewportSize(mobile ? { width: 360, height: 780 } : { width: 1280, height: 800 })
+      await open('duet')
+      await duet(page, mobile)
+      console.log('Passed installed Duet desktop on', mobile ? 'phone' : 'desktop')
+    }
+    await page.setViewportSize({ width: 1152, height: 768 })
     await open('waterfall')
     await page.getByText(/WebGPU is unavailable/).waitFor()
     const initial = await page.locator('h2').innerText()
@@ -406,6 +511,91 @@ export async function checkStudioBrowser(folder) {
     assert.equal(await page.evaluate(() => window.cameraRequests), 0)
     assert.deepEqual(errors, [])
     console.log('Passed offline startup without a GPU for the installed shell, viewer and video controls')
+  } finally {
+    await browser.close()
+  }
+  await checkVideoDesk(folder)
+}
+
+/** Render on software WebGPU. No media permission or physical device. */
+export async function checkVideoDesk(folder) {
+  const browser = await launchChrome({
+    channel: 'chrome', headless: true, args: ['--mute-audio', '--enable-unsafe-webgpu',
+      '--use-angle=swiftshader', '--use-vulkan=swiftshader', '--enable-features=Vulkan'],
+  })
+  try {
+    const page = await browser.newPage({ offline: true })
+    const errors = []
+    page.on('pageerror', error => errors.push(error.message))
+    await page.addInitScript(() => {
+      window.requests = []
+      Object.defineProperty(navigator, 'mediaDevices', { value: {
+        getUserMedia: options => new Promise(resolve => {
+          window.requests.push(options)
+          window.grant = () => {
+            const source = document.createElement('canvas')
+            source.width = 160
+            source.height = 90
+            const ctx = source.getContext('2d')
+            ctx.fillStyle = '#ffcc55'
+            ctx.fillRect(0, 0, 160, 90)
+            const stream = source.captureStream(10)
+            window.track = stream.getVideoTracks()[0]
+            resolve(stream)
+            requestAnimationFrame(() => ctx.fillRect(0, 0, 160, 90))
+          }
+        }),
+      } })
+    })
+    await page.goto(pathToFileURL(resolve(folder, 'local/video.html')).href)
+    await page.locator('#start').click()
+    await page.locator('#camera').click()
+    await page.evaluate(() => window.grant())
+    await page.locator('#source').getByText('Camera', { exact: true }).waitFor()
+    await page.locator('#freeze').click()
+    assert.equal(await page.evaluate(() => window.track.readyState), 'ended')
+    await page.getByLabel('Mosaic', { exact: true }).fill('62')
+    const saved = page.waitForEvent('download')
+    await page.locator('#save').click()
+    const png = await readFile(await (await saved).path())
+    assert.equal(png.toString('ascii', 1, 4), 'PNG')
+    assert.equal(png.readUInt32BE(16), 960)
+    assert.equal(png.readUInt32BE(20), 540)
+    const pixel = await page.evaluate(async base64 => {
+      const image = new Image()
+      image.src = 'data:image/png;base64,' + base64
+      await image.decode()
+      const ctx = document.createElement('canvas').getContext('2d')
+      ctx.drawImage(image, -480, -270)
+      return [...ctx.getImageData(0, 0, 1, 1).data]
+    }, png.toString('base64'))
+    assert.ok(pixel[3] === 255 && pixel[0] > pixel[2], 'Expected the gold input frame in the exported image')
+    await page.locator('#camera').click()
+    await page.locator('#stop').click()
+    await page.evaluate(() => window.grant())
+    await page.waitForFunction(() => window.track.readyState === 'ended')
+    assert.deepEqual(await page.evaluate(() => window.requests), Array(2).fill({ video: true, audio: false }))
+    assert.equal(await page.locator('#source').textContent(), 'Standby')
+    // Folding a window hides its iframe without navigating the page or
+    // necessarily changing document.visibilityState inside the frame.
+    await page.evaluate(() => {
+      const frame = document.createElement('iframe')
+      frame.src = location.href
+      document.body.replaceChildren(frame)
+    })
+    const embedded = page.frameLocator('iframe')
+    await embedded.locator('#start').click()
+    await embedded.locator('#camera').click()
+    await page.locator('iframe').evaluate(frame => { frame.hidden = true })
+    await embedded.locator('#stop:disabled').waitFor({ state: 'attached' })
+    assert.equal(await embedded.locator('#source').textContent(), 'Standby')
+    assert.equal(await embedded.locator('body').evaluate(async () => {
+      window.grant()
+      await Promise.resolve()
+      return window.track.readyState
+    }), 'ended')
+    assert.deepEqual(errors, [])
+    console.log('Passed software video effects, frozen PNG pixels, camera release, folding and late permission')
   } finally {
     await browser.close()
   }

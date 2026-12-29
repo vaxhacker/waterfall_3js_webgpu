@@ -24,6 +24,7 @@ let notes = {
   list: new DocumentHistory<string>('')
 }
 let autosave = true
+let saved: string | null = null
 let revision = 0
 
 function encode() {
@@ -46,9 +47,9 @@ function openBook(json: string) {
   search.value = ''
 }
 
-function disableAutosave() {
+function disableAutosave(reason = 'Autosave unavailable.') {
   autosave = false
-  find('#storage').textContent = 'Autosave unavailable. Use Save file.'
+  find('#storage').textContent = reason + ' Use Save file.'
 }
 
 function showList() {
@@ -80,11 +81,11 @@ function refresh() {
   find('#position').textContent = `${at + 1} / ${values.length}`
   const latest = values[values.length - 1]!
   find('#earlier').hidden = !note.canRedo
-  find('#excerpt').textContent = latest.trim().slice(0, 180) || 'Empty note'
+  find('#excerpt').textContent = note.canRedo ? latest || 'Empty note' : ''
   restore.disabled = note.value === latest
   find('#warning').textContent = !note.canRedo ? '' : restore.disabled
-    ? 'This text already matches the latest revision. Editing here replaces later revisions.'
-    : 'Editing here replaces later revisions. Keep this draft as the latest to preserve them.'
+    ? 'This text matches the latest revision.'
+    : 'Editing keeps this draft and every later revision.'
   find<HTMLButtonElement>('#text').disabled = !note.value
   showList()
 }
@@ -94,7 +95,13 @@ function changed() {
   message.textContent = ''
   refresh()
   if (autosave) {
-    try { localStorage.setItem(key, encode()) } catch { disableAutosave() }
+    try {
+      // A second window may have saved a newer notebook since we opened it.
+      if (localStorage.getItem(key) !== saved) return disableAutosave('Another window changed this notebook.')
+      const next = encode()
+      localStorage.setItem(key, next)
+      saved = next
+    } catch { disableAutosave() }
   }
 }
 
@@ -113,18 +120,33 @@ for (const id of ids) {
 }
 search.oninput = showList
 
+function seek(at?: number) {
+  const snapshot = notes[active].snapshot()
+  const position = at ?? snapshot.values.length - 1
+  notes[active] = DocumentHistory.restore<string>({ ...snapshot, at: position }, readText)
+  return notes[active]
+}
+
 timeline.oninput = () => {
-  const snapshot = { ...notes[active].snapshot(), at: timeline.valueAsNumber }
-  notes[active] = DocumentHistory.restore<string>(snapshot, readText)
-  editor.value = notes[active].value
+  editor.value = seek(timeline.valueAsNumber).value
   changed()
+}
+
+// Keep redo history intact. The first undo after typing returns to the
+// selected draft, and a second undo reaches the previous latest revision.
+function keepDraft() {
+  const draft = notes[active].value
+  const note = seek()
+  note.edit(draft)
+  return note
 }
 
 // Leave the live textarea alone during input so the browser keeps its selection and IME.
 let lastInput = 0
 editor.oninput = event => {
   const now = performance.now()
-  const note = notes[active]
+  if (editor.value === notes[active].value) return
+  const note = notes[active].canRedo ? keepDraft() : notes[active]
   if (now - lastInput > 900) note.commit()
   lastInput = now
   const kind = event instanceof InputEvent ? event.inputType : ''
@@ -150,17 +172,15 @@ function move(forward: boolean) {
 undo.onclick = () => move(false)
 redo.onclick = () => move(true)
 
-function goToLatest(keep: boolean) {
-  const note = notes[active]
-  const draft = note.value
-  // Reach the newest revision before appending the draft so all intervening edits survive.
-  while (note.canRedo) note.redo()
-  if (keep) note.edit(draft)
+restore.onclick = () => {
+  keepDraft()
   showNote()
-  if (keep) message.textContent = 'Kept this draft as the latest revision.'
+  message.textContent = 'Kept this draft as the latest revision.'
 }
-restore.onclick = () => goToLatest(true)
-find('#latest').onclick = () => goToLatest(false)
+find('#latest').onclick = () => {
+  seek()
+  showNote()
+}
 
 editor.onkeydown = event => {
   if (event.isComposing) return
@@ -209,7 +229,7 @@ file.onchange = async () => {
 }
 
 try {
-  const saved = localStorage.getItem(key)
+  saved = localStorage.getItem(key)
   if (saved !== null) openBook(saved)
 } catch {
   disableAutosave()

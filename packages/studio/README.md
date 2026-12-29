@@ -57,10 +57,40 @@ Supply a same-size canvas and a renderable output on the same device.
 Call `pass.forget()` when switching sources and `pass.destroy()` when done.
 The host owns the device and any camera tracks.
 
+## Add a window to Apps
+
+Load a host module after the simulator has defined `cascade-lab`. The
+simulator implements `DesktopHost`. It starts with no extra tools installed.
+
+```ts
+import { html } from 'lit'
+import type { DesktopHost } from '@waterfallsim/studio/ui/desktop'
+
+const { desktop } = document.querySelector<DesktopHost>('cascade-lab')!
+desktop.install({
+  id: 'scratchpad', title: 'Scratchpad', width: 400, icon: 'list',
+  view: () => html`<textarea aria-label="Text"></textarea>`,
+})
+await desktop.open('scratchpad')
+```
+
+Each unique ID identifies one movable, resizable window. Opening it again
+brings it forward and expands it. Folding keeps the content mounted. Closing
+removes the content and calls the optional `closed()` hook. Keep documents
+outside the view if they should survive closing. Only install trusted code.
+
+For your own Lit host, use `new Desktop(this, returnFocus)`, render
+`desktop.windows()` and give the Apps button a popover with id `launcher`.
+Import `appsButton` and `appsButtonStyles` from the same entry. Duet shows
+how to use the standard orb, keyboard movement and window sizing with
+three tools and no simulation.
+
 ## Reproduce the development project
 
 In the WaterfallSim checkout run `npm run test:sdk:studio -- --keep`.
 The printed folder has its own package-lock, SDK archives, editable host,
 examples and static files. Run `npm run build` there to rebuild. Serve
 `local/` over localhost or HTTPS. Open index.html for the simulator,
-waterfall.html for the viewer or video.html for the video controls.
+duet.html for the mixer desktop, waterfall.html for the viewer or
+video.html for the video controls. The generated simulator also offers
+Duet, Daybook, Signal desk and Pad Check from Apps.

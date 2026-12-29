@@ -7,7 +7,8 @@
   <style>
     * { box-sizing: border-box }
     :root { --ink: #182425; --blue: #2546bb; --orange: #ec6539; background: #efece3; color: var(--ink); font: 16px/1.4 system-ui, sans-serif }
-    main { width: min(92%, 49rem); margin: clamp(1rem, 7vh, 5rem) auto }
+    body { margin: 0 }
+    main { width: min(92%, 49rem); margin: clamp(1rem, 5vh, 5rem) auto }
     h1, h2, p { margin: 0 }
     h1 { display: flex; align-items: center; gap: .28em; font-size: clamp(2.2rem, 7vw, 3.8rem); letter-spacing: -.06em; line-height: 1.1 }
     h1::before { content: ''; width: .82em; height: .82em; background: var(--blue); border-radius: .25em;
@@ -15,7 +16,8 @@
     header, footer, nav, .readings, h2 { display: flex; align-items: center; justify-content: space-between; gap: .6rem; flex-wrap: wrap }
     header { border-bottom: 2px solid; padding-bottom: 1.1rem }
     button { color: inherit; padding: .7rem .95rem; font: inherit; font-weight: 650; border: 1px solid; border-radius: 2rem; background: transparent; cursor: pointer }
-    button:hover { background: #18242510 }
+    button:hover:enabled { background: #18242510 }
+    button:disabled { opacity: .6; cursor: default }
     :focus-visible { outline: 3px solid var(--blue); outline-offset: 4px }
     #connect { background: var(--blue); color: white; border-color: var(--blue) }
     #connect[aria-pressed=true] { background: var(--ink) }
@@ -24,7 +26,7 @@
     section { border-radius: 1.2rem; padding: 1.3rem; color: var(--ink); background: #fffdf7; --accent: var(--orange) }
     section + section { --accent: #86e5cd; color: white; background: var(--ink) }
     h2 { font-size: 1.2rem; letter-spacing: -.03em }
-    svg { display: block; width: 100%; max-height: 32vh; margin-block: .8rem }
+    svg { display: block; width: 100%; max-height: clamp(6rem, 30vh, 20rem); margin-block: .8rem }
     #physical svg { touch-action: none; cursor: crosshair; user-select: none }
     #physical svg:active { cursor: grabbing }
     .threshold { fill: var(--accent); fill-opacity: .18; stroke: currentColor; stroke-width: .5; stroke-dasharray: 1.6 1.6 }
@@ -38,7 +40,10 @@
     .calibration label { display: flex; align-items: center; gap: 1.2rem; font-weight: 650 }
     .calibration input { flex: 1; min-width: 0; margin: 0; height: 2.75rem; accent-color: var(--blue); cursor: pointer }
     .calibration output { color: var(--blue); width: 2.4em }
-    .calibration p { font-size: .9rem; color: #455555 }
+    .test { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin-top: .4rem }
+    .test p { flex: 1 1 11rem; font-size: .9rem; color: #455555 }
+    .test button { padding: .5rem .85rem; font-size: .88rem; color: var(--blue) }
+    #apply { color: white; background: var(--blue) }
     footer { margin-top: 1.2rem; align-items: baseline }
     footer span { font-size: .9rem }
     @media (max-width: 35rem) {
@@ -54,6 +59,19 @@
       #status { font-size: .94rem }
       output, .channels { font-size: .77rem }
       button { font-size: .94rem }
+    }
+    @media (max-height: 42rem) {
+      main { width: min(95%, 49rem); margin-block: .75rem }
+      header { padding-bottom: .65rem; gap: .5rem }
+      h1 { font-size: 1.75rem }
+      nav button { font-size: .88rem; padding: .55rem .75rem }
+      #status { margin: .55rem 0; min-height: 1.4em; font-size: .9rem }
+      section { padding: .65rem }
+      svg { margin-block: .3rem; max-height: clamp(6rem, 26vh, 10rem) }
+      .channels { margin-top: .3rem }
+      .calibration { padding: .35rem .85rem .75rem; margin-top: .6rem }
+      .test { margin-top: 0 }
+      footer { margin-top: .65rem; font-size: .88rem }
     }
   </style>
 </head>
@@ -77,7 +95,11 @@
       <label>Dead zone <input type="range" id="zone" min="0" max="60" value="16" aria-label="Dead zone" aria-describedby="hint">
         <output for="zone" id="percent">16%</output>
       </label>
-      <p id="hint">The dashed circle marks the area the app ignores. Raise the threshold to filter stick drift.</p>
+      <div class="test">
+        <p id="hint" role="status"></p>
+        <button type="button" id="drift" aria-describedby="hint">Try 12% drift</button>
+        <button type="button" id="apply" hidden></button>
+      </div>
     </div>
     <footer>
       <strong>Arrows · Left stick &nbsp; Space · A / Cross</strong>

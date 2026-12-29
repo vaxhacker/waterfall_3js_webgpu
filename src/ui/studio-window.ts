@@ -1,7 +1,5 @@
-import { isInstrument } from '@waterfallsim/studio/ui/instrument-catalog'
-import { appIcon } from '@waterfallsim/studio/ui/app-activity'
 import '@waterfallsim/studio/ui/suno-mark'
-import { html, LitElement, nothing } from 'lit'
+import { html, LitElement, nothing, type TemplateResult } from 'lit'
 import { emit } from '@waterfallsim/studio/ui/events'
 import { foundation } from '@waterfallsim/studio/ui/foundation'
 import { icon } from '@waterfallsim/studio/ui/icons'
@@ -18,10 +16,12 @@ export class StudioWindow extends LitElement {
   static override styles = [...foundation, WindowMotion.styles, styles]
   static override properties = {
     heading: {},
+    headingIcon: { attribute: false },
     subtitle: {},
     folded: {type:Boolean,reflect:true},
   }
   declare heading: string
+  declare headingIcon?: (id: string) => TemplateResult | null
   declare subtitle?: string
   declare folded: boolean
   restorePosition(x: number, y: number) {
@@ -98,7 +98,7 @@ export class StudioWindow extends LitElement {
       <header @dblclick=${this.motion.toggle}>
         <h2>
           ${this.motion.handle(heading, html`<slot name="wordmark">
-            ${isInstrument(this.id) ? appIcon(this.id, 16) : null}
+            ${this.headingIcon?.(this.id)}
             ${this.id === 'suno' ? html`<suno-mark></suno-mark>` : heading}</slot><small>${this.subtitle}</small>`)}
         </h2>
         ${this.motion.foldControl(heading, 'content')}

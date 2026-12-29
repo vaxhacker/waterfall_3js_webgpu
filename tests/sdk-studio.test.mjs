@@ -13,7 +13,7 @@ test('the actual shell, startup scripts and workers use only exported SDK and pe
     assert.ok(imports[file].some(id => names.has(id)), file)
   }
   // Exercise a side-effect registration, a lazy editor and a type-only reference.
-  for (const name of ['runtime', 'ui/event-capture', 'ui/app-preset-manager', 'ui/quick-morph']) {
+  for (const name of ['runtime', 'ui/desktop', 'ui/event-capture', 'ui/app-preset-manager', 'ui/quick-morph']) {
     assert.ok(imports['src/main.ts'].includes('@waterfallsim/studio/' + name))
   }
   for (const file of files) assert.equal(coreOwner(file), undefined, file)

@@ -134,6 +134,21 @@ small {
 :host([front]) {
   z-index: 6;
 }
+:host(.desktop-app) {
+  --window-width: var(--desktop-width);
+  --window-height: calc(100dvh - 88px);
+  top: min(12vh, 80px + var(--desktop-slot) * 25px);
+  left: clamp(8px, 5vw + var(--desktop-slot) * 42px, 100vw - var(--window-width) - 8px);
+}
+:host(.desktop-app) #content:not([hidden]) { padding: 0; flex: 1; }
+:host(.desktop-app) ::slotted(size-grip) { position: absolute; bottom: 5px; right: 5px; }
+:host(.desktop-app) ::slotted(iframe) {
+  display: block;
+  border: none;
+  width: 100%;
+  height: min(780px, var(--own-height, var(--window-height)) - 46px, var(--window-height) - 46px);
+}
+:host(.desktop-app) ::slotted([slot=wordmark]) { display: inline-flex; align-items: center; gap: 8px; }
 :host(#color) {
   --window-width: 778px;
   top: clamp(10px, 11vh, 102px);

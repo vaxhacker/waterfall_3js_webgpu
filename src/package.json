@@ -1320,6 +1320,7 @@
     "./ui/designer-survey": "./ui/designer-survey.ts",
     "./ui/designer-view": "./ui/designer-view.ts",
     "./ui/desk-note": "./ui/desk-note.ts",
+    "./ui/desktop": "./ui/desktop.ts",
     "./ui/device-limits": "./ui/device-limits.ts",
     "./ui/device-power": "./ui/device-power.ts",
     "./ui/device-strip": "./ui/device-strip.ts",
