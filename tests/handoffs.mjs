@@ -53,24 +53,28 @@ async function checkSpace(app, page) {
   await settle(app)
 }
 
-/** A scene filling in leaves both pointers usable. Only a blocked wait
- * takes over the button and the canvas, in the current interface style. */
-async function checkHourglass(app) {
+/** A pending choice gets an hourglass even while the toolbar is usable.
+ * The orb also marks the preview while the full picture fills in. */
+async function checkHourglass(app, page) {
   const pointers = (state, theme) => app.evaluate(async (el, [state, theme]) => {
     const { settings, ready } = el.lab
     const { waiting, loadingView } = el
     try {
       if (theme) el.lab.settings = { ...settings, theme }
       el.lab.ready = state !== 'blocked'
-      el.waiting = state === 'waiting' || state === 'blocked'
-      el.loadingView = state === 'rendering'
+      el.waiting = ['waiting', 'preview-wait', 'blocked'].includes(state)
+      el.loadingView = state === 'preview-wait' || state === 'rendering'
       el.requestUpdate()
       await el.updateComplete
-      const button = el.shadowRoot.querySelector('button[aria-label="Next preset"]')
-      const orb = el.shadowRoot.querySelector('instrument-menu')
+      const menu = el.shadowRoot.querySelector('instrument-menu')
+      const orb = menu.shadowRoot.querySelector('waterfall-orb')
+      const rim = getComputedStyle(orb, '::after')
+      const cursor = selector => getComputedStyle(el.shadowRoot.querySelector(selector)).cursor
       return {
-        ring: orb.hasAttribute('rendering'),
-        cursors: [button, el.shadowRoot.querySelector('canvas')].map(at => getComputedStyle(at).cursor),
+        ring: menu.hasAttribute('rendering'),
+        pulsing: rim.animationName !== 'none',
+        visible: rim.content !== 'none' && Number(rim.opacity) > 0,
+        cursors: [cursor('button[aria-label="Random scene"]'), cursor('button[aria-label="Next preset"]'), cursor('canvas')],
       }
     } finally {
       Object.assign(el.lab, { settings, ready })
@@ -81,18 +85,27 @@ async function checkHourglass(app) {
   }, [state, theme])
   const rest = await pointers('idle')
   assert.equal(rest.ring, false)
+  assert.equal(rest.visible, false)
   assert.match(rest.cursors[0], /^url\(.*, pointer$/)
-  for (const state of ['waiting', 'rendering']) {
-    assert.deepEqual(await pointers(state), { ring: true, cursors: rest.cursors })
-  }
   const glass = await pointers('blocked')
   const desktop = await pointers('blocked', 'Windows 95')
-  for (const { ring, cursors: [button, water] } of [glass, desktop]) {
+  for (const { ring, cursors: [random, next, water] } of [glass, desktop]) {
     assert.equal(ring, false)
-    assert.match(button, /^url\("data:image\/svg.*, wait$/)
-    assert.equal(water, button)
+    assert.match(random, /^url\("data:image\/svg.*, wait$/)
+    assert.equal(next, random)
+    assert.equal(water, random)
   }
   assert.notEqual(desktop.cursors[0], glass.cursors[0], 'each interface has its own hourglass')
+  const pending = { ring: true, visible: true, pulsing: true, cursors: glass.cursors }
+  assert.deepEqual(await pointers('waiting'), pending)
+  assert.deepEqual(await pointers('preview-wait'), pending)
+  assert.deepEqual(await pointers('rendering'), { ...pending, cursors: rest.cursors })
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  try {
+    assert.deepEqual(await pointers('waiting'), { ...pending, pulsing: false })
+  } finally {
+    await page.emulateMedia({ reducedMotion: null })
+  }
   assert.deepEqual(await pointers('idle'), rest)
 }
 
@@ -695,7 +708,7 @@ export async function checkHandoffs(app, page) {
   })
   try {
     await checkHeldKeys(app, page)
-    await checkHourglass(app)
+    await checkHourglass(app, page)
     await checkSpace(app, page)
     await checkProbeStopsPour(app, page)
     await checkInterruptedTyping(app, page)

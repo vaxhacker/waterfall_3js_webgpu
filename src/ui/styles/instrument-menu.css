@@ -11,27 +11,27 @@
   border-radius: 50%;
   background: transparent;
 }
-/* Leave the button, focus outline and achievement animation independent. */
-.trigger::after {
+/* The touch target can be taller than the orb. Follow the visible edge. */
+waterfall-orb { position: relative; }
+waterfall-orb::after {
   content: '';
   pointer-events: none;
   position: absolute;
   inset: -3px;
-  border-radius: 50%;
-  border: 1px solid #abfff2a6;
-  box-shadow: 0 0 5px #5cefd94d, inset 0 0 3px #73ead538;
+  border-radius: inherit;
+  border: 2px solid #acfff4;
+  box-shadow: 0 0 0 1px #032c3566, 0 0 6px #5cefd97a, inset 0 0 3px #73ead538;
   opacity: 0;
 }
-:host([rendering]) .trigger::after { opacity: .78; }
+:host([rendering]) waterfall-orb::after { opacity: .8; }
 @media (prefers-reduced-motion: no-preference) {
-  .trigger::after { transition: opacity .2s ease-out; }
-  :host([rendering]) .trigger::after {
-    animation: preparing-scene 2.4s ease-in-out infinite alternate;
+  :host([rendering]) waterfall-orb::after {
+    animation: preparing-scene 1s ease-in-out infinite alternate;
   }
 }
 @keyframes preparing-scene {
-  from { opacity: .52; }
-  to { opacity: .93; }
+  from { opacity: .95; }
+  to { opacity: .35; }
 }
 .trigger:not([data-finish='glass']) {
   border-radius: 0;

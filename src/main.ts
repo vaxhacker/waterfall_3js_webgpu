@@ -3874,7 +3874,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
       playback: this.scriptPlayback,
     }
     updateWindowStyle(this.style, live, this.renderRoot)
-    this.style.setProperty('--busy', this.blockingWait ? waitPointer(live) : '')
+    this.style.setProperty('--busy', this.waiting ? waitPointer(live) : '')
     return html`
       <control-tip .settings=${live}></control-tip>
       <score-panel
