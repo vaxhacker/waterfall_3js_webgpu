@@ -497,23 +497,26 @@ export class Renderer {
   prefetch(s: Settings, compile: boolean | 'cut' = true, blends?: readonly Settings[]) {
     this.materials.prefetch(s)
     if (!compile) return
-    const required = this.p.gather(() => {
-      if (compile === 'cut') {
-        // A cut only needs the incoming sheet, even if the outgoing water was stained.
-        this.hint(s, { target: 'cut' })
-      } else {
-        this.compileScene(s)
-        if (!blends) return
-        for (const one of blends) this.compileScene(one, true)
-      }
-      // An automatic throw can start on the first tick after an empty opening.
-      // Prepare its landing with the scene so neither draw has to compile a pass.
-      if (s.autoSkip) this.warmSplash(s)
-      else {
-        if (boiling(s).heat) this.warmSplash(s, ['glass'])
-        if (s.checkerBall) this.warmSplash(s, ['bodies'])
-      }
-    }, compile === 'cut' ? 'cut' : !!blends)
+    const required = this.p.gather(
+      () => {
+        if (compile === 'cut') {
+          // A cut only needs the incoming sheet, even if the outgoing water was stained.
+          this.hint(s, { target: 'cut' })
+        } else {
+          this.compileScene(s)
+          if (!blends) return
+          for (const one of blends) this.compileScene(one, true)
+        }
+        // An automatic throw can start on the first tick after an empty opening.
+        // Prepare its landing with the scene so neither draw has to compile a pass.
+        if (s.autoSkip) this.warmSplash(s)
+        else {
+          if (boiling(s).heat) this.warmSplash(s, ['glass'])
+          if (s.checkerBall) this.warmSplash(s, ['bodies'])
+        }
+      },
+      compile === 'cut' ? 'cut' : !!blends,
+    )
     // The worker may find a ledge only after the other shaders have finished.
     // Start those alternatives now, outside the wait for a clear waterfall.
     if (compile === 'cut' && !this.miniature && !this.p.oneByOne) this.anticipateContact(s)
