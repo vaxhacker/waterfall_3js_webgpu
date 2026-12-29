@@ -588,6 +588,8 @@ export async function checkSpeakerTape(fixture, page) {
         await app.locator('tape-jog').elementHandle())
       await deck.press('End')
       await page.setViewportSize({ width: 820, height: 556 })
+      // Resize dismisses Volume. Let Chrome deliver it before we open the panel.
+      await page.evaluate(() => new Promise(requestAnimationFrame))
       await speaker.press('ArrowDown')
       await panel.locator('.roller[aria-disabled=false]').waitFor()
       await drag(wheel, -4)
