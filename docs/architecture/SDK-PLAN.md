@@ -168,6 +168,15 @@ Run `npm run sdk:hosted` to build release inputs in `.cache/sdk/hosted/` from in
 
 ## Example gallery
 
+### Installed desktop applications
+
+| App | Desktop (1280 × 811) | Phone (360 × 780) |
+| --- | --- | --- |
+| WaterfallMusic | [PX-24M](sdk-examples/waterfallmusic-px24m.png) · [MIDI Mixer](sdk-examples/waterfallmusic-midi.png) · [Audio Mixer](sdk-examples/waterfallmusic-mixer.png) · [MIDI Effects](sdk-examples/waterfallmusic-midi-effects.png) · [Sampler](sdk-examples/waterfallmusic-sampler.png) · [KEYBINDINGZ](sdk-examples/waterfallmusic-controls.png) · [WaterfallScript](sdk-examples/waterfallmusic-script.png) | [Bottom transport](sdk-examples/waterfallmusic-phone.png) |
+| MapSimulator | [Atlas](sdk-examples/mapsimulator-atlas.png) · [Unit Designer](sdk-examples/mapsimulator-units.png) · [Star chart](sdk-examples/mapsimulator-stars.png) | [Movement](sdk-examples/mapsimulator-phone.png) |
+
+### Core examples and installed host
+
 Compare the first SDK previews with the current examples at the same
 viewport size. Each capture includes the full page. The viewer shows its
 gallery fallback. Signal desk starts with the camera off.
@@ -202,6 +211,12 @@ of the viewport width and height. It keeps the interface at full resolution.
    Example SDKs use package imports even for their own components. Thin
    launchers consume those same exports. No example may reach into the
    simulator, another example’s private code or node_modules by path.
+   Examples may inspect their own Lit view. The syntax check rejects
+   direct reads of another element's `shadowRoot` or `renderRoot`.
+   Use typed Lit references and public editor methods instead. The
+   `Desktop.open(id, ready)` callback allows a host to reveal a setting
+   after mounting. Its `current()` guard prevents an older request from
+   taking back focus.
 3. The [Core packer](../../build/sdk.mjs) emits one JS file and declaration
    per entry. Sibling dependencies stay public, subject to the
    [dependency rules](../../build/sdk-boundary.mjs). A control cannot
@@ -255,7 +270,9 @@ WaterfallSim. This preserves other settings, routing and rack order. An
 absent EQ stays out of the rack. The tool rejects A/B scenes, edits that
 change inherited settings on other tracks and existing output paths.
 
-## Implementation plan
+## Original implementation plan
+
+This section records the initial extraction order. For current APIs, install commands and test coverage, use the examples and gates above.
 
 The sections below describe the original sequence and acceptance criteria.
 The working previews above cover parts of multiple stages. Rebuilding the
