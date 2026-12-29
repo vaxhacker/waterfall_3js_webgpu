@@ -58,6 +58,11 @@ try {
     app.setPlaying(false)
     await app.press('2nd')
     await app.press('graph')
+    const api = app.waterfallScript
+    if (api.commands.length !== 11 || (await api.call('calculate', { expression: '6*7' })) !== 42)
+      throw Error('Missing public script commands')
+    const session = api.session()
+    if ((await session.run('value(1,2)')).value !== 0) throw Error('Wrong script value')
     const png = await app.toPNG()
     const report = {
       view: app.view,
@@ -69,6 +74,16 @@ try {
       image: png.size > 256,
       isolated: !window.waterfallAutomation,
     }
+    app.remove()
+    if (
+      await session.run('help()').then(
+        () => true,
+        () => false,
+      )
+    )
+      throw Error('Detached session still live')
+    document.body.append(app)
+    if (app.waterfallScript === api) throw Error('A remount must renew the connection')
     app.remove()
     return report
   }, 'data:text/javascript;base64,' + appModule.toString('base64'))

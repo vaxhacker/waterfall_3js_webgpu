@@ -1,5 +1,7 @@
 import { html, LitElement, nothing } from 'lit'
 import { selectField, toggleButton, rangeInput } from '@waterfallsim/sdk/controls'
+import type { WaterfallScriptHost } from '@waterfallsim/sdk/script'
+import { calculatorAutomation } from '@calculatorsimulator/sdk/automation'
 import { DocumentHistory } from '@waterfallsim/sdk/history'
 import { type DotMatrix, defineDotMatrix, type MatrixButton } from '@waterfallsim/sdk/dot-matrix'
 import { matrixControls } from '@waterfallsim/sdk/dot-matrix/controls'
@@ -91,7 +93,7 @@ const value = (e: Event) => (e.currentTarget as HTMLInputElement).value
 const glyph = (id: Icon, label: string, action: () => void, disabled = false) =>
   html`<button title=${label} aria-label=${label} ?disabled=${disabled} @click=${action}>${icon(id)}</button>`
 
-export class CalculatorSimulator extends LitElement {
+export class CalculatorSimulator extends LitElement implements WaterfallScriptHost {
   static override styles = styles
   private history = new DocumentHistory<Sheet>({ graph: initial, points: [], display: defaults })
   private get g() {
@@ -152,6 +154,16 @@ export class CalculatorSimulator extends LitElement {
     return this.rows[this.active]!
   }
 
+  private catalog: ReturnType<typeof calculatorAutomation> | undefined
+  /** Local clients share this instance. Only the standalone launcher offers page-wide tools. */
+  get automation() {
+    if (!this.isConnected) throw Error('Connect to a mounted calculator.')
+    this.catalog ??= calculatorAutomation(this)
+    return this.catalog
+  }
+  get waterfallScript() {
+    return this.automation.waterfallScript
+  }
   override connectedCallback() {
     super.connectedCallback()
     this.addEventListener('keydown', this.keyboard)
@@ -168,6 +180,8 @@ export class CalculatorSimulator extends LitElement {
     })
   }
   override disconnectedCallback() {
+    this.catalog?.close()
+    this.catalog = undefined
     this.observer?.disconnect()
     this.removeEventListener('keydown', this.keyboard)
     cancelAnimationFrame(this.animation)

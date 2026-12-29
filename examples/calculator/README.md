@@ -101,6 +101,18 @@ To host just the keypad, call `defineKeys()` from `/keys`, create `calculator-ke
 
 ## WaterfallScript
 
+A mounted calculator implements the public Core scripting interface. Trusted clients can call it without registering page tools.
+
+```ts
+import { connectWaterfallScript } from "@waterfallsim/sdk/script";
+
+const api = connectWaterfallScript(panel);
+const rows = await api.call("table", { start: 0, count: 3 });
+const result = await api.session().run("value(1, 0.5)");
+```
+
+Use `api.commands` to discover input schemas. A local call uses an unprefixed command name. Removing the panel closes its catalog and sessions. Reconnect after remounting. For a separately prefixed catalog created with `calculatorAutomation`, the caller owns registration and must call `close()` when finished.
+
 Each Run starts a fresh interpreter with the product's work limits. A successful run makes one undoable graph edit. A diagnostic abandons the staged edits. Each formula uses the calculator grammar.
 
 ```ts
