@@ -1,10 +1,11 @@
 import { solidDensity } from './dynamics'
 import { liquids } from './liquids'
 import { blendFractions, shareOf } from './liquid-mix'
-import { swellTurns } from './ripples'
+import { incomingWave, oceanWaves, swellTurns } from './ripples'
+import { oceanAmplitude } from './lake-cliff'
 import type { Settings } from './settings'
 
-/** The four long swells of the pool. Match poolDisplacement in ripples.ts. `apart` is that of its SwellClock. */
+/** Pool swells and any incoming ocean waves. Match poolDisplacement in ripples.ts. `apart` is that of its SwellClock. */
 export interface SwellTerm {
   readonly k: number
   readonly size: number
@@ -20,19 +21,27 @@ export function swellTerms(s: Settings, t: number, x = 0, z = 0, apart?: readonl
     const angle = k * (x * dx + z * dz) + s.phase + s.chaos * Math.sin(psi)
     return { k, size: size * gain, angle: (angle * s.pi) / Math.PI - turns[wave]! }
   }
-  return [
+  const terms = [
     term(0.043, 0.48, 0.88, s.waveK, 0),
     term(0.022, -0.87, 0.49, 3.65, 1),
     term(0.018 * s.harmonic, 0.48, 0.88, 2 * s.waveK, 2),
     term(0.012, -0.36, 0.93, 7.8, 3),
   ]
+  const ocean = oceanAmplitude(s) * (s.ripple / 100) * open
+  if (ocean) for (const w of oceanWaves) terms.push({
+    k: Math.hypot(w.x, w.z), size: ocean * w.weight,
+    angle: w.x * x + w.z * z - w.rate * turns[w.clock]! + Math.PI / 2,
+  })
+  return terms
 }
 export const swellSum = (terms: readonly SwellTerm[]) =>
   terms.reduce((sum, { size, angle }) => sum + size * Math.sin(angle), 0)
 /** The same sum for many points at one moment, with the settings read once. */
 export function swellField(s: Settings, t: number, apart?: readonly number[]) {
   const { chaos, phase } = s, turns = swellTurns(s, t, apart), cycle = s.pi / Math.PI, drift = t * 0.72
-  const parts = swellTerms(s, 0).map(({ k, size }, i) => {
+  const terms = swellTerms(s, 0)
+  const ocean = terms.slice(swellPaths.length).reduce((sum, w) => sum + w.size, 0)
+  const parts = terms.slice(0, swellPaths.length).map(({ k, size }, i) => {
     const [dx, dz] = swellPaths[i]!
     return { size, along: k * dx, across: k * dz, dx, dz, turn: turns[i]! }
   })
@@ -40,10 +49,10 @@ export function swellField(s: Settings, t: number, apart?: readonly number[]) {
     let sum = 0
     for (const p of parts)
       sum += p.size * Math.sin(cycle * (p.along * x + p.across * z + phase + chaos * Math.sin((x * p.dz + z * p.dx) * 1.8 + drift)) - p.turn)
-    return sum
+    return ocean ? sum + ocean * incomingWave(x, z, turns) : sum
   }
 }
-/** The rate of each swell in rad/s, in the order of swellTerms. */
+/** The rate of each pool swell in rad/s, in the order of swellTerms. */
 export const swellRates = [0.74, 0.95, 1.04, 0.78] as const
 const swellPaths = [[0.48, 0.88], [-0.87, 0.49], [0.48, 0.88], [-0.36, 0.93]] as const
 /** Meters from crest to crest. The scene's own π turns the wave faster or

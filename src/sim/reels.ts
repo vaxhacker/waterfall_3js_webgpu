@@ -1,6 +1,7 @@
 import { gorgeSeasons } from './places'
 import { multnomahCues } from './multnomah-views'
 import { strandlineScenes } from './strandline-tour'
+import { pacificScenes } from './pacific-coast'
 import { scenes as rockhoundScenes } from './rockhound-tour'
 import { scenes as waterwayScenes } from './waterway-tour'
 import { betweenTwoSeconds, heldWater } from './zero-tour'
@@ -167,6 +168,7 @@ export const reelsThrough119: Reel[] = [
 export const laterReels: Reel[] = [
   { name: 'Crossing Multnomah Creek', cues: multnomahCues,
     scenes: gorgeSeasons.map(scene => ({ ...scene, exit: { mode: 'Fade', hold: 10, in: .65, out: .65 } })) },
+  { name: 'Where the Falls Meet the Pacific', scenes: pacificScenes },
 ]
 
 export const reels: Reel[] = [...reelsThrough119, ...laterReels]

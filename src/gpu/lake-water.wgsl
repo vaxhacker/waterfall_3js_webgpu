@@ -107,6 +107,31 @@ fn lakeSheen(mu: f32, open: vec3f) -> f32 {
   return min(1., sqrt(mu * mu + .03 + 2. * open.z));
 }
 
+// A crest spills first over shallow water. Fragments of foam hang behind
+// it, with a thin fringe where the advancing sheet meets dry ground.
+fn surfFoam(p: vec2f, depth: f32, gap: f32, grain: f32, pixel: f32) -> f32 {
+  let size = g.shore.w * g.waves.x;
+  let shallows = 1. - smoothstep(.14 + size, .34 + 3.7 * size, depth);
+  let wave = oceanWave(p);
+  // Drift with the orbit of the wave. Filter the smaller pores out
+  // when a pixel covers more than a few centimetres of water.
+  let q = p + size * vec2f(.4 * wave.y, .83 * wave.z);
+  let islands = noise(q * vec2f(3.5, 5.6)) - .5;
+  let pores = noise(q * 13. + 1.7 * islands) - .5;
+  let fine = mix(pores, 0., smoothstep(.025, .14, pixel));
+  let froth = .57 * islands + .87 * fine + .7 * (grain - .5);
+  // The steep leading face breaks first. The back of each crest
+  // leaves rows of bubbles with irregular windows of clear water.
+  let crest = wave.x + .31 * wave.z + .76 * froth;
+  let spill = smoothstep(.66 - .61 * shallows, 1.19 - .33 * shallows, crest);
+  let torn = smoothstep(-.27, .38, froth + .16 * wave.z);
+  let lip = min(gap, max(0., depth + size * wave.x) * 2.);
+  let lace = (1. - smoothstep(.01, .23, lip - .14 * froth)) * (.42 + .54 * torn);
+  let wash = max(lace, spill * (.105 + .895 * shallows) * (.16 + .84 * torn));
+  return
+    sat(wash * g.surface.x * g.fx.y * 1.24) * smoothstep(0., .14, size) * (1. - smoothstep(.21, .76, pixel));
+}
+
 // How deep the lake is here, from the ground under the pool.
 fn lakeDepth(id: u32) -> f32 {
   let n = u32(g.detail.x);

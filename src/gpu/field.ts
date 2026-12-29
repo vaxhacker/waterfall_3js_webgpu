@@ -5,7 +5,7 @@ import { forgePit } from '../sim/forge'
 import { foundryTerrain } from '../sim/foundry'
 import { PIT } from '../sim/hearth'
 import { frontLand } from '../sim/ice-front'
-import { hasLakeCliff, lakeCliffTerrain } from '../sim/lake-cliff'
+import { hasLakeCliff, lakeCliffTerrain, lakeLand } from '../sim/lake-cliff'
 import { hallTerrain } from '../sim/liminal'
 import { machineTerrain } from '../sim/machines'
 import { maskTerrain } from '../sim/mask'
@@ -91,6 +91,7 @@ export const fieldKey = (s: Settings) => {
     ...(hasLakeCliff(s)
       ? [...cliffKey(s), s.foliage ? s.cliffTrees : 0, ...lakeCliffTerrain.map(key => s[key]), slideShape(s)]
       : []),
+    ...(s.beachWidth && lakeLand(s) ? ['beach', s.beachWidth] : []),
     ...(frontLand(s) ? ['ice front'] : []),
   ].join('/')
 }

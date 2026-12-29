@@ -23,7 +23,7 @@ One checkbox covers the whole review above. Replace “Pending” with a linked 
 
 ## Review queue
 
-**0 of 520** scenes signed off in this pass. Every link loads the named scene. A lightning bolt indicates lightning. Other scenes can contain flashes or rapid movement.
+**0 of 524** scenes signed off in this pass. Every link loads the named scene. A lightning bolt indicates lightning. Other scenes can contain flashes or rapid movement.
 
 ### Natural wonders
 
@@ -820,3 +820,10 @@ One checkbox covers the whole review above. Replace “Pending” with a linked 
 ### Crossing Multnomah Creek
 
 - [ ] 520 · [Closed Until the Thaw](https://thewaterfall.co/#p=k5nvt2) · 1 tour — Pending
+
+### Where the Falls Meet the Pacific
+
+- [ ] 521 · [Torrey Pines Falls](https://thewaterfall.co/#p=2izfy3) · 1 tour — Pending
+- [ ] 522 · [Del Mar at Low Tide](https://thewaterfall.co/#p=yvkruv) · 1 tour — Pending
+- [ ] 523 · [Moonlight Beach Break](https://thewaterfall.co/#p=1cf92co) · 1 tour — Pending
+- [ ] 524 · [La Jolla Shores](https://thewaterfall.co/#p=1m2ytxa) · 1 tour — Pending

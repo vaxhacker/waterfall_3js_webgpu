@@ -605,7 +605,7 @@ Use the edit button on a macro to see each slider, range and curve. After moving
 </details>
 
 <details>
-<summary><strong>501–520</strong> · Bellows Below the Falls to Closed Until the Thaw</summary>
+<summary><strong>501–524</strong> · Bellows Below the Falls to La Jolla Shores</summary>
 
 | Scene | Macros 1 and 2 | Sound follows | First macro preset and scene note |
 | --- | --- | --- | --- |
@@ -629,6 +629,10 @@ Use the edit button on a macro to see each slider, range and curve. After moving
 | 518 · [Before the Footprints](https://thewaterfall.co/#p=ijw68j) | Grazing light + Fan out | **3 Discharge** · ↑ Tidal swell, ↓ Wave period | **First light on sand** · Let the sun climb across the back wall. Show wet detail across the stone. |
 | 519 · [Each Grain Casts a Shadow](https://thewaterfall.co/#p=1gzc7ss) | Grazing light + Clear crest | **2 Clear crest** · ↓ Low roar, ↑ Fine spray | **Edge of the shadow** · Show wet detail across the stone. Lift the sun back off the water. |
 | 520 · [Closed Until the Thaw](https://thewaterfall.co/#p=k5nvt2) | Over the edge + Whitewater | **1 Over the edge** · ↑ Tidal swell, ↓ Wave period | **Ice on both sides** · Open the lip and deepen its ridges. Cut bright veins into the ice. |
+| 521 · [Torrey Pines Falls](https://thewaterfall.co/#p=2izfy3) | Incoming surf + Discharge | **1 Incoming surf** · ↑ Bubble density, ↑ Diffusion | **Gold on the bluff** · Raise the incoming waves and curl the foam. Open the lip and swell the falling sheet. |
+| 522 · [Del Mar at Low Tide](https://thewaterfall.co/#p=yvkruv) | Incoming surf + Thread the gaps | **1 Incoming surf** · ↓ Tidal swell, ↑ Wave period | **Room to walk** · Let small waves lap at the sand. Carry sharp rings across the water. |
+| 523 · [Moonlight Beach Break](https://thewaterfall.co/#p=1cf92co) | Incoming surf + Discharge | **1 Incoming surf** · ↑ Tidal swell, ↓ Wave period | **The next set** · Raise the incoming waves and curl the foam. Drive spray high above the white landing. |
+| 524 · [La Jolla Shores](https://thewaterfall.co/#p=1m2ytxa) | Incoming surf + Clear shallows | **1 Incoming surf** · ↓ Low roar, ↑ Fine spray | **Through the shallows** · Reveal the stones under the shallows. Raise the incoming waves and curl the foam. |
 
 </details>
 
@@ -638,9 +642,9 @@ The 1.2.1 review covered the subject, framing, movement and light of the first 4
 
 Two of those checks changed the mapping. At full travel, **Hard edges** turned the city walls and fog in [Channel 85](https://thewaterfall.co/#p=1rh7wh7) the same grey. Keeping five levels per colour channel preserves the signs. In **A Pocket of Air**, the focus pull barely registered inside the band of sharp detail. **Focus travel** now tightens the frame a little as the sweep widens.
 
-- 520 scenes have 5,561 macro slots linking to 1,192 different public sliders. Each bank has a distinct set of visual destinations even when the labels and their order are ignored.
-- The [sweep tests](../../tests/macros.test.mjs) check 128 controller positions on each of the 4,160 picture faders. Every one produces 128 distinct sets of visual values. Tests also check the endpoints on each of the 25,039 links. A small change can be subtle in the final image.
-- The [combination tests](../../tests/macro-audit.mjs) cover every single endpoint, every pair and every simultaneous extreme for each scene’s actual fader count. That gives 1,331,702 control states. They also exercise LFO and sidechain motion, hand edits, stored pivots, A/B swaps, both morph modes and scene links.
-- The [preset checks](../../tests/macro-presets.mjs) compare all 4,160 sets of positions and the resulting slider values, including three samples with each scene’s own modulation active. Each picture fader has seven distinct moves away from centre and one at centre.
+- 524 scenes have 5,596 macro slots linking to 1,194 different public sliders. Each bank has a distinct set of visual destinations even when the labels and their order are ignored.
+- The [sweep tests](../../tests/macros.test.mjs) check 128 controller positions on each of the 4,192 picture faders. Every one produces 128 distinct sets of visual values. Tests also check the endpoints on each of the 25,201 links. A small change can be subtle in the final image.
+- The [combination tests](../../tests/macro-audit.mjs) cover every single endpoint, every pair and every simultaneous extreme for each scene’s actual fader count. That gives 1,334,108 control states. They also exercise LFO and sidechain motion, hand edits, stored pivots, A/B swaps, both morph modes and scene links.
+- The [preset checks](../../tests/macro-presets.mjs) compare all 4,192 sets of positions and the resulting slider values, including three samples with each scene’s own modulation active. Each picture fader has seven distinct moves away from centre and one at centre.
 
 - The [Music tests](../../tests/music-macros.mjs) check the signal paths from each source through mute, solo, dry, sends and returns. [The scene checklist](SCENE-FINAL.md) separately tracks listening and visual review.

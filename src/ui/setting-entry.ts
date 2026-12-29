@@ -3,6 +3,7 @@ import { worksRunning } from '../sim/headworks-design'
 import { gorgeLand } from '../sim/basalt-gorge'
 import { lakeLand } from '../sim/lake-cliff'
 import { excavated } from '../sim/liminal'
+import { sceneBase } from '../sim/scene-base'
 import type { Settings } from '../sim/settings'
 import { stationRoof } from '../sim/station'
 import { settingLabel } from './catalog'
@@ -27,6 +28,18 @@ function gate(key: Field, s: Settings): readonly [Field, string] | undefined {
   if (key === 'highlights' && !s.hdr) return on('hdr')
   if (either(key, 'floorDrain', 'floorRelief', 'floorErosion') && !s.hardFloor) return on('hardFloor')
   if (key === 'depth' && s.hardFloor) return off('hardFloor')
+  if (either(key, 'beachWidth', 'oceanSwell')) {
+    if (s.region !== 'Lake cliff') return ['region', 'Choose the Lake cliff landscape']
+    const base = sceneBase(s)
+    if (base === 'gallery') return ['hallCut', 'Leave the landscape in place']
+    if (base === 'pool') return off('resortEnabled')
+    if (!lakeLand(s)) {
+      const cut = s.cityBasin > 0 ? 'cityBasin' : s.citySluice > 0 ? 'citySluice' : 'machineCut'
+      return [cut, `Set ${settingLabel(cut)} to zero`]
+    }
+    if (key === 'oceanSwell' && s.hardFloor) return off('hardFloor')
+    if (key === 'oceanSwell' && !s.ripple) return ['ripple', 'Raise Ripple strength']
+  }
   if (key.startsWith('flood')) {
     if (s.hardFloor) return off('hardFloor')
     if (worksRunning(s) && either(key, ...waterline)) return ['worksEnabled', 'HEADWORKS sets the waterline. Turn off HEADWORKS']

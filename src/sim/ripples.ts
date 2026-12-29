@@ -1,4 +1,5 @@
 import { poolTide } from './orrery'
+import { oceanAmplitude } from './lake-cliff'
 import { floodLevel, floodLimit } from './flood-memory'
 import type { Settings } from './settings'
 
@@ -45,7 +46,7 @@ export const rippleAdvice = {
   rippleScatter:'Separate a continuous strip of reflected light into small flecks on raised water. Zero gives graphic rings and one follows the light and surface slope.',
 }
 /** Settings whose home is RiPPLEZ: the rings, the swell and the pool solver. */
-export const ripplezKeys = ['ripple', ...(Object.keys(rippleDefaults) as (keyof typeof rippleDefaults)[]), 'swell', 'waveK', 'harmonic', 'phase', 'travel', 'damping', 'chop'] as const
+export const ripplezKeys = ['ripple', ...(Object.keys(rippleDefaults) as (keyof typeof rippleDefaults)[]), 'swell', 'waveK', 'harmonic', 'phase', 'travel', 'damping', 'chop', 'oceanSwell'] as const
 export const rippleUniforms = (s: Settings) => [
   s.rippleSize,
   s.rippleRate,
@@ -87,7 +88,7 @@ export function displacementLimit(s: Settings, t: number, rings: Float32Array) {
   // 0.022 + 0.012 = 0.077. Counting a full crest and echo in every live ring makes
   // this bound independent of their phases.
   const swell = (s.swell * (0.077 + 0.018 * s.harmonic)) / (1 + 0.61 * Math.log10(1 + s.viscosity))
-  return tide + (s.ripple / 100) * (swell + 0.068 * wakes * s.rippleSize * (1 + 0.46 * s.rippleEcho))
+  return tide + (s.ripple / 100) * (swell + oceanAmplitude(s) + 0.068 * wakes * s.rippleSize * (1 + 0.46 * s.rippleEcho))
 }
 
 /** How fast the four long waves of the pool turn, in rad/s. See poolSwell in common.wgsl. */
@@ -124,6 +125,22 @@ export class SwellClock {
   }
 }
 
+// Two trains and a bound harmonic. Each uses the same clock as a pool
+// swell, so changing travel preserves the crests already approaching land.
+// The components also drive the wave plots. See oceanWave in common.wgsl.
+export const oceanWaves = [
+  { x: 0.19, z: -1.26, weight: 0.68, clock: 0, rate: 1 },
+  { x: 0.38, z: -2.52, weight: 0.12, clock: 0, rate: 2 },
+  { x: -0.68, z: -2.51, weight: 0.2, clock: 1, rate: 1 },
+] as const
+
+export function incomingWave(x: number, z: number, turns: readonly number[]) {
+  let height = 0
+  for (const w of oceanWaves)
+    height += w.weight * Math.cos(w.x * x + w.z * z - w.rate * turns[w.clock]!)
+  return height
+}
+
 // The four long waves in common.wgsl and eight travelling rings in
 // pool.wgsl are available at each physics tick, even without a GPU.
 // The finer capillary grid remains on the device.
@@ -141,6 +158,7 @@ export function poolSurface(s: Settings, t: number, rings: Float32Array, tide: n
   const ice = s.freeze / 100
   const strength = s.ripple / 100
   const cover = 1 - s.iceGlaze * smooth(0.35, 0.96, ice)
+  const ocean = oceanAmplitude(s)
   return (x: number, z: number) => {
     function swell(dx: number, dz: number, k: number, wave: number) {
       const modulation = (x * dz + z * dx) * 1.8 + t * 0.72
@@ -153,6 +171,7 @@ export function poolSurface(s: Settings, t: number, rings: Float32Array, tide: n
       0.018 * harmonic * swell(0.48, 0.88, 2 * waveK, 2) +
       0.012 * swell(-0.36, 0.93, 7.8, 3)
     let height = (amplitude * long) / thickness
+    if (ocean) height += ocean * incomingWave(x, z, turns)
     for (let j = 0; j < rings.length; j += 4) {
       const size = rings[j + 3]!
       const age = t - rings[j + 2]!

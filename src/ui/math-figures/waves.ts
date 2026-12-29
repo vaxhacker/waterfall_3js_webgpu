@@ -1,3 +1,4 @@
+import { oceanAmplitude } from '../../sim/lake-cliff'
 import { bubbleNumbers } from '../../sim/thermal'
 import { jetSection, slopeSpeed } from '../../sim/nappe'
 import { slides } from '../../sim/rock-slide'
@@ -13,7 +14,8 @@ const bound = ({ s }: MathFrame) => Math.max(0.01, swellTerms(s, 0).reduce((sum,
 
 const pool: MathFigure = {
   id: 'pool', name: 'The pool, 12 by 8 m', lead: true, height: 176,
-  note: () => 'Four swells added up. Drag sideways to shift them.',
+  note: ({ s }) => oceanAmplitude(s) ? 'Pool swells and incoming surf. Drag to shift the pool swells.' :
+    'Four swells added up. Drag sideways to shift them.',
   draw(pen, frame) {
     const rows = 26, columns = 72, top = bound(frame)
     const rise = pen.height * 0.13, field = swellField(frame.s, frame.t, frame.swell)
@@ -44,7 +46,8 @@ const pool: MathFigure = {
 
 const section: MathFigure = {
   id: 'section', name: 'Surface swell', height: 150,
-  note: () => 'A line across the pool at z = 0. White is the sum.',
+  note: ({ s }) => oceanAmplitude(s) ? 'White includes the surf. Cyan traces the incoming waves.' :
+    'A line across the pool at z = 0. White is the sum.',
   draw(pen, frame) {
     const top = bound(frame) * 100
     const chart = pen.chart({ from: 0, to: 12 }, { from: -top * 1.05, to: top * 1.05 }, { x: 'm', y: 'cm' })
@@ -54,6 +57,8 @@ const section: MathFigure = {
     }
     const field = swellField(frame.s, frame.t, frame.swell), sum = (x: number) => 100 * field(x, 0)
     names.forEach((_, i) => { chart.curve(one(i), plotInk.series[i]!, { width: 1 }) })
+    if (oceanAmplitude(frame.s))
+      chart.curve(x => 100 * swellSum(swellTerms(frame.s, frame.t, x, 0, frame.swell).slice(names.length)), '#61e5ef')
     chart.curve(sum, plotInk.text, { width: 2.2, count: 160 })
     pen.legend(names.map((name, i) => [name, plotInk.series[i]!] as const))
     chart.read([[plotInk.text, sum, (v) => show(v, 2, 'cm')]], (x) => show(x, 1, 'm'))
@@ -62,7 +67,7 @@ const section: MathFigure = {
 
 /** Arrows joined tip to tail. The height of the last tip is the swell. */
 const arrows: MathFigure = {
-  id: 'arrows', name: 'Four arrows make the wave',
+  id: 'arrows', name: 'Arrows make the wave',
   note: ({ s, t, swell }) => `At the pool’s center: ${show(100 * swellSum(swellTerms(s, t, 0, 0, swell)), 2)} cm`,
   height: 150,
   draw(pen, { s, t, swell }) {
@@ -75,7 +80,7 @@ const arrows: MathFigure = {
       const from = tip, size = term.size * scale
       tip = { x: from.x + size * Math.cos(term.angle), y: from.y - size * Math.sin(term.angle) }
       pen.ring(from, size, plotInk.axis)
-      return [from, tip, plotInk.series[i]!] as const
+      return [from, tip, plotInk.series[i] ?? '#61e5ef'] as const
     })
     for (const [from, to, color] of chain) pen.arrow(from, to, color)
     const seconds = 6
@@ -101,7 +106,7 @@ const speed: MathFigure = {
       { x: 'm long', y: 'm/s', ticksX: [0.2, 0.5, 1, 2, 5, 10], formatX: String })
     const at = (rate: number) => (length: number) => crestSpeed(s, swellLength(s, length), rate)
     chart.curve(at(swellRates[0]), plotInk.quiet, { width: 1.5 })
-    const lengths = swellTerms(s, 0).map(({ k }) => swellLength(s, k))
+    const lengths = swellTerms(s, 0).slice(0, names.length).map(({ k }) => swellLength(s, k))
     lengths.forEach((length, i) => { chart.spot(length, at(swellRates[i]!)(length), plotInk.series[i]!) })
     pen.legend(names.map((name, i) => [name, plotInk.series[i]!] as const))
     chart.read([[plotInk.quiet, at(swellRates[0]), (v) => show(v, 2, 'm/s')]], (x) => show(x, 2, 'm'))

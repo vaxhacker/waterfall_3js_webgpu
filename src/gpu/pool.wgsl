@@ -1186,10 +1186,11 @@ fn poolFS(v: Pool) -> ZonePixel {
   }
   var volume = tint * (0.24 + 0.35 * l + 0.12 * exp(-dist * 0.5));
   if (atLake() && g.scene.w == 0.) {
+    let depth = select(v.film, max(.001, v.film + p.y), g.shore.w > 0.);
     var body =
       lakeBody(
-        min(length(end - p), v.film / max(.35, -dir.y)),
-        v.film,
+        min(length(end - p), depth / max(.35, -dir.y)),
+        depth,
         l,
         poolPigment(tint),
         smoothstep(20., 60., length(g.eye.xyz - p)),
@@ -1604,6 +1605,15 @@ fn poolFS(v: Pool) -> ZonePixel {
       let film =
         torn.cover * mix(mix(1., fine.cover, .55), 1., torn.thick) * mix(1., sat(2. * g.bubbleSkin.z), boil);
       foam = mix(foam, max(film, sat(1.6 * boil) * foam), near);
+    }
+    // Breaking crests have their own air supply, even away from the
+    // impact plume. Keep them when the plume's bubble film recedes.
+    if (atLake() && g.shore.w > 0.) {
+      let grain = .42 * cells + .35 * turbulence + .23 * grainFoam;
+      let surf = surfFoam(p.xz, v.film + poolStage(), gap, grain, pixel) * water;
+      let light = skyTint() * (.68 + .69 * grain) + lightColor() * (.16 * l);
+      white = mix(white, light, sat((surf - foam) * 2.));
+      foam = max(foam, surf);
     }
   }
   foam = sat((foam + (1. - water) * spirals * (.51 + .71 * turbulence)) * (1. - .86 * throat));

@@ -77,6 +77,14 @@ Leave **Apps → Waterfall Designer** open beside **Explorer → Fluid → Pool 
 
 For a calmer pool under a strong fall, turn down **Surface swell** and **Current**, then lower **Fluid → Hydrodynamics → Impact impulse**. To isolate the basin while you work, turn off **HEADWORKS** if active and set **Flow rate** to zero. Let existing spray settle. Compare [the same basin with the falls off and on](reviews/MORPHEUS-31.md#one-pool-two-flows). The pool and falls share gravity and liquid properties. **K0LORS → Materials** can tint **Waterfall** and **Pool & river** separately.
 
+### Take the falls to the Pacific
+
+Open **Torrey Pines Falls** in Scenes, or play **Where the Falls Meet the Pacific** in Tours. These four imagined waterfalls borrow their beaches from Torrey Pines, Del Mar, Encinitas and La Jolla Shores. Turn on sound to hear **Shore wash** in the Field Recorder. In Macros, move **Incoming surf** to bring in a stronger set of waves.
+
+To try another waterfall, open **Explorer → World → Beach & ocean**. Choose **Sandy beach**, **Open ocean**, **Surf cove** or **Still beach** and press **Apply**. The recipes expose the Lake cliff terrain, bypassing rooms, pools and excavations, and switch off Hard floor. Change **Beach width** to move the shoreline. At zero the water meets the rock. Under **Lake cliff**, bend the shoreline around the waterfall or extend **Shallow water** to broaden the surf zone.
+
+**Ocean swell** sets the height of the incoming crests. The **Ocean** fader under **Pool waves** in **RiPPLEZ** controls the same setting. Adjust **Ripple strength** and **Travel** to change the height and pace of all waves. **Shore foam** controls the breakers. Try **Flood memory** to wash higher up the beach, or skip a stone across the channel. Lower both beach and ocean controls to zero to return to the original lake.
+
 ### Run a seasonal catchment
 
 In **Fluid → Pool & shoreline**, set **Seasonal runoff** to 100% and **Year length** to 60 seconds. Start in midwinter, watch the snow and ice recede, then look for the spring peak after 15 seconds. The annual cycle is an idealized snow store. Its rate of change scales the supply, while a prescribed pool rise adds to existing floods. HEADWORKS retains control of its own waterline.

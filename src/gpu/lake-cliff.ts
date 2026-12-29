@@ -203,8 +203,14 @@ export function lakeCliffMesh(scene: Settings, tri: Triangle, preview = false) {
   }
   meadow(s, form, tri, preview, start)
   core(s, form, tri)
-  shelf(s, form, tri, preview)
-  blocks(s, form, tri, preview)
+  if (s.beachWidth > 0) {
+    const distance = shoreDistance(form, 48)
+    beach(s, distance, tri, preview)
+    blocks(s, form, tri, preview, distance)
+  } else {
+    shelf(s, form, tri, preview)
+    blocks(s, form, tri, preview)
+  }
 }
 
 /** Which way the ground on top faces. */
@@ -400,7 +406,7 @@ export function lakeFloor(s: Settings, d: number, x: number, z: number) {
   // It ends before the pool does. Beyond that the lake is only deep.
   const edge = Math.min(1, Math.max(0, (z - s.basin + 19) / 6)) ** 2
   const plunge = 1.15 * Math.exp(-(((x + 0.72) / 2.6) ** 2) - ((z + 0.9) / 1.7) ** 2)
-  return Math.max(
+  const bed = Math.max(
     -s.depth,
     -2.6 * edge -
       0.42 -
@@ -409,6 +415,63 @@ export function lakeFloor(s: Settings, d: number, x: number, z: number) {
       0.1 * Math.max(0, d - wide) -
       plunge,
   )
+  if (!s.beachWidth) return bed
+
+  // The plunge scours a channel through the strand. Let the banks fan out
+  // towards the sea, even on a wide lip or when the stream is turned off.
+  const mouth = Math.max(0, z)
+  const channel = Math.abs(x + 0.72 - 0.27 * sin(0.81 * z)) - 1.38 * s.lip - 0.19 - 0.09 * mouth
+  const t = Math.min(1, Math.max(0, channel / (3.5 + 0.16 * mouth)))
+  const bank = t * t * (3 - 2 * t)
+  const width = s.beachWidth * (1.04 + 0.12 * sin(0.46 * x + 0.1 * z) + 0.06 * cos(0.86 * x - 0.33 * z))
+  // Gentle foreshore, then a steeper descent to the original sandy shelf.
+  // The outlying beach tapers into deep water instead of ending at the grid.
+  const run = Math.max(0, d) - width
+  const drop = Math.max(0, run - 0.15 * wide)
+  const rim = Math.max(0, Math.abs(x) - 34, Math.abs(z) - 22)
+  const sand = Math.min(0.78, -0.13 * run) + 0.19 * swell - 0.048 * drop ** 2 - 0.09 * rim ** 2
+  const slope = Math.min(sand, 0.26 * (channel - 2.25) + 0.1 * swell)
+  const strand = slope + (sand - slope) * bank
+  return bed + Math.max(0, strand - bed) * Math.min(1, s.beachWidth / 0.5) * Math.min(1, 3 * t)
+}
+
+/** A single beach mesh crosses the pool boundary. Turning a strip along each
+ * cliff normal would fold the dry sand back on itself in a tight cove.
+ * Material 0 writes the collision raster. Shade 2 is beyond the last cliff
+ * coordinate and marks sand for the bank shader, independent of the rock. */
+function beach(s: Settings, distance: (x: number, z: number) => number, tri: Triangle, preview: boolean) {
+  const axis = (end: number) => {
+    const half = []
+    for (let x = 0; x < end; x += (preview ? 0.56 : 0.3) * Math.max(1, x / 9)) half.push(x)
+    return [
+      ...half
+        .slice(1)
+        .reverse()
+        .map(x => -x),
+      ...half,
+    ]
+  }
+  const xs = axis(46),
+    zs = axis(34)
+  const grid = zs.map(z => xs.map((x): Point => [x, lakeFloor(s, distance(x, z), x, z), z]))
+  const normals = grid.map((row, j) =>
+    row.map((p, i) => facing(row[i - 1] ?? p, grid[j + 1]?.[i] ?? p, row[i + 1] ?? p, grid[j - 1]?.[i] ?? p)),
+  )
+  for (let j = 1; j < grid.length; j++) {
+    const top = grid[j - 1]!,
+      bottom = grid[j]!,
+      up = normals[j - 1]!,
+      down = normals[j]!
+    for (let i = 1; i < xs.length; i++) {
+      const a = top[i - 1]!,
+        b = top[i]!,
+        c = bottom[i]!,
+        d = bottom[i - 1]!
+      if (Math.max(a[1], b[1], c[1], d[1]) <= -s.depth + 0.001) continue
+      tri(a, d, c, 0, 2, up[i - 1], down[i - 1], down[i])
+      tri(a, c, b, 0, 2, up[i - 1], down[i], up[i])
+    }
+  }
 }
 
 function shelf(s: Settings, form: CliffForm, tri: Triangle, preview: boolean) {
@@ -471,7 +534,13 @@ function shelf(s: Settings, form: CliffForm, tri: Triangle, preview: boolean) {
 }
 
 /** Slabs that broke off the cap and lie at the foot of the cliff. */
-function blocks(s: Settings, form: CliffForm, tri: Triangle, preview: boolean) {
+function blocks(
+  s: Settings,
+  form: CliffForm,
+  tri: Triangle,
+  preview: boolean,
+  distance?: (x: number, z: number) => number,
+) {
   const n = preview ? 3 : 5
   for (let k = 0; k < 74; k++) {
     const r = (id: number) => form.chance(k, 20 + id)
@@ -488,7 +557,7 @@ function blocks(s: Settings, form: CliffForm, tri: Triangle, preview: boolean) {
       w = size * (0.8 + 0.7 * r(4)),
       h = size * (0.35 + 0.45 * r(5)),
       t = size * (0.7 + 0.5 * r(6))
-    const y = lakeFloor(s, d - foot, cx, cz) + h * 0.55,
+    const y = lakeFloor(s, distance?.(cx, cz) ?? d - foot, cx, cz) + h * 0.55,
       yaw = r(7) * PI,
       pitch = (r(8) - 0.5) * 0.7,
       roll = (r(9) - 0.5) * 0.7

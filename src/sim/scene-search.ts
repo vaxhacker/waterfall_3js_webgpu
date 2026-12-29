@@ -7,6 +7,8 @@ import { industrialBeds } from './industrial'
 import { branching } from './branches'
 import { chantStyles } from './chant-score'
 import { riverFlow } from './environment'
+import { lakeLand, oceanAmplitude } from './lake-cliff'
+import { sceneBase } from './scene-base'
 import { sceneFlashes } from './flashes'
 import { worldEditions, worldFinishes } from './vr-world'
 import { category, note } from './gallery'
@@ -53,6 +55,8 @@ export function settingTags(s: Settings) {
   }
   if (s.region === 'Pyramids') add('egypt', 'desert')
   if (s.region === 'Lake cliff') add('sandstone', 'headland', 'shore', 'lake')
+  if (s.beachWidth && lakeLand(s) && sceneBase(s) === 'landscape') add('beach', 'sand', 'coast')
+  if (oceanAmplitude(s)) add('ocean', 'surf', 'breakers')
   if (s.region === 'Basalt gorge') add('basalt', 'lava', 'canyon', 'two falls', 'forest', 'Multnomah Falls', 'Benson Bridge', 'Columbia River Gorge', 'Oregon')
   if (s.region === 'Ancient ruins') add('temple', 'columns', 'architecture')
   if (s.relicGate || s.relicBays) add('temple', 'flooded city', 'architecture')

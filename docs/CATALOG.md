@@ -99,10 +99,11 @@ Tour lengths cover one pass. A tour can customize lighting, timing, sound and co
 | [Dub at Low Water](https://thewaterfall.co/#t=1vpbx2w) | 2 min 58 s | 5 | Parallax at Dam Seven | Blue Hour at the Spill |
 | [Night Glass FM](https://thewaterfall.co/#t=ws9cf2) | 2 min 48 s | 7 | Midnight Spillway | The Drowned Arcade |
 | [Crossing Multnomah Creek](https://thewaterfall.co/#t=1rrn40) | 1 min 9 s | 8 | Multnomah Falls | Closed Until the Thaw |
+| [Where the Falls Meet the Pacific](https://thewaterfall.co/#t=wallpo) | 1 min 5 s | 4 | Torrey Pines Falls | La Jolla Shores |
 
 ## Scenes
 
-Use Find in your browser to search 520 scenes across 92 collections. Numbers match the in-app library. A lightning marker means the preset enables lightning. Other flashes are possible in heavily stylized shots.
+Use Find in your browser to search 524 scenes across 93 collections. Numbers match the in-app library. A lightning marker means the preset enables lightning. Other flashes are possible in heavily stylized shots.
 
 ### Natural wonders
 
@@ -1083,3 +1084,12 @@ Use Find in your browser to search 520 scenes across 92 collections. Numbers mat
 | No. | Open scene | Liquid | Look | What to watch |
 | ---: | --- | --- | --- | --- |
 | 520 | [Closed Until the Thaw](https://thewaterfall.co/#p=k5nvt2) | Water | Ultra photorealistic | The ice has climbed down both sides all week. Only the middle is still water, and nobody is allowed on the bridge. |
+
+### Where the Falls Meet the Pacific
+
+| No. | Open scene | Liquid | Look | What to watch |
+| ---: | --- | --- | --- | --- |
+| 521 | [Torrey Pines Falls](https://thewaterfall.co/#p=2izfy3) | Water | Ultra photorealistic | Imagine a stream spilling through the sandstone above Flat Rock. Follow the foam to the long strip of wet sand. |
+| 522 | [Del Mar at Low Tide](https://thewaterfall.co/#p=yvkruv) | Water | Ultra photorealistic | A thin veil drops into a channel through the sand. The next wave climbs both banks. |
+| 523 | [Moonlight Beach Break](https://thewaterfall.co/#p=1cf92co) | Water | Ultra photorealistic | Look along the cliff from the water. A pair of wave trains crosses below the falling stream. |
+| 524 | [La Jolla Shores](https://thewaterfall.co/#p=1m2ytxa) | Water | Ultra photorealistic | From above the breakers, trace the bright shallows around the cove to the foot of the falls. |

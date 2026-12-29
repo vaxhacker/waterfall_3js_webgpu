@@ -51,7 +51,7 @@ import './preset-picker'
 import './rock-formation-controls'
 import { iceFrontBank } from './ice-front'
 import { gorgeBank } from './basalt-gorge'
-import { lakeCliffBank } from './lake-cliff'
+import { coastBank, lakeCliffBank } from './lake-cliff'
 import './pressure'
 import './river'
 import './landscape-controls'
@@ -163,6 +163,7 @@ export class SceneFolder extends SettingsPanel {
     World: [
       { body: (p) => html`${p.control('region')}
         <landscape-controls .settings=${p.base ?? p.settings} .live=${p.settings}></landscape-controls>` },
+      { title: 'Beach & ocean', body: (p) => p.bank(coastBank) },
       { title: 'Moonfall', body: (p) => p.bank(veilBank) },
       { title: 'Checkerball & floor', body: (p) => p.bank(checkerControls(p.settings)) },
       { title: 'Particles & fog', body: (p) => html`

@@ -82,7 +82,7 @@ export interface Reading {
   unit: string
 }
 
-// A cross-section through world z=0 of all four GPU swell components.
+// A cross-section through world z=0 of the GPU swell components.
 // Dynamic wave-grid displacement and local impacts are additional terms.
 export const swellAt = (x: number, t: number, s: Settings, apart?: readonly number[]) => swellSum(swellTerms(s, t, x, 0, apart))
 

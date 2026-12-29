@@ -1,6 +1,7 @@
 import { appTitles } from '../app-titles'
 import { html, LitElement, nothing, svg } from 'lit'
 import { galleryPower } from '../sim/hall-programs'
+import { lakeLand, oceanAmplitude } from '../sim/lake-cliff'
 import { galleryOn, sceneBase } from '../sim/scene-base'
 import type { Settings } from '../sim/settings'
 import { destinations, entrances, match, rivers, route, routePatch, type Route } from '../sim/waterway'
@@ -35,6 +36,9 @@ function layouts(): Saved[] {
 function section(s: Settings) {
   const room = galleryOn(s), pool = s.resortEnabled
   const land = sceneBase(s) === 'landscape'
+  const coast = land && lakeLand(s)
+  const beach = coast ? s.beachWidth * 4.5 : 0
+  const surf = coast ? 13 * oceanAmplitude(s) : 0
   const edge = room && s.hallCut === 1 ? 42 : pool ? 58 : 79
   const bank = svg`<path d="M0 67V13l15-9 5 11 14 5 7 12 12 4 6 11 24 8 5 12Z" fill="#447a71"/>
     <path d="M0 67V25l19-6 10 13 13 2 6 11 20 8 4 14Z" fill="#265a57"/>
@@ -49,6 +53,10 @@ function section(s: Settings) {
     <rect width="260" height="72" fill="#102834"/>
     <rect width="260" height="72" fill="url(#grid)"/>
     ${land ? svg`<g clip-path="url(#banks)">${bank}<g transform="translate(260 0) scale(-1 1)">${bank}</g></g>` : nothing}
+    ${beach ? svg`<g fill="#dba766" stroke="#ffdd9f">
+      <path d=${`M44 41Q56 42 ${60 + beach} 52L${71 + beach} 64H44Z`}/>
+      <path d=${`M216 41Q204 42 ${200 - beach} 52L${189 - beach} 64H216Z`}/>
+    </g>` : nothing}
     ${room ? svg`<path d="M42 54V9H218V54M49 54V15H211V54" stroke="#bccbd0" stroke-width="2" fill="none"/>
       ${[54, 93, 132, 171].map(x=>svg`<path d=${`M${x} 53V37a17 17 0 0 1 34 0V53`} fill="#17303a" stroke="#779eaa" stroke-width="2"/>`)}
       <path d="M63 12h23m86 0h23" stroke="#fff7b6" stroke-width="3"/>` : nothing}
@@ -56,6 +64,8 @@ function section(s: Settings) {
     <path d="M121 25l-3 25m8-26-1 17m8-12 1 20m5-26 2 12" stroke="#cdfcf8"/>
     <path d=${pool ? 'M69 51h122v11H69Z' : 'M53 51h154l-26 13H79Z'} fill="#2793b4"/>
     <path d="M82 56h21m5 3h12m13-2h24m8-2h13M100 51q7-8 12-3 6-9 15 0 5-4 10 0 7-6 14 3" fill="none" stroke="#c0faff" stroke-width="1.6"/>
+    ${surf ? svg`<path d=${`M53 51q10 ${-2 * surf} 20 0t20 0m74 0q10 ${-2 * surf} 20 0t20 0`}
+      fill="#2793b4" stroke="#cffbff" stroke-width="1.7"/>` : nothing}
     ${pool ? svg`<path d="M46 47H69V63H191V47H214" fill="none" stroke="#ffca83" stroke-width="3"/>
       <path d="M173 57V42q0-7 7-4m-14 19V42q0-7 7-4m-7 9h7m-7 5h7" stroke="#ffdca4" fill="none" stroke-width="1.5"/>` : nothing}
   </svg>`
@@ -65,6 +75,7 @@ function section(s: Settings) {
 const siteKeys = [
   'region', 'hallBays', 'hallBypass', 'hallCut', 'resortEnabled', 'resortReplace',
   'resortRail', 'resortShades', 'riverEnabled', 'waterwaySource', 'waterwayEntry',
+  'beachWidth', 'oceanSwell', 'hardFloor', 'cityBasin', 'citySluice', 'machineCut',
 ] as const
 
 class LandscapeControls extends LitElement {
@@ -90,10 +101,13 @@ class LandscapeControls extends LitElement {
     const s = this.settings, live = this.live ?? s
     const room = galleryOn(s), indoor = galleryOn(live), pool = live.resortEnabled
     const base = sceneBase(live)
-    const active = indoor ? pool ? 'Indoor pool' : 'Liminal Spaces' : pool ? 'Outdoor pool' : live.region
+    const sea = oceanAmplitude(live)
+    const beach = lakeLand(live) && live.beachWidth > 0
+    const shore = beach ? sea ? 'Beach & ocean' : 'Sandy beach' : sea ? 'Open ocean' : live.region
+    const active = indoor ? pool ? 'Indoor pool' : 'Liminal Spaces' : pool ? 'Outdoor pool' : shore
     const terrain = base !== 'landscape' ? live.region + ' hidden' :
       indoor && !live.hallCut ? 'Sharing ' + live.region :
-      indoor || pool ? 'Fitted to ' + live.region : 'Original terrain'
+      indoor || pool ? 'Fitted to ' + live.region : beach || sea ? 'Lake cliff' : 'Original terrain'
     const banks = match(route(live)).source === 'Forest river' && base !== 'landscape'
     const placement = (key: 'hallCut' | 'resortReplace', label: string) =>
       indexedSelect({ label, hint: advice[key], setting: key }, placementOptions[key], s[key], value => {

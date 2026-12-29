@@ -60,6 +60,7 @@ export const phrases: Readonly<Record<GestureId, Phrase>> = {
   mist: [34, ['Fresh air', 'clear the mist near the landing'], ['Deep mist', 'let mist drift across the landing']],
   pool: [-36, ['Choppy pool', 'break the reflection into little waves'], ['Long mirror', 'calm the waves and lengthen the reflection']],
   shore: [-33, ['Soft banks', 'trace the shallows with a line of foam'], ['Clear banks', 'reveal the stones under the shallows']],
+  surf: [38, ['Gentle wash', 'let small waves lap at the sand'], ['Breaking sets', 'raise the incoming waves and curl the foam']],
   ripples: [36, ['Soft circles', 'shorten the fading rings'], ['Wide circles', 'carry sharp rings across the water']],
   whirl: [35, ['Loose current', 'loosen the swirl around the centre'], ['Strong pull', 'tighten the swirl and pull in the foam']],
   rapids: [39, ['Smooth reach', 'quiet the upper river'], ['Rough water', 'break the upper river into short waves']],

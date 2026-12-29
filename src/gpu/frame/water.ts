@@ -5,7 +5,7 @@ import { shapeUniforms } from '../../sim/drop-profile'
 import { riverVelocity } from '../../sim/environment'
 import { floodActive, floodLevel, shoreBand } from '../../sim/flood-memory'
 import type { GeometryScale } from '../../sim/geometry-detail'
-import { lakeCliffUniforms } from '../../sim/lake-cliff'
+import { lakeCliffUniforms, oceanAmplitude } from '../../sim/lake-cliff'
 import { inBlocks } from '../../sim/long-clock'
 import { neonUniforms } from '../../sim/neon'
 import { orreryUniforms } from '../../sim/orrery'
@@ -64,7 +64,7 @@ export function writeWater(u: FrameWriter, scene: FrameScene, options: Water) {
   u.block('palace', palaceUniforms(s))
   u.block('resort', resortUniforms(s))
   u.row('flood', floodLevel(s, camera.pictureTime), s.floodStain / 100, s.floodMoss / 100, +floodActive(s))
-  u.row('shore', ...shoreBand(authoredSettings(s)), s.floodLife / 100, 0)
+  u.row('shore', ...shoreBand(authoredSettings(s)), s.floodLife / 100, oceanAmplitude(s))
   u.block('highWater', sim.floodMemory.bands)
 }
 

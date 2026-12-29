@@ -1,6 +1,7 @@
 import { appTitles } from '../app-titles'
 import { html, nothing } from 'lit'
 import type { PoolFeed } from '../gpu/pool-monitor'
+import { coastalWater } from '../sim/lake-cliff'
 import { ripplezKeys } from '../sim/ripples'
 import { controls, type Settings } from '../sim/settings'
 import { sliderLabel } from './catalog'
@@ -51,6 +52,7 @@ export class RipplezStudio extends SettingsPanel {
     const { routes, ripple, rippleFoam, rippleGlint, swell } = this.settings, routed = !!routes[key]
     // These act on another setting, so say so while that one is at zero.
     const idle = key !== 'ripple' && !ripple && !routes.ripple ? 'Turn up Ripple strength first.'
+      : key === 'oceanSwell' ? !coastalWater(this.settings) && 'Choose a coast in World → Beach & ocean first.'
       : key === 'rippleScatter' ? !rippleFoam && !rippleGlint && !routes.rippleFoam && !routes.rippleGlint && 'Turn up Foam or Glint first.'
       : (key === 'waveK' || key === 'harmonic' || key === 'phase') && !swell && !routes.swell && 'Turn up the swell’s Height first.'
     const choose = () => { this.chosen = key }
@@ -87,6 +89,7 @@ export class RipplezStudio extends SettingsPanel {
           </section>
           <section aria-label="Pool waves">
             <h2>Pool waves</h2>
+            ${this.one(['oceanSwell', 'Ocean'], 'fader')}
             <div class="trio">${dials(pool, 'small')}</div>
           </section>
         </div>

@@ -677,4 +677,9 @@ export const scores: Readonly<Record<string, Score>> = {
   // Where the Tide Turns
   'Before the Footprints': ['First light on sand', 6, 1, -4, 3, 7, 2, -5, 8],
   'Each Grain Casts a Shadow': ['Edge of the shadow', 1, 5, -3, 7, 4, 2, -6, 8],
+  // Where the Falls Meet the Pacific
+  'Torrey Pines Falls': ['Gold on the bluff', 1, 2, -4, 3, 5, 6, -7, 8],
+  'Del Mar at Low Tide': ['Room to walk', -1, 4, -3, 2, 5, 6, -7, 8],
+  'Moonlight Beach Break': ['The next set', 1, 4, -5, 2, 3, 6, -7, 8],
+  'La Jolla Shores': ['Through the shallows', 2, 1, -4, 3, 5, 7, -6, 8],
 }

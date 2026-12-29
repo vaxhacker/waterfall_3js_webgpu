@@ -32,7 +32,7 @@ async function checkControls(preview, id) {
 }
 
 const pictures = {
-  ripplez: ['ripplez-studio', 1, 20],
+  ripplez: ['ripplez-studio', 1, 21],
   river: ['upstream-river', 1, 9],
   oldgrowth: ['old-growth-studio', 5, 15],
 }
