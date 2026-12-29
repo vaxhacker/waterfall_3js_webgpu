@@ -1,4 +1,6 @@
+import { Vector3 } from 'three'
 import type { Simulation } from '@waterfallsim/studio/scene/dynamics'
+import { spikeReach } from '@waterfallsim/studio/scene/liquid-forms'
 import { dripMoment, hangingDrop } from '@waterfallsim/studio/scene/drips'
 import { draftFrame } from '@waterfallsim/studio/scene/frames'
 import { controls, type Parameter, type Settings } from '@waterfallsim/studio/scene/settings'
@@ -12,7 +14,7 @@ export type SphereFeed = () => Pick<Simulation, 'time' | 'riverTravel' | 'sphere
 
 /** Settings that count whole things get a pair of switches. */
 export const counted: ReadonlySet<string> =
-  new Set<SphereKey>(['orbCount', 'orbRibbons', 'orbSatellites', 'orbSeed', 'orbHalfTurns', 'orbDripSites'])
+  new Set<SphereKey>(['orbCount', 'orbRibbons', 'orbSatellites', 'orbSeed', 'orbHalfTurns', 'orbDripSites', 'orbSpikeCount'])
 
 const inOrder = (fields: readonly SphereKey[]) => [...fields.filter(key => counted.has(key)), ...fields.filter(key => !counted.has(key))]
 
@@ -94,13 +96,16 @@ export function frameOf(s: Settings, at: Sleeve, time = 0, travel = 0, put: Poin
   const still = Object.assign(draftFrame(s), { orbElastic: 0, orbPulse: 0, orbMerge: 0, orbDrift: 0, orbRate: 0 })
   const a = sphereAnchor(s, travel), lead = Math.round(s.orbCount), whole = Math.abs(s.orbOrbit) > brisk
   const swell = 1 + s.orbPulse, stretch = Math.exp(.42 * s.orbElastic / Math.sqrt(.74 + .26 * s.orbTension))
+  still.orbSpikes = 0
+  const tips = spikeReach(s)
   const across = swell * Math.sqrt(stretch), tall = swell * stretch
   for (let turn = 0; turn < (whole ? 12 : 1); turn++) {
     if (whole) still.orbPhase = s.orbPhase + turn * 30
     probe.update(still, whole ? 0 : time, true, undefined, travel)
     for (let n = 0; n < probe.count; n++) {
       const k = headerLength + n * sphereStride, d = probe.data, x = d[k]! - a.x, y = a.y - d[k + 1]!
-      const r = d[k + 3]! * across + s.orbDrift, h = d[k + 4]! * tall + s.orbDrift
+      const reach = n < lead ? tips : 1
+      const r = (d[k + 3] ?? 0) * across * reach + s.orbDrift, h = (d[k + 4] ?? 0) * tall * reach + s.orbDrift
       for (const box of n < lead ? [orbs, all] : [all]) {
         box.left = Math.min(box.left, x - r)
         box.right = Math.max(box.right, x + r)
@@ -137,4 +142,41 @@ export function spotOf(field: SuspendedField, index: number, s: Settings, travel
   if (index >= field.count) return
   const a = sphereAnchor(s, travel), k = headerLength + index * sphereStride, d = field.data
   return { x: x + (d[k]! - a.x) * scale, y: y - (d[k + 1]! - a.y) * scale, r: d[k + 3]! * scale, h: d[k + 4]! * scale }
+}
+
+/** Estimate the dimensions in world metres. The contact ellipsoid encloses the tips and
+ * can be much wider than the projected form. Sample the meridian and
+ * include every tip explicitly so thin spines cannot fall between samples. */
+export function measureForm(field: SuspendedField, index: number) {
+  const start = headerLength + index * sphereStride
+  const [x = 0, y = 0, z = 0, r = 0, h = 0] = field.data.subarray(start, start + 5)
+  const centre = [x, y, z] as const
+  const low = new Vector3(-r, -h, -r), high = new Vector3(r, h, r)
+  const surface = index < field.ribbons ? field.profile : undefined
+  if (surface) {
+    low.setScalar(Infinity)
+    high.setScalar(-Infinity)
+    const p = new Vector3()
+    const include = (u: number, v: number) => {
+      surface.position(u, v, p)
+      p.set(p.x * r, p.y * h, p.z * r)
+      low.min(p)
+      high.max(p)
+    }
+    for (let i = 0; i < 64; i++) {
+      const u = i * Math.PI / 32
+      for (let j = -16; j <= 16; j++) include(u, j * surface.arc / 16)
+    }
+    if (surface.spikes) {
+      for (let i = 0; i < surface.points; i++) {
+        for (let row = -1; row <= 1; row++) {
+          const u = (2 * i + Math.abs(row)) * Math.PI / surface.points
+          include(u, surface.rowAngle(u, row))
+        }
+      }
+    }
+  }
+  const size = [high.x - low.x, high.y - low.y, high.z - low.z] as const
+  const shape = surface ? [surface.mix * 100, surface.spikes * 100, 100 * (1 - surface.thickness / surface.width)] as const : [0, 0, 0] as const
+  return { size, centre, shape }
 }

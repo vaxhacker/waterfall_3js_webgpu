@@ -61,7 +61,7 @@ const rates = ['neonDrift', 'neonTravel', 'cityCloudSpeed', 'cityMotion', 'codeS
   'detailDrift', 'pulseRate', 'bandClock', 'diagramSpeed', 'pullRate', 'saverRate', 'saverSpin', 'toastSpeed', 'toastFlap',
   'hyperXW', 'hyperYZ', 'hyperWY', 'interfereTravel', 'soapDrift', 'crtRoll', 'vrSpin', 'vrSpeed', 'floorScroll', 'palmTempo',
   'twirl', 'swimSpeed', 'shoalTurn', 'finBeat', 'batSpeed', 'flight', 'wingbeat', 'pondDrift', 'frogHops', 'machinePulse', 'machineCycle',
-  'tideDrive', 'fanHz', 'orbOrbit', 'orbRate', 'orbTempo', 'orbBandTurn', 'orbBandRoll', 'orbShimmerHz', 'shardSpeed',
+  'tideDrive', 'fanHz', 'orbOrbit', 'orbRate', 'orbTempo', 'orbBandTurn', 'orbBandRoll', 'orbMorphHz', 'orbShimmerHz', 'shardSpeed',
   'dropHertz', 'sputterHz', 'floodPeriod', 'skipCycle', 'slickRate', 'flocTravel', 'wasteRate', 'mixScale', 'mixStretch',
   'growSeconds', 'growStart', 'growCycle', 'slabSpeed', 'slabRate']
 

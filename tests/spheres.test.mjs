@@ -25,9 +25,9 @@ const sizes = [[640, 756], [640, 572], [600, 640], [505, 700], [390, 700], [374,
 
 test('the index prints every sphere setting once, under its eleven real groups', () => {
   assert.equal(m.spherePages.length, 11)
-  assert.deepEqual(m.spherePages.map(page => page.fields.length), [7, 8, 6, 3, 6, 10, 8, 5, 10, 9, 7])
+  assert.deepEqual(m.spherePages.map(page => page.fields.length), [7, 8, 6, 7, 6, 10, 8, 5, 10, 9, 7])
   const keys = m.spherePages.flatMap(page => page.fields)
-  assert.equal(keys.length, 79)
+  assert.equal(keys.length, 83)
   assert.deepEqual([...keys].sort(), Object.keys(m.suspension.controls).sort())
   for (const key of keys) {
     assert.equal(m.instrumentFor(key), 'spheres')
@@ -366,4 +366,22 @@ test('stops keep off the orbs where there is room, and stay put while the orbs d
     assert.equal(next.lean, first.lean)
     assert.ok(Math.abs(next.x - first.x - shift) < 1e-9)
   }
+})
+
+test('size readings measure actual spans in metres and include thin spike tips', () => {
+  const field = new m.SuspendedField()
+  const s = { ...m.defaults, orbCount: 1, orbRadius: 1, orbX: 2, orbY: 5, orbZ: -1,
+    orbStretch: 1, orbBandWidth: .3, orbBandTilt: 0, orbBandYaw: 0, orbBandTurn: 0,
+    orbDrift: 0, orbElastic: 0, orbPulse: 0, orbLead: 1, orbOrbit: 0 }
+  field.update(s, 0)
+  assert.deepEqual(m.measureForm(field, 0).centre, [2, 5, -1])
+  assert.deepEqual(m.measureForm(field, 0).size, [2, 2, 2])
+  field.update({ ...s, ...m.shapes(s).Torus }, 0)
+  const [width, height] = m.measureForm(field, 0).size
+  assert.ok(Math.abs(width - 2) < .01)
+  assert.ok(Math.abs(height - .6) < .01)
+  field.update({ ...s, ...m.shapes(s).Spikes, orbSpikeCount: 14 }, 0)
+  const spikes = m.measureForm(field, 0)
+  assert.ok(Math.abs(spikes.size[0] - 4) < .001)
+  assert.ok(Math.abs(spikes.size[1] - 2 * Math.sqrt(3)) < .001)
 })

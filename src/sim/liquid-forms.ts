@@ -1,5 +1,17 @@
+import { defineDials } from '@waterfallsim/sdk/parameters/dials'
 import { Vector3 } from 'three'
 import type { Settings } from '@waterfallsim/studio/scene/settings'
+
+export const sphereShapes = defineDials({
+  orbMorph: [100, 'Morph amount', 0, 100, 1, '%',
+    'Open a ring or grow spikes from a smooth sphere. While looping this sets the furthest point reached.'],
+  orbSpikes: [0, 'Spike length', 0, 100, 1, '%',
+    'Grow three staggered rows of sharp points on the ribbons, or on all main spheres when Ribbon count is zero.'],
+  orbSpikeCount: [12, 'Spikes per row', 5, 20, 1, '',
+    'Choose the number of points around each row. Ribbon tilt and rotation aim the rows.'],
+  orbMorphHz: [0, 'Morph speed', 0, 1, .01, 'Hz',
+    'Cycle from a sphere to the chosen form and back. Zero holds the chosen shape.'],
+})
 
 export const formDials = {
   orbRibbons: [
@@ -184,6 +196,24 @@ export const formDials = {
   ],
 } as const
 
+const roundRing = .8
+
+function sectionWidth(s: Settings, morph: number) {
+  return morph >= roundRing ? s.orbBandWidth : 1 - (1 - s.orbBandWidth) * morph / roundRing
+}
+
+/** Fit the entire loop without zooming the sleeve on every pulse.
+ * While the ring opens, spike length grows as the tube narrows. Their
+ * product peaks either at the quadratic vertex or at the final shape. */
+export function spikeReach(s: Settings) {
+  if (!s.orbSpikes) return 1
+  const amount = s.orbMorph / 100
+  const morph = Math.round(s.orbRibbons) ? amount : 0
+  const shrink = (1 - s.orbBandWidth) * morph / roundRing
+  const peak = s.orbMorphHz && shrink > .5 ? .25 / shrink : 0
+  return 1 + Math.max(sectionWidth(s, morph), peak) * amount * s.orbSpikes / 100
+}
+
 const tau = 2 * Math.PI
 const rad = Math.PI / 180
 
@@ -203,12 +233,31 @@ export class RibbonProfile {
   cy = 1
   sy = 0
   volumeFraction = 1
+  mix = 1
+  reach = 1
+  spikes = 0
+  points = 0
+  // The closed profile ends on the axis. Only sweep its exposed arc.
+  arc = Math.PI
 
   update(s: Settings, t: number) {
-    this.width = s.orbBandWidth
-    this.thickness = this.width * s.orbBandDepth
-    this.major = 1 - this.width
-    this.twist = 0.5 * Math.round(s.orbHalfTurns)
+    const cycle = s.orbMorphHz ? .5 + .5 * Math.cos(tau * s.orbMorphHz * t) : 1
+    this.mix = cycle * s.orbMorph / 100
+    const morph = Math.round(s.orbRibbons) ? this.mix : 0
+    // Open the hole with a circular section. Only flatten and twist the
+    // last part of the sweep, once the inside wall clears the axis.
+    const major = (1 - s.orbBandWidth) * Math.min(1, morph / roundRing)
+    const width = sectionWidth(s, morph)
+    const flatten = Math.max(0, 5 * morph - 4)
+    const depth = flatten === 1 ? s.orbBandDepth : 1 - flatten * (1 - s.orbBandDepth)
+    this.spikes = this.mix * s.orbSpikes / 100
+    this.points = Math.round(s.orbSpikeCount)
+    this.reach = 1 + width * this.spikes
+    this.major = major / this.reach
+    this.width = width / this.reach
+    this.thickness = this.width * depth
+    this.arc = major < width ? Math.acos(-major / width) : Math.PI
+    this.twist = flatten ? 0.5 * Math.round(s.orbHalfTurns) : 0
     this.phase = s.orbBandPhase * rad + tau * s.orbBandRoll * t
     this.tilt = s.orbBandTilt * rad
     this.yaw = s.orbBandYaw * rad + tau * s.orbBandTurn * t
@@ -216,15 +265,20 @@ export class RibbonProfile {
     this.st = Math.sin(this.tilt)
     this.cy = Math.cos(this.yaw)
     this.sy = Math.sin(this.yaw)
-    // Pappus's theorem, divided by the volume of the bounding unit sphere.
-    this.volumeFraction = 1.5 * Math.PI * this.major * this.width * this.thickness
+    // Integrate the part of the meridian at positive radius for a closed
+    // spindle. Use the smooth core for captured mass, excluding the tips.
+    const ratio = Math.min(1, major / width)
+    this.volumeFraction = major >= width ? 1.5 * Math.PI * major * width * width * depth
+      : width ** 3 * ((1 + .5 * ratio ** 2) * Math.sqrt(1 - ratio ** 2) + 1.5 * ratio * this.arc)
     return this
   }
 
   between(a: RibbonProfile, b: RibbonProfile, t: number) {
-    this.width = b.width
-    this.thickness = b.thickness
-    this.major = b.major
+    this.width = a.width + t * (b.width - a.width)
+    this.thickness = a.thickness + t * (b.thickness - a.thickness)
+    this.major = a.major + t * (b.major - a.major)
+    this.spikes = a.spikes + t * (b.spikes - a.spikes)
+    this.points = b.points
     this.twist = b.twist
     this.ct = b.ct
     this.st = b.st
@@ -239,30 +293,73 @@ export class RibbonProfile {
     return out.set(x * this.cy + d * this.sy, y * this.ct - z * this.st, d * this.cy - x * this.sy)
   }
 
+  // Cone distance in longitude and meridian angle. Stagger the two
+  // flanking rows by half a pitch. Keep the inside of the ring clear.
+  private du = 0
+  private dv = 0
+  private spike(u: number, x: number, y: number) {
+    this.du = this.dv = 0
+    if (x <= 0 || !this.spikes) return 0
+    const v = Math.atan2(y, x)
+    const a = .5 * this.points * u + (Math.abs(v) > Math.PI / 6 ? Math.PI / 2 : 0)
+    const h = Math.sin(a), k = Math.sin(3 * v)
+    const d = Math.hypot(h, k)
+    if (d >= 1) return 0
+    const slope = -2 * this.spikes * (1 - d) / Math.max(1e-8, d)
+    this.du = slope * h * Math.cos(a) * .5 * this.points
+    this.dv = slope * k * Math.cos(3 * v) * 3
+    return this.spikes * (1 - d) ** 2
+  }
+
   /** Unit-space drawing, dripping and picking use the same coordinates. */
   position(u: number, v: number, out: Vector3) {
-    const a = this.phase + u * this.twist
+    const a = this.arc < Math.PI ? 0 : this.phase + u * this.twist
     const x = this.width * Math.cos(v),
       y = this.thickness * Math.sin(v)
-    const r = this.major + x * Math.cos(a) - y * Math.sin(a)
-    return this.rotate(r * Math.cos(u), x * Math.sin(a) + y * Math.cos(a), r * Math.sin(u), out)
+    const across = x * Math.cos(a) - y * Math.sin(a), up = x * Math.sin(a) + y * Math.cos(a)
+    const factor = 1 + this.spike(u, across, up)
+    const r = this.major + across * factor
+    if (r < 0) return this.rotate(0, Math.sign(up) * Math.sqrt(this.width ** 2 - this.major ** 2), 0, out)
+    return this.rotate(r * Math.cos(u), up * factor, r * Math.sin(u), out)
+  }
+
+  /** Parameter of a spike row, accounting for twist and elliptical sections. */
+  rowAngle(u: number, row: number) {
+    const a = this.arc < Math.PI ? 0 : this.phase + this.twist * u
+    const v = row * Math.PI / 3 - a
+    return Math.atan2(this.width * Math.sin(v), this.thickness * Math.cos(v))
   }
 
   /** Exact minimum along the cross section, then a short search around
    * the lowest arc. Bias moves multiple separate streams along that arc. */
   private bottom(u: number, out?: Vector3) {
-    const a = this.phase + this.twist * u
+    const a = this.arc < Math.PI ? 0 : this.phase + this.twist * u
     const slope = -this.st * Math.sin(u)
     const x = this.width * (slope * Math.cos(a) + this.ct * Math.sin(a))
     const y = this.thickness * (-slope * Math.sin(a) + this.ct * Math.cos(a))
+    if (this.spikes || this.arc < Math.PI) {
+      const p = out ?? this.low
+      this.position(u, Math.atan2(-y, -x), p)
+      if (this.spikes) {
+        // Compare the smooth support with the three possible tips.
+        for (let row = -1; row <= 1; row++) {
+          this.position(u, this.rowAngle(u, row), this.tip)
+          if (this.tip.y < p.y) p.copy(this.tip)
+        }
+      }
+      return p.y
+    }
     if (out) this.position(u, Math.atan2(-y, -x), out)
     return slope * this.major - Math.hypot(x, y)
   }
+  private readonly low = new Vector3()
+  private readonly tip = new Vector3()
   underside(bias: number, out: Vector3) {
     let low = Infinity,
       best = 0
-    const step = tau / 32
-    for (let i = 0; i < 32; i++) {
+    const samples = this.spikes ? 4 * this.points : 32
+    const step = tau / samples
+    for (let i = 0; i < samples; i++) {
       const at = i * step,
         y = this.bottom(at)
       if (y < low) {
@@ -278,7 +375,8 @@ export class RibbonProfile {
       if (this.bottom(a) < this.bottom(b)) hi = b
       else lo = a
     }
-    this.bottom(0.5 * (lo + hi) + bias * 1.27, out)
+    const at = .5 * (lo + hi)
+    this.bottom((this.spikes && this.bottom(at) > low ? best : at) + bias * 1.27, out)
     return out
   }
 
@@ -302,18 +400,22 @@ export class RibbonProfile {
     const ga = first / (this.width * this.width),
       gb = second / (this.thickness * this.thickness)
     const norm = Math.sqrt(first * ga + second * gb)
-    const gu = (this.twist * (ga * second - gb * first)) / Math.max(1e-9, radial)
-    const gr = c * ga - s * gb
-    const length = Math.hypot(ga, gb, gu)
+    const spike = this.spike(u, offset, yy)
+    const slope = this.dv * norm / Math.max(1e-12, offset * offset + yy * yy)
+    const gu = (this.twist * (ga * second - gb * first) - this.du * norm) / Math.max(1e-9, radial)
+    const gr = c * ga - s * gb + yy * slope
+    const gy = ga * s + gb * c - offset * slope
+    const length = Math.hypot(gr, gy, gu)
     if (normal) {
       const cu = Math.cos(u),
         su = Math.sin(u)
-      this.rotate(gr * cu - gu * su, ga * s + gb * c, gr * su + gu * cu, normal).normalize()
+      this.rotate(gr * cu - gu * su, gy, gr * su + gu * cu, normal).normalize()
     }
     // The enclosing circular tube also bounds the distance through the
     // centre hole, where the meridian and its gradient are ill-conditioned.
-    const tube = Math.hypot(offset, yy) - this.width
-    return Math.max(tube, length > 1e-10 ? ((norm - 1) * norm) / length : -this.thickness)
+    const tube = Math.hypot(offset, yy) - this.width * (1 + this.spikes)
+    const gap = length > 1e-10 ? ((norm - 1 - spike) * norm) / length : -this.thickness
+    return Math.max(tube, gap)
   }
 }
 

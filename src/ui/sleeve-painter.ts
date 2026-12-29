@@ -213,7 +213,7 @@ export class SleevePainter {
       h[20]!, h[21]!, h[23]!, h[19]!, h[22]!, h[24]!, s.orbCaustic, s.orbRadius * frame.scale * .92 * Math.sqrt(s.orbRefraction / 4.2)])
     // Every wave below repeats after a whole number of turns at a tenth of its speed.
     const clock = s.orbRipple > 0 ? time % (tau * 10) : 0, glint = s.orbShimmer > 0 ? (time * s.orbShimmerHz * tau) % (tau * 10) : 0
-    const start = count.drops * stride, used = start + count.forms * 8, now = new Float32Array(used + 31)
+    const start = count.drops * stride, used = start + count.forms * 8, now = new Float32Array(used + 33)
     now.set(drops.subarray(0, start))
     now.set(forms.subarray(0, count.forms * 8), start)
     now[used + 27] = count.forms
@@ -222,7 +222,10 @@ export class SleevePainter {
     now[used + 25] = frame.scale
     now[used + 26] = glint
     // A paused ribbon can turn without changing its bounding sphere.
-    if (field.ribbons) now.set(h.subarray(25, 28), used + 28)
+    if (field.ribbons) {
+      now.set(h.subarray(25, 28), used + 28)
+      now.set(h.subarray(40, 42), used + 31)
+    }
     if (this.shown === size && now.length === this.last.length && now.every((value, i) => value === this.last[i])) return false
     this.last = now
     this.shown = size
@@ -263,6 +266,7 @@ export class SleevePainter {
         gl.uniform4f(u('finish'), v[8]!, v[9]!, v[10]!, v[11]!)
         gl.uniform4f(u('film'), v[12]!, v[13]!, v[14]!, v[15]!)
         gl.uniform4f(u('band'), v[16]!, v[17]!, v[18]!, v[19]!)
+        gl.uniform2f(u('spikes'), field.profile.spikes, field.profile.points)
         gl.uniform4f(u('turn'), v[21]!, h[25]!, h[26]!, h[27]!)
       }
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, cast ? count.drops : count.forms)

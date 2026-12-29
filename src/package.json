@@ -2254,6 +2254,7 @@
     "./ui/spectra-scope": "./ui/spectra-scope.ts",
     "./ui/spectrum-ink": "./ui/spectrum-ink.ts",
     "./ui/sphere-choices": "./ui/sphere-choices.ts",
+    "./ui/sphere-inspector": "./ui/sphere-inspector.ts",
     "./ui/spheres-layout": "./ui/spheres-layout.ts",
     "./ui/spheres-studio": "./ui/spheres-studio.ts",
     "./ui/spigot": "./ui/spigot.ts",

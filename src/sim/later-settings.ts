@@ -2,6 +2,7 @@
  * Settings that came after scenes were being shared, with the values that
  * older links and files get for them.
  */
+import { sphereShapes } from '@waterfallsim/studio/scene/liquid-forms'
 import { stereoizer } from '@waterfallsim/studio/scene/stereoizer-design'
 import { audioDefaults } from '@waterfallsim/studio/scene/audio-design'
 import { hardwareField } from '@waterfallsim/studio/scene/hardware'
@@ -98,4 +99,5 @@ export const laterDefaults = {
   audioEqEngine: 0, audioEqOversample: 0,
   fallsOff: null,
   ...limiterExtension.defaults,
+  ...sphereShapes.defaults,
 }

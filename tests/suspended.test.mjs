@@ -309,3 +309,70 @@ if (process.env.CASCADE_DAWN)
       for (const resource of [renderer, output, maps, read, pixels, settings, device]) resource.destroy()
     }
   })
+
+if (process.env.CASCADE_DAWN)
+  test('WebGPU mesh vertices follow the same closed caps, openings and pointed surface as the solver', async () => {
+    const { gpu, globals } = nativeGpu()
+    const { GPUBufferUsage: B, GPUMapMode: Mode } = globals
+    const device = await (await gpu.requestAdapter()).requestDevice()
+    const { renderer, output, maps } = setup()
+    const field = new m.SuspendedField()
+    const camera = device.createBuffer({ size: globalsLength * 4, usage: B.UNIFORM })
+    const settings = device.createBuffer({ size: field.data.byteLength, usage: B.UNIFORM | B.COPY_DST })
+    const count = 2048, size = count * 16
+    const vertices = device.createBuffer({ size, usage: B.STORAGE | B.COPY_SRC })
+    const read = device.createBuffer({ size, usage: B.COPY_DST | B.MAP_READ })
+    try {
+      const module = device.createShaderModule({
+        code: `${renderer.p.sphere.vertex.module.code}
+          @group(0) @binding(10) var<storage,read_write> vertices:array<vec4f>;
+          @compute @workgroup_size(64) fn sampleForm(@builtin(global_invocation_id) id:vec3u) {
+            let total = u32(groupLens.mesh.x * groupLens.mesh.y) * 6u;
+            let v = ribbonVertex((id.x * 499u) % total, 0u, groupLens.drops[0]);
+            vertices[id.x] = vec4f(v.point, length(v.slope));
+          }`,
+      })
+      const pipeline = await device.createComputePipelineAsync({ layout: 'auto', compute: { module, entryPoint: 'sampleForm' } })
+      const group = (index, entries) => device.createBindGroup({
+        layout: pipeline.getBindGroupLayout(index),
+        entries: entries.map(([binding, buffer]) => ({ binding, resource: { buffer } })),
+      })
+      const frame = group(0, [[0, camera], [10, vertices]]), forms = group(1, [[1, settings]])
+      const cases = [
+        { orbRibbons: 0, orbSpikes: 100 },
+        { orbRibbons: 1, orbMorph: 35 },
+        { orbRibbons: 1, orbMorph: 65, orbSpikes: 85 },
+        { orbRibbons: 1, orbMorph: 80 },
+        { orbRibbons: 1, orbSpikes: 100 },
+        { orbRibbons: 1, orbMorph: 90, orbSpikes: 75, orbHalfTurns: -3 },
+      ]
+      for (const patch of cases) {
+        field.update({ ...m.defaults, orbCount: 1, orbSpikeCount: 13, ...patch }, 2.1)
+        device.queue.writeBuffer(settings, 0, field.data)
+        const cmd = device.createCommandEncoder(), pass = cmd.beginComputePass()
+        pass.setPipeline(pipeline)
+        pass.setBindGroup(0, frame)
+        pass.setBindGroup(1, forms)
+        pass.dispatchWorkgroups(count / 64)
+        pass.end()
+        cmd.copyBufferToBuffer(vertices, 0, read, 0, size)
+        device.queue.submit([cmd.finish()])
+        await read.mapAsync(Mode.READ)
+        const data = new Float32Array(read.getMappedRange())
+        const [x, y, z, r, h] = field.data.subarray(m.headerLength)
+        let outside = 0
+        for (let i = 0; i < data.length; i += 4) {
+          const u = (data[i] - x) / r, v = (data[i + 1] - y) / h, w = (data[i + 2] - z) / r
+          approx(data[i + 3], 1, .0001)
+          approx(field.profile.distance(u, v, w), 0, .0005)
+          outside = Math.max(outside, Math.hypot(u, v, w) * field.profile.reach)
+        }
+        if (field.profile.reach > 1.2 && field.profile.width === field.profile.thickness) {
+          assert.ok(outside > 1.1, 'tips extend beyond the sphere')
+        }
+        read.unmap()
+      }
+    } finally {
+      for (const resource of [renderer, output, maps, read, vertices, camera, settings, device]) resource.destroy()
+    }
+  })
