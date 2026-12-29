@@ -1,6 +1,6 @@
 import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import { html, nothing, type LitElement, type ReactiveController } from 'lit'
-import type { Source } from '@waterfallsim/studio/scene/input-source'
+import type { Source as InputMode } from '@waterfallsim/studio/scene/input-source'
 import { assignable } from '@waterfallsim/studio/scene/destinations'
 import { isPictureLane, pictureTarget } from '@waterfallsim/studio/scene/scene-signals'
 import { controls, type ChainLane, type Parameter, type Settings } from '@waterfallsim/studio/scene/settings'
@@ -33,7 +33,7 @@ export class ClickMapping implements ReactiveController {
   private ignoreClick = false
   private listening?: AbortController
   constructor(private host: LitElement, private owner: () => object, private base: () => Settings,
-    private commit: (patch: Partial<Settings>) => void, private inputMode: () => Source | undefined,
+    private commit: (patch: Partial<Settings>) => void, private inputMode: () => InputMode | undefined,
     private mapped: () => void) {
     host.addController(this)
     host.addEventListener('map-sidechain', e => {
