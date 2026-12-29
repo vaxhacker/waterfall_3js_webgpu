@@ -276,9 +276,10 @@ export async function checkDesigner(page) {
       if (el.shadowRoot.activeElement?.ariaLabel !== 'Left shelf') throw Error('Layout focus')
       if (!(await el.reveal('waterfallShape'))) throw Error('Missing profile')
       if (el.shadowRoot.activeElement?.dataset.setting !== 'waterfallShape') throw Error('Profile focus')
-      return keys.size
+      return [...keys]
     })
-    assert.equal(all, 54)
+    assert.equal(all.length, 58)
+    for (const key of ['slideDrop', 'slideBend', 'slideFinish', 'slideSplit']) assert.ok(all.includes(key), key)
     assert.equal(await writes(), 0, 'search and navigation only')
     assert.deepEqual(await dial('flow').boundingBox(), initial)
 
@@ -540,6 +541,7 @@ export async function checkDesigner(page) {
     for (const [width, height] of [
       [1160, 560],
       [658, 720],
+      [538, 720],
       [390, 820],
       [320, 714],
       [282, 630],
@@ -564,7 +566,7 @@ export async function checkDesigner(page) {
       const sizes = await host.evaluate(async (el) => {
         const sizes = [], tabs = [...el.shadowRoot.querySelectorAll('[role=tab]')]
         const rows = new Set(tabs.map((tab) => tab.offsetTop)).size
-        if (rows !== (el.clientWidth < 505 ? 2 : 1)) throw Error(`${rows} rows of tabs at ${innerWidth}`)
+        if (rows !== (el.clientWidth < 570 ? 2 : 1)) throw Error(`${rows} rows of tabs at ${innerWidth}`)
         for (const tab of tabs) {
           const text = document.createRange()
           text.selectNodeContents(tab)

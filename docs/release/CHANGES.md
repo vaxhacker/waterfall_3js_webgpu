@@ -2,6 +2,23 @@
 
 [Play](https://thewaterfall.co/) · [Studio map](../STUDIO-MAP.md) · [Release checklist](STUDIO-CHECKLIST.md)
 
+## 1.22.0 · Visit 27 North Carolina waterfalls
+
+- Open Tours → North Carolina Waterfalls. Follow the smooth slab at Sliding Rock, the split above Linville Falls and the last drop at Window Falls. Each stop shows the same water from three angles. Pick a stop in Scenes to edit it.
+- On desktop, the waterfall and pool load first. Foam, rocks and mist fill in as the preview moves. A ring around the menu shows when the full scene is still loading. In Device limits, set While loading to Auto, Light or Full only.
+- In Waterfall Designer, choose Granite slide and open Course. Lower the lip for a shallow run, bend the channel or divide the flow around a rock.
+- Open Apps → Video → Video Router. Cue a second view on Preview and move the T-bar halfway to blend it with Program. Press Cut to swap the two views or Auto for a two-beat dissolve.
+- Hold up or down on the D-pad to tilt the camera in place. With a compatible DualSense, open KEYBINDINGZ → DualSense to set up motion aiming and adjust the trigger resistance.
+- Add ROT0R to the Falls strip. Give the horn and drum different speeds to move the spray across the stereo field while the low roar turns slowly.
+- Choose Compare circuits on Glue to see how two compressors react to the same signal. Drag along the curves to compare the attack and recovery.
+- In Mixer → Master → Equalizer, try Tideglass · River mist. In the Vintage rack, compare the Spillway EX and Albion EX circuits.
+- On Tape, choose Reel crossing. Open Flange and press Throw reel twice to hear the second pass sweep back the other way.
+- Tap a pulse pattern to set the RIPPLE echo grid or MISTBANK pre-delay. The LFO and PAN•FORD timing strips follow the tempo as you work.
+- PX-24 can start on the first beat without freezing the scene. A saved PATHFINDER view keeps its lens and pitch, even when you point straight up or down.
+- Controller layouts and personal folders warn you when a saved copy has changed in another tab. Your local edits stay available.
+- Drag a studio window over the Mixer without interrupting the meters. A second touch no longer steals a resize or drag. Long names in Apps have more room beside the meters.
+- Press Tab to move to a folder while another editor opens. The window you chose keeps the keyboard.
+
 ## 1.21.0 · Hear the wind, spray and rain in the mix
 
 - Press M for Mixer. In Sound preset → Landscape effects, choose Falls · Wind coast and switch the Falls channel on. Wind opens the rhythm in TURBULENCE and spray lifts its filter. For a different rhythm, turn on Drums and choose Drums · Tin rain.

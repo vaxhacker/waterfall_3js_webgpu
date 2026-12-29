@@ -35,6 +35,7 @@ interface SceneChooser {
   mixCollapsed: boolean
   macrosOpen: boolean
   ready: boolean
+  loading: boolean
   live: Settings
   random: TemplateResult | typeof nothing
   stepScene(direction: -1 | 1): void
@@ -68,7 +69,7 @@ export function sceneChooser(state: SceneChooser) {
                   aria-expanded=${state.popup === 'presets'}
                   @click=${(e: MouseEvent) => state.menu('presets', e)}
                 >
-                  ${icon('gallery', 16)} <span>${presets[state.index]?.name}</span
+                  ${icon('gallery', 16)} <span role="status" aria-live="polite">${state.loading ? 'Loading… ' : ''}${presets[state.index]?.name}</span
                   ><small>${String(state.index + 1).padStart(2, '0')} / ${presets.length}</small
                   >${icon(state.popup === 'presets' ? 'up' : 'down', 15)}
                 </button>

@@ -1,3 +1,4 @@
+import { serviceDials } from '@waterfallsim/studio/scene/tape-service-design'
 import { tapeSaturation, tapeBias, tapeStock } from '@waterfallsim/studio/scene/coating-design'
 import { toneFields, toneInitial, toneKeys, type ToneField } from '@waterfallsim/studio/scene/strip-eq'
 import { valveBias, valveSag } from '@waterfallsim/studio/scene/valve-design'
@@ -116,6 +117,7 @@ const head = {
     'Adjust the processed signal after the output valve. Match its level before comparing with bypass.',
   ],
   ...tapeStation,
+  ...serviceDials,
 } as const
 
 const insert = {
@@ -202,6 +204,9 @@ export type TapeHead = Record<keyof typeof head, number>
 export const tapeHeadDials = head
 export const headDials = defineDials(head)
 export const headKeys = Object.keys(head) as (keyof TapeHead)[]
+// Group remains editable, routable and serializable on the console.
+// Only signal parameters cross the audio or analysis worker boundary.
+export const tapeSignalKeys = headKeys.filter(key => key !== 'Group')
 export const tapeKeys = Object.keys(tape.defaults) as TapeKey[]
 export const tapeKey = <T extends TapeId, K extends keyof TapeHead>(id: T, key: K) =>
   `audio${id}${key}` as const
@@ -298,11 +303,31 @@ export const tapePresets = [
     description: '30 IPS. Keep crisp attacks on high-output tape and warm the return through a 12AU7.',
     patch: { Speed: 30, RecordValve: 2, PlayValve: 2, TubePre: 7, TubePost: 13, Stock: 2, Saturation: 33, ValveBias: 125, ValveSag: 22, Bump: .8 },
   },
+  {
+    name: '911 · 15',
+    description: '15 IPS, NAB, 320 nWb/m at 0 VU. Data-sheet alignment with independent noise.',
+    patch: { Quality: 1, Profile: 2, RecEQ: 4, Noise: 1, Saturation: 50, TubePre: 0, TubePost: 0,
+      Bump: 0, Wow: 0, Flutter: 0, Hiss: 18.5 },
+  },
+  {
+    name: 'Skewed cassette',
+    description: 'Slow tape, narrow tracks and a tilted head. Check mono to hear the loss.',
+    patch: { Profile: 1, Stock: 1, Speed: 1.875, Noise: 1, Width: .6, ReadGap: 1.5, WriteGap: 3,
+      Thickness: 4, Azimuth: 12, Hiss: 34, Asperity: 50, Leak: 28, Flutter: 21, Encode: 3, Decode: 6 },
+  },
+  {
+    name: 'Reel crossing',
+    description: 'Throw the second reel through zero. Reverse phase makes the two paths cancel at the crossing.',
+    patch: { Flange: 2, Invert: 1, Range: 4, Sweep: 3, Quality: 1, Noise: 1, Stock: 2, Wow: 0, Flutter: 0 },
+  },
 ] satisfies { name: string; description: string; patch: Partial<TapeHead> }[]
 
 export function tapePatch(id: TapeId, values: Partial<TapeHead>) {
   const patch: Partial<TapeDesign> = {}
-  for (const key of headKeys) patch[tapeKey(id, key)] = values[key] ?? headDials.defaults[key]
+  for (const key of headKeys) {
+    // A program changes the deck, not its membership in a linked group.
+    if (key !== 'Group' || values.Group !== undefined) patch[tapeKey(id, key)] = values[key] ?? headDials.defaults[key]
+  }
   if (id === 'Tape') {
     patch.audioTapeMix = 100
     patch.audioTapeBypass = 0

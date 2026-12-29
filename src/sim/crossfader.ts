@@ -5,6 +5,7 @@ import { carryFeedback, snapshotLfo } from '@waterfallsim/studio/scene/modulatio
 import { presetIndex, presetPatch, restorePatch, validateSettings } from '@waterfallsim/studio/scene/config'
 import type { LinkScenes } from '@waterfallsim/studio/scene/link-releases'
 import { keepBlend } from '@waterfallsim/studio/scene/frames'
+import { onPatternClock } from '@waterfallsim/studio/scene/px24'
 import { initialClock, preset, presets, type Settings } from '@waterfallsim/studio/scene/settings'
 import { isLayer, readSwitcher, saveSwitcher, switcherDefaults, switchSeconds, type Switcher } from '@waterfallsim/studio/scene/switcher'
 import { defaultSlides, pairedMorph, type SlideFrame, type SlideOptions } from '@waterfallsim/studio/scene/slides'
@@ -280,7 +281,7 @@ export class Crossfader {
     const captured =
       side === this.side
         ? keepBlend(settings)
-        : { ...settings, lfoClock: settings.lfoClock.time ? initialClock : settings.lfoClock }
+        : { ...settings, lfoClock: settings.lfoClock.time ? initialClock : settings.lfoClock, px24: onPatternClock(settings.px24) }
     // It holds something of both, so it is someone else's if either is.
     const shared = !!(this.shown('A').shared || this.shown('B').shared)
     this.assign(side, { index, settings: captured, shared, edited: true })
@@ -501,6 +502,7 @@ export class Crossfader {
       if (slot !== active) {
         const saved = saveSlot(slot)
         if (saved.patch.lfoClock?.time) delete saved.patch.lfoClock
+        if (saved.patch.px24) saved.patch.px24 = onPatternClock(saved.patch.px24)
         return saved
       }
       if (signalTime === undefined || slot.before) return saveSlot(slot)
@@ -568,6 +570,7 @@ export class Crossfader {
     // Reaching that timestamp on a fresh deck would abruptly change phase.
     const other = mix.slot(opposite(mix.side)).settings
     if (other.lfoClock.time) other.lfoClock = initialClock
+    other.px24 = onPatternClock(other.px24)
     mix.display(mix.active.settings)
     return mix
   }

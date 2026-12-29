@@ -225,9 +225,13 @@ test('the tall one shows its top in front of the water', () => {
   assert.ok(hidden < .035 * count, `${hidden} of ${count} stand behind the falls`)
 })
 
-test('water reaches every boulder of a pile', () => {
+// The catalog grew from 520 to 547 scenes. Keep both original sets of
+// piles even if an earlier test draws more lots, or this test runs alone.
+const waters = ['Milkweed at Noon', 'The Gilded Shoal', 'Hot Springs', 'Storm at the Abbey', 'Firefly Garden']
+for (const start of [3867166461, 125082847]) test('water reaches every boulder of a pile · ' + start, () => {
+  seed = start
   let count = 0
-  for (const name of ['Milkweed at Noon', 'The Gilded Shoal', 'Hot Springs', 'Storm at the Abbey', 'Firefly Garden']) {
+  for (const name of waters) {
     const s = regressionScene(r, name), { terrain } = r.landscapes.read(s), falling = new r.CascadeTransit()
     falling.profile.fill(r.riverFlow(s))
     for (const set of [[0, 6], [1, 2], [2, 3], [1, 7], [0, 1, 4, 6], [0, 3, 5, 7], [1, 2, 4, 5], all]) {
@@ -238,4 +242,20 @@ test('water reaches every boulder of a pile', () => {
     }
   }
   assert.ok(count > 130)
+})
+
+test('even the short front boulder under the falls catches water at every turn', () => {
+  const variants = r.boulderShapes.flatMap(shape => [0, 1, 2, 3].map(turn => ({ shape, turn, material: 'Slate' })))
+  assert.ok(variants.length >= 20)
+  for (const name of waters) {
+    const s = regressionScene(r, name), { terrain } = r.landscapes.read(s), falling = new r.CascadeTransit()
+    falling.profile.fill(r.riverFlow(s))
+    for (const right of variants) for (const left of variants) {
+      const rocks = r.places.map((_, i) => i === 1 ? right : i === 2 ? left : null)
+      const scene = { ...s, rocks: r.writeRocks(rocks) }
+      const { wet } = new r.RockViewer().read(scene, r.placeRocks(r.seatRocks(scene), terrain).terrain, falling)
+      assert.equal(wet.length, 2)
+      assert.ok(wet.every(share => share > .05), name + ' ' + scene.rocks + ' wet shares ' + wet)
+    }
+  }
 })

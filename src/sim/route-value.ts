@@ -1,4 +1,5 @@
 import { logarithmicDial } from '@waterfallsim/sdk/parameters/dials'
+import { insertOwners } from '@waterfallsim/studio/scene/insert-design'
 import { controls, type Parameter, type RouteRange } from '@waterfallsim/studio/scene/settings'
 
 const unit = (v: number) => Math.min(1, Math.max(0, v))
@@ -21,18 +22,45 @@ export function rangePosition(range: RouteRange, signal: number, mic: boolean, r
   return u ** range.curve
 }
 
+// Relative routes store a fraction of the dial, not a target in dB or Q.
+// Keep their original travel and stops when a wider EQ opens an old mix.
+// Explicit endpoints and starting values outside those stops use the full dial.
+const gain = [-18, 18] as const
+const width = [.15, 16] as const
+const stripWidth = [.2, 12] as const
+const shape = [0, 8] as const
+const trim = [-24, 6] as const
+
+function eqTravel(key: string) {
+  const field = insertOwners.get(key)?.key ?? key
+  if (field === 'audioEqTrim') return trim
+  if (!field.startsWith('audioEq') && !field.startsWith('chainEq')) return
+  if (field.endsWith('Gain')) return gain
+  if (field.endsWith('Q')) return key.endsWith('MidQ') ? stripWidth : width
+  if (field.endsWith('Type')) return shape
+}
+
+/** A held control, an oscillator and a detector move the same dial. */
+export function relativeValue(key: Parameter, origin: number, delta: number, rest?: number) {
+  const [, low, high, step] = controls[key]
+  const span = delta ? eqTravel(key) : undefined
+  const calibrated = span && origin >= span[0] && origin <= span[1]
+  const min = calibrated ? span[0] : low
+  const max = calibrated ? span[1] : high
+  const x = logarithmicDial(key) ? origin * (max / min) ** delta : origin + (max - min) * delta
+  return Math.max(min, Math.min(max, step === 1 && x !== rest ? Math.round(x) : x))
+}
+
 // Absolute mappings share the destination proportionally. Keep the
 // original value for any unused weight, then add relative modulation.
 export function combineRoutes(key: Parameter, source: number, mapped: number, weight: number, delta: number, rangeMoves: boolean) {
-  const [, min, max, step] = controls[key]
   // A morph can be between slider steps. Rounding a neutral route would
   // move an arm even at zero depth or before a blocked picture detector.
   // Mapped is a sum of weighted dial values, even for a log dial. Two .75 routes
   // parked at .25× and 4× share the dial at 2.125×. A relative move then scales
   // this result by (max/min)^delta on a log dial.
   const origin = !rangeMoves ? source : weight > 1 ? mapped / weight : source * (1 - weight) + mapped
-  const x = logarithmicDial(key) ? origin * (max / min) ** delta : origin + (max - min) * delta
-  return Math.max(min, Math.min(max, step === 1 && x !== source ? Math.round(x) : x))
+  return relativeValue(key, origin, delta, source)
 }
 
 export function rangeValue(key: Parameter, range: RouteRange, signal: number, mic: boolean, reverse: boolean, depth = 1) {

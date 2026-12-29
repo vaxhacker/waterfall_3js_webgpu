@@ -1,7 +1,9 @@
+import { masterDelay } from '@waterfallsim/sdk/audio/mastering'
+import { converter } from '@waterfallsim/studio/scene/converter-design'
 import { converterLatency } from '@waterfallsim/studio/scene/converter-kernel'
-import { glideLead } from '@waterfallsim/sdk/audio/nodes'
-import { channelIds, deviceKeys, isReturn, type Binding } from '@waterfallsim/studio/scene/insert-design'
-import { effectOrder, type EffectChains } from '@waterfallsim/studio/scene/effect-chains'
+import { atAudioTime, glideLead } from '@waterfallsim/sdk/audio/nodes'
+import { channelIds, deviceKeys, isReturn, type Binding, type KeyMap } from '@waterfallsim/studio/scene/insert-design'
+import { effectOrder, type EffectChains, type RackEffect } from '@waterfallsim/studio/scene/effect-chains'
 import { aheadSeconds } from '@waterfallsim/studio/scene/glue-design'
 
 /** The dry bus runs alongside two parallel aux returns. The
@@ -11,19 +13,46 @@ export const immediate: MixTiming = { sources: 0, returns: 0 }
 export type TimingState = Partial<Record<Binding, number>> & { effectChains?: EffectChains }
 const stages = channelIds.map(id => ({ id, aux: isReturn(id), key: deviceKeys(id) }))
 
-export function mixTiming(s: TimingState, floor = immediate, rate = 48000): MixTiming {
+// This is also the time a replacement rack needs to prime its kernel.
+// A flat delayed EQ still reserves its dry tap, including during automation.
+export function eqSeconds(s: TimingState, key: KeyMap, rate: number) {
+  const engine = Math.round(s[key.audioEqEngine] ?? 0)
+  if (!engine || (s[key.audioEqBypass] ?? 0) >= .5 || (s[key.audioEqMix] ?? 100) <= 0) return 0
+  return masterDelay(rate, engine, (s[key.audioEqOversample] ?? 0) >= .5) / rate
+}
+
+export function converterSeconds(s: TimingState, key: KeyMap, rate: number) {
+  const defaults = converter.defaults
+  const on = (s[key.audioConverterBypass] ?? defaults.audioConverterBypass) < .5 &&
+    (s[key.audioConverterMix] ?? defaults.audioConverterMix) > 0
+  // Both a reduced sample clock and the valve stages add frames. The wide
+  // bank can run at the host rate while the two valve stages still delay it.
+  return on ? converterLatency(rate, s[key.audioConverterClock], s[key.audioConverterRate],
+    s[key.audioConverterBank], s[key.audioConverterWideHz], s[key.audioConverterValve]) / rate : 0
+}
+
+/** The common Master is behind the two parallel stages but it must also
+ * prime its entire serial chain before swapping a live rack. */
+export function rackSeconds(
+  s: TimingState, key: KeyMap, order: readonly RackEffect[], rate: number, worklets: boolean,
+) {
+  const glue = worklets && (s[key.audioGlueMix] ?? 0) > 0 && (s[key.audioGlueBypass] ?? 0) < .5 && order.includes('Glue')
+  const clock = worklets && order.includes('Converter') ? converterSeconds(s, key, rate) : 0
+  const eq = s[key.audioEqEngine] && order.includes('EQ') ? eqSeconds(s, key, rate) : 0
+  return eq + (glue ? aheadSeconds(s[key.audioGlueLookahead]) : 0) + clock
+}
+
+export const alignmentFade = .008
+// A reduced clock fades in after its own history fills. A tap after
+// the converter must also wait for the end of that internal fade.
+export const alignmentFill = (stageSeconds: number) => Math.max(.012, stageSeconds + alignmentFade)
+
+export function mixTiming(s: TimingState, floor = immediate, rate = 48000, worklets = true): MixTiming {
   let { sources, returns } = floor
   for (const { id, key, aux } of stages) {
     const order = effectOrder(s, id)
-    const glue = (s[key.audioGlueMix] ?? 0) > 0 && (s[key.audioGlueBypass] ?? 0) < .5 && order.includes('Glue')
-    const sampler = order.includes('Converter') && (s[key.audioConverterBypass] ?? 1) < .5 &&
-      (s[key.audioConverterMix] ?? 0) > 0
-    const frames = sampler ? converterLatency(rate, s[key.audioConverterClock], s[key.audioConverterRate],
-      s[key.audioConverterBank], s[key.audioConverterWideHz], s[key.audioConverterValve]) : 0
-    // Waits in series add. Parallel strips all wait for the longest.
-    // Convert the sampler and valve delays from frames to seconds before
-    // adding Glue. Saved knobs can outlive an effect, so check rack order.
-    const wait = (glue ? aheadSeconds(s[key.audioGlueLookahead]) : 0) + frames / rate
+    // Serial delays add. Parallel strips all wait for the longest.
+    const wait = rackSeconds(s, key, order, rate, worklets)
     if (aux) returns = Math.max(returns, wait)
     else sources = Math.max(sources, wait)
   }
@@ -40,18 +69,21 @@ interface DelayTap {
 }
 
 /** Crossfade fixed delay taps. Ramping a single delayTime changes pitch.
- * Never allocate a DelayNode until an enabled compressor requests it.
- * One neutral conductor stays connected if Web Audio worklets fail. */
+ * Allocate lines only for requested offsets. Native FIR paths still need
+ * compensation if AudioWorklet is unavailable. */
 export function delayBank(source: AudioNode) {
   const ctx = source.context
   const lead = glideLead(ctx)
   const output = ctx.createGain()
   const taps = new Map<number, DelayTap>()
   function create(samples: number) {
-    const line = samples ? ctx.createDelay(.025) : undefined
+    const line = samples ? ctx.createDelay(Math.max(.025, samples / ctx.sampleRate + .001)) : undefined
     const weight = ctx.createGain()
-    weight.gain.value = samples ? 0 : 1
+    weight.gain.value = taps.size ? 0 : 1
     if (line) {
+      // Preserve both channels of the delayed tail after a source stops.
+      line.channelCountMode = 'explicit'
+      line.channelCount = 2
       line.delayTime.value = samples / ctx.sampleRate
       source.connect(line)
     }
@@ -61,18 +93,42 @@ export function delayBank(source: AudioNode) {
   // With no lookahead, the shared output is already a unity path.
   // Only pay for two independently weighted paths when they diverge.
   source.connect(output)
-  let last = 0
+  let last = 0, previous = 0
   let start = 0, end = 0
   let initialized = false
   let closed = false
+  let cancelCleanup: (() => void) | undefined
+  function release(tap: DelayTap) {
+    source.disconnect(tap.line ?? tap.weight)
+    tap.line?.disconnect()
+    tap.weight.disconnect()
+  }
+  function settle() {
+    cancelCleanup = undefined
+    // At zero delay the undelayed tap is already at unity. Reconnecting
+    // the original wire before removing that tap can double a render block.
+    for (const [count, tap] of taps) {
+      if (count === last) continue
+      release(tap)
+      taps.delete(count)
+    }
+  }
   return {
     output,
     get seconds() { return last / ctx.sampleRate },
-    move(seconds: number) {
+    // Until the ramp begins, the old tap is still at unity. A simultaneous
+    // device swap can keep that tap and revoke the pending ramp.
+    get previousSeconds() { return ctx.currentTime < start ? previous / ctx.sampleRate : undefined },
+    // A replacement that has not entered the mix can start on the
+    // final tap directly. Its rack owns the audible crossfade.
+    move(seconds: number, stageSeconds = seconds, prime = false) {
+      if (closed) return
       const target = Math.round(seconds * ctx.sampleRate)
-      const first = !initialized || ctx.currentTime === 0
+      const first = prime || !initialized || ctx.currentTime === 0
       initialized = true
       if (target === last) return
+      cancelCleanup?.()
+      if (ctx.currentTime >= start) previous = last
       last = target
       if (!taps.size) {
         create(0)
@@ -82,11 +138,9 @@ export function delayBank(source: AudioNode) {
       const now = ctx.currentTime + (first ? 0 : lead)
       // Fill a new delay line with real samples before changing the mix.
       // Give every sibling the same onset, even a short or zero tap.
-      const change = first ? now : now + .012
-      // At the midpoint the taps average. Adding two sines Δt apart gives
-      // amplitude |cos(π f Δt)|. With zero lead on a move from 0 to 1 ms, 500 Hz
-      // vanished and 1 kHz kept full level at 16 ms (12 to fill, 4 into the fade).
-      const finish = first ? now : change + .008
+      const fill = alignmentFill(Math.max(target / ctx.sampleRate, stageSeconds))
+      const change = first ? now : now + fill
+      const finish = first ? now : change + alignmentFade
       // A second edit can arrive halfway through a crossfade. Reconstruct each tap's
       // weight at the reschedule time from the previous linear ramp. Starting again
       // from either endpoint would create a discontinuity.
@@ -96,7 +150,7 @@ export function delayBank(source: AudioNode) {
         tap.from += (tap.to-tap.from)*progress
         tap.to = +(count === target)
         param.cancelScheduledValues(now)
-        if (first) param.value = tap.to
+        if (first) param.setValueAtTime(tap.to, now)
         else {
           param.setValueAtTime(tap.from,now)
           param.setValueAtTime(tap.from,change)
@@ -105,16 +159,15 @@ export function delayBank(source: AudioNode) {
       }
       start = change
       end = finish
+      if (first) settle()
+      else cancelCleanup = atAudioTime(ctx, finish, settle)
     },
     close(){
       if (closed) return
       closed = true
+      cancelCleanup?.()
       if (!taps.size) source.disconnect(output)
-      for(const tap of taps.values()){
-        source.disconnect(tap.line ?? tap.weight)
-        tap.line?.disconnect()
-        tap.weight.disconnect()
-      }
+      for (const tap of taps.values()) release(tap)
       output.disconnect()
       taps.clear()
     }

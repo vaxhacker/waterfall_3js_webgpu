@@ -1,7 +1,7 @@
 import { combChords, echoTime, echoTransport, type SpaceFrame } from '@waterfallsim/studio/scene/space-design'
 import { combKernel } from '@waterfallsim/studio/scene/comb-filter'
 import { cloudKernel } from '@waterfallsim/studio/scene/spacedub'
-import { echoKernel, echoParts } from '@waterfallsim/studio/scene/space-echo'
+import { echoKernel, echoPartsSource, type echoParts } from '@waterfallsim/studio/scene/space-echo'
 import { stripWorklet, volumeStripProcessor } from '@waterfallsim/studio/scene/strip-worklet'
 
 /** Crossfade only wet returns. Keep one dry path and suspend the other
@@ -60,7 +60,7 @@ export function dubKernel(rate: number, initial: SpaceFrame, cloud: typeof cloud
 const dubName = 'cascade-spacedub', combName = 'cascade-comb'
 export const dubSource = () => volumeStripProcessor(dubName, `(r,s)=>(${dubKernel.toString()})(r,s,
   ${cloudKernel.toString()},${echoKernel.toString()},${echoTime.toString()},(${echoTransport.toString()})(),
-  [${echoParts.map(fn => fn.toString()).join(',')}])`)
+  ${echoPartsSource()})`)
 export const combSource = () => volumeStripProcessor(combName, `(r,s)=>(${combKernel.toString()})(r,s,${JSON.stringify(combChords)})`)
 export const dubInsert = stripWorklet<SpaceFrame>({
   processor: dubName, source: dubSource, readings: 1,

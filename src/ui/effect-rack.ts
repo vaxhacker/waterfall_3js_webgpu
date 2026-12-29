@@ -41,6 +41,7 @@ import '@waterfallsim/studio/ui/space-device'
 import '@waterfallsim/studio/ui/fumarole-device'
 import '@waterfallsim/studio/ui/audiowarmer-device'
 import '@waterfallsim/studio/ui/gate-device'
+import '@waterfallsim/studio/ui/rotor-device'
 
 const fields = {
   ...colorFields, ...spaceFields, RIPTIDE: riptideFields, MISTBANK: mistbankFields, UNDERTOW: undertowFields,
@@ -173,7 +174,7 @@ export class EffectRack {
     // separate live readouts. Other effects bind their controls directly.
     const source = device === 'Converter' ? base : s
     // These say on their face why nothing comes through.
-    const tells = device === 'UNDERTOW' || device === 'RIPTIDE' || device === 'MISTBANK' || isSpace(device) || device === 'BLKH0LE' || device === 'FUMAR0LE' || device === 'AUDIOWARMER' || device === 'Gate'
+    const tells = device === 'UNDERTOW' || device === 'RIPTIDE' || device === 'MISTBANK' || isSpace(device) || device === 'BLKH0LE' || device === 'FUMAR0LE' || device === 'AUDIOWARMER' || device === 'Gate' || device === 'ROT0R'
     const path = device === 'Tape' || device === 'Reverb' || tells
     return guard([
       track, device, enabled, rate, paused, pins, folded, this.visit,
@@ -221,6 +222,9 @@ export class EffectRack {
       case 'MISTBANK':
         return html`<mistbank-device .editVisit=${this.visit} .track=${track} .settings=${s} .base=${base}
           .running=${running} .pins=${pins}></mistbank-device>`
+      case 'ROT0R':
+        return html`<rotor-device .editVisit=${this.visit} .track=${track} .settings=${s} .base=${base}
+          .running=${running} .pins=${pins}></rotor-device>`
       case 'Gate':
         return html`<gate-device .editVisit=${this.visit} .track=${track} .settings=${s} .base=${base}
           .running=${running} .pins=${pins}></gate-device>`

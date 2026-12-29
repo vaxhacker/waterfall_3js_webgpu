@@ -26,7 +26,7 @@ export const sliders = [
   'orbCount',
 ]
 
-// Rock slope enables the other seven sliders. Leave it at an interior
+// Rock slope enables the slope and course sliders. Leave it at an interior
 // value before moving any of them.
 export const slideSliders = [
   'slideRun',
@@ -37,10 +37,14 @@ export const slideSliders = [
   'slideCut',
   'slideBulge',
   'slideBeds',
+  'slideDrop',
+  'slideBend',
+  'slideFinish',
+  'slideSplit',
 ]
 
 // Switch between ordinary settings and paced terrain edits. Keep the
-// terrain controls in order so Rock slope enables the other seven.
+// terrain controls in order so Rock slope enables the remaining controls.
 export function burstOrder(round) {
   const quick = ['flow', 'spray', 'gravity', 'reflection', 'exposure', 'bloom', 'wind', 'sunlight']
   return round % 2 ? [...quick, ...slideSliders] : [...slideSliders, ...quick]

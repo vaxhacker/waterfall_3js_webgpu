@@ -1,6 +1,6 @@
 import { roomResponses } from '@waterfallsim/studio/scene/vintage-room'
 import type { audioNodes } from '@waterfallsim/sdk/audio/nodes'
-import { sceneFailure } from '@waterfallsim/studio/scene/audio-module'
+import { sceneFailure } from '@waterfallsim/sdk/audio/module'
 import { afterFade } from '@waterfallsim/studio/scene/audio-timing'
 import type { AreaResponse } from '@waterfallsim/studio/scene/environmental-acoustics'
 import { reverbDelay, rooms, type ReverbSettings } from '@waterfallsim/studio/scene/reverb-design'

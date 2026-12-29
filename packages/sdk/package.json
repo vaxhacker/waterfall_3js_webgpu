@@ -19,6 +19,10 @@
       "types": "./types/audio/eq/graph.d.ts",
       "import": "./audio/eq/graph.js"
     },
+    "./audio/eq/mastering-path": {
+      "types": "./types/audio/eq/mastering-path.d.ts",
+      "import": "./audio/eq/mastering-path.js"
+    },
     "./audio/eq/plot": {
       "types": "./types/audio/eq/plot.d.ts",
       "import": "./audio/eq/plot.js"
@@ -26,6 +30,22 @@
     "./audio/eq/presets": {
       "types": "./types/audio/eq/presets.d.ts",
       "import": "./audio/eq/presets.js"
+    },
+    "./audio/fourier": {
+      "types": "./types/audio/fourier.d.ts",
+      "import": "./audio/fourier.js"
+    },
+    "./audio/mastering": {
+      "types": "./types/audio/mastering.d.ts",
+      "import": "./audio/mastering.js"
+    },
+    "./audio/mastering-worklet": {
+      "types": "./types/audio/mastering-worklet.d.ts",
+      "import": "./audio/mastering-worklet.js"
+    },
+    "./audio/module": {
+      "types": "./types/audio/module.d.ts",
+      "import": "./audio/module.js"
     },
     "./audio/nodes": {
       "types": "./types/audio/nodes.d.ts",

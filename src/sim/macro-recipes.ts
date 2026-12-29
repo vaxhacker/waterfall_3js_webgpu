@@ -3,7 +3,7 @@ import { analogKeys } from '@waterfallsim/studio/scene/analog-design'
 import { drumVelocityKeys } from '@waterfallsim/studio/scene/break-score'
 import { earlierScenes } from '@waterfallsim/studio/scene/earlier-scenes'
 import { effectOrder } from '@waterfallsim/studio/scene/effect-chains'
-import { eqPlan, outputEQDefaults } from '@waterfallsim/sdk/audio/eq'
+import { eqPlan, outputEQDefaults } from '@waterfallsim/sdk/audio/eq/bands'
 import { gateWorks } from '@waterfallsim/studio/scene/gate-design'
 import { deviceKeys, eqFields } from '@waterfallsim/studio/scene/insert-design'
 import { hasTaps } from '@waterfallsim/studio/scene/multitap-design'
@@ -290,6 +290,7 @@ function returnPasses(s: Settings, id: TapeReturn) {
       case 'RIPTIDE': return s[port.audioRipBypass] < .5 && s[port.audioRipMix] > 0
       case 'MISTBANK': return s[port.audioMistBypass] < .5 && s[port.audioMistMix] > 0
       case 'UNDERTOW': return s[port.audioTowBypass] < .5 && s[port.audioTowMix] > 0
+      case 'ROT0R': return s[port.audioRotorBypass] < .5 && s[port.audioRotorMix] > 0
       case 'Gate': return gateWorks(s[port.audioGateBypass], s[port.audioGateFloor])
       case 'Reverb': return s[port.audioReverbBypass] < .5 && s[port.audioReverbMix] > 0
       case 'EQ': {

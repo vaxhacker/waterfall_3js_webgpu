@@ -1,6 +1,39 @@
 import { logger } from '@waterfallsim/studio/scene/event-log'
 
 const log = logger('Sound')
+
+export const controllerOutput = (item: MediaDeviceInfo) => item.kind === 'audiooutput' &&
+  !!item.deviceId && !['default', 'communications'].includes(item.deviceId) && /DualSense|Wireless Controller/i.test(item.label)
+
+/** Ask only on an explicit user gesture. Some browsers expose only outputs
+ * previously authorized in site settings. Never guess between two controllers. */
+export async function selectPlaybackOutput() {
+  const devices = navigator.mediaDevices as (MediaDevices & { selectAudioOutput?: () => Promise<MediaDeviceInfo> }) | undefined
+  if (devices?.selectAudioOutput) return devices.selectAudioOutput()
+  const pads = (await devices?.enumerateDevices())?.filter(controllerOutput)
+  return pads?.length === 1 ? pads[0] : undefined
+}
+
+/** Change only the existing playback destination. No microphone request,
+ * extra audio context, feedback loop through capture, or persisted device ID. */
+export async function choosePlayback(ctx: AudioContext | undefined, useDefault: boolean) {
+  if (!ctx || ctx.state === 'closed') return 'Turn on sound first.'
+  const output = ctx as AudioContext & { setSinkId?: (id: string) => Promise<void> }
+  if (!output.setSinkId) return 'Choose a speaker in your system sound settings.'
+  try {
+    if (useDefault) {
+      await output.setSinkId('')
+      return 'Using the system default.'
+    }
+    const device = await selectPlaybackOutput()
+    if (!device?.deviceId) return 'No controller speaker available. Try USB or system sound settings.'
+    await output.setSinkId(device.deviceId)
+    return device.label ? `Playing through ${device.label}` : 'Playing through the chosen speaker.'
+  } catch (error) {
+    return (error as Error)?.name === 'NotAllowedError' ? 'Speaker selection cancelled.' :
+      'Could not switch speakers. Check the audio device.'
+  }
+}
 // Outputs that failed and have not played since.
 const failed = new WeakSet<BaseAudioContext>()
 export const outputFailed = (ctx: BaseAudioContext) => failed.has(ctx)

@@ -28,8 +28,6 @@ export const scriptureCadences = ['Eighths', 'Dotted', 'Triplets', 'Half time', 
 export const scriptureNotes = [
   ['In ms', 0], ['1/16', 1], ['1/8 triplet', 4 / 3], ['1/8', 2], ['1/8 dotted', 3], ['1/4', 4], ['1/4 dotted', 6], ['1/2', 8],
 ] as const
-const noteNames = scriptureNotes.map(([name]) => name)
-export { noteNames as scriptureNoteNames }
 
 /** How a reading keeps time with the scene. Nothing here is heard in Free. */
 export const scriptureRhythm = defineDials({

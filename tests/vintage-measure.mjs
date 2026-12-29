@@ -161,13 +161,19 @@ function fieldTest(m, clip, oversample) {
 export function calibrate(engine, unit, reference, rate = 48000) {
   if (!Array.isArray(reference) || reference.length < 3 || reference.some((r) => !Number.isFinite(r.gain)))
     throw Error('Need at least three measured gains')
-  const readings = reference.map((r) => probe(engine, unit, r.hz, r.input, rate))
+  const output = engine.vintageUnits.find((u) => u.id === unit.id).dials.find((d) => d.key === 'trim')
+  const measure = (board) => reference.map((r) => probe(engine, board, r.hz, r.input, rate))
+  const readings = measure(unit)
   const diff = readings.map((r, i) => reference[i].gain - r.gain)
   const mean = diff.reduce((a, b) => a + b, 0) / diff.length
-  const trim = Math.max(-24, Math.min(12, Math.round((unit.values.trim + mean) * 10) / 10))
-  const residuals = readings.map((r, i) => ({
+  const trim = Math.max(output.min, Math.min(output.max, Math.round((unit.values.trim + mean) * 10) / 10))
+  // On Albion EX the output potentiometer drives the transformer and
+  // optional saturation. Measure the proposed setting before reporting it.
+  const nonlinear = unit.id === 'classicEx' && (unit.values.color || unit.values.sat)
+  const check = nonlinear ? measure({ ...unit, values: { ...unit.values, trim } }) : readings
+  const residuals = check.map((r, i) => ({
     ...r,
-    error: r.gain + trim - unit.values.trim - reference[i].gain,
+    error: r.gain + (nonlinear ? 0 : trim - unit.values.trim) - reference[i].gain,
     ...Object.fromEntries(
       ['h2', 'h3'].filter((k) => Number.isFinite(reference[i][k])).map((k) => [k + 'Error', r[k] - reference[i][k]]),
     ),

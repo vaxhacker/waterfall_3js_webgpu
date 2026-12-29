@@ -1,4 +1,5 @@
 import { channelIds, type TrackId } from '@waterfallsim/studio/scene/insert-design'
+import { valveBias, valveModels, valveSag } from '@waterfallsim/studio/scene/valve-design'
 import type { Dials } from '@waterfallsim/studio/scene/vintage-network'
 
 export interface Dial {
@@ -87,16 +88,38 @@ function unit(
           ]
         : termination,
     )
-  all.push([
-    'Amplifier',
-    mode('color', 'Stage', ['Clean', 'Tape', 'Triode', 'Iron', 'Diode', 'Circuit'], 5),
-    mode('pre', 'Position', ['After', 'Before'], input),
-    knob('drive', 'Drive', -18, 24, 0, 0.5, 'dB'),
-    knob('trim', 'Output', -24, 12, 0, 0.1, 'dB'),
-  ])
+  const drive = knob('drive', 'Drive', -18, 24, 0, 0.5, 'dB')
+  if (id === 'programEx')
+    all.push([
+      'Recovery amplifier',
+      dial('color', 'Stage', [0, 5], 5, '', ['Clear', 'Valve']),
+      dial('tube', 'Socket', [1, 2], 2, '', valveModels.slice(1)),
+      drive,
+      depth('trim', 'Output', 15),
+    ])
+  else if (id === 'classicEx')
+    all.push([
+      'Line amplifier',
+      dial('color', 'Class A + iron', [0, 5], 5, '', ['Off', 'In']),
+      drive,
+      depth('trim', 'Output', 20),
+      mode('sat', 'Saturate', ['Off', 'In']),
+    ])
+  else
+    all.push([
+      'Amplifier',
+      mode('color', 'Stage', ['Clean', 'Tape', 'Triode', 'Iron', 'Diode', 'Circuit'], 5),
+      mode('pre', 'Position', ['After', 'Before'], input),
+      drive,
+      knob('trim', 'Output', -24, 12, 0, 0.1, 'dB'),
+    ])
+  const operatingPoint = (key: string, [start, label, min, max, step, unit]: typeof valveBias | typeof valveSag) =>
+    knob(key, label, min, max, start, step, unit)
   all.push([
     'Electronics',
-    knob('bias', 'Bias', -100, 100, 0, 1, '%'),
+    ...(id === 'programEx'
+      ? [operatingPoint('cathode', valveBias), operatingPoint('sag', valveSag)]
+      : [knob('bias', 'Bias', -100, 100, 0, 1, '%')]),
     knob('core', 'Magnetics', 0, 100, 72, 1, '%'),
     knob('wear', 'Age', 0, 100, 12, 1, '%'),
     knob('spread', 'L/R drift', 0, 100, 0, 1, '%'),
@@ -423,6 +446,97 @@ unit(
     ),
   ],
   { hp: 1, hpHz: 35, a: 2, b: -3, c: -1, d: 2, e: 1, scale: 70 },
+)
+// Separate board IDs keep the original curves, power states and compact
+// link column sets intact. Switches lift branches without moving their pots.
+const band = (key: string) => mode(key + 'In', 'Band', ['Out', 'In'], 1)
+const polarity = (key: string, start: number) => mode(key + 'Mode', 'Band', ['Out', 'Boost', 'Cut'], start)
+unit(
+  'programEx',
+  'Spillway EX',
+  passive,
+  '#1a4658',
+  '#ffd397',
+  'Turn Lift and Cut together, then move Shift to clear the low mids. Cut the shelf to focus the peak. Try the 12AX7 for earlier breakup.',
+  [
+    highpass(20, 400),
+    [
+      'Bass',
+      band('bass'),
+      dial('bass', 'Tap', [20, 30, 40, 60, 80, 100, 130, 160, 200, 250, 300], 60),
+      pot('lift', 'Lift'),
+      pot('dip', 'Cut'),
+      knob('shift', 'Shift', -1, 1, 0, 0.05, 'oct'),
+    ],
+    [
+      'Middle',
+      polarity('mid', 2),
+      freq('midHz', 'Center', 100, 5000, 700),
+      pot('mid', 'Amount'),
+      knob('midWidth', 'Width', 0, 10, 5),
+    ],
+    [
+      'High peak',
+      polarity('peak', 1),
+      dial('air', 'Tap', [1500, 2000, 3000, 4000, 5000, 6000, 8000, 10000, 12000, 14000, 16000], 10000),
+      pot('peak', 'Amount'),
+      knob('width', 'Width', 0, 10, 3),
+    ],
+    [
+      'High shelf',
+      polarity('shelf', 2),
+      dial('roll', 'Corner', [3000, 5000, 7000, 9000, 12000, 14000, 16000], 7000),
+      pot('shelf', 'Amount'),
+    ],
+  ],
+  { lift: 7, dip: 5, shift: 0.5, mid: 2, peak: 7, shelf: 6, drive: 5, trim: -2 },
+)
+unit(
+  'classicEx',
+  'Albion EX',
+  desk,
+  '#303947',
+  '#ede2be',
+  'Switch the filters out to hear the line stage alone. Turn up Output to drive the transformer. Auto Q tightens the sweep as you boost or cut.',
+  [
+    [
+      'Input',
+      mode('eq', 'All filters', ['Out', 'In'], 1),
+      mode('hp', 'Low cut', ['Off', 'In']),
+      freq('hpHz', 'High pass', 20, 400, 60),
+    ],
+    [
+      'Low shelf',
+      band('a'),
+      dial('aHz', 'Corner', [35, 60, 110, 220], 110),
+      depth('a', 'Gain', 20),
+      mode('aMode', 'High Q', ['Off', 'On']),
+    ],
+    [
+      'Low mid',
+      band('b'),
+      freq('bHz', 'Center', 50, 1000, 300),
+      depth('b', 'Gain', 20),
+      mode('bQ', 'High Q', ['Off', 'On']),
+    ],
+    [
+      'Sweep',
+      band('c'),
+      freq('cHz', 'Center', 50, 1000, 350),
+      mode('ten', 'Range', ['×1', '×10'], 1),
+      depth('c', 'Gain', 20),
+      dial('q', 'Q', [0.5, 1, 1.5, 3, 5], 1.5, ''),
+      mode('auto', 'Auto Q', ['Off', 'On'], 1),
+    ],
+    [
+      'High shelf',
+      band('d'),
+      dial('dHz', 'Corner', [5000, 8000, 12000, 16000], 12000),
+      depth('d', 'Gain', 20),
+      mode('dMode', 'High Q', ['Off', 'On']),
+    ],
+  ],
+  { hp: 1, hpHz: 35, a: 4, aMode: 1, b: -3, c: 3, d: 2, drive: 6, trim: -2 },
 )
 export const vintageUnits: readonly Unit[] = models
 export interface Vintage {

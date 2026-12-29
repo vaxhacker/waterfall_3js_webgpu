@@ -1,4 +1,4 @@
-import { audioModule } from '@waterfallsim/studio/scene/audio-module'
+import { audioModule } from '@waterfallsim/sdk/audio/module'
 import { tapKeys, type TapFrame } from '@waterfallsim/studio/scene/multitap-design'
 import { tapProcessor, tapSource, tapVoices } from '@waterfallsim/studio/scene/multitap-processor'
 

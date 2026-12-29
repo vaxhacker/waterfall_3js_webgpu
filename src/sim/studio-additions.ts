@@ -1,6 +1,8 @@
 import { mistbankFields } from '@waterfallsim/studio/scene/mistbank-design'
 import { undertowFields } from '@waterfallsim/studio/scene/undertow-design'
 import { riptideFields } from '@waterfallsim/studio/scene/riptide-design'
+import { physicalHeads, serviceKeys } from '@waterfallsim/studio/scene/tape-service-design'
+import { rotorFields } from '@waterfallsim/studio/scene/rotor-design'
 import { echoReel } from '@waterfallsim/studio/scene/echo-reel-design'
 import { vintageRoom } from '@waterfallsim/studio/scene/vintage-room-design'
 import { warmStation } from '@waterfallsim/studio/scene/audiowarmer-catalog'
@@ -38,6 +40,11 @@ register(undertowFields)
 // Glue already has a place in each rack. Append only its two new controls
 // after all earlier insert banks, never beside the original Glue settings.
 register(Object.keys(glueStation))
+
+// A separate pass preserves every existing per-strip address.
+register(tapeIds.flatMap(id => serviceKeys.map(key => tapeKey(id, key))))
+register(Object.keys(physicalHeads.defaults))
+register(rotorFields)
 
 /** Save the same two banks in the same order for controls and scene values. */
 export function studioBanks(table: object) {

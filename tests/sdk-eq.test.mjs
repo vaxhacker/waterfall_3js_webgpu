@@ -29,8 +29,11 @@ const { api: studio } = await bundle({
 
 test('the EQ entry imports only public nodes, the processor and pure plot geometry', () => {
   assert.deepEqual(inputs.sort(), [
-    entry, 'src/sim/audio-nodes.ts', 'src/sim/eq-graph.ts', 'src/sim/eq-plot.ts',
-    'src/sim/eq-presets.ts', 'src/sim/equalizer.ts',
+    entry, 'src/audio/fourier.ts',
+    'src/audio/mastering-worklet.ts', 'src/audio/mastering.ts',
+    'src/sim/audio-module.ts', 'src/sim/audio-nodes.ts',
+    'src/sim/eq-graph.ts', 'src/sim/eq-plot.ts', 'src/sim/eq-presets.ts',
+    'src/sim/equalizer.ts', 'src/sim/mastering-path.ts',
   ])
 })
 
@@ -45,6 +48,7 @@ test('SVG paths share the studio grid, clipping and exact band positions', () =>
   assert.equal(points[360], '50.00,50.00')
   assert.equal(points[720], '96.00,50.00')
   assert.equal(studio.plotPoints([30, 12, -30], [20, 440, 20000]), '4.00,6.80 45.17,21.20 96.00,93.20')
+  assert.equal(api.plotPoints([3, 1.5, -6], [20, 440, 20000], 3), '4.00,6.80 45.17,28.40 96.00,93.20')
   const bank = eqPresets('audio').find(preset => preset.name === 'Wide banks').patch
   const side = eqCurve('audio', bank, plotFrequencies, 44100, 1)
   assert.equal(plotCurve(side), `M${studio.plotPoints(side, plotFrequencies)}`)
@@ -58,9 +62,9 @@ test('edited Falls presets reopen on Master with the same curves on both lanes',
   assert.equal(falls.at('Trim'), 'audioFxFallsEqTrim')
   assert.equal(master.at('Trim'), 'audioEqTrim')
   const presets = eqPresets('audio')
-  assert.equal(presets.length, 16)
+  assert.equal(presets.length, 21)
   const fields = Object.keys(outputEQControls).sort()
-  assert.equal(fields.length, 89)
+  assert.equal(fields.length, 91)
   const hz = plotFrequencies
   for (const { name, patch } of presets) {
     const strip = falls.presets.find(preset => preset.name === name).patch
@@ -100,6 +104,16 @@ test('saved edits stay independent, including bypass and inactive bands between 
   assert.equal(original.audioEqTrim, -8)
 })
 
+test('old 89-field setups use Classic while new files require both mastering choices', () => {
+  const file = writeEQSetup({ ...outputEQDefaults, audioEqTrim: -2.5, audioEqEngine: 3, audioEqOversample: 1 })
+  const { audioEqEngine, audioEqOversample, ...old } = file.values
+  assert.deepEqual(readEQSetup(file), file.values)
+  assert.deepEqual(readEQSetup({ ...file, values: old }), { ...outputEQDefaults, audioEqTrim: -2.5 })
+  assert.throws(() => writeEQSetup(old), TypeError)
+  for (const values of [{ ...old, audioEqEngine }, { ...old, audioEqOversample }, { ...old, flow: 1 }])
+    assert.throws(() => readEQSetup({ ...file, values }), TypeError)
+})
+
 test('partial, foreign and invalid settings fail before any edit is applied', () => {
   const file = writeEQSetup(outputEQDefaults)
   const live = { ...outputEQDefaults }
@@ -122,7 +136,7 @@ test('partial, foreign and invalid settings fail before any edit is applied', ()
   for (const value of [null, true, '1', NaN, Infinity, -Infinity, undefined])
     reject({ ...file.values, audioEqTrim: value })
   for (const key of [
-    'audioEqMode', 'audioEqAdaptive', 'audioEqBypass', 'audioEqAType', 'audioEqBOn', 'audioEqSideHType',
+    'audioEqEngine', 'audioEqOversample', 'audioEqMode', 'audioEqAdaptive', 'audioEqBypass', 'audioEqAType', 'audioEqBOn', 'audioEqSideHType',
   ])
     reject({ ...file.values, [key]: 0.5 })
   for (const [key, [, min, max]] of Object.entries(outputEQControls)) {

@@ -1,5 +1,5 @@
 import { valveTable } from '@waterfallsim/studio/audio/quad-valve'
-import { audioModule, sceneFailure } from '@waterfallsim/studio/scene/audio-module'
+import { audioModule, sceneFailure } from '@waterfallsim/sdk/audio/module'
 import { afterFade, type audioNodes } from '@waterfallsim/sdk/audio/nodes'
 import { tankFields, vintageRoom, type TankFrame } from '@waterfallsim/studio/scene/vintage-room-design'
 import { meterReader } from '@waterfallsim/studio/scene/strip-worklet'

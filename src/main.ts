@@ -6,6 +6,7 @@ import { atTime, liveOffset, tourTiming } from '@waterfallsim/studio/scene/tour-
 import '@waterfallsim/studio/ui/event-capture'
 import { Devices, sourceLabel } from '@waterfallsim/studio/controls/devices'
 import { inputDispatcher, type InputHost } from '@waterfallsim/studio/controls/input-dispatcher'
+import { SenseController } from '@waterfallsim/studio/controls/sense-controller'
 import type { BindingHost } from '@waterfallsim/studio/controls/profiles'
 import { defaults as factoryRoutes, label as targetName, type Command } from '@waterfallsim/studio/controls/bindings'
 import { ProbeSession } from '@waterfallsim/studio/ui/probe-session'
@@ -90,7 +91,7 @@ import '@waterfallsim/studio/ui/studio-launch'
 import '@waterfallsim/studio/ui/settings-explorer'
 import { FlightTrials } from '@waterfallsim/studio/achievements/flight'
 import { controllerFrame } from '@waterfallsim/studio/achievements/controller'
-import { padSource } from '@waterfallsim/sdk/input'
+import { padSource } from '@waterfallsim/sdk/input/names'
 import { AchievementWatch } from '@waterfallsim/studio/achievements/watch'
 import type { AchievementsBrowser } from '@waterfallsim/studio/ui/achievements-browser'
 import '@waterfallsim/studio/ui/achievement-toasts'
@@ -218,8 +219,12 @@ export class CascadeLab extends LitElement implements HistoryShell {
         sound: lab.audio.state === 'running', works: lab.sim.works },
     }
   })
-  /** The last picture is standing still until the next scene is ready. */
+  /** A slow scene may still have a usable toolbar and a moving picture. */
   private waiting = false
+  private loadingView = false
+  private get blockingWait() {
+    return this.waiting && ((!this.lab.ready && !this.loadingView) || this.photo.busy || this.score.busy)
+  }
   private get index() {
     return this.lab.index
   }
@@ -559,9 +564,12 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.requestUpdate()
   }
   private readonly devices = new Devices(action => this.perform(action))
+  private readonly sense = new SenseController()
+  private readonly senseTool = (tool: Tool) => this.tool(tool)
   private clearKeys = () => {
     // A hidden tab can stop producing frames before the next readControls.
     this.devices.owner?.suspend()
+    this.sense.reset(this.lab, this.devices)
     this.devices.clear()
     this.lab.keys.clear()
     this.syncControls()
@@ -595,7 +603,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
   private syncControls() {
     const { controlFrame } = this.lab
     const active = controlFrame.active
-    if (!controlFrame.update(this.devices.offsets)) return
+    if (!controlFrame.update(this.sense.offsets(this.devices))) return
     this.lab.invalidate()
     if (active !== controlFrame.active) this.requestUpdate()
   }
@@ -609,7 +617,16 @@ export class CascadeLab extends LitElement implements HistoryShell {
       return
     }
     const release = this.devices.acquire({ ...event.detail, app: appDirectory.pathfinder.title,
-      active: () => this.currentPilot === event.detail })
+      active: () => this.currentPilot === event.detail,
+      update: (dt, pads, enabled, zone) => {
+        event.detail.update(dt, pads, enabled, zone)
+        if (this.sense.active(this.devices)) {
+          if (event.detail.acceptsMotion?.() === false) this.sense.reset(this.lab, this.devices)
+          else this.sense.advance(this.lab, this.devices, dt, this.lastInput, this.recorder.capturing, this.senseTool)
+          this.syncControls()
+        }
+      },
+    })
     if (!release) return
     this.lab.keys.clear()
     this.syncControls()
@@ -653,7 +670,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     clear: this.clearKeys,
     blocked: () => !this.lab.ready || document.hidden || !document.hasFocus() || !!this.popup ||
       !!this.renderRoot.querySelector('instrument-menu[expanded]') || this.modalInput,
-    busy: () => this.lab.controlFrame.active || !!this.lab.keys.size,
+    busy: () => this.lab.controlFrame.active || !!this.lab.keys.size || this.sense.active(this.devices),
     advance: dt => this.advanceControls(dt),
     modal: () => this.modalInput || !!this.renderRoot.querySelector('instrument-menu[expanded]'),
     popup: () => this.popup,
@@ -689,6 +706,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
   private advanceControls(dt: number) {
     const { devices, lab } = this
     const detail = devices.advance(dt, this.editable, lab.keys)
+    if (this.sense.active(devices))
+      this.sense.advance(lab, devices, dt, this.lastInput, this.recorder.capturing, this.senseTool)
     controllerFrame(this.achievements.progress, devices, lab.keys, detail)
     this.syncControls()
     if (detail) this.change(new CustomEvent('tune', { detail }))
@@ -702,6 +721,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
   // Keep that physical scene selected across a fader pass or A/B label swap.
   private mixerSlot: SceneSlot | undefined
   private readonly folderWindows = new FolderWindows(this, {
+    claimFocus: () => this.windows.claimFocus(),
     bindings: () => this.devices,
     show: async path => {
       const panel = await this.showStudio('explorer')
@@ -1332,8 +1352,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     void this.updateComplete.then(() => this.fader?.updateComplete).then(() => this.fader?.focusSlider())
   }
   private readonly fadeProgram = () => {
-    this.lab.programFade.toggle(performance.now())
-    this.lab.invalidate()
+    this.lab.toggleProgramFade(performance.now())
     this.requestUpdate()
   }
   private readBeat = () => {
@@ -2276,6 +2295,10 @@ export class CascadeLab extends LitElement implements HistoryShell {
     })
     this.addEventListener('hold-setting', this.holdSetting)
     this.devices.restore()
+    this.addEventListener('choose-speaker', event => {
+      const request = (event as CustomEvent<{ useDefault: boolean; done: (status: string) => void }>).detail
+      void this.lab.audio.chooseSpeaker(request.useDefault).then(request.done)
+    })
     this.addEventListener('get-bindings', event => {
       const receive = (event as CustomEvent<(devices: Devices) => void>).detail
       receive(this.devices)
@@ -2416,6 +2439,12 @@ export class CascadeLab extends LitElement implements HistoryShell {
       this.waiting = waiting
       this.requestUpdate()
     }
+    this.lab.onLoadingView = (visible, finished) => {
+      // A superseded opening has no full picture behind it yet.
+      if (!revealed && !finished) launch?.toggleAttribute('live', visible)
+      this.loadingView = visible
+      this.requestUpdate()
+    }
     this.lab.onLoading = (step, label) => {
       this.events.starting(label)
       if (launch) {
@@ -2486,6 +2515,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
   }
   override disconnectedCallback() {
     super.disconnectedCallback()
+    this.sense.reset(this.lab, this.devices)
+    void this.devices.triggers.disconnect()
     this.agentTools?.abort()
     this.broadcast.stop()
     this.broadcast.removeEventListener('change', this.keepScene)
@@ -2575,7 +2606,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
   }
 
   private appMenu(live: Settings) {
-    return html`<instrument-menu .open=${this.apps} .timelineOpen=${this.timelineOpen} .colorOpen=${this.colorOpen}
+    return html`<instrument-menu ?rendering=${(this.loadingView || this.waiting) && !this.blockingWait}
+      .open=${this.apps} .timelineOpen=${this.timelineOpen} .colorOpen=${this.colorOpen}
       .mixerOpen=${this.mixerOpen} .inputOpen=${this.inputOpen} .widgetOpen=${!!this.renderRoot.querySelector<ScorePanel>('score-panel')?.monitor}
       .settings=${live} .audio=${this.lab.audio.state === 'running' && !this.lab.sim.paused ? this.lab.audio : undefined}
       .scope=${this.lab.ready ? this.lab.readColorScope : undefined} .preview=${this.previewInstrument}
@@ -3302,13 +3334,14 @@ export class CascadeLab extends LitElement implements HistoryShell {
       this.lab.camera.frame(this.editable, base.diveEnabled)
   }
   private load(index: number, kind: 'open' | 'browse' = 'open') {
+    const start = performance.now(), source = this.popup === 'presets' ? 'picker' : kind
     this.resetTrack()
     this.edits.expect = kind
     this.opened = {}
     this.newScene()
     this.lab.index = (index + presets.length) % presets.length
     this.lab.settings = this.keepVolume(preset(this.index, this.lab.settings))
-    this.lab.clear()
+    this.lab.clear(undefined, { start, source })
     this.achievements.switched(this.index)
     if (kind === 'browse') popularity('scene_browse', this.index)
     this.achievements.visited(presets[this.index]?.name, this.lab.settings)
@@ -3552,6 +3585,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
         devices: this.devices,
         tour, live, index: this.index, popup: this.popup, presenting: this.presenting,
         mixing: !!this.lab.crossfader, mixCollapsed: this.mixCollapsed, ready: this.lab.ready,
+        loading: this.waiting && this.lab.switching,
         macrosOpen: this.macrosOpen, toggleMacros: this.toggleMacros, openMix: () => this.openMix(),
         random: this.presenting ? nothing : this.randomButton(),
         stepScene: direction => this.stepScene(direction), stepCue: this.stepCue, jumpToCue: this.jumpToCue,
@@ -3821,7 +3855,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
       playback: this.lispPlayback,
     }
     updateWindowStyle(this.style, live, this.renderRoot)
-    this.style.setProperty('--busy', this.waiting ? waitPointer(live) : '')
+    this.style.setProperty('--busy', this.blockingWait ? waitPointer(live) : '')
     return html`
       <control-tip .settings=${live}></control-tip>
       <score-panel
@@ -3945,8 +3979,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
         ? this.appWindow('timeline', editor('timeline'), cover) : nothing)}
       ${cache(this.explorerOpen && !this.hiddenUI && !this.presenting ? this.appWindow('explorer', html`
           <settings-explorer @open-folder-panel=${(e: CustomEvent<OpenFolder>) => {
-            this.folderWindows.open(e.detail, this.loadedScene)
             if (!e.detail.keep && this.explorerOpen) this.toggleStudio('explorer', false)
+            this.folderWindows.open(e.detail, this.loadedScene)
           }} .base=${this.editable} .origin=${loaded} .passing=${this.track.passing} .mix=${lab.crossfader} .ready=${lab.ready}
             @show-toaster=${async (e: CustomEvent<boolean>) => {
               if (this.mixCollapsed) this.openMix()
@@ -3994,6 +4028,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
                   this.popup === 'presets'
                     ? html`<preset-browser
                         .preview=${lab.ready ? lab.preview : undefined}
+                        .preparePick=${lab.ready && !this.tourPicker && !this.mixPicker ? lab.preparePick : undefined}
                         @dismiss=${() => this.menu(null)}
                         .index=${this.tourPicker?.scene ??
                           (lab.crossfader && this.mixPicker ? lab.crossfader.slot(this.mixPicker).index : this.index)}

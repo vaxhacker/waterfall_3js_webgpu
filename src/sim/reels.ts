@@ -1,5 +1,6 @@
 import { gorgeSeasons } from '@waterfallsim/studio/scene/places'
 import { multnomahCues } from '@waterfallsim/studio/scene/multnomah-views'
+import { northCarolina } from '@waterfallsim/studio/scene/north-carolina'
 import { strandlineScenes } from '@waterfallsim/studio/scene/strandline-tour'
 import { scenes as rockhoundScenes } from '@waterfallsim/studio/scene/rockhound-tour'
 import { scenes as waterwayScenes } from '@waterfallsim/studio/scene/waterway-tour'
@@ -167,6 +168,7 @@ export const reelsThrough119: Reel[] = [
 export const laterReels: Reel[] = [
   { name: 'Crossing Multnomah Creek', cues: multnomahCues,
     scenes: gorgeSeasons.map(scene => ({ ...scene, exit: { mode: 'Fade', hold: 10, in: .65, out: .65 } })) },
+  northCarolina,
 ]
 
 export const reels: Reel[] = [...reelsThrough119, ...laterReels]

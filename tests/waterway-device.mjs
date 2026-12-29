@@ -22,12 +22,15 @@ export async function checkWaterway(page) {
   }, name)
   const edits = () => host.evaluate(el => el.edits)
   const saved = await page.evaluate(() => {
-    const keys = ['cascade.waterways.v1', 'cascade.explorer.v1']
+    const keys = ['cascade.waterways.v1', 'cascade.explorer.v1', 'waterfallsim.app-presets.v1.waterway']
     const stored = keys.map(key => [key, localStorage.getItem(key)])
     localStorage.removeItem(keys[1])
     localStorage.setItem(keys[0], JSON.stringify([
       { name: 'Old gate', route: { source: 'Hidden', entry: 'Steel floodgate', destination: 'Gorge' } },
       { name: 'Incomplete', route: {} },
+    ]))
+    localStorage.setItem(keys[2], JSON.stringify([
+      { name: 'Old canal', data: { patch: { waterwaySource: 'Aqueduct', waterwayEntry: 'Roman arch' } } },
     ]))
     return stored
   })
@@ -86,7 +89,11 @@ export async function checkWaterway(page) {
     assert.equal(await entry.inputValue(), 'Match')
     assert.equal(await site.locator('.water-style b').last().innerText(), 'Scene intake')
     const layouts = select('Saved Waterway layouts')
-    assert.equal(await layouts.locator('option').count(), 2)
+    assert.equal(await layouts.locator('option').count(), 3)
+    await layouts.selectOption('1')
+    assert.deepEqual((await edits()).at(-1), { waterwaySource: 'Aqueduct', waterwayEntry: 'Roman arch' })
+    assert.equal(await river.getAttribute('aria-checked'), 'false')
+    assert.equal(await entry.inputValue(), 'Roman arch')
     await layouts.selectOption('0')
     assert.equal(await layouts.inputValue(), '')
     assert.equal(await entry.inputValue(), 'Steel floodgate')

@@ -115,7 +115,7 @@ designer-screen {
 }
 nav {
   display: grid;
-  grid-template-columns: repeat(8, minmax(0, 1fr));
+  grid-template-columns: repeat(9, minmax(0, 1fr));
   align-items: stretch;
   padding-inline: 1%;
   background: linear-gradient(#0a1115, #18252b);
@@ -149,7 +149,7 @@ nav button:where(:enabled):hover {
   color: white;
   background: linear-gradient(#39464e, #304249);
 }
-@container (width < 756px) {
+@container (width < 850px) {
   nav svg {
     display: none;
   }
@@ -159,9 +159,9 @@ nav button:where(:enabled):hover {
     letter-spacing: 0;
   }
 }
-@container (width < 505px) {
+@container (width < 570px) {
   nav {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
   }
 }
 nav button[aria-selected='true'],
@@ -437,6 +437,13 @@ parameter-routes {
   }
 }
 
+@container (width < 610px) {
+  #bank[aria-labelledby='bank-Course'] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: repeat(2, 1fr);
+  }
+}
+
 /* The same two master dials accompany every rock layout. */
 .rapids #bank:has(.layouts) {
   grid-template-columns: minmax(0, 1fr) repeat(2, 12.5%);
@@ -516,7 +523,6 @@ parameter-routes {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .layouts { grid-column: 1 / -1; }
-  .layouts button { height: 50px; }
 }
 
 /* Keep the entrance beside the preset bank, outside preset recall. */

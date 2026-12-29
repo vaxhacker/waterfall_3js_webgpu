@@ -17,6 +17,7 @@ export const movement = {
   forward: 'Fly forward', back: 'Fly back', left: 'Strafe left', right: 'Strafe right',
   rise: 'Rise', sink: 'Descend', boost: 'Boost',
   west: 'Orbit left', east: 'Orbit right', north: 'Orbit up', south: 'Orbit down',
+  pitchUp: 'Pitch up', pitchDown: 'Pitch down',
   closer: 'Zoom in', farther: 'Zoom out',
 }
 export type Command = keyof typeof commands
@@ -27,6 +28,7 @@ const singles: Record<string, Target> = {
   'pad:b6': 'farther', 'pad:b7': 'closer', 'pad:b4': 'sink', 'pad:b5': 'rise',
   'pad:b0': 'pause', 'pad:b1': 'home', 'pad:b2': 'bullet', 'pad:b3': 'hide',
   'pad:b10': 'boost', 'pad:b14': 'previous', 'pad:b15': 'next', 'pad:b9': 'bindings',
+  'pad:b12': 'pitchUp', 'pad:b13': 'pitchDown',
   'key:w': 'forward', 'key:s': 'back', 'key:a': 'left', 'key:d': 'right',
   'key:q': 'sink', 'key:e': 'rise', 'key:shift': 'boost',
   'key: ': 'pause', 'key:.': 'step', 'key:b': 'bullet', 'key:r': 'home', 'key:shift+r': 'wide',

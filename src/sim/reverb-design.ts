@@ -231,7 +231,7 @@ export const reverbAdvice: Record<keyof ReverbSettings, string> = {
     'Choose the sound of a recorded or simulated space. If a recording is missing, the simulated gorge plays.',
   audioPredelay: 'Wait up to one second before the reflections start. Adds to the beat pre-delay.',
   audioDelayBeats:
-    'Delay reflections in 32nd notes at the audio tempo. Four gives an eighth note and six a dotted eighth.',
+    'Add time before the first reflections. Eight ticks make one beat. Off leaves just the millisecond pre-delay.',
   audioStereoOffset: 'Delay the right reflections by this many milliseconds. Negative values delay the left.',
   audioEarly: 'Add two near-wall echoes to the impulse. With scene reflections, raise the level of the modeled returns.',
   audioSize:

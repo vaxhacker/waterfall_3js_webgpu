@@ -1,3 +1,4 @@
+import { keysOf, emitter, writer } from '@waterfallsim/studio/scene/picture-devices'
 import { slabKeys } from '@waterfallsim/studio/scene/monolith'
 import { altarKeys } from '@waterfallsim/studio/scene/altar'
 import { hallKeys } from '@waterfallsim/studio/scene/hall-programs'
@@ -92,10 +93,10 @@ export const sceneApps = [
     id: 'dryft',
     group: 'World',
     element: 'dryft-studio',
-    keys: moteKeys,
+    keys: [...moteKeys, ...keysOf(emitter)],
     needs: ['live', 'running', 'readTime', 'readTransit', 'readQuench', 'readMotes', 'preview', 'rig'],
     active: (s) => {
-      const layers = moteCounts(s).slice(0, moteLayers.length).filter(Boolean).length
+      const layers = Number(!!s.emitCount) + moteCounts(s).slice(0, moteLayers.length).filter(Boolean).length
       return layers ? (layers === 1 ? '1 layer' : `${layers} layers`) : ''
     },
   }),
@@ -180,5 +181,13 @@ export const sceneApps = [
     keys: hallKeys,
     needs: ['scene', 'live', 'running', 'readTime', 'watchVideo'],
     active: (s) => (!s.hallBypass && s.hallBays > 0 ? 'Gallery' : ''),
+  }),
+  defineApp({
+    id: 'lightwriter',
+    group: 'World',
+    element: 'light-writer',
+    keys: keysOf(writer),
+    needs: ['scene', 'live', 'watchVideo'],
+    active: s => s.penLight ? 'Ribbon' : '',
   }),
 ] as const

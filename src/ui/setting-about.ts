@@ -1,12 +1,12 @@
 import { html, nothing, type PropertyDeclarations } from 'lit'
 import { isMacro } from '@waterfallsim/studio/scene/macro-dials'
 import { macroLabel } from '@waterfallsim/studio/scene/macros'
-import { defaults, type Settings } from '@waterfallsim/studio/scene/settings'
+import { defaults, type Parameter, type Settings } from '@waterfallsim/studio/scene/settings'
 import { advice } from '@waterfallsim/studio/ui/advice'
 import { settingLabel } from '@waterfallsim/studio/ui/catalog'
 import { emit, SettingsPanel, type Field } from '@waterfallsim/studio/ui/fields'
 import { icon } from '@waterfallsim/studio/ui/icons'
-import { studioValue } from '@waterfallsim/studio/ui/studio-options'
+import { studioBeats, studioValue } from '@waterfallsim/studio/ui/studio-options'
 import { displayValue } from '@waterfallsim/studio/ui/parameter-help'
 import { lfoColors, type ParameterRoutes } from '@waterfallsim/studio/ui/parameter-routes'
 import { appPath, inspectorPath } from '@waterfallsim/studio/ui/paths'
@@ -87,7 +87,9 @@ export class SettingAbout extends SettingsPanel {
     const { field, base, origin, tags, change, label } = this
     const movers = moversOf(base, field)
     const reading = this.settings[field]
-    const live = reading !== base[field] && typeof reading === 'number' ? studioValue(field, Math.round(reading)) : undefined
+    const scale = studioBeats(field as Parameter)
+    const live = reading !== base[field] && typeof reading === 'number'
+      ? studioValue(field, scale?.stepsPerBeat ? reading : Math.round(reading)) : undefined
     return html`<small class="place" dir="auto">${appPath(inspectorPath(field, base.riverLinked, base.riverEnabled))}</small>
       <header><h3 tabindex="-1">${label}</h3>${super.pin(field, label)}</header>
       ${settingPlace(field, base).window === 'explorer' ? nothing : html`<setting-jump .field=${field} .scene=${base} .label=${label}></setting-jump>`}

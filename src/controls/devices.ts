@@ -1,12 +1,21 @@
 import { ExplorerKeys } from '@waterfallsim/studio/controls/explorer-keys'
 import { AppBindings, type FocusedApp } from '@waterfallsim/studio/controls/app-bindings'
-import { Router, type Route, type Target } from '@waterfallsim/studio/controls/bindings'
+import { Router, route, type Route, type Target } from '@waterfallsim/studio/controls/bindings'
 import { GamepadSampler, keySource, sourceLabel } from '@waterfallsim/sdk/input'
+import { DualSenseTriggers } from '@waterfallsim/studio/controls/dualsense'
+import { sensePreferences } from '@waterfallsim/studio/controls/sense-types'
+import { SenseEffects } from '@waterfallsim/studio/controls/sense-effects'
 import { defaultDeadZone, defaultProfile, readRoutes, type BindingState, type Profile } from '@waterfallsim/studio/controls/profiles'
 export { keySource, padLevels, sourceLabel } from '@waterfallsim/sdk/input'
 
 const storageKey = 'waterfallsim.bindings.v2'
 const legacyKey = 'waterfallsim.bindings.v1'
+
+function storedProfile() {
+  const current = localStorage.getItem(storageKey)
+  const raw = current ?? localStorage.getItem(legacyKey) ?? null
+  return { raw, legacy: current == null && raw !== null }
+}
 
 export interface InputMonitor {
   readonly device: Devices
@@ -29,10 +38,14 @@ export class Devices extends Router {
   readonly apps = new AppBindings()
   private focused: FocusedApp | undefined
   private readonly triggered = new Set<string>()
+  readonly triggers = new DualSenseTriggers()
+  sense = sensePreferences()
+  readonly effects = new SenseEffects()
   deadZone = defaultDeadZone
   enabled = true
   status = 'Press a button to connect a gamepad'
-  saveState: 'defaults' | 'saved' | 'unavailable' | 'unreadable' = 'defaults'
+  saveState: 'defaults' | 'saved' | 'unavailable' | 'unreadable' | 'changed' = 'defaults'
+  private baseline: ReturnType<typeof storedProfile> = { raw: null, legacy: false }
   get saved() { return this.saveState === 'saved' }
   revision = 0
   learn: ((source: string) => void) | undefined
@@ -67,6 +80,18 @@ export class Devices extends Router {
     entry.owner.suspend()
     this.clear()
   }
+  zoomLimit(radius: number) {
+    // Only add a stop at the end of zoom travel if the trigger still zooms.
+    const zoom = (button: string, target: Target) => !this.monitor &&
+      this.routes[button]?.some(link => link.target === target && link.amount)
+    return radius >= 33 && zoom('pad:b6', 'farther') ? -1 :
+      radius <= .6 && zoom('pad:b7', 'closer') ? 1 : 0
+  }
+  feedback(radius: number, blocked: boolean) {
+    const zoom = this.sense.triggers === 'Default' ? this.zoomLimit(radius) : 0
+    this.triggers.update(blocked || this.testing || !!this.learn, zoom)
+    return zoom
+  }
 
   private shortcuts?: Map<Target, string>
   shortcut(target: Target) {
@@ -89,22 +114,32 @@ export class Devices extends Router {
     return key ? ` · ${key} ${effect}` : ''
   }
   restore() {
-    let current: string | null, raw: string | null
+    let stored: ReturnType<typeof storedProfile>
     try {
-      current = localStorage.getItem(storageKey)
-      raw = current ?? localStorage.getItem(legacyKey)
+      stored = storedProfile()
     } catch {
       this.saveState = 'unavailable'
       return
     }
-    if (raw == null) return
+    const { raw, legacy } = stored
+    if (raw === null) return
+    this.baseline = stored
     try {
-      const { routes, deadZone, enabled, explorer, apps } = JSON.parse(raw)
-      const valid = readRoutes(routes, current == null)
+      const { routes, deadZone, enabled, explorer, apps, pitchLayout, sense } = JSON.parse(raw)
+      const valid = readRoutes(routes, legacy)
       if (!valid) throw Error('Invalid bindings')
+      // Before pitch was available, the factory D-pad used only left/right.
+      // Preserve a customized pad and any later explicit unbinds.
+      if (!pitchLayout && !valid['pad:b12'] && !valid['pad:b13'] &&
+          valid['pad:b14']?.[0]?.target === 'previous' && valid['pad:b15']?.[0]?.target === 'next') {
+        valid['pad:b12'] = [route('pitchUp')]
+        valid['pad:b13'] = [route('pitchDown')]
+      }
       delete this.shortcuts
       this.explorer.restore(explorer)
       this.apps.restore(apps)
+      this.sense = sensePreferences(sense)
+      this.triggers.setStrength(this.sense.resistance)
       this.routes = valid
       this.revision++
       if (typeof deadZone === 'number' && deadZone >= .05 && deadZone <= .5) this.deadZone = deadZone
@@ -113,6 +148,10 @@ export class Devices extends Router {
     } catch { this.saveState = 'unreadable' }
   }
   save() {
+    if (!this.enabled) {
+      this.effects.stop()
+      void this.triggers.disconnect()
+    }
     this.revision++
     delete this.shortcuts
     this.clear()
@@ -120,7 +159,16 @@ export class Devices extends Router {
     if (this.saveState === 'unreadable') return
     const { routes, deadZone, enabled } = this
     try {
-      localStorage.setItem(storageKey, JSON.stringify({ routes, deadZone, enabled, explorer: this.explorer.layout, apps: this.apps.layout }))
+      // A profile includes every shortcut. A stale tab (or one that had
+      // to start with defaults) cannot safely replace the whole layout.
+      const stored = storedProfile()
+      if (stored.raw !== this.baseline.raw || stored.legacy !== this.baseline.legacy) {
+        this.saveState = 'changed'
+        return
+      }
+      const raw = JSON.stringify({ routes, deadZone, enabled, explorer: this.explorer.layout, apps: this.apps.layout, pitchLayout: true, sense: this.sense })
+      localStorage.setItem(storageKey, raw)
+      this.baseline = { raw, legacy: false }
       this.saveState = 'saved'
     } catch { this.saveState = 'unavailable' }
   }
@@ -144,6 +192,10 @@ export class Devices extends Router {
     this.save()
   }
   reset() {
+    void this.triggers.disconnect()
+    this.sense = sensePreferences()
+    this.triggers.setStrength(this.sense.resistance)
+    this.effects.clear()
     // The editor confirms before replacing both keyboard and gamepad routes.
     this.saveState = 'defaults'
     this.explorer.reset()
@@ -201,7 +253,7 @@ export class Devices extends Router {
 
   /** Standard pads share a layout. Unmapped devices get a separate bank
    * of numbered channels. Never fire a button held on connect or refocus. */
-  poll(pads: readonly (Gamepad | null)[], focused?: FocusedApp) {
+  poll(pads: readonly (Gamepad | null)[], focused?: FocusedApp, assignments?: ReadonlyMap<string, string>) {
     if (this.testing || this.learn) focused = undefined
     if (this.focused !== focused) {
       // A held button cannot change meaning mid-press. Leave unrelated
@@ -215,7 +267,15 @@ export class Devices extends Router {
       this.status = 'Press a button to connect a gamepad'
       return
     }
-    const { names, levels: next, released } = this.pads.sample(pads, { deadZone: this.deadZone })
+    const triggers = this.triggers.connected && !this.testing && !this.learn &&
+      this.sense.triggers !== 'Default' && this.triggers.input
+    const { names, levels: next, released } = this.pads.sample(pads, {
+      deadZone: this.deadZone,
+      dualSenseAxisAvailable: this.learn ? undefined : id => !this.routes[id] && !assignments?.has(id),
+      blockDualSenseTriggersFrom: triggers
+        ? this.sense.triggers === 'Tools' || this.sense.triggers === 'Speed' ? 6 : 7
+        : undefined,
+    })
     this.status = names.join(' · ') || 'Press a button to connect a gamepad'
     for (const [id, reason] of released) {
       this.triggered.delete(id)

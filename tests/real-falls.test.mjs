@@ -84,8 +84,32 @@ test('both gorge seasons light the two drops and only the autumn fall has a plum
   }
 })
 
+// These short falls use the same white-water lighting as the taller ones,
+// with less of it where the water has little time to reach the pool.
+const carolina = [
+  'Sliding Rock', 'Linville Falls', 'Rainbow Falls', 'Looking Glass Falls', 'Moore Cove Falls', 'Courthouse Falls',
+  'Second Falls', 'Bridal Veil Falls', 'High Falls', 'Triple Falls', 'Hooker Falls', 'Turtleback Falls',
+  'Upper Whitewater Falls', 'Dry Falls', 'Cullasaja Falls', 'Soco Falls', 'Mingo Falls', 'Juney Whank Falls',
+  'Elk River Falls', 'Crabtree Falls', 'Roaring Fork Falls', 'Catawba Falls', 'Pearson’s Falls',
+  'Hickory Nut Falls', 'High Shoals Falls', 'Stone Mountain Falls', 'Window Falls',
+]
+test('North Carolina lights every drop and keeps the pace of its course', () => {
+  const white = new Map([
+    ['Sliding Rock', .28], ['Bridal Veil Falls', .49], ['Hooker Falls', .41],
+    ['Turtleback Falls', .62], ['Soco Falls', .58], ['Stone Mountain Falls', .56],
+  ])
+  for (const name of carolina) {
+    const index = m.presets.findIndex(p => p.name === name)
+    assert.ok(index >= 0, name)
+    const s = m.preset(index)
+    assert.equal(s.realLight, white.get(name) ?? .86, name)
+    assert.equal(s.realFootLine, name === 'Hooker Falls' ? .85 : .46, name)
+    assert.equal(airTime(s), askedTime(s), name)
+  }
+})
+
 // Scenes made for this water. Every other one keeps the look it had before.
-const made = new Set(['Hidden Sanctuary', 'Skógafoss', ...['bank13', 'bank14'].flatMap((bank) => Object.keys(m.collections[bank] ?? {})), ...surging, ...later, ...gorge.keys()])
+const made = new Set(['Hidden Sanctuary', 'Skógafoss', ...['bank13', 'bank14'].flatMap((bank) => Object.keys(m.collections[bank] ?? {})), ...surging, ...later, ...gorge.keys(), ...carolina])
 
 test('real falls stay off in every scene that was not made for them', () => {
   m.presets.forEach((p, i) => {

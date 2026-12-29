@@ -7,13 +7,10 @@ import { color, colorMix, colorPower, isColor } from '@waterfallsim/studio/scene
 import { gate } from '@waterfallsim/studio/scene/gate-design'
 import { deviceKeys, eqFields, insertReverbDefaults, isReturn, type TrackId } from '@waterfallsim/studio/scene/insert-design'
 import { automated } from '@waterfallsim/studio/scene/macros'
+import { tapePower } from '@waterfallsim/studio/scene/tape-address'
 import { defaults, type Parameter, type Settings } from '@waterfallsim/studio/scene/settings'
 
 export type InsertEdit = { add: RackEffect } | { remove: RackEffect } | { move: RackEffect; to: number }
-
-function tapePower(id: TrackId) {
-  return isReturn(id) ? (`audio${id}HeadBypass` as const) : deviceKeys(id).audioTapeBypass
-}
 
 /** Legacy scenes have a fixed set of processors, most at unity or bypassed.
  * Expose existing processing without editing the scene just by looking at it.

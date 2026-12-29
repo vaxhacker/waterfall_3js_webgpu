@@ -200,7 +200,9 @@ export class DiveTrack {
 
   /** A recorded eye already has its position. */
   observe(eye: Vector3, s: Settings, dt: number, terrain?: Terrain, sim?: Surface) {
+    if (!s.diveEnabled && outsidePool(eye, s.basin)) return this.reset()
     this.sample(eye, s, terrain, sim)
+    if (!s.diveEnabled && s.hardFloor && !sim?.floor?.sample(eye.x, eye.z, 1)) return this.reset()
     this.crossing(eye.y, s, dt)
   }
 

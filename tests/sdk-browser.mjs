@@ -169,7 +169,7 @@ async function mixer(page, mobile, work) {
   }
   const setup = await save(left.locator('.save'))
   const parsed = JSON.parse(await readFile(setup, 'utf8'))
-  assert.equal(Object.keys(parsed.values).length, 89)
+  assert.equal(Object.keys(parsed.values).length, 91)
   assert.equal(parsed.values.audioEqTrim, -6)
   await right.locator('.setup').setInputFiles(setup)
   await right.getByText('EQ loaded').waitFor()

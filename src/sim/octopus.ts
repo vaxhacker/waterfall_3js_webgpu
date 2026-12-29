@@ -2,6 +2,7 @@ import { availableTarget, rangedTarget, readTarget, targetValue } from '@waterfa
 import type { Held } from '@waterfallsim/studio/scene/drivers'
 import type { MacroTarget } from '@waterfallsim/studio/scene/macro-dials'
 import { emptyOctopus, type Octopus } from '@waterfallsim/studio/scene/octopus-design'
+import { target as patternTarget } from '@waterfallsim/studio/scene/px24'
 import { isPictureLane, pictureTarget } from '@waterfallsim/studio/scene/scene-detectors'
 import { modulationClocks } from '@waterfallsim/studio/scene/setting-options'
 import type { Parameter, Settings } from '@waterfallsim/studio/scene/settings'
@@ -119,17 +120,22 @@ export function playOctopus(
   frame: Settings,
   targets: readonly MacroTarget[] = base.octopus.targets,
   beforePicture?: number,
+  sequenced?: number,
 ) {
   const { source } = base.octopus
-  if (!targets.length || (frame[source] === base[source] && beforePicture === undefined)) return
+  if (!targets.length || (frame[source] === base[source] && beforePicture === undefined && sequenced === undefined)) return
   const from = position(base, source)
   const at = position(frame, source)
   // The route can change while a hand holds the input. Only the sample
   // itself knows whether it contains a picture and what came before it.
   const safe = beforePicture !== undefined ? 100 * settingScale(source).to(beforePicture)
     : readsPicture(base, source) ? from : at
+  // A PX-24 lane can take over the input for its own destinations.
+  // Notes, pitches and scores still hear the ordinary input.
+  const pattern = sequenced === undefined ? undefined : 100 * settingScale(source).to(sequenced)
   for (const target of targets) {
-    const value = safe !== at && !pictureTarget(target.key) ? safe : at
+    const value = pattern !== undefined && patternTarget(target.key) ? pattern
+      : safe !== at && !pictureTarget(target.key) ? safe : at
     if (value === from) continue
     frame[target.key] = targetValue(relativeTo(target, from, base[target.key]), value, false)
   }

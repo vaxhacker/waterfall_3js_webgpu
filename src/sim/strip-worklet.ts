@@ -5,7 +5,7 @@
  * sound passes. BLKH0LE has its own wiring, because its tail outlives a move.
  */
 import { workletInput } from '@waterfallsim/studio/scene/worklet-input'
-import { audioModule, sceneFailure } from '@waterfallsim/studio/scene/audio-module'
+import { audioModule, sceneFailure } from '@waterfallsim/sdk/audio/module'
 import { audioNodes, peakReader } from '@waterfallsim/sdk/audio/nodes'
 import { afterFade } from '@waterfallsim/studio/scene/audio-timing'
 

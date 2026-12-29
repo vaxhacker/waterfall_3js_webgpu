@@ -574,6 +574,27 @@ export async function checkDryft(page) {
     })
     assert.deepEqual(lost, [])
 
+    const checkBounds = async (key, width) => {
+      const over = await app.evaluate(el => {
+        const over = [], box = el.getBoundingClientRect()
+        const walk = root => {
+          for (const node of root.querySelectorAll('button, input, h2, p, summary')) {
+            // Chrome can report boxes inside a closed details element.
+            // Open the emitter below to check those controls at every width.
+            if (!node.checkVisibility()) continue
+            const r = node.getBoundingClientRect()
+            if (r.width && (r.right > box.right + 1 || r.left < box.left - 1 || r.bottom > box.bottom + 1)) over.push(node.className || node.localName)
+          }
+          for (const node of root.querySelectorAll('*')) if (node.shadowRoot && node.localName !== 'preset-strip') walk(node.shadowRoot)
+        }
+        walk(el.shadowRoot)
+        return over
+      })
+      assert.deepEqual(over, [], `${key} at ${width}px`)
+    }
+    const nozzle = app.locator('details.nozzle')
+    const summary = nozzle.locator('summary')
+    const emitters = nozzle.locator('.jet flow-slider')
     // No page spills over the edge at any width.
     for (const width of [1100, 940, 600, 390, 360]) {
       await app.evaluate((el, width) => { el.style.width = `${width}px`; el.style.setProperty('--dryft-room', width < 900 ? '800px' : '720px') }, width)
@@ -581,19 +602,19 @@ export async function checkDryft(page) {
       for (const key of ['mistFan', 'emberTrail', 'glitterZ', 'fogX', 'moteSeed']) {
         await app.evaluate((el, key) => el.reveal(key), key)
         await settle()
-        const over = await app.evaluate(el => {
-          const over = [], box = el.getBoundingClientRect()
-          const walk = root => {
-            for (const node of root.querySelectorAll('button, input, h2, p')) {
-              const r = node.getBoundingClientRect()
-              if (r.width && (r.right > box.right + 1 || r.left < box.left - 1 || r.bottom > box.bottom + 1)) over.push(node.className || node.localName)
-            }
-            for (const node of root.querySelectorAll('*')) if (node.shadowRoot && node.localName !== 'preset-strip') walk(node.shadowRoot)
-          }
-          walk(el.shadowRoot)
-          return over
-        })
-        assert.deepEqual(over, [], `${key} at ${width}px`)
+        await checkBounds(key, width)
+        if (key === 'mistFan') {
+          assert.ok(await summary.isVisible())
+          assert.equal(await emitters.count(), 14)
+          assert.equal(await emitters.filter({ visible: true }).count(), 0)
+          await summary.evaluate(node => node.click())
+          await settle()
+          assert.equal(await emitters.filter({ visible: true }).count(), 14)
+          await checkBounds('emitter', width)
+          await summary.evaluate(node => node.click())
+          await settle()
+          assert.equal(await emitters.filter({ visible: true }).count(), 0)
+        }
         assert.ok(await app.locator('maker-plate').isVisible(), `the mark at ${width}px`)
         if (width < 400) for (const box of await station.locator('parameter-routes [data-bit]').evaluateAll(all => all.map(node => node.getBoundingClientRect().toJSON())))
           assert.ok(box.width >= 35.5 && box.height >= 35.5, `${key}: a thumb fits its LFO buttons at ${width}px, not ${box.width} by ${box.height}`)

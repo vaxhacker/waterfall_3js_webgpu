@@ -3,6 +3,8 @@ import { html, nothing, type PropertyDeclarations, type PropertyValues } from 'l
 import { isMacro } from '@waterfallsim/studio/scene/macro-dials'
 import type { Parameter, Settings } from '@waterfallsim/studio/scene/settings'
 import { settingLabel } from '@waterfallsim/studio/ui/catalog'
+import { beatTime, studioBeats } from '@waterfallsim/studio/ui/studio-options'
+import { mistClockChanged } from '@waterfallsim/studio/ui/mistbank-clock'
 import { emit, SettingsPanel, type Field } from '@waterfallsim/studio/ui/fields'
 import { inactiveSetting } from '@waterfallsim/studio/ui/setting-availability'
 import { readFeed, type SettingFeed } from '@waterfallsim/studio/ui/setting-feed'
@@ -25,6 +27,10 @@ const wiring = ['routes', 'routeAmounts', 'routeRanges', 'chainLanes'] as const
 export function moved(a: Settings, b: Settings, field: Field) {
   if (a[field] !== b[field] || isMacro(field)) return true
   const key = field as Parameter
+  // The sounding gap can change when only tempo, offset or sync changes.
+  const scale = studioBeats(key)
+  if (scale && beatTime(key, scale, a) !== beatTime(key, scale, b)) return true
+  if (mistClockChanged(key, a, b)) return true
   return wiring.some((part) => a[part] !== b[part] && a[part]?.[key] !== b[part]?.[key])
 }
 
@@ -126,8 +132,8 @@ export class SettingRow extends SettingsPanel {
   }
   private readonly reset = () => {
     // This button goes away with the change. Keep the keyboard on the row.
-    const control = this.renderRoot.querySelector('flow-slider, flow-select, precise-value, gate-steps')
-    const target = control?.shadowRoot?.querySelector<HTMLElement>('input, select, [data-entry]') ?? this.markedInput()
+    const control = this.renderRoot.querySelector('flow-slider, flow-select, beat-strip, precise-value, gate-steps, .mist-feel picture-choice')
+    const target = control?.shadowRoot?.querySelector<HTMLElement>('input, select, [data-entry], [aria-checked="true"]') ?? this.markedInput()
     target?.focus({ preventScroll: true })
     emit(this, 'reset-setting', this.field)
   }

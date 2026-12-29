@@ -29,6 +29,16 @@ export const sameBoards = (a: Record<string, Vintage> | null, b: Record<string, 
   sameRows<Vintage>(a, b, sameVintage)
 export const sameVintageFX = (a: VintageFX, b: VintageFX) => sameRows<Boards>(a, b, sameBoards)
 
+// Only Tape and EQ can sit before the crossfader on Master. Changes on
+// the shared bus leave both decks' sequencers and room tails intact.
+export function sameDeckFX(a: VintageFX, b: VintageFX) {
+  return a === b || (
+    sameVintage(a?.Master?.Tape, b?.Master?.Tape) &&
+    sameVintage(a?.Master?.EQ, b?.Master?.EQ) &&
+    channelIds.every(id => sameBoards(a?.[id] ?? null, b?.[id] ?? null))
+  )
+}
+
 export function readVintageFX(value: unknown): VintageFX {
   if (value === null) return null
   const result: NonNullable<VintageFX> = {}

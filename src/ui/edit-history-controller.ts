@@ -5,6 +5,7 @@ import type { Crossfader, SceneSlot, Side } from '@waterfallsim/studio/scene/cro
 import { difference, EditHistory, opens, type Line, type SavedStep, type StepKind, type Values } from '@waterfallsim/studio/scene/edit-history'
 import { preset, type Settings } from '@waterfallsim/studio/scene/settings'
 import { LiveLevels } from '@waterfallsim/studio/scene/listener-controls'
+import { onPatternClock } from '@waterfallsim/studio/scene/px24'
 import { GestureWatch } from '@waterfallsim/studio/ui/gesture-watch'
 import { HistoryStore, type EarlierSession, type StoredStep } from '@waterfallsim/studio/ui/history-store'
 import { sceneToken, type SceneOwner } from '@waterfallsim/studio/ui/loaded-scenes'
@@ -345,6 +346,7 @@ export class EditHistoryController implements ReactiveController {
     for (const line of [a, b]) {
       const deck = mix.slot(line === a ? 'A' : 'B')
       this.given.set(line.at, this.shell.given(deck))
+      rememberArrivals(checkpoint(history, line), sceneToken(deck))
       line.seen = deck.settings
     }
     this.volume = this.shell.edited.heldVolume
@@ -547,12 +549,17 @@ export class EditHistoryController implements ReactiveController {
     history.follow(line)
     if (kept) {
       kept.owner = edited.owner
+      // A shared visit token may have been edited in the mix. Recover
+      // the earlier balance before creating the surviving listener step.
+      const visit = sceneToken(edited.owner)
+      restoreArrivals(checkpoint(history, line), visit)
       // Only the listener can differ from the original scene here.
       // Keep that gesture reversible without reopening the cancelled mix.
-      if (kept === before && history.edit(line, audible(edited.settings, edited.heldVolume), { origin: this.gesture.origin }))
+      if (kept === before && history.edit(line, audible(edited.settings, edited.heldVolume), { origin: this.gesture.origin })) {
         this.given.set(line.at, this.shell.given(edited.owner))
+        rememberArrivals(checkpoint(history, line), visit)
+      }
       line.seen = edited.settings
-      restoreArrivals(checkpoint(history, line), sceneToken(edited.owner))
     }
     history.select(line)
   }
@@ -732,7 +739,8 @@ export class EditHistoryController implements ReactiveController {
     return this.place
   }
   /** A step as the shell can show it, at the volume in use if it is the same scene. */
-  private target(history: EditHistory, id: number, line = history.line, bank?: SceneSlot) {
+  private target(history: EditHistory, id: number, place?: Place, bank?: SceneSlot) {
+    const line = place?.line ?? history.line
     const { settings: current, heldVolume } = this.shell.edited
     const now = bank?.settings ?? current
     const settings = history.state(id, now), visit = visitOf(history, id)
@@ -741,7 +749,10 @@ export class EditHistoryController implements ReactiveController {
     if (visit === line.visit) settings.audioLevel = history.volume(line.at, id, audioLevel)
     // A morph opens what it goes to as it starts, also if it never gets there.
     const sameVisit = visit === (this.adrift ? this.morphVisit : line.visit)
-    return this.shown(() => ({ ...this.opened(history, id, settings, this.given.get(id)), sameVisit }))
+    // Only direct edits on this line keep its running simulation. A
+    // morph, even within one visit, starts a new clock on the other side.
+    const continuing = place && sameVisit && !this.adrift ? now : undefined
+    return this.shown(() => ({ ...this.opened(history, id, settings, this.given.get(id), continuing), sameVisit }))
   }
   private shown(open: () => Opened) {
     try {
@@ -752,9 +763,11 @@ export class EditHistoryController implements ReactiveController {
     }
   }
   /** Throws if a stored step holds something this version cannot show. */
-  private opened(history: EditHistory, id: number, state: Settings, given: Arrival['given']): Opened {
+  private opened(history: EditHistory, id: number, state: Settings, given: Arrival['given'], continuing?: Settings): Opened {
     const visit = visitOf(history, id)
     const settings = validateSettings(state), loaded = validateSettings(history.loaded(visit, state))
+    settings.px24 = onPatternClock(settings.px24, continuing?.px24)
+    loaded.px24 = onPatternClock(loaded.px24, continuing?.px24)
     return { index: visit.index, settings, loaded, shared: history.shared(id), edited: difference(loaded, settings, 'audioLevel').size > 0, given, sameVisit: false }
   }
   /** False if the step cannot be shown. */
@@ -762,7 +775,7 @@ export class EditHistoryController implements ReactiveController {
     const { history, shell } = this
     if (!place || !history) return false
     const { line } = place
-    const target = this.target(history, id, line, bank)
+    const target = this.target(history, id, place, bank)
     if (!target) return false
     const { index, settings, loaded: start, shared, given } = target
     const same = visitOf(history, id) === line.visit && !this.adrift

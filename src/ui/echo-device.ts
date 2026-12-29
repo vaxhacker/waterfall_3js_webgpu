@@ -1,8 +1,7 @@
 import { html, nothing, svg, type PropertyValues } from 'lit'
 import { keyed } from 'lit/directives/keyed.js'
 import { echoPresets, echoTime, returnEcho, stereoEcho } from '@waterfallsim/studio/scene/return-design'
-import { thirtySeconds } from '@waterfallsim/studio/ui/beat-dial'
-import { gridSeconds, hasTaps, multitap, tapFields, tapGrids, tapKey, tapNumbers, type TapField, type TapNumber } from '@waterfallsim/studio/scene/multitap-design'
+import { hasTaps, multitap, tapFields, tapKey, tapNumbers, type TapField, type TapNumber } from '@waterfallsim/studio/scene/multitap-design'
 import type { Settings } from '@waterfallsim/studio/scene/settings'
 import { OutputDevice } from '@waterfallsim/studio/ui/output-device'
 import { PanelOutput } from '@waterfallsim/studio/ui/panel-output'
@@ -151,7 +150,7 @@ export class EchoDevice extends OutputDevice {
           ${this.signal(true)}
         </div>
         <div class="transport" role="group" aria-label="All taps">
-          ${this.beatDial('audioReturnEchoGrid', 'Grid', tapGrids, gridSeconds(live) * 1000, live)}
+          ${this.beatStrip('audioReturnEchoGrid', 'Grid', live)}
           ${this.indexed('audioReturnEchoPingPong', 'Ping-pong')}
           ${this.dial('audioReturnEchoSwing', 'Swing')}
           ${this.dial('audioReturnEchoRegen', 'Feedback')}
@@ -180,7 +179,7 @@ export class EchoDevice extends OutputDevice {
           ${this.signal(false)}
         </div>
         <div class="bank">
-          ${this.beatDial('audioReturnEchoBeats', '32nd notes', thirtySeconds, delay * 1000, s)}
+          ${this.beatStrip('audioReturnEchoBeats', 'Beat delay', s)}
           ${this.dial('audioReturnEchoMs', 'Offset')}
           ${this.dial('audioReturnEchoFeedback', 'Feedback')}
           ${this.dial('audioReturnEchoCross', 'Bounce')}

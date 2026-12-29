@@ -910,3 +910,9 @@ header .presets { flex: none; gap: 5px; padding-inline: 7px; font-size: 12px; mi
     --window-height: min(80dvh, max(65dvh, 280px));
   }
 }
+
+:host(:is(#router,#videodub,#lightwriter):not([sized])) {
+  --window-width: 704px;
+  top: max(8px, min(6vh, 100dvh - 760px));
+}
+:host(:is(#router,#videodub,#lightwriter)) #content { padding: 0; }

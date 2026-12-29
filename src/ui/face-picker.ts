@@ -110,6 +110,9 @@ export class FacePicker<T extends string = string> extends LitElement {
     const menu = this.picker
     const below = y + height - anchor.bottom - 11
     const above = anchor.top - y - 11
+    // The list and its picture share the visual viewport, including at pinch zoom.
+    menu.toggleAttribute('data-stack', width < 596 && (height >= 360 || width <= 380 || this.hasAttribute('frames')))
+    menu.toggleAttribute('data-short', height < 303)
     menu.style.maxWidth = `${width - 12}px`
     menu.style.maxHeight = `${Math.min(height - 12, Math.max(above, below, 80))}px`
     const box = menu.getBoundingClientRect()

@@ -158,3 +158,23 @@ binding-outputs + .actions { justify-content:space-between; }
   nav button { font-size:12px; padding-inline:4px; }
   .rack { padding-inline:8px; }
 }
+.sense { display:grid; gap:14px; padding:16px; }
+.sense .connection, .sense .take { display:flex; align-items:center; flex-wrap:wrap; gap:10px; }
+.sense .connection span { font-size:13px; color:var(--muted); flex:1; min-width:125px; }
+.sense-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,275px),1fr)); gap:12px; }
+.sense-grid section, .sense .take { padding:14px; background:#15252c; border:1px solid var(--rim); border-radius:8px; }
+.sense-grid section { display:grid; align-content:start; gap:11px; min-width:0; }
+.sense h3 { font-size:14px; color:var(--mint); margin:0; }
+.sense label { display:flex; gap:8px; align-items:center; font-size:13px; }
+.sense input[type=range] { flex:1; width:auto; }
+.sense select { margin-left:auto; width:52%; padding:4px 8px; }
+.sense output { color:var(--amber); font:12px ui-monospace,monospace; white-space:nowrap; }
+.sense .take { justify-content:space-between; }
+.sense .actions { justify-content:flex-start; }
+.sense .take small { flex-basis:100%; }
+@container (width < 650px) {
+  .sense { padding:10px; gap:10px; }
+  .sense-grid section, .sense .take { padding:11px; }
+  .sense button { padding-inline:8px; }
+  nav { flex-wrap:wrap; }
+}

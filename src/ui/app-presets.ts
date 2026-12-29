@@ -74,6 +74,7 @@ function program(app: AppId, bank: RecipeBank, source: Recipe): AppPreset {
 interface Saved { name: string; data: Snapshot }
 type StoragePort = Pick<Storage, 'getItem' | 'setItem'>
 const prefix = 'waterfallsim.app-presets.v1.'
+const deviceBankFormat = 'waterfallsim.insert-bank.v1'
 const clean = (name: string) => name.trim().toLowerCase()
 
 function readLoupe({ zoom, size, mode, pinned, square, pixels, crosshair }: LoupeSettings) {
@@ -105,19 +106,26 @@ export class AppPresetLibrary {
   readonly storageKey: string
   readonly nameLimit: number
 
-  constructor(readonly app: AppId, private storage: () => StoragePort = () => localStorage) {
-    this.keys = ownedKeys(app)
+  constructor(
+    readonly app: AppId, private storage: () => StoragePort = () => localStorage,
+    private readonly device?: { id: string; keys: readonly (keyof Settings)[] },
+  ) {
+    // A mixer device stores its own portable patch. Its names and edits
+    // must never change whole-mixer snapshots or their collection links.
+    if (device && app !== 'mixer') throw Error('Device presets belong to the mixer.')
+    this.keys = device ? new Set(device.keys) : ownedKeys(app)
     // Older material saves used the secondary inlet's setting directly.
     this.readable = app === 'gallium' ? new Set([...this.keys, 'metalTension'])
       : app === 'caldera' ? new Set([...this.keys, 'magmaViscosity']) : this.keys
     this.kind = app === 'loupe' ? 'loupe' : 'settings'
     // PX-24 used to share the old layout-only format. Leave those records alone.
-    this.storageKey = app === 'shroomz' ? shroomStorageKey : app === 'px24' ? 'waterfallsim.app-presets.v2.px24' : prefix + app
+    this.storageKey = device ? prefix + 'mixer.' + device.id
+      : app === 'shroomz' ? shroomStorageKey : app === 'px24' ? 'waterfallsim.app-presets.v2.px24' : prefix + app
     this.nameLimit = app === 'shroomz' ? shroomLimit : 60
   }
 
   get factory(): readonly AppPreset[] {
-    this.programs ??= banksFor(this.app).flatMap(bank =>
+    this.programs ??= this.device ? [] : banksFor(this.app).flatMap(bank =>
       asList(bank.recipes).map(entry => program(this.app, bank, entry)))
     return this.programs
   }
@@ -165,6 +173,38 @@ export class AppPresetLibrary {
     return rows.map(row => this.check(row))
   }
 
+  exportDeviceBank() {
+    if (!this.device) throw Error('Choose an insert first.')
+    const presets = this.read().map(({ name, data }) => {
+      if (!('patch' in data)) throw Error('Wrong preset type.')
+      return { name, patch: data.patch }
+    })
+    if (!presets.length) throw Error('Save a preset first.')
+    return JSON.stringify({ format: deviceBankFormat, device: this.device.id, presets })
+  }
+
+  /** Validate every patch, even on name collisions. Re-read local names after
+   * the file load and publish the merged list in one storage operation. */
+  importDeviceBank(text: string) {
+    const bank = JSON.parse(text)
+    if (!this.device || bank?.format !== deviceBankFormat || bank.device !== this.device.id ||
+      !Array.isArray(bank.presets) || !bank.presets.length) throw Error('Wrong or empty insert bank.')
+    const rows = this.read()
+    const local = new Set(rows.map(row => clean(row.name)))
+    const seen = new Set<string>()
+    const added: Saved[] = []
+    for (const item of bank.presets) {
+      if (typeof item?.name !== 'string') throw Error('Missing preset name.')
+      const row = this.check({ name: item.name.trim(), data: { patch: item.patch } })
+      const key = clean(row.name)
+      if (seen.has(key)) throw Error('Duplicate name in bank.')
+      seen.add(key)
+      if (!local.has(key)) added.push(row)
+    }
+    if (added.length) this.write([...added, ...rows])
+    return { added: added.length, skipped: seen.size - added.length }
+  }
+
   saved(): AppPreset[] {
     try {
       return this.read(true).map(row => snapshot(this.app, row))
@@ -173,7 +213,7 @@ export class AppPresetLibrary {
 
   watch(refresh: () => void) {
     const changed = (event: Event) => {
-      if (event instanceof CustomEvent && event.detail !== this.app) return
+      if (event instanceof CustomEvent && event.detail !== (this.device ? this.storageKey : this.app)) return
       if (event instanceof StorageEvent && event.key && event.key !== this.storageKey) return
       refresh()
     }
@@ -196,11 +236,11 @@ export class AppPresetLibrary {
     }) : rows
     const storage = this.storage()
     storage.setItem(this.storageKey, JSON.stringify(file))
-    if (from && from !== to) {
+    if (!this.device && from && from !== to) {
       try { changeLinks(storage, this.app, from, to) }
       catch { /* A broken folder file must not replace or disable the preset library. */ }
     }
-    if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('app-presets-changed', { detail: this.app }))
+    if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('app-presets-changed', { detail: this.device ? this.storageKey : this.app }))
   }
 
   save(name: string, data: Snapshot, replace?: string) {

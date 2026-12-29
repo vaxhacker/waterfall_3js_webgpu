@@ -1,4 +1,4 @@
-import { applyPattern, retimePattern } from '@waterfallsim/studio/scene/px24'
+import { applyPattern, position, retimePattern, valueAt } from '@waterfallsim/studio/scene/px24'
 import { playOctopus } from '@waterfallsim/studio/scene/octopus'
 import { modulationClocks as internal } from '@waterfallsim/studio/scene/setting-options'
 import { controlOwner } from '@waterfallsim/studio/scene/control-owner'
@@ -366,12 +366,18 @@ function sample(
     keepHeld()
   })
   if (followScore && !cross?.afterArms) followScore()
+  let sequenced: number | undefined
   if (arms) {
     // A score feeding the input observes the pattern before the arms
     // change it. A follower downstream of an arm hears the new pattern.
     run(driver, signals, t, step, arms.writtenDriver ? base : out)
     if (arms.input.length) beforePicture = apply(base, out, arms.input, signals, input, t, step, linked, arms.writtenInput ? base : out)
     keepHeld()
+    if (arms.inputLane && base.px24 && !held?.has(source)) {
+      sequenced = valueAt(arms.inputLane, position(base.px24, base.audioTempo, t, step))
+      // A press must retain the unsequenced input for restricted arms.
+      beforePicture ??= out[source]
+    }
     beforePicture = holdInput(out, base, held?.get(source), beforePicture)
     playOctopus(base, out, arms.figure, beforePicture)
     if (arms.score.length) apply(base, out, arms.score, signals, input, t, step, linked)
@@ -380,12 +386,11 @@ function sample(
     if (cross?.afterArms) followScore?.()
   }
   run(followers, signals, t, step, out)
-  if (arms) playOctopus(base, out, arms.controls, beforePicture)
+  if (arms) playOctopus(base, out, arms.controls, beforePicture, sequenced)
   apply(base, out, direct, signals, input, t, step, linked, out)
   keepHeld()
   if (base.px24?.on) {
-    const tick = base.px24.sync && typeof input !== 'number' ? step ?? input.readTick?.(base) : undefined
-    applyPattern(base.px24, base.audioTempo, t, out, tick)
+    applyPattern(base.px24, base.audioTempo, t, out, step)
     keepHeld()
   }
   if (slideHolds('lip', base)) out.lip = base.lip
@@ -515,7 +520,8 @@ export function advanceLive(
   // The rendered preview samples the live audio clock at the end of the
   // frame. Reconstruct the earlier score positions, including interval
   // zero. Read once even when the sound clock is currently unavailable.
-  const transport = detector && keys.some(key => listensTo(base, key)) ? scoreTime(base, detector, end) : null
+  const transport = detector && ((base.px24?.on && base.px24.sync) || keys.some(key => listensTo(base, key)))
+    ? scoreTime(base, detector, end) : null
   const start = sim.signalTime
   while (end - sim.signalTime > 1e-12) {
     const t = origin + tick / samples

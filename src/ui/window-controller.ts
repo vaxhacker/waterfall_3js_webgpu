@@ -63,6 +63,13 @@ export class WindowController {
     return () => this.turn === turn
   }
 
+  /** Folder panels share the keyboard with the editors, even though they
+   * have their own IDs and do not change the editor to return to. */
+  claimFocus() {
+    this.turn++
+    return this.watchFocus()
+  }
+
   /** Focusing the current window's own title completes its visit. */
   raise(id: string) {
     const { host } = this
@@ -119,9 +126,9 @@ export class WindowController {
       this.host.requestUpdate()
     }
     if (!focus) return
-    const turn = ++this.turn
+    const current = this.claimFocus()
     void this.host.updateComplete.then(() => {
-      if (turn !== this.turn || !this.actions.visible()) return
+      if (!current() || !this.actions.visible()) return
       if (!opening && this.actions.focusTool(id)) return
       const front = this.closable
       const panel = front && this.panel(front)
@@ -143,8 +150,8 @@ export class WindowController {
   /** A later activation wins even if it reopens the very same window. */
   async show(id: WindowId, current?: () => boolean) {
     this.activate(id)
-    const turn = this.turn
-    const here = () => turn === this.turn && this.host.foreground === id && this.isOpen(id) &&
+    const focused = this.watchFocus()
+    const here = () => focused() && this.host.foreground === id && this.isOpen(id) &&
       this.actions.visible() && (current?.() ?? true)
     await this.host.updateComplete
     if (!here()) return null

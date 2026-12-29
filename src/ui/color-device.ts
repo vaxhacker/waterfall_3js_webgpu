@@ -1,6 +1,6 @@
 import { html, nothing } from 'lit'
 import { color, colorFields, colorPower, type ColorEffect, type ColorKey } from '@waterfallsim/studio/scene/color-catalog'
-import { echoBeats, echoTimes, flightPresets } from '@waterfallsim/studio/scene/flight-design'
+import { flightPresets } from '@waterfallsim/studio/scene/flight-design'
 import { MeteredInsert } from '@waterfallsim/studio/ui/insert-status'
 import { valveBank } from '@waterfallsim/studio/ui/valve-bank'
 import { keyed } from 'lit/directives/keyed.js'
@@ -29,8 +29,7 @@ class ColorDevice extends MeteredInsert<ColorKey> {
     const keys = this.keys, s = this.settings
     const studio = s[keys.audioFlightBank] >= .5
     const time = (key: 'audioFlightLeft' | 'audioFlightRight') => {
-      const ms = 60000 * echoBeats[Math.round(s[keys[key]])]! / s.audioTempo
-      return this.beatDial(keys[key], color.controls[key][0], echoTimes, ms, s,
+      return this.beatStrip(keys[key], color.controls[key][0], s,
         studio ? undefined : 'Switch to Studio to use independent echo times.')
     }
     const a = s[keys.audioFlightValve], drive = s[keys.audioFlightGrid]

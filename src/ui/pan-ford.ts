@@ -1,6 +1,6 @@
 import { appTitles } from '@waterfallsim/studio/app/app-titles'
 import { html, type PropertyDeclarations, type PropertyValues } from 'lit'
-import { panFordPresets } from '@waterfallsim/studio/scene/pan-ford-design'
+import { panFordPresets, returnSeconds } from '@waterfallsim/studio/scene/pan-ford-design'
 import type { PanFordReading } from '@waterfallsim/studio/scene/pan-ford'
 import type { MeterReader } from '@waterfallsim/studio/scene/mixer'
 import { openStrip } from '@waterfallsim/studio/ui/open-strip'
@@ -8,6 +8,7 @@ import type { PictureCamera } from '@waterfallsim/studio/scene/scene-crop'
 import type { Parameter, Settings } from '@waterfallsim/studio/scene/settings'
 import type { VideoFeed } from '@waterfallsim/studio/graphics/video-monitor'
 import { advice } from '@waterfallsim/studio/ui/advice'
+import { studioBeats } from '@waterfallsim/studio/ui/studio-options'
 import { emit } from '@waterfallsim/studio/ui/events'
 import { InstrumentPanel } from '@waterfallsim/studio/ui/instrument-panel'
 import { latheKnob } from '@waterfallsim/studio/ui/lathe-knob'
@@ -135,6 +136,11 @@ export class PanFordStudio extends InstrumentPanel {
     if (cell.kind === 'stop') return html`<div class="cell choice"><button type="button" class="key stop" ?disabled=${!this.running}
       data-tip="Silence every echo that is still ringing. New notes start new ones." @click=${() => emit(this, 'clear-tail', undefined)}>Stop echo</button></div>`
     const { key } = cell, label = nameOf(key), at = Math.round(s[key]), off = !applies(key, s)
+    if (key === 'audioPanFordBeats') return html`<div class="cell pulse" data-cell=${key} ?data-off=${off} ?inert=${off}
+      @focusin=${() => { this.picked = key }} @pointerdown=${() => { this.picked = key }}>
+      <beat-strip .scene=${this.sliderVisit} .param=${key} .label=${label} .scale=${studioBeats(key)}
+        .value=${stored[key]} .live=${s[key]} .ms=${off ? undefined : 1000 * returnSeconds(s, s.audioTempo)}
+        .hint=${advice[key]}></beat-strip></div>`
     if (cell.kind === 'knob') {
       const text = reading(key, s)
       return html`<div class=${cell.big ? 'cell big' : 'cell'} data-cell=${key} ?data-off=${off} ?inert=${off}>

@@ -53,8 +53,15 @@ color-console {
   transform-origin: top;
   transform: translateX(-50%) scale(var(--fit, 0));
 }
-/* Below 1180px PAN•FORD stacks its five groups in a scrolling column. */
+/* Lay out each full-size desktop face before scaling it. The narrower
+   versions move whole panels below the illustration or behind tabs. */
 :host([opens]) .device[data-face='panford'] { inline-size: 1280px; }
+:host([opens]) .device[data-face='oldgrowth'] { inline-size: 924px; }
+:host([opens]) .device[data-face='pelt'] { inline-size: 1016px; }
+:host([opens]) .device[data-face='openwide'] { inline-size: 1060px; }
+:host([opens]) .device[data-face='dryft'] { inline-size: 1100px; }
+:host([opens]) .device[data-face='stacks'] { inline-size: 1264px; }
+:host([opens]) .device[data-face='encascada'] { inline-size: 1080px; }
 /* These faceplates fit a 640px window, including the full RiPPLEZ slab. */
 :host([opens]) .device[data-face='ripplez'],
 :host([opens]) .device[data-face='whitewater'],

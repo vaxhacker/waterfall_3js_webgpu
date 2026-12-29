@@ -1,5 +1,5 @@
 import type { VintageBanks } from '@waterfallsim/studio/scene/vintage-effects'
-import { outputEQAdvice, outputEQControls, outputEQDefaults, type Tuning } from '@waterfallsim/sdk/audio/eq'
+import { outputEQAdvice, outputEQControls, outputEQDefaults, type Tuning } from '@waterfallsim/sdk/audio/eq/bands'
 import { isSpace, spaceLabels, spaceFields, spaceNames, spaceDefaults, spaceAdvice, spaceControls, type SpaceKey, type SpaceEffect } from '@waterfallsim/studio/scene/space-design'
 import { blkhole, holeFields, type HoleKey } from '@waterfallsim/studio/scene/blkhole-design'
 import { configuredDials } from '@waterfallsim/studio/scene/configured-dials'
@@ -134,8 +134,27 @@ const create = (id: TrackId) => {
 const mappings = new Map<TrackId, KeyMap>()
 for (const id of [...channelIds, 'Master'] as const) mappings.set(id,create(id))
 export const deviceKeys = (id: TrackId): KeyMap => mappings.get(id)!
+// These EQ extensions form one append-only block in both persisted
+// tables, including the original Master addresses and the two returns.
+export const masteringKeys: ReadonlySet<string> = new Set(
+  [...mappings.values()].flatMap(keys => [keys.audioEqEngine, keys.audioEqOversample]),
+)
 export const insertKeys = Object.keys(insertDefaults) as InsertKey[]
 export const isInsert = (key: string): key is InsertKey => Object.hasOwn(insertDefaults,key)
+
+// A preset can travel between tracks without carrying a strip ID, fader,
+// automation or effect order. Store the Master's canonical device addresses.
+export function insertPatch(
+  fields: readonly DeviceKey[], source: TrackId, target: TrackId, settings: Partial<Record<Binding, number>>,
+) {
+  const from = deviceKeys(source), to = deviceKeys(target)
+  const patch: Partial<Record<Binding, number>> = {}
+  for (const key of fields) {
+    const value = settings[from[key]]
+    if (value !== undefined) patch[to[key]] = value
+  }
+  return patch
+}
 
 export function localPatch(id: TrackId, patch: Partial<Record<DeviceKey, number>>) {
   const keys = deviceKeys(id)

@@ -56,6 +56,7 @@ export async function checkEqPanel(page) {
       chain,
       solo: null,
       readers: 0,
+      octaveTaps: 0,
       ticks: 0,
       theme: (name) =>
         updateWindowStyle(root.style, { ...defaults, ...palette(name), theme: name, desktopOpen: 0 }),
@@ -67,6 +68,17 @@ export async function checkEqPanel(page) {
       monitor(value) {
         state.solo = value ?? null
         audio.scope.monitor(value)
+      },
+      tap(pre) {
+        const tap = audio.scope.tap(pre)
+        state.octaveTaps++
+        return {
+          node: tap.node,
+          close() {
+            state.octaveTaps--
+            tap.close()
+          },
+        }
       },
       open(pre) {
         state.readers++
@@ -151,6 +163,7 @@ export async function checkEqPanel(page) {
   await pick('EQ traces','both')
   await watch(1)
   assert.equal(await read('audioEqMode'), 0)
+  await checkMasteringEditor(page, eq, { pick, press, preset, read, solo, watch })
   await bank.selectOption({label:'Wide banks'})
   assert.notEqual(await read('audioEqMode'),0)
   await pick('Edit curve','1')
@@ -420,5 +433,322 @@ async function silentMonitoring(page) {
     assert.ok(levels[0] > 0.19 && levels[1] < 1e-5 && levels[2] > 0.19 && levels[3] === 0, levels.join(' '))
     assert.ok(wave[0] > 0.28 && wave[1] < 1e-5 && wave[2] > 0.28 && wave[3] === -1, wave.join(' '))
     assert.ok(silent && released)
+  }
+}
+
+// Exercise the mounted Master insert with the same detector-free stereo loop
+// as Classic. Return to Flat and the original traces before its edit checks.
+async function checkMasteringEditor(page, eq, { pick, press, preset, read, solo, watch }) {
+  const plot = eq.locator('eq-plot')
+  const point = plot.locator('button').nth(3)
+  await pick('EQ engine', '4')
+  assert.equal(await read('audioEqEngine'), 4)
+  assert.match(await eq.locator('.timing').innerText(), /170\.67 ms/)
+  await pick('EQ oversampling', '1')
+  assert.equal(await read('audioEqOversample'), 1)
+  // A very narrow bass boost outlasts even Max's finite window. Compare
+  // the two actual outputs and let the author choose or undo the tradeoff.
+  await pick('EQ band', '3')
+  for (const [label, value] of [['Frequency', '20'], ['Q', '20'], ['Gain', '24']]) {
+    await press('Edit value · ' + label)
+    const field = eq.getByRole('textbox', { name: 'Exact value · ' + label, exact: true })
+    await field.fill(value)
+    await field.press('Enter')
+  }
+  const comparison = eq.getByRole('group', { name: 'Response at band center' })
+  assert.match(await comparison.innerText(), /At 20 Hz .*Max 9\.41 dB.*Minimum 24\.00 dB/s)
+  await press('Use minimum phase')
+  assert.equal(await read('audioEqEngine'), 1)
+  assert.equal(await comparison.count(), 0)
+  await press('Undo EQ edit')
+  assert.equal(await read('audioEqEngine'), 4)
+  await pick('Reset EQ controls', { index: 1 })
+  await pick('EQ engine', '1')
+  assert.match(await eq.locator('.timing').innerText(), /1\.33 ms/)
+  await pick('EQ oversampling', '0')
+  await pick('EQ graph zoom', '1')
+  assert.equal(await plot.locator('.db.top').textContent(), '+3')
+  await pick('EQ band', '3')
+  // A wheel gesture targets the surface under it, even in a scrolling rack.
+  await plot.locator('canvas').dispatchEvent('wheel', { deltaY: 80 })
+  assert.equal(await plot.locator('.db.top').textContent(), '+6')
+  await point.dispatchEvent('wheel', { deltaY: -80 })
+  assert.equal(await read('audioEqDQ'), 1.01)
+  await press('Undo EQ edit')
+  assert.equal(await read('audioEqDQ'), 1)
+  await press('Solo filter 3')
+  await press('Solo filter 4')
+  assert.deepEqual(await solo(), { lane: 0, filters: [2, 3] })
+  await press('Solo filter 3')
+  assert.deepEqual(await solo(), { lane: 0, filters: [3] })
+  await press('Solo filter 4')
+  assert.equal(await solo(), null)
+  await eq.getByLabel('Band 4 filter').selectOption({ label: 'Low shelf' })
+  const width = eq.getByRole('slider', { name: 'Q', exact: true })
+  assert.equal(await width.getAttribute('min'), '0.35')
+  assert.equal(await width.getAttribute('max'), '1.41')
+  await eq.getByLabel('Band 4 filter').selectOption({ label: 'Bell' })
+  const gain = eq.getByRole('slider', { name: 'Gain', exact: true })
+  await gain.dblclick()
+  const exact = eq.getByRole('textbox', { name: 'Exact value · Gain', exact: true })
+  await exact.fill('.01')
+  await exact.press('Enter')
+  await gain.press('ArrowUp')
+  assert.equal(await read('audioEqDGain'), .05)
+  await pick('Reset EQ controls', { index: 1 })
+  await press('Edit value · Frequency')
+  const frequency = eq.getByRole('textbox', { name: 'Exact value · Frequency', exact: true })
+  await frequency.fill('6k8')
+  await frequency.press('Enter')
+  assert.equal(await read('audioEqDHz'), 6800)
+  await point.press('Shift+ArrowUp')
+  assert.equal(await read('audioEqDGain'), .04)
+  await press('Lock graph frequency')
+  await point.press('ArrowRight')
+  assert.equal(await read('audioEqDHz'), 6800)
+  await press('Lock graph frequency')
+  await pick('Reset EQ controls', { index: 1 })
+  assert.equal(await read('audioEqDHz'), 2350)
+  assert.equal(await read('audioEqDGain'), 0)
+
+  await press('Snap to overtones')
+  await press('Hunt frequency')
+  assert.deepEqual(await solo(), { lane: 0, band: 3, hunt: true })
+  await point.press('ArrowRight')
+  assert.equal(await read('audioEqDHz'), 4700)
+  assert.match(await plot.locator('.harmonic').textContent(), /Overtone 1/)
+  await point.press('Home')
+  assert.equal(await read('audioEqDHz'), 2350)
+  await point.press('Escape')
+  assert.equal(await solo(), null)
+  await press('Snap to overtones')
+  // Hold the pointer still to verify releasing just the modifier ends a hunt.
+  await point.focus()
+  await point.hover()
+  await page.keyboard.down('Control')
+  assert.deepEqual(await solo(), { lane: 0, band: 3, hunt: true })
+  try {
+    await page.mouse.down()
+    try {
+      assert.deepEqual(await solo(), { lane: 0, band: 3, hunt: true })
+    } finally {
+      await page.keyboard.up('Control')
+    }
+    assert.equal(await solo(), null)
+  } finally {
+    await page.mouse.up()
+  }
+  const drag = async (key, dx, dy) => {
+    await point.hover()
+    const box = await point.boundingBox()
+    await page.keyboard.down(key)
+    try {
+      await page.mouse.down()
+      await page.mouse.move(box.x + box.width / 2 + dx, box.y + box.height / 2 + dy, { steps: 4 })
+      await page.mouse.up()
+    } finally {
+      await page.keyboard.up(key)
+    }
+  }
+  const power = eq.getByRole('switch', { name: 'EQ', exact: true })
+  await power.click()
+  await drag('Control', -31, -17)
+  assert.equal(await solo(), null)
+  assert.equal(await read('audioEqDHz'), 2350, 'a disabled hunt must leave the graph alone')
+  assert.equal(await read('audioEqDGain'), 0)
+  await power.click()
+  await drag('Shift', 38, 0)
+  assert.ok(await read('audioEqDQ') > 1)
+  assert.equal(await read('audioEqDHz'), 2350)
+  await press('Undo EQ edit')
+  await drag('Alt', -42, -21)
+  assert.equal(await read('audioEqDHz'), 2350)
+  assert.ok(await read('audioEqDGain') > 0)
+  await press('Undo EQ edit')
+  await drag('Control', -31, -17)
+  assert.equal(await solo(), null)
+  assert.ok(await read('audioEqDHz') < 2350 && await read('audioEqDGain') > 0)
+  await press('Undo EQ edit')
+  await pick('EQ mode', '1')
+  await eq.getByRole('button', { name: 'Edit Side', exact: true }).click({ button: 'right' })
+  assert.deepEqual(await solo(), { lane: 1 })
+  await eq.getByLabel('Mute band 4').check()
+  await pick('Edit curve', '0')
+  const link = eq.getByLabel('Link band edits')
+  await link.check()
+  await point.press('Shift+ArrowRight')
+  assert.equal(await read('audioEqSideDHz'), 2351)
+  assert.equal(await read('audioEqSideDOn'), 0, 'linked frequency must never unmute the other curve')
+  await press('Undo EQ edit')
+  await point.press('Shift+ArrowUp')
+  assert.equal(await read('audioEqDGain'), .04)
+  assert.equal(await read('audioEqSideDGain'), .04)
+  await press('Undo EQ edit')
+  assert.equal(await read('audioEqDGain'), 0)
+  assert.equal(await read('audioEqSideDGain'), 0)
+  await link.uncheck()
+  await point.press('Shift+ArrowDown')
+  assert.equal(await read('audioEqDGain'), -.04)
+  assert.equal(await read('audioEqSideDGain'), 0)
+
+  await pick('Reset EQ controls', { index: 6 })
+  for (const id of 'ABCDEFGH') assert.equal(await read('audioEq' + id + 'On'), 0)
+  assert.equal(await read('audioEqDGain'), -.04)
+  await press('Undo EQ edit')
+  assert.equal(await read('audioEqDOn'), 1)
+
+  await press('My EQs')
+  // A curve can travel independently of named presets. A malformed file
+  // must leave audio and history untouched, and a good file is one edit.
+  const [curve] = await Promise.all([page.waitForEvent('download'), press('Export CSV')])
+  assert.match(curve.suggestedFilename(), /\.csv$/)
+  await checkReturnCurve(page, await curve.path())
+  await preset('Flat')
+  const csv = eq.locator('.insert-library input[accept*="csv"]')
+  await csv.setInputFiles({ name: 'damaged.csv', mimeType: 'text/csv', buffer: Buffer.from('Tideglass EQ,1') })
+  await eq.locator('.insert-library small').filter({ hasText: /^(?!Curve download started).+/ }).waitFor()
+  assert.equal(await read('audioEqEngine'), 0)
+  await press('Undo EQ edit')
+  assert.equal(await read('audioEqDGain'), -.04)
+  await press('Redo EQ edit')
+  assert.equal(await read('audioEqEngine'), 0)
+  // Finish the first read after the second, as can happen when the
+  // first file is on slower storage. Its error must not win the race.
+  await csv.evaluate(el => {
+    const old = new File(['invalid'], 'old.csv')
+    old.text = () => new Promise(resolve => { window.finishOldCurve = () => resolve('invalid') })
+    Object.defineProperty(el, 'files', { configurable: true, value: [old] })
+    el.dispatchEvent(new Event('change'))
+    delete el.files
+  })
+  await csv.setInputFiles(await curve.path())
+  await eq.getByText('Curve applied', { exact: true }).waitFor()
+  await page.evaluate(() => { window.finishOldCurve(); delete window.finishOldCurve })
+  assert.equal(await eq.locator('.insert-library small').innerText(), 'Curve applied')
+  assert.equal(await read('audioEqDGain'), -.04)
+  assert.equal(await read('audioEqSideDOn'), 0)
+  await press('Undo EQ edit')
+  assert.equal(await read('audioEqEngine'), 0)
+  await press('Redo EQ edit')
+  assert.equal(await read('audioEqEngine'), 1)
+  assert.equal(await eq.getByLabel('Saved EQ preset').inputValue(), '')
+  const name = eq.getByLabel('EQ preset name')
+  await name.fill('Tideglass fixture')
+  await press('Save')
+  const saved = eq.getByLabel('Saved EQ preset')
+  assert.equal(await saved.inputValue(), 'Tideglass fixture')
+  await preset('Flat')
+  await press('Recall')
+  assert.equal(await read('audioEqDGain'), -.04)
+  assert.equal(await read('audioEqEngine'), 1)
+  const [bank] = await Promise.all([page.waitForEvent('download'), press('Export bank')])
+  await press('Delete')
+  await press('Confirm Delete')
+  assert.equal(await saved.inputValue(), '')
+  const picker = eq.locator('.insert-library input[accept*="json"]')
+  await picker.setInputFiles(await bank.path())
+  await eq.getByText('Imported 1', { exact: true }).waitFor()
+  await picker.setInputFiles(await bank.path())
+  await eq.getByText('Imported 0 · Kept 1 existing', { exact: true }).waitFor()
+  await saved.selectOption('Tideglass fixture')
+  await press('Delete')
+  await press('Confirm Delete')
+  await press('My EQs')
+  await pick('EQ graph zoom', '0')
+  await pick('EQ traces', 'octave')
+  await watch(0)
+  const meter = eq.locator('third-octave')
+  await meter.scrollIntoViewIfNeeded()
+  assert.equal(await meter.locator('.bar').count(), 31)
+  await page.waitForFunction(() => {
+    const state = window.eqCheck
+    const view = state.desk.shadowRoot.querySelector('eq-studio').shadowRoot.querySelector('third-octave')
+    return state.octaveTaps === 1 &&
+      [...view.shadowRoot.querySelectorAll('.bar')].some(bar => Number(bar.style.getPropertyValue('--level')) > 0)
+  })
+  assert.equal(await meter.locator('button.peak').count(), 2)
+  await meter.locator('button.peak').first().click()
+  await pick('EQ graph zoom', '3')
+  await meter.locator('.scale').click({ button: 'right' })
+  await meter.getByLabel('Analyzer gain', { exact: true }).selectOption({ index: 2 })
+  const key = 'cascade.eq.third-octave.v1'
+  const stored = await page.evaluate(k => localStorage.getItem(k), key)
+  try {
+    await press('Save defaults')
+    const prefs = await page.evaluate(k => JSON.parse(localStorage.getItem(k)), key)
+    assert.equal(prefs.zoomDb, 12)
+    assert.equal('Gain' in prefs, false)
+  } finally {
+    await page.evaluate(([k, v]) => v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v), [key, stored])
+  }
+  await pick('EQ traces', 'meter')
+  assert.equal(await plot.count(), 0)
+  assert.equal(await meter.locator('.bar').count(), 31)
+  await pick('EQ traces', 'both')
+  await page.waitForFunction(() => window.eqCheck.octaveTaps === 0)
+  await preset('Flat')
+  assert.equal(await read('audioEqEngine'), 0)
+  assert.equal(await read('audioEqOversample'), 0)
+  await pick('EQ band', '0')
+  await eq.evaluate(el => el.revealPlot())
+  await watch(1)
+}
+
+
+// Mount another editor outside the Master fixture, giving it a constant
+// modulated gain and a different saved gain at the old Return A address.
+// This also checks that an in-flight read cannot escape a scene change.
+async function checkReturnCurve(page, file) {
+  await page.evaluate(() => {
+    const el = document.createElement('eq-studio')
+    el.id = 'return-curve'
+    el.track = 'TapeA'
+    el.authored = { ...window.model.defaults, audioTapeABass: -3, audioFxTapeAEqSideDOn: 1 }
+    const update = () => { el.settings = { ...el.authored, audioTapeABass: 7 } }
+    update()
+    const holder = document.createElement('div')
+    holder.style.cssText = 'position:fixed;inset:0;z-index:99999;overflow:auto;background:#123'
+    holder.addEventListener('tune', e => {
+      el.authored = { ...el.authored, ...e.detail }
+      update()
+    })
+    holder.append(el)
+    document.body.append(holder)
+  })
+  const panel = page.locator('#return-curve')
+  const click = name => panel.getByRole('button', { name, exact: true }).click()
+  const read = () => panel.evaluate(el => [
+    el.authored.audioTapeABass, el.settings.audioTapeABass, el.authored.audioFxTapeAEqSideDOn,
+  ])
+  try {
+    await click('My EQs')
+    const [saved] = await Promise.all([page.waitForEvent('download'), click('Export CSV')])
+    const input = panel.locator('input[accept*="csv"]')
+    await input.setInputFiles(file)
+    await panel.getByText('Curve applied', { exact: true }).waitFor()
+    assert.deepEqual(await read(), [0, 7, 0])
+    await input.setInputFiles(await saved.path())
+    await page.waitForFunction(() => document.querySelector('#return-curve').authored.audioTapeABass === -3)
+    assert.deepEqual(await read(), [-3, 7, 1])
+    await click('Undo EQ edit')
+    assert.deepEqual(await read(), [0, 7, 0])
+    await click('Undo EQ edit')
+    assert.deepEqual(await read(), [-3, 7, 1])
+    await input.evaluate(async el => {
+      const panel = el.getRootNode().host
+      const old = new File([], 'late.csv')
+      let finish
+      old.text = () => new Promise(resolve => { finish = resolve })
+      Object.defineProperty(el, 'files', { configurable: true, value: [old] })
+      el.dispatchEvent(new Event('change'))
+      delete el.files
+      panel.scene = {}
+      await panel.updateComplete
+      finish('invalid')
+    })
+    await click('My EQs')
+    assert.equal(await panel.locator('.insert-library small').textContent(), '')
+  } finally {
+    await panel.evaluate(el => el.parentElement.remove())
   }
 }

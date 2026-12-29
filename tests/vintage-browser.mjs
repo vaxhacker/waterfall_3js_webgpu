@@ -263,7 +263,7 @@ try {
     return { count, inserts, worst, right, wire, jump, energy, decayRatio }
   })
   console.log('Chrome comparisons', report)
-  assert.equal(report.count, 104)
+  assert.equal(report.count, 120)
   assert.equal(report.inserts, 15)
   assert.equal(report.right, 0)
   assert.ok(report.energy > 0.001, 'the low shelf must still be ringing')
@@ -385,12 +385,37 @@ try {
         .locator('dialog')
         .evaluate((el) => [el.clientWidth, el.scrollWidth, el.querySelectorAll('.control').length])
       assert.ok(dims[1] <= dims[0] + 1 && dims[2] >= 9, id + ' ' + dims)
+      assert.equal(await page.locator('dialog details, dialog summary').count(), 0, id)
+      if (id === 'master' && width > 1000) {
+        const rows = await page.locator('dialog fieldset').evaluateAll((groups) =>
+          groups.map((group) => [...group.querySelectorAll('.control')].map((dial) => dial.offsetTop)),
+        )
+        assert.ok(rows.every((row) => new Set(row).size === 1), 'Keep each Cutting Room group on one row')
+        assert.equal(new Set(rows.slice(2, 5).map(([top]) => top)).size, 1, 'Align the three mid bands')
+      }
+      if (id === 'programEx' || id === 'classicEx') {
+        assert.ok(await page.locator('dialog .electronics [data-key=oversample] select').isVisible(), id)
+      }
       if (id === 'program') {
         const air = page.locator('[data-key=air] option:checked')
         assert.equal(await air.textContent(), '10kHz')
         assert.equal(await air.getAttribute('value'), '10000')
       }
-      if (['program', 'master', 'tracking'].includes(id)) {
+      if (id === 'programEx') {
+        assert.match(await page.locator('.socket').textContent(), /12AU7.*Idle/s)
+        await page.locator('[data-key=tube] select').selectOption('1')
+        assert.match(await page.locator('.socket').textContent(), /12AX7.*Idle/s)
+        await page.locator('[data-key=peakMode] select').selectOption('0')
+        assert.equal(await page.locator('[data-band=air]').count(), 0)
+        await button('Try sound').click()
+      }
+      if (id === 'classicEx') {
+        await page.locator('[data-key=eq] select').selectOption('0')
+        assert.equal(await page.locator('dialog [data-band]').count(), 0)
+        await page.locator('[data-key=eq] select').selectOption('1')
+        assert.equal(await page.locator('dialog [data-band]').count(), 5)
+      }
+      if (['program', 'master', 'tracking', 'programEx', 'classicEx'].includes(id)) {
         await page.locator('dialog').evaluate((el) => (el.scrollTop = 0))
         await page.screenshot({ path: '.cache/' + id + '-' + width + '.png' })
       }
@@ -528,7 +553,6 @@ try {
   await button('Vintage stage · Drive').click()
   await select.selectOption('classic')
   await button('Try sound').click()
-  await page.locator('dialog[open] summary').click()
   // A non-linear stage must reach the audio without recomputing the
   // nominal linear trace. A filter range switch must update both dials.
   const dialog = page.locator('dialog[open]')
@@ -625,7 +649,6 @@ async function touchEQ(page) {
   await page.setViewportSize({ width: 360, height: 650 })
   await page.getByLabel('Vintage equalizer', { exact: true }).selectOption('program')
   await editor.getByRole('button', { name: 'Try sound' }).click()
-  await editor.locator('summary').click()
   await editor.locator('[data-key=oversample] select').selectOption('4')
   await editor.evaluate((el) => {
     el.scrollTop = 0

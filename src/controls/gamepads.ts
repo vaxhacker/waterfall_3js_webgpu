@@ -18,6 +18,32 @@ export interface GamepadFrame {
   readonly released: ReadonlyMap<string, 'release' | 'disconnect'>
 }
 
+// Some drivers identify a DualSense but leave its mapping blank. Only infer
+// axes from a centered pair of sticks and, if present, two released triggers.
+// Keep numbered inputs available for Learn and existing custom routes.
+function sonyAxes(pad: PadSnapshot, zone: number) {
+  if (pad.mapping || !/DualSense|054c.*(?:0ce6|0df2)/i.test(pad.id)) return
+  const a = pad.axes
+  const centered = (x: number, y: number) => Math.hypot(a[x] ?? 1, a[y] ?? 1) <= zone
+  const released = (n: number) => (a[n] ?? 0) < -.95
+  if (!centered(0, 1)) return
+  if (a.length === 4 && centered(2, 3)) return [0, 1, 2, 3]
+  if (released(3) && released(4) && centered(2, 5)) return [0, 1, 2, 5, 3, 4]
+  if (released(2) && released(5) && centered(3, 4)) {
+    // Raw evdev layout. The two hat axes follow the sticks and triggers.
+    return a.length === 8 ? [0, 1, 3, 4, 2, 5, 6, 7] : [0, 1, 3, 4, 2, 5]
+  }
+  return
+}
+
+function axisLevel(values: Map<string, number>, key: string, value: number, partner: number, deadZone: number) {
+  if (!value) return
+  const size = Math.hypot(value, partner)
+  if (size <= deadZone) return
+  const amount = Math.abs(value) / size * (Math.min(1, size) - deadZone) / (1 - deadZone)
+  values.set(key + (value < 0 ? '-' : '+'), amount)
+}
+
 export function padLevels(pad: Pick<PadSnapshot, 'mapping' | 'axes' | 'buttons'>, deadZone = 0) {
   const prefix = pad.mapping === 'standard' ? 'pad:' : 'raw:'
   const values = new Map<string, number>()
@@ -28,11 +54,8 @@ export function padLevels(pad: Pick<PadSnapshot, 'mapping' | 'axes' | 'buttons'>
   // A standard stick is a single vector. Keep its angle across the dead
   // zone and cap diagonal travel at the same speed as straight travel.
   pad.axes.forEach((value, i) => {
-    if (!value) return
-    const size = pad.mapping === 'standard' && i < 4 ? Math.hypot(value, pad.axes[i ^ 1] ?? 0) : Math.abs(value)
-    if (size <= deadZone) return
-    const amount = Math.abs(value) / size * (Math.min(1, size) - deadZone) / (1 - deadZone)
-    values.set(`${prefix}a${i}${value < 0 ? '-' : '+'}`, amount)
+    const partner = pad.mapping === 'standard' && i < 4 ? pad.axes[i ^ 1] ?? 0 : 0
+    axisLevel(values, `${prefix}a${i}`, value, partner, deadZone)
   })
   return values
 }
@@ -51,6 +74,17 @@ interface Connection {
   channels: string[]
   blocked: Set<string>
   held: Map<string, number>
+  axes?: number[]
+}
+
+export interface GamepadOptions {
+  deadZone?: number
+  preview?: boolean
+  /** Map unclaimed raw DualSense axes after the sticks have centered.
+   * Omit this callback while learning raw input assignments. */
+  dualSenseAxisAvailable?: ((source: string) => boolean) | undefined
+  /** Reserve triggers handled by a separate HID stream until release. */
+  blockDualSenseTriggersFrom?: 6 | 7 | undefined
 }
 
 /** Supply one snapshot per frame. The host owns polling and dispatch. */
@@ -76,8 +110,8 @@ export class GamepadSampler {
 
   /** Preview displays physical readings without dispatch, even on exit while
    * controls are held. The dead zone is a fraction of full stick travel. */
-  sample(pads: readonly (PadSnapshot | null)[], { deadZone = 0, preview = false }:
-    { deadZone?: number; preview?: boolean } = {}): GamepadFrame {
+  sample(pads: readonly (PadSnapshot | null)[], options: GamepadOptions = {}): GamepadFrame {
+    const { deadZone = 0, preview = false, dualSenseAxisAvailable, blockDualSenseTriggersFrom } = options
     if (this.disposed) throw Error('Gamepad sampler is disposed')
     if (!(deadZone >= 0 && deadZone < 1)) throw new RangeError('Expected a dead zone in [0, 1)')
     this.readings.clear()
@@ -103,8 +137,41 @@ export class GamepadSampler {
         }
         this.seen.set(pad.index, connection)
       }
-      connection.held = values
+      if (!pad.mapping && dualSenseAxisAvailable) {
+        const axes = connection.axes ?? sonyAxes(pad, deadZone)
+        if (axes) {
+          const justMapped = !connection.axes
+          connection.axes = axes
+          for (const [i, axis] of axes.entries()) {
+            const negative = `raw:a${axis}-`, positive = `raw:a${axis}+`
+            if (!dualSenseAxisAvailable(negative) || !dualSenseAxisAvailable(positive)) continue
+            const value = pad.axes[axis]
+            if (value === undefined) continue
+            if (i >= 6) {
+              const first = i === 6 ? 14 : 12
+              if (justMapped && value) {
+                connection.blocked.add(`pad:b${first}`)
+                connection.blocked.add(`pad:b${first + 1}`)
+              }
+              if (Math.abs(value) === 1) values.set(`pad:b${value < 0 ? first : first + 1}`, 1)
+            } else if (i >= 4) {
+              if (value > -.95) values.set(`pad:b${i + 2}`, (value + 1) / 2)
+            } else axisLevel(values, `pad:a${i}`, value, pad.axes[axes[i ^ 1] ?? i] ?? 0, deadZone)
+          }
+        }
+      }
       const { blocked } = connection
+      // Keep these physical inputs visible, but block their normal routes
+      // until release, even if the HID stream drops in the middle of a pull.
+      if (blockDualSenseTriggersFrom && /DualSense|^Wireless Controller$|054c.*(?:0ce6|0df2)/i.test(pad.id)) {
+        for (let button = blockDualSenseTriggersFrom; button <= 7; button++) {
+          blocked.add(`pad:b${button}`)
+          blocked.add(`raw:b${button}`)
+          const axis = connection.axes?.[button - 2]
+          if (axis !== undefined) blocked.add(`raw:a${axis}`)
+        }
+      }
+      connection.held = values
       if (preview) for (const id of values.keys()) blocked.add(controlFor(id))
       if (blocked.size) {
         const held = new Set([...values.keys()].map(controlFor))

@@ -656,3 +656,12 @@ button.pin {
   .multnomah-strip div { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .multnomah-strip button:first-child { grid-column: span 3; grid-row: auto; }
 }
+.motion-optics {
+  grid-column: 1 / -1;
+  background: #252728;
+  padding: 10px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  gap: 6px 14px;
+}
+.motion-optics h3 { grid-column: 1 / -1; margin: 0; color: var(--aqua); }

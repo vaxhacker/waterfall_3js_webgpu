@@ -10,7 +10,7 @@ const shared = defineDials({
 })
 export const stereoEcho = defineDials({
   audioReturnEchoBeats: [6, 'Return A · Echo 32nd notes', 0, 16, 1, '×',
-    'Count 32nd notes at the scene tempo. Six is a dotted eighth. Zero leaves only the millisecond offset.'],
+    'Set the gap between echoes. Eight ticks make one beat. Offset only keeps just the millisecond offset.'],
   audioReturnEchoMs: [0, 'Return A · Echo offset', 0, 1000, 1, 'ms',
     'Add milliseconds to the beat time. The shortest total delay is 20 ms.'],
   audioReturnEchoFeedback: [46, 'Return A · Echo feedback', 0, 88, 0.1, '%',

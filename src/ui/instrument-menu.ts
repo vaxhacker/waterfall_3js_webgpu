@@ -38,6 +38,7 @@ import { menuMeter, MenuMeters, type MenuAudio } from '@waterfallsim/studio/ui/m
 import type { Settings } from '@waterfallsim/studio/scene/settings'
 import { anySolo } from '@waterfallsim/studio/scene/mixer'
 import meterStyles from './styles/menu-meters.css'
+import nameStyles from './styles/app-name.css'
 import styles from './styles/instrument-menu.css'
 
 /** The launcher owns navigation only. All sound state belongs to the deck. */
@@ -109,6 +110,7 @@ export class InstrumentMenu extends LitElement {
     shown: { state: true },
     detail: { state: true },
     folders: { state: true },
+    canPreview: { state: true },
     folder: { state: true },
     banks: { state: true },
     expanded: { type: Boolean, reflect: true },
@@ -122,7 +124,7 @@ export class InstrumentMenu extends LitElement {
     order: { state: true },
     family: { state: true },
   }
-  static override styles = [...foundation, meterStyles, styles]
+  static override styles = [...foundation, meterStyles, nameStyles, styles]
   declare settings?: Settings
   declare audio?: MenuAudio
   declare scope?: ScopeReader
@@ -152,11 +154,11 @@ export class InstrumentMenu extends LitElement {
   private presetIndex?: typeof MenuPresets
   private tip = ''
   private showTree = true
-  private readonly wide = matchMedia('(hover: hover) and (min-width: 1141px) and (min-height: 556px)')
+  private wide = false
   private readonly peekApp = (event: CustomEvent<Peek>) => this.peek(event.detail.id, event.detail)
   private allApps() {
     this.family = undefined
-    if (!this.wide.matches) this.folders = false
+    if (!this.wide) this.folders = false
     this.pickFolder()
   }
   private pickFolder(folder?: Folder) {
@@ -165,7 +167,7 @@ export class InstrumentMenu extends LitElement {
   }
   private toggleFolders() {
     this.folders = !this.folders
-    if (this.wide.matches) this.showTree = this.folders
+    if (this.wide) this.showTree = this.folders
     if (!this.folders) {
       this.folder = undefined
       this.filter(this.query)
@@ -181,7 +183,8 @@ export class InstrumentMenu extends LitElement {
   private previewFrame = 0
   /** The app that is about to take over the preview. */
   private next: AppId | undefined
-  private readonly canPreview = matchMedia('(hover: hover) and (min-height: 411px)')
+  private readonly hover = matchMedia('(hover: hover)')
+  declare private canPreview: boolean
   private results = unfiltered
   /** The latest app first. */
   private recent: ReadonlySet<AppId> = loadStars(recentKey, savedApps)
@@ -199,9 +202,9 @@ export class InstrumentMenu extends LitElement {
     this.next = undefined
   }
 
-  private peek(id?: AppId, detail?: Peek) {
+  private peek(id?: AppId, detail?: Peek, immediate = false) {
     this.stopWaiting()
-    if ((!id && !detail?.folder) || !this.preview || !this.expanded || !this.canPreview.matches) {
+    if ((!id && !detail?.folder) || !this.preview || !this.expanded || !this.canPreview) {
       this.shown = undefined
       this.detail = undefined
       return
@@ -209,9 +212,9 @@ export class InstrumentMenu extends LitElement {
     if (this.shown === id && !detail && !this.detail) return
     if (id) warmPreview(id)
     this.next = id
-    // The mouse is heard once in a frame. When frames are slow it can be
-    // somewhere else by now, and the next frame says so first.
-    this.previewDelay = window.setTimeout(() => {
+    // A single key step or a unique search result is deliberate. Keep the
+    // settling delay for pointer crossings, held keys and unfinished searches.
+    const draw = () => {
       this.previewFrame = requestAnimationFrame(() => {
         this.next = undefined
         if (this.expanded && (detail || (id && this.offers(id)))) {
@@ -219,7 +222,9 @@ export class InstrumentMenu extends LitElement {
           this.shown = id
         }
       })
-    }, 135)
+    }
+    if (immediate) draw()
+    else this.previewDelay = window.setTimeout(draw, 135)
   }
 
   /** On the way to the stars and the tags at the right, the pointer crosses
@@ -306,21 +311,20 @@ export class InstrumentMenu extends LitElement {
     this.recent = new Set([...ids, ...this.recent])
     save(recentKey, JSON.stringify([...this.recent]))
   }
+  private readonly activity = new Map<AppId, string>()
+  private status(id: AppId, bus: ReturnType<typeof appBus>, solo?: boolean) {
+    return bus ? sourceStatus(this.settings, bus, solo, id) : sceneActivity(id, this.settings)
+  }
   protected override shouldUpdate(changes: PropertyValues) {
     if (changes.size !== 1 || !changes.has('settings')) return true
     const before = changes.get('settings') as Settings | undefined
     if (before?.theme !== this.settings?.theme) return true
     if (!this.expanded) return false
     if (!before || !this.settings) return true
-    // A changing level belongs to the small meter. Keep the search cursor
-    // and the faceplate untouched when the set of enabled apps is stable.
-    const previousSolo = anySolo(before)
-    const nextSolo = anySolo(this.settings)
-    return this.results.ids.some(id => {
-      const bus = appBus(id)
-      return bus ? sourceStatus(before, bus, previousSolo, id) !== sourceStatus(this.settings, bus, nextSolo, id)
-        : sceneActivity(id, before) !== sceneActivity(id, this.settings)
-    })
+    // Compare with the status we actually displayed. The meters handle
+    // level changes without rechecking the previous frame's effects.
+    const solo = anySolo(this.settings)
+    return this.results.ids.some(id => this.activity.get(id) !== this.status(id, appBus(id), solo))
   }
   private get drawer() {
     return this.renderRoot.querySelector<HTMLElement>('#launcher')!
@@ -333,7 +337,7 @@ export class InstrumentMenu extends LitElement {
   }
   private listen(enabled: boolean) {
     const method = enabled ? 'addEventListener' : 'removeEventListener'
-    this.wide[method]('change', this.resizeTree)
+    this.hover[method]('change', this.place)
     window[method]('resize', this.place)
     window.visualViewport?.[method]('resize', this.place)
     window.visualViewport?.[method]('scroll', this.place)
@@ -346,8 +350,10 @@ export class InstrumentMenu extends LitElement {
     this.expanded = false
     super.disconnectedCallback()
   }
-  private resizeTree = () => {
-    this.folders = this.showTree && this.wide.matches && !!this.preview
+  private resizeTree(wide: boolean) {
+    this.wide = wide
+    this.drawer.toggleAttribute('data-wide', wide)
+    this.folders = this.showTree && this.wide && !!this.preview
     if (!this.folders && this.folder) {
       this.folder = undefined
       this.filter(this.query)
@@ -368,8 +374,17 @@ export class InstrumentMenu extends LitElement {
     // The mobile launcher may be low in the controls sheet. Fill the
     // visual viewport when a keyboard or landscape orientation leaves no room.
     const y = height - (button.bottom - top) > 300 ? Math.max(top + 8, button.bottom + 8) : top + 8
-    const w = Math.min(this.preview && this.canPreview.matches ? 1560 : 760, width - 16)
-    if (!this.canPreview.matches) this.peek()
+    // Pinch zoom changes the visual viewport without changing media queries.
+    // Use the same space for the tree, the preview and the popover itself.
+    const wide = this.hover.matches && width >= 1141 && height >= 556
+    if (this.wide !== wide) this.resizeTree(wide)
+    // At 520px of content (562px with margins and padding) the preview
+    // stacks below the list. Leave space for both it and the caption.
+    const minHeight = width <= 562 ? 720 : width <= 810 ? 556 : 411
+    this.canPreview = this.hover.matches && height >= minHeight
+    this.drawer.toggleAttribute('data-short', height <= 500)
+    const w = Math.min(this.preview && this.canPreview ? 1560 : 920, width - 16)
+    if (!this.canPreview) this.peek()
     else if (!this.shown && !this.detail?.folder) this.peek(this.results.ids[Math.max(0, this.current)])
     style.width = `${w}px`
     style.left = `${Math.max(left + 8, Math.min(left + width - w - 8, button.right - w))}px`
@@ -406,7 +421,7 @@ export class InstrumentMenu extends LitElement {
     this.warming = undefined
     this.starred = this.rated = false
     this.folder = undefined
-    this.folders = this.showTree && this.wide.matches && !!this.preview
+    this.folders = this.showTree && this.wide && !!this.preview
     const hints = achievements.filter(item => item.psst !== this.tip)
     this.tip = hints[Math.floor(Math.random() * hints.length)]!.psst
     this.family = undefined
@@ -451,14 +466,14 @@ export class InstrumentMenu extends LitElement {
   }
   private filterFavorites(event?: MouseEvent) {
     this.folder = undefined
-    if (!this.wide.matches) this.folders = false
+    if (!this.wide) this.folders = false
     this.starred = !this.starred
     this.filter(this.query)
     this.focusSearch(event)
   }
   private filterRated(event?: MouseEvent) {
     this.folder = undefined
-    if (!this.wide.matches) this.folders = false
+    if (!this.wide) this.folders = false
     this.rated = !this.rated
     this.filter(this.query)
     this.focusSearch(event)
@@ -478,7 +493,7 @@ export class InstrumentMenu extends LitElement {
     this.focusSearch(event)
   }
   private changeView(event: CustomEvent<View>) {
-    if (!this.wide.matches) this.folders = false
+    if (!this.wide) this.folders = false
     this.view = event.detail
     saveView(viewKey, this.view)
     // Keep the app under the search cursor in sight as the rows move.
@@ -486,7 +501,7 @@ export class InstrumentMenu extends LitElement {
     if (id) void this.updateComplete.then(() => this.renderRoot.querySelector(`#app-${id}`)?.scrollIntoView({ block: 'nearest' }))
   }
   private changeOrder(event: CustomEvent<AppOrder>) {
-    if (!this.wide.matches) this.folders = false
+    if (!this.wide) this.folders = false
     this.order = event.detail
     this.rated = false
     save(orderKey, this.order)
@@ -496,7 +511,7 @@ export class InstrumentMenu extends LitElement {
   private changeFamily(event: CustomEvent<Family | typeof everything>) {
     this.folder = undefined
     this.results = this.find()
-    if (!this.wide.matches) this.folders = false
+    if (!this.wide) this.folders = false
     this.family = event.detail === everything ? undefined : event.detail
     this.current = -1
     if (this.query.trim()) this.current = this.step(1)
@@ -521,6 +536,7 @@ export class InstrumentMenu extends LitElement {
   }
   private find() {
     const favorites = this.folder ? new Set(this.folder.ids) : this.starred ? this.stars : undefined
+    if (!this.query && !favorites && !this.rated && this.order === 'Groups') return unfiltered
     return this.rated ? rankApps(findApps(this.query, favorites, 'A–Z'), (id) => this.wholeStars(id))
       : findApps(this.query, favorites, this.order, this.recent)
   }
@@ -531,7 +547,7 @@ export class InstrumentMenu extends LitElement {
   private filter(value: string) {
     if (this.query !== value) {
       this.folder = undefined
-      if (!this.wide.matches) this.folders = false
+      if (!this.wide) this.folders = false
     }
     this.query = value
     this.results = this.find()
@@ -541,7 +557,7 @@ export class InstrumentMenu extends LitElement {
     if (value.trim()) this.current = first
     const id = this.results.ids[first]
     if (this.folder) this.peek(undefined, { folder: this.folder })
-    else this.peek(id)
+    else this.peek(id, undefined, ids.length === 1)
     if (this.expanded) void this.updateComplete.then(() => {
       this.scrollToStart()
       if (id && (this.family || keyword)) this.bringUp(id)
@@ -568,7 +584,7 @@ export class InstrumentMenu extends LitElement {
         this.filter(this.query)
         this.focusSearch()
       }
-      else if (this.folders && !this.wide.matches) this.toggleFolders()
+      else if (this.folders && !this.wide) this.toggleFolders()
       else this.dismiss()
       return
     }
@@ -591,13 +607,13 @@ export class InstrumentMenu extends LitElement {
     const plain = !e.altKey && !e.ctrlKey && !e.metaKey
     if (plain && (e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !this.query && this.view !== 'list') {
       e.preventDefault()
-      this.select(this.beside(e.key === 'ArrowRight' ? 1 : -1))
+      this.select(this.beside(e.key === 'ArrowRight' ? 1 : -1), e.repeat)
       return
     }
     const up = e.key === 'ArrowUp'
     if (!up && e.key !== 'ArrowDown') return
     e.preventDefault()
-    this.select(this.step(up ? -1 : 1))
+    this.select(this.step(up ? -1 : 1), e.repeat)
   }
   /** The next lit app up or down the list, or -1 if there is none. */
   private step(direction: 1 | -1) {
@@ -610,16 +626,16 @@ export class InstrumentMenu extends LitElement {
     }
     return -1
   }
-  private select(position: number) {
+  private select(position: number, repeat: boolean) {
     const id = this.results.ids[position]
     if (!id) return
     this.current = position
-    this.peek(id)
+    this.peek(id, undefined, !repeat)
     this.renderRoot.querySelector(`#app-${id}`)?.scrollIntoView({ block: 'nearest' })
   }
   /** The app at the same height in the next column, however many columns fit. */
   private beside(direction: 1 | -1) {
-    const place = (id: AppId | undefined) => this.renderRoot.querySelector(`#app-${id}`)?.getBoundingClientRect()
+    const place = (id: AppId | undefined) => this.shadowRoot?.getElementById(`app-${id}`)?.getBoundingClientRect()
     const from = place(this.results.ids[this.current])
     if (!from) return this.step(1)
     let next = this.current
@@ -643,12 +659,12 @@ export class InstrumentMenu extends LitElement {
     const shown = id === 'color' || id === 'timeline' || id === 'mixer' || id === 'input' || id === 'widget'
       ? this[`${id}Open`] : this.open?.has(id)
     const bus = appBus(id)
-    const reason = bus ? sourceStatus(this.settings, bus, solo, id) : ''
-    const effect = bus ? '' : sceneActivity(id, this.settings)
+    const status = this.status(id, bus, solo)
+    this.activity.set(id, status)
     // The mixer has no source of its own. It is on while sound plays.
-    const enabled = id === 'mixer' ? !!this.audio : bus ? !!this.settings && !reason : !!effect
-    const detail = bus ? reason || (this.audio ? 'Dry stereo levels.' : id === 'mixer' ? 'Sound is off.' : 'Source enabled. Playback off.')
-      : effect ? effect + ' active.' : ''
+    const enabled = id === 'mixer' ? !!this.audio : bus ? !!this.settings && !status : !!status
+    const detail = bus ? status || (this.audio ? 'Dry stereo levels.' : id === 'mixer' ? 'Sound is off.' : 'Source enabled. Playback off.')
+      : status ? status + ' active.' : ''
     return {
       id, active, shown, bus, enabled, detail, count, tile, view: this.view,
       dim: !this.lit(id), peek: this.shown === id, saved: this.stars.has(id), stars: this.wholeStars(id),
@@ -668,7 +684,7 @@ export class InstrumentMenu extends LitElement {
       ${appIcon(id, tile ? 32 : 20)}
       ${id === 'suno' ? html`<suno-mark></suno-mark>`
         : id === 'color' ? html`<kolors-mark .scope=${scope}></kolors-mark>`
-        : html`<span class="name">${appDirectory[id].title}</span>`}
+        : html`<span class="name"><span>${appDirectory[id].title}</span></span>`}
       ${view === 'list' ? html`<span class="about" aria-hidden="true">${appNotes[id].use}</span>` : nothing}
       ${bus && enabled ? menuMeter(bus) : nothing}
       ${shown ? html`<i title="Open" aria-label="Open"></i>` : nothing}
@@ -681,7 +697,7 @@ export class InstrumentMenu extends LitElement {
     </div>`
   }
   private folderGroups() {
-    const found = findApps(this.query, this.starred ? this.stars : undefined)
+    const found = this.query || this.starred ? findApps(this.query, this.starred ? this.stars : undefined) : unfiltered
     return found.groups.flat().map(({ label, ids }) => ({
       name: label === 'Tools' ? 'Hand tools' : label,
       ids: ids.filter(id => this.lit(id) && (!this.rated || this.wholeStars(id))),
@@ -781,7 +797,7 @@ export class InstrumentMenu extends LitElement {
       ${cache((this.expanded || this.warming) && main ? this.choices(rated) : nothing)}
       ${this.expanded && !main ? this.choices(rated) : nothing}
       ${
-        this.expanded && this.preview
+        this.expanded && this.preview && this.canPreview
           ? html`<div class="preview" @pointerenter=${this.keepShown}>
         ${folder ? html`<div class="summary contents">
           <strong>${folder.name} · ${folder.ids.length + (folder.pins?.length ?? 0)}</strong>

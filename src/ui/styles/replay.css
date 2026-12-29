@@ -118,3 +118,6 @@ footer .primary:hover {
 :host([concealed]) .bar {
   display: none;
 }
+.replay-image { position: relative; }
+.replay-flow { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #030b0e; border-radius: var(--ui-radius); pointer-events: none; }
+.interpolate { display: flex; gap: 6px; align-items: center; margin-bottom: 5px; font-size: var(--ui-label); }

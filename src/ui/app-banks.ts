@@ -1,3 +1,4 @@
+import { dubLooks, penLooks } from '@waterfallsim/studio/scene/picture-devices'
 import { apolloGenesis, apolloPresets } from '@waterfallsim/studio/scene/apollo-design'
 import { aviaryPresets } from '@waterfallsim/studio/scene/aviary'
 import { bashPrograms } from '@waterfallsim/studio/scene/bash-programs'
@@ -187,6 +188,8 @@ export const appBanks = {
   wrlds: { recipes: webRecipes, base: webWorld.defaults },
   orrery: { recipes: orreryPrograms },
   moonbeamz: { recipes: moonbeamPrograms },
+  videodub: { recipes: dubLooks },
+  lightwriter: { recipes: penLooks },
   videofx: { recipes: videoEffectLooks },
   demo: { recipes: demoPrograms },
   julia: { recipes: juliaPrograms },

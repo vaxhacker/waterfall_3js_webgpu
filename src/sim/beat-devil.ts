@@ -81,15 +81,15 @@ export function beatReading(s: AudioDesign, pair: BeatPair, tick: number) {
       reduction = Math.max(reduction, dip(sign, age, force))
     }
     for (let step = Math.floor(tick); step >= 0 && step > tick - 12; step--) {
-      // 25% swing puts step 1 at tick 1.25. The order of subtraction matters for
-      // other settings. At 20%, 1.2 − 1 − .2 is slightly negative, so this read
-      // misses the attack. drumSignal forms the onset before subtracting it.
-      const age = tick - step - (step % 2 ? s.audioSwing / 100 : 0)
+      // Match drumSignal. Subtracting swing separately can make the age
+      // negative at the exact attack (step 1 at tick 1.2 with 20% swing).
+      const start = step + (step % 2 ? s.audioSwing / 100 : 0)
+      const age = tick - start
       if (age < 0) continue
       switch (pair.leader) {
         case 'Kick':
           playBreak(s, step, (voice, fraction, level) => {
-            if (voice === 0) strike(age - fraction, level)
+            if (voice === 0) strike(tick - (start + fraction), level)
           })
           break
         case 'A + B': {

@@ -1,4 +1,4 @@
-import { audioModule, sceneFailure } from '@waterfallsim/studio/scene/audio-module'
+import { audioModule, sceneFailure } from '@waterfallsim/sdk/audio/module'
 import { glideLead } from '@waterfallsim/sdk/audio/nodes'
 import { delayBank } from '@waterfallsim/studio/scene/audio-timing'
 import { watchMeter } from '@waterfallsim/studio/scene/worklet-meter'
@@ -143,7 +143,7 @@ export function busGlue(source: AudioNode, limiter: AudioNode, read?: KeyReader,
 
 /** A dry feed and its correction always use the identical program sample.
  * When another strip requests more time, only the excess is added to the
- * local detector. With no worklet the entire path passes cleanly through. */
+ * local detector. The program delay also aligns native EQ-only racks. */
 export function glueInsert(source: AudioNode, destination: AudioNode, read?: KeyReader){
   const ctx = source.context
   const program = delayBank(source)
@@ -154,9 +154,8 @@ export function glueInsert(source: AudioNode, destination: AudioNode, read?: Key
   let compressor: ReturnType<typeof busGlue> | undefined
   let closed = false
   let lookahead: number | undefined
-  function align(seconds: number) {
-    const total = ctx.audioWorklet ? seconds : 0
-    program.move(total)
+  function align(total: number, stageSeconds = total, prime = false) {
+    program.move(total, stageSeconds, prime)
     // A retiring cue can still need to wait for its neighbour. Preserve
     // the local detector lead without asking that cue to play new notes.
     // Round each dial independently for exact sample counts at 44.1 kHz.
@@ -165,12 +164,12 @@ export function glueInsert(source: AudioNode, destination: AudioNode, read?: Key
       // (22 frames) early, the key must wait 221 − 22 = 199 frames. Rounding 9 ms
       // just once gives 198 and buys a spurious frame of lookahead.
       const excess = Math.round(total * ctx.sampleRate) - Math.round(lookahead * ctx.sampleRate)
-      key?.move(Math.max(0, excess) / ctx.sampleRate)
+      key?.move(Math.max(0, excess) / ctx.sampleRate, stageSeconds, prime)
     }
   }
   return {
     align,
-    update(s: GlueDesign, wait?: number) {
+    update(s: GlueDesign, wait?: number, stageSeconds?: number) {
       if (closed) return
       const on = s.audioGlueMix > 0 && s.audioGlueBypass < 0.5
       if (on && !compressor) {
@@ -178,10 +177,11 @@ export function glueInsert(source: AudioNode, destination: AudioNode, read?: Key
         compressor = busGlue(program.output, destination, read, key.output)
       }
       lookahead = ctx.audioWorklet && on ? aheadSeconds(s.audioGlueLookahead) : undefined
-      align(wait ?? lookahead ?? 0)
+      align(wait ?? lookahead ?? 0, stageSeconds)
       compressor?.update(s)
     },
     get seconds(){return program.seconds},
+    get previousSeconds(){return program.previousSeconds},
     get meter(){return compressor?.meter},
     get state(){return compressor?.state},
     get ready(){return compressor?.ready},

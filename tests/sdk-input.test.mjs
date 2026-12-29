@@ -74,6 +74,24 @@ test('preview stops dispatch and requires neutral on exit, including raw axes ch
   assert.equal(sampler.sample(raw(-1, 0)).levels.get('raw:a0-'), 1)
 })
 
+test('DualSense fallback preserves assigned raw axes and waits for HID triggers to release', () => {
+  const sampler = new GamepadSampler()
+  const raw = (x, y, right) => [{ ...pad(0, 0, [x, y, 0, -1, right, 0], ''), id: 'DualSense' }]
+  const options = { deadZone: .1, dualSenseAxisAvailable: id => id !== 'raw:a1+' }
+  sampler.sample(raw(0, 0, -1), options)
+  const stick = sampler.sample(raw(1, 1, -1), options)
+  assert.ok(stick.levels.has('pad:a0+'))
+  assert.ok(stick.levels.has('raw:a1+'))
+  assert.ok(!stick.levels.has('pad:a1+'))
+  const trigger = raw(0, 0, 1)
+  const blocked = sampler.sample(trigger, { ...options, blockDualSenseTriggersFrom: 7 })
+  assert.equal(sampler.physical.get('pad:b7'), 1)
+  assert.ok(!blocked.levels.has('pad:b7') && !blocked.levels.has('raw:a4+'))
+  assert.ok(!sampler.sample(trigger, options).levels.has('pad:b7'))
+  sampler.sample(raw(0, 0, -1), options)
+  assert.equal(sampler.sample(trigger, options).levels.get('pad:b7'), 1)
+})
+
 test('two controllers share levels until the last source leaves, including a replaced pad', () => {
   const sampler = new GamepadSampler()
   sampler.sample([pad(0), null, pad(2)])

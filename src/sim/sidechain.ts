@@ -47,6 +47,8 @@ export class Sidechain extends EventTarget implements WaterInput {
   private sceneWater = false
   /** Optional observer for a stone that fires the routed Impact sensor. */
   onStoneTrigger?: (body: Body) => void
+  /** Unfiltered stone contacts, even when no sound or sensor route is armed. */
+  onStoneContact?: (strength: number) => void
   private stoneHit: { body: Body; amplitude: number } | undefined
   private observers = 0
   private pictureObservers = 0
@@ -140,7 +142,7 @@ export class Sidechain extends EventTarget implements WaterInput {
   syncWater(sim: Simulation, s: Settings) {
     const other = this.arriving?.()
     const mask = sceneMask(s) | (other ? sceneMask(other) : 0)
-    if (this.mode === 'Water' || mask || this.observers) {
+    if (this.mode === 'Water' || mask || this.observers || this.onStoneContact) {
       this.bindWater(sim)
       if (mask) {
         this.scene ??= new SceneSensors()
@@ -173,6 +175,7 @@ export class Sidechain extends EventTarget implements WaterInput {
   // Accumulate short contacts at the same fixed rate as the integrator.
   // No MediaStream, microphone or running AudioContext is needed.
   impact(s: ChainSettings, kind: ContactKind, strength: number, x: number, z: number, body?: Body) {
+    if (kind === 'senseStone') this.onStoneContact?.(strength)
     if (kind === 'senseRain') {
       if (this.scene) this.scene.rainHit = Math.max(this.scene.rainHit, strength)
       if (this.monitor) this.monitor.bank.rainHit = Math.max(this.monitor.bank.rainHit, strength)

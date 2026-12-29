@@ -6,6 +6,8 @@ import type { Sidechain } from '@waterfallsim/studio/scene/sidechain'
 import type { Settings } from '@waterfallsim/studio/scene/settings'
 import { glueAttack, glueModels, glueNotes, glueRelease } from '@waterfallsim/studio/scene/glue-models'
 import { glueResponse } from '@waterfallsim/studio/ui/glue-response'
+import type { ProbeDials } from '@waterfallsim/studio/ui/glue-probes'
+import '@waterfallsim/studio/ui/glue-bench'
 import { RackConnection } from '@waterfallsim/studio/ui/rack-audio'
 import { SettingsPanel, emit } from '@waterfallsim/studio/ui/fields'
 import { foundation } from '@waterfallsim/studio/ui/foundation'
@@ -97,7 +99,10 @@ export class MasterCompressor extends SettingsPanel {
     this.track='Master'
   }
   protected override willUpdate(changes:Map<PropertyKey,unknown>){
-    if(changes.has('track'))this.presets=programs(this.track)
+    if (changes.has('track')) {
+      this.presets = programs(this.track)
+      this.comparing = false
+    }
   }
   override connectedCallback(){
     super.connectedCallback()
@@ -113,6 +118,14 @@ export class MasterCompressor extends SettingsPanel {
   // The gauge below remains the actual live gain reduction.
   private response?: ReturnType<typeof glueResponse>
   private signature = ''
+  private comparing = false
+  private snapshot?: ProbeDials
+  private toggleComparison() {
+    this.comparing = !this.comparing
+    this.requestUpdate()
+    if (!this.comparing) this.renderRoot.querySelector<HTMLButtonElement>('.response')?.focus({ preventScroll: true })
+  }
+
   private circuit() {
     const s = this.writtenDials, k = deviceKeys(this.track)
     const model = Math.round(s[k.audioGlueModel])
@@ -120,10 +133,17 @@ export class MasterCompressor extends SettingsPanel {
     const attack = s[k.audioGlueAttack], release = s[k.audioGlueRelease]
     const ratio = s[k.audioGlueRatio], knee = s[k.audioGlueKnee], limit = s[k.audioGlueRange], auto = s[k.audioGlueAuto]
     const signature = [model, attack, release, ratio, knee, limit, auto].join('/')
-    if (!this.response || signature !== this.signature) {
+    // Only pass a new object to the bench when a written probe setting
+    // changes. Color affects the tone measurement but never the pulse.
+    const color = s[k.audioGlueColor]
+    const changed = signature !== this.signature
+    if (!this.snapshot || changed || this.snapshot.audioGlueColor !== color) {
+      this.snapshot = { audioGlueModel: model, audioGlueAttack: attack, audioGlueRelease: release,
+        audioGlueRatio: ratio, audioGlueKnee: knee, audioGlueRange: limit, audioGlueAuto: auto, audioGlueColor: color }
+    }
+    if (!this.response || changed) {
       this.signature = signature
-      this.response = glueResponse({ audioGlueModel: model, audioGlueAttack: attack,
-        audioGlueRelease: release, audioGlueRatio: ratio, audioGlueKnee: knee, audioGlueRange: limit, audioGlueAuto: auto })
+      this.response = glueResponse(this.snapshot)
     }
     const live = glueModels[Math.round(this.settings[k.audioGlueModel])]
     const { path, peak } = this.response
@@ -131,14 +151,16 @@ export class MasterCompressor extends SettingsPanel {
     return html`
       <div class="circuit">
         ${this.indexed(k.audioGlueModel, 'Circuit')}
-        <div class="response" data-tip=${caption}>
+        <button class="response" data-tip=${caption} aria-label="Compare circuits"
+          aria-expanded=${this.comparing} @click=${this.toggleComparison}>
           <svg viewBox="0 0 72 36" role="img" aria-label=${caption + ' Peak reduction ' + peak.toFixed(1) + ' dB.'}>
             <path class="grid" d="M4 6H68M4 12H68M4 18H68M4 24H68M4 30H68M8 3V33M24 3V33M40 3V33M56 3V33M68 3V33"/>
             <path class="pulse" d="M5 32H8V6H24V32H68"/>
             <path class="trace" d=${path}/>
           </svg>
           <span>Pulse · ${peak.toFixed(1)} dB</span>
-        </div>
+          <b>Compare circuits</b>
+        </button>
         <div class="voice">
           <strong>${name}${live && live !== name ? ' · Live ' + live : ''}</strong>
           <span>${glueNotes[name]}</span>
@@ -148,6 +170,9 @@ export class MasterCompressor extends SettingsPanel {
         </div>
         ${this.dial(k.audioGlueColor, 'Color')}
       </div>
+      ${this.comparing ? html`<glue-bench .dials=${this.snapshot} @dismiss=${this.toggleComparison}
+        @use-circuit=${(event: CustomEvent<number>) => this.tune({ [k.audioGlueModel]: event.detail })}>
+      </glue-bench>` : nothing}
     `
   }
   private describe(key:number){

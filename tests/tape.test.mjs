@@ -6,7 +6,7 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     contents: [
-      'tape-design', 'tape-kernel', 'tape', 'mixer', 'settings', 'modulation', 'config', 'share', 'camera', 'dynamics',
+      'recipe', 'tape-address', 'tape-design', 'tape-kernel', 'tape', 'mixer', 'settings', 'modulation', 'config', 'share', 'camera', 'dynamics',
     ].map((name) => `export * from './src/sim/${name}'`).join('\n') + "\nexport { triode } from './src/audio/triode'\nexport { oxide } from './src/audio/oxide'",
     resolveDir: process.cwd(),
   },
@@ -133,8 +133,8 @@ test('a bypassed or unavailable tape worklet leaves the original audio graph int
 
 test('all tape dials and sends support both modulation systems, legacy scenes, presets and exact saved links', async () => {
   const keys = [...m.tapeKeys, ...m.mixerKeys.filter((k) => /Tape[AB]$/.test(k))]
-  assert.equal(m.tapeKeys.length, 77)
-  assert.equal(new Set(keys).size, 77 + 2 * m.mixerBuses.length)
+  assert.equal(m.tapeKeys.length, 167)
+  assert.equal(new Set(keys).size, 167 + 2 * m.mixerBuses.length)
   for (const { id } of m.mixerBuses) {
     assert.ok(keys.includes(`audioMix${id}TapeA`))
     assert.ok(keys.includes(`audioMix${id}TapeB`))
@@ -335,4 +335,47 @@ test('hard polarity changes and control edits leave no alternating tail at low r
     for (let i = 0; i < 256; i++) assert.ok(Math.abs(tube.tick(0)) < 1e-6)
     assert.equal(tube.meter.faults, 0)
   }
+})
+
+test('each tape panel, linked edit and rack switch addresses the same local head', () => {
+  const owners = ['Master', ...m.mixerBuses.map(bus => bus.id), ...m.tapeReturns]
+  const seen = new Set()
+  for (const id of owners) {
+    const power = m.tapePower(id)
+    const wet = m.tapeReturns.includes(id)
+    const prefix = wet ? `audio${id}` : id === 'Master' ? 'audioTape' : `audioFx${id}Tape`
+    assert.equal(power, prefix + (wet ? 'HeadBypass' : 'Bypass'))
+    const patch = m.deckProgram(id, { Record: 7 })
+    const expected = new Set([power])
+    assert.equal(patch[power], 0)
+    if (!wet) {
+      expected.add(prefix + 'Mix')
+      assert.equal(patch[prefix + 'Mix'], 100)
+    }
+    for (const field of m.headKeys) {
+      const key = m.deckKey(id, field)
+      assert.equal(key, prefix + field)
+      assert.ok(Object.hasOwn(m.defaults, key) && !seen.has(key), key)
+      seen.add(key)
+      if (field !== 'Group') expected.add(key)
+    }
+    assert.equal(patch[m.deckKey(id, 'Record')], 7)
+    assert.deepEqual(new Set(Object.keys(patch)), expected)
+  }
+})
+
+test('linked deck edits travel both ways, preserve local routing and defer to explicit scene assignments', () => {
+  const a = m.deckKey('Falls', 'Record'), group = m.deckKey('Falls', 'Group')
+  const initial = { ...m.defaults, audioTapeGroup: 3, audioTapeAGroup: 3, [group]: 3 }
+  const changed = m.applyPatch(initial, { audioTapeRecord: 6, audioTapeTrim: -5, audioTapeMix: 40 })
+  assert.equal(changed[a], 6)
+  assert.equal(changed.audioTapeARecord, 6)
+  assert.equal(changed.audioTapeATrim, 0)
+  assert.equal(changed.audioTapeBRecord, 0)
+  assert.equal(initial[a], 0)
+  assert.equal(m.applyPatch(changed, { [a]: -4 }).audioTapeRecord, -4)
+  const restored = m.applyPatch(changed, { audioTapeRecord: 2, audioTapeARecord: 3, [group]: 0 })
+  assert.equal(restored.audioTapeARecord, 3)
+  assert.equal(restored[a], 6)
+  assert.equal(m.applyPatch(changed, m.tapePatch('Tape', { Quality: 1 })).audioTapeAQuality, 1)
 })

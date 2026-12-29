@@ -4,7 +4,7 @@ import type { CameraRig } from '@waterfallsim/studio/scene/camera'
 import type { Terrain } from '@waterfallsim/studio/scene/terrain'
 import type { Settings } from '@waterfallsim/studio/scene/settings'
 import { transitionDefaults, type TransitionShape } from '@waterfallsim/studio/scene/transition'
-import { waterMark } from '@waterfallsim/studio/scene/shot'
+import { curtainMark, waterMark } from '@waterfallsim/studio/scene/shot'
 import { riverFlow } from '@waterfallsim/studio/scene/discharge'
 
 export const matchMarks = ['Impact', 'Lip', 'Curtain', 'View centre', 'Picked point'] as const
@@ -79,7 +79,7 @@ function landmark(view: ShotView, s: TransitionShape, from: boolean) {
   if (kind === 'Lip') return waterMark(view.settings, 'Lip', along)
   const hit = waterMark(view.settings, 'Impact', along)
   if (kind === 'Impact') return hit
-  return waterMark(view.settings, 'Lip', along).lerp(hit, 0.66).setY(3.15)
+  return curtainMark(view.settings, along, hit, 3.15)
 }
 
 function measure(view: ShotView, s: TransitionShape, from: boolean): Spot | undefined {

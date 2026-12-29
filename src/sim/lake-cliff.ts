@@ -6,7 +6,7 @@ import { defineDials } from '@waterfallsim/sdk/parameters/dials'
 import { machineExcavated } from '@waterfallsim/studio/scene/machines'
 import { rockNoise, rockOut, type RockProfile } from '@waterfallsim/studio/scene/rock-profile'
 import { beforeCrest, crestAt, riverSection, riverShoulder, shaped, shift, wideHalf } from '@waterfallsim/studio/scene/river-line'
-import { slideFront, slides } from '@waterfallsim/studio/scene/rock-slide'
+import { slideFront, slides, slideTop } from '@waterfallsim/studio/scene/rock-slide'
 import { settingGroup } from '@waterfallsim/studio/scene/setting-group'
 import type { Settings } from '@waterfallsim/studio/scene/settings'
 
@@ -90,6 +90,7 @@ export function cliffForm(s: Settings) {
   const front = lakeCliffProfile(s), plain = { ...front, beds: 0 }, { seed } = front
   // The rock of a slide has a mesh of its own. The cliff stays just behind it.
   const slide = slides(s) ? slideFront(s) : undefined
+  const bedTop = slide && slide.top < slideTop ? slide.top + 0.01 : 6.44
   // Horseshoe and Victoria falls have a wide crest, and the ends of a horseshoe
   // stand out toward the lake. The shore follows it. Neither runs down a slide.
   const curved = !slide && shaped(s), lipHalf = 1.95 * s.lip + (curved ? shift(s, 0, 0.5) : 0)
@@ -196,7 +197,7 @@ export function cliffForm(s: Settings) {
     if (!s.riverEnabled) {
       // A short feed rises out of the ground.
       const bed = feedHalf(back) + 0.12 + 0.2 * Math.sin(back)
-      return mix(rise, 6.44 + 0.3 * smooth(1.9, 3.4, back), (1 - smooth(bed, bed + 0.45, r)) * (1 - smooth(4, 7, back)))
+      return mix(rise, bedTop + 0.3 * smooth(1.9, 3.4, back), (1 - smooth(bed, bed + 0.45, r)) * (1 - smooth(4, 7, back)))
     }
     // A river brings its own bed and banks. The ground runs in under them,
     // follows every bend and leaves room for the bed.
@@ -353,7 +354,7 @@ export function cliffForm(s: Settings) {
     const wide = c.wide * (0.55 + 0.75 * sea)
     return { at: c.at + side * wide, wide: 0.45 * wide + 0.2 }
   })) : []
-  return { seed, front, spot, notch, top, bankEdge, broken, mouths, face, out, veers, bedLine, chance, noise, reach: reach - 1 }
+  return { seed, bedTop, front, spot, notch, top, bankEdge, broken, mouths, face, out, veers, bedLine, chance, noise, reach: reach - 1 }
 }
 export type CliffForm = ReturnType<typeof cliffForm>
 

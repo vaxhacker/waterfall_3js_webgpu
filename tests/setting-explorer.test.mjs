@@ -11,6 +11,7 @@ const { outputFiles } = await build({
       export { editRoute } from './src/sim/routing'
       export { readFolders } from './src/sim/control-folders'
       export { collect, paste, without } from './src/ui/folder-library'
+      export { ExplorerFolders } from './src/ui/explorer-folders'
       export { sceneJSON, restoreScene } from './src/sim/config'
       export { CameraRig } from './src/sim/camera'
       export { Simulation } from './src/sim/dynamics'
@@ -25,7 +26,9 @@ const { outputFiles } = await build({
       export { macroKeys } from './src/sim/macro-dials'
       export { availableEffects } from './src/sim/effect-chains'
       export { channelIds, deviceKeys } from './src/sim/insert-design'
-      export { studioOptions, studioValue } from './src/ui/studio-options'
+      export { studioOptions, studioValue, studioBeats, beatTime } from './src/ui/studio-options'
+      export { beatScale } from './src/ui/beat-scale'
+      export { divisions } from './src/sim/px24'
       export { describeChanges, valueText } from './src/ui/setting-changes'
       export { missingInsert, searchRows } from './src/ui/setting-availability'
       export { editRack } from './src/sim/rack-edit'
@@ -305,8 +308,8 @@ test('rack and Explorer use the same menu on every source, return and Master', (
     assert.equal(m.studioValue(key, list.length), undefined)
   }
   const expected = {
-    audioVentLength: '4 bars', audioEchoClock: '1/16',
-    audioFlightBank: 'Studio', audioFlightValve: '12AX7', audioFlightLeft: '1/8 triplet', audioFlightRight: '1/8 triplet',
+    audioVentLength: '4 bars', audioEchoClock: '4 per beat',
+    audioFlightBank: 'Studio', audioFlightValve: '12AX7', audioFlightLeft: '3 per beat', audioFlightRight: '3 per beat',
     audioConverterValve: '12AX7', audioConverterSockets: 'After', audioTankValve: '12AX7', audioTankModel: 'Clock hall',
     audioWarmValve: '12AX7', audioWarmStock: 'Ferric', audioTapeStock: 'Ferric', audioTapeRecordValve: '12AX7',
     audioTapePlayValve: '12AX7', audioEchoStock: 'Ferric', audioEchoRecordValve: '12AX7',
@@ -326,13 +329,103 @@ test('rack and Explorer use the same menu on every source, return and Master', (
     assert.equal(m.studioValue(prefix + 'Stock', 2), 'High output')
   }
   assert.equal(m.studioValue('audioTankModel', 2), 'Steel plate')
-  assert.equal(m.studioValue('audioReturnEchoGrid', 1), '1/16 T')
-  assert.equal(m.studioValue('audioScriptureLeftNote', 4), '1/8 dotted')
-  assert.equal(m.studioValue('audioScriptureRightNote', 5), '1/4')
+  assert.equal(m.studioValue('audioReturnEchoGrid', 1), '6 per beat')
+  assert.equal(m.studioValue('audioScriptureLeftNote', 4), '4 in 3 beats')
+  assert.equal(m.studioValue('audioScriptureRightNote', 5), '1 beat')
   const key = m.deviceKeys('Falls').audioEchoPlayValve
   const change = m.describeChanges(defaults, { ...defaults, [key]: 2 }, [key]).get(key)
   assert.equal(change.was, 'Original')
   assert.equal(change.now, '12AU7')
+})
+
+test('beat strips get longer to the right, without rewriting the stored order or using fractions', () => {
+  const check = scale => {
+    const { beats, names, position } = scale
+    let last = -1
+    assert.equal(new Set(names).size, beats.length)
+    for (let slot = 0; slot < beats.length; slot++) {
+      const index = position(slot)
+      assert.equal(position(index), slot)
+      assert.ok(beats[index] > last, names[index])
+      assert.doesNotMatch(names[index], /[/⁄¼½¾⅛⅜⅝⅞]/)
+      last = beats[index]
+    }
+  }
+  const mapped = Object.keys(m.controls).filter(key => m.studioBeats(key))
+  for (const key of mapped) {
+    const scale = m.studioBeats(key)
+    check(scale)
+    if (scale.stepsPerBeat) {
+      const [, min, max, step] = m.controls[key]
+      assert.equal(m.studioOptions(key), undefined)
+      assert.equal(min, step)
+      assert.equal(1 / step, scale.stepsPerBeat)
+      assert.equal(scale.beats.length, max / step)
+      for (const [i, n] of scale.beats.entries()) {
+        assert.equal(n, (i + 1) * step)
+        assert.equal(m.valueText(key, n), scale.names[i])
+      }
+      continue
+    }
+    assert.equal(m.studioOptions(key), scale.names)
+    for (const [i, label] of scale.names.entries()) assert.equal(m.valueText(key, i), label)
+  }
+  check(m.beatScale(m.divisions.map(n => 1 / n)))
+  assert.deepEqual(m.studioOptions('audioReturnEchoGrid'), ['8 per beat','6 per beat','4 per beat'])
+  assert.equal(m.studioOptions('audioReturnEchoBeats').length, 17)
+  assert.equal(m.studioValue('audioReturnEchoBeats', 7), '7 ticks')
+  assert.equal(m.studioValue('audioDelayBeats', 0), 'Off')
+  for (const id of [...m.channelIds, 'Master']) {
+    const keys = m.deviceKeys(id)
+    for (const field of ['audioFlightLeft', 'audioFlightRight', 'audioVentLength', 'audioEchoClock'])
+      assert.ok(mapped.includes(keys[field]), keys[field])
+    assert.equal(m.studioBeats(keys.audioVentLength).position(0), 8)
+  }
+})
+
+test('long clocks count steps on the selected clock and respect inactive settings and repeat limits', () => {
+  const s = { ...m.defaults, tempo: 90, audioTempo: 120, audioPanFordTail: 1, audioPanFordSync: 1 }
+  const ms = (key, edit) => m.beatTime(key, m.studioBeats(key), { ...s, ...edit })
+  assert.equal(ms('audioPanFordBeats', { audioPanFordBeats: 1.5 }), 750)
+  assert.equal(ms('audioPanFordBeats', { audioPanFordBeats: 16, audioTempo: 40 }), 8000)
+  assert.equal(ms('audioPanFordBeats', { audioPanFordTail: 0 }), undefined)
+  assert.equal(ms('audioPanFordBeats', { audioPanFordSync: 0 }), undefined)
+  for (const id of 'ABCD') {
+    const key = `division${id}`, sync = `sync${id}`
+    assert.equal(ms(key, { [sync]: true, [key]: 1.5 }), 1000)
+    assert.equal(ms(key, { [sync]: false }), undefined)
+    assert.equal(m.studioValue(key, 1.5), '1 beat + 2 steps')
+    assert.equal(m.studioValue(key, 32), '8 bars')
+    assert.equal(m.studioValue(key, 0.5), '2 per beat')
+    assert.equal(m.studioValue(key, 0.1), undefined)
+  }
+})
+
+test('rhythm readouts follow the right strip, free time, offsets, tempo and the SCRIPTURE limit', () => {
+  const s = { ...m.defaults, audioTempo: 120, audioReturnEchoMs: 10, audioScriptureTiming: 1, audioScriptureLeft: 91 }
+  const ms = (key, value) => m.beatTime(key, m.studioBeats(key), { ...s, [key]: value })
+  const falls = m.deviceKeys('Falls'), master = m.deviceKeys('Master')
+  s[falls.audioEchoTime] = 146
+  s[master.audioEchoTime] = 233
+  assert.equal(ms(falls.audioEchoClock, 0), 146)
+  assert.equal(ms(master.audioEchoClock, 0), 233)
+  assert.equal(ms(falls.audioEchoClock, 4), 375)
+  assert.equal(ms(falls.audioFlightLeft, 3), 375)
+  assert.equal(ms(falls.audioFlightRight, 4), 500)
+  assert.equal(Math.round(ms(falls.audioFlightLeft, 1)), 167)
+  assert.equal(ms(master.audioVentLength, 0), 16000)
+  assert.equal(ms(master.audioVentLength, 8), 125)
+  assert.equal(ms('audioScriptureLeftNote', 0), 91)
+  for (let i = 0; i < 17; i++) {
+    assert.equal(ms('audioReturnEchoBeats', i), Math.max(20, i * 62.5 + 10))
+    if (i <= 8) assert.equal(ms('audioDelayBeats', i), i * 62.5)
+  }
+  s.audioTempo = 40
+  assert.equal(ms('audioScriptureRightNote', 7), 1500)
+  assert.equal(ms('audioReturnEchoGrid', 1), 250)
+  assert.equal(ms(falls.audioEchoClock, 4), 1125)
+  s.audioScriptureTiming = 0
+  assert.equal(ms('audioScriptureRightNote', 7), undefined)
 })
 
 test('a branch keeps its rows until its settings change', () => {
@@ -598,6 +691,50 @@ test('damaged, foreign and blocked storage are tolerated', () => {
   full.data.clear()
   kept.receive(null)
   assert.deepEqual(kept.all(), [])
+})
+
+test('personal folder retries keep local edits without overwriting another tab', t => {
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
+  const folder = id => ({ id, parent: '', name: id, note: '', links: [] })
+  let data = JSON.stringify([folder('start')]), full = false
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
+    getItem: () => data,
+    setItem(_, value) {
+      if (full) throw Error('full')
+      data = value
+    },
+  } })
+  t.after(() => {
+    if (previous) Object.defineProperty(globalThis, 'localStorage', previous)
+    else Reflect.deleteProperty(globalThis, 'localStorage')
+  })
+  const open = () => {
+    const host = Object.assign(new EventTarget(), { addController() {}, requestUpdate() {}, updateComplete: Promise.resolve() })
+    return new m.ExplorerFolders(host, () => '~mine', () => {}, () => {})
+  }
+  const add = (tab, id) => tab.save('mine', [...tab.mine, folder(id)], '~mine')
+  const here = open(), there = open(), clean = open()
+  t.after(() => clearTimeout(here.timer))
+  full = true
+  add(here, 'mine')
+  full = false
+  add(there, 'theirs')
+  assert.throws(() => add(clean, 'outdated'), /another tab/)
+  assert.deepEqual(clean.mine, there.mine, 'a tab without unsaved edits can refresh and retry')
+  here.load({ key: 'cascade.myFolders.v1' })
+  add(here, 'another')
+  assert.deepEqual(JSON.parse(data), [folder('start'), folder('theirs')])
+  assert.deepEqual(here.mine, [folder('start'), folder('mine'), folder('another')])
+  assert.match(here.message, /another tab/)
+  assert.equal(here.memory, true)
+  full = true
+  add(there, 'pending')
+  full = false
+  add(there, 'next')
+  assert.deepEqual(JSON.parse(data), ['start', 'theirs', 'pending', 'next'].map(folder))
+  assert.equal(there.memory, false)
+  add(here, 'last')
+  assert.deepEqual(JSON.parse(data), there.mine)
 })
 
 test('two tabs do not lose each other’s tags', () => {

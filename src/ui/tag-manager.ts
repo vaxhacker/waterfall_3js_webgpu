@@ -1,4 +1,4 @@
-import { focusedKey } from '@waterfallsim/sdk/input'
+import { focusedKey } from '@waterfallsim/sdk/input/focus'
 import { html, LitElement, nothing, type PropertyValues } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
 import { emit } from '@waterfallsim/studio/ui/events'

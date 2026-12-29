@@ -7,7 +7,7 @@ import { live } from 'lit/directives/live.js'
 import { monitorStatus } from '@waterfallsim/studio/ui/monitor-status'
 import { phraseBars, phraseGap, phrasePan, startingPhrase, type ScriptureFrame } from '@waterfallsim/studio/scene/scripture'
 import { composeLine } from '@waterfallsim/studio/scene/scripture-cadence'
-import { inTime, scripture, scriptureCollections, scriptureNoteNames, scripturePool, timedEchoes } from '@waterfallsim/studio/scene/scripture-design'
+import { inTime, scripture, scriptureCollections, scripturePool, timedEchoes } from '@waterfallsim/studio/scene/scripture-design'
 import type { Parameter, Settings } from '@waterfallsim/studio/scene/settings'
 import { scriptureDelayIdle, scriptureRhythmIdle, scriptureTimingIdle } from '@waterfallsim/studio/ui/instrument-entry'
 import { HeldSettings } from '@waterfallsim/studio/ui/held-value'
@@ -312,7 +312,6 @@ export class ScriptureStudio extends InstrumentPanel {
 
   private rhythm() {
     const s = this.settings, idle = this.untimed
-    const times = timedEchoes(s)
     const list = (key: Parameter, label: string, rest = idle) => this.indexed(key,label,rest)
     const knob = (key: Parameter, label: string, rest = idle) => this.slider(key,label,undefined,true,rest)
     return html`<div class="bank rhythm">
@@ -323,10 +322,8 @@ export class ScriptureStudio extends InstrumentPanel {
           ${list('audioScriptureCadence','Cadence')}
           ${list('audioScriptureLand','Landing word')}
           <div class="note-times">
-            ${this.beatDial('audioScriptureLeftNote', 'Left echo', scriptureNoteNames,
-              idle ? undefined : times.audioScriptureLeft, s, idle ?? this.idle)}
-            ${this.beatDial('audioScriptureRightNote', 'Right echo', scriptureNoteNames,
-              idle ? undefined : times.audioScriptureRight, s, idle ?? this.idle)}
+            ${this.beatStrip('audioScriptureLeftNote', 'Left echo', s, idle ?? this.idle)}
+            ${this.beatStrip('audioScriptureRightNote', 'Right echo', s, idle ?? this.idle)}
           </div>
         </div>
         ${knob('audioScripturePull','Cadence amount')}

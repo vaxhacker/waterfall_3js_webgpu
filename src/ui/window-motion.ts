@@ -12,6 +12,7 @@ interface Grab {
   readonly pointer: number
   readonly x: number
   readonly y: number
+  limits?: { right: number; bottom: number }
 }
 
 /** Shared title-bar movement. CSS owns the initial position and the restored dock. */
@@ -52,7 +53,7 @@ export class WindowMotion implements ReactiveController {
     this.observer.disconnect()
     this.grab = undefined
     this.panel = panel
-    if (panel) this.observer.observe(panel)
+    if (panel) this.observer.observe(panel, { box: 'border-box' })
   }
   hostUpdated() {
     if (this.panelSelector)
@@ -68,14 +69,20 @@ export class WindowMotion implements ReactiveController {
     const handle = this.host.shadowRoot?.querySelector<HTMLElement>('.handle')
     if (handle) focusWindow(handle)
   }
-  private place(x: number, y: number) {
+  private place(x: number, y: number, grab?: Grab) {
     const host = this.panel
     if (!host) return
     const space = 8
-    // Read both dimensions before writing either coordinate. Reading
-    // height after changing left forces a second layout during a drag.
-    const right = innerWidth - host.offsetWidth - space
-    const bottom = innerHeight - host.offsetHeight - space
+    // Going from docked to floating can change the size. Measure once
+    // after that switch, then let resize notifications expire the limits.
+    // Reading offsetWidth after every pointer move forces layout between
+    // consecutive samples even when the browser hasn't painted yet.
+    const limits = grab?.limits ?? {
+      right: innerWidth - host.offsetWidth - space,
+      bottom: innerHeight - host.offsetHeight - space,
+    }
+    if (grab) grab.limits = limits
+    const { right, bottom } = limits
     const left = Math.max(space, Math.min(x, right)), top = Math.max(space, Math.min(y, bottom))
     const clear = this.belowApps(left, top)
     host.style.left = left + 'px'
@@ -106,6 +113,7 @@ export class WindowMotion implements ReactiveController {
   private readonly fit = () => {
     const host = this.panel
     if (!host) return
+    if (this.grab) delete this.grab.limits
     if (!host.offsetWidth || !host.offsetHeight) return
     if (this.held !== undefined) {
       host.style.top = this.held
@@ -144,12 +152,12 @@ export class WindowMotion implements ReactiveController {
     const panel = this.panel
     if (panel) this.float(x * (innerWidth - panel.offsetWidth), y * (innerHeight - panel.offsetHeight))
   }
-  private float(x: number, y: number) {
+  private float(x: number, y: number, grab?: Grab) {
     const host = this.panel
     if (!host) return
     const first = !host.hasAttribute('floating')
     if (first) host.setAttribute('floating', '')
-    this.place(x, y)
+    this.place(x, y, grab)
     if (first) emit(host, 'dock-change', false)
   }
   /** Move off another window, to the side with more room. The part of the
@@ -169,7 +177,7 @@ export class WindowMotion implements ReactiveController {
     this.float(after ? Math.min(other.right + gap, innerWidth - width - gap) : Math.max(gap, other.left - width - gap), top)
   }
   private readonly begin = (event: PointerEvent) => {
-    if (!this.panel || !event.isPrimary || event.button !== 0) return
+    if (this.grab || !this.panel || !event.isPrimary || event.button !== 0) return
     const { left, top } = this.panel.getBoundingClientRect()
     const element = event.currentTarget as HTMLElement
     element.setPointerCapture(event.pointerId)
@@ -179,9 +187,12 @@ export class WindowMotion implements ReactiveController {
       y: event.clientY - top,
     }
   }
+  private readonly end = (event: PointerEvent) => {
+    if (this.grab?.pointer === event.pointerId) this.grab = undefined
+  }
   private readonly move = (event: PointerEvent) => {
     if (this.grab?.pointer !== event.pointerId) return
-    this.float(event.clientX - this.grab.x, event.clientY - this.grab.y)
+    this.float(event.clientX - this.grab.x, event.clientY - this.grab.y, this.grab)
   }
   private readonly keys = (event: KeyboardEvent) => {
     if (event.altKey || event.metaKey || event.ctrlKey) return
@@ -224,9 +235,8 @@ export class WindowMotion implements ReactiveController {
       'Drag or use arrow keys to move. Hold Shift for larger steps. Double-click the title to fold or expand. Home docks the window.'
     return html`<span class="handle" ${this.stripes} role="group" aria-label=${'Move ' + label} tabindex="0"
       aria-description=${hint} data-tip=${hint} @pointerdown=${this.begin} @pointermove=${this.move}
-      @lostpointercapture=${() => {
-        this.grab = undefined
-      }} @keydown=${inputDispatcher.focused(this.keys)}>
+      @pointerup=${this.end} @pointercancel=${this.end} @lostpointercapture=${this.end}
+      @keydown=${inputDispatcher.focused(this.keys)}>
       <span class="grip" aria-hidden="true"></span>${content}
     </span>`
   }

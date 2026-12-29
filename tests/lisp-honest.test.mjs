@@ -176,11 +176,18 @@ test('a named dropdown or step pattern still reads as a usable number at the pro
 
 /** What a slider with two stops says when it is on, or off. */
 const onOff = /\b(mute|solo|bypass|enabled|adaptive|freeze|infinite|hold|loop|ping-pong|input cut|natural banks|spillway wall|stereo link|mid\/side)\b/i
+// Tape has the same five buttons on Master, returns and inserts. The delay's
+// Sync and Reverse buttons also turn on and off.
+const serviceSwitch = /(?:^| · )(Link trim|Soft clip|Lift tape|Reverse phase|Throw|Beat sync|Reverse)$/
 test('a new slider with two stops has to say whether it is a switch', () => {
   const two = m.allFields().filter(m.hasTwoStops)
-  assert.deepEqual(two.filter((key) => m.isToggle(key) !== onOff.test(m.controls[key][0])), [],
+  const switchLabel = (key) => onOff.test(m.controls[key][0]) || serviceSwitch.test(m.controls[key][0])
+  assert.deepEqual(two.filter((key) => m.isToggle(key) !== switchLabel(key)), [],
     'Is it on or off, or does it choose between two things? Give two named choices an indexed editor in number-editors.ts')
-  for (const key of ['audioReturnEchoPingPong', 'audioInfinityLoop']) {
+  for (const key of [
+    'audioReturnEchoPingPong', 'audioInfinityLoop', 'dubSync', 'dubReverse', 'audioTapeMakeup',
+    'audioTapeAClip', 'audioTapeBMediumOff', 'audioFxFallsTapeInvert', 'audioTapeThrow',
+  ]) {
     assert.equal(m.accepts(key), 't or nil')
     const name = m.lispName(key)
     assert.equal(last(`(${name} t)`), `${name} on`)

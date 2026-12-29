@@ -1,5 +1,6 @@
 import { appTitles } from '@waterfallsim/studio/app/app-titles'
 import { html, LitElement, nothing, svg } from 'lit'
+import { readAppPatch } from '@waterfallsim/studio/scene/config'
 import { galleryPower } from '@waterfallsim/studio/scene/hall-programs'
 import { galleryOn, sceneBase } from '@waterfallsim/studio/scene/scene-base'
 import type { Settings } from '@waterfallsim/studio/scene/settings'
@@ -9,14 +10,14 @@ import '@waterfallsim/studio/ui/device-power'
 import { emit } from '@waterfallsim/studio/ui/events'
 import { foundation } from '@waterfallsim/studio/ui/foundation'
 import { placementOptions } from '@waterfallsim/studio/ui/number-editors'
-import { indexedSelect } from '@waterfallsim/sdk/controls'
+import { indexedSelect } from '@waterfallsim/sdk/controls/select'
 import { waterStyle } from '@waterfallsim/studio/ui/water-style'
 import styles from './styles/landscape-controls.css'
 import stylePicker from './styles/water-style.css'
 
 // Older copies of Waterway saved complete layouts on this device. Keep
 // recall separate from the individual switches, without rewriting storage.
-type Saved = { name: string; route: Route }
+type Saved = { name: string; route: Route } | { name: string; patch: Partial<Settings> }
 function layouts(): Saved[] {
   try {
     const saved: unknown = JSON.parse(localStorage.getItem('cascade.waterways.v1') ?? '[]')
@@ -29,6 +30,22 @@ function layouts(): Saved[] {
   return []
 }
 
+// Manage presets saved styles only. A full route would also change power,
+// the destination and the fit of the room or pool.
+function waterwayPresets(): Saved[] {
+  const presets: Saved[] = []
+  const keys = new Set(['waterwaySource', 'waterwayEntry'])
+  try {
+    const rows: unknown = JSON.parse(localStorage.getItem('waterfallsim.app-presets.v1.waterway') ?? '[]')
+    if (Array.isArray(rows)) for (const row of rows) {
+      if (typeof row?.name !== 'string' || !row.name.trim() || row.name.length > 60) continue
+      try {
+        presets.push({ name: row.name, patch: readAppPatch(row.data?.patch, keys) })
+      } catch { /* Leave other presets available when one is damaged. */ }
+    }
+  } catch { /* Complete layouts are stored independently. */ }
+  return presets
+}
 
 /** One section through the actual site. The outer banks, gallery shell
  * and pool lining can all be present at once. */
@@ -76,14 +93,14 @@ class LandscapeControls extends LitElement {
   static override styles = [...foundation, stylePicker, styles]
   declare settings: Settings
   declare live: Settings
-  private readonly saved = layouts()
+  private readonly saved = [...layouts(), ...waterwayPresets()]
   private tune = (patch: Partial<Settings>) => emit(this, 'tune', patch)
 
   private recall(event: Event) {
     const select = event.currentTarget as HTMLSelectElement
     const item = this.saved[select.selectedIndex - 1]
     select.selectedIndex = 0
-    if (item) this.tune(routePatch(this.settings, item.route))
+    if (item) this.tune('route' in item ? routePatch(this.settings, item.route) : { ...item.patch })
   }
 
   protected override render() {
@@ -124,9 +141,9 @@ class LandscapeControls extends LitElement {
     ${banks ? html`<small>Built banks. Choose Fit to banks for natural terrain.</small>` : nothing}
     ${this.saved.length ? html`<label>Saved layouts
       <select aria-label="Saved Waterway layouts" @change=${this.recall}
-        aria-description="Recall the saved channel, entrance and destination together.">
+        aria-description="Presets recall channel and entrance styles. Layouts also set the destination.">
         <option value="">Choose a layout…</option>
-        ${this.saved.map(({name, route}, i) => html`<option value=${i}>${name} · ${route.destination}</option>`)}
+        ${this.saved.map((item, i) => html`<option value=${i}>${item.name} · ${'route' in item ? item.route.destination : 'Preset'}</option>`)}
       </select>
     </label>` : nothing}`
   }

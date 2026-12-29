@@ -10,9 +10,11 @@ type Direction = keyof typeof movement
 export function navigate(rig: CameraRig, dt: number, s: Settings, motion: ReadonlyMap<string, number>, hold = false) {
   if (!motion.size) return rig.advance(dt, s, stationary, hold)
   const difference = (a: Direction, b: Direction) => (motion.get(a) ?? 0) - (motion.get(b) ?? 0)
+  const tilt = difference('pitchUp', 'pitchDown')
+  if (tilt) rig.lookBy(dt * tilt)
   rig.orbitBy(315 * dt * difference('east', 'west'), 240 * dt * difference('south', 'north'))
   rig.zoomBy(900 * dt * difference('farther', 'closer'))
   const x = difference('right', 'left'), y = difference('rise', 'sink'), z = difference('back', 'forward')
   const flight = x || y || z ? { x, y, z, boost: motion.get('boost') ?? 0 } : stationary
-  return rig.advance(dt, s, flight, hold)
+  return rig.advance(dt, s, flight, hold) || !!tilt
 }

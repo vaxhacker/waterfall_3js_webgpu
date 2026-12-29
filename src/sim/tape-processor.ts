@@ -1,7 +1,5 @@
-import { triode } from '@waterfallsim/studio/audio/triode'
-import { oxide } from '@waterfallsim/studio/audio/oxide'
-import { headDials, headKeys } from '@waterfallsim/studio/scene/tape-design'
-import { tapeKernel, type TapeFrame } from '@waterfallsim/studio/scene/tape-kernel'
+import { headDials, tapeSignalKeys } from '@waterfallsim/studio/scene/tape-design'
+import { tapeDeckSource, type createTapeDeck, type TapeFrame } from '@waterfallsim/studio/scene/tape-kernel'
 import { workletInput } from '@waterfallsim/studio/scene/worklet-input'
 import { meterFeed } from '@waterfallsim/studio/scene/worklet-meter'
 
@@ -12,7 +10,7 @@ declare class AudioWorkletProcessor {
 }
 declare function registerProcessor(name: string, implementation: new (options: Options) => AudioWorkletProcessor): void
 
-type Options = { processorOptions: { insert: boolean; seed: number; live: boolean } }
+type Options = { processorOptions: { insert: boolean; seed: number; stripSeed: number; live: boolean } }
 type Descriptor = {
   name: keyof TapeFrame
   minValue: number
@@ -24,7 +22,7 @@ type Descriptor = {
 // With continuous input, the first live watch after idle reports on the next
 // block. At 48 kHz a single 400 ms watch spans 150 blocks of 128 frames. Blocks 1,
 // 17, …, 145 post readings. The tape keeps moving after those ten reports stop.
-function register(valve: typeof triode, coating: typeof oxide, make: typeof tapeKernel, feed: typeof meterFeed, channel: typeof workletInput, name: string, descriptors: Descriptor[]) {
+function register(make: typeof createTapeDeck, feed: typeof meterFeed, channel: typeof workletInput, name: string, descriptors: Descriptor[]) {
   class Tape extends AudioWorkletProcessor {
     static get parameterDescriptors() {
       return descriptors
@@ -39,7 +37,8 @@ function register(valve: typeof triode, coating: typeof oxide, make: typeof tape
 
     constructor({ processorOptions }: Options) {
       super()
-      this.dsp = make(sampleRate, processorOptions.insert, processorOptions.seed, valve, coating)
+      const { insert, seed, stripSeed } = processorOptions
+      this.dsp = make(sampleRate, { mode: insert ? 'insert' : 'wet', seed, stripSeed })
       this.meter = feed(this.port, sampleRate, 24, processorOptions.live)
     }
 
@@ -67,7 +66,7 @@ function register(valve: typeof triode, coating: typeof oxide, make: typeof tape
 
 export const tapeProcessor = 'cascade-tape'
 export function tapeSource() {
-  const descriptors: Descriptor[] = headKeys.map((name) => ({
+  const descriptors: Descriptor[] = tapeSignalKeys.map((name) => ({
     name,
     minValue: headDials.controls[name][1],
     maxValue: headDials.controls[name][2],
@@ -75,5 +74,5 @@ export function tapeSource() {
     automationRate: 'k-rate',
   }))
   descriptors.push({ name: 'Mix', minValue: 0, maxValue: 100, defaultValue: 0, automationRate: 'k-rate' })
-  return `(${register.toString()})(${triode.toString()}, ${oxide.toString()}, ${tapeKernel.toString()}, ${meterFeed.toString()}, ${workletInput.toString()}, '${tapeProcessor}', ${JSON.stringify(descriptors)})`
+  return `(${register.toString()})(${tapeDeckSource()}, ${meterFeed.toString()}, ${workletInput.toString()}, '${tapeProcessor}', ${JSON.stringify(descriptors)})`
 }

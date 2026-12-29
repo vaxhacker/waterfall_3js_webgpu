@@ -1,4 +1,4 @@
-import { audioModule, sceneFailure } from '@waterfallsim/studio/scene/audio-module'
+import { audioModule, sceneFailure } from '@waterfallsim/sdk/audio/module'
 import { audioNodes } from '@waterfallsim/sdk/audio/nodes'
 import { afterFade } from '@waterfallsim/studio/scene/audio-timing'
 import { holeFields, type HoleFrame } from '@waterfallsim/studio/scene/blkhole-design'

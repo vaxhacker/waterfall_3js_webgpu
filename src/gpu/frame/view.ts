@@ -4,15 +4,7 @@ import { glassUniforms, lensExposure } from '@waterfallsim/studio/scene/lens'
 import { slabUniforms } from '@waterfallsim/studio/scene/monolith'
 import { moonlightUniforms } from '@waterfallsim/studio/scene/moonlight'
 import { jetReach } from '@waterfallsim/studio/scene/nappe'
-import {
-  beds,
-  liquids,
-  models,
-  regions,
-  skies,
-  spaces,
-  textureIds,
-} from '@waterfallsim/studio/scene/settings'
+import { beds, liquids, models, regions, skies, spaces, textureIds } from '@waterfallsim/studio/scene/settings'
 import { underwaterUniforms } from '@waterfallsim/studio/scene/underwater'
 import { liquidTint } from '@waterfallsim/studio/scene/water-stain'
 import { lavaFireUniforms } from '@waterfallsim/studio/graphics/lava-fire'
@@ -170,6 +162,7 @@ interface Transport {
   light: number
   packetReady: boolean
   returnReady: boolean
+  delayed: boolean
   diveSamples: number
 }
 
@@ -194,7 +187,7 @@ export function writeTransport(u: FrameWriter, scene: FrameScene, options: Trans
   u.row('paths', previous?.frame ?? 0, previous?.pitch ?? 1, survey, camera.film?.plan.bounces ?? 1)
   u.row('transport', +litMist, +!fog, +focused, rayScale)
   u.row('cinemaSurface', surface ? s.rockScan / 100 : 0, columns, mirrorHeight, light)
-  u.block('videoPass', videoUniforms(s, packetReady, returnReady, sim, camera.pictureTime))
+  u.block('videoPass', videoUniforms(s, packetReady, returnReady, sim, camera.pictureTime, options.delayed))
   u.block('subBeam', underwaterUniforms(s, diveSamples))
   u.block('subTravel', scene.timing.layers.submerged)
 }

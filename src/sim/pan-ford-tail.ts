@@ -1,5 +1,5 @@
 import { afterFade } from '@waterfallsim/sdk/audio/nodes'
-import { audioModule } from '@waterfallsim/studio/scene/audio-module'
+import { audioModule } from '@waterfallsim/sdk/audio/module'
 import { tailProcessor, tailSource, type TailShape } from '@waterfallsim/studio/scene/pan-ford-kernel'
 import { longestReturn, returnSeconds, type PanFordDesign } from '@waterfallsim/studio/scene/pan-ford-design'
 import type { VoiceNodes } from '@waterfallsim/studio/scene/voice'

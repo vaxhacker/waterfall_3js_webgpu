@@ -287,8 +287,8 @@ sessions still passes the existing history tests.
   intact. Loading a partial edit must be a separate operation.
 
 **Pass when** an edited EQ from a strip can be reopened on Master and in
-the clean consumer. Check the 16 output presets and 89 fields from the
-baseline, validate actual offline stereo renders at 32, 44.1 and 48 kHz,
+the clean consumer. Check all 21 output presets and 91 fields, reopen
+legacy 89-field setups, validate offline stereo renders at 32, 44.1 and 48 kHz,
 and compare against the original graph with the same signals. Closing an
 editor or disposing one of two instances must leave the other audible.
 A changed preset name must never alter the result.

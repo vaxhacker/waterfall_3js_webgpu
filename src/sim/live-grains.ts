@@ -1,4 +1,4 @@
-import { audioModule } from '@waterfallsim/studio/scene/audio-module'
+import { audioModule } from '@waterfallsim/sdk/audio/module'
 import { atAudioTime, type audioNodes } from '@waterfallsim/sdk/audio/nodes'
 import { grainKernel, type GrainMeter, type LiveGrain } from '@waterfallsim/studio/scene/grain-kernel'
 import type { GrainScore } from '@waterfallsim/studio/scene/grain-score'

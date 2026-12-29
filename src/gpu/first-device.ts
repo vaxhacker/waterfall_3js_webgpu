@@ -42,6 +42,20 @@ export async function requestGraphics(mobile = appleMobile()): Promise<Graphics>
     throw unavailable(
       'WebGPU is unavailable. Enable hardware acceleration in a WebGPU browser and open this page over HTTPS or localhost.',
     )
+  try {
+    return await openAdapter(adapter)
+  } catch (error) {
+    // Chrome can retire the graphics process between the two requests.
+    // Retry only a stale instance, once, with the new adapter's own limits.
+    if (!(error instanceof Error) || !/external instance reference no longer exists/i.test(error.message))
+      throw error
+    const fresh = await ask()
+    if (!fresh || fresh === adapter) throw error
+    return openAdapter(fresh)
+  }
+}
+
+async function openAdapter(adapter: GPUAdapter) {
   const device = await adapter.requestDevice({
     requiredFeatures: adapter.features.has('timestamp-query') ? ['timestamp-query'] : [],
     requiredLimits: { maxTextureDimension2D: Math.min(16384, adapter.limits.maxTextureDimension2D) },

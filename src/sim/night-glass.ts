@@ -1,5 +1,5 @@
 import type { DrumVoice } from '@waterfallsim/studio/scene/break-score'
-import { sceneFailure } from '@waterfallsim/studio/scene/audio-module'
+import { sceneFailure } from '@waterfallsim/sdk/audio/module'
 import { noteOutputs, playableAt } from '@waterfallsim/studio/scene/note-output'
 import type { VoiceNodes } from '@waterfallsim/studio/scene/voice'
 

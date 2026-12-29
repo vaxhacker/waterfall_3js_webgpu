@@ -10,7 +10,7 @@ import { analog } from '@waterfallsim/studio/scene/analog-design'
 import { dyeEddyDefaults } from '@waterfallsim/studio/scene/dye'
 import { fieldMics } from '@waterfallsim/studio/scene/field-mic-design'
 import { floorDials } from '@waterfallsim/studio/scene/hard-floor'
-import { insertDefaults, insertOwners, isSpaceInsert, type Processor } from '@waterfallsim/studio/scene/insert-design'
+import { insertDefaults, insertOwners, isSpaceInsert, masteringKeys, type Processor } from '@waterfallsim/studio/scene/insert-design'
 import { studioAdditions } from '@waterfallsim/studio/scene/studio-additions'
 import { mixerDefaults } from '@waterfallsim/studio/scene/mixer'
 import { sceneryDefaults } from '@waterfallsim/studio/scene/scenery'
@@ -43,7 +43,7 @@ export const fittedLandscape = { resortReplace: 0, hallCut: 1 }
 /** Effects that came after scenes were being shared, on every strip. */
 const laterEffects: readonly Processor[] = ['FUMAR0LE', 'AUDIOWARMER', 'Gate', ...colorNames, 'Converter']
 const effects = Object.fromEntries(Object.entries(insertDefaults)
-  .filter(([key]) => isSpaceInsert(key) || laterEffects.includes(insertOwners.get(key)!.device))) as Partial<typeof insertDefaults>
+  .filter(([key]) => masteringKeys.has(key) || isSpaceInsert(key) || laterEffects.includes(insertOwners.get(key)!.device))) as Partial<typeof insertDefaults>
 
 /** Settings added after scenes were already being shared. Links, files and
  * tours leave one out only when it is off, whatever their scene uses today. */
@@ -84,4 +84,5 @@ export const laterDefaults = {
   audioReturnEchoLoopTone: 0,
   vintageEQ: null,
   vintageFX: null,
+  audioEqEngine: 0, audioEqOversample: 0,
 }

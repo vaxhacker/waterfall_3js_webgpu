@@ -1,5 +1,6 @@
 import type { Held } from '@waterfallsim/studio/scene/drivers'
 import { audioDefaults } from '@waterfallsim/studio/scene/audio-design'
+import { groupEdits } from '@waterfallsim/studio/scene/tape-groups'
 import { isInsert } from '@waterfallsim/studio/scene/insert-design'
 import { isMacro } from '@waterfallsim/studio/scene/macro-dials'
 import { editOctopus } from '@waterfallsim/studio/scene/octopus'
@@ -23,6 +24,7 @@ export function isolatedAudioEdit(s: Settings, patch: Partial<Settings>) {
  * fields are all that the edit changes, including the controls which follow a
  * selector or a macro, so a long recipe can assign them to a private copy. */
 export function patchView(s: Settings, patch: Partial<Settings>, held?: ReadonlyMap<Parameter, Held>): Settings {
+  patch = groupEdits(s, patch)
   const material = patch.liquid
   const next = Object.assign(
     draftFrame(s),

@@ -1,4 +1,4 @@
-import { audioModule, sceneFailure } from '@waterfallsim/studio/scene/audio-module'
+import { audioModule, sceneFailure } from '@waterfallsim/sdk/audio/module'
 import type { LimiterDesign } from '@waterfallsim/studio/scene/limiter-design'
 import { limiterAhead, limiterKeys, limiterName, limiterSource, type LimiterMeter } from '@waterfallsim/studio/scene/limiter-processor'
 

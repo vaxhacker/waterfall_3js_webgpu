@@ -4,6 +4,8 @@ import { riverPoint } from '@waterfallsim/studio/scene/channel'
 import { designerUniforms } from '@waterfallsim/studio/scene/designer'
 import { riverFlow } from '@waterfallsim/studio/scene/discharge'
 import { landingShape } from '@waterfallsim/studio/scene/whitewater'
+import { customCourse } from '@waterfallsim/studio/scene/rock-slide'
+import { slidePath } from '@waterfallsim/studio/scene/slide-flow'
 import { CameraRig } from '@waterfallsim/studio/scene/camera'
 import type { Settings } from '@waterfallsim/studio/scene/settings'
 
@@ -13,6 +15,7 @@ export type Landmark = 'Lip' | 'Impact'
  * landing.wgsl is curved, rotated and narrowed by freezing and viscosity.
  * A matching shot should stay on that surface even when wind moves it. */
 export function waterMark(s: Settings, kind: Landmark, across = 0) {
+  if (customCourse(s)) return courseMark(s, across, kind === 'Lip' ? 0 : 1)
   const shape = designerUniforms(s)
   let u = clamp(across, -1, 1)
   if (!u && shape[4] % 2 === 0 && shape[5] * shape[0] > 0.1) u = -1 / shape[4]
@@ -35,6 +38,15 @@ export function waterMark(s: Settings, kind: Landmark, across = 0) {
     0.045,
     -3.14 + projected + dz * radius * u + dx * bow,
   )
+}
+
+function courseMark(s: Settings, across: number, time: number) {
+  const { x, y, z } = slidePath(s)(clamp(across, -1, 1) * .5, time)
+  return new Vector3(x, y + .045, z)
+}
+
+export function curtainMark(s: Settings, across: number, impact: Vector3, height: number) {
+  return customCourse(s) ? courseMark(s, across, .5) : waterMark(s, 'Lip', across).lerp(impact, .66).setY(height)
 }
 
 export const shotTargets = ['View', 'Pool', 'Impact', 'Veil', 'Lip'] as const
@@ -101,7 +113,7 @@ function destination(s: Settings, target: ShotTarget, u: number) {
     case 'Lip':
       return waterMark(s, 'Lip', u)
     case 'Veil':
-      return waterMark(s, 'Lip', u).lerp(impact, 0.66).setY(3.17)
+      return curtainMark(s, u, impact, 3.17)
     default:
       return undefined
   }

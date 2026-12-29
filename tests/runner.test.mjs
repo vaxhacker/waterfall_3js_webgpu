@@ -7,7 +7,7 @@ import { resolve } from 'node:path'
 import { mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { test } from 'node:test'
-import { startupOutcome, startupRequests } from './startup-requests.mjs'
+import { observeStartupFrames, startupOutcome, startupRequests } from './startup-requests.mjs'
 import { build } from 'esbuild'
 import { followTap, readTap, tapResults, workerReport } from './tap-output.mjs'
 import { packageMode, recordPackage, verifyPackage } from '../build/test-package.mjs'
@@ -21,7 +21,8 @@ const studies = [
   'sdk-consumer', // Clean package installation, with optional muted Chrome checks.
   'meter-suite-device', // Muted Chrome, with optional review pictures.
   'audio-rack-stress', 'audio-slider-travel', 'vintage-controls',
-  'audio-layout', 'check-link-release', 'dive-coverage', 'fader-study', 'field-delivery', 'field-desk-live', 'frame-cpu', 'gallery-native', 'loupe-gpu',
+  ...(existsSync('src/audio/mastering.ts') ? ['mastering-delivery', 'mastering-rates'] : []),
+  'audio-layout', 'check-link-release', 'dive-coverage', 'fader-study', 'field-delivery', 'field-desk-live', 'frame-cpu', 'gallery-native', 'loading-priority-native', 'loupe-gpu',
   'orrery-performance', 'performance-study', 'render-pairs', 'render-stress', 'rock-rebuilds', 'routing-matrix', 'scene-clipping', 'scene-performance',
   'slider-stress', 'sphere-motion', 'strip-isolation', 'studio-levels', 'studio-score', 'vintage-browser', 'webgpu-study',
 ].map(name => `tests/${name}.mjs`)
@@ -217,6 +218,51 @@ test('every Node suite runs from one npm test entry and browser helpers have a t
   t.diagnostic(`${suites.length} Node test files, ${files.length} modules including browser checks and ${studies.length} standalone studies. Native WebGPU ${process.env.CASCADE_DAWN ? 'enabled' : 'off (set CASCADE_DAWN)'}. Browser audio ${process.env.CASCADE_AUDIO_BROWSER ? 'enabled' : 'off (run npm run test:browser -- --audio)'}.`)
 })
 
+test('startup waits for four main frames even when the loading canvas draws first', async () => {
+  class GPUQueue {
+    submit() {}
+    async onSubmittedWorkDone() {}
+  }
+  class GPUCanvasContext {
+    constructor(canvas) { this.canvas = canvas }
+    getCurrentTexture() { return this.canvas }
+  }
+  const queue = new GPUQueue()
+  const lab = { device: { queue }, canvas: {}, sim: { time: 0 } }
+  const scope = {
+    GPUQueue, GPUCanvasContext, performance: { now: () => 120 },
+    document: { querySelector: selector => selector === 'cascade-lab' ? { lab } : null },
+    boot: { frames: [], reveal: 100 },
+  }
+  observeStartupFrames({ scope })
+  const main = new GPUCanvasContext(lab.canvas)
+  const preview = new GPUCanvasContext({ dataset: { loadingView: 'opening' } })
+  const other = new GPUCanvasContext({})
+  for (let i = 0; i < 4; i++) {
+    preview.getCurrentTexture()
+    queue.submit([])
+  }
+  other.getCurrentTexture()
+  queue.submit([])
+  await Promise.resolve()
+  assert.equal(scope.boot.previews.length, 4)
+  assert.ok(scope.boot.previews.every(f => f.done && f.view === 'opening' && !('clock' in f)))
+  assert.equal(scope.boot.frames.length, 0)
+  assert.equal(startupOutcome(scope), false)
+  for (let i = 0; i < 5; i++) {
+    lab.sim.time = i / 60
+    assert.equal(main.getCurrentTexture(), lab.canvas)
+    new GPUQueue().submit([])
+    assert.equal(scope.boot.frames.length, Math.min(i, 4))
+    queue.submit([])
+    assert.equal(scope.boot.frames.length, Math.min(i + 1, 4))
+  }
+  assert.equal(startupOutcome(scope), false)
+  await Promise.resolve()
+  assert.deepEqual(scope.boot.frames.map(f => f.clock), [0, 1 / 60, 2 / 60, 3 / 60])
+  assert.deepEqual(startupOutcome(scope), { error: null })
+})
+
 test('startup stops at the inline retry notice even if the application never registered', () => {
   const app = {}
   const notice = { firstChild: { textContent: ' The simulator couldn’t load. ' } }
@@ -368,6 +414,10 @@ test('parallel Chrome sessions share child thread budgets and finish even if one
     import assert from 'node:assert/strict'
     import { cpuBudget } from './tests/background.mjs'
     import { runParts } from './tests/side-by-side.mjs'
+    const reports = []
+    const log = console.log
+    console.log = (label, json) => label === 'Browser timings' ? reports.push(JSON.parse(json)) : log(label, json)
+    process.env.CASCADE_BROWSER_TIMINGS = '1'
     const entries = n => Object.fromEntries(Array.from({ length: n }, (_, i) => ['view' + i, async () => new Promise(setImmediate)]))
     for (const [requested, count, failed] of [[4, 9, false], [16, 17, false], [2, 1, false], [2, 5, true]]) {
       if (requested !== 4) process.env.CASCADE_BROWSER_WORKERS = String(requested)
@@ -383,6 +433,14 @@ test('parallel Chrome sessions share child thread budgets and finish even if one
       const result = runParts({ alone: entries(1), sideBySide: entries(count) }, launch)
       if (failed) await assert.rejects(result, /Failed: view0/)
       else await result
+      const report = reports.shift()
+      assert.equal(report.workers, lanes)
+      assert.equal(report.requested, requested)
+      assert.equal(report.timings.length, count + 1)
+      const [solo, ...parallel] = report.timings
+      assert.ok(solo.isolated && solo.passed)
+      assert.ok(parallel.every(t => !t.isolated && t.startMs >= solo.endMs && t.endMs >= t.startMs))
+      assert.deepEqual(parallel.filter(t => !t.passed).map(t => t.name), failed ? ['view0'] : [])
       assert.equal(peak, lanes)
       assert.equal(active, 0)
       assert.equal(shares.length, count + 1)

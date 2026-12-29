@@ -193,6 +193,10 @@ export const cases = [
   { key: 'audioFieldMic2Mute', scene: { audioFieldMic2Model: 0 }, found: 'audioFieldMic2Model', hint: /Choose mic 2/ },
   { key: 'audioFieldMic2Mute', scene: { audioFieldMic2Model: 1 }, found: 'audioFieldMic2Mute' },
   { key: 'audioMixFallsMute', size: [700, 900], found: 'audioMixFallsMute' },
+  // Inspect the dormant bank and the active one. The hidden pad shortcut
+  // must never take the ring or the keyboard from the grid editor.
+  { key: 'audioReturnEchoGrid', scene: { audioReturnEchoMode: 0 }, found: 'audioReturnEchoGrid' },
+  { key: 'audioReturnEchoGrid', scene: { audioReturnEchoMode: 1 }, size: [390, 844], found: 'audioReturnEchoGrid' },
   // An empty slot leads to the named Add effect picker. It has no setting of its own.
   { key: 'audioFxWf2080ConverterQuantizer', size: [390, 844], found: '', option: 'Add effect to WF-2080', hint: /Add Bitcrusher to WF-2080/ },
   // The Add effect list a jump opens must not stay over the next one.
@@ -314,6 +318,69 @@ export async function checkJumpCases(browser, some) {
   assert.deepEqual(wrong, [])
 }
 
+/** Tab changes the front window without sending a pointer event. */
+async function checkFolderFocus(page) {
+  const app = page.locator('window-fixture')
+  const folder = app.locator('studio-window.folder-window')
+  await app.evaluate(async el => {
+    const detail = { path: '~recent', name: 'Recent', links: [{ key: 'flow' }] }
+    el.shadowRoot.querySelector('settings-explorer').dispatchEvent(new CustomEvent('open-folder-panel', { detail }))
+    await el.updateComplete
+  })
+  await folder.locator('.handle').waitFor()
+  const focused = el => el.shadowRoot.activeElement?.matches('.handle') === true
+  assert.ok(await folder.evaluate(focused), 'the folder took focus when it replaced Explorer')
+
+  // Start from a known Tab stop immediately before the folder. Hold a
+  // second visit to Mixer until the user has taken the keyboard back.
+  const finish = await folder.evaluateHandle(async el => {
+    const host = el.getRootNode().host
+    const mixer = await host.showStudio('mixer')
+    const before = document.createElement('button')
+    el.before(before)
+    before.focus()
+    const expand = mixer.expand
+    let release, started = false, opened = false
+    const held = new Promise(resolve => { release = resolve })
+    mixer.expand = async function (...args) {
+      started = true
+      await held
+      return expand.apply(this, args)
+    }
+    const request = host.openStudio('mixer', () => { opened = true })
+    await host.updateComplete
+    return async () => {
+      before.remove()
+      delete mixer.expand
+      release()
+      await request
+      return { started, opened }
+    }
+  })
+  await page.keyboard.press('Tab')
+  assert.ok(await folder.evaluate(focused), 'Tab reached the folder')
+  assert.deepEqual(await finish.evaluate(done => done()), { started: true, opened: false })
+  await finish.dispose()
+  assert.ok(await folder.evaluate(focused), 'the late Mixer visit left the keyboard in the folder')
+
+  // A folder can also be the slower of two visits. Reopen the same
+  // folder, then move to Mixer after expansion starts but before focus.
+  assert.ok(await folder.evaluate(async el => {
+    const host = el.getRootNode().host
+    const expand = el.expand
+    let release, pending
+    const held = new Promise(resolve => { release = resolve })
+    el.expand = (...args) => pending = held.then(() => expand.apply(el, args))
+    host.folderWindows.open({ path: '~recent', name: 'Recent', links: [{ key: 'flow' }] }, host.loadedScene)
+    await host.updateComplete
+    delete el.expand
+    const mixer = await host.showStudio('mixer')
+    release()
+    await pending
+    return !!pending && mixer?.shadowRoot.activeElement?.matches('.handle')
+  }), 'the late folder visit left the keyboard in Mixer')
+}
+
 /** A user can go back to an existing window while a new one unfolds. The
  * earlier request must yield even if there was no second setting jump. */
 export async function checkWindowActivation(browser) {
@@ -385,6 +452,7 @@ export async function checkWindowActivation(browser) {
         return wrong
       })
       assert.deepEqual(problems, [], `window activation at ${viewport.width}px`)
+      await checkFolderFocus(page)
       assert.deepEqual(errors, [])
     } finally { await page.close() }
   }

@@ -13,6 +13,7 @@ import { palmGrove } from '@waterfallsim/studio/scene/palms'
 import { rocksPlaced } from '@waterfallsim/studio/scene/placed-rocks'
 import type { FallsLook } from '@waterfallsim/studio/scene/real-falls'
 import { redwoodsGrow } from '@waterfallsim/studio/scene/redwoods'
+import { orderedPasses, passPriority } from '@waterfallsim/studio/scene/render-priority'
 import { slides } from '@waterfallsim/studio/scene/rock-slide'
 import type { Settings } from '@waterfallsim/studio/scene/settings'
 import { boiling } from '@waterfallsim/studio/scene/thermal'
@@ -29,12 +30,7 @@ import type { Looks } from '@waterfallsim/studio/graphics/looks'
 import { mistActive } from '@waterfallsim/studio/graphics/mist'
 import { coatPlants, coatSupports, strandsGrow } from '@waterfallsim/studio/graphics/moss-coat'
 import { openingDetails, photographic, sheetLook } from '@waterfallsim/studio/graphics/opening'
-import {
-  fallsPass,
-  type LandPass,
-  type Rock,
-  type ScenePipelines,
-} from '@waterfallsim/studio/graphics/pipelines'
+import { fallsPass, type LandPass, type Rock, type ScenePipelines } from '@waterfallsim/studio/graphics/pipelines'
 import { warmPost } from '@waterfallsim/studio/graphics/post-processing'
 import { birdPlumage, type PropPass, type SceneProp, sceneProps } from '@waterfallsim/studio/graphics/props'
 import { rainOnWater } from '@waterfallsim/studio/graphics/rain-contacts'
@@ -65,9 +61,13 @@ interface SceneView {
 interface HintPlan extends HintOptions {
   shaped: boolean | undefined
   roots: ReturnType<typeof treeRootPasses>
+  own: ReturnType<typeof landParts>
   plain: boolean
   lake: boolean
   flooded: boolean
+  glisten: boolean
+  misty: boolean
+  boil: boolean
 }
 
 export function coverageShape(s: Settings, edit?: HintOptions['edit']) {
@@ -88,32 +88,52 @@ export function landPasses(p: ScenePipelines, s: Settings, shaped?: boolean, own
     if (flooded) passes.push(['floodSlideStone', own])
   }
   // Plain land waits only for what a land with parts had in its place.
-  return passes.filter(([pass, parts]) => parts.length || p.displaced(pass, shaped))
+  return passes
+    .filter(([pass, parts]) => parts.length || p.displaced(pass, shaped))
+    .sort(([a], [b]) => passPriority(a) - passPriority(b))
 }
 
-/** Submit hints in draw-family order. The pipeline plan controls scheduling
- * and shares a single compilation across incoming and live scenes. */
+// Keep dependent requests together. All families still start inside the same
+// gather, so a cut joins existing jobs and a look ahead spends just one slot.
+const families = {
+  curtain: warmWater,
+  rocks: warmTerrain,
+  shadow: warmLighting,
+  props: warmPlantsAndAnimals,
+  weather: warmEffects,
+  output: warmFinish,
+}
+const hintOrder = orderedPasses(Object.keys(families) as (keyof typeof families)[]).map(key => families[key])
+
 export function warmScene(s: Settings, view: SceneView, options: HintOptions) {
-  const { device, pipelines: p, miniature } = view
-  const { target, edit, morph = false } = options
-  const shaped = coverageShape(s, edit)
-  const prepare = (item: SceneProp) => p.warmProp(item, shaped)
-  if (target === 'staged') view.props.warm(s, birdPlumage(s, miniature), prepare)
-  else for (const prop of sceneProps) if (prop.instances(s) > 0) prepare(prop)
-  const roots = treeRootPasses(s)
-  if (roots) prepare(roots.surface)
   const own = landParts(s)
-  const lake = own.includes('lake')
-  const plain = !own.length
+  const glisten = view.falling && photographic(s) && shareOf(s, 'Water') > 0
+  const plan = {
+    ...options,
+    shaped: coverageShape(s, options.edit),
+    roots: treeRootPasses(s),
+    own,
+    plain: !own.length,
+    lake: own.includes('lake'),
+    flooded: floodActive(s),
+    glisten,
+    misty: glisten && !view.miniature && mistActive(s),
+    boil: boils(s),
+  }
+  for (const warm of hintOrder) warm(s, view, plan)
+}
+
+function warmTerrain(s: Settings, view: SceneView, plan: HintPlan) {
+  const { pipelines: p } = view
+  const { own, plain, lake, shaped, target, flooded } = plan
   for (const pass of landPasses(p, s, shaped, own)) p.warmLand(...pass, shaped)
   if (shaped !== undefined) {
-    for (const pipeline of [...(plain ? [p.rocks] : []), ...(lake ? [] : [p.pool]), p.scanned, p.sky])
+    for (const pipeline of [...(lake ? [] : [p.pool]), ...(plain ? [p.rocks] : []), p.scanned, p.sky])
       p.warmCoverage(pipeline, shaped)
     if (s.freeze < 100 && (s.spray || (s.maskScale && s.maskDrips))) p.warmCoverage(p.spray, shaped)
   }
   // During a manual cut the new bank may still be in the worker.
   const built = target === 'staged' ? view.hasArchitecture : hasBuildings(s)
-  const flooded = floodActive(s)
   if (flooded) {
     if (plain) p.warm('floodRocks', shaped)
     p.warm('floodScanned', shaped)
@@ -121,33 +141,11 @@ export function warmScene(s: Settings, view: SceneView, options: HintOptions) {
   if (built) p.warm(flooded ? 'floodBuilt' : 'built', shaped)
   if (railVertices(s)) p.warm('bridgeRail', shaped)
   if (s.hardFloor && plain) p.warm('floor', shaped)
-
-  const plan = { ...options, shaped, roots, plain, lake, flooded }
-  warmPlantsAndAnimals(s, view, plan)
-  warmEffects(s, view, plan)
-  warmWater(s, view, plan)
-  if (s.sunColumns) {
-    p.warm('reflectedColumns')
-    p.warm('addColumns')
-  }
-  if (edit) return
-  if (s.rayFocus) {
-    p.warmRayGrid()
-    p.warm('rayLight')
-  }
-  if (s.bloom || (s.halation && !s.filmBypass && s.filmWet)) {
-    p.warm('highlights')
-    p.warm('horizontalGlow')
-  }
-  if (s.shutter) p.warm('shutter')
-  if (s.patternMix) p.warmOwn('wet patterns', inTurn => warmPatterns(device, inTurn))
-  warmPost(p, s, morph)
 }
 
-function warmPlantsAndAnimals(s: Settings, view: SceneView, { shaped, edit, roots }: HintPlan) {
-  const { pipelines: p, looks } = view
-  const shadows = !edit && s.shadows
-  if (shadows) {
+function warmLighting(s: Settings, view: SceneView, { edit, roots }: HintPlan) {
+  const { pipelines: p } = view
+  if (!edit && s.shadows) {
     p.warm('shadow')
     p.warm('scanShadow')
     if (s.foliage && s.hemp > 0 && s.hempForm !== 'Classic fans') p.warm('hempShadow')
@@ -157,6 +155,40 @@ function warmPlantsAndAnimals(s: Settings, view: SceneView, { shaped, edit, root
     if (s.foliage && (hasBranches(s) || hasVines(s))) p.warm('vineShadow')
     if (s.deer) for (const key of ['deerShadow', 'deerHeadShadow'] as const) p.warm(key)
   }
+  if (s.sunColumns) {
+    p.warm('reflectedColumns')
+    p.warm('addColumns')
+  }
+  if (edit) return
+  if (s.rayFocus) {
+    p.warmRayGrid()
+    p.warm('rayLight')
+  }
+}
+
+function warmFinish(s: Settings, view: SceneView, { edit, morph = false }: HintPlan) {
+  const { device, pipelines: p } = view
+  if (edit) return
+  if (s.bloom || (s.halation && !s.filmBypass && s.filmWet)) {
+    p.warm('highlights')
+    p.warm('horizontalGlow')
+  }
+  if (s.shutter) p.warm('shutter')
+  if (s.patternMix) p.warmOwn('wet patterns', inTurn => warmPatterns(device, inTurn))
+  warmPost(p, s, morph)
+}
+
+function warmPlantsAndAnimals(s: Settings, view: SceneView, { shaped, edit, roots, target }: HintPlan) {
+  const { pipelines: p, looks, miniature } = view
+  const prepare = (item: SceneProp) => p.warmProp(item, shaped)
+  if (target === 'staged') view.props.warm(s, birdPlumage(s, miniature), prepare)
+  else for (const prop of sceneProps) if (prop.instances(s) > 0) prepare(prop)
+  if (roots) prepare(roots.surface)
+  const shadows = !edit && s.shadows
+  if (photographic(s) && !miniature && s.quality !== 'Low' && s.foliage && s.foliageFilter > 0)
+    for (const edges of ['leafEdges', 'poolLeaves'] as const) p.warm(edges, shaped)
+  if (!miniature && s.region === 'Bamboo grove' && softBamboo(s))
+    for (const edges of ['bambooRim', 'bambooWisp'] as const) p.warm(edges, shaped)
   if (s.poppies > 0) p.warm('poppies', shaped)
   if (palmGrove(s)) p.warm('grove', shaped)
   if (s.foliage && (hasBranches(s) || hasVines(s)))
@@ -180,7 +212,9 @@ function warmPlantsAndAnimals(s: Settings, view: SceneView, { shaped, edit, root
 
 function warmEffects(s: Settings, view: SceneView, plan: HintPlan) {
   const { shaped, edit, flooded, plain } = plan
-  const { pipelines: p, device, miniature, falling } = view
+  const { pipelines: p, device, miniature, falling, rock } = view
+  if (plan.misty) p.warmMist(rock, false, shaped)
+  if (plan.boil) p.warmMist(rock, true, shaped)
   if (s.orbCount >= 0.5) for (const key of ['sphere', 'drips'] as const) p.warm(key, shaped)
   if ((!miniature && s.orbCount >= 0.5 && s.orbLocal > 0) || localSheet(s, miniature, falling)) {
     p.warm('probePool')
@@ -233,23 +267,22 @@ function warmEffects(s: Settings, view: SceneView, plan: HintPlan) {
 }
 
 function warmWater(s: Settings, view: SceneView, plan: HintPlan) {
-  const { target, edit, shaped, plain, lake } = plan
-  const { pipelines: p, sheet, miniature, falling, rock } = view
+  const { target, edit, shaped, plain, lake, glisten, misty, boil } = plan
+  const { pipelines: p, sheet, rock } = view
   const look = sheetLook(s)
   // A send or mask edit keeps the current sheet and any incoming one.
   // Warming a plain fallback too would start a second, unused compilation.
   const looks = new Set<FallsLook>([look])
   if (!target && !edit) looks.add('')
   if (!target) looks.add(sheet)
-  const glisten = falling && photographic(s) && shareOf(s, 'Water') > 0
-  const misty = glisten && mistActive(s) && !miniature
   const stain = stainActive(s)
   // The sheet of the falls is there before Flow leaves 0.
   if (stain) p.warmStained(looks, rock, photographic(s), slides(s), lake, shaped)
-  const boil = boils(s)
   if (boil) p.warmBoiling(looks, rock, photographic(s) && shareOf(s, 'Water') > 0, stain, shaped)
   // A scene that opens with a stain or with boiling falls has no use for the passes without.
   const sheets = target && (stain || boil) ? new Set<FallsLook>() : looks
+  for (const sheet of sheets) p.warm(fallsPass('Curtain', 'clear', sheet), shaped)
+  if (rock !== 'clear') for (const sheet of sheets) p.warm(fallsPass('Curtain', rock, sheet), shaped)
   if (p.plain) {
     // A stained surface or a different bank already has its own full
     // program. Warm only the opening passes this scene can still draw.
@@ -262,9 +295,7 @@ function warmWater(s: Settings, view: SceneView, plan: HintPlan) {
     details.realGlisten &&= sheets.has('Real') && glisten
     p.warmDetails(details, shaped)
   }
-  for (const sheet of sheets) p.warm(fallsPass('Curtain', 'clear', sheet), shaped)
   if (rock !== 'clear') {
-    for (const sheet of sheets) p.warm(fallsPass('Curtain', rock, sheet), shaped)
     if (rock === 'courses') p.warm('upperPool', shaped)
     if (rock === 'parted') {
       p.warm('rockWater', shaped)
@@ -274,17 +305,9 @@ function warmWater(s: Settings, view: SceneView, plan: HintPlan) {
     }
     p.warm(`${rock}Spray`, shaped)
   }
-  if (photographic(s)) {
-    if (glisten)
-      for (const sheet of sheets) {
-        p.warm(fallsPass('Glisten', 'clear', sheet), shaped)
-        if (rock !== 'clear') p.warm(fallsPass('Glisten', rock, sheet), shaped)
-      }
-    if (misty) p.warmMist(rock, false, shaped)
-    if (!miniature && s.quality !== 'Low' && s.foliage && s.foliageFilter > 0)
-      for (const edges of ['leafEdges', 'poolLeaves'] as const) p.warm(edges, shaped)
-  }
-  if (boil) p.warmMist(rock, true, shaped)
-  if (!miniature && s.region === 'Bamboo grove' && softBamboo(s))
-    for (const edges of ['bambooRim', 'bambooWisp'] as const) p.warm(edges, shaped)
+  if (glisten)
+    for (const sheet of sheets) {
+      p.warm(fallsPass('Glisten', 'clear', sheet), shaped)
+      if (rock !== 'clear') p.warm(fallsPass('Glisten', rock, sheet), shaped)
+    }
 }

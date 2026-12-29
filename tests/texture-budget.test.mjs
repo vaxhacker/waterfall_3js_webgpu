@@ -403,6 +403,49 @@ test('Cinematic scans are native 4K and only the current choice owns a texture',
   assert.equal(device.log.live, 0)
 })
 
+test('paused local reflections refresh all six faces when the rock scan arrives, changes or leaves', async t => {
+  pictures(t, [1536, 1536])
+  const device = deviceForAudit()
+  device.queue.onSubmittedWorkDone = async () => {}
+  device.queue.copyExternalImageToTexture = () => {}
+  device.pushErrorScope = () => {}
+  device.popErrorScope = async () => null
+  const maps = await m.loadRock(device, () => {})
+  const stream = m.streamedMaps(maps)
+  const output = device.createTexture({ size: [1280, 720], format: 'bgra8unorm' })
+  const s = { ...m.preset(m.sceneIndex('Nickel Orchard')), sheetLocal: 0, rockScan: 100 }
+  const rig = new m.CameraRig(), sim = new m.Simulation()
+  sim.paused = true
+  rig.frame(s)
+  rig.update(output.width / output.height, s.fov, 0, s)
+  const renderer = new m.Renderer(device, output.format, maps, s)
+  sim.terrain = renderer.terrain
+  const draw = faces => {
+    device.log.draws.length = 0
+    renderer.render(output, rig, sim, s, 0)
+    assert.equal(device.log.draws.filter(row => row[1] === 'recordFace').length, faces)
+  }
+  try {
+    draw(6)
+    await stream.settle(new AbortController().signal)
+    for (const surface of ['Red cliff', 'Mossy outcrop', 'Original']) {
+      const cinematic = { ...m.cinematicDefaults, surface, resolution: 2048 }
+      renderer.geometryScale = { projected: 0, micro: 0, cinematic }
+      stream.surface(cinematic)
+      await stream.settle(new AbortController().signal)
+      assert.equal(!!stream.surfaceView, surface !== 'Original')
+      draw(6)
+      draw(1)
+    }
+  } finally {
+    stream.stop()
+    renderer.destroy()
+    maps.destroy()
+    output.destroy()
+    assert.equal(device.log.live, 0)
+  }
+})
+
 test('rock scan, reflection, sun columns and video controls reach separate GPU fields', async t => {
   pictures(t, [1536, 1536])
   const device = deviceForAudit()

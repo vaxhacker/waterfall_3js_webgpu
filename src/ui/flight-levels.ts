@@ -49,7 +49,7 @@ export class FlightLevels extends LevelBank {
       <div class="legend">
         <div class="selected"><b>Step ${this.selected + 1}</b>${this.exact(this.selected)}
           ${this.routing(key, this.nameAt(this.selected))}</div>
-        <div class="pattern"><b>Gate · 1/16</b>${this.routing(pattern, 'Gate pattern')}</div>
+        <div class="pattern"><b>Gate · 4 per beat</b>${this.routing(pattern, 'Gate pattern')}</div>
         <div class="edit">
           <button type="button" aria-label="Undo step levels" data-tip="Restore the previous step levels."
             ?disabled=${!this.undoable} @click=${this.restore}>Undo</button>

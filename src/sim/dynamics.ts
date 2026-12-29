@@ -14,7 +14,7 @@ import { ForgeDrive } from '@waterfallsim/studio/scene/forge'
 import { AirMotion } from '@waterfallsim/studio/scene/air-motion'
 import { checkerScale, launchChecker, reboundChecker, steerChecker, type CheckerDrive } from '@waterfallsim/studio/scene/checker'
 import { fanField, fanSpeed } from '@waterfallsim/studio/scene/airjet'
-import { sheetWind, airLoad, dragTravel } from '@waterfallsim/studio/scene/decompression'
+import { airLoad, dragTravel } from '@waterfallsim/studio/scene/decompression'
 import { airTime, clockSpeed, jetReach, fallTime } from '@waterfallsim/studio/scene/nappe'
 export { LIP, fallTime } from '@waterfallsim/studio/scene/nappe'
 import { duckDensity, duckDraft, rockDuck, settleDuck, trimDuck } from '@waterfallsim/studio/scene/duck'
@@ -634,8 +634,9 @@ export class Simulation {
       v = new Vector3(stream.vx, 0, stream.vz)
     } else {
       if (automatic && !landedShare(s)) return false
-      const across = automatic ? -.53 + .38 * sheetWind(s) + lane * s.lip : x
-      const along = automatic ? -3.14 + jetReach(s) * (1.48 + .75 * Math.sqrt(riverFlow(s) / 10.5)) : z
+      const { x: across, z: along } = automatic
+        ? poolFlow(s, this.transit, this.time).land(lane)
+        : { x, z }
       const level = this.floor?.level(across, along) ?? tide
       const bed = this.terrain?.at(across, along) ?? 0
       p = new Vector3(across, Math.max(level, bed > 0 ? bed : level) + Math.max(.38, radius), along)

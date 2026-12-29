@@ -26,12 +26,12 @@ test('a real v1 scene exports authored Falls values and reopens the edited EQ on
   assert.equal(file.kind, 'waterfall.eq')
   assert.equal(file.schema, 1)
   assert.equal(file.implementationVersion, (await read('package.json')).version)
-  assert.equal(Object.keys(file.values).length, 89)
+  assert.equal(Object.keys(file.values).length, 91)
   // The historical strip uses other addresses and has a live route on Bass.
   assert.equal(file.values.audioEqAGain, scene.settings.audioMixFallsBass)
   assert.equal(file.values.audioEqCGain, scene.settings.audioMixFallsMid)
   Object.assign(file.values, {
-    audioEqMode: 1, audioEqBypass: 1, audioEqTrim: -4.512, audioEqSideHOn: 0, audioEqSideHHz: 739.5,
+    audioEqMode: 1, audioEqEngine: 3, audioEqOversample: 1, audioEqBypass: 1, audioEqTrim: -4.512, audioEqSideHOn: 0, audioEqSideHHz: 739.5,
   })
   await writeFile(setup, JSON.stringify(file))
   await transferEQ(['apply', source, 'Master', setup, edited])

@@ -42,6 +42,11 @@ export class LandscapeCache {
   has(s: Settings) {
     return this.cache.has(fieldKey(s)) && !this.shaders(s)
   }
+  /** A read-only view of the pending mesh. Never build or evict a landscape for it. */
+  lookup(s: Settings) {
+    const key = fieldKey(s)
+    return () => this.cache.get(key)
+  }
   /** The rock of a scene, once it is built. */
   terrain(s: Settings) {
     return this.cache.get(fieldKey(s))?.terrain

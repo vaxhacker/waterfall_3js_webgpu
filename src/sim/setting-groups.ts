@@ -1,3 +1,4 @@
+import { pictureGroups } from '@waterfallsim/studio/scene/picture-devices'
 /**
  * The list of all setting groups, and the tables that the rest of the app
  * reads from it. Add a new group at the end, because the order is part of
@@ -25,7 +26,7 @@ import { xmasSettings } from '@waterfallsim/studio/scene/placed-trees'
 import { poppySettings } from '@waterfallsim/studio/scene/poppies'
 import { realFallsSettings } from '@waterfallsim/studio/scene/real-falls'
 import { redwoodSettings } from '@waterfallsim/studio/scene/redwoods'
-import { slideSettings } from '@waterfallsim/studio/scene/rock-slide'
+import { courseSettings, slideSettings } from '@waterfallsim/studio/scene/rock-slide'
 import { rockSpraySettings } from '@waterfallsim/studio/scene/rock-spray'
 import type { Lock } from '@waterfallsim/studio/scene/setting-group'
 import { surgeSettings } from '@waterfallsim/studio/scene/surge-kinds'
@@ -71,6 +72,8 @@ export const settingGroups = [
   debrisSettings,
   octopusSettings,
   gorgeSettings,
+  courseSettings,
+  ...pictureGroups,
 ] as const
 
 type Groups = typeof settingGroups

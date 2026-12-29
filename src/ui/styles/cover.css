@@ -21,6 +21,8 @@
   background: #04171f;
   font: clamp(14px, 1.05vw, 16px)/1.45 system-ui, sans-serif;
 }
+.boot[live]:not([failure]) { background: transparent; }
+.boot[live]:not([failure])::before { background: none; }
 .boot[hidden] {
   display: none;
 }

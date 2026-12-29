@@ -7,6 +7,7 @@ const { outputFiles } = await build({
     resolveDir: process.cwd(),
     contents: `
     export * from './src/sim/device-budget'
+    export * from './src/sim/loading-policy'
     export { sceneSize } from './src/sim/scene-size'
     export * from './src/sim/auto-fit'
     export {resolution, sizes, preset, presets, copySettings} from './src/sim/settings'
@@ -24,6 +25,9 @@ const { outputFiles } = await build({
 })
 const {
   DeviceBudget,
+  loadingPlan,
+  loadingChoice,
+  saveLoadingChoice,
   AutoFit,
   fitSteps,
   startStep,
@@ -595,4 +599,35 @@ test('slow display updates alone do not discard rays while the GPU is idle', () 
   assert.equal(tick(1, 5, true), 1)
   assert.equal(tick(8, 5, true), 1, 'only Economy returns until the display catches up')
   assert.equal(tick(2, 0, true), 0, 'without GPU measurements the frame rate still governs')
+})
+
+test('loading views respect the edge cap and leave quick switches alone', () => {
+  assert.equal(loadingPlan('Full only', 0, true), undefined)
+  assert.equal(loadingPlan('Full only', 1920, false), undefined)
+  assert.deepEqual(loadingPlan('Auto', 0, true), { delay: 0, edge: 1024, fps: 24 })
+  assert.deepEqual(loadingPlan('Auto', 1920, false), { delay: 350, edge: 1024, fps: 24 })
+  assert.deepEqual(loadingPlan('Auto', 540, false), { delay: 350, edge: 540, fps: 15 })
+  assert.deepEqual(loadingPlan('Light', 1920, false), { delay: 350, edge: 640, fps: 15 })
+})
+
+test('the temporary loading preference is independent of the saved Auto fit hint', () => {
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
+  const stored = new Map([['cascade.fit.v2', 'unchanged']])
+  try {
+    Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
+      getItem: key => stored.get(key), setItem: (key, value) => stored.set(key, value),
+    } })
+    assert.equal(loadingChoice(), 'Auto')
+    saveLoadingChoice('Light')
+    assert.equal(loadingChoice(), 'Light')
+    assert.equal(stored.get('cascade.fit.v2'), 'unchanged')
+    stored.set('cascade.loading.v1', 'obsolete')
+    assert.equal(loadingChoice(), 'Auto')
+    Object.defineProperty(globalThis, 'localStorage', { configurable: true, get: () => { throw Error('private') } })
+    saveLoadingChoice('Light')
+    assert.equal(loadingChoice(), 'Auto')
+  } finally {
+    if (previous) Object.defineProperty(globalThis, 'localStorage', previous)
+    else delete globalThis.localStorage
+  }
 })

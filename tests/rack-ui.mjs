@@ -356,6 +356,7 @@ export async function checkRack(page) {
       ['UNDERTOW', 'undertow-device'],
       ['Gate', 'gate-device'],
       ['Converter', 'converter-device'],
+      ['ROT0R', 'rotor-device'],
       ['TURBULENCE', 'color-device'],
       ['Spectrum', 'color-device'],
       ['BLKH0LE', 'blkhole-device'],
@@ -410,6 +411,17 @@ export async function checkRack(page) {
     assert.deepEqual(await order(), ['Source', 'Glue', 'EQ', 'Tape', 'Reverb', 'BLKH0LE', 'FUMAR0LE'])
     await add('AUDIOWARMER')
     assert.deepEqual(await order(), ['Source', 'Glue', 'EQ', 'Tape', 'Reverb', 'BLKH0LE', 'FUMAR0LE', 'AUDIOWARMER'])
+    await add('ROT0R')
+    const rotor = mixer.locator('rack-device[data-device=ROT0R] rotor-device')
+    await rotor.getByRole('button', { name: 'Fast', exact: true }).click()
+    assert.equal(await read('audioFxFallsRotorSpeed'), 2)
+    await rotor.getByRole('button', { name: 'Bass hold', exact: true }).click()
+    assert.equal(await read('audioFxFallsRotorHold'), 0)
+    await rotor.locator('rotor-reservoir canvas').press('ArrowRight')
+    assert.equal(await read('audioFxFallsRotorSpread'), 73)
+    await rotor.getByRole('combobox', { name: 'ROT0R preset' }).selectOption({ label: 'Reservoir light' })
+    assert.equal(await read('audioFxFallsRotorSpread'), 68)
+    await mixer.getByRole('button', { name: 'Remove ROT0R', exact: true }).click()
     await add('Gate')
     assert.deepEqual(await order(), ['Source', 'Glue', 'EQ', 'Tape', 'Reverb', 'BLKH0LE', 'FUMAR0LE', 'AUDIOWARMER', 'Gate'])
     await add('Converter')

@@ -3,14 +3,14 @@
 export const plotFrequencies = Object.freeze(Array.from({ length: 721 }, (_, i) => 20 * 1000 ** (i / 720)))
 
 export const plotX = (hz: number) => 4 + (92 * Math.log10(hz / 20)) / 3
-export const plotY = (gain: number) => 50 - Math.max(-18, Math.min(18, gain)) * 2.4
+export const plotY = (gain: number, span = 18) => 50 - Math.max(-span, Math.min(span, gain)) * (43.2 / span)
 
 // The studio inserts exact band frequencies into the grid to show narrow peaks.
-export function plotPoints(values: readonly number[], frequencies: readonly number[]): string {
+export function plotPoints(values: readonly number[], frequencies: readonly number[], span = 18): string {
   return values.map((gain, i) => {
     const hz = frequencies[i]
     if (hz === undefined) throw new RangeError('Missing EQ plot frequency')
-    return `${plotX(hz).toFixed(2)},${plotY(gain).toFixed(2)}`
+    return `${plotX(hz).toFixed(2)},${plotY(gain, span).toFixed(2)}`
   }).join(' ')
 }
 

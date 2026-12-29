@@ -2,7 +2,7 @@
  * The voice of the WF-33 in a scene. It keeps the audio thread supplied
  * with notes and settings, and tells the window where the stick is.
  */
-import { audioModule } from '@waterfallsim/studio/scene/audio-module'
+import { audioModule } from '@waterfallsim/sdk/audio/module'
 import { moodOf, writtenRoot } from '@waterfallsim/studio/scene/mood-design'
 import type { PulseClock } from '@waterfallsim/studio/scene/pulse-clock'
 import type { InstrumentVoice, VoiceNodes, VoiceReading } from '@waterfallsim/studio/scene/voice'

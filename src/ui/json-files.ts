@@ -14,9 +14,16 @@ export function readJSON(file: File) {
 }
 
 export function saveJSON(text: string, label = '') {
+  saveTextFile(text, label, 'json')
+}
+
+// Keep naming and object URL lifetime identical for snapshots and the
+// editable curve files. A later revoke lets the download start first.
+export function saveTextFile(text: string, label: string, extension: 'json' | 'csv') {
   const link = document.createElement('a')
-  link.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }))
-  link.download = exportName('json', label)
+  const type = extension === 'json' ? 'application/json' : 'text/csv;charset=utf-8'
+  link.href = URL.createObjectURL(new Blob([text], { type }))
+  link.download = exportName(extension, label)
   link.click()
   setTimeout(() => URL.revokeObjectURL(link.href), 30000)
 }

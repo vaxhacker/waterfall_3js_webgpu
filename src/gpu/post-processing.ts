@@ -1,3 +1,6 @@
+import { videoRoute, type VideoRoute } from '@waterfallsim/studio/scene/video-router'
+import { VideoBus } from '@waterfallsim/studio/graphics/video-bus'
+import { PicturePasses } from '@waterfallsim/studio/graphics/picture-passes'
 import type { CameraRig } from '@waterfallsim/studio/scene/camera'
 import { drawingLooks } from '@waterfallsim/studio/scene/drawing'
 import type { Simulation } from '@waterfallsim/studio/scene/dynamics'
@@ -25,15 +28,28 @@ function filters(s: Settings) {
   return { digital, analog, filtered, drawing, effects: videoEffectsActive(s) }
 }
 
+function usesBus(route: VideoRoute, echo: boolean, preview: boolean, recorder: boolean) {
+  return (
+    preview ||
+    route.program !== 5 ||
+    route.mix > 0 ||
+    route.fx !== 4 ||
+    (recorder && route.record < 6) ||
+    (echo && route.tape >= 3)
+  )
+}
+
 export function warmPost(p: ScenePipelines, s: Settings, morph: boolean) {
   const { digital, analog, filtered, drawing, effects } = filters(s)
-  const passedOn = morph || effects
+  // An active router grades the picture into a floating-point plate.
+  const switching = usesBus(videoRoute(s), !!s.dubMix, false, false)
+  const passedOn = morph || effects || switching
   if (digital) p.warm('dataBus')
   if (analog) p.warm('rack')
   if (riftActive(s)) p.warm('rescan')
-  if (filtered) p.warm(passedOn ? 'displayHDR' : 'display')
-  if (drawing) p.warmDrawing(passedOn || filtered ? FLOAT : p.format)
-  else if (passedOn || filtered) p.warm('extended')
+  if (filtered || switching || s.dubMix) p.warm(passedOn ? 'displayHDR' : 'display')
+  if (drawing) p.warmDrawing(passedOn || filtered || s.dubMix ? FLOAT : p.format)
+  else if (passedOn || filtered || s.dubMix) p.warm('extended')
 }
 
 /** A mask preview bypasses grading. A photo gets its own samples. A reveal
@@ -43,13 +59,24 @@ export function postPlan(
   film: CameraRig['film'],
   preview: GradePreview | undefined,
   source = false,
+  previewMonitor = false,
+  recordingMonitor = false,
 ) {
   const inspecting = film ? undefined : preview
   const maskPreview = !!inspecting && inspecting.kind !== 'original'
   const filmWet = s.filmBypass ? 0 : s.filmWet / 100
   const halation = s.halation * filmWet
+  const recording = !film && !inspecting && !source
+  const echo = recording && !!s.dubMix
+  const route = videoRoute(s)
+  const switching = recording && usesBus(route, echo, previewMonitor, recordingMonitor)
   return {
     ...filters(s),
+    echo,
+    route,
+    switching,
+    previewMonitor,
+    recordingMonitor,
     source,
     film,
     inspecting,
@@ -58,7 +85,7 @@ export function postPlan(
     halation,
     scatter: !maskPreview && !!(s.bloom || halation),
     // Recording a photo tile would echo a cropped view in the next live frame.
-    recording: !film && !inspecting && !source,
+    recording,
   }
 }
 
@@ -90,6 +117,22 @@ type Draw = (
 export class PostProcessing {
   private readonly packets = new VideoMemory()
   private readonly returnLoop = new VideoMemory()
+  private picturePasses?: PicturePasses
+  private bus?: VideoBus
+  private activeBus: VideoBus | undefined
+  get previewTexture() {
+    return this.activeBus?.preview
+  }
+  get recordingTexture() {
+    return this.activeBus?.recorder
+  }
+
+  private releasePicture() {
+    this.picturePasses?.release()
+    this.bus?.release()
+    this.activeBus = undefined
+  }
+
   private relief?: Relief
   private effects: VideoEffects | undefined
   private historyProfile = 'Original'
@@ -99,12 +142,14 @@ export class PostProcessing {
   constructor(private readonly context: BindingContext) {}
 
   clear() {
+    this.releasePicture()
     this.effects?.forget()
     this.returnLoop.destroy()
     this.packets.destroy()
   }
 
   releaseTargets() {
+    this.releasePicture()
     // A still capture can drop its targets without touching the live exposure.
     this.returnLoop.destroy()
     this.packets.destroy()
@@ -113,6 +158,9 @@ export class PostProcessing {
   }
 
   destroy() {
+    this.picturePasses?.destroy()
+    this.bus?.destroy()
+    this.activeBus = undefined
     this.packets.destroy()
     this.returnLoop.destroy()
     this.history?.destroy()
@@ -128,9 +176,23 @@ export class PostProcessing {
     this.effects.resume()
   }
 
-  prepare(s: Settings, plan: Plan, width: number, height: number, time: number) {
+  prepare(s: Settings, plan: Plan, width: number, height: number, time: number, signalTime: number) {
     const { device } = this.context
     const { film, source, recording, digital, analog } = plan
+    if (plan.switching) this.bus ??= new VideoBus(device)
+    this.activeBus = plan.switching ? this.bus : undefined
+    if (this.activeBus)
+      this.activeBus.prepare(
+        plan.route,
+        width,
+        height,
+        signalTime,
+        plan.previewMonitor,
+        plan.recordingMonitor,
+        plan.echo,
+        plan.effects,
+      )
+    else if (recording) this.bus?.release()
     const { history } = this
     if (!film && history && (!s.shutter || history.width !== width || history.height !== height)) {
       history.destroy()
@@ -218,12 +280,30 @@ export class PostProcessing {
       const output = next(p.dataBus, packetReady ? this.packets.texture : undefined)
       if (plan.recording) this.packets.capture(cmd, output, sim.time)
     }
+    const bus = this.activeBus
+    const picture = () => (fromColor ? rt.color : rt.opaque)
+    bus?.tap(cmd, 1, picture())
+    if (plan.echo && Math.round(s.routerSource) === 1) this.picturePasses!.pickup(cmd, picture(), false)
     if (plan.analog) {
       const output = next(p.rack, returnReady ? this.returnLoop.texture : undefined)
       if (plan.recording) this.returnLoop.capture(cmd, output, sim.time)
     }
     if (riftActive(s)) next(p.rescan, undefined, 2 * (scanSegments + 1), Math.round(s.rackLines))
+    bus?.tap(cmd, 2, picture())
+    let writeReturn: ((feed: GPUTexture) => void) | undefined
+    if (plan.echo) {
+      writeReturn = this.picturePasses!.echo(
+        cmd,
+        picture(),
+        fromColor ? rt.opaque : rt.color,
+        s,
+        sim.signalTime,
+      )
+      fromColor = !fromColor
+    }
+    bus?.tap(cmd, 3, picture())
     draw(finished, finished.format === FLOAT ? p.displayHDR : p.display, source())
+    return writeReturn
   }
 
   encode(cmd: GPUCommandEncoder, output: GPUTexture, s: Settings, frame: PostFrame) {
@@ -236,6 +316,12 @@ export class PostProcessing {
     // scene, including when it is refracted by another layer.
     this.shade(cmd, s, frame)
     if (plan.source) return
+
+    const { echo } = plan
+    const blur = plan.recording && !!(s.lensMotion || s.lensDrag || s.lensTwirl || s.lensRush)
+    if (blur || echo) this.picturePasses ??= new PicturePasses(device)
+    if (plan.recording) this.picturePasses?.release(blur, echo)
+    if (blur) this.picturePasses!.blur(cmd, rt.color, rt.opaque, s, sim.signalTime)
 
     const draw: Draw = (target, pipeline, inputs, vertices = 3, instances = 1) => {
       const pass = cmd.beginRenderPass({
@@ -270,24 +356,33 @@ export class PostProcessing {
 
     // The shutter retains scene light and bloom spreads it. With inserts, alpha
     // carries the transition weight to display. Otherwise finish mixes both shots.
-    const filtered = !maskPreview && plan.filtered
+    const bus = this.activeBus
+    const filtered = !maskPreview && (plan.filtered || echo || !!bus)
     const useEffects = !maskPreview && plan.effects
     if (useEffects) this.effects ??= new VideoEffects(device)
     else this.effects?.rest()
     const effects = useEffects ? this.effects : undefined
-    const finished = effects?.input(output) ?? output
+    const fxInput = effects?.input(output)
+    const finished = bus?.filtered ?? fxInput ?? output
     const target = filtered ? rt.opaque : finished
     const grade = plan.drawing
       ? p.drawingOutput(target.format)
       : target.format === FLOAT
         ? p.extended
         : p.output
+    bus?.tap(cmd, 0, rt.color)
+    if (echo && Math.round(s.routerSource) === 2) this.picturePasses!.pickup(cmd, rt.color, true)
     draw(target, grade, bindings.finish)
-    if (filtered) this.filter(cmd, s, frame, draw, finished)
-    effects?.draw(cmd, output, s, film ? undefined : sim.signalTime, sim.paused, {
+    const writeReturn = filtered ? this.filter(cmd, s, frame, draw, finished) : undefined
+    if (bus && fxInput) bus.send(cmd, fxInput)
+    effects?.draw(cmd, bus?.effectTarget ?? output, s, film ? undefined : sim.signalTime, sim.paused, {
       film,
-      ends: timer && !display ? timer.end() : {},
+      ends: timer && !display && !bus ? timer.end() : {},
     })
+    if (bus) {
+      bus.finish(cmd, output, !!effects, timer && !display ? timer.end() : {})
+      writeReturn?.(bus.tape)
+    }
     display?.encode(cmd, timer)
     timer?.encode(cmd)
   }

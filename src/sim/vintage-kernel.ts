@@ -1,4 +1,5 @@
 import { diodePair, warmStage } from '@waterfallsim/studio/scene/audiowarmer-color'
+import { triode } from '@waterfallsim/studio/audio/triode'
 import { halfBand, halfBandWeights } from '@waterfallsim/studio/scene/half-band'
 import { stripWorklet, volumeStripProcessor } from '@waterfallsim/studio/scene/strip-worklet'
 import { circuitChannel } from '@waterfallsim/studio/scene/vintage-circuit'
@@ -21,6 +22,7 @@ export function vintageKernel(
   narrow: Float64Array,
   wide: Float64Array,
   electronics: typeof circuitChannel,
+  valve: typeof triode,
 ) {
   const duration = Math.ceil(rate * 0.016)
   const meter = new Float32Array(2)
@@ -35,7 +37,7 @@ export function vintageKernel(
   }
   function channel(p: Plan, ear: 0 | 1) {
     if (p.circuit) {
-      const run = electronics(rate * (p.oversample ?? 2), p.circuit[ear])
+      const run = electronics(rate * (p.oversample ?? 2), p.circuit[ear], valve)
       const oversample = half(narrow),
         extra = p.oversample === 4 ? { filter: half(wide), buffer: new Float64Array(512) } : undefined
       const block = new Float64Array(128),
@@ -200,12 +202,12 @@ export function vintageKernel(
 const narrow = halfBandWeights(8, 0.025),
   wide = halfBandWeights(4, 0.2)
 export const makeVintage = (rate: number, plan: Plan) =>
-  vintageKernel(rate, { plan, loudness: 1 }, warmStage, diodePair(), halfBand, narrow, wide, circuitChannel)
+  vintageKernel(rate, { plan, loudness: 1 }, warmStage, diodePair(), halfBand, narrow, wide, circuitChannel, triode)
 const processor = 'cascade-vintage-eq'
 export const vintageSource = () =>
   volumeStripProcessor(
     processor,
-    `((stage,pair,half,n,w)=>(rate,frame)=>(${vintageKernel.toString()})(rate,frame,stage,pair,half,n,w,${circuitChannel.toString()}))(
+    `((stage,pair,half,n,w)=>(rate,frame)=>(${vintageKernel.toString()})(rate,frame,stage,pair,half,n,w,${circuitChannel.toString()},${triode.toString()}))(
     ${warmStage.toString()},new Float64Array(${JSON.stringify([...diodePair()])}),${halfBand.toString()},
     new Float64Array(${JSON.stringify([...narrow])}),new Float64Array(${JSON.stringify([...wide])}))`,
   )

@@ -7,7 +7,7 @@ const { outputFiles } = await build({
     resolveDir: process.cwd(),
     contents: ['settings', 'config', 'share', 'camera', 'dynamics', 'crossfader', 'modulation',
       'riptide-design', 'mistbank-design', 'undertow-design', 'effect-chains', 'insert-design', 'rack-edit', 'audio-timing']
-      .map(name => `export * from './src/sim/${name}'`).join('\n') + "\nexport * from './src/ui/studio-options'",
+      .map(name => `export * from './src/sim/${name}'`).join('\n') + "\nexport * from './src/ui/studio-options'\nexport * from './src/ui/mistbank-clock'",
   },
   bundle: true, minify: true, platform: 'node', format: 'esm', write: false,
 })
@@ -33,6 +33,35 @@ const devices = [
   ['MISTBANK', m.mistbank, m.mistbankPresets, m.mistbankOptions],
   ['UNDERTOW', m.undertow, m.undertowPresets, m.undertowOptions],
 ]
+
+test('MISTBANK puts Free first, then longer delays, keeping the saved index on every strip', () => {
+  const { names, position } = m.mistScale
+  assert.deepEqual(names, m.mistbankOptions.audioMistClock)
+  assert.deepEqual(names.map((_, i) => names[position(i)]),
+    ['Free', '16 per beat', '8 per beat', '4 per beat', '2 per beat', '1 beat', '2 beats', '1 bar'])
+  for (const id of tracks) {
+    const k = m.deviceKeys(id), key = k.audioMistClock
+    const s = { ...m.defaults, audioTempo: 120, [k.audioMistPre]: 81, [key]: 0, [k.audioMistFeel]: 2 }
+    assert.equal(m.mistDelay(key, s), 81)
+    assert.equal(m.mistClockChanged(key, s, { ...s, audioTempo: 60 }), false)
+    assert.equal(m.mistClockChanged(key, s, { ...s, [k.audioMistPre]: 35 }), true)
+    s[key] = 4
+    assert.equal(m.mistDelay(key, s), 375)
+    assert.equal(m.mistClockChanged(key, s, { ...s, audioTempo: 60 }), true)
+    assert.equal(m.mistClockChanged(key, s, { ...s, [k.audioMistFeel]: 1 }), true)
+    assert.equal(m.mistClockChanged(k.audioMistFeel, s, { ...s, [key]: 0 }), true)
+    for (const feel of [0, 1, 2]) {
+      let previous = 0
+      for (let step = 1; step < names.length; step++) {
+        const value = position(step)
+        assert.equal(position(value), step)
+        const time = m.mistDelay(key, { ...s, [key]: value, [k.audioMistFeel]: feel })
+        assert.ok(time > previous)
+        previous = time
+      }
+    }
+  }
+})
 
 test('RIPTIDE, MISTBANK and UNDERTOW are optional, with separate dial banks appended after the reel heads', () => {
   const old = { ...m.preset(0), effectChains: {} }

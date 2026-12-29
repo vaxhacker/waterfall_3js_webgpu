@@ -12,7 +12,8 @@ import type { Settings } from '@waterfallsim/studio/scene/settings'
 import { outputName } from '@waterfallsim/studio/ui/binding-output'
 import { emit } from '@waterfallsim/studio/ui/events'
 import type { MirrorInput } from '@waterfallsim/studio/ui/input-mirror'
-import { rangeInput } from '@waterfallsim/sdk/controls'
+import { rangeInput } from '@waterfallsim/sdk/controls/range'
+import { sensePanel } from '@waterfallsim/studio/ui/sense-panel'
 import { routeDigits } from '@waterfallsim/studio/ui/route-digits'
 import { signalMeter, signalPercent } from '@waterfallsim/studio/ui/signal-meter'
 import { VisibleMeter } from '@waterfallsim/studio/ui/visible-meter'
@@ -29,6 +30,7 @@ const saveLabels: Record<Devices['saveState'], string> = {
   saved: 'Saved in this browser',
   unavailable: 'Storage unavailable · session only',
   unreadable: 'Unreadable layout · session only',
+  changed: 'Layout changed · session only',
 }
 const empty: readonly Route[] = []
 const count = (n: number, scene: boolean) => `${n} ${scene ? 'scene ' : ''}${n === 1 ? 'output' : 'outputs'}`
@@ -54,6 +56,16 @@ export class BindingsStudio extends LitElement {
   private resetting = false
   private moving?: { source: string; routes: readonly Route[]; destination?: readonly Route[] }
   private filter = ''
+  private senseOpen = false
+  private speaker = ''
+  private chooseSpeaker = (useDefault: boolean) => {
+    this.speaker = 'Choosing…'
+    this.requestUpdate()
+    emit(this, 'choose-speaker', { useDefault, done: (status: string) => {
+      this.speaker = status
+      this.requestUpdate()
+    } })
+  }
   private editing?: { index: number; routes: readonly Route[] }
   private listening?: AbortController
 
@@ -66,6 +78,8 @@ export class BindingsStudio extends LitElement {
       if (this.trackInput(input) && this.follow && !this.listening && !this.resetting && !this.editing &&
           !this.moving && !this.all && this.keyboard === input.last.startsWith('key:')) this.selected = input.last
       const next = JSON.stringify([d.revision, d.testing, d.monitor?.app, this.action, input.status, input.last, ...input.levels,
+        d.triggers.status, d.triggers.busy, d.triggers.connected, d.triggers.strength,
+        this.senseOpen && [!!d.triggers.input, d.triggers.haptics.status, d.effects.recording, d.effects.playing, d.effects.duration.toFixed(1)],
         ...input.physical, ...this.routes.map(link => isCommand(link.target) ? d.signal(link) : d.envelope(link))])
       if (next !== previous) this.requestUpdate()
       previous = next
@@ -121,6 +135,7 @@ export class BindingsStudio extends LitElement {
     this.cancel()
     this.devices.tryInput('', 0)
     this.trackInput(this.input)
+    this.senseOpen = false
     this.selected = id
     this.follow = follow
     this.all = false
@@ -199,7 +214,7 @@ export class BindingsStudio extends LitElement {
     const level = d.level(id)
     if (this.listening) return this.instructions(this.moving ? `Move ${layoutName(this.moving.source)}` : 'Listening for input…',
       d.enabled ? 'Press a key or button, move a stick, or choose a control on the mirror.' : 'Press a key or choose a control on the mirror.')
-    if (this.resetting) return this.instructions('Restore both layouts?', 'This clears app shortcuts, replaces custom routes and restores the gamepad dead zone.',
+    if (this.resetting) return this.instructions('Restore both layouts?', 'This clears app shortcuts, replaces custom routes restores the gamepad dead zone and DualSense settings, and clears the automation take.',
       'Restore defaults', () => { d.reset(); this.scope = undefined; this.pick('pad:b11', true); this.changed() })
     if (this.moving) {
       if (this.stale) return this.instructions('An input changed in another view.', 'Cancel and start the move again to review its current outputs.')
@@ -371,25 +386,34 @@ export class BindingsStudio extends LitElement {
     const d = this.devices
     const input = this.input
     const label = this.keyboard ? 'Keyboard active' : d.enabled ? input.status : 'Gamepads off'
-    const status = d.monitor ? `${d.monitor.app} · ${this.action ?? 'Unassigned'} · ${label}` : label
+    const status = this.senseOpen ? (d.triggers.connected ? 'DualSense connected' : 'DualSense settings') :
+      d.monitor ? `${d.monitor.app} · ${this.action ?? 'Unassigned'} · ${label}` : label
+    const connected = this.senseOpen ? d.triggers.connected : this.keyboard || (d.enabled && input.hasPad)
     return html`<article ?inert=${this.preview}>
       <nav>
-        <button aria-pressed=${!this.keyboard} @click=${() => this.pick('pad:b11', true)}>Gamepad</button>
-        <button aria-pressed=${this.keyboard} @click=${() => this.pick('key:w', true)}>Keyboard</button>
-        <span class="status" title=${status} ?data-live=${this.keyboard || (d.enabled && input.hasPad)}>
+        <button aria-pressed=${!this.senseOpen && !this.keyboard} @click=${() => this.pick('pad:b11', true)}>Gamepad</button>
+        <button aria-pressed=${!this.senseOpen && this.keyboard} @click=${() => this.pick('key:w', true)}>Keyboard</button>
+        <button aria-pressed=${this.senseOpen} @click=${() => {
+          this.cancel()
+          this.senseOpen = true
+          this.requestUpdate()
+        }}>DualSense</button>
+        <span class="status" title=${status} ?data-live=${connected}>
           ${this.monitoring ? 'Testing · Scene controls paused' : status}</span>
         <button class="test" aria-pressed=${this.monitoring} @click=${this.monitor}>${this.monitoring ? 'End test' : 'Test'}</button>
-        <button class="go" ?disabled=${this.preview || !!this.listening} @click=${() => this.learn()}>+ Learn</button>
+        ${this.senseOpen ? nothing : html`<button class="go" ?disabled=${this.preview || !!this.listening}
+          @click=${() => this.learn()}>+ Learn</button>`}
       </nav>
-      ${this.keyboard ? html`<shortcut-editor scope="Explorer" .commands=${explorerCommands} .layout=${d.explorer.layout}
+      ${this.senseOpen ? sensePanel(d, () => this.changed(), () => this.requestUpdate(), this.chooseSpeaker, this.speaker) :
+        html`${this.keyboard ? html`<shortcut-editor scope="Explorer" .commands=${explorerCommands} .layout=${d.explorer.layout}
         .chord=${explorerChord} .assign=${this.assignExplorer} @learn-shortcut=${this.cancel}
         @reset-shortcuts=${() => { d.explorer.reset(); this.saveExplorer() }}>
         <p>For Explorer and its panels. Use Command for Ctrl on a Mac.</p>
       </shortcut-editor>` : nothing}
-      <main>${this.mirror()}<div class="rack">${this.rack()}</div></main>
+      <main>${this.mirror()}<div class="rack">${this.rack()}</div></main>`}
       <footer>
         <span>${saveLabels[d.saveState]}</span>
-        <button @click=${() => { this.cancel(); this.resetting = true }}>Reset</button>
+        <button @click=${() => { this.cancel(); this.senseOpen = false; this.resetting = true }}>Reset</button>
       </footer>
     </article>`
   }

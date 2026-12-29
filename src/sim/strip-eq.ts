@@ -6,16 +6,16 @@ export const channelBands = [
   { name: 'Air', type: 'highshelf', hz: 6200 },
 ] as const
 export const toneFields = {
-  Bass: ['Bass gain', -18, 18, 0.1, 'dB', 'Boost or cut the bass on this strip before its level and sends.'],
+  Bass: ['Bass gain', -24, 24, 0.01, 'dB', 'Boost or cut the bass on this strip before its level and sends.'],
   BassHz: ['Bass frequency', 20, 20000, 1, 'Hz', 'Bass gain affects frequencies below this point.'],
-  Mid: ['Mid gain', -18, 18, 0.1, 'dB', 'Boost or cut the range around Mid frequency.'],
+  Mid: ['Mid gain', -24, 24, 0.01, 'dB', 'Boost or cut the range around Mid frequency.'],
   MidHz: ['Mid frequency', 20, 20000, 1, 'Hz', 'Choose the center of the range affected by Mid gain.'],
-  MidQ: ['Mid Q', 0.2, 12, 0.01, '', 'Raise Q to focus on a narrow range. Lower it for a broader change.'],
+  MidQ: ['Mid Q', 0.05, 20, 0.01, '', 'Raise Q to focus on a narrow range. Lower it for a broader change.'],
   Air: [
     'Air gain',
-    -18,
-    18,
-    0.1,
+    -24,
+    24,
+    0.01,
     'dB',
     'Boost or cut the highest frequencies to brighten or soften this channel.',
   ],

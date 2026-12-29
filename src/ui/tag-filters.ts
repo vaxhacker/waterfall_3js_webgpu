@@ -1,4 +1,4 @@
-import { focusedKey } from '@waterfallsim/sdk/input'
+import { focusedKey } from '@waterfallsim/sdk/input/focus'
 import { tabIndexFor } from '@waterfallsim/studio/ui/tab-keys'
 import { html, LitElement, nothing } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'

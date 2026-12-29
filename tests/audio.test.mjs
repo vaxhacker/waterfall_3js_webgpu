@@ -3,6 +3,7 @@ import { levelKeys, sourceLevels } from './source-levels.mjs'
 import './grains.test.mjs'
 import './audio-lifecycle.test.mjs'
 import './tape.test.mjs'
+import './tape-service.test.mjs'
 import './return-chains.test.mjs'
 import './water-response.test.mjs'
 import './converter.test.mjs'
@@ -69,7 +70,7 @@ const model = await import('data:text/javascript;base64,' + Buffer.from(source).
 // Apart from the sound, whose bundle is loaded many times into one page: the
 // settings bring Three.js along, and it warns when it is there twice.
 const settings = await build({ entryPoints: ['src/sim/settings.ts'], bundle: true, target: 'es2022', write: false, format: 'esm' })
-const { defaults: sceneDefaults } = await import('data:text/javascript;base64,' + Buffer.from(settings.outputFiles[0].text).toString('base64'))
+const { defaults: sceneDefaults, controls: sceneControls } = await import('data:text/javascript;base64,' + Buffer.from(settings.outputFiles[0].text).toString('base64'))
 playbackTests(model)
 wildlifeTests(model)
 equalizerTests(model)
@@ -396,7 +397,7 @@ test('EQ buses tune independently with a flat bypass and correctly centred param
   const frequencies = [30, 80, 300, 1000, 3600, 11000, 19000]
   for (const bus of ['chain', 'audio']) {
     const recipes = eqRecipes(bus)
-    assert.equal(Object.keys(recipes.Flat).length, 9 + 2 * model.bands.length * model.bandFields.length)
+    assert.equal(Object.keys(recipes.Flat).length, (bus === 'audio' ? 11 : 9) + 2 * model.bands.length * model.bandFields.length)
     for (const patch of Object.values(recipes)) {
       assert.ok(Object.keys(patch).every((k) => k.startsWith(bus + 'Eq')))
       assert.ok(eqCurve(bus, patch, frequencies).every(Number.isFinite))
@@ -710,7 +711,7 @@ test('bundled field recording and measured spaces have stereo WAVE headers', asy
 
 // Drive the shipped Lit window and controls in isolation. Keep browser access
 // to the real audio graph independent of GPU availability and scene timing.
-async function testMixer(page, context) {
+async function testMixer(page, context, preflight = false) {
   const { outputFiles } = await build({
     stdin: {
       resolveDir: process.cwd(),
@@ -844,6 +845,39 @@ async function testMixer(page, context) {
     const field = target.getByRole('textbox',{name:'Exact value · ' + label, exact:true})
     await field.fill(String(value))
     await field.press(key)
+  }
+  const mapSideGain = async () => {
+    await visit('Chant', 'EQ')
+    await select('EQ band', '2')
+    await exact('Gain', 5)
+    await select('EQ mode', '1')
+    await select('Edit curve', '1')
+    await exact('Gain', -3)
+    const key = 'audioFxChantEqSideCGain'
+    const previous = await writes()
+    const route = button('LFO A · Gain')
+    await route.press('ArrowDown')
+    assert.equal(await writes(), previous)
+    await slider('LFO A amount · Gain').press('Home')
+    await mixer.getByRole('checkbox', { name: /Map range/ }).check()
+    // Relative modulation keeps its old travel. A new mapping spans the full dial.
+    const { min, max } = (await read('routeRanges'))[key][1]
+    assert.deepEqual([min, max], sceneControls[key].slice(1, 3), key)
+    await page.keyboard.press('Escape')
+    assert.equal((await read('routeAmounts'))[key][1], -1)
+    assert.ok(await route.evaluate(el => el.matches(':focus')))
+    return { key, route }
+  }
+  if (preflight) {
+    await viewport(1440, 900)
+    await open()
+    for (const track of ['Falls', 'Chant']) {
+      for (const device of ['Source', 'Tape', 'EQ', 'Glue']) await visit(track, device)
+    }
+    await visit('Master', 'Limiter')
+    await mapSideGain()
+    assert.equal(await power('Master audio').getAttribute('aria-checked'), 'false')
+    return
   }
   const apply = async (subject, name) => {
     const before = await writes()
@@ -1358,23 +1392,7 @@ async function testMixer(page, context) {
   })
 
   await journey('Routing preserves signed modulation and distinct Mid and Side addresses across reload', async () => {
-    await visit('Chant', 'EQ')
-    await select('EQ band', '2')
-    await exact('Gain', 5)
-    await select('EQ mode', '1')
-    await select('Edit curve', '1')
-    await exact('Gain', -3)
-    const key = 'audioFxChantEqSideCGain'
-    const previous = await writes()
-    const route = button('LFO A · Gain')
-    await route.press('ArrowDown')
-    assert.equal(await writes(), previous)
-    await slider('LFO A amount · Gain').press('Home')
-    await mixer.getByRole('checkbox', { name: /Map range/ }).check()
-    assert.equal((await read('routeRanges'))[key][1].max, 18)
-    await page.keyboard.press('Escape')
-    assert.equal((await read('routeAmounts'))[key][1], -1)
-    assert.ok(await route.evaluate(el => el.matches(':focus')))
+    const { key, route } = await mapSideGain()
     for (const source of ['B', 'C', 'D']) await click('LFO ' + source + ' · Gain')
     const beforeSC = await writes()
     await checkSidechain(button('Sidechain · Gain'), key, 'ArrowDown')
@@ -1600,6 +1618,24 @@ async function testMixer(page, context) {
 }
 
 // Opt in alongside the browser tests. Unit tests stay usable without Chrome.
+if (process.env.CASCADE_MIXER_PREFLIGHT === '1' && !process.env.CASCADE_AUDIO_BROWSER) {
+  test('the mixer preflight checks insert ownership and mapped EQ limits without playback', async context => {
+    const { launchChrome } = await import('./launch-chrome.mjs')
+    const browser = await launchChrome({ channel: 'chrome', headless: true, args: ['--mute-audio'] })
+    try {
+      const page = await browser.newPage({ hasTouch: true })
+      const errors = []
+      page.on('pageerror', error => errors.push(error.message))
+      await page.route('https://cascade.test/', route =>
+        route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>Mixer</title>' }))
+      await testMixer(page, context, true)
+      assert.deepEqual(errors, [])
+    } finally {
+      await browser.close()
+    }
+  })
+}
+
 if (process.env.CASCADE_AUDIO_BROWSER) {
   const { testPlaybackLife } = await import('./audio-lifecycle.mjs')
   testPlaybackLife(files)
@@ -1693,6 +1729,7 @@ if (process.env.CASCADE_AUDIO_BROWSER) {
           await (await import('./moving-delays.mjs')).checkMovingDelays(page)
           await (await import('./rack-levels.mjs')).checkRackLevels(page, source)
           await checkEqualizer(page, source)
+          await (await import('./mastering-render.mjs')).checkMastering(page, source)
           await (await import('./delay-bypass-render.mjs')).checkDelayBypass(page)
           await checkChannelTone(page, source, mixerBuses)
           await (await import('./analog-render.mjs')).checkAnalogRender(page, source)

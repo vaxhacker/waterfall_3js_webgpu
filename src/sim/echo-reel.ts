@@ -1,6 +1,4 @@
-import type { triode } from '@waterfallsim/studio/audio/triode'
-import type { oxide } from '@waterfallsim/studio/audio/oxide'
-import type { tapeKernel, TapeFrame } from '@waterfallsim/studio/scene/tape-kernel'
+import type { createTapeDeck, TapeFrame } from '@waterfallsim/studio/audio/tape-deck'
 import type { SpaceFrame } from '@waterfallsim/studio/scene/space-design'
 
 /**
@@ -9,12 +7,11 @@ import type { SpaceFrame } from '@waterfallsim/studio/scene/space-design'
  * Write at most 128 frames at a time. Even at 8 kHz and full wow the first
  * head is over 170 frames behind, so its reads always precede these writes.
  */
-export function echoRecorder(rate: number, make: typeof tapeKernel, tube: typeof triode, coating: typeof oxide) {
-  const deck = make(rate, false, 61, tube, coating, true)
-  const settings: TapeFrame = {
-    Speed: 15, TubePre: 0, TubePost: 0, RecordValve: 0, PlayValve: 0, ValveBias: 100, ValveSag: 60,
-    Bias: 0, Bump: 0, Stock: 0, Saturation: 0, Wow: 0, Flutter: 0, Warble: 0, Wear: 0, Hiss: 0, Trim: 0, Mix: 100,
-  }
+export function echoRecorder(rate: number, make: typeof createTapeDeck, defaults: Readonly<TapeFrame>) {
+  const deck = make(rate, { mode: 'loop', seed: 61 })
+  // SPACEDUB owns motion, repeats and aging. Start from the stationary
+  // deck and only change the heads and circuits this recorder exposes.
+  const settings = { ...defaults }
   const left = new Float32Array(128), right = new Float32Array(128)
   const l = new Float32Array(128), r = new Float32Array(128), gains = new Float64Array(128)
   // Two half-band filters add seven frames. The fixed head contributes one.

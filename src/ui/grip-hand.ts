@@ -1,5 +1,6 @@
 import { accentTitle } from '@waterfallsim/studio/ui/accent-title'
 import { appTitles } from '@waterfallsim/studio/app/app-titles'
+import { keysOf, shake } from '@waterfallsim/studio/scene/picture-devices'
 import { appBanks } from '@waterfallsim/studio/ui/app-banks'
 import { html } from 'lit'
 import type { CameraRig } from '@waterfallsim/studio/scene/camera'
@@ -21,6 +22,7 @@ const tabs = [
   { id: 'Travel', help: 'Set travel geometry and adjust how the camera clears the banks.' },
   { id: 'Framing', help: 'Set the starting position, target, roll and letterbox bars.' },
   { id: 'Sway', help: 'Shape the entrance and continuous motion.' },
+  { id: 'Shake', help: 'Set handheld movement, motor vibration and impact.' },
   { id: 'Dive', help: 'Control camera height, crossings, bubbles, lens drips and underwater acoustics.' },
 ] as const
 type Page = typeof tabs[number]['id']
@@ -42,7 +44,8 @@ export class GripHand extends SettingsPanel {
 
   async reveal(key: Field) {
     if (!gripKeys.some(k => k === key)) return false
-    if (diveKeys.some(k => k === key)) this.page = 'Dive'
+    if (keysOf(shake).some(k => k === key)) this.page = 'Shake'
+    else if (diveKeys.some(k => k === key)) this.page = 'Dive'
     else if (this.page === 'Dive' || !this.page && this.settings.diveEnabled || !['path', 'drift', 'smoothing'].includes(key))
       this.page = frame.some(k => k === key) ? 'Framing' : sway.some(k => k === key) ? 'Sway' : 'Travel'
     await this.updateComplete
@@ -101,6 +104,14 @@ export class GripHand extends SettingsPanel {
     </section>`
   }
   private panel(page: Page, s: Settings) {
+    if (page === 'Shake') return html`<section>
+      <div><h2>Mount</h2>${this.sliders('rigShake', 'rigBuzz', 'rigHz')}</div>
+      <div><h2>Jolt</h2>${this.slider('rigKick')}
+        <button type="button" class="take" ?disabled=${this.rig?.reducedMotion || !s.rigKick || this.rig?.auto}
+          @click=${() => emit(this, 'replay', null)}>Replay impact &amp; entrance</button>
+        ${this.rig?.reducedMotion ? html`<p>Reduced motion holds the camera steady.</p>` : ''}</div>
+      <div><h2>Axes</h2>${this.sliders('rigYaw', 'rigPitch', 'rigRoll')}</div>
+    </section>`
     if (page === 'Dive') return this.diveControls(s)
     if (page === 'Framing') return html`<section class="frame" @tune=${this.editFrame}>
       <div><h2>${s.frameRadius ? 'Starting view' : 'Auto framing'}</h2>

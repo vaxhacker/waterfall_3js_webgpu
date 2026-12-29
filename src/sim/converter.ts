@@ -1,4 +1,4 @@
-import { audioModule, sceneFailure } from '@waterfallsim/studio/scene/audio-module'
+import { audioModule, sceneFailure } from '@waterfallsim/sdk/audio/module'
 import { converterKeys, type ConverterDesign } from '@waterfallsim/studio/scene/converter-design'
 import { converterLatency, converterTables, type ConverterMeter } from '@waterfallsim/studio/scene/converter-kernel'
 import { converterName, converterSource } from '@waterfallsim/studio/scene/converter-processor'

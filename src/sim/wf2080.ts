@@ -1,5 +1,5 @@
 import { moodOf, writtenRoot } from '@waterfallsim/studio/scene/mood-design'
-import { audioModule } from '@waterfallsim/studio/scene/audio-module'
+import { audioModule } from '@waterfallsim/sdk/audio/module'
 import type { PulseClock } from '@waterfallsim/studio/scene/pulse-clock'
 import type { InstrumentVoice, VoiceNodes, VoiceReading } from '@waterfallsim/studio/scene/voice'
 import { barsOf, soundOf, wf2080, wfSounds, type Wf2080Key, type Wf2080Settings, type WfSound } from '@waterfallsim/studio/scene/wf2080-design'

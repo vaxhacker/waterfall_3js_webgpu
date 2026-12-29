@@ -1,11 +1,11 @@
 import { sameControls } from '@waterfallsim/studio/scene/control-owner'
 import { atDrive, OutputLevels } from '@waterfallsim/studio/scene/output-levels'
 import { blendDive, createDiveFilter, type DiveAudio } from '@waterfallsim/studio/scene/dive-audio'
-import { nextScene } from '@waterfallsim/studio/scene/audio-module'
+import { nextScene } from '@waterfallsim/sdk/audio/module'
 import { afterFade, glideLead, peakReader } from '@waterfallsim/sdk/audio/nodes'
-import { atAudioTime, immediate, mixTiming, type MixTiming } from '@waterfallsim/studio/scene/audio-timing'
+import { atAudioTime, eqSeconds, immediate, mixTiming, rackSeconds, type MixTiming } from '@waterfallsim/studio/scene/audio-timing'
 import type { MonitoredVoice, VoiceId } from '@waterfallsim/studio/scene/voice'
-import type { EQScope, EQSolo } from '@waterfallsim/sdk/audio/eq'
+import type { EQScope, EQSolo } from '@waterfallsim/sdk/audio/eq/bands'
 import { channelIds, deviceKeys, insertKeys, insertReverbDefaults, isInsert, type ChannelId, type TrackId } from '@waterfallsim/studio/scene/insert-design'
 import { createInsert, followEQ, sameOrder } from '@waterfallsim/studio/scene/insert'
 import { blkhole } from '@waterfallsim/studio/scene/blkhole-design'
@@ -36,7 +36,7 @@ import type { SoundScene } from '@waterfallsim/studio/scene/soundscape'
 import { createStudio, soundLibrary } from '@waterfallsim/studio/scene/sound-studio'
 import { deckLoudness } from '@waterfallsim/studio/scene/deck-level'
 import { eqProbe } from '@waterfallsim/studio/scene/insert-path'
-import { sameBoards, sameVintageFX } from '@waterfallsim/studio/scene/vintage-effects'
+import { sameBoards, sameDeckFX } from '@waterfallsim/studio/scene/vintage-effects'
 
 // The renderer owns the two simulations. Read their clocks, listener
 // positions and terrain here without importing a renderer into audio.
@@ -92,7 +92,7 @@ function samePatch(a: Settings, b: Settings) {
       !bankMoves(b, audioDial) &&
       (a.effectChains === b.effectChains ||
         channelIds.every(id => sameOrder(effectOrder(a, id), effectOrder(b, id)))) &&
-      sameVintageFX(a.vintageFX, b.vintageFX) &&
+      sameDeckFX(a.vintageFX, b.vintageFX) &&
       sameBoards(a.vintageEQ, b.vintageEQ) &&
       a.scriptureWords === b.scriptureWords &&
       deckInserts.every(k=>a[k]===b[k]&&!a.routes[k]&&!b.routes[k]) &&
@@ -143,7 +143,10 @@ function crossesFader(order: readonly RackEffect[], s: SoundScene, worklets: boo
 }
 // PAN•FORD joins behind its deck's Tape and EQ. When either is shaping the
 // sound, move them to the shared bus so they shape PAN•FORD as well.
-const masterEQ = eqProbe(deviceKeys('Master'))
+const masterKeys = deviceKeys('Master')
+const masterEQ = eqProbe(masterKeys)
+const delayedMaster = (s: SoundScene | undefined, rate: number) =>
+  !!s?.audioEqEngine && eqSeconds(s, masterKeys, rate) > 0
 const shapesDeck = (s: SoundScene) => masterEQ(s) ||
   (s.vintageFX?.Master?.EQ?.on && (s.audioEqBypass??0)<.5 && (s.audioEqMix??100)>0) || (s.audioTapeBypass < 0.5 && s.audioTapeMix > 0)
 function masterRoute(order: readonly RackEffect[], crossed = false) {
@@ -249,6 +252,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
   private quiet = true
   private updated = 0
   private route = masterRoute(masterEffects)
+  private sharedEQ = false
   private idle: (() => void) | undefined
   private eqSolo: EQSolo | undefined
   private readonly view: ReturnType<typeof followEQ>
@@ -268,7 +272,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     // Both sides of a transition hear the same momentary solo request.
     // The editor follows the leading cue, just like the channel meters.
     this.view = followEQ(
-      ctx.sampleRate,
+      ctx,
       () => this.quiet ? undefined : this.fade.master.hasEQ ? this.fade.master.scope : this.lead?.eqScope,
       (solo) => {
         this.eqSolo = solo
@@ -297,13 +301,15 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
   get dub() { return this.quiet ? undefined : this.fade.master.dub }
   get vent() { return this.quiet ? undefined : this.fade.master.vent }
   studioEffect(name: 'RIPTIDE' | 'MISTBANK' | 'UNDERTOW') { return this.quiet ? undefined : this.fade.master.studioEffect(name) }
+  get rotor() { return this.quiet ? undefined : this.fade.master.rotor }
   get flight() { return this.quiet ? undefined : this.fade.master.flight }
   get warmth() { return this.quiet ? undefined : this.fade.master.warmth }
   get gate() { return this.quiet ? undefined : this.fade.master.gate }
   insert(id:ChannelId){return this.quiet ? undefined : this.lead?.insert(id)}
   get timing(){
     const timing = this.lead?.timing ?? immediate
-    return { ...timing, master: this.fade.master.seconds + this.fade.limiter.seconds }
+    const deck = this.route.deck.includes('EQ') ? this.lead?.masterSeconds ?? 0 : 0
+    return { ...timing, master: deck + this.fade.master.seconds + this.fade.limiter.seconds }
   }
   get keyTap() {
     return this.fade.monitor
@@ -621,6 +627,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
       this.idle()
       this.idle = undefined
     }
+    const starting = this.quiet || this.ctx.currentTime === 0
     this.quiet = false
     this.updated = this.ctx.currentTime
     if (mix) this.scrub(mix)
@@ -638,19 +645,6 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     // Tape and EQ go back when the bass and its last echo are over. A scene
     // that a cut replaces no longer counts.
     const going = p?.kind === 'cut' ? undefined : p
-    const bass = [design, going?.from, going?.to].some(s => s && s.audioPanFord > 0) ||
-      (p?.kind !== 'cut' && !!this.voices[this.active]?.bass)
-    const crossed = crossesFader(order, design, !!this.ctx.audioWorklet) || (bass && shapesDeck(design))
-    let toShared = false
-    if (crossed !== this.route.crossed || !sameOrder(order, this.route.order)) {
-      const previous = this.route
-      this.route = masterRoute(order, crossed)
-      // Finish fading a device out before bringing it in on the other
-      // side of the crossfader. Two cascaded boosts can otherwise spike.
-      const toDeck = this.route.deck.some(name => previous.shared.includes(name))
-      toShared = previous.deck.some(name => this.route.shared.includes(name))
-      for (const voice of this.voices) voice?.setMasterOrder(this.route.deck, toDeck)
-    }
     const strained = !!this.strained?.(p?.kind === 'tour' && p.opened)
     if (p?.kind === 'tour' && strained) p.brief = true
     // Only commit a new level once a port can take it. Between skips
@@ -663,6 +657,40 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     const first = live ? this.sample?.(going.from, going.entered, true) : undefined
     const second = going && (!going.brief || going.late)
       ? this.sample?.(going.to, !going.entered, going.kind === 'ab') : undefined
+    // Automation can change Engine, Mix or Bypass independently of
+    // either saved scene. Compare exactly the frames render() will use.
+    const from = first?.settings ?? p?.from
+    const to = second?.settings ?? (p?.kind === 'cut' ? design : p?.to)
+    const bass = [design, going && from, going && to].some(s => s && s.audioPanFord > 0) ||
+      (p?.kind !== 'cut' && !!this.voices[this.active]?.bass)
+    // New delayed Masters start on the sum. A live deck can keep its
+    // own filters when a second deck will use exactly the same delay.
+    const rate = this.ctx.sampleRate
+    const delayed = order.includes('EQ') &&
+      (delayedMaster(design, rate) || delayedMaster(from, rate) || delayedMaster(to, rate))
+    // Retain the owner through engine edits and unrelated reorders.
+    // Moving a live EQ to a cold rack drops its trim while that rack
+    // primes. Only differing deck clocks require a move for a blend.
+    const splitClocks = from && to && eqSeconds(from, masterKeys, rate) !== eqSeconds(to, masterKeys, rate)
+    if (starting || !this.route.order.includes('EQ') || !order.includes('EQ')) this.sharedEQ = delayed
+    else if (delayed && (this.route.crossed || splitClocks)) this.sharedEQ = true
+    else if (p && !delayed) this.sharedEQ = false
+    const crossed = this.sharedEQ || crossesFader(order, design, !!this.ctx.audioWorklet) || (bass && shapesDeck(design))
+    let toShared = false
+    if (crossed !== this.route.crossed || !sameOrder(order, this.route.order)) {
+      const previous = this.route
+      this.route = masterRoute(order, crossed)
+      // Finish fading a device out before bringing it in on the other
+      // side of the crossfader. Two cascaded boosts can otherwise spike.
+      const toDeck = this.route.deck.some(name => previous.shared.includes(name))
+      toShared = previous.deck.some(name => this.route.shared.includes(name))
+      // If an attenuating EQ really must cross (different deck clocks
+      // or a shared effect moved ahead of it), avoid a burst at unity
+      // while the serial chain fills. Keep boosts staggered as before.
+      const hold = toShared && previous.deck.includes('EQ') && design.audioEqTrim < 0
+        ? rackSeconds(design, masterKeys, this.route.shared, rate, !!this.ctx.audioWorklet) : 0
+      for (const voice of this.voices) voice?.setMasterOrder(this.route.deck, toDeck, hold)
+    }
     const single = going?.brief && (first ?? second)
     const ear = going && first && second ? blendDive(first.listener, second.listener, going.progress)
       : single ? single.listener : listener
@@ -701,7 +729,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
       // A cut keeps the old cue audible for the remainder of its fade.
       // Release the common delay floor only once its port is silent.
       const retiring = this.releaseAt > 0 ? this.voices[this.other] : undefined
-      const timing = retiring && mixTiming(design, retiring.timing, this.ctx.sampleRate)
+      const timing = retiring && mixTiming(design, retiring.timing, this.ctx.sampleRate, !!this.ctx.audioWorklet)
       if (timing) retiring?.align(timing)
       active.update(flow, distance, design, time, area, impact, timing)
       this.begins(mix)
@@ -718,8 +746,8 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     // Converter on B's return costs 436. Both decks need 480 + 436 = 916 frames
     // before Master even though neither needs that much alone. A retiring deck can
     // still have samples in flight.
-    const floor = live ? mixTiming(first?.settings ?? p.from, undefined, this.ctx.sampleRate) : active.timing
-    const timing = mixTiming(second?.settings ?? (p.kind === 'cut' ? design : p.to), floor, this.ctx.sampleRate)
+    const floor = live ? mixTiming(first?.settings ?? p.from, undefined, this.ctx.sampleRate, !!this.ctx.audioWorklet) : active.timing
+    const timing = mixTiming(second?.settings ?? (p.kind === 'cut' ? design : p.to), floor, this.ctx.sampleRate, !!this.ctx.audioWorklet)
     if (!live) active.align(timing)
     // A cut or a fade through black can discard the previous stage early.
     // Keep its last listener position and let the old notes ring out.
@@ -783,7 +811,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
   private handOver(p: Passage, stage: ReturnType<Listen>, distance: number, time: number) {
     const active = this.open(this.active), base = p.late ? p.to : p.from
     const retiring = this.releaseAt > 0 ? this.voices[this.other] : undefined
-    const timing = retiring && mixTiming(stage?.settings ?? base, retiring.timing, this.ctx.sampleRate)
+    const timing = retiring && mixTiming(stage?.settings ?? base, retiring.timing, this.ctx.sampleRate, !!this.ctx.audioWorklet)
     if (timing) retiring.align(timing)
     this.render(active, base, stage, distance, time, timing)
     this.begins()

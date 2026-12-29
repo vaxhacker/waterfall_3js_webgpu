@@ -21,7 +21,12 @@ the individual part share one implementation. For example, importing
 | `input` | `input/gamepads`, `input/focus`, `input/names` |
 | `history` | `history/tree` |
 | `parameters` | `parameters/dials` |
-| `audio/eq` | `audio/eq/bands`, `audio/eq/graph`, `audio/eq/presets`, `audio/eq/plot` |
+| `audio/eq` | `audio/eq/bands`, `audio/eq/graph`, `audio/eq/presets`, `audio/eq/plot`, `audio/eq/mastering-path` |
+
+The EQ also uses the public `audio/mastering`, `audio/mastering-worklet`,
+`audio/module` and `audio/fourier` modules. A saved setup contains all 91
+fields. Earlier 89-field setups open with the Classic engine and oversampling
+off. A file missing just one of those two fields is invalid.
 | `dom`, `audio/nodes` | These are already single modules |
 
 ## Controls
@@ -123,6 +128,13 @@ to sample without dispatch. Use `rearm()` when changing targets. On blur,
 stop polling and clear held actions using the IDs returned by `reset()`.
 `dispose()` permanently ends sampling. The host chooses when to poll and
 how to handle unavailable hardware.
+
+For an unmapped DualSense, pass `dualSenseAxisAvailable` to `sample`.
+Return true for each unused raw source. The sampler waits for centered
+sticks and checks both directions before adding the standard channel.
+Use `blockDualSenseTriggersFrom: 6` for both triggers or `7` for just the
+right trigger while a separate HID stream owns them. The physical readings
+remain available. Release the trigger to rearm its normal route.
 
 For keyboard input, `focusedKey` respects a child that has already handled a
 press and still delivers key releases. `keySource` and `sourceLabel` map

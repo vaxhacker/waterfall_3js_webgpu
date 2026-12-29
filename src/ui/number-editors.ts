@@ -7,7 +7,7 @@ import { signs } from '@waterfallsim/studio/scene/beat-devil-design'
 import { drumScores } from '@waterfallsim/studio/scene/break-score'
 import { brinScales } from '@waterfallsim/studio/scene/brin-design'
 import { chantStyles } from '@waterfallsim/studio/scene/chant-score'
-import { bands, eqKey, eqModes, filterChoices } from '@waterfallsim/sdk/audio/eq'
+import { bands, eqKey, eqModes, filterChoices } from '@waterfallsim/sdk/audio/eq/bands'
 import { fieldRecordings } from '@waterfallsim/studio/scene/field-design'
 import { capsules, micKey, rooms as micSpaces, stands, tracks } from '@waterfallsim/studio/scene/field-mic-design'
 import { sweepWaves, ventRoutes, ventShapes } from '@waterfallsim/studio/scene/fumarole-design'
@@ -41,7 +41,13 @@ export const placementOptions = {
   hallCut: ['Share banks', 'Fit to banks', 'Replace land'],
   resortReplace: ['Fit to banks', 'Replace land'],
 } as const
+export const eqEngines = ['Classic', 'Minimum phase', 'Linear · STD', 'Linear · High', 'Linear · Max'] as const
+export const eqOversampling = ['Off', '2×'] as const
+// Show the automation code beside its label in Explorer.
+const numbered = (values: readonly string[]) => values.map((name, i) => i + ' · ' + name)
 const names: Partial<Record<Port, readonly string[]>> = {
+  audioEqEngine: numbered(eqEngines),
+  audioEqOversample: numbered(eqOversampling),
   ...placementOptions,
   rackVoice: rackVoices.map(([name]) => name),
   rackWire: rackWires.map(([name]) => name),

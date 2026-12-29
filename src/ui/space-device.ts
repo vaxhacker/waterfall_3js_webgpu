@@ -1,10 +1,10 @@
 import { html, nothing } from 'lit'
 import { insertOwners } from '@waterfallsim/studio/scene/insert-design'
-import { combVoices, dubModels, echoClocks, echoHeads, echoTime,
+import { combVoices, dubModels, echoHeads, echoTime,
   spaceAdvice, spaceControls, spaceLabels, spaceMix, spacePower, spacePresets, type SpaceEffect, type SpaceKey } from '@waterfallsim/studio/scene/space-design'
 import type { Field } from '@waterfallsim/studio/ui/fields'
 import { MeteredInsert } from '@waterfallsim/studio/ui/insert-status'
-import { noteHz } from '@waterfallsim/studio/ui/space-display'
+import { headPositions, noteHz } from '@waterfallsim/studio/ui/space-display'
 import { chordMenu, deckMenu, dubMenu, headMenu } from '@waterfallsim/studio/ui/space-menu'
 import '@waterfallsim/studio/ui/space-pad'
 import { reelBank } from '@waterfallsim/studio/ui/reel-bank'
@@ -43,7 +43,9 @@ class SpaceDevice extends MeteredInsert<SpaceKey> {
     if (model !== 2) return dubModels[model]
     const ms = echoTime(s[k.audioEchoTime], s[k.audioEchoClock], s.audioTempo)
     const mode = Math.round(s[k.audioEchoMode])
-    return mode === 11 ? 'Spring only' : echoHeads(mode).map(n => Math.round(ms * n)).join(' / ') + ' ms' + (mode >= 4 ? ' + spring' : '')
+    const times = headPositions(s, k)
+    const arrival = (n: number) => times ? times[n - 1]! * 1000 : ms * n
+    return mode === 11 ? 'Spring only' : echoHeads(mode).map(n => Math.round(arrival(n))).join(' · ') + ' ms' + (mode >= 4 ? ' + spring' : '')
   }
   private recorder() {
     const s = this.settings, k = this.keys
@@ -58,6 +60,10 @@ class SpaceDevice extends MeteredInsert<SpaceKey> {
         Math.round(s[k.audioDubModel]) === 2 && Math.round(s[k.audioEchoMode]) !== 11 ? this.valveReader : undefined)}
       <div class="bank" data-layout="reel">
         ${this.knobs('audioEchoTubePre', 'audioEchoSaturation', 'audioEchoBias', 'audioEchoBump', 'audioEchoTubePost', 'audioEchoSpeed')}
+      </div>
+      <div class="bank" data-layout="reel">
+        ${this.indexed(k.audioEchoDistance, 'Head spacing')}
+        ${this.knobs('audioEchoInch1', 'audioEchoInch2', 'audioEchoInch3', 'audioEchoTime2', 'audioEchoTime3')}
       </div>
       <div class="coil">
         ${this.indexed(k.audioEchoCoils, 'Spring type')}
@@ -86,8 +92,7 @@ class SpaceDevice extends MeteredInsert<SpaceKey> {
         ${tape || both ? html`
           ${this.model('audioEchoModel', deckMenu)}
           ${this.model('audioEchoMode', headMenu)}
-          ${this.beatDial(k.audioEchoClock, spaceControls.audioEchoClock[0], echoClocks,
-            echoTime(s[k.audioEchoTime], s[k.audioEchoClock], s.audioTempo))}` : nothing}
+          ${this.beatStrip(k.audioEchoClock, spaceControls.audioEchoClock[0])}` : nothing}
       </div>
       <space-pad .scene=${this.editVisit} .track=${this.track} .effect=${id} .settings=${this.base ?? s} .live=${s}
         .sample=${this.sample} .active=${this.active}></space-pad>
