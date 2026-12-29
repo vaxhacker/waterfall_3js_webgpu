@@ -56,7 +56,7 @@ export class RenderQueue {
   /** The cache owns the promise. Taking the queued start preserves every waiter. */
   promote(key: string) {
     const at = this.pending.findIndex(task => task.key === key)
-    if (at >= 0) this.pending.splice(at, 1)[0]!.start()
+    if (at >= 0) this.pending.splice(at, 1)[0]?.start()
   }
 
   private async advance() {

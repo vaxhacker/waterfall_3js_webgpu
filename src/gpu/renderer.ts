@@ -310,7 +310,8 @@ export class Renderer {
     plan?: ReturnType<typeof startPlan>,
     initial?: Settings,
   ) {
-    const { library, shared } = plan ?? startPlan(device, format, undefined, plainOpening(initial))
+    const { library, shared } =
+      plan ?? startPlan(device, format, undefined, plainOpening(initial), initial && openingSheet(initial))
     return async (maps: GPUTexture, settings: Settings) => {
       const renderer = new Renderer(device, format, maps, settings, new RenderAssets(device, library))
       try {

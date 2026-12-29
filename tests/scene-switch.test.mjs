@@ -188,7 +188,9 @@ test('cutting to a smaller landscape reuses storage and switching foliage preser
 function gated(device) {
   const compile = device.createRenderPipeline
   const drawn = [], jobs = []
-  const name = (d) => `${d.fragment?.entryPoint ?? d.vertex.entryPoint} ${d.label ?? ''}`.trim()
+  // The curtain, its glints and variants for rocks share the fallsFS label.
+  const name = d => [d.fragment?.entryPoint ?? d.vertex.entryPoint, d.label, d.vertex.module.label,
+    d.depthStencil?.depthWriteEnabled, JSON.stringify(d.fragment?.constants)].join(' ')
   device.createRenderPipeline = (d) => {
     drawn.push(name(d))
     return compile(d)
@@ -249,12 +251,18 @@ test('an effect that fails to compile ends the wait and is built as it is drawn'
   const rock = m.preset(4)
   try {
     const effects = renderer.prefetch(rock)
-    jobs[0].fail()
-    for (const job of jobs.slice(1)) job.finish()
+    // Reject a pass this frame necessarily uses. An early sheet can be a
+    // fallback for rock contact that the finished landscape rules out.
+    const weather = jobs.find(job => job.name.startsWith('weatherFS '))
+    assert.ok(weather)
+    for (const job of jobs) {
+      if (job === weather) job.fail()
+      else job.finish()
+    }
     assert.equal(await settled(effects), true)
     rig.frame(rock)
     renderer.render(output, rig, sim, rock, 0)
-    assert.deepEqual(drawn, [jobs[0].name])
+    assert.deepEqual(drawn, [weather.name])
     // After a device loss every compile fails.
     const lost = renderer.prefetch(m.preset(2))
     for (const job of jobs) job.fail()

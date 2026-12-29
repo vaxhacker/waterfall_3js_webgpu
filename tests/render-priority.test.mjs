@@ -14,7 +14,7 @@ const { outputFiles } = await build({
   bundle: true, format: 'esm', write: false,
 })
 const { CoveragePipelines, pipelineCache, orderedPasses, RenderQueue } = await import(
-  'data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64')
+  `data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`
 )
 const turn = () => new Promise(resolve => setImmediate(resolve))
 
