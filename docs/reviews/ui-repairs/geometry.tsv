@@ -1,0 +1,268 @@
+id	width	version	control	x	y	width_px	height_px	center_y	visible_pct
+toolbar	1420	before	Previous preset	229.8	36.8	34	34	53.8	100
+toolbar	1420	before	Hidden Sanctuary	264.8	36.8	324.4	34	53.8	100
+toolbar	1420	before	Next preset	590.3	36.8	34	34	53.8	100
+toolbar	1420	after	Previous preset	229.8	36.8	34	34	53.8	100
+toolbar	1420	after	Hidden Sanctuary	264.8	36.8	324.4	34	53.8	100
+toolbar	1420	after	Next preset	590.3	36.8	34	34	53.8	100
+toolbar	390	before	Hidden Sanctuary	40	20.8	140.3	34	37.8	100
+toolbar	390	after	Hidden Sanctuary	40	20.8	140.3	34	37.8	100
+toolbar	320	before	Hidden Sanctuary	32	18.8	98.3	34	35.8	100
+toolbar	320	after	Hidden Sanctuary	32	18.8	98.3	34	35.8	100
+launcher	1420	before	Find an app	53	8	200	38	27.0	100
+launcher	1420	after	Find an app	53	8	200	38	27.0	100
+launcher	390	before	Find an app	53	17	84.6	38	36.0	100
+launcher	390	after	Find an app	20	17	134.6	38	36.0	100
+launcher	320	before	Find an app	53	14	112.6	38	33.0	100
+launcher	320	after	Find an app	20	17	64.6	38	36.0	100
+photo	1420	before	Water lighting	748	370.1	142	34	387.1	100
+photo	1420	before	Samples per pixel	748	412.1	142	34	429.1	100
+photo	1420	before	Detail	748	496.1	142	34	513.1	100
+photo	1420	after	Live	719	319.8	85	38	338.8	100
+photo	1420	after	Path tracing	804	319.8	85	38	338.8	100
+photo	1420	after	Samples per pixel	718	366.8	172	34	383.8	100
+photo	1420	after	Current	719	451.8	85	38	470.8	100
+photo	1420	after	Ultra	804	451.8	85	38	470.8	100
+photo	390	before	Water lighting	217.3	338.5	136.7	34	355.5	100
+photo	390	before	Samples per pixel	217.3	380.5	136.7	34	397.5	100
+photo	390	before	Detail	217.3	464.5	136.7	34	481.5	100
+photo	390	after	Live	183	284.6	85	44	306.6	100
+photo	390	after	Path tracing	268	284.6	85	44	306.6	100
+photo	390	after	Samples per pixel	182	337.6	172	34	354.6	100
+photo	390	after	Current	183	422.6	85	44	444.6	100
+photo	390	after	Ultra	268	422.6	85	44	444.6	100
+photo	320	before	Water lighting	178.1	266.5	110.9	34	283.5	100
+photo	320	before	Samples per pixel	178.1	308.5	110.9	34	325.5	100
+photo	320	before	Detail	178.1	392.5	110.9	34	409.5	100
+photo	320	after	Live	140.4	206.4	73.8	44	228.4	100
+photo	320	after	Path tracing	214.2	206.4	73.8	44	228.4	100
+photo	320	after	Samples per pixel	143.5	260.6	145.5	34	277.6	100
+photo	320	after	Current	140.4	346.8	73.8	44	368.8	100
+photo	320	after	Ultra	214.2	346.8	73.8	44	368.8	100
+designer	1420	before	Used routes only · Waterfall Designer	802.6	7	100.4	30	22.0	100
+designer	1420	before	Fold Waterfall Designer	911	5	34	34	22.0	100
+designer	1420	before	Close Waterfall Designer	949	5	34	34	22.0	100
+designer	1420	after	Used routes only · Waterfall Designer	802.6	7	100.4	30	22.0	100
+designer	1420	after	Fold Waterfall Designer	911	5	34	34	22.0	100
+designer	1420	after	Close Waterfall Designer	949	5	34	34	22.0	100
+designer	390	before	Used routes only · Waterfall Designer	247	5	40	40	25.0	100
+designer	390	before	Fold Waterfall Designer	295	8	34	34	25.0	100
+designer	390	before	Close Waterfall Designer	333	8	34	34	25.0	100
+designer	390	after	Used routes only · Waterfall Designer	247	5	40	40	25.0	100
+designer	390	after	Fold Waterfall Designer	295	8	34	34	25.0	100
+designer	390	after	Close Waterfall Designer	333	8	34	34	25.0	100
+designer	320	before	Used routes only · Waterfall Designer	177	5	40	40	25.0	100
+designer	320	before	Fold Waterfall Designer	225	8	34	34	25.0	100
+designer	320	before	Close Waterfall Designer	263	8	34	34	25.0	100
+designer	320	after	Used routes only · Waterfall Designer	177	5	40	40	25.0	100
+designer	320	after	Fold Waterfall Designer	225	8	34	34	25.0	100
+designer	320	after	Close Waterfall Designer	263	8	34	34	25.0	100
+headworks	1420	before	Gate preset	264.4	55	260.6	32	71.0	100
+headworks	1420	before	Vertical gate target	137.7	145.9	60.9	93.4	192.6	100
+headworks	1420	before	Gate type	227.5	387.8	112	24	399.8	100
+headworks	1420	before	Gate opening	227.5	440.8	199.2	20	450.8	100
+headworks	1420	after	Gate preset	264.4	55	260.6	32	71.0	100
+headworks	1420	after	Flow divider	13.1	98	118.5	38	117.0	100
+headworks	1420	after	Sluice gate	131.6	98	118.5	38	117.0	100
+headworks	1420	after	Vertical gate target	137.7	192.9	60.9	93.4	239.6	100
+headworks	1420	after	Gate opening	227.5	481.8	199.2	20	491.8	100
+headworks	390	before	Gate preset	85.8	96	277.2	32	112.0	100
+headworks	390	before	Vertical gate target	131.9	185.9	58.2	93.4	232.6	100
+headworks	390	before	Gate type	11	861.9	112	24	873.9	0
+headworks	390	before	Gate opening	11	914.9	352	20	924.9	0
+headworks	390	after	Gate preset	85.8	96	277.2	32	112.0	100
+headworks	390	after	Flow divider	12	138	160	44	160.0	100
+headworks	390	after	Sluice gate	172	138	160	44	160.0	100
+headworks	390	after	Vertical gate target	131.9	257.3	58.2	93.4	304.0	100
+headworks	390	after	Gate opening	11	980.3	352	20	990.3	0
+headworks	320	before	Gate preset	86.8	94	205.2	32	110.0	100
+headworks	320	before	Vertical gate target	107.5	181.5	47	93.4	228.2	100
+headworks	320	before	Gate type	11	899.1	112	24	911.1	0
+headworks	320	before	Gate opening	11	952.1	282	20	962.1	0
+headworks	320	after	Gate preset	86.8	94	205.2	32	110.0	100
+headworks	320	after	Flow divider	12	136	125	44	158.0	100
+headworks	320	after	Sluice gate	137	136	125	44	158.0	100
+headworks	320	after	Vertical gate target	107.5	252.9	47	93.4	299.6	100
+headworks	320	after	Gate opening	11	1017.5	282	20	1027.5	0
+tension	1420	before	Release drop	1	44	448	536.7	312.35	100
+tension	1420	before	Show ripples from above	333.3	65.5	93.3	35	83.0	100
+tension	1420	after	Release drop	1	104	448	476.7	342.35	100
+tension	1420	after	Show ripples from above	333.3	52	93.3	44	74.0	100
+tension	390	before	Release drop	56.8	44	260.4	327.4	207.7	100
+tension	390	before	Show ripples from above	261.1	57.1	93.3	35	74.6	100
+tension	390	after	Release drop	56.8	104	260.4	267.4	237.7	100
+tension	390	after	Show ripples from above	261.1	52	93.3	44	74.0	100
+tension	320	before	Release drop	46.3	44	211.4	288	188.0	100
+tension	320	before	Show ripples from above	194.6	55.5	93.3	35	73.0	100
+tension	320	after	Release drop	46.3	104	211.4	228	218.0	100
+tension	320	after	Show ripples from above	194.6	52	93.3	44	74.0	100
+drop	1420	before	LFO A · Object radius	21	291.6	16.9	21	302.1	100
+drop	1420	before	LFO A · Release height	114.8	302.4	16.9	21	312.9	100
+drop	1420	before	LFO A · Throw speed	208.5	291.6	16.9	21	302.1	100
+drop	1420	after	LFO A · Object radius	21	302.4	16.9	21	312.9	100
+drop	1420	after	LFO A · Release height	114.8	302.4	16.9	21	312.9	100
+drop	1420	after	LFO A · Throw speed	208.5	302.4	16.9	21	312.9	100
+drop	390	before	LFO A · Object radius	21	298.6	20.4	21	309.1	100
+drop	390	before	LFO A · Release height	133	298.6	20.4	21	309.1	100
+drop	390	before	LFO A · Throw speed	245	298.6	20.4	21	309.1	100
+drop	390	after	LFO A · Object radius	21	298.6	20.4	21	309.1	100
+drop	390	after	LFO A · Release height	133	298.6	20.4	21	309.1	100
+drop	390	after	LFO A · Throw speed	245	298.6	20.4	21	309.1	100
+drop	320	before	LFO A · Object radius	18	281.3	16.5	21	291.8	100
+drop	320	before	LFO A · Release height	108	281.3	16.5	21	291.8	100
+drop	320	before	LFO A · Throw speed	198	281.3	16.5	21	291.8	100
+drop	320	after	LFO A · Object radius	18	281.3	16.5	21	291.8	100
+drop	320	after	LFO A · Release height	108	281.3	16.5	21	291.8	100
+drop	320	after	LFO A · Throw speed	198	281.3	16.5	21	291.8	100
+altar	1420	before	Pagan grove	166.7	121	141.7	50	146.0	100
+altar	1420	before	Monolith	757.3	121	141.7	50	146.0	100
+altar	1420	before	Centre preview	333.7	568.2	76.9	32	584.2	100
+altar	1420	before	Inspect engraving	503.5	568.2	80.8	32	584.2	100
+altar	1420	after	Pagan grove	166.7	121	141.7	50	146.0	100
+altar	1420	after	Monolith	757.3	121	141.7	50	146.0	100
+altar	1420	after	Centre preview	333.7	568.2	76.9	32	584.2	100
+altar	1420	after	Inspect engraving	503.5	568.2	80.8	32	584.2	100
+altar	390	before	Pagan grove	130	163	114	38	182.0	100
+altar	390	before	Monolith	247	204	114	38	223.0	100
+altar	390	before	Centre preview	85.3	439.9	68.9	32	455.9	100
+altar	390	before	Inspect engraving	215.9	439.9	72.8	32	455.9	100
+altar	390	after	Pagan grove	130	163	114	44	185.0	100
+altar	390	after	Monolith	247	210	114	44	232.0	100
+altar	390	after	Centre preview	85.3	451.9	68.9	32	467.9	100
+altar	390	after	Inspect engraving	215.9	451.9	72.8	32	467.9	100
+altar	320	before	Pagan grove	106.7	195.5	90.7	38	214.5	100
+altar	320	before	Monolith	200.3	236.5	90.7	38	255.5	100
+altar	320	before	Centre preview	86.3	467.8	36	32	483.8	100
+altar	320	before	Inspect engraving	181.7	467.8	36	32	483.8	100
+altar	320	after	Pagan grove	106.7	195.5	90.7	44	217.5	100
+altar	320	after	Monolith	200.3	242.5	90.7	44	264.5	100
+altar	320	after	Centre preview	72.4	469.8	47.9	44	491.8	100
+altar	320	after	Inspect engraving	179.8	469.8	51.8	44	491.8	100
+monolith	1420	before	Restore 9 ∶ 4 ∶ 1	79.6	553.5	112.4	31	569.0	100
+monolith	1420	before	Reset Shape	733.5	579	97.4	31	594.5	100
+monolith	1420	after	Restore proportions	25.4	579	220.8	36	597.0	100
+monolith	1420	after	Reset Shape	671.8	579	220.8	36	597.0	100
+monolith	390	before	Restore 9 ∶ 4 ∶ 1	130.8	837.8	112.4	31	853.3	0
+monolith	390	before	Reset Shape	138.3	1286.8	97.4	31	1302.3	0
+monolith	390	after	Restore proportions	21	864.8	332	44	886.8	0
+monolith	390	after	Reset Shape	21	1326.8	332	44	1348.8	0
+monolith	320	before	Restore 9 ∶ 4 ∶ 1	95.8	865.7	112.4	31	881.2	0
+monolith	320	before	Reset Shape	103.3	1314.7	97.4	31	1330.2	0
+monolith	320	after	Restore proportions	21	892.7	262	44	914.7	0
+monolith	320	after	Reset Shape	21	1354.7	262	44	1376.7	0
+wf2080	1420	before	Layer 1, Silk saws	520.8	288.8	44	42	309.8	100
+wf2080	1420	before	Layer 2, Phase pulse	574.8	288.8	44	42	309.8	100
+wf2080	1420	before	Layer 3, Frost	520.8	340.8	44	42	361.8	100
+wf2080	1420	before	Layer 4, Vox ah	574.8	340.8	44	42	361.8	100
+wf2080	1420	after	Layer 1, Silk saws	520.8	288.8	44	42	309.8	100
+wf2080	1420	after	Layer 2, Phase pulse	574.8	288.8	44	42	309.8	100
+wf2080	1420	after	Layer 3, Frost	520.8	340.8	44	42	361.8	100
+wf2080	1420	after	Layer 4, Vox ah	574.8	340.8	44	42	361.8	100
+wf2080	390	before	Layer 1, Silk saws	197	465.6	33.5	44	487.6	100
+wf2080	390	before	Layer 2, Phase pulse	240.5	465.6	33.5	44	487.6	100
+wf2080	390	before	Layer 3, Frost	284	465.6	33.5	44	487.6	100
+wf2080	390	before	Layer 4, Vox ah	327.5	465.6	33.5	44	487.6	100
+wf2080	390	after	Layer 1, Silk saws	226	419.6	48	44	441.6	100
+wf2080	390	after	Layer 2, Phase pulse	284	419.6	48	44	441.6	100
+wf2080	390	after	Layer 3, Frost	226	473.6	48	44	495.6	100
+wf2080	390	after	Layer 4, Vox ah	284	473.6	48	44	495.6	100
+wf2080	320	before	Layer 1, Silk saws	197	430	16	44	452.0	100
+wf2080	320	before	Layer 2, Phase pulse	223	430	16	44	452.0	100
+wf2080	320	before	Layer 3, Frost	249	430	16	44	452.0	100
+wf2080	320	before	Layer 4, Vox ah	275	430	16	44	452.0	100
+wf2080	320	after	Layer 1, Silk saws	191	384	48	44	406.0	100
+wf2080	320	after	Layer 2, Phase pulse	249	384	48	44	406.0	100
+wf2080	320	after	Layer 3, Frost	191	438	48	44	460.0	100
+wf2080	320	after	Layer 4, Vox ah	249	438	48	44	460.0	100
+panford	1420	before	Turn on	559.7	180.2	162.5	60	210.2	100
+panford	1420	before	Edit value · Pitch	63.9	466.1	21.3	18	475.1	100
+panford	1420	after	Turn on	888	58	86	46	81.0	100
+panford	1420	after	Edit value · Pitch	63.9	466.1	21.3	18	475.1	100
+panford	390	before	Turn on	113.7	371.2	162.5	60	401.2	100
+panford	390	before	Edit value · Pitch	183.9	674.2	21.3	18	683.2	100
+panford	390	after	Turn on	214	62	76	46	85.0	100
+panford	390	after	Edit value · Pitch	219.9	548.9	21.3	18	557.9	100
+panford	320	before	Turn on	81.3	371.2	157.5	60	401.2	100
+panford	320	before	Edit value · Pitch	148.9	674.2	21.3	18	683.2	100
+panford	320	after	Turn on	144	62	76	46	85.0	100
+panford	320	after	Edit value · Pitch	184.9	497.1	21.3	18	506.1	100
+input	1420	before	Source	13	231.6	50.5	34.2	248.7	100
+input	1420	before	Response	75.5	231.6	68	34.2	248.7	100
+input	1420	before	Detector	155.5	231.6	60.3	34.2	248.7	100
+input	1420	before	Input EQ	227.8	231.6	59.4	34.2	248.7	100
+input	1420	before	Compressor	299.3	231.6	83.2	34.2	248.7	100
+input	1420	after	Source	13	231.6	50.5	34.2	248.7	100
+input	1420	after	Response	75.5	231.6	68	34.2	248.7	100
+input	1420	after	Detector	155.5	231.6	60.3	34.2	248.7	100
+input	1420	after	Input EQ	227.8	231.6	59.4	34.2	248.7	100
+input	1420	after	Compressor	299.3	231.6	83.2	34.2	248.7	100
+input	390	before	Source	7	221.6	117.3	30	236.6	100
+input	390	before	Response	128.3	221.6	117.3	30	236.6	100
+input	390	before	Detector	249.7	221.6	117.3	30	236.6	100
+input	390	before	Input EQ	7	251.6	178	30	266.6	100
+input	390	before	Compressor	189	251.6	178	30	266.6	100
+input	390	after	Source	7	221.6	117.3	40	241.6	100
+input	390	after	Response	128.3	221.6	117.3	40	241.6	100
+input	390	after	Detector	249.7	221.6	117.3	40	241.6	100
+input	390	after	Input EQ	7	261.6	117.3	40	281.6	100
+input	390	after	Compressor	128.3	261.6	117.3	40	281.6	100
+input	320	before	Source	7	207.6	94	30	222.6	100
+input	320	before	Response	105	207.6	94	30	222.6	100
+input	320	before	Detector	203	207.6	94	30	222.6	100
+input	320	before	Input EQ	7	237.6	143	30	252.6	100
+input	320	before	Compressor	154	237.6	143	30	252.6	100
+input	320	after	Source	7	207.6	94	40	227.6	100
+input	320	after	Response	105	207.6	94	40	227.6	100
+input	320	after	Detector	203	207.6	94	40	227.6	100
+input	320	after	Input EQ	7	247.6	94	40	267.6	100
+input	320	after	Compressor	105	247.6	94	40	267.6	100
+events	1420	before	Source	157	50	104	26	63.0	100
+events	1420	before	Source	182.4	84	92.1	28	98.0	100
+events	1420	after	Source	157	50	108	26	63.0	100
+events	1420	after	Source	189.2	84	56.7	28	98.0	100
+events	390	before	Source	139	50	130	36	68.0	100
+events	390	after	Source	259	50	108	36	68.0	100
+events	320	before	Source	139	50	61.3	36	68.0	100
+events	320	after	Source	189	50	108	36	68.0	100
+rack-tape	944	before	Standard tape speed	824	14	120	29	28.5	100
+rack-tape	944	before	Edit value · Speed	57.7	695.1	80.3	21	705.6	100
+rack-tape	944	before	Speed rotor	71.8	642.1	52	52	668.1	100
+rack-tape	944	after	Edit value · Speed	209.6	378.1	80.3	21	388.6	100
+rack-tape	944	after	1.875 IPS	330.5	351.6	84.1	44	373.6	100
+rack-tape	944	after	3.75 IPS	418.6	351.6	84.1	44	373.6	100
+rack-tape	944	after	7.5 IPS	506.7	351.6	84.1	44	373.6	100
+rack-tape	944	after	15 IPS	594.8	351.6	84.1	44	373.6	100
+rack-tape	944	after	30 IPS	682.9	351.6	84.1	44	373.6	100
+rack-tape	944	after	Speed rotor	223.8	325.1	52	52	351.1	100
+rack-tape	374	before	Standard tape speed	40.8	65	333.3	29	79.5	100
+rack-tape	374	before	Edit value · Speed	29.5	1176.6	80.3	21	1187.1	100
+rack-tape	374	before	Speed rotor	43.7	1123.6	52	52	1149.6	100
+rack-tape	374	after	Edit value · Speed	146.9	484.8	80.3	21	495.3	100
+rack-tape	374	after	1.875 IPS	11	556.8	67.2	44	578.8	100
+rack-tape	374	after	3.75 IPS	82.2	556.8	67.2	44	578.8	100
+rack-tape	374	after	7.5 IPS	153.4	556.8	67.2	44	578.8	100
+rack-tape	374	after	15 IPS	224.6	556.8	67.2	44	578.8	100
+rack-tape	374	after	30 IPS	295.8	556.8	67.2	44	578.8	100
+rack-tape	374	after	Speed rotor	161	431.8	52	52	457.8	100
+rack-tape	304	before	Standard tape speed	40.8	65	263.3	29	79.5	100
+rack-tape	304	before	Edit value · Speed	41.4	1344.2	80.3	21	1354.7	100
+rack-tape	304	before	Speed rotor	55.5	1291.2	52	52	1317.2	100
+rack-tape	304	after	Edit value · Speed	111.9	453.5	80.3	21	464.0	100
+rack-tape	304	after	1.875 IPS	11	525.5	53.2	44	547.5	100
+rack-tape	304	after	3.75 IPS	68.2	525.5	53.2	44	547.5	100
+rack-tape	304	after	7.5 IPS	125.4	525.5	53.2	44	547.5	100
+rack-tape	304	after	15 IPS	182.6	525.5	53.2	44	547.5	100
+rack-tape	304	after	30 IPS	239.8	525.5	53.2	44	547.5	100
+rack-tape	304	after	Speed rotor	126	400.5	52	52	426.5	100
+rack-eq	944	before	Edit value · Gain	842.7	370.5	58.6	21	381.0	100
+rack-eq	944	before	Edit value · Frequency	89.3	556	51.4	21	566.5	100
+rack-eq	944	after	Edit value · Frequency	717.8	457	51.4	21	467.5	100
+rack-eq	944	after	Edit value · Gain	833.2	457	58.6	21	467.5	100
+rack-eq	374	before	Edit value · Gain	253.3	783.3	58.6	21	793.8	100
+rack-eq	374	before	Edit value · Frequency	43.3	936.3	51.4	21	946.8	100
+rack-eq	374	after	Edit value · Frequency	77.3	942.3	51.4	21	952.8	100
+rack-eq	374	after	Edit value · Gain	241.7	942.3	58.6	21	952.8	100
+rack-eq	304	before	Edit value · Gain	122.7	903.3	58.6	21	913.8	100
+rack-eq	304	before	Edit value · Frequency	55.3	1056.3	51.4	21	1066.8	100
+rack-eq	304	after	Edit value · Frequency	59.8	940.3	51.4	21	950.8	100
+rack-eq	304	after	Edit value · Gain	189.2	940.3	58.6	21	950.8	100

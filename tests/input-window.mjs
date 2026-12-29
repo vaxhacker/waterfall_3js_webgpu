@@ -253,6 +253,8 @@ export async function checkInputWindow(app, page, curveOnly = false) {
   if (!await glue.count()) await addEffect(mixer, 'Glue')
   await glue.scrollIntoViewIfNeeded()
   assert.equal(await button(glue,'Open Input ↗').count(), 0)
+  // Mixer can fill the height beside Explorer. Folding frees the Apps button.
+  await button(mixer, 'Fold Channel mixer').click()
   await menu.choose('input')
   await app.locator('studio-window#input[front]').waitFor()
   assert.equal(await input.count(),1)

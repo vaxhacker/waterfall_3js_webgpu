@@ -63,7 +63,12 @@ const target = Object.assign(new EventTarget(), {
   classList: { add() {}, remove() {} }, focus() {},
   setPointerCapture(id) { this.pointer = id }, hasPointerCapture(id) { return this.pointer === id },
   releasePointerCapture() { delete this.pointer },
-  querySelector: () => null, removeAttribute() {},
+  // Brïn Éo draws its beats to the right of a label gutter. The
+  // drawing area defines its drag scale.
+  querySelector: selector => selector === '.print' ? {
+    getBoundingClientRect: () => ({ left: 50, top: 0, width: 390, height: 165, right: 440, bottom: 165 }),
+  } : null,
+  removeAttribute() {},
   getBoundingClientRect: () => ({ left: 0, top: 0, width: 440, height: 165, right: 440, bottom: 165 }),
 })
 const pointer = (type, clientX, clientY) => Object.assign(new PointerEvent(), {
@@ -117,6 +122,7 @@ test('Brïn Éo keeps the cycle an LFO moves while its level is dragged', () => 
   moved.drag = undefined
   moved.point(pointer('pointerdown', 220, 80))
   assert.equal(moved.drag.part, part)
+  assert.equal(moved.drag.rect.width, 390)
   moved.point(pointer('pointermove', 220, 70))
   assert.deepEqual(edits, [{ [level]: 50 }])
 })
