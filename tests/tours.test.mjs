@@ -9,6 +9,7 @@ const { outputFiles } = await build({
     contents: `
       export { presetIndex, formerScene } from './src/sim/config'
       export * from './src/sim/tours'
+      export { tourArrangements } from './src/sim/tour-arrangements'
       export * from './src/sim/tour-timing'
       export * from './src/sim/tour-scrub'
       export { videoTransitions } from './src/sim/switcher'
@@ -45,7 +46,7 @@ const {
   sessionPresets,
   dubNotes,
   cue,
-  cueSettings,
+  cueSettings, catalogMusicTour, tourArrangements,
   parseTour,
   atTime, tourTiming, trimHold, splitJoin,
   tourShelf,
@@ -181,6 +182,17 @@ test('older tour files keep automatic and custom panels on edited stops from a r
   assert.ok(sameTour(tour, tourShelf(saveTour(null, tour)).tours[0]))
 })
 
+test('the music panel plays the catalog score with an independent intensity dial', () => {
+  assert.equal(catalogMusicTour, tours.find(t => t.name === 'Music in Three Colours'))
+  for (const cue of catalogMusicTour.cues) {
+    const { macro1, macroLibrary, macroMap } = cue.settings
+    assert.equal(macroMap[0].label, 'Music intensity')
+    assert.equal(macro1, 78)
+    assert.deepEqual(macroLibrary.takes.map(t => t.name.split(' · ')[0]), ['Draw', 'Peak', 'Echo', 'Home'])
+    for (const take of macroLibrary.takes) assert.equal(take.positions[0], macro1, cue.scene)
+  }
+})
+
 test('Last Call at the Pier stays on the waterfront and lands every cut on a bar', () => {
   const night = tours.find(t => t.name === 'Last Call at the Pier')
   const locations = ['Sodium Over the Cut', 'No Clocks Downstairs', 'The Pier Keeps Time']
@@ -225,11 +237,35 @@ test('all directed tours fit in a single shelf and reopen with every camera and 
       const summary = cueView(c)
       if (!summary) continue
       assert.equal(summary.lightning, c.settings.lightning)
-      assert.deepEqual(summary.routes, c.settings.routes)
+      for (const key of ['routes', 'routeRanges', 'routeAmounts', 'chainLanes']) {
+        assert.deepEqual(summary[key], c.settings[key], `${c.scene} ${key}`)
+      }
     }
     saved = saveTour(saved, parseTour(JSON.stringify(t)))
   }
-  assert.ok(saved.length < 128 * 1024)
+  // Preserve the original shelf budget, counting existing keys even when a
+  // new arrangement changes their values. Bound the extra data separately.
+  const original = JSON.parse(saved)
+  let banks = 0, routes = 0, listening = 0
+  for (const entry of original) {
+    const reel = reels.find(r => r.name === entry.name)
+    for (const [i, c] of (entry.shots ?? entry.cues).entries()) {
+      assert.ok(JSON.stringify(c).length < 3 * 1024, c.scene)
+      const score = tourArrangements[entry.name]?.[i + 1]
+      for (const key of Object.keys(c.patch ?? {})) {
+        if (Object.hasOwn(reel.cues[i].patch ?? {}, key)) continue
+        if (key !== '$live' && !Object.hasOwn(score ?? {}, key)) continue
+        const cost = JSON.stringify(c.patch[key]).length + key.length + 4
+        if (key === 'macroLibrary') banks += cost
+        else if (/^route|^chainLanes/.test(key)) routes += cost
+        else listening += cost
+        delete c.patch[key]
+      }
+    }
+  }
+  assert.ok(JSON.stringify(original).length < 128 * 1024)
+  assert.ok(banks < 27 * 1024 && routes < 7 * 1024 && listening < 6 * 1024)
+  assert.ok(saved.length < 166 * 1024)
   const { tours: loaded, unavailable } = tourShelf(saved)
   assert.deepEqual(unavailable, [])
   assert.equal(loaded.length, directed.length)
@@ -422,7 +458,8 @@ test('Dub at Low Water uses five editable session mixes in whole two-bar phrases
   assert.deepEqual(parseTour(JSON.stringify(dub)), dub)
   assert.equal(dub.cues.length, 5)
   for (const [i, c] of dub.cues.entries()) {
-    const mix = sessionPresets[names[i]]
+    // Hold the waterfall EQ steady at 880 Hz through all five mix changes.
+    const mix = { ...sessionPresets[names[i]], audioMixFallsMid: -1.55, audioMixFallsMidHz: 880, audioMixFallsMidQ: 1.08 }
     const live = cueSettings(c, preset(0))
     for (const [key, value] of Object.entries(mix)) assert.equal(live[key], value, `${c.scene} ${key}`)
     assert.equal(live.audioTempo, 108)

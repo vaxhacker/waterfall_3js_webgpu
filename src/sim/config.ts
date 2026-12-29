@@ -59,7 +59,7 @@ import { debrisForms, debrisLimit, type DebrisForm } from './debris-design'
 import { MAX_BODIES, STEP, solidDensity, type Body, type Simulation } from './dynamics'
 import { draftFrame } from './frames'
 import { sceneChoices } from './core-settings'
-import { channels, motionDefaults, controls, defaults, liquids, presets, preset, presetView, settingNames, type Parameter, type Settings } from './settings'
+import { channels, motionDefaults, controls, defaults, liquids, presets, preset, presetView, presetViewBeforeLive, settingNames, type Parameter, type Settings } from './settings'
 
 // Wild draws once per eligible choice in this order. Keep it independent of
 // the startup settings so a seed still gives the same scene when JSON keys move.
@@ -279,8 +279,29 @@ function inheritGate(settings: Record<string, unknown>, supplied: Record<string,
   if (!Object.hasOwn(supplied, 'worksSpeed')) settings.worksSpeed = .48
 }
 
+// Edited links, A/B slots and compact tour stops may omit the entire old
+// arrangement. Remember only the settings changed by the live gallery.
+// Older migrations below take priority where an earlier release also changed one.
+const beforeLive = eachScene((index): Readonly<Partial<Settings>> => {
+  const card = presets[index]
+  if (!card) return {}
+  const old = presetViewBeforeLive(index)
+  const keys = Object.keys(card.options) as (keyof Settings)[]
+  return Object.fromEntries(keys.filter(k => !same(card.options[k], old[k])).map(k => [k, old[k]]))
+})
+// A directed tour can have hundreds of stops. A live patch references the
+// current arrangement instead of copying its routes and macro takes into
+// every stop. Without the marker, omissions retain their earlier meanings.
+type SavedPatch = Partial<Settings> & { $mix: 1; $live?: 1 }
+const liveFields = eachScene(index => Object.keys(beforeLive(index)) as (keyof Settings)[])
+const liveDefaults = eachScene((index): Readonly<Partial<Settings>> => {
+  const now = presetView(index)
+  return Object.fromEntries(liveFields(index).map(k => [k, now[k]]))
+})
 /** Values that a patch leaves out although they are not those of its scene. */
-const leftOut = eachScene((index): Readonly<Partial<Settings>> => ({ ...laterDefaults, ...earlierScenes[presets[index]?.name ?? ''] }))
+const leftOut = eachScene((index): Readonly<Partial<Settings>> => ({
+  ...beforeLive(index), ...laterDefaults, ...earlierScenes[presets[index]?.name ?? ''],
+}))
 /** The settings of a scene that a patch always writes, edited or not. */
 const alwaysWritten = eachScene((index) => {
   const original = presetView(index), left = leftOut(index)
@@ -293,8 +314,10 @@ const tourDefaults = eachScene((index) => {
   const left = leftOut(index)
   return Object.fromEntries(alwaysWritten(index).map(key => [key, left[key]]))
 })
-const laterTourDefaults = eachScene((index) =>
-  Object.fromEntries(Object.entries(tourDefaults(index)).filter(([key]) => Object.hasOwn(laterDefaults, key))))
+const laterTourDefaults = eachScene((index) => ({
+  ...beforeLive(index),
+  ...Object.fromEntries(Object.entries(tourDefaults(index)).filter(([key]) => Object.hasOwn(laterDefaults, key))),
+}))
 
 // Compact edits have no release number. Both dye scenes changed before
 // 1.13 began writing standalone foundations. Ribbon Candy also changed its
@@ -306,7 +329,7 @@ function patchDefaults(index: number, values: Record<string, unknown>, compact =
     const newer = (values.hallCut !== undefined && values.hallCut !== fittedLandscape.hallCut) ||
       (values.resortReplace !== undefined && values.resortReplace !== fittedLandscape.resortReplace) ||
       (name === 'Ribbon Candy, Still Warm' && values.dyeCrisp === 65)
-    if (newer) return compact ? laterTourDefaults(index) : laterDefaults
+    if (newer) return compact ? laterTourDefaults(index) : { ...beforeLive(index), ...laterDefaults }
   }
   return compact ? tourDefaults(index) : leftOut(index)
 }
@@ -348,12 +371,19 @@ export function restorePatch(index: number, patch: unknown, invalid: () => Error
     if (values.$mix !== 1) throw invalid()
     delete values.$mix
   }
+  const live = Object.hasOwn(values, '$live')
+  if (live) {
+    if (!independent || values.$live !== 1) throw invalid()
+    delete values.$live
+  }
   if (Object.keys(values).some((key) => !Object.hasOwn(base, key))) throw invalid()
   // Presets can now opt into a solid floor. An existing saved patch
   // predates the switch and should keep its water surface.
   const legacy = formerScene(title) ?? patchDefaults(index, values)
   const released = title === undefined ? undefined : scenes?.get(title)
-  const settings = { ...base, hardFloor: false, ...legacy, ...released, ...returnPower(values), ...values }
+  const settings = {
+    ...base, hardFloor: false, ...legacy, ...(live && liveDefaults(index)), ...released, ...returnPower(values), ...values,
+  }
   if (!independent) {
     inheritGate(settings, values)
     inheritStrips(settings, values)
@@ -398,11 +428,14 @@ export function validateSettings(input: unknown, title?: string): Settings {
 // Browser tour saves are relative to a validated catalog scene. Check every
 // override without reconstructing thousands of unchanged fields on menu open.
 export function readTourPatch(patch: unknown, title?: string): Partial<Settings> {
-  const { $mix, ...values } = record(patch)
-  if ($mix !== 1) throw Error('Unsupported tour settings')
+  const { $mix, $live, ...values } = record(patch)
+  if ($mix !== 1 || ($live !== undefined && $live !== 1)) throw Error('Unsupported tour settings')
   // A stop saved before its scene gained a new setting keeps the look it had.
-  const inherited = title === undefined ? leftOut() : formerScene(title) ?? patchDefaults(presetIndex(title), values, true)
-  const clean = { ...inherited, ...activeFields(migrateRoom(values)) }
+  const index = title === undefined ? -1 : presetIndex(title)
+  const inherited = title === undefined ? leftOut() : formerScene(title) ?? patchDefaults(index, values, true)
+  const edits = activeFields(migrateRoom(values))
+  const clean = { ...inherited, ...edits }
+  if ($live === 1) for (const key of liveFields(index)) if (!Object.hasOwn(edits, key)) delete clean[key]
   const keys = Object.keys(clean)
   if (keys.some(key => !Object.hasOwn(defaults, key))) throw Error('Unknown tour setting')
   return validateFields(clean, keys)
@@ -519,7 +552,7 @@ const isLater = (key: string): key is keyof typeof laterDefaults => Object.hasOw
 /** Whether settings read from a link or file differ from their scene. */
 export function differsFromPreset(index: number, settings: Settings) {
   const original = preset(index)
-  const { $mix, lfoClock, ...changes } = presetPatch(index, settings, original)
+  const { $mix, $live, lfoClock, ...changes } = presetPatch(index, settings, original)
   // A patch also holds values that the scene has itself, and leaves out some that it has not.
   return (Object.keys({ ...changes, ...leftOut(index) }) as (keyof Settings)[]).some((key) => !same(settings[key], original[key]))
 }
@@ -534,7 +567,7 @@ export const skipUnused = (key: string, value: unknown) =>
 
 // URL snapshots and A/B slots diff against the same named preset, preserving
 // exact values between slider steps as well as routes and display settings.
-export function presetPatch(index: number, settings: Settings, original: Readonly<Settings> = preset(index)): Partial<Settings> & { $mix: 1 } {
+export function presetPatch(index: number, settings: Settings, original: Readonly<Settings> = preset(index)): SavedPatch {
   return changes(index, settings, Object.keys(settings) as (keyof Settings)[], original)
 }
 
@@ -552,19 +585,37 @@ export function sparsePatch(index: number, edits: Partial<Settings>) {
 }
 
 const same = (a: unknown, b: unknown) => a === b || (typeof a === 'object' && JSON.stringify(a) === JSON.stringify(b))
-function changes(index: number, settings: Settings, keys: (keyof Settings)[], original: Readonly<Settings>): Partial<Settings> & { $mix: 1 } {
+// A stop may replace both the rack and routing but keep its detector and
+// sound mix. Pick the smaller saved form. Ties keep the original wire format.
+function useLive(index: number, settings: Settings, left: Readonly<Partial<Settings>>) {
+  const live = liveDefaults(index)
+  let saved = -',"$live":1'.length
+  for (const key of liveFields(index)) {
+    const value = settings[key]
+    const now = same(value, live[key]), then = same(value, left[key])
+    if (now === then) continue
+    const length = key.length + 4 + JSON.stringify(value).length
+    saved += now ? length : -length
+  }
+  return saved > 0
+}
+
+function changes(index: number, settings: Settings, keys: (keyof Settings)[], original: Readonly<Settings>): SavedPatch {
   const left = patchDefaults(index, settings)
+  const live = liveDefaults(index)
+  const current = useLive(index, settings, left)
   const values = Object.fromEntries(
     keys
       .filter((k) => {
         if (k === 'hardFloor' && original.hardFloor) return true
+        if (current && Object.hasOwn(live, k)) return !same(settings[k], live[k])
         return !same(settings[k], (Object.hasOwn(left, k) ? left : original)[k])
       })
       .map((k) => [k, settings[k]]),
   )
   // The absence of a child key used to mean "share its parent's mix".
   // In a new sparse scene, tour or A/B patch it means "keep the preset".
-  return { $mix: 1, ...returnPower(values, settings), ...values }
+  return { $mix: 1, ...(current && { $live: 1 as const }), ...returnPower(values, settings), ...values }
 }
 
 // Runoff raises the water on a private weather frame, leaving the manual

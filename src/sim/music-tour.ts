@@ -47,7 +47,7 @@ export const musicTour: Tour = {
       spray: 31, flow: 7.2, toeLift: 1.08, glowInk: 0.12, glowInkHue: 323, push: 0.075,
     }),
     shot('The Dreaming Reef', colourOrgan, 16, 24, {
-      spray: 36, glitterGain: 0.19, glitterHue: 87, tintWaterHue: 158, tintWaterAmount: 54,
+      spray: 36, starlight: .018, glitterGain: 0.19, glitterHue: 87, tintWaterHue: 158, tintWaterAmount: 54,
     }),
     shot('A Vein of Glass', juliaGlass, 17, -28, {
       julia: 0.31, orbitLight: 1.12, orbitHold: 0.78, orbitTrap: 0.16, orbitHue: -77,
@@ -55,7 +55,7 @@ export const musicTour: Tour = {
       tintStoneHue: 211, tintStoneAmount: 27, tintStoneLightness: 58, mist: 34, glowInk: 0.06,
     }),
     shot('Broken Orbit Club', afterimage, 12, 0, {
-      shutter: 0.29, orbitTurn: 11, trailTint: 128, glowInkHue: 213, spray: 17,
+      shutter: 0.29, penumbra: 1, orbitTurn: 11, trailTint: 128, glowInkHue: 213, spray: 17,
     }),
     shot('Peacock Boundary', juliaGlass, 15, 34, {
       juliaX: -0.8, juliaY: 0.156, julia: 0.31, orbitTrap: 0.55, orbitBands: 1.74, orbitTurn: 38,

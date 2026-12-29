@@ -1,5 +1,5 @@
 import { html, nothing } from 'lit'
-import { musicTour } from '../sim/music-tour'
+import { catalogMusicTour as musicTour } from '../sim/tours'
 import { detectorDefaults } from '../sim/sidechain'
 import { sceneSuggestions, suggestedRoutes } from '../sim/sidechain-presets'
 import type { Parameter, Settings } from '../sim/settings'

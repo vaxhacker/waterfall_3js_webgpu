@@ -8,6 +8,7 @@ import { altarDefaults, altarDials, type AltarForm, type AltarMark, type AltarSt
 import {emptyChains, type EffectChains} from './effect-chains'
 import { once } from './once'
 import { performances } from './collections'
+import { liveScene } from './live-scenes'
 import { suspension } from './suspended'
 import scenes from './config/scenes.json'
 import { core, initial, initialLiquid, initialOscillators, sceneChoices } from './core-settings'
@@ -822,9 +823,15 @@ sources.push(
   ...impossiblePlaces,
   ...reels.flatMap(({ scenes }) => scenes),
 )
-export const presets = sources.map((source) => {
+// Keep the original arrangements available to old edited links and to tours
+// that author their own camera, mixer, routing and gestures over a scene.
+const originalOptions = sources.map(source => once(() => {
+  const performance = performances[source.name]
+  return performance ? { ...source.options, ...performance } : source.options
+}))
+export const presets = sources.map((source, index) => {
   const { name, description, tags, previewAt } = source
-  const options = once(() => performances[name] ? { ...source.options, ...performances[name] } : source.options)
+  const options = once(() => liveScene(name, originalOptions[index]!(), defaults))
   return {
     name,
     description,
@@ -851,15 +858,22 @@ function sceneTheme(group: string, s: Partial<Settings>): Settings['theme'] {
   if (s.palms || s.shrubs || s.hemp) return 'Canopy'
   return 'Lagoon'
 }
-function populatePreset(target: Settings, index: number, current: Settings) {
-  const item = presets[index]
-  const theme = item?.options.theme ?? sceneTheme(item?.group ?? 'Other', item?.options ?? {})
-  return Object.assign(target, palette(theme), item?.options, {
-    routes: { ...item?.options.routes },
+function populatePreset(target: Settings, index: number, current: Settings, options = presets[index]?.options) {
+  const theme = options?.theme ?? sceneTheme(presets[index]?.group ?? 'Other', options ?? {})
+  return Object.assign(target, palette(theme), options, {
+    routes: { ...options?.routes },
     size: current.size,
     quality: current.quality,
     hdr: current.hdr,
   })
+}
+
+export function presetViewBeforeLive(index: number): Readonly<Settings> {
+  return populatePreset(draftFrame(defaults), index, defaults, originalOptions[index]?.())
+}
+
+export function presetBeforeLive(index: number, current: Settings = defaults): Settings {
+  return populatePreset(copyValues(defaults), index, current, originalOptions[index]?.())
 }
 
 /** Read-only lookup during search indexing. Read inherited fields directly.
