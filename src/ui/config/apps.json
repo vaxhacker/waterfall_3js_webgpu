@@ -538,6 +538,13 @@
     "use": "Read every change you have made, go back to any of them and return to what you undid.",
     "lore": "The night shift logs each turn of the wheel, including the ones it takes back."
   },
+  "plunge": {
+    "words": "human simulator people diver cliff walk jump dive swim swimmer crawl plunge shore placement person",
+    "glyph": "M2 20q2-2 5 0t5 0 5 0 5 0M2 16q2-2 5 0t5 0 5 0 5 0M3 3l6 4 5 2 6 4M3 6l5 3 5 1 4 3M15 6a1.6 1.6 0 1 1 .01 0",
+    "tags": ["people", "swimming", "diving"],
+    "use": "Place swimmers at the falls and follow their dive to shore.",
+    "lore": "The Waterfall Co. supplies one towel for every successful landing."
+  },
   "hush": {
     "words": "deer buck stag hart doe hind fawn calf antlers velvet herd whitetail white-tailed red fallow roe animals wildlife watchfulness bank",
     "glyph": "M9 12.5Q9 10 12 10t3 2.5l-1.3 7Q12 21 10.3 19.5ZM9 12.5 4.5 11Q5.5 14 9.2 14M15 12.5l4.5-1.5q-1 3-4.7 3M10.5 10Q6 8.5 6.5 3M8 7.3 9.5 4M13.5 10Q18 8.5 17.5 3M16 7.3 14.5 4",

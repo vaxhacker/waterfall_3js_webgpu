@@ -47,6 +47,8 @@ interface BankBindings {
   surface: GPUTextureView
   fans: GPUTextureView
   minerals: GPUTextureView
+  swimmers?: GPUBindGroup
+  swimmerPass: () => GPUBindGroup
   passes: readonly [surface: GPUBindGroup, depth: GPUBindGroup]
 }
 
@@ -61,6 +63,7 @@ export class RenderAssets {
   readonly sprite: GPUBuffer
   readonly props: PropPass
   private readonly bankFlags: readonly [GPUBuffer, GPUBuffer]
+  private swimFlag?: GPUBuffer
   private bank?: BankBindings
   readonly fallbackCube: GPUTextureView
   private readonly air = new WeakMap<GPUTextureView, GPUBindGroup>()
@@ -110,6 +113,12 @@ export class RenderAssets {
     }
     return group
   }
+  swimmerPass() {
+    if (!this.bank) throw Error('Bank maps must be bound before drawing')
+    this.bank.swimmers ??= this.bank.swimmerPass()
+    return this.bank.swimmers
+  }
+
   bankPass(depthOnly = false) {
     if (!this.bank) throw Error('Bank maps must be bound before drawing')
     return this.bank.passes[depthOnly ? 1 : 0]
@@ -143,6 +152,10 @@ export class RenderAssets {
       surface,
       fans,
       minerals,
+      swimmerPass: () => {
+        this.swimFlag ??= this.fixed.add(this.upload(new Uint32Array([2]), GPUBufferUsage.UNIFORM))
+        return pass(this.swimFlag, 'Swimmer surface')
+      },
       passes: [pass(this.bankFlags[0], 'Bank surface'), pass(this.bankFlags[1], 'Bank depth')],
     }
   }

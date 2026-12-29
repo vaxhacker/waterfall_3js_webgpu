@@ -3,6 +3,7 @@
  * reads from it. Add a new group at the end, because the order is part of
  * every link.
  */
+import { diveSettings } from './dive-course'
 import { octopusSettings } from './octopus-design'
 import { slabGroup } from './monolith'
 import { rockScanSettings } from './rock-scan'
@@ -71,6 +72,7 @@ export const settingGroups = [
   debrisSettings,
   octopusSettings,
   gorgeSettings,
+  diveSettings,
 ] as const
 
 type Groups = typeof settingGroups

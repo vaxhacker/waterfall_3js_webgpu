@@ -156,7 +156,7 @@ export async function shareURL(json: string, base: string) {
   // Preserve floating pieces, without including unrelated spray and throws.
   const debris = physics.bodies.filter((b: { debris?: string }) => b.debris)
   const tail: unknown[] = [saved, transit, airMotion, remainder || undefined, checker, physics.sphereImpacts, physics.forge, physics.dye, physics.floor, physics.dripPhase, physics.floodMemory, physics.headworks,
-    undefined, physics.mossGrowth, physics.debrisFeed, debris.length ? debris : undefined]
+    undefined, physics.mossGrowth, physics.debrisFeed, debris.length ? debris : undefined, physics.swimAge]
   while (tail.length && tail.at(-1) == null) tail.pop()
   const payload = (changes: unknown) => [name, changes, view, time, signalTime, riverTravel, paused, ...tail]
   // Keep the original wire form whenever it fits. Dense racks can share
@@ -177,7 +177,7 @@ export async function readShare(hash: string) {
     return sceneJSON(settings, camera, new Simulation(), index)
   }
   const { data: raw, scenes } = await decode(hash, prefix)
-  if (!Array.isArray(raw) || raw.length < 7 || raw.length > 23) throw invalid()
+  if (!Array.isArray(raw) || raw.length < 7 || raw.length > 24) throw invalid()
   const [
     name,
     patch,
@@ -202,6 +202,7 @@ export async function readShare(hash: string) {
     mossGrowth,
     debrisFeed,
     debris,
+    swimAge,
   ] = raw
   if (debris != null && (!Array.isArray(debris) || debris.length > debrisLimit || debris.some(b => !b?.debris)))
     throw invalid()
@@ -234,6 +235,7 @@ export async function readShare(hash: string) {
       headworks: headworks ?? undefined,
       mossGrowth: mossGrowth ?? undefined,
       debrisFeed: debrisFeed ?? undefined,
+      swimAge: swimAge ?? undefined,
       time,
       signalTime,
       riverTravel,

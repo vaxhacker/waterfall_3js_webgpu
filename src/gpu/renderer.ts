@@ -1,3 +1,4 @@
+import { SwimmingParty } from './swimmers'
 import { railVertices } from './benson-bridge'
 import { hasGorge } from '../sim/basalt-gorge'
 import { boils } from '../sim/boil-away'
@@ -181,6 +182,7 @@ export class Renderer {
   private slide?: RockSlide
   private slideKey: string | undefined
   private fireMap?: FireMap
+  private party?: SwimmingParty
   private readonly objects: SceneObjects
   get poppies() {
     return this.objects.poppies
@@ -874,6 +876,7 @@ export class Renderer {
     this.mist?.destroy()
     this.releaseWaterLight()
     this.unusedHistory.destroy()
+    this.party?.destroy()
     this.objects.destroy()
     this.shadows.releaseFixed()
     this.assets.release()
@@ -1036,6 +1039,13 @@ export class Renderer {
       this.dyeAtlas.update(cmd, sim.dye, s)
       this.dyeAtlas.roll(cmd, sim.dye, s, sim.transit, sim.time)
     }
+  }
+
+  private drawParty(pass: GPURenderPassEncoder, variant: Variant) {
+    if (!this.party?.count) return
+    pass.setPipeline(variant(this.p.bank(this.flooded ? 'floodRocks' : 'rocks', this.own)))
+    pass.setBindGroup(1, this.assets.swimmerPass())
+    this.party.draw(pass)
   }
 
   // Blend the soft edges of the bamboo over what is already in the picture.
@@ -1227,6 +1237,13 @@ export class Renderer {
     // a partly written frame if encoding or submission fails.
     this.latest = undefined
     const view = this.prepareView(output, camera, sim, s, steps, mix, layer)
+    if (view.s.divers && !view.s.hardFloor) {
+      this.party ??= new SwimmingParty()
+      this.party.prepare(this.device, sim, view.s)
+    } else if (this.party) {
+      this.party.destroy()
+      delete this.party
+    }
     const water = this.advanceWater(view)
     const world = this.prepareWorld(view, water)
     const reflections = this.prepareReflections(view, water, world)
@@ -2117,6 +2134,7 @@ export class Renderer {
         (pass, vp, face) => {
           draws.terrain.probe(pass, base, vp, face)
           light.scenery.probe(pass, base)
+          this.drawParty(pass, ordinary)
           this.assets.props.draw(
             pass,
             s,
@@ -2200,6 +2218,7 @@ export class Renderer {
       const side = i ? 'mirror' : 'camera'
       light.scenery.draw(pass, variant, side, vp, perMeter, plantPixels)
       if (moss) terrain.coat(pass, terrainView, moss, draws.stands)
+      this.drawParty(pass, variant)
       this.assets.props.draw(
         pass,
         s,
