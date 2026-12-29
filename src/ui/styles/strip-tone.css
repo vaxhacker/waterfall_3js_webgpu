@@ -34,8 +34,6 @@
 .plate[data-model="Class A"] { --paint: #574b48; --cap: #ff8266; }
 .plate[data-model=Discrete] { --paint: #23314a; --cap: #74bcfe; }
 .plate[data-bypassed] .dial { opacity: .68; filter: grayscale(.7); }
-.switches { display:flex; gap:2px; }
-.switches button { flex:1; padding:0 1px; }
 .selector {
   display: grid;
   align-items: center;

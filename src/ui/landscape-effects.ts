@@ -5,7 +5,7 @@ import { flightPresets } from '../sim/flight-design'
 import { ventPresets } from '../sim/fumarole-design'
 import { deviceKeys, localPatch, trackName, type DeviceKey } from '../sim/insert-design'
 import { automated } from '../sim/macros'
-import { rackOrder } from '../sim/rack-edit'
+import { arrangeRack, rackOrder } from '../sim/rack-edit'
 import { reverbPresets } from '../sim/reverb-design'
 import { editRoute } from '../sim/routing'
 import { sceneSensors } from '../sim/scene-detectors'
@@ -60,8 +60,7 @@ function program(track: Bus, title: string, description: string, effects: readon
     resolve(s) {
       const order = rackOrder(s, track)
       const add = effects.filter(id => !order.includes(id))
-      const changes: Partial<Settings> = {}
-      if (add.length) changes.effectChains = { ...s.effectChains, [track]: [...order, ...add] }
+      const changes = add.length ? arrangeRack(s, track, [...order, ...add]) : {}
       for (const key of fields) {
         const value = patch[key]
         if (value !== undefined && s[key] !== value && !protectedDial(s, key)) changes[key] = value

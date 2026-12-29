@@ -8,6 +8,10 @@ import { trackName, type TrackId } from '../sim/insert-design'
 import { starting, vintageUnits, type Dial, type Unit, type Vintage, type VintageRack } from '../sim/vintage-design'
 import { boards } from '../sim/vintage-circuit'
 import { vintageResponse } from '../sim/vintage-filter'
+import { falls, nameplate } from './vintage-engraving'
+import type { FaceChoice } from './face-picker'
+import './face-picker'
+import { vintageChoices } from './vintage-dial-pictures'
 import { emit } from './events'
 import { RotaryDrag } from './rotary'
 import { valveBank } from './valve-bank'
@@ -85,8 +89,34 @@ const snap = (d: Dial, n: number) => {
   return Number((d.min + d.step * Math.round((x - d.min) / d.step)).toFixed(4))
 }
 
+// Preview each circuit at its own example settings. Browsing the list
+// never installs a board or changes the current channel.
+const facePaint = (u: Unit) => u.id === 'soft' || u.id === 'classic' ? '#e3dec5' : u.paint
+let models: readonly FaceChoice[] | undefined
+function modelChoice(unit: Unit): FaceChoice {
+  const v = { id: unit.id, on: true, values: { ...starting(unit), ...unit.example } }
+  const points = vintageResponse(v, 48000, Array.from({ length: 60 }, (_, i) => 20 * 1000 ** (i / 59)))
+    .map(({ db }, i) => (i + 3) + ',' + Math.max(2, Math.min(30, 16 - db)).toFixed(1)).join(' ')
+  const caps = unit.id === 'classic' || unit.id === 'console' ? ['#ec5a33', '#64bc88', '#639fef'] : [unit.cap]
+  const diagram = html`<svg viewBox="0 0 110 46" aria-hidden="true">
+    <rect x="1" y="1" width="108" height="44" rx="4" stroke="#ffffff65" fill=${facePaint(unit)}/>
+    <g transform="translate(5 7)">
+      <rect width="65" height="32" rx="2" fill="#091b1e"/>
+      <path d="M3 16H62" stroke="#fff5"/>
+      <polyline points=${points} fill="none" stroke=${unit.cap} stroke-width="2.4"/>
+    </g>
+    ${[0,1,2,3,4,5].map(i => svg`<g transform="translate(${78 + 12 * (i % 3)} ${i < 3 ? 15 : 31})">
+      <circle cy="1" r="5" fill="#101215"/>
+      <circle r="4" fill=${caps[i % caps.length]}/>
+      <path d="M0 0V-4" stroke="#101519" stroke-width="1.5" transform="rotate(${i * 28 - 60})"/>
+    </g>`)}
+  </svg>`
+  return { id: unit.id, label: unit.name, diagram, thumbnail: diagram, group: unit.family }
+}
+
 export class VintagePanel extends LitElement {
   static override properties = {
+    inline: { type: Boolean },
     scene: { attribute: false },
     track: {},
     rack: { attribute: false },
@@ -97,6 +127,7 @@ export class VintagePanel extends LitElement {
     memory: { state: true },
   }
   static override styles = [styles, valveStyles]
+  declare inline: boolean
   declare scene?: object | undefined
   private adjust: ((event: PointerEvent) => void) | undefined
   declare track: TrackId
@@ -115,7 +146,7 @@ export class VintagePanel extends LitElement {
     return this.effect ? this.fx?.[this.track]?.[this.effect] : this.rack?.[this.track]
   }
   private get current() {
-    return this.fitted ?? initial(this.effect ? vintageUnits.find((u) => u.id === 'soft')! : vintageUnits[0]!)
+    return this.fitted ?? initial(this.effect && !this.inline ? vintageUnits.find((u) => u.id === 'soft')! : vintageUnits[0]!)
   }
   protected override shouldUpdate(changed: PropertyValues<this>) {
     // Keep the latest complete bank for the next edit without repainting
@@ -127,7 +158,7 @@ export class VintagePanel extends LitElement {
     return true
   }
   protected override willUpdate(changed: PropertyValues<this>) {
-    if (changed.has('effect') || changed.has('track') || changed.has('scene')) {
+    if ((!this.inline && changed.has('effect')) || changed.has('track') || changed.has('scene')) {
       this.adjust = undefined
       this.drag.end()
       this.memory = undefined
@@ -236,6 +267,7 @@ export class VintagePanel extends LitElement {
         @pointerleave=${() => {
           this.renderRoot.querySelector('output')!.textContent = ''
         }}>
+        ${this.inline ? falls : nothing}
         ${[-1, -0.5, 0, 0.5, 1].map(
           (n) => svg`<path d=${'M40 ' + (68 - 56 * n) + 'h720'} class=${n ? '' : 'zero'}/>
           <text x="32" text-anchor="end" y=${73 - 56 * n}>${n * range}</text>`,
@@ -288,14 +320,16 @@ export class VintagePanel extends LitElement {
     const wide = d.unit === 'dB/oct' || d.titles?.some((t) => t.length > 6)
     return html`<div class=${wide ? 'control wide' : 'control'} data-key=${d.key}>
       <span>${d.label}</span>
+      ${this.inline && !d.titles ? html`<span class="ends" aria-hidden="true">
+        <span>${freqLabel(d.min * factor)}</span><span>${freqLabel(d.max * factor)}</span></span>` : nothing}
       ${
         d.stops
-          ? html`<label class="switch"><i @click=${(e: MouseEvent) => {
+          ? html`<div class="switch"><i @click=${(e: MouseEvent) => {
               e.preventDefault()
               set(d.stops![(stop! + (e.shiftKey ? -1 : 1) + d.stops!.length) % d.stops!.length]!)
             }} title="Click to step forward · Shift-click to step back" class=${d.titles ? 'toggle' : 'detent'} style=${'--turn:' + (pos * 270 - 135) + 'deg;--slot:' + pos * 100 + '%'}>
-        </i><select aria-label=${name} @change=${change}>
-        ${d.stops.map((n) => html`<option .selected=${n === x} value=${n}>${format(d, n)}</option>`)}</select></label>`
+        </i><dial-picker .label=${name} .value=${String(x)} .options=${vintageChoices(d, format)}
+          @choose=${(e: CustomEvent<string>) => set(Number(e.detail))}></dial-picker></div>`
           : html`<label class="pot"><i style=${'--turn:' + (pos * 270 - 135) + 'deg'}></i>
         <input type="range" min=${min} max=${max} step=${d.step} .value=${String(value)} aria-label=${name}
           aria-valuetext=${format(d, readout)} @input=${change}
@@ -317,24 +351,49 @@ export class VintagePanel extends LitElement {
     const u = unitFor(v)
     const electronics = v.values.color === 5 || v.values.sat
     const [group, ...controls] = u.groups.at(-1)!
-    return html`<article class=${u.id} style=${'--paint:' + u.paint + ';--cap:' + u.cap}>
-      <header><div><small>WATERFALL   /   ${trackName(this.track)} ${this.effect ?? ''}</small>
+    if (this.inline) models ??= vintageUnits.map(modelChoice)
+    const actions = html`<footer><p>${u.guide}</p>
+        <div><button @click=${() => this.write({ ...v, on: true, values: { ...starting(u), ...u.example } })}>Try sound</button>
+        <button @click=${() => this.write({ ...v, values: starting(u) })}>Reset</button>
+        <button @click=${() => {
+          this.memory = v
+        }}>Store A</button>
+        <button ?disabled=${!this.memory} @click=${() => {
+          const a = this.memory
+          this.memory = v
+          this.write(a)
+        }}>Swap A/B</button>
+        ${this.inline ? nothing : html`<button @click=${() => {
+          this.write()
+          this.dialog.close()
+        }}>Remove</button>`}</div>
+        <small>${this.inline ? '' : this.effect
+          ? (this.effect === 'Peak' ? 'Before Peak' : 'After ' + this.effect) + ' · follows device bypass · '
+          : 'After Tone · before the rack · '}Drag dots to tune<span class="mouse"> · Shift for fine moves · double-click a knob to reset</span><span class="finger"> · Slide knobs sideways · Swipe up to scroll</span></small>
+      </footer>`
+    return html`<article class=${u.id} style=${'--paint:' + (this.inline ? facePaint(u) : u.paint) + ';--cap:' + u.cap}>
+      <header>${this.inline ? html`
+        ${nameplate}
+        <face-picker frames class="model" label="EQ+ model" .value=${u.id} .options=${models}
+          hint="Choose a circuit. The pictures show its example response."
+          @choose=${(e: CustomEvent<string>) => this.select(e.detail)}></face-picker>
+        <small class="family">${u.family}</small>` : html`
+        <div><small>WATERFALL   /   ${trackName(this.track)} ${this.effect ?? ''}</small>
         <h2>${u.name}</h2></div>
         <select class="model" aria-label="Vintage equalizer" @change=${(e: Event) => this.select((e.target as HTMLSelectElement).value)}>
           ${[...new Set(vintageUnits.map((m) => m.family))].map(
             (f) => html`<optgroup label=${f}>
           ${vintageUnits.filter((m) => m.family === f).map((m) => html`<option value=${m.id} .selected=${m === u}>${m.name}</option>`)}</optgroup>`,
           )}
-        </select>
-        <button class="power" aria-pressed=${v.on} @click=${() => this.write({ ...v, on: !v.on })}>${v.on ? 'EQ in' : 'Switch in'}</button>
-        <button aria-label="Close vintage equalizer" @click=${() => this.dialog.close()}>✕</button>
+        </select>`}
+        <button class="power" aria-label=${this.inline ? 'EQ+ power' : nothing} aria-pressed=${v.on} @click=${() => this.write({ ...v, on: !v.on })}>${v.on ? 'EQ in' : 'Switch in'}</button>
+        ${this.inline ? nothing : html`<button aria-label="Close vintage equalizer" @click=${() => this.dialog.close()}>✕</button>`}
       </header>
       ${guard([u, this.rate, v.on, ...u.dials.map((d) => (colorOnly.has(d.key) ? undefined : v.values[d.key]))], () => this.plot(v))}
-      <section>
-        ${u.groups.slice(0, -1).map(
-          ([name, ...dials]) => html`<fieldset><legend>${name}</legend>
-          ${dials.map((d) => this.dial(v, name, d))}</fieldset>`,
-        )}
+      <section>${u.groups.slice(0, -1).map(
+        ([group, ...dials]) => html`<fieldset style=${this.inline ? '--dials:' + dials.length : nothing}><legend>${group}</legend>
+        ${dials.map((d) => this.dial(v, group, d))}</fieldset>`,
+      )}
         ${electronics ? html`<fieldset class="electronics">
           <legend>${v.values.color ? boards[v.id]!.name : 'Saturation'}</legend>
           ${controls.map((d) =>
@@ -356,27 +415,12 @@ export class VintagePanel extends LitElement {
             ? 'Cathode sets the valve bias. Sag controls supply droop. The socket shows idle voltage and current.'
             : 'Drive sets the input level. Age shifts components and supply recovery. L/R drift sets the stereo tolerance.'}
         Try 4× on bright, overdriven sounds. It takes about twice the CPU. The plot shows the nominal linear response.</small>` : nothing}
-      <footer><p>${u.guide}</p>
-        <div><button @click=${() => this.write({ ...v, on: true, values: { ...starting(u), ...u.example } })}>Try sound</button>
-        <button @click=${() => this.write({ ...v, values: starting(u) })}>Reset</button>
-        <button @click=${() => {
-          this.memory = v
-        }}>Store A</button>
-        <button ?disabled=${!this.memory} @click=${() => {
-          const a = this.memory
-          this.memory = v
-          this.write(a)
-        }}>Swap A/B</button>
-        <button @click=${() => {
-          this.write()
-          this.dialog.close()
-        }}>Remove</button></div>
-        <small>${this.effect ? (this.effect === 'Peak' ? 'Before Peak' : 'After ' + this.effect) + ' · follows device bypass' : 'After Tone · before the rack'} · Drag dots to tune<span class="mouse"> · Shift for fine moves · double-click a knob to reset</span><span class="finger"> · Slide knobs sideways · Swipe up to scroll</span></small>
-      </footer>
+      ${this.inline ? html`<details class="actions"><summary>Compare, reset &amp; tips</summary>${actions}</details>` : actions}
     </article>`
   }
   protected override render() {
     const v = this.fitted
+    if (this.inline) return this.panel(this.current)
     return html`<button class="open" aria-haspopup="dialog" title="Vintage equalizers" aria-label=${this.effect ? 'Vintage stage · ' + this.effect : 'Open vintage equalizers'}
       data-active=${String(!!v?.on)} @click=${async () => {
         this.opened = true

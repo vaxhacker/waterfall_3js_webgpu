@@ -145,6 +145,12 @@ export class EffectRack {
   // authored scene, and a route can mask a genuine edit on this device.
   private insert(track: TrackId, device: RackEffect, enabled: boolean | 'preview', rate?: number, paused = false) {
     const { settings, base } = this.host
+    if (device === 'EQ+') {
+      const s = base ?? settings
+      return html`<vintage-panel inline .track=${track} .scene=${this.visit} .rate=${rate}
+        .effect=${s.vintageEQ?.[track] ? undefined : device}
+        .rack=${s.vintageEQ} .fx=${s.vintageFX}></vintage-panel>`
+    }
     const pins = enabled === 'preview' ? undefined : this.host.pins
     const render = () => this.face(track, device, enabled === true, rate, paused, pins)
     // Return tape uses its own wet-only head instead of the insert addresses.
@@ -244,9 +250,10 @@ export class EffectRack {
       (device, i) => {
         const title = device === 'Reverb' ? 'Reverb insert' : effectNames[device]
         const key = track + device
+        const legacy = device === 'EQ+' && (this.host.base ?? this.host.settings).vintageEQ?.[track]
         return html`<rack-device role="region" data-device=${device}
         aria-label=${trackName(track) + ' · ' + title} .heading=${title} .number=${i + (track === 'Master' ? 1 : 2)}
-        .track=${track} .stage=${device} .reader=${enabled && !paused ? reader : undefined}
+        .track=${track} .stage=${legacy ? 'Channel' : device} .reader=${enabled && !paused ? reader : undefined}
         .folded=${this.folded.has(key)} .offset=${i} .length=${order.length}
         @fold-device=${(e: CustomEvent<boolean>) => {
           if (e.detail) this.folded.add(key)
@@ -256,8 +263,8 @@ export class EffectRack {
         @remove-device=${() => this.change(track, { remove: device })}
         @move-device=${(e: CustomEvent<number>) => this.change(track, { move: device, to: e.detail })}>
         ${this.insert(track, device, enabled, sampleRate, paused)}
-        <vintage-panel .track=${track} .scene=${this.visit} .rate=${sampleRate}
-          .effect=${device} .fx=${(this.host.base??this.host.settings).vintageFX}></vintage-panel>
+        ${device === 'EQ+' ? null : html`<vintage-panel .track=${track} .scene=${this.visit} .rate=${sampleRate}
+          .effect=${device} .fx=${(this.host.base??this.host.settings).vintageFX}></vintage-panel>`}
       </rack-device>`
       },
     )

@@ -10,6 +10,7 @@ import styles from './styles/rack-add.css'
 
 export const effectNames: Record<RackEffect, string> = {
   EQ: 'Equalizer',
+  'EQ+': 'EQ+',
   Glue: 'Glue compressor',
   Tape: 'Tape',
   Reverb: 'Reverb',

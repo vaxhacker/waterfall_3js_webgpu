@@ -119,7 +119,9 @@ async function render({ rate, all, effects, vintage, frames, steps, pairs }) {
     // their record heads separately. Reading only audioFx* would miss both.
     const controls = [...insertOwners.values()].filter((o) => o.id === 'Falls' && o.device === effect).map((o) => o.key)
     const [power, blend] = deviceControls(effect)
-    if (!controls.length) throw Error('No template dials for ' + effect)
+    const standalone = effect === 'EQ+'
+    if (!standalone && !controls.length) throw Error('No template dials for ' + effect)
+    const dialCount = standalone ? 1 + Math.max(...vintageUnits.map(u => u.dials.length)) : controls.length
     let maximum = 0,
       loudest,
       quiet = 0,
@@ -131,7 +133,7 @@ async function render({ rate, all, effects, vintage, frames, steps, pairs }) {
     const pairRows = pairs && controls.length ? endpoints(controls.length) : null
     for (let first = 0; first < tracks.length; first += 8) {
       const group = tracks.slice(first, first + 8)
-      const count = steps ? 4 + 2 * controls.length : 8
+      const count = steps ? 4 + 2 * dialCount : 8
       const length = count * frames
       await renderGroup(first, group, pairRows ? (3 + 2 * pairRows.length) * frames : length)
     }
@@ -157,11 +159,11 @@ async function render({ rate, all, effects, vintage, frames, steps, pairs }) {
           head = effect === 'Tape' && (track === 'TapeA' || track === 'TapeB')
         const key = (k) =>
           head ? 'audio' + track + (k === 'audioTapeBypass' ? 'HeadBypass' : k.slice('audioTape'.length)) : bank[k]
-        const bypass = key(power),
+        const bypass = power && key(power),
           wet = blend && !head ? key(blend) : undefined
         const own = controls.filter((k) => !(head && k === blend)).map(key)
         for (const addr of own) if (!catalogue[addr]) throw Error([track, effect, 'unknown dial', addr].join(' '))
-        if (!bypass || !catalogue[bypass]) throw Error('bad bypass ' + effect)
+        if (!standalone && (!bypass || !catalogue[bypass])) throw Error('bad bypass ' + effect)
         const unit = vintageUnits[(first + index + order.indexOf(effect)) % vintageUnits.length]
         const board = {
           id: unit.id,
@@ -194,7 +196,21 @@ async function render({ rate, all, effects, vintage, frames, steps, pairs }) {
         function setDials(turn) {
           // All-max often also means bypass. Include that exact frame, then
           // repeat with power forced on so it cannot hide a broken processor.
-          if (steps) {
+          if (standalone) {
+            // The circuit lives in an immutable row, with individual ranges
+            // and switches for each model. Change a fresh row on every tick.
+            const values = { ...board.values }
+            const endpoint = Math.floor((turn - 1) / 2)
+            const on = steps ? endpoint !== unit.dials.length || turn % 2 === 0 : turn !== 2
+            if (!on) keysMoved.add(track + '/' + unit.id + '/on')
+            for (const [i, d] of unit.dials.entries()) {
+              if (steps ? i !== endpoint : turn === 0 || turn === 6) continue
+              const high = steps ? turn % 2 === 0 : turn !== 1 && (turn < 4 || (i + turn) % 2 === 0)
+              values[d.key] = high ? d.max : d.min
+              keysMoved.add(track + '/' + unit.id + '/' + d.key)
+            }
+            state.vintageFX = { [track]: { [effect]: { id: unit.id, on, values } } }
+          } else if (steps) {
             // Restore the last field before the next one. For a power
             // or wet control the endpoint itself wins over the test's
             // usual active, part-wet setup. Otherwise a sweep could
@@ -224,7 +240,7 @@ async function render({ rate, all, effects, vintage, frames, steps, pairs }) {
               if (turn > 0) keysMoved.add(k)
             }
           }
-          if (!steps && turn !== 2) {
+          if (!standalone && !steps && turn !== 2) {
             state[bypass] = 0
             if (wet && (turn === 0 || turn === 4 || turn === 5 || turn === 6)) state[wet] = 65
             state.audioTempo = turn % 2 === 0 ? 200 : 40

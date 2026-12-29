@@ -21,6 +21,7 @@ Select a channel by name in Mixer. The rack reads from top to bottom. Opening an
 
 | Add effect | What to try |
 | --- | --- |
+| [EQ+](VINTAGE-EQ.md) | Choose a vintage equalizer by its response picture. Try it before or after Tape. |
 | Equalizer, Tape, [Glue compressor](GLUE.md) | Move EQ ahead of Tape to drive its input. Move Glue after Tape to control the result. |
 | Bitcrusher | Start with Eight-bit tails, then Broken pocket. Rate and Bits work independently. |
 | Reverb, BLKH0LE | Add a local space while keeping both returns free. |
@@ -37,7 +38,7 @@ Select a channel by name in Mixer. The rack reads from top to bottom. Opening an
 | [UNDERTOW](UNDERTOW.md) | Split the sound into four bands. Shape each attack, tune feedback and morph between distortion presets. |
 | Peak limiter | Limit sample peaks at this point in the chain. The final Master protection stays in place. |
 
-**Saved scenes.** Older scenes without an explicit order use Tape → EQ → Glue, then Bitcrusher on Master. Its saved device ID remains `Converter`. The editor shows the configured and modulated effects. The first rack edit stores the visible order in `effectChains`. An explicit `[]` leaves only the fixed stages.
+**Saved scenes.** Older scenes without an explicit order use Tape → EQ → Glue, then Bitcrusher on Master. Its saved device ID remains `Converter`. The editor shows the configured and modulated effects. The first rack edit stores the visible order in `effectChains`. An explicit `[]` leaves only the fixed stages. A legacy EQ+ saved on the strip appears first. It stays fixed after Tone until you move or remove it.
 
 With Echo or Reverb bypassed, a return can still supply parallel tape, EQ or compression. If every remaining insert is empty, bypassed, flat or waiting for an external key, the return stays silent. An open spatial effect supplies only its wet sound. A silent Multitap pattern therefore stays silent.
 
