@@ -723,6 +723,10 @@ test('a cut with Full only still waits for the newest material during startup', 
     showLoadingView() {},
   })
   const first = m.preset(0), next = m.preset(1)
+  // A renderer handle alone does not mean that startup has attached it.
+  lab.prepareSwitch(first, true)
+  assert.deepEqual(calls, [])
+  lab.awaitingFirstFrame = true
   lab.prepareSwitch(first, true)
   lab.prepareSwitch(next, true)
   assert.deepEqual(calls, [[first, 'cut'], [next, 'cut']])

@@ -367,6 +367,9 @@ export class Lab {
   ready = false
   onStats = () => {}
   onLoadingView = (_visible: boolean, _finished = false) => {}
+  // Restoring a session can select several decks before startup. Wait for
+  // initialize to attach the first renderer before asking for a replacement.
+  private awaitingFirstFrame = false
   private loadingView: LoadingView | undefined
   private loadingFade: Animation | undefined
   private stopLoadingView(finished = false) {
@@ -982,6 +985,7 @@ export class Lab {
     const renderer = await create(maps, this.budget.render(this.settings))
     if (!current()) return renderer.destroy()
     this.stage.attach(renderer)
+    this.awaitingFirstFrame = true
     landscapes.shaders = (s) => this.renderer?.prepareLand(this.budget.render(s))
     // The plain passes are there. A land with its own would compile them in its first frame.
     await landscapes.shaders(this.settings)
@@ -1192,6 +1196,7 @@ export class Lab {
   /** Stop work that belongs to this device. Keep the CPU landscape cache,
    * camera, both sides of a mix, the audio graph and the broadcast alive. */
   private releaseGraphics() {
+    this.awaitingFirstFrame = false
     delete this.mosaic
     this.sceneLoad = undefined
     this.stopLoadingView()
@@ -1305,7 +1310,7 @@ export class Lab {
     } : undefined
     // Full only has no preview, but the first attached renderer still needs
     // to prepare a replacement selection before drawing its first frame.
-    const retarget = cut && !this.ready && (!!this.loadingView || (!!this.renderer && !this.compact && !this.pacer.software))
+    const retarget = cut && !this.ready && (!!this.loadingView || (this.awaitingFirstFrame && !this.compact && !this.pacer.software))
     this.stopLoadingView()
     this.exposure?.abort(new Error('The scene changed during the exposure.'))
     this.resetProbe()
@@ -1846,6 +1851,7 @@ export class Lab {
       if (sample) sample.completionMs = completed - sample.atMs
       if (!this.ready) {
         const restored = this.recovering
+        this.awaitingFirstFrame = false
         this.ready = true
         this.opening?.complete()
         if (restored) {
