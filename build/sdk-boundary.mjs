@@ -6,6 +6,9 @@ const sdk = (...ids) => ids.map(id => prefix + id)
 // One source per public entry. A package build must leave sibling imports
 // public so importing a part and its parent never creates two instances.
 const entries = {
+  automation: ['packages/sdk/automation.ts', ...sdk('webmcp', 'waterfall-script')],
+  webmcp: ['packages/sdk/webmcp.ts'],
+  'waterfall-script': ['packages/sdk/waterfall-script.ts', '@babel/parser', '@babel/types'],
   'audio/module': ['src/sim/audio-module.ts'],
   'audio/eq/mastering-path': ['src/sim/mastering-path.ts', ...sdk('audio/mastering'), ...sdk('audio/mastering-worklet'), ...sdk('audio/module')],
   'audio/mastering-worklet': ['src/audio/mastering-worklet.ts'],

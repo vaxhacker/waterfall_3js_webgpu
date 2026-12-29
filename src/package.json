@@ -68,6 +68,7 @@
     "./audio/triode": "./audio/triode.ts",
     "./audio/true-peak": "./audio/true-peak.ts",
     "./audio/variable-clock": "./audio/variable-clock.ts",
+    "./automation/app": "./webmcp/app.ts",
     "./automation/automation": "./webmcp/automation.ts",
     "./automation/automation-tools": "./webmcp/automation-tools.ts",
     "./automation/binding-tools": "./webmcp/binding-tools.ts",

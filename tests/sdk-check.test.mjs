@@ -49,6 +49,21 @@ test('example libraries share the same gate as their launchers, including type-o
   }
 })
 
+test('examples and Studio use the shared tool registrar and never evaluate browser code as a script', () => {
+  for (const file of [editor, 'examples/video/main.ts']) {
+    for (const access of ['window.toolManager', 'navigator?.modelContext', 'registry["registerTool"]', 'r.unregisterTool']) {
+      const [violation] = compare(parse('const api = ' + access, file))
+      assert.match(violation.error, /SDK WebMCP registrar/)
+    }
+  }
+  for (const source of ['eval(source)', 'new Function(source)', 'Function(source)()']) {
+    const [violation] = compare(parse(source, 'examples/controls/main.ts'))
+    assert.match(violation.error, /SDK WaterfallScript interpreter/)
+  }
+  assert.deepEqual(compare(parse('registry.registerTool(tool)', 'packages/sdk/webmcp.ts')), [])
+  assert.deepEqual(compare(parse("import { appAutomation } from '@waterfallsim/sdk/automation'", 'examples/notes/main.ts')), [])
+})
+
 test('an example cannot reach through another component to use its internal layout', () => {
   const file = 'examples/next/main.ts'
   for (const expression of ['windowHost.renderRoot', 'child?.shadowRoot', 'desk["renderRoot"]', "widget?.['shadowRoot']"]) {

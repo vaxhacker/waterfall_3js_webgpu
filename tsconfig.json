@@ -95,6 +95,15 @@
       ],
       "@waterfallsim/sdk/parameters/dials": [
         "./src/sim/dials.ts"
+      ],
+      "@waterfallsim/sdk/automation": [
+        "./packages/sdk/automation.ts"
+      ],
+      "@waterfallsim/sdk/waterfall-script": [
+        "./packages/sdk/waterfall-script.ts"
+      ],
+      "@waterfallsim/sdk/webmcp": [
+        "./packages/sdk/webmcp.ts"
       ]
     },
     "resolveJsonModule": true,

@@ -122,13 +122,33 @@
     "./parameters/dials": {
       "types": "./types/parameters/dials.d.ts",
       "import": "./parameters/dials.js"
+    },
+    "./automation": {
+      "types": "./types/automation.d.ts",
+      "import": "./automation.js"
+    },
+    "./waterfall-script": {
+      "types": "./types/waterfall-script.d.ts",
+      "import": "./waterfall-script.js"
+    },
+    "./webmcp": {
+      "types": "./types/webmcp.d.ts",
+      "import": "./webmcp.js"
     }
   },
   "peerDependencies": {
-    "lit": "^3.3.3"
+    "lit": "^3.3.3",
+    "@babel/parser": "^7.28.6",
+    "@babel/types": "^7.29.20"
   },
   "peerDependenciesMeta": {
     "lit": {
+      "optional": true
+    },
+    "@babel/parser": {
+      "optional": true
+    },
+    "@babel/types": {
       "optional": true
     }
   }

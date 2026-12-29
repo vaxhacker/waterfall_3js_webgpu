@@ -53,6 +53,17 @@ export function importsOf(api, file, text) {
         if ((key === 'renderRoot' || key === 'shadowRoot') && node.expression.kind !== K.ThisKeyword)
           imports.push({ file, line: line(node), id: node.getText(), error: 'Use a public component method or a view reference' })
       }
+      // One shared registrar owns browser compatibility and removal on abort.
+      // Catch computed string keys too, including a method saved for later.
+      if (file !== 'packages/sdk/webmcp.ts' &&
+        (node.kind === K.PropertyAccessExpression || node.kind === K.ElementAccessExpression)) {
+        const key = node.name?.text ?? node.argumentExpression?.text
+        if (['registerTool', 'unregisterTool', 'modelContext', 'toolManager'].includes(key))
+          imports.push({ file, line: line(node), id: node.getText(), error: 'Use the SDK WebMCP registrar' })
+      }
+      if (example && (node.kind === K.CallExpression || node.kind === K.NewExpression) &&
+          node.expression.kind === K.Identifier && ['eval','Function'].includes(node.expression.text))
+        imports.push({ file, line: line(node), id: node.expression.text, error: 'Use the SDK WaterfallScript interpreter' })
       if (node.kind === K.CallExpression) {
         const fn = node.expression
         if (fn.kind === K.ImportKeyword && ![K.StringLiteral, K.NoSubstitutionTemplateLiteral].includes(node.arguments[0]?.kind)) {
@@ -66,7 +77,8 @@ export function importsOf(api, file, text) {
       }
       node.forEachChild(visit)
     }
-    if ((example && /(?:shadow|render)Root/.test(text)) || text.includes('require') || /\bimport\s*[(./]/.test(text)) visit(source)
+    if ((example && /(?:shadow|render)Root|\b(?:Function|eval)\b/.test(text)) ||
+        /registerTool|modelContext|toolManager/.test(text) || text.includes('require') || /\bimport\s*[(./]/.test(text)) visit(source)
     return imports.sort((a, b) => a.line - b.line)
   } finally {
     lease.dispose()
@@ -137,7 +149,7 @@ export function classify(edge, rules) {
     return fail('Private import. ' + (name ? 'Use ' + name : 'Declare a public entry before importing code'))
   }
   if (owner) {
-    if (!coreAllows(owner, id) || (id !== 'lit' && !rules.core.has(id))) return fail(owner + ' cannot depend on ' + id)
+    if (!coreAllows(owner, id) || (id.startsWith('@waterfallsim/') && !rules.core.has(id))) return fail(owner + ' cannot depend on ' + id)
     return
   }
   if (file.startsWith('packages/sdk/')) return fail('Unregistered Core implementation')
