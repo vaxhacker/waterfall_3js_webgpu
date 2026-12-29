@@ -288,25 +288,41 @@ export const agentTools: readonly AgentTool[] = [
   ...logTools,
 ]
 
+/** Use the same validation for the in-page terminal and WebMCP. A synchronous
+ * read stays synchronous so it can be used in a WaterfallScript expression. */
+function invoke(tool: AgentTool, host: AgentHost, input: unknown, signal?: AbortSignal): unknown {
+  if (!tool.annotations.readOnlyHint && host.blocked) throw Error(host.blocked)
+  if (signal?.aborted) throw Error('The request was cancelled.')
+  if (input !== undefined && (!input || typeof input !== 'object' || Array.isArray(input)))
+    throw Error('Provide the tool arguments as an object.')
+  const args = (input ?? {}) as Args
+  const known = Object.keys(tool.inputSchema.properties)
+  const unknown = Object.keys(args).filter((key) => !known.includes(key))
+  if (unknown.length) throw Error(`${tool.name} has no ${unknown.join(', ')}. ${known.length ? `It takes ${known.join(', ')}.` : 'It takes nothing.'}`)
+  // A queued fader move still has A active, even when the dial points at B.
+  // Keep navigation and cancellation available without editing the wrong side.
+  if (host.waitingForMix && !tool.annotations.readOnlyHint && tool.name !== 'mix_scenes' &&
+      !(tool.name === 'finish_mix' && args.action !== 'apply') &&
+      !(tool.name === 'do_action' && ['pause', 'resume', 'sound_off'].includes(String(args.action))))
+    throw Error('The other side of the mix is loading. Wait for get_status to show loading false, or cancel the mix.')
+  return tool.run(host, args, signal)
+}
+
+/** Only catalogued operations cross this boundary. Never give a script the
+ * host, a callable from the host, or access to arbitrary object properties. */
+export function simulatorCommands(host: AgentHost, signal?: AbortSignal) {
+  return (name: string, input: Args) => {
+    const tool = agentTools.find(item => item.name === name)
+    if (!tool) throw Error(`Unknown simulator operation ${name}.`)
+    return invoke(tool, host, input, signal)
+  }
+}
+
 /** An answer for the agent. Chrome drops the message of an error that a tool
  * throws, so a refusal is an answer too and says what to do instead. */
 export async function runTool(tool: AgentTool, host: AgentHost, input: unknown, signal?: AbortSignal): Promise<unknown> {
   try {
-    if (!tool.annotations.readOnlyHint && host.blocked) throw Error(host.blocked)
-    if (signal?.aborted) throw Error('The request was cancelled.')
-    if (input !== undefined && (!input || typeof input !== 'object' || Array.isArray(input)))
-      throw Error('Provide the tool arguments as an object.')
-    const args = (input ?? {}) as Args
-    const known = Object.keys(tool.inputSchema.properties)
-    const unknown = Object.keys(args).filter((key) => !known.includes(key))
-    if (unknown.length) throw Error(`${tool.name} has no ${unknown.join(', ')}. ${known.length ? `It takes ${known.join(', ')}.` : 'It takes nothing.'}`)
-    // A queued fader move still has A active, even when the dial points at B.
-    // Keep navigation and cancellation available without editing the wrong side.
-    if (host.waitingForMix && !tool.annotations.readOnlyHint && tool.name !== 'mix_scenes' &&
-        !(tool.name === 'finish_mix' && args.action !== 'apply') &&
-        !(tool.name === 'do_action' && ['pause', 'resume', 'sound_off'].includes(String(args.action))))
-      throw Error('The other side of the mix is loading. Wait for get_status to show loading false, or cancel the mix.')
-    return await tool.run(host, args, signal)
+    return await invoke(tool, host, input, signal)
   } catch (error) {
     return { error: error instanceof Error ? error.message : String(error) }
   }

@@ -1,9 +1,10 @@
 import type { BindingHost, BindingView, Profile } from '@waterfallsim/studio/controls/profiles'
+import { operations, publicResult, SimulatorCall } from '@waterfallsim/studio/ui/script-automation'
 import { bindingCommand, BindingLine } from '@waterfallsim/studio/ui/script-bindings'
 import { documentation, examples } from '@waterfallsim/studio/ui/script-help'
 import { scriptCompletion, scriptHint } from '@waterfallsim/studio/ui/script-prompt'
 import { appNotes } from '@waterfallsim/studio/ui/app-notes'
-import { called, components, makePanel, nativeApp, scenesCalled, transport, type Clock, type Playback } from '@waterfallsim/studio/ui/script-studio'
+import { called, components, makePanel, nativeApp, scenesCalled, transport, type Clock, type Playback, type StudioHost } from '@waterfallsim/studio/ui/script-studio'
 import { Diagnostic, display, Fields, Part, WaterfallScript, type Host, type ScriptFunction, type Value as Result } from '@waterfallsim/studio/scene/waterfall-script'
 import { soundOptions, show, type Spend, type Value } from '@waterfallsim/studio/ui/script-data'
 import type { Tour } from '@waterfallsim/studio/scene/tours'
@@ -29,6 +30,9 @@ import { sceneName, stepWords } from '@waterfallsim/studio/ui/step-words'
 import { idleIn } from '@waterfallsim/studio/ui/why-idle'
 /** What the listener asks of the simulator, in this order. */
 export interface Answer {
+  readonly value?: unknown
+  /** A deferred simulator reply replaces the last line of its own entry. */
+  readonly pending?: Promise<Line>
   readonly bindings?: Profile
   readonly showBinding?: BindingView
   readonly lines: readonly Line[]
@@ -48,6 +52,10 @@ export interface Answer {
 }
 /** What a line can read of the app, besides the settings. */
 export interface AppView {
+  /** SDK sessions return only data and do not have a window to mount a panel in. */
+  readonly headless?: boolean
+  readonly beforeEdit?: () => void
+  readonly automation?: StudioHost['automation']
   readonly bindings?: BindingHost['read'] | undefined
   readonly clock?: Clock | undefined
   readonly tours?: (() => Tour[]) | undefined
@@ -118,6 +126,7 @@ export class SceneScript {
 }
 
 class Submission implements Host {
+  private readonly simulator: SimulatorCall
   readonly actions: ScriptFunction[] = []
   private clear = false
   private reset = false
@@ -144,19 +153,27 @@ class Submission implements Host {
   private leaving = false
 
   constructor(private readonly language: WaterfallScript, settings: Settings, private readonly app: AppView) {
+    this.simulator = new SimulatorCall(app.automation)
     this.base = this.work = settings
     this.bindings = app.bindings ? new BindingLine(app.bindings()) : undefined
   }
 
-  beginStatement() { this.presented = false }
+  beginStatement() {
+    if (this.simulator.pending) throw Error('Put the simulator action last.')
+    this.presented = false
+  }
   knows(name: string) { return Object.hasOwn(examples, name) || !!field(name) }
 
   call(name: string, args: Result[], spend: Spend, direct: boolean): Result {
+    if (this.simulator.pending) throw Error('Use one simulator action at the end of the submission.')
     const id = commandName(name)
+    const tool = operations.get(name)
     this.listing = []
     spend(80)
     let result: Result
-    if (id === 'print') {
+    if (tool) {
+      result = this.simulator.call(tool, args, spend)
+    } else if (id === 'print') {
       const parts = args.map(item => {
         const s = typeof item === 'string' ? item : display(item)
         spend(s.length)
@@ -195,6 +212,13 @@ class Submission implements Host {
 
   finish(result: Result, fromButton: boolean): Answer {
     const { glides, visit, windows, travel, leaving } = this
+    if (this.app.headless && (result instanceof Part || leaving || this.focusPanel !== undefined))
+      throw Error('This command needs the WaterfallScript window.')
+    const editing = this.asked.size || this.altered.size || glides.size || visit !== undefined ||
+      windows.size || travel || this.playback || this.bindings?.profile || this.bindings?.view
+    if (this.simulator.pending && (editing || this.focusPanel !== undefined || this.clear || leaving || result !== undefined))
+      throw Error('Run a simulator action separately from other edits and results.')
+    if (editing) this.app.beforeEdit?.()
     if (this.playback && (visit !== undefined || travel || this.asked.size || this.altered.size || glides.size))
       throw Error('Use playback commands on a separate line from scene edits.')
     if (travel && (this.asked.size || this.altered.size || glides.size || visit !== undefined)) throw Error('Going through the history needs a line without other changes to the scene.')
@@ -222,11 +246,15 @@ class Submission implements Host {
       const only = fromButton && changed.length === 1 ? changed[0] : undefined
       if (!only || result !== asValue(only, this.now(only))) this.lines.push({ text: display(result) })
     }
-    if (!this.lines.length && !leaving) this.lines.push({ text: 'OK' })
-    if (this.lines.reduce((size, line) => size + line.text.length + (line.note?.length ?? 0), 0) > 16_384)
+    if (!this.lines.length && !leaving && !this.simulator.pending) this.lines.push({ text: 'OK' })
+    const reserved = this.simulator.pending ? 8192 : 0
+    if (this.lines.reduce((size, line) => size + line.text.length + (line.note?.length ?? 0), reserved) > 16_384)
       throw Error('Too much output. Inspect a smaller part of it.')
     const patch = this.asked.size || this.altered.size ? this.patch() : {}
+    const pending = this.simulator.commit(this.lines)
     return { lines: this.lines, patch, glides, visit, windows, travel, bye: leaving, playback: this.playback,
+      ...(this.app.headless && { value: this.simulator.pending ? this.simulator.reply : publicResult(result) }),
+      ...(pending && { pending }),
       clear: this.clear, reset: this.reset, focusPanel: this.focusPanel,
       ...(this.bindings?.profile && { bindings: this.bindings.profile }),
       ...(this.bindings?.view && { showBinding: this.bindings.view }) }

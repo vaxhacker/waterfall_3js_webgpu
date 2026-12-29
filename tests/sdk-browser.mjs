@@ -496,6 +496,15 @@ export async function checkStudioBrowser(folder) {
     })
     assert.match(await page.locator('cascade-lab').evaluate(host => host.error), /WebGPU is unavailable/)
     const lab = page.locator('cascade-lab')
+    const status = await lab.evaluate(async host => {
+      const api = host.waterfallScript
+      const state = await api.call('get_status')
+      const answer = await api.session().run('get_status().scene')
+      return { scene: state.scene, script: answer.value, hasSurge: api.commands.some(c => c.name === 'send_surge') }
+    })
+    assert.ok(status.hasSurge)
+    assert.equal(status.scene, status.script)
+    await assert.rejects(lab.evaluate(host => host.waterfallScript.session().run('send_surge()')), /graphics failure|not running/)
     assert.deepEqual(await lab.evaluate(host => host.desktop.apps.map(app => app.id)), ['duet', 'webcam', 'gamepad', 'notes'])
     await assert.rejects(lab.evaluate(host => host.desktop.install(host.desktop.apps[0])), /duplicate desktop app/)
     await assert.rejects(lab.evaluate(host => host.desktop.open('unregistered')), /Unknown desktop app/)

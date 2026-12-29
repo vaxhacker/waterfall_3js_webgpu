@@ -111,6 +111,9 @@ import type { Reading } from '@waterfallsim/studio/graphics/probe'
 import { landscapes } from '@waterfallsim/studio/graphics/cache'
 import { readShare, readTour } from '@waterfallsim/studio/scene/share'
 import { offerTools } from '@waterfallsim/studio/automation/register'
+import { simulatorCommands } from '@waterfallsim/studio/automation/tools'
+import { createWaterfallScript } from '@waterfallsim/studio/script'
+import type { WaterfallScriptAPI, WaterfallScriptHost } from '@waterfallsim/sdk/script'
 import type { AgentHost, View } from '@waterfallsim/studio/automation/host'
 import { plainText } from '@waterfallsim/studio/scene/plain-text'
 import { readCredit } from '@waterfallsim/studio/scene/shared-document'
@@ -201,7 +204,7 @@ const rock = (Object.keys(controls) as Parameter[]).filter((key) => !assignable(
 /** Whether this chooses something that stays in its scene with all it brings. */
 const chooses = (patch: Partial<Settings>) => selectors.some((key) => patch[key] !== undefined && !goesAlong(key))
 
-export class CascadeLab extends LitElement implements HistoryShell, DesktopHost {
+export class CascadeLab extends LitElement implements HistoryShell, DesktopHost, WaterfallScriptHost {
   static override styles = shellStyles
   private readonly lab = new Lab()
   private readonly appHost = new AppHost(this.lab)
@@ -545,7 +548,8 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost 
       else shell.hearthAction(new CustomEvent('hearth-action', { detail: action }))
     },
   }))(this)
-  private agentTools: AbortController | undefined
+  private readonly agentTools = new AbortController()
+  private readonly scriptCommands = simulatorCommands(this.agentHost, this.agentTools.signal)
   private get view(): View {
     const { target } = this.lab.camera, { yaw, pitch, radius } = this.lab.camera.whereabouts(this.lab.live)
     const degrees = (angle: number) => Number((angle * 180 / Math.PI).toFixed(2))
@@ -798,6 +802,7 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost 
   timelineOpen = false
   private ruler: { tour: Tour; timing: ReturnType<typeof tourTiming> } | undefined
   private readonly scriptSession: StudioHost['session'] = {}
+  private readonly scriptTours = () => [...tours.map(t => withKeptFollow(t)), ...savedTours()]
   private readonly scriptClock: StudioHost['clock'] = () => {
     const player = this.tour, tour = player?.tour
     if (tour && this.ruler?.tour !== tour) this.ruler = { tour, timing: tourTiming(tour) }
@@ -820,6 +825,15 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost 
       if (paused && !this.tour.held) this.holdTour()
     } else if (this.tour && this.tour.held !== (action === 'pause')) this.holdTour()
   }
+  readonly waterfallScript: WaterfallScriptAPI = createWaterfallScript(this.agentHost, {
+    signal: this.agentTools.signal,
+    playback: this.scriptPlayback,
+    view: () => ({
+      clock: this.scriptClock(), tours: this.scriptTours,
+      moving: this.edits.undoesEdit ? undefined : this.edited.moving,
+      noHdr: this.lab.hdrAvailable ? undefined : this.lab.hdrMessage,
+    }),
+  })
   private readonly probeSession = new ProbeSession(this.lab, () => this.requestUpdate())
   private previousTool?: Lab['tool']
   private probeReturn: HTMLElement | undefined
@@ -2508,7 +2522,6 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost 
     }
     this.updateLayout()
     window.addEventListener('hashchange', this.readLink)
-    this.agentTools = new AbortController()
     void offerTools(this.agentHost, this.agentTools.signal)
     const startup = async () => {
       if (!resumed) await this.readLink()
@@ -2536,7 +2549,7 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost 
     super.disconnectedCallback()
     this.sense.reset(this.lab, this.devices)
     void this.devices.triggers.disconnect()
-    this.agentTools?.abort()
+    this.agentTools.abort()
     this.broadcast.stop()
     this.broadcast.removeEventListener('change', this.keepScene)
     window.removeEventListener('pagehide', this.checkpoint.clear)
@@ -3886,9 +3899,10 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost 
     }
     const host: StudioHost = {
       session: this.scriptSession,
+      automation: this.scriptCommands,
       bindings: this.bindingHost,
       render: editor,
-      tours: () => [...tours.map(t => withKeptFollow(t)), ...savedTours()],
+      tours: this.scriptTours,
       clock: this.scriptClock,
       playback: this.scriptPlayback,
     }

@@ -649,6 +649,17 @@ export async function checkScriptAnswersScene(page) {
   const app = page.locator('cascade-lab')
   await app.evaluate((el) => el.openInstrument('waterfallscript'))
   const repl = page.locator('studio-window#waterfallscript script-listener'), input = repl.getByLabel('WaterfallScript', { exact: true })
+  // Run an actual simulator query with the mouse only, then compare it with
+  // the public SDK without touching the command prompt or a shadow root.
+  const run = repl.getByRole('button', { name: 'Run', exact: true })
+  await repl.getByRole('button', { name: 'help()', exact: true }).click()
+  await run.click()
+  await repl.locator('command-log button.line').filter({ hasText: 'Simulator commands' }).last().click()
+  await run.click()
+  await repl.locator('command-log button.line').filter({ hasText: 'get_status().scene' }).last().click()
+  await run.click()
+  const status = await app.evaluate(host => host.waterfallScript.call('get_status'))
+  assert.equal(await repl.locator('command-log .entry').last().locator('.line').innerText(), JSON.stringify(status.scene))
   // A layout can hold further script-answer controls. Wait for the outer
   // response, then check the requested editor or control inside it.
   const answer = repl.locator('command-log .entry').last().locator('script-answer').first()
