@@ -5,6 +5,7 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     contents: `export * from './src/sim/field-mic-design'
+      export { fieldRecordings } from './src/sim/field-design'
       export * from './src/audio/field/pickup'
       export * from './src/audio/field/room-processor'`,
     resolveDir: process.cwd(),
@@ -141,6 +142,63 @@ function processor(rate, s, live = false) {
 const energy = track => track.reduce((sum, x) => sum + x * x, 0)
 const total = pair => energy(pair[0]) + energy(pair[1])
 const close = (a, b) => assert.ok(Math.abs(a - b) < 1e-8, `${a} vs ${b}`)
+
+test('quick setups load one open, editable stand with a measured trim for every take', () => {
+  for (const { name, railTrim } of api.fieldRecordings) {
+    assert.equal(railTrim.length, api.tracks.length, name)
+    for (const [rail, level] of railTrim.entries()) {
+      assert.ok(Number.isInteger(level) && level >= -60 && level <= 6, name)
+      const mix = api.playRail(rail, railTrim)
+      assert.deepEqual(Object.keys(mix), micKeys)
+      const mics = fieldFrame(mix).mics.filter(Boolean)
+      assert.equal(mics.length, 1)
+      assert.equal(mics[0].level, level)
+      assert.equal(mics[0].rail, rail)
+      assert.equal(mix.audioFieldRigMix, 100)
+      assert.equal(mix.audioFieldRigEnable, 1)
+    }
+  }
+})
+
+// Drive the serialized worklet directly. The same mono signal is sent to
+// one input at a time so the result measures rejection, not source balance.
+function signalEnergy(mix, channels, input, signal) {
+  const { work } = processor(48000, mix)
+  let energy = 0, phase = 0
+  for (let offset = 0; offset < 16384; offset += 128) {
+    const source = Array.from({ length: channels }, () => new Float32Array(128))
+    for (let i = 0; i < 128; i++) {
+      const t = (offset + i) / 16384
+      phase += 2 * Math.PI * signal(t) / 48000
+      source[input][i] = .08 * Math.sin(phase)
+    }
+    const pair = [new Float32Array(128), new Float32Array(128)]
+    work.process(channels === 4 ? [[], source] : [source, []], [pair])
+    energy += total(pair)
+  }
+  return energy
+}
+
+test('shotgun focus picks out the requested beep, bloop, zap or zipper', () => {
+  const signals = [() => 1000, t => 91 + 1330 * Math.exp(-12 * t),
+    t => 65 + 13200 * Math.exp(-20 * t), t => 130 * 63 ** (Math.floor(32 * t) / 31)]
+  for (const channels of [2, 4]) for (let input = 0; input < channels; input++) {
+    const levels = signals.slice(0, channels).map((_, aim) =>
+      signalEnergy(api.focusInput(aim, channels), channels, input, signals[input]))
+    const others = levels.filter((_, i) => i !== input)
+    const separation = 10 * Math.log10(levels[input] / Math.max(...others))
+    assert.ok(Number.isFinite(separation) && separation > 18, `${channels} channels, input ${input} · ${separation} dB`)
+  }
+})
+
+test('moving from the pool to the crest changes tone independently of volume', () => {
+  const brightness = rail => {
+    const mix = api.playRail(rail, api.fieldRecordings[0].railTrim)
+    const tone = hz => signalEnergy(mix, 2, 0, () => hz)
+    return 10 * Math.log10(tone(8000) / tone(315))
+  }
+  assert.ok(brightness(2) - brightness(1) > 12)
+})
 
 test('quarter turns put the front and rear of a quad take in opposite ears on each stereo rig', () => {
   for (const id of [8, 9, 12]) for (const aim of [-90, 90]) {

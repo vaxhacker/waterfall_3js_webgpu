@@ -18,7 +18,7 @@ A stand samples the selected recording. Moving and aiming the stand changes how 
 
 ## Try the display
 
-Choose Glass rain and a centered Long shotgun. Turn Aim from +45° to +135°. The strongest mint bar should move from FR to RR. Switch to Original and the geometry stays visible while the orange meter reads Bypass. Press Mics and mute the selected stand to see Muted.
+Choose Glass rain. In the app, press **Front right** and **Rear right** under the map to try a Long shotgun. In the standalone example, choose a centered Long shotgun and turn Aim from +45° to +135°. The strongest mint bar should move from the front to the rear on the right. Switch to Original and the geometry stays visible while the orange meter reads Bypass. Press Mics and mute the selected stand to see Muted.
 
 ![The desk with the front right channel emphasized](quad-desk.png)
 

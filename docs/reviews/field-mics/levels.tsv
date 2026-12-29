@@ -1,0 +1,307 @@
+Recording	Setup	LUFS	LU vs Original	Sample peak dBFS
+Flowing water	Original	-16.38	0.00	-1.64
+Flowing water	Bank echo	-18.09	-1.71	-6.43
+Flowing water	Underwater	-18.92	-2.54	-2.20
+Flowing water	Crest spray	-17.63	-1.25	-2.78
+Flowing water	Studio condenser	-22.51	-6.14	-9.17
+Flowing water	Close ribbon	-20.01	-3.64	-5.45
+Flowing water	Across the gorge	-19.17	-2.79	-7.44
+Flowing water	Stereo pair	-17.62	-1.25	-3.34
+Flowing water	Full circle	-18.07	-1.69	-4.78
+Flowing water	Under stone	-22.34	-5.96	-4.99
+Flowing water	Eight stands	-18.95	-2.57	-4.83
+Flowing water	Warsaw garden	-18.88	-2.50	-4.75
+Flowing water	FL	-18.86	-2.48	-3.11
+Flowing water	FR	-17.94	-1.56	-3.00
+River falls	Original	-17.68	0.00	-6.09
+River falls	Bank echo	-19.43	-1.75	-8.88
+River falls	Underwater	-18.81	-1.13	-7.14
+River falls	Crest spray	-19.38	-1.70	-7.53
+River falls	Studio condenser	-23.11	-5.43	-11.06
+River falls	Close ribbon	-19.62	-1.94	-8.23
+River falls	Across the gorge	-18.55	-0.87	-7.93
+River falls	Stereo pair	-18.48	-0.80	-6.68
+River falls	Full circle	-18.85	-1.17	-6.74
+River falls	Under stone	-18.80	-1.12	-7.08
+River falls	Eight stands	-18.69	-1.01	-7.06
+River falls	Warsaw garden	-19.17	-1.49	-7.09
+River falls	FL	-19.03	-1.35	-5.74
+River falls	FR	-20.19	-2.51	-7.46
+Mühlgraben	Original	-18.47	0.00	-3.32
+Mühlgraben	Bank echo	-20.40	-1.93	-7.67
+Mühlgraben	Underwater	-19.57	-1.10	-5.20
+Mühlgraben	Crest spray	-19.88	-1.41	-4.44
+Mühlgraben	Studio condenser	-24.44	-5.97	-10.04
+Mühlgraben	Close ribbon	-21.68	-3.20	-6.28
+Mühlgraben	Across the gorge	-21.48	-3.01	-8.82
+Mühlgraben	Stereo pair	-20.98	-2.50	-6.43
+Mühlgraben	Full circle	-20.13	-1.66	-5.70
+Mühlgraben	Under stone	-22.80	-4.33	-7.85
+Mühlgraben	Eight stands	-21.86	-3.39	-8.10
+Mühlgraben	Warsaw garden	-21.81	-3.34	-7.21
+Mühlgraben	FL	-20.01	-1.54	-3.94
+Mühlgraben	FR	-21.71	-3.24	-5.25
+Shore wash	Original	-18.44	0.00	-4.12
+Shore wash	Bank echo	-20.21	-1.76	-5.52
+Shore wash	Underwater	-20.15	-1.71	-4.95
+Shore wash	Crest spray	-20.21	-1.77	-5.29
+Shore wash	Studio condenser	-23.75	-5.30	-8.50
+Shore wash	Close ribbon	-19.87	-1.42	-4.02
+Shore wash	Across the gorge	-19.34	-0.90	-4.81
+Shore wash	Stereo pair	-19.62	-1.18	-4.56
+Shore wash	Full circle	-19.40	-0.96	-4.34
+Shore wash	Under stone	-19.20	-0.76	-2.80
+Shore wash	Eight stands	-19.48	-1.04	-4.34
+Shore wash	Warsaw garden	-20.17	-1.73	-5.43
+Shore wash	FL	-20.44	-2.00	-3.40
+Shore wash	FR	-20.18	-1.74	-3.76
+Canopy rain	Original	-19.44	0.00	-4.16
+Canopy rain	Bank echo	-21.39	-1.95	-8.44
+Canopy rain	Underwater	-20.82	-1.38	-4.02
+Canopy rain	Crest spray	-21.19	-1.75	-5.19
+Canopy rain	Studio condenser	-25.04	-5.60	-9.37
+Canopy rain	Close ribbon	-21.57	-2.13	-3.82
+Canopy rain	Across the gorge	-21.48	-2.04	-8.65
+Canopy rain	Stereo pair	-20.90	-1.46	-5.23
+Canopy rain	Full circle	-20.77	-1.33	-5.89
+Canopy rain	Under stone	-22.18	-2.74	-6.45
+Canopy rain	Eight stands	-21.34	-1.90	-6.42
+Canopy rain	Warsaw garden	-21.66	-2.22	-6.15
+Canopy rain	FL	-22.14	-2.70	-4.52
+Canopy rain	FR	-21.19	-1.75	-4.52
+Glass rain	Original	-20.91	0.00	-4.90
+Glass rain	Bank echo	-22.13	-1.21	-7.36
+Glass rain	Underwater	-22.88	-1.97	-7.17
+Glass rain	Crest spray	-22.66	-1.75	-6.72
+Glass rain	Studio condenser	-26.55	-5.63	-10.70
+Glass rain	Close ribbon	-21.41	-0.50	-5.30
+Glass rain	Across the gorge	-22.02	-1.11	-7.26
+Glass rain	Stereo pair	-23.11	-2.19	-7.79
+Glass rain	Full circle	-20.25	0.66	-4.17
+Glass rain	Under stone	-21.15	-0.23	-6.19
+Glass rain	Eight stands	-23.69	-2.77	-7.78
+Glass rain	Warsaw garden	-21.88	-0.96	-6.43
+Glass rain	FL	-23.43	-2.52	-6.72
+Glass rain	FR	-23.87	-2.96	-6.60
+Glass rain	RL	-23.96	-3.04	-6.49
+Glass rain	RR	-24.12	-3.21	-7.11
+Garden at dawn	Original	-18.65	0.00	-4.65
+Garden at dawn	Bank echo	-19.90	-1.25	-6.68
+Garden at dawn	Underwater	-19.95	-1.29	-5.48
+Garden at dawn	Crest spray	-19.73	-1.07	-6.94
+Garden at dawn	Studio condenser	-24.23	-5.58	-10.44
+Garden at dawn	Close ribbon	-20.62	-1.96	-6.83
+Garden at dawn	Across the gorge	-21.01	-2.35	-7.43
+Garden at dawn	Stereo pair	-21.20	-2.55	-8.31
+Garden at dawn	Full circle	-19.91	-1.26	-6.57
+Garden at dawn	Under stone	-21.53	-2.88	-6.93
+Garden at dawn	Eight stands	-21.24	-2.59	-7.66
+Garden at dawn	Warsaw garden	-21.78	-3.13	-8.61
+Garden at dawn	FL	-21.42	-2.77	-7.47
+Garden at dawn	FR	-20.92	-2.26	-7.18
+Midnight spillway	Original	-18.41	0.00	-6.33
+Midnight spillway	Bank echo	-20.10	-1.69	-9.06
+Midnight spillway	Underwater	-20.36	-1.95	-9.20
+Midnight spillway	Crest spray	-20.15	-1.74	-8.61
+Midnight spillway	Studio condenser	-23.84	-5.43	-11.96
+Midnight spillway	Close ribbon	-20.25	-1.84	-8.70
+Midnight spillway	Across the gorge	-19.21	-0.80	-7.49
+Midnight spillway	Stereo pair	-19.15	-0.74	-7.82
+Midnight spillway	Full circle	-19.57	-1.16	-7.61
+Midnight spillway	Under stone	-19.37	-0.96	-8.09
+Midnight spillway	Eight stands	-19.33	-0.92	-8.03
+Midnight spillway	Warsaw garden	-19.81	-1.40	-8.06
+Midnight spillway	FL	-19.85	-1.44	-6.79
+Midnight spillway	FR	-20.81	-2.40	-8.81
+Glass cistern	Original	-19.61	0.00	-4.14
+Glass cistern	Bank echo	-21.31	-1.70	-8.06
+Glass cistern	Underwater	-20.77	-1.16	-4.96
+Glass cistern	Crest spray	-21.34	-1.74	-5.69
+Glass cistern	Studio condenser	-25.18	-5.58	-10.09
+Glass cistern	Close ribbon	-21.68	-2.07	-4.31
+Glass cistern	Across the gorge	-21.39	-1.79	-7.88
+Glass cistern	Stereo pair	-20.84	-1.23	-4.87
+Glass cistern	Full circle	-20.87	-1.26	-5.62
+Glass cistern	Under stone	-22.12	-2.51	-6.84
+Glass cistern	Eight stands	-21.25	-1.64	-5.99
+Glass cistern	Warsaw garden	-21.60	-1.99	-5.72
+Glass cistern	FL	-22.11	-2.50	-4.95
+Glass cistern	FR	-21.31	-1.70	-4.29
+Below the pier	Original	-18.66	0.00	-3.90
+Below the pier	Bank echo	-20.28	-1.62	-6.26
+Below the pier	Underwater	-20.27	-1.61	-4.88
+Below the pier	Crest spray	-20.48	-1.81	-6.05
+Below the pier	Studio condenser	-23.98	-5.32	-8.65
+Below the pier	Close ribbon	-20.08	-1.42	-3.87
+Below the pier	Across the gorge	-19.39	-0.73	-5.41
+Below the pier	Stereo pair	-19.72	-1.05	-5.34
+Below the pier	Full circle	-19.63	-0.97	-4.63
+Below the pier	Under stone	-19.30	-0.64	-3.27
+Below the pier	Eight stands	-19.56	-0.90	-4.98
+Below the pier	Warsaw garden	-20.24	-1.58	-5.65
+Below the pier	FL	-20.68	-2.02	-4.35
+Below the pier	FR	-20.35	-1.69	-4.25
+Séran plunge	Original	-19.15	0.00	-6.88
+Séran plunge	Bank echo	-20.81	-1.66	-7.88
+Séran plunge	Underwater	-20.64	-1.49	-7.95
+Séran plunge	Crest spray	-20.19	-1.04	-8.49
+Séran plunge	Studio condenser	-23.94	-4.79	-10.53
+Séran plunge	Close ribbon	-19.48	-0.33	-5.27
+Séran plunge	Across the gorge	-18.97	0.18	-6.36
+Séran plunge	Stereo pair	-20.68	-1.53	-8.16
+Séran plunge	Full circle	-20.02	-0.87	-7.05
+Séran plunge	Under stone	-17.79	1.36	-5.67
+Séran plunge	Eight stands	-19.24	-0.09	-5.80
+Séran plunge	Warsaw garden	-20.31	-1.16	-7.67
+Séran plunge	FL	-22.05	-2.90	-8.79
+Séran plunge	FR	-21.84	-2.69	-8.61
+Air pockets	Original	-19.36	0.00	-4.23
+Air pockets	Bank echo	-20.80	-1.44	-7.70
+Air pockets	Underwater	-20.40	-1.05	-3.16
+Air pockets	Crest spray	-20.83	-1.47	-5.38
+Air pockets	Studio condenser	-25.17	-5.81	-10.09
+Air pockets	Close ribbon	-22.47	-3.11	-7.21
+Air pockets	Across the gorge	-20.86	-1.50	-7.71
+Air pockets	Stereo pair	-20.01	-0.66	-5.07
+Air pockets	Full circle	-20.71	-1.35	-5.25
+Air pockets	Under stone	-22.65	-3.29	-5.42
+Air pockets	Eight stands	-20.92	-1.56	-6.70
+Air pockets	Warsaw garden	-21.06	-1.70	-6.10
+Air pockets	FL	-20.02	-0.66	-4.03
+Air pockets	FR	-22.70	-3.34	-5.14
+Bako canopy	Original	-19.13	0.00	-10.00
+Bako canopy	Bank echo	-24.31	-5.18	-14.47
+Bako canopy	Underwater	-27.49	-8.36	-15.82
+Bako canopy	Crest spray	-20.61	-1.48	-11.28
+Bako canopy	Studio condenser	-26.11	-6.98	-15.77
+Bako canopy	Close ribbon	-25.24	-6.11	-14.48
+Bako canopy	Across the gorge	-25.34	-6.21	-15.67
+Bako canopy	Stereo pair	-22.62	-3.49	-13.58
+Bako canopy	Full circle	-21.81	-2.68	-11.67
+Bako canopy	Under stone	-32.49	-13.36	-20.75
+Bako canopy	Eight stands	-25.05	-5.92	-15.47
+Bako canopy	Warsaw garden	-24.18	-5.05	-14.94
+Bako canopy	FL	-22.09	-2.96	-11.32
+Bako canopy	FR	-22.18	-3.05	-10.88
+Two streams	Original	-19.01	0.00	-6.98
+Two streams	Bank echo	-20.66	-1.65	-9.40
+Two streams	Underwater	-20.42	-1.41	-7.66
+Two streams	Crest spray	-20.25	-1.24	-8.04
+Two streams	Studio condenser	-24.21	-5.20	-11.92
+Two streams	Close ribbon	-23.05	-4.04	-11.82
+Two streams	Across the gorge	-18.70	0.31	-7.49
+Two streams	Stereo pair	-20.22	-1.21	-8.67
+Two streams	Full circle	-18.12	0.89	-5.92
+Two streams	Under stone	-16.19	2.82	-3.70
+Two streams	Eight stands	-20.00	-0.99	-7.96
+Two streams	Warsaw garden	-18.72	0.29	-6.96
+Two streams	FL	-24.14	-5.13	-11.83
+Two streams	FR	-21.56	-2.55	-9.03
+Two streams	RL	-24.17	-5.16	-12.18
+Two streams	RR	-22.01	-3.00	-9.79
+Tay at dawn	Original	-19.15	0.00	-7.98
+Tay at dawn	Bank echo	-21.62	-2.47	-8.66
+Tay at dawn	Underwater	-22.62	-3.46	-8.71
+Tay at dawn	Crest spray	-21.02	-1.87	-7.80
+Tay at dawn	Studio condenser	-26.16	-7.01	-12.92
+Tay at dawn	Close ribbon	-20.58	-1.43	-8.07
+Tay at dawn	Across the gorge	-22.47	-3.32	-9.96
+Tay at dawn	Stereo pair	-21.99	-2.83	-9.08
+Tay at dawn	Full circle	-19.14	0.01	-7.73
+Tay at dawn	Under stone	-28.12	-8.97	-14.75
+Tay at dawn	Eight stands	-24.15	-5.00	-10.09
+Tay at dawn	Warsaw garden	-21.02	-1.87	-8.88
+Tay at dawn	FL	-26.12	-6.97	-10.14
+Tay at dawn	FR	-20.03	-0.88	-6.99
+Tay at dawn	RL	-19.22	-0.07	-7.63
+Tay at dawn	RR	-21.74	-2.59	-9.48
+Deer Grove	Original	-19.87	0.00	-4.39
+Deer Grove	Bank echo	-21.16	-1.29	-6.24
+Deer Grove	Underwater	-20.92	-1.05	-5.49
+Deer Grove	Crest spray	-21.82	-1.95	-5.44
+Deer Grove	Studio condenser	-24.72	-4.86	-9.12
+Deer Grove	Close ribbon	-30.78	-10.92	-14.33
+Deer Grove	Across the gorge	-19.25	0.62	-4.28
+Deer Grove	Stereo pair	-21.61	-1.74	-5.93
+Deer Grove	Full circle	-18.98	0.89	-3.27
+Deer Grove	Under stone	-15.85	4.02	-0.82
+Deer Grove	Eight stands	-20.50	-0.63	-4.69
+Deer Grove	Warsaw garden	-19.34	0.53	-3.43
+Deer Grove	FL	-26.01	-6.14	-6.95
+Deer Grove	FR	-23.13	-3.26	-6.30
+Deer Grove	RL	-27.09	-7.22	-8.46
+Deer Grove	RR	-23.82	-3.95	-7.12
+Bronx falls	Original	-19.08	0.00	-8.19
+Bronx falls	Bank echo	-20.93	-1.84	-10.90
+Bronx falls	Underwater	-20.78	-1.69	-9.65
+Bronx falls	Crest spray	-20.92	-1.84	-10.37
+Bronx falls	Studio condenser	-24.48	-5.39	-13.62
+Bronx falls	Close ribbon	-23.01	-3.92	-12.25
+Bronx falls	Across the gorge	-19.80	-0.72	-9.28
+Bronx falls	Stereo pair	-20.16	-1.08	-10.12
+Bronx falls	Full circle	-18.52	0.57	-7.73
+Bronx falls	Under stone	-21.18	-2.10	-9.91
+Bronx falls	Eight stands	-21.16	-2.07	-11.25
+Bronx falls	Warsaw garden	-20.09	-1.01	-9.86
+Bronx falls	FL	-19.84	-0.75	-8.65
+Bronx falls	FR	-22.14	-3.06	-10.90
+Bronx falls	RL	-23.36	-4.28	-12.52
+Bronx falls	RR	-26.41	-7.33	-15.84
+Sterling dusk	Original	-19.09	0.00	-9.87
+Sterling dusk	Bank echo	-20.39	-1.31	-11.28
+Sterling dusk	Underwater	-21.25	-2.17	-11.80
+Sterling dusk	Crest spray	-20.96	-1.87	-11.30
+Sterling dusk	Studio condenser	-25.27	-6.19	-15.82
+Sterling dusk	Close ribbon	-23.76	-4.67	-13.22
+Sterling dusk	Across the gorge	-21.29	-2.21	-12.25
+Sterling dusk	Stereo pair	-20.16	-1.08	-10.40
+Sterling dusk	Full circle	-18.94	0.15	-9.78
+Sterling dusk	Under stone	-26.38	-7.29	-16.33
+Sterling dusk	Eight stands	-22.42	-3.34	-12.22
+Sterling dusk	Warsaw garden	-20.04	-0.95	-10.48
+Sterling dusk	FL	-21.60	-2.52	-10.47
+Sterling dusk	FR	-21.71	-2.62	-9.96
+Sterling dusk	RL	-22.89	-3.80	-12.94
+Sterling dusk	RR	-23.39	-4.31	-12.14
+Electric marsh	Original	-18.79	0.00	-4.05
+Electric marsh	Bank echo	-20.28	-1.49	-8.05
+Electric marsh	Underwater	-20.32	-1.52	-6.63
+Electric marsh	Crest spray	-20.24	-1.45	-5.06
+Electric marsh	Studio condenser	-24.68	-5.89	-10.59
+Electric marsh	Close ribbon	-21.77	-2.98	-7.22
+Electric marsh	Across the gorge	-21.36	-2.56	-8.91
+Electric marsh	Stereo pair	-20.89	-2.09	-7.25
+Electric marsh	Full circle	-20.34	-1.54	-5.99
+Electric marsh	Under stone	-22.56	-3.77	-8.33
+Electric marsh	Eight stands	-21.63	-2.84	-8.76
+Electric marsh	Warsaw garden	-21.72	-2.92	-7.77
+Electric marsh	FL	-20.33	-1.53	-4.57
+Electric marsh	FR	-21.78	-2.99	-6.11
+Ghost shore	Original	-18.85	0.00	-4.18
+Ghost shore	Bank echo	-20.69	-1.84	-6.09
+Ghost shore	Underwater	-20.06	-1.22	-5.33
+Ghost shore	Crest spray	-20.77	-1.92	-6.12
+Ghost shore	Studio condenser	-24.08	-5.23	-9.57
+Ghost shore	Close ribbon	-20.02	-1.17	-4.55
+Ghost shore	Across the gorge	-19.81	-0.96	-5.18
+Ghost shore	Stereo pair	-20.05	-1.20	-5.45
+Ghost shore	Full circle	-19.82	-0.97	-5.43
+Ghost shore	Under stone	-19.14	-0.29	-3.69
+Ghost shore	Eight stands	-19.70	-0.85	-5.25
+Ghost shore	Warsaw garden	-20.36	-1.51	-5.79
+Ghost shore	FL	-20.91	-2.07	-4.33
+Ghost shore	FR	-20.68	-1.84	-4.59
+Satellite rain	Original	-19.75	0.00	-4.50
+Satellite rain	Bank echo	-21.35	-1.60	-8.81
+Satellite rain	Underwater	-21.64	-1.89	-5.17
+Satellite rain	Crest spray	-21.53	-1.78	-5.31
+Satellite rain	Studio condenser	-25.26	-5.51	-10.26
+Satellite rain	Close ribbon	-21.68	-1.93	-3.92
+Satellite rain	Across the gorge	-21.44	-1.69	-8.95
+Satellite rain	Stereo pair	-21.06	-1.31	-5.79
+Satellite rain	Full circle	-21.01	-1.26	-6.28
+Satellite rain	Under stone	-21.96	-2.21	-6.55
+Satellite rain	Eight stands	-21.34	-1.59	-7.65
+Satellite rain	Warsaw garden	-21.76	-2.02	-6.90
+Satellite rain	FL	-22.35	-2.60	-4.63
+Satellite rain	FR	-21.51	-1.76	-4.88

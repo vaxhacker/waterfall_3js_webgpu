@@ -165,6 +165,62 @@ async function checkOpening(page) {
   assert.deepEqual(opened, [tape, mics, mics, tape, tape, mics])
 }
 
+async function checkQuickSetups(page, host, desk) {
+  const button = name => desk.getByRole('button', { name, exact: true })
+  const press = name => button(name).click()
+  const patch = values => host.evaluate((el, values) => { el.settings = { ...el.settings, ...values } }, values)
+  const sound = () => host.evaluate(({ settings: s }) => [s.audioFieldMic1Rail, s.audioFieldMic1Model, s.audioFieldRigWet])
+  await desk.getByLabel('Mic arrangement', { exact: true }).selectOption({ label: 'Eight stands' })
+  await patch({ audioField: 0, audioFieldRigMix: 0, audioFieldRigListen: 4, audioMixFieldMute: 1 })
+  await press('Select mic 2, Studio valve')
+  const before = await host.evaluate(el => el.settings)
+  await press('Solo recording')
+  assert.equal(await host.evaluate(el => el.settings.audioMixFieldSolo), 1)
+  await press('Solo recording')
+  await press('Underwater')
+  assert.deepEqual(await sound(), [1, 10, 18])
+  assert.deepEqual(await host.evaluate(({ settings: s }) =>
+    [s.audioField, s.audioFieldRigMix, s.audioFieldRigListen, s.audioFieldMic2Model, s.audioMixFieldMute]),
+  [36, 100, 0, 0, 1])
+  const mic = desk.locator('field-stand-map .body')
+  await mic.scrollIntoViewIfNeeded()
+  const box = await mic.boundingBox()
+  const x = box.x + box.width / 2, y = box.y + box.height / 2
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  try {
+    await page.mouse.move(x + 5, y - 65, { steps: 6 })
+    assert.deepEqual(await sound(), [2, 4, 9])
+    await page.mouse.move(x + 10, y + 74, { steps: 9 })
+    assert.deepEqual(await sound(), [0, 5, 78])
+    await page.keyboard.press('Escape')
+    assert.deepEqual(await sound(), [1, 10, 18])
+  } finally { await page.mouse.up() }
+  await desk.getByLabel('Nature recording', { exact: true }).selectOption({ label: 'Glass rain' })
+  assert.equal(await host.evaluate(el => el.settings.audioFieldMic1Level), 0)
+  for (const [name, angle] of [['front left', -45], ['front right', 45], ['rear left', -135], ['rear right', 135]]) {
+    await press(`Focus ${name}`)
+    assert.deepEqual(await host.evaluate(({ settings: s }) => [s.audioFieldMic1Model, s.audioFieldMic1Aim]), [6, angle])
+  }
+  await press('Original')
+  await press('Restore')
+  assert.deepEqual(await host.evaluate(el => el.settings), before)
+  assert.equal(await button('Select mic 2, Studio valve').getAttribute('aria-pressed'), 'true')
+  await patch({ audioField: 4 })
+  await press('Bank echo')
+  await press('Keep')
+  await press('Crest')
+  assert.deepEqual(await sound(), [2, 5, 78], 'Keep returns the map to manual placement')
+  assert.equal(await host.evaluate(el => el.settings.audioField), 4)
+  await press('Underwater')
+  await patch({ audioFieldMic1Aim: 21 })
+  assert.equal(await button('Restore').count(), 0, 'a competing edit ends the trial')
+  await press('Crest spray')
+  await host.evaluate(el => { el.scene = {} })
+  assert.equal(await button('Restore').count(), 0, 'a matching scene is a different visit')
+  await host.evaluate(el => { el.settings = { ...window.model.defaults } })
+}
+
 export async function checkFieldRecorder(page) {
   await checkOpening(page)
   const reduced = await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches)
@@ -516,6 +572,7 @@ export async function checkFieldRecorder(page) {
     await routes.getByRole('button', { name: /^LFO A · / }).click()
     assert.deepEqual(await host.evaluate(el => el.signals.at(-1)), ['map-lfo', { key: 'audioFieldMic1Aim', bit: 1 }])
     assert.equal(await host.locator('input[type=file]').count(), 0)
+    await checkQuickSetups(page, host, desk)
     const takes = desk.getByLabel('Nature recording', { exact: true })
     const written = await desk.evaluate(async el => {
       const { settings, base } = el
@@ -524,7 +581,7 @@ export async function checkFieldRecorder(page) {
       try {
         await el.updateComplete
         return ['Nature recording', 'Recording space'].map(name =>
-          el.shadowRoot.querySelector('select[aria-label="' + name + '"]').selectedIndex)
+          el.shadowRoot.querySelector(`select[aria-label="${name}"]`).selectedIndex)
       } finally {
         Object.assign(el, { settings, base })
         await el.updateComplete
@@ -733,9 +790,9 @@ export async function checkFieldRecorder(page) {
     await checkWaves(true)
     await desk.getByRole('button', { name: 'Position', exact: true }).click()
     for (const width of [320, 390, 900]) {
-      await host.evaluate((el, width) => { el.style.width = width + 'px' }, width)
+      await host.evaluate((el, width) => { el.style.width = `${width}px` }, width)
       const box = await desk.evaluate(el => [el.clientWidth, el.scrollWidth])
-      assert.equal(box[0], box[1], 'mic desk must fit at ' + width)
+      assert.equal(box[0], box[1], `mic desk must fit at ${width}`)
       const stage = await map.boundingBox(), display = await pickup.boundingBox()
       assert.ok(Math.abs(stage.y + stage.height - display.y) < 12)
       assert.ok(Math.abs(stage.width - display.width) < 2)
