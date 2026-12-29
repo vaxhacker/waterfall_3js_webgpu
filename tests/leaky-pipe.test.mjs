@@ -13,11 +13,12 @@ const { outputFiles } = await build({
       export { channelIds, deviceKeys } from './src/sim/insert-design'
       export { spaceDefaults } from './src/sim/space-design'
       export { studioAdditions } from './src/sim/studio-additions'
+      export { hardwareField } from './src/sim/hardware'
     `,
   },
   bundle: true, write: false, format: 'esm', platform: 'node', minify: true,
 })
-const { createLeakyPipe, droplet, controls, defaults, laterDefaults, leakyPipePresets, channelIds, deviceKeys, spaceDefaults, studioAdditions } =
+const { createLeakyPipe, droplet, controls, defaults, laterDefaults, leakyPipePresets, channelIds, deviceKeys, spaceDefaults, studioAdditions, hardwareField } =
   await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
 
 test('the silent valve and its whole strip come after the released settings', () => {
@@ -29,10 +30,12 @@ test('the silent valve and its whole strip come after the released settings', ()
     'EchoModel', 'EchoMode', 'EchoClock', 'EchoTime', 'EchoFeedback', 'EchoDrive', 'EchoAge', 'EchoBass',
     'EchoTreble', 'EchoCross', 'EchoSpring', 'EchoDuck',
   ]
-  const effects = [...channelIds, 'Master'].flatMap(id => {
+  // The original space effects keep their positions. New strips append
+  // their whole rack instead of extending the original effects bank.
+  const effects = [...channelIds.filter(id => id !== 'NoiseMachine'), 'Master'].flatMap(id => {
     const key = deviceKeys(id)
-    // Later SPACEDUB controls belong to the studio bank.
-    const released = ['audioHoleModel', ...Object.keys(spaceDefaults)].map(field => key[field]).filter(name => !studioAdditions.has(name))
+    // Later SPACEDUB controls and the hardware models have separate banks.
+    const released = ['audioHoleModel', ...Object.keys(spaceDefaults)].map(field => key[field]).filter(name => !studioAdditions.has(name) && !hardwareField(name))
     const expected = fields.map(field => 'audioFx' + id + field)
     assert.deepEqual(new Set(released), new Set(expected), id)
     return expected
@@ -44,17 +47,22 @@ test('the silent valve and its whole strip come after the released settings', ()
   assert.equal(extra.size, 990)
   for (const table of [controls, defaults]) {
     const keys = Object.keys(table)
-    const added = keys.filter(key => key.includes('LeakyPipe') && !extra.has(key) && !studioAdditions.has(key) && !mastering.includes(key))
+    // The prefix hashes in mastering-settings cover these exact survivors.
+    // The new insert, IR and hardware banks also include LeakyPipe.
+    const releasedCount = table === controls ? 23419 - 10 : 23600 - 10
+    const added = keys.slice(0, releasedCount).filter(key => key.includes('LeakyPipe') && !extra.has(key) && !studioAdditions.has(key) && !mastering.includes(key))
     assert.ok(added.length > 6)
     // Preserve the earlier 1.16 control positions, including the Monolith.
     const start = keys.indexOf('slabRate') + 1
     assert.ok(start > 0)
-    assert.ok(keys.indexOf('slabHeight') > keys.indexOf('audioChoirDrift'))
+    assert.ok(keys.indexOf('audioChoirDrift') >= releasedCount)
+    assert.ok(keys.indexOf('audioChoirDetune') >= releasedCount)
+    assert.ok(keys.indexOf('slabHeight') > keys.indexOf('resortReplace'))
     if (table === defaults) assert.ok(keys.indexOf('slabHeight') > keys.indexOf('waterwayEntry'))
     assert.deepEqual(keys.slice(start, start + added.length), added)
-    const tape = keys.indexOf('audioChoirDetune')
+    const tape = keys.indexOf('audioBreakKit')
     assert.ok(tape >= start + added.length)
-    const instruments = ['audioChoirDetune', 'audioBreakKit', 'audioSynthWave']
+    const instruments = ['audioBreakKit', 'audioSynthWave']
     const inserts = tape + instruments.length
     assert.deepEqual(keys.slice(tape, inserts), instruments)
     assert.deepEqual(keys.slice(inserts, inserts + effects.length), effects)
@@ -84,7 +92,8 @@ test('studio controls keep their original bank and append new effects after the 
       const gorge = ['bridgeRise', 'bridgeRing', 'bridgeBays', 'bridgeSeat', 'ledgeCover', 'ledgeScale']
       const between = table === controls ? ['audioReturnEchoLoopTone', ...gorge]
         : ['audioReturnEchoLoopTone', 'vintageEQ', 'vintageFX', ...gorge, 'bridgeModel']
-      const next = table === controls ? 14881 : 15061
+      // Eight fixed Dry and two Night Glass controls have retired.
+      const next = (table === controls ? 14881 : 15061) - 10
       assert.deepEqual(keys.slice(start + first.length, next), between)
       assert.deepEqual(keys.slice(next, next + effects.length), effects)
     }

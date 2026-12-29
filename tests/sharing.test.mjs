@@ -606,13 +606,13 @@ test('compact stops leave unused instrument strips on the preset and keep explic
 test('The Sun columns dial follows all 1.16 settings without renumbering the light or mixer controls', () => {
   assert.equal(Object.keys(controls)[229], 'sunRelief')
   assert.equal(Object.keys(defaults)[246], 'contactShade')
-  // Eight fixed dry controls were retired before the LeakyPipe bank.
-  for (const [table, count] of [[controls, 11976 - 8], [defaults, 12138 - 8]]) {
+  // Eight fixed Dry controls and the Night Glass level retired before the LeakyPipe bank.
+  for (const [table, count] of [[controls, 11976 - 9], [defaults, 12138 - 9]]) {
     const keys = Object.keys(table)
     assert.match(keys[count - 1], /LeakyPipe/)
     assert.equal(keys[count], 'rockScan')
     assert.ok(keys.indexOf('sunColumns') > count)
-    assert.equal(keys[keys.indexOf('sunColumns') + 1], 'audioChoirDetune')
+    assert.equal(keys[keys.indexOf('sunColumns') + 1], 'audioBreakKit')
     for (const key of keys.slice(count)) assert.deepEqual(laterDefaults[key], defaults[key], key)
   }
 })
