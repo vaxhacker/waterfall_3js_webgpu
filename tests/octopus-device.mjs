@@ -216,7 +216,7 @@ export async function checkOctopus(studio, page) {
     assert.ok(await button('Change input').evaluate(el => el.matches(':focus')), 'keep the newer focus')
 
     // An occupied exact key must never be silently replaced by the
-    // remaining partial match, whether choosing an input or an arm.
+    // partial matches, whether choosing an input or an arm.
     await find.fill('audioMacaw')
     await destinations.getByRole('button', { name: 'Macaw calls', exact: true }).click()
     const blocked = async (picker, field) => {
@@ -224,7 +224,10 @@ export async function checkOctopus(studio, page) {
       await field.fill('audioMacaw')
       const other = picker.getByRole('button', { name: 'Call chance', exact: true })
       await other.waitFor()
-      assert.equal(await picker.locator('button.result').count(), 1)
+      // Sens0R added a second partial match. Neither can stand in for
+      // the occupied exact key when the player presses Enter.
+      assert.deepEqual(await picker.locator('button.result').evaluateAll(
+        buttons => buttons.map(button => button.ariaLabel).sort()), ['Call chance', 'Macaw strike'])
       assert.match(await picker.locator('small[role=status]').innerText(), /unavailable/)
       await field.press('Enter')
       assert.deepEqual(await routing(), before)

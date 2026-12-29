@@ -162,30 +162,30 @@ wf2080	390	before	Layer 1, Silk saws	197	465.6	33.5	44	487.6	100
 wf2080	390	before	Layer 2, Phase pulse	240.5	465.6	33.5	44	487.6	100
 wf2080	390	before	Layer 3, Frost	284	465.6	33.5	44	487.6	100
 wf2080	390	before	Layer 4, Vox ah	327.5	465.6	33.5	44	487.6	100
-wf2080	390	after	Layer 1, Silk saws	226	419.6	48	44	441.6	100
-wf2080	390	after	Layer 2, Phase pulse	284	419.6	48	44	441.6	100
-wf2080	390	after	Layer 3, Frost	226	473.6	48	44	495.6	100
-wf2080	390	after	Layer 4, Vox ah	284	473.6	48	44	495.6	100
+wf2080	390	after	Layer 1, Silk saws	226	421.6	48	44	443.6	100
+wf2080	390	after	Layer 2, Phase pulse	284	421.6	48	44	443.6	100
+wf2080	390	after	Layer 3, Frost	226	475.6	48	44	497.6	100
+wf2080	390	after	Layer 4, Vox ah	284	475.6	48	44	497.6	100
 wf2080	320	before	Layer 1, Silk saws	197	430	16	44	452.0	100
 wf2080	320	before	Layer 2, Phase pulse	223	430	16	44	452.0	100
 wf2080	320	before	Layer 3, Frost	249	430	16	44	452.0	100
 wf2080	320	before	Layer 4, Vox ah	275	430	16	44	452.0	100
-wf2080	320	after	Layer 1, Silk saws	191	384	48	44	406.0	100
-wf2080	320	after	Layer 2, Phase pulse	249	384	48	44	406.0	100
-wf2080	320	after	Layer 3, Frost	191	438	48	44	460.0	100
-wf2080	320	after	Layer 4, Vox ah	249	438	48	44	460.0	100
+wf2080	320	after	Layer 1, Silk saws	191	386	48	44	408.0	100
+wf2080	320	after	Layer 2, Phase pulse	249	386	48	44	408.0	100
+wf2080	320	after	Layer 3, Frost	191	440	48	44	462.0	100
+wf2080	320	after	Layer 4, Vox ah	249	440	48	44	462.0	100
 panford	1420	before	Turn on	559.7	180.2	162.5	60	210.2	100
 panford	1420	before	Edit value · Pitch	63.9	466.1	21.3	18	475.1	100
 panford	1420	after	Turn on	888	58	86	46	81.0	100
 panford	1420	after	Edit value · Pitch	63.9	466.1	21.3	18	475.1	100
 panford	390	before	Turn on	113.7	371.2	162.5	60	401.2	100
 panford	390	before	Edit value · Pitch	183.9	674.2	21.3	18	683.2	100
-panford	390	after	Turn on	214	62	76	46	85.0	100
-panford	390	after	Edit value · Pitch	219.9	548.9	21.3	18	557.9	100
+panford	390	after	Turn on	214	64	76	46	87.0	100
+panford	390	after	Edit value · Pitch	219.9	550.9	21.3	18	559.9	100
 panford	320	before	Turn on	81.3	371.2	157.5	60	401.2	100
 panford	320	before	Edit value · Pitch	148.9	674.2	21.3	18	683.2	100
-panford	320	after	Turn on	144	62	76	46	85.0	100
-panford	320	after	Edit value · Pitch	184.9	497.1	21.3	18	506.1	100
+panford	320	after	Turn on	144	64	76	46	87.0	100
+panford	320	after	Edit value · Pitch	184.9	499.1	21.3	18	508.1	100
 input	1420	before	Source	13	231.6	50.5	34.2	248.7	100
 input	1420	before	Response	75.5	231.6	68	34.2	248.7	100
 input	1420	before	Detector	155.5	231.6	60.3	34.2	248.7	100
@@ -219,7 +219,7 @@ input	320	after	Compressor	105	247.6	94	40	267.6	100
 events	1420	before	Source	157	50	104	26	63.0	100
 events	1420	before	Source	182.4	84	92.1	28	98.0	100
 events	1420	after	Source	157	50	108	26	63.0	100
-events	1420	after	Source	189.2	84	56.7	28	98.0	100
+events	1420	after	Source	189.8	84	56.7	28	98.0	100
 events	390	before	Source	139	50	130	36	68.0	100
 events	390	after	Source	259	50	108	36	68.0	100
 events	320	before	Source	139	50	61.3	36	68.0	100

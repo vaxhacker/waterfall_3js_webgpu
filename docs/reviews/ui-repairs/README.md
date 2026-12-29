@@ -15,11 +15,17 @@ Try three moves. In Drop, compare the knobs and socket strips under the two-line
 
 Select an instrument name to see its new capture. **Change** identifies a specific control, layout or feedback change. **Check** names an interaction or rendering property to preserve. Some of those rows have new tests. A picture by itself cannot establish that the interaction works. **Separate work** identifies the one panel with a parallel redesign.
 
-The tables cover the 125 entries in Apps, twelve desktop and library views, the Monolith variant and 23 Mixer inserts. The desktop fixture uses the production window tree with the scene renderer stopped. Scene history uses a paused preset and an actual texture drag. Inserts use the Master chain at the stated panel width, including the area reached by scrolling. A blank live feed in this fixture says nothing about the scene on a running GPU.
+The tables cover the original 125 entries in Apps, twelve desktop and library views, the Monolith variant and 23 Mixer inserts. The desktop fixture uses the production window tree with the scene renderer stopped. Scene history uses a paused preset and an actual texture drag. Inserts use the Master chain at the stated panel width, including the area reached by scrolling. A blank live feed in this fixture says nothing about the scene on a running GPU.
 
 The browser measured in CSS pixels at desktop 1420 × 900, touch 390 × 844 and touch 320 × 700. The matching insert widths are 944, 374 and 304. The comparison uses the original review’s counting rule. Count enabled control rectangles with at least 99% intersection, excluding the decorative rotor. Count native selects and comboboxes together. Binary means a native two-option select. Small means a measured side under 24 pixels. A cropped control can leave this count without becoming easier to use. A larger label or touch area can surround a small rectangle.
 
 Geometry uses coordinates relative to each captured window or insert. Positions below a window’s visible height belong to scrollable content. A zero intersection means the target was outside the opening view. Compare controls serving the same job, even where two buttons replaced a picker.
+
+## What changed in WaterfallSim 1.24
+
+The original review used 1.23. These captures include the 1.24 desktop. On an instrument with a local strip, **Chain** brings its own controls into view. The window frame also offers Mixer. For instruments whose processing lives in Mixer, the frame shows a single **Chain ↗** action. The face no longer repeats that link. The extra title buttons are part of the measured control counts.
+
+**SCRUBZ** arrived after the review. Compare the [desktop](1420/scrubz.webp), [390 px phone](390/scrubz.webp) and [320 px phone](320/scrubz.webp). There is no earlier capture to compare, so it has no row in the before-and-after counts.
 
 ## Three things to try
 
@@ -158,7 +164,7 @@ Geometry uses coordinates relative to each captured window or insert. Positions 
 | --- | --- | --- |
 | [PX-24](390/px24.webp) | Separate work | [PR #765](https://github.com/vaxhacker/waterfall_3js_webgpu/pull/765) replaces Dials with bars at all widths. The image here records the version on this branch. |
 | [LFO Studio](390/lfo.webp) | Check | Keep independent wave, rate and depth for each oscillator. |
-| [Octopus](390/octopus.webp) | Change | Keep Bypass by Result. Preserve the selected Mix mode in each theme and leave signal setup in its owning app. |
+| [Octopus](390/octopus.webp) | Change | Keep Bypass by Result. Preserve the selected Mix mode in each theme and leave signal setup in its owning app. If a setting is occupied, typing its exact key should explain why it cannot be selected. |
 | [Sens0R](320/sensor.webp) | Change | Align the tabs and shorten the scope on phones. Show input depth and reflection routing locally. |
 | [Rivet](320/drums.webp) | Change | Place the mapping rows beneath their respective controls. |
 | [∞](390/infinity.webp) | Check | Check loop and start position through a speed change. |
@@ -186,9 +192,9 @@ Geometry uses coordinates relative to each captured window or insert. Positions 
 | [Brïn Éo](320/brin.webp) | Change | Keep trace names legible when the first beat crosses the label. |
 | [2815](390/city.webp) | Check | Keep a passing car at the speed it started with. |
 | [Divine Moment of Truth](320/carrier.webp) | Change | Let the scene subtitle give way before the long title reaches the window buttons. |
-| [WF-2080](320/wf2080.webp) | Change | Keep all four layer keys alongside Value, in a two-by-two bank. Remove the Mixer shortcut on narrow screens. |
-| [PAN•FORD](320/panford.webp) | Change | Give transport its own space outside the trace. Shorten the Pitch group at phone widths. Remove the Mixer shortcut on narrow screens. |
-| [WF-33](320/wf33.webp) | Change | Check that path selection leaves the joystick in place. Remove the Mixer shortcut on narrow screens. |
+| [WF-2080](320/wf2080.webp) | Change | Keep all four layer keys alongside Value, in a two-by-two bank. Keep Chain in the title bar and remove the second Mixer link from the panel. |
+| [PAN•FORD](320/panford.webp) | Change | Give transport its own space outside the trace. Shorten the Pitch group at phone widths. Keep Chain in the title bar and remove the second Mixer link from the panel. |
+| [WF-33](320/wf33.webp) | Change | Check that path selection leaves the joystick in place. Keep Chain in the title bar and remove the second Mixer link from the panel. |
 
 ## Editors
 
@@ -206,7 +212,7 @@ Geometry uses coordinates relative to each captured window or insert. Positions 
 
 | Instrument | Review | What to look for |
 | --- | --- | --- |
-| [LEAKYPIPE](320/leakypipe.webp) | Change | Check the tap threshold and one-shot drip independently of continuous flow. Remove the Mixer shortcut on narrow screens. |
+| [LEAKYPIPE](320/leakypipe.webp) | Change | Check the tap threshold and one-shot drip independently of continuous flow. Keep Chain in the title bar and remove the second Mixer link from the panel. |
 | [Falls](390/falls.webp) | Check | Keep each fader paired with its reading at narrow widths. |
 | [Noise Machine](390/noisemachine.webp) | Change | A new noise color changes only that setting. Ocean keeps its Wave period editor while a live modulation changes color. |
 | [FireSound](390/fire.webp) | Change | Show the gesture cue beside the glass. |
