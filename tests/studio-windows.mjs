@@ -130,12 +130,16 @@ export async function checkStudioWindows(page) {
   const master = consoleRow.locator('mix-strip[track=Master]')
   // The mixer opens on the sources this scene uses. These steps need them all.
   const everySource = () => desk.getByRole('combobox', { name: 'Mixer sources' }).selectOption('All')
-  assert.ok(await sources.count() < 30)
+  const sourceIds = await app.evaluate(el => Object.keys(el.lab.settings)
+    .flatMap(key => key.match(/^audioMix(.+)Dry$/)?.slice(1) ?? []).sort())
+  assert.ok(sourceIds.includes('Wf33') && sourceIds.includes('NoiseMachine'))
+  assert.ok(await sources.count() < sourceIds.length)
   await everySource()
-  assert.equal(await sources.count(), 30)
-  assert.equal(await bank.locator('mix-strip[track=Wf33]').count(), 1)
+  assert.deepEqual(await sources.evaluateAll(rows => rows.map(el => el.track).sort()), sourceIds)
   assert.equal(await returns.count(), 2)
-  assert.equal(await sources.getByRole('slider').count(), 30)
+  assert.equal(await sources.getByRole('slider', { name: / · Dry gain$/ }).count(), sourceIds.length)
+  assert.equal(await sources.getByRole('slider', { name: / · Return [AB] send$/ }).count(), 2 * sourceIds.length)
+  assert.equal(await bank.getByRole('slider', { name: 'Haptics level', exact: true }).count(), 1)
   assert.equal(await returns.getByRole('slider').count(), 2)
   assert.equal(await master.getByRole('slider').count(), 1)
   assert.equal(await consoleRow.locator('strip-eq').count(), 0)
@@ -298,7 +302,7 @@ export async function checkStudioWindows(page) {
   await page.keyboard.press('Escape')
   await page.setViewportSize({ width: 1440, height: 900 })
   console.log(
-    'Floating mixer, 30 channels, both returns, pinned Master, source activation, sends, stereo pan, mute, solo and window ownership passed',
+    `Floating mixer, ${sourceIds.length} sources, both returns, Haptics, pinned Master, activation, sends, pan, mute, solo and window ownership passed`,
   )
   await page.locator('studio-window#orbita').getByRole('button', { name: /^Close / }).first().click()
   await button('Close Explorer').click()
