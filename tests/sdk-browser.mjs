@@ -651,7 +651,9 @@ async function checkMusicMapping(page) {
   const socket = face.locator('.patch-row').first().getByRole('button', { name: /^Sidechain ·/ })
   const { toggleSidechain } = await import('./sidechain-controls.mjs')
   const mask = () => page.evaluate(() => window.waterfallMusic.project.settings.routes.audioMixWf33Dry ?? 0)
-  await toggleSidechain(socket, 'audioMixWf33Dry')
+  // A host without a water scene starts in its score bank. Connect a real
+  // drum pulse, then remove it without losing the independently mapped LFO.
+  await toggleSidechain(socket, 'audioMixWf33Dry', { bank: 'Drums & grains', name: 'Kick' })
   assert.equal((await mask()) & 17, 17)
   await toggleSidechain(socket, 'audioMixWf33Dry')
   assert.equal((await mask()) & 17, 1)

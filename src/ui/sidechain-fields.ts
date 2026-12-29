@@ -107,9 +107,7 @@ export class SidechainFields extends LitElement {
     const target = this.renderRoot.querySelector<HTMLElement>('route-amount') ??
       this.renderRoot.querySelector<HTMLElement>('button,route-sources')
     if (target instanceof LitElement) await target.updateComplete
-    if (!target?.isConnected) return
-    if (target.localName === 'route-sources') target.shadowRoot?.querySelector<HTMLButtonElement>('button[aria-pressed=true]')?.focus({ preventScroll: true })
-    else target.focus({ preventScroll: true })
+    if (target?.isConnected) target.focus({ preventScroll: true })
   }
   private change(delta: Partial<SidechainValue>) {
     this.dispatchEvent(new CustomEvent('sc-edit', { detail: { ...this.value, ...delta } }))

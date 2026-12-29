@@ -18,7 +18,13 @@ function bankFor(id: number): Bank {
 
 /** Browsing never changes a connection. Matrix choices set the next Map
  * source. In a socket the last row explicitly names what will be attached. */
-class RouteSources extends LitElement {
+export class RouteSources extends LitElement {
+  /** A socket can focus this control without knowing its shadow layout. */
+  override focus(options?: FocusOptions) {
+    const selected = this.renderRoot.querySelector<HTMLButtonElement>('button[aria-pressed=true]')
+    const button = selected ?? this.renderRoot.querySelector<HTMLButtonElement>('button:not(:disabled)')
+    button?.focus(options)
+  }
   static override properties = {
     pickOnly: { type: Boolean }, lane: { type: Number }, mode: {}, destination: {}, bank: { state: true }, trigger: { state: true },
     inputOnly: { type: Boolean, attribute:'input-only' },
