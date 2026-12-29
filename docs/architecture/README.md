@@ -63,6 +63,10 @@ A frame counts at most 0.1 s, so after a stall the first two fall behind the sou
 
 ## Changing scenes
 
+[Render priority](../../src/sim/render-priority.ts) orders shader requests for startup, incoming scenes and paced background work. Submit the falling sheet first, then water and spray, terrain and light, scenery, and final effects. Independent desktop jobs can compile together. The driver controls completion order. A phone keeps one compilation at a time. Draw order and the list of required materials stay the same.
+
+During a blend or a prediction the renderer spaces out requests so the browser can keep presenting frames. A direct selection can start a queued material immediately. The pipeline cache keeps the original promise for everyone waiting on it. Jobs already submitted continue. A cache hit creates no new work.
+
 Presets are data. The catalog resolves authored layers and supplies the category for a default theme. Only a gallery card uses its optional `previewAt` time. When an edited scene opens, its settings and clocks own the picture. The engine can use a title or index to identify a selection in a diagnostic. It must never use that identity to choose physics, rendering, sound, controller behavior, shader variants or cache policy.
 
 With the same resolved settings, state, input and device, a renamed copy and a custom scene must behave like the original. Different cache contents and preparation opportunities can still change the wait. [The neutrality tests](../../tests/preset-neutrality.test.mjs) compare catalog copies and check the commands and uniforms sent to the renderer.

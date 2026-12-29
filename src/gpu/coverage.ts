@@ -1,3 +1,4 @@
+import { RenderQueue } from '../sim/render-priority'
 import { allocateTogether } from './resources'
 
 // Use two scene-sized RGB masks. The seventh category is whatever remains
@@ -134,14 +135,14 @@ export class CoveragePipelines {
     return job
   }
   private pacing = false
-  private pace: Promise<unknown> = Promise.resolve()
-  /** For a scene that comes beside another: begin when the browser has read the
-   * shader of the one before, as in `spread`. */
-  paced<T>(start: () => Promise<T>) {
-    if (!this.pacing) return start()
-    const begun = this.pace.then(() => ({ job: start() }))
-    this.pace = begun.then(() => this.device.queue.onSubmittedWorkDone()).catch(() => {})
-    return begun.then(({ job }) => job)
+  private readonly starts = new RenderQueue(() => this.device.queue.onSubmittedWorkDone())
+  /** Pace guesses and blends. A manual selection can claim a queued material
+   * without waiting for unrelated work or duplicating a driver request. */
+  paced<T>(start: () => Promise<T>, key = '') {
+    return this.pacing ? this.starts.enqueue(key, start) : start()
+  }
+  promote(key: string) {
+    if (!this.pacing && !this.ahead) this.starts.promote(key)
   }
   /** Give the hints of one scene. Resolves when all it needs has compiled,
    * including what another scene's hints began, with `true` if one failed. A
