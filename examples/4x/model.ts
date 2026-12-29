@@ -4,7 +4,12 @@ export const economies = ['Industry', 'Research', 'Trade'] as const
 export const policies = ['Pioneer', 'Scholar', 'Warlord', 'Merchant'] as const
 export const research = ['Drives', 'Weapons', 'Habitats'] as const
 export const relations = ['Peace', 'Trade', 'War'] as const
+export interface Work {
+  kind: string
+  owner: number
+}
 export interface Planet {
+  works?: Work[]
   name: string
   climate: (typeof climates)[number]
   size: number // 1..10
@@ -18,6 +23,7 @@ export interface Planet {
   level: number // infrastructure 0..10
 }
 export interface System {
+  works?: Work[]
   name: string
   x: number
   y: number // normalized MapSimulator coordinates
@@ -28,7 +34,8 @@ export interface System {
 }
 export interface Leader {
   name: string
-  role: 'Governor' | 'Scientist' | 'Admiral'
+  role: 'Governor' | 'Scientist' | 'Admiral' | 'General'
+  command?: number
   age: number
   skill: number
   experience: number
@@ -55,6 +62,8 @@ export interface Faction {
   ai: boolean
 }
 export interface Fleet {
+  science?: boolean
+  explore?: boolean
   id: number
   name: string
   owner: number
@@ -80,6 +89,8 @@ export interface Galaxy {
 }
 export interface Desk {
   readonly game: Galaxy
+  ship?: number
+  open?(app: string): unknown
   system: number // selected system index
   planet: number // selected planet index there
   speed: number // turns per second, 0 paused

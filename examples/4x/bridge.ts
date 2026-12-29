@@ -1,15 +1,19 @@
 import { createSky } from '@4xsimulator/sdk/sky'
-import { chart } from '@4xsimulator/sdk/chart'
-import { cockpit } from '@4xsimulator/sdk/cockpit'
-import type { Desk } from '@4xsimulator/sdk/model'
+import { chart, type ShipMark } from '@4xsimulator/sdk/chart'
+import { MapCamera, type Point } from '@4xsimulator/sdk/navigation'
+import { resolution, type Graphics } from '@4xsimulator/sdk/graphics'
+import type { Desk, System } from '@4xsimulator/sdk/model'
 
 const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(x, hi))
-type Point = { x: number; y: number }
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y)
+const midpoint = (a: Point, b: Point) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 })
 
-/** World units measured at the default camera distance. Steering moves the
- * observer. Looking rotates the view. Neither changes the saved star atlas. */
+/** Orbit a chart or fly through it. The same projected points drive drawing
+ * and picking. Changing the camera never edits the underlying galaxy. */
 export class Bridge {
+  readonly map = new MapCamera()
+  flight = false
+  guides = true
   private eye = { x: 0, y: 0, z: 0 }
   private yaw = 0
   private pitch = 0
@@ -17,27 +21,37 @@ export class Bridge {
   private readonly pressed = new Set<string>()
   private readonly touches = new Map<number, Point>()
   private origin: Point | undefined
+  private dragButton = 0
+  private altitude = 0
   private points: (Point & { scale: number })[] = []
+  private ships: ShipMark[] = []
   private sky: HTMLCanvasElement | undefined
   private seed: number | undefined
   private frame = 0
   private last = 0
+  private next = 0
   private hovered = -1
+  private vessel = -1
   private canvas: HTMLCanvasElement | undefined
   private dirty = true
-  private readonly reduced = matchMedia('(prefers-reduced-motion: reduce)')
   private events = new AbortController()
-  showHull = true
 
   home() {
+    this.map.reset()
     this.eye = { x: 0, y: 0, z: 0 }
     this.yaw = this.pitch = 0
     this.zoom = 1
     this.pressed.clear()
     this.dirty = true
   }
-  magnify(by: number) {
-    this.zoom = clamp(this.zoom * by, 0.65, 4)
+  focus(target: System) {
+    this.flight = false
+    this.map.focus(target)
+    this.dirty = true
+  }
+  magnify(by: number, pivot?: Point, z = 0) {
+    if (this.flight) this.zoom = clamp(this.zoom * by, 0.65, 6)
+    else this.map.magnify(by, pivot, z)
     this.dirty = true
   }
   private aim(dx: number, dy: number) {
@@ -47,14 +61,23 @@ export class Bridge {
   }
   private step(t: number) {
     const key = (k: string) => Number(this.pressed.has(k))
-    const strafe = (key('d') - key('a')) * t,
-      forward = (key('w') - key('s')) * t
+    const strafe = key('d') - key('a'),
+      forward = key('w') - key('s')
+    const lr = key('arrowleft') - key('arrowright'),
+      ud = key('arrowup') - key('arrowdown')
+    if (!this.flight) {
+      const speed = t * clamp((this.canvas?.clientWidth ?? 1000) * 0.54, 340, 1000)
+      this.map.pan((lr - strafe) * speed, (forward + ud) * speed)
+      this.map.rotate((key('e') - key('q')) * t * 1.2, (key('r') - key('v')) * t)
+      return
+    }
     const c = Math.cos(this.yaw),
       s = Math.sin(this.yaw)
-    this.eye.x = clamp(this.eye.x + strafe * c + forward * s, -0.75, 0.75)
-    this.eye.y = clamp(this.eye.y + (key('q') - key('e')) * t + forward * Math.sin(this.pitch), -0.52, 0.52)
-    this.eye.z = clamp(this.eye.z + forward * c - strafe * s, -0.65, 0.68)
-    this.aim((key('arrowleft') - key('arrowright')) * t, (key('arrowup') - key('arrowdown')) * t)
+    t *= 0.52
+    this.eye.x = clamp(this.eye.x + (strafe * c + forward * s) * t, -0.75, 0.75)
+    this.eye.y = clamp(this.eye.y + (key('q') - key('e') + forward * Math.sin(this.pitch)) * t, -0.52, 0.52)
+    this.eye.z = clamp(this.eye.z + (forward * c - strafe * s) * t, -0.65, 0.68)
+    this.aim(lr * t, ud * t)
   }
   private nearest(p: Point, touch = false) {
     let id = -1,
@@ -69,19 +92,60 @@ export class Bridge {
     })
     return id
   }
-  /** Locations used by pointer picking and accessible host overlays. */
+  private shipAt(p: Point, touch = false) {
+    const star = this.nearest(p, touch)
+    let best = Math.min(touch ? 18 : 11, star < 0 ? Infinity : distance(p, this.points[star]!))
+    let id = -1
+    for (const ship of this.ships) {
+      const d = distance(p, ship)
+      if (d < best) {
+        best = d
+        id = ship.id
+      }
+    }
+    return id
+  }
   position(i: number) {
     const p = this.points[i]
-    if (p && p.scale > 0) return { ...p }
-    return undefined
+    return p && p.scale > 0 ? { ...p } : undefined
   }
-  private hover(id: number) {
-    if (id === this.hovered) return
+  shipPosition(id: number) {
+    return this.ships.find(mark => mark.id === id)
+  }
+  private hover(id: number, vessel = -1) {
+    if (id === this.hovered && vessel === this.vessel) return
     this.hovered = id
-    if (this.canvas) this.canvas.style.cursor = id === -1 ? 'grab' : 'pointer'
+    this.vessel = vessel
+    if (this.canvas) this.canvas.style.cursor = id < 0 && vessel < 0 ? 'grab' : 'pointer'
     this.dirty = true
   }
-  connect(canvas: HTMLCanvasElement, d: Desk, pick: (system: number, inspect: boolean) => void) {
+  private fly(p: System, w: number, h: number) {
+    const focal = Math.max(w * 0.82, h * 0.8)
+    const cos = Math.cos(this.yaw),
+      sin = Math.sin(this.yaw),
+      up = Math.sin(this.pitch),
+      level = Math.cos(this.pitch)
+    const x = ((p.x - 0.5) * w * 0.82) / focal - this.eye.x,
+      y = ((p.y - 0.5) * h * 0.7) / focal - this.eye.y,
+      z = 1 - p.z * 0.095 - this.eye.z
+    const forward = sin * x + cos * z,
+      depth = up * y + level * forward
+    if (depth <= 0.05) return { x: 0, y: 0, scale: 0 }
+    const scale = this.zoom / depth
+    return {
+      x: w * 0.5 + (x * cos - z * sin) * focal * scale,
+      y: h * 0.48 + (y * level - forward * up) * focal * scale,
+      scale,
+    }
+  }
+  connect(
+    canvas: HTMLCanvasElement,
+    d: Desk,
+    graphics: Graphics,
+    pick: (system: number, inspect: boolean) => void,
+    selectShip: (ship: number) => void,
+    send: (system: number) => void,
+  ) {
     this.disconnect()
     this.canvas = canvas
     this.events = new AbortController()
@@ -89,63 +153,99 @@ export class Bridge {
     const on = <K extends keyof HTMLElementEventMap>(type: K, fn: (e: HTMLElementEventMap[K]) => void) => {
       canvas.addEventListener(type, fn, { signal })
     }
-    const point = (e: PointerEvent) => ({ x: e.offsetX, y: e.offsetY })
-    const span = () => {
+    const point = (e: MouseEvent) => ({ x: e.offsetX, y: e.offsetY })
+    const pinch = () => {
       const [a, b] = this.touches.values()
-      return a && b ? distance(a, b) : 0
+      return a && b ? { centre: midpoint(a, b), span: distance(a, b) } : undefined
     }
+    const height = (p: Point) => d.game.systems[this.nearest(p, true)]?.z ?? 0
+    on('contextmenu', e => e.preventDefault())
     on('pointerdown', e => {
-      if (e.button !== 0) return
+      if (e.button > 2 || this.touches.size >= 2) return
+      e.preventDefault()
       canvas.focus({ preventScroll: true })
       canvas.setPointerCapture(e.pointerId)
-      this.origin = this.touches.size ? undefined : point(e)
-      this.touches.set(e.pointerId, point(e))
+      const p = point(e)
+      this.origin = this.touches.size ? undefined : p
+      this.dragButton = e.button
+      this.touches.set(e.pointerId, p)
+      this.altitude = height(pinch()?.centre ?? p)
     })
     on('pointermove', e => {
       const p = point(e),
         prev = this.touches.get(e.pointerId)
       if (!prev) {
-        this.hover(this.nearest(p))
+        const ship = this.shipAt(p)
+        this.hover(ship < 0 ? this.nearest(p) : -1, ship)
         return
       }
-      const before = span()
+      const before = pinch()
       this.touches.set(e.pointerId, p)
-      if (this.touches.size >= 2) {
-        if (before > 1) this.magnify(span() / before)
-      } else if (!this.origin || distance(this.origin, p) > 5) {
+      const after = pinch()
+      if (before && after) {
+        if (before.span < 2 || after.span < 2) return
+        if (this.flight) this.magnify(after.span / before.span)
+        else this.map.grab(before.centre, after.centre, this.altitude, after.span / before.span)
+      } else {
+        if (this.origin && distance(this.origin, p) < 5) return
+        const start = this.origin ?? prev
+        const dx = p.x - start.x,
+          dy = p.y - start.y
         this.origin = undefined
-        const scale = Math.max(250, canvas.clientWidth * 0.85) * this.zoom
-        this.aim((p.x - prev.x) / scale, (p.y - prev.y) / scale)
-        this.hover(-1)
+        if (this.flight) {
+          const scale = Math.max(250, canvas.clientWidth * 0.85) * this.zoom
+          this.aim(dx / scale, dy / scale)
+        } else if (this.dragButton === 2) this.map.rotate(dx * 0.006, -dy * 0.006)
+        else this.map.grab(start, p, this.altitude)
       }
+      this.hover(-1)
+      this.dirty = true
     })
     on('pointerup', e => {
       if (!this.touches.delete(e.pointerId)) return
       const p = point(e)
-      if (this.origin && distance(p, this.origin) < 8) {
-        const id = this.nearest(p, e.pointerType === 'touch')
-        if (id >= 0) pick(id, !e.shiftKey)
+      if (this.origin && distance(p, this.origin) < 6) {
+        const touch = e.pointerType === 'touch'
+        const id = this.nearest(p, touch),
+          v = this.shipAt(p, touch)
+        if (this.dragButton === 2 && id >= 0) send(id)
+        else if (this.dragButton === 0) {
+          if (v >= 0) selectShip(v)
+          else if (id >= 0) pick(id, !e.shiftKey)
+          else selectShip(-1)
+        }
       }
       this.origin = undefined
       this.hover(-1)
     })
-    on('lostpointercapture', e => {
+    const cancel = (e: PointerEvent) => {
       this.touches.delete(e.pointerId)
       this.origin = undefined
-    })
+    }
+    on('lostpointercapture', cancel)
+    on('pointercancel', cancel)
     on('pointerleave', () => this.hover(-1))
     on('wheel', e => {
       e.preventDefault()
-      this.magnify(Math.exp(-clamp(e.deltaY * (e.deltaMode ? 14 : 1), -180, 180) * 0.0016))
+      const p = point(e)
+      this.magnify(Math.exp(-clamp(e.deltaY * (e.deltaMode ? 14 : 1), -240, 240) * 0.00185), p, height(p))
     })
     on('keydown', e => {
       if (e.altKey || e.metaKey || e.ctrlKey) return
       const k = e.key.toLowerCase()
-      if (['w', 'a', 's', 'd', 'q', 'e', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k))
+      if (
+        ['w', 'a', 's', 'd', 'q', 'e', 'r', 'v', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(
+          k,
+        )
+      )
         this.pressed.add(k)
       else if (k === 'home' || k === '0') this.home()
-      else if (k === '+' || k === '=') this.magnify(1.2)
+      else if (k === 'f') {
+        this.focus(d.game.systems[d.system]!)
+        d.refresh()
+      } else if (k === '+' || k === '=') this.magnify(1.2)
       else if (k === '-') this.magnify(1 / 1.2)
+      else if (k === 'escape') selectShip(-1)
       else if (k === 'enter') pick(d.system, true)
       else return
       e.preventDefault()
@@ -156,65 +256,53 @@ export class Bridge {
     const c = canvas.getContext('2d', { alpha: false })!
     const draw = (now: number) => {
       this.frame = requestAnimationFrame(draw)
-      const elapsed = now - this.last
       const w = canvas.clientWidth,
         h = canvas.clientHeight
-      const ratio = Math.min(2, devicePixelRatio, Math.sqrt(4800000 / (w * h)))
-      if (!w || !h) return
-      if (w !== Math.round(canvas.width / ratio) || h !== Math.round(canvas.height / ratio)) {
-        canvas.width = Math.round(w * ratio)
-        canvas.height = Math.round(h * ratio)
+      if (!w || !h || document.hidden) return
+      const pixels = resolution(w, h, devicePixelRatio, graphics.limits)
+      if (canvas.width !== pixels.width || canvas.height !== pixels.height) {
+        canvas.width = pixels.width
+        canvas.height = pixels.height
         this.dirty = true
       }
-      if (!this.dirty && !this.pressed.size && (this.reduced.matches || elapsed < 50)) return
-      if (this.pressed.size) this.step(Math.min(0.05, elapsed / 1000) * 0.52)
+      const interval = graphics.interval
+      if (now + 1 < this.next && this.next - now < 45) return
+      if (!this.dirty && !this.pressed.size && !graphics.animated) return
+      this.next = Math.max(now - interval * 0.5, this.next) + interval
+      if (!interval) this.next = now
+      this.map.resize(w, h)
+      if (this.pressed.size) this.step(Math.min(0.05, (now - this.last) / 1000))
       this.last = now
       this.dirty = false
-      c.setTransform(ratio, 0, 0, ratio, 0, 0)
-      if (!this.sky || this.seed !== d.game.seed) {
+      c.setTransform(pixels.width / w, 0, 0, pixels.height / h, 0, 0)
+      if (!this.sky || this.seed !== d.game.seed || this.sky.width !== graphics.skySize * 2) {
         this.seed = d.game.seed
-        this.sky = createSky(this.seed)
+        this.sky = createSky(this.seed, graphics.skySize)
       }
-      const width = Math.max(w, h * 1.38) * 1.14,
-        height = Math.max(h, width / 1.64) * 1.14
-      c.drawImage(
-        this.sky,
-        (w - width) * 0.5 - this.yaw * w * 0.075,
-        (h - height) * 0.5 - this.pitch * h * 0.09,
-        width,
-        height,
-      )
-      const focal = Math.max(w * 0.82, h * 0.8)
-      const mid = Math.max(60, h * 0.14),
-        bottom = h - Math.min(h * 0.2, 145)
-      const cy = (mid + bottom) * 0.5,
-        spanY = Math.max(120, bottom - mid)
-      const cos = Math.cos(this.yaw),
-        sin = Math.sin(this.yaw),
-        up = Math.sin(this.pitch),
-        level = Math.cos(this.pitch)
-      this.points = d.game.systems.map(star => {
-        const x = ((star.x - 0.5) * w * 0.82) / focal - this.eye.x
-        const y = ((star.y - 0.5) * spanY) / focal - this.eye.y
-        const z = 1 + star.z * 0.075 - this.eye.z
-        const forward = sin * x + cos * z
-        const depth = up * y + level * forward
-        if (depth <= 0.05) return { x: 0, y: 0, scale: 0 }
-        const scale = this.zoom / depth
-        return {
-          x: w * 0.5 + (x * cos - z * sin) * focal * scale,
-          y: cy + (y * level - forward * up) * focal * scale,
-          scale,
-        }
-      })
+      const camera = this.map
+      const width = Math.max(w, h * 1.64) * 1.24 * (this.flight ? 1 : 1 + 0.11 * Math.log2(camera.zoom))
+      const height = width / 1.64
+      const x = this.flight ? this.yaw * 0.075 : (camera.x - 0.5) * 0.14
+      const y = this.flight ? this.pitch * 0.09 : (camera.y - 0.5) * 0.14
+      c.drawImage(this.sky, (w - width) * 0.5 - x * w, (h - height) * 0.5 - y * h, width, height)
+      this.points = d.game.systems.map(s => (this.flight ? this.fly(s, w, h) : camera.project(s)))
       c.save()
-      chart(c, w, h, d.game, this.points, d.system, this.hovered, this.reduced.matches ? 0 : now / 1000)
+      this.ships = chart(
+        c,
+        w,
+        h,
+        d.game,
+        this.points,
+        d.system,
+        this.hovered,
+        graphics.animated ? now / 1000 : 0,
+        this.guides,
+        graphics.glow,
+        d.ship ?? -1,
+        this.vessel,
+      )
       c.restore()
-      if (this.showHull) {
-        c.save()
-        cockpit(c, w, h, d.game, d.system)
-        c.restore()
-      }
+      graphics.sample(now, canvas)
     }
     this.dirty = true
     this.frame = requestAnimationFrame(draw)

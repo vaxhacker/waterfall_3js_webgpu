@@ -5,8 +5,11 @@ import { note, type Desk, type Faction, type Galaxy, type Leader } from '@4xsimu
 
 type Role = Leader['role']
 const roles: Role[] = ['Governor', 'Scientist', 'Admiral']
+const trainingRoles: Role[] = [...roles, 'General']
 function officeEffect(role: Role, skill: number) {
   switch (role) {
+    case 'General':
+      return '+' + 5 * skill + '% of base firepower for one fleet'
     case 'Governor':
       return '+' + Math.ceil(skill / 2) + ' credits per colony each month'
     case 'Scientist':
@@ -78,7 +81,11 @@ export function initialLeaders(index: number): Leader[] {
     skill: 3 + ((index + i) % 3),
     active: true,
   }))
-  return [...officers, ...roles.map((role, i) => recruit(role, index * 7 + 3 + i))]
+  return [
+    ...officers,
+    ...roles.map((role, i) => recruit(role, index * 7 + 3 + i)),
+    recruit('General', index * 7 + 6),
+  ]
 }
 
 export function leadership(f: Faction, role: Role): number {
@@ -119,7 +126,7 @@ function monthlyXP(l: Leader, leaders: Leader[], war: boolean) {
   return xp
 }
 
-function train(l: Leader, xp: number) {
+export function train(l: Leader, xp: number) {
   const total = l.experience + xp
   l.skill = Math.min(10, l.skill + Math.floor(total / 100))
   l.experience = total % 100
@@ -154,7 +161,8 @@ export function leadersTurn(g: Galaxy): void {
           note(g, l.name + ' of ' + f.name + ' died at age ' + l.age + '.')
           return false
         }
-        if (l.active && l.age >= retirement(l)) {
+        if ((l.active || l.command !== undefined) && l.age >= retirement(l)) {
+          delete l.command
           l.active = false
           note(g, f.name + ' · ' + l.role + ' ' + l.name + ' retired at ' + l.age + '.')
         }
@@ -210,6 +218,7 @@ function portrait(l: Leader, color: string, size: number) {
   const badge = {
     Governor: 'M27 68l5-5 5 5-5 5Z',
     Scientist: 'M27 69l5-8 5 8Z',
+    General: 'M26 66h12v4H26Z',
     Admiral: 'M26 64l6 4 6-4v4l-6 4-6-4Z',
   }[l.role]
   const eye = (x: number, y: number, r: number) => svg`
@@ -410,6 +419,9 @@ function roster(d: Desk): DesktopApp {
             )}
           </div>`
         })}
+        <div class="card"><h3>Field commands</h3>
+        ${f.leaders.filter(l => l.role === 'General' || l.command !== undefined).map(l => html`<p>${l.role} ${l.name} · ${l.skill}/10 · ${d.game.fleets.find(v => v.id === l.command)?.name ?? 'Reserve'}</p>`)}
+        <button @click=${() => d.open?.('starships')}>Assign commands</button></div>
         ${vacancies.length && f.leaders.length === capacity ? html`<small>No room for new hires. A vacancy needs an eligible reserve or a free roster slot.</small>` : null}
         <p>An appointment replaces the current officeholder. Recalled retirees serve until the next annual review.</p>
       </section>`
@@ -440,7 +452,7 @@ function academy(d: Desk): DesktopApp {
       const candidate = applicant(
         f,
         hiring,
-        g.seed + i * 47 + f.leaders.length * 7 + roll + roles.indexOf(hiring) * 11,
+        g.seed + i * 47 + f.leaders.length * 7 + roll + trainingRoles.indexOf(hiring) * 11,
       )
       const edit = (action: (leader: Leader) => void) =>
         d.edit(draft => {
@@ -477,8 +489,8 @@ function academy(d: Desk): DesktopApp {
         ${f.extinct ? html`<p>Automatic training and aging are suspended while this empire is dormant.</p>` : null}
         <div class="card">
           <h3>Recruitment · ${f.leaders.length}/${capacity}</h3>
-          ${choose('Recruit role', roles, roles.indexOf(hiring), n => {
-            hiring = roles[n]!
+          ${choose('Recruit role', trainingRoles, trainingRoles.indexOf(hiring), n => {
+            hiring = trainingRoles[n]!
             d.refresh()
           })}
           ${summary(candidate, f, war)}
@@ -524,9 +536,10 @@ function academy(d: Desk): DesktopApp {
                 v.name = name
               }),
             )}
-            ${choose('Role', roles, roles.indexOf(l.role), n =>
+            ${choose('Role', trainingRoles, trainingRoles.indexOf(l.role), n =>
               edit(v => {
-                v.role = roles[n]!
+                delete v.command
+                v.role = trainingRoles[n]!
                 v.active = false
               }),
             )}

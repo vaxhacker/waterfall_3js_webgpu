@@ -24,7 +24,7 @@ export function standings(g: Galaxy) {
     // A shared system supplies both colonies, but counts for neither border.
     if (owners.size === 1) for (const id of owners) scores[id]!.systems++
   }
-  for (const f of g.fleets) scores[f.owner]!.power += f.power
+  for (const f of g.fleets) if (!f.science) scores[f.owner]!.power += f.power
   return scores
 }
 

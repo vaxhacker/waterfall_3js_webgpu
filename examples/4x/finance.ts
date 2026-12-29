@@ -330,6 +330,7 @@ export function receipts(lines: ReturnType<typeof network>) {
 // The base economy owns all production and military costs. This step accepts
 // those totals once and returns only signed, storage-adjusted monthly deltas.
 interface Operations {
+  facilityCost?: number
   credits: number
   ore: number
   science: number
@@ -345,7 +346,7 @@ export function settle(g: Galaxy, id: number, base: Operations) {
   const f = g.factions[id]!
   const b = books(f)
   const { tickets, running, passengers } = receipts(network(g, id))
-  const services = b.budget.services * base.colonies
+  const services = b.budget.services * base.colonies + (base.facilityCost ?? 0)
   const grants = b.budget.grants * base.colonies
   const interest = f.extinct ? 0 : b.debt / 50
   const cash = f.credits + base.credits + base.taxes + tickets - running - interest - services - grants

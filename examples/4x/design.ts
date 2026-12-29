@@ -189,7 +189,10 @@ export function dissolveEmpire(g: Galaxy, id: number) {
   if (!f || f.extinct) throw Error('Select a living empire.')
   f.ai = false
   f.extinct = true
+  for (const leader of f.leaders) delete leader.command
   for (const system of g.systems) {
+    for (const site of [system, ...system.planets])
+      if (site.works) site.works = site.works.filter(w => w.owner !== id)
     system.surveyed = system.surveyed.filter(i => i !== id)
     for (const p of system.planets) {
       p.troops[id] = 0
@@ -529,7 +532,7 @@ function lanes(d: Desk, g: Galaxy, b: number, setTarget: (id: number) => void) {
       <div class="row">${exits.length ? exits.map(id => toggleButton({ text: g.systems[id]!.name, pressed: b === id }, () => setTarget(id))) : html`<p>Isolated system</p>`}</div>
     </div>
     <details><summary>Move ${source.name}</summary>
-      <div class="grid">${coord('Across (%)', 'x')}${coord('Down (%)', 'y')}${coord('Depth (%)', 'z')}</div>
+      <div class="grid">${coord('Across (%)', 'x')}${coord('Down (%)', 'y')}${coord('Height (%)', 'z')}</div>
       <small>Attached lanes move with the star.</small>
     </details>
   `

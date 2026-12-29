@@ -36,7 +36,7 @@ function turbulence(random: () => number) {
 }
 
 /** Generate once per seed. Keep the returned canvas for all camera positions. */
-export function createSky(seed: number): HTMLCanvasElement {
+export function createSky(seed: number, w = 900): HTMLCanvasElement {
   let state = seed >>> 0
   function random() {
     state = (Math.imul(state, 1664525) + 1013904223) >>> 0
@@ -46,8 +46,7 @@ export function createSky(seed: number): HTMLCanvasElement {
   const tilt = 0.23 + 0.12 * random()
   const phase = random() * Math.PI * 2
   const gas = document.createElement('canvas')
-  const w = 900
-  const h = 550
+  const h = Math.round((w * 550) / 900)
   gas.width = w
   gas.height = h
   const raster = gas.getContext('2d', { alpha: false })!
@@ -55,8 +54,8 @@ export function createSky(seed: number): HTMLCanvasElement {
   const pixels = image.data
   for (let row = 0; row < h; row++) {
     for (let col = 0; col < w; col++) {
-      const x = (col - 0.52 * w) / 387
-      const y = (row - 0.48 * h) / 387
+      const x = (col - 0.52 * w) / (w * 0.43)
+      const y = (row - 0.48 * h) / (w * 0.43)
       const u = x - tilt * y
       const v = (y + tilt * x) * 2.8
       const r2 = u * u + v * v
@@ -94,7 +93,7 @@ export function createSky(seed: number): HTMLCanvasElement {
   const c = sky.getContext('2d', { alpha: false })!
   c.drawImage(gas, 0, 0, sky.width, sky.height)
   c.globalCompositeOperation = 'lighter'
-  for (let i = 0; i < 90000; i++) {
+  for (let i = 0; i < 90000 * (w / 900) ** 2; i++) {
     const x = random() * sky.width
     const y = random() * sky.height
     const idx = 4 * (Math.floor(y / 2) * w + Math.floor(x / 2))

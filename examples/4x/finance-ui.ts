@@ -179,7 +179,7 @@ function treasury(d: Desk): DesktopApp {
             ['Garrisons', -m.troops],
             ['Bond interest', -m.interest],
             ['Line costs', -m.running],
-            ['Services', -m.services],
+            ['Services & facilities', -m.services],
             ['Lab grants', -m.grants],
           ])}
           ${m.overflow ? html`<small>Balance limit adjustment · ${signed(-m.overflow)}.</small>` : nothing}
@@ -258,7 +258,7 @@ function budgetApp(d: Desk): DesktopApp {
           <p>${fmt(g.systems.reduce((s, v) => s + v.planets.reduce((a, p) => a + (p.owner === g.player ? wages(p) : 0), 0), 0))} taxable wages. Each 10 points above 10% costs one growth per world. Zero tax adds one.</p>
         </div>
         <div class="card">
-          <div class="ticker"><h3>Public services</h3>${cash(-n.services)}</div>
+          <div class="ticker"><h3>Services & facilities</h3>${cash(-n.services)}</div>
           ${rates(d, 'services', 'Public services')}
           <div class="ticker"><h3>Lab grants</h3>${cash(-n.grants)}</div>
           ${rates(d, 'grants', 'Lab grants')}

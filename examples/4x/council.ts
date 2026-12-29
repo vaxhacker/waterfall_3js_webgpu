@@ -1,3 +1,4 @@
+import { liveable } from '@4xsimulator/sdk/works'
 import { note, relations, research, type Galaxy, type Faction, type Planet } from '@4xsimulator/sdk/model'
 import {
   colonize,
@@ -71,7 +72,7 @@ export function delegationStats(g: Galaxy, index: number) {
     for (const [planet, p] of s.planets.entries()) {
       if (p.owner === index) holdings.push({ system, planet, p })
     }
-  const fleets = g.fleets.filter(f => f.owner === index)
+  const fleets = g.fleets.filter(f => f.owner === index && !f.science)
   const systems = new Set(holdings.map(h => h.system))
   const power = fleets.reduce((total, f) => total + strength(g, f), 0)
   return { holdings, systems, fleets, power }
@@ -240,11 +241,14 @@ function govern(g: Galaxy, edges: number[][]) {
 
   const vacant = g.systems.map(s =>
     s.planets.reduce(
-      (best, p, i) => (p.owner < 0 && (best < 0 || p.richness > s.planets[best]!.richness) ? i : best),
+      (best, p, i) =>
+        p.owner < 0 && liveable(p) && (best < 0 || p.richness > s.planets[best]!.richness) ? i : best,
       -1,
     ),
   )
-  const frontier = new Set(g.systems.flatMap((s, i) => (s.planets.every(p => p.owner < 0) ? [i] : [])))
+  const frontier = new Set(
+    g.systems.flatMap((s, i) => (vacant[i]! >= 0 && s.planets.every(p => p.owner < 0) ? [i] : [])),
+  )
   // Once the frontier fills, visit the unoccupied planets of settled systems.
   const infill = !frontier.size
   if (infill) for (const id of systems) if (vacant[id]! >= 0) frontier.add(id)

@@ -1,3 +1,4 @@
+import { facilities, liveable } from '@4xsimulator/sdk/works'
 import { books, closeMonth, market, post, settle, statement, tax } from '@4xsimulator/sdk/finance'
 import { leadership, leadersTurn } from '@4xsimulator/sdk/leaders'
 import { economies, note, research, type Faction, type Galaxy, type Planet } from '@4xsimulator/sdk/model'
@@ -50,7 +51,7 @@ export function growth(p: Planet, f: Faction) {
   const rate = Math.max(0, (fertile ? 3 : 1) + Math.floor(f.tech.Habitats / 2) + 1 - tax / 10 + services / 2)
   const shortage = f.credits < 0 || f.ore < 0
   const pressure = Math.min(3, Math.ceil(Math.max(0, stationed(p) - p.population) / 8))
-  const change = (shortage ? 0 : Math.min(space, rate)) - pressure
+  const change = (shortage || !liveable(p) ? 0 : Math.min(space, rate)) - pressure
   return Math.max(-p.population, change)
 }
 
@@ -88,6 +89,10 @@ export function production(p: Planet, f: Faction, focus = p.focus) {
 
 function accounts(g: Galaxy) {
   const funds = g.factions.map(() => ({
+    facilityCost: 0,
+    facilityCredits: 0,
+    facilityOre: 0,
+    facilityScience: 0,
     taxes: 0,
     credits: 0,
     ore: 0,
@@ -107,6 +112,19 @@ function accounts(g: Galaxy) {
     researchBonus: 0,
     scienceLost: 0,
   }))
+  for (const star of g.systems)
+    for (const site of [star, ...star.planets])
+      for (const work of site.works ?? []) {
+        const item = facilities.find(v => v.kind === work.kind)!
+        const total = funds[work.owner]!
+        total.facilityCost += item.cost
+        total.facilityCredits += item.credits
+        total.facilityOre += item.ore
+        total.facilityScience += item.science
+        total.credits += item.credits
+        total.ore += item.ore
+        total.science += item.science
+      }
   for (const star of g.systems)
     for (const p of star.planets) {
       // The host can be unsettled. Every empire still supplies its own troops.
@@ -213,6 +231,7 @@ function target(g: Galaxy, system: number, planet: number) {
 export function settlementIssue(g: Galaxy, system: number, planet: number) {
   const p = target(g, system, planet)
   if (p.owner !== -1) return 'A colony already occupies this planet.'
+  if (!liveable(p)) return 'This world needs a Habitat. Install one in Planet Works.'
   if (g.factions[g.player]!.extinct) return 'Choose an active empire to establish a colony.'
   return ''
 }

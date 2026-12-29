@@ -1,3 +1,5 @@
+import { type Graphics, resolution } from '@4xsimulator/sdk/graphics'
+import { climateStatus } from '@4xsimulator/sdk/works'
 import { css, html, LitElement } from 'lit'
 import { rangeInput, selectField, toggleButton } from '@waterfallsim/sdk/controls'
 import type { DesktopApp } from '@waterfallsim/studio/ui/desktop'
@@ -235,15 +237,22 @@ function surface(p: Planet, seed: number) {
 // longitude and the sun vector, so crossing the terminator reveals city lights.
 class Globe {
   readonly image = document.createElement('canvas')
-  private readonly size = 352
-  private readonly uv = new Uint32Array(this.size ** 2)
-  private readonly nx = new Float32Array(this.size ** 2)
-  private readonly ny = new Float32Array(this.size ** 2)
-  private readonly nz = new Float32Array(this.size ** 2)
-  private readonly rim = new Float32Array(this.size ** 2)
-  private readonly pixels = new ImageData(this.size, this.size)
+  private readonly size: number
+  private readonly uv: Uint32Array
+  private readonly nx: Float32Array
+  private readonly ny: Float32Array
+  private readonly nz: Float32Array
+  private readonly rim: Float32Array
+  private readonly pixels: ImageData
   private readonly land: Uint8ClampedArray
-  constructor(p: Planet, seed: number) {
+  constructor(p: Planet, seed: number, size: number) {
+    this.size = size
+    this.pixels = new ImageData(size, size)
+    this.uv = new Uint32Array(size ** 2)
+    this.nx = new Float32Array(size ** 2)
+    this.ny = new Float32Array(size ** 2)
+    this.nz = new Float32Array(size ** 2)
+    this.rim = new Float32Array(size ** 2)
     this.land = surface(p, seed)
     this.image.width = this.image.height = this.size
     for (let i = 0; i < this.size ** 2; i++) {
@@ -336,6 +345,7 @@ type Optics = {
   offset: number
 }
 interface Scene {
+  graphics: Graphics
   d: Desk
   optics: Optics
 }
@@ -390,28 +400,28 @@ class OrbitView extends LitElement {
     const w = canvas.clientWidth,
       h = canvas.clientHeight
     if (!w || !h) return
-    const { d, optics } = this.scene
+    const { d, optics, graphics } = this.scene
     const { detail, playing, speed, view } = optics
     const s = d.game.systems[d.system]!
     const p = s.planets[d.planet]!
     if (playing && !this.drag) {
       this.schedule()
-      if (this.last && now - this.last < 1000 / 30 - 1) return
+      if (this.last && now - this.last < Math.max(1000 / 60, graphics.interval) - 1) return
       const dt = this.last ? clamp((now - this.last) / 1000, 0, 0.15) : 0
       this.last = now
       optics.offset += dt * speed
     } else this.last = 0
-    const scale = Math.min(2, devicePixelRatio || 1)
-    if (canvas.width !== Math.round(w * scale)) canvas.width = Math.round(w * scale)
-    if (canvas.height !== Math.round(h * scale)) canvas.height = Math.round(h * scale)
+    const pixels = resolution(w, h, devicePixelRatio, graphics.limits)
+    if (canvas.width !== pixels.width) canvas.width = pixels.width
+    if (canvas.height !== pixels.height) canvas.height = pixels.height
     const c = canvas.getContext('2d')!
-    c.setTransform(scale, 0, 0, scale, 0, 0)
+    c.setTransform(pixels.width / w, 0, 0, pixels.height / h, 0, 0)
     const seed = d.game.seed + d.system * 7451
     stars(c, w, h, seed)
     if (detail) {
-      const key = [seed, d.planet, p.climate, p.population > 0].join('/')
+      const key = [graphics.globeSize, seed, d.planet, p.climate, p.population > 0].join('/')
       if (!this.globe || this.key !== key) {
-        this.globe = new Globe(p, seed + d.planet * 3547)
+        this.globe = new Globe(p, seed + d.planet * 3547, graphics.globeSize)
         this.key = key
       }
       const travel = (optics.offset * tau) / 360
@@ -475,7 +485,7 @@ class OrbitView extends LitElement {
 
 customElements.define('four-x-orbits', OrbitView)
 
-function instrumentation(d: Desk, detail: boolean) {
+function instrumentation(d: Desk, detail: boolean, graphics: Graphics) {
   const home = () => ({
     detail,
     sunLock: true,
@@ -504,7 +514,7 @@ function instrumentation(d: Desk, detail: boolean) {
     </label>`
   }
   return () => html`
-    <four-x-orbits .scene=${{ d, optics }}></four-x-orbits>
+    <four-x-orbits .scene=${{ d, optics, graphics }}></four-x-orbits>
     <div class="row">
       ${toggleButton(
         {
@@ -551,9 +561,9 @@ function instrumentation(d: Desk, detail: boolean) {
     </div>`
 }
 
-export function orbitApps(d: Desk): DesktopApp[] {
-  const diagram = instrumentation(d, false)
-  const camera = instrumentation(d, true)
+export function orbitApps(d: Desk, graphics: Graphics): DesktopApp[] {
+  const diagram = instrumentation(d, false, graphics)
+  const camera = instrumentation(d, true, graphics)
   return [
     {
       id: 'system',
@@ -569,6 +579,11 @@ export function orbitApps(d: Desk): DesktopApp[] {
             <h2>${s.name}</h2>
             <p>${s.star} star · ${s.planets.length} ${s.planets.length === 1 ? 'planet' : 'planets'} · ${surveyed ? 'Surveyed' : 'Unsurveyed'}</p>
           </div>
+          <div class="row"><button @click=${() => d.open?.('system-works')}>System Works · ${s.works?.length ?? 0}</button>
+          <button @click=${() => {
+            d.ship = d.game.fleets.find(v => v.at === d.system)?.id ?? -1
+            d.open?.('starships')
+          }}>Starships · ${d.game.fleets.filter(v => v.at === d.system).length}</button><small>Height ${Math.round(s.z * 100)}</small></div>
           ${diagram()}
           <h3>Select a planet to enter orbit</h3>
           <div class="grid">
@@ -579,6 +594,7 @@ export function orbitApps(d: Desk): DesktopApp[] {
                 @click=${() => d.inspect(i)}>
                 <span><strong>${i + 1}</strong> · ${p.name}</span>
                 <small>${p.climate} · ${+p.orbit.toFixed(4)} AU</small>
+                <small>${climateStatus(p)} · ${p.works?.length ?? 0} buildings</small>
                 <small>${d.game.factions[p.owner]?.name ?? 'Unclaimed'}</small>
                 ${p.troops.some(Boolean) ? html`<small>Soldiers · ${p.troops.reduce((n, v) => n + v, 0).toLocaleString()}</small>` : null}
               </button>`,
@@ -608,6 +624,7 @@ export function orbitApps(d: Desk): DesktopApp[] {
               value => d.select(d.system, Number(value)),
             )}
           </label>
+          <div class="row"><button @click=${() => d.open?.('planet-works')}>Planet Works · ${p.works?.length ?? 0}</button>${climateStatus(p)}</div>
           ${camera()}
           <small>Drag to rotate. Release Sun lock to fly over the night side.</small>
           <div class="card">
@@ -617,7 +634,7 @@ export function orbitApps(d: Desk): DesktopApp[] {
               <span>Year · ${Math.round(period(s, p) * 365.25).toLocaleString()} d</span>
               <span>Size · ${p.size}/10</span><span>Richness · ${p.richness}/5</span>
               <span>Population · ${p.population}</span><span>Level · ${p.level}</span>
-              <span>Soldiers · ${p.troops.reduce((n, v) => n + v, 0).toLocaleString()}</span><span>Defence · ${defence(p)}</span>
+              <span>Soldiers · ${p.troops.reduce((n, v) => n + v, 0).toLocaleString()}</span><span>Defence · ${defence(p, s)}</span>
             </div>
             ${p.owner >= 0 ? html`<small>Colony focus · ${p.focus}</small>` : null}
           </div>

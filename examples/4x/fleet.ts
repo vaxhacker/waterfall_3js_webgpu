@@ -1,6 +1,7 @@
 import { post } from '@4xsimulator/sdk/finance'
-import { leadership } from '@4xsimulator/sdk/leaders'
-import { note, type Faction, type Fleet, type Galaxy, type Planet } from '@4xsimulator/sdk/model'
+import { fortification } from '@4xsimulator/sdk/works'
+import { leadership, train } from '@4xsimulator/sdk/leaders'
+import { note, type Faction, type Fleet, type Galaxy, type Planet, type System } from '@4xsimulator/sdk/model'
 
 export const buildCost = { credits: 60, ore: 40, power: 24 } as const
 export function jumps(f: Faction) {
@@ -27,7 +28,10 @@ export function attrition(f: Faction, power: number) {
 }
 
 export function strength(g: Galaxy, fleet: Fleet) {
-  return Math.round((fleet.power * firepower(g.factions[fleet.owner]!)) / 100)
+  const command = commander(g, fleet)
+  return fleet.science
+    ? 0
+    : Math.round((fleet.power * (firepower(g.factions[fleet.owner]!) + 5 * (command?.skill ?? 0))) / 100)
 }
 
 function lanes(g: Galaxy) {
@@ -66,8 +70,15 @@ export function route(g: Galaxy, from: number, to: number): number[] | null {
 export function order(g: Galaxy, id: number, to: number) {
   const fleet = g.fleets.find(f => f.id === id && f.owner === g.player)
   if (!fleet) throw Error('Select a fleet under your command.')
+  directOrder(g, id, to)
+}
+export function directOrder(g: Galaxy, id: number, to: number) {
+  const fleet = vessel(g, id)
+  if (fleet.science && fleet.at !== to && !commander(g, fleet))
+    throw Error('Assign a scientist in Starships before departure.')
   const path = route(g, fleet.at, to)
   if (!path) throw Error('There is no open lane to that system.')
+  if (fleet.science) fleet.explore = false
   fleet.path = path
   note(g, fleet.name + (path.length ? ' bound for ' : ' holding at ') + g.systems[to]!.name)
 }
@@ -92,15 +103,23 @@ export function buildIssue(g: Galaxy, system: number, groups: number) {
   return ''
 }
 
-export function spawnFleet(g: Galaxy, system: number, name: string, power: number) {
+export function spawnFleet(g: Galaxy, system: number, name: string, power: number, science = false) {
   const reason = launchIssue(g, system)
   if (reason) throw Error(reason)
   const title = name.trim()
   if (!title || title.length > 48) throw Error('Fleet names need 1–48 characters.')
   if (!Number.isInteger(power) || power < 1 || power > 9999) throw Error('Choose 1 to 9999 hull power.')
-  g.fleets.push({ id: g.nextFleet++, name: title, at: system, owner: g.player, power, path: [] })
+  g.fleets.push({
+    id: g.nextFleet++,
+    name: title,
+    at: system,
+    owner: g.player,
+    power,
+    path: [],
+    ...(science ? { science: true } : {}),
+  })
   const star = g.systems[system]!
-  if (!star.surveyed.includes(g.player)) star.surveyed.push(g.player)
+  if (!science && !star.surveyed.includes(g.player)) star.surveyed.push(g.player)
   note(g, g.factions[g.player]!.name + ' launched ' + title + ' at ' + star.name)
 }
 
@@ -111,10 +130,17 @@ export function buildFleet(g: Galaxy, system: number, name: string, groups = 1) 
   post(g, g.player, 'Shipyard', name.trim(), -buildCost.credits * groups, -buildCost.ore * groups)
 }
 
-export function defence(p: Planet) {
+export function defence(p: Planet, s?: System) {
   if (p.owner < 0) return 0
   const garrison = p.troops[p.owner]!
-  return 4 + 2 * p.level + Math.ceil(Math.sqrt(p.population)) + Math.ceil(2 * Math.sqrt(garrison))
+  return (
+    4 +
+    fortification(s, p.owner) +
+    fortification(p, p.owner) +
+    2 * p.level +
+    Math.ceil(Math.sqrt(p.population)) +
+    Math.ceil(2 * Math.sqrt(garrison))
+  )
 }
 
 function damage(fleets: Fleet[], loss: number) {
@@ -166,13 +192,13 @@ function encounter(g: Galaxy, at: number, visitors: Fleet[]) {
     const invaders = [...sides].filter(
       ([id, fleets]) =>
         g.treaties[id]![p.owner] === 'War' &&
-        fleets.some(f => f.power) &&
+        fleets.some(f => !f.science && f.power) &&
         ![...sides.keys()].some(other => g.treaties[id]![other] === 'War'),
     )
     if (!invaders.length) continue
     const [attacker, fleets] = invaders.sort((a, b) => power(b[1]) - power(a[1]) || a[0] - b[0])[0]!
     const force = power(fleets)
-    const guard = defence(p)
+    const guard = defence(p, s)
     if (force <= guard) {
       damage(fleets, Infinity)
       sides.delete(attacker)
@@ -202,6 +228,16 @@ export function fleetTurn(g: Galaxy) {
     const arriving = new Set<number>()
     for (const fleet of g.fleets) {
       if (step >= jumps(g.factions[fleet.owner]!)) continue
+      if (fleet.science) {
+        if (!commander(g, fleet)) continue
+        if (fleet.explore && !fleet.path.length) {
+          const path = unexplored(g, fleet, graph)
+          if (path === null) {
+            fleet.explore = false
+            note(g, fleet.name + ' finished surveying all reachable systems.')
+          } else fleet.path = path
+        }
+      }
       const next = fleet.path[0]
       if (next !== undefined) {
         if (!graph[fleet.at]!.includes(next)) {
@@ -216,7 +252,14 @@ export function fleetTurn(g: Galaxy) {
       const s = g.systems[fleet.at]!
       if (!s.surveyed.includes(fleet.owner)) {
         s.surveyed.push(fleet.owner)
-        note(g, fleet.name + ' surveyed ' + s.name)
+        const officer = commander(g, fleet)
+        const gain = fleet.science && officer ? 8 + 3 * officer.skill : 0
+        if (gain && officer) {
+          const empire = g.factions[fleet.owner]!
+          empire.science = Math.min(1e9, empire.science + gain)
+          train(officer, 15)
+        }
+        note(g, fleet.name + ' surveyed ' + s.name + (gain ? ' · +' + gain + ' science' : ''))
       }
     }
     const occupied = groups(g.fleets, 'at')
@@ -235,4 +278,85 @@ export function fleetTurn(g: Galaxy) {
     g.fleets = g.fleets.filter(f => f.power > 0)
     if (!arriving.size) break
   }
+  const present = new Set(g.fleets.map(f => f.id))
+  for (const f of g.factions)
+    for (const l of f.leaders) if (l.command !== undefined && !present.has(l.command)) delete l.command
+}
+
+// Combat ships carry eight hull points each. Damage is applied to the
+// trailing ship first, so earlier scenarios with aggregate power still work.
+export const hull = 8
+export function shipCount(f: Fleet) {
+  return f.science ? 1 : Math.ceil(f.power / hull)
+}
+export function vessel(g: Galaxy, id: number) {
+  const f = g.fleets.find(v => v.id === id)
+  if (!f) throw Error('Choose a ship in service.')
+  return f
+}
+export function commander(g: Galaxy, f: Fleet) {
+  return g.factions[f.owner]!.leaders.find(l => l.command === f.id)
+}
+export function assignCommand(g: Galaxy, id: number, index: number) {
+  const f = vessel(g, id)
+  const officers = g.factions[f.owner]!.leaders
+  const leader = officers[index]
+  const role = f.science ? 'Scientist' : 'General'
+  if (index !== -1 && leader?.role !== role) throw Error('Choose a ' + role + '.')
+  for (const officer of officers) if (officer.command === id) delete officer.command
+  if (leader) leader.command = id
+  note(g, leader ? leader.name + ' took command of ' + f.name : f.name + ' released its ' + role + '.')
+}
+export function retireShip(g: Galaxy, id: number) {
+  const f = vessel(g, id)
+  const l = commander(g, f)
+  if (l) delete l.command
+  g.fleets = g.fleets.filter(v => v.id !== id)
+  note(g, f.name + ' removed from service.')
+}
+export function explore(g: Galaxy, id: number) {
+  const f = vessel(g, id)
+  if (!f.science || !commander(g, f)) throw Error('Assign a scientist to a science ship first.')
+  f.path = []
+  f.explore = true
+  note(g, f.name + ' began an automated survey.')
+}
+function unexplored(g: Galaxy, f: Fleet, edges: number[][]) {
+  const queue = [f.at],
+    seen = new Set(queue)
+  for (const i of queue) {
+    if (!g.systems[i]!.surveyed.includes(f.owner)) return route(g, f.at, i)
+    for (const n of edges[i]!)
+      if (!seen.has(n)) {
+        seen.add(n)
+        queue.push(n)
+      }
+  }
+  return null
+}
+export function resizeStack(g: Galaxy, id: number, by: 1 | -1) {
+  const f = vessel(g, id)
+  if (f.science || f.power + by * hull <= 0 || f.power + by * hull > 9999)
+    throw Error('Cannot resize this stack.')
+  f.power += by * hull
+  note(g, f.name + ' now has ' + shipCount(f) + ' ships.')
+}
+export function splitStack(g: Galaxy, id: number) {
+  const f = vessel(g, id)
+  if (f.science || shipCount(f) < 2 || g.fleets.length >= 512 || g.nextFleet >= Number.MAX_SAFE_INTEGER - 1)
+    throw Error('Cannot split this fleet.')
+  const power = Math.floor(shipCount(f) / 2) * hull
+  f.power -= power
+  const name = 'Wing ' + g.nextFleet
+  g.fleets.push({ id: g.nextFleet++, at: f.at, owner: f.owner, name, power, path: [] })
+  note(g, name + ' detached from ' + f.name)
+}
+export function mergeStack(g: Galaxy, id: number, other: number) {
+  const a = vessel(g, id),
+    b = vessel(g, other)
+  if (a === b || a.owner !== b.owner || a.at !== b.at || a.science || b.science || a.power + b.power > 9999)
+    throw Error('Choose two friendly fleets at one star.')
+  a.power += b.power
+  retireShip(g, b.id)
+  note(g, b.name + ' joined ' + a.name + ' · ' + a.power + ' hull')
 }

@@ -116,7 +116,16 @@ for (const name of [
       continue
     }
     assert.ok(path.startsWith('node_modules/'), path)
-    if (map) assert.doesNotMatch(path, /\/src\/(?:lab\.ts|gpu\/)/)
+    // 4XSimulator reads the public adapter and mobile helpers for Auto fit.
+    // The map and galaxy desktops still run without the scene renderer.
+    if (
+      map &&
+      !(
+        galaxy &&
+        /^node_modules\/@waterfallsim\/studio\/src\/gpu\/(?:first-device|mobile-start)\.ts$/.test(path)
+      )
+    )
+      assert.doesNotMatch(path, /\/src\/(?:lab\.ts|gpu\/)/)
     if (!galaxy) assert.ok(!path.startsWith('node_modules/@4xsimulator/'), path)
     if (!map) assert.ok(!path.startsWith('node_modules/@mapsimulator/'), path)
     if (!music && name !== 'mixer' && name !== 'duet')

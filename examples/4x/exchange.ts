@@ -1,3 +1,5 @@
+import { facilities } from '@4xsimulator/sdk/works'
+import type { Work } from '@4xsimulator/sdk/model'
 import {
   choices,
   categories,
@@ -25,7 +27,8 @@ function check(ok: boolean, field: string) {
   if (!ok) throw Error('Invalid 4XSimulator save · ' + field)
 }
 
-function record(value: object, fields: string) {
+function record(value: object, fields: string, optional: string[] = []) {
+  for (const key of optional) if (value && Object.hasOwn(value, key)) fields += ' ' + key
   const keys = fields.split(' ')
   check(
     !!value &&
@@ -49,14 +52,32 @@ function integer(n: number, min: number, max: number) {
   return Number.isInteger(n) && between(n, min, max)
 }
 
+function checkWorks(works: Work[] | undefined, system: boolean, g: Galaxy) {
+  if (works === undefined) return
+  list(works, 0, facilities.length, 'installations')
+  check(new Set(works.map(w => w.kind)).size === works.length, 'duplicate installations')
+  for (const w of works) {
+    record(w, 'kind owner')
+    check(
+      facilities.some(t => t.system === system && t.kind === w.kind) &&
+        integer(w.owner, 0, g.factions.length - 1) &&
+        !g.factions[w.owner]!.extinct,
+      'installation',
+    )
+  }
+}
 function roster(leaders: Leader[]) {
   list(leaders, 0, 24, 'leaders')
   const active = new Set<Leader['role']>()
   for (const leader of leaders) {
-    record(leader, 'name role age skill experience trait portrait active')
+    record(leader, 'name role age skill experience trait portrait active', ['command'])
     name(leader.name)
     name(leader.trait)
-    check(['Governor', 'Scientist', 'Admiral'].includes(leader.role), 'leader role')
+    check(
+      ['Governor', 'Scientist', 'Admiral', 'General'].includes(leader.role) &&
+        !(leader.role === 'General' && leader.active),
+      'leader role',
+    )
     check(integer(leader.age, 18, 200), 'leader age')
     check(integer(leader.skill, 1, 10) && integer(leader.experience, 0, 99), 'leader skill and experience')
     check(integer(leader.portrait, 0, 11), 'leader portrait')
@@ -198,7 +219,8 @@ export function readGalaxy(json: string): Galaxy {
   list(g.systems, n, n, 'systems')
   const centers = new Set<string>()
   for (const s of g.systems) {
-    record(s, 'name x y z star planets surveyed')
+    record(s, 'name x y z star planets surveyed', ['works'])
+    checkWorks(s.works, true, g)
     name(s.name)
     check(between(s.x, 0, 1) && between(s.y, 0, 1) && between(s.z, -1, 1), 'star position')
     centers.add(s.x + ',' + s.y)
@@ -210,7 +232,8 @@ export function readGalaxy(json: string): Galaxy {
     )
     list(s.planets, 1, 8, 'planets')
     for (const p of s.planets) {
-      record(p, 'name climate size richness orbit phase owner population focus level troops')
+      record(p, 'name climate size richness orbit phase owner population focus level troops', ['works'])
+      checkWorks(p.works, false, g)
       name(p.name)
       list(p.troops, count, count, 'garrisons')
       check(
@@ -249,7 +272,12 @@ export function readGalaxy(json: string): Galaxy {
   check(integer(g.nextFleet, 1, Number.MAX_SAFE_INTEGER - 1), 'next fleet ID')
   const ids = new Set<number>()
   for (const f of g.fleets) {
-    record(f, 'id name owner at path power')
+    record(f, 'id name owner at path power', ['science', 'explore'])
+    check(
+      (f.science === undefined || f.science === true) &&
+        (f.explore === undefined || (!!f.science && typeof f.explore === 'boolean')),
+      'ship role',
+    )
     name(f.name)
     check(integer(f.id, 1, g.nextFleet - 1) && !ids.has(f.id), 'fleet ID')
     ids.add(f.id)
@@ -263,6 +291,17 @@ export function readGalaxy(json: string): Galaxy {
       at = hop
     }
   }
+  const assigned = new Set<number>()
+  for (const [i, f] of g.factions.entries())
+    for (const l of f.leaders) {
+      if (l.command === undefined) continue
+      const ship = g.fleets.find(v => v.id === l.command)
+      check(
+        ship?.owner === i && l.role === (ship.science ? 'Scientist' : 'General') && !assigned.has(l.command),
+        'ship command',
+      )
+      assigned.add(l.command)
+    }
   return g
 }
 

@@ -6,6 +6,7 @@ import type { DesktopApp } from '@waterfallsim/studio/ui/desktop'
 import {
   armour,
   attrition,
+  retireShip,
   firepower,
   launchIssue,
   spawnFleet,
@@ -40,7 +41,7 @@ function systemChoice(d: Desk, label: string) {
 function hostiles(g: Galaxy, at: number) {
   const enemy = (id: number) => g.treaties[g.player]![id] === 'War'
   const colonies = g.systems[at]!.planets.filter(p => enemy(p.owner))
-  const guard = colonies.reduce((sum, p) => sum + defence(p), 0)
+  const guard = colonies.reduce((sum, p) => sum + defence(p, g.systems[at]), 0)
   const ships = g.fleets
     .filter(f => f.at === at && enemy(f.owner))
     .reduce((sum, f) => sum + strength(g, f), 0)
@@ -171,8 +172,7 @@ function navigation(d: Desk, fleet: Fleet) {
         })}>Place now at ${name(d.system)}</button>
       <button class="danger" @click=${() =>
         d.edit(draft => {
-          draft.fleets = draft.fleets.filter(v => v.id !== fleet.id)
-          note(draft, fleet.name + ' removed from service.')
+          retireShip(draft, fleet.id)
         })}>Remove fleet</button>
       <small>Placement clears the current route and surveys the destination. Removal has no refund.</small>
       </div>
@@ -201,7 +201,7 @@ export function fleetApps(d: Desk): DesktopApp[] {
       description: 'Plot routes, explore unknown systems and engage hostile fleets',
       view: () => {
         const g = d.game
-        const owned = g.fleets.filter(f => f.owner === g.player)
+        const owned = g.fleets.filter(f => f.owner === g.player && !f.science)
         const fleet = owned.find(f => f.id === selected) ?? owned[0]
         return html`<section class="instrument" data-panel="fleets" style="--mark:#86edff;--plate:#10354b;overflow-wrap:anywhere">
         <h3>${g.factions[g.player]!.name} · ${owned.length} in service</h3>

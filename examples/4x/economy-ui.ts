@@ -270,6 +270,7 @@ function ledger(d: Desk): DesktopApp {
             d.refresh()
           },
         )}</label>
+        <small>Facilities contribute ${y.facilityCredits} credits, ${y.facilityOre} ore and ${y.facilityScience} science. Upkeep costs ${y.facilityCost} credits.</small>
         <div class="grid">${resource('Credits', f.credits, y.credits, y.upkeepCredits + y.services + y.grants + y.running + y.interest)}${resource('Ore', f.ore, y.ore, y.upkeepOre)}</div>
         ${
           f.extinct
@@ -293,7 +294,8 @@ function ledger(d: Desk): DesktopApp {
             ${row('Income tax', y.taxes, 0)}
             ${row('Transit fares', y.tickets, 0)}
             ${row('Line costs', -y.running, 0)}
-            ${row('Public services', -y.services, 0)}
+            ${row('Public services', -y.services + y.facilityCost, 0)}
+            ${row('Facility upkeep', -y.facilityCost, 0)}
             ${row('Lab grants', -y.grants, 0)}
             ${row('Bond interest', -y.interest, 0)}
             ${y.overflow ? row('Balance limit', -y.overflow, 0) : nothing}

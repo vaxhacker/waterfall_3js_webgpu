@@ -17,6 +17,9 @@ import '@waterfallsim/studio/ui/instrument-menu'
 import { type Galaxy, type Desk, date } from '@4xsimulator/sdk/model'
 import { generate } from '@4xsimulator/sdk/genesis'
 import { advance, standings } from '@4xsimulator/sdk/campaign'
+import { Graphics } from '@4xsimulator/sdk/graphics'
+import { operations } from '@4xsimulator/sdk/operations'
+import { directOrder } from '@4xsimulator/sdk/fleet'
 import { Bridge } from '@4xsimulator/sdk/bridge'
 import { economyApps } from '@4xsimulator/sdk/economy-ui'
 import { councilApps } from '@4xsimulator/sdk/council-ui'
@@ -124,6 +127,8 @@ event-viewer{height:min(520px,100dvh - 145px)}
  .pins button:nth-child(n+5),.bar .wide{display:none}
  .dock button{padding:0 7px}
 }
+footer .orders{pointer-events:auto;color:#9df5dc;overflow-wrap:anywhere;min-height:27px}
+@media(max-width:730px){.dock button span{display:none}.dock{gap:2px}.dock .clock{gap:5px}}
 @media(max-width:575px){
  .pins{display:none}
  .bar .brand{font-size:19px;margin-right:auto}
@@ -138,7 +143,7 @@ event-viewer{height:min(520px,100dvh - 145px)}
  .instrument :is(input,select){font-size:16px}
  desktop-window:not([floating]),#desktop-orbit:not([floating]),#desktop-system:not([floating]){left:8px;top:68px;--window-height:calc(100dvh - 78px)}
 }
-@media(max-width:370px){.bar .brand{font-size:16px}.history button{width:30px}.dock button{padding:0 5px}.dock .line{display:none}}
+@media(max-width:370px){.bar .brand{font-size:16px}.history button{width:30px}.dock button{padding:0 4px}.dock .clock svg{display:none}.dock .line{display:none}}
 @media(max-height:510px){.bar{top:4px;min-height:42px}footer .tip{display:none}footer{bottom:3px}desktop-window:not([floating]){top:55px;--window-height:calc(100dvh - 62px)}}
 @media(pointer:coarse){.instrument :is(button,select){min-height:44px}}
 `
@@ -163,6 +168,13 @@ export class FourXDesktop extends LitElement implements Desk {
     this.renderRoot.querySelector<HTMLElement>('instrument-menu')?.focus(),
   )
   readonly bridge = new Bridge()
+  ship = -1
+  readonly graphics = new Graphics(event => {
+    if (event) {
+      this.app.info(event)
+      this.refresh()
+    } else if (this.desktop.isOpen('graphics')) this.requestUpdate()
+  })
   readonly automation = this.createAutomation()
   private createAutomation() {
     const api = automation(this, advance)
@@ -216,7 +228,9 @@ export class FourXDesktop extends LitElement implements Desk {
     this.desktop.artwork = emblem
     const consolePanel = scriptPanel(this.automation, 'get_status()')
     const apps: DesktopApp[] = [
-      ...orbitApps(this),
+      ...orbitApps(this, this.graphics),
+      ...operations(this),
+      this.graphics.app(),
       ...designApps(this),
       ...fleetApps(this),
       ...economyApps(this),
@@ -326,6 +340,7 @@ export class FourXDesktop extends LitElement implements Desk {
     clearTimeout(this.timeout)
     this.message = ''
     this.bridge.disconnect()
+    this.graphics.disconnect()
     this.revoke?.()
     this.revoke = undefined
     super.disconnectedCallback()
@@ -342,12 +357,29 @@ export class FourXDesktop extends LitElement implements Desk {
     this.bind()
   }
   private bind() {
+    void this.graphics.detect()
     this.bridge.connect(
       this.renderRoot.querySelector<HTMLCanvasElement>('#wallpaper')!,
       this,
+      this.graphics,
       (i, inspect) => {
         this.select(i)
         if (inspect) void this.open('system')
+      },
+      id => {
+        const repeat = this.ship === id
+        const fleet = this.game.fleets.find(v => v.id === id)
+        this.ship = id
+        if (fleet) {
+          this.select(fleet.at)
+          this.app.info('Selected ' + fleet.name)
+          if (repeat) void this.open('starships')
+        } else this.refresh()
+      },
+      i => {
+        if (this.ship < 0) return
+        const star = this.game.systems[i]!
+        if (this.edit(g => directOrder(g, this.ship, i))) this.inform('Orders set · ' + star.name)
       },
     )
   }
@@ -393,8 +425,10 @@ export class FourXDesktop extends LitElement implements Desk {
   }
   private changed(old: Galaxy) {
     const g = this.game
+    if (!g.fleets.some(v => v.id === this.ship)) this.ship = -1
     if (g.seed !== old.seed || g.columns !== old.columns || g.rows !== old.rows) {
       this.speed = 0
+      this.ship = -1
       this.bridge.home()
       this.system = home(g)
       this.planet = 0
@@ -576,10 +610,10 @@ export class FourXDesktop extends LitElement implements Desk {
     const b = this.bridge
     return {
       id: 'bridge',
-      title: 'Bridge',
+      title: 'Camera',
       icon: 'camera',
       width: 365,
-      description: 'Control the first-person view and select a star by name.',
+      description: 'Move and tilt the galaxy, fly between stars or center a system by name.',
       view: () => html`<section class="instrument" data-panel="bridge">
     <label>Selected star
     ${selectField(
@@ -594,14 +628,49 @@ export class FourXDesktop extends LitElement implements Desk {
      <button class="primary" @click=${() => b.home()}>Reset view</button>
      <button aria-label="Zoom in" @click=${() => b.magnify(1.25)}>${icon('plus', 16)}</button>
     </div>
-    ${toggleButton({ text: 'Cockpit frame', pressed: b.showHull }, () => {
-      b.showHull = !b.showHull
+    <div class="row">
+     ${toggleButton({ text: 'Galaxy map', pressed: !b.flight }, () => {
+       b.flight = false
+       this.refresh()
+     })}
+     ${toggleButton({ text: 'Flight', pressed: b.flight }, () => {
+       b.flight = true
+       this.refresh()
+     })}
+    <button @click=${() => {
+      b.focus(this.game.systems[this.system]!)
       this.refresh()
-    })}
-    <div class="card"><h3>Flight controls</h3>
-     <p>Drag to look around. Scroll or pinch to zoom. Click a star to inspect its system. Shift-click to select without opening the window.</p>
-     <p>Focus the map to use WASD to fly, Q and E to descend and rise, and the arrow keys to look around. Press Home to reset or Enter to inspect the selected star.</p>
-     <p>Click a planet in a system to see it from orbit. Both previews have their own clocks.</p>
+    }}>Center selected</button></div>
+    ${
+      !b.flight
+        ? html`<div class="row">
+      <button @click=${() => {
+        b.map.rotate(-0.23, 0)
+        this.refresh()
+      }}>Turn left</button>
+      <button @click=${() => {
+        b.map.rotate(0.23, 0)
+        this.refresh()
+      }}>Turn right</button>
+      <button @click=${() => {
+        b.map.rotate(0, 0.16)
+        this.refresh()
+      }}>Tilt up</button>
+      <button @click=${() => {
+        b.map.rotate(0, -0.16)
+        this.refresh()
+      }}>Tilt down</button>
+      ${toggleButton({ text: 'Height guides', pressed: b.guides }, () => {
+        b.guides = !b.guides
+        this.refresh()
+      })}
+    </div>`
+        : null
+    }
+    <div class="card"><h3>${b.flight ? 'Flight controls' : 'Map controls'}</h3>
+     <p>${b.flight ? 'Drag to look around. Fly with WASD, descend or rise with Q and E, and look with the arrows.' : 'Drag or use WASD to pan. Right-drag to rotate and tilt, or use Q/E and R/V. Press F to center the selected star.'}</p>
+     <p>Scroll or pinch to zoom. Hover for a quick view. Click to inspect or Shift-click to select. Press Home to reset.</p>
+     <p>Select a fleet arrow or science diamond, then right-click a star to travel. Select the marker again for orders.</p>
     </div>
    </section>`,
     }
@@ -673,7 +742,9 @@ export class FourXDesktop extends LitElement implements Desk {
     ${icon(app.icon, 17)}<span>${app.title}</span></button>`
   }
   protected override render() {
-    return html`<canvas id="wallpaper" tabindex="0" aria-label="Galaxy map. Select a star, drag to look or press Enter to inspect."></canvas>
+    const ship = this.game.fleets.find(v => v.id === this.ship)
+    const touch = matchMedia('(pointer:coarse)').matches
+    return html`<canvas id="wallpaper" tabindex="0" aria-label="Galaxy map. Drag to pan, right-drag to tilt, click a star or ship, Enter to inspect."></canvas>
   <nav class="glass bar" aria-label="Galaxy apps">
    <instrument-menu .available=${available} .extensions=${this.desktop.apps} .artwork=${this.desktop.artwork}
      @open-extension=${(e: CustomEvent<string>) => this.open(e.detail)}></instrument-menu>
@@ -693,13 +764,13 @@ export class FourXDesktop extends LitElement implements Desk {
    </div>
   </nav>
   <footer>
-   <span class="tip">${matchMedia('(pointer:coarse)').matches ? 'Tap a star to explore · Drag to look · Pinch to zoom' : 'Click a star to explore · Drag to look · Scroll to zoom'}</span>
+   ${ship ? html`<button class="tip orders" @click=${() => this.open('starships')}>${ship.name} · ${touch ? 'Tap for orders' : 'Right-click a star to route · Open orders'}</button>` : html`<span class="tip">${this.bridge.flight ? 'Drag to look · WASD to fly · Scroll to zoom' : touch ? 'Tap stars and ships · Drag to pan · Pinch to zoom' : 'Hover for quick view · Drag to pan · Right-drag to tilt · Scroll to zoom'}</span>`}
    <div class="glass dock">
-    ${this.pin('bridge')}<i class="line"></i>
+    ${this.pin('bridge')}${this.pin('graphics')}<i class="line"></i>
     <button class="clock" ?data-running=${!!this.speed} ?data-open=${this.desktop.isOpen('time')}
      aria-label="Simulation" title="Simulation · Advance or pause time" @click=${() => this.open('time')}>
      ${icon('clock', 16)}<span>Simulation</span> ${date(this.game.turn)} <em>${this.speed ? this.speed + '×' : 'Paused'}</em></button>
-    <i class="line"></i>${this.pin('system')}
+    <i class="line"></i>${this.pin('starships')}${this.pin('system')}
    </div>
   </footer>
   ${this.desktop.windows(this.masked)}
