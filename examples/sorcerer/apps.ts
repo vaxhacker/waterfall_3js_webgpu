@@ -7,13 +7,12 @@ import { numberField } from '@waterfallsim/studio/ui/number-field'
 import { dialField } from '@waterfallsim/studio/ui/panel-dial'
 import { creatureApp } from '@sorcerersimulator/sdk/creature'
 import { defineInventory } from '@sorcerersimulator/sdk/inventory'
-import { appendFloor, paint, Project, type Book } from '@sorcerersimulator/sdk/project'
+import { appendFloor, paint, type Project, type Book } from '@sorcerersimulator/sdk/project'
 import { campaign, generate, blankWorld } from '@sorcerersimulator/sdk/generate'
 import { toMap, fromMap } from '@sorcerersimulator/sdk/exchange'
 import {
   alive,
   answer,
-  at,
   deploy,
   govern,
   holdings,
