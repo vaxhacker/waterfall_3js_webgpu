@@ -1383,6 +1383,8 @@
     "./ui/designer-survey": "./ui/designer-survey.ts",
     "./ui/designer-view": "./ui/designer-view.ts",
     "./ui/desk-note": "./ui/desk-note.ts",
+    "./ui/desktop-window": "./ui/desktop-window.ts",
+    "./ui/desktop": "./ui/desktop.ts",
     "./ui/device-badge": "./ui/device-badge.ts",
     "./ui/device-limits": "./ui/device-limits.ts",
     "./ui/device-power": "./ui/device-power.ts",
