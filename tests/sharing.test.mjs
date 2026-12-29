@@ -29,7 +29,7 @@ const { outputFiles } = await build({
       export { pasteSize } from './src/ui/snapshot'
       export { beginCopy } from './src/ui/clipboard'
       export { looks, preset, presets, controls, defaults } from './src/sim/settings'
-      export { presetIndex, restorePatch, formerScene, previousTitles, renamedScenes, readTourPatch, validateSettings, restoreScene, sceneJSON } from './src/sim/config'
+      export { presetPatch, sparsePatch, skipUnused, presetIndex, restorePatch, formerScene, previousTitles, renamedScenes, readTourPatch, validateSettings, restoreScene, sceneJSON } from './src/sim/config'
       export { presetURL, readShare, readTour, shareURL, tourURL } from './src/sim/share'
       export { packText, readDocument, tourText } from './src/sim/shared-document'
       export { cue, saveTour, tourShelf } from './src/sim/tours'
@@ -58,9 +58,44 @@ const { outputFiles } = await build({
 const {
   adjustLip, lipLayouts, lipName, readLipPlan, pasteSize, beginCopy, looks, preset, readTourPatch, validateSettings, readShare, readTour, Crossfader,
   restoreScene, shareURL, presetURL, CameraRig, Simulation, modulate, deviceKeys, eqFields, channelIds, eqPlan,
-  smartLipPlan, presetIndex, restorePatch, activeFields,
+  smartLipPlan, presetPatch, sparsePatch, skipUnused, presetIndex, restorePatch, activeFields,
   presets, controls, defaults, sceneJSON, tourURL, packText, readDocument, tourText, cue, saveTour, tourShelf, assignable, laterDefaults, formerSettings, formerScene, previousTitles, renamedScenes, macros, macroPresets,
 } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
+
+test('old wildlife edits keep both voices in place and a new save can separate them again', () => {
+  const name = 'Havasu Falls', index = presetIndex(name)
+  const original = preset(index), invalid = () => Error('Invalid wildlife patch')
+  const colony = s => [s.audioCricketDistance, s.audioCricketSeed]
+  const perches = s => [s.audioNatureDistance, s.audioNatureSeed]
+  assert.deepEqual(perches(original), [51, 304])
+  const birds = { audioNatureDistance: 0, audioNatureSeed: 9999 }
+  for (const edits of [{}, birds, { audioNatureSeed: 1 }, { audioNatureDistance: 100 }]) {
+    const patch = { $mix: 1, ...edits }, file = { ...original, ...edits }
+    delete file.audioCricketDistance
+    delete file.audioCricketSeed
+    const restored = restorePatch(index, patch, invalid, name)
+    for (const settings of [restored, { ...original, ...readTourPatch(patch, name) }, validateSettings(file)]) {
+      assert.deepEqual(colony(settings), perches(file))
+      assert.deepEqual(perches(settings), perches(file))
+    }
+    const again = presetPatch(index, restored)
+    assert.ok(!Object.hasOwn(again, 'audioCricketDistance') && !Object.hasOwn(again, 'audioCricketSeed'))
+    assert.deepEqual(colony(restorePatch(index, again, invalid, name)), perches(file))
+  }
+
+  for (const edits of [birds, { ...birds, audioCricketDistance: 22, audioCricketSeed: 271 },
+    { audioCricketDistance: 0, audioCricketSeed: 1 }, { audioNatureSeed: 574, audioCricketDistance: 65 }]) {
+    const live = { ...original, ...edits }
+    const patch = presetPatch(index, live)
+    assert.deepEqual(sparsePatch(index, edits), patch)
+    const file = JSON.parse(JSON.stringify({ settings: live }, skipUnused)).settings
+    for (const settings of [restorePatch(index, patch, invalid, name),
+      { ...original, ...readTourPatch(patch, name) }, validateSettings(file)]) {
+      assert.deepEqual(colony(settings), colony(live))
+      assert.deepEqual(perches(settings), perches(live))
+    }
+  }
+})
 
 test('custom lip layouts survive scene and link round trips while old scenes keep an open lip', async () => {
   const original = preset(0)
@@ -517,10 +552,16 @@ const revised = {
 // only its own floor. These are the values a historical patch omitted.
 const fitted = { hallCut: 1, resortReplace: 0 }
 
+// In older saves both voices used the same two values. Check the original
+// sound even if today’s scene or its replacement has different wildlife.
+function formerWildlife(settings) {
+  return { ...settings, audioCricketDistance: settings.audioNatureDistance, audioCricketSeed: settings.audioNatureSeed }
+}
+
 test('an edited copy of a scene that was taken out looks as it did', async () => {
   const { camera } = JSON.parse(sceneJSON(preset(0), new CameraRig(), new Simulation(), 0))
   for (const [old, former] of Object.entries(formerSettings)) {
-    const patch = { $mix: 1, flow: 7.25 }, was = validateSettings({ ...defaults, ...fitted, ...former, ...revised[old]?.was, flow: 7.25 })
+    const patch = { $mix: 1, flow: 7.25 }, was = validateSettings(formerWildlife({ ...defaults, ...fitted, ...former, ...revised[old]?.was, flow: 7.25 }))
     const side = { preset: old, patch }
     const mix = { a: side, b: side, position: 0, swapped: false, mode: 'Soft morph', shape: {}, seconds: 4, loop: false }
     const linked = JSON.parse(await readShare(wire('scene', [old, patch, camera, 0, 0, 0, true, mix])))
@@ -547,7 +588,7 @@ test('retired scenes keep edits from either side of a revision through another s
     const latest = savedControls(name)
     for (const changes of [{}, edit, latest, { ...latest, ...edit }]) {
       const patch = { $mix: 1, bloom: 41, ...changes }
-      const expected = { ...defaults, ...fitted, ...activeFields(formerSettings[name]), ...was, bloom: 41, ...changes }
+      const expected = formerWildlife({ ...defaults, ...fitted, ...activeFields(formerSettings[name]), ...was, bloom: 41, ...changes })
       const stop = { scene: name, hold: 8, mode: 'Cut', in: 1, out: 1, patch }
       const tour = await readTour(wire('tour', { name: 'Earlier', loop: false, cues: [stop] }))
       const side = { preset: name, patch }
@@ -940,7 +981,7 @@ test('Sanctuary edits retain the original crest, light and mix while bookmarks f
     assert.deepEqual(old[key], value, key)
     assert.deepEqual(saved[key], value, key)
   }
-  assert.deepEqual(saved, { ...now, ...sanctuary115 })
+  assert.deepEqual(saved, { ...now, ...sanctuary115, audioCricketSeed: 445 })
   assert.ok(now.fallGather > saved.fallGather)
   assert.equal(now.spray, 75)
   assert.ok(now.fallGap > saved.fallGap)
@@ -1113,7 +1154,7 @@ async function checkEarlierScene(name, earlier, override, saved = {}) {
     'tour link': tour.cues[0].settings,
     'saved tour': shelf.tours[0].cues[0].settings,
   }
-  const expected = { ...preset(index), ...fitted, ...earlier, bloom: 41 }
+  const expected = formerWildlife({ ...preset(index), ...fitted, ...earlier, bloom: 41 })
   for (const [way, s] of Object.entries(old)) assert.deepEqual(s, expected, `${name} ${way}`)
   if (override) {
     const edited = [name, { ...patch, ...override }, ...tuple.slice(2)]

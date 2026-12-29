@@ -524,15 +524,19 @@ test('old sample layers drop out of saves, links, tours and routing without chan
   delete file.audioChoirDetune
   delete file.audioCricketDistance
   delete file.audioCricketSeed
-  for (const restored of [m.validateSettings(file), m.validateSettings(m.restorePatch(0, patch, () => Error('bad'))),
-    { ...m.defaults, ...m.readTourPatch(patch) }]) {
+  // A relative edit of Hidden Sanctuary used seed 445 for both voices.
+  // The full file and untitled stop use the original global defaults.
+  for (const [restored, seed] of [[m.validateSettings(file), 271],
+    [m.validateSettings(m.restorePatch(0, patch, () => Error('bad'))), 445],
+    [{ ...m.defaults, ...m.readTourPatch(patch) }, 271]]) {
     assert.equal(restored.audioField, 39)
     assert.equal(restored.audioBreakKit, 2)
     assert.equal(restored.audioDrift, 37)
     assert.equal(restored.audioDetune, 8)
     assert.equal(restored.audioChoirDrift, m.defaults.audioChoirDrift)
     assert.equal(restored.audioChoirDetune, m.defaults.audioChoirDetune)
-    assert.equal(restored.audioCricketSeed, m.defaults.audioCricketSeed)
+    assert.equal(restored.audioNatureSeed, seed)
+    assert.equal(restored.audioCricketSeed, seed)
     assert.equal(restored.audioCricketDistance, m.defaults.audioCricketDistance)
     assert.deepEqual(restored.routes, { audioField: 4 })
     assert.deepEqual(restored.routeAmounts, {})

@@ -297,6 +297,29 @@ function inheritGate(settings: Record<string, unknown>, supplied: Record<string,
   if (!Object.hasOwn(supplied, 'worksSpeed')) settings.worksSpeed = .48
 }
 
+// Through 1.22 the colony used the same distance and seed as the birds.
+// Copy those two values once on import. A separate dial, even one turned
+// back to its factory value, always wins. Never link the live controls.
+const wildlife = [
+  ['audioCricketDistance', 'audioNatureDistance'],
+  ['audioCricketSeed', 'audioNatureSeed'],
+] as const
+type Habitat = Pick<Settings, (typeof wildlife)[number][number]>
+const habitat = eachScene((index): Habitat => {
+  const { audioCricketDistance, audioCricketSeed, audioNatureDistance, audioNatureSeed } = presetView(index)
+  return { audioCricketDistance, audioCricketSeed, audioNatureDistance, audioNatureSeed }
+})
+
+function inheritCrickets(settings: Record<string, unknown>, saved: Record<string, unknown>, scene?: Habitat) {
+  for (const [key, old] of wildlife) {
+    if (Object.hasOwn(saved, key)) continue
+    const value = settings[old] ?? scene?.[old] ?? defaults[old]
+    // Compact stops inherit their scene. Keep only the necessary overrides.
+    if (scene && value === scene[key]) delete settings[key]
+    else settings[key] = value
+  }
+}
+
 /** Values that a patch leaves out although they are not those of its scene. */
 const leftOut = eachScene((index): Readonly<Partial<Settings>> => ({ ...laterDefaults, ...earlierScenes[presets[index]?.name ?? ''] }))
 /** The settings of a scene that a patch always writes, edited or not. */
@@ -372,6 +395,7 @@ export function restorePatch(index: number, patch: unknown, invalid: () => Error
   const legacy = formerScene(title) ?? patchDefaults(index, values)
   const released = title === undefined ? undefined : scenes?.get(title)
   const settings = { ...base, hardFloor: false, ...legacy, ...released, ...returnPower(values), ...values }
+  inheritCrickets(settings, values)
   if (!independent) {
     inheritGate(settings, values)
     inheritStrips(settings, values)
@@ -406,6 +430,7 @@ export function validateSettings(input: unknown, title?: string): Settings {
   // them against the original title before switching to its replacement.
   const panel = formerScene(title)?.macroLook
   if (panel && !Object.hasOwn(values, 'macroLook')) o.macroLook = panel
+  inheritCrickets(o, values)
   inheritGate(o, values)
   inheritStrips(o, values)
   // Most files are complete. Reading thousands of fields through an empty
@@ -419,8 +444,11 @@ export function readTourPatch(patch: unknown, title?: string): Partial<Settings>
   const { $mix, ...values } = record(patch)
   if ($mix !== 1) throw Error('Unsupported tour settings')
   // A stop saved before its scene gained a new setting keeps the look it had.
-  const inherited = title === undefined ? leftOut() : formerScene(title) ?? patchDefaults(presetIndex(title), values, true)
-  const clean = { ...inherited, ...activeFields(migrateRoom(values)) }
+  const index = presetIndex(title)
+  const inherited = title === undefined ? leftOut() : formerScene(title) ?? patchDefaults(index, values, true)
+  const saved = activeFields(migrateRoom(values))
+  const clean = { ...inherited, ...saved }
+  inheritCrickets(clean, saved, index < 0 ? undefined : habitat(index))
   const keys = Object.keys(clean)
   if (keys.some(key => !Object.hasOwn(defaults, key))) throw Error('Unknown tour setting')
   return validateFields(clean, keys)
@@ -557,7 +585,11 @@ export function differsFromPreset(index: number, settings: Settings) {
  * lanes are numbers under the same names, and always stay. */
 export const skipUnused = (key: string, value: unknown) =>
   key === 'settings' && value
-    ? Object.fromEntries(Object.entries(record(value)).filter(([name, setting]) => !isLater(name) || !same(setting, laterDefaults[name])))
+    ? Object.fromEntries(Object.entries(record(value)).filter(([name, setting]) => {
+      if (name === 'audioCricketDistance') return setting !== record(value).audioNatureDistance
+      if (name === 'audioCricketSeed') return setting !== record(value).audioNatureSeed
+      return !isLater(name) || !same(setting, laterDefaults[name])
+    }))
     : value
 
 // URL snapshots and A/B slots diff against the same named preset, preserving
@@ -573,6 +605,8 @@ export function sparsePatch(index: number, edits: Partial<Settings>) {
   const original = presetView(index)
   // Later settings are written whenever they are on, edited or not.
   const keys = new Set([...(Object.keys(edits) as (keyof Settings)[]), ...alwaysWritten(index)])
+  // Even an unchanged colony needs writing if the bird dials differ.
+  for (const [key] of wildlife) keys.add(key)
   if (original.hardFloor) keys.add('hardFloor')
   const order = fieldOrder()
   const sorted = [...keys].sort((a, b) => order.get(a)! - order.get(b)!)
@@ -585,6 +619,8 @@ function changes(index: number, settings: Settings, keys: (keyof Settings)[], or
   const values = Object.fromEntries(
     keys
       .filter((k) => {
+        if (k === 'audioCricketDistance') return settings[k] !== settings.audioNatureDistance
+        if (k === 'audioCricketSeed') return settings[k] !== settings.audioNatureSeed
         if (k === 'hardFloor' && original.hardFloor) return true
         return !same(settings[k], (Object.hasOwn(left, k) ? left : original)[k])
       })

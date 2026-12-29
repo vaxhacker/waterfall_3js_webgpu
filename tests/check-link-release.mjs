@@ -53,6 +53,12 @@ for (const path of paths) {
     const loaded = now.restorePatch(index, patch, invalid, name, scenes)
     // A retired scene stores the former automatic macro panel explicitly.
     const retained = Object.fromEntries(Object.entries(saved).filter(([key]) => active(key)))
+    // Before 1.23 both instruments used the same two wildlife settings.
+    // Check the sound as well as the surviving keys after they split.
+    if (!Object.hasOwn(saved, 'audioCricketSeed') && Object.hasOwn(saved, 'audioNatureSeed')) {
+      retained.audioCricketDistance = saved.audioNatureDistance
+      retained.audioCricketSeed = saved.audioNatureSeed
+    }
     for (const field of ['routes', 'routeAmounts', 'routeRanges', 'chainLanes']) {
       if (saved[field]) retained[field] = Object.fromEntries(Object.entries(saved[field]).filter(([key]) => active(key)))
     }
