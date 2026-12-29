@@ -7,8 +7,7 @@ The SDK builds independently of the site release process.
 
 | Command | Result |
 | --- | --- |
-| `npm run check:sdk` | Fail on new private dependencies and write the full inventory to `.cache/sdk/architecture.json` |
-| `npm run check:sdk -- --strict` | Treat every remaining private dependency in the inventory as a failure |
+| `npm run check:sdk` | Reject every private code import and write diagnostics to `.cache/sdk/architecture.json` |
 | `npm run sdk:pack` | Local `@waterfallsim/sdk` archive and import report in `.cache/sdk/` |
 | `npm run test:sdk` | Unit tests, clean archive installs, strict TypeScript consumer builds and standalone examples in `.cache/sdk/` |
 | `npm run test:sdk:browser` | Fresh installs, desktop and touch checks in Chrome, and stereo comparisons using offline audio |
@@ -22,17 +21,18 @@ The build copies the small host apps into separate projects and installs
 the SDK archive. Only UI templates need the additional Lit peer.
 
 - [Gradient Press](../../examples/controls/main.ts) edits CSS gradients with
-  six original controls and a host-defined dial bank. Open `controls.html`.
+  custom colors, presets, a swap action and a host-defined dial bank. Open `controls.html`.
 - [Daybook](../../examples/notes/main.ts) keeps three independent documents
-  with local autosave, a revision slider and JSON backups. Open `notes.html`.
+  with local autosave, a revision slider, draft recovery and JSON backups. Open `notes.html`.
 - [Pad Check](../../examples/input/main.ts) shows the physical reading
   beside the values the host receives. Open `input.html` and step through
   a connection, neutral position, diagonal and disconnect. Try the arrow
-  keys or choose Use gamepad.
+  keys, drag the virtual stick, adjust the dead zone or choose Use gamepad.
 - [Duet](../../examples/mixer/main.ts) combines five imports. Open
   `mixer.html`, put one local clip on each track, select an EQ preset and
   change the trim. Each track has its own undo history, response graph,
-  mute and saved EQ. Export WAV uses the same connections as playback.
+  pan, mute, solo and saved EQ. Seek on the waveform to audition a section.
+  Export WAV renders the whole mix with the same connections as playback.
 
 Open the generated HTML files directly, including offline.
 These development archives are for local installation. No registry
@@ -50,10 +50,11 @@ Serve `local/` on localhost, for example with
   worker entry points, page, branding and static media. The same
   [host build settings](../../build/host.mjs) drive local development.
 - `waterfall.html` uses [a single canvas](../../examples/waterfall/main.ts)
-  and the Studio runtime. The runtime still uses shared caches and browser
+  and the Studio runtime. Choose a scene, pause, step one frame or save a
+  PNG. Without WebGPU, browse the shipped gallery. The runtime uses shared caches and browser
   storage. Use one per page.
 - `video.html` uses [Signal desk](../../examples/video/main.ts). Start a
-  test pattern, change Mosaic and Feedback, then optionally enable a
+  test pattern, try a preset, adjust Mosaic and Feedback, then optionally enable a
   camera. Stop releases the stream. No microphone is requested. Its bundle
   excludes the scene settings, runtime and editor modules.
 
@@ -66,59 +67,52 @@ types. UI imports can register elements. The Studio archive is large because
 it includes the assets for all exported features. Bundlers can select a
 smaller graph. Editors can still depend on shared scene and window services.
 
-Studio owns its internal relative imports. Calls into the small core package
-use the same seven public paths as outside projects. The checkout resolves
-those names to source during development. The external build has no aliases,
-symlinks to project sources or root TypeScript configuration. It uses npm ci
-against the two archives and the project's locked third-party dependencies.
+Studio modules use public names to call one another, including modules in
+the same directory. Core has seven main entry points and individually
+importable parts. The [Core map](../../packages/sdk/package.json) defines
+the archive paths. In the checkout each one has one matching TypeScript
+source alias. Studio uses package self-references. The external build
+has no aliases or symlinks to project sources.
 
-[Boundary tests](../../tests/sdk-studio.test.mjs) check host imports,
-including type references and lazy imports, detect core bypasses and
-prevent a Studio module from importing the host. The packaging step walks
-the dependencies behind the export map and excludes every host entry point.
-The [consumer build](../../examples/waterfallsim/build.mjs) checks actual
-bundle inputs and outputs. Browser checks exercise startup without hardware.
-Hardware rendering, live camera behavior, production compression and the
-offline distribution require separate verification.
+## Enforcing public imports
 
-## Keep new code on public interfaces
+1. The [syntax check](../../build/sdk-check.mjs) runs in `npm run check`,
+   `npm run check:clean` and PR checks. It scans `src/`, `packages/sdk/`
+   and `examples/`, including unused and untracked files. Static imports,
+   re-exports, lazy imports and types all count. Computed imports, CommonJS
+   calls and path references fail. The check reads no Git history. The
+   default is strict, even if a shortcut already exists on main.
+2. The [host bundler](../../build/host.mjs) rejects relative code imports
+   from the simulator or its libraries, including on watch rebuilds.
+   Studio can load CSS, WGSL, JSON, WebP, SVG and binary data by file name.
+   Example apps may own their own local code, such as the mixer transport.
+   They reach WaterfallSim through the same public package exports.
+3. The [Core packer](../../build/sdk.mjs) emits one JS file and declaration
+   per entry. Sibling dependencies stay public, subject to the
+   [dependency rules](../../build/sdk-boundary.mjs). A control cannot
+   quietly bring along scene settings or a renderer.
+4. The [Studio packer](../../build/sdk-studio.mjs) starts from the five
+   product entry points. Every exported code module must be reachable.
+   It rejects duplicate paths, wildcard exports and exports of the host or
+   a second copy of Core. The [consumer](../../build/sdk-waterfallsim.mjs)
+   installs both archives outside the checkout. It checks every installed
+   export and rejects deep imports. The only project sources outside
+   installed dependencies are the five host files and two graphics demos.
+5. The [PR workflow](../../.github/workflows/sdk.yml) runs the checks and
+   the simulator test groups. It builds and tests the installed examples,
+   type-checks the separate simulator project and boots it without WebGPU.
+   The offline edition gets a separate software WebGPU smoke test.
 
-`npm run check` runs the [import audit](../../build/sdk-check.mjs) before
-TypeScript. The audit scans source files in `src/`, `packages/sdk/` and
-`examples/`, including untracked files and files outside the current bundle.
-It reads TypeScript syntax so re-exports, type references, side effects and
-lazy imports are visible before bundling.
+For a diagnostic such as `../sim/settings`, use the suggested name
+`@waterfallsim/studio/scene/settings`. To share a new Studio module, give
+it a single explicit name in `src/package.json`, then import that name
+in its caller. Keep local details inside the defining file. The checker
+writes `.cache/sdk/architecture.json` with file and line diagnostics.
 
-- **Always fail** if a product entry point reaches private source, a consumer
-  reaches into Core, a Core module crosses its declared dependency list, or
-  an example reaches outside its own app through a relative import. The
-  simulation cannot load UI or renderer code directly. Computed imports,
-  path references and CommonJS calls also fail.
-- **Fail on new uses** of private paths to public Studio modules or private
-  imports across source layers. A layer is a top-level directory under
-  `src/`, such as `sim`, `ui` or `gpu`. A private helper within one layer
-  may stay private. The comparison matches caller, resolved module and
-  type-only or runtime use against the base commit. Moving a dependency
-  to a different file or turning a type into a runtime import needs review.
-  Replacing a runtime dependency with a type is allowed.
-- **Fix a failure** by using the suggested package import. For example,
-  replace `../sim/settings` with `@waterfallsim/studio/scene/settings`.
-  If no public export exists, keep the helper in its layer or design a
-  narrow interface for the caller. The JSON report contains paths, lines,
-  import kinds and available replacements. A strict run intentionally
-  fails while any of these private imports remain.
-
-Local comparisons use the merge base of HEAD and `origin/main`, falling
-back to HEAD if the tracking branch is absent. Use
-`npm run check:sdk -- --base <commit>` for a specific Git revision.
-Without a Git checkout only the permanent rules run. An explicit missing
-revision fails. No command updates a baseline file.
-
-The [PR workflow](../../.github/workflows/sdk.yml) compares the proposed
-merge with the exact GitHub base commit. It also tests the boundary rules,
-installs the Core archive in clean projects and builds and type-checks the
-simulator and graphics examples from installed packages. This check has
-read-only repository permissions. Branch protection is a separate setting.
+These checks enforce module boundaries. They do not sandbox running code.
+Some Studio modules share services or register custom elements on import.
+Real hardware, camera permission and physical controller checks are still
+part of release qualification.
 
 ### Move a saved EQ between apps
 

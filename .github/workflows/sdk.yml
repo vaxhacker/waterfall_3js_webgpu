@@ -18,19 +18,41 @@ jobs:
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
-          # The PR merge commit and both parents, including the exact base.
-          fetch-depth: 2
           persist-credentials: false
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: 22
           package-manager-cache: false
       - run: npm ci --ignore-scripts
-      - name: Reject private imports added by this PR
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-        run: npm run check:sdk -- --base "$BASE_SHA"
-      - name: Test package boundaries and install Core in five clean projects
-        run: npm run test:sdk
-      - name: Rebuild and type-check the simulator, viewer and video desk outside the checkout
-        run: npm run test:sdk:studio -- --check
+      - name: Reject every private implementation import
+        run: npm run check:sdk
+      - name: Test five Core installs, desktop and touch controls, and offline audio
+        run: npm run test:sdk -- --browser
+      - name: Rebuild, type-check and boot the installed simulator, viewer and video desk
+        run: npm run test:sdk:studio -- --check --browser
+
+  simulator:
+    name: WaterfallSim / ${{ matrix.suite }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [studio-suites, world-suites, simulation.test, offline]
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts
+      - name: Run the CPU suite with the repository test scheduler
+        if: matrix.suite != 'offline'
+        run: node tests/parallel.mjs --cpu tests/${{ matrix.suite }}.mjs
+      - name: Check the catalog and run the offline build in Chrome with software WebGPU
+        if: matrix.suite == 'offline'
+        run: |
+          npm run catalog -- --check
+          npm run test:browser -- --smoke-only --textures

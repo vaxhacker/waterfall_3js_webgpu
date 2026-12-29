@@ -5,7 +5,14 @@
 Next: [add a feature](EXTENDING.md) · [what to improve, and which parts could be libraries](LIBRARIES.md)
 
 See the [architecture roadmap](ROADMAP.md) for review order and acceptance checks.
-The [SDK implementation plan](SDK-PLAN.md) covers reuse in other applications and the checks for each stage.
+The [SDK guide](SDK-PLAN.md) covers reuse in other applications and the checks for each stage.
+
+Use public imports when one simulator module needs another. For example,
+import `preset` from `@waterfallsim/studio/scene/settings` and `rangeField`
+from `@waterfallsim/sdk/controls`. This includes types, lazy loading and
+neighbors in the same directory. The [Core map](../../packages/sdk/package.json)
+and [Studio map](../../src/package.json) list the names available to any app.
+Run `npm run check:sdk` to check every file, including work outside the live bundle.
 
 ## Application layers
 

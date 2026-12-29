@@ -6,6 +6,13 @@ TypeScript package for bundlers. Each path in the export map is an entry
 point. Some editors register custom elements on import. The host controls
 startup, permissions, the page, media and worker lifetimes.
 
+The simulator uses the public names in the package export map even between
+Studio modules. Start with `scene/settings` for presets, `scene/dynamics` for
+simulation, `graphics/renderer` for rendering and `controls/input-dispatcher`
+for input routing. Prefix each path with `@waterfallsim/studio/`. The
+smaller controls, document history and EQ live in `@waterfallsim/sdk`.
+Check the export maps when upgrading these experimental packages together.
+
 Install the matching archives with Lit 3.3.3, Three.js 0.187.0, esbuild,
 TypeScript, @types/three and @webgpu/types. Use TypeScript Bundler resolution
 with JSON modules and include `@webgpu/types` and `@waterfallsim/studio/assets`

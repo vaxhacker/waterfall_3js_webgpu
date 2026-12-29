@@ -30,7 +30,7 @@ export function importsOf(api, file, text) {
     const imports = (source.imports ?? []).map(node => ({
       file, line: line(node), id: node.text, kind: typeOnly(node.parent) ? 'type' : 'runtime',
     }))
-    for (const ref of [...source.referencedFiles ?? [], ...source.typeReferenceDirectives ?? []]) {
+    for (const ref of [...(source.referencedFiles ?? []), ...(source.typeReferenceDirectives ?? [])]) {
       imports.push({ file, line: source.getLineAndCharacterOfPosition(ref.pos).line + 1,
         id: ref.fileName, error: 'Path references bypass package exports' })
     }
@@ -41,7 +41,9 @@ export function importsOf(api, file, text) {
         if (fn.kind === K.ImportKeyword && ![K.StringLiteral, K.NoSubstitutionTemplateLiteral].includes(node.arguments[0]?.kind)) {
           imports.push({ file, line: line(node), id: node.getText(), error: 'Use a literal dynamic import' })
         }
-        if (fn.kind === K.Identifier && fn.text === 'require' || fn.kind === K.PropertyAccessExpression && fn.expression.getText() === 'import.meta' && fn.name.text === 'resolve') {
+        const resolve = fn.kind === K.PropertyAccessExpression && fn.name.text === 'resolve' &&
+          ['import.meta', 'require'].includes(fn.expression.getText())
+        if ((fn.kind === K.Identifier && fn.text === 'require') || resolve) {
           imports.push({ file, line: line(node), id: node.getText(), error: 'Use an ES module import' })
         }
       }
@@ -130,7 +132,7 @@ export function diagnostic(item) {
   return item.file + ':' + item.line + '  ' + item.id + '  ' + item.error
 }
 
-// No Git history, ignored folders inside the app, or per-file exceptions.
+// Scan the working files directly. Git history never grants permission.
 export function audit() {
   const read = path => JSON.parse(readFileSync(path, 'utf8'))
   const rules = policy(read('packages/sdk/package.json'), read('src/package.json'))
