@@ -1,3 +1,4 @@
+import type { IconOrder } from '@waterfallsim/studio/ui/icon-order'
 import type { Devices } from '@waterfallsim/studio/controls/devices'
 import { html, nothing, type TemplateResult } from 'lit'
 import { brand } from '@waterfallsim/studio/app/brand'
@@ -26,6 +27,8 @@ export function toolbarBrand(openHelp: () => void) {
 }
 
 interface SceneChooser {
+  icons?: IconOrder | undefined
+  pins?: TemplateResult | typeof nothing
   grip: TemplateResult | typeof nothing
   devices: Devices
   tour: TourPlayer | null
@@ -55,7 +58,7 @@ export function sceneChooser(state: SceneChooser) {
   const showTours = state.popup === 'tours'
   return html`
     <div class="preset">
-      <div class="glass chooser">
+      <div class="glass chooser" ${state.icons?.bind ?? nothing}>
         ${
           tour
             ? sequenceSteps({
@@ -113,6 +116,7 @@ export function sceneChooser(state: SceneChooser) {
             ${!tour ? html`<small>${tours.length}</small>` : nothing}${icon(showTours ? 'up' : 'down', 14)}
           </button>
         </div>
+        ${state.pins}
       </div>
       ${state.grip}
     </div>

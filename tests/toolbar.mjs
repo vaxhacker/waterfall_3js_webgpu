@@ -321,8 +321,9 @@ const { checkClickMapping, checkInputWindow, checkMixerMapping } = await import(
 const clickMapping = bench(checkClickMapping, { hasTouch:true })
 const mixerMapping = bench(checkMixerMapping)
 const docks = bench(async (root, page) => (await import('./magnetic-docks.mjs')).checkDocks(root, page), { hasTouch: true })
+const toolbarApps = bench(async (root, page) => (await import('./magnetic-docks.mjs')).checkToolbarApps(root, page), { hasTouch: true })
 if (process.argv.includes('--docks')) {
-  await runParts({ alone: { docks } })
+  await runParts({ alone: { docks, toolbarApps } })
 } else if (process.argv.includes('--release-preflight')) {
   assert.equal(process.argv[1], fileURLToPath(import.meta.url), 'Diagnostics require a standalone invocation')
   assert.deepEqual(process.argv.slice(2), ['--release-preflight'])
@@ -361,7 +362,7 @@ if (process.argv.includes('--docks')) {
     alone: { ...sharing.sound, ...playback },
     sideBySide: {
       ...(!toolsOnly && { ...appWindows, bindings, owners, desktop, clickMapping, mixerMapping, handoffs, designHistory, sourceHistory, octopusRestore, octopusDecks, appMenu, appFolders, presetManager, customFolders, appsButton, titleRoom, showNow, hushFit, tinselFit }),
-      launch, ...sharing.others, header, docks, windowTitles, pullouts, toolFit, previews,
+      launch, ...sharing.others, header, docks, toolbarApps, windowTitles, pullouts, toolFit, previews,
     },
   })
 }

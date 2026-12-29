@@ -1,11 +1,21 @@
 import { html, nothing } from 'lit'
 import { createRef, ref } from 'lit/directives/ref.js'
 import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
-import type { DockBar, Edge } from '@waterfallsim/studio/ui/dock-bar'
+import { isPlace, type DockBar, type Edge, type Place } from '@waterfallsim/studio/ui/dock-bar'
 import { icon } from '@waterfallsim/studio/ui/icons'
 
 const corners = ['top-left', 'top-right', 'bottom-left', 'bottom-right'] as const
-type Corner = typeof corners[number]
+export type Corner = typeof corners[number]
+export interface ToolbarLayout {
+  orb?: Corner | undefined
+  bars: Record<string, Place | undefined>
+}
+export function isLayout(value: unknown): value is ToolbarLayout {
+  if (!value || typeof value !== 'object') return false
+  const { orb, bars } = value as ToolbarLayout
+  return (orb === undefined || corners.includes(orb)) && !!bars && typeof bars === 'object' &&
+    !Array.isArray(bars) && Object.values(bars).every(isPlace)
+}
 const labels = ['Top left', 'Top right', 'Bottom left', 'Bottom right']
 const key = 'waterfallsim.orb'
 function readCorner() {
@@ -44,6 +54,22 @@ export class ControlLayout {
   }
 
   reset() { this.place() }
+
+  capture(): ToolbarLayout {
+    return { orb: this.corner, bars: Object.fromEntries(this.bars.map(bar => [bar.name, bar.position])) }
+  }
+
+  apply(layout: ToolbarLayout) {
+    // Remove the previous obstacles before fitting the new rails. Do not
+    // change visibility, icon order, shortcuts, themes or the current scene.
+    for (const bar of this.bars) bar.reset()
+    this.place(layout.orb)
+    for (const bar of this.bars) {
+      const position = layout.bars[bar.name]
+      if (position) bar.position = position
+    }
+    this.update()
+  }
 
   /** A drag within the toolbar is still a swap. Further away, show exactly
    * where release will put the orb. Escape never changes the saved corner. */
@@ -110,7 +136,7 @@ export class ControlLayout {
     else this.place(corner)
   }
 
-  panel(bars: DockBar[]) {
+  panel(bars: DockBar[], edit: (bar: DockBar) => void) {
     this.bars = bars
     const current = this.selected
     const side = (edge: Edge) => html`<button aria-label=${'Dock ' + edge} title=${'Dock ' + edge}
@@ -139,6 +165,10 @@ export class ControlLayout {
             ${icon('open', 18)}${labels[index]}</button>`)}
         </div>
         ${current ? html`<div class="edge-options">${side('left')}${side('top')}${side('bottom')}${side('right')}</div>` : nothing}
+        ${current ? html`<button class="return-control" @click=${() => {
+          this.choose()
+          edit(current)
+        }}>${icon('plus', 15)} Customize bar</button>` : nothing}
         <button class="return-control" @click=${() => this.choose(() => current ? current.reset() : this.reset())}>
           ${icon('reset', 15)}${current ? 'Reset position' : 'Return to Utilities'}
         </button>

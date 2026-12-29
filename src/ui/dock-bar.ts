@@ -6,17 +6,23 @@ import { clearDock, magneticPosition, neighbors } from '@waterfallsim/studio/ui/
 import { icon } from '@waterfallsim/studio/ui/icons'
 
 export type Edge = 'left' | 'right' | 'top' | 'bottom'
-interface Place { x: number; y: number; edge?: Edge | undefined }
+export interface Place { x: number; y: number; edge?: Edge | undefined }
 const edges: Edge[] = ['left', 'top', 'bottom', 'right']
 const clamp = (value: number, max: number) => Math.max(0, Math.min(max, value))
 const inset = 8
 const fraction = (offset: number, room: number) => room > 0 ? clamp((offset - inset) / room, 1) : .5
 
+export function isPlace(value: unknown): value is Place {
+  if (!value || typeof value !== 'object') return false
+  const place = value as Place
+  return Number.isFinite(place.x) && Number.isFinite(place.y) &&
+    (place.edge === undefined || edges.includes(place.edge))
+}
+
 function readPlace(key: string): Place | undefined {
   try {
     const place = JSON.parse(localStorage.getItem(key) ?? 'null')
-    if (place && Number.isFinite(place.x) && Number.isFinite(place.y) &&
-      (place.edge === undefined || edges.includes(place.edge))) return place
+    if (isPlace(place)) return place
   } catch { /* Keep the automatic layout. */ }
 }
 
@@ -27,6 +33,7 @@ export class DockBar {
   private place: Place | undefined
   private bar: HTMLElement | undefined
   private readonly drag = new PressDrag()
+  private surface?: AbortController
   private size?: ResizeObserver
   private moved = false
   private release: (() => void) | undefined
@@ -39,6 +46,7 @@ export class DockBar {
   private readonly bind = (grip?: Element) => {
     this.release?.()
     this.size?.disconnect()
+    this.surface?.abort()
     // The shell can enter presentation mode without replacing the header.
     this.drag.drop()
     if (this.bar) this.automatic(this.bar)
@@ -52,11 +60,29 @@ export class DockBar {
       this.bar = bar
       this.size ??= new ResizeObserver(this.fit)
       this.size.observe(bar)
+      if (!this.restore) {
+        // The exposed padding and separators are also handles. Buttons keep
+        // their own pointer capture, including holds, sliders and icon drags.
+        this.surface = new AbortController()
+        const options = { signal: this.surface.signal }
+        bar.addEventListener('pointerdown', e => {
+          const hit = e.composedPath()[0]
+          if (hit === bar || hit instanceof HTMLElement && hit.matches('.chooser,.line,.studio-actions'))
+            this.start(e)
+        }, options)
+        bar.addEventListener('pointermove', this.drag.move, options)
+        bar.addEventListener('pointerup', this.drag.end, options)
+        bar.addEventListener('pointercancel', this.drag.cancel, options)
+        bar.addEventListener('lostpointercapture', this.drag.cancel, options)
+      }
       window.addEventListener('resize', this.fit)
       this.fit()
     })
   }
 
+  get element() { return this.bar }
+  get position() { return this.place }
+  set position(place: Place | undefined) { this.save(place) }
   get visible() { return !!this.bar?.offsetWidth }
   get edge() { return this.place?.edge }
   dock(edge: Edge, x = .5) { this.save({ x, y: .5, edge }) }
@@ -85,10 +111,10 @@ export class DockBar {
       this.restore?.()
       return
     }
-    this.position(this.place)
+    this.positionBar(this.place)
   }
 
-  private position(place: Place) {
+  private positionBar(place: Place) {
     const bar = this.bar!
     const { edge } = place
     bar.setAttribute('data-moved', '')
@@ -158,7 +184,7 @@ export class DockBar {
         const point = event.altKey || this.restore ? { x: left, y: top } :
           magneticPosition(left, top, bar.offsetWidth, bar.offsetHeight, innerWidth, innerHeight, nearby)
         next = this.moveTo(point.x, point.y, edge)
-        this.position(next)
+        this.positionBar(next)
       },
       undo: () => { next = previous },
       end: () => {
@@ -204,10 +230,10 @@ export class DockBar {
     ;(menu.previousElementSibling as HTMLElement).focus({ preventScroll: true })
   }
 
-  grip() {
+  grip(edit?: () => void, count = 0) {
     const label = 'Move ' + this.name
     const hint = 'Drag to move · Alt to skip snapping · Arrows to nudge · Home to reset'
-    return html`<button type="button" class="dock-grip" aria-label=${label} aria-haspopup="dialog"
+    return html`<button type="button" class="dock-grip" aria-label=${label} aria-haspopup="dialog" data-count=${count || nothing}
       title=${label + ' · ' + hint} aria-description=${hint} ${ref(this.bind)}
       @pointerdown=${this.start} @pointermove=${this.drag.move} @pointerup=${this.drag.end}
       @pointercancel=${this.drag.cancel} @lostpointercapture=${this.drag.cancel}
@@ -219,6 +245,10 @@ export class DockBar {
           aria-label=${'Dock ' + edge} title=${'Dock ' + edge} @click=${(e: MouseEvent) => this.choose(e, edge)}>
           ${icon(edge === 'top' ? 'up' : edge === 'bottom' ? 'down' : edge, 18)}</button>`)}</div>`}
         <button type="button" @click=${(e: MouseEvent) => this.choose(e)}>Reset position</button>
+        ${edit ? html`<button type="button" class="edit-bar" @click=${(e: MouseEvent) => {
+          (e.currentTarget as HTMLElement).closest<HTMLElement>('[popover]')!.hidePopover()
+          edit()
+        }}>${icon('plus', 15)} Customize bar</button>` : nothing}
       </div>`
   }
 }

@@ -4,7 +4,7 @@ import { appDirectory, families, familyOf, type AppId } from '@waterfallsim/stud
 import { acceptLink, appButton, dropLink, leaveLink } from '@waterfallsim/studio/ui/app-links'
 import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import { appIcon } from '@waterfallsim/studio/ui/app-activity'
-import { IconOrder } from '@waterfallsim/studio/ui/icon-order'
+import { IconOrder, type IconDrag } from '@waterfallsim/studio/ui/icon-order'
 import { emit } from '@waterfallsim/studio/ui/events'
 import order from './styles/icon-order.css'
 import { foundation } from '@waterfallsim/studio/ui/foundation'
@@ -39,12 +39,20 @@ export class AppShortcuts extends LitElement {
   }
   static override styles = [...foundation, styles, order]
   declare dock?: boolean
+  lift?: (id: AppId) => IconDrag
+  get shortcuts() { return this.apps.slice() }
+  pin(id: AppId, slot: number) {
+    if (slot >= 0 && slot < this.apps.length) this.replace(slot, id)
+  }
   declare open?: ReadonlySet<AppId>
   private readonly icons = new IconOrder('apps', 'button', (from, to) => {
     const id = this.apps[from]
     if (!id) return
     this.replace(to, id)
     void this.updateComplete.then(() => this.renderRoot.querySelectorAll('button')[to]?.focus({ preventScroll: true }))
+  }, item => {
+    const id = this.apps[Number(item.dataset.slot)]
+    return id && this.lift ? this.lift(id) : undefined
   })
   declare private apps: Slot[]
   declare private selected: number | undefined
@@ -154,7 +162,7 @@ export class AppShortcuts extends LitElement {
   private dockButton(id: Slot, slot: number) {
     const name = id ? appDirectory[id].title : 'Add app to shortcut ' + (slot + 1)
     const edit = () => emit(this, 'choose-shortcut', slot)
-    return html`<button type="button" class="shortcut" title=${name}
+    return html`<button type="button" class="shortcut" data-slot=${slot} title=${name}
       aria-label=${id ? 'Open ' + name : name} ?data-open=${id && this.open?.has(id)}
       aria-description="Drag or press Shift and Left or Right to swap. Press F2 to replace or Delete to remove."
       style=${id ? '--family:' + families[familyOf(id)] : nothing}

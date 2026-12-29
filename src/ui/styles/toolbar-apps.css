@@ -1,0 +1,133 @@
+/* Keep button holds and scene gestures separate from surface drags. */
+:is(.utilities,.chooser,.readouts,.dock,.corner,.app-dock) {
+  touch-action: none;
+  cursor: grab;
+}
+.readouts:has([data-omitted]), .corner:has([data-omitted]), .utilities:has([data-omitted]) {
+  min-width: 38px;
+  min-height: 32px;
+}
+[data-omitted] { display: none !important; }
+[data-receiving] { box-shadow: 0 0 0 2px var(--aqua), 0 0 18px #46dccb55; }
+button.bar-pin {
+  display: none;
+  position: relative;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  touch-action: none;
+  -webkit-touch-callout: none;
+  color: var(--desk-text,var(--family));
+  border-radius: var(--ui-radius);
+  background: color-mix(in srgb, currentColor 9%, transparent);
+}
+.bar-pin:is(:hover,:focus-visible) { background: var(--ui-hover); color: var(--aqua); }
+.bar-pin[data-open]::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  width: 11px;
+  height: 3px;
+  border-radius: 3px;
+  background: var(--aqua);
+}
+/* The grip shows the total. Customize bar keeps the whole collection
+   reachable even when the toolbar can only fit a few buttons. */
+button.bar-pin:is([data-slot="1"],[data-slot="2"],[data-slot="3"],[data-slot="4"]) { display: flex; }
+button.dock-grip[data-count]::after {
+  content: attr(data-count);
+  position: absolute;
+  right: 1px;
+  padding-inline: 3px;
+  border-radius: 8px;
+  color: var(--ui-on-accent);
+  background: var(--aqua);
+  font: 600 11px/14px system-ui;
+}
+button.dock-grip[data-count] { opacity: 1; }
+.dock-menu > button.edit-bar { width: 100%; gap: 6px; }
+@media (max-width: 1380px), (max-height: 700px) {
+  .top .bar-pin:is([data-slot="3"],[data-slot="4"]) { display:none; }
+}
+@media (max-width: 1120px), (max-height: 550px) {
+  .top .bar-pin[data-slot="2"] { display:none; }
+  .top button.bar-pin { width: 26px; height: 30px; }
+  .dock .bar-pin:is([data-slot="3"],[data-slot="4"]) { display:none; }
+}
+@media (max-width: 800px), (max-height: 550px) {
+  .readouts .bar-pin:not([data-slot="1"]), .dock .bar-pin:not([data-slot="1"]) { display:none; }
+  .dock[data-vertical]:has(.bar-pin) .tool { height: clamp(20px, calc((100dvh - 251px) / 6), 48px); }
+}
+@media (max-width: 660px) {
+  .dock:not([data-vertical]):has(.bar-pin) .tool-pair { width: clamp(26px, calc((100vw - 207px) / 6), 55px); }
+  .dock:not([data-vertical]):has(.bar-pin) .tool { font-size: 0; gap: 0; }
+  .dock:not([data-vertical]):has(.bar-pin) .line { margin: 0 1px; }
+  .top:has(.bar-pin) .chooser .scene { gap: 1px; padding-inline: 2px; }
+  .top:has(.bar-pin) .chooser .scene svg { display: none; }
+}
+@media (max-width: 440px) {
+  .top:has(.bar-pin) .tour-actions button > svg { display: none; }
+  .top:has(.bar-pin) .tour-options { padding-inline: 4px; }
+}
+@media (max-width: 375px) {
+  .top:has(.bar-pin) .tour-options span { display:none; }
+  .top:has(.bar-pin) .tour-options > svg:first-child { display:block; }
+  .top:has(.bar-pin) .chooser .square { width: 21px; }
+  .dock:not([data-vertical]):has(.bar-pin) .tool-pair { width: 25px; min-width: 0; }
+  .readouts:has(.bar-pin) { gap: 2px; }
+}
+.bar-editor {
+  width: min(378px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  padding: 14px;
+  overflow: auto;
+  color: var(--desk-face, #eef8f7);
+  background: var(--desk-panel-color, #0d2024fa);
+  font-size: var(--ui-label);
+  border-radius: var(--desk-round, 17px);
+  cursor: auto;
+}
+.bar-editor:popover-open { display:grid; grid-template-columns:minmax(0,1fr); gap: 10px; }
+.bar-editor header { display:flex; justify-content:space-between; align-items:center; }
+.bar-editor strong { font-size:16px; padding-left:4px; }
+.bar-editor :is(button,select,input) {
+  border-radius: var(--ui-radius);
+  font: inherit;
+  color: inherit;
+  min-width: 0;
+  gap: 8px;
+  padding-inline: 9px;
+  min-height: 37px;
+}
+.bar-editor :is(input,select) {
+  border: var(--ui-stroke);
+  width:100%;
+  background: var(--desk-paper, #0002);
+  color: var(--desk-field-ink, inherit);
+  min-height: 42px;
+}
+.bar-editor select { font-weight:600; }
+.bar-editor summary { cursor:pointer; padding: 6px 4px; }
+.bar-editor .builtins, .bar-editor .pin-list, .bar-editor .pinned {
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  max-height: min(30dvh, 220px);
+  overflow-y:auto;
+  overscroll-behavior:contain;
+  scrollbar-width: thin;
+  gap: 3px;
+}
+.bar-editor .pinned, .bar-editor .builtins { max-height: 126px; }
+.pinned > div { display:flex; background: var(--ui-hover); border-radius:var(--ui-radius); }
+.pinned button:first-child, .bar-editor span { flex:1; min-width:0; }
+.bar-editor span { text-align:left; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.bar-editor button svg { flex:none; }
+.bar-editor button svg:first-child { color:var(--desk-text,var(--family, currentColor)); }
+.bar-editor button[aria-pressed=true] { color:var(--aqua); background:color-mix(in srgb,var(--aqua) 9%,transparent); }
+.bar-editor button:is(:hover,:focus-visible) { color:var(--ui-on-accent); background:var(--aqua); }
+.bar-editor button:is(:hover,:focus-visible) svg { color: inherit; }
+.bar-editor :is(input,select,summary):focus-visible { background:var(--ui-hover); }
+.bar-editor small { color: var(--ui-muted); font-size: var(--ui-detail); }

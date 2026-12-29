@@ -27,7 +27,6 @@
 [data-moved][data-below].dock .hint { top: calc(100% + 17px); bottom: auto; }
 [data-moved].dock:not([data-below]) .hint { bottom: calc(100% + 17px); }
 [data-vertical]:is(.corner, .readouts, .utilities, .dock, .app-dock) { flex-direction: column; }
-.utilities[data-vertical] .studio-actions,
 .dock[data-vertical] :is(.transport, .history) { flex-direction: column; margin: 0; }
 [data-vertical] .line { height: 1px; width: 32px; margin: 4px 0; }
 .utilities[data-vertical] instrument-menu { margin: 12px 3px; }
@@ -57,7 +56,10 @@
 }
 .utilities > :is(button, studio-launch, instrument-menu, .copy-image, .save-image),
 .studio-actions > button, .readouts > *, .corner > button { touch-action: none; }
-.utilities .studio-actions { order: -10; }
+@media (min-width: 811px) and (min-height: 551px) {
+  .utilities .studio-actions { display: contents; }
+}
+.utilities[data-reordered] .studio-actions .line { display: none; }
 
 .app-dock {
   position: fixed;
