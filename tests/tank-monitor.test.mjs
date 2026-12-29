@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
 import { build } from 'esbuild'
-import { setup } from './gpu-commands.mjs'
+import { readGlobal, setup } from './gpu-commands.mjs'
 
 const { outputFiles } = await build({
-  stdin: { contents: `export { TankMonitor, tankNumbers } from './src/gpu/tank-monitor'\nexport { hash } from './src/gpu/tree-roots'`, resolveDir: process.cwd() },
+  stdin: { contents: `export { TankMonitor } from './src/gpu/tank-monitor'\nexport { hash } from './src/gpu/tree-roots'`, resolveDir: process.cwd() },
   bundle: true, write: false, platform: 'node', format: 'esm', target: 'es2022',
   loader: { '.bin': 'empty', '.css': 'empty', '.wgsl': 'empty', '.webp': 'empty' },
 })
-const { TankMonitor, tankNumbers, hash } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].text).toString('base64'))
+const { TankMonitor, hash } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].text).toString('base64'))
 const browser = Object.getOwnPropertyDescriptor(globalThis, 'navigator')
 before(() => Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { gpu: { getPreferredCanvasFormat: () => 'bgra8unorm' } } }))
 after(() => browser ? Object.defineProperty(globalThis, 'navigator', browser) : delete globalThis.navigator)
@@ -61,7 +61,7 @@ test('nobody swims out of the picture, whatever their round, depth and size', as
   ]
   for (const size of [[830, 360], [820, 250], [360, 225]]) for (const pool of pools) {
     const w = await tank({ fish: 0, rays: 0, jellies: 0, ...pool }, size), { s, numbers } = w
-    const counts = [0, 1, 2].map((i) => numbers[tankNumbers.school + i])
+    const counts = readGlobal(numbers, 'school').slice(0, 3)
     assert.deepEqual(counts, 'fish' in pool || 'rays' in pool ? [s.fish, s.rays, s.jellies] : [16, 1, 5])
     let i = 0, widest = 0
     for (const [kind, count] of counts.entries()) for (let n = 0; n < count; n++, i++) for (let turn = 0; turn < 1; turn += 1 / 48) {
@@ -81,7 +81,7 @@ test('nobody swims out of the picture, whatever their round, depth and size', as
 
 test('the haze and the lightning of the scene stay out of the tank', async () => {
   const w = await tank({ fish: 4 }, [830, 360])
-  assert.equal(w.numbers[tankNumbers.flash], 0)
-  assert.equal(w.numbers[tankNumbers.game + 3], 0)
+  assert.equal(readGlobal(w.numbers, 'flash')[0], 0)
+  assert.equal(readGlobal(w.numbers, 'game')[3], 0)
   w.end()
 })

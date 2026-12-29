@@ -85,8 +85,13 @@ function plantMargin(s: Settings, previous?: number) {
 // warp() leaves the first two spaces alone. Other spaces, patterns
 // and snapped vertices can move geometry across a clip plane.
 export function linearProjection(s: Settings) {
-  return (s.space === 'Gorge' || s.space === 'Orbit') && s.pattern === 'None' &&
-    s.look !== 'PlayStation' && s.look !== 'SGI VRML' && s.look !== '80s CGI'
+  return (
+    (s.space === 'Gorge' || s.space === 'Orbit') &&
+    s.pattern === 'None' &&
+    s.look !== 'PlayStation' &&
+    s.look !== 'SGI VRML' &&
+    s.look !== '80s CGI'
+  )
 }
 
 // A vertical move of the pool plane translates reflected points twice as far.
@@ -108,17 +113,28 @@ export class ScanView {
   private readonly horizontal = new Vector3()
   private readonly kept = new Frustum()
   private readonly reach = new Vector3()
-  private previous?: { cull: boolean; mirror: boolean; margin: number; shift: number; shrubs: number; foreground: number }
+  private previous?: {
+    cull: boolean
+    mirror: boolean
+    margin: number
+    shift: number
+    shrubs: number
+    foreground: number
+  }
 
   constructor(
     private readonly source: Placements,
     private readonly bounds: Bounds[],
   ) {
-    this.draws = source.draws.map((d) => ({ ...d }))
+    this.draws = source.draws.map(d => ({ ...d }))
     this.packed = new Float32Array(source.values.length)
     this.selected = new Uint16Array(source.values.length / 16)
-    for (const { center, x, y, z } of bounds) for (const k of ['x', 'y', 'z'] as const)
-      this.reach[k] = Math.max(this.reach[k], Math.abs(center[k]) + Math.abs(x[k]) + Math.abs(y[k]) + Math.abs(z[k]))
+    for (const { center, x, y, z } of bounds)
+      for (const k of ['x', 'y', 'z'] as const)
+        this.reach[k] = Math.max(
+          this.reach[k],
+          Math.abs(center[k]) + Math.abs(x[k]) + Math.abs(y[k]) + Math.abs(z[k]),
+        )
   }
 
   fork() {
@@ -133,7 +149,13 @@ export class ScanView {
     if (mirror) for (const plane of frustum.planes) plane.normal.y *= -1
     return frustum.planes.every(({ normal: n, constant }, i) => {
       const { normal: m, constant: before } = kept.planes[i]!
-      return Math.abs(n.x - m.x) * (reach.x + more) + Math.abs(n.y - m.y) * (reach.y + more) + Math.abs(n.z - m.z) * (reach.z + more) + Math.abs(constant - before) < slack
+      return (
+        Math.abs(n.x - m.x) * (reach.x + more) +
+          Math.abs(n.y - m.y) * (reach.y + more) +
+          Math.abs(n.z - m.z) * (reach.z + more) +
+          Math.abs(constant - before) <
+        slack
+      )
     })
   }
 
@@ -147,7 +169,8 @@ export class ScanView {
   /** Preserve instance order for blended edges. Only split runs at a
    * change of mesh. Clip W gives depth along the view, even with zoom. */
   detail(pixels: number, vegetation = 0, rocks = false) {
-    if (this.runs && vegetation === this.lastPlants && rocks === this.lastRocks && pixels === this.lastScale) return this.runs
+    if (this.runs && vegetation === this.lastPlants && rocks === this.lastRocks && pixels === this.lastScale)
+      return this.runs
     this.lastScale = pixels
     this.lastPlants = vegetation
     this.lastRocks = rocks
@@ -161,7 +184,7 @@ export class ScanView {
         const { center, x, y, z } = this.bounds[id]!
         const depth = e[3] * center.x + e[7] * center.y + e[11] * center.z + e[15]
         const radius = Math.sqrt(x.lengthSq() + y.lengthSq() + z.lengthSq())
-        const size = radius * pixels / Math.max(.01, depth)
+        const size = (radius * pixels) / Math.max(0.01, depth)
         if (d.plant || rocks) {
           // Prefer the plants already refined near a threshold.
           const score = size * (levels[id]! >= 2 ? 1.15 : 1)
@@ -172,7 +195,8 @@ export class ScanView {
     }
     // Four children replace each triangle. Three extra triangles cost
     // exactly the original number of indices. Bound even a macro lens.
-    let plants = 180000 + 360000 * vegetation, stone = 320000
+    let plants = 180000 + 360000 * vegetation,
+      stone = 320000
     for (const { id, score, cost, plant } of candidates.sort((a, b) => b.score - a.score)) {
       if (plant) {
         if (cost > plants) continue
@@ -208,8 +232,12 @@ export class ScanView {
       if (!reaches(box, normal, constant, margin)) return false
       // scanFS discards submerged fragments. If a bank crosses the
       // waterline, a hidden bottom corner alone cannot keep it visible.
-      if (mirror && box.bottom < margin && normal.y < 0 &&
-          !reaches(box, this.horizontal.copy(normal).setY(0), constant - normal.y * padding, margin))
+      if (
+        mirror &&
+        box.bottom < margin &&
+        normal.y < 0 &&
+        !reaches(box, this.horizontal.copy(normal).setY(0), constant - normal.y * padding, margin)
+      )
         return false
     }
     return true
@@ -229,9 +257,17 @@ export class ScanView {
     // camera can reuse its list while the individual plants keep moving.
     const last = this.previous
     const near = cull && this.serves(vp, mirror, padding + shift + margin)
-    if (last && last.cull === cull && last.mirror === mirror &&
-      last.margin === margin && last.shift === shift && last.shrubs === shrubs && last.foreground === foreground &&
-      (!cull || near)) return
+    if (
+      last &&
+      last.cull === cull &&
+      last.mirror === mirror &&
+      last.margin === margin &&
+      last.shift === shift &&
+      last.shrubs === shrubs &&
+      last.foreground === foreground &&
+      (!cull || near)
+    )
+      return
     this.runs = undefined
     if (cull) this.projection.copy(vp)
     this.previous = { cull, mirror, margin, shift, shrubs, foreground }

@@ -454,6 +454,8 @@ Try **Length** 7 on low roar and 12 on mist. Shortening a loop keeps the steps b
 
 **Assign it at the control**. Reveal the letters with the waveform button if needed. Click A to connect. Drag the lit A sideways to adjust just this connection, or click it for a slider and **Disconnect**. Holding a letter or pressing ↓ also opens the editor. Changing the amount or range on an unlit letter connects it.
 
+**Start a connection where you edit.** In Recent, a custom folder, a compact panel or a pinned Probe, use the waveform button to reveal **A–D** and **SC** on a slider. In an instrument’s channel strip, focus a fader, send, tone control, Mute or Solo. The row below the strip names the selected setting. In Mixer, look in the header.
+
 **Assign a sidechain in Sens0R**. Choose a reading, press **Map**, then click a dial or slider in any app. The pink **SC** button beside a parameter shows its connection in place. It lights up when connected. One sidechain and all four LFOs can move the same control.
 
 [![Adjusting the amount and range of LFO A on the rate of LFO B](studio/lfo-route.webp)](studio/lfo-route.webp)

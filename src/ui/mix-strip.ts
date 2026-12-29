@@ -7,7 +7,7 @@ import { copyParkedLevels, sourcePower } from '../sim/arrival'
 import { busAudible, mixKey, mixerBuses, type Bus, type MeterReader, type Strip } from '../sim/mixer'
 import { isReturn, trackName, type TrackId } from '../sim/insert-design'
 import { auxKey, type TapeReturn } from '../sim/tape-design'
-import type { Parameter, Settings } from '../sim/settings'
+import { controls, type Parameter, type Settings } from '../sim/settings'
 import { tapeLabel } from './track-lettering'
 import { returnStatus } from './return-status'
 import { emit, SettingsPanel } from './fields'
@@ -30,12 +30,15 @@ const returnFields = [...returns, 'Level', 'Solo', 'Mute'] as const
  * the same return. */
 export class MixStrip extends SettingsPanel {
   static override properties = {
+    localRoutes: { type: Boolean }, mapping: { state: true },
     horizontal: {type:Boolean,reflect:true}, track: { reflect:true }, selected: { type: Boolean, reflect: true },
     otherReader: { attribute: false }, otherScene: {},
     reader: { attribute: false }, scene:{attribute:false}, base:{attribute:false},
     sampleRate:{type:Number}, playback:{type:Boolean}, paused:{type:Boolean},
   }
   declare horizontal?:boolean
+  declare localRoutes?: boolean
+  private declare mapping: Parameter | undefined
   declare track: TrackId
   declare sampleRate?: number
   declare selected?: boolean
@@ -49,6 +52,11 @@ export class MixStrip extends SettingsPanel {
   static override styles = [...super.styles, styles]
   constructor() {
     super()
+    // Mixer has a shared header. A standalone instrument needs its own
+    // destination under the strip, following the same fader and tone events.
+    this.addEventListener('focus-mix', event => {
+      if (this.localRoutes) this.mapping = (event as CustomEvent<Parameter>).detail
+    })
     this.addEventListener('click', event => {
       for (const item of event.composedPath()) {
         if (item === this) break
@@ -64,6 +72,10 @@ export class MixStrip extends SettingsPanel {
     const old = this.base ? changed.get('base') : changed.get('settings')
     copyParkedLevels(old, this.base ?? this.settings, this.visit)
   }
+  protected override willUpdate(changed: PropertyValues<this>) {
+    if (changed.has('track')) this.mapping = undefined
+  }
+  protected override get sliderVisit() { return this.visit }
   private get strip(){
     return this.track==='Master'||isReturn(this.track)?undefined:strips.get(this.track)
   }
@@ -106,6 +118,7 @@ export class MixStrip extends SettingsPanel {
     const base = this.base, old = changed.get('base'), strip = this.strip
     const altered = (key: Parameter) => before[key] !== after[key] ||
       (changed.has('base') && old?.[key] !== base[key])
+    if (this.localRoutes && changed.has('base')) return true
     if (this.horizontal) {
       if (strip && changed.has('base')) {
         if (!old || strip.sources.some(key => old[key] > 0) !== strip.sources.some(key => base[key] > 0)) return true
@@ -155,6 +168,7 @@ export class MixStrip extends SettingsPanel {
     const base = this.base ?? this.settings
     const on=strip?.sources.some(k=>base[k]>0)
     const status = this.reason()
+    const target = this.localRoutes && strip && (this.mapping ?? mixKey(strip.id, 'Dry'))
     return html`${this.horizontal ? nothing : html`<button type="button" class="owner" aria-label=${'Select '+name+' channel'}
         aria-pressed=${!!this.selected} aria-description="Select this channel for editing. Keeps the sound unchanged."
         @click=${()=>emit(this,'select-track',id)}>${tapeLabel(name)}</button>`}
@@ -177,6 +191,9 @@ export class MixStrip extends SettingsPanel {
       <stereo-meter compact ?vertical=${!this.horizontal} .reader=${this.paused ? undefined : this.reader}
         .bus=${id} .label=${strip?name+' dry':name}></stereo-meter>
       ${id==='Master'?html`<strong>Output</strong>`:html`<div class="gates">${this.gate(id,'Mute')}${this.gate(id,'Solo')}</div>`}
+      ${target ? html`<div class="strip-routing">
+        <span>${controls[target][0]}</span>${this.routing(target)}
+      </div>` : nothing}
     `
   }
 }

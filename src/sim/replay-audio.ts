@@ -1,4 +1,4 @@
-import { type ReplayBuffer, type ReplayClock, replaySeconds } from './replay'
+import { opusClockRate, opusFrameUs, type ReplayBuffer, type ReplayClock, replaySeconds } from './replay'
 import type { FallsAudio } from './sound'
 
 // Chrome exposes this on Window for generated audio tracks. Other browsers
@@ -57,8 +57,8 @@ export class ReplaySamples {
     })
     this.end = start + data.numberOfFrames
   }
-  read(start: number, count: number) {
-    const samples = new Int16Array(count * 2)
+  read(start: number, count: number, silenceFrames = 0) {
+    const samples = new Int16Array((count + silenceFrames) * 2)
     const first = Math.max(start, this.end - this.frames)
     this.range(first, Math.min(this.end, start + count), (part, offset) =>
       samples.set(part, (first - start + offset) * 2))
@@ -147,11 +147,15 @@ export function startReplayAudio(audio: FallsAudio, clock: ReplayClock) {
           // read at start + i but timestamp from i. Convert each position independently
           // to avoid accumulating rounding error between blocks.
           const total = Math.round((buffer.durationMs * rate) / 1000)
+          // Chrome can flush short when resampling. Add a packet of silence
+          // to the final block, sized for the higher clock. At 11.025 kHz
+          // just 20 ms of input can still leave the last packet missing.
+          const paddingFrames = Math.ceil(Math.max(rate, opusClockRate) * opusFrameUs / 1e6)
           for (let i = 0; i < total;) {
             const count = Math.min(Math.round(rate / 5), total - i)
-            const data = samples.read(start + i, count)
+            const data = samples.read(start + i, count, i + count === total ? paddingFrames : 0)
             const block = new AudioData({
-              format: 's16', sampleRate: rate, numberOfChannels: 2, numberOfFrames: count,
+              format: 's16', sampleRate: rate, numberOfChannels: 2, numberOfFrames: data.length / 2,
               timestamp: Math.round((i * 1e6) / rate), data, transfer: [data.buffer],
             })
             try {

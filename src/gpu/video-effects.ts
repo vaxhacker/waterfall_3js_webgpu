@@ -9,12 +9,17 @@ import { videoEffectUniforms } from '../sim/video-effects'
 import source from './video-effects.wgsl'
 
 const FLOAT = 'rgba16float'
-type Library = { module: GPUShaderModule; layout: GPUBindGroupLayout; pipelines: Map<string, GPURenderPipeline> }
+type Library = {
+  module: GPUShaderModule
+  layout: GPUBindGroupLayout
+  pipelines: Map<string, GPURenderPipeline>
+}
 const libraries = new WeakMap<GPUDevice, Library>()
 function library(device: GPUDevice) {
   let known = libraries.get(device)
   if (!known) {
-    const texture = { sampleType: 'float' } as const, visibility = GPUShaderStage.FRAGMENT
+    const texture = { sampleType: 'float' } as const,
+      visibility = GPUShaderStage.FRAGMENT
     known = {
       module: device.createShaderModule({ label: 'Video effects', code: source }),
       layout: device.createBindGroupLayout({
@@ -56,7 +61,11 @@ export class VideoEffects {
       label,
       size: [width, height],
       format: FLOAT,
-      usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_SRC | GPUTextureUsage.COPY_DST,
+      usage:
+        GPUTextureUsage.RENDER_ATTACHMENT |
+        GPUTextureUsage.TEXTURE_BINDING |
+        GPUTextureUsage.COPY_SRC |
+        GPUTextureUsage.COPY_DST,
     })
   }
   /** It holds pictures of a scene. */
@@ -77,7 +86,8 @@ export class VideoEffects {
     return picture
   }
   private pipeline(format: GPUTextureFormat, keeps: boolean) {
-    const { module, layout, pipelines } = library(this.device), key = `${format} ${keeps}`
+    const { module, layout, pipelines } = library(this.device),
+      key = `${format} ${keeps}`
     let pipeline = pipelines.get(key)
     if (!pipeline) {
       pipeline = this.device.createRenderPipeline({
@@ -98,10 +108,22 @@ export class VideoEffects {
    * shows at once and the copies stay where they are. A photo has no time, so
    * it has neither strobe nor copies. */
   draw(
-    cmd: GPUCommandEncoder, output: GPUTexture, s: Settings, time: number | undefined, paused: boolean,
-    { film, ends = {} }: { film?: { plan: PhotoPlan; offset: FilmOffset } | undefined; ends?: Partial<GPURenderPassDescriptor> } = {},
+    cmd: GPUCommandEncoder,
+    output: GPUTexture,
+    s: Settings,
+    time: number | undefined,
+    paused: boolean,
+    {
+      film,
+      ends = {},
+    }: {
+      film?: { plan: PhotoPlan; offset: FilmOffset } | undefined
+      ends?: Partial<GPURenderPassDescriptor>
+    } = {},
   ) {
-    const images = this.images!, { picture } = images, { width, height } = picture
+    const images = this.images!,
+      { picture } = images,
+      { width, height } = picture
     const passed = time === undefined || this.last === undefined ? 0 : time - this.last
     // Another scene or a restart sets the clock back.
     if (passed < 0) this.forget()
@@ -131,7 +153,11 @@ export class VideoEffects {
       delete images.copies
     }
     const fresh = feeds && !images.copies
-    if (fresh) images.copies = [this.texture('Video copies', width, height), this.texture('Video copies', width, height)]
+    if (fresh)
+      images.copies = [
+        this.texture('Video copies', width, height),
+        this.texture('Video copies', width, height),
+      ]
     // Strobe holds the input picture. Feedback remembers the processed output.
     const keeps = feeds && (passed > 0 || fresh)
     // The exponent counts sixtieths of a second. A flash fading into black at 80%
@@ -165,7 +191,8 @@ export class VideoEffects {
         { binding: 3, resource: { buffer: this.uniform } },
       ],
     })
-    const target = (texture: GPUTexture) => ({ view: texture.createView(), loadOp: 'clear', storeOp: 'store' }) as const
+    const target = (texture: GPUTexture) =>
+      ({ view: texture.createView(), loadOp: 'clear', storeOp: 'store' }) as const
     const pass = cmd.beginRenderPass({
       ...ends,
       label: 'Video effects',

@@ -22,7 +22,7 @@ device.createCommandEncoder = () => {
     const bind = pass.setBindGroup, draw = pass.draw
     let depthOnly = false
     pass.setBindGroup = (i, group) => {
-      if (i === 1) depthOnly = group === renderer.assets.bankPasses?.[1]
+      if (i === 1) depthOnly = group === renderer.assets.bank?.passes[1]
       bind(i, group)
     }
     pass.draw = (...args) => {

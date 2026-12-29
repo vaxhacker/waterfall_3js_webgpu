@@ -301,3 +301,34 @@ test('independent keys on two strips and a return arm and retire only their own 
   chain.syncWater(sim,s)
   assert.equal(sim.waterInput,undefined)
 })
+
+test('independent Glue circuits and color survive scene files, link compression and old strip defaults', async () => {
+  const edited = { ...m.defaults }
+  const old = { ...m.defaults }
+  const ids = [...m.channelIds, 'Master']
+  for (const [i, id] of ids.entries()) {
+    const k = m.deviceKeys(id)
+    // Use a different pair on neighboring strips to catch an address that
+    // silently reads the master or the first return instead of its owner.
+    Object.assign(edited, m.localPatch(id, { audioGlueModel: (i + 1) % 7, audioGlueColor: 3 * i }))
+    delete old[k.audioGlueModel]
+    delete old[k.audioGlueColor]
+  }
+  const legacy = m.validateSettings(old)
+  const file = m.sceneJSON(edited, new m.CameraRig(), new m.Simulation(), 0)
+  const url = await m.shareURL(file, 'https://example.org/')
+  const linked = await m.readShare(new URL(url).hash)
+  for (const data of [file, linked]) {
+    const s = m.restoreScene(data, new m.CameraRig(), new m.Simulation()).settings
+    for (const [i, id] of ids.entries()) {
+      const k = m.deviceKeys(id)
+      assert.equal(legacy[k.audioGlueModel], 0)
+      assert.equal(legacy[k.audioGlueColor], 55)
+      assert.equal(s[k.audioGlueModel], (i + 1) % 7, id)
+      assert.equal(s[k.audioGlueColor], 3 * i, id)
+    }
+  }
+  assert.throws(() => m.validateSettings({ ...edited, audioGlueModel: 1.2 }), /Invalid glue circuit/)
+  assert.throws(() => m.validateSettings({ ...edited, audioFxTapeBGlueModel: 7 }))
+  assert.throws(() => m.validateSettings({ ...edited, audioFxFallsGlueColor: -1 }))
+})

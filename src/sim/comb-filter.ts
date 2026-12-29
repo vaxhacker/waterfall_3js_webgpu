@@ -41,6 +41,12 @@ export function combKernel(rate: number, initial: Frame, chords: typeof combChor
         periods[j] = periods[j]! + ease * (goals[j]! - periods[j]!)
         let at = cursor - periods[j]!
         if (at < 0) at += length
+        // At 8 kHz a high chord slews toward the two-sample minimum.
+        // At cursor 2 the read can land a few ulps below zero. Adding
+        // the whole ring rounds that tiny negative to exactly length.
+        // That's sample zero. Reading past the end poisons the pole
+        // and every following repeat, even with resonance turned down.
+        if (at >= length) at = 0
         const k = Math.floor(at)
         // At A4 and 48 kHz the period is 48000/440 = 109 + 1/11 samples. A small
         // impulse splits 10 to 1 over samples 109 and 110. With damping off the

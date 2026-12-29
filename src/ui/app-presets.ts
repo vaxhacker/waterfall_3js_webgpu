@@ -101,7 +101,7 @@ export class AppPresetLibrary {
   readonly keys: Set<string>
   private readonly readable: Set<string>
   readonly kind: 'settings' | 'loupe'
-  readonly factory: readonly AppPreset[]
+  private programs?: readonly AppPreset[]
   readonly storageKey: string
   readonly nameLimit: number
 
@@ -114,7 +114,12 @@ export class AppPresetLibrary {
     // PX-24 used to share the old layout-only format. Leave those records alone.
     this.storageKey = app === 'shroomz' ? shroomStorageKey : app === 'px24' ? 'waterfallsim.app-presets.v2.px24' : prefix + app
     this.nameLimit = app === 'shroomz' ? shroomLimit : 60
-    this.factory = banksFor(app).flatMap(bank => asList(bank.recipes).map(entry => program(app, bank, entry)))
+  }
+
+  get factory(): readonly AppPreset[] {
+    this.programs ??= banksFor(this.app).flatMap(bank =>
+      asList(bank.recipes).map(entry => program(this.app, bank, entry)))
+    return this.programs
   }
 
   capture(settings: Settings): Snapshot {
@@ -252,6 +257,19 @@ export function libraryFor(bank: object) {
   return owner && libraries.get(owner)
 }
 
-export function listAppPresets() {
-  return new Map([...libraries].map(([id, library]) => [id, library.list()]))
+/** One opening of Apps. Only pins and expanded folders need preset lists.
+ * Reopening reads saved programs again, including changes from another tab. */
+export class MenuPresets {
+  private readonly lists = new Map<AppId, readonly AppPreset[]>()
+
+  get(id: AppId) {
+    const library = libraries.get(id)
+    if (!library) return undefined
+    let items = this.lists.get(id)
+    if (!items) {
+      items = library.list()
+      this.lists.set(id, items)
+    }
+    return items
+  }
 }

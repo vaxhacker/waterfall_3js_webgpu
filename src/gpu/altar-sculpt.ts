@@ -41,7 +41,11 @@ export function sculpt(face: AltarFace) {
     if (!start) return
     let last: Point[] = [[x, start[0], z]]
     for (const [i, [y, w, d, tone]] of courses.entries()) {
-      const corner = (u: number, v: number): Point => [x + u, y + (i >= courses.length - 2 ? u * slope : 0), z + v]
+      const corner = (u: number, v: number): Point => [
+        x + u,
+        y + (i >= courses.length - 2 ? u * slope : 0),
+        z + v,
+      ]
       const row = [
         corner(-w + cut, d),
         corner(w - cut, d),

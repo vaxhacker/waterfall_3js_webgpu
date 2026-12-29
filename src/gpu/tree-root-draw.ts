@@ -3,28 +3,60 @@ import { slideShape } from '../sim/rock-slide'
 import type { Settings } from '../sim/settings'
 import type { Terrain } from '../sim/terrain'
 import { hasMangroves, hasTreeRoots, rootedPalms, treeRoots } from '../sim/tree-roots'
+import type { Variant } from './coverage'
+import type { CoatPlant } from './moss-coat'
+import type { ScenePipelines } from './pipelines'
 import type { SceneProp } from './props'
+import { allocateTogether } from './resources'
+import { type BindingContext, bindGroup } from './scene-bindings'
 import { growTrees, type TreeMesh } from './tree-roots'
 
 /** One draw for every mangrove and palm root in a scene. It is compiled and
  * built only when a scene uses it, from that scene's own ground. */
-export const treeRootProp: SceneProp = {
+const surface: SceneProp = {
   id: 'tree-roots',
   module: 'landscape',
   vertex: 'treeVS',
   fragment: 'treeFS',
-  instances: (s) => +hasTreeRoots(s),
-  geometry: { generate: () => { throw Error('Tree roots need a landscape.') } },
+  instances: s => +hasTreeRoots(s),
+  geometry: {
+    generate: () => {
+      throw Error('Tree roots need a landscape.')
+    },
+  },
+}
+
+const passes = { surface, shadow: 'treeShadow' } as const
+
+/** Hints and drawing use the same passes. Asking about a scene builds no mesh. */
+export function treeRootPasses(s: Settings) {
+  return hasTreeRoots(s) ? passes : undefined
+}
+
+interface RootMesh {
+  vertices: GPUBuffer
+  indices: GPUBuffer
+  count: number
+}
+
+function drawMesh(pass: GPURenderPassEncoder, pipeline: GPURenderPipeline, mesh: RootMesh) {
+  pass.setPipeline(pipeline)
+  pass.setVertexBuffer(0, mesh.vertices)
+  pass.setIndexBuffer(mesh.indices, 'uint32')
+  pass.drawIndexed(mesh.count)
 }
 
 export class TreeRootDraw {
-  private key = ''
+  private sun: GPUBindGroup | undefined
+  private key: string | undefined = ''
   private place = ''
   private growth: Generator<void, TreeMesh | undefined, void> | undefined
-  private buffers: { vertices: GPUBuffer; indices: GPUBuffer; count: number } | undefined
+  private buffers: RootMesh | undefined
   /** Changes with the mesh, so the sun redraws its shadow. */
   revision = 0
-  constructor(private readonly upload: (data: Float32Array | Uint32Array) => GPUBuffer) {}
+  constructor(
+    private readonly upload: (data: Float32Array | Uint32Array, usage: GPUBufferUsageFlags) => GPUBuffer,
+  ) {}
 
   /** A new scene grows its trees before its first frame. While a setting
    * moves, the old trees stay up and the new ones grow one per frame. A
@@ -33,8 +65,18 @@ export class TreeRootDraw {
     const on = hasTreeRoots(s)
     const place = on ? area + '/' + level : ''
     const key = on
-      ? [place, slideShape(s), hasMangroves(s), rootedPalms(s), s.palmGirth, s.palmTaper, s.palmLean, s.palmCurve, s.palmHeight,
-          ...Object.keys(treeRoots.defaults).map((k) => s[k as keyof typeof treeRoots.defaults])].join('/')
+      ? [
+          place,
+          slideShape(s),
+          hasMangroves(s),
+          rootedPalms(s),
+          s.palmGirth,
+          s.palmTaper,
+          s.palmLean,
+          s.palmCurve,
+          s.palmHeight,
+          ...Object.keys(treeRoots.defaults).map(k => s[k as keyof typeof treeRoots.defaults]),
+        ].join('/')
       : ''
     const live = !finish && !!this.buffers && place === this.place
     // Finish the trees under way before starting on a newer setting, so a
@@ -54,7 +96,15 @@ export class TreeRootDraw {
     while (!live && !step.done) step = this.growth.next()
     if (!step.done) return
     this.growth = undefined
-    this.replace(step.value)
+    try {
+      this.replace(step.value)
+    } catch (error) {
+      // The generator is exhausted but the old mesh is still on screen.
+      // Rebuild for the next requested key, even if roots are switched off.
+      this.key = undefined
+      this.stale = true
+      throw error
+    }
     // The setting may have moved on meanwhile. Another frame picks it up.
     this.stale = key !== this.key
   }
@@ -64,13 +114,17 @@ export class TreeRootDraw {
     return !!this.growth || this.stale
   }
   private replace(mesh: TreeMesh | undefined) {
+    const next =
+      mesh &&
+      allocateTogether(group => ({
+        vertices: group.add(this.upload(mesh.vertices, GPUBufferUsage.STORAGE | GPUBufferUsage.VERTEX)),
+        indices: group.add(this.upload(mesh.indices, GPUBufferUsage.STORAGE | GPUBufferUsage.INDEX)),
+        count: mesh.indices.length,
+      }))
     this.release()
+    this.buffers = next
     this.revision++
     this.stale = false
-    if (!mesh) return
-    this.buffers = {
-      vertices: this.upload(mesh.vertices), indices: this.upload(mesh.indices), count: mesh.indices.length,
-    }
   }
   /** The mesh, for what grows on it. */
   get mesh() {
@@ -79,12 +133,19 @@ export class TreeRootDraw {
   get active() {
     return !!this.buffers
   }
-  draw(pass: GPURenderPassEncoder, pipeline: () => GPURenderPipeline) {
+  /** The camera and mirror can request coverage. A probe uses the plain surface. */
+  draw(pass: GPURenderPassEncoder, p: ScenePipelines, variant: Variant) {
+    if (this.buffers) drawMesh(pass, variant(p.prop(surface)), this.buffers)
+  }
+  drawCoat(pass: GPURenderPassEncoder, p: ScenePipelines, plant: CoatPlant, variant: Variant) {
+    if (this.buffers) drawMesh(pass, variant(p.coat(plant, 'Root')), this.buffers)
+  }
+  drawShadow(pass: GPURenderPassEncoder, context: Pick<BindingContext, 'device' | 'p' | 'uniforms'>) {
     if (!this.buffers) return
-    pass.setPipeline(pipeline())
-    pass.setVertexBuffer(0, this.buffers.vertices)
-    pass.setIndexBuffer(this.buffers.indices, 'uint32')
-    pass.drawIndexed(this.buffers.count)
+    const pipeline = context.p[passes.shadow]
+    this.sun ??= bindGroup(context.device, pipeline.getBindGroupLayout(0), [{ buffer: context.uniforms[0] }])
+    pass.setBindGroup(0, this.sun)
+    drawMesh(pass, pipeline, this.buffers)
   }
   private release() {
     this.buffers?.vertices.destroy()
@@ -93,6 +154,7 @@ export class TreeRootDraw {
   }
   destroy() {
     this.release()
+    this.sun = undefined
     this.growth = undefined
     this.stale = false
     this.key = ''

@@ -14,6 +14,12 @@ Use Node.js 20 or newer. Run `npm ci --ignore-scripts` from the root, then `npm 
 
 Match the surrounding code. Use two spaces, single quotes and strict TypeScript. Keep the simulation independent of the UI and renderer. Preserve setting names and saved scene keys. When changing a preset, check old edited links as well as the current factory scene.
 
+## Preset neutrality
+
+Presets are data. Resolve authored options and catalog metadata at the catalog boundary. Keep titles and indices for selection, display, diagnostics and compatibility with saved work. Never branch on a preset name, index or equivalent fingerprint to change rendering, simulation, sound, controller response, terrain caching or shader preparation. Express a new behavior through reusable settings. Keep card-only details such as preview timing in catalog metadata, separate from the live scene.
+
+Equal resolved settings, state, inputs and device conditions must behave alike for a preset, a renamed copy and a custom scene. Test this with `tests/preset-neutrality.test.mjs` and the preview test in `tests/scene-effects.test.mjs`. A named scene can reproduce a bug in a test.
+
 ## Verification
 
 On a shared workstation, coordinate with the release lead. Run CPU, browser and GPU checks directly from the project root. Give concurrent builds separate checkouts. Run focused tests for each change and share the full results for the combined release. Check the revision and inputs before reusing a result. Keep CPU-heavy tests, browser runs and gallery renders in sequence. See [Verification](docs/GUIDE.md#verification) for worker limits.

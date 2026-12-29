@@ -60,13 +60,13 @@ export class SceneStills {
   }
 
   private waitForFrame(opening: Opening, index: number, signal: AbortSignal) {
-    return new Promise<Blob | undefined>((resolve) => {
+    return new Promise<Blob | undefined>(resolve => {
       const abort = () => {
         delete opening.receive
         resolve(undefined)
       }
       signal.addEventListener('abort', abort, { once: true })
-      opening.receive = (texture) => {
+      opening.receive = texture => {
         signal.removeEventListener('abort', abort)
         // Submit the copy synchronously, before the canvas gets presented.
         resolve(texture && opening.index === index ? this.read(texture, signal) : undefined)
@@ -166,9 +166,7 @@ export class SceneStills {
         scaled.close()
         if (this.stopped || signal.aborted) return
       }
-      return new Promise((resolve) =>
-        canvas.toBlob((blob) => resolve(blob ?? undefined), 'image/webp', 0.91),
-      )
+      return new Promise(resolve => canvas.toBlob(blob => resolve(blob ?? undefined), 'image/webp', 0.91))
     } finally {
       transfer.unmap()
     }

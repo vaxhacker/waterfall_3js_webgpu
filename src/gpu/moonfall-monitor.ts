@@ -21,7 +21,7 @@ export interface MoonfallShot {
   light(): MoonfallLight
   /** The part of a still, and the size of the canvas in device pixels.
    * Nothing is drawn without a size. */
-  cut(): SceneCrop & { across: number, down: number }
+  cut(): SceneCrop & { across: number; down: number }
   drawn(): void
   failed(): void
   /** Provided while attached. A resting scene draws once more. */
@@ -54,7 +54,10 @@ export class MoonfallMonitor {
   /** A resting scene owes this window its final picture. */
   deferred = false
 
-  constructor(canvas: HTMLCanvasElement, private readonly shot: MoonfallShot) {
+  constructor(
+    canvas: HTMLCanvasElement,
+    private readonly shot: MoonfallShot,
+  ) {
     this.display = new InstrumentDisplay(canvas, 'Moonlit falls', code)
   }
 
@@ -72,11 +75,19 @@ export class MoonfallMonitor {
     const { x, y, width, height, across, down } = this.shot.cut()
     if (!(across > 0 && down > 0)) return
     // A window that was away goes on where it stopped.
-    if (!paused) this.time = (this.time + Math.min(.1, Math.max(0, (now - this.last) / 1000))) % moonfallLoop
+    if (!paused) this.time = (this.time + Math.min(0.1, Math.max(0, (now - this.last) / 1000))) % moonfallLoop
     try {
-      const { color, mist, bow, glint } = this.shot.light(), scale = Math.min(1, longest / Math.max(across, down))
+      const { color, mist, bow, glint } = this.shot.light(),
+        scale = Math.min(1, longest / Math.max(across, down))
       this.params.set([x, y, width, height, ...color, this.time, mist, bow, glint, 0])
-      this.display.draw(device, this.stills, Math.max(1, Math.round(across * scale)), Math.max(1, Math.round(down * scale)), true, { params: this.params })
+      this.display.draw(
+        device,
+        this.stills,
+        Math.max(1, Math.round(across * scale)),
+        Math.max(1, Math.round(down * scale)),
+        true,
+        { params: this.params },
+      )
       this.last = now
       this.shot.drawn()
     } catch (error) {
@@ -90,12 +101,16 @@ export class MoonfallMonitor {
     try {
       const answer = await fetch(this.shot.source, { signal: AbortSignal.timeout(15_000) })
       if (!answer.ok) throw Error(`The stills answered ${answer.status}`)
-      const image = await createImageBitmap(await answer.blob(), { premultiplyAlpha: 'none' }), size = [image.width, image.height]
+      const image = await createImageBitmap(await answer.blob(), { premultiplyAlpha: 'none' }),
+        size = [image.width, image.height]
       // The window may have closed, or the graphics card gone, in the meantime.
       if (this.device === device) {
         this.stills = device.createTexture({
-          label: 'Moonlit falls', size, format: 'rgba8unorm',
-          usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST | GPUTextureUsage.RENDER_ATTACHMENT,
+          label: 'Moonlit falls',
+          size,
+          format: 'rgba8unorm',
+          usage:
+            GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST | GPUTextureUsage.RENDER_ATTACHMENT,
         })
         device.queue.copyExternalImageToTexture({ source: image }, { texture: this.stills }, size)
         this.shot.refresh?.()

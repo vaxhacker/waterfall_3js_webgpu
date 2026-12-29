@@ -56,6 +56,21 @@ test('a notch lies behind the stone beside it, and the sides fall back', () => {
   assert.ok(Math.abs(m.rockOut(p, p.x + 5, y) - (p.z - p.back)) < 1e-9)
 })
 
+test('a column of the stone and water table matches individual samples exactly', () => {
+  for (const p of Object.values(fronts)) {
+    const rows = m.rockRows(p, .08)
+    for (const x of [p.x - p.half - .1, p.x, p.x + (p.boss?.across ?? .7), p.x + p.half]) {
+      const column = rows.column(x)
+      for (let r = 0; r < rows.count; r++) {
+        const y = rows.height(r, x)
+        assert.equal(column.height(r), y)
+        assert.equal(column.out(y), m.rockOut(p, x, y))
+        assert.equal(column.out(Math.fround(y)), m.rockOut(p, x, Math.fround(y)))
+      }
+    }
+  }
+})
+
 test('ledges and the rows of a mesh lie on the surface', () => {
   for (const p of Object.values(fronts)) {
     const rows = m.rockRows(p, .08), levels = m.rockLedges(p, p.x + .5)

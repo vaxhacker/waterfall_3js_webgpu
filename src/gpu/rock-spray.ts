@@ -33,9 +33,14 @@ export class RockSpray {
     // The drape changes only with the terrain. Flow changes the contact
     // table before it and the placed rock after it, and an LFO on strength changes just the header's first float.
     const { data, drape, placed, revision } = contact
-    const count = this.uploadedFace !== terrain.face ? data.length
-      : this.uploaded !== revision ? data.length - drape.length - placed.length
-      : this.strength !== s.rockSpray ? 1 : 0
+    const count =
+      this.uploadedFace !== terrain.face
+        ? data.length
+        : this.uploaded !== revision
+          ? data.length - drape.length - placed.length
+          : this.strength !== s.rockSpray
+            ? 1
+            : 0
     if (count) {
       this.device.queue.writeBuffer(this.buffer, 0, data, 0, count)
       if (terrain.rocks && count > 1 && count < data.length) {

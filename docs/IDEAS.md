@@ -160,7 +160,7 @@ See the [feature overview](release/STUDIO-CHECKLIST.md#feature-overview) for the
 
 ## I • Instruments with their own faces
 
-[Instrument design history](../reports/VST%20instrument%20design%20through%20time.md) · [D16 research](../reports/D16%20plugins%20for%20WaterfallSim.md) · [Grains](audio/GRAINS.md) · [Reverb](audio/REVERB-STUDY.md)
+[Instrument design history](../reports/VST%20instrument%20design%20through%20time.md) · [Studio signal paths](../reports/Studio%20signal%20paths.md) · [Grains](audio/GRAINS.md) · [Reverb](audio/REVERB-STUDY.md)
 
 - I01 | Local | Steel pan. Strike 25 hammered notes or set a generative pattern. See velocity, ringing metal and the last pitch. [Local instrument](audio/steel-pan.md).
 - I02 | Local | Didgeridoo. Use a mouth pad for vowel and breath, then shape a drone with rhythmic accents. [Local instrument](audio/DIDGERIDOO.md).

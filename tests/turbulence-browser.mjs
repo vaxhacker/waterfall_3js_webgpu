@@ -47,6 +47,34 @@ export async function checkFlight(page) {
     assert.equal(await read('Bank'), 1)
     assert.equal(await read('Valve'), 1)
     assert.equal(await read('Echo'), 50)
+    const leftTime = face.getByRole('slider', { name: 'Left time', exact: true })
+    const rightTime = face.getByRole('slider', { name: 'Right time', exact: true })
+    for (const dial of [leftTime, rightTime]) {
+      const { name, caption } = await dial.evaluate(input => ({
+        name: input.ariaLabel, caption: input.labels[0].textContent.trim(),
+      }))
+      assert.equal(name, caption)
+    }
+    assert.equal(await leftTime.inputValue(), '3')
+    assert.equal(await rightTime.inputValue(), '4')
+    await face.getByRole('button', { name: 'Left time · 1/8 triplet' }).click()
+    assert.equal(await read('Left'), 1)
+    await face.evaluate(el => { el.settings = el.base = { ...el.settings, audioTempo: 120 } })
+    assert.equal(await leftTime.getAttribute('aria-valuetext'), '1/8 triplet · 167 ms')
+    assert.equal(await rightTime.getAttribute('aria-valuetext'), '1/4 · 500 ms')
+    await rightTime.press('End')
+    assert.equal(await read('Right'), 6)
+    assert.equal(await read('Left'), 1)
+    await face.evaluate(el => { el.settings = { ...el.base, audioTempo: 60, audioFxFallsFlightRight: 0 } })
+    assert.equal(await rightTime.inputValue(), '6')
+    assert.equal(await rightTime.getAttribute('aria-valuetext'), '1/2 · Live 1/16 · 250 ms')
+    await face.evaluate(el => { el.settings = el.base })
+    await leftTime.press('ArrowRight')
+    assert.equal(await read('Left'), 2)
+    await leftTime.dblclick()
+    assert.equal(await read('Left'), 3)
+    assert.equal(await face.evaluate(el => el.settings.audioFxMasterFlightRight), 4)
+    await rightTime.dblclick()
     await pad.press('ArrowUp')
     assert.equal(await read('Echo'), 55)
     const hz = await read('Cutoff')
@@ -79,7 +107,7 @@ export async function checkFlight(page) {
     for (const width of [944, 850, 700, 620, 476, 410, 375, 320, 280, 244]) {
       const errors = await face.evaluate((el, size) => {
         el.parentNode.style.width = size + 'px'
-        const elements = [el, ...el.shadowRoot.querySelectorAll('.panel, .cockpit, .engine, .knobs, .valve-bank, .guide, .timing, flight-levels')]
+        const elements = [el, ...el.shadowRoot.querySelectorAll('.panel, .cockpit, .engine, .knobs, .valve-bank, .guide, .timing, beat-dial, flight-levels')]
         elements.push(...el.shadowRoot.querySelector('flight-levels').shadowRoot.querySelectorAll('.steps, .legend'))
         return elements.filter(e => e.scrollWidth > e.clientWidth + 1).map(e => [size, e.className || e.localName, e.scrollWidth, e.clientWidth])
       }, width)

@@ -2,6 +2,7 @@ import { triode } from '../audio/triode'
 import { oxide } from '../audio/oxide'
 import { headDials, headKeys } from './tape-design'
 import { tapeKernel, type TapeFrame } from './tape-kernel'
+import { workletInput } from './worklet-input'
 import { meterFeed } from './worklet-meter'
 
 // AudioWorkletGlobalScope is separate from the DOM and has no imports.
@@ -23,7 +24,7 @@ type Descriptor = {
 // With continuous input, the first live watch after idle reports on the next
 // block. At 48 kHz a single 400 ms watch spans 150 blocks of 128 frames. Blocks 1,
 // 17, …, 145 post readings. The tape keeps moving after those ten reports stop.
-function register(valve: typeof triode, coating: typeof oxide, make: typeof tapeKernel, feed: typeof meterFeed, name: string, descriptors: Descriptor[]) {
+function register(valve: typeof triode, coating: typeof oxide, make: typeof tapeKernel, feed: typeof meterFeed, channel: typeof workletInput, name: string, descriptors: Descriptor[]) {
   class Tape extends AudioWorkletProcessor {
     static get parameterDescriptors() {
       return descriptors
@@ -32,6 +33,9 @@ function register(valve: typeof triode, coating: typeof oxide, make: typeof tape
     private readonly frame = {} as TapeFrame
     private readonly dsp: ReturnType<typeof make>
     private readonly meter: ReturnType<typeof feed>
+    private readonly left = channel()
+    private readonly right = channel()
+    private silence = new Float32Array(128)
 
     constructor({ processorOptions }: Options) {
       super()
@@ -41,13 +45,19 @@ function register(valve: typeof triode, coating: typeof oxide, make: typeof tape
 
     process(input: Float32Array[][], output: Float32Array[][], params: Record<string, Float32Array>) {
       if (this.meter.closed) return false
-      const l = input[0]?.[0]
-      if (!l) return true
+      // No upstream connection means time is still passing. Advance
+      // the filters, meter and delay through silence. Otherwise the
+      // last transient waits in memory until the next connection.
+      const frames = output[0]![0]!.length
+      if (frames !== this.silence.length) this.silence = new Float32Array(frames)
+      const a = input[0]?.[0], b = input[0]?.[1]
+      const l = a ? this.left(a) : this.silence
+      const r = b ? this.right(b) : l
       for (let i = 0; i < descriptors.length; i++) {
         const key = descriptors[i]!.name
         this.frame[key] = params[key]![0]!
       }
-      this.dsp.process(this.frame, l, input[0]?.[1] ?? l, output[0]![0]!, output[0]![1]!)
+      this.dsp.process(this.frame, l, r, output[0]![0]!, output[0]![1]!)
       this.meter.update(l.length, this.dsp.meter)
       return true
     }
@@ -65,5 +75,5 @@ export function tapeSource() {
     automationRate: 'k-rate',
   }))
   descriptors.push({ name: 'Mix', minValue: 0, maxValue: 100, defaultValue: 0, automationRate: 'k-rate' })
-  return `(${register.toString()})(${triode.toString()}, ${oxide.toString()}, ${tapeKernel.toString()}, ${meterFeed.toString()}, '${tapeProcessor}', ${JSON.stringify(descriptors)})`
+  return `(${register.toString()})(${triode.toString()}, ${oxide.toString()}, ${tapeKernel.toString()}, ${meterFeed.toString()}, ${workletInput.toString()}, '${tapeProcessor}', ${JSON.stringify(descriptors)})`
 }
