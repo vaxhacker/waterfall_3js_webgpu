@@ -1,11 +1,14 @@
 import { css, html, LitElement } from 'lit'
+import { offerPage } from '@waterfallsim/studio/automation/app'
 import { Desktop, type DesktopReady } from '@waterfallsim/studio/ui/desktop'
 import { foundation } from '@waterfallsim/studio/ui/foundation'
 import { icon } from '@waterfallsim/studio/ui/icons'
 import '@waterfallsim/studio/ui/instrument-menu'
 import { mapApps, mapTypes, MapSession, type Tool } from '@mapsimulator/sdk/apps'
+import { mapAutomation } from '@mapsimulator/sdk/automation'
 import { MapProject, type MapKind } from '@mapsimulator/sdk/model'
 import { paintMap } from '@mapsimulator/sdk/paint'
+import { mapScriptApp, mapScriptStyles } from '@mapsimulator/sdk/script'
 import type { MapSurface } from '@mapsimulator/sdk/surface'
 
 export const compass = {
@@ -25,6 +28,7 @@ const available = new Set<never>()
 export class MapDesktop extends LitElement {
   static override styles = [
     ...foundation,
+    mapScriptStyles,
     css`
 :host {
   --tint: 197 36%; --opacity:.95; --blur:18px; --radius:15px; --rim:.29; --sheen:.25;
@@ -129,29 +133,43 @@ select{font-size:15px}
     this.renderRoot.querySelector<HTMLElement>('instrument-menu')?.focus(),
   )
   readonly session: MapSession
+  readonly automation: ReturnType<typeof mapAutomation>
   get project() {
     return this.session.project
   }
   private showDesk = false
   private frame = 0
+  private publish = false
+  private revoke: (() => void) | undefined
   constructor(project = new MapProject()) {
     super()
     this.session = new MapSession(project)
     this.desktop.artwork = compass
     this.desktop.install(...mapApps(this.session))
+    this.automation = mapAutomation(this.session, this)
+    this.desktop.install(mapScriptApp(this.automation, this.invalidate))
+  }
+  /** Only the page owner opts in. Other mounted desks keep their own local commands. */
+  enableWebMCP() {
+    this.publish = true
+    if (this.isConnected) this.revoke ??= offerPage(this.automation)
   }
   override connectedCallback() {
     super.connectedCallback()
+    if (this.publish) this.enableWebMCP()
     this.session.addEventListener('change', this.invalidate)
     this.requestUpdate()
   }
   override disconnectedCallback() {
+    this.revoke?.()
+    this.revoke = undefined
     this.session.removeEventListener('change', this.invalidate)
     cancelAnimationFrame(this.frame)
     this.frame = 0
     super.disconnectedCallback()
   }
   dispose() {
+    this.publish = false
     this.remove()
     this.session.dispose()
   }

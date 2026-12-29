@@ -32,7 +32,7 @@ export const mapKinds = Object.keys(mapTypes) as MapKind[]
 type Brush = Pick<Cell, 'terrain' | 'region' | 'elevation'>
 type UnitDraft = Omit<Unit, 'id' | 'cell' | 'route'>
 type CityDraft = Omit<City, 'id' | 'cell'>
-const starNames: Record<string, string> = {
+export const starNames: Record<string, string> = {
   ocean: 'Blue',
   grass: 'Aqua',
   forest: 'Mint',
@@ -44,14 +44,19 @@ const starNames: Record<string, string> = {
 }
 const dungeonMaterials = ['floor', 'wall', ...terrains.filter(t => t !== 'floor' && t !== 'wall')]
 const names: Record<string, string> = { scout: 'Scout', guard: 'Guard', ship: 'Ship', knight: 'Knight' }
-const freshUnit = (): UnitDraft => ({
+export const freshUnit = (): UnitDraft => ({
   name: 'Ranger',
   symbol: 'scout',
   color: '#ff995c',
   strength: 5,
   speed: 3,
 })
-const freshCity = (): CityDraft => ({ name: 'Highwater', color: '#89f2e6', population: 3200, radius: 2 })
+export const freshCity = (): CityDraft => ({
+  name: 'Highwater',
+  color: '#89f2e6',
+  population: 3200,
+  radius: 2,
+})
 export type Tool = 'terrain' | 'units' | 'cities' | 'move' | 'routes'
 type Animation = { id: string; start: number; duration: number }
 type Plan = { atlas: Atlas; id: string; to: number; route: readonly number[]; reason: string }
@@ -673,9 +678,7 @@ function routes(s: MapSession) {
   const selected = s.cursors.routes
   const anchor = s.anchor
   const same = anchor === selected
-  const exists = s.atlas.links.some(
-    ([a, b]) => (a === anchor && b === selected) || (b === anchor && a === selected),
-  )
+  const exists = anchor !== undefined && s.project.hasLink(anchor, selected)
   return html`<div class="split">
     ${sheet(s, 'routes', 'Select two endpoints to add or remove a connection.')}
     <div class="stack"><strong>${s.atlas.links.length} ${s.atlas.kind === 'stars' ? 'jump lanes' : 'roads'}</strong>

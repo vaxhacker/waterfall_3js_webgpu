@@ -442,7 +442,31 @@ function replace<T extends Unit | City>(pieces: T[], next: T, old?: T): T[] {
 /** A headless map document. Subscribe to change for one notification per completed edit.
  * Read state as an immutable snapshot. Each project has its own undo and redo path. */
 export class MapProject extends EventTarget {
-  private readonly history = new DocumentHistory(snapshot(generate('hex', 173, 20, 14)))
+  private readonly history: DocumentHistory<Atlas>
+
+  /** A copy starts with the same immutable document and a fresh history. */
+  constructor(source?: MapProject) {
+    super()
+    this.history = new DocumentHistory(source ? source.history.value : snapshot(generate('hex', 173, 20, 14)))
+  }
+
+  /** Stage several edits as one. Keeping shared objects intact also keeps
+   * unrelated drafts in editors that observe piece identity. */
+  beginEdit() {
+    const initial = this.state
+    const project = new MapProject(this)
+    const changed = () => project.state !== initial && project.save() !== JSON.stringify(initial)
+    return {
+      project,
+      changed,
+      commit: () => {
+        if (initial !== this.state) throw Error('The map changed during this edit. Try again.')
+        if (!changed()) return
+        this.history.edit(project.state)
+        this.changed()
+      },
+    }
+  }
 
   get state(): Atlas {
     return this.history.value
@@ -545,6 +569,18 @@ export class MapProject extends EventTarget {
     const unit = findPiece(a.units, id)
     const next = { ...unit, cell: to, route }
     this.edit({ ...a, units: replace(a.units, next, unit) })
+  }
+
+  /** Includes open shortcuts and natural neighbours. Stacking only limits destinations. */
+  neighbours(index: number): number[] {
+    address(this.state, index)
+    return [...new Set(network(this.state)[index]!)]
+  }
+
+  hasLink(from: number, to: number): boolean {
+    address(this.state, from)
+    address(this.state, to)
+    return this.state.links.some(([x, y]) => (x === from && y === to) || (x === to && y === from))
   }
 
   /** Drawing the same connection in either direction a second time removes it. */

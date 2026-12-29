@@ -15,18 +15,19 @@ Run `npm run test:sdk:studio -- --browser --keep` from the repository root. The 
 
 ## Apps and visual language
 
-The eight apps use Studio's native launcher, searchable directory, movable and resizable windows, focus, fold and close controls. A compass orb identifies this desktop. There are no gestures on the wallpaper.
+The nine apps use Studio's native launcher, searchable directory, movable and resizable windows, focus, fold and close controls. A compass orb identifies this desktop. There are no gestures on the wallpaper.
 
-| App ID  | Window        | Treatment and primary gesture                                                    |
-| ------- | ------------- | -------------------------------------------------------------------------------- |
-| atlas   | Atlas         | Brass frame, illustrated map plates and seed controls                            |
-| terrain | Landform      | Green survey panel with pigment swatches, rotary brush radius and a height gauge |
-| cities  | City Designer | Blue municipal plan with a coloured city flag and influence radius               |
-| units   | Unit Designer | Burgundy token tray with emblems, strength, speed and occupancy switch           |
-| move    | Movement      | Lime route display, unit manifest, destination and replay                        |
-| routes  | Connections   | Violet line editor for pairs of endpoints                                        |
-| view    | Projection    | Two brass switches for grid and label layers                                     |
-| archive | Map Files     | Document controls, counts and image export                                       |
+| App ID  | Window          | Treatment and primary gesture                                                    |
+| ------- | --------------- | -------------------------------------------------------------------------------- |
+| atlas   | Atlas           | Brass frame, illustrated map plates and seed controls                            |
+| terrain | Landform        | Green survey panel with pigment swatches, rotary brush radius and a height gauge |
+| cities  | City Designer   | Blue municipal plan with a coloured city flag and influence radius               |
+| units   | Unit Designer   | Burgundy token tray with emblems, strength, speed and occupancy switch           |
+| move    | Movement        | Lime route display, unit manifest, destination and replay                        |
+| routes  | Connections     | Violet line editor for pairs of endpoints                                        |
+| view    | Projection      | Two brass switches for grid and label layers                                     |
+| archive | Map Files       | Document controls, counts and image export                                       |
+| script  | WaterfallScript | Green command prompt, argument reference and input history                       |
 
 | Kind      | Surface                                                   | Movement                                          |
 | --------- | --------------------------------------------------------- | ------------------------------------------------- |
@@ -38,9 +39,61 @@ The eight apps use Studio's native launcher, searchable directory, movable and r
 | stars     | Scattered systems, nebulas and jump lanes                 | Only connected systems                            |
 | dungeon   | Cutaway chambers and stone passages                       | Open corridors and explicitly drawn shortcuts     |
 
+## Try WaterfallScript
+
+Choose **WaterfallScript** in Apps. Run `get_status()` to inspect the current map. Choose a command in **Command reference** and expand **Arguments** to see the accepted fields. **Insert example** fills the prompt or adds another line. Read the example before pressing **Run**. Enter submits, Shift + Enter adds a line and ↑ or ↓ recalls single lines. **Older** and **Newer** also recall multiline input. The desk keeps 50 recent entries and the current draft when you close the window.
+
+On a fresh map, paste these lines together to paint a forest on three empty spaces and inspect the first one.
+
+```ts
+const spaces = find_cells({ occupied: false, limit: 3 }).results;
+paint_cells({
+	cells: spaces.map((s) => s.cell),
+	terrain: "forest",
+	elevation: 0.64,
+});
+get_cell({ cell: spaces[0].cell });
+```
+
+Run `undo()` separately to restore all three spaces. Run `redo()` to bring them back. Within a submission, reads see earlier edits. If any operation fails, the map, view, remembered snapshot and variables stay as they were. Correct the failed input in place. Map edits share one undo step. The view, replay and memory slot stay outside map history.
+
+For a new scenario, run `save_snapshot()` first. The following recipe replaces the entire map, places a guard on A6 and moves it to H1 along a new road. Run `restore_snapshot()` to return to the remembered map. The single memory slot lasts until reload. Use `save_snapshot({replace: true})` to overwrite it deliberately.
+
+```ts
+generate({ kind: "board", seed: 35, columns: 8, rows: 6 });
+update_unit({ id: "u1", symbol: "guard", cell: 0, speed: 2 });
+set_link({ from: 0, to: 47, connected: true });
+move_unit({ id: "u1", to: 47 });
+```
+
+Use `preview_move` to inspect a legal route before moving. The last move in a submission animates if its route still exists. Reduced motion shows the endpoint immediately. Cell indices start at zero in the upper left and run across each row, including on ranked boards. Use `get_cell` for printed addresses and open neighbours.
+
+## WebMCP and local commands
+
+The standalone page offers `map_*` tools to supported browsers. The same desktop works offline without WebMCP. In the browser console, inspect the schema and issue a read-only request.
+
+```js
+const api = window.mapSimulator.automation;
+console.table(api.list().map(({ name, title }) => ({ name, title })));
+await api.call("map_find_pieces", { kind: "unit", limit: 5 });
+await api.call("map_preview_move", { id: "u1", to: 0 });
+```
+
+| Task    | WaterfallScript functions, also available as tools with the `map_` prefix                                      |
+| ------- | -------------------------------------------------------------------------------------------------------------- |
+| Inspect | `get_status`, `list_kinds`, `get_cell`, `find_cells`, `find_pieces`, `get_piece`, `list_links`, `preview_move` |
+| Draw    | `generate`, `paint_cells`, `set_link`, `set_view`                                                              |
+| Design  | `create_unit`, `update_unit`, `create_city`, `update_city`, `remove_piece`, `set_stacking`                     |
+| Travel  | `move_unit`, `replay_route`                                                                                    |
+| Recover | `undo`, `redo`, `save_snapshot`, `restore_snapshot`                                                            |
+
+Each function accepts one object, or no argument when all fields are optional. In WaterfallScript, try `help()` to list functions or `help("paint_cells")` for field names and ranges. Searches and link lists return `found`, `results` and, when more remain, `nextOffset`. Use that value as `offset` with the same filters. Pages contain 10 results by default and at most 20. Finish an active brush stroke before submitting edits. A rejected tool call returns `{error}`. A rejected `api.run(source)` throws.
+
+`api.run(source)` shares the local console's variables. **Reset script variables** or `api.reset()` clears those bindings and keeps the map, draft and input history. Each `map_run_script` request has fresh bindings and takes `{source}`. Only external callers can use `map_list_apps` and `map_set_app` to control the launcher. The interpreter has no window controls or file operations.
+
 ## Use the SDK from another app
 
-The installed package has five explicit entry points. The model needs Core history and has no browser or renderer dependency. The Lit controls use the Studio style loader. The host build in `examples/waterfallsim/build.mjs` demonstrates bundling.
+The installed package has seven explicit entry points. The model needs Core history and has no browser or renderer dependency. The Lit controls use the Studio style loader. The host build in `examples/waterfallsim/build.mjs` demonstrates bundling.
 
 ```text
                  @mapsimulator/sdk/studio
@@ -95,6 +148,10 @@ project.load(saved);
 ```
 
 When integrating just the windows, install `mapApps(session)` in a Studio Desktop. Present `session.atlas` with `surface.present(atlas, session.display(tool))` on session changes and animation frames. The reusable `map-surface` is passive by default. Editable surfaces send `map-touch` events for start, drag, finish and cancellation. The desktop implementation shows the complete lifecycle.
+
+`mountMapSimulator` also installs the console and exposes `desk.automation`. Embedded desks stay local. The standalone page calls `desk.enableWebMCP()` once and revokes its registrations on disconnect. For custom hosts, use `mapAutomation(session)` from `@mapsimulator/sdk/automation` and `mapScriptApp(automation, refresh)` with `mapScriptStyles` from `@mapsimulator/sdk/script`. Pass an optional launcher to `mapAutomation` only when the host owns those windows. To manage registration directly, call `await automation.offer(controller.signal)` and abort the controller on teardown.
+
+For a headless batch, call `const edit = project.beginEdit()`, issue commands on `edit.project`, then call `edit.commit()` once. Discard the batch on failure. A stale batch cannot replace newer work.
 
 ## Checks
 

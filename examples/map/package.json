@@ -7,6 +7,8 @@
 		"./paint": "./paint.ts",
 		"./surface": "./surface.ts",
 		"./apps": "./apps.ts",
+		"./automation": "./automation.ts",
+		"./script": "./script.ts",
 		"./studio": "./studio.ts"
 	},
 	"peerDependencies": {
@@ -19,6 +21,8 @@
 		"paint.ts",
 		"surface.ts",
 		"apps.ts",
+		"automation.ts",
+		"script.ts",
 		"studio.ts"
 	],
 	"peerDependenciesMeta": {
