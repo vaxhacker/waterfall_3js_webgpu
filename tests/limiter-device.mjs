@@ -105,6 +105,27 @@ try {
   await page.goto(pathToFileURL(html).href)
   await page.addScriptTag({ content: outputFiles[0].text })
   const panel = page.locator('limiter-device')
+  // The same template serves the Master and the independent Haptics chain.
+  // An accidental duplicate Lit binding can shift all later values to a different property.
+  for (const local of [false, true, false]) {
+    const result = await panel.evaluate(async (device, local) => {
+      device.localDials = local
+      await device.updateComplete
+      const sliders = [...device.shadowRoot.querySelectorAll('flow-slider')]
+      await Promise.all(sliders.map(slider => slider.updateComplete))
+      return sliders.map(slider => ({
+        key: slider.param, direct: slider.direct, value: slider.value,
+        expected: device.settings[slider.param], sameSource: slider.sources === device.settings,
+        rendered: !!slider.shadowRoot.querySelector('input[type=range]'),
+      }))
+    }, local)
+    assert.ok(result.some(row => row.key === 'audioLimiterGain'))
+    for (const row of result) {
+      assert.equal(row.direct, local, row.key)
+      assert.ok(row.sameSource && row.rendered && Number.isFinite(row.value), row.key)
+      assert.equal(row.value, row.expected, row.key)
+    }
+  }
   const role = (type, name) => panel.getByRole(type, { name, exact: true })
   const select = async (name, label) => {
     const combo = role('combobox', name)

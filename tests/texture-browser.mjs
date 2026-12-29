@@ -48,6 +48,19 @@ export async function checkTextureBrowser(page) {
   await launcher(app).choose('textures')
   await video.waitFor()
   await page.waitForFunction(() => document.querySelector('cascade-lab').lab.videoMonitors.size === 1)
+  const dials = await device.locator('flow-slider').evaluateAll(async sliders => {
+    await Promise.all(sliders.map(slider => slider.updateComplete))
+    return sliders.map(slider => ({
+      key: slider.param, value: slider.value, expected: slider.sources?.[slider.param],
+      direct: slider.direct, rendered: !!slider.shadowRoot.querySelector('input[type=range]'),
+    }))
+  })
+  assert.ok(dials.length > 0, 'Missing texture dials')
+  for (const dial of dials) {
+    assert.equal(dial.direct, false, dial.key)
+    assert.ok(dial.rendered && Number.isFinite(dial.value), dial.key)
+    assert.equal(dial.value, dial.expected, dial.key)
+  }
   const neutral = await capture('initial')
   const hue = device.getByRole('slider', {name: 'Material hue'})
   await hue.press('End')

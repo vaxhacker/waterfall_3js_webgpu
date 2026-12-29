@@ -473,7 +473,7 @@ export abstract class SettingsPanel extends LitElement {
       ${action}${this.routing(key, label, !rotary && compact)}
     </div>`
     return html`<flow-slider
-      .direct=${!!this.localDials}
+      .direct=${!!this.localDials || this.directEdits}
       .scene=${this.sliderVisit}
       .param=${key}
       .label=${label}
@@ -484,8 +484,6 @@ export abstract class SettingsPanel extends LitElement {
       .stepLabels=${stepLabels}
       ?data-stepped=${stepLabels && stepLabels.length > 1}
       style=${stepLabels && stepLabels.length > 1 ? `--dial-step:${270 / (stepLabels.length - 1)}deg` : nothing}
-      .idleHint=${idleHint}
-      .direct=${this.directEdits}
       .compact=${!!rotary || compact}
       .mask=${this.settings.routes[key] ?? 0}
       .amounts=${this.settings.routeAmounts?.[key]}
