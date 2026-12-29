@@ -1,3 +1,4 @@
+import { supplyPlans } from '@4xsimulator/sdk/society'
 import { html, nothing } from 'lit'
 import { indexedSelect, selectField } from '@waterfallsim/sdk/controls'
 import type { DesktopApp } from '@waterfallsim/studio/ui/desktop'
@@ -81,6 +82,7 @@ function preview(d: Desk, id: number, p: Planet, count: number) {
   copy.systems[system]!.planets[planet] = changed
   const income = count === p.troops[id] ? original : monthlyIncome(copy, id)
   const host = g.factions[p.owner]
+  const colony = host ? supplyPlans(g)[p.owner]!.colonies.find(c => c.p === p) : undefined
   return html`<div class="card">
     <h3>${p.name} · ${host?.name ?? 'Unclaimed'}</h3>
     <small>Monthly upkeep and local effects</small>
@@ -92,8 +94,8 @@ function preview(d: Desk, id: number, p: Planet, count: number) {
       ${
         host
           ? html`${comparison('Trade / mo', troopTrade(p), troopTrade(changed))}
-        ${comparison('Defence', defence(p), defence(changed))}
-        ${comparison('Growth / mo', growth(p, host), growth(changed, host))}`
+        ${comparison('Defence', defence(p,star), defence(changed,star))}
+        ${comparison('Growth / mo', growth(p, host, colony), growth(changed, host, colony))}`
           : nothing
       }
     </div>

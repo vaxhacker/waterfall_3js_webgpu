@@ -779,7 +779,7 @@ function biosphere(d: Desk): DesktopApp {
             ${metric('Growth / month', 'growth')}${metric('Credits / month', 'credits')}
             ${metric('Ore / month', 'ore')}${metric('Science / month', 'science')}
           </div>
-          <small>Monthly production before upkeep and treaties. Migration stays between 0 and 1,000 residents per colony.</small>`
+          <small>Base forecast before upkeep, treaties, migration and shortages. Each colony holds 0 to 1,000 residents.</small>`
               : html`<small>${current.length ? 'Unclaimed planets have no settlement output.' : 'Choose a wider region or change the filter.'}</small>`
           }
         </div>

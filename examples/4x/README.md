@@ -23,29 +23,63 @@ Open `.cache/sdk/4x.html`. The SDK consumer also includes 4XSimulator in the App
 
 ## Apps
 
-| Tools                                        | What you can change                                                                                                                                  |
-| -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Galaxy, Bridge                               | Generate star charts by seed, edit jump lanes and star positions, select a star by name, reset the camera or hide the cockpit.                       |
-| Star System, Planet Orbit, Worlds, Biosphere | Inspect orbits and terrain, add planets, assign ownership and alter climate, population and production.                                              |
-| Empires, Council                             | Found, design, dissolve or restore an empire. Set government, species, policies, automation, trade pacts and wars.                                   |
-| Leaders, Academy                             | Design and appoint governors, scientists and admirals. Traits, skills, experience, age and succession affect each empire.                            |
-| Tech Ages, Technology, Research              | Assign an era or explore 30 discoveries in drives, weapons and habitats. Each six advances change the age.                                           |
-| Ship Designer, Shipyard, Fleets, Garrisons   | Build or place ships, refit designs, send expeditions and experiment with troop strength and cost.                                                   |
-| Economy, Colonies                            | Review monthly flows, edit reserves, settle planets, change production and develop infrastructure. Negative reserves hinder growth and research.     |
-| Experiments                                  | Forecast one, five or ten years on a copy. Compare population, colonies, military power, discoveries and reserves, then apply or discard the result. |
-| Simulation, History, Event Viewer            | Run or single-step the common clock, inspect changes, switch branches and trace events.                                                              |
-| Galaxy Files, WaterfallScript                | Save a complete simulation, exchange a star chart or run a repeatable experiment.                                                                    |
+| Tools                                                      | What you can change                                                                                                                                  |
+| ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Galaxy, Bridge                                             | Generate star charts by seed, edit jump lanes and star positions, select a star by name, reset the camera or hide the cockpit.                       |
+| Star System, Planet Orbit, Worlds, Biosphere               | Inspect orbits and terrain, add planets, assign ownership and alter climate, population and production.                                              |
+| Empires, Council                                           | Found, design, dissolve or restore an empire. Set government, species, policies, automation, trade pacts and wars.                                   |
+| Leaders, Academy                                           | Design and appoint governors, scientists and admirals. Traits, skills, experience, age and succession affect each empire.                            |
+| Tech Ages, Technology, Research                            | Assign an era or explore 30 discoveries in drives, weapons and habitats. Each six advances change the age.                                           |
+| Ship Designer, Shipyard, Fleets, Garrisons                 | Build or place ships, refit designs, send expeditions and experiment with troop strength and cost.                                                   |
+| Economy, Colonies                                          | Review monthly flows, edit reserves, settle planets, change production and develop infrastructure. Negative reserves hinder growth and research.     |
+| Treasury, Budget, General Ledger, Census                   | Review statements and transactions, compare tax policy, issue bonds and rank economies.                                                              |
+| Economic Systems, Workforce                                | Compare social systems, set rules, inspect classes and change staffing priorities.                                                                   |
+| Natural Resources, Stockpiles, Commodity Exchange, Transit | Survey resources, monitor consumption, trade six goods and set fares.                                                                                |
+| Experiments                                                | Forecast one, five or ten years on a copy. Compare population, colonies, military power, discoveries and reserves, then apply or discard the result. |
+| Simulation, History, Event Viewer                          | Run or single-step the common clock, inspect changes, switch branches and trace events.                                                              |
+| Galaxy Files, WaterfallScript                              | Save a complete simulation, exchange a star chart or run a repeatable experiment.                                                                    |
 
 Drag to look around and pinch or scroll to zoom. Shift-click selects without opening a window. Focus the map to fly with WASD, rise with E, descend with Q, aim with the arrows, zoom with + and −, reset with Home or inspect with Enter. Ctrl or Cmd + Z undoes an edit. Add Shift to redo. Native text fields keep their own editing shortcuts.
+
+## Choose an economic system
+
+Open **Economic Systems** and choose an empire. Each starts with Mixed rules and 20 units of each new commodity. Other empires keep their own policies. **Compare systems** runs one year with the current rules and one with the selected preset, including AI decisions. Neither trial changes history. **Experiments** can chart employment, shortages, stockpiles and migration over ten years.
+
+| System  | Classes                                    | What changes                                                                                              |
+| ------- | ------------------------------------------ | --------------------------------------------------------------------------------------------------------- |
+| Mixed   | Workers, specialists, administrators       | Equal rations, a 70% workforce and paid jobs.                                                             |
+| Market  | Employees, professionals, owners           | Stronger commercial output, wider pay differences, rank priority and faster migration.                    |
+| Planned | Crews, engineers, planners                 | Workers eat first. More training and higher foundry throughput.                                           |
+| Estates | Tenants, guilds, nobles                    | Hereditary castes, nobles supplied first, no routine class transfers or migration.                        |
+| Hive    | Forager drones, weaver drones, brood minds | Pooled output, rapid reassignment, heavier consumption and a growth bonus when supplied.                  |
+| Machine | Utility drones, fabricators, control cores | Assembly replaces biological growth. Power and alloys sustain the population. Crystals support computing. |
+
+Choose a preset to load its defaults. Tune the working share, monthly class transfers per colony, empire migration limit, productivity, consumption and ration priority. Each change can be undone. Hive and Machine have no wages or income tax. Changing systems reclassifies residents, leaving their numbers, inventory and infrastructure intact.
+
+1. In **Natural Resources**, rank settled or unclaimed planets by mineral richness, soil, aquifers, power potential or geodes. Climate and richness set initial grades. Custom grades persist until restored. A zero grade removes the associated jobs.
+2. In **Workforce**, select a colony and choose a job to staff first. The other workers in that class divide the remaining positions according to capacity. Farms, waterworks, generators, mines and crystal pits employ the first class. Foundries, laboratories and logistics employ the second. Coordination and planning employ the third. Class membership carries over between months. Training can change it. Residents outside the workforce still consume goods.
+3. In **Stockpiles**, compare production, consumption, unmet demand and reserves. Each alloy needs two opening ore and one energy after household power use. Fleets need alloys. Basic shortages reduce growth and job output, crystal shortages reduce research, and persistent unemployment slows growth. Where allowed, residents move from a crowded colony to one with jobs and housing. Stores are pooled across each empire. The model tracks population groups on each planet.
+4. In **Commodity Exchange**, import a shortage or sell a surplus. Each good has a separate market, inventory and two years of price history. Use **General Ledger** to inspect the cash side of each trade.
+
+Try this WaterfallScript submission to convert one empire, import power and see the result a year later.
+
+```js
+set_economy({ system: "Machine", training: 6, productivity: 125 });
+trade_goods({ good: "Energy", side: "Buy", lots: 2 });
+advance({ steps: 12 });
+get_supply();
+```
+
+Use `set_economy({migration:0})` to change one rule without resetting the rest. Use `get_jobs({system:0,planet:0})` to inspect an address. On a world you own, pass that address and a priority such as `"Generators"` to `set_job`. Use `set_resource` to edit a grade and `quote_goods` to check an order. The complete simulation save retains grades, stockpiles, rules, class membership, priorities, trades and all history branches.
 
 ## Follow an empire's money
 
 Start with **Budget**. Compare a 30% tax rate with the starting 10%. **Compare 12 months** plays two private copies from the current month. A high tax can raise receipts and slow growth. Construction or conflict can turn a tax gain into a lower ending balance. Neither run changes the timeline. Select a rate in the Income tax row to adopt it.
 
 - **Treasury** shows the next settlement and the last 24 monthly statements. Pick cash, operating net, opening population or monthly science to change the graph. The dashed segment is a forecast. Choose an earlier month to see its receipts and expenses.
-- **Budget** sets tax, public services and lab grants per colony. Each 10 percentage points above 10% costs one growth. Each 2 credits spent on services adds one growth, subject to housing. Each 2 credits spent on research adds one science before debt penalties. A treasury bond brings in 100 credits and costs 2 each month until repaid.
+- **Budget** sets tax, public services and lab grants per colony. In wage economies, each 10 percentage points above 10% costs one growth. Each 2 credits spent on services adds one biological growth, subject to housing. Each 2 credits spent on research adds one science before debt penalties. A treasury bond brings in 100 credits and costs 2 each month until repaid.
 - **Transit** compares four fares using passenger demand and seats. Multiple colonies in one system share a port. The most populous port becomes the hub. Trade districts and gardens attract riders. Higher drives and infrastructure raise capacity. Hostile ships or colonies block routes and lines suspend service if the fare cannot cover the trip.
-- **Ore Exchange** quotes blocks of ten ore. Mines influence supply. Population, infrastructure and fleets influence demand. Each lot moves the price for all empires until the next monthly reset. The bid and ask include dealer costs. Each empire can buy or sell up to 12 lots combined per month.
+- **Commodity Exchange** quotes ore, food, water, energy, crystals and alloys in lots of ten. Orders move that commodity’s price for all empires until the next month. The bid and ask include dealer costs. Each empire can trade up to 12 lots of each commodity per month across purchases and sales.
 - **General Ledger** shows the latest 96 entries per empire, including scenario reserve adjustments, market trades, construction, borrowing and operating settlements. The category and period filters change the totals. Running balances always include every transaction.
 - **Census** ranks empires and the selected empire's colonies by population, growth, credits, ore or science. Colony credits include tax and local trade before empire-wide expenses.
 

@@ -110,7 +110,7 @@ function effects(d: Desk, f: Faction, key: Branch, level: number) {
     cost = settlementCost(next)
   return html`<strong>Settlement · ${before.credits} → ${cost.credits} credits · ${before.ore} → ${cost.ore} ore</strong>
     <p>On ${world.name} with this empire, housing goes from ${housing(world, f)} to ${housing(world, next)}.
-      Monthly growth goes from ${growth(world, f)} to ${growth(world, next)}.</p>`
+      Base monthly growth before job and supply effects goes from ${growth(world, f)} to ${growth(world, next)}.</p>`
 }
 
 function tree(d: Desk): DesktopApp {

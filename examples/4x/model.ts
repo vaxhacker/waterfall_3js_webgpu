@@ -1,3 +1,4 @@
+import type { Cohorts, Deposits, Priority } from '@4xsimulator/sdk/society'
 import { type Finance } from '@4xsimulator/sdk/finance'
 export const climates = ['Ocean', 'Desert', 'Garden', 'Ice', 'Volcanic', 'Gas giant', 'Barren'] as const
 export const economies = ['Industry', 'Research', 'Trade'] as const
@@ -10,6 +11,9 @@ export interface Work {
 }
 export interface Planet {
   works?: Work[]
+  resources?: Deposits
+  priority?: Priority
+  cohorts?: Cohorts
   name: string
   climate: (typeof climates)[number]
   size: number // 1..10

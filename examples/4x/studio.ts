@@ -1,3 +1,4 @@
+import { societyApps } from '@4xsimulator/sdk/society-ui'
 import { financeApps, financeStyles, signed } from '@4xsimulator/sdk/finance-ui'
 import { monthlyIncome } from '@4xsimulator/sdk/economy'
 import { html, css, LitElement, nothing } from 'lit'
@@ -235,6 +236,7 @@ export class FourXDesktop extends LitElement implements Desk {
       ...fleetApps(this),
       ...economyApps(this),
       ...financeApps(this),
+      ...societyApps(this),
       ...councilApps(this),
       ...leadersApps(this),
       ...technologyApps(this),

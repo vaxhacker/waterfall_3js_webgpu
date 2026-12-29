@@ -1,4 +1,14 @@
-import { note, type Faction, type Galaxy } from '@4xsimulator/sdk/model'
+import {
+  commodities,
+  newSociety,
+  society,
+  supplyPlans,
+  workforce,
+  type Society,
+  type Commodity,
+  type Plan,
+} from '@4xsimulator/sdk/society'
+import { note, type Faction, type Galaxy, type Planet } from '@4xsimulator/sdk/model'
 
 export const limits = { balance: 1e9, months: 24, entries: 96, lots: 12 }
 export const choices = {
@@ -15,6 +25,8 @@ export const categories = [
   'Shipyard',
   'Ore purchase',
   'Ore sale',
+  'Goods purchase',
+  'Goods sale',
   'Bond issue',
   'Bond repayment',
   'Scenario',
@@ -50,6 +62,7 @@ export interface Statement {
   debt: number
 }
 export interface Finance {
+  society: Society
   budget: Budget
   debt: number
   volume: number
@@ -66,6 +79,7 @@ export function books(f: Faction): Finance {
 
 export function newFinance(): Finance {
   return {
+    society: newSociety(),
     budget: { tax: 10, services: 0, grants: 0, fare: 2 },
     debt: 0,
     volume: 0,
@@ -166,63 +180,98 @@ export function bond(g: Galaxy, action: 'Issue' | 'Repay') {
 
 // Outside merchants absorb orders. Each lot walks the price curve by one credit.
 // Use the same edge on a reversal, less the two-credit dealer spread.
-export function market(g: Galaxy) {
+export function market(g: Galaxy, good: Commodity = 'Ore', plans?: Plan[]) {
+  if (!commodities.includes(good)) throw Error('Unknown commodity.')
   let supply = 0,
     demand = 0,
     orders = 0
-  for (const s of g.systems)
-    for (const p of s.planets)
-      if (p.owner >= 0) {
-        supply += p.richness * (p.focus === 'Industry' ? 2 : 1) + (p.climate === 'Volcanic' ? 2 : 0)
-        demand += 3 + p.level + Math.ceil(p.population / 30)
-      }
-  for (const fleet of g.fleets) demand += Math.ceil(fleet.power / 24)
-  for (const f of g.factions) orders += f.finance?.orders ?? 0
-  const base = 12 + Math.round((24 * (demand + 1)) / (supply + demand + 2))
+  if (good === 'Ore') {
+    for (const s of g.systems)
+      for (const p of s.planets)
+        if (p.owner >= 0 && !g.factions[p.owner]!.extinct) {
+          const w = workforce(p, g.factions[p.owner]!)
+          supply += p.richness * (p.focus === 'Industry' ? 2 : 1) + (p.climate === 'Volcanic' ? 2 : 0) + w.ore
+          demand += 3 + p.level + Math.ceil(p.population / 30) + 2 * w.made.Alloys
+        }
+    for (const fleet of g.fleets) demand += Math.ceil(fleet.power / 24)
+    for (const f of g.factions) orders += f.finance?.orders ?? 0
+  } else {
+    for (const [id, plan] of (plans ?? supplyPlans(g)).entries()) {
+      const f = g.factions[id]!
+      if (f.extinct) continue
+      supply += plan.report.made[good]
+      demand += plan.needs[good] + (good === 'Energy' ? plan.capacity - plan.refined : 0)
+      orders += society(f).orders[good]
+    }
+  }
+  const floor = { Ore: 12, Food: 7, Water: 5, Energy: 10, Crystals: 22, Alloys: 30 }[good]
+  const base = floor + Math.round((24 * (demand + 1)) / (supply + demand + 2))
   const price = (offset: number) => Math.max(6, Math.min(60, base + orders + offset))
   return { supply, demand, orders, bid: price(-1) - 1, ask: price(0) + 1, price }
 }
 
-export function quote(g: Galaxy, side: 'Buy' | 'Sell', lots: number) {
+export function quoteGoods(g: Galaxy, good: Commodity, side: 'Buy' | 'Sell', lots: number, plans?: Plan[]) {
   if (!Number.isInteger(lots) || lots < 1 || lots > limits.lots || !['Buy', 'Sell'].includes(side))
     throw Error('Choose Buy or Sell and 1–12 lots.')
   const f = g.factions[g.player]!
-  const { price } = market(g)
+  const b = books(f)
+  const { price } = market(g, good, plans)
+  const stock = good === 'Ore' ? f.ore : b.society.stores[good]
+  const volume = good === 'Ore' ? b.volume : b.society.volume[good]
   const buy = side === 'Buy'
   let credits = 0
   for (let i = 0; i < lots; i++) credits += buy ? -price(i) - 1 : price(-i - 1) - 1
-  const ore = (buy ? 10 : -10) * lots
+  const units = (buy ? 10 : -10) * lots
   const issue = f.extinct
     ? 'Choose an active empire.'
-    : lots + books(f).volume > limits.lots
-      ? 'Monthly limit of 12 lots. Trade again next month.'
+    : lots + volume > limits.lots
+      ? 'Monthly limit of 12 lots for this commodity.'
       : buy && f.credits + credits < 0
         ? 'Insufficient credits.'
-        : !buy && f.ore + ore < 0
-          ? 'Insufficient ore.'
-          : Math.max(f.credits + credits, f.ore + ore) > limits.balance
+        : !buy && stock + units < 0
+          ? 'Insufficient ' + good.toLowerCase() + '.'
+          : Math.max(f.credits + credits, stock + units) > limits.balance
             ? 'Storage limit reached.'
             : ''
-  return { credits, ore, issue }
+  return { good, credits, units, issue, stock, volume }
 }
-
-export function deal(g: Galaxy, side: 'Buy' | 'Sell', lots: number) {
-  const { credits, ore, issue } = quote(g, side, lots)
+export function dealGoods(g: Galaxy, good: Commodity, side: 'Buy' | 'Sell', lots: number) {
+  const { credits, units, issue } = quoteGoods(g, good, side, lots)
   if (issue) throw Error(issue)
-  post(g, g.player, side === 'Buy' ? 'Ore purchase' : 'Ore sale', lots + ' × 10 ore', credits, ore)
-  const b = g.factions[g.player]!.finance!
-  b.volume += lots
-  b.orders += ore / 10
+  const f = g.factions[g.player]!
+  const buy = side === 'Buy'
+  const category =
+    good === 'Ore' ? (buy ? 'Ore purchase' : 'Ore sale') : buy ? 'Goods purchase' : 'Goods sale'
+  post(g, g.player, category, lots + ' × 10 ' + good.toLowerCase(), credits, good === 'Ore' ? units : 0)
+  const b = f.finance!
+  if (good === 'Ore') {
+    b.volume += lots
+    b.orders += units / 10
+  } else {
+    b.society.stores[good] += units
+    b.society.volume[good] += lots
+    b.society.orders[good] += units / 10
+  }
   note(
     g,
-    g.factions[g.player]!.name +
-      (side === 'Buy' ? ' bought ' : ' sold ') +
-      Math.abs(ore) +
-      ' ore for ' +
+    f.name +
+      (buy ? ' bought ' : ' sold ') +
+      Math.abs(units) +
+      ' ' +
+      good.toLowerCase() +
+      ' for ' +
       Math.abs(credits) +
       ' credits.',
   )
-  return { credits, ore }
+  return { good, credits, units }
+}
+export function quote(g: Galaxy, side: 'Buy' | 'Sell', lots: number) {
+  const { credits, units, issue } = quoteGoods(g, 'Ore', side, lots)
+  return { credits, ore: units, issue }
+}
+export function deal(g: Galaxy, side: 'Buy' | 'Sell', lots: number) {
+  const { credits, units } = dealGoods(g, 'Ore', side, lots)
+  return { credits, ore: units }
 }
 
 export interface Port {
@@ -237,7 +286,7 @@ export interface Port {
 export function transit(g: Galaxy, id: number, ports: Port[], fare: number) {
   const hostile = (owner: number) => g.treaties[id]![owner] === 'War'
   const blocked = g.systems.map(s => s.planets.some(p => hostile(p.owner)))
-  for (const ship of g.fleets) if (hostile(ship.owner)) blocked[ship.at] = true
+  for (const ship of g.fleets) if (!ship.science&&hostile(ship.owner)) blocked[ship.at] = true
   if (!ports.length) return []
   const hub = ports.reduce((a, b) => (b.population > a.population ? b : a), ports[0]!)
   const edges = g.systems.map((): number[] => [])
@@ -296,12 +345,13 @@ function reserve(n: number) {
   return Math.min(limits.balance, Math.max(-limits.balance, n))
 }
 
-export function wages(p: { population: number; level: number }) {
+export function wages(p: Planet, f?: Faction) {
+  if (f) return workforce(p, f).payroll
   return 10 + Math.floor(p.population / 3) + 2 * p.level
 }
 
-export function tax(p: { population: number; level: number }, f: Faction) {
-  return Math.floor((wages(p) * books(f).budget.tax) / 100)
+export function tax(p: Planet, f: Faction, payroll = wages(p, f)) {
+  return Math.floor((payroll * books(f).budget.tax) / 100)
 }
 
 export function network(g: Galaxy, id: number, fare = books(g.factions[id]!).budget.fare) {

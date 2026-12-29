@@ -29,6 +29,8 @@
 		"./forces": "./forces.ts",
 		"./experiments": "./experiments.ts",
 		"./timeline": "./timeline.ts",
+		"./society-ui": "./society-ui.ts",
+		"./society": "./society.ts",
 		"./finance": "./finance.ts",
 		"./finance-ui": "./finance-ui.ts"
 	},
@@ -65,6 +67,8 @@
 		"forces.ts",
 		"experiments.ts",
 		"timeline.ts",
+		"society-ui.ts",
+		"society.ts",
 		"finance.ts",
 		"finance-ui.ts"
 	]

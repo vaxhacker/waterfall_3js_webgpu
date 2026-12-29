@@ -1,6 +1,16 @@
 import { facilities } from '@4xsimulator/sdk/works'
 import type { Work } from '@4xsimulator/sdk/model'
 import {
+  goods,
+  newSociety,
+  priorities,
+  resources,
+  systems,
+  validRules,
+  type Basket,
+  type Society,
+} from '@4xsimulator/sdk/society'
+import {
   choices,
   categories,
   journal,
@@ -89,8 +99,47 @@ function roster(leaders: Leader[]) {
   }
 }
 
+function checkBasket(items: Basket, min = 0, max = limits.balance) {
+  record(items, goods.join(' '))
+  check(
+    goods.every(key => integer(items[key], min, max)),
+    'commodity units',
+  )
+}
+function checkSociety(s: Society, turn: number) {
+  record(s, 'rules stores orders volume prices last')
+  check(validRules(s.rules), 'economic rules')
+  checkBasket(s.stores)
+  checkBasket(s.orders, -limits.lots, limits.lots)
+  checkBasket(s.volume, 0, limits.lots)
+  for (const k of goods)
+    check(Math.abs(s.orders[k]) <= s.volume[k] && (s.orders[k] - s.volume[k]) % 2 === 0, 'commodity orders')
+  list(s.prices, 24, 24, 'commodity prices')
+  for (const [i, row] of s.prices.entries()) {
+    if (row === null) continue
+    record(row, 'turn asks')
+    check(integer(row.turn, 0, turn) && row.turn % 24 === i, 'commodity month')
+    checkBasket(row.asks, 7, 61)
+  }
+  if (s.last !== null) {
+    const a = s.last
+    record(a, 'employed idle supplied migrants trained made used unmet')
+    checkBasket(a.made)
+    checkBasket(a.used)
+    checkBasket(a.unmet)
+    check(
+      integer(a.supplied, 0, 100) &&
+        integer(a.migrants, 0, 5) &&
+        [a.employed, a.idle, a.trained].every(n => integer(n, 0, 2000000)),
+      'workforce',
+    )
+  }
+}
+
 function checkFinance(b: Finance, turn: number) {
-  record(b, 'budget debt volume orders months entries next')
+  if (b && !Object.hasOwn(b, 'society')) b.society = newSociety()
+  record(b, 'budget debt volume orders months entries next society')
+  checkSociety(b.society, turn)
   record(b.budget, 'tax services grants fare')
   for (const key of Object.keys(choices) as (keyof Budget)[])
     check(choices[key].includes(b.budget[key]), 'budget')
@@ -232,8 +281,33 @@ export function readGalaxy(json: string): Galaxy {
     )
     list(s.planets, 1, 8, 'planets')
     for (const p of s.planets) {
-      record(p, 'name climate size richness orbit phase owner population focus level troops', ['works'])
-      checkWorks(p.works, false, g)
+      let fields = 'name climate size richness orbit phase owner population focus level troops'
+      if (p && Object.hasOwn(p, 'resources')) {
+        fields += ' resources'
+        record(p.resources!, resources.join(' '))
+        check(
+          resources.every(k => integer(p.resources![k], 0, 5)),
+          'deposit grades',
+        )
+      }
+      if (p && Object.hasOwn(p, 'priority')) {
+        fields += ' priority'
+        check(priorities.includes(p.priority!), 'job priority')
+      }
+      if (p && Object.hasOwn(p, 'cohorts')) {
+        fields += ' cohorts'
+        const c = p.cohorts!
+        record(c, 'system size trained upper')
+        check(
+          systems.includes(c.system) &&
+            integer(c.size, 0, 1000) &&
+            integer(c.upper, 0, c.size) &&
+            integer(c.trained, 0, c.size - c.upper),
+          'class membership',
+        )
+      }
+      record(p, fields,['works'])
+      checkWorks(p.works,false,g)
       name(p.name)
       list(p.troops, count, count, 'garrisons')
       check(

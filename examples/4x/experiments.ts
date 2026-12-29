@@ -1,3 +1,4 @@
+import { supplyPlans } from '@4xsimulator/sdk/society'
 import { books } from '@4xsimulator/sdk/finance'
 import { html, svg, nothing } from 'lit'
 import type { DesktopApp } from '@waterfallsim/studio/ui/desktop'
@@ -17,14 +18,25 @@ const metrics = [
   'Transit riders',
   'Bond principal',
   'Public spending',
+  'Employed',
+  'Unemployed',
+  'Essentials supplied %',
+  'Migration',
+  'Food',
+  'Water',
+  'Energy',
+  'Crystals',
+  'Alloys',
 ]
 function sample(g: Galaxy) {
+  const opening = g.factions.some(f => !books(f).society.last) ? supplyPlans(g) : undefined
   const people = g.factions.map(() => 0)
   for (const s of g.systems)
     for (const p of s.planets) if (p.owner >= 0) people[p.owner] = people[p.owner]! + p.population
   return standings(g).map(({ id, worlds, power, tech, faction }) => {
     const b = books(faction)
     const m = b.months[g.turn % b.months.length]
+    const labor = b.society.last ?? opening?.[id]?.report
     const current = m?.turn === g.turn ? m : undefined
     return [
       people[id]!,
@@ -38,6 +50,15 @@ function sample(g: Galaxy) {
       current?.passengers ?? 0,
       b.debt,
       current ? current.grants + current.services : 0,
+      labor?.employed ?? 0,
+      labor?.idle ?? 0,
+      labor?.supplied ?? 100,
+      labor?.migrants ?? 0,
+      b.society.stores.Food,
+      b.society.stores.Water,
+      b.society.stores.Energy,
+      b.society.stores.Crystals,
+      b.society.stores.Alloys,
     ]
   })
 }
