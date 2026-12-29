@@ -879,6 +879,8 @@ test('old edits keep omitted scene values and new shares retain the current fram
   const { camera } = JSON.parse(await readFile('tests/fixtures/mix-v1.json', 'utf8'))
   const open = async hash => restoreScene(await readShare(hash), new CameraRig(), new Simulation()).settings
   const omitted = {
+    'Pinholes in the Cream': { frameX: 0.81, frameY: 6.12, frameYaw: 14, framePitch: 15, frameRadius: 2.1, focus: 2.1 },
+    'Pepper in the Pink': { frameX: 0.81, frameY: 6.12, frameYaw: 14, framePitch: 15, frameRadius: 2.1, focus: 2.1 },
     'The Drowned Arcade': { sideJets: 1 },
     'Parrot Patrol': { skyBlur: 0, skyYaw: 106, skyPower: 0.57, skyDrift: 0.37 },
     'The Crimson Oath': { pulseLight: 0.43, fallBands: 4 },

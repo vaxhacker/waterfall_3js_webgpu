@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { build } from 'esbuild'
+import { shaderProof } from './shader-proof.mjs'
+import { withParts } from './wgsl-parts.mjs'
 
 const { outputFiles } = await build({
   stdin: {
@@ -138,3 +140,40 @@ test('Mineral surfaces and texture presets survive scene files and edited links'
     }
   }
 })
+
+test('Rose granite keeps the grain continuous across faces and the two photo borders',
+  { skip: !process.env.CASCADE_DAWN }, async () => {
+    // At a distance the photos reduce to their measured crop means. Up close,
+    // give each projection a different pattern to catch a switch of axes.
+    const code = await withParts(`
+      var<private> g: Globals;
+      const mineralMaps = vec3u(1024, 1024, 5);
+      fn textureNumLayers(t: vec3u) -> u32 { return t.z; }
+      fn textureDimensions(t: vec3u) -> vec2u { return t.xy; }
+      fn bankBed() -> f32 { return 23.; }
+      fn noise(p: vec2f) -> f32 { return .5; }
+      fn mineralTile(q: vec3f, w: vec3f, id: i32, lod: f32) -> vec3f {
+        if (id >= 2) { return vec3f(.5); }
+        let mean = select(vec3f(.5402, .5156, .5027), vec3f(.4889, .3870, .3348), id == 1);
+        let grain = dot(w, sin(q * vec3f(13., 23., 31.)));
+        return mean * (1. + select(.3 * grain, 0., lod > 3.));
+      }
+      @group(0) @binding(0) var<storage,read_write> out: array<vec4f>;
+      @compute @workgroup_size(32) fn proof(@builtin(global_invocation_id) i: vec3u) {
+        g.style.z = 1.;
+        g.finishDetail.x = 1.;
+        let p = vec3f(.3, 6.1, -2.88) + f32(i.x) * vec3f(.013, -.004, .009);
+        let n = select(vec3f(1.,0.,0.), vec3f(0.,0.,1.), i.y == 1u);
+        let pixel = select(.0001, .01, i.y == 2u);
+        out[i.y * 128u + i.x] = vec4f(mineralSkin(p, n, n, n, vec3f(0.), 0., pixel).color, 1.);
+      }`, 'common', 'minerals')
+    const data = await shaderProof(process.env.CASCADE_DAWN, code, 128, 3)
+    assert.ok(data.every(Number.isFinite))
+    for (let channel = 0; channel < 3; channel++) {
+      const plane = row => Array.from({ length: 128 }, (_, i) => data[4 * (row * 128 + i) + channel])
+      const range = row => Math.max(...plane(row)) - Math.min(...plane(row))
+      assert.ok(range(0) > .03, 'grain still visible')
+      assert.deepEqual(plane(0), plane(1), 'shared edge')
+      assert.ok(range(2) < .002, 'no grid of pale seams')
+    }
+  })

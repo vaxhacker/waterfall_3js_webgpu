@@ -59,7 +59,7 @@ fn mineralSkin(
   var color = vec3f(.56, .51, .438);
   var rough = .68;
   if (bed == 23) {
-    span = .33;
+    span = .47;
     color = vec3f(.39, .31, .27);
     rough = .53;
   }
@@ -99,28 +99,42 @@ fn mineralSkin(
     let at = q + shift * (relief - .5) * .024 * depth * (1. - smoothstep(2., 6., lod));
     let arm = mineralTile(at / survey, w, 3, lod);
     let bump = mineralTile(at / survey, w, 2, lod);
-    // Two independent scales and a warped coordinate field break up the
-    // mirror lines without stretching a cut face across a whole cliff.
+    // Rotate the granite grain half a turn about (1, 1, 1). Use all three
+    // projections across facets so a new face cannot cut the grain in two.
+    // The relief and its shadows still follow the surface normal.
+    let granite = bed == 23;
+    let grain = select(at, (2. / 3.) * (q.x + q.y + q.z) - q, granite);
+    let weights = select(w, vec3f(1. / 3.), granite);
+    // Two independent scales and a warped coordinate field break up the mirror lines.
     let warp = vec3f(noise(u.yz * 1.51), noise(u.zx * 1.19), noise(u.xy * 1.33)) - .5;
-    let a = at / span + .29 * warp;
-    let b = (at.zxy * vec3f(.84, 1.21, .74)) / span + vec3f(.38, .76, .17) - .23 * warp;
+    let a = grain / span + .29 * warp;
+    let b = (grain.zxy * vec3f(.84, 1.21, .74)) / span + vec3f(.38, .76, .17) - .23 * warp;
     // Use the seamless sand albedo in register with the ripple relief.
     var first: vec3f;
     if (bed == 26) {
       first = mineralTile(at / survey, w, 0, lod);
     } else {
-      first = mineralPatch(a, w, 0, texels / span);
+      first = mineralPatch(a, weights, 0, texels / span);
     }
-    let second = mineralPatch(b, w.zxy, 1, texels / span);
-    let mask = field + .5 * (relief - .5) + .38 * (salt - .5);
-    let boundary = mineralEdge(b, w.zxy);
-    let seam = mineralEdge(a, w) - boundary;
+    let second = mineralPatch(b, weights.zxy, 1, texels / span);
+    let mask = field + select(.5 * (relief - .5), 0., granite) + .38 * (salt - .5);
+    let boundary = mineralEdge(b, weights.zxy);
+    let seam = mineralEdge(a, weights) - boundary;
     let raw = smoothstep(.39, .62, mask + .32 * seam);
-    var photo = mix(first, second, raw);
-    if (bed == 26) {
+    var photo: vec3f;
+    if (granite) {
+      // Match the mean RGB of the Milford and pink granite crops before
+      // blending. Otherwise the mirrored borders trace a pale grid.
+      let milford = first / vec3f(.540, .516, .503);
+      let pink = second / vec3f(.489, .387, .335);
+      // Recover mica contrast lost to averaging three projections.
+      photo = vec3f(.53, .417, .405) * (1. + 1.55 * (mix(milford, pink, raw) - 1.));
+    } else if (bed == 26) {
       // Fine grains break up the broad ripple field near the lens.
       let grains = (second.g - .75) * (1. - .68 * boundary);
       photo = first * vec3f(1.21, 1.13, 1.01) + grains * .68;
+    } else {
+      photo = mix(first, second, raw);
     }
     // The JPEGs are encoded for display. Lighting operates in linear RGB.
     color = pow(clamp(photo, vec3f(0.), vec3f(1.)), vec3f(2.2));
@@ -134,9 +148,7 @@ fn mineralSkin(
       color *= vec3f(1., .976, .921) * (1. - .22 * pits) * (1. - .32 * damp * smoothstep(.47, .75, run));
       rough += .16 * pits;
     } else if (bed == 23) {
-      // Subdue the warmer second specimen. Keep mica nearly black and
-      // give it a different response to light from the quartz around it.
-      color = mix(color, vec3f(value), .24 * raw);
+      // Mica catches the light differently from the quartz.
       rough -= .16 * (1. - smoothstep(.023, .11, value));
     } else if (bed == 26) {
       // Water pools in the low parts of the ripples first.

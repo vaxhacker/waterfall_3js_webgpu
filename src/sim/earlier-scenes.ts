@@ -7,6 +7,7 @@ const blueRidge = {
   cliffShore: 65, cliffBelly: -52, cliffTrees: 92, cliffLedges: 24, cliffCap: .38,
   cliffSeeps: 28, cliffCaves: 0, cliffShallows: 0,
 } as const
+const springLedge = { frameX: 0.81, frameY: 6.12, frameYaw: 14, framePitch: 15, frameRadius: 2.1, focus: 2.1 }
 
 /** What a scene was before it was done over, where an old link would no longer
  * make a picture. Links, tours and A/B slots leave a value out when it equals the
@@ -40,6 +41,8 @@ export const earlierScenes: Readonly<Record<string, Partial<Settings>>> = {
   'High Shoals Falls': blueRidge,
   'Stone Mountain Falls': blueRidge,
   'Window Falls': blueRidge,
+  'Pinholes in the Cream': springLedge,
+  'Pepper in the Pink': springLedge,
   // Older edits omitted the wider gaps between these streams.
   'The Sunken Forum': { fallGap: -26 },
   'Temple of Tides': { fallGap: 0 },
