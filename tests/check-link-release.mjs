@@ -14,7 +14,7 @@ async function bundle(root, current = false) {
         export { sameLook } from './src/sim/macro-look'
         export { presets, preset, defaults, controls } from './src/sim/settings'
         export { presetPatch, restorePatch, presetIndex } from './src/sim/config'
-        ${current ? "export { linkScenes } from './src/sim/link-releases'; export { wasDryMix } from './src/sim/legacy'" : ''}
+        ${current ? "export { linkScenes } from './src/sim/link-releases'; export { wasDryMix, retiredSetting } from './src/sim/legacy'" : ''}
       `,
     },
     bundle: true, write: false, platform: 'node', format: 'esm', loader: { '.bin': 'binary' },
@@ -31,9 +31,10 @@ for (const path of paths) {
   const { version } = JSON.parse(await readFile(resolve(root, 'package.json'), 'utf8'))
   const previous = await bundle(root)
   const scenes = now.linkScenes(version)
-  // The direct processor retired eight settings. All other names in both
-  // banks must still be present, in order, ahead of any new dials.
-  const active = key => !now.wasDryMix(key)
+  // Only the eight fixed Dry keys and two Night Glass keys retired in
+  // 1.23. A missing surviving key or a new one in the middle is a shift.
+  const active = key => !(now.wasDryMix(key) ||
+    ((key === 'audioNightGlass' || key === 'audioNightBank') && now.retiredSetting(key)))
   let changes = 0
   for (const bank of ['controls', 'defaults']) {
     const shift = firstShift(Object.keys(previous[bank]).filter(active), Object.keys(now[bank]))

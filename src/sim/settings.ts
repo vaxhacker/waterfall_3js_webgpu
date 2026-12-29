@@ -166,8 +166,8 @@ const { chanceA, chanceB, chanceC, chanceD, ...lfoControls } = Object.fromEntrie
 ) as Record<LfoKey, (typeof lfoDials)[keyof typeof lfoDials]>
 import { skipDefaults, skipControls, type skipPatterns } from '@waterfallsim/studio/scene/skipping'
 import type { StoneColor, StoneShape } from '@waterfallsim/studio/scene/stone'
-// Keep the positions of every surviving dial. Saves name their fields, so
-// the retired layer controls cannot set either new Choir value.
+// Keep the positions of surviving dials. The two new Choir controls
+// join the 1.23 bank after the released keys, outside the old Night Glass slots.
 const { audioChoirDrift, audioChoirDetune, audioBreakKit, audioSynthWave, audioBeatDevil,
   audioReturnEchoLoopTone, audioCricketDistance, audioCricketSeed, ...audio } = audioDefaults
 const { audioChoirDrift: choirDriftControl, audioChoirDetune: choirDetuneControl, audioBreakKit: kitControl,
@@ -214,10 +214,14 @@ const afterMistfall = settingGroups.indexOf(mistfallSettings) + 1
 // Pin the new inserts and their metadata before future setting groups.
 // Appending a group must leave every existing file and control index unchanged.
 const studio123 = {
-  controls: { ...addedControls, chanceA, chanceB, chanceC, chanceD, ...newDials, ...hardwareControls },
+  controls: {
+    ...addedControls, chanceA, chanceB, chanceC, chanceD, ...newDials, ...hardwareControls,
+    audioChoirDrift: choirDriftControl, audioChoirDetune: choirDetuneControl,
+  },
   defaults: {
     ...addedDefaults, ...initial('chanceA', 'chanceB', 'chanceC', 'chanceD'),
     ...newAudio, audioTekherLoop: '', ...hardwareDefaults, fallsOff: null,
+    audioChoirDrift, audioChoirDetune,
   },
 }
 const storedGroups = [
@@ -580,9 +584,8 @@ export const controls = {
   ...core.space.controls,
   ...core.fov.controls,
   ...core.pour.controls,
-  ...orderedGroups('controls', { resortReplace: replaceControl, audioChoirDrift: choirDriftControl }, pipeControls, {
+  ...orderedGroups('controls', { resortReplace: replaceControl }, pipeControls, {
     sunColumns: columnsControl,
-    audioChoirDetune: choirDetuneControl,
     audioBreakKit: kitControl,
     audioSynthWave: waveControl,
     ...spaceControls,
@@ -743,9 +746,8 @@ export const defaults: Settings = {
   ...surgeChoices,
   ...surgeShape.defaults,
   ...repeatDefaults,
-  ...orderedGroups('defaults', { resortReplace, audioChoirDrift }, pipeDefaults, {
+  ...orderedGroups('defaults', { resortReplace }, pipeDefaults, {
     sunColumns,
-    audioChoirDetune,
     audioBreakKit,
     audioSynthWave,
     ...spaceDefaults,

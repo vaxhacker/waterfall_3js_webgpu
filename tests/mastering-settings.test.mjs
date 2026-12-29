@@ -9,7 +9,7 @@ const { outputFiles } = await build({
     contents: `
       export { controls, defaults, preset, settingNames } from './src/sim/settings'
       export { laterDefaults } from './src/sim/later-settings'
-      export { wasDryMix } from './src/sim/legacy'
+      export { retiredSetting, wasDryMix } from './src/sim/legacy'
       export { combineRoutes, detectorValue } from './src/sim/route-value'
       export { modulate } from './src/sim/modulation'
       export { shifted } from './src/controls/control-frame'
@@ -32,28 +32,50 @@ const mastering = tracks.flatMap(id => {
   return [keys.audioEqEngine, keys.audioEqOversample]
 })
 
-test('Tideglass preserves the order of surviving 1.19 settings and controls, including legacy strip aliases', () => {
-  // Reinsert only the eight retired Dry controls at their original positions
-  // in the test copy. Keep both released prefix digests from a24b9edfb intact.
-  function prefix(current, count, digest) {
-    const keys = [...current]
-    for (const [after, ...removed] of [
-      ['audioPulse', 'audioOrbit'],
-      ['audioNoise', 'audioDriveOff', 'audioCutoffOff', 'audioEchoOff', 'audioOrbitOff',
-        'audioDrive', 'audioCutoff', 'audioEcho'],
-    ]) {
-      for (const key of removed) {
-        assert.ok(m.wasDryMix(key), key)
-        assert.ok(!keys.includes(key), key)
-      }
-      keys.splice(keys.indexOf(after) + 1, 0, ...removed)
+// Restore only the retired positions in this test copy. The original
+// digests come from the published 1.19 and the complete 1.22 banks.
+function releasedKeys(current) {
+  const keys = [...current]
+  for (const [after, ...removed] of [
+    ['audioPulse', 'audioOrbit'],
+    ['audioNoise', 'audioDriveOff', 'audioCutoffOff', 'audioEchoOff', 'audioOrbitOff',
+      'audioDrive', 'audioCutoff', 'audioEcho'],
+    ['resortReplace', 'audioNightGlass'],
+    ['sunColumns', 'audioNightBank'],
+  ]) {
+    assert.ok(keys.includes(after), after)
+    for (const key of removed) {
+      assert.ok(m.retiredSetting(key), key)
+      assert.equal(m.wasDryMix(key), !key.startsWith('audioNight'), key)
+      assert.ok(!keys.includes(key), key)
     }
-    assert.equal(createHash('sha256').update(keys.slice(0, count).join('\n')).digest('hex'), digest)
-    const later = new Set(keys.slice(count))
+    keys.splice(keys.indexOf(after) + 1, 0, ...removed)
+  }
+  return keys
+}
+
+function prefix(current, count, digest) {
+  const keys = releasedKeys(current)
+  assert.equal(createHash('sha256').update(keys.slice(0, count).join('\n')).digest('hex'), digest)
+  return new Set(keys.slice(count))
+}
+
+test('new Choir controls follow all surviving 1.22 keys, leaving Night Glass retired', () => {
+  for (const added of [
+    prefix(m.settingNames, 23600, '90925ded81edc356ee533fbb751e7a29e613c545871ea2c7f3e86acf87876fa7'),
+    prefix(Object.keys(m.controls), 23419, '15bb3f0881aa5769de10dbf1f69478b10610fb25bef8b7b22cfcbff78be28758'),
+  ]) {
+    for (const key of ['audioChoirDrift', 'audioChoirDetune']) assert.ok(added.has(key), key)
+  }
+})
+
+test('Tideglass preserves the order of surviving 1.19 settings and controls, including legacy strip aliases', () => {
+  for (const later of [
+    prefix(m.settingNames, 13203, '370db693a7827ab71903e561af39f4c46106788f84bcf82c02a6c9703f5c90a3'),
+    prefix(Object.keys(m.controls), 13026, '00b7773c32aaf7d89952126ecc2ef5c20e4d678c5a631c18b780ad8d2e93abae'),
+  ]) {
     for (const key of mastering) assert.ok(later.has(key), key)
   }
-  prefix(m.settingNames, 13203, '370db693a7827ab71903e561af39f4c46106788f84bcf82c02a6c9703f5c90a3')
-  prefix(Object.keys(m.controls), 13026, '00b7773c32aaf7d89952126ecc2ef5c20e4d678c5a631c18b780ad8d2e93abae')
   assert.equal(new Set(mastering).size, 2 * tracks.length)
   for (const key of mastering) {
     assert.equal(m.defaults[key], 0, key)
