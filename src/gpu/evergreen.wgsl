@@ -124,6 +124,15 @@ fn pineVS(@builtin(vertex_index) vertex: u32, @builtin(instance_index) idx: u32)
   return pinePoint(vertex, idx);
 }
 
+// The Plants tint is for the needles. Bark and snow still receive the
+// scene lighting and the final zone grade.
+fn pineTint(lit: vec3f, seed: f32, snow: f32) -> vec3f {
+  if (seed < 0. || snow >= 1.) {
+    return lit;
+  }
+  return mix(gradeTarget(lit, g.plantGrade), lit, snow);
+}
+
 @fragment
 fn pineFS(v: Pine) -> ZonePixel {
   let view = normalize(g.eye.xyz - v.p);
@@ -133,7 +142,7 @@ fn pineFS(v: Pine) -> ZonePixel {
   let own = v.colorSeed.y;
   let pixel = fwidth(v.uv) * g.sampling.x;
   var base: vec3f;
-  var soft = 0.;
+  var dust = 0.;
   if (own < 0.) {
     let bark = .64 * noise(v.uv * vec2f(35., 19.)) + .36 * noise(v.uv * vec2f(87., 57.));
     base = mix(vec3f(.032, .016, .01), vec3f(.16, .102, .057), bark);
@@ -157,18 +166,16 @@ fn pineFS(v: Pine) -> ZonePixel {
     let color = mix(vec3f(.062, .112, .022), vec3f(.013, .083, .071), v.colorSeed.x);
     base = color * light * mix(vec3f(.57, .66, .71), vec3f(1.86, 1.58, 1.23), t);
     let snow = .48 * noise(v.uv * 3.9 + 37. * own) + .13 * fleck + .24 * n.y + .22 * own - .32 * t;
-    let dust = smoothstep(.91, 1.14, snow + .71 * g.fir.w) * min(1., 4. * g.fir.w);
+    dust = smoothstep(.91, 1.14, snow + .71 * g.fir.w) * min(1., 4. * g.fir.w);
     base = mix(base, vec3f(.83, .89, .97) * (.23 + .5 * light), dust);
-    soft = (1. - dust) * .26;
   }
+  let soft = select(0., (1. - dust) * .26, own >= 0.);
   let l = shadow(v.p + n * .019);
   let light =
     skyTint() * (.34 + .17 * n.y) + lightColor()
       * l
       * (.61 * sat(dot(n, g.sun.xyz)) + soft * sat(dot(-n, g.sun.xyz)));
   let lit =
-    gradeTarget(base * light, g.plantGrade)
-      + rig(v.p, n, view, base, .74)
-      + fireLight(v.p, n, view, base, .62);
+    pineTint(base * light, own, dust) + rig(v.p, n, view, base, .74) + fireLight(v.p, n, view, base, .62);
   return gradeSample(vec4f(atmospheric(v.p, lit), 95.), Z_PLANTS, v.p.y, gradeRain(v.p.y), 0., v.pos.xy);
 }
