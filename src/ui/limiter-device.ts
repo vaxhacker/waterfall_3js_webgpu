@@ -148,7 +148,7 @@ export class LimiterDevice extends OutputDevice {
             <device-badge aria-hidden="true" .maker=${brand.wordmark} label="Limiter"></device-badge>
             <div class="switches">
               ${this.bypassSwitch('audioLimiterBypass', 'Limiter', this.localDials ? "Bypass the Haptics limiter." : limiter.advice.audioLimiterBypass)}
-              <small ?hidden=${this.localDials} class="guard" data-tip="The fixed output guard protects playback and capture even when the limiter is bypassed.">
+              <small ?hidden=${this.localDials} class="guard" data-tip="Playback and broadcast keep the output guard during bypass. WAV and MP3 exports take the signal before the guard.">
                 Output guard on
               </small>
             </div>
