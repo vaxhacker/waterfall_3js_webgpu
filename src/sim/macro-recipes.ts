@@ -1,3 +1,4 @@
+import { reels } from './reels'
 import { hasMixture } from './liquid-mix'
 import { analogKeys } from './analog-design'
 import { drumVelocityKeys } from './break-score'
@@ -61,6 +62,20 @@ export function factoryLayout(s: Settings): Layout | undefined {
     for (const { name, options } of presets) {
       const plan = layouts[name]
       if (plan) library.set(composition(options), plan)
+    }
+    // A camera-only cut can change the yaw used to recognise a layout.
+    // Register those views alongside the original, including for copies
+    // and links. Never displace another scene with the same composition.
+    const cameraFields = new Set(['frameYaw', 'framePitch', 'frameRadius', 'frameX', 'frameY', 'frameZ', 'fov'])
+    for (const { cues } of reels) {
+      if (!cues?.every(c => !c.patch || Object.keys(c.patch).every(key => cameraFields.has(key)))) continue
+      for (const { scene, patch } of cues) {
+        if (patch?.frameYaw === undefined || !cues.some(c => c.scene === scene && !c.patch)) continue
+        const plan = layouts[scene], card = presets.find(p => p.name === scene)
+        if (!plan || !card) continue
+        const view = composition({ ...card.options, ...patch })
+        if (!library.has(view)) library.set(view, plan)
+      }
     }
     for (const { name, options } of presets) rememberEarlier(library, name, options)
     // A matching live composition always has priority over a saved one.

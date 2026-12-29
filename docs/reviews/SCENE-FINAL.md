@@ -31,30 +31,30 @@ One checkbox covers the whole review above. Replace “Pending” with a linked 
 - [ ] 77 · [Fernwater Falls](https://thewaterfall.co/#p=1fs7da5) · 1 tour — Pending
 - [ ] 78 · [The Melt Line](https://thewaterfall.co/#p=14vsnvw) · 2 tours — Pending
 - [ ] 79 · [Palm Spring](https://thewaterfall.co/#p=g6rfam) · 1 tour — Pending
-- [ ] 80 · [Bamboo Downpour](https://thewaterfall.co/#p=192uak1) — Pending
+- [ ] 80 · [Bamboo Downpour](https://thewaterfall.co/#p=192uak1) · 1 tour — Pending
 - [ ] 81 · [Upland Switchback](https://thewaterfall.co/#p=16ot2jc) · 2 tours — Pending
-- [ ] 82 · [Under the Overhang](https://thewaterfall.co/#p=1brun9w) — Pending
-- [ ] 83 · [October Narrows](https://thewaterfall.co/#p=11jqwbv) — Pending
+- [ ] 82 · [Under the Overhang](https://thewaterfall.co/#p=1brun9w) · 1 tour — Pending
+- [ ] 83 · [October Narrows](https://thewaterfall.co/#p=11jqwbv) · 1 tour — Pending
 - [ ] 84 · [Blue Hour at the Spill](https://thewaterfall.co/#p=k6hquj) · 1 tour — Pending
 
 ### Nature
 
-- [ ] 2 · [Golden Hour](https://thewaterfall.co/#p=1aqcxaa) — Pending
-- [ ] 6 · [Red Maple Pass](https://thewaterfall.co/#p=jkjmwy) — Pending
-- [ ] 8 · [Silver Meadow](https://thewaterfall.co/#p=1dmft3d) — Pending
-- [ ] 13 · [Macaw Crossing](https://thewaterfall.co/#p=x5wqys) — Pending
+- [ ] 2 · [Golden Hour](https://thewaterfall.co/#p=1aqcxaa) · 1 tour — Pending
+- [ ] 6 · [Red Maple Pass](https://thewaterfall.co/#p=jkjmwy) · 1 tour — Pending
+- [ ] 8 · [Silver Meadow](https://thewaterfall.co/#p=1dmft3d) · 1 tour — Pending
+- [ ] 13 · [Macaw Crossing](https://thewaterfall.co/#p=x5wqys) · 1 tour — Pending
 
 ### Cinema
 
-- [ ] 3 · [Ember Grotto](https://thewaterfall.co/#p=1r2mwif) — Pending
-- [ ] 10 · [Emerald Falls](https://thewaterfall.co/#p=132z85d) — Pending
+- [ ] 3 · [Ember Grotto](https://thewaterfall.co/#p=1r2mwif) · 1 tour — Pending
+- [ ] 10 · [Emerald Falls](https://thewaterfall.co/#p=132z85d) · 1 tour — Pending
 
 ### Weather
 
-- [ ] 4 · [First Snow](https://thewaterfall.co/#p=1ckwrso) — Pending
-- [ ] 5 · [Jade Monsoon](https://thewaterfall.co/#p=1n64x7i) ⚡ — Pending
-- [ ] 7 · [Ice Cathedral](https://thewaterfall.co/#p=16stvdc) — Pending
-- [ ] 9 · [Hailstone](https://thewaterfall.co/#p=8reur0) ⚡ — Pending
+- [ ] 4 · [First Snow](https://thewaterfall.co/#p=1ckwrso) · 1 tour — Pending
+- [ ] 5 · [Jade Monsoon](https://thewaterfall.co/#p=1n64x7i) ⚡ · 1 tour — Pending
+- [ ] 7 · [Ice Cathedral](https://thewaterfall.co/#p=16stvdc) · 1 tour — Pending
+- [ ] 9 · [Hailstone](https://thewaterfall.co/#p=8reur0) ⚡ · 1 tour — Pending
 - [ ] 120 · [Three Winters](https://thewaterfall.co/#p=qxub89) · 1 tour — Pending
 
 ### Topology
@@ -64,36 +64,36 @@ One checkbox covers the whole review above. Replace “Pending” with a linked 
 
 ### Geothermal
 
-- [ ] 12 · [Caldera](https://thewaterfall.co/#p=niitcx) — Pending
-- [ ] 15 · [Obsidian Forge](https://thewaterfall.co/#p=ygo8hj) — Pending
-- [ ] 25 · [Boiling Mud Flats](https://thewaterfall.co/#p=1yqh4bn) — Pending
+- [ ] 12 · [Caldera](https://thewaterfall.co/#p=niitcx) · 1 tour — Pending
+- [ ] 15 · [Obsidian Forge](https://thewaterfall.co/#p=ygo8hj) · 1 tour — Pending
+- [ ] 25 · [Boiling Mud Flats](https://thewaterfall.co/#p=1yqh4bn) · 1 tour — Pending
 
 ### Liquids
 
-- [ ] 14 · [Cherry Rush](https://thewaterfall.co/#p=1z08d6) — Pending
-- [ ] 28 · [Mirror Test](https://thewaterfall.co/#p=ogbepa) — Pending
+- [ ] 14 · [Cherry Rush](https://thewaterfall.co/#p=1z08d6) · 1 tour — Pending
+- [ ] 28 · [Mirror Test](https://thewaterfall.co/#p=ogbepa) · 1 tour — Pending
 
 ### Motion
 
-- [ ] 16 · [Through the Ferns](https://thewaterfall.co/#p=sei2b7) — Pending
-- [ ] 17 · [Hemp Garden](https://thewaterfall.co/#p=ua0k94) — Pending
+- [ ] 16 · [Through the Ferns](https://thewaterfall.co/#p=sei2b7) · 1 tour — Pending
+- [ ] 17 · [Hemp Garden](https://thewaterfall.co/#p=ua0k94) · 1 tour — Pending
 
 ### Math
 
-- [ ] 18 · [Helical Spring](https://thewaterfall.co/#p=1mfxo7o) — Pending
-- [ ] 19 · [Liquid Mandala](https://thewaterfall.co/#p=17beo01) — Pending
-- [ ] 20 · [Paper Canyon](https://thewaterfall.co/#p=27rxor) — Pending
+- [ ] 18 · [Helical Spring](https://thewaterfall.co/#p=1mfxo7o) · 1 tour — Pending
+- [ ] 19 · [Liquid Mandala](https://thewaterfall.co/#p=17beo01) · 1 tour — Pending
+- [ ] 20 · [Paper Canyon](https://thewaterfall.co/#p=27rxor) · 1 tour — Pending
 
 ### Ruins
 
 - [ ] 21 · [The Sunken Forum](https://thewaterfall.co/#p=wie5ot) · 1 tour — Pending
-- [ ] 22 · [Temple of Tides](https://thewaterfall.co/#p=xye3og) — Pending
+- [ ] 22 · [Temple of Tides](https://thewaterfall.co/#p=xye3og) · 1 tour — Pending
 
 ### Space
 
 - [ ] 23 · [Periapsis](https://thewaterfall.co/#p=s190ir) · 1 tour — Pending
 - [ ] 24 · [Lunar Falls](https://thewaterfall.co/#p=1408fv5) · 2 tours — Pending
-- [ ] 26 · [Saffron Moon](https://thewaterfall.co/#p=bmyef1) — Pending
+- [ ] 26 · [Saffron Moon](https://thewaterfall.co/#p=bmyef1) · 1 tour — Pending
 - [ ] 114 · [Velvet Meridian](https://thewaterfall.co/#p=108qpk6) · 2 tours — Pending
 - [ ] 115 · [The Glass Observatory](https://thewaterfall.co/#p=vaoio) · 3 tours — Pending
 - [ ] 116 · [In the Shadow of Io](https://thewaterfall.co/#p=11kll6o) · 2 tours — Pending
@@ -101,20 +101,20 @@ One checkbox covers the whole review above. Replace “Pending” with a linked 
 
 ### Dual LFO
 
-- [ ] 29 · [Near and Far](https://thewaterfall.co/#p=sp8eh3) — Pending
-- [ ] 30 · [Beat Frequency](https://thewaterfall.co/#p=e0ak7b) — Pending
+- [ ] 29 · [Near and Far](https://thewaterfall.co/#p=sp8eh3) · 1 tour — Pending
+- [ ] 30 · [Beat Frequency](https://thewaterfall.co/#p=e0ak7b) · 1 tour — Pending
 
 ### Game worlds
 
 - [ ] 31 · [Memory Card Sea](https://thewaterfall.co/#p=1y8bokf) · 1 tour — Pending
 - [ ] 32 · [The Drowned Arcade](https://thewaterfall.co/#p=6qqec9) · 1 tour — Pending
-- [ ] 33 · [Tithe of Gold](https://thewaterfall.co/#p=1lb6490) — Pending
-- [ ] 34 · [The Mercurial Well](https://thewaterfall.co/#p=hd2m4c) — Pending
+- [ ] 33 · [Tithe of Gold](https://thewaterfall.co/#p=1lb6490) · 1 tour — Pending
+- [ ] 34 · [The Mercurial Well](https://thewaterfall.co/#p=hd2m4c) · 1 tour — Pending
 
 ### Showpieces
 
-- [ ] 35 · [A Fire in the Snow](https://thewaterfall.co/#p=1dro0xz) — Pending
-- [ ] 36 · [Storm Organ](https://thewaterfall.co/#p=wtbxxb) ⚡ — Pending
+- [ ] 35 · [A Fire in the Snow](https://thewaterfall.co/#p=1dro0xz) · 1 tour — Pending
+- [ ] 36 · [Storm Organ](https://thewaterfall.co/#p=wtbxxb) ⚡ · 1 tour — Pending
 - [ ] 37 · [Two Oceans](https://thewaterfall.co/#p=15ehyec) · 2 tours — Pending
 
 ### Field studies
@@ -140,7 +140,7 @@ One checkbox covers the whole review above. Replace “Pending” with a linked 
 - [ ] 50 · [Keeper of the Coals](https://thewaterfall.co/#p=1m1u1cv) · 1 tour — Pending
 - [ ] 51 · [The Sunken Sun](https://thewaterfall.co/#p=eixz1e) · 2 tours — Pending
 - [ ] 52 · [The River Stops](https://thewaterfall.co/#p=nww0l7) · 3 tours — Pending
-- [ ] 53 · [Porcelain Thread](https://thewaterfall.co/#p=wy1d0u) — Pending
+- [ ] 53 · [Porcelain Thread](https://thewaterfall.co/#p=wy1d0u) · 1 tour — Pending
 - [ ] 54 · [The Dreaming Reef](https://thewaterfall.co/#p=8utm2p) · 4 tours — Pending
 
 ### Demoscene
@@ -288,21 +288,21 @@ One checkbox covers the whole review above. Replace “Pending” with a linked 
 
 ### Minimalist
 
-- [ ] 175 · [The Sand Clock](https://thewaterfall.co/#p=igu46k) — Pending
-- [ ] 176 · [Nothing but Rings](https://thewaterfall.co/#p=321m52) — Pending
+- [ ] 175 · [The Sand Clock](https://thewaterfall.co/#p=igu46k) · 1 tour — Pending
+- [ ] 176 · [Nothing but Rings](https://thewaterfall.co/#p=321m52) · 1 tour — Pending
 
 ### In the Light
 
-- [ ] 177 · [The Two Operators](https://thewaterfall.co/#p=3g0aqz) — Pending
-- [ ] 178 · [Sundog Passage](https://thewaterfall.co/#p=2r2qu5) — Pending
+- [ ] 177 · [The Two Operators](https://thewaterfall.co/#p=3g0aqz) · 1 tour — Pending
+- [ ] 178 · [Sundog Passage](https://thewaterfall.co/#p=2r2qu5) · 1 tour — Pending
 - [ ] 179 · [Parallax at Dam Seven](https://thewaterfall.co/#p=17eqhyg) · 1 tour — Pending
-- [ ] 180 · [The Aperture Opens](https://thewaterfall.co/#p=1mmb1dp) — Pending
+- [ ] 180 · [The Aperture Opens](https://thewaterfall.co/#p=1mmb1dp) · 1 tour — Pending
 
 ### After Hours
 
-- [ ] 181 · [Green Screen at the End of the World](https://thewaterfall.co/#p=4oqp17) — Pending
+- [ ] 181 · [Green Screen at the End of the World](https://thewaterfall.co/#p=4oqp17) · 1 tour — Pending
 - [ ] 182 · [Nothing on Channel Three](https://thewaterfall.co/#p=13zy5n8) · 2 tours — Pending
-- [ ] 183 · [Escape Key Observatory](https://thewaterfall.co/#p=2eavq5) — Pending
+- [ ] 183 · [Escape Key Observatory](https://thewaterfall.co/#p=2eavq5) · 1 tour — Pending
 
 ### Other Frequencies
 
@@ -333,10 +333,10 @@ One checkbox covers the whole review above. Replace “Pending” with a linked 
 
 ### Moonfall
 
-- [ ] 202 · [The Blue Inheritance](https://thewaterfall.co/#p=1w681cc) — Pending
+- [ ] 202 · [The Blue Inheritance](https://thewaterfall.co/#p=1w681cc) · 1 tour — Pending
 - [ ] 203 · [The Drowned Choir](https://thewaterfall.co/#p=185isy4) · 1 tour — Pending
-- [ ] 204 · [A Crown for the Deep](https://thewaterfall.co/#p=yr36pn) — Pending
-- [ ] 205 · [The Last Ferryman](https://thewaterfall.co/#p=fomxv0) — Pending
+- [ ] 204 · [A Crown for the Deep](https://thewaterfall.co/#p=yr36pn) · 1 tour — Pending
+- [ ] 205 · [The Last Ferryman](https://thewaterfall.co/#p=fomxv0) · 1 tour — Pending
 
 ### Cloud Terraces
 
@@ -428,10 +428,10 @@ One checkbox covers the whole review above. Replace “Pending” with a linked 
 
 ### Headwaters
 
-- [ ] 261 · [The Last Bend](https://thewaterfall.co/#p=dx9o7b) — Pending
-- [ ] 262 · [Clear Over the Lip](https://thewaterfall.co/#p=p4ul1e) — Pending
-- [ ] 263 · [In the White Room](https://thewaterfall.co/#p=1ca8sav) — Pending
-- [ ] 264 · [The Downstream Side](https://thewaterfall.co/#p=fhmmmj) — Pending
+- [ ] 261 · [The Last Bend](https://thewaterfall.co/#p=dx9o7b) · 1 tour — Pending
+- [ ] 262 · [Clear Over the Lip](https://thewaterfall.co/#p=p4ul1e) · 1 tour — Pending
+- [ ] 263 · [In the White Room](https://thewaterfall.co/#p=1ca8sav) · 1 tour — Pending
+- [ ] 264 · [The Downstream Side](https://thewaterfall.co/#p=fhmmmj) · 1 tour — Pending
 
 ### Sugar House
 
@@ -495,10 +495,10 @@ One checkbox covers the whole review above. Replace “Pending” with a linked 
 
 ### Inside the Drop
 
-- [ ] 304 · [One Step from the Edge](https://thewaterfall.co/#p=11burg7) — Pending
-- [ ] 305 · [First Light in Amber](https://thewaterfall.co/#p=virc5n) — Pending
+- [ ] 304 · [One Step from the Edge](https://thewaterfall.co/#p=11burg7) · 1 tour — Pending
+- [ ] 305 · [First Light in Amber](https://thewaterfall.co/#p=virc5n) · 1 tour — Pending
 - [ ] 306 · [A Pocket of Air](https://thewaterfall.co/#p=1ooz897) · 1 tour — Pending
-- [ ] 307 · [Liquid Negative](https://thewaterfall.co/#p=1uqy4qo) — Pending
+- [ ] 307 · [Liquid Negative](https://thewaterfall.co/#p=1uqy4qo) · 1 tour — Pending
 - [ ] 308 · [The Sun at Your Back](https://thewaterfall.co/#p=t80a4h) · 1 tour — Pending
 
 ### Weightless Records

@@ -1,3 +1,5 @@
+import { newTours } from './new-tours'
+import { tourDirections } from './tour-direction'
 import { tourArrangements } from './tour-arrangements'
 import { inOneBreath } from './in-one-breath'
 import { readShot, shots, type ShotMove } from './shot'
@@ -740,6 +742,7 @@ const programs: (Omit<Tour, 'cues'> & { cues: ProgramCue[] })[] = [
   dubTour,
   nightTour,
   ...reelTours(laterReels),
+  ...newTours,
 ]
 // In a blend every number moves in both scenes at once, and the kinds of things
 // stay with their scene. A scene without a planet still has a planet style, a
@@ -755,6 +758,7 @@ const earth = { planetType: 'Earth', rings: 0 } as const
 const mars = { planetType: 'Mars', rings: 0 } as const
 const ember = { planetType: 'Ember', rings: 0 } as const
 const loans: Record<string, Record<string, Partial<Settings>>> = {
+  'The Ferryman Borrows the Sun': { 'Tithe of Gold': { planetType: 'Ocean', rings: 0 } },
   'Night Glass FM': {
     'Nothing on Channel Three': { planetType: 'Saturn', rings: .98 },
     'The Drowned Arcade': earth,
@@ -846,9 +850,10 @@ export const tours: Tour[] = programs.map((tour) => ({
   cues: tour.cues.map((written, index) => {
     const loan = loans[tour.name]?.[written.scene]
     const arrangement = tourArrangements[tour.name]?.[index + 1]
-    const source = arrangement || loan ? lend(written, { ...loan, ...arrangement }) : written
-    // Taking a cue apart would read its settings.
-    source.keepVolume = true
+    const scored = arrangement || loan ? lend(written, { ...loan, ...arrangement }) : written
+    // Preserve the lazy settings getter and the original reel's camera script.
+    const source = Object.defineProperties({}, Object.getOwnPropertyDescriptors(scored)) as ProgramCue
+    Object.assign(source, tourDirections[tour.name]?.[index + 1], { keepVolume: true })
     if (!('patch' in source)) return source
     const { patch, ...c } = source
     return patch ? withOverrides(c, patch, true) : c
