@@ -45,11 +45,19 @@ function trace(d: Dial, stops: readonly number[], n: number, i: number) {
   if (k === 'slope') return line(`M4 7H23Q29 7 32 10L${32 + 180 / n} 28`)
   if (k === 'hp' || k === 'lp')
     return !n ? flat : line(k === 'hp' ? 'M8 28Q18 10 27 10H63' : 'M5 10H41Q50 10 60 28')
-  if (k.endsWith('Mode') && label !== 'Bell') {
+  if (k === 'midMode' || k === 'peakMode' || k === 'shelfMode') {
+    if (n === 0) return flat
+    const y = n === 1 ? 5 : 27
+    if (k === 'shelfMode') return line(`M5 16H19C35 16 32 ${y} 49 ${y}H63`)
+    return line(`M5 16H15C26 16 25 ${y} 34 ${y}S42 16 53 16H63`)
+  }
+  // Spillway's 12AX7 breaks up sooner than the lower-gain 12AU7.
+  if (k === 'tube') return line(n === 1 ? 'M5 27H21C36 27 32 5 47 5H63' : 'M5 27C28 27 40 5 63 5')
+  if (k.endsWith('Mode') && label !== 'Bell' && d.label !== 'High Q') {
     const shelf = label === 'Shelf' ? 'M5 7H19C36 7 32 23 49 23H63' : 'M5 10C28 10 25 -5 35 16S42 22 63 22'
     return svg`<path transform=${k === 'aMode' ? '' : 'translate(68 0) scale(-1 1)'} d=${shelf}/>`
   }
-  if (k.endsWith('Q') || k === 'sharp' || label === 'Bell') {
+  if (k.endsWith('Q') || k === 'q' || d.label === 'High Q' || k === 'sharp' || label === 'Bell') {
     const w = label === 'Bell' ? 18 : 29 - 22 * i / (stops.length - 1)
     return line(`M4 24H${34 - w}C${34 - w / 2} 24 ${34 - w / 2} 6 34 6S${34 + w / 2} 24 ${34 + w} 24H64`)
   }
