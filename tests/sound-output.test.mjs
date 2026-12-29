@@ -62,6 +62,49 @@ async function soundPage(t) {
   return { page, source }
 }
 
+test('the Limiter rack meter preserves float peaks above the playback guard on both channels', async t => {
+  const { page, source } = await soundPage(t) ?? {}
+  if (!page) return
+  const rows = await page.evaluate(async code => {
+    const { SoundMixer, defaults } = await import(URL.createObjectURL(new Blob([code], { type: 'text/javascript' })))
+    const rows = []
+    for (const rate of [44100, 48000, 96000]) {
+      const ctx = new OfflineAudioContext(2, rate / 4, rate)
+      const mixer = new SoundMixer(ctx)
+      mixer.update(0, 9, {
+        ...defaults, audioLevel: 0, audioLimiterBypass: 1, audioImageBypass: 1, effectChains: { Master: [] },
+      }, 0)
+      await mixer.ready
+      // Inject known stereo samples at the limiter input. Keep the listener
+      // muted and render a separate copy of the playback guard for comparison.
+      mixer.fade.monitor.gain.value = 0
+      const signal = ctx.createBuffer(2, ctx.length, rate)
+      for (const [ear, level] of [.75, -1.25].entries()) {
+        const samples = signal.getChannelData(ear)
+        samples.fill(level / 4)
+        samples.fill(level, Math.floor(ctx.length / 2))
+      }
+      const input = ctx.createBufferSource()
+      input.buffer = signal
+      input.connect(mixer.fade.image.output)
+      input.start()
+      mixer.fade.limit.connect(ctx.destination)
+      const meter = () => [...mixer.meterLevels('Master', 'Limiter')]
+      meter()
+      const audio = await ctx.startRendering()
+      const frame = i => [0, 1].map(ear => audio.getChannelData(ear)[i])
+      rows.push({ rate, peaks: meter(), quiet: frame(2048), loud: frame(ctx.length - 1) })
+      mixer.close()
+    }
+    return rows
+  }, source)
+  for (const { rate, peaks, quiet, loud } of rows) {
+    assert.deepEqual(quiet, [.1875, -.3125], `linear playback at ${rate} Hz`)
+    assert.deepEqual(loud, [38 / 64, -38 / 64], `protected playback at ${rate} Hz`)
+    assert.deepEqual(peaks, [.75, 1.25], `float sample peaks at ${rate} Hz`)
+  }
+})
+
 test('Haptics processes only the send, follows the fade and lets either device be removed', async t => {
   const { page, source } = await soundPage(t) ?? {}
   if (!page) return

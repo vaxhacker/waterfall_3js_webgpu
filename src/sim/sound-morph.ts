@@ -169,6 +169,8 @@ function fader(ctx: BaseAudioContext, library: SpaceLibrary, key?: KeyReader) {
   // and worklet fallback. The monitor and broadcast retain their guard.
   const masterOut = ctx.createGain()
   const limiter = masterLimiter(image.output, masterOut)
+  // The compact rack meter and PCM export must share the limiter output.
+  // The playback guard changes samples above its knee before the speakers.
   const recording = pcmSource(masterOut)
   masterOut.connect(limit)
   limit.connect(output)
@@ -222,7 +224,7 @@ function fader(ctx: BaseAudioContext, library: SpaceLibrary, key?: KeyReader) {
     levels.close()
     output.disconnect()
   }
-  return { move, lead, levels, monitor, master, image, limiter, recording, limit, ports, weights, dive, close }
+  return { move, lead, levels, monitor, master, image, limiter, masterOut, recording, limit, ports, weights, dive, close }
 }
 
 // Each cue keeps its own voices, note clock, mixer, effects and room tail.
@@ -497,7 +499,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     if (id === 'Master') {
       if (!stage) return this.meters.get(this.output).peaks()
       if (stage === 'Stereoizer') return this.meters.get(this.fade.image.output).peaks()
-      if (stage === 'Limiter') return this.meters.get(this.fade.limit).peaks()
+      if (stage === 'Limiter') return this.meters.get(this.fade.masterOut).peaks()
       // Tape and EQ can move across the crossfader. Follow their owner
       // just as the EQ scope follows the current master route.
       if (stage !== 'Source' && stage !== 'Channel') {

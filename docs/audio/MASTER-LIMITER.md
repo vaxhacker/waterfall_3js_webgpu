@@ -32,7 +32,7 @@ The envelopes, perceptual weights and shaping profiles are original designs. The
 
 ## Reading the ceiling
 
-The amber marks show the selected ceiling. IN reads the driven signal and PRE reads before gain. L and R measure the limiter result including output trim. Classic, Adaptive and Punch apply the same gain to both channels. The playback guard and monitor volume sit downstream of the limiter meters.
+The amber marks show the selected ceiling. IN reads the driven signal and PRE reads before gain. L and R measure the limiter result including output trim. Classic, Adaptive and Punch apply the same gain to both channels. The compact L/R meter in the rack reads the same samples as audio export, before the playback guard and monitor volume. With bypass on, a peak above 0 dBFS can reach a floating-point export even when the speaker meter reads below 0 dBFS.
 
 | Peak detection | Meter | Reserve below the selected ceiling at 44.1 or 48 kHz |
 | --- | --- | --- |

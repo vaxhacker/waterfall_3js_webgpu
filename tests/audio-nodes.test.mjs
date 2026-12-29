@@ -588,6 +588,44 @@ test('stream meters stay connected between one-second reports, sleep with the mi
   assert.equal(analysers.length, 2)
 })
 
+test('the Master rack reads the limiter before playback protection across mute, bypass and deck swaps', t => {
+  const { mixer, run } = desk(t)
+  const sound = { ...m.defaults, ...silent, audioLevel: 75 }
+  const mix = new m.Crossfader({ index: 0, settings: sound }, 1)
+  mix.slot('B').settings = { ...sound, audioTempo: 143 }
+  const guard = mixer.fade.limit
+  const seen = []
+  const get = mixer.meters.get.bind(mixer.meters)
+  mixer.meters.get = tap => { seen.push(tap); return get(tap) }
+  let atLimiter
+  for (const position of [.25, .75, .5, .9]) {
+    mix.seek(position)
+    const bypass = position > .5
+    run(.08, { ...sound, audioLimiterBypass: Number(bypass), audioLevel: position === .5 ? 0 : 75 }, mix)
+    mixer.meterLevels('Master', 'Limiter')
+    const tap = seen.at(-1)
+    assert.ok(tap && tap !== guard, 'the playback guard must not replace the limiter reading')
+    atLimiter ??= tap
+    assert.equal(tap, atLimiter)
+    for (const side of ['A', 'B']) {
+      mixer.deckLevels(mix, side, true, 'Master', 'Limiter')
+      assert.equal(seen.at(-1), atLimiter)
+    }
+    mixer.meterLevels('Master', 'Stereoizer')
+    assert.equal(seen.at(-1), mixer.fade.image.output)
+    assert.notEqual(seen.at(-1), atLimiter)
+    mixer.meterLevels('Master')
+    assert.equal(seen.at(-1), mixer.output)
+    assert.notEqual(seen.at(-1), atLimiter)
+    mix.swap()
+  }
+  mixer.retire()
+  const before = seen.length
+  assert.deepEqual(mixer.meterLevels('Master', 'Limiter'), [0, 0])
+  assert.equal(seen.length, before)
+  mixer.close()
+})
+
 test('the Master image shares a tap and both decks keep their clocks when width moves', t => {
   const { ctx, mixer, run } = desk(t)
   const a = { ...m.defaults, ...silent, audioLevel: 60, audioBeat: 80 }
