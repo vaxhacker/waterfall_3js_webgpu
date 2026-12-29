@@ -30,7 +30,7 @@ export function settings(s: Scene, edit: Edit): Setting[] {
     }
     fields.push({ owner, key, label, reading: String(+value.toFixed(6)) + unit,
       domain: tip + ' · ' + min + unit + ' to ' + max + unit + ' · slider step ' + step + unit,
-      control: () => html`<div class="dial"  title=${tip}>
+      control: () => html`<div class="dial" title=${tip}>
       <span>${label}</span>${rangeInput({ label, value, min, max, step, unit, change, tip })}
       <input type="number" aria-label=${'Exact ' + label} min=${min} max=${max} step=${step}
         @keydown=${(e: KeyboardEvent) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }}

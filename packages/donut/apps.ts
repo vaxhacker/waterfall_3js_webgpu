@@ -12,9 +12,9 @@ import {
   RUN_DEG_PER_S, runList, SHAPES, softenEnd, writeSum, type RunKind, type UV,
 } from '@waterfallsim/donut/math'
 import { CODES } from '@waterfallsim/donut/math/codes'
-import { plain, termAt } from '@waterfallsim/donut/math/formula'
+import { plain, printTerm, termAt } from '@waterfallsim/donut/math/formula'
 import { chartTerms, isPrime, numberLine, setNumber } from '@waterfallsim/donut/math/primes'
-import { addTitle } from '@waterfallsim/donut/math/row'
+import { addTitle, amountDown, amountUp, rowAmount, startStep } from '@waterfallsim/donut/math/row'
 import { parseWhole } from '@waterfallsim/donut/math/parse'
 import { pullView } from '@waterfallsim/donut/extraction'
 import { calculusView } from '@waterfallsim/donut/laboratory'
@@ -182,11 +182,44 @@ export class DonutApps {
     const s = this.s
     const shape = SHAPES[s.shapeId]
     const add = (n: number) => this.edit({ terms: addNumber(this.s.terms, n) })
+    const touch = (event: PointerEvent, n: number) => {
+      if (event.pointerType === 'mouse') return
+      const chip = event.currentTarget as HTMLButtonElement
+      const drop = chip.closest('.instrument')!.querySelector<HTMLElement>('.drop')!
+      if (event.type === 'pointerdown') {
+        chip.setPointerCapture(event.pointerId)
+        chip.dataset.dragged = ''
+        return
+      }
+      if (!chip.hasPointerCapture(event.pointerId)) return
+      const {clientX:x, clientY:y} = event
+      const r = drop.getBoundingClientRect()
+      const inside = x >= r.left && x <= r.right && y >= r.top && y <= r.bottom
+      if (event.type === 'pointermove') {
+        const b = chip.getBoundingClientRect()
+        if (x < b.left || x > b.right || y < b.top || y > b.bottom) chip.dataset.dragged = 'yes'
+        drop.toggleAttribute('data-hit',inside)
+        return
+      }
+      drop.removeAttribute('data-hit')
+      if (inside && event.type === 'pointerup') {
+        chip.dataset.dragged = 'yes'
+        add(n)
+      }
+    }
     const chips = [-6,-5,-4,-3,-2,-1,0,1,2,3,4,5,6,2.5]
     return html`<h3>${addTitle(shape.n)}</h3>
       <div class="chips">${chips.map(n => html`<button draggable="true" aria-label=${'Add ' + n}
         @dragstart=${(e: DragEvent) => e.dataTransfer?.setData('application/x-donut-number', String(n))}
-        @click=${() => add(n)}>${n}</button>`)}</div>
+        @pointerdown=${(e: PointerEvent) => touch(e,n)}
+        @pointermove=${(e: PointerEvent) => touch(e,n)}
+        @pointerup=${(e: PointerEvent) => touch(e,n)}
+        @pointercancel=${(e: PointerEvent) => touch(e,n)}
+        @click=${(e: MouseEvent) => {
+          const chip = e.currentTarget as HTMLButtonElement
+          if (!e.detail || !chip.dataset.dragged) add(n)
+          delete chip.dataset.dragged
+        }}>${n}</button>`)}</div>
       <form class="row" @submit=${(e: SubmitEvent) => {
         e.preventDefault()
         const field = (e.currentTarget as HTMLFormElement).querySelector('input')!
@@ -223,6 +256,21 @@ export class DonutApps {
       <circle cx="3" cy=${y} r="2.4" fill="white"/></svg>`
   }
 
+  private steps(t: Term) {
+    const length = lengthOf(t.amount)
+    const angle = directionOf(t.amount) ?? 0
+    const apply = (size: number, phase: number) => {
+      const amount = rowAmount(size,phase)
+      this.edit({ terms: this.s.terms.map(w => w.id === t.id ? { ...w, amount } : w) })
+    }
+    return html`<div class="buttons">
+      <button ?disabled=${!length} @click=${() => apply(amountDown(length), angle)}>−0.5</button>
+      <button ?disabled=${length >= 3} @click=${() => apply(amountUp(length), angle)}>+0.5</button>
+      <button ?disabled=${!length} @click=${() => apply(length,startStep(angle,-1))}>−15°</button>
+      <button ?disabled=${!length} @click=${() => apply(length,startStep(angle,1))}>+15°</button>
+    </div>`
+  }
+
   private waves() {
     const s = this.s
     const full = waveFull(Math.max(0, ...s.terms.map(t => lengthOf(t.amount))))
@@ -235,6 +283,7 @@ export class DonutApps {
           <button aria-label=${'Remove ' + t.n} @click=${() => this.edit({ terms: s.terms.filter(v => v !== t) })}>Remove</button>
         </div>
         ${this.lane(t, full)}${fields.slice(3 * i, 3 * i + 3).map(fieldView)}
+        ${this.steps(t)}
       </section>`)}`
   }
 
@@ -345,9 +394,13 @@ export class DonutApps {
       <button @click=${() => this.edit({ azimuth: -37.5, elevation: 30, zoom: 1 })}>Reset view</button>`
   }
   private probe() {
-    const p = readPoint(this.s)
+    const s = this.s
+    const at = livePoint(s)
+    const p = readPoint(s, at)
     const direction = directionOf(p)
     return html`${this.viewfinder('probe')}${this.controls('probe')}
+      ${s.measure !== 'off' ? html`<small>Marker at ${fmtNum(at.u)} · ${fmtNum(at.v)}.
+        White dot ${fmtPair(readPoint(s))}</small>` : nothing}
       <output>${fmtPair(p)} · Length ${fmtNum(lengthOf(p))} · ${direction === null ? 'No direction' : fmtDeg(direction)}</output>
       <details><summary>Work through the pair</summary><p>${lengthWorking(p)}</p><p>${directionWorking(p)}</p></details>`
   }
@@ -398,7 +451,13 @@ export class DonutApps {
   }
   private math() {
     const s = this.s
+    const whole = (part: 'cos' | 'sin') => s.terms.map((t,i) => {
+      const { sign, body } = printTerm(SHAPES[s.shapeId],t,part)
+      return (sign < 0 ? ' − ' : i ? ' + ' : '') + plain(body)
+    }).join('') || '0'
     return sample(s, () => html`<output>${writeSum(SHAPES[s.shapeId], s.terms)}</output>
+      <h3>Whole function</h3>
+      <output>x = ${whole('cos')}<br>y = ${whole('sin')}</output>
       <h3>At the dot · ${fmtPair(readPoint(s))}</h3>
       ${s.terms.map(t => {
         const at = termAt(SHAPES[s.shapeId], t, s.probe.u, s.probe.v)

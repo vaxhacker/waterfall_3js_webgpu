@@ -48,7 +48,7 @@ export const styles = css`
   article { display: grid; gap: 12px; line-height: 1.58; user-select: text }
   article h2 { font-size: 24px; letter-spacing: -.04em; margin: 0; line-height: 1.12 }
   article p { font-size: 15px }
-  .row small { flex: none }
+  .row small, .row b:has(+ select) { flex: none }
   .row button { flex: none }
   .row, .buttons, .choice { display: flex; gap: 7px; align-items: center; justify-content: space-between }
   .buttons { flex-wrap: wrap; justify-content: start }
@@ -78,6 +78,8 @@ export const styles = css`
   @media(max-width: 820px) { donut-preview { height: 126px } }
   :host([light]) { filter: invert(1) hue-rotate(180deg) }
   .drop { border: 1px dashed #91dbf586; border-radius: 12px; padding: 9px; text-align: center }
+  .chips button { touch-action: none }
+  .drop[data-hit] { border-color: var(--aqua); background: #82ffeb22 }
   .drop canvas { margin: 8px 0 }
   section { display: grid; gap: 6px; padding-top: 9px; border-top: 1px solid #d7e6ff21 }
   summary { cursor: pointer; padding-block: 7px; font-weight: bold }
