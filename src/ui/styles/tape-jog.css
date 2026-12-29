@@ -77,4 +77,6 @@ button {
 :host([deck]) .counter { font-size: 14px; }
 :host([deck]) .counter:disabled { font-size: 10px; }
 .speed { text-align: center; font: 700 12px/1.4 monospace; letter-spacing: .06em; }
-:focus-visible { outline: 2px solid var(--aqua, #71ddf1); outline-offset: 2px; }
+.adjust:focus-visible { text-decoration: underline; text-underline-offset: 3px; }
+.counter:focus-visible { background: #80400f; color: white; }
+.roller:focus-visible { filter: brightness(1.6); }

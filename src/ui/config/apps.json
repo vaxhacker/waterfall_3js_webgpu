@@ -1008,7 +1008,7 @@
       "tape",
       "rewind"
     ],
-    "use": "Set how the wheel pulls, coasts and brakes. Drag left to hear the last two minutes in your speakers.",
+    "use": "Rewind up to two minutes of sound in your speakers. Set how the wheel coasts and brakes.",
     "lore": "The night shift kept asking for one more listen. Stores issued them two minutes of tape."
   },
   "sensor": {
