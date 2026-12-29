@@ -204,3 +204,12 @@ binding-outputs + .actions { justify-content:space-between; }
   .rack { height:auto; max-height:none; min-height:0; }
   .monitor > input-mirror { min-height:0; }
 }
+
+.midi-panel { padding:14px 18px; display:grid; gap:10px; }
+.midi-panel > div { display:flex; gap:8px; align-items:center; flex-wrap:wrap; justify-content:space-between; }
+.midi-panel small { color:var(--muted); }
+.midi-panel > .midi-grid { display:grid; grid-template-columns:repeat(8,minmax(0,1fr)); gap:4px; }
+.midi-grid button { padding:6px 0; font:13px monospace; background:linear-gradient(to top,#2d8974 var(--amount),#283b47 var(--amount)); }
+.midi-grid button[aria-pressed=true] { outline:2px solid var(--mint); outline-offset:-2px; color:var(--mint); }
+.midi-panel select { flex:1; min-width:90px; width:auto; }
+.midi-panel > div > b { min-width:0; overflow-wrap:anywhere; }

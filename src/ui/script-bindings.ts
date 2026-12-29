@@ -13,7 +13,7 @@ export const bindingCommands = [
   ['bindings', 'bindings("pad:b11")', 'List one input or omit it for all assignments. Each row gives source, target, percent, shape, attack ms, release ms and mode.'],
   ['bindingInputs', 'bindingInputs("R3")', 'Find button, stick and keyboard IDs. Returns IDs you can pass to bindings.'],
   ['bindingTargets', 'bindingTargets("spray")', 'Find commands, movements and signed sliders. A minus sign lowers a slider.'],
-  ['bindInput', 'bindInput("pad:b7", "+spray", { amount: 55, shape: "Early", attack: 140, release: 720 })', 'Add or update one output. Commands take a threshold and shape. Sliders also accept mode "Hold" for a temporary offset or "Adjust" to edit the scene.'],
+  ['bindInput', 'bindInput("pad:b7", "+spray", { amount: 55, shape: "Early", attack: 140, release: 720 })', 'Add or update one output. Commands take a threshold and shape. Choose "Hold" for a temporary offset, "Adjust" for continuous travel or "Absolute" to follow a physical fader.'],
   ['unbindInput', 'unbindInput("pad:b7", "+spray")', 'Remove this output. Omit the target to clear the input.'],
   ['moveBindings', 'moveBindings("pad:b11", "key:-")', 'Move all outputs to a free input.'],
   ['gamepads', 'gamepads({ enabled: true, deadZone: 16 })', 'Read with gamepads(). Set enabled to true or false and deadZone from 5 to 50 percent.'],
@@ -134,7 +134,8 @@ export class BindingLine {
         const { outputs } = previewBinding(profile, base, { source: first, level: second, ...options(name, args.slice(2)) })
         list(outputs.map(({ target, held, released }) => ({ text: `${target} · ${held}%`,
           note: released === undefined ? outputName(target, base) : `${released}% after release` })))
-        return outputs.map(({ target, held, released }) => released === undefined ? [target, held] : [target, held, released])
+        return outputs.map(({ target, held, released }): (string | number)[] =>
+          released === undefined ? [String(target), held] : [String(target), held, released])
       }
       case 'showBinding': {
         limit(2)

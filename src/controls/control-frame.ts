@@ -11,8 +11,8 @@ export function shifted(key: Parameter, value: number, amount: number) {
   return relativeValue(key, value, amount)
 }
 
-/** Hold routes are sampled before normal scene modulation. Only Adjust writes
- * settings. The editable scene, Undo, saves and scene links never see a hold. */
+/** Hold routes are sampled before normal scene modulation. Adjust and Absolute
+ * write settings. The editable scene, Undo, saves and scene links never see a hold. */
 export class ControlFrame {
   private offsets: ReadonlyMap<Parameter, number> = new Map()
   get active() { return !!this.offsets.size }
