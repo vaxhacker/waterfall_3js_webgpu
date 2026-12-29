@@ -1,0 +1,1386 @@
+{
+  "stack-main": [
+    {
+      "tag": "02",
+      "info": []
+    },
+    {
+      "tag": "10",
+      "info": []
+    },
+    {
+      "tag": "18",
+      "info": []
+    },
+    {
+      "tag": "26",
+      "info": []
+    },
+    {
+      "tag": "36",
+      "info": []
+    },
+    {
+      "reads": [
+        0,
+        24,
+        24,
+        24,
+        24,
+        24,
+        24,
+        24,
+        24,
+        24,
+        24,
+        24,
+        24,
+        24,
+        24,
+        24,
+        24,
+        24,
+        24,
+        24,
+        24,
+        24,
+        24,
+        24,
+        24,
+        24,
+        24,
+        24,
+        24,
+        24,
+        24,
+        24,
+        24,
+        24,
+        24,
+        24
+      ]
+    }
+  ],
+  "stack-pr": [
+    {
+      "tag": "02",
+      "info": []
+    },
+    {
+      "tag": "10",
+      "info": []
+    },
+    {
+      "tag": "18",
+      "info": []
+    },
+    {
+      "tag": "26",
+      "info": []
+    },
+    {
+      "tag": "36",
+      "info": []
+    },
+    {
+      "reads": [
+        0,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ]
+    }
+  ],
+  "mixer-main": [
+    {
+      "tag": "01",
+      "info": [
+        [
+          "mixer",
+          115.1875,
+          8,
+          1120,
+          884,
+          false,
+          false
+        ]
+      ]
+    },
+    {
+      "tag": "02",
+      "info": [
+        [
+          "mixer",
+          115.1875,
+          8,
+          1120,
+          884,
+          false,
+          false
+        ],
+        [
+          "agate",
+          261,
+          88,
+          918,
+          804,
+          false,
+          false
+        ]
+      ]
+    },
+    {
+      "tag": "03",
+      "info": [
+        [
+          "mixer",
+          115.1875,
+          8,
+          1120,
+          884,
+          false,
+          false
+        ],
+        [
+          "agate",
+          356.5,
+          88,
+          918,
+          804,
+          false,
+          false
+        ]
+      ]
+    },
+    {
+      "tag": "04",
+      "info": [
+        [
+          "mixer",
+          115.1875,
+          8,
+          1120,
+          884,
+          false,
+          false
+        ],
+        [
+          "agate",
+          452,
+          88,
+          918,
+          804,
+          false,
+          false
+        ]
+      ]
+    },
+    {
+      "tag": "05",
+      "info": [
+        [
+          "mixer",
+          115.1875,
+          8,
+          1120,
+          884,
+          false,
+          false
+        ],
+        [
+          "agate",
+          329.75,
+          88,
+          918,
+          804,
+          false,
+          false
+        ]
+      ]
+    },
+    {
+      "whenMixerRaised": false
+    },
+    {
+      "tag": "06",
+      "info": [
+        [
+          "mixer",
+          115.1875,
+          8,
+          1120,
+          884,
+          false,
+          false
+        ],
+        [
+          "agate",
+          329.75,
+          88,
+          918,
+          804,
+          false,
+          false
+        ]
+      ]
+    },
+    {
+      "whenMixerClosed": true
+    },
+    {
+      "tag": "07",
+      "info": [
+        [
+          "agate",
+          329.75,
+          88,
+          918,
+          804,
+          false,
+          false
+        ]
+      ]
+    }
+  ],
+  "mixer-pr": [
+    {
+      "tag": "01",
+      "info": [
+        [
+          "mixer",
+          115.1875,
+          8,
+          1120,
+          884,
+          false,
+          false
+        ]
+      ]
+    },
+    {
+      "tag": "02",
+      "info": [
+        [
+          "mixer",
+          115.1875,
+          8,
+          1120,
+          884,
+          false,
+          false
+        ],
+        [
+          "agate",
+          261,
+          88,
+          918,
+          804,
+          false,
+          false
+        ]
+      ]
+    },
+    {
+      "tag": "03",
+      "info": [
+        [
+          "mixer",
+          115.1875,
+          8,
+          1120,
+          884,
+          false,
+          false
+        ],
+        [
+          "agate",
+          356.5,
+          88,
+          918,
+          804,
+          false,
+          false
+        ]
+      ]
+    },
+    {
+      "tag": "04",
+      "info": [
+        [
+          "mixer",
+          115.1875,
+          8,
+          1120,
+          884,
+          false,
+          false
+        ],
+        [
+          "agate",
+          452,
+          88,
+          918,
+          804,
+          false,
+          false
+        ]
+      ]
+    },
+    {
+      "tag": "05",
+      "info": [
+        [
+          "mixer",
+          115.1875,
+          8,
+          1120,
+          884,
+          false,
+          false
+        ],
+        [
+          "agate",
+          329.75,
+          88,
+          918,
+          804,
+          false,
+          false
+        ]
+      ]
+    },
+    {
+      "whenMixerRaised": false
+    },
+    {
+      "tag": "06",
+      "info": [
+        [
+          "mixer",
+          115.1875,
+          8,
+          1120,
+          884,
+          false,
+          false
+        ],
+        [
+          "agate",
+          329.75,
+          88,
+          918,
+          804,
+          false,
+          false
+        ]
+      ]
+    },
+    {
+      "whenMixerClosed": true
+    },
+    {
+      "tag": "07",
+      "info": [
+        [
+          "agate",
+          329.75,
+          88,
+          918,
+          804,
+          false,
+          false
+        ]
+      ]
+    }
+  ],
+  "bank-main": [
+    {
+      "tag": "01",
+      "info": [
+        [
+          "desktop-meter-test",
+          100,
+          116,
+          1220,
+          622,
+          false,
+          false
+        ]
+      ]
+    },
+    {
+      "tag": "02",
+      "info": [
+        [
+          "agate",
+          30,
+          112,
+          918,
+          804,
+          false,
+          false
+        ],
+        [
+          "desktop-meter-test",
+          100,
+          116,
+          1220,
+          622,
+          false,
+          false
+        ]
+      ]
+    },
+    {
+      "left": [
+        63,
+        7,
+        28
+      ]
+    },
+    {
+      "tag": "03",
+      "info": [
+        [
+          "agate",
+          266,
+          88,
+          918,
+          804,
+          false,
+          false
+        ],
+        [
+          "desktop-meter-test",
+          100,
+          116,
+          1220,
+          622,
+          false,
+          false
+        ]
+      ]
+    },
+    {
+      "right": [
+        63,
+        7,
+        28
+      ]
+    },
+    {
+      "tag": "04",
+      "info": [
+        [
+          "agate",
+          502,
+          88,
+          918,
+          804,
+          false,
+          false
+        ],
+        [
+          "desktop-meter-test",
+          100,
+          116,
+          1220,
+          622,
+          false,
+          false
+        ]
+      ]
+    },
+    {
+      "tag": "05",
+      "info": [
+        [
+          "agate",
+          502,
+          88,
+          918,
+          44,
+          false,
+          true
+        ],
+        [
+          "desktop-meter-test",
+          100,
+          116,
+          1220,
+          622,
+          false,
+          false
+        ]
+      ]
+    },
+    {
+      "folded": [
+        0,
+        0,
+        98
+      ]
+    }
+  ],
+  "bank-pr": [
+    {
+      "tag": "01",
+      "info": [
+        [
+          "desktop-meter-test",
+          100,
+          116,
+          1220,
+          622,
+          false,
+          false
+        ]
+      ]
+    },
+    {
+      "tag": "02",
+      "info": [
+        [
+          "agate",
+          30,
+          112,
+          918,
+          804,
+          false,
+          false
+        ],
+        [
+          "desktop-meter-test",
+          100,
+          116,
+          1220,
+          622,
+          false,
+          false
+        ]
+      ]
+    },
+    {
+      "left": [
+        63,
+        7,
+        28
+      ]
+    },
+    {
+      "tag": "03",
+      "info": [
+        [
+          "agate",
+          266,
+          88,
+          918,
+          804,
+          false,
+          false
+        ],
+        [
+          "desktop-meter-test",
+          100,
+          116,
+          1220,
+          622,
+          false,
+          false
+        ]
+      ]
+    },
+    {
+      "right": [
+        63,
+        7,
+        28
+      ]
+    },
+    {
+      "tag": "04",
+      "info": [
+        [
+          "agate",
+          502,
+          88,
+          918,
+          804,
+          false,
+          false
+        ],
+        [
+          "desktop-meter-test",
+          100,
+          116,
+          1220,
+          622,
+          false,
+          false
+        ]
+      ]
+    },
+    {
+      "tag": "05",
+      "info": [
+        [
+          "agate",
+          502,
+          88,
+          918,
+          44,
+          false,
+          true
+        ],
+        [
+          "desktop-meter-test",
+          100,
+          116,
+          1220,
+          622,
+          false,
+          false
+        ]
+      ]
+    },
+    {
+      "folded": [
+        0,
+        0,
+        98
+      ]
+    }
+  ],
+  "resize-main": [
+    {
+      "tag": "01",
+      "info": [
+        [
+          "waterfallscript",
+          14.390625,
+          88,
+          540,
+          780,
+          false,
+          false
+        ]
+      ]
+    },
+    {
+      "tag": "02",
+      "info": [
+        [
+          "waterfallscript",
+          14.390625,
+          88,
+          715,
+          690,
+          false,
+          false
+        ]
+      ]
+    },
+    {
+      "tag": "03",
+      "info": [
+        [
+          "waterfallscript",
+          14.390625,
+          88,
+          890,
+          600,
+          false,
+          false
+        ]
+      ]
+    },
+    {
+      "saved": [
+        890,
+        600
+      ],
+      "usual": {
+        "x": 14.390625,
+        "y": 88,
+        "width": 540,
+        "height": 780
+      }
+    },
+    {
+      "tag": "04",
+      "info": [
+        [
+          "waterfallscript",
+          14.390625,
+          88,
+          882,
+          648,
+          false,
+          false
+        ]
+      ]
+    },
+    {
+      "restored": {
+        "x": 14.390625,
+        "y": 88,
+        "width": 882,
+        "height": 648
+      },
+      "saved": [
+        882,
+        648
+      ]
+    },
+    {
+      "tag": "05",
+      "info": [
+        [
+          "waterfallscript",
+          14.390625,
+          88,
+          882,
+          648,
+          false,
+          false
+        ]
+      ]
+    },
+    {
+      "tag": "06",
+      "info": [
+        [
+          "waterfallscript",
+          14.390625,
+          88,
+          540,
+          780,
+          false,
+          false
+        ]
+      ]
+    }
+  ],
+  "resize-pr": [
+    {
+      "tag": "01",
+      "info": [
+        [
+          "waterfallscript",
+          14.390625,
+          88,
+          540,
+          780,
+          false,
+          false
+        ]
+      ]
+    },
+    {
+      "tag": "02",
+      "info": [
+        [
+          "waterfallscript",
+          14.390625,
+          88,
+          715,
+          690,
+          false,
+          false
+        ]
+      ]
+    },
+    {
+      "tag": "03",
+      "info": [
+        [
+          "waterfallscript",
+          14.390625,
+          88,
+          890,
+          600,
+          false,
+          false
+        ]
+      ]
+    },
+    {
+      "saved": [
+        890,
+        600
+      ],
+      "usual": {
+        "x": 14.390625,
+        "y": 88,
+        "width": 540,
+        "height": 780
+      }
+    },
+    {
+      "tag": "04",
+      "info": [
+        [
+          "waterfallscript",
+          14.390625,
+          88,
+          882,
+          648,
+          false,
+          false
+        ]
+      ]
+    },
+    {
+      "restored": {
+        "x": 14.390625,
+        "y": 88,
+        "width": 882,
+        "height": 648
+      },
+      "saved": [
+        882,
+        648
+      ]
+    },
+    {
+      "tag": "05",
+      "info": [
+        [
+          "waterfallscript",
+          14.390625,
+          88,
+          882,
+          648,
+          false,
+          false
+        ]
+      ]
+    },
+    {
+      "tag": "06",
+      "info": [
+        [
+          "waterfallscript",
+          14.390625,
+          88,
+          540,
+          780,
+          false,
+          false
+        ]
+      ]
+    }
+  ],
+  "keys-main": [
+    {
+      "tag": "01",
+      "info": [
+        [
+          "agate",
+          261,
+          88,
+          918,
+          804,
+          false,
+          false
+        ],
+        [
+          "waterfallscript",
+          14.390625,
+          88,
+          540,
+          780,
+          false,
+          false
+        ]
+      ]
+    },
+    {
+      "tag": "02",
+      "info": [
+        [
+          "agate",
+          261,
+          88,
+          918,
+          804,
+          false,
+          false
+        ],
+        [
+          "waterfallscript",
+          694.390625,
+          112,
+          540,
+          780,
+          false,
+          false
+        ]
+      ]
+    },
+    {
+      "tag": "03",
+      "info": [
+        [
+          "agate",
+          261,
+          88,
+          918,
+          804,
+          false,
+          false
+        ],
+        [
+          "waterfallscript",
+          694,
+          112,
+          540,
+          44,
+          false,
+          true
+        ]
+      ]
+    },
+    {
+      "tag": "04",
+      "info": [
+        [
+          "agate",
+          261,
+          88,
+          918,
+          804,
+          false,
+          false
+        ],
+        [
+          "waterfallscript",
+          694,
+          592,
+          540,
+          44,
+          false,
+          true
+        ]
+      ]
+    },
+    {
+      "tag": "05",
+      "info": [
+        [
+          "agate",
+          261,
+          88,
+          918,
+          804,
+          false,
+          false
+        ],
+        [
+          "waterfallscript",
+          694,
+          112,
+          540,
+          780,
+          false,
+          false
+        ]
+      ]
+    },
+    {
+      "tag": "06",
+      "info": [
+        [
+          "agate",
+          261,
+          88,
+          918,
+          804,
+          false,
+          false
+        ],
+        [
+          "waterfallscript",
+          14.390625,
+          88,
+          540,
+          780,
+          false,
+          false
+        ]
+      ]
+    }
+  ],
+  "keys-pr": [
+    {
+      "tag": "01",
+      "info": [
+        [
+          "agate",
+          261,
+          88,
+          918,
+          804,
+          false,
+          false
+        ],
+        [
+          "waterfallscript",
+          14.390625,
+          88,
+          540,
+          780,
+          false,
+          false
+        ]
+      ]
+    },
+    {
+      "tag": "02",
+      "info": [
+        [
+          "agate",
+          261,
+          88,
+          918,
+          804,
+          false,
+          false
+        ],
+        [
+          "waterfallscript",
+          694.390625,
+          112,
+          540,
+          780,
+          false,
+          false
+        ]
+      ]
+    },
+    {
+      "tag": "03",
+      "info": [
+        [
+          "agate",
+          261,
+          88,
+          918,
+          804,
+          false,
+          false
+        ],
+        [
+          "waterfallscript",
+          694,
+          112,
+          540,
+          44,
+          false,
+          true
+        ]
+      ]
+    },
+    {
+      "tag": "04",
+      "info": [
+        [
+          "agate",
+          261,
+          88,
+          918,
+          804,
+          false,
+          false
+        ],
+        [
+          "waterfallscript",
+          694,
+          592,
+          540,
+          44,
+          false,
+          true
+        ]
+      ]
+    },
+    {
+      "tag": "05",
+      "info": [
+        [
+          "agate",
+          261,
+          88,
+          918,
+          804,
+          false,
+          false
+        ],
+        [
+          "waterfallscript",
+          694,
+          112,
+          540,
+          780,
+          false,
+          false
+        ]
+      ]
+    },
+    {
+      "tag": "06",
+      "info": [
+        [
+          "agate",
+          261,
+          88,
+          918,
+          804,
+          false,
+          false
+        ],
+        [
+          "waterfallscript",
+          14.390625,
+          88,
+          540,
+          780,
+          false,
+          false
+        ]
+      ]
+    }
+  ],
+  "phone-main": [
+    {
+      "tag": "01",
+      "info": [
+        [
+          "waterfallscript",
+          8,
+          281.359375,
+          374,
+          472.625,
+          false,
+          false
+        ]
+      ]
+    },
+    {
+      "tag": "02",
+      "info": [
+        [
+          "waterfallscript",
+          8,
+          149.171875,
+          374,
+          472.625,
+          false,
+          false
+        ]
+      ]
+    },
+    {
+      "tag": "03",
+      "info": [
+        [
+          "waterfallscript",
+          8,
+          17,
+          374,
+          472.625,
+          false,
+          false
+        ]
+      ]
+    },
+    {
+      "tag": "04",
+      "info": [
+        [
+          "waterfallscript",
+          8,
+          68,
+          374,
+          44,
+          false,
+          true
+        ]
+      ]
+    },
+    {
+      "tag": "05",
+      "info": [
+        [
+          "waterfallscript",
+          8,
+          614,
+          374,
+          44,
+          false,
+          true
+        ]
+      ]
+    },
+    {
+      "position": {
+        "x": 8,
+        "y": 281.359375,
+        "width": 374,
+        "height": 472.625
+      },
+      "end": {
+        "x": 8,
+        "y": 363,
+        "width": 374,
+        "height": 472.625
+      }
+    },
+    {
+      "tag": "06",
+      "info": [
+        [
+          "waterfallscript",
+          8,
+          363,
+          374,
+          472.625,
+          false,
+          false
+        ]
+      ]
+    }
+  ],
+  "phone-pr": [
+    {
+      "tag": "01",
+      "info": [
+        [
+          "waterfallscript",
+          8,
+          281.359375,
+          374,
+          472.625,
+          false,
+          false
+        ]
+      ]
+    },
+    {
+      "tag": "02",
+      "info": [
+        [
+          "waterfallscript",
+          8,
+          149.171875,
+          374,
+          472.625,
+          false,
+          false
+        ]
+      ]
+    },
+    {
+      "tag": "03",
+      "info": [
+        [
+          "waterfallscript",
+          8,
+          17,
+          374,
+          472.625,
+          false,
+          false
+        ]
+      ]
+    },
+    {
+      "tag": "04",
+      "info": [
+        [
+          "waterfallscript",
+          8,
+          68,
+          374,
+          44,
+          false,
+          true
+        ]
+      ]
+    },
+    {
+      "tag": "05",
+      "info": [
+        [
+          "waterfallscript",
+          8,
+          614,
+          374,
+          44,
+          false,
+          true
+        ]
+      ]
+    },
+    {
+      "position": {
+        "x": 8,
+        "y": 281.359375,
+        "width": 374,
+        "height": 472.625
+      },
+      "end": {
+        "x": 8,
+        "y": 363,
+        "width": 374,
+        "height": 472.625
+      }
+    },
+    {
+      "tag": "06",
+      "info": [
+        [
+          "waterfallscript",
+          8,
+          363,
+          374,
+          472.625,
+          false,
+          false
+        ]
+      ]
+    }
+  ]
+}
