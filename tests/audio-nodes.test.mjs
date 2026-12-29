@@ -26,7 +26,7 @@ const { outputFiles } = await build({
       export { SoundMixer } from './src/sim/sound-morph'
       export { Crossfader } from './src/sim/crossfader'
       export { renderSettings, carryFeedback, modulate } from './src/sim/modulation'
-      export { defaults } from './src/sim/settings'
+      export { defaults, presets, presetView } from './src/sim/settings'
       export const timers = standInTimers`,
     resolveDir: process.cwd(),
   },
@@ -382,6 +382,38 @@ function desk(t, sample, ceiling) {
   return { ctx, mixer, run }
 }
 const silent = Object.fromEntries(['Synth', 'Grains', 'Drops', 'Beat', 'Euclid'].map(name => [`audio${name}`, 0]))
+
+test('the running mixer and its voices cannot read scene controls behind Sens0R', t => {
+  const { ctx, mixer } = desk(t)
+  t.after(() => mixer.close())
+  // Check every setting read, including computed keys and reads in helpers.
+  // The legacy Dive filter dials belong to audio. The camera and immersion do not.
+  const musical = new Set(['diveMuffle', 'diveCutoff', 'scriptureWords', 'effectChains', 'vintageEQ', 'vintageFX',
+    'routes', 'chainLanes', 'routeAmounts', 'routeRanges', 'sceneDepth'])
+  const violations = new Set()
+  const visited = new Set()
+  for (const [index, { name }] of m.presets.entries()) {
+    const base = m.presetView(index)
+    const inputs = Object.keys(base.chainLanes).filter(k => k.startsWith('audio') && (base.routes[k] & 16))
+    const disconnected = Object.assign(base, { routes: {}, chainLanes: {}, routeAmounts: {}, audioLevel: 50 })
+    const guard = new Proxy(disconnected, {
+      get(target, key, receiver) {
+        if (typeof key === 'string' && Object.hasOwn(m.defaults, key) && !key.startsWith('audio') && !musical.has(key))
+          violations.add(key + ' in ' + name)
+        return Reflect.get(target, key, receiver)
+      },
+    })
+    for (const key of inputs) visited.add(key)
+    for (let frame = 0; frame < 2; frame++) {
+      ctx.currentTime += .08
+      mixer.updateScene(guard, ctx.currentTime)
+      for (const refill of m.timers) refill()
+    }
+  }
+  for (const key of ['audioHammerStrike', 'audioMacawStrike', 'audioDiveInput', 'audioWaterInput'])
+    assert.ok(visited.has(key), 'missing exercise for ' + key)
+  assert.deepEqual([...violations], [])
+})
 
 test('BEAT DEVIL follows the audio refill between pictures and respects a solo monitor', t => {
   const { ctx, mixer } = desk(t)
@@ -925,7 +957,7 @@ test('a volume that moves before the cut of a tour leaves the old scene in its b
   run(5, from)
   mixer.jump(from, to)
   const step = mixer.readStep()
-  mixer.update(3, 8, { ...from, audioLevel: 12 }, ctx.currentTime, undefined, undefined, undefined, undefined, true)
+  mixer.update(3, 8, { ...from, audioLevel: 12 }, ctx.currentTime, undefined, undefined, true)
   for (let i = 0; i < 5; i++) {
     ctx.currentTime += .04
     for (const tick of m.timers) tick()
@@ -1181,7 +1213,6 @@ test('a source window owns notes, tail and grain holds on either side of the aud
     })
     deck.tapMeter = () => name
     deck.tapeMeter = id => name + id
-    deck.ping = () => name === 'A'
     deck.meterLevels = () => name === 'A' ? [.8, .7] : [.2, .3]
   }
   const meters = (rack, deck) => {
@@ -1209,8 +1240,7 @@ test('a source window owns notes, tail and grain holds on either side of the aud
   assert.equal(onB.hole('Grains'), 'B-hole')
   assert.equal(onB.tapMeter(), 'B')
   assert.equal(onA.tapeMeter('TapeB'), 'ATapeB')
-  assert.equal(onA.ping({ track: 'Grains' }), true)
-  assert.equal(onB.ping({ track: 'Grains' }), false)
+  assert.ok(!('ping' in onA) && !('ping' in onB))
   assert.deepEqual(onA.meterLevels('Grains'), [.8, .7])
   assert.deepEqual(onB.meterLevels('Grains'), [.2, .3])
   upA()

@@ -204,6 +204,21 @@ a.brand:is(:hover, :focus-visible),
   position: relative;
   touch-action: none;
 }
+.volume[data-tape]::before {
+  content: '';
+  position: absolute;
+  bottom: 1px;
+  right: 1px;
+  width: 15px;
+  height: 9px;
+  border-radius: 2px;
+  border: 1px solid #271b0f;
+  background:
+    radial-gradient(circle at 4px 45%, #271b0f 2px, transparent 2.5px),
+    radial-gradient(circle at 11px 45%, #271b0f 2px, transparent 2.5px),
+    #ffb254;
+  pointer-events: none;
+}
 .math-button {
   padding: 12px 15px;
   border-radius: var(--desk-round, 12px);

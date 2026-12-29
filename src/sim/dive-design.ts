@@ -31,11 +31,11 @@ export const diveDials = defineDials({
   ],
   diveMuffle: [
     85, 'Underwater muffle', 0, 100, 1, '%',
-    'Blend in a low-pass filter as the listener submerges. Zero keeps the original mix at every depth.',
+    'Set filter depth for Immersion signal in Sens0R. Map Dive level there to follow the camera.',
   ],
   diveCutoff: [
     720, 'Underwater low-pass', 90, 8000, 10, 'Hz',
-    'Lower the cutoff to soften more of the submerged mix. The dry signal returns as the camera rises.',
+    'Lower the cutoff to soften more of the submerged mix. The dry signal returns at zero input.',
   ],
 })
 

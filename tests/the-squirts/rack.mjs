@@ -5,6 +5,7 @@ import { build } from 'esbuild'
 
 async function kernels() {
   const names = [
+    'jog-kernel', 'blkhole-design', 'blkhole-processor',
     'hardware', 'converter-design', 'converter-kernel', 'audiowarmer-catalog', 'audiowarmer-processor',
     'glue-design', 'glue-processor', 'space-design', 'space-echo', 'tape-design', 'tape-kernel',
     'fumarole-design', 'fumarole-processor', 'reverb-design', 'room-network',
@@ -162,5 +163,6 @@ export async function prepare({ lockControls = false } = {}) {
     }
     return { settings, process, move }
   }
-  return { banks, stage }
+  const { jogKernel, holeSource, holePresets, blkhole } = m
+  return { banks, stage, jogKernel, holeSource, holePresets, blkhole }
 }

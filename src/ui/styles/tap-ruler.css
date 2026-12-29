@@ -192,9 +192,3 @@ svg path { vector-effect: non-scaling-stroke; stroke-width: 5px; }
 .row i { display:block; position:absolute; width:4px; transform:translate(-50%,-50%); background:var(--aqua); border-radius:2px }
 .row i.first { background:var(--sun); width:6px }
 .row small { line-height:26px }
-
-@media (prefers-reduced-motion: reduce) {
-  .ping-line {
-    display: none;
-  }
-}

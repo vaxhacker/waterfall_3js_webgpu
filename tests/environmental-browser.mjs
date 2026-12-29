@@ -24,12 +24,11 @@ export async function checkEnvironment() {
         import { Simulation } from './src/sim/dynamics'
         import { Sidechain } from './src/sim/sidechain'
         import { audioNodes } from './src/sim/audio-nodes'
-        import { echoPlayer } from './src/sim/echo'
         import { createMixer } from './src/sim/mixer'
         import { createReverb } from './src/sim/reverb'
         import { areaPresets } from './src/sim/environmental-design'
         import { areaResponse } from './src/sim/environmental-acoustics'
-        window.graph = { defaults, audioNodes, echoPlayer, createReverb, createMixer, areaResponse, areaPresets }
+        window.graph = { defaults, audioNodes, createReverb, createMixer, areaResponse, areaPresets }
         const sim = new Simulation()
         const state = window.input = {
           settings: { ...defaults, audioLevel: 23, riverEnabled: true, region: 'Cavern' },
@@ -82,7 +81,6 @@ export async function checkEnvironment() {
     </style>`)
     await page.addScriptTag({ content: outputFiles[0].text })
     await checkReturns(page)
-    await checkPing(page)
     await checkInputs(page)
     assert.deepEqual(errors, [])
   } finally {
@@ -190,7 +188,12 @@ async function checkInputs(page) {
   assert.equal((await read('chainLanes')).audioMixGrainsTapeA, 16)
   assert.equal((await read('chainLanes')).audioChoir, 10)
   await tab('Signals')
-  assert.equal(await side.locator('sensor-screen [role=meter]').count(), 20)
+  const meters = side.locator('sensor-screen [role=meter]')
+  assert.equal(await meters.count(), 28)
+  for (const name of ['Forge', 'Flock', 'Dive', 'Flow']) {
+    for (const kind of ['level', 'trigger']) assert.equal(await meters.and(
+      side.getByRole('meter', { name: name + ' ' + kind, exact: true })).count(), 1)
+  }
   assert.equal(await side.locator('sensor-screen [data-linked]').count(), 6)
   await side.locator('.timing summary').click()
   await side.getByRole('slider', { name: 'Retrigger delay', exact: true }).press('ArrowRight')
@@ -222,7 +225,7 @@ async function checkInputs(page) {
   assert.equal(await button(map,'Left bank').getAttribute('aria-pressed'),'true')
   assert.equal(await map.locator('path.active').count(),1)
   await button(map,'Plan').click()
-  await button(map,'Enable sound to ping').waitFor()
+  assert.equal(await map.getByRole('button', { name: /ping|enable sound/i }).count(), 0)
   assert.ok(await map.evaluate(node=>node.scrollWidth<=node.clientWidth+1))
   await sound
     .locator('section[aria-label="Area acoustics"]')
@@ -236,42 +239,6 @@ async function checkInputs(page) {
     return { requests, contexts, toggles, overflow: overflow.map((el) => el.localName) }
   })
   assert.deepEqual(stats, { requests: 0, contexts: 0, toggles: 0, overflow: [] })
-}
-
-async function checkPing(page){
-  const peaks=await page.evaluate(async()=>{
-    const {echoPlayer,areaPresets,areaResponse,audioNodes,defaults}=window.graph
-    const area=areaResponse({...defaults,...areaPresets['Stone chamber']})
-    const checks=[]
-    // A mix ping goes to Master and Return B, or just the selected strip.
-    // Isolated path pings stay on Master.
-    for(const [mode, track] of [['mix'], [0], ['early'], ['mix','Birds'], ['early','Birds']]){
-      const ctx=new OfflineAudioContext(3,48000,48000)
-      const nodes=audioNodes(ctx)
-      const sum=ctx.createChannelMerger(3)
-      sum.connect(ctx.destination)
-      const paths=[0,1,2].map(i=>{
-        const node=nodes.gain(1)
-        node.connect(sum,0,i)
-        return node
-      })
-      const p=echoPlayer(nodes,paths[0],paths[1],id=>{
-        if(id!=='Birds')throw Error('Wrong strip for room ping')
-        return paths[2]
-      })
-      if(!p.play({mode,area,track})||p.play({mode,area,track}))throw Error('Ping guard')
-      const audio=await ctx.startRendering()
-      p.stop()
-      nodes.stop()
-      checks.push(paths.map((_,i)=>audio.getChannelData(i).reduce((v,s)=>Math.max(v,Math.abs(s)),0)))
-    }
-    return checks
-  })
-  assert.deepEqual(peaks.map(row=>row.map(n=>n>0)),[
-    [true,true,false], [true,false,false], [true,false,false],
-    [false,false,true], [true,false,false],
-  ])
-  assert.ok(Math.max(...peaks.flat())<.16)
 }
 
 async function checkReturns(page) {

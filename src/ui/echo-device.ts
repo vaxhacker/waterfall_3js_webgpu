@@ -104,7 +104,7 @@ export class EchoDevice extends OutputDevice {
     </div>`
   }
 
-  private audition(s: Settings) {
+  private sendActions(s: Settings) {
     const reason = returnStatus(s, 'TapeA')
     const solo = anySolo(s)
     const audible = mixerBuses.filter((b) => busAudible(s, b.id, solo))
@@ -122,13 +122,8 @@ export class EchoDevice extends OutputDevice {
     const send = (reason === 'No open sends' || reason === 'Sources off') && bus
       ? html`<button @click=${() => tune({ [mixKey(bus.id, 'TapeA')]: -12 })}>Send ${bus.name} to A · −12 dB</button>`
       : nothing
-    const ping = this.running
-      ? html`<button title="Hear a test strike through Return A without opening a send" @click=${() => {
-          const audio = this.audio
-          audio?.ping({ area: audio.area, mode: 'mix', track: 'TapeA', previewTaps: true })
-        }}>Ping return</button>`
-      : html`<button @click=${() => emit(this, 'toggle-audio', null)}>Enable sound</button>`
-    return html`${ping}${send}`
+    return html`${this.running ? nothing
+      : html`<button @click=${() => emit(this, 'toggle-audio', null)}>Enable sound</button>`}${send}`
   }
   private multitap() {
     const live = this.live ?? this.settings
@@ -136,7 +131,7 @@ export class EchoDevice extends OutputDevice {
       ? this.audio?.tapMeter : undefined
     return html`<section class="chassis multi" aria-label="Return A multitap echo">
       <div class="actions">
-        ${this.audition(live)}
+        ${this.sendActions(live)}
         <button aria-expanded=${this.editing} @click=${()=>{this.editing=!this.editing;this.requestUpdate()}}>${this.editing?'Show pads':'Edit taps'}</button>
       </div>
       <tap-play ?hidden=${this.editing} .settings=${this.writtenDials} .live=${live} .scene=${this.sliderVisit} .read=${this.editing?undefined:read}></tap-play>

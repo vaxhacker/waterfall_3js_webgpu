@@ -116,14 +116,14 @@ function checkRange(m, s, out) {
 function voiceControls(s) {
   const synth = s.audioSynth || (s.routes.audioSynth & 16)
   const tape = s.audioSynth && s.audioMixSynthTapeA > -60
-  const hammer = s.oreForge && s.tideWheel && s.tideDrive && s.audioHammer
+  const hammer = s.audioHammer
   const parts = [
     [s.audioRoar || s.audioSpray || s.audioDrops, 'Swell Cycle'],
     [s.audioTapeBLevel > -60 && s.audioReturnReverbBypass < 0.5, 'Width Damping Diffusion Early'],
     [s.audioDrops, 'Drops'],
     [s.audioSpray && s.audioRoar, 'Roar Spray'],
     [s.audioFlame || s.audioTimber || s.audioEmbers, 'FireRate FireWidth'],
-    [s.birds && s.audioMacaw, 'MacawChance'],
+    [s.audioMacaw, 'MacawChance'],
     [s.audioCalls, 'CallGap'],
     [s.audioBirdsong, 'SongPace SongWidth SongReply SongGap SongPitch NatureDistance'],
     [s.audioCrickets, 'CricketRate CricketSpan CricketWidth'],

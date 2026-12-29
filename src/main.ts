@@ -156,6 +156,7 @@ import '@waterfallsim/studio/ui/pour'
 import '@waterfallsim/studio/ui/skipping'
 import '@waterfallsim/studio/ui/tip'
 import '@waterfallsim/studio/ui/studio-window'
+import { Desktop, type DesktopHost } from '@waterfallsim/studio/ui/desktop'
 import type { SensorStudio } from '@waterfallsim/studio/ui/sensor-studio'
 import '@waterfallsim/studio/ui/sidechain'
 import type { InputDestination, SideChain } from '@waterfallsim/studio/ui/sidechain'
@@ -200,10 +201,11 @@ const rock = (Object.keys(controls) as Parameter[]).filter((key) => !assignable(
 /** Whether this chooses something that stays in its scene with all it brings. */
 const chooses = (patch: Partial<Settings>) => selectors.some((key) => patch[key] !== undefined && !goesAlong(key))
 
-export class CascadeLab extends LitElement implements HistoryShell {
+export class CascadeLab extends LitElement implements HistoryShell, DesktopHost {
   static override styles = shellStyles
   private readonly lab = new Lab()
   private readonly appHost = new AppHost(this.lab)
+  readonly desktop = new Desktop(this, () => this.renderRoot.querySelector<HTMLElement>('instrument-menu')?.focus())
   private readonly controlScene = new ControlScene(this)
  private readonly pictures = new ScenePictures(
    new PictureCache(document.querySelector<HTMLMetaElement>('meta[name=cascade-version]')?.content ?? '', shippedPicture),
@@ -2604,6 +2606,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.updateLayout()
   }
   private raiseStudio = (event: Event) => {
+    this.desktop.raise()
     this.folderWindows.raise()
     const id = (event.currentTarget as HTMLElement).id
     this.windows.raise(id)
@@ -2625,6 +2628,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
 
   private appMenu(live: Settings) {
     return html`<instrument-menu ?rendering=${(this.loadingView || this.waiting) && !this.blockingWait}
+      .extensions=${this.desktop.apps} @open-extension=${(event: CustomEvent<string>) => this.desktop.open(event.detail)}
       .open=${this.apps} .timelineOpen=${this.timelineOpen} .colorOpen=${this.colorOpen}
       .mixerOpen=${this.mixerOpen} .inputOpen=${this.inputOpen} .widgetOpen=${!!this.renderRoot.querySelector<ScorePanel>('score-panel')?.monitor}
       .settings=${live} .audio=${this.lab.audio.state === 'running' && !this.lab.sim.paused ? this.lab.audio : undefined}
@@ -3012,8 +3016,15 @@ export class CascadeLab extends LitElement implements HistoryShell {
   }
   private openColor = (event: CustomEvent<Field | null>) =>
     this.jumpInto('color', event.detail, (panel, field) => panel?.querySelector<ColorConsole>('color-console')?.reveal(field))
-  private openMixer = (event: CustomEvent<Field | null>) =>
+  private openMixer = (event: CustomEvent<Field | null>) => {
+    // The mixer can be inspecting the other A/B bank. Follow the instrument
+    // without switching the playing deck or changing the crossfade.
+    if (event.target instanceof InstrumentView) {
+      this.mixerSlot = this.lab.crossfader?.active
+      this.requestUpdate()
+    }
     this.jumpInto('mixer', event.detail, (panel, field) => panel?.querySelector<SoundMixer>('sound-mixer')?.reveal(field))
+  }
   private openMacros = (event: CustomEvent<Field | null>) => this.jumpInto('macros', event.detail, async (panel, field) => {
     const rack = panel?.querySelector<LitElement>('scene-macros')
     return rack ? await revealSetting(rack, field) || (unassignedMacro(this.editable, field) && `This scene does not use ${settingLabel(field)}.`) : false
@@ -3466,6 +3477,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
       this.hint('Fullscreen is unavailable in this browser.', 'Warning', error)
     }
   }
+  private replayIndicator = () => this.requestUpdate()
   /** Tap to mute, hold to set the level. Each place it appears opens the one panel. */
   private soundButton(label: string) {
     const { broadcast } = this
@@ -3475,8 +3487,13 @@ export class CascadeLab extends LitElement implements HistoryShell {
     const open = (pointer?: PointerEvent) => {
       if (button.value) this.renderRoot.querySelector<VolumePanel>('volume-panel')?.open(button.value, pointer)
     }
-    return html`<button class="square volume" aria-label=${name} data-tip=${`${name} · Hold for volume and concert A tuning`}
-      aria-description=${separate ? 'Only the speakers change. Hold or press ↓ for both volumes and concert A tuning.' : 'Hold or press ↓ to set the volume and concert A tuning.'}
+    const replay = this.lab.audio.jog?.delayed && broadcast.speakersOn
+    const help = replay ? 'Replaying tape. Hold or press ↓ and tap the time to return live.' :
+      separate ? 'Hold or press ↓ for both volumes, concert A tuning and audio rewind.' :
+        'Hold or press ↓ for volume, concert A tuning and audio rewind.'
+    return html`<button class="square volume" aria-label=${name} ?data-tape=${replay}
+      data-tip=${`${name} · ${replay ? 'Replaying tape · Hold to return live' : 'Hold for volume, tuning and rewind'}`}
+      aria-description=${help}
       aria-haspopup="dialog" aria-expanded="false"
       ${ref(button)} ${holdAction(open)} @click=${this.speakers}>${icon(broadcast.speakersOn ? 'sound' : 'mute', 19)}</button>`
   }
@@ -3526,6 +3543,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     else if (this.magnifying) this.toggleLoupe()
     else if (this.hiddenUI) this.hide()
     else if (this.presenting) this.exitPresentation()
+    else if (this.desktop.active) this.desktop.close(this.desktop.active)
     else if (this.folderWindows.raised) return
     else if (this.closable) this.toggleStudio(this.closable)
     else if (this.fader) {
@@ -3717,7 +3735,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     return html`<studio-window id=${id} class=${isInstrument(id) ? 'instrument' : nothing}
       ?tool=${isToolApp(id)} ?opaque=${isInstrument(id) && isOpaque(id)}
       .heading=${heading} .subtitle=${subtitle}
-      @pointerdown=${this.raiseStudio} @focusin=${this.raiseStudio} ?front=${!this.folderWindows.raised && this.foreground === id}
+      @pointerdown=${this.raiseStudio} @focusin=${this.raiseStudio} ?front=${!this.desktop.active && !this.folderWindows.raised && this.foreground === id}
       @dismiss=${() => this.toggleStudio(id)} ?hidden=${hidden}
       @pilot-enter=${this.pilot}
       @pilot-stop=${this.releasePath}
@@ -3725,6 +3743,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
         if (detail && padSource(detail)) this.achievements.progress.reach('padBind', 1)
         this.requestUpdate()
       }}
+      @tape-delay=${this.replayIndicator}
       @hearth-action=${this.hearthAction}
       @open-mixer=${this.openMixer}
       @open-color=${this.openColor}
@@ -3874,7 +3893,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
       playback: this.scriptPlayback,
     }
     updateWindowStyle(this.style, live, this.renderRoot)
-    this.style.setProperty('--busy', this.blockingWait ? waitPointer(live) : '')
+    this.style.setProperty('--busy', this.waiting ? waitPointer(live) : '')
     return html`
       <control-tip .settings=${live}></control-tip>
       <score-panel
@@ -3964,7 +3983,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
       <title-overlay .titles=${this.titles} ?bare=${this.hiddenUI || this.presenting}></title-overlay>
       <studio-glass .watch=${lab.ready && !this.error && !clearView ? lab.watchGlass : undefined}></studio-glass>
       <manual-indicator ?hidden=${this.hiddenUI || this.presenting}></manual-indicator>
-      <volume-panel .broadcast=${this.broadcast} .value=${this.editable.audioLevel} .muted=${!lab.audio.enabled} @tune=${this.change}></volume-panel>
+      <volume-panel @open-scrubz=${() => void this.openInstrument('scrubz')} @tape-delay=${this.replayIndicator}
+        .jog=${lab.audio.jog} .paused=${sim.paused} .broadcast=${this.broadcast} .value=${this.editable.audioLevel} .muted=${!lab.audio.enabled} @tune=${this.change}></volume-panel>
       ${this.magnifying && !this.hiddenUI ? html`<scene-loupe .options=${this.loupeSettings}
         .watchVideo=${lab.watchVideo} .editing=${!!this.popup} .windows=${this.apps} .obstacles=${this.loupeObstacles}
         @loupe-change=${this.changeLoupe}
@@ -4076,6 +4096,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
                       ></scene-macros>`, away) : nothing
                 }
                 ${repeat(this.apps, id => id, id => this.appWindow(id, editor(id), away))}
+                ${this.desktop.windows(away || this.hiddenUI || this.presenting)}
       ${
         this.hiddenUI ? nothing : html`
                 <aside class="info">

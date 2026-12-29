@@ -49,13 +49,15 @@
     #timeline:disabled { cursor: default }
     #earlier { padding: .9rem 1rem; margin-bottom: .65rem; background: #fff0ca; border-left: .24rem solid #e8a638; border-radius: .45rem; font-size: .9rem }
     #earlier p { margin: .1rem 0 .65rem }
-    #excerpt { display: block; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; font: 1.1rem/1.7 Georgia, serif }
+    #excerpt { padding: 0; white-space: pre-wrap; overflow-wrap: anywhere; overflow: auto;
+      max-height: 6rem; margin: .25rem 0; font: 1.1rem/1.45 Georgia, serif }
     #earlier .tools { flex-wrap: wrap }
     #earlier button { font-size: .9rem; border-color: #9e9f80 }
     #restore { background: #16463f; color: #fffdf6; border-color: transparent }
     #restore:hover { background: #275d51 }
     #text { border: none; padding: 0; text-decoration: underline; text-underline-offset: .25rem; font-size: inherit }
-    #status { color: #fff4d9; margin: 1.4rem 0; min-height: 1.5em }
+    #status { color: #fff4d9; margin: .5rem 0 }
+    #status:empty { margin: 0 }
     @media (max-width: 46rem) {
       article { grid-template-columns: 100% }
       header { margin-bottom: .8rem }
@@ -71,6 +73,27 @@
       button { padding-inline: .6rem }
       #storage { width: 100%; order: 1 }
     }
+    @media (max-height: 42rem), (max-width: 30rem) {
+      main { width: calc(100% - 1rem); margin: .5rem auto 1rem }
+      header { margin-bottom: .45rem }
+      h1, h2 { font-size: 1.45rem }
+      button, #search { padding: .35rem .55rem; min-height: 2.25rem; font-size: .875rem }
+      section, nav { padding: .7rem }
+      textarea { margin: .55rem 0; height: clamp(6rem, 32svh, 18rem) }
+      .timeline, footer { gap: .35rem }
+      #timeline { height: 2.25rem }
+      #earlier { padding: .55rem }
+      #excerpt { max-height: 4.75rem }
+    }
+    @media (min-width: 30rem) and (max-width: 46rem) and (max-height: 42rem) {
+      #search { width: 36%; margin: 0 }
+      #storage { width: auto; order: 0 }
+    }
+    @media (max-width: 22rem) {
+      .tools { gap: .25rem }
+      h1 { font-size: 1.2rem }
+      h1 svg { display: none }
+    }
   </style>
 </head>
 <body>
@@ -85,6 +108,7 @@
         <button type="button" id="save" title="Save all notes and revisions · Ctrl or ⌘ S">Save file</button>
       </div>
     </header>
+    <p id="status" role="status"></p>
     <article>
       <nav aria-label="Notes">
         <input type="search" id="search" aria-label="Find notes" placeholder="Find notes">
@@ -108,7 +132,8 @@
           <output for="timeline" id="position"></output>
         </label>
         <div id="earlier" hidden>
-          <strong>Latest revision</strong><span id="excerpt"></span>
+          <strong id="latest-label">Latest revision</strong>
+          <section id="excerpt" aria-labelledby="latest-label"></section>
           <p id="warning"></p>
           <div class="tools">
             <button type="button" id="restore">Keep as latest</button>
@@ -116,12 +141,11 @@
           </div>
         </div>
         <footer>
-          <span id="count"></span><span id="storage">Autosave on this device</span>
+          <span id="count"></span><span id="storage" role="status">Autosave on this device</span>
           <button type="button" id="text" title="Download this revision as plain text">Export .txt</button>
         </footer>
       </section>
     </article>
-    <p id="status" role="status"></p>
   </main>
   <script type="module" src="./main.js"></script>
 </body>
