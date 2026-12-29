@@ -342,7 +342,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
   }
   /** External players join the active deck before inserts, sends and mute.
    * Acquire after update, and reacquire when the host switches decks. */
-  input(bus: Bus): AudioNode | undefined {
+  input(bus: Bus): GainNode | undefined {
     return this.lead?.inputs[bus]
   }
   readonly readBeat = () => this.lead?.readBeat()

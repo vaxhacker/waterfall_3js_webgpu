@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { after, test } from 'node:test'
 import { API } from 'typescript/sync'
+import { libraryModules } from '../build/sdk-examples.mjs'
 import { classify, diagnostic, importsOf, policy } from '../build/sdk-check.mjs'
 
 const api = new API()
@@ -14,6 +15,50 @@ const rules = policy(read('packages/sdk'), read('src'))
 const editor = 'src/ui/new-editor.ts'
 const parse = (code, file = editor) => importsOf(api, file, code)
 const compare = next => next.map(edge => classify(edge, rules)).filter(Boolean)
+
+test('an example cannot disguise a private import, the app launcher or an escaping path as a library', () => {
+  const manifest = read('examples/map')
+  const verify = patch => libraryModules('map', { ...manifest, ...patch })
+  for (const target of ['../mixer/transport.ts','./main.ts','./lib/../studio.ts','./src/private.js','./studio.ts?raw']) {
+    assert.throws(() => verify({ exports: { './fake': target } }))
+  }
+  assert.throws(() => verify({ name: '@waterfallsim/sdk' }))
+  assert.throws(() => verify({ exports: { './*': './model.ts' } }))
+  assert.throws(() => verify({ exports: { './foo': './model.ts', './bar': './model.ts' } }))
+})
+
+test('MapSimulator boots through a public entry and cannot reach private host code', () => {
+  const entry = 'examples/map/main.ts'
+  for (const id of ['@mapsimulator/sdk/studio', '@mapsimulator/sdk/apps', '@mapsimulator/sdk/model'])
+    assert.deepEqual(compare(parse('import ' + JSON.stringify(id), entry)), [])
+  for (const id of ['./model.js', '@mapsimulator/sdk/src/private', '../mixer/desktop.js', '@waterfallsim/studio/src/lab'])
+    assert.equal(compare(parse('import ' + JSON.stringify(id), entry)).length, 1, id)
+})
+
+test('WaterfallMusic boots from its declared exports and cannot bypass the simulator SDK', () => {
+  const entry = 'examples/mixer/waterfallmusic/main.ts'
+  for (const id of ['@waterfallmusic/sdk/studio','@waterfallmusic/sdk/project','@waterfallmusic/sdk/transport'])
+    assert.deepEqual(compare(parse('import ' + JSON.stringify(id), entry)), [])
+  for (const id of ['./project.js', '@waterfallmusic/sdk/src/private', '../transport.js', '@waterfallsim/studio/src/lab'])
+    assert.equal(compare(parse('import ' + JSON.stringify(id), entry)).length, 1, id)
+})
+
+test('example libraries share the same gate as their launchers, including type-only imports', () => {
+  for (const [file, id] of [['examples/map/apps.ts','./model.js'],['examples/mixer/waterfallmusic/editors.ts','./sequence.js']]) {
+    assert.equal(compare(parse("import type { X } from '" + id + "'", file)).length, 1)
+  }
+})
+
+test('a new example may consume another public SDK without getting a private path exemption', () => {
+  const entry = 'examples/fresh/main.ts'
+  for (const source of [
+    "import './helper.js'", "type Options = import('./helper').Options", "export * from './inner'",
+    "import '../mixer/clips.css'", "import './node_modules/inner.css'", "import '@mapsimulator/sdk/private'",
+  ]) assert.equal(compare(parse(source, entry)).length, 1, source)
+  for (const id of ['./panel.css', '@mapsimulator/sdk/model', '@waterfallmusic/sdk/sequence'])
+    assert.deepEqual(compare(parse('import ' + JSON.stringify(id), entry)), [])
+  assert.equal(compare(parse("import '@waterfallmusic/sdk/sequence'", editor)).length, 1)
+})
 
 test('the same directory, a public target and an old import are all subject to the same rule', () => {
   for (const source of [
@@ -84,7 +129,7 @@ test('public calls, static resources and example-owned code pass', () => {
     ...parse("import '@waterfallsim/studio/ui/eq-plot'"),
     ...parse("export { rangeField } from '@waterfallsim/sdk/controls/range'", 'packages/sdk/controls.ts'),
     ...parse("import '@waterfallsim/sdk/audio/nodes'", 'src/sim/eq-graph.ts'),
-    ...parse("import './transport.js'", 'examples/mixer/main.ts'),
+    ...parse("import '@waterfallmusic/sdk/clip-transport'", 'examples/mixer/main.ts'),
     ...parse("import '@waterfallsim/sdk/audio/eq'", 'examples/mixer/transport.ts'),
     ...parse("import { Desktop } from '@waterfallsim/studio/ui/desktop'", 'examples/mixer/desktop.ts'),
     ...parse("import type { DesktopHost } from '@waterfallsim/studio/ui/desktop'", 'examples/waterfallsim/tools.ts'),

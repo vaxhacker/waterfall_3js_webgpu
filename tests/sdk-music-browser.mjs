@@ -1,0 +1,253 @@
+import assert from 'node:assert/strict'
+
+// Regression coverage for public hosts which do not use the sample toolbar.
+export async function musicSessionChecks(page) {
+  const state=await page.evaluate(async()=>{
+    const {project,receiver,transport:t,sequence:s,controls}=window.waterfallMusic
+    const start=t.play()
+    t.stop()
+    await start
+    const stopped=t.describe().state==='stopped'&&!project.audio.context
+    const rejection=[]
+    for(const value of [NaN,Infinity,-Infinity]){
+      try {t.seek(value)}catch(e){rejection.push(e.name)}
+    }
+    t.seek(-1)
+    const minimum=t.position
+    t.seek(1e6)
+    const atEnd=t.position===t.duration
+    t.seek(.25)
+    const before=t.step
+    s.clock(90)
+    const after=t.step
+    t.stop()
+    const initial=project.settings
+    receiver.setScene({...initial,audioWf33X:13})
+    const updated=project.settings.audioWf33X
+    controls.set('@studio.audioWf33X',33)
+    const controlled=controls.read('@studio.audioWf33X')
+    const original=project.describe()
+    await window.waterfallMusic.openInput({picture:null})
+    const picture=window.waterfallMusic.desktop.active
+    await window.waterfallMusic.openInput({target:'audioWf33X'})
+    return {rejection,minimum,atEnd,before,after,stopped,updated,controlled,picture,
+      unchanged:JSON.stringify(original)===JSON.stringify(project.describe())}
+  })
+  assert.ok(state.stopped && state.atEnd && state.unchanged)
+  assert.deepEqual(state.rejection,['RangeError','RangeError','RangeError'])
+  assert.equal(state.minimum,0)
+  assert.equal(state.before,state.after)
+  assert.deepEqual([state.updated,state.controlled,state.picture],[13,33,'sensor'])
+  await page.locator('sensor-studio .matrix').waitFor({state:'attached'})
+  await page.evaluate(async()=>{
+    const h=window.waterfallMusic
+    await h.openInput('chainDepth')
+    h.desktop.close('sensor')
+  })
+  await page.locator('#desktop-input side-chain').waitFor()
+  await page.evaluate(async()=>{
+    const h=window.waterfallMusic
+    h.desktop.close('input')
+    await h.desktop.open('spectra')
+  })
+  await page.getByRole('button',{name:'Show on desktop',exact:true}).click()
+  const stage=page.locator('spectra-scope[projection]')
+  await stage.waitFor()
+  await page.evaluate(()=>window.waterfallMusic.desktop.close('spectra'))
+  assert.ok(await stage.evaluate(node=>node.inert))
+  await page.evaluate(()=>window.waterfallMusic.wallpaper.show('Ice'))
+  await stage.waitFor({state:'detached'})
+  assert.ok(await page.locator('img.backdrop').evaluate(async img=>{await img.decode();return img.naturalWidth>0}))
+
+  // Inspect exact PCM at the patch bay on two laps. The longer second strip
+  // must not retrigger the shorter one before the song returns to its start.
+  const taps=await page.evaluate(async()=>{
+    const {project,transport:t,sequence:s}=window.waterfallMusic
+    const {clips}=project
+    s.clock(120,2)
+    const rate=48000
+    const ctx=new OfflineAudioContext(2,rate,rate)
+    const source=n=>{
+      const b=ctx.createBuffer(1,n,rate)
+      b.getChannelData(0)[30]=.5
+      return b
+    }
+    clips.loadBuffer(0,source(2400))
+    clips.loadBuffer(1,source(18800))
+    const cycle=t.duration
+    const gain=ctx.createGain()
+    const ports=clips.patchClips(ctx,[ctx.destination,gain],0,0,false,cycle)
+    const resumed=ctx.suspend(.3).then(()=>{ports.schedule();return ctx.resume()})
+    const [pcm]=await Promise.all([ctx.startRendering(),resumed])
+    ports.close()
+    const channel=pcm.getChannelData(0)
+    const peak=from=>Math.max(...channel.slice(from,from+2300).map(Math.abs))
+    const proof=[cycle,peak(0),peak(2400),peak(24000)]
+    clips.clearClip(0)
+    clips.clearClip(1)
+    return proof
+  })
+  assert.equal(taps[0],.5)
+  // A running EQ can leave a very small IIR tail. A second hit would be well above -120 dBFS.
+  assert.ok(taps[1]>.01&&taps[2]<1e-6&&Math.abs(taps[3]-taps[1])<.0001,JSON.stringify(taps))
+
+  // A print is for independent audition. Global playback and bounce must
+  // have one WF-33 voice, and Stop must release an active audition device.
+  const print=await page.evaluate(async()=>{
+    const h=window.waterfallMusic
+    h.sequence.clock(120,8)
+    h.sequence.setStep(1,1,{velocity:95})
+    h.print()
+    h.project.tune({audioMixWf33Mute:1})
+    const {blob}=await h.encode()
+    const peak=new Int16Array(await blob.arrayBuffer(),44).reduce((n,x)=>Math.max(n,Math.abs(x)),0)
+    await h.desktop.open('clips')
+    return {peak,loaded:h.mixer.tracks[0].loaded}
+  })
+  assert.deepEqual(print,{peak:0,loaded:true})
+  await page.locator('#play').click()
+  await page.waitForFunction(()=>!!window.waterfallMusic.project.clips.playbackContext())
+  await page.evaluate(()=>window.waterfallMusic.transport.stop())
+  assert.equal(await page.evaluate(()=>!!window.waterfallMusic.project.clips.playbackContext()),false)
+  await page.evaluate(async()=>{
+    const h=window.waterfallMusic
+    h.transport.loop=false
+    h.transport.seek(h.transport.duration-.1)
+    await h.transport.play()
+    if(!h.transport.playing)throw Error(h.transport.error||'Playback never began')
+  })
+  await page.waitForFunction(()=>window.waterfallMusic.transport.describe().state==='stopped')
+  assert.equal(await page.evaluate(()=>window.waterfallMusic.transport.position),0)
+  await musicScriptChecks(page)
+  console.log('Passed start cancellation, seek, sensor destinations, projection, clip loops, print isolation and global Stop')
+}
+
+async function musicScriptChecks(page) {
+  const result = await page.evaluate(async () => {
+    const { script, desktop, project, sequence, transport, controls, receiver } = window.waterfallMusic
+    const run = code => script.run(code)
+    const read = () => JSON.stringify([project.describe(), transport.describe()])
+    const catalog=controls.describe()
+    for(const {id} of desktop.apps)if(!Object.hasOwn(catalog.commands,'@open.'+id))
+      throw Error('Unreachable app '+id)
+    if(run('channel(1,{program:2}); get("audioWf33Sound")')!=='2')throw Error('Stale program')
+    run('set("audioWf33Sound", 3); channel(1,{program:1})')
+    if(run('get("audioWf33Sound")')!=='1')throw Error('Program write order')
+    run('channel(1,{program:1}); set("audioWf33Sound", 2)')
+    if(sequence.channel(1).program!==2)throw Error('Patch write order')
+    if(run('tuning(432); loop(true); route("audioWf33X","A",true); route("audioWf33X","A")')!=='true' ||
+      receiver.tuning!==432 || !transport.loop || !(project.settings.routes.audioWf33X&1))throw Error('Route and tuning')
+    run('tuning(440); loop(false); route("audioWf33X","A",false)')
+    const prior = read()
+    for(const patch of [{audioRoot:999,audioWf33X:12},{audioTempo:61,tempo:62},{audioRoot:NaN}]){
+      let failed=false
+      try{project.tune(patch)}catch{failed=true}
+      if(!failed||read()!==prior)throw Error('Invalid public patch committed')
+    }
+    const invalid = [
+      'clock(83, 3); set("audioWf33X", 13); seek(.15); track(17)',
+      'receive("Wf33", 4); step(1, 1, {velocity:128})',
+      'clock(125); play(); stop()',
+      'tuning(441); loop(true); route("audioWf33X","D",true); track(0)',
+      'effects(1, {curve: -20}); effects(2, {highNote: 130})',
+      'set("audioWf33X", -101)',
+      'set("audioWf33X", 4); while(true) {}',
+      'receive("Wf33", 0)',
+      'set("audioWf33X", 13); get("constructor")',
+      'step(2, 1, {notes: 55})',
+      'window.document', 'fetch("local")', 'navigator', 'document', 'globalThis',
+    ]
+    for (const command of invalid) {
+      let error = false
+      try { run(command) } catch { error = true }
+      if (!error || read() !== prior) throw Error('Invalid script changed the project or succeeded: ' + command)
+    }
+    const authored = receiver.authored.audioWf33Sound
+    run('channel(2, {program: 2}); receive("Wf33", 2)')
+    run('set("audioWf33X", 13)')
+    if (receiver.authored.audioWf33Sound !== authored) throw Error('MIDI program leaked into saved patch')
+    let events = 0
+    project.addEventListener('change', () => events++)
+    const answer = run('clock(144, 12); channel(2, {pan: 22}); track(1, {channel:2}); step(1, 1, {velocity:0}); set("audioWf33X", 33); seek(.25); channel(2).pan')
+    const editCount = events
+    if (run('effects(1, {gateScale:76}).gateScale') !== '76' || sequence.effects(1).gateScale !== 76)
+      throw Error('MIDI effect did not reach the score')
+    const keys = run('find("audioWf33X")')
+    const functions = run('help()')
+    const inputs = run('buses()')
+    const cue = run('position()')
+    run('stop()')
+    await desktop.open('script')
+    return { answer, editCount, keys, functions, inputs, cue, step:run('step(1, 1).velocity'),
+      track:sequence.track(1).channel, channel:run('receive("Wf33")'), x:controls.read('@studio.audioWf33X'),
+      tempo:sequence.tempo, length:sequence.length, stopped:transport.position===0 }
+  })
+  assert.match(result.keys, /audioWf33X/)
+  assert.match(result.functions, /channel/)
+  assert.match(result.inputs, /Wf33/)
+  assert.deepEqual([result.answer,result.editCount,result.cue,result.step,result.track,result.channel,
+    result.x,result.tempo,result.length,result.stopped],['22',1,'0.25','0',2,'2',33,144,12,true])
+  const input = page.getByLabel('WaterfallScript input', {exact:true})
+  await input.fill('get("audioWf33X")')
+  await input.press('Enter')
+  const output = page.locator('.music-script article pre').first()
+  await output.waitFor()
+  assert.equal(await output.textContent(),'33')
+  await input.press('ArrowUp')
+  assert.equal(await input.inputValue(),'get("audioWf33X")')
+  await input.press('Shift+Enter')
+  assert.match(await input.inputValue(),/\n/)
+  await input.fill('set("audioWf33X",200)')
+  await input.press('Enter')
+  await page.locator('.music-script article pre[data-error]').waitFor()
+  assert.equal(await page.evaluate(()=>window.waterfallMusic.project.settings.audioWf33X),33)
+  await page.evaluate(()=>window.waterfallMusic.desktop.close('script'))
+  console.log('Passed WaterfallScript commands, rollback, scope, transport, prompt and keyboard history')
+}
+
+export async function musicTimingChecks(page) {
+  const proof = await page.evaluate(async()=>{
+    const {transport:t,sequence:s,project:p,encode}=window.waterfallMusic
+    const curves=[]
+    const make=frames=>new AudioBuffer({sampleRate:48000,numberOfChannels:1,length:frames})
+    for(const repeat of [true,false]){
+      t.loop=repeat
+      for(const long of [false,true]){
+        s.clock(120,16)
+        if(long)p.clips.loadBuffer(1,make(144000))
+        t.seek(long?2.6:1.5)
+        await t.play()
+        if(!t.playing)throw Error(t.error||'No playback clock')
+        await p.chain.connect('Mix')
+        if(p.chain.mode!=='Mix')throw Error('Could not connect the live mixer tap')
+        const old=t.position
+        s.clock(240)
+        curves.push([old,t.position])
+        if (p.chain.mode!=='Mix')throw Error('Tempo edit lost the mixer tap')
+        t.stop()
+        p.chain.disconnect()
+        if(long)p.clips.clearClip(1)
+      }
+    }
+    // A 1% gate at 300 BPM lasts 24 frames. Its entire duration falls
+    // between two offline updates. Only the second impulse should pass.
+    const b=make(9600)
+    const pcm=b.getChannelData(0)
+    pcm[80]=pcm[2405]=pcm[6200]=0.5
+    p.clips.loadBuffer(0,b)
+    s.clock(300,4)
+    p.receive('Field',2)
+    s.setStep(2,2,{velocity:127,gate:1})
+    const {blob}=await encode()
+    const left=new Int16Array(await blob.arrayBuffer(),44).filter((_,i)=>i%2===0)
+    const first=left.findIndex(x=>Math.abs(x)>2)
+    const middle=Math.abs(left[2405])
+    const late=Math.abs(left[6200])
+    t.stop()
+    return {curves,first,middle,late}
+  })
+  for(const [old,cue] of proof.curves)assert.ok(Math.abs(cue-old/2)<.03,JSON.stringify(proof))
+  assert.equal(proof.first,2405)
+  assert.ok(proof.middle>200&&proof.late<proof.middle/20,JSON.stringify(proof))
+  console.log('Passed running tempo, loop, Mix input continuity and sub-frame MIDI gate tests')
+}

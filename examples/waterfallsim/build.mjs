@@ -2,8 +2,9 @@
 import assert from 'node:assert/strict'
 import { cp, readFile, writeFile } from 'node:fs/promises'
 import { build } from 'esbuild'
+import { studioAudio } from '@waterfallsim/studio/audio-archive'
 import { litStyles } from '@waterfallsim/studio/styles'
-import { development, entries, startup, page } from './build/host.mjs'
+import { development, entries, startup, page, musicPictures, mixerPage } from './build/host.mjs'
 
 const outdir = 'local'
 const { version } = JSON.parse(await readFile('package.json', 'utf8'))
@@ -51,18 +52,42 @@ if (write) {
 console.log('Built', [...hosts].join(', '), 'from', inputs.length, 'inputs')
 
 // Small hosts must stand alone. Both music desktops run from a single file.
-for (const name of ['waterfall', 'video', 'mixer', 'notes', 'input', 'tools', 'duet', 'waterfallmusic']) {
+for (const name of [
+  'waterfall',
+  'video',
+  'mixer',
+  'notes',
+  'input',
+  'tools',
+  'duet',
+  'waterfallmusic',
+  'map',
+]) {
   const music = name === 'waterfallmusic'
-  const desktop = name === 'duet' || music
+  const map = name === 'map'
+  const desktop = name === 'duet' || music || map
   const entry = music
     ? 'examples/mixer/waterfallmusic/main.ts'
-    : desktop
-      ? 'examples/mixer/desktop.ts'
-      : name === 'tools'
-        ? 'examples/tools.ts'
-        : 'examples/' + name + '/main.ts'
+    : map
+      ? 'examples/map/main.ts'
+      : desktop
+        ? 'examples/mixer/duet.ts'
+        : name === 'tools'
+          ? 'examples/tools.ts'
+          : 'examples/' + name + '/main.ts'
+  const pictures = {}
+  if (music) {
+    for (const [label, id] of Object.entries(musicPictures))
+      pictures[label] =
+        'data:image/webp;base64,' + (await readFile('public/gallery/' + id + '.webp', 'base64'))
+  }
   const { metafile: demo, outputFiles } = await build({
     ...development(outdir, litStyles),
+    ...(map && { loader: { '.webp': 'dataurl', '.wgsl': 'text' } }),
+    ...(music && {
+      define: { MUSIC_WALLPAPERS: JSON.stringify(pictures) },
+      loader: { '.webp': 'dataurl', '.bin': 'dataurl', '.wgsl': 'text' },
+    }),
     entryPoints: { [name]: entry },
     metafile: true,
     write: write && !desktop,
@@ -70,37 +95,45 @@ for (const name of ['waterfall', 'video', 'mixer', 'notes', 'input', 'tools', 'd
   })
   for (const path of Object.keys(demo.inputs)) {
     if (path === entry || path === sharedInteraction) continue
-    if ((desktop || name === 'mixer') && /^examples\/mixer\/(?:main|transport)\.ts$/.test(path)) continue
-    if (
-      music &&
-      /^examples\/mixer\/(?:desktop\.ts|waterfallmusic\/(?:(?:index|midi-mixer|sequence|panel|editors|receiver)\.ts|midi-mixer\.css|music(?:-tile)?\.svg))$/.test(
-        path,
-      )
-    )
+    if (music && path === '<define:MUSIC_WALLPAPERS>') {
+      assert.equal(demo.inputs[path].imports.length, 0)
       continue
-    assert.ok(path.startsWith('node_modules/'), path)
-    if (name === 'video') assert.doesNotMatch(path, /\/(?:lab|settings)\.ts$|\/src\/ui\//)
-    if (music) {
-      assert.doesNotMatch(
-        path,
-        /\/src\/(?:lab\.ts|gpu\/|ui\/(?:app-directory|studio-window|preset-picker)\.ts)/,
-      )
-      // The real WF-33 uses parameter help. Only its ownership lookup may read
-      // instrument metadata. Neither the menu nor the simulator host belongs here.
-      for (const edge of demo.inputs[path].imports) {
-        if (edge.path.endsWith('/src/ui/apps.ts'))
-          assert.ok(path.endsWith('/src/ui/instrument-catalog.ts'), path)
-      }
     }
+    assert.ok(path.startsWith('node_modules/'), path)
+    if (map) assert.doesNotMatch(path, /\/src\/(?:lab\.ts|gpu\/)/)
+    if (!map) assert.ok(!path.startsWith('node_modules/@mapsimulator/'), path)
+    if (!music && name !== 'mixer' && name !== 'duet')
+      assert.ok(!path.startsWith('node_modules/@waterfallmusic/'), path)
+    if (name === 'video') assert.doesNotMatch(path, /\/(?:lab|settings)\.ts$|\/src\/ui\//)
+    if (music) assert.doesNotMatch(path, /\/src\/lab\.ts$/)
     if (name === 'duet')
       assert.doesNotMatch(
         path,
         /\/src\/(?:lab\.ts|gpu\/|sim\/settings\.ts|ui\/(?:app-directory|apps|studio-window)\.ts)/,
       )
   }
+  for (const id of map
+    ? ['@mapsimulator']
+    : music || name === 'duet' || name === 'mixer'
+      ? ['@waterfallmusic']
+      : []) {
+    assert.ok(
+      Object.keys(demo.inputs).some(path => path.startsWith('node_modules/' + id + '/sdk/')),
+      'Missing installed package ' + id,
+    )
+  }
   if (desktop) {
     if (music) {
       for (const file of [
+        'ui/instrument-menu',
+        'ui/instrument-view',
+        'ui/mixer',
+        'ui/px24-studio',
+        'ui/octopus',
+        'ui/lfo',
+        'ui/rhythm',
+        'sim/sound',
+        'sim/sound-studio',
         'ui/controller-studio',
         'controls/devices',
         'controls/input-dispatcher',
@@ -121,29 +154,49 @@ for (const name of ['waterfall', 'video', 'mixer', 'notes', 'input', 'tools', 'd
     assert.ok(Object.keys(demo.inputs).some(path => path.endsWith('/ui/desktop.ts')))
     assert.ok(Object.keys(demo.inputs).some(path => path.endsWith('/ui/desktop-window.ts')))
   }
+  if (map) {
+    for (const file of ['ui/instrument-menu', 'ui/desktop-window'])
+      assert.ok(
+        Object.keys(demo.inputs).some(path => path.endsWith('/' + file + '.ts')),
+        file,
+      )
+    if (write) {
+      const html = await readFile('examples/map/index.html', 'utf8')
+      const js = outputFiles[0].text.replace(/<\/script/gi, '<\\/script')
+      await writeFile(
+        outdir + '/map.html',
+        html.replace('<!-- ENTRY -->', () => '<script>' + js + '</script>'),
+      )
+    }
+    console.log('Built MapSimulator with', Object.keys(demo.inputs).length, 'inputs')
+    continue
+  }
   if (write && name !== 'tools') {
     const source = desktop ? 'mixer' : name
-    let page = await readFile('examples/' + source + '/index.html', 'utf8')
+    let page =
+      source === 'mixer'
+        ? await mixerPage(
+            name,
+            desktop
+              ? 'data:image/webp;base64,' + (await readFile('public/preview.webp', 'base64'))
+              : undefined,
+          )
+        : await readFile('examples/' + source + '/index.html', 'utf8')
     if (desktop) {
-      const wallpaper = await readFile('public/preview.webp', 'base64')
-      const style = (await readFile('examples/mixer/desktop.css', 'utf8')).replace(
-        './preview.webp',
-        'data:image/webp;base64,' + wallpaper,
-      )
-      if (music)
-        page = page.replace(
-          '<title>Duet · Two-track mixer</title>',
-          '<title>WaterfallMusic · MIDI workstation</title>',
-        )
+      if (music) {
+        // The release already serves Studio audio at the site root. A page one
+        // level down resolves URLs there and loads recordings only on demand.
+        // The offline edition below still works without a server.
+        const js = outputFiles[0].text.replace(/<\/script/gi, '<\\/script')
+        const hosted = (await mixerPage(name))
+          .replace('<head>', '<head><base href="../">')
+          .replace('<script type="module" src="./main.js"></script>', () => `<script>${js}</script>`)
+        await writeFile(outdir + '/waterfallmusic-hosted.html', hosted)
+        const { tag, recordings } = await studioAudio()
+        page = page.replace('<script type="module"', () => recordings + tag + '<script type="module"')
+      }
       const js = outputFiles[0].text.replace(/<\/script/gi, '<\\/script')
-      page = page
-        .replace('</style>', () => style + '</style>')
-        .replace(
-          '<main></main>',
-          (music ? '<duet-desktop data-music>' : '<duet-desktop>') +
-            '<main slot="mixer"></main><aside slot="eq"></aside><aside slot="history"></aside></duet-desktop>',
-        )
-        .replace('<script type="module" src="./main.js"></script>', () => `<script>${js}</script>`)
+      page = page.replace('<script type="module" src="./main.js"></script>', () => `<script>${js}</script>`)
     } else {
       page = page.replace(
         '<script type="module" src="./main.js"></script>',

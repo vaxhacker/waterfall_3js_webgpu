@@ -1,5 +1,18 @@
-import { channelNumbers, midiFields, midiDials, type MidiDial, type StepSequence } from './sequence.js'
-export { StepSequence } from './sequence.js'
+import type { MusicProject } from '@waterfallmusic/sdk/project'
+import {
+  controls as parameters,
+  lfoDials,
+  channels,
+  type Parameter,
+} from '@waterfallsim/studio/scene/settings'
+import {
+  channelNumbers,
+  midiFields,
+  midiDials,
+  type MidiDial,
+  type StepSequence,
+} from '@waterfallmusic/sdk/sequence'
+export { StepSequence } from '@waterfallmusic/sdk/sequence'
 import { route, type HostKey, type ControllerDial, type Routes } from '@waterfallsim/studio/controls/bindings'
 import { Devices, type ControllerHost } from '@waterfallsim/studio/controls/devices'
 import { copyPadRoutes, tuning } from '@waterfallsim/studio/controls/controllers/profiles'
@@ -7,10 +20,26 @@ import { sensePreferences } from '@waterfallsim/studio/controls/sense-types'
 import { connectControllers } from '@waterfallsim/studio/controls/input-dispatcher'
 import type { Factory } from '@waterfallsim/studio/controls/controllers/presets'
 import { eqPresets } from '@waterfallsim/sdk/audio/eq'
-import type { mixer, Strip } from '../main.js'
+import type { mountClips, Strip } from '@waterfallmusic/sdk/clips'
 
-export type MusicMixer = typeof mixer
-export type MusicWindow = 'mixer' | 'eq' | 'history' | 'bindings' | 'steps' | 'midi' | 'wf33'
+export type MusicMixer = ReturnType<typeof mountClips>
+export type MusicWindow =
+  | 'mixer'
+  | 'eq'
+  | 'history'
+  | 'bindings'
+  | 'steps'
+  | 'midi'
+  | 'wf33'
+  | 'notes'
+  | 'agate'
+  | 'octopus'
+  | 'lfo'
+  | 'clips'
+  | 'script'
+  | 'documents'
+  | 'sampler'
+  | 'midi-effects'
 type Action = () => void
 type Field = keyof MusicMixer['controls']
 type Track = 0 | 1
@@ -97,12 +126,25 @@ function value(strip: Strip, field: Field) {
   return field === 'pan' || field === 'level' ? strip[field] : strip.eq[field]
 }
 
+/** The interpreter and controller surface share one catalog of validated settings. */
+const banks = new Set(channels.flatMap(letter => Object.keys(lfoDials).map(name => name + letter)))
+export const musicParameters = Object.freeze(
+  (Object.keys(parameters) as Parameter[]).filter(key => {
+    if (!key.startsWith('audio') && !key.startsWith('chain') && key !== 'octopusInput' && !banks.has(key))
+      return false
+    const [title, min, max, step] = parameters[key]
+    return !!title && min < max && step > 0 && /^[a-z0-9]+$/i.test(key)
+  }),
+)
+
 /** A host can supply its own mixer and window commands. No DOM traversal,
  * browser event synthesis or access to a simulator instance is needed. */
-export function createMusicControllers(
+export function createMusicControllers<App extends string = MusicWindow>(
   mix: MusicMixer,
-  open: (id: MusicWindow) => void,
+  open: (id: MusicWindow | App) => void,
   song?: StepSequence,
+  project?: MusicProject,
+  apps: readonly { id: App; title: string }[] = [],
 ) {
   const commands: Record<HostKey, string> = {}
   const dials: Record<HostKey, ControllerDial> = {}
@@ -122,11 +164,44 @@ export function createMusicControllers(
       'Open ' + { mixer: 'Mixer', eq: 'Equalizer', history: 'History', bindings: 'KEYBINDINGZ' }[name],
       () => open(name),
     )
+  for (const { id, title } of apps) {
+    if (!/^[a-z][a-z0-9-]*$/i.test(id)) throw RangeError('Invalid application ID')
+    add(`@open.${id}`, 'Open ' + title, () => open(id))
+  }
   const midi = new Map<HostKey, { channel: number; field: MidiDial }>()
   if (song) {
-    for (const name of ['steps', 'midi', 'wf33'] as const)
-      add(`@open.${name}`, 'Open ' + { steps: 'Steps', midi: 'MIDI Mixer', wf33: 'WF-33' }[name], () =>
-        open(name),
+    for (const name of [
+      'steps',
+      'midi',
+      'wf33',
+      'notes',
+      'agate',
+      'octopus',
+      'lfo',
+      'clips',
+      'script',
+      'documents',
+      'sampler',
+      'midi-effects',
+    ] as const)
+      add(
+        `@open.${name}`,
+        'Open ' +
+          {
+            steps: 'PX-24M',
+            midi: 'MIDI Mixer',
+            wf33: 'WF-33',
+            notes: 'MIDI Monitor',
+            agate: 'Agate',
+            octopus: 'Octopus',
+            lfo: 'LFO Studio',
+            clips: 'Clips',
+            script: 'WaterfallScript',
+            documents: 'Song Files',
+            sampler: 'Sampler',
+            'midi-effects': 'MIDI Effects',
+          }[name],
+        () => open(name),
       )
     for (const channel of channelNumbers) {
       const label = 'MIDI ' + channel + ' · '
@@ -165,12 +240,30 @@ export function createMusicControllers(
       slots.set(id, { track, field, dial })
     }
   }
+  const desk = new Map<HostKey, Parameter>()
+  if (project) {
+    for (const key of musicParameters) {
+      const [title, min, max, step, unit] = parameters[key]
+      const id = `@studio.${key}` as const
+      desk.set(id, key)
+      dials[id] = {
+        title: 'Studio · ' + title,
+        min,
+        max,
+        step,
+        unit,
+        ...(key === 'audioTempo' ? { min: 30, max: 300 } : {}),
+      }
+    }
+  }
   function slot(id: HostKey) {
     const entry = slots.get(id)
     if (!entry) throw Error('Unknown music dial: ' + id)
     return entry
   }
   function read(id: HostKey) {
+    const key = desk.get(id)
+    if (key && project) return project.settings[key]
     const part = midi.get(id)
     if (part && song) return song.channel(part.channel, false)[part.field]
     const { track, field } = slot(id)
@@ -190,19 +283,37 @@ export function createMusicControllers(
       }
       song.hold(held)
     }
+    if (project) {
+      const edits: Partial<Record<Parameter, number>> = {}
+      const holds: Partial<Record<Parameter, number>> = {}
+      for (const [id, x] of changes) {
+        const key = desk.get(id)
+        if (key) edits[key] = x
+      }
+      if (Object.keys(edits).length) project.tune(edits)
+      for (const [id, amount] of offsets) {
+        const key = desk.get(id)
+        if (!key) continue
+        const { min, max, step } = dials[id]!
+        const next = read(id) + (max - min) * amount
+        const value = +(min + Math.round((next - min) / step) * step).toFixed(8)
+        holds[key] = Math.max(min, Math.min(max, value))
+      }
+      project.hold(holds)
+    }
     let refresh = false
     for (const track of [0, 1] as const) {
       const strip = mix.tracks[track]
       const changesHere: Partial<Strip> = {},
         hold: Partial<Strip> = {}
       for (const [id, x] of changes) {
-        if (midi.has(id)) continue
+        if (midi.has(id) || desk.has(id)) continue
         const s = slot(id)
         if (s.track === track) put(changesHere, s.field, x, strip.state)
       }
       const base = { ...strip.state, ...changesHere }
       for (const [id, amount] of offsets) {
-        if (midi.has(id)) continue
+        if (midi.has(id) || desk.has(id)) continue
         const {
           track: owner,
           field,

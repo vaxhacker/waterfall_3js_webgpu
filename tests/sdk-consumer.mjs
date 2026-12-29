@@ -1,6 +1,7 @@
 // Run against a real tarball. The fixture can see only what a caller installs.
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
+import { packExample } from '../build/sdk-examples.mjs'
 import { install } from '../build/sdk-install.mjs'
 import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
@@ -47,14 +48,15 @@ const curve = eqCurve('audio', values, [100, 1000, 5000])
 if (!curve.every(n => Math.abs(n + 4.5) < 1e-6)) throw Error('Unexpected EQ response')
 `
 
-async function consume(folder, example, modules, helpers = []) {
+async function consume(folder, example, modules) {
   const controls = modules.includes('controls')
   await mkdir(folder)
-  await install(folder, [{ archive, manifest }], controls ? ['lit'] : [])
+  const archives = [{ archive, manifest }]
+  if (example === 'mixer') archives.push(await packExample('mixer'))
+  await install(folder, archives, controls ? ['lit'] : [])
   const file = example ? 'main.ts' : 'eq.ts'
   if (example) await copyFile(join('examples', example, 'main.ts'), join(folder, file))
   else await writeFile(join(folder, file), eqCheck)
-  for (const helper of helpers) await copyFile(join('examples', example, helper), join(folder, helper))
   await checkTypes(folder, file, controls)
   const { metafile, outputFiles } = await build({
     absWorkingDir: folder, entryPoints: [file], write: false, bundle: true,
@@ -73,13 +75,18 @@ async function consume(folder, example, modules, helpers = []) {
     input: ['input/focus', 'input/names', 'input/gamepads'],
   }
   const entries = modules.flatMap(id => [id, ...(parts[id] ?? [])]).map(id => installed + '/' + id + '.js')
+  if (example === 'mixer') entries.push('node_modules/@waterfallmusic/sdk/clips.ts', 'node_modules/@waterfallmusic/sdk/transport.ts')
   for (const entry of entries) assert.ok(inputs.includes(entry), entry)
   for (const dep of inputs) {
-    if (dep === file || helpers.includes(dep) || entries.includes(dep)) continue
+    if (dep === file || entries.includes(dep)) continue
     assert.ok(controls && /^node_modules\/(?:lit|lit-html|lit-element|@lit\/reactive-element)\//.test(dep), dep)
   }
   if (example) {
-    const html = await readFile(join('examples', example, 'index.html'), 'utf8')
+    let html = await readFile(join('examples', example, 'index.html'), 'utf8')
+    if (example === 'mixer') {
+      const css = await text(folder, 'node_modules/@waterfallmusic/sdk/clips.css')
+      html = html.replace('/* CLIP_STYLES */', () => css)
+    }
     const script = '<script type="module" src="./main.js"></script>'
     assert.ok(html.includes(script))
     const code = outputFiles[0].text.replace(/<\/script/gi, '<\\/script')
@@ -97,7 +104,7 @@ try {
   await consume(join(work, 'controls'), 'controls', ['controls', 'parameters', 'dom'])
   await consume(join(work, 'notes'), 'notes', ['history', 'dom'])
   await consume(join(work, 'input'), 'input', ['input', 'dom'])
-  await consume(join(work, 'mixer'), 'mixer', ['audio/eq', 'audio/nodes', 'controls', 'parameters', 'history', 'dom'], ['transport.ts'])
+  await consume(join(work, 'mixer'), 'mixer', ['audio/eq', 'audio/nodes', 'controls', 'parameters', 'history', 'dom'])
   if (process.argv.includes('--browser')) {
     const { checkBrowser } = await import('./sdk-browser.mjs')
     const { outputFiles } = await build({

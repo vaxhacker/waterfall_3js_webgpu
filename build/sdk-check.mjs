@@ -4,10 +4,19 @@ import { fileURLToPath } from 'node:url'
 import { SyntaxKind as K } from 'typescript/ast'
 import { API } from 'typescript/sync'
 import { coreAllows, coreOwner, coreSource } from './sdk-boundary.mjs'
+import { libraries, libraryModules } from './sdk-examples.mjs'
 import { entries, startup, staticAsset } from './host.mjs'
 
 export const hostFiles = Object.values({ ...entries, ...startup })
 
+const examples = new Map(Object.keys(libraries).map(id => {
+  const manifest = JSON.parse(readFileSync(new URL('../examples/' + id + '/package.json', import.meta.url), 'utf8'))
+  return [id, {
+    names: publicNames(manifest),
+    files: new Set([...libraries[id].hosts, ...libraryModules(id, manifest)].map(p => 'examples/' + id + '/' + p)),
+  }]
+}))
+const exampleExports = new Set([...examples.values()].flatMap(item => [...item.names]))
 const code = /\.[cm]?[jt]sx?$/
 const roots = ['src', 'packages/sdk', 'examples']
 const relative = /^\.{1,2}\//
@@ -103,11 +112,13 @@ export function classify(edge, rules) {
   const path = relative.test(id) ? posix.join(posix.dirname(file), id) : undefined
   const example = file.startsWith('examples/')
   if (example) {
-    // An example can have its own source files but cannot reach another
-    // example, an installed dependency's private files or the checkout.
+    // A new example may use any installed example SDK. Adding a folder
+    // must never create an exemption for relative code imports.
+    if (exampleExports.has(id)) return
     if (file === 'examples/waterfallsim/build.mjs' &&
-      ['node:assert/strict', 'node:fs/promises', 'esbuild', './build/host.mjs', '@waterfallsim/studio/styles'].includes(id)) return
-    if (path?.startsWith('examples/' + layer(file) + '/') && !/[\\%?#]/.test(id) && !path.includes('/node_modules/')) return
+      ['node:assert/strict', 'node:fs/promises', 'esbuild', './build/host.mjs', '@waterfallsim/studio/styles','@waterfallsim/studio/audio-archive'].includes(id)) return
+    if (path && !staticAsset(id)) return fail('Use the public example SDK')
+    if (path?.startsWith('examples/' + layer(file) + '/') && !path.includes('/node_modules/')) return
   }
   const owner = coreOwner(file)
   if (path) {
@@ -154,12 +165,14 @@ export function audit() {
   let publicImports = 0
   try {
     for (const file of files.sort()) {
+      const lib = file.startsWith('examples/') && examples.get(layer(file))
+      if (lib && !lib.files.has(file)) violations.push({ file, line: 1, id: '', error: 'Unregistered example module' })
       const edges = importsOf(api, file, readFileSync(file, 'utf8'))
       graph.set(file, edges)
       for (const edge of edges) {
         const problem = classify(edge, rules)
         if (problem) violations.push(problem)
-        else if (rules.targets.has(edge.id)) publicImports++
+        else if (rules.targets.has(edge.id) || exampleExports.has(edge.id)) publicImports++
       }
     }
   } finally {

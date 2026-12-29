@@ -27,4 +27,6 @@ desktop.install(
   tool('webcam', 'Signal desk', 'video', 1010, 'video.html'),
   tool('gamepad', 'Pad Check', 'keys', 820, 'input.html'),
   tool('notes', 'Daybook', 'list', 850, 'notes.html'),
+  tool('waterfallmusic', 'WaterfallMusic', 'sound', 1216, 'waterfallmusic.html'),
+  tool('mapsimulator', 'MapSimulator', 'pin', 1216, 'map.html'),
 )

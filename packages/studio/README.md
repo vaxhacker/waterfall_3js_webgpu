@@ -154,6 +154,9 @@ The printed folder has its own package-lock, SDK archives, editable host,
 examples and static files. Run `npm run build` there to rebuild. Serve
 `local/` over localhost or HTTPS. Open index.html for the simulator,
 duet.html for the mixer desktop, waterfallmusic.html for the MIDI workstation,
+map.html for MapSimulator,
 waterfall.html for the viewer or
 video.html for the video controls. The generated simulator also offers
-Duet, Daybook, Signal desk and Pad Check from Apps.
+WaterfallMusic, MapSimulator, Duet, Daybook, Signal desk and Pad Check from Apps.
+Opening an app loads its page in a separate window on demand. The extra
+launchers are installed by the example host alone.

@@ -1,7 +1,7 @@
 import { html } from 'lit'
 import { rangeInput, toggleButton } from '@waterfallsim/sdk/controls'
-import { SequencePanel } from './panel.js'
-import { channelNumbers, midiDials, midiFields, type MidiDial } from './sequence.js'
+import { SequencePanel } from '@waterfallmusic/sdk/panel'
+import { channelNumbers, midiDials, midiFields, type MidiDial } from '@waterfallmusic/sdk/sequence'
 import styles from './midi-mixer.css'
 
 const digits = (n: number, width = 2) => String(n).padStart(width, '0')

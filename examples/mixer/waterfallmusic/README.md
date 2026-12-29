@@ -2,14 +2,37 @@
 
 A local consumer of the public Core and Studio packages. Run `npm run test:sdk:studio -- --browser --keep` from the repository root. Open `local/waterfallmusic.html` in the reported consumer directory. The page contains its own CSS, UI, controller library and synth. It starts silent. The Studio archive must resolve every import through its export map.
 
-## First pass
+## First session
 
-1. Open Steps. Choose a track and a send channel. Match the WF-33 input to that channel. Select a step and press Add note or draw velocities across the bars. A velocity of zero is a rest.
-2. Open MIDI Mixer. Select one of the 16 part keys, then choose Volume, Pan, Expression or Program. Drag the LCD faders or move the wheel vertically. Shift gives finer travel. Arrow keys, Page Up, Page Down, Home and End work on the wheel. Double-click it to restore the selected parameter's default.
-3. Open WF-33 to edit the original instrument. Choose a sound and open Modulation to assign A, B, C, D or SC. SC reads combined dry samples from Track 2, before its fader and EQ.
-4. Choose Print WF-33 to Track 1. Play and stop from the desktop. Open Mixer to edit the printed audio and export a stereo WAV. Print again after changing the pattern or instrument. An imported file must be cleared before printing over it.
+1. Open PX-24M. Choose one of 16 tracks and a send channel. Match the WF-33 input to that channel. Select a step and press Add note or draw velocities across the bars. A velocity of zero is a rest. The two original PX-24 automation lanes are independent per track.
+2. Press Play on the bottom toolbar. Pause, Stop, tempo, loop, position, root tuning and mix export belong to the shared transport. Open MIDI Monitor for a read-only view of the outgoing notes. Edit notes in the step sequencer.
+3. In MIDI Mixer choose one of the 16 part keys, then Volume, Pan, Expression or Program. Drag LCD faders or move the wheel vertically. Shift gives finer travel. Arrow keys, Page Up, Page Down, Home and End also work. Double-click the wheel to restore its default.
+4. Open WF-33 to edit the native instrument. Its note receiver plays pitch, velocity, gate, supported programs, volume, pan and expression. The other Studio instruments keep their own tunings and clocks. Selecting a MIDI channel on those strips applies a velocity gate, volume, pan and expression. Off leaves the strip under its native controls.
+5. Mixer processes the live signal with WaterfallSim's audio strips, effects and master. Use LFO Studio, Octopus, Agate or the other sound windows from Apps. Use SPECTRASCOPE's Show on desktop to keep the visualizer on the wallpaper after closing its window.
+6. Clips can import two local recordings. The global mix feeds them to the Field and Grains inputs. Clip preview and its stereo export audition only those strips. Print WF-33 to Track 1 creates an optional take for audition. Printing preserves imported files and the global mix never doubles the live instrument with that take. Track 2 also supplies the dry WF-33 sidechain.
+7. Open Sampler. Load a short recording onto pad 1. PX-24M track 10 sends to channel 10 by default. Use note 36 to trigger the first pad, or choose one pad to play chromatically around its root. The waveform editor trims a recording in frames. Undo and redo preserve the source. The sampler shares the Grains strip and its inserts with the second clip.
+8. Song Files saves JSON with tracks, automation, instrument settings, channel routing, tuning and loop state. Choose a file to inspect it before loading. Revert swaps the current and previous song. Clips, sampler buffers and pad settings, device choices and controller bindings stay on the local desk. Bring the media along separately when moving between computers.
+9. Use the toolbar export for the whole mix. Playback follows the device clock. With looping enabled, a longer recording extends the cycle to a whole number of patterns. Short clips wait for the next cycle. Export renders one pass through the same mixer.
 
-The example holds a single pattern in memory and renders one WF-33 input at a time. The step editor has 16 tracks, a shared length of 1–24 sixteenths, tempo, velocity, gate and two track effects. The 16 MIDI strips belong to one internal destination. Audio stays on the two-track desk. This preview has no external MIDI output, live MIDI recording, project storage or full simulator effects rack.
+The sequencer stores one pattern of 1–24 sixteenths, shared length and tempo, per-step note, velocity and gate, track transpose and velocity scaling. Songs are saved explicitly. MIDI input supplies controller bindings. External MIDI output, live note recording and multi-pattern arrangements are outside this build.
+
+## Shape a track with MIDI Effects
+
+Choose the source track in MIDI Effects. After transpose and velocity scaling, its rack can filter a note range, bend the velocity response, adjust note length or shift timing in milliseconds. Bypass leaves the settings in place. The rack runs before tracks join a MIDI channel, so a shared destination can receive different articulations. MIDI Monitor, both note receivers, gate inputs and WAV export read that same event stream.
+
+## Map a PX-24M lane
+
+Open Steps and choose a track. Press Map A, then touch a compatible instrument dial.
+Use the jack to search by name instead. Mapping keeps the dial value and its existing
+routes. Escape or a track change cancels an unfinished assignment.
+
+Use A–D or SC beside the destination to edit its shared modulation. Check Layer to
+apply those connections to the step values on this lane. Leave it clear to play
+the original steps. Other tracks keep their own assignments and Layer switches.
+If two tracks write the same dial, the higher enabled track wins.
+
+Switching PAN•FORD, WF-33, WF-2080 or Leaky Pipe on leaves the mix intact.
+If a part is silent, check its Mixer mute, fader, solo and returns.
 
 ## KEYBINDINGZ
 
@@ -22,28 +45,75 @@ Web MIDI input → MidiInputs → normalized source and level ┐
 Gamepad sample → slot calibration → source and level      ├→ Devices → Router → ControllerHost
 Keyboard → source and level                               ┘       ↳ Learn / Test / saved routes
 
-StepSequence → track FX → channel messages → WF-33 → PCM → Track 1 → EQ → audio mix → WAV
-                                              ↑
-                                  Track 2 dry audio → SC
+PX-24M → track FX → channel messages → WF-33 kernel → WF-33 audio strip ┐
+                         ├→ Sampler → Grains input                      │
+                         └→ gate and CC → other instrument strips       ├→ Studio mixer → WAV
+Clips → EQ → Field and Grains inputs ────────────────────────────────────┘
+   └→ Track 2 dry signal → WF-33 sidechain
 ```
 
 The Web MIDI adapter requests input only, with SysEx disabled. It handles note velocities, note-offs, CC, program changes, polyphonic and channel pressure, both halves of the pitch wheel and Start, Continue and Stop. Transport commands use the first channel address for the slot. The input adapter ignores timing clock, active sensing and SysEx. No permission request runs at startup. Releasing an input on unplug drops its hold immediately and keeps the last absolute setting. Saving a gamepad program leaves MIDI bindings intact.
 
 ## Use from another application
 
-The main entry imports the example's modules and installs them in Studio Desktop. The reusable model and render paths have no dependency on that desktop. Import `StepSequence` from `./sequence.js`, `Wf33Receiver` from `./receiver.js`, or the Lit elements in `./midi-mixer.js` and `./editors.js`. A standalone host passes its sequence as the element's `.sequence` property. The instrument and step editor also accept `.receiver` and `.print`. Closing a view removes its listeners and leaves the project intact.
+Use a normal container with a defined size. The factory creates the desktop, clip slots and scoped styles. Importing the package registers components without mounting them.
 
-| Module                                           | Public interface                                                                                                           |
-| ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------- |
-| `@waterfallsim/sdk/input`                        | `midiSource`, `midiKinds`, `validSource`, `sourceLabel`, gamepad sampling and keyboard helpers                             |
-| `@waterfallsim/studio/controls/midi-input`       | `midiSamples(port, bytes)`, `MidiInputs`, `midiIcon(name)`, `midiIcons`                                                    |
-| `@waterfallsim/studio/controls/devices`          | `new Devices(host)`, `describe()`, `editBindings(batch,revision)`, `program(port)`, `setProgram`, `test`, `midi`           |
-| `@waterfallsim/studio/controls/input-dispatcher` | `connectControllers(devices)` returns the disconnect function. It owns focus, polling and release.                         |
-| `@waterfallsim/studio/ui/controller-studio`      | `controllerApp(devices)` installs KEYBINDINGZ. The simulator subclasses the same component to supply scene-specific paths. |
-| `@waterfallsim/studio/ui/controllers/midi-panel` | Reusable `midiPicture(kind)` and `midiPanel` templates                                                                     |
-| `./index.js`                                     | `createMusicControllers(mixer,open,sequence)`, catalog, read, set, invoke and connect                                      |
-| `./sequence.js`                                  | `clock`, `setTrack`, `setStep`, `setChannel`, `messages`, `describe`, `change` events                                      |
-| `./receiver.js`                                  | `receive`, `tuneA`, `tune`, `connect`, `route`, `describe`, `render(sidechain?)`                                           |
+```ts
+import { mountWaterfallMusic } from "@waterfallmusic/sdk/host";
+
+const desk = mountWaterfallMusic(container, { initialApp: "steps" });
+desk.controls.invoke("@open.midi");
+desk.project.sequence.clock(128, 16);
+const song = desk.documents.save();
+// When the view is removed
+desk.close();
+```
+
+Each desk owns its own project, devices, clip buffers and transport. The page launcher opts into `page: true` to take the shared controller dispatcher. Embedded desks leave keyboard focus alone. Pass `save(blob)` to receive WAVs, `pictures` for wallpapers or a fresh `project` for a prepared session. Closing releases that project's resources. The small launcher in `examples/mixer/waterfallmusic/main.ts` also exposes `window.waterfallMusic` and its `mount` function for inspection and scripts.
+
+Use the Studio loader for Lit styles. `npm run sdk:hosted` produces `.cache/sdk/hosted/waterfallmusic.html` for a top-level directory's `index.html`. Its base URL resolves existing Studio recordings at the site root. The standalone file embeds its own audio archive. The release owner controls URL assignments and publication. For just the clip editor, use `mountClips(host, project.clips)` with the mixer, EQ and history slots from Duet.
+
+| Module                                                             | Public interface                                                                                                           |
+| ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------- |
+| `@waterfallsim/sdk/input`                                          | `midiSource`, `midiKinds`, `validSource`, `sourceLabel`, gamepad sampling and keyboard helpers                             |
+| `@waterfallsim/studio/controls/midi-input`                         | `midiSamples(port, bytes)`, `MidiInputs`, `midiIcon(name)`, `midiIcons`                                                    |
+| `@waterfallsim/studio/controls/devices`                            | `new Devices(host)`, `describe()`, `editBindings(batch,revision)`, `program(port)`, `setProgram`, `test`, `midi`           |
+| `@waterfallsim/studio/controls/input-dispatcher`                   | `connectControllers(devices)` returns the disconnect function. It owns focus, polling and release.                         |
+| `@waterfallsim/studio/ui/controller-studio`                        | `controllerApp(devices)` installs KEYBINDINGZ. The simulator subclasses the same component to supply scene-specific paths. |
+| `@waterfallsim/studio/ui/controllers/midi-panel`                   | Reusable `midiPicture(kind)` and `midiPanel` templates                                                                     |
+| `@waterfallmusic/sdk/host`                                         | `mountWaterfallMusic(container, options)`, scoped desktop and teardown                                                     |
+| `@waterfallmusic/sdk/gates`                                        | `gateEnvelope(channel,messages)`, `MidiGates` and Web Audio lookahead                                                      |
+| `@waterfallmusic/sdk/controllers`                                  | `createMusicControllers(mixer,open,sequence,project)`, catalog, read, set, invoke and connect                              |
+| `@waterfallmusic/sdk/sequence`                                     | `clock`, `setTrack`, `setStep`, `setChannel`, `messages`, `describe`, `change` events                                      |
+| `@waterfallmusic/sdk/receiver`                                     | `receive`, `tuneA`, `tune`, `connect`, `route`, `describe`, `render(sidechain?)`                                           |
+| `@waterfallmusic/sdk/studio`                                       | `createWorkstation`, component exports, MIDI and project APIs                                                              |
+| `@waterfallmusic/sdk/project`                                      | `MusicProject`, `Px24M`, `tune`, `receive`, `frame`, `describe`                                                            |
+| `@waterfallmusic/sdk/transport`                                    | `MusicTransport`, `renderSong`, `exportSong`                                                                               |
+| `@waterfallmusic/sdk/clips`                                        | `mountClips`, `download`                                                                                                   |
+| `@waterfallmusic/sdk/clip-transport`                               | `createClipDeck`, `wave`                                                                                                   |
+| `@waterfallmusic/sdk/desktop`                                      | `DuetDesktop`, the window host shared by the two examples                                                                  |
+| `@waterfallmusic/sdk/ui`                                           | Workstation windows, orb and channel controls                                                                              |
+| `@waterfallmusic/sdk/editors`, `/monitor`, `/midi-mixer`, `/panel` | Reusable Lit panels                                                                                                        |
+| `@waterfallmusic/sdk/midi-effects`, `/midi-effects-panel`          | Per-track note transforms and their editor                                                                                 |
+| `@waterfallmusic/sdk/sampler`                                      | MidiSampler, buffer decoding and pad editor                                                                                |
+| `@waterfallmusic/sdk/documents`                                    | MusicDocuments, MusicSong schema and Song Files                                                                            |
+| `@waterfallmusic/sdk/script`                                       | MusicScript, musicFunctions and WaterfallScript console                                                                    |
+
+### Use WaterfallScript
+
+Open WaterfallScript in Apps. Enter runs the prompt, Shift + Enter adds a line, and the arrow keys recall single-line commands. Each desk owns its interpreter and history. A submission stages score, channel, patch and routing edits, plus one transport command. A validation or evaluation failure discards the edits and the command.
+
+```js
+help();
+find("wf33");
+clock(120, 16);
+track(1, { channel: 2 });
+receive("Wf33", 2);
+channel(2, { volume: 96 });
+step(1, 1);
+```
+
+External callers can use `desk.script.run(source)` or construct `new MusicScript(project, transport)`. The interpreter sees named operations and ordinary data. It has no DOM, file, network or device handles. Discover mixer settings with `find` and check each operation with `help("channel")`.
 
 ### Discover a running desk
 
@@ -58,6 +128,8 @@ sequence.setTrack(2, { channel: 3, transpose: 0, velocityScale: 100 });
 receiver.receive(3);
 console.log(sequence.messages());
 ```
+
+Every installed app has an `@open.<id>` command. `@track1` and `@track2` address Clips. `@studio` covers audio mixer, instruments and modulation. MIDI channels use `@midi1` through `@midi16`. Clip history is separate from sampler undo and Song Files revert.
 
 Channels, ports, steps and tracks start at 1. Wire status bytes use zero-based channel bits. Program values are 0–127. WF-33 understands programs 0–3. Other programs retain the local patch. Rendering rounds attacks to the nearest 32-sample kernel block at 48 kHz and includes a 1.5 second release tail.
 

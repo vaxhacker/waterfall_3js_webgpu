@@ -2,6 +2,7 @@ import { appBanks, extraBanks } from '@waterfallsim/studio/ui/app-banks'
 import { html, nothing, type PropertyValues } from 'lit'
 import { keyed } from 'lit/directives/keyed.js'
 import { appTitles } from '@waterfallsim/studio/app/app-titles'
+import { drumLanes } from '@waterfallsim/studio/scene/break-score'
 import { toneAmount } from '@waterfallsim/studio/scene/water-response'
 import { sensors } from '@waterfallsim/studio/scene/environmental-water'
 import { isPictureLane, isTrigger, pictureSensors, sceneMask, sensorIndex, type SceneLane } from '@waterfallsim/studio/scene/scene-signals'
@@ -9,7 +10,7 @@ import type { Parameter, Settings } from '@waterfallsim/studio/scene/settings'
 import { advice } from '@waterfallsim/studio/ui/advice'
 import { emit } from '@waterfallsim/studio/ui/events'
 import type { Field } from '@waterfallsim/studio/ui/fields'
-import { consumers, signalName } from '@waterfallsim/studio/ui/input-routing'
+import { consumers, signalName, simulationSources } from '@waterfallsim/studio/ui/input-routing'
 import { RouteEditor } from '@waterfallsim/studio/ui/route-editor'
 import { contactKeys, sensorKeys } from '@waterfallsim/studio/ui/sensor-layout'
 import { revealSetting } from '@waterfallsim/studio/ui/reveal'
@@ -39,6 +40,7 @@ export class SensorStudio extends RouteEditor {
   declare preview: boolean
   declare private lane: SceneLane
   declare private view: View
+  private readonly simulation = simulationSources(this)
   private unwatch: (() => void) | undefined
   private watchesPictures = false
   private pictureLane: SceneLane = pictureSensors[0].level
@@ -49,7 +51,7 @@ export class SensorStudio extends RouteEditor {
     this.lane = 4
     this.view = 'Signals'
     this.compactSliders = true
-    new VisibleMeter(this, 100, () => !!this.chain && !this.paused && !this.preview,
+    new VisibleMeter(this, 100, () => this.simulation() && !!this.chain && !this.paused && !this.preview,
       () => {
         const pictures = isPictureLane(this.lane)
         if (this.unwatch && this.watchesPictures === pictures) return
@@ -66,6 +68,10 @@ export class SensorStudio extends RouteEditor {
   protected override get previewOnly() { return this.preview }
   protected override willUpdate(changes: PropertyValues<this>) {
     super.willUpdate(changes)
+    if (!this.simulation()) {
+      this.view = 'Matrix'
+      return
+    }
     if (changes.has('owner') || !this.hasUpdated) {
       const { targets: links, glue } = consumers(this.base, true)
       // Open a saved color connection on its own page. Preserve the lead
@@ -91,7 +97,7 @@ export class SensorStudio extends RouteEditor {
     this.lane = view === 'Synesthesia' ? this.pictureLane : this.signalLane
   }
   async reveal(field: Field) {
-    if (!(sensorKeys as readonly string[]).includes(field)) return false
+    if (!this.simulation() || !(sensorKeys as readonly string[]).includes(field)) return false
     await this.updateComplete
     this.selectView(field.startsWith('picture') ? 'Synesthesia' : field.startsWith('scene') ? 'Signals'
       : (contactKeys as readonly string[]).includes(field) ? 'Contacts' : 'Water pickup')
@@ -100,6 +106,7 @@ export class SensorStudio extends RouteEditor {
   }
   async openPicture(lane: number | null) {
     await this.updateComplete
+    if (!this.simulation()) return this.openTarget()
     this.selectView('Synesthesia')
     if (lane !== null && isPictureLane(lane)) this.lane = lane as SceneLane
     await this.updateComplete
@@ -113,7 +120,7 @@ export class SensorStudio extends RouteEditor {
     if (target) await this.targets?.open(target)
     else {
       await this.targets?.back()
-      this.renderRoot.querySelector<HTMLElement>('studio-tabs')?.focus({ preventScroll: true })
+      this.renderRoot.querySelector<HTMLElement>('studio-tabs, .matrix')?.focus({ preventScroll: true })
     }
   }
   private choose(lane: SceneLane) {
@@ -252,8 +259,9 @@ export class SensorStudio extends RouteEditor {
   }
 
   private matrix() {
-    return html`<section class="matrix">
-      <input-targets matrix .initial=${this.lane} .version=${this.version}
+    const initial = this.simulation() ? this.lane : this.chain?.mode ? 0 : drumLanes[0].id
+    return html`<section class="matrix" tabindex=${this.simulation() ? nothing : '-1'}>
+      <input-targets matrix .initial=${initial} .version=${this.version}
         @select-signal=${(e:CustomEvent<number>) => {
           if (sensorIndex(e.detail) >= 0) this.lane = e.detail as SceneLane
         }}
@@ -279,6 +287,12 @@ export class SensorStudio extends RouteEditor {
     </section>`
   }
   protected override render() {
+    if (!this.simulation()) return html`<article>
+      ${this.connectionBar()}
+      <small role="status">Use connected audio or drum and grain patterns. This host supplies no water, scene or picture readings.</small>
+      ${keyed(this.editor, this.matrix())}
+      ${this.history(appTitles.sensor)}
+    </article>`
     return html`<article>
       ${this.connectionBar()}
       <studio-tabs label="${appTitles.sensor} controls" .tabs=${tabs} .selected=${this.view}

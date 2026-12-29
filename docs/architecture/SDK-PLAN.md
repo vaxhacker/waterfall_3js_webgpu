@@ -12,7 +12,8 @@ The SDK builds independently of the site release process.
 | `npm run test:sdk` | Unit tests, clean archive installs, strict TypeScript consumer builds and standalone examples in `.cache/sdk/` |
 | `npm run test:sdk:browser` | Fresh installs, desktop and touch checks in Chrome, and stereo comparisons using offline audio |
 | `npm run sdk:studio` | Optional Studio archive and host imports in `.cache/sdk/` |
-| `npm run test:sdk:studio` | Rebuild the development host, Duet desktop, viewer and tools from installed archives |
+| `npm run test:sdk:studio` | Rebuild WaterfallSim, WaterfallMusic, MapSimulator, Duet, viewer and tools from installed archives |
+| `npm run sdk:hosted` | Prepare the three standalone desktop pages for the normal release |
 | `npm run test:sdk:studio -- --keep --check --browser` | Keep the external project, check types and exercise offline startup, desktop interactions and video capture with software WebGPU |
 
 The [package guide](../../packages/sdk/README.md) shows how to use the
@@ -51,7 +52,7 @@ Serve `local/` on localhost, for example with
   worker entry points, page, branding and static media. The same
   [host build settings](../../build/host.mjs) drive local development.
   The installed example also loads [tools.ts](../../examples/waterfallsim/tools.ts).
-  It registers Duet, Signal desk, Daybook and Pad Check in Apps. Search
+  It registers WaterfallMusic, MapSimulator, Duet, Signal desk, Daybook and Pad Check in Apps. Search
   for a title or choose a shortcut. Each tool opens its standalone page
   in a separate window on demand. The normal site omits this registration.
 - `duet.html` is a single offline file. The [desktop](../../examples/mixer/desktop.ts)
@@ -90,6 +91,80 @@ the archive paths. In the checkout each one has one matching TypeScript
 source alias. Studio uses package self-references. The external build
 has no aliases or symlinks to project sources.
 
+## Installing the example SDKs
+
+Both [MapSimulator](../../examples/map/README.md) and
+[WaterfallMusic](../../examples/mixer/waterfallmusic/README.md) can run
+outside the repository or supply parts to another host. Run
+`npm run test:sdk:studio -- --keep --check --browser`. Open `local/map.html`
+or `local/waterfallmusic.html` in the generated folder. The same files
+are also written to `.cache/sdk/` beside their installable archives.
+
+```mermaid
+flowchart TB
+  M[MapSimulator launcher] --> MS["@mapsimulator/sdk"]
+  W[WaterfallMusic launcher] --> WS["@waterfallmusic/sdk"]
+  D[Duet and Core mixer] --> WS
+  MS --> H["Core · history and controls"]
+  MS --> S["Studio · Apps, desktop, windows and dials"]
+  WS --> H
+  WS --> S
+  WS --> A["Studio · controllers, audio, instruments and effects"]
+  F[WaterfallSim] --> S
+  F --> H
+  F --> A
+```
+
+The consumer contains just the example launchers, page assets and
+installed packages. Its compiler runs without checkout aliases. The
+package build checks every library module against an explicit export.
+Use `@mapsimulator/sdk/model` or `@waterfallmusic/sdk/sequence` to work
+without desktop startup. The Core mixer only needs the clip modules,
+Core and Lit. Importing its library leaves the host document alone.
+
+### Reuse an app without its launcher
+
+The [music host](../../examples/mixer/waterfallmusic/host.ts) takes an ordinary container. The same factory runs the standalone page and embedded desks. Each gets its own score, clip buffers, sampler, windows and transport. Only a page owner attaches the global controller dispatcher. Closing a desk releases its devices, playback graph and listeners.
+
+```mermaid
+flowchart LR
+  K["Keyboard · MIDI · gamepad"] --> C["KEYBINDINGZ"]
+  C --> P["MusicProject"]
+  E["PX-24M and MIDI Effects"] --> Q["16-track score"]
+  S["WaterfallScript"] --> Q
+  S --> P
+  J["Song Files"] <--> P
+  P <--> Q
+  Q --> M["MIDI Mixer · 16 parts"]
+  M --> N["WF-33 · Sampler"]
+  M --> G["Scheduled velocity gates"]
+  N --> I["Studio mixer inputs"]
+  G --> I
+  A["Clips and native instruments"] --> I
+  I --> O["Inserts · sends · master"]
+  O --> V["SPECTRASCOPE"]
+  O --> W["Playback and WAV export"]
+```
+
+The [map model](../../examples/map/model.ts) owns document edits, validation, routes, placement rules and history. A host can replace the desktop and keep the same map data. The [drawing surface](../../examples/map/surface.ts) owns pointer capture. The [session](../../examples/map/apps.ts) computes unit positions and the desktop schedules repaints while a piece is moving. Replaying a move never writes a second edit.
+
+```mermaid
+flowchart LR
+  A["Atlas · Terrain · Connections"] --> D["Map document"]
+  B["City Designer · Unit Designer"] --> D
+  C["Movement"] --> R["Route planner"]
+  R --> D
+  D <--> H["Core document history"]
+  D --> F["Map Files · JSON"]
+  D --> S["Map surface"]
+  P["Projection"] --> S
+  S --> I["Desktop and PNG"]
+```
+
+### Supply a release
+
+Run `npm run sdk:hosted` to build release inputs in `.cache/sdk/hosted/` from installed SDK packages outside the checkout. Each HTML file is the index of an individual top-level directory. Site layout and publication stay in the release process. The hosted music page loads the site's audio resources on demand. The portable music page embeds those assets for offline playback. Never publish the temporary consumer directory, local file selections or a development server.
+
 ## Example gallery
 
 Compare the first SDK previews with the current examples at the same
@@ -120,10 +195,12 @@ of the viewport width and height. It keeps the interface at full resolution.
    calls and path references fail. The check reads no Git history. The
    default is strict, even if a shortcut already exists on main.
 2. The [host bundler](../../build/host.mjs) rejects relative code imports
-   from the simulator or its libraries, including on watch rebuilds.
+   from the simulator, its libraries and every example folder during
+   initial builds and watch rebuilds.
    Studio can load CSS, WGSL, JSON, WebP, SVG and binary data by file name.
-   Example apps may own their own local code, such as the mixer transport.
-   They reach WaterfallSim through the same public package exports.
+   Example SDKs use package imports even for their own components. Thin
+   launchers consume those same exports. No example may reach into the
+   simulator, another example’s private code or node_modules by path.
 3. The [Core packer](../../build/sdk.mjs) emits one JS file and declaration
    per entry. Sibling dependencies stay public, subject to the
    [dependency rules](../../build/sdk-boundary.mjs). A control cannot
@@ -132,9 +209,10 @@ of the viewport width and height. It keeps the interface at full resolution.
    product entry points. Every exported code module must be reachable.
    It rejects duplicate paths, wildcard exports and exports of the host or
    a second copy of Core. The [consumer](../../build/sdk-waterfallsim.mjs)
-   installs both archives outside the checkout. It checks every installed
-   export and rejects deep imports. The only project sources outside
-   installed dependencies are the five host files and two graphics demos.
+   installs Core, Studio and both example archives outside the checkout.
+   It checks every installed export and rejects deep imports. TypeScript
+   must see only the five product entry points, the example launchers,
+   the host's Apps registration and files from installed dependencies.
 5. The [PR workflow](../../.github/workflows/sdk.yml) runs the checks and
    the simulator test groups. It type-checks and lints the checkout,
    builds and tests the installed examples,

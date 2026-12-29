@@ -1,0 +1,390 @@
+import { omitSimulationSources } from '@waterfallsim/studio/ui/input-routing'
+import { midiEffectsApp } from '@waterfallmusic/sdk/midi-effects-panel'
+import { samplerApp } from '@waterfallmusic/sdk/sampler'
+import { MusicDocuments, documentsApp } from '@waterfallmusic/sdk/documents'
+import { MusicScript, musicScriptApp } from '@waterfallmusic/sdk/script'
+import { html } from 'lit'
+import { indexedSelect } from '@waterfallsim/sdk/controls'
+import '@waterfallsim/studio/ui/instrument-menu'
+import '@waterfallsim/studio/ui/instrument-view'
+import '@waterfallsim/studio/ui/mixer'
+import '@waterfallsim/studio/ui/sensor-studio'
+import '@waterfallsim/studio/ui/sidechain'
+import '@waterfallsim/studio/ui/spectra-scope'
+import type { InstrumentView } from '@waterfallsim/studio/ui/instrument-view'
+import { revealInstrument } from '@waterfallsim/studio/ui/instrument-jump'
+import type { SensorStudio } from '@waterfallsim/studio/ui/sensor-studio'
+import type { InstrumentJump } from '@waterfallsim/studio/ui/setting-place'
+import type { InputDestination, SideChain } from '@waterfallsim/studio/ui/sidechain'
+import type { SpectraSettings } from '@waterfallsim/studio/ui/spectra-scope'
+import type { SoundMixer } from '@waterfallsim/studio/ui/mixer'
+import type { Field } from '@waterfallsim/studio/ui/fields'
+import {
+  instrumentFor,
+  instrumentIds,
+  instruments,
+  type InstrumentSpec,
+  type InstrumentId,
+} from '@waterfallsim/studio/ui/instrument-catalog'
+import { appIcon } from '@waterfallsim/studio/ui/app-activity'
+import { appDirectory, type AppId } from '@waterfallsim/studio/ui/app-directory'
+import { controllerApp } from '@waterfallsim/studio/ui/controller-studio'
+import { choosePlayback } from '@waterfallsim/studio/scene/audio-output'
+import type { Parameter, Settings } from '@waterfallsim/studio/scene/settings'
+import { ClickMapping } from '@waterfallsim/studio/ui/click-mapping'
+import type { MappingEdit } from '@waterfallsim/studio/scene/modulation'
+import type { VoiceId } from '@waterfallsim/studio/scene/voice'
+import { type Bus } from '@waterfallsim/studio/scene/mixer'
+import type { DuetDesktop } from '@waterfallmusic/sdk/desktop'
+import { decodePart } from '@waterfallmusic/sdk/receiver'
+import { channelNumbers } from '@waterfallmusic/sdk/sequence'
+import { MusicProject } from '@waterfallmusic/sdk/project'
+import { MusicTransport, exportSong } from '@waterfallmusic/sdk/transport'
+import { createMusicControllers, type MusicMixer } from '@waterfallmusic/sdk/controllers'
+import '@waterfallmusic/sdk/editors'
+import '@waterfallmusic/sdk/monitor'
+import '@waterfallmusic/sdk/midi-mixer'
+import glass from './music.svg' with { type: 'text' }
+import tile from './music-tile.svg' with { type: 'text' }
+
+export const musicInstruments = instrumentIds.filter(
+  id => instruments[id].group === 'Sound' || ['lfo', 'octopus', 'sensor'].includes(id),
+)
+const image = (source: string) => 'data:image/svg+xml,' + encodeURIComponent(source)
+export const musicOrb = { glass: image(glass), tile: image(tile) }
+
+export type InputJump = InputDestination | { picture: number | null } | { matrix: true }
+
+export function midiInput(project: MusicProject, bus: Bus) {
+  const wf = bus === 'Wf33'
+  const labels = channelNumbers.map(n => 'CH ' + String(n).padStart(2, '0'))
+  return html`<div class="patch"><b>MIDI IN</b>
+  ${indexedSelect({ label: 'Receive channel' }, wf ? labels : ['Off', ...labels], project.channel(bus), n => project.receive(bus, n), wf ? 1 : 0)}
+  <small>${wf ? 'Notes · Program · CC 7 / 10 / 11 · SC from dry Clip 2' : 'Velocity gate · CC 7 / 10 / 11'}</small>
+  </div>`
+}
+
+export function createWorkstation(
+  shell: DuetDesktop,
+  clips: MusicMixer,
+  save: (blob: Blob) => void,
+  project = new MusicProject(clips.deck),
+  pictures: Record<string, string> = {},
+  attachControllers = true,
+) {
+  if (project.clips !== clips.deck) throw Error('Mount Clips with the project clip deck')
+  const { sequence, receiver, audio, chain, scene } = project
+  const mapping = new ClickMapping(
+    shell,
+    () => scene,
+    () => project.settings,
+    patch => project.tune(patch),
+    () => chain.mode,
+    () => {},
+  )
+  const transport = new MusicTransport(project)
+  const desktop = shell.desktop
+  const documents = new MusicDocuments(project, transport)
+  const script = new MusicScript(project, transport)
+  const encode = () => exportSong(project, transport.duration)
+  const mixer: MusicMixer = {
+    ...clips,
+    get selectedTrack() {
+      return clips.selectedTrack
+    },
+    get playing() {
+      return transport.playing
+    },
+    get position() {
+      return transport.position
+    },
+    get duration() {
+      return transport.duration
+    },
+    get ready() {
+      return clips.tracks.every(strip => !strip.busy)
+    },
+    togglePlayback: transport.togglePlayback,
+    stop: transport.stop,
+    seek: transport.seek,
+    async exportWave() {
+      save((await encode()).blob)
+    },
+  }
+  const print = () => {
+    if (!decodePart(receiver.channel, sequence.messages()).notes.length)
+      throw Error('No notes on channel ' + receiver.channel + '. Check steps, mute and solo.')
+    clips.tracks[0].print('WF-33 · CH ' + receiver.channel, receiver.render(project.clips.clipBuffer(1)))
+  }
+  let visit = 0
+  const launch = (id: string) => {
+    visit++
+    shell.launch(id)
+  }
+  desktop.artwork = musicOrb
+  shell.initialApp = 'steps'
+  shell.shortcuts = ['steps', 'midi', 'mixer', 'wf33', 'agate', 'octopus', 'lfo', 'notes', 'bindings']
+  const available = new Set<AppId>(['mixer', 'input', 'bindings', ...musicInstruments])
+  shell.artworkFor = id =>
+    id === 'steps' ? appIcon('px24', 18) : available.has(id as AppId) ? appIcon(id as AppId, 18) : undefined
+  shell.menu = () => html`<instrument-menu .settings=${project.settings} .artwork=${desktop.artwork}
+    .open=${new Set([...available].filter(id => desktop.isOpen(id)))}
+    .available=${available} .mixerOpen=${desktop.isOpen('mixer')} .inputOpen=${desktop.isOpen('input')}
+    .audio=${audio} .extensions=${desktop.apps.filter(a => !available.has(a.id as AppId))}
+    @open-extension=${(e: CustomEvent<string>) => launch(e.detail)}></instrument-menu>`
+  shell.toolbar = () =>
+    html`<music-toolbar .transport=${transport} .encode=${encode} .save=${save}></music-toolbar>${mapping.render()}`
+  let scopeSettings: SpectraSettings | undefined
+  let backdrop = 'Waterfall'
+  const wallpaper = {
+    get current() {
+      return backdrop
+    },
+    get choices() {
+      return ['Waterfall', ...Object.keys(pictures), 'SPECTRASCOPE']
+    },
+    show(name: string) {
+      if (!this.choices.includes(name)) throw RangeError('Unknown desktop picture')
+      backdrop = name
+      shell.requestUpdate()
+    },
+  }
+  const scopeView = (projection: boolean) => html`<spectra-scope .configuration=${scopeSettings}
+    ?projection=${projection} class=${projection ? 'backdrop' : ''} ?inert=${projection}
+    .settings=${project.settings} .audio=${audio} .playing=${transport.playing} .audible=${audio.state === 'running'}
+    @spectra-change=${(e: CustomEvent<SpectraSettings>) => {
+      if (projection || JSON.stringify(scopeSettings) === JSON.stringify(e.detail)) return
+      scopeSettings = e.detail
+      shell.requestUpdate()
+    }}></spectra-scope>`
+  shell.background = () =>
+    backdrop === 'SPECTRASCOPE'
+      ? scopeView(true)
+      : pictures[backdrop]
+        ? html`<img class="backdrop" style="filter:blur(4px) brightness(.75);transform:scale(1.03)" alt="" src=${pictures[backdrop]}>`
+        : html``
+  const panel = (id: InstrumentId) => {
+    // Host the matrix directly so its public commands need no access to
+    // the private contents of an instrument window.
+    if (id === 'sensor')
+      return html`<sensor-studio .owner=${scene} .settings=${project.live} .authored=${project.settings}
+        .paused=${!transport.playing} .playing=${audio.state === 'running'}></sensor-studio>`
+    if (id === 'spectra')
+      return html`<div class="patch"><button aria-pressed=${backdrop === 'SPECTRASCOPE'} @click=${() => wallpaper.show(backdrop === 'SPECTRASCOPE' ? 'Waterfall' : 'SPECTRASCOPE')}>Show on desktop</button>
+    <small>Keep the selected source, view and palette after closing this window.</small></div>${scopeView(false)}`
+    const spec: InstrumentSpec = instruments[id]
+    const s = project.settings
+    return html`${spec.bus ? midiInput(project, spec.bus) : null}
+    <instrument-view standalone .owner=${scene} .editVisit=${scene} .app=${id} .base=${s} .settings=${project.live}
+    .audio=${audio} .playing=${transport.playing} .audible=${audio.state === 'running'}
+    .readTime=${project.readTime}></instrument-view>`
+  }
+  desktop.install(
+    samplerApp(project.sampler, sequence),
+    midiEffectsApp(sequence),
+    documentsApp(documents),
+    musicScriptApp(script, () => shell.requestUpdate()),
+    {
+      id: 'midi',
+      title: 'MIDI Mixer',
+      icon: 'sliders',
+      width: 1010,
+      view: () => html`<midi-channel-mixer .sequence=${sequence}></midi-channel-mixer>`,
+    },
+    {
+      id: 'steps',
+      title: 'PX-24M',
+      icon: 'gallery',
+      width: 1034,
+      view: () => html`<midi-step-editor .sequence=${sequence} .project=${project}
+      .receiver=${receiver} .transport=${transport} .print=${print}></midi-step-editor>`,
+    },
+    {
+      id: 'notes',
+      title: 'MIDI Monitor',
+      icon: 'clock',
+      width: 848,
+      view: () => html`<midi-note-monitor .transport=${transport}></midi-note-monitor>`,
+    },
+    {
+      id: 'mixer',
+      title: 'Mixer',
+      icon: 'sound',
+      width: 1180,
+      view: () => {
+        const s = project.settings
+        return html`<sound-mixer .base=${s} .scene=${scene} .settings=${project.live} .audioState=${audio.state} .paused=${!transport.playing}
+        .reader=${audio.enabled ? audio.meterLevels : undefined} .sampleRate=${audio.sampleRate}></sound-mixer>`
+      },
+    },
+    {
+      id: 'input',
+      title: appDirectory.input.title,
+      icon: 'sliders',
+      width: 840,
+      view: () =>
+        html`<side-chain .owner=${scene} .paused=${!transport.playing} .playing=${audio.enabled} .settings=${project.settings}></side-chain>`,
+    },
+  )
+  desktop.install({
+    id: 'wallpaper',
+    title: 'Desktop pictures',
+    icon: 'gallery',
+    width: 620,
+    view: () => html`<div class="wallpapers">
+    ${wallpaper.choices.map(name => html`<button aria-pressed=${backdrop === name} @click=${() => wallpaper.show(name)}>${pictures[name] ? html`<img alt="" src=${pictures[name]}>` : null}${name}</button>`)}
+    </div>`,
+  })
+  for (const id of musicInstruments) {
+    desktop.install({
+      id,
+      title: instruments[id].title,
+      icon: 'sound',
+      width: id === 'spectra' ? 1010 : 890,
+      view: () => panel(id),
+    })
+  }
+  const controls = createMusicControllers(mixer, launch, sequence, project, desktop.apps)
+  desktop.install(controllerApp(controls.devices, useDefault => choosePlayback(audio.context, useDefault)))
+  const refresh = () => shell.requestUpdate()
+  const scope = new AbortController()
+  omitSimulationSources(shell, scope.signal)
+  const listen = <T>(name: string, fn: (value: T) => void) => {
+    shell.addEventListener(name, e => fn((e as CustomEvent<T>).detail), { signal: scope.signal })
+  }
+  let nextMeter = 0
+  transport.addEventListener(
+    'tick',
+    () => {
+      const now = performance.now()
+      if (now < nextMeter) return
+      nextMeter = now + 100
+      if (available.size && [...available].some(id => desktop.isOpen(id))) refresh()
+    },
+    { signal: scope.signal },
+  )
+  project.addEventListener('change', refresh, { signal: scope.signal })
+  transport.addEventListener('change', refresh, { signal: scope.signal })
+  listen<(a: typeof audio) => void>('get-audio', fn => fn(audio))
+  listen<(s: typeof chain) => void>('get-chain', fn => fn(chain))
+  listen<(read: (key: Parameter) => number) => void>('read-destination', receive =>
+    receive(key => project.live[key]),
+  )
+  listen<Partial<Settings>>('tune', patch => project.tune(patch))
+  listen<{ key: Parameter; bit: number }>('map-lfo', ({ key, bit }) =>
+    project.connect(key, bit, !((project.settings.routes[key] ?? 0) & bit)),
+  )
+  listen<MappingEdit>('route-amount', change => project.route(change))
+  listen('toggle-audio', transport.togglePlayback)
+  listen<VoiceId | undefined>('wake-voice', async id => {
+    await transport.play()
+    if (id) audio.beginVoice(id)
+  })
+  // A later visit, close or teardown supersedes work waiting on Lit.
+  const opening = async (id: string) => {
+    if (scope.signal.aborted) return () => false
+    launch(id)
+    const request = visit
+    await shell.updateComplete
+    return () => request === visit && !scope.signal.aborted && desktop.active === id
+  }
+  const openInput = async (destination: InputJump) => {
+    if (
+      (destination && typeof destination === 'object') ||
+      (typeof destination === 'string' && instrumentFor(destination, project.settings) === 'sensor')
+    ) {
+      const current = await opening('sensor')
+      if (!current()) return
+      const sensor = shell.renderRoot.querySelector<SensorStudio>('sensor-studio')
+      if (typeof destination === 'string') await sensor?.reveal(destination)
+      else if ('picture' in destination) await sensor?.openPicture(destination.picture)
+      else await sensor?.openTarget('target' in destination ? destination.target : undefined)
+    } else {
+      const current = await opening('input')
+      if (current()) await shell.renderRoot.querySelector<SideChain>('side-chain')?.reveal(destination)
+    }
+  }
+  const openInstrument = async (value: AppId | InstrumentJump) => {
+    if (typeof value === 'string') {
+      if (available.has(value)) await opening(value)
+      else if (value === 'px24') await opening('steps')
+      return
+    }
+    const { app, field } = value
+    if (app === 'px24') {
+      await opening('steps')
+      return
+    }
+    if (!available.has(app)) return
+    const current = await opening(app)
+    if (!current()) return
+    if (app === 'sensor') return shell.renderRoot.querySelector<SensorStudio>('sensor-studio')?.reveal(field)
+    const view = [...shell.renderRoot.querySelectorAll<InstrumentView>('instrument-view')].find(
+      view => view.app === app,
+    )
+    if (view) await revealInstrument(view, app, field, () => project.settings, current)
+  }
+  const openMixer = async (key: Field | null) => {
+    const current = await opening('mixer')
+    if (current() && key) await shell.renderRoot.querySelector<SoundMixer>('sound-mixer')?.reveal(key)
+  }
+  listen('open-instrument', openInstrument)
+  listen('open-input', openInput)
+  listen('open-mixer', openMixer)
+  const connect = () =>
+    attachControllers
+      ? controls.connect({
+          escape: () => {
+            if (desktop.active) desktop.close(desktop.active)
+          },
+        })
+      : () => {}
+  let disconnect = connect()
+  const close = () => {
+    if (scope.signal.aborted) return
+    disconnect()
+    controls.devices.midi.disconnect()
+    controls.devices.clear()
+    scope.abort()
+    transport.close()
+    clips.close()
+    project.close()
+  }
+  window.addEventListener(
+    'pagehide',
+    e => {
+      if (!e.persisted) close()
+      else {
+        transport.pause()
+        disconnect()
+      }
+    },
+    { signal: scope.signal },
+  )
+  window.addEventListener(
+    'pageshow',
+    e => {
+      if (e.persisted) disconnect = connect()
+    },
+    { signal: scope.signal },
+  )
+  return {
+    wallpaper,
+    project,
+    script,
+    documents,
+    sequence,
+    receiver,
+    transport,
+    print,
+    controls,
+    mixer,
+    desktop,
+    openInput,
+    openInstrument,
+    openMixer,
+    encode,
+    close,
+  }
+}
+export type WaterfallMusic = ReturnType<typeof createWorkstation>

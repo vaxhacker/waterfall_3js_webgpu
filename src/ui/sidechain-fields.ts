@@ -5,7 +5,7 @@ import { logarithmicDial } from '@waterfallsim/sdk/parameters'
 import { controls, type ChainLane, type Parameter, type RouteRange, type Settings } from '@waterfallsim/studio/scene/settings'
 import { isPictureLane, isTrigger, pictureTarget, scoreSource, sensorIndex } from '@waterfallsim/studio/scene/scene-signals'
 import type { Sidechain } from '@waterfallsim/studio/scene/sidechain'
-import { children, depthFor, display, newConnection, projectRoute, signalName, targetLabel } from '@waterfallsim/studio/ui/input-routing'
+import { children, depthFor, display, newConnection, projectRoute, signalName, simulationSources, targetLabel } from '@waterfallsim/studio/ui/input-routing'
 import { foundation } from '@waterfallsim/studio/ui/foundation'
 import { emit } from '@waterfallsim/studio/ui/events'
 import { VisibleMeter } from '@waterfallsim/studio/ui/visible-meter'
@@ -36,6 +36,7 @@ export const measured = (v?: number) => v === undefined ? '—' : Math.round(v *
 
 /** The socket and expanded matrix row edit the same saved assignment. */
 export class SidechainFields extends LitElement {
+  private readonly simulation = simulationSources(this)
   static override properties = {
     param: {}, label: {}, base: { attribute: false }, value: { attribute: false }, inline: { type: Boolean },
     active: { type: Boolean }, inputOnly: { type: Boolean }, changing: { state: true },
@@ -94,6 +95,12 @@ export class SidechainFields extends LitElement {
     super.connectedCallback()
     emit(this, 'get-chain', (chain: Sidechain) => { this.chain = chain })
     if (!this.inline) emit(this, 'read-destination', (read: (key: Parameter) => number) => { this.readLive = read })
+    this.requestUpdate()
+  }
+  override disconnectedCallback() {
+    delete this.chain
+    delete this.readLive
+    super.disconnectedCallback()
   }
   async focusAmount() {
     await this.updateComplete
@@ -141,7 +148,8 @@ export class SidechainFields extends LitElement {
   protected override render() {
     const { param: key, label, base, chain } = this
     const { lane, amount, range } = this.value
-    const source = signalName(lane,chain?.mode)
+    const source = signalName(lane,chain?.mode,this.simulation())
+    const available = this.simulation() || sensorIndex(lane) < 0
     const depth = depthFor(base,lane)
     const project = projectRoute(base,key,lane,amount,range)
     const quiet = project(0), peak = project(1)
@@ -149,12 +157,13 @@ export class SidechainFields extends LitElement {
     const live = this.readLive?.(key)
     const linked = children(base,key)
     const moved = isPictureLane(lane) ? linked.filter(pictureTarget) : linked
-    const canChange = !this.inputOnly || !!chain?.mode
+    const hasInput = !!chain?.mode && (chain.mode !== 'Water' || this.simulation())
+    const canChange = !this.inputOnly || hasInput
     const saved = base.chainLanes[key] || range || base.routeAmounts[key]?.[16] !== undefined
     return html`${this.active ? html`<div class="source-info"><b>${source}</b>
       ${canChange ? html`<button class="route-key" aria-expanded=${!!this.changing} @click=${() => { this.changing = !this.changing }}>Change source</button>` : nothing}</div>`
       : html`<b>No sidechain attached</b>
-        ${saved && (lane >= 4 || chain?.mode) ? html`<button class="route-key" @click=${() => this.change({})}>Reconnect ${source} · ${Math.round(amount*100)}%</button>` : nothing}
+        ${saved && available && (lane >= 4 || hasInput) ? html`<button class="route-key" @click=${() => this.change({})}>Reconnect ${source} · ${Math.round(amount*100)}%</button>` : nothing}
         <small>Choose a response, then click a reading to connect it to ${label}.</small>`}
       ${!this.active || (canChange && this.changing) ? html`<route-sources .inputOnly=${this.inputOnly} .mode=${chain?.mode} .destination=${key}
         .lane=${this.active ? lane : undefined} @lane-change=${(e: CustomEvent<ChainLane | 0>) => {
@@ -175,7 +184,7 @@ export class SidechainFields extends LitElement {
         ${!scoreSource(lane) && sensorIndex(lane) < 0 && !chain?.mode ? html`<small>Input disconnected. Connect a source to resume this mapping.</small>` : nothing}
         ${quiet === peak ? html`<small>${!depth ? 'Shared depth is zero.' : !amount ? 'Amount is zero.' : 'No travel. Reverse the amount or widen the range.'}</small>` : nothing}
         ${moved.length ? html`<small>${key === base.octopus.source ? 'Octopus' : 'Macro'} moves ${moved.map(k => targetLabel(base,k)).join(', ')}.</small>` : nothing}
-        ${this.envelope(lane)}
+        ${available ? this.envelope(lane) : html`<small>Change source to use this mapping here.</small>`}
         <route-range mic .param=${key} .range=${range} .depth=${depth} .level=${level} .source=${source}
           @edit-range=${(e: CustomEvent<RouteRange | null>) => this.change({ range: e.detail ?? undefined })}>
             ${range ? guard([key, label, base[key], amount, depth, range.min, range.max, range.scale, range.curve, range.sourceMin, range.sourceMax], () => {

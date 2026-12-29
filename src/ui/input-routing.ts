@@ -7,6 +7,31 @@ import { depthFor, detectorLanes, firstSceneLane, scoreSource, sensorLabel } fro
 import { controls, type ChainLane, type Parameter, type RouteRange, type Settings } from '@waterfallsim/studio/scene/settings'
 import type { Request } from '@waterfallsim/studio/scene/input-source'
 import { sliderLabel } from '@waterfallsim/studio/ui/catalog'
+import type { ReactiveControllerHost } from 'lit'
+
+/** Call before mounting a desktop that has no water simulation or scene
+ * sampler. The scope follows the host, even across nested shadow roots.
+ * Aborting the host's lifetime releases the opt-out for future mounts. */
+export function omitSimulationSources(host: HTMLElement, signal: AbortSignal) {
+  host.addEventListener('check-simulation-sources', event => event.preventDefault(), { signal })
+}
+
+/** Recheck when a shared editor moves between hosts, never on meter ticks.
+ * A normal WaterfallSim window has all its original sources by default. */
+export function simulationSources(host: ReactiveControllerHost & HTMLElement) {
+  let available = true
+  host.addController({
+    hostConnected() {
+      const supported = host.dispatchEvent(new Event('check-simulation-sources', {
+        bubbles: true, composed: true, cancelable: true,
+      }))
+      if (supported === available) return
+      available = supported
+      host.requestUpdate()
+    },
+  })
+  return () => available
+}
 
 // Slot zero follows the whole connected source, never the sum of the
 // scene sensors. Give it the same name in the picker, matrix and socket.
@@ -15,12 +40,14 @@ const inputLevels: Record<Request, string> = {
   Water: 'Water mix', Example: 'Example level',
 }
 
-export function signalName(id: number, mode?: Request) {
+export function signalName(id: number, mode?: Request, simulation = true) {
+  if (!simulation && id >= firstSceneLane && !scoreSource(id)) return 'Saved scene source unavailable'
+  if (!simulation && mode === 'Water') mode = undefined
   if (id >= firstSceneLane) return sensorLabel(id)
   if (!id) return mode ? inputLevels[mode] : 'Full input'
   const music = ['Bass', 'Midrange', 'Treble'][id - 1]!
   const water = ['Crest', 'Impact', 'Spray'][id - 1]!
-  return mode === 'Water' ? 'Water · ' + water : mode ? music : 'Input · ' + music + ' or ' + water
+  return mode === 'Water' ? 'Water · ' + water : mode ? music : 'Input · ' + music + (simulation ? ' or ' + water : '')
 }
 export const percent = (amount: number) => (amount > 0 ? '+' : '') + Number((100 * amount).toFixed(2)) + '%'
 export function display(key: Parameter, value: number) {

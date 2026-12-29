@@ -37,7 +37,7 @@ const starter = initialPattern()
 class PX24Studio extends LitElement {
   static override styles = styles
   static override properties = {
-    model: { type: String }, subtitle: { type: String },
+    model: { type: String }, subtitle: { type: String }, externalTempo: { type: Boolean },
     editVisit: { attribute: false },
     settings: { attribute: false }, readTime: { attribute: false }, running: { type: Boolean }, readTick: { attribute: false },
     view: { state: true }, kind: { state: true }, selected: { state: true }, query: { state: true }, step: { state: true },
@@ -46,6 +46,7 @@ class PX24Studio extends LitElement {
   // over Rate and a partly turned wheel belong to the outgoing pattern.
   declare model?: string
   declare subtitle?: string
+  declare externalTempo?: boolean
   declare editVisit?: object
   declare settings: Settings
   declare readTime?: () => number
@@ -329,7 +330,7 @@ class PX24Studio extends LitElement {
           <button aria-pressed=${p.sync} title="Follow the audio transport. With sound off, follow scene time."
             @click=${() => this.patch({ sync: !p.sync, start: this.time, offset: 0 })}>Sync</button>
         </div>
-        ${dialField('Audio BPM', this.settings.audioTempo, 40, 200, 'Tempo shared with the audio transport.', audioTempo => emit(this, 'tune', { audioTempo }))}
+        ${this.externalTempo ? html`<output aria-label="Audio BPM">${this.settings.audioTempo} BPM</output>` : dialField('Audio BPM', this.settings.audioTempo, 40, 200, 'Tempo shared with the audio transport.', audioTempo => emit(this, 'tune', { audioTempo }))}
         <beat-strip class="rate" label="Rate" .scene=${this.editVisit} .scale=${rates} .value=${divisions.findIndex(n => n === p.division)}
           .ms=${60000 / this.settings.audioTempo / p.division} hint="Base step duration before swing."
           @beat-input=${(e: CustomEvent<number>) => this.patch({ division: divisions[e.detail]! })}></beat-strip>

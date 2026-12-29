@@ -1,3 +1,9 @@
+import {
+  applyMidiEffects,
+  defaultMidiEffects,
+  editMidiEffects,
+  type MidiEffects,
+} from '@waterfallmusic/sdk/midi-effects'
 /** Public editor and wire format. All track, channel and step numbers start at 1. */
 export const midiDials = {
   volume: ['Volume', 7, 100],
@@ -16,6 +22,8 @@ export interface MidiTrack {
   channel: number
   transpose: number
   velocityScale: number
+  mute: boolean
+  solo: boolean
 }
 export interface MidiEvent {
   seconds: number
@@ -46,7 +54,14 @@ export class StepSequence extends EventTarget {
     mute: false,
     solo: false,
   }))
-  private outputs = channelNumbers.map(channel => ({ channel, transpose: 0, velocityScale: 100 }))
+  private racks = channelNumbers.map(() => defaultMidiEffects())
+  private outputs = channelNumbers.map(channel => ({
+    channel,
+    transpose: 0,
+    velocityScale: 100,
+    mute: false,
+    solo: false,
+  }))
   private cells = channelNumbers.map(() =>
     Array.from({ length: voiceCount }, () => ({ note: 60, velocity: 0, gate: 85 })),
   )
@@ -66,9 +81,21 @@ export class StepSequence extends EventTarget {
   get seconds() {
     return (this.span * 15) / this.bpm
   }
-  private changed() {
+  protected changed() {
     this.revision++
     this.dispatchEvent(new Event('change'))
+  }
+  /** Publish the validated score once, without bringing across transient holds. */
+  replaceFrom(source: StepSequence) {
+    if (!(source instanceof StepSequence)) throw TypeError('Expected a step sequence')
+    this.parts = structuredClone(source.parts)
+    this.outputs = structuredClone(source.outputs)
+    this.racks = structuredClone(source.racks)
+    this.cells = structuredClone(source.cells)
+    this.bpm = source.bpm
+    this.span = source.span
+    this.held.clear()
+    this.changed()
   }
   clock(tempo: number, length = this.span) {
     integer(tempo, 30, 300)
@@ -91,6 +118,14 @@ export class StepSequence extends EventTarget {
     this.held = next
     this.dispatchEvent(new Event('change'))
   }
+  effects(n: number): MidiEffects {
+    return { ...this.racks[address(n)]! }
+  }
+  setEffects(n: number, patch: Partial<MidiEffects>) {
+    const index = address(n)
+    this.racks[index] = editMidiEffects(this.racks[index]!, patch)
+    this.changed()
+  }
   track(n: number) {
     return { ...this.outputs[address(n)]! }
   }
@@ -108,6 +143,8 @@ export class StepSequence extends EventTarget {
   setTrack(n: number, patch: Partial<MidiTrack>) {
     const next = merge(this.track(n), patch)
     address(next.channel)
+    if (typeof next.mute !== 'boolean' || typeof next.solo !== 'boolean')
+      throw TypeError('Expected track switches')
     integer(next.transpose, -48, 48)
     integer(next.velocityScale, 0, 200)
     this.outputs[n - 1] = next
@@ -131,8 +168,21 @@ export class StepSequence extends EventTarget {
       seconds: this.seconds,
       parameters: midiDials,
       channels: channelNumbers.map(n => this.channel(n)),
-      tracks: channelNumbers.map(n => ({ ...this.track(n), steps: this.steps(n) })),
+      tracks: channelNumbers.map(n => ({ ...this.track(n), effects: this.effects(n), steps: this.steps(n) })),
     }
+  }
+  enabled(n: number) {
+    const output = this.track(n)
+    const part = this.channel(output.channel)
+    return (
+      !output.mute &&
+      (!this.outputs.some(t => t.solo) || output.solo) &&
+      !part.mute &&
+      (!this.parts.some(p => p.solo) || part.solo)
+    )
+  }
+  protected onset(_track: number, step: number) {
+    return step
   }
   /** MIDI 1.0 wire channels are zero based. FX run before tracks join the channel.
    * Insertion order sends setup before notes and releases before retriggers. */
@@ -151,17 +201,34 @@ export class StepSequence extends EventTarget {
         if (cc !== null) events.push({ seconds: 0, bytes: [status, cc, part[key]] })
       }
       this.outputs.forEach((track, i) => {
-        if (track.channel !== n) return
-        this.cells[i]!.slice(0, this.length).forEach((s, j) => {
+        if (track.channel !== n || !this.enabled(i + 1)) return
+        // The fastest PX rate is eight notes per beat. Revisit the lane when
+        // its clock wraps before the song loop, and truncate at the boundary.
+        for (let j = 0; j < this.length * 2; j++) {
+          const s = this.cells[i]![j % this.length]!
+          const start = this.onset(i + 1, j)
+          if (start >= this.length) break
           const velocity = Math.min(127, Math.round((s.velocity * track.velocityScale) / 100))
           const note = s.note + track.transpose
-          if (!velocity || note < 0 || note > 127) return
-          const voice = i * voiceCount + j
-          events.push(
-            { seconds: j * tick, voice, bytes: [0x90 | channel, note, velocity] },
-            { seconds: (j + s.gate / 100) * tick, voice, bytes: [0x80 | channel, note, 0] },
+          if (!velocity || note < 0 || note > 127) continue
+          const voice = i * voiceCount * 2 + j
+          const end = Math.min(this.length, this.onset(i + 1, j + 1))
+          const hit = applyMidiEffects(
+            this.racks[i]!,
+            {
+              note,
+              velocity,
+              start: start * tick,
+              end: (start + ((end - start) * s.gate) / 100) * tick,
+            },
+            this.seconds,
           )
-        })
+          if (!hit) continue
+          events.push(
+            { seconds: hit.start, voice, bytes: [0x90 | channel, hit.note, hit.velocity] },
+            { seconds: hit.end, voice, bytes: [0x80 | channel, hit.note, 0] },
+          )
+        }
       })
     }
     const rank = (e: MidiEvent) => (e.voice === undefined ? 0 : e.bytes[0] >> 4 === 8 ? 1 : 2)

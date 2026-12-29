@@ -1,5 +1,5 @@
 import { LitElement, type PropertyValues } from 'lit'
-import type { StepSequence } from './sequence.js'
+import type { StepSequence } from '@waterfallmusic/sdk/sequence'
 
 /** Windows may be closed or moved between desktops. The song belongs to the host. */
 export abstract class SequencePanel extends LitElement {
