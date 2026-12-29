@@ -1,12 +1,12 @@
-import { tint } from '../../sim/felis/coat'
-import { paw, pawPoint, toeAt } from './paws'
-export { pawPoint, toeAt } from './paws'
-import { between, headPoint, point, shift, type Cat, type Point } from '../../sim/felis/pose'
-import { torso } from './torso'
-import { skeleton } from './skeleton'
-import { eyeCenter, portrait } from './portrait'
-import type { Plate } from './plate'
-import { Skin, type Ring, type Study } from './skin'
+import { tint } from '@waterfallsim/studio/scene/felis/coat'
+import { paw, pawPoint, toeAt } from '@waterfallsim/studio/ui/felis/paws'
+export { pawPoint, toeAt } from '@waterfallsim/studio/ui/felis/paws'
+import { between, headPoint, point, shift, type Cat, type Point } from '@waterfallsim/studio/scene/felis/pose'
+import { torso } from '@waterfallsim/studio/ui/felis/torso'
+import { skeleton } from '@waterfallsim/studio/ui/felis/skeleton'
+import { eyeCenter, portrait } from '@waterfallsim/studio/ui/felis/portrait'
+import type { Plate } from '@waterfallsim/studio/ui/felis/plate'
+import { Skin, type Ring, type Study } from '@waterfallsim/studio/ui/felis/skin'
 
 export const targets = ['Body', 'Portrait', 'Right eye', 'Forepaw', 'Hock', 'Tail', 'Flank', 'Chest', 'Pelvis', 'Sole', 'Hind paw', 'Whiskers', 'Fur'] as const
 export type Target = (typeof targets)[number]

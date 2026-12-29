@@ -1,7 +1,7 @@
 import styles from '../styles/frame-player.css'
 import { html, LitElement, nothing, type PropertyValues } from 'lit'
-import { emit } from '../events'
-import { icon } from '../icons'
+import { emit } from '@waterfallsim/studio/ui/events'
+import { icon } from '@waterfallsim/studio/ui/icons'
 
 export interface Motion {
   name: string

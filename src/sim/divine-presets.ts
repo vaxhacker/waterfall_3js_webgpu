@@ -1,9 +1,9 @@
-import type { AudioDesign } from './audio-design'
-import { carrierPresets } from './carrier'
-import { chantPresets } from './chant-score'
-import { reverbPresets } from './reverb-design'
-import { beatPresets } from './rhythm'
-import { synthPresets } from './sequencer'
+import type { AudioDesign } from '@waterfallsim/studio/scene/audio-design'
+import { carrierPresets } from '@waterfallsim/studio/scene/carrier'
+import { chantPresets } from '@waterfallsim/studio/scene/chant-score'
+import { reverbPresets } from '@waterfallsim/studio/scene/reverb-design'
+import { beatPresets } from '@waterfallsim/studio/scene/rhythm'
+import { synthPresets } from '@waterfallsim/studio/scene/sequencer'
 
 export function makeDivine(patch: (settings: Partial<AudioDesign>) => AudioDesign) {
   const moment = (settings: Partial<AudioDesign>) =>

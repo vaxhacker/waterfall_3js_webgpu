@@ -1,6 +1,6 @@
-import { meterKernel, meterPlan, weighting, type MeterBlock, type MeterInput, type Weight } from '../audio/meter-kernel'
-import { MeterSession, type MeterOptions } from '../audio/meter-session'
-import { audioModule } from './audio-module'
+import { meterKernel, meterPlan, weighting, type MeterBlock, type MeterInput, type Weight } from '@waterfallsim/studio/audio/meter-kernel'
+import { MeterSession, type MeterOptions } from '@waterfallsim/studio/audio/meter-session'
+import { audioModule } from '@waterfallsim/sdk/audio/module'
 
 declare const sampleRate: number
 declare class AudioWorkletProcessor { readonly port: MessagePort }

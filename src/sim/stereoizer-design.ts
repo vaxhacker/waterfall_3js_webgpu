@@ -1,4 +1,4 @@
-import { defineDials } from './dials'
+import { defineDials } from '@waterfallsim/sdk/parameters/dials'
 
 /** One image for the whole mix. The EQ's width still applies to its wet
  * signal alone, with the range used by existing automation. */

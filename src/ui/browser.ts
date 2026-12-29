@@ -1,9 +1,9 @@
-import { inputDispatcher } from '../controls/input-dispatcher'
-import { popularity } from '../analytics'
-import { favoriteButton, favoritesOnly, keywordButton, loadStars, ratedOnly, starsGiven, toggleStar } from './library-controls'
-import { inSpareMoments } from './spare-moments'
-import './link-button'
-import './tag-filters'
+import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
+import { popularity } from '@waterfallsim/studio/app/analytics'
+import { favoriteButton, favoritesOnly, keywordButton, loadStars, ratedOnly, starsGiven, toggleStar } from '@waterfallsim/studio/ui/library-controls'
+import { inSpareMoments } from '@waterfallsim/studio/ui/spare-moments'
+import '@waterfallsim/studio/ui/link-button'
+import '@waterfallsim/studio/ui/tag-filters'
 import discovery from './styles/discovery.css'
 import {
   sceneFacets,
@@ -13,36 +13,36 @@ import {
   savedSceneNames,
   sceneStarsKey as storageKey,
   type FilterPicks,
-} from '../sim/scene-finder'
+} from '@waterfallsim/studio/scene/scene-finder'
 import library from './styles/library.css'
 import cards from './styles/cards.css'
 import previewStyles from './styles/preview.css'
 import libraryLayout from './styles/library-layout.css'
-import { foundation } from './foundation'
-import { LiveTiles } from './live-tiles'
-import type { QuickMorph } from './quick-morph'
-import './quick-morph'
-import type { SlideOptions } from '../sim/slides'
-import type { Side } from '../sim/crossfader'
+import { foundation } from '@waterfallsim/studio/ui/foundation'
+import { LiveTiles } from '@waterfallsim/studio/ui/live-tiles'
+import type { QuickMorph } from '@waterfallsim/studio/ui/quick-morph'
+import '@waterfallsim/studio/ui/quick-morph'
+import type { SlideOptions } from '@waterfallsim/studio/scene/slides'
+import type { Side } from '@waterfallsim/studio/scene/crossfader'
 import { html, LitElement, nothing } from 'lit'
 import { guard } from 'lit/directives/guard.js'
 import { cache } from 'lit/directives/cache.js'
-import { presetNote, watchPresetNote } from './preset-notes'
+import { presetNote, watchPresetNote } from '@waterfallsim/studio/ui/preset-notes'
 import {
   sceneCatalog,
   sceneFilter,
   searchTags,
   toggleTag,
   type Scene,
-} from '../sim/scene-search'
-import './thumbnail'
-import './rating-rows'
-import { wholeStars, type Ratings } from '../sim/star-ratings'
-import { sceneRatings } from './ratings-store'
-import './ratings-export'
-import { once } from '../sim/once'
-import { emit } from './events'
-import { icon } from './icons'
+} from '@waterfallsim/studio/scene/scene-search'
+import '@waterfallsim/studio/ui/thumbnail'
+import '@waterfallsim/studio/ui/rating-rows'
+import { wholeStars, type Ratings } from '@waterfallsim/studio/scene/star-ratings'
+import { sceneRatings } from '@waterfallsim/studio/ui/ratings-store'
+import '@waterfallsim/studio/ui/ratings-export'
+import { once } from '@waterfallsim/studio/scene/once'
+import { emit } from '@waterfallsim/studio/ui/events'
+import { icon } from '@waterfallsim/studio/ui/icons'
 
 const all = 'All scenes'
 // Cards to build before the library first shows, above and below the
@@ -104,7 +104,7 @@ export type Preview = (
   index: number,
   slides?: () => SlideOptions,
   targetIndex?: number,
-  opening?: import('../sim/settings').Settings,
+  opening?: import('@waterfallsim/studio/scene/settings').Settings,
 ) => () => void
 
 export class PresetBrowser extends LitElement {

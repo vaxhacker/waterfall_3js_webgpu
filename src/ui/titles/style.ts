@@ -1,7 +1,7 @@
-import type { Paper } from './brushes'
-import type { Place } from '../../sim/tour-intro'
-import type { Box, Ruler, TitleFrame } from './layout'
-import type { Pace } from './timeline'
+import type { Paper } from '@waterfallsim/studio/ui/titles/brushes'
+import type { Place } from '@waterfallsim/studio/scene/tour-intro'
+import type { Box, Ruler, TitleFrame } from '@waterfallsim/studio/ui/titles/layout'
+import type { Pace } from '@waterfallsim/studio/ui/titles/timeline'
 
 /** How and where a title is set. */
 export interface Setting {

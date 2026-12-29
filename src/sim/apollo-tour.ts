@@ -1,10 +1,10 @@
-import type { ReelCue, ReelScene } from './reels'
-import { reverbPresets } from './reverb-design'
-import type { Settings } from './settings'
-import { dissolve, shoot } from './shoot'
-import type { ShotMove } from './shot'
-import type { SlideOptions } from './slides'
-import { morphRecipes } from './transition'
+import type { ReelCue, ReelScene } from '@waterfallsim/studio/scene/reels'
+import { reverbPresets } from '@waterfallsim/studio/scene/reverb-design'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { dissolve, shoot } from '@waterfallsim/studio/scene/shoot'
+import type { ShotMove } from '@waterfallsim/studio/scene/shot'
+import type { SlideOptions } from '@waterfallsim/studio/scene/slides'
+import { morphRecipes } from '@waterfallsim/studio/scene/transition'
 
 // APOLLO holds twelve reels from Apollo 11. Each scene here belongs to one of
 // them and is built around an exchange marked on it. The order is the flight.

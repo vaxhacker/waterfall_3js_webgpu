@@ -1,12 +1,12 @@
-import { inputDispatcher } from '../controls/input-dispatcher'
+import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import { html, nothing } from 'lit'
-import { levelUndo } from '../sim/arrival'
-import { fallsStrip } from '../sim/strip-catalog'
-import { controls, defaults, type Parameter } from '../sim/settings'
-import { emit } from './events'
-import { HeldSettings } from './held-value'
-import type { InstrumentPanel } from './instrument-panel'
-import type { SceneGesture } from './scene-gesture'
+import { levelUndo } from '@waterfallsim/studio/scene/arrival'
+import { fallsStrip } from '@waterfallsim/studio/scene/strip-catalog'
+import { controls, defaults, type Parameter } from '@waterfallsim/studio/scene/settings'
+import { emit } from '@waterfallsim/studio/ui/events'
+import { HeldSettings } from '@waterfallsim/studio/ui/held-value'
+import type { InstrumentPanel } from '@waterfallsim/studio/ui/instrument-panel'
+import type { SceneGesture } from '@waterfallsim/studio/ui/scene-gesture'
 
 type Grip = {
   id: number

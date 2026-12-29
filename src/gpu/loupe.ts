@@ -1,4 +1,4 @@
-import { InstrumentDisplay } from './instrument-display'
+import { InstrumentDisplay } from '@waterfallsim/studio/graphics/instrument-display'
 import shader from './monitors/loupe.wgsl'
 
 export type LoupeMode = 'Live' | 'Freeze' | 'Split'

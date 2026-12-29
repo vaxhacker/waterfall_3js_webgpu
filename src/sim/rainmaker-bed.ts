@@ -1,4 +1,4 @@
-import type { Rainstick } from './rainmaker-design'
+import type { Rainstick } from '@waterfallsim/studio/scene/rainmaker-design'
 
 export const pinColumns = 23
 export const pinX = (column: number) => (column + 5) / 32

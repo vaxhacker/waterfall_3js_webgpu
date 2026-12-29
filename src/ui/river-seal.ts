@@ -1,5 +1,5 @@
 import { LitElement, svg } from 'lit'
-import { dice, type Point } from './plate-brush'
+import { dice, type Point } from '@waterfallsim/studio/ui/plate-brush'
 import styles from './styles/river-seal.css'
 
 const blue = '#143e34', paper = '#fff9e9'

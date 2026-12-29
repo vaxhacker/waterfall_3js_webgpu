@@ -1,12 +1,12 @@
-import { arrangeRack, rackOrder } from '../sim/rack-edit'
-import { availableEffects, effectOrder, type RackEffect } from '../sim/effect-chains'
-import { channelIds, trackName, type TrackId } from '../sim/insert-design'
-import { scriptureCuts, scriptureLandings } from '../sim/scripture-design'
-import { landingIndex, markWords, scriptureLine, wordMarks, wordStates } from '../sim/scripture-words'
-import { routeKeys } from '../ui/input-routing'
-import { groups, resolve, ResponseState, responses, scopes } from '../ui/music-choices'
-import type { AgentHost, AgentTool, Args } from './host'
-import { pagination, named, object, oneOf, page, query, reads, text } from './input'
+import { arrangeRack, rackOrder } from '@waterfallsim/studio/scene/rack-edit'
+import { availableEffects, effectOrder, type RackEffect } from '@waterfallsim/studio/scene/effect-chains'
+import { channelIds, trackName, type TrackId } from '@waterfallsim/studio/scene/insert-design'
+import { scriptureCuts, scriptureLandings } from '@waterfallsim/studio/scene/scripture-design'
+import { landingIndex, markWords, scriptureLine, wordMarks, wordStates } from '@waterfallsim/studio/scene/scripture-words'
+import { routeKeys } from '@waterfallsim/studio/ui/input-routing'
+import { groups, resolve, ResponseState, responses, scopes } from '@waterfallsim/studio/ui/music-choices'
+import type { AgentHost, AgentTool, Args } from '@waterfallsim/studio/automation/host'
+import { pagination, named, object, oneOf, page, query, reads, text } from '@waterfallsim/studio/automation/input'
 
 const tracks: readonly TrackId[] = ['Master', ...channelIds]
 const trackNames = tracks.map(trackName)

@@ -1,9 +1,9 @@
 import { html, LitElement, nothing } from 'lit'
-import { controls } from '../sim/settings'
-import { DrawingDrag } from './drawing-drag'
-import { emit } from './events'
-import { snap } from './press-drag'
-import { requiredElements } from './required-element'
+import { controls } from '@waterfallsim/studio/scene/settings'
+import { DrawingDrag } from '@waterfallsim/studio/ui/drawing-drag'
+import { emit } from '@waterfallsim/studio/ui/events'
+import { snap } from '@waterfallsim/studio/ui/press-drag'
+import { requiredElements } from '@waterfallsim/sdk/dom'
 import styles from './styles/pulse-strip.css'
 
 const [, slowest, fastest, rateStep] = controls.wasteRate

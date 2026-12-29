@@ -1,7 +1,7 @@
 // esbuild ships the original module as text in both the site and the
 // single-file edition. Instantiate it only on an explicit MP3 request.
 import lameSource from '@breezystack/lamejs' with { type: 'text' }
-import type { TakeBlock } from './audio-export'
+import type { TakeBlock } from '@waterfallsim/studio/scene/audio-export'
 
 type Encoder = typeof import('@breezystack/lamejs').Mp3Encoder
 

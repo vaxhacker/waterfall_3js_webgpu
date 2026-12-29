@@ -1,13 +1,13 @@
 /** The curve of FUMAR0LE with a handle for each vent. Sideways moves the
  * frequency, up and down the peak. */
-import { inputDispatcher } from '../controls/input-dispatcher'
+import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import { html, type PropertyValues } from 'lit'
-import { VisibleMeter } from './visible-meter'
-import { ventCurve, ventHz, ventPlace, type CurveDials, type VentFrame } from '../sim/fumarole-design'
-import type { Settings } from '../sim/settings'
-import { InsertPad } from './insert-pad'
-import { clamp } from './motion-pad'
-import { drawVents, peakDb, plotSpan, plotX, plotY, Steam, type VentView } from './vent-scene'
+import { VisibleMeter } from '@waterfallsim/studio/ui/visible-meter'
+import { ventCurve, ventHz, ventPlace, type CurveDials, type VentFrame } from '@waterfallsim/studio/scene/fumarole-design'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { InsertPad } from '@waterfallsim/studio/ui/insert-pad'
+import { clamp } from '@waterfallsim/studio/ui/motion-pad'
+import { drawVents, peakDb, plotSpan, plotX, plotY, Steam, type VentView } from '@waterfallsim/studio/ui/vent-scene'
 import style from './styles/vent-lens.css'
 
 type Vent = 0 | 1

@@ -1,7 +1,7 @@
 import { css, html, LitElement, nothing } from 'lit'
-import { controllerPresets } from '../../controls/controllers/presets'
-import type { Program } from '../../controls/controllers/profiles'
-import { emit } from '../events'
+import { controllerPresets } from '@waterfallsim/studio/controls/controllers/presets'
+import type { Program } from '@waterfallsim/studio/controls/controllers/profiles'
+import { emit } from '@waterfallsim/studio/ui/events'
 import shared from '../styles/binding-controls.css'
 
 const factory = controllerPresets()

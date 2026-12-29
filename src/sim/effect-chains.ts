@@ -1,5 +1,5 @@
-import { colorNames } from './color-design'
-import { channelIds, type Processor, type TrackId } from './insert-design'
+import { colorNames } from '@waterfallsim/studio/scene/color-design'
+import { channelIds, type Processor, type TrackId } from '@waterfallsim/studio/scene/insert-design'
 
 export type RackEffect = Processor | 'Converter' | 'EQ+'
 export type EffectChains = Readonly<Partial<Record<TrackId, readonly RackEffect[]>>>

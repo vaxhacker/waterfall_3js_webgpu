@@ -1,10 +1,10 @@
 import { html } from 'lit'
-import { brinkDepth, criticalDepth, discharge, froude } from '../../../encyclopedia/models/channel'
-import { BenchModel, type Note } from '../../reference/bench-model'
-import type { Ink } from '../../reference/brush'
-import type { Callout } from '../../reference/callout-layer'
-import { plateHeight } from '../../reference/plate-frame'
-import { paintChannel, place, size } from '../pictures/channel'
+import { brinkDepth, criticalDepth, discharge, froude } from '@waterfallsim/studio/encyclopedia/models/channel'
+import { BenchModel, type Note } from '@waterfallsim/studio/ui/reference/bench-model'
+import type { Ink } from '@waterfallsim/studio/ui/reference/brush'
+import type { Callout } from '@waterfallsim/studio/ui/reference/callout-layer'
+import { plateHeight } from '@waterfallsim/studio/ui/reference/plate-frame'
+import { paintChannel, place, size } from '@waterfallsim/studio/ui/encascada/pictures/channel'
 
 const notes: Record<string, Note> = {
   slab: { title: 'One second of river.', text: 'The marked water will all have passed the edge a second from now. Its length is simply the speed.' },

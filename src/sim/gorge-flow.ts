@@ -6,8 +6,8 @@
  * gorge-water.wgsl draws from the same tables and formulas. Change both
  * together: tests/gorge-flow.test.mjs compares them.
  */
-import { gorgeSlab, landingZ, leaning, lowerDrop, lowerLipZ, upperLevel } from './basalt-gorge'
-import type { Settings } from './settings'
+import { gorgeSlab, landingZ, leaning, lowerDrop, lowerLipZ, upperLevel } from '@waterfallsim/studio/scene/basalt-gorge'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 /** The upper fall by height, from the lip down: the middle of the water and its
  * width in metres, between the narrow one of late summer and that of spring. */

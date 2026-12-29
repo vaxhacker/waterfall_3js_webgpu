@@ -1,7 +1,7 @@
-import { hasLakeCliff } from './lake-cliff'
-import { carryFeedback } from './modulation'
-import { slideKeys, slideShape } from './rock-slide'
-import { copySettings, type Parameter, type Settings } from './settings'
+import { hasLakeCliff } from '@waterfallsim/studio/scene/lake-cliff'
+import { carryFeedback } from '@waterfallsim/studio/scene/modulation'
+import { slideKeys, slideShape } from '@waterfallsim/studio/scene/rock-slide'
+import { copySettings, type Parameter, type Settings } from '@waterfallsim/studio/scene/settings'
 
 /** Seconds between two rocks while a hand drags their shape. */
 const pause = .3

@@ -1,10 +1,10 @@
-import { masterDelay } from '../audio/mastering'
-import { converter } from './converter-design'
-import { converterLatency } from './converter-kernel'
-import { atAudioTime, glideLead } from './audio-nodes'
-import { channelIds, deviceKeys, isReturn, type Binding, type KeyMap } from './insert-design'
-import { effectOrder, type EffectChains, type RackEffect } from './effect-chains'
-import { aheadSeconds } from './glue-design'
+import { masterDelay } from '@waterfallsim/sdk/audio/mastering'
+import { converter } from '@waterfallsim/studio/scene/converter-design'
+import { converterLatency } from '@waterfallsim/studio/scene/converter-kernel'
+import { atAudioTime, glideLead } from '@waterfallsim/sdk/audio/nodes'
+import { channelIds, deviceKeys, isReturn, type Binding, type KeyMap } from '@waterfallsim/studio/scene/insert-design'
+import { effectOrder, type EffectChains, type RackEffect } from '@waterfallsim/studio/scene/effect-chains'
+import { aheadSeconds } from '@waterfallsim/studio/scene/glue-design'
 
 /** The dry bus runs alongside two parallel aux returns. The
  * longest insert sets the wait for its stage. Serial stages add. */
@@ -59,7 +59,7 @@ export function mixTiming(s: TimingState, floor = immediate, rate = 48000, workl
   return sources === floor.sources && returns === floor.returns ? floor : { sources, returns }
 }
 
-export { afterFade, atAudioTime } from './audio-nodes'
+export { afterFade, atAudioTime } from '@waterfallsim/sdk/audio/nodes'
 
 interface DelayTap {
   line: DelayNode | undefined

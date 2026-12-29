@@ -1,6 +1,6 @@
-import type { Settings } from './settings'
-import type { Terrain } from './terrain'
-import { stoneDefaults } from './stone'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import type { Terrain } from '@waterfallsim/studio/scene/terrain'
+import { stoneDefaults } from '@waterfallsim/studio/scene/stone'
 
 export const skipPatterns = ['Wander', 'Sweep', 'Crossfire', 'Fan', 'Pinwheel'] as const
 type Pattern = (typeof skipPatterns)[number]

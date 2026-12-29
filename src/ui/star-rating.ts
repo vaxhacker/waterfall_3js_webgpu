@@ -1,9 +1,9 @@
 import { html, LitElement } from 'lit'
 import { ifDefined } from 'lit/directives/if-defined.js'
 import { live } from 'lit/directives/live.js'
-import { emit } from './events'
-import { controlStyles } from './control-styles'
-import { icon } from './icons'
+import { emit } from '@waterfallsim/studio/ui/events'
+import { controlStyles } from '@waterfallsim/studio/ui/control-styles'
+import { icon } from '@waterfallsim/studio/ui/icons'
 import styles from './styles/star-rating.css'
 
 /** A name with a row of stars. Knows nothing about what is rated.

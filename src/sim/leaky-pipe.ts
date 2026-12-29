@@ -1,5 +1,5 @@
-import type { AudioDesign } from './audio-design'
-import type { InstrumentVoice, VoiceNodes } from './voice'
+import type { AudioDesign } from '@waterfallsim/studio/scene/audio-design'
+import type { InstrumentVoice, VoiceNodes } from '@waterfallsim/studio/scene/voice'
 
 /** A short splash, a bubble that rises in pitch as it contracts and two
  * modes of the pipe. The pipe stays in tune while the bubble size varies. */

@@ -1,9 +1,9 @@
-import { VisibleMeter } from './visible-meter'
+import { VisibleMeter } from '@waterfallsim/studio/ui/visible-meter'
 import { html, LitElement, svg } from 'lit'
-import type { FallsAudio } from '../sim/sound'
-import type { TapeId } from '../sim/tape-design'
-import { foundation } from './foundation'
-import { needleScale } from './needle-gauge'
+import type { FallsAudio } from '@waterfallsim/studio/scene/sound'
+import type { TapeId } from '@waterfallsim/studio/scene/tape-design'
+import { foundation } from '@waterfallsim/studio/ui/foundation'
+import { needleScale } from '@waterfallsim/studio/ui/needle-gauge'
 import styles from './styles/tape-meters.css'
 
 const scale = needleScale({

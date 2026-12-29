@@ -1,6 +1,6 @@
 import { html, LitElement, svg } from 'lit'
-import type { StripUnit, StripReading } from '../sim/strip-worklet'
-import { peakDb, VisibleMeter } from './visible-meter'
+import type { StripUnit, StripReading } from '@waterfallsim/studio/scene/strip-worklet'
+import { peakDb, VisibleMeter } from '@waterfallsim/studio/ui/visible-meter'
 
 const width = 540
 const x = (hz: number) => Math.log10(hz / 20) * width / 3

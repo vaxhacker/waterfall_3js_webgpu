@@ -1,5 +1,5 @@
 import { nothing, svg, type SVGTemplateResult } from 'lit'
-import type { Pen } from './ink'
+import type { Pen } from '@waterfallsim/studio/ui/ink'
 
 // The foreman's hands. Both point to the left, and a pen can turn them.
 

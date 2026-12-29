@@ -1,5 +1,5 @@
-import { controls, lfoDials, type Parameter, type Settings } from '../sim/settings'
-import { beatTime, studioBeats, studioValue } from './studio-options'
+import { controls, lfoDials, type Parameter, type Settings } from '@waterfallsim/studio/scene/settings'
+import { beatTime, studioBeats, studioValue } from '@waterfallsim/studio/ui/studio-options'
 
 /** The scope and the pinned beat strip must hear the same oscillator.
  * The shared timing registry chooses LFO tempo for these four divisions,

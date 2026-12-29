@@ -1,10 +1,10 @@
 import { html, LitElement, nothing, type PropertyValues } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
-import { focusedKey } from '../controls/focused-key'
-import { emit } from './events'
-import { PressDrag } from './press-drag'
-import { tabIndexFor } from './tab-keys'
-import type { TabEdge, TabItem, TabRequest } from './tab-group'
+import { focusedKey } from '@waterfallsim/sdk/input/focus'
+import { emit } from '@waterfallsim/studio/ui/events'
+import { PressDrag } from '@waterfallsim/studio/ui/press-drag'
+import { tabIndexFor } from '@waterfallsim/studio/ui/tab-keys'
+import type { TabEdge, TabItem, TabRequest } from '@waterfallsim/studio/ui/tab-group'
 import styles from './styles/movable-tabs.css'
 
 /** Controlled tabs with one slotted panel. Keep the item data in the owner.

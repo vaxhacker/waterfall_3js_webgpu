@@ -1,5 +1,5 @@
 import { LitElement, html, svg } from 'lit'
-import type { FrameSample } from '../sim/benchmark'
+import type { FrameSample } from '@waterfallsim/studio/scene/benchmark'
 import plotStyles from './styles/pace-plot.css'
 
 type PlotPoint = Pick<FrameSample, 'atMs' | 'frameMs' | 'kind'>

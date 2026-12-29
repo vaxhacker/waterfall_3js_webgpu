@@ -1,7 +1,7 @@
-import { appTitles } from '../app-titles'
+import { appTitles } from '@waterfallsim/studio/app/app-titles'
 import {html, LitElement} from 'lit'
-import type {ScopeReader} from '../gpu/color-scope'
-import {VisibleMeter} from './visible-meter'
+import type {ScopeReader} from '@waterfallsim/studio/graphics/color-scope'
+import {VisibleMeter} from '@waterfallsim/studio/ui/visible-meter'
 import styles from './styles/kolors-mark.css'
 
 const spectrum = ['#ff788e','#ffba6a','#f9e678','#68edc1','#62dafa','#c09dff']

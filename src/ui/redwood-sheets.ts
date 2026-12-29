@@ -1,5 +1,5 @@
-import type { Surface } from './plate-brush'
-import { footRadius, paintFalls, paintFerns, paintFoot, paintRedwood, type RedwoodLook } from './redwood-drawing'
+import type { Surface } from '@waterfallsim/studio/ui/plate-brush'
+import { footRadius, paintFalls, paintFerns, paintFoot, paintRedwood, type RedwoodLook } from '@waterfallsim/studio/ui/redwood-drawing'
 
 /** What a sheet of the OLD GROWTH window shows. Its ground is the lower edge, and lengths are in CSS pixels. */
 export type Subject =

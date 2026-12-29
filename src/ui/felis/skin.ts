@@ -1,7 +1,7 @@
-import { guide } from '../../sim/felis/fibre'
-import { clamp, pigment, shade, tint, type Coat } from '../../sim/felis/coat'
-import { headDirection, headNormal, point, shift, turn, type Point } from '../../sim/felis/pose'
-import type { Plate, Vertex } from './plate'
+import { guide } from '@waterfallsim/studio/scene/felis/fibre'
+import { clamp, pigment, shade, tint, type Coat } from '@waterfallsim/studio/scene/felis/coat'
+import { headDirection, headNormal, point, shift, turn, type Point } from '@waterfallsim/studio/scene/felis/pose'
+import type { Plate, Vertex } from '@waterfallsim/studio/ui/felis/plate'
 
 const { cos, sin, abs, max, min, hypot } = Math
 export const views = ['Coat', 'Clay', 'Rig', 'Wire', 'Depth', 'RGB bands'] as const

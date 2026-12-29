@@ -1,11 +1,11 @@
-import { percentMarks } from '../../reference/track-bar'
+import { percentMarks } from '@waterfallsim/studio/ui/reference/track-bar'
 import { html } from 'lit'
-import { megawatts, plants, turbineFor } from '../../../encyclopedia/models/power'
-import { BenchModel, type Note } from '../../reference/bench-model'
-import type { Ink } from '../../reference/brush'
-import type { Callout } from '../../reference/callout-layer'
-import { plateHeight } from '../../reference/plate-frame'
-import { paintPower, size, spots } from '../pictures/power'
+import { megawatts, plants, turbineFor } from '@waterfallsim/studio/encyclopedia/models/power'
+import { BenchModel, type Note } from '@waterfallsim/studio/ui/reference/bench-model'
+import type { Ink } from '@waterfallsim/studio/ui/reference/brush'
+import type { Callout } from '@waterfallsim/studio/ui/reference/callout-layer'
+import { plateHeight } from '@waterfallsim/studio/ui/reference/plate-frame'
+import { paintPower, size, spots } from '@waterfallsim/studio/ui/encascada/pictures/power'
 
 const turbines = {
   Kaplan: { title: 'Kaplan turbine.', text: 'A propeller with blades that tilt. It suits low heads and heavy flow, where water pushes hard on a few broad blades.' },

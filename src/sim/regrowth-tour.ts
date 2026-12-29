@@ -1,7 +1,7 @@
-import type { ReelCue, ReelScene } from './reels'
-import type { ChainLane, Parameter, Settings } from './settings'
-import { cascade, dissolve, shoot } from './shoot'
-import { addChainRoutes } from './sidechain-presets'
+import type { ReelCue, ReelScene } from '@waterfallsim/studio/scene/reels'
+import type { ChainLane, Parameter, Settings } from '@waterfallsim/studio/scene/settings'
+import { cascade, dissolve, shoot } from '@waterfallsim/studio/scene/shoot'
+import { addChainRoutes } from '@waterfallsim/studio/scene/sidechain-presets'
 
 // One day, and about a hundred years. Five public buildings keep their
 // opening hours under new staff. A bar at 80 BPM lasts exactly three seconds.

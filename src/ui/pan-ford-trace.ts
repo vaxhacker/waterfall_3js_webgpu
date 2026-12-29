@@ -1,6 +1,6 @@
-import { amplitudeDb } from '../audio/decibels'
-import { returnSeconds, type PanFordDesign } from '../sim/pan-ford-design'
-import { fordFade, fordPhrase, touchOf } from '../sim/pan-ford-score'
+import { amplitudeDb } from '@waterfallsim/sdk/audio/decibels'
+import { returnSeconds, type PanFordDesign } from '@waterfallsim/studio/scene/pan-ford-design'
+import { fordFade, fordPhrase, touchOf } from '@waterfallsim/studio/scene/pan-ford-score'
 
 export const traceNames = ['deep', 'reed', 'tail'] as const
 export type TraceName = (typeof traceNames)[number]

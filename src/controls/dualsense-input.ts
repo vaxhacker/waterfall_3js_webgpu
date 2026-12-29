@@ -1,4 +1,4 @@
-import type { Contact, SenseInput } from './sense-types'
+import type { Contact, SenseInput } from '@waterfallsim/studio/controls/sense-types'
 
 function point(data: DataView, at: number): Contact | undefined {
   const id = data.getUint8(at)

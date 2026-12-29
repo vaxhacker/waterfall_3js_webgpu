@@ -1,4 +1,4 @@
-import { appTitles } from '../../app-titles'
+import { appTitles } from '@waterfallsim/studio/app/app-titles'
 
 // Hand-cut block letters. The notch in each slab is a small spur.
 const h = 'M0 1H30V12H25V28H42V11H37V0H67V11H62V63H67V74H37V63H42V44H25V63H30V75H0V63H5V13H0Z'

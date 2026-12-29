@@ -1,10 +1,10 @@
-import { availableEffects, type RackEffect } from '../sim/effect-chains'
-import type { TrackId } from '../sim/insert-design'
-import { unassignedMacro } from '../sim/macros'
-import { rackOrder } from '../sim/rack-edit'
-import type { Settings } from '../sim/settings'
-import type { Field } from './fields'
-import { mixerAddress } from './mixer-address'
+import { availableEffects, type RackEffect } from '@waterfallsim/studio/scene/effect-chains'
+import type { TrackId } from '@waterfallsim/studio/scene/insert-design'
+import { unassignedMacro } from '@waterfallsim/studio/scene/macros'
+import { rackOrder } from '@waterfallsim/studio/scene/rack-edit'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import type { Field } from '@waterfallsim/studio/ui/fields'
+import { mixerAddress } from '@waterfallsim/studio/ui/mixer-address'
 
 // Use the authored scene throughout. Live modulation must never make a
 // device appear or disappear. Legacy chains require inspecting all EQ dials,

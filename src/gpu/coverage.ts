@@ -1,5 +1,5 @@
-import { RenderQueue } from '../sim/render-priority'
-import { allocateTogether } from './resources'
+import { RenderQueue } from '@waterfallsim/studio/scene/render-priority'
+import { allocateTogether } from '@waterfallsim/studio/graphics/resources'
 
 // Use two scene-sized RGB masks. The seventh category is whatever remains
 // after source-over blending. The alphas carry fragment coverage only and

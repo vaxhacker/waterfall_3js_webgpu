@@ -1,10 +1,10 @@
-import type { Entry } from './script-shown'
-import type { Appearance, ColorScheme } from './command-appearance'
-import type { PromptPosition } from './command-prompt'
-import type { Action } from './script-panel'
-import { SceneScript, type Answer, type AppView } from './scene-script'
-import type { Settings } from '../sim/settings'
-import { TabGroup } from './tab-group'
+import type { Entry } from '@waterfallsim/studio/ui/script-shown'
+import type { Appearance, ColorScheme } from '@waterfallsim/studio/ui/command-appearance'
+import type { PromptPosition } from '@waterfallsim/studio/ui/command-prompt'
+import type { Action } from '@waterfallsim/studio/ui/script-panel'
+import { SceneScript, type Answer, type AppView } from '@waterfallsim/studio/ui/scene-script'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { TabGroup } from '@waterfallsim/studio/ui/tab-group'
 
 const kept = 200
 export const schemes = [

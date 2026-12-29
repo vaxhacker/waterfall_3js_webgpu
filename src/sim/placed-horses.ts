@@ -1,5 +1,5 @@
-import { readLetters, writeLetters } from './letters'
-import { settingGroup } from './setting-group'
+import { readLetters, writeLetters } from '@waterfallsim/studio/scene/letters'
+import { settingGroup } from '@waterfallsim/studio/scene/setting-group'
 
 // Append only. The low five bits of each saved direction select a horse and pose.
 export const coats = ['Bay', 'Black', 'Palomino', 'Grey', 'Chestnut'] as const

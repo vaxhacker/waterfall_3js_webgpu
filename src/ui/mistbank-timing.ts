@@ -1,12 +1,12 @@
 import { html, type TemplateResult } from 'lit'
-import { deviceKeys, insertOwners } from '../sim/insert-design'
-import { mistbankOptions } from '../sim/mistbank-design'
-import type { Parameter, Settings } from '../sim/settings'
-import { advice } from './advice'
-import './beat-strip'
-import { emit } from './events'
-import { mistDelay, mistScale } from './mistbank-clock'
-import { choicePath } from './picture-choice'
+import { deviceKeys, insertOwners } from '@waterfallsim/studio/scene/insert-design'
+import { mistbankOptions } from '@waterfallsim/studio/scene/mistbank-design'
+import type { Parameter, Settings } from '@waterfallsim/studio/scene/settings'
+import { advice } from '@waterfallsim/studio/ui/advice'
+import '@waterfallsim/studio/ui/beat-strip'
+import { emit } from '@waterfallsim/studio/ui/events'
+import { mistDelay, mistScale } from '@waterfallsim/studio/ui/mistbank-clock'
+import { choicePath } from '@waterfallsim/studio/ui/picture-choice'
 
 // Three straight intervals fit the same space as two dotted ones.
 // Six straight intervals show the complete triplet grouping as well.

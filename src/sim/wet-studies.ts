@@ -1,7 +1,7 @@
-import type { AudioDesign } from './audio-design'
-import { addChainRoutes, suggestedRoutes, type Suggestions } from './sidechain-presets'
-import { wetPatterns } from './wet-patterns'
-import type { Parameter, Settings } from './settings'
+import type { AudioDesign } from '@waterfallsim/studio/scene/audio-design'
+import { addChainRoutes, suggestedRoutes, type Suggestions } from '@waterfallsim/studio/scene/sidechain-presets'
+import { wetPatterns } from '@waterfallsim/studio/scene/wet-patterns'
+import type { Parameter, Settings } from '@waterfallsim/studio/scene/settings'
 
 function study(
   name: string, description: string, look: string, film: Partial<typeof wetPatterns.defaults>,

@@ -1,5 +1,5 @@
 import { html, LitElement, nothing, svg } from 'lit'
-import { VisibleMeter } from './visible-meter'
+import { VisibleMeter } from '@waterfallsim/studio/ui/visible-meter'
 import styles from './styles/clock-orbit.css'
 
 export const insignia = html`<svg class="insignia" viewBox="0 0 136 69" aria-hidden="true">

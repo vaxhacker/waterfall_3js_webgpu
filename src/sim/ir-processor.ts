@@ -1,4 +1,4 @@
-import { fourier } from '../audio/fourier'
+import { fourier } from '@waterfallsim/sdk/audio/fourier'
 
 export type IrState = { live: boolean; hold: boolean; freeze: boolean }
 type Pair = [Float32Array, Float32Array]

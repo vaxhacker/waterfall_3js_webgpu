@@ -1,11 +1,11 @@
-import { leapOf } from '../encyclopedia/worked'
-import { page } from './input'
-import type { Args } from './host'
-import { high, isFall, regions, sayFlow, sayLength, subjects, type Entry, type Section } from '../encyclopedia/entry'
-import { entries, entryOf, titleOf } from '../encyclopedia/index'
-import { find } from '../encyclopedia/search'
-import { workedFor } from '../encyclopedia/worked'
-import { plainText } from '../ui/reference/links'
+import { leapOf } from '@waterfallsim/studio/encyclopedia/worked'
+import { page } from '@waterfallsim/studio/automation/input'
+import type { Args } from '@waterfallsim/studio/automation/host'
+import { high, isFall, regions, sayFlow, sayLength, subjects, type Entry, type Section } from '@waterfallsim/studio/encyclopedia/entry'
+import { entries, entryOf, titleOf } from '@waterfallsim/studio/encyclopedia'
+import { find } from '@waterfallsim/studio/encyclopedia/search'
+import { workedFor } from '@waterfallsim/studio/encyclopedia/worked'
+import { plainText } from '@waterfallsim/studio/ui/reference/links'
 
 const line = (entry: Entry) => ({
   id: entry.id, title: entry.title, summary: plainText(entry.summary), subject: subjects[entry.subject].title,

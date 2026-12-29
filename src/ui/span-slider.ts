@@ -1,7 +1,7 @@
-import { inputDispatcher } from '../controls/input-dispatcher'
+import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import { html, LitElement } from 'lit'
-import { emit } from './events'
-import { controlStyles } from './control-styles'
+import { emit } from '@waterfallsim/studio/ui/events'
+import { controlStyles } from '@waterfallsim/studio/ui/control-styles'
 import spanSlider from './styles/span-slider.css'
 
 type Handle = 'from' | 'to'

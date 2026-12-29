@@ -1,6 +1,6 @@
-import type { ReelScene } from './reels'
-import type { Settings } from './settings'
-import { rainMix, rainTempo } from './rain-camera-sound'
+import type { ReelScene } from '@waterfallsim/studio/scene/reels'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { rainMix, rainTempo } from '@waterfallsim/studio/scene/rain-camera-sound'
 
 const aphelion = 'The Seven Fields of Aphelion'
 const moth = 'Black Moth Super Rainbow'

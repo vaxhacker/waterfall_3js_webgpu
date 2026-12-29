@@ -1,4 +1,4 @@
-import { tau, type Point } from './waterfront-parts'
+import { tau, type Point } from '@waterfallsim/studio/graphics/waterfront-parts'
 
 /** One finish for a triangle, or one per corner. The fraction carries wear. */
 type Finish = number | readonly [number, number, number]

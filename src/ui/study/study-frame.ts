@@ -1,6 +1,6 @@
 import styles from '../styles/study-frame.css'
 import { html, LitElement } from 'lit'
-import { detailFrame, drawGuide, type Guide, measure } from './measure'
+import { detailFrame, drawGuide, type Guide, measure } from '@waterfallsim/studio/ui/study/measure'
 
 /** A print-ready 3:2 study. Draw the subject in the full 1200 by 800 plane.
  * The frame keeps the artwork and its ruler under the same zoom. */

@@ -1,7 +1,7 @@
 import { html, LitElement } from 'lit'
-import { emit } from '../events'
+import { emit } from '@waterfallsim/studio/ui/events'
 import styles from '../styles/history-buttons.css'
-import './tool-key'
+import '@waterfallsim/studio/ui/reference/tool-key'
 
 /** Back and Forward. Each names the page it leads to in its tooltip. */
 export class HistoryButtons extends LitElement {

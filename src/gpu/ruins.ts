@@ -1,7 +1,7 @@
-import type { Settings } from '../sim/settings'
-import type { Finish, Point, Triangle } from './architecture'
-import { colonnade, columnX, type Court } from './court-plan'
-import { insetRelief } from './reliefs'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import type { Finish, Point, Triangle } from '@waterfallsim/studio/graphics/architecture'
+import { colonnade, columnX, type Court } from '@waterfallsim/studio/graphics/court-plan'
+import { insetRelief } from '@waterfallsim/studio/graphics/reliefs'
 
 const dressed = 6,
   coursed = 6.125,

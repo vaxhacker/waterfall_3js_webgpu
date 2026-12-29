@@ -1,6 +1,6 @@
-import { horseMesh } from '../../gpu/horse-herd'
-import type { Horse } from '../../gpu/horse-sites'
-import { range } from './range'
+import { horseMesh } from '@waterfallsim/studio/graphics/horse-herd'
+import type { Horse } from '@waterfallsim/studio/graphics/horse-sites'
+import { range } from '@waterfallsim/studio/ui/ranch/range'
 
 // See the actual field meshes together, even in a window without a GPU.
 // Keep their spacing and orientation, level the ranch floor and frame the herd.

@@ -1,4 +1,4 @@
-import { shoot } from './shoot'
+import { shoot } from '@waterfallsim/studio/scene/shoot'
 
 // Cut straight to the detail so the scale of the grains is easy to compare.
 const coast = shoot({

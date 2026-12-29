@@ -1,7 +1,7 @@
-import type { DrumVoice } from './break-score'
-import { sceneFailure } from './audio-module'
-import { noteOutputs, playableAt } from './note-output'
-import type { VoiceNodes } from './voice'
+import type { DrumVoice } from '@waterfallsim/studio/scene/break-score'
+import { sceneFailure } from '@waterfallsim/sdk/audio/module'
+import { noteOutputs, playableAt } from '@waterfallsim/studio/scene/note-output'
+import type { VoiceNodes } from '@waterfallsim/studio/scene/voice'
 
 // Only the decoded samples are shared. Each deck selects its own Rivet kit.
 const kits = [

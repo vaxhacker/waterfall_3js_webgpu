@@ -1,6 +1,6 @@
 import { nothing, svg } from 'lit'
-import { response, type Shape } from '../controls/bindings'
-export { outputName } from './binding-catalog'
+import { response, type Shape } from '@waterfallsim/studio/controls/bindings'
+export { outputName } from '@waterfallsim/studio/ui/binding-catalog'
 
 const curves = {
   Linear: 'M2 34 L62 2',

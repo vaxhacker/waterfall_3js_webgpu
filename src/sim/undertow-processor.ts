@@ -1,7 +1,7 @@
-import { baseHalfBand, halfBand } from './half-band'
-import { towSplits, type UndertowFrame } from './undertow-design'
-import { towCurve, undertowKernel } from './undertow-kernel'
-import { volumeStripProcessor } from './strip-worklet'
+import { baseHalfBand, halfBand } from '@waterfallsim/studio/scene/half-band'
+import { towSplits, type UndertowFrame } from '@waterfallsim/studio/scene/undertow-design'
+import { towCurve, undertowKernel } from '@waterfallsim/studio/scene/undertow-kernel'
+import { volumeStripProcessor } from '@waterfallsim/studio/scene/strip-worklet'
 
 // Band peaks, gate openings and the processed stereo levels before protection.
 export const undertowReadings = 10

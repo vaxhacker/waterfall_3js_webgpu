@@ -1,4 +1,4 @@
-import type { Settings } from '../sim/settings'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 type Pen = CanvasRenderingContext2D
 type Material = Settings['ball']

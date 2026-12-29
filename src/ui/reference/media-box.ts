@@ -1,7 +1,7 @@
 import { html, LitElement } from 'lit'
-import { emit } from '../events'
+import { emit } from '@waterfallsim/studio/ui/events'
 import styles from '../styles/media-box.css'
-import './tool-key'
+import '@waterfallsim/studio/ui/reference/tool-key'
 
 /** A framed picture with its caption and keys. It can hold several pictures
  * and pages through them. */

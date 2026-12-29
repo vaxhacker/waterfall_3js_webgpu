@@ -1,11 +1,11 @@
-import { delayLine } from '../audio/delay-line'
-import { softRail } from '../audio/headroom'
-import { mistbankEQ } from '../audio/mistbank-eq'
-import { mistbankRoom } from '../audio/mistbank-room'
-import { quadValve, valveDelay, valveTable } from '../audio/quad-valve'
-import { triode } from '../audio/triode'
-import { mistbankTimes, type MistbankFrame } from './mistbank-design'
-import { volumeStripProcessor } from './strip-worklet'
+import { delayLine } from '@waterfallsim/studio/audio/delay-line'
+import { softRail } from '@waterfallsim/studio/audio/headroom'
+import { mistbankEQ } from '@waterfallsim/studio/audio/mistbank-eq'
+import { mistbankRoom } from '@waterfallsim/studio/audio/mistbank-room'
+import { quadValve, valveDelay, valveTable } from '@waterfallsim/studio/audio/quad-valve'
+import { triode } from '@waterfallsim/studio/audio/triode'
+import { mistbankTimes, type MistbankFrame } from '@waterfallsim/studio/scene/mistbank-design'
+import { volumeStripProcessor } from '@waterfallsim/studio/scene/strip-worklet'
 
 /** L/R output peaks, early/late return peaks before ducking, fractional gain
  * reduction and cumulative valve faults. The optional valves row carries the

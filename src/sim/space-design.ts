@@ -1,12 +1,12 @@
-import { extendDials } from './dials'
-import { machine } from './hardware'
-import { configuredDials } from './configured-dials'
+import { extendDials } from '@waterfallsim/sdk/parameters/dials'
+import { machine } from '@waterfallsim/studio/scene/hardware'
+import { configuredDials } from '@waterfallsim/studio/scene/configured-dials'
 import echoDials from './config/inserts/echo.json'
 import combDials from './config/inserts/comb.json'
 import dubDials from './config/inserts/dub.json'
 
-import { physicalHeads } from './tape-service-design'
-import { echoReel, reelPresets } from './echo-reel-design'
+import { physicalHeads } from '@waterfallsim/studio/scene/tape-service-design'
+import { echoReel, reelPresets } from '@waterfallsim/studio/scene/echo-reel-design'
 
 export const echoModels = ['Space Echo · 201', 'Dub desk · Stereo', 'Worn tape · Mono'] as const
 export const combVoices = ['Single', 'Open fifths', 'Minor ninth', 'Steel cluster'] as const

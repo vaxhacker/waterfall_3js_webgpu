@@ -1,7 +1,7 @@
 import { html, svg } from 'lit'
-import type { Dial } from '../sim/vintage-design'
-import { dialChoices } from './dial-picker'
-import type { FaceChoice } from './face-picker'
+import type { Dial } from '@waterfallsim/studio/scene/vintage-design'
+import { dialChoices } from '@waterfallsim/studio/ui/dial-picker'
+import type { FaceChoice } from '@waterfallsim/studio/ui/face-picker'
 
 const stages = [
   'M5 16H63',

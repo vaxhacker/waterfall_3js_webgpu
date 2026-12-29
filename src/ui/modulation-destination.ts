@@ -1,8 +1,8 @@
 import { html, LitElement, nothing } from 'lit'
-import { macroScales, type MacroScale, type MacroTarget } from '../sim/macro-dials'
-import { settingScale } from '../sim/value-scale'
-import { display } from './input-routing'
-import { numberField } from './number-field'
+import { macroScales, type MacroScale, type MacroTarget } from '@waterfallsim/studio/scene/macro-dials'
+import { settingScale } from '@waterfallsim/studio/scene/value-scale'
+import { display } from '@waterfallsim/studio/ui/input-routing'
+import { numberField } from '@waterfallsim/studio/ui/number-field'
 import shared from './styles/signal-controls.css'
 import styles from './styles/modulation-destination.css'
 

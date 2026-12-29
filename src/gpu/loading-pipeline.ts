@@ -1,5 +1,5 @@
 import code from './loading-view.wgsl'
-import { geo } from './vertex-layouts'
+import { geo } from '@waterfallsim/studio/graphics/vertex-layouts'
 
 const pending = new WeakMap<GPUDevice, Promise<GPURenderPipeline | undefined>>()
 

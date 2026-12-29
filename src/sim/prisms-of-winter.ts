@@ -1,6 +1,6 @@
-import { shoot } from './shoot'
-import type { ReelScene } from './reels'
-import type { Settings } from './settings'
+import { shoot } from '@waterfallsim/studio/scene/shoot'
+import type { ReelScene } from '@waterfallsim/studio/scene/reels'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 const valley = shoot(
   {

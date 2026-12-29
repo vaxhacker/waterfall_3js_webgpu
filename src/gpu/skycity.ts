@@ -1,7 +1,7 @@
-import { skyService } from '../sim/foundry'
-import type { Settings } from '../sim/settings'
-import type { Point } from './architecture'
-import type { Yard } from './foundry'
+import { skyService } from '@waterfallsim/studio/scene/foundry'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import type { Point } from '@waterfallsim/studio/graphics/architecture'
+import type { Yard } from '@waterfallsim/studio/graphics/foundry'
 
 // The waterline and the centre of the hydraulic model stay at world y=0
 // and x=-.72. Only the floors on each side of the channel are suspended.

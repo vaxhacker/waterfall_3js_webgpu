@@ -1,7 +1,7 @@
-import { audioModule } from './audio-module'
-import { atAudioTime, type audioNodes } from './audio-nodes'
-import { grainKernel, type GrainMeter, type LiveGrain } from './grain-kernel'
-import type { GrainScore } from './grain-score'
+import { audioModule } from '@waterfallsim/sdk/audio/module'
+import { atAudioTime, type audioNodes } from '@waterfallsim/sdk/audio/nodes'
+import { grainKernel, type GrainMeter, type LiveGrain } from '@waterfallsim/studio/scene/grain-kernel'
+import type { GrainScore } from '@waterfallsim/studio/scene/grain-score'
 
 // Serialize a self-contained processor for both the site and the local
 // single-file build. Only frame numbers and note settings cross the port.

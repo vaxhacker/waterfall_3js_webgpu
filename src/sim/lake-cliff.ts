@@ -2,13 +2,13 @@
  * The sandstone shore of the Lake cliff formation: its settings, its shape and
  * the numbers its shader reads.
  */
-import { defineDials } from './dials'
-import { machineExcavated } from './machines'
-import { rockNoise, rockOut, type RockProfile } from './rock-profile'
-import { beforeCrest, crestAt, riverSection, riverShoulder, shaped, shift, wideHalf } from './river-line'
-import { slideFront, slides, slideTop } from './rock-slide'
-import { settingGroup } from './setting-group'
-import type { Settings } from './settings'
+import { defineDials } from '@waterfallsim/sdk/parameters/dials'
+import { machineExcavated } from '@waterfallsim/studio/scene/machines'
+import { rockNoise, rockOut, type RockProfile } from '@waterfallsim/studio/scene/rock-profile'
+import { beforeCrest, crestAt, riverSection, riverShoulder, shaped, shift, wideHalf } from '@waterfallsim/studio/scene/river-line'
+import { slideFront, slides, slideTop } from '@waterfallsim/studio/scene/rock-slide'
+import { settingGroup } from '@waterfallsim/studio/scene/setting-group'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 /** The sandstone shore of the Lake cliff formation. No other formation reads
  * these, so they can hold a finished cliff instead of zeros. */

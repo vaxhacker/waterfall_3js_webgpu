@@ -1,5 +1,5 @@
-import { logger } from '../sim/event-log'
-import { InstrumentDisplay } from './instrument-display'
+import { logger } from '@waterfallsim/studio/scene/event-log'
+import { InstrumentDisplay } from '@waterfallsim/studio/graphics/instrument-display'
 import shader from './monitors/sky.wgsl'
 
 /** A view of the reflection source, before terrain, camera and film.

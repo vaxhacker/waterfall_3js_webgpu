@@ -1,6 +1,6 @@
-import type { AudioDesign } from './audio-design'
-import { percussion } from './rhythm'
-import { habitat, keys } from './scene-sounds'
+import type { AudioDesign } from '@waterfallsim/studio/scene/audio-design'
+import { percussion } from '@waterfallsim/studio/scene/rhythm'
+import { habitat, keys } from '@waterfallsim/studio/scene/scene-sounds'
 
 export const rainTempo = 64
 

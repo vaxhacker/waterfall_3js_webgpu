@@ -1,12 +1,13 @@
-import { inputDispatcher } from '../controls/input-dispatcher'
+import { plotFrequencies, plotX as x } from '@waterfallsim/sdk/audio/eq/plot'
+import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import { html, LitElement, nothing, type PropertyValues } from 'lit'
-import { eqBandGain, hasGain, hasQ, toneCurve, type EQScope, type TonePoint } from '../sim/equalizer'
-import type { MeterId, SpectrumReader } from '../sim/mixer'
-import { emit } from './events'
-import { wheelStep } from './press-drag'
-import { SceneGesture } from './scene-gesture'
-import { shareSpectrum, SignalTraces } from './signal-traces'
-import { watchMeter } from './window-stack'
+import { eqBandGain, hasGain, hasQ, toneCurve, type EQScope, type TonePoint } from '@waterfallsim/sdk/audio/eq/bands'
+import type { MeterId, SpectrumReader } from '@waterfallsim/studio/scene/mixer'
+import { emit } from '@waterfallsim/studio/ui/events'
+import { wheelStep } from '@waterfallsim/studio/ui/press-drag'
+import { SceneGesture } from '@waterfallsim/studio/ui/scene-gesture'
+import { shareSpectrum, SignalTraces } from '@waterfallsim/studio/ui/signal-traces'
+import { watchMeter } from '@waterfallsim/studio/ui/window-stack'
 import style from './styles/eq-plot.css'
 
 export const bandColors = ['#84cdf9', '#ffae77', '#78eadb', '#f6df76', '#d0a6ff', '#ffa8c4', '#c5e68d', '#b6bdfd']
@@ -18,9 +19,8 @@ const classicSpan = 18
 export const zoomSteps = [0, 3, 6, 12, classicSpan, maxGain]
 // 20 Hz to 20 kHz spans three decades. 720 equal steps give 240 per decade, with
 // both endpoints included. The centre sits at √(20 × 20000) ≈ 632.46 Hz.
-export const plotFrequencies = Array.from({ length: 721 }, (_, i) => 20 * 1000 ** (i / 720))
+export { plotFrequencies }
 const limit = (n: number, low: number, high: number) => Math.max(low, Math.min(high, n))
-const x = (hz: number) => 4 + (92 * Math.log10(hz / 20)) / 3
 const y = (gain: number, span: number) => 50 - limit(gain, -span, span) * (43.2 / span)
 const fixedCut = (p: TonePoint) => (p.type === 'highpass' || p.type === 'lowpass') && p.passes === 1
 const limitedQ = (p: TonePoint) => p.type.endsWith('shelf') || p.passes === 2

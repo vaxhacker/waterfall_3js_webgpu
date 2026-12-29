@@ -1,6 +1,6 @@
-import type { Block } from './river-block-map'
-import { type Brush, brush, clamp, dice, mix, type Point, type Surface } from './plate-brush'
-import { plants } from './river-block-plants'
+import type { Block } from '@waterfallsim/studio/ui/river-block-map'
+import { type Brush, brush, clamp, dice, mix, type Point, type Surface } from '@waterfallsim/studio/ui/plate-brush'
+import { plants } from '@waterfallsim/studio/ui/river-block-plants'
 
 /** Fixed stations keep the stones and tufts attached to the moving banks. */
 export function paintShore({ c, reseed, rnd, rand, line, clip }: Brush, { land, river, right, left }: Block, nursery: Nursery) {

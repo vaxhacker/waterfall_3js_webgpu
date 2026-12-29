@@ -1,8 +1,8 @@
-import { keysOf, shake } from '../sim/picture-devices'
-import { dyeDefaults } from '../sim/dye'
-import { diveKeys } from '../sim/dive-design'
-import { framingKeys } from '../sim/framing'
-import type { Settings } from '../sim/settings'
+import { keysOf, shake } from '@waterfallsim/studio/scene/picture-devices'
+import { dyeDefaults } from '@waterfallsim/studio/scene/dye'
+import { diveKeys } from '@waterfallsim/studio/scene/dive-design'
+import { framingKeys } from '@waterfallsim/studio/scene/framing'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 export const chromaKeys = (Object.keys(dyeDefaults) as (keyof typeof dyeDefaults)[]).filter(key => key !== 'dyeMask')
 export const gripKeys = [

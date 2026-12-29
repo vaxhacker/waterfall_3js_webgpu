@@ -1,4 +1,4 @@
-import { paintDesigner, type DesignerJob } from './designer-paint'
+import { paintDesigner, type DesignerJob } from '@waterfallsim/studio/ui/designer-paint'
 
 let canvas: OffscreenCanvas
 self.onmessage = ({ data }: MessageEvent<{ job: DesignerJob; width: number; height: number }>) => {

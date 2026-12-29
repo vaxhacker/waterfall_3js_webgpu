@@ -1,9 +1,9 @@
-import { observeSize } from './observe-size'
+import { observeSize } from '@waterfallsim/studio/ui/observe-size'
 import { html, LitElement } from 'lit'
-import { controls } from '../sim/settings'
-import { valueScale } from '../sim/value-scale'
-import './drawn-slider'
-import './precise-value'
+import { controls } from '@waterfallsim/studio/scene/settings'
+import { valueScale } from '@waterfallsim/studio/scene/value-scale'
+import '@waterfallsim/studio/ui/drawn-slider'
+import '@waterfallsim/studio/ui/precise-value'
 import styles from './styles/height-scale.css'
 
 const [, low, high] = controls.realHeight

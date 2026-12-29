@@ -1,9 +1,9 @@
-import { clamp, shade, tint } from '../../sim/felis/coat'
-import { guide } from '../../sim/felis/fibre'
-import { between, earTip, headPoint, point, shift, sides, type Point } from '../../sim/felis/pose'
-import type { Vertex } from './plate'
-import { Skin, unit, type SkinPoint } from './skin'
-import { drawWhisker } from './whisker'
+import { clamp, shade, tint } from '@waterfallsim/studio/scene/felis/coat'
+import { guide } from '@waterfallsim/studio/scene/felis/fibre'
+import { between, earTip, headPoint, point, shift, sides, type Point } from '@waterfallsim/studio/scene/felis/pose'
+import type { Vertex } from '@waterfallsim/studio/ui/felis/plate'
+import { Skin, unit, type SkinPoint } from '@waterfallsim/studio/ui/felis/skin'
+import { drawWhisker } from '@waterfallsim/studio/ui/felis/whisker'
 
 const { sin, cos, hypot, max, abs, exp, PI, sqrt, floor, imul } = Math
 const gauss = (v: number) => exp(-v * v)

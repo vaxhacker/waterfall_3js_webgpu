@@ -1,5 +1,5 @@
-import { plainText } from '../ui/reference/links'
-import { isFall, regions, subjects, type Entry, type Region, type Subject } from './entry'
+import { plainText } from '@waterfallsim/studio/ui/reference/links'
+import { isFall, regions, subjects, type Entry, type Region, type Subject } from '@waterfallsim/studio/encyclopedia/entry'
 
 export interface Filters {
   subject?: Subject | undefined

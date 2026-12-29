@@ -1,7 +1,7 @@
-import { debrisForms, debrisMaterials, type DebrisForm } from './debris-design'
-import { riverFlow } from './discharge'
-import type { Terrain } from './terrain'
-import type { Settings } from './settings'
+import { debrisForms, debrisMaterials, type DebrisForm } from '@waterfallsim/studio/scene/debris-design'
+import { riverFlow } from '@waterfallsim/studio/scene/discharge'
+import type { Terrain } from '@waterfallsim/studio/scene/terrain'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 export interface DebrisFeed {
   /** Fraction of the next piece already accrued and the last piece released. */

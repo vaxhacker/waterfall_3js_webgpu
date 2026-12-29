@@ -1,9 +1,9 @@
-import { compressor, compressorDefaults } from './input-compressor'
-import { waterfallInput } from './environmental-design'
-import { sceneDials } from './scene-signals'
-import { inputEQAdvice, inputEQControls, inputEQDefaults } from './equalizer'
+import { compressor, compressorDefaults } from '@waterfallsim/studio/scene/input-compressor'
+import { waterfallInput } from '@waterfallsim/studio/scene/environmental-design'
+import { sceneDials } from '@waterfallsim/studio/scene/scene-signals'
+import { inputEQAdvice, inputEQControls, inputEQDefaults } from '@waterfallsim/sdk/audio/eq/bands'
 
-import { manualSensitivity } from './music-follow'
+import { manualSensitivity } from '@waterfallsim/studio/scene/music-follow'
 export const detectorDefaults = {
   ...manualSensitivity,
   chainDepth: 22,

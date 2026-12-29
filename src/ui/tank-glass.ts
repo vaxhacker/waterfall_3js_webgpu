@@ -1,5 +1,5 @@
-import type { TankShot } from '../gpu/tank-monitor'
-import { SceneGlass } from './scene-glass'
+import type { TankShot } from '@waterfallsim/studio/graphics/tank-monitor'
+import { SceneGlass } from '@waterfallsim/studio/ui/scene-glass'
 
 /** The animals of the pool in a tank of their own, as the settings make them. */
 export class TankGlass extends SceneGlass {

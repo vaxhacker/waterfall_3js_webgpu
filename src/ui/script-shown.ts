@@ -1,8 +1,8 @@
-import type { Entry as LogEntry, Line as LogLine } from './command-log'
-import type { Panel } from './script-studio'
-import type { Channel } from '../sim/modulation'
-import type { TrackId } from '../sim/insert-design'
-import type { Field } from './fields'
+import type { Entry as LogEntry, Line as LogLine } from '@waterfallsim/studio/ui/command-log'
+import type { Panel } from '@waterfallsim/studio/ui/script-studio'
+import type { Channel } from '@waterfallsim/studio/scene/modulation'
+import type { TrackId } from '@waterfallsim/studio/scene/insert-design'
+import type { Field } from '@waterfallsim/studio/ui/fields'
 
 /** What a line of an answer is about, when the app has a control for it. The
  * prompt then shows that control. The text of the line stays, to be copied and

@@ -1,8 +1,8 @@
-import { legacyControlKey } from '../sim/legacy-controls'
-import type { Settings } from '../sim/settings'
-import { isField, searchSettings } from './catalog'
-import type { Field } from './fields'
-import type { SettingTags } from './setting-tags'
+import { legacyControlKey } from '@waterfallsim/studio/scene/legacy-controls'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { isField, searchSettings } from '@waterfallsim/studio/ui/catalog'
+import type { Field } from '@waterfallsim/studio/ui/fields'
+import type { SettingTags } from '@waterfallsim/studio/ui/setting-tags'
 
 /** Tags can outlive a setting. Show only the ones that still exist. */
 export const known = (key: string): key is Field => isField(key) && !legacyControlKey(key)

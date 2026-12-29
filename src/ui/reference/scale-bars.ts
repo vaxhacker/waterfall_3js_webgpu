@@ -1,13 +1,13 @@
-import { inputDispatcher } from '../../controls/input-dispatcher'
+import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import { html, LitElement, type PropertyValues } from 'lit'
-import { VisibleMeter } from '../visible-meter'
-import { emit } from '../events'
+import { VisibleMeter } from '@waterfallsim/studio/ui/visible-meter'
+import { emit } from '@waterfallsim/studio/ui/events'
 import focus from '../styles/focus.css'
 import scroll from '../styles/period-scroll.css'
 import styles from '../styles/scale-bars.css'
-import type { Ink } from './brush'
-import { roundMarks } from './graph-plot'
-import { rollKey, rollTo } from './roll-list'
+import type { Ink } from '@waterfallsim/studio/ui/reference/brush'
+import { roundMarks } from '@waterfallsim/studio/ui/reference/graph-plot'
+import { rollKey, rollTo } from '@waterfallsim/studio/ui/reference/roll-list'
 
 export interface Bar {
   id: string

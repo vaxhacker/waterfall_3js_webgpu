@@ -1,6 +1,6 @@
-import type { ReelScene } from './reels'
-import { cascade, dissolve, shoot } from './shoot'
-import { dawn, signal, threads } from './brin-design'
+import type { ReelScene } from '@waterfallsim/studio/scene/reels'
+import { cascade, dissolve, shoot } from '@waterfallsim/studio/scene/shoot'
+import { dawn, signal, threads } from '@waterfallsim/studio/scene/brin-design'
 
 // Start on the cover, follow the river into the night and take the colour
 // out one layer at a time. The last two scenes let the daylight in again.

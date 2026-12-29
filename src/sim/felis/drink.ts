@@ -1,6 +1,6 @@
-import { between, catPose, cycle, headPoint, hinge, point, shift, spanAtLimit, stride, type Cat } from './pose'
+import { between, catPose, cycle, headPoint, hinge, point, shift, spanAtLimit, stride, type Cat } from '@waterfallsim/studio/scene/felis/pose'
 
-import { buildFor, shapeTail, type Profile } from './profile'
+import { buildFor, shapeTail, type Profile } from '@waterfallsim/studio/scene/felis/profile'
 
 // Seconds and centimetres. The last forepaw waits in the air while the
 // other three paws brace. Water, tongue and camera all use this clock.

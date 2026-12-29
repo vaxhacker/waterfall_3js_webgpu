@@ -1,4 +1,4 @@
-import { distance, type Point } from './world'
+import { distance, type Point } from '@waterfallsim/studio/placement/world'
 
 export interface Candidate<T> extends Point { value: T }
 export interface Profile<T> {

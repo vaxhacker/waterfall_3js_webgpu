@@ -1,5 +1,5 @@
-import { moodStep, writtenRoot } from './mood-design'
-import { figures, type PanFordDesign } from './pan-ford-design'
+import { moodStep, writtenRoot } from '@waterfallsim/studio/scene/mood-design'
+import { figures, type PanFordDesign } from '@waterfallsim/studio/scene/pan-ford-design'
 
 export interface FordNote {
   /** Sixteenth in the phrase. */

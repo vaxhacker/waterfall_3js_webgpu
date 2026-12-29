@@ -1,9 +1,9 @@
-import { sceneFrame } from '../sim/scene-frame'
-import type { Settings } from '../sim/settings'
-import { poolAxis as axis, poolHead as start } from '../sim/resort'
-import { resortPool, swimLadder } from './resort'
-import { masonry, type Triangle } from './architecture'
-import { rod, rotor, type Point } from './waterfront-parts'
+import { sceneFrame } from '@waterfallsim/studio/scene/scene-frame'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { poolAxis as axis, poolHead as start } from '@waterfallsim/studio/scene/resort'
+import { resortPool, swimLadder } from '@waterfallsim/studio/graphics/resort'
+import { masonry, type Triangle } from '@waterfallsim/studio/graphics/architecture'
+import { rod, rotor, type Point } from '@waterfallsim/studio/graphics/waterfront-parts'
 
 const tile = 100,
   concrete = 101,

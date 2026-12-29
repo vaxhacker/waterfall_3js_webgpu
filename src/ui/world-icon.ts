@@ -1,9 +1,9 @@
 import { css, html } from 'lit'
 import { OrthographicCamera, Vector3 } from 'three'
-import type { Settings } from '../sim/settings'
-import { LivePicture, type Sheet, showPicture } from './live-picture'
-import { readyRenderer } from './world-gl'
-import type { ModelId } from './wrlds-settings'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { LivePicture, type Sheet, showPicture } from '@waterfallsim/studio/ui/live-picture'
+import { readyRenderer } from '@waterfallsim/studio/ui/world-gl'
+import type { ModelId } from '@waterfallsim/studio/ui/wrlds-settings'
 
 /** Middle height, half width, half height and heading that frame each model. */
 const frames: Record<ModelId, readonly [middle: number, wide: number, tall: number, heading: number]> = {

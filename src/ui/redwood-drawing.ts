@@ -1,5 +1,5 @@
-import type { RedwoodKind } from '../sim/redwoods'
-import { clamp, dice, mix, noise, type Surface } from './plate-brush'
+import type { RedwoodKind } from '@waterfallsim/studio/scene/redwoods'
+import { clamp, dice, mix, noise, type Surface } from '@waterfallsim/studio/ui/plate-brush'
 
 type Ink = readonly [red: number, green: number, blue: number]
 /** One redwood as the settings describe it. Lengths are in metres. */

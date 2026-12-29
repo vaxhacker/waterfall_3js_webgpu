@@ -1,4 +1,4 @@
-import type { DeviceLimits } from './device-budget'
+import type { DeviceLimits } from '@waterfallsim/studio/scene/device-budget'
 
 export const materialSides = [2048, 1024, 512] as const
 export type MaterialSide = (typeof materialSides)[number]

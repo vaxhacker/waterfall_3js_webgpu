@@ -1,5 +1,5 @@
-import { amplitudeDb } from '../audio/decibels'
-import { watchMeter } from './window-stack'
+import { amplitudeDb } from '@waterfallsim/sdk/audio/decibels'
+import { watchMeter } from '@waterfallsim/studio/ui/window-stack'
 import type { LitElement, ReactiveController } from 'lit'
 
 // Keep a single invalid analyser block out of the meter's release and

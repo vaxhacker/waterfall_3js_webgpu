@@ -1,9 +1,9 @@
 import { Vector3 } from 'three'
-import type { Vines } from '../gpu/vine-parts'
-import type { BranchSite } from './branches'
-import type { Buildings } from './built-space'
-import type { PlacedRock } from './placed-rocks'
-import type { Trunks } from './trunks'
+import type { Vines } from '@waterfallsim/studio/graphics/vine-parts'
+import type { BranchSite } from '@waterfallsim/studio/scene/branches'
+import type { Buildings } from '@waterfallsim/studio/scene/built-space'
+import type { PlacedRock } from '@waterfallsim/studio/scene/placed-rocks'
+import type { Trunks } from '@waterfallsim/studio/scene/trunks'
 
 /** The original width of the pool in metres. Its back edge stays at -POOL / 2 when it grows. */
 export const POOL = 24

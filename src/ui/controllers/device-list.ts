@@ -1,8 +1,8 @@
 import { css, html, LitElement, svg } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
-import { emit } from '../events'
+import { emit } from '@waterfallsim/studio/ui/events'
 import shared from '../styles/binding-controls.css'
-import type { Model } from '../../controls/controllers/catalog'
+import type { Model } from '@waterfallsim/studio/controls/controllers/catalog'
 
 export interface PadRow {
   port: number

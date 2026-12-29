@@ -1,7 +1,7 @@
-import { type Rgb, lampWhite } from './color-temperature'
-import { fixtures, lampUniforms } from './lighting'
-import type { Settings } from './settings'
-import type { OpticalClock } from './optics'
+import { type Rgb, lampWhite } from '@waterfallsim/studio/scene/color-temperature'
+import { fixtures, lampUniforms } from '@waterfallsim/studio/scene/lighting'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import type { OpticalClock } from '@waterfallsim/studio/scene/optics'
 
 export type CircuitClock = Pick<OpticalClock, 'ballastTurns' | 'restartTurns'>
 const rad = Math.PI / 180

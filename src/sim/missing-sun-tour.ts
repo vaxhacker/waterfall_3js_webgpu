@@ -1,11 +1,11 @@
-import type { ReelCue, ReelScene } from './reels'
-import { reverbPresets } from './reverb-design'
-import { synthPresets } from './sequencer'
-import type { Settings } from './settings'
-import { cascade, dissolve, shoot } from './shoot'
-import type { ShotMove } from './shot'
-import type { SlideOptions } from './slides'
-import { fadeRecipes, morphRecipes } from './transition'
+import type { ReelCue, ReelScene } from '@waterfallsim/studio/scene/reels'
+import { reverbPresets } from '@waterfallsim/studio/scene/reverb-design'
+import { synthPresets } from '@waterfallsim/studio/scene/sequencer'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { cascade, dissolve, shoot } from '@waterfallsim/studio/scene/shoot'
+import type { ShotMove } from '@waterfallsim/studio/scene/shot'
+import type { SlideOptions } from '@waterfallsim/studio/scene/slides'
+import { fadeRecipes, morphRecipes } from '@waterfallsim/studio/scene/transition'
 
 // The sun goes out, and the tour looks for it until morning. One circle stays
 // near the middle of the picture all night: an eclipse, the eye of a

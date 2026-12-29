@@ -1,11 +1,11 @@
-import { appTitles } from '../app-titles'
-import { mixerPath } from './mixer-address'
-import type { Settings } from '../sim/settings'
-import { instrumentFor } from './instrument-catalog'
-import { sendFor } from '../sim/zone-effects'
-import type { Field } from './fields'
-import { appLocation } from './setting-paths'
-import { otherLocations, settingLocations } from './setting-locations'
+import { appTitles } from '@waterfallsim/studio/app/app-titles'
+import { mixerPath } from '@waterfallsim/studio/ui/mixer-address'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { instrumentFor } from '@waterfallsim/studio/ui/instrument-catalog'
+import { sendFor } from '@waterfallsim/studio/scene/zone-effects'
+import type { Field } from '@waterfallsim/studio/ui/fields'
+import { appLocation } from '@waterfallsim/studio/ui/setting-paths'
+import { otherLocations, settingLocations } from '@waterfallsim/studio/ui/setting-locations'
 
 const index = new Map<string, string>()
 for (const [path, keys] of Object.entries(settingLocations)) {

@@ -1,7 +1,7 @@
-import { amplitudeDb } from '../audio/decibels'
-import { glueCell } from '../sim/glue-cell'
-import { glue, type GlueDesign } from '../sim/glue-design'
-import { glueAttack, glueRelease } from '../sim/glue-models'
+import { amplitudeDb } from '@waterfallsim/sdk/audio/decibels'
+import { glueCell } from '@waterfallsim/studio/scene/glue-cell'
+import { glue, type GlueDesign } from '@waterfallsim/studio/scene/glue-design'
+import { glueAttack, glueRelease } from '@waterfallsim/studio/scene/glue-models'
 
 // Measuring here keeps all probe samples out of the mix and its sidechain.
 // A new cell also keeps the second reading independent of the first one's

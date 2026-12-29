@@ -1,8 +1,8 @@
 // Original illustrative bone surfaces fitted to the moving joint centres.
 // The rig and coated animal share the same pose and camera.
-import { between, headPoint, point, shift, sides, type Cat, type Point } from '../../sim/felis/pose'
-import { shade } from '../../sim/felis/coat'
-import type { Ring, Skin } from './skin'
+import { between, headPoint, point, shift, sides, type Cat, type Point } from '@waterfallsim/studio/scene/felis/pose'
+import { shade } from '@waterfallsim/studio/scene/felis/coat'
+import type { Ring, Skin } from '@waterfallsim/studio/ui/felis/skin'
 
 const { sin, cos, PI } = Math
 type Leg = Cat['legs'][number]

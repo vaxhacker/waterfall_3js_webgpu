@@ -1,13 +1,13 @@
-import { amplitudeDb } from '../audio/decibels'
-import { inputDispatcher } from '../controls/input-dispatcher'
+import { amplitudeDb } from '@waterfallsim/sdk/audio/decibels'
+import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import { html, LitElement, type PropertyValues } from 'lit'
 import {
   octaveCentres, octaveLabels, octaveName, octaveSource, octaveWeight, type OctaveOptions,
-} from '../audio/third-octave'
-import { audioModule } from '../sim/audio-module'
-import type { EQScope } from '../sim/equalizer'
-import { zoomSteps } from './eq-plot'
-import { VisibleMeter } from './visible-meter'
+} from '@waterfallsim/studio/audio/third-octave'
+import { audioModule } from '@waterfallsim/sdk/audio/module'
+import type { EQScope } from '@waterfallsim/sdk/audio/eq/bands'
+import { zoomSteps } from '@waterfallsim/studio/ui/eq-plot'
+import { VisibleMeter } from '@waterfallsim/studio/ui/visible-meter'
 import style from './styles/third-octave.css'
 
 const install = audioModule(octaveSource)

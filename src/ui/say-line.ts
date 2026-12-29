@@ -1,5 +1,5 @@
 import { html, LitElement, nothing } from 'lit'
-import { emit } from './events'
+import { emit } from '@waterfallsim/studio/ui/events'
 import styles from './styles/say-line.css'
 
 export interface LineAction { id: string; label: string }

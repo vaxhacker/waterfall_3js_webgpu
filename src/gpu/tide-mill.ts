@@ -1,6 +1,6 @@
-import { forgeWheel } from './forge-wheel'
-import type { Settings } from '../sim/settings'
-import { wheelHub, wheelYaw } from '../sim/waterfront'
+import { forgeWheel } from '@waterfallsim/studio/graphics/forge-wheel'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { wheelHub, wheelYaw } from '@waterfallsim/studio/scene/waterfront'
 import {
   type Point,
   type Triangle,
@@ -21,7 +21,7 @@ import {
   turn,
   box,
   rod,
-} from './waterfront-parts'
+} from '@waterfallsim/studio/graphics/waterfront-parts'
 
 const paddle = 26,
   stave = 27,

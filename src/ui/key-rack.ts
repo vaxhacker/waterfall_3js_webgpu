@@ -1,7 +1,7 @@
-import { inputDispatcher } from '../controls/input-dispatcher'
+import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import { html, LitElement, nothing, type TemplateResult } from 'lit'
-import { emit } from './events'
-import { arrowStep, oneWay, PressDrag, snap, wheelStep } from './press-drag'
+import { emit } from '@waterfallsim/studio/ui/events'
+import { arrowStep, oneWay, PressDrag, snap, wheelStep } from '@waterfallsim/studio/ui/press-drag'
 import styles from './styles/key-rack.css'
 
 export interface RackKey {

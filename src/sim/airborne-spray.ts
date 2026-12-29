@@ -1,6 +1,6 @@
-import { airLoad, dragTravel } from './decompression'
-import { STEP } from './dynamics'
-import type { Settings } from './settings'
+import { airLoad, dragTravel } from '@waterfallsim/studio/scene/decompression'
+import { STEP } from '@waterfallsim/studio/scene/dynamics'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 interface Packet {
   x: number

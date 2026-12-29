@@ -1,10 +1,10 @@
 import { html, nothing } from 'lit'
 import { live } from 'lit/directives/live.js'
 import { createRef, ref } from 'lit/directives/ref.js'
-import { deviceKeys, insertPatch, type DeviceKey, type TrackId } from '../sim/insert-design'
-import type { Settings } from '../sim/settings'
-import type { AppPreset, AppPresetLibrary } from './app-presets'
-import { readJSON, saveJSON, saveTextFile } from './json-files'
+import { deviceKeys, insertPatch, type DeviceKey, type TrackId } from '@waterfallsim/studio/scene/insert-design'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import type { AppPreset, AppPresetLibrary } from '@waterfallsim/studio/ui/app-presets'
+import { readJSON, saveJSON, saveTextFile } from '@waterfallsim/studio/ui/json-files'
 
 // A bank contains named presets. A CSV contains one current device,
 // including edits that have never been saved. Only a device that knows
@@ -59,7 +59,7 @@ export class InsertLibrary {
     this.refresh()
     const generation = ++this.generation
     try {
-      const { AppPresetLibrary } = await import('./app-presets')
+      const { AppPresetLibrary } = await import('@waterfallsim/studio/ui/app-presets')
       if (generation !== this.generation) return
       const master = deviceKeys('Master')
       this.library ??= new AppPresetLibrary('mixer', undefined, {

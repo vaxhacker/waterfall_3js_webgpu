@@ -1,9 +1,9 @@
 import { PerspectiveCamera, WebGPUCoordinateSystem } from 'three'
-import type { Settings } from '../sim/settings'
-import { frameRoom, globalOffset as offset } from './frame/globals'
-import { InstrumentDisplay } from './instrument-display'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { frameRoom, globalOffset as offset } from '@waterfallsim/studio/graphics/frame/globals'
+import { InstrumentDisplay } from '@waterfallsim/studio/graphics/instrument-display'
 import fragment from './monitors/tank.wgsl'
-import { seaCorners } from './props'
+import { seaCorners } from '@waterfallsim/studio/graphics/props'
 import {
   daylight,
   fastest,
@@ -11,7 +11,7 @@ import {
   type WindowFrame,
   type WindowLight,
   WindowStage,
-} from './window-stage'
+} from '@waterfallsim/studio/graphics/window-stage'
 
 /** What a window asks for with every picture of its tank. */
 export interface TankShot {

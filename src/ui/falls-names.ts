@@ -1,7 +1,7 @@
-import { observeSize } from './observe-size'
+import { observeSize } from '@waterfallsim/studio/ui/observe-size'
 import { html, LitElement } from 'lit'
-import { emit } from './events'
-import { heightAt } from './height-scale'
+import { emit } from '@waterfallsim/studio/ui/events'
+import { heightAt } from '@waterfallsim/studio/ui/height-scale'
 import styles from './styles/falls-names.css'
 
 export interface NamedFall { name: string, height: number }

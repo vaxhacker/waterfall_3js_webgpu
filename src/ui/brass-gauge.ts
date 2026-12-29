@@ -1,5 +1,5 @@
 import { html, LitElement, svg } from 'lit'
-import { brassDefs, dot, line, spark, times } from './brass-art'
+import { brassDefs, dot, line, spark, times } from '@waterfallsim/studio/ui/brass-art'
 import styles from './styles/brass-gauge.css'
 
 /** Full scale of the gauge. Quarter marks stay round numbers. */

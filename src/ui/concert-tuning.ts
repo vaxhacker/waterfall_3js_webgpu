@@ -1,5 +1,5 @@
 import type { ReactiveControllerHost } from 'lit'
-import { concertA, followConcertA, setConcertA } from '../sim/concert-pitch'
+import { concertA, followConcertA, setConcertA } from '@waterfallsim/studio/scene/concert-pitch'
 
 const preference = 'cascade.concert-a.v1'
 try {

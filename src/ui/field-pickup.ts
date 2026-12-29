@@ -1,4 +1,4 @@
-import { amplitudeDb } from '../audio/decibels'
+import { amplitudeDb } from '@waterfallsim/sdk/audio/decibels'
 import { html, LitElement } from 'lit'
 import styles from './styles/field-pickup.css'
 

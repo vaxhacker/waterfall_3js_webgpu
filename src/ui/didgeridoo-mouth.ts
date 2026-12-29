@@ -1,5 +1,5 @@
-import type { AudioDesign } from '../sim/audio-design'
-import type { VoiceReading } from '../sim/voice'
+import type { AudioDesign } from '@waterfallsim/studio/scene/audio-design'
+import type { VoiceReading } from '@waterfallsim/studio/scene/voice'
 
 // The same margins drive the artwork and the touch surface. Leave enough
 // room to see the entire marker even at minimum pressure or at either end.

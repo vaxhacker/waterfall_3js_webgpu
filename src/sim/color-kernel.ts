@@ -1,4 +1,4 @@
-import type { ColorEffect, ColorKey } from './color-catalog'
+import type { ColorEffect, ColorKey } from '@waterfallsim/studio/scene/color-catalog'
 
 export type ColorFrame = Partial<Record<ColorKey, number>> & { audioTempo: number; phase?: number }
 

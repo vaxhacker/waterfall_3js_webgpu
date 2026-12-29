@@ -1,4 +1,4 @@
-import { dissolve, shoot } from './shoot'
+import { dissolve, shoot } from '@waterfallsim/studio/scene/shoot'
 
 const still = shoot(
   {

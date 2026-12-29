@@ -1,5 +1,5 @@
-import type { Settings } from './settings'
-import { dropletRadius } from './drop-profile'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { dropletRadius } from '@waterfallsim/studio/scene/drop-profile'
 
 // Keep the random state private to the simulation or the preview. Both
 // consume one radius sample after the velocity for each emitted droplet.

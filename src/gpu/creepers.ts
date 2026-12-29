@@ -1,10 +1,10 @@
-import { reliefMaterial, reliefSetting } from './reliefs'
+import { reliefMaterial, reliefSetting } from '@waterfallsim/studio/graphics/reliefs'
 import { Triangle, Vector3 } from 'three'
-import { square } from './branch-field'
-import { automated } from '../sim/moss-growth'
-import { stationX } from '../sim/station'
-import type { Settings } from '../sim/settings'
-import { blossom, strandCode, type Strand, type VineParts } from './vine-parts'
+import { square } from '@waterfallsim/studio/graphics/branch-field'
+import { automated } from '@waterfallsim/studio/scene/moss-growth'
+import { stationX } from '@waterfallsim/studio/scene/station'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { blossom, strandCode, type Strand, type VineParts } from '@waterfallsim/studio/graphics/vine-parts'
 
 export function hasVines(s: Settings) {
   return s.vineDensity > 0 || s.vineDrop > 0 || automated(s, 'vineDensity') || automated(s, 'vineDrop')

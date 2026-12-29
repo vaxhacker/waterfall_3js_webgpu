@@ -1,5 +1,5 @@
-import { printmaking, printRecipes } from '../sim/printmaking'
-import type { ParameterBankSpec } from './parameter-bank'
+import { printmaking, printRecipes } from '@waterfallsim/studio/scene/printmaking'
+import type { ParameterBankSpec } from '@waterfallsim/studio/ui/parameter-bank'
 export const printBank: ParameterBankSpec = {
   title: 'printing',
   base: printmaking.defaults,

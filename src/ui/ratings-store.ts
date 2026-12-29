@@ -1,6 +1,6 @@
-import { popularity } from '../analytics'
-import { renamedScenes } from '../sim/config'
-import { appCriteria, appHints, rate, readRatings, sceneCriteria, writeRatings, type Ratings } from '../sim/star-ratings'
+import { popularity } from '@waterfallsim/studio/app/analytics'
+import { renamedScenes } from '@waterfallsim/studio/scene/config'
+import { appCriteria, appHints, rate, readRatings, sceneCriteria, writeRatings, type Ratings } from '@waterfallsim/studio/scene/star-ratings'
 
 /** The stars of one kind of thing. They live on this device, and never enter
  * a scene or a link. */

@@ -1,9 +1,9 @@
 import { html, svg } from 'lit'
-import { forecastAt, forecastDials, stormOffset } from '../sim/forecast-cycle'
-import type { Settings } from '../sim/settings'
-import { SettingsPanel } from './fields'
-import { requiredElements } from './required-element'
-import { VisibleMeter } from './visible-meter'
+import { forecastAt, forecastDials, stormOffset } from '@waterfallsim/studio/scene/forecast-cycle'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { SettingsPanel } from '@waterfallsim/studio/ui/fields'
+import { requiredElements } from '@waterfallsim/sdk/dom'
+import { VisibleMeter } from '@waterfallsim/studio/ui/visible-meter'
 import styles from './styles/forecast-timeline.css'
 
 const keys = [...forecastDials, 'weatherCycle', 'weather'] as const

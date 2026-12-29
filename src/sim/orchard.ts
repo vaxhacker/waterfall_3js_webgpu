@@ -1,6 +1,6 @@
-import { flyby, habitat, hearth } from './scene-sounds'
-import type { ReelScene } from './reels'
-import type { Settings } from './settings'
+import { flyby, habitat, hearth } from '@waterfallsim/studio/scene/scene-sounds'
+import type { ReelScene } from '@waterfallsim/studio/scene/reels'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 // A golden seed travels through the sky gardens. Keep the ink translucent
 // and lift the darkest band so the colored shadows still show through it.

@@ -1,11 +1,11 @@
-import { landedShare } from './boil-away'
-import { gustAtOrigin, liquidFraction, rainStrikes } from './weather-input'
-import { riverFlow } from './discharge'
-import { forecastSample } from './forecast-cycle'
-import { growthAt } from './growth'
-import { automated } from './moss-growth'
-import type { Simulation } from './dynamics'
-import type { Settings } from './settings'
+import { landedShare } from '@waterfallsim/studio/scene/boil-away'
+import { gustAtOrigin, liquidFraction, rainStrikes } from '@waterfallsim/studio/scene/weather-input'
+import { riverFlow } from '@waterfallsim/studio/scene/discharge'
+import { forecastSample } from '@waterfallsim/studio/scene/forecast-cycle'
+import { growthAt } from '@waterfallsim/studio/scene/growth'
+import { automated } from '@waterfallsim/studio/scene/moss-growth'
+import type { Simulation } from '@waterfallsim/studio/scene/dynamics'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 // The first plants in the batch are also a representative low-detail stand.
 // Each site occupies a pair of floats in Globals.shoots. The terrain worker

@@ -1,7 +1,7 @@
-import type { Settings } from '../sim/settings'
-import { photographic } from './opening'
-import { allocateTogether, ResourceGroup } from './resources'
-import type { ShaderSource } from './shader-source'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { photographic } from '@waterfallsim/studio/graphics/opening'
+import { allocateTogether, ResourceGroup } from '@waterfallsim/studio/graphics/resources'
+import type { ShaderSource } from '@waterfallsim/studio/graphics/shader-source'
 
 /** Columns, rows and slices of the mist in one view, for Low, High and Ultra.
  * Columns and rows fill whole 8 by 8 workgroups. */

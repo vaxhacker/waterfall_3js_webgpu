@@ -1,11 +1,11 @@
-import type { Land } from '../../gpu/deer-sites'
-import { horsesOn, pasture, standHorse, type Horse } from '../../gpu/horse-sites'
-import { readHorses, writeHorses, type PlacedHorse } from '../../sim/placed-horses'
-import type { Settings } from '../../sim/settings'
-import type { Terrain } from '../../sim/terrain'
-import { Placing } from '../placing'
-import { inside, open, openingShot, screenOf, screens, type Shot } from '../herd-view'
-import { apart, placesKey, type Offer, type Site } from '../sites'
+import type { Land } from '@waterfallsim/studio/graphics/deer-sites'
+import { horsesOn, pasture, standHorse, type Horse } from '@waterfallsim/studio/graphics/horse-sites'
+import { readHorses, writeHorses, type PlacedHorse } from '@waterfallsim/studio/scene/placed-horses'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import type { Terrain } from '@waterfallsim/studio/scene/terrain'
+import { Placing } from '@waterfallsim/studio/ui/placing'
+import { inside, open, openingShot, screenOf, screens, type Shot } from '@waterfallsim/studio/ui/herd-view'
+import { apart, placesKey, type Offer, type Site } from '@waterfallsim/studio/ui/sites'
 
 const marks = new WeakMap<Land, { key: string, offer: Offer<Horse> }>()
 

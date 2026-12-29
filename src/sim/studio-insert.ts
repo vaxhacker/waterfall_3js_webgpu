@@ -1,13 +1,13 @@
-import { deviceKeys, type DeviceKey, type TrackId } from './insert-design'
-import type { InsertFrame } from './insert-path'
-import { mistbank, mistbankFields } from './mistbank-design'
-import { mistbankReadings, mistbankSource } from './mistbank-processor'
-import { riptide, riptideFields } from './riptide-design'
-import { riptideReadings, riptideSource } from './riptide-processor'
-import { beatOf } from './score-beat'
-import { stripWorklet } from './strip-worklet'
-import { undertow, undertowFields } from './undertow-design'
-import { undertowReadings, undertowSource } from './undertow-processor'
+import { deviceKeys, type DeviceKey, type TrackId } from '@waterfallsim/studio/scene/insert-design'
+import type { InsertFrame } from '@waterfallsim/studio/scene/insert-path'
+import { mistbank, mistbankFields } from '@waterfallsim/studio/scene/mistbank-design'
+import { mistbankReadings, mistbankSource } from '@waterfallsim/studio/scene/mistbank-processor'
+import { riptide, riptideFields } from '@waterfallsim/studio/scene/riptide-design'
+import { riptideReadings, riptideSource } from '@waterfallsim/studio/scene/riptide-processor'
+import { beatOf } from '@waterfallsim/studio/scene/score-beat'
+import { stripWorklet } from '@waterfallsim/studio/scene/strip-worklet'
+import { undertow, undertowFields } from '@waterfallsim/studio/scene/undertow-design'
+import { undertowReadings, undertowSource } from '@waterfallsim/studio/scene/undertow-processor'
 
 // Share only the module installer. Each strip gets its own parameter frame,
 // processor and meters. Keep unrelated scene changes off the audio thread.

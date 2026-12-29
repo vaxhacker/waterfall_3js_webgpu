@@ -2,8 +2,8 @@
  * The giant redwoods around the falls: their kinds and places, and their
  * settings.
  */
-import { defineDials } from './dials'
-import { settingGroup } from './setting-group'
+import { defineDials } from '@waterfallsim/sdk/parameters/dials'
+import { settingGroup } from '@waterfallsim/studio/scene/setting-group'
 
 export const redwoodKinds = ['Coast redwood', 'Giant sequoia'] as const
 export const redwoodPlaces = ['Framing the falls', 'Along the banks', 'Far in the fog'] as const

@@ -1,5 +1,5 @@
 /** The textures of the redwoods, which compute passes draw once. */
-import type { RedwoodImage } from './parts'
+import type { RedwoodImage } from '@waterfallsim/studio/graphics/redwoods/parts'
 import trunkBake from './trunk-bake.wgsl'
 import crownBake from './crown-bake.wgsl'
 import floorBake from './floor-bake.wgsl'

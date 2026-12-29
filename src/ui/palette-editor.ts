@@ -1,11 +1,11 @@
-import { inputDispatcher } from '../controls/input-dispatcher'
-import type { ReadInk } from '../sim/paint-cycle'
-import './palette-cycling'
-import './preset-picker'
+import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
+import type { ReadInk } from '@waterfallsim/studio/scene/paint-cycle'
+import '@waterfallsim/studio/ui/palette-cycling'
+import '@waterfallsim/studio/ui/preset-picker'
 import { html, nothing, type PropertyValues } from 'lit'
-import type { ScopeFeed } from './color-scope'
-import { paletteEdit } from '../sim/color-recipes'
-import { extraBanks } from './app-banks'
+import type { ScopeFeed } from '@waterfallsim/studio/ui/color-scope'
+import { paletteEdit } from '@waterfallsim/studio/scene/color-recipes'
+import { extraBanks } from '@waterfallsim/studio/ui/app-banks'
 import {
   gradeKeys,
   included,
@@ -17,15 +17,15 @@ import {
   stops,
   type GradeSettings,
   type Stop,
-} from '../sim/zones'
-import { advice } from './advice'
-import './color-swatches'
-import './color-plane'
-import type { ColorPoint } from './color-plane'
-import './color-scope'
-import { emit } from './fields'
-import { ColorDrag, ColorPanel } from './color-panel'
-import { icon } from './icons'
+} from '@waterfallsim/studio/scene/zones'
+import { advice } from '@waterfallsim/studio/ui/advice'
+import '@waterfallsim/studio/ui/color-swatches'
+import '@waterfallsim/studio/ui/color-plane'
+import type { ColorPoint } from '@waterfallsim/studio/ui/color-plane'
+import '@waterfallsim/studio/ui/color-scope'
+import { emit } from '@waterfallsim/studio/ui/fields'
+import { ColorDrag, ColorPanel } from '@waterfallsim/studio/ui/color-panel'
+import { icon } from '@waterfallsim/studio/ui/icons'
 import shared from './styles/color-controls.css'
 import styles from './styles/palette-editor.css'
 

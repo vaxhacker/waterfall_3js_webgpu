@@ -1,10 +1,10 @@
-import { afterFade } from './audio-timing'
-import { fieldRegion, type FieldDesign } from './field-design'
-import { createFieldMonitor, type FieldClip, type FieldReading, type FieldSource } from './field-monitor'
-import type { FieldLibrary } from './field-library'
-import { createFieldRoom } from './field-room'
-import type { FieldArea, FieldMix } from './field-mic-design'
-import type { VoiceNodes } from './voice'
+import { afterFade } from '@waterfallsim/studio/scene/audio-timing'
+import { fieldRegion, type FieldDesign } from '@waterfallsim/studio/scene/field-design'
+import { createFieldMonitor, type FieldClip, type FieldReading, type FieldSource } from '@waterfallsim/studio/scene/field-monitor'
+import type { FieldLibrary } from '@waterfallsim/studio/scene/field-library'
+import { createFieldRoom } from '@waterfallsim/studio/scene/field-room'
+import type { FieldArea, FieldMix } from '@waterfallsim/studio/scene/field-mic-design'
+import type { VoiceNodes } from '@waterfallsim/studio/scene/voice'
 
 interface Feed {
   take: number

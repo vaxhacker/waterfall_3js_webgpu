@@ -1,10 +1,17 @@
-import type { XmasTheme } from '../../sim/christmas'
-import type { Settings } from '../../sim/settings'
-import { themeColors, type Color } from './baubles'
-import { cutLine, lengthOf, pieceRow, ribbonMesh, type Cut, type Mark } from './garlands'
-import type { XmasPart } from './parts'
-import { dice, skinAt, type ChristmasTree, type Point3 } from './shape'
-import { drawings } from './passes'
+import type { XmasTheme } from '@waterfallsim/studio/scene/christmas'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { themeColors, type Color } from '@waterfallsim/studio/graphics/christmas/baubles'
+import {
+  cutLine,
+  lengthOf,
+  pieceRow,
+  ribbonMesh,
+  type Cut,
+  type Mark,
+} from '@waterfallsim/studio/graphics/christmas/garlands'
+import type { XmasPart } from '@waterfallsim/studio/graphics/christmas/parts'
+import { dice, skinAt, type ChristmasTree, type Point3 } from '@waterfallsim/studio/graphics/christmas/shape'
+import { drawings } from '@waterfallsim/studio/graphics/christmas/passes'
 
 const gold: Color = [0.92, 0.56, 0.15]
 /** The metal of the star, and of the trim on the angel and the spire. */

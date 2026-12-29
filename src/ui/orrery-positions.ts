@@ -1,7 +1,7 @@
-import { wrapDegrees } from '../sim/orrery'
-import type { Settings } from '../sim/settings'
-import type { Body } from '../sim/sky-edit'
-import { inFrame, skyAt, type Sky, type SkyCamera } from '../sim/sky-state'
+import { wrapDegrees } from '@waterfallsim/studio/scene/orrery'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import type { Body } from '@waterfallsim/studio/scene/sky-edit'
+import { inFrame, skyAt, type Sky, type SkyCamera } from '@waterfallsim/studio/scene/sky-state'
 
 export const bodyColors = { sun: '#ffcb6a', moon: '#ecf0fa', planet: '#7fe0c8', B: '#ff9e60', C: '#adcaff', lunar: '#ffcded' }
 /** A signed reading with a true minus and no negative zero. */

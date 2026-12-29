@@ -22,6 +22,7 @@ const studies = [
   'the-squirts/run', 'the-squirts/map', 'the-squirts/masks', 'the-squirts/release',
   'felis-drink', 'felis-plates', 'felis-studio', 'felis-study/profiles', 'felis-study/run', 'felis-study/audit',
   'felis-study/workbench', 'felis-study/tables', // Bundled entry points in the reference workbench.
+  'sdk-consumer', // Clean package installation, with optional muted Chrome checks.
   'audio-rack-stress', 'audio-slider-travel', 'vintage-controls',
   'bells-master', 'dial-response', 'insert-response',
   ...(existsSync('src/audio/mastering.ts') ? ['mastering-delivery', 'mastering-rates'] : []),

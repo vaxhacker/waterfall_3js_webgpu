@@ -1,7 +1,7 @@
-import { gridFormat } from './render-assets'
-import { type BindingContext, cameraEntries } from './scene-bindings'
-import type { RenderTimer } from './timer'
-import { FLOAT } from './vertex-layouts'
+import { gridFormat } from '@waterfallsim/studio/graphics/render-assets'
+import { type BindingContext, cameraEntries } from '@waterfallsim/studio/graphics/scene-bindings'
+import type { RenderTimer } from '@waterfallsim/studio/graphics/timer'
+import { FLOAT } from '@waterfallsim/studio/graphics/vertex-layouts'
 
 /** Two sunlight texels per wave cell, also used to scale the optical filter. */
 export function sunlightSide(n: number) {

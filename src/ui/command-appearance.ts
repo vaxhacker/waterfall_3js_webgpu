@@ -1,7 +1,7 @@
 import { html, LitElement } from 'lit'
 import { styleMap } from 'lit/directives/style-map.js'
-import { focusedKey } from '../controls/focused-key'
-import { emit } from './events'
+import { focusedKey } from '@waterfallsim/sdk/input/focus'
+import { emit } from '@waterfallsim/studio/ui/events'
 import styles from './styles/command-appearance.css'
 
 export interface ColorScheme {

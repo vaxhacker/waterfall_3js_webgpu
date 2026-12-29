@@ -1,10 +1,10 @@
-import { metalPace } from '../../sim/calm-metal'
-import type { CameraRig } from '../../sim/camera'
-import { fallTime, type Simulation } from '../../sim/dynamics'
-import { riverFlow } from '../../sim/environment'
-import type { OpticalClock } from '../../sim/optics'
-import type { Settings } from '../../sim/settings'
-import { photographic } from '../opening'
+import { metalPace } from '@waterfallsim/studio/scene/calm-metal'
+import type { CameraRig } from '@waterfallsim/studio/scene/camera'
+import { fallTime, type Simulation } from '@waterfallsim/studio/scene/dynamics'
+import { riverFlow } from '@waterfallsim/studio/scene/environment'
+import type { OpticalClock } from '@waterfallsim/studio/scene/optics'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { photographic } from '@waterfallsim/studio/graphics/opening'
 
 /** The solver, moving materials and both cameras share a single sample of
  * the fall clocks. A print keeps the speed of the live metal beads. */

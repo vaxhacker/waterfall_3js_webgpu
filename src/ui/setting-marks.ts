@@ -1,11 +1,11 @@
 import { html, LitElement, nothing } from 'lit'
-import type { Settings } from '../sim/settings'
-import { emit, focusWindow } from './events'
-import type { Field } from './fields'
-import { foundation } from './foundation'
-import { icon } from './icons'
-import './setting-jump'
-import { settingPlace } from './setting-place'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { emit, focusWindow } from '@waterfallsim/studio/ui/events'
+import type { Field } from '@waterfallsim/studio/ui/fields'
+import { foundation } from '@waterfallsim/studio/ui/foundation'
+import { icon } from '@waterfallsim/studio/ui/icons'
+import '@waterfallsim/studio/ui/setting-jump'
+import { settingPlace } from '@waterfallsim/studio/ui/setting-place'
 import styles from './styles/setting-marks.css'
 
 /** The small buttons beside a setting: open its window, if it has another than

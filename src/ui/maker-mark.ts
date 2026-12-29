@@ -1,5 +1,5 @@
 import { html, LitElement, nothing } from 'lit'
-import { brand } from '../brand'
+import { brand } from '@waterfallsim/studio/app/brand'
 import styles from './styles/maker-mark.css'
 
 /** The company behind every app, as it signs its products. */

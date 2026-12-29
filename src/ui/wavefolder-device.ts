@@ -1,7 +1,7 @@
 import { html } from 'lit'
-import { color, type ColorKey } from '../sim/color-design'
-import { foldCurve } from '../sim/wavefolder'
-import { InsertDevice } from './insert-device'
+import { color, type ColorKey } from '@waterfallsim/studio/scene/color-design'
+import { foldCurve } from '@waterfallsim/studio/scene/wavefolder'
+import { InsertDevice } from '@waterfallsim/studio/ui/insert-device'
 import styles from './styles/wavefolder-device.css'
 
 const programs = {

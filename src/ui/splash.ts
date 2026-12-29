@@ -1,10 +1,10 @@
-import { appTitles } from '../app-titles'
-import { appBanks } from './app-banks'
+import { appTitles } from '@waterfallsim/studio/app/app-titles'
+import { appBanks } from '@waterfallsim/studio/ui/app-banks'
 import { html, nothing } from 'lit'
-import { splashDefaults } from '../sim/splash'
-import { emit } from './events'
-import './preset-picker'
-import { ToolControls } from './tool-face'
+import { splashDefaults } from '@waterfallsim/studio/scene/splash'
+import { emit } from '@waterfallsim/studio/ui/events'
+import '@waterfallsim/studio/ui/preset-picker'
+import { ToolControls } from '@waterfallsim/studio/ui/tool-face'
 
 class SplashControls extends ToolControls {
   protected override render() {

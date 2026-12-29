@@ -1,6 +1,6 @@
-import { diveDefaults } from '../sim/dive-design'
-import type { Settings } from '../sim/settings'
-import { matchesRecipe, type Recipe } from './recipes'
+import { diveDefaults } from '@waterfallsim/studio/scene/dive-design'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { matchesRecipe, type Recipe } from '@waterfallsim/studio/ui/recipes'
 
 export const shotBase = { diveEnabled: false }
 const overhead = { ...shotBase, path: 'Manual', roll: 0, inverted: false, intro: 0, breath: 0 } as const

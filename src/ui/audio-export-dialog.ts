@@ -1,8 +1,8 @@
 import { html, LitElement, nothing } from 'lit'
-import type { PcmSource } from '../sim/pcm-source'
-import { foundation } from './foundation'
-import { action } from './shared'
-import './audio-export'
+import type { PcmSource } from '@waterfallsim/studio/scene/pcm-source'
+import { foundation } from '@waterfallsim/studio/ui/foundation'
+import { action } from '@waterfallsim/studio/ui/shared'
+import '@waterfallsim/studio/ui/audio-export'
 import dialogStyles from './styles/dialog.css'
 import styles from './styles/audio-export-dialog.css'
 

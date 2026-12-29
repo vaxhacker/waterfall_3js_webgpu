@@ -1,6 +1,6 @@
-import { placed, sheet, tube, type Skin } from './joinery'
-import { metal, stormLamp } from './storm-lamp'
-import { box, brass, ivory, sapphire, tau, type Point } from './waterfront-parts'
+import { placed, sheet, tube, type Skin } from '@waterfallsim/studio/graphics/joinery'
+import { metal, stormLamp } from '@waterfallsim/studio/graphics/storm-lamp'
+import { box, brass, ivory, sapphire, tau, type Point } from '@waterfallsim/studio/graphics/waterfront-parts'
 
 // Wood with its grain along the boat, and wood with its grain across it.
 const board = 22,

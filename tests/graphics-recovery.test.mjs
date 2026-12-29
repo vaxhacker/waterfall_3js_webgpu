@@ -52,7 +52,7 @@ const { outputFiles } = await build({
   plugins: [{
     name: 'local-atlas',
     setup(app) {
-      app.onResolve({ filter: /^\.\/gpu\/materials$/ }, ({ path }) => ({ path, namespace: 'images' }))
+      app.onResolve({ filter: /^@waterfallsim\/studio\/graphics\/materials$/ }, ({ path }) => ({ path, namespace: 'images' }))
       app.onLoad({ filter: /./, namespace: 'images' }, () => ({
         resolveDir: process.cwd(),
         contents: `

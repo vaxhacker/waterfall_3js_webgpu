@@ -1,6 +1,6 @@
-import { Devices, keySource } from './devices'
-import { response, shapes, type Shape } from './bindings'
-import { neutral, type PilotInput, type Sticks } from '../sim/pathfinder'
+import { Devices, keySource } from '@waterfallsim/studio/controls/devices'
+import { response, shapes, type Shape } from '@waterfallsim/studio/controls/bindings'
+import { neutral, type PilotInput, type Sticks } from '@waterfallsim/studio/scene/pathfinder'
 
 export const pilotMap = {
   Forward: ['pad:a1-', 'key:w'], Reverse: ['pad:a1+', 'key:s'],

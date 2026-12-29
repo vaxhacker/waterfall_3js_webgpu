@@ -1,4 +1,4 @@
-import { hold } from './envelope'
+import { hold } from '@waterfallsim/sdk/audio/envelope'
 
 /** Add a single mono signal to the left and subtract it from the right.
  * Changing its level moves the image without moving the center, even

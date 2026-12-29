@@ -1,5 +1,5 @@
-import type { EQScope } from '../sim/equalizer'
-import { palettes, spectrumInk } from './spectrum-ink'
+import type { EQScope } from '@waterfallsim/sdk/audio/eq/bands'
+import { palettes, spectrumInk } from '@waterfallsim/studio/ui/spectrum-ink'
 
 // The selected strip mirrors the editor's exact FFT frame. Use the scope as
 // identity so two independent mixers or crossfading scenes cannot cross-talk.

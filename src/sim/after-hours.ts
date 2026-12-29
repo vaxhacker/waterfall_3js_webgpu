@@ -1,6 +1,6 @@
-import { nightStage } from './saver'
-import { codeRecipes, nightRecipes } from './night-effects'
-import { shoot } from './shoot'
+import { nightStage } from '@waterfallsim/studio/scene/saver'
+import { codeRecipes, nightRecipes } from '@waterfallsim/studio/scene/night-effects'
+import { shoot } from '@waterfallsim/studio/scene/shoot'
 
 const screen = shoot(
   {

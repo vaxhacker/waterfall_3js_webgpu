@@ -1,8 +1,8 @@
-import type { PanelOutput } from './panel-output'
-import { isReturn, type TrackId } from '../sim/insert-design'
-import { busAudible, mixKey, type Bus } from '../sim/mixer'
-import type { Settings } from '../sim/settings'
-import { returnGate, returnsOnly } from './return-status'
+import type { PanelOutput } from '@waterfallsim/studio/ui/panel-output'
+import { isReturn, type TrackId } from '@waterfallsim/studio/scene/insert-design'
+import { busAudible, mixKey, type Bus } from '@waterfallsim/studio/scene/mixer'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { returnGate, returnsOnly } from '@waterfallsim/studio/ui/return-status'
 
 /** A dry meter can read zero while its pre-fader sends are still open.
  * A route describes reachability, never a promise of measured output. */

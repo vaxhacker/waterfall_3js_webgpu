@@ -1,4 +1,4 @@
-import type { ReverbSettings } from './reverb-design'
+import type { ReverbSettings } from '@waterfallsim/studio/scene/reverb-design'
 
 export type SpaceProgram = 'wander' | 'silk' | 'chamber' | 'prism' | 'dusk' | 'steel'
 export type RoomFrame = Pick<ReverbSettings, 'audioSize' | 'audioDamping' | 'audioEarly' | 'audioDiffusion' |

@@ -1,5 +1,5 @@
 import type { Vector3 } from 'three'
-import { pieceWords } from './vine-layouts'
+import { pieceWords } from '@waterfallsim/studio/graphics/vine-layouts'
 
 /** The lists of a plant, one after the other in the buffer. `fill` thickens the leaves where there is power to spare. */
 export const vineLists = ['wood', 'leaf', 'fill', 'bloom', 'shade'] as const

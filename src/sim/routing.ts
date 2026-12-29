@@ -1,8 +1,8 @@
-import { checkRouteUnits, routeDestination, type RouteUnits } from './route-units'
-import { assignable } from './destinations'
-import { editMapping, type MappingEdit, type Wiring } from './modulation'
-import { firstSceneLane, isPictureLane, pictureTarget, scoreSource, sensorIndex } from './scene-signals'
-import { controls, type Parameter } from './settings'
+import { checkRouteUnits, routeDestination, type RouteUnits } from '@waterfallsim/studio/scene/route-units'
+import { assignable } from '@waterfallsim/studio/scene/destinations'
+import { editMapping, type MappingEdit, type Wiring } from '@waterfallsim/studio/scene/modulation'
+import { firstSceneLane, isPictureLane, pictureTarget, scoreSource, sensorIndex } from '@waterfallsim/studio/scene/scene-signals'
+import { controls, type Parameter } from '@waterfallsim/studio/scene/settings'
 
 // The destination owns four independent oscillator weights and one SC lane.
 // A disabled route retains its last settings. No source-side copy to resync.

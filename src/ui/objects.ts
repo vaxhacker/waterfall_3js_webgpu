@@ -1,6 +1,6 @@
 import { html, nothing } from 'lit'
-import { dropObjects } from '../sim/settings'
-import { ToolControls } from './tool-face'
+import { dropObjects } from '@waterfallsim/studio/scene/settings'
+import { ToolControls } from '@waterfallsim/studio/ui/tool-face'
 
 class ObjectControls extends ToolControls {
   protected override render() {

@@ -1,12 +1,12 @@
-import {branching, BranchSensor} from './branches'
-import type { Simulation } from './dynamics'
-import type { WaterfallPickup } from './environmental-water'
-import { gustAtOrigin, rainStrikes } from './environment'
-import { PictureSignals } from './picture-signals'
-import { isTrigger, sceneSensors, pictureSensors, sensorIndex } from './scene-signals'
-import type { Settings } from './settings'
-import { flash } from './thermal'
-import { visiblePatterns } from './wet-patterns'
+import {branching, BranchSensor} from '@waterfallsim/studio/scene/branches'
+import type { Simulation } from '@waterfallsim/studio/scene/dynamics'
+import type { WaterfallPickup } from '@waterfallsim/studio/scene/environmental-water'
+import { gustAtOrigin, rainStrikes } from '@waterfallsim/studio/scene/environment'
+import { PictureSignals } from '@waterfallsim/studio/scene/picture-signals'
+import { isTrigger, sceneSensors, pictureSensors, sensorIndex } from '@waterfallsim/studio/scene/scene-signals'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { flash } from '@waterfallsim/studio/scene/thermal'
+import { visiblePatterns } from '@waterfallsim/studio/scene/wet-patterns'
 
 export type EdgeReader = (id: number) => Pick<SceneSensor, 'count' | 'age' | 'hit'> | undefined
 

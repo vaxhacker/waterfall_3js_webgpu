@@ -1,4 +1,4 @@
-import type { LandscapeData } from './preparation'
+import type { LandscapeData } from '@waterfallsim/studio/graphics/preparation'
 
 // displace() collapses each hidden fan to one point. Skip only
 // those whole runs. Keep firstVertex and wire coordinates intact for

@@ -1,6 +1,6 @@
 import { html, LitElement, svg } from 'lit'
-import { markLeaf } from './hemp-mark'
-import { signLetters } from './sign-letters'
+import { markLeaf } from '@waterfallsim/studio/ui/hemp-mark'
+import { signLetters } from '@waterfallsim/studio/ui/sign-letters'
 import styles from './styles/growroom-prop.css'
 
 const balls = [[25, 101], [43, 104], [61, 101], [18, 87], [35, 89], [53, 88], [68, 86], [27, 74], [45, 75], [62, 73], [36, 62], [53, 61]] as const

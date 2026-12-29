@@ -1,7 +1,7 @@
-import { defineDials } from './dials'
-import { shareOf } from './liquid-mix'
-import type { Settings } from './settings'
-export { mercuryIndex } from './liquids'
+import { defineDials } from '@waterfallsim/sdk/parameters/dials'
+import { shareOf } from '@waterfallsim/studio/scene/liquid-mix'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+export { mercuryIndex } from '@waterfallsim/studio/scene/liquids'
 
 export const waterLight = defineDials({
   innerScatter: [

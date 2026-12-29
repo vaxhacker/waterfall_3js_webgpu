@@ -1,7 +1,7 @@
-import { faceAlone } from '../gpu/face-mesh'
-import { tooth } from '../gpu/mask-bones'
-import { carving } from '../gpu/mask-loft'
-import type { Settings } from '../sim/settings'
+import { faceAlone } from '@waterfallsim/studio/graphics/face-mesh'
+import { tooth } from '@waterfallsim/studio/graphics/mask-bones'
+import { carving } from '@waterfallsim/studio/graphics/mask-loft'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 /** Half of the row, laid out flat, in the meters of the carving. */
 export const rowHalf = 1.86

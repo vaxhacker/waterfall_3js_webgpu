@@ -1,9 +1,9 @@
-import { inputDispatcher } from '../controls/input-dispatcher'
+import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import { html, nothing, type PropertyValues } from 'lit'
-import type { Parameter } from '../sim/settings'
-import { ScenePart } from './scene-part'
-import { emit } from './events'
-import { oneWay, PressDrag, snap, wheelStep } from './press-drag'
+import type { Parameter } from '@waterfallsim/studio/scene/settings'
+import { ScenePart } from '@waterfallsim/studio/ui/scene-part'
+import { emit } from '@waterfallsim/studio/ui/events'
+import { oneWay, PressDrag, snap, wheelStep } from '@waterfallsim/studio/ui/press-drag'
 import styles from './styles/trim-wheel.css'
 
 /** A knurled thumbwheel for one value. Roll it sideways or turn the mouse

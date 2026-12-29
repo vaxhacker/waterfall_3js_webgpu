@@ -1,4 +1,4 @@
-import { fourier } from './fourier'
+import { fourier } from '@waterfallsim/sdk/audio/fourier'
 
 export type MasterSection = { type: BiquadFilterType; hz: number; q: number; gain: number }
 type Biquad = readonly [number, number, number, number, number, number]

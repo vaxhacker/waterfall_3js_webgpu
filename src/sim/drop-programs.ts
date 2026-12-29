@@ -1,5 +1,5 @@
-import { beadShape } from './drop-profile'
-import { defaults, type Settings } from './settings'
+import { beadShape } from '@waterfallsim/studio/scene/drop-profile'
+import { defaults, type Settings } from '@waterfallsim/studio/scene/settings'
 
 const original = {
   ...beadShape.defaults,

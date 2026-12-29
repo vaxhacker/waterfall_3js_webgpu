@@ -1,9 +1,9 @@
-import { chordOf } from './mood-design'
-import { atAudioTime } from './audio-timing'
-import type { City } from './city-design'
-import { citySteps, crossing, streetClock, voicing, type Car } from './city-traffic'
-import { draw } from './note'
-import type { VoiceBuilder, VoiceNodes, VoiceReading } from './voice'
+import { chordOf } from '@waterfallsim/studio/scene/mood-design'
+import { atAudioTime } from '@waterfallsim/studio/scene/audio-timing'
+import type { City } from '@waterfallsim/studio/scene/city-design'
+import { citySteps, crossing, streetClock, voicing, type Car } from '@waterfallsim/studio/scene/city-traffic'
+import { draw } from '@waterfallsim/studio/scene/note'
+import type { VoiceBuilder, VoiceNodes, VoiceReading } from '@waterfallsim/studio/scene/voice'
 
 type Mix = City & { audioRoot: number; audioMood: number }
 

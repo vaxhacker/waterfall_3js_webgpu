@@ -1,6 +1,6 @@
-import type { AudioDesign } from './audio-design'
-import { grainDials } from './grain-score'
-import { addChainRoutes, type Suggestions } from './sidechain-presets'
+import type { AudioDesign } from '@waterfallsim/studio/scene/audio-design'
+import { grainDials } from '@waterfallsim/studio/scene/grain-score'
+import { addChainRoutes, type Suggestions } from '@waterfallsim/studio/scene/sidechain-presets'
 
 /** Grains owns the capture and playback controls for its own buffer. */
 export const grainKeys = [

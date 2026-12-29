@@ -1,8 +1,8 @@
-import { readTrees, type PlacedTree } from '../../sim/placed-trees'
-import { authoredSettings, type Settings } from '../../sim/settings'
-import type { Terrain } from '../../sim/terrain'
-import { landOf, type Land } from '../deer-sites'
-import { growBoughs, habits, type ChristmasTree } from './shape'
+import { readTrees, type PlacedTree } from '@waterfallsim/studio/scene/placed-trees'
+import { authoredSettings, type Settings } from '@waterfallsim/studio/scene/settings'
+import type { Terrain } from '@waterfallsim/studio/scene/terrain'
+import { landOf, type Land } from '@waterfallsim/studio/graphics/deer-sites'
+import { growBoughs, habits, type ChristmasTree } from '@waterfallsim/studio/graphics/christmas/shape'
 
 /** The settings that change the trunk and the boughs, and so everything on them. */
 export const shapeKeys = ['xmasTrees', 'xmasKind', 'xmasWidth'] as const satisfies readonly (keyof Settings)[]

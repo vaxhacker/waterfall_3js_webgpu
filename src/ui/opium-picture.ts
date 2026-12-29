@@ -1,8 +1,8 @@
 import { html, LitElement } from 'lit'
-import type { VideoFeed } from '../gpu/video-monitor'
-import { emit } from './events'
-import { foundation } from './foundation'
-import './poppy-glass'
+import type { VideoFeed } from '@waterfallsim/studio/graphics/video-monitor'
+import { emit } from '@waterfallsim/studio/ui/events'
+import { foundation } from '@waterfallsim/studio/ui/foundation'
+import '@waterfallsim/studio/ui/poppy-glass'
 import styles from './styles/opium-picture.css'
 
 /** The poppies that the settings grow, as an example on their own. It never

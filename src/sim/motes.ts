@@ -1,9 +1,9 @@
-import { boils, landedShare } from './boil-away'
-import type { Simulation } from './dynamics'
-import { sluice } from './foundry'
-import { worksFrame } from './headworks'
-import { worksRunning } from './headworks-design'
-import type { Settings } from './settings'
+import { boils, landedShare } from '@waterfallsim/studio/scene/boil-away'
+import type { Simulation } from '@waterfallsim/studio/scene/dynamics'
+import { sluice } from '@waterfallsim/studio/scene/foundry'
+import { worksFrame } from '@waterfallsim/studio/scene/headworks'
+import { worksRunning } from '@waterfallsim/studio/scene/headworks-design'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 // Keep each default, control and hint together. Explorer, scene files,
 // search and modulation all consume the same set of numeric fields.

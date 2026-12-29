@@ -1,5 +1,5 @@
-import type { ParameterBankSpec } from './parameter-bank'
-import { stability } from '../sim/stability'
+import type { ParameterBankSpec } from '@waterfallsim/studio/ui/parameter-bank'
+import { stability } from '@waterfallsim/studio/scene/stability'
 
 export const stabilityBank: ParameterBankSpec = {
   title: 'motion detail',

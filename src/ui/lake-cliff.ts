@@ -1,5 +1,5 @@
-import { lakeCliff } from '../sim/lake-cliff'
-import type { ParameterBankSpec } from './parameter-bank'
+import { lakeCliff } from '@waterfallsim/studio/scene/lake-cliff'
+import type { ParameterBankSpec } from '@waterfallsim/studio/ui/parameter-bank'
 
 export const lakeCliffBank = {
   title: 'Lake cliff',

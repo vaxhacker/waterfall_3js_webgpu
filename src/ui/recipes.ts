@@ -1,5 +1,5 @@
-import { arrive, type Source } from '../sim/arrival'
-import type { Settings } from '../sim/settings'
+import { arrive, type Source } from '@waterfallsim/studio/scene/arrival'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 export type Recipe<T extends object = Settings> = {
   name: string

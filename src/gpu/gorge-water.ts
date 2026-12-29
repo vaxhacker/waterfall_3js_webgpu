@@ -3,7 +3,7 @@
  * other falls, with their path, their foot and their clock replaced by
  * gorge-water.wgsl. The surface of the lower pool shares their clock.
  */
-import { landingZ, LEAN, lowerDrop, lowerLipZ, upperLevel } from '../sim/basalt-gorge'
+import { landingZ, LEAN, lowerDrop, lowerLipZ, upperLevel } from '@waterfallsim/studio/scene/basalt-gorge'
 import {
   lowerSteps,
   lowerTable,
@@ -15,7 +15,7 @@ import {
   upperFoot,
   upperSteps,
   upperTable,
-} from '../sim/gorge-flow'
+} from '@waterfallsim/studio/scene/gorge-flow'
 import timing from './gorge-timing.wgsl'
 import courses from './gorge-water.wgsl'
 

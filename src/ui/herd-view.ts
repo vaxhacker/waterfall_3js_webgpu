@@ -1,12 +1,12 @@
-import type { Deer, Land } from '../gpu/deer-sites'
-import { rigOf } from '../gpu/deer-rig'
-import { treeTrunks } from '../gpu/tree-trunks'
-import { bendSpace, type Point } from '../sim/bent-space'
-import { CameraRig } from '../sim/camera'
-import { PIT } from '../sim/hearth'
-import { outlet } from '../sim/rock-contact'
-import type { Settings } from '../sim/settings'
-import type { Terrain } from '../sim/terrain'
+import type { Deer, Land } from '@waterfallsim/studio/graphics/deer-sites'
+import { rigOf } from '@waterfallsim/studio/graphics/deer-rig'
+import { treeTrunks } from '@waterfallsim/studio/graphics/tree-trunks'
+import { bendSpace, type Point } from '@waterfallsim/studio/scene/bent-space'
+import { CameraRig } from '@waterfallsim/studio/scene/camera'
+import { PIT } from '@waterfallsim/studio/scene/hearth'
+import { outlet } from '@waterfallsim/studio/scene/rock-contact'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import type { Terrain } from '@waterfallsim/studio/scene/terrain'
 
 /** Shapes of picture, width over height: a phone held upright, a tablet and a computer. */
 export const screens = { phone: 390 / 844, tablet: 4 / 3, computer: 1440 / 900 } as const

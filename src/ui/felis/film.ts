@@ -1,5 +1,5 @@
 import { html, LitElement, css } from 'lit'
-import { webm } from '../../sim/replay'
+import { webm } from '@waterfallsim/studio/scene/replay'
 
 // Fixed-step local rendering is independent of the cost of an interactive
 // frame. Keep at most one raw canvas and a small encoder queue alive.

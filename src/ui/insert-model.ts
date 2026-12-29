@@ -1,7 +1,7 @@
 import { html } from 'lit'
 import { ref } from 'lit/directives/ref.js'
-import type { AppPreviewRenderer } from './app-preview'
-import type { FaceChoice } from './face-picker'
+import type { AppPreviewRenderer } from '@waterfallsim/studio/ui/app-preview'
+import type { FaceChoice } from '@waterfallsim/studio/ui/face-picker'
 
 export interface ModelMenu<T extends string> {
   options: readonly FaceChoice<T>[]

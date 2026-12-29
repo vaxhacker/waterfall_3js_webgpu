@@ -1,12 +1,12 @@
-import { CameraRig } from './camera'
-import { differsFromPreset, restoreScene, skipUnused } from './config'
-import { Crossfader } from './crossfader'
-import { Simulation } from './dynamics'
-import { sceneFlashes } from './flashes'
-import { plainText } from './plain-text'
-import { savedSceneNames } from './scene-finder'
-import type { Credit } from './share'
-import { plainTour, readTourEntry, tourEntry, type Tour } from './tours'
+import { CameraRig } from '@waterfallsim/studio/scene/camera'
+import { differsFromPreset, restoreScene, skipUnused } from '@waterfallsim/studio/scene/config'
+import { Crossfader } from '@waterfallsim/studio/scene/crossfader'
+import { Simulation } from '@waterfallsim/studio/scene/dynamics'
+import { sceneFlashes } from '@waterfallsim/studio/scene/flashes'
+import { plainText } from '@waterfallsim/studio/scene/plain-text'
+import { savedSceneNames } from '@waterfallsim/studio/scene/scene-finder'
+import type { Credit } from '@waterfallsim/studio/scene/share'
+import { plainTour, readTourEntry, tourEntry, type Tour } from '@waterfallsim/studio/scene/tours'
 
 /** What people send each other as text: a scene file, a tour file, or a pack
  * of both. A scene or tour keeps its ordinary format, so any of the three

@@ -1,5 +1,5 @@
-import { defineDials } from './dials'
-import { settingGroup } from './setting-group'
+import { defineDials } from '@waterfallsim/sdk/parameters/dials'
+import { settingGroup } from '@waterfallsim/studio/scene/setting-group'
 
 // A scene describes portable signals. Its values never select a physical
 // controller, request access, or change a player's output limits.

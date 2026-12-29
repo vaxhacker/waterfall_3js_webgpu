@@ -1,10 +1,10 @@
-import { busAudible } from './mixer'
-import { isPictureLane, isTrigger } from './scene-detectors'
-import type { EdgeReader } from './scene-sensors'
-import type { Settings } from './settings'
-import type { SoundScene } from './soundscape'
-import { strikeHigh, strikeLow } from './strike-design'
-import type { InstrumentVoice, VoiceId } from './voice'
+import { busAudible } from '@waterfallsim/studio/scene/mixer'
+import { isPictureLane, isTrigger } from '@waterfallsim/studio/scene/scene-detectors'
+import type { EdgeReader } from '@waterfallsim/studio/scene/scene-sensors'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import type { SoundScene } from '@waterfallsim/studio/scene/soundscape'
+import { strikeHigh, strikeLow } from '@waterfallsim/studio/scene/strike-design'
+import type { InstrumentVoice, VoiceId } from '@waterfallsim/studio/scene/voice'
 
 // A held level is never a timer. A long Input release can keep the bed
 // above the normal reset point between beats, so require a substantial

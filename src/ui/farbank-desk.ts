@@ -1,6 +1,6 @@
 import { css, html, LitElement, nothing, svg, type TemplateResult } from 'lit'
-import { mistfallDials } from '../sim/mistfall'
-import { farbankStyle } from './farbank-style'
+import { mistfallDials } from '@waterfallsim/studio/scene/mistfall'
+import { farbankStyle } from '@waterfallsim/studio/ui/farbank-style'
 
 const defaults = mistfallDials.defaults
 export type Mist = typeof defaults

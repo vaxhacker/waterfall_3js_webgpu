@@ -1,8 +1,8 @@
-import { chordPitch } from './mood-design'
-import type { AudioDesign } from './audio-design'
-import type { audioNodes } from './audio-nodes'
-import { noteReserve } from './note-output'
-import { euclideanHit, lanes, laneSettings, type Pattern } from './rhythm'
+import { chordPitch } from '@waterfallsim/studio/scene/mood-design'
+import type { AudioDesign } from '@waterfallsim/studio/scene/audio-design'
+import type { audioNodes } from '@waterfallsim/sdk/audio/nodes'
+import { noteReserve } from '@waterfallsim/studio/scene/note-output'
+import { euclideanHit, lanes, laneSettings, type Pattern } from '@waterfallsim/studio/scene/rhythm'
 
 export function createPercussion(nodes: ReturnType<typeof audioNodes>, noise: AudioBuffer, mix: AudioNode) {
   const { ctx, gain, pan, filter, set } = nodes

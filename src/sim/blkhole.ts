@@ -1,8 +1,8 @@
-import { audioModule, sceneFailure } from './audio-module'
-import { audioNodes } from './audio-nodes'
-import { afterFade } from './audio-timing'
-import { holeFields, type HoleFrame } from './blkhole-design'
-import { holeProcessor, holeSource } from './blkhole-processor'
+import { audioModule, sceneFailure } from '@waterfallsim/sdk/audio/module'
+import { audioNodes } from '@waterfallsim/sdk/audio/nodes'
+import { afterFade } from '@waterfallsim/studio/scene/audio-timing'
+import { holeFields, type HoleFrame } from '@waterfallsim/studio/scene/blkhole-design'
+import { holeProcessor, holeSource } from '@waterfallsim/studio/scene/blkhole-processor'
 
 const install = audioModule(holeSource)
 

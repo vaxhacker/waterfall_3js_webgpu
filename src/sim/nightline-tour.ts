@@ -1,5 +1,5 @@
-import type { ReelCue } from './reels'
-import { dissolve, shoot } from './shoot'
+import type { ReelCue } from '@waterfallsim/studio/scene/reels'
+import { dissolve, shoot } from '@waterfallsim/studio/scene/shoot'
 
 // One city night at a steady 128 BPM. Three pools of light, each with its own rhythm.
 // Amber canal, red dancefloor, brass lighthouse.

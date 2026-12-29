@@ -1,12 +1,12 @@
-import { drumKeys } from '../sim/break-score'
-import { infinity } from '../sim/infinity-design'
-import { agateKeys } from '../sim/rhythm'
-import { sceneMask } from '../sim/scene-signals'
-import { channels, lfoDials } from '../sim/settings'
-import { tekher } from '../sim/tekher-design'
-import { sensorKeys } from './sensor-layout'
-import { px24App } from './px24-app'
-import { defineApp } from './app-definition'
+import { drumKeys } from '@waterfallsim/studio/scene/break-score'
+import { infinity } from '@waterfallsim/studio/scene/infinity-design'
+import { agateKeys } from '@waterfallsim/studio/scene/rhythm'
+import { sceneMask } from '@waterfallsim/studio/scene/scene-signals'
+import { channels, lfoDials } from '@waterfallsim/studio/scene/settings'
+import { tekher } from '@waterfallsim/studio/scene/tekher-design'
+import { sensorKeys } from '@waterfallsim/studio/ui/sensor-layout'
+import { px24App } from '@waterfallsim/studio/ui/px24-app'
+import { defineApp } from '@waterfallsim/studio/ui/app-definition'
 
 export const rhythmApps = [
   px24App,

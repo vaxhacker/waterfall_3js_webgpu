@@ -1,4 +1,4 @@
-import type { Settings } from '../sim/settings'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 // Frame writers, target sizes and the geometry passes must agree on the
 // numeric tier. Keep the mapping exhaustive when the settings change.

@@ -1,4 +1,4 @@
-import { hardware } from './hardware'
+import { hardware } from '@waterfallsim/studio/scene/hardware'
 
 /** Indices travel in scene files, automation lanes and AudioParams. Append
  * new circuits at the end. Slot zero is also the sound of a missing field. */

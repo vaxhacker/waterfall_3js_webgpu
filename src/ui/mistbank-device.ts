@@ -1,10 +1,10 @@
 import { html, svg } from 'lit'
 import {
   mistbank, mistbankFields, mistbankPresets, mistbankTimes, type MistbankKey,
-} from '../sim/mistbank-design'
-import { MeteredInsert } from './insert-status'
-import './studio-meter'
-import { valveBank } from './valve-bank'
+} from '@waterfallsim/studio/scene/mistbank-design'
+import { MeteredInsert } from '@waterfallsim/studio/ui/insert-status'
+import '@waterfallsim/studio/ui/studio-meter'
+import { valveBank } from '@waterfallsim/studio/ui/valve-bank'
 import chassis from './styles/valve-bank.css'
 import panel from './styles/studio-inserts.css'
 

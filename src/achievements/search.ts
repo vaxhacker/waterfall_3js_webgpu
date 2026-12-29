@@ -1,6 +1,6 @@
-import { searchEntry, searchQuery } from '../sim/library-search'
-import { achievements, categories, levels, type Achievement } from './catalog'
-import type { AchievementProgress } from './progress'
+import { searchEntry, searchQuery } from '@waterfallsim/studio/scene/library-search'
+import { achievements, categories, levels, type Achievement } from '@waterfallsim/studio/achievements/catalog'
+import type { AchievementProgress } from '@waterfallsim/studio/achievements/progress'
 
 export const orders = {
   catalog: 'In order', closest: 'Closest to done', newest: 'Newest first', hardest: 'Hardest first',

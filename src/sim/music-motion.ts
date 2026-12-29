@@ -1,8 +1,8 @@
-import { controls, type Parameter, type Settings } from './settings'
-import type { ChainDesign } from './sidechain'
-import { addChainRoutes, type ChainPreset } from './sidechain-presets'
-import { mastered, slowly, subTest, topTest } from './visualizer'
-import type { MusicLook } from './music-looks'
+import { controls, type Parameter, type Settings } from '@waterfallsim/studio/scene/settings'
+import type { ChainDesign } from '@waterfallsim/studio/scene/sidechain'
+import { addChainRoutes, type ChainPreset } from '@waterfallsim/studio/scene/sidechain-presets'
+import { mastered, slowly, subTest, topTest } from '@waterfallsim/studio/scene/visualizer'
+import type { MusicLook } from '@waterfallsim/studio/scene/music-looks'
 
 // Shortcuts combine the ordinary detector and ordinary editable routes. A
 // kick should still read in a daylight scene with no glow or material tint.

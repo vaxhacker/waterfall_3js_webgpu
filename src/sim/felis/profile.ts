@@ -1,5 +1,5 @@
-import { shift, type Cat, type Point } from './pose'
-import type { Build } from './conformation'
+import { shift, type Cat, type Point } from '@waterfallsim/studio/scene/felis/pose'
+import type { Build } from '@waterfallsim/studio/scene/felis/conformation'
 
 export const bodies = ['Domestic', 'Manx'] as const
 export const tails = ['Full', 'Stumpy', 'Riser', 'Rumpy'] as const

@@ -1,0 +1,85 @@
+// Share the studio's processor and parameter definitions. The host owns the
+// audio context, both connections and the lifetime of each EQ instance.
+import { outputEQControls, type Tuning } from '@waterfallsim/sdk/audio/eq/bands'
+
+export {
+  bands,
+  bandFields,
+  bandID,
+  createEqualizer,
+  eqCurve,
+  eqPlan,
+  eqRecipes,
+  inputEQDefaults,
+  inputEQControls,
+  inputEQAdvice,
+  toneCurve,
+  eqKey,
+  eqModes,
+  eqPoints,
+  eqPresets,
+  filterChoices,
+  hasGain,
+  hasQ,
+  outputEQAdvice,
+  outputEQDefaults,
+  type EQBus,
+  type EQField,
+  type EQLane,
+  type EQScope,
+  type EQSolo,
+  type TonePoint,
+} from '@waterfallsim/sdk/audio/eq/bands'
+export { outputEQControls, type Tuning }
+export { plotCurve, plotFrequencies, plotX, plotY, plotPoints } from '@waterfallsim/sdk/audio/eq/plot'
+
+export type OutputEQSettings = Tuning<'audio'>
+export interface EQSetup {
+  kind: 'waterfall.eq'
+  schema: 1
+  values: OutputEQSettings
+  implementationVersion?: string
+}
+
+const keys = Object.keys(outputEQControls) as (keyof OutputEQSettings)[]
+
+function record(value: unknown): value is object {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+// Only read a record's own data. Inherited fields and getters cannot supply missing values.
+function field(record: object, key: string): unknown {
+  return Object.getOwnPropertyDescriptor(record, key)?.value
+}
+
+function checkedValues(input: unknown): OutputEQSettings {
+  if (!record(input) || Reflect.ownKeys(input).length !== keys.length)
+    throw new TypeError('Expected a complete set of output EQ values')
+
+  const values = {} as OutputEQSettings
+  for (const key of keys) {
+    const value = field(input, key)
+    const [, min, max] = outputEQControls[key]
+    // Slider steps guide gestures. Only choices and switches require whole codes.
+    const discrete = /(?:Mode|Bypass|Adaptive|Type|On)$/.test(key)
+    if (typeof value !== 'number' || !Number.isFinite(value) || value < min || value > max ||
+        (discrete && !Number.isInteger(value)))
+      throw new TypeError(`Invalid EQ value for ${key}`)
+    values[key] = value
+  }
+  return values
+}
+
+/** Validate an entire parsed setup before the host replaces any settings. */
+export function readEQSetup(input: unknown): OutputEQSettings {
+  if (!record(input) || field(input, 'kind') !== 'waterfall.eq' || field(input, 'schema') !== 1)
+    throw new TypeError('Expected a waterfall.eq setup with schema 1')
+  if (Object.hasOwn(input, 'implementationVersion') && typeof field(input, 'implementationVersion') !== 'string')
+    throw new TypeError('Invalid EQ implementation version')
+  return checkedValues(field(input, 'values'))
+}
+
+/** Take a detached snapshot of both authored curves, including disabled bands. */
+export function writeEQSetup(values: OutputEQSettings): EQSetup {
+  return { kind: 'waterfall.eq', schema: 1, values: checkedValues(values) }
+}

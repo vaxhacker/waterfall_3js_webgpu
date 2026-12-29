@@ -1,6 +1,6 @@
-import { appTitles } from '../app-titles'
+import { appTitles } from '@waterfallsim/studio/app/app-titles'
 import { svg } from 'lit'
-import { starPath } from './round-parts'
+import { starPath } from '@waterfallsim/studio/ui/round-parts'
 
 // Drawn letters on a 36 unit cap line, with a star and one orbit in the O.
 const R = 'M1 0H14C30 0 30 17 16.2 18.3C22 20.2 23.5 34.7 30 35V36H26C17 36 17.3 18.9 11.4 18.9H9V31Q9 35 13 35V36H0V35Q4 35 4 31V5Q4 1.1 1 1ZM9 1.3V17.5H12C23.4 17.5 23.2 1.3 13 1.3Z'

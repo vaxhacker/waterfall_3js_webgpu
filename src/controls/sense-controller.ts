@@ -1,11 +1,11 @@
-import type { Lab } from '../lab'
-import { tools, type Tool } from '../sim/setting-options'
-import type { Parameter } from '../sim/settings'
-import { mixFeedback } from './controllers/outputs'
-import type { Devices } from './devices'
-import { SenseFeedback } from './sense-feedback'
-import { SenseMotion } from './sense-motion'
-import type { SenseInput, SenseOptions } from './sense-types'
+import type { Lab } from '@waterfallsim/studio/runtime'
+import { tools, type Tool } from '@waterfallsim/studio/scene/setting-options'
+import type { Parameter } from '@waterfallsim/studio/scene/settings'
+import { mixFeedback } from '@waterfallsim/studio/controls/controllers/outputs'
+import type { Devices } from '@waterfallsim/studio/controls/devices'
+import { SenseFeedback } from '@waterfallsim/studio/controls/sense-feedback'
+import { SenseMotion } from '@waterfallsim/studio/controls/sense-motion'
+import type { SenseInput, SenseOptions } from '@waterfallsim/studio/controls/sense-types'
 
 type Offsets = ReadonlyMap<Parameter, number>
 const empty: Offsets = new Map()

@@ -1,4 +1,4 @@
-import type { Sculpture } from './altar-sculpt'
+import type { Sculpture } from '@waterfallsim/studio/graphics/altar-sculpt'
 
 // A trilithon. Let the waterfall show through the opening. Two different
 // battered profiles keep the masonry from looking like a machine-cut gate.

@@ -1,6 +1,6 @@
-import type { Grove, Mesh, RedwoodPart } from './parts'
-import { dice, type Land, type Redwood } from './sites'
-import { drawings } from './passes'
+import type { Grove, Mesh, RedwoodPart } from '@waterfallsim/studio/graphics/redwoods/parts'
+import { dice, type Land, type Redwood } from '@waterfallsim/studio/graphics/redwoods/sites'
+import { drawings } from '@waterfallsim/studio/graphics/redwoods/passes'
 
 /** Points along the middle of one root. */
 const knots = 8

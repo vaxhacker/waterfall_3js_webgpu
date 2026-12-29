@@ -1,4 +1,4 @@
-import { wildlife } from './wildlife'
+import { wildlife } from '@waterfallsim/studio/scene/wildlife'
 
 export const mushikagoKeys = [
   'audioCrickets', 'audioCricketDistance', 'audioCricketSeed', 'audioCricketCount', 'audioCricketWidth', 'audioCricketSwing',

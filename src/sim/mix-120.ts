@@ -1,4 +1,4 @@
-import type { Settings } from './settings'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 // Values omitted by edits to the factory mixes through 1.22, with retired targets
 // removed. Compare against the release with tests/check-link-release.mjs.

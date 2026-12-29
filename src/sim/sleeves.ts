@@ -1,9 +1,9 @@
-import { audioPresets } from './audio-design'
-import { juliaStudy } from './orbit-study'
-import type { ReelScene } from './reels'
-import { dissolve, shoot } from './shoot'
-import { mercuryLoop, sanctuary } from './studio-materials'
-import { sphereRecipes } from './suspended'
+import { audioPresets } from '@waterfallsim/studio/scene/audio-design'
+import { juliaStudy } from '@waterfallsim/studio/scene/orbit-study'
+import type { ReelScene } from '@waterfallsim/studio/scene/reels'
+import { dissolve, shoot } from '@waterfallsim/studio/scene/shoot'
+import { mercuryLoop, sanctuary } from '@waterfallsim/studio/scene/studio-materials'
+import { sphereRecipes } from '@waterfallsim/studio/scene/suspended'
 
 // A record sleeve has to read when it is very small. Use one shape per
 // track, then let the modulation or the coalescence carry the motion.

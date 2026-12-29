@@ -1,6 +1,6 @@
 import { html, LitElement } from 'lit'
-import { achievementProgress } from '../achievements/progress'
-import { desktopFor } from '../sim/desktops'
+import { achievementProgress } from '@waterfallsim/studio/achievements/progress'
+import { desktopFor } from '@waterfallsim/studio/scene/desktops'
 import styles from './styles/waterfall-orb.css'
 
 // Keep the mark recognizable when the desktop calls for a square start key.

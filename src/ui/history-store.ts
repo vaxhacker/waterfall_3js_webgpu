@@ -1,5 +1,5 @@
-import type { SavedHistory, SavedStep } from '../sim/edit-history'
-import type { Settings } from '../sim/settings'
+import type { SavedHistory, SavedStep } from '@waterfallsim/studio/scene/edit-history'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 /** What a list tells about a session, so that its steps can stay on the disk. */
 export interface SessionSummary {

@@ -1,4 +1,4 @@
-import { tapKey, tapNumbers, tapTiming, type TapFrame } from './multitap-design'
+import { tapKey, tapNumbers, tapTiming, type TapFrame } from '@waterfallsim/studio/scene/multitap-design'
 
 // Resolve timing and filter coefficients off the rendering thread. Send
 // one atomic snapshot on an edit instead of scheduling 100 AudioParams.

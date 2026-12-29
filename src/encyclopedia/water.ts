@@ -1,6 +1,6 @@
-import { studies } from './water-sources'
-import type { Entry } from './entry'
-import { sunlight } from './sunlight'
+import { studies } from '@waterfallsim/studio/encyclopedia/water-sources'
+import type { Entry } from '@waterfallsim/studio/encyclopedia/entry'
+import { sunlight } from '@waterfallsim/studio/encyclopedia/sunlight'
 
 const falling: Entry = {
   id: 'falling',

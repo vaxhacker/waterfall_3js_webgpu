@@ -1,13 +1,13 @@
-import { evolvingIR } from './ir-lab'
-import { movingRoom } from './room-worklet'
-import { roomResponses } from './vintage-room'
-import type { audioNodes } from './audio-nodes'
-import { sceneFailure } from './audio-module'
-import { afterFade } from './audio-timing'
-import type { AreaResponse } from './environmental-acoustics'
-import { liveProgram, networkShare, reverbDelay, rooms, type ReverbSettings } from './reverb-design'
-import { roomImpulse } from './reverb-impulses'
-import { roomTail, splitRoom } from './reverb-tail'
+import { evolvingIR } from '@waterfallsim/studio/scene/ir-lab'
+import { movingRoom } from '@waterfallsim/studio/scene/room-worklet'
+import { roomResponses } from '@waterfallsim/studio/scene/vintage-room'
+import type { audioNodes } from '@waterfallsim/sdk/audio/nodes'
+import { sceneFailure } from '@waterfallsim/sdk/audio/module'
+import { afterFade } from '@waterfallsim/studio/scene/audio-timing'
+import type { AreaResponse } from '@waterfallsim/studio/scene/environmental-acoustics'
+import { liveProgram, networkShare, reverbDelay, rooms, type ReverbSettings } from '@waterfallsim/studio/scene/reverb-design'
+import { roomImpulse } from '@waterfallsim/studio/scene/reverb-impulses'
+import { roomTail, splitRoom } from '@waterfallsim/studio/scene/reverb-tail'
 
 type Rack = ReturnType<typeof audioNodes>
 type Mix = ReverbSettings & { audioTempo: number; loudness?: number }

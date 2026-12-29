@@ -1,4 +1,4 @@
-import { fourier, separate } from './fourier'
+import { fourier, separate } from '@waterfallsim/sdk/audio/fourier'
 
 export { fourier, separate }
 

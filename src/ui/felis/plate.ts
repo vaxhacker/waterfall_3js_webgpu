@@ -1,5 +1,5 @@
-import { clamp, tint } from '../../sim/felis/coat'
-import { headNormal, headPoint, point, type Cat, type Point } from '../../sim/felis/pose'
+import { clamp, tint } from '@waterfallsim/studio/scene/felis/coat'
+import { headNormal, headPoint, point, type Cat, type Point } from '@waterfallsim/studio/scene/felis/pose'
 
 export type Vertex = Point & { c: number }
 const { min, max, ceil, floor, abs, sin, cos, round } = Math

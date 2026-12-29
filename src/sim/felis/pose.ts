@@ -1,4 +1,4 @@
-import type { Build } from './conformation'
+import type { Build } from '@waterfallsim/studio/scene/felis/conformation'
 
 // Adult study rig, centimetres. +X towards nose, +Y up, +Z on the cat's right.
 // Camera follows the body. Add travel to x for world-space ground contacts.

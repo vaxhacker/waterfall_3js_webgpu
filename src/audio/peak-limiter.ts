@@ -1,8 +1,8 @@
-import { gainWindow } from './gain-window'
-import { createLimiterProgram } from './limiter-program'
-import { studioCatch } from './studio-catch'
-import { guardKnee, outputGuardCurve } from './output-guard'
-import { peakInterpolator, type PeakFactor } from './true-peak'
+import { gainWindow } from '@waterfallsim/studio/audio/gain-window'
+import { createLimiterProgram } from '@waterfallsim/studio/audio/limiter-program'
+import { studioCatch } from '@waterfallsim/studio/audio/studio-catch'
+import { guardKnee, outputGuardCurve } from '@waterfallsim/studio/audio/output-guard'
+import { peakInterpolator, type PeakFactor } from '@waterfallsim/studio/audio/true-peak'
 
 export const limiterAlgorithms = ['Classic', 'Adaptive', 'Punch', 'Studio'] as const
 export interface PeakSettings {

@@ -1,9 +1,9 @@
-import { colorTargets, tintEdit } from './color'
-import { paletteEdit } from './color-recipes'
-import { crayonEdit, localColorKeys } from './material-edits'
-import { once } from './once'
-import type { Parameter, Settings } from './settings'
-import { stops, zoneLabels, zones } from './zones'
+import { colorTargets, tintEdit } from '@waterfallsim/studio/scene/color'
+import { paletteEdit } from '@waterfallsim/studio/scene/color-recipes'
+import { crayonEdit, localColorKeys } from '@waterfallsim/studio/scene/material-edits'
+import { once } from '@waterfallsim/studio/scene/once'
+import type { Parameter, Settings } from '@waterfallsim/studio/scene/settings'
+import { stops, zoneLabels, zones } from '@waterfallsim/studio/scene/zones'
 
 interface Hsl {
   readonly hue: number

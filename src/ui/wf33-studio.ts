@@ -1,29 +1,29 @@
-import { appTitles } from '../app-titles'
+import { appTitles } from '@waterfallsim/studio/app/app-titles'
 /**
  * The window of the WF-33: four sounds, the field with its stick, the
  * path the stick can take, and eight faders.
  */
-import { inputDispatcher } from '../controls/input-dispatcher'
+import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import { html, type PropertyValues } from 'lit'
-import type { Wf33Reading } from '../sim/wf33'
+import type { Wf33Reading } from '@waterfallsim/studio/scene/wf33'
 import {
   type Wf33Element, type Wf33Key, wf33, wf33PathAt, wf33Paths, wf33SoundAt, wf33Sounds,
-} from '../sim/wf33-design'
-import { wf33Blend, wf33Way } from '../sim/wf33-path'
-import { wf33Drawing } from '../sim/wf33-tables'
-import { emit } from './events'
-import type { Settings } from '../sim/settings'
-import { HeldSettings } from './held-value'
-import { InstrumentPanel } from './instrument-panel'
-import './maker-mark'
-import { stripStatus } from './monitor-status'
-import { openStrip } from './open-strip'
-import { displayValue } from './parameter-help'
-import './precise-value'
+} from '@waterfallsim/studio/scene/wf33-design'
+import { wf33Blend, wf33Way } from '@waterfallsim/studio/scene/wf33-path'
+import { wf33Drawing } from '@waterfallsim/studio/scene/wf33-tables'
+import { emit } from '@waterfallsim/studio/ui/events'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { HeldSettings } from '@waterfallsim/studio/ui/held-value'
+import { InstrumentPanel } from '@waterfallsim/studio/ui/instrument-panel'
+import '@waterfallsim/studio/ui/maker-mark'
+import { stripStatus } from '@waterfallsim/studio/ui/monitor-status'
+import { openStrip } from '@waterfallsim/studio/ui/open-strip'
+import { displayValue } from '@waterfallsim/studio/ui/parameter-help'
+import '@waterfallsim/studio/ui/precise-value'
 import styles from './styles/wf33.css'
-import './vector-field'
-import type { FieldCorner, FieldPlace } from './vector-field'
-import { VisibleMeter } from './visible-meter'
+import '@waterfallsim/studio/ui/vector-field'
+import type { FieldCorner, FieldPlace } from '@waterfallsim/studio/ui/vector-field'
+import { VisibleMeter } from '@waterfallsim/studio/ui/visible-meter'
 
 type Fader = readonly [key: Wf33Key, label: string]
 const axes = [['audioWf33X', 'Left–right'], ['audioWf33Y', 'Down–up']] as const

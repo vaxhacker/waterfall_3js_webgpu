@@ -6,11 +6,11 @@ import {
   hasLakeCliff,
   shelfTop,
   type CliffForm,
-} from '../sim/lake-cliff'
-import { shaped } from '../sim/river-line'
-import { authored, authoredSettings } from '../sim/authored-settings'
-import type { Settings } from '../sim/settings'
-import type { Finish } from './architecture'
+} from '@waterfallsim/studio/scene/lake-cliff'
+import { shaped } from '@waterfallsim/studio/scene/river-line'
+import { authored, authoredSettings } from '@waterfallsim/studio/scene/authored-settings'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import type { Finish } from '@waterfallsim/studio/graphics/architecture'
 
 type Point = [number, number, number]
 type Triangle = (
@@ -49,7 +49,7 @@ export function landSettings(s: Settings): Settings {
   authored.set(land as Settings, own)
   return land as Settings
 }
-export { lakeLand } from '../sim/lake-cliff'
+export { lakeLand } from '@waterfallsim/studio/scene/lake-cliff'
 export function cliffKey(s: Settings) {
   const own = authoredSettings(s)
   return [...cutFor.slice(0, s.riverEnabled ? undefined : 2).map(key => own[key]), crest(own)]

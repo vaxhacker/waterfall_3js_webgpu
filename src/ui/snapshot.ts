@@ -1,10 +1,10 @@
-import { brand, exportName } from '../brand'
-import { beginCopy } from './clipboard'
-import { tagPNG } from '../sim/png'
-import type { ControlFrame } from '../controls/control-frame'
+import { brand, exportName } from '@waterfallsim/studio/app/brand'
+import { beginCopy } from '@waterfallsim/studio/ui/clipboard'
+import { tagPNG } from '@waterfallsim/studio/scene/png'
+import type { ControlFrame } from '@waterfallsim/studio/controls/control-frame'
 
-import { pasteSize } from '../sim/image-size'
-export { pasteSize } from '../sim/image-size'
+import { pasteSize } from '@waterfallsim/studio/scene/image-size'
+export { pasteSize } from '@waterfallsim/studio/scene/image-size'
 
 function pasteSurface(source: HTMLCanvasElement) {
   const { width, height } = pasteSize(source.width, source.height)

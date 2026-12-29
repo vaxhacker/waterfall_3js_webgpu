@@ -1,7 +1,7 @@
-import { createEqualizer } from './equalizer'
-import { masterLimiter } from './limiter'
-import { busGain, type Bus } from './mixer'
-import type { HapticDevice, HapticSettings } from './haptic-mix'
+import { createEqualizer } from '@waterfallsim/sdk/audio/eq/bands'
+import { masterLimiter } from '@waterfallsim/studio/scene/limiter'
+import { busGain, type Bus } from '@waterfallsim/studio/scene/mixer'
+import type { HapticDevice, HapticSettings } from '@waterfallsim/studio/scene/haptic-mix'
 
 type Connect = (tap: AudioNode, fade: AudioNode, gain: number) => void
 export type HapticSources = (sends: ReadonlyMap<Bus, number>, connect: Connect) => void

@@ -1,7 +1,7 @@
 import type { ReactiveController } from 'lit'
-import { BroadcastWatch, type Broadcast } from './broadcast'
-import { emit } from './events'
-import type { SettingsPanel } from './fields'
+import { BroadcastWatch, type Broadcast } from '@waterfallsim/studio/ui/broadcast'
+import { emit } from '@waterfallsim/studio/ui/events'
+import type { SettingsPanel } from '@waterfallsim/studio/ui/fields'
 
 type Destination = 'speakers' | 'stream' | undefined
 

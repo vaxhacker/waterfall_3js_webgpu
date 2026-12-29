@@ -1,6 +1,6 @@
-import { defineDials } from './dials'
-import { isPictureLane, pictureTarget } from './scene-detectors'
-import type { Parameter, Settings } from './settings'
+import { defineDials } from '@waterfallsim/sdk/parameters/dials'
+import { isPictureLane, pictureTarget } from '@waterfallsim/studio/scene/scene-detectors'
+import type { Parameter, Settings } from '@waterfallsim/studio/scene/settings'
 
 const master = (index: number) =>
   [

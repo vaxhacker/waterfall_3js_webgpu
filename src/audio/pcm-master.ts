@@ -1,4 +1,4 @@
-import { peakInterpolator } from './true-peak'
+import { peakInterpolator } from '@waterfallsim/studio/audio/true-peak'
 
 export const pcmCurves = {
   None: 'Round only', TPDF: 'Flat TPDF',

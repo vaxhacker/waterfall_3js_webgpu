@@ -1,7 +1,7 @@
 import { html, nothing } from 'lit'
-import type { RackEffect } from '../sim/effect-chains'
-import type { SweepPattern } from '../sim/sweep'
-import { shipOutline } from './space-display'
+import type { RackEffect } from '@waterfallsim/studio/scene/effect-chains'
+import type { SweepPattern } from '@waterfallsim/studio/scene/sweep'
+import { shipOutline } from '@waterfallsim/studio/ui/space-display'
 
 const drawings = {
   ROT0R: 'M29 13a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM55 13a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM15 17l8-8m18 0 8 8',

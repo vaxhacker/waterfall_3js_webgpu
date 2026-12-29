@@ -1,6 +1,6 @@
-import type { ReelCue, ReelScene } from './reels'
-import { keys } from './scene-sounds'
-import { dissolve, shoot } from './shoot'
+import type { ReelCue, ReelScene } from '@waterfallsim/studio/scene/reels'
+import { keys } from '@waterfallsim/studio/scene/scene-sounds'
+import { dissolve, shoot } from '@waterfallsim/studio/scene/shoot'
 
 // Five dead media, one river. The tempos run 72, 96, 120, 144 and 168, so
 // every ten seconds all five scenes reach a downbeat together. Their roots

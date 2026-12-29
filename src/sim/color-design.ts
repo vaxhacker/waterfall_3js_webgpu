@@ -1,6 +1,6 @@
-import { rotorDials, rotorFields } from './rotor-design'
-import { extendDials } from './dials'
-import { configuredDials } from './configured-dials'
+import { rotorDials, rotorFields } from '@waterfallsim/studio/scene/rotor-design'
+import { extendDials } from '@waterfallsim/sdk/parameters/dials'
+import { configuredDials } from '@waterfallsim/studio/scene/configured-dials'
 import colorDials from './config/inserts/color.json'
 
 const palette = configuredDials(colorDials, [

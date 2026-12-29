@@ -1,4 +1,4 @@
-import { padSource, validSource } from './input-names'
+import { padSource, validSource } from '@waterfallsim/sdk/input'
 
 // Stable IDs only. The editor gets app names from the launcher, and the
 // actual callbacks live on each mounted instance, never in the catalog.

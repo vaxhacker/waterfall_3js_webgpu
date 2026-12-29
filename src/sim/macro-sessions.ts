@@ -1,11 +1,11 @@
-import { once } from './once'
-import { isMacro, macroKeys, type MacroKey } from './macro-dials'
-import { macros } from './macros'
-import { applyPatch } from './recipe'
-import { modulate, retune, type ChainSignal } from './modulation'
-import { preset, presets, type Parameter, type Settings } from './settings'
-import { macroStopPositions, type Held } from './drivers'
-import type { Cue, Tour } from './tours'
+import { once } from '@waterfallsim/studio/scene/once'
+import { isMacro, macroKeys, type MacroKey } from '@waterfallsim/studio/scene/macro-dials'
+import { macros } from '@waterfallsim/studio/scene/macros'
+import { applyPatch } from '@waterfallsim/studio/scene/recipe'
+import { modulate, retune, type ChainSignal } from '@waterfallsim/studio/scene/modulation'
+import { preset, presets, type Parameter, type Settings } from '@waterfallsim/studio/scene/settings'
+import { macroStopPositions, type Held } from '@waterfallsim/studio/scene/drivers'
+import type { Cue, Tour } from '@waterfallsim/studio/scene/tours'
 
 // Each part names two faders in the scene's normal eight-control bank.
 // C carries the opening gesture. D answers it as the picture settles.

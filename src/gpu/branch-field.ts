@@ -1,7 +1,7 @@
-import { reliefMaterial, reliefSetting } from './reliefs'
+import { reliefMaterial, reliefSetting } from '@waterfallsim/studio/graphics/reliefs'
 import { Vector3 } from 'three'
-import { branchLimit, lowBranchLimit, waterAffinity } from '../sim/branches'
-import type { Settings } from '../sim/settings'
+import { branchLimit, lowBranchLimit, waterAffinity } from '@waterfallsim/studio/scene/branches'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 export interface Contact {
   p: Vector3

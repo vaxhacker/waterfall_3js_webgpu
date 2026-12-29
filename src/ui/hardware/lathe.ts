@@ -1,4 +1,4 @@
-import { developed, falling, lamp, reflected, step, type Finish } from './light'
+import { developed, falling, lamp, reflected, step, type Finish } from '@waterfallsim/studio/ui/hardware/light'
 
 /** One ring of a turned part, from the ring inside it to `to`. */
 export interface Ring {

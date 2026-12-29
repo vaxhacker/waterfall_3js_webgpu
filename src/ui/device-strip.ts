@@ -1,9 +1,9 @@
 import { LitElement, html, nothing, type TemplateResult } from 'lit'
-import type { Settings,Parameter } from '../sim/settings'
-import type { Recipes } from './preset-picker'
-import { foundation } from './foundation'
-import { effectPower } from './device-power'
-import './preset-picker'
+import type { Settings,Parameter } from '@waterfallsim/studio/scene/settings'
+import type { Recipes } from '@waterfallsim/studio/ui/preset-picker'
+import { foundation } from '@waterfallsim/studio/ui/foundation'
+import { effectPower } from '@waterfallsim/studio/ui/device-power'
+import '@waterfallsim/studio/ui/preset-picker'
 import styles from './styles/device-strip.css'
 
 /** Power and immediate preset recall apply only to this device.

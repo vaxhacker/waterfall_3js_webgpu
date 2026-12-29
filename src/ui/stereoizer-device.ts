@@ -1,7 +1,7 @@
 import { html } from 'lit'
-import { stereoizer } from '../sim/stereoizer-design'
-import { OutputDevice } from './output-device'
-import './stereo-image-meter'
+import { stereoizer } from '@waterfallsim/studio/scene/stereoizer-design'
+import { OutputDevice } from '@waterfallsim/studio/ui/output-device'
+import '@waterfallsim/studio/ui/stereo-image-meter'
 import styles from './styles/stereoizer-device.css'
 
 export class StereoizerDevice extends OutputDevice {

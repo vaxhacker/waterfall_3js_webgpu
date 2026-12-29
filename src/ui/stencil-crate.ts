@@ -1,7 +1,7 @@
 import { html, LitElement, svg } from 'lit'
-import { markFalls, markLeaf } from './hemp-mark'
-import { sequence } from './growroom-leaf'
-import { signLetters } from './sign-letters'
+import { markFalls, markLeaf } from '@waterfallsim/studio/ui/hemp-mark'
+import { sequence } from '@waterfallsim/studio/ui/growroom-leaf'
+import { signLetters } from '@waterfallsim/studio/ui/sign-letters'
 import styles from './styles/growroom-prop.css'
 
 const rand = sequence(31)

@@ -1,8 +1,8 @@
 import { html, LitElement, nothing } from 'lit'
-import type { MacroLook } from '../sim/macro-look'
-import { isKnob } from './control-face'
-import './tape-label'
-import './panel-surface'
+import type { MacroLook } from '@waterfallsim/studio/scene/macro-look'
+import { isKnob } from '@waterfallsim/studio/ui/control-face'
+import '@waterfallsim/studio/ui/tape-label'
+import '@waterfallsim/studio/ui/panel-surface'
 import styles from './styles/look-sample.css'
 
 /** Whoever holds the names lists them again each time it draws. A moving fader

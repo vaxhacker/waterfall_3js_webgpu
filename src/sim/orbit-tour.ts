@@ -1,5 +1,5 @@
-import { planetariumRecipes as world } from './planetarium'
-import { cascade, dissolve, shoot } from './shoot'
+import { planetariumRecipes as world } from '@waterfallsim/studio/scene/planetarium'
+import { cascade, dissolve, shoot } from '@waterfallsim/studio/scene/shoot'
 
 // The overlooks and rivers are imagined. Each planet starts from the same
 // recipe as its button in Explorer. Angles, color and time are staged.

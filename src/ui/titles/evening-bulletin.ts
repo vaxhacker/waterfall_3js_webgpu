@@ -1,7 +1,7 @@
-import { blend, settle, smooth, step, type Paper } from './brushes'
-import { fitName, safeArea, stand, unitOf, type Box, type Face } from './layout'
-import type { TitleStyle } from './style'
-import { fontOf } from './type'
+import { blend, settle, smooth, step, type Paper } from '@waterfallsim/studio/ui/titles/brushes'
+import { fitName, safeArea, stand, unitOf, type Box, type Face } from '@waterfallsim/studio/ui/titles/layout'
+import type { TitleStyle } from '@waterfallsim/studio/ui/titles/style'
+import { fontOf } from '@waterfallsim/studio/ui/titles/type'
 
 const face: Face = {
   family: `'Franklin Gothic Medium', 'Helvetica Neue', Helvetica, Arial, 'Nimbus Sans', 'Liberation Sans', 'Noto Sans', sans-serif`,

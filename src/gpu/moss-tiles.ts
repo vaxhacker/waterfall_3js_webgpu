@@ -1,5 +1,5 @@
 import tileShader from './moss-tiles.wgsl'
-import { allocateTogether } from './resources'
+import { allocateTogether } from '@waterfallsim/studio/graphics/resources'
 
 /** Layers of the sheet, in the order of moss-tiles.wgsl. */
 export const mossTileCount = 9

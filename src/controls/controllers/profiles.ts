@@ -1,7 +1,7 @@
-import { padSource } from '../input-names'
-import { readRoutes } from '../profiles'
-import { sensePreferences, type SenseOptions } from '../sense-types'
-import type { Routes } from '../bindings'
+import { padSource } from '@waterfallsim/sdk/input/names'
+import { readRoutes } from '@waterfallsim/studio/controls/profiles'
+import { sensePreferences, type SenseOptions } from '@waterfallsim/studio/controls/sense-types'
+import type { Routes } from '@waterfallsim/studio/controls/bindings'
 
 export const ranges = {
   move: [10, 200, 100], look: [10, 200, 100], curve: [40, 250, 100], trigger: [10, 200, 100],

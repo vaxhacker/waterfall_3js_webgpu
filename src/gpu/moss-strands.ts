@@ -1,4 +1,4 @@
-import { MeshSurvey, type Support } from './mesh-survey'
+import { MeshSurvey, type Support } from '@waterfallsim/studio/graphics/mesh-survey'
 import {
   crowdBytes,
   groupSize,
@@ -14,8 +14,8 @@ import {
   strandStarts,
   tallyBytes,
   trianglesPerBatch,
-} from './moss-plan'
-import { ResourceGroup } from './resources'
+} from '@waterfallsim/studio/graphics/moss-plan'
+import { ResourceGroup } from '@waterfallsim/studio/graphics/resources'
 
 interface View {
   items: GPUBuffer

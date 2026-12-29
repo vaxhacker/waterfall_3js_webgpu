@@ -1,4 +1,4 @@
-import { brush } from './brush'
+import { brush } from '@waterfallsim/studio/ui/brush'
 
 /** Capitals 20 high: how far on the next one starts, then the strokes. */
 const letters: Record<string, readonly [step: number, ...strokes: string[]]> = {

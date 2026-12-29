@@ -1,11 +1,11 @@
-import { hardwareChoice } from './hardware'
-import { authoredSettings } from './authored-settings'
-import { logarithmicDial } from './dials'
-import { legacyControlKey } from './legacy-controls'
-import { retiredSetting } from './legacy'
-import { assignable } from './destinations'
-import { readLibrary } from './macro-library'
-import { readMacroLook } from './macro-look'
+import { hardwareChoice } from '@waterfallsim/studio/scene/hardware'
+import { authoredSettings } from '@waterfallsim/studio/scene/authored-settings'
+import { logarithmicDial } from '@waterfallsim/sdk/parameters/dials'
+import { legacyControlKey } from '@waterfallsim/studio/scene/legacy-controls'
+import { retiredSetting } from '@waterfallsim/studio/scene/legacy'
+import { assignable } from '@waterfallsim/studio/scene/destinations'
+import { readLibrary } from '@waterfallsim/studio/scene/macro-library'
+import { readMacroLook } from '@waterfallsim/studio/scene/macro-look'
 import {
   bankMoves,
   isMacro,
@@ -18,10 +18,10 @@ import {
   type MacroKey,
   type MacroTarget,
   type SceneMacro,
-} from './macro-dials'
-import { mixerBuses, mixKey } from './mixer'
-import { macroRecipes } from './macro-recipes'
-import { controls, type Parameter, type Settings } from './settings'
+} from '@waterfallsim/studio/scene/macro-dials'
+import { mixerBuses, mixKey } from '@waterfallsim/studio/scene/mixer'
+import { macroRecipes } from '@waterfallsim/studio/scene/macro-recipes'
+import { controls, type Parameter, type Settings } from '@waterfallsim/studio/scene/settings'
 
 export const maxMacroTargets = 16
 export const macroLabelLimit = 28

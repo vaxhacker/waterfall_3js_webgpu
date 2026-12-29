@@ -1,11 +1,11 @@
-import { appTitles, sortTitles } from '../app-titles'
-import { savedChoices } from '../sim/library-choices'
-import { mostStars } from '../sim/star-ratings'
-import { searchEntry, searchQuery } from '../sim/library-search'
-import { appNotes } from './app-notes'
+import { appTitles, sortTitles } from '@waterfallsim/studio/app/app-titles'
+import { savedChoices } from '@waterfallsim/studio/scene/library-choices'
+import { mostStars } from '@waterfallsim/studio/scene/star-ratings'
+import { searchEntry, searchQuery } from '@waterfallsim/studio/scene/library-search'
+import { appNotes } from '@waterfallsim/studio/ui/app-notes'
 import menu from './config/menu.json'
-import { launcherApps, under } from './apps'
-import { instruments } from './instrument-catalog'
+import { launcherApps, under } from '@waterfallsim/studio/ui/apps'
+import { instruments } from '@waterfallsim/studio/ui/instrument-catalog'
 
 export const appDirectory = {
   ...instruments,

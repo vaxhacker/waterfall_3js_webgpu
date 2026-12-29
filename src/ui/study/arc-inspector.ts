@@ -1,7 +1,7 @@
 import styles from '../styles/arc-inspector.css'
 import { html, LitElement, nothing } from 'lit'
-import { emit } from '../events'
-import { type Guide, measure } from './measure'
+import { emit } from '@waterfallsim/studio/ui/events'
+import { type Guide, measure } from '@waterfallsim/studio/ui/study/measure'
 
 const length = (n: number) => `${(n / 10).toFixed(2)}%`
 

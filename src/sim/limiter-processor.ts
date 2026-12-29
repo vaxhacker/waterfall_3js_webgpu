@@ -1,5 +1,5 @@
-import { createPeakLimiter, limiterAlgorithms, limiterParts, type PeakSettings } from '../audio/peak-limiter'
-import { limiter, limiterFactors, type LimiterDesign } from './limiter-design'
+import { createPeakLimiter, limiterAlgorithms, limiterParts, type PeakSettings } from '@waterfallsim/studio/audio/peak-limiter'
+import { limiter, limiterFactors, type LimiterDesign } from '@waterfallsim/studio/scene/limiter-design'
 
 export type LimiterMeter = ReturnType<typeof createPeakLimiter>['meter']
 

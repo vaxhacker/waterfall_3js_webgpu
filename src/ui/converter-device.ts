@@ -1,12 +1,12 @@
-import { deviceKeys, localPatch, trackName, type TrackId } from '../sim/insert-design'
+import { deviceKeys, localPatch, trackName, type TrackId } from '@waterfallsim/studio/scene/insert-design'
 import { html } from 'lit'
 import {
   converterBanks,
   clocks, converterKeys, converter, converterPresets, quantizers, type ConverterDesign,
-} from '../sim/converter-design'
-import { OutputDevice } from './output-device'
-import './converter-scope'
-import { valveBank, valveModels } from './valve-bank'
+} from '@waterfallsim/studio/scene/converter-design'
+import { OutputDevice } from '@waterfallsim/studio/ui/output-device'
+import '@waterfallsim/studio/ui/converter-scope'
+import { valveBank, valveModels } from '@waterfallsim/studio/ui/valve-bank'
 import chassis from './styles/valve-bank.css'
 import styles from './styles/converter-device.css'
 

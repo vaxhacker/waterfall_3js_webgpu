@@ -1,16 +1,16 @@
-import './file-transfer'
-import './progress'
+import '@waterfallsim/studio/ui/file-transfer'
+import '@waterfallsim/studio/ui/progress'
 import { html, LitElement, nothing, type PropertyValues } from 'lit'
-import { type AnimationOptions, loopRates, loopWidths, maxLoopSeconds, latestLoopStart } from '../sim/animated'
-import { logger } from '../sim/event-log'
-import { MediaFile } from './media-file'
-import { foundation } from './foundation'
+import { type AnimationOptions, loopRates, loopWidths, maxLoopSeconds, latestLoopStart } from '@waterfallsim/studio/scene/animated'
+import { logger } from '@waterfallsim/studio/scene/event-log'
+import { MediaFile } from '@waterfallsim/studio/ui/media-file'
+import { foundation } from '@waterfallsim/studio/ui/foundation'
 import exportStyles from './styles/media-export.css'
-import { animationFromVideo } from './video-frames'
+import { animationFromVideo } from '@waterfallsim/studio/ui/video-frames'
 
 const log = logger('Capture')
 
-export { MediaFile } from './media-file'
+export { MediaFile } from '@waterfallsim/studio/ui/media-file'
 
 type Settings = Omit<AnimationOptions, 'format'>
 const lengths = Array.from({ length: maxLoopSeconds }, (_, i) => i + 1)

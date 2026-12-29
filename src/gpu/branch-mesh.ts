@@ -1,7 +1,7 @@
 import { Vector3 } from 'three'
-import type { BranchSite } from '../sim/branches'
-import type { Colony, Contact, Joint } from './branch-field'
-import { blossom, crown, type VineParts } from './vine-parts'
+import type { BranchSite } from '@waterfallsim/studio/scene/branches'
+import type { Colony, Contact, Joint } from '@waterfallsim/studio/graphics/branch-field'
+import { blossom, crown, type VineParts } from '@waterfallsim/studio/graphics/vine-parts'
 
 const up = new Vector3(0, 1, 0)
 /** Depth in eighths of a joint, the water a fork asks for, the plant, and what kind of piece it is. */

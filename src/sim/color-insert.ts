@@ -1,12 +1,12 @@
-import { rotorFactory, rotorReadings } from './rotor-kernel'
-import { wavefolderSource } from './wavefolder'
-import { flightSource, flightReadings } from './flight-processor'
-import { color, colorFields, colorMix, colorPower, type ColorEffect } from './color-catalog'
-import { colorKernel, type ColorFrame } from './color-kernel'
-import { deviceKeys, type TrackId } from './insert-design'
-import type { InsertFrame } from './insert-path'
-import { beatOf } from './score-beat'
-import { stripProcessor, stripWorklet, volumeStripProcessor } from './strip-worklet'
+import { rotorFactory, rotorReadings } from '@waterfallsim/studio/scene/rotor-kernel'
+import { wavefolderSource } from '@waterfallsim/studio/scene/wavefolder'
+import { flightSource, flightReadings } from '@waterfallsim/studio/scene/flight-processor'
+import { color, colorFields, colorMix, colorPower, type ColorEffect } from '@waterfallsim/studio/scene/color-catalog'
+import { colorKernel, type ColorFrame } from '@waterfallsim/studio/scene/color-kernel'
+import { deviceKeys, type TrackId } from '@waterfallsim/studio/scene/insert-design'
+import type { InsertFrame } from '@waterfallsim/studio/scene/insert-path'
+import { beatOf } from '@waterfallsim/studio/scene/score-beat'
+import { stripProcessor, stripWorklet, volumeStripProcessor } from '@waterfallsim/studio/scene/strip-worklet'
 
 function make(effect: ColorEffect) {
   const processor = 'cascade-strip-' + effect

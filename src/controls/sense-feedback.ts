@@ -1,10 +1,10 @@
-import { applySceneOutput, type FeedbackFrame } from './controllers/scene-output'
-import type { Lab } from '../lab'
-import { fallsHalf, lip, poolFlow } from '../sim/pool-flow'
-import { LIP } from '../sim/nappe'
-import { flash } from '../sim/thermal'
-import type { Settings } from '../sim/settings'
-import type { RGB, SenseInput, SenseOptions, SenseOutput } from './sense-types'
+import { applySceneOutput, type FeedbackFrame } from '@waterfallsim/studio/controls/controllers/scene-output'
+import type { Lab } from '@waterfallsim/studio/runtime'
+import { fallsHalf, lip, poolFlow } from '@waterfallsim/studio/scene/pool-flow'
+import { LIP } from '@waterfallsim/studio/scene/nappe'
+import { flash } from '@waterfallsim/studio/scene/thermal'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import type { RGB, SenseInput, SenseOptions, SenseOutput } from '@waterfallsim/studio/controls/sense-types'
 
 const amber: RGB = [255, 117, 8], green: RGB = [14, 202, 75], red: RGB = [236, 14, 12]
 const neutral: RGB = [36, 107, 145], white: RGB = [240, 242, 255]

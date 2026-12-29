@@ -1,8 +1,8 @@
 import { DataUtils } from 'three'
-import type { CascadeTransit } from '../sim/cascade'
-import { stationWidth } from '../sim/channel'
-import { dyeColor } from '../sim/dye'
-import { dyeTravel } from '../sim/dye-current'
+import type { CascadeTransit } from '@waterfallsim/studio/scene/cascade'
+import { stationWidth } from '@waterfallsim/studio/scene/channel'
+import { dyeColor } from '@waterfallsim/studio/scene/dye'
+import { dyeTravel } from '@waterfallsim/studio/scene/dye-current'
 import {
   dyeContact,
   dyeEddies,
@@ -12,12 +12,12 @@ import {
   dyeGrid,
   dyeGridDepth,
   dyeGridSide,
-} from '../sim/dye-eddies'
-import { dyeLimit, type DyeFlow, type DyePoint, type DyeRow } from '../sim/dye-flow'
-import { LIP } from '../sim/nappe'
-import type { Settings } from '../sim/settings'
+} from '@waterfallsim/studio/scene/dye-eddies'
+import { dyeLimit, type DyeFlow, type DyePoint, type DyeRow } from '@waterfallsim/studio/scene/dye-flow'
+import { LIP } from '@waterfallsim/studio/scene/nappe'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 import strokes from './dye-atlas.wgsl'
-import { ResourceGroup } from './resources'
+import { ResourceGroup } from '@waterfallsim/studio/graphics/resources'
 
 const kernels = new WeakMap<GPUDevice, GPURenderPipeline>()
 const preparing = new WeakMap<GPUDevice, Promise<void>>()

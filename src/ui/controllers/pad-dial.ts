@@ -1,7 +1,7 @@
 import { css, html, LitElement } from 'lit'
-import { RotaryDrag } from '../rotary'
-import { latheKnob } from '../lathe-knob'
-import { emit } from '../events'
+import { RotaryDrag } from '@waterfallsim/studio/ui/rotary'
+import { latheKnob } from '@waterfallsim/studio/ui/lathe-knob'
+import { emit } from '@waterfallsim/studio/ui/events'
 
 const mint = latheKnob()
 const amber = latheKnob({ glow:'#ffae52', lit:'#ffdc7e', scale:'#899399' })

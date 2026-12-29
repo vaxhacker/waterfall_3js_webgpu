@@ -1,13 +1,13 @@
-import { extendDials } from './dials'
-import { machine } from './hardware'
+import { extendDials } from '@waterfallsim/sdk/parameters/dials'
+import { machine } from '@waterfallsim/studio/scene/hardware'
 /**
  * AUDIOWARMER, a warmer for any strip: tape-like compression, saturation and a
  * soft ceiling behind one big drive. Its dials, its starting sounds and the
  * two curves that the sound and the face share. The sound is in audiowarmer-kernel.ts.
  */
-import { configuredDials } from './configured-dials'
+import { configuredDials } from '@waterfallsim/studio/scene/configured-dials'
 import audiowarmerDials from './config/inserts/audiowarmer.json'
-import { warmModels } from './audiowarmer-color'
+import { warmModels } from '@waterfallsim/studio/scene/audiowarmer-color'
 
 export const audiowarmer = extendDials(configuredDials<keyof typeof audiowarmerDials>(audiowarmerDials, [
   'audioWarmDrive', 'audioWarmLow', 'audioWarmHigh', 'audioWarmSpeed', 'audioWarmBands',

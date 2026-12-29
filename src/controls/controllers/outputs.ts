@@ -1,7 +1,7 @@
-import { identify, type Model } from './catalog'
-import type { SenseOutput, SenseOptions } from '../sense-types'
-import type { Tuning } from './profiles'
-import type { FeedbackFrame } from './scene-output'
+import { identify, type Model } from '@waterfallsim/studio/controls/controllers/catalog'
+import type { SenseOutput, SenseOptions } from '@waterfallsim/studio/controls/sense-types'
+import type { Tuning } from '@waterfallsim/studio/controls/controllers/profiles'
+import type { FeedbackFrame } from '@waterfallsim/studio/controls/controllers/scene-output'
 
 interface Motor {
   effects?: readonly string[]

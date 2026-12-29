@@ -1,8 +1,8 @@
 import { html, LitElement, nothing, type PropertyValues } from 'lit'
-import type { Picture } from '../sim/photo-proof'
-import { beginCopy } from './clipboard'
-import { foundation } from './foundation'
-import type { MediaFile } from './media-file'
+import type { Picture } from '@waterfallsim/studio/scene/photo-proof'
+import { beginCopy } from '@waterfallsim/studio/ui/clipboard'
+import { foundation } from '@waterfallsim/studio/ui/foundation'
+import type { MediaFile } from '@waterfallsim/studio/ui/media-file'
 import actions from './styles/file-transfer.css'
 
 const mime = (media: MediaFile) => media.file.type.split(';')[0]!

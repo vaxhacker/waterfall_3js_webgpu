@@ -1,7 +1,7 @@
-import type { BoulderShape } from '../sim/boulder-shapes'
-import type { Boulder, RockMaterial } from '../sim/placed-rocks'
-import type { Pose } from './boulder-painter'
-import { clamp } from './boulder-view'
+import type { BoulderShape } from '@waterfallsim/studio/scene/boulder-shapes'
+import type { Boulder, RockMaterial } from '@waterfallsim/studio/scene/placed-rocks'
+import type { Pose } from '@waterfallsim/studio/ui/boulder-painter'
+import { clamp } from '@waterfallsim/studio/ui/boulder-view'
 
 type Vec3 = [number, number, number]
 /** What the bench needs to know of a boulder on its way. */

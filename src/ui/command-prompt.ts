@@ -1,8 +1,8 @@
-import { focusedKey } from '../controls/focused-key'
+import { focusedKey } from '@waterfallsim/sdk/input/focus'
 import { html, LitElement, nothing } from 'lit'
-import { nothingNext, type Completion } from './completion'
-import { emit } from './events'
-import './match-list'
+import { nothingNext, type Completion } from '@waterfallsim/studio/ui/completion'
+import { emit } from '@waterfallsim/studio/ui/events'
+import '@waterfallsim/studio/ui/match-list'
 import styles from './styles/command-prompt.css'
 
 /** The matches that are open: the line they were found in, and the one that

@@ -1,6 +1,6 @@
 import { html, LitElement } from 'lit'
-import type { StripReading } from '../sim/strip-worklet'
-import { peakDb, VisibleMeter } from './visible-meter'
+import type { StripReading } from '@waterfallsim/studio/scene/strip-worklet'
+import { peakDb, VisibleMeter } from '@waterfallsim/studio/ui/visible-meter'
 import style from './styles/studio-meter.css'
 
 /** A passive tap on the existing processor. Neither a silent rack preview

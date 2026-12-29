@@ -1,9 +1,9 @@
-import { grainKeys } from '../sim/grain-studies'
-import { metalDials } from '../sim/metal-design'
-import { spirit } from '../sim/spirit-design'
-import { defineApp } from './app-definition'
-import { beatDevilApp } from './beat-devil-app'
-import { puremoodsApp } from './puremoods-app'
+import { grainKeys } from '@waterfallsim/studio/scene/grain-studies'
+import { metalDials } from '@waterfallsim/studio/scene/metal-design'
+import { spirit } from '@waterfallsim/studio/scene/spirit-design'
+import { defineApp } from '@waterfallsim/studio/ui/app-definition'
+import { beatDevilApp } from '@waterfallsim/studio/ui/beat-devil-app'
+import { puremoodsApp } from '@waterfallsim/studio/ui/puremoods-app'
 
 export const soundApps = [
   defineApp({

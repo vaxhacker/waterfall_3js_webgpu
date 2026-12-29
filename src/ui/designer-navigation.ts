@@ -1,4 +1,4 @@
-import { home, orbit, zoomAt, type Camera, type Pixel } from './designer-view'
+import { home, orbit, zoomAt, type Camera, type Pixel } from '@waterfallsim/studio/ui/designer-view'
 
 type Contact = Pixel & { mode: 'orbit' | 'pan' | 'probe' | 'pending'; start: number }
 

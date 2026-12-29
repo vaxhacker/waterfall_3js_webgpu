@@ -1,6 +1,6 @@
-import { flyby, habitat } from './scene-sounds'
-import { audioPresets } from './audio-design'
-import type { Settings } from './settings'
+import { flyby, habitat } from '@waterfallsim/studio/scene/scene-sounds'
+import { audioPresets } from '@waterfallsim/studio/scene/audio-design'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 type Place = {
   name: string

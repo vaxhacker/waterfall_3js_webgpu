@@ -1,5 +1,5 @@
-import { InsertPad } from './insert-pad'
-import { clamp } from './motion-pad'
+import { InsertPad } from '@waterfallsim/studio/ui/insert-pad'
+import { clamp } from '@waterfallsim/studio/ui/motion-pad'
 
 const edge = (fraction: number) => Math.round(100 * 160 ** clamp(fraction, 0, 1))
 

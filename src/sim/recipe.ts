@@ -1,12 +1,12 @@
-import type { Held } from './drivers'
-import { audioDefaults } from './audio-design'
-import { groupEdits } from './tape-groups'
-import { isInsert } from './insert-design'
-import { isMacro } from './macro-dials'
-import { editOctopus } from './octopus'
-import { editMasters } from './macros'
-import { copyValues, draftFrame } from './frames'
-import { controls, defaults, palette, withLiquid, type Settings, type Parameter } from './settings'
+import type { Held } from '@waterfallsim/studio/scene/drivers'
+import { audioDefaults } from '@waterfallsim/studio/scene/audio-design'
+import { groupEdits } from '@waterfallsim/studio/scene/tape-groups'
+import { isInsert } from '@waterfallsim/studio/scene/insert-design'
+import { isMacro } from '@waterfallsim/studio/scene/macro-dials'
+import { editOctopus } from '@waterfallsim/studio/scene/octopus'
+import { editMasters } from '@waterfallsim/studio/scene/macros'
+import { copyValues, draftFrame } from '@waterfallsim/studio/scene/frames'
+import { controls, defaults, palette, withLiquid, type Settings, type Parameter } from '@waterfallsim/studio/scene/settings'
 
 /** A paused shot can keep its pixels during a strip or instrument edit.
  * With a route present a drum or grain pattern could be driving the image.

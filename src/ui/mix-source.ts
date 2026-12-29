@@ -1,7 +1,7 @@
 import { LitElement, html, nothing } from 'lit'
-import type { MixSource } from '../sim/signal-mix'
-import { numberField } from './number-field'
-import './signal-scope'
+import type { MixSource } from '@waterfallsim/studio/scene/signal-mix'
+import { numberField } from '@waterfallsim/studio/ui/number-field'
+import '@waterfallsim/studio/ui/signal-scope'
 import shared from './styles/signal-controls.css'
 import styles from './styles/mix-source.css'
 

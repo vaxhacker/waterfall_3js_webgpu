@@ -1,6 +1,6 @@
-import { chordStep, writtenRoot } from './mood-design'
-import { dronePitch, tongueAttack, tongueBand, tongueBoost } from './didgeridoo-design'
-import type { VoiceBuilder } from './voice'
+import { chordStep, writtenRoot } from '@waterfallsim/studio/scene/mood-design'
+import { dronePitch, tongueAttack, tongueBand, tongueBoost } from '@waterfallsim/studio/scene/didgeridoo-design'
+import type { VoiceBuilder } from '@waterfallsim/studio/scene/voice'
 
 /** Partial coefficients of a lip jet with a rounded opening and faster
  * closure. Differentiate for radiation at low frequencies, taper the high

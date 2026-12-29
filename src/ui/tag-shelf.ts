@@ -1,9 +1,9 @@
 import { html, LitElement, nothing } from 'lit'
-import { emit } from './events'
-import { keyStyles } from './control-styles'
-import type { TagCount } from './tag-manager'
-import './tag-filters'
-import './tag-manager'
+import { emit } from '@waterfallsim/studio/ui/events'
+import { keyStyles } from '@waterfallsim/studio/ui/control-styles'
+import type { TagCount } from '@waterfallsim/studio/ui/tag-manager'
+import '@waterfallsim/studio/ui/tag-filters'
+import '@waterfallsim/studio/ui/tag-manager'
 import styles from './styles/tag-shelf.css'
 
 /** People's own tags as a filter, with a way to rename or delete them. The

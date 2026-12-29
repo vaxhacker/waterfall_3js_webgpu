@@ -1,6 +1,6 @@
-import { poolAxis } from '../sim/resort'
-import type { Settings } from '../sim/settings'
-import { bankScale, type Footprint } from './bank-space'
+import { poolAxis } from '@waterfallsim/studio/scene/resort'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { bankScale, type Footprint } from '@waterfallsim/studio/graphics/bank-space'
 
 // Both the masonry and the ground use these dimensions in world metres.
 export const colonnade = { centerX: -0.68, spacing: 3.84, front: 5.2, bayDepth: 2.3, half: 1.025 }

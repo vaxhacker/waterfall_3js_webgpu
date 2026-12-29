@@ -1,4 +1,4 @@
-import type { Channel } from './setting-options'
+import type { Channel } from '@waterfallsim/studio/scene/setting-options'
 
 // Address the generators by phase, including negative phases in the scope.
 // Drawing a preview, visiting a scene or seeking never consumes random draws.

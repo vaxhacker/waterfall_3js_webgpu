@@ -1,11 +1,11 @@
-import { observeSize } from './observe-size'
+import { observeSize } from '@waterfallsim/studio/ui/observe-size'
 import { html, LitElement, nothing, svg, type PropertyDeclarations, type PropertyValues } from 'lit'
-import type { EditHistory } from '../sim/edit-history'
-import { emit } from './events'
-import { foundation } from './foundation'
-import { clockTime, sceneName, stepWords } from './step-words'
+import type { EditHistory } from '@waterfallsim/studio/scene/edit-history'
+import { emit } from '@waterfallsim/studio/ui/events'
+import { foundation } from '@waterfallsim/studio/ui/foundation'
+import { clockTime, sceneName, stepWords } from '@waterfallsim/studio/ui/step-words'
 import styles from './styles/step-timeline.css'
-import { timeline, type Timeline, type TimelineDot } from './timeline-layout'
+import { timeline, type Timeline, type TimelineDot } from '@waterfallsim/studio/ui/timeline-layout'
 
 const top = 9
 /** Lanes move closer together as versions are added, down to a size that can

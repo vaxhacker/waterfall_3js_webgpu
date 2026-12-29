@@ -1,6 +1,6 @@
-import { controls, type Settings } from '../sim/settings'
-import { opticKeys, spreadAt, type GlassPlan, type Optic } from './moon-optics'
-import type { MoonbeamKey } from '../sim/moonlight'
+import { controls, type Settings } from '@waterfallsim/studio/scene/settings'
+import { opticKeys, spreadAt, type GlassPlan, type Optic } from '@waterfallsim/studio/ui/moon-optics'
+import type { MoonbeamKey } from '@waterfallsim/studio/scene/moonlight'
 
 export type Spot = readonly [x: number, y: number]
 export const amberInk = '#ffbd76', paleInk = '#e6f0f8'

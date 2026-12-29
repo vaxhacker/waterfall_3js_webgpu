@@ -1,7 +1,7 @@
-import type { PatternShifts } from '../../sim/pace-clocks'
-import type { Settings } from '../../sim/settings'
-import { fireChroma } from '../../sim/fire'
-import type { Figure } from '../live-plot'
+import type { PatternShifts } from '@waterfallsim/studio/scene/pace-clocks'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { fireChroma } from '@waterfallsim/studio/scene/fire'
+import type { Figure } from '@waterfallsim/studio/ui/live-plot'
 
 /** Everything a live figure may read. */
 export interface MathFrame {

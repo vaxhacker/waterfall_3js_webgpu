@@ -1,14 +1,14 @@
-import { limiterReadings } from '../audio/peak-limiter'
-import { audioModule, sceneFailure } from './audio-module'
-import { limiter, type LimiterDesign } from './limiter-design'
-import { limiterAhead, limiterKeys, limiterName, limiterSource, type LimiterMeter } from './limiter-processor'
+import { limiterReadings } from '@waterfallsim/studio/audio/peak-limiter'
+import { audioModule, sceneFailure } from '@waterfallsim/sdk/audio/module'
+import { limiter, type LimiterDesign } from '@waterfallsim/studio/scene/limiter-design'
+import { limiterAhead, limiterKeys, limiterName, limiterSource, type LimiterMeter } from '@waterfallsim/studio/scene/limiter-processor'
 
 type Reading = LimiterMeter & { state: 'loading' | 'active' | 'unavailable' }
 
 const install = audioModule(limiterSource)
 
-import { outputGuardCurve } from '../audio/output-guard'
-export { guardKnee, outputGuardCurve } from '../audio/output-guard'
+import { outputGuardCurve } from '@waterfallsim/studio/audio/output-guard'
+export { guardKnee, outputGuardCurve } from '@waterfallsim/studio/audio/output-guard'
 
 export function createOutputGuard(ctx: BaseAudioContext) {
   const guard = ctx.createWaveShaper()

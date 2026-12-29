@@ -1,11 +1,11 @@
 import { html, LitElement, nothing } from 'lit'
-import type { RackEffect } from '../sim/effect-chains'
-import { spaceLabels } from '../sim/space-design'
-import { colorLabels } from '../sim/color-design'
-import type { AppPreviewRenderer } from './app-preview'
-import { emit } from './events'
-import './face-picker'
-import { optionDiagram } from './option-diagram'
+import type { RackEffect } from '@waterfallsim/studio/scene/effect-chains'
+import { spaceLabels } from '@waterfallsim/studio/scene/space-design'
+import { colorLabels } from '@waterfallsim/studio/scene/color-design'
+import type { AppPreviewRenderer } from '@waterfallsim/studio/ui/app-preview'
+import { emit } from '@waterfallsim/studio/ui/events'
+import '@waterfallsim/studio/ui/face-picker'
+import { optionDiagram } from '@waterfallsim/studio/ui/option-diagram'
 import styles from './styles/rack-add.css'
 
 export const effectNames: Record<RackEffect, string> = {

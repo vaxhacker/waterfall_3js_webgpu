@@ -1,8 +1,8 @@
 import { html, LitElement, nothing, svg } from 'lit'
 import { guard } from 'lit/directives/guard.js'
-import { glueVoice, glueVoices } from '../sim/glue-models'
-import { foundation } from './foundation'
-import { harmonicFloor, probeBank, probeViews, type Probe, type ProbeDials, type ProbeView } from './glue-probes'
+import { glueVoice, glueVoices } from '@waterfallsim/studio/scene/glue-models'
+import { foundation } from '@waterfallsim/studio/ui/foundation'
+import { harmonicFloor, probeBank, probeViews, type Probe, type ProbeDials, type ProbeView } from '@waterfallsim/studio/ui/glue-probes'
 import styles from './styles/glue-bench.css'
 
 const ticks = [0, 1, 2, 3, 4]

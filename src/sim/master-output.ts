@@ -1,5 +1,5 @@
-import { limiter } from './limiter-design'
-import { stereoizer } from './stereoizer-design'
+import { limiter } from '@waterfallsim/studio/scene/limiter-design'
+import { stereoizer } from '@waterfallsim/studio/scene/stereoizer-design'
 
 // These devices follow the movable inserts. Each has one editor, one tap
 // and one set of controls shared by both decks. This is signal order.

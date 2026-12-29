@@ -1,5 +1,5 @@
-import { debrisSettings } from '../sim/debris-design'
-import { defineApp } from './app-definition'
+import { debrisSettings } from '@waterfallsim/studio/scene/debris-design'
+import { defineApp } from '@waterfallsim/studio/ui/app-definition'
 
 export const debrisApp = defineApp({
   id: 'debris',

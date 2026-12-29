@@ -1,8 +1,8 @@
-import { ControllerAudio } from '../dualsense-haptics'
-import { PadOutput, mixFeedback } from './outputs'
-import type { SenseOptions } from '../sense-types'
-import type { FeedbackFrame } from './scene-output'
-import type { PadBook } from './profiles'
+import { ControllerAudio } from '@waterfallsim/studio/controls/dualsense-haptics'
+import { PadOutput, mixFeedback } from '@waterfallsim/studio/controls/controllers/outputs'
+import type { SenseOptions } from '@waterfallsim/studio/controls/sense-types'
+import type { FeedbackFrame } from '@waterfallsim/studio/controls/controllers/scene-output'
+import type { PadBook } from '@waterfallsim/studio/controls/controllers/profiles'
 
 /** Connection lifetime is separate from the input router. Clearing a chord
  * on focus change must not forget which controllers are physically present. */

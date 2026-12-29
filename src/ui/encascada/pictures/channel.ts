@@ -1,9 +1,9 @@
-import { brinkDepth, brinkSpeed, cubeEdge, discharge } from '../../../encyclopedia/models/channel'
-import { smoothLine } from '../../reference/arrow'
-import { bevel, fade, shadow, shape, texture, type Ink, type Point } from '../../reference/brush'
-import { rock } from '../rocks'
-import { curtainSheet, mist, stream } from '../water'
-import { wood } from './retreat'
+import { brinkDepth, brinkSpeed, cubeEdge, discharge } from '@waterfallsim/studio/encyclopedia/models/channel'
+import { smoothLine } from '@waterfallsim/studio/ui/reference/arrow'
+import { bevel, fade, shadow, shape, texture, type Ink, type Point } from '@waterfallsim/studio/ui/reference/brush'
+import { rock } from '@waterfallsim/studio/ui/encascada/rocks'
+import { curtainSheet, mist, stream } from '@waterfallsim/studio/ui/encascada/water'
+import { wood } from '@waterfallsim/studio/ui/encascada/pictures/retreat'
 
 export const size = { width: 680, height: 400, margin: 34 } as const
 export interface ChannelView {

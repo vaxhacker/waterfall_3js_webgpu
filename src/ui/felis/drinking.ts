@@ -1,9 +1,9 @@
-import { blinkAt, point, shift, between } from '../../sim/felis/pose'
-import { drinkPose, type Drinking } from '../../sim/felis/drink'
-import { coats, tint } from '../../sim/felis/coat'
-import { Plate } from './plate'
-import { Skin, type Ring, type Study } from './skin'
-import { drawCat, home } from './specimen'
+import { blinkAt, point, shift, between } from '@waterfallsim/studio/scene/felis/pose'
+import { drinkPose, type Drinking } from '@waterfallsim/studio/scene/felis/drink'
+import { coats, tint } from '@waterfallsim/studio/scene/felis/coat'
+import { Plate } from '@waterfallsim/studio/ui/felis/plate'
+import { Skin, type Ring, type Study } from '@waterfallsim/studio/ui/felis/skin'
+import { drawCat, home } from '@waterfallsim/studio/ui/felis/specimen'
 
 // The tongue joins the face in world coordinates, sharing the depth
 // buffer with the jaw and whiskers. The curled end grazes the surface.

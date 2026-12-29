@@ -1,7 +1,7 @@
 import { html, LitElement } from 'lit'
-import { emit } from './events'
-import { keyStyles } from './control-styles'
-import { icon } from './icons'
+import { emit } from '@waterfallsim/studio/ui/events'
+import { keyStyles } from '@waterfallsim/studio/ui/control-styles'
+import { icon } from '@waterfallsim/studio/ui/icons'
 import group from './styles/choice-group.css'
 import styles from './styles/view-switch.css'
 

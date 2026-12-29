@@ -1,10 +1,10 @@
-import { bubbleNumbers } from '../../sim/thermal'
-import { jetSection, slopeSpeed } from '../../sim/nappe'
-import { slides } from '../../sim/rock-slide'
-import { crestSpeed, swellField, swellLength, swellRates, swellSum, swellTerms } from '../../sim/math-figures'
-import { riverVelocity } from '../../sim/environment'
-import { plotInk, type PlotPen, type Point } from '../plot-pen'
-import { show, steps, type MathFigure, type MathFrame } from './frame'
+import { bubbleNumbers } from '@waterfallsim/studio/scene/thermal'
+import { jetSection, slopeSpeed } from '@waterfallsim/studio/scene/nappe'
+import { slides } from '@waterfallsim/studio/scene/rock-slide'
+import { crestSpeed, swellField, swellLength, swellRates, swellSum, swellTerms } from '@waterfallsim/studio/scene/math-figures'
+import { riverVelocity } from '@waterfallsim/studio/scene/environment'
+import { plotInk, type PlotPen, type Point } from '@waterfallsim/studio/ui/plot-pen'
+import { show, steps, type MathFigure, type MathFrame } from '@waterfallsim/studio/ui/math-figures/frame'
 
 const names = ['Main', 'Cross', 'Harmonic', 'Fine'] as const
 const cm = (metres: number) => show(metres * 100, 1, 'cm')

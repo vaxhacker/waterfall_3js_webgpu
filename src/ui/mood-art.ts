@@ -1,4 +1,4 @@
-import { appTitles } from '../app-titles'
+import { appTitles } from '@waterfallsim/studio/app/app-titles'
 import { svg } from 'lit'
 
 // Original sleeve and disc. The artwork is static, the existing dial turns it.

@@ -1,5 +1,5 @@
-import type { halfBand } from './half-band'
-import type { towSplits, UndertowFrame, TowBand } from './undertow-design'
+import type { halfBand } from '@waterfallsim/studio/scene/half-band'
+import type { towSplits, UndertowFrame, TowBand } from '@waterfallsim/studio/scene/undertow-design'
 
 // Serialized into the worklet. Subtract the response at rest so bias cannot
 // turn silence into a constant output, even on a quantized curve.

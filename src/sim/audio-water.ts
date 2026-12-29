@@ -1,11 +1,11 @@
-import { waterTone } from './water-response'
-import type { AudioDesign } from './audio-design'
-import type { audioNodes } from './audio-nodes'
-import { busAudible } from './mixer'
-import { sceneSensors } from './scene-detectors'
-import type { EdgeReader } from './scene-sensors'
-import type { Settings } from './settings'
-import type { SoundScene } from './soundscape'
+import { waterTone } from '@waterfallsim/studio/scene/water-response'
+import type { AudioDesign } from '@waterfallsim/studio/scene/audio-design'
+import type { audioNodes } from '@waterfallsim/sdk/audio/nodes'
+import { busAudible } from '@waterfallsim/studio/scene/mixer'
+import { sceneSensors } from '@waterfallsim/studio/scene/scene-detectors'
+import type { EdgeReader } from '@waterfallsim/studio/scene/scene-sensors'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import type { SoundScene } from '@waterfallsim/studio/scene/soundscape'
 
 // The random bubble scheduler looks ahead. A contact needs an attack now,
 // even if the next bubble is already booked well beyond the splash.

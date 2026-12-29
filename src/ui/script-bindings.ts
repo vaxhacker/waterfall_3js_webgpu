@@ -1,13 +1,13 @@
-import { appTitles } from '../app-titles'
-import { previewBinding } from '../controls/binding-preview'
-import { isCommand, slider } from '../controls/bindings'
-import { sourceLabel } from '../controls/input-names'
-import { batchLimit, editProfile, integer, sourceId, type BindingState, type BindingView, type Profile } from '../controls/profiles'
-import { Fields, type Value } from '../sim/waterfall-script'
-import type { Settings } from '../sim/settings'
-import { bindingInputs, bindingTargets, outputName } from './binding-catalog'
-import type { Line } from './script-shown'
-import type { Candidate } from './completion'
+import { appTitles } from '@waterfallsim/studio/app/app-titles'
+import { previewBinding } from '@waterfallsim/studio/controls/binding-preview'
+import { isCommand, slider } from '@waterfallsim/studio/controls/bindings'
+import { sourceLabel } from '@waterfallsim/sdk/input/names'
+import { batchLimit, editProfile, integer, sourceId, type BindingState, type BindingView, type Profile } from '@waterfallsim/studio/controls/profiles'
+import { Fields, type Value } from '@waterfallsim/studio/scene/waterfall-script'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { bindingInputs, bindingTargets, outputName } from '@waterfallsim/studio/ui/binding-catalog'
+import type { Line } from '@waterfallsim/studio/ui/script-shown'
+import type { Candidate } from '@waterfallsim/studio/ui/completion'
 
 export const bindingCommands = [
   ['bindings', 'bindings("pad:b11")', 'List one input or omit it for all assignments. Each row gives source, target, percent, shape, attack ms, release ms and mode.'],

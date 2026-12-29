@@ -1,8 +1,8 @@
 import {
   advance, orbitAt, orreryAt, orreryDefaults, separation, wrapDegrees, type Axis, type Orrery,
-} from './orrery'
-import { controls, type Parameter, type Settings } from './settings'
-import { skyAt } from './sky-state'
+} from '@waterfallsim/studio/scene/orrery'
+import { controls, type Parameter, type Settings } from '@waterfallsim/studio/scene/settings'
+import { skyAt } from '@waterfallsim/studio/scene/sky-state'
 
 const rad = Math.PI / 180
 const clamp = (x: number, limit: number) => Math.min(limit, Math.max(-limit, x))

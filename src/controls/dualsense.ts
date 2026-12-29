@@ -1,8 +1,8 @@
-import { senseFilters as filters } from './controllers/catalog'
-import { crc32 } from '../crc32'
-import { SenseReader } from './dualsense-input'
-import { ControllerAudio } from './dualsense-haptics'
-import type { SenseOutput } from './sense-types'
+import { senseFilters as filters } from '@waterfallsim/studio/controls/controllers/catalog'
+import { crc32 } from '@waterfallsim/studio/app/crc32'
+import { SenseReader } from '@waterfallsim/studio/controls/dualsense-input'
+import { ControllerAudio } from '@waterfallsim/studio/controls/dualsense-haptics'
+import type { SenseOutput } from '@waterfallsim/studio/controls/sense-types'
 
 // Buttons and sticks still use the Gamepad API. Only the extended reports
 // require a second, explicitly granted WebHID connection.

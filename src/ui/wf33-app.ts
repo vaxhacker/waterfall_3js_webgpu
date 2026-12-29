@@ -1,6 +1,6 @@
 /** WF-33 in the Apps menu. Its window is in wf33-studio.ts. */
-import { wf33 } from '../sim/wf33-design'
-import { defineApp } from './app-definition'
+import { wf33 } from '@waterfallsim/studio/scene/wf33-design'
+import { defineApp } from '@waterfallsim/studio/ui/app-definition'
 
 export const wf33App = defineApp({
   id: 'wf33',

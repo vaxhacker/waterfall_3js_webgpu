@@ -1,6 +1,6 @@
 import phrases from '../sim/scripture-phrases.json'
-import { scriptureCuts } from '../sim/scripture-design'
-import { letters, scriptureLine } from '../sim/scripture-words'
+import { scriptureCuts } from '@waterfallsim/studio/scene/scripture-design'
+import { letters, scriptureLine } from '@waterfallsim/studio/scene/scripture-words'
 
 export const columns = 31
 export const rows = 9

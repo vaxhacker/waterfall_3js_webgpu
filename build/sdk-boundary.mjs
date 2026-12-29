@@ -1,0 +1,74 @@
+import { dirname, relative } from 'node:path/posix'
+
+const prefix = '@waterfallsim/sdk/'
+const sdk = (...ids) => ids.map(id => prefix + id)
+
+// One source per public entry. A package build must leave sibling imports
+// public so importing a part and its parent never creates two instances.
+const entries = {
+  'audio/module': ['src/sim/audio-module.ts'],
+  'audio/eq/mastering-path': ['src/sim/mastering-path.ts', ...sdk('audio/mastering'), ...sdk('audio/mastering-worklet'), ...sdk('audio/module')],
+  'audio/mastering-worklet': ['src/audio/mastering-worklet.ts'],
+  'audio/mastering': ['src/audio/mastering.ts', ...sdk('audio/fourier')],
+  'audio/stereo-stats': ['src/audio/stereo-stats.ts'],
+  'audio/spectrum': ['src/audio/spectrum.ts', ...sdk('audio/decibels'), ...sdk('audio/fourier')],
+  'audio/fourier': ['src/audio/fourier.ts'],
+  'audio/envelope': ['src/audio/envelope.ts'],
+  'audio/decibels': ['src/audio/decibels.ts'],
+  dom: ['src/ui/required-element.ts'],
+  parameters: ['packages/sdk/parameters.ts', ...sdk('parameters/dials')],
+  'parameters/dials': ['src/sim/dials.ts'],
+  history: ['packages/sdk/history.ts', ...sdk('history/tree')],
+  'history/tree': ['src/sim/history-tree.ts'],
+  input: ['packages/sdk/input.ts', ...sdk('input/names', 'input/gamepads', 'input/focus')],
+  'input/names': ['src/controls/input-names.ts'],
+  'input/gamepads': ['src/controls/gamepads.ts', ...sdk('input/names')],
+  'input/focus': ['src/controls/focused-key.ts'],
+  controls: ['packages/sdk/controls.ts', ...sdk('controls/range', 'controls/select', 'controls/toggle', 'controls/duration')],
+  'controls/range': ['src/ui/range-field.ts', 'lit'],
+  'controls/select': ['src/ui/select-field.ts', 'lit'],
+  'controls/toggle': ['src/ui/toggle-button.ts', 'lit'],
+  'controls/duration': ['src/ui/duration-input.ts', 'lit'],
+  'audio/nodes': ['src/sim/audio-nodes.ts', ...sdk('audio/decibels'), ...sdk('audio/envelope'), ...sdk('audio/spectrum'), ...sdk('audio/stereo-stats')],
+  'audio/eq': ['packages/sdk/audio/eq.ts', ...sdk('audio/eq/bands', 'audio/eq/plot')],
+  'audio/eq/bands': ['src/sim/equalizer.ts', ...sdk('audio/decibels'), ...sdk('audio/eq/graph'), ...sdk('audio/eq/presets'), ...sdk('audio/mastering')],
+  'audio/eq/graph': ['src/sim/eq-graph.ts', ...sdk('audio/eq/bands'), ...sdk('audio/eq/mastering-path'), ...sdk('audio/mastering'), ...sdk('audio/nodes')],
+  'audio/eq/presets': ['src/sim/eq-presets.ts', ...sdk('audio/eq/bands')],
+  'audio/eq/plot': ['src/sim/eq-plot.ts'],
+}
+
+const owners = new Map(Object.entries(entries).map(([id, [file]]) => [file, prefix + id]))
+export function coreOwner(file) {
+  return owners.get(file)
+}
+
+export function coreSource(entry) {
+  if (!Object.hasOwn(entries, entry)) throw Error('Unknown SDK entry ' + entry)
+  return entries[entry][0]
+}
+
+export function coreAllows(owner, id) {
+  const [, ...dependencies] = entries[owner.slice(prefix.length)]
+  return dependencies.includes(id)
+}
+
+// Inspect the inputs before tree shaking, including code contributing zero bytes.
+export function checkEntry(entry, { inputs, outputs }) {
+  const root = coreSource(entry)
+  const bundle = Object.keys(outputs).find(name => outputs[name].entryPoint === root)
+  if (!inputs[root] || !bundle) throw Error(`Missing SDK entry ${root}`)
+  const external = new Set()
+  const lazy = []
+  for (const { path: to, kind, external: peer } of inputs[root].imports) {
+    if (!peer || !coreAllows(prefix + entry, to)) throw Error(`SDK ${entry} forbids ${kind} from ${root} to ${to}`)
+    external.add(to)
+    if (kind === 'dynamic-import') lazy.push({ from: root, to })
+  }
+  for (const file of Object.keys(inputs)) if (file !== root) throw Error(`SDK ${entry} forbids input ${file}`)
+
+  const assets = Object.fromEntries(Object.keys(outputs).sort().map(name =>
+    [relative(dirname(bundle), name), outputs[name].bytes],
+  ))
+  return { source: root, external: [...external].sort(), lazy, assets,
+    bytes: Object.values(assets).reduce((sum, size) => sum + size, 0) }
+}

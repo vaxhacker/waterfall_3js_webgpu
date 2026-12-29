@@ -1,10 +1,10 @@
-import { chordOf, chordPitch, type Mood, moodOf, writtenRoot } from './mood-design'
-import { noteOutputs, playableAt } from './note-output'
-import type { AudioDesign } from './audio-design'
-import type { audioNodes } from './audio-nodes'
-import type { InsertState } from './insert-design'
-import type { SlideWorld } from './rock-slide'
-import type { Settings } from './settings'
+import { chordOf, chordPitch, type Mood, moodOf, writtenRoot } from '@waterfallsim/studio/scene/mood-design'
+import { noteOutputs, playableAt } from '@waterfallsim/studio/scene/note-output'
+import type { AudioDesign } from '@waterfallsim/studio/scene/audio-design'
+import type { audioNodes } from '@waterfallsim/sdk/audio/nodes'
+import type { InsertState } from '@waterfallsim/studio/scene/insert-design'
+import type { SlideWorld } from '@waterfallsim/studio/scene/rock-slide'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 export type SoundScene = AudioDesign & Partial<InsertState> &
   Partial<Pick<Settings, 'birds' | 'spacing' | 'flight' | 'flockWidth' | 'macawSize'

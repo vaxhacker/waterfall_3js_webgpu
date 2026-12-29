@@ -1,12 +1,12 @@
-import { effectOrder } from '../sim/effect-chains'
-import { channelIds, deviceKeys, trackName } from '../sim/insert-design'
-import { isMacro, macroKeys } from '../sim/macro-dials'
-import { macros } from '../sim/macros'
-import { detectorValue } from '../sim/route-value'
-import { depthFor, detectorLanes, firstSceneLane, scoreSource, sensorLabel } from '../sim/scene-signals'
-import { controls, type ChainLane, type Parameter, type RouteRange, type Settings } from '../sim/settings'
-import type { Request } from '../sim/input-source'
-import { sliderLabel } from './catalog'
+import { effectOrder } from '@waterfallsim/studio/scene/effect-chains'
+import { channelIds, deviceKeys, trackName } from '@waterfallsim/studio/scene/insert-design'
+import { isMacro, macroKeys } from '@waterfallsim/studio/scene/macro-dials'
+import { macros } from '@waterfallsim/studio/scene/macros'
+import { detectorValue } from '@waterfallsim/studio/scene/route-value'
+import { depthFor, detectorLanes, firstSceneLane, scoreSource, sensorLabel } from '@waterfallsim/studio/scene/scene-signals'
+import { controls, type ChainLane, type Parameter, type RouteRange, type Settings } from '@waterfallsim/studio/scene/settings'
+import type { Request } from '@waterfallsim/studio/scene/input-source'
+import { sliderLabel } from '@waterfallsim/studio/ui/catalog'
 
 // Slot zero follows the whole connected source, never the sum of the
 // scene sensors. Give it the same name in the picker, matrix and socket.

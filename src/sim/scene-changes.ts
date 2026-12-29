@@ -1,10 +1,10 @@
-import { sameBoards, sameVintageFX } from './vintage-effects'
-import { legacyControlKey } from './legacy-controls'
-import { macros } from './macros'
-import type { MacroTarget } from './macro-dials'
-import { applyPatch, type EditableKey } from './recipe'
-import { linkMoves } from './river-link'
-import { defaults, type Settings } from './settings'
+import { sameBoards, sameVintageFX } from '@waterfallsim/studio/scene/vintage-effects'
+import { legacyControlKey } from '@waterfallsim/studio/scene/legacy-controls'
+import { macros } from '@waterfallsim/studio/scene/macros'
+import type { MacroTarget } from '@waterfallsim/studio/scene/macro-dials'
+import { applyPatch, type EditableKey } from '@waterfallsim/studio/scene/recipe'
+import { linkMoves } from '@waterfallsim/studio/scene/river-link'
+import { defaults, type Settings } from '@waterfallsim/studio/scene/settings'
 
 // A route, its amount, range and lane are stored beside the setting they move.
 const wiring = ['routes', 'routeAmounts', 'routeRanges', 'chainLanes'] as const

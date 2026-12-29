@@ -1,8 +1,8 @@
-import { savedChoices } from './library-choices'
-export { toggleChoice } from './library-choices'
-import { renamedScenes } from './config'
-import { once } from './once'
-import { sceneCatalog, tagKey, type Scene } from './scene-search'
+import { savedChoices } from '@waterfallsim/studio/scene/library-choices'
+export { toggleChoice } from '@waterfallsim/studio/scene/library-choices'
+import { renamedScenes } from '@waterfallsim/studio/scene/config'
+import { once } from '@waterfallsim/studio/scene/once'
+import { sceneCatalog, tagKey, type Scene } from '@waterfallsim/studio/scene/scene-search'
 
 /** These are shortcuts into the searchable tags, including the tags inferred
  * from the settings. One spelling per idea keeps synonyms from biasing rank. */

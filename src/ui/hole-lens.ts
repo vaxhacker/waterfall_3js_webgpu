@@ -1,7 +1,7 @@
-import type { Settings } from '../sim/settings'
-import { drawHole } from './hole-sky'
-import { InsertPad } from './insert-pad'
-import { clamp, tenth } from './motion-pad'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { drawHole } from '@waterfallsim/studio/ui/hole-sky'
+import { InsertPad } from '@waterfallsim/studio/ui/insert-pad'
+import { clamp, tenth } from '@waterfallsim/studio/ui/motion-pad'
 
 const span = Math.log(240)
 const xTravel = .48, yTravel = .36

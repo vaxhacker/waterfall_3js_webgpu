@@ -2,8 +2,8 @@
  * TOXIC: scum, sludge and the glow of waste in the water. Its window is in
  * instruments/toxic/toxic.ts.
  */
-import { defineApp } from './app-definition'
-import { pours, toxicKeys } from './toxic-settings'
+import { defineApp } from '@waterfallsim/studio/ui/app-definition'
+import { pours, toxicKeys } from '@waterfallsim/studio/ui/toxic-settings'
 
 export const toxicApp = defineApp({
   id: 'toxic',

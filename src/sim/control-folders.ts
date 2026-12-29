@@ -1,4 +1,4 @@
-import { wasDryMix } from './legacy'
+import { wasDryMix } from '@waterfallsim/studio/scene/legacy'
 
 /** A folder owns references and labels only. The scene still owns each
  * setting's one value. Stable, opaque IDs keep a rename out of paths. */

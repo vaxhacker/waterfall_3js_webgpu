@@ -1,5 +1,5 @@
-import type { audioNodes } from './audio-nodes'
-import { eqBandGain } from './equalizer'
+import type { audioNodes } from '@waterfallsim/sdk/audio/nodes'
+import { eqBandGain } from '@waterfallsim/sdk/audio/eq/bands'
 
 export const channelBands = [
   { name: 'Bass', type: 'lowshelf', hz: 110 },

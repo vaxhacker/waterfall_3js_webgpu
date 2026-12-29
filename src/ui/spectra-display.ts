@@ -1,10 +1,10 @@
 import { html } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
-import { inputDispatcher } from '../controls/input-dispatcher'
-import { maxTrail } from '../sim/meter-tap'
-import { maxHistory, seconds, silence } from '../sim/spectra'
-import { RotaryDrag } from './rotary'
-import type { SpectraView } from './spectra-plot'
+import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
+import { maxTrail } from '@waterfallsim/studio/scene/meter-tap'
+import { maxHistory, seconds, silence } from '@waterfallsim/studio/scene/spectra'
+import { RotaryDrag } from '@waterfallsim/studio/ui/rotary'
+import type { SpectraView } from '@waterfallsim/studio/ui/spectra-plot'
 
 // These belong to the glass, independent of scene settings and mixer gain.
 const dials = {

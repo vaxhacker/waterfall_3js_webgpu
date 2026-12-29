@@ -1,5 +1,5 @@
-import { defineDials } from './dials'
-import { tapeHeadDials as head } from './tape-design'
+import { defineDials } from '@waterfallsim/sdk/parameters/dials'
+import { tapeHeadDials as head } from '@waterfallsim/studio/scene/tape-design'
 
 /** Keep the record and playback controls identical to the main Tape panel.
  * Echo owns its clock, head positions, wear and stereo routing. */

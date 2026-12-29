@@ -1,4 +1,4 @@
-import type { Point } from './brush'
+import type { Point } from '@waterfallsim/studio/ui/reference/brush'
 
 // The Robinson projection, from its published table: the length of each
 // parallel and its distance from the equator, every five degrees.

@@ -1,10 +1,10 @@
-import type { Settings } from '../../sim/settings'
-import { redwoodKey, redwoodsGrow } from '../../sim/redwoods'
-import type { Terrain } from '../../sim/terrain'
-import type { Trunk } from '../../sim/trunks'
-import { lakeLand } from '../lake-cliff'
-import { crownWood, redwoodTop } from './tops'
-import { farLand } from './shore'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { redwoodKey, redwoodsGrow } from '@waterfallsim/studio/scene/redwoods'
+import type { Terrain } from '@waterfallsim/studio/scene/terrain'
+import type { Trunk } from '@waterfallsim/studio/scene/trunks'
+import { lakeLand } from '@waterfallsim/studio/graphics/lake-cliff'
+import { crownWood, redwoodTop } from '@waterfallsim/studio/graphics/redwoods/tops'
+import { farLand } from '@waterfallsim/studio/graphics/redwoods/shore'
 
 export type Wood = 'tree' | 'stump' | 'leader'
 /** One trunk or stump as it stands, or a second top. */

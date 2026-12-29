@@ -3,12 +3,12 @@
  * sound at once, and the stick decides how much of each is heard. A stereo
  * chorus follows the sum. Nothing here allocates while it plays.
  */
-import { wf33Low, type Wf33Note } from './wf33-score'
+import { wf33Low, type Wf33Note } from '@waterfallsim/studio/scene/wf33-score'
 import {
   wf33BarsOf, wf33PathAt, wf33SoundAt, wf33Sounds, type Wf33Element, type Wf33Settings,
-} from './wf33-design'
-import { tableHarmonics, tableNames, tableSize } from './wf33-tables'
-import type { wf33Blend, wf33Way } from './wf33-path'
+} from '@waterfallsim/studio/scene/wf33-design'
+import { tableHarmonics, tableNames, tableSize } from '@waterfallsim/studio/scene/wf33-tables'
+import type { wf33Blend, wf33Way } from '@waterfallsim/studio/scene/wf33-path'
 
 // ── What the page sends ─────────────────────────────────────────────────
 

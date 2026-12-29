@@ -1,7 +1,7 @@
 import { LitElement, html, nothing } from 'lit'
-import type { Hold, SettingHold } from '../sim/drivers'
-import type { Parameter } from '../sim/settings'
-import { sliderLabel } from './catalog'
+import type { Hold, SettingHold } from '@waterfallsim/studio/scene/drivers'
+import type { Parameter } from '@waterfallsim/studio/scene/settings'
+import { sliderLabel } from '@waterfallsim/studio/ui/catalog'
 import styles from './styles/manual-indicator.css'
 
 /** One lamp for every editor in this shell. Each hold releases its own

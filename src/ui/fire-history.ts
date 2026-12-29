@@ -1,4 +1,4 @@
-import { amplitudeDb } from '../audio/decibels'
+import { amplitudeDb } from '@waterfallsim/sdk/audio/decibels'
 import { createRef, ref } from 'lit/directives/ref.js'
 import { html } from 'lit'
 

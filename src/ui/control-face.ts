@@ -1,8 +1,8 @@
 import { html, LitElement, nothing, svg } from 'lit'
-import type { ControlStyle, Wallpaper } from '../sim/macro-look'
-import { Density } from './hardware/density'
-import { knobs, partFor, side, type Knob, type KnobName, type Scale } from './hardware/knobs'
-import { turned, type Picture } from './hardware/lathe'
+import type { ControlStyle, Wallpaper } from '@waterfallsim/studio/scene/macro-look'
+import { Density } from '@waterfallsim/studio/ui/hardware/density'
+import { knobs, partFor, side, type Knob, type KnobName, type Scale } from '@waterfallsim/studio/ui/hardware/knobs'
+import { turned, type Picture } from '@waterfallsim/studio/ui/hardware/lathe'
 import styles from './styles/control-face.css'
 
 export const isKnob = (kind: ControlStyle): kind is KnobName => Object.hasOwn(knobs, kind)

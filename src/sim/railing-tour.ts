@@ -1,10 +1,10 @@
-import type { BoulderShape } from './boulder-shapes'
-import { writeRocks, type RockMaterial } from './placed-rocks'
-import type { ReelCue } from './reels'
-import { percussion } from './rhythm'
-import type { Settings } from './settings'
-import { cascade, dissolve, shoot } from './shoot'
-import type { ShotMove } from './shot'
+import type { BoulderShape } from '@waterfallsim/studio/scene/boulder-shapes'
+import { writeRocks, type RockMaterial } from '@waterfallsim/studio/scene/placed-rocks'
+import type { ReelCue } from '@waterfallsim/studio/scene/reels'
+import { percussion } from '@waterfallsim/studio/scene/rhythm'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { cascade, dissolve, shoot } from '@waterfallsim/studio/scene/shoot'
+import type { ShotMove } from '@waterfallsim/studio/scene/shot'
 
 // Water as near as nobody may stand to it: under it, over it and right in front of it.
 // No plants and no props. Every scene slows the water down until its shape can be read.

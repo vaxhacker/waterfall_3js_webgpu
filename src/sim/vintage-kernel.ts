@@ -1,9 +1,9 @@
-import { diodePair, warmStage } from './audiowarmer-color'
-import { triode } from '../audio/triode'
-import { halfBand, halfBandWeights } from './half-band'
-import { stripWorklet, volumeStripProcessor } from './strip-worklet'
-import { circuitChannel } from './vintage-circuit'
-import type { Plan } from './vintage-filter'
+import { diodePair, warmStage } from '@waterfallsim/studio/scene/audiowarmer-color'
+import { triode } from '@waterfallsim/studio/audio/triode'
+import { halfBand, halfBandWeights } from '@waterfallsim/studio/scene/half-band'
+import { stripWorklet, volumeStripProcessor } from '@waterfallsim/studio/scene/strip-worklet'
+import { circuitChannel } from '@waterfallsim/studio/scene/vintage-circuit'
+import type { Plan } from '@waterfallsim/studio/scene/vintage-filter'
 
 interface Frame {
   plan: Plan

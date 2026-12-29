@@ -1,6 +1,6 @@
-import { channels, frequency, lfoEnvelope, oscillator } from '../../sim/modulation'
-import { plotInk, type Point } from '../plot-pen'
-import { show, steps, type MathFigure, type MathFrame } from './frame'
+import { channels, frequency, lfoEnvelope, oscillator } from '@waterfallsim/studio/scene/modulation'
+import { plotInk, type Point } from '@waterfallsim/studio/ui/plot-pen'
+import { show, steps, type MathFigure, type MathFrame } from '@waterfallsim/studio/ui/math-figures/frame'
 
 const offset = ({ s }: MathFrame, id: (typeof channels)[number], t: number) => oscillator(s, id, t) * s[`depth${id}`]
 

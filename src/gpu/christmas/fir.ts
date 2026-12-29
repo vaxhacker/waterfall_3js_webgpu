@@ -1,6 +1,6 @@
-import type { XmasKind } from '../../sim/christmas'
-import type { Settings } from '../../sim/settings'
-import type { XmasPart } from './parts'
+import type { XmasKind } from '@waterfallsim/studio/scene/christmas'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import type { XmasPart } from '@waterfallsim/studio/graphics/christmas/parts'
 import {
   boughPoint,
   dice,
@@ -12,8 +12,8 @@ import {
   type ChristmasTree,
   type Point3,
   type Twig,
-} from './shape'
-import { drawings } from './passes'
+} from '@waterfallsim/studio/graphics/christmas/shape'
+import { drawings } from '@waterfallsim/studio/graphics/christmas/passes'
 
 type Color = readonly [number, number, number]
 /** The needles of a kind. Colors are in linear light. */

@@ -2,16 +2,16 @@
  * The voice of the WF-33 in a scene. It keeps the audio thread supplied
  * with notes and settings, and tells the window where the stick is.
  */
-import { audioModule } from './audio-module'
-import { moodOf, writtenRoot } from './mood-design'
-import type { PulseClock } from './pulse-clock'
-import type { InstrumentVoice, VoiceNodes, VoiceReading } from './voice'
-import { wf33, wf33BarsOf, wf33PathAt, wf33SoundAt, wf33Sounds, type Wf33Key, type Wf33Settings } from './wf33-design'
-import { wf33Frame, type Wf33Frame } from './wf33-kernel'
-import { wf33Way } from './wf33-path'
-import { wf33Processor, wf33Source, type Wf33Beat, type Wf33Message } from './wf33-processor'
-import { wf33Notes, wf33Pitches, wf33Span, wf33UnderWay } from './wf33-score'
-import { tableNames, wf33Table } from './wf33-tables'
+import { audioModule } from '@waterfallsim/sdk/audio/module'
+import { moodOf, writtenRoot } from '@waterfallsim/studio/scene/mood-design'
+import type { PulseClock } from '@waterfallsim/studio/scene/pulse-clock'
+import type { InstrumentVoice, VoiceNodes, VoiceReading } from '@waterfallsim/studio/scene/voice'
+import { wf33, wf33BarsOf, wf33PathAt, wf33SoundAt, wf33Sounds, type Wf33Key, type Wf33Settings } from '@waterfallsim/studio/scene/wf33-design'
+import { wf33Frame, type Wf33Frame } from '@waterfallsim/studio/scene/wf33-kernel'
+import { wf33Way } from '@waterfallsim/studio/scene/wf33-path'
+import { wf33Processor, wf33Source, type Wf33Beat, type Wf33Message } from '@waterfallsim/studio/scene/wf33-processor'
+import { wf33Notes, wf33Pitches, wf33Span, wf33UnderWay } from '@waterfallsim/studio/scene/wf33-score'
+import { tableNames, wf33Table } from '@waterfallsim/studio/scene/wf33-tables'
 
 export interface Wf33Reading extends VoiceReading {
   state: 'loading' | 'active' | 'unavailable'

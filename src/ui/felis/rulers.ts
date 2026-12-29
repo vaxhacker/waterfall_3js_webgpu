@@ -1,6 +1,6 @@
-import { shift, type Cat, type Point } from '../../sim/felis/pose'
-import { sideAngle } from '../../sim/felis/profile'
-import type { Plate } from './plate'
+import { shift, type Cat, type Point } from '@waterfallsim/studio/scene/felis/pose'
+import { sideAngle } from '@waterfallsim/studio/scene/felis/profile'
+import type { Plate } from '@waterfallsim/studio/ui/felis/plate'
 
 // A transparent ink layer in the same orthographic projection. Distances
 // along the model can foreshorten. The scale bar lies in the image plane.

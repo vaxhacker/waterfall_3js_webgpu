@@ -1,4 +1,4 @@
-import type { Finish } from './architecture'
+import type { Finish } from '@waterfallsim/studio/graphics/architecture'
 
 type Point = [number, number, number]
 interface Column {

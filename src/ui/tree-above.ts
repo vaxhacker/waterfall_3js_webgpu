@@ -1,8 +1,8 @@
-import { boughPoint, dice, type ChristmasTree } from '../gpu/christmas/shape'
-import { themeColors } from '../gpu/christmas/baubles'
-import { lampColors } from '../gpu/christmas/lights'
-import type { Settings } from '../sim/settings'
-import { pageColor } from './page-color'
+import { boughPoint, dice, type ChristmasTree } from '@waterfallsim/studio/graphics/christmas/shape'
+import { themeColors } from '@waterfallsim/studio/graphics/christmas/baubles'
+import { lampColors } from '@waterfallsim/studio/graphics/christmas/lights'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { pageColor } from '@waterfallsim/studio/ui/page-color'
 
 /** Radius of a tree on a map, in pixels. Small ones are drawn larger than
  * their ground, to be seen and pressed. */

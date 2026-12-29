@@ -1,8 +1,8 @@
 import { html, LitElement, nothing, type PropertyValues } from 'lit'
-import { pcmCurves, type PcmSettings } from '../audio/pcm-master'
-import type { AudioFormat } from '../sim/audio-export'
-import { emit } from './events'
-import { foundation } from './foundation'
+import { pcmCurves, type PcmSettings } from '@waterfallsim/studio/audio/pcm-master'
+import type { AudioFormat } from '@waterfallsim/studio/scene/audio-export'
+import { emit } from '@waterfallsim/studio/ui/events'
+import { foundation } from '@waterfallsim/studio/ui/foundation'
 import controls from './styles/audio-file-controls.css'
 import styles from './styles/audio-format-picker.css'
 

@@ -1,10 +1,10 @@
 import geometry from '../materials/horses.bin'
-import { stances, type PlacedHorse } from '../sim/placed-horses'
-import type { Settings } from '../sim/settings'
-import type { Terrain } from '../sim/terrain'
-import type { Land } from './deer-sites'
-import { horsesOn, pasture, type Horse } from './horse-sites'
-import { allocateTogether, type ResourceGroup } from './resources'
+import { stances, type PlacedHorse } from '@waterfallsim/studio/scene/placed-horses'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import type { Terrain } from '@waterfallsim/studio/scene/terrain'
+import type { Land } from '@waterfallsim/studio/graphics/deer-sites'
+import { horsesOn, pasture, type Horse } from '@waterfallsim/studio/graphics/horse-sites'
+import { allocateTogether, type ResourceGroup } from '@waterfallsim/studio/graphics/resources'
 
 type Color = readonly [number, number, number]
 const palette: Record<PlacedHorse['coat'], [Color, Color]> = {

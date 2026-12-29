@@ -1,7 +1,7 @@
-import { once } from '../../sim/once'
-import type { Point } from '../lettering/pen'
-import { fontOf } from './type'
-import { piecesOf, type Box, type Face } from './layout'
+import { once } from '@waterfallsim/studio/scene/once'
+import type { Point } from '@waterfallsim/studio/ui/lettering/pen'
+import { fontOf } from '@waterfallsim/studio/ui/titles/type'
+import { piecesOf, type Box, type Face } from '@waterfallsim/studio/ui/titles/layout'
 
 export type Paper = CanvasRenderingContext2D
 

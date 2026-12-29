@@ -1,7 +1,7 @@
-import { amplitudeDb as decibels, dbPosition as intensity, spectrumDepth } from '../audio/decibels'
-import { stereoLines } from '../audio/spectrum'
-import { stereoStats } from '../audio/stereo-stats'
-import { stereoAnalysers } from './audio-nodes'
+import { amplitudeDb as decibels, dbPosition as intensity, spectrumDepth } from '@waterfallsim/sdk/audio/decibels'
+import { stereoLines } from '@waterfallsim/sdk/audio/spectrum'
+import { stereoStats } from '@waterfallsim/sdk/audio/stereo-stats'
+import { stereoAnalysers } from '@waterfallsim/sdk/audio/nodes'
 
 export { stereoStats }
 

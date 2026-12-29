@@ -1,5 +1,5 @@
-import { neutralTape } from '../audio/tape-frame'
-import { defineDials } from './dials'
+import { neutralTape } from '@waterfallsim/studio/audio/tape-frame'
+import { defineDials } from '@waterfallsim/sdk/parameters/dials'
 
 // A single list drives the rack, Explorer, typed edits and automation. Zero
 // selects the old DSP on every optional path. Doubles such as 2.575 are in

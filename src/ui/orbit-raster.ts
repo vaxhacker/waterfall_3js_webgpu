@@ -1,4 +1,4 @@
-import { bilinear, orbitGrid, orbitPicture, type OrbitPlan } from './post-study'
+import { bilinear, orbitGrid, orbitPicture, type OrbitPlan } from '@waterfallsim/studio/ui/post-study'
 
 type Job = { plan: OrbitPlan; width: number; height: number }
 /** One picture, and the milliseconds it took to draw. */

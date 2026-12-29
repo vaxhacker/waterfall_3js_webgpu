@@ -1,4 +1,4 @@
-import type { ColorFrame } from './color-kernel'
+import type { ColorFrame } from '@waterfallsim/studio/scene/color-kernel'
 
 // Round each turn of a four-unit triangle with a cubic. The second form
 // is its continuous integral, including the falling half of the period.

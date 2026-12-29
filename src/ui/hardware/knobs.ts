@@ -1,6 +1,6 @@
-import type { Wallpaper } from '../../sim/macro-look'
-import { linear, type Colour, type Finish } from './light'
-import type { Part } from './lathe'
+import type { Wallpaper } from '@waterfallsim/studio/scene/macro-look'
+import { linear, type Colour, type Finish } from '@waterfallsim/studio/ui/hardware/light'
+import type { Part } from '@waterfallsim/studio/ui/hardware/lathe'
 
 /** What is printed or set into the panel around a knob. */
 export type Scale = 'lights' | 'ticks' | 'groove'

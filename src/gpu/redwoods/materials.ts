@@ -1,8 +1,8 @@
-import { ComputePasses } from '../compute-passes'
-import { ShaderSource } from '../shader-source'
+import { ComputePasses } from '@waterfallsim/studio/graphics/compute-passes'
+import { ShaderSource } from '@waterfallsim/studio/graphics/shader-source'
 import bakeShader from './bake.wgsl'
-import { redwoodImages } from './images'
-import type { RedwoodImage } from './parts'
+import { redwoodImages } from '@waterfallsim/studio/graphics/redwoods/images'
+import type { RedwoodImage } from '@waterfallsim/studio/graphics/redwoods/parts'
 
 /** Every compute pass, by its image and the name of its entry point. */
 const steps = new Map<string, readonly [RedwoodImage, string]>(

@@ -1,5 +1,5 @@
 // Generated from Lit controls by npm run play -- --test --interface --write-paths.
-import { additionalLocations, appLocation } from './setting-paths'
+import { additionalLocations, appLocation } from '@waterfallsim/studio/ui/setting-paths'
 
 export const settingLocations:Record<string,string>={
   "Mixer › ∞ › Wavefolder": "audioFxInfinityFoldBypass audioFxInfinityFoldOvertone audioFxInfinityFoldMultiply audioFxInfinityFoldContour audioFxInfinityFoldTrim audioFxInfinityFoldMix",

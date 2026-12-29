@@ -1,9 +1,9 @@
-import { mixtureDefaults, mixtureRecipes, shareOf } from '../sim/liquid-mix'
-import { withLiquid } from '../sim/liquids'
-import { oilControls } from '../sim/oil'
-import type { Settings } from '../sim/settings'
-import { syrup } from '../sim/syrup'
-import { syrupBank } from './syrup'
+import { mixtureDefaults, mixtureRecipes, shareOf } from '@waterfallsim/studio/scene/liquid-mix'
+import { withLiquid } from '@waterfallsim/studio/scene/liquids'
+import { oilControls } from '@waterfallsim/studio/scene/oil'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { syrup } from '@waterfallsim/studio/scene/syrup'
+import { syrupBank } from '@waterfallsim/studio/ui/syrup'
 
 export const filmKeys = ['filmNm', 'oilShine', ...Object.keys(oilControls) as (keyof typeof oilControls)[]] as const
 const dosingC = (s: Settings) => s.mixDoseC > 0 || !!s.routes.mixDoseC

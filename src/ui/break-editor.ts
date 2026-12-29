@@ -1,11 +1,11 @@
-import { channelStatus } from './channel-status'
-import { appBanks } from './app-banks'
+import { channelStatus } from '@waterfallsim/studio/ui/channel-status'
+import { appBanks } from '@waterfallsim/studio/ui/app-banks'
 import { html, nothing } from 'lit'
-import { drumVelocityKeys } from '../sim/break-score'
-import type { Settings } from '../sim/settings'
-import { InstrumentPanel } from './instrument-panel'
-import './break-roll'
-import './break-velocity'
+import { drumVelocityKeys } from '@waterfallsim/studio/scene/break-score'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { InstrumentPanel } from '@waterfallsim/studio/ui/instrument-panel'
+import '@waterfallsim/studio/ui/break-roll'
+import '@waterfallsim/studio/ui/break-velocity'
 import styles from './styles/break-editor.css'
 
 const emblem = html`<svg class="mark" viewBox="0 0 42 40" fill="currentColor" aria-hidden="true">

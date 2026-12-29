@@ -1,5 +1,5 @@
 import { html, LitElement } from 'lit'
-import { coats, pigment, shade, type Coat } from '../../sim/felis/coat'
+import { coats, pigment, shade, type Coat } from '@waterfallsim/studio/scene/felis/coat'
 import styles from './library.css'
 
 export const coatNumber = (c: Coat) => String(coats.indexOf(c) + 1).padStart(3, '0')

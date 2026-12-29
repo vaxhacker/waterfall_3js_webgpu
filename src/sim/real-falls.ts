@@ -1,9 +1,9 @@
-import { fallsParted } from './designer'
-import { defineDials } from './dials'
-import { settingGroup } from './setting-group'
-import { LIP } from './nappe'
-import type { Settings } from './settings'
-import { surgesArePlain } from './surge-kinds'
+import { fallsParted } from '@waterfallsim/studio/scene/designer'
+import { defineDials } from '@waterfallsim/sdk/parameters/dials'
+import { settingGroup } from '@waterfallsim/studio/scene/setting-group'
+import { LIP } from '@waterfallsim/studio/scene/nappe'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { surgesArePlain } from '@waterfallsim/studio/scene/surge-kinds'
 
 /** Every amount starts at zero, so a scene keeps its present look until one is raised. */
 export const realFalls = defineDials({

@@ -1,6 +1,6 @@
-import type { CoverageTextures } from './coverage'
-import type { Targets } from './render-targets'
-import type { RenderTimer } from './timer'
+import type { CoverageTextures } from '@waterfallsim/studio/graphics/coverage'
+import type { Targets } from '@waterfallsim/studio/graphics/render-targets'
+import type { RenderTimer } from '@waterfallsim/studio/graphics/timer'
 
 // A pass descriptor borrows views for exactly as long as the scene bindings.
 // Reuse these descriptors across draws. In particular, reopening the color

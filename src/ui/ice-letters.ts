@@ -1,4 +1,4 @@
-import { clamp, type IceBrush } from './ice-brush'
+import { clamp, type IceBrush } from '@waterfallsim/studio/ui/ice-brush'
 
 export const red = '#d4242b', navy = '#16357c', cream = '#f7f1e0'
 

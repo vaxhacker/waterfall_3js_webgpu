@@ -1,8 +1,8 @@
-import { dice, fade, shape, texture, type Ink, type Point } from '../../reference/brush'
-import { tileNoise } from '../../reference/noise'
-import { clamp, smooth } from '../../reference/relief'
-import { rock, type Rock } from '../rocks'
-import { fallingStrip, mist, stream } from '../water'
+import { dice, fade, shape, texture, type Ink, type Point } from '@waterfallsim/studio/ui/reference/brush'
+import { tileNoise } from '@waterfallsim/studio/ui/reference/noise'
+import { clamp, smooth } from '@waterfallsim/studio/ui/reference/relief'
+import { rock, type Rock } from '@waterfallsim/studio/ui/encascada/rocks'
+import { fallingStrip, mist, stream } from '@waterfallsim/studio/ui/encascada/water'
 
 const rough = tileNoise(733)
 

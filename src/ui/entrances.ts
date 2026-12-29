@@ -1,8 +1,8 @@
 import { html, svg } from 'lit'
 import { guard } from 'lit/directives/guard.js'
-import type { Settings } from '../sim/settings'
-import { match, route, waterwaySettings } from '../sim/waterway'
-import { SettingsPanel } from './fields'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { match, route, waterwaySettings } from '@waterfallsim/studio/scene/waterway'
+import { SettingsPanel } from '@waterfallsim/studio/ui/fields'
 import styles from './styles/entrances.css'
 
 type Entry = Settings['waterwayEntry']

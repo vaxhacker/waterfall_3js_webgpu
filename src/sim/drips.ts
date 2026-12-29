@@ -1,5 +1,5 @@
-import { beadNoise } from './liquid-forms'
-import type { Settings } from './settings'
+import { beadNoise } from '@waterfallsim/studio/scene/liquid-forms'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 // How water leaves a wet surface from below. A bead fills, sags into a pear,
 // then falls on a neck that thins to nothing. What was in the neck becomes one

@@ -1,8 +1,8 @@
 import { css, html, LitElement, nothing } from 'lit'
-import { ranges, type Program, type Tuning } from '../../controls/controllers/profiles'
-import { emit } from '../events'
+import { ranges, type Program, type Tuning } from '@waterfallsim/studio/controls/controllers/profiles'
+import { emit } from '@waterfallsim/studio/ui/events'
 import shared from '../styles/binding-controls.css'
-import './pad-dial'
+import '@waterfallsim/studio/ui/controllers/pad-dial'
 
 type Key = keyof Tuning | 'zone' | 'vibration' | 'sensitivity' | 'resistance'
 const labels = {

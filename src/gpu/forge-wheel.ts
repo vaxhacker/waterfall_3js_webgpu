@@ -9,7 +9,7 @@ import {
   turn,
   type Point,
   type Surface,
-} from './waterfront-parts'
+} from '@waterfallsim/studio/graphics/waterfront-parts'
 
 const axis = tau / 4
 const casting = 28

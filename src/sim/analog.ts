@@ -1,10 +1,10 @@
-import { sameVintage, type Vintage, type VintageRack } from './vintage-design'
-import { vintagePlan } from './vintage-filter'
-import { vintageInsert } from './vintage-kernel'
-import { analogBands, analogKeys, analogModel, type AnalogState } from './analog-design'
-import type { audioNodes } from './audio-nodes'
-import { afterFade } from './audio-timing'
-import type { TrackId } from './insert-design'
+import { sameVintage, type Vintage, type VintageRack } from '@waterfallsim/studio/scene/vintage-design'
+import { vintagePlan } from '@waterfallsim/studio/scene/vintage-filter'
+import { vintageInsert } from '@waterfallsim/studio/scene/vintage-kernel'
+import { analogBands, analogKeys, analogModel, type AnalogState } from '@waterfallsim/studio/scene/analog-design'
+import type { audioNodes } from '@waterfallsim/sdk/audio/nodes'
+import { afterFade } from '@waterfallsim/studio/scene/audio-timing'
+import type { TrackId } from '@waterfallsim/studio/scene/insert-design'
 
 /** Fixed before the movable rack. The clean, flat setting is a unity wire.
  * Allocate filters on demand and retire them after the bypass ramp. */

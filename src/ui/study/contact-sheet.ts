@@ -1,5 +1,5 @@
 import styles from '../styles/contact-sheet.css'
-import { PictureChoice } from '../picture-choice'
+import { PictureChoice } from '@waterfallsim/studio/ui/picture-choice'
 
 /** Numbered stills with an optional corner badge. Inherit PictureChoice's
  * keyboard handling, single tab stop and choose event. Each picture can

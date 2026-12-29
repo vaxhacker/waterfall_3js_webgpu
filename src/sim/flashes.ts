@@ -1,9 +1,9 @@
-import { opposite, type Crossfader, type Side } from './crossfader'
-import { macroKeys } from './macro-dials'
-import { macros } from './macros'
-import { channels, presetView, type Parameter, type Settings } from './settings'
-import type { SlideOptions, Transition } from './slides'
-import { cueView, sceneIndex, type Tour } from './tours'
+import { opposite, type Crossfader, type Side } from '@waterfallsim/studio/scene/crossfader'
+import { macroKeys } from '@waterfallsim/studio/scene/macro-dials'
+import { macros } from '@waterfallsim/studio/scene/macros'
+import { channels, presetView, type Parameter, type Settings } from '@waterfallsim/studio/scene/settings'
+import type { SlideOptions, Transition } from '@waterfallsim/studio/scene/slides'
+import { cueView, sceneIndex, type Tour } from '@waterfallsim/studio/scene/tours'
 
 const sidechain = 1 << channels.length
 

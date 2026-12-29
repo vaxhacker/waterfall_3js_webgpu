@@ -1,13 +1,13 @@
-import { delayLine } from '../audio/delay-line'
-import { dispersion } from '../audio/room-diffusion'
-import { springTank } from '../audio/room-springs'
-import { delayCircuit } from '../audio/delay-circuit'
-import { oxide } from '../audio/oxide'
-import { echoRecorder } from './echo-reel'
-import { createTapeDeck, neutralTape } from '../audio/tape-deck'
-import { workletBindings } from './worklet-bindings'
-import { tapeDeckSource } from './tape-kernel'
-import type { echoTime, echoTransport, SpaceFrame } from './space-design'
+import { delayLine } from '@waterfallsim/studio/audio/delay-line'
+import { dispersion } from '@waterfallsim/studio/audio/room-diffusion'
+import { springTank } from '@waterfallsim/studio/audio/room-springs'
+import { delayCircuit } from '@waterfallsim/studio/audio/delay-circuit'
+import { oxide } from '@waterfallsim/studio/audio/oxide'
+import { echoRecorder } from '@waterfallsim/studio/scene/echo-reel'
+import { createTapeDeck, neutralTape } from '@waterfallsim/studio/audio/tape-deck'
+import { workletBindings } from '@waterfallsim/studio/scene/worklet-bindings'
+import { tapeDeckSource } from '@waterfallsim/studio/scene/tape-kernel'
+import type { echoTime, echoTransport, SpaceFrame } from '@waterfallsim/studio/scene/space-design'
 
 type Frame = SpaceFrame
 export const echoParts = {

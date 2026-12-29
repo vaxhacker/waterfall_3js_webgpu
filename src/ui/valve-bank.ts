@@ -1,10 +1,10 @@
 import { html, LitElement, type TemplateResult } from 'lit'
 import { guard } from 'lit/directives/guard.js'
-import { triode } from '../audio/triode'
-import { valveModels } from '../sim/valve-design'
-import type { FacePicker } from './face-picker'
-import './valve-tube'
-import { VisibleMeter } from './visible-meter'
+import { triode } from '@waterfallsim/studio/audio/triode'
+import { valveModels } from '@waterfallsim/studio/scene/valve-design'
+import type { FacePicker } from '@waterfallsim/studio/ui/face-picker'
+import '@waterfallsim/studio/ui/valve-tube'
+import { VisibleMeter } from '@waterfallsim/studio/ui/visible-meter'
 
 export { valveModels }
 export type ValveReader = (() => Float32Array | undefined) | undefined

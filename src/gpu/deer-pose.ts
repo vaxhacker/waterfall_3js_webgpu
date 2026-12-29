@@ -1,5 +1,5 @@
 import { Matrix4, Quaternion, Vector3 } from 'three'
-import { jointIndex, joints, type Joint, type Point3, type Rig } from './deer-rig'
+import { jointIndex, joints, type Joint, type Point3, type Rig } from '@waterfallsim/studio/graphics/deer-rig'
 
 /** One hoof: where the middle of its sole is in the world, how far the toe
  * tips down, how far knee and hock fold beyond what the reach asks for, and

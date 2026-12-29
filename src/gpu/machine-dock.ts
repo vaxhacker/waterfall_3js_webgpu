@@ -1,5 +1,5 @@
-import type { Settings } from '../sim/settings'
-import type { Point } from './architecture'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import type { Point } from '@waterfallsim/studio/graphics/architecture'
 import {
   add,
   armor,
@@ -24,7 +24,7 @@ import {
   steel,
   up,
   type Shop,
-} from './machine-kit'
+} from '@waterfallsim/studio/graphics/machine-kit'
 
 // A cargo hull lies at an angle to the channel. Frames and the inner
 // bulkhead remain visible where plates have torn away from the outer skin.

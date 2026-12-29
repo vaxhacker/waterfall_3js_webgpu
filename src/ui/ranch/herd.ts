@@ -1,4 +1,4 @@
-import type { Motion } from '../study/frame-player'
+import type { Motion } from '@waterfallsim/studio/ui/study/frame-player'
 
 // Sheet order also gives the permanent numbers printed in the stable.
 export const herd = [

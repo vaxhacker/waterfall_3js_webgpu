@@ -1,7 +1,7 @@
-import { bands, eqKey, filterChoices, outputEQControls, outputEQDefaults } from './equalizer'
-import { limiter } from './limiter-design'
-import { mixerBuses, type Bus } from './strip-catalog'
-import { HapticGraph, type HapticSources } from './haptic-graph'
+import { bands, eqKey, filterChoices, outputEQControls, outputEQDefaults } from '@waterfallsim/sdk/audio/eq/bands'
+import { limiter } from '@waterfallsim/studio/scene/limiter-design'
+import { mixerBuses, type Bus } from '@waterfallsim/studio/scene/strip-catalog'
+import { HapticGraph, type HapticSources } from '@waterfallsim/studio/scene/haptic-graph'
 
 export const hapticDevices = ['EQ', 'Limiter'] as const
 export type HapticDevice = typeof hapticDevices[number]

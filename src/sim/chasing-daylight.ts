@@ -1,9 +1,9 @@
-import { once } from './once'
-import { pourRecipes } from './pour'
-import { preset, presets, type Settings } from './settings'
-import { skipRecipes } from './skipping'
-import type { SlideOptions } from './slides'
-import type { Tour } from './tours'
+import { once } from '@waterfallsim/studio/scene/once'
+import { pourRecipes } from '@waterfallsim/studio/scene/pour'
+import { preset, presets, type Settings } from '@waterfallsim/studio/scene/settings'
+import { skipRecipes } from '@waterfallsim/studio/scene/skipping'
+import type { SlideOptions } from '@waterfallsim/studio/scene/slides'
+import type { Tour } from '@waterfallsim/studio/scene/tours'
 
 function shot(scene: string, exit: SlideOptions, options: Partial<Settings>) {
   const index = presets.findIndex((p) => p.name === scene)

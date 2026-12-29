@@ -1,6 +1,6 @@
-import { shoot, dissolve } from './shoot'
-import type { ReelScene } from './reels'
-import { sanctuary } from './studio-materials'
+import { shoot, dissolve } from '@waterfallsim/studio/scene/shoot'
+import type { ReelScene } from '@waterfallsim/studio/scene/reels'
+import { sanctuary } from '@waterfallsim/studio/scene/studio-materials'
 
 const prism = shoot(
   {

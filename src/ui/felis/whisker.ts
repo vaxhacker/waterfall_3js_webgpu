@@ -1,7 +1,7 @@
-import { clamp, shade, tint } from '../../sim/felis/coat'
-import { headDirection, type Point } from '../../sim/felis/pose'
-import type { Plate, Vertex } from './plate'
-import { unit, type Skin } from './skin'
+import { clamp, shade, tint } from '@waterfallsim/studio/scene/felis/coat'
+import { headDirection, type Point } from '@waterfallsim/studio/scene/felis/pose'
+import type { Plate, Vertex } from '@waterfallsim/studio/ui/felis/plate'
+import { unit, type Skin } from '@waterfallsim/studio/ui/felis/skin'
 
 const { abs, ceil, exp, floor, hypot, max, min, sin, sqrt } = Math
 type Sample = Vertex & { width: number, opacity: number, tx: number, ty: number }

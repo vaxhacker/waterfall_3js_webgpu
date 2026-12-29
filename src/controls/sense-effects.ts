@@ -1,5 +1,5 @@
-import type { Parameter } from '../sim/settings'
-import type { SenseInput, SenseOptions } from './sense-types'
+import type { Parameter } from '@waterfallsim/studio/scene/settings'
+import type { SenseInput, SenseOptions } from '@waterfallsim/studio/controls/sense-types'
 
 type Offsets = ReadonlyMap<Parameter, number>
 const empty: Offsets = new Map()

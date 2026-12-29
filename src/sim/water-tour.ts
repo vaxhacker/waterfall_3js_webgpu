@@ -1,4 +1,4 @@
-import { dissolve, shoot } from './shoot'
+import { dissolve, shoot } from '@waterfallsim/studio/scene/shoot'
 
 // The first three views follow the same bend from the left bank.
 // The fourth looks back from across the pool.

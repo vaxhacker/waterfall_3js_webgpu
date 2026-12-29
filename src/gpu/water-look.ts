@@ -1,13 +1,13 @@
-import { hasGorge } from '../sim/basalt-gorge'
-import { boils } from '../sim/boil-away'
-import { shareOf } from '../sim/liquid-mix'
-import type { FallsLook } from '../sim/real-falls'
-import { draftFrame, type Settings } from '../sim/settings'
-import { stainActive } from '../sim/water-stain'
-import type { Look, ShowLook } from './looks'
-import { mistActive } from './mist'
-import { photographic, sheetLook } from './opening'
-import type { Rock, ScenePipelines } from './pipelines'
+import { hasGorge } from '@waterfallsim/studio/scene/basalt-gorge'
+import { boils } from '@waterfallsim/studio/scene/boil-away'
+import { shareOf } from '@waterfallsim/studio/scene/liquid-mix'
+import type { FallsLook } from '@waterfallsim/studio/scene/real-falls'
+import { draftFrame, type Settings } from '@waterfallsim/studio/scene/settings'
+import { stainActive } from '@waterfallsim/studio/scene/water-stain'
+import type { Look, ShowLook } from '@waterfallsim/studio/graphics/looks'
+import { mistActive } from '@waterfallsim/studio/graphics/mist'
+import { photographic, sheetLook } from '@waterfallsim/studio/graphics/opening'
+import type { Rock, ScenePipelines } from '@waterfallsim/studio/graphics/pipelines'
 
 const sheets = {
   '': 'plain falls',

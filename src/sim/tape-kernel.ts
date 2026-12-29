@@ -1,7 +1,7 @@
-import { workletBindings } from './worklet-bindings'
-import { createTapeDeck, tapeCore, tapeParts } from '../audio/tape-deck'
+import { workletBindings } from '@waterfallsim/studio/scene/worklet-bindings'
+import { createTapeDeck, tapeCore, tapeParts } from '@waterfallsim/studio/audio/tape-deck'
 
-export { createTapeDeck, neutralTape, type TapeFrame, type TapeMeter } from '../audio/tape-deck'
+export { createTapeDeck, neutralTape, type TapeFrame, type TapeMeter } from '@waterfallsim/studio/audio/tape-deck'
 
 /** Preserve the original positional entry point for existing renderers.
  * New callers can import createTapeDeck directly from audio/tape-deck. */

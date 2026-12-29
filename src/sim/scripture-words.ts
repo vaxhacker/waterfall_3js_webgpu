@@ -1,5 +1,5 @@
 import phrases from './scripture-phrases.json'
-import { scriptureCuts } from './scripture-design'
+import { scriptureCuts } from '@waterfallsim/studio/scene/scripture-design'
 
 /** The words of one reading, with times in seconds of the recording. */
 export interface ScriptureLine {

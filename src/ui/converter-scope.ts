@@ -1,10 +1,10 @@
-import { amplitudeDb } from '../audio/decibels'
+import { amplitudeDb } from '@waterfallsim/sdk/audio/decibels'
 import { html, LitElement, svg } from 'lit'
-import type { TrackId } from '../sim/insert-design'
-import type { FallsAudio } from '../sim/sound'
-import { foundation } from './foundation'
-import { VisibleMeter } from './visible-meter'
-import './level-gauge'
+import type { TrackId } from '@waterfallsim/studio/scene/insert-design'
+import type { FallsAudio } from '@waterfallsim/studio/scene/sound'
+import { foundation } from '@waterfallsim/studio/ui/foundation'
+import { VisibleMeter } from '@waterfallsim/studio/ui/visible-meter'
+import '@waterfallsim/studio/ui/level-gauge'
 import styles from './styles/converter-scope.css'
 
 const grid = Array.from({ length: 21 }, (_, i) => 'M' + 24*i + ' 0v100').join('')

@@ -1,10 +1,10 @@
-import type { RackAudio } from '../sim/sound'
+import type { RackAudio } from '@waterfallsim/studio/scene/sound'
 import { html } from 'lit'
-import type { Parameter, Settings } from '../sim/settings'
-import { effectPower } from './device-power'
-import { RackConnection } from './rack-audio'
-import { SettingsPanel } from './fields'
-import './device-strip'
+import type { Parameter, Settings } from '@waterfallsim/studio/scene/settings'
+import { effectPower } from '@waterfallsim/studio/ui/device-power'
+import { RackConnection } from '@waterfallsim/studio/ui/rack-audio'
+import { SettingsPanel } from '@waterfallsim/studio/ui/fields'
+import '@waterfallsim/studio/ui/device-strip'
 import face from './styles/output-device.css'
 
 /** Device controls edit the authored frame. Meters can only inspect an

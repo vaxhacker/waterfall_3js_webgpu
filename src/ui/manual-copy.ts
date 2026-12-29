@@ -1,5 +1,5 @@
 import { html, LitElement, type PropertyValues } from 'lit'
-import { foundation } from './foundation'
+import { foundation } from '@waterfallsim/studio/ui/foundation'
 import styles from './styles/sharing-form.css'
 
 /** The text itself, already selected, for a browser that refuses to copy. */

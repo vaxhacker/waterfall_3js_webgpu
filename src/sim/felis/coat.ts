@@ -1,4 +1,4 @@
-import type { Point } from './pose'
+import type { Point } from '@waterfallsim/studio/scene/felis/pose'
 
 export const palettes = [
   ['Russet', 0xe69452, 0x642e10], ['Wheat', 0xe4b478, 0x814728], ['Sable', 0x754932, 0x241615],

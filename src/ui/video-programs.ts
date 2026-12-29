@@ -1,4 +1,4 @@
-import { videoEffectDials, type VideoEffectKey } from '../sim/video-effects'
+import { videoEffectDials, type VideoEffectKey } from '@waterfallsim/studio/scene/video-effects'
 
 const effect = (patch: Partial<Record<VideoEffectKey, number>>) => ({ ...videoEffectDials.defaults, ...patch })
 export const videoEffectLooks = {

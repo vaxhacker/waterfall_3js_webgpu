@@ -1,5 +1,5 @@
-import { flyby, habitat, hearth, soundBeds } from './scene-sounds'
-import type { Preset, Settings } from './settings'
+import { flyby, habitat, hearth, soundBeds } from '@waterfallsim/studio/scene/scene-sounds'
+import type { Preset, Settings } from '@waterfallsim/studio/scene/settings'
 
 type Headliner = Preset & {
   category: string

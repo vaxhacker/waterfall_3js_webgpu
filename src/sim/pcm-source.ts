@@ -1,5 +1,5 @@
-import { pcmTapName, pcmTapSource } from '../audio/pcm-master'
-import { audioModule } from './audio-module'
+import { pcmTapName, pcmTapSource } from '@waterfallsim/studio/audio/pcm-master'
+import { audioModule } from '@waterfallsim/sdk/audio/module'
 
 const install = audioModule(pcmTapSource)
 export type PcmChunk = { left: Float32Array, right: Float32Array, at: number, done: boolean }

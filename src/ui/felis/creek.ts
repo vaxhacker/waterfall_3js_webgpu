@@ -1,7 +1,7 @@
 // Software scenery for the offline shot. Distances, camera angles and
 // contact events come from the same pose that draws the cat.
-import type { Plate } from './plate'
-import type { drawDrink } from './drinking'
+import type { Plate } from '@waterfallsim/studio/ui/felis/plate'
+import type { drawDrink } from '@waterfallsim/studio/ui/felis/drinking'
 type Frame = ReturnType<typeof drawDrink>
 type Contact = { time: number, x: number, z: number }
 type Rock = { x: number, z: number, r: number, height: number, pale: number, moss: number }

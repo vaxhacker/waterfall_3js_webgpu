@@ -1,7 +1,7 @@
-import { sceneBase } from '../sim/scene-base'
-import type { Settings } from '../sim/settings'
-import { match, route } from '../sim/waterway'
-import { masonry, type Point, type Triangle } from './architecture'
+import { sceneBase } from '@waterfallsim/studio/scene/scene-base'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { match, route } from '@waterfallsim/studio/scene/waterway'
+import { masonry, type Point, type Triangle } from '@waterfallsim/studio/graphics/architecture'
 
 // Coordinates for waterwayPoint in scene.wgsl. The stream spans x = -1…1.
 // Beyond the bank, distances are metres. Z runs upstream in fractions of

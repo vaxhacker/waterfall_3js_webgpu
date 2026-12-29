@@ -1,5 +1,5 @@
 import { html, nothing } from 'lit'
-import { glyph } from './console-glyphs'
+import { glyph } from '@waterfallsim/studio/ui/console-glyphs'
 
 /** Keep both buttons in the host's focus order while the page turns.
  * Page indices are zero based. The counter uses reader-facing numbers. */

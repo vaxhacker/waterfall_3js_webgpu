@@ -1,4 +1,4 @@
-import { defineApp } from './app-definition'
+import { defineApp } from '@waterfallsim/studio/ui/app-definition'
 
 export const bindingsApp = defineApp({
   id: 'bindings', group: 'Interface',

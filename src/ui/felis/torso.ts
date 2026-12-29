@@ -1,7 +1,7 @@
-import { clamp, shade, tint } from '../../sim/felis/coat'
-import { between, headPoint, point, shift, type Cat, type Point } from '../../sim/felis/pose'
-import { limb, limbPigment } from './limb'
-import { unit, type Skin, type SkinPoint } from './skin'
+import { clamp, shade, tint } from '@waterfallsim/studio/scene/felis/coat'
+import { between, headPoint, point, shift, type Cat, type Point } from '@waterfallsim/studio/scene/felis/pose'
+import { limb, limbPigment } from '@waterfallsim/studio/ui/felis/limb'
+import { unit, type Skin, type SkinPoint } from '@waterfallsim/studio/ui/felis/skin'
 
 const { min, max, floor, ceil, sqrt, abs } = Math
 

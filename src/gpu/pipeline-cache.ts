@@ -1,4 +1,4 @@
-import type { CoveragePipelines } from './coverage'
+import type { CoveragePipelines } from '@waterfallsim/studio/graphics/coverage'
 
 type Factory = () => GPURenderPipelineDescriptor
 

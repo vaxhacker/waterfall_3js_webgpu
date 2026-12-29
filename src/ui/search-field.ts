@@ -1,9 +1,9 @@
-import { inputDispatcher } from '../controls/input-dispatcher'
+import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import { html, LitElement, nothing } from 'lit'
-import { emit } from './events'
-import { keyStyles } from './control-styles'
-import { icon } from './icons'
-import { action } from './shared'
+import { emit } from '@waterfallsim/studio/ui/events'
+import { keyStyles } from '@waterfallsim/studio/ui/control-styles'
+import { icon } from '@waterfallsim/studio/ui/icons'
+import { action } from '@waterfallsim/studio/ui/shared'
 import styles from './styles/search-field.css'
 
 /** A search box with a clear button. Escape clears it, and only an empty one

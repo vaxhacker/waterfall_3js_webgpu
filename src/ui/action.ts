@@ -1,6 +1,6 @@
 import { html, LitElement, nothing } from 'lit'
-import { icon, type Icon } from './icons'
-import { foundation } from './foundation'
+import { icon, type Icon } from '@waterfallsim/studio/ui/icons'
+import { foundation } from '@waterfallsim/studio/ui/foundation'
 import actionStyles from './styles/action.css'
 
 /** A native button inside a reusable Lit control. Bind the action at the call site. */

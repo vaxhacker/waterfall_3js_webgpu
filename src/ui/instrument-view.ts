@@ -1,41 +1,41 @@
-import { appTitles } from '../app-titles'
+import { appTitles } from '@waterfallsim/studio/app/app-titles'
 import { html, unsafeStatic } from 'lit/static-html.js'
-import type { DebrisMark } from '../sim/debris'
+import type { DebrisMark } from '@waterfallsim/studio/scene/debris'
 import type { PropertyDeclarations } from 'lit'
 import { guard } from 'lit/directives/guard.js'
 import { until } from 'lit/directives/until.js'
-import type { AppNeed } from './app-definition'
-import type { AppId } from './app-directory'
-import { properties } from './app-properties'
-import { definitions } from './apps'
-import type { Preview } from './browser'
-import type { Broadcast } from './broadcast'
-import type { EditedScene, Sessions } from './edit-history-controller'
-import type { VideoFeed } from '../gpu/video-monitor'
-import type { SkyFeed } from '../gpu/sky-monitor'
-import type { PoolFeed } from '../gpu/pool-monitor'
-import { EffectRack } from './effect-rack'
-import { emit } from './events'
-import { mixKey, type Bus } from '../sim/mixer'
-import { AudioPanel } from './audio-panel'
-import { trackName } from '../sim/insert-design'
+import type { AppNeed } from '@waterfallsim/studio/ui/app-definition'
+import type { AppId } from '@waterfallsim/studio/ui/app-directory'
+import { properties } from '@waterfallsim/studio/ui/app-properties'
+import { definitions } from '@waterfallsim/studio/ui/apps'
+import type { Preview } from '@waterfallsim/studio/ui/browser'
+import type { Broadcast } from '@waterfallsim/studio/ui/broadcast'
+import type { EditedScene, Sessions } from '@waterfallsim/studio/ui/edit-history-controller'
+import type { VideoFeed } from '@waterfallsim/studio/graphics/video-monitor'
+import type { SkyFeed } from '@waterfallsim/studio/graphics/sky-monitor'
+import type { PoolFeed } from '@waterfallsim/studio/graphics/pool-monitor'
+import { EffectRack } from '@waterfallsim/studio/ui/effect-rack'
+import { emit } from '@waterfallsim/studio/ui/events'
+import { mixKey, type Bus } from '@waterfallsim/studio/scene/mixer'
+import { AudioPanel } from '@waterfallsim/studio/ui/audio-panel'
+import { trackName } from '@waterfallsim/studio/scene/insert-design'
 import rackStyles from './styles/app-rack.css'
-import { PinController } from './pins'
-import { instruments, type InstrumentId, type InstrumentSpec } from './instrument-catalog'
-import type { CameraRig } from '../sim/camera'
-import type { PrepareTerrain } from '../placement/world'
-import type { Terrain } from '../sim/terrain'
-import type { DyeFlow } from '../sim/dye-flow'
-import type { BeamClock } from './beam-stage'
-import type { Quench } from '../sim/steam'
-import type { MoteClocks } from '../sim/mote-clocks'
-import type { PatternClocks } from '../sim/pace-clocks'
-import type { EditHistory } from '../sim/edit-history'
-import type { Settings } from '../sim/settings'
-import type { DesignTransit } from '../sim/designer-flow'
-import { loadStudios, studiosReady } from './studio-loader'
-import { loupeDefaults, type LoupeSettings } from './loupe'
-import type { SphereFeed } from './spheres-layout'
+import { PinController } from '@waterfallsim/studio/ui/pins'
+import { instruments, type InstrumentId, type InstrumentSpec } from '@waterfallsim/studio/ui/instrument-catalog'
+import type { CameraRig } from '@waterfallsim/studio/scene/camera'
+import type { PrepareTerrain } from '@waterfallsim/studio/placement/world'
+import type { Terrain } from '@waterfallsim/studio/scene/terrain'
+import type { DyeFlow } from '@waterfallsim/studio/scene/dye-flow'
+import type { BeamClock } from '@waterfallsim/studio/ui/beam-stage'
+import type { Quench } from '@waterfallsim/studio/scene/steam'
+import type { MoteClocks } from '@waterfallsim/studio/scene/mote-clocks'
+import type { PatternClocks } from '@waterfallsim/studio/scene/pace-clocks'
+import type { EditHistory } from '@waterfallsim/studio/scene/edit-history'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import type { DesignTransit } from '@waterfallsim/studio/scene/designer-flow'
+import { loadStudios, studiosReady } from '@waterfallsim/studio/ui/studio-loader'
+import { loupeDefaults, type LoupeSettings } from '@waterfallsim/studio/ui/loupe'
+import type { SphereFeed } from '@waterfallsim/studio/ui/spheres-layout'
 
 /** This is an editor of the selected scene's state. Generators stay on the
  * audio deck and keep running when a window closes or a view is folded. */
@@ -82,11 +82,11 @@ export class InstrumentView extends AudioPanel {
   }
   static override styles = [...super.styles,rackStyles]
   private readonly effects = new EffectRack(this)
-  declare scriptHost?: import('./script-studio').StudioHost
+  declare scriptHost?: import('@waterfallsim/studio/ui/script-studio').StudioHost
   declare owner?: object
   /** The scene as it was loaded. Only windows that compare with it get it. */
   declare origin?: Settings | undefined
-  declare pathClock?: import('../sim/path-clock').PathClock
+  declare pathClock?: import('@waterfallsim/studio/scene/path-clock').PathClock
   declare sceneName?: string
   declare noHdr?: string | undefined
   declare readOpenApps?: () => ReadonlySet<AppId>
@@ -271,7 +271,7 @@ export class InstrumentView extends AudioPanel {
       // Lending the preview renderer to a library must leave the page mounted.
       if (customElements.get('encascada-book')) return show()
       return guard([], () => until(
-        import('./encascada/encascada-book').then(
+        import('@waterfallsim/studio/ui/encascada/encascada-book').then(
           show,
           // The browser remembers a module it failed to fetch, so opening the
           // window again can't ask for it a second time.

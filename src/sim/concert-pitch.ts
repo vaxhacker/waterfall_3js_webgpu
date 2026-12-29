@@ -1,5 +1,5 @@
-import type { AudioDesign } from './audio-design'
-import { overlay, writtenRoot } from './mood-design'
+import type { AudioDesign } from '@waterfallsim/studio/scene/audio-design'
+import { overlay, writtenRoot } from '@waterfallsim/studio/scene/mood-design'
 
 export const standardA = 440
 export const lowestA = 400

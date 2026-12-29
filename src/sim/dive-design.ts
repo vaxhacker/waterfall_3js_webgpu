@@ -1,4 +1,4 @@
-import { defineDials } from './dials'
+import { defineDials } from '@waterfallsim/sdk/parameters/dials'
 
 export const diveDials = defineDials({
   diveHeight: [

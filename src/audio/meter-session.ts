@@ -1,5 +1,5 @@
-import { amplitudeDb, powerDb } from './decibels'
-import type { EarBlock, MeterBlock } from './meter-kernel'
+import { amplitudeDb, powerDb } from '@waterfallsim/sdk/audio/decibels'
+import type { EarBlock, MeterBlock } from '@waterfallsim/studio/audio/meter-kernel'
 
 export { amplitudeDb }
 const loudness = (power: number) => powerDb(power) - .691

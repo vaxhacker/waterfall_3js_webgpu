@@ -1,8 +1,8 @@
-import { makeSkin, type SkinJob } from './deer-mesh'
-import { useScans, type Scans } from './field'
-import { prepare } from './preparation'
-import type { Settings } from '../sim/settings'
-import { paintSheet, type Drawing } from '../ui/redwood-sheets'
+import { makeSkin, type SkinJob } from '@waterfallsim/studio/graphics/deer-mesh'
+import { useScans, type Scans } from '@waterfallsim/studio/graphics/field'
+import { prepare } from '@waterfallsim/studio/graphics/preparation'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { paintSheet, type Drawing } from '@waterfallsim/studio/ui/redwood-sheets'
 
 let scratch: Float32Array | undefined
 self.onmessage = ({

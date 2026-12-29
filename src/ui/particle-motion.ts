@@ -1,9 +1,9 @@
-import { PIT } from '../sim/hearth'
-import type { Family } from '../sim/mote-air'
-import { evenMotes } from '../sim/mote-clocks'
-import type { Settings } from '../sim/settings'
-import { type ChamberAir, mistOff, mistTravel } from './dryft-air'
-import { desk } from './dryft-desk'
+import { PIT } from '@waterfallsim/studio/scene/hearth'
+import type { Family } from '@waterfallsim/studio/scene/mote-air'
+import { evenMotes } from '@waterfallsim/studio/scene/mote-clocks'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { type ChamberAir, mistOff, mistTravel } from '@waterfallsim/studio/ui/dryft-air'
+import { desk } from '@waterfallsim/studio/ui/dryft-desk'
 
 const turn = 2 * Math.PI
 const fract = (x: number) => x - Math.floor(x)

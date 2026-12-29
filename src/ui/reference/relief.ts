@@ -1,4 +1,4 @@
-import { dice } from './brush'
+import { dice } from '@waterfallsim/studio/ui/reference/brush'
 
 export interface Grain {
   /** Height, about 0–1. The painter lights it from the upper left. */

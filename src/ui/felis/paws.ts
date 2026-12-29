@@ -1,6 +1,6 @@
-import { clamp, shade, tint } from '../../sim/felis/coat'
-import { between, point, shift, turn, type Cat, type Point } from '../../sim/felis/pose'
-import { unit, type Ring, type Skin, type SkinPoint } from './skin'
+import { clamp, shade, tint } from '@waterfallsim/studio/scene/felis/coat'
+import { between, point, shift, turn, type Cat, type Point } from '@waterfallsim/studio/scene/felis/pose'
+import { unit, type Ring, type Skin, type SkinPoint } from '@waterfallsim/studio/ui/felis/skin'
 
 const { cos, sin, abs, max, min, exp } = Math
 type Leg = Cat['legs'][number]

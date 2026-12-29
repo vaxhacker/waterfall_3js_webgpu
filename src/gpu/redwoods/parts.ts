@@ -1,7 +1,7 @@
 import type { Vector3 } from 'three'
-import type { Settings } from '../../sim/settings'
-import type { Giant } from './floor'
-import type { Land, Redwood } from './sites'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import type { Giant } from '@waterfallsim/studio/graphics/redwoods/floor'
+import type { Land, Redwood } from '@waterfallsim/studio/graphics/redwoods/sites'
 
 /** The camera, the pool's mirror, the sun's depth map, and the small
  * pictures all around that glass and local reflections read. */

@@ -1,9 +1,9 @@
-import type { AudioDesign } from './audio-design'
-import { stereoAnalysers } from './audio-nodes'
-import { swungSpan } from './pulse-clock'
-import { returnLimit } from './tekher-design'
-import { type MemoryCell, tekherStep, tekherTone, writeBurst } from './tekher-pattern'
-import type { VoiceBuilder } from './voice'
+import type { AudioDesign } from '@waterfallsim/studio/scene/audio-design'
+import { stereoAnalysers } from '@waterfallsim/sdk/audio/nodes'
+import { swungSpan } from '@waterfallsim/studio/scene/pulse-clock'
+import { returnLimit } from '@waterfallsim/studio/scene/tekher-design'
+import { type MemoryCell, tekherStep, tekherTone, writeBurst } from '@waterfallsim/studio/scene/tekher-pattern'
+import type { VoiceBuilder } from '@waterfallsim/studio/scene/voice'
 
 /** Each deck owns this graph. Only the shared sixteenth callback schedules
  * sound. No private clock, sample download, worklet or free-running source. */

@@ -1,13 +1,13 @@
 import { css, html, LitElement, nothing, type PropertyValues } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
-import { hapticDevices, type HapticDevice, type HapticSettings } from '../sim/haptic-mix'
-import { defaults, type Settings } from '../sim/settings'
-import type { FallsAudio, RackAudio } from '../sim/sound'
-import { RackConnection } from './rack-audio'
-import { ControlScene } from './control-scene'
-import { foundation } from './foundation'
-import './equalizer'
-import './limiter-device'
+import { hapticDevices, type HapticDevice, type HapticSettings } from '@waterfallsim/studio/scene/haptic-mix'
+import { defaults, type Settings } from '@waterfallsim/studio/scene/settings'
+import type { FallsAudio, RackAudio } from '@waterfallsim/studio/scene/sound'
+import { RackConnection } from '@waterfallsim/studio/ui/rack-audio'
+import { ControlScene } from '@waterfallsim/studio/ui/control-scene'
+import { foundation } from '@waterfallsim/studio/ui/foundation'
+import '@waterfallsim/studio/ui/equalizer'
+import '@waterfallsim/studio/ui/limiter-device'
 
 /** A local rack owns its edits, history and metering. No events from these
  * controls should edit the scene, even though the dial schemas are shared. */

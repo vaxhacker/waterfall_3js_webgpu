@@ -1,4 +1,4 @@
-import { inputDispatcher } from '../controls/input-dispatcher'
+import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import { html } from 'lit'
 
 /** Native validation and identical keyboard behaviour for numeric mapping

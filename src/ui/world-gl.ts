@@ -1,12 +1,12 @@
-import { worldEditions } from '../sim/vr-world'
+import { worldEditions } from '@waterfallsim/studio/scene/vr-world'
 import { Color, type PerspectiveCamera, type Camera } from 'three'
-import { mill, pavilion, saucer, study, tower } from '../gpu/web-worlds'
-import type { Settings } from '../sim/settings'
-import { nextFrame } from './brushwork'
-import { askProgram, GlBuild } from './gl-build'
-import { backdrop } from './world-backdrop'
-import { modelFS, modelVS, plainFS, plainVS, skyFS, skyVS } from './world-shaders'
-import { drawnAmount, type ModelId, modelIds, shownAmount } from './wrlds-settings'
+import { mill, pavilion, saucer, study, tower } from '@waterfallsim/studio/graphics/web-worlds'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { nextFrame } from '@waterfallsim/studio/ui/brushwork'
+import { askProgram, GlBuild } from '@waterfallsim/studio/ui/gl-build'
+import { backdrop } from '@waterfallsim/studio/ui/world-backdrop'
+import { modelFS, modelVS, plainFS, plainVS, skyFS, skyVS } from '@waterfallsim/studio/ui/world-shaders'
+import { drawnAmount, type ModelId, modelIds, shownAmount } from '@waterfallsim/studio/ui/wrlds-settings'
 
 const { PI, cos, sin, min, round } = Math
 const sun = [.4801, .6648, .5725] as const

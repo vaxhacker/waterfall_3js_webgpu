@@ -1,9 +1,9 @@
-import { occupied } from '../placement/scene'
-import { cm, distance } from '../placement/world'
-import { readHorses, type PlacedHorse } from '../sim/placed-horses'
-import { authoredSettings, type Settings } from '../sim/settings'
-import type { Terrain } from '../sim/terrain'
-import { landOf, siteKey, type Land } from './deer-sites'
+import { occupied } from '@waterfallsim/studio/placement/scene'
+import { cm, distance } from '@waterfallsim/studio/placement/world'
+import { readHorses, type PlacedHorse } from '@waterfallsim/studio/scene/placed-horses'
+import { authoredSettings, type Settings } from '@waterfallsim/studio/scene/settings'
+import type { Terrain } from '@waterfallsim/studio/scene/terrain'
+import { landOf, siteKey, type Land } from '@waterfallsim/studio/graphics/deer-sites'
 
 export interface Horse extends PlacedHorse {
   slot: number

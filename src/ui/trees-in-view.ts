@@ -1,7 +1,7 @@
-import type { Land } from '../gpu/deer-sites'
-import type { ChristmasTree } from '../gpu/christmas/shape'
-import type { Point } from '../sim/bent-space'
-import { inside, open, type Shot } from './herd-view'
+import type { Land } from '@waterfallsim/studio/graphics/deer-sites'
+import type { ChristmasTree } from '@waterfallsim/studio/graphics/christmas/shape'
+import type { Point } from '@waterfallsim/studio/scene/bent-space'
+import { inside, open, type Shot } from '@waterfallsim/studio/ui/herd-view'
 
 export type Body = Pick<ChristmasTree, 'x' | 'y' | 'z' | 'height' | 'radius'>
 /** The foot, the topper and the widest boughs on both sides. */

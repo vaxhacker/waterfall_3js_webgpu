@@ -1,7 +1,7 @@
-import type { AudioDesign } from './audio-design'
-import { drumScores } from './break-score'
-import { grainFigures } from './grain-score'
-import { keys } from './scene-sounds'
+import type { AudioDesign } from '@waterfallsim/studio/scene/audio-design'
+import { drumScores } from '@waterfallsim/studio/scene/break-score'
+import { grainFigures } from '@waterfallsim/studio/scene/grain-score'
+import { keys } from '@waterfallsim/studio/scene/scene-sounds'
 
 export const tempo = 96
 const towpath = drumScores.findIndex((score) => score.name === 'Towpath')

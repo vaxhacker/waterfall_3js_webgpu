@@ -1,11 +1,11 @@
-import type { Settings } from '../sim/settings'
-import { skiffOffset } from '../sim/waterfront'
-import { rope, tau, type Point } from './waterfront-parts'
-import { jetty } from './jetty'
-import { lighthouse } from './lighthouse'
-import { along, tube, type Mesh, type Skin } from './joinery'
-import { painterRing, skiff } from './skiff'
-import { mill } from './tide-mill'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { skiffOffset } from '@waterfallsim/studio/scene/waterfront'
+import { rope, tau, type Point } from '@waterfallsim/studio/graphics/waterfront-parts'
+import { jetty } from '@waterfallsim/studio/graphics/jetty'
+import { lighthouse } from '@waterfallsim/studio/graphics/lighthouse'
+import { along, tube, type Mesh, type Skin } from '@waterfallsim/studio/graphics/joinery'
+import { painterRing, skiff } from '@waterfallsim/studio/graphics/skiff'
+import { mill } from '@waterfallsim/studio/graphics/tide-mill'
 
 /** `land` are the triangles built so far. Those from `banks` on still move apart with the opening. */
 export function waterfront(

@@ -1,6 +1,6 @@
 import { html, nothing } from 'lit'
-import { videoLayers } from '../sim/switcher'
-import type { Transition } from '../sim/slides'
+import { videoLayers } from '@waterfallsim/studio/scene/switcher'
+import type { Transition } from '@waterfallsim/studio/scene/slides'
 
 export const blends = { through: 'Through water', zones: 'Material zones' }
 const effects = ['Iris', 'Wipe', 'Bitshift', 'Ring mod'] satisfies Transition[]

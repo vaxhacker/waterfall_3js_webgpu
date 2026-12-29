@@ -1,13 +1,13 @@
-import type { BindingHost } from '../controls/profiles'
-import { Part, ScriptFunction } from '../sim/waterfall-script'
-import { previousTitles } from '../sim/config'
-import { sceneCatalog } from '../sim/scene-search'
-import type { Tour } from '../sim/tours'
-import { appCatalog, appDirectory, findApps, canEmbed, type AppId, type EmbeddedApp } from './app-directory'
-import { isChoice } from './catalog'
-import type { Field } from './fields'
-import { fieldNamed, isNumber, isToggle } from './script-names'
-import type { Shown } from './script-shown'
+import type { BindingHost } from '@waterfallsim/studio/controls/profiles'
+import { Part, ScriptFunction } from '@waterfallsim/studio/scene/waterfall-script'
+import { previousTitles } from '@waterfallsim/studio/scene/config'
+import { sceneCatalog } from '@waterfallsim/studio/scene/scene-search'
+import type { Tour } from '@waterfallsim/studio/scene/tours'
+import { appCatalog, appDirectory, findApps, canEmbed, type AppId, type EmbeddedApp } from '@waterfallsim/studio/ui/app-directory'
+import { isChoice } from '@waterfallsim/studio/ui/catalog'
+import type { Field } from '@waterfallsim/studio/ui/fields'
+import { fieldNamed, isNumber, isToggle } from '@waterfallsim/studio/ui/script-names'
+import type { Shown } from '@waterfallsim/studio/ui/script-shown'
 
 export type Panel =
   | { kind: 'native'; id: EmbeddedApp; title: string }
@@ -92,7 +92,7 @@ export function scenesCalled(wanted: string) {
 }
 
 export interface StudioHost {
-  session: import('./script-terminals').ScriptSession
+  session: import('@waterfallsim/studio/ui/script-terminals').ScriptSession
   bindings: BindingHost
   render: (id: EmbeddedApp) => unknown
   clock: () => Clock

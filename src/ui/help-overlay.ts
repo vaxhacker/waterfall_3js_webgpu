@@ -1,9 +1,9 @@
-import { appTitles, windowTitles } from '../app-titles'
+import { appTitles, windowTitles } from '@waterfallsim/studio/app/app-titles'
 import { html, nothing, type TemplateResult } from 'lit'
-import { brand } from '../brand'
-import { icon } from './icons'
-import { version, versionLabel } from './release'
-import { action } from './shared'
+import { brand } from '@waterfallsim/studio/app/brand'
+import { icon } from '@waterfallsim/studio/ui/icons'
+import { version, versionLabel } from '@waterfallsim/studio/ui/release'
+import { action } from '@waterfallsim/studio/ui/shared'
 
 export type HelpSection = 'Controls' | 'Changes' | 'Credits'
 interface HelpOverlay {

@@ -2,10 +2,10 @@
  * What SHROOMZ sets: the groups of its sliders, when a slider would change
  * nothing, and the ready-made looks.
  */
-import { automated } from '../sim/moss-growth'
-import type { Parameter, Settings } from '../sim/settings'
-import { shroomDefaults } from '../sim/shroom-traits'
-import type { Field } from './fields'
+import { automated } from '@waterfallsim/studio/scene/moss-growth'
+import type { Parameter, Settings } from '@waterfallsim/studio/scene/settings'
+import { shroomDefaults } from '@waterfallsim/studio/scene/shroom-traits'
+import type { Field } from '@waterfallsim/studio/ui/fields'
 
 /** Each group of sliders with the names they have in this window. */
 export const shroomGroups = {

@@ -1,7 +1,7 @@
-import type { HoleFrame } from './blkhole-design'
+import type { HoleFrame } from '@waterfallsim/studio/scene/blkhole-design'
 
-import { createAttack } from './blkhole-attack'
-import { createTail, holeNetworks } from './blkhole-tail'
+import { createAttack } from '@waterfallsim/studio/scene/blkhole-attack'
+import { createTail, holeNetworks } from '@waterfallsim/studio/scene/blkhole-tail'
 
 /** Keep the worklet and direct DSP tests on the same implementation.
  * Factories are explicit parameters because the worklet loads from a blob. */

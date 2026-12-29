@@ -1,9 +1,9 @@
-import { liquids, type Liquid } from '../sim/liquids'
-import { blendFractions, fraction, mixtureDefaults } from '../sim/liquid-mix'
-import { syrup } from '../sim/syrup'
-import type { Settings } from '../sim/settings'
-import { pigment } from './pour-model'
-import { color } from './pour-light'
+import { liquids, type Liquid } from '@waterfallsim/studio/scene/liquids'
+import { blendFractions, fraction, mixtureDefaults } from '@waterfallsim/studio/scene/liquid-mix'
+import { syrup } from '@waterfallsim/studio/scene/syrup'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { pigment } from '@waterfallsim/studio/ui/pour-model'
+import { color } from '@waterfallsim/studio/ui/pour-light'
 
 // A small optical sample for each native selector. Preserve the option name
 // and exact durable value even where the browser draws its own picker.

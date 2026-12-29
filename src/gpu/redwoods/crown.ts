@@ -1,7 +1,7 @@
-import type { Grove, RedwoodPart, Sight } from './parts'
-import { trunkAt, type Redwood } from './sites'
-import { elders } from './tops'
-import { drawings } from './passes'
+import type { Grove, RedwoodPart, Sight } from '@waterfallsim/studio/graphics/redwoods/parts'
+import { trunkAt, type Redwood } from '@waterfallsim/studio/graphics/redwoods/sites'
+import { elders } from '@waterfallsim/studio/graphics/redwoods/tops'
+import { drawings } from '@waterfallsim/studio/graphics/redwoods/passes'
 
 /** Limbs in one instance, as RED_LIMBS in crown.wgsl. */
 const together = 8

@@ -1,7 +1,7 @@
-import { defineDials } from './dials'
-import { galleryOn, sceneBase } from './scene-base'
-import { skyService } from './foundry'
-import type { Settings } from './settings'
+import { defineDials } from '@waterfallsim/sdk/parameters/dials'
+import { galleryOn, sceneBase } from '@waterfallsim/studio/scene/scene-base'
+import { skyService } from '@waterfallsim/studio/scene/foundry'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 /** All of the pool fittings live in the same coordinate system as the
  * gallery. The leading wall sits directly under the lip of the fall. */

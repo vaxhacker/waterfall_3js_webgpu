@@ -1,4 +1,4 @@
-import type { delayLine } from './delay-line'
+import type { delayLine } from '@waterfallsim/studio/audio/delay-line'
 
 /** Full-rate, unquantized room. Feed the early output through its EQ before
  * calling late(). Both calls reuse the same stereo pair. */

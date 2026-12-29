@@ -1,15 +1,15 @@
-import { applyForecast, forecastSample, weatherActive, type WeatherSurface } from './forecast-cycle'
-import { focusPlane, macroAmount } from './close-focus'
-import { focalLength } from './lens'
-import { riverFlow, riverVelocity } from './discharge'
-import { hasMixture, mixtureProperties } from './liquid-mix'
-import { copySettings, draftFrame } from './frames'
-import { hasIceCone, shelterWater, thawFrame } from './ice-cone'
-import type { Settings } from './settings'
+import { applyForecast, forecastSample, weatherActive, type WeatherSurface } from '@waterfallsim/studio/scene/forecast-cycle'
+import { focusPlane, macroAmount } from '@waterfallsim/studio/scene/close-focus'
+import { focalLength } from '@waterfallsim/studio/scene/lens'
+import { riverFlow, riverVelocity } from '@waterfallsim/studio/scene/discharge'
+import { hasMixture, mixtureProperties } from '@waterfallsim/studio/scene/liquid-mix'
+import { copySettings, draftFrame } from '@waterfallsim/studio/scene/frames'
+import { hasIceCone, shelterWater, thawFrame } from '@waterfallsim/studio/scene/ice-cone'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 export { riverFlow, riverVelocity }
 
-export { rainStrikes, gustAtOrigin } from './weather-input'
+export { rainStrikes, gustAtOrigin } from '@waterfallsim/studio/scene/weather-input'
 
 export const riverProfiles = {
   'Quiet bend': {

@@ -1,9 +1,9 @@
 import { html, nothing, svg } from 'lit'
 import { guard } from 'lit/directives/guard.js'
-import type { Settings } from '../sim/settings'
-import { match, route, waterwaySettings } from '../sim/waterway'
-import { icon } from './icons'
-import { selectField } from './select-field'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { match, route, waterwaySettings } from '@waterfallsim/studio/scene/waterway'
+import { icon } from '@waterfallsim/studio/ui/icons'
+import { selectField } from '@waterfallsim/sdk/controls/select'
 
 const drawings = {
   'Forest river': 'M3 18l6-10-2 1 5-7 4 7-2-1 5 10H3m9 0v6m11-8 5-9 5 9H23m5 0v4',

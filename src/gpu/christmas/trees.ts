@@ -3,18 +3,18 @@
  * and draws boughs, lights and ornaments for every camera and the sun.
  */
 import { Frustum, Sphere, WebGPUCoordinateSystem, type Matrix4, type Vector3 } from 'three'
-import { treeLimit, xmasChoices } from '../../sim/placed-trees'
-import { xmas } from '../../sim/christmas'
-import { authoredSettings, type Settings } from '../../sim/settings'
-import type { Terrain } from '../../sim/terrain'
-import { landKey } from '../deer-sites'
-import { partPass } from '../part-passes'
-import { linearProjection, mirrorExtent } from '../scan-visibility'
-import { baubles } from './baubles'
-import { fir } from './fir'
-import { garlands } from './garlands'
-import { gifts } from './gifts'
-import { lights, treeLampUniforms } from './lights'
+import { treeLimit, xmasChoices } from '@waterfallsim/studio/scene/placed-trees'
+import { xmas } from '@waterfallsim/studio/scene/christmas'
+import { authoredSettings, type Settings } from '@waterfallsim/studio/scene/settings'
+import type { Terrain } from '@waterfallsim/studio/scene/terrain'
+import { landKey } from '@waterfallsim/studio/graphics/deer-sites'
+import { partPass } from '@waterfallsim/studio/graphics/part-passes'
+import { linearProjection, mirrorExtent } from '@waterfallsim/studio/graphics/scan-visibility'
+import { baubles } from '@waterfallsim/studio/graphics/christmas/baubles'
+import { fir } from '@waterfallsim/studio/graphics/christmas/fir'
+import { garlands } from '@waterfallsim/studio/graphics/christmas/garlands'
+import { gifts } from '@waterfallsim/studio/graphics/christmas/gifts'
+import { lights, treeLampUniforms } from '@waterfallsim/studio/graphics/christmas/lights'
 import {
   ownRows,
   waveRound,
@@ -25,11 +25,11 @@ import {
   type XmasPart,
   type XmasPass,
   type XmasView,
-} from './parts'
-import type { ChristmasTree } from './shape'
-import { growTree, standsOf, type Stand } from './sites'
-import { topper, topperReach } from './topper'
-import { type drawings, xmasPasses } from './passes'
+} from '@waterfallsim/studio/graphics/christmas/parts'
+import type { ChristmasTree } from '@waterfallsim/studio/graphics/christmas/shape'
+import { growTree, standsOf, type Stand } from '@waterfallsim/studio/graphics/christmas/sites'
+import { topper, topperReach } from '@waterfallsim/studio/graphics/christmas/topper'
+import { type drawings, xmasPasses } from '@waterfallsim/studio/graphics/christmas/passes'
 
 const parts: Readonly<Record<keyof typeof drawings, XmasPart>> = {
   fir,

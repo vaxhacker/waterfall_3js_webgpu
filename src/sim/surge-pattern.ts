@@ -1,7 +1,7 @@
-import { defineDials } from './dials'
-import { settingGroup } from './setting-group'
-import { clockSpeed } from './nappe'
-import type { Settings } from './settings'
+import { defineDials } from '@waterfallsim/sdk/parameters/dials'
+import { settingGroup } from '@waterfallsim/studio/scene/setting-group'
+import { clockSpeed } from '@waterfallsim/studio/scene/nappe'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 /** One push in a pattern: its place on the lip, -100 at the left end and 100
  * at the right, and its moment in the round, 0 to 99. Both in percent. */

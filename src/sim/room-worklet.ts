@@ -1,9 +1,9 @@
-import { audioModule, sceneFailure } from './audio-module'
-import type { audioNodes } from './audio-nodes'
-import { afterFade } from './audio-timing'
-import { stripProcessor } from './strip-worklet'
-import { roomNetwork, type RoomFrame } from './room-network'
-import type { ReverbSettings } from './reverb-design'
+import { audioModule, sceneFailure } from '@waterfallsim/sdk/audio/module'
+import type { audioNodes } from '@waterfallsim/sdk/audio/nodes'
+import { afterFade } from '@waterfallsim/studio/scene/audio-timing'
+import { stripProcessor } from '@waterfallsim/studio/scene/strip-worklet'
+import { roomNetwork, type RoomFrame } from '@waterfallsim/studio/scene/room-network'
+import type { ReverbSettings } from '@waterfallsim/studio/scene/reverb-design'
 
 const name = 'cascade-room-network'
 export const roomSource = () => stripProcessor(name, roomNetwork.toString())

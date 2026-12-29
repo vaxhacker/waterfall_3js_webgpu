@@ -1,6 +1,6 @@
-import { dice } from '../reference/brush'
-import { tileNoise } from '../reference/noise'
-import { cells, clamp, mix, paintRelief, smooth } from '../reference/relief'
+import { dice } from '@waterfallsim/studio/ui/reference/brush'
+import { tileNoise } from '@waterfallsim/studio/ui/reference/noise'
+import { cells, clamp, mix, paintRelief, smooth } from '@waterfallsim/studio/ui/reference/relief'
 
 type Rgb = readonly [r: number, g: number, b: number]
 interface Bedding {

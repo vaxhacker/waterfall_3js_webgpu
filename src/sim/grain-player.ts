@@ -1,11 +1,11 @@
-import { chordPitch, moodPitch, writtenRoot } from './mood-design'
-import { noteOutputs, playableAt } from './note-output'
-import type { AudioDesign } from './audio-design'
-import type { audioNodes } from './audio-nodes'
-import { grainTrim } from './audio-water'
-import { grainNotes, grainRate, grainRoll, grainWindow } from './grain-score'
-import type { LiveGrain } from './grain-kernel'
-import { liveGrains } from './live-grains'
+import { chordPitch, moodPitch, writtenRoot } from '@waterfallsim/studio/scene/mood-design'
+import { noteOutputs, playableAt } from '@waterfallsim/studio/scene/note-output'
+import type { AudioDesign } from '@waterfallsim/studio/scene/audio-design'
+import type { audioNodes } from '@waterfallsim/sdk/audio/nodes'
+import { grainTrim } from '@waterfallsim/studio/scene/audio-water'
+import { grainNotes, grainRate, grainRoll, grainWindow } from '@waterfallsim/studio/scene/grain-score'
+import type { LiveGrain } from '@waterfallsim/studio/scene/grain-kernel'
+import { liveGrains } from '@waterfallsim/studio/scene/live-grains'
 
 export function grainShape(
   s: AudioDesign, seconds: number, position: number, pan: number, reverse = false, interval?: number,

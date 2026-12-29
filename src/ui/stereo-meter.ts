@@ -1,8 +1,8 @@
 import meterStyles from './styles/stereo-meter.css'
 import { html, LitElement, nothing } from 'lit'
-import type { MeterId, MeterReader, MeterStage } from '../sim/mixer'
-import { requiredElements } from './required-element'
-import { peakDb, sampleTogether, VisibleMeter } from './visible-meter'
+import type { MeterId, MeterReader, MeterStage } from '@waterfallsim/studio/scene/mixer'
+import { requiredElements } from '@waterfallsim/sdk/dom'
+import { peakDb, sampleTogether, VisibleMeter } from '@waterfallsim/studio/ui/visible-meter'
 
 const floor = -60
 const channels = [0, 1] as const

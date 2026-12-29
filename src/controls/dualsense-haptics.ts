@@ -1,5 +1,5 @@
-import { controllerOutput, selectPlaybackOutput } from '../sim/audio-output'
-import type { SenseOutput } from './sense-types'
+import { controllerOutput, selectPlaybackOutput } from '@waterfallsim/studio/scene/audio-output'
+import type { SenseOutput } from '@waterfallsim/studio/controls/sense-types'
 
 type Pulse = 'impact' | 'spray' | 'beat'
 

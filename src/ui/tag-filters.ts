@@ -1,11 +1,11 @@
-import { focusedKey } from '../controls/focused-key'
-import { tabIndexFor } from './tab-keys'
+import { focusedKey } from '@waterfallsim/sdk/input/focus'
+import { tabIndexFor } from '@waterfallsim/studio/ui/tab-keys'
 import { html, LitElement, nothing } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
-import { emit } from './events'
-import { keyStyles } from './control-styles'
+import { emit } from '@waterfallsim/studio/ui/events'
+import { keyStyles } from '@waterfallsim/studio/ui/control-styles'
 import filterStyles from './styles/tag-filters.css'
-import { icon } from './icons'
+import { icon } from '@waterfallsim/studio/ui/icons'
 
 export interface TagGroup {
   title: string

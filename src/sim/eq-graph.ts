@@ -1,7 +1,7 @@
-import { masterDelay } from '../audio/mastering'
-import { masteringLane, prepareMinimum } from './mastering-path'
-import { atAudioTime, audioNodes, stereoAnalysers, stereoSpectrum } from './audio-nodes'
-import { eqPlan, inputEQDefaults, outputEQDefaults, type EQBus, type EQSolo, type Tuning } from './equalizer'
+import { masterDelay } from '@waterfallsim/sdk/audio/mastering'
+import { masteringLane, prepareMinimum } from '@waterfallsim/sdk/audio/eq/mastering-path'
+import { atAudioTime, audioNodes, stereoAnalysers, stereoSpectrum } from '@waterfallsim/sdk/audio/nodes'
+import { eqPlan, inputEQDefaults, outputEQDefaults, type EQBus, type EQSolo, type Tuning } from '@waterfallsim/sdk/audio/eq/bands'
 
 type Plan = ReturnType<typeof eqPlan>
 type Bank = Plan['common']

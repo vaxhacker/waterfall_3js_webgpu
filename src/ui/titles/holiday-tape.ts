@@ -1,9 +1,9 @@
-import { once } from '../../sim/once'
-import { sheet, step, type Paper } from './brushes'
-import { drawn } from './drawn'
-import { capitals, fitName, safeArea, stand, unitOf, type Box } from './layout'
-import { pixelLines, pixelText, type Bitmap, type PixelPen } from './pixels'
-import type { TitleStyle } from './style'
+import { once } from '@waterfallsim/studio/scene/once'
+import { sheet, step, type Paper } from '@waterfallsim/studio/ui/titles/brushes'
+import { drawn } from '@waterfallsim/studio/ui/titles/drawn'
+import { capitals, fitName, safeArea, stand, unitOf, type Box } from '@waterfallsim/studio/ui/titles/layout'
+import { pixelLines, pixelText, type Bitmap, type PixelPen } from '@waterfallsim/studio/ui/titles/pixels'
+import type { TitleStyle } from '@waterfallsim/studio/ui/titles/style'
 
 const pen: PixelPen = { capital: 13, stroke: 2.1, set: 0.98, track: 32, slant: 0 }
 const write = (text: string) => pixelLines(text, pen)

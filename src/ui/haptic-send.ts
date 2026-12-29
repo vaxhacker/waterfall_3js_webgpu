@@ -1,8 +1,8 @@
 import { css, html, LitElement } from 'lit'
-import type { Bus } from '../sim/strip-catalog'
-import type { FallsAudio } from '../sim/sound'
-import { emit } from './events'
-import './controllers/pad-dial'
+import type { Bus } from '@waterfallsim/studio/scene/strip-catalog'
+import type { FallsAudio } from '@waterfallsim/studio/scene/sound'
+import { emit } from '@waterfallsim/studio/ui/events'
+import '@waterfallsim/studio/ui/controllers/pad-dial'
 
 export class HapticSend extends LitElement {
   static override properties = { bus: {}, compact: { type: Boolean } }

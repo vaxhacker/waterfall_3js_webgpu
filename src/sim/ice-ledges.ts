@@ -1,7 +1,7 @@
-import { chance, seepage, type RockEdge } from './ice-shape'
-import { capFoot, cliffForm } from './lake-cliff'
-import { rockOut, type RockProfile } from './rock-profile'
-import type { Settings } from './settings'
+import { chance, seepage, type RockEdge } from '@waterfallsim/studio/scene/ice-shape'
+import { capFoot, cliffForm } from '@waterfallsim/studio/scene/lake-cliff'
+import { rockOut, type RockProfile } from '@waterfallsim/studio/scene/rock-profile'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 const step = .05
 /** Beds lower than this stand in the hollow's way, so nothing hangs from them. */

@@ -1,8 +1,8 @@
-import { formatDb } from './level-reading'
-import type { SpectraReading } from '../sim/meter-tap'
-import { bands, decibels, hzAt, hzPosition, intensity, type SpectraFrame } from '../sim/spectra'
-import type { Display } from './spectra-display'
-import { palettes, spectrumInk, stops, type Ramp, type SpectraPalette } from './spectrum-ink'
+import { formatDb } from '@waterfallsim/studio/ui/level-reading'
+import type { SpectraReading } from '@waterfallsim/studio/scene/meter-tap'
+import { bands, decibels, hzAt, hzPosition, intensity, type SpectraFrame } from '@waterfallsim/studio/scene/spectra'
+import type { Display } from '@waterfallsim/studio/ui/spectra-display'
+import { palettes, spectrumInk, stops, type Ramp, type SpectraPalette } from '@waterfallsim/studio/ui/spectrum-ink'
 
 export const views = {
   'Waterfall': 'The brighter the stream, the louder the frequency. The current spectrum flows down over the older sound.',
@@ -21,7 +21,7 @@ export const views = {
 }
 export type SpectraView = keyof typeof views
 
-export { palettes, paletteKey, type SpectraPalette } from './spectrum-ink'
+export { palettes, paletteKey, type SpectraPalette } from '@waterfallsim/studio/ui/spectrum-ink'
 
 type Ink = CanvasRenderingContext2D
 export type Probe = { x: number, y: number }

@@ -7,9 +7,9 @@
  * lower pool and z toward the viewer. Water and rock read the same lines, so
  * the water lies on the stone. What stands on this land is in gorge-places.ts.
  */
-import { machineExcavated } from './machines'
-import { rockNoise } from './rock-profile'
-import type { Settings } from './settings'
+import { machineExcavated } from '@waterfallsim/studio/scene/machines'
+import { rockNoise } from '@waterfallsim/studio/scene/rock-profile'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 export const hasGorge = (s: Pick<Settings, 'region'>) => s.region === 'Basalt gorge'
 /** False where a city or a machine has taken the land away. */

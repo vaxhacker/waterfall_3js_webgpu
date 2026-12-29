@@ -1,4 +1,4 @@
-import type { oxide } from './oxide'
+import type { oxide } from '@waterfallsim/studio/audio/oxide'
 
 /**
  * A record stage and a playback head on a caller-owned delay line. The caller

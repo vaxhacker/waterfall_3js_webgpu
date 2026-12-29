@@ -1,6 +1,6 @@
-import { growth, growthRecipes } from '../sim/growth'
-import { branchRecipes } from '../sim/branches'
-import type { ParameterBankSpec } from './parameter-bank'
+import { growth, growthRecipes } from '@waterfallsim/studio/scene/growth'
+import { branchRecipes } from '@waterfallsim/studio/scene/branches'
+import type { ParameterBankSpec } from '@waterfallsim/studio/ui/parameter-bank'
 
 export const growthBank: ParameterBankSpec = {
   title: 'overgrowth',

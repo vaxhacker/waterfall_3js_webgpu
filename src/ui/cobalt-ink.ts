@@ -1,4 +1,4 @@
-import { fade, limit, noise, scatter, tau, type CobaltFace } from './cobalt-face'
+import { fade, limit, noise, scatter, tau, type CobaltFace } from '@waterfallsim/studio/ui/cobalt-face'
 
 type Context = OffscreenCanvasRenderingContext2D
 type Stops = readonly (readonly [at: number, color: string])[]

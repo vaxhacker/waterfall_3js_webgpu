@@ -1,6 +1,6 @@
-import type { Settings } from '../sim/settings'
-import type { Point } from './architecture'
-import type { Yard } from './foundry'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import type { Point } from '@waterfallsim/studio/graphics/architecture'
+import type { Yard } from '@waterfallsim/studio/graphics/foundry'
 
 // Dimensions in metres. Yard boxes take half extents. Only the footings
 // participate in the pool raster, so the upper works can overhang the water.

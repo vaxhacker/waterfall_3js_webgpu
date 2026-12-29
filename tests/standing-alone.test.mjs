@@ -28,7 +28,7 @@ for (const [part, limit] of Object.entries(parts))
       write: false,
       metafile: true,
       format: 'esm',
-      packages: 'external',
+      external: ['lit', 'three'],
       loader: {
         '.bin': 'empty',
         '.webp': 'empty',

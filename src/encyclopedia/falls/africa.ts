@@ -1,4 +1,4 @@
-import type { Fall } from '../entry'
+import type { Fall } from '@waterfallsim/studio/encyclopedia/entry'
 
 const victoria: Fall = {
   id: 'victoria',

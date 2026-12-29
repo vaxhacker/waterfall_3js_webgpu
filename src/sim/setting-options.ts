@@ -1,6 +1,6 @@
-import { desktopGlass } from './desktops'
-import { drawingLooks } from './drawing'
-import { industrialBeds } from './industrial'
+import { desktopGlass } from '@waterfallsim/studio/scene/desktops'
+import { drawingLooks } from '@waterfallsim/studio/scene/drawing'
+import { industrialBeds } from '@waterfallsim/studio/scene/industrial'
 
 // The lists behind each choice, the LFO dials and the window themes. The
 // terrain worker loads this file, so import only other plain lists here.

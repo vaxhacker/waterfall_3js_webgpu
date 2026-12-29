@@ -3,7 +3,7 @@
  * back from the graphics card, a few times a second. It feeds Synesthesia and
  * runs only while something there is in use.
  */
-import { mosaicHeight, mosaicWidth } from '../sim/picture-signals'
+import { mosaicHeight, mosaicWidth } from '@waterfallsim/studio/scene/picture-signals'
 import shader from './picture-reader.wgsl'
 
 // At 64 RGBA8 pixels a row is exactly 256 bytes, WebGPU's buffer copy alignment.

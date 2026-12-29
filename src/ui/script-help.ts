@@ -1,6 +1,6 @@
-import type { Line } from './script-shown'
-import { bindingCommands } from './script-bindings'
-import { things } from './script-things'
+import type { Line } from '@waterfallsim/studio/ui/script-shown'
+import { bindingCommands } from '@waterfallsim/studio/ui/script-bindings'
+import { things } from '@waterfallsim/studio/ui/script-things'
 
 /** Each entry is a real operation. Help and Tab use the same spelling as the
  * interpreter. Selecting an example fills the prompt without executing it. */

@@ -1,8 +1,8 @@
-import type { Variant } from './coverage'
-import { LocalReflection } from './local-reflection'
-import type { Body } from '../sim/dynamics'
-import type { OrbResponse } from '../sim/sphere-contacts'
-import type { Settings } from '../sim/settings'
+import type { Variant } from '@waterfallsim/studio/graphics/coverage'
+import { LocalReflection } from '@waterfallsim/studio/graphics/local-reflection'
+import type { Body } from '@waterfallsim/studio/scene/dynamics'
+import type { OrbResponse } from '@waterfallsim/studio/scene/sphere-contacts'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 import {
   SuspendedField,
   sphereFloats,
@@ -10,7 +10,7 @@ import {
   neckStart,
   neckStride,
   sphereStride,
-} from '../sim/suspended'
+} from '@waterfallsim/studio/scene/suspended'
 
 /** One small instance buffer per active world. The lens image points to the
  * existing bed texture, which is refreshed after the pool pass. */

@@ -1,4 +1,4 @@
-import type { SchemeName } from './macro-schemes'
+import type { SchemeName } from '@waterfallsim/studio/scene/macro-schemes'
 
 /** Panels chosen by hand, by scene name. Every other scene gets one from its
  * collection and colours. Someone's own choice comes before both. */

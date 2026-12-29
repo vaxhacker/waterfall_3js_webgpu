@@ -1,4 +1,4 @@
-import type { Slab, SlabTurns } from '../sim/monolith'
+import type { Slab, SlabTurns } from '@waterfallsim/studio/scene/monolith'
 
 // Orthographic turntable. The four faces use local metres, so the bands and
 // narrow vertical lights meet at exactly the same height on either side.

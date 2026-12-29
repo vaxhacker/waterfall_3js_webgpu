@@ -1,4 +1,4 @@
-import { defineApp } from './app-definition'
+import { defineApp } from '@waterfallsim/studio/ui/app-definition'
 
 export const pathfinderApp = defineApp({
   id: 'pathfinder', group: 'Video',

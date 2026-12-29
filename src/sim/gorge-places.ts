@@ -3,8 +3,8 @@
  * and maples of the shoulders, the rim and the near shore, and which rock the falls keep wet.
  * All of it in places of the scene, on the ground that basalt-gorge.ts lays.
  */
-import { archRise, crossing, gorgeForm, leaning, lowerDrop, type GorgeForm, type Spot } from './basalt-gorge'
-import type { Settings } from './settings'
+import { archRise, crossing, gorgeForm, leaning, lowerDrop, type GorgeForm, type Spot } from '@waterfallsim/studio/scene/basalt-gorge'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 const smooth = (a: number, b: number, x: number) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)))

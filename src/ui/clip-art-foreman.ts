@@ -1,8 +1,8 @@
 import { LitElement, type PropertyValues } from 'lit'
-import { atRest, idling, type Posture, showing, speaking } from './foreman-acting'
-import { type Hold, lowered, pointAt, swing } from './foreman-arm'
-import { foreman, type Pose } from './foreman-art'
-import { ShortMoves } from './short-moves'
+import { atRest, idling, type Posture, showing, speaking } from '@waterfallsim/studio/ui/foreman-acting'
+import { type Hold, lowered, pointAt, swing } from '@waterfallsim/studio/ui/foreman-arm'
+import { foreman, type Pose } from '@waterfallsim/studio/ui/foreman-art'
+import { ShortMoves } from '@waterfallsim/studio/ui/short-moves'
 import styles from './styles/clip-art-foreman.css'
 import ink from './styles/ink.css'
 

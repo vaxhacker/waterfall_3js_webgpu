@@ -1,4 +1,4 @@
-import { allocateTogether } from './resources'
+import { allocateTogether } from '@waterfallsim/studio/graphics/resources'
 
 const slots = ['Reflection', 'Pool', 'Mist', 'Wave normals', 'Caustics'] as const
 type Pass = (typeof slots)[number]

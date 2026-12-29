@@ -1,4 +1,4 @@
-import type { AltarFace, AltarVertex } from './altar'
+import type { AltarFace, AltarVertex } from '@waterfallsim/studio/graphics/altar'
 
 export type Point = AltarVertex
 export type Sculpture = ReturnType<typeof sculpt>

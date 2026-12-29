@@ -1,14 +1,14 @@
-import { horizonStyles, plantLayouts } from './scenery'
-import { waterfallShapes } from './designer'
-import { readDial } from './configured-dials'
-import { defineDials } from './dials'
-import { liquids, withLiquid, type Liquid } from './liquids'
-import { videoDefaults } from './video-rack'
+import { horizonStyles, plantLayouts } from '@waterfallsim/studio/scene/scenery'
+import { waterfallShapes } from '@waterfallsim/studio/scene/designer'
+import { readDial } from '@waterfallsim/studio/scene/configured-dials'
+import { defineDials } from '@waterfallsim/sdk/parameters/dials'
+import { liquids, withLiquid, type Liquid } from '@waterfallsim/studio/scene/liquids'
+import { videoDefaults } from '@waterfallsim/studio/scene/video-rack'
 import {
   beds, boltTypes, demos, detail, distortions, dropObjects, filters, horizons, lettering, lfoDials, looks,
   models, moonTypes, paths, planetTypes, plumageLevels, regions, shapes, shelters, sizes, skies, spaces, stocks,
   themes, weatherTypes, channels, type LfoKey,
-} from './setting-options'
+} from '@waterfallsim/studio/scene/setting-options'
 import startup from './config/startup.json'
 import camera from './config/camera.json'
 import effects from './config/effects.json'

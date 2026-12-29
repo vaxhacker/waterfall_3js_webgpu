@@ -1,6 +1,6 @@
-import { machine } from './hardware'
-import { valveBias, valveModel, valveSag, gridDrive } from './valve-design'
-import { defineDials } from './dials'
+import { machine } from '@waterfallsim/studio/scene/hardware'
+import { valveBias, valveModel, valveSag, gridDrive } from '@waterfallsim/studio/scene/valve-design'
+import { defineDials } from '@waterfallsim/sdk/parameters/dials'
 
 export const converterBanks = ['Original', 'Wide']
 export const noiseTypes = ['Triangular', 'Rectangular']

@@ -1,8 +1,8 @@
-import { amplitudeDb } from '../audio/decibels'
+import { amplitudeDb } from '@waterfallsim/sdk/audio/decibels'
 import { html, LitElement } from 'lit'
-import type { stereoStats } from '../audio/stereo-stats'
-import { foundation } from './foundation'
-import { sampleTogether, VisibleMeter } from './visible-meter'
+import type { stereoStats } from '@waterfallsim/sdk/audio/stereo-stats'
+import { foundation } from '@waterfallsim/studio/ui/foundation'
+import { sampleTogether, VisibleMeter } from '@waterfallsim/studio/ui/visible-meter'
 import styles from './styles/stereo-image-meter.css'
 
 type Reading = ReturnType<typeof stereoStats>

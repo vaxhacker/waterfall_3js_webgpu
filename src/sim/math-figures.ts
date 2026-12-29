@@ -1,8 +1,8 @@
-import { solidDensity } from './dynamics'
-import { liquids } from './liquids'
-import { blendFractions, shareOf } from './liquid-mix'
-import { swellTurns } from './ripples'
-import type { Settings } from './settings'
+import { solidDensity } from '@waterfallsim/studio/scene/dynamics'
+import { liquids } from '@waterfallsim/studio/scene/liquids'
+import { blendFractions, shareOf } from '@waterfallsim/studio/scene/liquid-mix'
+import { swellTurns } from '@waterfallsim/studio/scene/ripples'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 /** The four long swells of the pool. Match poolDisplacement in ripples.ts. `apart` is that of its SwellClock. */
 export interface SwellTerm {

@@ -1,4 +1,4 @@
-import type { XmasKind } from '../../sim/christmas'
+import type { XmasKind } from '@waterfallsim/studio/scene/christmas'
 
 export type Point3 = readonly [x: number, y: number, z: number]
 /** Random numbers from 0 to 1, always the same for one seed. */

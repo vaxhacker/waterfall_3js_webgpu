@@ -1,6 +1,6 @@
 import type { ReactiveControllerHost } from 'lit'
-import { emit } from './events'
-import type { Field } from './fields'
+import { emit } from '@waterfallsim/studio/ui/events'
+import type { Field } from '@waterfallsim/studio/ui/fields'
 
 const request = 'get-control-marks'
 

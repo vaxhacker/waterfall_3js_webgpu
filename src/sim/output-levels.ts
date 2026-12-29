@@ -1,5 +1,5 @@
-import { overlay } from './mood-design'
-import type { SoundScene } from './soundscape'
+import { overlay } from '@waterfallsim/studio/scene/mood-design'
+import type { SoundScene } from '@waterfallsim/studio/scene/soundscape'
 
 /** Triggers and effect pads inside the studio hear the common mix.
  * Reading the speaker slider there would gate a separate stream or

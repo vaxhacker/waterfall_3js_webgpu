@@ -1,9 +1,9 @@
-import { MusicAudition, musicResponses } from '../sim/music-motion'
-import { musicLooks, type MusicLook } from '../sim/music-looks'
-import { controls, type Parameter, type Settings } from '../sim/settings'
-import { addChainRoutes, chainPresets, sceneSuggestions, splitFalls, suggestedRoutes, waterfallMotion, waterfallSound, type Suggestions } from '../sim/sidechain-presets'
-import { signalCheck } from '../sim/visualizer'
-import { routeKeys } from './input-routing'
+import { MusicAudition, musicResponses } from '@waterfallsim/studio/scene/music-motion'
+import { musicLooks, type MusicLook } from '@waterfallsim/studio/scene/music-looks'
+import { controls, type Parameter, type Settings } from '@waterfallsim/studio/scene/settings'
+import { addChainRoutes, chainPresets, sceneSuggestions, splitFalls, suggestedRoutes, waterfallMotion, waterfallSound, type Suggestions } from '@waterfallsim/studio/scene/sidechain-presets'
+import { signalCheck } from '@waterfallsim/studio/scene/visualizer'
+import { routeKeys } from '@waterfallsim/studio/ui/input-routing'
 
 export const scopes = ['Detector only', 'Targets only', 'Detector and targets', 'Include picture'] as const
 export type Scope = (typeof scopes)[number]

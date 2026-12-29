@@ -1,5 +1,5 @@
-import { PIT } from '../sim/hearth'
-import type { Settings } from '../sim/settings'
+import { PIT } from '@waterfallsim/studio/scene/hearth'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 type Point = [number, number, number]
 type Triangle = (a: Point, b: Point, c: Point, material: number, shade: number) => void

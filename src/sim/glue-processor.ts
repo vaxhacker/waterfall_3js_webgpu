@@ -1,7 +1,7 @@
-import { glueCell } from './glue-cell'
-import { glueAttack, glueRelease, glueVoice } from './glue-models'
-import { glue, glueKeys, type GlueDesign } from './glue-design'
-import { meterFeed } from './worklet-meter'
+import { glueCell } from '@waterfallsim/studio/scene/glue-cell'
+import { glueAttack, glueRelease, glueVoice } from '@waterfallsim/studio/scene/glue-models'
+import { glue, glueKeys, type GlueDesign } from '@waterfallsim/studio/scene/glue-design'
+import { meterFeed } from '@waterfallsim/studio/scene/worklet-meter'
 
 export interface GlueMeter {
   reduction: number

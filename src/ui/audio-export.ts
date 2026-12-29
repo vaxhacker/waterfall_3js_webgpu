@@ -1,14 +1,14 @@
 import { html, LitElement, nothing, type PropertyValues } from 'lit'
-import { exportName } from '../brand'
-import { encodeTake, type AudioFormat, type TakeBlock } from '../sim/audio-export'
-import type { PcmSource } from '../sim/pcm-source'
-import { foundation } from './foundation'
-import { MediaFile } from './media-file'
-import './audio-format-picker'
+import { exportName } from '@waterfallsim/studio/app/brand'
+import { encodeTake, type AudioFormat, type TakeBlock } from '@waterfallsim/studio/scene/audio-export'
+import type { PcmSource } from '@waterfallsim/studio/scene/pcm-source'
+import { foundation } from '@waterfallsim/studio/ui/foundation'
+import { MediaFile } from '@waterfallsim/studio/ui/media-file'
+import '@waterfallsim/studio/ui/audio-format-picker'
 import controls from './styles/audio-file-controls.css'
 import styles from './styles/audio-export.css'
-import './file-transfer'
-import './progress'
+import '@waterfallsim/studio/ui/file-transfer'
+import '@waterfallsim/studio/ui/progress'
 
 const durations = [5, 15, 30, 60, 120]
 type Recording = { tap: ReturnType<PcmSource['capture']>, timer: number, started: boolean, closing: boolean }

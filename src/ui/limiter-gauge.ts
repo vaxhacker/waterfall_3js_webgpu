@@ -1,9 +1,9 @@
 import { LitElement, html } from 'lit'
-import type { FallsAudio } from '../sim/sound'
-import { foundation } from './foundation'
-import { VisibleMeter } from './visible-meter'
-import { needleScale } from './needle-gauge'
-import './peak-bank'
+import type { FallsAudio } from '@waterfallsim/studio/scene/sound'
+import { foundation } from '@waterfallsim/studio/ui/foundation'
+import { VisibleMeter } from '@waterfallsim/studio/ui/visible-meter'
+import { needleScale } from '@waterfallsim/studio/ui/needle-gauge'
+import '@waterfallsim/studio/ui/peak-bank'
 import styles from './styles/limiter-gauge.css'
 
 // An off-scale pivot keeps the needle on a shallow arc. The logarithmic

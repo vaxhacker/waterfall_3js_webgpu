@@ -1,5 +1,5 @@
-import { readLetters, writeLetters } from './letters'
-import { settingGroup } from './setting-group'
+import { readLetters, writeLetters } from '@waterfallsim/studio/scene/letters'
+import { settingGroup } from '@waterfallsim/studio/scene/setting-group'
 
 /** Each slot drives instances i, i + 16, ... in floraVS. An absent slot
  * inherits the automatic bank. A null slot is deliberately empty. */

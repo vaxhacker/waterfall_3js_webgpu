@@ -1,12 +1,12 @@
 import { html, svg, type ReactiveControllerHost } from 'lit'
-import type { Horse } from '../../gpu/horse-sites'
-import type { PlacedHorse } from '../../sim/placed-horses'
-import type { Settings } from '../../sim/settings'
-import type { Terrain } from '../../sim/terrain'
-import { BankMap } from '../bank-map'
-import { choice, Chosen } from '../chosen'
+import type { Horse } from '@waterfallsim/studio/graphics/horse-sites'
+import type { PlacedHorse } from '@waterfallsim/studio/scene/placed-horses'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import type { Terrain } from '@waterfallsim/studio/scene/terrain'
+import { BankMap } from '@waterfallsim/studio/ui/bank-map'
+import { choice, Chosen } from '@waterfallsim/studio/ui/chosen'
 import styles from '../styles/horse-map.css'
-import { paddockOf } from './paddock'
+import { paddockOf } from '@waterfallsim/studio/ui/ranch/paddock'
 
 const colors: Record<PlacedHorse['coat'], string> = {
   Bay: '#974422', Black: '#292334', Palomino: '#e0a65c', Grey: '#c6c6c2', Chestnut: '#bf562d',

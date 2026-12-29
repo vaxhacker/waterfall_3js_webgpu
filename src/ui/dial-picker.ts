@@ -1,5 +1,5 @@
 import type { TemplateResult } from 'lit'
-import { FacePicker, type FaceChoice } from './face-picker'
+import { FacePicker, type FaceChoice } from '@waterfallsim/studio/ui/face-picker'
 import styles from './styles/dial-picker.css'
 
 /** A compact illustrated readout. Bind .value and .options, then handle

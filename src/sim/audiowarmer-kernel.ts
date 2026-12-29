@@ -9,12 +9,12 @@
  * plus says that it is a number. Without it the browser can lose sight of that
  * once many strips have a warmer, and then makes a small object for every sample.
  */
-import type { triode } from '../audio/triode'
-import type { oxide } from '../audio/oxide'
-import type { bandBend } from './audiowarmer-bands'
-import type { warmStage } from './audiowarmer-color'
-import type { halfBand } from './half-band'
-import type { squeeze, WarmFrame } from './audiowarmer-catalog'
+import type { triode } from '@waterfallsim/studio/audio/triode'
+import type { oxide } from '@waterfallsim/studio/audio/oxide'
+import type { bandBend } from '@waterfallsim/studio/scene/audiowarmer-bands'
+import type { warmStage } from '@waterfallsim/studio/scene/audiowarmer-color'
+import type { halfBand } from '@waterfallsim/studio/scene/half-band'
+import type { squeeze, WarmFrame } from '@waterfallsim/studio/scene/audiowarmer-catalog'
 
 export function warmKernel(
   rate: number, initial: WarmFrame, curve: typeof squeeze, half: typeof halfBand, narrow: Float64Array, wide: Float64Array,

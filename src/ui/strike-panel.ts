@@ -1,6 +1,6 @@
 import { html, nothing } from 'lit'
-import { strikeHigh, strikes } from '../sim/strike-design'
-import { InstrumentPanel } from './instrument-panel'
+import { strikeHigh, strikes } from '@waterfallsim/studio/scene/strike-design'
+import { InstrumentPanel } from '@waterfallsim/studio/ui/instrument-panel'
 import styles from './styles/strike-panel.css'
 
 type Gate = 'audioDidgeridooStrike' | 'audioSankyokuStrike' | 'audioSteelStrike' | 'audioPanFordStrike'

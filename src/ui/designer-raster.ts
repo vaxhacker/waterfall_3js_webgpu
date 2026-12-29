@@ -1,4 +1,4 @@
-import type { DesignerJob } from './designer-paint'
+import type { DesignerJob } from '@waterfallsim/studio/ui/designer-paint'
 
 declare const DESIGNER_WORKER_SOURCE: string
 type Present = (image: ImageBitmap, probing: boolean) => void

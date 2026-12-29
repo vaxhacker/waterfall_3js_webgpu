@@ -1,7 +1,7 @@
-import { controlOwner } from './control-owner'
-import { channels, type Channel } from './setting-options'
-import { isPictureLane, scoreSource, sensorIndex } from './scene-signals'
-import type { ChainLane, LfoClock, Settings } from './settings'
+import { controlOwner } from '@waterfallsim/studio/scene/control-owner'
+import { channels, type Channel } from '@waterfallsim/studio/scene/setting-options'
+import { isPictureLane, scoreSource, sensorIndex } from '@waterfallsim/studio/scene/scene-signals'
+import type { ChainLane, LfoClock, Settings } from '@waterfallsim/studio/scene/settings'
 
 export const mixModes = ['Mix', 'Add', 'Subtract', 'Multiply'] as const
 export const sourceLimit = 3

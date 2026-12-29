@@ -1,7 +1,7 @@
-import type { Settings } from '../sim/settings'
-import { clamp, IceBrush, mix, ripple, speckle, type Surface } from './ice-brush'
-import { type Falls, tipOf } from './ice-layout'
-import { smooth } from './ice-forms'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { clamp, IceBrush, mix, ripple, speckle, type Surface } from '@waterfallsim/studio/ui/ice-brush'
+import { type Falls, tipOf } from '@waterfallsim/studio/ui/ice-layout'
+import { smooth } from '@waterfallsim/studio/ui/ice-forms'
 
 interface Blade {
   id: number

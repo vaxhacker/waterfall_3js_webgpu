@@ -1,7 +1,7 @@
 import { Box3, Frustum, Matrix4, Vector3, WebGPUCoordinateSystem } from 'three'
-import type { Settings } from '../sim/settings'
-import { floodLimit } from '../sim/flood-memory'
-import type { populate, Scans } from './field'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { floodLimit } from '@waterfallsim/studio/scene/flood-memory'
+import type { populate, Scans } from '@waterfallsim/studio/graphics/field'
 
 export type Placements = ReturnType<typeof populate>
 

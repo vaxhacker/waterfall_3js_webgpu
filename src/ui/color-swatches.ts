@@ -1,8 +1,8 @@
-import { inputDispatcher } from '../controls/input-dispatcher'
+import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import { html, LitElement } from 'lit'
-import { emit } from './events'
-import { icon } from './icons'
-import { radioPlace } from './radio-keys'
+import { emit } from '@waterfallsim/studio/ui/events'
+import { icon } from '@waterfallsim/studio/ui/icons'
+import { radioPlace } from '@waterfallsim/studio/ui/radio-keys'
 import styles from './styles/color-swatches.css'
 
 const colors = [

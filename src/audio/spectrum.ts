@@ -1,5 +1,5 @@
-import { powerDb } from './decibels'
-import { fourier, separate } from './fourier'
+import { powerDb } from '@waterfallsim/sdk/audio/decibels'
+import { fourier, separate } from '@waterfallsim/sdk/audio/fourier'
 
 /** One-sided line peaks in dBFS. Feed the exact PCM captured for the
  * waveform. The display may smooth its drawing, never the measurement.

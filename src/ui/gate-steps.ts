@@ -1,7 +1,7 @@
 import { html, LitElement } from 'lit'
-import type { Parameter } from '../sim/settings'
-import { emit } from './events'
-import { keyStyles } from './control-styles'
+import type { Parameter } from '@waterfallsim/studio/scene/settings'
+import { emit } from '@waterfallsim/studio/ui/events'
+import { keyStyles } from '@waterfallsim/studio/ui/control-styles'
 import styles from './styles/gate-steps.css'
 
 /** Each button changes one bit of the saved pattern, even during playback. */

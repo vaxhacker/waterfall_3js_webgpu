@@ -1,7 +1,7 @@
-import { hasGorge, lowerDrop } from './basalt-gorge'
-import { packRock, rockLedges, rockNoise, rockOut, rockRows, rockVectors, type RockProfile } from './rock-profile'
-import { slideFront, slideShape, slides, slideTop } from './rock-slide'
-import type { Settings } from './settings'
+import { hasGorge, lowerDrop } from '@waterfallsim/studio/scene/basalt-gorge'
+import { packRock, rockLedges, rockNoise, rockOut, rockRows, rockVectors, type RockProfile } from '@waterfallsim/studio/scene/rock-profile'
+import { slideFront, slideShape, slides, slideTop } from '@waterfallsim/studio/scene/rock-slide'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 // Water running down the front of rock-profile.ts, in lanes from the lip to the
 // pool. slide.wgsl draws a mesh from the table, so both hold the same path.

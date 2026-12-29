@@ -1,6 +1,6 @@
 import { svg } from 'lit'
-import { fist, wrist } from './foreman-hands'
-import { Pen } from './ink'
+import { fist, wrist } from '@waterfallsim/studio/ui/foreman-hands'
+import { Pen } from '@waterfallsim/studio/ui/ink'
 
 // The arm that holds the pointer. Only the tip is given: the pointer and his
 // two bones keep their length, and the elbow goes where they put it. All of it

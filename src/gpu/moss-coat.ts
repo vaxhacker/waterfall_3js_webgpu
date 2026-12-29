@@ -1,13 +1,20 @@
-import { type LichenKind, lichenGrows, lichenKinds, type MossKind, mossGrows, mossKinds } from '../sim/moss'
-import { slides } from '../sim/rock-slide'
-import type { Settings } from '../sim/settings'
-import { hasTreeRoots } from '../sim/tree-roots'
-import type { Support } from './mesh-survey'
-import type { StrandPlan } from './moss-plan'
-import { MossStrands } from './moss-strands'
-import { MossTiles } from './moss-tiles'
-import type { QualityLevel } from './render-quality'
-import { allocateTogether } from './resources'
+import {
+  type LichenKind,
+  lichenGrows,
+  lichenKinds,
+  type MossKind,
+  mossGrows,
+  mossKinds,
+} from '@waterfallsim/studio/scene/moss'
+import { slides } from '@waterfallsim/studio/scene/rock-slide'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { hasTreeRoots } from '@waterfallsim/studio/scene/tree-roots'
+import type { Support } from '@waterfallsim/studio/graphics/mesh-survey'
+import type { StrandPlan } from '@waterfallsim/studio/graphics/moss-plan'
+import { MossStrands } from '@waterfallsim/studio/graphics/moss-strands'
+import { MossTiles } from '@waterfallsim/studio/graphics/moss-tiles'
+import type { QualityLevel } from '@waterfallsim/studio/graphics/render-quality'
+import { allocateTogether } from '@waterfallsim/studio/graphics/resources'
 
 /** Layers of the sheet that each kind is made of. See moss-tiles.wgsl. */
 const mossLayers: Record<MossKind, readonly number[]> = {

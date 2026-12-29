@@ -1,5 +1,5 @@
 import { html, svg } from 'lit'
-import { brand } from '../brand'
+import { brand } from '@waterfallsim/studio/app/brand'
 
 // A stamped brass plate and the same three drops in the glass of the scope.
 export const nameplate = html`<div class="nameplate" aria-hidden="true">

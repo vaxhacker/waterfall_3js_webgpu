@@ -1,8 +1,8 @@
-import { gorgeForm, gorgeLand } from '../../sim/basalt-gorge'
-import { cliffForm } from '../../sim/lake-cliff'
-import type { Settings } from '../../sim/settings'
-import { hillHeights } from '../foothills'
-import { lakeLand, landSettings } from '../lake-cliff'
+import { gorgeForm, gorgeLand } from '@waterfallsim/studio/scene/basalt-gorge'
+import { cliffForm } from '@waterfallsim/studio/scene/lake-cliff'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { hillHeights } from '@waterfallsim/studio/graphics/foothills'
+import { lakeLand, landSettings } from '@waterfallsim/studio/graphics/lake-cliff'
 
 /** The streets on both sides of the basin in sluice.ts. Behind the falls they lie a hand lower. */
 const streets = 0.16

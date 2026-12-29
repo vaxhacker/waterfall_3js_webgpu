@@ -1,6 +1,6 @@
-import { floatWaveBlock, floatWaveHeader } from '../audio/float-wave'
-import { createPcmMaster, type PcmSettings } from '../audio/pcm-master'
-import { encodeMp3 } from './mp3-export'
+import { floatWaveBlock, floatWaveHeader } from '@waterfallsim/studio/audio/float-wave'
+import { createPcmMaster, type PcmSettings } from '@waterfallsim/studio/audio/pcm-master'
+import { encodeMp3 } from '@waterfallsim/studio/scene/mp3-export'
 
 export type TakeBlock = { left: Float32Array, right: Float32Array, at: number }
 export type AudioFormat =

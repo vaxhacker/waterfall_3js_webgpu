@@ -1,10 +1,10 @@
-import { sourceText, type Value } from './script-data'
-import { controls, preset, type Parameter } from '../sim/settings'
-import { choices, isChoice, isSwitch, isText } from './catalog'
-import type { Field } from './fields'
-import { numberEditor } from './number-editors'
-import { literalValue } from './parameter-help'
-import { known } from './setting-finder'
+import { sourceText, type Value } from '@waterfallsim/studio/ui/script-data'
+import { controls, preset, type Parameter } from '@waterfallsim/studio/scene/settings'
+import { choices, isChoice, isSwitch, isText } from '@waterfallsim/studio/ui/catalog'
+import type { Field } from '@waterfallsim/studio/ui/fields'
+import { numberEditor } from '@waterfallsim/studio/ui/number-editors'
+import { literalValue } from '@waterfallsim/studio/ui/parameter-help'
+import { known } from '@waterfallsim/studio/ui/setting-finder'
 
 /** What settings are called at the prompt, and how their values read there. */
 

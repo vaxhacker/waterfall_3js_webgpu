@@ -1,8 +1,8 @@
-import type { SpaceProgram } from './room-network'
-import { vintageRoom } from './vintage-room-design'
-import { brand } from '../brand'
-import { defineDials } from './dials'
-import { areaReverb } from './environmental-design'
+import type { SpaceProgram } from '@waterfallsim/studio/scene/room-network'
+import { vintageRoom } from '@waterfallsim/studio/scene/vintage-room-design'
+import { brand } from '@waterfallsim/studio/app/brand'
+import { defineDials } from '@waterfallsim/sdk/parameters/dials'
+import { areaReverb } from '@waterfallsim/studio/scene/environmental-design'
 
 // Indices are stored in scene files. Keep the original gorge and measured
 // responses in their original order, then append synthetic designs.

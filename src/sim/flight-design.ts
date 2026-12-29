@@ -1,4 +1,4 @@
-import { gridDrive, valveBias, valveModel, valveSag } from './valve-design'
+import { gridDrive, valveBias, valveModel, valveSag } from '@waterfallsim/studio/scene/valve-design'
 
 export const flightModes = ['Original', 'Studio'] as const
 export const echoBeats = [1 / 4, 1 / 3, 1 / 2, 3 / 4, 1, 3 / 2, 2] as const

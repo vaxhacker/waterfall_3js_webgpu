@@ -1,4 +1,4 @@
-import type { GestureId } from './macro-gestures'
+import type { GestureId } from '@waterfallsim/studio/scene/macro-gestures'
 
 // Each gesture has a lead distance from centre and two playable directions.
 // A negative distance means pushing right makes the scene quieter.

@@ -1,6 +1,6 @@
-import { lichenKinds, mossKinds } from '../sim/moss'
-import { sheetFrame } from './mode-samples'
-import type { Stone } from './stone-picker'
+import { lichenKinds, mossKinds } from '@waterfallsim/studio/scene/moss'
+import { sheetFrame } from '@waterfallsim/studio/ui/mode-samples'
+import type { Stone } from '@waterfallsim/studio/ui/stone-picker'
 import sheet from './samples/moss.webp'
 
 // Drawn stones: seven mosses, then seven lichens, in the order of their kinds.

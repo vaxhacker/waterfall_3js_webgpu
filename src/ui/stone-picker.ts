@@ -1,8 +1,8 @@
-import { inputDispatcher } from '../controls/input-dispatcher'
+import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import { html, LitElement, nothing, type PropertyValues } from 'lit'
-import { type Arc, arcPoint } from './arc-slider'
-import { emit } from './events'
-import { radioPlace } from './radio-keys'
+import { type Arc, arcPoint } from '@waterfallsim/studio/ui/arc-slider'
+import { emit } from '@waterfallsim/studio/ui/events'
+import { radioPlace } from '@waterfallsim/studio/ui/radio-keys'
 import styles from './styles/stone-picker.css'
 
 export interface Stone<T extends string = string> { id: T, /** The style of its picture. */ picture: string }

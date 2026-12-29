@@ -1,8 +1,8 @@
 import { Color, SRGBColorSpace } from 'three'
-import { parseHex } from './color'
-import type { Settings } from './settings'
-import { gradeDefaults, gradeKeys, type GradeSettings, type Zone } from './zones'
-import { followKey, spatialEffects } from './zone-effects'
+import { parseHex } from '@waterfallsim/studio/scene/color'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { gradeDefaults, gradeKeys, type GradeSettings, type Zone } from '@waterfallsim/studio/scene/zones'
+import { followKey, spatialEffects } from '@waterfallsim/studio/scene/zone-effects'
 
 // Keep version-one keys valid for scene, route and macro round trips. They
 // are no longer choices in the editor, search, pins or new assignments.

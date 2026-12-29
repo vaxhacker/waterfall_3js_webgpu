@@ -1,4 +1,4 @@
-import { controls, type Parameter } from './settings'
+import { controls, type Parameter } from '@waterfallsim/studio/scene/settings'
 
 // Each route maps a dimensionless source to the destination's own units.
 // An SC source range uses percent of the envelope before depth. An LFO

@@ -1,6 +1,6 @@
 import { html, LitElement, type PropertyValues } from 'lit'
-import { emit } from './events'
-import { gamepad, keyboard } from './gamepad-mirror'
+import { emit } from '@waterfallsim/studio/ui/events'
+import { gamepad, keyboard } from '@waterfallsim/studio/ui/gamepad-mirror'
 import styles from './styles/input-mirror.css'
 
 export interface MirrorInput { source: string; phase: 'press' | 'release' | 'select' }

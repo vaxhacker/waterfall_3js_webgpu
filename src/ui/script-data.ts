@@ -1,4 +1,4 @@
-import { Fields, type Value as ScriptValue, type Spend } from '../sim/waterfall-script'
+import { Fields, type Value as ScriptValue, type Spend } from '@waterfallsim/studio/scene/waterfall-script'
 export type { Spend }
 
 /** The sound editors exchange only plain data. Setting names and route

@@ -1,11 +1,11 @@
-import type { Slab } from '../sim/monolith'
-import type { Settings } from '../sim/settings'
+import type { Slab } from '@waterfallsim/studio/scene/monolith'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
-import { sculpt, type Sculpture } from './altar-sculpt'
-import { chacmool } from './altar-chacmool'
-import { grove } from './altar-grove'
-import { coven } from './altar-coven'
-import { yemaya } from './altar-yemaya'
+import { sculpt, type Sculpture } from '@waterfallsim/studio/graphics/altar-sculpt'
+import { chacmool } from '@waterfallsim/studio/graphics/altar-chacmool'
+import { grove } from '@waterfallsim/studio/graphics/altar-grove'
+import { coven } from '@waterfallsim/studio/graphics/altar-coven'
+import { yemaya } from '@waterfallsim/studio/graphics/altar-yemaya'
 
 const offerings: Partial<Record<Settings['altarForm'], (kit: Sculpture) => void>> = {
   'Chac Mool': chacmool,

@@ -1,9 +1,9 @@
-import { inputDispatcher } from '../controls/input-dispatcher'
+import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import type { LitElement, ReactiveController, ReactiveControllerHost } from 'lit'
-import type { SettingHold } from '../sim/drivers'
-import type { Parameter } from '../sim/settings'
-import { retireWhenHidden, type SceneGesture } from './scene-gesture'
-import { emit } from './events'
+import type { SettingHold } from '@waterfallsim/studio/scene/drivers'
+import type { Parameter } from '@waterfallsim/studio/scene/settings'
+import { retireWhenHidden, type SceneGesture } from '@waterfallsim/studio/ui/scene-gesture'
+import { emit } from '@waterfallsim/studio/ui/events'
 
 // A pad can own several settings on the same element. Only the last
 // release clears its outline.

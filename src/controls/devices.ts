@@ -1,14 +1,16 @@
-import { ExplorerKeys } from './explorer-keys'
-import { AppBindings, type FocusedApp } from './app-bindings'
-import { Router, route, type Route, type Target } from './bindings'
-import { ControllerPorts } from './controllers/ports'
-import { PadBook, copyProgram, tuneLevels, type Program } from './controllers/profiles'
-import { keySource, padChannels, padSource, plainInput, sourceLabel } from './input-names'
-import { DualSenseTriggers } from './dualsense'
-import { sensePreferences } from './sense-types'
-import { SenseEffects } from './sense-effects'
-import { defaultDeadZone, defaultProfile, readRoutes, type BindingState, type Profile } from './profiles'
-export { keySource, sourceLabel } from './input-names'
+import { controlFor, padLevels } from '@waterfallsim/sdk/input/gamepads'
+export { padLevels } from '@waterfallsim/sdk/input/gamepads'
+import { ExplorerKeys } from '@waterfallsim/studio/controls/explorer-keys'
+import { AppBindings, type FocusedApp } from '@waterfallsim/studio/controls/app-bindings'
+import { Router, route, type Route, type Target } from '@waterfallsim/studio/controls/bindings'
+import { ControllerPorts } from '@waterfallsim/studio/controls/controllers/ports'
+import { PadBook, copyProgram, tuneLevels, type Program } from '@waterfallsim/studio/controls/controllers/profiles'
+import { keySource, padChannels, padSource, plainInput, sourceLabel } from '@waterfallsim/sdk/input/names'
+import { DualSenseTriggers } from '@waterfallsim/studio/controls/dualsense'
+import { sensePreferences } from '@waterfallsim/studio/controls/sense-types'
+import { SenseEffects } from '@waterfallsim/studio/controls/sense-effects'
+import { defaultDeadZone, defaultProfile, readRoutes, type BindingState, type Profile } from '@waterfallsim/studio/controls/profiles'
+export { keySource, sourceLabel } from '@waterfallsim/sdk/input/names'
 
 const storageKey = 'waterfallsim.bindings.v2'
 const legacyKey = 'waterfallsim.bindings.v1'
@@ -43,31 +45,6 @@ function storedProfile() {
   const current = localStorage.getItem(storageKey)
   const raw = current ?? localStorage.getItem(legacyKey) ?? null
   return { raw, legacy: current == null && raw !== null }
-}
-
-export function padLevels(pad: Gamepad, deadZone: number) {
-  const prefix = pad.mapping === 'standard' ? 'pad:' : 'raw:'
-  const values = new Map<string, number>()
-  pad.buttons.forEach(({ value, pressed }, i) => {
-    const amount = value || Number(pressed)
-    if (amount > 0) values.set(`${prefix}b${i}`, amount)
-  })
-  // A standard stick is a single vector. Keep its angle across the dead
-  // zone and cap diagonal travel at the same speed as straight travel.
-  pad.axes.forEach((value, i) => {
-    const partner = pad.mapping === 'standard' && i < 4 ? pad.axes[i ^ 1] ?? 0 : 0
-    axisLevel(values, `${prefix}a${i}`, value, partner, deadZone)
-  })
-  return values
-}
-
-// A stick can roll from X to Y without passing through neutral. Arm the
-// whole stick together, and both signs of each unpaired axis together.
-function controlFor(id: string) {
-  if (id[4] !== 'a') return id
-  const axis = Number(id.slice(5, -1))
-  if (id.startsWith('pad:') && axis < 4) return axis < 2 ? 'left' : 'right'
-  return id.slice(0, -1)
 }
 
 export interface InputMonitor {

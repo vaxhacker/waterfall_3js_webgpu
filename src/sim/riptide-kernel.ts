@@ -1,8 +1,8 @@
-import type { oxide } from '../audio/oxide'
-import type { triode } from '../audio/triode'
-import type { warmStage } from './audiowarmer-color'
-import type { halfBand } from './half-band'
-import type { riptideBend, RiptideFrame, riptideRoutes } from './riptide-design'
+import type { oxide } from '@waterfallsim/studio/audio/oxide'
+import type { triode } from '@waterfallsim/studio/audio/triode'
+import type { warmStage } from '@waterfallsim/studio/scene/audiowarmer-color'
+import type { halfBand } from '@waterfallsim/studio/scene/half-band'
+import type { riptideBend, RiptideFrame, riptideRoutes } from '@waterfallsim/studio/scene/riptide-design'
 
 /** One driven path per ear. All the sums, including the dry blend, happen
  * at the internal rate. Only the final linked sample limiter runs at host

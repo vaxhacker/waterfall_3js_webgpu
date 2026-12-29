@@ -1,5 +1,5 @@
-import { limiterAlgorithms } from '../audio/peak-limiter'
-import { defineDials, extendDials } from './dials'
+import { limiterAlgorithms } from '@waterfallsim/studio/audio/peak-limiter'
+import { defineDials, extendDials } from '@waterfallsim/sdk/parameters/dials'
 
 export const limiterFactors = [1, 2, 4, 8] as const
 export const limiterOptions = {

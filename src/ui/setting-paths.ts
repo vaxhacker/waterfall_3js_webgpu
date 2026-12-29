@@ -1,5 +1,5 @@
-import { appTitles, type AppTitleId } from '../app-titles'
-import type { InstrumentId } from './instrument-catalog'
+import { appTitles, type AppTitleId } from '@waterfallsim/studio/app/app-titles'
+import type { InstrumentId } from '@waterfallsim/studio/ui/instrument-catalog'
 
 export const appLocation = (id: AppTitleId) => `Apps › ${appTitles[id]}`
 

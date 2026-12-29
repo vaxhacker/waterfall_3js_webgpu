@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { readdir, readFile } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
-import { folder, list, readScenes } from '../build/picture-source.mjs'
+import { drawingSource, folder, list, readScenes } from '../build/picture-source.mjs'
 import { build } from 'esbuild'
 import { setImmediate as turn } from 'node:timers/promises'
 
@@ -226,6 +226,17 @@ test('a stalled download gives way to a drawing', async (t) => {
       queue.dispose()
     }
   }
+})
+
+test('gallery signatures follow the resolved renderer and retain changes to calls and targets', () => {
+  const file = 'src/gpu/scene.ts'
+  const original = '@waterfallsim/studio/graphics/light'
+  const source = "import { draw } from '" + original + "'\ndraw(1)"
+  const canonical = (text, path) => drawingSource(file, text, [{ original, path }])
+  const same = "import { draw } from './light'\ndraw(1)"
+  assert.equal(canonical(source, 'src/gpu/light.ts'), same)
+  assert.notEqual(canonical(source, 'src/gpu/other.ts'), same)
+  assert.notEqual(canonical(source.replace('draw(1)', 'draw(2)'), 'src/gpu/light.ts'), same)
 })
 
 test('every scene and tour has a picture that shows it as it is now', async () => {

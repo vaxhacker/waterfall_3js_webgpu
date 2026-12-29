@@ -4,8 +4,8 @@
  * The first pipelines of the page need only this. What grows the parts brings
  * the scenes along, so nothing here may import it.
  */
-import { namedPasses } from '../part-passes'
-import type { XmasDrawing } from './parts'
+import { namedPasses } from '@waterfallsim/studio/graphics/part-passes'
+import type { XmasDrawing } from '@waterfallsim/studio/graphics/christmas/parts'
 import firShader from './fir.wgsl'
 import lightsShader from './lights.wgsl'
 import baublesShader from './baubles.wgsl'

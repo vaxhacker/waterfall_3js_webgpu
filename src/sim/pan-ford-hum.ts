@@ -1,5 +1,5 @@
-import type { AudioDesign } from './audio-design'
-import type { VoiceNodes } from './voice'
+import type { AudioDesign } from '@waterfallsim/studio/scene/audio-design'
+import type { VoiceNodes } from '@waterfallsim/studio/scene/voice'
 
 /** The octave below the root, the root and its fifth. Each part has its own
  * level and swells once in this many seconds, so they rarely rise together. */

@@ -1,6 +1,6 @@
-import type { gainWindow } from './gain-window'
-import type { peakCurve } from './peak-limiter'
-import type { PeakFactor, peakInterpolator } from './true-peak'
+import type { gainWindow } from '@waterfallsim/studio/audio/gain-window'
+import type { peakCurve } from '@waterfallsim/studio/audio/peak-limiter'
+import type { PeakFactor, peakInterpolator } from '@waterfallsim/studio/audio/true-peak'
 
 /** One independent channel. Split, never stack, the host delay between a
  * sample attack and the final intersample detector. A change of voicing

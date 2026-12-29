@@ -1,8 +1,8 @@
 import { html, LitElement, nothing } from 'lit'
-import { rackWires } from '../sim/video-rack'
-import { emit } from './events'
-import type { Lead, PatchCords } from './patch-cords'
-import './patch-cords'
+import { rackWires } from '@waterfallsim/studio/scene/video-rack'
+import { emit } from '@waterfallsim/studio/ui/events'
+import type { Lead, PatchCords } from '@waterfallsim/studio/ui/patch-cords'
+import '@waterfallsim/studio/ui/patch-cords'
 import styles from './styles/video-patch-bay.css'
 
 // Three sockets per plate. The five normalled video links follow the signal

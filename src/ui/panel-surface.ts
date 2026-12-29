@@ -1,8 +1,8 @@
 import { html, LitElement, nothing } from 'lit'
-import type { Wallpaper } from '../sim/macro-look'
-import { Density } from './hardware/density'
-import { grain } from './hardware/grain'
-import { isPainted, paint } from './hardware/scenery'
+import type { Wallpaper } from '@waterfallsim/studio/scene/macro-look'
+import { Density } from '@waterfallsim/studio/ui/hardware/density'
+import { grain } from '@waterfallsim/studio/ui/hardware/grain'
+import { isPainted, paint } from '@waterfallsim/studio/ui/hardware/scenery'
 import looks from './styles/panel-looks.css'
 import styles from './styles/panel-surface.css'
 

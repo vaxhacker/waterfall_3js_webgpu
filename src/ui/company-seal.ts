@@ -1,5 +1,5 @@
 import { html, LitElement, svg } from 'lit'
-import { brand } from '../brand'
+import { brand } from '@waterfallsim/studio/app/brand'
 import styles from './styles/company-seal.css'
 
 /** The company seal is a separate piece of vector artwork, sized for

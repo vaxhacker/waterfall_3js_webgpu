@@ -1,8 +1,8 @@
 /**
  * FRONDZ: palms by the water, and the wind in them. Its window is in frondz.ts.
  */
-import { defineApp } from './app-definition'
-import { frondzKeys } from './frondz-settings'
+import { defineApp } from '@waterfallsim/studio/ui/app-definition'
+import { frondzKeys } from '@waterfallsim/studio/ui/frondz-settings'
 
 export const frondzApp = defineApp({
   id: 'frondz',

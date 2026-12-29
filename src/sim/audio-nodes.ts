@@ -1,7 +1,7 @@
-import { dbPosition } from '../audio/decibels'
-import { stereoLines } from '../audio/spectrum'
-import { hold } from '../audio/envelope'
-import { stereoStats } from '../audio/stereo-stats'
+import { dbPosition } from '@waterfallsim/sdk/audio/decibels'
+import { stereoLines } from '@waterfallsim/sdk/audio/spectrum'
+import { hold } from '@waterfallsim/sdk/audio/envelope'
+import { stereoStats } from '@waterfallsim/sdk/audio/stereo-stats'
 
 export { hold }
 

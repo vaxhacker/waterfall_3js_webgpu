@@ -1,4 +1,4 @@
-import { cascade, dissolve, shoot } from './shoot'
+import { cascade, dissolve, shoot } from '@waterfallsim/studio/scene/shoot'
 
 // Dark glass, a low D and its fifth tie the valley scenes together.
 const pass = shoot(

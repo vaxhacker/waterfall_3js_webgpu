@@ -1,8 +1,8 @@
 import { html, nothing } from 'lit'
-import type { Devices } from '../controls/devices'
-import { maxTakeSeconds } from '../controls/sense-effects'
-import type { SenseOptions } from '../controls/sense-types'
-import { rangeField } from './range-field'
+import type { Devices } from '@waterfallsim/studio/controls/devices'
+import { maxTakeSeconds } from '@waterfallsim/studio/controls/sense-effects'
+import type { SenseOptions } from '@waterfallsim/studio/controls/sense-types'
+import { rangeField } from '@waterfallsim/sdk/controls/range'
 
 const gestures = {
   Camera: 'Drag to pan. Pinch with two fingers to zoom.',

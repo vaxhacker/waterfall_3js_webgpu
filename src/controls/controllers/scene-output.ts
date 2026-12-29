@@ -1,5 +1,5 @@
-import type { feedbackSettings } from '../../sim/controller-feedback'
-import type { RGB, SenseOutput } from '../sense-types'
+import type { feedbackSettings } from '@waterfallsim/studio/scene/controller-feedback'
+import type { RGB, SenseOutput } from '@waterfallsim/studio/controls/sense-types'
 
 type OutputSettings = typeof feedbackSettings.defaults
 

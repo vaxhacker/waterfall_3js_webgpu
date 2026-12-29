@@ -1,5 +1,5 @@
 import { html, LitElement } from 'lit'
-import './level-gauge'
+import '@waterfallsim/studio/ui/level-gauge'
 import styles from './styles/peak-bank.css'
 
 export interface PeakChannel {

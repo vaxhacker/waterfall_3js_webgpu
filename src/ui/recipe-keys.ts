@@ -1,7 +1,7 @@
-import { legacyControlKey } from '../sim/legacy-controls'
-import { sceneRecipe, type EditableKey } from '../sim/recipe'
-import type { Settings } from '../sim/settings'
-import { inactiveSetting } from './setting-availability'
+import { legacyControlKey } from '@waterfallsim/studio/scene/legacy-controls'
+import { sceneRecipe, type EditableKey } from '@waterfallsim/studio/scene/recipe'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { inactiveSetting } from '@waterfallsim/studio/ui/setting-availability'
 
 const recipes = new WeakMap<Settings, readonly EditableKey[]>()
 

@@ -1,5 +1,5 @@
 import { svg } from 'lit'
-import type { ReverbSettings } from '../sim/reverb-design'
+import type { ReverbSettings } from '@waterfallsim/studio/scene/reverb-design'
 
 /** The scope and labels describe the requested mix. In a browser without
  * AudioWorklet the impulse is the only response available alongside Area. */

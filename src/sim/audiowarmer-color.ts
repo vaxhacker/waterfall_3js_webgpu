@@ -1,4 +1,4 @@
-import type { oxide } from '../audio/oxide'
+import type { oxide } from '@waterfallsim/studio/audio/oxide'
 
 /**
  * AUDIOWARMER colour stages. These are original approximations of four

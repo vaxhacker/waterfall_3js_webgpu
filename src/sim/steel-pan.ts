@@ -1,7 +1,7 @@
-import { moodStep } from './mood-design'
-import type { AudioDesign } from './audio-design'
-import { steelAngle, steelPitch, steelStroke } from './steel-pan-design'
-import type { VoiceBuilder } from './voice'
+import { moodStep } from '@waterfallsim/studio/scene/mood-design'
+import type { AudioDesign } from '@waterfallsim/studio/scene/audio-design'
+import { steelAngle, steelPitch, steelStroke } from '@waterfallsim/studio/scene/steel-pan-design'
+import type { VoiceBuilder } from '@waterfallsim/studio/scene/voice'
 
 const tau = 2 * Math.PI
 

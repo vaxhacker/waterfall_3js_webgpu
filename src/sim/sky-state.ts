@@ -1,8 +1,8 @@
-import { manualSky, orreryAt, separation, type Axis, type OrreryFrame } from './orrery'
-import type { Settings } from './settings'
-import { bodyIds, type Body } from './sky-edit'
-import { companionAt } from './suns'
-import { greatMoonAt } from './veil'
+import { manualSky, orreryAt, separation, type Axis, type OrreryFrame } from '@waterfallsim/studio/scene/orrery'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { bodyIds, type Body } from '@waterfallsim/studio/scene/sky-edit'
+import { companionAt } from '@waterfallsim/studio/scene/suns'
+import { greatMoonAt } from '@waterfallsim/studio/scene/veil'
 
 const rad = Math.PI / 180
 

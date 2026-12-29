@@ -1,6 +1,6 @@
-import { controls, type Parameter, type Settings } from '../sim/settings'
-import { clamp, mix } from './ice-brush'
-import type { IcicleKey } from './ice-forms'
+import { controls, type Parameter, type Settings } from '@waterfallsim/studio/scene/settings'
+import { clamp, mix } from '@waterfallsim/studio/ui/ice-brush'
+import type { IcicleKey } from '@waterfallsim/studio/ui/ice-forms'
 
 interface Point { x: number; y: number }
 /** A round control turns. A lever travels up from `from` to `to`, or to the

@@ -1,6 +1,6 @@
-import { distantStar, type OrreryFrame } from './orrery'
-import { defineDials } from './dials'
-import type { Settings } from './settings'
+import { distantStar, type OrreryFrame } from '@waterfallsim/studio/scene/orrery'
+import { defineDials } from '@waterfallsim/sdk/parameters/dials'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 // All three layers can stand alone. A zero radius, opacity or instance
 // count removes that layer and its contribution to the lighting rig.

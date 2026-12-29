@@ -1,13 +1,13 @@
-import { branchRecipes } from './branches'
-import { dyeRecipes } from './dye'
-import { grainStudies } from './grain-studies'
-import { printLooks } from './print-curve'
-import type { ReelScene } from './reels'
-import type { Settings, ChainLane, Parameter } from './settings'
-import { shoot, dissolve, cascade } from './shoot'
-import { addChainRoutes } from './sidechain-presets'
-import { sanctuaryOpening } from './studio-materials'
-import { wetStudies } from './wet-studies'
+import { branchRecipes } from '@waterfallsim/studio/scene/branches'
+import { dyeRecipes } from '@waterfallsim/studio/scene/dye'
+import { grainStudies } from '@waterfallsim/studio/scene/grain-studies'
+import { printLooks } from '@waterfallsim/studio/scene/print-curve'
+import type { ReelScene } from '@waterfallsim/studio/scene/reels'
+import type { Settings, ChainLane, Parameter } from '@waterfallsim/studio/scene/settings'
+import { shoot, dissolve, cascade } from '@waterfallsim/studio/scene/shoot'
+import { addChainRoutes } from '@waterfallsim/studio/scene/sidechain-presets'
+import { sanctuaryOpening } from '@waterfallsim/studio/scene/studio-materials'
+import { wetStudies } from '@waterfallsim/studio/scene/wet-studies'
 
 // A score consists of the same signed connections available under the
 // waveform on each slider. No callbacks depend on a scene or a tour ID.

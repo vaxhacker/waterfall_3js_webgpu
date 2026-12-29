@@ -1,11 +1,11 @@
-import { inputDispatcher } from '../../controls/input-dispatcher'
+import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import { html, LitElement, svg, type PropertyValues } from 'lit'
-import { emit } from '../events'
+import { emit } from '@waterfallsim/studio/ui/events'
 import focus from '../styles/focus.css'
 import scroll from '../styles/period-scroll.css'
 import styles from '../styles/time-strip.css'
-import { rollKey, rollTo } from './roll-list'
-import { lengthForMarks, spread } from './time-lanes'
+import { rollKey, rollTo } from '@waterfallsim/studio/ui/reference/roll-list'
+import { lengthForMarks, spread } from '@waterfallsim/studio/ui/reference/time-lanes'
 
 export interface Moment {
   id: string

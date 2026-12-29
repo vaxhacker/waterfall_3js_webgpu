@@ -1,7 +1,7 @@
-import { manualSensitivity } from './music-follow'
-import { visualizers } from './visualizer'
-import type { Parameter, Settings } from './settings'
-import type { ChainDesign } from './sidechain'
+import { manualSensitivity } from '@waterfallsim/studio/scene/music-follow'
+import { visualizers } from '@waterfallsim/studio/scene/visualizer'
+import type { Parameter, Settings } from '@waterfallsim/studio/scene/settings'
+import type { ChainDesign } from '@waterfallsim/studio/scene/sidechain'
 
 export type ChainPreset = {
   name: string

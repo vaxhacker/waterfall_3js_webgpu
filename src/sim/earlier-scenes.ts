@@ -1,4 +1,4 @@
-import type { Settings } from './settings'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 // The original North Carolina cliff settings were already in 1.22 when these
 // scenes first shipped. Keep that baseline fixed when their scenery changes.

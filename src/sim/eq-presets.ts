@@ -1,4 +1,4 @@
-import { eqKey, inputEQDefaults, outputEQDefaults, type EQBus, type EQField, type Tuning } from './equalizer'
+import { eqKey, inputEQDefaults, outputEQDefaults, type EQBus, type EQField, type Tuning } from '@waterfallsim/sdk/audio/eq/bands'
 
 type Recipe = readonly [name: string, description: string, patch: Partial<Record<EQField, number>>]
 const flat: Recipe = ['Flat', 'Restore stereo, unity gain and open filters on both curves.', {}]

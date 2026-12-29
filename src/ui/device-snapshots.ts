@@ -1,6 +1,6 @@
 import { html, LitElement, type PropertyValues } from 'lit'
-import { emit } from './events'
-import { foundation } from './foundation'
+import { emit } from '@waterfallsim/studio/ui/events'
+import { foundation } from '@waterfallsim/studio/ui/foundation'
 import styles from './styles/device-snapshots.css'
 
 type Bank = 'A' | 'B'

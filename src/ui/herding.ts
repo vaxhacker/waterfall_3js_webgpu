@@ -1,9 +1,9 @@
-import { herdOf, landOf, siteKey, standsAt, type Deer } from '../gpu/deer-sites'
-import { readDeer, writeDeer, type PlacedDeer, type PlacedHerd } from '../sim/placed-deer'
-import type { Settings } from '../sim/settings'
-import type { Terrain } from '../sim/terrain'
-import { Placing } from './placing'
-import type { Offer, Site } from './sites'
+import { herdOf, landOf, siteKey, standsAt, type Deer } from '@waterfallsim/studio/graphics/deer-sites'
+import { readDeer, writeDeer, type PlacedDeer, type PlacedHerd } from '@waterfallsim/studio/scene/placed-deer'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import type { Terrain } from '@waterfallsim/studio/scene/terrain'
+import { Placing } from '@waterfallsim/studio/ui/placing'
+import type { Offer, Site } from '@waterfallsim/studio/ui/sites'
 
 /** What a deer is, without where. */
 export type DeerWish = Pick<PlacedDeer, 'role' | 'stance'>

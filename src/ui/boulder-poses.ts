@@ -1,9 +1,9 @@
-import type { BoulderShape } from '../sim/boulder-shapes'
-import type { Boulder } from '../sim/placed-rocks'
-import { layPile } from '../sim/rock-places'
-import { outline, type Pose } from './boulder-painter'
-import { sights, type Sight } from './boulder-sight'
-import { world, type View } from './boulder-view'
+import type { BoulderShape } from '@waterfallsim/studio/scene/boulder-shapes'
+import type { Boulder } from '@waterfallsim/studio/scene/placed-rocks'
+import { layPile } from '@waterfallsim/studio/scene/rock-places'
+import { outline, type Pose } from '@waterfallsim/studio/ui/boulder-painter'
+import { sights, type Sight } from '@waterfallsim/studio/ui/boulder-sight'
+import { world, type View } from '@waterfallsim/studio/ui/boulder-view'
 
 /** What a screen reader calls each place. */
 export const placeNames = ['front, left of the middle', 'front, right of the middle', 'far left', 'far right',

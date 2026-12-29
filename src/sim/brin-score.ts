@@ -1,6 +1,6 @@
-import { moodOf, moodPitch } from './mood-design'
-import { type Brin, type BrinPart, brinScales } from './brin-design'
-import { draw } from './note'
+import { moodOf, moodPitch } from '@waterfallsim/studio/scene/mood-design'
+import { type Brin, type BrinPart, brinScales } from '@waterfallsim/studio/scene/brin-design'
+import { draw } from '@waterfallsim/studio/scene/note'
 
 export type BrinScore = Brin & { audioRoot: number; audioMood: number }
 

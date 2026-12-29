@@ -1,9 +1,9 @@
-import { softRail } from '../audio/headroom'
-import { valveDelay, valveTable, quadValve } from '../audio/quad-valve'
-import { triode } from '../audio/triode'
-import { crossover } from '../audio/crossover'
-import { variableClock } from '../audio/variable-clock'
-import type { ConverterDesign } from './converter-design'
+import { softRail } from '@waterfallsim/studio/audio/headroom'
+import { valveDelay, valveTable, quadValve } from '@waterfallsim/studio/audio/quad-valve'
+import { triode } from '@waterfallsim/studio/audio/triode'
+import { crossover } from '@waterfallsim/studio/audio/crossover'
+import { variableClock } from '@waterfallsim/studio/audio/variable-clock'
+import type { ConverterDesign } from '@waterfallsim/studio/scene/converter-design'
 
 export interface ConverterMeter {
   input: number

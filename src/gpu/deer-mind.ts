@@ -1,5 +1,5 @@
-import type { DeerRole, DeerStance } from '../sim/placed-deer'
-import type { Deer } from './deer-sites'
+import type { DeerRole, DeerStance } from '@waterfallsim/studio/scene/placed-deer'
+import type { Deer } from '@waterfallsim/studio/graphics/deer-sites'
 
 const { PI, abs, cos, exp, floor, imul, max, min, sin, sqrt } = Math
 export const clamp = (x: number, lo = 0, hi = 1) => min(hi, max(lo, x))

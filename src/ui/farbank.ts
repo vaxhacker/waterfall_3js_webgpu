@@ -1,9 +1,9 @@
 import { css, html } from 'lit'
-import type { Settings } from '../sim/settings'
-import type { Mist } from './farbank-desk'
-import { SettingsPanel, type Field } from './fields'
-import { revealSetting } from './reveal'
-import './farbank-desk'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import type { Mist } from '@waterfallsim/studio/ui/farbank-desk'
+import { SettingsPanel, type Field } from '@waterfallsim/studio/ui/fields'
+import { revealSetting } from '@waterfallsim/studio/ui/reveal'
+import '@waterfallsim/studio/ui/farbank-desk'
 
 /** The scene owns the water and weather. Only edits to the mist path leave this panel. */
 export class FarbankStudio extends SettingsPanel {

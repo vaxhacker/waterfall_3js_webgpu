@@ -1,6 +1,6 @@
-import type { PilotAction, PilotControls } from '../controls/pilot'
-import { duration, type Flight, type Frame, type Track } from '../sim/pathfinder'
-import type { AchievementProgress } from './progress'
+import type { PilotAction, PilotControls } from '@waterfallsim/studio/controls/pilot'
+import { duration, type Flight, type Frame, type Track } from '@waterfallsim/studio/scene/pathfinder'
+import type { AchievementProgress } from '@waterfallsim/studio/achievements/progress'
 
 function moved(a: Frame, b: Frame) {
   return Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z) >= .1 ||

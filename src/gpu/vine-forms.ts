@@ -1,4 +1,4 @@
-import { formFloats } from './vine-layouts'
+import { formFloats } from '@waterfallsim/studio/graphics/vine-layouts'
 
 /** The shapes that every leaf, flower and piece of wood on the vines is bent
  * from. The plant is Thunbergia alata, the black-eyed Susan vine: arrow-shaped

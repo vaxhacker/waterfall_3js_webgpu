@@ -1,9 +1,9 @@
-import { isMacro, macroKeys, type MacroKey } from './macro-dials'
-import { pictureMix, readsPicture } from './octopus'
-import { patchView } from './recipe'
-import { slideHolds } from './rock-slide'
-import { pictureTarget } from './scene-detectors'
-import type { Parameter, Settings } from './settings'
+import { isMacro, macroKeys, type MacroKey } from '@waterfallsim/studio/scene/macro-dials'
+import { pictureMix, readsPicture } from '@waterfallsim/studio/scene/octopus'
+import { patchView } from '@waterfallsim/studio/scene/recipe'
+import { slideHolds } from '@waterfallsim/studio/scene/rock-slide'
+import { pictureTarget } from '@waterfallsim/studio/scene/scene-detectors'
+import type { Parameter, Settings } from '@waterfallsim/studio/scene/settings'
 
 /** Who moves a setting. Only one of these does at a time, the strongest first.
  * What a weaker one wanted for it waits.

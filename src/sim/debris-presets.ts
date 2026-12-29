@@ -1,5 +1,5 @@
-import { debrisDials } from './debris-design'
-import type { Settings } from './settings'
+import { debrisDials } from '@waterfallsim/studio/scene/debris-design'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 /** Keep the chosen outlets, river, weather and year length. */
 const { debrisSize, debrisSpread, debrisLife, debrisDensity, debrisLift, debrisDrag, debrisBounce, debrisCatch } = debrisDials.defaults

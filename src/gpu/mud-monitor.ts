@@ -1,9 +1,9 @@
-import { mostVents, MudBoil, type MudView, mudView } from '../sim/mud-basin'
-import { logger } from '../sim/event-log'
-import type { Settings } from '../sim/settings'
-import { InstrumentDisplay } from './instrument-display'
+import { mostVents, MudBoil, type MudView, mudView } from '@waterfallsim/studio/scene/mud-basin'
+import { logger } from '@waterfallsim/studio/scene/event-log'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { InstrumentDisplay } from '@waterfallsim/studio/graphics/instrument-display'
 import code from './mud.wgsl'
-import { fastest } from './window-stage'
+import { fastest } from '@waterfallsim/studio/graphics/window-stage'
 import shader from './monitors/mud.wgsl'
 
 /** What a window asks for with every picture of its mud basin. */

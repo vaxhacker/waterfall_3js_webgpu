@@ -1,6 +1,6 @@
-import { inputDispatcher } from '../../controls/input-dispatcher'
+import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import { html } from 'lit'
-import { splitLinks } from './links'
+import { splitLinks } from '@waterfallsim/studio/ui/reference/links'
 
 /** Hot words. They carry no address of their own, because the page address
  * belongs to the simulator. */

@@ -1,5 +1,5 @@
-import type { Point, Sculpture } from './altar-sculpt'
-import { chacMoolFigure, chacMoolFinishes } from './terraces'
+import type { Point, Sculpture } from '@waterfallsim/studio/graphics/altar-sculpt'
+import { chacMoolFigure, chacMoolFinishes } from '@waterfallsim/studio/graphics/terraces'
 
 // Rest the figure directly on the capstone. Retain the dark recesses
 // and bowl water, with the rest cut from one continuous piece of stone.

@@ -1,4 +1,4 @@
-import { appTitles } from '../app-titles'
+import { appTitles } from '@waterfallsim/studio/app/app-titles'
 import { html, svg } from 'lit'
 
 // Three print treatments for the case badge, monitor enamel and digital card.

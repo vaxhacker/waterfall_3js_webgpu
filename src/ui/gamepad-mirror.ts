@@ -1,7 +1,7 @@
-import { inputDispatcher } from '../controls/input-dispatcher'
+import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import { html, nothing, svg } from 'lit'
-import { keyRows, sourceLabel } from '../controls/input-names'
-import { shell } from './gamepad-shell'
+import { keyRows, sourceLabel } from '@waterfallsim/sdk/input/names'
+import { shell } from '@waterfallsim/studio/ui/gamepad-shell'
 
 export interface Mirror {
   buttons?: readonly string[] | undefined

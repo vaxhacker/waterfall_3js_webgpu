@@ -1,7 +1,7 @@
-import { audioModule, sceneFailure } from './audio-module'
-import { afterFade, type audioNodes } from './audio-nodes'
-import { irSource, type IrState } from './ir-processor'
-import type { ReverbSettings } from './reverb-design'
+import { audioModule, sceneFailure } from '@waterfallsim/sdk/audio/module'
+import { afterFade, type audioNodes } from '@waterfallsim/sdk/audio/nodes'
+import { irSource, type IrState } from '@waterfallsim/studio/scene/ir-processor'
+import type { ReverbSettings } from '@waterfallsim/studio/scene/reverb-design'
 
 const load = audioModule(irSource)
 

@@ -1,6 +1,6 @@
-import { feetOf } from './deer-pose'
-import { rigOf } from './deer-rig'
-import type { Deer } from './deer-sites'
+import { feetOf } from '@waterfallsim/studio/graphics/deer-pose'
+import { rigOf } from '@waterfallsim/studio/graphics/deer-rig'
+import type { Deer } from '@waterfallsim/studio/graphics/deer-sites'
 
 export type Ground = Deer['ground']
 /** Where a hoof stands, and whether the ground there holds it all around. */

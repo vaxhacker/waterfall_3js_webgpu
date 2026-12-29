@@ -1,8 +1,8 @@
-import { controls } from '../../sim/settings'
-import { gestures, type Gesture, type GestureId } from '../../sim/macro-gestures'
-import { defaults, route, validTarget, type Route, type Routes, type Target } from '../bindings'
-import { sensePreferences, type SenseOptions } from '../sense-types'
-import { copyPadRoutes, tuning, type Program, type Tuning } from './profiles'
+import { controls } from '@waterfallsim/studio/scene/settings'
+import { gestures, type Gesture, type GestureId } from '@waterfallsim/studio/scene/macro-gestures'
+import { defaults, route, validTarget, type Route, type Routes, type Target } from '@waterfallsim/studio/controls/bindings'
+import { sensePreferences, type SenseOptions } from '@waterfallsim/studio/controls/sense-types'
+import { copyPadRoutes, tuning, type Program, type Tuning } from '@waterfallsim/studio/controls/controllers/profiles'
 
 export interface Factory extends Program { group: string }
 const preset = (group: string, title: string, tip: string, overrides: Routes = {},

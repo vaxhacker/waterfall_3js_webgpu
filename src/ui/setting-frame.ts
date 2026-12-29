@@ -1,7 +1,7 @@
 import { LitElement } from 'lit'
-import { controlField } from './events'
-import type { Field } from './fields'
-import { wholeControl } from './reveal'
+import { controlField } from '@waterfallsim/studio/ui/events'
+import type { Field } from '@waterfallsim/studio/ui/fields'
+import { wholeControl } from '@waterfallsim/studio/ui/reveal'
 import styles from './styles/setting-frame.css'
 
 /** How long the size has to rest before a control that is missing is looked for again. */

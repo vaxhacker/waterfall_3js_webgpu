@@ -1,11 +1,11 @@
-import type { CascadeTransit } from './cascade'
-import { riverFlow } from './discharge'
-import { shareOf } from './liquid-mix'
-import { rockBlocked } from './placed-rocks'
-import { poolStage } from './ripples'
-import { RockContact, rockStride } from './rock-contact'
-import type { Settings } from './settings'
-import type { Terrain } from './terrain'
+import type { CascadeTransit } from '@waterfallsim/studio/scene/cascade'
+import { riverFlow } from '@waterfallsim/studio/scene/discharge'
+import { shareOf } from '@waterfallsim/studio/scene/liquid-mix'
+import { rockBlocked } from '@waterfallsim/studio/scene/placed-rocks'
+import { poolStage } from '@waterfallsim/studio/scene/ripples'
+import { RockContact, rockStride } from '@waterfallsim/studio/scene/rock-contact'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import type { Terrain } from '@waterfallsim/studio/scene/terrain'
 
 /** A placed pile has its own terrain. Share the renderer's CPU-side contacts
  * without reading back from the GPU or simulating the falls twice. */

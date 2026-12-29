@@ -1,8 +1,8 @@
 import { LitElement, html } from 'lit'
-import { brand } from '../brand'
-import { logo } from './icons'
-import './company-seal'
-import './analytics-choice'
+import { brand } from '@waterfallsim/studio/app/brand'
+import { logo } from '@waterfallsim/studio/ui/icons'
+import '@waterfallsim/studio/ui/company-seal'
+import '@waterfallsim/studio/ui/analytics-choice'
 import lockup from './styles/brand.css'
 import credits from './styles/credits.css'
 

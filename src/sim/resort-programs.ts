@@ -1,4 +1,4 @@
-import { resortDefaults } from './resort'
+import { resortDefaults } from '@waterfallsim/studio/scene/resort'
 
 type Pool = typeof resortDefaults
 const hotel: Pool = { ...resortDefaults, resortEnabled: true }

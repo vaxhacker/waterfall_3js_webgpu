@@ -1,7 +1,7 @@
-import { clamp, shade, tint } from '../../sim/felis/coat'
-import { between, point, shift, turn, type Cat, type Point } from '../../sim/felis/pose'
-import { pawPoint } from './paws'
-import { unit, type Skin, type SkinPoint } from './skin'
+import { clamp, shade, tint } from '@waterfallsim/studio/scene/felis/coat'
+import { between, point, shift, turn, type Cat, type Point } from '@waterfallsim/studio/scene/felis/pose'
+import { pawPoint } from '@waterfallsim/studio/ui/felis/paws'
+import { unit, type Skin, type SkinPoint } from '@waterfallsim/studio/ui/felis/skin'
 
 type Leg = Cat['legs'][number]
 type Section = { center: Point, radius: number, width: number, level: number }

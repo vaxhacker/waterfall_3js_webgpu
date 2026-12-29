@@ -1,6 +1,6 @@
-import type { PulseClock } from './pulse-clock'
-import type { audioNodes } from './audio-nodes'
-import type { AudioDesign } from './audio-design'
+import type { PulseClock } from '@waterfallsim/studio/scene/pulse-clock'
+import type { audioNodes } from '@waterfallsim/sdk/audio/nodes'
+import type { AudioDesign } from '@waterfallsim/studio/scene/audio-design'
 
 /** A generative voice belongs to a scene deck, never to a window. The
  * deck owns transport, tempo, gain staging and the final channel graph. */
@@ -19,8 +19,8 @@ export interface VoiceReading {
   note?: number
   level?: number
   /** Optional coordinates in the voice's own units. */
-  beats?: readonly import('./beat-devil').BeatStep[]
-  memory?: readonly import('./tekher-pattern').MemoryCell[]
+  beats?: readonly import('@waterfallsim/studio/scene/beat-devil').BeatStep[]
+  memory?: readonly import('@waterfallsim/studio/scene/tekher-pattern').MemoryCell[]
   points?: ReadonlyArray<readonly [number, number]>
 }
 export interface InstrumentVoice {
@@ -36,7 +36,7 @@ export interface InstrumentVoice {
    * False while it is silent. */
   begin?(): boolean
   /** Last scheduled drum decision, including a rest. No analyser read. */
-  readonly lastStep?: import('./tekher-pattern').MemoryCell | undefined
+  readonly lastStep?: import('@waterfallsim/studio/scene/tekher-pattern').MemoryCell | undefined
   read?(): VoiceReading | undefined
   silence(): void
   close(): void

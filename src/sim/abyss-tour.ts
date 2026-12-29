@@ -1,8 +1,8 @@
-import { shoot, dissolve, cascade } from './shoot'
-import { synthPresets } from './sequencer'
-import { morphRecipes } from './transition'
-import type { ReelCue } from './reels'
-import type { ShotMove } from './shot'
+import { shoot, dissolve, cascade } from '@waterfallsim/studio/scene/shoot'
+import { synthPresets } from '@waterfallsim/studio/scene/sequencer'
+import { morphRecipes } from '@waterfallsim/studio/scene/transition'
+import type { ReelCue } from '@waterfallsim/studio/scene/reels'
+import type { ShotMove } from '@waterfallsim/studio/scene/shot'
 
 // One rowing boat, from noon to the next sunrise. Every picture asks the
 // same question: what is underneath? The scenes stay in the air and look

@@ -1,12 +1,13 @@
 import { isAsset, assetsIn } from './build/assets.mjs'
 import { checkConfig } from './build/check-config.mjs'
 import { designerWorker } from './build/designer-worker.mjs'
-import { brand, brandPage } from './build/identity.mjs'
+import { development, page, publicImports } from './build/host.mjs'
+import { brand } from './build/identity.mjs'
 import { litStyles, stylesForEditions } from './build/styles.mjs'
 import { recordStyles } from './build/style-report.mjs'
 import { beforeBuild, packageMode, recordPackage, verifyPackage } from './build/test-package.mjs'
 import { checkTestSelection } from './build/test-selection.mjs'
-import { build, context, transform } from 'esbuild'
+import { build, context } from 'esbuild'
 import { createHash } from 'node:crypto'
 import { availableParallelism } from 'node:os'
 import { cp, mkdir, readFile, writeFile } from 'node:fs/promises'
@@ -25,14 +26,7 @@ const { version } = JSON.parse(await readFile('package.json', 'utf8'))
 if (!test && !develop) process.env.GOMAXPROCS ??= String(Math.min(16, availableParallelism()))
 // Loading the WGSL helper starts esbuild, so import it after setting the CPU budget.
 const { shaderText } = await import('./build/shader-text.mjs')
-// Inline the opening artwork once. It can move before the bundle or
-// poster arrives and stays in place when Lit takes over the status.
-const cover = await transform(await readFile('src/ui/styles/cover.css', 'utf8'), { loader: 'css', minify: true })
-const pageHTML = brandPage(await readFile('public/index.html', 'utf8'))
-  .replace('{{cover.styles}}', cover.code)
-  .replace('{{cover.version}}', version)
-  .replace('{{cover.waterfall}}', await readFile('src/ui/waterfall.svg', 'utf8'))
-  .replace('<head>', `<head><meta name="app-version" content="${version}">`)
+const pageHTML = await page(version, develop)
 const destination = develop ? '.cache/dev' : balanceTest ? '.cache/balance' : 'dist'
 if (!verified) {
   await checkConfig()
@@ -42,7 +36,7 @@ if (!verified) {
 }
 const options = {
   define: develop || verified ? {} : await designerWorker(),
-  plugins: develop ? [litStyles] : [stylesForEditions(), shaderText],
+  plugins: [publicImports, stylesForEditions(), shaderText],
   entryPoints: ['src/main.ts'],
   bundle: true,
   minify: !develop,
@@ -60,17 +54,12 @@ if (verified) {
 } else if (balanceTest) {
   await (await import('./tests/environmental-balance.mjs')).checkBalance()
 } else if (develop) {
-  const html = pageHTML
-  await writeFile(
-    destination + '/index.html',
-    html.replace('<head>', '<head><meta name="terrain-worker" content="terrain-dev.js"><meta name="designer-worker" content="designer-dev.js">'),
-  )
-  const { outfile, ...devOptions } = options
+  await writeFile(destination + '/index.html', pageHTML)
   const ctx = await context({
-    ...devOptions,
-    entryPoints: { app: 'src/main.ts', 'terrain-dev': 'src/gpu/prepare-worker.ts', 'designer-dev': 'src/ui/designer-worker.ts' },
-    loader: { ...options.loader, '.bin': 'file' },
-    outdir: destination,
+    ...development(destination, litStyles),
+    sourcemap: true,
+    logLevel: 'warning',
+    logLimit: 4,
   })
   await ctx.watch()
   const { port } = await ctx.serve({ servedir: destination, host: '127.0.0.1', port: 5173 })
@@ -97,11 +86,12 @@ if (verified) {
       write: false,
       logLevel: 'silent',
     }),
-    build({ entryPoints: ['src/opening.ts'], bundle: true, minify: true, write: false, target: 'es2022' }),
+    build({ entryPoints: ['src/opening.ts'], plugins: [publicImports], bundle: true, minify: true, write: false, target: 'es2022' }),
   ])
   const opening = bootstrap.outputFiles[0].text
   const worker = await build({
     entryPoints: ['src/gpu/prepare-worker.ts'],
+    plugins: [publicImports],
     bundle: true,
     write: false,
     minify: true,

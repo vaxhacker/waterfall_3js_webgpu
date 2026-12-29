@@ -1,10 +1,10 @@
-import type { triode } from '../audio/triode'
-import type { delayLine } from '../audio/delay-line'
-import type { crossover } from '../audio/crossover'
-import type { softRail } from '../audio/headroom'
-import type { halfBand } from './half-band'
-import type { ColorFrame, colorKernel } from './color-kernel'
-import type { flightSteps } from './flight-design'
+import type { triode } from '@waterfallsim/studio/audio/triode'
+import type { delayLine } from '@waterfallsim/studio/audio/delay-line'
+import type { crossover } from '@waterfallsim/studio/audio/crossover'
+import type { softRail } from '@waterfallsim/studio/audio/headroom'
+import type { halfBand } from '@waterfallsim/studio/scene/half-band'
+import type { ColorFrame, colorKernel } from '@waterfallsim/studio/scene/color-kernel'
+import type { flightSteps } from '@waterfallsim/studio/scene/flight-design'
 
 /** One stereo insert. Higher-rate nonlinear paths and their clean residual
  * share the same interpolation and decimation phase. The follower, moving

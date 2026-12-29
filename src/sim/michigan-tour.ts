@@ -1,8 +1,8 @@
-import { scenes as cliff } from './michigan-cliff'
-import { scenes as woods } from './michigan-woods'
-import type { ReelCue } from './reels'
-import type { Settings } from './settings'
-import type { ShotMove } from './shot'
+import { scenes as cliff } from '@waterfallsim/studio/scene/michigan-cliff'
+import { scenes as woods } from '@waterfallsim/studio/scene/michigan-woods'
+import type { ReelCue } from '@waterfallsim/studio/scene/reels'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import type { ShotMove } from '@waterfallsim/studio/scene/shot'
 
 export const scenes = [...cliff, ...woods]
 

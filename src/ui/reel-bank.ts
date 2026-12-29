@@ -1,5 +1,5 @@
 import type { TemplateResult } from 'lit'
-import { valveBank, type ValveReader } from './valve-bank'
+import { valveBank, type ValveReader } from '@waterfallsim/studio/ui/valve-bank'
 
 type Head = 'RecordValve' | 'PlayValve' | 'Stock'
 type Supply = 'ValveBias' | 'ValveSag'

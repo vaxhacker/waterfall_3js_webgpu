@@ -1,7 +1,7 @@
-import { holdAt, settleOver, squareOf, type Hold } from './deer-footing'
-import type { DeerPose, Foot } from './deer-pose'
-import { rigOf } from './deer-rig'
-import type { Deer } from './deer-sites'
+import { holdAt, settleOver, squareOf, type Hold } from '@waterfallsim/studio/graphics/deer-footing'
+import type { DeerPose, Foot } from '@waterfallsim/studio/graphics/deer-pose'
+import { rigOf } from '@waterfallsim/studio/graphics/deer-rig'
+import type { Deer } from '@waterfallsim/studio/graphics/deer-sites'
 
 /** A way over the ground. It starts and ends with all four feet square. */
 export interface Path {
