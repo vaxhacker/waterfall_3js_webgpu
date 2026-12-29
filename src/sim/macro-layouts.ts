@@ -2669,6 +2669,7 @@ export const layouts: Readonly<Record<string, Layout>> = {
   'Window Falls': cast(
     ['wirefall', 'stone', 'froth', 'see', 'moss', 'shade', 'lowsun', 'glow'],
     'duet', { wirefall: 'ebb', froth: 'bubbles', shade: 'hall' },
+  ),
   // Where the Falls Meet the Pacific
   'Torrey Pines Falls': cast(
     ['surf', 'flow', 'fan', 'shore', 'shade', 'sunhour', 'grade', 'glow'],
