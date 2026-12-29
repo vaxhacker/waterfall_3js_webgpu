@@ -108,12 +108,52 @@ Lit host passes `{ theme, artwork: desktop.artwork }` to `appsButton` as
 the third argument. Existing calls with a theme string still work. Both
 forms keep the button, its accessible name, focus and keyboard handling.
 
+## Install KEYBINDINGZ
+
+The host supplies a stable namespace, names, default routes, controller
+programs and callbacks for its own commands and dials. Declare commands
+such as `@play` and dials such as `@level`. A route uses `@play` directly,
+`+@level` for forward or `-@level` for reverse. See
+`examples/mixer/waterfallmusic/index.ts` for a complete implementation.
+
+```ts
+import { Devices, type ControllerHost } from '@waterfallsim/studio/controls/devices'
+import { connectControllers } from '@waterfallsim/studio/controls/input-dispatcher'
+import { controllerApp } from '@waterfallsim/studio/ui/controller-studio'
+import type { Desktop } from '@waterfallsim/studio/ui/desktop'
+
+export function installInputs(desktop: Desktop, host: ControllerHost) {
+  const inputs = new Devices(host)
+  inputs.restore()
+  desktop.install(controllerApp(inputs))
+  const disconnect = connectControllers(inputs)
+  return { inputs, disconnect }
+}
+```
+
+Install one dispatcher per page. Call the returned disconnect function
+at teardown. The MIDI input button requests permission only on demand.
+For a custom permission button call `inputs.midi.connect()` from its click
+handler. The adapter handles hotplug and ignores system-exclusive messages.
+A native host can enqueue packets with `inputs.midi.enqueue(port, bytes)`.
+MIDI, gamepad and keyboard go through the same Learn, Test, routing and
+controller actions. Leave motion and hardware feedback to capable devices.
+
+Use `inputs.describe()` for a JSON-safe catalog of commands, dial ranges,
+values, bindings and revision. Pass that revision to
+`inputs.editBindings(edits, revision)` for atomic updates. A MIDI source
+has the form `midi:port:channel:cc74` or `midi:port:channel:note60`, with
+one-based ports and channels. The public helpers in `@waterfallsim/sdk/input`
+validate and label these sources. Use `midiSamples` from
+`@waterfallsim/studio/controls/midi-input` for pure decoding.
+
 ## Reproduce the development project
 
 In the WaterfallSim checkout run `npm run test:sdk:studio -- --keep`.
 The printed folder has its own package-lock, SDK archives, editable host,
 examples and static files. Run `npm run build` there to rebuild. Serve
 `local/` over localhost or HTTPS. Open index.html for the simulator,
-duet.html for the mixer desktop, waterfall.html for the viewer or
+duet.html for the mixer desktop, waterfallmusic.html for the MIDI workstation,
+waterfall.html for the viewer or
 video.html for the video controls. The generated simulator also offers
 Duet, Daybook, Signal desk and Pad Check from Apps.

@@ -14,6 +14,9 @@ interface Strip {
 const newStrip = (): Strip => ({ load: 0, settings: outputEQDefaults, volume: 0.5, pan: 0 })
 const strips = [newStrip(), newStrip()] as const
 let device: AudioContext | undefined
+export function playbackContext() {
+  return device
+}
 let cancelEnd: (() => void) | undefined
 let startTime = 0
 let revision = 0
@@ -32,7 +35,8 @@ function connect(ctx: BaseAudioContext, strip: Strip, buffer: AudioBuffer) {
   source.connect(eq.input)
   eq.output.connect(pan).connect(fader).connect(ctx.destination)
   return {
-    source, seconds: eq.seconds,
+    source,
+    seconds: eq.seconds,
     update() {
       const before = eq.seconds
       eq.update(strip.settings)
@@ -49,7 +53,13 @@ function connect(ctx: BaseAudioContext, strip: Strip, buffer: AudioBuffer) {
   }
 }
 
-export function setStrip(track: 0 | 1, settings: OutputEQSettings, level: number, pan: number, muted: boolean) {
+export function setStrip(
+  track: 0 | 1,
+  settings: OutputEQSettings,
+  level: number,
+  pan: number,
+  muted: boolean,
+) {
   const strip = strips[track]
   const volume = muted ? 0 : level
   if (strip.volume === volume && strip.pan === pan && strip.settings === settings) return
@@ -66,8 +76,8 @@ function waveform(buffer: AudioBuffer) {
   const samples = Array.from({ length: buffer.numberOfChannels }, (_, i) => buffer.getChannelData(i))
   let path = ''
   for (let i = 0; i < bins; i++) {
-    const left = Math.floor(i * buffer.length / bins)
-    const right = Math.ceil((i + 1) * buffer.length / bins)
+    const left = Math.floor((i * buffer.length) / bins)
+    const right = Math.ceil(((i + 1) * buffer.length) / bins)
     let peak = 0
     for (const channel of samples) {
       for (let j = left; j < right; j++) peak = Math.max(peak, Math.abs(channel[j]!))
@@ -85,6 +95,16 @@ export async function loadClip(track: 0 | 1, file: File) {
   const decoder = new OfflineAudioContext(2, 1, 48000)
   const buffer = await decoder.decodeAudioData(await file.arrayBuffer())
   if (request !== strip.load) throw Error('Clip selection changed')
+  return loadBuffer(track, buffer)
+}
+
+export function clipBuffer(track: 0 | 1) {
+  return strips[track].buffer
+}
+
+export function loadBuffer(track: 0 | 1, buffer: AudioBuffer) {
+  const strip = strips[track]
+  strip.load++
   const path = waveform(buffer)
   stop()
   strip.buffer = buffer
@@ -118,7 +138,8 @@ export function stop() {
 
 export async function play(offset: number, ended: () => void) {
   stop()
-  if (!strips.some(strip => strip.buffer && strip.buffer.duration > offset)) throw Error('No audio after the cursor')
+  if (!strips.some(strip => strip.buffer && strip.buffer.duration > offset))
+    throw Error('No audio after the cursor')
   const request = revision
   const ctx = new AudioContext({ sampleRate: 48000 })
   device = ctx
@@ -154,13 +175,15 @@ export async function mixdown() {
   const frames = Math.max(...strips.map(strip => strip.buffer?.length ?? 0))
   if (!frames) throw Error('Load an audio file first')
   // OfflineAudioContext needs its final length before the first node exists.
-  const lead = Math.max(...strips.map(strip => {
-    if (!strip.buffer) return 0
-    const plan = eqPlan('audio', strip.settings)
-    return plan.wet ? masterDelay(48000, plan.engine, plan.oversample) : 0
-  }))
+  const lead = Math.max(
+    ...strips.map(strip => {
+      if (!strip.buffer) return 0
+      const plan = eqPlan('audio', strip.settings)
+      return plan.wet ? masterDelay(48000, plan.engine, plan.oversample) : 0
+    }),
+  )
   const ctx = new OfflineAudioContext(2, frames + lead, 48000)
-  const tracks = strips.flatMap(strip => strip.buffer ? [connect(ctx, strip, strip.buffer)] : [])
+  const tracks = strips.flatMap(strip => (strip.buffer ? [connect(ctx, strip, strip.buffer)] : []))
   try {
     for (const track of tracks) track.source.start(lead / ctx.sampleRate - track.seconds)
     return wave(await ctx.startRendering(), lead)

@@ -1,13 +1,22 @@
 import { html, render } from 'lit'
 import {
-  eqCurve, eqModes, eqPresets, outputEQAdvice, outputEQControls, outputEQDefaults,
-  plotCurve, plotFrequencies, readEQSetup, writeEQSetup, type OutputEQSettings
+  eqCurve,
+  eqModes,
+  eqPresets,
+  outputEQAdvice,
+  outputEQControls,
+  outputEQDefaults,
+  plotCurve,
+  plotFrequencies,
+  readEQSetup,
+  writeEQSetup,
+  type OutputEQSettings,
 } from '@waterfallsim/sdk/audio/eq'
 import { rangeField, selectField, toggleButton } from '@waterfallsim/sdk/controls'
 import { requiredElements } from '@waterfallsim/sdk/dom'
 import { DocumentHistory } from '@waterfallsim/sdk/history'
 import { defineDials, dialOptions } from '@waterfallsim/sdk/parameters'
-import { clearClip, elapsed, loadClip, mixdown, play, setStrip, stop } from './transport.js'
+import { clearClip, elapsed, loadClip, loadBuffer, mixdown, play, setStrip, stop } from './transport.js'
 
 const find = requiredElements(document)
 const host = find('main')
@@ -20,7 +29,7 @@ const mixBank = defineDials({
   level: [40, 'Level', 0, 100, 1, '%', 'Playback level after EQ'],
   pan: [0, 'Pan', -100, 100, 1, '%', 'Negative values move left. Positive values move right.'],
 })
-type Strip = { eq: OutputEQSettings; level: number; pan: number; muted: boolean; solo: boolean }
+export type Strip = { eq: OutputEQSettings; level: number; pan: number; muted: boolean; solo: boolean }
 
 function clock(seconds: number) {
   const hundredths = Math.floor(seconds * 100)
@@ -53,10 +62,19 @@ function plot(eq: OutputEQSettings) {
 
 function makeStrip(track: 0 | 1) {
   const title = `Track ${track + 1}`
-  const history = new DocumentHistory<Strip>({ ...mixBank.defaults, muted: false, solo: false, eq: presets[track + 1]?.patch ?? outputEQDefaults })
+  const history = new DocumentHistory<Strip>({
+    ...mixBank.defaults,
+    muted: false,
+    solo: false,
+    eq: presets[track + 1]?.patch ?? outputEQDefaults,
+  })
+  let monitor: Partial<Strip> | undefined
+  let writing = false
+  const liveStrip = () => (monitor ? { ...history.value, ...monitor } : history.value)
   let plotted = history.value.eq
   let chart = plot(plotted)
   let clip = ''
+  let printed = false
   let audio: Awaited<ReturnType<typeof loadClip>> | undefined
   let loading = false
   let message = ''
@@ -64,7 +82,7 @@ function makeStrip(track: 0 | 1) {
   const labels = new WeakMap<Strip, string>()
 
   function sync(soloing: boolean) {
-    const { eq, level, pan, muted, solo } = history.value
+    const { eq, level, pan, muted, solo } = liveStrip()
     return setStrip(track, eq, level / 100, pan / 100, muted || (soloing && !solo))
   }
 
@@ -79,8 +97,9 @@ function makeStrip(track: 0 | 1) {
     changed()
   }
   function dial(key: 'audioEqTrim' | 'audioEqLowCut' | 'audioEqHighCut') {
-    const field = dialOptions(eqBank, key, history.value.eq[key],
-      value => edit({ eq: { ...history.value.eq, [key]: value } }, key))
+    const field = dialOptions(eqBank, key, history.value.eq[key], value =>
+      edit({ eq: { ...history.value.eq, [key]: value } }, key),
+    )
     const label = field.label.replace('Output EQ · ', '')
     return rangeField({ ...field, label, name: `${title} ${label}` })
   }
@@ -103,7 +122,8 @@ function makeStrip(track: 0 | 1) {
       if (event.relatedTarget instanceof Node && target.contains(event.relatedTarget)) return
       target.removeAttribute('data-drop')
       const file = event.dataTransfer.files[0]
-      if (event.type === 'drop' && file && !loading) void openFile(file, !file.name.toLowerCase().endsWith('.json'))
+      if (event.type === 'drop' && file && !loading)
+        void openFile(file, !file.name.toLowerCase().endsWith('.json'))
     }
   }
 
@@ -115,6 +135,7 @@ function makeStrip(track: 0 | 1) {
       halt()
       try {
         audio = await loadClip(track, file)
+        printed = false
         clip = `${file.name} · ${clock(audio.duration)}`
         message = ''
         syncMix()
@@ -149,9 +170,13 @@ function makeStrip(track: 0 | 1) {
 
   function lane(length: number) {
     return html`<div class="lane" aria-hidden="true">
-      ${audio ? html`<svg viewBox="0 0 320 100" preserveAspectRatio="none" style="width:${100 * audio.duration / length}%">
+      ${
+        audio
+          ? html`<svg viewBox="0 0 320 100" preserveAspectRatio="none" style="width:${(100 * audio.duration) / length}%">
         <path d=${audio.path}/>
-      </svg>` : ''}
+      </svg>`
+          : ''
+      }
     </div>`
   }
 
@@ -191,14 +216,18 @@ function makeStrip(track: 0 | 1) {
         <button ?disabled=${!history.canUndo} @click=${() => jump(at - 1)}>Undo</button>
         <button ?disabled=${!history.canRedo} @click=${() => jump(at + 1)}>Redo</button>
       </div>
-      <ol>${values.map((value, i) => html`<li>
+      <ol>${values
+        .map(
+          (value, i) => html`<li>
         <button aria-current=${i === at} @click=${() => jump(i)}>${label(value, values[i - 1])}</button>
-      </li>`).reverse()}</ol>
+      </li>`,
+        )
+        .reverse()}</ol>
     </section>`
   }
 
   function view(part: 'channel' | 'eq' | 'both') {
-    const { eq, level, muted, pan, solo } = history.value
+    const { eq, level, muted, pan, solo } = liveStrip()
     // The EQ settings are immutable snapshots. Seeking and moving a fader
     // should not need to calculate both 721-point curves again.
     if (plotted !== eq) {
@@ -209,7 +238,9 @@ function makeStrip(track: 0 | 1) {
     const picker = (kind: string) => find(`#${kind}-${track}`).click()
     const commit = () => history.commit()
     const selected = presets.findIndex(({ patch }) => keys.every(key => eq[key] === patch[key]))
-    const options = presets.map(({ name }, i) => html`<option value=${i} .selected=${selected === i}>${name}</option>`)
+    const options = presets.map(
+      ({ name }, i) => html`<option value=${i} .selected=${selected === i}>${name}</option>`,
+    )
     const channel = html`
       <div class="row track-heading">
         <h2>${title}</h2>
@@ -230,14 +261,18 @@ function makeStrip(track: 0 | 1) {
     const equalizer = html`
       ${chart}
       <div class="row presets">
-        ${selectField({ label: title + ' EQ preset' }, html`${options}
+        ${selectField(
+          { label: title + ' EQ preset' },
+          html`${options}
           <option value="-1" disabled .selected=${selected === -1}>Custom EQ</option>`,
           value => {
             const preset = presets[Number(value)]
             if (preset) edit({ eq: preset.patch })
-          })}
-        ${toggleButton({ text: 'Bypass', label: title + ' Bypass', setting: 'bypass', pressed: bypass },
-          () => edit({ eq: { ...eq, audioEqBypass: bypass ? 0 : 1 } }))}
+          },
+        )}
+        ${toggleButton({ text: 'Bypass', label: title + ' Bypass', setting: 'bypass', pressed: bypass }, () =>
+          edit({ eq: { ...eq, audioEqBypass: bypass ? 0 : 1 } }),
+        )}
       </div>
       ${dial('audioEqTrim')}
       ${dial('audioEqLowCut')}
@@ -251,24 +286,94 @@ function makeStrip(track: 0 | 1) {
     return html`<section data-track=${track} aria-label=${title} @change=${commit} @focusout=${commit}
       @dragover=${drag} @dragleave=${drag} @drop=${drag}>
       ${part === 'eq' ? null : channel}
-      ${part === 'channel' ? html`<button class="eq-link" aria-label=${'Edit ' + title + ' EQ'} @click=${openEQ}>
-        ${chart}<span>EQ · ${bypass ? 'Bypassed' : presets[selected]?.name ?? 'Custom'}</span>
-      </button>` : equalizer}
+      ${
+        part === 'channel'
+          ? html`<button class="eq-link" aria-label=${'Edit ' + title + ' EQ'} @click=${openEQ}>
+        ${chart}<span>EQ · ${bypass ? 'Bypassed' : (presets[selected]?.name ?? 'Custom')}</span>
+      </button>`
+          : equalizer
+      }
       <footer>
-        <button class="undo" ?disabled=${!history.canUndo} @click=${() => { history.undo(); changed() }}>Undo</button>
-        <button class="redo" ?disabled=${!history.canRedo} @click=${() => { history.redo(); changed() }}>Redo</button>
-        ${part === 'channel' ? null : html`<button class="load" @click=${() => picker('setup')}>Load EQ</button>
+        <button class="undo" ?disabled=${!history.canUndo} @click=${() => {
+          history.undo()
+          changed()
+        }}>Undo</button>
+        <button class="redo" ?disabled=${!history.canRedo} @click=${() => {
+          history.redo()
+          changed()
+        }}>Redo</button>
+        ${
+          part === 'channel'
+            ? null
+            : html`<button class="load" @click=${() => picker('setup')}>Load EQ</button>
         <input class="setup" id="setup-${track}" type="file" accept=".json,application/json" hidden @change=${(e: Event) => choose(e, false)}>
-        <button class="save" @click=${save}>Save EQ</button>`}
+        <button class="save" @click=${save}>Save EQ</button>`
+        }
       </footer>
       <p class="message" role="status">${message}</p>
     </section>`
   }
   return {
-    view, sync, lane, timeline,
-    get duration() { return audio?.duration ?? 0 },
-    get solo() { return Boolean(audio) && history.value.solo },
-    get busy() { return loading },
+    view,
+    sync,
+    lane,
+    timeline,
+    get state() {
+      return history.value
+    },
+    get live() {
+      return liveStrip()
+    },
+    get loaded() {
+      return !!audio
+    },
+    print(name: string, buffer: AudioBuffer) {
+      // A sequencer bounce can replace its own take, never a user's imported file.
+      if (loading || (audio && !printed)) throw Error('Clear Track ' + (track + 1) + ' in Mixer first.')
+      halt()
+      audio = loadBuffer(track, buffer)
+      printed = true
+      clip = name + ' · ' + clock(audio.duration)
+      message = ''
+      syncMix()
+      draw()
+    },
+    toggle(field: 'muted' | 'solo' | 'bypass') {
+      const current = history.value
+      if (field === 'bypass') edit({ eq: { ...current.eq, audioEqBypass: current.eq.audioEqBypass ? 0 : 1 } })
+      else if (field !== 'solo' || audio) edit({ [field]: !current[field] })
+    },
+    undo() {
+      history.undo()
+      changed()
+    },
+    redo() {
+      history.redo()
+      changed()
+    },
+    setPreset(index: number) {
+      const preset = presets[index]
+      if (!preset) throw RangeError('Unknown EQ preset')
+      edit({ eq: preset.patch })
+    },
+    control(changes: Partial<Strip>, hold: Partial<Strip>, adjusting: boolean) {
+      if (Object.keys(changes).length) history.edit({ ...history.value, ...changes }, 'controller')
+      if (writing && !adjusting) history.commit()
+      writing = adjusting
+      const active = !!Object.keys(hold).length
+      const changed = active || !!monitor || !!Object.keys(changes).length
+      monitor = active ? hold : undefined
+      return changed
+    },
+    get duration() {
+      return audio?.duration ?? 0
+    },
+    get solo() {
+      return Boolean(audio) && history.value.solo
+    },
+    get busy() {
+      return loading
+    },
   }
 }
 
@@ -304,7 +409,7 @@ function progress() {
   const seek = find<HTMLInputElement>('#seek')
   seek.value = String(position)
   seek.setAttribute('aria-valuetext', label)
-  find('.lanes').style.setProperty('--played', length ? 100 * position / length + '%' : '0%')
+  find('.lanes').style.setProperty('--played', length ? (100 * position) / length + '%' : '0%')
   if (playing) frame = requestAnimationFrame(progress)
 }
 
@@ -330,7 +435,9 @@ async function start() {
   playing = true
   draw()
   try {
-    await play(offset, () => { if (session === id) halt() })
+    await play(offset, () => {
+      if (session === id) halt()
+    })
   } catch {
     if (session === id) {
       halt()
@@ -346,7 +453,7 @@ async function exportWave() {
   draw()
   try {
     const { blob, clipped } = await mixdown()
-    download(blob, 'duet.wav')
+    download(blob, desktop?.hasAttribute('data-music') ? 'waterfallmusic.wav' : 'duet.wav')
     if (clipped) error = 'The exported WAV clipped. Lower the track levels and export again.'
   } catch {
     error = 'Could not export the mix.'
@@ -360,8 +467,17 @@ function draw() {
   const busy = strips.some(s => s.busy)
   const length = duration()
   const ready = length > 0
-  const status = busy ? 'Loading audio…' : playing ? 'Playing' : offset ? 'Paused' : ready ? 'Ready' : 'Add a local audio file to play.'
-  render(html`
+  const status = busy
+    ? 'Loading audio…'
+    : playing
+      ? 'Playing'
+      : offset
+        ? 'Paused'
+        : ready
+          ? 'Ready'
+          : 'Add a local audio file to play.'
+  render(
+    html`
     <header>
       <div><h1>Duet</h1><span>Two-track mixer</span></div>
       <div class="row">
@@ -387,17 +503,71 @@ function draw() {
     <div class="desk">${strips.map(s => s.view(desktop ? 'channel' : 'both'))}</div>
     <p class="hint">${ready ? 'Seek to cue playback. Export renders the full mix.' : 'Use short audio clips. Your files stay on this device.'}
       <span>WAV · Stereo · 48 kHz · 16 bit</span></p>
-  `, host)
+  `,
+    host,
+  )
   if (desktop) {
-    render(html`<div class="row tabs">${([0, 1] as const).map(i => html`
-      <button aria-pressed=${selectedTrack === i} @click=${() => { selectedTrack = i; draw() }}>Track ${i + 1}</button>
-    `)}</div>${strips[selectedTrack].view('eq')}`, find('[slot=eq]'))
-    render(html`${strips.map(strip => strip.timeline())}
+    if (desktop.hasAttribute('data-music')) desktop.dispatchEvent(new Event('transport-change'))
+    render(
+      html`<div class="row tabs">${([0, 1] as const).map(
+        i => html`
+      <button aria-pressed=${selectedTrack === i} @click=${() => {
+        selectedTrack = i
+        draw()
+      }}>Track ${i + 1}</button>
+    `,
+      )}</div>${strips[selectedTrack].view('eq')}`,
+      find('[slot=eq]'),
+    )
+    render(
+      html`${strips.map(strip => strip.timeline())}
       <p>Choose a step to return to it. A new edit replaces later steps. Audio files stay in place.</p>
-    `, find('[slot=history]'))
+    `,
+      find('[slot=history]'),
+    )
   }
   cancelAnimationFrame(frame)
   progress()
+}
+
+/** Public document port shared by the desktop, controller adapters and scripts.
+ * Hold changes live only in the audio graph. Adjust produces one undo step per gesture. */
+export const mixer = {
+  controls: { ...mixBank.controls, ...outputEQControls },
+  tracks: strips,
+  get playing() {
+    return playing
+  },
+  get ready() {
+    return !!duration() && !strips.some(s => s.busy)
+  },
+  get selectedTrack() {
+    return selectedTrack
+  },
+  get position() {
+    return Math.min(duration(), offset + elapsed())
+  },
+  get duration() {
+    return duration()
+  },
+  select(track: 0 | 1) {
+    selectedTrack = track
+    draw()
+  },
+  togglePlayback() {
+    if (playing) pause()
+    else if (this.ready) void start()
+  },
+  stop: halt,
+  seek(seconds: number) {
+    if (!Number.isFinite(seconds)) throw RangeError('Invalid position')
+    cue(Math.max(0, Math.min(duration(), seconds)))
+  },
+  exportWave,
+  refresh() {
+    syncMix()
+    draw()
+  },
 }
 
 syncMix()

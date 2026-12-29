@@ -65,11 +65,13 @@ try {
     if (!file.startsWith('node_modules/')) sourceFiles.add(file)
   }
   assert.deepEqual(sourceFiles, new Set([...hostFiles, ...examples.map(id => 'examples/' + id + '/main.ts'),
+    ...['index', 'main', 'midi-mixer', 'panel', 'sequence', 'editors', 'receiver'].map(name => 'examples/mixer/waterfallmusic/' + name + '.ts'),
     'examples/mixer/transport.ts', 'examples/mixer/desktop.ts', 'examples/tools.ts']))
   console.log('Verified isolated TypeScript inputs for the product and examples')
   const run = (...args) => execFileSync('npm', ['run', ...args], { cwd: folder, stdio: 'inherit' })
   run('build', ...(keep || browser ? [] : ['--', '--verify']))
-  if (keep) await copyFile(join(folder, 'local/duet.html'), '.cache/sdk/duet.html')
+  if (keep) for (const page of ['duet.html', 'waterfallmusic.html'])
+    await copyFile(join(folder, 'local', page), join('.cache/sdk', page))
   if (process.argv.includes('--check')) run('check')
   if (browser) {
     const { checkStudioBrowser } = await import('../tests/sdk-browser.mjs')

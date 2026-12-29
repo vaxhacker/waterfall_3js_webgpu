@@ -1,0 +1,201 @@
+import { defaults, type Parameter, type Settings } from '@waterfallsim/studio/scene/settings'
+import { standardA, lowestA, highestA } from '@waterfallsim/studio/scene/concert-pitch'
+import { wf33, wf33Sounds, type Wf33Key } from '@waterfallsim/studio/scene/wf33-design'
+import { wf33Kernel, wf33Shape, wf33Rows, wf33Frame } from '@waterfallsim/studio/scene/wf33-kernel'
+import { wf33Way, wf33Blend } from '@waterfallsim/studio/scene/wf33-path'
+import { tableNames, wf33Table } from '@waterfallsim/studio/scene/wf33-tables'
+import { editRoute, setConnection } from '@waterfallsim/studio/scene/routing'
+import { modulate, type MappingEdit } from '@waterfallsim/studio/scene/modulation'
+import { ChainFollower } from '@waterfallsim/studio/scene/input-detector'
+import type { MidiEvent, StepSequence } from './sequence.js'
+
+const rate = 48000
+const block = 32
+type Note = { start: number; note: number; velocity: number; duration: number }
+export function decodePart(channel: number, events: readonly MidiEvent[]) {
+  let volume = 100,
+    expression = 127,
+    pan = 64,
+    program = 0
+  const notes: Note[] = []
+  const down = new Map<number, Note>()
+  for (const {
+    seconds,
+    bytes: [status, key, value],
+    voice,
+  } of events) {
+    if ((status & 15) !== channel - 1) continue
+    switch (status >> 4) {
+      case 12:
+        program = key
+        break
+      case 11:
+        if (key === 7) volume = value!
+        if (key === 11) expression = value!
+        if (key === 10) pan = value!
+        break
+      case 9: {
+        const hit = { start: seconds, note: key, velocity: value!, duration: 0 }
+        down.set(voice!, hit)
+        notes.push(hit)
+        break
+      }
+      case 8: {
+        const hit = down.get(voice!)
+        if (hit) hit.duration = seconds - hit.start
+        down.delete(voice!)
+      }
+    }
+  }
+  return { volume, expression, pan, program, notes }
+}
+
+/** One WF-33 MIDI input. Program 0–3 selects its four sounds. Unknown programs
+ * leave it on the local patch. CCs scale the voice before it enters Mixer. */
+export class Wf33Receiver extends EventTarget {
+  private input = 1
+  private concert = standardA
+  private patch: Settings = { ...defaults, audioWf33: 64, depthA: 35, depthB: 35, depthC: 35, depthD: 35 }
+  constructor(readonly sequence: StepSequence) {
+    super()
+  }
+  get channel() {
+    return this.input
+  }
+  get tuning() {
+    return this.concert
+  }
+  get settings() {
+    const pc = this.sequence.channel(this.input).program
+    return {
+      ...this.patch,
+      tempo: this.sequence.tempo,
+      audioTempo: this.sequence.tempo,
+      audioWf33Sound: pc < wf33Sounds.length ? pc : this.patch.audioWf33Sound,
+    }
+  }
+  private changed() {
+    this.dispatchEvent(new Event('change'))
+  }
+  receive(channel: number) {
+    this.sequence.channel(channel)
+    this.input = channel
+    this.changed()
+  }
+  tuneA(hz: number) {
+    if (!Number.isFinite(hz) || hz < lowestA || hz > highestA)
+      throw RangeError('Concert A must be 400–480 Hz')
+    this.concert = hz
+    this.changed()
+  }
+  tune(patch: Partial<Settings>) {
+    const values: Partial<Settings> = {}
+    for (const [id, value] of Object.entries(patch)) {
+      if (id === 'audioMixWf33Mute') {
+        values.audioMixWf33Mute = Number(!!value)
+        continue
+      }
+      if (!Object.hasOwn(wf33.controls, id)) continue
+      const key = id as Wf33Key
+      const [, min, max] = wf33.controls[key]
+      if (typeof value !== 'number' || !Number.isFinite(value) || value < min || value > max)
+        throw RangeError(id)
+      values[key] = value
+    }
+    if (values.audioWf33Sound !== undefined)
+      this.sequence.setChannel(this.input, { program: Math.round(values.audioWf33Sound) })
+    this.patch = { ...this.patch, ...values }
+    this.changed()
+  }
+  connect(key: Parameter, bit: number, on: boolean) {
+    if (!Object.hasOwn(wf33.controls, key)) throw RangeError(key)
+    this.patch = { ...this.patch, ...setConnection(this.patch, key, bit, on) }
+    this.changed()
+  }
+  route(edit: MappingEdit) {
+    if (!Object.hasOwn(wf33.controls, edit.key)) throw RangeError(edit.key)
+    if (edit.lane) throw RangeError('This receiver has one combined sidechain input.')
+    this.patch = { ...this.patch, ...editRoute(this.patch, edit) }
+    this.changed()
+  }
+  describe() {
+    const s = this.settings
+    return {
+      input: this.channel,
+      concertA: this.concert,
+      programs: wf33Sounds.map(p => p.name),
+      controls: wf33.controls,
+      values: Object.fromEntries(Object.keys(wf33.controls).map(k => [k, s[k as Wf33Key]])),
+      routes: structuredClone(s.routes),
+      amounts: structuredClone(s.routeAmounts),
+      ranges: structuredClone(s.routeRanges),
+    }
+  }
+  render(sidechain?: AudioBuffer) {
+    const score = this.sequence
+    const { volume, expression, pan, notes } = decodePart(this.input, score.messages())
+    const s = this.settings
+    const sixteenth = 15 / score.tempo
+    const length = Math.ceil(((score.seconds + 1.5) * rate) / block) * block
+    const buffer = new AudioBuffer({ numberOfChannels: 2, sampleRate: rate, length })
+    // The scene score never seeds a pattern. An empty or filtered input is silent.
+    if (!notes.length || s.audioMixWf33Mute || !volume || !expression) return buffer
+    const frame = (settings: Settings) => ({ ...wf33Frame(settings), root: this.concert })
+    let last = frame(s)
+    const synth = wf33Kernel(rate, wf33Shape, wf33Rows(), last, tableNames.map(wf33Table), wf33Way, wf33Blend)
+    synth.time(0, 1 / (16 * last.bars * sixteenth))
+    const left = buffer.getChannelData(0),
+      right = buffer.getChannelData(1)
+    const detector = new ChainFollower()
+    const from = sidechain
+      ? Array.from({ length: sidechain.numberOfChannels }, (_, i) => sidechain.getChannelData(i))
+      : []
+    let next = 0
+    const gain = (volume * expression) / (127 * 127)
+    const balance = (pan - 64) / (pan < 64 ? 64 : 63)
+    let level = s.audioWf33 / 100
+    const routed = Object.keys(s.routes).length > 0
+    const stride = 800
+    for (let i = 0; i < length; i += block) {
+      if (routed && i % stride === 0) {
+        let sum = 0,
+          peak = 0
+        // Follow only the previous block of the supplied dry input, never the output
+        // being rendered. Source and synth clocks may use different sample rates.
+        const ratio = (sidechain?.sampleRate ?? rate) / rate
+        const end = Math.round(i * ratio),
+          start = Math.round((i - stride) * ratio)
+        for (const data of from)
+          for (let j = Math.max(0, start); j < Math.min(end, data.length); j++) {
+            const sample = data[j]!
+            sum += sample * sample
+            peak = Math.max(peak, Math.abs(sample))
+          }
+        const sc = detector.sample(
+          s,
+          Math.sqrt(sum / Math.max(1, (end - start) * from.length)),
+          peak,
+          stride / rate,
+        )
+        const live = modulate(s, i / rate, sc)
+        const current = frame(live)
+        synth.update(current, current.sound !== last.sound)
+        if (current.bars !== last.bars)
+          synth.time(i / (rate * 16 * current.bars * sixteenth), 1 / (16 * current.bars * sixteenth))
+        last = current
+        level = live.audioWf33 / 100
+      }
+      while (next < notes.length && Math.round((notes[next]!.start * rate) / block) * block <= i) {
+        const hit = notes[next++]!
+        synth.notes([[hit.note - 69, hit.velocity / 127, hit.duration / sixteenth]], sixteenth)
+      }
+      synth.process(left.subarray(i, i + block), right.subarray(i, i + block))
+      for (let j = i; j < i + block; j++) {
+        const fade = Math.min(1, (length - 1 - j) / 480)
+        left[j] = left[j]! * level * gain * fade * Math.min(1, 1 - balance)
+        right[j] = right[j]! * level * gain * fade * Math.min(1, 1 + balance)
+      }
+    }
+    return buffer
+  }
+}
