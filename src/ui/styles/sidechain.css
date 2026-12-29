@@ -26,7 +26,8 @@
 }
 input-meter { margin-top: 7px; }
 studio-tabs { flex: 1; min-width: 0; }
-@container (width < 410px) {
+.toolbar:has(button + button) .identity { flex-basis: 100%; }
+@container (width < 344px) {
   .identity { flex-basis: 100%; }
   .identity small { white-space: normal; }
   .toolbar { gap: 4px; }

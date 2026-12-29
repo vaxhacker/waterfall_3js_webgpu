@@ -49,6 +49,7 @@ strong {
   font: 650 14px/1.3 system-ui, sans-serif;
   color: var(--aqua);
 }
+:host(:not([section])) article { gap: 6px; padding-block: 7px 4px; }
 :host([section]) header {
   grid-template-columns: auto minmax(0,1fr) auto;
   padding-bottom: 6px;
