@@ -1,0 +1,33 @@
+button.used-routes {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  margin-inline: 4px;
+  min-width: 30px;
+  height: 30px;
+  min-height: 0;
+  width: auto;
+  padding: 0 6px;
+  color: inherit;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  font: 600 11px/1.2 system-ui, sans-serif;
+  white-space: nowrap;
+}
+.used-routes span { color: inherit; }
+button.used-routes:hover, button.used-routes[aria-pressed=true] {
+  color: var(--aqua);
+  border-color: color-mix(in srgb,currentColor 40%,transparent);
+  background: color-mix(in srgb,currentColor 12%,transparent);
+}
+@media (pointer:coarse) {
+  button.used-routes { min-width: 40px; height: 40px; }
+}
+@media (forced-colors:active) {
+  button.used-routes[aria-pressed=true] { outline: 2px solid Highlight; }
+}
+:host { --unused-routes: flex; --rack-dial-alignment: normal; }
+:host([data-used-only]) { --unused-routes: none; --rack-dial-alignment: start; }

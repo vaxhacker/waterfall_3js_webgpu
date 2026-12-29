@@ -18,6 +18,9 @@ const { outputFiles } = await build({
   },
   banner: { js: `
     const window = new EventTarget(), addEventListener = window.addEventListener.bind(window)
+    const getComputedStyle = input => ({
+      getPropertyValue: name => name === '--dial-travel' ? input.travel ?? '' : '',
+    })
     class ShadowRoot {}
     class Element extends EventTarget {
       attributes = new Set()
@@ -234,6 +237,18 @@ test('a rotary drag accepts a second touch on its own knob and ignores unrelated
   drag.end(point)
   drag.move({ ...point, clientX: 26 })
   assert.equal(input.valueAsNumber, 30)
+})
+
+test('the face can lengthen normal rotary travel without changing Shift precision', () => {
+  const drag = new RotaryDrag(), input = range()
+  input.travel = '150'
+  const point = { currentTarget: input, pointerId: 1, button: 0, clientX: 0, clientY: 0, preventDefault() {} }
+  drag.start(point, 20)
+  drag.move({ ...point, clientX: 30 })
+  assert.equal(input.valueAsNumber, 40)
+  drag.move({ ...point, clientX: 118, shiftKey: true })
+  assert.equal(input.valueAsNumber, 50)
+  drag.end(point)
 })
 
 test('two mixer dials accept separate touches and release the original keys', () => {

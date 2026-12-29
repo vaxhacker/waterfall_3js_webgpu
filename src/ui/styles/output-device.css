@@ -71,3 +71,5 @@ small.scope {
 @media (forced-colors: active) {
   .chassis, .screen { border-color: CanvasText; }
 }
+.illustrated face-picker { display: flex; width: 100%; min-width: 0; }
+.illustrated face-picker::part(trigger) { min-height: 38px; }

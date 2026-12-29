@@ -28,18 +28,30 @@ export async function checkStudioInserts(page, capture) {
       const face = host.locator(id.toLowerCase() + '-device')
       const pick = host.getByRole('combobox', { name: id + ' preset', exact: true })
       const get = k => face.evaluate((el, k) => el.settings['audioFxFalls' + k], k)
+      const menu = async (label, index, count) => {
+        const trigger = face.getByRole('combobox', { name: label, exact: true })
+        await trigger.click()
+        const choices = face.getByRole('listbox', { name: label, exact: true }).getByRole('option')
+        assert.equal(await choices.locator('svg').count(), count ?? await choices.count())
+        await choices.nth(index).click()
+        return trigger
+      }
       if (id === 'RIPTIDE') {
-        const routes = face.getByRole('radiogroup', { name: 'Route' })
-        assert.equal(await routes.getByRole('radio').count(), 9)
-        await routes.getByRole('radio').nth(8).click()
+        const routes = await menu('Route', 8, 9)
         assert.equal(await get('RipRoute'), 8)
-        await routes.getByRole('radio').nth(8).press('ArrowRight')
+        await routes.click()
+        await routes.press('Home')
+        await routes.press('Enter')
         assert.equal(await get('RipRoute'), 0)
         await pick.selectOption({ label: 'Furnace spray' })
         assert.equal(await get('RipValve'), 1)
         assert.equal(await get('RipRoute'), 2)
-        await face.getByRole('combobox', { name: 'B filter' }).selectOption('4')
+        await menu('B filter', 4, 5)
         assert.equal(await get('RipBMode'), 4)
+        await menu('Circuit', 2, 5)
+        assert.equal(await get('RipCircuit'), 2)
+        await menu('Curve', 4, 6)
+        assert.equal(await get('RipCurve'), 4)
       } else if (id === 'UNDERTOW') {
         const key = name => face.getByRole('button', { name, exact: true })
         const hints = await face.evaluate(el => [...el.shadowRoot.querySelectorAll('button[data-setting]')]
@@ -62,7 +74,7 @@ export async function checkStudioInserts(page, capture) {
         assert.equal(await sharp.evaluate(surface), resting)
         await key('G · Glass canyon').click()
         assert.equal(await get('Tow3Feedback'), 58)
-        await face.getByRole('combobox', { name: 'Band 2 type' }).selectOption('5')
+        await menu('Band 2 type', 5)
         assert.equal(await get('Tow2Type'), 5)
         await key('Store').click()
         await key('C · Shore break').click()
@@ -76,8 +88,26 @@ export async function checkStudioInserts(page, capture) {
         await key('Band 4 Solo').click()
         assert.equal(await get('Tow4Solo'), 1)
         await key('Routes').click()
-        assert.ok(await face.locator('parameter-routes').last().isVisible())
+        await face.locator('.patch').waitFor()
+        const settle = () => face.locator('.chassis').evaluate(async panel => {
+          await Promise.all(panel.getAnimations().map(a => a.finished))
+        })
+        await settle()
+        const destinations = new Set()
+        for (const group of ['Main', 'Band 1', 'Band 2', 'Band 3', 'Band 4']) {
+          await key(group).click()
+          const keys = await face.locator('.destination parameter-routes').evaluateAll(rows => rows.map(el => el.param))
+          assert.equal(keys.length, group === 'Main' ? 12 : 20)
+          for (const k of keys) destinations.add(k)
+        }
+        assert.equal(destinations.size, 92)
         await key('Routes').click()
+        await face.locator('.front').waitFor()
+        await settle()
+        for (const tab of ['Shape', 'Gate', 'Feedback', 'Drive']) {
+          await key(tab).click()
+          assert.equal(await key(tab).getAttribute('aria-pressed'), 'true')
+        }
       } else {
         const choose = async (button, name) => {
           await button.click()

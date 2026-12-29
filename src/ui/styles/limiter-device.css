@@ -1,4 +1,5 @@
 .chassis {
+  --dial-travel: 150;
   --orange: #ff702b;
   --silver-ink: #f7f3f1;
   --desk-font: Arial, sans-serif;

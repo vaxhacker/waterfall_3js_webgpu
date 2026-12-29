@@ -124,21 +124,14 @@ small b {color:var(--drive)}
 .lock:focus-visible,.device-choice select:focus-visible {
   background:var(--aqua);color:#0b1721;text-decoration:underline;
 }
-.drive {grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:var(--gap)}
-picture-choice {
-  width:100%;
-  --choice-gap:3px;
-  --choice-on:var(--drive);
-  --choice-off:#d9dbd9;
-  --choice-paper:#ffc87714;
-  --choice-frame:inset 0 0 0 1px var(--drive);
-  --choice-corner:4px;
-  --choice-size:11px;
-  --choice-lead:3px;
-  --choice-pad:4px;
-}
-.routes {--columns:9;--picture-height:40px}
-.curves {--columns:3;--picture-height:21px}
+.drive {grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--gap)}
+.algorithm {display:flex;align-items:center;gap:var(--gap)}
+.algorithm svg {width:32%;max-width:190px}
+.menus {display:grid;grid-template-columns:1.4fr 1fr;gap:var(--gap)}
+.rip face-picker {--desk-field-bg:#211e1c;--desk-field-ink:#fff2df}
+.rip .illustrated face-picker::part(trigger) {font:600 12px/1.2 system-ui;gap:4px}
+.filters .illustrated {justify-self:center;width:min(100%,218px)}
+@container (width < 930px) { .drive {grid-template-columns:minmax(0,1fr)} }
 @container (width < 890px) {
   .filters {grid-template-columns:minmax(0,1fr)}
   .filters .section {grid-template-columns: minmax(110px,1fr) minmax(0,3fr);gap:4px;align-content:center}
@@ -149,8 +142,7 @@ picture-choice {
 }
 @container (width < 700px) {
   .returns,.drive {grid-template-columns:minmax(0,1fr)}
-  .curves {--columns:6}
-  .routes {--columns:3;--picture-height:31px}
+  .algorithm svg {width:26%}
 }
 @container (width < 540px) {
   .display,.filters .section {grid-template-columns:minmax(0,1fr)}
@@ -160,7 +152,7 @@ picture-choice {
   .four {grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @container (width < 360px) {
-  .curves {--columns:3}
+  .menus {grid-template-columns:minmax(0,1fr)}
   .dials {grid-template-columns:repeat(2,minmax(0,1fr))}
   .dials > :last-child:nth-child(odd) {grid-column:1/-1}
 }

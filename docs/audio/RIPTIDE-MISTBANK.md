@@ -6,6 +6,8 @@ Both devices have six original presets. They use the normal rack power switch, m
 
 ## RIPTIDE
 
+Open the waterfall menu to compare nine paths. Letters above the drop run before Drive, letters below it run after Drive and the separate stream underneath stays clean. Each filter menu shows its shape. The clipping menu plots each curve with the current Shape setting. Choose the circuit by its symbol or name.
+
 **Pebble beach** keeps low frequencies on a separate wire. Choose route 7, set Mix to 100% and move B across a bass sound. A carries the bottom below 185 Hz. B picks the frequencies that excite the germanium stage. C takes the edge off the new harmonics above 5.7 kHz. Turn A off to hear how much weight it contributes. Try **Oxide wash** to hear the 12AU7 and biased ferric coating together.
 
 Flatten compresses the wet input with a linked stereo detector. Each filter can be low-pass, band-pass, high-pass, notch or off. The middle knob adjusts resonance on low- and high-pass and bandwidth on band-pass and notch. Each group adds its active filters. An empty pre or post group passes its input once. An empty parallel group contributes silence. Turning a level down to −60 dB mutes a connected branch.

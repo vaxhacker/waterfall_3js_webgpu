@@ -11,6 +11,19 @@ import './picture-choice'
 import type { PictureOption } from './picture-choice'
 import { returnStatus } from './return-status'
 
+const menus = new WeakMap<readonly PictureOption[], ReturnType<typeof illustrate>>()
+function illustrate(options: readonly PictureOption[]) {
+  return options.map(({ id, label, name, picture }) => ({ id, label: name ?? label, diagram: picture, thumbnail: picture }))
+}
+function menuOptions(options: readonly PictureOption[]) {
+  let choices = menus.get(options)
+  if (!choices) {
+    choices = illustrate(options)
+    menus.set(options, choices)
+  }
+  return choices
+}
+
 type Programs = Readonly<Record<string, Partial<Record<DeviceKey, number>>>>
 type LocalBank = Record<string, Partial<Settings>>
 
@@ -88,6 +101,22 @@ export abstract class InsertDevice<Key extends DeviceKey> extends OutputDevice {
     return html`<div class="device-choice">
       <div class="model"><span>${label}</span>${this.modelPicker(key, menu, label)}</div>
       ${this.routing(this.keys[key], label)}
+    </div>`
+  }
+  /** Same picture data as a row of radios. The picker owns browse, focus
+   * and dismissal. Only a confirmed choice writes the strip's saved value. */
+  protected pictureMenu(key: Key, options: readonly PictureOption[], label = this.design.controls[key][0],
+    value = String(Math.round(this.writtenDials[this.keys[key]])), choose = (id: string) => this.pick(key, Number(id))) {
+    const field = this.keys[key]
+    return html`<div class="device-choice illustrated">
+      <face-picker frames .label=${label} .setting=${field} .hint=${this.design.advice[key]}
+        .value=${value} .options=${menuOptions(options)}
+        @focusin=${() => emit(this, 'focus-mix', field)}
+        @choose=${(event: CustomEvent<string>) => {
+          event.stopPropagation()
+          choose(event.detail)
+        }}></face-picker>
+      ${this.routing(field, label)}
     </div>`
   }
   protected pictures(key: Key, options: readonly PictureOption[],

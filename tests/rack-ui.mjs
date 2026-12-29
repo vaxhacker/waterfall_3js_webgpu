@@ -208,7 +208,7 @@ export async function checkSpaceInserts(mixer) {
 }
 
 async function checkUsedRoutes(mixer) {
-  const button = mixer.getByRole('button', { name: 'Used routes only · Master', exact: true })
+  const button = mixer.locator('rack-device[data-device=Converter] .used-routes')
   const panel = mixer.locator('rack-device[data-device=Converter] converter-device')
   const row = name => panel.getByRole('button', { name: `LFO B · ${name}`, exact: true })
   assert.equal(await button.getAttribute('aria-pressed'), 'false')
@@ -294,6 +294,7 @@ export async function checkFoldAndTrails(mixer) {
 
 export async function checkRack(page) {
   await checkImageMeter(page)
+  await checkRouteViews(page)
   await page.evaluate(() => {
     const { defaults } = window.model
     const bench = document.createElement('div')
@@ -497,6 +498,10 @@ export async function checkRack(page) {
     await mixer.getByRole('button', { name: 'Remove Reverb' }).click()
     await mixer.getByLabel('Position of Tape').press('Home')
     assert.deepEqual(await order(), ['Source', 'Tape', 'Glue', 'EQ'])
+    await mixer.getByRole('button', { name: 'Move Tape down' }).click()
+    assert.deepEqual(await order(), ['Source', 'Glue', 'Tape', 'EQ'])
+    await mixer.getByRole('button', { name: 'Move Tape up' }).click()
+    assert.deepEqual(await order(), ['Source', 'Tape', 'Glue', 'EQ'])
     const header = (key) => mixer.locator(`rack-device[data-device="${key}"] h3`)
     for (const key of ['Tape', 'Glue', 'EQ']) await header(key).dblclick()
     await header('Tape').dragTo(header('EQ'))
@@ -590,12 +595,11 @@ export async function checkRack(page) {
     await strip('Falls').locator('.owner').click()
     assert.deepEqual(await order(), ['Source', 'EQ', 'Tape'])
     await page.screenshot({ path: '.cache/strip-chain.png' })
-    const view = host => host.getByRole('button', { name: 'Used routes only · Falls', exact: true })
+    const view = host => host.locator('rack-device[data-device=Tape] button.used-routes')
+    assert.equal(await mixer.locator('.channel-heading .used-routes').count(), 0)
     await view(mixer).click()
-    await strip('Master').locator('.owner').click()
-    assert.equal(await mixer.locator('.used-routes').getAttribute('aria-pressed'), 'false')
-    await strip('Falls').locator('.owner').click()
     assert.equal(await view(mixer).getAttribute('aria-pressed'), 'true')
+    assert.equal(await mixer.locator('rack-device[data-device=EQ] .used-routes').getAttribute('aria-pressed'), 'false')
     const levels = () => mixer.evaluate(({ base: s }) => [s.audioRoar, s.audioSpray, s.audioDrops])
     const original = await levels()
     await mixer.locator('.editor mix-strip[horizontal]').getByRole('switch', { name: 'Falls source' }).click()
@@ -669,5 +673,50 @@ export async function checkRack(page) {
   } finally {
     await bench.evaluate((el) => el.remove())
     await page.setViewportSize({ width: 1200, height: 800 })
+  }
+}
+
+// Use the same title controls as the real window and rack, including
+// their shadow boundaries and controls remounted after a move.
+export async function checkRouteViews(page) {
+  await page.evaluate(() => {
+    const app = document.createElement('studio-window')
+    app.id = 'test-routes'
+    app.heading = 'Sound'
+    app.style.cssText = 'position:fixed;top:0;left:0;width:760px;z-index:1200'
+    const row = document.createElement('rack-device')
+    Object.assign(row, { heading: 'Limiter', number: 1, track: 'Master', stage: 'Limiter' })
+    const panel = document.createElement('limiter-device')
+    panel.settings = panel.base = { ...window.model.defaults, audioLimiterGain: 0 }
+    panel.addEventListener('tune', e => { panel.settings = panel.base = { ...panel.base, ...e.detail } })
+    row.append(panel)
+    app.append(row)
+    document.body.append(app)
+  })
+  const app = page.locator('#test-routes')
+  try {
+    const toggle = title => app.getByRole('button', { name: 'Used routes only · ' + title, exact: true })
+    const route = app.getByRole('button', { name: 'LFO A · Input gain', exact: true })
+    await route.waitFor()
+    await toggle('Sound').click()
+    assert.equal(await toggle('Limiter').getAttribute('aria-pressed'), 'true')
+    assert.equal(await route.count(), 0)
+    await toggle('Limiter').click()
+    await route.waitFor()
+    assert.equal(await toggle('Sound').getAttribute('aria-pressed'), 'true')
+    const gain = app.getByRole('slider', { name: 'Input gain', exact: true })
+    await gain.scrollIntoViewIfNeeded()
+    const box = await gain.boundingBox()
+    const x = box.x + box.width / 2, y = box.y + box.height / 2
+    await page.mouse.move(x, y)
+    await page.mouse.down()
+    try {
+      await page.mouse.move(x + 30, y)
+    } finally {
+      await page.mouse.up()
+    }
+    assert.equal(await app.locator('limiter-device').evaluate(el => el.settings.audioLimiterGain), 6)
+  } finally {
+    await app.evaluate(el => el.remove())
   }
 }

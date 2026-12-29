@@ -1,7 +1,7 @@
 /** FUMAR0LE in the mixer: the mountain with its two vents, and below it what
  * shapes them and what moves them. */
-import { html, nothing } from 'lit'
-import { fumarole, sweepWaves, ventPresets, ventRoutes, type VentKey } from '../sim/fumarole-design'
+import { html, nothing, svg } from 'lit'
+import { fumarole, sweepLengths, sweepWaves, ventPresets, ventRoutes, type VentKey } from '../sim/fumarole-design'
 import { MeteredInsert } from './insert-status'
 import './maker-mark'
 import { choicePath, type PictureOption } from './picture-choice'
@@ -25,6 +25,21 @@ const waves: readonly PictureOption[] = [
   'M2 15H8V9H14V12H20V3H26V7H32',
   'M2 10C6 1 9 5 12 10S17 17 21 9S27 4 32 12',
 ].map((line, i) => ({ id: String(i), label: sweepWaves[i]!, picture: choicePath(line) }))
+
+// Long turns span bars. Below one bar, show each pulse in a single bar,
+// including all twelve triplet marks. Keep the clock order from the DSP.
+const turns = sweepLengths.map(([label, steps], i) => {
+  const bars = steps >= 16
+  const count = bars ? steps / 16 : 16 / steps
+  return { id: String(i), label, picture: html`<svg viewBox="0 0 72 32" fill="none" aria-hidden="true">
+    <path stroke="currentColor" opacity=".35" d="M4 22H68M4 25v3M20 25v3M36 25v3M52 25v3M68 25v3"/>
+    ${Array.from({ length: count }, (_, n) => {
+      const width = 64 / count
+      return bars ? svg`<rect x=${4 + n * width} y="8" width=${width - 2} height="12" rx="1.5" fill="currentColor"/>`
+        : svg`<path stroke="currentColor" stroke-width="2.3" d=${'M' + (4 + n * width) + ' 22V' + (n % (count / 4) ? 12 : 5)}/>`
+    })}
+  </svg>` }
+})
 
 const orders: readonly PictureOption[] = [
   { id: '0', label: 'In a row', name: ventRoutes[0], picture: choicePath('M2 9H9M25 9H32M17 9H17.1M9 5H14V13H9ZM20 5H25V13H20ZM14 9H20') },
@@ -59,7 +74,7 @@ export class FumaroleDevice extends MeteredInsert<VentKey> {
       <button type="button" class="steep" aria-pressed=${steep} ?disabled=${!slopes} aria-label=${`Vent ${number} steep`}
         data-tip=${slopeTip} aria-description=${slopeTip}
         @click=${() => this.pick(shape, kind.codes[steep ? 0 : 1] ?? code)}>Steep</button>
-      ${this.pictures(shape, kinds, kind.id, choose)}
+      ${this.pictureMenu(shape, kinds, 'Vent ' + number + ' shape', kind.id, choose)}
       ${this.knob(hz, 'Frequency')}
       ${this.knob(peak, 'Peak')}
     </section>`
@@ -70,6 +85,10 @@ export class FumaroleDevice extends MeteredInsert<VentKey> {
     // the live spectrum shows the sound while the curve guides the dials.
     const reference = s[this.keys.audioVentMachine] >= .5 ? 'Original reference curve' : ''
     const status = this.status || reference
+    const length = this.keys.audioVentLength
+    const live = Math.round(s[length])
+    const [turn, steps] = sweepLengths[live]!
+    const ms = steps * 15000 / s.audioTempo
     return html`<section class="chassis" aria-label="FUMAR0LE moving filter">
       ${this.strip('FUMAR0LE', ventPresets)}
       <div class="night">
@@ -85,8 +104,10 @@ export class FumaroleDevice extends MeteredInsert<VentKey> {
         <h3>Movement</h3>
         <div class="group big">${this.knob('audioVentSweep')}</div>
         <div class="sweep">
-          ${this.pictures('audioVentWave', waves)}
-          ${this.beatStrip(this.keys.audioVentLength, 'One turn')}
+          ${this.pictureMenu('audioVentWave', waves)}
+          <div class="timing">One turn <span>${live !== Math.round(this.writtenDials[length]) ? 'Live ' + turn + ' · ' : ''}
+            ${ms >= 10000 ? +(ms / 1000).toFixed(2) + ' s' : Math.round(ms) + ' ms'}</span></div>
+          ${this.pictureMenu('audioVentLength', turns, 'One turn')}
         </div>
         <div class="group big">${this.knob('audioVentFollow')}</div>
         <div class="group">${this.knobs('audioVentFall', 'audioVentSecond')}</div>

@@ -1,10 +1,16 @@
 import { html } from 'lit'
 import { insertOwners, localPatch, type TrackId } from '../sim/insert-design'
-import { towBands, towSplits, undertow, undertowPresets, type TowBand, type UndertowKey } from '../sim/undertow-design'
+import { towBands, undertowFields, undertowOptions, towSplits, undertow, undertowPresets, type TowBand, type UndertowKey } from '../sim/undertow-design'
 import { MeteredInsert } from './insert-status'
 import { displayValue } from './parameter-help'
 import { studioValue } from './studio-options'
 import './undertow-scope'
+import { engraving } from './undertow-engraving'
+import type { Field } from './fields'
+import { icon } from './icons'
+import { choicePath } from './picture-choice'
+import { towCurve } from '../sim/undertow-kernel'
+import { RouteView } from './used-routes'
 import metal from './styles/undertow.css'
 
 const programs = Object.entries(undertowPresets)
@@ -16,6 +22,25 @@ const memory = new Map<TrackId, Map<number, Patch>>()
 const notes = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B']
 const columns = [1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13]
 
+const pages = {
+  Drive: ['Gain', 'Type', 'Family', 'Mix', 'Pan', 'Level'],
+  Shape: ['Shape', 'Body', 'Alt', 'Bias'],
+  Gate: ['Threshold', 'Depth', 'Attack', 'Release'],
+  Feedback: ['Feedback', 'Pitch', 'Spread'],
+} as const
+type Page = keyof typeof pages
+const groups = ['Main', ...towBands.map(n => 'Band ' + n)]
+const groupOf = (key: UndertowKey) => Number(key[8]) || 0
+const banks = groups.map((_, i) => undertowFields.filter(key => groupOf(key) === i))
+const curves = undertowOptions.audioTow1Type!.map((label, i) => ({
+  id: String(i), label, picture: choicePath(Array.from({length: 61}, (_, j) => {
+    const y = towCurve(i, (j - 30) / 16, .45)
+    return (j ? 'L' : 'M') + (j + 2) + ' ' + (16 - 13 * Math.max(-1, Math.min(1, y))).toFixed(1)
+  }).join(''), '0 0 64 32'),
+}))
+const families = ['M2 16Q15 16 17 9T32 2', 'M2 16Q9 16 17 9T32 2', 'M2 2L17 16L32 2']
+  .map((path, i) => ({ id: String(i), label: undertowOptions.audioTow1Family![i]!, picture: choicePath(path) }))
+
 class UndertowDevice extends MeteredInsert<UndertowKey> {
   static override styles = [...super.styles, metal]
   protected readonly design = undertow
@@ -23,6 +48,67 @@ class UndertowDevice extends MeteredInsert<UndertowKey> {
   protected get unit() { return this.audio?.studioEffect?.(this.track, 'UNDERTOW') }
   protected override get mix() { return this.settings[this.keys.audioTowMix] }
   private routes = false
+  private page: Page = 'Drive'
+  private group = 0
+  private turn?: Animation
+  private readonly routeView = new RouteView(this, used => {
+    if (this.routes) this.group = used ? groups.length : groupOf(this.selected)
+  })
+
+  // Change faces edge-on. The header stays mounted and keeps keyboard focus.
+  private flip() {
+    const chassis = this.renderRoot.querySelector<HTMLElement>('.chassis')!
+    const angle = this.routes ? 90 : -90
+    const show = () => {
+      this.routes = !this.routes
+      if (this.routes) this.group = this.routeView.used ? groups.length : groupOf(this.selected)
+      this.requestUpdate()
+    }
+    if (this.turn?.playState === 'running') return
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return show()
+    const frame = (a: number) => ({ transform: `perspective(1800px) rotateY(${a}deg)`, filter: a ? 'brightness(.65)' : 'none' })
+    this.turn = chassis.animate([frame(0), frame(angle)], { duration: 145, easing: 'ease-in' })
+    this.turn.onfinish = () => {
+      if (!this.isConnected) return
+      show()
+      this.turn = chassis.animate([frame(-angle), frame(0)], { duration: 175, easing: 'ease-out' })
+    }
+  }
+
+  openSetting(field: Field) {
+    const owner = insertOwners.get(field)
+    if (owner?.device !== 'UNDERTOW' || owner.id !== this.track) return
+    this.turn?.cancel()
+    this.routes = false
+    const key = owner.key as UndertowKey
+    const page = (Object.keys(pages) as Page[]).find(p => pages[p].some(part => key === 'audioTow' + groupOf(key) + part))
+    if (page) this.page = page
+    this.selected = key
+    this.requestUpdate()
+  }
+
+  private patchPanel() {
+    const ports = this.keys, s = this.settings
+    const active = (key: UndertowKey) => !!s.routes[ports[key]]
+    const used = undertowFields.filter(active)
+    const fields = banks[this.group] ?? used
+    return html`<div class="patch">
+      <div class="patch-head"><strong>Modulation</strong><small>A–D · LFO　 SC · Sidechain</small></div>
+      <div class="tabs" role="group" aria-label="Route destinations">
+        ${[...groups, 'Used'].map((name, i) => html`<button type="button" aria-pressed=${i === this.group}
+          @click=${() => { this.group = i; this.requestUpdate() }}>${name}<b>${(banks[i] ?? used).filter(active).length || ''}</b></button>`)}
+      </div>
+      <div class="routing-grid">${fields.map(key => {
+        const label = undertow.controls[key][0], field = ports[key]
+        return html`<div class="destination" ?data-wired=${active(key)}>
+          <span>${this.group === groups.length ? label : label.replace(/^Band . /, '')}</span>
+          ${this.routing(field, label)}
+        </div>`
+      })}</div>
+      <small>${!fields.length ? 'No routes yet. Choose Main or a band to connect one.' :
+        'Tap to connect or edit. Drag a connected letter to adjust its amount.'}</small>
+    </div>`
+  }
   private armed: TrackId | undefined
   private selected: UndertowKey = 'audioTowMid'
   private readonly read = () => {
@@ -83,27 +169,29 @@ class UndertowDevice extends MeteredInsert<UndertowKey> {
         ${this.latch(`${k}Mute`, { caption: 'Mute' })}
         ${this.latch(`${k}Side`, { caption: 'M/S' })}
       </div>
-      <h4>Noise gate</h4>
-      <div class="pair gates">
+      <div class="bank-page" ?hidden=${this.page !== 'Drive'}>
+        <div class="drive">
+          ${this.knob(`${k}Gain`, 'Gain')}
+          <div class="selectors">${this.pictureMenu(`${k}Type`, curves, label + ' type')}
+            ${this.pictureMenu(`${k}Family`, families, label + ' family')}</div>
+        </div>
+        <div class="trio">${this.knob(`${k}Mix`, 'Wet')}${this.knob(`${k}Pan`, 'Pan')}${this.knob(`${k}Level`, 'Level')}</div>
+      </div>
+      <div class="pair" ?hidden=${this.page !== 'Shape'}>
+        ${this.knob(`${k}Shape`, 'Shape')}${this.knob(`${k}Body`, 'Body')}
+        ${this.knob(`${k}Alt`, 'Alt')}${this.knob(`${k}Bias`, 'Bias')}
+      </div>
+      <div class="pair" ?hidden=${this.page !== 'Gate'}>
         ${this.knob(`${k}Threshold`, 'Thresh')}${this.knob(`${k}Depth`, 'Amount')}
         ${this.knob(`${k}Attack`, 'Attack')}${this.knob(`${k}Release`, 'Release')}
       </div>
-      <h4>Dynamics</h4>
-      <div class="pair body">${this.knob(`${k}Shape`, 'Shape')}${this.knob(`${k}Body`, 'Body')}</div>
-      <div class="drive">
-        ${this.knob(`${k}Gain`, 'Gain')}
-        <div class="selectors">${this.indexed(this.keys[`${k}Type`], label + ' type')}
-          ${this.indexed(this.keys[`${k}Family`], label + ' family')}</div>
+      <div class="trio" ?hidden=${this.page !== 'Feedback'}>
+        ${this.knob(`${k}Feedback`, 'Send')}${this.knob(`${k}Pitch`, 'Freq')}${this.knob(`${k}Spread`, 'Spread')}
       </div>
-      <div class="pair">${this.knob(`${k}Alt`, 'Alt')}${this.knob(`${k}Bias`, 'Bias')}</div>
-      <h4>Feedback</h4>
-      <div class="trio">${this.knob(`${k}Feedback`, 'Send')}${this.knob(`${k}Pitch`, 'Freq')}${this.knob(`${k}Spread`, 'Spread')}</div>
-      <h4>Output</h4>
-      <div class="trio">${this.knob(`${k}Mix`, 'Wet')}${this.knob(`${k}Pan`, 'Pan')}${this.knob(`${k}Level`, 'Level')}</div>
     </section>`
   }
 
-  protected override render() {
+  private front() {
     const s = this.settings, k = this.keys
     const edges = towSplits({ audioTowLow: s[k.audioTowLow], audioTowMid: s[k.audioTowMid],
       audioTowHigh: s[k.audioTowHigh] })
@@ -111,10 +199,7 @@ class UndertowDevice extends MeteredInsert<UndertowKey> {
     const levels = towBands.map(i => (solo ? s[k[`audioTow${i}Solo`]] < .5 : s[k[`audioTow${i}Mute`]] >= .5)
       ? -60 : s[k[`audioTow${i}Level`]])
     const field = k[this.selected]
-    return html`<section class="chassis" ?data-routes=${this.routes} @focusin=${this.inspect} @pointerdown=${this.inspect}>
-      <header>${this.strip('UNDERTOW', undertowPresets, html`
-        <button class="map" type="button" title="Show modulation routes and pins" aria-pressed=${this.routes}
-          @click=${() => { this.routes = !this.routes; this.requestUpdate() }}>Routes</button>`)}</header>
+    return html`<div class="front" @focusin=${this.inspect} @pointerdown=${this.inspect}>
       <div class="console">
         <div class="ends">${this.knobs('audioTowInput', 'audioTowPre')}${this.latch('audioTowLink', { caption: 'Link' })}</div>
         <div class="glass">
@@ -129,7 +214,22 @@ class UndertowDevice extends MeteredInsert<UndertowKey> {
         <div class="recall">${this.pads()}</div>${this.knob('audioTowGlide')}
       </div>
       <div class="splits">${this.knobs('audioTowLow','audioTowMid','audioTowHigh')}</div>
+      <div class="tabs" role="group" aria-label="Band controls">
+        ${(Object.keys(pages) as Page[]).map(page => html`<button type="button" aria-pressed=${page === this.page}
+          @click=${() => { this.page = page; this.requestUpdate() }}>${page}</button>`)}
+      </div>
       <div class="bands">${towBands.map(id => this.band(id, edges[id-1]!, edges[id]))}</div>
+    </div>`
+  }
+
+  protected override render() {
+    return html`<section class="chassis" ?data-routes=${this.routes}>
+      ${engraving}
+      <header>${this.strip('UNDERTOW', undertowPresets, html`
+        <button class="map" type="button" aria-label="Routes" aria-pressed=${this.routes}
+          title=${this.routes ? 'Return to the controls' : 'Show modulation routes and pins'}
+          @click=${this.flip}>${icon('swap', 16)} ${this.routes ? 'Controls' : 'Routes'}</button>`)}</header>
+      ${this.routes ? this.patchPanel() : this.front()}
     </section>`
   }
 }
