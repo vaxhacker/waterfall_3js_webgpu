@@ -108,6 +108,48 @@ test('Tech 3342 stepped levels give the expected range and distribution over the
   assert.equal(s.distribution().reduce((a, b) => a + b), 371)
   assert.equal(s.loud.length, 800)
 })
+test('range follows the surviving short-term blocks when a louder passage raises the gate', () => {
+  const { session:s, tone } = source()
+  const count = () => s.distribution().reduce((sum, n) => sum + n)
+  tone(3, -60)
+  assert.equal(count(), 1)
+  assert.ok(Number.isNaN(s.latest.range))
+  tone(.1, -45)
+  assert.equal(count(), 2)
+  assert.ok(s.latest.range > 2)
+  tone(.1, 0)
+  assert.equal(count(), 1)
+  assert.ok(Number.isNaN(s.latest.range))
+  tone(.1, 0)
+  assert.equal(count(), 2)
+  close(s.latest.range, 3.01, .05)
+})
+
+test('clearing peak holds while paused refreshes both ears without changing the measured signal or frozen frames', () => {
+  const { session:s, tone } = source(48000, { latch:true })
+  s.clearPeaks()
+  assert.equal(s.current, undefined)
+  tone(.5, 0, .5)
+  tone(.2, -40, .5)
+  const frame = s.current, loud = s.latest, length = s.history.length
+  const before = structuredClone(frame)
+  s.clearPeaks()
+  assert.deepEqual(frame, before)
+  assert.equal(s.current.time, frame.time)
+  assert.equal(s.history.length, length)
+  assert.equal(s.latest, loud)
+  for (const [i, ear] of s.current.ears.entries()) {
+    assert.ok(frame.ears[i].held > ear.peak + 30)
+    assert.deepEqual(ear, { ...frame.ears[i], held:-Infinity, bar:ear.peak, maxPeak:-Infinity, maxMean:-Infinity })
+  }
+  tone(.05, -40, .5)
+  for (const ear of s.current.ears) {
+    close(ear.held, ear.peak)
+    close(ear.maxPeak, ear.peak)
+    close(ear.maxMean, ear.mean)
+  }
+})
+
 test('RMS, VU, PPM ballistics, peak latch, independent timers and manual dialogue', () => {
   const { session:s, tone, pause, mark, config, read } = source(48000, { average:'vu', dialogue:'Mark', latch:true })
   mark(true)
