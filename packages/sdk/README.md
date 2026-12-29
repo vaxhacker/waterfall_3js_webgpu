@@ -1,13 +1,13 @@
 # WaterfallSim SDK
 
 Local development preview for ES module projects. The main entries and their
-smaller parts ship as JavaScript with declarations. Only the controls use Lit. The EQ uses
+smaller parts ship as JavaScript with declarations. The controls and dot-matrix element use Lit. The EQ uses
 the public audio nodes and mastering modules internally. Larger systems, including the
 scene runtime and render passes, live in the optional Studio package.
 This package is private. Install the archive built by `npm run sdk:pack` in the
 WaterfallSim checkout. The command prints its path. Install from your app
 with `npm install /path/to/waterfallsim-sdk-0.1.0-dev.0.tgz`. Add `lit@^3.3.3`
-if you use the controls. Add `@babel/parser@^7.28.6` and `@babel/types@^7.29.20`
+if you use controls or the dot-matrix element. Add `@babel/parser@^7.28.6` and `@babel/types@^7.29.20`
 for `automation` and `script/runtime`. The browser registry, EQ, parameters
 and history work without a parser. Bundle the app with an ES2022-compatible bundler.
 
@@ -27,6 +27,7 @@ the individual part share one implementation. For example, importing
 | `audio/nodes` | `audio/decibels`, `audio/envelope`, `audio/spectrum`, `audio/stereo-stats` |
 | `audio/mastering` | `audio/fourier`, `audio/mastering-worklet`, `audio/module` |
 | `dom` | Single module |
+| `dot-matrix` | `dot-matrix/frame`, `dot-matrix/controls` |
 | `automation` | `script/runtime`, `webmcp` |
 
 ## WaterfallScript and WebMCP
@@ -110,6 +111,75 @@ revoke()
   `scriptDialog(desk, 'level()')` to a button. Both show text output only.
   No code runs on opening a panel. Keep hardware requests, personal text,
   downloads and host handles out of a tool catalog.
+
+## Dot-matrix display
+
+Use `@waterfallsim/sdk/dot-matrix/frame` in a worker or Node for an indexed frame and drawing routines. It imports no other modules. The Lit element `wf-dot-matrix` comes from `@waterfallsim/sdk/dot-matrix`. Register it explicitly once. The same entry is available as the self-contained `DotMatrix.js` browser module from `npm run calculator`.
+
+```ts
+import { DotFrame, defineDotMatrix, schemes } from '@waterfallsim/sdk/dot-matrix'
+
+defineDotMatrix()
+const panel = document.createElement('wf-dot-matrix')
+const frame = new DotFrame(192, 80)
+panel.style.cssText = 'width:100%;aspect-ratio:192/80'
+panel.label = 'Left channel waveform'
+panel.frame = frame
+panel.palette = schemes.Ice
+panel.pattern = 'Contours'
+panel.shape = 'hex'
+panel.size = 0.88
+panel.glow = 0.25
+panel.buttons = [
+  { side: 'left', id: 'hold', label: 'Hold waveform', face: 'Ⅱ' },
+  { side: 'right', id: 'live', label: 'Resume waveform', face: '▶' },
+]
+let held = false
+panel.addEventListener('matrix-action', event => {
+  held = (event as CustomEvent<string>).detail === 'hold'
+})
+container.append(panel)
+
+// Call from the host's existing visual clock.
+function paint(samples: Float32Array) {
+  if (held) return
+  frame.clear().waveform(samples, 4)
+  frame.text(3, 3, 'L 01', 3)
+  panel.present()
+}
+```
+
+For a plain JavaScript app, serve `DotMatrix.js` beside a page with this module script. The bundle includes Lit. For projects that already use Lit, import from the SDK to share the host's Lit instance.
+
+```html
+<script type="module">
+  import { defineDotMatrix, DotFrame, schemes } from './DotMatrix.js'
+  defineDotMatrix()
+  const meter = document.createElement('wf-dot-matrix')
+  meter.style.cssText = 'width:min(100%,640px);aspect-ratio:4'
+  meter.label = 'Peak meters'
+  meter.frame = new DotFrame(160, 40)
+  meter.palette = schemes.Amber
+  meter.buttons = [{ id: 'clear', label: 'Clear meters', face: '×' }]
+  meter.frame.bars([0.25, 0.65, 0.5, 0.9, 0.25, 0.45, 0.35, 0.55, 0], [1, 2, 3, 4])
+  meter.frame.text(3, 3, 'PEAK', 4)
+  meter.addEventListener('matrix-action', () => {
+    meter.frame.clear()
+    meter.present()
+  })
+  document.body.append(meter)
+</script>
+```
+
+Import `matrixControls` from `@waterfallsim/sdk/dot-matrix/controls` to reuse the palette, pixel, backdrop, pitch, fill, glow and scanline fields. Pass a `MatrixAppearance` and a callback that merges each partial update into the host's state. Use `schemes[state.skin]` as a base palette, `state.background` for the pattern and `state.lines` for scanlines.
+
+The host determines the displayed width and height. Set the columns and rows on the frame. For a 4 CSS pixel pitch, divide both dimensions by four, round to integers and allocate a new frame on resize. `cellAt(clientX, clientY)` maps a pointer to a cell or returns undefined outside. Each side key takes a text or Lit template face, accessible label, ID, optional disabled and pressed states. The composed `matrix-action` event carries the ID. Style the controls with `--matrix-key`, `--matrix-label`, `--matrix-key-size`, `--matrix-inset` or the `button`, `left` and `right` shadow parts.
+
+- `pixels` is a row-major Uint8Array. Write palette indices directly or use `dot(x,y,ink)` and `line(x0,y0,x1,y1,ink)`. Lines clip before rasterization. Use `text(x,y,label,ink,scale)` for 3 × 5 uppercase text, digits and punctuation. Each character advances four cells. A newline advances six rows. Integer scale ranges from 1 to 32. Set `palette` to packed RGB numbers, for example `[0x132027,0x426065,0xb8fc78]`. Index 0 is unlit and 1 draws the optional pattern. The included `schemes` offer five-step ramps.
+- `waveform(samples,ink)` accepts normalized signed samples and retains peaks. `xy(left,right,ink)` takes paired channels. `bars(levels,ramp,gap)` takes normalized levels from 0 to 1 and a bottom-to-top list of indices. `image(imageData,ramp)` samples RGBA into an ordered luminance ramp. These methods read data supplied by the host and never open a device.
+- `shape` accepts round, square, diamond, hex, bar, slot, cross or ring. `size` controls the filled fraction from 0.25 to 1. `glow` and `scanlines` range from 0 to 1. Assign a `pattern` from `backgrounds` or put an image, video or custom layer in the `background` slot. `--matrix-glass` sets the color behind the dots.
+- Composite dots onto another 2D canvas with `panel.drawTo(context, x, y, width, height)`. Call `await panel.toPNG()` for a Blob of the dots over glass. Side keys, CSS scanlines and slotted media stay out of both paths.
+- Assign a new `frame` for occasional changes. For a live buffer update in place, call `present()` after writing each frame. There is no internal animation loop. Frames may contain up to 1,048,576 dots with at most 4,096 per axis. The renderer simplifies very dense grids to squares to bound the canvas size.
 
 ## Controls
 

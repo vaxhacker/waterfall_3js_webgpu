@@ -7,6 +7,8 @@ The SDK builds independently of the site release process.
 
 | Command | Result |
 | --- | --- |
+| `npm run calculator` | Install Core and CalculatorSimulator, check types and build CalculatorSimulator.html and DotMatrix.js in `.cache/sdk/` |
+| `npm run test:calculator` | Run the calculator unit tests, isolated build and offline desktop and touch checks |
 | `npm run check:sdk` | Reject every private code import and write diagnostics to `.cache/sdk/architecture.json` |
 | `npm run sdk:pack` | Local `@waterfallsim/sdk` archive and import report in `.cache/sdk/` |
 | `npm run test:sdk` | Unit tests, clean archive installs, strict TypeScript consumer builds and standalone examples in `.cache/sdk/` |
@@ -22,6 +24,8 @@ The build copies the small host apps into separate projects and installs
 the SDK archive. The examples install the optional parser peers for scripting
 and use the Lit peer for UI templates.
 
+- [CalculatorSimulator](../../examples/calculator/README.md) opens on an editable color graph.
+  Its display, input controls, history and WaterfallScript interpreter come from Core.
 - [Gradient Press](../../examples/controls/main.ts) edits CSS gradients with
   custom colors, presets, a swap action and a host-defined dial bank. Open `controls.html`.
 - [Daybook](../../examples/notes/main.ts) keeps three independent documents

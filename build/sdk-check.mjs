@@ -161,7 +161,8 @@ export function classify(edge, rules) {
   if (!rules.targets.has(id) && !peer.test(id)) return fail('Use a public package import')
   const target = rules.targets.get(id)
   if (file.startsWith('src/sim/') && kind === 'runtime' &&
-    (/^src\/(?:ui\/|gpu\/|lab\.ts$)/.test(target) || /^@waterfallsim\/sdk\/(?:controls|dom)(?:\/|$)/.test(id)))
+    (/^src\/(?:ui\/|gpu\/|lab\.ts$)/.test(target) || /^@waterfallsim\/sdk\/(?:controls|dom)(?:\/|$)/.test(id) ||
+      id === '@waterfallsim/sdk/dot-matrix' || id === '@waterfallsim/sdk/dot-matrix/controls'))
     return fail('Simulation must stay independent of UI, graphics and the app runtime')
 }
 

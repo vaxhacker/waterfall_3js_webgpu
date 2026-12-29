@@ -10,6 +10,8 @@
     "check": "npm run check:sdk && tsc --noEmit --incremental --tsBuildInfoFile .cache/typecheck.tsbuildinfo",
     "check:clean": "npm run check:sdk && tsc --noEmit",
     "build": "npm run check && node build.mjs",
+    "calculator": "npm run check:sdk && node build/calculator.mjs",
+    "test:calculator": "node --test tests/calculator.test.mjs && npm run calculator && node tests/calculator-browser.mjs",
     "sdk:pack": "npm run check:sdk && node build/sdk.mjs",
     "sdk:studio": "node build/sdk-studio.mjs",
     "test:examples": "npm run check:examples && npm run test:sdk -- --browser && npm run test:sdk:studio -- --check --browser",
