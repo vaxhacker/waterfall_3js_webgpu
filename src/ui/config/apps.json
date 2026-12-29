@@ -777,7 +777,7 @@
       "noise",
       "waves"
     ],
-    "use": "Choose a noise color or ocean waves. Use two free-running LFOs to move the level, tone or stereo position.",
+    "use": "Choose colored noise or waves. Use two free-running LFOs to move level, tone or pan.",
     "lore": "The sea is a long way from here. Close your eyes."
   },
   "octopus": {
