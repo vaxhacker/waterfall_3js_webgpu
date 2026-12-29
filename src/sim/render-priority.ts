@@ -71,3 +71,35 @@ export class RenderQueue {
     this.scheduled = false
   }
 }
+
+/** One controller per incoming surface. The next draw is only scheduled
+ * after the last GPU completion. A long interval freezes refinement. Missed
+ * frames never count toward promoting a slow device. */
+export class PreviewDetail {
+  private last = 0
+  private frames = 0
+  private level = 0
+  private readonly interval: number
+
+  constructor(plan: { fps: number }) {
+    this.interval = 1000 / plan.fps
+  }
+
+  frame(now: number, idle: boolean) {
+    const elapsed = now - this.last
+    this.last = now
+    this.frames++
+    // Paused and reduced-motion surfaces may only get a single draw.
+    if (idle) this.level = 3
+    else if (this.frames > 2 && elapsed > 0 && elapsed <= this.interval * 1.75) {
+      // At most one frame of credit per completion. A constrained device
+      // gets the same finish, but takes more time to earn each layer.
+      this.level = Math.min(3, this.level + Math.min(elapsed, this.interval) / Math.max(250, this.interval * 6))
+    }
+    const amount = (offset: number) => {
+      const t = Math.max(0, Math.min(1, this.level - offset))
+      return t * t * (3 - 2 * t)
+    }
+    return [amount(0), amount(1), amount(2)] as const
+  }
+}

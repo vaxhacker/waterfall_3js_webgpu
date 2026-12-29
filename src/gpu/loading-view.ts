@@ -2,6 +2,7 @@ import type { CameraRig } from '../sim/camera'
 import { riverFlow } from '../sim/discharge'
 import { loadingChoice, loadingPlan } from '../sim/loading-policy'
 import { skyAxis } from '../sim/orrery'
+import { PreviewDetail } from '../sim/render-priority'
 import type { Settings } from '../sim/settings'
 import { waterMark } from '../sim/shot'
 import { liquidTint } from '../sim/water-stain'
@@ -133,6 +134,7 @@ export class LoadingView {
           }
           ctx.configure({ device, format, alphaMode: 'opaque' })
           const draw = makeView(device, p, ctx, view, data, s, camera.fork(), dispose)
+          const detail = new PreviewDetail(plan)
           let time = 0,
             previous = performance.now(),
             last = -Infinity
@@ -147,7 +149,7 @@ export class LoadingView {
             if (!idle) time += Math.min(0.1, Math.max(0, now - previous) * 0.001) * s.timeScale
             previous = last = now
             try {
-              draw(time)
+              draw(time, detail.frame(now, idle))
               void device.queue
                 .onSubmittedWorkDone()
                 .then(() => {
@@ -211,7 +213,7 @@ function makeView(
   const ground = upload(data.vertices, GPUBufferUsage.VERTEX)
   const mesh = loadingWater(s)
   const water = upload(mesh, GPUBufferUsage.VERTEX)
-  const uniforms = new Float32Array(32)
+  const uniforms = new Float32Array(36)
   camera.update(width / height, s.fov, 0, s, data.terrain)
   uniforms.set(camera.vp.elements)
   uniforms.set(camera.camera.position.toArray(), 16)
@@ -226,8 +228,9 @@ function makeView(
     entries: [{ binding: 0, resource: { buffer } }],
   })
   const depthView = depth.createView()
-  return (time: number) => {
+  return (time: number, levels: ArrayLike<number>) => {
     uniforms[19] = time * s.fallDirection * (1 - s.freeze / 100)
+    uniforms.set(levels, 32)
     device.queue.writeBuffer(buffer, 0, uniforms)
     const cmd = device.createCommandEncoder({ label: 'Loading landscape' })
     const pass = cmd.beginRenderPass({

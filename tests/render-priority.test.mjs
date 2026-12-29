@@ -13,7 +13,7 @@ const { outputFiles } = await build({
   },
   bundle: true, format: 'esm', write: false,
 })
-const { CoveragePipelines, pipelineCache, orderedPasses, RenderQueue } = await import(
+const { CoveragePipelines, pipelineCache, orderedPasses, RenderQueue, PreviewDetail } = await import(
   `data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`
 )
 const turn = () => new Promise(resolve => setImmediate(resolve))
@@ -91,4 +91,35 @@ test('bad descriptors and rejected fences leave later work runnable', async () =
   await assert.rejects(bad, /bad descriptor/)
   assert.equal(await good, 42)
   assert.equal(await queue.enqueue('pool', async () => 8), 8)
+})
+
+test('only completed, regularly spaced draws can advance incoming detail', () => {
+  const plan = new PreviewDetail({ fps: 24 })
+  assert.deepEqual(plan.frame(0, false), [0, 0, 0])
+  assert.deepEqual(plan.frame(50, false), [0, 0, 0])
+  assert.deepEqual(plan.frame(2050, false), [0, 0, 0])
+  const water = plan.frame(2100, false)
+  assert.ok(water[0] > 0 && water[0] < 1)
+  assert.deepEqual(water.slice(1), [0, 0])
+  assert.deepEqual(plan.frame(3000, false), water)
+  let previous = water
+  for (let time = 3050; time <= 4500; time += 50) {
+    const current = plan.frame(time, false)
+    assert.ok(current.every((value, i) => value >= previous[i] && value <= 1))
+    if (current[1] > 0) assert.equal(current[0], 1)
+    if (current[2] > 0) assert.equal(current[1], 1)
+    previous = current
+  }
+  assert.deepEqual(previous, [1, 1, 1])
+})
+
+test('a replacement starts fresh and a paused or reduced-motion view needs only one draw', () => {
+  const light = { fps: 15 }
+  const original = new PreviewDetail(light)
+  for (let now = 0; now <= 2400; now += 80) original.frame(now, false)
+  assert.deepEqual(original.frame(2480, false), [1, 1, 1])
+  assert.deepEqual(new PreviewDetail(light).frame(2480, false), [0, 0, 0])
+  const still = new PreviewDetail(light)
+  assert.deepEqual(still.frame(0, true), [1, 1, 1])
+  assert.deepEqual(still.frame(80, false), [1, 1, 1])
 })

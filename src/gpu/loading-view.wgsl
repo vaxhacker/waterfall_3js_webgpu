@@ -6,6 +6,7 @@ struct View {
   sun: vec4f,
   tint: vec4f,
   impact: vec4f,
+  detail: vec4f, // Pool, stone, finishing light. The sheet always draws in full.
 }
 
 @group(0) @binding(0) var<uniform> view: View;
@@ -66,7 +67,7 @@ fn shade(v: Point) -> @location(0) vec4f {
   }
   let p = v.p;
   let toEye = normalize(view.eye.xyz - p);
-  let haze = smoothstep(4., 45., distance(p, view.eye.xyz));
+  let haze = smoothstep(4., 45., distance(p, view.eye.xyz)) * mix(.65, .85, view.detail.z);
   let water = mix(vec3f(.055, .21, .24), view.tint.rgb, .34);
   var rgb: vec3f;
   if (v.surface == 2u) {
@@ -86,20 +87,31 @@ fn shade(v: Point) -> @location(0) vec4f {
   } else if (v.surface == 1u) {
     let relative = p.xz - view.impact.xz;
     let radius = length(relative * vec2f(.53, 1.));
+    // Keep irregular ripples from the first frame. Straight rings stand
+    // out when the water is seen from low down.
     let surge = noise(p.xz * 2. + vec2f(0., -t));
-    let wave = sin(radius * 17. - t * 8. + surge * 3.);
-    let jitter = noise(p.xz * vec2f(5., 31.) + vec2f(.5 * t, wave));
+    var jitter = .5;
+    let wave = select(0., sin(radius * 17. - t * 8. + surge * 3.), view.impact.w > 0.);
+    if (view.detail.x > 0.) {
+      jitter = mix(.5, noise(p.xz * vec2f(5., 31.) + vec2f(.5 * t, wave)), view.detail.x);
+    }
     let fresnel = pow(1. - abs(toEye.y), 3.);
     let reflected = sky * (.52 + .3 * surge + .18 * jitter);
     rgb = mix(water * (.6 + .4 * day), reflected, .1 + .7 * fresnel);
-    rgb += vec3f(.11, .17, .17) * pow(jitter, 3.) + .025 * wave;
+    rgb += vec3f(.11, .17, .17) * pow(jitter, 3.) * view.detail.z + mix(.012, .025, view.detail.x) * wave;
     let foam = (1. - smoothstep(.4, 2.3, radius + .4 * wave + surge)) * view.impact.w;
-    rgb = mix(rgb, vec3f(.78, .92, .93), foam * (.4 + .6 * jitter));
+    rgb = mix(rgb, vec3f(.78, .92, .93), foam * (.4 + .6 * jitter) * mix(.42, 1., view.detail.x));
   } else {
     let n = v.n / max(.001, length(v.n));
     let facing = clamp(.32 + .68 * dot(n, light), 0., 1.);
     let q = p.xz + vec2f(.65, .58) * p.y;
-    let mottling = noise(q * 1.7) * .62 + noise(q * 8.) * .27 + .11 * noise(q * 48.);
+    // The fine octaves contribute .19 on average, even before we sample them.
+    let rock = noise(q * 1.7) * .62;
+    var mottling = rock + .19;
+    if (view.detail.y > 0.) {
+      let fine = rock + noise(q * 8.) * .27 + .11 * noise(q * 48.);
+      mottling = mix(mottling, fine, view.detail.y);
+    }
     let foliage = smoothstep(.49, .76, mottling + .32 * n.y);
     let stone = mix(vec3f(.18, .2, .21), vec3f(.5, .46, .4), mottling);
     var base = mix(stone, vec3f(.25, .39, .21), foliage);
@@ -107,8 +119,8 @@ fn shade(v: Point) -> @location(0) vec4f {
       base = mix(vec3f(.08, .2, .16), vec3f(.32, .52, .26), mottling);
     }
     let rim = pow(1. - min(1., abs(dot(n, toEye))), 3.);
-    rgb = base * (.46 + (.38 + .75 * day) * facing) + sky * rim * .10;
+    rgb = base * (.46 + (.38 + .75 * day) * facing) + sky * rim * .10 * view.detail.z;
     rgb *= mix(.64, 1., smoothstep(.0, 1.4, p.y));
   }
-  return vec4f(mix(rgb, sky, haze * .85), 1.);
+  return vec4f(mix(rgb, sky, haze), 1.);
 }
