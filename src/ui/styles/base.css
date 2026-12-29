@@ -41,9 +41,8 @@ button {
   gap: 9px;
   border-radius: var(--ui-radius);
   padding: 0;
-  transition:
-    color 0.16s,
-    background 0.16s;
+  transition-property: color, background;
+  transition-duration: var(--button-fade, 0.16s);
 }
 button:where(:enabled):hover {
   background: var(--ui-hover);

@@ -8,7 +8,7 @@ import { chainDefaults } from '@waterfallsim/studio/scene/sidechain-design'
 import { skipDefaults } from '@waterfallsim/studio/scene/skipping'
 import { splashDefaults } from '@waterfallsim/studio/scene/splash'
 import { gradeKeys } from '@waterfallsim/studio/scene/zones'
-import { changeLinks } from '@waterfallsim/studio/ui/app-collections'
+import { changeLinks, target, type AppLink } from '@waterfallsim/studio/ui/app-collections'
 import { appBanks, banksFor } from '@waterfallsim/studio/ui/app-banks'
 import { appCatalog, appDirectory, type AppId } from '@waterfallsim/studio/ui/app-directory'
 import { storageKey as shroomStorageKey, nameLimit as shroomLimit } from '@waterfallsim/studio/ui/shroomz-play'
@@ -304,6 +304,11 @@ export function libraryFor(bank: object) {
  * Reopening reads saved programs again, including changes from another tab. */
 export class MenuPresets {
   private readonly lists = new Map<AppId, readonly AppPreset[]>()
+
+  /** Factory pins can be resolved without reading or validating saved programs. */
+  pin(link: AppLink) {
+    return target(link, link.saved ? this.get(link.app) : libraries.get(link.app)?.factory)
+  }
 
   get(id: AppId) {
     const library = libraries.get(id)

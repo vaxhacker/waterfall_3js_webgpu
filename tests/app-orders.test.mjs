@@ -117,6 +117,26 @@ test('Apps reads each requested preset list once per opening and leaves other ap
   assert.equal(lens.mock.callCount(), 0)
 })
 
+test('starter folder pins need no saved programs and saved pins refresh on reopen', t => {
+  const pins = m.collections(null).flatMap(folder => folder.links).filter(link => link.preset)
+  assert.ok(pins.length)
+  const reads = new Map(pins.map(({ app }) => [app, t.mock.method(m.libraries.get(app), 'saved', () => [])]))
+  const banks = new m.MenuPresets()
+  for (const link of pins) {
+    assert.equal(banks.pin(link).name, link.preset)
+    assert.equal(reads.get(link.app).mock.callCount(), 0)
+  }
+  const link = { ...pins[0], saved: true }
+  assert.equal(banks.pin(link), undefined, 'a missing saved pin cannot use a factory namesake')
+  const saved = { ...banks.pin(pins[0]), saved: link.preset }
+  const read = reads.get(link.app)
+  read.mock.mockImplementation(() => [saved])
+  assert.equal(banks.pin(link), undefined)
+  assert.equal(read.mock.callCount(), 1)
+  assert.equal(new m.MenuPresets().pin(link), saved)
+  assert.equal(read.mock.callCount(), 2)
+})
+
 test('app preset banks recall named patches without touching the input scene', () => {
   const before = structuredClone(m.defaults)
   for (const app of m.libraries.keys()) {

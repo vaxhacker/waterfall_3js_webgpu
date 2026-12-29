@@ -4,7 +4,7 @@ import { guard } from 'lit/directives/guard.js'
 import { appIcon } from '@waterfallsim/studio/ui/app-activity'
 import { appDirectory, families, familyOf, type AppId } from '@waterfallsim/studio/ui/app-directory'
 import { acceptLink, appButton, dropLink, leaveLink, presetButton, previewLink } from '@waterfallsim/studio/ui/app-links'
-import { collectionKey, collections, readCollections, target, type Collection } from '@waterfallsim/studio/ui/app-collections'
+import { collectionKey, collections, readCollections, type Collection } from '@waterfallsim/studio/ui/app-collections'
 import '@waterfallsim/studio/ui/app-folder-editor'
 import type { AppPreset, MenuPresets } from '@waterfallsim/studio/ui/app-presets'
 import { emit } from '@waterfallsim/studio/ui/events'
@@ -214,7 +214,7 @@ export class AppFolders extends LitElement {
     const links = row.links.filter(link => allowed.has(link.app))
     const ids = links.filter(link => !link.preset).map(link => link.app)
     const pins = links.flatMap(link => {
-      const preset = link.preset && target(link, this.banks?.get(link.app))
+      const preset = link.preset && this.banks?.pin(link)
       return preset ? [preset] : []
     })
     return { name: row.name, key: 'personal:' + row.name, ids, pins }
@@ -222,7 +222,7 @@ export class AppFolders extends LitElement {
 
   private drop(e: DragEvent, row: Collection) {
     const link = dropLink(e, true)
-    if (!link || (link.preset !== undefined && !target(link, this.banks?.get(link.app)))) return
+    if (!link || (link.preset !== undefined && !this.banks?.pin(link))) return
     if (row.links.some(l => l.app === link.app && l.preset === link.preset && !!l.saved === !!link.saved)) return
     this.save(row, { name: row.name, links: [...row.links, link] })
   }
