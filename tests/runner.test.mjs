@@ -7,7 +7,7 @@ import { resolve } from 'node:path'
 import { mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { test } from 'node:test'
-import { startupOutcome, startupRequests } from './startup-requests.mjs'
+import { observeStartupFrames, startupOutcome, startupRequests } from './startup-requests.mjs'
 import { build } from 'esbuild'
 import { followTap, readTap, tapResults, workerReport } from './tap-output.mjs'
 import { packageMode, recordPackage, verifyPackage } from '../build/test-package.mjs'
@@ -215,6 +215,51 @@ test('every Node suite runs from one npm test entry and browser helpers have a t
   }
   assert.deepEqual(files.filter(file => !helpers.has(file)), [], 'Unreachable test modules')
   t.diagnostic(`${suites.length} Node test files, ${files.length} modules including browser checks and ${studies.length} standalone studies. Native WebGPU ${process.env.CASCADE_DAWN ? 'enabled' : 'off (set CASCADE_DAWN)'}. Browser audio ${process.env.CASCADE_AUDIO_BROWSER ? 'enabled' : 'off (run npm run test:browser -- --audio)'}.`)
+})
+
+test('startup waits for four main frames even when the loading canvas draws first', async () => {
+  class GPUQueue {
+    submit() {}
+    async onSubmittedWorkDone() {}
+  }
+  class GPUCanvasContext {
+    constructor(canvas) { this.canvas = canvas }
+    getCurrentTexture() { return this.canvas }
+  }
+  const queue = new GPUQueue()
+  const lab = { device: { queue }, canvas: {}, sim: { time: 0 } }
+  const scope = {
+    GPUQueue, GPUCanvasContext, performance: { now: () => 120 },
+    document: { querySelector: selector => selector === 'cascade-lab' ? { lab } : null },
+    boot: { frames: [], reveal: 100 },
+  }
+  observeStartupFrames({ scope })
+  const main = new GPUCanvasContext(lab.canvas)
+  const preview = new GPUCanvasContext({ dataset: { loadingView: 'opening' } })
+  const other = new GPUCanvasContext({})
+  for (let i = 0; i < 4; i++) {
+    preview.getCurrentTexture()
+    queue.submit([])
+  }
+  other.getCurrentTexture()
+  queue.submit([])
+  await Promise.resolve()
+  assert.equal(scope.boot.previews.length, 4)
+  assert.ok(scope.boot.previews.every(f => f.done && f.view === 'opening' && !('clock' in f)))
+  assert.equal(scope.boot.frames.length, 0)
+  assert.equal(startupOutcome(scope), false)
+  for (let i = 0; i < 5; i++) {
+    lab.sim.time = i / 60
+    assert.equal(main.getCurrentTexture(), lab.canvas)
+    new GPUQueue().submit([])
+    assert.equal(scope.boot.frames.length, Math.min(i, 4))
+    queue.submit([])
+    assert.equal(scope.boot.frames.length, Math.min(i + 1, 4))
+  }
+  assert.equal(startupOutcome(scope), false)
+  await Promise.resolve()
+  assert.deepEqual(scope.boot.frames.map(f => f.clock), [0, 1 / 60, 2 / 60, 3 / 60])
+  assert.deepEqual(startupOutcome(scope), { error: null })
 })
 
 test('startup stops at the inline retry notice even if the application never registered', () => {

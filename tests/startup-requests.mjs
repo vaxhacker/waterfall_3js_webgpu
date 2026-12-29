@@ -45,3 +45,44 @@ export function startupOutcome({ document, boot } = window) {
   }
   return boot?.frames?.[3]?.done && boot.reveal ? { error: null } : false
 }
+
+// Playwright installs this before navigation. The loading canvas has its
+// own animation clock. Only the main canvas presents the simulation time.
+export function observeStartupFrames({ scope = window, limit = 4 } = {}) {
+  const pending = new WeakMap()
+  const clock = () => Math.round(scope.performance.now())
+  const contexts = scope.GPUCanvasContext.prototype
+  const acquire = contexts.getCurrentTexture
+  contexts.getCurrentTexture = function () {
+    const texture = acquire.call(this)
+    const lab = scope.document.querySelector('cascade-lab')?.lab
+    const queue = lab?.device?.queue
+    const preview = this.canvas?.dataset?.loadingView
+    if (queue && (this.canvas === lab.canvas || preview)) {
+      const flags = pending.get(queue) ?? {}
+      if (this.canvas === lab.canvas) flags.main = lab
+      else flags.preview = preview
+      pending.set(queue, flags)
+    }
+    return texture
+  }
+  const queues = scope.GPUQueue.prototype
+  const submit = queues.submit
+  queues.submit = function (...args) {
+    const batch = pending.get(this)
+    pending.delete(this)
+    const at = batch ? clock() : 0
+    submit.apply(this, args)
+    if (!batch) return
+    const record = (frames, frame) => {
+      if (frames.length >= limit) return
+      frames.push(frame)
+      this.onSubmittedWorkDone().then(() => { frame.done = clock() })
+    }
+    if (batch.preview) {
+      scope.boot.previews ??= []
+      record(scope.boot.previews, { submit: at, view: batch.preview })
+    }
+    if (batch.main) record(scope.boot.frames, { submit: at, clock: batch.main.sim.time })
+  }
+}
