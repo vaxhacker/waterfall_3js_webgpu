@@ -101,7 +101,7 @@ Try **R3**, the right stick click. Hold it until the three meters settle, then r
 
 During a [PATHFINDER flight](PATHFINDER.md#pilot-controls), the mirror follows your hands. Select RT to see **PATHFINDER · Climb** with the default pilot layout. The rows show the scene outputs for RT. They stay idle while you fly. Choose **Test** to try those settings safely. Release the buttons and center the sticks before returning to flight.
 
-In WaterfallLISP, enter `(embed "KEYBINDINGZ")` to see the same signals and edit the same layout in a panel. Both views share Test mode.
+In WaterfallScript, enter `embed("KEYBINDINGZ")` to see the same signals and edit the same layout in a panel. Both views share Test mode.
 
 ![The standard controller with three independent outputs on R3](studio/bindings-gamepad.png)
 
@@ -211,7 +211,7 @@ If the editor reports **Unreadable layout**, your saved controls stay untouched.
 
 ## Scripting a controller
 
-Try `(help "controllers")` in [WaterfallLISP](LISP.md#keyboard-and-gamepads) or `get_bindings` in [WebMCP](WEBMCP.md#keyboard-and-gamepads). Both use the same local profile as this window. For a hands-free preview of R3, run `(show-binding "pad:b11" 68)` and then `(show-binding "pad:b11" nil)` to end Test.
+Try `help("controllers")` in [WaterfallScript](WATERFALLSCRIPT.md#keyboard-and-gamepads) or `get_bindings` in [WebMCP](WEBMCP.md#keyboard-and-gamepads). Both use the same local profile as this window. For a hands-free preview of R3, run `showBinding("pad:b11", 68)` and then `showBinding("pad:b11", null)` to end Test.
 
 ## Reusing the controls
 

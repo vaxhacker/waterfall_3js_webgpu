@@ -29,7 +29,7 @@ The [esbuild plugin](../../../build/styles.mjs) exports a pair of Lit styles for
 | Explorer | [Explorer](settings-explorer.css), [folders](settings-folders.css), [tree](tree-view.css), [value and marks in a row](setting-brief.css), [breadcrumb](crumb-trail.css), [column splitter](column-splitter.css), [setting row](setting-row.css), [setting details](setting-about.css) and [its marks](setting-marks.css), [search box](search-field.css), and tag [chips](tag-chips.css), [editor](tag-editor.css), [manager](tag-manager.css) and [shelf](tag-shelf.css) |
 | History | [Window](history-browser.css), [timeline](step-timeline.css), [sheet](step-sheet.css), [details](step-details.css) and [sessions](session-list.css) |
 | Achievements | [Browser](achievements-browser.css), [unlock toasts](achievement-toasts.css), [toast stack](toast-stack.css), [card](achievement-card.css), [pixel icon](pixel-icon.css), [record list](record-list.css), [notebook](divider-notebook.css), [bent title](warp-title.css), [small waterfall](falls-banner.css), [beaker](water-beaker.css), [check box](clip-art-checkbox.css), [foreman](clip-art-foreman.css), [ink of both](ink.css), [brush lettering](brush-lettering.css), [yellow note](desk-note.css), [Warp colors](warp.css) |
-| WaterfallLISP | [Window](lisp-listener.css), [prompt](command-prompt.css), [answers](command-log.css), [answers with controls](lisp-answer.css), [wave of an LFO](lfo-wave.css) and [ASCII picture](ascii-picture.css) |
+| WaterfallScript | [Window](script-listener.css), [terminal tabs](movable-tabs.css), [appearance](command-appearance.css), [prompt](command-prompt.css), [answers](command-log.css), [answers with controls](script-answer.css), [wave of an LFO](lfo-wave.css) and [ASCII picture](ascii-picture.css) |
 | Event Viewer | [Window](event-viewer.css) and the [table](row-table.css) it shares with any list of records |
 | Ratings in the scene library and the Apps menu | [Rows of a scene or an app](rating-rows.css), [stars](star-rating.css) and [export](ratings-export.css) |
 | Titles of tours | [Fields](tour-intro.css) in the Tour Editor, [samples](title-sample.css) and the [canvas over the scene](title-overlay.css). The styles are [drawn](../titles/styles.ts), not styled |
@@ -109,6 +109,40 @@ Set the property on the panel for all its sliders or on an individual field for 
 
 Use [FlowAction](../action.ts) for labeled toolbar icons. The component owns the native button, its pressed state, accessible description and help text. The parent supplies the action.
 
+## Reuse the terminal controls
+
+[MovableTabs](../movable-tabs.ts) is a Lit element with a single default slot. The owner supplies `tabs` (each with an ID and label), `selected` and `edge`. The element emits `tabs-request` for a change. Handle that event on the element to keep the request separate from any other tab controls in the slotted content. [TabGroup](../tab-group.ts) is an optional data model for adding, moving, selecting, closing and reopening tabs. An owner can keep it when its view is unmounted.
+
+```ts
+import './movable-tabs'
+import { TabGroup, type TabRequest } from './tab-group'
+
+// In a LitElement. Put any view in the slot.
+private readonly pages = new TabGroup(n => ({ id: String(n), label: `Page ${n}` }), 6)
+
+protected override render() {
+  const pages = this.pages
+  return html`<movable-tabs closable label="Pages" add-label="New page"
+    .tabs=${pages.items} .selected=${pages.selected.id} .edge=${pages.edge} .full=${!pages.canAdd}
+    @tabs-request=${(event: CustomEvent<TabRequest>) => {
+      if (event.target !== event.currentTarget) return
+      pages.apply(event.detail)
+      this.requestUpdate()
+    }}>
+    <p>${pages.selected.label}</p>
+  </movable-tabs>`
+}
+```
+
+Set `add-label` to put **+** on each tab and `closable` to add **−** and the Delete shortcut. Both requests include the tab ID. Add inserts to the right and close targets the named tab. Place extra controls in `slot="tools"` to keep them visible beside the docking arrow. Omit both to keep a predefined set of tabs. Style `::part(bar)`, `::part(tab)`, `::part(add)`, `::part(close)` or `::part(panel)` from outside the shadow root. Give the host an available height and the slotted page its own overflow rules. The bar stays outside that scroll area. Set `--tabs-accent`, `--tabs-background`, `--tabs-selected`, `--tabs-line` and `--tabs-hover` on the element to match the surrounding window.
+
+[CommandPrompt](../command-prompt.ts) takes the current value, earlier inputs and completion callbacks. Save `capture()` before switching histories and use `restore(value, position)` to recover the selection and any unsent line underneath a recalled command. Restoring never submits a command. [CommandLog](../command-log.ts) takes immutable entries. The optional `draw` callback renders a group of lines carrying any application-specific `shown` data. Plain text and clickable examples work on their own. Both elements inherit the font and foreground. The prompt shares the transcript background. Set `--command-accent` for the prompt and caret, `--command-on-accent` for the character under the caret and `--command-soft` for suggestions. Neither element imports the interpreter.
+
+[CommandAppearance](../command-appearance.ts) takes an array of `{ name, background, accent }` swatches in `schemes`, a selected `scheme` and a numeric `opacity` percentage. Handle `appearance-change` to apply `{ scheme, opacity }` to the desired surface. Reset selects the first scheme at 100%. Listen for `appearance-done` to close the editor.
+
+[WaterfallScriptListener](../script-listener.ts) connects those elements to the simulator. Each instance starts with an independent set of terminals. To retain state across a window close, keep a `ScriptSession` object (`{}` initially) in the owner and set `.session` on the replacement listener before mounting. Previews always use private state.
+
+
 ## Reuse the pieces of Explorer
 
 [Explorer](../settings-explorer.ts) only arranges these. Each takes properties, reports events and stores nothing. [explorer-place](../explorer-place.ts) remembers the folder, the open branches and the widths.
@@ -119,7 +153,7 @@ Use [FlowAction](../action.ts) for labeled toolbar icons. The component owns the
 - [RowTable](../row-table.ts) is a table of any records, sorted by a click on a heading, with one row selected. Give it `columns` that read a row. Each cell has its column's id as a `part` to style from outside.
 - [CrumbTrail](../crumb-trail.ts) is a path of buttons and [ColumnSplitter](../column-splitter.ts) a line to drag or move with the arrow keys. Neither knows about settings, and the owner keeps the width.
 - [SizeGrip](../size-grip.ts) is the corner to resize a window by. Only a window that shows one can be resized. The [window](../window-size.ts) keeps the size.
-- [MatchList](../match-list.ts) shows what fits a word being typed, in columns or in a row for fingers. The field keeps the keyboard and moves `at`. [CommandPrompt](../command-prompt.ts) has one, and its owner supplies `complete`, which [completion](../completion.ts) makes from any list of words. The owner also supplies `closers`, which the prompt shows faintly after the text, and `pair`, the two letters to color at the caret. For Lisp both are in [lisp-parens](../../sim/lisp-parens.ts).
+- [MatchList](../match-list.ts) shows what fits a word being typed, in columns or in a row for fingers. The field keeps the keyboard and moves `at`. [CommandPrompt](../command-prompt.ts) has one, and its owner supplies `complete`, which [completion](../completion.ts) makes from any list of words. The owner also supplies `closers`, which the prompt shows faintly after the text, and `pair`, the two letters to color at the caret. For WaterfallScript both are in [script-prompt](../script-prompt.ts).
 - [KeepInView](../keep-in-view.ts) holds one part of a scrolled area in sight while either changes size. Someone who has scrolled away to read is left alone.
 - [SettingBrief](../setting-brief.ts) is a value with its marks in one line. It reads a [SettingFeed](../setting-feed.ts), so a value that moves every frame updates that row and not the tree. [ExplorerTree](../explorer-nodes.ts) makes the rows.
 - [ControlMarks](../control-marks.ts) lets a view draw its own buttons beside every pin inside it, however deep. Without one, panels look as they always did.

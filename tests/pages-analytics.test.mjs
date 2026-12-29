@@ -188,7 +188,7 @@ test('Extended collects only new catalog ratings, coalesces edits and drops pend
   })
   const settings = window.waterfallAnalytics
   assert.equal(settings.mode,'standard')
-  app.analyticsCatalog([{name:'Falls'}], {lisp:{}, mixer:{}}, [{name:'Day'}])
+  app.analyticsCatalog([{name:'Falls'}], {waterfallscript:{}, mixer:{}}, [{name:'Day'}])
   const flush = () => document.dispatchEvent(new Event('visibilitychange'))
   app.sceneRatings.rate('Falls','water',4)
   app.popularity('app_launch','mixer')
@@ -218,7 +218,7 @@ test('Extended collects only new catalog ratings, coalesces edits and drops pend
   app.appRatings.rate('mixer','fun',0)
   flush()
   assert.equal(sent.at(-1).at(-1), 0)
-  for (let i = 0; i < 150; i++) app.popularity('app_launch', 'lisp')
+  for (let i = 0; i < 150; i++) app.popularity('app_launch', 'waterfallscript')
   assert.equal(sent.length, 121)
   settings.set('standard')
   settings.report('fatal')

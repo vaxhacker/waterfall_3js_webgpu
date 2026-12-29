@@ -24,25 +24,25 @@
 
 Use a browser with WebGPU and hardware acceleration. On a [compatible phone or tablet](docs/GUIDE.md#play-on-a-phone-or-tablet), pinch to zoom. Small touch screens start with lighter textures. Sound starts off. Some scenes use lightning, flashing patterns or fast camera moves.
 
-## Try WaterfallSim 1.22.0
+## Try WaterfallScript
 
-Make a button that turns up the waterfall. Open [Hidden Sanctuary](https://thewaterfall.co/#p=cwmo43), choose **Apps → WaterfallLISP**, paste this line and press **Enter**.
+Make a button that turns up the waterfall. In a build with WaterfallScript, open **Hidden Sanctuary**, choose **Apps → WaterfallScript**, paste this line and press **Enter**.
 
-```lisp
-(column (flow) (button "Surge" (flow 17)))
+```ts
+column(slider("flow"), button("Surge", () => flow(17)))
 ```
 
-Press **Surge** and watch the flow rise from 13.6 to 17 m³/s. That’s 3,400 extra litres a second. Type `(undo)` to bring it back. Undo is cheaper than a plumber. Drag the slider to try a different rate.
+Press **Surge** and watch the flow rise from 13.6 to 17 m³/s. Type `undo()` to bring it back. Drag the slider to try a different rate. Use **+** on a tab to open a terminal next to it and **−** to close that tab. Drag tabs to reorder them. The arrow moves the bar to the bottom. The palette lets you change each terminal’s colors and see the waterfall through its background.
 
 <details>
 <summary>See the working panel on desktop and phone</summary>
 
-<img src="docs/studio/lisp-surge.png" width="405" alt="WaterfallLISP on Hidden Sanctuary with the Surge button and flow slider at 17 cubic metres per second.">
-<img src="docs/studio/lisp-surge-phone.png" width="281" alt="The same panel with the button below the slider on a 320-pixel phone screen.">
+<img src="docs/studio/script-surge.png" width="405" alt="WaterfallScript on Hidden Sanctuary with the Surge button and flow slider at 17 cubic metres per second.">
+<img src="docs/studio/script-surge-phone.png" width="281" alt="The same panel with the button below the slider on a 320-pixel phone screen.">
 
 </details>
 
-Try `(embed "Mixer")` to put a working mixer in the answer. Type `(open "Mixer")` to open it in its own window. Use `(help "topics")` for more examples, or [build a reusable panel or tour](docs/LISP.md).
+Try `embed("Mixer")` to put a working mixer in the answer. Type `open("Mixer")` to open it in its own window. Use `help("topics")` for more examples, or [learn about closures, panels and tours](docs/WATERFALLSCRIPT.md).
 
 | Try next | Where to start |
 | --- | --- |

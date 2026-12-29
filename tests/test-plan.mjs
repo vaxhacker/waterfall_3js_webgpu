@@ -121,12 +121,12 @@ export async function testPlan(entry, processes) {
 const weights = new Map([
   [24, ['looks']],
   [18, ['good-places', 'release-audit', 'drivers-attack', 'deer']],
-  [14, ['audio', 'mixer-stone', 'real-falls', 'lisp-honest', 'redwood-view', 'palm-view', 'lake-cliff']],
+  [14, ['audio', 'mixer-stone', 'real-falls', 'script-honest', 'redwood-view', 'palm-view', 'lake-cliff']],
   [10, ['drivers-sweep', 'setting-explorer', 'sidechain', 'tinsel', 'sharing', 'hush', 'marais', 'rock-spray', 'palm-grove', 'palm-room']],
-  [8, ['sound-output', 'stacks', 'cataract', 'macros', 'simulation', 'crossfader', 'multiband', 'lisp-things', 'photo', 'bedrock']],
-  [6, ['pelt', 'runner', 'ice-cone', 'rock-pile', 'layer-clocks', 'tours', 'random', 'deer-monitor', 'drivers', 'lisp-hints', 'lisp-scope']],
+  [8, ['sound-output', 'stacks', 'cataract', 'macros', 'simulation', 'crossfader', 'multiband', 'script-things', 'photo', 'bedrock']],
+  [6, ['pelt', 'runner', 'ice-cone', 'rock-pile', 'layer-clocks', 'tours', 'random', 'deer-monitor', 'drivers', 'script-prompt', 'waterfall-script']],
   [4, ['documentation', 'scene-switch', 'scene-effects', 'living-score', 'water-light', 'device-budget', 'hemp',
-    'orrery-clock', 'manchester', 'lfo-phase', 'redwoods', 'spheres', 'scene-search', 'lisp', 'tree-roots']],
+    'orrery-clock', 'manchester', 'lfo-phase', 'redwoods', 'spheres', 'scene-search', 'scene-script', 'tree-roots']],
 ].flatMap(([weight, names]) => names.map(name => [name + '.test.mjs', weight])))
 const cost = file => weights.get(file.split('/').at(-1)) ?? 1
 const weight = job => job.files.reduce((total, file) => total + cost(file), 0)

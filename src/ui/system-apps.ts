@@ -52,9 +52,9 @@ export const systemApps = [
     needs: [],
   }),
   defineApp({
-    id: 'lisp',
+    id: 'waterfallscript',
     group: 'Interface',
-    element: 'lisp-listener',
+    element: 'script-listener',
     keys: [],
     needs: [],
   }),

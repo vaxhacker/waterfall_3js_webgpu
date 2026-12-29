@@ -3,13 +3,13 @@
 pre {
   margin: 0;
   font: min(13px, 100cqi / (var(--columns) * 0.605))/1.15 'DejaVu Sans Mono', Menlo, Consolas, 'Liberation Mono', monospace;
-  color: #8fb6e6;
+  color: var(--ascii-rock, #8fb6e6);
   cursor: default;
 }
-b { font-weight: 700; color: #fff; }
-.s { color: #cfe2ff; }
-.m { color: #ffe2b0; }
-.w, .e, .f { color: #fff; }
-.e { color: #a9d4ff; }
-.p { color: #9fd2ff; }
-.o { color: #ffbd70; }
+b { font-weight: 700; color: var(--ascii-water, #fff); }
+.s { color: var(--ascii-water, #cfe2ff); }
+.m { color: var(--ascii-moon, #ffe2b0); }
+.w, .e, .f { color: var(--ascii-water, #fff); }
+.e { color: var(--ascii-edge, #a9d4ff); }
+.p { color: var(--ascii-edge, #9fd2ff); }
+.o { color: var(--ascii-moon, #ffbd70); }

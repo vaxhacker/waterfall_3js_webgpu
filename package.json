@@ -31,10 +31,12 @@
     "generate:globals": "node build/global-layout.mjs"
   },
   "dependencies": {
+    "@babel/parser": "7.28.6",
     "lit": "3.3.3",
     "three": "0.187.0"
   },
   "devDependencies": {
+    "@babel/types": "7.29.20",
     "@biomejs/biome": "2.6.11",
     "@types/three": "0.187.0",
     "@webgpu/types": "0.1.74",

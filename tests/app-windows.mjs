@@ -8,7 +8,7 @@ export const apps = {
   bindings: 'bindings-studio',
   pathfinder: 'pathfinder-studio',
   ditto: 'ditto-editor',
-  lisp: 'lisp-listener',
+  waterfallscript: 'script-listener',
   events: 'event-viewer',
   onair: 'on-air',
   encascada: 'encascada-book',

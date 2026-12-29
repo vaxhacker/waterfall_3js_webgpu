@@ -57,7 +57,7 @@ export class BindingsStudio extends LitElement {
   private follow = true
   private all = false
   private scope: Scope | undefined
-  // The standalone window and WaterfallLISP can show the same router.
+  // The standalone window and WaterfallScript can show the same router.
   // Hiding a second view must leave the first one's Test session alone.
   private static readonly testers = new WeakMap<Devices, BindingsStudio>()
   private get monitoring() { return this.devices.testing && !this.preview }
@@ -165,7 +165,7 @@ export class BindingsStudio extends LitElement {
     this.filter = ''
   }
   /** Select on the full window. Leave pending edits and another view’s
-   * Test session alone, including when the request arrived via Lisp. */
+   * Test session alone, including when the request arrived via WaterfallScript. */
   reveal({ source, test }: BindingView) {
     const d = this.devices
     if (this.preview || this.editing || d.learn || this.resetting || this.moving)
