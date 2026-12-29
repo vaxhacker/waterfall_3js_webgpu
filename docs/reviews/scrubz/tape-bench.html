@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Waterfall Audio · Tape head bench</title>
+<style>
+* { box-sizing: border-box }
+body { background: #221e1b; color:#f6e9d6; margin:0; font:16px/1.43 system-ui,sans-serif }
+main { width:min(960px,96vw); margin:4vh auto; padding:clamp(12px,3vw,36px); background:#37332d; border-radius:12px; box-shadow:0 4px 30px #100d0980 }
+header,footer,.bank,label,nav { display:flex; align-items:center; gap:10px; flex-wrap:wrap; justify-content:space-between }
+header small { letter-spacing:.14em; text-transform:uppercase; font-weight:bold; color:#ffc78a }
+h1 { margin:2px 0; font-size:clamp(24px,5vw,40px); letter-spacing:-.045em }
+p { margin:.5em 0 1em }
+button { font:inherit; font-weight:650; color:inherit; background:#292925; min-height:42px; padding:6px 12px; border:1px solid #74695e; border-radius:4px; cursor:pointer }
+button:focus-visible,input:focus-visible { outline:3px solid #30aef1; outline-offset:4px }
+button:hover { background:#484742 }
+button[aria-pressed=true] { color:#271405; background:#ffb167 }
+nav { gap:3px; padding:4px; background:#171714; border-radius:6px }
+nav button { flex:1; font-variant-numeric:tabular-nums; padding-inline:3px }
+figure { margin:14px 0; background:#111816; padding:12px; border-radius:5px; box-shadow:inset 0 2px 6px #050403 }
+figcaption { font-size:14px; display:flex; flex-wrap:wrap; gap:6px 16px; margin:2px 6px 0 }
+#plot { width:100%; display:block; height:clamp(185px,27vw,248px) }
+#plot text { fill:#ccd6ca; font:12px monospace }
+#plot path { fill:none; stroke-width:2 }
+.gold { color:#ffb56b }
+.blue { color:#71dfdb }
+.plate { display:grid; grid-template-columns:1fr 1fr; gap:14px 32px; padding:20px; color:#28211a; background:linear-gradient(108deg,#d2bda4,#f9f2e3 46%,#dfc8a9); border-radius:5px }
+label { gap:1px 4px; font-weight:650; font-size:15px }
+output { font:bold 15px monospace; color:#6f2c10 }
+input { width:100%; height:26px; margin:0; cursor:pointer; accent-color:#913913 }
+dl { margin:12px 0; display:grid; grid-template-columns:repeat(4,1fr); gap:4px }
+dl div { background:#1d1b17; padding:10px; border-radius:4px }
+dt { font-size:13px }
+dd { margin:3px 0 0; color:#ffd29b; font:bold clamp(16px,2.7vw,22px) monospace }
+#caption { min-height:2.8em; margin-bottom:0 }
+footer { color:#ded5c7; font-size:14px; margin-top:14px; gap:6px }
+@media(max-width:650px) {
+  main {margin:1vh auto}
+  .plate { grid-template-columns:1fr; gap:8px; padding:12px }
+  dl { grid-template-columns:1fr 1fr }
+  figure { padding:6px }
+  nav button {font-size:14px}
+  header small {font-size:11px}
+  header button {font-size:14px}
+}
+</style>
+<main>
+  <header><div><small>Waterfall Audio &nbsp; / &nbsp; Experiment 01</small><h1>Tape head bench</h1></div>
+    <button id="reset">Reset</button></header>
+  <p>Try 3¾ IPS. Turn the head angle toward zero and watch the mono dip move out of the audible band.</p>
+  <nav aria-label="Tape speed in inches per second">
+    <button data-ips="1.875">1⅞</button><button data-ips="3.75">3¾</button><button data-ips="7.5">7½</button>
+    <button data-ips="15">15</button><button data-ips="30">30</button>
+  </nav>
+  <figure><figcaption><b class="gold">━ One track</b> <b class="blue">┄ Fold to mono</b> <span>Head response · dB</span></figcaption>
+    <svg id="plot" role="img" aria-label="Head amplitude with and without stereo summing from 100 Hz to 20 kHz"></svg>
+  </figure>
+  <dl aria-live="polite">
+    <div><dt>Speed · IPS</dt><dd id="speed"></dd></div>
+    <div><dt>Wavelength</dt><dd id="wave"></dd></div>
+    <div><dt>Channel delay</dt><dd id="delay"></dd></div>
+    <div><dt>Mono penalty</dt><dd id="mono"></dd></div>
+  </dl>
+  <section class="plate" aria-label="Head geometry">
+    <label>Test frequency <output id="toneValue" for="tone"></output><input id="tone" type="range" min="100" max="20000" step="100" value="10000"></label>
+    <label>Head angle <output id="angleValue" for="angle"></output><input id="angle" type="range" min="-30" max="30" step=".5" value="12"></label>
+    <label>Replay gap <output id="gapValue" for="gap"></output><input id="gap" type="range" min=".5" max="10" step=".1" value="1.5"></label>
+    <label>Head lift <output id="liftValue" for="lift"></output><input id="lift" type="range" min="0" max="4" step=".05" value=".2"></label>
+    <label>Track width <output id="widthValue" for="width"></output><input id="width" type="range" min=".4" max="6.3" step=".025" value=".6"></label>
+    <label>Active depth <output id="depthValue" for="depth"></output><input id="depth" type="range" min="1" max="24" step=".5" value="4"></label>
+  </section>
+  <p id="caption"></p>
+  <footer>Ideal, uncorrected replay geometry with a 0.5 mm guard and identical input on both tracks. Curves stop at −48 dB. This silent experiment omits filters, write losses, electronics and the finite kernel used in WaterfallSim.</footer>
+</main>
+<script>
+const byID = id => document.getElementById(id)
+const panel = document.querySelector('.plate')
+const modes = Array.from(document.querySelectorAll('nav button'))
+const graph = byID('plot')
+const units = {tone:'Hz', angle:'arcmin', width:'mm', lift:'µm', depth:'µm', gap:'µm'}
+const logGain = value => 20 * Math.log10(Math.max(1e-9, Math.abs(value)))
+const sinc = x => x === 0 ? 1 : Math.sin(x) / x
+let ips = 3.75
+
+function draw() {
+  const settings = {}
+  for (const el of panel.querySelectorAll('input')) {
+    settings[el.id] = el.valueAsNumber
+    const value = el.value + ' ' + units[el.id]
+    byID(el.id + 'Value').textContent = value
+    el.setAttribute('aria-valuetext',value)
+  }
+  for (const button of modes) button.setAttribute('aria-pressed',String(Number(button.dataset.ips) === ips))
+  const { tone, gap, angle, width, lift, depth } = settings
+  const v = ips * 25400
+  const tilt = Math.tan(angle * Math.PI / 10800)
+  const skew = (width + .5) * 1000 * tilt / v
+  const penalty = hz => logGain(Math.cos(Math.PI * hz * skew))
+  const loss = hz => {
+    const k = 2 * Math.PI * hz / v
+    return logGain(sinc(.5 * k * gap) * Math.exp(-k * lift) *
+      (-Math.expm1(-k * depth) / (k * depth)) * sinc(.5 * k * width * 1000 * tilt))
+  }
+  byID('speed').textContent = String(ips)
+  byID('wave').textContent = (v / tone).toFixed(2) + ' µm'
+  byID('delay').textContent = (skew * 1e6).toFixed(1) + ' µs'
+  const db = n => n < -120 ? '<−120 dB' : n.toFixed(2) + ' dB'
+  byID('mono').textContent = db(penalty(tone))
+  const first = skew ? .5 / Math.abs(skew) : Infinity
+  byID('caption').textContent = 'At ' + tone + ' Hz the ideal track reads ' + db(loss(tone)) +
+    ' and mono reads ' + db(loss(tone) + penalty(tone)) + '. ' +
+    (!skew ? 'The two tracks line up.' : 'The first mono cancellation is at ' +
+      (first / 1000).toFixed(2) + ' kHz. ' + (skew > 0 ? 'The right channel trails.' : 'The left channel trails.'))
+  const w = graph.clientWidth, h = graph.clientHeight
+  const x = f => 37 + (w - 56) * Math.log(f / 100) / Math.log(200)
+  const y = a => 13 + (h - 44) * Math.min(48,-a) / 48
+  const marks = []
+  const add = (tag, attrs, label) => {
+    const el = document.createElementNS('http://www.w3.org/2000/svg',tag)
+    for (const [k,v] of Object.entries(attrs)) el.setAttribute(k,String(v))
+    if (label !== undefined) el.textContent = label
+    marks.push(el)
+  }
+  for (const level of [0,-12,-24,-36,-48]) {
+    add('line',{x1:36,x2:w-18,y1:y(level),y2:y(level),stroke:'#39443e'})
+    add('text',{x:30,y:y(level)+4,'text-anchor':'end'},level)
+  }
+  for (const f of w < 440 ? [100,1000,5000,20000] : [100,200,500,1000,2000,5000,10000,20000]) {
+    add('line',{x1:x(f),x2:x(f),y1:13,y2:h-31,stroke:'#39443e'})
+    add('text',{x:x(f),y:h-10,'text-anchor':'middle'}, f >= 1000 ? f/1000+'k' : f)
+  }
+  add('line',{x1:x(tone),x2:x(tone),y1:10,y2:h-26,stroke:'#f6e9d6'})
+  for (const mono of [false,true]) {
+    const color = mono ? '#71dfdb' : '#ffb56b'
+    const response = f => loss(f) + (mono ? penalty(f) : 0)
+    let d = ''
+    // Include exact cancellation frequencies so the plotted minima survive resizing.
+    const samples = Array.from({length:1401},(_,i) => 100 * 200 ** (i/1400))
+    const nulls = [v / gap, v / Math.abs(width * 1000 * tilt)]
+    for (const spacing of nulls) for(let f=spacing;f<20000;f+=spacing) if (f>=100) samples.push(f)
+    if (mono) for(let f=first;f<20000;f+=2*first) if (f>=100) samples.push(f)
+    for (const hz of samples.sort((a,b)=>a-b))
+      d += (d ? 'L' : 'M') + x(hz).toFixed(2) + ' ' + y(response(hz)).toFixed(2)
+    add('path',{d,stroke:color,'stroke-dasharray':mono?'6 4':'none'})
+    add('circle',{cx:x(tone),cy:y(response(tone)),r:mono?3:5,fill:color})
+  }
+  graph.replaceChildren(...marks)
+}
+panel.addEventListener('input',draw)
+for (const button of modes) button.onclick = () => { ips = Number(button.dataset.ips); draw() }
+byID('reset').onclick = () => {
+  for (const input of panel.querySelectorAll('input')) input.value = input.defaultValue
+  ips = 3.75
+  draw()
+}
+new ResizeObserver(draw).observe(graph)
+draw()
+</script>
+</html>

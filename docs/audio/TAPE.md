@@ -1,5 +1,7 @@
 # Stereo tape
 
+[Explore the engineering behind the controls](TAPE-MEDIA.md), from magnetic wire to a four-track cassette session. [Measure the effect of speed and head alignment](TAPE-PHYSICS.md) with the interactive bench and the production deck.
+
 Open **Mixer** with **L**. Choose a strip by name. If the rack has no Tape, choose **Add effect → Tape**. Switch on **Audio** in Master. Choose a tape preset or turn on the power switch on the deck. The switch lets you compare the processed and original signals without losing the settings.
 
 * Try **Master · 30** for light peak rounding or **Studio · 15** for a more pronounced low end.
