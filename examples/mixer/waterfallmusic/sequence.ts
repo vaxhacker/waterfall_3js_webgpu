@@ -81,6 +81,16 @@ export class StepSequence extends EventTarget {
   get seconds() {
     return (this.span * 15) / this.bpm
   }
+  /** Position in the repeating score. A recording can span several patterns.
+   * Snap exact downbeats lost to rounding, even at noninteger beat lengths. */
+  patternTime(seconds: number) {
+    if (!Number.isFinite(seconds)) throw RangeError('Invalid pattern time')
+    if (seconds <= 0) return 0
+    const span = this.seconds
+    const phase = seconds % span
+    const tolerance = Number.EPSILON * seconds * 2
+    return phase <= tolerance || span - phase <= tolerance ? 0 : phase
+  }
   protected changed() {
     this.revision++
     this.dispatchEvent(new Event('change'))

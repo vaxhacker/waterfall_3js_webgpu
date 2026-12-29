@@ -27,7 +27,7 @@ function renderParts(song: MusicProject, sources = song) {
   return {
     Wf33: song.receiver.render(sources.clips.clipBuffer(1), song.performance, true),
     Grains: sources.sampler.render(song.sequence),
-    length: song.sequence.seconds,
+    score: song.sequence,
   }
 }
 function startParts(
@@ -35,7 +35,8 @@ function startParts(
   ctx: BaseAudioContext,
   parts: ReturnType<typeof renderParts>,
   start: number,
-  offset: number,
+  origin: number,
+  stop: number,
 ) {
   const active: AudioBufferSourceNode[] = []
   const release = () => {
@@ -52,10 +53,12 @@ function startParts(
       const voice = ctx.createBufferSource()
       voice.buffer = buffer
       voice.loop = true
-      voice.loopEnd = parts.length
+      voice.loopEnd = parts.score.seconds
       voice.connect(input(mix, id))
-      voice.start(start, offset % parts.length)
+      const when = Math.max(start, ctx.currentTime)
+      voice.start(when, parts.score.patternTime(when - origin))
       active.push(voice)
+      if (Number.isFinite(stop)) voice.stop(stop)
     }
     return release
   } catch (error) {
@@ -70,6 +73,8 @@ export class MusicTransport extends EventTarget {
   private offset = 0
   private start = 0
   private ticket = 0
+  private closed = false
+  private end = Infinity
   private timer: number | undefined
   private pending: number | undefined
   private previous = 0
@@ -84,11 +89,11 @@ export class MusicTransport extends EventTarget {
   private voices: ReturnType<typeof clips> | undefined
   private span: number
   private readonly beforePreview = () => {
+    this.project.sampler.stopAudition()
     if (this.playing || this.starting) this.halt(0, false)
   }
   private readonly clipsChanged = () => {
-    if (this.playing || this.starting) this.seek(this.position)
-    else this.notify()
+    this.recue(this.position)
   }
   private state: 'stopped' | 'starting' | 'playing' | 'paused' = 'stopped'
   private repeat = true
@@ -116,8 +121,15 @@ export class MusicTransport extends EventTarget {
     if (this.repeat === value) return
     const t = this.position
     this.repeat = value
-    if (this.playing || this.starting) this.seek(t)
-    this.notify()
+    this.recue(t)
+  }
+  /** Edits can remove the current lap. Keep the beat when cycling, and
+   * finish a single take that now ends before its running cursor. */
+  private recue(position: number) {
+    if (this.state === 'stopped') return this.notify()
+    const duration = this.duration
+    if (!this.repeat && position >= duration && (this.playing || this.starting)) return this.stop()
+    this.seek(this.repeat ? position % duration : Math.min(position, duration))
   }
   get duration() {
     const { clips, sequence } = this.project
@@ -160,8 +172,7 @@ export class MusicTransport extends EventTarget {
       this.span = this.project.sequence.seconds
       const cue = (this.position * this.tempo) / tempo
       this.tempo = tempo
-      if (this.state === 'stopped') this.notify()
-      else this.seek(cue)
+      this.recue(cue)
       return
     }
     if (!this.playing || this.pending !== undefined) return
@@ -180,8 +191,9 @@ export class MusicTransport extends EventTarget {
         this.project.audio,
         ctx,
         parts,
-        Math.max(this.start, ctx.currentTime),
-        this.position,
+        this.start,
+        this.start - this.offset,
+        this.end,
       )
       this.stopVoice?.()
       this.stopVoice = refresh
@@ -189,8 +201,8 @@ export class MusicTransport extends EventTarget {
   }
   private tick = () => {
     const { audio } = this.project
-    if (!this.playing || !audio.context) return
-    if (audio.lost) {
+    if (!this.playing) return
+    if (!audio.context || audio.lost) {
       this.pause()
       this.error = 'Playback device disconnected'
       this.notify()
@@ -209,7 +221,8 @@ export class MusicTransport extends EventTarget {
     this.dispatchEvent(new Event('tick'))
   }
   async play() {
-    if (this.playing || this.starting) return
+    if (this.closed || this.playing || this.starting) return
+    this.project.sampler.stopAudition()
     if (this.offset >= this.duration) this.offset = 0
     if (this.project.clips.playbackContext())
       this.project.clips.events.dispatchEvent(new Event('stop-preview'))
@@ -218,6 +231,7 @@ export class MusicTransport extends EventTarget {
     const ticket = ++this.ticket
     const { audio } = this.project
     this.notify()
+    if (ticket !== this.ticket) return
     try {
       await audio.resume()
       if (ticket !== this.ticket) return
@@ -226,10 +240,15 @@ export class MusicTransport extends EventTarget {
       const parts = renderParts(this.project)
       this.previous = ctx.currentTime
       this.start = this.previous + 0.055
-      this.project.update(this.offset, 0, this.start - this.offset)
+      const origin = this.start - this.offset
       this.activeDuration = this.duration
-      this.gates = new MidiGates(this.project, audio, ctx, this.start - this.offset)
-      this.stopVoice = startParts(audio, ctx, parts, this.start, this.offset)
+      this.end = this.repeat ? Infinity : origin + this.activeDuration
+      // The device, not the next paint or timer, silences the complete mix.
+      audio.playbackWindow(this.start, this.end)
+      this.project.update(this.offset, 0, origin)
+      if (ticket !== this.ticket) return
+      this.gates = new MidiGates(this.project, audio, ctx, origin, this.start, this.end)
+      this.stopVoice = startParts(audio, ctx, parts, this.start, origin, this.end)
       this.voices = clips(
         audio,
         ctx,
@@ -272,6 +291,7 @@ export class MusicTransport extends EventTarget {
   }
   pause = () => this.halt(this.position, true)
   stop = () => {
+    this.project.sampler.stopAudition()
     this.project.clips.events.dispatchEvent(new Event('stop-preview'))
     this.project.clips.stop()
     this.halt(0, false)
@@ -283,6 +303,8 @@ export class MusicTransport extends EventTarget {
     if (playing) void this.play()
   }
   close() {
+    if (this.closed) return
+    this.closed = true
     this.stop()
     this.project.clips.events.removeEventListener('preview', this.beforePreview)
     this.project.clips.events.removeEventListener('clips-change', this.clipsChanged)
@@ -317,8 +339,8 @@ export async function renderSong(project: MusicProject, seconds = project.sequen
   let release: ReturnType<typeof clips> | undefined
   try {
     update()
-    gates = new MidiGates(song, mix, ctx, 0)
-    releaseParts = startParts(mix, ctx, renderParts(song, project), 0, 0)
+    gates = new MidiGates(song, mix, ctx, 0, 0, seconds)
+    releaseParts = startParts(mix, ctx, renderParts(song, project), 0, 0, seconds)
     release = clips(mix, ctx, project.clips, 0, 0, false)
     await mix.ready
     // Install the next boundary while still suspended. Offline rendering can

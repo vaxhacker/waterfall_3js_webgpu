@@ -191,6 +191,11 @@ export class FallsAudio {
   }
   /** Schedule external players against this mixer's clock. The mixer owns the context. */
   get context() { return this.studio?.ctx }
+  /** Set the audible interval on the output clock after resume, before the first frame. */
+  playbackWindow(start: number, end?: number) {
+    if (!this.enabled || !this.studio) throw Error('Resume audio before scheduling playback')
+    this.studio.levels.playbackWindow(start, end)
+  }
   input(bus: Bus) { return this.enabled ? this.studio?.input(bus) : undefined }
   debugState() {
     return {

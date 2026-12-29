@@ -4,6 +4,11 @@ import assert from 'node:assert/strict'
 export async function musicSessionChecks(page) {
   const state=await page.evaluate(async()=>{
     const {project,receiver,transport:t,sequence:s,controls}=window.waterfallMusic
+    // Hosts can cancel in the synchronous starting notification, before
+    // resume has even been called. That cancellation may not open a device.
+    t.addEventListener('change',t.stop,{once:true})
+    await t.play()
+    if(t.starting||project.audio.context)throw Error('Cancelled start opened a device')
     const start=t.play()
     t.stop()
     await start
@@ -206,6 +211,41 @@ async function musicScriptChecks(page) {
 }
 
 export async function musicTimingChecks(page) {
+  const laps=await page.evaluate(()=>{
+    const h=window.waterfallMusic
+    const {sequence:s,project:p,transport:t}=h
+    const initial=h.documents.save()
+    try {
+      p.tune({audioRoar:24})
+      s.clock(120,2)
+      const program=s.pattern(1)
+      program.on=true
+      Object.assign(program.lanes[0],{length:3,glide:0,low:10,high:90})
+      program.lanes[0].values.splice(0,3,0,50,100)
+      s.setPattern(1,program)
+      p.clips.loadBuffer(1,new AudioBuffer({numberOfChannels:1,length:48000,sampleRate:48000}))
+      const row=()=>Array.from({length:8},(_,i)=>{
+        const seconds=i*s.seconds/2
+        return [s.playhead(1,seconds),p.frame(seconds,true).audioRoar]
+      })
+      const synced=row()
+      s.setPattern(1,{...program,sync:false,start:.125,offset:0})
+      const free=row()
+      t.seek(.85)
+      p.clips.clearClip(1)
+      const cue=t.position
+      t.loop=false
+      t.seek(.21)
+      s.clock(120,1)
+      return {synced,free,cue,clamped:t.position}
+    } finally {
+      t.stop()
+      h.documents.load(initial)
+    }
+  })
+  assert.deepEqual(laps.synced,Array(4).fill([[0,10],[1,50]]).flat())
+  assert.deepEqual(laps.free,[[0,10],[1,10],[0,50],[1,90],[0,10],[1,50],[0,90],[1,10]])
+  assert.ok(Math.abs(laps.cue-.1)<1e-8 && laps.clamped===.125,JSON.stringify(laps))
   const proof = await page.evaluate(async()=>{
     const {transport:t,sequence:s,project:p,encode}=window.waterfallMusic
     const curves=[]

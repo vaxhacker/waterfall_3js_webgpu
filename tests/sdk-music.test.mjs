@@ -24,6 +24,21 @@ test('the SDK has explicit subpaths and the wire model loads without UI or audio
   assert.deepEqual(notes(new StepSequence()),[])
 })
 
+test('every score downbeat wraps exactly, including odd lengths at fractional beat times',()=>{
+  const s=new StepSequence()
+  for (const tempo of [30,117,131,299,300]) for (const span of [1,2,7,17,23,24]) {
+    s.clock(tempo,span)
+    for (const lap of [0,1,2,3,11,113,4799]) {
+      const t=lap*span*15/tempo
+      assert.equal(s.patternTime(t),0)
+      assert.ok(Math.abs(s.patternTime(t+1/48000)-1/48000)<1e-10)
+      if(lap)assert.ok(Math.abs(s.patternTime(t-1/48000)-s.seconds+1/48000)<1e-10)
+    }
+  }
+  assert.equal(s.patternTime(-1),0)
+  for(const value of [NaN,Infinity,-Infinity]) assert.throws(()=>s.patternTime(value),RangeError)
+})
+
 test('the complete 16 × 24 grid has one distinct release for each voice',()=>{
   const s=new StepSequence()
   s.clock(117,24)
