@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
+import { setTimeout as delay } from 'node:timers/promises'
 import { pathToFileURL } from 'node:url'
 import { build } from 'esbuild'
 import { transferEQ } from '../build/sdk-eq.mjs'
@@ -148,10 +149,17 @@ async function mixer(page, mobile, work) {
   const left = page.locator('[data-track="0"]')
   const right = page.locator('[data-track="1"]')
   const curve = track => track.locator('.response').getAttribute('d')
+  const downloads = []
   const save = async button => {
-    const saving = page.waitForEvent('download')
-    await button.click()
-    return (await saving).path()
+    // Chrome can drop the eleventh download in a one-second burst.
+    // Pace the clicks and still check every exported file.
+    if (downloads.length === 10) {
+      const wait = downloads.shift() + 1050 - performance.now()
+      if (wait > 0) await delay(wait)
+    }
+    const [file] = await Promise.all([page.waitForEvent('download'), button.click()])
+    downloads.push(performance.now())
+    return file.path()
   }
   assert.ok(await page.locator('#play').isDisabled())
   assert.ok(await page.locator('#export').isDisabled())
