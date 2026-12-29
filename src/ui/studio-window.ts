@@ -1,4 +1,4 @@
-import { html } from 'lit'
+import { html, nothing } from 'lit'
 import { definitionOf } from '@waterfallsim/studio/ui/apps'
 import type { InstrumentView } from '@waterfallsim/studio/ui/instrument-view'
 import { icon } from '@waterfallsim/studio/ui/icons'
@@ -16,15 +16,21 @@ export class StudioWindow extends DesktopWindow {
     return isInstrument(this.id) ? appIcon(this.id, 16) : null
   }
 
+  private get instrument() {
+    const view = this.querySelector<InstrumentView>(':scope > instrument-view')
+    return view?.app === this.id ? view : undefined
+  }
+
   protected override headingActions() {
     const app = definitionOf(this.id)
     if (!app?.bus) return null
     const track = trackName(app.bus)
     const mixer = `Open ${track} in Mixer`
-    const chain = app.console ? mixer : `Show the ${track} channel strip and effects`
+    const expanded = !this.folded && !!this.instrument?.chainOpen
+    const chain = app.console ? mixer : `${expanded ? 'Hide' : 'Show'} the ${track} channel strip and effects`
     return html`<div class="chain-actions">
       <button type="button" class="chain" aria-label=${app.console ? 'Chain in Mixer' : 'Chain'}
-        title=${chain} @click=${() => this.channel(false)}>
+        aria-expanded=${app.console ? nothing : expanded} title=${chain} @click=${() => this.channel(false)}>
         ${icon('link', 15)}Chain${app.console ? ' ↗' : ''}
       </button>
       ${app.console ? null : html`<button type="button" class="to-mixer" aria-label="Open in Mixer" title=${mixer}
@@ -33,10 +39,17 @@ export class StudioWindow extends DesktopWindow {
   }
 
   private async channel(mixer: boolean) {
-    const view = this.querySelector<InstrumentView>(':scope > instrument-view')
-    if (!view || view.app !== this.id) return
+    const view = this.instrument
+    if (!view) return
     if (this.folded) await this.expand()
-    if (this.isConnected && !this.hidden && !this.folded && view.parentNode === this) await view.showChannel(mixer)
+    else if (!mixer && view.chainOpen) {
+      view.chainOpen = false
+      this.requestUpdate()
+      return
+    }
+    if (!this.isConnected || this.hidden || this.folded || this.instrument !== view) return
+    await view.showChannel(mixer)
+    this.requestUpdate()
   }
 
   // Like WindowSize, resolve from the permanent id when the frame connects.
