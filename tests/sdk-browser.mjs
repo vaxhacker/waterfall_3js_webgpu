@@ -572,11 +572,13 @@ async function musicInstruments(page, mobile) {
   assert.equal(await synth.locator('parameter-routes').count(),12)
   // The native route switch and the public script command see the same patch.
   const readRoute = () => page.evaluate(()=>window.waterfallMusic.automation.run('route("audioWf33Attack","B")'))
-  const prior = await readRoute()
+  assert.equal(await readRoute(),'false')
   await attack.click()
-  assert.equal(await readRoute(),prior === 'true' ? 'false' : 'true')
+  assert.equal(await readRoute(),'true')
+  // An active socket opens its amount editor. Only Disconnect removes it.
   await attack.click()
-  assert.equal(await readRoute(),prior)
+  await page.getByRole('button',{name:'Disconnect',exact:true}).click()
+  assert.equal(await readRoute(),'false')
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
   if(mobile)return
   const proof=await page.evaluate(()=>{

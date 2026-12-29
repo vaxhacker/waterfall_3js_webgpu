@@ -35,6 +35,15 @@ async function withRegistry(browser, folder, checks) {
     })
     assert.ok(titles.length>=min, name+' tool count '+titles.length)
     assert.ok(titles.every(t=>t.startsWith(prefix+'_')))
+    const connected = await page.evaluate(async () => {
+      const client = window.waterfallAutomation.waterfallScript
+      const session = client.session()
+      await session.run('let saved = 17')
+      const report = await session.run('saved + 1')
+      const isolated = await client.session().run('saved').then(()=>false,()=>true)
+      return { names:client.commands.map(c=>c.name), value:report.value, isolated }
+    })
+    assert.deepEqual(connected,{names:titles.map(id=>id.slice(prefix.length+1)),value:18,isolated:true})
     const request=(id,args={})=>page.evaluate(([name,input])=>window.registered.get(name).execute(input),[prefix+'_'+id,args])
     const run=async(id,args)=>{
       const result=await request(id,args)
@@ -187,6 +196,11 @@ export async function studioAutomationChecks(browser,folder) {
     assert.equal((await run('get_channels')).length,16)
     await run('set_clock',{tempo:132,length:24,swing:35})
     assert.equal(await local('clock().swing'),'35')
+    const clock = await page.evaluate(async () => {
+      const client = window.waterfallMusic.automation.waterfallScript
+      return (await client.session().run('clock()')).value
+    })
+    assert.deepEqual(clock,{tempo:132,length:24,swing:35})
     assert.ok((await request('set_clock',{tempo:134,swing:51})).error)
     assert.equal((await run('get_status')).tempo,132)
     await run('set_track',{track:16,channel:14,transpose:2})
