@@ -15,7 +15,8 @@ for (const file of inputs) {
   assert.match(file, /^node_modules\/(?:@waterfallsim\/(?:sdk|studio|donut)|lit|lit-html|lit-element|@lit\/reactive-element|three)\//)
   assert.equal(await realpath(file), root + '/' + file)
 }
-for (const module of ['studio/src/ui/desktop.ts', 'sdk/history.js', 'sdk/controls.js', 'donut/desktop.ts']) {
+for (const module of ['studio/src/ui/desktop.ts', 'studio/src/ui/number-field.ts', 'studio/src/ui/preset-editor.ts', 'studio/src/ui/library-controls.ts',
+  'sdk/history.js', 'sdk/search.js', 'sdk/controls.js', 'sdk/presets.js', 'sdk/audio/fourier.js', 'donut/desktop.ts']) {
   assert.ok(inputs.includes('node_modules/@waterfallsim/' + module), module)
 }
 assert.equal(outputFiles.length, 1)

@@ -1,3 +1,5 @@
+import { searchEntry, searchQuery } from '@waterfallsim/sdk/search'
+import { PRESETS } from '@waterfallsim/donut/math'
 import { html } from 'lit'
 import '@waterfallsim/studio/ui/studio-tabs'
 import type { DonutApp } from '@waterfallsim/donut/apps'
@@ -11,8 +13,8 @@ export interface AppGroup {
 /** A tool has exactly one owner. IDs stay independent of translated titles. */
 export const appGroups: readonly AppGroup[] = [
   { id:'wave-lab', title:'Wave Lab', tools:['numbers','waves','chart','ops','codes'] },
-  { id:'surface', title:'Surface', tools:['shape','camera','paint','relief','spread'] },
   { id:'gallery', title:'Presets', tools:['presets','mix'] },
+  { id:'surface', title:'Surface', tools:['shape','camera','paint','relief','spread'] },
   { id:'measurement', title:'Measure', tools:['ruler','arc','compass','protractor','measure'] },
   { id:'inspection', title:'Inspector', tools:['inspector','probe','arrows','math'] },
   { id:'graphs', title:'Graphs', tools:['scope','xy','corkscrew','loop-coil','length','turns'] },
@@ -21,7 +23,7 @@ export const appGroups: readonly AppGroup[] = [
   { id:'workspace', title:'Workspace', tools:['explorer','files','history','appearance'] },
 ]
 
-const labels: Record<string,string> = { measure:'Path', chart:'Chart', 'loop-coil':'Path coil', length:'Length',
+const labels: Record<string,string> = { presets:'Browse '+PRESETS.length, measure:'Path', chart:'Chart', 'loop-coil':'Path coil', length:'Length',
   turns:'Turns', math:'Working', arrows:'Plane', pull:'Pull a Number' }
 
 /** Mount only the selected tool. Changing tabs or searching does not edit the document. */
@@ -45,7 +47,7 @@ export class DonutWorkspace {
       return {
         id:group.id, title:group.title, icon:items[0]!.icon,
         width:Math.max(...items.map(t => t.width)),
-        hint:items.map(t => t.id==='measure'?'Path':t.title).join(' · '),
+        hint:items.map(t => t.id==='measure'?'Path':t.id==='presets'?t.hint:t.title).join(' · '),
         view:() => {
           const id = this.active.get(group.id)!
           return html`<studio-tabs scrollable .tabs=${tabs} .selected=${id} label=${group.title}
@@ -72,12 +74,13 @@ export class DonutWorkspace {
   search(query: string) {
     const q = query.toLowerCase().trim()
     if (!q) return this.apps
+    const { matches } = searchQuery(q)
     const rank = (a: DonutApp) => {
       const name = a.title.toLowerCase()
       if (name===q || labels[a.id]?.toLowerCase()===q) return 0
       if (name.startsWith(q)) return 1
       if (name.includes(q) || labels[a.id]?.toLowerCase().includes(q)) return 2
-      return a.hint.toLowerCase().includes(q) ? 3 : 4
+      return matches(searchEntry(a.title,[labels[a.id] ?? a.title],a.hint)) ? 3 : 4
     }
     return [...this.tools,...this.apps.filter(a => !this.tools.some(t => t.title===a.title))]
       .filter(a => rank(a)<4).sort((a,b) => rank(a)-rank(b))

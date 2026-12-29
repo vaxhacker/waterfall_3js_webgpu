@@ -1,3 +1,4 @@
+import { stepKey } from '@waterfallsim/studio/ui/reference/step-key'
 import { html, svg } from 'lit'
 import { toggleButton } from '@waterfallsim/sdk/controls'
 import { fmtNum, fmtPair, lengthOf, newTermId, SHAPES, type Pair } from '@waterfallsim/donut/math'
@@ -88,9 +89,8 @@ function pullWorksheet(s: Scene, edit: Edit, walk: () => void, moving: boolean, 
     ...s.probe, [axis]: c.min + (c.max - c.min)*Math.min(1, Math.max(0, fraction)),
   } }, 'probe')
   const key = (e: KeyboardEvent) => {
-    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return
-    e.preventDefault()
-    move(f + (e.key === 'ArrowRight' ? 1 : -1) / N)
+    const step = stepKey(e,f*N,N+1)
+    if (step !== undefined) move(step/N)
   }
   const paths = [stored, turned, soFar]
   const pick = (e: PointerEvent) => {

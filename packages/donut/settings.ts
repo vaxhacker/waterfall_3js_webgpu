@@ -1,4 +1,5 @@
 import { html } from 'lit'
+import { numberInput } from '@waterfallsim/studio/ui/number-field'
 import { rangeInput, selectField, toggleButton } from '@waterfallsim/sdk/controls'
 import { dialOptions } from '@waterfallsim/sdk/parameters'
 import { directionOf, lengthOf, SHAPE_IDS, SHAPES, type Term } from '@waterfallsim/donut/math'
@@ -32,13 +33,7 @@ export function settings(s: Scene, edit: Edit): Setting[] {
       domain: tip + ' · ' + min + unit + ' to ' + max + unit + ' · slider step ' + step + unit,
       control: () => html`<div class="dial" title=${tip}>
       <span>${label}</span>${rangeInput({ label, value, min, max, step, unit, change, tip })}
-      <input type="number" aria-label=${'Exact ' + label} min=${min} max=${max} step=${step}
-        @keydown=${(e: KeyboardEvent) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }}
-        .value=${String(+value.toFixed(4))} @change=${(event: Event) => {
-          const input = event.target as HTMLInputElement
-          if (Number.isFinite(input.valueAsNumber)) change(input.valueAsNumber)
-          else input.value = String(+value.toFixed(4))
-        }}><small>${unit}</small></div>` })
+      ${numberInput({name:'Exact '+label, value, min, max, tip, change})}<small>${unit}</small></div>` })
   }
   function choice<T extends string>(owner: string, key: string, label: string, value: T, options: readonly T[],
     patch: (v: T) => Partial<Scene>, text: (v: T) => string = title) {

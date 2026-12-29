@@ -1,8 +1,4 @@
-/* The fast transform, shared: the sound uses it to find a trace's harmonics, the figures use it to
-   read every amount back from one pass over the positions. Pure, no DOM.
-
-   A trip of N evenly spaced pairs holds whole numbers k: amount k is the average of the pairs, each
-   turned back by k × (how far round, as an angle). Worked out for every k at once. */
+import { fourier } from '@waterfallsim/sdk/audio/fourier'
 
 export const isPow2 = (n: number): boolean => n >= 2 && (n & (n - 1)) === 0;
 
@@ -18,35 +14,14 @@ export function nextPow2(n: number): number {
  * sign −1 finds harmonics; sign +1 builds a wave back from them. No 1/n either way.
  */
 export function fft(re: Float64Array, im: Float64Array, sign: 1 | -1): void {
-  const n = re.length;
-  for (let i = 1, j = 0; i < n; i++) {
-    let bit = n >> 1;
-    for (; j & bit; bit >>= 1) j ^= bit;
-    j ^= bit;
-    if (i < j) {
-      let t = re[i]!; re[i] = re[j]!; re[j] = t;
-      t = im[i]!; im[i] = im[j]!; im[j] = t;
-    }
-  }
-  for (let len = 2; len <= n; len <<= 1) {
-    const ang = (sign * 2 * Math.PI) / len;
-    const wr = Math.cos(ang), wi = Math.sin(ang);
-    const half = len >> 1;
-    for (let i = 0; i < n; i += len) {
-      let cr = 1, ci = 0;
-      for (let k = 0; k < half; k++) {
-        const a = i + k, b = a + half;
-        const xr = re[b]! * cr - im[b]! * ci;
-        const xi = re[b]! * ci + im[b]! * cr;
-        re[b] = re[a]! - xr; im[b] = im[a]! - xi;
-        re[a] = re[a]! + xr; im[a] = im[a]! + xi;
-        const nr = cr * wr - ci * wi;
-        ci = cr * wi + ci * wr;
-        cr = nr;
-      }
-    }
-  }
+  if (!isPow2(re.length) || re.length !== im.length) throw RangeError('Expected equal power-of-two arrays.')
+  if (plan?.size !== re.length) plan = { size: re.length, run: fourier(re.length) }
+  // Swapping the components on both sides reverses the sign without scaling.
+  if (sign === -1) plan.run(re, im)
+  else plan.run(im, re)
 }
+
+let plan: { size: number, run: ReturnType<typeof fourier> } | undefined
 
 export interface Bins { k0: number; x: Float64Array; y: Float64Array }
 

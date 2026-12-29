@@ -1,3 +1,4 @@
+import { searchEntry, searchQuery } from '@waterfallsim/sdk/search'
 import { reliefCapText, RELIEF_LIMIT } from '@waterfallsim/donut/surface/relief'
 import { CODES } from '@waterfallsim/donut/math/codes'
 import { plain, pointLines, printPattern, termAt } from '@waterfallsim/donut/math/formula'
@@ -6,7 +7,7 @@ import { SPREADS } from '@waterfallsim/donut/math/spreads'
 import { GUIDES } from '@waterfallsim/donut/guides'
 import { lesson } from '@waterfallsim/donut/lessons'
 import { studyData } from '@waterfallsim/donut/research'
-import { opening, recall, readPoint, sample, type Scene } from '@waterfallsim/donut/scene'
+import { opening, presetScene, readPoint, sample, type Scene } from '@waterfallsim/donut/scene'
 import {
   fmtNum, fmtPair, OPS, PRESETS, SHAPES, SHAPE_IDS, SPREAD_WORDS, spreadDefText, writeSum,
 } from '@waterfallsim/donut/math'
@@ -124,6 +125,8 @@ export const handbook: Article[] = [
   app('The Maths', 'Substitute the current coordinates into the wave sum.',
     'Each row expands into cosine and sine components with the size, starting phase and shape factor already substituted. Add the x column and the y column separately. The worked examples in this encyclopedia follow your actual document.'),
   app('Presets', 'Browse starter lists, scenes, and brain teasers.',
+    'Press P or choose Presets beside Wave Lab. Browse 108 includes 74 scenes in seven groups and 34 wave lists in five groups. Use the group menu or search for a name, shape, spread or tag such as #brain-teasers. Selecting a result in Apps opens the gallery. Press a name in the gallery to load it.',
+    'A half number uses the Möbius strip. That list changes the surface when needed so that the twist closes the wave. Star a favorite to find it with the star filter. Save / My presets stores waves, surface, points, paint, relief, viewing angles and zoom in this browser. A saved surface copies the current reading. Assigning a saved entry to a mix copies it again, so renaming, updating or deleting the saved entry leaves the mix intact.',
     'A list replaces the waves. A list marked with relief also changes the height rule. A full scene sets the surface and the displayed picture. A spread centred on a pin takes the white dot as its centre. Stripes keeps the pin on the same shape and resets it to the start on another shape. Between two positions rests on B after a change of shape. Hover or focus a result to preview. Use A or B beside a result to give it a side in A/B mix. Random scene chooses a complete picture. Undo reverses recall.'),
   app('Guides', 'Experiment one step at a time.',
     'Choose a guide and move with Back and Next. A highlighted action performs the next step. Drag the white dot to a gold target or choose Next to demonstrate it. Each step reconstructs its own example. Use this scene applies it to the document. Restore earlier scene takes you back to your starting point. Reading a guide alone changes nothing.'),
@@ -294,12 +297,12 @@ export function catalog(): Article[] {
       'Take the nonnegative remainder. Multiply by the corresponding rotation or omit the term.',
       c.turns.map((turn,i) => i + ' → ' + (turn === null ? 'omit' : turn + '°')).join('   ·   '))),
     ...PRESETS.map(p => {
-      const s = recall(opening(),p)
+      const s = presetScene(opening(),p)
       return { preset: p.id, ...entry('Presets')(p.name, p.says ?? (p.group ?? 'Scene') + ' · ' + p.id,
         p.scene ? SHAPES[s.shapeId].name + ' · ' + s.spread + ' · paint ' + s.paint + ' · relief ' +
           s.relief + ' · ' + (s.contours ? 'level lines on' : 'level lines off') + (s.paintAll ? ' · four at once' : '') :
           'Replaces the wave list' + (p.relief ? ' and sets ' + p.relief.kind + ' relief.' : '.') +
-          (p.only ? ' Available for ' + p.only.join(', ') + '.' : ''),
+          (p.only ? ' Switches to ' + SHAPES[s.shapeId].name + ' if needed.' : ''),
         'Each entry gives n → (real, imaginary) before applying the surface pattern.',
         s.terms.map(t => t.n + ' → ' + fmtPair(t.amount)).join('   ·   ') || 'Empty sum = (0, 0).') }
     }),
@@ -309,11 +312,14 @@ export function catalog(): Article[] {
 }
 
 export function searchArticles(articles: Article[], words: string, section = '') {
-  const tokens = words.toLowerCase().trim().split(/\s+/)
+  const query = searchQuery(words)
   return articles.filter(a => {
     if (section && section !== a.section) return false
-    const text = [a.title, a.summary, ...a.paragraphs].join(' ').toLowerCase()
-    return tokens.every(word => text.includes(word))
+    if (!words.trim()) return true
+    const text = [a.title, a.summary, ...a.paragraphs].join(' ')
+    // A formula such as 2×cis(90) can contain significant punctuation.
+    return (!words.includes('#') && text.toLowerCase().includes(words.trim().toLowerCase())) ||
+      (!!(query.words || query.hashes.length) && query.matches(searchEntry(a.title,[a.section],text)))
   })
 }
 

@@ -12,6 +12,8 @@
      the end    turn 90, tilt 0:   screen (right, up) = (Z, Y)  → (x, y)
    With this handedness the three flat views come out the usual way round. */
 
+import { cross, dot } from '@waterfallsim/sdk/geometry'
+
 export const LENGTH = 3;
 /** Half the side of the square cross-section. */
 export const HALF = 0.5;
@@ -34,20 +36,14 @@ export function cameraAxes(cam: Camera): { right: Vec3; up: Vec3; forward: Vec3 
   const t = cam.turn * D, p = cam.tilt * D;
   const forward: Vec3 = [-Math.sin(t) * Math.cos(p), -Math.sin(p), Math.cos(t) * Math.cos(p)];
   const right: Vec3 = [Math.cos(t), 0, Math.sin(t)];
-  // up = forward × right
-  const up: Vec3 = [
-    forward[1] * right[2] - forward[2] * right[1],
-    forward[2] * right[0] - forward[0] * right[2],
-    forward[0] * right[1] - forward[1] * right[0],
-  ];
+  const up: Vec3 = [...cross(forward,right)]
   return { right, up, forward };
 }
 
 /** Screen coordinates (right, up) and depth (into the screen) of a world point. */
 export function project(cam: Camera, p: Vec3): { x: number; y: number; depth: number } {
   const { right, up, forward } = cameraAxes(cam);
-  const dot = (a: Vec3) => a[0] * p[0] + a[1] * p[1] + a[2] * p[2];
-  return { x: clean(dot(right)), y: clean(dot(up)), depth: clean(dot(forward)) };
+  return { x: clean(dot(right,p)), y: clean(dot(up,p)), depth: clean(dot(forward,p)) };
 }
 
 /** Exact zeros instead of 6e-17 noise, so the flat views are exactly flat. */

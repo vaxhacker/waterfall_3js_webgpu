@@ -1,3 +1,4 @@
+import { stepKey } from '@waterfallsim/studio/ui/reference/step-key'
 import { html, svg } from 'lit'
 import { fmtNum, fmtPair, lengthOf, measureWalk, SHAPES, storedPair, wrapPosition, type Pair, type UV } from '@waterfallsim/donut/math'
 import { lineAlong, positionsFor } from '@waterfallsim/donut/math/analyse'
@@ -92,10 +93,8 @@ export function pathGraph(s: Scene, kind: Graph, measured: boolean, edit: Edit,
     }
   }
   const key = (e: KeyboardEvent) => {
-    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
-      e.preventDefault()
-      choose(progress + (e.key === 'ArrowLeft' ? -1 : 1)/100)
-    }
+    const step = stepKey(e,progress*100,101)
+    if (step !== undefined) choose(step/100)
   }
   const line = (second: boolean) => {
     const [cx,cy] = map(pairs[index]!,index,second)

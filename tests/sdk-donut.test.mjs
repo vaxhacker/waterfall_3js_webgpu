@@ -3,11 +3,12 @@ import { test } from 'node:test'
 import { build } from 'esbuild'
 
 const { outputFiles } = await build({
-  stdin: { contents: ['scene', 'math', 'navigation', 'morph', 'survey', 'guides', 'lessons', 'math/pull', 'math/analyse', 'calculator', 'calculus', 'research', 'encyclopedia', 'sources'].map(id =>
+  stdin: { contents: ['scene', 'math', 'math/fft', 'gallery', 'navigation', 'morph', 'survey', 'guides', 'lessons', 'math/pull', 'math/analyse', 'calculator', 'calculus', 'research', 'encyclopedia', 'sources'].map(id =>
     "export * from '@waterfallsim/donut/" + id + "'").join('\n'), resolveDir: process.cwd() + '/packages/donut' },
   bundle: true, write: false, format: 'esm', platform: 'neutral', target: 'es2022',
 })
 const {
+  browsePresets, presetSections, surfaceLibrary, capture, presetScene, fft,
   DonutDocument, opening, recall, sample, position, readPoint, addNumber, encodeScene, decodeScene,
   SHAPE_IDS, SHAPES, PRESETS, GUIDES, lesson, pullOnLine, OPS, spreadNow,
   startMix, mixScene, swapMix, blendRows, mixLayers, presetSlot, ruler, inspectPoint, arcReading, moveView, zoomView, homeView, CameraNavigation,
@@ -387,4 +388,62 @@ test('one camera drag or pinch is one edit and a cancelled gesture restores the 
   assert.equal(doc.value.zoom,3)
   assert.throws(() => nav.zoom(-1),RangeError)
   nav.dispose()
+})
+
+test('twelve original groups expose all 108 presets on every starting surface, including the half number', () => {
+  const all = browsePresets().flatMap(g => g.items)
+  assert.deepEqual(presetSections.map(g => g.items.length),[13,2,13,16,13,8,9,3,6,5,15,5])
+  assert.deepEqual(new Set(all),new Set(PRESETS))
+  assert.equal(all.length,108)
+  assert.equal(browsePresets({kind:'scenes'}).flatMap(g => g.items).length,74)
+  assert.equal(browsePresets({kind:'lists'}).flatMap(g => g.items).length,34)
+  assert.equal(browsePresets({query:'mobius',kind:'lists'})[0].items[0].id,'half')
+  assert.equal(browsePresets({query:'#brain-teasers'})[0].items.length,9)
+  assert.equal(browsePresets({group:'Tube',kind:'lists'}).length,0)
+  for (const preset of all) {
+    assert.deepEqual(browsePresets({query:'#'+preset.id}).flatMap(g => g.items).filter(p => p.id===preset.id),[preset])
+  }
+  for (const id of SHAPE_IDS) {
+    const original = {...opening(),...position(id)}
+    const before = structuredClone(original)
+    for (const p of all) {
+      const next = presetScene(original,p)
+      const side = presetSlot(original,p.id)
+      assert.equal(next.shapeId,p.scene?.shape ?? (p.id==='half'?'mobius':id))
+      assert.deepEqual(readPoint(next),readPoint({...original,...side.deck}),p.id)
+      assert.deepEqual(readPoint(decodeScene(encodeScene(next))),readPoint(next))
+    }
+    assert.deepEqual(original,before)
+  }
+})
+
+test('personal surfaces have a validated scope, independent row identities and no reference to storage in a mix', () => {
+  let raw = null
+  const storage = () => ({getItem:() => raw,setItem:(_,value) => { raw = value }})
+  const bank = surfaceLibrary(storage)
+  const s = opening(), deck = capture(s)
+  bank.save('Example',deck)
+  assert.throws(() => bank.save(' SPIKE ',deck),/already taken/)
+  assert.throws(() => bank.save('Extra',{...deck,dark:false}))
+  assert.throws(() => bank.save('Bad',{...deck,zoom:0}))
+  const copy = surfaceLibrary(storage).list()[0]
+  assert.notEqual(copy.data.terms[0].id,s.terms[0].id)
+  const mix = {...startMix(s),b:{title:copy.name,preset:'',deck:copy.data},position:1}
+  const encoded = encodeScene(mixScene(s,mix))
+  bank.remove('Example')
+  assert.deepEqual(bank.list(),[])
+  assert.equal(decodeScene(encoded).mix.b.title,'Example')
+  assert.deepEqual(readPoint(decodeScene(encoded)),readPoint(s))
+})
+
+test('both signs of the public Donut FFT preserve unscaled complex coefficients', () => {
+  for (const n of [2,8,64,512]) {
+    const x = Float64Array.from({length:n},(_,i) => Math.cos(2*Math.PI*3*i/n))
+    const y = Float64Array.from({length:n},(_,i) => Math.sin(2*Math.PI*3*i/n))
+    const re = x.slice(), im = y.slice()
+    fft(re,im,-1)
+    assert.ok(Math.abs(re[3%n]-n)<1e-9)
+    fft(re,im,1)
+    for (let i=0;i<n;i++) assert.ok(Math.hypot(re[i]/n-x[i],im[i]/n-y[i])<1e-10)
+  }
 })

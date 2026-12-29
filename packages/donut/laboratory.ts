@@ -1,3 +1,4 @@
+import { stepKey } from '@waterfallsim/studio/ui/reference/step-key'
 import { html, svg } from 'lit'
 import { calculus } from '@waterfallsim/donut/calculus'
 import { fmtNum } from '@waterfallsim/donut/math'
@@ -24,6 +25,10 @@ export function calculusView(s: Scene, edit: Edit) {
   const units = c.unit || 'unit'
   return html`<b>${s.component} along ${c.plain}</b>
     <svg class="plot interactive" viewBox="0 0 320 180" role="img" aria-label="Drag the tangent along the function"
+      tabindex="0" @keydown=${(e:KeyboardEvent) => {
+        const step = stepKey(e,s.tangent*1000,1001)
+        if (step !== undefined) edit({tangent:step/1000},'tangent')
+      }}
       @pointerdown=${pick} @pointermove=${pick}>
       <path d="M10 90H310 M10 10V170" stroke="#a5caff66"/>
       <polygon fill="#6eead540" points=${x(lo/n) + ',90 ' + path.slice(lo,hi+1).join(' ') + ' ' + x(hi/n) + ',90'}/>
@@ -36,7 +41,7 @@ export function calculusView(s: Scene, edit: Edit) {
     ${derivatives ? html`f′ ≈ ${fixed(derivatives.first)} / ${units} · f″ ≈ ${fixed(derivatives.second)} / ${units}²
       ${derivatives.oneSided ? '(one-sided)' : ''}` : 'No stable tangent at this point.'}
     <br>∫ ${fixed(a)} → ${fixed(b)} ≈ ${fixed(area)} ${units}</output>
-    <small>Drag the gold tangent. Bounds are fractions of the line. Shading shows the interval.
+    <small>Drag the gold tangent or use the arrow keys. Bounds are fractions of the line. Shading shows the interval.
       Reversing the bounds reverses the sign.</small>
     <details><summary>How the estimates work</summary>
       Finite differences compare nearby heights. Simpson’s rule adds weighted samples over

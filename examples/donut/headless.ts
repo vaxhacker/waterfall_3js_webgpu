@@ -1,11 +1,12 @@
 // A second consumer of the public package. No DOM, Studio or graphics device.
-import { opening } from '@waterfallsim/donut/scene'
+import { browsePresets, surfaceLibrary } from '@waterfallsim/donut/gallery'
+import { opening, presetScene } from '@waterfallsim/donut/scene'
 import { calculate } from '@waterfallsim/donut/calculator'
 import { calculus } from '@waterfallsim/donut/calculus'
 import { gridSurvey } from '@waterfallsim/donut/research'
 import { SweepClock } from '@waterfallsim/sdk/sweep'
 import { measureCurve } from '@waterfallsim/sdk/geometry'
-import { startMix, mixScene } from '@waterfallsim/donut/morph'
+import { capture, startMix, mixScene } from '@waterfallsim/donut/morph'
 import { ruler } from '@waterfallsim/donut/survey'
 
 const scene = opening()
@@ -25,3 +26,15 @@ const circle = measureCurve(t => [Math.cos(t*2*Math.PI),Math.sin(t*2*Math.PI),0]
 if (position !== .5 || !(lens.length >= lens.chord) || Math.abs(circle.length-2*Math.PI) > .0001)
   throw Error('Unexpected sweep or geometry result')
 console.log('A/B',position,'· path',lens.length,'· chord',lens.chord)
+
+// A memory-backed preset bank uses the same validations as browser storage.
+const files = new Map<string,string>()
+const bank = surfaceLibrary(() => ({
+  getItem:key => files.get(key) ?? null,
+  setItem:(key,data) => { files.set(key,data) },
+}))
+const half = browsePresets({kind:'lists',query:'mobius'})[0]!.items[0]!
+bank.save('Half turn', capture(presetScene(scene,half)))
+if (bank.list()[0]?.data.shapeId !== 'mobius' || browsePresets().flatMap(g => g.items).length !== 108)
+  throw Error('Unexpected preset bank')
+console.log('Preset groups', browsePresets().length, '· saved', bank.list()[0]!.name)

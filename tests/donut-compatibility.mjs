@@ -41,6 +41,7 @@ const old = await load(original, [
 ].join('\n'))
 const sdk = await load(consumer, [
   "export * from '@waterfallsim/donut/math'",
+  "export { presetSections } from '@waterfallsim/donut/gallery'",
   "export { SPREADS } from '@waterfallsim/donut/math/spreads'",
   "export { CODE_IDS } from '@waterfallsim/donut/math/codes'",
   "export { GUIDES } from '@waterfallsim/donut/guides'",
@@ -54,7 +55,13 @@ assert.deepEqual(sdk.SHAPE_IDS, old.SHAPE_IDS)
 assert.deepEqual(sdk.SPREADS, old.SPREADS)
 assert.deepEqual(sdk.CODE_IDS, old.CODE_IDS)
 assert.deepEqual(ids(sdk.OPS), ids(old.OPS))
-assert.deepEqual(ids(sdk.PRESETS), ids(old.PRESETS))
+// Check the menu, captions, amount pairs, pins, relief sizes, paint and spread choices too.
+assert.deepEqual(sdk.PRESETS, old.PRESETS)
+assert.deepEqual(sdk.presetSections, [
+  ...old.SCENE_GROUPS.map(name => ({kind:'scenes',name,items:old.SCENES.filter(p => old.sceneGroup(p)===name)})),
+  ...old.PRESET_GROUPS.map(name => ({kind:'lists',name,items:old.PRESETS.filter(p => !p.scene && p.group===name)})),
+])
+console.log('Original gallery matched ·',sdk.PRESETS.length,'presets in',sdk.presetSections.length,'groups')
 let points = 0, transforms = 0, steps = 0, recalls = 0
 
 for (const preset of old.PRESETS) {

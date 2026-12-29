@@ -42,7 +42,25 @@ export const styles = css`
   .deck small { grid-column: 2 }
   .deck button { color: var(--aqua); font-weight: bold }
   .deck:nth-child(2) button { color: var(--st-b) }
-  .preset-row { display: grid; grid-template-columns: minmax(0,1fr) 38px 38px; gap: 4px; align-items: center }
+  .gallery-count { font-size: 11px; color: var(--aqua); font-variant-numeric: tabular-nums }
+  @media(max-width:1270px) { .gallery-count { display:none } }
+  #launcher h3 { margin-top: 14px; color: var(--aqua) }
+  studio-tabs .instrument[data-tool=presets] { gap:7px }
+  .preset-row, .preset-search, .preset-kinds, .personal form {
+    display:grid; grid-template-columns:minmax(0,1fr) repeat(3,36px); gap:4px; align-items:center }
+  .preset-search { grid-template-columns:1fr 1fr; font-size:13px }
+  .preset-kinds { grid-template-columns:1fr 1.24fr 1fr auto }
+  .preset-row button, .preset-kinds button { font-size:13px; padding-inline:4px }
+  .preset-row .favorite[aria-pressed=true] { color:#ffd07a; background:#ffbd8015 }
+  .favorite[aria-pressed=true] svg { fill:currentColor }
+  .preset-row .side-a { color:var(--st-a) }
+  .preset-row .side-b { color:var(--st-b) }
+  [data-tool=presets] h3 { display:flex; justify-content:space-between; color:var(--aqua); align-items:baseline }
+  [data-tool=presets] section { padding-top:6px; gap:4px }
+  .personal { display:grid; gap:8px; grid-template-columns:minmax(0,1fr) }
+  .personal form { grid-template-columns:minmax(0,1fr) auto auto; font-size:13px }
+  .personal .preset-row { grid-template-columns:minmax(0,1fr) 36px 36px }
+  .personal .buttons { justify-content:end }
   ab-slider { --ui-detail: 12px; --side-b: #ffbd80 }
   #labels, #second-labels { overflow: hidden; color: #e6efff; font: 11px/1.3 ui-monospace,monospace }
   #labels .lbl, #second-labels .lbl, .datatip { position: absolute; left: 0; top: 0; white-space: nowrap; padding: 2px 4px; border-radius: 4px; background: #0b1528c9 }
@@ -97,9 +115,26 @@ export const styles = css`
   .instrument .chart button { position: relative; min-width: 0; flex-direction: column; gap: 0 }
   .chart button[data-prime]::after { content: ''; position: absolute; top: 1px; right: 1px; border: 3px solid transparent; border-color: #ffbc58 #ffbc58 transparent transparent }
   .chart button[aria-pressed=true] { opacity: var(--level) }
-  .preset-mini { position: sticky; top: 0; z-index: 1; background: #132035; padding: 6px; border-radius: 8px }
-  .preset-mini donut-preview { height: 112px }
-  .preset-mini b { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
+  .preset-mini { position:sticky; top:0; z-index:1; background:#132035; padding:6px; border-radius:10px;
+    display:flex; gap:9px; align-items:center; box-shadow:0 4px 12px #09152a80 }
+  .preset-mini > div { flex:1; min-width:0 }
+  .preset-mini donut-preview { width:30%; height:86px }
+  .preset-mini b { display:block; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; font-size:14px }
+  .preset-mini .buttons { margin-top:4px; gap:4px }
+  .preset-mini .buttons button { font-size:12px; padding:4px 6px; color:var(--aqua) }
+  @container (width < 355px) {
+    .preset-mini { gap:6px; padding:4px }
+    .preset-mini .random-scope { display:none }
+    .preset-mini .buttons { gap:3px }
+    [data-tool=presets] section { padding-top:3px }
+    .preset-mini donut-preview { width:24%; height:72px }
+    .preset-mini .buttons button { font-size:11px; padding-inline:4px; white-space:nowrap }
+    .preset-row, .preset-kinds { gap:2px }
+    .preset-kinds button, .preset-search { font-size:12px }
+    .preset-row { grid-template-columns:minmax(0,1fr) repeat(3,33px) }
+    .preset-row .entry, .preset-kinds button { padding-inline:4px }
+  }
+  @media(max-height:570px) { .preset-mini { position:static } }
   .keys { display: grid; gap: 6px }
   .scale { display: grid; gap: 3px }
   .scale b { font-size: 12px; text-transform: capitalize }

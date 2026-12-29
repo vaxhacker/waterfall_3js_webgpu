@@ -1,4 +1,7 @@
+import { searchEntry, searchQuery } from '@waterfallsim/sdk/search'
+import { downloadText, readJSON } from '@waterfallsim/studio/ui/json-files'
 import { CameraNavigation } from '@waterfallsim/donut/navigation'
+import { PresetGallery } from '@waterfallsim/donut/preset-browser'
 import { PresetMixer } from '@waterfallsim/donut/mixer'
 import { SurveyTools } from '@waterfallsim/donut/instruments'
 import { preview as miniature } from '@waterfallsim/donut/preview'
@@ -11,7 +14,7 @@ import { repeat } from 'lit/directives/repeat.js'
 import { selectField, toggleButton } from '@waterfallsim/sdk/controls'
 import type { DesktopApp } from '@waterfallsim/studio/ui/desktop'
 import {
-  code, directionOf, fmtDeg, fmtNum, fmtPair, lengthOf, measureWalk, OPS, PRESETS, presetAvailable,
+  code, directionOf, fmtDeg, fmtNum, fmtPair, lengthOf, measureWalk, OPS, PRESETS,
   RUN_DEG_PER_S, runList, SHAPES, softenEnd, writeSum, type RunKind, type UV,
 } from '@waterfallsim/donut/math'
 import { CODES } from '@waterfallsim/donut/math/codes'
@@ -25,12 +28,12 @@ import { livePoint, pathGraph } from '@waterfallsim/donut/paths'
 import { LOOKS, type Camera } from '@waterfallsim/donut/math/projection'
 import { lengthWorking, directionWorking } from '@waterfallsim/donut/math/working'
 import { waveForm, waveFull, waveMove, waveShows, waveStartY } from '@waterfallsim/donut/math/wave'
-import { readBetween, SCENES, type Term } from '@waterfallsim/donut/math'
+import { readBetween, type Term } from '@waterfallsim/donut/math'
 import { spreadSay } from '@waterfallsim/donut/math/spreads'
 import { GUIDES, type Look } from '@waterfallsim/donut/guides'
 import { guideView } from '@waterfallsim/donut/guide-view'
 import { lesson } from '@waterfallsim/donut/lessons'
-import { addNumber, DonutDocument, opening, readPoint, recall, sample, type Scene } from '@waterfallsim/donut/scene'
+import { addNumber, DonutDocument, opening, readPoint, sample, type Scene } from '@waterfallsim/donut/scene'
 import { fieldView, settings, type Setting } from '@waterfallsim/donut/settings'
 import { arrows, ink, spectrum, trace } from '@waterfallsim/donut/plots'
 
@@ -53,9 +56,8 @@ export class DonutApps {
   readonly mixer: PresetMixer
   readonly cameraControl: CameraNavigation
   private search = ''
-  private filter = ''
+  readonly gallery: PresetGallery
   private readonly views: Record<string, Camera> = { line: LOOKS.corner, loop: LOOKS.corner }
-  private preview = ''
   private range: PaintRange = { maxAbsX: 1, maxAbsY: 1, maxLen: 1 }
   setRange(range: PaintRange) {
     if (range.maxAbsX === this.range.maxAbsX && range.maxAbsY === this.range.maxAbsY && range.maxLen === this.range.maxLen) return
@@ -85,7 +87,12 @@ export class DonutApps {
   constructor(readonly doc: DonutDocument, private readonly update: () => void,
     private readonly reveal?: (field: Setting) => void, show?: (id: string) => void, keep?: () => void) {
     this.cameraControl = new CameraNavigation(doc, () => this.stop())
-    this.mixer = new PresetMixer(doc, update, () => this.stopRun())
+    this.gallery = new PresetGallery(update, s => this.edit(s), (side,item) => {
+      if ('data' in item) this.mixer.assignSaved(side,item)
+      else this.mixer.assign(side,item.id)
+      show?.('mix')
+    })
+    this.mixer = new PresetMixer(doc, update, () => this.stopRun(), () => this.gallery.saved)
     const tools = new SurveyTools(update,this.edit.bind(this))
     const radius = () => fieldView(this.fields.find(f => f.key==='loopSize')!)
     const finish = () => { if (!this.mixer.moving) this.doc.commit() }
@@ -142,7 +149,7 @@ export class DonutApps {
       app('spectrum', 'Read Back', 'list', 'Recover amounts from the line', () => this.s.spread === 'stripes' ? spectrum(this.s) : html`<p>Read Back needs stripes to identify waves by number.</p>`),
       app('pull', 'Pull a Number', 'probe', 'Turn back and average a wave', () => this.pull()),
       app('math', 'The Maths', 'calculator', 'Work through the formula at the dot', () => this.math()),
-      app('presets', 'Presets', 'star', 'Recall lists or entire scenes', () => this.presets(show), 426),
+      app('presets', 'Presets', 'star', PRESETS.length+' presets · scenes, wave lists, favorites and saved surfaces', () => this.gallery.view(this.s), 426),
       app('guides', 'Guides', 'slideshow', 'Step through 33 experiments', () => this.guides(), 406),
       app('files', 'Files', 'folder', 'Save, reopen or start over', () => this.files()),
       app('history', 'History', 'clock', 'Undo or redo document edits', () => this.history()),
@@ -485,29 +492,6 @@ export class DonutApps {
           <output>x = ${plain(at.xText)}<br>y = ${plain(at.yText)}</output></section>`
       })}`)
   }
-  private presets(show?: (id:string) => void) {
-    const s = this.s
-    const list = PRESETS.filter(p => presetAvailable(p, s.shapeId) &&
-      [p.name, p.group, p.says, p.scene?.shape].join(' ').toLowerCase().includes(this.filter.toLowerCase()))
-    const preview = list.find(p => p.id === this.preview) ?? list[0]
-    const shuffle = () => {
-      const choices = SCENES.filter(p => p.id !== this.preview)
-      const next = choices[Math.floor(Math.random() * choices.length)]!
-      this.preview = next.id
-      this.edit(recall(s, next))
-    }
-    return html`<button @click=${shuffle}>Random scene</button>
-      <input type="search" placeholder="Find a list or scene" aria-label="Find preset" .value=${this.filter}
-      @input=${(e: Event) => { this.filter = input(e).value; this.update() }}>
-      <small>${list.length} matches · Press a name to recall, or A or B to put it in the mix. Undo restores the previous document.</small>
-      ${preview ? html`<div class="preset-mini"><b>${preview.name}</b>${miniature(recall(s, preview),'Preview of ' + preview.name)}</div>` : nothing}
-      ${list.map(p => html`<div class="preset-row"><button class="entry" @pointerenter=${() => {this.preview = p.id; this.update()}}
-        @focus=${() => {this.preview = p.id; this.update()}} @click=${() => this.edit(recall(s, p))}>
-        <small>${p.scene ? 'Scene · ' + SHAPES[p.scene.shape].name : p.relief ? 'List and relief' : 'Wave list'}</small>
-        <b>${p.name}</b>${p.says ? html`<small>${p.says}</small>` : nothing}</button>
-        ${(['a','b'] as const).map(side => html`<button aria-label=${'Set '+side.toUpperCase()+' to '+p.name}
-          @click=${() => { this.mixer.assign(side,p.id); show?.('mix') }}>${side.toUpperCase()}</button>`)}</div>`)}`
-  }
   private guides() {
     const guide = GUIDES[this.guide]!
     const result = lesson(guide, this.step)
@@ -533,20 +517,14 @@ export class DonutApps {
   }
 
   private files() {
-    const save = () => {
-      const link = document.createElement('a')
-      link.href = URL.createObjectURL(new Blob([this.doc.save()], { type: 'application/json' }))
-      link.download = 'donut.json'
-      link.click()
-      window.setTimeout(() => URL.revokeObjectURL(link.href), 1000)
-    }
+    const save = () => downloadText(this.doc.save(), 'donut.json', 'json')
     const load = async (e: Event) => {
       const file = input(e).files?.[0]
       input(e).value = ''
       if (!file) return
       const before = this.s
       try {
-        const text = await file.text()
+        const text = await readJSON(file)
         if (before !== this.s) throw Error('The document changed. Choose the file again.')
         this.stop()
         this.doc.open(text)
@@ -579,10 +557,10 @@ export class DonutApps {
   }
 
   private explorer() {
-    const query = this.search.trim().toLowerCase()
+    const { matches } = searchQuery(this.search)
     const groups = this.apps.map(app => ({
       title: app.title, rows: this.fields.filter(f => f.owner === app.id &&
-        [app.title, f.key, f.label].join(' ').toLowerCase().includes(query)),
+        matches(searchEntry(f.label,[app.title,f.key]))),
     })).filter(g => g.rows.length)
     return html`<input aria-label="Find setting" type="search" placeholder="Search settings" .value=${this.search}
       @input=${(e: Event) => { this.search = input(e).value; this.update() }}>

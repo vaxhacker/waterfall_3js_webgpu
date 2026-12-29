@@ -2,7 +2,7 @@ import { validSweep, type Sweep } from '@waterfallsim/sdk/sweep'
 import { DocumentHistory } from '@waterfallsim/sdk/history'
 import { defineDials, readDialPatch } from '@waterfallsim/sdk/parameters'
 import {
-  checkTerms, hundredth, newTermId, NUMBER_LIMIT, OPENING_PRESET, presetById, presetTerms,
+  checkTerms, hundredth, newTermId, NUMBER_LIMIT, OPENING_PRESET, presetAvailable, presetById, presetTerms,
   ringCentre, setSpreadNow, SHAPES, SHAPE_IDS, spreadNow, storedPair,
   type Preset, type ShapeId, type Spread, type Term, type UV,
 } from '@waterfallsim/donut/math'
@@ -115,6 +115,14 @@ export function recall(s: Scene, preset: Preset): Scene {
     spread, contours: !!scene.contours, paintAll: !!scene.paintAll }
 }
 
+/** Resolve restricted lists such as the Möbius half number before preview, recall or assignment. */
+export function presetScene(s: Scene, p: Preset): Scene {
+  if (presetAvailable(p,s.shapeId)) return recall(s,p)
+  const target = SHAPE_IDS.find(id => presetAvailable(p,id))
+  if (!target) throw RangeError('No compatible surface for ' + p.id)
+  return recall({ ...s, ...position(target,SHAPES[target].start,s.loop), loopT:s.measure==='between' ? 1 : 0 },p)
+}
+
 export function addNumber(terms: Term[], value: number): Term[] {
   if (!Number.isFinite(value) || Math.abs(value) > NUMBER_LIMIT) throw RangeError('Choose a number from −99 to 99.')
   const n = hundredth(value)
@@ -189,6 +197,15 @@ function validateTerms(terms: Term[]) {
   const checked = checkTerms(terms)
   if (!checked.ok) throw RangeError(checked.why)
   return checked.terms
+}
+
+export function readDeck(data: unknown): Deck {
+  valid(!!data && typeof data === 'object' && Object.keys(data).length === deckKeys.length &&
+    deckKeys.every(key => Object.hasOwn(data,key)))
+  const scene = validate({ ...opening(), ...data })
+  const deck = Object.fromEntries(deckKeys.map(key => [key,scene[key]])) as Deck
+  deck.terms = deck.terms.map(({n,m,amount}) => ({id:newTermId(),n,m,amount:{...amount}}))
+  return deck
 }
 
 export function encodeScene(scene: Scene) {

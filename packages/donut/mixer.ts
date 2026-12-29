@@ -1,9 +1,11 @@
 import { html } from 'lit'
+import { numberInput } from '@waterfallsim/studio/ui/number-field'
 import { rangeInput, selectField } from '@waterfallsim/sdk/controls'
 import { glideStep, SweepClock, sweepPatterns } from '@waterfallsim/sdk/sweep'
 import '@waterfallsim/studio/ui/ab-slider'
 import { blends, type DonutDocument, type Mix, type Scene } from '@waterfallsim/donut/scene'
 import { capture, mixLayers, mixScene, presetSlot, startMix, swapMix } from '@waterfallsim/donut/morph'
+import { presetSections, type SavedSurface } from '@waterfallsim/donut/gallery'
 import { PRESETS, SHAPES } from '@waterfallsim/donut/math'
 import { fieldView, type Setting } from '@waterfallsim/donut/settings'
 
@@ -16,7 +18,8 @@ export class PresetMixer {
   private draft?: { scene: Scene; mix: Mix }
   private clock: SweepClock | undefined
   private playingScene: Scene | undefined
-  constructor(readonly doc: DonutDocument, private update: () => void, private interrupt: () => void) {}
+  constructor(readonly doc: DonutDocument, private update: () => void, private interrupt: () => void,
+    private saved: () => readonly SavedSurface[] = () => []) {}
 
   get mix() {
     const scene = this.doc.value
@@ -54,6 +57,10 @@ export class PresetMixer {
     const slot = id ? presetSlot({ ...this.doc.value, ...this.mix.original },id) :
       { preset:'', title:'Captured ' + side.toUpperCase(), deck:capture(this.doc.value) }
     this.tune({ [side]:slot })
+  }
+  /** A mix carries its own copy, so renaming or deleting a saved entry cannot change playback. */
+  assignSaved(side: 'a'|'b', item: SavedSurface) {
+    this.tune({ [side]:{title:item.name,preset:'',deck:structuredClone(item.data)} })
   }
   swap() {
     if (!this.frame || this.destination !== undefined) { this.tune(swapMix(this.mix)); return }
@@ -129,13 +136,20 @@ export class PresetMixer {
           (_,i) => select(i))}</label>`)
     for (const side of ['a','b'] as const) {
       const slot = m[side]
-      add(side,'Preset '+side.toUpperCase(),slot.title,'Capture or select one of 108 presets', () =>
+      add(side,'Preset '+side.toUpperCase(),slot.title,'Capture or select one of '+PRESETS.length+' presets or a saved surface', () =>
         html`<div class="deck"><button title="Capture the current surface" aria-label=${'Capture to '+side.toUpperCase()}
           @click=${() => this.assign(side,'')}>${side.toUpperCase()} ↓</button>
           ${selectField({label:'Preset '+side.toUpperCase()},[
             html`<option .selected=${!slot.preset} value="">${slot.preset ? 'Capture current' : slot.title}</option>`,
-            ...PRESETS.map(p => html`<option value=${p.id} .selected=${slot.preset===p.id}>${p.name}</option>`)
-          ],id => this.assign(side,id))}
+            this.saved().length ? html`<optgroup label="Saved here">${this.saved().map(item =>
+              html`<option value=${'saved:'+item.name}>${item.name}</option>`)}</optgroup>` : '',
+            ...presetSections.map(group => html`<optgroup label=${group.name}>${group.items.map(p =>
+              html`<option value=${p.id} .selected=${slot.preset===p.id}>${p.name}</option>`)}</optgroup>`)
+          ],id => {
+            if (!id.startsWith('saved:')) return this.assign(side,id)
+            const item = this.saved().find(row => row.name === id.slice(6))
+            if (item) this.assignSaved(side,item)
+          })}
           <small>${SHAPES[slot.deck.shapeId].name} · ${slot.deck.terms.length} ${slot.deck.terms.length===1 ? 'wave':'waves'}</small></div>`)
     }
     const percent = (v:number) => +(v/10).toFixed(1)+'%'
@@ -160,11 +174,10 @@ export class PresetMixer {
         if (!Number.isFinite(v)) return
         this.tune({[key]:Math.max(min,Math.min(max,step===1?Math.round(v):v))},'mix.'+key)
       }
-      add(key,label,value+unit,min+unit+' to '+max+unit,() => html`<label class="dial">
+      add(key,label,value+unit,min+unit+' to '+max+unit,() => html`<div class="dial">
         <span>${label}</span>${rangeInput({label,min,max,value,step,unit,change,tip:label})}
-        <input type="number" aria-label=${'Exact '+label} min=${min} max=${max} step=${step} .value=${String(value)}
-          @change=${(e:Event) => change((e.target as HTMLInputElement).valueAsNumber)}><small>${unit}</small>
-      </label>`)
+        ${numberInput({name:'Exact '+label, value, min, max, tip:label, change, integer:step===1})}<small>${unit}</small>
+      </div>`)
     }
     return fields
   }

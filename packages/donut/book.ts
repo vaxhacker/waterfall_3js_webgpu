@@ -1,6 +1,7 @@
 import { html, svg, nothing, type TemplateResult } from 'lit'
 import { ref } from 'lit/directives/ref.js'
-import { selectField } from '@waterfallsim/sdk/controls'
+import { downloadText } from '@waterfallsim/studio/ui/json-files'
+import { rangeInput, selectField, toggleButton } from '@waterfallsim/sdk/controls'
 import { Trail } from '@waterfallsim/studio/ui/reference/trail'
 import '@waterfallsim/studio/ui/reference/history-buttons'
 import '@waterfallsim/studio/ui/reference/tool-key'
@@ -9,7 +10,7 @@ import { catalog, controlArticles, searchArticles, studies, worked, type Article
 import { references, sources } from '@waterfallsim/donut/sources'
 import { PRESETS, SHAPES, SHAPE_IDS, presetById, type ShapeId } from '@waterfallsim/donut/math'
 import { preview } from '@waterfallsim/donut/preview'
-import { opening, position, recall, type Scene } from '@waterfallsim/donut/scene'
+import { opening, position, presetScene, type Scene } from '@waterfallsim/donut/scene'
 import { tableCsv } from '@waterfallsim/donut/research'
 import { arrows } from '@waterfallsim/donut/plots'
 import { calculusView } from '@waterfallsim/donut/laboratory'
@@ -49,11 +50,7 @@ export function drawWaves(c: CanvasRenderingContext2D, seconds: number) {
 }
 
 function exportData(label: string, rows: readonly Record<string,string | number>[]) {
-  const file = document.createElement('a')
-  file.download = 'donut-' + label + '.csv'
-  file.href = URL.createObjectURL(new Blob([tableCsv(rows)], {type:'text/csv'}))
-  file.click()
-  setTimeout(() => URL.revokeObjectURL(file.href),1000)
+  downloadText(tableCsv(rows), 'donut-' + label + '.csv', 'csv')
 }
 
 function bibliography(a?: Article) {
@@ -100,8 +97,8 @@ export class DonutBook {
 
   private diagramView(name: string) {
     const slider = (label: string, value: number, max: number, change: (n:number) => void, step = 1) =>
-      html`<label>${label} · ${value}°<input type="range" min="0" max=${max} step=${step} .value=${String(value)}
-        aria-label=${label} @input=${(e:Event) => { change(field(e).valueAsNumber); this.update() }}></label>`
+      html`<label>${label} · ${value}°${rangeInput({label,value,min:0,max,step,unit:'°',tip:'Change the example angle',
+        change:n => { change(n); this.update() }})}</label>`
     if (name === 'Interference') {
       const s = opening()
       s.probe.u = this.angle
@@ -122,8 +119,9 @@ export class DonutBook {
           <circle cx="160" cy="92" r=${140*Math.sin(r)} stroke="#ffbe5c" stroke-dasharray="4 2" stroke-width="2" fill="none"/>
           <path stroke="white" d=${'M160 92h'+140*r}/><circle cx="160" cy="92" r="2" fill="white"/>
         </svg>
-        <label>Radius · ${r.toFixed(2)}<input type="range" aria-label="Compass experiment radius" min="10" max="60"
-          .value=${String(this.radius)} @input=${(e:Event) => { this.radius=field(e).valueAsNumber; this.update() }}></label>
+        <label>Radius · ${r.toFixed(2)}${rangeInput({label:'Compass experiment radius',
+          min:10,max:60,step:1,value:this.radius,unit:'hundredths',tip:'Compare equal radii on two surfaces',
+          change:n => { this.radius=n; this.update() }})}</label>
         <output>sin(r)/r = ${row.expected.toFixed(7)} · ${((1-row.paired)*100).toFixed(3)}% shorter</output>
         <table><thead><tr><th>Sides</th><th>÷ 2πr</th><th>÷ sheet</th></tr></thead>
         <tbody>${rows.map(a => html`<tr><td>${a.segments}</td><td>${a.raw.toFixed(7)}</td><td>${a.paired.toFixed(7)}</td></tr>`)}</tbody></table>`
@@ -193,8 +191,8 @@ export class DonutBook {
         </form>
         <div class="row">${chapter('Chapter',['',...new Set(articles.map(a => a.section))],t.section,section => amend({section}))}
           ${chapter('Media',['All media','Diagrams','Scenes'],t.media || 'All media',media => amend({media}))}</div>
-        <div class="row"><b>${hits.length} entries</b><button aria-pressed=${t.sorted}
-          @click=${() => amend({sorted:!t.sorted})}>A–Z</button></div>
+        <div class="row"><b>${hits.length} entries</b>${toggleButton({text:'A–Z',pressed:t.sorted},
+          () => amend({sorted:!t.sorted}))}</div>
         ${hits.length ? html`<div class="catalog" @keydown=${(e: KeyboardEvent) => {
           const list = Array.from((e.currentTarget as Element).querySelectorAll('button'))
           const i = list.indexOf(e.target as HTMLButtonElement)
@@ -202,6 +200,7 @@ export class DonutBook {
             e.preventDefault()
             list[(i+(e.key === 'ArrowDown' ? 1 : -1)+list.length)%list.length]?.focus()
           } else if (/^[a-z]$/i.test(e.key) && !e.altKey && !e.ctrlKey && !e.metaKey) {
+            e.preventDefault()
             list[hits.findIndex(a => a.title.toLowerCase().startsWith(e.key.toLowerCase()))]?.focus()
           }
         }}>${hits.map(a => html`<button class="book-link" @click=${() => this.read(a)}>
@@ -215,7 +214,7 @@ export class DonutBook {
         const list = articles.filter(row => row.section === a.section)
         const i = list.indexOf(a)
         const sh = SHAPE_IDS.find(id => SHAPES[id].name === a.title)
-        const scene = a.preset ? recall(opening(),presetById(a.preset)!) : sh ? { ...opening(), ...position(sh) } : null
+        const scene = a.preset ? presetScene(opening(),presetById(a.preset)!) : sh ? { ...opening(), ...position(sh) } : null
         const fig = figure(a)
         return html`<article><small>${a.section} · ${i+1} / ${list.length}</small>
           <h2>${a.title}</h2><strong>${a.summary}</strong>
@@ -279,8 +278,8 @@ export class DonutBook {
       <div class="bookbar">${tabs.slice(1,-1).map(tab =>
         html`<tool-key section label=${tab} .current=${!article && t.tab===tab} @click=${() => this.go(start(tab))}></tool-key>`)}</div>
       ${this.options ? html`<div class="buttons options">
-        <button aria-pressed=${this.large} @click=${() => { this.large=!this.large; this.update() }}>Large print</button>
-        <button aria-pressed=${this.playing} @click=${() => { this.playing=!this.playing; this.update() }}>Moving cover</button></div>` : nothing}
+        ${toggleButton({text:'Large print',pressed:this.large}, () => { this.large=!this.large; this.update() })}
+        ${toggleButton({text:'Moving cover',pressed:this.playing}, () => { this.playing=!this.playing; this.update() })}</div>` : nothing}
       <div class="paper" tabindex="0" ${ref(this.remember)}
         @scroll=${(e: Event) => this.trail.mark(field(e).scrollTop)}>${body()}</div>
     </div>`

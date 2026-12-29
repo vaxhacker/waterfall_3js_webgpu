@@ -1,6 +1,6 @@
 import { mirrorSweep } from '@waterfallsim/sdk/sweep'
-import { deckKeys, position, recall, type Deck, type Mix, type Scene, type Slot } from '@waterfallsim/donut/scene'
-import { betweenMove, PRESETS, presetAvailable, presetById, SHAPES, SHAPE_IDS, wrapPosition, type Term, type UV } from '@waterfallsim/donut/math'
+import { deckKeys, presetScene, type Deck, type Mix, type Scene, type Slot } from '@waterfallsim/donut/scene'
+import { betweenMove, PRESETS, presetById, SHAPES, wrapPosition, type Term, type UV } from '@waterfallsim/donut/math'
 
 export function capture(s: Scene): Deck {
   return Object.fromEntries(deckKeys.map(key => [key,s[key]])) as Deck
@@ -9,10 +9,7 @@ export function capture(s: Scene): Deck {
 export function presetSlot(s: Scene, id: string): Slot {
   const p = presetById(id)
   if (!p) throw RangeError('Unknown preset')
-  const support = presetAvailable(p,s.shapeId) ? s.shapeId : SHAPE_IDS.find(key => presetAvailable(p,key))
-  if (!support) throw RangeError('No compatible surface')
-  const scene = support === s.shapeId ? s : { ...s, ...position(support) }
-  return { title: p.name, preset: id, deck: capture(recall(scene,p)) }
+  return { title: p.name, preset: id, deck: capture(presetScene(s,p)) }
 }
 
 export function startMix(s: Scene): Mix {

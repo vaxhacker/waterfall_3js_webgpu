@@ -56,6 +56,33 @@ supplies the nearer endpoint for analysis. Otherwise it returns the interpolated
 Use Core `@waterfallsim/sdk/sweep` for timing and `@waterfallsim/sdk/geometry` to
 measure any 3D curve without loading the desktop.
 
+## Browse, recall and save presets
+
+```ts
+import { browsePresets, surfaceLibrary } from '@waterfallsim/donut/gallery'
+import { opening, presetScene } from '@waterfallsim/donut/scene'
+import { capture } from '@waterfallsim/donut/morph'
+
+const results = browsePresets({ kind: 'scenes', group: 'Möbius strip', query: 'staircase' })
+const first = results[0]?.items[0]
+if (first) {
+  const next = presetScene(opening(), first)
+  const library = surfaceLibrary()
+  library.save('My staircase', capture(next))
+}
+```
+
+`presetSections` preserves the original menu order. `browsePresets()` returns all 12 groups.
+`presetScene` selects a compatible shape for restricted lists. `recall` is the lower-level
+operation for a caller that already chose the shape. Both return a new document state.
+`surfaceLibrary` accepts a storage getter for headless use. Storage errors and duplicate
+names throw. The standard browser reports these errors alongside the controls.
+
+Mount `PresetGallery.view(scene)` with an update function, a scene edit callback and
+a callback for assigning A or B. Call `connect()` on mount and `disconnect()` on removal
+to follow changes to the saved bank. When embedding `DonutApps` directly, use
+`tools.gallery.connect()` and `tools.gallery.disconnect()` for the same behavior.
+
 ## Compose an app
 
 ```ts
@@ -113,6 +140,7 @@ comparison and keeps both endpoints available. Use `dispose()` when the host dis
 | Import below `@waterfallsim/donut/` | Capability |
 | --- | --- |
 | `math`, `math/*` | Pairs, shapes, formulas, presets, spreads, chart, codes, exact fractions, transforms, path analysis and extraction. Import each named submodule explicitly. |
+| `gallery`, `preset-browser` | Search and group the full catalog, manage saved surfaces and favorites, preview and assign A/B |
 | `morph`, `mixer` | Preset slots, wave interpolation, two-surface blends and a Studio A/B controller |
 | `survey`, `instruments` | Chords, surface paths, compass arcs, metric coefficients and the measuring tools |
 | `scene` | Opening state, immutable edits, recall, validation, JSON, subscriptions and grouped Core history |

@@ -28,6 +28,22 @@ Use Ctrl or Command with Z for undo and add Shift for redo.
    The worksheet has its own controls. Back and Forward preserve your reading position.
 5. In Files save the scene. Experiment with a preset, then reopen the saved file.
 
+## Browse all 108 original presets
+
+Press **P** or choose **Presets** beside Wave Lab. The first screen shows all 74 scenes
+and 34 wave lists. Use **All groups** to narrow them down or try a search such as
+`mobius`, `rings` or `#brain-teasers`. Hover or focus a name for a live preview. Press
+the name to apply it. **Random scene** picks a different complete scene each time.
+
+Scenes set the shape, waves, spread, paint and relief. Lists keep the shape, with one
+exception. **A half number** switches to the Möbius strip if needed. Undo works on either.
+Star a favorite beside its name and use the star filter to find it later.
+
+**Save / My presets** stores the current surface in this browser, including its waves,
+points, paint, relief, orbit and zoom. Rename, update or delete saved entries here.
+These are snapshots. A saved preset used in A/B remains in the mix if you later delete it.
+For a portable document with the whole mix, use **Workspace → Files**.
+
 ## Mix two presets
 
 Press `/` to open A/B mix. Choose Saw wave and Square wave, or use A and B next to results in Presets.
@@ -50,15 +66,16 @@ before relief. Try Encyclopedia → Research → Compass experiment to check the
 
 ## Find a tool
 
-Each of the nine apps has one window and remembers its selected tab during the session.
-The launcher searches all 38 tools. For example, searching for Compass goes straight to
+Each of the nine apps has one window. The Presets button always goes to Browse.
+The other apps remember their selected tabs. The launcher searches all 38 tools and
+the preset names. Selecting a preset there opens it for inspection. For example, searching for Compass goes straight to
 Measure → Compass. Switching tabs leaves the document and running experiments alone.
 
 | App | Tools |
 | --- | --- |
 | Wave Lab | Numbers, Waves, Number Chart, Operations, Codes |
 | Surface | Shape, Camera, Paint, Relief, Spread |
-| Presets | Presets, A/B mix |
+| Presets | Browse 108, A/B mix |
 | Measure | Ruler, Arc, Compass, Protractor, Path (Measure) |
 | Inspector | Inspector, Position, Plane (Complex Plane), Working (The Maths) |
 | Graphs | Scope, X-Y, Corkscrew, Path coil (Path Corkscrew), Length (Path Length), Turns (Direction & Count) |
@@ -70,6 +87,32 @@ Pick points inside Position, Spread, Inspector or Path. Drop number chips on the
 The large picture is the camera view. Moving it keeps the waves and probes intact.
 Each instrument has a local explanation. The encyclopedia covers every tool and registered setting,
 plus a surface atlas, diagrams, comparisons, a calculator and a research notebook.
+
+## Which SDK owns each part
+
+The example only registers the desktop. The same packages support a standalone reader,
+a custom desktop or the headless experiment. The table records the dependencies reviewed
+across all nine apps.
+
+| Area | Shared WaterfallSim code | Donut package responsibilities |
+| --- | --- | --- |
+| Desktop and Workspace | Studio desktop, windows, tabs, icons, focus routing and text downloads. Core history, parameters, search and fields | Grouping the tools, ownership of scene values, JSON validation and camera gestures |
+| Wave Lab and Surface | Core dials, ranges, toggles and choices. Studio exact numeric input | Wave rows, phase, shapes, paint, lift, analytic surface coordinates and Three.js rendering |
+| Presets | Core preset storage, search and sweep clock. Studio preset editor, stars, library filters and A/B fader | Original catalogs, scene versus list behavior, preview, point interpolation, wave blending and surface dissolve |
+| Measure and Inspector | Core vector operations, angles and path length. Studio exact numeric input | Parameterization, seam crossing, local basis, arcs and surface measurements |
+| Graphs and Maths | Core Fourier transform, projection vectors and controls. Studio chart keyboard navigation | Complex samples, signed plots, calculus, phase, reconstruction and the calculator |
+| Library | Core search and fields. Studio reader history, toolbar, chart keys, canvas and CSV downloads | Articles, source records, worked formulas, guided steps and research datasets |
+
+The Waterfall app manager binds to its own app directory, scene settings and legacy files.
+Both hosts use `@waterfallsim/sdk/presets` for mutations and `@waterfallsim/studio/ui/preset-editor`
+for editing. Waterfall keeps its own validation and folder references. Donut has its own
+storage key and saves a validated A/B surface. Selecting an entry copies it into the mix.
+
+The graph tools keep their own plots because they show signed samples, tangent lines, complex
+pairs and three-dimensional paths. Keyboard stepping follows the Studio reference charts.
+The projection and FFT use pure Core functions. They access no renderer or audio device.
+The build rejects undeclared package imports, local implementation files and missing shared
+components. The headless build checks the preset bank and mathematics without Studio or a DOM.
 
 ## Build and verify
 
@@ -92,7 +135,8 @@ node tests/donut-compatibility.mjs /path/to/math-donuts
 To test the packed installation, append the consumer directory printed by
 `npm run sdk:donut -- --keep`. No dependencies need to be installed in the original checkout.
 
-The check compares both implementations at the pin and on a 5 × 5 coordinate grid, including
+The check compares names, descriptions, wave rows, display settings and the original
+order of all 108 presets in 12 groups. It then compares both implementations at the pin and on a 5 × 5 coordinate grid, including
 endpoints. It crosses 108 lists with 11 shapes and six spreads, including combinations outside
 the suggested menus. All 185,328 readings must agree on both components. It also compares all
 eight operations and six codes on each list, 3,564 preset recalls across every surface and

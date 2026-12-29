@@ -126,6 +126,8 @@ export function classify(edge, rules) {
     return fail('Unregistered Donut implementation')
   }
   if (donut && /^packages\/donut\/(math[./]|scene\.)/.test(file) &&
+    !(file === 'packages/donut/math/projection.ts' && id === '@waterfallsim/sdk/geometry') &&
+    !(file === 'packages/donut/math/fft.ts' && id === '@waterfallsim/sdk/audio/fourier') &&
     !/^@waterfallsim\/(donut\/math(?:\/|$)|sdk\/(?:history|parameters|sweep)$)/.test(id))
     return fail('Donut math and scene data must be independent of rendering')
   if ((donut || example) && rules.extension.has(id)) return

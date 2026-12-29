@@ -1,14 +1,19 @@
 import { html, LitElement } from 'lit'
+import { claimed } from '@waterfallsim/sdk/input/focus'
+import { toggleButton } from '@waterfallsim/sdk/controls'
 import { requiredElements } from '@waterfallsim/sdk/dom'
 import { Desktop, appsButton, appsButtonStyles } from '@waterfallsim/studio/ui/desktop'
 import { foundation } from '@waterfallsim/studio/ui/foundation'
 import { icon } from '@waterfallsim/studio/ui/icons'
+import type { StudioTabs } from '@waterfallsim/studio/ui/studio-tabs'
+import { browsePresets } from '@waterfallsim/donut/gallery'
+import { searchEntry, searchQuery } from '@waterfallsim/sdk/search'
 import { mixLayers } from '@waterfallsim/donut/morph'
 import { DonutWorkspace } from '@waterfallsim/donut/workspace'
 import { DonutApps } from '@waterfallsim/donut/apps'
 import { DonutDocument, opening, sample, type Scene } from '@waterfallsim/donut/scene'
 import { DonutRenderer } from '@waterfallsim/donut/renderer'
-import { directionRGB, directionOf, SHAPES, storedPair } from '@waterfallsim/donut/math'
+import { directionRGB, directionOf, PRESETS, SHAPES, storedPair } from '@waterfallsim/donut/math'
 import type { Setting } from '@waterfallsim/donut/settings'
 import { bookStyles } from '@waterfallsim/donut/book-styles'
 import { styles } from '@waterfallsim/donut/styles'
@@ -50,10 +55,13 @@ export class DonutDesktop extends LitElement {
   }
 
   private readonly shortcut = (e: KeyboardEvent) => {
-    if (e.defaultPrevented || e.isComposing || this.find('#launcher').matches(':popover-open')) return
-    if (e.key === '/' && !e.ctrlKey && !e.metaKey && !(e.composedPath()[0] instanceof HTMLInputElement)) {
+    if (claimed(e) || this.find('#launcher').matches(':popover-open')) return
+    const target = e.composedPath()[0]
+    const typing = target instanceof HTMLElement && (target.matches('input,select,textarea') || target.isContentEditable)
+    const browse = e.key.toLowerCase() === 'p'
+    if ((browse || e.key === '/') && !e.ctrlKey && !e.metaKey && !e.altKey && !typing) {
       e.preventDefault()
-      void this.launch('mix')
+      void this.launch(browse ? 'presets' : 'mix')
       return
     }
     if (e.key === 'Escape' && !this.hiddenApps && this.desktop.active) {
@@ -61,8 +69,7 @@ export class DonutDesktop extends LitElement {
       this.desktop.close(this.desktop.active)
       return
     }
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.altKey &&
-      !(e.composedPath()[0] instanceof HTMLInputElement)) {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.altKey && !typing) {
       e.preventDefault()
       this.tools.move(e.shiftKey)
     }
@@ -70,6 +77,7 @@ export class DonutDesktop extends LitElement {
 
   override connectedCallback() {
     super.connectedCallback()
+    this.tools.gallery.connect()
     this.ownerDocument.addEventListener('keydown', this.bodyShortcut)
     let last = this.model.value.dark
     this.unsubscribe = this.model.subscribe(() => {
@@ -85,6 +93,7 @@ export class DonutDesktop extends LitElement {
   override disconnectedCallback() {
     this.ownerDocument.removeEventListener('keydown', this.bodyShortcut)
     this.unsubscribe?.()
+    this.tools.gallery.disconnect()
     this.tools.cameraControl.dispose()
     this.tools.stop()
     this.secondary?.dispose()
@@ -98,12 +107,15 @@ export class DonutDesktop extends LitElement {
     void this.desktop.open(this.workspace.owner('numbers'))
   }
 
-  async launch(id: string) {
+  async launch(id: string, query = '', saved = false) {
+    const browse = id==='gallery' || id==='presets'
+    if (browse) this.tools.gallery.open(query,saved ? 'saved' : 'all')
     this.find('#launcher').hidePopover()
     this.expanded = false
     this.hiddenApps = false
     this.requestUpdate()
-    await this.desktop.open(this.workspace.select(id))
+    await this.desktop.open(this.workspace.select(browse ? 'presets' : id))
+    if (browse) this.renderRoot.querySelector<StudioTabs<string>>('#desktop-gallery studio-tabs')?.toTop()
   }
 
   private async reveal(field: Setting) {
@@ -167,11 +179,24 @@ export class DonutDesktop extends LitElement {
 
   protected override render() {
     const s = this.model.value
-    const apps = this.workspace.search(this.search)
+    const term = this.expanded ? this.search.trim() : ''
+    const apps = this.workspace.search(term)
+    const presets: { name:string; group:string; open:() => Promise<void> }[] = term ? browsePresets({query:term}).flatMap(g => g.items.map(p => ({
+      name:p.name, group:g.name, open:() => this.launch('presets','#'+p.id),
+    }))) : []
+    if (term) {
+      const { matches } = searchQuery(term)
+      for (const item of this.tools.gallery.saved) {
+        if (matches(searchEntry(item.name,['Saved here']))) presets.unshift({
+          name:item.name, group:'Saved here', open:() => this.launch('presets',item.name,true),
+        })
+      }
+    }
     const clear = this.hiddenApps || !this.desktop.active
     const showMenu = () => {
       const menu = this.find('#launcher')
       if (menu.togglePopover()) {
+        this.expanded = true
         this.search = ''
         this.requestUpdate()
         this.find('input', menu).focus()
@@ -190,8 +215,8 @@ export class DonutDesktop extends LitElement {
       </main>
       <div class=${'camera-bar glass'+(clear?' full':'')} role="group" aria-label="Camera controls">
         <button aria-label="Camera settings" title="Camera settings" @click=${() => this.launch('camera')}>${icon('camera',17)} Camera</button>
-        <button aria-pressed=${String(!camera.pan)} @click=${() => setPan(false)}>Orbit</button>
-        <button aria-pressed=${String(camera.pan)} @click=${() => setPan(true)}>Pan</button>
+        ${toggleButton({text:'Orbit',pressed:!camera.pan}, () => setPan(false))}
+        ${toggleButton({text:'Pan',pressed:camera.pan}, () => setPan(true))}
         <button aria-label="Zoom out" title="Zoom out" @click=${() => camera.zoom(.8)}>−</button>
         <button aria-label="Zoom in" title="Zoom in" @click=${() => camera.zoom(1.25)}>+</button>
         <button title="Reset camera" @click=${camera.reset}>Home</button>
@@ -201,7 +226,8 @@ export class DonutDesktop extends LitElement {
         <button class="menu" aria-label="Browse apps" title="Find any app or tool" @click=${showMenu}>Apps ${icon('down', 13)}</button>
         <div class="app-strip">${this.workspace.apps.map(app =>
           html`<button class="quick" ?data-active=${this.desktop.active === app.id && !clear}
-            title=${app.hint} @click=${() => this.launch(app.id)}>${icon(app.icon, 16)}${app.title}</button>`)}</div>
+            title=${app.hint} aria-label=${app.title} @click=${() => this.launch(app.id)}>${icon(app.icon, 16)}${app.title}${
+              app.id==='gallery'?html`<span class="gallery-count">${PRESETS.length}</span>`:''}</button>`)}</div>
         <button title=${this.hiddenApps ? 'Restore windows' : 'Show desktop'}
           aria-label=${this.hiddenApps ? 'Restore windows' : 'Show desktop'}
           ?disabled=${!this.desktop.active} @click=${() => {
@@ -212,17 +238,22 @@ export class DonutDesktop extends LitElement {
       </nav>
       <div id="launcher" class="glass" role="dialog" aria-label="Apps" popover="auto"
         @toggle=${(e: ToggleEvent) => { this.expanded = e.newState === 'open'; this.requestUpdate() }}>
-        <input type="search" aria-label="Search apps" placeholder="Find an app or tool…  e.g. Compass" .value=${this.search}
+        <input type="search" aria-label="Search apps" placeholder="Find an app, tool or preset" .value=${this.search}
           @input=${(e: Event) => { this.search = (e.target as HTMLInputElement).value; this.requestUpdate() }}
           @keydown=${(e: KeyboardEvent) => {
-            if (e.key === 'Enter' && apps[0]) void this.launch(apps[0].id)
+            if (e.key !== 'Enter' || e.isComposing) return
+            if (apps[0]) void this.launch(apps[0].id)
+            else if (presets[0]) void presets[0].open()
           }}>
         <div class="menu-grid">${apps.map(app => html`<button class="entry" ?data-open=${this.desktop.isOpen(this.workspace.owner(app.id))}
           @click=${() => this.launch(app.id)}>
           <b>${icon(app.icon, 17)} ${app.title}${this.workspace.owner(app.id)!==app.id ?
             html`<span class="parent-app">${this.workspace.apps.find(a => a.id===this.workspace.owner(app.id))?.title}</span>` : ''}
           </b><small>${app.hint}</small></button>`)}</div>
-        ${apps.length === 0 ? 'No apps match.' : ''}
+        ${presets.length ? html`<h3>Presets · ${presets.length}</h3>
+          <div class="menu-grid">${presets.map(row => html`<button class="entry" @click=${row.open}>
+            <b>${icon('star',16)} ${row.name}</b><small>${row.group} · Browse</small></button>`)}</div>` : ''}
+        ${!apps.length && !presets.length ? 'No matches.' : ''}
       </div>
       <footer class=${clear ? 'full' : ''}><b>${SHAPES[s.shapeId].name}</b>
         <span>${s.mix ? 'A/B · '+Math.round(s.mix.position*100)+'% B · ' : ''}${s.terms.length} ${s.terms.length === 1 ? 'wave' : 'waves'} · ${s.spread} · ${s.paintAll ? 'four views' : s.paint}</span>
