@@ -1,11 +1,11 @@
-import { bowRadius, spectrum } from '../../../encyclopedia/models/bow'
-import { dot, fade, line, shape, texture, type Ink, type Point } from '../../reference/brush'
-import { clamp } from '../../reference/relief'
-import { rock } from '../rocks'
-import { curtainSheet, deep, fallingStrip, mist, stream } from '../water'
-import { person } from './channel'
-import { ragged } from './montage'
-import { wood } from './retreat'
+import { bowRadius, spectrum } from '@waterfallsim/studio/encyclopedia/models/bow'
+import { dot, fade, line, shape, texture, type Ink, type Point } from '@waterfallsim/studio/ui/reference/brush'
+import { clamp } from '@waterfallsim/studio/ui/reference/relief'
+import { rock } from '@waterfallsim/studio/ui/encascada/rocks'
+import { curtainSheet, deep, fallingStrip, mist, stream } from '@waterfallsim/studio/ui/encascada/water'
+import { person } from '@waterfallsim/studio/ui/encascada/pictures/channel'
+import { ragged } from '@waterfallsim/studio/ui/encascada/pictures/montage'
+import { wood } from '@waterfallsim/studio/ui/encascada/pictures/retreat'
 
 export const size = { width: 680, height: 400, margin: 34 } as const
 const rad = Math.PI / 180

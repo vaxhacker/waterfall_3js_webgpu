@@ -1,5 +1,5 @@
-import type { Body } from './dynamics'
-import type { Settings } from './settings'
+import type { Body } from '@waterfallsim/studio/scene/dynamics'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 /** Hull ellipsoid, in object radii. Must track rubberDuckVS in duck.wgsl.
  * The head and bill are above the loaded waterline. The underside, rather

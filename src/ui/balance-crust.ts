@@ -1,5 +1,5 @@
 import { html, LitElement, svg } from 'lit'
-import { crust, type Plate } from './crust'
+import { crust, type Plate } from '@waterfallsim/studio/ui/crust'
 
 const side = 100, bare = '#1d201b'
 const plates = crust(side, side, { size: 3.7, seed: 'balance' })

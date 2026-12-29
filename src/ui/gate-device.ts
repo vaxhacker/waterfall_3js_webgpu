@@ -1,9 +1,9 @@
 /** Gate in the mixer: the running sound with a line to drag, and six dials. */
 import { html, nothing } from 'lit'
-import { gate, gatePresets, gateWorks, type GateKey } from '../sim/gate-design'
-import './gate-lane'
-import { MeteredInsert } from './insert-status'
-import './maker-mark'
+import { gate, gatePresets, gateWorks, type GateKey } from '@waterfallsim/studio/scene/gate-design'
+import '@waterfallsim/studio/ui/gate-lane'
+import { MeteredInsert } from '@waterfallsim/studio/ui/insert-status'
+import '@waterfallsim/studio/ui/maker-mark'
 import style from './styles/gate-device.css'
 
 const dials = ['audioGateThreshold', 'audioGateFloor', 'audioGateAttack', 'audioGateHold', 'audioGateRelease', 'audioGateLowCut'] as const satisfies GateKey[]

@@ -1,4 +1,4 @@
-import { defineDials } from '@waterfallsim/sdk/parameters'
+import { defineDials } from '@waterfallsim/sdk/parameters/dials'
 
 // The positions are saved as numbers. Keep Salt at zero for old scenes.
 export const signs = [

@@ -1,6 +1,6 @@
 import { html, LitElement, nothing } from 'lit'
-import type { FallsAudio } from '../sim/sound'
-import { foundation } from './foundation'
+import type { FallsAudio } from '@waterfallsim/studio/scene/sound'
+import { foundation } from '@waterfallsim/studio/ui/foundation'
 import styles from './styles/audio-status.css'
 
 function format(seconds: number | undefined) {

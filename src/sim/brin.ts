@@ -1,9 +1,9 @@
-import { BarEntry } from './bar-entry'
-import { atAudioTime } from './audio-timing'
-import { brinParts, type BrinPart } from './brin-design'
-import { moodOf } from './mood-design'
-import { brinCursor, brinPitch, sameBrinScore, scheduleBrin, type BrinNote, type BrinScore } from './brin-score'
-import type { VoiceBuilder, VoiceNodes, VoiceReading } from './voice'
+import { BarEntry } from '@waterfallsim/studio/scene/bar-entry'
+import { atAudioTime } from '@waterfallsim/studio/scene/audio-timing'
+import { brinParts, type BrinPart } from '@waterfallsim/studio/scene/brin-design'
+import { moodOf } from '@waterfallsim/studio/scene/mood-design'
+import { brinCursor, brinPitch, sameBrinScore, scheduleBrin, type BrinNote, type BrinScore } from '@waterfallsim/studio/scene/brin-score'
+import type { VoiceBuilder, VoiceNodes, VoiceReading } from '@waterfallsim/studio/scene/voice'
 
 export interface BrinFrame extends VoiceReading {
   /** Notes whose attacks have reached the listener's side of lookahead. */

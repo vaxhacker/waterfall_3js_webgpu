@@ -1,6 +1,6 @@
 import type { ReactiveControllerHost } from 'lit'
-import type { Settings } from '../sim/settings'
-import { emit } from './events'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { emit } from '@waterfallsim/studio/ui/events'
 
 const request = 'get-control-scene'
 type Control = { scene?: object | undefined }

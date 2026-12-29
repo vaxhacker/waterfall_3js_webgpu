@@ -3,9 +3,9 @@
  * soft ceiling behind one big drive. Its dials, its starting sounds and the
  * two curves that the sound and the face share. The sound is in audiowarmer-kernel.ts.
  */
-import { configuredDials } from './configured-dials'
+import { configuredDials } from '@waterfallsim/studio/scene/configured-dials'
 import audiowarmerDials from './config/inserts/audiowarmer.json'
-import { warmModels } from './audiowarmer-color'
+import { warmModels } from '@waterfallsim/studio/scene/audiowarmer-color'
 
 export const audiowarmer = configuredDials(audiowarmerDials, [
   'audioWarmDrive', 'audioWarmLow', 'audioWarmHigh', 'audioWarmSpeed', 'audioWarmBands',

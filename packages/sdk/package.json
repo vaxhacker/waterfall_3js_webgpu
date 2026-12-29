@@ -7,33 +7,85 @@
   "type": "module",
   "sideEffects": false,
   "exports": {
+    "./audio/eq": {
+      "types": "./types/audio/eq.d.ts",
+      "import": "./audio/eq.js"
+    },
+    "./audio/eq/bands": {
+      "types": "./types/audio/eq/bands.d.ts",
+      "import": "./audio/eq/bands.js"
+    },
+    "./audio/eq/graph": {
+      "types": "./types/audio/eq/graph.d.ts",
+      "import": "./audio/eq/graph.js"
+    },
+    "./audio/eq/plot": {
+      "types": "./types/audio/eq/plot.d.ts",
+      "import": "./audio/eq/plot.js"
+    },
+    "./audio/eq/presets": {
+      "types": "./types/audio/eq/presets.d.ts",
+      "import": "./audio/eq/presets.js"
+    },
+    "./audio/nodes": {
+      "types": "./types/audio/nodes.d.ts",
+      "import": "./audio/nodes.js"
+    },
     "./controls": {
       "types": "./types/controls.d.ts",
       "import": "./controls.js"
+    },
+    "./controls/duration": {
+      "types": "./types/controls/duration.d.ts",
+      "import": "./controls/duration.js"
+    },
+    "./controls/range": {
+      "types": "./types/controls/range.d.ts",
+      "import": "./controls/range.js"
+    },
+    "./controls/select": {
+      "types": "./types/controls/select.d.ts",
+      "import": "./controls/select.js"
+    },
+    "./controls/toggle": {
+      "types": "./types/controls/toggle.d.ts",
+      "import": "./controls/toggle.js"
     },
     "./dom": {
       "types": "./types/dom.d.ts",
       "import": "./dom.js"
     },
-    "./parameters": {
-      "types": "./types/parameters.d.ts",
-      "import": "./parameters.js"
-    },
     "./history": {
       "types": "./types/history.d.ts",
       "import": "./history.js"
+    },
+    "./history/tree": {
+      "types": "./types/history/tree.d.ts",
+      "import": "./history/tree.js"
     },
     "./input": {
       "types": "./types/input.d.ts",
       "import": "./input.js"
     },
-    "./audio/eq": {
-      "types": "./types/audio/eq.d.ts",
-      "import": "./audio/eq.js"
+    "./input/focus": {
+      "types": "./types/input/focus.d.ts",
+      "import": "./input/focus.js"
     },
-    "./audio/nodes": {
-      "types": "./types/audio/nodes.d.ts",
-      "import": "./audio/nodes.js"
+    "./input/gamepads": {
+      "types": "./types/input/gamepads.d.ts",
+      "import": "./input/gamepads.js"
+    },
+    "./input/names": {
+      "types": "./types/input/names.d.ts",
+      "import": "./input/names.js"
+    },
+    "./parameters": {
+      "types": "./types/parameters.d.ts",
+      "import": "./parameters.js"
+    },
+    "./parameters/dials": {
+      "types": "./types/parameters/dials.d.ts",
+      "import": "./parameters/dials.js"
     }
   },
   "peerDependencies": {

@@ -1,6 +1,6 @@
-import { altarDefaults, type AltarSettings } from '../sim/altar'
-import { slabDefaults, type Slab } from '../sim/monolith'
-import { defaults } from '../sim/settings'
+import { altarDefaults, type AltarSettings } from '@waterfallsim/studio/scene/altar'
+import { slabDefaults, type Slab } from '@waterfallsim/studio/scene/monolith'
+import { defaults } from '@waterfallsim/studio/scene/settings'
 
 const cutStone = { altarGilt: 0, altarTrim: 0, altarStroke: 0.63, altarScale: 0.5, altarPulse: 0 }
 export const designs = {

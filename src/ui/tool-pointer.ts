@@ -1,5 +1,5 @@
-import type { Tool } from '../sim/settings'
-import { iconPath, type Icon } from './icons'
+import type { Tool } from '@waterfallsim/studio/scene/settings'
+import { iconPath, type Icon } from '@waterfallsim/studio/ui/icons'
 
 /** Chrome stops drawing larger pointers near the edge of the window. */
 const size = 32

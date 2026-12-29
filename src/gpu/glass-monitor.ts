@@ -1,4 +1,4 @@
-import { InstrumentDisplay } from './instrument-display'
+import { InstrumentDisplay } from '@waterfallsim/studio/graphics/instrument-display'
 import fragment from './monitors/glass.wgsl'
 
 export type GlassFeed = (monitor: GlassMonitor) => () => void

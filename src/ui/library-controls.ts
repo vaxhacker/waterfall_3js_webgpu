@@ -1,8 +1,8 @@
 import { html, nothing } from 'lit'
-import { toggleChoice } from '../sim/library-choices'
-import { tagKey } from '../sim/library-search'
-import { mostStars } from '../sim/star-ratings'
-import { icon } from './icons'
+import { toggleChoice } from '@waterfallsim/studio/scene/library-choices'
+import { tagKey } from '@waterfallsim/studio/scene/library-search'
+import { mostStars } from '@waterfallsim/studio/scene/star-ratings'
+import { icon } from '@waterfallsim/studio/ui/icons'
 
 /** The storage key and validation belong to each catalog. A failed read or
  * a read-only browser must never prevent the local controls from working. */

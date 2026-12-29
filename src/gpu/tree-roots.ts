@@ -1,11 +1,11 @@
 import { Vector3 } from 'three'
-import { PIT } from '../sim/hearth'
-import type { Settings } from '../sim/settings'
-import type { Terrain } from '../sim/terrain'
-import { hasMangroves, rootedPalms } from '../sim/tree-roots'
-import { bankPlan } from './bank-plan'
-import { covers } from './bank-space'
-import { poolAxis } from '../sim/resort'
+import { PIT } from '@waterfallsim/studio/scene/hearth'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import type { Terrain } from '@waterfallsim/studio/scene/terrain'
+import { hasMangroves, rootedPalms } from '@waterfallsim/studio/scene/tree-roots'
+import { bankPlan } from '@waterfallsim/studio/graphics/bank-plan'
+import { covers } from '@waterfallsim/studio/graphics/bank-space'
+import { poolAxis } from '@waterfallsim/studio/scene/resort'
 
 const TAU = 2 * Math.PI
 /** Still water level, the zero of the terrain heights. */

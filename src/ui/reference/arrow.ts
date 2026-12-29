@@ -1,4 +1,4 @@
-import { fade, shadow, shape, type Ink, type Point } from './brush'
+import { fade, shadow, shape, type Ink, type Point } from '@waterfallsim/studio/ui/reference/brush'
 
 /** Points along a smooth curve through the given ones. */
 export function smoothLine(points: readonly Point[], each = 12): Point[] {

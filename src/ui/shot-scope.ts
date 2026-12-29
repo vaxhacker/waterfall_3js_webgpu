@@ -1,6 +1,6 @@
-import { CameraRig } from '../sim/camera'
-import type { Settings } from '../sim/settings'
-import { clamp, MotionPad, tenth } from './motion-pad'
+import { CameraRig } from '@waterfallsim/studio/scene/camera'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { clamp, MotionPad, tenth } from '@waterfallsim/studio/ui/motion-pad'
 
 const deg = 180 / Math.PI
 const tau = 2 * Math.PI

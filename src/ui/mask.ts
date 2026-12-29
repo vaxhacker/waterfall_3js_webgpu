@@ -1,5 +1,5 @@
-import { mask, maskRecipes } from '../sim/mask'
-import type { ParameterBankSpec } from './parameter-bank'
+import { mask, maskRecipes } from '@waterfallsim/studio/scene/mask'
+import type { ParameterBankSpec } from '@waterfallsim/studio/ui/parameter-bank'
 export const maskBank: ParameterBankSpec = {
   title: 'spillway mask',
   help: 'Start with a carving, then place the mouth around the lip. Set Stare to zero for hollow sockets.',

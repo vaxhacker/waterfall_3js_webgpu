@@ -1,5 +1,5 @@
-import { underwaterDials } from '../sim/underwater'
-import { defineApp } from './app-definition'
+import { underwaterDials } from '@waterfallsim/studio/scene/underwater'
+import { defineApp } from '@waterfallsim/studio/ui/app-definition'
 
 export const underwaterApp = defineApp({
   id: 'underwater',

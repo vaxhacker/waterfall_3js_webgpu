@@ -1,9 +1,9 @@
-import { configuredDials } from './configured-dials'
+import { configuredDials } from '@waterfallsim/studio/scene/configured-dials'
 import echoDials from './config/inserts/echo.json'
 import combDials from './config/inserts/comb.json'
 import dubDials from './config/inserts/dub.json'
 
-import { echoReel, reelPresets } from './echo-reel-design'
+import { echoReel, reelPresets } from '@waterfallsim/studio/scene/echo-reel-design'
 
 export const echoModels = ['Space Echo · 201', 'Dub desk · Stereo', 'Worn tape · Mono'] as const
 export const combVoices = ['Single', 'Open fifths', 'Minor ninth', 'Steel cluster'] as const

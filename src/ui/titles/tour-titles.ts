@@ -1,8 +1,8 @@
 import type { ReactiveController, ReactiveControllerHost } from 'lit'
-import type { Intro } from '../../sim/tour-intro'
-import type { TitlePicture } from './press'
-import { titleStyles } from './styles'
-import { leavesAt, momentAt, resting, type Showing } from './timeline'
+import type { Intro } from '@waterfallsim/studio/scene/tour-intro'
+import type { TitlePicture } from '@waterfallsim/studio/ui/titles/press'
+import { titleStyles } from '@waterfallsim/studio/ui/titles/styles'
+import { leavesAt, momentAt, resting, type Showing } from '@waterfallsim/studio/ui/titles/timeline'
 
 /** What a title needs to know about the app. */
 export interface TitledTour {

@@ -1,4 +1,4 @@
-import { isList, isName, sourceText, type Value } from './lisp'
+import { isList, isName, sourceText, type Value } from '@waterfallsim/studio/scene/lisp'
 
 /** Lines this long fit beside the prompt in its usual window, and in an answer on a phone. */
 export const narrow = 36

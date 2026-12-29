@@ -1,6 +1,6 @@
 import { atAudioTime, fadeOut, hold } from '@waterfallsim/sdk/audio/nodes'
-import type { ScriptureEchoes } from './scripture-design'
-import type { VoiceNodes } from './voice'
+import type { ScriptureEchoes } from '@waterfallsim/studio/scene/scripture-design'
+import type { VoiceNodes } from '@waterfallsim/studio/scene/voice'
 
 interface Phrase {
   at: number

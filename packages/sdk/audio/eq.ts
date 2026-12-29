@@ -1,6 +1,6 @@
 // Share the studio's processor and parameter definitions. The host owns the
 // audio context, both connections and the lifetime of each EQ instance.
-import { outputEQControls, type Tuning } from '../../../src/sim/equalizer'
+import { outputEQControls, type Tuning } from '@waterfallsim/sdk/audio/eq/bands'
 
 export {
   bands,
@@ -29,9 +29,9 @@ export {
   type EQScope,
   type EQSolo,
   type TonePoint,
-} from '../../../src/sim/equalizer'
+} from '@waterfallsim/sdk/audio/eq/bands'
 export { outputEQControls, type Tuning }
-export { plotCurve, plotFrequencies, plotX, plotY, plotPoints } from '../../../src/sim/eq-plot'
+export { plotCurve, plotFrequencies, plotX, plotY, plotPoints } from '@waterfallsim/sdk/audio/eq/plot'
 
 export type OutputEQSettings = Tuning<'audio'>
 export interface EQSetup {

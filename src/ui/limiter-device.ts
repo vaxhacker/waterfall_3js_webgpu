@@ -1,10 +1,10 @@
 import { html } from 'lit'
-import { brand } from '../brand'
-import { limiter, limiterPresets } from '../sim/limiter-design'
-import { OutputDevice } from './output-device'
-import { effectPower } from './device-power'
-import './preset-picker'
-import './limiter-gauge'
+import { brand } from '@waterfallsim/studio/app/brand'
+import { limiter, limiterPresets } from '@waterfallsim/studio/scene/limiter-design'
+import { OutputDevice } from '@waterfallsim/studio/ui/output-device'
+import { effectPower } from '@waterfallsim/studio/ui/device-power'
+import '@waterfallsim/studio/ui/preset-picker'
+import '@waterfallsim/studio/ui/limiter-gauge'
 import styles from './styles/limiter-device.css'
 
 const stamp = html`<div class="seal" aria-hidden="true">

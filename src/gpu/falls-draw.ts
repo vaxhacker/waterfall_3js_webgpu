@@ -1,13 +1,13 @@
-import { shareOf } from '../sim/liquid-mix'
-import type { FallsLook } from '../sim/real-falls'
-import type { Settings } from '../sim/settings'
-import { syrupShare } from '../sim/syrup'
-import type { Variant } from './coverage'
-import { upperPoolVertices } from './gorge-water'
-import { photographic } from './opening'
-import type { Rock } from './pipelines'
-import { gridFormat, type RenderAssets } from './render-assets'
-import type { RockSlide } from './rock-slide'
+import { shareOf } from '@waterfallsim/studio/scene/liquid-mix'
+import type { FallsLook } from '@waterfallsim/studio/scene/real-falls'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { syrupShare } from '@waterfallsim/studio/scene/syrup'
+import type { Variant } from '@waterfallsim/studio/graphics/coverage'
+import { upperPoolVertices } from '@waterfallsim/studio/graphics/gorge-water'
+import { photographic } from '@waterfallsim/studio/graphics/opening'
+import type { Rock } from '@waterfallsim/studio/graphics/pipelines'
+import { gridFormat, type RenderAssets } from '@waterfallsim/studio/graphics/render-assets'
+import type { RockSlide } from '@waterfallsim/studio/graphics/rock-slide'
 
 interface Curtain {
   s: Settings

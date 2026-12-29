@@ -1,4 +1,4 @@
-import { defineDials } from '@waterfallsim/sdk/parameters'
+import { defineDials } from '@waterfallsim/sdk/parameters/dials'
 
 export const towBands = [1, 2, 3, 4] as const
 export type TowBand = typeof towBands[number]

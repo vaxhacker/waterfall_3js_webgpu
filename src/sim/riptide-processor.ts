@@ -1,10 +1,10 @@
-import { oxide } from '../audio/oxide'
-import { triode } from '../audio/triode'
-import { diodePair, warmStage } from './audiowarmer-color'
-import { baseHalfBand as narrow, halfBand, upperHalfBand as wide } from './half-band'
-import { riptideBend, riptideRoutes, type RiptideFrame } from './riptide-design'
-import { riptideKernel } from './riptide-kernel'
-import { volumeStripProcessor } from './strip-worklet'
+import { oxide } from '@waterfallsim/studio/audio/oxide'
+import { triode } from '@waterfallsim/studio/audio/triode'
+import { diodePair, warmStage } from '@waterfallsim/studio/scene/audiowarmer-color'
+import { baseHalfBand as narrow, halfBand, upperHalfBand as wide } from '@waterfallsim/studio/scene/half-band'
+import { riptideBend, riptideRoutes, type RiptideFrame } from '@waterfallsim/studio/scene/riptide-design'
+import { riptideKernel } from '@waterfallsim/studio/scene/riptide-kernel'
+import { volumeStripProcessor } from '@waterfallsim/studio/scene/strip-worklet'
 
 /** Positive and negative excess in threshold units, L/R output peaks,
  * Flatten and limiter reduction in positive dB, makeup dB, L/R tape flux.

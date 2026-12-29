@@ -1,6 +1,6 @@
-import type { AppId } from './app-directory'
-import type { AppInfo } from './app-info'
-import { launcherApps } from './apps'
+import type { AppId } from '@waterfallsim/studio/ui/app-directory'
+import type { AppInfo } from '@waterfallsim/studio/ui/app-info'
+import { launcherApps } from '@waterfallsim/studio/ui/apps'
 
 type AppNote = Pick<AppInfo, 'tags' | 'use' | 'lore'>
 

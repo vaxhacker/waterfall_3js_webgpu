@@ -1,4 +1,4 @@
-import type { Pose } from './foreman-art'
+import type { Pose } from '@waterfallsim/studio/ui/foreman-art'
 
 // How the foreman moves, as plain functions of time in seconds. His feet and
 // his coat never do: he acts with his head, his face and his arms.

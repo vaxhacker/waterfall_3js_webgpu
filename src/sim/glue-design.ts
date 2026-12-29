@@ -1,6 +1,6 @@
-import { defineDials } from '@waterfallsim/sdk/parameters'
-import { glueModels } from './glue-models'
-import { detectorLanes } from './scene-detectors'
+import { defineDials } from '@waterfallsim/sdk/parameters/dials'
+import { glueModels } from '@waterfallsim/studio/scene/glue-models'
+import { detectorLanes } from '@waterfallsim/studio/scene/scene-detectors'
 
 export const lookaheads = [0,1,10] as const
 export const aheadSeconds = (option = 0) => (lookaheads[Math.round(option)] ?? 0) / 1000

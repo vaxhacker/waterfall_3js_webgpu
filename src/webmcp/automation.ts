@@ -1,8 +1,8 @@
-import { sceneSensors } from '../sim/scene-detectors'
-import { sensorLabel } from '../sim/scene-signals'
-import { channels, controls, type ChainLane, type Channel, type Parameter, type Settings } from '../sim/settings'
-import { frequency } from '../sim/modulation'
-import type { AgentHost } from './host'
+import { sceneSensors } from '@waterfallsim/studio/scene/scene-detectors'
+import { sensorLabel } from '@waterfallsim/studio/scene/scene-signals'
+import { channels, controls, type ChainLane, type Channel, type Parameter, type Settings } from '@waterfallsim/studio/scene/settings'
+import { frequency } from '@waterfallsim/studio/scene/modulation'
+import type { AgentHost } from '@waterfallsim/studio/automation/host'
 
 /** The bit of the sidechain in a route. The four LFOs have the ones below. */
 export const chainBit = 16

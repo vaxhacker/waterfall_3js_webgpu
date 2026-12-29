@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
 import { coreOwner } from '../build/sdk-boundary.mjs'
-import { dependency, hostFiles, publicNames, studioPlan } from '../build/sdk-studio.mjs'
+import { policy, publicNames } from '../build/sdk-check.mjs'
+import { hostFiles, studioPlan } from '../build/sdk-studio.mjs'
 
 test('the actual shell, startup scripts and workers use only exported SDK and peer paths', async () => {
   const { files, manifest, imports } = await studioPlan()
@@ -20,23 +21,19 @@ test('the actual shell, startup scripts and workers use only exported SDK and pe
   assert.ok(files.has('src/lab.ts'))
   const sdk = JSON.parse(await readFile('packages/sdk/package.json', 'utf8'))
   assert.equal(manifest.peerDependencies[sdk.name], sdk.version)
-  const { compilerOptions: { paths } } = JSON.parse(await readFile('tsconfig.json', 'utf8'))
-  assert.deepEqual(new Set(Object.keys(paths)), publicNames(sdk))
-  for (const [id, path] of Object.entries(paths)) assert.deepEqual(path, ['./packages/sdk/' + id.slice(sdk.name.length + 1) + '.ts'])
+  // Every shipped source file has a public name. Resources and the ambient
+  // declarations are the only non-module files.
+  const code = [...files].filter(file => file.endsWith('.ts')).sort()
+  const exported = Object.values(manifest.exports).filter(path => path.endsWith('.ts')).map(path => path.slice(2)).sort()
+  assert.deepEqual(code, exported)
 })
 
-test('no private host imports, wildcard exports, copied core implementation or reverse dependency', () => {
-  const allowed = new Set(['@waterfallsim/sdk/history'])
-  assert.throws(() => publicNames({ name: 'studio', exports: { './*': './src/*' } }), /explicit/)
-  for (const file of hostFiles) {
-    assert.equal(dependency(file, '@waterfallsim/sdk/history', allowed), undefined)
-    for (const id of ['./lab', '../sim/settings', '@waterfallsim/studio/src/lab', '@waterfallsim/sdk/internal', 'lit/../x']) {
-      assert.throws(() => dependency(file, id, allowed), /public import/)
-    }
-  }
-  const from = 'src/ui/editor.ts'
-  assert.throws(() => dependency(from, '../main', allowed), /import the host/)
-  assert.throws(() => dependency(from, '../sim/history-tree', allowed), /sdk\/history/)
-  assert.throws(() => dependency(from, './range-field.ts', allowed), /sdk\/controls/)
-  assert.throws(() => dependency(from, '../../packages/sdk/input', allowed), /leaves the Studio/)
+test('the public map cannot hide a wildcard, shadow a package entry or export the product', async () => {
+  const sdk = JSON.parse(await readFile('packages/sdk/package.json', 'utf8'))
+  const check = entries => policy(sdk, { name: '@waterfallsim/studio', exports: entries })
+  assert.throws(() => check({ './*': './ui/*' }), /explicit/)
+  assert.throws(() => check({ './a': './lab.ts', './b': './lab.ts' }), /Duplicate/)
+  for (const path of [...hostFiles.map(file => './' + file.slice(4)), './ui/range-field.ts',
+    './sim/history-tree.ts', '../other.ts', './ui/../lab.ts', './assets.d.ts'])
+    assert.throws(() => check({ './bad': path }), /Invalid Studio/)
 })

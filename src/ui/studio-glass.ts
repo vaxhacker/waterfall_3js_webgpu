@@ -1,6 +1,6 @@
 import { html, LitElement, type PropertyValues } from 'lit'
-import { GlassMonitor, type GlassFeed } from '../gpu/glass-monitor'
-import { watchGlass } from './window-stack'
+import { GlassMonitor, type GlassFeed } from '@waterfallsim/studio/graphics/glass-monitor'
+import { watchGlass } from '@waterfallsim/studio/ui/window-stack'
 import style from './styles/studio-glass.css'
 
 // Nonzero winding makes intersections a union. Trace clockwise, including

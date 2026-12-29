@@ -1,9 +1,9 @@
-import { iceBlocked, iceCone } from '../sim/ice-cone'
-import type { Settings } from '../sim/settings'
-import { IceBrush, mix, type Surface } from './ice-brush'
-import { warmth } from './ice-chest'
-import { navy, red } from './ice-letters'
-import { type Chest, fraction, halfOf, panelKeys, type Part, tipOf } from './ice-layout'
+import { iceBlocked, iceCone } from '@waterfallsim/studio/scene/ice-cone'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { IceBrush, mix, type Surface } from '@waterfallsim/studio/ui/ice-brush'
+import { warmth } from '@waterfallsim/studio/ui/ice-chest'
+import { navy, red } from '@waterfallsim/studio/ui/ice-letters'
+import { type Chest, fraction, halfOf, panelKeys, type Part, tipOf } from '@waterfallsim/studio/ui/ice-layout'
 
 /** Bakelite in a chrome collar, with arrows for the way it moves. */
 function ball(brush: IceBrush, x: number, y: number, r: number, upright?: boolean) {

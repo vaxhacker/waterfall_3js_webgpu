@@ -1,11 +1,11 @@
-import { inputDispatcher } from '../controls/input-dispatcher'
+import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import { css, type CSSResultArray, type PropertyValues } from 'lit'
-import { assignable } from '../sim/destinations'
-import type { Parameter, Settings } from '../sim/settings'
-import { emit } from './events'
-import { GestureAxis } from './gesture-axis'
-import { PressDrag } from './press-drag'
-import { ScenePart } from './scene-part'
+import { assignable } from '@waterfallsim/studio/scene/destinations'
+import type { Parameter, Settings } from '@waterfallsim/studio/scene/settings'
+import { emit } from '@waterfallsim/studio/ui/events'
+import { GestureAxis } from '@waterfallsim/studio/ui/gesture-axis'
+import { PressDrag } from '@waterfallsim/studio/ui/press-drag'
+import { ScenePart } from '@waterfallsim/studio/ui/scene-part'
 
 type Values = Partial<Record<Parameter, number>>
 /** A handle that opens on a tap starts moving only after the slack.

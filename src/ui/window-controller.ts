@@ -1,7 +1,7 @@
 import type { LitElement } from 'lit'
-import type { AppId } from './app-directory'
-import type { InstrumentId } from './instrument-catalog'
-import type { StudioWindow } from './studio-window'
+import type { AppId } from '@waterfallsim/studio/ui/app-directory'
+import type { InstrumentId } from '@waterfallsim/studio/ui/instrument-catalog'
+import type { StudioWindow } from '@waterfallsim/studio/ui/studio-window'
 
 /** Fallback order after the last instrument closes. */
 const studios = ['timeline', 'input', 'color', 'mixer', 'explorer', 'macros'] as const

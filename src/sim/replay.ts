@@ -1,5 +1,5 @@
-import { brand } from '../brand'
-import type { ReplayOpus } from './replay-audio'
+import { brand } from '@waterfallsim/studio/app/brand'
+import type { ReplayOpus } from '@waterfallsim/studio/scene/replay-audio'
 
 export const replaySeconds = 6
 export const replayFps = 30

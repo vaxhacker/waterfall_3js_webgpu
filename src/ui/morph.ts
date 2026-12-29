@@ -1,5 +1,5 @@
 import { html, LitElement, nothing } from 'lit'
-import type { SlideOptions } from '../sim/slides'
+import type { SlideOptions } from '@waterfallsim/studio/scene/slides'
 import {
   type TransitionKey,
   type TransitionShape,
@@ -8,12 +8,12 @@ import {
   modeFields,
   transitionDefaults,
   transitionFields,
-} from '../sim/transition'
-import './preset-picker'
-import './match-controls'
-import './morpheus'
+} from '@waterfallsim/studio/scene/transition'
+import '@waterfallsim/studio/ui/preset-picker'
+import '@waterfallsim/studio/ui/match-controls'
+import '@waterfallsim/studio/ui/morpheus'
 import morphStyles from './styles/morph.css'
-import { emit } from './events'
+import { emit } from '@waterfallsim/studio/ui/events'
 
 export const morphBase = Object.fromEntries(
   modeFields['Soft morph'].map((key) => [key, transitionDefaults[key]]),

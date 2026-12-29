@@ -1,13 +1,13 @@
-import { analogKeys } from './analog-design'
+import { analogKeys } from '@waterfallsim/studio/scene/analog-design'
 import { glideLead } from '@waterfallsim/sdk/audio/nodes'
-import { atAudioTime } from './audio-timing'
-import type { KeyReader } from './bus-glue'
-import { channelEffects, effectOrder, type RackEffect } from './effect-chains'
-import type { AreaResponse } from './environmental-acoustics'
+import { atAudioTime } from '@waterfallsim/studio/scene/audio-timing'
+import type { KeyReader } from '@waterfallsim/studio/scene/bus-glue'
+import { channelEffects, effectOrder, type RackEffect } from '@waterfallsim/studio/scene/effect-chains'
+import type { AreaResponse } from '@waterfallsim/studio/scene/environmental-acoustics'
 import type { EQScope, EQSolo } from '@waterfallsim/sdk/audio/eq'
-import { deviceKeys, isReturn, type TrackId } from './insert-design'
-import { eqProbe, insertPath, type InsertFrame, type InsertStage } from './insert-path'
-import type { SpaceLibrary } from './reverb-insert'
+import { deviceKeys, isReturn, type TrackId } from '@waterfallsim/studio/scene/insert-design'
+import { eqProbe, insertPath, type InsertFrame, type InsertStage } from '@waterfallsim/studio/scene/insert-path'
+import type { SpaceLibrary } from '@waterfallsim/studio/scene/reverb-insert'
 
 type Order = readonly RackEffect[]
 export const sameOrder = (a: Order, b: Order) =>

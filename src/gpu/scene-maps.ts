@@ -1,10 +1,10 @@
-import { hasGorge } from '../sim/basalt-gorge'
-import { reliefMask } from '../sim/reliefs'
-import type { Settings } from '../sim/settings'
-import { streamedMaps } from './materials'
-import type { RenderAssets } from './render-assets'
-import type { BindingContext } from './scene-bindings'
-import { GalaxyArrival } from './static-sky'
+import { hasGorge } from '@waterfallsim/studio/scene/basalt-gorge'
+import { reliefMask } from '@waterfallsim/studio/scene/reliefs'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { streamedMaps } from '@waterfallsim/studio/graphics/materials'
+import type { RenderAssets } from '@waterfallsim/studio/graphics/render-assets'
+import type { BindingContext } from '@waterfallsim/studio/graphics/scene-bindings'
+import { GalaxyArrival } from '@waterfallsim/studio/graphics/static-sky'
 
 interface MapOptions {
   cinematic: boolean

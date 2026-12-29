@@ -1,5 +1,5 @@
-import type { ReelScene } from './reels'
-import { dissolve, shoot } from './shoot'
+import type { ReelScene } from '@waterfallsim/studio/scene/reels'
+import { dissolve, shoot } from '@waterfallsim/studio/scene/shoot'
 
 const paint = shoot(
   {

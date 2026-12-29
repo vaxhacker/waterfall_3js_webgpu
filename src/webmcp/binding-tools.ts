@@ -1,11 +1,11 @@
-import { appTitles } from '../app-titles'
-import { shapes } from '../controls/bindings'
-import { previewBinding } from '../controls/binding-preview'
+import { appTitles } from '@waterfallsim/studio/app/app-titles'
+import { shapes } from '@waterfallsim/studio/controls/bindings'
+import { previewBinding } from '@waterfallsim/studio/controls/binding-preview'
 import { sourceLabel } from '@waterfallsim/sdk/input'
-import { actions, batchLimit, editProfile, integer, sourceId, type BindingState, type Profile } from '../controls/profiles'
-import { bindingInputs, bindingTargets, outputName } from '../ui/binding-catalog'
-import type { AgentTool } from './host'
-import { object, oneOf, page, pagination, query, reads, readsShared, text, whole } from './input'
+import { actions, batchLimit, editProfile, integer, sourceId, type BindingState, type Profile } from '@waterfallsim/studio/controls/profiles'
+import { bindingInputs, bindingTargets, outputName } from '@waterfallsim/studio/ui/binding-catalog'
+import type { AgentTool } from '@waterfallsim/studio/automation/host'
+import { object, oneOf, page, pagination, query, reads, readsShared, text, whole } from '@waterfallsim/studio/automation/input'
 
 const source = query('Input ID from find_binding_controls, e.g. pad:b7, pad:a0-, raw:b2 or key:j. Space is "key: ".')
 const percent = { type: 'integer', minimum: 0, maximum: 100 }

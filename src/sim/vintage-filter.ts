@@ -1,6 +1,6 @@
-import { network, solveLadder, type Arm, type Matrix } from './vintage-network'
-import { boards, type Electronics } from './vintage-circuit'
-import { vintageUnits, type Vintage } from './vintage-design'
+import { network, solveLadder, type Arm, type Matrix } from '@waterfallsim/studio/scene/vintage-network'
+import { boards, type Electronics } from '@waterfallsim/studio/scene/vintage-circuit'
+import { vintageUnits, type Vintage } from '@waterfallsim/studio/scene/vintage-design'
 
 export type Section = [number, number, number, number, number]
 export interface Plan {

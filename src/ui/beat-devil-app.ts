@@ -1,5 +1,5 @@
-import { beatDevil, beatSign } from '../sim/beat-devil-design'
-import { defineApp } from './app-definition'
+import { beatDevil, beatSign } from '@waterfallsim/studio/scene/beat-devil-design'
+import { defineApp } from '@waterfallsim/studio/ui/app-definition'
 
 export const beatDevilApp = defineApp({
   id: 'beatdevil',

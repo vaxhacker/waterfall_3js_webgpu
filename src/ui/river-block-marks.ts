@@ -1,5 +1,5 @@
-import { type Brush, clamp, mix, type Point } from './plate-brush'
-import type { Block, Stop } from './river-block-map'
+import { type Brush, clamp, mix, type Point } from '@waterfallsim/studio/ui/plate-brush'
+import type { Block, Stop } from '@waterfallsim/studio/ui/river-block-map'
 
 type Place = (point: Point) => Point
 const paper = '#fff9e9'

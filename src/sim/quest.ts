@@ -1,6 +1,6 @@
-import { habitat, hearth } from './scene-sounds'
-import type { Settings } from './settings'
-import type { SlideOptions } from './slides'
+import { habitat, hearth } from '@waterfallsim/studio/scene/scene-sounds'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import type { SlideOptions } from '@waterfallsim/studio/scene/slides'
 
 interface QuestScene {
   name: string

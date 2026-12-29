@@ -2,12 +2,12 @@
  * Water that runs down rock instead of falling free: its settings, when it is
  * in the way of something else, and the shape of the rock.
  */
-import { hasGorge } from './basalt-gorge'
-import { defineDials } from '@waterfallsim/sdk/parameters'
-import { shareOf } from './liquid-mix'
-import { rockLedges, rockNoise, rockOut, type RockProfile, type RockStep } from './rock-profile'
-import { settingGroup } from './setting-group'
-import type { Settings } from './settings'
+import { hasGorge } from '@waterfallsim/studio/scene/basalt-gorge'
+import { defineDials } from '@waterfallsim/sdk/parameters/dials'
+import { shareOf } from '@waterfallsim/studio/scene/liquid-mix'
+import { rockLedges, rockNoise, rockOut, type RockProfile, type RockStep } from '@waterfallsim/studio/scene/rock-profile'
+import { settingGroup } from '@waterfallsim/studio/scene/setting-group'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 /** Rock slope at zero leaves the falls free, so every scene keeps its look. */
 export const rockSlide = defineDials({

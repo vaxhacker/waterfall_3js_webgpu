@@ -1,13 +1,13 @@
-import { dub, comb } from './space-design'
-import { blkhole } from './blkhole-design'
-import { availableEffects, effectOrder, type RackEffect } from './effect-chains'
-import { fumarole } from './fumarole-design'
-import { audiowarmer } from './audiowarmer-design'
-import { color, colorMix, colorPower, isColor } from './color-design'
-import { gate } from './gate-design'
-import { deviceKeys, eqFields, insertReverbDefaults, isReturn, type TrackId } from './insert-design'
-import { automated } from './macros'
-import { defaults, type Parameter, type Settings } from './settings'
+import { dub, comb } from '@waterfallsim/studio/scene/space-design'
+import { blkhole } from '@waterfallsim/studio/scene/blkhole-design'
+import { availableEffects, effectOrder, type RackEffect } from '@waterfallsim/studio/scene/effect-chains'
+import { fumarole } from '@waterfallsim/studio/scene/fumarole-design'
+import { audiowarmer } from '@waterfallsim/studio/scene/audiowarmer-design'
+import { color, colorMix, colorPower, isColor } from '@waterfallsim/studio/scene/color-design'
+import { gate } from '@waterfallsim/studio/scene/gate-design'
+import { deviceKeys, eqFields, insertReverbDefaults, isReturn, type TrackId } from '@waterfallsim/studio/scene/insert-design'
+import { automated } from '@waterfallsim/studio/scene/macros'
+import { defaults, type Parameter, type Settings } from '@waterfallsim/studio/scene/settings'
 
 export type InsertEdit = { add: RackEffect } | { remove: RackEffect } | { move: RackEffect; to: number }
 

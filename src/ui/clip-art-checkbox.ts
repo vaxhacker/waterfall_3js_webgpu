@@ -1,5 +1,5 @@
 import { html, LitElement, nothing, svg } from 'lit'
-import { Pen } from './ink'
+import { Pen } from '@waterfallsim/studio/ui/ink'
 import ink from './styles/ink.css'
 import styles from './styles/clip-art-checkbox.css'
 

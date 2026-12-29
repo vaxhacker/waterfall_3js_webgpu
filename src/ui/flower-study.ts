@@ -1,10 +1,10 @@
 import { html, type PropertyValues } from 'lit'
-import type { Settings } from '../sim/settings'
-import { details } from './growroom-settings'
-import { paintStudy } from './growroom-study'
-import { LivePicture, showPicture, type Sheet } from './live-picture'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { details } from '@waterfallsim/studio/ui/growroom-settings'
+import { paintStudy } from '@waterfallsim/studio/ui/growroom-study'
+import { LivePicture, showPicture, type Sheet } from '@waterfallsim/studio/ui/live-picture'
 import { requiredElements } from '@waterfallsim/sdk/dom'
-import './clay-pot'
+import '@waterfallsim/studio/ui/clay-pot'
 import styles from './styles/flower-study.css'
 
 const shape = ['hempForm', 'hempLeaf', ...details] as const

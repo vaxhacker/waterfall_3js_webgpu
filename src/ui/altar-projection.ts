@@ -1,10 +1,10 @@
-import { altarMesh, type AltarVertex } from '../gpu/altar'
-import { inscriptions } from '../sim/altar-glyphs'
-import type { Slab } from '../sim/monolith'
-import type { AltarForm, AltarSettings } from '../sim/altar'
-import { mineral } from './altar-material'
+import { altarMesh, type AltarVertex } from '@waterfallsim/studio/graphics/altar'
+import { inscriptions } from '@waterfallsim/studio/scene/altar-glyphs'
+import type { Slab } from '@waterfallsim/studio/scene/monolith'
+import type { AltarForm, AltarSettings } from '@waterfallsim/studio/scene/altar'
+import { mineral } from '@waterfallsim/studio/ui/altar-material'
 
-export { stoneColors } from './altar-material'
+export { stoneColors } from '@waterfallsim/studio/ui/altar-material'
 
 export const width = 504
 export const height = 456

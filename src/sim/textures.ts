@@ -1,4 +1,4 @@
-import type { Settings } from './settings'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 // One definition feeds the slider, reset value, tooltip, snapshot validation and LFO range.
 type Dial = readonly [string, number, number, number, string, number, string]

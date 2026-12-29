@@ -1,9 +1,9 @@
 import { html, LitElement, nothing } from 'lit'
-import { gistURL } from '../sim/gist'
-import { recognise } from '../sim/incoming'
-import { foundation } from './foundation'
-import './link-button'
-import { shareBase } from './sharing-text'
+import { gistURL } from '@waterfallsim/studio/scene/gist'
+import { recognise } from '@waterfallsim/studio/scene/incoming'
+import { foundation } from '@waterfallsim/studio/ui/foundation'
+import '@waterfallsim/studio/ui/link-button'
+import { shareBase } from '@waterfallsim/studio/ui/sharing-text'
 import styles from './styles/sharing-form.css'
 
 /** Turn the address of a finished gist into a link that opens here. */

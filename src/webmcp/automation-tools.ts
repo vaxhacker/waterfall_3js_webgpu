@@ -1,12 +1,12 @@
-import { assignable } from '../sim/modulation'
-import { editRoute } from '../sim/routing'
-import { isMacro, macroKeys } from '../sim/macro-dials'
-import { macros } from '../sim/macros'
-import { channels, controls, lfoDials, shapes, type Channel, type Parameter, type Settings } from '../sim/settings'
-import { automationOf, bitOf, chainBit, laneOf, movedBy, musicSources, pickup, waterSources } from './automation'
-import { slideHolds, slideIdles, slideLeads, slideRests } from '../sim/rock-slide'
-import type { AgentHost, AgentTool } from './host'
-import { number, object, oneOf } from './input'
+import { assignable } from '@waterfallsim/studio/scene/modulation'
+import { editRoute } from '@waterfallsim/studio/scene/routing'
+import { isMacro, macroKeys } from '@waterfallsim/studio/scene/macro-dials'
+import { macros } from '@waterfallsim/studio/scene/macros'
+import { channels, controls, lfoDials, shapes, type Channel, type Parameter, type Settings } from '@waterfallsim/studio/scene/settings'
+import { automationOf, bitOf, chainBit, laneOf, movedBy, musicSources, pickup, waterSources } from '@waterfallsim/studio/automation/automation'
+import { slideHolds, slideIdles, slideLeads, slideRests } from '@waterfallsim/studio/scene/rock-slide'
+import type { AgentHost, AgentTool } from '@waterfallsim/studio/automation/host'
+import { number, object, oneOf } from '@waterfallsim/studio/automation/input'
 
 const sources = [...channels, ...waterSources, ...musicSources, ...pickup]
 const isChannel = (source: string): source is Channel => (channels as readonly string[]).includes(source)

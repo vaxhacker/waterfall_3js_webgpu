@@ -1,6 +1,6 @@
-import type { CameraRig } from '../sim/camera'
-import type { Settings } from '../sim/settings'
-import type { movement } from './bindings'
+import type { CameraRig } from '@waterfallsim/studio/scene/camera'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import type { movement } from '@waterfallsim/studio/controls/bindings'
 
 const stationary = new Set<string>()
 type Direction = keyof typeof movement

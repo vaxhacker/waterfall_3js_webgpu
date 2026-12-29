@@ -1,8 +1,8 @@
-import type { ReelScene } from './reels'
-import type { Settings } from './settings'
-import { dissolve } from './shoot'
-import { mercuryLoop, sanctuary } from './studio-materials'
-import { sugarHouse } from './sugar-tour'
+import type { ReelScene } from '@waterfallsim/studio/scene/reels'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { dissolve } from '@waterfallsim/studio/scene/shoot'
+import { mercuryLoop, sanctuary } from '@waterfallsim/studio/scene/studio-materials'
+import { sugarHouse } from '@waterfallsim/studio/scene/sugar-tour'
 
 // The two maple close-ups keep the light and material of their Sugar House pours.
 const rail = {

@@ -1,4 +1,4 @@
-import type { Place } from '../../sim/tour-intro'
+import type { Place } from '@waterfallsim/studio/scene/tour-intro'
 
 /** The picture a title is drawn on. */
 export interface TitleFrame {

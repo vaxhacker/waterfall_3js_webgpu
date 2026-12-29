@@ -1,7 +1,7 @@
-import { worksFrame } from './headworks'
-import { basinLimit, worksRunning } from './headworks-design'
-import { defineDials } from '@waterfallsim/sdk/parameters'
-import type { Settings } from './settings'
+import { worksFrame } from '@waterfallsim/studio/scene/headworks'
+import { basinLimit, worksRunning } from '@waterfallsim/studio/scene/headworks-design'
+import { defineDials } from '@waterfallsim/sdk/parameters/dials'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 export const flood = defineDials({
   floodBase: [

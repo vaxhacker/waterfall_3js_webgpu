@@ -1,10 +1,10 @@
 import { html } from 'lit'
-import type { FaceChoice } from './face-picker'
-import { filters, looks, type Settings } from '../sim/settings'
-import type { Format } from '../sim/philter'
+import type { FaceChoice } from '@waterfallsim/studio/ui/face-picker'
+import { filters, looks, type Settings } from '@waterfallsim/studio/scene/settings'
+import type { Format } from '@waterfallsim/studio/scene/philter'
 import displayFrames from './samples/formats.webp'
 import textureFrames from './samples/textures.webp'
-import './face-picker'
+import '@waterfallsim/studio/ui/face-picker'
 
 export const formatAdvice: Record<Format, string> = {
   None: 'Choose a format for the finished picture. Power starts CRT.',

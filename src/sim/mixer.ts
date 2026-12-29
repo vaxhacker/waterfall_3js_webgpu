@@ -1,21 +1,21 @@
-import { atAudioTime, delayBank, immediate, mixTiming, type MixTiming } from './audio-timing'
+import { atAudioTime, delayBank, immediate, mixTiming, type MixTiming } from '@waterfallsim/studio/scene/audio-timing'
 import { type audioNodes, peakReader } from '@waterfallsim/sdk/audio/nodes'
-import type { EffectChains } from './effect-chains'
+import type { EffectChains } from '@waterfallsim/studio/scene/effect-chains'
 import type { TonePoint } from '@waterfallsim/sdk/audio/eq'
-import type { AreaResponse } from './environmental-acoustics'
-import type { tapeRack } from './tape'
-import type { ReturnFrame } from './return-stage'
-import { hasTaps, tapKey, tapNumbers, tapTiming } from './multitap-design'
-import { createInsert } from './insert'
-import type { InsertStage } from './insert-path'
-import type { KeyReader } from './bus-glue'
-import type {ChannelId} from './insert-design'
-import { toneFields, toneInitial, toneKeys, type ToneField, channelBands } from './strip-eq'
-import { auxKey, tape as tapeDesign, type TapeDesign, type TapeReturn } from './tape-design'
+import type { AreaResponse } from '@waterfallsim/studio/scene/environmental-acoustics'
+import type { tapeRack } from '@waterfallsim/studio/scene/tape'
+import type { ReturnFrame } from '@waterfallsim/studio/scene/return-stage'
+import { hasTaps, tapKey, tapNumbers, tapTiming } from '@waterfallsim/studio/scene/multitap-design'
+import { createInsert } from '@waterfallsim/studio/scene/insert'
+import type { InsertStage } from '@waterfallsim/studio/scene/insert-path'
+import type { KeyReader } from '@waterfallsim/studio/scene/bus-glue'
+import type {ChannelId} from '@waterfallsim/studio/scene/insert-design'
+import { toneFields, toneInitial, toneKeys, type ToneField, channelBands } from '@waterfallsim/studio/scene/strip-eq'
+import { auxKey, tape as tapeDesign, type TapeDesign, type TapeReturn } from '@waterfallsim/studio/scene/tape-design'
 
-import { mixerBuses, splitStrips, type Bus } from './strip-catalog'
+import { mixerBuses, splitStrips, type Bus } from '@waterfallsim/studio/scene/strip-catalog'
 export { peakReader } from '@waterfallsim/sdk/audio/nodes'
-export { mixerBuses, type Bus, type Strip } from './strip-catalog'
+export { mixerBuses, type Bus, type Strip } from '@waterfallsim/studio/scene/strip-catalog'
 
 export type MeterId = Bus | TapeReturn | 'Master'
 export type MeterStage = InsertStage | 'Limiter'
@@ -24,7 +24,7 @@ export type MeterReader = (id: MeterId, stage?: MeterStage) => readonly [number,
 
 export type SpectrumReader = (id: MeterId, bins: Float32Array) => boolean
 
-export { channelBands } from './strip-eq'
+export { channelBands } from '@waterfallsim/studio/scene/strip-eq'
 const fields = {
   ...toneFields,
   Dry: [

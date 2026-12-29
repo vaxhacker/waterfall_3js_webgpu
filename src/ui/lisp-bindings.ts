@@ -1,13 +1,13 @@
-import { appTitles } from '../app-titles'
-import { previewBinding } from '../controls/binding-preview'
-import { isCommand, shapes, slider } from '../controls/bindings'
+import { appTitles } from '@waterfallsim/studio/app/app-titles'
+import { previewBinding } from '@waterfallsim/studio/controls/binding-preview'
+import { isCommand, shapes, slider } from '@waterfallsim/studio/controls/bindings'
 import { sourceLabel } from '@waterfallsim/sdk/input'
-import { batchLimit, editProfile, integer, sourceId, type BindingState, type BindingView, type Profile } from '../controls/profiles'
-import { isName, show, type Value } from '../sim/lisp'
-import type { Settings } from '../sim/settings'
-import { bindingInputs, bindingTargets, outputName } from './binding-catalog'
-import type { Line } from './command-log'
-import type { Candidate } from './completion'
+import { batchLimit, editProfile, integer, sourceId, type BindingState, type BindingView, type Profile } from '@waterfallsim/studio/controls/profiles'
+import { isName, show, type Value } from '@waterfallsim/studio/scene/lisp'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { bindingInputs, bindingTargets, outputName } from '@waterfallsim/studio/ui/binding-catalog'
+import type { Line } from '@waterfallsim/studio/ui/command-log'
+import type { Candidate } from '@waterfallsim/studio/ui/completion'
 
 export const bindingCommands = [
   ['bindings', '(bindings "pad:b11")', 'List one input or omit it for all assignments. Each row gives source, target, percent, shape, attack ms, release ms and mode.'],

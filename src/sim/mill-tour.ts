@@ -1,7 +1,7 @@
-import { airRecipes } from './airjet'
-import { millRecipes } from './industrial'
-import type { ReelScene } from './reels'
-import { shoot, cascade, dissolve } from './shoot'
+import { airRecipes } from '@waterfallsim/studio/scene/airjet'
+import { millRecipes } from '@waterfallsim/studio/scene/industrial'
+import type { ReelScene } from '@waterfallsim/studio/scene/reels'
+import { shoot, cascade, dissolve } from '@waterfallsim/studio/scene/shoot'
 
 const shift = shoot(
   {

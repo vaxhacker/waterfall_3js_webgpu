@@ -1,4 +1,4 @@
-import type { Settings } from './settings'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 export const plantLayouts = ['Wild bank', 'Waterside', 'Grove', 'Cultivated'] as const
 export const hempForms = [

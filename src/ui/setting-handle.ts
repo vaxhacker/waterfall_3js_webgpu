@@ -1,11 +1,11 @@
-import { inputDispatcher } from '../controls/input-dispatcher'
+import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import { css, html, nothing, type CSSResultArray, type PropertyDeclarations, type PropertyValues, type TemplateResult } from 'lit'
-import { controls, type Parameter } from '../sim/settings'
-import { emit } from './events'
-import { GestureAxis } from './gesture-axis'
-import { PressDrag } from './press-drag'
-import { ScenePart } from './scene-part'
-import { keyed } from './setting-step'
+import { controls, type Parameter } from '@waterfallsim/studio/scene/settings'
+import { emit } from '@waterfallsim/studio/ui/events'
+import { GestureAxis } from '@waterfallsim/studio/ui/gesture-axis'
+import { PressDrag } from '@waterfallsim/studio/ui/press-drag'
+import { ScenePart } from '@waterfallsim/studio/ui/scene-part'
+import { keyed } from '@waterfallsim/studio/ui/setting-step'
 
 interface Handle {
   label: string

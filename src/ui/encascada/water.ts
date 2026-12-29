@@ -1,7 +1,7 @@
-import type { Ink, Point } from '../reference/brush'
-import { fade, shape } from '../reference/brush'
-import { tileNoise } from '../reference/noise'
-import { clamp, smooth } from '../reference/relief'
+import type { Ink, Point } from '@waterfallsim/studio/ui/reference/brush'
+import { fade, shape } from '@waterfallsim/studio/ui/reference/brush'
+import { tileNoise } from '@waterfallsim/studio/ui/reference/noise'
+import { clamp, smooth } from '@waterfallsim/studio/ui/reference/relief'
 
 const gravity = 9.81
 

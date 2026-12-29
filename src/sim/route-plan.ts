@@ -1,11 +1,11 @@
-import { drumSignalFields } from './break-score'
-import { grainSignalFields, grainSource } from './grain-score'
-import { isMacro, macroKeys, type MacroKey, type MacroTarget } from './macro-dials'
-import { macros, routedMacros } from './macros'
-import { slideHolds } from './rock-slide'
-import { scoreSource } from './scene-signals'
-import { modulationClocks as internal } from './setting-options'
-import type { Parameter, Settings } from './settings'
+import { drumSignalFields } from '@waterfallsim/studio/scene/break-score'
+import { grainSignalFields, grainSource } from '@waterfallsim/studio/scene/grain-score'
+import { isMacro, macroKeys, type MacroKey, type MacroTarget } from '@waterfallsim/studio/scene/macro-dials'
+import { macros, routedMacros } from '@waterfallsim/studio/scene/macros'
+import { slideHolds } from '@waterfallsim/studio/scene/rock-slide'
+import { scoreSource } from '@waterfallsim/studio/scene/scene-signals'
+import { modulationClocks as internal } from '@waterfallsim/studio/scene/setting-options'
+import type { Parameter, Settings } from '@waterfallsim/studio/scene/settings'
 
 // A mapping back into its score reads the written pattern. Ordinary
 // followers hear the played accents and grain windows.

@@ -1,9 +1,9 @@
-import { inputDispatcher } from '../controls/input-dispatcher'
+import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import { html, LitElement, nothing, type PropertyValues } from 'lit'
-import { defaults, type Parameter } from '../sim/settings'
-import { DialGesture } from './dial-gesture'
-import { emit } from './events'
-import { SceneGesture } from './scene-gesture'
+import { defaults, type Parameter } from '@waterfallsim/studio/scene/settings'
+import { DialGesture } from '@waterfallsim/studio/ui/dial-gesture'
+import { emit } from '@waterfallsim/studio/ui/events'
+import { SceneGesture } from '@waterfallsim/studio/ui/scene-gesture'
 import styles from './styles/beat-dial.css'
 
 // The label at each stop is short enough to sit around the knob. Keep

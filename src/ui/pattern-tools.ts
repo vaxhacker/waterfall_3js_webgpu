@@ -1,8 +1,8 @@
 import { html, LitElement, svg } from 'lit'
-import { emit } from './events'
-import { type PatternName, patterns } from './push-pattern'
+import { emit } from '@waterfallsim/studio/ui/events'
+import { type PatternName, patterns } from '@waterfallsim/studio/ui/push-pattern'
 import styles from './styles/pattern-tools.css'
-import './surge-bar'
+import '@waterfallsim/studio/ui/surge-bar'
 
 /** One push for every bar, later ones higher, as on the board. */
 const pictures = Object.entries(patterns).map(([name, pushes]) => ({

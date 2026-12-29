@@ -1,5 +1,5 @@
 import type { ReactiveController, ReactiveControllerHost } from 'lit'
-import { achievementById } from './catalog'
+import { achievementById } from '@waterfallsim/studio/achievements/catalog'
 
 // Tracking is a view preference. Unstarring never writes achievement progress.
 const key = 'cascade.achievementStars.v1'

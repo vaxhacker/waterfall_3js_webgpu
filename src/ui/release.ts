@@ -1,6 +1,6 @@
-import { logger } from '../sim/event-log'
-import { type Broadcast, BroadcastWatch } from './broadcast'
-import { foundation } from './foundation'
+import { logger } from '@waterfallsim/studio/scene/event-log'
+import { type Broadcast, BroadcastWatch } from '@waterfallsim/studio/ui/broadcast'
+import { foundation } from '@waterfallsim/studio/ui/foundation'
 import { LitElement, css, html, nothing } from 'lit'
 
 const storageKey = 'cascade:resume'

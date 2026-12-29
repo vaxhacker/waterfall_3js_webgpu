@@ -1,6 +1,6 @@
 import { stereoAnalysers } from '@waterfallsim/sdk/audio/nodes'
-import { bandEnd, bandSpan, bandStart, beacons, foldBand, reception, swellGain } from './spirit-design'
-import type { VoiceBuilder, VoiceReading } from './voice'
+import { bandEnd, bandSpan, bandStart, beacons, foldBand, reception, swellGain } from '@waterfallsim/studio/scene/spirit-design'
+import type { VoiceBuilder, VoiceReading } from '@waterfallsim/studio/scene/voice'
 
 export interface SpiritReading extends VoiceReading {
   /** Peak dBFS per 100 Hz band, from DC to 8 kHz. Reused on the next read. */

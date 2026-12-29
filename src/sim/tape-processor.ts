@@ -1,9 +1,9 @@
-import { triode } from '../audio/triode'
-import { oxide } from '../audio/oxide'
-import { headDials, headKeys } from './tape-design'
-import { tapeKernel, type TapeFrame } from './tape-kernel'
-import { workletInput } from './worklet-input'
-import { meterFeed } from './worklet-meter'
+import { triode } from '@waterfallsim/studio/audio/triode'
+import { oxide } from '@waterfallsim/studio/audio/oxide'
+import { headDials, headKeys } from '@waterfallsim/studio/scene/tape-design'
+import { tapeKernel, type TapeFrame } from '@waterfallsim/studio/scene/tape-kernel'
+import { workletInput } from '@waterfallsim/studio/scene/worklet-input'
+import { meterFeed } from '@waterfallsim/studio/scene/worklet-meter'
 
 // AudioWorkletGlobalScope is separate from the DOM and has no imports.
 declare const sampleRate: number

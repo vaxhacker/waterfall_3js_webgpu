@@ -1,6 +1,6 @@
 import type { audioNodes } from '@waterfallsim/sdk/audio/nodes'
-import type { TrackId } from './insert-design'
-import type { AreaResponse } from './environmental-acoustics'
+import type { TrackId } from '@waterfallsim/studio/scene/insert-design'
+import type { AreaResponse } from '@waterfallsim/studio/scene/environmental-acoustics'
 
 export type EchoTest = { track?: TrackId | undefined } & (
   | { mode: 'mix'; area?: AreaResponse | undefined; previewTaps?: boolean }

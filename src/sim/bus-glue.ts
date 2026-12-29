@@ -1,9 +1,9 @@
-import { audioModule, sceneFailure } from './audio-module'
+import { audioModule, sceneFailure } from '@waterfallsim/studio/scene/audio-module'
 import { glideLead } from '@waterfallsim/sdk/audio/nodes'
-import { delayBank } from './audio-timing'
-import { watchMeter } from './worklet-meter'
-import { aheadSeconds, glueKeys, type GlueDesign } from './glue-design'
-import { processorName, processorSource, type GlueMeter } from './glue-processor'
+import { delayBank } from '@waterfallsim/studio/scene/audio-timing'
+import { watchMeter } from '@waterfallsim/studio/scene/worklet-meter'
+import { aheadSeconds, glueKeys, type GlueDesign } from '@waterfallsim/studio/scene/glue-design'
+import { processorName, processorSource, type GlueMeter } from '@waterfallsim/studio/scene/glue-processor'
 
 export type KeyReader = (source: number) => number | undefined
 export type GlueReading = GlueMeter & { state: 'loading' | 'active' | 'waiting' | 'unavailable' }

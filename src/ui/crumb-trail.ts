@@ -1,7 +1,7 @@
 import { html, LitElement } from 'lit'
-import { emit } from './events'
-import { foundation } from './foundation'
-import { icon } from './icons'
+import { emit } from '@waterfallsim/studio/ui/events'
+import { foundation } from '@waterfallsim/studio/ui/foundation'
+import { icon } from '@waterfallsim/studio/ui/icons'
 import styles from './styles/crumb-trail.css'
 
 export interface Crumb {

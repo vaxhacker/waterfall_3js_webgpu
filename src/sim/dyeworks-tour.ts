@@ -1,8 +1,8 @@
-import type { ReelCue } from './reels'
-import type { Settings } from './settings'
-import { withLiquid } from './liquids'
-import { dissolve, shoot } from './shoot'
-import type { ShotMove } from './shot'
+import type { ReelCue } from '@waterfallsim/studio/scene/reels'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { withLiquid } from '@waterfallsim/studio/scene/liquids'
+import { dissolve, shoot } from '@waterfallsim/studio/scene/shoot'
+import type { ShotMove } from '@waterfallsim/studio/scene/shot'
 
 // One bolt of cloth goes through a dye works. It arrives white with a single
 // stitch in it, is marbled, printed by the sun, folded like candy and pulled

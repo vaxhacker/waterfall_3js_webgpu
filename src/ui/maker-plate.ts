@@ -1,6 +1,6 @@
 import { html, LitElement } from 'lit'
-import { brand } from '../brand'
-import './company-seal'
+import { brand } from '@waterfallsim/studio/app/brand'
+import '@waterfallsim/studio/ui/company-seal'
 import styles from './styles/maker-plate.css'
 
 /** The maker's name on an instrument: the company seal and the engraved

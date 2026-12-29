@@ -1,5 +1,5 @@
-import { watchRegions } from './meter-regions'
-import { regionMargins, windowRegions } from './window-regions'
+import { watchRegions } from '@waterfallsim/studio/ui/meter-regions'
+import { regionMargins, windowRegions } from '@waterfallsim/studio/ui/window-regions'
 
 const desks = new WeakMap<ShadowRoot, ReturnType<typeof desk>>()
 

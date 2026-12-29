@@ -1,7 +1,7 @@
-import { inputDispatcher } from '../controls/input-dispatcher'
+import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import { html, LitElement } from 'lit'
-import { placeOnLip, type LipLine } from '../sim/surge-view'
-import { emit } from './events'
+import { placeOnLip, type LipLine } from '@waterfallsim/studio/scene/surge-view'
+import { emit } from '@waterfallsim/studio/ui/events'
 import styles from './styles/lip-launcher.css'
 
 /** A push to send over the lip, from -1 at its left end to 1 at its right. */

@@ -1,7 +1,7 @@
-import { controls } from '../sim/settings'
-import { MotionPad } from './motion-pad'
-import { sliderValue } from './shroomz-play'
-import type { ShroomPage, ShroomSlider } from './shroomz-settings'
+import { controls } from '@waterfallsim/studio/scene/settings'
+import { MotionPad } from '@waterfallsim/studio/ui/motion-pad'
+import { sliderValue } from '@waterfallsim/studio/ui/shroomz-play'
+import type { ShroomPage, ShroomSlider } from '@waterfallsim/studio/ui/shroomz-settings'
 
 type Page = Exclude<ShroomPage, 'Grove'>
 const axes = {

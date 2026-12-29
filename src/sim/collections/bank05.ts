@@ -1,4 +1,4 @@
-import type { Settings } from '../settings'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 export const bank05 = {
   // Topology

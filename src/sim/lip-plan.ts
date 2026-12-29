@@ -1,6 +1,6 @@
-import { defineDials } from '@waterfallsim/sdk/parameters'
-import { readLetters, writeLetters } from './letters'
-import { settingGroup } from './setting-group'
+import { defineDials } from '@waterfallsim/sdk/parameters/dials'
+import { readLetters, writeLetters } from '@waterfallsim/studio/scene/letters'
+import { settingGroup } from '@waterfallsim/studio/scene/setting-group'
 
 /** Across and half width are thousandths of the channel. Back is in cm,
  * height is a percentage of the cut and yaw is in degrees. */

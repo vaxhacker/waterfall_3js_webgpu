@@ -1,5 +1,5 @@
-import { defineDials } from '@waterfallsim/sdk/parameters'
-import { settingGroup } from './setting-group'
+import { defineDials } from '@waterfallsim/sdk/parameters/dials'
+import { settingGroup } from '@waterfallsim/studio/scene/setting-group'
 
 export const debrisForms = ['Crates', 'Logs', 'Branches', 'Leaves', 'Driftwood', 'Trash'] as const
 export type DebrisForm = typeof debrisForms[number]

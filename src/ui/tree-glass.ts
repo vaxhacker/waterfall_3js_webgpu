@@ -1,5 +1,5 @@
-import type { TreeShot } from '../gpu/christmas/monitor'
-import { SceneGlass } from './scene-glass'
+import type { TreeShot } from '@waterfallsim/studio/graphics/christmas/monitor'
+import { SceneGlass } from '@waterfallsim/studio/ui/scene-glass'
 import styles from './styles/deer-glass.css'
 
 /** One Christmas tree with everything on it, drawn by the scene's renderer.

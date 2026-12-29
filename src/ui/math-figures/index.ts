@@ -1,16 +1,16 @@
-import type { Topic } from '../../sim/equations'
-import type { MathFigure } from './frame'
-import { combustion, heat } from './heat'
-import { lens } from './film'
-import { lighting, optics } from './light'
-import { flock, objects, weather, wind } from './motion'
-import { modulation } from './modulation'
-import { space } from './space'
-import { fall, water } from './water'
-import { waves } from './waves'
+import type { Topic } from '@waterfallsim/studio/scene/equations'
+import type { MathFigure } from '@waterfallsim/studio/ui/math-figures/frame'
+import { combustion, heat } from '@waterfallsim/studio/ui/math-figures/heat'
+import { lens } from '@waterfallsim/studio/ui/math-figures/film'
+import { lighting, optics } from '@waterfallsim/studio/ui/math-figures/light'
+import { flock, objects, weather, wind } from '@waterfallsim/studio/ui/math-figures/motion'
+import { modulation } from '@waterfallsim/studio/ui/math-figures/modulation'
+import { space } from '@waterfallsim/studio/ui/math-figures/space'
+import { fall, water } from '@waterfallsim/studio/ui/math-figures/water'
+import { waves } from '@waterfallsim/studio/ui/math-figures/waves'
 
-export type { MathFigure, MathFrame } from './frame'
-export { splashPace } from './water'
+export type { MathFigure, MathFrame } from '@waterfallsim/studio/ui/math-figures/frame'
+export { splashPace } from '@waterfallsim/studio/ui/math-figures/water'
 
 /** The pictures for each tab of Live math, in reading order. */
 export const mathFigures: Record<Topic | 'Overview', readonly MathFigure[]> = {

@@ -1,5 +1,5 @@
-import type { ReelScene } from './reels'
-import { dissolve, shoot } from './shoot'
+import type { ReelScene } from '@waterfallsim/studio/scene/reels'
+import { dissolve, shoot } from '@waterfallsim/studio/scene/shoot'
 
 // The same six looks can be recalled on any bank in World. Each of these
 // compositions also has its own editable setting, light and camera path.

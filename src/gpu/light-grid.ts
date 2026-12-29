@@ -1,6 +1,6 @@
 import type { Matrix4 } from 'three'
 import source from './light-grid.wgsl'
-import { MeshSurvey, type Support } from './mesh-survey'
+import { MeshSurvey, type Support } from '@waterfallsim/studio/graphics/mesh-survey'
 
 const pipelines = new WeakMap<GPUDevice, GPUComputePipeline>()
 

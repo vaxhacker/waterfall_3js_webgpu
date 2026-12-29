@@ -1,9 +1,9 @@
 /** The pool of AUDIOWARMER with its two needles. It only shows: the drive dial
  * below it takes the hand and the keyboard. */
 import { html, LitElement } from 'lit'
-import type { StripReading } from '../sim/strip-worklet'
-import { drawSpring } from './spring-scene'
-import { VisibleMeter } from './visible-meter'
+import type { StripReading } from '@waterfallsim/studio/scene/strip-worklet'
+import { drawSpring } from '@waterfallsim/studio/ui/spring-scene'
+import { VisibleMeter } from '@waterfallsim/studio/ui/visible-meter'
 import style from './styles/spring-pool.css'
 
 export class SpringPool extends LitElement {

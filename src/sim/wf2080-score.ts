@@ -1,6 +1,6 @@
-import { moodStep, writtenRoot } from './mood-design'
-import { draw } from './note'
-import { barsOf, type WfPart, type WfSound, type Wf2080Settings } from './wf2080-design'
+import { moodStep, writtenRoot } from '@waterfallsim/studio/scene/mood-design'
+import { draw } from '@waterfallsim/studio/scene/note'
+import { barsOf, type WfPart, type WfSound, type Wf2080Settings } from '@waterfallsim/studio/scene/wf2080-design'
 
 /** The same bar always holds the same chord, wherever playback began. */
 export function wfDegree(sound: WfSound, s: Wf2080Settings, bar: number) {

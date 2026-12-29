@@ -61,7 +61,14 @@ async function consume(folder, example, modules, helpers = []) {
     platform: 'browser', format: 'esm', metafile: true, target: 'es2022',
   })
   const inputs = Object.keys(metafile.inputs)
-  const entries = modules.map(id => installed + '/' + id + '.js')
+  const parts = {
+    'audio/eq': ['audio/eq/bands', 'audio/eq/graph', 'audio/eq/plot', 'audio/eq/presets'],
+    controls: ['controls/range', 'controls/select', 'controls/toggle', 'controls/duration'],
+    parameters: ['parameters/dials'],
+    history: ['history/tree'],
+    input: ['input/focus', 'input/names', 'input/gamepads'],
+  }
+  const entries = modules.flatMap(id => [id, ...(parts[id] ?? [])]).map(id => installed + '/' + id + '.js')
   for (const entry of entries) assert.ok(inputs.includes(entry), entry)
   for (const dep of inputs) {
     if (dep === file || helpers.includes(dep) || entries.includes(dep)) continue

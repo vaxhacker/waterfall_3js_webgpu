@@ -1,7 +1,7 @@
-import { advance, observer, orbitAt, wrapDegrees, type Axis } from './orrery'
-import type { Settings } from './settings'
-import { bearings, moveBody, type Body, type SkyEdit } from './sky-edit'
-import type { Sky } from './sky-state'
+import { advance, observer, orbitAt, wrapDegrees, type Axis } from '@waterfallsim/studio/scene/orrery'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { bearings, moveBody, type Body, type SkyEdit } from '@waterfallsim/studio/scene/sky-edit'
+import type { Sky } from '@waterfallsim/studio/scene/sky-state'
 
 const rad = Math.PI / 180
 const round = (value: number, digits = 6) => Number(value.toFixed(digits))

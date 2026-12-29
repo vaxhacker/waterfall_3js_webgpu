@@ -1,5 +1,5 @@
-import { chipFS, plainVS } from './boulder-shaders'
-import { askProgram } from './gl-build'
+import { chipFS, plainVS } from '@waterfallsim/studio/ui/boulder-shaders'
+import { askProgram } from '@waterfallsim/studio/ui/gl-build'
 
 export interface GlProgram {
   program: WebGLProgram

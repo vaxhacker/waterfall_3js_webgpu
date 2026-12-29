@@ -7,9 +7,9 @@
  * `npm run sound-levels` measures it again.
  */
 import measured from './arrival-levels.json'
-import { routedDial as automated } from './macro-dials'
-import { busGain, mixerBuses, mixKey, type Strip } from './mixer'
-import type { Parameter, Settings } from './settings'
+import { routedDial as automated } from '@waterfallsim/studio/scene/macro-dials'
+import { busGain, mixerBuses, mixKey, type Strip } from '@waterfallsim/studio/scene/mixer'
+import type { Parameter, Settings } from '@waterfallsim/studio/scene/settings'
 
 export type Source = (typeof mixerBuses)[number]['sources'][number]
 const levels: Partial<Record<Source, Readonly<Record<string, number>>>> = measured

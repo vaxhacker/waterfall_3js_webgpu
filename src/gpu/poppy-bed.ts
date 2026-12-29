@@ -1,12 +1,12 @@
 import { Frustum, Sphere, type Vector3, Vector4, WebGPUCoordinateSystem, type Matrix4 } from 'three'
-import { poppyKinds, poppyLife, stemStage, type PoppyKind } from '../sim/poppies'
-import { slideBuries, slideShape } from '../sim/rock-slide'
-import type { Settings } from '../sim/settings'
-import type { Terrain } from '../sim/terrain'
-import { ownSites, plantSite } from './planting'
-import { bankPlan } from './bank-plan'
-import { buildPoppies, type Shape } from './poppy-mesh'
-import { linearProjection, mirrorExtent } from './scan-visibility'
+import { poppyKinds, poppyLife, stemStage, type PoppyKind } from '@waterfallsim/studio/scene/poppies'
+import { slideBuries, slideShape } from '@waterfallsim/studio/scene/rock-slide'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import type { Terrain } from '@waterfallsim/studio/scene/terrain'
+import { ownSites, plantSite } from '@waterfallsim/studio/graphics/planting'
+import { bankPlan } from '@waterfallsim/studio/graphics/bank-plan'
+import { buildPoppies, type Shape } from '@waterfallsim/studio/graphics/poppy-mesh'
+import { linearProjection, mirrorExtent } from '@waterfallsim/studio/graphics/scan-visibility'
 
 // Six rows for each kind, as the shader reads them: rim colour and petal
 // length; base colour and mark size; mark colour and fringe; pollen colour and

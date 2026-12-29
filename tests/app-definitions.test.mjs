@@ -1,7 +1,8 @@
 // One definition is all that a new app takes, besides its element.
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
-import { dirname, resolve } from 'node:path'
+import { createRequire } from 'node:module'
+import { resolve } from 'node:path'
 import { test } from 'node:test'
 import { build } from 'esbuild'
 
@@ -179,18 +180,18 @@ test('every defined app stands in the menu once, and its element is loaded', asy
   assert.deepEqual([...listed].sort(), Object.keys(m.appDirectory).sort())
   assert.deepEqual(m.definedApps.map(({ id }) => id).sort(), [...m.instrumentIds].sort())
   const list = resolve('src/ui/instrument-studios.ts')
+  const studio = createRequire(list)
   const studios = await readFile(list, 'utf8')
   const files = await Promise.all(
-    [...studios.matchAll(/^import '(\..*)'/gm)].map(([, path]) =>
-      readFile(resolve(dirname(list), `${path}.ts`), 'utf8').catch(() => ''),
-    ),
+    [...studios.matchAll(/^import '(@waterfallsim\/studio\/[^']+)'/gm)]
+      .map(([, id]) => readFile(studio.resolve(id), 'utf8')),
   )
   // The shell needs the loupe before the studios load. The encyclopedia
   // has its own lazy bundle shared by previews and open windows.
-  const view = await readFile(resolve(dirname(list), 'instrument-view.ts'), 'utf8')
-  for (const path of ['./loupe', './encascada/encascada-book']) {
-    assert.ok(view.includes(`'${path}'`))
-    files.push(await readFile(resolve(dirname(list), `${path}.ts`), 'utf8'))
+  const view = await readFile(studio.resolve('@waterfallsim/studio/ui/instrument-view'), 'utf8')
+  for (const id of ['@waterfallsim/studio/ui/loupe', '@waterfallsim/studio/ui/encascada/encascada-book']) {
+    assert.ok(view.includes(`'${id}'`))
+    files.push(await readFile(studio.resolve(id), 'utf8'))
   }
   for (const { element } of m.definedApps)
     if (element !== 'trial-studio')
@@ -240,9 +241,10 @@ test('each cliff grip reaches the full slider range and clamps beyond the drawin
 test('instrument ownership does not construct the Explorer search index or import navigation', async () => {
   const { metafile } = await build({
     entryPoints: ['src/ui/instrument-catalog.ts'], bundle: true, write: false, metafile: true,
-    format: 'esm', packages: 'external',
+    format: 'esm', external: ['lit', 'three'],
     loader: { '.bin': 'empty', '.css': 'empty', '.wgsl': 'empty', '.webp': 'empty', '.svg': 'empty' },
   })
+  assert.ok(Object.keys(metafile.inputs).length > 1)
   for (const name of ['catalog', 'paths', 'mixer-address', 'instrument-entry'])
     assert.ok(!metafile.inputs['src/ui/' + name + '.ts'], name)
 })

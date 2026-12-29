@@ -1,4 +1,4 @@
-import { configuredDials } from './configured-dials'
+import { configuredDials } from '@waterfallsim/studio/scene/configured-dials'
 import blkholeDials from './config/inserts/blkhole.json'
 
 export const holeModels = ['Original', 'DSP4000 · Dark hall', 'H8000 · Wide orbit', 'Space · Swell'] as const

@@ -1,4 +1,4 @@
-import { padChannels } from './input-names'
+import { padChannels } from '@waterfallsim/sdk/input/names'
 
 /** A browser Gamepad or a host-provided reading of the same controls. */
 export interface PadSnapshot {

@@ -1,7 +1,7 @@
 import { html, svg, nothing } from 'lit'
-import { envelopeTimes, frequency, lfoEnvelope, oscillator, type Channel } from '../sim/modulation'
-import type { Settings } from '../sim/settings'
-import { reading as dialReading } from './setting-step'
+import { envelopeTimes, frequency, lfoEnvelope, oscillator, type Channel } from '@waterfallsim/studio/scene/modulation'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { reading as dialReading } from '@waterfallsim/studio/ui/setting-step'
 
 const ranges = [.1, .25, .5, 1, 2, 5, 10, 20, 50, 100]
 

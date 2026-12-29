@@ -1,8 +1,8 @@
-import { riverFlow, riverVelocity } from '../sim/environment'
-import { riverCut, stationWidth } from '../sim/channel'
-import { center } from '../sim/river-line'
-import type { Settings } from '../sim/settings'
-import { clamp, ease, mix, type Point, wash } from './plate-brush'
+import { riverFlow, riverVelocity } from '@waterfallsim/studio/scene/environment'
+import { riverCut, stationWidth } from '@waterfallsim/studio/scene/channel'
+import { center } from '@waterfallsim/studio/scene/river-line'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { clamp, ease, mix, type Point, wash } from '@waterfallsim/studio/ui/plate-brush'
 
 /** Drawing units of the whole plate. */
 export const sheetWidth = 628

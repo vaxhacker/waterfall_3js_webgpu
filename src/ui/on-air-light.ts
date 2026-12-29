@@ -1,8 +1,8 @@
 import { html, LitElement, nothing } from 'lit'
-import { type Broadcast, BroadcastWatch } from './broadcast'
-import { emit } from './events'
-import { foundation } from './foundation'
-import { clock } from './on-air-clock'
+import { type Broadcast, BroadcastWatch } from '@waterfallsim/studio/ui/broadcast'
+import { emit } from '@waterfallsim/studio/ui/events'
+import { foundation } from '@waterfallsim/studio/ui/foundation'
+import { clock } from '@waterfallsim/studio/ui/on-air-clock'
 import styles from './styles/on-air-light.css'
 
 /** A small lamp in the toolbar while a stream runs. It dips each time data

@@ -1,8 +1,8 @@
-import { fallenAfter, gravity } from '../../../encyclopedia/models/falling'
-import { bevel, dot, fade, shadow, shape, texture, type Ink, type Point } from '../../reference/brush'
-import { rock } from '../rocks'
-import { curtainSheet, deep, mist, stream } from '../water'
-import { wood } from './retreat'
+import { fallenAfter, gravity } from '@waterfallsim/studio/encyclopedia/models/falling'
+import { bevel, dot, fade, shadow, shape, texture, type Ink, type Point } from '@waterfallsim/studio/ui/reference/brush'
+import { rock } from '@waterfallsim/studio/ui/encascada/rocks'
+import { curtainSheet, deep, mist, stream } from '@waterfallsim/studio/ui/encascada/water'
+import { wood } from '@waterfallsim/studio/ui/encascada/pictures/retreat'
 
 export const size = { width: 680, height: 400, margin: 34 } as const
 const top = 58

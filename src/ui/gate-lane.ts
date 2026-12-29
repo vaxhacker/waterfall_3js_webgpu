@@ -1,10 +1,10 @@
 /** The sound of the last seconds as running water, with the line of Gate laid
  * across it. Drag the line up or down. At the right stands the gate itself. */
-import { inputDispatcher } from '../controls/input-dispatcher'
+import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import { html, type PropertyValues } from 'lit'
-import { gate } from '../sim/gate-design'
-import { InsertPad } from './insert-pad'
-import { clamp, tenth } from './motion-pad'
+import { gate } from '@waterfallsim/studio/scene/gate-design'
+import { InsertPad } from '@waterfallsim/studio/ui/insert-pad'
+import { clamp, tenth } from '@waterfallsim/studio/ui/motion-pad'
 import style from './styles/gate-lane.css'
 
 const [, lowest, highest] = gate.controls.audioGateThreshold

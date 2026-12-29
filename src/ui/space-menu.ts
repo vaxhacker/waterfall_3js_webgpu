@@ -1,6 +1,6 @@
-import { combChords, combVoices, dubModels, echoHeads, echoModels, echoModes, transport } from '../sim/space-design'
-import { modelMenu } from './insert-model'
-import { orbits, ship, tape, teeth } from './space-display'
+import { combChords, combVoices, dubModels, echoHeads, echoModels, echoModes, transport } from '@waterfallsim/studio/scene/space-design'
+import { modelMenu } from '@waterfallsim/studio/ui/insert-model'
+import { orbits, ship, tape, teeth } from '@waterfallsim/studio/ui/space-display'
 
 const engines = [
   'Four paths feed a drifting band back into the room.',

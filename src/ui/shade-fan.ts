@@ -1,4 +1,4 @@
-import { snap } from './press-drag'
+import { snap } from '@waterfallsim/studio/ui/press-drag'
 
 /** A color of the stone: a hue in degrees and a saturation from 0 to 1. */
 export interface Shade { hue: number, saturation: number }

@@ -1,6 +1,6 @@
-import { lip } from '../sim/pool-flow'
-import type { Settings } from '../sim/settings'
-import type { Box, PoolView } from './flow-lines'
+import { lip } from '@waterfallsim/studio/scene/pool-flow'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import type { Box, PoolView } from '@waterfallsim/studio/ui/flow-lines'
 
 /** Pixels around the ring of the whirlpool that its handles take. */
 const hands = 76

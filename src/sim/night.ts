@@ -1,5 +1,5 @@
-import { habitat, hearth, soundBeds } from './scene-sounds'
-import type { Settings } from './settings'
+import { habitat, hearth, soundBeds } from '@waterfallsim/studio/scene/scene-sounds'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 const night = {
   sky: 'Moonlight',
   backdrop: 'Rogland night',

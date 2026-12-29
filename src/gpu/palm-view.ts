@@ -1,11 +1,11 @@
-import { bendSpace, type Point } from '../sim/bent-space'
-import { CameraRig } from '../sim/camera'
-import { designerUniforms } from '../sim/designer'
-import { inPicture } from '../sim/scene-crop'
-import { authoredSettings, draftFrame, type Settings } from '../sim/settings'
-import { waterMark } from '../sim/shot'
-import { palmForms } from './palm-kinds'
-import type { Palm } from './palm-sites'
+import { bendSpace, type Point } from '@waterfallsim/studio/scene/bent-space'
+import { CameraRig } from '@waterfallsim/studio/scene/camera'
+import { designerUniforms } from '@waterfallsim/studio/scene/designer'
+import { inPicture } from '@waterfallsim/studio/scene/scene-crop'
+import { authoredSettings, draftFrame, type Settings } from '@waterfallsim/studio/scene/settings'
+import { waterMark } from '@waterfallsim/studio/scene/shot'
+import { palmForms } from '@waterfallsim/studio/graphics/palm-kinds'
+import type { Palm } from '@waterfallsim/studio/graphics/palm-sites'
 
 export type Spot = readonly [x: number, z: number]
 const unit = (x: number, z: number): Spot => {

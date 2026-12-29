@@ -1,6 +1,6 @@
-import type { XmasLightColor, XmasLightShow } from '../../sim/christmas'
-import type { Settings } from '../../sim/settings'
-import { waveRound, type XmasPart } from './parts'
+import type { XmasLightColor, XmasLightShow } from '@waterfallsim/studio/scene/christmas'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { waveRound, type XmasPart } from '@waterfallsim/studio/graphics/christmas/parts'
 import {
   boughPoint,
   dice,
@@ -10,8 +10,8 @@ import {
   twigsOf,
   type ChristmasTree,
   type Point3,
-} from './shape'
-import { drawings } from './passes'
+} from '@waterfallsim/studio/graphics/christmas/shape'
+import { drawings } from '@waterfallsim/studio/graphics/christmas/passes'
 
 type Color = readonly [number, number, number]
 /** Bulbs of each string in linear light, in the order they sit on the wire. */

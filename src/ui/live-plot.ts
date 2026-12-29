@@ -1,9 +1,9 @@
 import { html, LitElement, nothing, type PropertyValues } from 'lit'
-import { emit } from './events'
-import { foundation } from './foundation'
-import { PlotPen, type Point } from './plot-pen'
-import { PressDrag } from './press-drag'
-import { watchMeter } from './window-stack'
+import { emit } from '@waterfallsim/studio/ui/events'
+import { foundation } from '@waterfallsim/studio/ui/foundation'
+import { PlotPen, type Point } from '@waterfallsim/studio/ui/plot-pen'
+import { PressDrag } from '@waterfallsim/studio/ui/press-drag'
+import { watchMeter } from '@waterfallsim/studio/ui/window-stack'
 import styles from './styles/live-plot.css'
 
 /** A picture of some values. `draw` gets the same frame the caller passes to

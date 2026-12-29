@@ -1,5 +1,5 @@
-import { controls, type Parameter, type Settings } from '../sim/settings'
-import { webBank } from './vr-world'
+import { controls, type Parameter, type Settings } from '@waterfallsim/studio/scene/settings'
+import { webBank } from '@waterfallsim/studio/ui/vr-world'
 
 type Vr<T> = T extends `vr${string}` ? T : never
 export type WorldKey = Vr<Parameter>

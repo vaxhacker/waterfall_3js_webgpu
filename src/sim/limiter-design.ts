@@ -1,4 +1,4 @@
-import { defineDials } from '@waterfallsim/sdk/parameters'
+import { defineDials } from '@waterfallsim/sdk/parameters/dials'
 
 export const limiter = defineDials({
   audioLimiterBypass: [1, 'Master · Limiter bypass', 0, 1, 1, '',

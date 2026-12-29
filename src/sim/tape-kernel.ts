@@ -1,6 +1,6 @@
-import { triode } from '../audio/triode'
-import { oxide } from '../audio/oxide'
-import type { TapeHead } from './tape-design'
+import { triode } from '@waterfallsim/studio/audio/triode'
+import { oxide } from '@waterfallsim/studio/audio/oxide'
+import type { TapeHead } from '@waterfallsim/studio/scene/tape-design'
 
 export type TapeFrame = TapeHead & { Mix: number }
 export interface TapeMeter {

@@ -1,5 +1,5 @@
-import type { Settings } from '../../sim/settings'
-import type { ChristmasTree } from './shape'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import type { ChristmasTree } from '@waterfallsim/studio/graphics/christmas/shape'
 
 /** The camera, the pool's mirror, the sun's depth map, and the small pictures
  * all around that glass and local reflections read. */

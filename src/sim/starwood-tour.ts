@@ -1,7 +1,7 @@
-import { forgeWheel } from './forge'
-import { hearth } from './scene-sounds'
-import type { ReelScene } from './reels'
-import { cascade, dissolve, shoot } from './shoot'
+import { forgeWheel } from '@waterfallsim/studio/scene/forge'
+import { hearth } from '@waterfallsim/studio/scene/scene-sounds'
+import type { ReelScene } from '@waterfallsim/studio/scene/reels'
+import { cascade, dissolve, shoot } from '@waterfallsim/studio/scene/shoot'
 
 const journey = shoot(
   {

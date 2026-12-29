@@ -1,9 +1,9 @@
-import { advanceRunoff, limitedSlope, maxWaveSteps, stations, transportWeight, type TransitTube } from './transit-tube'
-import { boilAmount, boils, boilSpan, landedShare, liquidShare } from './boil-away'
-import { clockBlock, inBlocks } from './long-clock'
-import { fallTime, tallTime } from './nappe'
-import { sputterValve } from './nozzle'
-import type { Settings } from './settings'
+import { advanceRunoff, limitedSlope, maxWaveSteps, stations, transportWeight, type TransitTube } from '@waterfallsim/studio/scene/transit-tube'
+import { boilAmount, boils, boilSpan, landedShare, liquidShare } from '@waterfallsim/studio/scene/boil-away'
+import { clockBlock, inBlocks } from '@waterfallsim/studio/scene/long-clock'
+import { fallTime, tallTime } from '@waterfallsim/studio/scene/nappe'
+import { sputterValve } from '@waterfallsim/studio/scene/nozzle'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 export const cascadeDefaults = {
   fallDirection: 1,

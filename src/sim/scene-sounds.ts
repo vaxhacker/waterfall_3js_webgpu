@@ -1,7 +1,7 @@
-import type { AudioDesign } from './audio-design'
-import { fireTakes } from './fire-sound'
-import { synthPresets } from './sequencer'
-import { naturePresets } from './wildlife'
+import type { AudioDesign } from '@waterfallsim/studio/scene/audio-design'
+import { fireTakes } from '@waterfallsim/studio/scene/fire-sound'
+import { synthPresets } from '@waterfallsim/studio/scene/sequencer'
+import { naturePresets } from '@waterfallsim/studio/scene/wildlife'
 
 // Small arrangements for the gallery. A layer sets only the controls it
 // names, so a place can combine a particular river, habitat and instrument.

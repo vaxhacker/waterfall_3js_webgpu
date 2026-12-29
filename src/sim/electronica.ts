@@ -1,7 +1,7 @@
-import type { Settings } from './settings'
-import { withLiquid } from './liquids'
-import { sessionPresets } from './audio-design'
-import { synthPresets } from './sequencer'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { withLiquid } from '@waterfallsim/studio/scene/liquids'
+import { sessionPresets } from '@waterfallsim/studio/scene/audio-design'
+import { synthPresets } from '@waterfallsim/studio/scene/sequencer'
 
 type Track = {
   name: string

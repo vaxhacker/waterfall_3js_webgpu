@@ -1,9 +1,9 @@
-import { observeSize } from './observe-size'
+import { observeSize } from '@waterfallsim/studio/ui/observe-size'
 import { html, LitElement, type PropertyValues } from 'lit'
-import type { StyleId } from '../sim/tour-intro'
-import { sheet } from './titles/brushes'
-import { TitlePress } from './titles/press'
-import { titleStyles } from './titles/styles'
+import type { StyleId } from '@waterfallsim/studio/scene/tour-intro'
+import { sheet } from '@waterfallsim/studio/ui/titles/brushes'
+import { TitlePress } from '@waterfallsim/studio/ui/titles/press'
+import { titleStyles } from '@waterfallsim/studio/ui/titles/styles'
 import styles from './styles/title-sample.css'
 
 /** Letters for a picture this small. The painter is the one that viewers see. */

@@ -1,8 +1,8 @@
 import { PerspectiveCamera, WebGPUCoordinateSystem } from 'three'
-import { frameRoom, globalOffset as offset } from './frame/globals'
-import { InstrumentDisplay } from './instrument-display'
-import { type ShroomGrid, shroomIndices } from './shroom-grid'
-import { hash } from './tree-roots'
+import { frameRoom, globalOffset as offset } from '@waterfallsim/studio/graphics/frame/globals'
+import { InstrumentDisplay } from '@waterfallsim/studio/graphics/instrument-display'
+import { type ShroomGrid, shroomIndices } from '@waterfallsim/studio/graphics/shroom-grid'
+import { hash } from '@waterfallsim/studio/graphics/tree-roots'
 import {
   aloft,
   daylight,
@@ -11,7 +11,7 @@ import {
   type WindowFrame,
   type WindowLight,
   WindowStage,
-} from './window-stage'
+} from '@waterfallsim/studio/graphics/window-stage'
 
 export interface ShroomOrbit {
   /** Radians around and above the middle of the specimen. */

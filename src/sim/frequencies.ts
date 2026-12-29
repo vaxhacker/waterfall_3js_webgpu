@@ -1,8 +1,8 @@
-import { flyby, habitat } from './scene-sounds'
-import { sessionNotes } from './audio-design'
-import { cascade, dissolve, shoot } from './shoot'
-import type { Settings } from './settings'
-import type { SlideOptions } from './slides'
+import { flyby, habitat } from '@waterfallsim/studio/scene/scene-sounds'
+import { sessionNotes } from '@waterfallsim/studio/scene/audio-design'
+import { cascade, dissolve, shoot } from '@waterfallsim/studio/scene/shoot'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import type { SlideOptions } from '@waterfallsim/studio/scene/slides'
 
 // Keep one musical phrase in view for a whole shot. Camera beats are slow
 // enough to leave space for the hi-hats, granular water and call responses.

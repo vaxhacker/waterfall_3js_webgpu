@@ -1,8 +1,8 @@
-import { inputDispatcher } from '../controls/input-dispatcher'
+import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import { html, LitElement } from 'lit'
-import { nothingNext, type Completion } from './completion'
-import { emit } from './events'
-import './match-list'
+import { nothingNext, type Completion } from '@waterfallsim/studio/ui/completion'
+import { emit } from '@waterfallsim/studio/ui/events'
+import '@waterfallsim/studio/ui/match-list'
 import styles from './styles/command-prompt.css'
 
 /** The matches that are open: the line they were found in, and the one that

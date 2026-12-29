@@ -1,8 +1,8 @@
-import type { CoverageTextures } from './coverage'
-import type { ScenePipelines } from './pipelines'
-import type { Targets } from './render-targets'
-import { sceneAttachments } from './scene-attachments'
-import { poolFrameBinding } from './scene-layouts'
+import type { CoverageTextures } from '@waterfallsim/studio/graphics/coverage'
+import type { ScenePipelines } from '@waterfallsim/studio/graphics/pipelines'
+import type { Targets } from '@waterfallsim/studio/graphics/render-targets'
+import { sceneAttachments } from '@waterfallsim/studio/graphics/scene-attachments'
+import { poolFrameBinding } from '@waterfallsim/studio/graphics/scene-layouts'
 
 export type CameraBuffers = [scene: GPUBuffer, mirror: GPUBuffer]
 export type SharedResources = [

@@ -1,11 +1,11 @@
-import { appTitles } from '../app-titles'
+import { appTitles } from '@waterfallsim/studio/app/app-titles'
 import { html, svg } from 'lit'
-import type { CameraRig } from '../sim/camera'
-import { draftFrame } from '../sim/frames'
-import type { Settings } from '../sim/settings'
-import { emit } from './events'
-import { framing } from './shot-scope'
-import { ToolControls } from './tool-face'
+import type { CameraRig } from '@waterfallsim/studio/scene/camera'
+import { draftFrame } from '@waterfallsim/studio/scene/frames'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { emit } from '@waterfallsim/studio/ui/events'
+import { framing } from '@waterfallsim/studio/ui/shot-scope'
+import { ToolControls } from '@waterfallsim/studio/ui/tool-face'
 import transport from './styles/transport-controls.css'
 
 class OrbitControls extends ToolControls {

@@ -1,4 +1,4 @@
-import { inputDispatcher } from '../controls/input-dispatcher'
+import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import type { LitElement, ReactiveController } from 'lit'
 
 const frames = 3

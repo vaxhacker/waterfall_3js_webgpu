@@ -1,7 +1,7 @@
-import { inputDispatcher } from '../controls/input-dispatcher'
+import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import { html, LitElement, type PropertyValues } from 'lit'
-import { cropAt, type PhotoCrop, type PhotoProof, type Picture } from '../sim/photo-proof'
-import { foundation } from './foundation'
+import { cropAt, type PhotoCrop, type PhotoProof, type Picture } from '@waterfallsim/studio/scene/photo-proof'
+import { foundation } from '@waterfallsim/studio/ui/foundation'
 import styles from './styles/photo-proof.css'
 
 /** A bounded-size view into the full print. Panning keeps at most one

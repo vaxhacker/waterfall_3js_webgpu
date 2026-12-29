@@ -1,6 +1,6 @@
 import { html, svg } from 'lit'
-import type { ChantReading } from '../sim/chant'
-import { chantLine, chantStyle, type ChantSettings } from '../sim/chant-score'
+import type { ChantReading } from '@waterfallsim/studio/scene/chant'
+import { chantLine, chantStyle, type ChantSettings } from '@waterfallsim/studio/scene/chant-score'
 
 /** Adjacent call and reply on a single time axis. Each entry retains its
  * rest so the cursor can follow the current note even after a tempo edit. */

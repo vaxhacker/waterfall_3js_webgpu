@@ -1,6 +1,6 @@
 import { afterFade, audioNodes } from '@waterfallsim/sdk/audio/nodes'
-import type { DiveTrack } from './dive'
-import type { Settings } from './settings'
+import type { DiveTrack } from '@waterfallsim/studio/scene/dive'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 export type DiveAudio = { mix: number, cutoff: number }
 

@@ -1,9 +1,9 @@
-import { inputDispatcher } from '../controls/input-dispatcher'
+import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import { html, LitElement, nothing } from 'lit'
-import { palmKinds, type PalmKind } from '../sim/palms'
-import { advice } from './advice'
-import { emit } from './events'
-import { palmShape } from './palm-shapes'
+import { palmKinds, type PalmKind } from '@waterfallsim/studio/scene/palms'
+import { advice } from '@waterfallsim/studio/ui/advice'
+import { emit } from '@waterfallsim/studio/ui/events'
+import { palmShape } from '@waterfallsim/studio/ui/palm-shapes'
 import styles from './styles/palm-horizon.css'
 
 const steps: Partial<Record<string, number>> = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }

@@ -1,7 +1,7 @@
-import { parseGist, readGist, readGistHash, type Fetcher, type GistRef } from './gist'
-import { pngSignature, sceneFromPNG } from './png'
-import { readShare, readTourLink } from './share'
-import { maxDocument, plainNames, readCredit, readDocument, SharingError, tooLarge, type SharedDocument } from './shared-document'
+import { parseGist, readGist, readGistHash, type Fetcher, type GistRef } from '@waterfallsim/studio/scene/gist'
+import { pngSignature, sceneFromPNG } from '@waterfallsim/studio/scene/png'
+import { readShare, readTourLink } from '@waterfallsim/studio/scene/share'
+import { maxDocument, plainNames, readCredit, readDocument, SharingError, tooLarge, type SharedDocument } from '@waterfallsim/studio/scene/shared-document'
 
 export type Incoming =
   | { kind: 'gist'; gist: GistRef }

@@ -1,6 +1,6 @@
-import { draw } from './note'
-import { scriptureCuts, type ScriptureScene } from './scripture-design'
-import { landingIndex, scriptureLine, wordMarks } from './scripture-words'
+import { draw } from '@waterfallsim/studio/scene/note'
+import { scriptureCuts, type ScriptureScene } from '@waterfallsim/studio/scene/scripture-design'
+import { landingIndex, scriptureLine, wordMarks } from '@waterfallsim/studio/scene/scripture-words'
 
 /** Settings that decide where the words of a line fall. */
 export type CadenceScene = Pick<ScriptureScene, 'audioTempo' | 'audioSwing' | 'scriptureWords' | 'audioScripturePitch' |

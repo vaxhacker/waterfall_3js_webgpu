@@ -2,7 +2,7 @@
  * Gate, for any strip: sound above a line passes as it is, sound below it is
  * closed off. Its dials and its starting sounds. The sound is in gate-kernel.ts.
  */
-import { configuredDials } from './configured-dials'
+import { configuredDials } from '@waterfallsim/studio/scene/configured-dials'
 import gateDials from './config/inserts/gate.json'
 
 export const gate = configuredDials(gateDials, [

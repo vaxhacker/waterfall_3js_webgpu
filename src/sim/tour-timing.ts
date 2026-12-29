@@ -1,6 +1,6 @@
-import { minHold } from './slides'
-import { fadeTimes, type Cue, type Tour, type TourPlayer } from './tours'
-import { transitionDuration } from './transition'
+import { minHold } from '@waterfallsim/studio/scene/slides'
+import { fadeTimes, type Cue, type Tour, type TourPlayer } from '@waterfallsim/studio/scene/tours'
+import { transitionDuration } from '@waterfallsim/studio/scene/transition'
 
 /** Nominal pass through the player. A presenter can wait and an attack can
  * advance a hold early. Neither changes the stored times on the ruler. */

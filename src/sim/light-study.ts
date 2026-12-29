@@ -1,5 +1,5 @@
-import { flyby } from './scene-sounds'
-import { cascade, dissolve, shoot } from './shoot'
+import { flyby } from '@waterfallsim/studio/scene/scene-sounds'
+import { cascade, dissolve, shoot } from '@waterfallsim/studio/scene/shoot'
 
 const light = shoot(
   {

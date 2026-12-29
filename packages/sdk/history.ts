@@ -1,6 +1,6 @@
-import { HistoryTree, type HistoryStep } from '../../src/sim/history-tree'
+import { HistoryTree, type HistoryStep } from '@waterfallsim/sdk/history/tree'
 
-export { HistoryTree, type HistoryStep, type HistoryCursor } from '../../src/sim/history-tree'
+export { HistoryTree, type HistoryStep, type HistoryCursor } from '@waterfallsim/sdk/history/tree'
 
 export interface DocumentSnapshot<T> {
   readonly version: 1

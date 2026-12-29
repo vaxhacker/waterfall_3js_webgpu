@@ -2,8 +2,8 @@
  * SHROOMZ: mushrooms at the water's edge, and the light they give off. Its
  * window is in shroomz.ts.
  */
-import { defineApp } from './app-definition'
-import { shroomzKeys } from './shroomz-settings'
+import { defineApp } from '@waterfallsim/studio/ui/app-definition'
+import { shroomzKeys } from '@waterfallsim/studio/ui/shroomz-settings'
 
 export const shroomzApp = defineApp({
   id: 'shroomz',

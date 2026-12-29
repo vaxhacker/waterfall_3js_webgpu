@@ -1,7 +1,7 @@
-import { tapeSaturation, tapeBias, tapeStock } from './coating-design'
-import { toneFields, toneInitial, toneKeys, type ToneField } from './strip-eq'
-import { valveBias, valveSag } from './valve-design'
-import { defineDials } from '@waterfallsim/sdk/parameters'
+import { tapeSaturation, tapeBias, tapeStock } from '@waterfallsim/studio/scene/coating-design'
+import { toneFields, toneInitial, toneKeys, type ToneField } from '@waterfallsim/studio/scene/strip-eq'
+import { valveBias, valveSag } from '@waterfallsim/studio/scene/valve-design'
+import { defineDials } from '@waterfallsim/sdk/parameters/dials'
 
 export const tapeReturns = ['TapeA', 'TapeB'] as const
 export type TapeReturn = (typeof tapeReturns)[number]
@@ -21,7 +21,7 @@ export const tapeStation = {
   ValveSag: valveSag,
   Stock: tapeStock,
 } as const
-export { tapeStocks } from './coating-design'
+export { tapeStocks } from '@waterfallsim/studio/scene/coating-design'
 const head = {
   Speed: [
     15,

@@ -1,5 +1,5 @@
 // Generated from Lit controls by npm run play -- --test --interface --write-paths.
-import { additionalLocations, appLocation } from './setting-paths'
+import { additionalLocations, appLocation } from '@waterfallsim/studio/ui/setting-paths'
 
 export const settingLocations:Record<string,string>={
   "A/B › Second scene": "revealLevel sendRevealPool sendRevealSheet sendRevealSpray revealExposure revealBend revealHaze revealDepth sendRevealSky sendRevealStone sendRevealPlants sendRevealProps",

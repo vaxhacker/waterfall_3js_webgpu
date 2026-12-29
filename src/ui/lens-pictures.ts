@@ -1,6 +1,6 @@
 import { html, nothing, svg } from 'lit'
-import { lensProfiles, objectives, opticalFilters, zoomProfile } from '../sim/lens-profiles'
-import type { FaceChoice } from './face-picker'
+import { lensProfiles, objectives, opticalFilters, zoomProfile } from '@waterfallsim/studio/scene/lens-profiles'
+import type { FaceChoice } from '@waterfallsim/studio/ui/face-picker'
 
 type Lens = typeof lensProfiles[number]
 type Filter = typeof opticalFilters[number]

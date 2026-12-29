@@ -1,6 +1,6 @@
-import { sceneSize } from '../sim/scene-size'
-import type { DeviceLimits } from '../sim/device-budget'
-import type { RenderTimer } from './timer'
+import { sceneSize } from '@waterfallsim/studio/scene/scene-size'
+import type { DeviceLimits } from '@waterfallsim/studio/scene/device-budget'
+import type { RenderTimer } from '@waterfallsim/studio/graphics/timer'
 import source from './reconstruction.wgsl'
 
 export interface DisplayPass {

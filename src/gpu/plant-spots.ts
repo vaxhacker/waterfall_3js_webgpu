@@ -1,6 +1,6 @@
-import type { PlantSpot } from '../sim/terrain'
-import { fieldScans, localBoxes } from './field'
-import type { Placements } from './scan-visibility'
+import type { PlantSpot } from '@waterfallsim/studio/scene/terrain'
+import { fieldScans, localBoxes } from '@waterfallsim/studio/graphics/field'
+import type { Placements } from '@waterfallsim/studio/graphics/scan-visibility'
 
 interface Rooted {
   x: number

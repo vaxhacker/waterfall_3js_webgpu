@@ -1,4 +1,4 @@
-import type { Face, Ruler } from './layout'
+import type { Face, Ruler } from '@waterfallsim/studio/ui/titles/layout'
 
 export const fontOf = ({ family, weight, italic }: Face, size: number) => `${italic ? 'italic ' : ''}${weight} ${size}px ${family}`
 

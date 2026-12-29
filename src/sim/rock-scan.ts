@@ -1,5 +1,5 @@
-import { defineDials } from '@waterfallsim/sdk/parameters'
-import { settingGroup } from './setting-group'
+import { defineDials } from '@waterfallsim/sdk/parameters/dials'
+import { settingGroup } from '@waterfallsim/studio/scene/setting-group'
 
 export const rockScanSettings = settingGroup({
   lock: 'Textures',

@@ -1,10 +1,10 @@
-import type { AudioDesign } from './audio-design'
-import { chantPresets } from './chant-score'
+import type { AudioDesign } from '@waterfallsim/studio/scene/audio-design'
+import { chantPresets } from '@waterfallsim/studio/scene/chant-score'
 import { eqRecipes } from '@waterfallsim/sdk/audio/eq'
-import { reverbPresets } from './reverb-design'
-import { beatPresets } from './rhythm'
-import { synthPresets } from './sequencer'
-import { dubNotes, dubSessions } from './dub-sessions'
+import { reverbPresets } from '@waterfallsim/studio/scene/reverb-design'
+import { beatPresets } from '@waterfallsim/studio/scene/rhythm'
+import { synthPresets } from '@waterfallsim/studio/scene/sequencer'
+import { dubNotes, dubSessions } from '@waterfallsim/studio/scene/dub-sessions'
 
 const eq = eqRecipes('audio')
 

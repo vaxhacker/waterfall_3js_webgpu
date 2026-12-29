@@ -1,7 +1,7 @@
-import { closeFocus, extensionLoss, reproduction } from './close-focus'
-import type { Parameter, Settings } from './settings'
-import { activeFilter, activeProfile, focalLength, glassAdvice, glassDefaults, glassDials, glassKeys } from './lens-profiles'
-export * from './lens-profiles'
+import { closeFocus, extensionLoss, reproduction } from '@waterfallsim/studio/scene/close-focus'
+import type { Parameter, Settings } from '@waterfallsim/studio/scene/settings'
+import { activeFilter, activeProfile, focalLength, glassAdvice, glassDefaults, glassDials, glassKeys } from '@waterfallsim/studio/scene/lens-profiles'
+export * from '@waterfallsim/studio/scene/lens-profiles'
 
 export const lensDefaults = {
   ...closeFocus.defaults,

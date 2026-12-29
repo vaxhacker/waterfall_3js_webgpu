@@ -1,17 +1,17 @@
 import { audioNodes } from '@waterfallsim/sdk/audio/nodes'
-import type { AreaResponse } from './environmental-acoustics'
-import { createReturnEcho } from './return-echo'
-import { createMultitap } from './multitap'
-import { hasTaps } from './multitap-design'
-import { roomProcessor, type SpaceLibrary } from './reverb-insert'
-import type { ReverbSettings } from './reverb-design'
-import type { ReturnDesign } from './return-design'
-import type { TapeDesign, TapeReturn } from './tape-design'
+import type { AreaResponse } from '@waterfallsim/studio/scene/environmental-acoustics'
+import { createReturnEcho } from '@waterfallsim/studio/scene/return-echo'
+import { createMultitap } from '@waterfallsim/studio/scene/multitap'
+import { hasTaps } from '@waterfallsim/studio/scene/multitap-design'
+import { roomProcessor, type SpaceLibrary } from '@waterfallsim/studio/scene/reverb-insert'
+import type { ReverbSettings } from '@waterfallsim/studio/scene/reverb-design'
+import type { ReturnDesign } from '@waterfallsim/studio/scene/return-design'
+import type { TapeDesign, TapeReturn } from '@waterfallsim/studio/scene/tape-design'
 
 type Frame = ReverbSettings & ReturnDesign & { audioTempo: number }
 type Effect = 'reverb' | 'stereo' | 'multitap'
 export type ReturnFrame = TapeDesign | (TapeDesign & Frame)
-export type { SpaceLibrary } from './reverb-insert'
+export type { SpaceLibrary } from '@waterfallsim/studio/scene/reverb-insert'
 
 // The fixed Return B generator stays fully wet, independently of any
 // Reverb insert further down this strip or on its sources.

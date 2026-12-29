@@ -1,8 +1,8 @@
-import { moonBlocked, moonColor, type MoonbeamKey, type MoonState } from '../sim/moonlight'
-import type { SceneCrop } from '../sim/scene-crop'
-import type { Settings } from '../sim/settings'
-import { dayAt, moonWaxing } from '../sim/sky-clock'
-import { sequence, type Tint } from './lunar-disc'
+import { moonBlocked, moonColor, type MoonbeamKey, type MoonState } from '@waterfallsim/studio/scene/moonlight'
+import type { SceneCrop } from '@waterfallsim/studio/scene/scene-crop'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { dayAt, moonWaxing } from '@waterfallsim/studio/scene/sky-clock'
+import { sequence, type Tint } from '@waterfallsim/studio/ui/lunar-disc'
 
 /** Where everything sits in the picture, in its own units. */
 export interface GlassPlan {

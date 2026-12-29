@@ -1,7 +1,7 @@
-import { debrisMaterials } from '../sim/debris-design'
-import type { Body } from '../sim/dynamics'
-import { balls, type Settings } from '../sim/settings'
-import { stoneProfiles, stoneTints } from '../sim/stone'
+import { debrisMaterials } from '@waterfallsim/studio/scene/debris-design'
+import type { Body } from '@waterfallsim/studio/scene/dynamics'
+import { balls, type Settings } from '@waterfallsim/studio/scene/settings'
+import { stoneProfiles, stoneTints } from '@waterfallsim/studio/scene/stone'
 
 /** One instance stream for main, mirror and local environment passes. */
 export function packBodies(

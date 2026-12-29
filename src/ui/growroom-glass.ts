@@ -1,5 +1,5 @@
-import { clamp } from './growroom-ink'
-import { sequence, turn, type Brush } from './growroom-leaf'
+import { clamp } from '@waterfallsim/studio/ui/growroom-ink'
+import { sequence, turn, type Brush } from '@waterfallsim/studio/ui/growroom-leaf'
 
 /** The room is drawn in a plate 280 units high, so round things stay round. */
 export const plate = 280

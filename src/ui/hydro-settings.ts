@@ -2,9 +2,9 @@
  * What Hydrodynamics sets: the stream and the whirlpool, and when a slider
  * would change nothing.
  */
-import type { Parameter, Settings } from '../sim/settings'
-import { whirlRecipes } from '../sim/whirlpool'
-import type { Field } from './fields'
+import type { Parameter, Settings } from '@waterfallsim/studio/scene/settings'
+import { whirlRecipes } from '@waterfallsim/studio/scene/whirlpool'
+import type { Field } from '@waterfallsim/studio/ui/fields'
 
 /** Each group of sliders with the names they have in this window. */
 export const hydroGroups = {

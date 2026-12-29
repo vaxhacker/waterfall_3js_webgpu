@@ -1,7 +1,7 @@
 import { CatmullRomCurve3, Vector3 } from 'three'
-import type { DeerKind } from '../sim/deer'
-import { skins, type DeerMesh } from './deer-form'
-import { jointIndex, rigOf, type Animal, type Point3 } from './deer-rig'
+import type { DeerKind } from '@waterfallsim/studio/scene/deer'
+import { skins, type DeerMesh } from '@waterfallsim/studio/graphics/deer-form'
+import { jointIndex, rigOf, type Animal, type Point3 } from '@waterfallsim/studio/graphics/deer-rig'
 
 type Profile = readonly (readonly [at: number, size: number])[]
 /** A point that grows out of a beam. Centimetres, as the animal carries its head. */

@@ -1,5 +1,5 @@
-import { deerStride, furStride } from './deer-layouts'
-import { skins, type Mesh } from './deer-form'
+import { deerStride, furStride } from '@waterfallsim/studio/graphics/deer-layouts'
+import { skins, type Mesh } from '@waterfallsim/studio/graphics/deer-form'
 
 /** Spreads `count` hairs evenly over the skin of a body, wherever it is furred.
  * They stand on the same points every time, so a coat never changes. */

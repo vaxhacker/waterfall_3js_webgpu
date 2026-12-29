@@ -2,10 +2,10 @@
  * What Mr. BOILS sets: the groups of its sliders, what BOIL does, when a slider
  * would change nothing, and the ready-made looks.
  */
-import { shareOf } from '../sim/liquid-mix'
-import { controls, type Parameter, type Settings } from '../sim/settings'
-import { activeHeat } from '../sim/thermal'
-import type { Field } from './fields'
+import { shareOf } from '@waterfallsim/studio/scene/liquid-mix'
+import { controls, type Parameter, type Settings } from '@waterfallsim/studio/scene/settings'
+import { activeHeat } from '@waterfallsim/studio/scene/thermal'
+import type { Field } from '@waterfallsim/studio/ui/fields'
 
 export const heatKeys = ['temperature', 'boilingPoint'] as const satisfies readonly Parameter[]
 /** Each group of sliders with the names they have in this window. */

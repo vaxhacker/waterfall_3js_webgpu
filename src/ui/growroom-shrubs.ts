@@ -1,5 +1,5 @@
-import { css, mix, type Ink } from './growroom-ink'
-import { sequence, turn, type Brush } from './growroom-leaf'
+import { css, mix, type Ink } from '@waterfallsim/studio/ui/growroom-ink'
+import { sequence, turn, type Brush } from '@waterfallsim/studio/ui/growroom-leaf'
 
 /** Draw a plant that stands on the origin. A unit is the eye's height at its depth. */
 type Place = (c: Brush, unit: number) => void

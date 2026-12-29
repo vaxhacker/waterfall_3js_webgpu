@@ -1,7 +1,7 @@
-import { defineDials } from '@waterfallsim/sdk/parameters'
-import type { MacroTarget } from './macro-dials'
-import type { Parameter } from './settings'
-import { settingGroup } from './setting-group'
+import { defineDials } from '@waterfallsim/sdk/parameters/dials'
+import type { MacroTarget } from '@waterfallsim/studio/scene/macro-dials'
+import type { Parameter } from '@waterfallsim/studio/scene/settings'
+import { settingGroup } from '@waterfallsim/studio/scene/setting-group'
 
 export interface Octopus {
   readonly source: Parameter

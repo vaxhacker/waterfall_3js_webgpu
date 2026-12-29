@@ -1,5 +1,5 @@
-import { syrupDrag } from './syrup'
-import type { Settings } from './settings'
+import { syrupDrag } from '@waterfallsim/studio/scene/syrup'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 import { Vector3 } from 'three'
 
 export const nozzles = ['Stream', 'Fan', 'Shower', 'Helix', 'Fountain'] as const

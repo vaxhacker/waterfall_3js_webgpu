@@ -1,7 +1,7 @@
 import { html, nothing } from 'lit'
-import type { RackEffect } from '../sim/effect-chains'
-import type { SweepPattern } from '../sim/sweep'
-import { shipOutline } from './space-display'
+import type { RackEffect } from '@waterfallsim/studio/scene/effect-chains'
+import type { SweepPattern } from '@waterfallsim/studio/scene/sweep'
+import { shipOutline } from '@waterfallsim/studio/ui/space-display'
 
 const drawings = {
   TURBULENCE: 'M2 14L25 10L29 2H34L38 10L62 14L62 17L37 15L34 23H29L26 15L2 17Z',

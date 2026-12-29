@@ -1,5 +1,5 @@
-import { channelIds, type TrackId } from './insert-design'
-import type { Dials } from './vintage-network'
+import { channelIds, type TrackId } from '@waterfallsim/studio/scene/insert-design'
+import type { Dials } from '@waterfallsim/studio/scene/vintage-network'
 
 export interface Dial {
   key: string

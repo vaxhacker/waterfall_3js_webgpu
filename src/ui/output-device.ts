@@ -1,8 +1,8 @@
-import type { RackAudio } from '../sim/sound'
-import type { Settings } from '../sim/settings'
-import { RackConnection } from './rack-audio'
-import { SettingsPanel } from './fields'
-import './device-strip'
+import type { RackAudio } from '@waterfallsim/studio/scene/sound'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { RackConnection } from '@waterfallsim/studio/ui/rack-audio'
+import { SettingsPanel } from '@waterfallsim/studio/ui/fields'
+import '@waterfallsim/studio/ui/device-strip'
 import face from './styles/output-device.css'
 
 /** Device controls edit the authored frame. Meters can only inspect an

@@ -1,7 +1,7 @@
 import { html, LitElement } from 'lit'
-import type { Parameter } from '../sim/settings'
-import { emit } from './events'
-import { foundation } from './foundation'
+import type { Parameter } from '@waterfallsim/studio/scene/settings'
+import { emit } from '@waterfallsim/studio/ui/events'
+import { foundation } from '@waterfallsim/studio/ui/foundation'
 import styles from './styles/gate-steps.css'
 
 /** Each button changes one bit of the saved pattern, even during playback. */

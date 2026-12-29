@@ -1,9 +1,9 @@
-import { inputDispatcher } from '../controls/input-dispatcher'
+import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import { html, LitElement, nothing } from 'lit'
-import { emit } from './events'
-import { foundation } from './foundation'
-import { action } from './shared'
-import './tag-chips'
+import { emit } from '@waterfallsim/studio/ui/events'
+import { foundation } from '@waterfallsim/studio/ui/foundation'
+import { action } from '@waterfallsim/studio/ui/shared'
+import '@waterfallsim/studio/ui/tag-chips'
 import styles from './styles/tag-editor.css'
 
 const suggestions = 8

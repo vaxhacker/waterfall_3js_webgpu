@@ -8,11 +8,11 @@ import {
   echoRoll,
   type TapFrame,
   type MultitapDesign,
-} from '../sim/multitap-design'
-import type { FallsAudio } from '../sim/sound'
-import { emit } from './events'
-import { VisibleMeter } from './visible-meter'
-import { pingLine, showPing, tapWarning } from './tap-meter'
+} from '@waterfallsim/studio/scene/multitap-design'
+import type { FallsAudio } from '@waterfallsim/studio/scene/sound'
+import { emit } from '@waterfallsim/studio/ui/events'
+import { VisibleMeter } from '@waterfallsim/studio/ui/visible-meter'
+import { pingLine, showPing, tapWarning } from '@waterfallsim/studio/ui/tap-meter'
 import styles from './styles/tap-play.css'
 
 /** A pad is a level switch. Never overwrite a hand-drawn pan, spacing

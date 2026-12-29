@@ -1,6 +1,6 @@
-import { defaults, type Parameter } from '../sim/settings'
-import { steamKeys } from '../sim/steam'
-import { sliderGroups } from './slider-groups'
+import { defaults, type Parameter } from '@waterfallsim/studio/scene/settings'
+import { steamKeys } from '@waterfallsim/studio/scene/steam'
+import { sliderGroups } from '@waterfallsim/studio/ui/slider-groups'
 
 const fireSliders = [
   'flame', 'flameRadius', 'fuelLoad', 'flameSplit', 'flameTaper', 'flameEdge', 'fireDraft', 'flameSpeed',

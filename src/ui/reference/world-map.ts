@@ -1,11 +1,11 @@
-import { inputDispatcher } from '../../controls/input-dispatcher'
+import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import { html, LitElement, nothing, type PropertyValues } from 'lit'
-import { emit } from '../events'
+import { emit } from '@waterfallsim/studio/ui/events'
 import focus from '../styles/focus.css'
 import styles from '../styles/world-map.css'
-import { fade, type Ink, type Point } from './brush'
-import { clamp } from './relief'
-import { mapHeight, mapWidth, project } from './robinson'
+import { fade, type Ink, type Point } from '@waterfallsim/studio/ui/reference/brush'
+import { clamp } from '@waterfallsim/studio/ui/reference/relief'
+import { mapHeight, mapWidth, project } from '@waterfallsim/studio/ui/reference/robinson'
 
 export interface Pin {
   id: string

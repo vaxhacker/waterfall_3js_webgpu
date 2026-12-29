@@ -1,5 +1,5 @@
-import { defineDials } from '@waterfallsim/sdk/parameters'
-import type { Settings } from './settings'
+import { defineDials } from '@waterfallsim/sdk/parameters/dials'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 export const idle = defineDials({
   hypercube: [

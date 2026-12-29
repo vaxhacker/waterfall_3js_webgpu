@@ -1,7 +1,7 @@
-import type { DrumVoice } from './break-score'
-import { sceneFailure } from './audio-module'
-import { noteOutputs, playableAt } from './note-output'
-import type { VoiceNodes } from './voice'
+import type { DrumVoice } from '@waterfallsim/studio/scene/break-score'
+import { sceneFailure } from '@waterfallsim/studio/scene/audio-module'
+import { noteOutputs, playableAt } from '@waterfallsim/studio/scene/note-output'
+import type { VoiceNodes } from '@waterfallsim/studio/scene/voice'
 
 // Each tape is decoded on demand and shared by both decks. Each
 // region is a blend of synth attacks, surf and rain (build/local-water.mjs).

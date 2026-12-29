@@ -1,4 +1,4 @@
-import type { variableClock } from './variable-clock'
+import type { variableClock } from '@waterfallsim/studio/audio/variable-clock'
 
 /**
  * Simply supported steel plate under uniform edge tension. The shape at

@@ -1,5 +1,5 @@
-import { link } from './share'
-import { maxDocument, readDocument, SharingError, tooLarge, type SharedDocument } from './shared-document'
+import { link } from '@waterfallsim/studio/scene/share'
+import { maxDocument, readDocument, SharingError, tooLarge, type SharedDocument } from '@waterfallsim/studio/scene/shared-document'
 
 /** Where a person pastes text by hand. The app itself never sends anything. */
 export const gistPage = 'https://gist.github.com/'

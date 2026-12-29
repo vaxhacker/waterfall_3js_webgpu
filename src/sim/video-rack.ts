@@ -1,4 +1,4 @@
-import type { Settings } from './settings'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 // The case recalls a complete patch without writing any of the studio's CV routes.
 export const rackModules = [

@@ -1,7 +1,7 @@
 import { LitElement, html, svg } from 'lit'
-import type { FallsAudio } from '../sim/sound'
-import { foundation } from './foundation'
-import { VisibleMeter } from './visible-meter'
+import type { FallsAudio } from '@waterfallsim/studio/scene/sound'
+import { foundation } from '@waterfallsim/studio/ui/foundation'
+import { VisibleMeter } from '@waterfallsim/studio/ui/visible-meter'
 import styles from './styles/limiter-gauge.css'
 
 const floor = -48, top = 18

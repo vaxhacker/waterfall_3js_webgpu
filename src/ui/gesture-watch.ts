@@ -1,5 +1,5 @@
-import { inputDispatcher } from '../controls/input-dispatcher'
-import type { Origin } from '../sim/edit-history'
+import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
+import type { Origin } from '@waterfallsim/studio/scene/edit-history'
 
 const places: Readonly<Record<string, string>> = {
   'scene-crossfader': 'A/B mix', 'live-math': 'Live math', 'volume-panel': 'Volume',

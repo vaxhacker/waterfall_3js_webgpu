@@ -1,11 +1,11 @@
-import { recordingShelf } from './recording-shelf'
-import { inTime, scripture, scriptureCuts, scripturePool, timedEchoes, type ScriptureDesign, type ScriptureScene } from './scripture-design'
+import { recordingShelf } from '@waterfallsim/studio/scene/recording-shelf'
+import { inTime, scripture, scriptureCuts, scripturePool, timedEchoes, type ScriptureDesign, type ScriptureScene } from '@waterfallsim/studio/scene/scripture-design'
 import { fadeOut } from '@waterfallsim/sdk/audio/nodes'
-import { scriptureDelay } from './scripture-delay'
-import { nextPhrase, phrase, phraseGap, phrasePan, startingPhrase, type Phrase } from './scripture-phrase'
-import { timedReader, type ScriptureScore, type TimedStart } from './scripture-timing'
-import type { VoiceBuilder, VoiceNodes, VoiceReading } from './voice'
-export { nextPhrase, phraseBars, phraseGap, phrasePan, startingPhrase } from './scripture-phrase'
+import { scriptureDelay } from '@waterfallsim/studio/scene/scripture-delay'
+import { nextPhrase, phrase, phraseGap, phrasePan, startingPhrase, type Phrase } from '@waterfallsim/studio/scene/scripture-phrase'
+import { timedReader, type ScriptureScore, type TimedStart } from '@waterfallsim/studio/scene/scripture-timing'
+import type { VoiceBuilder, VoiceNodes, VoiceReading } from '@waterfallsim/studio/scene/voice'
+export { nextPhrase, phraseBars, phraseGap, phrasePan, startingPhrase } from '@waterfallsim/studio/scene/scripture-phrase'
 
 export interface ScriptureFrame extends VoiceReading {
   cut: number

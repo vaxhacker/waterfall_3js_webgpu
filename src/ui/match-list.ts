@@ -1,5 +1,5 @@
 import { html, LitElement, nothing, type PropertyValues } from 'lit'
-import { emit } from './events'
+import { emit } from '@waterfallsim/studio/ui/events'
 import styles from './styles/match-list.css'
 
 export interface Match {

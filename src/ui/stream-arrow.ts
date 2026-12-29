@@ -1,7 +1,7 @@
 import { html, LitElement } from 'lit'
-import './drag-target'
-import type { Pull } from './drag-target'
-import { emit } from './events'
+import '@waterfallsim/studio/ui/drag-target'
+import type { Pull } from '@waterfallsim/studio/ui/drag-target'
+import { emit } from '@waterfallsim/studio/ui/events'
 import styles from './styles/stream-arrow.css'
 
 /** Pixels for a speed. A slow stream still has an arrow to take hold of. */

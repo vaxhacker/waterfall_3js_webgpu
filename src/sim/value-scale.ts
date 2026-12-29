@@ -1,5 +1,5 @@
-import { logarithmicDial } from '@waterfallsim/sdk/parameters'
-import { controls, type Parameter } from './settings'
+import { logarithmicDial } from '@waterfallsim/sdk/parameters/dials'
+import { controls, type Parameter } from '@waterfallsim/studio/scene/settings'
 
 /** How a value lies along the travel of a dial, from zero to one. */
 export interface ValueScale {

@@ -1,5 +1,5 @@
-import { defaults } from '../sim/settings'
-import { fireSound, fireTakes } from '../sim/fire-sound'
+import { defaults } from '@waterfallsim/studio/scene/settings'
+import { fireSound, fireTakes } from '@waterfallsim/studio/scene/fire-sound'
 
 const fallsMix = (audioRoar: number, audioSpray: number, audioDrops: number) => ({ audioRoar, audioSpray, audioDrops })
 export const fallsMixes = {

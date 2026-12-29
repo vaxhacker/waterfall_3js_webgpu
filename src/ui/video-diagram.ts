@@ -1,6 +1,6 @@
 import { svg } from 'lit'
-import { dialsOf, switcherFor, type VideoTransition } from '../sim/switcher'
-import { switchPath } from './switcher-marks'
+import { dialsOf, switcherFor, type VideoTransition } from '@waterfallsim/studio/scene/switcher'
+import { switchPath } from '@waterfallsim/studio/ui/switcher-marks'
 
 /** Two illustrated title cards. A local scrub never asks for another GPU,
  * seeks the running show or requests a third scene. */

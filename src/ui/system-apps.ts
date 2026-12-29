@@ -1,5 +1,5 @@
-import { appearanceKeys } from '../sim/appearance'
-import { defineApp } from './app-definition'
+import { appearanceKeys } from '@waterfallsim/studio/scene/appearance'
+import { defineApp } from '@waterfallsim/studio/ui/app-definition'
 
 export const systemApps = [
   defineApp({

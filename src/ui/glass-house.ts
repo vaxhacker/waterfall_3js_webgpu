@@ -1,6 +1,6 @@
 import { html } from 'lit'
-import { glasshouse, plate } from './growroom-glass'
-import { LivePicture, showPicture, type Sheet } from './live-picture'
+import { glasshouse, plate } from '@waterfallsim/studio/ui/growroom-glass'
+import { LivePicture, showPicture, type Sheet } from '@waterfallsim/studio/ui/live-picture'
 import { requiredElements } from '@waterfallsim/sdk/dom'
 import styles from './styles/growroom-layer.css'
 

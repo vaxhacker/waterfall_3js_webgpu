@@ -1,4 +1,4 @@
-import { type Brush, between, clamp, mix, type Point } from './plate-brush'
+import { type Brush, between, clamp, mix, type Point } from '@waterfallsim/studio/ui/plate-brush'
 
 const wetStone = [['#d4d8b3', '#a09979', '#4d5a4e', '#26382c'], ['#e1d4aa', '#829188', '#495e56', '#243834']] as const
 const dryStone = [

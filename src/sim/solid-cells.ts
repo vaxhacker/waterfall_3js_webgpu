@@ -1,4 +1,4 @@
-import { fixedObstacle, POOL, type Terrain } from './terrain'
+import { fixedObstacle, POOL, type Terrain } from '@waterfallsim/studio/scene/terrain'
 
 /** Metres over the ground: past a low step, and up to the antlers of a large stag. */
 const low = .1, high = 2.4

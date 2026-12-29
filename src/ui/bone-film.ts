@@ -1,9 +1,9 @@
 import { html, LitElement } from 'lit'
-import type { VideoFeed } from '../gpu/video-monitor'
-import { controls, type Settings } from '../sim/settings'
-import { emit } from './events'
-import './face-glass'
-import { oneWay, PressDrag, snap } from './press-drag'
+import type { VideoFeed } from '@waterfallsim/studio/graphics/video-monitor'
+import { controls, type Settings } from '@waterfallsim/studio/scene/settings'
+import { emit } from '@waterfallsim/studio/ui/events'
+import '@waterfallsim/studio/ui/face-glass'
+import { oneWay, PressDrag, snap } from '@waterfallsim/studio/ui/press-drag'
 import styles from './styles/bone-film.css'
 
 const ahead = { turn: 0, top: 5 }

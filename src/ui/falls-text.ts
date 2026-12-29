@@ -1,4 +1,4 @@
-import type { AsciiArt } from './ascii-picture'
+import type { AsciiArt } from '@waterfallsim/studio/ui/ascii-picture'
 
 /** The falls at Waterfall Co., seventy-eight columns wide. A row of `ink` says
  * what each character is: star, moon, rock, water, the edge of the water,

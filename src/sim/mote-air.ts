@@ -1,12 +1,12 @@
-import { outfallContacts, sluice } from './foundry'
-import { PIT } from './hearth'
-import { evenMotes } from './mote-clocks'
-import { moteCounts, sinceDousing } from './motes'
-import { slides } from './rock-slide'
-import type { Settings } from './settings'
-import { besideFalls } from './side-springs'
-import type { Quench } from './steam'
-import { primaryOnly } from './whitewater'
+import { outfallContacts, sluice } from '@waterfallsim/studio/scene/foundry'
+import { PIT } from '@waterfallsim/studio/scene/hearth'
+import { evenMotes } from '@waterfallsim/studio/scene/mote-clocks'
+import { moteCounts, sinceDousing } from '@waterfallsim/studio/scene/motes'
+import { slides } from '@waterfallsim/studio/scene/rock-slide'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { besideFalls } from '@waterfallsim/studio/scene/side-springs'
+import type { Quench } from '@waterfallsim/studio/scene/steam'
+import { primaryOnly } from '@waterfallsim/studio/scene/whitewater'
 
 /** Families in the order motes.wgsl numbers them. */
 export const families = ['fog', 'mist', 'ash', 'pollen', 'fireAsh', 'embers', 'flies', 'glitter'] as const

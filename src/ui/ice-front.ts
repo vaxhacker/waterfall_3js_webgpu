@@ -1,4 +1,4 @@
-import type { ParameterBankSpec } from './parameter-bank'
+import type { ParameterBankSpec } from '@waterfallsim/studio/ui/parameter-bank'
 
 export const iceFrontBank: ParameterBankSpec = {
   title: 'Ice front',

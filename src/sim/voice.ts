@@ -1,6 +1,6 @@
-import type { PulseClock } from './pulse-clock'
+import type { PulseClock } from '@waterfallsim/studio/scene/pulse-clock'
 import type { audioNodes } from '@waterfallsim/sdk/audio/nodes'
-import type { AudioDesign } from './audio-design'
+import type { AudioDesign } from '@waterfallsim/studio/scene/audio-design'
 
 /** A generative voice belongs to a scene deck, never to a window. The
  * deck owns transport, tempo, gain staging and the final channel graph. */

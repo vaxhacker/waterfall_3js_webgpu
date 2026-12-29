@@ -1,6 +1,6 @@
-import type { Pigment, PourModel } from './pour-model'
-import { opticalIndex, opticalPath, spectrum } from './oil-film'
-import { PaceClocks } from '../sim/pace-clocks'
+import type { Pigment, PourModel } from '@waterfallsim/studio/ui/pour-model'
+import { opticalIndex, opticalPath, spectrum } from '@waterfallsim/studio/ui/oil-film'
+import { PaceClocks } from '@waterfallsim/studio/scene/pace-clocks'
 
 // Canvas sampling is intentionally periodic. Out-of-range coordinates
 // after wrapping indicate a broken view transform or an invalid table.

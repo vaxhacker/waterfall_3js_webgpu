@@ -1,9 +1,9 @@
-import type { Settings } from '../sim/settings'
-import type { Bus } from '../sim/strip-catalog'
-import type { MonitoredVoice, VoiceId } from '../sim/voice'
-import { definedSpecs } from './apps'
-import type { Field } from './fields'
-import { liquidGate } from './liquid-programs'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import type { Bus } from '@waterfallsim/studio/scene/strip-catalog'
+import type { MonitoredVoice, VoiceId } from '@waterfallsim/studio/scene/voice'
+import { definedSpecs } from '@waterfallsim/studio/ui/apps'
+import type { Field } from '@waterfallsim/studio/ui/fields'
+import { liquidGate } from '@waterfallsim/studio/ui/liquid-programs'
 
 export interface InstrumentSpec {
   title: string

@@ -1,8 +1,8 @@
 import { html, LitElement, svg, type PropertyValues } from 'lit'
-import { macroKeys } from '../sim/macro-dials'
-import type { Settings } from '../sim/settings'
-import { emit } from './events'
-import { foundation } from './foundation'
+import { macroKeys } from '@waterfallsim/studio/scene/macro-dials'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { emit } from '@waterfallsim/studio/ui/events'
+import { foundation } from '@waterfallsim/studio/ui/foundation'
 import launchStyles from './styles/studio-launch.css'
 
 const labels = {

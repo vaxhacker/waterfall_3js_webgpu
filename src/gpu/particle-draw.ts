@@ -1,13 +1,13 @@
-import type { Simulation } from '../sim/dynamics'
-import { shareOf } from '../sim/liquid-mix'
-import { moteBatches } from '../sim/motes'
-import { slideDrops } from '../sim/rock-slide'
-import type { Settings } from '../sim/settings'
-import type { Variant } from './coverage'
-import type { MistPlan, MistVolume } from './mist'
-import type { Rock } from './pipelines'
-import type { RenderAssets } from './render-assets'
-import type { QualityLevel } from './render-quality'
+import type { Simulation } from '@waterfallsim/studio/scene/dynamics'
+import { shareOf } from '@waterfallsim/studio/scene/liquid-mix'
+import { moteBatches } from '@waterfallsim/studio/scene/motes'
+import { slideDrops } from '@waterfallsim/studio/scene/rock-slide'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import type { Variant } from '@waterfallsim/studio/graphics/coverage'
+import type { MistPlan, MistVolume } from '@waterfallsim/studio/graphics/mist'
+import type { Rock } from '@waterfallsim/studio/graphics/pipelines'
+import type { RenderAssets } from '@waterfallsim/studio/graphics/render-assets'
+import type { QualityLevel } from '@waterfallsim/studio/graphics/render-quality'
 
 interface Particles {
   s: Settings

@@ -1,4 +1,4 @@
-import { defineDials } from '@waterfallsim/sdk/parameters'
+import { defineDials } from '@waterfallsim/sdk/parameters/dials'
 
 export const inkWeaves = ['Bayer', 'Checker', 'Hatch', 'Stipple'] as const
 export const inkLanes = ['A', 'B', 'C'] as const

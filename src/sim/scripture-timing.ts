@@ -1,11 +1,11 @@
 import { fadeOut } from '@waterfallsim/sdk/audio/nodes'
-import { playableAt } from './note-output'
-import type { PulseClock } from './pulse-clock'
-import type { recordingShelf } from './recording-shelf'
-import { composeLine, type Part, type Score } from './scripture-cadence'
-import type { ScriptureScene } from './scripture-design'
-import { nextPhrase, phraseBars, phrasePan, type Phrase } from './scripture-phrase'
-import type { VoiceNodes } from './voice'
+import { playableAt } from '@waterfallsim/studio/scene/note-output'
+import type { PulseClock } from '@waterfallsim/studio/scene/pulse-clock'
+import type { recordingShelf } from '@waterfallsim/studio/scene/recording-shelf'
+import { composeLine, type Part, type Score } from '@waterfallsim/studio/scene/scripture-cadence'
+import type { ScriptureScene } from '@waterfallsim/studio/scene/scripture-design'
+import { nextPhrase, phraseBars, phrasePan, type Phrase } from '@waterfallsim/studio/scene/scripture-phrase'
+import type { VoiceNodes } from '@waterfallsim/studio/scene/voice'
 
 /** The line over its bars, and how many sixteenth notes it is now from the
  * landing word. */

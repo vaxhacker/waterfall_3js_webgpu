@@ -29,7 +29,7 @@ const { api: studio } = await bundle({
 
 test('the EQ entry imports only public nodes, the processor and pure plot geometry', () => {
   assert.deepEqual(inputs.sort(), [
-    entry, 'packages/sdk/audio/nodes.ts', 'src/sim/audio-nodes.ts', 'src/sim/eq-graph.ts', 'src/sim/eq-plot.ts',
+    entry, 'src/sim/audio-nodes.ts', 'src/sim/eq-graph.ts', 'src/sim/eq-plot.ts',
     'src/sim/eq-presets.ts', 'src/sim/equalizer.ts',
   ])
 })

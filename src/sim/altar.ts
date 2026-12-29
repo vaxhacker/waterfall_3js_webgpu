@@ -1,5 +1,5 @@
-import { defineDials } from '@waterfallsim/sdk/parameters'
-import type { Settings } from './settings'
+import { defineDials } from '@waterfallsim/sdk/parameters/dials'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 export const altarForms = ['Stepped', 'Sun gate', 'Twin spires', 'Moon arch',
   'Black star', 'Sacred grove', 'Moon chalice', 'Sopera', 'Chac Mool', 'Monolith'] as const

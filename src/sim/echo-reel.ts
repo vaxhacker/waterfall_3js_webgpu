@@ -1,7 +1,7 @@
-import type { triode } from '../audio/triode'
-import type { oxide } from '../audio/oxide'
-import type { tapeKernel, TapeFrame } from './tape-kernel'
-import type { SpaceFrame } from './space-design'
+import type { triode } from '@waterfallsim/studio/audio/triode'
+import type { oxide } from '@waterfallsim/studio/audio/oxide'
+import type { tapeKernel, TapeFrame } from '@waterfallsim/studio/scene/tape-kernel'
+import type { SpaceFrame } from '@waterfallsim/studio/scene/space-design'
 
 /**
  * One stereo Tape machine inside the delay loop. SPACEDUB owns the motor

@@ -1,10 +1,10 @@
-import { type CircuitClock, fixtureData } from './ballast'
-import { lunarBeams } from './illumination'
-import { fixtures, orbitalIrradiance } from './lighting'
-import { manualSky, orreryAt } from './orrery'
-import type { Lamp, LightPatch } from './light-edit'
-import { waterMark } from './shot'
-import type { Settings } from './settings'
+import { type CircuitClock, fixtureData } from '@waterfallsim/studio/scene/ballast'
+import { lunarBeams } from '@waterfallsim/studio/scene/illumination'
+import { fixtures, orbitalIrradiance } from '@waterfallsim/studio/scene/lighting'
+import { manualSky, orreryAt } from '@waterfallsim/studio/scene/orrery'
+import type { Lamp, LightPatch } from '@waterfallsim/studio/scene/light-edit'
+import { waterMark } from '@waterfallsim/studio/scene/shot'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 const clamp = (n: number) => Math.min(1, Math.max(0, n))
 

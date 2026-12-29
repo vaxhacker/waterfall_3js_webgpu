@@ -1,21 +1,32 @@
-import type { LandPart } from '../sim/land-parts'
-import type { FallsLook } from '../sim/real-falls'
-import { xmasPasses } from './christmas/passes'
-import { deerLayout, furLayout, hairLayout, skinLayout } from './deer-layouts'
-import { type MistPlan, mistPlan } from './mist'
-import type { CoatPlant, CoatSupport } from './moss-coat'
-import { type StrandPlan, strandPlan } from './moss-plan'
-import { partPass, rowLayout } from './part-passes'
-import type { SceneProp } from './props'
-import { airPlan } from './redwoods/air'
-import { redwoodBake } from './redwoods/materials'
-import { redwoodPasses } from './redwoods/passes'
-import { type PassOptions, renderDescriptors } from './render-descriptors'
-import { sceneLayouts } from './scene-layouts'
-import { type Rock, shaderLibrary } from './shader-library'
-import { type Part as ShaderPart, type ShaderSource, withPart } from './shader-source'
-import { DEPTH, FLOAT, geo, groveLayout, instanceLayout, poppyLayout } from './vertex-layouts'
-import { leeLayout, vineLayout } from './vine-layouts'
+import type { LandPart } from '@waterfallsim/studio/scene/land-parts'
+import type { FallsLook } from '@waterfallsim/studio/scene/real-falls'
+import { xmasPasses } from '@waterfallsim/studio/graphics/christmas/passes'
+import { deerLayout, furLayout, hairLayout, skinLayout } from '@waterfallsim/studio/graphics/deer-layouts'
+import { type MistPlan, mistPlan } from '@waterfallsim/studio/graphics/mist'
+import type { CoatPlant, CoatSupport } from '@waterfallsim/studio/graphics/moss-coat'
+import { type StrandPlan, strandPlan } from '@waterfallsim/studio/graphics/moss-plan'
+import { partPass, rowLayout } from '@waterfallsim/studio/graphics/part-passes'
+import type { SceneProp } from '@waterfallsim/studio/graphics/props'
+import { airPlan } from '@waterfallsim/studio/graphics/redwoods/air'
+import { redwoodBake } from '@waterfallsim/studio/graphics/redwoods/materials'
+import { redwoodPasses } from '@waterfallsim/studio/graphics/redwoods/passes'
+import { type PassOptions, renderDescriptors } from '@waterfallsim/studio/graphics/render-descriptors'
+import { sceneLayouts } from '@waterfallsim/studio/graphics/scene-layouts'
+import { type Rock, shaderLibrary } from '@waterfallsim/studio/graphics/shader-library'
+import {
+  type Part as ShaderPart,
+  type ShaderSource,
+  withPart,
+} from '@waterfallsim/studio/graphics/shader-source'
+import {
+  DEPTH,
+  FLOAT,
+  geo,
+  groveLayout,
+  instanceLayout,
+  poppyLayout,
+} from '@waterfallsim/studio/graphics/vertex-layouts'
+import { leeLayout, vineLayout } from '@waterfallsim/studio/graphics/vine-layouts'
 
 /** Names of the passes for each look where no rock stands in the falls. */
 const clearFalls = { Real: 'real', Surge: 'surge', Kinds: 'kinds' } as const

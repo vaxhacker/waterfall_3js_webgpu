@@ -1,8 +1,8 @@
 import { html, LitElement, nothing } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
-import { emit } from './events'
-import { foundation } from './foundation'
-import { icon } from './icons'
+import { emit } from '@waterfallsim/studio/ui/events'
+import { foundation } from '@waterfallsim/studio/ui/foundation'
+import { icon } from '@waterfallsim/studio/ui/icons'
 import styles from './styles/tag-chips.css'
 
 /** A row of tags. Press one to pick it, or to take it off when `removable`.

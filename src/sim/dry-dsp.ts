@@ -1,6 +1,6 @@
-import type { AudioDesign } from './audio-design'
+import type { AudioDesign } from '@waterfallsim/studio/scene/audio-design'
 import type { audioNodes } from '@waterfallsim/sdk/audio/nodes'
-import { createTrails } from './soundscape'
+import { createTrails } from '@waterfallsim/studio/scene/soundscape'
 
 // Preserve the authored routing. Echo and trails are parallel taps of the
 // filtered signal, before the return buses join. No scene or camera inputs.

@@ -1,4 +1,4 @@
-import type { EarBlock, MeterBlock } from './meter-kernel'
+import type { EarBlock, MeterBlock } from '@waterfallsim/studio/audio/meter-kernel'
 
 export const amplitudeDb = (value: number) => value > 0 ? 20 * Math.log10(value) : -Infinity
 const powerDb = (power: number) => power > 0 ? 10 * Math.log10(power) : -Infinity

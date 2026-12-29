@@ -1,12 +1,12 @@
-import type { Devices } from '../controls/devices'
+import type { Devices } from '@waterfallsim/studio/controls/devices'
 import { html, nothing, type TemplateResult } from 'lit'
-import { brand } from '../brand'
-import { presets, type Settings } from '../sim/settings'
-import { tours, withFollow, type Follow, type Tour, type TourPlayer } from '../sim/tours'
-import { icon, logo } from './icons'
-import { sequenceSteps } from './sequence-controls'
-import { action } from './shared'
-import { cueChooser, tourHold } from './tours'
+import { brand } from '@waterfallsim/studio/app/brand'
+import { presets, type Settings } from '@waterfallsim/studio/scene/settings'
+import { tours, withFollow, type Follow, type Tour, type TourPlayer } from '@waterfallsim/studio/scene/tours'
+import { icon, logo } from '@waterfallsim/studio/ui/icons'
+import { sequenceSteps } from '@waterfallsim/studio/ui/sequence-controls'
+import { action } from '@waterfallsim/studio/ui/shared'
+import { cueChooser, tourHold } from '@waterfallsim/studio/ui/tours'
 
 export function toolbarBrand(openHelp: () => void) {
   return html`

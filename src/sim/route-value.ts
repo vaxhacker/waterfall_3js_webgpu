@@ -1,5 +1,5 @@
-import { logarithmicDial } from '@waterfallsim/sdk/parameters'
-import { controls, type Parameter, type RouteRange } from './settings'
+import { logarithmicDial } from '@waterfallsim/sdk/parameters/dials'
+import { controls, type Parameter, type RouteRange } from '@waterfallsim/studio/scene/settings'
 
 const unit = (v: number) => Math.min(1, Math.max(0, v))
 // The detector already includes depth. Match the envelope shown in SC,

@@ -1,6 +1,6 @@
-import { shots } from './shot'
-import { preset, presets } from './settings'
-import type { Tour } from './tours'
+import { shots } from '@waterfallsim/studio/scene/shot'
+import { preset, presets } from '@waterfallsim/studio/scene/settings'
+import type { Tour } from '@waterfallsim/studio/scene/tours'
 
 export const inOneBreath: Tour = {
   name: 'In One Breath',

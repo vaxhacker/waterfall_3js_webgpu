@@ -1,6 +1,6 @@
-import { isList, isName, Name, read, type UnknownName, type Value } from '../sim/lisp'
-import { layout, oneLine } from '../sim/lisp-layout'
-import type { Line } from './command-log'
+import { isList, isName, Name, read, type UnknownName, type Value } from '@waterfallsim/studio/scene/lisp'
+import { layout, oneLine } from '@waterfallsim/studio/scene/lisp-layout'
+import type { Line } from '@waterfallsim/studio/ui/command-log'
 
 type Test = (name: string) => boolean
 /** What a word from another Lisp is here. Only names that mean nothing come

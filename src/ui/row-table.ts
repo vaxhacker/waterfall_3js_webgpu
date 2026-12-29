@@ -1,11 +1,11 @@
 import gridStyles from './styles/record-grid.css'
-import { recordGrid } from './record-grid'
+import { recordGrid } from '@waterfallsim/studio/ui/record-grid'
 import { html, LitElement, type PropertyDeclarations, type PropertyValues } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
-import { emit } from './events'
-import { foundation } from './foundation'
-import { GrowingList } from './growing-list'
-import { rowForKey } from './row-keys'
+import { emit } from '@waterfallsim/studio/ui/events'
+import { foundation } from '@waterfallsim/studio/ui/foundation'
+import { GrowingList } from '@waterfallsim/studio/ui/growing-list'
+import { rowForKey } from '@waterfallsim/studio/ui/row-keys'
 import styles from './styles/row-table.css'
 
 export interface TableRow {

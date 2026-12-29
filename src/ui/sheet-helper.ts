@@ -1,7 +1,7 @@
-import { startWorker } from '../gpu/landscape-worker'
-import { logger } from '../sim/event-log'
-import { nextFrame } from './brushwork'
-import { paintSheet, type Drawing } from './redwood-sheets'
+import { startWorker } from '@waterfallsim/studio/graphics/landscape-worker'
+import { logger } from '@waterfallsim/studio/scene/event-log'
+import { nextFrame } from '@waterfallsim/studio/ui/brushwork'
+import { paintSheet, type Drawing } from '@waterfallsim/studio/ui/redwood-sheets'
 
 /** Drawings that the helper still has to paint, the one it is painting included. */
 const asked = new Map<Drawing, (sheet?: ImageBitmap) => void>()

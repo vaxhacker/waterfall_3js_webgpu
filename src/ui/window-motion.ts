@@ -1,9 +1,9 @@
-import { inputDispatcher } from '../controls/input-dispatcher'
-import { watchStack } from './window-stack'
-import { titleStripes } from './title-stripes'
-import { icon } from './icons'
+import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
+import { watchStack } from '@waterfallsim/studio/ui/window-stack'
+import { titleStripes } from '@waterfallsim/studio/ui/title-stripes'
+import { icon } from '@waterfallsim/studio/ui/icons'
 import { html, nothing, type ReactiveController, type ReactiveControllerHost } from 'lit'
-import { emit, focusWindow } from './events'
+import { emit, focusWindow } from '@waterfallsim/studio/ui/events'
 import styles from './styles/window-motion.css'
 
 type WindowHost = HTMLElement & ReactiveControllerHost & { folded: boolean }

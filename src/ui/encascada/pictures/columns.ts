@@ -1,8 +1,8 @@
-import { bevel, dice, fade, line, shape, texture, type Ink, type Point } from '../../reference/brush'
-import { clamp, mix } from '../../reference/relief'
-import { rock } from '../rocks'
-import { person } from './channel'
-import { wood } from './retreat'
+import { bevel, dice, fade, line, shape, texture, type Ink, type Point } from '@waterfallsim/studio/ui/reference/brush'
+import { clamp, mix } from '@waterfallsim/studio/ui/reference/relief'
+import { rock } from '@waterfallsim/studio/ui/encascada/rocks'
+import { person } from '@waterfallsim/studio/ui/encascada/pictures/channel'
+import { wood } from '@waterfallsim/studio/ui/encascada/pictures/retreat'
 
 export const size = { width: 680, height: 400, margin: 34 } as const
 export interface ColumnsView {

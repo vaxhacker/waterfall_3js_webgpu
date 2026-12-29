@@ -1,4 +1,4 @@
-import type { TekherDesign } from './tekher-design'
+import type { TekherDesign } from '@waterfallsim/studio/scene/tekher-design'
 
 const clamp = (x: number) => Math.min(1, Math.max(0, x))
 

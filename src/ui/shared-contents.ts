@@ -1,13 +1,13 @@
 import { html, LitElement, nothing } from 'lit'
-import { tourFlashes } from '../sim/flashes'
-import { presets } from '../sim/settings'
-import type { SharedDocument } from '../sim/shared-document'
-import { sceneIndex, tourDuration } from '../sim/tours'
-import { emit } from './events'
-import { foundation } from './foundation'
-import { counted } from './sharing-text'
+import { tourFlashes } from '@waterfallsim/studio/scene/flashes'
+import { presets } from '@waterfallsim/studio/scene/settings'
+import type { SharedDocument } from '@waterfallsim/studio/scene/shared-document'
+import { sceneIndex, tourDuration } from '@waterfallsim/studio/scene/tours'
+import { emit } from '@waterfallsim/studio/ui/events'
+import { foundation } from '@waterfallsim/studio/ui/foundation'
+import { counted } from '@waterfallsim/studio/ui/sharing-text'
 import styles from './styles/shared-contents.css'
-import './thumbnail'
+import '@waterfallsim/studio/ui/thumbnail'
 
 interface Row {
   id: number

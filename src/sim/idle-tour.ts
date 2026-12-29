@@ -1,7 +1,7 @@
-import { nightStage } from './saver'
-import { idleRecipes } from './idle'
-import type { ReelScene } from './reels'
-import { shoot, dissolve, cascade } from './shoot'
+import { nightStage } from '@waterfallsim/studio/scene/saver'
+import { idleRecipes } from '@waterfallsim/studio/scene/idle'
+import type { ReelScene } from '@waterfallsim/studio/scene/reels'
+import { shoot, dissolve, cascade } from '@waterfallsim/studio/scene/shoot'
 
 const blank = shoot(
   {

@@ -1,6 +1,6 @@
-import { inputDispatcher } from '../controls/input-dispatcher'
+import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import { LitElement, type PropertyDeclarations, type PropertyValues } from 'lit'
-import { emit } from './events'
+import { emit } from '@waterfallsim/studio/ui/events'
 import focus from './styles/focus.css'
 import styles from './styles/column-splitter.css'
 

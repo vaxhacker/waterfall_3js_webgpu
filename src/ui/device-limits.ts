@@ -1,4 +1,4 @@
-import { checkField, percentInput } from './preference-fields'
+import { checkField, percentInput } from '@waterfallsim/studio/ui/preference-fields'
 import { selectField } from '@waterfallsim/sdk/controls'
 import { html, LitElement, nothing } from 'lit'
 import {
@@ -11,16 +11,16 @@ import {
   profileName,
   profileNames,
   unrestricted,
-} from '../sim/device-budget'
-import { cinematicShots } from '../sim/cinematic-shots'
-import { sheetFrame } from './mode-samples'
+} from '@waterfallsim/studio/scene/device-budget'
+import { cinematicShots } from '@waterfallsim/studio/scene/cinematic-shots'
+import { sheetFrame } from '@waterfallsim/studio/ui/mode-samples'
 import showcase from './samples/cinematic.webp'
-import { cinematicDefaults, geology, standardGeometry, toggleCinematic, type Cinematic, type GeometryOptions } from '../sim/geometry-detail'
-import { rayModes, type RayMode } from '../sim/water-rays'
-import { frameTargets } from '../sim/performance'
-import { detail } from '../sim/settings'
-import { emit } from './events'
-import { foundation } from './foundation'
+import { cinematicDefaults, geology, standardGeometry, toggleCinematic, type Cinematic, type GeometryOptions } from '@waterfallsim/studio/scene/geometry-detail'
+import { rayModes, type RayMode } from '@waterfallsim/studio/scene/water-rays'
+import { frameTargets } from '@waterfallsim/studio/scene/performance'
+import { detail } from '@waterfallsim/studio/scene/settings'
+import { emit } from '@waterfallsim/studio/ui/events'
+import { foundation } from '@waterfallsim/studio/ui/foundation'
 import controls from './styles/performance-controls.css'
 import style from './styles/device-limits.css'
 

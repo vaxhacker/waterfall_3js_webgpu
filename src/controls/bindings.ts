@@ -1,6 +1,6 @@
-import { appTitles } from '../app-titles'
-import { assignable } from '../sim/destinations'
-import { controls, type Parameter, type Settings } from '../sim/settings'
+import { appTitles } from '@waterfallsim/studio/app/app-titles'
+import { assignable } from '@waterfallsim/studio/scene/destinations'
+import { controls, type Parameter, type Settings } from '@waterfallsim/studio/scene/settings'
 
 export const commands = {
   pause: 'Pause / resume', step: 'Single step', bullet: 'Frozen orbit',

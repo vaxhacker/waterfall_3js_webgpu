@@ -1,12 +1,12 @@
-import { boils } from '../sim/boil-away'
-import { hasLakeCliff } from '../sim/lake-cliff'
-import { hasMixture } from '../sim/liquid-mix'
-import { machinePresent } from '../sim/machines'
-import { pondActive } from '../sim/pond'
-import { type FallsLook, fallsLook } from '../sim/real-falls'
-import type { Settings } from '../sim/settings'
-import { stainActive } from '../sim/water-stain'
-import type { OpeningDetails } from './pipelines'
+import { boils } from '@waterfallsim/studio/scene/boil-away'
+import { hasLakeCliff } from '@waterfallsim/studio/scene/lake-cliff'
+import { hasMixture } from '@waterfallsim/studio/scene/liquid-mix'
+import { machinePresent } from '@waterfallsim/studio/scene/machines'
+import { pondActive } from '@waterfallsim/studio/scene/pond'
+import { type FallsLook, fallsLook } from '@waterfallsim/studio/scene/real-falls'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { stainActive } from '@waterfallsim/studio/scene/water-stain'
+import type { OpeningDetails } from '@waterfallsim/studio/graphics/pipelines'
 
 /** Only the first visit to the plain URL predicts the scene. Recheck the
  * actual settings for every view, including a preview, automation or a cut.

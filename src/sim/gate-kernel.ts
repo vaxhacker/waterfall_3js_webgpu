@@ -4,7 +4,7 @@
  * below it, or a sound that sits on the line would make it flutter. It adds
  * no delay. Nothing here makes an object while it plays.
  */
-import type { GateFrame } from './gate-design'
+import type { GateFrame } from '@waterfallsim/studio/scene/gate-design'
 
 export function gateKernel(rate: number, initial: GateFrame) {
   const near = 10 ** (-4 / 20), silent = -80

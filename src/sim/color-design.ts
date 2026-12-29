@@ -1,4 +1,4 @@
-import { configuredDials } from './configured-dials'
+import { configuredDials } from '@waterfallsim/studio/scene/configured-dials'
 import colorDials from './config/inserts/color.json'
 
 export const color = configuredDials(colorDials, [

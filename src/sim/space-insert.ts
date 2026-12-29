@@ -1,8 +1,8 @@
-import { combChords, echoTime, echoTransport, type SpaceFrame } from './space-design'
-import { combKernel } from './comb-filter'
-import { cloudKernel } from './spacedub'
-import { echoKernel, echoParts } from './space-echo'
-import { stripWorklet, volumeStripProcessor } from './strip-worklet'
+import { combChords, echoTime, echoTransport, type SpaceFrame } from '@waterfallsim/studio/scene/space-design'
+import { combKernel } from '@waterfallsim/studio/scene/comb-filter'
+import { cloudKernel } from '@waterfallsim/studio/scene/spacedub'
+import { echoKernel, echoParts } from '@waterfallsim/studio/scene/space-echo'
+import { stripWorklet, volumeStripProcessor } from '@waterfallsim/studio/scene/strip-worklet'
 
 /** Crossfade only wet returns. Keep one dry path and suspend the other
  * engine outside the transition. Reset its history without clearing a tape

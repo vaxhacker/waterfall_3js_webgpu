@@ -1,12 +1,12 @@
-import { drumLanes, drumSignal } from './break-score'
-import { grainLanes, grainSignal } from './grain-score'
-import { defineDials } from '@waterfallsim/sdk/parameters'
-import type { Parameter, Settings } from './settings'
+import { drumLanes, drumSignal } from '@waterfallsim/studio/scene/break-score'
+import { grainLanes, grainSignal } from '@waterfallsim/studio/scene/grain-score'
+import { defineDials } from '@waterfallsim/sdk/parameters/dials'
+import type { Parameter, Settings } from '@waterfallsim/studio/scene/settings'
 
-import { detectorLanes, firstSceneLane, sceneSensors, sensorIndex } from './scene-detectors'
-import { effectOrder } from './effect-chains'
-import {channelIds, deviceKeys, type Binding} from './insert-design'
-export * from './scene-detectors'
+import { detectorLanes, firstSceneLane, sceneSensors, sensorIndex } from '@waterfallsim/studio/scene/scene-detectors'
+import { effectOrder } from '@waterfallsim/studio/scene/effect-chains'
+import {channelIds, deviceKeys, type Binding} from '@waterfallsim/studio/scene/insert-design'
+export * from '@waterfallsim/studio/scene/scene-detectors'
 
 // Saved score lanes can sit between banks of physical sensors. Identify
 // them by ID so later sensors still use the scene detector and its depth.

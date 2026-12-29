@@ -1,9 +1,9 @@
-import type { Settings } from '../sim/settings'
-import { clamp, mix, smooth } from './growroom-ink'
-import { plate, stand } from './growroom-glass'
-import { sequence, turn, type Brush } from './growroom-leaf'
-import { plantShape, type PlantPicture } from './growroom-plant'
-import type { ShrubLook } from './growroom-shrubs'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { clamp, mix, smooth } from '@waterfallsim/studio/ui/growroom-ink'
+import { plate, stand } from '@waterfallsim/studio/ui/growroom-glass'
+import { sequence, turn, type Brush } from '@waterfallsim/studio/ui/growroom-leaf'
+import { plantShape, type PlantPicture } from '@waterfallsim/studio/ui/growroom-plant'
+import type { ShrubLook } from '@waterfallsim/studio/ui/growroom-shrubs'
 
 /** The beds are six rows deep. Each row is one layer, so it can lean on its own. */
 export const rows = [4.9, 3.5, 2.5, 1.85, 1.38, 1.04] as const

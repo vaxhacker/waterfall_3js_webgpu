@@ -1,7 +1,7 @@
-import type { Settings } from '../sim/settings'
-import { IceBrush, mix, type Surface } from './ice-brush'
-import { navy, paintLettering, paintSlogan, red } from './ice-letters'
-import type { Chest, Falls, Part } from './ice-layout'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { IceBrush, mix, type Surface } from '@waterfallsim/studio/ui/ice-brush'
+import { navy, paintLettering, paintSlogan, red } from '@waterfallsim/studio/ui/ice-letters'
+import type { Chest, Falls, Part } from '@waterfallsim/studio/ui/ice-layout'
 
 const chrome = ['#ffffff', '#c3ccd4', '#f7fafc', '#77838f', '#e3e9ee', '#aab5bf', '#ffffff', '#6d7884'] as const
 const bands = [0, .14, .3, .38, .46, .7, .82, 1] as const

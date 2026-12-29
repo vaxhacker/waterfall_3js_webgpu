@@ -1,7 +1,7 @@
-import type { DeerStance } from '../sim/placed-deer'
-import { poolStage } from '../sim/ripples'
-import type { Settings } from '../sim/settings'
-import { strideOf, walk } from './deer-gait'
+import type { DeerStance } from '@waterfallsim/studio/scene/placed-deer'
+import { poolStage } from '@waterfallsim/studio/scene/ripples'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { strideOf, walk } from '@waterfallsim/studio/graphics/deer-gait'
 import {
   aimOf,
   clamp,
@@ -16,11 +16,11 @@ import {
   turning,
   type Look,
   type Mind,
-} from './deer-mind'
-import { neckTo, type DeerPose } from './deer-pose'
-import { rigOf } from './deer-rig'
-import type { Deer } from './deer-sites'
-import { midStep, progress, shuffle, type Progress } from './deer-steps'
+} from '@waterfallsim/studio/graphics/deer-mind'
+import { neckTo, type DeerPose } from '@waterfallsim/studio/graphics/deer-pose'
+import { rigOf } from '@waterfallsim/studio/graphics/deer-rig'
+import type { Deer } from '@waterfallsim/studio/graphics/deer-sites'
+import { midStep, progress, shuffle, type Progress } from '@waterfallsim/studio/graphics/deer-steps'
 
 const { PI, abs, atan2, cos, exp, floor, hypot, max, min, sign, sin } = Math
 

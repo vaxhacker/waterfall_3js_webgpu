@@ -1,8 +1,8 @@
 import { Color, SRGBColorSpace } from 'three'
-import { parseHex } from './color'
-import { defineDials } from '@waterfallsim/sdk/parameters'
-import type { Settings } from './settings'
-import { paletteHex, sortedStops } from './zones'
+import { parseHex } from '@waterfallsim/studio/scene/color'
+import { defineDials } from '@waterfallsim/sdk/parameters/dials'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { paletteHex, sortedStops } from '@waterfallsim/studio/scene/zones'
 
 export const dyeFeeds = ['Continuous', 'Pulse', 'Manual'] as const
 export const pigments = ['A', 'B', 'C'] as const

@@ -4,8 +4,8 @@
  * time with the music. Here are its sounds and its settings. The notes
  * are in wf33-score.ts, the path in wf33-path.ts, the sound in wf33-kernel.ts.
  */
-import { defineDials } from '@waterfallsim/sdk/parameters'
-import type { TableName } from './wf33-tables'
+import { defineDials } from '@waterfallsim/sdk/parameters/dials'
+import type { TableName } from '@waterfallsim/studio/scene/wf33-tables'
 
 // ── Elements ────────────────────────────────────────────────────────────
 

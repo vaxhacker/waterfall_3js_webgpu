@@ -1,5 +1,5 @@
-import { barrelOf, pastRing } from './deer-body'
-import { rigOf, type Animal, type Point3 } from './deer-rig'
+import { barrelOf, pastRing } from '@waterfallsim/studio/graphics/deer-body'
+import { rigOf, type Animal, type Point3 } from '@waterfallsim/studio/graphics/deer-rig'
 
 /** What the coat shows at a point of the standing animal: white, dark, and how
  * far down from the spine it lies, in metres. `longer` is how much longer the

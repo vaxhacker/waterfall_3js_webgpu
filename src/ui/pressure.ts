@@ -1,8 +1,8 @@
 import { html, nothing } from 'lit'
-import { airLoad, filmPhase, flightPresets, saturation, waterFilm } from '../sim/decompression'
-import { airTime, fallTime } from '../sim/nappe'
-import { SettingsPanel } from './fields'
-import './preset-picker'
+import { airLoad, filmPhase, flightPresets, saturation, waterFilm } from '@waterfallsim/studio/scene/decompression'
+import { airTime, fallTime } from '@waterfallsim/studio/scene/nappe'
+import { SettingsPanel } from '@waterfallsim/studio/ui/fields'
+import '@waterfallsim/studio/ui/preset-picker'
 import layout from './styles/control-stack.css'
 
 /** Live wet-film state for one reference flight. The scope text is always

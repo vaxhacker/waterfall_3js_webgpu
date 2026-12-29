@@ -1,16 +1,16 @@
-import { isInstrument } from './instrument-catalog'
-import { appIcon } from './app-activity'
-import './suno-mark'
+import { isInstrument } from '@waterfallsim/studio/ui/instrument-catalog'
+import { appIcon } from '@waterfallsim/studio/ui/app-activity'
+import '@waterfallsim/studio/ui/suno-mark'
 import { html, LitElement, nothing } from 'lit'
-import { emit } from './events'
-import { foundation } from './foundation'
-import { icon } from './icons'
-import { overtaken } from './jump-line'
+import { emit } from '@waterfallsim/studio/ui/events'
+import { foundation } from '@waterfallsim/studio/ui/foundation'
+import { icon } from '@waterfallsim/studio/ui/icons'
+import { overtaken } from '@waterfallsim/studio/ui/jump-line'
 import styles from './styles/studio-window.css'
 
-import { SteadyBar } from './steady-bar'
-import { WindowMotion } from './window-motion'
-import { WindowSize } from './window-size'
+import { SteadyBar } from '@waterfallsim/studio/ui/steady-bar'
+import { WindowMotion } from '@waterfallsim/studio/ui/window-motion'
+import { WindowSize } from '@waterfallsim/studio/ui/window-size'
 
 /** A nonmodal tool window. Pointer capture lets a drag cross the canvas
  * without handing the gesture to the camera or a water tool. */

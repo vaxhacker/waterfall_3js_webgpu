@@ -1,6 +1,6 @@
-import { once } from './once'
-import { indexNextScene, sceneCatalog, sceneEntry, searchEntry, searchQuery } from './scene-search'
-import { cueView, tours, type Cue, type Tour } from './tours'
+import { once } from '@waterfallsim/studio/scene/once'
+import { indexNextScene, sceneCatalog, sceneEntry, searchEntry, searchQuery } from '@waterfallsim/studio/scene/scene-search'
+import { cueView, tours, type Cue, type Tour } from '@waterfallsim/studio/scene/tours'
 
 const byName = once(() => new Map(sceneCatalog().map((scene) => [scene.name, scene])))
 

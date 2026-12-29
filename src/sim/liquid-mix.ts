@@ -1,6 +1,6 @@
-import type { Settings } from './settings'
-import { liquids, type Liquid } from './liquids'
-import { liquidTint } from './water-stain'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { liquids, type Liquid } from '@waterfallsim/studio/scene/liquids'
+import { liquidTint } from '@waterfallsim/studio/scene/water-stain'
 
 export const mixtureDefaults = {
   liquidB: 'Honey' as Liquid,

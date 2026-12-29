@@ -1,4 +1,4 @@
-import { initialPattern, steps, type Lane, type Pattern } from './px24'
+import { initialPattern, steps, type Lane, type Pattern } from '@waterfallsim/studio/scene/px24'
 
 /** A program owns both shapes and their timing. Transport and mutes
  * stay under the player's control while comparing programs. */

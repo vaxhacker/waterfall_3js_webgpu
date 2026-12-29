@@ -1,4 +1,4 @@
-import { logger } from './event-log'
+import { logger } from '@waterfallsim/studio/scene/event-log'
 
 const log = logger('Sound')
 // Outputs that failed and have not played since.

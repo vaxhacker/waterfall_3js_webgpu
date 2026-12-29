@@ -1,12 +1,12 @@
 import { html } from 'lit'
 import {
   bendingStress, breakingOverhang, cliffAt, gorge, gorgeLength, massStrength, niagara, retreatRate, type Account,
-} from '../../../encyclopedia/models/retreat'
-import { BenchModel, type Note } from '../../reference/bench-model'
-import type { Ink } from '../../reference/brush'
-import type { Callout } from '../../reference/callout-layer'
-import { plateHeight } from '../../reference/plate-frame'
-import { paintRetreat, place, size } from '../pictures/retreat'
+} from '@waterfallsim/studio/encyclopedia/models/retreat'
+import { BenchModel, type Note } from '@waterfallsim/studio/ui/reference/bench-model'
+import type { Ink } from '@waterfallsim/studio/ui/reference/brush'
+import type { Callout } from '@waterfallsim/studio/ui/reference/callout-layer'
+import { plateHeight } from '@waterfallsim/studio/ui/reference/plate-frame'
+import { paintRetreat, place, size } from '@waterfallsim/studio/ui/encascada/pictures/retreat'
 
 const start = gorge[0]!.age
 const stages: Record<Account, readonly { from: number; to: number; name: string; note: Note }[]> = {

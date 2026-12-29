@@ -1,4 +1,4 @@
-import type { Settings } from './settings'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 // One simulation tick lasts 1/120 s. A tick may require several wave updates. Only the
 // wave grid takes those smaller steps, so a change of grid resolution leaves the timing

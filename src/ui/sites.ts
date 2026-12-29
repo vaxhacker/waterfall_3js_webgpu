@@ -1,10 +1,10 @@
-import { siteKey, type Deer, type Land } from '../gpu/deer-sites'
-import { outlet } from '../sim/rock-contact'
-import { authoredSettings, type Settings } from '../sim/settings'
-import type { Terrain } from '../sim/terrain'
-import type { Place } from './chosen'
-import { poolArea } from './deer-land'
-import { openingShot, type Frame, type Shot } from './herd-view'
+import { siteKey, type Deer, type Land } from '@waterfallsim/studio/graphics/deer-sites'
+import { outlet } from '@waterfallsim/studio/scene/rock-contact'
+import { authoredSettings, type Settings } from '@waterfallsim/studio/scene/settings'
+import type { Terrain } from '@waterfallsim/studio/scene/terrain'
+import type { Place } from '@waterfallsim/studio/ui/chosen'
+import { poolArea } from '@waterfallsim/studio/ui/deer-land'
+import { openingShot, type Frame, type Shot } from '@waterfallsim/studio/ui/herd-view'
 
 /**
  * Where on the land of a scene a deer or a Christmas tree stands well. The

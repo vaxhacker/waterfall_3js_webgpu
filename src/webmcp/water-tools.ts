@@ -1,11 +1,11 @@
-import { boulderHints, boulderShapes } from '../sim/boulder-shapes'
-import { readRocks, rockBlocked, rockLimit, rockMaterialNames, writeRocks, type Boulder } from '../sim/placed-rocks'
-import { controls } from '../sim/settings'
-import { LIP } from '../sim/nappe'
-import { patternLimit, patternPushes, writePattern } from '../sim/surge-pattern'
-import { hears } from './automation'
-import type { AgentHost, AgentTool } from './host'
-import { list, number, object, oneOf, reads, whole } from './input'
+import { boulderHints, boulderShapes } from '@waterfallsim/studio/scene/boulder-shapes'
+import { readRocks, rockBlocked, rockLimit, rockMaterialNames, writeRocks, type Boulder } from '@waterfallsim/studio/scene/placed-rocks'
+import { controls } from '@waterfallsim/studio/scene/settings'
+import { LIP } from '@waterfallsim/studio/scene/nappe'
+import { patternLimit, patternPushes, writePattern } from '@waterfallsim/studio/scene/surge-pattern'
+import { hears } from '@waterfallsim/studio/automation/automation'
+import type { AgentHost, AgentTool } from '@waterfallsim/studio/automation/host'
+import { list, number, object, oneOf, reads, whole } from '@waterfallsim/studio/automation/input'
 
 const turns = [0, 90, 180, 270]
 const dyeActions = { release: 'dose', fill: 'fill', clear: 'clear', restore: 'undo' } as const

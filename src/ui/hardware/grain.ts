@@ -1,4 +1,4 @@
-import { grit } from './lathe'
+import { grit } from '@waterfallsim/studio/ui/hardware/lathe'
 
 export type Grain = 'brushed' | 'painted'
 

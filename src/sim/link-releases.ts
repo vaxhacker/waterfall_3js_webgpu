@@ -1,6 +1,6 @@
-import { earlierScenes } from './earlier-scenes'
-import type { MacroLook } from './macro-look'
-import type { Settings } from './settings'
+import { earlierScenes } from '@waterfallsim/studio/scene/earlier-scenes'
+import type { MacroLook } from '@waterfallsim/studio/scene/macro-look'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 // Two releases can write the exact same compressed link for different
 // scenes. Only use these omissions when the sender supplies the release.

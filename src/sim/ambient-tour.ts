@@ -1,7 +1,7 @@
-import { once } from './once'
-import { environmentPresets } from './audio-design'
-import { preset, presets, type Settings } from './settings'
-import type { Cue, Tour } from './tours'
+import { once } from '@waterfallsim/studio/scene/once'
+import { environmentPresets } from '@waterfallsim/studio/scene/audio-design'
+import { preset, presets, type Settings } from '@waterfallsim/studio/scene/settings'
+import type { Cue, Tour } from '@waterfallsim/studio/scene/tours'
 
 // Twelve bars per movement at 64 BPM, including the passage into the next
 // location. The clocks are deliberately independent so a held shot can play

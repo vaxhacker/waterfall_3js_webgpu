@@ -1,4 +1,4 @@
-import { appTitles } from '../app-titles'
+import { appTitles } from '@waterfallsim/studio/app/app-titles'
 import { html } from 'lit'
 
 // Slanted stencil lettering with two slipped fields and offset color plates.

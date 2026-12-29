@@ -1,7 +1,7 @@
 import { html } from 'lit'
-import type { Bus } from '../sim/mixer'
-import type { Settings } from '../sim/settings'
-import { outputPath } from './channel-status'
+import type { Bus } from '@waterfallsim/studio/scene/mixer'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { outputPath } from '@waterfallsim/studio/ui/channel-status'
 
 /** Keep the native status in the instrument's shadow root. A wet-only
  * path is useful context on a dry meter and still counts as ready. */

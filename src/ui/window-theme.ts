@@ -1,11 +1,11 @@
-import { updateStripes } from './title-stripes'
+import { updateStripes } from '@waterfallsim/studio/ui/title-stripes'
 import emblem from '../../public/icon.svg' with { type: 'text' }
-import { warpStyle } from './warp-theme'
-import { pointerTokens } from './pointers'
-import { workstationStyle } from './workstation-theme'
-import { appearanceKeys } from '../sim/appearance'
-import { desktopFor, type Desktop } from '../sim/desktops'
-import type { Settings } from '../sim/settings'
+import { warpStyle } from '@waterfallsim/studio/ui/warp-theme'
+import { pointerTokens } from '@waterfallsim/studio/ui/pointers'
+import { workstationStyle } from '@waterfallsim/studio/ui/workstation-theme'
+import { appearanceKeys } from '@waterfallsim/studio/scene/appearance'
+import { desktopFor, type Desktop } from '@waterfallsim/studio/scene/desktops'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 const appearance = new Set<keyof Settings>([...appearanceKeys, 'macroLook'])
 

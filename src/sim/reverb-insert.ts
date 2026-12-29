@@ -1,8 +1,8 @@
 import { audioNodes, noiseBuffer } from '@waterfallsim/sdk/audio/nodes'
-import { afterFade } from './audio-timing'
-import type { AreaResponse } from './environmental-acoustics'
-import type { insertReverbDefaults } from './insert-design'
-import { createReverb } from './reverb'
+import { afterFade } from '@waterfallsim/studio/scene/audio-timing'
+import type { AreaResponse } from '@waterfallsim/studio/scene/environmental-acoustics'
+import type { insertReverbDefaults } from '@waterfallsim/studio/scene/insert-design'
+import { createReverb } from '@waterfallsim/studio/scene/reverb'
 
 export interface SpaceLibrary {
   gorge: AudioBuffer

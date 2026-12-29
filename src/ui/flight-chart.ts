@@ -1,6 +1,6 @@
 import { svg } from 'lit'
-import type { Terrain } from '../sim/terrain'
-import type { Flight, Frame, Track } from '../sim/pathfinder'
+import type { Terrain } from '@waterfallsim/studio/scene/terrain'
+import type { Flight, Frame, Track } from '@waterfallsim/studio/scene/pathfinder'
 
 const x = (p: Frame) => 100 + p.x * 5
 const y = (p: Frame) => 76 + p.z * 4

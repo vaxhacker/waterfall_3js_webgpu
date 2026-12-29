@@ -1,7 +1,7 @@
-import type { Settings } from '../sim/settings'
-import { headerLength, neckStart, neckStride, sphereAnchor, sphereStride, type SuspendedField } from '../sim/suspended'
-import { copyFragment, formVertex, liquidFragment, paperFragment, shadowFragment, wholeVertex } from './sleeve-shaders'
-import type { Frame, Sleeve } from './spheres-layout'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { headerLength, neckStart, neckStride, sphereAnchor, sphereStride, type SuspendedField } from '@waterfallsim/studio/scene/suspended'
+import { copyFragment, formVertex, liquidFragment, paperFragment, shadowFragment, wholeVertex } from '@waterfallsim/studio/ui/sleeve-shaders'
+import type { Frame, Sleeve } from '@waterfallsim/studio/ui/spheres-layout'
 
 const rows = (neckStart - headerLength) / sphereStride
 // Five vec4s: form, axes, contact or neck, timing, and two beads on the thread.

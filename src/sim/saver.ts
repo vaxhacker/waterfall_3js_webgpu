@@ -1,6 +1,6 @@
-import type { Settings } from './settings'
-import { defineDials } from '@waterfallsim/sdk/parameters'
-import { audioPresets } from './audio-design'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { defineDials } from '@waterfallsim/sdk/parameters/dials'
+import { audioPresets } from '@waterfallsim/studio/scene/audio-design'
 
 export const saver = defineDials({
   toasters: [

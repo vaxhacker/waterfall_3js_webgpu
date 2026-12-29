@@ -1,8 +1,8 @@
-import type { Settings } from '../sim/settings'
-import { hempShapes } from '../gpu/hemp'
-import { bractStamps, colaPlan, paintCola } from './growroom-cola'
-import { clamp, css, mix, plantInk, smooth } from './growroom-ink'
-import { add, fanBlades, paintBlade, sequence, turn, unit, type Brush, type Vec } from './growroom-leaf'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { hempShapes } from '@waterfallsim/studio/graphics/hemp'
+import { bractStamps, colaPlan, paintCola } from '@waterfallsim/studio/ui/growroom-cola'
+import { clamp, css, mix, plantInk, smooth } from '@waterfallsim/studio/ui/growroom-ink'
+import { add, fanBlades, paintBlade, sequence, turn, unit, type Brush, type Vec } from '@waterfallsim/studio/ui/growroom-leaf'
 
 /** The outline of each form. Classic fans have no entry in the renderer's table. */
 export const plantShape = (form: Settings['hempForm']) => form === 'Classic fans'

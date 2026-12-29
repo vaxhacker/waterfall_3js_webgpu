@@ -1,6 +1,6 @@
-import { inputDispatcher } from '../controls/input-dispatcher'
+import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import { LitElement } from 'lit'
-import { emit } from './events'
+import { emit } from '@waterfallsim/studio/ui/events'
 import styles from './styles/size-grip.css'
 
 /** How far the corner of the window should move, in pixels. */

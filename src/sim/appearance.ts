@@ -1,4 +1,4 @@
-import type { Settings } from './settings'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 /** What the windows look like. None of it reaches the waterfall. */
 export const appearanceKeys = [

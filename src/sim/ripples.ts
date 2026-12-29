@@ -1,6 +1,6 @@
-import { poolTide } from './orrery'
-import { floodLevel, floodLimit } from './flood-memory'
-import type { Settings } from './settings'
+import { poolTide } from '@waterfallsim/studio/scene/orrery'
+import { floodLevel, floodLimit } from '@waterfallsim/studio/scene/flood-memory'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 export const rippleDefaults = {
   rippleSize: 1,

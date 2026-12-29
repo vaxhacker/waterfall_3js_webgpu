@@ -1,9 +1,9 @@
 /** FUMAR0LE on a strip: the shared worklet wiring, and the beat its sweep keeps to. */
-import { fumarole, ventFields } from './fumarole-design'
-import type { VentMessage } from './fumarole-kernel'
-import { ventProcessor, ventSource } from './fumarole-processor'
-import { beatOf } from './score-beat'
-import { stripWorklet } from './strip-worklet'
+import { fumarole, ventFields } from '@waterfallsim/studio/scene/fumarole-design'
+import type { VentMessage } from '@waterfallsim/studio/scene/fumarole-kernel'
+import { ventProcessor, ventSource } from '@waterfallsim/studio/scene/fumarole-processor'
+import { beatOf } from '@waterfallsim/studio/scene/score-beat'
+import { stripWorklet } from '@waterfallsim/studio/scene/strip-worklet'
 
 const insert = stripWorklet<VentMessage>({
   processor: ventProcessor, source: ventSource, readings: 8,

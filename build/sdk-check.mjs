@@ -1,13 +1,12 @@
-// Compare individual imports, never totals. Dropping one private dependency
-// cannot buy an unrelated one elsewhere. The base tree is read without checkout.
-import { execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { posix, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { SyntaxKind as K } from 'typescript/ast'
 import { API } from 'typescript/sync'
-import { coreAllows, coreOwner } from './sdk-boundary.mjs'
-import { dependency, localTarget, publicNames } from './sdk-studio.mjs'
+import { coreAllows, coreOwner, coreSource } from './sdk-boundary.mjs'
+import { entries, startup, staticAsset } from './host.mjs'
+
+export const hostFiles = Object.values({ ...entries, ...startup })
 
 const code = /\.[cm]?[jt]sx?$/
 const roots = ['src', 'packages/sdk', 'examples']
@@ -31,7 +30,7 @@ export function importsOf(api, file, text) {
     const imports = (source.imports ?? []).map(node => ({
       file, line: line(node), id: node.text, kind: typeOnly(node.parent) ? 'type' : 'runtime',
     }))
-    for (const ref of source.referencedFiles ?? []) {
+    for (const ref of [...source.referencedFiles ?? [], ...source.typeReferenceDirectives ?? []]) {
       imports.push({ file, line: source.getLineAndCharacterOfPosition(ref.pos).line + 1,
         id: ref.fileName, error: 'Path references bypass package exports' })
     }
@@ -42,168 +41,137 @@ export function importsOf(api, file, text) {
         if (fn.kind === K.ImportKeyword && ![K.StringLiteral, K.NoSubstitutionTemplateLiteral].includes(node.arguments[0]?.kind)) {
           imports.push({ file, line: line(node), id: node.getText(), error: 'Use a literal dynamic import' })
         }
-        if (fn.kind === K.Identifier && fn.text === 'require') {
+        if (fn.kind === K.Identifier && fn.text === 'require' || fn.kind === K.PropertyAccessExpression && fn.expression.getText() === 'import.meta' && fn.name.text === 'resolve') {
           imports.push({ file, line: line(node), id: node.getText(), error: 'Use an ES module import' })
         }
       }
       node.forEachChild(visit)
     }
-    if (text.includes('require') || /\bimport\s*(?:\(|\/)/.test(text)) visit(source)
+    if (text.includes('require') || /\bimport\s*[(./]/.test(text)) visit(source)
     return imports.sort((a, b) => a.line - b.line)
   } finally {
     lease.dispose()
   }
 }
 
-export function policy(sdk, studio) {
-  const allowed = new Set([...publicNames(sdk), ...publicNames(studio)])
-  const named = new Map(Object.entries(studio.exports).map(([key, value]) =>
-    [posix.join('src', value), studio.name + key.slice(1)]))
-  return { allowed, named }
+export function publicNames(manifest) {
+  return new Set(Object.keys(manifest.exports).map(key => {
+    if (!/^\.\/[\w-]+(?:\/[\w-]+)*$/.test(key)) throw Error('Expected an explicit package export: ' + key)
+    return manifest.name + key.slice(1)
+  }))
 }
 
-function classify(edge, rules, exists) {
+export function policy(sdk, studio) {
+  if (sdk.name !== '@waterfallsim/sdk' || studio.name !== '@waterfallsim/studio') throw Error('Unexpected SDK package name')
+  const targets = new Map()
+  const named = new Map()
+  function register(id, file) {
+    if (named.has(file)) throw Error('Duplicate export of ' + file)
+    named.set(file, id)
+    targets.set(id, file)
+  }
+  const core = publicNames(sdk)
+  for (const id of core) {
+    const entry = id.slice(sdk.name.length + 1)
+    const spec = sdk.exports['./' + entry]
+    if (spec.import !== './' + entry + '.js' || spec.types !== './types/' + entry + '.d.ts' ||
+      Object.keys(spec).join() !== 'types,import') throw Error('Unexpected Core export for ' + id)
+    register(id, coreSource(entry))
+  }
+  for (const id of publicNames(studio)) {
+    const path = studio.exports['.' + id.slice(studio.name.length)]
+    const file = 'src/' + path.slice(2)
+    if (!/^\.\/[\w/-]+\.ts$/.test(path) || posix.normalize(file) !== file ||
+      coreOwner(file) || hostFiles.includes(file) || ['@waterfallsim/studio/styles', '@waterfallsim/studio/assets'].includes(id))
+      throw Error('Invalid Studio export ' + id + ' -> ' + path)
+    register(id, file)
+  }
+  return { targets, named, core }
+}
+
+const peer = /^(?:lit|three)(?:\/[\w-]+(?:\.[\w-]+)*)*$/
+
+// All product code, including Core's own entry points, follows the very same
+// export map. Relative imports are reserved for static resources in Studio.
+export function classify(edge, rules) {
   const { file, id, kind } = edge
   if (edge.error) return edge
-  const path = relative.test(id) ? localTarget(file, id, exists) : undefined
-  const target = path ?? id
-  const fail = error => ({ ...edge, target, error })
+  const fail = error => ({ ...edge, error })
+  const path = relative.test(id) ? posix.join(posix.dirname(file), id) : undefined
+  const example = file.startsWith('examples/')
+  if (example) {
+    // An example can have its own source files but cannot reach another
+    // example, an installed dependency's private files or the checkout.
+    if (file === 'examples/waterfallsim/build.mjs' &&
+      ['node:assert/strict', 'node:fs/promises', 'esbuild', './build/host.mjs', '@waterfallsim/studio/styles'].includes(id)) return
+    if (path?.startsWith('examples/' + layer(file) + '/') && !/[\\%?#]/.test(id) && !path.includes('/node_modules/')) return
+  }
   const owner = coreOwner(file)
+  if (path) {
+    if (!owner && !example && !hostFiles.includes(file) && staticAsset(id) &&
+      (path === 'public/icon.svg' || path.startsWith('src/') && !path.includes('/node_modules/'))) return
+    const base = path.replace(/\.[cm]?[jt]sx?$/, '')
+    const name = rules.named.get(base + '.ts') ?? rules.named.get(base + '/index.ts')
+    return fail('Private import. ' + (name ? 'Use ' + name : 'Declare a public entry before importing code'))
+  }
   if (owner) {
-    if (!coreAllows(owner, target)) return fail(`${owner} cannot depend on ${target}`)
+    if (!coreAllows(owner, id) || (id !== 'lit' && !rules.core.has(id))) return fail(owner + ' cannot depend on ' + id)
     return
   }
   if (file.startsWith('packages/sdk/')) return fail('Unregistered Core implementation')
-  if (file.startsWith('examples/')) {
-    // The standalone build script runs in the consumer with its own build files.
-    if (file === 'examples/waterfallsim/build.mjs' &&
-      ['node:assert/strict', 'node:fs/promises', 'esbuild', './build/host.mjs', '@waterfallsim/studio/styles'].includes(id)) return
-    if (path?.startsWith('examples/' + layer(file) + '/')) return
-  }
-  try {
-    dependency(file, id, rules.allowed)
-  } catch (error) {
-    return fail(error.message)
-  }
+  if (!rules.targets.has(id) && !peer.test(id)) return fail('Use a public package import')
+  const target = rules.targets.get(id)
   if (file.startsWith('src/sim/') && kind === 'runtime' &&
-    /^(?:src\/(?:ui\/|gpu\/|lab\.ts$)|@waterfallsim\/(?:studio\/(?:ui\/|graphics\/|runtime$)|sdk\/(?:controls|dom)$))/.test(target)) {
+    (/^src\/(?:ui\/|gpu\/|lab\.ts$)/.test(target) || /^@waterfallsim\/sdk\/(?:controls|dom)(?:\/|$)/.test(id)))
     return fail('Simulation must stay independent of UI, graphics and the app runtime')
-  }
-  if (!path || !code.test(path)) return
-  const replacement = rules.named.get(path)
-  if (replacement || layer(file) !== layer(path)) {
-    return { ...edge, target, replacement, reason: replacement ? 'private path to public module' : 'private import across layers' }
-  }
-}
-
-// Compare the caller, resolved target and whether a dependency runs. Reducing
-// an existing runtime dependency to a type-only import is always allowed.
-export function compareImports(current, previous, rules, exists, existed) {
-  const old = new Map()
-  const key = (file, target, kind) => JSON.stringify([file, target, kind])
-  for (const { file, id, kind } of previous) {
-    if (!relative.test(id)) continue
-    const entry = key(file, localTarget(file, id, existed), kind)
-    old.set(entry, (old.get(entry) ?? 0) + 1)
-  }
-  const violations = []
-  const legacy = []
-  for (const edge of current) {
-    const item = classify(edge, rules, exists)
-    if (!item) continue
-    if (item.error) {
-      violations.push(item)
-      continue
-    }
-    const { file, target, kind } = item
-    const exact = key(file, target, kind)
-    const match = old.get(exact) ? exact : key(file, target, 'runtime')
-    const known = Boolean(old.get(match))
-    if (known) old.set(match, old.get(match) - 1)
-    legacy.push({ ...item, introduced: !known })
-    if (!known) violations.push(item)
-  }
-  return { violations, legacy }
-}
-
-function git(...args) {
-  return execFileSync('git', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim()
-}
-
-function defaultBase() {
-  // In a new checkout without origin/main, still protect uncommitted edits.
-  if (!git('branch', '-r', '--list', 'origin/main')) return 'HEAD'
-  return git('merge-base', 'HEAD', 'origin/main')
-}
-
-function readBase(api, revision) {
-  const ref = git('rev-parse', '--verify', '--end-of-options', revision + '^{commit}')
-  const paths = new Map()
-  for (const row of git('ls-tree', '-rz', ref, '--', ...roots).split('\0')) {
-    if (!row) continue
-    const [info, file] = row.split('\t')
-    if (code.test(file)) paths.set(file, info.split(' ')[2])
-  }
-  // One git process for the entire base. Keep binary byte offsets until each
-  // source is decoded, since many labels and identifiers are non-ASCII.
-  const data = execFileSync('git', ['cat-file', '--batch'], {
-    input: [...paths.values()].join('\n') + '\n', maxBuffer: 128 * 1024 * 1024,
-  })
-  const imports = []
-  let offset = 0
-  for (const [file, hash] of paths) {
-    const end = data.indexOf(10, offset)
-    const [actual, type, bytes] = data.toString('ascii', offset, end).split(' ')
-    if (actual !== hash || type !== 'blob') throw Error('Missing base file ' + file)
-    offset = end + 1
-    imports.push(...importsOf(api, file, data.toString('utf8', offset, offset + Number(bytes))))
-    offset += Number(bytes) + 1
-  }
-  return { ref, imports, paths }
-}
-
-export function audit(revision) {
-  const api = new API()
-  try {
-    const manifest = root => JSON.parse(readFileSync(root + '/package.json', 'utf8'))
-    const rules = policy(manifest('packages/sdk'), manifest('src'))
-    const base = revision ? readBase(api, revision) : undefined
-    const files = new Set(roots.flatMap(root => readdirSync(root, { recursive: true, withFileTypes: true })
-      .filter(item => !item.isDirectory() && code.test(item.name))
-      .map(item => posix.join(item.parentPath.replaceAll('\\', '/'), item.name))
-      .filter(file => !file.includes('/node_modules/'))))
-    const current = [...files].sort().flatMap(file => importsOf(api, file, readFileSync(file, 'utf8')))
-    const exists = path => files.has(path)
-    const result = compareImports(current, base?.imports ?? current, rules, exists, path => (base?.paths ?? files).has(path))
-    return { base: base?.ref ?? null, files: files.size, ...result }
-  } finally {
-    api.close()
-  }
 }
 
 export function diagnostic(item) {
-  const fix = item.replacement ? 'Use ' + item.replacement : 'Expose a public interface or keep the helper in its layer'
-  return `${item.file}:${item.line}  ${item.id}  ${item.error ?? item.reason + '. ' + fix}`
+  return item.file + ':' + item.line + '  ' + item.id + '  ' + item.error
+}
+
+// No Git history, ignored folders inside the app, or per-file exceptions.
+export function audit() {
+  const read = path => JSON.parse(readFileSync(path, 'utf8'))
+  const rules = policy(read('packages/sdk/package.json'), read('src/package.json'))
+  const { paths } = read('tsconfig.json').compilerOptions
+  if (Object.keys(paths).length !== rules.core.size) throw Error('Only exact Core aliases are permitted')
+  for (const id of rules.core) {
+    const alias = paths[id]
+    if (alias?.length !== 1 || alias[0] !== './' + rules.targets.get(id)) throw Error('Incorrect Core alias for ' + id)
+  }
+  const files = roots.flatMap(root => readdirSync(root, { recursive: true, withFileTypes: true })
+    .filter(item => !item.isDirectory() && code.test(item.name))
+    .map(item => posix.join(item.parentPath.replaceAll('\\', '/'), item.name))
+    .filter(file => !file.includes('/node_modules/')))
+  const api = new API()
+  const graph = new Map()
+  const violations = []
+  let publicImports = 0
+  try {
+    for (const file of files.sort()) {
+      const edges = importsOf(api, file, readFileSync(file, 'utf8'))
+      graph.set(file, edges)
+      for (const edge of edges) {
+        const problem = classify(edge, rules)
+        if (problem) violations.push(problem)
+        else if (rules.targets.has(edge.id)) publicImports++
+      }
+    }
+  } finally {
+    api.close()
+  }
+  for (const [id, file] of rules.targets) if (!graph.has(file)) throw Error('Missing source for ' + id)
+  return { graph, rules, report: { files: graph.size, publicImports, violations } }
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const args = process.argv.slice(2)
-  const index = args.indexOf('--base')
-  if (index >= 0 && !args[index + 1]) throw Error('Expected a Git revision after --base')
-  const ref = index >= 0 ? args[index + 1] : existsSync('.git') ? defaultBase() : undefined
-  if (!ref) console.warn('No Git checkout. Checking absolute boundaries only, without change comparison.')
-  const report = audit(ref)
+  // The former --strict invocation remains valid. It is the only mode.
+  for (const arg of process.argv.slice(2)) if (arg !== '--strict') throw Error('Unknown SDK check option ' + arg)
+  const { report } = audit()
   mkdirSync('.cache/sdk', { recursive: true })
-  const path = '.cache/sdk/architecture.json'
-  writeFileSync(path, JSON.stringify(report, null, 2) + '\n')
-  const existing = report.legacy.filter(item => !item.introduced)
-  const label = report.base ? ' against ' + report.base.slice(0, 9) : ''
-  const mapped = existing.filter(item => item.replacement).length
-  console.log(`Checked ${report.files} files${label}. ${existing.length} existing private imports, ${mapped} with public replacements. Full list in ${path}`)
-  const failures = args.includes('--strict') ? [...report.violations, ...existing] : report.violations
-  for (const item of failures.slice(0, 20)) console.error(diagnostic(item))
-  if (failures.length) {
-    console.error(`${failures.length} SDK boundary violations`)
-    process.exitCode = 1
-  }
+  writeFileSync('.cache/sdk/architecture.json', JSON.stringify(report, null, 2) + '\n')
+  console.log('Checked', report.files, 'files,', report.publicImports, 'public SDK imports,', report.violations.length, 'violations')
+  for (const item of report.violations.slice(0, 20)) console.error(diagnostic(item))
+  if (report.violations.length) process.exitCode = 1
 }

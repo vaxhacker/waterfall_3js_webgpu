@@ -1,6 +1,6 @@
-import type { Settings } from '../sim/settings'
-import type { Finish, Point, Triangle } from './architecture'
-import type { bankBlades } from './blades'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import type { Finish, Point, Triangle } from '@waterfallsim/studio/graphics/architecture'
+import type { bankBlades } from '@waterfallsim/studio/graphics/blades'
 
 type Variety = Exclude<Settings['hempForm'], 'Classic fans'>
 type Blade = ReturnType<typeof bankBlades>['blade']

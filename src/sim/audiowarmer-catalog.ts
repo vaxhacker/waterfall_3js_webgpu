@@ -1,10 +1,10 @@
 /** Combine configured controls with the same optional hardware used by Tape. */
-import { audiowarmer as base, warmPresets as factory, type WarmFrame as Basic } from './audiowarmer-design'
-import { tapeBias, tapeStock } from './coating-design'
-import { gridDrive, valveBias, valveModel, valveSag } from './valve-design'
-import { extendDials } from '@waterfallsim/sdk/parameters'
+import { audiowarmer as base, warmPresets as factory, type WarmFrame as Basic } from '@waterfallsim/studio/scene/audiowarmer-design'
+import { tapeBias, tapeStock } from '@waterfallsim/studio/scene/coating-design'
+import { gridDrive, valveBias, valveModel, valveSag } from '@waterfallsim/studio/scene/valve-design'
+import { extendDials } from '@waterfallsim/sdk/parameters/dials'
 
-export { squeeze } from './audiowarmer-design'
+export { squeeze } from '@waterfallsim/studio/scene/audiowarmer-design'
 
 const threshold = (name: string) => [0, name + ' limit', -12, 12, .1, 'dB',
   'Offset the −14 dB threshold in Three bands. Negative values press this band earlier.'] as const

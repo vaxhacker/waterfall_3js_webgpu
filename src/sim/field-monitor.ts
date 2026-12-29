@@ -1,5 +1,5 @@
-import type { RoomState } from './field-room'
-import type { FieldArea } from './field-mic-design'
+import type { RoomState } from '@waterfallsim/studio/scene/field-room'
+import type { FieldArea } from '@waterfallsim/studio/scene/field-mic-design'
 
 export type FieldClip = { buffer: AudioBuffer; start: number; take?: number }
 export interface FieldSource {

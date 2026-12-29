@@ -1,8 +1,8 @@
-import { flyby } from './scene-sounds'
-import { drawingRecipes } from './drawing'
-import { maskRecipes } from './mask'
-import type { ReelScene } from './reels'
-import { cascade, dissolve, shoot } from './shoot'
+import { flyby } from '@waterfallsim/studio/scene/scene-sounds'
+import { drawingRecipes } from '@waterfallsim/studio/scene/drawing'
+import { maskRecipes } from '@waterfallsim/studio/scene/mask'
+import type { ReelScene } from '@waterfallsim/studio/scene/reels'
+import { cascade, dissolve, shoot } from '@waterfallsim/studio/scene/shoot'
 
 const draw = shoot(
   {

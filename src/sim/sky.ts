@@ -1,6 +1,6 @@
-import { hearth } from './scene-sounds'
-import type { Settings } from './settings'
-import { audioPresets } from './audio-design'
+import { hearth } from '@waterfallsim/studio/scene/scene-sounds'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { audioPresets } from '@waterfallsim/studio/scene/audio-design'
 
 export const skyDefaults = {
   sundogs: 0,

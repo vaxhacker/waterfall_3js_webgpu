@@ -1,12 +1,12 @@
-import { boulderShapes, type BoulderShape } from '../sim/boulder-shapes'
-import { channelFor, leaveAt } from '../sim/boulder-runoff'
-import type { StoneWater } from '../sim/rock-view'
-import { rockMaterialNames, type RockMaterial } from '../sim/placed-rocks'
-import { rockMesh } from '../sim/rock-shapes'
-import { dropFS, dropVS, plainVS, rockFS, rockVS, skyFS, stillFS } from './boulder-shaders'
-import { eye, type View } from './boulder-view'
-import { GlBuild } from './gl-build'
-import { chippedStone, chipProgram, glProgram, noiseTexture, readUniforms, screenQuad, type GlProgram } from './stone-gl'
+import { boulderShapes, type BoulderShape } from '@waterfallsim/studio/scene/boulder-shapes'
+import { channelFor, leaveAt } from '@waterfallsim/studio/scene/boulder-runoff'
+import type { StoneWater } from '@waterfallsim/studio/scene/rock-view'
+import { rockMaterialNames, type RockMaterial } from '@waterfallsim/studio/scene/placed-rocks'
+import { rockMesh } from '@waterfallsim/studio/scene/rock-shapes'
+import { dropFS, dropVS, plainVS, rockFS, rockVS, skyFS, stillFS } from '@waterfallsim/studio/ui/boulder-shaders'
+import { eye, type View } from '@waterfallsim/studio/ui/boulder-view'
+import { GlBuild } from '@waterfallsim/studio/ui/gl-build'
+import { chippedStone, chipProgram, glProgram, noiseTexture, readUniforms, screenQuad, type GlProgram } from '@waterfallsim/studio/ui/stone-gl'
 
 type Vec3 = [number, number, number]
 type Vec4 = readonly [number, number, number, number]

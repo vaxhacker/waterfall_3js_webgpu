@@ -1,4 +1,4 @@
-import type { Settings } from './settings'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 // A morph emits a new settings object per frame. Its discrete controls (and
 // feedback network) still belong to one endpoint. Keep the two clocks separate,

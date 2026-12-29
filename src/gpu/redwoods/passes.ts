@@ -4,10 +4,10 @@
  * The first pipelines of the page need only this. What grows the parts brings
  * the scenes along, so nothing here may import it.
  */
-import { namedPasses } from '../part-passes'
+import { namedPasses } from '@waterfallsim/studio/graphics/part-passes'
 import mossShader from '../moss-skin.wgsl'
 import shoreShader from '../shore.wgsl'
-import type { RedwoodDrawing } from './parts'
+import type { RedwoodDrawing } from '@waterfallsim/studio/graphics/redwoods/parts'
 import trunkShader from './trunk.wgsl'
 import footShader from './foot.wgsl'
 import crownShader from './crown.wgsl'

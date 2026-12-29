@@ -1,14 +1,14 @@
-import { appTitles } from '../app-titles'
-import { appBanks } from './app-banks'
+import { appTitles } from '@waterfallsim/studio/app/app-titles'
+import { appBanks } from '@waterfallsim/studio/ui/app-banks'
 import { html } from 'lit'
-import { basinLimit, works } from '../sim/headworks-design'
-import { worksFrame } from '../sim/headworks'
-import type { Settings } from '../sim/settings'
-import { advice } from './advice'
-import { SettingsPanel } from './fields'
+import { basinLimit, works } from '@waterfallsim/studio/scene/headworks-design'
+import { worksFrame } from '@waterfallsim/studio/scene/headworks'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { advice } from '@waterfallsim/studio/ui/advice'
+import { SettingsPanel } from '@waterfallsim/studio/ui/fields'
 import styles from './styles/headworks.css'
-import './headworks-display'
-import './preset-picker'
+import '@waterfallsim/studio/ui/headworks-display'
+import '@waterfallsim/studio/ui/preset-picker'
 
 const observed: (keyof Settings)[] = [
   'worksEnabled', 'worksDivider', 'hardFloor', 'fallDirection', 'gravity', 'flow', 'riverEnabled', 'riverLinked',

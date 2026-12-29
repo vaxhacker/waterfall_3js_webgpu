@@ -1,5 +1,5 @@
-import type { GlueDesign } from './glue-design'
-import type { glueAttack, glueRelease } from './glue-models'
+import type { GlueDesign } from '@waterfallsim/studio/scene/glue-design'
+import type { glueAttack, glueRelease } from '@waterfallsim/studio/scene/glue-models'
 
 /**
  * One stereo control voltage and two separate audio paths. There are only

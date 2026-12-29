@@ -1,8 +1,8 @@
-import { VisibleMeter } from './visible-meter'
+import { VisibleMeter } from '@waterfallsim/studio/ui/visible-meter'
 import { html, LitElement, svg } from 'lit'
-import type { FallsAudio } from '../sim/sound'
-import type { TapeId } from '../sim/tape-design'
-import { foundation } from './foundation'
+import type { FallsAudio } from '@waterfallsim/studio/scene/sound'
+import type { TapeId } from '@waterfallsim/studio/scene/tape-design'
+import { foundation } from '@waterfallsim/studio/ui/foundation'
 import styles from './styles/tape-meters.css'
 
 // Calibrate a pair of moving-coil faces from the kernel's smoothed power.

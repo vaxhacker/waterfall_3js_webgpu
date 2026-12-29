@@ -1,10 +1,10 @@
-import { inputDispatcher } from '../controls/input-dispatcher'
+import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import { html, LitElement, nothing, type TemplateResult } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
-import { emit, watchScroll } from './events'
-import { foundation } from './foundation'
-import type { AppPreviewRenderer } from './app-preview'
-import './app-preview'
+import { emit, watchScroll } from '@waterfallsim/studio/ui/events'
+import { foundation } from '@waterfallsim/studio/ui/foundation'
+import type { AppPreviewRenderer } from '@waterfallsim/studio/ui/app-preview'
+import '@waterfallsim/studio/ui/app-preview'
 import styles from './styles/face-picker.css'
 
 export interface FaceChoice<T extends string = string> {

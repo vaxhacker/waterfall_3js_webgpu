@@ -1,5 +1,5 @@
-import { draw } from '../sim/note'
-import type { CityFrame } from '../sim/city'
+import { draw } from '@waterfallsim/studio/scene/note'
+import type { CityFrame } from '@waterfallsim/studio/scene/city'
 
 type Pen = CanvasRenderingContext2D
 const width = 720, height = 240, curb = 153

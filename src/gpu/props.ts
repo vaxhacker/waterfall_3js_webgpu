@@ -1,18 +1,18 @@
-import type { Simulation } from '../sim/dynamics'
-import { vectorCount } from '../sim/idle'
-import { fixtures } from '../sim/lighting'
-import { plumageLevels, type Settings } from '../sim/settings'
-import { stationRoof } from '../sim/station'
-import { bread, toaster } from './breakfast'
-import { frog } from './frog'
-import { macaw } from './macaw'
-import { monitor } from './monitor'
-import { blossomGrid, padGrid, pondDetail } from './pond'
-import { allocateTogether } from './resources'
-import { roofAccess, roofWorker } from './roof-shift'
-import { shroomIndices } from './shroom-grid'
-import { stationConductors } from './station'
-import { mill, pavilion, saucer, study, tower } from './web-worlds'
+import type { Simulation } from '@waterfallsim/studio/scene/dynamics'
+import { vectorCount } from '@waterfallsim/studio/scene/idle'
+import { fixtures } from '@waterfallsim/studio/scene/lighting'
+import { plumageLevels, type Settings } from '@waterfallsim/studio/scene/settings'
+import { stationRoof } from '@waterfallsim/studio/scene/station'
+import { bread, toaster } from '@waterfallsim/studio/graphics/breakfast'
+import { frog } from '@waterfallsim/studio/graphics/frog'
+import { macaw } from '@waterfallsim/studio/graphics/macaw'
+import { monitor } from '@waterfallsim/studio/graphics/monitor'
+import { blossomGrid, padGrid, pondDetail } from '@waterfallsim/studio/graphics/pond'
+import { allocateTogether } from '@waterfallsim/studio/graphics/resources'
+import { roofAccess, roofWorker } from '@waterfallsim/studio/graphics/roof-shift'
+import { shroomIndices } from '@waterfallsim/studio/graphics/shroom-grid'
+import { stationConductors } from '@waterfallsim/studio/graphics/station'
+import { mill, pavilion, saucer, study, tower } from '@waterfallsim/studio/graphics/web-worlds'
 
 export function birdPlumage(s: Settings, miniature: boolean, photo = false) {
   // Each silhouette on Low still has the articulated Hi-fi beak and flight
@@ -370,7 +370,7 @@ export class PropPass {
     settings: Settings,
     level: number,
     mirror = false,
-    variant?: import('./coverage').Variant,
+    variant?: import('@waterfallsim/studio/graphics/coverage').Variant,
     sim?: Simulation,
     without?: string,
     plants?: PlantView,

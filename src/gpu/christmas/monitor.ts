@@ -1,12 +1,19 @@
 import { Matrix4, PerspectiveCamera, WebGPUCoordinateSystem } from 'three'
-import type { XmasTopper } from '../../sim/christmas'
-import type { Settings } from '../../sim/settings'
-import { InstrumentDisplay } from '../instrument-display'
-import { daylight, aloft, fastest, samplePrint, WindowStage, type WindowFrame } from '../window-stage'
-import { heapReach } from './gifts'
-import { habits, type ChristmasTree } from './shape'
-import { growTree } from './sites'
-import { ChristmasTrees, type XmasPipeline } from './trees'
+import type { XmasTopper } from '@waterfallsim/studio/scene/christmas'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { InstrumentDisplay } from '@waterfallsim/studio/graphics/instrument-display'
+import {
+  daylight,
+  aloft,
+  fastest,
+  samplePrint,
+  WindowStage,
+  type WindowFrame,
+} from '@waterfallsim/studio/graphics/window-stage'
+import { heapReach } from '@waterfallsim/studio/graphics/christmas/gifts'
+import { habits, type ChristmasTree } from '@waterfallsim/studio/graphics/christmas/shape'
+import { growTree } from '@waterfallsim/studio/graphics/christmas/sites'
+import { ChristmasTrees, type XmasPipeline } from '@waterfallsim/studio/graphics/christmas/trees'
 import fragment from '../monitors/christmas.wgsl'
 
 /** What a window asks for with every picture of its example tree. */

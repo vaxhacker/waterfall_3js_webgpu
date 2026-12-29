@@ -1,7 +1,7 @@
-import { logger } from '../sim/event-log'
-import { deerLevels, makeSkin, type Skin, type SkinJob } from './deer-mesh'
-import { startWorker } from './landscape-worker'
-import { allocateTogether } from './resources'
+import { logger } from '@waterfallsim/studio/scene/event-log'
+import { deerLevels, makeSkin, type Skin, type SkinJob } from '@waterfallsim/studio/graphics/deer-mesh'
+import { startWorker } from '@waterfallsim/studio/graphics/landscape-worker'
+import { allocateTogether } from '@waterfallsim/studio/graphics/resources'
 
 export interface Drawn {
   vertices: GPUBuffer

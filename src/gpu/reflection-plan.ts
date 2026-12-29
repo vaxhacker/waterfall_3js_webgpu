@@ -1,8 +1,8 @@
-import { boils } from '../sim/boil-away'
-import type { CameraRig } from '../sim/camera'
-import { shareOf } from '../sim/liquid-mix'
-import type { Settings } from '../sim/settings'
-import type { QualityLevel } from './render-quality'
+import { boils } from '@waterfallsim/studio/scene/boil-away'
+import type { CameraRig } from '@waterfallsim/studio/scene/camera'
+import { shareOf } from '@waterfallsim/studio/scene/liquid-mix'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import type { QualityLevel } from '@waterfallsim/studio/graphics/render-quality'
 
 interface View {
   width: number

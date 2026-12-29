@@ -1,13 +1,13 @@
-import { logger } from '../sim/event-log'
-import { emit } from './events'
-import { brand, exportName } from '../brand'
+import { logger } from '@waterfallsim/studio/scene/event-log'
+import { emit } from '@waterfallsim/studio/ui/events'
+import { brand, exportName } from '@waterfallsim/studio/app/brand'
 import dialogStyles from './styles/dialog.css'
 import recorderStyles from './styles/recorder.css'
-import { foundation } from './foundation'
+import { foundation } from '@waterfallsim/studio/ui/foundation'
 import { LitElement, html, nothing } from 'lit'
 import type { Lab } from '@waterfallsim/studio/runtime'
-import { action } from './shared'
-import { type MediaExport, MediaFile } from './media-export'
+import { action } from '@waterfallsim/studio/ui/shared'
+import { type MediaExport, MediaFile } from '@waterfallsim/studio/ui/media-export'
 
 const log = logger('Capture')
 

@@ -1,10 +1,10 @@
 import { html, LitElement, nothing } from 'lit'
-import { controls } from '../sim/settings'
-import { DrawingDrag } from './drawing-drag'
-import { emit } from './events'
-import { snap } from './press-drag'
+import { controls } from '@waterfallsim/studio/scene/settings'
+import { DrawingDrag } from '@waterfallsim/studio/ui/drawing-drag'
+import { emit } from '@waterfallsim/studio/ui/events'
+import { snap } from '@waterfallsim/studio/ui/press-drag'
 import styles from './styles/sight-tube.css'
-import './tube-sample'
+import '@waterfallsim/studio/ui/tube-sample'
 
 type Layer = 'scum' | 'sludge'
 /** The most of the tube that each layer can take. */

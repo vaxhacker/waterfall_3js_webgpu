@@ -1,8 +1,8 @@
 import { LitElement, type PropertyDeclarations, type ReactiveController } from 'lit'
-import type { Parameter } from '../sim/settings'
-import { ControlScene } from './control-scene'
-import { HeldSettings } from './held-value'
-import { SceneGesture } from './scene-gesture'
+import type { Parameter } from '@waterfallsim/studio/scene/settings'
+import { ControlScene } from '@waterfallsim/studio/ui/control-scene'
+import { HeldSettings } from '@waterfallsim/studio/ui/held-value'
+import { SceneGesture } from '@waterfallsim/studio/ui/scene-gesture'
 
 type Panel = LitElement & { scene?: object | undefined }
 

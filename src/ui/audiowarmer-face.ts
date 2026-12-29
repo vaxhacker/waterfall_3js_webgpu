@@ -1,7 +1,7 @@
-import { oxide } from '../audio/oxide'
+import { oxide } from '@waterfallsim/studio/audio/oxide'
 import { html, svg } from 'lit'
-import { diodePair, warmModels, warmStage, type WarmModel } from '../sim/audiowarmer-color'
-import { squeeze } from '../sim/audiowarmer-design'
+import { diodePair, warmModels, warmStage, type WarmModel } from '@waterfallsim/studio/scene/audiowarmer-color'
+import { squeeze } from '@waterfallsim/studio/scene/audiowarmer-design'
 
 const plates = {
   Original: ['#285c64', '#ffbd64', 'Soft saturation', 'Bright shelf and smooth compression'],

@@ -1,4 +1,4 @@
-import { feet, type Fall } from '../entry'
+import { feet, type Fall } from '@waterfallsim/studio/encyclopedia/entry'
 
 const banGiocDetian: Fall = {
   id: 'ban-gioc-detian',

@@ -1,47 +1,47 @@
-import { opposite, type Crossfader, type Side } from '../sim/crossfader'
-import { advice } from './advice'
-import { appBanks } from './app-banks'
-import { sourceIcon } from './app-activity'
-import { brand } from '../brand'
+import { opposite, type Crossfader, type Side } from '@waterfallsim/studio/scene/crossfader'
+import { advice } from '@waterfallsim/studio/ui/advice'
+import { appBanks } from '@waterfallsim/studio/ui/app-banks'
+import { sourceIcon } from '@waterfallsim/studio/ui/app-activity'
+import { brand } from '@waterfallsim/studio/app/brand'
 import { html, nothing, type PropertyValues } from 'lit'
 import { keyed } from 'lit/directives/keyed.js'
 import { repeat } from 'lit/directives/repeat.js'
-import { anySolo, clearSwitches, mixKey, mixerBuses, noSignal, resetStrip, type Bus, type MeterReader } from '../sim/mixer'
-import { resetAnalog } from '../sim/analog-design'
-import { resetReturn } from '../sim/return-design'
-import { resetTape, tapeReturns } from '../sim/tape-design'
-import { insertDefaults, insertOwners, isReturn, trackName, type TrackId } from '../sim/insert-design'
-import { controls, presets, type Parameter, type Settings } from '../sim/settings'
-import type { CameraRig } from '../sim/camera'
-import type { FallsAudio } from '../sim/sound'
-import type { VideoFeed } from '../gpu/video-monitor'
-import { emit } from './events'
-import type { Field } from './fields'
-import { PinController } from './pins'
-import { settingLabel } from './catalog'
-import { overtaken } from './jump-line'
-import { effectNames } from './rack-add'
-import { revealSetting } from './reveal'
-import { spotlight } from './setting-spotlight'
-import { mixerAddress, type Editor } from './mixer-address'
-import { EffectRack } from './effect-rack'
-import { AudioPanel } from './audio-panel'
-import { rackOrder } from '../sim/rack-edit'
-import { availableEffects, type RackEffect } from '../sim/effect-chains'
-import { canUndoMix, mixerUndo, type MixerUndo } from './mixer-undo'
-import './audio'
-import './preset-picker'
-import './master-compressor'
-import './tape'
-import './equalizer'
-import './reverb-device'
-import './echo-device'
-import './converter-device'
-import './limiter-device'
-import { copyParkedLevels, levelUndo } from '../sim/arrival'
-import { MixStrip } from './mix-strip'
-import './rack-device'
-import './device-power'
+import { anySolo, clearSwitches, mixKey, mixerBuses, noSignal, resetStrip, type Bus, type MeterReader } from '@waterfallsim/studio/scene/mixer'
+import { resetAnalog } from '@waterfallsim/studio/scene/analog-design'
+import { resetReturn } from '@waterfallsim/studio/scene/return-design'
+import { resetTape, tapeReturns } from '@waterfallsim/studio/scene/tape-design'
+import { insertDefaults, insertOwners, isReturn, trackName, type TrackId } from '@waterfallsim/studio/scene/insert-design'
+import { controls, presets, type Parameter, type Settings } from '@waterfallsim/studio/scene/settings'
+import type { CameraRig } from '@waterfallsim/studio/scene/camera'
+import type { FallsAudio } from '@waterfallsim/studio/scene/sound'
+import type { VideoFeed } from '@waterfallsim/studio/graphics/video-monitor'
+import { emit } from '@waterfallsim/studio/ui/events'
+import type { Field } from '@waterfallsim/studio/ui/fields'
+import { PinController } from '@waterfallsim/studio/ui/pins'
+import { settingLabel } from '@waterfallsim/studio/ui/catalog'
+import { overtaken } from '@waterfallsim/studio/ui/jump-line'
+import { effectNames } from '@waterfallsim/studio/ui/rack-add'
+import { revealSetting } from '@waterfallsim/studio/ui/reveal'
+import { spotlight } from '@waterfallsim/studio/ui/setting-spotlight'
+import { mixerAddress, type Editor } from '@waterfallsim/studio/ui/mixer-address'
+import { EffectRack } from '@waterfallsim/studio/ui/effect-rack'
+import { AudioPanel } from '@waterfallsim/studio/ui/audio-panel'
+import { rackOrder } from '@waterfallsim/studio/scene/rack-edit'
+import { availableEffects, type RackEffect } from '@waterfallsim/studio/scene/effect-chains'
+import { canUndoMix, mixerUndo, type MixerUndo } from '@waterfallsim/studio/ui/mixer-undo'
+import '@waterfallsim/studio/ui/audio'
+import '@waterfallsim/studio/ui/preset-picker'
+import '@waterfallsim/studio/ui/master-compressor'
+import '@waterfallsim/studio/ui/tape'
+import '@waterfallsim/studio/ui/equalizer'
+import '@waterfallsim/studio/ui/reverb-device'
+import '@waterfallsim/studio/ui/echo-device'
+import '@waterfallsim/studio/ui/converter-device'
+import '@waterfallsim/studio/ui/limiter-device'
+import { copyParkedLevels, levelUndo } from '@waterfallsim/studio/scene/arrival'
+import { MixStrip } from '@waterfallsim/studio/ui/mix-strip'
+import '@waterfallsim/studio/ui/rack-device'
+import '@waterfallsim/studio/ui/device-power'
 import rackStyles from './styles/app-rack.css'
 import mixerSkin from './styles/mixer.css'
 
@@ -313,7 +313,7 @@ export class SoundMixer extends AudioPanel {
     if (device) {
       const row=panel.querySelector<HTMLElement>(`rack-device[data-device="${device}"]`)
       row?.scrollIntoView({block:'start',inline:'nearest',behavior:'instant'})
-      if (device === 'EQ') row?.querySelector<import('./equalizer').Equalizer>('eq-studio')?.revealPlot()
+      if (device === 'EQ') row?.querySelector<import('@waterfallsim/studio/ui/equalizer').Equalizer>('eq-studio')?.revealPlot()
     } else if (changing && panel.scrollTop === initial) {
       panel.scrollTop = this.scrollByTrack.get(track) ?? 0
     }
@@ -330,7 +330,7 @@ export class SoundMixer extends AudioPanel {
     const effect = availableEffects(hit.track).find(device => device === hit.device)
     if (effect && !this.renderRoot.querySelector(`rack-device[data-device="${effect}"]`)) {
       const picker = this.renderRoot.querySelector('rack-add')?.shadowRoot
-        ?.querySelector<import('./face-picker').FacePicker<RackEffect>>('face-picker')
+        ?.querySelector<import('@waterfallsim/studio/ui/face-picker').FacePicker<RackEffect>>('face-picker')
       if (!picker?.previewChoice(effect)) return false
       // The first strip can expand below the phone viewport after focus.
       picker.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' })
@@ -338,20 +338,20 @@ export class SoundMixer extends AudioPanel {
       return `Add ${effectNames[effect]} to ${trackName(hit.track)} to set ${settingLabel(field)}.`
     }
     if (hit.device === 'Source') {
-      const source = this.renderRoot.querySelector<import('./audio').SoundStudio>('sound-studio')
+      const source = this.renderRoot.querySelector<import('@waterfallsim/studio/ui/audio').SoundStudio>('sound-studio')
       await source?.updateComplete
     }
-    const eq=this.renderRoot.querySelector<import('./equalizer').Equalizer>('eq-studio')
+    const eq=this.renderRoot.querySelector<import('@waterfallsim/studio/ui/equalizer').Equalizer>('eq-studio')
     if(eq){await eq.updateComplete;eq.selectBand(field)}
     if (hit.device === 'Reverb' || hit.device === 'ReturnReverb') {
-      const room = this.renderRoot.querySelector<import('./reverb-device').ReverbDevice>(
+      const room = this.renderRoot.querySelector<import('@waterfallsim/studio/ui/reverb-device').ReverbDevice>(
         `rack-device[data-device="${hit.device}"] reverb-device`,
       )
       if (!room) return false
       await room.updateComplete
       room.inspect(field)
     }
-    const echo=this.renderRoot.querySelector<import('./echo-device').EchoDevice>('echo-device')
+    const echo=this.renderRoot.querySelector<import('@waterfallsim/studio/ui/echo-device').EchoDevice>('echo-device')
     if(echo){await echo.updateComplete;echo.inspect(field)}
     const found = await revealSetting(this,field)
     const gate = found ? undefined : eq?.gate(field)

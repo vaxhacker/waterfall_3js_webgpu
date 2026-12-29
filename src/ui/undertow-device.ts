@@ -1,10 +1,10 @@
 import { html } from 'lit'
-import { insertOwners, localPatch, type TrackId } from '../sim/insert-design'
-import { towBands, towSplits, undertow, undertowPresets, type TowBand, type UndertowKey } from '../sim/undertow-design'
-import { MeteredInsert } from './insert-status'
-import { displayValue } from './parameter-help'
-import { studioValue } from './studio-options'
-import './undertow-scope'
+import { insertOwners, localPatch, type TrackId } from '@waterfallsim/studio/scene/insert-design'
+import { towBands, towSplits, undertow, undertowPresets, type TowBand, type UndertowKey } from '@waterfallsim/studio/scene/undertow-design'
+import { MeteredInsert } from '@waterfallsim/studio/ui/insert-status'
+import { displayValue } from '@waterfallsim/studio/ui/parameter-help'
+import { studioValue } from '@waterfallsim/studio/ui/studio-options'
+import '@waterfallsim/studio/ui/undertow-scope'
 import metal from './styles/undertow.css'
 
 const programs = Object.entries(undertowPresets)

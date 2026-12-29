@@ -1,12 +1,12 @@
-import { directionRecipes } from '../sim/cascade'
-import { ribbonRecipes } from '../sim/designer'
-import { riverFlow, riverSurface, riverVelocity } from '../sim/environment'
-import { readLipPlan } from '../sim/lip-plan'
-import { lipBlocked } from '../sim/lip-rapids'
-import { shareOf } from '../sim/liquid-mix'
-import { nozzle, type Nozzle } from '../sim/nozzle'
-import { slideBlocked, slideIdles } from '../sim/rock-slide'
-import { defaults, type Parameter, type Settings } from '../sim/settings'
+import { directionRecipes } from '@waterfallsim/studio/scene/cascade'
+import { ribbonRecipes } from '@waterfallsim/studio/scene/designer'
+import { riverFlow, riverSurface, riverVelocity } from '@waterfallsim/studio/scene/environment'
+import { readLipPlan } from '@waterfallsim/studio/scene/lip-plan'
+import { lipBlocked } from '@waterfallsim/studio/scene/lip-rapids'
+import { shareOf } from '@waterfallsim/studio/scene/liquid-mix'
+import { nozzle, type Nozzle } from '@waterfallsim/studio/scene/nozzle'
+import { slideBlocked, slideIdles } from '@waterfallsim/studio/scene/rock-slide'
+import { defaults, type Parameter, type Settings } from '@waterfallsim/studio/scene/settings'
 
 // This is also the search index, in faceplate order. A program can only
 // touch controls on this instrument. A nozzle can only change its own jets.

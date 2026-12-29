@@ -1,10 +1,10 @@
-import { inputDispatcher } from '../controls/input-dispatcher'
+import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import { html, LitElement, type PropertyValues } from 'lit'
-import { surgeKinds, type SurgeKind } from '../sim/surge-kinds'
-import { advice } from './advice'
-import { emit } from './events'
-import './kind-picture'
-import type { KindPicture } from './kind-picture'
+import { surgeKinds, type SurgeKind } from '@waterfallsim/studio/scene/surge-kinds'
+import { advice } from '@waterfallsim/studio/ui/advice'
+import { emit } from '@waterfallsim/studio/ui/events'
+import '@waterfallsim/studio/ui/kind-picture'
+import type { KindPicture } from '@waterfallsim/studio/ui/kind-picture'
 import styles from './styles/kind-list.css'
 
 const ways: Record<string, number> = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }

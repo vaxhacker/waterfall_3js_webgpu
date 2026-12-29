@@ -1,7 +1,7 @@
-import { Magnet } from '../placement/session'
-import type { Land } from '../gpu/deer-sites'
-import type { Place } from './chosen'
-import { apart, slide, type Offer, type Site } from './sites'
+import { Magnet } from '@waterfallsim/studio/placement/session'
+import type { Land } from '@waterfallsim/studio/graphics/deer-sites'
+import type { Place } from '@waterfallsim/studio/ui/chosen'
+import { apart, slide, type Offer, type Site } from '@waterfallsim/studio/ui/sites'
 
 /** What stands on the ground of a scene, a deer or a tree. `slot` is its
  * place in the list of the scene. */

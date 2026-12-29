@@ -1,6 +1,6 @@
 import type { PerspectiveCamera } from 'three'
-import { defineDials } from '@waterfallsim/sdk/parameters'
-import type { Settings } from './settings'
+import { defineDials } from '@waterfallsim/sdk/parameters/dials'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 // These are artistic interpretations. Bend is the inverse radial coefficient
 // at the farthest corner. Falloff is in stops at the reference aperture.

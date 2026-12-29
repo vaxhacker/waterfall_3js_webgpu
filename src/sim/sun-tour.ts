@@ -1,4 +1,4 @@
-import { cascade, dissolve, shoot } from './shoot'
+import { cascade, dissolve, shoot } from '@waterfallsim/studio/scene/shoot'
 const orbit = shoot(
   {
     theme: 'Amber',

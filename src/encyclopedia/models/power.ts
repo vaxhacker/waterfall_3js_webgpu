@@ -1,4 +1,4 @@
-import { gravity } from './falling'
+import { gravity } from '@waterfallsim/studio/encyclopedia/models/falling'
 
 /** Power of falling water as electricity: P = ηρgQH, in megawatts. */
 export const megawatts = (flow: number, head: number, efficiency: number) =>

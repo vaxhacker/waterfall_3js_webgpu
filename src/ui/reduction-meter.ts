@@ -1,6 +1,6 @@
 import { html, LitElement } from 'lit'
-import type { StripReading } from '../sim/strip-worklet'
-import { VisibleMeter } from './visible-meter'
+import type { StripReading } from '@waterfallsim/studio/scene/strip-worklet'
+import { VisibleMeter } from '@waterfallsim/studio/ui/visible-meter'
 import style from './styles/reduction-meter.css'
 
 /** Horizontal gain reduction meters. Worklets send positive dB of

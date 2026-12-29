@@ -1,9 +1,9 @@
-import { bank13 } from './collections/bank13'
-import type { ReelCue } from './reels'
-import { dissolve, shoot } from './shoot'
-import type { Settings } from './settings'
-import type { ShotMove } from './shot'
-import type { Zone } from './zones'
+import { bank13 } from '@waterfallsim/studio/scene/collections/bank13'
+import type { ReelCue } from '@waterfallsim/studio/scene/reels'
+import { dissolve, shoot } from '@waterfallsim/studio/scene/shoot'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import type { ShotMove } from '@waterfallsim/studio/scene/shot'
+import type { Zone } from '@waterfallsim/studio/scene/zones'
 
 // The water does impressions. In every scene it looks like something else for
 // as long as you watch: a leaking moon, a sleeping leopard, a folded wing.

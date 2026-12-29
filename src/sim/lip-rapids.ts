@@ -1,10 +1,10 @@
-import { channelZ, lipRun } from './channel'
-import { defineDials } from '@waterfallsim/sdk/parameters'
-import { readLipPlan, type LipRock } from './lip-plan'
-import { crestReach, riverSection, shaped, shift } from './river-line'
-import type { RockShape } from './rock-shapes'
-import { settingGroup } from './setting-group'
-import type { Settings } from './settings'
+import { channelZ, lipRun } from '@waterfallsim/studio/scene/channel'
+import { defineDials } from '@waterfallsim/sdk/parameters/dials'
+import { readLipPlan, type LipRock } from '@waterfallsim/studio/scene/lip-plan'
+import { crestReach, riverSection, shaped, shift } from '@waterfallsim/studio/scene/river-line'
+import type { RockShape } from '@waterfallsim/studio/scene/rock-shapes'
+import { settingGroup } from '@waterfallsim/studio/scene/setting-group'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 export const lipSettings = settingGroup({
   lock: 'Falls & river',

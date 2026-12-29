@@ -1,11 +1,11 @@
-import { sheetWind } from './decompression'
+import { sheetWind } from '@waterfallsim/studio/scene/decompression'
 import { Vector3 } from 'three'
-import { riverPoint } from './channel'
-import { designerUniforms } from './designer'
-import { riverFlow } from './discharge'
-import { landingShape } from './whitewater'
-import { CameraRig } from './camera'
-import type { Settings } from './settings'
+import { riverPoint } from '@waterfallsim/studio/scene/channel'
+import { designerUniforms } from '@waterfallsim/studio/scene/designer'
+import { riverFlow } from '@waterfallsim/studio/scene/discharge'
+import { landingShape } from '@waterfallsim/studio/scene/whitewater'
+import { CameraRig } from '@waterfallsim/studio/scene/camera'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v))
 export type Landmark = 'Lip' | 'Impact'

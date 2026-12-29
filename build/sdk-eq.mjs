@@ -8,14 +8,14 @@ import { build } from 'esbuild'
 async function loadBridge() {
   const { outputFiles } = await build({
     stdin: {
-      resolveDir: fileURLToPath(new URL('../', import.meta.url)),
+      resolveDir: fileURLToPath(new URL('../src/', import.meta.url)),
       contents: `
-        export { CameraRig } from './src/sim/camera'
-        export { Simulation } from './src/sim/dynamics'
-        export { restoreScene } from './src/sim/config'
-        export { channelIds, localPatch } from './src/sim/insert-design'
-        export { equalizerAddress } from './src/ui/eq-address'
-        export { readEQSetup, writeEQSetup } from './packages/sdk/audio/eq'
+        export { CameraRig } from '@waterfallsim/studio/scene/camera'
+        export { Simulation } from '@waterfallsim/studio/scene/dynamics'
+        export { restoreScene } from '@waterfallsim/studio/scene/config'
+        export { channelIds, localPatch } from '@waterfallsim/studio/scene/insert-design'
+        export { equalizerAddress } from '@waterfallsim/studio/ui/eq-address'
+        export { readEQSetup, writeEQSetup } from '@waterfallsim/sdk/audio/eq'
       `,
     },
     bundle: true, write: false, minify: true, platform: 'node', format: 'esm', target: 'es2022',

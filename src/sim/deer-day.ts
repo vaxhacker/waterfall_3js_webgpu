@@ -1,10 +1,10 @@
-import { type PlacedDeer, writeDeer } from './placed-deer'
-import type { ReelCue } from './reels'
-import type { Settings } from './settings'
-import { dissolve } from './shoot'
-import { type ShotMove, shots } from './shot'
-import type { SlideOptions } from './slides'
-import { fadeRecipes } from './transition'
+import { type PlacedDeer, writeDeer } from '@waterfallsim/studio/scene/placed-deer'
+import type { ReelCue } from '@waterfallsim/studio/scene/reels'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { dissolve } from '@waterfallsim/studio/scene/shoot'
+import { type ShotMove, shots } from '@waterfallsim/studio/scene/shot'
+import type { SlideOptions } from '@waterfallsim/studio/scene/slides'
+import { fadeRecipes } from '@waterfallsim/studio/scene/transition'
 
 // One day with the deer, from the first light on the fjord to a moonbow. The
 // camera waits on the bank behind them, so that they stand in front of the

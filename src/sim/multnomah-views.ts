@@ -1,5 +1,5 @@
-import type { Settings } from './settings'
-import type { ReelCue } from './reels'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import type { ReelCue } from '@waterfallsim/studio/scene/reels'
 
 // These cameras move between the two falls in the compressed scene. Leave
 // the weather, materials, water controls and time of day where the player put them.

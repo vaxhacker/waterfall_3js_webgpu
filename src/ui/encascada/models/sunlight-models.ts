@@ -1,9 +1,9 @@
 import { html } from 'lit'
-import { across, grainHeight, haze, mirrorPath } from '../../../encyclopedia/models/sunlight'
-import { BenchModel } from '../../reference/bench-model'
-import type { Ink } from '../../reference/brush'
-import { plateHeight } from '../../reference/plate-frame'
-import { paintHaze, paintMirror, position, scale, size } from '../pictures/sunlight'
+import { across, grainHeight, haze, mirrorPath } from '@waterfallsim/studio/encyclopedia/models/sunlight'
+import { BenchModel } from '@waterfallsim/studio/ui/reference/bench-model'
+import type { Ink } from '@waterfallsim/studio/ui/reference/brush'
+import { plateHeight } from '@waterfallsim/studio/ui/reference/plate-frame'
+import { paintHaze, paintMirror, position, scale, size } from '@waterfallsim/studio/ui/encascada/pictures/sunlight'
 
 const percent = (value: number) => (100 * value).toFixed(1) + '%'
 const pin = (x: number, y: number) => {

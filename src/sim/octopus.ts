@@ -1,11 +1,11 @@
-import { availableTarget, rangedTarget, readTarget, targetValue } from './macros'
-import type { Held } from './drivers'
-import type { MacroTarget } from './macro-dials'
-import { emptyOctopus, type Octopus } from './octopus-design'
-import { isPictureLane, pictureTarget } from './scene-detectors'
-import { modulationClocks } from './setting-options'
-import type { Parameter, Settings } from './settings'
-import { settingScale } from './value-scale'
+import { availableTarget, rangedTarget, readTarget, targetValue } from '@waterfallsim/studio/scene/macros'
+import type { Held } from '@waterfallsim/studio/scene/drivers'
+import type { MacroTarget } from '@waterfallsim/studio/scene/macro-dials'
+import { emptyOctopus, type Octopus } from '@waterfallsim/studio/scene/octopus-design'
+import { isPictureLane, pictureTarget } from '@waterfallsim/studio/scene/scene-detectors'
+import { modulationClocks } from '@waterfallsim/studio/scene/setting-options'
+import type { Parameter, Settings } from '@waterfallsim/studio/scene/settings'
+import { settingScale } from '@waterfallsim/studio/scene/value-scale'
 
 export const octopusLimit = 8
 

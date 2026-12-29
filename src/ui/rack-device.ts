@@ -1,9 +1,9 @@
-import { inputDispatcher } from '../controls/input-dispatcher'
+import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import { html, LitElement, nothing } from 'lit'
-import type { MeterId, MeterReader, MeterStage } from '../sim/mixer'
-import { emit } from './events'
-import './stereo-meter'
-import { foundation } from './foundation'
+import type { MeterId, MeterReader, MeterStage } from '@waterfallsim/studio/scene/mixer'
+import { emit } from '@waterfallsim/studio/ui/events'
+import '@waterfallsim/studio/ui/stereo-meter'
+import { foundation } from '@waterfallsim/studio/ui/foundation'
 import styles from './styles/rack-device.css'
 
 /** An instrument stays mounted when folded. Only its owner remembers

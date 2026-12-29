@@ -1,5 +1,5 @@
 import { html, svg } from 'lit'
-import { MoodDial } from './mood-dial'
+import { MoodDial } from '@waterfallsim/studio/ui/mood-dial'
 import styles from './styles/beat-devil-dial.css'
 
 // Salt, Sun, Moon, Mercury, Venus, Mars, Jupiter, Saturn and Neptune.

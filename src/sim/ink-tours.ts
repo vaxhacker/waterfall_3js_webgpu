@@ -1,8 +1,8 @@
-import { habitat } from './scene-sounds'
-import { cascade, dissolve, shoot } from './shoot'
-import { maskRecipes } from './mask'
-import { printRecipes } from './printmaking'
-import { sunRecipes } from './suns'
+import { habitat } from '@waterfallsim/studio/scene/scene-sounds'
+import { cascade, dissolve, shoot } from '@waterfallsim/studio/scene/shoot'
+import { maskRecipes } from '@waterfallsim/studio/scene/mask'
+import { printRecipes } from '@waterfallsim/studio/scene/printmaking'
+import { sunRecipes } from '@waterfallsim/studio/scene/suns'
 
 const comix = shoot(
   {

@@ -1,7 +1,7 @@
-import { inputDispatcher } from '../../controls/input-dispatcher'
+import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import type { ReactiveController, ReactiveControllerHost } from 'lit'
-import type { Intro } from '../../sim/tour-intro'
-import { TitleFrames, type TourTitles } from './tour-titles'
+import type { Intro } from '@waterfallsim/studio/scene/tour-intro'
+import { TitleFrames, type TourTitles } from '@waterfallsim/studio/ui/titles/tour-titles'
 
 /** Keep the click of a press that has done its work from what lies there now. */
 function swallowClick() {

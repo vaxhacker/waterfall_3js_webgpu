@@ -1,6 +1,6 @@
 // Numeric properties use the same defaults, domains and hints as WaterfallSim.
 // No DOM or Waterfall setting registry is required.
-export { defineDials, extendDials, logarithmicDial } from '../../src/sim/dials'
+export { defineDials, extendDials, logarithmicDial } from '@waterfallsim/sdk/parameters/dials'
 
 export interface DialBank<K extends string> {
   controls: Record<K, readonly [string, number, number, number, string]>

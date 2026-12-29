@@ -1,4 +1,4 @@
-import { defaults, isCommand, route, shapes, slider, validTarget, type Route, type Routes, type Target } from './bindings'
+import { defaults, isCommand, route, shapes, slider, validTarget, type Route, type Routes, type Target } from '@waterfallsim/studio/controls/bindings'
 import { validSource } from '@waterfallsim/sdk/input'
 
 export interface Profile {

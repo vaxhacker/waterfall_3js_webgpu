@@ -1,5 +1,5 @@
 import { BoxGeometry, BufferGeometry, Color, ConeGeometry, CylinderGeometry, Float32BufferAttribute, Matrix4, Quaternion, Vector3 } from 'three'
-import type { Handle } from './world-space'
+import type { Handle } from '@waterfallsim/studio/ui/world-space'
 
 /** Position, normal, colour and how much of the colour ignores the light. */
 const stride = 10

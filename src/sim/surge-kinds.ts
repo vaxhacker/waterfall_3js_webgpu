@@ -1,7 +1,7 @@
-import { defineDials } from '@waterfallsim/sdk/parameters'
-import { settingGroup } from './setting-group'
-import { airTime, clockSpeed, LIP } from './nappe'
-import type { Settings } from './settings'
+import { defineDials } from '@waterfallsim/sdk/parameters/dials'
+import { settingGroup } from '@waterfallsim/studio/scene/setting-group'
+import { airTime, clockSpeed, LIP } from '@waterfallsim/studio/scene/nappe'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 /** What a heavy push of water looks like on its way down. The first is the
  * look of Skógafoss, and the one a scene has unless it says otherwise. The

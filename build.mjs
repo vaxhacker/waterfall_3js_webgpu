@@ -1,6 +1,6 @@
 import { checkConfig } from './build/check-config.mjs'
 import { designerWorker } from './build/designer-worker.mjs'
-import { development, page } from './build/host.mjs'
+import { development, page, publicImports } from './build/host.mjs'
 import { brand } from './build/identity.mjs'
 import { litStyles, stylesForEditions } from './build/styles.mjs'
 import { beforeBuild, packageMode, recordPackage, verifyPackage } from './build/test-package.mjs'
@@ -34,7 +34,7 @@ if (!verified) {
 }
 const options = {
   define: develop || verified ? {} : await designerWorker(),
-  plugins: develop ? [litStyles] : [stylesForEditions(), shaderText],
+  plugins: [publicImports, stylesForEditions(), shaderText],
   entryPoints: ['src/main.ts'],
   bundle: true,
   minify: !develop,
@@ -84,11 +84,12 @@ if (verified) {
       write: false,
       logLevel: 'silent',
     }),
-    build({ entryPoints: ['src/opening.ts'], bundle: true, minify: true, write: false, target: 'es2022' }),
+    build({ entryPoints: ['src/opening.ts'], plugins: [publicImports], bundle: true, minify: true, write: false, target: 'es2022' }),
   ])
   const opening = bootstrap.outputFiles[0].text
   const worker = await build({
     entryPoints: ['src/gpu/prepare-worker.ts'],
+    plugins: [publicImports],
     bundle: true,
     write: false,
     minify: true,

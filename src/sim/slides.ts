@@ -1,20 +1,20 @@
-import { switcherFor, type VideoTransition } from './switcher'
-import { appearanceKeys } from './appearance'
-import { works } from './headworks-design'
-import { hasLakeCliff } from './lake-cliff'
-import { slideHolds } from './rock-slide'
-import { logarithmicDial } from '@waterfallsim/sdk/parameters'
-import { shaftPower, particleAmount } from './underwater'
-import { gradeAngle } from './zones'
-import { routedMacros } from './macros'
-import { baseFocalLength, glassDials } from './lens-profiles'
-import { assignable, carryFeedback } from './modulation'
-import { isBlend, readShape, transitionDefaults, transitionClock, type TransitionShape } from './transition'
-import { channels, lettering, lfoDials } from './setting-options'
-import { copySettings } from './frames'
-import { turnIce } from './ice-cone'
-import { patternPicks } from './pattern-picks'
-import { controls, preset, presets, type Settings, type Parameter } from './settings'
+import { switcherFor, type VideoTransition } from '@waterfallsim/studio/scene/switcher'
+import { appearanceKeys } from '@waterfallsim/studio/scene/appearance'
+import { works } from '@waterfallsim/studio/scene/headworks-design'
+import { hasLakeCliff } from '@waterfallsim/studio/scene/lake-cliff'
+import { slideHolds } from '@waterfallsim/studio/scene/rock-slide'
+import { logarithmicDial } from '@waterfallsim/sdk/parameters/dials'
+import { shaftPower, particleAmount } from '@waterfallsim/studio/scene/underwater'
+import { gradeAngle } from '@waterfallsim/studio/scene/zones'
+import { routedMacros } from '@waterfallsim/studio/scene/macros'
+import { baseFocalLength, glassDials } from '@waterfallsim/studio/scene/lens-profiles'
+import { assignable, carryFeedback } from '@waterfallsim/studio/scene/modulation'
+import { isBlend, readShape, transitionDefaults, transitionClock, type TransitionShape } from '@waterfallsim/studio/scene/transition'
+import { channels, lettering, lfoDials } from '@waterfallsim/studio/scene/setting-options'
+import { copySettings } from '@waterfallsim/studio/scene/frames'
+import { turnIce } from '@waterfallsim/studio/scene/ice-cone'
+import { patternPicks } from '@waterfallsim/studio/scene/pattern-picks'
+import { controls, preset, presets, type Settings, type Parameter } from '@waterfallsim/studio/scene/settings'
 
 export const transitions = {
   Match: 'Align a pair of details before cutting or dissolving. Choose the lip, the impact or a point from Probe.',
@@ -33,8 +33,8 @@ export type Transition = keyof typeof transitions | 'Video transition'
 const { feather, warp, swirl } = transitionDefaults
 export const morphDefaults = { feather, warp, swirl }
 export type MorphShape = typeof morphDefaults
-export type { TransitionShape } from './transition'
-export { isBlend } from './transition'
+export type { TransitionShape } from '@waterfallsim/studio/scene/transition'
+export { isBlend } from '@waterfallsim/studio/scene/transition'
 export function minHold(options: Pick<SlideOptions, 'mode' | 'in' | 'out'>) {
   return isBlend(options.mode) && options.in + options.out > 0 ? 0 : 1
 }
@@ -312,9 +312,9 @@ function interpolate(
 }
 
 export interface SlideFrame {
-  coverage?: import('./zone-effects').Coverage
+  coverage?: import('@waterfallsim/studio/scene/zone-effects').Coverage
   /** How the TOASTER puts the two pictures together. */
-  switcher?: import('./switcher').Switcher
+  switcher?: import('@waterfallsim/studio/scene/switcher').Switcher
   shape: TransitionShape
   progress: number
   target: Settings
@@ -338,7 +338,7 @@ interface Passage {
   swapped: boolean
   /** Both scenes are on screen and their controls move together. */
   blend: boolean
-  switcher?: import('./switcher').Switcher
+  switcher?: import('@waterfallsim/studio/scene/switcher').Switcher
   authored?: Settings
   wearing?: Wearing
   /** Dials of an LFO that someone changed. A blend leaves these alone. */

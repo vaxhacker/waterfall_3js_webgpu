@@ -1,5 +1,5 @@
-export { createEqualizer, type EQScope } from './eq-graph'
-export { eqRecipes, eqPresets } from './eq-presets'
+export { createEqualizer, type EQScope } from '@waterfallsim/sdk/audio/eq/graph'
+export { eqRecipes, eqPresets } from '@waterfallsim/sdk/audio/eq/presets'
 
 export type EQBus = 'audio' | 'chain'
 export type EQLane = 0 | 1

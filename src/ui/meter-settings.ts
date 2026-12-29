@@ -1,5 +1,5 @@
-import type { MeterInput } from '../audio/meter-kernel'
-import type { MeterOptions } from '../audio/meter-session'
+import type { MeterInput } from '@waterfallsim/studio/audio/meter-kernel'
+import type { MeterOptions } from '@waterfallsim/studio/audio/meter-session'
 
 export const panels = ['Levels', 'Minimal', 'History', 'RMS values', 'Goniometer', 'Loudness', 'LU values'] as const
 export type Panel = typeof panels[number]

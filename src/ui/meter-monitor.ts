@@ -1,8 +1,8 @@
-import { MeterSession } from '../audio/meter-session'
-import type { MeterId } from '../sim/mixer'
-import { observeMeter, previewWeight } from '../sim/meter-tap'
-import type { FallsAudio } from '../sim/sound'
-import type { MeterSettings } from './meter-settings'
+import { MeterSession } from '@waterfallsim/studio/audio/meter-session'
+import type { MeterId } from '@waterfallsim/studio/scene/mixer'
+import { observeMeter, previewWeight } from '@waterfallsim/studio/scene/meter-tap'
+import type { FallsAudio } from '@waterfallsim/studio/scene/sound'
+import type { MeterSettings } from '@waterfallsim/studio/ui/meter-settings'
 
 export type MonitorAudio = Pick<FallsAudio, 'scopeTap' | 'state'>
 const sessions = new WeakMap<MonitorAudio, MeterMonitor>()

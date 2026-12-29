@@ -1,6 +1,6 @@
-import { anySolo, busAudible, mixerBuses, mixKey } from '../sim/mixer'
-import type { Settings } from '../sim/settings'
-import { auxKey, type TapeReturn } from '../sim/tape-design'
+import { anySolo, busAudible, mixerBuses, mixKey } from '@waterfallsim/studio/scene/mixer'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { auxKey, type TapeReturn } from '@waterfallsim/studio/scene/tape-design'
 
 export const returnsOnly = (s: Settings) => Math.max(s.audioTapeASolo, s.audioTapeBSolo) >= 0.5
 

@@ -1,4 +1,4 @@
-import { fixedObstacle, type Terrain } from './terrain'
+import { fixedObstacle, type Terrain } from '@waterfallsim/studio/scene/terrain'
 
 /** Where the vertices of buildings start and end, eight numbers each and three to a triangle. */
 export interface BuildingParts {

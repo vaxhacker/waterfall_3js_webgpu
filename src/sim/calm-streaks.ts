@@ -1,6 +1,6 @@
-import { airTime } from './nappe'
-import { inPicture, pictureAspect, uprightness, type PictureCamera } from './scene-crop'
-import type { Settings } from './settings'
+import { airTime } from '@waterfallsim/studio/scene/nappe'
+import { inPicture, pictureAspect, uprightness, type PictureCamera } from '@waterfallsim/studio/scene/scene-crop'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 /** The strongest streaks that stay calm on an upright picture, by the measure
  * below. It parts the library: of 474 scenes, nearly all that flickered on a

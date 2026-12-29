@@ -1,6 +1,6 @@
-import { drawingRecipes } from './drawing'
-import type { ReelScene } from './reels'
-import { cascade, dissolve, shoot } from './shoot'
+import { drawingRecipes } from '@waterfallsim/studio/scene/drawing'
+import type { ReelScene } from '@waterfallsim/studio/scene/reels'
+import { cascade, dissolve, shoot } from '@waterfallsim/studio/scene/shoot'
 
 const boot = shoot(
   {

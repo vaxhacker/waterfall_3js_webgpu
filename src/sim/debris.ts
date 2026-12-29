@@ -1,5 +1,5 @@
-import { debrisForms, debrisMaterials, type DebrisForm } from './debris-design'
-import type { Settings } from './settings'
+import { debrisForms, debrisMaterials, type DebrisForm } from '@waterfallsim/studio/scene/debris-design'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 export interface DebrisFeed {
   /** Fraction of the next piece already accrued and the last piece released. */

@@ -1,5 +1,5 @@
 import { svg } from 'lit'
-import { brassDefs, dot, line, spark, times } from './brass-art'
+import { brassDefs, dot, line, spark, times } from '@waterfallsim/studio/ui/brass-art'
 
 export interface Tap { readonly x: number; readonly hue: string; readonly live: boolean; readonly chosen: boolean }
 

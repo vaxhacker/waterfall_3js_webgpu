@@ -1,4 +1,4 @@
-import { shoot } from './shoot'
+import { shoot } from '@waterfallsim/studio/scene/shoot'
 
 // Two sites, each in four ten-second shots. Cut from one specimen to the
 // next on the same rock. The close views keep the lens, light and terrain

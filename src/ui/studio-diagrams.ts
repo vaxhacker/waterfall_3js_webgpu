@@ -1,15 +1,15 @@
-import { glueModels } from '../sim/glue-models'
-import { glueDiagrams } from './glue-response'
+import { glueModels } from '@waterfallsim/studio/scene/glue-models'
+import { glueDiagrams } from '@waterfallsim/studio/ui/glue-response'
 import { html, svg } from 'lit'
-import { tapeStocks } from '../sim/coating-design'
+import { tapeStocks } from '@waterfallsim/studio/scene/coating-design'
 import { clocks, converterBanks, converterFilters, filterPositions, filterTypes, noiseTypes, quantizers,
-  valvePositions } from '../sim/converter-design'
-import { coilNames } from '../sim/echo-reel-design'
-import { flightModes } from '../sim/flight-design'
-import { scriptureCadences } from '../sim/scripture-design'
-import { valveModels } from '../sim/valve-design'
-import { tankNames } from '../sim/vintage-room-design'
-import type { FaceChoice } from './face-picker'
+  valvePositions } from '@waterfallsim/studio/scene/converter-design'
+import { coilNames } from '@waterfallsim/studio/scene/echo-reel-design'
+import { flightModes } from '@waterfallsim/studio/scene/flight-design'
+import { scriptureCadences } from '@waterfallsim/studio/scene/scripture-design'
+import { valveModels } from '@waterfallsim/studio/scene/valve-design'
+import { tankNames } from '@waterfallsim/studio/scene/vintage-room-design'
+import type { FaceChoice } from '@waterfallsim/studio/ui/face-picker'
 
 // Illustrations of the choices, not measured responses. The sketches live
 // only inside the list. They never change the size of a closed face.

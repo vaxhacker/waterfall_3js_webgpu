@@ -1,13 +1,13 @@
-import { inputDispatcher } from '../controls/input-dispatcher'
+import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import { html, LitElement, nothing, type PropertyValues } from 'lit'
 import {
   hasGain, hasQ, toneCurve, type EQScope, type TonePoint, plotFrequencies, plotPoints, plotX as x, plotY as y,
 } from '@waterfallsim/sdk/audio/eq'
-import type { MeterId, SpectrumReader } from '../sim/mixer'
-import { emit } from './events'
-import { SceneGesture } from './scene-gesture'
-import { shareSpectrum, SignalTraces } from './signal-traces'
-import { watchMeter } from './window-stack'
+import type { MeterId, SpectrumReader } from '@waterfallsim/studio/scene/mixer'
+import { emit } from '@waterfallsim/studio/ui/events'
+import { SceneGesture } from '@waterfallsim/studio/ui/scene-gesture'
+import { shareSpectrum, SignalTraces } from '@waterfallsim/studio/ui/signal-traces'
+import { watchMeter } from '@waterfallsim/studio/ui/window-stack'
 import style from './styles/eq-plot.css'
 
 export { plotFrequencies }

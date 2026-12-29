@@ -1,5 +1,5 @@
-import type { Settings } from './settings'
-import { personalKeys } from './slides'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { personalKeys } from '@waterfallsim/studio/scene/slides'
 
 /** The display and listener outlive the scenes being mixed. Settings
  * still carries their values for saved scenes, mappings and old links. */

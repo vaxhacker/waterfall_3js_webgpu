@@ -1,11 +1,11 @@
-import { bashKeys } from '../sim/bash-programs'
-import { demoKeys, juliaKeys } from '../sim/post-programs'
-import { saverKeys, hasSaver } from '../sim/saver-programs'
-import { sendKey } from '../sim/zone-effects'
-import { zones } from '../sim/zones'
-import { defineApp } from './app-definition'
-import { videoRackApp } from './video-rack-app'
-import { videoEffectsApp } from './video-effects-app'
+import { bashKeys } from '@waterfallsim/studio/scene/bash-programs'
+import { demoKeys, juliaKeys } from '@waterfallsim/studio/scene/post-programs'
+import { saverKeys, hasSaver } from '@waterfallsim/studio/scene/saver-programs'
+import { sendKey } from '@waterfallsim/studio/scene/zone-effects'
+import { zones } from '@waterfallsim/studio/scene/zones'
+import { defineApp } from '@waterfallsim/studio/ui/app-definition'
+import { videoRackApp } from '@waterfallsim/studio/ui/video-rack-app'
+import { videoEffectsApp } from '@waterfallsim/studio/ui/video-effects-app'
 
 export const videoApps = [
   defineApp({

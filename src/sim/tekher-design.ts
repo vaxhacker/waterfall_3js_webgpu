@@ -1,4 +1,4 @@
-import { defineDials } from '@waterfallsim/sdk/parameters'
+import { defineDials } from '@waterfallsim/sdk/parameters/dials'
 
 export const accentTargets = ['FM depth', 'Pitch bend', 'Decay', 'Pitch'] as const
 export const returnLimit = 82

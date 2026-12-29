@@ -1,5 +1,5 @@
-import { audioModule } from './audio-module'
-import { fourier, roomHead, roomName, roomSlice, roomSource, separate } from './reverb-processor'
+import { audioModule } from '@waterfallsim/studio/scene/audio-module'
+import { fourier, roomHead, roomName, roomSlice, roomSource, separate } from '@waterfallsim/studio/scene/reverb-processor'
 
 const install = audioModule(roomSource)
 // Below about 2.4 s the browser's convolver is no slower.

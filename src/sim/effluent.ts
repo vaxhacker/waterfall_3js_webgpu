@@ -1,5 +1,5 @@
-import { defineDials } from '@waterfallsim/sdk/parameters'
-import type { Settings } from './settings'
+import { defineDials } from '@waterfallsim/sdk/parameters/dials'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 export const effluent = defineDials({
   scum: [0.67, 'Surface scum', 0, 1.5, 0.01, '', 'Gather suspended waste into rafts along the foam.'],

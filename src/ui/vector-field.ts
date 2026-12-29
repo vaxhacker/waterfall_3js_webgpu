@@ -3,12 +3,12 @@
  * the stick to blend them. Give it two signed percentage dials, names and
  * pictures for the corners and a path for the stick.
  */
-import { inputDispatcher } from '../controls/input-dispatcher'
+import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import { html, nothing, svg } from 'lit'
-import type { Parameter, Settings } from '../sim/settings'
-import { wf33Blend } from '../sim/wf33-path'
-import { PadControl } from './pad-control'
-import { travel } from './setting-step'
+import type { Parameter, Settings } from '@waterfallsim/studio/scene/settings'
+import { wf33Blend } from '@waterfallsim/studio/scene/wf33-path'
+import { PadControl } from '@waterfallsim/studio/ui/pad-control'
+import { travel } from '@waterfallsim/studio/ui/setting-step'
 import focus from './styles/focus.css'
 import styles from './styles/vector-field.css'
 

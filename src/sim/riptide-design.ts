@@ -1,6 +1,6 @@
-import { tapeBias, tapeStock, tapeStocks } from './coating-design'
-import { defineDials } from '@waterfallsim/sdk/parameters'
-import { gridDrive, valveBias, valveModel, valveModels, valveSag } from './valve-design'
+import { tapeBias, tapeStock, tapeStocks } from '@waterfallsim/studio/scene/coating-design'
+import { defineDials } from '@waterfallsim/sdk/parameters/dials'
+import { gridDrive, valveBias, valveModel, valveModels, valveSag } from '@waterfallsim/studio/scene/valve-design'
 
 /** Each group is a sum. The parallel group taps the compressor output. */
 export const riptideRoutes = [

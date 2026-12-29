@@ -1,6 +1,6 @@
-import { glueCell } from '../sim/glue-cell'
-import { glue, type GlueDesign } from '../sim/glue-design'
-import { glueAttack, glueModels, glueRelease } from '../sim/glue-models'
+import { glueCell } from '@waterfallsim/studio/scene/glue-cell'
+import { glue, type GlueDesign } from '@waterfallsim/studio/scene/glue-design'
+import { glueAttack, glueModels, glueRelease } from '@waterfallsim/studio/scene/glue-models'
 
 /**
  * A repeatable, silent test for the rack. Hit the detector with a 160 ms

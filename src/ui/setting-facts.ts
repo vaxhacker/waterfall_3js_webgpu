@@ -1,13 +1,13 @@
-import { macroKeys, type MacroKey } from '../sim/macro-dials'
-import { macros } from '../sim/macros'
-import { pictureBlocked } from '../sim/octopus'
-import { channels, frequency, type Channel } from '../sim/modulation'
-import { defaults, type Parameter, type Settings } from '../sim/settings'
-import { settingLabel } from './catalog'
-import type { Field } from './fields'
-import { children, display, percent, signalName } from './input-routing'
-import { known } from './setting-finder'
-import { placeOf } from './setting-tree'
+import { macroKeys, type MacroKey } from '@waterfallsim/studio/scene/macro-dials'
+import { macros } from '@waterfallsim/studio/scene/macros'
+import { pictureBlocked } from '@waterfallsim/studio/scene/octopus'
+import { channels, frequency, type Channel } from '@waterfallsim/studio/scene/modulation'
+import { defaults, type Parameter, type Settings } from '@waterfallsim/studio/scene/settings'
+import { settingLabel } from '@waterfallsim/studio/ui/catalog'
+import type { Field } from '@waterfallsim/studio/ui/fields'
+import { children, display, percent, signalName } from '@waterfallsim/studio/ui/input-routing'
+import { known } from '@waterfallsim/studio/ui/setting-finder'
+import { placeOf } from '@waterfallsim/studio/ui/setting-tree'
 
 /** Something that moves a setting by itself. */
 export type Mover = { readonly name: string; readonly detail: string } & (

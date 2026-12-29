@@ -1,12 +1,12 @@
-import { softRail } from '../audio/headroom'
-import { quadValve } from '../audio/quad-valve'
-import { triode } from '../audio/triode'
-import { crossover } from '../audio/crossover'
-import { variableClock } from '../audio/variable-clock'
-import { converter, converterKeys, type ConverterDesign } from './converter-design'
-import { converterKernel, type ConverterTables } from './converter-kernel'
-import { workletInput } from './worklet-input'
-import { meterFeed } from './worklet-meter'
+import { softRail } from '@waterfallsim/studio/audio/headroom'
+import { quadValve } from '@waterfallsim/studio/audio/quad-valve'
+import { triode } from '@waterfallsim/studio/audio/triode'
+import { crossover } from '@waterfallsim/studio/audio/crossover'
+import { variableClock } from '@waterfallsim/studio/audio/variable-clock'
+import { converter, converterKeys, type ConverterDesign } from '@waterfallsim/studio/scene/converter-design'
+import { converterKernel, type ConverterTables } from '@waterfallsim/studio/scene/converter-kernel'
+import { workletInput } from '@waterfallsim/studio/scene/worklet-input'
+import { meterFeed } from '@waterfallsim/studio/scene/worklet-meter'
 
 declare const sampleRate: number
 declare class AudioWorkletProcessor {

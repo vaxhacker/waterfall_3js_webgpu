@@ -1,7 +1,7 @@
 import { html, LitElement } from 'lit'
 import focus from '../styles/focus.css'
 import styles from '../styles/picture-key.css'
-import type { Ink } from './brush'
+import type { Ink } from '@waterfallsim/studio/ui/reference/brush'
 
 /** A large raised key with a painted picture, a title and a line under it.
  * The picture is painted once for each size. */

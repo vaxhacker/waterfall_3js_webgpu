@@ -1,6 +1,6 @@
-import type { GestureId } from './macro-gestures'
-import type { Accompaniment } from './macro-backing'
-import type { Player } from './macro-players'
+import type { GestureId } from '@waterfallsim/studio/scene/macro-gestures'
+import type { Accompaniment } from '@waterfallsim/studio/scene/macro-backing'
+import type { Player } from '@waterfallsim/studio/scene/macro-players'
 
 type Pair = readonly [GestureId, GestureId]
 export type Layout = readonly [...Pair, ...Pair, ...Pair, ...Pair]

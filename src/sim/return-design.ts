@@ -1,6 +1,6 @@
-import { defineDials } from '@waterfallsim/sdk/parameters'
-import { multitap, tapPresets } from './multitap-design'
-import type { TapeReturn } from './tape-design'
+import { defineDials } from '@waterfallsim/sdk/parameters/dials'
+import { multitap, tapPresets } from '@waterfallsim/studio/scene/multitap-design'
+import type { TapeReturn } from '@waterfallsim/studio/scene/tape-design'
 
 const shared = defineDials({
   audioReturnEchoBypass: [0, 'Return A · Echo bypass', 0, 1, 1, '',

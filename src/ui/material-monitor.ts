@@ -1,5 +1,5 @@
 import { html, LitElement, type PropertyValues } from 'lit'
-import type { ScopeFeed } from './color-scope'
+import type { ScopeFeed } from '@waterfallsim/studio/ui/color-scope'
 import styles from './styles/material-monitor.css'
 
 /** Shares the meter's 192×112 sample. Paused, folded and backgrounded

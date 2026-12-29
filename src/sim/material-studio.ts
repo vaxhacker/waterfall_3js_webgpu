@@ -1,8 +1,8 @@
-import { shareOf } from './liquid-mix'
-import { withLiquid } from './liquids'
-import type { Settings } from './settings'
-import { waterLight } from './water-light'
-import { lava } from './lava'
+import { shareOf } from '@waterfallsim/studio/scene/liquid-mix'
+import { withLiquid } from '@waterfallsim/studio/scene/liquids'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { waterLight } from '@waterfallsim/studio/scene/water-light'
+import { lava } from '@waterfallsim/studio/scene/lava'
 
 export const galliumKeys = [
   'metalK', 'metalRough', 'metalReflect', 'metalNeck', 'metalCords', 'metalWobble',

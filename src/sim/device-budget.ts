@@ -1,7 +1,7 @@
-import { WaterRays } from './water-rays'
-import { copySettings, draftFrame, isFrame } from './frames'
-import { detail, resolution, type Settings } from './settings'
-import { frameTargets, type FrameTarget } from './performance'
+import { WaterRays } from '@waterfallsim/studio/scene/water-rays'
+import { copySettings, draftFrame, isFrame } from '@waterfallsim/studio/scene/frames'
+import { detail, resolution, type Settings } from '@waterfallsim/studio/scene/settings'
+import { frameTargets, type FrameTarget } from '@waterfallsim/studio/scene/performance'
 
 export const maxEdges = [0, 640, 960, 1280, 1600, 1920, 2560, 3840, 7680] as const
 export const frameCaps = frameTargets

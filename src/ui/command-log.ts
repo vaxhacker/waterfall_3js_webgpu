@@ -1,8 +1,8 @@
 import { html, LitElement, nothing } from 'lit'
 import { guard } from 'lit/directives/guard.js'
 import { repeat } from 'lit/directives/repeat.js'
-import { emit } from './events'
-import type { Shown } from './lisp-shown'
+import { emit } from '@waterfallsim/studio/ui/events'
+import type { Shown } from '@waterfallsim/studio/ui/lisp-shown'
 import styles from './styles/command-log.css'
 
 /** One line of an answer. `fill` is what a click puts at the prompt. */

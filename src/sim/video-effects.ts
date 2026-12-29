@@ -2,8 +2,8 @@
  * The picture effects of the TOASTER: what a video mixer of the early nineties
  * did to the finished picture. They belong to the scene and start neutral.
  */
-import { defineDials } from '@waterfallsim/sdk/parameters'
-import { settingGroup } from './setting-group'
+import { defineDials } from '@waterfallsim/sdk/parameters/dials'
+import { settingGroup } from '@waterfallsim/studio/scene/setting-group'
 
 export const videoEffectDials = defineDials({
   // What the mixer does to the picture

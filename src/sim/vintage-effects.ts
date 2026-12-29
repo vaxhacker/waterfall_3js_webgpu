@@ -1,7 +1,7 @@
-import { availableEffects, type RackEffect } from './effect-chains'
-import { channelIds, type TrackId } from './insert-design'
-import { readVintage, sameVintage, type Vintage, type VintageRack } from './vintage-design'
-import { colorMix, colorPower, isColor } from './color-design'
+import { availableEffects, type RackEffect } from '@waterfallsim/studio/scene/effect-chains'
+import { channelIds, type TrackId } from '@waterfallsim/studio/scene/insert-design'
+import { readVintage, sameVintage, type Vintage, type VintageRack } from '@waterfallsim/studio/scene/vintage-design'
+import { colorMix, colorPower, isColor } from '@waterfallsim/studio/scene/color-design'
 
 export type Boards = Partial<Record<RackEffect, Vintage>>
 export type VintageFX = Partial<Record<TrackId, Boards>> | null

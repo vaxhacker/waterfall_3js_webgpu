@@ -1,5 +1,5 @@
 import { html, LitElement } from 'lit'
-import { MovingPicture } from './moving-picture'
+import { MovingPicture } from '@waterfallsim/studio/ui/moving-picture'
 import styles from './styles/falls-banner.css'
 
 /** A number from 0 to 1 that is always the same for the same step. */

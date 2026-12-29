@@ -1,5 +1,5 @@
-import type { delayLine } from './delay-line'
-import type { dispersion } from './room-diffusion'
+import type { delayLine } from '@waterfallsim/studio/audio/delay-line'
+import type { dispersion } from '@waterfallsim/studio/audio/room-diffusion'
 
 /** Three parallel round trips, each with a different coil spacing,
  * suspension loss, reflection polarity and stereo pickup position. */

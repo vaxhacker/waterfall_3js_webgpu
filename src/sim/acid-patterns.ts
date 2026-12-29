@@ -1,5 +1,5 @@
-import { defineDials } from '@waterfallsim/sdk/parameters'
-import type { Hit, Sequence } from './sequencer'
+import { defineDials } from '@waterfallsim/sdk/parameters/dials'
+import type { Hit, Sequence } from '@waterfallsim/studio/scene/sequencer'
 
 export const acid = defineDials({
   audioSynthSeed: [23, 'Acid seed', 1, 999, 1, '',

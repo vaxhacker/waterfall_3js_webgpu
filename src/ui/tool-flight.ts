@@ -1,11 +1,11 @@
 import { Vector3 } from 'three'
-import { initialDropSeed, nextDropSeed, sampleValue, pourRadius, splashRadius } from '../sim/launch-sample'
-import type { Settings, Parameter } from '../sim/settings'
-import { controls } from '../sim/settings'
-import { syrupDrag } from '../sim/syrup'
-import { pourDefaults, pourDrop, pourRate } from '../sim/pour'
-import { splashDefaults, burstCohesion, burstVelocity } from '../sim/splash'
-import { skipLift, skipTurn, stoneProfiles } from '../sim/stone'
+import { initialDropSeed, nextDropSeed, sampleValue, pourRadius, splashRadius } from '@waterfallsim/studio/scene/launch-sample'
+import type { Settings, Parameter } from '@waterfallsim/studio/scene/settings'
+import { controls } from '@waterfallsim/studio/scene/settings'
+import { syrupDrag } from '@waterfallsim/studio/scene/syrup'
+import { pourDefaults, pourDrop, pourRate } from '@waterfallsim/studio/scene/pour'
+import { splashDefaults, burstCohesion, burstVelocity } from '@waterfallsim/studio/scene/splash'
+import { skipLift, skipTurn, stoneProfiles } from '@waterfallsim/studio/scene/stone'
 
 export const axes = {
   pour: ['pourSpread', 'pourHeight'],

@@ -1,7 +1,7 @@
-import type { levelUndo } from '../sim/arrival'
-import { EditLinks } from '../sim/edit-links'
-import type { Settings } from '../sim/settings'
-import { matchesRecipe } from './preset-picker'
+import type { levelUndo } from '@waterfallsim/studio/scene/arrival'
+import { EditLinks } from '@waterfallsim/studio/scene/edit-links'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { matchesRecipe } from '@waterfallsim/studio/ui/preset-picker'
 
 type Patch = Partial<Settings>
 type Key = keyof Settings

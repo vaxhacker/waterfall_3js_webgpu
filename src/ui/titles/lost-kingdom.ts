@@ -1,6 +1,6 @@
-import { blend, grow, patch, settle, shade, smooth, spaced, step, type Paper, type WriteLetter } from './brushes'
-import { capitals, fitName, safeArea, spacedWidth, stand, unitOf, type Face } from './layout'
-import type { TitleStyle } from './style'
+import { blend, grow, patch, settle, shade, smooth, spaced, step, type Paper, type WriteLetter } from '@waterfallsim/studio/ui/titles/brushes'
+import { capitals, fitName, safeArea, spacedWidth, stand, unitOf, type Face } from '@waterfallsim/studio/ui/titles/layout'
+import type { TitleStyle } from '@waterfallsim/studio/ui/titles/style'
 
 const face: Face = {
   family: `'Palatino Linotype', Palatino, P052, 'URW Palladio L', 'TeX Gyre Pagella', 'Book Antiqua', Cambria, 'Noto Serif', 'Liberation Serif', Georgia, serif`,

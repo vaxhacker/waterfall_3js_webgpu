@@ -1,5 +1,5 @@
 import { html, svg } from 'lit'
-import { analogBands, analogModels, type AnalogModel } from '../sim/analog-design'
+import { analogBands, analogModels, type AnalogModel } from '@waterfallsim/studio/scene/analog-design'
 import { toneCurve } from '@waterfallsim/sdk/audio/eq'
 
 // Painted here so the picker has no assets to load and no second audio graph.

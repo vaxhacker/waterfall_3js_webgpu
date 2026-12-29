@@ -14,13 +14,14 @@ test('simulation modules load without the UI, renderer or app shell', async () =
       resolveDir: process.cwd(),
       contents: files.map(name => 'import ' + JSON.stringify('./src/sim/' + name.replaceAll('\\', '/'))).join('\n'),
     },
-    bundle: true, write: false, format: 'esm', packages: 'external', metafile: true,
+    bundle: true, write: false, format: 'esm', external: ['lit', 'three'], metafile: true,
     loader: { '.bin': 'empty', '.svg': 'empty', '.webp': 'empty', '.css': 'empty', '.wgsl': 'empty' },
     outdir: '.cache',
   })
   const violations = []
   for (const [file, input] of Object.entries(metafile.inputs)) {
     for (const { path } of input.imports) {
+      assert.ok(!path.startsWith('@waterfallsim/'), path)
       if (/^src\/(?:(?:ui|gpu)\/|(?:main|lab)\.ts$)/.test(path)) violations.push([file, path])
     }
   }

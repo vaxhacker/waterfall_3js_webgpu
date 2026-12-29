@@ -1,9 +1,9 @@
-import { equations, topics } from '../sim/equations'
-import { tools } from '../sim/setting-options'
-import type { LoupeSettings } from '../ui/loupe'
-import { hears, listening } from './automation'
-import { screenActions, type AgentTool } from './host'
-import { flag, number, object, oneOf, readsShared } from './input'
+import { equations, topics } from '@waterfallsim/studio/scene/equations'
+import { tools } from '@waterfallsim/studio/scene/setting-options'
+import type { LoupeSettings } from '@waterfallsim/studio/ui/loupe'
+import { hears, listening } from '@waterfallsim/studio/automation/automation'
+import { screenActions, type AgentTool } from '@waterfallsim/studio/automation/host'
+import { flag, number, object, oneOf, readsShared } from '@waterfallsim/studio/automation/input'
 
 const modes = ['Live', 'Freeze', 'Split'] as const
 const across = (description: string) => ({ type: 'number', minimum: 0, maximum: 100, description })

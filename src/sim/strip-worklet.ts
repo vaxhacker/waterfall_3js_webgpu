@@ -4,10 +4,10 @@
  * both arrive together. Until it runs, and where worklets are missing, the dry
  * sound passes. BLKH0LE has its own wiring, because its tail outlives a move.
  */
-import { workletInput } from './worklet-input'
-import { audioModule, sceneFailure } from './audio-module'
+import { workletInput } from '@waterfallsim/studio/scene/worklet-input'
+import { audioModule, sceneFailure } from '@waterfallsim/studio/scene/audio-module'
 import { audioNodes, peakReader } from '@waterfallsim/sdk/audio/nodes'
-import { afterFade } from './audio-timing'
+import { afterFade } from '@waterfallsim/studio/scene/audio-timing'
 
 /** What a kernel offers. `meter` holds its latest readings. */
 export interface StripKernel<Frame> {

@@ -1,10 +1,10 @@
-import { preset, type Settings } from '../sim/settings'
-import { advanceLive, liveSettings } from '../sim/modulation'
-import { stillTime } from '../sim/still-time'
-import { STEP, type Simulation } from '../sim/dynamics'
-import { Stage } from './stage'
-import type { Miniatures } from './landscape-worker'
-import type { Renderer } from './renderer'
+import { preset, type Settings } from '@waterfallsim/studio/scene/settings'
+import { advanceLive, liveSettings } from '@waterfallsim/studio/scene/modulation'
+import { stillTime } from '@waterfallsim/studio/scene/still-time'
+import { STEP, type Simulation } from '@waterfallsim/studio/scene/dynamics'
+import { Stage } from '@waterfallsim/studio/graphics/stage'
+import type { Miniatures } from '@waterfallsim/studio/graphics/landscape-worker'
+import type { Renderer } from '@waterfallsim/studio/graphics/renderer'
 
 const width = 256
 const height = 144
@@ -43,7 +43,7 @@ export class SceneStills {
     private readonly device: GPUDevice,
     private readonly format: GPUTextureFormat,
     private readonly scenery: Miniatures,
-    private readonly budget?: import('../sim/device-budget').DeviceBudget,
+    private readonly budget?: import('@waterfallsim/studio/scene/device-budget').DeviceBudget,
   ) {}
 
   // A detail preview may already be building the requested opening. Only

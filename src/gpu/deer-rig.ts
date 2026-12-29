@@ -1,5 +1,5 @@
-import type { DeerKind } from '../sim/deer'
-import type { DeerRole } from '../sim/placed-deer'
+import type { DeerKind } from '@waterfallsim/studio/scene/deer'
+import type { DeerRole } from '@waterfallsim/studio/scene/placed-deer'
 
 /** Nine animals: each kind has a male, a female and a fawn of its own build. */
 export interface Animal {

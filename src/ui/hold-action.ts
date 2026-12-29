@@ -1,4 +1,4 @@
-import { inputDispatcher } from '../controls/input-dispatcher'
+import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import { noChange } from 'lit'
 import { AsyncDirective, directive, type ElementPart } from 'lit/async-directive.js'
 

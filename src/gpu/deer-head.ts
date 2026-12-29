@@ -1,6 +1,6 @@
 import { Vector3 } from 'three'
-import { hairLayout, skinLayout } from './deer-layouts'
-import { curve, type Coat, type HeadForm, type Point } from './deer-head-forms'
+import { hairLayout, skinLayout } from '@waterfallsim/studio/graphics/deer-layouts'
+import { curve, type Coat, type HeadForm, type Point } from '@waterfallsim/studio/graphics/deer-head-forms'
 
 /** Which joint moves a vertex, and what it is made of. Same order in deer-head.wgsl. */
 export const part = { skull: 0, ear: 1, upperLid: 2, lowerLid: 3, jaw: 4, nostril: 5, eye: 6 } as const

@@ -1,8 +1,8 @@
-import { appTitles } from '../app-titles'
-import type { AppId } from '../ui/app-directory'
-import { balls, regions } from '../sim/settings'
-import { stoneShapes } from '../sim/stone'
-import { craftNames, signalGoals } from './crafts'
+import { appTitles } from '@waterfallsim/studio/app/app-titles'
+import type { AppId } from '@waterfallsim/studio/ui/app-directory'
+import { balls, regions } from '@waterfallsim/studio/scene/settings'
+import { stoneShapes } from '@waterfallsim/studio/scene/stone'
+import { craftNames, signalGoals } from '@waterfallsim/studio/achievements/crafts'
 
 /** Things a person can do any number of times. Each one is recorded where the
  * app carries it out, never from a scene, a tour or automation. */

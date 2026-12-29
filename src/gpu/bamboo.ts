@@ -1,5 +1,5 @@
-import type { Settings } from '../sim/settings'
-import type { Finish, Point, Triangle } from './architecture'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import type { Finish, Point, Triangle } from '@waterfallsim/studio/graphics/architecture'
 
 // Game looks keep hard pixels. The two workstation looks draw the edges of every triangle instead.
 const hardEdged: ReadonlySet<Settings['look']> = new Set([

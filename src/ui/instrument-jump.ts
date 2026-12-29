@@ -1,12 +1,12 @@
 import type { LitElement } from 'lit'
-import type { Settings } from '../sim/settings'
-import { definitions } from './apps'
-import type { Field } from './fields'
-import type { InstrumentId } from './instrument-catalog'
-import { instrumentEntry } from './instrument-entry'
-import { revealSetting, type Landing } from './reveal'
-import { settingEntry, takenOver } from './setting-entry'
-import { studiosReady } from './studio-loader'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { definitions } from '@waterfallsim/studio/ui/apps'
+import type { Field } from '@waterfallsim/studio/ui/fields'
+import type { InstrumentId } from '@waterfallsim/studio/ui/instrument-catalog'
+import { instrumentEntry } from '@waterfallsim/studio/ui/instrument-entry'
+import { revealSetting, type Landing } from '@waterfallsim/studio/ui/reveal'
+import { settingEntry, takenOver } from '@waterfallsim/studio/ui/setting-entry'
+import { studiosReady } from '@waterfallsim/studio/ui/studio-loader'
 
 /** A face with pages or a custom control may position its own keyboard
  * focus. Returning false leaves the ordinary native controls searchable. */

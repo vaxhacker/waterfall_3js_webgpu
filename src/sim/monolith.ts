@@ -1,5 +1,5 @@
-import { defineDials } from '@waterfallsim/sdk/parameters'
-import { settingGroup } from './setting-group'
+import { defineDials } from '@waterfallsim/sdk/parameters/dials'
+import { settingGroup } from '@waterfallsim/studio/scene/setting-group'
 
 const dials = defineDials({
   slabHeight: [3.6, 'Height', 1, 7, .05, 'm', 'Distance from the foot of the slab to the top.'],

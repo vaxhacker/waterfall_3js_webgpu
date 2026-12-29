@@ -1,9 +1,9 @@
 import { html, svg } from 'lit'
-import type { Parameter } from '../sim/settings'
-import { GestureAxis } from './gesture-axis'
-import { ScenePart } from './scene-part'
-import { emit } from './events'
-import { PressDrag, snap } from './press-drag'
+import type { Parameter } from '@waterfallsim/studio/scene/settings'
+import { GestureAxis } from '@waterfallsim/studio/ui/gesture-axis'
+import { ScenePart } from '@waterfallsim/studio/ui/scene-part'
+import { emit } from '@waterfallsim/studio/ui/events'
+import { PressDrag, snap } from '@waterfallsim/studio/ui/press-drag'
 import styles from './styles/balance-pad.css'
 
 /** Two amounts from 0 to 1. */

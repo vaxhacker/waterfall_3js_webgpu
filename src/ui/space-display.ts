@@ -1,4 +1,4 @@
-import { combChords, echoHeads } from '../sim/space-design'
+import { combChords, echoHeads } from '@waterfallsim/studio/scene/space-design'
 
 type Surface = CanvasRenderingContext2D
 export const noteHz = (note: number) => 440 * 2 ** ((note - 69) / 12)

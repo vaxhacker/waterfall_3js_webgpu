@@ -1,5 +1,5 @@
-import type { Arm, Ladder } from './vintage-network'
-import type { Section } from './vintage-filter'
+import type { Arm, Ladder } from '@waterfallsim/studio/scene/vintage-network'
+import type { Section } from '@waterfallsim/studio/scene/vintage-filter'
 
 // Original normalized line stages. Full scale drives one model volt at
 // unity. The parameters below describe designs, not measurements of gear.

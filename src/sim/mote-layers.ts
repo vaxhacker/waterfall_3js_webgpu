@@ -1,8 +1,8 @@
-import type { Family, Fire, MoteAir } from './mote-air'
-import { moteSources } from './motes'
-import { worksRunning } from './headworks-design'
-import type { Parameter, Settings } from './settings'
-import type { Quench } from './steam'
+import type { Family, Fire, MoteAir } from '@waterfallsim/studio/scene/mote-air'
+import { moteSources } from '@waterfallsim/studio/scene/motes'
+import { worksRunning } from '@waterfallsim/studio/scene/headworks-design'
+import type { Parameter, Settings } from '@waterfallsim/studio/scene/settings'
+import type { Quench } from '@waterfallsim/studio/scene/steam'
 
 /** What a layer rises from. Open air needs nothing else in the scene. */
 export type MoteSource = 'Falls' | 'Air' | 'Fire'

@@ -1,5 +1,5 @@
-import { deerStride } from './deer-layouts'
-import { jointIndex, joints, type Joint, type Point3 } from './deer-rig'
+import { deerStride } from '@waterfallsim/studio/graphics/deer-layouts'
+import { jointIndex, joints, type Joint, type Point3 } from '@waterfallsim/studio/graphics/deer-rig'
 
 /** What a patch of skin is. The shader paints by it. */
 export const skins = { fur: 0, horn: 1, antler: 2, gland: 3 } as const

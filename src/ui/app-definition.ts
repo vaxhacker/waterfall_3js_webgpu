@@ -1,7 +1,7 @@
 /** See opium-app.ts for an editor registration and config/apps.json for its copy. */
-import { appInfo, type AppInfo, type CatalogId } from './app-info'
-import type { Settings } from '../sim/settings'
-import type { InstrumentSpec } from './instrument-catalog'
+import { appInfo, type AppInfo, type CatalogId } from '@waterfallsim/studio/ui/app-info'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import type { InstrumentSpec } from '@waterfallsim/studio/ui/instrument-catalog'
 
 /** What a window can ask for besides the scene's own settings and the pins.
  * `live` is what the settings are right now, with automation and morphs. */

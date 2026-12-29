@@ -1,18 +1,18 @@
 import { html, LitElement, nothing } from 'lit'
-import { matchMarks, matchRecipes } from '../sim/match-cut'
+import { matchMarks, matchRecipes } from '@waterfallsim/studio/scene/match-cut'
 import {
   transitionFields,
   transitionDefaults,
   modeFields,
   type TransitionShape,
   type TransitionKey,
-} from '../sim/transition'
-import { emit } from './events'
+} from '@waterfallsim/studio/scene/transition'
+import { emit } from '@waterfallsim/studio/ui/events'
 import { rangeField } from '@waterfallsim/sdk/controls'
-import { foundation } from './foundation'
+import { foundation } from '@waterfallsim/studio/ui/foundation'
 import controls from './styles/morph.css'
 import styles from './styles/match.css'
-import './preset-picker'
+import '@waterfallsim/studio/ui/preset-picker'
 
 type Point = [number, number, number]
 const base = Object.fromEntries(modeFields.Match.map((k) => [k, transitionDefaults[k]]))

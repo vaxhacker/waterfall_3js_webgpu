@@ -1,17 +1,17 @@
 import { html, LitElement, svg, type PropertyValues } from 'lit'
-import { macroKeys, primaryMacroCount, sceneMasters } from '../sim/macro-dials'
-import { macroPresets } from '../sim/macro-presets'
+import { macroKeys, primaryMacroCount, sceneMasters } from '@waterfallsim/studio/scene/macro-dials'
+import { macroPresets } from '@waterfallsim/studio/scene/macro-presets'
 import {
   macroPresetPatch, presetLimit, presetNameLimit, saveMacroPreset, type MacroPreset,
-} from '../sim/macro-library'
-import { macros } from '../sim/macros'
-import type { Settings } from '../sim/settings'
-import type { Action } from './action-menu'
-import { emit } from './events'
-import type { FaceChoice } from './face-picker'
-import { foundation } from './foundation'
-import type { ProgramBar } from './program-bar'
-import './program-bar'
+} from '@waterfallsim/studio/scene/macro-library'
+import { macros } from '@waterfallsim/studio/scene/macros'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import type { Action } from '@waterfallsim/studio/ui/action-menu'
+import { emit } from '@waterfallsim/studio/ui/events'
+import type { FaceChoice } from '@waterfallsim/studio/ui/face-picker'
+import { foundation } from '@waterfallsim/studio/ui/foundation'
+import type { ProgramBar } from '@waterfallsim/studio/ui/program-bar'
+import '@waterfallsim/studio/ui/program-bar'
 import style from './styles/macro-preset-picker.css'
 
 function bars({ positions }: MacroPreset) {

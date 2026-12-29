@@ -1,5 +1,5 @@
-import { hearth } from './scene-sounds'
-import { cascade, dissolve, shoot } from './shoot'
+import { hearth } from '@waterfallsim/studio/scene/scene-sounds'
+import { cascade, dissolve, shoot } from '@waterfallsim/studio/scene/shoot'
 
 // Start in the flood channel. Follow the drains to the upper works,
 // then rise through the inversion into the last two districts.

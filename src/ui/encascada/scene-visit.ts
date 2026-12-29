@@ -1,5 +1,5 @@
-import { sceneIndex } from '../../sim/tours'
-import { emit } from '../events'
+import { sceneIndex } from '@waterfallsim/studio/scene/tours'
+import { emit } from '@waterfallsim/studio/ui/events'
 
 export interface SceneVisit {
   index: number

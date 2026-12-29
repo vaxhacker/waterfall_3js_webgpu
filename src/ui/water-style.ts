@@ -1,8 +1,8 @@
 import { html, nothing, svg } from 'lit'
 import { guard } from 'lit/directives/guard.js'
-import type { Settings } from '../sim/settings'
-import { entrances, match, rivers, route, waterwaySettings } from '../sim/waterway'
-import { icon } from './icons'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { entrances, match, rivers, route, waterwaySettings } from '@waterfallsim/studio/scene/waterway'
+import { icon } from '@waterfallsim/studio/ui/icons'
 import { selectField } from '@waterfallsim/sdk/controls'
 
 type Style = 'waterwaySource' | 'waterwayEntry'

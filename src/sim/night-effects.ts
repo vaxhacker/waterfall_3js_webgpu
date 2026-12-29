@@ -1,5 +1,5 @@
-import { defineDials } from '@waterfallsim/sdk/parameters'
-import type { Settings } from './settings'
+import { defineDials } from '@waterfallsim/sdk/parameters/dials'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 export const terminal = defineDials({
   codeHue: [144, 'Phosphor hue', 0, 360, 1, '°', 'Tint the glyphs across the sky and in water reflections.'],

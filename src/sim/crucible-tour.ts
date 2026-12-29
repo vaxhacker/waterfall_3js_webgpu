@@ -1,8 +1,8 @@
-import type { ReelCue } from './reels'
-import type { Settings } from './settings'
-import { cascade, dissolve, shoot } from './shoot'
-import { shots } from './shot'
-import { fadeRecipes, morphRecipes } from './transition'
+import type { ReelCue } from '@waterfallsim/studio/scene/reels'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { cascade, dissolve, shoot } from '@waterfallsim/studio/scene/shoot'
+import { shots } from '@waterfallsim/studio/scene/shot'
+import { fadeRecipes, morphRecipes } from '@waterfallsim/studio/scene/transition'
 
 // A "heat" is one batch of metal, from the cold charge to the pour. Each scene
 // is one metal at one temperature, and the color follows the thermometer:

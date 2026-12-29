@@ -3,7 +3,7 @@
  * the shape of its two vents. The curve on the face and the sound use the same
  * numbers from here. The sound itself is in fumarole-kernel.ts.
  */
-import { configuredDials } from './configured-dials'
+import { configuredDials } from '@waterfallsim/studio/scene/configured-dials'
 import fumaroleDials from './config/inserts/fumarole.json'
 
 /** What a vent lets through. Soft falls by 12 dB per octave, steep by 24.

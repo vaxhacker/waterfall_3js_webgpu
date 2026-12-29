@@ -1,13 +1,13 @@
 /** FUMAR0LE in the mixer: the mountain with its two vents, and below it what
  * shapes them and what moves them. */
 import { html, nothing } from 'lit'
-import { fumarole, sweepLengths, sweepWaves, ventPresets, ventRoutes, type VentKey } from '../sim/fumarole-design'
-import { MeteredInsert } from './insert-status'
-import { turnNames } from './studio-options'
-import './maker-mark'
-import { choicePath, type PictureOption } from './picture-choice'
+import { fumarole, sweepLengths, sweepWaves, ventPresets, ventRoutes, type VentKey } from '@waterfallsim/studio/scene/fumarole-design'
+import { MeteredInsert } from '@waterfallsim/studio/ui/insert-status'
+import { turnNames } from '@waterfallsim/studio/ui/studio-options'
+import '@waterfallsim/studio/ui/maker-mark'
+import { choicePath, type PictureOption } from '@waterfallsim/studio/ui/picture-choice'
 import style from './styles/fumarole-device.css'
-import './vent-lens'
+import '@waterfallsim/studio/ui/vent-lens'
 
 /** The kinds of filter, each with its place in the list of shapes, soft and steep. */
 const kinds = [

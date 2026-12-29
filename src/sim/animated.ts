@@ -1,5 +1,5 @@
-import { apngEncoder } from './apng'
-import { gifEncoder } from './gif'
+import { apngEncoder } from '@waterfallsim/studio/scene/apng'
+import { gifEncoder } from '@waterfallsim/studio/scene/gif'
 
 export interface AnimationOptions {
   format: 'gif' | 'apng'

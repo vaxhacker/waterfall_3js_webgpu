@@ -1,8 +1,8 @@
-import type { Settings } from '../sim/settings'
-import { airNoise } from '../sim/optics'
-import { orbitUniforms } from '../sim/orbits'
-import { PaceClocks } from '../sim/pace-clocks'
-import { controls } from '../sim/settings'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { airNoise } from '@waterfallsim/studio/scene/optics'
+import { orbitUniforms } from '@waterfallsim/studio/scene/orbits'
+import { PaceClocks } from '@waterfallsim/studio/scene/pace-clocks'
+import { controls } from '@waterfallsim/studio/scene/settings'
 
 const tau = 2 * Math.PI
 const fract = (v: number) => v - Math.floor(v)

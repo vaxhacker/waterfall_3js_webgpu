@@ -1,7 +1,7 @@
 import { eqKey, eqPresets, type EQBus, type EQField, type Tuning } from '@waterfallsim/sdk/audio/eq'
-import { deviceKeys, type TrackId, type Binding } from '../sim/insert-design'
-import type { Settings } from '../sim/settings'
-import type { FallsAudio } from '../sim/sound'
+import { deviceKeys, type TrackId, type Binding } from '@waterfallsim/studio/scene/insert-design'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import type { FallsAudio } from '@waterfallsim/studio/scene/sound'
 
 export function eqScope(audio: Pick<FallsAudio, 'eqScope' | 'insert'> | undefined, track: TrackId) {
   return track === 'Master' ? audio?.eqScope : audio?.insert(track)?.scope

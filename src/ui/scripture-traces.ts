@@ -1,6 +1,6 @@
 import { html, nothing, svg } from 'lit'
-import { bloomAt, bloomShape } from '../sim/scripture-delay'
-import { scriptureCuts, type ScriptureEchoes } from '../sim/scripture-design'
+import { bloomAt, bloomShape } from '@waterfallsim/studio/scene/scripture-delay'
+import { scriptureCuts, type ScriptureEchoes } from '@waterfallsim/studio/scene/scripture-design'
 import traces from './scripture-peaks.json'
 
 const alphabet = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ-_'

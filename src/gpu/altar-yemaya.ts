@@ -1,4 +1,4 @@
-import type { Sculpture } from './altar-sculpt'
+import type { Sculpture } from '@waterfallsim/studio/graphics/altar-sculpt'
 
 // One lidded stone vessel. A narrow shadow separates the two halves.
 // The grips grow out of the shoulder and return to it below the rim.

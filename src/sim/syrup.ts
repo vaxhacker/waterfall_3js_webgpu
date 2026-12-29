@@ -1,6 +1,6 @@
-import { defineDials } from '@waterfallsim/sdk/parameters'
-import { shareOf } from './liquid-mix'
-import type { Settings } from './settings'
+import { defineDials } from '@waterfallsim/sdk/parameters/dials'
+import { shareOf } from '@waterfallsim/studio/scene/liquid-mix'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 export const syrup = defineDials({
   syrupResistance: [

@@ -1,4 +1,4 @@
-import type { SlideFrame } from '../sim/slides'
+import type { SlideFrame } from '@waterfallsim/studio/scene/slides'
 
 // Apply the same compositor effects to the live canvas and the isolated audition.
 export function present(canvas: HTMLCanvasElement, frame?: SlideFrame) {

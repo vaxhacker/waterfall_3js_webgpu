@@ -1,10 +1,10 @@
-import type { Turbine } from '../../../encyclopedia/models/power'
-import { arrow } from '../../reference/arrow'
-import { bevel, dot, fade, line, shadow, shape, texture, type Ink, type Point } from '../../reference/brush'
-import { rock } from '../rocks'
-import { deep, fallingStrip, mist, stream } from '../water'
-import { ragged } from './montage'
-import { wood } from './retreat'
+import type { Turbine } from '@waterfallsim/studio/encyclopedia/models/power'
+import { arrow } from '@waterfallsim/studio/ui/reference/arrow'
+import { bevel, dot, fade, line, shadow, shape, texture, type Ink, type Point } from '@waterfallsim/studio/ui/reference/brush'
+import { rock } from '@waterfallsim/studio/ui/encascada/rocks'
+import { deep, fallingStrip, mist, stream } from '@waterfallsim/studio/ui/encascada/water'
+import { ragged } from '@waterfallsim/studio/ui/encascada/pictures/montage'
+import { wood } from '@waterfallsim/studio/ui/encascada/pictures/retreat'
 
 export const size = { width: 680, height: 400, margin: 34 } as const
 export interface PowerView {

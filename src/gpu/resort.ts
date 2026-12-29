@@ -1,8 +1,14 @@
-import { sceneBase } from '../sim/scene-base'
-import { poolAxis as axis, poolHead as head, resortLadders, resortPlan, type ResortPlan } from '../sim/resort'
-import type { Settings } from '../sim/settings'
-import { masonry, type Triangle } from './architecture'
-import { box, fixed, rod, rotor, tau, turn, type Point } from './waterfront-parts'
+import { sceneBase } from '@waterfallsim/studio/scene/scene-base'
+import {
+  poolAxis as axis,
+  poolHead as head,
+  resortLadders,
+  resortPlan,
+  type ResortPlan,
+} from '@waterfallsim/studio/scene/resort'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { masonry, type Triangle } from '@waterfallsim/studio/graphics/architecture'
+import { box, fixed, rod, rotor, tau, turn, type Point } from '@waterfallsim/studio/graphics/waterfront-parts'
 
 // The existing built-material pass and shadow map cover these finishes.
 // Only large solids receive caps in the shared contact raster. Rails and

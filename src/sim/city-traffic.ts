@@ -1,6 +1,6 @@
-import { chordStep } from './mood-design'
-import { draw } from './note'
-import type { City } from './city-design'
+import { chordStep } from '@waterfallsim/studio/scene/mood-design'
+import { draw } from '@waterfallsim/studio/scene/note'
+import type { City } from '@waterfallsim/studio/scene/city-design'
 
 export interface Car {
   start: number

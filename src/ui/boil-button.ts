@@ -1,7 +1,7 @@
 import { html, LitElement } from 'lit'
-import { emit } from './events'
-import { foundation } from './foundation'
-import { boilWord } from './mudd-letters'
+import { emit } from '@waterfallsim/studio/ui/events'
+import { foundation } from '@waterfallsim/studio/ui/foundation'
+import { boilWord } from '@waterfallsim/studio/ui/mudd-letters'
 import styles from './styles/boil-button.css'
 
 /** One big round button that goes down under the hand. It glows with the heat

@@ -1,5 +1,5 @@
 import { atAudioTime, audioNodes, stereoAnalysers } from '@waterfallsim/sdk/audio/nodes'
-import { eqPlan, inputEQDefaults, outputEQDefaults, type EQBus, type EQSolo, type Tuning } from './equalizer'
+import { eqPlan, inputEQDefaults, outputEQDefaults, type EQBus, type EQSolo, type Tuning } from '@waterfallsim/sdk/audio/eq/bands'
 
 type Plan = ReturnType<typeof eqPlan>
 type Bank = Plan['common']

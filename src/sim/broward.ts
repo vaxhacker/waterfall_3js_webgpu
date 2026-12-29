@@ -1,6 +1,6 @@
-import { flyby, hearth } from './scene-sounds'
-import type { ReelScene } from './reels'
-import type { Settings } from './settings'
+import { flyby, hearth } from '@waterfallsim/studio/scene/scene-sounds'
+import type { ReelScene } from '@waterfallsim/studio/scene/reels'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 // One call from dusk to dawn. The bass moves the water, the backbeat
 // opens the echo, and the colors drift over a four-bar phrase.

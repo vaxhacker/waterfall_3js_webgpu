@@ -1,6 +1,6 @@
 import type { ReactiveController, ReactiveControllerHost } from 'lit'
-import { logger, type LoggedEvent } from '../sim/event-log'
-import { achievements, deeds, feats, shelves, type Achievement, type Deed, type Feat, type Goal, type Shelf } from './catalog'
+import { logger, type LoggedEvent } from '@waterfallsim/studio/scene/event-log'
+import { achievements, deeds, feats, shelves, type Achievement, type Deed, type Feat, type Goal, type Shelf } from '@waterfallsim/studio/achievements/catalog'
 
 export const progressKey = 'cascade.achievements.v1'
 const log = logger('Achievements')

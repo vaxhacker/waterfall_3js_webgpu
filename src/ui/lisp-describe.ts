@@ -1,6 +1,6 @@
-import { asTyped, FunctionName, holdsFunction, isLambda, isList, isName, Name, Pair, type Lambda, type Lisp, type Value } from '../sim/lisp'
-import { layout } from '../sim/lisp-layout'
-import type { Line } from './command-log'
+import { asTyped, FunctionName, holdsFunction, isLambda, isList, isName, Name, Pair, type Lambda, type Lisp, type Value } from '@waterfallsim/studio/scene/lisp'
+import { layout } from '@waterfallsim/studio/scene/lisp-layout'
+import type { Line } from '@waterfallsim/studio/ui/command-log'
 
 const name = (text: string) => new Name(text)
 /** Something people made, and the word that makes it. */

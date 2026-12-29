@@ -1,13 +1,28 @@
 # WaterfallSim SDK
 
-Local development preview for ES module projects. The seven entry points ship
-as JavaScript with declarations. Only the controls use Lit. The EQ uses
+Local development preview for ES module projects. The seven main entries and their
+smaller parts ship as JavaScript with declarations. Only the controls use Lit. The EQ uses
 the public audio nodes entry internally. Larger systems, including the
 scene runtime and render passes, live in the optional Studio package.
 This package is private. Install the archive built by `npm run sdk:pack` in the
 WaterfallSim checkout. The command prints its path. Install from your app
 with `npm install /path/to/waterfallsim-sdk-0.1.0-dev.0.tgz`. Add `lit@^3.3.3`
 if you use the controls. Bundle the app with an ES2022-compatible bundler.
+
+## Import individual parts
+
+Every name below is relative to `@waterfallsim/sdk/`. The aggregate and
+the individual part share one implementation. For example, importing
+`rangeField` from `controls/range` returns the same function as `controls`.
+
+| Main entry | Also available individually |
+| --- | --- |
+| `controls` | `controls/range`, `controls/select`, `controls/toggle`, `controls/duration` |
+| `input` | `input/gamepads`, `input/focus`, `input/names` |
+| `history` | `history/tree` |
+| `parameters` | `parameters/dials` |
+| `audio/eq` | `audio/eq/bands`, `audio/eq/graph`, `audio/eq/presets`, `audio/eq/plot` |
+| `dom`, `audio/nodes` | These are already single modules |
 
 ## Controls
 

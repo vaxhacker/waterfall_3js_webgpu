@@ -1,7 +1,7 @@
-import type { PoppyKind } from '../sim/poppies'
-import type { Settings } from '../sim/settings'
-import type { Field } from './fields'
-import { sliderGroups } from './slider-groups'
+import type { PoppyKind } from '@waterfallsim/studio/scene/poppies'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import type { Field } from '@waterfallsim/studio/ui/fields'
+import { sliderGroups } from '@waterfallsim/studio/ui/slider-groups'
 
 export const opiumKeys = [
   'poppies', 'poppyShare', 'poppySide', 'poppyKind', 'poppyOther', 'poppyStage', 'poppyAges',

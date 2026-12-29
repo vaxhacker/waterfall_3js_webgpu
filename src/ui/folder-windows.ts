@@ -1,14 +1,14 @@
 import { html, type LitElement, type ReactiveController } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
 import { ref } from 'lit/directives/ref.js'
-import type { Devices } from '../controls/devices'
+import type { Devices } from '@waterfallsim/studio/controls/devices'
 import { focusedKey } from '@waterfallsim/sdk/input'
-import type { Folders, Shortcut } from '../sim/control-folders'
-import type { Settings } from '../sim/settings'
-import { folderId, folderPath, owner, personalFolders, storage } from './folder-library'
-import type { StudioWindow } from './studio-window'
-import './studio-window'
-import './folder-panel'
+import type { Folders, Shortcut } from '@waterfallsim/studio/scene/control-folders'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { folderId, folderPath, owner, personalFolders, storage } from '@waterfallsim/studio/ui/folder-library'
+import type { StudioWindow } from '@waterfallsim/studio/ui/studio-window'
+import '@waterfallsim/studio/ui/studio-window'
+import '@waterfallsim/studio/ui/folder-panel'
 
 export interface OpenFolder {
   path: string

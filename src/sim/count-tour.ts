@@ -1,8 +1,8 @@
-import { scenes as photoFalls } from './photo-falls'
-import type { ReelCue } from './reels'
-import type { Settings } from './settings'
-import type { ShotMove } from './shot'
-import { scenes as singleDrops } from './single-drops'
+import { scenes as photoFalls } from '@waterfallsim/studio/scene/photo-falls'
+import type { ReelCue } from '@waterfallsim/studio/scene/reels'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import type { ShotMove } from '@waterfallsim/studio/scene/shot'
+import { scenes as singleDrops } from '@waterfallsim/studio/scene/single-drops'
 
 export const scenes = [...photoFalls, ...singleDrops]
 

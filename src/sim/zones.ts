@@ -1,8 +1,8 @@
-import { printDials } from './print-curve'
+import { printDials } from '@waterfallsim/studio/scene/print-curve'
 import { Color, SRGBColorSpace } from 'three'
-import { parseHex } from './color'
-import { defineDials } from '@waterfallsim/sdk/parameters'
-import { inkAdvice, inkDefaults, inks, inkSwitches } from './paint-cycle'
+import { parseHex } from '@waterfallsim/studio/scene/color'
+import { defineDials } from '@waterfallsim/sdk/parameters/dials'
+import { inkAdvice, inkDefaults, inks, inkSwitches } from '@waterfallsim/studio/scene/paint-cycle'
 
 // Stable material order, shared with the fragment entry points in zones.wgsl.
 export const zones = ['Sky', 'Stone', 'Plants', 'Pool', 'Sheet', 'Spray', 'Props'] as const

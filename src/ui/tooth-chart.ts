@@ -1,9 +1,9 @@
 import { html, LitElement, svg } from 'lit'
-import { controls, type Settings } from '../sim/settings'
-import { emit } from './events'
-import { oneWay, PressDrag, snap } from './press-drag'
+import { controls, type Settings } from '@waterfallsim/studio/scene/settings'
+import { emit } from '@waterfallsim/studio/ui/events'
+import { oneWay, PressDrag, snap } from '@waterfallsim/studio/ui/press-drag'
 import styles from './styles/tooth-chart.css'
-import { lowerFangs, rowHalf, toothShapes } from './tooth-shapes'
+import { lowerFangs, rowHalf, toothShapes } from '@waterfallsim/studio/ui/tooth-shapes'
 
 const wide = 2 * rowHalf, top = -1, high = 2.7
 /** Pixels of a drag for one more tooth. */

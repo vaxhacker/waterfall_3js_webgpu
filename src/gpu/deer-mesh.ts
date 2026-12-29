@@ -1,12 +1,12 @@
-import { antlers } from './deer-antlers'
-import { bodyForms, pastRing } from './deer-body'
-import { DeerMesh, drawSkin, Form, type Mesh } from './deer-form'
-import { furOn } from './deer-fur'
-import { deerHead } from './deer-head'
-import { headForm } from './deer-head-forms'
-import { hooves } from './deer-hoof'
-import { markingsOf } from './deer-markings'
-import { rigOf, type Animal, type Point3 } from './deer-rig'
+import { antlers } from '@waterfallsim/studio/graphics/deer-antlers'
+import { bodyForms, pastRing } from '@waterfallsim/studio/graphics/deer-body'
+import { DeerMesh, drawSkin, Form, type Mesh } from '@waterfallsim/studio/graphics/deer-form'
+import { furOn } from '@waterfallsim/studio/graphics/deer-fur'
+import { deerHead } from '@waterfallsim/studio/graphics/deer-head'
+import { headForm } from '@waterfallsim/studio/graphics/deer-head-forms'
+import { hooves } from '@waterfallsim/studio/graphics/deer-hoof'
+import { markingsOf } from '@waterfallsim/studio/graphics/deer-markings'
+import { rigOf, type Animal, type Point3 } from '@waterfallsim/studio/graphics/deer-rig'
 
 /** Metres between points on the trunk, and across and along the legs, and the
  * hairs on them, from an animal that fills the frame to one across the pool. */

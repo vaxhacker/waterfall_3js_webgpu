@@ -1,9 +1,9 @@
 /**
  * The kinds of moss and lichen, and the settings of how they grow.
  */
-import { defineDials } from '@waterfallsim/sdk/parameters'
-import { settingGroup } from './setting-group'
-import type { Settings } from './settings'
+import { defineDials } from '@waterfallsim/sdk/parameters/dials'
+import { settingGroup } from '@waterfallsim/studio/scene/setting-group'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 /** Carpet and Stain are the flat growth every scene had before these kinds. */
 export const mossKinds = ['Carpet', 'Cushion', 'Feather', 'Peat', 'Curtain', 'Star', 'Wild mix'] as const

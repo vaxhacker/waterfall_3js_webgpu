@@ -1,10 +1,10 @@
 import type { Camera } from 'three'
 import { Matrix4, Vector3 } from 'three'
-import type { Settings } from '../sim/settings'
-import { frameRoom, globalOffset as offset } from './frame/globals'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { frameRoom, globalOffset as offset } from '@waterfallsim/studio/graphics/frame/globals'
 import resolve from './monitors/print.wgsl'
 import samplePrint from './monitors/sampling.wgsl'
-import { DEPTH, FLOAT } from './vertex-layouts'
+import { DEPTH, FLOAT } from '@waterfallsim/studio/graphics/vertex-layouts'
 
 /** The frame the scene has just drawn, as a second camera needs it. */
 export interface WindowFrame {

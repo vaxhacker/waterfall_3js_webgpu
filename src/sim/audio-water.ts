@@ -1,5 +1,5 @@
-import { waterTone } from './water-response'
-import type { AudioDesign } from './audio-design'
+import { waterTone } from '@waterfallsim/studio/scene/water-response'
+import type { AudioDesign } from '@waterfallsim/studio/scene/audio-design'
 import type { audioNodes } from '@waterfallsim/sdk/audio/nodes'
 
 // Leave space between short spray bursts. The three phases never reset at

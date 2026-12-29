@@ -1,12 +1,12 @@
 import { HistoryTree, type HistoryCursor, type HistoryStep } from '@waterfallsim/sdk/history'
-import { isMacro } from './macro-dials'
-import { macroLabel } from './macros'
-import { formerScene, presetIndex } from './config'
-import { earlierScenes } from './earlier-scenes'
-import { depthDefaults, fittedLandscape } from './later-settings'
-import { realFalls } from './real-falls'
-import { defaults, preset, presets, presetView, type Settings } from './settings'
-import { surgeChoices, surgeShape } from './surge-kinds'
+import { isMacro } from '@waterfallsim/studio/scene/macro-dials'
+import { macroLabel } from '@waterfallsim/studio/scene/macros'
+import { formerScene, presetIndex } from '@waterfallsim/studio/scene/config'
+import { earlierScenes } from '@waterfallsim/studio/scene/earlier-scenes'
+import { depthDefaults, fittedLandscape } from '@waterfallsim/studio/scene/later-settings'
+import { realFalls } from '@waterfallsim/studio/scene/real-falls'
+import { defaults, preset, presets, presetView, type Settings } from '@waterfallsim/studio/scene/settings'
+import { surgeChoices, surgeShape } from '@waterfallsim/studio/scene/surge-kinds'
 
 export type Values = { readonly [K in keyof Settings]?: Settings[K] | undefined }
 

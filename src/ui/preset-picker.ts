@@ -1,15 +1,15 @@
-import { inputDispatcher } from '../controls/input-dispatcher'
+import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import { LitElement, html, nothing, type PropertyValues } from 'lit'
-import { silent } from '../sim/arrival'
-import type { Settings } from '../sim/settings'
-import { emit } from './events'
-import { foundation } from './foundation'
-import { presetHint } from './parameter-help'
-import { asList, matchesRecipe, prepareRecipe, preservedKeys, recipeLevel, recallRecipe, type RecipeBank, type Recipe, type Recipes } from './recipes'
+import { silent } from '@waterfallsim/studio/scene/arrival'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { emit } from '@waterfallsim/studio/ui/events'
+import { foundation } from '@waterfallsim/studio/ui/foundation'
+import { presetHint } from '@waterfallsim/studio/ui/parameter-help'
+import { asList, matchesRecipe, prepareRecipe, preservedKeys, recipeLevel, recallRecipe, type RecipeBank, type Recipe, type Recipes } from '@waterfallsim/studio/ui/recipes'
 import samples from './styles/selection-swatches.css'
 import styles from './styles/preset-picker.css'
 
-export { matchesRecipe, type Recipe, type Recipes } from './recipes'
+export { matchesRecipe, type Recipe, type Recipes } from '@waterfallsim/studio/ui/recipes'
 
 /** Preview and Apply by default. Color editors opt into immediate recall.
  * Both paths resolve against the current authored settings exactly once. */
@@ -64,7 +64,7 @@ export class PresetPicker<T extends object = Settings> extends LitElement {
     this.disconnectLibrary()
     this.saved = undefined
     // Standalone pickers keep working even if the optional library chunk fails.
-    const module = await import('./app-presets').catch(() => undefined)
+    const module = await import('@waterfallsim/studio/ui/app-presets').catch(() => undefined)
     if (!this.isConnected || this.currentBank !== bank) return
     const library = module?.libraryFor(bank)
     if (!library) return

@@ -1,11 +1,11 @@
-import { siteKey, landOf } from '../gpu/deer-sites'
-import type { ChristmasTree } from '../gpu/christmas/shape'
-import { growTree, shapeKeys, treesOf, treeSpot, treeClearance } from '../gpu/christmas/sites'
-import { readTrees, writeTrees, type PlacedTree, type PlacedTrees } from '../sim/placed-trees'
-import { authoredSettings, type Settings } from '../sim/settings'
-import type { Terrain } from '../sim/terrain'
-import { Placing } from './placing'
-import type { Site } from './sites'
+import { siteKey, landOf } from '@waterfallsim/studio/graphics/deer-sites'
+import type { ChristmasTree } from '@waterfallsim/studio/graphics/christmas/shape'
+import { growTree, shapeKeys, treesOf, treeSpot, treeClearance } from '@waterfallsim/studio/graphics/christmas/sites'
+import { readTrees, writeTrees, type PlacedTree, type PlacedTrees } from '@waterfallsim/studio/scene/placed-trees'
+import { authoredSettings, type Settings } from '@waterfallsim/studio/scene/settings'
+import type { Terrain } from '@waterfallsim/studio/scene/terrain'
+import { Placing } from '@waterfallsim/studio/ui/placing'
+import type { Site } from '@waterfallsim/studio/ui/sites'
 
 /** The Christmas trees of a scene and their ground. */
 export class Planting extends Placing<PlacedTree, ChristmasTree> {

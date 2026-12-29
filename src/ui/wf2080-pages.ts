@@ -1,10 +1,10 @@
-import { barsOf, wfLayerKeys, type Wf2080Key, type WfSound } from '../sim/wf2080-design'
-import { wfCutoff, wfDamping, wfFrame, wfLevel } from '../sim/wf2080-processor'
-import { wfDegree, wfNotes } from '../sim/wf2080-score'
-import { moodOf, moodStep } from '../sim/mood-design'
-import { pitchName } from '../sim/note'
-import type { Settings } from '../sim/settings'
-import { DotDisplay } from './dot-display'
+import { barsOf, wfLayerKeys, type Wf2080Key, type WfSound } from '@waterfallsim/studio/scene/wf2080-design'
+import { wfCutoff, wfDamping, wfFrame, wfLevel } from '@waterfallsim/studio/scene/wf2080-processor'
+import { wfDegree, wfNotes } from '@waterfallsim/studio/scene/wf2080-score'
+import { moodOf, moodStep } from '@waterfallsim/studio/scene/mood-design'
+import { pitchName } from '@waterfallsim/studio/scene/note'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { DotDisplay } from '@waterfallsim/studio/ui/dot-display'
 
 export const wfPages = ['Tone', 'Swell', 'Motion', 'Chord'] as const
 export type WfPage = (typeof wfPages)[number]

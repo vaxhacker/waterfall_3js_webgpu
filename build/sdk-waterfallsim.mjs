@@ -33,6 +33,25 @@ try {
   await install(folder, [core, studio], ['lit', 'three', 'esbuild', 'typescript', '@types/three', '@webgpu/types'], {
     version, scripts: { build: 'node build.mjs', check: 'tsc --noEmit' },
   })
+  // Resolve every path with the installed package resolver, including entries
+  // that the app uses only for types or behind a dynamic import.
+  execFileSync(process.execPath, ['--input-type=module', '--eval', `
+    import assert from 'node:assert/strict'
+    import { realpathSync, readFileSync } from 'node:fs'
+    import { pathToFileURL } from 'node:url'
+    for (const { name, exports } of JSON.parse(readFileSync(0, 'utf8'))) {
+      const base = 'node_modules/' + name + '/'
+      for (const [key, spec] of Object.entries(exports)) {
+        const id = name + key.slice(1)
+        const expected = realpathSync(base + (spec.import ?? spec))
+        assert.equal(import.meta.resolve(id), pathToFileURL(expected).href, id)
+        if (spec.types) realpathSync(base + spec.types)
+      }
+      for (const path of ['/package.json', '/src/lab.ts', '/types/history.d.ts', '/audio/eq.js'])
+        assert.throws(() => import.meta.resolve(name + path), { code: 'ERR_PACKAGE_PATH_NOT_EXPORTED' })
+      console.log('Verified', Object.keys(exports).length, 'installed exports for', name)
+    }
+  `], { cwd: folder, input: JSON.stringify([core.manifest, studio.manifest]), stdio: ['pipe', 'inherit', 'inherit'] })
   // esbuild removes type-only imports. Check the compiler's own file list
   // as well, including the compiler libraries, before the optional full check.
   const tsc = join(folder, 'node_modules/typescript/bin/tsc')

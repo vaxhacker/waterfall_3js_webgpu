@@ -4,8 +4,8 @@
  * rises where the two vents stand now. Everything follows real numbers, and
  * nothing jumps in brightness.
  */
-import { VentValley } from './vent-landscape'
-import type { ventPlace as place } from '../sim/fumarole-design'
+import { VentValley } from '@waterfallsim/studio/ui/vent-landscape'
+import type { ventPlace as place } from '@waterfallsim/studio/scene/fumarole-design'
 
 export const emberInk = '#ff8148', sulphurInk = '#ecd873'
 export const ventInks = [emberInk, sulphurInk] as const

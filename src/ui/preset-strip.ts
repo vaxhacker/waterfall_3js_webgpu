@@ -1,9 +1,9 @@
-import { observeSize } from './observe-size'
+import { observeSize } from '@waterfallsim/studio/ui/observe-size'
 import { html, LitElement, nothing, type PropertyValues } from 'lit'
-import type { Settings } from '../sim/settings'
-import { emit } from './events'
-import { icon } from './icons'
-import { matchesRecipe } from './preset-picker'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { emit } from '@waterfallsim/studio/ui/events'
+import { icon } from '@waterfallsim/studio/ui/icons'
+import { matchesRecipe } from '@waterfallsim/studio/ui/preset-picker'
 import styles from './styles/preset-strip.css'
 
 export interface StripPreset {

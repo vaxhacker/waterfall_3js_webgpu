@@ -1,5 +1,6 @@
 // The development server and the standalone SDK consumer use the same host.
 import { readFile } from 'node:fs/promises'
+import { relative } from 'node:path'
 import { transform } from 'esbuild'
 import { brandPage } from './identity.mjs'
 
@@ -11,10 +12,29 @@ export const entries = {
 
 export const startup = { opening: 'src/opening.ts', 'first-pipelines': 'src/first-pipelines.ts' }
 
+export function staticAsset(id) {
+  return /\.(?:css|wgsl|webp|json|svg|bin)$/.test(id) && !/[\\%?#]/.test(id)
+}
+
+// Fail on the offending edit even during watch mode. The full syntax check
+// also covers imports removed by TypeScript and code outside the live bundle.
+export const publicImports = {
+  name: 'public-sdk-imports',
+  setup(builder) {
+    const root = builder.initialOptions.absWorkingDir ?? process.cwd()
+    builder.onResolve({ filter: /^\.{1,2}\// }, ({ importer, path }) => {
+      if (!importer || staticAsset(path)) return
+      const file = relative(root, importer).replaceAll('\\', '/')
+      if (/^(?:src|packages\/sdk|node_modules\/@waterfallsim\/(?:studio|sdk))\//.test(file))
+        return { errors: [{ text: file + ' must use a public SDK import for ' + path }] }
+    })
+  },
+}
+
 export function development(outdir, litStyles) {
   return {
     entryPoints: entries,
-    plugins: [litStyles],
+    plugins: [publicImports, litStyles],
     bundle: true,
     target: 'es2022',
     loader: { '.wgsl': 'text', '.webp': 'file', '.inline.webp': 'dataurl', '.bin': 'file' },

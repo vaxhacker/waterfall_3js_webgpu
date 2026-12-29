@@ -1,4 +1,4 @@
-import { type AnimationOptions, encodeAnimation } from '../sim/animated'
+import { type AnimationOptions, encodeAnimation } from '@waterfallsim/studio/scene/animated'
 
 function waitForVideo(video: HTMLVideoElement, event: 'loadeddata' | 'seeked', signal: AbortSignal) {
   signal.throwIfAborted()

@@ -1,4 +1,4 @@
-import { limiter, type LimiterDesign } from './limiter-design'
+import { limiter, type LimiterDesign } from '@waterfallsim/studio/scene/limiter-design'
 
 export interface LimiterMeter {
   input: number

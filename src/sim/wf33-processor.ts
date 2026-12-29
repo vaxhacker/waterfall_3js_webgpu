@@ -1,7 +1,7 @@
 /** The WF-33 in the audio thread: messages from the page, and the time of each note. */
-import { wf33Kernel, wf33Rows, wf33Shape, type Wf33Frame } from './wf33-kernel'
-import { wf33Blend, wf33Way } from './wf33-path'
-import type { Wf33Note } from './wf33-score'
+import { wf33Kernel, wf33Rows, wf33Shape, type Wf33Frame } from '@waterfallsim/studio/scene/wf33-kernel'
+import { wf33Blend, wf33Way } from '@waterfallsim/studio/scene/wf33-path'
+import type { Wf33Note } from '@waterfallsim/studio/scene/wf33-score'
 
 declare const sampleRate: number
 declare const currentTime: number

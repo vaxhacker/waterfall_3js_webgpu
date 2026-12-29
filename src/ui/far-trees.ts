@@ -1,10 +1,10 @@
 import { html } from 'lit'
-import { nextFrame } from './brushwork'
-import { LivePicture, showPicture, type Sheet } from './live-picture'
-import type { RedwoodLook } from './redwood-drawing'
+import { nextFrame } from '@waterfallsim/studio/ui/brushwork'
+import { LivePicture, showPicture, type Sheet } from '@waterfallsim/studio/ui/live-picture'
+import type { RedwoodLook } from '@waterfallsim/studio/ui/redwood-drawing'
 import { requiredElements } from '@waterfallsim/sdk/dom'
-import { sheetOf } from './sheet-helper'
-import { scaleTop } from './tree-scale'
+import { sheetOf } from '@waterfallsim/studio/ui/sheet-helper'
+import { scaleTop } from '@waterfallsim/studio/ui/tree-scale'
 import styles from './styles/far-trees.css'
 
 interface FarTree { /** Place across the picture. */ at: number, height: number, girth: number, seed: number, fog: number }

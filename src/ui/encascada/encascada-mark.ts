@@ -1,4 +1,4 @@
-import { appTitles } from '../../app-titles'
+import { appTitles } from '@waterfallsim/studio/app/app-titles'
 import { html, LitElement, nothing } from 'lit'
 import styles from '../styles/encascada-mark.css'
 

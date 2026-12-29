@@ -1,5 +1,5 @@
-import { defineDials } from '@waterfallsim/sdk/parameters'
-import { zones, waterZones, zoneLabels, type GradeSettings, type Zone } from './zones'
+import { defineDials } from '@waterfallsim/sdk/parameters/dials'
+import { zones, waterZones, zoneLabels, type GradeSettings, type Zone } from '@waterfallsim/studio/scene/zones'
 
 /** The order is also the shader's uniform table. Keep keys independent
  * of menu position so old links always target the same control. */

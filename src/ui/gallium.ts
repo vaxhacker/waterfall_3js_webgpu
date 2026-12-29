@@ -1,8 +1,8 @@
-import { appTitles } from '../app-titles'
+import { appTitles } from '@waterfallsim/studio/app/app-titles'
 import { html, nothing, svg } from 'lit'
-import { controls, type Parameter, type Settings } from '../sim/settings'
-import './gallium-drop'
-import { MaterialStudio } from './material-studio'
+import { controls, type Parameter, type Settings } from '@waterfallsim/studio/scene/settings'
+import '@waterfallsim/studio/ui/gallium-drop'
+import { MaterialStudio } from '@waterfallsim/studio/ui/material-studio'
 import styles from './styles/gallium.css'
 
 const wordmark = svg`<svg viewBox="0 0 281 42" aria-hidden="true">

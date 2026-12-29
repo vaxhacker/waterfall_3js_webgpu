@@ -1,5 +1,5 @@
-import type { LoudFrame, MeterFrame, MeterSession } from '../audio/meter-session'
-import { channelList, levelOffset, levelUnit, luUnit, names, type MeterSettings } from './meter-settings'
+import type { LoudFrame, MeterFrame, MeterSession } from '@waterfallsim/studio/audio/meter-session'
+import { channelList, levelOffset, levelUnit, luUnit, names, type MeterSettings } from '@waterfallsim/studio/ui/meter-settings'
 
 type Ctx = CanvasRenderingContext2D
 export type Reading = {

@@ -1,6 +1,6 @@
-import type { SceneSensor } from './scene-sensors'
-import type { Settings } from './settings'
-import { pictureSensors, sensorIndex } from './scene-detectors'
+import type { SceneSensor } from '@waterfallsim/studio/scene/scene-sensors'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { pictureSensors, sensorIndex } from '@waterfallsim/studio/scene/scene-detectors'
 
 export const mosaicWidth = 64
 export const mosaicHeight = 36

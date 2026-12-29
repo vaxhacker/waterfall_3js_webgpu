@@ -1,6 +1,6 @@
-import { audioModule, sceneFailure } from './audio-module'
-import type { LimiterDesign } from './limiter-design'
-import { limiterAhead, limiterKeys, limiterName, limiterSource, type LimiterMeter } from './limiter-processor'
+import { audioModule, sceneFailure } from '@waterfallsim/studio/scene/audio-module'
+import type { LimiterDesign } from '@waterfallsim/studio/scene/limiter-design'
+import { limiterAhead, limiterKeys, limiterName, limiterSource, type LimiterMeter } from '@waterfallsim/studio/scene/limiter-processor'
 
 type Reading = LimiterMeter & { state: 'loading' | 'active' | 'unavailable' }
 

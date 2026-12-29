@@ -1,5 +1,5 @@
-import { deviceKeys, type TrackId } from '../sim/insert-design'
-import { MotionPad } from './motion-pad'
+import { deviceKeys, type TrackId } from '@waterfallsim/studio/scene/insert-design'
+import { MotionPad } from '@waterfallsim/studio/ui/motion-pad'
 
 /** Draw the live position but edit the authored settings. MotionPad owns
  * input, visibility and repaint timing for each strip's interactive meter. */

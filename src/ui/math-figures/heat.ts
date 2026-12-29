@@ -1,9 +1,9 @@
-import { activeHeat, boiling, quenchEnergy } from '../../sim/thermal'
-import { fireDynamics } from '../../sim/environment'
-import { coalKelvin, sparkAt } from '../../sim/fire'
-import { planck, wienPeak, wispAt } from '../../sim/math-figures'
-import { plotInk } from '../plot-pen'
-import { glow, mod, show, steps, type MathFigure } from './frame'
+import { activeHeat, boiling, quenchEnergy } from '@waterfallsim/studio/scene/thermal'
+import { fireDynamics } from '@waterfallsim/studio/scene/environment'
+import { coalKelvin, sparkAt } from '@waterfallsim/studio/scene/fire'
+import { planck, wienPeak, wispAt } from '@waterfallsim/studio/scene/math-figures'
+import { plotInk } from '@waterfallsim/studio/ui/plot-pen'
+import { glow, mod, show, steps, type MathFigure } from '@waterfallsim/studio/ui/math-figures/frame'
 
 const steam: MathFigure = {
   id: 'steam', name: 'A wisp of steam', lead: true, height: 190,

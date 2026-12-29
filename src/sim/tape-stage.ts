@@ -1,10 +1,10 @@
-import { audioModule, sceneFailure } from './audio-module'
+import { audioModule, sceneFailure } from '@waterfallsim/studio/scene/audio-module'
 import { glideLead } from '@waterfallsim/sdk/audio/nodes'
-import { logger } from './event-log'
-import {headKeys, tapeKey, type TapeDesign, type TapeId} from './tape-design'
-import type { TapeFrame, TapeMeter } from './tape-kernel'
-import { tapeProcessor, tapeSource } from './tape-processor'
-import { watchMeter } from './worklet-meter'
+import { logger } from '@waterfallsim/studio/scene/event-log'
+import {headKeys, tapeKey, type TapeDesign, type TapeId} from '@waterfallsim/studio/scene/tape-design'
+import type { TapeFrame, TapeMeter } from '@waterfallsim/studio/scene/tape-kernel'
+import { tapeProcessor, tapeSource } from '@waterfallsim/studio/scene/tape-processor'
+import { watchMeter } from '@waterfallsim/studio/scene/worklet-meter'
 
 export type TapeReading = TapeMeter & { state: 'loading' | 'active' | 'unavailable' }
 

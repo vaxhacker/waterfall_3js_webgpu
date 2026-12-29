@@ -1,7 +1,7 @@
-import { observeSize } from './observe-size'
+import { observeSize } from '@waterfallsim/studio/ui/observe-size'
 import { html, LitElement, type PropertyValues } from 'lit'
-import { TitlePress } from './titles/press'
-import { TitleFrames, type TourTitles } from './titles/tour-titles'
+import { TitlePress } from '@waterfallsim/studio/ui/titles/press'
+import { TitleFrames, type TourTitles } from '@waterfallsim/studio/ui/titles/tour-titles'
 import styles from './styles/title-overlay.css'
 
 /** The title of a tour over its scenes. Pointers go through it, and without one

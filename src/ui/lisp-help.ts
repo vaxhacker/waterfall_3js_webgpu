@@ -1,7 +1,7 @@
-import { bindingCommands } from './lisp-bindings'
-import { show, words } from '../sim/lisp'
-import type { Line } from './command-log'
-import { things } from './lisp-things'
+import { bindingCommands } from '@waterfallsim/studio/ui/lisp-bindings'
+import { show, words } from '@waterfallsim/studio/scene/lisp'
+import type { Line } from '@waterfallsim/studio/ui/command-log'
+import { things } from '@waterfallsim/studio/ui/lisp-things'
 
 /** Add a topic here. The index, search, prompt completion and example buttons
  * all read the same entries. Examples only fill the prompt, never run it. */

@@ -1,5 +1,5 @@
-import { resortPrograms } from './resort-programs'
-import { dissolve, shoot } from './shoot'
+import { resortPrograms } from '@waterfallsim/studio/scene/resort-programs'
+import { dissolve, shoot } from '@waterfallsim/studio/scene/shoot'
 
 const stop = shoot({
   riverEnabled: true, riverLinked: true, riverWidth: 4.5, riverLength: 16, meander: 1.5,

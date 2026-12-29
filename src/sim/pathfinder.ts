@@ -1,4 +1,4 @@
-import type { Terrain } from './terrain'
+import type { Terrain } from '@waterfallsim/studio/scene/terrain'
 
 // Signed axes before response shaping and inertia, in screen coordinates.
 export type Sticks = readonly [number, number, number, number, number]

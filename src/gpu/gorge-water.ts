@@ -3,7 +3,7 @@
  * other falls, with their path, their foot and their clock replaced by
  * gorge-water.wgsl. No other scene compiles any of this.
  */
-import { landingZ, LEAN, lowerDrop, lowerLipZ, upperLevel } from '../sim/basalt-gorge'
+import { landingZ, LEAN, lowerDrop, lowerLipZ, upperLevel } from '@waterfallsim/studio/scene/basalt-gorge'
 import {
   lowerSteps,
   lowerTable,
@@ -14,7 +14,7 @@ import {
   upperFoot,
   upperSteps,
   upperTable,
-} from '../sim/gorge-flow'
+} from '@waterfallsim/studio/scene/gorge-flow'
 import courses from './gorge-water.wgsl'
 
 const list = (rows: readonly (readonly number[])[], type: string) =>

@@ -1,4 +1,4 @@
-import type { SkyCamera } from './sky-state'
+import type { SkyCamera } from '@waterfallsim/studio/scene/sky-state'
 
 const rad = Math.PI / 180
 const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x))

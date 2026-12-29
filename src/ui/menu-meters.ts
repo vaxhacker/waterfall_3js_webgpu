@@ -1,10 +1,10 @@
 import { html, type LitElement } from 'lit'
 import { peakReader } from '@waterfallsim/sdk/audio/nodes'
-import { anySolo, type MeterId } from '../sim/mixer'
-import type { Settings } from '../sim/settings'
-import type { FallsAudio } from '../sim/sound'
-import { sourceStatus } from './app-activity'
-import { VisibleMeter } from './visible-meter'
+import { anySolo, type MeterId } from '@waterfallsim/studio/scene/mixer'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import type { FallsAudio } from '@waterfallsim/studio/scene/sound'
+import { sourceStatus } from '@waterfallsim/studio/ui/app-activity'
+import { VisibleMeter } from '@waterfallsim/studio/ui/visible-meter'
 
 export type MenuAudio = Pick<FallsAudio, 'scopeTap' | 'state'>
 export const menuMeter = (id: MeterId) =>

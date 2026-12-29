@@ -1,9 +1,18 @@
-import type { XmasTheme } from '../../sim/christmas'
-import type { Settings } from '../../sim/settings'
-import { themeColors } from './baubles'
-import { cross, giftUnit, heightIn, layGifts, reachOf, standReach, type Field, type Gift } from './heap'
-import type { XmasPart } from './parts'
-import { dice, type ChristmasTree, type Point3 } from './shape'
+import type { XmasTheme } from '@waterfallsim/studio/scene/christmas'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { themeColors } from '@waterfallsim/studio/graphics/christmas/baubles'
+import {
+  cross,
+  giftUnit,
+  heightIn,
+  layGifts,
+  reachOf,
+  standReach,
+  type Field,
+  type Gift,
+} from '@waterfallsim/studio/graphics/christmas/heap'
+import type { XmasPart } from '@waterfallsim/studio/graphics/christmas/parts'
+import { dice, type ChristmasTree, type Point3 } from '@waterfallsim/studio/graphics/christmas/shape'
 import {
   collarOf,
   crests,
@@ -15,9 +24,18 @@ import {
   skirtTiles,
   tileCells,
   type Skirt,
-} from './skirt'
-import { airRow, bedRows, cars, lap, railRows, tracksOf, trainRows, type Track } from './train'
-import { drawings } from './passes'
+} from '@waterfallsim/studio/graphics/christmas/skirt'
+import {
+  airRow,
+  bedRows,
+  cars,
+  lap,
+  railRows,
+  tracksOf,
+  trainRows,
+  type Track,
+} from '@waterfallsim/studio/graphics/christmas/train'
+import { drawings } from '@waterfallsim/studio/graphics/christmas/passes'
 
 /** Colors by number: four of the theme, then kraft paper and white. */
 type Paint = 0 | 1 | 2 | 3 | 4 | 5

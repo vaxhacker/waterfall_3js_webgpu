@@ -1,4 +1,4 @@
-import { pinColumns, pinX, pinY } from '../sim/rainmaker-bed'
+import { pinColumns, pinX, pinY } from '@waterfallsim/studio/scene/rainmaker-bed'
 
 type Ink = CanvasRenderingContext2D
 function circle(c: Ink, x: number, y: number, r: number) {

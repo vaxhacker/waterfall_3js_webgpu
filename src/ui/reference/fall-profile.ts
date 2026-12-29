@@ -1,6 +1,6 @@
 import { html, LitElement, svg } from 'lit'
-import { gravity } from '../../encyclopedia/models/falling'
-import { section, type Result } from '../../encyclopedia/models/waterfall'
+import { gravity } from '@waterfallsim/studio/encyclopedia/models/falling'
+import { section, type Result } from '@waterfallsim/studio/encyclopedia/models/waterfall'
 import styles from '../styles/fall-profile.css'
 
 const length = (n: number) => `${Number(n.toPrecision(3))} m`

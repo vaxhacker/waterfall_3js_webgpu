@@ -1,7 +1,7 @@
-import { entryBays } from './hall-programs'
-import { galleryOn, sceneBase } from './scene-base'
-import { settingGroup } from './setting-group'
-import type { Settings } from './settings'
+import { entryBays } from '@waterfallsim/studio/scene/hall-programs'
+import { galleryOn, sceneBase } from '@waterfallsim/studio/scene/scene-base'
+import { settingGroup } from '@waterfallsim/studio/scene/setting-group'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 export const rivers = ['Forest river', 'Tiled canal', 'Industrial canal', 'Underground river', 'Aqueduct', 'Liminal corridor'] as const
 export const entrances = ['Rock ledge', 'Concrete spillway', 'Steel floodgate', 'Round tunnel', 'Roman arch', 'Drain pipes', 'Infinity edge', 'Open air'] as const

@@ -1,8 +1,8 @@
-import { shareOf } from './liquid-mix'
-import { clockBlock, inBlocks } from './long-clock'
-import type { Settings } from './settings'
-import { syrupShare } from './syrup'
-import { whirlField } from './whirlpool'
+import { shareOf } from '@waterfallsim/studio/scene/liquid-mix'
+import { clockBlock, inBlocks } from '@waterfallsim/studio/scene/long-clock'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { syrupShare } from '@waterfallsim/studio/scene/syrup'
+import { whirlField } from '@waterfallsim/studio/scene/whirlpool'
 
 /** The clocks of a picture: the flights and the seconds of the falling water,
  * the flights of beads of liquid metal, the flights of the splash, the seconds

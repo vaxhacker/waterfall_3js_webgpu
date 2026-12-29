@@ -1,5 +1,5 @@
-import type { CoverageTextures } from './coverage'
-import { stops, type Zone } from '../sim/zones'
+import type { CoverageTextures } from '@waterfallsim/studio/graphics/coverage'
+import { stops, type Zone } from '@waterfallsim/studio/scene/zones'
 import {
   alongRamp,
   measure,
@@ -10,19 +10,25 @@ import {
   unpackTile,
   type ProbeRequest,
   type Source,
-} from '../sim/eyedropper'
+} from '@waterfallsim/studio/scene/eyedropper'
 import { Ray, Vector3 } from 'three'
-import type { CameraRig } from '../sim/camera'
-import type { Settings } from '../sim/settings'
-import type { Simulation } from '../sim/dynamics'
-import type { RockSlide } from './rock-slide'
-import type { WaveGrid } from './solver'
-import { pickRiver } from '../sim/channel'
-import { dyeSource } from '../sim/dye-flow'
-import { riverFlow, riverVelocity } from '../sim/environment'
-import { macroPatch } from '../sim/close-focus'
+import type { CameraRig } from '@waterfallsim/studio/scene/camera'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import type { Simulation } from '@waterfallsim/studio/scene/dynamics'
+import type { RockSlide } from '@waterfallsim/studio/graphics/rock-slide'
+import type { WaveGrid } from '@waterfallsim/studio/graphics/solver'
+import { pickRiver } from '@waterfallsim/studio/scene/channel'
+import { dyeSource } from '@waterfallsim/studio/scene/dye-flow'
+import { riverFlow, riverVelocity } from '@waterfallsim/studio/scene/environment'
+import { macroPatch } from '@waterfallsim/studio/scene/close-focus'
 
-import { identify, readZoneWeights, zoneForTag, zoneTint, type Reading } from './probe'
+import {
+  identify,
+  readZoneWeights,
+  zoneForTag,
+  zoneTint,
+  type Reading,
+} from '@waterfallsim/studio/graphics/probe'
 import code from './pixel-probe.wgsl'
 
 // Depth, the wave sample and raw material tag use 20 bytes. Leave room

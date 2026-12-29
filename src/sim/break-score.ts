@@ -1,4 +1,4 @@
-import { defineDials } from '@waterfallsim/sdk/parameters'
+import { defineDials } from '@waterfallsim/sdk/parameters/dials'
 
 // Four groups per bar. X is an accent, x a full hit, g a ghost,
 // d and r a double and triple. A question mark is a seeded fill.

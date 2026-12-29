@@ -1,4 +1,4 @@
-import { token } from '../sim/lisp-parens'
+import { token } from '@waterfallsim/studio/scene/lisp-parens'
 
 /** Where the caret is: the word or text it is in, and what stands before it in
  * the same parentheses. */

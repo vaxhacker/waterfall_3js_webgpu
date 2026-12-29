@@ -1,9 +1,9 @@
 import { html, LitElement, svg } from 'lit'
-import { emit } from './events'
-import { PressDrag } from './press-drag'
-import { type Shade, shadeAngle, shadeAt, shadePoint } from './shade-fan'
+import { emit } from '@waterfallsim/studio/ui/events'
+import { PressDrag } from '@waterfallsim/studio/ui/press-drag'
+import { type Shade, shadeAngle, shadeAt, shadePoint } from '@waterfallsim/studio/ui/shade-fan'
 import styles from './styles/shade-guide.css'
-import { tintOf } from './tint-of'
+import { tintOf } from '@waterfallsim/studio/ui/tint-of'
 
 const tabs = 19
 

@@ -3,8 +3,8 @@
  * strip and a sweep in time with the music. The same code runs on the audio
  * thread and in the measurements. Nothing here makes an object while it plays.
  */
-import type { VentFrame, shapeVent, emptyVent } from './fumarole-design'
-import type { halfBand } from './half-band'
+import type { VentFrame, shapeVent, emptyVent } from '@waterfallsim/studio/scene/fumarole-design'
+import type { halfBand } from '@waterfallsim/studio/scene/half-band'
 
 /** The dials and the beat to sweep by: at `beatTime` seconds of the audio
  * clock the music was at sixteenth note `beatStep`, each `beatSeconds` long.

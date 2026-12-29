@@ -1,9 +1,9 @@
 import { PerspectiveCamera, Vector3 } from 'three'
-import { antlerTip } from '../gpu/deer-antlers'
-import type { DeerFinder } from '../gpu/deer-monitor'
-import { rigOf, type Animal } from '../gpu/deer-rig'
-import { seedOf, type Deer } from '../gpu/deer-sites'
-import { aloft } from '../gpu/window-stage'
+import { antlerTip } from '@waterfallsim/studio/graphics/deer-antlers'
+import type { DeerFinder } from '@waterfallsim/studio/graphics/deer-monitor'
+import { rigOf, type Animal } from '@waterfallsim/studio/graphics/deer-rig'
+import { seedOf, type Deer } from '@waterfallsim/studio/graphics/deer-sites'
+import { aloft } from '@waterfallsim/studio/graphics/window-stage'
 
 export const antlerSides = [1, -1] as const
 /** Radians that the nose of a standing deer hangs below level. */

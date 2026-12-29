@@ -1,9 +1,9 @@
 import { logarithmicDial } from '@waterfallsim/sdk/parameters'
-import { draftFrame } from '../sim/frames'
-import { isMacro, macroKeys } from '../sim/macro-dials'
-import { macros, writeMaster } from '../sim/macros'
-import { carryFeedback } from '../sim/modulation'
-import { controls, type Parameter, type Settings } from '../sim/settings'
+import { draftFrame } from '@waterfallsim/studio/scene/frames'
+import { isMacro, macroKeys } from '@waterfallsim/studio/scene/macro-dials'
+import { macros, writeMaster } from '@waterfallsim/studio/scene/macros'
+import { carryFeedback } from '@waterfallsim/studio/scene/modulation'
+import { controls, type Parameter, type Settings } from '@waterfallsim/studio/scene/settings'
 
 export function shifted(key: Parameter, value: number, amount: number) {
   const [, min, max, step] = controls[key]

@@ -1,8 +1,15 @@
-import type { XmasTheme } from '../../sim/christmas'
-import type { Settings } from '../../sim/settings'
-import type { Mesh, XmasPart } from './parts'
-import { dice, hooks, skinAt, type ChristmasTree, type Hook, type Point3 } from './shape'
-import { drawings } from './passes'
+import type { XmasTheme } from '@waterfallsim/studio/scene/christmas'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import type { Mesh, XmasPart } from '@waterfallsim/studio/graphics/christmas/parts'
+import {
+  dice,
+  hooks,
+  skinAt,
+  type ChristmasTree,
+  type Hook,
+  type Point3,
+} from '@waterfallsim/studio/graphics/christmas/shape'
+import { drawings } from '@waterfallsim/studio/graphics/christmas/passes'
 
 export type Color = readonly [number, number, number]
 /** The colors of a theme in linear light: the first is the most common. Garlands,

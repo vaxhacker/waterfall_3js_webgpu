@@ -1,5 +1,5 @@
-import { neon, neonRecipes } from '../sim/neon'
-import type { ParameterBankSpec } from './parameter-bank'
+import { neon, neonRecipes } from '@waterfallsim/studio/scene/neon'
+import type { ParameterBankSpec } from '@waterfallsim/studio/ui/parameter-bank'
 
 export const neonBank: ParameterBankSpec = {
   title: 'neon contours',

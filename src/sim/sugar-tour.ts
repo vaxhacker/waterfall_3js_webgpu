@@ -1,6 +1,6 @@
-import type { ReelScene } from './reels'
-import { shoot, dissolve } from './shoot'
-import { syrupRecipes } from './syrup'
+import type { ReelScene } from '@waterfallsim/studio/scene/reels'
+import { shoot, dissolve } from '@waterfallsim/studio/scene/shoot'
+import { syrupRecipes } from '@waterfallsim/studio/scene/syrup'
 
 // Leave the clock at real time so the different pour rates are apparent.
 const pour = shoot(

@@ -1,11 +1,11 @@
 import { Matrix4, Vector3 } from 'three'
-import { riverPoint } from '../sim/channel'
-import { jetReach } from '../sim/nappe'
-import type { Settings } from '../sim/settings'
-import { sphereAnchor } from '../sim/suspended'
-import { frameRoom, globalOffset as offset } from './frame/globals'
+import { riverPoint } from '@waterfallsim/studio/scene/channel'
+import { jetReach } from '@waterfallsim/studio/scene/nappe'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { sphereAnchor } from '@waterfallsim/studio/scene/suspended'
+import { frameRoom, globalOffset as offset } from '@waterfallsim/studio/graphics/frame/globals'
 import shader from './probe-radiance.wgsl'
-import { allocateTogether } from './resources'
+import { allocateTogether } from '@waterfallsim/studio/graphics/resources'
 
 // Native WebGPU cube order. Each triple gives signed axes for increasing
 // texture U, upward image Y, and distance in front of the camera.

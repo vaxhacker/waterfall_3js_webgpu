@@ -1,11 +1,11 @@
-import { delayLine } from '../audio/delay-line'
-import { oxide } from '../audio/oxide'
-import { dispersion } from '../audio/room-diffusion'
-import { springTank } from '../audio/room-springs'
-import { triode } from '../audio/triode'
-import { echoRecorder } from './echo-reel'
-import { tapeKernel } from './tape-kernel'
-import type { echoTime, echoTransport, SpaceFrame } from './space-design'
+import { delayLine } from '@waterfallsim/studio/audio/delay-line'
+import { oxide } from '@waterfallsim/studio/audio/oxide'
+import { dispersion } from '@waterfallsim/studio/audio/room-diffusion'
+import { springTank } from '@waterfallsim/studio/audio/room-springs'
+import { triode } from '@waterfallsim/studio/audio/triode'
+import { echoRecorder } from '@waterfallsim/studio/scene/echo-reel'
+import { tapeKernel } from '@waterfallsim/studio/scene/tape-kernel'
+import type { echoTime, echoTransport, SpaceFrame } from '@waterfallsim/studio/scene/space-design'
 
 type Frame = SpaceFrame
 export const echoParts = [echoRecorder, tapeKernel, triode, oxide, springTank, delayLine, dispersion] as const

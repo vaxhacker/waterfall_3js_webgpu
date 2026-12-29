@@ -1,4 +1,4 @@
-import type { Parameter, Settings } from './settings'
+import type { Parameter, Settings } from '@waterfallsim/studio/scene/settings'
 
 type Patch = Partial<Settings>
 type Key = keyof Settings

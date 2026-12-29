@@ -1,4 +1,4 @@
-import { token, tooMany } from './lisp-parens'
+import { token, tooMany } from '@waterfallsim/studio/scene/lisp-parens'
 
 /** A small Lisp. It knows numbers, text, lists and functions, and nothing about
  * waterfalls. A `World` supplies every other name. */

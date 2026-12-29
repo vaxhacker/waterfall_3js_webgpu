@@ -1,7 +1,7 @@
 import { svg } from 'lit'
-import { waveform } from '../sim/modulation'
-import { shapes, type Channel } from '../sim/settings'
-import type { FaceChoice } from './face-picker'
+import { waveform } from '@waterfallsim/studio/scene/modulation'
+import { shapes, type Channel } from '@waterfallsim/studio/scene/settings'
+import type { FaceChoice } from '@waterfallsim/studio/ui/face-picker'
 
 type Shape = typeof shapes[number]
 const menu = new Map<Channel, readonly FaceChoice<Shape>[]>()

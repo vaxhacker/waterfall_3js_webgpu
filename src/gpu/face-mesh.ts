@@ -1,9 +1,9 @@
-import { maskTerrain } from '../sim/mask'
-import type { Settings } from '../sim/settings'
-import type { Finish, Point, Triangle } from './architecture'
-import { gargoyle } from './mask'
-import { ribs } from './mask-bones'
-import { carving } from './mask-loft'
+import { maskTerrain } from '@waterfallsim/studio/scene/mask'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import type { Finish, Point, Triangle } from '@waterfallsim/studio/graphics/architecture'
+import { gargoyle } from '@waterfallsim/studio/graphics/mask'
+import { ribs } from '@waterfallsim/studio/graphics/mask-bones'
+import { carving } from '@waterfallsim/studio/graphics/mask-loft'
 
 /** The settings that change the shape of the face by itself. Its size and its
  * place in the scene leave the shape alone. */

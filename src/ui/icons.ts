@@ -1,4 +1,4 @@
-import { toolGlyphs } from './tool-catalog'
+import { toolGlyphs } from '@waterfallsim/studio/ui/tool-catalog'
 import { html, svg } from 'lit'
 import emblem from '../../public/icon.svg' with { type: 'text' }
 

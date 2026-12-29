@@ -1,9 +1,9 @@
-import { inputDispatcher } from '../controls/input-dispatcher'
+import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import { html, LitElement, nothing } from 'lit'
-import { type Broadcast, BroadcastWatch } from './broadcast'
-import './audio-fader'
-import { emit } from './events'
-import { foundation } from './foundation'
+import { type Broadcast, BroadcastWatch } from '@waterfallsim/studio/ui/broadcast'
+import '@waterfallsim/studio/ui/audio-fader'
+import { emit } from '@waterfallsim/studio/ui/events'
+import { foundation } from '@waterfallsim/studio/ui/foundation'
 import styles from './styles/volume-panel.css'
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value))

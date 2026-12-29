@@ -1,10 +1,10 @@
-import { airLoad } from './decompression'
-import { defineDials } from '@waterfallsim/sdk/parameters'
-import { riverFlow } from './discharge'
-import { shareOf } from './liquid-mix'
-import type { Settings } from './settings'
-import { slideCourse, slidePath, slideSlow } from './slide-flow'
-import { syrupDrag } from './syrup'
+import { airLoad } from '@waterfallsim/studio/scene/decompression'
+import { defineDials } from '@waterfallsim/sdk/parameters/dials'
+import { riverFlow } from '@waterfallsim/studio/scene/discharge'
+import { shareOf } from '@waterfallsim/studio/scene/liquid-mix'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { slideCourse, slidePath, slideSlow } from '@waterfallsim/studio/scene/slide-flow'
+import { syrupDrag } from '@waterfallsim/studio/scene/syrup'
 
 export const LIP = 6.4
 /** The flight of the falls as they are drawn here. It shapes the sheet, the

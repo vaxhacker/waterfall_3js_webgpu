@@ -1,11 +1,11 @@
 import { html, nothing, type PropertyDeclarations } from 'lit'
-import { channels } from '../sim/modulation'
-import type { Parameter } from '../sim/settings'
-import type { Field } from './fields'
-import { foundation } from './foundation'
-import { icon } from './icons'
-import { valueText } from './setting-changes'
-import { FeedReader } from './setting-feed'
+import { channels } from '@waterfallsim/studio/scene/modulation'
+import type { Parameter } from '@waterfallsim/studio/scene/settings'
+import type { Field } from '@waterfallsim/studio/ui/fields'
+import { foundation } from '@waterfallsim/studio/ui/foundation'
+import { icon } from '@waterfallsim/studio/ui/icons'
+import { valueText } from '@waterfallsim/studio/ui/setting-changes'
+import { FeedReader } from '@waterfallsim/studio/ui/setting-feed'
 import styles from './styles/setting-brief.css'
 
 const sidechain = 16

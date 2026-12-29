@@ -1,85 +1,65 @@
 import { dirname, relative } from 'node:path/posix'
 
+const prefix = '@waterfallsim/sdk/'
+const sdk = (...ids) => ids.map(id => prefix + id)
+
+// One source per public entry. A package build must leave sibling imports
+// public so importing a part and its parent never creates two instances.
 const entries = {
-  dom: { modules: ['src/ui/required-element.ts'], external: [] },
-  parameters: { modules: ['src/sim/dials.ts'], external: [] },
-  history: { modules: ['src/sim/history-tree.ts'], external: [] },
-  input: {
-    modules: ['src/controls/input-names.ts', 'src/controls/focused-key.ts', 'src/controls/gamepads.ts'],
-    external: [],
-  },
-  controls: {
-    modules: [
-      'src/ui/range-field.ts',
-      'src/ui/select-field.ts',
-      'src/ui/toggle-button.ts',
-      'src/ui/duration-input.ts',
-    ],
-    external: ['lit'],
-  },
-  'audio/nodes': { modules: ['src/sim/audio-nodes.ts'], external: [] },
-  'audio/eq': {
-    modules: [
-      'src/sim/equalizer.ts',
-      'src/sim/eq-graph.ts',
-      'src/sim/eq-plot.ts',
-      'src/sim/eq-presets.ts',
-    ],
-    external: ['@waterfallsim/sdk/audio/nodes'],
-  },
+  dom: ['src/ui/required-element.ts'],
+  parameters: ['packages/sdk/parameters.ts', ...sdk('parameters/dials')],
+  'parameters/dials': ['src/sim/dials.ts'],
+  history: ['packages/sdk/history.ts', ...sdk('history/tree')],
+  'history/tree': ['src/sim/history-tree.ts'],
+  input: ['packages/sdk/input.ts', ...sdk('input/names', 'input/gamepads', 'input/focus')],
+  'input/names': ['src/controls/input-names.ts'],
+  'input/gamepads': ['src/controls/gamepads.ts', ...sdk('input/names')],
+  'input/focus': ['src/controls/focused-key.ts'],
+  controls: ['packages/sdk/controls.ts', ...sdk('controls/range', 'controls/select', 'controls/toggle', 'controls/duration')],
+  'controls/range': ['src/ui/range-field.ts', 'lit'],
+  'controls/select': ['src/ui/select-field.ts', 'lit'],
+  'controls/toggle': ['src/ui/toggle-button.ts', 'lit'],
+  'controls/duration': ['src/ui/duration-input.ts', 'lit'],
+  'audio/nodes': ['src/sim/audio-nodes.ts'],
+  'audio/eq': ['packages/sdk/audio/eq.ts', ...sdk('audio/eq/bands', 'audio/eq/plot')],
+  'audio/eq/bands': ['src/sim/equalizer.ts', ...sdk('audio/eq/graph', 'audio/eq/presets')],
+  'audio/eq/graph': ['src/sim/eq-graph.ts', ...sdk('audio/eq/bands', 'audio/nodes')],
+  'audio/eq/presets': ['src/sim/eq-presets.ts', ...sdk('audio/eq/bands')],
+  'audio/eq/plot': ['src/sim/eq-plot.ts'],
 }
 
-// Each SDK entry is built alone. Inspect inputs before tree shaking, including
-// modules whose exports contribute zero bytes to the finished bundle.
-export function checkEntry(entry, { inputs, outputs }) {
-  if (!Object.hasOwn(entries, entry)) throw Error(`Unknown SDK entry ${entry}`)
-  const root = `packages/sdk/${entry}.ts`
-  const policy = entries[entry]
-  const files = Object.keys(inputs).sort()
-  const bundle = Object.keys(outputs).find(name => outputs[name].entryPoint === root)
-  if (!files.includes(root) || !bundle) throw Error(`Missing SDK entry ${root}`)
+const owners = new Map(Object.entries(entries).map(([id, [file]]) => [file, prefix + id]))
+export function coreOwner(file) {
+  return owners.get(file)
+}
 
-  const direct = new Set()
+export function coreSource(entry) {
+  if (!Object.hasOwn(entries, entry)) throw Error('Unknown SDK entry ' + entry)
+  return entries[entry][0]
+}
+
+export function coreAllows(owner, id) {
+  const [, ...dependencies] = entries[owner.slice(prefix.length)]
+  return dependencies.includes(id)
+}
+
+// Inspect the inputs before tree shaking, including code contributing zero bytes.
+export function checkEntry(entry, { inputs, outputs }) {
+  const root = coreSource(entry)
+  const bundle = Object.keys(outputs).find(name => outputs[name].entryPoint === root)
+  if (!inputs[root] || !bundle) throw Error(`Missing SDK entry ${root}`)
   const external = new Set()
   const lazy = []
-  const allowed = new Set([root, ...policy.modules])
-  for (const from of files) {
-    if (!allowed.has(from)) continue
-    for (const { path: to, kind, external: peer } of inputs[from].imports) {
-      const permitted = peer ? policy.external.includes(to) : allowed.has(to) && Object.hasOwn(inputs, to)
-      if (!permitted) throw Error(`SDK ${entry} forbids ${kind} from ${from} to ${to}`)
-      if (peer) external.add(to)
-      else if (from === root && to !== root) direct.add(to)
-      if (kind === 'dynamic-import') lazy.push({ from, to })
-    }
+  for (const { path: to, kind, external: peer } of inputs[root].imports) {
+    if (!peer || !coreAllows(prefix + entry, to)) throw Error(`SDK ${entry} forbids ${kind} from ${root} to ${to}`)
+    external.add(to)
+    if (kind === 'dynamic-import') lazy.push({ from: root, to })
   }
-  // Also reject inputs without an edge from a permitted module.
-  for (const file of files) if (!allowed.has(file)) throw Error(`SDK ${entry} forbids input ${file}`)
+  for (const file of Object.keys(inputs)) if (file !== root) throw Error(`SDK ${entry} forbids input ${file}`)
 
   const assets = Object.fromEntries(Object.keys(outputs).sort().map(name =>
     [relative(dirname(bundle), name), outputs[name].bytes],
   ))
-  return {
-    direct: [...direct].sort(),
-    transitive: files.filter(name => name !== root && !direct.has(name)),
-    lazy,
-    external: [...external].sort(),
-    assets,
-    bytes: Object.values(assets).reduce((sum, size) => sum + size, 0),
-  }
-}
-
-// Core files belong to the small SDK even while their sources live in src/.
-// Studio and the product are both consumers and cannot reach around its exports.
-const owners = new Map(Object.entries(entries).flatMap(([entry, policy]) =>
-  [`packages/sdk/${entry}.ts`, ...policy.modules].map(file => [file, '@waterfallsim/sdk/' + entry])))
-
-export function coreOwner(path) {
-  return owners.get(path)
-}
-
-// Include type-only imports in the same policy as the runtime bundle.
-export function coreAllows(owner, target) {
-  const policy = entries[owner.slice('@waterfallsim/sdk/'.length)]
-  return policy.external.includes(target) || coreOwner(target) === owner
+  return { source: root, external: [...external].sort(), lazy, assets,
+    bytes: Object.values(assets).reduce((sum, size) => sum + size, 0) }
 }

@@ -1,6 +1,6 @@
 import { html, nothing } from 'lit'
-import { duration, fmt, type Reading } from './meter-plots'
-import { levelUnit, luUnit, names, reference, type MeterSettings, type Panel } from './meter-settings'
+import { duration, fmt, type Reading } from '@waterfallsim/studio/ui/meter-plots'
+import { levelUnit, luUnit, names, reference, type MeterSettings, type Panel } from '@waterfallsim/studio/ui/meter-settings'
 
 function cell(label: string, n: number | undefined, unit: string, color = '', detail = '') {
   return html`<div class="value" style=${color ? 'color:'+color : ''}>

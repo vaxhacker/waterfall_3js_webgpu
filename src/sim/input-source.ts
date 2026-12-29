@@ -1,6 +1,6 @@
-import { brand } from '../brand'
-import { logger } from './event-log'
-import { tabAudio, tabFailure } from './sidechain-capture'
+import { brand } from '@waterfallsim/studio/app/brand'
+import { logger } from '@waterfallsim/studio/scene/event-log'
+import { tabAudio, tabFailure } from '@waterfallsim/studio/scene/sidechain-capture'
 import { stereoAnalysers } from '@waterfallsim/sdk/audio/nodes'
 
 function micFailure(error: unknown) {

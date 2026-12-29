@@ -1,10 +1,10 @@
-import { waterfallInput } from '../sim/environmental-design'
-import { firstSceneLane, sceneDials, sceneSensors, sensorIndex } from '../sim/scene-signals'
-import { contactDefaults } from '../sim/sidechain-design'
-import { rainStrikes } from '../sim/weather-input'
-import { visiblePatterns } from '../sim/wet-patterns'
-import { branching } from '../sim/branches'
-import type { Parameter, Settings } from '../sim/settings'
+import { waterfallInput } from '@waterfallsim/studio/scene/environmental-design'
+import { firstSceneLane, sceneDials, sceneSensors, sensorIndex } from '@waterfallsim/studio/scene/scene-signals'
+import { contactDefaults } from '@waterfallsim/studio/scene/sidechain-design'
+import { rainStrikes } from '@waterfallsim/studio/scene/weather-input'
+import { visiblePatterns } from '@waterfallsim/studio/scene/wet-patterns'
+import { branching } from '@waterfallsim/studio/scene/branches'
+import type { Parameter, Settings } from '@waterfallsim/studio/scene/settings'
 
 export const contactKeys = Object.keys(contactDefaults) as (keyof typeof contactDefaults)[]
 export const sensorKeys = [

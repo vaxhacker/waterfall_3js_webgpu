@@ -1,8 +1,8 @@
-import { inputDispatcher } from '../controls/input-dispatcher'
+import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import { html, nothing, type PropertyDeclarations } from 'lit'
-import type { ShroomOrbit, ShroomShot } from '../gpu/shroom-monitor'
-import { icon } from './icons'
-import { SceneGlass } from './scene-glass'
+import type { ShroomOrbit, ShroomShot } from '@waterfallsim/studio/graphics/shroom-monitor'
+import { icon } from '@waterfallsim/studio/ui/icons'
+import { SceneGlass } from '@waterfallsim/studio/ui/scene-glass'
 import styles from './styles/shroom-glass.css'
 
 const start: ShroomOrbit = { yaw: 0, pitch: .12, zoom: 1 }

@@ -1,5 +1,5 @@
 import { html } from 'lit'
-import { LivePicture, showPicture, type Sheet } from './live-picture'
+import { LivePicture, showPicture, type Sheet } from '@waterfallsim/studio/ui/live-picture'
 import { requiredElements } from '@waterfallsim/sdk/dom'
 import styles from './styles/tube-sample.css'
 

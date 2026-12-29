@@ -1,10 +1,10 @@
-import { rewired, sceneChanges } from '../sim/scene-changes'
-import { controls, type Parameter, type Settings } from '../sim/settings'
-import type { Field } from './fields'
-import { displayValue } from './parameter-help'
-import { dialNumber } from './setting-step'
-import type { SettingChange } from './setting-row'
-import { byPlace } from './setting-tree'
+import { rewired, sceneChanges } from '@waterfallsim/studio/scene/scene-changes'
+import { controls, type Parameter, type Settings } from '@waterfallsim/studio/scene/settings'
+import type { Field } from '@waterfallsim/studio/ui/fields'
+import { displayValue } from '@waterfallsim/studio/ui/parameter-help'
+import { dialNumber } from '@waterfallsim/studio/ui/setting-step'
+import type { SettingChange } from '@waterfallsim/studio/ui/setting-row'
+import { byPlace } from '@waterfallsim/studio/ui/setting-tree'
 
 const steps = controls as Readonly<Record<string, readonly unknown[]>>
 

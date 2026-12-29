@@ -1,8 +1,8 @@
 import { html } from 'lit'
-import { color } from '../sim/color-catalog'
-import { deviceKeys, type TrackId } from '../sim/insert-design'
-import { flightSteps } from '../sim/flight-design'
-import { LevelBank } from './level-bank'
+import { color } from '@waterfallsim/studio/scene/color-catalog'
+import { deviceKeys, type TrackId } from '@waterfallsim/studio/scene/insert-design'
+import { flightSteps } from '@waterfallsim/studio/scene/flight-design'
+import { LevelBank } from '@waterfallsim/studio/ui/level-bank'
 import style from './styles/flight-levels.css'
 
 /** Sixteen gate switches with an independently editable amount behind each.

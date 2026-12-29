@@ -1,8 +1,8 @@
-import { hasGorge } from './basalt-gorge'
-import { defineDials } from '@waterfallsim/sdk/parameters'
-import { shareOf } from './liquid-mix'
-import { slides, type SlideWorld } from './rock-slide'
-import type { Settings } from './settings'
+import { hasGorge } from '@waterfallsim/studio/scene/basalt-gorge'
+import { defineDials } from '@waterfallsim/sdk/parameters/dials'
+import { shareOf } from '@waterfallsim/studio/scene/liquid-mix'
+import { slides, type SlideWorld } from '@waterfallsim/studio/scene/rock-slide'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 export const seaPressure = 101_325
 export const flightControls = defineDials({

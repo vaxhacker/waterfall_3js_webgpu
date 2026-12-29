@@ -1,11 +1,11 @@
-import { defineDials } from '@waterfallsim/sdk/parameters'
-import { lunarGain } from './illumination'
-import { orbitalIrradiance } from './lighting'
-import { liquidState, shareOf } from './liquid-mix'
-import { manualSky, orreryAt, type Axis } from './orrery'
-import { sprayAngle } from './water-light'
-import { planetTypes } from './setting-options'
-import type { Parameter, Settings } from './settings'
+import { defineDials } from '@waterfallsim/sdk/parameters/dials'
+import { lunarGain } from '@waterfallsim/studio/scene/illumination'
+import { orbitalIrradiance } from '@waterfallsim/studio/scene/lighting'
+import { liquidState, shareOf } from '@waterfallsim/studio/scene/liquid-mix'
+import { manualSky, orreryAt, type Axis } from '@waterfallsim/studio/scene/orrery'
+import { sprayAngle } from '@waterfallsim/studio/scene/water-light'
+import { planetTypes } from '@waterfallsim/studio/scene/setting-options'
+import type { Parameter, Settings } from '@waterfallsim/studio/scene/settings'
 
 // Trims for light the renderer already takes from the Orrery moon. Every
 // default is the value that was fixed in the shaders before the dial.

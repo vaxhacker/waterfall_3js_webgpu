@@ -1,6 +1,6 @@
-import { activeProfile, focalLength } from './lens-profiles'
-import { defineDials } from '@waterfallsim/sdk/parameters'
-import type { Settings } from './settings'
+import { activeProfile, focalLength } from '@waterfallsim/studio/scene/lens-profiles'
+import { defineDials } from '@waterfallsim/sdk/parameters/dials'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 export const closeFocus = defineDials({
   macroRatio: [

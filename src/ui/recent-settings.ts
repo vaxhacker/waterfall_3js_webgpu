@@ -1,7 +1,7 @@
-import type { Settings } from '../sim/settings'
-import { controlField } from './events'
-import type { Field } from './fields'
-import { known } from './setting-finder'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { controlField } from '@waterfallsim/studio/ui/events'
+import type { Field } from '@waterfallsim/studio/ui/fields'
+import { known } from '@waterfallsim/studio/ui/setting-finder'
 
 const storage = 'cascade.recentSettings.v1'
 export const depths = [10, 20, 50, 100]

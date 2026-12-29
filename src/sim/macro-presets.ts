@@ -1,12 +1,12 @@
-import type { Settings } from './settings'
-import { primaryMacroCount, type SceneMacro } from './macro-dials'
-import { gestures, type GestureId } from './macro-gestures'
-import { backing, type Accompaniment } from './macro-backing'
-import { arrangement, layouts } from './macro-layouts'
-import { phrases, type Phrase } from './macro-phrases'
-import { scores, type Score } from './macro-scores'
-import { reversedStroke } from './macro-recipes'
-import { macros } from './macros'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { primaryMacroCount, type SceneMacro } from '@waterfallsim/studio/scene/macro-dials'
+import { gestures, type GestureId } from '@waterfallsim/studio/scene/macro-gestures'
+import { backing, type Accompaniment } from '@waterfallsim/studio/scene/macro-backing'
+import { arrangement, layouts } from '@waterfallsim/studio/scene/macro-layouts'
+import { phrases, type Phrase } from '@waterfallsim/studio/scene/macro-phrases'
+import { scores, type Score } from '@waterfallsim/studio/scene/macro-scores'
+import { reversedStroke } from '@waterfallsim/studio/scene/macro-recipes'
+import { macros } from '@waterfallsim/studio/scene/macros'
 
 export interface FactoryMacroPreset {
   readonly name: string

@@ -1,11 +1,11 @@
-import { appTitles } from '../app-titles'
+import { appTitles } from '@waterfallsim/studio/app/app-titles'
 import { html, type PropertyValues } from 'lit'
-import { mood, moodOf, moods } from '../sim/mood-design'
-import type { Settings } from '../sim/settings'
-import { InstrumentPanel } from './instrument-panel'
-import './maker-mark'
-import './mood-dial'
-import { sleeve } from './mood-art'
+import { mood, moodOf, moods } from '@waterfallsim/studio/scene/mood-design'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { InstrumentPanel } from '@waterfallsim/studio/ui/instrument-panel'
+import '@waterfallsim/studio/ui/maker-mark'
+import '@waterfallsim/studio/ui/mood-dial'
+import { sleeve } from '@waterfallsim/studio/ui/mood-art'
 import styles from './styles/puremoods.css'
 
 const stops = ['Off', ...moods.map(({ name }) => name)]

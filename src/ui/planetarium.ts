@@ -1,5 +1,5 @@
-import { planetarium, planetariumRecipes } from '../sim/planetarium'
-import type { ParameterBankSpec } from './parameter-bank'
+import { planetarium, planetariumRecipes } from '@waterfallsim/studio/scene/planetarium'
+import type { ParameterBankSpec } from '@waterfallsim/studio/ui/parameter-bank'
 
 export const planetariumBank: ParameterBankSpec = {
   title: 'planetarium',

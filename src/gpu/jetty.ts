@@ -1,6 +1,6 @@
-import { along, placed, tube, type Mesh, type Skin } from './joinery'
-import { metal, stormLamp } from './storm-lamp'
-import { box, face, footing, rope, tau, type Point } from './waterfront-parts'
+import { along, placed, tube, type Mesh, type Skin } from '@waterfallsim/studio/graphics/joinery'
+import { metal, stormLamp } from '@waterfallsim/studio/graphics/storm-lamp'
+import { box, face, footing, rope, tau, type Point } from '@waterfallsim/studio/graphics/waterfront-parts'
 
 const deck = 17,
   pile = 21

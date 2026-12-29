@@ -1,5 +1,5 @@
-import { defineDials } from '@waterfallsim/sdk/parameters'
-import type { waveNames } from './wf2080-waves'
+import { defineDials } from '@waterfallsim/sdk/parameters/dials'
+import type { waveNames } from '@waterfallsim/studio/scene/wf2080-waves'
 
 type Wave = (typeof waveNames)[number]
 /** What a layer plays: the root, root and fifth, the chord or its top note. */

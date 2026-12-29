@@ -1,6 +1,6 @@
 import { html, LitElement, svg } from 'lit'
-import type { MeterReader } from '../sim/mixer'
-import { peakDb, VisibleMeter } from './visible-meter'
+import type { MeterReader } from '@waterfallsim/studio/scene/mixer'
+import { peakDb, VisibleMeter } from '@waterfallsim/studio/ui/visible-meter'
 import { requiredElements } from '@waterfallsim/sdk/dom'
 import styles from './styles/field-peaks.css'
 

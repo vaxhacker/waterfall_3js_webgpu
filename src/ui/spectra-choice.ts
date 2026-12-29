@@ -1,7 +1,7 @@
 import { html, svg } from 'lit'
-import type { MeterId } from '../sim/mixer'
-import { sourceIcon } from './app-activity'
-import { paletteKey, type SpectraPalette, type SpectraView } from './spectra-plot'
+import type { MeterId } from '@waterfallsim/studio/scene/mixer'
+import { sourceIcon } from '@waterfallsim/studio/ui/app-activity'
+import { paletteKey, type SpectraPalette, type SpectraView } from '@waterfallsim/studio/ui/spectra-plot'
 
 // The menu diagrams are fixed examples of each projection. The trace
 // remains the only live spectrum and keeps its selected reader throughout.

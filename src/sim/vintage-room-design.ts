@@ -1,6 +1,6 @@
-import { gateSeconds } from '../audio/room-burst'
-import { defineDials } from '@waterfallsim/sdk/parameters'
-import { gridDrive, valveBias, valveModel, valveSag } from './valve-design'
+import { gateSeconds } from '@waterfallsim/studio/audio/room-burst'
+import { defineDials } from '@waterfallsim/sdk/parameters/dials'
+import { gridDrive, valveBias, valveModel, valveSag } from '@waterfallsim/studio/scene/valve-design'
 
 export const tankNames = ['Impulse', 'Clock hall', 'Steel plate', 'Three springs', 'Gated bloom'] as const
 export const tankNotes = [

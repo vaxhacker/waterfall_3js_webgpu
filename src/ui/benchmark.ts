@@ -1,12 +1,12 @@
-import { titleStripes } from './title-stripes'
-import './progress'
-import './pace-plot'
-import './studio-tabs'
-import { icon } from './icons'
+import { titleStripes } from '@waterfallsim/studio/ui/title-stripes'
+import '@waterfallsim/studio/ui/progress'
+import '@waterfallsim/studio/ui/pace-plot'
+import '@waterfallsim/studio/ui/studio-tabs'
+import { icon } from '@waterfallsim/studio/ui/icons'
 import controls from './styles/performance-controls.css'
 import dialogStyles from './styles/dialog.css'
 import benchmarkStyles from './styles/benchmark.css'
-import { foundation } from './foundation'
+import { foundation } from '@waterfallsim/studio/ui/foundation'
 import { LitElement, html, nothing, type PropertyValues } from 'lit'
 import type { Lab } from '@waterfallsim/studio/runtime'
 import {
@@ -18,17 +18,17 @@ import {
   summarize,
   type Course,
   type FrameSample,
-} from '../sim/benchmark'
-import './device-limits'
-import type { DeviceLimitsPanel } from './device-limits'
-import './audio-status'
-import type { RayMode } from '../sim/water-rays'
-import type { DeviceLimits } from '../sim/device-budget'
-import { logger } from '../sim/event-log'
-import { preset, presets } from '../sim/settings'
-import { action } from './shared'
-import { emit } from './events'
-import { versionLabel } from './release'
+} from '@waterfallsim/studio/scene/benchmark'
+import '@waterfallsim/studio/ui/device-limits'
+import type { DeviceLimitsPanel } from '@waterfallsim/studio/ui/device-limits'
+import '@waterfallsim/studio/ui/audio-status'
+import type { RayMode } from '@waterfallsim/studio/scene/water-rays'
+import type { DeviceLimits } from '@waterfallsim/studio/scene/device-budget'
+import { logger } from '@waterfallsim/studio/scene/event-log'
+import { preset, presets } from '@waterfallsim/studio/scene/settings'
+import { action } from '@waterfallsim/studio/ui/shared'
+import { emit } from '@waterfallsim/studio/ui/events'
+import { versionLabel } from '@waterfallsim/studio/ui/release'
 
 type Segment = { name: string; frames: number[]; samples: FrameSample[] }
 const views = [
@@ -438,7 +438,7 @@ export class ScorePanel extends LitElement {
         if (settings.quality !== 'Ultra') emit(this, 'tune', { quality: 'Ultra' })
         this.requestUpdate()
       }}
-      @geometry-change=${(e: CustomEvent<import('../sim/geometry-detail').GeometryOptions>) => {
+      @geometry-change=${(e: CustomEvent<import('@waterfallsim/studio/scene/geometry-detail').GeometryOptions>) => {
         this.lab.setGeometry(e.detail)
         this.requestUpdate()
       }}

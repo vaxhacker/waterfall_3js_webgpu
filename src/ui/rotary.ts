@@ -1,6 +1,6 @@
-import type { Parameter } from '../sim/settings'
-import { controlAvailable } from './concealed'
-import type { PreciseValue } from './precise-value'
+import type { Parameter } from '@waterfallsim/studio/scene/settings'
+import { controlAvailable } from '@waterfallsim/studio/ui/concealed'
+import type { PreciseValue } from '@waterfallsim/studio/ui/precise-value'
 
 /** A mixer strip can have several exact editors in the same shadow root. */
 export function rotaryDraft(host: HTMLElement & { scene?: object | undefined }, key: Parameter | undefined) {

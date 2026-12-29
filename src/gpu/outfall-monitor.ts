@@ -1,6 +1,6 @@
-import { logger } from '../sim/event-log'
+import { logger } from '@waterfallsim/studio/scene/event-log'
 import effluent from './effluent.wgsl'
-import { type OutfallView, outfallView, pipe } from './outfall-view'
+import { type OutfallView, outfallView, pipe } from '@waterfallsim/studio/graphics/outfall-view'
 import code from './outfall.wgsl'
 import frame from './monitors/outfall.wgsl'
 

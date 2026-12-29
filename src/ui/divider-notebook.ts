@@ -1,8 +1,8 @@
-import { inputDispatcher } from '../controls/input-dispatcher'
-import { tabIndexFor } from './tab-keys'
+import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
+import { tabIndexFor } from '@waterfallsim/studio/ui/tab-keys'
 import { html, LitElement, type PropertyValues } from 'lit'
-import { emit } from './events'
-import { foundation } from './foundation'
+import { emit } from '@waterfallsim/studio/ui/events'
+import { foundation } from '@waterfallsim/studio/ui/foundation'
 import styles from './styles/divider-notebook.css'
 
 export interface Divider {

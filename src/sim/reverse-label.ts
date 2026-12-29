@@ -1,10 +1,10 @@
-import { paletteFrom } from './color-recipes'
-import { dissolve, shoot } from './shoot'
-import { addChainRoutes } from './sidechain-presets'
-import { labelMix, labelSides } from './sleeve-sound'
-import type { ReelScene } from './reels'
-import type { DrumLane } from './break-score'
-import type { Settings, Parameter } from './settings'
+import { paletteFrom } from '@waterfallsim/studio/scene/color-recipes'
+import { dissolve, shoot } from '@waterfallsim/studio/scene/shoot'
+import { addChainRoutes } from '@waterfallsim/studio/scene/sidechain-presets'
+import { labelMix, labelSides } from '@waterfallsim/studio/scene/sleeve-sound'
+import type { ReelScene } from '@waterfallsim/studio/scene/reels'
+import type { DrumLane } from '@waterfallsim/studio/scene/break-score'
+import type { Settings, Parameter } from '@waterfallsim/studio/scene/settings'
 
 const receiver = [
   'Air 10 000 Hz Legend',

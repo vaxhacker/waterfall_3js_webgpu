@@ -1,8 +1,16 @@
-import type { Terrain } from '../sim/terrain'
-import type { Settings } from '../sim/settings'
-import type { Finish, Point, Triangle } from './architecture'
-import { add, cross, curve, unit, up } from './machine-kit'
-import { bell, bevel, bone, carving, loft, smooth, type Carving } from './mask-loft'
+import type { Terrain } from '@waterfallsim/studio/scene/terrain'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
+import type { Finish, Point, Triangle } from '@waterfallsim/studio/graphics/architecture'
+import { add, cross, curve, unit, up } from '@waterfallsim/studio/graphics/machine-kit'
+import {
+  bell,
+  bevel,
+  bone,
+  carving,
+  loft,
+  smooth,
+  type Carving,
+} from '@waterfallsim/studio/graphics/mask-loft'
 
 const ivory = 225,
   rib = 232,

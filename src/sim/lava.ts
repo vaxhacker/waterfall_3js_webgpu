@@ -1,6 +1,6 @@
-import { defineDials } from '@waterfallsim/sdk/parameters'
-import { settingGroup } from './setting-group'
-import { liquids } from './liquids'
+import { defineDials } from '@waterfallsim/sdk/parameters/dials'
+import { settingGroup } from '@waterfallsim/studio/scene/setting-group'
+import { liquids } from '@waterfallsim/studio/scene/liquids'
 
 export const lava = defineDials({
   magmaFront: [46, 'Cooling front', 0, 100, 1, '%',

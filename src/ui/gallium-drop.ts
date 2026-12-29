@@ -1,11 +1,11 @@
-import { inputDispatcher } from '../controls/input-dispatcher'
+import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import { html, LitElement, type PropertyValues } from 'lit'
-import { galliumKeys, switchMaterial } from '../sim/material-studio'
-import { controls, type Settings } from '../sim/settings'
-import { emit } from './events'
-import { galliumMirror, type Mirror } from './gallium-reflection'
-import { GalliumRender } from './gallium-render'
-import { watchMeter } from './window-stack'
+import { galliumKeys, switchMaterial } from '@waterfallsim/studio/scene/material-studio'
+import { controls, type Settings } from '@waterfallsim/studio/scene/settings'
+import { emit } from '@waterfallsim/studio/ui/events'
+import { galliumMirror, type Mirror } from '@waterfallsim/studio/ui/gallium-reflection'
+import { GalliumRender } from '@waterfallsim/studio/ui/gallium-render'
+import { watchMeter } from '@waterfallsim/studio/ui/window-stack'
 import styles from './styles/gallium-drop.css'
 
 const fields = [...galliumKeys, 'ior', 'dropMin'] as const

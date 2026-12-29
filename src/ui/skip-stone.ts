@@ -6,9 +6,9 @@ import {
   stoneTints,
   type StoneColor,
   type StoneShape,
-} from '../sim/stone'
-import { emit } from './events'
-import { foundation } from './foundation'
+} from '@waterfallsim/studio/scene/stone'
+import { emit } from '@waterfallsim/studio/ui/events'
+import { foundation } from '@waterfallsim/studio/ui/foundation'
 import stoneStyles from './styles/skip-stone.css'
 
 // Oblique silhouettes show the thickness of each profile as well as its outline.

@@ -1,5 +1,5 @@
-import { clamp, css, mix, smooth, stigmaInk, type plantInk } from './growroom-ink'
-import { add, dot, lamp, paintBlade, sequence, turn, unit, type Blade, type Brush, type Vec } from './growroom-leaf'
+import { clamp, css, mix, smooth, stigmaInk, type plantInk } from '@waterfallsim/studio/ui/growroom-ink'
+import { add, dot, lamp, paintBlade, sequence, turn, unit, type Blade, type Brush, type Vec } from '@waterfallsim/studio/ui/growroom-leaf'
 
 type PlantInk = ReturnType<typeof plantInk>
 type Project = (at: Vec) => readonly [number, number]

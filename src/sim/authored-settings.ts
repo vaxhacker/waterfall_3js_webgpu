@@ -1,4 +1,4 @@
-import type { Settings } from './settings'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 // The scene a frame or a copy was made from, before an LFO, a morph or a
 // device limit changed any of its values. Boulders and shore life read it to

@@ -1,5 +1,5 @@
 import { html } from 'lit'
-import { choices, colors, deliveries, delivery, ranges, type Ink, type MeterSettings, type switches } from './meter-settings'
+import { choices, colors, deliveries, delivery, ranges, type Ink, type MeterSettings, type switches } from '@waterfallsim/studio/ui/meter-settings'
 
 type Change = (edits: Partial<MeterSettings>) => void
 const descriptions: Record<string,string> = {

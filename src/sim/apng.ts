@@ -1,4 +1,4 @@
-import { pngChunk, pngSignature } from './png'
+import { pngChunk, pngSignature } from '@waterfallsim/studio/scene/png'
 
 // Each image is an independent zlib stream. Video is opaque, so store only
 // RGB and filter each scanline against its left neighbour before deflating.

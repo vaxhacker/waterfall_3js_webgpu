@@ -2,8 +2,8 @@
  * Open an instrument’s own channel. The listener controls the master,
  * including silence, independently of every power switch.
  */
-import { type Bus, busAudible, mixKey } from '../sim/mixer'
-import type { Settings } from '../sim/settings'
+import { type Bus, busAudible, mixKey } from '@waterfallsim/studio/scene/mixer'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 export function openStrip(s: Settings, bus: Bus): Partial<Settings> {
   const mute = mixKey(bus, 'Mute')

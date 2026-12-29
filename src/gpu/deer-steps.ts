@@ -1,10 +1,24 @@
-import type { DeerStance } from '../sim/placed-deer'
-import { holdAt, settleOver, squareOf } from './deer-footing'
-import { slopeUnder, strideOf, swinging, walk, type Path, type Stand } from './deer-gait'
-import { clamp, dice, smooth, Stretches, type Mind, type Shuffle } from './deer-mind'
-import type { DeerPose, Foot } from './deer-pose'
-import { rigOf } from './deer-rig'
-import type { Deer } from './deer-sites'
+import type { DeerStance } from '@waterfallsim/studio/scene/placed-deer'
+import { holdAt, settleOver, squareOf } from '@waterfallsim/studio/graphics/deer-footing'
+import {
+  slopeUnder,
+  strideOf,
+  swinging,
+  walk,
+  type Path,
+  type Stand,
+} from '@waterfallsim/studio/graphics/deer-gait'
+import {
+  clamp,
+  dice,
+  smooth,
+  Stretches,
+  type Mind,
+  type Shuffle,
+} from '@waterfallsim/studio/graphics/deer-mind'
+import type { DeerPose, Foot } from '@waterfallsim/studio/graphics/deer-pose'
+import { rigOf } from '@waterfallsim/studio/graphics/deer-rig'
+import type { Deer } from '@waterfallsim/studio/graphics/deer-sites'
 
 const { abs, cos, hypot, max, min, sin } = Math
 

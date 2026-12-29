@@ -1,7 +1,7 @@
 import { html, LitElement, svg } from 'lit'
-import { emit } from './events'
-import { numberField } from './number-field'
-import { RotaryDrag } from './rotary'
+import { emit } from '@waterfallsim/studio/ui/events'
+import { numberField } from '@waterfallsim/studio/ui/number-field'
+import { RotaryDrag } from '@waterfallsim/studio/ui/rotary'
 import face from './styles/dial-face.css'
 import styles from './styles/panel-dial.css'
 
