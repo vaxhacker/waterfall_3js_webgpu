@@ -333,8 +333,9 @@ export class Lab {
   // Manual navigation leaves replay. Automatic tour ticks and ordinary
   // edits keep the speaker tape where the listener put it.
   liveSpeakers() {
-    const { jog } = this.audio
-    if (jog?.delayed) jog.move({ type: 'live' })
+    // The wheel can move and close before its next position report. Queue
+    // this behind the gesture even if the last reported position was live.
+    this.audio.jog?.move({ type: 'live' })
   }
   /** Hand the old instruments and inserts to the outgoing deck. The
    * mixer starts the fade when the new scene is ready to be heard. */

@@ -484,6 +484,28 @@ export async function checkSpeakerTape(fixture, page) {
     }
     await app.getByRole('button', { name: 'Glide' }).tap()
     assert.equal(await app.getByRole('slider', { name: 'Inertia' }).inputValue(), '78')
+
+    // Two commands in the same task reach the worklet before its next
+    // position report. Wait for fresh audio frames, not the cached LIVE badge.
+    const behind = await fixture.evaluate(el => {
+      const jog = el.lab.audio.jog
+      jog.move({ type: 'step', seconds: -1 })
+      el.stepScene(1)
+      return new Promise((resolve, reject) => {
+        const timer = setTimeout(() => {
+          stop()
+          reject(new Error('No tape position reports after Next'))
+        }, 5000)
+        let reports = 0
+        const stop = jog.watch(position => {
+          if (++reports < 10) return
+          clearTimeout(timer)
+          stop()
+          resolve(position.behind)
+        })
+      })
+    })
+    assert.equal(behind, 0, 'a scene pick supersedes even an unreported rewind')
   } finally {
     await touch.detach()
     await fixture.evaluate(el => el.lab.audio.close())

@@ -3647,9 +3647,12 @@ test('manual scene picks return delayed speakers to live while an instrument edi
     assert.deepEqual(moves, [])
     pick(shell)
     assert.deepEqual(moves, [{ type: 'live' }])
+    // A second selection can immediately follow a backward step. The
+    // audio thread has not yet reported that the head is behind.
     jog.delayed = false
+    jog.move({ type: 'step', seconds: -1 })
     shell.load(2)
-    assert.equal(moves.length, 1)
+    assert.deepEqual(moves.slice(1), [{ type: 'step', seconds: -1 }, { type: 'live' }])
   }
 })
 
