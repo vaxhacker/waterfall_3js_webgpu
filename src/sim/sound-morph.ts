@@ -315,6 +315,25 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     return Promise.all([this.fade.master.ready, this.fade.limiter.ready, ...this.voices.map((deck) => deck?.ready)])
       .then(() => this.library.recording)
   }
+  /** A short record of deck changes, independent of the graphics monitor. */
+  private readonly changes: { time: number; action: string; active: number; progress?: number | undefined }[] = []
+  private note(action: string) {
+    if (this.changes.length >= 64) this.changes.shift()
+    this.changes.push({ time: this.ctx.currentTime, action, active: this.active, progress: this.passage?.progress })
+  }
+  debugState() {
+    const { passage, ctx } = this
+    return {
+      time: ctx.currentTime, updated: this.updated, quiet: this.quiet, active: this.active,
+      releaseAt: this.releaseAt, monitor: this.listening?.id,
+      transition: passage && {
+        kind: passage.kind, progress: passage.progress, complete: passage.complete,
+        opened: passage.opened, brief: passage.brief, late: passage.late,
+      },
+      decks: this.voices.map(voice => voice?.debugState() ?? null),
+      changes: [...this.changes],
+    }
+  }
   private get other() {
     return this.active === 0 ? 1 : 0
   }
@@ -534,11 +553,13 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     this.cancelRelease = undefined
     this.voices[this.other]?.close()
     this.voices[this.other] = undefined
+    this.note('released')
     this.levels.hold()
     this.releaseAt = 0
   }
   private settle(incoming: boolean, seconds: number) {
     if (incoming) this.active = this.other
+    this.note(incoming ? 'advance' : 'stay')
     this.levels.hold(this.other)
     this.fade.move(this.active, seconds)
     this.releaseAt = this.ctx.currentTime + this.fade.lead + seconds + 0.012
@@ -559,8 +580,10 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     if (!same) this.endMonitor()
     if (!same && kind !== 'ab') this.releasePads()
     this.cancelTransition()
-    if (!same)
+    if (!same) {
       this.passage = { from, to, kind, progress, complete, opened: false, entered: false, brief: false, late: false }
+      this.note(kind)
+    }
   }
   jump(from: Settings, to: Settings) {
     this.begin(from, to, 'cut', 1, true)

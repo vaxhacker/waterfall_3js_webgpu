@@ -205,6 +205,9 @@ pre {
   overflow-wrap: anywhere;
 }
 footer {
+  display: flex;
+  gap: 6px;
+  padding-right: 18px;
   position: relative;
   flex: none;
 }
@@ -217,6 +220,7 @@ size-grip {
   bottom: 1px;
 }
 footer span {
+  flex: 1;
   display: block;
   padding: 3px 6px;
   box-shadow: var(--groove);

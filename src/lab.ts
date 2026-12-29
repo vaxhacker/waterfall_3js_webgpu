@@ -1886,6 +1886,7 @@ export class Lab {
     return (this.crossfader?.active.settings ?? this.settings).audioLevel
   }
   private soundFailed = false
+  get audioUpdateFailed() { return this.soundFailed }
   private heard: { settings: Settings; play: (paused: boolean, settings: Settings, waiting?: boolean) => void } | undefined
   private tended: { paused: boolean; level: number } | undefined
   /** The last scene plays on while its picture waits for the next one. A pause

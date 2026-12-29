@@ -50,7 +50,8 @@ export class SpeakerJog {
   private level = 0
   private latest: TapePosition | undefined
   // Neither wheel needs to stay open to keep the speaker badge accurate.
-  get delayed() { return (this.latest?.behind ?? 0) >= .05 }
+  get secondsBehind() { return this.latest?.behind ?? 0 }
+  get delayed() { return this.secondsBehind >= .05 }
   private readonly listeners = new Set<(position: TapePosition) => void>()
   state: 'loading' | 'ready' | 'unavailable' = 'loading'
   constructor(private readonly source: GainNode) {

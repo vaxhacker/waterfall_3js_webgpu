@@ -189,6 +189,12 @@ export class FallsAudio {
       master: timing.master,
     }
   }
+  debugState() {
+    return {
+      state: this.state, enabled: this.enabled, timing: this.timing,
+      secondsBehind: this.jog?.secondsBehind, ...this.studio?.debugState(),
+    }
+  }
   get sampleRate() {
     return this.studio?.ctx.sampleRate ?? 48000
   }

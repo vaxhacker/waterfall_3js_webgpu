@@ -3789,6 +3789,7 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost 
       @history-go=${(e: CustomEvent<number>) => this.edits.go(e.detail)}
       @history-morph=${(e: CustomEvent<number>) => this.edits.morph(e.detail)}
       @history-reopen=${({ detail: { history, step, blend } }: CustomEvent<Reopening>) => this.edits.reopen(history, step, blend)}
+      @export-debug=${() => this.score.trace()}
       @history-clear=${() => this.edits.clear()}
       @history-move=${(e: CustomEvent<number>) => (e.detail < 0 ? this.edits.undo() : this.edits.redo())}
       @loupe-change=${this.changeLoupe}
@@ -3913,6 +3914,7 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost 
     return html`
       <control-tip .settings=${live}></control-tip>
       <score-panel
+        .history=${this.edits.history}
         .concealed=${this.hiddenUI || this.presenting || !!this.popup}
         .replaying=${this.replay?.armed ?? false}
         .lab=${lab}

@@ -116,6 +116,7 @@ export function createVoiceRack(
     begin: (id: VoiceId) => !paused && !!parts.run(id, () => live.get(id)?.begin?.()),
     echo: (id: VoiceId) => live.get(id)?.echo,
     restart: parts.restart,
+    get loadedVoices() { return [...live.keys()] },
     get lastTekher() { return live.get('Tekher')?.lastStep },
     read(id: VoiceId) {
       return paused ? undefined : parts.read(id, () => live.get(id)?.read?.())

@@ -1018,6 +1018,7 @@
     "./scene/softly-tour": "./sim/softly-tour.ts",
     "./scene/solid-cells": "./sim/solid-cells.ts",
     "./scene/sound": "./sim/sound.ts",
+    "./scene/sound-debug": "./sim/sound-debug.ts",
     "./scene/sound-morph": "./sim/sound-morph.ts",
     "./scene/sound-studio": "./sim/sound-studio.ts",
     "./scene/soundscape": "./sim/soundscape.ts",
