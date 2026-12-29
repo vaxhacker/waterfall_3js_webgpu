@@ -76,14 +76,16 @@ for (const name of [
   'duet',
   'waterfallmusic',
   'map',
+  '4x',
 ]) {
   const music = name === 'waterfallmusic'
-  const map = name === 'map'
+  const galaxy = name === '4x'
+  const map = name === 'map' || galaxy
   const desktop = name === 'duet' || music || map
   const entry = music
     ? 'examples/mixer/waterfallmusic/main.ts'
     : map
-      ? 'examples/map/main.ts'
+      ? 'examples/' + name + '/main.ts'
       : desktop
         ? 'examples/mixer/duet.ts'
         : name === 'tools'
@@ -115,6 +117,7 @@ for (const name of [
     }
     assert.ok(path.startsWith('node_modules/'), path)
     if (map) assert.doesNotMatch(path, /\/src\/(?:lab\.ts|gpu\/)/)
+    if (!galaxy) assert.ok(!path.startsWith('node_modules/@4xsimulator/'), path)
     if (!map) assert.ok(!path.startsWith('node_modules/@mapsimulator/'), path)
     if (!music && name !== 'mixer' && name !== 'duet')
       assert.ok(!path.startsWith('node_modules/@waterfallmusic/'), path)
@@ -127,7 +130,9 @@ for (const name of [
       )
   }
   for (const id of map
-    ? ['@mapsimulator']
+    ? galaxy
+      ? ['@mapsimulator', '@4xsimulator']
+      : ['@mapsimulator']
     : music || name === 'duet' || name === 'mixer'
       ? ['@waterfallmusic']
       : []) {
@@ -177,14 +182,18 @@ for (const name of [
         file,
       )
     if (write) {
-      const html = await readFile('examples/map/index.html', 'utf8')
+      const html = await readFile('examples/' + name + '/index.html', 'utf8')
       const js = outputFiles[0].text.replace(/<\/script/gi, '<\\/script')
       await writeFile(
-        outdir + '/map.html',
+        outdir + '/' + name + '.html',
         html.replace('<!-- ENTRY -->', () => '<script>' + js + '</script>'),
       )
     }
-    console.log('Built MapSimulator with', Object.keys(demo.inputs).length, 'inputs')
+    console.log(
+      galaxy ? 'Built 4XSimulator with' : 'Built MapSimulator with',
+      Object.keys(demo.inputs).length,
+      'inputs',
+    )
     continue
   }
   if (write && name !== 'tools') {

@@ -1,0 +1,249 @@
+import { leadership } from '@4xsimulator/sdk/leaders'
+import { economies, note, research, type Faction, type Galaxy, type Planet } from '@4xsimulator/sdk/model'
+
+export function settlementCost(f: Faction) {
+  const pioneer = f.policy === 'Pioneer'
+  return {
+    credits: 90 - (pioneer ? 25 : 0) - 3 * f.tech.Habitats,
+    ore: 55 - (pioneer ? 15 : 0) - 2 * f.tech.Habitats,
+  }
+}
+
+export function upgradeCost(p: Planet) {
+  return { credits: 30 + p.level * 15, ore: 25 + p.level * 10 }
+}
+
+export function researchCost(level: number) {
+  return 60 + 35 * level + 12 * level ** 2
+}
+
+export function housing(p: Planet, f: Faction) {
+  return 30 + p.size * 30 + p.level * 20 + f.tech.Habitats * 25
+}
+
+export function troopCost(n: number) {
+  return { credits: Math.ceil(n / 4), ore: Math.ceil(n / 10) }
+}
+
+export function fleetCost(f: Faction, power: number) {
+  const { hull, weapons, drive } = f.design
+  return {
+    credits: Math.ceil((power * (hull + weapons + drive)) / 36),
+    ore: Math.ceil((power * (2 * hull + weapons + drive)) / 72),
+  }
+}
+
+function stationed(p: Planet) {
+  return p.troops.reduce((n, count) => n + count, 0)
+}
+
+/** All garrisons shop locally, even when a different empire is paying them. */
+export function troopTrade(p: Planet) {
+  return Math.ceil(Math.min(stationed(p), p.population) / 8)
+}
+
+export function growth(p: Planet, f: Faction) {
+  const space = Math.max(0, housing(p, f) - p.population)
+  const fertile = p.climate === 'Garden' || p.climate === 'Ocean'
+  const rate = (fertile ? 3 : 1) + Math.floor(f.tech.Habitats / 2)
+  const shortage = f.credits < 0 || f.ore < 0
+  const pressure = Math.min(3, Math.ceil(Math.max(0, stationed(p) - p.population) / 8))
+  const change = (shortage ? 0 : Math.min(space, rate)) - pressure
+  return Math.max(-p.population, change)
+}
+
+export function production(p: Planet, f: Faction, focus = p.focus) {
+  const labor = 1 + p.level + Math.floor(p.population / 40)
+  const mining = p.richness + (p.climate === 'Volcanic' ? 2 : 0)
+  const labs = p.climate === 'Gas giant' || p.climate === 'Ice' ? 2 : 1
+  const governance = Math.ceil(leadership(f, 'Governor') / 2)
+  const researchBonus = Math.ceil(leadership(f, 'Scientist') / 2)
+  const output =
+    labs +
+    Math.floor(labor / 3) +
+    researchBonus +
+    (f.policy === 'Scholar' ? 2 : 0) +
+    (focus === 'Research' ? 2 + labor : 0)
+  const science = f.credits < 0 || f.ore < 0 ? Math.floor(output / 2) : output
+  const localTrade = troopTrade(p)
+  return {
+    credits:
+      2 +
+      labor +
+      governance +
+      localTrade +
+      (f.policy === 'Merchant' ? 2 : 0) +
+      (focus === 'Trade' ? 4 + 2 * labor : 0),
+    ore: mining + Math.floor(labor / 2) + (focus === 'Industry' ? mining + labor : 0),
+    science,
+    localTrade,
+    governance,
+    researchBonus,
+    scienceLost: output - science,
+  }
+}
+
+function accounts(g: Galaxy) {
+  const funds = g.factions.map(() => ({
+    credits: 0,
+    ore: 0,
+    science: 0,
+    trade: 0,
+    colonies: 0,
+    population: 0,
+    growth: 0,
+    localTrade: 0,
+    upkeepCredits: 0,
+    upkeepOre: 0,
+    troopCredits: 0,
+    troopOre: 0,
+    fleetCredits: 0,
+    fleetOre: 0,
+    governance: 0,
+    researchBonus: 0,
+    scienceLost: 0,
+  }))
+  for (const star of g.systems)
+    for (const p of star.planets) {
+      // The host can be unsettled. Every empire still supplies its own troops.
+      p.troops.forEach((count, i) => {
+        if (!count || g.factions[i]!.extinct) return
+        const cost = troopCost(count)
+        funds[i]!.troopCredits += cost.credits
+        funds[i]!.troopOre += cost.ore
+      })
+      if (p.owner < 0) continue
+      const f = g.factions[p.owner]!
+      if (f.extinct) continue
+      const income = production(p, f)
+      const total = funds[p.owner]!
+      total.colonies++
+      total.population += p.population
+      total.growth += growth(p, f)
+      total.ore += income.ore
+      total.credits += income.credits
+      total.science += income.science
+      total.localTrade += income.localTrade
+      total.governance += income.governance
+      total.researchBonus += income.researchBonus
+      total.scienceLost += income.scienceLost
+    }
+  for (const fleet of g.fleets) {
+    const f = g.factions[fleet.owner]!
+    if (f.extinct) continue
+    const cost = fleetCost(f, fleet.power)
+    const total = funds[fleet.owner]!
+    total.fleetCredits += cost.credits
+    total.fleetOre += cost.ore
+  }
+  funds.forEach((fund, i) => {
+    if (fund.colonies)
+      for (const [j, status] of g.treaties[i]!.entries()) {
+        if (status === 'Trade' && j !== i && funds[j]!.colonies > 0) fund.trade += 5
+      }
+    fund.upkeepCredits = fund.troopCredits + fund.fleetCredits
+    fund.upkeepOre = fund.troopOre + fund.fleetOre
+    fund.credits += fund.trade - fund.upkeepCredits
+    fund.ore -= fund.upkeepOre
+  })
+  return funds
+}
+
+export function monthlyIncome(g: Galaxy, factionIndex = g.player) {
+  return accounts(g)[factionIndex]!
+}
+
+function balance(value: number) {
+  return Math.max(-1e9, Math.min(1e9, value))
+}
+
+function charge(f: Faction, cost: { credits: number; ore: number }) {
+  f.credits = balance(f.credits - cost.credits)
+  f.ore = balance(f.ore - cost.ore)
+}
+
+function nextProject(f: Faction) {
+  if (f.tech[f.project] === 10) f.project = research.find(key => f.tech[key] < 10) ?? f.project
+}
+
+/** Forecasts use opening populations, so growth and new discoveries affect next month's income. */
+export function economyTurn(g: Galaxy) {
+  const funds = accounts(g)
+  for (const star of g.systems)
+    for (const p of star.planets) {
+      if (p.owner >= 0 && !g.factions[p.owner]!.extinct) p.population += growth(p, g.factions[p.owner]!)
+    }
+  g.factions.forEach((f, i) => {
+    if (f.extinct) return
+    const income = funds[i]!
+    const inDebt = f.credits < 0 || f.ore < 0
+    f.credits = balance(f.credits + income.credits)
+    f.ore = balance(f.ore + income.ore)
+    if (inDebt !== (f.credits < 0 || f.ore < 0))
+      note(g, f.name + (inDebt ? ' cleared its debt.' : ' exhausted its reserves.'))
+    f.science = Math.min(1e9, f.science + income.science)
+    nextProject(f)
+    const cost = researchCost(f.tech[f.project])
+    if (!income.colonies || f.tech[f.project] === 10 || f.science < cost) return
+    f.science -= cost
+    f.tech[f.project]++
+    note(g, `${f.name} completed ${f.project} ${f.tech[f.project]}.`)
+    nextProject(f)
+  })
+}
+
+function target(g: Galaxy, system: number, planet: number) {
+  const p = g.systems[system]?.planets[planet]
+  if (!Number.isInteger(system) || !Number.isInteger(planet) || !p) throw Error('Choose an existing planet.')
+  return p
+}
+
+export function settlementIssue(g: Galaxy, system: number, planet: number) {
+  const p = target(g, system, planet)
+  if (p.owner !== -1) return 'A colony already occupies this planet.'
+  if (g.factions[g.player]!.extinct) return 'Choose an active empire to establish a colony.'
+  return ''
+}
+
+export function colonize(g: Galaxy, system: number, planet: number) {
+  const issue = settlementIssue(g, system, planet)
+  if (issue) throw Error(issue)
+  const f = g.factions[g.player]!
+  const p = g.systems[system]!.planets[planet]!
+  charge(f, settlementCost(f))
+  const surveys = g.systems[system]!.surveyed
+  if (!surveys.includes(g.player)) surveys.push(g.player)
+  p.owner = g.player
+  p.population = Math.max(12, p.population)
+  note(g, `${f.name} settled ${p.name} in ${g.systems[system]!.name}.`)
+}
+
+export function upgradeIssue(g: Galaxy, system: number, planet: number) {
+  const p = target(g, system, planet)
+  if (p.owner < 0) return 'Choose a settled planet.'
+  if (p.level >= 10) return 'Infrastructure is complete.'
+  return ''
+}
+
+export function upgrade(g: Galaxy, system: number, planet: number) {
+  const issue = upgradeIssue(g, system, planet)
+  if (issue) throw Error(issue)
+  const p = g.systems[system]!.planets[planet]!
+  charge(g.factions[p.owner]!, upgradeCost(p))
+  p.level++
+  note(g, `${p.name} infrastructure reached level ${p.level}.`)
+}
+
+export function setFocus(g: Galaxy, system: number, planet: number, focus: Planet['focus']) {
+  const p = target(g, system, planet)
+  if (p.owner < 0) throw Error('Choose a settled planet.')
+  if (!economies.includes(focus)) throw Error('Unknown production focus.')
+  p.focus = focus
+}
+
+export function setProject(g: Galaxy, project: Faction['project']) {
+  const f = g.factions[g.player]!
+  if (!research.includes(project) || f.tech[project] >= 10)
+    throw Error('Choose an unfinished research branch.')
+  f.project = project
+}

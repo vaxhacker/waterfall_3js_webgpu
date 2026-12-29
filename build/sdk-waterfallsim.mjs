@@ -80,7 +80,7 @@ try {
   console.log('Verified isolated TypeScript inputs for the product and examples')
   const run = (...args) => execFileSync('npm', ['run', ...args], { cwd: folder, stdio: 'inherit' })
   run('build', ...(keep || browser || hosted ? [] : ['--', '--verify']))
-  if (keep) for (const page of ['duet.html', 'waterfallmusic.html', 'map.html'])
+  if (keep) for (const page of ['duet.html', 'waterfallmusic.html', 'map.html', '4x.html'])
     await copyFile(join(folder, 'local', page), join('.cache/sdk', page))
   if (hosted || browser || keep) await checkHostedExamples(join(folder, 'local'))
   if (process.argv.includes('--check')) run('check')
@@ -97,7 +97,7 @@ try {
  * No source checkout, preview files or developer directory enter the site. */
 async function checkHostedExamples(local) {
   const dir = resolve('.cache/sdk/hosted')
-  const files = { 'waterfallmusic.html': 'waterfallmusic-hosted.html', 'mapsimulator.html': 'map.html', 'duet.html': 'duet.html' }
+  const files = { 'waterfallmusic.html': 'waterfallmusic-hosted.html', 'mapsimulator.html': 'map.html', '4xsimulator.html': '4x.html', 'duet.html': 'duet.html' }
   if (hosted || keep) await mkdir(dir, { recursive: true })
   for (const [name, from] of Object.entries(files)) {
     const input = join(local, from)

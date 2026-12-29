@@ -1,0 +1,553 @@
+import assert from 'node:assert/strict'
+import { resolve } from 'node:path'
+import { test } from 'node:test'
+import { build } from 'esbuild'
+
+// Exercise the simulation without mounting a desktop or starting a browser.
+const { outputFiles } = await build({
+  stdin: {
+    contents: `
+      export { MapProject } from '@mapsimulator/sdk/model'
+      export { neighbours } from '@4xsimulator/sdk/model'
+      export { generate, addFaction, addPlanet } from '@4xsimulator/sdk/genesis'
+      export { readGalaxy, toMap, fromMap } from '@4xsimulator/sdk/exchange'
+      export { colonize, upgrade, monthlyIncome, researchCost, troopCost } from '@4xsimulator/sdk/economy'
+      export { buildFleet, spawnFleet, defence, strength, order } from '@4xsimulator/sdk/fleet'
+      export { dissolveEmpire, reviveEmpire } from '@4xsimulator/sdk/design'
+      export { treaty } from '@4xsimulator/sdk/council'
+      export { leadership } from '@4xsimulator/sdk/leaders'
+      export { age } from '@4xsimulator/sdk/technology'
+      export { advance } from '@4xsimulator/sdk/campaign'
+      export { automation } from '@4xsimulator/sdk/automation'
+      export { Experiment } from '@4xsimulator/sdk/experiments'
+      export { Timeline } from '@4xsimulator/sdk/timeline'
+    `,
+    resolveDir: resolve('examples/4x'),
+  },
+  alias: {
+    '@mapsimulator/sdk': resolve('examples/map'),
+    '@4xsimulator/sdk': resolve('examples/4x'),
+    '@waterfallsim/studio': resolve('src'),
+  },
+  bundle: true,
+  platform: 'node',
+  format: 'esm',
+  write: false,
+  footer: { js: '//# sourceURL=4x-campaign.js' },
+})
+const {
+  Experiment,
+  automation,
+  MapProject,
+  neighbours,
+  generate,
+  addFaction,
+  addPlanet,
+  readGalaxy,
+  toMap,
+  fromMap,
+  colonize,
+  upgrade,
+  monthlyIncome,
+  researchCost,
+  troopCost,
+  buildFleet,
+  defence,
+  strength,
+  order,
+  treaty,
+  advance,
+  leadership,
+  age,
+  spawnFleet,
+  dissolveEmpire,
+  reviveEmpire,
+  Timeline,
+} = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
+
+function reload(g) {
+  const saved = JSON.stringify(g)
+  const copy = readGalaxy(saved)
+  assert.deepEqual(copy, JSON.parse(saved))
+  return copy
+}
+
+function sandbox() {
+  const g = generate(117)
+  for (const f of g.factions) f.ai = false
+  g.factions[g.player].credits = 10000
+  g.factions[g.player].ore = 10000
+  return g
+}
+
+test('generated galaxies are deterministic, connected, and have surveyed home worlds and fleets', () => {
+  for (const [columns, rows, count] of [
+    [6, 6, 2],
+    [10, 6, 4],
+    [20, 12, 12],
+  ]) {
+    const g = generate(1729, columns, rows, count)
+    assert.deepEqual(g, generate(1729, columns, rows, count))
+    assert.equal(g.systems.length, columns * rows)
+    assert.equal(g.factions.length, count)
+    assert.equal(g.observer, true)
+    assert.ok(g.factions.every((f) => f.ai && !f.extinct))
+    const visited = new Set([0])
+    for (const system of visited) for (const next of neighbours(g, system)) visited.add(next)
+    assert.equal(visited.size, g.systems.length)
+    for (const s of g.systems) {
+      assert.ok(s.planets.length >= 1 && s.planets.length <= 8)
+      for (const p of s.planets) {
+        assert.equal(p.troops.length, count)
+        assert.ok(p.troops.every((n) => n === 0))
+        assert.ok(p.orbit > 0 && p.orbit <= 100)
+        assert.ok(p.phase >= 0 && p.phase <= 2 * Math.PI)
+      }
+    }
+    for (const i of g.factions.keys()) {
+      const home = g.systems.findIndex((s) => s.planets.some((p) => p.owner === i))
+      assert.ok(home >= 0)
+      assert.ok(g.systems[home].surveyed.includes(i))
+      assert.ok(g.fleets.some((f) => f.owner === i && f.at === home))
+    }
+    reload(g)
+  }
+})
+
+test('a new faction can take command from a custom world and retain its own ships and relations', () => {
+  const g = sandbox()
+  const at = g.systems.findIndex((s) => s.planets.length < 8 && s.planets.every((p) => p.owner < 0))
+  const system = g.systems[at]
+  const planet = system.planets.length
+  addPlanet(g, at)
+  assert.equal(system.planets.length, planet + 1)
+  Object.assign(system.planets[planet], { name: 'Opal', climate: 'Garden' })
+  const id = g.factions.length
+  addFaction(g, at, planet)
+  assert.equal(g.factions.length, id + 1)
+  g.player = id
+  g.factions[id].name = 'Opal Assembly'
+  assert.equal(g.systems[at].planets[planet].owner, id)
+  assert.ok(g.fleets.some((f) => f.owner === id && f.at === at))
+  assert.ok(g.treaties.every((row) => row.length === id + 1))
+  treaty(g, 0, 'War')
+  assert.equal(g.treaties[id][0], 'War')
+  assert.equal(g.treaties[0][id], 'War')
+  assert.equal(reload(g).factions[id].name, 'Opal Assembly')
+})
+
+test('fleets follow saved jump lanes and survey a frontier that can be settled and upgraded', () => {
+  const g = sandbox()
+  const fleet = g.fleets.find((f) => f.owner === g.player)
+  const from = fleet.at
+  const to = g.systems.findIndex(
+    (s, i) =>
+      !s.surveyed.includes(g.player) &&
+      !neighbours(g, from).includes(i) &&
+      s.planets.every((p) => p.owner < 0),
+  )
+  assert.ok(to >= 0)
+  g.systems[to].planets[0].climate = 'Garden'
+  order(g, fleet.id, to)
+  assert.equal(fleet.at, from)
+  assert.ok(fleet.path.length >= 2)
+  assert.equal(fleet.path.at(-1), to)
+  let current = from
+  for (const hop of fleet.path) {
+    assert.ok(neighbours(g, current).includes(hop))
+    current = hop
+  }
+  const resumed = reload(g)
+  advance(resumed, fleet.path.length)
+  const arrived = resumed.fleets.find((f) => f.id === fleet.id)
+  assert.equal(arrived.at, to)
+  assert.deepEqual(arrived.path, [])
+  assert.ok(resumed.systems[to].surveyed.includes(g.player))
+  colonize(resumed, to, 0)
+  const colony = resumed.systems[to].planets[0]
+  assert.equal(colony.owner, g.player)
+  assert.ok(colony.population > 0)
+  const level = colony.level
+  upgrade(resumed, to, 0)
+  assert.equal(colony.level, level + 1)
+  reload(resumed)
+})
+
+test('shipyards add unique ships and ship designs change their operating cost and strength', () => {
+  const g = sandbox()
+  const ours = g.fleets.find((f) => f.owner === g.player)
+  const count = g.fleets.length
+  buildFleet(g, ours.at, 'Far Shore')
+  assert.equal(g.fleets.length, count + 1)
+  assert.equal(new Set(g.fleets.map((f) => f.id)).size, count + 1)
+  const ship = g.fleets.find((f) => f.name === 'Far Shore')
+  assert.equal(ship.owner, g.player)
+  assert.equal(ship.at, ours.at)
+  const before = monthlyIncome(g)
+  const power = strength(g, ship)
+  g.factions[g.player].design = { hull: 5, weapons: 5, drive: 5 }
+  const after = monthlyIncome(g)
+  assert.ok(after.upkeepCredits + after.upkeepOre > before.upkeepCredits + before.upkeepOre)
+  assert.ok(strength(g, ship) > power)
+  reload(g)
+})
+
+test('the designer can settle distant worlds and deploy fleets without positive reserves', () => {
+  const g = sandbox()
+  const f = g.factions[g.player]
+  f.credits = -100
+  f.ore = -100
+  const unclaimed = g.systems.flatMap((s, i) => (s.planets.every((p) => p.owner < 0) ? [i] : []))
+  const [port, post] = unclaimed
+  colonize(g, port, 0)
+  upgrade(g, port, 0)
+  const p = g.systems[port].planets[0]
+  assert.equal(p.owner, g.player)
+  assert.ok(p.level > 0)
+  spawnFleet(g, post, 'Outrider', 72)
+  const fleet = g.fleets.find((ship) => ship.name === 'Outrider')
+  assert.equal(fleet.at, post)
+  assert.equal(fleet.power, 72)
+  advance(g, 1)
+  assert.ok(fleet.power < 72)
+  reload(g)
+})
+
+test('trade raises bilateral income and a funded project completes on the next monthly tick', () => {
+  const g = sandbox()
+  const before = [monthlyIncome(g, 0).credits, monthlyIncome(g, 1).credits]
+  treaty(g, 1, 'Trade')
+  const revenue = monthlyIncome(g)
+  assert.ok(revenue.credits > before[0])
+  assert.ok(monthlyIncome(g, 1).credits > before[1])
+  const us = g.factions[g.player]
+  const credits = us.credits
+  const branch = us.project
+  const level = us.tech[branch]
+  us.science = researchCost(level) - revenue.science
+  advance(g, 1)
+  assert.equal(us.credits, credits + revenue.credits)
+  assert.equal(us.tech[branch], level + 1)
+  assert.equal(us.science, 0)
+  reload(g)
+})
+
+test('war can transfer a defended colony without damaging neutral visitors', () => {
+  const g = sandbox()
+  const [us, enemy, visitor] = g.fleets
+  const target = g.systems[enemy.at].planets.find((p) => p.owner === enemy.owner)
+  us.at = enemy.at
+  visitor.at = enemy.at
+  us.power = 100
+  const neutral = structuredClone(visitor)
+  advance(g, 1)
+  assert.equal(target.owner, enemy.owner)
+  assert.equal(us.power, 100)
+  treaty(g, enemy.owner, 'War')
+  advance(g, 1)
+  assert.equal(target.owner, g.player)
+  assert.ok(us.power > 0 && us.power < 100)
+  assert.ok(!g.fleets.some((f) => f.id === enemy.id))
+  assert.deepEqual(
+    g.fleets.find((f) => f.id === neutral.id),
+    neutral,
+  )
+  reload(g)
+})
+
+test('troops reinforce a world and charge their own empire even beyond its reserves', () => {
+  const g = sandbox()
+  const host = g.systems.flatMap((s) => s.planets).find((p) => p.owner === 0)
+  const reserve = g.factions[1]
+  reserve.credits = 0
+  reserve.ore = 0
+  const initial = monthlyIncome(g, 1)
+  const guard = defence(host)
+  host.troops[0] = 5000
+  assert.ok(defence(host) > guard)
+  host.troops[1] = 50000
+  const cost = troopCost(host.troops[1])
+  const net = monthlyIncome(g, 1)
+  assert.equal(net.upkeepCredits, initial.upkeepCredits + cost.credits)
+  assert.equal(net.upkeepOre, initial.upkeepOre + cost.ore)
+  assert.ok(monthlyIncome(g, 0).localTrade > 0)
+  assert.ok(net.credits < 0 && net.ore < 0)
+  advance(g, 1)
+  assert.equal(reserve.credits, net.credits)
+  assert.equal(reserve.ore, net.ore)
+  assert.ok(monthlyIncome(g, 1).science < net.science)
+  reload(g)
+})
+
+test('an active admiral changes fleet strength and technology advances the empire into a new age', () => {
+  const g = sandbox()
+  const f = g.factions[g.player]
+  const ship = g.fleets.find((fleet) => fleet.owner === g.player)
+  const admiral = f.leaders.find((l) => l.role === 'Admiral' && l.active)
+  admiral.active = false
+  assert.equal(leadership(f, 'Admiral'), 0)
+  const before = strength(g, ship)
+  admiral.skill = 10
+  admiral.active = true
+  assert.ok(leadership(f, 'Admiral') > 0)
+  assert.ok(strength(g, ship) > before)
+  const era = age(f)
+  f.tech = { Drives: 10, Weapons: 10, Habitats: 10 }
+  assert.notEqual(age(f), era)
+  reload(g)
+})
+
+test('a retiring scientist is replaced by an eligible successor during the yearly review', () => {
+  const g = generate(814)
+  const f = g.factions[g.player]
+  const scientist = f.leaders.find((l) => l.role === 'Scientist' && l.active)
+  scientist.trait = 'Mentor'
+  scientist.age = 71
+  g.turn = 11
+  advance(g, 1)
+  const active = f.leaders.filter((l) => l.role === 'Scientist' && l.active)
+  assert.equal(scientist.age, 72)
+  assert.equal(scientist.active, false)
+  assert.equal(active.length, 1)
+  assert.notEqual(active[0].name, scientist.name)
+  reload(g)
+})
+
+test('observer mode runs the selected empire while manual control leaves its ships alone', () => {
+  const watched = generate(305)
+  const manual = structuredClone(watched)
+  manual.observer = false
+  const surveys = (g) => g.systems.filter((s) => s.surveyed.includes(g.player)).length
+  const before = surveys(watched)
+  advance(manual, 6)
+  advance(watched, 6)
+  assert.equal(surveys(manual), before)
+  assert.ok(surveys(watched) > before)
+  assert.equal(watched.player, manual.player)
+})
+
+test('dissolution frees assets and preserves the record for restoration after a reload', () => {
+  const g = generate(229)
+  const id = 1
+  const f = g.factions[id]
+  treaty(g, id, 'Trade')
+  g.systems[0].planets[0].troops[id] = 25
+  dissolveEmpire(g, id)
+  assert.ok(g.treaties.every((row) => row[id] === 'Peace'))
+  assert.ok(g.systems.every((s) => s.planets.every((p) => p.owner !== id && p.troops[id] === 0)))
+  const resumed = reload(g)
+  advance(resumed, 12)
+  assert.equal(resumed.factions[id].extinct, true)
+  assert.equal(resumed.factions[id].credits, f.credits)
+  assert.equal(resumed.factions[id].ore, f.ore)
+  assert.ok(!resumed.fleets.some((ship) => ship.owner === id))
+  const at = resumed.systems.findIndex((s) => s.planets[0].owner < 0)
+  reviveEmpire(resumed, id, at, 0)
+  assert.equal(resumed.factions[id].extinct, false)
+  assert.equal(resumed.factions[id].ai, true)
+  assert.equal(resumed.factions[id].name, f.name)
+  assert.equal(resumed.systems[at].planets[0].owner, id)
+  reload(resumed)
+})
+
+test('batched turns and single-month steps agree across a save and reload with active rivals', () => {
+  const g = generate(919)
+  const command = g.player
+  const original = structuredClone(g)
+  advance(g, 12)
+  const resumed = reload(g)
+  for (let i = 0; i < 12; i++) advance(resumed, 1)
+  advance(g, 12)
+  assert.deepEqual(resumed, g)
+  assert.equal(g.turn, original.turn + 24)
+  assert.equal(g.player, command)
+  assert.notDeepEqual(g.factions[command], original.factions[command])
+  assert.notDeepEqual(
+    g.systems.map((s) => s.surveyed),
+    original.systems.map((s) => s.surveyed),
+  )
+  assert.ok(g.log.length <= 100)
+  reload(g)
+})
+
+test('the timeline preserves alternate futures and rejects corruption in a branch left behind', () => {
+  const g = sandbox()
+  const history = new Timeline(g)
+  const future = structuredClone(g)
+  advance(future, 2)
+  history.edit(future, 'Two months')
+  const branch = history.cursor.at
+  history.undo()
+  assert.deepEqual(history.value, g)
+  const alternative = structuredClone(g)
+  alternative.factions[0].ore = -700
+  history.edit(alternative, 'Supply shortage')
+  const saved = history.save()
+  const restored = Timeline.read(saved)
+  assert.deepEqual(restored.value, alternative)
+  restored.go(branch)
+  assert.deepEqual(restored.value, future)
+  const damaged = JSON.parse(saved)
+  damaged.steps[0].changes.push([['turn'], -1])
+  assert.throws(() => Timeline.read(JSON.stringify(damaged)))
+})
+
+test('MapSimulator exports load as editable star atlases and edited jump lanes come back', () => {
+  const g = generate(911)
+  const map = new MapProject()
+  map.load(toMap(g))
+  assert.equal(map.state.kind, 'stars')
+  const xy = ({ x, y }) => [x, y]
+  assert.deepEqual(map.state.cells.map(xy), g.systems.map(xy))
+  assert.equal(map.state.units.length, g.fleets.length)
+  assert.equal(map.state.cities.length, g.factions.length)
+  const { id, ...city } = map.state.cities[0]
+  map.city({ ...city, name: 'Westhaven', population: 95 }, id)
+  const end = g.systems.length - 1
+  assert.equal(map.hasLink(0, end), false)
+  map.link(0, end)
+  const edited = fromMap(map.save())
+  assert.deepEqual(edited.systems.map(xy), map.state.cells.map(xy))
+  assert.ok(neighbours(edited, 0).includes(end))
+  assert.ok(neighbours(edited, end).includes(0))
+  const hub = edited.systems[city.cell]
+  assert.equal(hub.name, 'Westhaven')
+  const colony = hub.planets.find((p) => p.owner >= 0)
+  assert.equal(colony.population, 95)
+  assert.equal(edited.factions[colony.owner].color.toLowerCase(), city.color.toLowerCase())
+  reload(edited)
+  map.generate('hex', 911, 10, 6)
+  assert.throws(() => fromMap(map.save()))
+})
+
+test('save validation rejects malformed values and dangling references', () => {
+  const g = generate(27)
+  for (const [name, damage] of Object.entries({
+    version: (d) => {
+      d.version = 0
+    },
+    player: (d) => {
+      d.player = d.factions.length
+    },
+    credits: (d) => {
+      d.factions[0].credits = -1000000001
+    },
+    ore: (d) => {
+      d.factions[0].ore = -0.5
+    },
+    observer: (d) => {
+      d.observer = 1
+    },
+    extinct: (d) => {
+      d.factions[0].extinct = 'no'
+    },
+    engine: (d) => {
+      d.factions[0].design.drive = 6
+    },
+    leader: (d) => {
+      d.factions[0].leaders[0].skill = 0
+    },
+    assignment: (d) => {
+      const roster = d.factions[0].leaders
+      roster.push({ ...roster.find((l) => l.active), name: 'Duplicate' })
+    },
+    troopCount: (d) => {
+      d.systems[0].planets[0].troops[0] = -1
+    },
+    troopRoster: (d) => {
+      d.systems[0].planets[0].troops.pop()
+    },
+    climate: (d) => {
+      d.systems[0].planets[0].climate = 'Unknown'
+    },
+    orbit: (d) => {
+      d.systems[0].planets[0].orbit = 0
+    },
+    owner: (d) => {
+      d.systems[0].planets[0].owner = 100
+    },
+    planets: (d) => {
+      d.systems[0].planets = []
+    },
+    systems: (d) => {
+      d.systems.pop()
+    },
+    lane: (d) => {
+      d.links.push([0, d.systems.length])
+    },
+    loop: (d) => {
+      d.links.push([1, 1])
+    },
+    duplicate: (d) => {
+      d.links.push([...d.links[0]].reverse())
+    },
+    route: (d) => {
+      d.fleets[0].path = [-1]
+    },
+    fleet: (d) => {
+      d.fleets[1].id = d.fleets[0].id
+    },
+    treaties: (d) => {
+      d.treaties[0].pop()
+    },
+    unilateral: (d) => {
+      d.treaties[0][1] = 'War'
+    },
+  })) {
+    const damaged = structuredClone(g)
+    damage(damaged)
+    assert.throws(() => readGalaxy(JSON.stringify(damaged)), 'accepted damaged ' + name)
+  }
+  reload(g)
+})
+
+test('WaterfallScript can forecast expenses and commit several orders as one reversible edit', () => {
+  const h = new Timeline(generate(7329))
+  const script = automation(
+    {
+      system: 0,
+      planet: 0,
+      get game() {
+        return h.value
+      },
+      edit(fn) {
+        const draft = structuredClone(h.value)
+        fn(draft)
+        h.edit(draft, 'Script')
+        return true
+      },
+    },
+    advance,
+  )
+  try {
+    const args = '{faction:0,system:0,planet:0,troops:10000}'
+    assert.ok(Number(script.run('forecast(' + args + ').end.credits')) < 0)
+    assert.equal(h.steps.size, 0)
+    assert.throws(() => script.run('set_troops(' + args + '); advance({steps:12}); advance({steps:2})'))
+    assert.equal(h.steps.size, 0)
+    assert.equal(script.run('set_troops(' + args + '); advance(); get_economy().troops'), '10000')
+    assert.equal(h.steps.size, 1)
+    assert.equal(h.value.turn, 1)
+    assert.ok(h.value.factions[0].credits < 0)
+    h.undo()
+    assert.deepEqual(h.value, h.root)
+    h.redo()
+    assert.deepEqual(Timeline.read(h.save()).value, h.value)
+  } finally {
+    script.close()
+  }
+})
+
+test('a five-year forecast leaves the starting galaxy intact and matches 60 live months', () => {
+  const live = generate(7329)
+  const base = structuredClone(live)
+  const trial = new Experiment(live, 60)
+  while (!trial.done) trial.tick()
+  trial.tick()
+  assert.deepEqual(live, base)
+  assert.equal(trial.samples.length, 61)
+  assert.ok(trial.events.length > 100)
+  advance(live, 60)
+  assert.deepEqual(trial.future, live)
+  assert.deepEqual(trial.events.slice(-100).reverse(), live.log)
+})

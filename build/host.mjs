@@ -25,7 +25,7 @@ export const publicImports = {
     builder.onResolve({ filter: /^\.{1,2}\// }, ({ importer, path }) => {
       if (!importer || staticAsset(path)) return
       const file = relative(root, importer).replaceAll('\\', '/')
-      if (/^(?:src|packages\/sdk|examples|node_modules\/(?:@waterfallsim\/(?:studio|sdk)|@(?:waterfallmusic|mapsimulator)\/sdk))\//.test(file))
+      if (/^(?:src|packages\/sdk|examples|node_modules\/(?:@waterfallsim\/(?:studio|sdk)|@(?:waterfallmusic|mapsimulator|4xsimulator)\/sdk))\//.test(file))
         return { errors: [{ text: file + ' must use a public SDK import for ' + path }] }
     })
   },

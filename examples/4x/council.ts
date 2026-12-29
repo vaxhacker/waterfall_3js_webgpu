@@ -1,0 +1,321 @@
+import { note, relations, research, type Galaxy, type Faction, type Planet } from '@4xsimulator/sdk/model'
+import {
+  colonize,
+  fleetCost,
+  monthlyIncome,
+  settlementCost,
+  troopCost,
+  upgrade,
+  upgradeCost,
+} from '@4xsimulator/sdk/economy'
+import { buildCost, buildFleet, order, strength } from '@4xsimulator/sdk/fleet'
+
+export function treaty(g: Galaxy, other: number, status: (typeof relations)[number]): void {
+  setRelation(g, g.player, other, status)
+}
+
+/** Edit two independent delegations without changing which empire is selected on the bridge. */
+export function setRelation(
+  g: Galaxy,
+  me: number,
+  other: number,
+  status: (typeof relations)[number],
+  announce = true,
+) {
+  if (!Number.isInteger(me) || !g.factions[me]) throw Error('Choose a delegation.')
+  if (!Number.isInteger(other) || !g.factions[other] || me === other) throw Error('Choose another empire.')
+  if (g.factions[me]!.extinct || g.factions[other]!.extinct) throw Error('Choose two active empires.')
+  if (!relations.includes(status)) throw Error('Choose Peace, Trade or War.')
+  if (g.treaties[me]![other] === status) return
+  g.treaties[me]![other] = status
+  g.treaties[other]![me] = status
+  if (!announce) return
+  const action =
+    status === 'War'
+      ? 'declared war on'
+      : status === 'Trade'
+        ? 'signed a trade pact with'
+        : 'agreed to peace with'
+  note(g, `${g.factions[me]!.name} ${action} ${g.factions[other]!.name}.`)
+}
+
+interface ContactPattern {
+  name: string
+  relation(a: number, b: number, count: number): (typeof relations)[number]
+}
+
+export const contactPatterns: readonly ContactPattern[] = [
+  { name: 'Peace everywhere', relation: () => 'Peace' },
+  {
+    name: 'Trade ring',
+    relation: (a, b, count) => (b === a + 1 || (a === 0 && b === count - 1) ? 'Trade' : 'Peace'),
+  },
+  {
+    name: 'Rival blocs',
+    relation: (a, b, count) => (a < Math.ceil(count / 2) && b >= Math.ceil(count / 2) ? 'War' : 'Trade'),
+  },
+]
+
+export function designContacts(g: Galaxy, pattern: ContactPattern) {
+  const ids = g.factions.flatMap((f, i) => (f.extinct ? [] : [i]))
+  for (const [x, i] of ids.entries())
+    for (let y = x + 1; y < ids.length; y++) {
+      setRelation(g, i, ids[y]!, pattern.relation(x, y, ids.length), false)
+    }
+  note(g, 'Council adopted ' + pattern.name + ' across ' + ids.length + ' empires.')
+}
+
+export function delegationStats(g: Galaxy, index: number) {
+  const holdings: { system: number; planet: number; p: Planet }[] = []
+  for (const [system, s] of g.systems.entries())
+    for (const [planet, p] of s.planets.entries()) {
+      if (p.owner === index) holdings.push({ system, planet, p })
+    }
+  const fleets = g.fleets.filter(f => f.owner === index)
+  const systems = new Set(holdings.map(h => h.system))
+  const power = fleets.reduce((total, f) => total + strength(g, f), 0)
+  return { holdings, systems, fleets, power }
+}
+
+type Standing = ReturnType<typeof delegationStats>
+
+// Shortest jump distances for all potential orders, including edited and disconnected charts.
+function distances(edges: number[][], sources: Iterable<number>) {
+  const depth = edges.map(() => Infinity)
+  const queue = Array.from(sources)
+  for (const id of queue) depth[id] = 0
+  for (const from of queue)
+    for (const to of edges[from]!) {
+      if (depth[to] !== Infinity) continue
+      depth[to] = depth[from]! + 1
+      queue.push(to)
+    }
+  return depth
+}
+
+function negotiate(g: Galaxy, edges: number[][], nation: Standing) {
+  const me = g.player
+  const { policy, credits, ore } = g.factions[me]!
+  const debt = credits < 0 || ore < 0
+  const states = g.treaties[me]!
+  const depth = distances(edges, nation.systems)
+  const rivals = g.factions
+    .flatMap((envoy, other) => {
+      if (other === me || envoy.extinct) return []
+      const rival = delegationStats(g, other)
+      const hops = Math.min(...Array.from(rival.systems, id => depth[id]!))
+      return Number.isFinite(hops) ? [{ other, hops, rival }] : []
+    })
+    .sort((a, b) => a.hops - b.hops || a.rival.power - b.rival.power)
+  const front = rivals.find(r => states[r.other] === 'War')
+  if (front) {
+    if (debt || nation.power * 3 < front.rival.power) treaty(g, front.other, 'Peace')
+    return
+  }
+  // Respect trading partners. Warlords contest borders, others check runaway expansion.
+  const target = rivals.find(
+    ({ other, hops, rival }) =>
+      states[other] === 'Peace' &&
+      hops <= 3 &&
+      nation.power >= rival.power &&
+      nation.power > 0 &&
+      (policy === 'Warlord' || rival.systems.size >= g.systems.length / 4),
+  )
+  if (!debt && target && g.turn >= 6) treaty(g, target.other, 'War')
+  else if (
+    (debt || policy !== 'Warlord') &&
+    states.filter(s => s === 'Trade').length < (policy === 'Merchant' ? 3 : 1)
+  ) {
+    const ally = rivals.find(
+      ({ other }) => states[other] === 'Peace' && (debt || g.factions[other]!.policy !== 'Warlord'),
+    )
+    if (ally) treaty(g, ally.other, 'Trade')
+  }
+}
+
+function canPay(f: Faction, cost: { credits: number; ore: number }) {
+  return f.credits >= cost.credits && f.ore >= cost.ore
+}
+
+// A deficit prompts a gradual shift toward the missing resource. Preserve the
+// designer's deployments. Debt is serviced by production or outside aid.
+function rebalance(g: Galaxy, nation: Standing, income: ReturnType<typeof monthlyIncome>) {
+  const f = g.factions[g.player]!
+  const credits = Math.min(0, f.credits) + 3 * Math.min(0, income.credits - 1)
+  const ore = Math.min(0, f.ore) + 3 * Math.min(0, income.ore - 1)
+  if (!credits && !ore) return
+  const focus = credits < ore ? 'Trade' : 'Industry'
+  const { holdings } = nation
+  const site =
+    holdings.find(({ p }) => p.focus === 'Research') ??
+    (holdings.length > 1 && credits && ore && holdings.filter(({ p }) => p.focus !== focus).length === 1
+      ? undefined
+      : holdings.find(({ p }) => p.focus !== focus))
+  if (site) {
+    site.p.focus = focus
+    note(g, f.name + ' redirected ' + site.p.name + ' to ' + focus + ' to cover a shortfall.')
+  }
+}
+
+function reinforce(
+  g: Galaxy,
+  nation: Standing,
+  edges: number[][],
+  front: boolean[],
+  income: ReturnType<typeof monthlyIncome>,
+) {
+  const me = g.player
+  const f = g.factions[me]!
+  let best = 0
+  let choice: Standing['holdings'][number] | undefined
+  for (const site of nation.holdings) {
+    const { system, p } = site
+    const border = front[system] || edges[system]!.some(i => front[i])
+    // Soldiers cannot outnumber the local population in AI deployments.
+    const goal = Math.min(p.population, border ? 36 : f.policy === 'Warlord' ? 16 : 8)
+    const remaining = p.population - p.troops.reduce((sum, count) => sum + count, 0)
+    const priority = Math.min(remaining, goal - p.troops[me]!)
+    if (priority > best) {
+      best = priority
+      choice = site
+    }
+  }
+  if (!choice) return
+  const p = choice.p
+  const deployed = p.troops[me]!
+  const addition = Math.min(8, best)
+  const previous = troopCost(deployed)
+  const next = troopCost(deployed + addition)
+  // Cover three months of the added cost even without any new local trade.
+  const credits = next.credits - previous.credits,
+    ore = next.ore - previous.ore
+  if (income.credits <= credits || income.ore <= ore || !canPay(f, { credits: credits * 3, ore: ore * 3 }))
+    return
+  p.troops[me] = deployed + addition
+  note(g, f.name + ' sent ' + addition + ' troops to ' + p.name + '.')
+}
+
+function govern(g: Galaxy, edges: number[][]) {
+  const me = g.player
+  const f = g.factions[me]!
+  const nation = delegationStats(g, me)
+  const { systems, fleets, holdings } = nation
+  if (!systems.size && !fleets.length) return
+  const month = (g.turn % 12) + me
+  if (systems.size && month % 12 === 0) negotiate(g, edges, nation)
+  const enemy = (i: number) => g.treaties[me]![i] === 'War'
+  const front = g.systems.map(s => s.planets.some(p => enemy(p.owner)))
+  const atWar = front.includes(true)
+  const priority =
+    atWar || f.policy === 'Warlord' ? 'Weapons' : f.policy === 'Pioneer' ? 'Drives' : 'Habitats'
+  f.project = f.tech[priority] < 4 ? priority : research.reduce((a, b) => (f.tech[a] <= f.tech[b] ? a : b))
+  const cost = settlementCost(f)
+  // Avoid ordering a fleet on top of a new troop deployment in the same budget.
+  const limit = Math.min(8, (atWar || f.policy === 'Warlord' ? 3 : 1) + Math.ceil(systems.size / 4))
+  if (systems.size && (month % 3 === 0 || !fleets.length)) {
+    const income = monthlyIncome(g, me)
+    rebalance(g, nation, income)
+    const expand = fleets.length < limit && g.fleets.length < 512 && g.nextFleet < Number.MAX_SAFE_INTEGER - 1
+    let groups = 0
+    if (expand)
+      for (let n = atWar ? 3 : 1; n > 0; n--) {
+        const upkeep = fleetCost(f, n * buildCost.power)
+        if (income.credits < upkeep.credits || income.ore < upkeep.ore) continue
+        const reserve = fleets.length > 0 && !atWar
+        if (
+          canPay(f, {
+            credits: n * buildCost.credits + (reserve ? cost.credits : 0),
+            ore: n * buildCost.ore + (reserve ? cost.ore : 0),
+          })
+        ) {
+          groups = n
+          break
+        }
+      }
+    if (groups) {
+      const yard = holdings.reduce((a, b) => (a.p.level >= b.p.level ? a : b))
+      buildFleet(g, yard.system, 'Flotilla ' + g.nextFleet, groups)
+    } else reinforce(g, nation, edges, front, income)
+  }
+
+  const vacant = g.systems.map(s =>
+    s.planets.reduce(
+      (best, p, i) => (p.owner < 0 && (best < 0 || p.richness > s.planets[best]!.richness) ? i : best),
+      -1,
+    ),
+  )
+  const frontier = new Set(g.systems.flatMap((s, i) => (s.planets.every(p => p.owner < 0) ? [i] : [])))
+  // Once the frontier fills, visit the unoccupied planets of settled systems.
+  const infill = !frontier.size
+  if (infill) for (const id of systems) if (vacant[id]! >= 0) frontier.add(id)
+  for (const ship of fleets) frontier.delete(ship.path.at(-1) ?? ship.at)
+  const routes = new Map<number, number[]>()
+  let settled = false
+  for (const ship of fleets) {
+    const here = ship.at
+    if (ship.path.length || front[here]) continue
+    // Keep one expedition active while other forces converge on the nearest hostile colony.
+    const attack = atWar && systems.size > 0 && (ship !== fleets[0] || fleets.length === 1)
+    if (
+      !attack &&
+      (infill || !systems.has(here)) &&
+      vacant[here]! >= 0 &&
+      g.systems[here]!.surveyed.includes(me)
+    ) {
+      if (settled || !canPay(f, cost)) continue
+      const slot = vacant[here]!
+      colonize(g, here, slot)
+      const colony = g.systems[here]!.planets[slot]!
+      colony.focus = f.policy === 'Scholar' ? 'Research' : f.policy === 'Merchant' ? 'Trade' : 'Industry'
+      systems.add(here)
+      settled = true
+    }
+
+    if (!attack && !frontier.size) continue
+    const depth = routes.get(here) ?? distances(edges, [here])
+    routes.set(here, depth)
+    let best = Infinity,
+      goal = -1
+    for (const [id, hops] of depth.entries()) {
+      if (!hops || !Number.isFinite(hops)) continue
+      const target = front[id]
+      if (target && !attack) continue
+      if (!target && !frontier.has(id)) continue
+      const score = hops - (target ? g.systems.length : 0)
+      if (score < best) {
+        best = score
+        goal = id
+      }
+    }
+    if (goal >= 0) {
+      order(g, ship.id, goal)
+      frontier.delete(goal)
+    }
+  }
+  if (holdings.length && month % 3 === 0) {
+    const site = holdings.reduce((a, b) => (a.p.level <= b.p.level ? a : b))
+    if (site.p.level >= 10) return
+    const bill = upgradeCost(site.p)
+    if (canPay(f, { credits: bill.credits + cost.credits, ore: bill.ore + cost.ore }))
+      upgrade(g, site.system, site.planet)
+  }
+}
+
+/** Run normal faction actions on this turn's draft. No wall clock, private stockpile or extra movement. */
+export function aiTurn(g: Galaxy): void {
+  const player = g.player
+  const edges = g.systems.map((): number[] => [])
+  for (const [a, b] of g.links) {
+    edges[a]!.push(b)
+    edges[b]!.push(a)
+  }
+  try {
+    for (const [index, faction] of g.factions.entries()) {
+      if (faction.extinct || !faction.ai || (index === player && !g.observer)) continue
+      g.player = index
+      govern(g, edges)
+    }
+  } finally {
+    g.player = player
+  }
+}

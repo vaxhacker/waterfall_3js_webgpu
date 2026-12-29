@@ -29,4 +29,5 @@ desktop.install(
   tool('notes', 'Daybook', 'list', 850, 'notes.html'),
   tool('waterfallmusic', 'WaterfallMusic', 'sound', 1216, 'waterfallmusic.html'),
   tool('mapsimulator', 'MapSimulator', 'pin', 1216, 'map.html'),
+  tool('fourxsimulator', '4XSimulator', 'atom', 1216, '4x.html'),
 )

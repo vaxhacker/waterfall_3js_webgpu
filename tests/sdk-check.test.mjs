@@ -88,7 +88,7 @@ test('a new example may consume another public SDK without getting a private pat
     "import './helper.js'", "type Options = import('./helper').Options", "export * from './inner'",
     "import '../mixer/clips.css'", "import './node_modules/inner.css'", "import '@mapsimulator/sdk/private'",
   ]) assert.equal(compare(parse(source, entry)).length, 1, source)
-  for (const id of ['./panel.css', '@mapsimulator/sdk/model', '@waterfallmusic/sdk/sequence'])
+  for (const id of ['./panel.css', '@mapsimulator/sdk/model', '@4xsimulator/sdk/campaign', '@waterfallmusic/sdk/sequence'])
     assert.deepEqual(compare(parse('import ' + JSON.stringify(id), entry)), [])
   assert.equal(compare(parse("import '@waterfallmusic/sdk/sequence'", editor)).length, 1)
 })

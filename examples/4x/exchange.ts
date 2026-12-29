@@ -1,0 +1,293 @@
+import { MapProject, type Atlas } from '@mapsimulator/sdk/model'
+import { populate } from '@4xsimulator/sdk/genesis'
+import {
+  climates,
+  economies,
+  note,
+  owner,
+  policies,
+  relations,
+  research,
+  type Galaxy,
+  type Leader,
+} from '@4xsimulator/sdk/model'
+
+function check(ok: boolean, field: string) {
+  if (!ok) throw Error('Invalid 4XSimulator save · ' + field)
+}
+
+function record(value: object, fields: string) {
+  const keys = fields.split(' ')
+  check(
+    !!value &&
+      !Array.isArray(value) &&
+      typeof value === 'object' &&
+      Object.keys(value).length === keys.length &&
+      keys.every(k => Object.hasOwn(value, k)),
+    fields,
+  )
+}
+function list(value: unknown[], min: number, max: number, field: string) {
+  check(Array.isArray(value) && value.length >= min && value.length <= max, field)
+}
+function name(value: string) {
+  check(typeof value === 'string' && !!value.trim() && value.length <= 48, 'name')
+}
+function between(n: number, min: number, max: number) {
+  return Number.isFinite(n) && n >= min && n <= max
+}
+function integer(n: number, min: number, max: number) {
+  return Number.isInteger(n) && between(n, min, max)
+}
+
+function roster(leaders: Leader[]) {
+  list(leaders, 0, 24, 'leaders')
+  const active = new Set<Leader['role']>()
+  for (const leader of leaders) {
+    record(leader, 'name role age skill experience trait portrait active')
+    name(leader.name)
+    name(leader.trait)
+    check(['Governor', 'Scientist', 'Admiral'].includes(leader.role), 'leader role')
+    check(integer(leader.age, 18, 200), 'leader age')
+    check(integer(leader.skill, 1, 10) && integer(leader.experience, 0, 99), 'leader skill and experience')
+    check(integer(leader.portrait, 0, 11), 'leader portrait')
+    check(typeof leader.active === 'boolean', 'leader status')
+    if (leader.active) {
+      check(!active.has(leader.role), 'multiple active leaders for ' + leader.role)
+      active.add(leader.role)
+    }
+  }
+}
+
+/** Validate a complete private draft before the host replaces its live history entry. */
+export function readGalaxy(json: string): Galaxy {
+  const g: Galaxy = JSON.parse(json)
+  record(
+    g,
+    'version seed columns rows systems links factions treaties fleets nextFleet turn log player observer',
+  )
+  check(g.version === 1, 'version')
+  check(integer(g.seed, -2147483648, 4294967295), 'seed')
+  check(integer(g.turn, 0, Number.MAX_SAFE_INTEGER - 1), 'turn')
+  check(integer(g.columns, 6, 20) && integer(g.rows, 6, 12), 'chart dimensions')
+  list(g.log, 0, 100, 'events')
+  check(
+    g.log.every(line => typeof line === 'string' && line.length <= 2000),
+    'event text',
+  )
+  list(g.factions, 1, 12, 'factions')
+  const count = g.factions.length
+  check(integer(g.player, 0, count - 1), 'selected empire')
+  check(typeof g.observer === 'boolean', 'observer mode')
+  list(g.treaties, count, count, 'treaties')
+  for (const row of g.treaties) list(row, count, count, 'treaty row')
+  for (const [i, f] of g.factions.entries()) {
+    record(
+      f,
+      'name species government color emblem policy credits ore science tech project ai extinct design leaders',
+    )
+    for (const value of [f.name, f.species, f.government, f.emblem]) name(value)
+    check(typeof f.color === 'string' && /^#[0-9a-f]{6}$/i.test(f.color), 'faction colour')
+    check(policies.includes(f.policy) && typeof f.ai === 'boolean', 'faction policy')
+    check(typeof f.extinct === 'boolean', 'empire status')
+    check(
+      integer(f.credits, -1e9, 1e9) && integer(f.ore, -1e9, 1e9) && integer(f.science, 0, 1e9),
+      'resources',
+    )
+    record(f.design, 'hull weapons drive')
+    check(
+      Object.values(f.design).every(v => integer(v, 1, 5)),
+      'ship design',
+    )
+    roster(f.leaders)
+    record(f.tech, research.join(' '))
+    check(research.includes(f.project) && research.every(key => integer(f.tech[key], 0, 10)), 'research')
+    check(
+      g.treaties[i]!.every(
+        (r, j) => relations.includes(r) && r === g.treaties[j]![i] && (i !== j || r === 'Peace'),
+      ),
+      'bilateral treaties',
+    )
+  }
+
+  const n = g.columns * g.rows
+  list(g.systems, n, n, 'systems')
+  const centers = new Set<string>()
+  for (const s of g.systems) {
+    record(s, 'name x y z star planets surveyed')
+    name(s.name)
+    check(between(s.x, 0, 1) && between(s.y, 0, 1) && between(s.z, -1, 1), 'star position')
+    centers.add(s.x + ',' + s.y)
+    check(['Gold', 'Blue', 'Red', 'White'].includes(s.star), 'star class')
+    list(s.surveyed, 0, count, 'surveys')
+    check(
+      s.surveyed.every(i => integer(i, 0, count - 1)) && new Set(s.surveyed).size === s.surveyed.length,
+      'survey owners',
+    )
+    list(s.planets, 1, 8, 'planets')
+    for (const p of s.planets) {
+      record(p, 'name climate size richness orbit phase owner population focus level troops')
+      name(p.name)
+      list(p.troops, count, count, 'garrisons')
+      check(
+        p.troops.every(t => integer(t, 0, 1_000_000)),
+        'troop count',
+      )
+      check(
+        climates.includes(p.climate) && integer(p.size, 1, 10) && integer(p.richness, 1, 5),
+        'world properties',
+      )
+      check(between(p.orbit, 0.1, 100) && between(p.phase, 0, 2 * Math.PI), 'orbit')
+      check(
+        integer(p.owner, -1, count - 1) &&
+          integer(p.population, 0, 1000) &&
+          economies.includes(p.focus) &&
+          integer(p.level, 0, 10),
+        'colony',
+      )
+    }
+  }
+  check(centers.size === n, 'overlapping star positions')
+
+  const edges = g.systems.map(() => new Set<number>())
+  list(g.links, 0, (n * (n - 1)) / 2, 'lanes')
+  for (const pair of g.links) {
+    list(pair, 2, 2, 'lane endpoints')
+    const [a, b] = pair
+    check(
+      integer(a, 0, n - 1) && integer(b, 0, n - 1) && a !== b && !edges[a]!.has(b),
+      'duplicate or invalid lane',
+    )
+    edges[a]!.add(b)
+    edges[b]!.add(a)
+  }
+  list(g.fleets, 0, 512, 'fleets')
+  check(integer(g.nextFleet, 1, Number.MAX_SAFE_INTEGER - 1), 'next fleet ID')
+  const ids = new Set<number>()
+  for (const f of g.fleets) {
+    record(f, 'id name owner at path power')
+    name(f.name)
+    check(integer(f.id, 1, g.nextFleet - 1) && !ids.has(f.id), 'fleet ID')
+    ids.add(f.id)
+    check(integer(f.owner, 0, count - 1) && integer(f.power, 1, 9999), 'fleet')
+    check(integer(f.at, 0, n - 1), 'fleet location')
+    list(f.path, 0, n - 1, 'route')
+    check(new Set([f.at, ...f.path]).size === f.path.length + 1, 'cyclic route')
+    let at = f.at
+    for (const hop of f.path) {
+      check(edges[at]!.has(hop), 'route crosses a missing lane')
+      at = hop
+    }
+  }
+  return g
+}
+
+const terrain = { Gold: 'sand', Blue: 'ocean', Red: 'rock', White: 'snow' }
+
+/** MapSimulator has one city per cell. Display the first settlement and every ship.
+ * Campaign-only data stays in the full 4XSimulator save. */
+export function toMap(g: Galaxy): string {
+  const atlas: Atlas = {
+    kind: 'stars',
+    columns: g.columns,
+    rows: g.rows,
+    seed: g.seed,
+    stacking: true,
+    links: g.links,
+    cells: g.systems.map(s => ({
+      x: s.x,
+      y: s.y,
+      elevation: ((s.z + 1) / 2) ** 2,
+      terrain: terrain[s.star],
+      region: owner(s) + 1,
+    })),
+    cities: [],
+    units: [],
+  }
+  for (const [i, f] of g.factions.entries()) {
+    for (const [cell, s] of g.systems.entries()) {
+      if (owner(s) !== i) continue
+      const p = s.planets.find(world => world.owner === i)!
+      atlas.cities.push({
+        id: 'c' + cell,
+        cell,
+        name: s.name,
+        color: f.color,
+        population: p.population,
+        radius: 1 + p.level,
+      })
+    }
+    for (const fleet of g.fleets) {
+      if (fleet.owner !== i) continue
+      atlas.units.push({
+        id: 'u' + fleet.id,
+        cell: fleet.at,
+        name: fleet.name,
+        color: f.color,
+        symbol: 'ship',
+        speed: 1 + f.tech.Drives,
+        strength: fleet.power,
+        route: [],
+      })
+    }
+  }
+  const map = new MapProject()
+  map.load(JSON.stringify(atlas))
+  return map.save()
+}
+
+/** Start a scenario from a MapSimulator star chart. A piece's colour identifies its side.
+ * A side with ships alone can spend its starting budget to settle. A chart without
+ * any pieces keeps the seeded starting factions and fleets. */
+export function fromMap(json: string): Galaxy {
+  const map = new MapProject()
+  map.load(json)
+  const { cities, units } = map.state
+  if (units.length > 512) throw Error('Use at most 512 units.')
+  const colors = [...new Set([...cities, ...units].map(p => p.color.toLowerCase()))]
+  if (colors.length > 12) throw Error('Use at most 12 different city and unit colours.')
+  const g = populate(map, colors.length || 4)
+  if (colors.length) {
+    for (const s of g.systems) {
+      s.surveyed = []
+      for (const p of s.planets) {
+        p.owner = -1
+        p.population = p.level = 0
+      }
+    }
+    const label = (text: string) => text.trim().slice(0, 48)
+    const survey = (at: number, side: number) => {
+      const visited = g.systems[at]!.surveyed
+      if (!visited.includes(side)) visited.push(side)
+    }
+    g.fleets = []
+    g.nextFleet = 1
+    colors.forEach((color, i) => {
+      g.factions[i]!.color = color
+    })
+    for (const city of cities) {
+      const s = g.systems[city.cell]!
+      const p = s.planets[0]!
+      s.name = label(city.name)
+      p.owner = colors.indexOf(city.color.toLowerCase())
+      p.population = Math.max(1, Math.min(city.population, 1000))
+      p.level = Math.max(0, Math.min(10, Math.round(city.radius) - 1))
+      survey(city.cell, p.owner)
+    }
+    for (const unit of units) {
+      const side = colors.indexOf(unit.color.toLowerCase())
+      g.fleets.push({
+        id: g.nextFleet++,
+        name: label(unit.name),
+        owner: side,
+        at: unit.cell,
+        power: Math.max(1, Math.min(9999, Math.round(unit.strength))),
+        path: [],
+      })
+      survey(unit.cell, side)
+    }
+    g.log = []
+  }
+  note(g, 'MapSimulator chart imported · ' + g.systems.length + ' systems and ' + g.links.length + ' lanes.')
+  return readGalaxy(JSON.stringify(g))
+}

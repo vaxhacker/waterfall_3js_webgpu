@@ -8,6 +8,7 @@ import { documentChecks } from './sdk-music-documents.mjs'
 import { samplerChecks } from './sdk-sampler-browser.mjs'
 import { musicSessionChecks, musicTimingChecks } from './sdk-music-browser.mjs'
 import { mapChecks } from './sdk-map-browser.mjs'
+import { fourXChecks } from './sdk-4x-browser.mjs'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
@@ -988,6 +989,7 @@ export async function checkStudioBrowser(folder) {
     const tools = [
       ['duet', '#play'], ['webcam', '#start'], ['gamepad', '#connect'], ['notes', '#editor'],
       ['waterfallmusic', 'music-toolbar'], ['mapsimulator', 'map-desktop [data-sample=hex][data-painted]'],
+      ['fourxsimulator', 'four-x-desktop canvas#wallpaper'],
     ]
     assert.deepEqual(await lab.evaluate(host => host.desktop.apps.map(app => app.id)), tools.map(([id]) => id))
     assert.equal(await page.locator('desktop-window iframe').count(), 0)
@@ -1058,6 +1060,8 @@ export async function checkStudioBrowser(folder) {
       await open('map')
       await mapChecks(page, mobile)
       console.log('Passed installed MapSimulator on', mobile ? 'phone' : 'desktop')
+      await open('4x')
+      await fourXChecks(page, mobile)
     }
     await page.setViewportSize({ width: 1152, height: 768 })
     await open('waterfall')
@@ -1183,6 +1187,7 @@ export async function checkHostedMusic(browser, folder) {
   const pages = new Map([
     ['/music-app/', 'waterfallmusic-hosted.html'],
     ['/map-app/', 'map.html'],
+    ['/galaxy-app/', '4x.html'],
     ['/clip-app/', 'duet.html'],
   ])
   page.on('pageerror', error => errors.push(error.message))
@@ -1204,9 +1209,11 @@ export async function checkHostedMusic(browser, folder) {
     await page.goto(host + '/map-app/')
     await page.waitForFunction(() => window.mapSimulator?.shadowRoot?.querySelector('[data-painted]'))
     await page.getByRole('button', { name: 'Apps', exact: true }).waitFor()
+    await page.goto(host + '/galaxy-app/')
+    await page.waitForFunction(() => window.fourXSimulator?.bridge.position(0))
     await page.goto(host + '/clip-app/')
     await page.getByLabel('Track 1 Level', { exact: true }).waitFor({ state: 'attached' })
-    assert.deepEqual(assets, [], 'The map and clip editors must be self-contained')
+    assert.deepEqual(assets, [], 'The galaxy, map and clip editors must be self-contained')
     await page.goto(host + '/music-app/')
     await page.locator('music-toolbar').waitFor({ state: 'attached' })
     assert.equal(await page.evaluate(() => document.baseURI), host + '/')
