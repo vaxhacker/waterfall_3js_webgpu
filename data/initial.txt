@@ -1,0 +1,281 @@
+Chrome 154.0.8037.57 before
+initial [
+  35,
+  {
+    x: 115.1875,
+    y: 8,
+    width: 1120,
+    height: 884,
+    top: 8,
+    right: 1235.1875,
+    bottom: 892,
+    left: 115.1875
+  },
+  {
+    x: 180,
+    y: 140,
+    width: 375,
+    height: 414,
+    top: 140,
+    right: 555,
+    bottom: 554,
+    left: 180
+  },
+  {
+    obs: 9,
+    attempts: 351,
+    unobs: 39,
+    hits: 312,
+    visible: 0,
+    geom: 6,
+    box: 7
+  }
+]
+36 1 {
+  obs: 26,
+  attempts: 1014,
+  unobs: 1014,
+  hits: 1014,
+  visible: 0,
+  geom: 2,
+  box: 39,
+  moves: 4.599999845027924,
+  ms: 1471.0999999642372,
+  x: 495,
+  y: 240
+} {
+  LayoutCount: 36,
+  RecalcStyleCount: 37,
+  LayoutDuration: 1,
+  RecalcStyleDuration: 6,
+  ThreadTime: 420,
+  TaskDuration: 1383
+}
+36 5 {
+  obs: 26,
+  attempts: 1014,
+  unobs: 1014,
+  hits: 1014,
+  visible: 0,
+  geom: 2,
+  box: 39,
+  moves: 7.79999965429306,
+  ms: 1394.9000000357628,
+  x: 499,
+  y: 244
+} {
+  LayoutCount: 36,
+  RecalcStyleCount: 36,
+  LayoutDuration: 1,
+  RecalcStyleDuration: 4,
+  ThreadTime: 379,
+  TaskDuration: 1211
+}
+36 1 {
+  obs: 26,
+  attempts: 1014,
+  unobs: 1014,
+  hits: 1014,
+  visible: 0,
+  geom: 2,
+  box: 39,
+  moves: 4.499999463558197,
+  ms: 1430.6000000238419,
+  x: 495,
+  y: 240
+} {
+  LayoutCount: 36,
+  RecalcStyleCount: 36,
+  LayoutDuration: 1,
+  RecalcStyleDuration: 4,
+  ThreadTime: 387,
+  TaskDuration: 1248
+}
+24 windows, 36 successive positions, panel reads: 432
+Resize 36 x 5 {
+  events: 180,
+  reads: 180,
+  panels: 180,
+  saved: '{"history":[1332,792]}',
+  rect: {
+    x: 100,
+    y: 100,
+    width: 1332,
+    height: 792,
+    top: 100,
+    right: 1432,
+    bottom: 892,
+    left: 100
+  }
+} layouts 132
+24 desktop windows {
+  registrations: 48,
+  attributes: 24,
+  covered: 23,
+  raised: true,
+  hidden: 22,
+  last: true,
+  remaining: 0
+}
+Meter visibility vs independently measured intersection {
+  observations: 332,
+  checked: 1666,
+  partial: 157,
+  error: 1.386154524496419e-8,
+  bad: 0
+}
+Chrome 154.0.8037.57 after
+initial [
+  35,
+  {
+    x: 115.1875,
+    y: 8,
+    width: 1120,
+    height: 884,
+    top: 8,
+    right: 1235.1875,
+    bottom: 892,
+    left: 115.1875
+  },
+  {
+    x: 180,
+    y: 140,
+    width: 375,
+    height: 414,
+    top: 140,
+    right: 555,
+    bottom: 554,
+    left: 180
+  },
+  {
+    obs: 9,
+    attempts: 351,
+    unobs: 39,
+    hits: 312,
+    visible: 0,
+    geom: 6,
+    box: 7
+  }
+]
+36 1 {
+  obs: 9,
+  attempts: 521,
+  unobs: 521,
+  hits: 521,
+  visible: 0,
+  geom: 2,
+  box: 21,
+  moves: 7.899999737739563,
+  ms: 2047.5999999642372,
+  x: 495,
+  y: 240
+} {
+  LayoutCount: 36,
+  RecalcStyleCount: 37,
+  LayoutDuration: 1,
+  RecalcStyleDuration: 5,
+  ThreadTime: 416,
+  TaskDuration: 1878
+}
+36 5 {
+  obs: 9,
+  attempts: 521,
+  unobs: 521,
+  hits: 521,
+  visible: 0,
+  geom: 2,
+  box: 21,
+  moves: 4.899999737739563,
+  ms: 1972.0999999642372,
+  x: 499,
+  y: 244
+} {
+  LayoutCount: 36,
+  RecalcStyleCount: 36,
+  LayoutDuration: 1,
+  RecalcStyleDuration: 4,
+  ThreadTime: 388,
+  TaskDuration: 1802
+}
+36 1 {
+  obs: 9,
+  attempts: 521,
+  unobs: 521,
+  hits: 521,
+  visible: 0,
+  geom: 2,
+  box: 21,
+  moves: 4.899999797344208,
+  ms: 1990.2999999523163,
+  x: 495,
+  y: 240
+} {
+  LayoutCount: 36,
+  RecalcStyleCount: 36,
+  LayoutDuration: 1,
+  RecalcStyleDuration: 4,
+  ThreadTime: 390,
+  TaskDuration: 1825
+}
+24 windows, 36 successive positions, panel reads: 18
+Resize 36 x 5 {
+  events: 36,
+  reads: 36,
+  panels: 36,
+  saved: '{"history":[1332,792]}',
+  rect: {
+    x: 100,
+    y: 100,
+    width: 1332,
+    height: 792,
+    top: 100,
+    right: 1432,
+    bottom: 892,
+    left: 100
+  }
+} layouts 27
+24 desktop windows {
+  registrations: 48,
+  attributes: 24,
+  covered: 23,
+  raised: true,
+  hidden: 22,
+  last: true,
+  remaining: 0
+}
+Window drag, scroll and resize { reads: 0, left: 330 }
+Narrow grip after resize {
+  x: 8,
+  y: 422,
+  width: 375,
+  height: 414,
+  top: 422,
+  right: 383,
+  bottom: 836,
+  left: 8
+}
+Viewport during drag, keyboard, fold and Home passed
+Meter visibility vs independently measured intersection {
+  observations: 332,
+  checked: 1666,
+  partial: 157,
+  error: 1.386154524496419e-8,
+  bad: 0
+}
+PASS activation
+Window drag, scroll and resize { reads: 0, left: 330 }
+PASS foreign capture loss during real mouse movement
+PASS detached resize grip cancels and can start again
+Event Viewer · the corner by pointer and keys, limits, saved and damaged sizes passed
+WaterfallScript · the corner by pointer and keys, limits, saved and damaged sizes passed
+window paint order [
+  'tied 001',   'first 100',
+  'fold 001',   'second 010',
+  'shared 001', 'hide 010',
+  'clear 111',  'frost 001',
+  'close 01',   'last 1'
+]
+PASS motion
+Window drag, scroll and resize { reads: 0, left: 330 }
+Agate covered by mixer false
+WindowFixture real Agate and Mixer drag, dock, raise, cover, close passed
