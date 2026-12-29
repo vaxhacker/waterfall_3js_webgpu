@@ -102,7 +102,8 @@ export async function runJobs(jobs, processes, run) {
 
 /** Divide an entry's files over processes. Each job is a list of files, with
  * a pattern when it runs only some of their tests. */
-export async function testPlan(entry, processes) {
+export async function testPlan(entry, processes, batchSize = Number(process.env.CASCADE_TEST_BATCH_SIZE ?? Number.MAX_SAFE_INTEGER)) {
+  if (!Number.isSafeInteger(batchSize) || batchSize < 1) throw Error('CASCADE_TEST_BATCH_SIZE must be a positive integer')
   const files = await filesOf(entry)
   if (!files.length || new Set(files).size !== files.length)
     throw Error(`Expected a nonempty list of unique test files in ${entry}`)
@@ -112,7 +113,13 @@ export async function testPlan(entry, processes) {
   const separate = named(apart)
   const rest = files.filter((file) => ![first, alone, separate].some((list) => list.includes(file)))
   const divided = first.flatMap(jobsFor)
-  const hands = distribute(rest, processes)
+  // Each worker retains the imported bundles until it exits. Smaller
+  // batches let memory-constrained hosts reclaim them between jobs.
+  const hands = []
+  for (const hand of distribute(rest, processes)) {
+    for (let i = 0; i < hand.files.length; i += batchSize)
+      hands.push({ files: hand.files.slice(i, i + batchSize) })
+  }
   return { together: [...divided, ...separate.map((file) => ({ files: [file] })), ...hands], alone: alone.map((file) => ({ files: [file] })) }
 }
 
