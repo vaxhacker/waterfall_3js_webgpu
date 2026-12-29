@@ -3,7 +3,7 @@ import { divineNotes, divinePresets, environmentPresets, sessionNotes, sessionPr
 import { analog } from '@waterfallsim/studio/scene/analog-design'
 import { mixerKeys, mixerPresets } from '@waterfallsim/studio/scene/mixer'
 import { tapeKeys } from '@waterfallsim/studio/scene/tape-design'
-import { converterKeys } from '@waterfallsim/studio/scene/converter-design'
+import { savedConverterKeys } from '@waterfallsim/studio/scene/converter-design'
 import { outputOwners } from '@waterfallsim/studio/scene/master-output'
 import { resetReturn } from '@waterfallsim/studio/scene/return-design'
 import { glueKeys } from '@waterfallsim/studio/scene/glue-design'
@@ -27,7 +27,7 @@ const notes: Record<keyof typeof environmentPresets, string> = {
 // Every full sound preset is a set of instrument and space values. Keep
 // downstream processing, channel routing and the listener's volume.
 const returns = { ...resetReturn('TapeA'), ...resetReturn('TapeB') }
-const keep = new Set(['audioLevel', ...mixerKeys, ...Object.keys(analog.defaults), ...tapeKeys, ...glueKeys, ...converterKeys,
+const keep = new Set(['audioLevel', ...mixerKeys, ...Object.keys(analog.defaults), ...tapeKeys, ...glueKeys, ...savedConverterKeys,
   ...Object.keys(outputEQDefaults), ...outputOwners.keys(), ...Object.keys(returns)])
 const arrangements=(group:string, bank:Record<string,AudioDesign>, details?:Record<string,string>):Recipe[] =>
   Object.entries(bank).map(([name,values])=>({name,group,

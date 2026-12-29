@@ -254,7 +254,8 @@ test('Reset strips and returns keeps every Master insert while resetting channel
     }
   }
   const after = m.validateSettings(m.applyPatch(scene, recalled))
-  assert.deepEqual(after.effectChains, scene.effectChains)
+  assert.deepEqual(after.effectChains, { Master: ['Reverb', 'UNDERTOW'] })
+  assert.deepEqual(scene.effectChains, { Master: ['Reverb', 'UNDERTOW'], Falls: ['Reverb'], TapeA: ['Reverb'] })
   assert.equal(after.audioFxMasterReverbBypass, 1)
   assert.equal(after.audioFxMasterTowMix, 17)
   assert.equal(after.audioFxMasterTowBypass, 1)
