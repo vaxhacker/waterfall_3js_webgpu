@@ -47,6 +47,23 @@ export async function checkLongChain(app, page) {
     return true
   }))
   assert.ok(await first.evaluate(el => el.isConnected))
+
+  // A scene can replace the entire chain without changing instruments.
+  // Rebuilding removed faces must still be spread over several paints.
+  const replace = Metal => app.evaluate(async (el, Metal) => {
+    const s = el.lab.settings
+    el.lab.settings = { ...s, effectChains: { ...s.effectChains, Metal } }
+    el.requestUpdate()
+    await el.updateComplete
+    const view = el.shadowRoot.querySelector('studio-window#metal instrument-view')
+    await view.updateComplete
+    return view.shadowRoot.querySelectorAll('rack-device[aria-busy=true]').length
+  }, Metal)
+  await replace([])
+  assert.equal(await cards.count(), 0)
+  assert.ok(await replace(effects) > 0, 'restored rack stages its controls')
+  await frame.locator('rack-device[aria-busy=true]').first().waitFor({ state: 'detached', timeout: 20000 })
+  assert.deepEqual(await cards.evaluateAll(rows => rows.map(row => row.dataset.device)), effects)
 }
 
 // Exercise real preset changes, A/B deck selection and keyboard Undo in

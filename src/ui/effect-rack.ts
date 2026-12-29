@@ -63,6 +63,7 @@ export class EffectRack {
   private readonly collapsedStrips = new Set<TrackId>()
   private track?: TrackId
   private readonly ready = new Set<RackEffect>()
+  private currentOrder: readonly RackEffect[] = []
   private frame: number | undefined
   private requested: RackEffect | undefined
   constructor(private readonly host: RackHost) {
@@ -86,14 +87,20 @@ export class EffectRack {
       this.ready.clear()
       this.track = track
     }
+    if (this.currentOrder !== order) {
+      // Lit drops removed keys even when the instrument stays open.
+      // Only the controls that survived the edit can be reused.
+      this.currentOrder = order
+      for (const device of this.ready) if (!order.includes(device)) this.ready.delete(device)
+    }
     if (order.length <= 4) for (const device of order) this.ready.add(device)
-    if (this.requested) this.ready.add(this.requested)
+    if (this.requested && order.includes(this.requested)) this.ready.add(this.requested)
     this.requested = undefined
-    const next = order.find(device => !this.ready.has(device))
-    if (!next || this.frame !== undefined) return
+    if (this.frame !== undefined || this.ready.size === order.length) return
     this.frame = requestAnimationFrame(() => {
       this.frame = undefined
-      if (this.host.isConnected && this.host.renderRoot.querySelector('rack-device[aria-busy=true]')) {
+      const next = this.currentOrder.find(device => !this.ready.has(device))
+      if (next && this.host.isConnected && this.host.renderRoot.querySelector('rack-device[aria-busy=true]')) {
         this.ready.add(next)
         this.host.requestUpdate()
       }
