@@ -14,7 +14,7 @@ const { outputFiles } = await build({
       export { smartLipPlan } from './src/sim/lip-placement'
       export { pasteSize } from './src/ui/snapshot'
       export { beginCopy } from './src/ui/clipboard'
-      export { looks, preset, presets, controls, defaults } from './src/sim/settings'
+      export { looks, preset, presetBeforeLive, presets, controls, defaults } from './src/sim/settings'
       export { presetIndex, restorePatch, formerScene, previousTitles, renamedScenes, readTourPatch, validateSettings, restoreScene, sceneJSON } from './src/sim/config'
       export { presetURL, readShare, readTour, shareURL, tourURL } from './src/sim/share'
       export { packText, readDocument, tourText } from './src/sim/shared-document'
@@ -41,7 +41,7 @@ const { outputFiles } = await build({
   format: 'esm',
 })
 const {
-  adjustLip, lipLayouts, lipName, readLipPlan, pasteSize, beginCopy, looks, preset, readTourPatch, validateSettings, readShare, readTour, Crossfader,
+  adjustLip, lipLayouts, lipName, readLipPlan, pasteSize, beginCopy, looks, preset, presetBeforeLive, readTourPatch, validateSettings, readShare, readTour, Crossfader,
   restoreScene, shareURL, presetURL, CameraRig, Simulation, modulate, deviceKeys, eqFields, channelIds, eqPlan,
   smartLipPlan, presetIndex, restorePatch,
   presets, controls, defaults, sceneJSON, tourURL, packText, readDocument, tourText, cue, saveTour, tourShelf, assignable, laterDefaults, formerSettings, formerScene, previousTitles, renamedScenes, macros, macroPresets,
@@ -543,7 +543,7 @@ test('a long tour of scenes that were taken out opens without a wait', () => {
 
 test('compact stops leave unused instrument strips on the preset and keep explicit edits', () => {
   const name = 'Ribbon Candy, Still Warm'
-  const base = preset(presets.findIndex(p => p.name === name))
+  const index = presets.findIndex(p => p.name === name), base = preset(index)
   // The standalone foundation identifies this edit as a copy of the revised scene.
   const edits = { resortReplace: 1, audioWf33X: 45, audioMixWf33TapeA: -15, audioWf33: 42, audioWf33Sound: 0 }
   const patch = readTourPatch({ $mix: 1, ...edits }, name)
@@ -552,7 +552,7 @@ test('compact stops leave unused instrument strips on the preset and keep explic
   assert.equal(patch.dyeCurls, laterDefaults.dyeCurls)
   assert.ok(!Object.hasOwn(patch, 'audioWf33Bright'))
   for (const [key, value] of Object.entries(edits)) assert.equal(patch[key], value)
-  assert.deepEqual({ ...base, ...patch }, { ...base, ...laterDefaults, ...edits })
+  assert.deepEqual({ ...base, ...patch }, { ...presetBeforeLive(index), ...laterDefaults, ...edits })
   assert.throws(() => readTourPatch({ $mix: 1, audioWf33X: -101 }, name), /invalid number/)
 })
 
@@ -745,7 +745,7 @@ test('older edits of live scenes open without the depth and glow of 1.8', async 
       'saved tour': shelf.tours[0].cues[0].settings,
     }
     const gaps = name === 'The Sunken Forum' ? { fallGap: -26 } : {}
-    for (const [way, s] of Object.entries(old)) assert.deepEqual(s, { ...scene, ...fitted, ...flat, ...gaps, bloom: 0.41 }, `${name}, ${way}`)
+    for (const [way, s] of Object.entries(old)) assert.deepEqual(s, { ...presetBeforeLive(index), ...fitted, ...flat, ...gaps, bloom: 0.41 }, `${name}, ${way}`)
     // Sent on or saved again untouched, each still holds the same.
     assert.deepEqual(sent(await shareURL(link, site))[1], patch, name)
     assert.deepEqual(sent(await shareURL(pair, site))[7].a, mix.a, name)
@@ -854,7 +854,7 @@ test('old edits keep omitted scene values and new shares retain the current fram
     const index = presets.findIndex(p => p.name === name)
     const current = { ...preset(index), bloom: 41 }
     const patch = { $mix: 1, bloom: 41, ...(current.hardFloor && { hardFloor: true }) }
-    const expected = { ...current, ...fitted, ...values }
+    const expected = { ...presetBeforeLive(index), bloom: 41, ...fitted, ...values }
     const old = await open(wire('scene', [name, patch, camera, 7, 6, 12, true]))
     assert.deepEqual(old, expected, name)
     // Edited saves override the old defaults, including an edit back to today's value.
@@ -890,7 +890,7 @@ test('Sanctuary edits retain the original crest and light while bookmarks follow
     assert.equal(old[key], value, key)
     assert.equal(saved[key], value, key)
   }
-  assert.deepEqual(saved, { ...now, ...sanctuary115 })
+  assert.deepEqual(saved, { ...presetBeforeLive(index), ...sanctuary115 })
   assert.ok(now.fallGather > saved.fallGather)
   assert.equal(now.spray, 75)
   assert.ok(now.fallGap > saved.fallGap)
@@ -1046,7 +1046,7 @@ async function checkEarlierScene(name, earlier, override, saved = {}) {
     'tour link': tour.cues[0].settings,
     'saved tour': shelf.tours[0].cues[0].settings,
   }
-  const expected = { ...preset(index), ...fitted, ...earlier, bloom: 41 }
+  const expected = { ...presetBeforeLive(index), ...fitted, ...earlier, bloom: 41 }
   for (const [way, s] of Object.entries(old)) assert.deepEqual(s, expected, `${name} ${way}`)
   if (override) {
     const edited = [name, { ...patch, ...override }, ...tuple.slice(2)]

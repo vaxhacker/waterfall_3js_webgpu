@@ -452,7 +452,7 @@ test('a line can load a scene, change it both ways and read it back', () => {
   assert.match(says("(undo) (lfo 'a :moves '(flow))", still), /history/i)
 })
 test('the history takes connections back, and says so', () => {
-  const at = m.preset(0)
+  const at = { ...m.preset(0), routes: {}, routeAmounts: {}, routeRanges: {}, chainLanes: {} }
   const history = new m.EditHistory(0, at)
   const next = m.applyPatch(at, run("(lfo 'a :moves '(flow (mist :amount 40 :min 9)))", at).patch)
   assert.ok(history.edit(history.line, next))

@@ -1,3 +1,4 @@
+import { tourArrangements } from './tour-arrangements'
 import { inOneBreath } from './in-one-breath'
 import { readShot, shots, type ShotMove } from './shot'
 import { readShape, transitionDuration } from './transition'
@@ -187,7 +188,15 @@ function withOverrides(cue: Cue, patch: Partial<Settings>, directed: boolean): C
 
 export function cueView(c: Cue) {
   const patch = overrides.get(c)
-  return patch ? Object.assign(presetView(sceneIndex(c.scene)), patch) : c.settings
+  if (!patch) return c.settings
+  const view = Object.assign(presetView(sceneIndex(c.scene)), patch)
+  // A new route mask can park a connection inherited from the gallery.
+  // Match playback without reading a full frame during search.
+  if (directedCues.has(c) && patch.routes) {
+    const { routes, routeRanges, routeAmounts, chainLanes } = view
+    Object.assign(view, tidyRoutes({ routes, routeRanges, routeAmounts, chainLanes }))
+  }
+  return view
 }
 
 type ProgramCue = Cue & Pick<ReelCue, 'patch'>
@@ -834,9 +843,10 @@ function lend(source: ProgramCue, loan: Partial<Settings>): ProgramCue {
 // An imported or user-authored cue can still specify its own volume.
 export const tours: Tour[] = programs.map((tour) => ({
   ...tour,
-  cues: tour.cues.map((written) => {
+  cues: tour.cues.map((written, index) => {
     const loan = loans[tour.name]?.[written.scene]
-    const source = loan ? lend(written, loan) : written
+    const arrangement = tourArrangements[tour.name]?.[index + 1]
+    const source = arrangement || loan ? lend(written, { ...loan, ...arrangement }) : written
     // Taking a cue apart would read its settings.
     source.keepVolume = true
     if (!('patch' in source)) return source
@@ -844,6 +854,9 @@ export const tours: Tour[] = programs.map((tour) => ({
     return patch ? withOverrides(c, patch, true) : c
   }),
 }))
+
+// The music response panel plays the same arrangements as the library.
+export const catalogMusicTour = tours.find(tour => tour.name === musicTour.name)!
 
 export function parseTour(source: string): Tour {
   return readTourEntry(JSON.parse(source))

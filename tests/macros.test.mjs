@@ -457,7 +457,7 @@ test('invalid or incomplete banks cannot overwrite a live rack', () => {
 })
 
 test('named presets move only the rack, retain sections and survive sharing, storage and old links', async () => {
-  let s = preset(0)
+  let s = { ...preset(0), macroLibrary: m.emptyLibrary }
   assert.equal(m.readLibrary(undefined), m.emptyLibrary)
   assert.equal(m.readLibrary({ takes: [], amount: 0, spread: 42, locks: 255 }), m.emptyLibrary)
   const head = applyPatch(s, { macro1: 16, macro6: 81 })

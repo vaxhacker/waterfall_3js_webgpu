@@ -99,7 +99,7 @@ test('gallery links load complete scenes and workstation comparisons keep the wa
   // Preview 30 and 31 pictured Hidden Sanctuary before its water was retuned.
   // Keep the spray, lighting and fitted landscape used in those shots.
   const sanctuary = {
-    ...m.preset(0),
+    ...m.presetBeforeLive(0),
     hallCut: 1, resortReplace: 0,
     ...sanctuary115, spray: 129, realLight: 0, realAir: 1, realShade: 1, realFootLine: 0, realGlow: 0,
   }

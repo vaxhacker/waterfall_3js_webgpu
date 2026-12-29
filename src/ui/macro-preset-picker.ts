@@ -32,10 +32,11 @@ function bars({ positions }: MacroPreset) {
 
 type Entry = { id: string; preset: MacroPreset; group?: string }
 const centered = 'centered'
+const savedGroup = 'Saved with scene'
 const mine = (name: string) => `mine/${name}`
 
 /** What the program bar holds for macros: every slot centered, the patterns
- * made for the scene, then the person's own. Browsing never retunes the scene.
+ * made for the scene, then positions saved with it. Browsing never retunes the scene.
  * A choice commits one patch. */
 export class MacroPresetPicker extends LitElement {
   static override properties = {
@@ -78,13 +79,13 @@ export class MacroPresetPicker extends LitElement {
     this.entries = [
       { id: centered, preset: { name: 'Centered', positions: Array<number>(count).fill(50) } },
       ...macroPresets(base).map(preset => ({ id: `scene/${preset.name}`, preset, ...group })),
-      ...takes.map(preset => ({ id: mine(preset.name), preset, group: 'My presets' })),
+      ...takes.map(preset => ({ id: mine(preset.name), preset, group: savedGroup })),
     ]
     const fits = ({ preset: { positions } }: Entry) => positions.length === count &&
       positions.every((position, i) => Math.abs(position - base[macroKeys[i]!]) < .00001)
     const last = this.entries.find(({ id }) => id === this.loaded)
     const now = last && fits(last) ? last
-      : this.entries.find(entry => entry.group === 'My presets' && fits(entry)) ?? this.entries.find(fits)
+      : this.entries.find(entry => entry.group === savedGroup && fits(entry)) ?? this.entries.find(fits)
     this.edited = !now
     // Away from the center there is no name to go by, until one is given.
     this.loaded = (now ?? (last?.id === centered ? undefined : last))?.id
