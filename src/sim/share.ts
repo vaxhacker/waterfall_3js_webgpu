@@ -155,10 +155,12 @@ export async function shareURL(json: string, base: string) {
   const checker = i < 0 ? undefined : [physics.bodies[i], physics.wakes]
   // Preserve floating pieces, without including unrelated spray and throws.
   const debris = physics.bodies.filter((b: { debris?: string }) => b.debris)
-  // Wakes affect buoyancy on the very next step. Older readers ignore
-  // extra feed fields. The checker already carries the same ring buffer.
-  const feed = debris.length && !checker && physics.wakes
-    ? { ...simulation.debrisFeed, wakes: physics.wakes } : physics.debrisFeed
+  // Contacts resolve in body order. Count only pieces that survive a link.
+  // Older readers ignore extra feed fields and put the checker first.
+  const checkerIndex = checker && debris.length ? simulation.bodies.slice(0, i).filter(b => b.debris).length : 0
+  let feed = physics.debrisFeed
+  if (checkerIndex) feed = { ...simulation.debrisFeed, checkerIndex }
+  else if (debris.length && !checker && physics.wakes) feed = { ...simulation.debrisFeed, wakes: physics.wakes }
   const tail: unknown[] = [saved, transit, airMotion, remainder || undefined, checker, physics.sphereImpacts, physics.forge, physics.dye, physics.floor, physics.dripPhase, physics.floodMemory, physics.headworks,
     undefined, physics.mossGrowth, feed, debris.length ? debris : undefined]
   while (tail.length && tail.at(-1) == null) tail.pop()
@@ -214,6 +216,11 @@ export async function readShare(hash: string) {
     (!Array.isArray(checker) || checker.length !== 2 || checker[0]?.kind !== 'Checkerball')
   )
     throw invalid()
+  const bodies = [...(debris ?? [])]
+  const { checkerIndex = 0 } = debrisFeed ?? {}
+  if (!Number.isInteger(checkerIndex) || checkerIndex < 0 || checkerIndex > bodies.length || (checkerIndex && !checker))
+    throw invalid()
+  if (checker) bodies.splice(checkerIndex, 0, checker[0])
   const index = sceneIndex(name)
   const rig = new CameraRig(),
     sim = new Simulation()
@@ -248,7 +255,7 @@ export async function readShare(hash: string) {
       dye,
       floor,
       remainder: remainder ?? 0,
-      bodies: [...(checker ? [checker[0]] : []), ...(debris ?? [])],
+      bodies,
       wakes: checker ? checker[1] : debris?.length ? debrisFeed?.wakes : undefined,
     },
   }

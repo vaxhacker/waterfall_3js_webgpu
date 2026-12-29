@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { deflateSync, inflateSync } from 'node:zlib'
 import { Vector3 } from 'three'
 import { m, setup } from './gpu-commands.mjs'
 
@@ -178,27 +179,6 @@ test('a full basin fits in a share link without publishing manually thrown crate
   assert.throws(() => m.restoreScene(JSON.stringify(data), camera, next), /Invalid debris/)
 })
 
-test('bounded debris meshes coexist with ducks, normal solids and spray at every live budget', () => {
-  const sim = new m.Simulation()
-  for (let i = 0; i < 6; i++) sim.dropDebris({ ...pool, debrisKind: 'Mixed' })
-  const solid = { ...sim.bodies[0], debris: undefined }
-  const bodies = [{ ...solid, kind: 'Steel' }, ...sim.bodies, { ...solid, kind: 'drop' }, { ...solid, kind: 'Rubber duck' }]
-  for (const detail of [0, 1, 2]) {
-    const data = new Float32Array(bodies.length * 12)
-    const batch = m.packBodies(data, bodies, pool, 0, false, 0, 2, detail)
-    assert.equal(batch.debris, 5)
-    assert.equal(batch.sides, [6, 8, 12][detail])
-    const order = bodies.map((_, i) => data[i * 12 + 8])
-    assert.equal(order[0], 13)
-    assert.deepEqual(order.slice(1, 6).sort(), [14, 15, 16, 17, 18])
-    assert.deepEqual(order.slice(6, 8).sort(), [4, 8])
-    assert.equal(order[8], 0)
-    const calls = []
-    m.drawSolids({ draw: (...args) => calls.push(args) }, batch)
-    assert.deepEqual(calls, [[3456 * 9, 1], [6 * 12 * batch.sides, 5, 0, 1], [3456, 2, 0, 6]])
-  }
-})
-
 const still = { ...pool, flow: 0, current: 0, debrisOutlet: 'A', debrisKind: 'Logs', debrisAX: 0, debrisAZ: 3.1 }
 
 test('the outlet readout predicts raised launches and ignores terrain in wrapped spaces', () => {
@@ -311,6 +291,53 @@ test('a debris link without a checker resumes the same wakes and trajectory', as
   assert.deepEqual(next.bodies, sim.bodies)
 })
 
+test('paused links keep the checker in collision order between the released pieces', async () => {
+  const s = { ...still, ripple: 100, debrisKind: 'Mixed', checkerBall: .75, checkerX: 0, checkerZ: 3.1 }
+  for (const before of [0, 3, 6]) {
+    const sim = new m.Simulation(), camera = new m.CameraRig()
+    sim.paused = true
+    for (let i = 0; i < before; ++i) assert.ok(sim.dropDebris(s))
+    sim.syncChecker(s)
+    for (let i = before; i < 6; ++i) assert.ok(sim.dropDebris(s))
+    const file = m.sceneJSON(s, camera, sim, 0)
+    const link = await m.shareURL(file, m.playSite)
+    const next = new m.Simulation()
+    const { settings } = m.restoreScene(await m.readShare(new URL(link).hash), camera, next)
+    assert.equal(next.paused, true)
+    assert.equal(next.bodies.findIndex(b => b.kind === 'Checkerball'), before)
+    next.paused = sim.paused = false
+    for (const seconds of [m.STEP, 1]) {
+      run(sim, s, seconds)
+      run(next, settings, seconds)
+      assert.deepEqual(next.bodies, sim.bodies)
+      assert.deepEqual(next.wakeSnapshot(), sim.wakeSnapshot())
+    }
+  }
+})
+
+test('checker positions count only retained debris and older links put the checker first', async () => {
+  const s = { ...still, checkerBall: .75 }
+  const sim = new m.Simulation()
+  sim.float(new Vector3(2, 1, 0), { ...s, ball: 'Crate' })
+  assert.ok(sim.dropDebris(s))
+  sim.syncChecker(s)
+  const url = await m.shareURL(m.sceneJSON(s, new m.CameraRig(), sim, 0), m.playSite)
+  const data = JSON.parse(inflateSync(Buffer.from(url.split('=1.')[1], 'base64url')))
+  const read = () => m.readShare('#scene=1.' + deflateSync(JSON.stringify(data)).toString('base64url'))
+  const order = async () => JSON.parse(await read()).physics.bodies.map(b => b.kind)
+  assert.deepEqual(await order(), ['Crate', 'Checkerball'])
+  const feed = data[21]
+  delete feed.checkerIndex
+  assert.deepEqual(await order(), ['Checkerball', 'Crate'])
+  for (const index of [-1, .5, 2, '1', null]) {
+    feed.checkerIndex = index
+    await assert.rejects(read(), /Invalid shared scene/)
+  }
+  feed.checkerIndex = 1
+  data[11] = null
+  await assert.rejects(read(), /Invalid shared scene/)
+})
+
 test('a low gravity crown is still drawn after one second and retires at its shader lifetime', () => {
   const { s, sim, rig, renderer, maps, output, device } = setup({ gravity: .5, crown: 1 })
   try {
@@ -351,4 +378,35 @@ test('every debris form, hand drop and skipping profile travels over the brink i
     launch(ball, (sim, p) => ball === 'Stick' ? sim.hearth.release(s, p) : sim.float(p, { ...s, ball }))
   for (const skipShape of m.stoneShapes)
     launch(skipShape, (sim, p) => sim.skip(p, new Vector3(.12, 0, 1), { ...s, skipShape }))
+})
+
+test('bounded debris meshes coexist with ducks, normal solids and spray at every live budget', () => {
+  const sim = new m.Simulation()
+  for (let i = 0; i < 6; i++) sim.dropDebris({ ...pool, debrisKind: 'Mixed' })
+  const solid = { ...sim.bodies[0], debris: undefined }
+  const bodies = [{ ...solid, kind: 'Steel' }, ...sim.bodies, { ...solid, kind: 'drop' }, { ...solid, kind: 'Rubber duck' }]
+  for (const detail of [0, 1, 2]) {
+    const data = new Float32Array(bodies.length * 12)
+    const batch = m.packBodies(data, bodies, pool, 0, false, 0, 2, detail)
+    assert.equal(batch.debris, 5)
+    assert.equal(batch.sides, [6, 8, 12][detail])
+    const order = bodies.map((_, i) => data[i * 12 + 8])
+    assert.equal(order[0], 13)
+    assert.deepEqual(order.slice(1, 6).sort(), [14, 15, 16, 17, 18])
+    assert.deepEqual(order.slice(6, 8).sort(), [4, 8])
+    assert.equal(order[8], 0)
+    const calls = []
+    m.drawSolids({ draw: (...args) => calls.push(args) }, batch)
+    assert.deepEqual(calls, [[3456 * 9, 1], [6 * 12 * batch.sides, 5, 0, 1], [3456, 2, 0, 6]])
+  }
+})
+
+test('automatic releases follow the lower Multnomah landing and respect a manual outlet', () => {
+  const s = m.preset(m.sceneIndex('Multnomah Falls'))
+  const sim = new m.Simulation()
+  assert.equal(s.debrisOutlet, 'Automatic')
+  assert.ok(sim.dropDebris(s))
+  assert.ok(Math.abs(sim.bodies[0].p.z - 2.65) < .01, 'crate reaches the lower pool')
+  assert.ok(sim.dropDebris({ ...s, debrisOutlet: 'A' }))
+  assert.equal(sim.bodies[1].p.z, s.debrisAZ)
 })
