@@ -26,7 +26,7 @@ function scene() {
   const px24 = m.initialPattern()
   px24.on = true
   for (const lane of px24.lanes) Object.assign(lane, { low: 0, high: 100, glide: 0 })
-  return { ...m.defaults, audioTempo: 120, px24 }
+  return { ...m.defaults, audioTempo: 120, audioSwing: 0, px24 }
 }
 
 test('PX-24 is in Rhythm and does nothing before Run', () => {
@@ -78,9 +78,17 @@ test('audio and picture share a downbeat, wrap independently and release to the 
 
 test('swing preserves pairs, glide crosses the seam and tempo edits keep phase', () => {
   const s = scene(), p = s.px24
-  p.swing = 50
-  assert.equal(m.position(p, 120, 1.5 / 8), 1)
-  assert.equal(m.position(p, 120, 2 / 8), 2)
+  s.audioSwing = 50
+  assert.equal(m.position(p, 120, 1.5 / 8, undefined, s.audioSwing), 1)
+  assert.equal(m.position(p, 120, 2 / 8, undefined, s.audioSwing), 2)
+  assert.equal(m.modulate(s, 1 / 8).mist, 14)
+  assert.equal(m.modulate(s, 1.5 / 8).mist, 26)
+  assert.equal(m.position({ ...p, division: 8 }, 120, 1.5 / 8, undefined, 50), 2)
+  assert.equal(m.position({ ...p, division: 3 }, 120, 1 / 6, undefined, 50), 1)
+  const old = m.readPattern({ ...p, swing: 23 })
+  assert.deepEqual(old, p, 'legacy pattern swing cannot override the shared clock')
+  assert.throws(() => m.readPattern({ ...p, swing: 200 }), /PX-24/)
+  for (const preset of m.px24Presets) assert.ok(!('swing' in m.loadProgram(p, preset)))
   const lane = { ...p.lanes[0], length: 2, glide: 100, low: 100, high: 0 }
   assert.equal(m.valueAt(lane, 2.5), 31)
   const t = 901.25
@@ -117,10 +125,15 @@ test('physics samples a pattern without LFO routes and stops while paused', () =
 test('old files stay off, scene patches round-trip and malformed patterns are rejected', () => {
   const { px24, ...old } = scene()
   assert.equal(m.validateSettings(old).px24, null)
-  const original = m.preset(0), edited = { ...original, px24 }
+  px24.lanes[1].layered = true
+  const original = m.preset(0), edited = { ...original, px24, audioWf33: 0,
+    stoppedVoices: ['audioWf33'], routes: { ...original.routes, audioWf33: 1 } }
   const patch = JSON.parse(JSON.stringify(m.presetPatch(0, edited)))
   const loaded = m.validateSettings(m.restorePatch(0, patch, () => Error('invalid')))
   assert.deepEqual(loaded.px24, px24)
+  assert.deepEqual(loaded.stoppedVoices, ['audioWf33'])
+  assert.equal(loaded.routes.audioWf33, 1)
+  assert.equal(m.modulate(loaded, 0).audioWf33, 0)
   assert.ok(m.structureChanges(original, loaded).some(x => x.includes('PX-24')))
   assert.equal(m.resetScene(original, edited).px24, null)
   for (const bad of [{ length: 0 }, { values: [] }, { key: 'mist' }, { key: 'terrainSeed' },
@@ -256,6 +269,12 @@ test('a PX-24 lane drives permitted Octopus arms while direct lanes and hands wi
   s.routeAmounts = { mist: { 16: .1 } }
   const layered = m.modulate(s, 0, 1)
   assert.deepEqual([layered.mist, layered.audioBreakKick], [112, 50])
+  s.px24.lanes[0].layered = true
+  const combined = m.modulate(s, 0, 1)
+  assert.ok(combined.octopusInput > layered.octopusInput)
+  assert.ok(combined.mist > layered.mist)
+  assert.equal(combined.audioBreakKick, 50)
+  delete s.px24.lanes[0].layered
   s.px24.lanes[0].muted = true
   assert.ok(m.modulate(s, 0, 1).mist > layered.mist)
   s.px24.lanes[0].muted = false
@@ -306,4 +325,24 @@ test('PX-24 saves keep retired patterns muted until remapped, including four-lan
   assert.notEqual(both.lanes[0].key, both.lanes[1].key)
   assert.throws(() => m.readPattern({ ...old, lanes: [gone, gone] }))
   assert.throws(() => m.readPattern({ ...old, lanes: [{ ...gone, key: 'audioCutof' }, b] }))
+})
+
+test('Layer uses existing SC and LFO amounts around the step and leaves saved routes alone', () => {
+  const s = scene()
+  const lane = s.px24.lanes[1]
+  Object.assign(lane, { key: 'vtMosaic', values: Array(24).fill(37) })
+  Object.assign(s, { routes: { vtMosaic: 17 }, routeAmounts: { vtMosaic: { 1: .5, 16: .2 } }, shapeA: 'Square', depthA: 20 })
+  assert.equal(m.modulate(s, 0, .5).vtMosaic, 37)
+  lane.layered = true
+  const before = JSON.stringify(s)
+  const manual = { ...s, px24: null, vtMosaic: 37 }
+  const live = m.modulate(s, 0, .5)
+  assert.equal(live.vtMosaic, m.modulate(manual, 0, .5).vtMosaic)
+  assert.ok(live.vtMosaic > 37)
+  assert.equal(JSON.stringify(s), before)
+  assert.equal(m.readPattern(JSON.parse(before).px24).lanes[1].layered, true)
+  lane.muted = true
+  assert.equal(m.modulate(s, 0, .5).vtMosaic, m.modulate({ ...s, px24: null }, 0, .5).vtMosaic)
+  lane.layered = 'yes'
+  assert.throws(() => m.readPattern(s.px24), /Invalid PX-24/)
 })

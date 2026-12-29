@@ -251,3 +251,7 @@ polyline.outlet { stroke-width: 1.5px; }
 @media (forced-colors: active) {
   .cutaway input:focus-visible { outline: 2px solid Highlight; }
 }
+@container (width > 775px) {
+  .inventory { padding-block: 6px; }
+  .stages { padding-block: 6px 3px; }
+}

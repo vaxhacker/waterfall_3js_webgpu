@@ -161,6 +161,7 @@ export async function checkDroplets(page, browser, bundle) {
     ]) {
       const grip = handle(key)
       await grip.press(arrow)
+      assert.deepEqual(await latest(), { [key]: value }, 'each handle edits only its own profile dial')
       assert.equal(await read(key), value)
       assert.equal(await grip.getAttribute('aria-valuenow'), String(value))
       assert.equal(await host.locator('[data-grip]').getAttribute('data-control'), key)

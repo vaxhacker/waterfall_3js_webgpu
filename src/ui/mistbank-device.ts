@@ -99,9 +99,9 @@ class MistbankDevice extends MeteredInsert<MistbankKey> {
     if (this.rooms?.tempo !== frame.audioTempo) {
       this.rooms = { tempo: frame.audioTempo, diagrams: roomDiagrams(frame.audioTempo) }
     }
-    const lock = html`<button class="lock" type="button" aria-pressed=${!!this.locked}
+    const lock = html`<button class="lock" type="button" aria-label="Lock mix" aria-pressed=${!!this.locked}
       data-tip="Keep the current Mix when recalling a preset in this panel."
-      @click=${() => { this.locked = !this.locked }}>Lock mix</button>`
+      @click=${() => { this.locked = !this.locked }}>Lock mix · ${+this.writtenDials[k.audioMistMix].toFixed(1)}%</button>`
     return html`<section class="chassis mist">
       ${this.strip('MISTBANK', this.locked ? lockedPresets : mistbankPresets, lock, this.rooms.diagrams)}
       <div class="screen display">

@@ -52,6 +52,10 @@ export function patchView(s: Settings, patch: Partial<Settings>, held?: Readonly
   )
   const edited = editOctopus(s, editMasters(s, next, patch), patch, held)
   // Raising a fader or recalling an audible sound starts the generators again.
+  if (edited.stoppedVoices?.some(key => edited[key])) {
+    const rest = edited.stoppedVoices.filter(key => !edited[key])
+    edited.stoppedVoices = rest.length ? rest : null
+  }
   if (edited.fallsOff && (edited.audioRoar || edited.audioSpray || edited.audioDrops)) edited.fallsOff = null
   return edited
 }

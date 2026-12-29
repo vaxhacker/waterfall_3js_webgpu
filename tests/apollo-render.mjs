@@ -161,7 +161,64 @@ export async function renderApollo(page,host,loaded) {
     assert.deepEqual(loaded.slice(-2),['check.mp3','descent.mp3'])
     await verifyApolloReverb(page)
     await checkSharedStrips(page)
+    await checkApolloExit(page)
   } finally { await page.unroute('**/audio/water.wav',water) }
+}
+
+// Edit a running strip, then leave it mid-transmission. A muted destination
+// makes any leaked speech, return or insert tail measurable in the stereo PCM.
+async function checkApolloExit(page) {
+  const rows = await page.evaluate(async () => {
+    const { SoundMixer, defaults, editRack } = window.model
+    const rows = []
+    for (const mode of ['Dissolve', 'Cut', 'interrupt']) {
+      const rate = 32000
+      const ctx = new OfflineAudioContext(2, 3 * rate, rate)
+      const mixer = new SoundMixer(ctx)
+      try {
+        let from = { ...defaults, audioApollo: 80, audioMixApolloSolo: 1, audioField: 0 }
+        const to = { ...defaults, audioApollo: 0, audioField: 0, audioMixCarrierSolo: 1, audioCarrier: 0 }
+        const tick = async i => {
+          const time = i / 25
+          if (i === 6 || i === 12) {
+            from = { ...from, ...editRack(from, 'Apollo', { add: i === 6 ? 'BLKH0LE' : 'EQ' }) }
+          }
+          if (i === 20 && mode === 'Cut') mixer.jump(from, to)
+          if (i >= 20 && i <= 45 && mode !== 'Cut') {
+            if (mode === 'interrupt' && i === 30) mixer.cancelTransition()
+            const progress = mode === 'interrupt' && i >= 30 ? (i - 30) / 15 : (i - 20) / 25
+            mixer.transition(from, {
+              mode: 'Dissolve', target: to, progress, complete: progress === 1, incoming: progress > .5,
+            })
+          }
+          mixer.updateScene(i >= (mode === 'Cut' ? 20 : 45) ? to : from, time)
+          mixer.schedule(time)
+          await mixer.ready
+        }
+        await tick(0)
+        let edited
+        const steps = Array.from({ length: 72 }, (_, n) => ctx.suspend((n + 1) / 25).then(async () => {
+          try {
+            await tick(n + 1)
+            if (n === 17) edited = mixer.debugState().decks[0].effects.Apollo
+          } finally { await ctx.resume() }
+        }))
+        const [pcm] = await Promise.all([ctx.startRendering(), ...steps])
+        const peak = (a, b) => Math.max(...[0, 1].map(ear =>
+          pcm.getChannelData(ear).subarray(a * rate, b * rate).reduce((p, x) => Math.max(p, Math.abs(x)), 0)))
+        const state = mixer.debugState()
+        rows.push({ mode, edited, before: peak(.55, .8), after: peak(2.35, 3),
+          decks: state.decks.filter(Boolean).length, voices: state.decks[state.active].loadedVoices,
+          released: state.changes.some(c => c.action === 'released') })
+      } finally { mixer.close() }
+    }
+    return rows
+  })
+  for (const row of rows) {
+    assert.deepEqual(row.edited, ['BLKH0LE', 'EQ'])
+    assert.ok(row.before > .001 && row.after < .00001, JSON.stringify(row))
+    assert.ok(row.released && row.decks === 1 && !row.voices.includes('Apollo'), JSON.stringify(row))
+  }
 }
 
 // Exercise the actual mono NASA speech, dedicated APOLLO bus and common

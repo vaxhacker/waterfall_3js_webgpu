@@ -548,7 +548,14 @@ try {
     await panel.locator('[role=option][data-id="' + name + '"]').click()
     assert.equal(await panel.locator('face-picker.model').evaluate(el => el.value), name)
     assert.deepEqual(errors, [], 'Switching the inline EQ+ model on ' + track)
-    await panel.locator('.actions summary').click()
+    assert.ok(await panel.getByRole('button', { name: 'Store A' }).isVisible())
+    assert.equal(await panel.locator('[data-key=pre] button').count(), 2)
+    assert.equal(await panel.locator('[data-key=color] button').count(), 6)
+    const amplifier = panel.locator('fieldset:has([data-key=pre])')
+    const tops = await amplifier.locator('[data-key=drive], [data-key=trim]')
+      .evaluateAll(controls => controls.map(node => node.getBoundingClientRect().top))
+    assert.equal(tops.length, 2)
+    assert.ok(Math.abs(tops[0] - tops[1]) < 1, name + ' keeps Drive beside Output')
     await panel.getByRole('button', { name: 'Try sound' }).click()
   }
   await pick('Drone')
@@ -582,10 +589,10 @@ try {
   assert.deepEqual(await mixer.evaluate((el) => Object.keys(window.resetMixer(el.base).vintageFX)), ['Master'])
   await button('Vintage stage · Drive').click()
   await select.selectOption('classic')
-  await button('Try sound').click()
+  const dialog = page.locator('dialog[open]')
+  await dialog.getByRole('button', { name: 'Try sound', exact: true }).click()
   // A non-linear stage must reach the audio without recomputing the
   // nominal linear trace. A filter range switch must update both dials.
-  const dialog = page.locator('dialog[open]')
   const changed = await dialog.evaluate(async (el) => {
     const host = el.getRootNode().host
     const draw = host.drawDial,

@@ -101,7 +101,7 @@ rotor-reservoir { position: absolute; inset: 0; --pad-ink: #f5dfb8; }
 }
 .bearing output { color: var(--paint); font-size: 13px; }
 .signal { display: var(--rack-context, block); text-align: center; font: 600 12px/1.2 system-ui, sans-serif; color: #e5dbba; }
-.switches { display: grid; grid-template-columns: 1.7fr 1fr; gap: var(--gap); }
+.switches { display: grid; grid-template-columns: minmax(0,1.7fr) minmax(0,1fr) minmax(100px,148px); align-items:center; gap: var(--gap); }
 .motor, .latch { display: grid; align-content: start; gap: 6px; min-width: 0; }
 .speeds { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px; }
 .switches button {
@@ -122,14 +122,13 @@ rotor-reservoir { position: absolute; inset: 0; --pad-ink: #f5dfb8; }
 .console { display: grid; align-items: start; gap: var(--gap); }
 .bank { --columns: 4; }
 .speeds-bank {
-  --columns: 5;
   --ring: #9fd3bb;
   padding-top: var(--gap);
   border-top: 1px solid var(--edge);
 }
 .speeds-bank[data-held] flow-slider:is(:nth-child(3), :nth-child(4)) { --ring: #c3bda6; }
 @container (width >= 970px) {
-  .console { grid-template-columns: 4fr 5fr; }
+  .console { grid-template-columns: 1fr 1fr; }
   .speeds-bank { border-top: 0; padding-top: 0; }
 }
 @container (width < 565px) {
@@ -141,19 +140,21 @@ rotor-reservoir { position: absolute; inset: 0; --pad-ink: #f5dfb8; }
   .bearing span { align-self: end; }
   .bearing output { align-self: start; }
   .title { font-size: 35px; }
-  .speeds-bank { --columns: 3; }
+  .switches { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .switches > :first-child { grid-column:1/-1; }
+  .speeds-bank { --columns: 2; }
 }
 @container (width < 435px) {
   .bank { --columns: 2; }
   .bank flow-slider:nth-child(odd) { border: 0; }
-  .speeds-bank flow-slider:last-child { grid-column: 1 / -1; }
-  .switches { grid-template-columns: minmax(0, 1fr); }
+
 }
 @container (width < 285px) {
   .bearing { grid-template-columns: 1fr; }
   .rim { grid-row: 2; }
   .title { font-size: 28px; }
   .title span { letter-spacing: 0; }
+  .switches { grid-template-columns: minmax(0,1fr); }
   .switches button { padding-inline: 1px; font-size: 11px; }
 }
 @media (prefers-reduced-motion: reduce) { .wheel { transform: none; } }

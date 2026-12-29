@@ -329,7 +329,7 @@ export class HallScreen extends ScenePart {
 
   private status() {
     if (this.stage) return this.off ? 'Gallery off' : 'Scene camera'
-    if (this.off) return 'Power off · Preview only'
+    if (this.off) return `Power off · ${this.settings.hallBays} saved`
     return this.fallback ? 'Gallery plan' : 'Room preview'
   }
 
@@ -350,7 +350,7 @@ export class HallScreen extends ScenePart {
           ? nothing
           : html`
         <div class="size" data-tip="Preview length, measured from the spillway to the last bay.">
-          ${s.hallBays} ${s.hallBays === 1 ? 'bay' : 'bays'} · ${length.toFixed(1)} m
+          ${this.off ? 'Preview ' : ''}${s.hallBays} ${s.hallBays === 1 ? 'bay' : 'bays'} · ${length.toFixed(1)} m
         </div>
         ${this.fallback ? nothing : this.explorer()}
         ${this.handle('tubePower')}${this.handle('hallWidth')}${this.handle('hallMist')}`

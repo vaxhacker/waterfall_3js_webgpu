@@ -236,6 +236,8 @@ export class SharePanel extends LitElement {
         ? html`<label class="choice"><input type="checkbox" .checked=${this.includeFolders}
           @change=${(e: Event) => { this.includeFolders = (e.target as HTMLInputElement).checked }}>
           <span><b>Include scene folders</b><small>My folders stay on this device.</small></span></label>` : nothing}
+      <p class="about"><b>Save file</b> downloads here. <b>Share to Gist</b> copies the text and opens GitHub.
+        You publish there. Anyone with the address can read even a secret gist.</p>
       <div class="buttons">
         ${pack ? nothing : html`<button type="button" class="primary" @click=${this.copyLink}>${icon('link', 16)}Copy link</button>`}
         ${sheet ? html`<button type="button" @click=${this.send}>${icon('share', 16)}Send…</button>` : nothing}
@@ -247,7 +249,7 @@ export class SharePanel extends LitElement {
       ${this.pasting ? html`<p class="next">No new tab? <a href=${gistPage} target="_blank" rel="noopener noreferrer">Open gist.github.com</a></p>
         <gist-short-link></gist-short-link>` : nothing}
       ${pack ? nothing : html`<p class="about"><b>Link</b> · Holds everything itself and uploads nothing.${this.subject === 'scene' ? ' Leaves out thrown objects.' : ''}</p>`}
-      <p class="about"><b>Gist</b> · A page of text on GitHub. Making one needs a free GitHub account. Opening one needs none. Anyone with the address can open it, even a “secret” gist.</p>`
+`
   }
 }
 customElements.define('share-panel', SharePanel)

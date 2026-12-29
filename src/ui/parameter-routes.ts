@@ -28,6 +28,12 @@ export const lfoColors: Record<Channel, string> = {
   D: '#ffe675',
 }
 
+export function routeSockets(s: Settings, key: Parameter, label: string, scene?: object, compact = false, pin: unknown = nothing) {
+  return html`<parameter-routes .compact=${compact} .scene=${scene} .param=${key} .label=${label} .sources=${s}
+    .mask=${s.routes[key] ?? 0} .amounts=${s.routeAmounts?.[key]}
+    .ranges=${s.routeRanges?.[key]}>${pin}</parameter-routes>`
+}
+
 interface Socket {
   visit: object | undefined
   key: Parameter

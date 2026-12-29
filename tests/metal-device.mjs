@@ -100,7 +100,7 @@ async function checkLayout(host) {
     el.style.maxHeight = 'none'
     for (const theme of ['Lagoon', 'Windows 3.11', 'Amiga Workbench']) {
       el.theme(theme)
-      for (const width of [940, 900, 797, 710, 650, 610, 596, 536, 510, 390, 366, 360, 315, 270, 245]) {
+      for (const width of [940, 900, 797, 710, 650, 610, 596, 536, 510, 404, 390, 366, 360, 320, 315, 270, 245]) {
         el.style.width = `${width}px`
         let before
         for (const high of [false, true]) {
@@ -113,6 +113,10 @@ async function checkLayout(host) {
           for (const box of [el, ...root.querySelectorAll('article,header,footer,.meter,.scale,.depth,.knob,flow-slider')]) {
             if (box.scrollWidth > box.clientWidth + 1) errors.push([theme, width, box.className || box.localName])
           }
+          const scale = root.querySelector('stereo-meter').shadowRoot.querySelectorAll('.scale span')
+          const marks = [...scale].map(mark => mark.getBoundingClientRect()).filter(box => box.width)
+          if (marks.some((box, i) => i && marks[i - 1].right > box.left))
+            errors.push([theme, width, 'overlapping dBFS labels'])
           const now = JSON.stringify(targets.map(input => input.getBoundingClientRect()))
           if (before && before !== now) errors.push([theme, width, 'controls moved'])
           before = now

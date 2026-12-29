@@ -4,9 +4,9 @@
 
 The 1.18 **Passive** switch is a curve recipe. The later **Program, Broadcast, Cinema and Air Coil** designs capture a real property of an isolated coil circuit. None of the eight Tone choices solves a shared, loaded network. Keep them for scene recall. **EQ+** adds five original passive filter circuits and ten console or bus designs. Only the raw filter networks are passive. Recovery gain, output trim and color are separate stages.
 
-Select a source, return or Master in Mixer. Choose **Add effect → EQ+**. Each strip can have one EQ+ alongside the regular Equalizer. Use the model menu to pick a circuit. Each picture shows its example response. Open **Compare, reset & tips → Try sound** to hear that example. The graph and knobs always show your current settings.
+Select a source, return or Master in Mixer. Choose **Add effect → EQ+**. Each strip can have one EQ+ alongside the regular Equalizer. Use the model menu to pick a circuit. Each picture shows its example response. Press **Store A** to remember the current settings, then **Try sound** under the graph to hear the example. Press **Swap A/B** to compare the two. The graph and knobs always show your current settings.
 
-Open the readout under a stepped knob to see every choice. Tap pictures mark the frequency within that knob’s range. Shape and damping pictures show the type of curve. The Stage menu shows the circuit symbols. Browse with the arrow keys, press Enter to apply a choice or Escape to leave it alone. Click the knob itself to step forward or Shift-click to step back.
+Open the readout under a stepped knob to see every choice. Tap pictures mark the frequency within that knob’s range. Shape and damping pictures show the type of curve. Use the Stage and Position keys on the rack to choose the circuit and where it runs. Browse with the arrow keys, press Enter to apply a choice or Escape to leave it alone. Click the knob itself to step forward or Shift-click to step back.
 
 ![Spillway in the Drone rack with its example settings](panels/eq-plus-rack/after-desktop.jpg)
 

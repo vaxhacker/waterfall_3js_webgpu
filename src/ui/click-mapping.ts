@@ -10,7 +10,13 @@ import { controlField, sidechainBankReady } from '@waterfallsim/studio/ui/events
 import { newConnection, signalName, targetLabel } from '@waterfallsim/studio/ui/input-routing'
 import { ParameterRoutes } from '@waterfallsim/studio/ui/parameter-routes'
 
-type Source = { valid?: () => boolean; lane: ChainLane | 0; name: string; connect: (key: Parameter) => void }
+type Mapping = { valid?: () => boolean; name: string; connect: (key: Parameter) => void }
+export type TargetMapping = Mapping & {
+  button: HTMLButtonElement
+  blocked: (key: Parameter) => string | undefined
+  feedback: (cancel?: () => void) => void
+}
+type Source = (Mapping & { lane: ChainLane | 0 }) | TargetMapping
 type Destination = { key: Parameter; control: HTMLElement }
 
 function destination(event: Event): Destination | undefined {
@@ -36,10 +42,11 @@ export class ClickMapping implements ReactiveController {
     private commit: (patch: Partial<Settings>) => void, private inputMode: () => Request | undefined,
     private mapped: () => void) {
     host.addController(this)
-    host.addEventListener('map-sidechain', e => {
+    const arm = (e: Event) => {
       const origin = e.composedPath()[0] as HTMLElement
       this.clear()
       this.pending = { ...(e as CustomEvent<Source>).detail, owner:this.owner(), origin }
+      if ('feedback' in this.pending) this.pending.feedback(this.cancel)
       this.listening = new AbortController()
       const options = { capture:true, signal:this.listening.signal }
       inputDispatcher.register('mapping', event => {
@@ -49,14 +56,16 @@ export class ClickMapping implements ReactiveController {
       // Choosing a different reading ends the old gesture. Keep focus on
       // the new choice and wait for its own Map click before capturing.
       host.addEventListener('select-signal', event => {
-        if (this.pending?.lane === (event as CustomEvent<number>).detail) return
+        if (!this.pending || !('lane' in this.pending) || this.pending.lane === (event as CustomEvent<number>).detail) return
         this.clear()
         this.host.requestUpdate()
       },options)
       for (const type of ['pointerdown','pointerup','pointercancel','touchstart','touchend','input','pointerover','pointerout','click','wheel'])
         host.addEventListener(type,this.capture,options)
       this.host.requestUpdate()
-    })
+    }
+    host.addEventListener('map-sidechain', arm)
+    host.addEventListener('map-target', arm)
   }
   hostUpdate() {
     if (this.pending && (this.owner() !== this.pending.owner || this.pending.valid?.() === false)) this.clear()
@@ -74,6 +83,7 @@ export class ClickMapping implements ReactiveController {
     delete this.listening
     this.highlight?.removeAttribute('data-sc-target')
     delete this.highlight
+    if (this.pending && 'feedback' in this.pending) this.pending.feedback()
     delete this.pending
     delete this.inspected
     delete this.replace
@@ -82,10 +92,11 @@ export class ClickMapping implements ReactiveController {
     this.message = ''
   }
   private cancel = () => {
-    const origin = this.pending?.origin
+    const button = this.pending && 'button' in this.pending ? this.pending.button
+      : this.pending?.origin.shadowRoot?.querySelector<HTMLButtonElement>('#add')
     this.clear()
     this.host.requestUpdate()
-    origin?.shadowRoot?.querySelector<HTMLButtonElement>('#add')?.focus({preventScroll:true})
+    button?.focus({preventScroll:true})
   }
   private capture = (event: Event) => {
     if (!this.pending) return
@@ -152,6 +163,17 @@ export class ClickMapping implements ReactiveController {
     }
     if (!assignable(key) || slideHolds(key,base) || slideIdles(key,base)) {
       this.message = label + ' cannot move here. Choose another control.'
+      return
+    }
+    // Learning a sequencer target never changes the dial or replaces its SC source.
+    if ('blocked' in source) {
+      const blocked = source.blocked(key)
+      if (blocked) {
+        this.message = blocked
+        return
+      }
+      this.clear()
+      source.connect(key)
       return
     }
     if (isPictureLane(source.lane) && !pictureTarget(key)) {

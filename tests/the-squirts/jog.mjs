@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { jogSounds } from './jog-sounds.mjs'
 import { block, random } from './probes.mjs'
 
 const left = i => (i % 251 - 125) / 512
@@ -49,6 +50,21 @@ function rewind(make, rate, seconds) {
   tape.command({ type: 'live' })
   play(.1)
   check(0)
+  assert.ok(tape.position().returnDelay)
+  tape.command({ type: 'scene' })
+  play(.1) // The outgoing scene is still fading on the live speakers.
+  tape.command({ type: 'back' })
+  assert.deepEqual(tape.position(), { behind: 0, available: 0, speed: 1 })
+  tape.command({ type: 'start' })
+  a.fill(0)
+  b.fill(0)
+  for (let i = 0; i < 64; i++) {
+    if (i === 2) tape.command({ type: 'step', seconds: -999 })
+    if (i === 9) tape.command({ type: 'turn', seconds: -999 })
+    tape.process(a, b, l, r)
+    assert.ok(l.every(v => v === 0) && r.every(v => v === 0), 'no samples from the old scene')
+    assert.equal(tape.position().available, Math.min(seconds, block * (i + 1) / rate))
+  }
   return { rate, seconds, frame }
 }
 
@@ -116,5 +132,5 @@ export function jogChecks({ jogKernel }, seed, full) {
   const motion = rates.map(rate => gestures(jogKernel, rate, seed, full ? 1024 : 128))
   const history = rates.map(rate => rewind(jogKernel, rate,
     full && [44100, 48000, 96000].includes(rate) ? 120 : 1))
-  return { seed, motion, history }
+  return { seed, motion, history, monitor: jogSounds(jogKernel, seed, full) }
 }

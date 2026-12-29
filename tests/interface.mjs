@@ -70,6 +70,7 @@ const { outputFiles } = await build({
    import {createDidgeridoo} from './src/sim/didgeridoo'
    import {createVoiceRack,voiceBuilders} from './src/sim/voice-rack'
    import {SoundMixer} from './src/sim/sound-morph'
+   import {editRack} from './src/sim/rack-edit'
    import './src/ui/studio-launch'
    import {updateWindowStyle} from './src/ui/window-theme'
    import {colorTargets} from './src/sim/color'
@@ -124,7 +125,7 @@ const { outputFiles } = await build({
    import {showPicture} from './src/ui/live-picture'
    import * as iceLayout from './src/ui/ice-layout'
    import {skipUnused} from './src/sim/config'
-   Object.assign(window.model,iceLayout,{skipUnused,showPicture,instrumentEntry,oscillator,frequency,retune,voiceBuilders,SoundMixer})
+   Object.assign(window.model,iceLayout,{skipUnused,showPicture,instrumentEntry,oscillator,frequency,retune,voiceBuilders,SoundMixer,editRack})
    import './src/ui/browser'
    import {controls,preset,defaults} from './src/sim/settings'
    import {assignable} from './src/sim/modulation'

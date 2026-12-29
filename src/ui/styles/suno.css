@@ -156,7 +156,7 @@ output {
 .toggle.with-switch[aria-pressed="true"] { color: var(--aqua); }
 @container (width >= 616px) {
   main { gap: 6px; }
-  suno-sky { max-width: 246px; }
+  suno-sky { max-width: 234px; }
 }
 @container (width < 810px) {
   .desk { grid-template-columns: minmax(0,1fr) minmax(0,1.23fr) minmax(0,1fr); }

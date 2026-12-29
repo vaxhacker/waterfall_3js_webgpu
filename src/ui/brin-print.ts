@@ -84,6 +84,7 @@ export const cover = (s: Brin) => html`<div class="print" aria-hidden="true"
   </svg>
   ${brinParts.map(
     (part) => html`<div class=${'voice-' + part}>
+    <span class="trace-name" style=${'top:' + 100 * center[part] / height + '%'}>${part}</span>
     ${phrases[part].melody.map((_, i, steps) => {
       const { left, top } = mark(s, part, (i + 0.5) / steps.length)
       return html`<i class="beat" style=${'top:' + top + ';left:' + left}></i>`

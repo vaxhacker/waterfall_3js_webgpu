@@ -46,7 +46,7 @@ export class SceneExe extends PostPanel {
   protected override render() {
     const s = this.settings, live = this.source
     const dials = radial(s.demo) || s.demo === 'Off'
-    const state = live.demoBypass ? 'Bypassed' : live.demo === 'Off' ? 'Off'
+    const state = live.demoBypass ? 'Bypassed' : live.demo === 'Off' ? 'FX off'
       : !zones.some(z => live[sendKey('demoMix', z)]) ? 'All sends dry'
       : live.demo + ' · ' + Math.round(live.demoMix * 100) + '%'
     return html`<article class="demo" aria-label=${appTitles.demo}>
@@ -63,6 +63,7 @@ export class SceneExe extends PostPanel {
               hint="Select an effect immediately. Off removes it. Power keeps the chosen mode when bypassed."
               .options=${modes.options} .preview=${modes.preview} @choose=${this.chooseEffect}></face-picker>
           </div>
+          <small>Bypass keeps the effect. Off clears it.</small>
           <div class="mix">${this.slider('demoMix')}${this.readout('demoMix')}</div>
           ${this.group('Motion', dials ? ['demoRate', 'demoScale', 'demoFolds'] : ['demoRate', 'demoScale'])}
         </div>

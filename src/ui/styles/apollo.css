@@ -94,6 +94,13 @@ preset-picker {
   gap:10px;
   padding:10px;
 }
+.receiver {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  --knob:44px;
+  padding:4px 0 8px;
+  background:var(--rail),#263238;
+}
 .flight,.scope {
   border-radius:4px;
   box-shadow:inset 0 3px 8px #000e,0 1px 0 #78888b99;
@@ -102,7 +109,7 @@ preset-picker {
 }
 .flight {
   display:grid;
-  grid-template-rows:1fr auto;
+  grid-template-rows:minmax(170px,1fr) auto auto;
   overflow:hidden;
   background:#0b1415;
 }
@@ -255,7 +262,7 @@ parameter-routes { justify-self:center; width:138px; max-width:100% }
 }
 .keys button:hover,.memory select:hover { border-color:#f7cf9f }
 .knobs {
-  grid-template-columns:repeat(8,minmax(0,1fr));
+  grid-template-columns:repeat(6,minmax(0,1fr));
   border-block:1px solid #121a1e;
   border-radius:4px;
   box-shadow:0 1px #f1faf756,inset 0 2px 4px #172025a8;
@@ -275,12 +282,12 @@ flow-slider { min-width:0; --ring:#b6eccd; position:relative }
     box-shadow:1px 0 #ffffff0c;
   }
 }
-flow-slider:is(:first-child,:nth-child(n+7)) { --ring:#ffbd68 }
+.receiver flow-slider { --ring:#ffbd68 }
 flow-slider::part(label) { color:#f9f4e8; text-transform:uppercase; font-size:11px; letter-spacing:.06em }
 footer { padding:9px 3px; gap:10px; font-size:10px; color:#d3dacf }
 footer span:first-child { flex:1 }
 @container (width < 815px) {
-  .knobs { grid-template-columns:repeat(4,minmax(0,1fr)); row-gap:10px }
+  .knobs { grid-template-columns:repeat(3,minmax(0,1fr)); row-gap:10px }
   .stamp span { display:none }
   .status { font-size:11px; gap:5px }
 }
@@ -295,7 +302,7 @@ footer span:first-child { flex:1 }
 }
 @container (width < 540px) {
   .glass { grid-template-columns:1fr }
-  .flight { grid-template-rows:176px auto }
+  .flight { grid-template-rows:176px auto auto }
 
   .status { justify-content:center; font-size:12px; padding:6px }
   header { display:grid; justify-items:center; grid-template-columns:minmax(0,1fr) }
@@ -339,7 +346,7 @@ flow-slider::part(wheel)::after {
   border-radius:40%;
   background:linear-gradient(#fff5d9,#efe7da 69%,#b4ac9d) center 6% / 12% 59% no-repeat;
 }
-flow-slider:first-child::part(wheel)::after {
+.receiver flow-slider:first-child::part(wheel)::after {
   background:linear-gradient(#ffc577,#ffae42 69%,#c27b26) center 6% / 12% 59% no-repeat;
 }
 @container (width < 710px) {

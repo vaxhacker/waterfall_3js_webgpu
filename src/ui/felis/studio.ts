@@ -452,7 +452,7 @@ export class FelisStudio extends LitElement {
         </section>
         <aside>
           <nav aria-label="Controls">${panels.map(p => html`<button aria-pressed=${this.panel === p}
-            @click=${() => { this.panel = p; this.redraw() }}>${p}</button>`)}</nav>
+            @click=${() => { this.panel = p; this.redraw() }}>${p === 'Coat' ? 'Edit coat' : p}</button>`)}</nav>
           ${this.panel === 'Coat' ? this.coatControls(c) : this.panel === 'Body' ? this.bodyControls()
             : this.panel === 'Face' ? this.faceControls() : this.measures()}
         </aside>

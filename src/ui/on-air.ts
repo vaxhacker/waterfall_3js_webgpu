@@ -60,9 +60,11 @@ export class OnAir extends LitElement {
 
   private screen() {
     const { broadcast } = this
-    if (!broadcast) return html`<div class="screen"></div>`
+    if (!broadcast) return html`<div class="screen"><p>Waiting for the scene</p></div>`
     // Showing the tab inside the tab would repeat it without end.
-    return html`<div class="screen">${broadcast.view === 'scene' ? broadcast.picture.canvas
+    return html`<div class="screen">${broadcast.view === 'scene' ? html`
+        ${broadcast.picture.canvas}
+        ${broadcast.picture.blank ? html`<p>Waiting for the scene</p>` : nothing}`
       : html`<p>Viewers see this whole tab.</p>`}</div>`
   }
   private readouts() {
@@ -126,8 +128,10 @@ export class OnAir extends LitElement {
           </select></label>
           <label class="check" title="Hold the speaker button to set a separate stream volume"><input type="checkbox" .checked=${live(broadcast?.sound ?? true)}
             @change=${(e: Event) => broadcast?.setSound((e.target as HTMLInputElement).checked)} />
-            ${brand.name} sound${!broadcast?.sound || this.audible ? '' : ' (now off)'}</label>
+            Include ${brand.name} sound</label>
         </div>
+        <p class="signal">${broadcast?.sound === false ? 'Stream sound excluded' : this.audible
+          ? 'Scene audio on' : 'Scene audio off · stream will be silent'}</p>
         ${state === 'live' ? this.readouts() : nothing}
         <p class="status" role="status" ?data-failed=${!busy && !!broadcast?.message}>${broadcast?.status}${broadcast?.onAir
           ? broadcast.picture.background ? ' You can close this window or use another tab.' : ' Keep this tab visible.' : ''}</p>

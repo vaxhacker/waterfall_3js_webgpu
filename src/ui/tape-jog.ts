@@ -3,18 +3,20 @@ import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import { html, LitElement, type PropertyValues } from 'lit'
 import type { SpeakerJog } from '@waterfallsim/studio/scene/speaker-jog'
 import type { TapePosition } from '@waterfallsim/studio/scene/jog-kernel'
-import { tapeFeel } from '@waterfallsim/studio/ui/tape-feel'
-import { emit } from '@waterfallsim/studio/ui/events'
+import { tapeFeel, tapeSensitivity } from '@waterfallsim/studio/ui/tape-feel'
+import { emit, focusWindow } from '@waterfallsim/studio/ui/events'
 import styles from './styles/tape-jog.css'
 
 const empty: TapePosition = { available: 0, behind: 0, speed: 1 }
+const circular = 'Turn the rim counterclockwise to rewind, clockwise to advance. Drag across the hub for linear control. Hold to brake. Double-click to change wheels. Arrow keys seek. End returns live.'
 const advice = 'Drag left to rewind, right to advance. Release to play. Tap for live. Hold still to brake. Use arrow keys or End.'
 
 export class TapeJog extends LitElement {
   static override styles = styles
   static override properties = {
-    shown: {}, muted: {}, paused: {}, jog: { attribute: false }, position: { state: true }, onPosition: { attribute: false },
+    rotationSeconds: { attribute: false }, shown: {}, muted: {}, paused: {}, jog: { attribute: false }, position: { state: true }, onPosition: { attribute: false },
   }
+  declare rotationSeconds?: number
   declare shown: boolean
   declare muted: boolean
   declare paused: boolean
@@ -22,7 +24,11 @@ export class TapeJog extends LitElement {
   declare private position: TapePosition
   declare onPosition?: (position: TapePosition) => void
   private unwatch: (() => void) | undefined
-  private hand?: { id: number; x: number; moved: boolean; at: number }
+  private hand?: {
+    id: number; x: number; y: number; moved: boolean; at: number; engaged: boolean
+    orbit?: { cx: number; cy: number; angle: number; radius: number; seconds: number }
+  }
+  private hold?: number
   private track = 0
   private watched: SpeakerJog | undefined
   constructor() {
@@ -69,37 +75,70 @@ export class TapeJog extends LitElement {
   }
   private cancel = (event?: Event) => {
     if (!this.hand || (event instanceof PointerEvent && event.pointerId !== this.hand.id)) return
+    clearTimeout(this.hold)
+    if (this.hand.engaged) this.watched?.move({ type: 'release', inertia: tapeFeel().inertia / 100 })
     delete this.hand
-    this.watched?.move({ type: 'release', inertia: tapeFeel().inertia / 100 })
     window.removeEventListener('blur', this.cancel)
   }
   private down(e: PointerEvent) {
     if (this.hand || e.button !== 0 || !this.position.available) return
     const wheel = e.currentTarget as HTMLElement
     wheel.setPointerCapture(e.pointerId)
-    this.hand = { id: e.pointerId, x: e.clientX, at: e.timeStamp, moved: false }
+    this.hand = { id: e.pointerId, x: e.clientX, y: e.clientY, at: e.timeStamp, moved: false, engaged: false }
     window.addEventListener('blur', this.cancel)
+    if (this.rotationSeconds) {
+      const box = wheel.getBoundingClientRect()
+      const radius = box.width / 2, cx = box.left + radius, cy = box.top + box.height / 2
+      const x = e.clientX - cx, y = e.clientY - cy
+      if (Math.hypot(x, y) > radius * .54)
+        this.hand.orbit = { cx, cy, radius, angle: Math.atan2(y, x), seconds: this.rotationSeconds }
+      // A double-click changes the surface. Do not brake on either tap.
+      this.hold = window.setTimeout(() => this.engage(), 180)
+    } else this.engage()
+  }
+  private engage() {
+    if (!this.hand || this.hand.engaged) return
+    this.hand.engaged = true
     this.watched?.move({ type: 'brake', strength: tapeFeel().brake / 100 })
   }
   private drag(e: PointerEvent) {
     const hand = this.hand
     if (!hand || hand.id !== e.pointerId) return
     const dx = e.clientX - hand.x
-    if (!dx || (!hand.moved && Math.abs(dx) < 3)) return
+    const orbit = hand.orbit
+    if (!hand.moved && (orbit ? Math.hypot(dx, e.clientY - hand.y) : Math.abs(dx)) < 3) return
+    let seconds: number
+    if (orbit) {
+      const x = e.clientX - orbit.cx, y = e.clientY - orbit.cy
+      const angle = Math.atan2(y, x), delta = angle - orbit.angle
+      orbit.angle = angle
+      // Ignore the singular point at the spindle. The shortest signed
+      // arc crosses ±π without accidentally scrubbing a whole turn.
+      if (Math.hypot(x, y) < orbit.radius * .25) return
+      seconds = Math.atan2(Math.sin(delta), Math.cos(delta)) * orbit.seconds / (2 * Math.PI)
+    } else seconds = dx / 24 * tapeSensitivity(tapeFeel())
+    if (!seconds) return
+    this.engage()
     hand.x = e.clientX
     hand.moved = true
-    this.watched?.move({ type: 'turn', seconds: dx / (e.shiftKey ? 240 : 24), torque: tapeFeel().torque / 100 })
+    this.watched?.move({ type: 'turn', seconds: e.shiftKey ? seconds / 10 : seconds, torque: tapeFeel().torque / 100 })
   }
   private up(e: PointerEvent) {
     const hand = this.hand
     if (hand?.id !== e.pointerId) return
     this.drag(e)
-    const live = !hand.moved && e.timeStamp - hand.at < 280
+    const live = !this.rotationSeconds && !hand.moved && e.timeStamp - hand.at < 280
     this.cancel()
     if (live) this.live()
   }
   private live() {
     this.watched?.move({ type: 'live' })
+  }
+  private counter() {
+    this.watched?.move({ type: this.position.returnDelay !== undefined ? 'back' : 'live' })
+    // Keep the arrow keys on the tape after the pointer leaves the button.
+    const roller = this.renderRoot.querySelector<HTMLElement>('.roller')
+    if (roller) focusWindow(roller)
   }
   private key(e: KeyboardEvent) {
     const step = e.shiftKey ? .1 : 1
@@ -114,7 +153,10 @@ export class TapeJog extends LitElement {
     e.stopPropagation()
   }
   protected override render() {
-    const { available, behind } = this.position
+    const hint = this.rotationSeconds ? circular : advice
+    const { available, behind, returnDelay } = this.position
+    const canReturn = returnDelay !== undefined
+    const action = canReturn ? 'Back to previous tape position' : 'Return to live sound'
     const state = this.muted ? 'SOUND OFF' : this.paused ? 'PAUSED' :
       this.jog?.state === 'unavailable' ? 'NO TAPE' : !available ? 'WAIT' : behind < .05 ? 'LIVE' : 'PLAY'
     const delay = Math.round(behind * 10) / 10
@@ -124,17 +166,22 @@ export class TapeJog extends LitElement {
         ? html`<span class="speed">${available ? `${this.position.speed.toFixed(2)}×` : '–'}</span>`
         : html`<button class="adjust" title=${`Open ${appTitles.scrubz}`} aria-label=${`Open ${appTitles.scrubz} tape settings`}
             @click=${() => emit(this, 'open-scrubz', undefined)}>${appTitles.scrubz}</button>`}
-      <button class="counter" title="Return to live sound" ?disabled=${!available} aria-label="Return to live sound" @click=${this.live}>
-        <i class=${state === 'LIVE' ? 'on' : ''}></i>${state === 'PLAY' ? text : state}
-      </button></div>
+      <button class="counter" title=${canReturn ? `Back to ${returnDelay.toFixed(1)} seconds behind live` : action} ?disabled=${!available} aria-label=${action} @click=${this.counter}>
+        <i class=${state === 'LIVE' ? 'on' : ''}></i>${state === 'PLAY' ? text : canReturn ? '↶ Back' : state}
+      </button>
+      ${this.rotationSeconds ? html`<span class="calibration">${this.rotationSeconds === 1.8 ? '33 ⅓ RPM' : `${Number(this.rotationSeconds.toFixed(2))} s / rev`}</span>` : null}
+      </div>
       <div class="well">
-        <div class="roller" role="slider" aria-label="Tape position" title=${advice} aria-description=${advice}
+        <div class="roller" role="slider" aria-label="Tape position" title=${hint} aria-description=${hint}
           aria-valuemin=${-available} aria-valuemax="0" aria-valuenow=${-behind}
           aria-valuetext=${state === 'PLAY' ? `${behind.toFixed(1)} seconds behind live` : state}
           aria-disabled=${!available} tabindex=${available ? 0 : -1}
           style=${`--roll:${this.track}px`}
+          @dblclick=${() => { if (this.rotationSeconds && !this.hand) emit(this, 'swap-wheel', null) }}
           @pointerdown=${this.down} @pointermove=${this.drag} @pointerup=${this.up}
-          @lostpointercapture=${this.cancel} @pointercancel=${this.cancel} @keydown=${inputDispatcher.focused(this.key)}></div>
+          @lostpointercapture=${this.cancel} @pointercancel=${this.cancel} @keydown=${inputDispatcher.focused(this.key)}>
+          ${this.rotationSeconds ? html`<slot></slot>` : null}
+        </div>
       </div>`
   }
 }

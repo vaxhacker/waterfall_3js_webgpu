@@ -232,7 +232,7 @@ flow-slider::part(label) { font-size: 12.5px; }
   deer-portrait { grid-area: auto; inset: 52px 50% auto auto; height: 244px; }
   look-pill { position: absolute; inset: 8px 12px auto; width: auto; margin: 0; --pill-height: 42px; --pill-size: 15px; }
   deer-map { height: clamp(290px, 80cqi, 460px); margin: 0 -14px; --map-corner: 0; }
-  .count { order: 1; min-height: 60px; }
+  .count { order: -1; min-height: 60px; }
   .this { order: 2; padding: 0; }
   .herds { order: 1; align-self: auto; --choice-size: 13px; height: auto; max-width: none; padding: 14px 0 0; }
   .watching { order: 3; padding-top: 22px; }

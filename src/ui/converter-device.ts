@@ -68,7 +68,6 @@ export class ConverterDevice extends OutputDevice {
         .hint=${converter.advice.audioConverterBypass}
         .settings=${this.writtenDials} .recipes=${converterPresets.map(item => ({ ...item, patch: localPatch(this.bus, item.patch) }))}>
         <div slot="modulation">${this.routing(this.ports.audioConverterBypass, 'Bitcrusher bypass')}</div>
-        <small class="scope">${this.summary(s)}</small>
       </device-strip>
       <section class="chassis" aria-label="Stereo sampler and bitcrusher">
         <header class="badge"><b>BITCRUSHER</b><i></i><span>WF 16 &nbsp; / &nbsp; VALVE SAMPLER</span></header>
@@ -102,6 +101,7 @@ export class ConverterDevice extends OutputDevice {
         </div>
         <div class="lattice">
           <div class="clock-rail">
+            <small class="scope">${this.summary(s)}</small>
             ${this.indexed(this.ports.audioConverterBank, 'Range')}
             ${this.indexed(this.ports.audioConverterNoise, 'Dither shape')}
           </div>

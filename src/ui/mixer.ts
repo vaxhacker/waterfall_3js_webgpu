@@ -5,6 +5,7 @@ import { sourceIcon } from '@waterfallsim/studio/ui/app-activity'
 import { brand } from '@waterfallsim/studio/app/brand'
 import { html, nothing, type PropertyValues } from 'lit'
 import { keyed } from 'lit/directives/keyed.js'
+import { cache } from 'lit/directives/cache.js'
 import { repeat } from 'lit/directives/repeat.js'
 import { anySolo, clearSwitches, mixKey, mixerBuses, noSignal, type Bus, type MeterReader } from '@waterfallsim/studio/scene/mixer'
 import { tapeReturns } from '@waterfallsim/studio/scene/tape-design'
@@ -524,10 +525,10 @@ export class SoundMixer extends AudioPanel {
         ${maker}
         ${this.short || this.haptic ? nothing : this.utilities()}
       </div>
-      ${this.short ? nothing : html`<section id="devices" class="editor" @focus-mix=${(e: CustomEvent<Parameter>) => { this.mapping = e.detail }} aria-label=${name+' signal chain'}>
+      ${cache(this.short ? html`` : html`<section id="devices" class="editor" @focus-mix=${(e: CustomEvent<Parameter>) => { this.mapping = e.detail }} aria-label=${name+' signal chain'}>
         ${this.haptic ? html`<haptic-chain .audio=${this.audio}
           .running=${this.audioState === 'running' && !this.paused}></haptic-chain>` : keyed(this.track,this.rack())}
-      </section>`}`
+      </section>`)}`
   }
 }
 customElements.define('sound-mixer',SoundMixer)

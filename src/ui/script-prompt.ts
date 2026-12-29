@@ -9,6 +9,7 @@ import { choices, isChoice, settingLabel } from '@waterfallsim/studio/ui/catalog
 import { completion, nothingNext, type Candidate, type Completion } from '@waterfallsim/studio/ui/completion'
 import type { Field } from '@waterfallsim/studio/ui/fields'
 import { bindingChoices } from '@waterfallsim/studio/ui/script-bindings'
+import { operations } from '@waterfallsim/studio/ui/script-automation'
 import { accepts, allFields, fieldNamed, isNumber, isToggle, valueWords } from '@waterfallsim/studio/ui/script-names'
 import { things } from '@waterfallsim/studio/ui/script-things'
 import type { AppView } from '@waterfallsim/studio/ui/scene-script'
@@ -246,6 +247,11 @@ const fieldAt = ({ head, args }: Place): Field | undefined => head === 'set' ? f
 
 function strings(place: Place, settings: Settings, app: AppView, own: readonly string[]): Candidate[] {
   const { head, args, typed, parent, previous, before } = place
+  if (parent && operations.has(parent)) {
+    if (previous !== ':') return names(Object.keys(operations.get(parent)!.inputSchema.properties))
+    const spec = operations.get(parent)!.inputSchema.properties[before]
+    return spec && 'enum' in spec && Array.isArray(spec.enum) ? names(spec.enum.filter(s => typeof s === 'string')) : []
+  }
   if (parent === 'set') {
     if (previous === ':') {
       const key = fieldNamed(before)
@@ -305,6 +311,8 @@ export function scriptCompletion(line: string, caret: number, settings: Settings
     return nothingNext
   }
   if (parent && !arg) {
+    const operation = operations.get(parent)
+    if (operation) return suggest(place, names(Object.keys(operation.inputSchema.properties)))
     if (parent === 'set') return suggest(place, matchingFields(typed, settings))
     if (parent === 'bindInput') return suggest(place, names(['amount', 'shape', 'attack', 'release', 'mode']))
     if (parent === 'gamepads') return suggest(place, names(['enabled', 'deadZone']))
