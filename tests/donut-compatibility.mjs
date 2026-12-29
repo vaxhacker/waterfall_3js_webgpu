@@ -104,5 +104,9 @@ for (const guide of sdk.GUIDES) {
   assert.deepEqual(text, old.SENTENCES[guide.id], guide.id)
   steps += text.length
 }
+// Both implementations could lose a preset, operation or lesson together.
+// Pin the size of the verified corpus independently of either catalog.
+assert.deepEqual({points, transforms, recalls, steps}, {
+  points:185328, transforms:1512, recalls:3564, steps:157,
+})
 console.log('Matched math-donuts on', points, 'point readings,', transforms, 'list changes,', recalls, 'preset recalls and', steps, 'guide steps.')
-
