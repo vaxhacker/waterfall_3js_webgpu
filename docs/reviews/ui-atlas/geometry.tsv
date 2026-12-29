@@ -1,0 +1,75 @@
+case	capture	element	x	y	width	height	center_x	center_y	intersection_pct
+label wrap	1420/drop.webp	LFO A · Object radius	21	291.6	16.9	21	29.45	302.1	100
+label wrap	1420/drop.webp	LFO A · Release height	114.8	302.4	16.9	21	123.25	312.9	100
+label wrap	1420/drop.webp	LFO A · Throw speed	208.5	291.6	16.9	21	216.95	302.1	100
+label wrap	390/drop.webp	LFO A · Object radius	21	298.6	20.4	21	31.2	309.1	100
+label wrap	390/drop.webp	LFO A · Release height	133	298.6	20.4	21	143.2	309.1	100
+label wrap	390/drop.webp	LFO A · Throw speed	245	298.6	20.4	21	255.2	309.1	100
+label wrap	320/drop.webp	LFO A · Object radius	18	281.3	16.5	21	26.25	291.8	100
+label wrap	320/drop.webp	LFO A · Release height	108	281.3	16.5	21	116.25	291.8	100
+label wrap	320/drop.webp	LFO A · Throw speed	198	281.3	16.5	21	206.25	291.8	100
+reset scope	1420/monolith.webp	Restore 9 ∶ 4 ∶ 1	79.6	553.5	112.4	31	135.8	569.0	100
+reset scope	1420/monolith.webp	Reset Shape	733.5	579	97.4	31	782.2	594.5	100
+reset scope	390/monolith.webp	Restore 9 ∶ 4 ∶ 1	130.8	837.8	112.4	31	187.0	853.3	0
+reset scope	390/monolith.webp	Reset Shape	138.3	1286.8	97.4	31	187.0	1302.3	0
+reset scope	320/monolith.webp	Restore 9 ∶ 4 ∶ 1	95.8	865.7	112.4	31	152.0	881.2	0
+reset scope	320/monolith.webp	Reset Shape	103.3	1314.7	97.4	31	152.0	1330.2	0
+mode visibility	1420/headworks.webp	Gate preset	264.4	55	260.6	32	394.7	71.0	100
+mode visibility	1420/headworks.webp	Vertical gate target	137.7	145.9	60.9	93.4	168.15	192.6	100
+mode visibility	1420/headworks.webp	Gate type	227.5	387.8	112	24	283.5	399.8	100
+mode visibility	1420/headworks.webp	Gate opening	227.5	440.8	199.2	20	327.1	450.8	100
+mode visibility	390/headworks.webp	Gate preset	85.8	96	277.2	32	224.4	112.0	100
+mode visibility	390/headworks.webp	Vertical gate target	131.9	185.9	58.2	93.4	161.0	232.6	100
+mode visibility	390/headworks.webp	Gate type	11	861.9	112	24	67.0	873.9	0
+mode visibility	390/headworks.webp	Gate opening	11	914.9	352	20	187.0	924.9	0
+mode visibility	320/headworks.webp	Gate preset	86.8	94	205.2	32	189.4	110.0	100
+mode visibility	320/headworks.webp	Vertical gate target	107.5	181.5	47	93.4	131.0	228.2	100
+mode visibility	320/headworks.webp	Gate type	11	899.1	112	24	67.0	911.1	0
+mode visibility	320/headworks.webp	Gate opening	11	952.1	282	20	152.0	962.1	0
+layer size	1420/wf2080.webp	Layer 1, Silk saws	520.8	288.8	44	42	542.8	309.8	100
+layer size	1420/wf2080.webp	Layer 2, Phase pulse	574.8	288.8	44	42	596.8	309.8	100
+layer size	1420/wf2080.webp	Layer 3, Frost	520.8	340.8	44	42	542.8	361.8	100
+layer size	1420/wf2080.webp	Layer 4, Vox ah	574.8	340.8	44	42	596.8	361.8	100
+layer size	390/wf2080.webp	Layer 1, Silk saws	197	465.6	33.5	44	213.75	487.6	100
+layer size	390/wf2080.webp	Layer 2, Phase pulse	240.5	465.6	33.5	44	257.25	487.6	100
+layer size	390/wf2080.webp	Layer 3, Frost	284	465.6	33.5	44	300.75	487.6	100
+layer size	390/wf2080.webp	Layer 4, Vox ah	327.5	465.6	33.5	44	344.25	487.6	100
+layer size	320/wf2080.webp	Layer 1, Silk saws	197	430	16	44	205.0	452.0	100
+layer size	320/wf2080.webp	Layer 2, Phase pulse	223	430	16	44	231.0	452.0	100
+layer size	320/wf2080.webp	Layer 3, Frost	249	430	16	44	257.0	452.0	100
+layer size	320/wf2080.webp	Layer 4, Vox ah	275	430	16	44	283.0	452.0	100
+title space	1420/designer.webp	Used routes only · Waterfall Designer	802.6	7	100.4	30	852.8	22.0	100
+title space	1420/designer.webp	Fold Waterfall Designer	911	5	34	34	928.0	22.0	100
+title space	1420/designer.webp	Close Waterfall Designer	949	5	34	34	966.0	22.0	100
+title space	390/designer.webp	Used routes only · Waterfall Designer	247	5	40	40	267.0	25.0	100
+title space	390/designer.webp	Fold Waterfall Designer	295	8	34	34	312.0	25.0	100
+title space	390/designer.webp	Close Waterfall Designer	333	8	34	34	350.0	25.0	100
+title space	320/designer.webp	Used routes only · Waterfall Designer	177	5	40	40	197.0	25.0	100
+title space	320/designer.webp	Fold Waterfall Designer	225	8	34	34	242.0	25.0	100
+title space	320/designer.webp	Close Waterfall Designer	263	8	34	34	280.0	25.0	100
+footer clearance	1420/panford.webp	Turn on	559.7	180.2	162.5	60	640.95	210.2	100
+footer clearance	1420/panford.webp	Edit value · Pitch	63.9	466.1	21.3	18	74.55	475.1	100
+footer clearance	390/panford.webp	Turn on	113.7	371.2	162.5	60	194.95	401.2	100
+footer clearance	390/panford.webp	Edit value · Pitch	183.9	674.2	21.3	18	194.55	683.2	100
+footer clearance	320/panford.webp	Turn on	81.3	371.2	157.5	60	160.05	401.2	100
+footer clearance	320/panford.webp	Edit value · Pitch	148.9	674.2	21.3	18	159.55	683.2	100
+adjacent centers	1420/toolbar.webp	Previous preset	229.8	36.8	34	34	246.8	53.8	100
+adjacent centers	1420/toolbar.webp	Hidden Sanctuary	264.8	36.8	324.4	34	427.0	53.8	100
+adjacent centers	1420/toolbar.webp	Next preset	590.3	36.8	34	34	607.3	53.8	100
+adjacent centers	390/toolbar.webp	Hidden Sanctuary	40	20.8	140.3	34	110.15	37.8	100
+adjacent centers	320/toolbar.webp	Hidden Sanctuary	32	18.8	98.3	34	81.15	35.8	100
+band control	944/rack-eq.webp	Edit value · Gain	842.7	370.5	58.6	21	872.0	381.0	100
+band control	944/rack-eq.webp	Edit value · Frequency	89.3	556	51.4	21	115.0	566.5	100
+band control	374/rack-eq.webp	Edit value · Gain	253.3	783.3	58.6	21	282.6	793.8	100
+band control	374/rack-eq.webp	Edit value · Frequency	43.3	936.3	51.4	21	69.0	946.8	100
+band control	304/rack-eq.webp	Edit value · Gain	122.7	903.3	58.6	21	152.0	913.8	100
+band control	304/rack-eq.webp	Edit value · Frequency	55.3	1056.3	51.4	21	81.0	1066.8	100
+speed	944/rack-tape.webp	Standard tape speed	824	14	120	29	884.0	28.5	100
+speed	944/rack-tape.webp	Edit value · Speed	57.7	695.1	80.3	21	97.85	705.6	100
+speed	944/rack-tape.webp	Speed rotor	71.8	642.1	52	52	97.8	668.1	100
+speed	374/rack-tape.webp	Standard tape speed	40.8	65	333.3	29	207.45	79.5	100
+speed	374/rack-tape.webp	Edit value · Speed	29.5	1176.6	80.3	21	69.65	1187.1	100
+speed	374/rack-tape.webp	Speed rotor	43.7	1123.6	52	52	69.7	1149.6	100
+speed	304/rack-tape.webp	Standard tape speed	40.8	65	263.3	29	172.45	79.5	100
+speed	304/rack-tape.webp	Edit value · Speed	41.4	1344.2	80.3	21	81.55	1354.7	100
+speed	304/rack-tape.webp	Speed rotor	55.5	1291.2	52	52	81.5	1317.2	100
