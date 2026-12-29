@@ -1,7 +1,8 @@
 import { html, svg } from 'lit'
-import { add, directionOf, directionRGB, fmtNum, fmtPair, lengthOf, SHAPES, termPair, type Pair } from '@waterfallsim/donut/math'
-import { lineAlong, positionsFor, readBack } from '@waterfallsim/donut/math/analyse'
+import { add, directionOf, directionRGB, fmtDeg, stripLineNote, fmtNum, fmtPair, lengthOf, SHAPES, termPair, type Pair } from '@waterfallsim/donut/math'
+import { compareSpectrum, lineAlong, positionsFor } from '@waterfallsim/donut/math/analyse'
 import { readPoint, sample, type Scene } from '@waterfallsim/donut/scene'
+import { isPrime } from '@waterfallsim/donut/math/primes'
 import type { Look } from '@waterfallsim/donut/guides'
 
 export const ink = (degrees: number) => 'rgb(' + directionRGB(degrees).join(',') + ')'
@@ -58,15 +59,46 @@ export function corkscrew(s: Scene, look: Look) {
 }
 
 export function spectrum(s: Scene) {
+  const shape = SHAPES[s.shapeId]
   const fixed = s.lineAxis === 'u' ? s.probe.v : s.probe.u
-  const bins = sample(s, () => readBack(SHAPES[s.shapeId], s.terms, fixed, -99, 99, 720, s.lineAxis))
-  const peak = Math.max(1, ...bins.map(b => b.length))
-  return html`<svg class="plot" viewBox="0 0 320 120" role="img" aria-label="Wave sizes from −99 through 99">
-    ${bins.map(({ k, length }) => svg`<path stroke=${ink(k * 19)} stroke-width="1.4"
-      d=${'M' + xy(160 + k * 1.55, 114) + 'v' + (-108 * length / peak)}/>`)}
-  </svg><div class="row"><span>−99</span><span>0</span><span>99</span></div>
-  ${bins.filter(b => b.length > 1e-6).sort((a,b) => b.length - a.length).map(b =>
-    html`<div class="row"><b>Wave ${b.k}</b><output>${fmtPair(b.pair)} · ${fmtNum(b.length)}</output></div>`)}`
+  const { bins, count, limit, fractional } = sample(s, () => compareSpectrum(shape, s.terms, fixed, s.lineAxis))
+  const peak = Math.max(1, ...bins.map(b => Math.max(b.length, b.input ? lengthOf(b.input) : 0)))
+  const width = 310 / bins.length
+  const y = (value: number) => 110 - 104 * value / peak
+  const rows = bins.filter(b => b.length > 1e-6 || (b.input && lengthOf(b.input) > 1e-6))
+    .sort((a,b) => b.length - a.length)
+  const reasons = new Set(rows.filter(b => b.residual === null || b.residual > 1e-6).flatMap(b => b.reasons))
+  const note = stripLineNote(shape, s.lineAxis, fixed)
+  const describe = (p: Pair) => {
+    const d = directionOf(p)
+    return fmtPair(p) + ' · ' + fmtNum(lengthOf(p)) + (d === null ? '' : ' at ' + fmtDeg(d))
+  }
+  return html`<small>Solid · measured length　Outline · original length<br>
+    ${count} midpoints along ${shape[s.lineAxis].plain} · peak scale ${fmtNum(peak)}</small>
+    <svg class="plot" viewBox="0 0 320 120" role="img" aria-label="Measured and original wave sizes">
+      ${bins.map(({ k, length, input, pair }) => {
+        const left = 160 + k * width
+        const top = input ? y(lengthOf(input)) : 110
+        return svg`<g><title>${k} · ${describe(pair)}</title>
+          <rect x=${left - .3*width} width=${.6*width} y=${y(length)} height=${110-y(length)} fill="#70dbff"/>
+          ${top < 110 ? svg`<rect x=${left - .43*width} width=${.86*width} y=${top}
+            height=${110-top} fill="none" stroke="#ffa561"/>` : ''}
+          ${limit > 12 && isPrime(k) ? svg`<circle cx=${left} cy="115" r="1.5" fill="#ffd381"/>` : ''}</g>`
+      })}
+      <path d="M5 110H315" stroke="#a0bcde"/>
+    </svg><div class="row"><span>−${limit}</span><span>0</span><span>${limit}</span></div>
+    ${limit > 12 ? html`<small>Gold dots mark primes.</small>` : ''}
+    ${note ? html`<small>${note}</small>` : ''}
+    ${fractional.length ? html`<small>${fractional.join(', ')} · fractional waves spread into nearby whole bins.</small>` : ''}
+    ${reasons.has('fade') ? html`<small>The surface scales each input by
+      ${shape.family === 'sphere' ? 'sin(T)' : 'radius'} raised to |n|.</small>` : ''}
+    ${reasons.has('cancel') ? html`<small>Terms sharing an index can reinforce or cancel along this line.</small>` : ''}
+    ${reasons.has('other') ? html`<small>This coordinate has no input frequency. The bars describe its profile.</small>` : ''}
+    ${!shape[s.lineAxis].wraps ? html`<small>The full coordinate interval counts as one turn.</small>` : ''}
+    ${rows.length ? rows.map(b => html`<section><b>Wave ${b.k}</b>
+      <output>Read ${describe(b.pair)}${b.input ? html`<br>Put in ${describe(b.input)}
+        <br>Distance ${fmtNum(b.residual!)}` : ''}</output></section>`)
+      : html`<p>All tested amounts are zero to six decimal places.</p>`}`
 }
 
 export function trace(values: number[]) {

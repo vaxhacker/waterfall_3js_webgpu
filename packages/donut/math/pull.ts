@@ -378,3 +378,10 @@ export function putBack(terms: Term[], back: Pick<Term, 'n' | 'm' | 'amount'>[],
   }
   return out;
 }
+
+/** Include exactly the grid points already visited. A sample contributes
+ * at its own abscissa, never half an interval before it. */
+export function pullIndex(fraction: number, count: number): number {
+  if (!Number.isFinite(fraction) || !Number.isInteger(count) || count < 1) throw RangeError('Invalid sampling grid')
+  return Math.max(0, Math.min(count - 1, Math.floor(fraction * count + 1e-9)))
+}

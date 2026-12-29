@@ -579,3 +579,20 @@ export function niceTop(v: number): number {
 }
 
 /* (evenSamples, for the Samples panel, went to mothball/src/core/analyse.ts with the panel: SPEC 63.1.) */
+
+/** Compare midpoint Fourier coefficients and the original list in the same
+ * coordinate. A shape without a second frequency has no input to compare
+ * along v. Keep the complex residual, even for two lengths that agree. */
+export function compareSpectrum(shape: Shape, terms: Term[], fixed: number, axis: Axis = 'u') {
+  const by = axis === 'u' ? 'n' : 'm'
+  const limit = Math.min(99, Math.max(8, ...terms.filter(t => lengthOf(t.amount) > 1e-12)
+    .map(t => Math.ceil(Math.abs(t[by])))))
+  const count = readBackCount(shape, terms, -limit, limit, 720, axis)
+  const missing = axis === 'v' && shape.m === 'unused'
+  const bins = readBack(shape, terms, fixed, -limit, limit, count, axis).map(b => {
+    const input = missing ? null : putIn(terms, b.k, by)
+    const residual = input && Math.hypot(b.pair.x - input.x, b.pair.y - input.y)
+    return { ...b, input, residual, reasons: readBackReasons(shape, terms, b.k, axis) }
+  })
+  return { bins, count, limit, fractional: axis === 'u' ? notWhole(terms).map(t => t.n) : [] }
+}

@@ -3,14 +3,14 @@ import { test } from 'node:test'
 import { build } from 'esbuild'
 
 const { outputFiles } = await build({
-  stdin: { contents: ['scene', 'math', 'guides', 'lessons', 'math/pull', 'calculator', 'calculus', 'research', 'encyclopedia', 'sources'].map(id =>
+  stdin: { contents: ['scene', 'math', 'guides', 'lessons', 'math/pull', 'math/analyse', 'calculator', 'calculus', 'research', 'encyclopedia', 'sources'].map(id =>
     "export * from '@waterfallsim/donut/" + id + "'").join('\n'), resolveDir: process.cwd() + '/packages/donut' },
   bundle: true, write: false, format: 'esm', platform: 'neutral', target: 'es2022',
 })
 const {
   DonutDocument, opening, recall, sample, position, readPoint, addNumber, encodeScene, decodeScene,
   SHAPE_IDS, SHAPES, PRESETS, GUIDES, lesson, pullOnLine, OPS, spreadNow,
-  calculate, integrate, differentiate, calculus, gridTrial, gridSurvey, catalog, searchArticles, worked, presetTerms, studies, tableCsv, references, controlArticles,
+  pullIndex, compareSpectrum, calculate, integrate, differentiate, calculus, gridTrial, gridSurvey, catalog, searchArticles, worked, presetTerms, studies, tableCsv, references, controlArticles,
 } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 
 test('the opening field stores 2 cis(u) + cis(3u) and its two amounts can be recovered', () => {
@@ -168,4 +168,29 @@ test('the encyclopedia contains cited experiments with repeatable rows and setti
   const [row] = controlArticles([{ key:'zoom', label:'Zoom', reading:'2×', app:'Camera', domain:'0.4× to 4×' }])
   assert.match(row.summary,/Camera · 2×/)
   assert.ok(row.paragraphs.some(p => p.includes('0.4× to 4×')))
+})
+
+test('Read Back distinguishes input from the measured line, including radial decay and phase', () => {
+  const s = opening()
+  const spectrum = (id, v, terms = s.terms) => compareSpectrum(SHAPES[id], terms, v)
+  const full = spectrum('horn', 108)
+  assert.equal(full.limit,8)
+  assert.equal(full.count,1024)
+  assert.ok(full.bins.every(b => b.residual < 1e-10))
+  const disc = spectrum('disc', .5).bins.find(b => b.k === 3)
+  assert.ok(Math.abs(disc.length - .125) < 1e-10)
+  assert.ok(Math.abs(disc.residual - .875) < 1e-10)
+  assert.deepEqual(disc.reasons,['fade'])
+  const rotated = s.terms.map(t => ({...t,n:99,amount:{x:0,y:1}}))
+  const high = spectrum('horn', 108, rotated)
+  assert.equal(high.limit,99)
+  assert.deepEqual(high.bins.at(-1).input,{x:0,y:2})
+  assert.ok(high.bins.at(-1).residual < 1e-10)
+  assert.deepEqual(spectrum('horn', 108, addNumber(s.terms, 2.5)).fractional,[2.5])
+})
+
+test('a sparse running mean adds each sample at its own position, including the last one', () => {
+  assert.deepEqual([0,.23,.25,.4999,.5,.75,1].map(f => pullIndex(f,4)), [0,0,1,1,2,3,3])
+  assert.equal(pullIndex(.9999,1),0)
+  assert.throws(() => pullIndex(.5,0))
 })

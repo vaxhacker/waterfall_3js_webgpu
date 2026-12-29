@@ -48,3 +48,22 @@ development project use `npm run sdk:donut -- --keep`. Inside that project run `
 and `node headless.mjs`. Run `node --test tests/sdk-donut.test.mjs` in the checkout for the numerical
 regressions, `npm run check:sdk` for the import audit and `npm run sdk:donut -- --browser` for
 the two screen sizes. See [the SDK](../../packages/donut/README.md) and [research notes](RESEARCH.md).
+
+## Compare with the original
+
+Use a trusted local checkout of `vaxhacker/math-donuts` at `76149d957` for this optional check.
+From the WaterfallSim root run
+
+```sh
+node tests/donut-compatibility.mjs /path/to/math-donuts
+```
+
+To test the packed installation, append the consumer directory printed by
+`npm run sdk:donut -- --keep`. No dependencies need to be installed in the original checkout.
+
+The check compares both implementations at the pin and on a 5 × 5 coordinate grid, including
+endpoints. It crosses 108 lists with 11 shapes and six spreads, including combinations outside
+the suggested menus. All 185,328 readings must agree on both components. It also compares all
+eight operations and six codes on each list, and the generated text of every step against the
+157 expected sentences in the original guide tests. This checks the numerical results and the
+guides. The browser check covers the new window controls and gestures separately.

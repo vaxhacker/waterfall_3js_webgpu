@@ -1,11 +1,11 @@
 import { html, svg } from 'lit'
 import { toggleButton } from '@waterfallsim/sdk/controls'
 import { fmtNum, fmtPair, lengthOf, newTermId, SHAPES, type Pair } from '@waterfallsim/donut/math'
-import { positionsFor, pullWithParts, putBack, takeOut, takeOutBlock } from '@waterfallsim/donut/math/pull'
+import { positionsFor, pullIndex, pullOnLine, pullWithParts, putBack, takeOut, takeOutBlock, turnedAt, type Pulled } from '@waterfallsim/donut/math/pull'
 import { blockWords, resultLine, resultText, shelfWords, verdict, whyTable } from '@waterfallsim/donut/math/pull-words'
-import type { Scene } from '@waterfallsim/donut/scene'
+import { readPoint, sample, type Scene } from '@waterfallsim/donut/scene'
 import type { Edit } from '@waterfallsim/donut/settings'
-import { trace } from '@waterfallsim/donut/plots'
+
 
 function paper(paths: Pair[][], i: number) {
   let radius = 1
@@ -20,42 +20,99 @@ function paper(paths: Pair[][], i: number) {
   </svg>`
 }
 
+/** A continuous reference curve and the actual averaging grid are distinct.
+ * Sparse measurements are marked with circles and the mean is a staircase. */
+function steps(dense: Pulled, grid: Pulled, end: Pair[], here: Pair[], f: number) {
+  const n = grid.ts.length
+  const x = (fraction: number) => 8 + 304*fraction
+  return html`<small>Blue · x　Orange · y　Dashed · final mean<br>
+    Vertical marker · position${grid !== dense ? '　Circles · samples used' : ''}</small>
+    ${[dense.stored, dense.turned, grid.soFar].map((data, j) => {
+      const title = ['1 · Stored', '2 · Turned back', '3 · Running mean'][j]!
+      let peak = Math.max(1e-9,lengthOf(end[j]!))
+      for (const p of data) peak = Math.max(peak, lengthOf(p))
+      const y = (v: number) => 41 - 35*v/peak
+      return html`<small>${title} · ±${fmtNum(peak)}</small>
+        <svg class="plot" viewBox="0 0 320 82" role="img" aria-label=${title}>
+          <path d="M8 41H312" stroke="#b9d1ff44"/>
+          <path d=${'M'+x(f)+' 4V78'} stroke="#fff8"/>
+          ${(['x','y'] as const).map(axis => {
+            const path = data.map((p,i) => {
+              const px = x(i/data.length).toFixed(2)
+              const py = y(p[axis]).toFixed(2)
+              return j === 2 && i ? 'H'+px+'V'+py : (i ? 'L' : 'M')+px+' '+py
+            }).join('') + (j === 2 ? 'H312' : 'L312 '+y(end[j]![axis]))
+            const samples = [grid.stored, grid.turned, grid.soFar][j]!
+            return svg`<g stroke=${axis === 'x' ? '#7adfed' : '#ffac71'} fill="none">
+              <path d=${path} stroke-width="1.3"/>
+              ${j === 1 ? svg`<path d=${'M8 '+y(grid.average[axis])+'H312'} stroke-dasharray="4 4"/>` : ''}
+              ${grid === dense ? '' : samples.map((p,i) =>
+                svg`<circle cx=${x(i/n)} cy=${y(p[axis])} r="3"/>`)}
+              <circle cx=${x(f)} cy=${y(here[j]![axis])} r="2.6" fill="white"/>
+            </g>`
+          })}
+        </svg>`
+    })}`
+}
+
 export function pullView(s: Scene, edit: Edit, walk: () => void, moving: boolean) {
-  const shape = SHAPES[s.shapeId], axis = s.lineAxis, k = s.pullK
-  const c = shape[axis], fixed = axis === 'u' ? s.probe.v : s.probe.u
-  const everyPosition = s.averaging === 'every'
-  const N = everyPosition ? positionsFor(s.terms, k, axis) : s.positions
+  const shape = SHAPES[s.shapeId]
   const restore = html`<section><b>Shelf</b><output>${s.shelf.length ? shelfWords(shape, s.shelf) : 'Empty'}</output>
     <button ?disabled=${!s.shelf.length} @click=${() =>
       edit({ terms: putBack(s.terms, s.shelf, newTermId), shelf: [] })}>Put them all back</button></section>`
   if (s.spread !== 'stripes') return html`<p>Choose stripes to isolate a wave along this line.</p>${restore}`
+  return sample(s, () => pullWorksheet(s,edit,walk,moving,restore))
+}
+
+function pullWorksheet(s: Scene, edit: Edit, walk: () => void, moving: boolean, restore: ReturnType<typeof html>) {
+  const shape = SHAPES[s.shapeId], axis = s.lineAxis, k = s.pullK
+  const c = shape[axis], fixed = axis === 'u' ? s.probe.v : s.probe.u
+  const everyPosition = s.averaging === 'every'
+  const N = everyPosition ? positionsFor(s.terms, k, axis) : s.positions
   const { pulled, parts } = pullWithParts(shape, s.terms, axis, fixed, k, N)
   const { average, stored, turned, soFar } = pulled
   const block = takeOutBlock(shape, s.terms, axis, fixed, k, everyPosition, average)
   const data = { shape, terms: s.terms, axis, fixed, k, everyPosition, N, average }
   const why = whyTable(shape, axis, k, everyPosition ? null : N, parts, average)
   const details = verdict(data)
-  const i = Math.min(N-1, Math.round((s.probe[axis] - c.min) / (c.max - c.min) * N))
+  const f = (s.probe[axis] - c.min) / (c.max - c.min)
+  const i = pullIndex(f, N)
+  const here = [readPoint(s), turnedAt(shape,s.terms,axis,fixed,k,s.probe[axis]), soFar[i]!]
+  function plot() {
+    if (s.figure === 'paper') return paper(paths,i)
+    const dense = everyPosition ? pulled : pullOnLine(shape,s.terms,axis,fixed,k,positionsFor(s.terms,k,axis))
+    const end = [readPoint(s,{ ...s.probe, [axis]: c.max }), turnedAt(shape,s.terms,axis,fixed,k,c.max), average]
+    return steps(dense,pulled,end,here,f)
+  }
+  const move = (fraction: number) => edit({ probe: {
+    ...s.probe, [axis]: c.min + (c.max - c.min)*Math.min(1, Math.max(0, fraction)),
+  } }, 'probe')
+  const key = (e: KeyboardEvent) => {
+    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return
+    e.preventDefault()
+    move(f + (e.key === 'ArrowRight' ? 1 : -1) / N)
+  }
   const paths = [stored, turned, soFar]
   const pick = (e: PointerEvent) => {
     const el = e.currentTarget as HTMLElement
     if (e.type === 'pointerdown') el.setPointerCapture(e.pointerId)
     if (!el.hasPointerCapture(e.pointerId)) return
     const box = el.getBoundingClientRect()
-    const f = Math.max(0, Math.min(1, (e.clientX-box.left)/box.width))
-    edit({ probe: { ...s.probe, [axis]: c.min + (c.max - c.min)*f } }, 'probe')
+    const x = (e.clientX-box.left)/box.width
+    move(s.figure === 'paper' ? x : (320*x-8)/304)
   }
   return html`<div class="buttons">${[-3,-2,-1,0,1,2,3,4].map(n =>
     toggleButton({ text: String(n), pressed: n === k, hint: s.terms.some(t => t.n === n) ? 'In the list' : 'Test this wave' },
       () => edit({ pullK: n })))}</div>
     <output>${resultText(resultLine(data))}</output>
     <small>${N} samples along ${c.plain}. Turn each pair back by ${fmtNum(k)} × its angle.</small>
-    <div class="interactive" @pointerdown=${pick} @pointermove=${pick}>
-      ${s.figure === 'paper' ? paper(paths, i) : paths.map((path,j) => html`
-        <small>${['Stored x','Turned x','Average x'][j]}</small>${trace(path.map(p => p.x))}`)}
+    <div class="interactive" tabindex="0" @keydown=${key} @pointerdown=${pick} @pointermove=${pick}>
+      ${plot()}
     </div>
-    <output>Sample ${i+1} · ${fmtNum(pulled.ts[i]!)}${c.unit}<br>Stored ${fmtPair(stored[i]!)}
-      <br>Turned ${fmtPair(turned[i]!)}<br>Mean so far ${fmtPair(soFar[i]!)}</output>
+    <small>Drag or use ← → to move by sample. The endpoint completes the mean.</small>
+    <output>At ${fmtNum(s.probe[axis])}${c.unit} · stored ${fmtPair(here[0]!)}
+      <br>Turned ${fmtPair(here[1]!)}<br>After sample ${i+1} at ${fmtNum(pulled.ts[i]!)}${c.unit}
+      <br>Mean so far ${fmtPair(soFar[i]!)}</output>
     ${toggleButton({ text: moving ? 'Stop' : c.wraps ? 'Go once round' : 'Go once across', pressed: moving }, walk)}
     <button ?disabled=${!!block} @click=${() => {
       const { left, taken } = takeOut(s.terms, k, axis)

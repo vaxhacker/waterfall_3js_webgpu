@@ -16,8 +16,8 @@ For the striped ordinary torus let z(A) = Σ cₙ exp(inA), with A in radians.
 To read cₖ, average z(A)exp(−ikA) over N equally spaced angles starting at zero.
 An integer difference n−k contributes either its full coefficient when N divides the difference,
 or zero by a finite geometric sum. This is the alias identity for a periodic trapezoidal rule
-after demodulation. See [Trefethen and Weideman, SIAM Review 56 (2014), `3, equations 3.7–3.10](https://people.maths.ox.ac.uk/trefethen/sirev56-3_385.pdf#page=11)
-and [NIST DLMF `1.8](https://dlmf.nist.gov/1.8).
+after demodulation. See [Trefethen and Weideman, SIAM Review 56 (2014), §3, equations 3.7–3.10](https://people.maths.ox.ac.uk/trefethen/sirev56-3_385.pdf#page=11)
+and [NIST DLMF §1.8](https://dlmf.nist.gov/1.8).
 
 Shift the grid by half a spacing. Surviving terms n = k + qN get multiplied by (−1)ᑫ.
 Averaging the two grids cancels odd q. Direct 2N sampling gives the same points, cost and result.
@@ -57,7 +57,7 @@ This is a sensitivity analysis of a deliberately selected example.
 terms at 0 and n, with the second rotated by φ. Integrate length over 0° to 360° and divide
 by 360. The exact answer is 4/π because the length is 2|cos((nA+φ)/2)| and the mean of
 |cos| over any whole number of periods is 2/π. We used n in {1,2,3,5,7,11,13,16,17,31,64,99}.
-The resolution is max(512,32n). See [NIST DLMF `3.5(ii)](https://dlmf.nist.gov/3.5#ii)
+The resolution is max(512,32n). See [NIST DLMF §3.5(ii)](https://dlmf.nist.gov/3.5#ii)
 for Simpson’s rule. A cusp breaks the smoothness assumption used in its familiar error bound.
 
 The first 144 tests stepped the phase by 30°. Maximum absolute error in the mean was 6.579 × 10⁻⁷.

@@ -33,23 +33,32 @@ export class DonutDesktop extends LitElement {
   constructor() {
     super()
     this.desktop.install(...this.tools.apps)
-    this.addEventListener('keydown', e => {
-      if (e.defaultPrevented || e.isComposing || this.find('#launcher').matches(':popover-open')) return
-      if (e.key === 'Escape' && !this.hiddenApps && this.desktop.active) {
-        e.preventDefault()
-        this.desktop.close(this.desktop.active)
-        return
-      }
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.altKey &&
-        !(e.composedPath()[0] instanceof HTMLInputElement)) {
-        e.preventDefault()
-        this.tools.move(e.shiftKey)
-      }
-    })
+    this.addEventListener('keydown', this.shortcut)
+  }
+
+  // A control can disappear or disable itself after an edit, moving focus
+  // to the page. Only the independent desktop owns shortcuts on the body.
+  private readonly bodyShortcut = (e: KeyboardEvent) => {
+    if (e.target === this.ownerDocument.body && this.hasAttribute('standalone')) this.shortcut(e)
+  }
+
+  private readonly shortcut = (e: KeyboardEvent) => {
+    if (e.defaultPrevented || e.isComposing || this.find('#launcher').matches(':popover-open')) return
+    if (e.key === 'Escape' && !this.hiddenApps && this.desktop.active) {
+      e.preventDefault()
+      this.desktop.close(this.desktop.active)
+      return
+    }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.altKey &&
+      !(e.composedPath()[0] instanceof HTMLInputElement)) {
+      e.preventDefault()
+      this.tools.move(e.shiftKey)
+    }
   }
 
   override connectedCallback() {
     super.connectedCallback()
+    this.ownerDocument.addEventListener('keydown', this.bodyShortcut)
     let last = this.model.value.dark
     this.unsubscribe = this.model.subscribe(() => {
       if (this.model.value.dark !== last) {
@@ -62,6 +71,7 @@ export class DonutDesktop extends LitElement {
   }
 
   override disconnectedCallback() {
+    this.ownerDocument.removeEventListener('keydown', this.bodyShortcut)
     this.unsubscribe?.()
     this.tools.stop()
     this.surface?.dispose()

@@ -83,7 +83,7 @@ export class DonutApps {
       width = 370): DonutApp => ({
       id, title, icon, hint, width,
       view: () => html`<div class="instrument" @focusin=${() => { this.focus = id }}
-        @pointerdown=${() => { this.focus = id }} @lostpointercapture=${() => this.doc.commit()} @change=${() => this.doc.commit()}>
+        @pointerdown=${() => { this.focus = id }} @lostpointercapture=${() => this.doc.commit()} @keyup=${() => this.doc.commit()} @change=${() => this.doc.commit()}>
         ${view()}${this.errorHome === id && this.error ? html`<p role="alert">${this.error}</p>` : nothing}${help(title)}</div>`,
     })
     const reference = new ReferenceApps(update)
