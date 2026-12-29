@@ -99,6 +99,13 @@ Tour lengths cover one pass. A tour can customize lighting, timing, sound and co
 | [Dub at Low Water](https://thewaterfall.co/#t=1vpbx2w) | 2 min 58 s | 5 | Parallax at Dam Seven | Blue Hour at the Spill |
 | [Night Glass FM](https://thewaterfall.co/#t=ws9cf2) | 2 min 48 s | 7 | Midnight Spillway | The Drowned Arcade |
 | [Crossing Multnomah Creek](https://thewaterfall.co/#t=1rrn40) | 1 min 9 s | 8 | Multnomah Falls | Closed Until the Thaw |
+| [The River Takes a Breath](https://thewaterfall.co/#t=bfqgt) | 1 min 46 s | 8 | Bamboo Downpour | Emerald Falls |
+| [Where Red Goes in Autumn](https://thewaterfall.co/#t=1amxz1o) | 2 min | 8 | Silver Meadow | Golden Hour |
+| [A Furnace Under the Ice](https://thewaterfall.co/#t=4s8sly) | 2 min 10 s | 8 | First Snow | Under the Overhang |
+| [One Drop, Seven Weights](https://thewaterfall.co/#t=1r11o0g) | 1 min 53 s | 7 | The Sand Clock | The Mercurial Well |
+| [The Machine Learns to Count](https://thewaterfall.co/#t=6dkjy) | 1 min 49 s | 7 | Paper Canyon | The Two Operators |
+| [The Ferryman Borrows the Sun](https://thewaterfall.co/#t=1ynzmrj) | 2 min 13 s | 8 | The Aperture Opens | Tithe of Gold |
+| [Flashes · Thunder in Three Rooms](https://thewaterfall.co/#t=19exzh) | 48 s | 3 | Jade Monsoon | Storm Organ |
 
 ## Scenes
 

@@ -10,6 +10,7 @@ const { outputFiles } = await build({
       export { presetIndex, formerScene } from './src/sim/config'
       export * from './src/sim/tours'
       export { tourArrangements } from './src/sim/tour-arrangements'
+      export { tourDirections } from './src/sim/tour-direction'
       export * from './src/sim/tour-timing'
       export * from './src/sim/tour-scrub'
       export { videoTransitions } from './src/sim/switcher'
@@ -46,7 +47,7 @@ const {
   sessionPresets,
   dubNotes,
   cue,
-  cueSettings, catalogMusicTour, tourArrangements,
+  cueSettings, catalogMusicTour, tourArrangements, tourDirections,
   parseTour,
   atTime, tourTiming, trimHold, splitJoin,
   tourShelf,
@@ -98,8 +99,8 @@ const example = {
   ],
 }
 
-test('a retired tour leaves its other scenes in the gallery and its bookmark opens a related tour', async () => {
-  // Some scenes also belong to another tour. Only those should still appear in a show.
+test('retired tour bookmarks keep their destinations when gallery scenes join new programs', async () => {
+  // Shared scenes retain their exact programs. The others return in the seven new tours.
   const shared = new Map([
     ['Parallax at Dam Seven', ['Dub at Low Water']],
     ['Nothing on Channel Three', ['Dub at Low Water', 'Night Glass FM']],
@@ -135,7 +136,11 @@ test('a retired tour leaves its other scenes in the gallery and its bookmark ope
     assert.ok(!tourFlashes(replacement), target)
     for (const scene of titles) {
       const shows = tours.filter(t => t.cues.some(c => c.scene === scene)).map(t => t.name)
-      assert.deepEqual(shows, shared.get(scene) ?? [], scene)
+      if (shared.has(scene)) assert.deepEqual(shows, shared.get(scene), scene)
+      else {
+        assert.equal(shows.length, 1, scene)
+        assert.ok(tours.slice(-7).some(t => t.name === shows[0]), scene)
+      }
       assert.equal(presets[sceneIndex(scene)].name, scene)
     }
   }
@@ -180,6 +185,44 @@ test('older tour files keep automatic and custom panels on edited stops from a r
   assert.deepEqual(tour.cues[1].settings.macroLook, custom)
   assert.equal(tour.cues[2].settings, undefined)
   assert.ok(sameTour(tour, tourShelf(saveTour(null, tour)).tours[0]))
+})
+
+test('the seven new scores cover all 49 unplayed scenes once, on whole bars', () => {
+  const previous = new Set(tours.slice(0, -7).flatMap(t => t.cues.map(c => c.scene)))
+  const missing = presets.map(p => p.name).filter(name => !previous.has(name))
+  const additions = tours.slice(-7)
+  assert.equal(missing.length, 49)
+  assert.deepEqual(additions.flatMap(t => t.cues.map(c => c.scene)).sort(), missing.sort())
+  for (const tour of additions) {
+    for (const { cue, duration } of tourTiming(tour).intervals) {
+      const s = cueView(cue) ?? preset(sceneIndex(cue.scene))
+      const bars = (cue.hold + duration) * s.audioTempo / 240
+      assert.ok(Math.abs(bars - Math.round(bars)) < 1e-9, cue.scene)
+    }
+  }
+  assert.equal(tourTiming(additions[1]).total, 120)
+  assert.equal(additions[4].cues.find(c => c.scene === 'Beat Frequency').hold, 20)
+})
+
+test('the three lightning scenes share a clearly marked show that ends on black', () => {
+  const additions = tours.slice(-7)
+  const storm = additions.at(-1)
+  assert.deepEqual(additions.filter(tourFlashes), [storm])
+  assert.deepEqual(storm.cues.map(c => c.scene), ['Jade Monsoon', 'Hailstone', 'Storm Organ'])
+  const player = new TourPlayer(storm)
+  assert.equal(player.blackout, 1)
+  player.seek(2)
+  player.tick(player.current.hold)
+  assert.ok(player.ended && player.held && !player.next)
+  assert.equal(player.blackout, 1)
+})
+
+test('factory direction leaves a saved namesake and its camera alone', () => {
+  const night = tours.find(t => t.name === 'Opening night')
+  assert.equal(night.cues[0].waterReveal, 13)
+  assert.equal(night.cues[1].shot.push, 6)
+  const mine = { name: night.name, loop: false, cues: [cue(night.cues[1].scene, 12, 'Cut')] }
+  assert.deepEqual(tourShelf(saveTour(null, mine)).tours, [mine])
 })
 
 test('the music panel plays the catalog score with an independent intensity dial', () => {
@@ -246,11 +289,16 @@ test('all directed tours fit in a single shelf and reopen with every camera and 
   // Preserve the original shelf budget, counting existing keys even when a
   // new arrangement changes their values. Bound the extra data separately.
   const original = JSON.parse(saved)
-  let banks = 0, routes = 0, listening = 0
+  let banks = 0, routes = 0, listening = 0, directions = 0
   for (const entry of original) {
     const reel = reels.find(r => r.name === entry.name)
     for (const [i, c] of (entry.shots ?? entry.cues).entries()) {
       assert.ok(JSON.stringify(c).length < 3 * 1024, c.scene)
+      for (const key of Object.keys(tourDirections[entry.name]?.[i + 1] ?? {})) {
+        if (Object.hasOwn(reel.cues[i], key)) continue
+        directions += JSON.stringify(c[key]).length + key.length + 4
+        delete c[key]
+      }
       const score = tourArrangements[entry.name]?.[i + 1]
       for (const key of Object.keys(c.patch ?? {})) {
         if (Object.hasOwn(reel.cues[i].patch ?? {}, key)) continue
@@ -265,7 +313,8 @@ test('all directed tours fit in a single shelf and reopen with every camera and 
   }
   assert.ok(JSON.stringify(original).length < 128 * 1024)
   assert.ok(banks < 27 * 1024 && routes < 7 * 1024 && listening < 6 * 1024)
-  assert.ok(saved.length < 166 * 1024)
+  assert.ok(directions < 6 * 1024)
+  assert.ok(saved.length < 172 * 1024)
   const { tours: loaded, unavailable } = tourShelf(saved)
   assert.deepEqual(unavailable, [])
   assert.equal(loaded.length, directed.length)
@@ -625,7 +674,7 @@ test('malformed settings are preserved on the shelf even when the payload is fal
 })
 
 test('tour loop toggles preserve the dwell clock and never edit the library or cut off a return', () => {
-  assert.ok(tours.every((t) => t.loop))
+  assert.deepEqual(tours.filter(t => !t.loop).map(t => t.name), ['Flashes · Thunder in Three Rooms'])
   const library = tours[0]
   const copy = structuredClone(library)
   const player = new TourPlayer(library)
