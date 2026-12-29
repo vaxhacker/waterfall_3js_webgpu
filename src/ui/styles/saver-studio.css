@@ -12,8 +12,8 @@
   --desk-mid: #191932;
   --desk-control: linear-gradient(90deg, #fff 1px, #c5cad2 1px 4px, #6a707c 4px 5px, white 5px 6px, #bec2c6 6px 8px, #73767a 8px);
   --desk-highlight: linear-gradient(#606060 0 1px, #151515 1px 2px, #eee 2px 3px, #fff 3px);
-  --desk-track: 4px;
-  --desk-thumb: 9px;
+  --slider-track-height: 4px;
+  --slider-thumb-width: 9px;
   --desk-field: none;
   --desk-corner: 0;
   --desk-field-bg: #ebeef1;

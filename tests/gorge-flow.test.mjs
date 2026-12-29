@@ -5,6 +5,8 @@ import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
 import { build } from 'esbuild'
 import { nativeGpu } from './native-gpu.mjs'
+import { shaderProof } from './shader-proof.mjs'
+import { withParts } from './wgsl-parts.mjs'
 
 const { outputFiles } = await build({
   stdin: {
@@ -13,6 +15,7 @@ const { outputFiles } = await build({
       export { pipelinePlan } from './src/gpu/pipelines'
       export { gorgeForm, landingZ, leaning, lowerDrop, lowerLipZ, upperLevel } from './src/sim/basalt-gorge'
       export { coursePoint, gorgePath, lowerPace, poolFlights } from './src/sim/gorge-flow'
+      export { CascadeTransit, poolFeed, poolTravel } from './src/sim/cascade'
       export { riverFlow } from './src/sim/discharge'
       export { slideBlow } from './src/sim/slide-flow'
       export { liquidTint } from './src/sim/water-stain'
@@ -59,6 +62,112 @@ test('the pool between the falls lies over its bed and reaches the lower lip', (
   }
   assert.ok(Math.abs(m.upperLevel - lip.y) < 0.11)
 })
+
+test('the bowl behind the bridge opens around two staggered shelves and drains through a narrower notch', () => {
+  const depth = (side, z) => m.upperLevel - form.top(-.71 + m.leaning(z) + side, z)
+  function channelWidth(z) {
+    let wet = 0
+    for (let i = -70; i <= 70; i++) if (depth(i * .02, z) > .05) wet += .02
+    return wet
+  }
+  assert.ok(channelWidth(-1.3) > 2 * channelWidth(1))
+  for (const [side, z] of [[.67, -.28], [-.53, .42]]) {
+    assert.ok(depth(0, z) > .24, 'clear centre')
+    assert.ok(depth(side, z) < .09, 'stone at the waterline')
+    assert.ok(depth(-side, z) > .15, 'open water opposite the shelf')
+  }
+})
+
+test('the current gathers speed through the notch and meets each sheet across its full width', () => {
+  const flight = 1 + m.poolFlights + m.lowerPace(scene)
+  const path = m.gorgePath(scene, 10.5)
+  for (const x of [-.5, 0, .5]) {
+    const foot = m.coursePoint(scene, 0, x, 1, 1)
+    const lip = m.coursePoint(scene, 1, x, 0, 1)
+    const at = u => path(x, (1 + m.poolFlights * u) / flight)
+    for (const key of ['x', 'y', 'z', 'half']) {
+      assert.ok(Math.abs(at(0)[key] - foot[key]) < 1e-10)
+      assert.ok(Math.abs(at(1)[key] - lip[key]) < 1e-10)
+    }
+    let last = foot, prior = 0
+    for (let i = 1; i <= 64; i++) {
+      const p = at(i / 64)
+      assert.ok(p.z - last.z > prior && p.y <= last.y && p.half <= last.half)
+      prior = p.z - last.z
+      last = p
+    }
+  }
+})
+
+test('closing the tap keeps the second sheet until the saved runoff drains', () => {
+  const transit = new m.CascadeTransit()
+  const s = { ...scene, fallDelay: 1, flow: 0, fallSmoothing: 0, fallDirection: 1 }
+  const runoff = Array(16).fill(0)
+  runoff[8] = 12
+  transit.restore({ seconds: 12, cycles: 3, profile: Array(16).fill(0), runoff })
+  assert.equal(transit.flowing(s, 0), true)
+  assert.equal(transit.flowing({ ...s, region: 'Cedar ravine' }, 0), false)
+  assert.equal(transit.flowing({ ...s, fallDelay: 0 }, 0), false)
+  for (let i = 0; i < 240; i++) transit.advance(s, 1 / 120, 0, .1)
+  assert.equal(transit.flowing(s, 0), false)
+})
+
+test('ticks keep the upper mist and mass balance separate from lower wave impulses', () => {
+  const transit = new m.CascadeTransit()
+  const s = { ...scene, fallDelay: 1, fallDirection: 0, realPace: 1 }
+  const runoff = Array.from({ length: 16 }, (_, i) => 15 - i)
+  transit.restore({ seconds: 12, cycles: 3, profile: Array(16).fill(16), runoff })
+  const landed = 16 - (m.poolFlights + m.lowerPace(s)) * 15
+  transit.advance(s, 0, 0, 1)
+  transit.advance({ ...s, fallDelay: .5 }, 0, 2, 1)
+  assert.equal(transit.discharge(1), 16)
+  assert.ok(Math.abs(transit.discharge(1, true) - landed) < 1e-6)
+  assert.ok(Math.abs(transit.discharge(0, true) - (landed + 2) / 2) < 1e-6)
+  assert.equal(m.poolFeed({ ...s, region: 'Cedar ravine' }, transit, 0), 16)
+  assert.equal(m.poolTravel({ ...s, region: 'Cedar ravine' }), 1)
+})
+
+test('the upper pool, spill and lower impact sample one travelling discharge',
+  { skip: !process.env.CASCADE_DAWN }, async () => {
+    // A closed tap with a ramp still in transit. A sample clamped to the
+    // first foot would incorrectly read 16 all the way to the second pool.
+    const constants = text.match(/const (?:LOWER_DROP|POOL_FLIGHTS|POOL_GATHER)=[\d.]+;/g)
+    assert.equal(constants.length, 3)
+    const code = await withParts(`
+      ${constants.join('\n')}
+      var<private> g:Globals;
+      @group(0) @binding(0) var<storage,read_write> out:array<vec4f>;
+      @compute @workgroup_size(32) fn proof(@builtin(global_invocation_id) i:vec3u){
+        let d = f32(i.x) / 31.;
+        g.realLand.y = 189.;
+        g.fallPace = vec4f(0., 0., 1., pow(6.4 / 189., .5 * d));
+        g.fallMotion.x = f32(i.y);
+        g.timing = vec4f(1., 1., 1., 0.);
+        g.discharge[3].w = 16.;
+        for (var k = 0u; k < 16u; k++) {
+          g.runoff[k / 4u][k % 4u] = 15. - f32(k);
+        }
+        let lane = poolLane(d);
+        out[i.x + 32u * i.y] = vec4f(lane, gorgeDischarge(lane), gorgeDischarge(lowerLane(0.)), gorgeDischarge(lowerLane(1.)));
+      }`, 'gorge-water', 'gorge-timing', 'common')
+    const data = await shaderProof(process.env.CASCADE_DAWN, code, 32, 2)
+    const path = m.gorgePath(scene, 10.5)
+    const foot = m.coursePoint(scene, 0, 0, 1, 1)
+    const duration = m.poolTravel(scene)
+    const transit = new m.CascadeTransit()
+    transit.runoff.set(Array.from({ length: 16 }, (_, i) => 15 - i))
+    for (let i = 0; i < 32; i++) {
+      const d = i / 31
+      const [lane, current, spill, landed] = data.slice(128 + 4 * i, 132 + 4 * i)
+      assert.ok(Math.abs(path(0, lane / duration).z - (foot.z + d * (m.lowerLipZ - foot.z))) < 1e-5)
+      assert.ok(Math.abs(current - (16 - 15 * (lane - 1))) < 1e-4)
+      assert.ok(Math.abs(spill - (16 - 15 * m.poolFlights)) < 1e-4)
+      const age = m.poolFlights + m.lowerPace({ realPace: d })
+      assert.ok(Math.abs(landed - Math.max(0, 16 - 15 * age)) < .001)
+      assert.ok(Math.abs(landed - m.poolFeed({ ...scene, realPace: d, fallDelay: 1 }, transit, 0)) < .001)
+      assert.deepEqual([...data.slice(4 * i + 1, 4 * i + 4)], [0, 0, 0])
+    }
+  })
 
 test('the foam of the lower pool lies where the lower fall lands', async () => {
   const [, x, z] = compactShader(await readFile('src/gpu/pool.wgsl', 'utf8')).match(/GORGE_LANDING=vec2f\((-?[\d.]+),([\d.]+)\)/).map(Number)

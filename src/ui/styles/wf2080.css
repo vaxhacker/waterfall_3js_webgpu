@@ -15,7 +15,7 @@ article {
   --desk-field-ink: #fff;
   --control-scheme: rack;
   --control-chrome: rack;
-  --desk-thumb: 28px;
+  --slider-thumb-width: 28px;
   --value-size: 13px;
   --value-weight: 700;
   --value-pad: 1px 2px;

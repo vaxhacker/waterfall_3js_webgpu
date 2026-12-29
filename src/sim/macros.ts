@@ -1,6 +1,7 @@
+import { hardwareChoice } from './hardware'
 import { authoredSettings } from './authored-settings'
 import { logarithmicDial } from './dials'
-import { legacyColorKey } from './material-edits'
+import { legacyControlKey } from './legacy-controls'
 import { retiredSetting } from './legacy'
 import { assignable } from './destinations'
 import { readLibrary } from './macro-library'
@@ -32,7 +33,7 @@ export function canMap(key: string): key is Parameter {
 // Saved mappings can reference retired controls. Keep them readable without
 // advertising them as a destination in the live editor.
 export function availableTarget(key: string): key is Parameter {
-  return canMap(key) && !legacyColorKey(key)
+  return canMap(key) && !legacyControlKey(key)
 }
 
 // A level deliberately set to silence stays there until the player raises
@@ -139,7 +140,7 @@ export function readTarget(item: unknown, used: Set<string>): MacroTarget {
     key,
     low: finite(low, min, max),
     high: finite(high, min, max),
-    home: key.endsWith('GlueSource') || key.endsWith('GlueModel') ? Math.round(pivot) : pivot,
+    home: hardwareChoice(key) || key.endsWith('GlueSource') || key.endsWith('GlueModel') ? Math.round(pivot) : pivot,
     at: finite(at, 0, 100),
     curve: finite(curve, 0.1, 5),
     ...(scale !== undefined ? { scale: scale as MacroScale } : {}),

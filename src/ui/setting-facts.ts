@@ -60,16 +60,17 @@ export function moversOf(s: Settings, field: Field): readonly Mover[] {
   }
   const arm = s.octopus.targets.find(t => t.key === key)
   if (arm) {
-    const source = s.octopus.source
+    const { source, mix } = s.octopus
     const blocked = pictureBlocked(s, key)
-    const by = connected(s, source).filter(name => !blocked || name !== 'Sidechain')
-    for (const [i, slot] of macros(s).entries()) {
+    const by = mix ? mix.sources.map(({ lane }) => typeof lane === 'number' ? signalName(lane) :
+      lane === 'Manual' ? lane : 'LFO ' + lane) : connected(s, source).filter(name => !blocked || name !== 'Sidechain')
+    if (!mix) for (const [i, slot] of macros(s).entries()) {
       if (!slot.targets.some(t => t.key === source)) continue
       const via = connected(s, macroKeys[i]!)
       if (via.length) by.push(via.join(', ') + ' via ' + slot.label)
     }
     const range = display(key, arm.low) + ' to ' + display(key, arm.high)
-    found.push({ kind: 'octopus', key: source, name: 'Octopus · ' + settingLabel(source),
+    found.push({ kind: 'octopus', key: source, name: 'Octopus · ' + (mix ? mix.bypass ? 'Bypassed' : mix.mode : settingLabel(source)),
       detail: [range, by.length ? 'moved by ' + by.join(', ') : '', blocked ? 'Picture input skipped' : '']
         .filter(Boolean).join(' · ') })
   }

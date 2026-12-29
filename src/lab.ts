@@ -1485,7 +1485,7 @@ export class Lab {
    * comes the same way as an edited one. */
   private keepLand(live: Settings) {
     const renderer = this.renderer!
-    if (this.capture || renderer.matches(live) || (!live.px24?.on && !this.controlFrame.active && !Object.keys(live.routes).length) || !renderer.carries(live)) return
+    if (this.capture || renderer.matches(live) || (!live.octopus?.mix && !live.px24?.on && !this.controlFrame.active && !Object.keys(live.routes).length) || !renderer.carries(live)) return
     if (this.following || landscapes.request(live) || (landscapes.has(live) && !renderer.bring(live))) renderer.keepsLand = true
     // It may have taken the place of the next scene of a tour.
     else this.stage.replan(live)
@@ -2090,9 +2090,9 @@ export class Lab {
         // The LFO may have got there in these steps.
         this.keepLand(live)
         this.camera.update(width / height, live.fov, 0, live, this.sim.terrain, this.sim, (pilot ?? playback)?.eye, elapsed)
-        // Sensor levels and triggers now include every completed weather
-        // step. Deliver the same routed sample that this frame displays.
-        if (this.audio.enabled && (live.weather !== 'Clear' || weatherActive(live, this.sim.airMotion))) {
+        // Match each fresh sensor edge to the dial value from the same
+        // physics tick, including pool contacts under a clear sky.
+        if (this.audio.enabled && (this.chain.scene || live.weather !== 'Clear' || weatherActive(live, this.sim.airMotion))) {
           audible = live
           if (this.chain.area && (live.wind !== settings.wind || live.airTemp !== settings.airTemp))
             this.chain.observeArea(live, this.sim, this.camera.camera)
@@ -2164,7 +2164,7 @@ export class Lab {
         this.gpuIdle = this.pacer.idle(this.governor.target)
         this.lookCompiled ||= renderer.compiling
         this.checkPerformance(now, measuring && !resized && this.measuringFrame && this.sim === previous)
-        if ((this.controlFrame.active || settings.px24?.on || Object.keys(settings.routes).length || this.needsLiveReadout()) && now - this.lastMotion > 33) {
+        if ((this.controlFrame.active || settings.octopus?.mix || settings.px24?.on || Object.keys(settings.routes).length || this.needsLiveReadout()) && now - this.lastMotion > 33) {
           this.lastMotion = now
           this.onStats()
         }

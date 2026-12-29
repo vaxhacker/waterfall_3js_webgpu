@@ -9,7 +9,7 @@ export function tapeKernel(rate: number, insert: boolean, seed: number,
   valve = tapeCore.valve, coating = tapeCore.coating, inLoop = false,
   parts: typeof tapeParts | null = tapeParts, stripSeed = seed, trace?: Float32Array) {
   return createTapeDeck(rate, { mode: inLoop ? 'loop' : insert ? 'insert' : 'wet',
-    seed, stripSeed, ...(trace && { trace }) }, { valve, coating }, parts)
+    seed, stripSeed, ...(trace && { trace }) }, { ...tapeCore, valve, coating }, parts)
 }
 
 // Worklets and workers have no access to the page's imports. Generate a

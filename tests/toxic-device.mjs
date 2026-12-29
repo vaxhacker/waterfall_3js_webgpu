@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { checkNarrowEditor } from './style-controls.mjs'
 import { checkMovedLevels } from './moved-levels.mjs'
 
 const waste = { liquid: 'Sewage', liquidB: 'Toxic waste', liquidMix: 40, wastePulse: .5 }
@@ -192,6 +193,7 @@ export async function checkToxic(page) {
       })
       assert.ok(content <= room, `at ${width} × ${height} everything is on one page: ${content} px in ${room}`)
     }
+    await checkNarrowEditor(page, shell, panel)
     for (const width of [768, 520, 390, 320]) {
       await page.setViewportSize({ width, height: 815 })
       await wait()

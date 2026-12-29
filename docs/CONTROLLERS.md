@@ -30,7 +30,7 @@ Turn on **Gyro aim** to look up and down, turn and roll. **Sensitivity** scales 
 | --- | --- |
 | Camera | Drag to pan or spread two fingers to zoom. In flight, drag to strafe and climb. |
 | Water | Tap the visible pool for a ripple or trace a trail. Drag to steer the stream while pouring. |
-| Effects | Move right to open the filter and up to add echo. Lift to release both controls. |
+| Effects | Slide right to boost the Master high shelf and up to raise the Return A echo level. Lift to release both controls. |
 | Off | Ignore touch input. |
 
 ### Triggers and feedback
@@ -55,7 +55,7 @@ The controller receives separate short pulses for stone strikes, spray and beats
 
 ### Effects and recording
 
-Set **Gyro effect** to Filter, Distortion or Reverb and tilt right to increase the effect. Reverb uses the mixer’s Return B. Enable the sound and send audio to that return to hear it. Center the controller to release the effect.
+Set **Gyro effect** to Filter, Distortion or Reverb. Tilt right to raise the value and left to lower it. Center the controller to release the effect. Filter adjusts the high shelf on Master. Distortion controls saturation when Tape is active on Master. Reverb adjusts the Return B level. To hear either return, send a strip to it first. A gesture leaves your sends, bypass buttons and rack order alone.
 
 Choose **Record**, perform an effect or move a Hold control, then choose **Stop**. **Play** repeats it once. A live gesture takes priority on the same dial. A take lasts up to 60 seconds and stays in memory until replaced, cleared, reset or reloaded. It excludes master volume. Use [PATHFINDER](PATHFINDER.md#pilot-controls) to record the camera.
 
@@ -77,7 +77,7 @@ In WaterfallLISP, enter `(embed "KEYBINDINGZ")` to see the same signals and edit
 
 ## Playtest the controller
 
-Open **Achievements** and search for **playtest controller**. You can earn the first two on the drawing.
+Open **Achievements → Playtesting** and search for **controller**. You can earn the first two on the drawing.
 
 | Achievement | What to try |
 | --- | --- |

@@ -61,7 +61,7 @@ h2 span {
   color: #ffd1ef;
   margin-bottom: 2px;
 }
-.mix { --desk-thumb: 17px; }
+.mix { --slider-thumb-width: 17px; }
 .mix output { text-align: right; }
 .mix flow-slider::part(track) { height: 29px; }
 .mix flow-slider::part(label) { font-weight: 700; color: #ffd1ef; }

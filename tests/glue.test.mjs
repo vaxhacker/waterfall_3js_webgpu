@@ -193,7 +193,7 @@ test('matched power respects the 6 dB cap, and missing or silent keys cannot inj
   const deep = processor({ audioGlueMatch: 100 })(2)
   near(deep.match, 6, 0.01)
   assert.ok(deep.l < 0.15)
-  const duck = processor({ ...m.gluePresets.at(-1).patch, audioGlueMakeup: 12 })
+  const duck = processor({ ...m.gluePresets.find(preset => preset.name === 'Duck test').patch, audioGlueMakeup: 12 })
   near(duck(0.2, 1, 0).l, 0)
   near(duck(0.2, 1).reduction, 30)
   near(duck(0.2).l, 0.5)
@@ -310,7 +310,8 @@ test('independent Glue circuits and color survive scene files, link compression 
     const k = m.deviceKeys(id)
     // Use a different pair on neighboring strips to catch an address that
     // silently reads the master or the first return instead of its owner.
-    Object.assign(edited, m.localPatch(id, { audioGlueModel: (i + 1) % 7, audioGlueColor: 3 * i }))
+    Object.assign(edited, m.localPatch(id, { audioGlueModel: (i + 1) % 7, audioGlueColor: 3 * i, audioGlueMachine: (i + 2) % 7 }))
+    delete old[k.audioGlueMachine]
     delete old[k.audioGlueModel]
     delete old[k.audioGlueColor]
   }
@@ -324,6 +325,8 @@ test('independent Glue circuits and color survive scene files, link compression 
       const k = m.deviceKeys(id)
       assert.equal(legacy[k.audioGlueModel], 0)
       assert.equal(legacy[k.audioGlueColor], 55)
+      assert.equal(legacy[k.audioGlueMachine], 0)
+      assert.equal(s[k.audioGlueMachine], (i + 2) % 7, id)
       assert.equal(s[k.audioGlueModel], (i + 1) % 7, id)
       assert.equal(s[k.audioGlueColor], 3 * i, id)
     }
@@ -331,4 +334,46 @@ test('independent Glue circuits and color survive scene files, link compression 
   assert.throws(() => m.validateSettings({ ...edited, audioGlueModel: 1.2 }), /Invalid glue circuit/)
   assert.throws(() => m.validateSettings({ ...edited, audioFxTapeBGlueModel: 7 }))
   assert.throws(() => m.validateSettings({ ...edited, audioFxFallsGlueColor: -1 }))
+})
+
+test('Hardware replaces the base circuit without feeding a second compressor or changing its saved setting', () => {
+  // The two selectors resolve to exactly one active cell. A saved optical
+  // or bridge setting behind a hardware selection must have no influence.
+  const signatures = new Set()
+  for (let audioGlueMachine = 1; audioGlueMachine <= 6; audioGlueMachine++) {
+    const signature = []
+    for (const audioGlueModel of [0, 1, 6]) {
+      const run = processor({ audioGlueMachine, audioGlueModel, audioGlueColor: 72, audioGlueAttack: 7 })
+      signature.push([run(.002), run(.024), run(.04, -1, 0)])
+    }
+    assert.deepEqual(signature[0], signature[1])
+    assert.deepEqual(signature[0], signature[2])
+    assert.ok(signature[0].every(hit => Number.isFinite(hit.l) && Number.isFinite(hit.r)))
+    signatures.add(JSON.stringify(signature[0]))
+  }
+  assert.equal(signatures.size, 6)
+})
+
+test('Hardware reuses the minified worklet cell fade and restores the selected base circuit', () => {
+  let Processor
+  runInNewContext(m.processorSource(), {
+    sampleRate: 48000,
+    AudioWorkletProcessor: class { port = { postMessage() {} } },
+    registerProcessor(_, implementation) { Processor = implementation },
+  })
+  const s = { ...patch, audioGlueModel: 2, audioGlueColor: 80 }
+  const params = Object.fromEntries(Processor.parameterDescriptors.map(({ name, defaultValue }) =>
+    [name, Float32Array.of(s[name] ?? defaultValue)]))
+  const worklet = new Processor(), direct = m.glueKernel(48000)
+  const l = new Float32Array(128).fill(.52), r = new Float32Array(128)
+  const a = new Float32Array(128), b = new Float32Array(128), dl = new Float32Array(128), dr = new Float32Array(128)
+  for (const id of [0, 1, 6, 3, 2, 5, 4, 0]) {
+    s.audioGlueMachine = params.audioGlueMachine[0] = id
+    for (let i = 0; i < 10; i++) {
+      direct.process(s, -1, l, r, dl, dr)
+      worklet.process([[l, r]], [[a, b]], params)
+      assert.ok(a.every((v, j) => Math.abs(v - dl[j]) < 1e-6))
+      assert.ok(b.every(v => v === 0))
+    }
+  }
 })

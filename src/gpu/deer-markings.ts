@@ -133,7 +133,15 @@ export function markingsOf(animal: Animal) {
         smooth(0.2, -0.5, ny) *
         smooth(0, -0.1, past(px, y, z)),
       rump = smooth(0.1, 0.7, -nz) * smooth(1.9, 1, spot)
-    const longer = 1 + 0.9 * throat + 0.8 * rump * (1 - tail) + 0.5 * belly
-    return { longer, white: min(1, white), dark: min(1, dark) * (1 - 0.8 * white), down }
+    // Buff hair along the windpipe blends out before the white jaw patch.
+    const bib =
+      throat * smooth(-0.05, -0.65, ny) * smooth(-0.2, 0.55, nz) * smooth(at.armL[2], at.neck2[2], z)
+    const longer = 1 + 0.9 * throat + 0.35 * bib + 0.8 * rump * (1 - tail) + 0.5 * belly
+    return {
+      longer,
+      white: max(min(1, white), (red ? 0.06 : 0.18) * bib),
+      dark: min(1, dark) * (1 - 0.8 * white),
+      down,
+    }
   }
 }

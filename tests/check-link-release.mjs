@@ -2,7 +2,7 @@
 // current reader. Supply a released checkout, with no need to build its UI.
 import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
-import { isDeepStrictEqual } from 'node:util'
+import { changedSettings, firstShift } from './release-compat.mjs'
 import { build } from 'esbuild'
 
 async function bundle(root, current = false) {
@@ -12,9 +12,9 @@ async function bundle(root, current = false) {
       contents: `
         export { lookFor } from './src/sim/macro-schemes'
         export { sameLook } from './src/sim/macro-look'
-        export { presets, preset } from './src/sim/settings'
+        export { presets, preset, defaults, controls } from './src/sim/settings'
         export { presetPatch, restorePatch, presetIndex } from './src/sim/config'
-        ${current ? "export { linkScenes } from './src/sim/link-releases'" : ''}
+        ${current ? "export { linkScenes } from './src/sim/link-releases'; export { wasDryMix } from './src/sim/legacy'" : ''}
       `,
     },
     bundle: true, write: false, platform: 'node', format: 'esm', loader: { '.bin': 'binary' },
@@ -31,7 +31,17 @@ for (const path of paths) {
   const { version } = JSON.parse(await readFile(resolve(root, 'package.json'), 'utf8'))
   const previous = await bundle(root)
   const scenes = now.linkScenes(version)
+  // The direct processor retired eight settings. All other names in both
+  // banks must still be present, in order, ahead of any new dials.
+  const active = key => !now.wasDryMix(key)
   let changes = 0
+  for (const bank of ['controls', 'defaults']) {
+    const shift = firstShift(Object.keys(previous[bank]).filter(active), Object.keys(now[bank]))
+    if (shift) {
+      console.error(version, bank, shift)
+      process.exitCode = 1
+    }
+  }
   for (const [i, { name }] of previous.presets.entries()) {
     const edited = previous.preset(i)
     edited.bloom = edited.bloom === 41 ? 42 : 41
@@ -41,12 +51,12 @@ for (const path of paths) {
     const saved = previous.restorePatch(i, patch, invalid, name)
     const loaded = now.restorePatch(index, patch, invalid, name, scenes)
     // A retired scene stores the former automatic macro panel explicitly.
-    const keys = Object.keys(saved).filter(key => {
-      if (!(key in loaded) || isDeepStrictEqual(saved[key], loaded[key])) return false
-      if (key === 'macroLook' && !saved.macroLook)
-        return !now.sameLook(previous.lookFor(saved, name), loaded.macroLook)
-      return true
-    })
+    const retained = Object.fromEntries(Object.entries(saved).filter(([key]) => active(key)))
+    for (const field of ['routes', 'routeAmounts', 'routeRanges', 'chainLanes']) {
+      if (saved[field]) retained[field] = Object.fromEntries(Object.entries(saved[field]).filter(([key]) => active(key)))
+    }
+    const keys = changedSettings(retained, loaded, key =>
+      key === 'macroLook' && !saved.macroLook && now.sameLook(previous.lookFor(saved, name), loaded.macroLook))
     if (!keys.length) continue
     console.error(version, name, keys.join(', '))
     changes++

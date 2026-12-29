@@ -1,3 +1,4 @@
+import { amplitudeDb } from '../audio/decibels'
 import { inputDispatcher } from '../controls/input-dispatcher'
 import { css, html, nothing, svg, type PropertyValues } from 'lit'
 import {
@@ -110,7 +111,7 @@ export class TapRuler extends ScenePart {
     const reading = this.read?.()
     const peaks = reading?.peaks
     for (let i = 0; i < this.bars.length; i++) {
-      const level = 20 * Math.log10(peaks?.[i] ?? 0)
+      const level = amplitudeDb(peaks?.[i] ?? 0)
       const bar = this.bars[i]
       const scale = `scaleY(${Number(clamp(1 + level / 60, 0, 1).toFixed(3))})`
       if (bar && bar.style.transform !== scale) bar.style.transform = scale

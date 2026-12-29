@@ -16,6 +16,7 @@ import './mistbank-device'
 import { undertowFields } from '../sim/undertow-design'
 import './undertow-device'
 import './color-device'
+import './wavefolder-device'
 import { gateFields } from '../sim/gate-design'
 import type { MeterReader } from '../sim/mixer'
 import { insertBlock } from './channel-status'
@@ -231,6 +232,9 @@ export class EffectRack {
       case 'Reverb':
         return html`<reverb-device .editVisit=${this.visit} .track=${track} .settings=${s} .authored=${base}
           .enabled=${enabled} .paused=${paused} .pins=${pins}></reverb-device>`
+      case 'Wavefolder':
+        return html`<wavefolder-device .editVisit=${this.visit} .track=${track} .settings=${s} .base=${base}
+          .running=${running} .pins=${pins}></wavefolder-device>`
       case 'TURBULENCE':
       case 'Spectrum':
       case 'Trails':
@@ -257,7 +261,7 @@ export class EffectRack {
         const title = device === 'Reverb' ? 'Reverb insert' : effectNames[device]
         const key = track + device
         return html`<rack-device role="region" data-device=${device}
-        aria-label=${trackName(track) + ' · ' + title} .heading=${title} .number=${i + 2}
+        aria-label=${trackName(track) + ' · ' + title} .heading=${title} .number=${i + (track === 'Master' ? 1 : 2)}
         .track=${track} .stage=${device} .reader=${enabled && !paused ? reader : undefined}
         .folded=${this.folded.has(key)} .offset=${i} .length=${order.length}
         @fold-device=${(e: CustomEvent<boolean>) => {

@@ -98,7 +98,7 @@ label {
   position: relative;
   min-width: 0;
 }
-label span, dt {
+label span, dt, .dial span {
   color: #cadbc1;
   text-transform: uppercase;
   font-weight: 600;
@@ -135,7 +135,7 @@ select {
 }
 button { min-width: 80px; color: var(--brass); }
 button:disabled { color: #a9bcae; border-color: #527061; }
-select:hover, button:enabled:hover {
+select:hover, button:enabled:hover, select:focus-visible, button:enabled:focus-visible {
   color: #fff7dc;
   background: #173a30;
   border-color: var(--brass);
@@ -198,10 +198,47 @@ button[aria-pressed='true'], button[aria-pressed='true']:enabled:hover {
   outline-offset: -3px;
 }
 :host([signal]) .trace[role='slider'] { cursor: crosshair; }
+.average::before {
+  content: '';
+  display: inline-block;
+  width: 13px;
+  margin: 0 4px 3px 0;
+  border-top: 1px dashed;
+}
+footer {
+  display: flex;
+  align-items: center;
+  padding: 12px 0 14px;
+}
+.dials {
+  display: flex;
+  justify-content: space-evenly;
+  gap: clamp(4px, 1cqw, 12px);
+  --size: clamp(44px, 6.1cqw, 56px);
+  --dial-colour: var(--left);
+  --dial-touch: pan-y;
+}
+.dial {
+  display: grid;
+  grid-template-columns: 1fr;
+  grid-template-rows: auto var(--size) auto;
+  justify-items: center;
+  min-width: clamp(66px, 9cqw, 86px);
+  gap: 5px;
+}
+.dial span { grid-row: 1; letter-spacing: .09em; }
+.dial-value {
+  grid-row: 3;
+  font: 500 12px/1 var(--mono);
+  color: var(--brass);
+}
+.dial:focus-within :is(span, b) { color: var(--left); }
+.dial:focus-within .wheel { box-shadow: 0 0 0 2px #fff8c2, 0 0 12px var(--left); }
 dl {
+  flex: 1;
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  margin: 13px 0 14px;
+  margin: 0 0 0 12px;
   min-width: 0;
   row-gap: 10px;
 }
@@ -210,8 +247,8 @@ dl div {
   gap: 3px;
   text-align: center;
   min-width: 0;
+  border-left: 1px solid #81988668;
 }
-dl div + div { border-left: 1px solid #81988668; }
 dd {
   display: flex;
   align-items: baseline;
@@ -227,17 +264,21 @@ dd b {
   color: var(--left);
 }
 
+@container (width < 830px) {
+  dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 @container (max-width: 590px) {
   .controls { grid-template-columns: 1fr 1fr; gap: 7px 12px; }
   .banner { width: 88%; }
   header::after { background: linear-gradient(90deg, #071e1d 12%, #061e1ebe 41%, #081f1a00 72%); }
-  dl { grid-template-columns: 1fr 1fr; }
-  dl div:nth-child(3) { border: 0; }
+  footer { display: grid; gap: 12px; }
+  dl { margin: 0; border-top: 1px solid #81988668; padding-top: 10px; }
+  dl div:nth-child(odd) { border: 0; }
   .state { font-size: 10px; text-shadow: 0 0 4px black, 0 1px 2px black; }
 }
 @container (max-width: 400px) {
   article { padding-inline: 8px; }
-  header { align-items: end; padding: 0 12px 11px; height: 111px; gap: 7px; }
+  header { align-items: end; padding: 0 12px 11px; margin-inline: -8px; height: 111px; gap: 7px; }
   .banner { width: 100%; object-position: 64% 44%; }
   header::after { background: linear-gradient(0deg,#051a19,#071d1bbd 38%,transparent 77%); }
   header svg { width: 36px; }
@@ -255,6 +296,10 @@ dd b {
   select { padding-left: 5px; padding-right: 15px; font-size: 12px; }
   label::after { width: 5px; height: 5px; right: 6px; }
   .legend strong { font-size: 11px; }
+  .legend { font-size: 10px; }
+  .legend .average::before { width: 8px; }
+  .dial span, dt { letter-spacing: .04em; font-size: 10px; }
+  dd { gap: 3px; font-size: 10px; }
 }
 
 /* The selected tap or plot stays recognizable with the menu closed.
@@ -340,10 +385,4 @@ dd b {
 @media (forced-colors: active) {
   .ramp, .plot-key { forced-color-adjust: none; }
   option:checked { outline: 1px solid Highlight; }
-}
-
-article[hidden] { display: none; }
-.suite { order: 1; margin-inline-start: auto; background: #082320ed; border-color: var(--brass); }
-@container (width < 460px) {
-  .suite { position: absolute; top: 7px; right: 9px; font-size: 12px; height: 29px; }
 }

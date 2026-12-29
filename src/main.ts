@@ -2117,27 +2117,32 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.lab.invalidate()
     this.requestUpdate()
   }
+  private navigation = 0
   private readLink = async (change?: Event) => {
+    // Two visits can have the very same URL. Even a hash we don't handle
+    // ends the previous read. A local open can replace it without a hash change.
+    const visit = ++this.navigation, opened = this.opened
     // For a day there were greeting cards. Their links open as the tour they hold.
     if (location.hash.startsWith('#card=')) history.replaceState(history.state, '', location.hash.replace('#card=', '#tour='))
     const hash = location.hash
+    const current = () => this.isConnected && visit === this.navigation && opened === this.opened && location.hash === hash
     if (this.sharing.follow(hash)) return
     if (!/^#(?:scene|p|t|tour)=/.test(hash)) return
     try {
       if (hash.startsWith('#t=') || hash.startsWith('#tour=')) {
         const selected = await readTour(hash)
-        if (location.hash !== hash || !this.isConnected) return
+        if (!current()) return
         // A link followed later on replaces a scene, so keep the way back.
         if (change) this.sharing.open({ title: selected.name, tour: selected }, true)
         else this.sharingHost.openTour(selected)
         return
       }
       const json = await readShare(hash)
-      if (location.hash !== hash || !this.isConnected) return
+      if (!current()) return
       if (change) this.sharing.open({ title: readCredit(JSON.parse(json).title, undefined).title ?? '', scene: json }, true)
       else this.applyShared(json)
     } catch (error) {
-      if (location.hash === hash) this.hint('This link is invalid or out of date.', 'Warning', error)
+      if (current()) this.hint('This link is invalid or out of date.', 'Warning', error)
     }
   }
   /** The text leaves out how each scene loaded, which is long. It says what was changed by hand. */
@@ -2288,11 +2293,6 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.lab.chain.onStoneTrigger = stone => this.achievements.stoneTrigger(stone)
     this.addEventListener('scene-export', e => this.achievements.exported((e as CustomEvent<string>).detail))
     this.addEventListener('scene-file-applied', e => this.achievements.restored((e as CustomEvent<string>).detail, this.editable))
-    this.addEventListener('playtest-readout', e => {
-      const detail = (e as CustomEvent<{ gpu: string; fps: number }>).detail
-      detail.gpu = this.lab.adapterLabel
-      detail.fps = this.lab.fps
-    })
     this.addEventListener('hold-setting', this.holdSetting)
     this.devices.restore()
     this.addEventListener('choose-speaker', event => {
@@ -2522,6 +2522,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.broadcast.removeEventListener('change', this.keepScene)
     window.removeEventListener('pagehide', this.checkpoint.clear)
     this.resetTrack()
+    this.navigation++
     window.removeEventListener('hashchange', this.readLink)
     this.removeEventListener('scene-picture', this.requestPicture)
     this.pictures.dispose()
@@ -3457,8 +3458,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
     const open = (pointer?: PointerEvent) => {
       if (button.value) this.renderRoot.querySelector<VolumePanel>('volume-panel')?.open(button.value, pointer)
     }
-    return html`<button class="square volume" aria-label=${name} data-tip=${`${name} · Hold for volume`}
-      aria-description=${separate ? 'Only the speakers change. Hold or press ↓ for both volumes.' : 'Hold or press ↓ to set the volume.'}
+    return html`<button class="square volume" aria-label=${name} data-tip=${`${name} · Hold for volume and concert A tuning`}
+      aria-description=${separate ? 'Only the speakers change. Hold or press ↓ for both volumes and concert A tuning.' : 'Hold or press ↓ to set the volume and concert A tuning.'}
       aria-haspopup="dialog" aria-expanded="false"
       ${ref(button)} ${holdAction(open)} @click=${this.speakers}>${icon(broadcast.speakersOn ? 'sound' : 'mute', 19)}</button>`
   }

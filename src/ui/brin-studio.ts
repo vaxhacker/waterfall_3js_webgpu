@@ -222,7 +222,7 @@ export class BrinStudio extends InstrumentPanel {
           <div class="title">
             <h3>${appTitles.brin}</h3>
             <span data-tip="Root pitch comes from Орбита. The three phrases run in seconds at any tempo.">
-              <b>${pitchName(s.audioRoot)}</b>${s.audioRoot.toFixed(0)} Hz
+              <b>${pitchName(s.audioRoot)}</b>${this.tunedHz(s.audioRoot).toFixed(0)} Hz
             </span>
           </div>
           <preset-picker .scene=${this.scene} instant compact subject=${appTitles.brin} .bank=${appBanks.brin} .settings=${this.own}></preset-picker>

@@ -1,3 +1,4 @@
+import { definitionOf } from './apps'
 import { isInstrument } from './instrument-catalog'
 import { appIcon } from './app-activity'
 import './suno-mark'
@@ -7,6 +8,7 @@ import { foundation } from './foundation'
 import { icon } from './icons'
 import { overtaken } from './jump-line'
 import styles from './styles/studio-window.css'
+import instruments from './styles/instrument-windows.css'
 
 import { SteadyBar } from './steady-bar'
 import { WindowMotion } from './window-motion'
@@ -15,7 +17,7 @@ import { WindowSize } from './window-size'
 /** A nonmodal tool window. Pointer capture lets a drag cross the canvas
  * without handing the gesture to the camera or a water tool. */
 export class StudioWindow extends LitElement {
-  static override styles = [...foundation, WindowMotion.styles, styles]
+  static override styles = [...foundation, WindowMotion.styles, styles, instruments]
   static override properties = {
     heading: {},
     subtitle: {},
@@ -39,6 +41,15 @@ export class StudioWindow extends LitElement {
     this.addEventListener('pointermove', (event) => {
       if (this.hidden) event.stopImmediatePropagation()
     }, { capture: true })
+  }
+
+  // Like WindowSize, resolve from the permanent id when the frame connects.
+  // Editors opened outside the main shell use the same layout.
+  override connectedCallback() {
+    super.connectedCallback()
+    const layout = definitionOf(this.id)?.windowLayout
+    if (layout) this.setAttribute('data-layout', layout)
+    else this.removeAttribute('data-layout')
   }
 
   protected override firstUpdated() {

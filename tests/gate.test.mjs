@@ -1,15 +1,16 @@
 /** Gate: its place on every strip, what it adds to saved scenes, and what it does to a sound. */
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { runInNewContext } from 'node:vm'
 import { build } from 'esbuild'
 
 const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: [
-      'gate-design', 'gate-kernel', 'gate-processor', 'insert-design', 'effect-chains', 'rack-edit', 'settings', 'config',
+      'gate-design', 'gate-processor', 'insert-design', 'effect-chains', 'rack-edit', 'settings', 'config',
       'modulation', 'camera', 'dynamics', 'share',
-    ].map(name => `export * from './src/sim/${name}'`).join('\n'),
+    ].map(name => `export * from './src/sim/${name}'`).join('\n') + "\nexport { gateKernel } from './src/audio/gate-kernel'",
   },
   bundle: true, minify: true, format: 'esm', platform: 'node', target: 'es2022', write: false,
 })
@@ -163,6 +164,51 @@ test('the picture never shows sound above the line as held back', () => {
       }
     }
     assert.ok(shown > 20, name)
+  }
+})
+
+test('the shipped Gate worklet hears both channels just like the standalone kernel', () => {
+  const frame = { ...defaults, loudness: 1, audioGateThreshold: -24, audioGateFloor: -80, audioGateLowCut: 0 }
+  for (const sampleRate of [44100, 48000, 96000]) {
+    let Processor
+    runInNewContext(m.gateSource(), {
+      sampleRate, currentTime: 0,
+      AudioWorkletProcessor: class { port = { postMessage: data => { this.reading = Array.from(data) } } },
+      registerProcessor(name, factory) {
+        assert.equal(name, m.gateProcessor)
+        Processor = factory
+      },
+    })
+    for (const size of [64, 128, 256]) {
+      const dsp = m.gateKernel(sampleRate, frame)
+      const node = new Processor({ processorOptions: frame })
+      const quiet = new Processor({ processorOptions: frame })
+      const send = data => node.port.onmessage({ data })
+      for (const [i, length] of [size, size, 23].entries()) {
+        const left = new Float32Array(length).fill(10 ** (-50 / 20))
+        const right = new Float32Array(length).fill(-.001)
+        const pair = () => [new Float32Array(length), new Float32Array(length)]
+        const actual = pair(), expected = pair(), silent = pair()
+        if (i === 1) {
+          const changed = { ...frame, audioGateHold: 15 }
+          dsp.update(changed)
+          send(changed)
+        }
+        // In a 64-frame first block the strike is still in the future.
+        const hit = 95 - i * size
+        if (hit >= 0 && hit < length) right[hit] = 10 ** (-12 / 20)
+        dsp.process(0, left, right, ...expected)
+        assert.ok(node.process([[left, right]], [actual]))
+        assert.deepEqual(actual, expected)
+        if (!i) assert.equal(actual[0][0], size === 64 ? 0 : left[0])
+        send('read')
+        assert.deepEqual(node.reading, Array.from(dsp.meter))
+        quiet.process([[left]], [silent])
+        assert.ok(silent.every(ear => ear.every(sample => sample === 0)))
+      }
+      send('close')
+      assert.equal(node.process([], []), false)
+    }
   }
 })
 

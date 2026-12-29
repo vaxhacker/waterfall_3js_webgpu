@@ -8,6 +8,9 @@ import { followSteadyPlayback, trackGraph } from './playback-soak.mjs'
 // Headless Chrome disables timer throttling. Hold interval callbacks back for
 // one second while hidden, leaving actual audio processing and events alone.
 export function testPlaybackLife(files, duration = 0, reported = 0, steady = '') {
+  // Leave ordinary interruption and continuity checks uninstrumented.
+  const probe = process.env.WATERFALL_AUDIO_PROBE
+  if (probe && !['current', 'interactive', '12ms'].includes(probe)) throw Error('Unknown WATERFALL_AUDIO_PROBE')
   const check = steady ? 'Chrome keeps the master signal and pulse clock running in ' + steady :
     'Chrome keeps Into K-Space sounding through timer throttling and repeated device interruptions'
   test(check, async t => {
@@ -17,7 +20,7 @@ export function testPlaybackLife(files, duration = 0, reported = 0, steady = '')
       stdin: {
         resolveDir: process.cwd(),
         contents: `
-          import { soakPlayback } from './tests/playback-soak.mjs'
+          import { prepareOnset, soakPlayback } from './tests/playback-soak.mjs'
           import { FallsAudio } from './src/sim/sound'
           import { PulseClock } from './src/sim/pulse-clock'
           import { liveSettings } from './src/sim/modulation'
@@ -28,7 +31,7 @@ export function testPlaybackLife(files, duration = 0, reported = 0, steady = '')
             if (index < 0) throw Error('Unknown scene for playback check · ' + name)
             return preset(index)
           }
-          window.fixture = { soakPlayback, FallsAudio, PulseClock, liveSettings, named, riverFlow }
+          window.fixture = { prepareOnset, soakPlayback, FallsAudio, PulseClock, liveSettings, named, riverFlow }
         `,
       },
       bundle: true, minify: true, write: false, target: 'es2022',
@@ -52,7 +55,7 @@ export function testPlaybackLife(files, duration = 0, reported = 0, steady = '')
       if (reported) assert.equal(await page.evaluate(() => navigator.hardwareConcurrency), reported)
       await page.addScriptTag({ content: outputFiles[0].text })
       if (duration && !steady) await trackGraph(page)
-      const readPlayback = () => page.evaluate(async ({ seconds, steady }) => {
+      const readPlayback = () => page.evaluate(async ({ seconds, steady, probe }) => {
         const { FallsAudio, PulseClock, named, liveSettings, riverFlow } = window.fixture
         const patch = named('Into K-Space')
         const next = named('Broken Orbit Club')
@@ -62,15 +65,16 @@ export function testPlaybackLife(files, duration = 0, reported = 0, steady = '')
         const tracker = () => ({ steps: new WeakMap(), count: 0, missed: 0 })
         let attacks = tracker()
         let onStartupPulse
-        PulseClock.prototype.schedule = function (time, horizon, tick, swing, play) {
+        // Preserve straight subdivisions as well as swung notes in the patch.
+        PulseClock.prototype.schedule = function (time, horizon, tick, swing, play, straight) {
           step.call(this, time, horizon, tick, swing, pulse => {
             const previous = attacks.steps.get(this)
             if (previous !== undefined && pulse.step > previous + 1) attacks.missed += pulse.step - previous - 1
             attacks.steps.set(this, pulse.step)
             attacks.count++
-            onStartupPulse?.()
+            onStartupPulse?.(pulse)
             play(pulse)
-          })
+          }, straight)
         }
         let permissions = 0, contexts = 0, hidden = false
         const request = () => { permissions++; throw Error('Unexpected input request') }
@@ -93,8 +97,19 @@ export function testPlaybackLife(files, duration = 0, reported = 0, steady = '')
         const Native = AudioContext
         const input = new Native()
         await input.suspend()
+        // A device above 48 kHz is opened for its rate, then replaced.
+        // Keep the rate of that closed context without retaining its graph.
+        let retiredRate
         window.AudioContext = class extends Native {
-          constructor(options) { super(options); contexts++ }
+          constructor(options) {
+            const hint = probe === 'interactive' ? 'interactive' : probe === '12ms' ? .012 : options?.latencyHint
+            super(probe && options?.latencyHint !== undefined ? { ...options, latencyHint: hint } : options)
+            this.requested = options?.latencyHint === undefined ? null : hint
+            contexts++
+            if (contexts === 1 && this.sampleRate > 48000) this.addEventListener('statechange', () => {
+              if (this.state === 'closed') retiredRate = this.sampleRate
+            })
+          }
         }
         const audio = new FallsAudio()
         const wake = () => {
@@ -104,8 +119,12 @@ export function testPlaybackLife(files, duration = 0, reported = 0, steady = '')
         }
         wake()
         const dormant = contexts
+        const gesture = performance.now()
         await audio.toggle()
+        const ready = performance.now()
         const output = audio.output, ctx = output.context
+        const begin = probe ? await window.fixture.prepareOnset(output) : undefined
+        const prepared = performance.now()
         const capture = audio.capture()
         const analyser = ctx.createAnalyser()
         output.connect(analyser)
@@ -130,13 +149,19 @@ export function testPlaybackLife(files, duration = 0, reported = 0, steady = '')
           wallMs: Math.round(performance.now() - began), audioMs: Math.round((ctx.currentTime - audioBegan) * 1000),
           pulses: attacks.count,
         })
-        onStartupPulse = () => {
+        onStartupPulse = pulse => {
           const now = performance.now()
           startup.first ??= mark()
+          if (probe) startup.scheduledSeconds ??= pulse.swung
           longestGap = Math.max(longestGap, now - lastPulse)
           lastPulse = now
         }
+        const onset = begin?.()
         play()
+        if (onset) startup.probe = {
+          gestureMs: gesture, activationMs: ready - gesture, setupMs: prepared - ready,
+          requested: ctx.requested, ...audio.timing,
+        }
         await wait(350)
         const initial = peak()
         startup.hide = mark()
@@ -150,6 +175,7 @@ export function testPlaybackLife(files, duration = 0, reported = 0, steady = '')
         startup.end = mark()
         startup.tailMs = Math.round(performance.now() - lastPulse)
         startup.maxGapMs = Math.max(Math.round(longestGap), startup.tailMs)
+        if (onset) Object.assign(startup.probe, await onset)
         const { missed, count } = attacks
         const interruptions = []
         for (let i = 0; i < 4; i++) {
@@ -200,6 +226,8 @@ export function testPlaybackLife(files, duration = 0, reported = 0, steady = '')
             if (ctx.state === 'suspended') await ctx.resume()
           }
         }
+        const alive = ctx.state !== 'closed'
+        const replaced = retiredRate > 48000 && ctx.sampleRate === 48000
         capture.detach()
         capture.track.stop()
         audio.close()
@@ -208,8 +236,8 @@ export function testPlaybackLife(files, duration = 0, reported = 0, steady = '')
         const untouched = input.state
         await input.close()
         return { soak, initial, background, count, missed, startup, interruptions, stable, quiet,
-          dormant, contexts, permissions, untouched, state: audio.state, tempo: patch.audioTempo }
-      }, { seconds: duration, steady })
+          dormant, contexts, alive, replaced, retiredRate, permissions, untouched, state: audio.state, tempo: patch.audioTempo }
+      }, { seconds: duration, steady, probe })
       const result = steady && duration
         ? await followSteadyPlayback(page, duration, readPlayback)
         : await readPlayback()
@@ -249,7 +277,8 @@ export function testPlaybackLife(files, duration = 0, reported = 0, steady = '')
       assert.ok(result.stable)
       assert.deepEqual(result.quiet, [['suspended', true], ['suspended', true], ['suspended', false]])
       assert.equal(result.dormant, 0)
-      assert.equal(result.contexts, 1)
+      assert.ok(result.alive)
+      assert.equal(result.contexts, result.replaced ? 2 : 1)
       assert.equal(result.permissions, 0)
       assert.equal(result.untouched, 'suspended')
       assert.equal(result.state, 'off')

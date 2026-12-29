@@ -14,3 +14,11 @@ select {
   box-shadow: var(--desk-field, none);
   min-height: 36px;
 }
+@media (forced-colors: none) {
+  label:has(:focus-visible) {
+    color: var(--desk-pick-text, var(--ui-on-accent));
+    background: var(--desk-pick, var(--aqua));
+    text-decoration: underline;
+  }
+  label:has(:focus-visible) output { color: inherit; }
+}

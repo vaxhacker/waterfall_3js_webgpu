@@ -565,6 +565,12 @@ export const globalOffset = {
   subWater: 4428,
   subTone: 4432,
   subTravel: 4436,
+  sips: 4440,
+  mistfall: 4476,
+  mistfallRoute: 4480,
+  bankMist: 4484,
+  bankPool: 4488,
+  mistfallPool: 4492,
 } as const
 
-export const frameRoom = 4440
+export const frameRoom = 4496

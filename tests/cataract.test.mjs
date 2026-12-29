@@ -784,6 +784,17 @@ test('vines anchor to the correct supports, leave lit windows clear and identify
       const [x, y, z, r] = bounds.subarray(4 * k)
       for (const [j, priority] of priorities.entries()) {
         assert.ok(!j || priority >= priorities[j - 1], 'the strands that go first lie last')
+        // The preceding joint's reach is the exact start of this section,
+        // even on a short strand with only two or three pieces.
+        const bytes = new Uint8Array(data)
+        let reach = 0
+        for (let i = spans.wood[first + j]; i < spans.wood[first + j + 1]; i++) {
+          const at = i * m.pieceWords
+          assert.equal(bytes[4 * (at + 10) + 1], reach)
+          const next = codes[at + 12] & 255
+          assert.ok(next > reach)
+          reach = next
+        }
         for (const key of ['wood', 'leaf', 'bloom']) for (let i = spans[key][first + j]; i < spans[key][first + j + 1]; i++) {
           const at = i * m.pieceWords, code = codes[at + 12]
           assert.deepEqual([!!(code & 256), !!(code & 512)], [prop, hang])

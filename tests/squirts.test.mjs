@@ -1,0 +1,68 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { test } from 'node:test'
+import { amplitude, capture, compare, harmonics, serialize, transient } from './the-squirts/fingerprint.mjs'
+import { render } from './the-squirts/lab.mjs'
+import { discoveries } from './the-squirts/pairs.mjs'
+import { prepare } from './the-squirts/rack.mjs'
+
+const reference = JSON.parse(readFileSync(new URL('./the-squirts/reference.json', import.meta.url), 'utf8'))
+
+test('TheSquirts resolves a known harmonic, opposite channels and a delayed sample', () => {
+  const l = Float32Array.from({ length: 4096 }, (_, i) =>
+    .5 * Math.sin(Math.PI * i / 64) + .05 * Math.cos(Math.PI * i / 32))
+  const tone = { l, r: l.map(x => -x) }
+  assert.ok(Math.abs(amplitude(tone, 375) - .5) < 1e-6)
+  assert.ok(Math.abs(harmonics(tone, 375) + 20) < 1e-5)
+  l.fill(0)
+  l[48] = 1
+  assert.deepEqual(transient({ l, r: l }), { onsetMs: 1, attackDb: 0, transientDb: 0 })
+})
+
+test('every preset matches its reviewed response, including isolated wet returns', async () => {
+  const actual = capture(await prepare())
+  assert.deepEqual(compare(reference, actual), [])
+  assert.deepEqual(JSON.parse(serialize(actual)), actual)
+})
+
+test('TheSquirts flags tonal drift, a lost wet channel, a missing machine and invalid input', () => {
+  const edited = structuredClone(reference)
+  edited.devices['room/1'].values.wetRmsDb -= 3
+  edited.devices['tape/2'].values['6000Hz'] += 2
+  edited.devices['glue/1'].values.sideRatio += .001
+  delete edited.devices['vent/5']
+  assert.deepEqual(compare(reference, edited).map(c => c.metric).sort(), ['6000Hz', 'identity', 'wetRmsDb'])
+  edited.devices['room/2'].values.attackDb = null
+  assert.throws(() => compare(reference, edited), /Missing measurement room\/2 attackDb/)
+  assert.throws(() => compare(reference, { ...reference, rate: 44100 }), /Incompatible/)
+})
+
+test('a dead second stage cannot pass as a valid pair', () => {
+  const stage = (_family, id) => ({
+    process(l, r, outL, outR) {
+      if (id === 1) {
+        outL.set(l)
+        outR.set(r)
+      } else {
+        outL.fill(0)
+        outR.fill(0)
+      }
+    },
+  })
+  assert.throws(() => render({ stage }, { id: 42, rate: 48000, probe: 'blips', field: 'mono', seed: 7,
+    active: .03, seconds: .1, motion: 'fixed', chain: [['test', 1], ['test', 2]] }), /stage 2 test\/2: unexpected silence/)
+})
+
+test('order comparisons reject overload and pure gain and preserve the stronger trial for listening', () => {
+  const names = ['A', 'B'].map((name, i) => ({ name, family: 'desk', key: 'desk/' + (i + 1) }))
+  const row = [.5, .2, 0, 0, 0, 0, .02, 0, .01]
+  const a = { rate: 48000, motion: 'fixed', probe: 'bloom', field: 'mono', id: 7, row }
+  const b = { ...a, id: 8, row: row.map(x => x / 2) }
+  const map = { names, grid: [[], [a], [b], []] }
+  assert.deepEqual(discoveries(map), [])
+  b.row[8] = .08
+  assert.equal(discoveries(map)[0].trial, 8)
+  assert.deepEqual(discoveries(map)[0].chain, [['desk', 2], ['desk', 1]])
+  a.hot = true
+  assert.deepEqual(discoveries(map), [])
+})

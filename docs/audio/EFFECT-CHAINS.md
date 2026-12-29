@@ -68,8 +68,10 @@ Run `npm run play -- --test --background --audio`. The [effect-chain fixture](..
 
 The fixture also checks mute, solo, a disconnected key, failed module loading, cancellation during startup, EQ taps across a live Master move and cue identity. These are browser signal measurements. Hardware latency and listening quality require separate checks.
 
-## Dry DSP and scene response
+## Master channel
 
-Master opens with the dry path folded. Its Overdrive, Tone cutoff, Dotted echo and Stereo trails processors each have independent bypass. The 27 Hz blocking filter belongs to Overdrive. Dotted echo and Stereo trails take parallel feeds after Tone cutoff. The returns join downstream, so switching off Dotted echo leaves Return A alone. The final output guard stays connected.
+The direct mix and both returns meet at the Master channel. Use the channel's Tone controls for the combined sound. For repeats from one instrument, raise its Return A send or add Dotted echo or Stereo trails on that instrument. Use Overdrive on the strip that needs saturation. An empty Master rack leaves only the channel and output protection.
+
+Older projects can sound different. Loading one ignores the former direct-mix controls and their automation. It keeps the channel gains, inserts and return settings you saved. A PX-24 lane that used one of those controls keeps its steps and stays muted. Choose a destination in PX-24, then unmute the lane to use it again.
 
 The older Shared sound instrument has been retired. Find the two water routes at Sens0R → Water pickup. They remain independent of mixer macros.

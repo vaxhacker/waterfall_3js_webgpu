@@ -27,7 +27,7 @@ import { frontPasses } from './ice-front'
 import { lavaBurning } from './lava-fire'
 import { LocalReflection } from './local-reflection'
 import type { Looks } from './looks'
-import { mistActive } from './mist'
+import { farbankActive, mistActive } from './mist'
 import { coatPlants, coatSupports, strandsGrow } from './moss-coat'
 import { openingDetails, photographic, sheetLook } from './opening'
 import { fallsPass, type LandPass, type Rock, type ScenePipelines } from './pipelines'
@@ -117,7 +117,7 @@ export function warmScene(s: Settings, view: SceneView, options: HintOptions) {
     lake: own.includes('lake'),
     flooded: floodActive(s),
     glisten,
-    misty: glisten && !view.miniature && mistActive(s),
+    misty: !view.miniature && (farbankActive(s) || (glisten && mistActive(s))),
     boil: boils(s),
   }
   for (const warm of hintOrder) warm(s, view, plan)
@@ -181,6 +181,10 @@ function warmFinish(s: Settings, view: SceneView, { edit, morph = false }: HintP
 function warmPlantsAndAnimals(s: Settings, view: SceneView, { shaped, edit, roots, target }: HintPlan) {
   const { pipelines: p, looks, miniature } = view
   const prepare = (item: SceneProp) => p.warmProp(item, shaped)
+  if (s.pourLocked) {
+    p.warm('glass', shaped)
+    if (s.crown && !s.hardFloor) p.warm('crown', shaped)
+  }
   if (target === 'staged') view.props.warm(s, birdPlumage(s, miniature), prepare)
   else for (const prop of sceneProps) if (prop.instances(s) > 0) prepare(prop)
   if (roots) prepare(roots.surface)
@@ -262,7 +266,7 @@ function warmEffects(s: Settings, view: SceneView, plan: HintPlan) {
       if (flooded) p.warm('floodSlideStone', shaped)
     }
     for (const key of ['slideSheet', 'slideOver', 'slideSpray'] as const) p.warm(key, shaped)
-    if (photographic(s) && mistActive(s) && !miniature) p.warm('mistSlideSpray', shaped)
+    if (mistActive(s) && !miniature) p.warm('mistSlideSpray', shaped)
   }
 }
 

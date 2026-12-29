@@ -1,3 +1,4 @@
+import { lowAutoEdge } from './scene-size'
 import { WaterRays } from './water-rays'
 import { copySettings, draftFrame, isFrame } from './frames'
 import { detail, resolution, type Settings } from './settings'
@@ -181,7 +182,7 @@ export function frameSize(
   // Apply adaptive scaling to the capped size. Scaling 3x Retina pixels
   // before clamping would leave every lower step at the same resolution.
   const longest = Math.max(width, height, 1)
-  const scale = Math.min(maxSide / longest, s.quality === 'Low' ? Math.min(1, 1100 / longest) : dpr)
+  const scale = Math.min(maxSide / longest, s.quality === 'Low' ? Math.min(1, lowAutoEdge / longest) : dpr)
   return resolution('Auto', width * scale * adaptive, height * scale * adaptive, maxSide)
 }
 

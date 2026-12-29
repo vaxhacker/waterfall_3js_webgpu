@@ -1,3 +1,4 @@
+import { amplitudeDb } from '../audio/decibels'
 import { inputDispatcher } from '../controls/input-dispatcher'
 import { appTitles } from '../app-titles'
 import { appBanks } from './app-banks'
@@ -99,7 +100,7 @@ export class ApolloStudio extends InstrumentPanel {
       d.status.textContent = current
       d.status.classList.toggle('on', current === 'Receiving')
     }
-    const db = frame?.peak ? 20 * Math.log10(frame.peak) : -Infinity
+    const db = frame?.peak ? amplitudeDb(frame.peak) : -Infinity
     const currentPeak = db > -100 ? Math.round(db) + ' dBFS' : '−∞ dBFS'
     if (d.peak.textContent !== currentPeak) d.peak.textContent = currentPeak
     const level = Math.min(1, Math.max(0, (db + 60) / 60))

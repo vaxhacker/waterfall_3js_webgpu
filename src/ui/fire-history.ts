@@ -1,8 +1,9 @@
+import { amplitudeDb } from '../audio/decibels'
 import { createRef, ref } from 'lit/directives/ref.js'
 import { html } from 'lit'
 
 // Use the same −60 to +6 dBFS limits as the stereo meter.
-const level = (peak: number) => Math.max(0, Math.min(1, (60 + 20 * Math.log10(peak)) / 66))
+const level = (peak: number) => Math.max(0, Math.min(1, (60 + amplitudeDb(peak)) / 66))
 
 // Three seconds of the dry meter's readings, left above the line, right
 // below. Their positions follow elapsed time, including gaps in polling.

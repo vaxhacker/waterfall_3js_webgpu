@@ -9,8 +9,8 @@
   --desk-button-surface: linear-gradient(#384445,#253233);
   --desk-control: none;
   --desk-highlight: none;
-  --desk-track: 4px;
-  --desk-thumb: 10px;
+  --slider-track-height: 4px;
+  --slider-thumb-width: 10px;
   --desk-field: inset 0 1px 2px #05101390;
   --desk-field-bg: #101b1d;
   --desk-field-ink: #eaf8ee;

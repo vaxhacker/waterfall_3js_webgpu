@@ -1,4 +1,5 @@
 import { syrupDrag } from './syrup'
+import { shareOf } from './liquid-mix'
 import type { Settings } from './settings'
 import { Vector3 } from 'three'
 
@@ -133,4 +134,42 @@ export function pourDrop(s: Settings, time: number, sequence: number, origin: Ve
     .normalize()
     .multiplyScalar(s.pourSpeed / Math.sqrt(syrupDrag(s)))
   return { position, velocity }
+}
+
+/** Only a coarse, fast contact raises a resolvable rim. The ordinary wave
+ * impulse still runs for fine spray. Use the normal speed and diameter for
+ * Weber and Reynolds numbers, converting mN/m and mPa·s to SI. The roll-off
+ * and size limits are visual approximations for the shared crown mesh. */
+export function pourCrown(s: Settings, radius: number, speed: number) {
+  if (speed < .5 || speed * radius < .12 || s.freeze >= 100) return 0
+  const rhoUD = s.density * speed * (2 * radius)
+  const weber = rhoUD * speed / (.001 * s.tension)
+  const reynolds = rhoUD / (.001 * s.viscosity)
+  const mobile = (1 - s.freeze / 100) * (1 - shareOf(s, 'Sand'))
+  const size = mobile * Math.min(.36, 1.4 * speed * radius) / (1 + 80 / weber + 500 / reynolds)
+  return size >= .1 ? size : 0
+}
+
+/** One crown for the cluster of parcels striking the same patch. Keep the
+ * birth point and time fixed while it opens. Manual wakes have priority.
+ * Use simulation time even when a display frame fills the pressure queue. */
+export function pourWakeSlot(s: Settings, rings: Float32Array, pourMask: number, time: number, p: Vector3) {
+  let oldest = -1, slot = -1
+  for (let i = 0; i < rings.length; i += 4) {
+    const size = rings[i + 3] ?? 0
+    const age = size ? time - (rings[i + 2] ?? 0) : Infinity
+    if (age < .32) {
+      const dx = p.x - (rings[i] ?? 0), dz = p.z - (rings[i + 1] ?? 0)
+      if (dx * dx + dz * dz < .55 ** 2) return -1
+    }
+    if (age <= oldest) continue
+    // Match crownVS. A busy outlet must let another jet's crown finish.
+    const lifetime = .46 * Math.sqrt(size * s.crown * 9.81 / s.gravity)
+    const hold = pourMask & (1 << (i / 4)) ? .6 : 2.6 * Math.max(1, s.rippleDecay)
+    if (age >= Math.max(hold, lifetime)) {
+      oldest = age
+      slot = i / 4
+    }
+  }
+  return slot
 }

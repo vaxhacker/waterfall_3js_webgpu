@@ -1,3 +1,4 @@
+import { formatDb } from './level-reading'
 import { inputDispatcher } from '../controls/input-dispatcher'
 import { appTitles } from '../app-titles'
 import { watchMeter } from './window-stack'
@@ -14,7 +15,9 @@ import { menuMeter, MenuMeters } from './menu-meters'
 import { choiceIcon } from './spectra-choice'
 import meterStyles from './styles/menu-meters.css'
 import styles from './styles/spectra-scope.css'
-import './meter-suite'
+import rotary from './styles/rotary.css'
+import { SpectraDisplay } from './spectra-display'
+import { measureSpectra, type SpectraReading } from '../sim/meter-tap'
 
 const sourceNames = new Map<MeterId, string>([
   ['Master', 'Master'], ['TapeA', 'Return A'], ['TapeB', 'Return B'],
@@ -30,36 +33,46 @@ const logo = html`<svg aria-hidden="true" viewBox="0 0 68 66" fill="none" stroke
 </svg>`
 
 const sourceHelp = 'Master follows the final mix. Returns follow their outputs. Strips follow dry gain and pan on the leading cue. Choosing a tap never solos or enables it.'
-const holdHelp = 'Freeze the measurement for inspection while playback continues. Release to resume sampling. Changing source clears the display.'
+const holdHelp = 'Hold the display for inspection. Playback and loudness measurement continue. Changing source clears the display.'
 const paletteHelp = 'Change the display colours immediately. The sound and scene stay the same.'
-const levelHelp = [
-  'Maximum sample amplitude across both channels, in dBFS.',
-  'Root mean square across both channels, in dBFS.',
-  'Frequency of the strongest FFT line between 20 Hz and 20 kHz. This is not a pitch detector.',
-  'Left and right correlation. +1 is mono, 0 is uncorrelated and −1 is opposite polarity.',
+const signalMetrics = [
+  ['Peak', 'dBFS', 'Maximum sample amplitude across both channels.'],
+  ['RMS', 'dBFS', 'Root mean square across both channels.'],
+  ['Strongest', 'Hz', 'Frequency of the strongest line between 20 Hz and 20 kHz.'],
+  ['Correlation', '', 'Left and right agreement. +1 is mono, 0 is unrelated and −1 is opposite polarity.'],
 ]
-function db(level: number) {
-  return level > 0 ? decibels(level).toFixed(1) : '−∞'
-}
-
+const levelMetrics = [
+  ['Left peak', 'dBTP', 'True peak on the left, including peaks between samples.'],
+  ['Right peak', 'dBTP', 'True peak on the right, including peaks between samples.'],
+  ['Left RMS', 'dBFS', 'Average level on the left over 300 milliseconds.'],
+  ['Right RMS', 'dBFS', 'Average level on the right over 300 milliseconds.'],
+]
+const loudMetrics = [
+  ['Now', 'LUFS', 'Loudness over the last 400 milliseconds.'],
+  ['3 seconds', 'LUFS', 'Loudness over the last three seconds.'],
+  ['Average', 'LUFS', 'Gated loudness since this measurement started.'],
+  ['True peak', 'dBTP', 'Highest true peak across both channels for this pass.'],
+]
 /** A read-only monitor. All choices stay local to this window. */
 export class SpectraScope extends LitElement {
   static override properties = {
     audio: { attribute: false }, settings: { attribute: false },
     playing: { type: Boolean }, audible: { type: Boolean },
-    suite: { state: true }, source: { state: true }, view: { state: true }, palette: { state: true }, held: { state: true },
+    source: { state: true }, view: { state: true }, palette: { state: true }, held: { state: true },
   }
-  static override styles = [...foundation, meterStyles, styles]
+  static override styles = [...foundation, meterStyles, rotary, styles]
   declare audio?: Pick<FallsAudio, 'scopeTap' | 'state'>
   declare settings?: Settings
   declare playing: boolean
   declare audible: boolean
-  declare private suite: boolean
   declare private source: MeterId
   declare private view: SpectraView
   declare private palette: SpectraPalette
   declare private held: boolean
   private readonly plot = new SpectraPlot()
+  private readonly display = new SpectraDisplay()
+  private measure: ReturnType<typeof measureSpectra> | undefined
+  private frozen: SpectraReading | undefined
   private trace?: HTMLCanvasElement
   private status?: HTMLElement
   private holdButton?: HTMLButtonElement
@@ -85,7 +98,6 @@ export class SpectraScope extends LitElement {
     this.view = 'Waterfall'
     this.palette = 'Jade falls'
     this.held = false
-    this.suite = false
   }
   override connectedCallback() {
     super.connectedCallback()
@@ -94,6 +106,7 @@ export class SpectraScope extends LitElement {
     if (this.trace) this.watch(this.trace)
   }
   override disconnectedCallback() {
+    this.display.end()
     this.stopWatching?.()
     delete this.stopWatching
     this.resize.disconnect()
@@ -134,30 +147,42 @@ export class SpectraScope extends LitElement {
       this.held = false
       this.stop()
     }
+    if (changes.has('held')) this.frozen = this.held ? this.measure?.reading(true) : undefined
+    if (changes.has('view')) this.display.end()
     if (changes.has('view') || changes.has('source')) this.probe = undefined
+    if (this.measure) this.measure.options.hold = this.display.values.peaks
     this.sync()
     this.paint()
   }
   private stop() {
     window.clearTimeout(this.timer)
     this.timer = 0
+    this.release()
+    if (!this.held) {
+      this.frozen = undefined
+      this.frame = undefined
+    }
+  }
+  private release() {
+    this.measure?.close()
+    this.measure = undefined
     this.reader?.close()
     this.reader = undefined
-    if (!this.held) this.frame = undefined
   }
   private readonly reset = () => {
-    this.stop()
+    window.clearTimeout(this.timer)
+    this.timer = 0
     this.sync()
   }
   private readonly sync = () => {
     const active = this.playing && this.audible && this.audio
     if (!active) this.held = false
-    if (this.suite || !this.isConnected || !this.visible || document.hidden || this.held || !active) {
+    if (!this.isConnected || !this.visible || document.hidden || !active) {
       this.stop()
       this.paint()
       return
     }
-    if (!this.timer) this.tick()
+    if (!this.timer && !(this.held && !this.reader)) this.tick()
   }
   private readonly tick = () => {
     // The query can change while the browser is still painting the trace.
@@ -165,17 +190,24 @@ export class SpectraScope extends LitElement {
     this.timer = window.setTimeout(this.tick, this.reduced.matches ? 250 : 50)
     const tap = this.audio?.state === 'running' ? this.audio.scopeTap(this.source) : undefined
     if (tap !== this.reader?.tap || (!tap && this.frame)) {
-      this.reader?.close()
-      this.reader = tap && openSpectra(tap)
+      this.release()
+      this.held = false
+      this.frozen = undefined
+      if (tap) {
+        this.reader = openSpectra(tap)
+        this.measure = measureSpectra(tap)
+        this.measure.options.hold = this.display.values.peaks
+      }
       this.frame = undefined
       this.paint()
     }
-    if (!this.reader?.read()) return
+    if (this.held || !this.reader?.read()) return
     const frame = this.reader.frame
-    if (!this.frame && frame.levels.peak < 1e-7) return
+    if (!this.frame && frame.levels.peak < 1e-7 && !this.measured) return
     this.frame = frame.levels.peak >= 1e-7 ? frame : undefined
     this.paint()
   }
+  private get measured() { return this.view === 'Levels' || this.view === 'Loudness' }
   private idleLabel() {
     if (!this.audible || !this.audio || this.audio.state === 'off') return 'Audio off'
     if (!this.playing || this.audio.state === 'suspended') return 'Paused'
@@ -184,17 +216,26 @@ export class SpectraScope extends LitElement {
   private paint() {
     const canvas = this.trace, frame = this.frame
     if (!canvas || !this.status || !this.isConnected) return
+    const meters = this.frozen ?? this.measure?.reading()
     const text = this.held ? 'Held' : frame ? 'Live' : this.idleLabel()
-    const state = frame ? text.toUpperCase() + ' · ' + frame.rate / 1000 + ' kHz · ' + frame.left.length + ' FFT' : text
+    const state = this.measured && meters?.failed ? 'Meter unavailable' :
+      frame ? text.toUpperCase() + ' · ' + frame.rate / 1000 + ' kHz' : text
     const area = plotArea(canvas)
     if (!area.visible) this.probe = undefined
-    const value = this.plot.draw(canvas, area, this.view, this.palette, frame, this.probe, this.reduced.matches)
+    const value = this.plot.draw(canvas, area, this.view, this.palette, this.display.values, frame, meters, this.probe, this.reduced.matches)
     if (this.status.textContent !== state) this.status.textContent = state
     if (this.holdButton) this.holdButton.disabled = !frame
     this.toggleAttribute('signal', !!frame)
     const level = frame?.levels, phase = level?.correlation
-    const values = [
-      level ? db(level.peak) : '−∞', level ? db(level.rms) : '−∞',
+    const ears = meters?.levels?.ears, loud = meters?.loud.at(-1)
+    const values = this.view === 'Levels' ? [
+      ears?.[0].tp, ears?.[1].tp, ears?.[0].rms, ears?.[1].rms,
+    ].map(formatDb) : this.view === 'Loudness' ? [
+      loud && loud.time >= .4 ? loud.momentary : undefined,
+      loud && loud.time >= 3 ? loud.short : undefined,
+      loud && loud.time >= .4 ? loud.integrated : undefined, loud?.maxTP,
+    ].map(formatDb) : [
+      formatDb(level && decibels(level.peak)), formatDb(level && decibels(level.rms)),
       frame?.strongest ? String(Math.round(frame.strongest)) : '—',
       phase === undefined ? '—' : (phase > 0 ? '+' : '') + phase.toFixed(2),
     ]
@@ -211,7 +252,7 @@ export class SpectraScope extends LitElement {
     }
   }
 
-  private get cartesian() { return this.view !== 'Stereo field' && this.view !== 'Sunburst' }
+  private get cartesian() { return this.view !== 'Stereo field' && this.view !== 'Sunburst' && this.view !== 'Levels' }
   private inspect(e: PointerEvent) {
     if (!this.cartesian || !this.frame) return
     const canvas = this.trace!
@@ -291,16 +332,15 @@ export class SpectraScope extends LitElement {
     const ink = palettes[this.palette]
     const heat = this.view === 'Waterfall' || this.view === 'Spectrogram'
     const mid = this.view === 'Mid / Side'
-    const axis = this.view === 'Stereo field' ? 'Phase' :
+    const metrics = this.view === 'Levels' ? levelMetrics : this.view === 'Loudness' ? loudMetrics : signalMetrics
+    const { range, light } = this.display.values
+    const axis = this.view === 'Levels' ? 'Peak · RMS' : this.view === 'Loudness' ? 'LUFS' :
+      this.view === 'Stereo field' ? 'Phase' :
       this.view === 'Level history' ? 'Peak · RMS' :
       mid || this.view === 'Waveform' ? 'Time · ms' : 'Frequency · Hz'
     const description = views[this.view] + (this.cartesian ? ' Inspect with the pointer or arrow keys.' : '')
-    return html`<article ?hidden=${this.suite} style=${'--left:' + ink[3] + ';--right:' + ink[4]}>
+    return html`<article style=${'--left:' + ink[3] + ';--right:' + ink[4]}>
       <header>
-        <button class="suite" type="button" title="Levels, stereo history and loudness" @click=${() => {
-          this.held = false
-          this.suite = true
-        }}>Meter suite</button>
         <canvas class="banner" aria-hidden="true"></canvas>
         ${logo}<div><h2>${appTitles.spectra}</h2><span class="state"></span></div>
       </header>
@@ -319,27 +359,27 @@ export class SpectraScope extends LitElement {
         <canvas aria-hidden="true" class="gorge"></canvas>
         <div class="legend" data-tip=${description}>
           <strong>${axis}</strong>
-          ${heat ? html`<span>−96</span><i style=${'background:linear-gradient(90deg,' + paletteKey(this.palette) + ')'}></i>0 dBFS`
-            : this.view === 'Ridges' || this.view === 'Curtains' ? '−96 … 0 dBFS'
+          ${this.view === 'Loudness' ? html`<span class="left">Now</span><span class="right">3 s</span><span class="average">Average</span>`
+            : heat ? html`<span>−${range}</span><i style=${'background:linear-gradient(90deg,' + paletteKey(this.palette) + ')'}></i>0 dBFS`
+            : this.view === 'Ridges' || this.view === 'Curtains' ? '−' + range + ' … 0 dBFS'
             : html`<span class="left">${mid ? 'Mid' : 'L'}</span><span class="right">${mid ? 'Side' : 'R'}</span>${
               ['Waveform','Mid / Side','Stereo field'].includes(this.view) ? 'Amplitude' : 'dBFS'}`}
         </div>
         <span hidden id="plot-help">${description}</span>
         <canvas class="trace" role=${this.cartesian ? 'slider' : 'img'} tabindex=${this.cartesian ? 0 : nothing}
+          style=${light === 100 ? nothing : 'filter:brightness(' + light + '%)'}
           aria-label=${sourceNames.get(this.source) + ' ' + this.view} aria-describedby="plot-help"
           @focus=${this.focusPlot} @keydown=${inputDispatcher.focused(this.move)} @pointermove=${this.inspect} @pointerdown=${this.inspect}
           @pointerleave=${this.leave} @pointercancel=${this.leave} @blur=${this.leave}></canvas>
       </div>
-      <dl>
-        ${['Peak', 'RMS', 'Strongest', 'Correlation'].map((name, i) => html`
-          <div data-tip=${levelHelp[i]}><dt>${name}</dt><dd><b>—</b>${['dBFS','dBFS','Hz',''][i]}</dd></div>`)}
-      </dl>
-    </article>
-    ${this.suite ? html`<meter-suite .audio=${this.audio} .source=${this.source} .sources=${sourceNames}
-      .audible=${this.audible} .playing=${this.playing} @spectrum=${(e: CustomEvent<MeterId>) => {
-        this.source = e.detail
-        this.suite = false
-      }}></meter-suite>` : nothing}`
+      <footer>
+        ${this.display.render(this.view, () => this.requestUpdate())}
+        <dl>
+          ${metrics.map(([name, unit, help]) => html`
+            <div data-tip=${help}><dt>${name}</dt><dd><b>—</b>${unit}</dd></div>`)}
+        </dl>
+      </footer>
+    </article>`
   }
 }
 customElements.define('spectra-scope', SpectraScope)

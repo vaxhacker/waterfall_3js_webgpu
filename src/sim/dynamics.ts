@@ -1,5 +1,5 @@
 import { sceneFrame } from './scene-frame'
-import { type DebrisFeed, nextPiece, releaseRate } from './debris'
+import { type DebrisFeed, forwardFeed, nextPiece, outletLift, releaseRate } from './debris'
 import { debrisLimit, debrisMaterials, type DebrisForm } from './debris-design'
 import { poolFlow, type PoolFlow } from './pool-flow'
 import { landedShare } from './boil-away'
@@ -35,7 +35,7 @@ import { PaceClocks, patternPace, ventPace, videoPace } from './pace-clocks'
 import type { WaterInput } from './sidechain'
 import { grainRestitution } from './sand'
 import { pickRiver, riverAt, riverPoint, riverCeiling, RiverWakes } from './channel'
-import { pourDrop, pourRate } from './pour'
+import { pourCrown, pourDrop, pourRate, pourWakeSlot } from './pour'
 import { initialDropSeed, nextDropSeed, sampleValue, pourRadius, splashRadius } from './launch-sample'
 import { burstVelocity, burstCohesion } from './splash'
 import { rainStrikes, riverFlow, riverVelocity, weatherFrame } from './environment'
@@ -128,6 +128,8 @@ export interface Body {
   overBrink?: boolean
   /** Originating suspended material hue offset for airborne droplets. */
   suspended?: number
+  /** A primary nozzle parcel, even after the user releases Pour. */
+  poured?: boolean
   stone?: Stone
   drive?: CheckerDrive
 }
@@ -198,6 +200,8 @@ export function collide(bodies: Body[], bounce: number, dt = 0, s?: Settings) {
   const bins = new Map<number, Body[]>()
   const axis = new Vector3(),
     relative = new Vector3()
+  let coincident = 0
+  let correction: Map<Body, number> | undefined
   for (const a of bodies) {
     if (a.kind === 'drop') continue
     const bucket =
@@ -211,8 +215,15 @@ export function collide(bodies: Body[], bounce: number, dt = 0, s?: Settings) {
             if (b.kind === 'drop') continue
             axis.subVectors(a.p, b.p)
             const radii = a.radius + b.radius
-            const d2 = axis.lengthSq()
             relative.subVectors(a.v, b.v)
+            // Keep the horizontal reach but sweep the vertical drafts of
+            // floating pieces. A stack of logs touches at its thickness.
+            const vertical = a.debris && b.debris
+              ? radii / (a.radius * debrisMaterials[a.debris].depth + b.radius * debrisMaterials[b.debris].depth)
+              : 1
+            axis.y *= vertical
+            relative.y *= vertical
+            const d2 = axis.lengthSq()
             // Solve |r − v·t|² = (ra + rb)² backwards from the end of the
             // step. The larger root is the first contact moving forwards.
             // Advance the post-impact velocities for the leftover fraction.
@@ -229,15 +240,37 @@ export function collide(bodies: Body[], bounce: number, dt = 0, s?: Settings) {
             if (!remaining && d2 >= radii * radii) continue
             if (remaining) axis.addScaledVector(relative, -remaining)
             const d = axis.length()
-            const overlap = Math.max(0, radii - d)
-            if (d < 1e-7) axis.set(1, 0, 0)
-            else axis.divideScalar(d)
+            let overlap = Math.max(0, radii - d)
+            relative.y /= vertical
+            if (d < 1e-7 || (vertical !== 1 && solids > 2 && a.age === STEP && b.age === STEP && Math.hypot(axis.x, axis.z) < 1e-7)) {
+              // A paused burst can start at one point. Spread successive
+              // pairs around the source instead of making a line across it.
+              const turn = vertical !== 1 && solids > 2 ? ++coincident * 2.4 : 0
+              axis.set(Math.cos(turn), 0, Math.sin(turn))
+            } else {
+              // Transform the contact normal back to world space. Project
+              // the separation onto that normal before splitting by mass.
+              axis.y *= vertical
+              const length = axis.length()
+              overlap *= d / length
+              axis.divideScalar(length)
+            }
             const ma = a.debris ? debrisMass(a.debris, a.radius, s) : solidDensity[a.kind] * a.radius ** 3
             const mb = b.debris ? debrisMass(b.debris, b.radius, s) : solidDensity[b.kind] * b.radius ** 3
             // Splitting the correction inversely by mass keeps the centre of mass
             // fixed. Double one sphere's radius at the same density and its
             // partner takes 8/9 of the separation.
             const weight = mb / (ma + mb)
+            if (vertical !== 1 && solids > 2 && dt > 0 && overlap > 0) {
+              // Multiple neighbours must share a single tick's correction.
+              // Bound position changes, leaving actual impacts at full speed.
+              correction ??= new Map()
+              const leftA = correction.get(a) ?? 12 * dt
+              const leftB = correction.get(b) ?? 12 * dt
+              overlap = Math.min(overlap, leftA / weight, leftB / (1 - weight))
+              correction.set(a, Math.max(0, leftA - overlap * weight))
+              correction.set(b, Math.max(0, leftB - overlap * (1 - weight)))
+            }
             a.p.addScaledVector(axis, overlap * weight)
             b.p.addScaledVector(axis, -overlap * (1 - weight))
             const closing = relative.dot(axis)
@@ -275,12 +308,15 @@ export class Simulation {
   readonly rings = new Float32Array(8 * 4)
   readonly riverWakes = new RiverWakes()
   private nextRing = 0
+  // One bit per wake. Automated pours may recycle only their own live slots.
+  private pourRings = 0
   wakeSnapshot() {
     if (!this.rings.some((x) => x !== 0)) return
-    return { cursor: this.nextRing, rings: Array.from(this.rings) }
+    return { cursor: this.nextRing, rings: Array.from(this.rings), ...(this.pourRings && { poured: this.pourRings }) }
   }
-  restoreWakes(cursor: number, rings: number[]) {
+  restoreWakes(cursor: number, rings: number[], poured = 0) {
     this.nextRing = cursor
+    this.pourRings = poured
     this.rings.set(rings)
   }
   private ring(p: Vector3, size: number) {
@@ -289,6 +325,7 @@ export class Simulation {
       return
     }
     this.rings.set([p.x, p.z, this.time, size], 4 * this.nextRing)
+    this.pourRings &= ~(1 << this.nextRing)
     this.nextRing = (this.nextRing + 1) % 8
   }
   get remainder() {
@@ -441,6 +478,7 @@ export class Simulation {
     out.ventData.set(this.ventData)
     out.rings.set(this.rings)
     out.nextRing = this.nextRing
+    out.pourRings = this.pourRings
     out.riverWakes.copy(this.riverWakes)
     out.skipSchedule.restore(this.skipSchedule.snapshot())
     out.transit.copy(this.transit)
@@ -496,6 +534,7 @@ export class Simulation {
     this.spheres.restore()
     this.patterns.reset()
     this.rings.fill(0)
+    this.pourRings = 0
     this.nextRing = 0
     this.drumFires.restore()
     this.hearth.reset()
@@ -612,7 +651,7 @@ export class Simulation {
     feed.fraction += STEP * releaseRate(s, this.time) / 60
     if (feed.fraction < 1 - 1e-9) return
     feed.fraction = Math.max(0, feed.fraction - 1)
-    if (s.freeze >= 99 || s.fallDirection <= 0 || !riverFlow(s)) return
+    if (!forwardFeed(s)) return
     this.dropDebris(s, tide)
   }
 
@@ -638,8 +677,8 @@ export class Simulation {
         ? poolFlow(s, this.transit, this.time).land(lane)
         : { x, z }
       const level = this.floor?.level(across, along) ?? tide
-      const bed = this.terrain?.at(across, along) ?? 0
-      p = new Vector3(across, Math.max(level, bed > 0 ? bed : level) + Math.max(.38, radius), along)
+      const lift = outletLift(s, this.terrain, across, along, level)
+      p = new Vector3(across, level + lift + Math.max(.38, radius), along)
       v = new Vector3(0, -1, 0)
     }
     this.debrisFeed.sequence = count
@@ -653,7 +692,9 @@ export class Simulation {
 
   private emit(kind: Kind, p: Vector3, v: Vector3, radius: number) {
     if (this.bodies.length >= MAX_BODIES) return
-    this.bodies.push({ kind, p, v, radius, angle: 0, age: 0, skips: 0 })
+    const body: Body = { kind, p, v, radius, angle: 0, age: 0, skips: 0 }
+    this.bodies.push(body)
+    return body
   }
 
   private hit(p: Vector3, strength: number, radius: number, weather?: Settings['weather']) {
@@ -750,11 +791,34 @@ export class Simulation {
       const { position, velocity } = pourDrop(s, this.time, this.outlet++, source, sample)
       // Stagger each drop within this tick to avoid visible stacks at high flow rates.
       position.addScaledVector(velocity, (STEP * i) / count)
-      this.emit(
-        'drop',
-        position,
-        velocity,
-        pourRadius(s, sample()),
+      const drop = this.emit('drop', position, velocity, pourRadius(s, sample()))
+      if (drop) drop.poured = true
+    }
+  }
+
+  private landPour(s: Settings, b: Body, surface: number) {
+    const { p, v, radius } = b
+    const size = pourCrown(s, radius, -v.y)
+    if (!size) return
+    const slot = pourWakeSlot(s, this.rings, this.pourRings, this.time, p)
+    if (slot < 0) return
+    this.rings.set([p.x, p.z, this.time, size], 4 * slot)
+    this.pourRings |= 1 << slot
+
+    // A few beads peel off the rim. Derive their directions from the
+    // incoming parcel without advancing the nozzle's random sequence.
+    // These ordinary drops cannot spawn another crown on their return.
+    const count = Math.min(8, Math.round(8 * Math.sqrt(s.spray / 100)), MAX_BODIES - this.bodies.length)
+    const lift = Math.min(-v.y * .4, Math.sqrt(2 * s.gravity * size))
+    const offset = radius * .9
+    for (let j = 0; j < count; j++) {
+      const angle = radius * 1000 + 2 * Math.PI * j / count
+      const x = Math.cos(angle), z = Math.sin(angle)
+      const speed = lift * (.64 + .18 * Math.sin(3 * angle))
+      this.emit('drop',
+        new Vector3(p.x + x * offset, surface + .012, p.z + z * offset),
+        new Vector3(.24 * v.x + x * speed, lift * (.82 + .18 * Math.cos(5 * angle)), .24 * v.z + z * speed),
+        radius * (.24 + .06 * Math.sin(7 * angle)),
       )
     }
   }
@@ -1050,6 +1114,9 @@ export class Simulation {
           const resistance = fraction * STEP * (4 + drag + (kind === 'Door' ? 13 : duck ? 11 : 0)) *
             (material ? material.drag * s.debrisDrag : 1)
           v.multiplyScalar(Math.exp(-resistance))
+          // For light debris the same displaced mass of water slows vertical
+          // motion more. Otherwise a thin leaf keeps relaunching on its own wake.
+          if (material && density < fluidDensity) v.y *= Math.exp(-resistance * (fluidDensity / density - 1))
           if (before) {
             const response = 1 - Math.exp(-resistance)
             v.x += before.vx * response
@@ -1078,8 +1145,8 @@ export class Simulation {
             const speed = Math.hypot(v.x, v.z)
             const ahead = radius / Math.max(speed, .001)
             const x = p.x + v.x * ahead, z = p.z + v.z * ahead
-            const shore = before ? before.margin < radius :
-              (this.terrain?.at(x, z) ?? 0) > Math.max(0, previous - oldHalf) ||
+            const shore = before ? before.margin < radius && before.u * v.x >= 0 :
+              (!wrapped && (this.terrain?.at(x, z) ?? 0) > Math.max(0, previous - oldHalf)) ||
               (floor && floor.sample(x, z, 0) > previous - oldHalf)
             if (shore) {
               const keep = Math.exp(-STEP * s.debrisCatch * 1.2)
@@ -1261,8 +1328,16 @@ export class Simulation {
             this.ring(p, Math.min(1.2, -v.y * radius * 0.55) * response)
           if (river) {
             if (kind === 'drop') this.riverWakes.hit(p, this.time, Math.max(0.026, -v.y * radius))
-          } else if (v.y < 0 && response)
+          } else if (v.y < 0 && response) {
+            // Long render frames can fill the pressure buffer with rain
+            // before a single solid lands. Keep the other solid impacts.
+            if (material && this.impacts.length >= MAX_IMPACTS) {
+              const rain = this.impacts.findIndex(hit => hit.weather)
+              if (rain >= 0) this.impacts.splice(rain, 1)
+            }
             this.hit(p, Math.min(4, -v.y * radius * 1.4) * response, Math.max(0.12, radius * 1.4))
+            if (b.poured && !b.skips && !floor && !outsidePool(p, basin)) this.landPour(s, b, surface)
+          }
         }
       }
       if (floor && !river && (b.overBrink || height <= 0) && p.y > -s.depth - 0.2) {

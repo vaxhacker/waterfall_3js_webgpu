@@ -1,3 +1,4 @@
+import { amplitudeDb } from '../audio/decibels'
 import { watchMeter } from './window-stack'
 import type { LitElement, ReactiveController } from 'lit'
 
@@ -5,7 +6,30 @@ import type { LitElement, ReactiveController } from 'lit'
 // peak-hold state. Otherwise Math.max propagates NaN even after a scene cut.
 export function peakDb(amplitude = 0) {
   return amplitude > 0 && Number.isFinite(amplitude)
-    ? Math.min(6, Math.max(-60, 20 * Math.log10(amplitude))) : -60
+    ? Math.min(6, Math.max(-60, amplitudeDb(amplitude))) : -60
+}
+
+// A strip scrolled into view or a newly selected rack should paint on
+// the same frame as the rest of the console. Separate periods preserve
+// the usual slower sampling at a partially covered edge.
+const clocks = new Map<number, { timer: number; bank: EventTarget; count: number }>()
+export function sampleTogether(tick: () => void, delay: number) {
+  let clock = clocks.get(delay)
+  if (!clock) {
+    const bank = new EventTarget()
+    const timer = window.setInterval(() => bank.dispatchEvent(new Event('sample')), delay)
+    clock = { timer, bank, count: 0 }
+    clocks.set(delay, clock)
+  }
+  clock.count++
+  clock.bank.addEventListener('sample', tick)
+  return () => {
+    clock.bank.removeEventListener('sample', tick)
+    if (--clock.count === 0) {
+      window.clearInterval(clock.timer)
+      clocks.delete(delay)
+    }
+  }
 }
 
 function poll(tick: () => void, delay: number) {

@@ -79,7 +79,7 @@ const flight = shoot(
     audioRoar: 10,
     audioSpray: 0,
     // Leave the top open, or the voices turn to mud.
-    audioCutoff: 9000,
+    audioToneApolloHigh: -1.5,
     audioDrops: 0,
     audioSwell: 12,
     audioCycle: 12,
@@ -421,6 +421,10 @@ const visor = flight(
     orbGap: 0.5,
     waterfallShape: 'Veil',
     flow: 9,
+    // Catch the crown of the left rock and leave its outer shoulder visible.
+    reach: 1.5,
+    fallSpread: 0,
+    rockSpray: 1,
     frameRadius: 8.5,
     frameX: 1.2,
     frameY: 3.2,
@@ -486,7 +490,8 @@ const roast = flight(
 
     audioApolloReel: 8,
     audioApolloCall: 1,
-    audioOrbit: 60,
+    audioMixApolloTapeA: -15,
+    audioReturnEchoCross: 94,
     audioPad: 26,
   },
   dissolve(7 * bar, bar),

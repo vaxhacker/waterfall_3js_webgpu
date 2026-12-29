@@ -47,8 +47,6 @@ const night = shoot(
     audioTapeBLevel: -2,
     audioMixFallsTapeB: -18,
     audioMixFieldTapeB: -14,
-    audioCutoff: 12500,
-    audioDrive: 0,
     audioHumanize: 14,
     audioPanMotion: 40,
     // One tune all night. Only the root and the players change.
@@ -287,7 +285,8 @@ const drain = night(
     audioDrift: 18,
     audioChoir: 16,
     audioVowel: 40,
-    audioOrbit: 60,
+    audioMixBrinTapeA: -8,
+    audioReturnEchoCross: 97,
     audioBrin: 90,
     audioBrinScale: 0,
     audioBrinBows: 34,

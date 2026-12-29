@@ -1,3 +1,4 @@
+import { amplitudeDb } from '../audio/decibels'
 import { inputDispatcher } from '../controls/input-dispatcher'
 import { css, html, LitElement, nothing } from 'lit'
 import { live } from 'lit/directives/live.js'
@@ -115,7 +116,7 @@ class LaneSelector extends LitElement {
 customElements.define('chain-lane', LaneSelector)
 
 function db(value: number) {
-  return value > 1e-6 ? Math.round(20 * Math.log10(value)) + ' dB' : '−∞ dB'
+  return value > 1e-6 ? Math.round(amplitudeDb(value)) + ' dB' : '−∞ dB'
 }
 
 export class LaneMeters extends LitElement {
@@ -241,7 +242,7 @@ class SceneMeters extends LitElement {
           <meter aria-label=${name + ' trigger'} .value=${pulse} class="trigger" data-tip=${info}
             aria-valuetext="${s?.count ?? 0} hits · ${signalPercent(pulse)}"></meter>
           <output data-tip=${info} aria-live="off" aria-label=${name + ' input in dB'}>
-            ${s?.input && s.input > 1e-6 ? Math.round(20 * Math.log10(s.input)) : '−∞'}
+            ${s?.input && s.input > 1e-6 ? Math.round(amplitudeDb(s.input)) : '−∞'}
           </output>`
       })}`
   }

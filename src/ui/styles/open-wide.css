@@ -135,7 +135,7 @@ flow-slider { font-size: 12.5px; }
    pointer and moves up under its name. */
 flow-slider::part(track) {
   --track: linear-gradient(90deg, var(--coral) var(--fill), #b9cfc5 var(--fill));
-  --desk-track: 5px;
+  --slider-track-height: 5px;
   --desk-field: inset 0 1px 1.500px #0b2f2566;
   margin-top: -5px;
 }

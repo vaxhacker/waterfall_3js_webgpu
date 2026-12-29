@@ -1,4 +1,4 @@
-import { dryDSP } from './dry-dsp'
+import { isOutputStage } from './master-output'
 import { glassTape, nightGlass } from './night-glass'
 import { landedShare } from './boil-away'
 import { noteOutputs } from './note-output'
@@ -16,7 +16,7 @@ import { playBreak } from './break-score'
 import { forgeBell, type HammerBlow } from './forge-bell'
 import { afterFade, audioNodes, noiseBuffer } from './audio-nodes'
 import type { EdgeReader } from './scene-sensors'
-import { whitewater } from './audio-water'
+import { impactBubbles, whitewater } from './audio-water'
 import { fieldLibrary } from './field-library'
 import type { FieldClip } from './field-monitor'
 import { createFieldPlayer } from './field-player'
@@ -27,7 +27,7 @@ import { createCarrier } from './carrier'
 import { createTail } from './pan-ford-tail'
 import { bassHeadroom } from './bass-headroom'
 import { createSequencer } from './sequencer'
-import { beatMix } from './beat-devil'
+import { beatMix, type BeatStep, rememberBeat } from './beat-devil'
 import { moodScore } from './mood-score'
 import { chordPitch, overlay } from './mood-design'
 import { echoPlayer } from './echo'
@@ -203,15 +203,14 @@ export function createStudio(
   // A voice can reach sum twice, directly and via a tape return. Master tone, deck
   // inserts and the peak guard act on that combined signal before it reaches the
   // live crossfader.
-  const dryBus = dryDSP(nodes)
   const sum = gain(1)
   const output = gain(0)
   const tape = tapeRack(nodes, sum, undefined, readKey, library)
-  const mixer = createMixer(nodes, dryBus.input, tape.b.input, output, tape, readKey)
+  const mixer = createMixer(nodes, sum, tape.b.input, output, tape, readKey)
   const { inputs } = mixer
   const panFord = mixer.strip('PanFord')
   const tail = createTail(nodes, panFord.balance, panFord.output)
-  // The drive, filters and peak guard that the other strips share would bend
+  // The Master tone and peak guard that the other strips share would bend
   // its sines and pull a deep note down whenever the water is loud. The strip
   // joins behind them and the fixed Master Tone and EQ+ stages. SoundMixer
   // can move the rack's Tape and EQ across the fader to include this bass.
@@ -222,15 +221,16 @@ export function createStudio(
   panFord.output.disconnect()
   panFord.output.connect(bass)
   const headroom = bassHeadroom(nodes, bass, output, destination)
+  const beats: BeatStep[] = []
   const timeline = new PulseClock(({ step, swung, seconds, swing }, clock) => {
     const s = pulseDesign(step, swing)
     instruments.recover(s, step, swung, seconds, clock)
     drumPulse(s, step, swung, seconds, clock)
+    if (s.audioBeatDevil) rememberBeat(beats, s, step, instruments.lastTekher, (clock - swung) / seconds)
   })
   const parts = voiceGuard()
   const instruments = createVoiceRack(nodes, inputs, library.voices, timeline, edge)
-  dryBus.output.connect(sum)
-  const ping = echoPlayer(nodes, sum, dryBus.input, tape.b.input, id =>
+  const ping = echoPlayer(nodes, sum, tape.b.input, id =>
     id === 'Master' ? sum : id === 'TapeA' ? tape.a.input : id === 'TapeB' ? tape.b.input : inputs[id],
     mixer.pingEcho,
   )
@@ -377,6 +377,8 @@ export function createStudio(
     o.start(time)
     o.stop(time + duration)
   }
+  const plunk = impactBubbles(edge, (delay, start, end, duration, level) =>
+    strike(water, ctx.currentTime + 0.004 + delay, start, end, duration, level))
   const hammer = forgeBell((first, last, seconds, level, position) =>
     strike(inputs.Bells, ctx.currentTime + 0.004, first, last, seconds, level, position),
     (level, position) => glass.play('hammer', inputs.Bells, ctx.currentTime + .004, 1, level * .86, position),
@@ -436,6 +438,7 @@ export function createStudio(
     if (s.audioSynth) parts.run('Synth', () => sequencer.pulse(s, step, time, tick))
     if (s.audioPulse) parts.run('Choir and birds', () => soundscape?.pulse(s, step, time))
     drumPulse(s, step, time, tick)
+    if (s.audioBeatDevil) rememberBeat(beats, s, step, instruments.lastTekher)
     if (s.audioBells && (step % 13 === 0 || (j === 6 && Math.random() < 0.5))) parts.run('Bells', () => {
       const ratio = [2, 3, 4.5, 5, 4, 6, 3][Math.floor(step / 13) % 7]!
       const f = chordPitch(s, s.audioRoot * ratio)
@@ -470,14 +473,16 @@ export function createStudio(
       // entrance. Other strips keep their scheduled nodes across a pause.
       for (const p of timeline.resume(clock, origin ?? now)) {
         if (p.step % 16 === 0) padEntry.downbeat(p.time)
-        instruments.pulse(pulseDesign(p.step, p.swing), p.step, p.swung, p.seconds)
+        const score = pulseDesign(p.step, p.swing)
+        instruments.pulse(score, p.step, p.swung, p.seconds)
+        if (score.audioBeatDevil) rememberBeat(beats, score, p.step, instruments.lastTekher)
       }
     }
     timeline.schedule(clock, horizon, tick, s.audioSwing,
       ({ step, seconds, swing, swung }) => pulse(step, swung, seconds, swing),
       ({ step, time, seconds }) => parts.run('Grains', () => grains.pulse(s, step, time, seconds, clock)),
     )
-    if (stopRefill && s.audioBeatDevil) mixer.updateDry(beatMix(s, timeline.at(clock)))
+    if (stopRefill && s.audioBeatDevil) mixer.updateDry(beatMix(s, timeline.at(clock), beats))
     parts.run('Infinity', infinity.schedule)
     nextDrop = Math.max(nextDrop, now)
     if (s.audioDrops) parts.run('Drops', () => {
@@ -515,6 +520,7 @@ export function createStudio(
     parts.end('PanFord', tail.clear)
     parts.end('Drone', () => padEntry.pause(ctx.currentTime))
     instruments.silence()
+    beats.length = 0
     room = undefined
     parts.end('Echo', ping.stop)
     master.scope.monitor()
@@ -545,8 +551,7 @@ export function createStudio(
     glass.update(s.audioNightGlass)
     if (stopRefill === undefined && ctx.currentTime >= silentFrom) nodes.begin()
     room = area
-    mixer.update(s.audioBeatDevil ? beatMix(s, timeline.at(ctx.currentTime)) : s, timing, area)
-    dryBus.update(s)
+    mixer.update(s.audioBeatDevil ? beatMix(s, timeline.at(ctx.currentTime), beats) : s, timing, area)
     tone.update(s)
     const standalone = s.effectChains?.Master
     const order = deckOrder ?? (standalone && !sameOrder(standalone, masterEffects) ? standalone : defaultDeck)
@@ -608,6 +613,7 @@ export function createStudio(
     // Falls that boil away in mid-air land softly or not at all. Music keeps its level.
     const landing = Math.sqrt(landedShare(s))
     parts.run('Falls', () => cascade.update(s, intensity, landing))
+    parts.run('Drops', () => plunk(s, stopRefill === undefined))
     parts.run('Field', () => waterPlayer.update(s, area))
     set(field.gain, s.audioField * 0.01 * landing)
     parts.run('Grains', () => grains.update(s))
@@ -650,7 +656,7 @@ export function createStudio(
   const meterLevels: MeterReader = (id, stage) => {
     if (stopRefill === undefined) return noSignal
     if (id !== 'Master' || !stage) return mixer.meterLevels(id, stage)
-    if (stage === 'Limiter') return noSignal
+    if (isOutputStage(stage)) return noSignal
     // Master tone is upstream of the deck's movable insert path.
     return mixer.readTap(stage === 'Source' ? sum : master.tap(stage, mixer.releaseTap))
   }
@@ -661,6 +667,7 @@ export function createStudio(
     get area() { return room },
     align: mixer.align,
     readVoice(id: MonitoredVoice): VoiceReading | undefined {
+      if (id === 'BeatDevil') return stopRefill === undefined || !design.audioBeatDevil ? undefined : { time: ctx.currentTime, beats }
       if (id === 'Strata') {
         const time = ctx.currentTime
         return stopRefill !== undefined && padEntry.waiting(time) ? { time, waiting: true } : undefined

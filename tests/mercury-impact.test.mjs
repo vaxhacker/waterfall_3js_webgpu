@@ -27,6 +27,17 @@ const silver = {
 const plain = { ...silver, liquid: 'Water' }
 const mix = { ...plain, liquidB: 'Liquid metal', liquidMix: 25, mixBias: 0 }
 
+test('Soft Landing keeps separate metal collars even at the low end of a pulse', () => {
+  const s = m.preset(m.presets.findIndex(({ name }) => name === 'Soft Landing'))
+  const [half] = m.landingShape(s)
+  const speed = Math.sqrt(m.riverFlow(s) * (1 - s.pulse / 100) / 10.5)
+  const pitch = 2 * half * (.13 + .87 * speed) / s.metalCords
+  // silverFoot fades out unresolved collars between 5.2 and 2.35 grid cells.
+  assert.ok(pitch * 128 / s.basin > 2.35, 'Low shows separate contacts')
+  assert.ok(pitch * 256 / s.basin >= 5.2, 'High resolves the full collar')
+  assert.ok(s.metalRise > 0 && s.metalWake > 0 && s.plunge > 0 && s.ripple > 0)
+})
+
 function tick(grid, cmd, settings) {
   const sim = new m.Simulation()
   sim.tick(settings)

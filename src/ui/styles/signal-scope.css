@@ -1,0 +1,31 @@
+:host {
+  display: flex;
+  min-width: 0;
+  gap: 9px;
+  height: 122px;
+  padding: 11px 10px 11px 6px;
+  box-sizing: border-box;
+  background: #10191c;
+  border: 1px solid #344449;
+  border-radius: 6px;
+}
+aside {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  color: #9aaeb1;
+  font: 10px/1 ui-monospace, monospace;
+  margin: -4px 0;
+}
+.graph {
+  flex: 1;
+  position: relative;
+  background-image: linear-gradient(#87c7ba28 1px, transparent 1px), linear-gradient(90deg, #87c7ba28 1px, transparent 1px);
+  background-size: 6.25% 25%;
+  box-shadow: inset -1px -1px #87c7ba28;
+}
+svg { width: 100%; height: 100%; display: block; overflow: visible; }
+i { position: absolute; right: -1px; width: 6px; height: 6px; margin-bottom: -3px; border-radius: 50%; }
+:host([small]) { height: 34px; padding: 5px; background: #12151b; border: 0; }
+:host([small]) .graph { background: none; box-shadow: none; }
+:host([small]) i { scale: .7; }

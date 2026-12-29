@@ -59,8 +59,9 @@ export const flightStation = {
 } as const
 
 const shape = [100, 15, 65, 0, 30, 85, 0, 40, 100, 0, 70, 0, 15, 85, 50, 0]
-const starting = Object.fromEntries(Object.entries(flightStation).map(([k, v]) => [k, v[0]])) as
+const station = Object.fromEntries(Object.entries(flightStation).map(([k, v]) => [k, v[0]])) as
   Record<keyof typeof flightStation, number>
+const starting = { ...station, audioFlightTrails: 0 }
 const studio = {
   ...starting, audioFlightBank: 1, audioFlightValve: 1, audioFlightGrid: 22,
   audioFlightDrive: 12, audioFlightPattern: shape.reduce((mask, level, i) => level ? mask | (1 << i) : mask, 0),
@@ -69,6 +70,8 @@ const studio = {
 }
 flightSteps.forEach((key, i) => { studio[key] = shape[i] || 100 })
 export const flightPresets = {
+  'Stereo trails': { ...starting, audioFlightTrails: 1, audioFlightTrailTime: 370, audioFlightTrailWidth: 120,
+    audioFlightDepth: 55, audioFlightPattern: 46811, audioFlightEcho: 52, audioFlightFeedback: 41, audioFlightMix: 80 },
   'Mist approach': { ...starting, audioFlightPattern: 46811, audioFlightDepth: 65,
     audioFlightDrive: 6, audioFlightCutoff: 4600, audioFlightResonance: 24, audioFlightEcho: 22, audioFlightFeedback: 29 },
   'Wake turbulence': { ...starting, audioFlightPattern: 21845, audioFlightDepth: 96,

@@ -1,13 +1,15 @@
+import { isAsset, assetsIn } from './build/assets.mjs'
 import { checkConfig } from './build/check-config.mjs'
 import { designerWorker } from './build/designer-worker.mjs'
 import { brand, brandPage } from './build/identity.mjs'
 import { litStyles, stylesForEditions } from './build/styles.mjs'
+import { recordStyles } from './build/style-report.mjs'
 import { beforeBuild, packageMode, recordPackage, verifyPackage } from './build/test-package.mjs'
 import { checkTestSelection } from './build/test-selection.mjs'
 import { build, context, transform } from 'esbuild'
 import { createHash } from 'node:crypto'
 import { availableParallelism } from 'node:os'
-import { cp, mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
+import { cp, mkdir, readFile, writeFile } from 'node:fs/promises'
 
 const test = process.argv.includes('--test')
 if (test) checkTestSelection(process.argv.slice(2))
@@ -35,7 +37,7 @@ const destination = develop ? '.cache/dev' : balanceTest ? '.cache/balance' : 'd
 if (!verified) {
   await checkConfig()
   await mkdir(destination, { recursive: true })
-  await cp('public', destination, { recursive: true })
+  await cp('public', destination, { recursive: true, filter: isAsset })
   await cp('LICENSE', destination + '/LICENSE.txt')
 }
 const options = {
@@ -110,6 +112,7 @@ if (verified) {
   const workerCode = worker.outputFiles[0].text
   const workerName = 'terrain-' + createHash('sha256').update(workerCode).digest('hex').slice(0, 12) + '.js'
   await writeFile(destination + '/' + workerName, workerCode)
+  await recordStyles(site.metafile, cover.code, process.argv.includes('--css-report'))
   const outputs = Object.keys(site.metafile.outputs).map((file) => file.slice(destination.length + 1))
   const script = outputs.find((file) => file.startsWith('app-') && file.endsWith('.js'))
   // Match the source, since field-stage.webp also produces an assets/field- URL.
@@ -166,7 +169,7 @@ if (verified) {
     recordings('scripture', 'scripture-cuts.json'),
   ])).flat()
   const museum = Object.fromEntries(
-    await Promise.all((await readdir('public/museum')).sort().map(async (name) => {
+    await Promise.all((await assetsIn('public/museum')).map(async (name) => {
       const file = `museum/${name}`
       const jpeg = await readFile(`public/${file}`)
       return [file, `data:image/jpeg;base64,${jpeg.toString('base64')}`]
@@ -174,7 +177,7 @@ if (verified) {
   )
   // Keep the stone files separate so an offline load unwraps only the
   // selected layers. Hosted scenes fetch these paths on demand.
-  const minerals = await Promise.all((await readdir('public/minerals')).sort().map(async name => {
+  const minerals = await Promise.all((await assetsIn('public/minerals')).map(async name => {
     const path = 'minerals/' + name
     const data = await readFile('public/' + path)
     return { path, tag: `<script type="text/plain" id="${path}">data:image/jpeg;base64,${data.toString('base64')}</script>` }
@@ -201,6 +204,12 @@ if (verified) {
     .update(preview)
     .digest('hex')
     .slice(0, 16)
+  // Fingerprint every production build. A recorded release must also
+  // pass the complete rack run before it can receive a package receipt.
+  if (!test) {
+    const { checkRelease } = await import('./tests/the-squirts/check.mjs')
+    await checkRelease({ version, release, revision: start?.head, full: record })
+  }
   await writeFile('dist/version.json', JSON.stringify(release))
   const siteHTML = html.replace(
     '<head>',
@@ -239,7 +248,7 @@ if (verified) {
       ...archive.map(item => item.path),
       ...Object.keys(museum),
       ...minerals.map(item => item.path),
-      ...(await readdir('public/gallery')).sort().map((file) => 'gallery/' + file),
+      ...(await assetsIn('public/gallery')).map((file) => 'gallery/' + file),
       ...outputs,
     ]),
   )

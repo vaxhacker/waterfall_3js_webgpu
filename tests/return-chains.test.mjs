@@ -18,16 +18,16 @@ import './studio-inserts.test.mjs'
 const { outputFiles } = await build({
   stdin: {
     contents: `${[
-      'audio-design', 'limiter-design', 'limiter-processor', 'limiter', 'return-design', 'multitap-design', 'mixer',
+      'audio-design', 'stereoizer-design', 'route-value', 'limiter-design', 'limiter-processor', 'limiter', 'return-design', 'multitap-design', 'mixer',
       'insert-design', 'effect-chains', 'rack-edit', 'reverb-design', 'environmental-design', 'environmental-acoustics',
-      'analog-design', 'settings', 'tours', 'modulation', 'config', 'share', 'camera', 'dynamics', 'crossfader',
+      'analog-design', 'settings', 'tours', 'modulation', 'route-value', 'config', 'share', 'camera', 'dynamics', 'crossfader',
     ].map((name) => `export * from './src/sim/${name}'`).join('\n')}\nexport * from './src/ui/mix-programs'`,
     resolveDir: process.cwd(),
   },
   bundle: true, minify: true, format: 'esm', platform: 'node', target: 'es2022', write: false,
 })
 const m = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
-const keys = [m.limiter, m.returnEcho, m.returnReverb, m.returnHeads].flatMap(bank => Object.keys(bank.defaults))
+const keys = [m.stereoizer, m.limiter, m.returnEcho, m.returnReverb, m.returnHeads].flatMap(bank => Object.keys(bank.defaults))
 const amp = db => 10 ** (db / 20)
 const near = (x, y, tolerance = 1e-6) => assert.ok(Math.abs(x - y) < tolerance, `${x} ≠ ${y}`)
 
@@ -98,7 +98,7 @@ test('local rooms keep their settings, LFO and detector across links, saves and 
     ...m.localPatch('Birds', { ...m.areaPresets['Below the pool'], audioReverbMix: 76.5 }),
     ...m.localPatch('TapeA', { ...m.reverbPresets['Steel mist'], audioTankBlend: 66, audioTankSag: 42 }),
     ...m.localPatch('TapeB', { ...m.reverbPresets['Zero gravity'], audioReverbBypass: 1 }),
-    ...m.localPatch('Master', m.reverbPresets['Spring runoff']),
+    ...m.localPatch('Master', m.reverbPresets['Steel room']),
     audioArea: 0, audioRoom: 1, audioTail: 5.8, audioTapeBLevel: -60,
     audioTankModel: 4, audioTankDecay: 2.8, audioTankDark: 18, audioTankMotion: 73, audioTankValve: 1,
   }
@@ -133,11 +133,29 @@ test('local rooms keep their settings, LFO and detector across links, saves and 
   }
 })
 
+test('Stereoizer has its own full-width scale and leaves old EQ automation alone', () => {
+  const fields = Object.keys(m.stereoizer.controls)
+  for (const table of [m.defaults, m.controls]) {
+    const order = Object.keys(table)
+    const start = order.indexOf(fields[0])
+    assert.ok(start > order.indexOf('audioReturnEchoLoopTone'))
+    assert.deepEqual(order.slice(start, start + fields.length), fields)
+  }
+  assert.equal(m.combineRoutes('audioEqWidth', 100, 0, 0, .25, false), 140)
+  assert.equal(m.combineRoutes('audioImageWidth', 100, 0, 0, .25, false), 150)
+  const base = m.preset(0)
+  const json = m.sceneJSON(base, new m.CameraRig(), new m.Simulation(), 0)
+  for (const key of fields) assert.ok(!json.includes(key), key)
+  assert.throws(() => m.validateSettings({ ...base, audioImageWidth: 201 }))
+  assert.throws(() => m.validateSettings({ ...base, audioImageCreate: -1 }))
+})
+
 test('new return and Master settings have one scope, exact scene links and both mapping systems', async () => {
   assert.equal(new Set(keys).size, keys.length)
   let settings = {
     ...m.preset(0), audioMixFallsTapeA: -7.51, audioMixDroneTapeB: -4.5, audioReturnEchoFeedback: 56.125,
     audioReturnEchoMode: 1, audioReturnEchoGrid: 0, audioReturnEchoTap16Timing: 8.73, audioReturnEchoTap16Level: 21.6,
+    audioImageBypass: 0, audioImageWidth: 200, audioImageCreate: 32, audioImageTrim: -6.1,
     audioLimiterBypass: 0, audioLimiterGain: 4.12, audioLimiterCeiling: -9.53, audioTapeBHeadBypass: 1,
   }
   for (const key of keys) {
@@ -179,6 +197,7 @@ test('a 1.3 send or automation target retains tape alone, a new send recalls Ech
   assert.equal(old.audioReturnEchoBypass, 1)
   assert.equal(old.audioReturnReverbBypass, 1)
   assert.equal(old.audioLimiterBypass, 1)
+  for (const [key, value] of Object.entries(m.stereoizer.defaults)) assert.equal(old[key], value, key)
   assert.equal(old.audioTapeAHeadBypass, 0)
   for (const key of ['audioMixDrumsTapeA', 'audioTapeABypass', 'audioTapeBMute', 'audioTapeAPan', 'audioLevel'])
     assert.equal(old[key], legacy[key])
@@ -596,5 +615,15 @@ test('eight landscape effects travel together in a named scene, a link and an A/
     assert.equal(Object.keys(copy.chainLanes).length, 16)
     assert.deepEqual(copy.routeRanges, s.routeRanges)
     for (const item of programs) assert.ok(item.matches(copy), item.name)
+  }
+})
+
+
+test('relative room automation keeps the original bank while explicit ranges reach the new rooms', () => {
+  for (const key of ['audioRoom', 'audioFxMasterRoom', 'audioFxBirdsRoom']) {
+    assert.equal(m.combineRoutes(key, 2, 0, 0, .4, false), 10)
+    assert.equal(m.combineRoutes(key, 18, 0, 0, .9, false), 19)
+    assert.equal(m.combineRoutes(key, 20, 0, 0, .2, false), 25)
+    assert.equal(m.combineRoutes(key, 3, 25, 1, 0, true), 25)
   }
 })

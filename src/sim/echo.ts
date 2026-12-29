@@ -89,7 +89,6 @@ export function echoClick(test: EchoTest, rate: number) {
 export function echoPlayer(
   nodes: ReturnType<typeof audioNodes>,
   master: AudioNode,
-  dry: AudioNode,
   reverb: AudioNode,
   input?: (id: TrackId) => AudioNode,
   prepareTaps?: (strike: (target: AudioNode) => boolean) => boolean,
@@ -111,10 +110,10 @@ export function echoPlayer(
     source.buffer = buffer
     if (wet) source.connect(wet)
     else if (test.mode === 'mix' && test.track && input) source.connect(input(test.track))
-    else if (test.mode === 'mix') {
-      source.connect(dry)
-      source.connect(reverb)
-    } else source.connect(master)
+    else {
+      source.connect(master)
+      if (test.mode === 'mix') source.connect(reverb)
+    }
     source.onended = () => {
       if (active === source) active = undefined
       source.disconnect()

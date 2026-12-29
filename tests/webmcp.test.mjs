@@ -271,6 +271,25 @@ test('settings follow the water and the music', async () => {
   assert.match((await use('automate_setting', { key: 'bloom', from: 10, to: 60, source: 'rain' })).notes[0], /sceneDepth is 0/)
 })
 
+test('automation can require the advertised endpoint unit without changing an incompatible mix', async () => {
+  const { calls, host, use } = shell()
+  const args = { key: 'audioEqAGain', source: 'A', from: -12, to: -3 }
+  const before = host.settings
+  for (const unit of ['dBFS', 'LUFS', 'dBTP', 'Hz']) {
+    const mismatch = await use('automate_setting', { ...args, unit })
+    assert.match(mismatch.error, /Incompatible route units.*dB endpoints/)
+  }
+  assert.equal(calls.length, 0)
+  assert.equal(host.settings, before)
+  const ok = await use('automate_setting', { ...args, unit: 'dB' })
+  assert.ok(!ok.error, ok.error)
+  assert.deepEqual(host.settings.routeRanges.audioEqAGain[1], { min: -12, max: -3, curve: 1, scale: 1 })
+  const saved = host.settings
+  const next = await use('automate_setting', { ...args, unit: 'dBFS' })
+  assert.match(next.error, /Incompatible route units/)
+  assert.equal(host.settings, saved)
+})
+
 test('automation refuses what it cannot do and changes nothing', async () => {
   const { calls, use } = shell()
   const flow = { key: 'flow', from: 5, to: 15 }

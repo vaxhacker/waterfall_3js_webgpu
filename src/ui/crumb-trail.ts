@@ -1,6 +1,6 @@
 import { html, LitElement } from 'lit'
 import { emit } from './events'
-import { foundation } from './foundation'
+import { keyStyles } from './control-styles'
 import { icon } from './icons'
 import styles from './styles/crumb-trail.css'
 
@@ -16,7 +16,7 @@ export interface Crumb {
  */
 export class CrumbTrail extends LitElement {
   static override properties = { crumbs: { attribute: false }, label: {} }
-  static override styles = [...foundation, styles]
+  static override styles = [...keyStyles, styles]
   declare crumbs: readonly Crumb[]
   /** Names the trail for assistive technology. */
   declare label: string

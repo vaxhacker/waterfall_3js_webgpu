@@ -433,6 +433,19 @@ test('a river surface can support a floating object without unblocking the groun
   }
 })
 
+test('a high river still covers the ground when the last distant wall is removed', () => {
+  const t = flat(0), box = { wide: .1, deep: .1 }
+  const face = (x, y, kind) => [x-1,y,-1, 0,1,0,kind,-1, x,y,1, 0,1,0,kind,-1, x+1,y,-1, 0,1,0,kind,-1]
+  const river = face(0, 3, .01), wall = face(5, 1.5, 5)
+  for (const [before, after] of [[[], []], [wall, []], [[], wall]]) {
+    const mesh = new Float32Array([...before, ...river, ...after])
+    const start = before.length / 8
+    Object.assign(t, p.solidLayers(t, mesh, mesh.length / 8, { start, end: start + 3 }))
+    assert.equal(p.floorAt(t, 0, 0, box), Infinity)
+    assert.equal(p.floorAt(t.copy(), 0, 0, box, true), -Infinity)
+  }
+})
+
 test('Hidden Sanctuary permits Lip and Bend after the river is built, including repeat moves and reload', () => {
   const base = m.preset(m.presetIndex('Hidden Sanctuary'))
   const dry = m.landscapes.read(base).terrain

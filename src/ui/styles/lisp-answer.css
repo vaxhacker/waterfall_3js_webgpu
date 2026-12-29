@@ -31,9 +31,9 @@
   --desk-corner: 4px;
   --desk-round: 4px;
   --desk-ruler: var(--ui-stroke);
-  --desk-track: 4px;
-  --desk-thumb: 14px;
-  --desk-thumb-height: 14px;
+  --slider-track-height: 4px;
+  --slider-thumb-width: 14px;
+  --slider-thumb-height: 14px;
   --control-scheme: prompt;
   --control-chrome: prompt;
 }

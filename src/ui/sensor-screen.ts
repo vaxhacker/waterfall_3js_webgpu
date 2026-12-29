@@ -1,3 +1,4 @@
+import { amplitudeDb } from '../audio/decibels'
 import { inputDispatcher } from '../controls/input-dispatcher'
 import { html, nothing, svg, type PropertyValues } from 'lit'
 import { sceneSensors, sensorIndex, isPictureLane, isTrigger, type SceneLane } from '../sim/scene-detectors'
@@ -14,7 +15,7 @@ import { foundation } from './foundation'
 import styles from './styles/sensor-screen.css'
 
 
-const db = (v: number) => v > 0 ? Math.max(-72, 20 * Math.log10(v)) : -72
+const db = (v: number) => v > 0 ? Math.max(-72, amplitudeDb(v)) : -72
 const reading = (v: number) => v > 0 ? (db(v) === -72 ? '≤−72' : db(v).toFixed(1)) : '−∞'
 const points = 72
 const y = (v: number) => Math.round(-db(v) * 10) / 10

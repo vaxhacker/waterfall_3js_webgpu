@@ -5,7 +5,21 @@ import { sanctuary115 } from './fixtures/sanctuary-115.mjs'
 import { deflateSync, inflateSync } from 'node:zlib'
 import { build } from 'esbuild'
 import { fallScene } from './fall-profile.mjs'
+import { changedSettings, firstShift } from './release-compat.mjs'
 import { savedControls } from './fixtures/scene.mjs'
+
+test('a previous writer keeps every key, including zero and explicit blanks', () => {
+  const saved = { flow: 0, choice: undefined, extra: { shown: false } }
+  const loaded = { extra: { shown: false }, choice: undefined, flow: 0, added: 1 }
+  assert.deepEqual(changedSettings(saved, loaded), [])
+  assert.deepEqual(firstShift(Object.keys(saved), Object.keys(loaded)), { index: 0, expected: 'flow', actual: 'extra' })
+  assert.equal(firstShift(['a', 'b'], ['a', 'b', 'c']), undefined)
+  delete loaded.flow
+  assert.deepEqual(changedSettings(saved, loaded), ['flow'])
+  assert.deepEqual(changedSettings(saved, Object.assign(Object.create(saved), loaded), () => true), ['flow'])
+  delete loaded.choice
+  assert.deepEqual(changedSettings(saved, loaded), ['flow', 'choice'])
+})
 
 const { outputFiles } = await build({
   stdin: {
@@ -20,6 +34,7 @@ const { outputFiles } = await build({
       export { packText, readDocument, tourText } from './src/sim/shared-document'
       export { cue, saveTour, tourShelf } from './src/sim/tours'
       export { assignable } from './src/sim/destinations'
+      export { activeFields } from './src/sim/legacy'
       export { laterDefaults } from './src/sim/later-settings'
       export { macros } from './src/sim/macros'
       export { macroPresets } from './src/sim/macro-presets'
@@ -43,7 +58,7 @@ const { outputFiles } = await build({
 const {
   adjustLip, lipLayouts, lipName, readLipPlan, pasteSize, beginCopy, looks, preset, readTourPatch, validateSettings, readShare, readTour, Crossfader,
   restoreScene, shareURL, presetURL, CameraRig, Simulation, modulate, deviceKeys, eqFields, channelIds, eqPlan,
-  smartLipPlan, presetIndex, restorePatch,
+  smartLipPlan, presetIndex, restorePatch, activeFields,
   presets, controls, defaults, sceneJSON, tourURL, packText, readDocument, tourText, cue, saveTour, tourShelf, assignable, laterDefaults, formerSettings, formerScene, previousTitles, renamedScenes, macros, macroPresets,
 } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 
@@ -89,6 +104,38 @@ test('Smart placement saves editable positions even when the channel changes bef
 // Reconstruct the historical wire formats from a fixed, sparse v1 file.
 // No current serializer or generated settings table supplies the input.
 const wire = (kind, data) => '#' + kind + '=1.' + deflateSync(JSON.stringify(data)).toString('base64url')
+
+test('Retired Bitcrusher filter slots remain readable in old links and tours', async () => {
+  const { preset: name, camera } = JSON.parse(await readShare('#p=lgc8c5'))
+  const old = {}
+  for (const prefix of ['audio', ...channelIds.map(id => 'audioFx' + id)]) {
+    for (const field of ['Filter', 'Position', 'Cutoff', 'Resonance']) {
+      const key = prefix + 'Converter' + field
+      assert.ok(key in controls)
+      old[key] = field === 'Cutoff' ? 1250 : 1
+    }
+  }
+  const arm = { low: 2, high: 12, home: 6, at: 50, curve: 1 }
+  const patch = {
+    ...old, audioConverterBits: 6, audioFxTapeAConverterRate: 9000,
+    routes: { audioFxFallsConverterFilter: 2, audioConverterBits: 1 },
+    routeAmounts: { audioConverterCutoff: { 1: .2 } },
+    octopus: { source: 'audioConverterRate', targets: [
+      { ...arm, low: 100, high: 4000, home: 1250, key: 'audioFxFallsConverterCutoff' }, { ...arm, key: 'audioConverterBits' },
+    ] },
+  }
+  const linked = JSON.parse(await readShare(wire('scene', [name, patch, camera, 0, 0, 0, false])))
+  for (const s of [linked.settings, readTourPatch({ ...patch, $mix: 1 }), validateSettings({ ...preset(0), ...patch })]) {
+    assert.equal(s.audioConverterBits, 6)
+    assert.equal(s.audioFxTapeAConverterRate, 9000)
+    for (const key in old) assert.equal(s[key], old[key], key)
+    assert.deepEqual(s.routes, patch.routes)
+    assert.deepEqual(s.routeAmounts, patch.routeAmounts)
+    assert.deepEqual(s.octopus, patch.octopus)
+  }
+  assert.equal(validateSettings({ ...preset(0), octopus: { ...patch.octopus, source: 'audioConverterFilter' } }).octopus.source, 'audioConverterFilter')
+  assert.throws(() => readTourPatch({ $mix: 1, audioFxTypoConverterFilter: 2 }))
+})
 
 test('pre-insert file, link, A/B and tour keep the old mix and automate the same EQ bands', async () => {
   const file = await readFile('tests/fixtures/mix-v1.json', 'utf8')
@@ -500,7 +547,7 @@ test('retired scenes keep edits from either side of a revision through another s
     const latest = savedControls(name)
     for (const changes of [{}, edit, latest, { ...latest, ...edit }]) {
       const patch = { $mix: 1, bloom: 41, ...changes }
-      const expected = { ...defaults, ...fitted, ...formerSettings[name], ...was, bloom: 41, ...changes }
+      const expected = { ...defaults, ...fitted, ...activeFields(formerSettings[name]), ...was, bloom: 41, ...changes }
       const stop = { scene: name, hold: 8, mode: 'Cut', in: 1, out: 1, patch }
       const tour = await readTour(wire('tour', { name: 'Earlier', loop: false, cues: [stop] }))
       const side = { preset: name, patch }
@@ -559,7 +606,8 @@ test('compact stops leave unused instrument strips on the preset and keep explic
 test('The Sun columns dial follows all 1.16 settings without renumbering the light or mixer controls', () => {
   assert.equal(Object.keys(controls)[229], 'sunRelief')
   assert.equal(Object.keys(defaults)[246], 'contactShade')
-  for (const [table, count] of [[controls, 11976], [defaults, 12138]]) {
+  // Eight fixed dry controls were retired before the LeakyPipe bank.
+  for (const [table, count] of [[controls, 11976 - 8], [defaults, 12138 - 8]]) {
     const keys = Object.keys(table)
     assert.match(keys[count - 1], /LeakyPipe/)
     assert.equal(keys[count], 'rockScan')
@@ -873,7 +921,7 @@ test('old edits keep omitted scene values and new shares retain the current fram
   }
 })
 
-test('Sanctuary edits retain the original crest and light while bookmarks follow the current scene', async () => {
+test('Sanctuary edits retain the original crest, light and mix while bookmarks follow the current scene', async () => {
   const name = 'Hidden Sanctuary', index = presets.findIndex(p => p.name === name)
   const { camera } = JSON.parse(await readFile('tests/fixtures/mix-v1.json', 'utf8'))
   const open = async hash => restoreScene(await readShare(hash), new CameraRig(), new Simulation()).settings
@@ -887,8 +935,8 @@ test('Sanctuary edits retain the original crest and light while bookmarks follow
   const saved = await open(wire('scene', [name, patch, camera, 7, 6, 12, true]))
   const now = preset(index)
   for (const [key, value] of Object.entries(sanctuary115)) {
-    assert.equal(old[key], value, key)
-    assert.equal(saved[key], value, key)
+    assert.deepEqual(old[key], value, key)
+    assert.deepEqual(saved[key], value, key)
   }
   assert.deepEqual(saved, { ...now, ...sanctuary115 })
   assert.ok(now.fallGather > saved.fallGather)
@@ -896,7 +944,10 @@ test('Sanctuary edits retain the original crest and light while bookmarks follow
   assert.ok(now.fallGap > saved.fallGap)
   assert.notEqual(now.sun, saved.sun)
   assert.deepEqual(await open(new URL(presetURL(index, 'https://example.com/')).hash), now)
-  for (const s of [old, saved, now, { ...now, bloom: 41, spray: 25, fallGap: -12, sun: -4 }]) {
+  // Removing a Matrix row keeps its lane and amount for reconnection.
+  const onlyDrops = { ...now, routes: { audioDrops: 16 } }
+  const disconnected = { ...now, routes: {}, routeAmounts: {}, chainLanes: {} }
+  for (const s of [old, saved, now, onlyDrops, disconnected, { ...now, bloom: 41, spray: 25, fallGap: -12, sun: -4 }]) {
     const json = sceneJSON(s, new CameraRig(), new Simulation(), index)
     assert.deepEqual(await open(new URL(await shareURL(json, 'https://example.com/')).hash), s)
   }
@@ -927,6 +978,20 @@ test('edited falls keep their old banks and cameras while preset bookmarks open 
 test('links, tours and A/B slots of Hemp Garden from before its close-up open as they were sent', async () => {
   const far = { frameRadius: 6.1, frameYaw: 16.8, framePitch: 4, frameX: -4.05, frameY: 2.2, focus: 5.6, aperture: 20, ao: true, hempForm: 'Classic fans', hempFlower: 72 }
   await checkEarlierScene('Hemp Garden', far)
+})
+
+test('earlier Gold Visor edits keep their original projection and spray', async () => {
+  await checkEarlierScene('Water Supply, Oxygen, One Gold Visor',
+    { reach: 1, fallSpread: .12, rockSpray: 0 }, { reach: 1.1, rockSpray: .3 })
+})
+
+test('earlier Soft Landing edits keep their close-up and metal strands', async () => {
+  await checkEarlierScene('Soft Landing', {
+    frameY: .4, frameZ: -1.4, framePitch: 5, basin: 33, metalCords: 18, timeScale: .17,
+    fov: 28, swell: .63, spray: 85, normal: 108, metalRough: .114,
+    keyPower: 0, keyY: 6, keyColor: .34, keyRadius: .8, keyCone: 65,
+    zoneSheetBrightness: 0, zoneSheetSaturation: 0,
+  }, { frameY: .5, metalCords: 9 })
 })
 
 test('the radio presets keep their side streams only in earlier edits', async () => {
@@ -1222,4 +1287,27 @@ test('release hints use one exact version and still validate the original edits'
     await assert.rejects(readShare(hash + extra))
   for (const bad of [null, [], { $mix: 2 }, { $mix: 1, wrong: 1 }, { $mix: 1, spray: -50 }])
     await assert.rejects(readShare(link(bad) + '&from=1.7.0'))
+})
+
+test('a dated mix keeps its original sends while an undated scene gets the new balance', async () => {
+  const { camera } = JSON.parse(await readFile('tests/fixtures/mix-v1.json', 'utf8'))
+  const name = 'Lunar Dub'
+  const old = { $mix: 1, audioEcho: 90, audioOrbit: 73, bloom: 41 }
+  const hash = wire('scene', [name, old, camera, 7, 6, 12, true])
+  const current = JSON.parse(await readShare(hash)).settings
+  for (const version of ['1.20.0', '1.21.0', '1.22.0']) {
+    const dated = JSON.parse(await readShare(hash + '&from=' + version)).settings
+    assert.equal(current.audioMixGrainsTapeA, preset(presetIndex(name)).audioMixGrainsTapeA)
+    assert.ok(current.audioMixGrainsTapeA > -60)
+    assert.equal(dated.audioMixGrainsTapeA, -60)
+    for (const s of [current, dated]) {
+      assert.equal(s.bloom, 41)
+      assert.ok(!('audioEcho' in s || 'audioOrbit' in s))
+    }
+    const patch = { ...old, audioMixGrainsTapeA: -7.25, audioReturnEchoBypass: 0 }
+    const stop = { scene: name, hold: 8, mode: 'Cut', in: 1, out: 1, patch }
+    const tour = await readTour(wire('tour', { name: 'Old mix', loop: false, cues: [stop] }) + '&from=' + version)
+    assert.equal(tour.cues[0].settings.audioMixGrainsTapeA, -7.25)
+    assert.equal(tour.cues[0].settings.audioReturnEchoBypass, 0)
+  }
 })

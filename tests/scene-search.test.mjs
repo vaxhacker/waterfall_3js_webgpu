@@ -143,6 +143,10 @@ test('preset tag buttons intersect the typed query and remove only their own fil
 test('references and alternate spellings find the requested setting, location and musical style', () => {
   assert.deepEqual(names('portland #oregon'), ['Multnomah Falls', 'Latourell Falls'])
   assert.ok(names('Columbia River Gorge').includes('Multnomah Falls'))
+  for (const query of ['tiered pool', 'upper pool', 'plunge pool']) {
+    assert.ok(names(query).includes('Multnomah Falls'))
+    assert.ok(names(query).includes('Closed Until the Thaw'))
+  }
   assert.ok(names("elmer's glue").includes('Porcelain Thread'))
   assert.ok(names('marijuana #cannabis').includes('Hemp Garden'))
   assert.deepEqual(names('#hemp-forest #sativa'), ['Sativa at Sundown'])

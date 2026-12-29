@@ -1,3 +1,4 @@
+import { routeDestination } from '../sim/route-units'
 import { readTourPatch } from '../sim/config'
 import { isMacro } from '../sim/macro-dials'
 import { macroLabel } from '../sim/macros'
@@ -50,6 +51,7 @@ export const editable = (key: string): key is keyof Settings =>
  * person places deer and trees on the map of their app. */
 const writers: Record<keyof typeof textSettings, string> = {
   routerBank: 'the Video Router app. Use Store and a memory key.',
+  audioTekherLoop: "Open BAD MATH and use Freeze to capture the last steps.",
   mushroomPatches: 'the app shroomz, by the person. set_app opens it.',
   lipPlan: 'Open Waterfall Designer with set_app and let the person choose a layout or Smart placement on the Rapids tab.',
   rocks: 'place_boulders', deer: 'the app hush, by the person. set_app opens it.', xmasTrees: 'the app tinsel, by the person. set_app opens it.', surgePattern: 'repeat_surges', scriptureWords: 'edit_verse',
@@ -60,7 +62,7 @@ export const choiceKeys = (Object.keys(defaults) as (keyof Settings)[]).filter((
 export function allowed(key: string) {
   if (Object.hasOwn(writers, key)) return { changeWith: writers[key as keyof typeof writers] }
   if (Object.hasOwn(controls, key)) {
-    const [, min, max, , unit] = controls[key as Parameter] as readonly [string, number, number, number, string?]
+    const { min, max, unit } = routeDestination(key as Parameter)
     return { min, max, ...(unit ? { unit } : {}) }
   }
   if (typeof defaults[key as keyof Settings] === 'boolean') return { options: [true, false] }

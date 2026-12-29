@@ -1,3 +1,4 @@
+import { stereoLines } from '../audio/spectrum'
 import { stereoAnalysers } from './audio-nodes'
 import { bandEnd, bandSpan, bandStart, beacons, foldBand, reception, swellGain } from './spirit-design'
 import type { VoiceBuilder, VoiceReading } from './voice'
@@ -183,7 +184,8 @@ export const createSpirit: VoiceBuilder = (nodes, destination) => {
   // requests a reading, after measuring each ear in the time domain.
   const spectrum = new Float32Array(80)
   const binWidth = ctx.sampleRate / meter.samples.length
-  for (const ear of meter.meters) ear.smoothingTimeConstant = .45
+  const right = new Float32Array(meter.samples.length)
+  let lines: ReturnType<typeof stereoLines> | undefined
   let active = false, closed = false, initialized = false
   let reach: readonly [low: number, high: number] | undefined
   function adjust(param: AudioParam, value: number) {
@@ -252,15 +254,15 @@ export const createSpirit: VoiceBuilder = (nodes, destination) => {
       const tuned = bandStart + (((position.at(-1) ?? 0) + 1) / 2) * bandSpan
       let energy = 0
       spectrum.fill(-90)
-      for (const ear of meter.meters) {
-        ear.getFloatTimeDomainData(meter.samples)
-        for (let i = meter.start; i < meter.samples.length; i++) energy += (meter.samples[i] ?? 0) ** 2
-        ear.getFloatFrequencyData(meter.samples)
-        for (let i = 0; i < ear.frequencyBinCount; i++) {
-          const band = Math.floor(i * binWidth / 100)
-          if (band >= spectrum.length) break
-          spectrum[band] = Math.max(spectrum[band] ?? -90, meter.samples[i] ?? -90)
-        }
+      meter.meters[0]!.getFloatTimeDomainData(meter.samples)
+      meter.meters[1]!.getFloatTimeDomainData(right)
+      for (let i = meter.start; i < meter.samples.length; i++) energy += meter.samples[i]! ** 2 + right[i]! ** 2
+      lines ??= stereoLines(meter.samples.length)
+      lines.read(meter.samples, right)
+      for (let i = 0; i < lines.left.length; i++) {
+        const band = Math.floor(i * binWidth / 100)
+        if (band >= spectrum.length) break
+        spectrum[band] = Math.max(spectrum[band]!, lines.left[i]!, lines.right[i]!)
       }
       return {
         spectrum,

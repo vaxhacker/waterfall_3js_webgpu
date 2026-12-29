@@ -1,6 +1,6 @@
 import { inputDispatcher } from '../controls/input-dispatcher'
 import { html, LitElement, nothing, type PropertyValues } from 'lit'
-import { hasGain, hasQ, toneCurve, type EQScope, type TonePoint } from '../sim/equalizer'
+import { eqBandGain, hasGain, hasQ, toneCurve, type EQScope, type TonePoint } from '../sim/equalizer'
 import type { MeterId, SpectrumReader } from '../sim/mixer'
 import { emit } from './events'
 import { wheelStep } from './press-drag'
@@ -10,7 +10,12 @@ import { watchMeter } from './window-stack'
 import style from './styles/eq-plot.css'
 
 export const bandColors = ['#84cdf9', '#ffae77', '#78eadb', '#f6df76', '#d0a6ff', '#ffa8c4', '#c5e68d', '#b6bdfd']
-export const zoomSteps = [0, 3, 6, 12, 18, 24]
+const [minGain, maxGain, gainStep] = eqBandGain
+const classicGain = [minGain, maxGain, .1] as const
+const masteringGain = [minGain, maxGain, .04] as const
+export const gainRange = (mastering?: boolean) => mastering ? masteringGain : classicGain
+const classicSpan = 18
+export const zoomSteps = [0, 3, 6, 12, classicSpan, maxGain]
 // 20 Hz to 20 kHz spans three decades. 720 equal steps give 240 per decade, with
 // both endpoints included. The centre sits at √(20 × 20000) ≈ 632.46 Hz.
 export const plotFrequencies = Array.from({ length: 721 }, (_, i) => 20 * 1000 ** (i / 720))
@@ -204,7 +209,7 @@ class EqPlot extends LitElement {
   private get span() {
     // Changing the scale mid-drag moves both the handle and its hit target.
     if (this.pointer) return this.pointer.span
-    if (!this.mastering) return this.points.some(point => Math.abs(this.position(point)) > 18) ? 24 : 18
+    if (!this.mastering) return this.points.some(point => Math.abs(this.position(point)) > classicSpan) ? maxGain : classicSpan
     if (this.zoomDb) return this.zoomDb
     let extent = 0
     for (const p of this.points) extent = Math.max(extent, Math.abs(this.position(p)))
@@ -212,7 +217,7 @@ class EqPlot extends LitElement {
       if (!response) continue
       for (const db of response) extent = Math.max(extent, Math.abs(db))
     }
-    return zoomSteps.find(step => step && extent <= step) ?? 24
+    return zoomSteps.find(step => step && extent <= step) ?? maxGain
   }
   private canEditQ(point: TonePoint) {
     return this.mastering ? !fixedCut(point) : hasQ(point.type)
@@ -224,7 +229,7 @@ class EqPlot extends LitElement {
     return (this.editPoints?.() ?? this.points)[index]!
   }
   private updatePoint(index: number, hz: number, gain: number, q?: number) {
-    const detail: PointEdit = { index, hz: limit(Math.round(hz), 20, 20000), gain: limit(gain, -24, 24) }
+    const detail: PointEdit = { index, hz: limit(Math.round(hz), 20, 20000), gain: limit(gain, minGain, maxGain) }
     if (q !== undefined) detail.q = q
     emit(this, 'edit-point', detail)
   }
@@ -345,7 +350,7 @@ class EqPlot extends LitElement {
     const hz = locked ? this.written(index).hz : absolute ? 20 * 1000 ** ((u - 4) / 92) : point.hz * 1000 ** (dx / 92)
     const height = absolute ? ((50 - v) * drag.span) / 43.2 : this.position(point) + dy
     // Keep off-grid saved gains intact during horizontal-only edits.
-    const grid = this.mastering ? 25 : 10
+    const grid = 1 / gainRange(this.mastering)[2]
     const gain = (absolute || dy) && hasGain(point.type) ? Math.round(height * grid) / grid : point.gain
     if (drag.hunting) {
       const harmonic = !locked && (event.shiftKey || this.snapOvertones)
@@ -395,7 +400,7 @@ class EqPlot extends LitElement {
       }
       return
     }
-    const step = event.shiftKey ? (this.mastering ? .04 : .1) : 1
+    const step = event.shiftKey ? gainRange(this.mastering)[2] : 1
     const dx = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0
     const dy = event.key === 'ArrowUp' ? 1 : event.key === 'ArrowDown' ? -1 : 0
     if (!dx && !dy && event.key !== 'Home') return
@@ -418,7 +423,8 @@ class EqPlot extends LitElement {
       const q = event.key === 'Home' ? 1 : start + dy * (event.shiftKey ? (this.mastering ? .01 : .05) : .25)
       this.adjustQ(index, point, q)
     } else {
-      const precision = this.mastering ? 100 : 10
+      // An arrow moves from the saved value, even after switching engines.
+      const precision = 1 / gainStep
       const gain = event.key === 'Home' ? 0 : Math.round((point.gain + dy * step) * precision) / precision
       this.updatePoint(index, point.hz, gain)
     }

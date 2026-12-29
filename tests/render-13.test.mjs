@@ -1190,10 +1190,10 @@ test('small Low views trace pool reflections on screen and skip only the redunda
   const state = setup({ ...m.preset(0), quality: 'Low', model: 'Physical', reflection: 100,
     trace: false, shadows: false, space: 'Gorge', liquid: 'Water', liquidMix: 0 })
   const { renderer, device, rig, sim, s } = state
-  const draw = (width, patch = {}) => {
-    const frame = device.createTexture({ size: [width, Math.floor(width * 9 / 16)], format: state.output.format })
+  const draw = (width, patch = {}, height = Math.floor(width * 9 / 16), camera = rig) => {
+    const frame = device.createTexture({ size: [width, height], format: state.output.format })
     device.log.uniforms.length = device.log.draws.length = 0
-    renderer.render(frame, rig, sim, { ...s, ...patch }, 0)
+    renderer.render(frame, camera, sim, { ...s, ...patch }, 0)
     const cameras = device.log.uniforms.filter((u) => u.length === globalsLength)
     const mode = readGlobal(cameras[0], 'sampling')[3]
     const work = device.log.draws
@@ -1203,7 +1203,7 @@ test('small Low views trace pool reflections on screen and skip only the redunda
     return { cameras: cameras.length, mode, work, mirror: renderer.images.mirror.width }
   }
   try {
-    for (const width of [429, 640, 960]) {
+    for (const width of [429, 640, 960, 961, 1100]) {
       const low = draw(width)
       const off = draw(width, { reflection: 0 })
       const accurate = draw(width, { trace: true })
@@ -1223,15 +1223,20 @@ test('small Low views trace pool reflections on screen and skip only the redunda
     }
     for (const patch of [
       { quality: 'High' }, { quality: 'Ultra' }, { liquid: 'Liquid metal' },
-      { liquidB: 'Liquid metal', liquidMix: 50 }, { space: 'Saddle' },
+      { liquidB: 'Liquid metal', liquidMix: 50 }, { space: 'Saddle' }, { boilAway: 1 },
     ]) {
-      const result = draw(640, patch)
+      const result = draw(1100, patch)
       assert.equal(result.mode, 0, JSON.stringify(patch))
       assert.equal(result.cameras, 2)
       assert.ok(result.mirror > 1)
     }
-    assert.equal(draw(1100).cameras, 2)
-    assert.equal(draw(960).cameras, 1)
+    assert.equal(draw(1101).cameras, 2)
+    assert.equal(draw(619, {}, 1100).mode, -1)
+    assert.equal(draw(619, {}, 1101).cameras, 2)
+    const plan = m.photoPlan(1100, 619, { edge: 0, samples: 1, budget: 'Normal' })
+    const photo = rig.exposure(plan, m.photoSample(plan, 0, 0))
+    assert.equal(draw(1100, {}, 619, photo).cameras, 2)
+    assert.equal(draw(1100).mode, -1)
   } finally {
     close(state)
   }

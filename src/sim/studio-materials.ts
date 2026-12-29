@@ -177,7 +177,7 @@ export const mercuryLoop = {
   ...soundBeds.metal,
   audioRoot: 147,
   audioNoise: 11,
-  audioOrbit: 47,
+  audioMixGrainsTapeA: -8.5,
   audioPitch: -4,
   ...withLiquid('Liquid metal'),
   terrainSeed: 57,

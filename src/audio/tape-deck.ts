@@ -1,3 +1,5 @@
+import { digitalTape } from './digital-tape'
+import { recorderProfiles } from './recorder'
 import { tapeRate } from './tape-rate'
 import { tapeCompander } from './tape-compander'
 import { tapeHead } from './tape-head'
@@ -12,10 +14,10 @@ export { neutralTape, type TapeFrame } from './tape-frame'
 // makes the same wiring usable in offline code and a serialized worklet.
 // Keep the two core stages apart so embedded echo recorders can omit the
 // optional electronics and variable-rate machinery entirely.
-export const tapeCore = { valve: triode, coating: oxide } as const
+export const tapeCore = { valve: triode, coating: oxide, recorderProfiles } as const
 export const tapeParts = {
   resampler: tapeRate, compander: tapeCompander, head: tapeHead,
-  electronics: tapeElectronics, flange: tapeFlange,
+  electronics: tapeElectronics, flange: tapeFlange, digitalTape,
 } as const
 
 export interface TapeOptions {
@@ -61,6 +63,13 @@ export function createTapeDeck(rate: number, options: TapeOptions = {},
   const insert = mode === 'insert', inLoop = mode === 'loop'
   const parts = inLoop ? null : service
   const geometry = parts?.head(rate), flange = parts?.flange(rate)
+  // Recorder voicings change the existing head and motor, never the service
+  // routing. The optional digital converter shares one FIR bank across ears
+  // and quality levels. The stationary echo recorder omits it entirely.
+  const profiles = core.recorderProfiles()
+  const digital = parts?.digitalTape(rate)
+  const recorderStep = 1 / (.008 * rate)
+  let profile = profiles[0]!, machine = 0
   let factor = 2, transition = 1, changing = false, bleedL = 0, bleedR = 0
   let physical = false, reference = false, lift = false, electronics = false
   const change = 1 / (.006 * rate)
@@ -118,21 +127,33 @@ export function createTapeDeck(rate: number, options: TapeOptions = {},
     const hz = rate * multiple
     const inputValve = valve(hz), outputValve = valve(hz), stock = coating(hz)
     const stage = parts?.electronics(hz, parts.compander), head = geometry?.channel(), converter = bank?.channel()
+    const dat = digital?.()
+    const encode = parts?.compander(hz), decode = parts?.compander(hz)
+    let digitalMix = -1, cassette = -1
     const poleAt = (f: number) => -Math.expm1(-2 * pi * f / hz)
     const dc = poleAt(14), dirt = poleAt(1600), noiseHigh = poleAt(2100), relax = 1 - poleAt(8)
     const independent = noise(stripSeed ^ salt), grain = noise(stripSeed ^ salt ^ 0x634851b9)
     const texture = poleAt(4700)
     let roughness = 0, skew = 0
     const up = new Float64Array(8), even = new Float64Array(8), odd = new Float64Array(8)
-    // Dry history belongs only to an insert. Returns and the feedback
-    // recorder never read it, so avoid allocating a second delay line.
-    const tape = new Float32Array(period), original = insert ? new Float32Array(period) : null
+    // Only inserts and the offline transfer plot need an aligned dry copy.
+    const tape = new Float32Array(period)
+    const original = insert || trace && !rightEar ? new Float32Array(period) : null
     const held = {
       mag: 0, low: 0, high: 0, head1: 0, head2: 0, gap1: 0, gap2: 0, valveDC: 0, outputDC: 0,
       lowNoise: 0, smoothNoise: 0, oxide: 0, activity: 0, random: random | 1,
     }
 
     function process(s: TapeFrame, input: Float32Array, output: Float32Array, starting: boolean) {
+      // The cassette has a matched Type II pair unless the engineer selects
+      // a service codec. A manual encoder or decoder replaces the pair as a
+      // unit to prevent unintentionally cascading two noise reducers.
+      const digitalTarget = +(machine === 6)
+      const cassetteTarget = +!!(profile.compander && !lift && !reference && !s.Encode && !s.Decode)
+      if (digitalMix < 0) digitalMix = digitalTarget
+      if (cassette < 0) cassette = cassetteTarget
+      const wasCassette = cassette
+      if (digitalTarget || digitalMix) dat?.set(Math.round(s.Digital ?? 0))
       const circuit = electronics ? stage : undefined
       if (circuit) circuit.tune(s, motor.ips, motor.bias)
       const headDelay = physical ? geometry!.delay : 0
@@ -145,7 +166,7 @@ export function createTapeDeck(rate: number, options: TapeOptions = {},
       const resistance = (s.ValveBias ?? 100) / 100, reservoir = (s.ValveSag ?? 60) / 100
       inputValve.set(s.TubePre > 0 ? s.RecordValve : 0, s.TubePre, resistance, reservoir)
       outputValve.set(s.TubePost > 0 ? s.PlayValve : 0, s.TubePost, resistance, reservoir)
-      stock.set(lift || reference ? 0 : s.Stock ?? 0, s.Bias / 100, s.Saturation / 100)
+      stock.set(lift || reference ? 0 : s.Stock ?? 0, s.Bias / 100, Math.min(1, profile.flux * s.Saturation / 100))
       // An echo transport starts under its own fade. Start the heads
       // at the new operating point when reusing a previously parked reel.
       if (starting) {
@@ -167,6 +188,11 @@ export function createTapeDeck(rate: number, options: TapeOptions = {},
         const fade = frames[at + 9]!, delay = frames[at + 10]!, center = frames[at + 11]!
         const coercion = memory * 0.048
         const dry = input[j]!
+        // Feed the new head before turning down the old one. Fading
+        // through the empty DAT delay line makes a notch on live swaps.
+        const digitalOut = dat && (digitalTarget || digitalMix) ? dat.tick(dry) : 0
+        if (!digitalTarget || dat?.ready) digitalMix += Math.max(-recorderStep, Math.min(recorderStep, digitalTarget - digitalMix))
+        cassette += Math.max(-recorderStep, Math.min(recorderStep, cassetteTarget - cassette))
         const gate = Math.min(1, 12000 * Math.abs(dry))
         activity += (gate - activity) * (gate > activity ? rise : fall)
         const i = p & 7
@@ -186,7 +212,10 @@ export function createTapeDeck(rate: number, options: TapeOptions = {},
           const originalPre = bent * (1 + 0.24 * pre * bent)
           const tube = recordTube ? inputValve.tick(sample, originalPre) : originalPre
           valveDC += dc * (tube - valveDC)
-          const signal = tube - valveDC
+          // Encode after the record amplifier. The independent playback
+          // detector sees the actual loss, distortion and hiss.
+          let signal = tube - valveDC
+          if (cassette) signal += cassette * (encode!.tick(signal, 5, .22, false) - signal)
           // Complementary one-pole shelves put more treble onto the coating
           // than comes off it. Hot transients lose brilliance before the bass.
           low += record * (signal - low)
@@ -240,8 +269,14 @@ export function createTapeDeck(rate: number, options: TapeOptions = {},
           // Asperity modulates the recorded pattern. Unlike idle hiss,
           // it vanishes at zero flux and follows a decaying note.
           if (textureDepth) roughness += texture * (grain() - roughness)
-          const played = lift ? playback : playback * (1 + textureDepth * roughness) +
+          let played = lift ? playback : playback * (1 + textureDepth * roughness) +
             hiss * (continuous ? 1 : activity) * smoothNoise
+          if (cassette) {
+            // Bound an envelope mismatch during fast bias or speed edits.
+            const expanded = decode!.tick(played, 5, .22, true)
+            const line = expanded / Math.sqrt(1 + expanded * expanded)
+            played += cassette * (line - played)
+          }
           const warm = post * played, soft = played / Math.sqrt(1 + warm * warm)
           const originalPost = soft * (1 + 0.24 * post * soft)
           const amp = playTube ? outputValve.tick(played, originalPost) : originalPost
@@ -263,6 +298,18 @@ export function createTapeDeck(rate: number, options: TapeOptions = {},
         let wet = trim * read(tape, p, travel + fixed)
         if (second) wet = (wet + second * trim * read(tape, p, travel + frames[at + 13]!)) / (1 + Math.abs(second))
         if (softClip && Math.abs(wet) > .75) wet = Math.sign(wet) * (.75 + .25 * Math.tanh(4 * (Math.abs(wet) - .75)))
+        // DAT replaces the analog signal after all head, flange and valve
+        // processing. It crossfades clocks internally, including its aligned
+        // dry history. A format edit must never expose the hidden analog leg.
+        if (digitalMix && dat) {
+          const pcm = trim * digitalOut
+          wet = digitalMix === 1 ? pcm : wet + digitalMix * (pcm - wet)
+          if (trace && !rightEar) {
+            original![p] = dry
+            trace[2 * j] = dat.dry(original!, p, mask)
+            trace[2 * j + 1] = pcm
+          }
+        }
         frames[at + (rightEar ? 16 : 15)] = wet
         if (!insert) {
           output[j] = fade * wet
@@ -273,8 +320,14 @@ export function createTapeDeck(rate: number, options: TapeOptions = {},
         original![p] = dry
         // In insert mode, match the nominal transport and filter delays on
         // the dry copy. Subtract the input that is already on the output bus.
-        const aligned = read(original!, p, center + offset + fixed)
+        let aligned = read(original!, p, center + offset + fixed)
+        if (digitalMix && dat) aligned += digitalMix * (dat.dry(original!, p, mask) - aligned)
         output[j] = fade * (aligned + blend * (wet - aligned) - dry)
+      }
+      if (!digitalMix && !digitalTarget) dat?.clear()
+      if (!cassette && wasCassette) {
+        encode!.clear()
+        decode!.clear()
       }
       held.mag = mag
       held.low = low
@@ -292,6 +345,10 @@ export function createTapeDeck(rate: number, options: TapeOptions = {},
       held.random = x
     }
     function clear() {
+      dat?.clear()
+      encode?.clear()
+      decode?.clear()
+      digitalMix = cassette = -1
       converter?.clear()
       head?.clear()
       stage?.clear()
@@ -325,7 +382,7 @@ export function createTapeDeck(rate: number, options: TapeOptions = {},
     bias += track * (s.Bias / 100 - bias)
     // While fading out keep the old group delay. Changing the FIR
     // before reaching the wire would drop 16 samples in mid waveform.
-    if (!changing) {
+    if (!changing && machine !== 6) {
       lift = s.MediumOff >= .5
       physical = !lift && s.Profile >= .5 && !!geometry
       reference = physical && s.Profile >= 1.5
@@ -335,29 +392,29 @@ export function createTapeDeck(rate: number, options: TapeOptions = {},
     flange?.set(s.Flange, s.Pressure, s.Range, s.Sweep, s.Invert, s.Throw)
     // Four doublings take 1.875 to 30 inches per second, evenly spaced on this scale.
     const speed = Math.log2(ips / 1.875) / 4
-    const hz = 29 + 88 * (ips / 30) ** 0.88
-    const cutoff = Math.min(0.46 * rate, (4700 + 16000 * speed ** 1.26) * 2 ** (-0.36 * bias))
+    const hz = (29 + 88 * (ips / 30) ** 0.88) * profile.bump
+    const cutoff = Math.min(0.46 * rate, (4700 + 16000 * speed ** 1.26) * 2 ** (-0.36 * bias) * profile.gap)
     tone.bass = Math.tan(pi * hz / (factor * rate))
     tone.bassNorm = 1 / (1 + tone.bass * (1.15 + tone.bass))
     tone.air = Math.tan(pi * cutoff / (factor * rate))
     tone.airNorm = 1 / (1 + tone.air * (1.48 + tone.air))
     tone.noiseLow = pole(cutoff * 0.86)
-    tone.shelf = s.RecEQ >= .5 || reference || lift ? 0 : 1.25 - 0.62 * speed
+    tone.shelf = s.RecEQ >= .5 || reference || lift ? 0 : (1.25 - 0.62 * speed) * profile.emphasis
     tone.record = pole(2900 + speed * 2400)
     // Inverse of the discrete recording shelf at normal bias.
     tone.replay = tone.record / (1 + tone.shelf * (1 - tone.record))
     tone.undo = (1 - tone.shelf * bias * 0.29) / (1 + tone.shelf)
     const drive = s.Saturation / 100
     const gainIn = (gain(s.TubePre) - 1) * 0.76, gainOut = (gain(s.TubePost) - 1) * 0.76
-    const compress = drive * (0.75 + 11 * drive) * (1 - 0.16 * bias)
-    const residual = drive * 0.19 * (1 - 0.65 * bias)
-    const gainLow = gain(s.Bump) - 1, gainTape = gain(s.Trim - (s.Makeup >= .5 ? s.Record : 0))
+    const compress = drive * (0.75 + 11 * drive) * (1 - 0.16 * bias) * profile.flux
+    const residual = drive * 0.19 * (1 - 0.65 * bias) * profile.remanence
+    const gainLow = gain(s.Bump) - 1, gainTape = gain(s.Trim - (machine !== 6 && s.Makeup >= .5 ? s.Record : 0))
     // Keep the reference noise floor fixed in VU as the meter moves.
     const calibration = reference ? gain(s.Reference + 18) * 320 / s.Flux : 1
     const noiseGain = calibration * 0.037 * (s.Hiss / 100) ** 2.5 * Math.sqrt(rate / 48000 * (factor / 2))
-    const slow = 0.0029 * ((lift ? 0 : s.Wow) / 100) ** 1.6
-    const fast = 0.00019 * ((lift ? 0 : s.Flutter) / 100) ** 1.5
-    const wander = 0.005 * ((lift ? 0 : s.Warble) / 100) ** 1.55
+    const slow = 0.0029 * ((lift ? 0 : s.Wow) / 100) ** 1.6 * profile.motion
+    const fast = 0.00019 * ((lift ? 0 : s.Flutter) / 100) ** 1.5 * profile.motion
+    const wander = 0.005 * ((lift ? 0 : s.Warble) / 100) ** 1.55 * profile.motion
     const worn = (lift ? 0 : s.Wear) / 100
     const wowStep = (2 * pi * (0.38 + speed * 0.57)) / rate
     const flutterStep = (2 * pi * (5.2 + speed * 5.7)) / rate
@@ -484,18 +541,22 @@ export function createTapeDeck(rate: number, options: TapeOptions = {},
   const meter: TapeMeter = {
     inputL: 0, inputR: 0, outputL: 0, outputR: 0, peakL: 0, peakR: 0, cents: 0,
     get valves() {
-      if (first || !(left.inputValve.active || left.outputValve.active)) return undefined
+      if (first || machine === 6 || !(left.inputValve.active || left.outputValve.active)) return undefined
       left.inputValve.probe(right.inputValve.meter, panel)
       return left.outputValve.probe(right.outputValve.meter, panel, 4)
     },
   }
   function process(s: TapeFrame, l: Float32Array, r: Float32Array, outL: Float32Array, outR: Float32Array) {
+    machine = parts ? Math.round(s.Machine ?? 0) : 0
+    profile = profiles[machine] ?? profiles[0]!
     const wanted = locked || multiple(s.Quality)
     // Never run two high-rate DSP paths during a quality change.
     // A second request can reverse the fade before we reach bypass.
     const lifted = s.MediumOff >= .5
     const head = !lifted && s.Profile >= .5 && !!geometry
-    changing = wanted !== factor || lift !== lifted || head !== physical || reference !== (head && s.Profile >= 1.5)
+    // Quality, geometry and alignment belong to the analog path. Keep DAT
+    // uninterrupted even when those controls are automated in the background.
+    changing = machine !== 6 && (wanted !== factor || lift !== lifted || head !== physical || reference !== (head && s.Profile >= 1.5))
     const starting = inLoop && first || changing && (first || !transition)
     if (starting && changing) {
       factor = wanted
@@ -516,7 +577,7 @@ export function createTapeDeck(rate: number, options: TapeOptions = {},
     right.process(s, r, outR, starting)
     // Bleed belongs to the wet side only. Crossfeeding the worklet
     // correction would also leak its negative copy of the dry signal.
-    if (!lift && s.Leak > 0) {
+    if (machine !== 6 && !lift && s.Leak > 0) {
       const amount = .001 * s.Leak
       for (let i = 0, at = 0; i < l.length; i++, at += lanes) {
         bleedL += bleedPole * (shared[at + 15]! - bleedL)
@@ -541,7 +602,7 @@ export function createTapeDeck(rate: number, options: TapeOptions = {},
     meter.peakL = peakL
     meter.peakR = peakR
     // The read position is n − delay[n], so the playback rate is 1 − lag.
-    meter.cents = 1200 * Math.log2(1 - motor.lag)
+    meter.cents = machine === 6 ? 0 : 1200 * Math.log2(1 - motor.lag)
   }
   // Only the stationary heads in a tape delay can park during playback.
   // They have no independent drift, dropouts, wear, hiss or trim automation.

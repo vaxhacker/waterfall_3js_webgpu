@@ -1,0 +1,67 @@
+/* Shared surface and control tokens. The containing instrument can supply
+   its own --signal-accent and --signal-paper without styling a shadow tree. */
+:host {
+  display: block;
+  min-width: 0;
+  --mint: var(--signal-accent, #6bdfc1);
+  --paper: var(--signal-paper, #21242a);
+  --ink: #edf2fa;
+  --sub: #b1bdcd;
+  --edge: 1px solid #ffffff21;
+  --digits: ui-monospace, 'DejaVu Sans Mono', monospace;
+  color-scheme: dark;
+  color: var(--ink);
+  font: 13px/1.35 system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+* { box-sizing: border-box; }
+button, select, input {
+  min-width: 0;
+  font: inherit;
+  color: var(--ink);
+  border: 1px solid #ffffff25;
+  border-radius: 5px;
+  background: #30343b;
+  height: 34px;
+  padding: 0 8px;
+  margin: 0;
+}
+button, select { cursor: pointer; }
+button:hover, select:hover { background-color: #414853; }
+button[aria-pressed="true"], button[aria-expanded="true"] {
+  color: #071f21;
+  background: var(--tint, var(--mint));
+  border-color: transparent;
+}
+button:disabled { opacity: .5; cursor: default; }
+:focus-visible { box-shadow: 0 0 0 2px #0d171c, 0 0 0 4px var(--mint); }
+input[type=number] {
+  appearance: textfield;
+  text-align: right;
+  background: #13161b;
+  padding: 0 6px;
+  width: 100%;
+  font: 12px var(--digits);
+}
+input::-webkit-inner-spin-button, input::-webkit-outer-spin-button { appearance: none; margin: 0; }
+input[type=range] { padding: 0; border: 0; cursor: pointer; accent-color: var(--tint, var(--mint)); }
+label { color: var(--sub); min-width: 0; font-size: 11px; }
+small { color: var(--sub); font-size: 12px; }
+output { color: var(--tint, var(--mint)); font: bold 13px var(--digits); }
+.tools { display: flex; gap: 5px; align-items: center; flex-wrap: wrap; }
+button.remove { color: var(--sub); background: transparent; border-color: transparent; font-size: 18px; width: 32px; padding: 0; }
+button.remove:hover { color: #ffae9b; background: #ffad9b12; }
+button.add { background: #76e9d41a; color: #98efd9; border-color: #84d3ba50; }
+button.add:hover { background: #76e9d430; }
+.rail {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px;
+}
+.rail strong { font-size: 14px; margin-right: auto; }
+.rail b { color: var(--mint); font: bold 11px var(--digits); }
+.sheet { border: var(--edge); border-radius: 10px; background: var(--paper); }
+.sheet + .sheet { margin-top: 10px; }

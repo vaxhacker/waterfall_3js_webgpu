@@ -4,6 +4,7 @@ import { defineApp } from './app-definition'
 
 export const wf33App = defineApp({
   id: 'wf33',
+  windowLayout: 'flush',
   group: 'Sound',
   element: 'wf33-studio',
   bus: 'Wf33',

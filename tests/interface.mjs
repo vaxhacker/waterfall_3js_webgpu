@@ -71,7 +71,7 @@ const { outputFiles } = await build({
    import {colorTargets} from './src/sim/color'
    import {effects,effectKeys} from './src/sim/zone-effects'
    import {colorLocation} from './src/ui/color-console'
-   import {legacyColorKey} from './src/sim/material-edits'
+   import {legacyControlKey} from './src/sim/legacy-controls'
    import {bands, zones, stops, gradeKeys} from './src/sim/zones'
    import './src/ui/reverb-device'
    import {areaResponse} from './src/sim/environmental-acoustics'
@@ -99,7 +99,7 @@ const { outputFiles } = await build({
    import {PictureCache,ScenePictures} from './src/ui/scene-pictures'
    import {Simulation} from './src/sim/dynamics'
    import {moteLayers} from './src/sim/mote-layers'
-   window.model={entries:encyclopediaEntries,moteLayers,Simulation,createInsert,legacyColorKey,channelIds,revealSetting,ringJump,preset,audioNodes,createStudio,createChant,createSequencer,synthPresets,controls,colorTargets,mixerPath,mixerAddress,availableEffects,deviceKeys,instrumentIds,instruments,createVoiceRack,createSteelPan,createDidgeridoo,createSpirit,createTekher,createRainmaker,areaResponse,createMixer,mixerBuses,tapeRack,createEqualizer,Sidechain,palette,createHintReview,controlHint,applyPatch,updateWindowStyle,colorLocation,effects,effectKeys,bands,zones,stops,gradeKeys,equations,topics,editMapping,liveSettings,modulate,presets,defaults,category,PictureCache,ScenePictures}
+   window.model={entries:encyclopediaEntries,moteLayers,Simulation,createInsert,legacyControlKey,channelIds,revealSetting,ringJump,preset,audioNodes,createStudio,createChant,createSequencer,synthPresets,controls,colorTargets,mixerPath,mixerAddress,availableEffects,deviceKeys,instrumentIds,instruments,createVoiceRack,createSteelPan,createDidgeridoo,createSpirit,createTekher,createRainmaker,areaResponse,createMixer,mixerBuses,tapeRack,createEqualizer,Sidechain,palette,createHintReview,controlHint,applyPatch,updateWindowStyle,colorLocation,effects,effectKeys,bands,zones,stops,gradeKeys,equations,topics,editMapping,liveSettings,modulate,presets,defaults,category,PictureCache,ScenePictures}
    import {CameraRig} from './src/sim/camera'
    import {diveAudio,blendDive} from './src/sim/dive-audio'
    import {DyeFlow} from './src/sim/dye-flow'
@@ -131,7 +131,7 @@ const { outputFiles } = await build({
    Object.assign(window.model,explorerFolders,{folderPieces})
    const explorer=document.querySelector('settings-explorer')
    if(explorer)explorerFolders.follow(explorer,{...defaults})
-   window.schema=Object.keys(controls).filter(key=>!legacyColorKey(key))
+   window.schema=Object.keys(controls).filter(key=>!legacyControlKey(key))
    window.mappable=window.schema.filter(assignable)
    import {loadStudios} from './src/ui/studio-loader'
    window.model.loadStudios=loadStudios
@@ -955,10 +955,8 @@ const settings = bench(async (page) => {
       const track = strip.track
       strip.shadowRoot.querySelector('.owner').click()
       await mixer.updateComplete
-      const first = track === 'Master' ? window.model.mixerAddress('audioDrive').device
-        : track === 'TapeA' ? 'Echo' : track === 'TapeB' ? 'ReturnReverb' : 'Source'
-      const devices = [first, ...allEffects[track]]
-      if (track === 'Master') devices.push('Limiter')
+      const first = track === 'TapeA' ? 'Echo' : track === 'TapeB' ? 'ReturnReverb' : 'Source'
+      const devices = track === 'Master' ? [...allEffects[track], 'Stereoizer', 'Limiter'] : [first, ...allEffects[track]]
       for (const device of devices) {
         const row = consoleRoot.querySelector('rack-device[data-device="' + device + '"]')
         if (!row || mixer.track !== track) issues.push('Wrong device ' + track + ' ' + device)
@@ -1046,8 +1044,8 @@ const settings = bench(async (page) => {
       'audioEqBypass',
       'audioMixFallsSolo',
       'audioMixBellsAirHz',
-      'audioDrive', 'audioDriveOff', 'audioCutoffOff', 'audioEchoOff', 'audioOrbitOff',
-      'audioLimiterCeiling',
+      'audioFxMasterBurnDrive', 'audioFxMasterDottedMix', 'audioFxMasterTrailMix',
+      'audioImageWidth', 'audioLimiterCeiling',
       'audioReturnEchoFeedback',
       'audioTapeBHeadBypass',
       'audioReturnReverbBypass',
@@ -1059,16 +1057,6 @@ const settings = bench(async (page) => {
       'audioFxTapeBReverbBypass',
     ]) {
       if (!(await mixer.reveal(key))) issues.push('Jump to ' + key)
-      // Like strip power, the four dry bypass switches use the mixer header.
-      if (key.endsWith('Off')) {
-        const button = consoleRoot.querySelector('.dry-fx [data-setting="' + key + '"]')
-        button.focus()
-        await mixer.updateComplete
-        const routes = consoleRoot.querySelector('.routing parameter-routes')
-        await routes.updateComplete
-        const sockets = routes.shadowRoot.querySelectorAll('.channels button[data-bit]')
-        if (routes.param === key && new Set([...sockets].map(b => b.dataset.bit)).size === 5) mapped.add(key)
-      }
     }
     mixer.remove()
     for (const app of window.model.instrumentIds) {
@@ -1273,7 +1261,7 @@ const settings = bench(async (page) => {
           if (!locations[key]) await collect(view.shadowRoot)
         }
       }
-      if (app === 'whitewater' || app === 'wrlds') {
+      if (app === 'whitewater' || app === 'wrlds' || app === 'farbank') {
         // These show their settings a page at a time, and WHITEWATER lays
         // itself out by its size, a frame after it opens.
         await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
@@ -1420,12 +1408,12 @@ const settings = bench(async (page) => {
     for (const zone of zones) await collectColor({ page: 'Materials', zone })
     await collectColor({ page: 'Tone' })
     for (const key of window.model.effectKeys) {
-      if (window.model.legacyColorKey(key)) continue
+      if (window.model.legacyControlKey(key)) continue
       if (!locations[key]) issues.push('Missing local effect path for ' + key)
       if (await grade.reveal(key)) issues.push('Global color claimed effect ' + key)
     }
     for (const key of gradeKeys) {
-      if (window.model.legacyColorKey(key)) {
+      if (window.model.legacyControlKey(key)) {
         if (locations[key] || (await grade.reveal(key))) issues.push('Obsolete Color control ' + key)
         continue
       }

@@ -1,5 +1,6 @@
 import { memoryKeys } from './video-router'
 import { readBank } from './router-bank'
+import { hardwareChoice } from './hardware'
 import { rackSwitches } from './video-rack'
 /**
  * Scene files: settings, camera and the running simulation as JSON, and back.
@@ -47,6 +48,7 @@ import { earlierScenes } from './earlier-scenes'
 import formerSettings from './removed-scenes.json'
 import {readVintageFX} from './vintage-effects'
 import { readVintage } from './vintage-design'
+import { readTekherLoop } from './tekher-pattern'
 import { readPattern } from './px24'
 import { fittedLandscape, laterDefaults } from './later-settings'
 import { groupOptions, groupReaders } from './setting-groups'
@@ -347,7 +349,7 @@ export function formerScene(title: string | undefined): Readonly<Partial<Setting
   const now = preset(presetIndex(title))
   // A retired scene may itself have changed. Older patches omitted the
   // original values, newer ones explicitly carry any changes to them.
-  const then = { ...defaults, ...formers[title], hardFloor: false, ...laterDefaults, ...earlierScenes[title] }
+  const then = { ...defaults, ...activeFields(record(formers[title])), hardFloor: false, ...laterDefaults, ...earlierScenes[title] }
   const former = Object.fromEntries(Object.entries(then).filter(([key, value]) => !same(value, now[key as keyof Settings])))
   formerScenes.set(title, former)
   return former
@@ -425,12 +427,12 @@ export function readTourPatch(patch: unknown, title?: string): Partial<Settings>
 }
 
 const dials = once(() => new Map(Object.entries(controls).map(([key, [, min, max]]) =>
-  [key, { min, max, detector: key.endsWith('GlueSource'), circuit: key.endsWith('GlueModel') }])))
+  [key, { min, max, hardware: hardwareChoice(key), detector: key.endsWith('GlueSource'), circuit: key.endsWith('GlueModel') }])))
 
 // App presets contain only fields owned by their app. No scene defaults or
 // inherited mixer fields are filled in when reading a partial snapshot.
 export function readAppPatch(input: unknown, allowed: ReadonlySet<string>) {
-  const fields = record(input)
+  const fields = activeFields(record(input))
   const keys = Object.keys(fields)
   if (!keys.length || keys.some(key => !allowed.has(key) || !Object.hasOwn(defaults, key))) throw Error('Invalid app preset')
   return validateFields(fields, keys)
@@ -449,6 +451,7 @@ function validateFields(o: Record<string, unknown>, keys: readonly string[]): Pa
     const dial = ranges.get(key)
     if (dial) {
       if (dial.circuit && !Number.isInteger(o[key])) throw Error('Invalid glue circuit')
+      if (dial.hardware && !Number.isInteger(o[key])) throw Error('Invalid hardware selection')
       if (dial.detector && !Number.isInteger(o[key])) throw Error('Invalid glue detector')
       result[key] = number(o[key], dial.min, dial.max)
       continue
@@ -460,6 +463,9 @@ function validateFields(o: Record<string, unknown>, keys: readonly string[]): Pa
       if (key === 'routerBank') {
         for (const patch of readBank(value)) if (patch) readAppPatch(patch, memoryKeys)
       }
+      result[key] = value
+    } else if (key === 'audioTekherLoop') {
+      readTekherLoop(value)
       result[key] = value
     } else if (key === 'scriptureWords') {
       readWords(value)
@@ -747,6 +753,7 @@ export function restoreScene(text: string, camera: CameraRig, sim: Simulation) {
         : {}),
       ...(b.kind === 'Oil drum' ? { heat: number(b.heat ?? 1, 0, 1) } : {}),
       ...(b.kind === 'drop' && b.suspended !== undefined ? { suspended: number(b.suspended,-1,1) } : {}),
+      ...(b.kind === 'drop' && b.poured !== undefined ? { poured: flag(b.poured) } : {}),
       ...(b.overBrink !== undefined ? { overBrink: flag(b.overBrink) } : {}),
       ...(b.kind === 'stone' ? { stone: readStone(b.stone, settings) } : {}),
     }
@@ -835,6 +842,9 @@ export function restoreScene(text: string, camera: CameraRig, sim: Simulation) {
     pour: number(wet.pour, 0, 1),
   }
   if (floor && !Number.isInteger(floor.seed)) throw Error('Invalid hard floor seed')
+  // The floor and the weather share a partial strike. A whole strike
+  // has already fallen and cannot be carried into the next saved frame.
+  if (floor?.rain === 1) throw Error('Invalid weather history')
   const airMotion = readAirMotion(physics.airMotion)
   const feed = physics.debrisFeed == null ? undefined : record(physics.debrisFeed)
   // Before the feed had its own clock, time times the rate determined
@@ -857,7 +867,8 @@ export function restoreScene(text: string, camera: CameraRig, sim: Simulation) {
   const dripPhase=number(physics.dripPhase??0,0,Number.MAX_SAFE_INTEGER-8)
   const wakes = physics.wakes == null ? null : record(physics.wakes)
   const cursor = wakes ? number(wakes.cursor, 0, 7) : 0
-  if (!Number.isInteger(cursor) || (wakes && (!Array.isArray(wakes.rings) || wakes.rings.length !== 32)))
+  const poured = number(wakes?.poured ?? 0, 0, 255)
+  if (!Number.isInteger(poured) || !Number.isInteger(cursor) || (wakes && (!Array.isArray(wakes.rings) || wakes.rings.length !== 32)))
     throw Error('Invalid wake history')
   const rings =
     wakes && (wakes.rings as unknown[]).map((x, i) => (i % 4 === 3 ? number(x, 0, 100) : number(x)))
@@ -899,7 +910,7 @@ export function restoreScene(text: string, camera: CameraRig, sim: Simulation) {
     sim.boils.follow(live, sim.time)
   }
   sim.restoreBodies(bodies)
-  if (rings) sim.restoreWakes(cursor, rings)
+  if (rings) sim.restoreWakes(cursor, rings, poured)
   Object.assign(sim.hearth, hearth)
   sim.hearth.tip.copy(tip)
   sim.hearth.velocity.copy(velocity)

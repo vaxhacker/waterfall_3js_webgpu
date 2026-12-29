@@ -1,3 +1,4 @@
+import { amplitudeDb } from '../audio/decibels'
 import { html, LitElement, nothing } from 'lit'
 import './echo-map'
 import { areaPresets, echoKeys, waterfallPresets } from '../sim/environmental-design'
@@ -67,7 +68,7 @@ class EnvironmentalMeter extends LitElement {
   }
 
   private level(name: string, value: number) {
-    const db = Math.max(-60, 20 * Math.log10(value))
+    const db = Math.max(-60, amplitudeDb(value))
     const reading = !value ? '−∞' : db === -60 ? '≤−60' : db.toFixed(1)
     return html`<span>${name}</span>
       <meter aria-label=${`${name} pickup`} min="-60" max="6" .value=${db}

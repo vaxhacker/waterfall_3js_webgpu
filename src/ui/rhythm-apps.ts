@@ -32,6 +32,9 @@ export const rhythmApps = [
     needs: ['live', 'scene'],
     active: (s) => {
       const count = s.octopus.targets.length
+      const mix = s.octopus.mix
+      if (mix?.bypass) return 'Bypassed'
+      if (mix?.sources.length) return mix.sources.length + ' → ' + count
       if (!count) return ''
       return count === 1 ? '1 destination' : count + ' destinations'
     },
@@ -74,7 +77,7 @@ export const rhythmApps = [
     element: 'tekher-studio',
     bus: 'Tekher',
     voice: 'Tekher',
-    keys: Object.keys(tekher.controls),
+    keys: [...Object.keys(tekher.controls), 'audioTekherLoop'],
     needs: [],
   }),
 ] as const

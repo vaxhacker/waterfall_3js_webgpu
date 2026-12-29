@@ -188,7 +188,7 @@ export class SynthStudio extends InstrumentPanel {
                 ${names.map((name, i) => html`<option .selected=${i === Math.round(this.own.audioSynthPattern)}>${name}</option>`)}
               </select>
               ${this.routing('audioSynthPattern', 'Pattern')}
-              <span class="root">${Math.round(s.audioRoot)} Hz root</span>
+              <span class="root">${Math.round(this.tunedHz(s.audioRoot))} Hz root</span>
               <span>${triggered ? 'Scene trigger' : `${Math.round(s.audioTempo)} BPM`}</span>
             </div>
             <div class="plot">

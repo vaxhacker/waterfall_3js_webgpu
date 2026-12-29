@@ -5,7 +5,7 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export { legacyColorKey } from './src/sim/material-edits'
+      export { legacyControlKey } from './src/sim/legacy-controls'
       export { defaults } from './src/sim/settings'
       export { advice } from './src/ui/advice'
       export { searchSettings, settingLabel } from './src/ui/catalog'
@@ -20,7 +20,7 @@ const { outputFiles } = await build({
   write: false,
   target: 'es2022',
 })
-const { legacyColorKey, defaults, advice, searchSettings, settingLabel, searchPaths, inspectorPath, inspectorGroup, presetHint, sectionHint } = await import(
+const { legacyControlKey, defaults, advice, searchSettings, settingLabel, searchPaths, inspectorPath, inspectorGroup, presetHint, sectionHint } = await import(
   `data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`
 )
 
@@ -30,7 +30,7 @@ test('every control has a useful hint and can be found by its visible name and s
     // A structured setting starts as an object, or unset.
     if (typeof value === 'object' || value === undefined) continue
     const label = settingLabel(key)
-    if (legacyColorKey(key)) {
+    if (legacyControlKey(key)) {
       assert.ok(!searchSettings(label).includes(key), key)
       assert.ok(!searchSettings(key).includes(key), key)
       continue

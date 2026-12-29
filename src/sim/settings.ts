@@ -1,3 +1,4 @@
+import { hardwareField } from './hardware'
 /**
  * Every setting of a scene: where it starts, its range, and the scenes that
  * come with the app. Whoever imports a value from here gets all of them along.
@@ -12,6 +13,7 @@ import { suspension } from './suspended'
 import scenes from './config/scenes.json'
 import { core, initial, initialLiquid, initialOscillators, sceneChoices } from './core-settings'
 import { sanctuaryOpening } from './studio-materials'
+import { addChainRoutes, naturalFalls } from './sidechain-presets'
 import { flyby, habitat, hearth, soundBeds } from './scene-sounds'
 import { cycleDefaults, schedule } from './forecast-cycle'
 import { diveDefaults, diveDials } from './dive-design'
@@ -105,7 +107,8 @@ import type { DrumLane } from './break-score'
 import type { GrainLane } from './grain-score'
 import type { SceneLane } from './scene-signals'
 import { studioAdditions, studioBanks, withStudioEffects } from './studio-additions'
-import { insertDefaults, insertControls, isSpaceInsert, masteringKeys, type SpaceInsertKey } from './insert-design'
+import { insertDefaults, insertControls, isAddedInsert, type AddedInsertKey, isSpaceInsert, masteringKeys, type SpaceInsertKey } from './insert-design'
+import { stereoizer } from './stereoizer-design'
 import { audioDefaults, audioControls } from './audio-design'
 import { effectDefaults, effectControls } from './zone-effects'
 import { gradeDefaults, gradeControls, type GradeSettings } from './zones'
@@ -156,7 +159,7 @@ import {
 } from './setting-options'
 export * from './setting-options'
 export { authoredSettings, copySettings, draftFrame, isFrame, keepBlend, materializeFrame } from './frames'
-const lfoControls = Object.fromEntries(
+const { chanceA, chanceB, chanceC, chanceD, ...lfoControls } = Object.fromEntries(
   channels.flatMap((id) => Object.entries(lfoDials).map(([key, dial]) => [key + id, dial])),
 ) as Record<LfoKey, (typeof lfoDials)[keyof typeof lfoDials]>
 import { skipDefaults, skipControls, type skipPatterns } from './skipping'
@@ -167,19 +170,23 @@ const { audioNightGlass: glassControl, audioNightBank: bankControl, audioBreakKi
 // Preserve the released 1.16 strip immediately after Monolith. Later
 // processors extend every strip, including this one, at the end of the file.
 function splitAudio<T extends object>(table: T) {
+  type Added = Extract<keyof T, AddedInsertKey>
   type Space = Extract<keyof T, SpaceInsertKey>
-  type Pipe = Exclude<Extract<keyof T, `audio${'' | 'Mix' | 'Tone' | 'Fx'}LeakyPipe${string}`>, Space>
-  const original = {}, pipe = {}, space = {}
+  type Pipe = Exclude<Extract<keyof T, `audio${'' | 'Mix' | 'Tone' | 'Fx'}LeakyPipe${string}`>, Space | Added>
+  type New = Extract<keyof T, 'audioTekherLength' | 'audioTekherMemory' | `audio${string}IR${string}`>
+  const original = {}, pipe = {}, space = {}, added = {}, recent = {}, hardware = {}
   for (const [key, value] of Object.entries(table)) {
-    if (studioAdditions.has(key) || masteringKeys.has(key)) continue
-    const group = isSpaceInsert(key) ? space : /^audio(?:Mix|Tone|Fx)?LeakyPipe/.test(key) ? pipe : original
+    if (studioAdditions.has(key) || masteringKeys.has(key) || Object.hasOwn(stereoizer.controls, key)) continue
+    const group = hardwareField(key) ? hardware : key === 'audioTekherLength' || key === 'audioTekherMemory' || /^audio(?:Fx.+)?IR/.test(key)
+      ? recent : isAddedInsert(key) ? added
+      : isSpaceInsert(key) ? space : /^audio(?:Mix|Tone|Fx)?LeakyPipe/.test(key) ? pipe : original
     Reflect.set(group, key, value)
   }
   const mastering = Object.fromEntries(Array.from(masteringKeys, key => [key, Reflect.get(table, key)]))
-  return [original as Omit<T, Pipe | Space>, pipe as Pick<T, Pipe>, space as Pick<T, Space>, ...studioBanks(table), mastering as object] as const
+  return [original as Omit<T, Pipe | Space | Added | New | keyof typeof stereoizer.controls>, pipe as Pick<T, Pipe>, space as Pick<T, Space>, added as Pick<T, Added>, recent as Pick<T, New>, ...studioBanks(table), mastering as object, hardware] as const
 }
-const [originalAudio, pipeDefaults, spaceDefaults, studioDefaults, studioFXDefaults, masteringDefaults] = splitAudio({ ...audio, ...insertDefaults })
-const [originalAudioControls, pipeControls, spaceControls, studioControls, studioFXControls, masteringControls] = splitAudio({ ...dials, ...insertControls })
+const [originalAudio, pipeDefaults, spaceDefaults, addedDefaults, newAudio, studioDefaults, studioFXDefaults, masteringDefaults, hardwareDefaults] = splitAudio({ ...audio, ...insertDefaults })
+const [originalAudioControls, pipeControls, spaceControls, addedControls, newDials, studioControls, studioFXControls, masteringControls, hardwareControls] = splitAudio({ ...dials, ...insertControls })
 const { resortReplace, ...poolDefaults } = resortDefaults
 const { resortReplace: replaceControl, ...poolControls } = resort.controls
 // Keep the audio extensions after the Octopus and folder metadata.
@@ -556,6 +563,11 @@ export const controls = {
     ...core.packets.controls,
     audioBeatDevil: beatControl,
   } as const),
+  ...stereoizer.controls,
+  ...addedControls,
+  chanceA, chanceB, chanceC, chanceD,
+  ...newDials,
+  ...hardwareControls,
 } as const
 export type Parameter = keyof typeof controls
 export type RouteRange = {
@@ -631,6 +643,8 @@ export type Settings = Record<Parameter, number> & Omit<typeof groupDefaults, Pa
     hardFloor: boolean
     floodEnabled: boolean
     worksEnabled: boolean
+    /** Last audible BAD MATH decisions in clock order. Empty while evolving. */
+    audioTekherLoop: string
     /** Words of the readings set to repeat or rest, see scripture-words.ts. */
     scriptureWords: string
     worksDivider: boolean
@@ -715,6 +729,12 @@ export const defaults: Settings = {
     px24: null,
     audioBeatDevil,
   }),
+  ...stereoizer.defaults,
+  ...addedDefaults,
+  ...initial('chanceA', 'chanceB', 'chanceC', 'chanceD'),
+  ...newAudio,
+  audioTekherLoop: '',
+  ...hardwareDefaults,
 }
 
 /** Every setting, in order. Listing the thousands of names again takes about
@@ -768,7 +788,7 @@ const sources: Preset[] = [
   // flicker over the flash limit.
   // Keep the roll over the sill, then let the seven ribbons open at uneven intervals.
   // Low sun catches the left bank without drawing a bright band across the crest.
-  coreScene('Hidden Sanctuary', sanctuaryOpening),
+  coreScene('Hidden Sanctuary', sanctuaryOpening, addChainRoutes(defaults, naturalFalls)),
   coreScene('Golden Hour', habitat('After sunset', 67, 43)),
   coreScene('Ember Grotto', soundBeds.stone, hearth('Pine logs', -24)),
   // Carry the frozen curtain past the shoulders of the basalt shelf.

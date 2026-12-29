@@ -8,8 +8,9 @@ import type { Field } from './fields'
 import { reverbDefaults } from '../sim/reverb-design'
 import { areaReverb } from '../sim/environmental-design'
 import { tapeLane } from '../sim/tape-design'
+import { outputOwners, type OutputStage } from '../sim/master-output'
 
-export type Editor = Processor | 'Source' | 'ReturnReverb' | 'Echo' | 'Converter' | 'Limiter' | 'Dry'
+export type Editor = Processor | 'Source' | 'ReturnReverb' | 'Echo' | 'Converter' | OutputStage
 export interface MixerAddress {
   track:TrackId
   device?:Editor
@@ -32,7 +33,8 @@ export function mixerAddress(key:string):MixerAddress | undefined {
   if(key==='audioTapeAHeadBypass'||key==='audioTapeBHeadBypass')
     return{track:key==='audioTapeAHeadBypass'?'TapeA':'TapeB',device:'Tape'}
   if(key.startsWith('audioConverter'))return{track:'Master',device:'Converter'}
-  if(key.startsWith('audioLimiter'))return{track:'Master',device:'Limiter'}
+  const output = outputOwners.get(key)
+  if(output)return{track:'Master',device:output}
   if(key.startsWith('audioGlue'))return{track:'Master',device:'Glue'}
   if(key.startsWith('audioEq'))return{track:'Master',device:'EQ'}
   const tape = tapeLane(key)
@@ -50,14 +52,12 @@ export function mixerAddress(key:string):MixerAddress | undefined {
   }
   const bus=otherSources.find(([pattern])=>pattern.test(key))?.[1]
   if(bus)return{track:bus,device:'Source'}
-  return {track:'Master',device:'Dry'}
 }
 
 export function mixerPath(key:string){
   const item=mixerAddress(key)
   if (!item) return
-  const title = item.device === 'Dry' ? 'Dry DSP'
-    : item.device === 'ReturnReverb' ? 'Reverb'
+  const title = item.device === 'ReturnReverb' ? 'Reverb'
     : item.device === 'Reverb' ? 'Reverb insert'
     : item.device === 'Converter' ? 'Bitcrusher'
     : item.device && isSpace(item.device) ? spaceLabels[item.device]

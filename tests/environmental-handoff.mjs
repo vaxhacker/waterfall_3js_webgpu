@@ -448,7 +448,7 @@ async function checkDucking(page) {
       chainGain: 48,
       chainDepth: 100,
       chainAdsr: 0,
-      routes: { audioLevel: 16, audioDrive: 16, audioEqAGain: 16, audioEqTrim: 16, audioEcho: 16 },
+      routes: { audioLevel: 16, audioToneMasterMid: 16, audioEqAGain: 16, audioEqTrim: 16, audioToneMasterHigh: 16 },
     }
     const key = ctx.createOscillator()
     key.frequency.value = 900

@@ -84,3 +84,23 @@ fn plungeLight(froth: vec3f, normal: vec3f, visibility: f32) -> vec3f {
   let hollow = skyTint() * .16 + finishTint() * .08;
   return mix(hollow, bubbleLight, .35 + .65 * smoothstep(.06, .45, density));
 }
+
+// Both pools fracture along the boundaries of stationary ice plates.
+fn poolFissure(st: vec2f, grainIce: f32) -> f32 {
+  let domain =
+    st * vec2f(.94, 1.62) + .23 * vec2f(fbm(st * 2.87), fbm(st * 4.74 + 15.)) + .065 * fbm(st * 11.7);
+  let q = floor(domain);
+  var first = 10.;
+  var second = 10.;
+  for (var j = -1; j <= 1; j++) {
+    for (var k = -1; k <= 1; k++) {
+      let cell = q + vec2f(f32(j), f32(k));
+      let m = dot(cell, vec2f(3.728, 49.13));
+      let center = cell + .13 + .74 * vec2f(hash(m), hash(m + 17.));
+      let d = distance(center, domain);
+      second = min(second, max(first, d));
+      first = min(first, d);
+    }
+  }
+  return exp(-59. * (second - first)) * smoothstep(.22, .68, grainIce);
+}

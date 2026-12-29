@@ -1,5 +1,5 @@
-import { legacyColorKey } from './material-edits'
 import { sameBoards, sameVintageFX } from './vintage-effects'
+import { legacyControlKey } from './legacy-controls'
 import { macros } from './macros'
 import type { MacroTarget } from './macro-dials'
 import { applyPatch, type EditableKey } from './recipe'
@@ -10,7 +10,7 @@ import { defaults, type Settings } from './settings'
 const wiring = ['routes', 'routeAmounts', 'routeRanges', 'chainLanes'] as const
 type Wiring = (typeof wiring)[number]
 const all = Object.keys(defaults) as (keyof Settings)[]
-const keys = all.filter((key): key is EditableKey => typeof defaults[key] !== 'object' && key !== 'macroLook' && !legacyColorKey(key))
+const keys = all.filter((key): key is EditableKey => typeof defaults[key] !== 'object' && key !== 'macroLook' && !legacyControlKey(key))
 
 const same = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b)
 const wire = (s: Settings, part: Wiring, key: string): unknown =>
@@ -51,7 +51,7 @@ function assignments(s: Settings) {
 function octopusChanged(from: Settings, to: Settings) {
   const before = from.octopus, after = to.octopus
   if (before === after) return false
-  if (before.source !== after.source || !same(ranges(before.targets), ranges(after.targets))) return true
+  if (before.source !== after.source || !same(before.mix, after.mix) || !same(ranges(before.targets), ranges(after.targets))) return true
   // Moving a dial already has its own row. Once both dials are back,
   // a new pivot can still change the curve on the next sweep.
   return from[before.source] === to[before.source] && before.targets.some(({ key, at, home }, i) => {

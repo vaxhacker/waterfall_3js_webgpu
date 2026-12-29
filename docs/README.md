@@ -1,6 +1,20 @@
 # WaterfallSim field guide
 
+*You can spend five minutes crossing the bridge or two hours adjusting the mist under it. Both count as a walk.*
+
 [Play](https://thewaterfall.co/) · [Browse scenes and tours](CATALOG.md) · [Run locally](GUIDE.md#run-locally) · [Project home](../README.md)
+
+[![Benson Bridge over the lower fall in the autumn gorge at Multnomah](postcards/bridge.webp)](https://thewaterfall.co/#p=1qbu8ls)
+
+Start with a scene, change one thing and save the link. For the studio, try the listening exercises. For a tour of the code, follow a stone through one frame.
+
+## Pick a window
+
+| **Waterfall Designer** | **Encascada** |
+| --- | --- |
+| [![The moving grid and handles of Waterfall Designer](studio/waterfall-designer.webp)](studio/waterfall-designer.webp) | [![The Multnomah Falls entry open in Encascada](media/multnomah/encascada.webp)](media/multnomah/encascada.webp) |
+
+**Explore** &nbsp; [architecture](architecture/README.md) · [audio](audio/README.md) · [dye](dye/README.md) · [examples](examples/README.md) · [field-recorder](field-recorder/README.md) · [forge](forge/README.md) · [media](media/README.md) · [notes](notes/README.md) · [postcards](postcards/README.md) · [release](release/README.md) · [reviews](reviews/README.md) · [studio](studio/README.md)
 
 ## Make something
 
@@ -36,3 +50,7 @@
 ## Follow the release
 
 [Roadmap](release/ROADMAP.md) · [Studio checklist](release/STUDIO-CHECKLIST.md) · [Scene-by-scene review](reviews/CATALOG-14.md) · [Test audit](reviews/TEST-AUDIT-14.md) · [Release checks](release/RELEASE-CHECKLIST.md) · [Run the tests](GUIDE.md#verification)
+
+---
+
+[Postcards](postcards/README.md) · [WaterfallSim](../README.md)

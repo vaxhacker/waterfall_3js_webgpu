@@ -13,6 +13,94 @@ export function octopusChecks(m) {
     ...connect(plain(), ...keys), routes: { octopusInput: 16 }, routeAmounts: { octopusInput: { 16: .5 } },
   })
 
+  const mix = (...sources) => ({ ...m.emptyMix, sources })
+  const mixed = (inputs, targets = []) => ({
+    ...plain(), octopus: { source: 'octopusInput', targets, mix: inputs },
+  })
+  const target = (key, low, high) => ({ key, low, high, curve: 1, at: 50, home: 50 })
+
+  test('signal mixer weights, zero, mute, solo, subtraction order and multiplication', () => {
+    const a = m.mixSource(7, 70), b = m.mixSource(30, 30)
+    const s = mix(a, b)
+    const result = (patch, values = [1, .5]) => m.combineSignals({ ...s, ...patch }, values)
+    assert.equal(result({}), .85)
+    assert.equal(result({ mode: 'Add' }, [1, 1]), 1)
+    assert.ok(Math.abs(result({ mode: 'Subtract' }) - .55) < 1e-10)
+    assert.equal(result({ mode: 'Multiply' }), .105)
+    assert.equal(result({ solo: 1 }), .5)
+    assert.equal(result({ sources: [{ ...a, mute: true }, b], mode: 'Subtract' }), .15)
+    assert.equal(result({ sources: [m.mixSource(7, 0)] }), 0)
+    assert.equal(result({ sources: [{ ...b, mute: true }] }), undefined)
+  })
+
+  test('mixed ranges drive live settings with no SC routes and bypass restores authored dials', () => {
+    const s = mixed(mix(m.mixSource(5, 70), m.mixSource(7, 30)), [target('mist', 60, 20), target('spray', 40, 100)])
+    const sensor = { value: 0, lane: id => id === 5 ? 1 : .5 }
+    const frame = modulate(s, 1, sensor)
+    assert.equal(m.mixReading(frame).value, .85)
+    assert.equal(frame.mist, 26)
+    assert.equal(frame.spray, 91)
+    assert.equal(s.mist, 60)
+    const edited = applyPatch(s, editArm(s, 'mist', target('mist', 20, 60)))
+    assert.equal(edited.mist, 60)
+    assert.equal(modulate(edited, 1, sensor).mist, 54)
+    const bypass = mixed({ ...s.octopus.mix, bypass: true }, s.octopus.targets)
+    assert.equal(modulate(bypass, 1, sensor).mist, s.mist)
+    assert.equal(modulate(s, 1, { ...sensor, held: () => new Map([['mist', { valueIn: () => 41 }]]) }).mist, 41)
+  })
+
+  test('a source without arms wakes detectors and shares the score clock with live readout', () => {
+    const s = mixed(mix(m.mixSource(7), m.mixSource(30), m.mixSource('A')))
+    let ticks = 0
+    const frame = modulate(s, 2, { value: 0, lane: () => .5, readTick() { ticks++; return 1 } })
+    assert.equal(ticks, 1)
+    assert.equal(m.sceneMask(s) & (1 << m.sensorIndex(7)), 1 << m.sensorIndex(7))
+    assert.deepEqual(m.mixReading(frame).values,
+      [.5, m.scoreSource(30).signal(s, 1, 30), (1 + frame.lfoClock.signals[0]) / 2])
+  })
+
+  test('mixed pictures never gate, normalize or invert a music control', () => {
+    for (const mode of m.mixModes) {
+      const mixBase = mix(m.mixSource(33), m.mixSource('Manual'))
+      const s = mixed({ ...mixBase, mode }, [target('audioTekherFM', 0, 100), target('mist', 0, 100)])
+      const frame = modulate(s, 1, 0)
+      assert.equal(frame.audioTekherFM, 50)
+      const only = mixed({ ...mixBase, solo: 0, mode }, s.octopus.targets)
+      assert.equal(modulate(only, 1, .95).audioTekherFM, only.audioTekherFM)
+      assert.equal(modulate(only, 1, .95).mist, 95)
+    }
+  })
+
+  test('source smoothing handles repeat reads, transport rewind and separate decks', () => {
+    const s = mixed(mix({ ...m.mixSource(1), attack: 100, release: 200 }))
+    const value = (time, level, deck = s) => m.mixReading(modulate(deck, time, level)).value
+    value(0, 0)
+    const attack = value(.1, 1)
+    assert.ok(Math.abs(attack - (1 - Math.exp(-1))) < 1e-10)
+    assert.equal(value(.1, 0), attack)
+    assert.equal(value(.098, 1), attack, 'short render-to-physics catch-up keeps the follower')
+    const edit = m.retune(s, { ...s, mist: 33 }, .1)
+    assert.equal(value(.1, 1, edit), attack)
+    const clean = m.retune(s, mixed(mix({ ...m.mixSource(2), release: 200 })), .1)
+    assert.equal(value(.1, 0, clean), 0)
+    assert.equal(value(.2, 0, { ...s }), 0)
+    assert.ok(Math.abs(value(.3, 0) - attack * Math.exp(-1)) < 1e-10)
+    assert.equal(value(.01, 0), 0)
+  })
+
+  test('source-only scene and mapped scene round trip, reject invalid mixes and keep legacy assignments', () => {
+    const row = m.mixSource(30)
+    const s = mixed(mix(row, m.mixSource('B'), m.mixSource('Manual')))
+    for (const scene of [s, connect(s, 'audioTekherFM'), connect(plain(), 'flow')]) {
+      const json = value => JSON.parse(JSON.stringify(value))
+      assert.deepEqual(m.validateSettings(json(scene)).octopus, scene.octopus)
+      assert.deepEqual(m.readTourPatch(json(m.presetPatch(0, scene))).octopus, scene.octopus)
+    }
+    for (const bad of [null, mix(row, row, row, row), mix({ ...row, weight: NaN }), mix(m.mixSource(36)),
+      mix({ ...row, attack: -1 }), { ...mix(row), solo: 1 }, { ...mix(row), mode: 'Invalid' }])
+      assert.throws(() => readOctopus({ ...s.octopus, mix: bad }))
+  })
+
   const bank = (...rows) => m.macroKeys.map((label, i) => ({ label, targets: rows[i] ?? [] }))
   const dial = { key: 'octopusInput', low: 0, home: 50, high: 100, at: 50, curve: 1 }
 
@@ -119,6 +207,42 @@ export function octopusChecks(m) {
     assert.ok(links.matches(connect(changed, 'wind')))
     assert.equal(links.matches({ ...changed, macroMap: bank([{ ...dial, key: 'mist' }]) }), false)
   })
+
+  test('Octopus shares a trigger while an arm keeps a separate sidechain through input changes and removal', () => {
+    const scene = {
+      ...connect(plain(), 'mist', 'wind'),
+      routes: { octopusInput: 16, mist: 16 },
+      routeAmounts: { octopusInput: { 16: .4 }, mist: { 16: -.1 } },
+      chainLanes: { octopusInput: 12, mist: 8 },
+    }
+    const sample = { value: 0, lane: id => id === 12 ? 1 : id === 8 ? .5 : 0 }
+    const frame = modulate(scene, 0, sample)
+    const shared = modulate({ ...scene, routes: { octopusInput: 16 } }, 0, sample)
+    const [, low, high] = m.controls.mist
+    const offset = (high - low) * .05
+    assert.equal(frame.octopusInput, 90)
+    assert.equal(frame.wind, shared.wind)
+    assert.notEqual(shared.wind, scene.wind)
+    assert.equal(frame.mist, shared.mist - offset)
+
+    // A full-weight direct range replaces the arm movement at this target.
+    const range = { min: 20, max: 60, scale: 1, curve: 1 }
+    const absolute = modulate({ ...scene, routeRanges: { mist: { 16: range } },
+      routeAmounts: { ...scene.routeAmounts, mist: { 16: 1 } } }, 0, sample)
+    assert.equal(absolute.mist, 40)
+    assert.equal(absolute.wind, shared.wind)
+
+    const following = applyPatch(scene, setSource(scene, 'flow'))
+    const removed = applyPatch(following, editArm(following, 'mist', null))
+    for (const next of [following, removed]) {
+      const live = modulate(next, 0, sample)
+      assert.equal(live.octopusInput, 90)
+      assert.equal(live.wind, scene.wind)
+      assert.equal(live.mist, scene.mist - offset)
+      assert.deepEqual(next.chainLanes, scene.chainLanes)
+    }
+  })
+
 
   test('Octopus wires eight unique arms without changing their current values', () => {
     const before = plain()

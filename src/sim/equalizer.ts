@@ -1,3 +1,4 @@
+import { amplitudeDb, dbAmplitude } from '../audio/decibels'
 import { masterCurve } from '../audio/mastering'
 export { createEqualizer, type EQScope } from './eq-graph'
 export { eqRecipes, eqPresets } from './eq-presets'
@@ -35,6 +36,10 @@ export const bands = [
 type Band = (typeof bands)[number]
 type Filter = (typeof filterChoices)[number][1]
 export const bandFields = ['Hz', 'Gain', 'Q', 'Type', 'On'] as const
+// Stored values and explicit mappings share this range, including old strip
+// aliases. Hundredths represent both Classic tenths and Tideglass 0.04 dB steps.
+// Relative routes keep their original travel in route-value.ts.
+export const eqBandGain = [-24, 24, 0.01, 'dB'] as const
 type BandField = `${'' | 'Side'}${Band['id']}${(typeof bandFields)[number]}`
 export type EQField =
   'Mix' | 'Trim' | 'LowCut' | 'HighCut' | 'Scale' | 'Width' | 'Mode' | 'Bypass' | 'Adaptive' | 'Engine' | 'Oversample' | BandField
@@ -95,7 +100,7 @@ function schema<B extends EQBus>(bus: B) {
     'Width',
     100,
     ['Mid/Side width', 0, 160, 1, '%'],
-    'Adjust Side in Mid/Side mode. Zero folds to mono. At 100% the stereo image is unchanged.',
+    'Adjust Side on the wet path in Mid/Side mode. Zero folds that path to mono. Dry sound retains its original width.',
   )
   for (const lane of [0, 1] as const) {
     for (const { id, name, type, hz } of bands) {
@@ -110,8 +115,7 @@ function schema<B extends EQBus>(bus: B) {
       add(
         `${key}Gain`,
         0,
-        // A hundredth preserves old tenths as well as 0.04 dB mastering steps.
-        [title + ' gain', -24, 24, 0.01, 'dB'],
+        [title + ' gain', ...eqBandGain],
         'Boost or cut a bell or shelf. Other shapes keep this value for later.',
       )
       add(
@@ -210,7 +214,7 @@ export function eqPlan<B extends EQBus>(bus: B, s: Tuning<B>, solo?: EQSolo) {
   const oversample = engine > 0 && value('Oversample') >= .5
   const mode = Math.round(value('Mode'))
   const mix = value('Bypass') >= 0.5 ? 0 : value('Mix') / 100
-  const trim = 10 ** (value('Trim') / 20)
+  const trim = dbAmplitude(value('Trim'))
   const common: Section[] = []
   const width = mode === 1 ? value('Width') / 100 : 1
   const monitor = mix && (mode || !solo?.lane) ? solo : undefined
@@ -289,7 +293,7 @@ export function eqCurve<B extends EQBus>(
   const channel = plan.lanes[plan.mode ? lane : 0]
   if (plan.engine) {
     const wet = plan.wet * channel.level
-    if (!wet) return frequencies.map(() => 20 * Math.log10(Math.max(1e-6, plan.dry)))
+    if (!wet) return frequencies.map(() => amplitudeDb(Math.max(1e-6, plan.dry)))
     return masterCurve([...plan.common, ...channel.filters], rate, plan.engine, plan.oversample, frequencies, wet, plan.dry)
   }
   const angle = (hz: number) => Math.min(0.49, hz / rate) * 2 * Math.PI
@@ -344,6 +348,6 @@ function plotSections(
     // phase by 90°. At 50% Mix and zero trim, one gave -3.01 dB at 1.2 kHz. Two
     // put the wet signal 180° from dry, cancelling it down to the graph's -120 dB
     // floor.
-    return 20 * Math.log10(Math.max(1e-6, Math.hypot(dry + re, im)))
+    return amplitudeDb(Math.max(1e-6, Math.hypot(dry + re, im)))
   })
 }

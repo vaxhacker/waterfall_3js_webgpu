@@ -133,8 +133,8 @@ test('a bypassed or unavailable tape worklet leaves the original audio graph int
 
 test('all tape dials and sends support both modulation systems, legacy scenes, presets and exact saved links', async () => {
   const keys = [...m.tapeKeys, ...m.mixerKeys.filter((k) => /Tape[AB]$/.test(k))]
-  assert.equal(m.tapeKeys.length, 167)
-  assert.equal(new Set(keys).size, 167 + 2 * m.mixerBuses.length)
+  assert.equal(m.tapeKeys.length, 173)
+  assert.equal(new Set(keys).size, 173 + 2 * m.mixerBuses.length)
   for (const { id } of m.mixerBuses) {
     assert.ok(keys.includes(`audioMix${id}TapeA`))
     assert.ok(keys.includes(`audioMix${id}TapeB`))
@@ -378,4 +378,44 @@ test('linked deck edits travel both ways, preserve local routing and defer to ex
   assert.equal(restored.audioTapeARecord, 3)
   assert.equal(restored[a], 6)
   assert.equal(m.applyPatch(changed, m.tapePatch('Tape', { Quality: 1 })).audioTapeAQuality, 1)
+})
+
+test('DAT changes clocks without leaking analog effects or disturbing the dry alignment', () => {
+  const rate = 48000
+  const plain = m.createTapeDeck(rate, { mode: 'insert' })
+  const service = m.createTapeDeck(rate, { mode: 'insert' })
+  const fixed = m.createTapeDeck(rate, { mode: 'insert' })
+  const a = new Float32Array(128), b = a.slice(), c = a.slice(), right = a.slice()
+  const input = a.slice(), zero = a.slice()
+  let changed = false
+  for (let n = 0; n < 30; n++) {
+    for (let i = 0; i < input.length; i++) input[i] = .25 * Math.sin((128 * n + i) * .15)
+    const frame = { ...base, Mix: 53, Machine: 6, Digital: Math.floor(n / 6) % 3 }
+    plain.process(frame, input, zero, a, right)
+    fixed.process({ ...frame, Digital: 0 }, input, zero, c, right)
+    service.process({ ...frame, Quality: n % 3, Profile: (n + 1) % 3, Record: 18, Makeup: 1,
+      Hiss: 75, Noise: 2, Leak: 100, Wow: 70, Flange: 1, Encode: 3, Decode: 6 }, input, zero, b, right)
+    assert.deepEqual(a, b)
+    assert.deepEqual(right, zero)
+    assert.equal(service.meter.cents, 0)
+    assert.ok(a.every(Number.isFinite))
+    if (n > 6 && a.some((value, i) => Math.abs(value - c[i]) > .02)) changed = true
+  }
+  assert.ok(changed, 'changing DAT clocks must actually retime the signal')
+})
+
+test('the six recorder voicings survive physical head selection and the service codec', () => {
+  const input = Float32Array.from({ length: 2048 }, (_, i) => .27 * Math.sin(.31 * i))
+  for (const Profile of [0, 1]) {
+    const prints = new Set()
+    for (let Machine = 0; Machine <= 6; Machine++) {
+      const deck = m.createTapeDeck(48000, { fixedQuality: 1 })
+      const a = input.slice(), b = input.slice()
+      deck.process({ ...base, Machine, Profile, Quality: 1, Saturation: 42, Encode: 3, Decode: 6 }, input, input, a, b)
+      assert.deepEqual(a, b)
+      assert.ok(a.every(Number.isFinite) && rms(a) > .001)
+      prints.add(rms(a).toFixed(7))
+    }
+    assert.equal(prints.size, 7)
+  }
 })

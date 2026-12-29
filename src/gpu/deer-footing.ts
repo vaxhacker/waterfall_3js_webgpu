@@ -69,6 +69,9 @@ export function squareOf({ animal, size, seed }: Pick<Deer, 'animal' | 'size' | 
   ])
 }
 
+/** Slight relaxation of the legs when standing still, in model metres. */
+export const standingRise = (withers: number) => -0.013 * 1.04 * withers
+
 /** How the trunk settles over four hooves at these heights: tipped with the
  * slope, though less than it, and lower where the legs would not reach. One
  * that lies follows the ground. */

@@ -1,5 +1,17 @@
 # WaterfallSim architecture
 
+**The workings** · *A stone walks into a pool. Four clocks disagree about when it happened.*
+
+[![The scene toolbar and tools around the sunlit pool in Hidden Sanctuary](../postcards/pool.webp)](https://thewaterfall.co/#p=cwmo43)
+
+[Open Hidden Sanctuary](https://thewaterfall.co/#p=cwmo43) · [Full size](../postcards/pool.webp)
+
+Trace the bounce from the pointer to the wave grid below. If the splash lines up but the music drifts, skip to the clock table.
+
+[lab.ts](../../src/lab.ts) · [dynamics.ts](../../src/sim/dynamics.ts) · [solver.ts](../../src/gpu/solver.ts)
+
+[↑ docs](../README.md) · [Postcards](../postcards/README.md) · [WaterfallSim](../../README.md)
+
 [Version](../../package.json) · [One frame](#one-frame) · [Changing scenes](#changing-scenes) · [Controls and tours](#controls-and-tours) · [Saved work](#saved-work) · [Sound and sidechain](#sound-and-sidechain)
 
 Next: [add a feature](EXTENDING.md) · [what to improve, and which parts could be libraries](LIBRARIES.md)
@@ -26,13 +38,13 @@ A [`Stage`](../../src/gpu/stage.ts) keeps a [Three.js camera](../../src/sim/came
 
 | Owner | Owns | Lives until |
 | --- | --- | --- |
-| `Lab` | WebGPU device, materials, `Stage`, `FallsAudio`, `Sidechain`, previews | the page closes, or the device is lost |
+| `Lab` | WebGPU device, materials, `Stage`, `FallsAudio`, `Sidechain`, previews | the page closes. Device resources are replaced after a loss |
 | `Stage` | one camera, simulation and renderer, and an incoming set during a blend | the blend swaps them |
 | [`Renderer`](../../src/gpu/renderer.ts) | its buffers, shadow map, wave grid and display-size images | its stage ends |
 | [`RenderAssets`](../../src/gpu/render-assets.ts) | pipelines, fallback textures, scans and meshes shared by related views | the last renderer lets go |
 | [`landscapes`](../../src/gpu/cache.ts) | finished ground meshes and one [worker](../../src/gpu/landscape-worker.ts). There is one for the whole page | the page closes |
 
-A lost device is final. The picture stops, a message appears, and a reload brings it back.
+On device loss, Lab retires the old GPU resources and tries to attach the live stages to a replacement device. The camera, CPU simulation and both sides of a paused mix survive. A late fence from the old device cannot publish a frame. If recovery runs out of attempts, the page offers a reload.
 
 ## One frame
 
@@ -197,28 +209,24 @@ Enabling sound starts [`FallsAudio`](../../src/sim/sound.ts). [`SoundMixer`](../
 
 A strip passes its [effects](../../src/sim/insert.ts), balance and sends, then a shared bus, the Master and the crossfader. PAN•FORD is the exception. It has its own road to the crossfader, so nothing may assume that all sound passes the bus.
 
+The [fixed output stages](../../src/sim/master-output.ts) follow the shared inserts. The [Stereoizer](../audio/STEREOIZER.md) measures its own result before the linked limiter and the fixed output guard. The two decks share these stages. Recall a sound program without replacing their controls.
+
 Worklet code runs on the audio thread in a separate scope. Include every helper in the generated source, as the [mic processor](../../src/audio/field/room-processor.ts) does. Exercise the bundled version in Chrome.
 
 [`Sidechain`](../../src/sim/sidechain.ts) listens to one source at a time. Mic, Tab and File feed analysis only. Water uses physics contacts and an optional [waterfall pickup](../../src/sim/environmental-water.ts), so it works with sound off. Both paths scale the follower level by depth. [Modulation](../../src/sim/modulation.ts) reads `chain.value` on routes with bit `16` set. A route can also follow a frequency lane, a sensor in the scene or a score lane.
 
 To trace a silent response, start with [the detector tests](../../tests/sidechain.test.mjs). They cover input isolation, simulated contacts and signed routing.
 
-### Meter suite
+### Spectrascope
 
-Open **SPECTRASCOPE** from Apps and choose **Meter suite**. Choose Master to see the final speaker feed through A/B fades, a return for wet audio or a source for the leading deck’s dry strip. Start sound separately. A silent strip stays silent. A changed source or replacement tap starts a new measurement.
+Choose a source under **Apps → SPECTRASCOPE**. Master follows the speaker feed through A/B fades. Returns carry wet sound and individual strips follow dry gain and pan on the leading deck. Start audio separately.
 
-Choose a workspace or toggle individual panels in the order you want them. **Focus** isolates one panel. The arrow opens it in a separate browser window and **Dock** brings it back. **Freeze** holds the display while the meters keep counting. **Process** pauses just the loudness pass. Use Reset for a new pass, Reset LU for loudness alone or Reset levels for the RMS history. Setup → Presets can save, star, import or export layouts and colors locally. “Measure after closing” keeps an existing session alive until sound turns off. This option is cleared on import.
+**View** changes the projection of the same signal. Try **Levels** for each channel’s average and peak, **Loudness** for a longer comparison or **Stereo field** for a fading trail. **Hold** keeps the picture and readouts still across view and palette changes. While the instrument remains visible, the loudness pass keeps running. Changing source, replacing a tap, hiding the instrument or stopping playback releases the observer.
 
-- **Levels and Minimal** show the outer peak indicators and the wider average bars. The inner bars show crest factor or the span of recent averages. Choose Loudness for M, S, I and TP. Change integration, fall speed, hold time, reference and color thresholds under Setup → Levels. The K workspaces set reference, RMS convention and weighting. These are meter references only.
-- **History** places a waveform envelope over the corresponding traces. The left histogram covers the visible averages. **Loudness** uses the gated short-term distribution of the whole pass. Drag the left scale for range, Shift-drag the graph for offset, drag the bottom axis for duration, or drag a colored value to adjust its limit. Inspect with the pointer or arrow keys. Double-click to restore the scale. Setup has numeric controls for the same adjustments.
-- **RMS values** reports per-channel levels and combined energy. A full-scale sine measures −3.01 dBFS RMS or 0 dB with AES17 selected. Mid and Side use half the sum and half the difference. The attenuated Mid modes multiply Mid by 1/√2 or ½. Mono measures a single channel from the half sum. The VU option is a sine-calibrated rectifier with a two-pole response. The two PPM options simulate fast and slow programme-meter ballistics.
-- **Goniometer** places mono on the vertical axis and opposite polarity on the horizontal axis. Lissajous plots left against right. Log preserves angle. Infinity holds a dim trace, with an optional fade. Clear restarts the trace.
-- **LU values** compares live and maximum loudness with the chosen target. The gate indicator refers to the current 400 ms block. Relative LU subtracts the target. Peak values stay in dBTP. On the Loudness chart the upper strip marks overshoots, the second strip marks speech. D shows the peak used for PSR above the short-term trace. Manual speech marks include blocks with at least half their duration marked. The optional estimate looks for periodic energy in the vocal pitch range and can mistake instruments for speech. It is independent of Dolby Dialogue Intelligence.
+The dials below the screen adjust only the display. Drag up or sideways with a mouse, slide sideways on a touchscreen or use arrow keys. Double-click a dial to restore its default. **Range** brings quieter sounds into view. **History** changes the time scale, up to 12 seconds for the spectrum and 120 for loudness. **Sweep** sets the waveform duration. **Zoom** magnifies waves and the stereo field. **Trail** controls how long previous stereo positions linger. **Peak hold** sets the lifetime of the peak marks. **Light** changes screen brightness.
 
-[The audio observer](../../src/sim/meter-tap.ts) has no outputs and uses the same module loader as the inserts. Only **Listen · Master** temporarily routes the speaker connection through the selected A, C or K filter with 6 dB of attenuation. It ends on losing focus or leaving setup. Recording, broadcast and analysis keep the original signal.
+The [input-only observer](../../src/sim/meter-tap.ts) takes the same tap as the [spectrum analyser](../../src/sim/spectra.ts). It never connects to a destination. The [processor](../../src/audio/meter-kernel.ts) sends 50 ms blocks and peak-preserving stereo points. It estimates true peak with fourfold windowed-sinc interpolation. [Session statistics](../../src/audio/meter-session.ts) use 400 ms K-weighted blocks at 100 ms intervals for gated integrated loudness. The absolute floor is −70 LUFS, the relative gate is −10 LU, and the short-term window is three seconds. The display retains up to 120 seconds independently of the running average. The measurements have no formal conformance certification.
 
-[The processor](../../src/audio/meter-kernel.ts) follows the actual context rate and sends 50 ms blocks with peak-preserving stereo points. [Session statistics](../../src/audio/meter-session.ts) use K-weighted 400 ms blocks at 100 ms intervals for integrated loudness, a −70 LUFS absolute floor and a default −10 LU relative gate. Short-term loudness uses 3 seconds. Range uses the 10th and 95th percentiles with its own −20 LU gate. Energy sums use doubles, with 0.01 LU bins at gate and percentile boundaries. The last 120 seconds of display data are retained separately. Fourfold interpolation uses a windowed sinc. Delivery profiles are editable monitoring references. The implementation has no formal conformance certification.
+Run `node --test tests/spectra.test.mjs tests/spectra-meters.test.mjs` for the signal and history checks. Run `node tests/spectra-meters-device.mjs` for an offline Chrome check of the worklet, views, dials, held readings and compact layouts.
 
-Run `node tests/meter-suite-device.mjs` for the muted Chrome check. It exercises the real worklet, keyboard controls, narrow layouts and a detached meter.
-
-Design references include the [PSP Metra manual](https://www.pspaudioware.net/UserArea/media/manuals/PSP%20Metra%20Operation%20Manual.pdf), [ITU-R BS.1770](https://www.itu.int/rec/R-REC-BS.1770/en) and [EBU Tech 3342](https://tech.ebu.ch/docs/tech/tech3342.pdf). Run `node --test tests/meter-suite.test.mjs` for deterministic signals and `node tests/meter-suite-device.mjs` for the muted Chrome component check.
+Design references include the [PSP Metra manual](https://www.pspaudioware.net/UserArea/media/manuals/PSP%20Metra%20Operation%20Manual.pdf), [ITU-R BS.1770](https://www.itu.int/rec/R-REC-BS.1770/en) and [EBU Tech 3342](https://tech.ebu.ch/docs/tech/tech3342.pdf).

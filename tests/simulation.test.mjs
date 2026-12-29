@@ -11,7 +11,7 @@ const { outputFiles } = await build({
     export {reels} from './src/sim/reels'
     export * from './src/sim/saver'
     export * from './src/sim/recipe'
-    export {legacyColorKey} from './src/sim/material-edits'
+    export {legacyControlKey} from './src/sim/legacy-controls'
     export { macroKeys } from './src/sim/macro-dials'
     export { automated, macros, makeTarget, readMacros } from './src/sim/macros'
     export * from './src/sim/liquid-mix'
@@ -98,7 +98,7 @@ const {
   readDeer,
   readRocks,
   readTrees,
-  legacyColorKey,
+  legacyControlKey,
   macroKeys,
   macros,
   makeTarget,
@@ -1917,7 +1917,7 @@ test('all scene recipes reproduce every preset and tour stop using only availabl
       screen.name,
     )
   for (const [k, v] of Object.entries(defaults))
-    if (typeof v !== 'object' && v !== undefined) assert.equal(searchSettings(k).includes(k), !legacyColorKey(k), 'Search visibility ' + k)
+    if (typeof v !== 'object' && v !== undefined) assert.equal(searchSettings(k).includes(k), !legacyControlKey(k), 'Search visibility ' + k)
   for (const [name, target] of catalogue()) {
     // A stop takes about a hundred edits, and applyPatch copies the whole scene
     // for each. Make the same edits on one private copy.
@@ -1940,7 +1940,7 @@ test('all scene recipes reproduce every preset and tour stop using only availabl
       }
     }
     for (const key of sceneRecipe(target)) {
-      assert.ok(!legacyColorKey(key), name + ' needs a hidden color setting ' + key)
+      assert.ok(!legacyControlKey(key), name + ' needs a hidden color setting ' + key)
       const value = target[key],
         message = `${name} • ${key} ${value}`
       if (typeof value === 'number') assert.equal(exactValue(key, String(value)), value, message)
@@ -1968,7 +1968,7 @@ test('all scene recipes reproduce every preset and tour stop using only availabl
     }
     const routes = {}
     for (const [key, mask] of Object.entries(target.routes)) {
-      assert.ok(!legacyColorKey(key) && assignable(key), name + ' ' + key)
+      assert.ok(!legacyControlKey(key) && assignable(key), name + ' ' + key)
       for (const bit of [1, 2, 4, 8, 16]) {
         if (!(mask & bit)) continue
         routes[key] = (routes[key] ?? 0) | bit

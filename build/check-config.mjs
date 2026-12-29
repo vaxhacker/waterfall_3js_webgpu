@@ -16,7 +16,7 @@ export async function checkConfig(plugins = []) {
         export { default as tools } from './src/ui/config/tools.json'
         export { appCatalog, appDirectory, appGlyph, findApps, families, familyOf } from './src/ui/app-directory'
         export { appNotes } from './src/ui/app-notes'
-        export { launcherApps } from './src/ui/apps'
+        export { definedApps, launcherApps } from './src/ui/apps'
         export { searchEntry } from './src/sim/library-search'
         export { insertOwners, insertAdvice } from './src/sim/insert-design'
         export { coreAdvice } from './src/sim/core-settings'
@@ -51,7 +51,25 @@ export async function checkConfig(plugins = []) {
     }
   }
   checkApps(settings)
+  checkOwners(settings.definedApps, defaults)
   return settings
+}
+
+// Check the declarations while we can still see both claimants. The lookup
+// tables used at runtime can only tell us which editor was registered last.
+export function checkOwners(apps, defaults) {
+  const fields = new Map(), buses = new Map()
+  function claim(owners, id, key) {
+    if (owners.has(key)) throw Error(`Repeated owner for ${key}: ${owners.get(key)} and ${id}`)
+    owners.set(key, id)
+  }
+  for (const { id, keys, bus } of apps) {
+    if (bus) claim(buses, id, bus)
+    for (const key of keys) {
+      if (!Object.hasOwn(defaults, key)) throw Error(`Unknown setting in ${id}: ${key}`)
+      claim(fields, id, key)
+    }
+  }
 }
 
 function checkApps({ appDirectory, appCatalog, launcherApps, appTitles, apps, tools, searchEntry }) {

@@ -15,7 +15,7 @@ export const voiceApps = [
     bus: 'Chant',
     monitor: 'Chant',
     keys: Object.keys(chantControls),
-    needs: ['watchVideo', 'camera'],
+    needs: [],
   }),
   defineApp({
     id: 'choir',
@@ -62,6 +62,7 @@ export const voiceApps = [
   }),
   defineApp({
     id: 'wf2080',
+    windowLayout: 'flush',
     group: 'Sound',
     element: 'wf2080-studio',
     bus: 'Wf2080',

@@ -2,6 +2,7 @@ import { css, LitElement, type CSSResultArray, type PropertyDeclarations, type P
 import type { Crossfader, Side } from '../sim/crossfader'
 import { presets } from '../sim/settings'
 import { emit } from './events'
+import { keyStyles } from './control-styles'
 import { foundation } from './foundation'
 
 const parts = new Set<MixPart>()
@@ -62,7 +63,7 @@ export abstract class MixPart extends LitElement {
  * the grid or row of the owner. It keeps the owner's type and colors, which
  * the window theme can set on the glass around it. */
 export abstract class MixPiece extends MixPart {
-  static override styles = [...super.styles, css`:host {
+  static override styles = [...keyStyles, css`:host {
     display: contents;
     color: inherit;
     font: inherit;

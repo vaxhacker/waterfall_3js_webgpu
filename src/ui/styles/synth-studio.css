@@ -22,8 +22,8 @@
     linear-gradient(90deg, #fff6, transparent 22% 68%, #100b0a87 99%),
     linear-gradient(0deg, #09090480, transparent 65%, #ffffff61),
     repeating-linear-gradient(90deg, #252421 0 1px, #595855 1px 3px);
-  --desk-track: 6px;
-  --desk-thumb: 19px;
+  --slider-track-height: 6px;
+  --slider-thumb-width: 19px;
   --input-width: 7ch;
   --knob: clamp(55px, 7.4cqi, 72px);
   --rim-ink: #25252888;

@@ -27,7 +27,7 @@ export type RackAudio = Pick<FallsAudio,
   'readTick' | 'readStep' | 'readVoice' | 'playVoice' | 'beginVoice' |
   'holdGrain' | 'grainMeter' | 'readField' | 'meterLevels' | 'clearTail' |
   'insert' | 'tapeMeter' | 'tapMeter' | 'roomValves' | 'ping' | 'hole' | 'glue' | 'eqScope' |
-  'sampleRate' | 'limiter' | 'converter' | 'vent' | 'studioEffect' | 'rotor' | 'flight' | 'warmth' | 'gate' | 'resonator' | 'dub'> & {
+  'sampleRate' | 'readImage' | 'limiter' | 'converter' | 'vent' | 'studioEffect' | 'rotor' | 'flight' | 'warmth' | 'gate' | 'resonator' | 'dub'> & {
     /** A scoped deck can see a different scene and listener from the main view. */
     readonly area?: AreaResponse | undefined
   }
@@ -72,6 +72,7 @@ export class FallsAudio {
     const audio: RackAudio = {
       get sampleRate() { return output.sampleRate },
       get area() { return deck()?.area },
+      readImage: output.readImage,
       get limiter() { return output.limiter },
       get converter() { return output.converter },
       get glue() { return output.glue },
@@ -125,6 +126,7 @@ export class FallsAudio {
   }
   readonly meterLevels: MeterReader = (id, stage) =>
     this.state === 'running' && this.studio ? this.studio.meterLevels(id, stage) : noSignal
+  readonly readImage = () => this.state === 'running' ? this.studio?.readImage() : undefined
   readonly spectrum: SpectrumReader = (id, bins) =>
     this.state === 'running' && !!this.studio?.spectrum(id, bins)
   readonly scopeTap = (id: MeterId) => this.state === 'running' ? this.studio?.scopeTap(id) : undefined

@@ -268,7 +268,10 @@ export async function checkLens(page) {
       el.settings = { ...el.settings, region: 'Basalt gorge', flow: 9.5, mist: 22 }
     })
     await shots.first().waitFor()
-    assert.equal(await shots.count(), 7)
+    assert.deepEqual((await shots.allTextContents()).map(text => text.trim()), [
+      'Overlook', 'Both tiers', 'Upper fall', 'Upper pool', 'Spillway',
+      'Benson Bridge', 'On the deck', 'Railing', 'Wet stone', 'Lower pool',
+    ])
     for (const shot of await shots.all()) {
       await shot.locator('img').evaluate(img => img.decode())
       await shot.click()
@@ -276,10 +279,11 @@ export async function checkLens(page) {
       assert.equal(await shot.getAttribute('aria-pressed'), 'true')
       assert.deepEqual([await read('flow'), await read('mist')], [9.5, 22])
     }
+    await checkLayout(host, { region: 'Basalt gorge', bridgeModel: 'Concrete arch' })
     await view.evaluate(el => { el.settings = { ...el.settings, bridgeModel: 'None' } })
-    await host.locator('.multnomah-strip button').nth(4).waitFor({ state: 'detached' })
-    assert.deepEqual((await shots.allTextContents()).map(text => text.trim()), ['Overlook', 'Upper fall', 'Wet stone', 'Lower pool'])
-    await checkLayout(host, { region: 'Basalt gorge' })
+    await host.locator('.multnomah-strip button').nth(7).waitFor({ state: 'detached' })
+    assert.deepEqual((await shots.allTextContents()).map(text => text.trim()), ['Overlook', 'Both tiers', 'Upper fall', 'Upper pool', 'Spillway', 'Wet stone', 'Lower pool'])
+    await checkLayout(host, { region: 'Basalt gorge', bridgeModel: 'None' })
     await view.evaluate(el => { el.watchVideo = undefined })
     await host.getByText('Scene preview unavailable').waitFor()
     assert.deepEqual(await view.evaluate(el => el.subscriptions), ['start', 'stop'])
@@ -295,7 +299,7 @@ async function checkLayout(host, extra = {}) {
     const view = el.getRootNode().host
     const errors = []
     const fields = [...el.shadowRoot.querySelectorAll('input[data-setting]')].map(n => n.dataset.setting)
-    const boxes = [el, ...el.shadowRoot.querySelectorAll('article, header, .lens-rack, .mounts, .mount, .glass-dials, face-picker, .bench, .finder, .modes, .meter, .plate, .banks, section, .trim, .legend, parameter-routes, preset-picker')]
+    const boxes = [el, ...el.shadowRoot.querySelectorAll('article, header, .lens-rack, .mounts, .mount, .glass-dials, face-picker, .bench, .finder, .modes, .meter, .plate, .banks, section, .trim, .legend, parameter-routes, preset-picker, .multnomah-strip button')]
     for (const [i, theme] of [[1, defaults.theme], [2, 'Mac OS X Aqua']]) {
       view.settings = { ...defaults, ...extra, ...Object.fromEntries(fields.map(key => [key, controls[key][i]])) }
       updateWindowStyle(view.style, { ...defaults, ...palette(theme), theme })

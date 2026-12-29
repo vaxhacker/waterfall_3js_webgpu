@@ -237,7 +237,63 @@ async function checkUsedRoutes(mixer) {
   }
 }
 
+// Exercise the meter without the mixer or an AudioContext. A strip can
+// supply any stereo reading and removing its view must stop sampling.
+export async function checkImageMeter(page) {
+  const meter = await page.evaluateHandle(() => {
+    const el = document.createElement('stereo-image-meter')
+    el.style.cssText = 'position:fixed;inset:8px auto auto 8px;width:230px;z-index:999'
+    el.samples = 0
+    el.read = () => {
+      el.samples++
+      return { peakL: .5, peakR: .5, midRms: 0, sideRms: .5, correlation: -1 }
+    }
+    document.body.append(el)
+    return el
+  })
+  try {
+    await page.waitForFunction(el => el.samples >= 2, meter, { timeout: 5000 })
+    const levels = await meter.evaluate(el => Array.from(el.shadowRoot.querySelectorAll('meter'),
+      rail => [rail.getAttribute('aria-label'), rail.getAttribute('aria-valuetext')]))
+    assert.deepEqual(levels, [
+      ['Left peak', '-6.0 dBFS'], ['Right peak', '-6.0 dBFS'], ['Mid RMS', '−∞ dBFS'], ['Side RMS', '-6.0 dBFS'],
+    ])
+    assert.equal(await meter.evaluate(el => el.shadowRoot.querySelector('footer span').textContent), '-1.00')
+    const stopped = await meter.evaluate(el => {
+      el.remove()
+      return el.samples
+    })
+    await page.waitForTimeout(120)
+    assert.equal(await meter.evaluate(el => el.samples), stopped)
+  } finally {
+    await meter.evaluate(el => el.remove())
+    await meter.dispose()
+  }
+}
+
+export async function checkFoldAndTrails(mixer) {
+  await addEffect(mixer, 'Wavefolder')
+  const folder = mixer.locator('rack-device wavefolder-device')
+  const curve = folder.locator('path.shape')
+  const old = await curve.getAttribute('d')
+  await folder.getByRole('combobox', { name: 'Wavefolder preset' }).selectOption({ label: 'Bent wire' })
+  assert.notEqual(await curve.getAttribute('d'), old)
+  assert.deepEqual(await mixer.evaluate(el => [el.settings.audioFxFallsFoldMultiply, el.settings.audioFxBellsFoldMultiply]), [86, 48])
+  await folder.getByRole('switch', { name: 'Wavefolder' }).click()
+  assert.equal(await mixer.evaluate(el => el.settings.audioFxFallsFoldBypass), 1)
+  await mixer.getByRole('button', { name: 'Remove Wavefolder', exact: true }).click()
+  await addEffect(mixer, 'TURBULENCE')
+  const flight = mixer.locator('rack-device color-device')
+  const toggle = flight.getByRole('button', { name: 'Stereo trails', exact: true })
+  await toggle.click()
+  assert.equal(await mixer.evaluate(el => el.settings.audioFxFallsFlightTrails), 1)
+  await flight.getByRole('combobox', { name: 'TURBULENCE preset' }).selectOption({ label: 'Clear air' })
+  assert.equal(await toggle.getAttribute('aria-pressed'), 'false')
+  await mixer.getByRole('button', { name: 'Remove TURBULENCE', exact: true }).click()
+}
+
 export async function checkRack(page) {
+  await checkImageMeter(page)
   await page.evaluate(() => {
     const { defaults } = window.model
     const bench = document.createElement('div')
@@ -271,7 +327,12 @@ export async function checkRack(page) {
   try {
     const mixer = bench.locator('sound-mixer')
     const strip = (id) => mixer.locator(`.console mix-strip[track="${id}"]`)
-    const order = () => mixer.locator('rack-device').evaluateAll((els) => els.map((el) => el.dataset.device))
+    const order = async () => {
+      const rows = await mixer.locator('.editor > rack-device').evaluateAll(els =>
+        els.map(el => ({ number: el.number, device: el.dataset.device })))
+      assert.deepEqual(rows.map(row => row.number), rows.map((_, i) => i + 1))
+      return rows.map(row => row.device)
+    }
     const add = (effect) => addEffect(mixer, effect)
     const state = () => mixer.evaluate((el) => el.settings.effectChains)
     const before = await state()
@@ -355,6 +416,7 @@ export async function checkRack(page) {
       ['MISTBANK', 'mistbank-device'],
       ['UNDERTOW', 'undertow-device'],
       ['Gate', 'gate-device'],
+      ['Wavefolder', 'wavefolder-device'],
       ['Converter', 'converter-device'],
       ['ROT0R', 'rotor-device'],
       ['TURBULENCE', 'color-device'],
@@ -422,6 +484,7 @@ export async function checkRack(page) {
     await rotor.getByRole('combobox', { name: 'ROT0R preset' }).selectOption({ label: 'Reservoir light' })
     assert.equal(await read('audioFxFallsRotorSpread'), 68)
     await mixer.getByRole('button', { name: 'Remove ROT0R', exact: true }).click()
+    await checkFoldAndTrails(mixer)
     await add('Gate')
     assert.deepEqual(await order(), ['Source', 'Glue', 'EQ', 'Tape', 'Reverb', 'BLKH0LE', 'FUMAR0LE', 'AUDIOWARMER', 'Gate'])
     await add('Converter')
@@ -487,7 +550,9 @@ export async function checkRack(page) {
     await strip('Master').locator('.owner').click()
     assert.ok(await mixer.evaluate((el) => el.reveal('audioFxMasterHolePre')))
     await picker.locator('app-preview blkhole-device').waitFor()
-    assert.deepEqual(await order(), ['Dry','Limiter'])
+    assert.deepEqual(await order(), ['Stereoizer','Limiter'])
+    assert.ok(await mixer.locator('.editor > .channel-heading:first-child').isVisible())
+    assert.equal(await mixer.locator('.editor > mix-strip[horizontal]').evaluate(el => el.track), 'Master')
     await picker.getByRole('combobox').press('Escape')
     await add('BLKH0LE')
     await mixer.locator('blkhole-device').getByRole('slider', { name: 'Predelay', exact: true }).press('End')
@@ -499,11 +564,11 @@ export async function checkRack(page) {
     await add('EQ')
     await add('Converter')
     await checkUsedRoutes(mixer)
-    assert.deepEqual(await order(), ['Dry', 'EQ', 'Converter', 'Limiter'])
+    assert.deepEqual(await order(), ['EQ', 'Converter', 'Stereoizer', 'Limiter'])
     await checkRoom('Master')
-    assert.deepEqual(await order(), ['Dry', 'EQ', 'Converter', 'Reverb', 'Limiter'])
+    assert.deepEqual(await order(), ['EQ', 'Converter', 'Reverb', 'Stereoizer', 'Limiter'])
     await mixer.getByLabel('Position of Reverb insert').press('Home')
-    assert.deepEqual(await order(), ['Dry', 'Reverb', 'EQ', 'Converter', 'Limiter'])
+    assert.deepEqual(await order(), ['Reverb', 'EQ', 'Converter', 'Stereoizer', 'Limiter'])
     await mixer.getByRole('button', { name: 'Remove Reverb insert', exact: true }).click()
     await strip('TapeA').locator('.owner').click()
     await add('Tape')

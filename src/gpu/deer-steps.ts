@@ -1,5 +1,5 @@
 import type { DeerStance } from '../sim/placed-deer'
-import { holdAt, settleOver, squareOf } from './deer-footing'
+import { holdAt, settleOver, squareOf, standingRise } from './deer-footing'
 import { slopeUnder, strideOf, swinging, walk, type Path, type Stand } from './deer-gait'
 import { clamp, dice, smooth, Stretches, type Mind, type Shuffle } from './deer-mind'
 import type { DeerPose, Foot } from './deer-pose'
@@ -141,7 +141,7 @@ export function shuffle(deer: Deer, { steps, haste }: Mind, time: number, live: 
     feet,
     pitch,
     roll,
-    rise: withers * 1.04 * -0.013,
+    rise: standingRise(withers),
     bend: 0,
     sway,
     hips,

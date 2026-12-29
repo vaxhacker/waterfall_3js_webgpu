@@ -24,6 +24,7 @@ interface Overlays {
   particles: ReturnType<typeof prepareParticles>
   rain: RainContacts
   contacts: number
+  overPool: boolean
   vents: boolean
   drops: number
   solidCount: number
@@ -46,6 +47,7 @@ export function encodeOverlays(cmd: GPUCommandEncoder, layers: Overlays) {
     particles,
     rain,
     contacts,
+    overPool,
     vents,
     drops,
     solidCount,
@@ -72,7 +74,7 @@ export function encodeOverlays(cmd: GPUCommandEncoder, layers: Overlays) {
 
   // The refraction source has already been overwritten at the waterline.
   // Draw the air in front of it using the depth of the completed scene.
-  const air = fire || contacts || particles.active
+  const air = fire || contacts || overPool || particles.active
   if (air) {
     pass?.end()
     pass = overlay(attachments.readDepth)
@@ -84,6 +86,10 @@ export function encodeOverlays(cmd: GPUCommandEncoder, layers: Overlays) {
       pass.setPipeline(primary(p.lavaBlaze))
       pass.setBindGroup(1, fire.inputs(attachments.readDepth.view))
       pass.draw(nearFire.boxVertices, nearFire.boxes)
+    }
+    if (overPool) {
+      pass.setPipeline(primary(p.crown))
+      pass.draw(96 * 6, 8)
     }
     if (contacts) {
       pass.setPipeline(primary(p.rainContacts))

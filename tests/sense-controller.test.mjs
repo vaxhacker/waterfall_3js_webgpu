@@ -220,12 +220,12 @@ test('automation overlays real controls, stops on Test and replays without hardw
   const { d, frame, sense, lab, pad } = setup()
   d.sense.touch = 'Effects'
   d.effects.record()
-  assert.equal(frame({ touch:{id:0,x:1,y:0} }).get('audioEcho'), .5)
+  assert.equal(frame({ touch:{id:0,x:1,y:0} }).get('audioTapeALevel'), .12)
   d.effects.stop()
   pad.connected = false
   assert.equal(frame({}).size, 0)
   d.effects.play()
-  assert.equal(frame({}).get('audioCutoff'), .54)
+  assert.equal(frame({}).get('audioToneMasterHigh'), .54)
   assert.equal(frame({}).size, 0)
   d.testing = true
   d.effects.record()

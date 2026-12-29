@@ -9,7 +9,7 @@ import type { Settings } from './settings'
 
 export type SoundScene = AudioDesign & Partial<InsertState> &
   Partial<Pick<Settings, 'birds' | 'spacing' | 'flight' | 'flockWidth' | 'macawSize'
-    | 'boilAway' | 'freeze' | 'fallDirection' | keyof SlideWorld | 'routes' | 'routeAmounts' | 'chainLanes' | 'sceneDepth' | 'effectChains' | 'scriptureWords'>>
+    | 'boilAway' | 'freeze' | 'fallDirection' | keyof SlideWorld | 'routes' | 'routeAmounts' | 'chainLanes' | 'sceneDepth' | 'effectChains' | 'audioTekherLoop' | 'scriptureWords'>>
 
 // Mirror the lateral flight and depth lanes in macaw.wgsl's birdVS.
 export function macawPosition(s: SoundScene, id: number, time: number) {
@@ -307,36 +307,4 @@ export function createSoundscape(
     }
   }
   return { update, schedule, pulse }
-}
-
-export function createTrails(nodes: ReturnType<typeof audioNodes>, tone: AudioNode, send: AudioNode) {
-  const { ctx, gain, filter, oscillator, set } = nodes
-  // Two unequal, slowly wandering paths cross on each repeat. Both loops
-  // lose energy on every pass regardless of the send or the dotted echo.
-  const trails = gain(0)
-  const split = ctx.createChannelSplitter(2)
-  const merge = ctx.createChannelMerger(2)
-  const input = gain(0)
-  tone.connect(input).connect(filter('highpass', 150)).connect(split)
-  merge.connect(trails).connect(send)
-  const paths = [0.73, 1.19].map((seconds, i) => {
-    const delay = ctx.createDelay(1.5)
-    delay.delayTime.value = seconds
-    oscillator(i ? 0.109 : 0.071)
-      .connect(gain(0.004))
-      .connect(delay.delayTime)
-    split.connect(delay, i)
-    const returnPath = delay.connect(filter('lowpass', i ? 2880 : 3490))
-    returnPath.connect(merge, 0, 1 - i)
-    return { delay, returnPath }
-  })
-  paths.forEach(({ returnPath }, i) => {
-    returnPath.connect(gain(0.56)).connect(paths[1 - i]!.delay)
-  })
-
-  return (s: AudioDesign) => {
-    const amount = s.audioOrbitOff >= .5 ? 0 : s.audioOrbit
-    set(input.gain, amount ? 1 : 0)
-    set(trails.gain, amount * 0.0064, 0.12)
-  }
 }

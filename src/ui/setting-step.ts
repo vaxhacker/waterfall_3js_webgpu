@@ -21,6 +21,14 @@ export function dialNumber(key: Parameter, value: number, digits = String(contro
   return digits && Number(value.toFixed(digits + 2)) === value ? String(value) : text
 }
 
+// A synchronized rate knob has one detent per doubling. The exact
+// editor and automation still work in beats, including dotted values.
+export function clockRatio(beats: number) {
+  if (beats === 1) return '1×'
+  if (beats < 1 && Number.isInteger(1 / beats)) return '×' + 1 / beats
+  return '÷' + Number(beats.toFixed(3))
+}
+
 /** The value in the control's own precision, with its unit. */
 export function reading(key: Parameter, value: number) {
   const unit = controls[key][4]

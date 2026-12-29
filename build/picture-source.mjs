@@ -1,6 +1,7 @@
 // What a scene picture depends on. Shared by `npm run pictures` and its test.
 import { createHash } from 'node:crypto'
-import { readdir, readFile } from 'node:fs/promises'
+import { assetsIn } from './assets.mjs'
+import { readFile } from 'node:fs/promises'
 import { build, transform } from 'esbuild'
 import { compactShader } from './shader-text.mjs'
 
@@ -83,7 +84,7 @@ async function drawingCode() {
     return file + createHash('sha256').update(plain).digest('hex')
   }))
   // The relief photos are files the app fetches, so no import names them.
-  for (const name of (await readdir('public/museum')).sort())
+  for (const name of await assetsIn('public/museum'))
     parts.push(name + createHash('sha256').update(await readFile(`public/museum/${name}`)).digest('hex'))
   const { dependencies } = JSON.parse(await readFile('package.json', 'utf8'))
   return {

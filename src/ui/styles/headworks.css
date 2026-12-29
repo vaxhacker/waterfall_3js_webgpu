@@ -16,11 +16,11 @@
   --desk-style: light;
   --desk-field-bg: white;
   --desk-field-ink: var(--navy);
-  --desk-track: 5px;
+  --slider-track-height: 5px;
   --desk-corner: 1px;
   --desk-round: 2px;
   --desk-bevel: inset 0 0 0 1px white;
-  --desk-thumb: 12px;
+  --slider-thumb-width: 12px;
   --desk-highlight: linear-gradient(#2e658424, #2e658424);
   --desk-field: inset 0 0 0 1px #113f6230;
   --desk-control: none;

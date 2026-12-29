@@ -242,6 +242,22 @@ ALL=1 STEPS=1 FRAMES=2048 RATES=8000,44100,48000,96000,192000 node tests/audio-r
 
 The short buffer stresses edits and block boundaries. Use the room and echo tests for long tails. For a questionable selector, repeat with the relevant mode active, compare the recorded channels separately and check that the next quiet sound survives.
 
+### Measure dial behavior and the Bells route
+
+Run these separately from the fast suite. Each browser test uses muted Chrome and offline buffers.
+
+```sh
+node tests/dial-response.mjs
+node tests/insert-response.mjs
+ALL=1 PAIRS=1 FRAMES=2048 node tests/audio-rack-stress.mjs
+node tests/bells-master.mjs
+```
+
+- **One dial at a time.** Read `.cache/dial-response-48000.json` for UNDERTOW, RIPTIDE, FUMAR0LE and the Master limiter. Each row records the control's help text, the patch that makes it audible and the measurements at each stop. The test compares both ears, checks peak limits and gain direction, and requires silence from controls whose stage is disabled. It also tests all nine RIPTIDE routes with all three filter selections, and both FUMAR0LE routes with both vent shapes and all nine timing choices. Use `RATES=44100,48000,96000,192000` to repeat at other rates.
+- **Other rack effects.** Read `.cache/insert-response-EQ.json` or the corresponding file for another device. Each comparison uses the Falls strip with that device alone. Two copies at minimum measure variation between identical instances. A third copy at maximum must differ by more than twice that variation and more than 0.0000001 in at least one sample. Use `EFFECTS=EQ,Glue` to rerun a subset. This measures responsiveness at the chosen operating point. A failed comparison may need a longer note or a different patch.
+- **Pairs.** For every two controls on the same insert and strip, `PAIRS=1` applies low/low, low/high, high/low and high/high. It repeats the rows with power on and mix at 65% where available. `endpointPairs` counts distinct address pairs, once each. This checks stability during edits. Higher-order interactions, intermediate continuous values and every possible chain order remain outside this sweep.
+- **Bells.** Play Glass Bells and the forge hammer separately. Close all sends, then open just the dry feed, Echo A or Reverb B. Compare the speaker pair with an empty Master rack, a −12 dB EQ trim, a bypassed UNDERTOW and its output fully down. Check the Master level at zero, too. The dry pass also exercises FUMAR0LE's bypass on the strip.
+
 ### Why the trim and limiter paths matter
 
 Ride Output while a narrow bass boost rings. Output uses a 16 ms stereo ramp after the filter. A move of an unused control leaves the ringing section alone. A new frequency or topology gets its own filter state and fades in. For a stepped design the selected contact determines the filter type. Drift can move its corner slightly without putting one ear on a different contact.

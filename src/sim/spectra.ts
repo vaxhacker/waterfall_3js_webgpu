@@ -1,22 +1,22 @@
+import { amplitudeDb as decibels, dbPosition as intensity, spectrumDepth } from '../audio/decibels'
+import { stereoLines } from '../audio/spectrum'
+import { stereoStats } from '../audio/stereo-stats'
 import { stereoAnalysers } from './audio-nodes'
+
+export { stereoStats }
 
 // Ten octaves, from 20 Hz to 20 kHz, with 20 columns per half octave.
 // Keep physical levels for readout. Only the drawing clamps to the scale.
 export const bands = 400
 export const seconds = 4
+export const maxHistory = 12
 export const hzAt = (p: number) => 20 * 1000 ** p
 export const hzPosition = (hz: number) => Math.log10(hz / 20) / 3
-export const decibels = (x: number) => 20 * Math.log10(x)
-export const silence = -96
-export const intensity = (db: number) => Math.max(0, Math.min(1, 1 - db / silence))
+export { decibels, intensity }
+export const silence = -spectrumDepth
 
-/** The analyser returns the magnitude of one side of a normalized DFT
- * after a Blackman window (mean 0.42). Calibrate a bin-centred sine at
- * full amplitude to 0 dBFS. These are narrowband peaks, not total power. */
-// At 48 kHz with 8192 samples, a .5 sine at 750 Hz lands on bin 128. The raw peak
-// read −19.58 dB and the corrected one −6.02. Moving half a bin to 752.93 Hz
-// spread the same tone across bins. The highest then read −7.12 dB.
-const calibration = -decibels(.42 / 2)
+// A .5 sine on a line reads −6.02 dBFS. Between lines the same energy
+// spreads across several bins. The strongest line alone will read lower.
 const band = () => new Float32Array(bands).fill(-Infinity)
 
 function spectralScale(sampleRate: number, fft: number) {
@@ -44,40 +44,18 @@ function spectralScale(sampleRate: number, fft: number) {
       if (first === last && centre < input.length) {
         const k = Math.floor(centre), p = centre - k
         const a = input[k]!, b = input[k + 1] ?? a
-        peak = a === b ? a : a * (1 - p) + b * p
+        peak = a === b || !p ? a : a * (1 - p) + b * p
       }
-      output[i] = peak + calibration
+      output[i] = peak
     }
     return { hz, max }
-  }
-}
-
-export function stereoStats(left: Float32Array, right: Float32Array, start = 0) {
-  let peakL = 0, peakR = 0, ll = 0, rr = 0, lr = 0
-  for (let i = start; i < left.length; i++) {
-    const l = left[i]!, r = right[i]!
-    peakL = Math.max(peakL, Math.abs(l))
-    peakR = Math.max(peakR, Math.abs(r))
-    ll += l * l
-    rr += r * r
-    lr += l * r
-  }
-  return {
-    peakL, peakR, peak: Math.max(peakL, peakR),
-    // Opposite unit sines give zero in a mono sum but √((.5 + .5)/2) ≈ .707 here.
-    // Silencing one side brings this stereo RMS down to .5.
-    rms: Math.sqrt((ll + rr) / (2 * (left.length - start))),
-    // Dividing by the two channel norms gives +1 for identical signals and -1 for
-    // inverted copies. If either side is silent the angle is undefined. A displayed
-    // zero would suggest two uncorrelated signals.
-    correlation: ll && rr ? Math.max(-1, Math.min(1, lr / Math.sqrt(ll * rr))) : undefined,
   }
 }
 
 // Audio-clock history. Short gaps between samples are quantized to the
 // nearest measured frame. Long gaps stay empty, including after a hold.
 export class SpectraHistory {
-  private readonly frames = Array.from({ length: 112 }, () => ({
+  private readonly frames = Array.from({ length: maxHistory * 20 + 2 }, () => ({
     at: -Infinity, bins: band(), peakL: 0, peakR: 0, rms: 0,
   }))
   private first = 0
@@ -92,14 +70,14 @@ export class SpectraHistory {
     for (let i = 0; i < bands; i++) row.bins[i] = Math.max(l[i]!, r[i]!)
   }
   /** Return one snapshot per step, from now back to the oldest visible row. */
-  rows(count: number, tolerance: number) {
+  rows(count: number, tolerance: number, span = seconds) {
     const list = this.frames
     const result = []
     let pos = this.first, row = this.current
     for (let i = 0; i < count; i++) {
       // Both ends are visible, so n rows span n−1 gaps. With five rows and
       // readings at 0, 1, 3 and 4 s, tolerance .1 s leaves the centre row empty.
-      const target = this.current.at - i * seconds / (count - 1)
+      const target = this.current.at - i * span / (count - 1)
       while (row.at > target) {
         const prev = (pos + list.length - 1) % list.length
         const before = list[prev]!
@@ -119,9 +97,8 @@ export function openSpectra(tap: AudioNode) {
   const ctx = tap.context
   const feed = tap.connect(ctx.createGain())
   const { meters, samples: left, start, disconnect } = stereoAnalysers(ctx, feed, .16)
-  for (const analyser of meters) analyser.smoothingTimeConstant = 0
   const right = new Float32Array(left.length)
-  const fft = new Float32Array(left.length / 2)
+  const fft = stereoLines(left.length)
   const scale = spectralScale(ctx.sampleRate, left.length)
   const l = band(), r = band()
   const history = new SpectraHistory()
@@ -143,17 +120,8 @@ export function openSpectra(tap: AudioNode) {
       // Let a transient widen both axes immediately, then ease back.
       // The displayed samples, peak and RMS remain untouched.
       frame.rangePeak = Math.max(frame.levels.peak, frame.rangePeak * Math.exp((history.current.at - now) / .8))
-      if (frame.levels.peak < 1e-7) {
-        l.fill(-Infinity)
-        r.fill(-Infinity)
-        frame.strongest = 0
-        history.add(now, l, r, frame.levels)
-        return true
-      }
-      meters[0]!.getFloatFrequencyData(fft)
-      const a = scale(fft, l)
-      meters[1]!.getFloatFrequencyData(fft)
-      const b = scale(fft, r)
+      fft.read(left, right)
+      const a = scale(fft.left, l), b = scale(fft.right, r)
       frame.strongest = a.max > b.max ? a.hz : b.hz
       history.add(now, l, r, frame.levels)
       return true

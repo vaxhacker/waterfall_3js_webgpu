@@ -172,7 +172,7 @@
       "voice",
       "drone"
     ],
-    "use": "Drag across the waterfall or lips to change the vowel. Drag up or down to transpose.",
+    "use": "Drag across the lips to change the vowel. Drag up or down to transpose.",
     "lore": "The water tower learned one word and held it all winter."
   },
   "choir": {
@@ -383,6 +383,17 @@
     ],
     "use": "Mix the roar of falling water with the finer sound of spray.",
     "lore": "The first take soaked both microphones."
+  },
+  "farbank": {
+    "words": "far bank riverbank river bank mist shore shoreline mistfall mist fall falling fog fogfall low cloud curtain waterfall spill ledge drift direction aim source landing plume horror",
+    "glyph": "M2 7h3a4 4 0 0 1 8 0h1a3 3 0 0 1 3 3v2q0 4 5 4M2 11h6q4 0 4 4t5 4h5M3 15h4q2 0 2 2t2 2M3 20h3",
+    "tags": [
+      "water",
+      "mistfall",
+      "fog"
+    ],
+    "use": "Steer falling mist across the pool or raise fog on either riverbank, even with the water off.",
+    "lore": "The lantern on the far bank was still burning. The keeper had drowned in April."
   },
   "fathomz": {
     "words": "sea creatures creature seacreature sea life ocean marine animals fish reef school shoal goldfish manta ray rays stingray jellyfish jelly jellies moon jellies aquarium tank underwater swim pool pond",
@@ -979,14 +990,14 @@
     "lore": "The hillside rolls away to reveal a shelf of spare horizons."
   },
   "spectra": {
-    "words": "signal analyzer audio spectrum visualizer visualiser sound waveform spectrogram waterfall frequency stereo phase levels meters loudness LUFS RMS VU true peak goniometer metra",
+    "words": "signal analyzer audio spectrum visualizer visualiser sound waveform spectrogram waterfall frequency stereo phase levels meters loudness LUFS RMS true peak goniometer",
     "glyph": "M2 12v3M5 8v10M9 3v18M13 6v13M17 11v4M21 9v9",
     "tags": [
       "audio",
       "visualizer",
       "analysis"
     ],
-    "use": "Inspect a spectrum or open Meter suite for stereo levels, dynamics and loudness.",
+    "use": "Watch the spectrum, stereo image, levels or loudness. Turn the dials to change the display.",
     "lore": "The sound engineer drew a river where the graph paper ended."
   },
   "spheres": {

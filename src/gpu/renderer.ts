@@ -1,7 +1,7 @@
 import { routedPicture } from '../sim/video-router'
 import { LightWriter } from './light-writer'
 import { railVertices } from './benson-bridge'
-import { hasGorge } from '../sim/basalt-gorge'
+import { gorgeLand, hasGorge } from '../sim/basalt-gorge'
 import { boils } from '../sim/boil-away'
 import type { CameraRig } from '../sim/camera'
 import { lipRun } from '../sim/channel'
@@ -61,7 +61,7 @@ import { SceneLighting } from './frame/lighting'
 import { writeMaterials } from './frame/materials'
 import { waterTiming } from './frame/timing'
 import { writeLens, writeTransport, writeView } from './frame/view'
-import { writeBanks, writeFalls, writeWater } from './frame/water'
+import { writeBanks, writeFalls, writeMistfall, writeSips, writeWater } from './frame/water'
 import { writeWorld } from './frame/world'
 import { FrameWriter } from './frame/writer'
 import { prepareHeat } from './heat-draw'
@@ -70,7 +70,7 @@ import { LightGrid, WaterHistory } from './light-grid'
 import { LipStones } from './lip-rapids'
 import { LocalReflection } from './local-reflection'
 import { Looks, type ShowLook } from './looks'
-import { MistVolume, mistActive } from './mist'
+import { farbankActive, MistVolume, mistActive, plumeActive } from './mist'
 import { coatPlants } from './moss-coat'
 import type { MossMonitor } from './moss-monitor'
 import { openingDetails, openingSheet, photographic, plainOpening, sheetLook } from './opening'
@@ -131,7 +131,7 @@ import { WetFilm } from './wet-patterns'
 
 const noSphereCasts = new Float32Array(20)
 
-/** Whether this scene needs the volume at all, for mist from the landing or for falls that boil. */
+/** Keep the volume while a fog bank, landing plume or boiling fall can use it. */
 const airborne = (s: Settings) => mistActive(s) || boils(s)
 const sameHeights = (a: Terrain, b: Terrain) => a.heights.every((height, i) => height === b.heights[i])
 
@@ -598,9 +598,8 @@ export class Renderer {
     if (!this.device.createRenderPipelineAsync || this.rockIn(s, true) !== 'struck') return
     const sends = coverageUniforms(s),
       look = photographic(s) ? fallsLook(s) : 'plain'
-    return this.p.land(
-      `struck ${look} ${photographic(s) && mistActive(s)} ${stainActive(s)} ${sends[0] && sends[1]}`,
-      () => this.hint(s, this.matches(s) ? {} : { target: 'cut' }),
+    return this.p.land(`struck ${look} ${mistActive(s)} ${stainActive(s)} ${sends[0] && sends[1]}`, () =>
+      this.hint(s, this.matches(s) ? {} : { target: 'cut' }),
     )
   }
 
@@ -1349,7 +1348,7 @@ export class Renderer {
     const slide = shows(
       'rock slide',
       !!this.slideKey,
-      `${this.flooded} ${this.own} ${stainActive(s)} ${photographic(s) && mistActive(s)} ${coatPlants(s)}`,
+      `${this.flooded} ${this.own} ${stainActive(s)} ${mistActive(s)} ${coatPlants(s)}`,
     )
       ? this.slide
       : undefined
@@ -1505,10 +1504,11 @@ export class Renderer {
     const airy = s.freeze < 100 && (water.flowing || sim.transit.lingering)
     // The fog of falls that boil goes with any liquid and look. Its passes come with theirs.
     const fog = steam && airy
-    const plume = mistActive(s) && !this.miniature && photoreal && shareOf(s, 'Water') > 0 && airy
+    const spill = farbankActive(s) && !this.miniature
+    const plume = plumeActive(s) && !this.miniature && photoreal && shareOf(s, 'Water') > 0 && airy
     const misty =
       fog ||
-      shows('mist', plume, `${rock} ${view.run}`, () =>
+      shows('mist', plume || spill, `${rock} ${view.run}`, () =>
         p.ready(() => {
           // The settings alone do not say whether the falls strike any rock.
           p.warmMist(rock, false, shaped)
@@ -1587,6 +1587,7 @@ export class Renderer {
       geometry,
       maps,
       plume,
+      spill,
       fog,
       misty,
       bindings,
@@ -1848,6 +1849,8 @@ export class Renderer {
       delayed: view.post.echo || view.post.switching,
       diveSamples: reflections.diveSamples,
     })
+    writeSips(frame, world.objects.deer)
+    writeMistfall(frame, scene, misty && world.spill)
     uploadCameras(
       device.queue,
       this.uniforms,
@@ -1947,9 +1950,19 @@ export class Renderer {
     const details = p.plain ? openingDetails(s, camera.dive.active) : undefined
     const base = p.forView(details)
     const primary = masks ? p.forView(details, masks.matte ? p.shaped : p.masked) : base
+    // Keep the pass alive for the same gravity-scaled lifetime as crownVS.
     const crown =
       s.crown > 0 &&
-      sim.rings.some((start, i, rings) => i % 4 === 2 && (rings[i + 1] ?? 0) > 0 && sim.time - start < 1)
+      sim.rings.some(
+        (size, j) =>
+          j % 4 === 3 &&
+          size > 0 &&
+          (sim.time - (sim.rings[j - 1] ?? 0)) * Math.sqrt(s.gravity / 9.81) <
+            Math.max(0.05, 0.46 * Math.sqrt(size * s.crown)),
+      )
+    // A submerged eye sees the rim through the refracting pool. Above
+    // water the opaque metal surface would paint over it in that pass.
+    const overPool = crown && !(camera.dive.active && camera.dive.immersion > 0)
     const sampleTime = layer?.source || film ? undefined : this.gpuSample
     let timer: RenderTimer | undefined
     if (sampleTime && device.features.has('timestamp-query') && !this.timer?.busy) {
@@ -1992,6 +2005,7 @@ export class Renderer {
       base,
       primary,
       crown,
+      overPool,
       sampleTime,
       timer,
       frozen,
@@ -2181,8 +2195,10 @@ export class Renderer {
           )
           // The pool and sphere probes include the falls. Bind the fallback
           // cube while drawing the curtain so the pass cannot sample itself.
-          if ((spheres?.capture || view.reflection.survey) && falls)
-            draws.fallsDraw.probe(pass, base, m, bindings.curtain)
+          if (spheres?.capture || view.reflection.survey) {
+            if (falls) draws.fallsDraw.probe(pass, base, m, bindings.curtain)
+            else if (gorgeLand(s)) draws.fallsDraw.basin(pass, base, bindings.curtain)
+          }
           if (instances.solidCount) {
             pass.setPipeline(p.bodies)
             drawSolids(pass, instances)
@@ -2275,11 +2291,13 @@ export class Renderer {
         pass.setPipeline(variant(p.outfalls))
         pass.draw(12 * 24 * 6, Math.round(s.outfallCount))
       }
-      if (falls) {
-        const m = world.subdivisions[i]
+      if (falls || gorgeLand(s)) {
         if (!i && solid) pass = views.refract(pass, solid)
-        draws.fallsDraw.draw(pass, variant, m, i ? bindings.curtain : reflections.curtain)
-        if (i) particles.drawSpray(pass, variant, true)
+        const behind = i ? bindings.curtain : reflections.curtain
+        if (falls) {
+          draws.fallsDraw.draw(pass, variant, world.subdivisions[i], behind)
+          if (i) particles.drawSpray(pass, variant, true)
+        } else draws.fallsDraw.basin(pass, variant, behind)
       }
       const rail = railVertices(s)
       if (rail) {
@@ -2310,7 +2328,7 @@ export class Renderer {
       if (i && combustion.flames) combustion.drawHeat(pass, ordinary)
       if (i) particles.drawMotes(pass, variant, true)
       combustion.drawBarrels(pass, variant)
-      if (light.crown) {
+      if (light.crown && (i || !light.overPool)) {
         pass.setPipeline(variant(p.crown))
         pass.draw(96 * 6, 8)
       }
@@ -2394,6 +2412,7 @@ export class Renderer {
       particles: draws.particles,
       rain: grid.rain,
       contacts,
+      overPool: light.overPool,
       vents: !!world.heat.heat,
       drops: instances.bodyCount - solidCount,
       solidCount,

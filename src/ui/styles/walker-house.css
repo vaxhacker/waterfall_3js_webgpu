@@ -8,8 +8,8 @@
   --desk-highlight: linear-gradient(#12080664, #f4bc8520);
   --desk-control: linear-gradient(90deg, #a85a27, #fde3a4 32%, #dd8f51 47%, #7e3115 74%, #e69f58);
   --desk-corner: 2px;
-  --desk-track: 7px;
-  --desk-thumb: 17px;
+  --slider-track-height: 7px;
+  --slider-thumb-width: 17px;
   --desk-field: inset 0 2px 3px #0e0e0ab5, 0 1px #ffda9859;
   --seam: #6b48266b;
   --knob: clamp(38px, 4.4cqi, 43px);
