@@ -5889,5 +5889,46 @@
       {"name": "Echo · Clear depths", "positions": [50, 61.6, 50, 79.4, 50, 69.4, 50, 50, 50]},
       {"name": "Home · Original dials", "positions": [50, 50, 50, 50, 50, 50, 50, 50, 50]}
     ]
+  },
+  "Torrey Pines Falls": {
+    "detector": "Swells",
+    "dials": {"chainDepth": 19, "chainRelease": 780},
+    "routes": {"flow": [1, 0.14], "mist": [2, 0.07], "crestGlint": [3, 0.09], "sprayLight": [4, 0.026]},
+    "takes": [
+      {"name": "Draw · Last sun", "positions": [50, 53, 50, 50, 50, 35, 50, 50, 50]},
+      {"name": "Peak · Incoming set", "positions": [78, 62, 50, 44, 50, 50, 50, 50, 50]},
+      {"name": "Echo · Wet sandstone", "positions": [50, 50, 50, 68, 50, 36, 56, 50, 50]},
+      {"name": "Home · Original dials", "positions": [50, 50, 50, 50, 50, 50, 50, 50, 50]}
+    ]
+  },
+  "Del Mar at Low Tide": {
+    "takes": [
+      {"name": "Draw · Thin curtain", "positions": [44, 64, 50, 50, 50, 50, 50, 50, 50]},
+      {"name": "Peak · Long walk", "positions": [24, 50, 41, 62, 50, 50, 50, 50, 50]},
+      {"name": "Echo · Ripples in sand", "positions": [50, 50, 50, 70, 50, 54, 50, 50, 50]},
+      {"name": "Home · Original dials", "positions": [50, 50, 50, 50, 50, 50, 50, 50, 50]}
+    ]
+  },
+  "Moonlight Beach Break": {
+    "detector": "Pulse",
+    "dials": {"chainDepth": 34, "chainRelease": 430, "rateA": 0.11, "depthA": 8},
+    "routes": {"flow": [1, 0.18], "mist": [2, 0.09], "crestGlint": [3, 0.12], "sprayLight": [5, 0.058], "foam": ["A", 0.19]},
+    "takes": [
+      {"name": "Draw · Split fan", "positions": [50, 57, 65, 50, 50, 50, 50, 50, 50]},
+      {"name": "Peak · Crossing waves", "positions": [81, 60, 50, 67, 50, 50, 50, 50, 50]},
+      {"name": "Echo · White cap", "positions": [57, 50, 50, 72, 43, 50, 50, 50, 50]},
+      {"name": "Home · Original dials", "positions": [50, 50, 50, 50, 50, 50, 50, 50, 50]}
+    ]
+  },
+  "La Jolla Shores": {
+    "detector": "Swells",
+    "dials": {"chainDepth": 16, "chainRelease": 985},
+    "routes": {"flow": [1, 0.11], "mist": [2, 0.06], "crestGlint": [3, 0.08], "sprayLight": [6, 0.022]},
+    "takes": [
+      {"name": "Draw · Cove opens", "positions": [50, 64, 50, 44, 50, 50, 50, 50]},
+      {"name": "Peak · Clear shallows", "positions": [41, 76, 50, 50, 65, 50, 50, 50]},
+      {"name": "Echo · Glass pool", "positions": [50, 50, 50, 39, 69, 57, 50, 50]},
+      {"name": "Home · Original dials", "positions": [50, 50, 50, 50, 50, 50, 50, 50]}
+    ]
   }
 }

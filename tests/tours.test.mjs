@@ -10,6 +10,7 @@ const { outputFiles } = await build({
       export { presetIndex, formerScene } from './src/sim/config'
       export * from './src/sim/tours'
       export { tourArrangements } from './src/sim/tour-arrangements'
+      export { macros } from './src/sim/macros'
       export { tourDirections } from './src/sim/tour-direction'
       export * from './src/sim/tour-timing'
       export * from './src/sim/tour-scrub'
@@ -47,7 +48,7 @@ const {
   sessionPresets,
   dubNotes,
   cue,
-  cueSettings, catalogMusicTour, tourArrangements, tourDirections,
+  cueSettings, catalogMusicTour, tourArrangements, tourDirections, macros,
   parseTour,
   atTime, tourTiming, trimHold, splitJoin,
   tourShelf,
@@ -185,6 +186,16 @@ test('older tour files keep automatic and custom panels on edited stops from a r
   assert.deepEqual(tour.cues[1].settings.macroLook, custom)
   assert.equal(tour.cues[2].settings, undefined)
   assert.ok(sameTour(tour, tourShelf(saveTour(null, tour)).tours[0]))
+})
+
+test('each named gesture fits the rack at its exact camera and blend settings', () => {
+  for (const tour of tours) for (const cue of tour.cues) {
+    const base = cueView(cue) ?? preset(sceneIndex(cue.scene))
+    const n = macros(base).length
+    for (const take of base.macroLibrary.takes) {
+      assert.equal(take.positions.length, n, [tour.name, cue.scene, take.name].join(' / '))
+    }
+  }
 })
 
 test('the seven new scores cover all 49 unplayed scenes once, on whole bars', () => {

@@ -481,4 +481,10 @@ export const tourDirections: Record<string, Record<number, Direction>> = {
     8: { fadeOutEase: 1.09, fadeInEase: 0.92, fadeBlur: 3, fadeLight: 4, fadeTint: 58, fadeHue: 199 },
   },
   'North Carolina Waterfalls': siteFades,
+  'Where the Falls Meet the Pacific': {
+    1: { ...dusk, warp: 4, waterReveal: 18 },
+    2: { ...rain, warp: 6, waterReveal: 28 },
+    3: { ...blue, warp: 5, waterReveal: 36 },
+    4: { ...glass, warp: 3, waterReveal: 14 },
+  },
 }

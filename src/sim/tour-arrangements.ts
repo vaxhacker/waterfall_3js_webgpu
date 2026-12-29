@@ -90,6 +90,11 @@ const theStoneSaysNo: Partial<Settings> = {
 // Apply only to these performances. A repeated location can have a new
 // score, detector timing or bank from one shot to the next.
 export const tourArrangements: Record<string, Record<number, Partial<Settings>>> = {
+  // The final blend borrows the outgoing sky. Its rack is the one for
+  // the resulting shot, so a return also centers the last two music dials.
+  'The Ferryman Borrows the Sun': {
+    8: { macroLibrary: bank(12, [4, 26, 'White water'], [1, 18, 'Last spill'], [5, 24, 'Still pool']) },
+  },
   'Opening night': {
     1: { macroLibrary: bank(12, [2, 35, 'Torn lace'], [6, 29, 'Strong gust'], [4, 34, 'Spray wall']) },
     3: { macroLibrary: bank(10, [2, 31, 'Torn lace'], [5, -36, 'Choppy pool'], [3, 34, 'Glass lip']) },
