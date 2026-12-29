@@ -20,7 +20,10 @@ function register(keys: readonly string[]) {
   const fields = new Set(keys)
   for (const [key, value] of Object.entries(direct)) if (fields.has(key)) studioAdditions.set(key, value)
   for (const [key, value] of Object.entries(insertDefaults)) {
-    if (fields.has(insertOwners.get(key)!.key)) studioAdditions.set(key, value)
+    const owner = insertOwners.get(key)
+    if (!owner) throw new Error(`Missing insert owner for ${key}`)
+    // Later strips save their whole rack together, after these banks.
+    if (owner.id !== 'NoiseMachine' && fields.has(owner.key)) studioAdditions.set(key, value)
   }
 }
 

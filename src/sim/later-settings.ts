@@ -22,6 +22,7 @@ import { groupDefaults } from './setting-groups'
 import { wf2080 } from './wf2080-design'
 import { wf33 } from './wf33-design'
 import { leakyPipe } from './leaky-pipe-design'
+import { noiseMachine } from './noise-machine-design'
 
 type StripKey = keyof typeof mixerDefaults | keyof typeof insertDefaults | keyof typeof analog.defaults
 /** One strip's own faders, sends, saturation and effects, as they start. */
@@ -61,6 +62,8 @@ export const laterDefaults = {
   ...Object.fromEntries(studioAdditions),
   ...leakyPipe.defaults,
   ...strip('LeakyPipe'),
+  ...noiseMachine.defaults,
+  ...strip('NoiseMachine'),
   ...scriptureRhythm.defaults,
   ...scriptureWordsDefaults,
   ...depthDefaults,

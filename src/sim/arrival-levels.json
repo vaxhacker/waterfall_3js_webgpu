@@ -301,5 +301,16 @@
     "Loose tap": -23.1,
     "Copper tank": -24.1,
     "Cracked elbow": -19.4
+  },
+  "audioNoiseMachine": {
+    "": -17.9,
+    "Ocean waves": -17.9,
+    "White noise": -18.1,
+    "Pink noise": -17.4,
+    "Brown noise": -17.2,
+    "Slow breathing": -22.2,
+    "Sea breeze": -25.2,
+    "Drifting embers": -18.8,
+    "Crosscurrents": -18.8
   }
 }

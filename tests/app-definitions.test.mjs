@@ -200,6 +200,18 @@ test('every defined app stands in the menu once, and its element is loaded', asy
       )
 })
 
+test('Noise Machine owns the colors, surf and both LFOs on a separate channel', () => {
+  assert.ok(m.findApps('white noise').ids.includes('noisemachine'))
+  assert.equal(m.instrumentFor('audioField'), 'field')
+  assert.equal(m.instrumentFor('audioNoise'), 'metal')
+  for (const suffix of ['', 'Color', 'Tone', 'Period', 'AShape', 'ATarget', 'ARate', 'ADepth', 'BShape', 'BTarget', 'BRate', 'BDepth']) {
+    const key = `audioNoiseMachine${suffix}`
+    assert.equal(m.instrumentFor(key), 'noisemachine')
+    assert.equal(m.pathFor(key), 'Apps › Noise Machine')
+  }
+  assert.equal(m.pathFor('audioMixNoiseMachineSolo'), 'Mixer › Noise Machine')
+})
+
 test('a live microphone and the virtual microphones stay searchable in their original groups', () => {
   const matches = m.findApps('microphone')
   assert.ok(matches.ids.includes('field') && matches.ids.includes('input'))

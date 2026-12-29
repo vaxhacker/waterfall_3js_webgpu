@@ -17,6 +17,7 @@ import { forgeBell, type HammerBlow } from './forge-bell'
 import { afterFade, audioNodes, noiseBuffer } from './audio-nodes'
 import type { EdgeReader } from './scene-sensors'
 import { whitewater } from './audio-water'
+import { createNoiseMachine } from './noise-machine'
 import { fieldLibrary } from './field-library'
 import type { FieldClip } from './field-monitor'
 import { createFieldPlayer } from './field-player'
@@ -402,6 +403,7 @@ export function createStudio(
   let design = audioDefaults
   let wildlife: ReturnType<typeof wildlifeVoices> | undefined
   let fire: ReturnType<typeof createFire> | undefined
+  let machine: ReturnType<typeof createNoiseMachine> | undefined
   let soundscape: ReturnType<typeof createSoundscape> | undefined
   function pulseDesign(step: number, swing: number) {
     // Scheduled attacks may already belong to the next bar. Do not change
@@ -575,6 +577,9 @@ export function createStudio(
     if (s.audioFlame || s.audioTimber || s.audioEmbers)
       fire ??= parts.build('Fire', () => createFire(nodes, noise, wind, inputs.Fire))
     parts.run('Fire', () => fire?.update(s))
+    if (s.audioNoiseMachine)
+      machine ??= parts.build('Noise Machine', () => createNoiseMachine(nodes, deep, wind, inputs.NoiseMachine))
+    parts.run('Noise Machine', () => machine?.(s))
     const intensity = flowIntensity(flow, distance)
     const response = mixResponse(s, intensity)
     // Every master volume passes here, whichever scene, mapping, macro or

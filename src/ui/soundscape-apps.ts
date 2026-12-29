@@ -3,6 +3,7 @@ import { aviaryKeys } from '../sim/aviary'
 import { fieldDials } from '../sim/field-design'
 import { micKeys } from '../sim/field-mic-design'
 import { fireSound } from '../sim/fire-sound'
+import { noiseMachine } from '../sim/noise-machine-design'
 import { mushikagoKeys } from '../sim/mushikago'
 import { scripture } from '../sim/scripture-design'
 import { leakyPipeApp } from './leaky-pipe-app'
@@ -16,6 +17,14 @@ export const soundscapeApps = [
     element: 'falls-studio',
     bus: 'Falls',
     keys: ['audioRoar', 'audioSpray', 'audioDrops', 'audioSwell', 'audioCycle'],
+    needs: [],
+  }),
+  defineApp({
+    id: 'noisemachine',
+    group: 'Sound',
+    element: 'noise-machine-studio',
+    bus: 'NoiseMachine',
+    keys: Object.keys(noiseMachine.controls),
     needs: [],
   }),
   defineApp({

@@ -565,6 +565,7 @@ const voices = bench(async (page) => {
 
 const halls = bench(async (page) => {
   await (await import('./falls-device.mjs')).checkFalls(page)
+  await (await import('./noise-machine-device.mjs')).checkNoiseMachine(page)
   await (await import('./fire-device.mjs')).checkFire(page)
   await (await import('./saver-device.mjs')).checkSaver(page)
   await (await import('./hall-device.mjs')).checkHall(page)

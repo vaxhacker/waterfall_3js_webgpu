@@ -23,6 +23,7 @@ import { hallPrograms, tubePrograms } from '../sim/hall-programs'
 import { hydraulicPrograms } from '../sim/headworks-design'
 import { compressorRecipes } from '../sim/input-compressor'
 import { leakyPipePresets } from '../sim/leaky-pipe-design'
+import { noiseMachinePresets } from '../sim/noise-machine-design'
 import { primeKit, irisKit } from '../sim/lens'
 import { calderaPrograms, galliumPrograms, materialEdit, type MaterialKind } from '../sim/material-studio'
 import { metalTones } from '../sim/metal-design'
@@ -156,6 +157,7 @@ export const appBanks = {
   altar: { recipes: designs },
   px24: { recipes: px24Programs },
   leakypipe: { recipes: leakyPipePresets, level: 'audioLeakyPipe' },
+  noisemachine: { recipes: noiseMachinePresets, level: 'audioNoiseMachine' },
   puremoods: { recipes: moods.map(({ name }, i) => ({ name, patch: { audioMood: i + 1 } })) },
   videorack: { recipes: rackVoices.map(([name], i) => ({
     name, patch: rackProgram(i), resolve: (s: Settings) => rackPerformance(i, s),

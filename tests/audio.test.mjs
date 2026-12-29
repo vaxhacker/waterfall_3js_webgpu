@@ -158,6 +158,14 @@ test('all audio presets carry complete, valid patches without enabling playback'
   audio.close()
 })
 
+test('Ocean waves starts on its own strip, independent of water flow and the recording', () => {
+  const s = studioPresets['Ocean waves']
+  assert.equal(audioDefaults.audioNoiseMachine, 0)
+  assert.equal(s.audioNoiseMachineColor, 3)
+  assert.equal(s.audioResponse, 0)
+  assert.deepEqual(mixerBuses.flatMap(strip => strip.sources).filter(key => s[key]), ['audioNoiseMachine'])
+})
+
 test('session mixes and carrier studies are complete, distinct, named and never enable playback', () => {
   const audio = new FallsAudio()
   assert.equal(Object.keys(sessionPresets).length, 15)
@@ -301,7 +309,7 @@ test('mixer defaults preserve the full stereo mix and every source belongs to a 
   assert.deepEqual(mixerBuses.map(({ id }) => id), [
     'Falls', 'Field', 'Birds', 'Crickets', 'Grains', 'Drone', 'Choir', 'Bells', 'Metal',
     'Drums', 'Rings', 'Chant', 'Synth', 'Carrier', 'Fire', 'Steel', 'Didgeridoo', 'Spirit', 'Tekher', 'Rainmaker', 'Sankyoku',
-    'Apollo', 'Scripture', 'Brin', 'City', 'Infinity', 'PanFord', 'Wf2080', 'Wf33', 'LeakyPipe',
+    'Apollo', 'Scripture', 'Brin', 'City', 'Infinity', 'PanFord', 'Wf2080', 'Wf33', 'LeakyPipe', 'NoiseMachine',
   ])
   assert.equal(mixerKeys.length, mixerBuses.length * 14)
   for (const key of mixerKeys) {

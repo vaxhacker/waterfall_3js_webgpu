@@ -57,11 +57,12 @@ export function arrival(s: Settings, key: Source, sound = '') {
   const nearest = Math.round(ideal)
   const level = most + 20 * Math.log10(nearest / 100) <= rest - 14 ? Math.ceil(ideal) : nearest
   const start = Math.min(top, Math.max(1, level))
-  // Without a measured preset we cannot predict how the attacks will stack.
-  // Above the usual water (about −17 LUFS), ease only the incoming part
-  // down by up to 3 dB. Keep the full starting level for a named preset.
-  if (presetLevel !== undefined || rest <= -17) return start
-  const reserve = Math.min(3, 2 * (rest + 17))
+  // Above the usual water (about −17 LUFS), leave up to 3 dB for
+  // unmeasured attacks. Continuous noise also masks quieter parts between
+  // notes, so leave it 1 dB of room even with a measured starting level.
+  const headroom = presetLevel === undefined ? 3 : key === 'audioNoiseMachine' ? 1 : 0
+  if (!headroom || rest <= -17) return start
+  const reserve = Math.min(headroom, 2 * (rest + 17))
   return Math.max(1, Math.round(start * 10 ** (-reserve / 20)))
 }
 

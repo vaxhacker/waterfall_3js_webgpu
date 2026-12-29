@@ -192,6 +192,8 @@ export async function checkBalance() {
           groups.birds = ['Birds']
           groups.crickets = ['Crickets']
           groups.fire = ['Fire']
+          groups.water.push('NoiseMachine')
+          groups.texture.push('NoiseMachine')
         }
         const channels = Object.keys(groups).length * 2
         const ctx = new OfflineAudioContext(channels, rate * seconds, rate)

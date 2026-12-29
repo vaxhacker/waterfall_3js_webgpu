@@ -24,6 +24,7 @@ import { tekher } from './tekher-design'
 import { wf2080 } from './wf2080-design'
 import { wf33 } from './wf33-design'
 import { leakyPipe } from './leaky-pipe-design'
+import { noiseMachine } from './noise-machine-design'
 import { beatDevil } from './beat-devil-design'
 import { mood } from './mood-design'
 import { spirit } from './spirit-design'
@@ -71,6 +72,7 @@ export const audioDefaults = {
   ...wf2080.defaults,
   ...wf33.defaults,
   ...leakyPipe.defaults,
+  ...noiseMachine.defaults,
   ...mood.defaults,
   ...carrierDefaults,
   ...chantDefaults,
@@ -159,6 +161,7 @@ export const audioControls = {
   ...wf2080.controls,
   ...wf33.controls,
   ...leakyPipe.controls,
+  ...noiseMachine.controls,
   ...mood.controls,
   ...carrierControls,
   ...chantControls,
@@ -249,6 +252,7 @@ export const audioAdvice: Record<keyof AudioDesign, string> = {
   ...wf2080.advice,
   ...wf33.advice,
   ...leakyPipe.advice,
+  ...noiseMachine.advice,
   ...mood.advice,
   ...carrierAdvice,
   ...chantAdvice,
@@ -316,6 +320,10 @@ function patch(changes: Partial<AudioDesign>): AudioDesign {
 }
 export const studioPresets = {
   Falls: patch({}),
+  'Ocean waves': patch({
+    audioResponse: 0, audioRoar: 0, audioField: 0, audioSpray: 0, audioDrops: 0,
+    audioNoiseMachine: 80,
+  }),
   'High tides': patch({
     audioRoar: 81,
     audioField: 75,

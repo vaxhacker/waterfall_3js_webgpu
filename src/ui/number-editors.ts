@@ -15,6 +15,7 @@ import { lookaheads } from '../sim/glue-design'
 import { grainFigures } from '../sim/grain-score'
 import { loops, loopSpeeds } from '../sim/infinity-design'
 import { channelIds, insertOwners, type DeviceKey } from '../sim/insert-design'
+import { noiseColors, noiseShapes, noiseTargets } from '../sim/noise-machine-design'
 import { moods } from '../sim/mood-design'
 import { figures, tails } from '../sim/pan-ford-design'
 import { rooms } from '../sim/reverb-design'
@@ -46,6 +47,11 @@ const names: Partial<Record<Port, readonly string[]>> = {
   rackVoice: rackVoices.map(([name]) => name),
   rackWire: rackWires.map(([name]) => name),
   audioSongType: [...songNames, ...birdRecordings.map(({ name }) => name)],
+  audioNoiseMachineColor: noiseColors,
+  audioNoiseMachineAShape: noiseShapes,
+  audioNoiseMachineATarget: noiseTargets,
+  audioNoiseMachineBShape: noiseShapes,
+  audioNoiseMachineBTarget: noiseTargets,
   audioNightBank: ['Original', 'Marsh radio'],
   audioFieldRigListen: ['Mix', ...stands.map(n => 'Mic ' + n)],
   audioFieldRigSpace: micSpaces,

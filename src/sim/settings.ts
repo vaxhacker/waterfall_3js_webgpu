@@ -166,18 +166,21 @@ const { audioNightGlass: glassControl, audioNightBank: bankControl, audioBreakKi
 // Preserve the released 1.16 strip immediately after Monolith. Later
 // processors extend every strip, including this one, at the end of the file.
 function splitAudio<T extends object>(table: T) {
-  type Space = Extract<keyof T, SpaceInsertKey>
+  type Machine = Extract<keyof T, `audio${'' | 'Mix' | 'Tone' | 'Fx'}NoiseMachine${string}`>
+  type Space = Exclude<Extract<keyof T, SpaceInsertKey>, Machine>
   type Pipe = Exclude<Extract<keyof T, `audio${'' | 'Mix' | 'Tone' | 'Fx'}LeakyPipe${string}`>, Space>
-  const original = {}, pipe = {}, space = {}
+  const original = {}, pipe = {}, space = {}, machine = {}
   for (const [key, value] of Object.entries(table)) {
     if (studioAdditions.has(key)) continue
-    const group = isSpaceInsert(key) ? space : /^audio(?:Mix|Tone|Fx)?LeakyPipe/.test(key) ? pipe : original
+    const group = /^audio(?:Mix|Tone|Fx)?NoiseMachine/.test(key) ? machine
+      : isSpaceInsert(key) ? space : /^audio(?:Mix|Tone|Fx)?LeakyPipe/.test(key) ? pipe : original
     Reflect.set(group, key, value)
   }
-  return [original as Omit<T, Pipe | Space>, pipe as Pick<T, Pipe>, space as Pick<T, Space>, ...studioBanks(table)] as const
+  return [original as Omit<T, Pipe | Space | Machine>, pipe as Pick<T, Pipe>, space as Pick<T, Space>,
+    ...studioBanks(table), machine as Pick<T, Machine>] as const
 }
-const [originalAudio, pipeDefaults, spaceDefaults, studioDefaults, studioFXDefaults] = splitAudio({ ...audio, ...insertDefaults })
-const [originalAudioControls, pipeControls, spaceControls, studioControls, studioFXControls] = splitAudio({ ...dials, ...insertControls })
+const [originalAudio, pipeDefaults, spaceDefaults, studioDefaults, studioFXDefaults, machineDefaults] = splitAudio({ ...audio, ...insertDefaults })
+const [originalAudioControls, pipeControls, spaceControls, studioControls, studioFXControls, machineControls] = splitAudio({ ...dials, ...insertControls })
 const { resortReplace, ...poolDefaults } = resortDefaults
 const { resortReplace: replaceControl, ...poolControls } = resort.controls
 // Keep the audio extensions after the Octopus and folder metadata.
@@ -550,6 +553,7 @@ export const controls = {
     ...core.packets.controls,
     audioBeatDevil: beatControl,
   } as const),
+  ...machineControls,
 } as const
 export type Parameter = keyof typeof controls
 export type RouteRange = {
@@ -709,6 +713,7 @@ export const defaults: Settings = {
     px24: null,
     audioBeatDevil,
   }),
+  ...machineDefaults,
 }
 
 /** Every setting, in order. Listing the thousands of names again takes about
