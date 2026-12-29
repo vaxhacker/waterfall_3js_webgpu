@@ -116,5 +116,6 @@ import '@waterfallsim/studio/ui/splash'
 import '@waterfallsim/studio/ui/skipping'
 import '@waterfallsim/studio/ui/objects'
 import { studiosArrived } from '@waterfallsim/studio/ui/studio-loader'
+import '@waterfallsim/studio/ui/noise-machine-studio'
 
 studiosArrived()

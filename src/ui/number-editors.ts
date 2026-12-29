@@ -22,6 +22,7 @@ import { irModes, rooms } from '@waterfallsim/studio/scene/reverb-design'
 import { laneKey, lanes, percussion } from '@waterfallsim/studio/scene/rhythm'
 import { tunings } from '@waterfallsim/studio/scene/sankyoku-design'
 import { detectorLanes, sensorLabel } from '@waterfallsim/studio/scene/scene-signals'
+import { noiseColors, noiseShapes, noiseTargets } from '@waterfallsim/studio/scene/noise-machine-design'
 import { scriptureCadences, scriptureCollections, scriptureCuts, scriptureLandings, scriptureModes,
   scriptureTimings } from '@waterfallsim/studio/scene/scripture-design'
 import { synthPatterns } from '@waterfallsim/studio/scene/sequencer'
@@ -54,6 +55,11 @@ const names: Partial<Record<Port, readonly string[]>> = {
   rackVoice: rackVoices.map(([name]) => name),
   rackWire: rackWires.map(([name]) => name),
   audioSongType: [...songNames, ...birdRecordings.map(({ name }) => name)],
+  audioNoiseMachineColor: noiseColors,
+  audioNoiseMachineAShape: noiseShapes,
+  audioNoiseMachineATarget: noiseTargets,
+  audioNoiseMachineBShape: noiseShapes,
+  audioNoiseMachineBTarget: noiseTargets,
   audioFieldRigListen: ['Mix', ...stands.map(n => 'Mic ' + n)],
   audioFieldRigSpace: micSpaces,
   audioFieldTake: fieldRecordings.map(({ name }) => name),

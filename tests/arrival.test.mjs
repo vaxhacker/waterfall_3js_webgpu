@@ -190,7 +190,7 @@ test('the level follows what already plays, and the strip that is muted does not
   assert.equal(arrival({ ...defaults, audioSynth: 90 }, 'audioSynth'), arrival(defaults, 'audioSynth'), 'its own old level does not count')
 })
 
-test('only unmeasured arrivals reserve extra headroom over a loud scene', () => {
+test('unmeasured arrivals reserve extra headroom over a loud scene', () => {
   const key = 'audioSynth'
   const loudest = Object.keys(measured[key]).sort((a, b) => measured[key][b] - measured[key][a])[0]
   const full = applyPatch(defaults, { audioMixFallsDry: 3, audioMixFieldDry: 3 })
@@ -199,6 +199,14 @@ test('only unmeasured arrivals reserve extra headroom over a loud scene', () => 
   assert.equal(arrival(full, key, loudest), named)
   assert.equal(arrival(full, key), Math.round(named * 10 ** (-3 / 20)))
   assert.equal(arrival(full, key, 'custom'), arrival(full, key))
+})
+
+test('continuous noise leaves 1 dB for an already loud mix and keeps a manual level', () => {
+  const key = 'audioNoiseMachine', name = 'White noise'
+  const full = applyPatch(defaults, { audioMixFallsDry: 3, audioMixFieldDry: 3 })
+  const usual = arrival(defaults, key, name)
+  assert.equal(arrival(full, key, name), Math.round(usual * 10 ** (-1 / 20)))
+  assert.deepEqual(arrive({ ...full, [key]: 37 }, key, name, {}, undefined, {}), {})
 })
 
 test('at the edge of a full mix the next fader step keeps the new part audible', () => {

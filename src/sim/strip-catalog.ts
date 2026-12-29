@@ -1,5 +1,7 @@
 export const fallsStrip = { id: 'Falls', name: 'Falls', sources: ['audioRoar', 'audioSpray', 'audioDrops'] } as const
 
+export const noiseStrip = { id: 'NoiseMachine', name: 'Noise Machine', sources: ['audioNoiseMachine'] } as const
+
 // Each source feeds exactly one strip. The source controls are the existing
 // instruments' own macros. Changing a balance never overwrites their levels.
 export const mixerBuses = [
@@ -34,6 +36,7 @@ export const mixerBuses = [
   { id: 'Wf2080', name: 'WF-2080', sources: ['audioWf2080'] },
   { id: 'Wf33', name: 'WF-33', sources: ['audioWf33'] },
   { id: 'LeakyPipe', name: 'LEAKYPIPE', sources: ['audioLeakyPipe'] },
+  noiseStrip,
 ] as const
 export type Strip = (typeof mixerBuses)[number]
 export type Bus = Strip['id']

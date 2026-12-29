@@ -90,6 +90,7 @@ import { calmPatch, fallPatch, fallSettings, fullLip, namedFalls, shapePatch } f
 import { tinselLooks } from '@waterfallsim/studio/ui/tinsel-settings'
 import { toxicLooks } from '@waterfallsim/studio/ui/toxic-settings'
 import { videoEffectLooks } from '@waterfallsim/studio/ui/video-programs'
+import { noiseMachinePresets } from '@waterfallsim/studio/scene/noise-machine-design'
 
 const lenses = [
   {
@@ -163,6 +164,7 @@ export const appBanks = {
   altar: { recipes: designs },
   px24: { recipes: px24Programs },
   leakypipe: { recipes: leakyPipePresets, level: 'audioLeakyPipe' },
+  noisemachine: { recipes: noiseMachinePresets, level: 'audioNoiseMachine' },
   puremoods: { recipes: moods.map(({ name }, i) => ({ name, patch: { audioMood: i + 1 } })) },
   videorack: { recipes: rackVoices.map(([name], i) => ({
     name, patch: rackProgram(i), resolve: (s: Settings) => rackPerformance(i, s),

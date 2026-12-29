@@ -48,6 +48,7 @@ import { metalCenter, metalDials } from '@waterfallsim/studio/scene/metal-design
 import { createSoundscape, type SoundScene } from '@waterfallsim/studio/scene/soundscape'
 import type { AreaResponse } from '@waterfallsim/studio/scene/environmental-acoustics'
 import { audioDefaults, type AudioDesign } from '@waterfallsim/studio/scene/audio-design'
+import { createNoiseMachine } from '@waterfallsim/studio/scene/noise-machine'
 
 // A short overlap removes the field recording's loop seam. Playback starts
 // just after the head that was folded into the tail, including on wraparound.
@@ -404,6 +405,7 @@ export function createStudio(
   let design = audioDefaults
   let wildlife: ReturnType<typeof wildlifeVoices> | undefined
   let fire: ReturnType<typeof createFire> | undefined
+  let machine: ReturnType<typeof createNoiseMachine> | undefined
   let soundscape: ReturnType<typeof createSoundscape> | undefined
   function pulseDesign(step: number, swing: number) {
     // Scheduled attacks may already belong to the next bar. Do not change
@@ -575,6 +577,9 @@ export function createStudio(
     if (s.audioFlame || s.audioTimber || s.audioEmbers)
       fire ??= parts.build('Fire', () => createFire(nodes, noise, wind, inputs.Fire))
     parts.run('Fire', () => fire?.update(s))
+    if (s.audioNoiseMachine)
+      machine ??= parts.build('Noise Machine', () => createNoiseMachine(nodes, deep, wind, inputs.NoiseMachine))
+    parts.run('Noise Machine', () => machine?.(s))
     const intensity = flowIntensity(flow, distance)
     const response = mixResponse(s, intensity)
     // Every master volume passes here, whichever scene, mapping, macro or

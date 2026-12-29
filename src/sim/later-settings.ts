@@ -27,6 +27,7 @@ import { groupDefaults } from '@waterfallsim/studio/scene/setting-groups'
 import { wf2080 } from '@waterfallsim/studio/scene/wf2080-design'
 import { wf33 } from '@waterfallsim/studio/scene/wf33-design'
 import { leakyPipe } from '@waterfallsim/studio/scene/leaky-pipe-design'
+import { noiseMachine } from '@waterfallsim/studio/scene/noise-machine-design'
 
 type StripKey = keyof typeof mixerDefaults | keyof typeof insertDefaults | keyof typeof analog.defaults
 /** One strip's own faders, sends, saturation and effects, as they start. */
@@ -67,6 +68,8 @@ export const laterDefaults = {
   ...Object.fromEntries(studioAdditions),
   ...leakyPipe.defaults,
   ...strip('LeakyPipe'),
+  ...noiseMachine.defaults,
+  ...strip('NoiseMachine'),
   ...scriptureRhythm.defaults,
   ...scriptureWordsDefaults,
   ...depthDefaults,

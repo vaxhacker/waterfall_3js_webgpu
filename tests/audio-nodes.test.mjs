@@ -9,6 +9,7 @@ const { outputFiles } = await build({
       export { createSoundscape } from './src/sim/soundscape'
       export { audioDefaults } from './src/sim/audio-design'
       export { createChant } from './src/sim/chant'
+      export { createNoiseMachine } from './src/sim/noise-machine'
       export { createDidgeridoo } from './src/sim/didgeridoo'
       export { createPanFord } from './src/sim/pan-ford'
       export { createSankyoku } from './src/sim/sankyoku'
@@ -145,6 +146,54 @@ function stage() {
     { get: (target, key) => target[key] ?? (String(key).startsWith('create') ? node : undefined), has: (target, key) => key in target })
   return { ctx, node, fades, starts, stops, sources }
 }
+
+test('Noise Machine keeps two free-running LFOs across all colors and closes both generators with the deck', () => {
+  const { ctx, node, sources, stops } = stage()
+  const nodes = audioNodes(ctx)
+  ctx.createOscillator = () => Object.assign(node(), { frequency: wire() })
+  const machine = m.createNoiseMachine(nodes, node(), node(), node())
+  const [a, b] = sources
+  assert.equal(sources.length, 2)
+  const speed = wire()
+  ctx.createBufferSource = () => Object.assign(node(), { playbackRate: speed })
+  ctx.createBuffer = (channels, length, rate) => {
+    const data = Array.from({ length: channels }, () => new Float32Array(length))
+    return { data, length, rate, getChannelData: index => data[index] }
+  }
+  const set = (audioNoiseMachineColor, audioNoiseMachinePeriod) =>
+    machine({ ...m.audioDefaults, audioNoiseMachine: 60, audioNoiseMachineColor, audioNoiseMachinePeriod })
+  set(3, 7)
+  const waves = sources.at(-1)
+  assert.ok(waves.loop)
+  const { data, length, rate } = waves.buffer
+  const peaks = data.map(band => {
+    assert.ok(band.every(level => level > 0 && level <= 1))
+    assert.equal(band[0], band.at(-1), 'continuous across the loop point')
+    return Array.from(band.keys()).filter(i => band[i] > band[i - 1] && band[i] >= band[i + 1])
+  })
+  const [swell, breaks, foam] = peaks
+  assert.ok(Math.abs(length / (speed.value * rate) - 7 * breaks.length) < 1e-6)
+  assert.equal(foam.length, 2 * breaks.length)
+  assert.ok(breaks.every((peak, i) => swell[i] < peak && peak < foam[2 * i]), 'rumble, break, foam')
+  assert.ok(new Set(breaks.slice(1).map((peak, i) => peak - breaks[i])).size > 4, 'irregular spacing')
+  set(3, 14)
+  assert.equal(speed.rests, speed.value / 2)
+  for (const color of [0, 1, 2, 3, 0, 2]) set(color, 8)
+  const free = { ...m.audioDefaults, audioNoiseMachineARate: .61, audioNoiseMachineBRate: .17 }
+  machine(free)
+  assert.equal(a.type, 'sine')
+  assert.equal(b.type, 'triangle')
+  assert.equal(a.frequency.rests, .61)
+  assert.equal(b.frequency.rests, .17)
+  const changes = b.frequency.events.length
+  machine({ ...free, audioTempo: 150, audioNoiseMachineARate: 2, audioNoiseMachineAShape: 1 })
+  assert.equal(a.frequency.rests, 2)
+  assert.equal(a.type, 'triangle')
+  assert.equal(b.frequency.events.length, changes, 'no retiming B on a tempo or A edit')
+  assert.equal(sources.length, 4, 'two LFOs, one wave envelope, one stereo white source')
+  nodes.stop()
+  assert.equal(stops.length, sources.length)
+})
 
 test('an unknown rack effect cannot silently become a Converter', t => {
   browser(t, [])
