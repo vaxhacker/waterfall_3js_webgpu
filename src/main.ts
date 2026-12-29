@@ -3470,6 +3470,7 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost 
       this.hint('Fullscreen is unavailable in this browser.', 'Warning', error)
     }
   }
+  private replayIndicator = () => this.requestUpdate()
   /** Tap to mute, hold to set the level. Each place it appears opens the one panel. */
   private soundButton(label: string) {
     const { broadcast } = this
@@ -3479,8 +3480,13 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost 
     const open = (pointer?: PointerEvent) => {
       if (button.value) this.renderRoot.querySelector<VolumePanel>('volume-panel')?.open(button.value, pointer)
     }
-    return html`<button class="square volume" aria-label=${name} data-tip=${`${name} · Hold for volume and concert A tuning`}
-      aria-description=${separate ? 'Only the speakers change. Hold or press ↓ for both volumes and concert A tuning.' : 'Hold or press ↓ to set the volume and concert A tuning.'}
+    const replay = this.lab.audio.jog?.delayed && broadcast.speakersOn
+    const help = replay ? 'Replaying tape. Hold or press ↓ and tap the time to return live.' :
+      separate ? 'Hold or press ↓ for both volumes, concert A tuning and audio rewind.' :
+        'Hold or press ↓ for volume, concert A tuning and audio rewind.'
+    return html`<button class="square volume" aria-label=${name} ?data-tape=${replay}
+      data-tip=${`${name} · ${replay ? 'Replaying tape · Hold to return live' : 'Hold for volume, tuning and rewind'}`}
+      aria-description=${help}
       aria-haspopup="dialog" aria-expanded="false"
       ${ref(button)} ${holdAction(open)} @click=${this.speakers}>${icon(broadcast.speakersOn ? 'sound' : 'mute', 19)}</button>`
   }
@@ -3730,6 +3736,7 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost 
         if (detail && padSource(detail)) this.achievements.progress.reach('padBind', 1)
         this.requestUpdate()
       }}
+      @tape-delay=${this.replayIndicator}
       @hearth-action=${this.hearthAction}
       @open-mixer=${this.openMixer}
       @open-color=${this.openColor}
@@ -3969,7 +3976,8 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost 
       <title-overlay .titles=${this.titles} ?bare=${this.hiddenUI || this.presenting}></title-overlay>
       <studio-glass .watch=${lab.ready && !this.error && !clearView ? lab.watchGlass : undefined}></studio-glass>
       <manual-indicator ?hidden=${this.hiddenUI || this.presenting}></manual-indicator>
-      <volume-panel .broadcast=${this.broadcast} .value=${this.editable.audioLevel} .muted=${!lab.audio.enabled} @tune=${this.change}></volume-panel>
+      <volume-panel @open-scrubz=${() => void this.openInstrument('scrubz')} @tape-delay=${this.replayIndicator}
+        .jog=${lab.audio.jog} .paused=${sim.paused} .broadcast=${this.broadcast} .value=${this.editable.audioLevel} .muted=${!lab.audio.enabled} @tune=${this.change}></volume-panel>
       ${this.magnifying && !this.hiddenUI ? html`<scene-loupe .options=${this.loupeSettings}
         .watchVideo=${lab.watchVideo} .editing=${!!this.popup} .windows=${this.apps} .obstacles=${this.loupeObstacles}
         @loupe-change=${this.changeLoupe}

@@ -835,6 +835,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     this.view.refresh()
   }
   silence() {
+    this.levels.pause()
     this.releasePads()
     this.eqSolo = undefined
     this.endMonitor()

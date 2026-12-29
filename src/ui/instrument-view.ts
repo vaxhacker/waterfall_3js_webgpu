@@ -226,6 +226,9 @@ export class InstrumentView extends AudioPanel {
     let preview = false
     for (const need of needs) {
       switch (need) {
+        case 'jog': inputs.jog = this.standalone ? this.audio?.jog : undefined; break
+        case 'muted': inputs.muted = !this.audible; break
+        case 'paused': inputs.paused = !this.playing; break
         case 'preview': preview = !this.standalone; break
         case 'live': inputs.live = this.settings; break
         case 'running': inputs.running = this.playing; break

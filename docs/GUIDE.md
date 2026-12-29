@@ -508,6 +508,16 @@ Adding an arm keeps the scene where it is. If you adjust one destination by hand
 
 To trace a link, open the setting in Explorer and choose **Octopus** under **Moved by**. **Remove** disconnects just that arm and keeps the saved value. Save the scene to keep the links. For volume changes, choose an instrument level. Master volume stays under the listener's control.
 
+## Rewind the sound in your speakers
+
+Turn on sound. Hold the speaker button or focus it and press ↓. Slide up or down for volume. Drag the small wheel under the slider left to hear earlier sound or right to move forward. Let go to listen from there. Tap the time or the wheel to catch up. The waterfall keeps running.
+
+While streaming, **Stream** appears beside **Volume**. Moving it unlinks the faders. [Viewers and recordings stay live](TWITCH.md#speaker-and-stream-volume) while you scrub the sound in your speakers.
+
+The wheel remembers up to two minutes. Hold it still to brake. Select **SCRUBZ** there or in **Apps → Sound design** to adjust the wheel. Use ← and → to move one second, hold Shift for tenths of a second and press End to return live. A small amber cassette marks the speaker while you listen behind live.
+
+**SCRUBZ** has a second view of the same tape. Flick its wheel and switch between **Direct** for a quick stop, **Studio** for the original feel, and **Glide** for a long coast. **Torque** sets how quickly the tape reaches your hand speed. **Inertia** sets how far it coasts after release. **Brake** sets how quickly a steady finger stops it. Drag a knob up or right, hold Shift for fine changes, or double-click to restore that knob. The three settings stay in this browser when local storage is available. The audio stays in memory and disappears when the sound engine closes.
+
 ## Score a scene
 
 Press **M** for **Mixer** and enable **Audio** on Master. Start at low volume. Open **Apps → Орбита** for the clock. Beats, Euclidean patterns and the BAD MATH patch share that clock. Water and wildlife respond to the scene in their own time.

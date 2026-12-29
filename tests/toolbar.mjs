@@ -341,10 +341,11 @@ if (process.argv.includes('--release-preflight')) {
 } else if (process.argv.includes('--sidechain')) {
   await runParts({alone:{clickMapping, mixerMapping, mapping:bench(checkInputWindow), routeCurve:bench((fixture,page)=>checkInputWindow(fixture,page,true))}})
 } else {
-  const { checkInstrumentMaster, checkStreamInstruments, checkStreamMeters, checkVolumePlayback } = await import('./volume-panel.mjs')
+  const { checkInstrumentMaster, checkStreamInstruments, checkStreamMeters, checkVolumePlayback, checkSpeakerTape } = await import('./volume-panel.mjs')
   const playback = Object.fromEntries(['Match', 'A/B'].map(mode => [
     'master volume during ' + mode, bench((fixture, page) => checkVolumePlayback(fixture, page, mode)),
   ]))
+  playback['Volume and SCRUBZ share the speaker tape'] = bench(checkSpeakerTape, { hasTouch: true })
   playback['instrument switches respect master silence'] = bench(checkInstrumentMaster)
   playback['instrument controls follow separate stream volume'] = bench(checkStreamInstruments)
   playback['instrument readouts follow separate stream volume'] = bench(checkStreamMeters)
