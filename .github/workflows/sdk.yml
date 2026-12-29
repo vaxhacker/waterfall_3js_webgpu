@@ -32,13 +32,18 @@ jobs:
         run: npm run test:sdk:studio -- --check --browser
 
   simulator:
-    name: WaterfallSim / ${{ matrix.suite }}
+    name: WaterfallSim / ${{ matrix.suite }} ${{ matrix.shard }}
     runs-on: ubuntu-latest
     timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
-        suite: [studio-suites, world-suites, simulation.test, types, offline]
+        suite: [studio-suites, simulation.test, types, offline]
+        include:
+          - { suite: world-suites, shard: '1/4' }
+          - { suite: world-suites, shard: '2/4' }
+          - { suite: world-suites, shard: '3/4' }
+          - { suite: world-suites, shard: '4/4' }
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -53,6 +58,7 @@ jobs:
         env:
           CASCADE_TEST_WORKERS: '2'
           CASCADE_TEST_BATCH_SIZE: '4'
+          CASCADE_TEST_SHARD: ${{ matrix.shard }}
         run: node tests/parallel.mjs --cpu tests/${{ matrix.suite }}.mjs
       - name: Check the entire checkout, including the standalone examples
         if: matrix.suite == 'types'

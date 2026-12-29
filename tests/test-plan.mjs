@@ -153,7 +153,7 @@ export function distribute(files, processes) {
 
 /** Share one worker budget across npm test. Each process still belongs to
  * one group. Only the timed checks have to wait for every other worker. */
-export async function cpuPlan(entries, processes) {
+export async function cpuPlan(entries, processes, shard) {
   if (!entries.length || entries.some(entry => !/^tests\/[-\w./]+\.mjs$/.test(entry)) || new Set(entries).size !== entries.length)
     throw Error('Specify each CPU test entry once')
   const plans = await Promise.all(entries.map(entry => testPlan(entry, processes)))
@@ -171,5 +171,17 @@ export async function cpuPlan(entries, processes) {
   // workers never sit idle waiting for the whole group to become free.
   const gallery = job => job.files[0].endsWith('/redwood-view.test.mjs')
   together.sort((a, b) => Number(gallery(b)) - Number(gallery(a)) || weight(b) - weight(a))
-  return { together, alone: plans.flatMap(plan => plan.alone), groups: plans }
+  const alone = plans.flatMap(plan => plan.alone)
+  if (!shard) return { together, alone, groups: plans }
+
+  // Deal the cost-ordered jobs across CI machines. Keep the filters on
+  // divided files and run the isolated timing tests on one machine only.
+  if (entries.length !== 1 || !/^[1-9]\d*\/[1-9]\d*$/.test(shard))
+    throw Error('Expected one CPU suite and a shard such as 1/4')
+  const [part, count] = shard.split('/').map(Number)
+  if (part > count || count > together.length) throw Error('Invalid CPU shard ' + shard)
+  return {
+    together: together.filter((_, i) => i % count === part - 1),
+    alone: part === 1 ? alone : [],
+  }
 }

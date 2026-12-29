@@ -588,6 +588,21 @@ test('smaller worker batches preserve every file, name filter and isolated timin
     await assert.rejects(testPlan(entries[0], 2, size), /CASCADE_TEST_BATCH_SIZE/)
 })
 
+test('CPU shards cover the full schedule once including filtered jobs and isolated tests', async () => {
+  const entries = ['tests/world-suites.mjs', 'tests/studio-suites.mjs']
+  const signature = jobs => jobs.map(job => JSON.stringify(job)).sort()
+  for (const entry of entries) {
+    const full = await cpuPlan([entry], 2)
+    const shards = await Promise.all([1, 2, 3, 4].map(i => cpuPlan([entry], 2, i + '/4')))
+    assert.deepEqual(signature(shards.flatMap(plan => plan.together)), signature(full.together))
+    assert.deepEqual(shards.flatMap(plan => plan.alone), full.alone)
+    assert.ok(shards.every(part => part.together.length > 0))
+  }
+  for (const bad of ['0/4', '1/0', '5/4', '1/999', '1.5/4', '1'])
+    await assert.rejects(cpuPlan([entries[0]], 2, bad), /shard/)
+  await assert.rejects(cpuPlan(entries, 2, '1/4'), /shard/)
+})
+
 test('cost balancing spreads long files without changing group membership or import order', () => {
   const files = ['good-places', 'a', 'b', 'c', 'release-audit', 'd', 'e', 'f', 'looks', 'g', 'h', 'i', 'deer', 'j', 'k', 'l']
     .map(name => 'tests/' + name + '.test.mjs')
