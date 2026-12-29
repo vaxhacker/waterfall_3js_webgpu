@@ -1,3 +1,4 @@
+import { readStoppedVoices } from '@waterfallsim/studio/scene/voice-power'
 import { memoryKeys } from '@waterfallsim/studio/scene/video-router'
 import { readBank } from '@waterfallsim/studio/scene/router-bank'
 import { hardwareChoice } from '@waterfallsim/studio/scene/hardware'
@@ -501,6 +502,7 @@ function validateFields(o: Record<string, unknown>, keys: readonly string[]): Pa
     } else if (key === 'effectChains') result[key] = readEffectChains(value)
     else if (key === 'vintageFX') result[key] = readVintageFX(value)
     else if (key === 'vintageEQ') result[key] = readVintage(value)
+    else if (key === 'stoppedVoices') result[key] = readStoppedVoices(value)
     else if (key === 'fallsOff') {
       if (value !== null && value !== true) throw Error('Invalid Falls power')
       result[key] = value

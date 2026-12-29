@@ -1124,6 +1124,7 @@
     "./scene/visualizer-tour": "./sim/visualizer-tour.ts",
     "./scene/voice": "./sim/voice.ts",
     "./scene/voice-guard": "./sim/voice-guard.ts",
+    "./scene/voice-power": "./sim/voice-power.ts",
     "./scene/voice-rack": "./sim/voice-rack.ts",
     "./scene/vr-world": "./sim/vr-world.ts",
     "./scene/water-light": "./sim/water-light.ts",

@@ -3,7 +3,6 @@ import { html, type PropertyDeclarations, type PropertyValues } from 'lit'
 import { panFordPresets, returnSeconds } from '@waterfallsim/studio/scene/pan-ford-design'
 import type { PanFordReading } from '@waterfallsim/studio/scene/pan-ford'
 import type { MeterReader } from '@waterfallsim/studio/scene/mixer'
-import { openStrip } from '@waterfallsim/studio/ui/open-strip'
 import type { PictureCamera } from '@waterfallsim/studio/scene/scene-crop'
 import type { Parameter, Settings } from '@waterfallsim/studio/scene/settings'
 import type { VideoFeed } from '@waterfallsim/studio/graphics/video-monitor'
@@ -87,7 +86,7 @@ export class PanFordStudio extends InstrumentPanel {
 
   private readonly load = ({ detail }: CustomEvent<string>) => {
     const recipe = recipes.find(({ name }) => name === detail)!
-    this.tune({ ...recipe.patch, ...this.bringBack('audioPanFord', 'audioMixPanFordMute', recipe.name) })
+    this.tune({ ...recipe.patch, ...this.bringBack('audioPanFord', recipe.name) })
     // The note that a new pitch plays in a gap would be a second one here.
     clearTimeout(this.waiting)
     this.waiting = 0
@@ -95,17 +94,16 @@ export class PanFordStudio extends InstrumentPanel {
     // Hear it from its first note.
     emit(this, 'begin-voice', undefined)
   }
-  /** Open the bass channel and start its first note at the listener's level. */
+  /** Start the bass independently of the channel’s audibility. */
   private readonly power = () => {
     const { stored: s } = this
-    if (!this.status) {
-      this.tune({ ...this.switchOff('audioPanFord', 'audioMixPanFordMute'), audioMixPanFordSolo: 0 })
+    if (this.running && this.voiceOn('audioPanFord')) {
+      this.tune(this.switchOff('audioPanFord'))
       emit(this, 'clear-tail', undefined)
       return
     }
     this.tune({
-      ...this.bringBack('audioPanFord', 'audioMixPanFordMute', recipes.find(({ patch }) => matchesRecipe(s, patch))?.name ?? ''),
-      ...openStrip(s, 'PanFord'),
+      ...this.bringBack('audioPanFord', recipes.find(({ patch }) => matchesRecipe(s, patch))?.name ?? ''),
     })
     emit(this, 'wake-voice', 'PanFord')
   }
@@ -114,7 +112,6 @@ export class PanFordStudio extends InstrumentPanel {
    * follows Pitch by itself. In a gap, play one that does. */
   private readonly hearChange = (event: Event) => {
     const { detail } = event as CustomEvent<Partial<Settings>>
-    this.switchOn(detail, 'audioPanFord', 'audioMixPanFordMute')
     if (detail.audioPanFord && !this.stored.audioPanFord) emit(this, 'begin-voice', undefined)
     if (detail.audioPanFordRoot === undefined || this.waiting) return
     // The new pitch reaches the voice with the next picture.
@@ -184,7 +181,7 @@ export class PanFordStudio extends InstrumentPanel {
         <div class="led"><span aria-hidden="true">L<br>R</span><stereo-meter compact bus="PanFord" label="PAN•FORD" .reader=${this.running ? this.meterLevels : undefined}></stereo-meter></div>
       </header>
       <div class="rim"><phrase-glass .scene=${this.sliderVisit} .settings=${s} .base=${this.stored} .running=${!!this.running} .readVoice=${this.readVoice}
-        .watchVideo=${this.watchVideo} .camera=${this.camera} .status=${status} .picked=${this.picked}></phrase-glass></div>
+        .watchVideo=${this.watchVideo} .camera=${this.camera} .powered=${this.running && this.voiceOn('audioPanFord')} .status=${status} .picked=${this.picked}></phrase-glass></div>
       <div class="groups">${groups.map(({ name, cells }) => html`<section class=${name.toLowerCase()} aria-label=${name}><h3>${name}</h3>
         <div class="cells">${cells.map(cell => this.cell(cell))}</div></section>`)}</div>
       <div class="line">${this.line()}</div>

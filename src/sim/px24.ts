@@ -26,6 +26,8 @@ export interface Lane {
   muted: boolean
   /** A retired destination keeps its rhythm but stays muted until mapped again. */
   unassigned?: true
+  /** Apply the destination's existing SC and LFO settings around each step. */
+  layered?: boolean
   values: readonly number[]
 }
 export interface Pattern {
@@ -150,10 +152,11 @@ export function readPattern(input: unknown): Pattern | null {
     }
     if (!target(lane.key)) throw invalid()
     const [, min, max] = controls[lane.key]
+    if (lane.layered !== undefined && typeof lane.layered !== 'boolean') throw invalid()
     if (lane.unassigned !== undefined && (lane.unassigned !== true || !lane.muted)) throw invalid()
     return {
       key: lane.key, low: number(lane.low, min, max), high: number(lane.high, min, max), ...rhythm,
-      muted: lane.muted, ...(lane.unassigned && { unassigned: true }),
+      muted: lane.muted, ...(lane.layered && { layered: true }), ...(lane.unassigned && { unassigned: true }),
     }
   })
   return {

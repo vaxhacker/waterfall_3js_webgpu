@@ -5,7 +5,6 @@ import type { WfReading } from '@waterfallsim/studio/scene/wf2080'
 import { barsOf, soundOf, wf2080, wfLayerKeys, wfSounds, type Wf2080Key } from '@waterfallsim/studio/scene/wf2080-design'
 import { inMood } from '@waterfallsim/studio/scene/mood-design'
 import { logarithmicDial } from '@waterfallsim/sdk/parameters'
-import { openStrip } from '@waterfallsim/studio/ui/open-strip'
 import { controls, type Settings } from '@waterfallsim/studio/scene/settings'
 import { sliderLabel } from '@waterfallsim/studio/ui/catalog'
 import '@waterfallsim/studio/ui/company-seal'
@@ -82,7 +81,6 @@ export class Wf2080Studio extends InstrumentPanel {
     this.phone = false
     this.heard = ''
     this.waking = false
-    this.addEventListener('tune', event => this.switchOn((event as CustomEvent<Partial<Settings>>).detail, 'audioWf2080', 'audioMixWf2080Mute'))
     new VisibleMeter(this, 120, () => !!(this.running && this.settings.audioWf2080), () => { this.heard = this.report() })
   }
   private fitRack(width?: number) {
@@ -147,20 +145,19 @@ export class Wf2080Studio extends InstrumentPanel {
   private press(index: number, clicks: number) {
     // The browser can recognize a double click even if a long paint delayed its delivery.
     if (clicks > 1) return
-    const s = this.settings, on = !this.blocked && s.audioWf2080 > 0
+    const s = this.settings, on = (this.running || this.waking) && this.voiceOn('audioWf2080')
     this.mapped = 'audioWf2080Sound'
     if (on && Math.round(s.audioWf2080Sound) === index) {
       // Keep the short guard for two independent taps as well.
       if (performance.now() - this.startedAt > 600) {
-        this.tune({ ...this.switchOff('audioWf2080', 'audioMixWf2080Mute'), audioMixWf2080Solo: 0 })
+        this.tune(this.switchOff('audioWf2080'))
       }
       return
     }
     this.startedAt = performance.now()
     this.tune({
       audioWf2080Sound: index,
-      ...this.bringBack('audioWf2080', 'audioMixWf2080Mute', wfSounds[index]!.name),
-      ...openStrip(s, 'Wf2080'),
+      ...this.bringBack('audioWf2080', wfSounds[index]!.name),
     })
     if (this.running || this.waking) return
     this.waking = true
@@ -197,7 +194,7 @@ export class Wf2080Studio extends InstrumentPanel {
 
   protected override render() {
     const { settings: s, chosen, mapped, page, layer, phone } = this, screen = wfScreen(phone), rows = layerRows(screen.height, screen.width)
-    const playing = s.audioWf2080 && !this.blocked ? Math.round(s.audioWf2080Sound) : -1, name = sliderLabel(chosen), strip = sliderLabel(mapped), touched = short[chosen]!
+    const playing = (this.running || this.waking) && this.voiceOn('audioWf2080') ? Math.round(s.audioWf2080Sound) : -1, name = sliderLabel(chosen), strip = sliderLabel(mapped), touched = short[chosen]!
     const part = (dots: number, of: number) => `${(100 * dots / of).toFixed(2)}%`
     const sounds = html`<div class="sounds" role="group" aria-label="Sound" data-setting="audioWf2080Sound">${wfSounds.map(({ name, hint }, i) => html`<button type="button" class="sound"
           aria-pressed=${i === playing} data-tip=${hint} aria-description=${`${hint} Press again to turn it off.`} @click=${(e: MouseEvent) => this.press(i, e.detail)}>${name}</button>`)}</div>`

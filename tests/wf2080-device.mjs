@@ -78,7 +78,7 @@ export async function checkWf2080(page) {
     await button('Drone').dispatchEvent('click', { detail: 2 })
     assert.deepEqual(await tuned(), [], 'a delayed second click still belongs to the first press')
     await button('Drone').click()
-    assert.deepEqual(await tuned(), [{ audioWf2080: 0, audioMixWf2080Solo: 0 }])
+    assert.deepEqual(await tuned(), [{ audioWf2080: 0 }])
     const put = volume => page.locator('#wf-test').evaluate(async (el, audioWf2080) => {
       el.settings = { ...el.settings, audioWf2080 }
       await el.updateComplete
@@ -93,20 +93,19 @@ export async function checkWf2080(page) {
     await page.waitForTimeout(650)
     await button('Drone').click()
     await button('Both').click()
-    assert.deepEqual(await tuned(), [{ audioWf2080: 0, audioMixWf2080Solo: 0 }, { audioWf2080Sound: 2, audioWf2080: 40 }])
+    assert.deepEqual(await tuned(), [{ audioWf2080: 0 }, { audioWf2080Sound: 2, audioWf2080: 40 }])
     // That volume is used once. A drag to zero afterwards ends it.
     await put(0)
     await button('Drone').click()
     assert.deepEqual(await tuned(), [drone])
-    // It joins a strip on Solo and leaves with its own Solo off, or every
-    // other strip would be silent once that one is released.
+    // Voice switches leave a different strip's solo intact.
     await page.locator('#wf-test').evaluate(el => { el.settings = { ...el.settings, audioWf2080: 0, audioMixDroneSolo: 1 } })
     await button('Drone').click()
-    assert.equal((await tuned())[0].audioMixWf2080Solo, 1)
+    assert.equal((await tuned())[0].audioMixWf2080Solo, undefined)
     await page.waitForTimeout(650)
     await button('Drone').click()
     const left = await page.locator('#wf-test').evaluate(el => [el.settings.audioWf2080, el.settings.audioMixWf2080Solo])
-    assert.deepEqual([await tuned(), left], [[{ audioWf2080: 0, audioMixWf2080Solo: 0 }], [0, 0]])
+    assert.deepEqual([await tuned(), left], [[{ audioWf2080: 0 }], [0, 0]])
     await page.locator('#wf-test').evaluate(el => { el.settings = { ...el.settings, audioMixDroneSolo: 0 } })
     await button('Drone').click()
     assert.equal((await tuned())[0].audioWf2080, drone.audioWf2080)
@@ -114,14 +113,14 @@ export async function checkWf2080(page) {
     await rack.getByRole('slider', { name: 'Value · WF-2080 brightness', exact: true }).waitFor()
     await rack.locator('.strip').getByRole('button', { name: 'LFO B · WF-2080 sound' }).waitFor()
 
-    // With the app's sound off a press asks for it, and opens a closed strip.
+    // With the app's sound off a press asks for playback while preserving the strip mute.
     const woken = () => page.locator('#wf-test').evaluate(el => el.woken.splice(0))
     assert.deepEqual(await woken(), [])
     await page.locator('#wf-test').evaluate(el => Object.assign(el, { audible: false, settings: { ...el.settings, audioMixWf2080Mute: 1 } }))
     assert.equal(await rack.locator('.sound[aria-pressed=true]').count(), 0)
     await button('Both').dblclick()
     const both = await tuned()
-    assert.deepEqual([both.length, both[0].audioWf2080Sound, both[0].audioMixWf2080Mute, await woken()], [1, 2, 0, ['Wf2080']], 'a double click starts it once')
+    assert.deepEqual([both.length, both[0].audioWf2080Sound, both[0].audioMixWf2080Mute, await woken()], [1, 2, undefined, ['Wf2080']], 'a double click starts it once')
     assert.ok(both[0].audioWf2080 > 0)
     assert.equal(await button('Both').getAttribute('aria-pressed'), 'true', 'lit while the sound starts')
     await page.locator('#wf-test').evaluate(el => { el.audible = true })

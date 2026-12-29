@@ -2,7 +2,7 @@
 
 PAN•FORD plays soft, low notes that are close to pure sines, with uneven gaps between them, over a very faint hum and a dark room.
 
-Open **PAN•FORD** in Apps and press **Turn on**. The first note sounds at once. If sound is off or the scene is paused, the switch starts both. The bass plays over the sounds that are already there. Press **Solo** to hear only the bass and **Turn off** to stop it.
+Open **PAN•FORD** in Apps and press **Turn on**. If sound is off or the scene is paused, the switch starts playback. The bass keeps its Mixer fader, mute, sends and solo settings. If the first note is silent, check the strip and any soloed channels or returns. Press **Turn off** to stop the instrument. Its modulation connections stay in place for next time.
 
 | Preset | What it plays |
 | --- | --- |

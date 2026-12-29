@@ -1,6 +1,6 @@
 import { pathValue, perlin, probabilityGate } from '@waterfallsim/studio/scene/generative-wave'
 import { checkRouteUnits, type RouteUnits } from '@waterfallsim/studio/scene/route-units'
-import { applyPattern, position, retimePattern, valueAt } from '@waterfallsim/studio/scene/px24'
+import { applyPattern, position, retimePattern, valueAt, type Pattern } from '@waterfallsim/studio/scene/px24'
 import { carryMix, mixTimed, sampleMix } from '@waterfallsim/studio/scene/signal-mix'
 import { playOctopus } from '@waterfallsim/studio/scene/octopus'
 import { modulationClocks as internal } from '@waterfallsim/studio/scene/setting-options'
@@ -180,13 +180,14 @@ function apply(
   tick: number | undefined,
   linked?: ReadonlySet<Parameter>,
   score = base,
+  stepValue?: number,
 ) {
   let beforePicture: number | undefined
   for (const key of keys) {
     const mask = base.routes[key]!
     const amounts = base.routeAmounts[key]
     const ranges = base.routeRanges[key]
-    const source = linked?.has(key) ? out[key] : base[key]
+    const source = stepValue ?? (linked?.has(key) ? out[key] : base[key])
     let delta = 0,
       mapped = 0,
       weight = 0,
@@ -220,6 +221,17 @@ function apply(
     out[key] = combineRoutes(key, source, mapped, weight, delta, rangeMoves)
   }
   return beforePicture
+}
+
+// Existing patterns take the last word. With Layer on, the step becomes
+// the base of the same signed amounts, curves and ranges as a manual dial.
+// The DAW can apply this pass to each enabled MIDI track in turn.
+export function sequenceFrame(pattern: Pattern, base: Settings, out: Settings, t: number, input: ChainSignal, tick?: number, tempo = base.audioTempo) {
+  applyPattern(pattern, tempo, t, out, tick)
+  for (const lane of pattern.lanes) {
+    if (!lane.layered || lane.muted || !base.routes[lane.key]) continue
+    apply(base, out, [lane.key], out.lfoClock.signals, input, t, tick, undefined, out, out[lane.key])
+  }
 }
 
 // All feedback paths read the same previous sample. A fixed control clock makes
@@ -397,6 +409,14 @@ function sample(
     keepHeld()
     if (arms.inputLane && base.px24 && !held?.has(source)) {
       sequenced = valueAt(arms.inputLane, position(base.px24, base.audioTempo, t, step))
+      if (arms.inputLane.layered && base.routes[source]) {
+        // Only eligible arms hear the routed step. Keep the original input
+        // for score, pitch and other destinations that PX-24 cannot drive.
+        const original = out[source]
+        apply(base, out, [source], signals, input, t, step, undefined, out, sequenced)
+        sequenced = out[source]
+        out[source] = original
+      }
       // A press must retain the unsequenced input for restricted arms.
       beforePicture ??= out[source]
     }
@@ -412,7 +432,7 @@ function sample(
   apply(base, out, direct, signals, input, t, step, linked, out)
   keepHeld()
   if (base.px24?.on) {
-    applyPattern(base.px24, base.audioTempo, t, out, step)
+    sequenceFrame(base.px24, base, out, t, input, step)
     keepHeld()
   }
   if (slideHolds('lip', base)) out.lip = base.lip
@@ -421,7 +441,8 @@ function sample(
 
 // Resolve this after every controller, including PX-24, on the sampled
 // frame only. Keep routes, the recording, shared tide and mixer independent.
-function respectSourcePower(base: Settings, out: Settings) {
+export function respectSourcePower(base: Settings, out: Settings) {
+  if (base.stoppedVoices) for (const key of base.stoppedVoices) if (!base[key]) out[key] = 0
   if (base.fallsOff && !base.audioRoar && !base.audioSpray && !base.audioDrops)
     out.audioRoar = out.audioSpray = out.audioDrops = 0
   return out

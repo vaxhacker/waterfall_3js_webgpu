@@ -445,7 +445,9 @@ Click a numeric readout to hold the saved value while you type. Press Enter or m
 
 ## Move a slider automatically
 
-**Draw a pattern** in **Apps → Rhythm → PX-24**. Press **Run** to pulse the low roar on track A while mist rises and falls on track B. Each track has up to 24 steps. Both can control sound, both can control the picture, or you can use one of each. Visual tracks work with sound off. Choose a lane’s jack or name and filter by **Audio** or **Visual** to map a parameter. PX-24 leaves notes, pitches, strikes and scores alone.
+**Draw a pattern** in **Apps → Rhythm → PX-24**. Press **Run** to pulse the low roar on track A while mist rises and falls on track B. Each track has up to 24 steps. Both can control sound, both can control the picture, or you can use one of each. Visual tracks work with sound off. Press **Map A** or **Map B**, then touch a dial or slider in another window. Escape cancels the assignment. To search by name, select the lane’s jack and filter by **Audio** or **Visual**. PX-24 leaves notes, pitches, strikes and scores alone.
+
+**Shape a step with an LFO or a sensor.** Map A to **Texture scale** in Textures. Back in PX-24, press **A** beside Map A to connect LFO A. Check **Layer**. The step sets the starting value and the oscillator moves it. Drag the lit A sideways to adjust the amount, or use **SC** to choose a signal. These are the destination’s shared connections. The readout shows the step before modulation. Clear **Layer** to hear or see the original steps. Stop the pattern to return control to the dial and its connections.
 
 **Try a preset** above the lanes. Each miniature shows two shapes, amber for sound and teal for picture. **Long Swell** moves slowly. **Seven Falls** layers loops of different lengths. **Prism Drift** moves only the picture, and **Tape Bloom** pairs echo with video feedback. The arrows reveal more presets on narrow screens.
 

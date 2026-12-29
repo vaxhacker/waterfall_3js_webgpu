@@ -402,3 +402,32 @@ footer b { font: bold italic 13px var(--mono); letter-spacing: .12em; }
     .routing { grid-template-columns: 35px 1fr 49px auto 35px; }
   }
 }
+
+.patch-row {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 2px 4px 3px;
+}
+.patch-row > button {
+  min-width: 55px;
+  padding-inline: 6px;
+  height: 28px;
+  border-radius: 4px;
+}
+.patch-row > button[aria-pressed=true] {
+  background: #162028;
+  color: var(--tone);
+}
+.patch-row label { display: inline-flex; align-items: center; gap: 3px; font-weight: 700; cursor: pointer; }
+.patch-row input { margin: 0; width: 15px; height: 15px; accent-color: #116a65; }
+.patch-row parameter-routes { --ui-muted: #deded8; color: white; }
+.patch-row parameter-routes::part(socket) { min-width: 24px; min-height: 26px; }
+.patch-row parameter-routes::part(sockets) { gap: 2px; }
+@media (pointer: coarse) {
+  .patch-row > button { height: 36px; }
+  .patch-row { gap: 4px; flex-wrap: wrap; }
+  .patch-row parameter-routes::part(socket) { min-width: 25px; min-height: 32px; }
+}

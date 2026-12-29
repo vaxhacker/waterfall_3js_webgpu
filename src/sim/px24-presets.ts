@@ -66,7 +66,7 @@ export const px24Presets: readonly PX24Preset[] = [
 export function matchesProgram(p: Pattern, program: Program) {
   return p.division === program.division && p.swing === program.swing && p.lanes.every((lane, i) => {
     const ref = program.lanes[i]!
-    return !lane.unassigned && lane.key === ref.key && lane.low === ref.low && lane.high === ref.high && lane.glide === ref.glide &&
+    return !lane.unassigned && !!lane.layered === !!ref.layered && lane.key === ref.key && lane.low === ref.low && lane.high === ref.high && lane.glide === ref.glide &&
       lane.length === ref.length && lane.values.every((v, j) => v === ref.values[j])
   })
 }

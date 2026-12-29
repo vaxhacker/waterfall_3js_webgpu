@@ -106,15 +106,19 @@ export async function checkPanFord(page) {
     await put({ audioPanFord: 0 })
     await glass.getByRole('button', { name: 'Turn on' }).click()
     assert.equal(await read('audioPanFord'), usual)
-    // A scene that already has the bass keeps its volume, and joins a strip on Solo.
+    // A scene that already has the bass keeps its volume and leaves the solo group untouched.
     await host.evaluate(el => { el.running = false })
     await put({ audioPanFord: 40 })
     await glass.getByRole('button', { name: 'Turn on' }).click()
     assert.deepEqual([await read('audioPanFord'), await read('audioMixPanFordSolo')], [40, 0])
-    await put({ audioMixFallsSolo: 1 })
+    const locked = { audioMixFallsSolo: 1, audioMixPanFordMute: 1, audioMixPanFordDry: -60, audioTapeASolo: 1 }
+    const saved = Object.fromEntries(await Promise.all(Object.keys(locked).map(async k => [k, await read(k)])))
+    await put({ ...locked, audioPanFord: 0 })
     await glass.getByRole('button', { name: 'Turn on' }).click()
-    assert.equal(await read('audioMixPanFordSolo'), 1)
-    await put({ audioMixFallsSolo: 0, audioMixPanFordSolo: 0 })
+    assert.ok(await read('audioPanFord') > 0)
+    assert.equal(await read('audioMixPanFordSolo'), 0)
+    for (const [key, value] of Object.entries(locked)) assert.equal(await read(key), value, key)
+    await put({ ...saved, audioPanFord: 40 })
     await host.evaluate(el => { el.changes.length = el.heard.length = 0 })
     assert.ok(await pluck.isDisabled())
     assert.equal(await field('bar'), '––')

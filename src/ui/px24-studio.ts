@@ -1,3 +1,5 @@
+import type { TargetMapping } from '@waterfallsim/studio/ui/click-mapping'
+import { routeSockets } from '@waterfallsim/studio/ui/parameter-routes'
 import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import { appTitles } from '@waterfallsim/studio/app/app-titles'
 import { html, LitElement } from 'lit'
@@ -56,6 +58,7 @@ class PX24Studio extends LitElement {
   declare private kind: string
   private readonly originals = new WeakMap<object, Program>()
   private clipboard?: readonly number[]
+  private mapping?: { index: number; cancel: () => void; visit: object | undefined }
 
   constructor() {
     super()
@@ -77,12 +80,21 @@ class PX24Studio extends LitElement {
     if (!lane) return
     const next = { ...lane, ...patch }
     if (patch.key) delete next.unassigned
+    if (!next.layered) delete next.layered
     lanes[i] = next
     this.patch({ lanes })
   }
 
   // The moving readouts never replace a step under the pointer or a focused field.
-  protected override updated() { this.meters() }
+  protected override updated() {
+    if (this.mapping && this.mapping.visit !== this.editVisit) this.mapping.cancel()
+    this.meters()
+  }
+
+  override disconnectedCallback() {
+    this.mapping?.cancel()
+    super.disconnectedCallback()
+  }
   private meters() {
     const p = this.pattern
     const phase = position(p, this.settings.audioTempo, this.time, p.sync ? this.readTick?.() : undefined)
@@ -112,6 +124,7 @@ class PX24Studio extends LitElement {
         <button ?disabled=${!original} title="Bring back the pattern from before you started trying presets."
           @click=${() => {
             if (!original || visit !== (this.editVisit ?? this)) return
+            this.mapping?.cancel()
             this.originals.delete(visit)
             this.patch(loadProgram(p, original))
           }}>Restore pattern</button>
@@ -121,6 +134,7 @@ class PX24Studio extends LitElement {
           e.stopPropagation()
           const program = e.detail.px24
           if (!program || visit !== (this.editVisit ?? this) || matchesProgram(p, program)) return
+          this.mapping?.cancel()
           if (!original || !current) this.originals.set(visit, p)
           this.query = undefined
           this.step = 0
@@ -129,11 +143,43 @@ class PX24Studio extends LitElement {
     </section>`
   }
 
+  private assign(i: number, key: Parameter) {
+    const lane = this.pattern.lanes[i]!
+    if (lane.key !== key || lane.unassigned) {
+      const [, low, high] = controls[key]
+      this.laneEdit(i, { key, low, high, glide: audio(key) ? lane.glide : 100 })
+    }
+    this.query = undefined
+  }
+
+  private learn(i: number, button: HTMLButtonElement) {
+    if (this.mapping?.index === i) return this.mapping.cancel()
+    this.selectLane(i)
+    const visit = this.editVisit
+    const name = 'lane ' + labels[i]
+    emit<TargetMapping>(this, 'map-target', {
+      name: (this.model ?? appTitles.px24) + ' ' + name, button,
+      valid: () => this.isConnected && this.editVisit === visit && this.selected === i,
+      blocked: key => !target(key) ? 'Choose a visual control, texture or mix effect.'
+        : this.pattern.lanes[1 - i]?.key === key ? 'Already used by lane ' + labels[1 - i] + '.' : undefined,
+      connect: key => this.assign(i, key),
+      feedback: cancel => {
+        if (cancel) this.mapping = { index: i, cancel, visit }
+        else delete this.mapping
+        this.requestUpdate()
+      },
+    })
+    // Embedded editors without a desktop still offer the local search.
+    if (!this.mapping) void this.map(i)
+  }
+
   private selectLane(i: number) {
+    if (this.mapping && this.mapping.index !== i) this.mapping.cancel()
     this.selected = i
     this.query = undefined
   }
   private async map(i: number) {
+    this.mapping?.cancel()
     this.selected = i
     this.kind = 'All'
     this.query = ''
@@ -162,12 +208,7 @@ class PX24Studio extends LitElement {
       <div class="matches">${matches.length ? matches.map(key => {
         const used = this.pattern.lanes.findIndex(l => l.key === key)
         return html`<button ?disabled=${used >= 0 && used !== this.selected} @click=${() => {
-          const [, low, high] = controls[key]
-          if (used < 0 || this.pattern.lanes[this.selected]?.unassigned) {
-            const glide = audio(key) ? this.pattern.lanes[this.selected]!.glide : 100
-            this.laneEdit(this.selected, { key, low, high, glide })
-          }
-          this.query = undefined
+          this.assign(this.selected, key)
         }}><b>${audio(key) ? 'AUD' : 'VIS'}</b> ${sliderLabel(key)} ${used >= 0 ? '· ' + labels[used] : ''}
         <small>${key}</small></button>`
       }) : 'No assignable controls found.'}</div>
@@ -188,11 +229,11 @@ class PX24Studio extends LitElement {
       <div class="routing">
         <button class="id" aria-pressed=${selected} aria-label=${'Edit lane ' + id}
           @click=${() => this.selectLane(i)}>${id}</button>
-        <button class="map" aria-label=${'Map lane ' + id + ' · ' + label}
+        <button class="map" aria-label=${'Find lane ' + id + ' · ' + label}
           title=${lane.unassigned ? 'The old control was removed. Choose a destination.' : 'Choose destination · ' + lane.key} @click=${() => this.map(i)}><i class="jack"></i><span>${label}</span></button>
         <button class="mute" ?disabled=${lane.unassigned} aria-label=${'Mute lane ' + id} aria-pressed=${lane.muted}
           @click=${() => this.laneEdit(i, { muted: !lane.muted })} title="Mute lane"><i class="lever"></i>M</button>
-        <small>${audio(lane.key) ? 'AUD' : 'VIS'} · ${pad(lane.length)}</small><output aria-live="off"></output>
+        <small>${audio(lane.key) ? 'AUD' : 'VIS'} · ${pad(lane.length)}</small><output aria-live="off" title="Step value before LFO and SC"></output>
       </div>
       <step-values ?dials=${this.view === 'Dials'} .label=${id} .values=${lane.values} .length=${lane.length} .selected=${selected ? this.step : -1}
         @step-select=${(e: CustomEvent<number>) => { this.selectLane(i); this.step = e.detail }}
@@ -210,6 +251,18 @@ class PX24Studio extends LitElement {
           },
         })}
         <span>${this.glideTime(lane)}</span>
+      </div>
+      <div class="patch-row">
+        <button aria-label=${(this.mapping?.index === i ? 'Cancel mapping lane ' : 'Map lane ') + id}
+          aria-pressed=${this.mapping?.index === i}
+          @click=${(e: MouseEvent) => this.learn(i, e.currentTarget as HTMLButtonElement)}>
+          ${this.mapping?.index === i ? 'Cancel' : 'Map ' + id}</button>
+        ${lane.unassigned ? '' : html`
+          ${routeSockets(this.settings, lane.key, label, this.editVisit)}
+          <label title="Apply the destination’s LFO and SC connections to each step. Leave off for the original pattern.">
+            <input type="checkbox" .checked=${!!lane.layered} aria-label=${'Layer LFO and SC on lane ' + id}
+              @change=${(e: Event) => this.laneEdit(i, { layered: (e.currentTarget as HTMLInputElement).checked })}>Layer
+          </label>`}
       </div>
     </section>`
   }
@@ -293,7 +346,7 @@ class PX24Studio extends LitElement {
         ${p.lanes.map((lane, i) => this.row(lane, i))}
       </div>
       ${this.query === undefined ? this.tools() : this.picker()}
-      <footer><b>WATERFALL</b><span>Select a jack to map. M mutes. Glide from instant cuts (0%) to smooth motion (100%).</span></footer>
+      <footer><b>WATERFALL</b><span>Map then touch a dial. Select a jack to search. Layer applies LFO and SC to each step.</span></footer>
     </article>`
   }
 }
