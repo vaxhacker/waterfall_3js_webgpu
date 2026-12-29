@@ -1,6 +1,7 @@
 // What a scene picture depends on. Shared by `npm run pictures` and its test.
 import { createHash } from 'node:crypto'
 import { readdir, readFile } from 'node:fs/promises'
+import { posix } from 'node:path'
 import { build, transform } from 'esbuild'
 import { compactShader } from './shader-text.mjs'
 
@@ -61,6 +62,19 @@ export async function readScenes() {
   return { tours, files, scenes: scenes.map(({ look, ...scene }) => ({ ...scene, look: createHash('sha256').update(shared).update(look).digest('hex').slice(0, 8) })) }
 }
 
+// Fingerprint the module that actually draws the scene. Importing it through
+// a public name should not invalidate a picture. Retargeting that name must.
+export function drawingSource(file, text, imports) {
+  const paths = new Map()
+  for (const { original, path } of imports) {
+    if (!original?.startsWith('@waterfallsim/')) continue
+    const target = posix.relative(posix.dirname(file), path).replace(/\.ts$/, '')
+    paths.set(original, target.startsWith('.') ? target : './' + target)
+  }
+  return text.replace(/(\bfrom\s+|\bimport\s*\(?\s*)(['"])(@waterfallsim\/[\w/-]+)\2/g,
+    (match, prefix, quote, id) => paths.has(id) ? prefix + quote + paths.get(id) + quote : match)
+}
+
 /** The code and textures that draw every scene. Comments and layout don't count. */
 async function drawingCode() {
   const start = ['src/gpu/scene-stills.ts', 'src/gpu/renderer.ts', 'src/gpu/prepare-worker.ts']
@@ -70,14 +84,17 @@ async function drawingCode() {
   })
   const found = new Set()
   const visit = (file) => {
-    if (found.has(file) || outside.includes(file) || !file.startsWith('src/')) return
+    if (found.has(file) || outside.includes(file) || !/^(src|packages\/sdk)\//.test(file)) return
     found.add(file)
     for (const { path } of metafile.inputs[file].imports) if (metafile.inputs[path]) visit(path)
   }
   start.forEach(visit)
   const parts = await Promise.all([...found].sort().map(async (file) => {
     const bytes = await readFile(file)
-    const plain = file.endsWith('.ts') ? (await transform(bytes.toString(), { loader: 'ts', minify: true, target: 'es2022' })).code
+    // Identifier minification depends on letter frequencies, even in erased
+    // type annotations. Keep identifiers so those edits cannot change a look.
+    const plain = file.endsWith('.ts') ? (await transform(drawingSource(file, bytes.toString(), metafile.inputs[file].imports),
+      { loader: 'ts', minifySyntax: true, minifyWhitespace: true, target: 'es2022' })).code
       : file.endsWith('.wgsl') ? compactShader(bytes.toString()).replaceAll('\n', '')
       : bytes
     return file + createHash('sha256').update(plain).digest('hex')
