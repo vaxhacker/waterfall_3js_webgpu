@@ -6,7 +6,7 @@ const { outputFiles } = await build({
   entryPoints: ['src/audio/mastering.ts'],
   bundle: true, minify: true, format: 'esm', target: 'es2022', write: false,
 })
-const { doubleRateImpulse, masterCoefficients, masterCurve, masterDelay, masterKernel } =
+const { doubleRateImpulse, masterCoefficients, masterCurve, masterDelay, masterKernel, masterResponse } =
   await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
 
 const bell = { type: 'peaking', hz: 1173, gain: 12, q: 2 }
@@ -101,7 +101,10 @@ test('the preview measures the actual mixed kernel, with and without phase cance
     const d = masterDelay(rate, engine, oversample)
     const h = masterKernel(sections, rate, engine, oversample)
     const curve = masterCurve(sections, rate, engine, oversample, frequencies, 0.62, 0.38)
+    const probe = masterResponse(sections, rate, engine, oversample, 0.62, 0.38)
     for (const [i, hz] of frequencies.entries()) close(curve[i], db(measure(h, hz / rate, d, 0.62, 0.38)), 0.005)
+    // The moving cursor also lands between the plotted samples.
+    for (const hz of [997, 1172, 1174, 17931]) close(probe(hz), db(measure(h, hz / rate, d, 0.62, 0.38)), 0.005)
     h.fill(0)
     assert.ok(masterKernel(sections, rate, engine, oversample).some(Boolean))
   }

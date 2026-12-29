@@ -38,7 +38,10 @@ test('EQ inspection keeps deep finite gain distinct from the curve floor and sil
   const label = {}
   const node = { firstElementChild: label, style: { setProperty() {} }, classList: { toggle() {} } }
   function gain(db) {
-    const plot = { frequencies: [hz], curve: [db], renderRoot: { querySelector: () => node } }
+    const plot = {
+      responseAt(at) { assert.equal(at, hz); return db },
+      renderRoot: { querySelector: () => node },
+    }
     EqPlot.prototype.inspect.call(plot, cursor)
     assert.match(label.textContent, /^16000 Hz · /)
     return label.textContent.split(' · ').at(-1)

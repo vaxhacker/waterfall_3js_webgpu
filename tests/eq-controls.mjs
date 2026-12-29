@@ -148,6 +148,18 @@ test('EQ recovery rejects malformed values, other controls and values beyond the
   assert.throws(() => check('audioTapeAMid', 24.01), /audioTapeAMid .*-24 to 24/)
 })
 
+test('EQ cursor combines dry and trimmed audio in amplitude on every engine', () => {
+  const { panel, plot, label, saved, at } = editor('Master')
+  // A flat, half-wet path combines two coherent signals before the dB conversion.
+  for (const engine of [0, 1, 2, 3, 4]) for (const trim of [-6, 6]) {
+    Object.assign(saved, { [at('Engine')]: engine, [at('Trim')]: trim, [at('Mix')]: 50 })
+    Object.assign(plot, panel.currentPlot())
+    plot.inspect(position(997))
+    const want = 20 * Math.log10(.5 + .5 * 10 ** (trim / 20))
+    assert.equal(label.firstElementChild.textContent, `997 Hz · B5 · ${want > 0 ? '+' : ''}${want.toFixed(1)} dB`, String(engine))
+  }
+})
+
 test('EQ cursor evaluates the printed Hz beside a narrow notch and follows the monitored lane', () => {
   for (const id of ['Master', 'Input']) {
     const { panel, plot, label, saved, at } = editor(id)
