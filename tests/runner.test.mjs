@@ -590,6 +590,22 @@ test('a single CPU pool retains all file groups, name filters and isolated timin
   await assert.rejects(cpuPlan([...entries, 'tests/gist-sharing.test.mjs'], 2), /More than one CPU group/)
 })
 
+test('smaller worker batches preserve every file, name filter and isolated timing test', async () => {
+  const entries = ['tests/studio-suites.mjs', 'tests/world-suites.mjs', 'tests/simulation.test.mjs']
+  const coverage = jobs => jobs.flatMap(job => job.files.map(file => [file, job.pattern]))
+  for (const entry of entries) {
+    const full = await testPlan(entry, 2, Number.MAX_SAFE_INTEGER)
+    for (const size of [1, 4]) {
+      const limited = await testPlan(entry, 2, size)
+      assert.ok(limited.together.every(job => job.files.length > 0 && job.files.length <= size))
+      assert.deepEqual(coverage(limited.together), coverage(full.together))
+      assert.deepEqual(limited.alone, full.alone)
+    }
+  }
+  for (const size of [0, -1, 2.5, NaN, Infinity])
+    await assert.rejects(testPlan(entries[0], 2, size), /CASCADE_TEST_BATCH_SIZE/)
+})
+
 test('cost balancing spreads long files without changing group membership or import order', () => {
   const files = ['good-places', 'a', 'b', 'c', 'release-audit', 'd', 'e', 'f', 'looks', 'g', 'h', 'i', 'deer', 'j', 'k', 'l']
     .map(name => 'tests/' + name + '.test.mjs')

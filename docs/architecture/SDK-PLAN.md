@@ -118,6 +118,9 @@ gallery fallback. Signal desk starts with the camera off.
    builds and tests the installed examples,
    type-checks the separate simulator project and boots it without WebGPU.
    The offline edition gets a separate software WebGPU smoke test.
+   PR runners use two CPU workers per suite and up to four test files
+   per process to release cached bundles sooner. To reproduce a run,
+   use `CASCADE_TEST_WORKERS=2 CASCADE_TEST_BATCH_SIZE=4 node tests/parallel.mjs --cpu tests/studio-suites.mjs`.
 
 For a diagnostic such as `../sim/settings`, use the suggested name
 `@waterfallsim/studio/scene/settings`. To share a new Studio module, give
