@@ -21,6 +21,7 @@ import { action } from '@waterfallsim/studio/ui/shared'
 import { icon } from '@waterfallsim/studio/ui/icons'
 import { MediaFile } from '@waterfallsim/studio/ui/media-export'
 import '@waterfallsim/studio/ui/progress'
+import '@waterfallsim/studio/ui/choice-keys'
 import '@waterfallsim/studio/ui/file-transfer'
 import dialogStyles from './styles/dialog.css'
 import photoStyles from './styles/photo.css'
@@ -154,6 +155,17 @@ export class PhotoStudio extends LitElement {
       if (this.lab === lab) this.progress = undefined
     }
   }
+  private mode<T extends string>(
+    title: string,
+    hint: string,
+    values: readonly T[],
+    current: T,
+    set: (value: T) => void,
+  ) {
+    return html`<div class="mode" data-tip=${hint}>${title}
+      <choice-keys stretch .name=${title} .keys=${values.map(id => ({ id }))} .chosen=${current}
+        @choice=${(e: CustomEvent<T>) => set(e.detail)}></choice-keys></div>`
+  }
   private select<T extends string | number>(
     title: string,
     hint: string,
@@ -180,7 +192,7 @@ export class PhotoStudio extends LitElement {
           }}>${sizes[i]}</button>`,
         )}
       </div>
-      ${this.select(
+      ${this.mode(
         'Water lighting',
         'Path tracing freezes this shot and samples reflected and indirect light in the pool, even with live rays off.',
         ['Live', 'Path tracing'] as const,
@@ -226,7 +238,7 @@ export class PhotoStudio extends LitElement {
             )
           : nothing
       }
-      ${this.select(
+      ${this.mode(
         'Detail',
         'Keep the current quality or use Ultra geometry and shading. Waves keep the current grid resolution.',
         formats,

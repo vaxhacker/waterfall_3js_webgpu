@@ -22,7 +22,7 @@ import '@waterfallsim/studio/ui/precise-value'
 import '@waterfallsim/studio/ui/gate-steps'
 import type { DialOptions, PreciseValue } from '@waterfallsim/studio/ui/precise-value'
 export type { DialOptions } from '@waterfallsim/studio/ui/precise-value'
-import { ParameterRoutes } from '@waterfallsim/studio/ui/parameter-routes'
+import { ParameterRoutes, routeSockets } from '@waterfallsim/studio/ui/parameter-routes'
 export { lfoColors } from '@waterfallsim/studio/ui/parameter-routes'
 import focusStyles from './styles/focus.css'
 import rotaryStyles from './styles/rotary.css'
@@ -497,9 +497,7 @@ export abstract class SettingsPanel extends LitElement {
 
   protected routing(key: Parameter, label = controls[key][0], compact = false) {
     if (this.localDials) return html``
-    return html`<parameter-routes .compact=${compact} .scene=${this.sliderVisit} .param=${key} .label=${label} .sources=${this.settings}
-      .mask=${this.settings.routes[key] ?? 0} .amounts=${this.settings.routeAmounts?.[key]}
-      .ranges=${this.settings.routeRanges?.[key]}>${this.pin(key,label)}</parameter-routes>`
+    return routeSockets(this.settings, key, label, this.sliderVisit, compact, this.pin(key, label))
   }
   /** A stepped numeric setting, with the same mapping and pin controls as
    * its continuous counterpart. Selection applies the setting immediately. */

@@ -60,6 +60,13 @@ export async function checkForecast(page, browser, bundle) {
     assert.equal(await screen.locator('canvas').count(), 0, 'scene stays in the main renderer')
     assert.equal(await screen.locator('.title div').innerText(), 'Above the Rapids')
     assert.equal(await offset.count(), 1)
+    await page.mouse.move(0, 0)
+    const dials = app.locator('.durations flow-slider')
+    for (let i = 0; i < 4; i++) {
+      await dials.nth(i).getByRole('slider').focus()
+      assert.deepEqual(await timeline.locator('.interval').evaluateAll(nodes => nodes.map(n => +getComputedStyle(n).opacity > 0)),
+        [0, 1, 2, 3].map(j => j === i))
+    }
     const specs = await view.evaluate(() => [...window.model.instruments.forecast.keys, 'airTemp'])
     assert.deepEqual(await app.locator('flow-slider').evaluateAll(nodes => nodes.map(n => n.param).sort()),
       specs.filter(k => !['weather','weatherCycle','stormPhase'].includes(k)).sort())

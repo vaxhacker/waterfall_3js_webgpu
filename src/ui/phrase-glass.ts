@@ -41,7 +41,7 @@ export class PhraseGlass extends ScenePart {
   static override properties = {
     settings: { attribute: false }, base: { attribute: false }, running: { type: Boolean },
     readVoice: { attribute: false }, watchVideo: { attribute: false }, camera: { attribute: false },
-    status: {}, picked: {},
+    powered: { type: Boolean }, status: {}, picked: {},
   }
   /** Live values draw the picture. A drag starts from the stored ones. */
   declare settings: Settings
@@ -51,6 +51,7 @@ export class PhraseGlass extends ScenePart {
   declare watchVideo?: VideoFeed | undefined
   declare camera?: PictureCamera | undefined
   /** Why the bass cannot be heard, or nothing while it plays. */
+  declare powered: boolean
   declare status: string
   declare picked?: Parameter | undefined
   private width = 0
@@ -404,7 +405,7 @@ export class PhraseGlass extends ScenePart {
         <div class="left"><dt>Echo left</dt><dd id="left"></dd></div>
       </dl>
       ${this.status ? html`<div class="off"><button type="button" class="power" @click=${() => emit(this, 'switch-voice', undefined)}>
-          <svg aria-hidden="true" viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 3v8m5.5-5a8 8 0 1 1-11 0"/></svg>Turn on</button>
+          <svg aria-hidden="true" viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 3v8m5.5-5a8 8 0 1 1-11 0"/></svg>${this.powered ? 'Turn off' : 'Turn on'}</button>
         <p role="status">${this.status}</p></div>`
         : html`<button type="button" class="on" data-tip="Turn PAN•FORD off." @click=${() => emit(this, 'switch-voice', undefined)}>Turn off</button>`}
       <p class="legend" aria-hidden="true">${(['deep', 'reed', 'tail'] as const).map(name => html`<span style=${`--line:${traceColors[name]}`}>${lines[name]}</span>`)}</p>

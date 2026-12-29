@@ -28,13 +28,15 @@ export async function checkEntrances(page) {
     assert.equal(await readout(), 'Auto · Scene intake')
     await show({ riverEnabled: true, region: 'Cavern' })
     assert.equal(await readout(), 'Auto · Round tunnel')
+    assert.equal(await selected(), 'Match')
+    assert.equal(await choice('Auto').isChecked(), true)
     await show({ riverEnabled: false })
     assert.deepEqual(await changes(), [])
     const entries = ['Rock ledge', 'Concrete spillway', 'Steel floodgate', 'Round tunnel',
       'Roman arch', 'Drain pipes', 'Infinity edge', 'Open air', 'Auto']
     assert.equal(await host.getByRole('radio').count(), entries.length)
     const expected = []
-    for (const width of [800, 360, 280]) {
+    for (const width of [800, 390, 320, 280]) {
       await page.setViewportSize({ width, height: 820 })
       for (const name of entries) {
         await choice(name).click()

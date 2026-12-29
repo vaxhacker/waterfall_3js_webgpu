@@ -33,7 +33,7 @@ company-seal { flex: none; width: 138px; margin: 0; }
   company-seal { width: 96px; }
 }
 @container book (max-width: 550px) {
-  header { height: 66px; }
+  header { height: auto; min-height: 66px; padding-block: 6px; gap: 8px; }
   encascada-mark { --mark: 25px; }
   p { font-size: 12px; }
   company-seal { width: 76px; }

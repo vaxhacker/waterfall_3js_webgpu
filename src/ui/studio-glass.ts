@@ -1,5 +1,6 @@
 import { html, LitElement, type PropertyValues } from 'lit'
 import { GlassMonitor, type GlassFeed } from '@waterfallsim/studio/graphics/glass-monitor'
+import { glassBounds } from '@waterfallsim/studio/ui/window-regions'
 import { watchGlass } from '@waterfallsim/studio/ui/window-stack'
 import style from './styles/studio-glass.css'
 
@@ -68,20 +69,16 @@ class StudioGlass extends LitElement {
 
   private readonly layout = (windows: readonly DOMRect[], blur: number, radius: number) => {
     const vw = innerWidth, vh = innerHeight
-    const boxes = windows.filter(b => b.right > 0 && b.left < vw && b.bottom > 0 && b.top < vh)
-    if (!vw || !vh || !boxes.length || !this.watch || blur < 8) {
+    const { bounds, layered } = glassBounds(windows, vw, vh)
+    if (!vw || !vh || !bounds.length || !this.watch || blur < 8) {
       this.stop()
       return
     }
-    this.toggleAttribute('layered', boxes.some((box, i) => boxes.slice(i+1).some(other =>
-      other.left < box.right && other.right > box.left && other.top < box.bottom && other.bottom > box.top)))
+    this.toggleAttribute('layered', layered)
     const width = Math.max(1, Math.round(2 * vw / blur))
     const height = Math.max(1, Math.round(2 * vh / blur))
     // A stack often fits within the mixer. Keep this common case on
     // the compositor's native rounded-rectangle clip without a path mask.
-    const bounds = boxes.filter((box, i) => !boxes.some((other, j) => i !== j &&
-      other.left <= box.left && other.right >= box.right && other.top <= box.top && other.bottom >= box.bottom &&
-      (i < j || other.width > box.width || other.height > box.height)))
     const single = bounds.length === 1 ? bounds[0] : undefined
     const shape = single
       ? `inset(${single.top}px ${vw-single.right}px ${vh-single.bottom}px ${single.left}px round ${radius}px)`

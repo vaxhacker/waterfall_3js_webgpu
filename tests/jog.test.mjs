@@ -21,6 +21,46 @@ function desk() {
   return { ...tape, render }
 }
 
+test('each scene starts live and empty, even mid-seek, mid-fade, on Back or after a wrap', () => {
+  for (const rate of [8000, 44100, 48000, 96000]) {
+    for (const action of ['step', 'turn', 'brake', 'release', 'live', 'back', 'sleep']) {
+      const tape = jogKernel(rate, .25)
+      const play = (length, value) => {
+        const input = new Float32Array(length).fill(value)
+        const l = new Float32Array(length), r = new Float32Array(length)
+        tape.process(input, input, l, r)
+        return [l, r]
+      }
+      tape.command({ type: 'start' })
+      play(rate / 2, .75)
+      tape.command({ type: 'step', seconds: -.18 })
+      play(Math.ceil(rate / 16), .75)
+      if (action === 'back' || action === 'live') {
+        tape.command({ type: 'live' })
+        assert.ok(tape.position().returnDelay)
+      }
+      tape.command({ type: action, seconds: -.04, inertia: 1, strength: 1 })
+      if (action !== 'step') play(7, .75)
+      tape.command({ type: 'scene' })
+      const empty = { available: 0, behind: 0, speed: 1 }
+      assert.deepEqual(tape.position(), empty)
+      // An outgoing deck can still be fading. Its live samples must not be recorded.
+      for (const channel of play(128, .75)) assert.ok(channel.every(x => x === .75))
+      tape.command({ type: 'back' })
+      tape.command({ type: 'step', seconds: -120 })
+      assert.deepEqual(tape.position(), empty)
+      tape.command({ type: 'start' })
+      play(257, 0)
+      assert.equal(tape.position().available, 257 / rate)
+      for (const cmd of [{ type: 'back' }, { type: 'step', seconds: -120 }, { type: 'turn', seconds: -120 }]) {
+        tape.command(cmd)
+        for (const channel of play(1024, 0)) assert.ok(channel.every(x => x === 0), action)
+        assert.ok(tape.position().behind <= tape.position().available)
+      }
+    }
+  }
+})
+
 test('tape runs backward at hand speed, coasts into forward playback and never captures itself', () => {
   const d = desk()
   d.render(rate*3,true)
@@ -154,13 +194,18 @@ test('inertia changes only the coast after the hand leaves the wheel', () => {
   assert.ok(long.speed < short.speed)
 })
 
-test('SCRUBZ remembers only three bounded controls, even with a damaged preference', async () => {
+test('SCRUBZ preserves old preferences and bounds the four controls even with damaged storage', async () => {
   const { outputFiles } = await build({ entryPoints: ['src/ui/tape-feel.ts'], bundle: true, format: 'esm', write: false, target: 'es2022' })
-  const { readFeel, studioFeel } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
+  const { readFeel, studioFeel, tapeSensitivity } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
   assert.equal(readFeel(null), studioFeel)
   assert.deepEqual(readFeel({ torque: NaN, inertia: '90' }), studioFeel)
   assert.deepEqual(readFeel({ torque: 104, inertia: 42.8, brake: -5, samples: [0, 1] }),
-    { torque: 100, inertia: 43, brake: 0 })
+    { torque: 100, inertia: 43, brake: 0, sensitivity: 50 })
+  assert.equal(tapeSensitivity(readFeel({ torque: 94, inertia: 0, brake: 98 })), 1)
+  for (const [sensitivity, expected] of [[-3, .25], [25, .5], [50, 1], [75, 2], [103, 4],
+    [NaN, 1], [Infinity, 1], ['fast', 1]]) {
+    assert.equal(tapeSensitivity(readFeel({ sensitivity })), expected)
+  }
 })
 
 async function monitor() {
@@ -179,7 +224,7 @@ async function monitor() {
   assert.equal(jog.state, 'ready')
   const report = (behind, speed) => port.onmessage({ data: { behind, speed, available: 20 } })
   jog.listen(.55, true)
-  return { jog, report, messages: port.log }
+  return { jog, report, messages: port.log, acknowledge: () => port.onmessage({ data: 'scene' }) }
 }
 
 test('a newly opened wheel gets the shared position before the next audio frame', async () => {
@@ -219,6 +264,31 @@ test('the speaker badge follows the head even when both views close before mute'
   jog.listen(.55, true)
   assert.equal(jog.delayed, false)
   assert.deepEqual(messages.filter(m => typeof m === 'string'), ['watch', 'hide'])
+  jog.close()
+})
+
+test('scene changes clear both wheels and ignore reports queued before the last reset', async () => {
+  const { jog, report, messages, acknowledge } = await monitor()
+  const positions = []
+  const stop = jog.watch(position => positions.push(position))
+  report(4, 1)
+  jog.move({ type: 'scene' })
+  jog.move({ type: 'scene' })
+  const empty = { available: 0, behind: 0, speed: 1 }
+  const second = jog.watch(position => positions.push(position))
+  report(4, 1)
+  acknowledge()
+  report(2, -1)
+  assert.deepEqual(positions.slice(1), [empty, empty, empty])
+  assert.equal(jog.secondsBehind, 0)
+  acknowledge()
+  jog.recordScene()
+  jog.recordScene()
+  assert.deepEqual(messages.slice(-3), [{ type: 'scene' }, { type: 'scene' }, { type: 'start' }])
+  report(1, 1)
+  assert.equal(jog.secondsBehind, 1)
+  stop()
+  second()
   jog.close()
 })
 
@@ -288,5 +358,70 @@ test('invalid wheel messages cannot poison the amplifier, brake or coast', () =>
     tape.command({ type: 'live' })
     run()
     assert.equal(l[127], .25)
+  }
+})
+
+test('Live keeps the exact old frame available even while the writer wraps, then expires it', () => {
+  const tape = jogKernel(rate, 2)
+  let frame = 0
+  const render = n => {
+    const source = Float32Array.from({ length: n }, () => (frame++ % 239 - 119) / 256)
+    const out = new Float32Array(n)
+    tape.process(source, undefined, out, new Float32Array(n))
+    return out
+  }
+  tape.command({ type: 'start' })
+  render(rate * 2 - 200)
+  tape.command({ type: 'step', seconds: -.75 })
+  render(150)
+  const marked = frame - rate * .75
+  tape.command({ type: 'live' })
+  render(rate / 4)
+  assert.equal(tape.position().returnDelay, 1)
+  tape.command({ type: 'back' })
+  const returned = render(512)
+  assert.equal(tape.position().behind, 1)
+  for (let i = 128; i < returned.length; i++)
+    assert.equal(returned[i], ((marked + i) % 239 - 119) / 256)
+  tape.command({ type: 'live' })
+  render(rate + 1)
+  assert.equal(tape.position().returnDelay, undefined)
+  tape.command({ type: 'back' })
+  assert.equal(tape.position().behind, 0)
+  tape.command({ type: 'step', seconds: -.5 })
+  render(256)
+  tape.command({ type: 'live' })
+  tape.command({ type: 'sleep' })
+  tape.command({ type: 'start' })
+  tape.command({ type: 'back' })
+  render(256)
+  assert.equal(tape.position().behind, 0)
+})
+
+test('a new reverse drag starts at Live during the previous tape fade', () => {
+  for (const frames of [0, 1, 40, 96, 400]) {
+    const d = desk()
+    d.render(rate * 2)
+    d.command({ type: 'step', seconds: -1.5 })
+    d.render(128)
+    d.command({ type: 'live' })
+    d.render(frames)
+    d.command({ type: 'brake', strength: .65 })
+    d.command({ type: 'turn', seconds: -.15 })
+    d.render(160)
+    assert.ok(d.position().behind > .03 && d.position().behind < .2, JSON.stringify(d.position()))
+    assert.ok(d.position().speed < 0)
+  }
+})
+
+test('a time step on a continuous tone changes address without a pitch sweep', () => {
+  const d = desk()
+  d.render(rate * 3)
+  for (const seconds of [-1, -.1, .1, .4, -.2, .8]) {
+    d.command({ type: 'step', seconds })
+    const signal = d.render(320)
+    for (let i = 1; i < signal.length; i++)
+      assert.ok(Math.abs(signal[i] - signal[i - 1]) < .0041)
+    assert.equal(d.position().speed, 1)
   }
 })

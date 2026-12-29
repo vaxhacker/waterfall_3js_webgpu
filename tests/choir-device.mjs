@@ -135,7 +135,21 @@ export async function checkChoir(page) {
     await page.mouse.move(x(0), y)
     await page.mouse.down()
     assert.deepEqual(await centers(), ['310', '850', '2250'])
-    await page.mouse.move(x(100), y, { steps: 10 })
+    // Portrait boundaries lie at 25% and 75% of the active vowel range.
+    for (const seam of [25, 75]) {
+      const peaks = []
+      for (const value of [seam - 1, seam, seam + 1]) {
+        await page.mouse.move(x(value), y)
+        assert.equal(Number(await vowel.inputValue()), value)
+        peaks.push((await centers()).map(Number))
+      }
+      assert.notDeepEqual(peaks[0], peaks[2])
+      for (const [i, middle] of peaks[1].entries()) {
+        assert.ok(Math.abs(peaks[0][i] - middle) < 80 && Math.abs(peaks[2][i] - middle) < 80,
+          'formant ' + (i + 1) + ' must stay continuous at ' + seam + '%')
+      }
+    }
+    await page.mouse.move(x(100), y, { steps: 4 })
     await page.mouse.up()
     assert.equal(await vowel.inputValue(), '100')
     assert.deepEqual(await centers(), ['285', '2210', '2970'])

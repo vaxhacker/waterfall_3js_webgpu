@@ -109,6 +109,7 @@ color-measurements { flex: none; }
   .eq-top flow-slider { flex-basis: 100%; }
 }
 @container (width < 448px) {
+  .eq color-plot { grid-row: 1; }
 
   .actions {
     gap: 2px;

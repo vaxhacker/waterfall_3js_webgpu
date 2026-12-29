@@ -333,20 +333,7 @@ maker-mark {
   top: 12px;
   right: 0;
 }
-summary {
-  width: fit-content;
-  cursor: pointer;
-  padding: 13px 6px 5px 0;
-  font: 700 11px/1.3 var(--desk-font);
-  text-transform: uppercase;
-  letter-spacing: .08em;
-  color: var(--desk-mid);
-}
-summary:is(:focus-visible, :hover), details[open] summary { color: var(--aqua); }
-.matrix { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 165px), 1fr)); gap: 12px; padding: 10px 0; }
-.matrix > div { display: grid; gap: 4px; min-width: 0; }
-.matrix span { color: var(--aqua); font-size: 12px; font-weight: 700; }
-parameter-routes::part(socket) { min-height: 25px; }
+footer { min-height: 42px; }
 @container (width < 790px) {
   article { padding-inline: 17px; gap: 14px; }
   article::before, article::after { display: none; }
@@ -395,7 +382,6 @@ parameter-routes::part(socket) { min-height: 25px; }
   .bank .lane { --cap-w: clamp(31px, 11cqw, 41px); }
   .fader { gap: 5px; }
   .fader precise-value { --value-pad: 5px 0; }
-  .matrix { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 6px; }
   maker-mark { --maker-size: 11px; }
   summary { font-size: 10px; letter-spacing: .04em; }
 }
@@ -407,7 +393,6 @@ parameter-routes::part(socket) { min-height: 25px; }
   .paths button, .sounds button { text-transform: none; }
   .fader label { font-size: 10px; }
   .bank precise-value { --value-size: 11px; }
-  .matrix { grid-template-columns: minmax(0, 1fr); }
   maker-mark { display: none; }
 }
 @media (forced-colors: active) {

@@ -22,6 +22,7 @@ export class ModulationDestination extends LitElement {
   declare expanded: boolean
 
   override focus() { this.renderRoot.querySelector('input')?.focus() }
+  focusDriver() { this.renderRoot.querySelector<HTMLButtonElement>('.name button')?.focus() }
   private change(patch: Partial<MacroTarget> | null) {
     this.dispatchEvent(new CustomEvent('target-edit', { detail: patch ? { ...this.target, ...patch } : null }))
   }

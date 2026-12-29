@@ -1,4 +1,4 @@
-import { html, type LitElement } from 'lit'
+import { html, nothing, type LitElement } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
 import { guard } from 'lit/directives/guard.js'
 import { availableEffects, type RackEffect } from '@waterfallsim/studio/scene/effect-chains'
@@ -61,7 +61,51 @@ export class EffectRack {
   private readonly folded = new Set<string>()
   private pending: RackEffect | undefined
   private readonly collapsedStrips = new Set<TrackId>()
-  constructor(private readonly host: RackHost) {}
+  private track?: TrackId
+  private readonly ready = new Set<RackEffect>()
+  private currentOrder: readonly RackEffect[] = []
+  private frame: number | undefined
+  private requested: RackEffect | undefined
+  constructor(private readonly host: RackHost) {
+    host.addController({
+      hostDisconnected: () => this.cancelFrame(),
+      hostConnected: () => { if (this.track) host.requestUpdate() },
+    })
+  }
+
+  private cancelFrame() {
+    if (this.frame !== undefined) cancelAnimationFrame(this.frame)
+    this.frame = undefined
+  }
+
+  // Large device faces can each create hundreds of controls. Paint the
+  // strip and all headers first, then build a face at a time in rack order.
+  // An explicitly added or revealed effect is always available immediately.
+  private prepare(track: TrackId, order: readonly RackEffect[]) {
+    if (this.track !== track) {
+      this.cancelFrame()
+      this.ready.clear()
+      this.track = track
+    }
+    if (this.currentOrder !== order) {
+      // Lit drops removed keys even when the instrument stays open.
+      // Only the controls that survived the edit can be reused.
+      this.currentOrder = order
+      for (const device of this.ready) if (!order.includes(device)) this.ready.delete(device)
+    }
+    if (order.length <= 4) for (const device of order) this.ready.add(device)
+    if (this.requested && order.includes(this.requested)) this.ready.add(this.requested)
+    this.requested = undefined
+    if (this.frame !== undefined || this.ready.size === order.length) return
+    this.frame = requestAnimationFrame(() => {
+      this.frame = undefined
+      const next = this.currentOrder.find(device => !this.ready.has(device))
+      if (next && this.host.isConnected && this.host.renderRoot.querySelector('rack-device[aria-busy=true]')) {
+        this.ready.add(next)
+        this.host.requestUpdate()
+      }
+    })
+  }
 
   // Other editors can retune a child or pivot without moving a single
   // EQ dial. Keep Undo availability current for those links only.
@@ -76,6 +120,7 @@ export class EffectRack {
     return rackOrder(this.host.base ?? this.host.settings, track)
   }
   open(track: TrackId, device: RackEffect) {
+    this.requested = device
     this.folded.delete(track + device)
     this.host.requestUpdate()
   }
@@ -240,6 +285,7 @@ export class EffectRack {
   }
   render(track: TrackId, enabled: boolean, sampleRate?: number, paused = false, reader?: MeterReader) {
     const order = this.order(track)
+    this.prepare(track, order)
     const added = this.pending
     if (added && order.includes(added)) {
       this.pending = undefined
@@ -251,20 +297,24 @@ export class EffectRack {
       (device, i) => {
         const title = device === 'Reverb' ? 'Reverb insert' : effectNames[device]
         const key = track + device
+        const ready = this.ready.has(device)
         const legacy = device === 'EQ+' && (this.host.base ?? this.host.settings).vintageEQ?.[track]
-        return html`<rack-device role="region" data-device=${device}
+        return html`<rack-device role="region" data-device=${device} ?data-long=${order.length > 4} aria-busy=${ready ? nothing : true}
         aria-label=${trackName(track) + ' · ' + title} .heading=${title} .number=${i + (track === 'Master' ? 1 : 2)}
         .track=${track} .stage=${legacy ? 'Channel' : device} .reader=${enabled && !paused ? reader : undefined}
         .folded=${this.folded.has(key)} .offset=${i} .length=${order.length}
         @fold-device=${(e: CustomEvent<boolean>) => {
           if (e.detail) this.folded.add(key)
-          else this.folded.delete(key)
+          else {
+            this.ready.add(device)
+            this.folded.delete(key)
+          }
           this.host.requestUpdate()
         }}
         @remove-device=${() => this.change(track, { remove: device })}
         @move-device=${(e: CustomEvent<number>) => this.change(track, { move: device, to: e.detail })}>
-        ${this.insert(track, device, enabled, sampleRate, paused)}
-        ${device === 'EQ+' ? null : html`<vintage-panel .track=${track} .scene=${this.visit} .rate=${sampleRate}
+        ${ready ? this.insert(track, device, enabled, sampleRate, paused) : nothing}
+        ${!ready || device === 'EQ+' ? null : html`<vintage-panel .track=${track} .scene=${this.visit} .rate=${sampleRate}
           .effect=${device} .fx=${(this.host.base??this.host.settings).vintageFX}></vintage-panel>`}
       </rack-device>`
       },

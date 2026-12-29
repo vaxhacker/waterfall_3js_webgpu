@@ -250,19 +250,21 @@ export class ApolloStudio extends InstrumentPanel {
             else this.tune({ audioApolloReel: reel, audioApolloCall: 0 })
           }}></apollo-flight>
           <span class="status"></span>
+          <div class="receiver">
+            ${this.dial('audioApollo','Level')}
+            ${this.dial('audioApolloNudge','Nudge')}
+          </div>
         </section>
         ${this.scope()}
       </div>
       ${this.selectors()}
       <div class="knobs">
-        ${this.dial('audioApollo','Level')}
         ${this.dial('audioApolloBass','Low cut')}
         ${this.dial('audioApolloTreble','High cut')}
         ${this.dial('audioApolloTones','Tones')}
         ${this.dial('audioApolloNoise','Static')}
         ${this.dial('audioApolloFade','Fade')}
         ${this.dial('audioApolloGap','Gap')}
-        ${this.dial('audioApolloNudge','Nudge')}
       </div>
       <footer><span>NASA · Apollo ${mission} audio</span><span>APOLLO → Master</span></footer>
     </article>`

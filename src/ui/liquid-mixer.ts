@@ -79,6 +79,9 @@ export class LiquidMixer extends PourPanel {
     const live = this.live ?? s
     const shares = blendFractions(live)
     const volume = blendVolume(live)
+    // A and B always make the first 100 mL. The individual meters below
+    // show each ingredient's share of the entire sample, including C and D.
+    const baseB = Math.round(shares[1] * volume * 10) / 10
     const mixed = mixKeys.some(key => s[key] !== mixtureDefaults[key])
     return html`<article class="device love" aria-label=${appTitles.liquid}>
       <header>
@@ -92,6 +95,10 @@ export class LiquidMixer extends PourPanel {
         ${this.scope(false)}
         <section class="feeds" aria-label="Liquid ingredients">
           <h3>100 mL base</h3>
+          <div class="balance" aria-label="Base volumes" role="group">
+            <b>A · ${(100 - baseB).toFixed(1)} mL</b><b>B · ${baseB.toFixed(1)} mL</b>
+            <span aria-hidden="true" style=${`--b:${baseB}%`}></span>
+          </div>
           ${inlets.map((inlet, i) => html`
             ${i === 2 ? html`<h3>Additional doses</h3>` : nothing}
             ${this.feed(inlet, shares[i] ?? 0, volume)}`)}

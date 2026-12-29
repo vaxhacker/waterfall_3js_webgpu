@@ -538,7 +538,13 @@ export async function checkRack(page) {
       assert.deepEqual(labels, ['Fixed', 'Insert', 'Insert'], width + 'px')
     }
     await page.setViewportSize(originalSize)
-    await mixer.locator('.chain-title').click()
+    const firstEQ = await mixer.locator('rack-device[data-device=EQ]').elementHandle()
+    const toggle = mixer.locator('.chain-title')
+    await toggle.click()
+    assert.equal(await mixer.locator('.editor').count(), 0)
+    await toggle.click()
+    assert.ok(await firstEQ.evaluate(row => row.isConnected), 'Strips only restores the same effect controls')
+    await toggle.click()
     assert.equal(await mixer.locator('.editor').count(), 0)
     for (const [key, face] of [
       ['audioMixBirdsMid', 'eq-studio'], ['audioFxBirdsGlueMix', 'master-compressor'],

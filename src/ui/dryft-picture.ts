@@ -231,7 +231,7 @@ export class DryftPicture extends PadControl {
     const light = !this.settings.fire || this.air.doused
     const full = !light && this.readings.every(item => item.configured)
     return html`<div class="mix" ?data-empty=${empty}>
-      ${empty ? html`<strong>The vat is empty</strong>` : nothing}
+      ${empty ? html`<strong>${this.phone ? 'The vat is empty · Drag a tube' : 'The vat is empty'}</strong>` : nothing}
       ${full ? nothing : html`<button type="button" class="fill" aria-label="Mix all"
         aria-description=${light ? 'Fill empty tubes and light the campfire' : 'Fill empty tubes'}
         @click=${() => emit(this, 'mix-all', undefined)}>

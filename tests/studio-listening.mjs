@@ -160,6 +160,9 @@ export async function checkSoundLibrary(page) {
     const { master } = report
     assert.ok(Number.isFinite(master.rms) && master.rms > -140, `${scene.name} has a silent or invalid master`)
     assert.equal(report.limitedSamples, 0, `${scene.name} hit the safety limiter`)
+    // A burst of short grains can sound like clipping well below the limiter.
+    if (scene.name === 'Bass Fissure' && !long)
+      assert.ok(report.maxJump < 0.1, `Bass Fissure sample step ${report.maxJump}`)
     if (saveAudio) await saveRecording(page, `${target}.wav`, report)
     await writeFile(`${target}.json`, JSON.stringify(report, null, 2))
     summary.push(report)

@@ -1,25 +1,8 @@
 import { html } from 'lit'
 
-// The cream keylines are cut edges. Keep the art at console scale, with
-// the waveform and the burst tucked under the controller's grips.
 export const gamepad = html`
-  <svg aria-hidden="true" class="decal gamepad" viewBox="0 0 104 48"
+  <svg aria-hidden="true" class="decal gamepad" viewBox="12 -2 74 52"
     stroke="#201837" stroke-linejoin="round" stroke-linecap="round">
-    <g transform="rotate(13 19 22)">
-      <ellipse cx="20" cy="22" rx="17" ry="14" stroke="#fff9e5" stroke-width="5"/>
-      <ellipse cx="20" cy="22" rx="17" ry="14" fill="#51e9cf" stroke-width="2"/>
-      <ellipse cx="20" cy="22" rx="14" ry="11" fill="#201837" stroke="none"/>
-      <path d="M8 22h3l2-5 3 11 3-14 3 12 2-7 2 3h5" fill="none" stroke="#74ffe3" stroke-width="2"/>
-      <path d="M8 14q4-5 10-5" fill="none" stroke="white" stroke-width="1.6"/>
-    </g>
-    <g transform="rotate(9 83 22)">
-      <path d="M64 12l11 1 1-9 7 6 8-7-1 10 10-1-5 8 6 5-10 2 3 9-9-4-5 8-4-10-12 4 6-10-10-5 9-2z"
-        stroke="#fff9e5" stroke-width="5"/>
-      <path d="M64 12l11 1 1-9 7 6 8-7-1 10 10-1-5 8 6 5-10 2 3 9-9-4-5 8-4-10-12 4 6-10-10-5 9-2z"
-        fill="#ffcd40" stroke-width="1.8"/>
-      <path d="M82 11l8-2-5 9 6-1-12 16 2-10-6 1Z" fill="#fa4580" stroke-width="2"/>
-      <path d="M84 12l-4 7" stroke="#ffbcd2" stroke-width="1.5"/>
-    </g>
     <g transform="translate(49 24) rotate(-10)" stroke-width="2">
       <path d="M-24-4Q-23-14-15-14H15Q23-14 24-4L27 10Q27 19 19 16L11 9H-11L-19 16Q-27 19-27 10Z"
         fill="#201837" stroke="#fff9e5" stroke-width="7"/>
@@ -40,28 +23,7 @@ export const gamepad = html`
       <path d="M-5 1l2-1m5 1 2-1" stroke-width="2.5"/>
       <path d="M-3-8h6" stroke="#7863b9" stroke-width="2"/>
     </g>
-    <path d="M9 36q1 4 5 5-4 1-5 5-1-4-5-5 4-1 5-5Zm59-1q1 3 4 4-3 1-4 4-1-3-4-4 3-1 4-4Z"
-      stroke="#fff9e5" stroke-width="1.5" fill="#ffba29"/>
   </svg>`
-
-export const sparks = html`
-  <div class="sparks" aria-hidden="true">
-    <svg class="decal" viewBox="0 0 20 24" stroke-linejoin="round">
-      <path d="M10 2Q11 10 18 11Q11 13 10 22Q9 13 2 11Q9 10 10 2Z" stroke="#fff9e5" stroke-width="3.5"/>
-      <path d="M10 2Q11 10 18 11Q11 13 10 22Q9 13 2 11Q9 10 10 2Z" stroke="#201837" stroke-width="1.5" fill="#ffcf3e"/>
-    </svg>
-    <svg class="decal" viewBox="0 0 22 28" stroke-linejoin="round">
-      <path d="M10 4l10-2-7 10 6-1-14 15 3-11-6 1Z" stroke="#fff9e5" stroke-width="4"/>
-      <path d="M10 4l10-2-7 10 6-1-14 15 3-11-6 1Z" fill="#5ce5ce" stroke="#201837" stroke-width="1.7"/>
-    </svg>
-    <svg class="decal" viewBox="0 0 22 21">
-      <path d="M2 5h3V2h4v3h4V2h4v3h3v6h-3v3h-3v3h-2v2h-2v-2H8v-3H5v-3H2Z"
-        stroke="#fff9e5" stroke-width="4" stroke-linejoin="round"/>
-      <path d="M2 5h3V2h4v3h4V2h4v3h3v6h-3v3h-3v3h-2v2h-2v-2H8v-3H5v-3H2Z"
-        fill="#ff4c81" stroke="#201837" stroke-width="1.7"/>
-      <path d="M5 6h3v3H5Z" fill="#ffefd9"/>
-    </svg>
-  </div>`
 
 // BZZ! Hand-cut block letters with the bottom layer slightly out of register.
 export const buzz = html`

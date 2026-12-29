@@ -169,7 +169,7 @@ export class HallStudio extends InstrumentPanel {
         <div class="program">
           <preset-picker .scene=${this.scene} instant compact subject="Gallery" .settings=${s}
             .bank=${appBanks.hall} .hint=${roomTip}></preset-picker>
-          <small>${s.resortEnabled ? powered ? 'Riveria pool inside' : 'Riveria pool outdoors' : 'Choosing a room turns it on'}</small>
+          <small>${s.resortEnabled && powered ? 'Riveria pool inside' : s.resortEnabled ? 'Choose a room to bring the pool indoors' : 'Choosing a room turns it on'}</small>
         </div>
         <div class="power">
           <device-power field="hallBypass" label="Power" accessible="${appTitles.hall} power"

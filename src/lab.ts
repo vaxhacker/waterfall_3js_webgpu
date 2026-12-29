@@ -330,6 +330,18 @@ export class Lab {
       if (slot.before) slot.before.settings = apply(slot.before.settings)
     }
   }
+  // Ordinary edits stay on the tape. A new scene always starts fresh,
+  // even if the previous wheel gesture has not been reported yet.
+  resetSpeakerTape() {
+    this.audio.jog?.move({ type: 'scene' })
+  }
+  /** Hand the old instruments and inserts to the outgoing deck. The
+   * mixer starts the fade when the new scene is ready to be heard. */
+  cutTo(target: Settings) {
+    this.resetSpeakerTape()
+    this.audio.jump(this.settings, target)
+    this.settings = target
+  }
   /** Pass a ceiling for a scene from someone else, usually ownLevel. */
   applyScene(text: string, beforeReplace?: () => void, ceiling?: number) {
     const saved: unknown = JSON.parse(text)?.crossfader
@@ -344,8 +356,12 @@ export class Lab {
     this.crossfader = mix
     this.index = index
     // The file has the blend. A mix is drawn on the land of its near deck.
-    mix?.display(settings)
-    this.settings = mix?.frame().settings ?? settings
+    if (mix) {
+      // The crossfader owns both decks and restores their relative gain.
+      this.resetSpeakerTape()
+      mix.display(settings)
+      this.settings = mix.frame().settings
+    } else this.cutTo(settings)
     this.audio.ceiling = ceiling
     this.holdVolume()
     this.audio.clearTail()
@@ -1886,6 +1902,7 @@ export class Lab {
     return (this.crossfader?.active.settings ?? this.settings).audioLevel
   }
   private soundFailed = false
+  get audioUpdateFailed() { return this.soundFailed }
   private heard: { settings: Settings; play: (paused: boolean, settings: Settings, waiting?: boolean) => void } | undefined
   private tended: { paused: boolean; level: number } | undefined
   /** The last scene plays on while its picture waits for the next one. A pause

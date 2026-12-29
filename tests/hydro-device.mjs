@@ -70,6 +70,8 @@ export async function checkHydro(page) {
     await button('Start a whirlpool').click()
     assert.deepEqual(await asked(), [{ whirlSpeed: 1.56 }])
     assert.equal(await button('Start a whirlpool').count(), 0)
+    assert.equal(await panel.locator('h3 output').textContent(), 'Custom · 1.56 m/s')
+    assert.equal(await dial.evaluate(el => el.speed), await now('whirlSpeed'))
     assert.ok(await slider('Swirl speed').evaluate(el => el.matches(':focus')), 'the speed has the focus once the button is gone')
     assert.equal(await panel.getByRole('slider', { disabled: false }).count(), 11)
 
@@ -203,6 +205,8 @@ export async function checkHydro(page) {
     await button('Maelstrom').click()
     assert.deepEqual(await asked(), [{ whirlRadius: 2.08, whirlSpeed: 5.36, whirlDraw: 1.37, whirlFoam: 1.58, whirlArms: 3 }])
     assert.equal(await button('Maelstrom').getAttribute('aria-pressed'), 'true')
+    assert.equal(await panel.locator('h3 output').textContent(), 'Maelstrom · 5.36 m/s')
+    assert.equal(await dial.evaluate(el => el.speed), await now('whirlSpeed'))
 
     // With a quarter turn and no draw, the two arrows are on the same line.
     await set({ whirlSpeed: -3.6, whirlDraw: 0, whirlX: 0, whirlZ: 3.1 })

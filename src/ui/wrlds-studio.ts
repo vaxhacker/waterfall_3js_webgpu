@@ -73,7 +73,10 @@ export class WrldsStudio extends SettingsPanel {
   }
   private readonly show = (event: CustomEvent<string>) => {
     event.stopPropagation()
-    this.tab = event.detail
+    this.turnTo(event.detail)
+  }
+  private turnTo(id: string) {
+    this.tab = id
     this.touched = undefined
     const [first] = this.open.models
     if (first && !this.open.models.includes(this.picked)) this.picked = first
@@ -164,11 +167,20 @@ export class WrldsStudio extends SettingsPanel {
       ? html`<div class="strip" role="group" aria-label=${`Mapping and pin for ${name}`}><span>${name}</span>${this.routing(touched, name)}</div>`
       : html`<span>${this.tab}: ${this.open.keys.length} of ${worldKeys.length} settings</span>`}<maker-mark></maker-mark></footer>`
   }
+  private adjacent(offset: number) {
+    const index = worldTabs.indexOf(this.open)
+    const tab = worldTabs[(index + offset + worldTabs.length) % worldTabs.length]!
+    return html`<button type="button" aria-label=${`${offset < 0 ? 'Previous' : 'Next'} page · ${tab.id}`}
+      title=${tab.id} @click=${() => this.turnTo(tab.id)}>${offset < 0 ? '◀' : '▶'}</button>`
+  }
   protected override render() {
     const { settings: s, preview, narrow } = this
     return html`<article ?inert=${preview} ?data-narrow=${narrow} @focusin=${this.take} @pointerdown=${this.take} @tune=${this.take}>
       <div class="inner">
-        <menu-tabs label="WRLDS settings" .tabs=${worldTabs} .selected=${this.tab} .narrow=${narrow} @change-view=${this.show}></menu-tabs>
+        <div class="pages">
+          <menu-tabs label="WRLDS settings" .tabs=${worldTabs} .selected=${this.tab} .narrow=${narrow} @change-view=${this.show}></menu-tabs>
+          ${narrow ? html`${this.adjacent(-1)}${this.adjacent(1)}` : nothing}
+        </div>
         <section class="exam" aria-label="Examiner">
           <world-view ?small=${narrow} .materials=${this.tab === 'Materials'} .settings=${s} .live=${this.live ?? s} .picked=${this.picked} .running=${!!this.running && !preview} .readTime=${this.readTime} .readSails=${this.readSails}></world-view>
           ${(['left', 'across', 'heading', 'right'] as const).map(place => this.wheel(place))}

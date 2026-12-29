@@ -18,9 +18,8 @@
 say-line { padding: 0 var(--pad); }
 .why { position: absolute; left: 0; right: 0; top: calc(var(--lower) + 16px); max-width: 480px; margin: 0 auto; padding: 0 24px; text-align: center; font-size: 18px; font-weight: 600; line-height: 1.4; text-wrap: balance; text-shadow: 0 1px 4px #000; }
 footer { display: flex; align-items: center; padding: 0 16px; height: 43px; border-top: 1px solid #b3dcea26; background: #111b20; }
-footer button { display: flex; align-items: center; gap: 12px; color: #e5c29a; background: none; border: 0; height: 100%; padding: 0 4px; font: 750 14px/1 system-ui, sans-serif; cursor: pointer; }
-footer button:hover, footer button:focus-visible { color: white; }
-footer small { font: 500 12.5px/1 system-ui, sans-serif; color: #a8b8bc; }
+footer span { color: #e5c29a; font: 750 13px/1 system-ui, sans-serif; }
+footer small { margin-left: 8px; font: 500 12px/1 system-ui, sans-serif; color: #a8b8bc; }
 maker-mark { margin-left: auto; --maker-ink: #93a5aa; }
 
 .phone { --pad: 14px; --stones-pad: 14px; --stones-align: flex-start; --shelf-size: 13px; --say-size: clamp(15px, 4.2vw, 17px); --say-pad: 11px; --say-gap: 6px; }
@@ -33,5 +32,3 @@ maker-mark { margin-left: auto; --maker-ink: #93a5aa; }
 .side stone-chips { --stones-pad: 14px; overflow: visible; }
 .side say-line { margin-top: auto; }
 .side .why { left: auto; right: 0; top: 22px; width: var(--right); box-sizing: border-box; z-index: 2; }
-footer .cinematic { margin-inline-start: 10px; color: #a9d4e6; }
-.phone + footer small, .side + footer small { display: none; }

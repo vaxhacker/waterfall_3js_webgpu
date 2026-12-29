@@ -7,8 +7,7 @@ import { arrival } from '@waterfallsim/studio/scene/arrival'
 import type { Settings } from '@waterfallsim/studio/scene/settings'
 import { emit } from '@waterfallsim/studio/ui/events'
 import { InstrumentPanel } from '@waterfallsim/studio/ui/instrument-panel'
-import { monitorStatus, stripStatus } from '@waterfallsim/studio/ui/monitor-status'
-import { openStrip } from '@waterfallsim/studio/ui/open-strip'
+import { monitorStatus } from '@waterfallsim/studio/ui/monitor-status'
 import { arrowStep, oneWay, PressDrag } from '@waterfallsim/studio/ui/press-drag'
 import { spigot } from '@waterfallsim/studio/ui/spigot'
 import { VisibleMeter } from '@waterfallsim/studio/ui/visible-meter'
@@ -29,8 +28,6 @@ class LeakyPipeStudio extends InstrumentPanel {
     super()
     this.impact = this.fall = 0
     this.modulation = false
-    this.addEventListener('tune', event =>
-      this.switchOn((event as CustomEvent<Partial<Settings>>).detail, 'audioLeakyPipe', 'audioMixLeakyPipeMute'))
     new VisibleMeter(this, 32, () => this.running && this.settings.audioLeakyPipe > 0, () => {
       const voice = this.readVoice?.()
       this.impact = voice?.level ?? 0
@@ -45,13 +42,12 @@ class LeakyPipeStudio extends InstrumentPanel {
   private openValve(sound: string | number, patch: Partial<Settings> = {}, strike = false) {
     this.editOwn({
       ...patch,
-      ...this.bringBack('audioLeakyPipe', 'audioMixLeakyPipeMute', sound),
-      ...openStrip(this.settings, 'LeakyPipe'),
+      ...this.bringBack('audioLeakyPipe', sound),
     })
     if (!this.running || strike) emit(this, 'wake-voice', strike ? 'LeakyPipe' : undefined)
   }
   private closeValve() {
-    this.tune({ ...this.switchOff('audioLeakyPipe', 'audioMixLeakyPipeMute'), audioMixLeakyPipeSolo: 0 })
+    this.tune(this.switchOff('audioLeakyPipe'))
   }
 
   private get blocked() {
@@ -59,7 +55,7 @@ class LeakyPipeStudio extends InstrumentPanel {
   }
   // The valve stays open when the listener turns down the master.
   private get open() {
-    return !!this.settings.audioLeakyPipe && !stripStatus(this.settings, this.running, 'LeakyPipe', 'Strip')
+    return this.running && this.voiceOn('audioLeakyPipe')
   }
   private toggleValve(name?: string) {
     if (this.open) this.closeValve()
@@ -108,7 +104,7 @@ class LeakyPipeStudio extends InstrumentPanel {
       <header>
         <i class="screw"></i>
         <h1>${panelTitle}</h1>
-        <output>${!s.audioLeakyPipe ? 'Valve closed' : this.blocked || (rate ? rate + ' drips/min' : 'Manual')}</output>
+        <output>${!this.voiceOn('audioLeakyPipe') ? 'Valve closed' : this.blocked || (rate ? rate + ' drips/min' : 'Manual')}</output>
         <i class="screw"></i>
       </header>
       <div class="presets" role="group" aria-label="Leaks">
