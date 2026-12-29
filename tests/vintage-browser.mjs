@@ -546,6 +546,8 @@ try {
     await panel.getByRole('combobox', { name: 'EQ+ model' }).click()
     assert.equal(await panel.locator('[role=option] svg polyline').count(), names.length)
     await panel.locator('[role=option][data-id="' + name + '"]').click()
+    assert.equal(await panel.locator('face-picker.model').evaluate(el => el.value), name)
+    assert.deepEqual(errors, [], 'Switching the inline EQ+ model on ' + track)
     await panel.locator('.actions summary').click()
     await panel.getByRole('button', { name: 'Try sound' }).click()
   }
