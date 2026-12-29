@@ -8,6 +8,9 @@ const { outputFiles } = await build({
   stdin: {
     contents: `
       export * as labor from '@4xsimulator/sdk/society'
+      export * as fleetOps from '@4xsimulator/sdk/fleet'
+      export {improve,liveable} from '@4xsimulator/sdk/works'
+      export {MapCamera} from '@4xsimulator/sdk/navigation'
       export * as finance from '@4xsimulator/sdk/finance'
       export { MapProject } from '@mapsimulator/sdk/model'
       export { neighbours } from '@4xsimulator/sdk/model'
@@ -38,6 +41,7 @@ const { outputFiles } = await build({
   footer: { js: '//# sourceURL=4x-campaign.js' },
 })
 const {
+  fleetOps, improve, liveable, MapCamera,
   Experiment,
   automation,
   finance,
@@ -991,3 +995,122 @@ test('older saves gain neutral rules, custom societies and mineral edits replay 
   assert.throws(()=>labor.configure(g,{training:2,unknown:4}))
   assert.deepEqual(original,g)
 })
+
+test('map grabs, pointer zoom and centering preserve the selected height plane',()=>{
+ const camera=new MapCamera()
+ camera.resize(1370,810)
+ const star={x:.63,y:.53,z:.81}
+ const close=(p,q)=>assert.ok(Math.hypot(p.x-q.x,p.y-q.y)<1e-6)
+ const initial=camera.project(star)
+ assert.ok(initial.y<initial.plane.y)
+ camera.rotate(.3,.4)
+ const pivot=camera.project(star)
+ camera.magnify(2.8,pivot,star.z)
+ close(camera.project(star),pivot)
+ const moved={x:pivot.x-103,y:pivot.y+62}
+ camera.grab(pivot,moved,star.z)
+ close(camera.project(star),moved)
+ camera.focus(star)
+ close(camera.project(star),{x:685,y:(810*.12+810-140)/2})
+ camera.reset()
+ assert.deepEqual(camera.project(star),initial)
+})
+
+test('hostile climates require habitats, installations have individual owners, upkeep and defence',()=>{
+ const g=sandbox(), home=g.fleets[0].at, s=g.systems[home]
+ const slot=s.planets.findIndex(p=>p.owner<0)
+ const p=s.planets[slot]
+ p.climate='Gas giant'
+ assert.throws(()=>colonize(g,home,slot),/Habitat/)
+ const before=monthlyIncome(g)
+ improve(g,home,slot,'Habitat')
+ improve(g,home,slot,'Mine')
+ improve(g,home,undefined,'Observatory')
+ const after=monthlyIncome(g)
+ assert.equal(after.credits,before.credits-11)
+ assert.equal(after.ore,before.ore+6)
+ assert.equal(after.science,before.science+8)
+ assert.throws(()=>improve(g,home,slot,'Mine'))
+ assert.throws(()=>improve(g,home,undefined,'Mine'))
+ colonize(g,home,slot)
+ const guard=defence(p,s)
+ improve(g,home,slot,'Fortress')
+ improve(g,home,undefined,'Bastion')
+ assert.equal(defence(p,s),guard+30)
+ advance(g,1)
+ improve(g,home,slot,'Habitat',true)
+ assert.ok(!liveable(p))
+ const n=p.population
+ advance(g,1)
+ assert.ok(p.population<=n)
+ reload(g)
+ const h=new Timeline(g)
+ const draft=structuredClone(g)
+ dissolveEmpire(draft,0)
+ h.edit(draft,'Dissolve')
+ const file=Timeline.read(h.save())
+ assert.equal(file.value.systems[home].works.length,0)
+ file.go(0)
+ assert.deepEqual(file.value,g)
+})
+
+test('science vessels need a scientist to move, survey once per empire, and resume after reassignment',()=>{
+ const g=sandbox(), faction=g.factions[0],home=g.fleets[0].at
+ const scientist=faction.leaders.findIndex(l=>l.role==='Scientist'&&!l.active)
+ const to=neighbours(g,home).find(i=>!g.systems[i].surveyed.includes(0))
+ spawnFleet(g,home,'Aster',8,true)
+ const ship=g.fleets.at(-1)
+ assert.equal(strength(g,ship),0)
+ assert.throws(()=>order(g,ship.id,to),/scientist/)
+ assert.throws(()=>fleetOps.assignCommand(g,ship.id,0),/Scientist/)
+ fleetOps.assignCommand(g,ship.id,scientist)
+ order(g,ship.id,to)
+ fleetOps.assignCommand(g,ship.id,-1)
+ fleetOps.fleetTurn(g)
+ assert.equal(ship.at,home)
+ assert.ok(!g.systems[to].surveyed.includes(0))
+ fleetOps.assignCommand(g,ship.id,scientist)
+ const before=faction.science
+ fleetOps.fleetTurn(g)
+ assert.equal(ship.at,to)
+ assert.ok(g.systems[to].surveyed.includes(0))
+ assert.ok(faction.science>before)
+ const done=faction.science
+ fleetOps.fleetTurn(g)
+ assert.equal(faction.science,done)
+ fleetOps.explore(g,ship.id)
+ const loaded=reload(g)
+ const surveys=game=>game.systems.filter(s=>s.surveyed.includes(0)).length
+ advance(loaded,5)
+ assert.ok(surveys(loaded)>surveys(g))
+ fleetOps.retireShip(loaded,ship.id)
+ assert.equal(loaded.factions[0].leaders[scientist].command,undefined)
+ reload(loaded)
+})
+
+test('command assignments are exclusive and splitting, merging and losing stacks preserve hull and valid saves',()=>{
+ const g=sandbox(),f=g.factions[0],general=f.leaders.findIndex(l=>l.role==='General')
+ const a=g.fleets[0],power=a.power,base=strength(g,a)
+ fleetOps.assignCommand(g,a.id,general)
+ assert.ok(strength(g,a)>base)
+ fleetOps.resizeStack(g,a.id,1)
+ fleetOps.splitStack(g,a.id)
+ const b=g.fleets.at(-1)
+ assert.equal(a.power+b.power,power+8)
+ assert.equal(fleetOps.shipCount(b),Math.ceil(b.power/8))
+ fleetOps.assignCommand(g,b.id,general)
+ assert.equal(fleetOps.commander(g,a),undefined)
+ assert.equal(fleetOps.commander(g,b),f.leaders[general])
+ fleetOps.mergeStack(g,a.id,b.id)
+ assert.equal(a.power,power+8)
+ assert.equal(f.leaders[general].command,undefined)
+ fleetOps.assignCommand(g,a.id,general)
+ const invalid=structuredClone(g)
+ invalid.factions[0].leaders[general].command=99999
+ assert.throws(()=>readGalaxy(JSON.stringify(invalid)),/command/)
+ a.power=1;f.ore=-1
+ fleetOps.fleetTurn(g)
+ assert.equal(f.leaders[general].command,undefined)
+ reload(g)
+})
+
