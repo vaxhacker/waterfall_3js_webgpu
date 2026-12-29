@@ -265,10 +265,13 @@ test('all four PSR methods distinguish a three-second window from slow peak deca
   close(td-sd,3.01,.12)
 })
 
+async function meterSettings() {
+  const bundle = await build({ entryPoints:['src/ui/meter-settings.ts'], bundle:true, format:'esm', write:false })
+  return import('data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].contents).toString('base64'))
+}
+
 test('clamp imported workspaces, validate colors, disallow invented panels and preserve panel order', async () => {
-  const settings = await build({ entryPoints:['src/ui/meter-settings.ts'], bundle:true, format:'esm', write:false })
-  const { cleanSettings, factory, delivery, MeterLibrary } =
-    await import('data:text/javascript;base64,' + Buffer.from(settings.outputFiles[0].contents).toString('base64'))
+  const { cleanSettings, factory, delivery, MeterLibrary } = await meterSettings()
   const config = cleanSettings({ visible:['History','Fake','Levels','History'], glass:'red; background:url(x)',
     ink:'#abcdef', seconds:121, integration:-999, matrix:'Fake', target:-24, limit:-2, gate:5, m:'no', hidden:true })
   assert.equal(config.glass,factory.glass)
@@ -286,4 +289,96 @@ test('clamp imported workspaces, validate colors, disallow invented panels and p
   lib.favorites.add('Stereo check')
   assert.equal(lib.list()[0],'Stereo check')
   assert.equal(lib.persist(),false)
+})
+
+function meterStorage(t) {
+  const original = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
+  t.after(() => {
+    if (original) Object.defineProperty(globalThis, 'localStorage', original)
+    else Reflect.deleteProperty(globalThis, 'localStorage')
+  })
+  const disk = { raw:null, unreadable:false, full:false }
+  Object.defineProperty(globalThis, 'localStorage', { configurable:true, value:{
+    getItem() {
+      if (disk.unreadable) throw Error('busy')
+      return disk.raw
+    },
+    setItem(_, value) {
+      if (disk.full) throw Error('quota')
+      disk.raw = value
+    },
+  } })
+  return disk
+}
+
+test('meter workspaces merge independent edits across tabs and retry quota failures', async t => {
+  const { factory, MeterLibrary } = await meterSettings()
+  const disk = meterStorage(t)
+  const first = new MeterLibrary(), other = new MeterLibrary()
+  first.saved.set('Room', factory)
+  first.start = 'Room'
+  assert.ok(first.persist())
+  other.favorites.add('Compact')
+  assert.ok(other.persist())
+  const both = new MeterLibrary()
+  assert.equal(both.start, 'Room')
+  assert.ok(both.saved.has('Room'))
+  assert.ok(both.favorites.has('Compact'))
+  first.saved.set('Mono', { ...factory, matrix:'Mono' })
+  disk.full = true
+  assert.equal(first.persist(), false)
+  disk.full = false
+  both.saved.set('Stereo', factory)
+  assert.ok(both.persist())
+  assert.ok(first.persist())
+  assert.deepEqual(new Set(new MeterLibrary().saved.keys()), new Set(['Room','Stereo','Mono']))
+  assert.ok(first.favorites.has('Compact'))
+
+  other.saved.set('Mono', factory)
+  const shared = disk.raw
+  assert.equal(other.persist(), false)
+  assert.ok(other.conflict)
+  assert.equal(other.get('Mono'), factory)
+  assert.equal(disk.raw, shared)
+})
+
+test('failed and malformed initial reads leave the original meter workspaces intact', async t => {
+  const { factory, MeterLibrary } = await meterSettings()
+  const disk = meterStorage(t)
+  const shared = JSON.stringify({ saved:{ Backup:factory } })
+  disk.raw = shared
+  disk.unreadable = true
+  const failed = new MeterLibrary()
+  disk.unreadable = false
+  failed.favorites.add('Studio')
+  assert.equal(failed.persist(), false)
+  assert.equal(disk.raw, shared)
+  disk.raw = '{'
+  const broken = new MeterLibrary()
+  broken.saved.set('Recover', factory)
+  assert.equal(broken.persist(), false)
+  assert.equal(disk.raw, '{')
+})
+
+test('meter workspace deletion and default changes respect newer choices', async t => {
+  const { factory, MeterLibrary } = await meterSettings()
+  meterStorage(t)
+  const a = new MeterLibrary()
+  a.saved.set('Room', factory)
+  assert.ok(a.persist())
+  const b = new MeterLibrary(), stale = new MeterLibrary()
+  a.start = 'Room'
+  assert.ok(a.persist())
+  stale.start = 'Compact'
+  assert.equal(stale.persist(), false)
+  b.saved.delete('Room')
+  assert.equal(b.persist(), false)
+  assert.equal(new MeterLibrary().start, 'Room')
+  const c = new MeterLibrary()
+  a.saved.delete('Room')
+  a.start = 'Studio'
+  assert.ok(a.persist())
+  c.favorites.add('Room')
+  assert.equal(c.persist(), false)
+  assert.equal(new MeterLibrary().get('Room'), undefined)
 })

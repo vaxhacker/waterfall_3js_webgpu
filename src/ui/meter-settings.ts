@@ -105,14 +105,21 @@ export class MeterLibrary {
   readonly saved = new Map<string, MeterSettings>()
   readonly favorites = new Set<string>()
   start = 'Studio'
-  constructor() {
+  private original?: string | null
+  conflict = false
+  constructor(raw?: string | null) {
     try {
-      const data = JSON.parse(localStorage.getItem(storage) ?? '{}')
+      const source = raw === undefined ? localStorage.getItem(storage) : raw
+      const data = JSON.parse(source ?? '{}')
+      if (!data || typeof data !== 'object' || Array.isArray(data) ||
+          ('saved' in data && (!data.saved || typeof data.saved !== 'object' || Array.isArray(data.saved))) ||
+          ('favorites' in data && !Array.isArray(data.favorites))) return
       for (const [name, config] of Object.entries(data.saved ?? {})) {
         if (this.available(name)) this.saved.set(name, cleanSettings(config))
       }
       if (Array.isArray(data.favorites)) for (const name of data.favorites) if (this.get(name)) this.favorites.add(name)
       if (this.get(data.start)) this.start = data.start
+      this.original = source
     } catch { /* Session-only in private browsing. */ }
   }
   get(name: string) {
@@ -125,9 +132,57 @@ export class MeterLibrary {
     return [...Object.keys(builtins), ...this.saved.keys()].sort((a,b) =>
       Number(this.favorites.has(b)) - Number(this.favorites.has(a)) || a.localeCompare(b))
   }
+  // Replay only this tab's changes against the latest saved copy. A failed
+  // write keeps the previous baseline and all local edits for the next try.
+  private merge(raw: string | null) {
+    if (this.original === undefined) return
+    if (this.original === raw) return this
+    const before = new MeterLibrary(this.original), latest = new MeterLibrary(raw)
+    if (latest.original === undefined) return
+    const changedDefault = this.start !== before.start
+    if (changedDefault && latest.start !== before.start && latest.start !== this.start) return
+    const names = new Set([...before.saved.keys(), ...this.saved.keys(), ...before.favorites, ...this.favorites])
+    for (const name of names) {
+      const original = JSON.stringify(before.saved.get(name)), config = this.saved.get(name)
+      const edited = original !== JSON.stringify(config)
+      const starred = this.favorites.has(name), toggled = starred !== before.favorites.has(name)
+      if (!edited && !toggled && !(changedDefault && name === this.start)) continue
+      // A deleted or replaced workspace may now mean something different.
+      if (original !== JSON.stringify(latest.saved.get(name))) return
+      if (edited) {
+        if (config) latest.saved.set(name, config)
+        else {
+          if (latest.start === name && before.start !== name) return
+          if (latest.favorites.has(name) && !before.favorites.has(name)) return
+          latest.saved.delete(name)
+        }
+      }
+      if (toggled) {
+        if (starred) latest.favorites.add(name)
+        else latest.favorites.delete(name)
+      }
+    }
+    if (changedDefault) latest.start = this.start
+    return latest
+  }
   persist() {
+    this.conflict = false
     try {
-      localStorage.setItem(storage, JSON.stringify({ saved:Object.fromEntries(this.saved), favorites:[...this.favorites], start:this.start }))
+      const merged = this.merge(localStorage.getItem(storage))
+      if (!merged) {
+        this.conflict = true
+        return false
+      }
+      const raw = JSON.stringify({ saved:Object.fromEntries(merged.saved), favorites:[...merged.favorites], start:merged.start })
+      localStorage.setItem(storage, raw)
+      this.original = raw
+      if (merged !== this) {
+        this.saved.clear()
+        this.favorites.clear()
+        for (const [name, config] of merged.saved) this.saved.set(name, config)
+        for (const name of merged.favorites) this.favorites.add(name)
+        this.start = merged.start
+      }
       return true
     } catch { return false }
   }

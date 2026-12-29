@@ -231,7 +231,9 @@ export class MeterSuite extends LitElement {
     this.requestUpdate()
   }
   private save() {
-    this.notice = this.library.persist() ? 'Saved on this device.' : 'Storage unavailable. Changes last for this visit.'
+    this.notice = this.library.persist() ? 'Saved on this device.' :
+      this.library.conflict ? 'Workspaces changed or could not be read. Export your changes before reopening the meter.' :
+        'Storage unavailable. Changes last for this visit.'
     this.requestUpdate()
   }
   private loadPreset(name: string) {
