@@ -10,7 +10,7 @@ import { classify, diagnostic, importsOf, policy } from '../build/sdk-check.mjs'
 const api = new API()
 after(() => api.close())
 const read = path => JSON.parse(readFileSync(path + '/package.json', 'utf8'))
-const rules = policy(read('packages/sdk'), read('src'))
+const rules = policy(read('packages/sdk'), read('src'), read('packages/donut'))
 const editor = 'src/ui/new-editor.ts'
 const parse = (code, file = editor) => importsOf(api, file, code)
 const compare = next => next.map(edge => classify(edge, rules)).filter(Boolean)
@@ -50,6 +50,13 @@ test('hosts, implementations and examples cannot bypass public names', () => {
     ['src/main.ts', "import './lab'"],
     ['src/ui/designer-worker.ts', "import './designer-paint'"],
     [editor, "export * from './range-field.js'"],
+    [editor, "import '@waterfallsim/donut/math'"],
+    ['packages/donut/scene.ts', "import '@waterfallsim/donut/desktop'"],
+    ['packages/donut/math/sum.ts', "import '@waterfallsim/studio/ui/icons'"],
+    ['examples/donut/main.ts', "import '@waterfallsim/donut/src/scene'"],
+    ['packages/donut/apps.ts', "import './scene'"],
+    ['packages/donut/apps.ts', "import '../../src/ui/styles/encascada-book.css'"],
+    ['packages/donut/internal.ts', "import '@waterfallsim/donut/math'"],
     [editor, "import type { X } from '@waterfallsim/sdk/internal'"],
     [editor, "import '@waterfallsim/studio/src/lab'"],
     [editor, "import '../main'"],
@@ -79,6 +86,8 @@ test('hosts, implementations and examples cannot bypass public names', () => {
 
 test('public calls, static resources and example-owned code pass', () => {
   const result = compare([
+    ...parse("import '@waterfallsim/donut/math/sum'", 'packages/donut/scene.ts'),
+    ...parse("import '@waterfallsim/donut/desktop'", 'examples/donut/main.ts'),
     ...parse("import type { Settings } from '@waterfallsim/studio/scene/settings'"),
     ...parse("import './editor.css'"),
     ...parse("import '@waterfallsim/studio/ui/eq-plot'"),
@@ -97,7 +106,8 @@ test('the default CLI rejects existing and unused code without Git or a baseline
   t.after(() => rmSync(cwd, { recursive: true, force: true }))
   const write = (file, contents) => writeFileSync(join(cwd, file), contents)
   const run = (...args) => spawnSync(process.execPath, [resolve('build/sdk-check.mjs'), ...args], { cwd, encoding: 'utf8' })
-  for (const dir of ['src/sim', 'src/ui', 'packages/sdk', 'examples']) mkdirSync(join(cwd, dir), { recursive: true })
+  for (const dir of ['src/sim', 'src/ui', 'packages/sdk', 'packages/donut', 'examples']) mkdirSync(join(cwd, dir), { recursive: true })
+  write('packages/donut/package.json', JSON.stringify({ name: '@waterfallsim/donut', exports: {} }))
   write('packages/sdk/package.json', JSON.stringify({ name: '@waterfallsim/sdk', exports: {} }))
   write('src/package.json', JSON.stringify({ name: '@waterfallsim/studio', exports: { './scene/settings': './sim/settings.ts' } }))
   write('tsconfig.json', JSON.stringify({ compilerOptions: { paths: {} } }))

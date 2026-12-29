@@ -1,0 +1,171 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { build } from 'esbuild'
+
+const { outputFiles } = await build({
+  stdin: { contents: ['scene', 'math', 'guides', 'lessons', 'math/pull', 'calculator', 'calculus', 'research', 'encyclopedia', 'sources'].map(id =>
+    "export * from '@waterfallsim/donut/" + id + "'").join('\n'), resolveDir: process.cwd() + '/packages/donut' },
+  bundle: true, write: false, format: 'esm', platform: 'neutral', target: 'es2022',
+})
+const {
+  DonutDocument, opening, recall, sample, position, readPoint, addNumber, encodeScene, decodeScene,
+  SHAPE_IDS, SHAPES, PRESETS, GUIDES, lesson, pullOnLine, OPS, spreadNow,
+  calculate, integrate, differentiate, calculus, gridTrial, gridSurvey, catalog, searchArticles, worked, presetTerms, studies, tableCsv, references, controlArticles,
+} = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
+
+test('the opening field stores 2 cis(u) + cis(3u) and its two amounts can be recovered', () => {
+  const s = opening()
+  assert.equal(s.shapeId, 'horn')
+  assert.deepEqual(readPoint(s, { u: 90, v: 0 }), { x: 0, y: 1 })
+  assert.deepEqual(readPoint(s, { u: 0, v: 97 }), { x: 3, y: 0 })
+  for (const [k, amount] of [[1, 2], [2, 0], [3, 1]]) {
+    const { average } = pullOnLine(SHAPES.horn, s.terms, 'u', 40, k, 360)
+    assert.ok(Math.hypot(average.x - amount, average.y) < 1e-10)
+  }
+})
+
+test('a gesture is one undo, unrelated settings survive and a failed import preserves redo', () => {
+  const doc = new DonutDocument()
+  const original = doc.value
+  doc.edit({ terms: addNumber(original.terms, 7) })
+  const added = doc.value
+  for (let i = 1; i < 10; i++) doc.edit({ elevation: i }, 'tilt')
+  doc.commit()
+  doc.undo()
+  assert.equal(doc.value, added)
+  for (const patch of [{ zoom: null }, { loop: 'bad' }, { pin: { u: -12, v: 0 } }, { shapeId: 'constructor' },
+    { terms: [added.terms[0], added.terms[0]] }, { terms: [{ ...added.terms[0], n: 100 }] }]) {
+    const bad = JSON.parse(doc.save())
+    Object.assign(bad.scene, patch)
+    assert.throws(() => doc.open(JSON.stringify(bad)))
+    assert.equal(doc.value, added)
+    assert.ok(doc.canRedo)
+  }
+  doc.redo()
+  assert.equal(doc.value.elevation, 9)
+  assert.equal(doc.value.terms, added.terms)
+  doc.undo()
+  doc.undo()
+  assert.equal(doc.value, original)
+})
+
+test('independent spread calculations restore the caller even on an exception', () => {
+  const a = opening()
+  const b = { ...a, spread: 'rings' }
+  assert.notDeepEqual(readPoint(a), readPoint(b))
+  sample(b, () => {
+    assert.throws(() => sample(a, () => { throw Error('stop') }))
+    assert.equal(spreadNow(), 'rings')
+  })
+  assert.equal(spreadNow(), 'stripes')
+})
+
+test('all surfaces, presets and operations survive a file round trip', t => {
+  const s = opening()
+  for (const id of SHAPE_IDS) {
+    const shape = { ...s, ...position(id) }
+    for (const op of OPS) {
+      const next = { ...shape, terms: op.apply(shape.terms) }
+      assert.deepEqual(readPoint(decodeScene(encodeScene(next))), readPoint(next))
+    }
+  }
+  for (const preset of PRESETS) {
+    const next = recall(s, preset)
+    assert.deepEqual(readPoint(decodeScene(encodeScene(next))), readPoint(next), preset.id)
+  }
+  t.diagnostic([SHAPE_IDS.length, PRESETS.length, OPS.length].join(' / '))
+})
+
+test('each lesson can open directly without replaying UI actions', t => {
+  let steps = 0
+  for (const guide of GUIDES) for (let i = 0; i < guide.steps.length; i++) {
+    const { scene, text } = lesson(guide, i)
+    assert.doesNotMatch(text, /undefined|NaN|[{}]/, guide.id)
+    assert.doesNotThrow(() => encodeScene(scene), guide.id + ' ' + i)
+    steps++
+  }
+  t.diagnostic(GUIDES.length + ' guides, ' + steps + ' steps')
+})
+
+test('calculator parses degrees, variables, complex powers, scientific notation and errors safely', () => {
+  const scene = { ...opening(), probe: { u: 90, v: 0 } }
+  const calc = text => calculate(text, scene, { x: 4, y: 0 })
+  for (const [text, x, y] of [
+    ['(1+i)/(1-i)',0,1], ['sqrt(-4)',0,2], ['ans*z',0,4], ['2^3^2',512,0],
+    ['2*cis(u)+cis(3*u)',0,1], ['-3^2',-9,0], ['cos(60)+sin(30)',1,0],
+    ['1/1e-10',1e10,0], ['ln(e)+exp(0)',2,0], ['arg(-i)',270,0],
+    ['abs(z)^2-x^2-y^2',0,0], ['conj(i)*i',1,0], ['π−pi',0,0],
+  ]) {
+    const p = calc(text)
+    assert.ok(Math.hypot(p.x-x,p.y-y) < 1e-10, text)
+  }
+  for (const source of ['1/0','arg(0)','ln(-1)','tan(90)','0^0','sin(i)','1e500','x.y', '2i', '(', '', '2+'.repeat(151)])
+    assert.throws(() => calc(source), undefined, source)
+})
+
+test('derivatives and integrals agree with independent formulas and flag a cusp', () => {
+  assert.equal(integrate(x => x ** 3, 0, 2, 2), 4)
+  assert.equal(integrate(x => x ** 3, 2, 0, 2), -4)
+  assert.throws(() => integrate(Math.sin, 0, 1, 3))
+  assert.equal(differentiate(Math.abs, 0, -1, 1), null)
+  for (const t of [0,1]) {
+    const d = differentiate(x => x*x, t, 0, 1)
+    assert.ok(d.oneSided && Math.abs(d.first - 2*t) < 1e-9 && Math.abs(d.second-2) < 1e-6)
+  }
+  const c = calculus(opening())
+  assert.ok(Math.abs(c.area - 14/3*180/Math.PI) < 1e-5)
+  assert.ok(Math.abs(c.derivatives.first) < 1e-10)
+  assert.ok(Math.abs(c.derivatives.second - 7*(Math.PI/180)**2) < 1e-8)
+})
+
+test('every article catalog is searchable, including the live worked substitution on every surface', () => {
+  const all = catalog()
+  for (const [section, n] of [['Shapes',11],['Presets',108],['Codes',6],['Guides',33],['Apps',33]])
+    assert.equal(searchArticles(all, '', section).length,n,section)
+  assert.ok(searchArticles(all, 'geometric sum','Research').length)
+  for (const id of SHAPE_IDS) {
+    const live = worked({ ...opening(), ...position(id) })
+    assert.equal(live.filter(a => a.section === 'Operations').length,8)
+    assert.ok(live[0].paragraphs.some(p => p.includes('n = 3')))
+    assert.doesNotMatch(JSON.stringify(live), /undefined|NaN/)
+  }
+  assert.doesNotMatch(JSON.stringify(all), /\bNaN\b/)
+})
+
+test('the half-grid survey is reproducible and includes a destructive interference counterexample', () => {
+  const r = gridSurvey()
+  assert.deepEqual([r.rows.length,r.better,r.worse,r.unchanged],[1584,227,2,1355])
+  assert.ok(r.mismatch < 1e-10)
+  assert.equal(r.worst.id,'d-smeared')
+  const terms = presetTerms(PRESETS.find(p => p.id === r.worst.id))
+  const t = gridTrial(terms,1,5)
+  assert.ok(Math.abs(t.before - .5*Math.sin(Math.PI/24)) < 1e-10)
+  assert.ok(Math.abs(t.after - .25) < 1e-10)
+  assert.deepEqual(t.survivors,[1,11])
+  assert.throws(() => gridTrial(terms,.5,3))
+})
+
+test('the encyclopedia contains cited experiments with repeatable rows and settings from the registry', () => {
+  const { phase, cusps, coarseMax, ratio } = studies()
+  assert.deepEqual([phase.better,phase.worse,phase.unchanged],[239,119,2])
+  for (const [j,t] of phase.rows.entries()) {
+    const predicted = .5 * Math.abs(Math.cos((j - 165) * Math.PI / 360))
+    assert.ok(Math.abs(t.before-predicted) < 1e-10)
+    assert.ok(Math.abs(t.after-.25) < 1e-10)
+  }
+  assert.equal(cusps.rows.length,864)
+  assert.ok(Math.abs(coarseMax - 6.578634e-7) < 1e-12)
+  assert.ok(ratio > 1843 && ratio < 1845)
+  assert.equal(cusps.underestimated,0)
+  const sample = cusps.rows.find(r => r.n===16 && r.phase===125)
+  assert.ok(Math.abs(sample.mean-1.2720266285071)<1e-12)
+  assert.equal(tableCsv(cusps.rows).trim().split('\r\n').length,865)
+  const articles = catalog()
+  for (const a of articles) {
+    assert.ok(references(a).length >= (a.section === 'Research' ? 2 : 1))
+    assert.ok(references(a).every(r => new URL(r.url).protocol === 'https:' && r.scope.length > 20))
+  }
+  const [row] = controlArticles([{ key:'zoom', label:'Zoom', reading:'2×', app:'Camera', domain:'0.4× to 4×' }])
+  assert.match(row.summary,/Camera · 2×/)
+  assert.ok(row.paragraphs.some(p => p.includes('0.4× to 4×')))
+})

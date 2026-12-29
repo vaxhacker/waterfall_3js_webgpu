@@ -11,6 +11,7 @@ The SDK builds independently of the site release process.
 | `npm run sdk:pack` | Local `@waterfallsim/sdk` archive and import report in `.cache/sdk/` |
 | `npm run test:sdk` | Unit tests, clean archive installs, strict TypeScript consumer builds and standalone examples in `.cache/sdk/` |
 | `npm run test:sdk:browser` | Fresh installs, desktop and touch checks in Chrome, and stereo comparisons using offline audio |
+| `npm run sdk:donut -- --browser` | Build the [Donut Simulator](../../examples/donut/README.md) desktop and headless numerical example from installed SDK archives, then check offline Chrome |
 | `npm run sdk:studio` | Optional Studio archive and host imports in `.cache/sdk/` |
 | `npm run test:sdk:studio` | Rebuild the development host, Duet desktop, viewer and tools from installed archives |
 | `npm run test:sdk:studio -- --keep --check --browser` | Keep the external project, check types and exercise offline startup, desktop interactions and video capture with software WebGPU |

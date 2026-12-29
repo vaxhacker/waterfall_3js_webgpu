@@ -1,0 +1,190 @@
+import { DocumentHistory } from '@waterfallsim/sdk/history'
+import { defineDials, readDialPatch } from '@waterfallsim/sdk/parameters'
+import {
+  checkTerms, hundredth, newTermId, NUMBER_LIMIT, OPENING_PRESET, presetById, presetTerms,
+  ringCentre, setSpreadNow, SHAPES, SHAPE_IDS, spreadNow, storedPair,
+  type Preset, type ShapeId, type Spread, type Term, type UV,
+} from '@waterfallsim/donut/math'
+import { amountPlusOne } from '@waterfallsim/donut/math/row'
+import { SPREADS } from '@waterfallsim/donut/math/spreads'
+
+export const dials = defineDials({
+  azimuth: [-37.5, 'Orbit', -180, 180, 0.5, '°', 'Turn around the vertical axis'],
+  elevation: [30, 'Tilt', -89, 89, 0.5, '°', 'Look down from above or up from below'],
+  zoom: [1, 'Zoom', 0.4, 4, 0.01, '×', 'Magnify the surface'],
+  loopSize: [0.2, 'Loop radius', 0.1, 0.6, 0.01, '', 'Radius of the small circle'],
+  loopT: [0, 'Along path', 0, 1, 0.001, '', 'Trace the measured path from start to finish'],
+  tangent: [0.25, 'Tangent', 0, 1, 0.001, '', 'Fraction along the selected line'],
+  lower: [0, 'From', 0, 1, 0.001, '', 'Start of the signed integral'],
+  upper: [0.5, 'To', 0, 1, 0.001, '', 'End of the signed integral'],
+  positions: [4, 'Samples', 1, 16, 1, '', 'Number of evenly spaced positions'],
+  columns: [10, 'Columns', 5, 12, 1, '', 'Numbers per row'],
+  pullK: [3, 'Test number', -99, 99, 0.01, '', 'Turn back this many times before averaging'],
+})
+export const paints = ['direction', 'x', 'y', 'length', 'multiplicity'] as const
+export const reliefs = ['none', 'x', 'y', 'length', 'direction'] as const
+export type Paint = typeof paints[number]
+export type Relief = typeof reliefs[number]
+export type ReliefSize = 0 | 1 | 2 | 3
+export interface Scene extends Record<keyof typeof dials.defaults, number> {
+  shapeId: ShapeId
+  terms: Term[]
+  shelf: Term[]
+  component: 'x' | 'y' | 'length'
+  averaging: 'every' | 'finite'
+  figure: 'paper' | 'steps'
+  dark: boolean
+  channelX: boolean
+  channelY: boolean
+  trips: '1' | '2' | '4'
+  paint: Paint
+  relief: Relief
+  reliefSize: ReliefSize
+  spread: Spread
+  probe: UV
+  probe2: UV
+  pin: UV
+  labels: boolean
+  contours: boolean
+  paintAll: boolean
+  measure: 'off' | 'between' | 'loop'
+  loop: 'u' | 'v' | 'circle'
+  lineAxis: 'u' | 'v'
+}
+
+export function loops(id: ShapeId): Scene['loop'][] {
+  const { u, v } = SHAPES[id]
+  const choices: Scene['loop'][] = []
+  if (u.wraps) choices.push('u')
+  if (v.wraps) choices.push('v')
+  return [...choices, 'circle']
+}
+
+export function position(id: ShapeId, probe = SHAPES[id].start, loop = loops(id)[0]!) {
+  const step = SHAPES[id].u.unit ? 30 : 0.1
+  const u = probe.u + step > SHAPES[id].u.max ? probe.u - step : probe.u + step
+  return { shapeId: id, probe: { ...probe }, pin: { ...probe }, probe2: { u, v: probe.v },
+    loop: loops(id).includes(loop) ? loop : loops(id)[0]!, loopT: 0 }
+}
+
+export function opening(): Scene {
+  return {
+    ...dials.defaults, ...position('horn'), terms: presetTerms(presetById(OPENING_PRESET)!),
+    shelf: [], component: 'y', averaging: 'every', figure: 'paper', dark: true,
+    channelX: true, channelY: true, trips: '1',
+    paint: 'direction', relief: 'none', reliefSize: 1, spread: 'stripes',
+    labels: true, contours: false, paintAll: false, measure: 'off', lineAxis: 'u',
+  }
+}
+
+/** A list leaves the view alone. A scene additionally recalls the authored surface. */
+export function recall(s: Scene, preset: Preset): Scene {
+  const terms = presetTerms(preset)
+  const { scene, relief } = preset
+  if (!scene) return { ...s, terms, ...(relief ? { relief: relief.kind, reliefSize: relief.size } : {}) }
+  const probe = scene.probe ?? (scene.shape === s.shapeId ? s.probe : SHAPES[scene.shape].start)
+  return { ...s, ...(scene.shape === s.shapeId ? {} : position(scene.shape, probe, s.loop)),
+    terms, probe: { ...probe }, pin: { ...probe }, paint: scene.paint ?? 'direction',
+    relief: scene.relief ?? 'none', reliefSize: scene.reliefSize ?? s.reliefSize,
+    spread: scene.spread ?? 'stripes', contours: !!scene.contours, paintAll: !!scene.paintAll }
+}
+
+export function addNumber(terms: Term[], value: number): Term[] {
+  if (!Number.isFinite(value) || Math.abs(value) > NUMBER_LIMIT) throw RangeError('Choose a number from −99 to 99.')
+  const n = hundredth(value)
+  const existing = terms.find(t => t.n === n && t.m === 0)
+  if (!existing) return [...terms, { id: newTermId(), n, m: 0, amount: { x: 1, y: 0 } }]
+  const amount = amountPlusOne(existing.amount)
+  return amount === existing.amount ? terms : terms.map(t => t === existing ? { ...t, amount } : t)
+}
+
+/** The original surface functions sample their current spread synchronously.
+ * Scope that selection to a calculation, even for nested reads of two documents. */
+export function sample<T>(s: Scene, calculate: () => T): T {
+  const prior = spreadNow()
+  const centre = ringCentre()
+  setSpreadNow(s.spread, s.pin)
+  try { return calculate() } finally { setSpreadNow(prior, centre) }
+}
+
+export function readPoint(s: Scene, at = s.probe) {
+  return sample(s, () => storedPair(SHAPES[s.shapeId], s.terms, at.u, at.v))
+}
+
+function valid(ok: boolean): asserts ok {
+  if (!ok) throw TypeError('Invalid Donut Simulator scene.')
+}
+
+function validate(s: Scene) {
+  valid(!!s && SHAPE_IDS.includes(s.shapeId) && paints.includes(s.paint) && reliefs.includes(s.relief)
+    && [0, 1, 2, 3].includes(s.reliefSize) && SPREADS.some(p => p.id === s.spread)
+    && (s.spread === 'stripes' || s.paint !== 'multiplicity') && loops(s.shapeId).includes(s.loop)
+    && ['off', 'between', 'loop'].includes(s.measure) && ['u', 'v'].includes(s.lineAxis)
+    && ['x','y','length'].includes(s.component) && ['every','finite'].includes(s.averaging)
+    && ['paper','steps'].includes(s.figure) && ['1','2','4'].includes(s.trips)
+    && Number.isInteger(s.columns) && Number.isInteger(s.positions)
+    && [s.labels, s.contours, s.paintAll, s.dark, s.channelX, s.channelY].every(v => typeof v === 'boolean'))
+  readDialPatch(dials, Object.fromEntries((Object.keys(dials.defaults) as (keyof typeof dials.defaults)[]).map(k => [k, s[k]])))
+  for (const at of [s.probe, s.probe2, s.pin]) {
+    for (const axis of ['u', 'v'] as const) {
+      const c = SHAPES[s.shapeId][axis]
+      valid(!!at && Number.isFinite(at[axis]) && at[axis] >= c.min && at[axis] <= c.max)
+    }
+  }
+  valid(Array.isArray(s.terms) && Array.isArray(s.shelf))
+  const terms = validateTerms(s.terms)
+  const shelf = validateTerms(s.shelf)
+  return terms === s.terms && shelf === s.shelf ? s : { ...s, terms, shelf }
+}
+
+function validateTerms(terms: Term[]) {
+  valid(terms.length <= 512)
+  const ids = new Set<string>()
+  for (const t of terms) {
+    valid(!!t && typeof t.id === 'string' && /^[a-zA-Z0-9_-]{1,80}$/.test(t.id) && !ids.has(t.id)
+      && [t.n, t.m, t.amount?.x, t.amount?.y].every(Number.isFinite) && t.m === 0)
+    ids.add(t.id)
+  }
+  const checked = checkTerms(terms)
+  if (!checked.ok) throw RangeError(checked.why)
+  return checked.terms
+}
+
+export function encodeScene(scene: Scene) {
+  return JSON.stringify({ format: 'waterfallsim.donut', version: 1, scene: validate(scene) })
+}
+export function decodeScene(json: string): Scene {
+  const data = JSON.parse(json)
+  valid(data?.format === 'waterfallsim.donut' && data.version === 1)
+  const scene = validate(data.scene)
+  const fields = Object.keys(opening())
+  valid(Object.keys(scene).every(key => fields.includes(key)))
+  // File-local identities never collide with rows added after reopening.
+  const rows = (terms: Term[]) => terms.map(({ n, m, amount }) => ({ id: newTermId(), n, m, amount }))
+  return { ...scene, terms: rows(scene.terms), shelf: rows(scene.shelf) }
+}
+
+/** Applications share a history, never window-local copies of the settings. */
+export class DonutDocument {
+  private readonly history: DocumentHistory<Scene>
+  private readonly listeners = new Set<() => void>()
+  constructor(scene = opening()) { this.history = new DocumentHistory(validate(scene)) }
+  get value() { return this.history.value }
+  get canUndo() { return this.history.canUndo }
+  get canRedo() { return this.history.canRedo }
+  subscribe(listener: () => void) {
+    this.listeners.add(listener)
+    return () => { this.listeners.delete(listener) }
+  }
+  private notify() { for (const listener of this.listeners) listener() }
+  edit(patch: Partial<Scene>, gesture?: string) {
+    if (Object.entries(patch).every(([key, value]) => this.value[key as keyof Scene] === value)) return
+    this.history.edit(validate({ ...this.value, ...patch }), gesture)
+    this.notify()
+  }
+  commit() { this.history.commit() }
+  undo() { if (this.canUndo) { this.history.undo(); this.notify() } }
+  redo() { if (this.canRedo) { this.history.redo(); this.notify() } }
+  open(json: string) { this.edit(decodeScene(json)) }
+  save() { return encodeScene(this.value) }
+}

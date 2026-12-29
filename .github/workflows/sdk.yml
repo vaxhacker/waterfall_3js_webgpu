@@ -30,6 +30,8 @@ jobs:
         run: npm run test:sdk -- --browser
       - name: Boot the installed simulator, exercise Duet and test camera cleanup with software WebGPU
         run: npm run test:sdk:studio -- --check --browser
+      - name: Build the installed Donut numerical example and desktop and exercise them offline
+        run: npm run sdk:donut -- --browser
 
   simulator:
     name: WaterfallSim / ${{ matrix.suite }} ${{ matrix.shard }}
@@ -84,7 +86,7 @@ jobs:
         run: |
           npm run check:clean
           npm run lint
-          node_modules/.bin/biome lint --diagnostic-level=error examples packages/sdk
+          node_modules/.bin/biome lint --diagnostic-level=error examples packages/sdk packages/donut
       - name: Check the catalog and run the offline build in Chrome with software WebGPU
         if: matrix.suite == 'offline'
         run: |
