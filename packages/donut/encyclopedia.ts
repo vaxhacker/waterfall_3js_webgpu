@@ -30,6 +30,36 @@ export const handbook: Article[] = [
     'Open Apps and search by name. Numbers starts open. For a first experiment, clear the list in Waves. In Numbers add 1 twice, then 3 once. Try Length in Paint. Two crests stay bright with two dim valleys between them.',
     'Here is why. Write z = 2 cis A + cis 3A. Its squared length is 5 + 4 cos 2A. At 0° the arrows align and the length is 3. At 90° the arrows oppose and the length is 1. Check both coordinates in Position.',
     'Drag a window by its title, double-click to fold, resize from the corner or press Escape to close. The eye hides all windows and restores them. The picture stays read-only. Each tool has its own gestures.'),
+  app('A/B mix', 'Choose two presets and play the space between them.',
+    'Press / or choose A/B mix. The left end starts with the current surface. Choose a preset for each end or press A ↓ or B ↓ to capture the reading. The A and B buttons beside names in Presets also load a side. Move the rail or press the percentage buttons for the exact ends. Arrows step 1%, Shift with an arrow steps 10%. Double-click the fader for half.',
+    'Wave morph pairs rows of equal frequency in order. At fader fraction t the new amount is (1−t)cᴬ + tcᴮ. A missing amount is zero. Opposite arrows can disappear at halfway. Try an amount 1 at 0° against the same amount at 180°. The midpoint has length zero. In Cascade morph each successive row starts a little later.',
+    'Soft morph shows both rendered surfaces. Different shapes, spreads, paints, contours, relief or view layouts also use two surfaces. A list pair with more than 512 rows in total uses the same rule. The nearer surface supplies the instruments. The percentage is the position on the rail. In a dissolve the visible weight of the second picture is t²(3−2t).',
+    'Sweep travels toward the farther end of the selected range. Drag the upper markers to trim the loop. Time per pass controls one crossing. Delay holds at an end. Ping-pong returns, Pendulum eases, Restart and Reverse repeat in one direction, and Double back turns at 65% and 35% on the outward pass. Swap mirrors the fader while the same physical pass continues. Glide controls how a drag settles. Zero follows directly. At 110 ms a step from rest covers 95% of the distance in 0.11 seconds.',
+    'Keep mix closes the app while playback can continue. Save in Files to preserve the pair and reopen paused. Apply waves takes the current field. Use nearer side chooses a single surface during a dissolve. Editing the waves, camera or points also takes the reading into a new edit. Cancel mix restores the surface from before the mix.'),
+  app('Ruler', 'Compare the straight chord with the chosen route on the surface.',
+    'Choose Move A or Move B and drag in the coordinate map. The arrow keys nudge an endpoint. A is the white dot in Position. B is the other point in Measure. Show path draws the route in 3D. Reverse swaps the two. The map breaks a stroke where a coordinate wraps.',
+    'The chord is the straight 3D distance through space. The route uses the shorter coordinate differences and interpolates between them. This need not be the shortest surface path. On a Möbius crossing the transverse coordinate reverses. Pair distance compares the two stored complex values instead of 3D points. All distances use the base surface in model units, before relief.'),
+  app('Arc', 'Draw a directed portion of a compass circle.',
+    'Choose which end to move and drag the graduated dial. The starting direction is 0° to the right and positive angles run counterclockwise in the diagram. Set a signed sweep from −360° to 360°. Reverse sweep changes its sign. Draw on surface traces it around the white dot. A Measure path replaces this overlay.',
+    'For a planar circle of radius r and sweep θ in radians, length is r|θ|, chord is 2r|sin(θ/2)| and signed sector area is r²θ/2. With r = 0.2 and a quarter turn the length is π/10. Calculator evaluates pi/10. Compare with the actual sampled surface path and the two endpoint pairs.'),
+  app('Compass', 'Set a radius about the white dot and inspect a full circle.',
+    'Drag radially or type the radius. Draw circle shares the circle with Measure. Use Walk there to follow it. The radius also sets the arc in Arc. The flat reference is 2πr around and πr² inside.',
+    'The shape determines how a circle fits. A plane uses its own distance scale. A sphere advances along great circles at different bearings. A torus scales both coordinates using the local radii at the centre. A finite edge can clip the curve. The number shown is a sampled path length on that surface. Flat area is a comparison, not the area of a curved patch.'),
+  app('Protractor', 'Compare a physical angle at the pin with a change of phase.',
+    'Move A, the pin and B to form two arms. Offset pin moves it by half the second coordinate range when it starts on A. The pin also controls pin-based spreads. The map shows the coordinates. Read the angle on the circular dial because a flat map can distort angles.',
+    'Let p = A − pin and q = B − pin in three dimensions. The unsigned angle is atan2(|p × q|, p · q), from 0° to 180°. A zero arm leaves it undefined. The change of phase is the signed shortest turn between the stored pairs at A and B. A zero pair has no phase.'),
+  app('Inspector', 'Pick a point in 3D and examine its surface derivatives and waves.',
+    'Drag on the miniature to move the white dot. Use Position for hidden points or exact coordinates. Read the base XYZ, complex value, length and direction. Contributions lists each arrow before addition.',
+    'A displacement of one hundred-thousandth of each coordinate range estimates the tangent by differences. At an edge the available interval shrinks to one side. The cross product gives the oriented normal wherever the chart is regular. A coordinate singularity can give no normal even on a smooth surface. A Möbius normal is only local.'),
+  math('Fader motion', 'A critically damped spring follows the moving hand.',
+    'Call the error x = position − target and its velocity v. Between pointer updates x″ + 2ωx′ + ω²x = 0, so x(t) = [x₀ + (v₀ + ωx₀)t] exp(−ωt). Set ω = 4743.8645 divided by Glide in milliseconds. At one glide time the residual from rest is about 5%.',
+    'The fader discards velocity that points away from a new target and lands exactly when the residual falls below 0.00004 or crosses zero. Keyboard nudges skip the spring. This is the same integration used by the WaterfallSim scene crossfader.'),
+  math('Metric and length on a surface', 'A unit of angle is not a unit of distance.',
+    'For a parametrization P(u,v) set E = Pᵤ · Pᵤ, F = Pᵤ · Pᵥ and G = Pᵥ · Pᵥ. Then ds² = E du² + 2F du dv + G dv². The local area scale is √(EG−F²) = |Pᵤ × Pᵥ|. Angular derivatives here are per degree.',
+    'For a path P(t), length is the integral of |P′(t)|. The tools add 512 small chords and compare with 256 chords on the same route. Change on doubling reports their absolute difference. It cannot bound the error of an unresolved feature.'),
+  math('A/B interpolation and cancellation', 'A common frequency keeps its place as its arrow changes.',
+    'Write zᴬ and zᴮ in the same wave basis. Linearity gives z(t) = (1−t)zᴬ + tzᴮ at a fixed point. Its derivative with respect to the fader is zᴮ−zᴬ. A moving pin or observation point adds its own chain-rule term. The visible hue is calculated after the sum.',
+    'In Cascade morph, row j of N starts at 0.4j/max(1,N−1) with j counted from zero. Divide the remaining elapsed fraction by 0.6 and clamp to [0,1] to obtain h. Its blend is h²(3−2h), with zero slope at both ends. Soft morph applies the same easing to the two images.'),
   app('Numbers', 'Add a wave by tapping, typing or dropping a chip on the preview.',
     'Each new number n starts with size 1 and phase 0°. Adding the same number raises its size by 1 up to 3, keeping its phase. A larger size from an operation stays intact. Positive numbers turn counterclockwise, negative numbers reverse the turn, and zero adds a constant.',
     'Type −99 through 99. Whole turns join on a circular coordinate. The flat sheet accepts hundredths and the Möbius strip also admits half turns. The 2.5 chip deliberately lets you try a broken seam. A red join tells you that two answers meet at the same place.'),
@@ -88,7 +118,7 @@ export const handbook: Article[] = [
   app('The Maths', 'Substitute the current coordinates into the wave sum.',
     'Each row expands into cosine and sine components with the size, starting phase and shape factor already substituted. Add the x column and the y column separately. The worked examples in this encyclopedia follow your actual document.'),
   app('Presets', 'Browse starter lists, scenes, and brain teasers.',
-    'A list replaces the waves. A list marked with relief also changes the height rule. A full scene sets the surface and the displayed picture, with the pin at its selected position. Hover or focus a result to preview. Random scene chooses a complete picture. Undo reverses recall.'),
+    'A list replaces the waves. A list marked with relief also changes the height rule. A full scene sets the surface and the displayed picture, with the pin at its selected position. Hover or focus a result to preview. Use A or B beside a result to give it a side in A/B mix. Random scene chooses a complete picture. Undo reverses recall.'),
   app('Guides', 'Experiment one step at a time.',
     'Choose a guide and move with Back and Next. A highlighted action performs the next step. Drag the white dot to a gold target or choose Next to demonstrate it. Each step reconstructs its own example. Use this scene applies it to the document. Restore earlier scene takes you back to your starting point. Reading a guide alone changes nothing.'),
   app('Files', 'Take your scene with you.',
@@ -209,9 +239,16 @@ export function worked(s: Scene): Article[] {
 }
 
 export function catalog(): Article[] {
-  const { grid: survey, phase, cusps, coarseMax, ratio } = studies()
+  const { grid: survey, phase, cusps, compass, coarseMax, ratio } = studies()
   return sample(opening(), () => [
     ...handbook,
+    study('Compass experiment', 'Can a coarse compass distinguish curvature from polygon error?',
+      'Set a compass to r. On the unit sphere move a distance r along each meridian from the north pole. The endpoints lie in the plane z = cos r. Their circle has radius sin r and perimeter 2π sin r. Rotating the sphere gives the same prediction about any centre.',
+      'A regular N-sided polygon cuts corners. Its perimeter at radius R is 2NR sin(π/N). Divide the sphere polygon by the flat polygon sampled at the same bearings. The common factor cancels. The ratio should be sin(r)/r even with only 32 segments.',
+      'We tried every radius from 0.10 to 0.60 in steps of 0.01, at both poles and on the equator at longitude 37°. The sheet was centred at (0.5, 0.5). Each pair used 32 or 512 segments. No circle touched an edge.',
+      'Across ' + compass.rows.length + ' pairs, dividing the sphere reading by 2πr gave a maximum absolute ratio error of ' +
+        compass.rawError.toExponential(4) + '. Dividing by the measured plane perimeter reduced it to ' + compass.discrepancy.toExponential(4) +
+        '. This cancellation relies on matching regular polygons. Clipping, unequal spacing or other surface rules can break it.'),
     study('Catalog experiment', 'Computed by gridSurvey() from the installed wave lists.',
       survey.rows.length / 16 + ' eligible lists × 16 grids = ' + survey.rows.length + ' trials. ' +
       survey.better + ' improved, ' + survey.worse + ' worsened and ' + survey.unchanged + ' tied.',

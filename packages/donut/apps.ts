@@ -1,3 +1,5 @@
+import { PresetMixer } from '@waterfallsim/donut/mixer'
+import { SurveyTools } from '@waterfallsim/donut/instruments'
 import { preview as miniature } from '@waterfallsim/donut/preview'
 import { legend } from '@waterfallsim/donut/legend'
 import type { PaintRange } from '@waterfallsim/donut/surface/engine'
@@ -47,6 +49,7 @@ function picker(label: string, values: readonly string[], index: number, change:
  * these views. Only the Explorer calls reveal, once per setting row. */
 export class DonutApps {
   readonly apps: DonutApp[]
+  readonly mixer: PresetMixer
   private search = ''
   private filter = ''
   private readonly views: Record<string, Camera> = { line: LOOKS.corner, loop: LOOKS.corner }
@@ -72,18 +75,22 @@ export class DonutApps {
   private get fields() {
     if (this.s !== this.cached) {
       this.cached = this.s
-      this.registry = settings(this.s, (patch, group) => this.edit(patch, group))
+      this.registry = [...settings(this.s, (patch, group) => this.edit(patch, group)), ...this.mixer.settings()]
     }
     return this.registry
   }
 
   constructor(readonly doc: DonutDocument, private readonly update: () => void,
-    private readonly reveal?: (field: Setting) => void) {
+    private readonly reveal?: (field: Setting) => void, show?: (id: string) => void, keep?: () => void) {
+    this.mixer = new PresetMixer(doc, update, () => this.stopRun())
+    const tools = new SurveyTools(update,this.edit.bind(this))
+    const radius = () => fieldView(this.fields.find(f => f.key==='loopSize')!)
+    const finish = () => { if (!this.mixer.moving) this.doc.commit() }
     const app = (id: string, title: string, icon: DesktopApp['icon'], hint: string, view: () => TemplateResult,
       width = 370): DonutApp => ({
       id, title, icon, hint, width,
       view: () => html`<div class="instrument" @focusin=${() => { this.focus = id }}
-        @pointerdown=${() => { this.focus = id }} @lostpointercapture=${() => this.doc.commit()} @keyup=${() => this.doc.commit()} @change=${() => this.doc.commit()}>
+        @pointerdown=${() => { this.focus = id }} @lostpointercapture=${finish} @keyup=${finish} @change=${finish}>
         ${view()}${this.errorHome === id && this.error ? html`<p role="alert">${this.error}</p>` : nothing}${help(title)}</div>`,
     })
     const reference = new ReferenceApps(update)
@@ -99,6 +106,15 @@ export class DonutApps {
       app('chart', 'Number Chart', 'gallery', 'Toggle 0–99 and explore primes', () => this.chart(), 424),
       app('ops', 'Operations', 'shuffle', 'Shift, smear or transform the list', () => this.operations()),
       app('codes', 'Codes', 'calculator', 'Turn waves by their remainders', () => this.codes()),
+      app('mix', 'A/B mix', 'swap', 'Morph between presets, sweep and loop', () =>
+        this.mixer.view(this.fields, keep ?? (() => this.mixer.stop())),420),
+      app('ruler', 'Ruler', 'meter', 'Distance, surface length and chords', () => tools.ruler(this.s),394),
+      app('arc', 'Arc', 'replay', 'Draw a circular arc or sector', () =>
+        html`${tools.circle(this.s,false)}${this.controls('arc')}${radius()}`,380),
+      app('compass', 'Compass', 'pin', 'Draw a circle about the dot and set its radius', () =>
+        html`${tools.circle(this.s,true)}${radius()}`,380),
+      app('protractor', 'Protractor', 'meter', 'Angle between two chords at the pin', () => tools.protractor(this.s),390),
+      app('inspector', 'Inspector', 'search', 'Inspect XYZ, tangents, normal and each wave', () => tools.inspector(this.s),405),
       app('shape', 'Shape', 'layers', 'Choose one of eleven surfaces', () => this.shape()),
       app('spread', 'Spread', 'pin', 'Arrange waves around a pin', () => this.spread()),
       app('paint', 'Paint', 'similar', 'Colour, scales and level lines', () => this.paint()),
@@ -123,7 +139,7 @@ export class DonutApps {
       app('spectrum', 'Read Back', 'list', 'Recover amounts from the line', () => this.s.spread === 'stripes' ? spectrum(this.s) : html`<p>Read Back needs stripes to identify waves by number.</p>`),
       app('pull', 'Pull a Number', 'probe', 'Turn back and average a wave', () => this.pull()),
       app('math', 'The Maths', 'calculator', 'Work through the formula at the dot', () => this.math()),
-      app('presets', 'Presets', 'star', 'Recall lists or entire scenes', () => this.presets(), 426),
+      app('presets', 'Presets', 'star', 'Recall lists or entire scenes', () => this.presets(show), 426),
       app('guides', 'Guides', 'slideshow', 'Step through 33 experiments', () => this.guides(), 406),
       app('files', 'Files', 'folder', 'Save, reopen or start over', () => this.files()),
       app('history', 'History', 'clock', 'Undo or redo document edits', () => this.history()),
@@ -145,11 +161,12 @@ export class DonutApps {
   }
 
   private edit(patch: Partial<Scene>, group?: string) {
-    if (this.running) this.stop()
+    this.stop()
     this.attempt(() => this.doc.edit(patch, group))
   }
 
-  stop() {
+  stop() { this.mixer.stop(); this.stopRun() }
+  private stopRun() {
     if (!this.running) return
     window.clearInterval(this.timer)
     this.running = null
@@ -465,7 +482,7 @@ export class DonutApps {
           <output>x = ${plain(at.xText)}<br>y = ${plain(at.yText)}</output></section>`
       })}`)
   }
-  private presets() {
+  private presets(show?: (id:string) => void) {
     const s = this.s
     const list = PRESETS.filter(p => presetAvailable(p, s.shapeId) &&
       [p.name, p.group, p.says, p.scene?.shape].join(' ').toLowerCase().includes(this.filter.toLowerCase()))
@@ -479,12 +496,14 @@ export class DonutApps {
     return html`<button @click=${shuffle}>Random scene</button>
       <input type="search" placeholder="Find a list or scene" aria-label="Find preset" .value=${this.filter}
       @input=${(e: Event) => { this.filter = input(e).value; this.update() }}>
-      <small>${list.length} matches · Choose one to recall it. Undo restores the previous document.</small>
+      <small>${list.length} matches · Press a name to recall, or A or B to put it in the mix. Undo restores the previous document.</small>
       ${preview ? html`<div class="preset-mini"><b>${preview.name}</b>${miniature(recall(s, preview),'Preview of ' + preview.name)}</div>` : nothing}
-      ${list.map(p => html`<button class="entry" @pointerenter=${() => {this.preview = p.id; this.update()}}
+      ${list.map(p => html`<div class="preset-row"><button class="entry" @pointerenter=${() => {this.preview = p.id; this.update()}}
         @focus=${() => {this.preview = p.id; this.update()}} @click=${() => this.edit(recall(s, p))}>
         <small>${p.scene ? 'Scene · ' + SHAPES[p.scene.shape].name : p.relief ? 'List and relief' : 'Wave list'}</small>
-        <b>${p.name}</b>${p.says ? html`<small>${p.says}</small>` : nothing}</button>`)}`
+        <b>${p.name}</b>${p.says ? html`<small>${p.says}</small>` : nothing}</button>
+        ${(['a','b'] as const).map(side => html`<button aria-label=${'Set '+side.toUpperCase()+' to '+p.name}
+          @click=${() => { this.mixer.assign(side,p.id); show?.('mix') }}>${side.toUpperCase()}</button>`)}</div>`)}`
   }
   private guides() {
     const guide = GUIDES[this.guide]!
@@ -536,7 +555,7 @@ export class DonutApps {
       this.update()
     }
     return html`<h3>Donut scene · JSON</h3>
-      <p>Save the surface, waves, camera, pin and measurements together.</p>
+      <p>Save the surface, waves, camera, pin, drawing tools and both sides of an A/B mix. Playback opens paused.</p>
       <button class="primary" @click=${save}>Save scene</button>
       <label>Open scene<input type="file" accept=".json,application/json" @change=${load}></label>
       <button @click=${() => this.edit({ ...opening(), dark: this.s.dark })}>Start over</button>
@@ -552,7 +571,7 @@ export class DonutApps {
     return html`<div class="buttons">
       <button ?disabled=${!this.doc.canUndo} @click=${() => this.move(false)}>Undo</button>
       <button ?disabled=${!this.doc.canRedo} @click=${() => this.move(true)}>Redo</button>
-      </div><small>Each drag or run is one edit. Use Ctrl or ⌘ with Z to undo, Shift and Z to redo.</small>
+      </div><small>Each drag, run or sweep is one edit. Use Ctrl or ⌘ with Z to undo, Shift and Z to redo.</small>
       <output>${writeSum(SHAPES[this.s.shapeId], this.s.terms)}</output>`
   }
 

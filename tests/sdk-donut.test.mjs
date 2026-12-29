@@ -3,13 +3,14 @@ import { test } from 'node:test'
 import { build } from 'esbuild'
 
 const { outputFiles } = await build({
-  stdin: { contents: ['scene', 'math', 'guides', 'lessons', 'math/pull', 'math/analyse', 'calculator', 'calculus', 'research', 'encyclopedia', 'sources'].map(id =>
+  stdin: { contents: ['scene', 'math', 'morph', 'survey', 'guides', 'lessons', 'math/pull', 'math/analyse', 'calculator', 'calculus', 'research', 'encyclopedia', 'sources'].map(id =>
     "export * from '@waterfallsim/donut/" + id + "'").join('\n'), resolveDir: process.cwd() + '/packages/donut' },
   bundle: true, write: false, format: 'esm', platform: 'neutral', target: 'es2022',
 })
 const {
   DonutDocument, opening, recall, sample, position, readPoint, addNumber, encodeScene, decodeScene,
   SHAPE_IDS, SHAPES, PRESETS, GUIDES, lesson, pullOnLine, OPS, spreadNow,
+  startMix, mixScene, swapMix, blendRows, mixLayers, presetSlot, ruler, inspectPoint, arcReading,
   pullIndex, compareSpectrum, calculate, integrate, differentiate, calculus, gridTrial, gridSurvey, catalog, searchArticles, worked, presetTerms, studies, tableCsv, references, controlArticles,
 } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 
@@ -120,7 +121,7 @@ test('derivatives and integrals agree with independent formulas and flag a cusp'
 
 test('every article catalog is searchable, including the live worked substitution on every surface', () => {
   const all = catalog()
-  for (const [section, n] of [['Shapes',11],['Presets',108],['Codes',6],['Guides',33],['Apps',33]])
+  for (const [section, n] of [['Shapes',11],['Presets',108],['Codes',6],['Guides',33],['Apps',39]])
     assert.equal(searchArticles(all, '', section).length,n,section)
   assert.ok(searchArticles(all, 'geometric sum','Research').length)
   for (const id of SHAPE_IDS) {
@@ -143,6 +144,20 @@ test('the half-grid survey is reproducible and includes a destructive interferen
   assert.ok(Math.abs(t.after - .25) < 1e-10)
   assert.deepEqual(t.survivors,[1,11])
   assert.throws(() => gridTrial(terms,.5,3))
+})
+
+test('paired compass readings cancel chord error at every radius, including at both poles', () => {
+  const {compass} = studies()
+  assert.equal(compass.rows.length,306)
+  assert.ok(compass.rawError > .0016 && compass.rawError < .00161)
+  assert.ok(compass.discrepancy < 1e-12)
+  for (const {radius,segments,globe,plane,paired} of compass.rows) {
+    const polygon = 2*segments*Math.sin(Math.PI/segments)
+    assert.ok(Math.abs(globe - polygon*Math.sin(radius)) < 1e-12)
+    assert.ok(Math.abs(plane - polygon*radius) < 1e-12)
+    assert.ok(paired < 1 && Math.abs(paired - Math.sin(radius)/radius) < 1e-12)
+  }
+  assert.equal(tableCsv(compass.rows).trim().split('\r\n').length,307)
 })
 
 test('the encyclopedia contains cited experiments with repeatable rows and settings from the registry', () => {
@@ -193,4 +208,84 @@ test('a sparse running mean adds each sample at its own position, including the 
   assert.deepEqual([0,.23,.25,.4999,.5,.75,1].map(f => pullIndex(f,4)), [0,0,1,1,2,3,3])
   assert.equal(pullIndex(.9999,1),0)
   assert.throws(() => pullIndex(.5,0))
+})
+
+test('A/B blends coefficients, keeps unmatched rows and preserves both sides across swap and save', () => {
+  const s = opening(), mix = startMix(s)
+  assert.deepEqual(mixScene(s,mix).terms,s.terms)
+  assert.deepEqual(mixScene(s,{...mix,position:1}).terms,mix.b.deck.terms)
+  const oppose = s.terms.map(t => ({...t,amount:{x:-t.amount.x,y:-t.amount.y}}))
+  for (const row of blendRows(s.terms,oppose,.5)) assert.equal(Math.hypot(row.amount.x,row.amount.y),0)
+  for (const mode of ['Wave morph','Cascade morph','Soft morph']) {
+    for (const position of [0,.25,.5,.75,1]) {
+      const m = { ...mix,position,mode,from:235,to:777,pattern:'Restart' }
+      const mixed = mixScene(s,m)
+      const reversed = swapMix(m)
+      assert.deepEqual([reversed.from,reversed.to,reversed.pattern],[223,765,'Reverse'])
+      assert.deepEqual(mixScene(s,reversed).terms,mixed.terms)
+      const restored = decodeScene(encodeScene(mixed))
+      assert.deepEqual(readPoint(restored),readPoint(mixed))
+      assert.deepEqual(readPoint(mixScene(restored,restored.mix)),readPoint(mixed))
+      assert.equal(mixLayers(m).dual,mode==='Soft morph')
+    }
+  }
+  const half = mixScene(s,{...mix,position:.5})
+  for (let u = 0; u < 360; u+=9) {
+    const at = {u,v:87}
+    const a = readPoint(s,at), b = readPoint({ ...s, ...mix.b.deck },at), p = readPoint(half,at)
+    assert.ok(Math.hypot(p.x-.5*(a.x+b.x),p.y-.5*(a.y+b.y)) < 1e-10)
+  }
+})
+
+test('all gallery decks mix, validate and restore. A sweep is one reversible edit', () => {
+  const doc = new DonutDocument()
+  const s = doc.value
+  const m = startMix(s)
+  for (const p of PRESETS) {
+    const b = presetSlot(s,p.id)
+    const scene = mixScene(s,{...m,b,position:.5})
+    const rebuilt = decodeScene(encodeScene(scene))
+    assert.deepEqual(readPoint(rebuilt),readPoint(scene),p.id)
+    assert.equal(mixScene(s,{...m,b,position:1}).shapeId,b.deck.shapeId)
+  }
+  for (let i=1; i<=100; i++) doc.edit(mixScene(s,{...m,position:i/100}),'ab-play')
+  doc.commit()
+  doc.undo()
+  assert.equal(doc.value,s)
+  doc.redo()
+  assert.equal(doc.value.mix.position,1)
+  doc.edit({probe:{u:33,v:22}})
+  assert.equal(doc.value.mix,null)
+  doc.undo()
+  for (const bad of [{to:0},{seconds:0},{position:1.1},{pattern:'other'},{a:{...m.a,deck:{...m.a.deck,mix:null}}}]) {
+    assert.throws(() => doc.edit({mix:{...m,...bad}}))
+  }
+  const legacy = JSON.parse(doc.save())
+  for (const key of ['mix','showArc','arcSweep','arcStart']) delete legacy.scene[key]
+  assert.equal(decodeScene(JSON.stringify(legacy)).arcSweep,90)
+})
+
+test('ruler, compass, arcs, angle and differential geometry agree with analytic examples', () => {
+  const flat = { ...opening(), ...position('sheet'), probe:{u:.5,v:.5}, probe2:{u:.7,v:.5},pin:{u:.5,v:.7} }
+  const r = ruler(flat)
+  assert.ok(Math.abs(r.chord-.44)<1e-10 && Math.abs(r.length-r.chord)<1e-10)
+  assert.ok(Math.abs(r.angle-45)<1e-9)
+  assert.equal(ruler({...flat,pin:flat.probe}).angle,null)
+  const p = inspectPoint(flat)
+  assert.ok(Math.abs(p.area-4.84)<1e-9 && Math.abs(p.F)<1e-9)
+  const quarter = arcReading(flat)
+  assert.ok(Math.abs(quarter.length-Math.PI/10)<2e-7)
+  assert.ok(Math.abs(quarter.chord-Math.SQRT2*.2)<1e-10)
+  assert.ok(Math.abs(quarter.flatSector-Math.PI/100)<1e-10)
+  const reversed = arcReading({...flat,arcSweep:-90})
+  assert.equal(reversed.flatSector,-quarter.flatSector)
+  const torus = {...opening(), ...position('donut'),probe:{u:350,v:0},probe2:{u:10,v:0}}
+  assert.ok(Math.abs(ruler(torus).length - 1.42*Math.PI/9) < 1e-6)
+  assert.equal(ruler(torus).du,20)
+  for (const id of SHAPE_IDS) {
+    const s = {...opening(), ...position(id)}
+    const ring = arcReading(s,true)
+    assert.ok(Number.isFinite(ring.length) && ring.chord<1e-8,id)
+    assert.ok(Number.isFinite(inspectPoint(s).area),id)
+  }
 })

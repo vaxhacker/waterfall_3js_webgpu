@@ -44,8 +44,9 @@ try {
   run('headless.mjs')
   await copyFile(join(folder, 'donut.html'), join(output, 'donut.html'))
   if (process.argv.includes('--browser')) {
-    const { checkDonut } = await import('../tests/donut-browser.mjs')
+    const { checkDonut, checkTransport } = await import('../tests/donut-browser.mjs')
     await checkDonut(folder)
+    await checkTransport(folder)
   }
 } finally {
   if (keep) console.log('Consumer project:', folder)

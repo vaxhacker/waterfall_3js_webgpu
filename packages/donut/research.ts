@@ -2,7 +2,8 @@ import { calculus } from '@waterfallsim/donut/calculus'
 import {
   add, cis, lengthOf, mul, PRESETS, presetTerms, scale, SHAPES, storedPair, ZERO, type Pair, type Term,
 } from '@waterfallsim/donut/math'
-import { opening, sample } from '@waterfallsim/donut/scene'
+import { arcReading } from '@waterfallsim/donut/survey'
+import { opening, position, sample } from '@waterfallsim/donut/scene'
 
 /** Measure the coefficient of k by direct sampling. Shift the sample grid
  * by offset sample spacings without changing the angles used for demodulation. */
@@ -95,13 +96,40 @@ export function cuspSurvey() {
   return { rows, expected, largest, underestimated: underestimated.length }
 }
 
+/**
+ * Compare equal angular meshes on a plane and sphere. Divide the two
+ * measured perimeters before comparing with the small-circle identity.
+ */
+export function compassSurvey() {
+  const base = opening()
+  const sheet = { ...base, ...position('sheet'), probe:{u:.5,v:.5} }
+  const sphere = { ...base, ...position('sphere') }
+  const rows = []
+  for (let i = 10; i <= 60; i++) {
+    const radius = i/100
+    const expected = Math.sin(radius)/radius
+    for (const segments of [32,512]) {
+      const plane = arcReading({...sheet,loopSize:radius},true,segments).length
+      for (const colatitude of [0,90,180]) {
+        const s = { ...sphere, loopSize:radius, probe:{u:37,v:colatitude} }
+        const globe = arcReading(s,true,segments).length
+        const raw = globe/(2*Math.PI*radius), paired = globe/plane
+        rows.push({radius,segments,colatitude,plane,globe,expected,raw,paired,
+          rawError:Math.abs(raw-expected),error:Math.abs(paired-expected)})
+      }
+    }
+  }
+  return { rows, discrepancy:Math.max(...rows.map(row => row.error)),
+    rawError:Math.max(...rows.map(row => row.rawError)) }
+}
+
 export function studyData() {
   const grid = gridSurvey()
   const phase = phaseSweep(presetTerms(PRESETS.find(p => p.id === 'd-smeared')!),1,5)
   const cusps = cuspSurvey()
   const coarsePhases = cusps.rows.filter(r => r.phase%30 === 0)
   const coarseMax = Math.max(...coarsePhases.map(r => r.error))
-  return { grid, phase, cusps, coarseMax, ratio: cusps.largest.error/coarseMax }
+  return { grid, phase, cusps, compass:compassSurvey(), coarseMax, ratio: cusps.largest.error/coarseMax }
 }
 
 export function tableCsv(rows: readonly Record<string,string | number>[]) {

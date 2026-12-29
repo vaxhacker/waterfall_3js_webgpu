@@ -3,6 +3,7 @@ import { requiredElements } from '@waterfallsim/sdk/dom'
 import { Desktop, appsButton, appsButtonStyles } from '@waterfallsim/studio/ui/desktop'
 import { foundation } from '@waterfallsim/studio/ui/foundation'
 import { icon } from '@waterfallsim/studio/ui/icons'
+import { mixLayers } from '@waterfallsim/donut/morph'
 import { DonutApps } from '@waterfallsim/donut/apps'
 import { DonutDocument, opening, sample, type Scene } from '@waterfallsim/donut/scene'
 import { DonutRenderer } from '@waterfallsim/donut/renderer'
@@ -21,8 +22,10 @@ export class DonutDesktop extends LitElement {
   static override styles = [...foundation, appsButtonStyles, styles, bookStyles]
   readonly desktop = new Desktop(this, () => this.find('.trigger').focus())
   readonly model = new DonutDocument(preferredScene())
-  readonly tools = new DonutApps(this.model, () => this.requestUpdate(), field => void this.reveal(field))
+  readonly tools = new DonutApps(this.model, () => this.requestUpdate(), field => void this.reveal(field),
+    id => void this.launch(id), () => this.desktop.close('mix'))
   private surface: DonutRenderer | undefined
+  private secondary: DonutRenderer | undefined
   private unsubscribe?: () => void
   private expanded = false
   private hiddenApps = false
@@ -44,6 +47,11 @@ export class DonutDesktop extends LitElement {
 
   private readonly shortcut = (e: KeyboardEvent) => {
     if (e.defaultPrevented || e.isComposing || this.find('#launcher').matches(':popover-open')) return
+    if (e.key === '/' && !e.ctrlKey && !e.metaKey && !(e.composedPath()[0] instanceof HTMLInputElement)) {
+      e.preventDefault()
+      void this.launch('mix')
+      return
+    }
     if (e.key === 'Escape' && !this.hiddenApps && this.desktop.active) {
       e.preventDefault()
       this.desktop.close(this.desktop.active)
@@ -74,6 +82,8 @@ export class DonutDesktop extends LitElement {
     this.ownerDocument.removeEventListener('keydown', this.bodyShortcut)
     this.unsubscribe?.()
     this.tools.stop()
+    this.secondary?.dispose()
+    this.secondary = undefined
     this.surface?.dispose()
     this.surface = undefined
     super.disconnectedCallback()
@@ -95,6 +105,8 @@ export class DonutDesktop extends LitElement {
     await this.launch(field.owner)
     if (this.desktop.active !== field.owner) return
     const row = this.find('#desktop-' + field.owner).querySelector<HTMLElement>('[data-key="' + field.key + '"]')
+    const section = row?.closest('details')
+    if (section) section.open = true
     row?.scrollIntoView({ block: 'nearest' })
     row?.querySelector<HTMLElement>('input,select,button')?.focus({ preventScroll: true })
   }
@@ -120,7 +132,21 @@ export class DonutDesktop extends LitElement {
         }
       }
     }
-    this.surface.draw(s)
+    const layers = s.mix && mixLayers(s.mix)
+    const pane = this.find('#second')
+    if (layers?.dual && layers.t > 0 && layers.t < 1) {
+      this.secondary ??= new DonutRenderer(pane,this.find('#second-labels'))
+      this.surface.draw({ ...s, ...layers.a, labels:s.labels && layers.t < .5 })
+      this.secondary.draw({ ...s, ...layers.b, labels:s.labels && layers.t >= .5 })
+      pane.style.opacity = String(layers.opacity)
+    } else {
+      pane.style.opacity = '0'
+      this.surface.draw(s)
+    }
+    if (!layers?.dual && this.secondary) {
+      this.secondary.dispose()
+      this.secondary = undefined
+    }
     if (!this.hiddenApps) {
       for (const canvas of this.renderRoot.querySelectorAll<HTMLCanvasElement>('.finder:not([data-view=camera])')) {
         drawMap(canvas, s, canvas.dataset.view as 'probe' | 'probe2' | 'pin')
@@ -144,13 +170,13 @@ export class DonutDesktop extends LitElement {
       }
     }
     return html`<main id="stage" class=${clear ? 'full' : ''} inert>
-      <div id="labels"></div>
+      <div id="labels"></div><div id="second"><div id="second-labels"></div></div>
       ${s.paintAll ? html`<div class="quad">${['Direction','X','Y','Length'].map(name => html`<b>${name}</b>`)}</div>` : ''}
       </main>
       <nav class="glass" aria-label="Donut Simulator">
         ${appsButton(this.expanded, showMenu)}<b>Donut Simulator</b>
         <button class="menu" aria-label="Browse apps" @click=${showMenu}>Apps ${icon('down', 13)}</button>
-        ${this.tools.apps.filter(app => ['numbers','shape','paint','camera','calculator','encyclopedia','explorer'].includes(app.id)).map(app =>
+        ${this.tools.apps.filter(app => ['numbers','mix','shape','ruler','inspector','calculator','encyclopedia','explorer'].includes(app.id)).map(app =>
           html`<button class="quick" ?data-active=${this.desktop.active === app.id && !clear}
             @click=${() => this.launch(app.id)}>${icon(app.icon, 16)}${app.title}</button>`)}
         <button title=${this.hiddenApps ? 'Restore windows' : 'Show desktop'}
@@ -174,7 +200,7 @@ export class DonutDesktop extends LitElement {
         ${apps.length === 0 ? 'No apps match.' : ''}
       </div>
       <footer class=${clear ? 'full' : ''}><b>${SHAPES[s.shapeId].name}</b>
-        <span>${s.terms.length} ${s.terms.length === 1 ? 'wave' : 'waves'} · ${s.spread} · ${s.paintAll ? 'four views' : s.paint}</span>
+        <span>${s.mix ? 'A/B · '+Math.round(s.mix.position*100)+'% B · ' : ''}${s.terms.length} ${s.terms.length === 1 ? 'wave' : 'waves'} · ${s.spread} · ${s.paintAll ? 'four views' : s.paint}</span>
         ${this.note ? html`<small role="status">${this.note}</small>` : ''}</footer>
       ${this.desktop.windows(this.hiddenApps)}`
   }

@@ -126,7 +126,7 @@ export function classify(edge, rules) {
     return fail('Unregistered Donut implementation')
   }
   if (donut && /^packages\/donut\/(math[./]|scene\.)/.test(file) &&
-    !/^@waterfallsim\/(donut\/math(?:\/|$)|sdk\/(?:history|parameters)$)/.test(id))
+    !/^@waterfallsim\/(donut\/math(?:\/|$)|sdk\/(?:history|parameters|sweep)$)/.test(id))
     return fail('Donut math and scene data must be independent of rendering')
   if ((donut || example) && rules.extension.has(id)) return
   const owner = coreOwner(file)

@@ -1,12 +1,12 @@
-# Sampling a finite wave field
+# Measuring waves and surface paths
 
-Three reproducible numerical experiments for Donut Simulator. The measurements and local
+Four reproducible numerical experiments for Donut Simulator. The measurements and local
 derivations below are original work for the example. The underlying quadrature and Fourier
 identities are established mathematics. No claim of priority is intended.
 
 The data come from [Math Donuts at 76149d957](https://github.com/vaxhacker/math-donuts/tree/76149d957dde2766475843d794f10cebc6ce7843/src/core).
 The example preserves its authored frequencies and amounts, including their rounding.
-In Encyclopedia open Research to download the three CSV tables or inspect the working diagrams.
+In Encyclopedia open Research to download the four CSV tables or inspect the working diagrams.
 Run `node --test tests/sdk-donut.test.mjs` for the numerical checks. The public
 [research module](../../packages/donut/research.ts) provides the data independently of the UI.
 
@@ -75,16 +75,42 @@ reflection. The 5° sweep includes other alignments. This local calculation expl
 phase sensitivity where the resolution is 32 steps per cycle. The complete finite sweep
 is the evidence for the reported maxima.
 
+## Can a coarse compass distinguish sphere curvature from polygon error?
+
+On a unit sphere, moving the compass distance r from the north pole at all bearings gives
+a [small circle](https://mathworld.wolfram.com/SmallCircle.html) at height cos r. Its radius
+in that plane is sin r. Rotating the construction puts the centre anywhere on the sphere.
+The ratio of the spherical circumference to a plane circumference at the same compass
+setting is sin(r)/r. At r = 0.60 the spherical circumference is about 5.893% shorter.
+
+The Arc and Compass tools estimate [arc length](https://mathworld.wolfram.com/ArcLength.html)
+using chords. An inscribed regular N-gon has perimeter 2NR sin(π/N) on a circle of radius R.
+This underestimates the perimeter. Taking the ratio of two polygons with equal N and
+uniform bearing steps cancels the factor 2N sin(π/N).
+
+`compassSurvey()` uses `arcReading` for both measurements. We tested all 51 radius stops,
+0.10 through 0.60, on the sheet at (0.5, 0.5) and on the unit sphere at longitude 37°
+and colatitudes 0°, 90° and 180°. For each pair we tested 32 and 512 segments. The CSV
+gives both perimeters, the exact ratio, the raw ratio using 2πr in the denominator and
+the paired ratio using the sheet polygon. Both errors are absolute differences from sin(r)/r.
+
+With 32 sides the maximum raw error was 0.00160293. With 512 it was 0.00000626446.
+Across 306 pairs the maximum paired error was below 2 × 10⁻¹⁴ in the Node run.
+These results test the compass implementation, including its special direction rule at
+the poles. The sheet never clipped a curve. Uneven bearings, clipping and a torus with
+a changing local radius invalidate the regular polygon argument.
+
 ## Reproduce from a separate project
 
 ```ts
 import { studyData, tableCsv } from '@waterfallsim/donut/research'
 
-const { grid, phase, cusps, coarseMax, ratio } = studyData()
+const { grid, phase, cusps, compass, coarseMax, ratio } = studyData()
 console.log(grid.better, grid.worse, grid.unchanged, grid.mismatch)
 console.log(phase.better, phase.worse, phase.unchanged)
 console.log(coarseMax, cusps.largest.error, ratio)
-console.log(tableCsv(cusps.rows))
+console.log(compass.rawError, compass.discrepancy)
+console.log(tableCsv(compass.rows))
 ```
 
 The full source list for the book, including winding number, complex calculus, numerical

@@ -9,6 +9,14 @@ export const sources = {
   alias: cite('L. N. Trefethen and J. A. C. Weideman (2014). The Exponentially Convergent Trapezoidal Rule. SIAM Review 56, 385–458.',
     'https://people.maths.ox.ac.uk/trefethen/sirev56-3_385.pdf#page=11',
     '§3, equations 3.7–3.10 and Figure 3.1 explain why a uniform grid retains integer multiples of its sample count. Our studies apply this after turning back by k.'),
+  circle: cite('Wolfram MathWorld · Small Circle', 'https://mathworld.wolfram.com/SmallCircle.html',
+    'Geometry of the intersection of a sphere with an offset plane. The paired polygon comparison is derived here.'),
+  metric: cite('Eric W. Weisstein · First Fundamental Form', 'https://mathworld.wolfram.com/FirstFundamentalForm.html',
+    'Equations 3–6 give the metric coefficients in surface coordinates.'),
+  length: cite('Wolfram MathWorld · Arc Length', 'https://mathworld.wolfram.com/ArcLength.html',
+    'Equations 1–3 relate a curve length to its speed and give the planar circular case.'),
+  sector: cite('Wolfram MathWorld · Circular Sector', 'https://mathworld.wolfram.com/CircularSector.html',
+    'Plane sector area and its relationship to the radius and arc.'),
   series: dlmf('1.8','Fourier Series','Trigonometric and complex coefficients and conventions for a full period.'),
   complex: dlmf('1.9','Calculus of a Complex Variable','Modulus, phase and the exponential representation of a pair.'),
   diff: dlmf('3.4','Differentiation','Interpolation formulas for equally spaced nodes. The step size and corner test are simulator choices.'),
@@ -33,6 +41,10 @@ export const sources = {
 export function references(article: Article): Citation[] {
   const { title: t, section } = article
   const s = sources
+  if (/^(Ruler|Inspector|Protractor|Metric and length)/.test(t)) return [s.metric,s.length,s.original]
+  if (/^Compass/.test(t)) return [s.circle,s.length,s.original]
+  if (t === 'Arc') return [s.length,s.sector,s.original]
+  if (/^A\/B/.test(t)) return [s.complex,s.original]
   if (section === 'Research') return [/Simpson|cusp/i.test(t) ? s.simpson : s.alias, s.original]
   if (/zeta|Riemann/i.test(t)) return [s.zeros,s.table,s.original]
   if (/mobius|möbius|half twist/i.test(t)) return [s.twist,s.original]

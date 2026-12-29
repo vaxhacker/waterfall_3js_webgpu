@@ -1,3 +1,4 @@
+import { validSweep, type Sweep } from '@waterfallsim/sdk/sweep'
 import { DocumentHistory } from '@waterfallsim/sdk/history'
 import { defineDials, readDialPatch } from '@waterfallsim/sdk/parameters'
 import {
@@ -17,6 +18,8 @@ export const dials = defineDials({
   tangent: [0.25, 'Tangent', 0, 1, 0.001, '', 'Fraction along the selected line'],
   lower: [0, 'From', 0, 1, 0.001, '', 'Start of the signed integral'],
   upper: [0.5, 'To', 0, 1, 0.001, '', 'End of the signed integral'],
+  arcStart: [0, 'Start angle', 0, 360, 1, '°', 'Bearing on the compass circle'],
+  arcSweep: [90, 'Arc sweep', -360, 360, 1, '°', 'Positive turns counterclockwise in the compass diagram'],
   positions: [4, 'Samples', 1, 16, 1, '', 'Number of evenly spaced positions'],
   columns: [10, 'Columns', 5, 12, 1, '', 'Numbers per row'],
   pullK: [3, 'Test number', -99, 99, 0.01, '', 'Turn back this many times before averaging'],
@@ -26,7 +29,24 @@ export const reliefs = ['none', 'x', 'y', 'length', 'direction'] as const
 export type Paint = typeof paints[number]
 export type Relief = typeof reliefs[number]
 export type ReliefSize = 0 | 1 | 2 | 3
+export const deckKeys = ['shapeId','terms','probe','pin','probe2','paint','relief','reliefSize','spread',
+  'contours','paintAll','loop','azimuth','elevation','zoom'] as const
+export type Deck = Pick<Scene, typeof deckKeys[number]>
+export type Slot = { title: string; preset: string; deck: Deck }
+export const blends = ['Wave morph','Cascade morph','Soft morph'] as const
+export interface Mix extends Sweep {
+  a: Slot
+  b: Slot
+  original: Deck
+  position: number
+  flipped: boolean
+  mode: typeof blends[number]
+  seconds: number
+  glideMs: number
+}
 export interface Scene extends Record<keyof typeof dials.defaults, number> {
+  mix: Mix | null
+  showArc: boolean
   shapeId: ShapeId
   terms: Term[]
   shelf: Term[]
@@ -70,7 +90,7 @@ export function position(id: ShapeId, probe = SHAPES[id].start, loop = loops(id)
 export function opening(): Scene {
   return {
     ...dials.defaults, ...position('horn'), terms: presetTerms(presetById(OPENING_PRESET)!),
-    shelf: [], component: 'y', averaging: 'every', figure: 'paper', dark: true,
+    mix: null, showArc: false, shelf: [], component: 'y', averaging: 'every', figure: 'paper', dark: true,
     channelX: true, channelY: true, trips: '1',
     paint: 'direction', relief: 'none', reliefSize: 1, spread: 'stripes',
     labels: true, contours: false, paintAll: false, measure: 'off', lineAxis: 'u',
@@ -81,10 +101,10 @@ export function opening(): Scene {
 export function recall(s: Scene, preset: Preset): Scene {
   const terms = presetTerms(preset)
   const { scene, relief } = preset
-  if (!scene) return { ...s, terms, ...(relief ? { relief: relief.kind, reliefSize: relief.size } : {}) }
+  if (!scene) return { ...s, mix: null, terms, ...(relief ? { relief: relief.kind, reliefSize: relief.size } : {}) }
   const probe = scene.probe ?? (scene.shape === s.shapeId ? s.probe : SHAPES[scene.shape].start)
   return { ...s, ...(scene.shape === s.shapeId ? {} : position(scene.shape, probe, s.loop)),
-    terms, probe: { ...probe }, pin: { ...probe }, paint: scene.paint ?? 'direction',
+    terms, mix: null, probe: { ...probe }, pin: { ...probe }, paint: scene.paint ?? 'direction',
     relief: scene.relief ?? 'none', reliefSize: scene.reliefSize ?? s.reliefSize,
     spread: scene.spread ?? 'stripes', contours: !!scene.contours, paintAll: !!scene.paintAll }
 }
@@ -123,7 +143,7 @@ function validate(s: Scene) {
     && ['x','y','length'].includes(s.component) && ['every','finite'].includes(s.averaging)
     && ['paper','steps'].includes(s.figure) && ['1','2','4'].includes(s.trips)
     && Number.isInteger(s.columns) && Number.isInteger(s.positions)
-    && [s.labels, s.contours, s.paintAll, s.dark, s.channelX, s.channelY].every(v => typeof v === 'boolean'))
+    && [s.showArc, s.labels, s.contours, s.paintAll, s.dark, s.channelX, s.channelY].every(v => typeof v === 'boolean'))
   readDialPatch(dials, Object.fromEntries((Object.keys(dials.defaults) as (keyof typeof dials.defaults)[]).map(k => [k, s[k]])))
   for (const at of [s.probe, s.probe2, s.pin]) {
     for (const axis of ['u', 'v'] as const) {
@@ -132,6 +152,21 @@ function validate(s: Scene) {
     }
   }
   valid(Array.isArray(s.terms) && Array.isArray(s.shelf))
+  if (s.mix !== null) {
+    const m = s.mix
+    valid(!!m && typeof m.flipped === 'boolean' && blends.includes(m.mode) && validSweep(m)
+      && [m.position,m.seconds].every(Number.isFinite)
+      && Number.isInteger(m.glideMs) && m.glideMs >= 0 && m.glideMs <= 500
+      && m.position >= 0 && m.position <= 1 && m.seconds >= .25 && m.seconds <= 60)
+    for (const slot of [m.a,m.b]) {
+      valid(!!slot && typeof slot.title === 'string' && slot.title.length <= 200 &&
+        typeof slot.preset === 'string' && (slot.preset === '' || !!presetById(slot.preset)))
+    }
+    for (const deck of [m.a.deck,m.b.deck,m.original]) {
+      valid(!!deck && Object.keys(deck).length === deckKeys.length && deckKeys.every(key => Object.hasOwn(deck,key)))
+      validate({ ...s, ...deck, mix: null })
+    }
+  }
   const terms = validateTerms(s.terms)
   const shelf = validateTerms(s.shelf)
   return terms === s.terms && shelf === s.shelf ? s : { ...s, terms, shelf }
@@ -156,11 +191,14 @@ export function encodeScene(scene: Scene) {
 export function decodeScene(json: string): Scene {
   const data = JSON.parse(json)
   valid(data?.format === 'waterfallsim.donut' && data.version === 1)
-  const scene = validate(data.scene)
+  const scene = validate({ mix: null, showArc: false, arcStart: 0, arcSweep: 90, ...data.scene })
   const fields = Object.keys(opening())
   valid(Object.keys(scene).every(key => fields.includes(key)))
   // File-local identities never collide with rows added after reopening.
   const rows = (terms: Term[]) => terms.map(({ n, m, amount }) => ({ id: newTermId(), n, m, amount }))
+  if (scene.mix) {
+    for (const deck of [scene.mix.original, scene.mix.a.deck, scene.mix.b.deck]) deck.terms = rows(deck.terms)
+  }
   return { ...scene, terms: rows(scene.terms), shelf: rows(scene.shelf) }
 }
 
@@ -179,7 +217,9 @@ export class DonutDocument {
   private notify() { for (const listener of this.listeners) listener() }
   edit(patch: Partial<Scene>, gesture?: string) {
     if (Object.entries(patch).every(([key, value]) => this.value[key as keyof Scene] === value)) return
-    this.history.edit(validate({ ...this.value, ...patch }), gesture)
+    // An edit to a mixed surface takes the current reading as a new scene.
+    const detach = this.value.mix && !('mix' in patch) && deckKeys.some(key => key in patch)
+    this.history.edit(validate({ ...this.value, ...(detach ? { mix: null } : {}), ...patch }), gesture)
     this.notify()
   }
   commit() { this.history.commit() }

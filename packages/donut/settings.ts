@@ -49,6 +49,9 @@ export function settings(s: Scene, edit: Edit): Setting[] {
         selectField({ label }, options.map(v => html`<option value=${v} .selected=${value === v}>${text(v)}</option>`),
           v => edit(patch(v as T)))}</div>` })
   }
+  fields.push({ key: 'showArc', owner: 'arc', label: 'Draw on surface', reading: s.showArc ? 'On' : 'Off',
+    domain: 'On · Off', control: () => toggleButton({ text: 'Draw on surface', pressed: s.showArc },
+      () => edit({ showArc: !s.showArc, ...(s.showArc ? {} : { measure: 'off' as const }) })) })
   choice('calculus', 'component', 'Function', s.component, ['x','y','length'], component => ({ component }))
   choice('pull', 'averaging', 'Average', s.averaging, ['every','finite'], averaging => ({ averaging }),
     option => option === 'every' ? 'Every position' : 'N positions')
@@ -68,7 +71,7 @@ export function settings(s: Scene, edit: Edit): Setting[] {
   }
   choice('probe', 'lineAxis', 'Follow', s.lineAxis, ['u', 'v'], lineAxis => ({ lineAxis }), axis => shape[axis].plain)
   choice('measure', 'measure', 'Measure', s.measure, ['off', 'between', 'loop'],
-    measure => ({ measure, loopT: measure === 'between' ? 1 : 0 }))
+    measure => ({ measure, showArc: false, loopT: measure === 'between' ? 1 : 0 }))
   choice('measure', 'loop', 'Loop', s.loop, loops(s.shapeId), loop => ({ loop }),
     loop => loop === 'circle' ? 'Small circle' : shape[loop].plain)
   for (const [key, owner, prefix] of [['probe', 'probe', 'Dot'], ['probe2', 'measure', 'End'], ['pin', 'spread', 'Pin']] as const) {
@@ -80,7 +83,7 @@ export function settings(s: Scene, edit: Edit): Setting[] {
   }
   for (const key of Object.keys(dials.defaults) as (keyof typeof dials.defaults)[]) {
     const d = dialOptions(dials, key, s[key], () => {})
-    const owners = { pullK: 'pull', positions: 'pull', columns: 'chart', loopT: 'measure', loopSize: 'measure',
+    const owners = { arcStart: 'arc', arcSweep: 'arc', pullK: 'pull', positions: 'pull', columns: 'chart', loopT: 'measure', loopSize: 'measure',
       azimuth: 'camera', elevation: 'camera', zoom: 'camera', tangent: 'calculus', lower: 'calculus', upper: 'calculus' }
     number(owners[key], key, d.label, d.value, d.min, d.max, d.step, d.unit,
       v => ({ [key]: d.step === 1 ? Math.round(v) : v }), d.tip)

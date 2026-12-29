@@ -35,6 +35,27 @@ console.log(point, check, line.area, gridSurvey().worse)
 The second example entry, `headless.ts`, builds in a neutral environment and runs under Node.
 The build checks its complete module graph. It uses only Core and Donut.
 
+## Mix and measure without a renderer
+
+```ts
+import { opening } from '@waterfallsim/donut/scene'
+import { startMix, presetSlot, mixScene, mixLayers } from '@waterfallsim/donut/morph'
+import { ruler, arcReading, inspectPoint } from '@waterfallsim/donut/survey'
+import { compassSurvey } from '@waterfallsim/donut/research'
+
+const initial = opening()
+const mix = { ...startMix(initial), a: presetSlot(initial, 'saw'),
+  b: presetSlot(initial, 'square'), position: 0.5 }
+const mid = mixScene(initial, mix)
+console.log(mixLayers(mix).dual, ruler(mid).length, arcReading(mid).chord)
+console.log(inspectPoint(mid).normal, compassSurvey().discrepancy)
+```
+
+`mixLayers` reports whether to render both endpoint scenes. In this case `mixScene`
+supplies the nearer endpoint for analysis. Otherwise it returns the interpolated field.
+Use Core `@waterfallsim/sdk/sweep` for timing and `@waterfallsim/sdk/geometry` to
+measure any 3D curve without loading the desktop.
+
 ## Compose an app
 
 ```ts
@@ -66,6 +87,8 @@ surface requires WebGL 2. The document and numerical functions work without it.
 | Import below `@waterfallsim/donut/` | Capability |
 | --- | --- |
 | `math`, `math/*` | Pairs, shapes, formulas, presets, spreads, chart, codes, exact fractions, transforms, path analysis and extraction. Import each named submodule explicitly. |
+| `morph`, `mixer` | Preset slots, wave interpolation, two-surface blends and a Studio A/B controller |
+| `survey`, `instruments` | Chords, surface paths, compass arcs, metric coefficients and the five measuring apps |
 | `scene` | Opening state, immutable edits, recall, validation, JSON, subscriptions and grouped Core history |
 | `guides`, `lessons`, `guide-view` | Source lessons, reproducible step state and interactive lesson templates |
 | `settings`, `apps`, `desktop`, `styles` | Per-value controls and readings, individual desktop app definitions and complete shell |
@@ -73,7 +96,7 @@ surface requires WebGL 2. The document and numerical functions work without it.
 | `plots`, `paths`, `extraction` | Vector sums, projection, scalar graphs and coefficient measurements |
 | `calculus`, `laboratory`, `calculator` | Finite differences, Simpson quadrature, tangent worksheet and complex expression interpreter |
 | `encyclopedia`, `sources`, `book`, `book-styles`, `reference` | Searchable data, source records, Encascada reading session and local worksheets |
-| `research` | Direct sample grids, half-grid tests, origin sensitivity, cusp benchmarks and CSV serialization |
+| `research` | Direct sample grids, half-grid tests, origin sensitivity, cusp benchmarks, compass measurements and CSV serialization |
 
 Use immutable scenes. Pass a stable group name to `DonutDocument.edit(patch, group)` throughout a
 gesture and call `commit()` when it ends. `undo()` and `redo()` follow the shared document.

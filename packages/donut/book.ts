@@ -75,6 +75,7 @@ export class DonutBook {
   private playing = false
   private shape: ShapeId = 'horn'
   private angle = 64
+  private radius = 40
   private phase = 125
   private offset = 0
   private curve = opening()
@@ -111,6 +112,22 @@ export class DonutBook {
       return html`<p>Drag across the curve to move the tangent. This is a private copy of the opening wave.</p>
         ${calculusView(this.curve,p => { this.curve = { ...this.curve, ...p }; this.update() })}`
     }
+    if (name === 'Compass') {
+      const r = this.radius/100
+      const rows = studies().compass.rows.filter(row => row.radius===r && row.colatitude===90)
+      const row = rows[0]!
+      return html`<p>Compare a sheet (teal) and the unit sphere (gold). Both circles use the same distance from their centre. The gold ring shows the smaller radius in its own plane.</p>
+        <svg class="plot" viewBox="0 0 320 184" role="img" aria-label="Planar circle and spherical section to the same scale">
+          <circle cx="160" cy="92" r=${140*r} stroke="#81efde" stroke-width="2" fill="none"/>
+          <circle cx="160" cy="92" r=${140*Math.sin(r)} stroke="#ffbe5c" stroke-dasharray="4 2" stroke-width="2" fill="none"/>
+          <path stroke="white" d=${'M160 92h'+140*r}/><circle cx="160" cy="92" r="2" fill="white"/>
+        </svg>
+        <label>Radius · ${r.toFixed(2)}<input type="range" aria-label="Compass experiment radius" min="10" max="60"
+          .value=${String(this.radius)} @input=${(e:Event) => { this.radius=field(e).valueAsNumber; this.update() }}></label>
+        <output>sin(r)/r = ${row.expected.toFixed(7)} · ${((1-row.paired)*100).toFixed(3)}% shorter</output>
+        <table><thead><tr><th>Sides</th><th>÷ 2πr</th><th>÷ sheet</th></tr></thead>
+        <tbody>${rows.map(a => html`<tr><td>${a.segments}</td><td>${a.raw.toFixed(7)}</td><td>${a.paired.toFixed(7)}</td></tr>`)}</tbody></table>`
+    }
     const cusp = name === 'Simpson'
     const rows = cusp ? studies().cusps.rows.filter(r => r.n === 16).map(r => [r.error] as const) :
       studies().phase.rows.map(r => [r.before, r.after] as const)
@@ -137,8 +154,8 @@ export class DonutBook {
   private data() {
     const d = studies()
     return html`<section><h3>Replicate these studies</h3>
-      <p>Run gridSurvey(), phaseSweep() and cuspSurvey() from the public research module. Download the rows computed here. Columns before and after are absolute errors, in units of the wave amount. Offset is in grid spacings. Cusp errors and refinement are means.</p>
-      <div class="buttons">${([['grids',d.grid.rows], ['origins',d.phase.rows], ['cusps',d.cusps.rows]] as const).map(([id,rows]) =>
+      <p>Run gridSurvey(), phaseSweep(), cuspSurvey() and compassSurvey() from the public research module. Download the rows computed here. Columns before and after are absolute errors, in units of the wave amount. Offset is in grid spacings. Cusp errors and refinement are means. Compass ratios divide by 2πr or the measured sheet perimeter.</p>
+      <div class="buttons">${([['grids',d.grid.rows], ['origins',d.phase.rows], ['cusps',d.cusps.rows], ['compass',d.compass.rows]] as const).map(([id,rows]) =>
         html`<button @click=${() => exportData(id,rows)}>${id} · ${rows.length} CSV</button>`)}</div></section>`
   }
 
@@ -151,8 +168,9 @@ export class DonutBook {
     const article = t.article ? articles.find(a => entryId(a) === entryId(t.article!)) : undefined
     const link = (a: Article) => html`<button class="book-link" @click=${() => this.read(a)}>${a.title}</button>`
     const experiments = articles.filter(a => a.section === 'Research')
-    const diagrams = ['Interference','Tangent','Sampling','Simpson']
+    const diagrams = ['Interference','Tangent','Sampling','Simpson','Compass']
     const figure = (a: Article) => {
+      if (/^Compass/.test(a.title)) return 'Compass'
       if (/Simpson|cusp/.test(a.title)) return 'Simpson'
       if (a.section === 'Research' || /Aliasing|Fourier/.test(a.title)) return 'Sampling'
       if (/Calculus|derivative|integral|Differentiating/.test(a.title)) return 'Tangent'

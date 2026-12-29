@@ -15,9 +15,16 @@ export const styles = css`
   .menu, nav [data-active] { background: #9dfff013 }
   #stage { position: absolute; inset: 72px 0 44px min(36vw,410px); pointer-events: none; overflow: hidden }
   #stage.full, footer.full { left: 0 }
-  #stage canvas, #labels { position: absolute; inset: 0; width: 100%; height: 100% }
-  #labels { overflow: hidden; color: #e6efff; font: 11px/1.3 ui-monospace,monospace }
-  #labels .lbl, .datatip { position: absolute; left: 0; top: 0; white-space: nowrap; padding: 2px 4px; border-radius: 4px; background: #0b1528c9 }
+  #stage canvas, #labels, #second, #second-labels { position: absolute; inset: 0; width: 100%; height: 100% }
+  #second { opacity: 0; background: var(--st-bg) }
+  .deck { display: grid; grid-template-columns: 44px minmax(0,1fr); gap: 3px 7px; align-items: center }
+  .deck small { grid-column: 2 }
+  .deck button { color: var(--aqua); font-weight: bold }
+  .deck:nth-child(2) button { color: var(--st-b) }
+  .preset-row { display: grid; grid-template-columns: minmax(0,1fr) 38px 38px; gap: 4px; align-items: center }
+  ab-slider { --ui-detail: 12px; --side-b: #ffbd80 }
+  #labels, #second-labels { overflow: hidden; color: #e6efff; font: 11px/1.3 ui-monospace,monospace }
+  #labels .lbl, #second-labels .lbl, .datatip { position: absolute; left: 0; top: 0; white-space: nowrap; padding: 2px 4px; border-radius: 4px; background: #0b1528c9 }
   #labels .lbl-warn { max-width: 190px; white-space: normal }
   .labels-off .lbl-tip { display: none }
   .datatip { border: 1px solid #7990b9; padding: 6px; background: #101e33ed }
@@ -91,7 +98,7 @@ export const styles = css`
     .dial { grid-template-columns: 86px 1fr 61px 8px; gap: 2px }
     .chart button { font-size: 11px }
   }
-  @media(max-width: 1140px) { nav .quick { display: none } }
+  @media(max-width: 1210px) { nav .quick { display: none } }
   @media(max-width: 820px), (max-height: 560px) {
     nav { top: 8px; left: 8px; padding: 5px; gap: 0 }
     nav b { padding-inline: 6px; font-size: 15px }

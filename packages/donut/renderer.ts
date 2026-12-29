@@ -1,3 +1,4 @@
+import { arcRoute } from '@waterfallsim/donut/survey'
 import { contourQuantity } from '@waterfallsim/donut/math/analyse'
 import { fmtCoord, fmtPair, joinFailures, measureWalk, SHAPES } from '@waterfallsim/donut/math'
 import { markSet } from '@waterfallsim/donut/math/marks'
@@ -32,10 +33,11 @@ export class DonutRenderer {
         [shape.u.plain, fmtCoord(u, shape.u.unit), 'a'], [shape.v.plain, fmtCoord(v, shape.v.unit), 'b'],
         ['pair', fmtPair(readPoint(s, { u, v }))],
       ]
+      const arc = s.showArc && !m ? arcRoute(s) : null
       e.setMarks({
         probe: s.probe, tip: tip(s.probe.u, s.probe.v), tipFor: tip, probe2: s.measure === 'between' ? s.probe2 : null,
-        path: m?.route.points ?? null, routeAt: m?.route.routeAt ?? null, walk: m?.walk.cum ?? null,
-        holdT: s.loopT, pingPong: s.measure === 'between', turnValid: !!m && !m.walk.throughPit && !m.walk.noJoin,
+        path: m?.route.points ?? arc?.points ?? null, routeAt: m?.route.routeAt ?? arc?.routeAt ?? null, walk: m?.walk.cum ?? null,
+        holdT: arc ? 1 : s.loopT, pingPong: s.measure === 'between', turnValid: !!m && !m.walk.throughPit && !m.walk.noJoin,
         tipAt: (u, v) => [['pair', fmtPair(readPoint(s, { u, v }))]], labels: s.labels,
       })
     })

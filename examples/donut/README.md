@@ -21,6 +21,26 @@ Use Ctrl or Command with Z for undo and add Shift for redo.
    The worksheet has its own controls. Back and Forward preserve your reading position.
 5. In Files save the scene. Experiment with a preset, then reopen the saved file.
 
+## Mix two presets
+
+Press `/` to open A/B mix. Choose Saw and Square, or use A and B next to results in Presets.
+Drag the fader or use the arrows. Shift changes the step to 10%. Double-click for halfway.
+Wave morph interpolates complex amounts at matching frequencies. Cascade staggers the rows.
+Soft morph and incompatible scenes dissolve between the two pictures. In a dissolve,
+the instruments read the nearer end. Swap reverses the rail while keeping the picture.
+
+Choose Sweep for one pass, or trim the range with the markers and press Loop. Keep mix
+leaves playback running behind other apps. Files saves both ends and reopens them paused.
+Apply waves commits the mix. Cancel mix returns to the original scene.
+
+## Take measurements
+
+Move the endpoints in Ruler and compare the chord with the route over the surface.
+Move the pin in Protractor to change the vertex. Set the radius with Compass, then
+use Arc to change the starting bearing and sweep. Inspector shows the local surface
+directions, area scale and contribution of each wave. Lengths use the base surface,
+before relief. Try Encyclopedia → Research → Compass experiment to check the geometry.
+
 ## Where the original tools went
 
 | Task | Apps |
@@ -28,6 +48,8 @@ Use Ctrl or Command with Z for undo and add Shift for redo.
 | Drop a number, change wave size and phase, inspect factors | Numbers, Waves, Number Chart |
 | Change all waves or run Shift and Smear | Operations, Codes |
 | Choose the geometry and the pin, paint it, lift the mesh and frame it | Shape, Spread, Paint, Relief, Camera |
+| Morph or dissolve between presets | A/B mix |
+| Measure distances, arcs, angles and surface derivatives | Ruler, Arc, Compass, Protractor, Inspector |
 | Pick a point or walk a loop | Position, Measure |
 | Inspect sums, traces and turns | Complex Plane, Corkscrew, Scope, X-Y, Path Corkscrew, Path Length, Direction & Count |
 | Recover coefficients and put removed waves back | Read Back, Pull a Number |

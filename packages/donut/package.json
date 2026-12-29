@@ -22,6 +22,7 @@
     "./extraction": "./extraction.ts",
     "./guide-view": "./guide-view.ts",
     "./guides": "./guides.ts",
+    "./instruments": "./instruments.ts",
     "./laboratory": "./laboratory.ts",
     "./legend": "./legend.ts",
     "./lessons": "./lessons.ts",
@@ -59,6 +60,8 @@
     "./math/words": "./math/words.ts",
     "./math/working": "./math/working.ts",
     "./math/zeros": "./math/zeros.ts",
+    "./mixer": "./mixer.ts",
+    "./morph": "./morph.ts",
     "./paths": "./paths.ts",
     "./plots": "./plots.ts",
     "./preview": "./preview.ts",
@@ -79,7 +82,8 @@
     "./surface/overlay": "./surface/overlay.ts",
     "./surface/paint": "./surface/paint.ts",
     "./surface/relief": "./surface/relief.ts",
-    "./surface/wall": "./surface/wall.ts"
+    "./surface/wall": "./surface/wall.ts",
+    "./survey": "./survey.ts"
   },
   "peerDependenciesMeta": {
     "@waterfallsim/studio": {

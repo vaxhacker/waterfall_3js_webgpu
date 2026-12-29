@@ -1,0 +1,199 @@
+import { html } from 'lit'
+import { rangeInput, selectField } from '@waterfallsim/sdk/controls'
+import { glideStep, SweepClock, sweepPatterns } from '@waterfallsim/sdk/sweep'
+import '@waterfallsim/studio/ui/ab-slider'
+import { blends, type DonutDocument, type Mix, type Scene } from '@waterfallsim/donut/scene'
+import { capture, mixLayers, mixScene, presetSlot, startMix, swapMix } from '@waterfallsim/donut/morph'
+import { PRESETS, SHAPES } from '@waterfallsim/donut/math'
+import { fieldView, type Setting } from '@waterfallsim/donut/settings'
+
+/** Public A/B controller. Opening or browsing leaves the scene unchanged.
+ * The animation uses Studio's clock and records a pass as one edit. */
+export class PresetMixer {
+  private frame = 0
+  private destination: number | undefined
+  private touching = false
+  private draft?: { scene: Scene; mix: Mix }
+  private clock: SweepClock | undefined
+  private playingScene: Scene | undefined
+  constructor(readonly doc: DonutDocument, private update: () => void, private interrupt: () => void) {}
+
+  get mix() {
+    const scene = this.doc.value
+    if (scene.mix) return scene.mix
+    if (this.draft?.scene !== scene) this.draft = { scene, mix: startMix(scene) }
+    return this.draft.mix
+  }
+
+  stop() {
+    if (!this.frame) return
+    cancelAnimationFrame(this.frame)
+    this.frame = 0
+    this.destination = undefined
+    this.playingScene = undefined
+    this.clock = undefined
+    this.doc.commit()
+    this.update()
+  }
+
+  private apply(mix: Mix, group?: string) {
+    this.doc.edit(mixScene(this.doc.value,mix),group)
+  }
+  tune(patch: Partial<Mix>, group?: string) {
+    this.interrupt()
+    if (patch.seconds && this.clock) {
+      this.clock.retime(patch.seconds)
+      this.apply({ ...this.mix, ...patch },'ab-play')
+      this.playingScene = this.doc.value
+      return
+    }
+    this.stop()
+    this.apply({ ...this.mix, ...patch },group)
+  }
+  assign(side: 'a'|'b', id: string) {
+    const slot = id ? presetSlot({ ...this.doc.value, ...this.mix.original },id) :
+      { preset:'', title:'Captured ' + side.toUpperCase(), deck:capture(this.doc.value) }
+    this.tune({ [side]:slot })
+  }
+  swap() {
+    if (!this.frame || this.destination !== undefined) { this.tune(swapMix(this.mix)); return }
+    this.apply(swapMix(this.mix),'ab-play')
+    this.playingScene = this.doc.value
+  }
+
+  get moving() { return !!this.frame }
+
+  scrub(destination: number) {
+    this.interrupt()
+    if (this.destination !== undefined) { this.destination = destination; return }
+    this.stop()
+    this.destination = destination
+    this.playingScene = this.doc.value
+    let last = performance.now(), velocity = 0
+    const tick = (now:number) => {
+      if (this.doc.value !== this.playingScene || this.destination === undefined) { this.stop(); return }
+      const m = this.mix
+      const step = glideStep(m.position,velocity,this.destination,Math.max(0,now-last)/1000,m.glideMs)
+      velocity = step.velocity
+      last = now
+      if (step.position !== m.position) {
+        this.apply({ ...m,position:step.position },'mix.fader')
+        this.playingScene = this.doc.value
+      }
+      if (step.settled && !this.touching) { this.stop(); return }
+      this.frame = requestAnimationFrame(tick)
+    }
+    this.frame = requestAnimationFrame(tick)
+  }
+  cancel() {
+    this.stop()
+    if (this.doc.value.mix) this.doc.edit({ ...this.mix.original, mix:null })
+  }
+  play(loop: boolean) {
+    this.interrupt()
+    this.stop()
+    const start = this.mix
+    const low = start.from/1000, high = start.to/1000
+    const origin = Math.max(low,Math.min(high,start.position))
+    const back = origin > (low+high)/2
+    const end = back ? low : high
+    if (loop) this.clock = new SweepClock(start,start.seconds,origin)
+    let last = performance.now(), position = origin
+    this.playingScene = this.doc.value
+    const tick = (now: number) => {
+      if (this.doc.value !== this.playingScene) { this.stop(); return }
+      if (now-last < 1000/30) { this.frame = requestAnimationFrame(tick); return }
+      const dt = (now-last)/1000
+      last = now
+      const delta = dt * (high-low)/this.mix.seconds
+      position = this.clock ? this.clock.advance(dt) :
+        back ? Math.max(low, position-delta) : Math.min(high, position+delta)
+      this.apply({ ...this.mix, position: this.mix.flipped === start.flipped ? position : 1-position },'ab-play')
+      this.playingScene = this.doc.value
+      if (!loop && position === end) { this.stop(); return }
+      this.frame = requestAnimationFrame(tick)
+    }
+    this.frame = requestAnimationFrame(tick)
+    this.update()
+  }
+
+  settings(): Setting[] {
+    const m = this.mix
+    const fields: Setting[] = []
+    const add = (id: string, label: string, reading: string, domain: string, control: Setting['control']) =>
+      fields.push({ key: 'mix.' + id, owner: 'mix', label, reading, domain, control })
+    const choice = (key: string, label: string, reading: string, domain: string,
+      items: readonly string[], select: (index:number) => void) =>
+      add(key,label,reading,domain,() => html`<label class="choice"><span>${label}</span>${
+        selectField({label},items.map((name,i) => html`<option value=${i} .selected=${reading===name}>${name}</option>`),
+          (_,i) => select(i))}</label>`)
+    for (const side of ['a','b'] as const) {
+      const slot = m[side]
+      add(side,'Preset '+side.toUpperCase(),slot.title,'Capture or select one of 108 presets', () =>
+        html`<div class="deck"><button title="Capture the current surface" aria-label=${'Capture to '+side.toUpperCase()}
+          @click=${() => this.assign(side,'')}>${side.toUpperCase()} ↓</button>
+          ${selectField({label:'Preset '+side.toUpperCase()},[
+            html`<option .selected=${!slot.preset} value="">${slot.preset ? 'Capture current' : slot.title}</option>`,
+            ...PRESETS.map(p => html`<option value=${p.id} .selected=${slot.preset===p.id}>${p.name}</option>`)
+          ],id => this.assign(side,id))}
+          <small>${SHAPES[slot.deck.shapeId].name} · ${slot.deck.terms.length} ${slot.deck.terms.length===1 ? 'wave':'waves'}</small></div>`)
+    }
+    const percent = (v:number) => +(v/10).toFixed(1)+'%'
+    add('position','Scene crossfader',percent(m.position*1000),'A to B · 0% to 100%', () =>
+      html`<ab-slider .a=${m.a.title} .b=${m.b.title} .position=${m.position}
+        .range=${{from:m.from,to:m.to}}
+        @span-change=${(e:CustomEvent<{from:number;to:number}>) => this.tune(e.detail,'mix.trim')}
+        @pointerdown=${() => { this.touching=true }}
+        @pointerup=${() => { this.touching=false }} @pointercancel=${() => { this.touching=false }}
+        @lostpointercapture=${() => { this.touching=false }}
+        @scrub=${(e:CustomEvent<number>) => this.scrub(e.detail)}
+        @seek=${(e:CustomEvent<number>) => this.tune({position:e.detail})}></ab-slider>`)
+    choice('mode','Blend',m.mode,blends.join(' · '),blends,i => this.tune({ mode:blends[i]! }))
+    choice('pattern','Loop pattern',m.pattern,sweepPatterns.join(' · '),sweepPatterns,i => this.tune({ pattern:sweepPatterns[i]! }))
+    for (const key of ['seconds','glideMs','delay','from','to'] as const) {
+      const [label,min,max,step,unit] = ({
+        glideMs:['Glide',0,500,1,'ms'],seconds: ['Time per pass',.25,60,.25,'s'],delay:['Delay',0,30,.25,'s'],
+        from:['Loop start',0,m.to-1,1,'‰'],to:['Loop end',m.from+1,1000,1,'‰'],
+      } as const)[key]
+      const value = m[key]
+      const change = (v:number) => {
+        if (!Number.isFinite(v)) return
+        this.tune({[key]:Math.max(min,Math.min(max,step===1?Math.round(v):v))},'mix.'+key)
+      }
+      add(key,label,value+unit,min+unit+' to '+max+unit,() => html`<label class="dial">
+        <span>${label}</span>${rangeInput({label,min,max,value,step,unit,change,tip:label})}
+        <input type="number" aria-label=${'Exact '+label} min=${min} max=${max} step=${step} .value=${String(value)}
+          @change=${(e:Event) => change((e.target as HTMLInputElement).valueAsNumber)}><small>${unit}</small>
+      </label>`)
+    }
+    return fields
+  }
+
+  view(fields: Setting[], keep: () => void) {
+    const m = this.mix
+    const {dual,t,a,b} = mixLayers(m)
+    const control = (id:string) => fieldView(fields.find(f => f.key==='mix.'+id)!)
+    const live = !!this.doc.value.mix
+    return html`${control('a')}${control('b')}${control('position')}
+      <div class="buttons">
+        ${this.frame && this.destination === undefined ? html`<button class="primary" @click=${() => this.stop()}>Stop</button>` :
+        html`<button class="primary" @click=${() => this.play(false)}>Sweep</button>
+          <button @click=${() => this.play(true)}>Loop</button>`}
+        <button @click=${() => this.swap()}>Swap</button>
+        <button @click=${() => this.tune({position:.5})}>50%</button>
+      </div>
+      <small>${dual ? 'Two surfaces · reading ' + SHAPES[(t<.5?a:b).shapeId].name +
+        ' on ' + ((t<.5)!==m.flipped?'A':'B') : 'One surface · each wave changes continuously'}</small>
+      ${control('mode')}${control('seconds')}
+      <details><summary>Loop and timing</summary>${control('pattern')}${control('delay')}${control('glideMs')}
+        ${control('from')}${control('to')}
+        <button @click=${() => this.tune({from:0,to:1000})}>Full range</button></details>
+      <div class="buttons">
+        <button ?disabled=${!live} @click=${keep}>Keep mix</button>
+        <button ?disabled=${!live} @click=${() => { this.stop(); this.doc.edit({mix:null}) }}>${dual?'Use nearer side':'Apply waves'}</button>
+        <button ?disabled=${!live} @click=${() => this.cancel()}>Cancel mix</button>
+      </div>
+      <small>Drag the fader or use arrows. The upper rail trims the loop. A ↓ and B ↓ capture the current surface.
+        Editing the mixed waves or geometry applies the current reading.</small>`
+  }
+}
