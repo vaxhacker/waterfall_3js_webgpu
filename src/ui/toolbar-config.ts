@@ -65,6 +65,11 @@ interface Workspace {
   buttons: PerBar<Buttons>
 }
 
+function knownBars(value: unknown) {
+  return !!value && typeof value === 'object' && !Array.isArray(value) &&
+    Object.keys(value).every(id => Object.hasOwn(barNames, id))
+}
+
 function strings(values: unknown): string[] {
   if (!Array.isArray(values) || !values.every(value => typeof value === 'string')) throw Error('Invalid toolbar items')
   return [...new Set(values)]
@@ -132,11 +137,13 @@ export class ToolbarConfig {
       const shortcuts: PerBar<string[]> = {}, commands: PerBar<Buttons> = {}
       if (typeof stored.docked !== 'boolean' || !stored.pins || typeof stored.pins !== 'object' || Array.isArray(stored.pins))
         throw Error('Invalid toolbar preferences')
+      if (!legacy && (!knownBars(stored.pins) || !knownBars(stored.buttons)))
+        throw Error('Invalid workspace bars')
       for (const id of barIds) {
         const pins = stored.pins[legacy ? barNames[id] : id]
         if (pins !== undefined) shortcuts[id] = strings(pins)
         if (legacy) commands[id] = oldButtons(source, id)
-        else if (stored.buttons[id]) commands[id] = buttons(stored.buttons[id].order, stored.buttons[id].hidden)
+        else if (stored.buttons[id] !== undefined) commands[id] = buttons(stored.buttons[id].order, stored.buttons[id].hidden)
       }
       this.data = { layout, saved, docked: stored.docked, pins: shortcuts, buttons: commands }
       this.catalog = new ConfigHive('global', [...builtins, ...saved], readLayout)
@@ -201,7 +208,7 @@ export class ToolbarConfig {
     if (!preset) return
     if (!sameLayout(this.current, preset.layout)) this.previous = this.current
     this.preferred = name
-    this.commit({ ...this.data, layout: preset.layout }, name + ' applied')
+    this.commit({ ...this.data, layout: this.catalog.read(preset.layout) }, name + ' applied')
   }
   undo() {
     if (!this.previous) return
@@ -213,7 +220,7 @@ export class ToolbarConfig {
     if (!name || name !== name.trim() || name.length > 40) return 'Choose a name of up to 40 characters.'
     if (this.catalog.presets.some(p => p.name.toLowerCase() === name.toLowerCase())) return 'That name is taken.'
     this.preferred = name
-    const saved = [...this.personal, { name, layout: this.current }]
+    const saved = [...this.personal, { name, layout: this.catalog.read(this.current) }]
     this.commit({ ...this.data, saved }, name + ' saved')
     return undefined
   }

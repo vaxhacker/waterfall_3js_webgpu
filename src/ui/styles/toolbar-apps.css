@@ -129,3 +129,20 @@ button.dock-grip[data-count]::after {
 .bar-editor button:is(:hover,:focus-visible) svg { color: inherit; }
 .bar-editor :is(input,select,summary):focus-visible { background:var(--ui-hover); }
 .bar-editor small { color: var(--ui-muted); font-size: var(--ui-detail); }
+
+/* Pausing adds a single-frame step beside Play. Keep the speed display
+   reachable even on the narrowest phones and the shortest side rails. */
+@media (max-width: 375px) {
+  .dock:not([data-vertical]):has(.transport .square) .tool-pair {
+    width: max(24px, calc((100vw - 176px) / 6));
+    min-width: 0;
+  }
+  .dock:not([data-vertical]):has(.transport .square) .speed button { min-width: 37px; }
+  .dock:not([data-vertical]):has(.transport .square) .bar-pin { display: none; }
+}
+@media (max-width: 345px) {
+  .dock:not([data-vertical]) .tool-pair { min-width: 0; }
+  .dock:not([data-vertical]) .tool { font-size: 0; gap: 0; }
+  .dock:not([data-vertical]):has(.bar-pin) .tool-pair { width: 24px; }
+  .dock:not([data-vertical]):has(.bar-pin) .speed button { min-width: 37px; }
+}

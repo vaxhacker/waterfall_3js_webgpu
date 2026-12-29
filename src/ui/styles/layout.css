@@ -385,6 +385,9 @@ scene-probe:is([sampling], [compact]) ~ :is(.top, .corner, .info, .dock, studio-
   .scene.cues b, .scene svg:last-child { display:none; }
 }
 
+@media (min-width: 811px) and (max-width: 1120px) and (min-height: 551px) {
+  .chooser .square { width: 26px; }
+}
 @media (min-width: 811px) and (max-width: 920px) {
   .utilities .copy-image { display:none; }
   .utilities button { width: 26px; }

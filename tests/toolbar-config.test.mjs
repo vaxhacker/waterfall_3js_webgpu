@@ -106,6 +106,35 @@ test('do not overwrite stale, invalid or unreadable workspace data', () => {
     assert.throws(() => a.move(value))
 })
 
+test('an invalid command or pin map cannot be erased by the next placement edit', () => {
+  const source = storage()
+  new ToolbarConfig(() => source).choose('Low bar')
+  const [[key, original]] = source.data
+  for (const patch of [{ buttons: [] }, { buttons: { tools: false } }, { buttons: { unknown: {} } },
+    { pins: { unknown: ['skip'] } }, { pins: { tools: [1] } }]) {
+    const raw = JSON.stringify({ ...JSON.parse(original), ...patch })
+    source.data.set(key, raw)
+    const config = new ToolbarConfig(() => source)
+    config.choose('Tools left')
+    assert.equal(source.data.get(key), raw)
+    assert.match(config.message, /visit/)
+  }
+})
+
+test('applying and saving a preset leaves each workspace with independent positions', () => {
+  const source = storage()
+  const a = new ToolbarConfig(() => source, 'first'), b = new ToolbarConfig(() => source, 'second')
+  a.choose('Tools left')
+  b.choose('Tools left')
+  a.save('Work')
+  assert.deepEqual(a.current, b.current)
+  assert.notEqual(a.current.bars.tools, b.current.bars.tools)
+  assert.notEqual(a.current.bars.tools, a.selected.layout.bars.tools)
+  a.move({ bars: {} })
+  a.choose('Work')
+  assert.notEqual(a.current.bars.tools, a.selected.layout.bars.tools)
+})
+
 test('position undo preserves later pin, order and visibility edits on the same workspace', () => {
   const source = storage()
   const config = new ToolbarConfig(() => source)

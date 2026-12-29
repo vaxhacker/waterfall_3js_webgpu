@@ -40,7 +40,7 @@
   bottom: auto;
 }
 .dock[data-vertical] .tool-pair { width: auto; }
-.dock[data-vertical] .tool { height: clamp(34px, calc((100dvh - 260px) / 6), 56px); }
+.dock[data-vertical] .tool { height: clamp(34px, calc((100dvh - 284px) / 6), 56px); }
 .dock[data-vertical] .speed { padding: 0; }
 .dock[data-vertical] .speed button { min-width: 44px; }
 .dock[data-vertical] .speed svg { display: none; }
@@ -82,4 +82,11 @@ scene-probe:is([sampling], [compact]) ~ .app-dock { visibility: hidden; }
 /* Leave space beside a left-hand rail for the compact Readouts row. */
 @media (max-height: 550px) and (min-width: 600px) {
   .info:has(~ :is(.dock, .app-dock)[data-edge=left]) { left: calc(var(--edge) + 116px); }
+}
+
+/* Recover the width of the grip so Performance stays outside a centered
+   app window when switching desktop themes. */
+@media (min-width: 811px) and (min-height: 551px) {
+  .readouts:not([data-moved]) .math-button { padding-inline: 8px; gap: 4px; }
+  .readouts:not([data-moved]) .math-button svg:last-child { margin-inline-start: 0; }
 }

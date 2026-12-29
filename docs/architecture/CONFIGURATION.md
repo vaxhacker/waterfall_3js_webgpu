@@ -14,6 +14,41 @@ A catalog and an open document have different lifetimes. [ConfigHive](../../src/
 
 Keep the context for applying a preset in its owner. The shell can construct separate workspaces with different storage ports or keys. A and B use the same factory catalog with different visit tokens. The existing scene readers still assume WaterfallSim's field order, migrations and factory values. Swapping in an unrelated scene schema would require separate readers and caches for it.
 
+## What can have multiple instances?
+
+```text
+Factory scene catalog ─┬─► visit A ─► authored settings ─► live frame A
+                       └─► visit B ─► authored settings ─► live frame B
+                              ▲
+Tour catalog ─► open tour ─► cue resolves a scene and its overrides
+
+Layout catalog ─► workspace ─┬─► ControlLayout ─► mounted bars and orb
+                             ├─► ToolbarApps and IconOrder
+                             └─► versioned browser record
+```
+
+The arrows show how values reach a consumer. A cue can open a visit on either deck. A live frame cannot write a preset. The workspace has no path to a live frame. Its Lit views issue commands against the same workspace.
+
+- **Scene.** Two visits to one preset have independent settings and route objects. They can share nested values until an edit replaces one. Use the visit as the identity for history. A title, preset number or settings object can each occur in more than one visit.
+- **Global.** A host can instantiate two `ToolbarConfig` objects with different keys on one storage port. Each can save a layout with the same name. Saving and recalling copy the positions so an active layout cannot mutate a catalog entry. The production shell opens one workspace. Two objects on the same key represent competing editors of the same record.
+- **Tour.** A saved tour is a document. It already provides the lifetime needed for a show's settings. A third root applied on every scene lookup would make it unclear whether changing a hold edits a show, a cue or the active scene. Keep that decision in the tour editor.
+
+A new catalog can reuse the typed lookup and supply its own reader. Supporting two different scene *schemas* in one process would also require isolating the field order in `frames.ts`, defaults and recipe caches in `settings.ts`, and title migrations and validation in `config.ts`. Bind URLs, A/B restores and cue resolution to the same catalog before offering alternative scene packs. A useful acceptance test is two catalogs with the same title and different defaults, both surviving a save and reload.
+
+## Evidence behind the split
+
+The review used a disposable store and the real readers at `e9e138ebc`. These counts describe that revision.
+
+| Probe | Observation | Design consequence |
+| --- | --- | --- |
+| Add a numeric toolbar field to a scene patch | The field survived patching and preset diffing. Frame copying and validation discarded it. The tour and app patch readers rejected it. | Give workspace data its own schema. Check every A–D route against scene membership. |
+| Edit one scene field | The draft had one own key. A full copy had 25,294 keys. Of 18 appearance fields, 16 were eligible for modulation. | Preserve the optimized frame path and scene appearance rules. |
+| Recall Low bar, then fail the ninth storage mutation while recalling Tools left | Low bar made ten changes. The next layout looked correct until reload, when the left rail was missing. | Commit the workspace in one write. On failure, keep the old record and report that edits are temporary. |
+| Validate automatic placement before and after JSON serialization | Undefined bar entries failed direct validation and disappeared during serialization. | Omit automatic positions and use the same reader for in-memory and stored layouts. |
+| Write and read the factory tour catalog | All 91 tours with 724 cues round-tripped through `tourEntry` and `parseTour`. | Keep the tour format and the distinction between a cue and a live visit. |
+
+For a new editor, start with the owner, the subset of values a preset captures and the action that commits a change. Use a Lit property to supply data and an event for a completed action. Keep temporary pointer positions in the gesture. Render a preview from the same position data as the picker. A generic scene slider would bring its scene routes, edit history and field validation with it.
+
 ## Follow one change
 
 **Moving a bar.** [DockBar](../../src/ui/dock-bar.ts) previews the gesture on the mounted element and commits the normalized position once on release. A cancelled gesture returns to the existing position. [ControlLayout](../../src/ui/control-layout.ts) fits automatic and floating bars, then rails, so one toolbar can vacate space for another. Screen size and collision avoidance affect where the bar is drawn. A resize does not rewrite the desired position.
@@ -37,3 +72,10 @@ Keep the context for applying a preset in its owner. The shell can construct sep
 Two tabs can still race between reading and writing a localStorage record. Strict multi-writer support would require a transactional store. Start here retains its existing shared eight-slot store and storage listener. A transfer between that store and a toolbar cannot be committed as one browser operation. Built-in command identities still rely on template order. Before changing that order, migrate the legacy indices to permanent command IDs. App pins already use application IDs.
 
 The [workspace tests](../../tests/toolbar-config.test.mjs) exercise independent namespaces, legacy reads, failed writes, stale data and structural validation. The [browser tests](../../tests/magnetic-docks.mjs) cover the mounted controls. Run the scene, tour and preset-neutrality tests when changing a reader or a catalog.
+
+Run the focused checks from the repository root.
+
+```sh
+node --test --test-concurrency=1 tests/toolbar-config.test.mjs tests/core-settings.test.mjs tests/tours.test.mjs tests/preset-neutrality.test.mjs
+node tests/toolbar.mjs --docks --background
+```
