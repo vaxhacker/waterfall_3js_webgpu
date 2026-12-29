@@ -6,6 +6,7 @@
 
 - Hold the speaker button or focus it and press ↓. Drag the wheel left to replay up to two minutes of sound. Tap the time to return live. Recording and broadcasting continue at live speed.
 - Open Apps → Sound design → SCRUBZ to adjust Torque, Inertia and Brake. Its wheel and the one in Volume share the same tape.
+- Select Chain in an instrument’s title bar to reach its channel strip and Add effect menu. The sliders button opens that channel in Mixer. Chain ↗ goes straight to Mixer on instruments that keep their effects there.
 - When a new scene takes a moment to load, an hourglass appears and the edge of the Apps orb pulses. With reduced motion, the ring stays steady.
 - Look for the new brimstone symbol on the BEAT DEVIL dial and its Apps button.
 - Saved mappings keep their units when a control adds a space before the unit label.

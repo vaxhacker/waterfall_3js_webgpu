@@ -43,6 +43,7 @@ export class DesktopWindow extends LitElement {
   }
 
   protected headingIcon(): TemplateResult | null { return null }
+  protected headingActions(): TemplateResult | null { return null }
 
   async expand(current?: () => boolean) {
     this.folded = false
@@ -90,6 +91,7 @@ export class DesktopWindow extends LitElement {
             ${this.headingIcon()}
             ${this.id === 'suno' ? html`<suno-mark></suno-mark>` : heading}</slot><small>${this.subtitle}</small>`)}
         </h2>
+        ${this.headingActions()}
         ${this.routeView.button(heading)}
         ${this.motion.foldControl(heading, 'content')}
         <button class="square" aria-label="Close ${heading}" aria-description="Close the window and keep the current settings."

@@ -597,6 +597,8 @@ Start the waterfall, enable sound, then choose an instrument in **Apps**. The so
 
 The original Flowing water loop stays available. The other stereo and quad recordings download on first use. A failed download keeps your previous recording or plays the original on a cold start. Grains keeps its own source.
 
+In an instrument’s title bar, select **Chain** to reveal its channel strip, **Add effect** menu and devices in playback order. The sliders button opens the same channel in **Mixer**. On instruments that keep their effects in Mixer, **Chain ↗** takes you straight there. Opening a chain leaves the sound and effect order alone.
+
 To sustain a sound across a pause in the music, choose **Add effect → [BLKH0LE](audio/BLKH0LE.md)**. Play one of the note pads or let the source fill the reverb, then select **Hold**. Release Hold to let the reflections fade.
 
 To make water, drums or a drone breathe, choose **Add effect → [FUMAR0LE](audio/FUMAR0LE.md)**. Pick one of its five sounds, then drag the two numbered vents. For more body on any instrument, choose **Add effect → [AUDIOWARMER](audio/AUDIOWARMER.md)** and turn up **Heat**. To silence the noise between the notes, choose **Add effect → [Gate](audio/GATE.md)** and drag its line.

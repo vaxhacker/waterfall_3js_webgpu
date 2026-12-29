@@ -147,10 +147,12 @@ export async function watchWindowActions(fixture) {
 }
 
 export async function checkWindowActions(shell) {
-  const { id, heading, routes, labels, pressed } = await shell.evaluate(async el => {
+  const { id, heading, routes, labels, pressed, bus, inMixer } = await shell.evaluate(async el => {
     await el.updateComplete
     const bar = el.shadowRoot.querySelector('section.glass > header')
+    const instrument = el.querySelector(':scope > instrument-view')?.spec
     return {
+      bus: instrument?.bus, inMixer: instrument?.console,
       id: el.id, heading: el.heading, routes: !!el.hasTestRoutes,
       labels: [...bar.querySelectorAll('button')].map(button => button.getAttribute('aria-label')),
       pressed: bar.querySelector('button.used-routes')?.getAttribute('aria-pressed'),
@@ -158,6 +160,7 @@ export async function checkWindowActions(shell) {
   })
   const expected = [`Fold ${heading}`, `Close ${heading}`]
   if (routes) expected.unshift(`Used routes only · ${heading}`)
+  if (bus) expected.unshift(...(inMixer ? ['Chain in Mixer'] : ['Chain', 'Open in Mixer']))
   assert.deepEqual(labels, expected, `${id} title actions`)
   assert.equal(pressed, routes ? 'false' : undefined, `${id} must start with all routes visible`)
 }

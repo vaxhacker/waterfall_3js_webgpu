@@ -1,4 +1,8 @@
+import { html } from 'lit'
 import { definitionOf } from '@waterfallsim/studio/ui/apps'
+import type { InstrumentView } from '@waterfallsim/studio/ui/instrument-view'
+import { icon } from '@waterfallsim/studio/ui/icons'
+import { trackName } from '@waterfallsim/studio/scene/insert-design'
 import { isInstrument } from '@waterfallsim/studio/ui/instrument-catalog'
 import { appIcon } from '@waterfallsim/studio/ui/app-activity'
 import { DesktopWindow } from '@waterfallsim/studio/ui/desktop-window'
@@ -10,6 +14,29 @@ export class StudioWindow extends DesktopWindow {
 
   protected override headingIcon() {
     return isInstrument(this.id) ? appIcon(this.id, 16) : null
+  }
+
+  protected override headingActions() {
+    const app = definitionOf(this.id)
+    if (!app?.bus) return null
+    const track = trackName(app.bus)
+    const mixer = `Open ${track} in Mixer`
+    const chain = app.console ? mixer : `Show the ${track} channel strip and effects`
+    return html`<div class="chain-actions">
+      <button type="button" class="chain" aria-label=${app.console ? 'Chain in Mixer' : 'Chain'}
+        title=${chain} @click=${() => this.channel(false)}>
+        ${icon('link', 15)}Chain${app.console ? ' ↗' : ''}
+      </button>
+      ${app.console ? null : html`<button type="button" class="to-mixer" aria-label="Open in Mixer" title=${mixer}
+        @click=${() => this.channel(true)}>${icon('sliders', 16)}<span>Mixer ↗</span></button>`}
+    </div>`
+  }
+
+  private async channel(mixer: boolean) {
+    const view = this.querySelector<InstrumentView>(':scope > instrument-view')
+    if (!view || view.app !== this.id) return
+    if (this.folded) await this.expand()
+    if (this.isConnected && !this.hidden && !this.folded && view.parentNode === this) await view.showChannel(mixer)
   }
 
   // Like WindowSize, resolve from the permanent id when the frame connects.

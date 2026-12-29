@@ -3016,8 +3016,15 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost 
   }
   private openColor = (event: CustomEvent<Field | null>) =>
     this.jumpInto('color', event.detail, (panel, field) => panel?.querySelector<ColorConsole>('color-console')?.reveal(field))
-  private openMixer = (event: CustomEvent<Field | null>) =>
+  private openMixer = (event: CustomEvent<Field | null>) => {
+    // The mixer can be inspecting the other A/B bank. Follow the instrument
+    // without switching the playing deck or changing the crossfade.
+    if (event.target instanceof InstrumentView) {
+      this.mixerSlot = this.lab.crossfader?.active
+      this.requestUpdate()
+    }
     this.jumpInto('mixer', event.detail, (panel, field) => panel?.querySelector<SoundMixer>('sound-mixer')?.reveal(field))
+  }
   private openMacros = (event: CustomEvent<Field | null>) => this.jumpInto('macros', event.detail, async (panel, field) => {
     const rack = panel?.querySelector<LitElement>('scene-macros')
     return rack ? await revealSetting(rack, field) || (unassignedMacro(this.editable, field) && `This scene does not use ${settingLabel(field)}.`) : false
